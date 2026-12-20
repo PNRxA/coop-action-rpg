@@ -1,0 +1,99 @@
+//! Shared wire protocol for coop-action-rpg.
+//!
+//! Everything that crosses the network lives here: ids, the message enums for both directions,
+//! the character appearance / equipment / stat types, and a compact binary codec (postcard).
+//!
+//! The server is a relay: it understands just enough of these messages to route them
+//! (world membership, snapshots, authority), and never validates gameplay.
+
+pub mod appearance;
+pub mod codec;
+pub mod items;
+pub mod messages;
+
+pub use appearance::{Appearance, PartRef, Rgba8, Slot};
+pub use codec::{CodecError, decode, encode};
+pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
+pub use messages::{
+    AnimState, ClientMsg, EntityId, EntityState, GameEvent, PlayerId, PlayerInfo, PlayerState,
+    RejectReason, ServerMsg, Welcome,
+};
+
+/// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
+pub const PROTOCOL_VERSION: u16 = 1;
+
+/// Default TCP port the relay server listens on.
+pub const DEFAULT_PORT: u16 = 7777;
+
+/// Maximum length of a player display name, in characters.
+pub const MAX_NAME_LEN: usize = 24;
+
+/// Maximum length of a world code, in characters.
+pub const MAX_WORLD_LEN: usize = 32;
+
+/// World joined when the client leaves the world code empty.
+pub const DEFAULT_WORLD: &str = "public";
+
+/// Normalises a user-entered world code: trimmed, lowercased, limited to
+/// `[a-z0-9_-]`, truncated to [`MAX_WORLD_LEN`]. Empty input maps to [`DEFAULT_WORLD`].
+pub fn normalize_world_code(raw: &str) -> String {
+    let code: String = raw
+        .trim()
+        .chars()
+        .filter_map(|c| {
+            let c = c.to_ascii_lowercase();
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                Some(c)
+            } else if c == ' ' {
+                Some('-')
+            } else {
+                None
+            }
+        })
+        .take(MAX_WORLD_LEN)
+        .collect();
+    if code.is_empty() {
+        DEFAULT_WORLD.to_owned()
+    } else {
+        code
+    }
+}
+
+/// Normalises a player display name: trimmed, control characters removed, truncated.
+/// Empty input maps to `"Wanderer"`.
+pub fn normalize_player_name(raw: &str) -> String {
+    let name: String = raw
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_NAME_LEN)
+        .collect();
+    if name.is_empty() {
+        "Wanderer".to_owned()
+    } else {
+        name
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn world_codes_are_normalised() {
+        assert_eq!(normalize_world_code("  My World! "), "my-world");
+        assert_eq!(normalize_world_code(""), DEFAULT_WORLD);
+        assert_eq!(normalize_world_code("!!!"), DEFAULT_WORLD);
+        assert_eq!(normalize_world_code(&"a".repeat(100)).len(), MAX_WORLD_LEN);
+    }
+
+    #[test]
+    fn names_are_normalised() {
+        assert_eq!(normalize_player_name("  Ada\n"), "Ada");
+        assert_eq!(normalize_player_name(""), "Wanderer");
+        assert_eq!(
+            normalize_player_name(&"x".repeat(100)).chars().count(),
+            MAX_NAME_LEN
+        );
+    }
+}

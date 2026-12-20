@@ -1,0 +1,21 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Godot
+godot/.godot/
+godot/.import/
+*.import.bak
+godot/export_presets.cfg
+godot/build/
+*.translation
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local saves / logs
+*.log
