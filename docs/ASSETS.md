@@ -1,0 +1,171 @@
+# Asset specification
+
+**Status: art style decided — pixel art.** The character / paper-doll section is final and the
+code depends on it. Sections marked *suggested* (tiles, enemies, VFX, UI, audio) are the current
+plan and may be refined as content is made.
+
+Generated art is produced by a script under `tools/artgen/` (Python + Pillow) and committed into
+`godot/assets/`. Audio is planned to be generated (e.g. ElevenLabs sound effects) and exported to
+the paths below.
+
+## Global rendering setup (in `godot/project.godot`)
+
+- Base viewport **640×360**, stretch mode `viewport`, scale mode `integer` (window 1280×720 by
+  default → 2×).
+- Default canvas texture filter **Nearest**; 2D transform and vertex **pixel snap on**.
+- Tiles are **16×16**.
+- Import PNGs as plain 2D textures (no mipmaps, no compression beyond lossless). Godot creates a
+  `.import` file next to each asset; commit those.
+
+## Folder layout
+
+```
+godot/assets/
+  characters/
+    anim.json                 animation manifest (rows, frame counts, fps, loop)
+    cape/cape_01.png …
+    hair_back/hair_back_01.png …
+    body/body_01.png …
+    bottom/bottom_01.png …
+    top/top_01.png …
+    face/face_01.png …
+    hair/hair_01.png …
+    headgear/headgear_01.png …
+    weapon/weapon_01.png …
+  enemies/                    one sheet per enemy kind, e.g. crawler.png
+  tiles/                      tilesets (16×16)
+  vfx/                        slash arcs, hit sparks, dust, pickups
+  ui/                         HUD, item icons, cursors, fonts
+  audio/
+    sfx/                      short effects (.wav or .ogg)
+    music/                    loops (.ogg)
+```
+
+## Paper-doll characters (final)
+
+### Sheet layout
+
+- One PNG **per layer variant**. Each sheet is a grid of **48×48** cells, **6 columns × 11 rows =
+  288×528 px**. Unused cells are fully transparent.
+- **Feet anchor** (the character's ground contact point) is pixel **(24, 46)** of every cell.
+  Every layer of the same frame must align to that anchor.
+- Characters **face right**; the game mirrors horizontally for left.
+- Rows are animations in this fixed order (columns = frames, left to right):
+
+| Row | Name | Frames | Default fps | Loops |
+| --- | --- | --- | --- | --- |
+| 0 | `idle` | 4 | 6 | yes |
+| 1 | `run` | 6 | 12 | yes |
+| 2 | `jump` | 2 | 10 | no |
+| 3 | `fall` | 2 | 10 | yes |
+| 4 | `dash` | 2 | 16 | no |
+| 5 | `slash_side` | 4 | 16 | no |
+| 6 | `slash_up` | 4 | 16 | no |
+| 7 | `slash_down` | 4 | 16 | no |
+| 8 | `hurt` | 1 | – | no |
+| 9 | `death` | 4 | 8 | no (holds last frame) |
+| 10 | `wall_slide` | 1 | – | yes |
+
+The slash rows draw only the character's pose (arm/weapon); the slash arc itself is a separate
+VFX sprite. The attack is active for ~0.12 s of a 0.26 s swing, so the impact pose should be
+frames 1–2.
+
+### Layers (back to front)
+
+| # | Layer | Folder | Driven by | Tint |
+| --- | --- | --- | --- | --- |
+| 1 | cape | `cape/` | Cape slot / back equipment | cape dye |
+| 2 | hair_back | `hair_back/` | Hair slot (same variant number as `hair`) | hair dye |
+| 3 | body | `body/` | Body slot | skin tone |
+| 4 | bottom | `bottom/` | Bottom slot / leg equipment | bottom dye |
+| 5 | top | `top/` | Top slot / body equipment | top dye |
+| 6 | face | `face/` | Face slot (eyes, mouth) | face tint (default white = untinted) |
+| 7 | hair | `hair/` | Hair slot | hair dye |
+| 8 | headgear | `headgear/` | Headgear slot / head equipment | headgear dye |
+| 9 | weapon | `weapon/` | Weapon slot / weapon equipment | weapon dye |
+
+- Parts are drawn in **greyscale** (use the full value range; keep a light base so tints read)
+  and tinted in-game by **multiplying** with the chosen colour (`self_modulate`). Pixels that must
+  keep their own colour (eye whites, metal glints) are a future "detail" layer; avoid them for now.
+- `hair_back` is optional per variant: if `hair_back/hair_back_NN.png` doesn't exist, nothing is
+  drawn behind the body for that hairstyle.
+- Variant files are numbered from **01** with two digits: `<layer>/<layer>_NN.png`. Appearance ids
+  in the save/protocol are these numbers (id 1 → `_01`). Ids 0 means "none" for optional slots
+  (cape, headgear, hair, top, bottom, weapon). The creator offers every consecutive variant it
+  finds on disk.
+- Equipment items reference variants by number (see `ITEMS` in
+  `crates/client/src/logic/character.rs`): e.g. weapon 1 Rusty Blade, weapon 2 Long Blade,
+  headgear 1 Leaf Cap, headgear 2 Iron Helm, top 2 Padded Tunic, bottom 2 Traveller Trousers,
+  cape 1 Wind Cape. Keep variant numbers stable once used.
+- **Hitbox reference:** the physics body is 10×26 px standing on the anchor; the side slash
+  hitbox reaches ~30 px in front, up-slash ~30 px above the head, down-slash ~28 px below the feet.
+  Keep the silhouette roughly within those bounds so hits read correctly.
+
+### Minimum set for a first playable look
+
+- body ×2, face ×3, hair ×4 (+ matching hair_back where the style needs it), top ×3, bottom ×3,
+  headgear ×3, cape ×3, weapon ×3. These counts match the placeholder catalogue, so the creator
+  works identically before and after the art lands.
+
+### `anim.json`
+
+Optional; the game uses the table above if the file is missing. Shape:
+
+```json
+{
+  "cell": [48, 48],
+  "anchor": [24, 46],
+  "columns": 6,
+  "rows": 11,
+  "animations": [
+    { "name": "idle", "row": 0, "frames": 4, "fps": 6, "loop": true },
+    { "name": "run",  "row": 1, "frames": 6, "fps": 12, "loop": true }
+  ]
+}
+```
+
+`animations` may also be an object keyed by name (`{"idle": {"row": 0, ...}}`). Missing fields
+fall back to the table above. Names must match the table.
+
+## Enemies (suggested)
+
+- One sheet per kind at `enemies/<kind>.png`, same convention as characters (cells sized to the
+  enemy, rows = `idle`, `move`, `hurt`, `death`, optional `attack`), feet anchor bottom-centre,
+  facing right.
+- First kind: **crawler** — small ground walker, physics box 20×14 px, suggested cell 32×32,
+  anchor (16, 30). (Code currently draws a placeholder; hooking the sheet up is a next step.)
+
+## Tiles (suggested)
+
+- `tiles/` 16×16 tilesets for Godot `TileMapLayer` with terrain autotiling (47-tile blob or
+  3×3 minimal set): solid ground, one-way platform (top 4 px collide), background wall, decoration.
+- One or two parallax background layers per biome at 640×360 (or wider, tileable horizontally).
+
+## VFX (suggested)
+
+- `vfx/slash_side.png`, `slash_up.png`, `slash_down.png`: 4-frame arcs (~48×32 / 32×48), white,
+  tinted in-game.
+- `vfx/hit_spark.png` (3–4 frames, 16×16), `vfx/dust_jump.png`, `vfx/dust_land.png`,
+  `vfx/dash_trail.png`, `vfx/loot_glow.png` (per-rarity tint), `vfx/level_up.png`.
+
+## UI (suggested)
+
+- Item icons 16×16 in one atlas (`ui/items.png`, row-major by item id).
+- HUD frame, HP bar (9-slice), XP bar, panel 9-slice, button states, cursor.
+- A pixel font (OFL licence) at 8 px and 16 px for HUD/menus.
+
+## Audio (suggested)
+
+Formats: SFX `.wav` (16-bit, 44.1 kHz, mono) or `.ogg`; music `.ogg` loops with clean loop points.
+
+SFX list (`audio/sfx/`): `jump`, `land`, `dash`, `wall_slide_loop`, `slash_swing_1..3`
+(variations), `slash_hit_flesh`, `slash_hit_solid`, `pogo_bounce`, `player_hurt`, `player_death`,
+`respawn`, `enemy_hurt`, `enemy_death`, `loot_drop_common`, `loot_drop_rare`, `pickup`,
+`level_up`, `equip`, `ui_move`, `ui_confirm`, `ui_back`, `player_join`, `player_leave`.
+
+Music (`audio/music/`): `title`, `explore_1`, `combat_1` (loops, 1–3 min).
+
+## Licensing
+
+Only commit assets we have the rights to ship (generated in-house, or permissive licences such as
+CC0/OFL with attribution recorded in `godot/assets/CREDITS.md`).
