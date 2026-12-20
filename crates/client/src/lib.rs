@@ -1,0 +1,19 @@
+//! Godot GDExtension for coop-action-rpg.
+//!
+//! - [`logic`] and [`net`]: plain Rust, unit-tested without the engine.
+//! - [`nodes`]: thin Godot classes that wire logic, input, physics, rendering and networking.
+
+pub mod logic;
+pub mod net;
+pub mod nodes;
+
+// gdext's entry point is an `unsafe impl`; confine the lint exception to this module.
+#[allow(unsafe_code)]
+mod entry {
+    use godot::prelude::*;
+
+    struct CoopExtension;
+
+    #[gdextension]
+    unsafe impl ExtensionLibrary for CoopExtension {}
+}

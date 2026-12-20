@@ -1,0 +1,287 @@
+//! Network client: a WebSocket connection running on its own thread with a single-threaded tokio
+//! runtime. The game (main) thread talks to it only through channels, so no Godot object is ever
+//! touched off the main thread.
+//!
+//! - Reliable messages go through an unbounded queue, in order.
+//! - Own player state and entity snapshots go through `watch` channels: latest-wins, so a slow
+//!   link never builds a backlog of stale positions.
+
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+use coop_protocol::{ClientMsg, EntityState, PlayerState, ServerMsg, decode, encode};
+use futures_util::{SinkExt, StreamExt};
+use tokio::sync::{mpsc as tmpsc, watch};
+use tokio_tungstenite::tungstenite::Message;
+
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Something the network thread reports to the game thread.
+#[derive(Debug, Clone, PartialEq)]
+pub enum NetEvent {
+    Message(ServerMsg),
+    /// Connection closed or failed. No further events follow.
+    Disconnected(String),
+}
+
+pub struct NetClient {
+    reliable: tmpsc::UnboundedSender<ClientMsg>,
+    state: watch::Sender<Option<PlayerState>>,
+    entities: watch::Sender<Option<Vec<EntityState>>>,
+    events: mpsc::Receiver<NetEvent>,
+}
+
+impl NetClient {
+    /// Starts connecting to `url` (e.g. `ws://127.0.0.1:7777`) and sends `hello` once connected.
+    /// Returns immediately; failures arrive as [`NetEvent::Disconnected`].
+    pub fn connect(url: String, hello: ClientMsg) -> Self {
+        let (reliable_tx, reliable_rx) = tmpsc::unbounded_channel();
+        let (state_tx, state_rx) = watch::channel(None);
+        let (entities_tx, entities_rx) = watch::channel(None);
+        let (event_tx, event_rx) = mpsc::channel();
+
+        let spawn = thread::Builder::new()
+            .name("coop-net".into())
+            .spawn(move || {
+                let rt = match tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                {
+                    Ok(rt) => rt,
+                    Err(e) => {
+                        let _ = event_tx.send(NetEvent::Disconnected(format!("runtime: {e}")));
+                        return;
+                    }
+                };
+                let reason = rt.block_on(run(
+                    url,
+                    hello,
+                    reliable_rx,
+                    state_rx,
+                    entities_rx,
+                    event_tx.clone(),
+                ));
+                let _ = event_tx.send(NetEvent::Disconnected(reason));
+            });
+        if let Err(e) = spawn {
+            // Unlikely; surface it through the normal path.
+            let (tx, rx) = mpsc::channel();
+            let _ = tx.send(NetEvent::Disconnected(format!("thread spawn: {e}")));
+            return Self {
+                reliable: reliable_tx,
+                state: state_tx,
+                entities: entities_tx,
+                events: rx,
+            };
+        }
+
+        Self {
+            reliable: reliable_tx,
+            state: state_tx,
+            entities: entities_tx,
+            events: event_rx,
+        }
+    }
+
+    /// Queues a reliable message.
+    pub fn send(&self, msg: ClientMsg) {
+        let _ = self.reliable.send(msg);
+    }
+
+    /// Publishes own state (latest-wins).
+    pub fn send_state(&self, state: PlayerState) {
+        let _ = self.state.send(Some(state));
+    }
+
+    /// Publishes entity snapshot (latest-wins). Only relayed if we are the authority.
+    pub fn send_entities(&self, states: Vec<EntityState>) {
+        let _ = self.entities.send(Some(states));
+    }
+
+    /// Drains pending events without blocking.
+    pub fn poll(&self) -> Vec<NetEvent> {
+        self.events.try_iter().collect()
+    }
+
+    /// Blocks up to `timeout` for the next event (tests / tools only; never on the game thread).
+    pub fn wait_event(&self, timeout: Duration) -> Option<NetEvent> {
+        self.events.recv_timeout(timeout).ok()
+    }
+}
+
+impl Drop for NetClient {
+    fn drop(&mut self) {
+        // Best-effort polite leave; dropping the senders then ends the network task.
+        let _ = self.reliable.send(ClientMsg::Leave);
+    }
+}
+
+async fn run(
+    url: String,
+    hello: ClientMsg,
+    mut reliable: tmpsc::UnboundedReceiver<ClientMsg>,
+    mut state: watch::Receiver<Option<PlayerState>>,
+    mut entities: watch::Receiver<Option<Vec<EntityState>>>,
+    events: mpsc::Sender<NetEvent>,
+) -> String {
+    let ws =
+        match tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(&url)).await {
+            Ok(Ok((ws, _))) => ws,
+            Ok(Err(e)) => return format!("connect to {url} failed: {e}"),
+            Err(_) => return format!("connect to {url} timed out"),
+        };
+    let (mut sink, mut source) = ws.split();
+
+    macro_rules! send {
+        ($msg:expr) => {
+            match encode(&$msg) {
+                Ok(b) => {
+                    if let Err(e) = sink.send(Message::Binary(b.into())).await {
+                        return format!("send failed: {e}");
+                    }
+                }
+                Err(e) => return format!("encode failed: {e}"),
+            }
+        };
+    }
+
+    send!(hello);
+
+    loop {
+        tokio::select! {
+            frame = source.next() => {
+                let bytes = match frame {
+                    Some(Ok(Message::Binary(b))) => b,
+                    Some(Ok(Message::Close(_))) | None => return "server closed the connection".into(),
+                    Some(Ok(_)) => continue,
+                    Some(Err(e)) => return format!("connection error: {e}"),
+                };
+                match decode::<ServerMsg>(&bytes) {
+                    Ok(msg) => {
+                        if events.send(NetEvent::Message(msg)).is_err() {
+                            return "client dropped".into();
+                        }
+                    }
+                    Err(e) => return format!("protocol error: {e}"),
+                }
+            }
+            msg = reliable.recv() => {
+                match msg {
+                    Some(ClientMsg::Leave) | None => {
+                        send!(ClientMsg::Leave);
+                        let _ = sink.close().await;
+                        return "left".into();
+                    }
+                    Some(m) => send!(m),
+                }
+            }
+            changed = state.changed() => {
+                if changed.is_err() { return "client dropped".into(); }
+                let s = *state.borrow_and_update();
+                if let Some(s) = s { send!(ClientMsg::State(s)); }
+            }
+            changed = entities.changed() => {
+                if changed.is_err() { return "client dropped".into(); }
+                let e = entities.borrow_and_update().clone();
+                if let Some(e) = e { send!(ClientMsg::EntityStates(e)); }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use coop_protocol::{Appearance, PROTOCOL_VERSION, PlayerId, Welcome};
+
+    fn start_server() -> String {
+        let (tx, rx) = std::sync::mpsc::channel();
+        thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(1)
+                .enable_all()
+                .build()
+                .unwrap();
+            rt.block_on(async move {
+                let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                tx.send(l.local_addr().unwrap()).unwrap();
+                coop_server::serve(l, std::future::pending()).await.unwrap();
+            });
+        });
+        format!("ws://{}", rx.recv().unwrap())
+    }
+
+    fn hello(name: &str) -> ClientMsg {
+        ClientMsg::Hello {
+            version: PROTOCOL_VERSION,
+            name: name.into(),
+            world: "net-test".into(),
+            appearance: Appearance::default(),
+        }
+    }
+
+    fn welcome(c: &NetClient) -> Welcome {
+        match c.wait_event(Duration::from_secs(5)) {
+            Some(NetEvent::Message(ServerMsg::Welcome(w))) => w,
+            other => panic!("expected welcome, got {other:?}"),
+        }
+    }
+
+    fn wait_for(c: &NetClient, mut pred: impl FnMut(&ServerMsg) -> bool) -> ServerMsg {
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while std::time::Instant::now() < deadline {
+            if let Some(NetEvent::Message(m)) = c.wait_event(Duration::from_millis(100))
+                && pred(&m)
+            {
+                return m;
+            }
+        }
+        panic!("timed out");
+    }
+
+    #[test]
+    fn two_clients_see_each_other_and_leave() {
+        let url = start_server();
+        let a = NetClient::connect(url.clone(), hello("A"));
+        let wa = welcome(&a);
+        let b = NetClient::connect(url, hello("B"));
+        let wb = welcome(&b);
+        assert_eq!(wb.players.len(), 1);
+        assert_eq!(wb.authority, wa.your_id);
+
+        wait_for(
+            &a,
+            |m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wb.your_id),
+        );
+
+        b.send_state(PlayerState {
+            pos: [42.0, 1.0],
+            ..Default::default()
+        });
+        let m = wait_for(&a, |m| matches!(m, ServerMsg::PlayerState { .. }));
+        assert!(
+            matches!(m, ServerMsg::PlayerState { id, state } if id == wb.your_id && state.pos[0] == 42.0)
+        );
+
+        drop(a);
+        wait_for(&b, |m| *m == ServerMsg::PlayerLeft { id: wa.your_id });
+        let m = wait_for(&b, |m| matches!(m, ServerMsg::AuthorityChanged { .. }));
+        assert_eq!(
+            m,
+            ServerMsg::AuthorityChanged {
+                authority: PlayerId(wb.your_id.0)
+            }
+        );
+    }
+
+    #[test]
+    fn connection_failure_is_reported() {
+        // Port 1 on localhost: nothing listens there.
+        let c = NetClient::connect("ws://127.0.0.1:1".into(), hello("x"));
+        match c.wait_event(Duration::from_secs(6)) {
+            Some(NetEvent::Disconnected(_)) => {}
+            other => panic!("expected Disconnected, got {other:?}"),
+        }
+    }
+}
