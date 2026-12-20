@@ -1,0 +1,319 @@
+{
+ "_style": "Punchy, clean, slightly stylised retro-flavoured 2D game sound effect, dry, no reverb, no voice, no music.",
+ "sounds": {
+  "player/slash_01": {
+   "event": "player_attack_swing",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Fast short sword slash whoosh through air, sharp swish, video game sound effect, dry"
+  },
+  "player/slash_02": {
+   "event": "player_attack_swing",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Quick light blade swipe whoosh, airy swish with slight metallic ring, 2D action game sfx, dry"
+  },
+  "player/slash_hit_01": {
+   "event": "player_attack_hit_enemy",
+   "duration": 0.7,
+   "influence": 0.5,
+   "text": "Meaty sword hit impact on creature flesh, punchy thwack with squelch, action game hit sound, dry"
+  },
+  "player/slash_clank": {
+   "event": "player_attack_hit_wall",
+   "duration": 0.7,
+   "influence": 0.5,
+   "text": "Sword striking stone wall or metal armour, sharp metallic clank with short ring, game sfx, dry"
+  },
+  "player/jump_01": {
+   "event": "player_jump",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Short light jump sound, quick upward whoosh with soft cloth rustle, retro platformer game sfx, dry"
+  },
+  "player/land_01": {
+   "event": "player_land",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Character landing on stone floor, soft heavy thud with gravel scuff, platformer game sfx, dry"
+  },
+  "player/dash": {
+   "event": "player_dash",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Fast dash burst, quick powerful air whoosh swoosh, stylised action game sfx, dry"
+  },
+  "player/footstep_stone_01": {
+   "event": "player_footstep",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Single boot footstep on stone floor, short crisp step, game sfx, dry"
+  },
+  "player/footstep_stone_02": {
+   "event": "player_footstep",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One light leather boot step on gritty stone, short tap with small gravel crunch, game sfx, dry"
+  },
+  "player/hurt": {
+   "event": "player_damaged",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Player character gets hit, solid punchy body blow thump with short crunchy distorted retro hit sting, no voice, 2D action game sfx, dry"
+  },
+  "player/death": {
+   "event": "player_died",
+   "duration": 1.5,
+   "influence": 0.5,
+   "text": "Player defeated, heavy impact followed by descending dark retro tone fading out, no voice, game sfx, dry"
+  },
+  "player/heal": {
+   "event": "player_heal",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Healing potion, short bottle gulp bubble then soft rising sparkling magical shimmer, fantasy game sfx, dry"
+  },
+  "enemies/crawler_chitter": {
+   "event": "crawler_idle",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Small insect creature chittering clicks, bug mandible clicking, creepy cave bug, game sfx, dry"
+  },
+  "enemies/crawler_death": {
+   "event": "crawler_died",
+   "duration": 0.8,
+   "influence": 0.5,
+   "text": "Bug creature squashed, wet squish splat with crunchy shell crack, game sfx, dry"
+  },
+  "enemies/flyer_wing_flap": {
+   "event": "flyer_flap",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Bat leathery wings flapping a few quick flaps, game sfx, dry"
+  },
+  "enemies/flyer_dive_screech": {
+   "event": "flyer_dive_attack",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Bat creature shrill screech while diving down, fast swoop with high pitched shriek, game sfx, dry"
+  },
+  "enemies/enemy_hurt_01": {
+   "event": "enemy_damaged",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Monster takes damage, short creature grunt squeal with punchy hit, non-human, game sfx, dry"
+  },
+  "ui/item_pickup_01": {
+   "event": "item_picked_up",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Item pickup, short bright upward pop with soft sparkle, retro flavoured game ui sfx, dry"
+  },
+  "ui/coin_pickup_01": {
+   "event": "coin_picked_up",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Single gold coin pickup, bright metallic coin clink ding, game sfx, dry"
+  },
+  "ui/level_up": {
+   "event": "player_level_up",
+   "duration": 1.5,
+   "influence": 0.5,
+   "text": "Level up, triumphant rising magical chime arpeggio with shimmering sparkle, fantasy rpg game sfx, dry"
+  },
+  "ui/equip_item": {
+   "event": "item_equipped",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Equipping armour or weapon, short metal and leather buckle clink, rpg inventory sfx, dry"
+  },
+  "ui/inventory_open": {
+   "event": "inventory_opened",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Opening leather bag inventory, quick soft leather flap rustle, rpg menu sfx, dry"
+  },
+  "ui/inventory_close": {
+   "event": "inventory_closed",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Closing leather satchel, short soft leather thump and buckle snap, rpg menu sfx, dry"
+  },
+  "ui/ui_hover": {
+   "event": "ui_focus_changed",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Tiny short soft UI tick click, subtle wooden menu cursor move blip, game interface sfx, dry"
+  },
+  "ui/ui_confirm": {
+   "event": "ui_accept",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Short positive UI confirm sound, bright two-note chime select, game menu sfx, dry"
+  },
+  "ui/ui_cancel": {
+   "event": "ui_cancel",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Short UI cancel back sound, soft descending two-note blip, game menu sfx, dry"
+  },
+  "ui/player_joined": {
+   "event": "coop_player_joined",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Friendly rising bell chime notification, player joined game, warm magical ascending tones, game sfx, dry"
+  },
+  "ui/player_left": {
+   "event": "coop_player_left",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Soft descending bell chime notification, player left game, gentle falling tones, game sfx, dry"
+  },
+  "world/chest_open": {
+   "event": "chest_opened",
+   "duration": 1.2,
+   "influence": 0.5,
+   "text": "Old wooden treasure chest opening, creaky hinge and lid thump followed by soft sparkle, fantasy game sfx, dry"
+  },
+  "world/cave_ambience_loop": {
+   "event": "ambience_cave",
+   "duration": 10.0,
+   "influence": 0.4,
+   "loop": true,
+   "text": "Underground cave ambience, sparse water drips echoing, soft distant low wind, calm seamless background loop"
+  },
+  "player/slash_03": {
+   "event": "player_attack_swing",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Fast short sword slash whoosh through air, sharp swish, video game sound effect, dry"
+  },
+  "player/slash_hit_02": {
+   "event": "player_attack_hit_enemy",
+   "duration": 0.7,
+   "influence": 0.5,
+   "text": "Meaty sword hit impact on creature flesh, punchy thwack with squelch, action game hit sound, dry"
+  },
+  "player/slash_hit_03": {
+   "event": "player_attack_hit_enemy",
+   "duration": 0.7,
+   "influence": 0.5,
+   "text": "Meaty sword hit impact on creature flesh, punchy thwack with squelch, action game hit sound, dry"
+  },
+  "player/footstep_stone_03": {
+   "event": "player_footstep",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Single boot footstep on stone floor, short crisp step, game sfx, dry"
+  },
+  "player/jump_02": {
+   "event": "player_jump",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Short light jump sound, quick upward whoosh with soft cloth rustle, retro platformer game sfx, dry"
+  },
+  "player/jump_03": {
+   "event": "player_jump",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Short light jump sound, quick upward whoosh with soft cloth rustle, retro platformer game sfx, dry"
+  },
+  "player/land_02": {
+   "event": "player_land",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Character landing on stone floor, soft heavy thud with gravel scuff, platformer game sfx, dry"
+  },
+  "player/land_03": {
+   "event": "player_land",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Character landing on stone floor, soft heavy thud with gravel scuff, platformer game sfx, dry"
+  },
+  "enemies/enemy_hurt_02": {
+   "event": "enemy_damaged",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Monster takes damage, short creature grunt squeal with punchy hit, non-human, game sfx, dry"
+  },
+  "enemies/enemy_hurt_03": {
+   "event": "enemy_damaged",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Monster takes damage, short creature grunt squeal with punchy hit, non-human, game sfx, dry"
+  },
+  "ui/coin_pickup_02": {
+   "event": "coin_picked_up",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Single gold coin pickup, bright metallic coin clink ding, game sfx, dry"
+  },
+  "ui/coin_pickup_03": {
+   "event": "coin_picked_up",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Single gold coin pickup, bright metallic coin clink ding, game sfx, dry"
+  },
+  "ui/item_pickup_02": {
+   "event": "item_picked_up",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Item pickup, short bright upward pop with soft sparkle, retro flavoured game ui sfx, dry"
+  },
+  "ui/item_pickup_03": {
+   "event": "item_picked_up",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Item pickup, short bright upward pop with soft sparkle, retro flavoured game ui sfx, dry"
+  },
+  "player/wall_slide_loop": {
+   "event": "player_wall_slide",
+   "duration": 2.0,
+   "influence": 0.5,
+   "loop": true,
+   "text": "Continuous gritty scrape of gloves and boots sliding down a rough stone wall, steady sustained friction, seamless loop, game sfx, dry"
+  },
+  "player/pogo_bounce": {
+   "event": "player_down_slash_bounce",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Downward sword strike bouncing off enemy, sharp metallic ping with springy boing rebound, retro action game sfx, dry"
+  },
+  "player/low_health_warning": {
+   "event": "player_low_health",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Low health warning, muffled heartbeat thump-thump with faint tense pulse tone, game sfx, dry"
+  },
+  "ui/rare_loot_sting": {
+   "event": "rare_item_dropped",
+   "duration": 1.5,
+   "influence": 0.5,
+   "text": "Rare treasure item drop, glittering magical shimmer with bright ascending chime sting, fantasy rpg loot sfx, dry"
+  },
+  "world/door_open": {
+   "event": "door_opened",
+   "duration": 2.0,
+   "influence": 0.5,
+   "text": "Heavy ancient stone gate grinding open with rumbling scrape, ending in a solid thud, fantasy dungeon sfx, dry"
+  },
+  "world/checkpoint_activate": {
+   "event": "checkpoint_activated",
+   "duration": 1.5,
+   "influence": 0.5,
+   "text": "Ancient rune shrine activating, warm magical whoosh ignition with soft resonant glowing hum and chime, fantasy game save point sfx, dry"
+  },
+  "enemies/enemy_spawn": {
+   "event": "enemy_spawned",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Dark creature emerging, short dark magical swirl whoosh with low rumble pop, game enemy spawn sfx, dry"
+  },
+  "enemies/boss_roar": {
+   "event": "boss_roar",
+   "duration": 2.5,
+   "influence": 0.5,
+   "text": "Huge monstrous beast roar, deep guttural growling bellow, giant cave creature, game boss sfx, dry"
+  }
+ }
+}
