@@ -129,5 +129,22 @@
   {"id": "tailor_wanderer_robe", "cat": "Tailoring", "level": 12, "coins": 44, "in": [[954, 6], [953, 4]], "out": {"cosmetic": "item/top_33"}, "skill": "stillwork", "stations": ["still"]},
   {"id": "tailor_moth_hat", "cat": "Tailoring", "level": 10, "coins": 40, "in": [[954, 3], [957, 2]], "out": {"cosmetic": "item/headgear_33"}, "skill": "stillwork", "stations": ["still"]},
   {"id": "tailor_soot_smudges", "cat": "Tailoring", "level": 1, "coins": 22, "in": [[955, 2]], "out": {"cosmetic": "item/face_acc_15"}, "skill": "stillwork", "stations": ["still"]},
-  {"id": "tailor_pattern_checks", "cat": "Tailoring", "level": 8, "coins": 36, "in": [[954, 4]], "out": {"cosmetic": "pattern/checks"}, "skill": "hearthcraft", "stations": ["kitchen"]}
+  {"id": "tailor_pattern_checks", "cat": "Tailoring", "level": 8, "coins": 36, "in": [[954, 4]], "out": {"cosmetic": "pattern/checks"}, "skill": "hearthcraft", "stations": ["kitchen"]},
+  { "id": "furn_iron_candelabra", "cat": "Furnishings", "skill": "anvilwork", "stations": ["forge"], "level": 8, "coins": 30, "in": [[1102, 2], [953, 2]], "out": { "furnishing": "iron_candelabra" } },
+  { "id": "furn_ring_chandelier", "cat": "Furnishings", "skill": "anvilwork", "stations": ["forge"], "level": 16, "coins": 60, "in": [[1102, 4], [1101, 2]], "out": { "furnishing": "ring_chandelier" } },
+  { "id": "furn_display_anvil", "cat": "Furnishings", "skill": "anvilwork", "stations": ["forge"], "level": 12, "coins": 40, "in": [[1102, 3], [1031, 2]], "out": { "furnishing": "display_anvil" } },
+  { "id": "furn_pot_stove", "cat": "Furnishings", "skill": "anvilwork", "stations": ["forge"], "level": 20, "coins": 80, "in": [[1102, 4], [1033, 2]], "out": { "furnishing": "pot_stove" } },
+  { "id": "furn_armour_stand", "cat": "Furnishings", "skill": "anvilwork", "stations": ["forge"], "level": 24, "coins": 90, "in": [[1103, 2], [1105, 2]], "out": { "furnishing": "armour_stand" } },
+  { "id": "furn_copper_kettle", "cat": "Furnishings", "skill": "anvilwork", "stations": ["forge"], "level": 4, "coins": 15, "in": [[1101, 1]], "out": { "furnishing": "copper_kettle" } },
+  { "id": "furn_berry_pie", "cat": "Furnishings", "skill": "hearthcraft", "stations": ["kitchen"], "level": 3, "coins": 10, "in": [[1011, 2], [1021, 1]], "out": { "furnishing": "berry_pie" } },
+  { "id": "furn_tea_set", "cat": "Furnishings", "skill": "hearthcraft", "stations": ["kitchen"], "level": 10, "coins": 25, "in": [[1011, 2], [1101, 1]], "out": { "furnishing": "tea_set" } },
+  { "id": "furn_spice_rack", "cat": "Furnishings", "skill": "hearthcraft", "stations": ["kitchen"], "level": 14, "coins": 30, "in": [[1012, 3], [1031, 2]], "out": { "furnishing": "spice_rack" } },
+  { "id": "furn_bread_basket", "cat": "Furnishings", "skill": "hearthcraft", "stations": ["kitchen"], "level": 6, "coins": 12, "in": [[1011, 1], [954, 1]], "out": { "furnishing": "bread_basket" } },
+  { "id": "furn_hearth_oven", "cat": "Furnishings", "skill": "hearthcraft", "stations": ["kitchen"], "level": 22, "coins": 90, "in": [[1031, 6], [956, 4], [1013, 2]], "out": { "furnishing": "hearth_oven" } },
+  { "id": "furn_plate_shelf", "cat": "Furnishings", "skill": "hearthcraft", "stations": ["kitchen"], "level": 18, "coins": 35, "in": [[1031, 3], [1101, 1]], "out": { "furnishing": "plate_shelf" } },
+  { "id": "furn_potion_shelf", "cat": "Furnishings", "skill": "stillwork", "stations": ["still"], "level": 8, "coins": 25, "in": [[953, 3], [1031, 2]], "out": { "furnishing": "potion_shelf" } },
+  { "id": "furn_terrarium", "cat": "Furnishings", "skill": "stillwork", "stations": ["still"], "level": 14, "coins": 40, "in": [[1013, 2], [1001, 1]], "out": { "furnishing": "terrarium" } },
+  { "id": "furn_alembic", "cat": "Furnishings", "skill": "stillwork", "stations": ["still"], "level": 20, "coins": 55, "in": [[1001, 2], [1101, 2]], "out": { "furnishing": "alembic" } },
+  { "id": "furn_dye_vats", "cat": "Furnishings", "skill": "stillwork", "stations": ["still"], "level": 12, "coins": 35, "in": [[1031, 4], [953, 2]], "out": { "furnishing": "dye_vats" } },
+  { "id": "furn_glowcap_pot", "cat": "Furnishings", "skill": "stillwork", "stations": ["still"], "level": 26, "coins": 60, "in": [[1013, 3], [1109, 1]], "out": { "furnishing": "glowcap_pot" } }
 ]

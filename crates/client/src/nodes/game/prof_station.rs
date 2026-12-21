@@ -379,6 +379,7 @@ impl Game {
                 )
             }
             Some(Crafted::Dye(_) | Crafted::Cosmetic(_)) => format!("{} unlocked", r.name()),
+            Some(Crafted::Furnishing(_)) => format!("{} made: it waits in your lodging", r.name()),
             Some(Crafted::Feast(_)) => format!("{} served", r.name()),
             None => r.name(),
         };
