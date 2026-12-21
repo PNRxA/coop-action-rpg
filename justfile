@@ -44,6 +44,14 @@ solo: client
 import: client
     {{godot}} --headless --path godot --import
 
+# Validate every zone file in godot/levels and the exit graph.
+levels:
+    cargo run -q -p coop-client --bin validate-levels
+
+# Screenshot every zone + the world map into DIR (needs a display; e.g. under xvfb-run).
+world-shots DIR: client
+    {{godot}} --rendering-driver opengl3 --path godot -- --solo --world-shots={{DIR}}
+
 # Headless smoke test: server + two bot clients that must see each other.
 smoke:
     GODOT={{godot}} ./scripts/smoke.sh

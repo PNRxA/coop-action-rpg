@@ -26,3 +26,7 @@ coop-server.workspace = true
 
 [lints]
 workspace = true
+
+[[bin]]
+name = "validate-levels"
+path = "src/bin/validate_levels.rs"
