@@ -78,6 +78,22 @@ pub mod ev {
     pub const FOOTSTEP_CRYSTAL: &str = "footstep_crystal";
     pub const FOOTSTEP_METAL: &str = "footstep_metal";
     pub const AMBIENCE_CRYSTAL: &str = "ambience_crystal";
+    // Professions (`sfx/professions`).
+    pub const PROF_STRIKE: &str = "prof_strike";
+    pub const PROF_STRIKE_PERFECT: &str = "prof_strike_perfect";
+    pub const PROF_CRYSTAL: &str = "prof_crystal";
+    pub const PROF_CUT: &str = "prof_cut";
+    pub const PROF_SNAP_SHUT: &str = "prof_snap_shut";
+    pub const PROF_REEL_LOOP: &str = "prof_reel_loop";
+    pub const PROF_LINE_SNAP: &str = "prof_line_snap";
+    pub const PROF_SPLASH: &str = "prof_splash";
+    pub const PROF_PRY: &str = "prof_pry";
+    pub const PROF_JAM: &str = "prof_jam";
+    pub const PROF_SIZZLE: &str = "prof_sizzle";
+    pub const PROF_BUBBLE: &str = "prof_bubble";
+    pub const CAMPFIRE_LOOP: &str = "campfire_loop";
+    pub const BOMB_THROW: &str = "bomb_throw";
+    pub const BOMB_POP: &str = "bomb_pop";
     pub const AMBIENCE_FOUNDRY: &str = "ambience_foundry";
 }
 
@@ -200,6 +216,16 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
         "quest_accepted" | "quest_complete" => EventMix::ui(-4.0, 0.5),
         "quest_updated" => EventMix::ui(-8.0, 0.2),
         "skill_level_up" => EventMix::ui(-4.0, 0.5),
+        // Professions: the local player's checks (no distance), other players' at the node.
+        ev::PROF_REEL_LOOP => EventMix::sfx(-12.0, 1, 0.0),
+        ev::CAMPFIRE_LOOP => EventMix {
+            max_distance: 220.0,
+            ..EventMix::sfx(-10.0, 1, 0.0)
+        },
+        ev::PROF_STRIKE | ev::PROF_CUT | ev::PROF_PRY => EventMix::sfx(-6.0, 3, 0.05),
+        ev::PROF_STRIKE_PERFECT | ev::PROF_CRYSTAL => EventMix::sfx(-8.0, 2, 0.1),
+        ev::PROF_SIZZLE | ev::PROF_BUBBLE => EventMix::ui(-8.0, 0.3),
+        ev::BOMB_POP => EventMix::sfx(-4.0, 3, 0.05),
         "skill_node_learned" => EventMix::ui(-6.0, 0.1),
         _ => default_mix(category),
     }
@@ -670,6 +696,21 @@ mod tests {
             ev::JOINED,
             ev::LEFT,
             ev::AMBIENCE_CAVE,
+            ev::PROF_STRIKE,
+            ev::PROF_STRIKE_PERFECT,
+            ev::PROF_CRYSTAL,
+            ev::PROF_CUT,
+            ev::PROF_SNAP_SHUT,
+            ev::PROF_REEL_LOOP,
+            ev::PROF_LINE_SNAP,
+            ev::PROF_SPLASH,
+            ev::PROF_PRY,
+            ev::PROF_JAM,
+            ev::PROF_SIZZLE,
+            ev::PROF_BUBBLE,
+            ev::CAMPFIRE_LOOP,
+            ev::BOMB_THROW,
+            ev::BOMB_POP,
             ev::AMBIENCE_CRYSTAL,
             ev::AMBIENCE_FOUNDRY,
             ev::FOOTSTEP_MOSS,

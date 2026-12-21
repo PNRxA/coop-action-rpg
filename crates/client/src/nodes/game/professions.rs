@@ -662,6 +662,22 @@ impl Game {
         }
         s.prof.last_hp = s.player.bind().hp;
         s.prof.restart_lock = (s.prof.restart_lock - dt).max(0.0);
+        // Camp-fires crackle (positional; culled by distance like other world loops).
+        let feet = s.player.bind().feet();
+        let fire = s
+            .prof
+            .stations
+            .iter()
+            .filter(|st| st.station == "campfire")
+            .map(|st| st.pos)
+            .min_by(|a, b| (*a - feet).length().total_cmp(&(*b - feet).length()))
+            .filter(|p| (*p - feet).length() < 240.0);
+        audio::set_loop(
+            "campfire",
+            crate::logic::audio::ev::CAMPFIRE_LOOP,
+            fire,
+            false,
+        );
         self.prof_hud(s);
     }
 
@@ -953,8 +969,18 @@ impl Game {
         };
         let st = a.game.tick(dt, input);
         if let Some(hit) = a.game.take_hit() {
-            self.prof_hit_fx(s, def.game, pos, hit);
+            let crystal = kind.ends_with("_seam");
+            self.prof_hit_fx(s, def.game, pos, hit, crystal);
         }
+        // The reel clicks while you wind it in.
+        let reeling =
+            matches!(a.game, MiniGame::Reel(_)) && input.primary_held && st == Status::Running;
+        audio::set_loop(
+            "prof_reel",
+            crate::logic::audio::ev::PROF_REEL_LOOP,
+            reeling.then_some(pos),
+            true,
+        );
         a.view.show(a.game.view());
         a.view.set_prompts(&a.game.prompts());
         // Fishing line from the player to the pool, bobbing.
@@ -976,9 +1002,15 @@ impl Game {
             Status::Running => s.prof.active = Some(a),
             Status::Failed(reason) => {
                 godot_print!("[prof] failed at {node_id}: {reason}");
+                if reason == "The line snapped!" {
+                    audio::play(crate::logic::audio::ev::PROF_LINE_SNAP);
+                }
                 self.prof_end(s, a, &node_id, def.skill.clone(), Some(reason));
             }
             Status::Done(outcome) => {
+                if matches!(a.game, MiniGame::Reel(_)) {
+                    audio::play(crate::logic::audio::ev::PROF_SPLASH);
+                }
                 let catch = a.catch;
                 let rich = a.rich;
                 self.prof_end(s, a, &node_id, def.skill.clone(), None);
@@ -987,27 +1019,40 @@ impl Game {
         }
     }
 
-    fn prof_hit_fx(&mut self, s: &mut Session, game: GameKind, pos: V2, hit: Hit) {
+    fn prof_hit_fx(&mut self, s: &mut Session, game: GameKind, pos: V2, hit: Hit, crystal: bool) {
+        use crate::logic::audio::ev;
         let at = pos - V2::new(0.0, 8.0);
+        // Crystal seams chime instead of chinking.
+        let hit_sound = match game {
+            GameKind::Strike if crystal => ev::PROF_CRYSTAL,
+            GameKind::Strike => ev::PROF_STRIKE,
+            GameKind::Cut => ev::PROF_CUT,
+            GameKind::Pry => ev::PROF_PRY,
+            GameKind::Reel => ev::HIT,
+        };
         match hit {
             Hit::Perfect => {
-                audio::play(crate::logic::audio::ev::POGO);
+                audio::play(match game {
+                    GameKind::Strike if crystal => ev::PROF_CRYSTAL,
+                    GameKind::Strike => ev::PROF_STRIKE_PERFECT,
+                    _ => hit_sound,
+                });
                 s.combat
                     .fx
                     .bind_mut()
                     .hit_spark(at, V2::new(0.0, -1.0), true);
             }
             Hit::Good => {
-                audio::play(match game {
-                    GameKind::Strike | GameKind::Pry => crate::logic::audio::ev::CLANK,
-                    _ => crate::logic::audio::ev::HIT,
-                });
+                audio::play(hit_sound);
                 s.combat
                     .fx
                     .bind_mut()
                     .hit_spark(at, V2::new(0.0, -1.0), false);
             }
-            Hit::Miss => audio::play(crate::logic::audio::ev::UI_CANCEL),
+            Hit::Miss => audio::play(match game {
+                GameKind::Pry => ev::PROF_JAM,
+                _ => ev::UI_CANCEL,
+            }),
         }
     }
 
@@ -1022,6 +1067,15 @@ impl Game {
     ) {
         a.view.free();
         s.prof.restart_lock = RESTART_LOCK;
+        audio::set_loop(
+            "prof_reel",
+            crate::logic::audio::ev::PROF_REEL_LOOP,
+            None,
+            true,
+        );
+        if reason == Some("It snapped shut!") {
+            audio::play(crate::logic::audio::ev::PROF_SNAP_SHUT);
+        }
         if let Some(mut l) = a.line.take() {
             l.queue_free();
         }
@@ -1280,7 +1334,8 @@ impl Game {
             fx.death_burst(at, Color::from_rgb(1.0, 0.8, 0.5));
             fx.hit_spark(at, V2::new(0.0, -1.0), true);
         }
-        audio::play(crate::logic::audio::ev::CLANK);
+        audio::play(crate::logic::audio::ev::BOMB_THROW);
+        audio::play_at(crate::logic::audio::ev::BOMB_POP, at);
         let power = match st.kind {
             crate::logic::kit::data::StatusKind::Burn
             | crate::logic::kit::data::StatusKind::Poison => (attack * 15 / 100).max(1),

@@ -34,6 +34,8 @@ pub(crate) fn ui_event(name: &'static str) {
         "shop_unlock" | "title_set" => ev::EQUIP,
         "forge_craft" | "forge_salvage" | "forge_upgrade" => ev::ITEM,
         "forge_reroll" | "milestone" => ev::RARE_ITEM,
+        "prof_craft_cook" => ev::PROF_SIZZLE,
+        "prof_craft_brew" => ev::PROF_BUBBLE,
         "bounty_complete" => ev::LEVEL_UP,
         "station_open" => ev::INVENTORY_OPEN,
         "station_close" => ev::INVENTORY_CLOSE,

@@ -157,8 +157,10 @@ Launch flags: `--prof-test` (solo: every node of the zone, then kitchen, still, 
 hit, eat / coat / learn / throw; logs `[prof] self-test ok`), `--prof-test=coop [--prof-feast]`,
 `--prof-bot` (the bot plays any check), `--prof-shots=<dir>` (windowed screenshots).
 
-## Wanted sounds
+## Sounds
 
-Pick strike on ore (and a ringing perfect), crystal chime, leaf cut / snip, plant snap-shut,
-reel click loop, line snap, fish splash, pry creak / jam clunk, sizzling pan, bubbling still,
-camp-fire crackle loop, bomb throw / pop. Existing SFX stand in for all of them today.
+`sfx/professions/` (ElevenLabs, prompts in `tools/audiogen/prompts.json`): pick strike on ore
+and a ringing perfect, a crystal chime (seams), leaf snip (cuts), plant snapping shut (fragile
+plants when hit), a reel click loop while reeling, line snap, splash (a catch), pry creak / jam
+clunk, sizzle (kitchen and camp-fire batches), bubbling still, a positional camp-fire crackle
+loop, bomb throw / pop.

@@ -707,6 +707,98 @@
    "duration": 1.0,
    "influence": 0.6,
    "text": "Learning a new skill: soft magical rune click followed by a short shimmering ember whoosh and a warm low chime, fantasy rpg UI sfx, dry"
+  },
+  "professions/pick_strike": {
+   "event": "prof_strike",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Iron mining pick striking a rock ore vein, sharp stony chink with small gravel crumble, dry 2D game sound effect"
+  },
+  "professions/pick_perfect": {
+   "event": "prof_strike_perfect",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Mining pick strikes ore perfectly, bright metallic ring that sustains briefly like a struck tuning fork over a rock chink, satisfying, dry game sfx"
+  },
+  "professions/crystal_chime": {
+   "event": "prof_crystal",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Small hammer tapping a glowing crystal, clear glassy chime with a short shimmering tail, magical but subtle, dry game sfx"
+  },
+  "professions/leaf_snip": {
+   "event": "prof_cut",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Quick sharp snip of small shears cutting a fresh plant stem, crisp leafy rustle, dry game sound effect"
+  },
+  "professions/plant_snap": {
+   "event": "prof_snap_shut",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Fleshy carnivorous plant snapping shut, quick wet leafy clap, startling, dry game sfx"
+  },
+  "professions/reel_click_loop": {
+   "event": "prof_reel_loop",
+   "duration": 1.5,
+   "influence": 0.6,
+   "text": "Fishing reel being wound, steady fast ratchet clicking, seamless loop, dry game sound effect",
+   "loop": true
+  },
+  "professions/line_snap": {
+   "event": "prof_line_snap",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Taut fishing line snapping, sharp twang with a whip crack, dry game sfx"
+  },
+  "professions/splash": {
+   "event": "prof_splash",
+   "duration": 0.8,
+   "influence": 0.5,
+   "text": "Small fish splashing out of a pond onto the bank, short water splash with droplets, dry game sfx"
+  },
+  "professions/pry_creak": {
+   "event": "prof_pry",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Crowbar prying old wood and rusty metal apart, short creak and groan with a small pop, dry game sfx"
+  },
+  "professions/jam_clunk": {
+   "event": "prof_jam",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Crowbar slipping and jamming in rusted machinery, dull heavy metallic clunk, dry game sfx"
+  },
+  "professions/sizzle": {
+   "event": "prof_sizzle",
+   "duration": 1.5,
+   "influence": 0.5,
+   "text": "Food dropped into a hot frying pan, lively sizzle that fades, cooking, dry game sound effect"
+  },
+  "professions/still_bubble": {
+   "event": "prof_bubble",
+   "duration": 1.5,
+   "influence": 0.5,
+   "text": "Small copper alchemy still bubbling, liquid blubs and a soft glassy clink, dry game sound effect"
+  },
+  "professions/campfire_loop": {
+   "event": "campfire_loop",
+   "duration": 4.0,
+   "influence": 0.5,
+   "text": "Small cosy camp-fire crackling and popping softly, gentle wood crackle, seamless loop, no wind, no music",
+   "loop": true
+  },
+  "professions/bomb_throw": {
+   "event": "bomb_throw",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Small clay bomb thrown, quick whoosh with a hissing fuse, dry game sfx"
+  },
+  "professions/bomb_pop": {
+   "event": "bomb_pop",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Small alchemical bomb bursting, punchy pop and puff with glass shards tinkling, not a big explosion, dry game sfx"
   }
  }
 }

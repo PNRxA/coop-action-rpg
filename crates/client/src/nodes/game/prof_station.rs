@@ -386,7 +386,12 @@ impl Game {
         if batch.saved > 0 {
             msg.push_str(&format!(" (saved {} ingredient(s))", batch.saved));
         }
-        Ok(("forge_craft_prof", msg))
+        let sound = match r.stations.first().map(String::as_str) {
+            Some("kitchen" | "campfire") => "prof_craft_cook",
+            Some("still") => "prof_craft_brew",
+            _ => "forge_craft_prof",
+        };
+        Ok((sound, msg))
     }
 
     pub(super) fn prof_station_hint(&self, screen: Screen) -> Vec<(String, Color)> {
