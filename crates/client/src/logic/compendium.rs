@@ -169,6 +169,10 @@ pub const TITLES: &[(&str, &str)] = &[
     ("many_hands", "of Many Hands"),
     ("ember_sage", "Ember Sage"),
     ("hearthguard", "Hearthguard"),
+    // Quest rewards (`data/quests.json`).
+    ("the_kindled", "the Kindled"),
+    ("lampbreaker", "Lampbreaker"),
+    ("lanternbearer", "Lanternbearer"),
 ];
 
 /// Title everyone starts with.

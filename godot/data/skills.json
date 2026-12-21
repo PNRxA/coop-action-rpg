@@ -53,6 +53,19 @@
     "assist": 0.0,
     "level_scale_pct": 12
   },
+  "quest_xp": {
+    "_doc": "Quests and talking feed skills (logic/quests). `rates` are flat bases (scaled with the skill's level like other flat sources) named by quest rewards and dialogue `xp` effects; `objective` is paid once per finished objective to the skill in `objective_skill` (by objective type; `kill_with_ally` for co-op kills); `met` to `met_skill` the first time you talk to someone.",
+    "rates": { "small": 120.0, "medium": 300.0, "large": 600.0, "objective": 30.0, "met": 45.0 },
+    "objective_skill": {
+      "enter": "wayfaring", "discover": "wayfaring", "reach": "vaulting", "race": "stride",
+      "buy": "haggling", "sell": "haggling", "deliver": "haggling",
+      "chest": "gleaning", "collect": "gleaning", "break": "gleaning",
+      "craft": "anvilwork", "upgrade": "anvilwork", "salvage": "anvilwork",
+      "ability": "emberlore", "revive": "kinship", "emote": "kinship", "party": "kinship",
+      "kill_with_ally": "kinship", "talk": "kinship"
+    },
+    "met_skill": "kinship"
+  },
   "kill": {
     "xp_mul_pct": 800,
     "weapon_pct": 100,

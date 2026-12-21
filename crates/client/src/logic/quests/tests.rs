@@ -1,0 +1,1411 @@
+//! Quest / dialogue engine tests and the content lint (every quest completable, references
+//! valid, the main chain without dead ends).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use super::data::*;
+use super::dialogue::{self, Run};
+use super::state::*;
+use crate::logic::character::Character;
+use crate::logic::world::WorldDef;
+use crate::logic::zone::ObjKind as ZObj;
+
+// ---------------------------------------------------------------------------------------------
+// A fake world
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Default)]
+struct Mock {
+    zone: String,
+    pos: (f32, f32),
+    skills: BTreeMap<String, u16>,
+    items: BTreeMap<u16, u32>,
+    bosses: BTreeSet<String>,
+    coins: u32,
+    allies: usize,
+    now: u64,
+    zones: BTreeSet<String>,
+    waypoints: BTreeSet<String>,
+}
+
+impl QuestWorld for Mock {
+    fn skill_level(&self, id: &str) -> u16 {
+        self.skills.get(id).copied().unwrap_or(1)
+    }
+    fn item_count(&self, item: u16) -> u32 {
+        self.items.get(&item).copied().unwrap_or(0)
+    }
+    fn take_items(&mut self, item: u16, n: u32) -> bool {
+        let have = self.item_count(item);
+        if have < n {
+            return false;
+        }
+        self.items.insert(item, have - n);
+        true
+    }
+    fn boss_defeated(&self, kind: &str) -> bool {
+        self.bosses.contains(kind)
+    }
+    fn coins(&self) -> u32 {
+        self.coins
+    }
+    fn zone(&self) -> &str {
+        &self.zone
+    }
+    fn tile_pos(&self) -> (f32, f32) {
+        self.pos
+    }
+    fn allies_here(&self) -> usize {
+        self.allies
+    }
+    fn now(&self) -> u64 {
+        self.now
+    }
+    fn discovered(&self, what: DiscoverWhat, id: Option<&str>) -> u32 {
+        let set = match what {
+            DiscoverWhat::Zone => &self.zones,
+            DiscoverWhat::Waypoint => &self.waypoints,
+            _ => return 0,
+        };
+        match id {
+            Some(z) => u32::from(set.contains(z)),
+            None => set.len() as u32,
+        }
+    }
+}
+
+impl Mock {
+    fn new() -> Self {
+        Mock {
+            zone: "hub".into(),
+            now: 1_000_000,
+            ..Default::default()
+        }
+    }
+    fn go(&mut self, zone: &str) {
+        self.zone = zone.to_owned();
+        self.zones.insert(zone.to_owned());
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// A small synthetic catalogue: one quest per objective type
+// ---------------------------------------------------------------------------------------------
+
+const T_NPCS: &str = r#"{"npcs": [
+  {"id": "ann", "name": "Ann", "dialogue": [
+     {"when": {"ready": "deliver"}, "start": "ann_turnin"},
+     {"start": "ann_hi"}]},
+  {"id": "bob", "name": "Bob", "dialogue": [{"start": "bob_hi"}]}
+]}"#;
+
+const T_DIALOGUE: &str = r#"{"dialogues": {
+  "ann_hi": {"npc": "ann", "lines": [
+     {"say": "Hello.", "alt": [{"when": {"flag": "friend"}, "say": "Hello, friend."}]},
+     {"say": "Help me?", "choices": [
+        {"say": "Yes", "do": [{"start": "kill"}], "goto": "yes"},
+        {"say": "Rich answer", "when": {"coins": 100}, "goto": "rich"},
+        {"say": "No"}]},
+     {"id": "yes", "say": "Thanks!", "do": [{"flag": "friend"}], "end": true},
+     {"id": "rich", "say": "Oh.", "who": "bob"}
+  ]},
+  "ann_turnin": {"npc": "ann", "lines": [{"say": "My things!"}]},
+  "bob_hi": {"npc": "bob", "lines": [{"say": "Hm.", "goto": "end"}, {"say": "never"}]}
+}}"#;
+
+const T_QUESTS: &str = r#"{"quests": {
+  "kill": {"name": "K", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [
+       {"type": "kill", "kind": "grub", "count": 2, "text": "grubs"},
+       {"type": "kill", "elite": true, "text": "an elite", "optional": true}]}],
+    "rewards": {"coins": 5}, "next": "boss"},
+  "boss": {"name": "B", "kind": "main", "order": 2, "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [{"type": "kill", "kind": "colossus", "boss": true, "text": "b"}]}]},
+  "enter": {"name": "E", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [
+       {"type": "enter", "zone": "a", "text": "a"}, {"type": "enter", "zone": "b", "text": "b"}]}]},
+  "discover": {"name": "D", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [
+       {"type": "discover", "what": "zone", "count": 3, "text": "z"},
+       {"type": "discover", "what": "waypoint", "id": "w", "text": "w"},
+       {"type": "discover", "what": "secret", "text": "s"},
+       {"type": "discover", "what": "lever", "id": "a", "text": "l"}]}]},
+  "reach": {"name": "R", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [{"type": "reach", "zone": "a", "x": 10, "y": 5, "text": "r"}]}]},
+  "race": {"name": "Ra", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [{"type": "race", "zone": "b", "secs": 10, "text": "r"}]}]},
+  "collect": {"name": "C", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [{"type": "collect", "item": 951, "count": 3, "text": "c"}]},
+              {"text": "t", "objectives": [{"type": "talk", "npc": "bob", "text": "t"}]}]},
+  "deliver": {"name": "De", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [
+       {"type": "chest", "text": "c"},
+       {"type": "deliver", "item": 953, "npc": "ann", "count": 2, "text": "d"}]}]},
+  "forge": {"name": "F", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [
+       {"type": "craft", "text": "c"}, {"type": "upgrade", "text": "u"}, {"type": "salvage", "text": "s"},
+       {"type": "buy", "text": "b"}, {"type": "sell", "text": "s"}, {"type": "break", "text": "b"},
+       {"type": "chest", "zone": "a", "text": "c"}]}]},
+  "skills": {"name": "S", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [
+       {"type": "skill_level", "skill": "tending", "level": 5, "text": "t"},
+       {"type": "buy_node", "skill": "stride", "count": 2, "text": "b"},
+       {"type": "ability", "count": 2, "text": "a"},
+       {"type": "ability", "ability": "mend", "text": "m"}]}]},
+  "social": {"name": "So", "kind": "side", "giver": "ann", "summary": "",
+    "steps": [{"text": "s", "objectives": [
+       {"type": "revive", "text": "r"},
+       {"type": "emote", "emote": "wave", "zone": "a", "near": "waypoint", "text": "e"},
+       {"type": "party", "text": "p"},
+       {"type": "kill", "with_ally": true, "text": "k"}]}]},
+  "tut": {"name": "Tu", "kind": "main", "order": 1, "giver": "ann", "summary": "", "onboarding": true,
+    "steps": [{"text": "s", "objectives": [
+       {"type": "action", "action": "jump", "count": 2, "text": "j"},
+       {"type": "talk", "npc": "ann", "dialogue": "ann_hi", "text": "t"}]}],
+    "next": "boss"},
+  "flag": {"name": "Fl", "kind": "side", "giver": "ann", "summary": "", "available": {"done": "tut"},
+    "steps": [{"text": "s", "objectives": [{"type": "flag", "flag": "friend", "text": "f"}],
+               "do": [{"flag": "flagged"}]}]}
+}}"#;
+
+const T_SKILLS: &str = r#"{"quest_xp": {"rates": {"small": 10}}}"#;
+
+fn tcat() -> QuestCatalog {
+    QuestCatalog::parse(T_NPCS, T_DIALOGUE, T_QUESTS, T_SKILLS).expect("test catalogue")
+}
+
+fn count(s: &QuestSave, q: &str, i: usize) -> u32 {
+    s.active[q].counts[i]
+}
+
+#[test]
+fn kill_objectives_optional_and_chain() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "kill", &mut w);
+    let grub = QuestEvent::Kill {
+        kind: "grub".into(),
+        elite: false,
+        boss: false,
+    };
+    let other = QuestEvent::Kill {
+        kind: "moth".into(),
+        elite: false,
+        boss: false,
+    };
+    s.on_event(&cat, &other, &mut w);
+    assert_eq!(count(&s, "kill", 0), 0, "other kinds don't count");
+    s.on_event(&cat, &grub, &mut w);
+    assert_eq!(count(&s, "kill", 0), 1);
+    // The optional elite isn't needed; the next quest starts and is tracked (main).
+    let notes = s.on_event(&cat, &grub, &mut w);
+    assert!(notes.contains(&Note::Completed("kill".into())), "{notes:?}");
+    assert!(notes.contains(&Note::Started("boss".into())));
+    assert!(s.is_done("kill") && s.is_active("boss"));
+    assert_eq!(s.tracked.as_deref(), Some("boss"));
+    // Boss kills are state: a boss already beaten counts at once.
+    w.bosses.insert("colossus".into());
+    let notes = s.tick(&cat, 0.1, &mut w);
+    assert!(notes.contains(&Note::Completed("boss".into())));
+    assert_eq!(s.tracked, None);
+}
+
+#[test]
+fn elite_and_boss_flags_filter_kills() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "kill", &mut w);
+    s.on_event(
+        &cat,
+        &QuestEvent::Kill {
+            kind: "moth".into(),
+            elite: true,
+            boss: false,
+        },
+        &mut w,
+    );
+    assert_eq!(count(&s, "kill", 1), 1, "elite of any kind");
+    assert_eq!(count(&s, "kill", 0), 0);
+}
+
+#[test]
+fn enter_latches_across_zones() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "enter", &mut w);
+    w.go("a");
+    s.tick(&cat, 0.1, &mut w);
+    assert_eq!(count(&s, "enter", 0), 1);
+    w.go("b");
+    let n = s.tick(&cat, 0.1, &mut w);
+    assert!(
+        n.contains(&Note::Completed("enter".into())),
+        "both entered in turn"
+    );
+}
+
+#[test]
+fn discover_state_and_events() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    w.go("x");
+    w.go("y");
+    s.start(&cat, "discover", &mut w);
+    assert_eq!(count(&s, "discover", 0), 2, "zones already known count");
+    w.go("z");
+    w.waypoints.insert("w".into());
+    s.tick(&cat, 0.1, &mut w);
+    assert_eq!(count(&s, "discover", 0), 3);
+    assert_eq!(count(&s, "discover", 1), 1);
+    // A zone discovery event doesn't double count the state objective.
+    s.on_event(
+        &cat,
+        &QuestEvent::Discover {
+            what: DiscoverWhat::Zone,
+            zone: "q".into(),
+        },
+        &mut w,
+    );
+    assert_eq!(count(&s, "discover", 0), 3);
+    s.on_event(
+        &cat,
+        &QuestEvent::Discover {
+            what: DiscoverWhat::Lever,
+            zone: "b".into(),
+        },
+        &mut w,
+    );
+    assert_eq!(count(&s, "discover", 3), 0, "lever in the wrong zone");
+    s.on_event(
+        &cat,
+        &QuestEvent::Discover {
+            what: DiscoverWhat::Secret,
+            zone: "b".into(),
+        },
+        &mut w,
+    );
+    let n = s.on_event(
+        &cat,
+        &QuestEvent::Discover {
+            what: DiscoverWhat::Lever,
+            zone: "a".into(),
+        },
+        &mut w,
+    );
+    assert!(n.contains(&Note::Completed("discover".into())));
+}
+
+#[test]
+fn reach_needs_the_place() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "reach", &mut w);
+    w.go("a");
+    w.pos = (2.0, 6.0);
+    s.tick(&cat, 0.1, &mut w);
+    assert!(s.is_active("reach"));
+    w.pos = (10.5, 6.0);
+    s.tick(&cat, 0.1, &mut w);
+    assert!(s.is_done("reach"));
+}
+
+#[test]
+fn race_fails_and_retries() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "race", &mut w);
+    let mut failed = false;
+    for _ in 0..12 {
+        failed |= s
+            .tick(&cat, 1.0, &mut w)
+            .contains(&Note::RaceFailed("race".into()));
+    }
+    assert!(failed);
+    assert!(s.check(&cat, &Cond::Failed("race".into()), &w));
+    w.go("b");
+    s.tick(&cat, 0.1, &mut w);
+    assert!(s.is_active("race"), "too late");
+    w.go("hub");
+    s.retry(&cat, "race");
+    assert!(!s.check(&cat, &Cond::Failed("race".into()), &w));
+    s.tick(&cat, 3.0, &mut w);
+    w.go("b");
+    s.tick(&cat, 3.0, &mut w);
+    assert!(s.is_done("race"));
+}
+
+#[test]
+fn collect_goes_back_and_talk_waits_for_the_rest() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "collect", &mut w);
+    w.items.insert(951, 2);
+    s.tick(&cat, 0.1, &mut w);
+    assert_eq!(count(&s, "collect", 0), 2);
+    w.items.insert(951, 1);
+    s.tick(&cat, 0.1, &mut w);
+    assert_eq!(count(&s, "collect", 0), 1, "items can go back");
+    w.items.insert(951, 3);
+    s.tick(&cat, 0.1, &mut w);
+    assert_eq!(s.active["collect"].step, 1);
+    let talk = QuestEvent::Talk {
+        npc: "bob".into(),
+        dialogue: "bob_hi".into(),
+    };
+    s.on_event(&cat, &talk, &mut w);
+    assert!(s.is_done("collect"));
+}
+
+#[test]
+fn deliveries_take_items_and_only_after_the_rest() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "deliver", &mut w);
+    w.items.insert(953, 5);
+    let talk = QuestEvent::Talk {
+        npc: "ann".into(),
+        dialogue: "ann_hi".into(),
+    };
+    // Not ready yet (the chest first): nothing taken, no turn-in dialogue.
+    s.on_event(&cat, &talk, &mut w);
+    assert_eq!(w.item_count(953), 5);
+    assert_eq!(
+        dialogue::pick(&cat, &s, "ann", &w).as_deref(),
+        Some("ann_hi")
+    );
+    s.on_event(&cat, &QuestEvent::Chest, &mut w);
+    assert_eq!(
+        dialogue::pick(&cat, &s, "ann", &w).as_deref(),
+        Some("ann_turnin")
+    );
+    // Without the items, no turn-in either.
+    w.items.insert(953, 1);
+    assert_eq!(
+        dialogue::pick(&cat, &s, "ann", &w).as_deref(),
+        Some("ann_hi")
+    );
+    w.items.insert(953, 5);
+    let n = s.on_event(&cat, &talk, &mut w);
+    assert!(n.contains(&Note::Delivered {
+        item: 953,
+        n: 2,
+        npc: "ann".into()
+    }));
+    assert_eq!(w.item_count(953), 3, "only what was asked is taken");
+    assert!(s.is_done("deliver"));
+}
+
+#[test]
+fn forge_trade_and_misc_events() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "forge", &mut w);
+    for ev in [
+        QuestEvent::Craft,
+        QuestEvent::Upgrade,
+        QuestEvent::Salvage,
+        QuestEvent::Buy,
+        QuestEvent::Sell,
+        QuestEvent::Break,
+        QuestEvent::Chest,
+    ] {
+        s.on_event(&cat, &ev, &mut w);
+    }
+    assert!(s.is_active("forge"), "the chest was in the wrong zone");
+    w.go("a");
+    s.on_event(&cat, &QuestEvent::Chest, &mut w);
+    assert!(s.is_done("forge"));
+}
+
+#[test]
+fn skills_nodes_and_abilities() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "skills", &mut w);
+    let node = |sk: &str| QuestEvent::BuyNode { skill: sk.into() };
+    let ab = |id: &str| QuestEvent::Ability { id: id.into() };
+    s.on_event(&cat, &node("vaulting"), &mut w);
+    s.on_event(&cat, &node("stride"), &mut w);
+    s.on_event(&cat, &node("stride"), &mut w);
+    assert_eq!(count(&s, "skills", 1), 2);
+    s.on_event(&cat, &ab("mend"), &mut w);
+    s.on_event(&cat, &ab("special"), &mut w);
+    assert_eq!(
+        count(&s, "skills", 2),
+        0,
+        "Hearthmend / specials aren't 'any ability'"
+    );
+    assert_eq!(count(&s, "skills", 3), 1);
+    s.on_event(&cat, &ab("cinder_bolt"), &mut w);
+    s.on_event(&cat, &ab("moonhook"), &mut w);
+    assert!(s.is_active("skills"));
+    w.skills.insert("tending".into(), 5);
+    s.tick(&cat, 0.1, &mut w);
+    assert!(s.is_done("skills"));
+}
+
+#[test]
+fn social_objectives() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "social", &mut w);
+    s.on_event(&cat, &QuestEvent::Revive, &mut w);
+    let wave = |near: &[&str]| QuestEvent::Emote {
+        name: "wave".into(),
+        near: near.iter().map(|s| s.to_string()).collect(),
+    };
+    w.go("a");
+    s.on_event(&cat, &wave(&[]), &mut w);
+    assert_eq!(count(&s, "social", 1), 0, "not at the waypoint");
+    s.on_event(&cat, &wave(&["waypoint"]), &mut w);
+    assert_eq!(count(&s, "social", 1), 1);
+    let kill = QuestEvent::Kill {
+        kind: "grub".into(),
+        elite: false,
+        boss: false,
+    };
+    s.on_event(&cat, &kill, &mut w);
+    assert_eq!(count(&s, "social", 3), 0, "alone");
+    w.allies = 1;
+    s.on_event(&cat, &kill, &mut w);
+    s.tick(&cat, 0.1, &mut w);
+    assert!(s.is_done("social"));
+}
+
+#[test]
+fn flags_steps_effects_and_availability() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    assert!(
+        s.offers(&cat, "ann", &w).is_empty(),
+        "needs the tutorial done"
+    );
+    s.done.insert("tut".into());
+    assert_eq!(s.offers(&cat, "ann", &w), vec!["flag".to_owned()]);
+    s.start(&cat, "flag", &mut w);
+    s.flags.insert("friend".into());
+    s.tick(&cat, 0.1, &mut w);
+    assert!(
+        s.is_done("flag") && s.flag("flagged"),
+        "step `do` flags apply"
+    );
+}
+
+#[test]
+fn conditions() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    let yes = |s: &QuestSave, w: &Mock, c: Cond| s.check(&cat, &c, w);
+    assert!(yes(&s, &w, Cond::New("kill".into())));
+    s.start(&cat, "kill", &mut w);
+    assert!(yes(&s, &w, Cond::Active("kill".into())));
+    assert!(yes(&s, &w, Cond::Step("kill".into(), 0)));
+    assert!(!yes(&s, &w, Cond::Step("kill".into(), 1)));
+    assert!(!yes(&s, &w, Cond::Done("kill".into())));
+    w.skills.insert("stride".into(), 9);
+    assert!(yes(
+        &s,
+        &w,
+        Cond::Skill {
+            id: "stride".into(),
+            level: 9
+        }
+    ));
+    assert!(!yes(
+        &s,
+        &w,
+        Cond::Skill {
+            id: "stride".into(),
+            level: 10
+        }
+    ));
+    w.items.insert(951, 2);
+    assert!(yes(&s, &w, Cond::Item { item: 951, n: 2 }));
+    assert!(!yes(&s, &w, Cond::Item { item: 951, n: 3 }));
+    w.bosses.insert("colossus".into());
+    assert!(yes(&s, &w, Cond::Boss("colossus".into())));
+    w.coins = 50;
+    assert!(yes(&s, &w, Cond::Coins(50)) && !yes(&s, &w, Cond::Coins(51)));
+    let since = Cond::Since {
+        npc: "ann".into(),
+        secs: 60,
+    };
+    assert!(yes(&s, &w, since.clone()), "never talked");
+    assert!(!yes(&s, &w, Cond::Met("ann".into())));
+    assert!(s.record_talk("ann", w.now));
+    assert!(!s.record_talk("ann", w.now));
+    assert!(yes(&s, &w, Cond::Met("ann".into())));
+    assert!(!yes(&s, &w, since.clone()));
+    w.now += 61;
+    assert!(yes(&s, &w, since));
+    let all = Cond::All(vec![
+        Cond::Always,
+        Cond::Not(Box::new(Cond::Flag("x".into()))),
+    ]);
+    assert!(yes(&s, &w, all));
+    assert!(yes(
+        &s,
+        &w,
+        Cond::Any(vec![Cond::Flag("x".into()), Cond::Always])
+    ));
+    assert!(!yes(&s, &w, Cond::Onboarding));
+    s.start(&cat, "tut", &mut w);
+    assert!(yes(&s, &w, Cond::Onboarding));
+    // JSON forms.
+    let c: Cond = serde_json::from_str(r#"{"skill": {"id": "tending", "level": 5}}"#).unwrap();
+    assert_eq!(
+        c,
+        Cond::Skill {
+            id: "tending".into(),
+            level: 5
+        }
+    );
+    let c: Cond = serde_json::from_str(r#"{"step": ["q", 2]}"#).unwrap();
+    assert_eq!(c, Cond::Step("q".into(), 2));
+    let e: Vec<Effect> =
+        serde_json::from_str(r#"["skip_onboarding", {"give": {"item": 901, "n": 2}}]"#).unwrap();
+    assert_eq!(e[0], Effect::SkipOnboarding);
+}
+
+#[test]
+fn dialogue_runs_with_conditions_and_choices() {
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    let id = dialogue::pick(&cat, &s, "ann", &w).unwrap();
+    let (mut run, fx) = Run::start(&cat, &id).unwrap();
+    assert!(fx.is_empty());
+    let v = run.view(&cat, &s, &w).unwrap();
+    assert_eq!((v.speaker.as_str(), v.text.as_str()), ("ann", "Hello."));
+    assert!(!run.advance(&cat).ended);
+    let v = run.view(&cat, &s, &w).unwrap();
+    assert_eq!(v.choices.len(), 2, "the rich answer needs coins");
+    w.coins = 100;
+    let v = run.view(&cat, &s, &w).unwrap();
+    assert_eq!(v.choices.len(), 3);
+    let m = run.choose(&cat, 0);
+    assert_eq!(
+        m.effects,
+        vec![Effect::Start("kill".into()), Effect::Flag("friend".into())]
+    );
+    assert!(!m.ended);
+    assert!(run.advance(&cat).ended, "`end` stops");
+    s.flags.insert("friend".into());
+    let (run, _) = Run::start(&cat, "ann_hi").unwrap();
+    assert_eq!(run.view(&cat, &s, &w).unwrap().text, "Hello, friend.");
+    // The rich branch: another speaker, then the end of the list.
+    let (mut run, _) = Run::start(&cat, "ann_hi").unwrap();
+    run.advance(&cat);
+    run.choose(&cat, 1);
+    assert_eq!(run.view(&cat, &s, &w).unwrap().speaker, "bob");
+    assert!(run.advance(&cat).ended);
+    // `goto: end` ends; "No" (no goto) ends.
+    let (mut run, _) = Run::start(&cat, "bob_hi").unwrap();
+    assert!(run.advance(&cat).ended);
+    let (mut run, _) = Run::start(&cat, "ann_hi").unwrap();
+    run.advance(&cat);
+    assert!(run.choose(&cat, 2).ended);
+}
+
+#[test]
+fn bad_data_is_rejected() {
+    let bad = T_DIALOGUE.replace("\"goto\": \"yes\"", "\"goto\": \"nowhere\"");
+    assert!(QuestCatalog::parse(T_NPCS, &bad, T_QUESTS, T_SKILLS).is_err());
+    let bad = T_QUESTS.replace("\"next\": \"boss\"},", "\"next\": \"nope\"},");
+    assert!(QuestCatalog::parse(T_NPCS, T_DIALOGUE, &bad, T_SKILLS).is_err());
+    let bad = T_DIALOGUE.replace("\"who\": \"bob\"", "\"who\": \"carl\"");
+    assert!(QuestCatalog::parse(T_NPCS, &bad, T_QUESTS, T_SKILLS).is_err());
+    let bad = T_QUESTS.replace("\"giver\": \"ann\"", "\"giver\": \"zed\"");
+    assert!(QuestCatalog::parse(T_NPCS, T_DIALOGUE, &bad, T_SKILLS).is_err());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Saves
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn quest_state_survives_a_save_round_trip() {
+    let cat = quests();
+    let mut c = Character::new("Questy");
+    let mut w = Mock::new();
+    c.quests.bootstrap(cat, false, &mut w);
+    c.quests.on_event(
+        cat,
+        &QuestEvent::Talk {
+            npc: "wick".into(),
+            dialogue: "wick_intro".into(),
+        },
+        &mut w,
+    );
+    c.quests
+        .on_event(cat, &QuestEvent::Action(Action::Jump), &mut w);
+    c.quests.flags.insert("jory_friend".into());
+    c.quests.record_talk("wick", 42);
+    let back = Character::from_json(&c.to_json()).unwrap();
+    assert_eq!(back.quests, c.quests);
+    assert_eq!(back.quests.active["first_light"].step, 1);
+    assert_eq!(back.quests.active["first_light"].counts[1], 1);
+}
+
+#[test]
+fn old_saves_load_without_quests_and_are_placed_in_the_story() {
+    let cat = quests();
+    // A v5 save from before quests: no `quests` key.
+    let mut c = Character::new("Old");
+    c.bosses_defeated.insert("colossus".into());
+    let mut v: serde_json::Value = serde_json::from_str(&c.to_json()).unwrap();
+    v["character"].as_object_mut().unwrap().remove("quests");
+    let old = Character::from_json(&v.to_string()).unwrap();
+    assert!(!old.quests.started);
+    let mut q = old.quests.clone();
+    let mut w = Mock::new();
+    w.bosses.insert("colossus".into());
+    q.bootstrap(cat, true, &mut w);
+    assert!(q.is_active(AFTER_COLOSSUS));
+    for m in cat.main_chain() {
+        if m.order < cat.quest(AFTER_COLOSSUS).unwrap().order {
+            assert!(q.is_done(&m.id), "{} done", m.id);
+        }
+    }
+    assert!(
+        q.flag("tamsin_rescued") && q.flag("fen_rescued"),
+        "rescues apply"
+    );
+    assert!(!q.flag("nell_rescued"));
+    assert!(!q.onboarding(cat), "no tutorial for returning players");
+    // Bootstrap runs once.
+    let snapshot = q.clone();
+    q.bootstrap(cat, true, &mut w);
+    assert_eq!(q, snapshot);
+
+    let mut w = Mock::new();
+    w.bosses.insert("kilnwraith".into());
+    w.bosses.insert("colossus".into());
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, true, &mut w);
+    assert!(q.is_active(AFTER_KILNWRAITH));
+    assert!(q.flag("nell_rescued"));
+
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, true, &mut Mock::new());
+    assert!(q.is_active(VETERAN_START));
+
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, false, &mut Mock::new());
+    assert!(q.is_active(FIRST_QUEST) && q.onboarding(cat));
+}
+
+#[test]
+fn skipping_the_tutorial() {
+    let cat = quests();
+    let mut q = QuestSave::default();
+    let mut w = Mock::new();
+    q.bootstrap(cat, false, &mut w);
+    q.skip_onboarding(cat, &mut w);
+    assert!(!q.onboarding(cat));
+    assert!(q.is_active(VETERAN_START));
+    for m in cat.main_chain().iter().filter(|m| m.onboarding) {
+        assert!(q.is_done(&m.id));
+    }
+}
+
+#[test]
+fn sanitize_drops_unknown_quests() {
+    let cat = quests();
+    let mut q = QuestSave::default();
+    q.active.insert("gone".into(), QuestProgress::default());
+    q.active.insert(
+        "first_light".into(),
+        QuestProgress {
+            step: 99,
+            ..Default::default()
+        },
+    );
+    q.tracked = Some("gone".into());
+    q.sanitize(cat);
+    assert!(!q.active.contains_key("gone"));
+    let p = &q.active["first_light"];
+    assert_eq!(p.step, 2);
+    assert_eq!(p.counts.len(), 2);
+    assert_eq!(q.tracked.as_deref(), Some("first_light"));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Content lint: the game's data
+// ---------------------------------------------------------------------------------------------
+
+fn world() -> WorldDef {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+    WorldDef::load_dir(&dir).unwrap_or_else(|e| panic!("{}", e.join("\n")))
+}
+
+/// zone -> npcs placed there.
+fn placements(w: &WorldDef) -> BTreeMap<String, Vec<String>> {
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for z in w.zones.values() {
+        for o in &z.objects {
+            if let ZObj::Npc(id) = &o.kind {
+                out.entry(z.id.clone()).or_default().push(id.clone());
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn content_size() {
+    let cat = quests();
+    assert!(cat.npcs.len() >= 8, "at least 8 NPCs");
+    let main = cat.main_chain();
+    assert!(
+        (12..=15).contains(&main.len()),
+        "main chain 12-15 ({})",
+        main.len()
+    );
+    let side = cat.quests.values().filter(|q| !q.is_main()).count();
+    assert!(side >= 15, "15+ side quests ({side})");
+}
+
+#[test]
+fn content_references_exist() {
+    let cat = quests();
+    let w = world();
+    let enemies: BTreeSet<&str> = crate::logic::enemy_ai::catalog()
+        .kinds
+        .iter()
+        .map(|k| k.key.as_str())
+        .collect();
+    let skills = crate::logic::skills::skills();
+    let kit = crate::logic::kit::data::kit();
+    let emotes: Vec<&str> = crate::logic::social::EMOTES.iter().map(|e| e.key).collect();
+    let item = |id: u16| crate::logic::items::item_def(id).is_some();
+    let zone = |z: &str| w.zones.contains_key(z);
+    let waypoint = |z: &str| w.zone(z).is_some_and(|z| z.waypoint().is_some());
+    let dye = |d: &str| {
+        crate::logic::cosmetics::DYE_CATALOG
+            .iter()
+            .any(|x| x.id == d)
+    };
+    let title = |t: &str| crate::logic::compendium::title_name(t).is_some();
+    let mut flags_set: BTreeSet<String> = BTreeSet::new();
+    let mut effects: Vec<(String, &Effect)> = Vec::new();
+
+    for q in cat.quests.values() {
+        for (i, st) in q.steps.iter().enumerate() {
+            let at = format!("quest {} step {i}", q.id);
+            for o in &st.objectives {
+                match &o.kind {
+                    ObjKind::Kill { kind, zone: z, .. } => {
+                        if let Some(k) = kind {
+                            assert!(enemies.contains(k.as_str()), "{at}: enemy {k}");
+                        }
+                        if let Some(z) = z {
+                            assert!(zone(z), "{at}: zone {z}");
+                        }
+                    }
+                    ObjKind::Enter { zone: z }
+                    | ObjKind::Reach { zone: z, .. }
+                    | ObjKind::Race { zone: z, .. } => assert!(zone(z), "{at}: zone {z}"),
+                    ObjKind::Discover { what, id } => {
+                        if let Some(z) = id {
+                            assert!(zone(z), "{at}: zone {z}");
+                            if *what == DiscoverWhat::Waypoint {
+                                assert!(waypoint(z), "{at}: {z} has no waypoint");
+                            }
+                        }
+                    }
+                    ObjKind::Collect { item: i } | ObjKind::Deliver { item: i, .. } => {
+                        assert!(item(*i), "{at}: item {i}")
+                    }
+                    ObjKind::SkillLevel { skill, .. } => {
+                        assert!(skills.skill(skill).is_some(), "{at}: skill {skill}")
+                    }
+                    ObjKind::BuyNode { skill: Some(s) } => {
+                        assert!(skills.skill(s).is_some(), "{at}: skill {s}")
+                    }
+                    ObjKind::Ability { ability: Some(a) } if a != "mend" && a != "special" => {
+                        assert!(
+                            kit.abilities.iter().any(|x| &x.id == a),
+                            "{at}: ability {a}"
+                        )
+                    }
+                    ObjKind::Emote { emote, zone: z, .. } => {
+                        if let Some(e) = emote {
+                            assert!(emotes.contains(&e.as_str()), "{at}: emote {e}");
+                        }
+                        if let Some(z) = z {
+                            assert!(zone(z), "{at}: zone {z}");
+                        }
+                    }
+                    ObjKind::Chest { zone: Some(z) } => assert!(zone(z), "{at}: zone {z}"),
+                    _ => {}
+                }
+                if let ObjKind::Reach { zone: z, x, y, .. } = &o.kind {
+                    let zd = w.zone(z).unwrap();
+                    assert!(
+                        zd.cell(*x, *y) == crate::logic::zone::Cell::Air
+                            && zd.cell(*x, *y + 1) != crate::logic::zone::Cell::Air,
+                        "{at}: reach target must be air over a floor"
+                    );
+                }
+            }
+            for e in &st.effects {
+                effects.push((at.clone(), e));
+            }
+        }
+        let r = &q.rewards;
+        for (i, _) in &r.items {
+            assert!(item(*i), "quest {}: reward item {i}", q.id);
+        }
+        if let Some(t) = &r.title {
+            assert!(title(t), "quest {}: title {t}", q.id);
+        }
+        if let Some(d) = &r.dye {
+            assert!(dye(d), "quest {}: dye {d}", q.id);
+        }
+        if let Some(z) = &r.waypoint {
+            assert!(waypoint(z), "quest {}: waypoint {z}", q.id);
+        }
+        for x in &r.xp {
+            assert!(
+                skills.skill(&x.skill).is_some(),
+                "quest {}: skill {}",
+                q.id,
+                x.skill
+            );
+        }
+    }
+    for (id, d) in &cat.dialogues {
+        for l in &d.lines {
+            for e in l
+                .effects
+                .iter()
+                .chain(l.choices.iter().flat_map(|c| &c.effects))
+            {
+                effects.push((format!("dialogue {id}"), e));
+            }
+        }
+    }
+    for (at, e) in &effects {
+        match e {
+            Effect::Flag(f) => {
+                flags_set.insert(f.clone());
+            }
+            Effect::Give { item: i, .. } | Effect::Take { item: i, .. } => {
+                assert!(item(*i), "{at}: item {i}")
+            }
+            Effect::Waypoint(z) => assert!(waypoint(z), "{at}: waypoint {z}"),
+            Effect::Xp { skill, .. } => assert!(skills.skill(skill).is_some(), "{at}: {skill}"),
+            Effect::Title(t) => assert!(title(t), "{at}: title {t}"),
+            Effect::Dye(d) => assert!(dye(d), "{at}: dye {d}"),
+            _ => {}
+        }
+    }
+    for (o, s) in &cat.xp.objective_skill {
+        assert!(skills.skill(s).is_some(), "objective_skill {o}: {s}");
+    }
+    assert!(skills.skill(&cat.xp.met_skill).is_some());
+    // Every condition refers to real things; every flag read is set somewhere.
+    let mut conds: Vec<(String, &Cond)> = Vec::new();
+    for n in cat.npcs.values() {
+        for (z, c) in &n.appear {
+            assert!(zone(z), "npc {}: appear zone {z}", n.id);
+            conds.push((format!("npc {}", n.id), c));
+        }
+        for r in &n.dialogue {
+            if let Some(c) = &r.when {
+                conds.push((format!("npc {}", n.id), c));
+            }
+        }
+    }
+    for q in cat.quests.values() {
+        if let Some(c) = &q.available {
+            conds.push((format!("quest {}", q.id), c));
+        }
+    }
+    for (id, d) in &cat.dialogues {
+        for l in &d.lines {
+            for a in &l.alt {
+                conds.push((format!("dialogue {id}"), &a.when));
+            }
+            for c in &l.choices {
+                if let Some(c) = &c.when {
+                    conds.push((format!("dialogue {id}"), c));
+                }
+            }
+        }
+    }
+    for (at, c) in conds {
+        let mut refs = Vec::new();
+        dialogue::cond_refs(c, &mut refs);
+        for (kind, r) in refs {
+            let ok = match kind {
+                "quest" => cat.quests.contains_key(r),
+                "skill" => skills.skill(r).is_some(),
+                "enemy" => enemies.contains(r),
+                "npc" => cat.npcs.contains_key(r),
+                "flag" => flags_set.contains(r),
+                _ => true,
+            };
+            assert!(ok, "{at}: unknown {kind} `{r}`");
+        }
+    }
+    // NPC placements: known NPCs; every NPC with a sprite is placed somewhere; stations exist.
+    let placed = placements(&w);
+    for (z, ids) in &placed {
+        for id in ids {
+            let n = cat
+                .npc(id)
+                .unwrap_or_else(|| panic!("{z}: unknown npc {id}"));
+            assert!(!n.sprite.is_empty(), "{z}: npc {id} has no sprite");
+        }
+    }
+    for n in cat.npcs.values() {
+        if n.station.is_none() {
+            assert!(
+                placed.values().any(|v| v.contains(&n.id)),
+                "npc {} is not placed in any zone",
+                n.id
+            );
+        }
+        for z in n.appear.keys() {
+            assert!(
+                placed.get(z).is_some_and(|v| v.contains(&n.id)),
+                "npc {} appears in {z} but isn't placed there",
+                n.id
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Playing the content through
+// ---------------------------------------------------------------------------------------------
+
+/// Plays quests the way a player would, through dialogue, checking that whoever must be
+/// talked to is somewhere the player can reach at that moment.
+struct Sim<'a> {
+    cat: &'a QuestCatalog,
+    world: WorldDef,
+    placed: BTreeMap<String, Vec<String>>,
+    s: QuestSave,
+    w: Mock,
+    log: Vec<String>,
+}
+
+impl<'a> Sim<'a> {
+    fn new(cat: &'a QuestCatalog) -> Self {
+        let world = world();
+        let placed = placements(&world);
+        Sim {
+            cat,
+            world,
+            placed,
+            s: QuestSave::default(),
+            w: Mock::new(),
+            log: Vec::new(),
+        }
+    }
+
+    /// A zone where `npc` stands right now (stations: the hub).
+    fn where_is(&self, npc: &str) -> Option<String> {
+        let n = self.cat.npc(npc)?;
+        if n.station.is_some() {
+            return Some(self.world.start.clone());
+        }
+        self.placed
+            .iter()
+            .filter(|(_, v)| v.iter().any(|x| x == npc))
+            .map(|(z, _)| z)
+            .find(|z| {
+                n.appear
+                    .get(*z)
+                    .is_none_or(|c| self.s.check(self.cat, c, &self.w))
+            })
+            .cloned()
+    }
+
+    fn apply(&mut self, e: &Effect) {
+        match e {
+            Effect::Start(q) => {
+                self.s.start(self.cat, q, &mut self.w);
+            }
+            Effect::Retry(q) => self.s.retry(self.cat, q),
+            Effect::Flag(f) => {
+                self.s.flags.insert(f.clone());
+            }
+            Effect::Unflag(f) => {
+                self.s.flags.remove(f);
+            }
+            Effect::Give { item, n } => *self.w.items.entry(*item).or_default() += u32::from(*n),
+            Effect::Take { item, n } => {
+                self.w.take_items(*item, u32::from(*n));
+            }
+            Effect::Coins(c) => self.w.coins += c,
+            Effect::SkipOnboarding => {
+                self.s.skip_onboarding(self.cat, &mut self.w);
+            }
+            _ => {}
+        }
+    }
+
+    /// Talks to `npc` (walking to them first); picks choices by `prefer` (index into the
+    /// shown choices, clamped). Returns the dialogue id.
+    fn talk(&mut self, npc: &str, prefer: usize) -> String {
+        let zone = self
+            .where_is(npc)
+            .unwrap_or_else(|| panic!("{npc} is nowhere to be found ({:?})", self.s.active));
+        self.w.go(&zone);
+        self.s.tick(self.cat, 0.1, &mut self.w);
+        let id = dialogue::pick(self.cat, &self.s, npc, &self.w)
+            .unwrap_or_else(|| panic!("{npc} has nothing to say"));
+        let (mut run, fx) = Run::start(self.cat, &id).unwrap();
+        for e in &fx {
+            self.apply(e);
+        }
+        loop {
+            let v = run.view(self.cat, &self.s, &self.w).unwrap();
+            let m = if v.choices.is_empty() {
+                run.advance(self.cat)
+            } else {
+                let (i, _) = v.choices[prefer.min(v.choices.len() - 1)];
+                run.choose(self.cat, i)
+            };
+            for e in &m.effects {
+                self.apply(e);
+            }
+            if m.ended {
+                break;
+            }
+        }
+        self.log.push(format!("talked to {npc} ({id})"));
+        self.s.on_event(
+            self.cat,
+            &QuestEvent::Talk {
+                npc: npc.to_owned(),
+                dialogue: id.clone(),
+            },
+            &mut self.w,
+        );
+        self.s.record_talk(npc, self.w.now);
+        self.w.now += 10;
+        id
+    }
+
+    /// Does one objective of quest `q`'s current step.
+    fn satisfy(&mut self, q: &str, o: &Objective) {
+        let n = o.count;
+        let ev = |s: &mut Self, ev: QuestEvent| {
+            for _ in 0..n {
+                s.s.on_event(s.cat, &ev, &mut s.w);
+            }
+        };
+        match &o.kind {
+            ObjKind::Kill {
+                kind,
+                elite,
+                boss,
+                zone,
+                with_ally,
+            } => {
+                if let Some(z) = zone {
+                    self.w.go(z);
+                }
+                if *with_ally {
+                    self.w.allies = 1;
+                }
+                let k = kind.clone().unwrap_or_else(|| "shellgrub".into());
+                if *boss {
+                    self.w.bosses.insert(k.clone());
+                }
+                ev(
+                    self,
+                    QuestEvent::Kill {
+                        kind: k,
+                        elite: *elite,
+                        boss: *boss,
+                    },
+                );
+                self.w.allies = 0;
+            }
+            ObjKind::Enter { zone } | ObjKind::Race { zone, .. } => self.w.go(zone),
+            ObjKind::Discover { what, id } => match what {
+                DiscoverWhat::Zone => {
+                    let all: Vec<String> = self.world.zones.keys().cloned().collect();
+                    for z in all.iter().take(n as usize) {
+                        self.w.zones.insert(z.clone());
+                    }
+                }
+                DiscoverWhat::Waypoint => {
+                    let lit: Vec<String> = self
+                        .world
+                        .zones
+                        .values()
+                        .filter(|z| z.waypoint().is_some())
+                        .map(|z| z.id.clone())
+                        .collect();
+                    if let Some(z) = id {
+                        self.w.waypoints.insert(z.clone());
+                    }
+                    for z in lit.iter().take(n as usize) {
+                        self.w.waypoints.insert(z.clone());
+                    }
+                }
+                _ => ev(
+                    self,
+                    QuestEvent::Discover {
+                        what: *what,
+                        zone: id.clone().unwrap_or_else(|| self.w.zone.clone()),
+                    },
+                ),
+            },
+            ObjKind::Reach { zone, x, y, .. } => {
+                self.w.go(zone);
+                self.w.pos = (*x as f32 + 0.5, *y as f32 + 1.0);
+            }
+            ObjKind::Collect { item } | ObjKind::Deliver { item, .. } => {
+                *self.w.items.entry(*item).or_default() += n;
+            }
+            ObjKind::Craft => ev(self, QuestEvent::Craft),
+            ObjKind::Upgrade => ev(self, QuestEvent::Upgrade),
+            ObjKind::Salvage => ev(self, QuestEvent::Salvage),
+            ObjKind::Buy => ev(self, QuestEvent::Buy),
+            ObjKind::Sell => ev(self, QuestEvent::Sell),
+            ObjKind::SkillLevel { skill, level } => {
+                self.w.skills.insert(skill.clone(), *level);
+            }
+            ObjKind::BuyNode { skill } => ev(
+                self,
+                QuestEvent::BuyNode {
+                    skill: skill.clone().unwrap_or_else(|| "stride".into()),
+                },
+            ),
+            ObjKind::Ability { ability } => ev(
+                self,
+                QuestEvent::Ability {
+                    id: ability.clone().unwrap_or_else(|| "cinder_bolt".into()),
+                },
+            ),
+            ObjKind::Revive => ev(self, QuestEvent::Revive),
+            ObjKind::Emote { emote, zone, near } => {
+                if let Some(z) = zone {
+                    self.w.go(z);
+                }
+                ev(
+                    self,
+                    QuestEvent::Emote {
+                        name: emote.clone().unwrap_or_else(|| "wave".into()),
+                        near: near.iter().cloned().collect(),
+                    },
+                );
+            }
+            ObjKind::Talk { .. } => {}
+            ObjKind::Chest { zone } => {
+                if let Some(z) = zone {
+                    self.w.go(z);
+                }
+                ev(self, QuestEvent::Chest);
+            }
+            ObjKind::Break => ev(self, QuestEvent::Break),
+            ObjKind::Action { action } => ev(self, QuestEvent::Action(*action)),
+            ObjKind::Flag { flag } => panic!("{q}: flag objective `{flag}` has no player action"),
+            ObjKind::Party => self.w.allies = 1,
+        }
+        self.s.tick(self.cat, 0.1, &mut self.w);
+        self.w.allies = 0;
+    }
+
+    /// Plays quest `q` to the end (talks last in each step).
+    fn play(&mut self, q: &str, prefer: usize) {
+        for _ in 0..40 {
+            let Some(p) = self.s.active.get(q).cloned() else {
+                assert!(self.s.is_done(q), "{q} neither active nor done");
+                return;
+            };
+            let def = self.cat.quest(q).unwrap();
+            let step = &def.steps[p.step];
+            for (i, o) in step.objectives.iter().enumerate() {
+                let hand_in = matches!(o.kind, ObjKind::Deliver { .. });
+                if (!o.is_talk() || hand_in) && p.counts[i] < o.count {
+                    self.satisfy(q, o);
+                }
+            }
+            let before = p.step;
+            let Some(p) = self.s.active.get(q).cloned() else {
+                continue;
+            };
+            if p.step != before {
+                continue;
+            }
+            let talks: Vec<String> = def.steps[p.step]
+                .objectives
+                .iter()
+                .zip(&p.counts)
+                .filter(|(o, c)| o.is_talk() && **c < o.count)
+                .filter_map(|(o, _)| o.npc().map(str::to_owned))
+                .collect();
+            for npc in talks {
+                assert!(
+                    self.s.turn_in(self.cat, q, &npc, &self.w) || !self.s.is_active(q),
+                    "{q} step {}: talking to {npc} would not count",
+                    p.step
+                );
+                let d = self.talk(&npc, prefer);
+                // Fresh start effects (like `skip`) may have moved things along.
+                if !self.s.is_active(q) {
+                    break;
+                }
+                let _ = d;
+            }
+        }
+        panic!(
+            "{q} did not finish: {:?}\n{}",
+            self.s.active.get(q),
+            self.log.join("\n")
+        );
+    }
+}
+
+#[test]
+fn main_chain_plays_through_without_dead_ends() {
+    let cat = quests();
+    let mut sim = Sim::new(cat);
+    sim.s.bootstrap(cat, false, &mut sim.w);
+    let mut order = Vec::new();
+    for _ in 0..30 {
+        let Some(q) = sim
+            .s
+            .active
+            .keys()
+            .find(|q| cat.quest(q).is_some_and(QuestDef::is_main))
+            .cloned()
+        else {
+            break;
+        };
+        order.push(q.clone());
+        sim.play(&q, 0);
+    }
+    let chain: Vec<String> = cat.main_chain().iter().map(|q| q.id.clone()).collect();
+    assert_eq!(order, chain, "the main chain runs in order");
+    assert!(chain.iter().all(|q| sim.s.is_done(q)));
+    for f in [
+        "tamsin_rescued",
+        "fen_rescued",
+        "nell_rescued",
+        "lanterns_relit",
+    ] {
+        assert!(sim.s.flag(f), "{f}");
+    }
+    // Everyone rescued lives in the hub now.
+    for npc in ["tamsin", "fen", "nell", "mott"] {
+        assert_eq!(sim.where_is(npc).as_deref(), Some("hub"), "{npc}");
+    }
+}
+
+#[test]
+fn skipping_the_tutorial_through_wick_works() {
+    let cat = quests();
+    let mut sim = Sim::new(cat);
+    sim.s.bootstrap(cat, false, &mut sim.w);
+    // Wick's first dialogue: the second choice skips the tutorial.
+    sim.talk("wick", 1);
+    assert!(!sim.s.onboarding(cat));
+    assert!(sim.s.is_active(VETERAN_START));
+}
+
+#[test]
+fn every_side_quest_is_offered_and_completable() {
+    let cat = quests();
+    // Finish the story first, then take every side quest from its giver.
+    let mut sim = Sim::new(cat);
+    sim.s.bootstrap(cat, false, &mut sim.w);
+    for q in cat.main_chain() {
+        sim.play(&q.id, 0);
+    }
+    let sides: Vec<&QuestDef> = cat.quests.values().filter(|q| !q.is_main()).collect();
+    // Quests whose availability depends on another side quest come after it.
+    let mut todo: Vec<&QuestDef> = sides.clone();
+    for _ in 0..4 {
+        let mut later = Vec::new();
+        for q in todo {
+            let avail = q
+                .available
+                .as_ref()
+                .is_some_and(|c| sim.s.check(cat, c, &sim.w));
+            if !avail {
+                later.push(q);
+                continue;
+            }
+            // Offered in the giver's dialogue (a choice / line that starts it).
+            let offered = cat
+                .dialogues
+                .values()
+                .filter(|d| d.npc == q.giver)
+                .flat_map(|d| &d.lines)
+                .flat_map(|l| {
+                    l.effects
+                        .iter()
+                        .chain(l.choices.iter().flat_map(|c| &c.effects))
+                })
+                .any(|e| *e == Effect::Start(q.id.clone()));
+            assert!(offered, "{} is never offered by {}", q.id, q.giver);
+            assert!(sim.s.offers(cat, &q.giver, &sim.w).contains(&q.id));
+            sim.s.start(cat, &q.id, &mut sim.w);
+            for prefer in [0usize] {
+                sim.play(&q.id, prefer);
+            }
+            assert!(sim.s.is_done(&q.id));
+        }
+        todo = later;
+    }
+    assert!(
+        todo.is_empty(),
+        "never available: {:?}",
+        todo.iter().map(|q| &q.id).collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn choices_change_rewards_and_lines() {
+    let cat = quests();
+    // Jory: paid vs. friend changes the later reward.
+    for (prefer, flag) in [(0usize, "jory_paid"), (1, "jory_friend")] {
+        let mut sim = Sim::new(cat);
+        sim.s.done.insert("first_light".into());
+        sim.s.start(cat, "jorys_pack", &mut sim.w);
+        sim.play("jorys_pack", prefer);
+        assert!(sim.s.flag(flag), "{flag}");
+    }
+    // Mott's line at the end depends on whether he got a spark.
+    let mut s = QuestSave::default();
+    let w = Mock::new();
+    s.flags.insert("lanterns_relit".into());
+    let (run, _) = Run::start(cat, "mott_greet").unwrap();
+    let plain = run.view(cat, &s, &w).unwrap().text;
+    s.flags.insert("mott_has_spark".into());
+    let spark = run.view(cat, &s, &w).unwrap().text;
+    assert_ne!(plain, spark);
+}
+
+#[test]
+fn objective_text_and_key_tokens() {
+    let cat = quests();
+    let q = cat.quest("first_light").unwrap();
+    let o = &q.steps[1].objectives[1];
+    assert_eq!(super::text::objective_line(o, 1), format!("{} 1/2", o.text));
+    let filled = super::text::fill_keys("Jump ({jump}) {not a key} {", &|a| format!("[{a}]"));
+    assert_eq!(filled, "Jump ([jump]) {not a key} {");
+    // Every token in objective texts is a real input action.
+    for q in cat.quests.values() {
+        for o in q.steps.iter().flat_map(|s| &s.objectives) {
+            super::text::fill_keys(&o.text, &|a| {
+                assert!(
+                    crate::logic::bindings::action_def(a).is_some(),
+                    "{}: unknown action token {{{a}}}",
+                    q.id
+                );
+                String::new()
+            });
+        }
+    }
+}

@@ -21,6 +21,8 @@ pub enum DyeSource {
     Craft,
     /// Granted by a compendium milestone.
     Reward,
+    /// A quest reward (`data/quests.json`, dialogue `dye` effects).
+    Quest,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,7 +49,7 @@ const fn mk_dye(
     }
 }
 
-use DyeSource::{Craft, Free, Reward, Shop};
+use DyeSource::{Craft, Free, Quest, Reward, Shop};
 
 /// Every dye. Append only: ids are saved.
 pub const DYE_CATALOG: &[Dye] = &[
@@ -107,6 +109,11 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("rootheart", "Rootheart", 140, 50, 30, Reward),
     mk_dye("starsteel", "Starsteel", 170, 200, 230, Reward),
     mk_dye("void", "Void", 10, 8, 20, Reward),
+    // Quest rewards.
+    mk_dye("inkwash", "Inkwash", 44, 58, 92, Quest),
+    mk_dye("beacon_orange", "Beacon Orange", 255, 140, 40, Quest),
+    mk_dye("wanderer_teal", "Wanderer's Teal", 40, 170, 160, Quest),
+    mk_dye("kiln_glow", "Kiln Glow", 255, 110, 70, Quest),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {

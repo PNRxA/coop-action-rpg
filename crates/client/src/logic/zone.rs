@@ -170,6 +170,9 @@ pub enum ObjKind {
     /// Decorative prop by sheet name in `props/props.json` (`prop furnace`), standing on the
     /// bottom of its cell; animated with its first animation, no collision.
     Prop(String),
+    /// A named NPC (`npc <id>`, an id from `data/npcs.json`), standing on the bottom of its
+    /// cell. Whether it is there depends on the character's story (`npcs.json` `appear`).
+    Npc(String),
 }
 
 impl ObjKind {
@@ -282,6 +285,7 @@ impl ObjKind {
             },
             "hidden" => ObjKind::Hidden,
             "prop" => ObjKind::Prop(args.first().ok_or("prop: missing sheet name")?.to_string()),
+            "npc" => ObjKind::Npc(args.first().ok_or("npc: missing npc id")?.to_string()),
             other => return Err(format!("unknown object kind `{other}`")),
         })
     }
@@ -735,6 +739,7 @@ impl ZoneDef {
                             ObjKind::Crumble => "crumble",
                             ObjKind::Conveyor { .. } => "conveyor",
                             ObjKind::Hidden => "hidden",
+                            ObjKind::Npc(_) => "npc",
                             _ => "obj",
                         };
                         let n = counters.entry(tag).or_default();

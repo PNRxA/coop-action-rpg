@@ -15,6 +15,14 @@ legend b sign East: Rootwound Terrace.\nMind the thorn pits.
 legend c sign Lanternrest. Rest at the shrine, trade with Pell,\nwork the forge, keep your things in the stash.\nThe hole west of here drops into the Hollow.
 legend d sign Below: the Hollow Drop, to the glimmering caves.\nSlide down the walls to slow your fall.
 legend e sign The old lift shaft: west, down to the Cinderworks.\nIts gate below only opens from the far side.
+legend Y npc wick
+legend H npc hask
+legend O npc odile
+legend B npc bran
+legend T npc tamsin
+legend F npc fen
+legend N npc nell
+legend M npc mott
 grid
 ########################################################################
 ########################################################################
@@ -38,9 +46,9 @@ grid
 #........====..........................................................#
 #..................====................................................#
 1......................................................................2
-1...====..........................c..!...$..%..&.W.....................2
+1...====..........................c..!H..$.O%.B&.W.....................2
 1..............................####################....................2
-1...a....o........d...P...S..########################....xx........b...2
+1...a.N..o.M......d...P.Y.S..########################..T.xx....F...b...2
 ##############...#######################################################
 ##############...#######################################################
 ##############...#######################################################

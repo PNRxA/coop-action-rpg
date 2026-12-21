@@ -1873,5 +1873,6 @@ fn dye_source(s: DyeSource) -> &'static str {
         DyeSource::Shop(_) => "merchant",
         DyeSource::Craft => "forge",
         DyeSource::Reward => "milestone",
+        DyeSource::Quest => "quest",
     }
 }

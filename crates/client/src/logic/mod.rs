@@ -32,6 +32,7 @@ pub mod pickups;
 pub mod prefs;
 pub mod profiles;
 pub mod projectile;
+pub mod quests;
 pub mod sheet;
 pub mod shop;
 pub mod skills;

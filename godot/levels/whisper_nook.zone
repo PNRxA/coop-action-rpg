@@ -6,6 +6,7 @@ map -58 -40
 exit 1 sunken_belfry 1
 legend a sign Carved in the stone: "the bells still listen".
 legend K enemy driplurk elite
+legend T npc tamsin
 grid
 ########################
 ########################
@@ -15,7 +16,7 @@ grid
 ######.................1
 #...K..................1
 #......................1
-#..................P...1
+#..................P.T.1
 #................#######
 #.o.C..k..m.E.a..#######
 ########################

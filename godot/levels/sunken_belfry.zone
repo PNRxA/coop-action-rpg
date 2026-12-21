@@ -11,6 +11,7 @@ legend a sign The bells fell long ago. Something still rings up top.
 legend D enemy driplurk
 legend M enemy gloam_moth
 legend K enemy gloam_moth elite
+legend N npc mott
 grid
 ##############################
 ##############################
@@ -55,7 +56,7 @@ grid
 #..=======...................#
 #............................#
 #............................#
-#.......P.........a..........#
+#.......P..N......a..........#
 #############...##############
 #############...##############
 #############...##############

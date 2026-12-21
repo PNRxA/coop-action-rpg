@@ -1,0 +1,1823 @@
+{
+ "_doc": "Dialogues: see docs/QUESTS.md. Lines run in order; `goto` jumps by id, `end` stops; choices without `goto` end the dialogue.",
+ "dialogues": {
+  "wick_intro": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Oh! You're awake. Easy now. You came out of the shrine glow like a moth out of a lamp."
+    },
+    {
+     "say": "I'm Wick. I light the lamps of Lanternrest. Fewer every week, mind. They keep going out below."
+    },
+    {
+     "say": "And you've got an ember in you that won't. I can see it from here. Don't let it go to your head."
+    },
+    {
+     "say": "Shall I show you how to get about? Old lamplighter's drills.",
+     "choices": [
+      {
+       "say": "Please. Show me.",
+       "goto": "teach"
+      },
+      {
+       "say": "I know the way. (Skip the tutorial)",
+       "do": [
+        "skip_onboarding"
+       ],
+       "goto": "skip"
+      }
+     ]
+    },
+    {
+     "say": "Legs first. Run about, hop, give the air a slash. Dash if you're feeling showy.",
+     "id": "teach"
+    },
+    {
+     "say": "Then break something. A pot, a crate. Nobody will mind. Pell might mind.",
+     "end": true
+    },
+    {
+     "say": "Ha! A quick one. Then you'll want the belfry, west of here. Someone's been stealing light.",
+     "id": "skip"
+    },
+    {
+     "say": "Talk to me when you're ready, and I'll tell you what I know.",
+     "end": true
+    }
+   ]
+  },
+  "wick_first_hint": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Go on, stretch those legs. The lamps won't judge you. Much.",
+     "alt": [
+      {
+       "when": {
+        "step": [
+         "first_light",
+         2
+        ]
+       },
+       "say": "Now break something. Pots by the west wall, crates by the east. Satisfying, isn't it?"
+      }
+     ]
+    }
+   ]
+  },
+  "wick_first_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "There it is. Nice clean swing. You'll want to aim it down at things in mid-air, too: you bounce."
+    },
+    {
+     "say": "Take these tonics. Shellgrubs have been chewing the Mossgate Walk, west of here. Go and be rude to them."
+    }
+   ]
+  },
+  "wick_moss_hint": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Mossgate Walk is out the west gate. Shellgrubs. Small. Bitey. Hit them till they stop.",
+     "alt": [
+      {
+       "when": {
+        "step": [
+         "moss_and_teeth",
+         1
+        ]
+       },
+       "say": "Open your Skills page and have a look, then come tell me."
+      }
+     ]
+    }
+   ]
+  },
+  "wick_moss_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Back in one piece. Good. Did you see? Every swing taught your blade a little, every jump your legs."
+    },
+    {
+     "say": "Nobody here has one 'level'. You've got a dozen crafts, each with its own tree. Spend the points as you go."
+    },
+    {
+     "say": "Now go and meet the others. A town is just lamps and the people who keep them."
+    }
+   ]
+  },
+  "wick_kindred_hint": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Pell, Bran, Odile and Hask: all up on the platform by the waypoint. Don't let Pell sell you a hat.",
+     "alt": [
+      {
+       "when": {
+        "step": [
+         "kindred_flames",
+         1
+        ]
+       },
+       "say": "Rest at the shrine or the waypoint, then come back. Even embers need a sit."
+      }
+     ]
+    }
+   ]
+  },
+  "wick_kindred_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "You've met them all? Then you're one of us. The Kindled, they'll call you, once I tell them to."
+    },
+    {
+     "say": "Now. The lamps. Something below is drinking them, and I saw a stranger with jars by the Sunken Belfry."
+    },
+    {
+     "say": "Through Mossgate and up. Ask him what he's collecting.",
+     "do": [
+      {
+       "start": "the_dimming"
+      }
+     ]
+    }
+   ]
+  },
+  "wick_dimming_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Mott, he calls himself? Jars of light. Hmph. And he says the belfry 'listens'."
+    },
+    {
+     "say": "Tamsin Quell went up that way to map the dark. Two weeks gone. If the belfry listens, maybe it heard her."
+    },
+    {
+     "say": "The Whisper Nook is above the belfry. Bring her home, spark."
+    }
+   ]
+  },
+  "wick_glimmer_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "A giant lamp, walking? Then the old songs were true. The Lantern Colossus carried fire up from the kiln."
+    },
+    {
+     "say": "If it's sitting in Shardcrown, it's not carrying anything up anymore. It's keeping it.",
+     "choices": [
+      {
+       "say": "Then I'll take it back.",
+       "goto": "go"
+      },
+      {
+       "say": "Is it dangerous?",
+       "goto": "danger"
+      }
+     ]
+    },
+    {
+     "say": "It's a building that learned to walk. Yes. Jump its shockwaves, mind its orbs, bring friends if you have them.",
+     "id": "danger"
+    },
+    {
+     "say": "Go carefully. And come back. I'm running out of people to light lamps for.",
+     "id": "go"
+    }
+   ]
+  },
+  "wick_colossus_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "You put it down? The whole thing? Ha! Gus, did you hear? The spark put it down!"
+    },
+    {
+     "say": "Something glowed inside it, you say. And Mott was seen walking that way with an empty jar. Of course he was."
+    }
+   ]
+  },
+  "wick_carried_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Well? What did he want with it?",
+     "alt": [
+      {
+       "when": {
+        "flag": "mott_trusted"
+       },
+       "say": "You let him have the light? Hm. Well. You saw his face, I didn't. I'll trust your trust."
+      },
+      {
+       "when": {
+        "flag": "mott_refused"
+       },
+       "say": "You kept it from him. Good. A man who collects fire in jars should hear 'no' now and then."
+      }
+     ]
+    },
+    {
+     "say": "Past Shardcrown is the Cinder Gate. The heat's coming from there, and so is the pull. Go and see."
+    }
+   ]
+  },
+  "wick_ending": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Look. Look! Every lamp in Lanternrest, lit at once. I haven't seen that since I had hair."
+    },
+    {
+     "say": "You did that. The pull stopped, and the light came running home like a dog at supper."
+    },
+    {
+     "say": "Mott's here, by the way. Skulking by the west wall. Says he owes you a word. Several, knowing him."
+    }
+   ]
+  },
+  "wick_dash_retry": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Match burned out, did it? Ha. Again? I've got plenty of matches.",
+     "choices": [
+      {
+       "say": "Light another. I'm ready.",
+       "do": [
+        {
+         "retry": "lamplighters_dash"
+        }
+       ],
+       "goto": "go"
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Off you go! East to Rootwound, before it's ash.",
+     "id": "go"
+    }
+   ]
+  },
+  "wick_dash_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Before the match burned down? Ha! You're quicker than I ever was. Quicker than I'll admit I wasn't."
+    }
+   ]
+  },
+  "wick_signal_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "They saw you. Down in Glimmerdeep, somebody waved a lamp back. You've the knack, spark."
+    }
+   ]
+  },
+  "wick_practice_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Trimmed and burning. A skill you never spend on just smokes."
+    },
+    {
+     "say": "Here's a little something for the effort."
+    }
+   ]
+  },
+  "wick_greet": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Ah, spark. The lamps are behaving. Mostly.",
+     "alt": [
+      {
+       "when": {
+        "since": {
+         "npc": "wick",
+         "secs": 3600
+        }
+       },
+       "say": "There you are! I was starting to talk to the lamps more than usual."
+      },
+      {
+       "when": {
+        "flag": "lanterns_relit"
+       },
+       "say": "Every lamp still lit. I check every hour. Twice, sometimes."
+      }
+     ],
+     "choices": [
+      {
+       "say": "Any work for quick feet?",
+       "when": {
+        "all": [
+         {
+          "new": "lamplighters_dash"
+         },
+         {
+          "done": "moss_and_teeth"
+         }
+        ]
+       },
+       "goto": "offer_lamplighters_dash"
+      },
+      {
+       "say": "How do I get better?",
+       "when": {
+        "all": [
+         {
+          "new": "practice_makes"
+         },
+         {
+          "done": "moss_and_teeth"
+         }
+        ]
+       },
+       "goto": "offer_practice_makes"
+      },
+      {
+       "say": "How do lamplighters talk?",
+       "when": {
+        "all": [
+         {
+          "new": "signal_fires"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_signal_fires"
+      },
+      {
+       "say": "Where should I go?",
+       "goto": "where"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Follow your quest log. Up in the corner, see? Or the map: quest places are marked.",
+     "id": "where",
+     "end": true
+    },
+    {
+     "say": "In my day a lamplighter could reach Rootwound, east, before a match burned down. Want to try?",
+     "id": "offer_lamplighters_dash",
+     "choices": [
+      {
+       "say": "Strike the match!",
+       "do": [
+        {
+         "start": "lamplighters_dash"
+        }
+       ],
+       "goto": "dash_go"
+      },
+      {
+       "say": "Not now."
+      }
+     ]
+    },
+    {
+     "say": "Go go go! East! Twenty-five seconds!",
+     "id": "dash_go",
+     "end": true
+    },
+    {
+     "say": "Learn three ranks in any skill tree. Use what you've earned. A skill unspent is a lamp unlit.",
+     "id": "offer_practice_makes",
+     "choices": [
+      {
+       "say": "I'll train.",
+       "do": [
+        {
+         "start": "practice_makes"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "We wave our lamps across the dark. Wave at our waypoint. Then cheer down in Glimmerdeep Hall; they'll see.",
+     "id": "offer_signal_fires",
+     "choices": [
+      {
+       "say": "I'll send the signals.",
+       "do": [
+        {
+         "start": "signal_fires"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    }
+   ]
+  },
+  "pell_greet": {
+   "npc": "pell",
+   "lines": [
+    {
+     "say": "Flutter flutter, friend! Pell's Wares: if it's not here, you didn't need it.",
+     "alt": [
+      {
+       "when": {
+        "not": {
+         "met": "pell"
+        }
+       },
+       "say": "A new face! Pell's the name, wares are the game. Everything's priced fairly. Fair to me, mostly."
+      },
+      {
+       "when": {
+        "skill": {
+         "id": "haggling",
+         "level": 20
+        }
+       },
+       "say": "Oh no, it's you. The one who haggles. Fine. Fine! Come in."
+      }
+     ],
+     "choices": [
+      {
+       "say": "Show me your wares.",
+       "do": [
+        {
+         "open": "shop"
+        }
+       ]
+      },
+      {
+       "say": "Teach me to trade.",
+       "when": {
+        "all": [
+         {
+          "new": "coin_well_spent"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_coin_well_spent"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Trade is a conversation, friend. Buy something, sell me something, then we'll settle up.",
+     "id": "offer_coin_well_spent",
+     "choices": [
+      {
+       "say": "Deal.",
+       "do": [
+        {
+         "start": "coin_well_spent"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    }
+   ]
+  },
+  "pell_coin_done": {
+   "npc": "pell",
+   "lines": [
+    {
+     "say": "Bought and sold! You're a natural. Now, your cut for the lesson, as promised...",
+     "choices": [
+      {
+       "say": "A bigger cut, surely. (Haggling 5)",
+       "when": {
+        "skill": {
+         "id": "haggling",
+         "level": 5
+        }
+       },
+       "do": [
+        {
+         "coins": 120
+        },
+        {
+         "flag": "pell_haggled"
+        }
+       ],
+       "goto": "haggle"
+      },
+      {
+       "say": "Whatever's fair.",
+       "do": [
+        {
+         "coins": 50
+        }
+       ],
+       "goto": "fair"
+      }
+     ]
+    },
+    {
+     "say": "...you haggled the haggler. I'm proud. I'm also poorer. Here.",
+     "id": "haggle",
+     "end": true
+    },
+    {
+     "say": "Fair it is. Fair to me, a little. That's the lesson.",
+     "id": "fair",
+     "end": true
+    }
+   ]
+  },
+  "bran_greet": {
+   "npc": "bran",
+   "lines": [
+    {
+     "say": "Hot iron waits for nobody. What'll it be?",
+     "alt": [
+      {
+       "when": {
+        "not": {
+         "met": "bran"
+        }
+       },
+       "say": "Bran. Smith. The anvil's mine; you can borrow it. Burn yourself and I'll laugh."
+      },
+      {
+       "when": {
+        "done": "hammer_proof"
+       },
+       "say": "Forgehand. Anvil's warm. Help yourself."
+      }
+     ],
+     "choices": [
+      {
+       "say": "Use the forge.",
+       "do": [
+        {
+         "open": "forge"
+        }
+       ]
+      },
+      {
+       "say": "Teach me the forge.",
+       "when": {
+        "all": [
+         {
+          "new": "hammer_proof"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_hammer_proof"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Make something. Then make something better. Bring it here. That's the whole lesson.",
+     "id": "offer_hammer_proof",
+     "choices": [
+      {
+       "say": "I'll get to it.",
+       "do": [
+        {
+         "start": "hammer_proof"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    }
+   ]
+  },
+  "bran_hammer_done": {
+   "npc": "bran",
+   "lines": [
+    {
+     "say": "Hm. Let me see. ...Not bad. Not good either, but not bad. Have some ore. Make it good next time."
+    }
+   ]
+  },
+  "odile_greet": {
+   "npc": "odile",
+   "lines": [
+    {
+     "say": "Deposits on the left, withdrawals on the right, complaints in the bin.",
+     "alt": [
+      {
+       "when": {
+        "not": {
+         "met": "odile"
+        }
+       },
+       "say": "Odile Fairweather, Keeper of the Strongbox. Everything you put in, every character of yours can take out."
+      }
+     ],
+     "choices": [
+      {
+       "say": "Open the strongbox.",
+       "do": [
+        {
+         "open": "stash"
+        }
+       ]
+      },
+      {
+       "say": "Need anything counted?",
+       "when": {
+        "all": [
+         {
+          "new": "odile_ledger"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_odile_ledger"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "My ledger has a gap. Moss, assorted. Four tufts. And open some chests out there; I want to know what people hide.",
+     "id": "offer_odile_ledger",
+     "choices": [
+      {
+       "say": "I'll fill your gap.",
+       "do": [
+        {
+         "start": "odile_ledger"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    }
+   ]
+  },
+  "odile_ledger_done": {
+   "npc": "odile",
+   "lines": [
+    {
+     "say": "Four tufts, smelling of moss. Ledger balanced. Do you know how rare that is? Here, for your trouble."
+    }
+   ]
+  },
+  "hask_greet": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Board's up. Pick a notice or move along.",
+     "alt": [
+      {
+       "when": {
+        "not": {
+         "met": "hask"
+        }
+       },
+       "say": "Warden Hask. I keep the board. You keep the grubs off the board. We'll get on."
+      }
+     ],
+     "choices": [
+      {
+       "say": "Read the bounty board.",
+       "do": [
+        {
+         "open": "board"
+        }
+       ]
+      },
+      {
+       "say": "Any standing work?",
+       "when": {
+        "all": [
+         {
+          "new": "grub_cull"
+         },
+         {
+          "done": "first_light"
+         }
+        ]
+       },
+       "goto": "offer_grub_cull"
+      },
+      {
+       "say": "Anything bigger?",
+       "when": {
+        "all": [
+         {
+          "new": "horns_down"
+         },
+         {
+          "done": "lost_lines"
+         }
+        ]
+       },
+       "goto": "offer_horns_down"
+      },
+      {
+       "say": "Anything meaner?",
+       "when": {
+        "all": [
+         {
+          "new": "marked_foes"
+         },
+         {
+          "done": "glimmer_and_grief"
+         }
+        ]
+       },
+       "goto": "offer_marked_foes"
+      },
+      {
+       "say": "Work for two?",
+       "when": {
+        "all": [
+         {
+          "new": "shoulder_to_shoulder"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_shoulder_to_shoulder"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Shellgrubs. Eight. They breed in the moss and they chew the ropes.",
+     "id": "offer_grub_cull",
+     "choices": [
+      {
+       "say": "Consider them culled.",
+       "do": [
+        {
+         "start": "grub_cull"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Stonehorns keep ramming the terrace supports. Three of them. Hit them when they hit the wall.",
+     "id": "offer_horns_down",
+     "choices": [
+      {
+       "say": "Horns down.",
+       "do": [
+        {
+         "start": "horns_down"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Some foes glow meaner. Marked ones. Three of those and I'll pay in something shinier than coin.",
+     "id": "offer_marked_foes",
+     "choices": [
+      {
+       "say": "I'll hunt them.",
+       "do": [
+        {
+         "start": "marked_foes"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Fight beside someone. Six foes, with a friend in the zone. Two fools beat one hero. I've seen it.",
+     "id": "offer_shoulder_to_shoulder",
+     "choices": [
+      {
+       "say": "I'll bring a friend.",
+       "do": [
+        {
+         "start": "shoulder_to_shoulder"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    }
+   ]
+  },
+  "hask_grub_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Eight. I counted the shells. Here. And here's a stone that hums; don't ask me what it says."
+    }
+   ]
+  },
+  "hask_horns_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Supports are holding. Good. Take this. It's ugly but it works."
+    }
+   ]
+  },
+  "hask_marked_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Marked foes, unmarked. Nice work. This spur came off something that bounced a lot. Suits you."
+    }
+   ]
+  },
+  "hask_shoulder_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Told you. Two fools. Here's yours, and buy the other fool a drink.",
+     "alt": [
+      {
+       "when": {
+        "not": {
+         "met": "hask"
+        }
+       },
+       "say": "Six foes with a friend at your shoulder. Told you. Here."
+      }
+     ]
+    }
+   ]
+  },
+  "tamsin_found": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "Don't move! You're standing on my north arrow. ...You're real. Are you real? Two weeks of bells, I stopped being sure."
+    },
+    {
+     "say": "Wick sent me. Everyone thought you were lost.",
+     "who": "player"
+    },
+    {
+     "say": "Lost? I'm a cartographer. I'm never lost. I'm just... temporarily unmapped. Help me down, would you?"
+    },
+    {
+     "say": "I'll go home ahead of you. Meet me in Lanternrest; I owe you a map and a very long complaint about bells."
+    }
+   ]
+  },
+  "tamsin_waiting": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "Shh. The bells are counting. I lose my place every time you talk."
+    }
+   ]
+  },
+  "tamsin_home": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "Home! Look, I've got a table. Tables don't ring."
+    },
+    {
+     "say": "Here, I've marked the Ivy Cistern's beacon for you. And the Hollow below town, that's where the map stops. Fen went down there."
+    },
+    {
+     "say": "Follow the map down, please. My map. Ask me if you need it explained. Twice."
+    }
+   ]
+  },
+  "tamsin_greet": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "North is wherever I say it is. What do you need?",
+     "choices": [
+      {
+       "say": "Can I help with the map?",
+       "when": {
+        "all": [
+         {
+          "new": "blank_spaces"
+         },
+         {
+          "flag": "tamsin_rescued"
+         }
+        ]
+       },
+       "goto": "offer_blank_spaces"
+      },
+      {
+       "say": "What else needs charting?",
+       "when": {
+        "all": [
+         {
+          "new": "beacon_run"
+         },
+         {
+          "done": "blank_spaces"
+         }
+        ]
+       },
+       "goto": "offer_beacon_run"
+      },
+      {
+       "say": "Tell me about the Underways.",
+       "goto": "lore"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Three layers. Ruins on top, caverns under, the old foundry at the bottom. Light used to flow up. Now it runs down.",
+     "id": "lore",
+     "end": true
+    },
+    {
+     "say": "My map is mostly margins. Wander. Find ten places and one secret wall. Walk into rock that looks a bit off.",
+     "id": "offer_blank_spaces",
+     "choices": [
+      {
+       "say": "I'll fill the margins.",
+       "do": [
+        {
+         "start": "blank_spaces"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Waypoints are only useful if they're lit. Light four and I'll show you one of mine.",
+     "id": "offer_beacon_run",
+     "choices": [
+      {
+       "say": "Beacons it is.",
+       "do": [
+        {
+         "start": "beacon_run"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    }
+   ]
+  },
+  "tamsin_blank_done": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "Ten places and a secret! Look at it. Look at my map. It's almost a map now. Take this ink; it's my good ink."
+    }
+   ]
+  },
+  "tamsin_beacon_done": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "Four beacons. Lovely. I've charted a route to the Geode Hollow beacon for you; it's lit on your map now."
+    }
+   ]
+  },
+  "fen_found": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Gently. The pools remember noise. You're the warm one, aren't you? I felt you coming three caverns off."
+    },
+    {
+     "say": "Tamsin's map ended here. She said you went ahead.",
+     "who": "player"
+    },
+    {
+     "say": "I came for the glow-moss. It went out. Everything down here is going out, one breath at a time."
+    },
+    {
+     "say": "I'll go up to Lanternrest. Someone there will need mending, and I'd rather mend than mourn."
+    }
+   ]
+  },
+  "fen_waiting": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Breathe out. Slower. The pools like slow."
+    }
+   ]
+  },
+  "fen_home": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "A cot, a kettle and a view of the shrine. I could get used to this."
+    },
+    {
+     "say": "Before I left the pools I felt the caverns flinch. Something huge, rolling over in its sleep, near Glimmerdeep."
+    },
+    {
+     "say": "Light the beacon there and look. Carefully. I'd hate to waste my bandages.",
+     "do": [
+      {
+       "start": "glimmer_and_grief"
+      }
+     ]
+    }
+   ]
+  },
+  "fen_greet": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Sit, if you're hurt. Stand, if you're not. Either way, breathe.",
+     "choices": [
+      {
+       "say": "Teach me to heal.",
+       "when": {
+        "all": [
+         {
+          "new": "warm_hands"
+         },
+         {
+          "flag": "fen_rescued"
+         }
+        ]
+       },
+       "goto": "offer_warm_hands"
+      },
+      {
+       "say": "Any advice?",
+       "goto": "advice"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Hearthmend costs kindle. Kindle comes from hitting things. So hit things, then kneel. That's medicine.",
+     "id": "advice",
+     "end": true
+    },
+    {
+     "say": "Mend yourself three times, and grow your Tending to five. Then you'll not need me so often.",
+     "id": "offer_warm_hands",
+     "choices": [
+      {
+       "say": "I'll practise.",
+       "do": [
+        {
+         "start": "warm_hands"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    }
+   ]
+  },
+  "fen_warm_done": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Steady hands. Good. Where should the lesson settle, do you think?",
+     "choices": [
+      {
+       "say": "In my mending. (Tending XP)",
+       "do": [
+        {
+         "xp": {
+          "skill": "tending",
+          "rate": "medium",
+          "mul": 1.5
+         }
+        }
+       ],
+       "goto": "ok"
+      },
+      {
+       "say": "In my hide. (Barkhide XP)",
+       "do": [
+        {
+         "xp": {
+          "skill": "barkhide",
+          "rate": "medium",
+          "mul": 1.5
+         }
+        }
+       ],
+       "goto": "ok"
+      }
+     ]
+    },
+    {
+     "say": "Then let it. And take these draughts. Don't drink them all at once.",
+     "id": "ok",
+     "end": true
+    }
+   ]
+  },
+  "jory_greet": {
+   "npc": "jory",
+   "lines": [
+    {
+     "say": "Psst. Bargains. Real ones. Mostly real.",
+     "alt": [
+      {
+       "when": {
+        "not": {
+         "met": "jory"
+        }
+       },
+       "say": "Jory Pocketts, traveller in goods! Lost goods, mostly, since that stonehorn."
+      },
+      {
+       "when": {
+        "flag": "jory_friend"
+       },
+       "say": "My friend! My generous friend! What can Jory do for you?"
+      }
+     ],
+     "choices": [
+      {
+       "say": "Let's trade. (Pell's stock, Jory's prices)",
+       "do": [
+        {
+         "open": "shop"
+        }
+       ]
+      },
+      {
+       "say": "What happened to your pack?",
+       "when": {
+        "all": [
+         {
+          "new": "jorys_pack"
+         },
+         {
+          "done": "first_light"
+         }
+        ]
+       },
+       "goto": "offer_jorys_pack"
+      },
+      {
+       "say": "Got a job?",
+       "when": {
+        "all": [
+         {
+          "new": "jorys_hot_goods"
+         },
+         {
+          "done": "through_the_gate"
+         }
+        ]
+       },
+       "goto": "offer_jorys_hot_goods"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "A stonehorn charged it right off the terrace! Bring me two horn chips and I'll sew a new one from the leather. Long story.",
+     "id": "offer_jorys_pack",
+     "choices": [
+      {
+       "say": "Two horn chips. Got it.",
+       "do": [
+        {
+         "start": "jorys_pack"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "A buyer up top wants foundry scrap. Three bundles. Salvage gear or knock it off the walking kilns.",
+     "id": "offer_jorys_hot_goods",
+     "choices": [
+      {
+       "say": "Scrap, coming up.",
+       "do": [
+        {
+         "start": "jorys_hot_goods"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    }
+   ]
+  },
+  "jory_pack_done": {
+   "npc": "jory",
+   "lines": [
+    {
+     "say": "Horn chips! Beautiful. Now, what do I owe you?",
+     "choices": [
+      {
+       "say": "Forty coins should cover it.",
+       "do": [
+        {
+         "coins": 40
+        },
+        {
+         "flag": "jory_paid"
+        }
+       ],
+       "goto": "paid"
+      },
+      {
+       "say": "Nothing. Keep them, friend.",
+       "do": [
+        {
+         "flag": "jory_friend"
+        }
+       ],
+       "goto": "friend"
+      }
+     ]
+    },
+    {
+     "say": "Forty it is. A fair price, fairly paid. I'll remember you. As a fair person.",
+     "id": "paid",
+     "end": true
+    },
+    {
+     "say": "Nothing? Nobody's ever... I'll remember this. Jory remembers everything. Especially friends.",
+     "id": "friend",
+     "end": true
+    }
+   ]
+  },
+  "jory_gate": {
+   "npc": "jory",
+   "lines": [
+    {
+     "say": "You came through Shardcrown? Then you're braver than me. I came the long way. There is no long way. I just waited."
+    },
+    {
+     "say": "Listen. In the Bellows Shaft, there's singing. A child's voice. I didn't go up. I'm not proud of that."
+    },
+    {
+     "say": "You'll go. You've got the face of someone who goes.",
+     "do": [
+      {
+       "start": "smoke_child"
+      }
+     ]
+    }
+   ]
+  },
+  "jory_hot_done": {
+   "npc": "jory",
+   "lines": [
+    {
+     "say": "Three bundles, still warm! My buyer will be thrilled.",
+     "alt": [
+      {
+       "when": {
+        "flag": "jory_friend"
+       },
+       "say": "Three bundles! For you, friend, not coin. A colour. Wanderer's Teal, mixed on the road. Nobody else has it."
+      }
+     ],
+     "choices": [
+      {
+       "say": "Pleasure doing business.",
+       "when": {
+        "not": {
+         "flag": "jory_friend"
+        }
+       },
+       "do": [
+        {
+         "coins": 160
+        }
+       ]
+      },
+      {
+       "say": "Thank you, Jory.",
+       "when": {
+        "flag": "jory_friend"
+       },
+       "do": [
+        {
+         "dye": "wanderer_teal"
+        },
+        {
+         "coins": 60
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  "mott_first": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "Shh. The jars are sleeping. ...Oh. You're the warm one. Everyone's talking about you. Well. The lamps are."
+    },
+    {
+     "say": "What's in the jars?",
+     "who": "player"
+    },
+    {
+     "say": "Light. Little lost ones. They were running downhill, so I caught them. Someone should. Downhill is not a good place."
+    },
+    {
+     "say": "Your lamplighter wants his missing mapmaker, yes? Ask the bells. The bells listen. Up, up, in the nook.",
+     "choices": [
+      {
+       "say": "Why is the light running downhill?",
+       "goto": "why"
+      },
+      {
+       "say": "Keep your jars safe.",
+       "goto": "safe"
+      }
+     ]
+    },
+    {
+     "say": "Something at the bottom is thirsty. Something I may have... no. Go on. Up, up.",
+     "id": "why",
+     "end": true
+    },
+    {
+     "say": "Always. Always safe. Safer than anywhere else. Go on.",
+     "id": "safe",
+     "end": true
+    }
+   ]
+  },
+  "mott_greet": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "Warm one. Warm, warm one. Mind the jars.",
+     "alt": [
+      {
+       "when": {
+        "flag": "mott_has_spark"
+       },
+       "say": "Your spark is doing well. It glows when you're near. I think it misses you."
+      },
+      {
+       "when": {
+        "flag": "lanterns_relit"
+       },
+       "say": "The jars are emptier now. I let most of them go home. Most."
+      }
+     ],
+     "choices": [
+      {
+       "say": "What do you want from me?",
+       "when": {
+        "all": [
+         {
+          "new": "bottled_sparks"
+         },
+         {
+          "done": "the_dimming"
+         }
+        ]
+       },
+       "goto": "offer_bottled_sparks"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Want? Nothing! Only to watch. Use your little fires, ten times, and let me see how they burn.",
+     "id": "offer_bottled_sparks",
+     "choices": [
+      {
+       "say": "Fine. Watch.",
+       "do": [
+        {
+         "start": "bottled_sparks"
+        }
+       ]
+      },
+      {
+       "say": "Absolutely not."
+      }
+     ]
+    }
+   ]
+  },
+  "mott_sparks_done": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "Lovely. Lovely! May I keep one? Just a spark. A small one. It would be very happy in a jar.",
+     "choices": [
+      {
+       "say": "Take one.",
+       "do": [
+        {
+         "flag": "mott_has_spark"
+        },
+        {
+         "give": {
+          "item": 810,
+          "n": 1
+         }
+        }
+       ],
+       "goto": "took"
+      },
+      {
+       "say": "My fire stays with me.",
+       "do": [
+        {
+         "flag": "mott_no_spark"
+        },
+        {
+         "give": {
+          "item": 715,
+          "n": 1
+         }
+        }
+       ],
+       "goto": "refused"
+      }
+     ]
+    },
+    {
+     "say": "Thank you. Here: a stone that remembers frost. Fair trade for a warm thing.",
+     "id": "took",
+     "end": true
+    },
+    {
+     "say": "Fair. Fair. Then take this flask. It holds kindle better than I hold anything.",
+     "id": "refused",
+     "end": true
+    }
+   ]
+  },
+  "mott_core": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "Ah! You beat me to it. The big lamp. Look at it, hollow as a bell."
+    },
+    {
+     "say": "There's still a little light in its chest. The last of what it carried. It would fit in this jar. Exactly. I measured.",
+     "choices": [
+      {
+       "say": "Take it. Keep it safe.",
+       "do": [
+        {
+         "flag": "mott_trusted"
+        }
+       ],
+       "goto": "trusted"
+      },
+      {
+       "say": "No. It goes back to Lanternrest.",
+       "do": [
+        {
+         "flag": "mott_refused"
+        }
+       ],
+       "goto": "refused"
+      }
+     ]
+    },
+    {
+     "say": "Safe. Yes. Safe is all I want. ...Thank you, warm one. I won't forget.",
+     "id": "trusted",
+     "end": true
+    },
+    {
+     "say": "Lanternrest. Of course. Light goes where it's loved. ...I only wanted to hold it a while.",
+     "id": "refused",
+     "end": true
+    }
+   ]
+  },
+  "mott_confession": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "You found me. Everybody finds me eventually. I'm very tall."
+    },
+    {
+     "say": "The kiln had a seal. An old one, brass and promises. I wanted one jar of what was under it. Just one."
+    },
+    {
+     "say": "I opened it a crack. And it woke up thirsty. And all the light in the Underways started running down to drink.",
+     "choices": [
+      {
+       "say": "You did this.",
+       "do": [
+        {
+         "flag": "mott_blamed"
+        }
+       ],
+       "goto": "blamed"
+      },
+      {
+       "say": "You were trying to save it.",
+       "do": [
+        {
+         "flag": "mott_forgiven"
+        }
+       ],
+       "goto": "forgiven"
+      }
+     ]
+    },
+    {
+     "say": "I did. I know. I've been catching what I could ever since. It's not enough. Put it back to sleep. Please.",
+     "id": "blamed",
+     "end": true
+    },
+    {
+     "say": "Was I? ...I'd like that to be true. Put it back to sleep, warm one. The Kilnwraith. The Great Kiln, east of here.",
+     "id": "forgiven",
+     "end": true
+    }
+   ]
+  },
+  "mott_coda": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "Hello, warm one. The jars are nearly empty. I let them go home.",
+     "alt": [
+      {
+       "when": {
+        "flag": "mott_blamed"
+       },
+       "say": "You came. Even after. ...The jars are nearly empty. I let them go home."
+      }
+     ]
+    },
+    {
+     "say": "But I listened, at the kiln, after it went quiet. Under the fire there was a floor. Under the floor, a draught."
+    },
+    {
+     "say": "The kiln wasn't the bottom, warm one. It was a lid. Something below it was thirsty first."
+    },
+    {
+     "say": "Not today. Today the lamps are lit. Go and enjoy them. I'll keep listening.",
+     "alt": [
+      {
+       "when": {
+        "flag": "mott_has_spark"
+       },
+       "say": "Not today. Today the lamps are lit. Your spark and I will keep listening."
+      }
+     ]
+    }
+   ]
+  },
+  "mott_jar_line": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "Shh."
+    }
+   ]
+  },
+  "nell_found": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "Oh! You're not a bellows. Hello. I'm Nell. I'm an apprentice. The foundry closed, but I'm still apprenticing."
+    },
+    {
+     "say": "You've been down here alone?",
+     "who": "player"
+    },
+    {
+     "say": "The bellows breathe. I sing so they keep time. When I stop they cough, and the cough has teeth."
+    },
+    {
+     "say": "Lanternrest has a lift, right? An old one? I can fix it from below. Then I'll come up. I'm brave. I'll just go fast.",
+     "choices": [
+      {
+       "say": "Go. I'll cover you.",
+       "goto": "go"
+      },
+      {
+       "say": "Stay close to the walls.",
+       "goto": "go"
+      }
+     ]
+    },
+    {
+     "say": "Fast fast fast! See you up top!",
+     "id": "go",
+     "end": true
+    }
+   ]
+  },
+  "nell_waiting": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "La la... bellows, keep time... la la."
+    }
+   ]
+  },
+  "nell_home": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "I made it! The lift goes clunk now, but it goes. Everyone here is very old. That's not rude, it's a fact."
+    },
+    {
+     "say": "The kiln woke up hungry. I heard it. After someone broke the seal. A tall man with jars, I saw him."
+    },
+    {
+     "say": "If you go down to the Crucible Hall, you'll find him. He's very easy to find. He's very tall.",
+     "do": [
+      {
+       "start": "kiln_heart"
+      }
+     ]
+    }
+   ]
+  },
+  "nell_greet": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "I can fix that. Probably. What is it?",
+     "alt": [
+      {
+       "when": {
+        "flag": "lanterns_relit"
+       },
+       "say": "All the lamps are on! I fixed three. Bran fixed one. Bran says he fixed four."
+      }
+     ],
+     "choices": [
+      {
+       "say": "Lost anything?",
+       "when": {
+        "all": [
+         {
+          "new": "up_the_flue"
+         },
+         {
+          "flag": "nell_rescued"
+         }
+        ]
+       },
+       "goto": "offer_up_the_flue"
+      },
+      {
+       "say": "Need parts?",
+       "when": {
+        "all": [
+         {
+          "new": "small_repairs"
+         },
+         {
+          "flag": "nell_rescued"
+         }
+        ]
+       },
+       "goto": "offer_small_repairs"
+      },
+      {
+       "say": "What's the Kilnwraith like?",
+       "when": {
+        "active": "kilnwraith"
+       },
+       "goto": "kiln_advice"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "My lucky wrench! It's on the high shelf in the Bellows Shaft, halfway up on the right. I can't jump that high. You can.",
+     "id": "offer_up_the_flue",
+     "choices": [
+      {
+       "say": "I'll get it.",
+       "do": [
+        {
+         "start": "up_the_flue"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Salvage two things at Bran's forge. The bits. I want the bits.",
+     "id": "offer_small_repairs",
+     "choices": [
+      {
+       "say": "Bits, coming up.",
+       "do": [
+        {
+         "start": "small_repairs"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Fast. Hot. It dashes, it jumps, it sits on the walls and throws fire. Jump the fire. That's my whole advice.",
+     "id": "kiln_advice",
+     "end": true
+    }
+   ]
+  },
+  "nell_flue_done": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "My wrench! It's warm! Did you know heat goes up? It does. Thank you. Here, I saved these for someone brave."
+    }
+   ]
+  },
+  "nell_repairs_done": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "Bits! Lovely bits. I'm going to build a bird. A metal one. It won't fly. Thank you!"
+    }
+   ]
+  }
+ }
+}
