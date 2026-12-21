@@ -1221,3 +1221,79 @@ async fn trial_notices_are_world_wide_and_trial_state_stays_in_the_zone() {
         _ => unreachable!(),
     }
 }
+
+/// Lodgings (v16): a message with `to` goes to that player alone, in any zone (a knock from the
+/// hub reaches the owner in their room, the answer comes back to the hub); a layout without
+/// `to` stays in the sender's zone (the room).
+#[tokio::test]
+async fn lodging_messages_go_to_their_player_or_stay_in_the_room() {
+    use coop_protocol::{LodgingLayout, LodgingMsg};
+    let (addr, _shutdown) = start_server().await;
+    let (mut owner, wo) = TestClient::join(&addr, "Owner", "lodge").await;
+    set_zone(&mut owner, "lodge-1").await;
+    let (mut guest, wg) = TestClient::join(&addr, "Guest", "lodge").await;
+    set_zone(&mut guest, "hub").await;
+    let (mut other, _) = TestClient::join(&addr, "Other", "lodge").await;
+    set_zone(&mut other, "hub").await;
+    let (mut inside, _) = TestClient::join(&addr, "Inside", "lodge").await;
+    set_zone(&mut inside, "lodge-1").await;
+    // The knock crosses zones to the owner alone.
+    guest
+        .send(ClientMsg::Event(GameEvent::Lodging {
+            to: Some(wo.your_id),
+            msg: LodgingMsg::Knock,
+        }))
+        .await;
+    match owner.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { from, event } => {
+            assert_eq!(from, wg.your_id);
+            assert!(matches!(
+                event,
+                GameEvent::Lodging {
+                    msg: LodgingMsg::Knock,
+                    ..
+                }
+            ));
+        }
+        _ => unreachable!(),
+    }
+    // The answer comes back to the hub, to the guest alone.
+    let layout = LodgingLayout {
+        rev: 4,
+        ..Default::default()
+    };
+    let answer = GameEvent::Lodging {
+        to: Some(wg.your_id),
+        msg: LodgingMsg::Layout(layout.clone()),
+    };
+    owner.send(ClientMsg::Event(answer.clone())).await;
+    match guest.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { event, .. } => assert_eq!(event, answer),
+        _ => unreachable!(),
+    }
+    // A room-wide layout stays in the room: `inside` gets it; `other` (the hub) gets the next
+    // thing addressed to it instead.
+    let live = GameEvent::Lodging {
+        to: None,
+        msg: LodgingMsg::Layout(LodgingLayout {
+            rev: 5,
+            ..Default::default()
+        }),
+    };
+    owner.send(ClientMsg::Event(live.clone())).await;
+    match inside.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { event, .. } => {
+            // The knock's answer went to the guest alone, so the first event here is the live one.
+            assert_eq!(event, live)
+        }
+        _ => unreachable!(),
+    }
+    let marker = GameEvent::Chat {
+        text: "after".into(),
+    };
+    owner.send(ClientMsg::Event(marker.clone())).await;
+    match other.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { event, .. } => assert_eq!(event, marker),
+        _ => unreachable!(),
+    }
+}

@@ -456,6 +456,77 @@ pub enum GameEvent {
         phase: u8,
         players: u8,
     },
+    // ---- Lodgings (protocol v16). Append new variants below; never reorder. ----
+    /// Personal rooms (docs/LODGINGS.md). With `to` the relay delivers it to that player alone,
+    /// in whichever zone of the world they are (like `Trade`): a knock on a door, an answer, a
+    /// guest-book note, an admire. Without `to` it is relayed in the sender's zone (the owner's
+    /// live layout to everyone in the room). The relay does not look inside; receivers bound
+    /// and validate everything (`coop_client::logic::lodging::wire`).
+    Lodging {
+        to: Option<PlayerId>,
+        msg: LodgingMsg,
+    },
+}
+
+/// Most furnishings a layout carries (`LodgingLayout::items`); receivers drop the rest.
+pub const LODGING_MAX_ITEMS: usize = 64;
+/// Most trophies a layout carries.
+pub const LODGING_MAX_TROPHIES: usize = 96;
+/// Most item ids one display furnishing (weapon rack, relic shelf) shows.
+pub const LODGING_MAX_SHOWN: usize = 4;
+/// Longest text a furnishing carries (a mannequin's outfit code), in bytes.
+pub const LODGING_MAX_TEXT: usize = 96;
+/// Longest guest-book note, in characters.
+pub const LODGING_MAX_NOTE: usize = 80;
+
+/// One message about a lodging (`GameEvent::Lodging`, protocol v16). Append only.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum LodgingMsg {
+    /// A visitor asks to come in (to the owner). The owner answers `Layout` or `Refused`.
+    Knock,
+    /// The owner's room as arranged: to a knocker, to the room on every change (rate-limited)
+    /// and when someone enters it.
+    Layout(LodgingLayout),
+    /// The owner's door is not open to the knocker (client-side reason id: closed, party only).
+    Refused { reason: u8 },
+    /// A visitor signs the owner's guest book (to the owner).
+    Note { text: String },
+    /// A visitor admires the room (to the owner); `day` is the visitor's day number.
+    Admire { day: u32 },
+    /// The owner's answer to `Admire`: counted (both get the reward) or not (already today).
+    Admired { ok: bool },
+}
+
+/// A lodging as its owner arranged it (`LodgingMsg::Layout`). Everything is a client-side id;
+/// receivers clamp counts and positions and skip what they don't know.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct LodgingLayout {
+    /// Counts the owner's changes (newer wins).
+    pub rev: u32,
+    /// Door setting: 0 open, 1 party only, 2 closed.
+    pub door: u8,
+    /// Wall style, floor style, lighting mood, music-box track (0 = none).
+    pub wall: u8,
+    pub floor: u8,
+    pub mood: u8,
+    pub music: u8,
+    /// The owner's companion (resting on a companion bed), 0 = none.
+    pub companion: u8,
+    pub items: Vec<LodgingItem>,
+    /// Trophies the owner has earned (client-side ids).
+    pub trophies: Vec<u16>,
+}
+
+/// One placed furnishing: catalogue id, grid cell of its bottom-left corner, flags (bit 0
+/// flipped, bit 1 turned), item ids it displays, text it shows (a mannequin's outfit code).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct LodgingItem {
+    pub id: u16,
+    pub x: u8,
+    pub y: u8,
+    pub flags: u8,
+    pub shown: Vec<u16>,
+    pub text: String,
 }
 
 /// Shared state of a Lantern Trial run (`GameEvent::TrialState`, protocol v15), owned by the

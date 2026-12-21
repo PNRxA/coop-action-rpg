@@ -17,9 +17,11 @@ pub use appearance::{
 pub use codec::{CodecError, decode, encode};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
-    AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo, PartyMember,
-    PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, TradeStep,
-    TrialSnap, Welcome, ZoneWelcome,
+    AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo,
+    LODGING_MAX_ITEMS, LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT,
+    LODGING_MAX_TROPHIES, LodgingItem, LodgingLayout, LodgingMsg, PartyMember, PlayerId,
+    PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, TradeStep, TrialSnap,
+    Welcome, ZoneWelcome,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
@@ -35,8 +37,10 @@ pub use messages::{
 /// `TradeStep`, `ServerMsg::Bundle` (state frames bundled), ping kinds 3/4. v14: co-op
 /// hardening: `TradeStep::{Prepared, Sync}` (journaled trade commit), `GameEvent::Trade`
 /// delivered to its `to` only, world-wide. v15: Lantern Trials: `GameEvent::{TrialState,
-/// TrialAct, TrialNotice}` (`TrialNotice` relayed world-wide), `TrialSnap`.
-pub const PROTOCOL_VERSION: u16 = 15;
+/// TrialAct, TrialNotice}` (`TrialNotice` relayed world-wide), `TrialSnap`. v16: Lodgings:
+/// `GameEvent::Lodging` (`LodgingMsg`, `LodgingLayout`; delivered to its `to` alone in any
+/// zone, else in the sender's zone).
+pub const PROTOCOL_VERSION: u16 = 16;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

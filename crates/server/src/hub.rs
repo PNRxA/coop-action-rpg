@@ -411,8 +411,13 @@ impl Hub {
                     }
                     // Trades (v14) go to their partner alone, in any zone (a trade left
                     // half-done by a dropped connection is resolved wherever they meet).
-                    if let GameEvent::Trade { to, .. } = &event {
-                        let to = *to;
+                    // Lodging messages with a `to` (v16: knocks, answers, notes) likewise.
+                    let direct = match &event {
+                        GameEvent::Trade { to, .. } => Some(*to),
+                        GameEvent::Lodging { to: Some(to), .. } => Some(*to),
+                        _ => None,
+                    };
+                    if let Some(to) = direct {
                         if to != from
                             && let Some(m) = world.members.get(&to)
                             && let Some(b) = frame(&ServerMsg::Event { from, event })

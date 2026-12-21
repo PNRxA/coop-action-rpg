@@ -119,6 +119,25 @@ mod tests {
             phase: 1,
             players: 4,
         });
+        // Lodgings (v16).
+        for msg in [
+            crate::LodgingMsg::Knock,
+            crate::LodgingMsg::Refused { reason: 1 },
+            crate::LodgingMsg::Note {
+                text: "Lovely room!".into(),
+            },
+            crate::LodgingMsg::Admire { day: 20_400 },
+            crate::LodgingMsg::Admired { ok: true },
+        ] {
+            roundtrip(GameEvent::Lodging {
+                to: Some(PlayerId(3)),
+                msg,
+            });
+        }
+        roundtrip(GameEvent::Lodging {
+            to: None,
+            msg: crate::LodgingMsg::Layout(full_layout()),
+        });
         let inner = encode(&ServerMsg::PlayerState {
             id: PlayerId(2),
             state: sample_state(),
@@ -127,6 +146,62 @@ mod tests {
         roundtrip(ServerMsg::Bundle {
             frames: vec![inner.clone(), inner],
         });
+    }
+
+    /// A layout at every bound: the most furnishings, each showing the most items and the
+    /// longest text, the most trophies.
+    fn full_layout() -> crate::LodgingLayout {
+        crate::LodgingLayout {
+            rev: u32::MAX,
+            door: 2,
+            wall: 5,
+            floor: 5,
+            mood: 3,
+            music: 9,
+            companion: 8,
+            items: (0..crate::LODGING_MAX_ITEMS)
+                .map(|i| crate::LodgingItem {
+                    id: 1000 + i as u16,
+                    x: 255,
+                    y: 255,
+                    flags: 3,
+                    shown: vec![65_535; crate::LODGING_MAX_SHOWN],
+                    text: "x".repeat(crate::LODGING_MAX_TEXT),
+                })
+                .collect(),
+            trophies: (0..crate::LODGING_MAX_TROPHIES as u16).map(|t| t * 600).collect(),
+        }
+    }
+
+    #[test]
+    fn lodging_layouts_stay_small() {
+        // A typical room (40 furnishings, nothing displayed, 30 trophies) is a few hundred
+        // bytes; even a layout at every bound fits well inside one WebSocket frame.
+        let typical = crate::LodgingLayout {
+            rev: 812,
+            items: (0..40)
+                .map(|i| crate::LodgingItem {
+                    id: i,
+                    x: (i * 3) as u8,
+                    y: 30,
+                    ..Default::default()
+                })
+                .collect(),
+            trophies: (0..30).collect(),
+            ..Default::default()
+        };
+        let small = encode(&ClientMsg::Event(GameEvent::Lodging {
+            to: None,
+            msg: crate::LodgingMsg::Layout(typical),
+        }))
+        .unwrap();
+        assert!(small.len() < 400, "typical layout {} bytes", small.len());
+        let big = encode(&ClientMsg::Event(GameEvent::Lodging {
+            to: None,
+            msg: crate::LodgingMsg::Layout(full_layout()),
+        }))
+        .unwrap();
+        assert!(big.len() < 12_000, "full layout {} bytes", big.len());
     }
 
     #[test]
