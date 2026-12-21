@@ -1907,8 +1907,10 @@ impl Game {
             if e.key == Key::Header {
                 let mut l = label(&e.label, "DimLabel");
                 l.add_theme_color_override("font_color", e.color);
-                l.set_custom_minimum_size(Vector2::new(0.0, 13.0));
-                l.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
+                // (Bottom-aligned in 13 px, the next row's button frame covered the bottom of
+                // the letters: section names read cut off.)
+                l.set_custom_minimum_size(Vector2::new(0.0, 15.0));
+                l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
                 list.add_child(&l);
                 continue;
             }
