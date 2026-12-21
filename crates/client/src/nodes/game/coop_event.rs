@@ -309,7 +309,11 @@ impl Game {
                     ev.zone
                 );
                 s.toast(text);
-                audio::play("quest_accepted");
+                audio::play(if stage == 1 {
+                    crate::logic::audio::ev::EVENT_HORN
+                } else {
+                    crate::logic::audio::ev::EVENT_START
+                });
             }
         }
         let here = ev.zone == s.zone.zone_id && s.coop.wev.pool_zone.is_some()
@@ -1169,7 +1173,7 @@ impl Game {
         };
         Self::wev_results_show(s, kind, progress, mine, Some(r), &xp_line);
         audio::play(if progress.done {
-            "quest_complete"
+            crate::logic::audio::ev::EVENT_FANFARE
         } else {
             "quest_complete"
         });

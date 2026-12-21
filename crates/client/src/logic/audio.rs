@@ -104,6 +104,19 @@ pub mod ev {
     pub const COMPANION_IDLE: &str = "companion_idle";
     pub const MIRROR_SHIMMER: &str = "mirror_shimmer";
     pub const AMBIENCE_FOUNDRY: &str = "ambience_foundry";
+    // Co-op (`game/coop*.rs`).
+    pub const PING_HERE: &str = "ping_here";
+    pub const PING_HELP: &str = "ping_help";
+    pub const PING_LOOT: &str = "ping_loot";
+    pub const PING_DANGER: &str = "ping_danger";
+    pub const EVENT_HORN: &str = "event_horn";
+    pub const EVENT_START: &str = "event_start";
+    pub const EVENT_FANFARE: &str = "event_fanfare";
+    pub const TRADE_REQUEST: &str = "trade_request";
+    pub const TRADE_DONE: &str = "trade_done";
+    pub const TRAVEL_HUM: &str = "travel_hum_loop";
+    pub const KINDRED_STRIKE: &str = "kindred_strike";
+    pub const SHARED_HEARTH: &str = "shared_hearth_loop";
 }
 
 /// How one event is mixed and limited.
@@ -223,6 +236,15 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
         e if e.starts_with("dialogue_blip") => EventMix::ui(-14.0, 0.05),
         "dialogue_open" => EventMix::ui(-10.0, 0.2),
         "quest_accepted" | "quest_complete" => EventMix::ui(-4.0, 0.5),
+        // Co-op: pings are short and rate limited by the ping cooldown already; the event
+        // horn / sting / fanfare stand out; the loops sit under the action.
+        ev::PING_HERE | ev::PING_HELP | ev::PING_LOOT | ev::PING_DANGER => EventMix::ui(-6.0, 0.1),
+        ev::EVENT_HORN => EventMix::ui(-5.0, 2.0),
+        ev::EVENT_START | ev::EVENT_FANFARE => EventMix::ui(-4.0, 1.0),
+        ev::TRADE_REQUEST | ev::TRADE_DONE => EventMix::ui(-6.0, 0.3),
+        ev::KINDRED_STRIKE => EventMix::ui(-8.0, 0.3),
+        ev::TRAVEL_HUM => EventMix::ui(-12.0, 0.0),
+        ev::SHARED_HEARTH => EventMix::ui(-14.0, 0.0),
         "quest_updated" => EventMix::ui(-8.0, 0.2),
         "skill_level_up" => EventMix::ui(-4.0, 0.5),
         // Professions: the local player's checks (no distance), other players' at the node.
@@ -779,6 +801,19 @@ mod tests {
             "shell_break",
             "kindle_full",
             "relic_equip",
+            // Co-op.
+            ev::PING_HERE,
+            ev::PING_HELP,
+            ev::PING_LOOT,
+            ev::PING_DANGER,
+            ev::EVENT_HORN,
+            ev::EVENT_START,
+            ev::EVENT_FANFARE,
+            ev::TRADE_REQUEST,
+            ev::TRADE_DONE,
+            ev::TRAVEL_HUM,
+            ev::KINDRED_STRIKE,
+            ev::SHARED_HEARTH,
         ] {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }

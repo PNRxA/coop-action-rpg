@@ -388,11 +388,12 @@ impl Game {
     /// A ping (ours or someone's): marker in the world, edge marker, sound.
     pub(super) fn coop_show_ping(s: &mut Session, pos: V2, who: &str, kind: u8) {
         s.combat.fx.bind_mut().ping(pos, who, kind);
+        use crate::logic::audio::ev;
         let sound = match kind {
-            1 => "dialogue_blip_high",
-            3 => "coin_picked_up",
-            4 => "hazard_vent_warning",
-            _ => "dialogue_blip_chirp",
+            1 => ev::PING_HELP,
+            3 => ev::PING_LOOT,
+            4 => ev::PING_DANGER,
+            _ => ev::PING_HERE,
         };
         audio::play(sound);
         s.coop.pings.push(PingMark {
@@ -861,6 +862,7 @@ impl Game {
             godot_print!("[party] travel channel broken: {why}");
             s.toast(format!("Travel interrupted: {why}"));
             s.coop.channel = None;
+            audio::set_loop("travel_hum", crate::logic::audio::ev::TRAVEL_HUM, None, true);
             s.combat.hud.set_status("", None);
             return;
         }
@@ -868,11 +870,18 @@ impl Game {
             &format!("Travelling to {}", c.name),
             Some(c.t / TRAVEL_CHANNEL),
         );
+        audio::set_loop(
+            "travel_hum",
+            crate::logic::audio::ev::TRAVEL_HUM,
+            Some(feet),
+            true,
+        );
         if c.t >= TRAVEL_CHANNEL {
             let Some(c) = s.coop.channel.take() else {
                 return;
             };
             s.combat.hud.set_status("", None);
+            audio::set_loop("travel_hum", crate::logic::audio::ev::TRAVEL_HUM, None, true);
             // Where they are now (they may have moved on during the channel).
             let zone = s
                 .zone
@@ -953,7 +962,7 @@ impl Game {
                     let c = e.bind().center();
                     s.combat.fx.bind_mut().sparkle(c);
                 }
-                audio::play_db("ability_chime", -12.0);
+                audio::play(crate::logic::audio::ev::KINDRED_STRIKE);
             }
         }
         if let Some(st) = status
@@ -1007,9 +1016,18 @@ impl Game {
             (p - feet).length() <= party::HEARTH_RANGE
         });
         if !near || !s.combat.vitals.is_alive() {
+            if s.coop.hearth_on {
+                audio::set_loop("shared_hearth", crate::logic::audio::ev::SHARED_HEARTH, None, true);
+            }
             s.coop.hearth_on = false;
             return;
         }
+        audio::set_loop(
+            "shared_hearth",
+            crate::logic::audio::ev::SHARED_HEARTH,
+            Some(feet),
+            true,
+        );
         if !s.coop.hearth_on {
             s.coop.hearth_on = true;
             godot_print!("[coop] shared hearth");

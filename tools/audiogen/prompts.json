@@ -847,6 +847,80 @@
    "duration": 1.0,
    "influence": 0.5,
    "text": "Magic mirror shimmer, soft glassy sparkle rising, gentle, dry game sfx"
+  },
+  "ui/ping_here": {
+   "event": "ping_here",
+   "text": "Short bright two-note wooden marimba blip, friendly 'look over here' signal, clean, dry 2D game UI sound, no voice",
+   "duration": 0.6,
+   "influence": 0.6
+  },
+  "ui/ping_help": {
+   "event": "ping_help",
+   "text": "Urgent rising three-note whistle chirp, small brass pipe, a call for help, clear and dry 2D game UI sound, no voice",
+   "duration": 0.7,
+   "influence": 0.6
+  },
+  "ui/ping_loot": {
+   "event": "ping_loot",
+   "text": "Sparkly little coin jingle with a tiny glass chime, treasure spotted, dry 2D game UI sound, no voice",
+   "duration": 0.6,
+   "influence": 0.6
+  },
+  "ui/ping_danger": {
+   "event": "ping_danger",
+   "text": "Low warning double knock on a hollow drum with a short dissonant sting, danger alert, dry 2D game UI sound, no voice",
+   "duration": 0.7,
+   "influence": 0.6
+  },
+  "ui/event_horn": {
+   "event": "event_horn",
+   "text": "Distant deep brass horn call through stone caverns, one long rallying note then a shorter second note, a gathering is announced, fantasy game sound, no voice, no music bed",
+   "duration": 2.5,
+   "influence": 0.6
+  },
+  "ui/event_start": {
+   "event": "event_start",
+   "text": "Short heroic stinger: one big frame-drum hit with a rising brass stab, a challenge begins, energetic 2D game sound, no voice",
+   "duration": 1.5,
+   "influence": 0.6
+  },
+  "ui/event_fanfare": {
+   "event": "event_fanfare",
+   "text": "Short triumphant fanfare, bright brass with ringing bells, victory flourish, fantasy 2D game completion sound, no voice",
+   "duration": 2.5,
+   "influence": 0.6
+  },
+  "ui/trade_request": {
+   "event": "trade_request",
+   "text": "Gentle friendly chime, two soft rising bell notes, someone wants to trade with you, warm, dry 2D game UI sound",
+   "duration": 0.8,
+   "influence": 0.6
+  },
+  "ui/trade_done": {
+   "event": "trade_done",
+   "text": "Trade completed: coins clink into a leather pouch, then a warm bell ding, satisfying, dry 2D game UI sound",
+   "duration": 1.0,
+   "influence": 0.6
+  },
+  "ui/travel_hum_loop": {
+   "event": "travel_hum_loop",
+   "text": "Soft magical humming drone, shimmering warm tone with a gentle slow pulse, a traveller gathering light before teleporting, steady, seamless loop, no music",
+   "duration": 2.0,
+   "influence": 0.6,
+   "loop": true
+  },
+  "abilities/kindred_strike": {
+   "event": "kindred_strike",
+   "text": "Two bright metallic chimes struck together in harmony with a quick sparkling swoosh, a combo strike between friends, dry 2D game sound effect",
+   "duration": 0.8,
+   "influence": 0.6
+  },
+  "abilities/shared_hearth_loop": {
+   "event": "shared_hearth_loop",
+   "text": "Soft warm ember glow crackling quietly with a gentle low humming warmth, a cosy healing aura, steady, seamless loop, no music",
+   "duration": 3.0,
+   "influence": 0.6,
+   "loop": true
   }
  }
 }

@@ -281,7 +281,7 @@ impl Game {
                 s.coop.trade.age = 0.0;
                 s.coop.trade.dirty = true;
                 s.toast(format!("{name} wants to trade"));
-                audio::play("dialogue_open");
+                audio::play(crate::logic::audio::ev::TRADE_REQUEST);
             }
             TradeStep::Accept if ours => {
                 godot_print!("[trade] accepted by #{}", from.0);
@@ -415,7 +415,7 @@ impl Game {
                 s.coop.trade.live_nonce = 0;
             }
             s.toast(format!("Traded with {}", e.peer_name));
-            audio::play(crate::logic::audio::ev::COIN);
+            audio::play(crate::logic::audio::ev::TRADE_DONE);
             s.quests.push(crate::logic::quests::QuestEvent::Trade);
             // Kinship once per partner (no farming by passing an item back and forth).
             let xp = s.coop.trade.xp.xp_for(&e.peer_name, e.moves_anything());
