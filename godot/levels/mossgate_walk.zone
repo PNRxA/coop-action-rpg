@@ -12,6 +12,13 @@ legend b sign The old gate answers to the lever above the road.
 legend B enemy bloomspitter
 legend M enemy gloam_moth
 legend K enemy shellgrub elite
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 57 20 node copper_vein
+place 22 17 node copper_vein
+place 61 3 node moss_patch
+place 66 12 node root_tangle
+place 38 20 node mud_pool
+place 53 8 node hearthleaf_tuft
 grid
 #########################################################11111##################
 #########################################################.....##################

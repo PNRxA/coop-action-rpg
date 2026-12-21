@@ -19,6 +19,12 @@ legend k prop anvil_stack
 legend h prop chain_hoist
 legend a sign The belts still run. Ride them, or fight them.
 legend b sign The lift-gate west answers to the lever on the loft.
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 65 17 node slag_pool
+place 10 28 node slag_pool
+place 95 28 node cinderite_lode
+place 38 9 node ashmoss_bed
+place 49 28 node seized_engine
 grid
 ########################################################################################################
 ########################################################################################################

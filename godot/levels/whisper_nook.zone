@@ -6,6 +6,9 @@ map -58 -40
 exit 1 sunken_belfry 1
 legend a sign Carved in the stone: "the bells still listen".
 legend K enemy driplurk elite
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 8 10 node iron_lode
+place 17 8 node bellcap_cluster
 grid
 ########################
 ########################

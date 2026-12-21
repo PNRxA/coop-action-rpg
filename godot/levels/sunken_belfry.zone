@@ -11,6 +11,12 @@ legend a sign The bells fell long ago. Something still rings up top.
 legend D enemy driplurk
 legend M enemy gloam_moth
 legend K enemy gloam_moth elite
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 26 43 node deep_pool
+place 15 17 node bellcap_cluster
+place 10 32 node iron_lode
+place 28 24 node rotted_wagon
+place 1 43 node moss_patch
 grid
 ##############################
 ##############################
