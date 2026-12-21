@@ -45,8 +45,10 @@ godot/assets/
 
 ### Sheet layout
 
-- One PNG **per layer variant**. Each sheet is a grid of **48×48** cells, **6 columns × 11 rows =
-  288×528 px**. Unused cells are fully transparent.
+- One PNG **per layer variant**. Each sheet is a grid of **48×48** cells, **6 columns × 22 rows =
+  288×1056 px** (the 11 rows below plus 11 cosmetic rows: stances, emotes, profession poses; see
+  [COSMETICS.md](COSMETICS.md)). Unused cells are fully transparent. Character sheets (and their
+  `_dye.png` masks) are imported as `Image` resources: the game composes looks on the CPU.
 - **Feet anchor** (the character's ground contact point) is pixel **(24, 46)** of every cell.
   Every layer of the same frame must align to that anchor.
 - Characters **face right**; the game mirrors horizontally for left.
@@ -65,12 +67,18 @@ godot/assets/
 | 8 | `hurt` | 1 | – | no |
 | 9 | `death` | 4 | 8 | no (holds last frame) |
 | 10 | `wall_slide` | 1 | – | yes |
+| 11-21 | `idle_b`, `idle_c`, `sit`, `lean`, `cheer`, `wave`, `dance` (6), `mine`, `forage`, `fish`, `craft` | 4 | 3-10 | yes |
 
 The slash rows draw only the character's pose (arm/weapon); the slash arc itself is a separate
 VFX sprite. The attack is active for ~0.12 s of a 0.26 s swing, so the impact pose should be
 frames 1–2.
 
 ### Layers (back to front)
+
+Round 3 added `hip` (after `top`), split `face` into `face` (eyes), `mouth` and `brows`, and added
+`face_acc` (before `hair`); per-variant `_dye.png` masks add secondary / trim dye channels, glow and
+pattern coordinates. The table below is the original set; [COSMETICS.md](COSMETICS.md) has the
+current format and counts.
 
 | # | Layer | Folder | Driven by | Tint |
 | --- | --- | --- | --- | --- |
