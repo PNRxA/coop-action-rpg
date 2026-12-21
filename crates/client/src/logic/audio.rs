@@ -758,7 +758,7 @@ mod tests {
             assert!(tracks[name].loop_end.is_some(), "{biome}: {name}");
         }
         assert_eq!(tracks["exploration_ruins"].loop_end, Some(72.0));
-        assert_eq!(tracks["title_menu"].loop_end, None);
+        assert_eq!(tracks["title_menu"].loop_end, Some(58.5));
     }
 
     #[test]

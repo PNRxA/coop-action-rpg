@@ -35,8 +35,8 @@
    "prompt": "Original instrumental title screen theme for a fantasy adventure game about exploring ancient ruins. Atmospheric and inviting, a memorable gentle melody on a soft retro synth bell over warm evolving pads and a slow heartbeat-like pulse, hints of mystery and hope. Slow tempo around 70 BPM, consistent mood with no final ending so it can loop. No vocals.",
    "model": "music_v1",
    "force_instrumental": true,
-   "suggested_loop_end_s": null,
-   "loop_note": "No fade detected; loops whole file (seam not checked by ear)."
+   "suggested_loop_end_s": 58.5,
+   "loop_note": "The last second dips ~10 dB below the opening; tools/audiogen/measure.py: crossfading at 58.5 s matches the opening level (0.1 dB)."
   },
   {
    "name": "exploration_caverns",
