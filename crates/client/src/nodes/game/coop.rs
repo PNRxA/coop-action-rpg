@@ -176,6 +176,13 @@ impl CoopSession {
     }
 
     /// Wheel, party window or trade window open: no gameplay input.
+    /// Closes the ping wheel if it is up (no ping sent).
+    pub fn close_ping_wheel(&mut self) {
+        if let Some(mut w) = self.wheel.take() {
+            w.root.queue_free();
+        }
+    }
+
     /// A co-op window (party window, trade, ping wheel, travel channel) is on screen.
     pub fn window_on_screen(&self) -> bool {
         self.window.is_some()

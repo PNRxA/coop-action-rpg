@@ -838,6 +838,8 @@ impl Game {
     }
 
     fn trade_draw(&mut self, s: &mut Session) {
+        // The window owns the screen centre: a ping wheel still up closes (it drew into it).
+        s.coop.close_ping_wheel();
         if let Some(mut r) = s.coop.trade.root.take() {
             r.queue_free();
         }
