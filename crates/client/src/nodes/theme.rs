@@ -178,6 +178,23 @@ pub fn use_outline_font(l: &mut Gd<godot::classes::Label>) {
     }
 }
 
+/// A real backing for text drawn over the game world: image fonts ignore `outline_size`, so
+/// labels that asked for an outline got none. This adds a 1 px drop shadow (drawn with the
+/// same glyphs, so it works with the bitmap font); `outline_size` stays for a TTF fallback.
+pub fn text_shadow(l: &mut Gd<godot::classes::Label>) {
+    l.add_theme_color_override("font_shadow_color", Color::from_rgba(0.0, 0.0, 0.03, 0.9));
+    l.add_theme_constant_override("shadow_offset_x", 1);
+    l.add_theme_constant_override("shadow_offset_y", 1);
+}
+
+/// Nameplate backing: a translucent dark strip exactly as wide as the text (theme type
+/// `NameplateLabel`; size the label to its minimum size), plus a drop shadow, so names stay
+/// readable over bright tiles and over each other.
+pub fn world_text_backing(l: &mut Gd<godot::classes::Label>) {
+    l.set_theme_type_variation("NameplateLabel");
+    text_shadow(l);
+}
+
 /// A texture from `res://assets/...` if it exists (Godot caches loaded resources).
 pub fn texture(path: &str) -> Option<Gd<Texture2D>> {
     try_load::<Texture2D>(path)
@@ -318,6 +335,18 @@ fn build_theme() -> Gd<Theme> {
     );
     t.set_stylebox("panel", "HudPanel", &hud);
 
+    // Nameplates over the world (`world_text_backing`): a dark strip as wide as the text.
+    t.set_type_variation("NameplateLabel", "Label");
+    let mut plate = StyleBoxFlat::new_gd();
+    plate.set_bg_color(Color::from_rgba(0.02, 0.02, 0.06, 0.55));
+    plate.set_corner_radius_all(0);
+    plate.set_content_margin(godot::builtin::Side::LEFT, 1.0);
+    plate.set_content_margin(godot::builtin::Side::RIGHT, 1.0);
+    plate.set_content_margin(godot::builtin::Side::TOP, 0.0);
+    plate.set_content_margin(godot::builtin::Side::BOTTOM, 0.0);
+    plate.set_anti_aliased(false);
+    t.set_stylebox("normal", "NameplateLabel", &plate);
+
     // Buttons.
     let normal = nine_slice_m(UI_BUTTON, Color::WHITE, BUTTON_MARGIN)
         .unwrap_or_else(|| flat(COL_BUTTON, COL_PANEL_BORDER, 1, 3.0).upcast());
@@ -332,8 +361,14 @@ fn build_theme() -> Gd<Theme> {
             f.set_draw_center(false);
             f.upcast()
         });
-    let disabled =
-        flat(Color::from_rgba(0.12, 0.12, 0.15, 0.8), COL_BUTTON, 1, 3.0).upcast::<StyleBox>();
+    // Disabled: the same button art, dimmed and flattened (was a near-invisible flat box, so
+    // a disabled button such as the skill tree's Respec read as loose text).
+    let disabled = nine_slice_m(
+        UI_BUTTON,
+        Color::from_rgba(0.5, 0.5, 0.58, 0.85),
+        BUTTON_MARGIN,
+    )
+    .unwrap_or_else(|| flat(Color::from_rgba(0.12, 0.12, 0.15, 0.8), COL_BUTTON, 1, 3.0).upcast());
     for (name, sb) in [
         ("normal", &normal),
         ("hover", &hover),

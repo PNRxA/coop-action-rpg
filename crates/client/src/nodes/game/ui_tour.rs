@@ -10,8 +10,9 @@
 //! `--resolution` and the saved window size) instead of the 640x360 view, through X11's
 //! `import` (the gallery's window-size variants under xvfb).
 //! The busy HUD uses made-up party rows and a made-up boss bar ([`fake`]); nothing else is
-//! faked. Co-op-only windows (trade, party window, inspect) are captured by the co-op stages'
-//! own shot flags (`--party-shots`).
+//! faked. The inspect panel is opened on a made-up player standing next to us (a dressed look,
+//! title, gear and skills); the other co-op-only windows (trade, party window) are captured by
+//! the co-op stages' own shot flags (`--party-shots`).
 
 use std::cell::RefCell;
 
@@ -290,6 +291,15 @@ fn steps() -> Vec<Step> {
                     .message("World event: Glowfall in Windbreak Gallery");
                 g.ui_tour_hurt(s);
             });
+        }),
+        // A made-up player beside us (co-op only otherwise), inspected.
+        ("social_inspect", 60, |g| {
+            close_all(g);
+            fake(|f| *f = Fake::default());
+            with_session(g, |g, s| g.ui_tour_inspect(s, false));
+        }),
+        ("social_inspect_done", 10, |g| {
+            with_session(g, |g, s| g.ui_tour_inspect(s, true));
         }),
     ]
 }
