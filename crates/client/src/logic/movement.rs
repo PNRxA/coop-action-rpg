@@ -771,10 +771,12 @@ mod tests {
     #[test]
     fn updrafts_lift_and_gusts_push() {
         use super::super::wind::{AirCurrent, UPDRAFT_RISE};
-        let mut c = Controller::default();
-        c.air = AirCurrent {
-            push: 0.0,
-            lift: 520.0,
+        let mut c = Controller {
+            air: AirCurrent {
+                push: 0.0,
+                lift: 520.0,
+            },
+            ..Default::default()
         };
         let mut v = V2::ZERO;
         for _ in 0..60 {
@@ -791,10 +793,12 @@ mod tests {
         }
         assert!(v.y > 0.0, "sinks: {v:?}");
         // A gust drifts an idle player, less on the ground; a dash cuts through it.
-        let mut c = Controller::default();
-        c.air = AirCurrent {
-            push: 150.0,
-            lift: 0.0,
+        let mut c = Controller {
+            air: AirCurrent {
+                push: 150.0,
+                lift: 0.0,
+            },
+            ..Default::default()
         };
         let mut v = V2::ZERO;
         for _ in 0..60 {

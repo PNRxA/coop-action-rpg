@@ -708,7 +708,10 @@ fn act_four_continues_old_saves_and_bootstraps_after_the_soughmother() {
     assert!(!q.is_active("the_draught_below"));
     let json = serde_json::to_string(&q).unwrap();
     let mut old: QuestSave = serde_json::from_str(&json).unwrap();
-    assert_eq!(old.continue_chains(cat, &mut w), vec!["the_draught_below".to_owned()]);
+    assert_eq!(
+        old.continue_chains(cat, &mut w),
+        vec!["the_draught_below".to_owned()]
+    );
     assert!(old.is_active("the_draught_below"));
     // Idempotent, and nothing restarts what is done.
     assert!(old.continue_chains(cat, &mut w).is_empty());

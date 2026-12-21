@@ -469,11 +469,31 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Essence left when fine gear is salvaged.",
     ),
     // The Galewell (act 4): one material per new enemy kind and the Soughmother's pearl.
-    material(21, "Galefeather", "A galeshrike's flight feather. It tugs toward the wind."),
-    material(22, "Reel Line", "Barbed line from a reelhook's spool. Very hard to snap."),
-    material(23, "Ward Shard", "A chip of a cairnwarden's carved ward. Still faintly humming."),
-    material(24, "Hush Reed", "A hushpiper's reed. Blow it and the air goes quiet."),
-    material(25, "Sough Pearl", "A pearl of the Soughmother's breath, cold as the deep."),
+    material(
+        21,
+        "Galefeather",
+        "A galeshrike's flight feather. It tugs toward the wind.",
+    ),
+    material(
+        22,
+        "Reel Line",
+        "Barbed line from a reelhook's spool. Very hard to snap.",
+    ),
+    material(
+        23,
+        "Ward Shard",
+        "A chip of a cairnwarden's carved ward. Still faintly humming.",
+    ),
+    material(
+        24,
+        "Hush Reed",
+        "A hushpiper's reed. Blow it and the air goes quiet.",
+    ),
+    material(
+        25,
+        "Sough Pearl",
+        "A pearl of the Soughmother's breath, cold as the deep.",
+    ),
     // Movement unlocks (850 + n): used from the bag, saved per character.
     unlock(
         1,

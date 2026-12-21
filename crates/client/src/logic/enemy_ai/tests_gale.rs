@@ -108,7 +108,10 @@ fn skimmer_rakes_flat_across_the_altitude_of_airborne_players() {
         }
     }
     let aim = rake.expect("raked the airborne player");
-    assert!((aim.y - (-62.0)).abs() < 1.0, "locks their chest height: {aim:?}");
+    assert!(
+        (aim.y - (-62.0)).abs() < 1.0,
+        "locks their chest height: {aim:?}"
+    );
     assert!(!rake_ys.is_empty());
     // Flat: the whole rake stays at the locked altitude.
     for y in rake_ys {
@@ -127,7 +130,10 @@ fn skimmer_rakes_flat_across_the_altitude_of_airborne_players() {
         n
     };
     let (air, ground) = (count(true), count(false));
-    assert!(air >= ground * 2 && ground > 0, "air {air} vs ground {ground}");
+    assert!(
+        air >= ground * 2 && ground > 0,
+        "air {air} vs ground {ground}"
+    );
 }
 
 #[test]
@@ -148,7 +154,10 @@ fn grappler_throws_a_pulling_hook_then_bites_whoever_is_close() {
     }
     let (kind, vel) = hook.expect("hook thrown");
     let p = projectile_def(kind).unwrap();
-    assert!(p.pull && p.strikable, "the hook reels and can be slashed down");
+    assert!(
+        p.pull && p.strikable,
+        "the hook reels and can be slashed down"
+    );
     assert!(vel.x > 0.0, "toward the player");
     // The pulled player lands next to it: it bites (telegraphed).
     let near = [V2::new(w.pos.x + 22.0, 0.0)];
@@ -184,7 +193,10 @@ fn wardens_linked_with_a_partner_block_both_sides() {
     let from_behind = V2::new(200.0, -40.0); // a hit coming from its back pushes it forward
     assert!(b.blocks(V2::new(-200.0, -40.0)), "front blocked");
     assert!(b.blocks(from_behind), "back blocked while linked");
-    assert!(!b.blocks(V2::new(10.0, -300.0)), "pogo / up-slash gets through");
+    assert!(
+        !b.blocks(V2::new(10.0, -300.0)),
+        "pogo / up-slash gets through"
+    );
     // Partner far away (or dead): only the front is warded.
     w.step(&mut b, &t, &[], Some(V2::new(-600.0, 0.0)), 1);
     assert!(!b.linked());
@@ -211,7 +223,10 @@ fn wardens_linked_with_a_partner_block_both_sides() {
     while b.mode != Mode::Recover {
         w.step(&mut b, &near, &[], None, 1);
     }
-    assert!(!b.blocks(V2::new(-200.0, -40.0)), "guard down while it recovers");
+    assert!(
+        !b.blocks(V2::new(-200.0, -40.0)),
+        "guard down while it recovers"
+    );
 }
 
 #[test]
@@ -297,7 +312,12 @@ fn soughmother_goes_through_three_phases_with_her_own_moves() {
     for key in ["gale_lance", "squall_wave"] {
         assert!(fired.contains(&projectile_id(key)), "fires {key}");
     }
-    for a in [AttackId::Swoop, AttackId::Lances, AttackId::Inhale, AttackId::Squall] {
+    for a in [
+        AttackId::Swoop,
+        AttackId::Lances,
+        AttackId::Inhale,
+        AttackId::Squall,
+    ] {
         assert!(tele.iter().any(|(x, _)| *x == a), "{a:?}");
     }
     assert!(summons > 0, "calls her minions from phase 2");
@@ -354,7 +374,10 @@ fn soughmother_inhale_pulls_and_a_new_authority_continues_mid_move() {
         b.def.ai.boss.inhale_pull,
         b.def.ai.boss.inhale_range,
     );
-    assert!(pull.push * (mouth.x - t[0].x).signum() > 0.0, "toward her mouth");
+    assert!(
+        pull.push * (mouth.x - t[0].x).signum() > 0.0,
+        "toward her mouth"
+    );
     // Hand-over: a puppet restored from the wire is inhaling too (every client pulls its own
     // player), and continues the move as the new authority.
     let mut p = sough();
@@ -375,7 +398,13 @@ fn soughmother_inhale_pulls_and_a_new_authority_continues_mid_move() {
 
 #[test]
 fn every_gale_kind_keeps_its_telegraphs_readable() {
-    for key in ["galeshrike", "reelhook", "cairnwarden", "hushpiper", "hushmote"] {
+    for key in [
+        "galeshrike",
+        "reelhook",
+        "cairnwarden",
+        "hushpiper",
+        "hushmote",
+    ] {
         let mut b = brain(key);
         let mut w = World::at(V2::ZERO);
         if matches!(b.def.archetype, Archetype::Swarm | Archetype::Skimmer) {
@@ -384,7 +413,10 @@ fn every_gale_kind_keeps_its_telegraphs_readable() {
         }
         let mut n = 0;
         for i in 0..(60 * 20) {
-            let t = [V2::new(((i as f32) * 0.02).sin() * 90.0, -(i % 90) as f32 * 0.5)];
+            let t = [V2::new(
+                ((i as f32) * 0.02).sin() * 90.0,
+                -(i % 90) as f32 * 0.5,
+            )];
             for (a, secs, _) in telegraphs(&w.step(&mut b, &t, &[i % 120 < 60], None, 1)) {
                 assert!(secs >= 0.35, "{key} {a:?}: {secs}");
                 n += 1;

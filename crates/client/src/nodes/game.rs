@@ -38,8 +38,8 @@ mod selftest;
 mod skills;
 mod skills_menu;
 mod social;
-mod station;
 mod sounding;
+mod station;
 mod travel;
 
 use std::collections::BTreeMap;

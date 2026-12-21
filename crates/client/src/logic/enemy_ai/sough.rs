@@ -156,7 +156,10 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 return glide(s, hover, 0.5, 120.0);
             }
             // Drift over the nearest player, a little ahead of it.
-            let to = V2::new(clamp_x(b, t.x - f32::from(b.facing) * bp.keep_away), hover.y);
+            let to = V2::new(
+                clamp_x(b, t.x - f32::from(b.facing) * bp.keep_away),
+                hover.y,
+            );
             glide(s, to, 0.9, def.speed * sp)
         }
     }
@@ -222,7 +225,12 @@ fn windup(b: &mut EnemyBrain, s: &Sense, sp: f32) -> Drive {
                     _ => {}
                 }
             }
-            glide(s, V2::new(clamp_x(b, s.pos.x), glide_y(b) - 24.0), 0.4, 120.0)
+            glide(
+                s,
+                V2::new(clamp_x(b, s.pos.x), glide_y(b) - 24.0),
+                0.4,
+                120.0,
+            )
         }
     }
 }
@@ -263,7 +271,7 @@ fn attack(b: &mut EnemyBrain, s: &Sense, sp: f32) -> Drive {
         AttackId::Squall => {
             b.cd -= dt;
             if b.k > 0 && b.cd <= 0.0 {
-                let dir = if b.k % 2 == 0 { -1.0 } else { 1.0 };
+                let dir = if b.k.is_multiple_of(2) { -1.0 } else { 1.0 };
                 wave(b, V2::new(s.pos.x + dir * 34.0, b.home.y), dir, sp);
                 if b.phase >= 3 {
                     wave(b, V2::new(s.pos.x - dir * 34.0, b.home.y), -dir, sp);
@@ -327,8 +335,15 @@ fn debris(b: &mut EnemyBrain, s: &Sense) {
     for i in 0..count {
         let t = targets[i % targets.len()];
         let ring = (i / targets.len()) as f32;
-        let side = if (i / targets.len()) % 2 == 0 { 1.0 } else { -1.0 };
-        let x = clamp_x(b, t.x + side * ((ring + 1.0) / 2.0).floor() * bp.shard_spread);
+        let side = if (i / targets.len()).is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
+        let x = clamp_x(
+            b,
+            t.x + side * ((ring + 1.0) / 2.0).floor() * bp.shard_spread,
+        );
         b.events.push(BrainEvent::Fire {
             kind,
             pos: V2::new(x, b.home.y - bp.shard_height),

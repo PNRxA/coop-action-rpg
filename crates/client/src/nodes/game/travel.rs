@@ -2091,9 +2091,12 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
             continue;
         }
         let z = &m.zone;
-        let name = s.zone.world.zone(z).map(|d| d.name.clone()).or_else(|| {
-            crate::logic::sounding::RoomId::parse(z).map(|r| r.name())
-        });
+        let name = s
+            .zone
+            .world
+            .zone(z)
+            .map(|d| d.name.clone())
+            .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()));
         if *z != s.zone.zone_id
             && let Some(name) = name
             && seen.insert((m.name.clone(), z.clone()))

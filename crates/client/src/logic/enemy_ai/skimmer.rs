@@ -122,6 +122,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         b.cd = ap.cooldown / fast;
     }
     // Shadow the target from above.
-    let to = perch(b, V2::new(t.x - f32::from(b.facing) * 24.0, b.home.y.max(t.y)));
+    let to = perch(
+        b,
+        V2::new(t.x - f32::from(b.facing) * 24.0, b.home.y.max(t.y)),
+    );
     Drive::fly(steer(s.pos, to, def.chase_speed * fast))
 }

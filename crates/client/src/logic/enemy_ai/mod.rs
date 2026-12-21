@@ -769,7 +769,9 @@ impl EnemyBrain {
         match self.def.archetype {
             Archetype::Guard => guard_up && knock.x * f32::from(self.facing) < 0.0,
             // Wardens: the front always; both sides while linked with a partner (`r`).
-            Archetype::Warden => guard_up && (self.r == 1 || knock.x * f32::from(self.facing) < 0.0),
+            Archetype::Warden => {
+                guard_up && (self.r == 1 || knock.x * f32::from(self.facing) < 0.0)
+            }
             _ => false,
         }
     }

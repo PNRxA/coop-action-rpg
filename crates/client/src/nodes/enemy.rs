@@ -13,8 +13,7 @@
 
 use coop_protocol::{AnimState, EntityId, EntityState};
 use godot::classes::{
-    CharacterBody2D, CollisionShape2D, Line2D, Node2D, Polygon2D, RectangleShape2D,
-    ShaderMaterial,
+    CharacterBody2D, CollisionShape2D, Line2D, Node2D, Polygon2D, RectangleShape2D, ShaderMaterial,
 };
 use godot::prelude::*;
 

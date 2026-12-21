@@ -661,7 +661,8 @@ impl Game {
             (p.feet(), p.facing(), p.hp, p.max_hp)
         };
         // Soughing Gill: kindle while airborne.
-        if s.kit.relics.airborne_kindle > 0 && s.player.bind().airborne() && s.player.bind().alive() {
+        if s.kit.relics.airborne_kindle > 0 && s.player.bind().airborne() && s.player.bind().alive()
+        {
             let dt = 1.0 / 60.0;
             s.kit.kindle.gain(s.kit.relics.airborne_kindle as f32 * dt);
         }

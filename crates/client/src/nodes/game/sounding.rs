@@ -237,10 +237,7 @@ impl Game {
         let Some(r) = s.sounding.room else {
             let week = week_now();
             let rec = &self.character.sounding;
-            let mut opts = vec![(
-                "Descend: start a new dive".to_owned(),
-                MenuOpt::SoundStart,
-            )];
+            let mut opts = vec![("Descend: start a new dive".to_owned(), MenuOpt::SoundStart)];
             for (label, zone, who) in super::travel::ally_targets_pub(s) {
                 if sd::is_room(&zone) {
                     opts.push((label, MenuOpt::Ally(zone, who)));
@@ -296,7 +293,10 @@ impl Game {
                 ));
             }
         }
-        opts.push(("Climb out (back to the Windbreak Gallery)".to_owned(), MenuOpt::SoundLeave));
+        opts.push((
+            "Climb out (back to the Windbreak Gallery)".to_owned(),
+            MenuOpt::SoundLeave,
+        ));
         let title = if r.is_landing() {
             format!("Landing {}: vote what waits below", r.depth)
         } else {
@@ -340,7 +340,10 @@ impl Game {
         s.sounding.my_vote = Some(i);
         s.sounding.votes.insert(me, i);
         let id = format!("{VOTE_PROP}{me}");
-        s.send(ClientMsg::Event(GameEvent::PropChanged { id, state: i + 1 }));
+        s.send(ClientMsg::Event(GameEvent::PropChanged {
+            id,
+            state: i + 1,
+        }));
         godot_print!("[sounding] voted option {i}");
         // Show the updated tally.
         let pos = s.player.bind().feet();
@@ -373,7 +376,11 @@ impl Game {
             None
         };
         let next = r.next(picked);
-        godot_print!("[sounding] descending to {} ({:?})", next.zone_id(), picked.map(|m| m.name()));
+        godot_print!(
+            "[sounding] descending to {} ({:?})",
+            next.zone_id(),
+            picked.map(|m| m.name())
+        );
         crate::nodes::audio::play("sounding_descend");
         self.start_travel(s, &next.zone_id(), Arrival::Spawn);
     }
@@ -460,7 +467,8 @@ impl Game {
             }
         } else if s.sounding.cleared && s.sounding.t > 2.0 {
             self.sounding_descend(s);
-        } else if !s.sounding.cleared && (s.sounding.t % 4.0) < s.sounding.t.min(1.0 / 60.0) * 1.01 {
+        } else if !s.sounding.cleared && (s.sounding.t % 4.0) < s.sounding.t.min(1.0 / 60.0) * 1.01
+        {
             // The fight bot only finds foes on its own floor: every 4 s, step next to the
             // nearest one still standing (test hook only).
             let me = s.player.bind().feet();

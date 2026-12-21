@@ -213,7 +213,10 @@ impl Game {
             if let Some(e) = s.enemies.get_mut(id) {
                 let home = match caller {
                     Some((p, false)) => {
-                        p + V2::new((i as f32 - 0.5 * (dormant.len() as f32 - 1.0)) * 14.0, -22.0)
+                        p + V2::new(
+                            (i as f32 - 0.5 * (dormant.len() as f32 - 1.0)) * 14.0,
+                            -22.0,
+                        )
                     }
                     _ => e.bind().brain().home,
                 };
@@ -271,7 +274,7 @@ impl Game {
             let roll_seed =
                 mix(seed ^ id.0.wrapping_mul(0x9e37_79b9) ^ lives.wrapping_mul(0x85eb_ca6b));
             // The Sounding's Elite Tide: every third spawner is an elite.
-            let tide = s.sounding.scaling().elite_third && id.0 % 3 == 0;
+            let tide = s.sounding.scaling().elite_third && id.0.is_multiple_of(3);
             tuning.roll(roll_seed, players, forced || all || tide)
         };
         e.bind_mut().set_elite(elite);

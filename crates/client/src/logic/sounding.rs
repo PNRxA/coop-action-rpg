@@ -200,7 +200,7 @@ impl RoomId {
     }
 
     pub fn is_landing(&self) -> bool {
-        self.depth % LANDING_EVERY == 0
+        self.depth.is_multiple_of(LANDING_EVERY)
     }
 
     pub fn has(&self, m: Modifier) -> bool {
@@ -238,7 +238,11 @@ impl RoomId {
             if i == prev {
                 i = (i + 1) % ROOM_POOL.len();
             }
-            prev = if d % LANDING_EVERY == 0 { usize::MAX } else { i };
+            prev = if d % LANDING_EVERY == 0 {
+                usize::MAX
+            } else {
+                i
+            };
         }
         ROOM_POOL[i]
     }
@@ -301,7 +305,11 @@ impl RoomId {
     /// The rules of this fathom.
     pub fn scaling(&self) -> Scaling {
         let d = f32::from(self.depth.min(DEPTH_CAP).saturating_sub(1));
-        let steep = if self.has(Modifier::DeepPressure) { 2.0 } else { 1.0 };
+        let steep = if self.has(Modifier::DeepPressure) {
+            2.0
+        } else {
+            1.0
+        };
         let mut s = Scaling {
             hp_mul: 1.0 + 0.05 * d * steep,
             dmg_mul: 1.0 + 0.025 * d * steep,
@@ -549,7 +557,11 @@ impl SoundingSave {
         let same = (w, r) == (id.week, id.run);
         let due = !same || id.depth > d;
         if due {
-            self.paid = (id.week, id.run, if same { d.max(id.depth) } else { id.depth });
+            self.paid = (
+                id.week,
+                id.run,
+                if same { d.max(id.depth) } else { id.depth },
+            );
         }
         due
     }
@@ -597,7 +609,14 @@ mod tests {
         assert!(id.len() <= coop_protocol::MAX_ZONE_LEN, "{id}");
         assert_eq!(coop_protocol::normalize_zone(&id), id, "survives the wire");
         assert_eq!(RoomId::parse(&id), Some(r));
-        for bad in ["sounding-", "sounding-1-2-0-0", "sounding-1-2-3", "hub", "sounding-1-2-3-4-5", "sounding-1-2-3-ffff"] {
+        for bad in [
+            "sounding-",
+            "sounding-1-2-0-0",
+            "sounding-1-2-3",
+            "hub",
+            "sounding-1-2-3-4-5",
+            "sounding-1-2-3-ffff",
+        ] {
             assert_eq!(RoomId::parse(bad), None, "{bad}");
         }
         assert!(is_room(&id) && !is_room("hub"));
@@ -656,17 +675,34 @@ mod tests {
         };
         assert!(pressure.scaling().hp_mul > deep.scaling().hp_mul * 1.4);
         let s = RoomId {
-            mods: Modifier::GlassLantern.bit() | Modifier::ThinAir.bit() | Modifier::PackHunters.bit(),
+            mods: Modifier::GlassLantern.bit()
+                | Modifier::ThinAir.bit()
+                | Modifier::PackHunters.bit(),
             ..r
         }
         .scaling();
-        assert_eq!((s.player_dmg_pct, s.player_taken_pct, s.heal_pct), (125, 125, 50));
+        assert_eq!(
+            (s.player_dmg_pct, s.player_taken_pct, s.heal_pct),
+            (125, 125, 50)
+        );
         assert_eq!(s.respawn, Some(25.0));
         // Rewards grow with depth and risk, and stop growing at depth 30.
         assert!(deep.reward().coins > r.reward().coins);
         assert!(pressure.reward().coins > deep.reward().coins);
-        assert_eq!(RoomId { depth: 30, ..r }.reward(), RoomId { depth: 99, ..r }.reward());
-        assert!(RoomId { depth: 99, mods: (1 << 10) - 1, ..r }.reward().coins < 500);
+        assert_eq!(
+            RoomId { depth: 30, ..r }.reward(),
+            RoomId { depth: 99, ..r }.reward()
+        );
+        assert!(
+            RoomId {
+                depth: 99,
+                mods: (1 << 10) - 1,
+                ..r
+            }
+            .reward()
+            .coins
+                < 500
+        );
     }
 
     #[test]
@@ -728,7 +764,9 @@ mod tests {
                 );
             }
             assert!(
-                z.objects.iter().any(|o| matches!(o.kind, ObjKind::Gust { .. })),
+                z.objects
+                    .iter()
+                    .any(|o| matches!(o.kind, ObjKind::Gust { .. })),
                 "squalls"
             );
             // Deterministic: every client builds the same room.

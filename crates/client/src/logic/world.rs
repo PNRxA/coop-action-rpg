@@ -170,7 +170,11 @@ impl WorldDef {
     pub fn bounds(&self) -> (i32, i32, i32, i32) {
         let mut b = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
         // Sounding rooms (built at runtime) are not places on the map.
-        for z in self.zones.values().filter(|z| !super::sounding::is_room(&z.id)) {
+        for z in self
+            .zones
+            .values()
+            .filter(|z| !super::sounding::is_room(&z.id))
+        {
             let r = map_rect(z);
             b.0 = b.0.min(r.x0);
             b.1 = b.1.min(r.y0);

@@ -1037,8 +1037,9 @@ impl ZoneProps {
                     let w = current.area.size.x;
                     let x0 = current.area.pos.x - p.pos.x;
                     for (k, (sp, home)) in streaks.iter_mut().enumerate() {
-                        let drift = ((ctx.clock * f64::from(speed) + k as f64 * 37.0)
-                            .rem_euclid(f64::from(w.max(16.0)))) as f32;
+                        let drift = ((ctx.clock * speed + k as f64 * 37.0)
+                            .rem_euclid(f64::from(w.max(16.0))))
+                            as f32;
                         let x = x0 + (home.x - x0 + dir * drift).rem_euclid(w.max(16.0));
                         sp.set_position(Vector2::new(x, home.y));
                         sp.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, alpha));

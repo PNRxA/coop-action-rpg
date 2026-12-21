@@ -755,7 +755,8 @@ impl Game {
                 .iter()
                 .filter(|(_, e)| {
                     let e = e.bind();
-                    e.alive() && e.brain().def.archetype == crate::logic::enemy_ai::Archetype::Warden
+                    e.alive()
+                        && e.brain().def.archetype == crate::logic::enemy_ai::Archetype::Warden
                 })
                 .map(|(id, e)| (*id, e.bind().feet()))
                 .collect();
