@@ -33,7 +33,9 @@ impl Game {
             props.interact_candidates(feet, &mut cands);
         }
         // Other players (Up: trade), only when nothing else is in reach (`logic::interact`).
-        if s.net.is_some() && !s.coop.captures_input() {
+        // Not during a Lantern Trial's countdown or run: there Up is the lantern and the bell,
+        // and a trade window would stop a player mid-fight (trade in the antechamber or after).
+        if s.net.is_some() && !s.coop.captures_input() && !s.trials.running() {
             for (i, r) in s.remotes.values().enumerate() {
                 let r = r.bind();
                 if r.has_state() && !r.is_downed() {

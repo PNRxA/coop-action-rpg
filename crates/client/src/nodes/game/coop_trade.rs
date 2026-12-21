@@ -223,6 +223,12 @@ fn send_out(s: &Session, to: PlayerId, out: Out) {
 impl Game {
     /// Ask `who` (in our zone) to trade.
     pub(super) fn trade_request(&mut self, s: &mut Session, who: PlayerId) {
+        if s.trials.running() {
+            // (The Party window's trade too: not while a trial runs here.)
+            s.toast("Trade after the trial");
+            godot_print!("[trade] not during a running trial");
+            return;
+        }
         if s.coop.trade.trade.as_ref().is_some_and(Trade::is_live) {
             s.toast("You are already trading");
             return;
