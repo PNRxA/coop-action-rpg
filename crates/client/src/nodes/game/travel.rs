@@ -1492,7 +1492,10 @@ impl Game {
                 } else {
                     pos.x
                 };
-                self.combat_damage_player(s, damage, from_x, None);
+                // Scalding steam burns (`statuses.json` `enemy_sources.steam_vent`).
+                if self.combat_damage_player_knock(s, damage, from_x, None, 1.4) {
+                    self.kit_hurt_by(s, "steam_vent", damage);
+                }
             }
             PropEvent::ChestOpened { id, pos } => {
                 godot_print!("[zone] chest opened: {id}");

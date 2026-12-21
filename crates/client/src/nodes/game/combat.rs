@@ -315,7 +315,13 @@ impl Game {
             s.combat.fx.bind_mut().sparkle(feet);
         }
         if out.events.jumped {
-            audio::play(ev::JUMP);
+            audio::play(if out.events.wall_jumped {
+                "wall_jump"
+            } else if out.events.air_jumped {
+                "double_jump"
+            } else {
+                ev::JUMP
+            });
             s.combat.fx.bind_mut().dust(feet, Dust::Jump, facing);
         }
         if out.events.dashed {

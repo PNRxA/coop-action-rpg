@@ -473,6 +473,150 @@
    "duration": 0.9,
    "influence": 0.55,
    "text": "Spray of several fire bolts launched at once, rapid fiery swooshes in a fan, boss attack sfx, dry"
+  },
+  "abilities/ability_bolt_cast": {
+   "event": "ability_bolt_cast",
+   "duration": 0.7,
+   "influence": 0.55,
+   "text": "Small fireball spell launched, quick ember whoosh with crackle, fantasy game sfx, dry"
+  },
+  "abilities/ability_bolt_impact": {
+   "event": "ability_bolt_impact",
+   "duration": 0.6,
+   "influence": 0.55,
+   "text": "Fire bolt hitting a target, short sizzling burst with sparks, fantasy game sfx, dry"
+  },
+  "abilities/ability_slam": {
+   "event": "ability_slam",
+   "duration": 1.0,
+   "influence": 0.55,
+   "text": "Magic ground slam, roots cracking out of the earth with a deep rumble thud, fantasy game sfx, dry"
+  },
+  "abilities/ability_blink": {
+   "event": "ability_blink",
+   "duration": 0.6,
+   "influence": 0.55,
+   "text": "Quick magical blink teleport, airy shimmering swish, fantasy game sfx, dry"
+  },
+  "abilities/ability_spin": {
+   "event": "ability_spin",
+   "duration": 0.8,
+   "influence": 0.55,
+   "text": "Whirling blade spin attack, rapid circular whooshes, action game sfx, dry"
+  },
+  "abilities/ability_shell": {
+   "event": "ability_shell",
+   "duration": 0.8,
+   "influence": 0.55,
+   "text": "Protective bark shell forming around a character, creaking wood and soft magic hum, fantasy game sfx, dry"
+  },
+  "abilities/ability_pulse": {
+   "event": "ability_pulse",
+   "duration": 1.0,
+   "influence": 0.55,
+   "text": "Warm healing pulse spreading outward, gentle chime swell with soft whoosh, fantasy game sfx, dry"
+  },
+  "abilities/ability_boomerang": {
+   "event": "ability_boomerang",
+   "duration": 0.8,
+   "influence": 0.55,
+   "text": "Spinning magical crescent thrown, humming whirr flying away, fantasy game sfx, dry"
+  },
+  "abilities/ability_lure": {
+   "event": "ability_lure",
+   "duration": 0.8,
+   "influence": 0.55,
+   "text": "Glowing lure planted on the ground, bright magical pop and shimmer, fantasy game sfx, dry"
+  },
+  "abilities/ability_chime": {
+   "event": "ability_chime",
+   "duration": 1.0,
+   "influence": 0.55,
+   "text": "Bright magical bell chime ringing once, uplifting haste spell, fantasy game sfx, dry"
+  },
+  "abilities/ability_frost": {
+   "event": "ability_frost",
+   "duration": 0.8,
+   "influence": 0.55,
+   "text": "Burst of frost spikes, crystalline ice crackle and shatter, fantasy game sfx, dry"
+  },
+  "abilities/ability_spores": {
+   "event": "ability_spores",
+   "duration": 0.8,
+   "influence": 0.55,
+   "text": "Soft puff of poisonous spores released, muffled airy poof with faint hiss, fantasy game sfx, dry"
+  },
+  "abilities/mend_complete": {
+   "event": "mend_complete",
+   "duration": 1.0,
+   "influence": 0.55,
+   "text": "Healing spell completing, warm rising shimmer with soft bell, fantasy game sfx, dry"
+  },
+  "abilities/status_burn_tick": {
+   "event": "status_burn_tick",
+   "duration": 0.5,
+   "influence": 0.55,
+   "text": "Tiny flame flare burning, short crackle sizzle, game sfx, dry"
+  },
+  "abilities/status_poison_tick": {
+   "event": "status_poison_tick",
+   "duration": 0.5,
+   "influence": 0.55,
+   "text": "Small sickly bubbling poison tick, short wet gurgle, game sfx, dry"
+  },
+  "abilities/status_chill_apply": {
+   "event": "status_chill_apply",
+   "duration": 0.6,
+   "influence": 0.55,
+   "text": "Frost taking hold, quick icy crackle and cold whoosh, game sfx, dry"
+  },
+  "abilities/status_stagger": {
+   "event": "status_stagger",
+   "duration": 0.6,
+   "influence": 0.55,
+   "text": "Dazed stagger hit, dull thump with short ringing wobble, game sfx, dry"
+  },
+  "abilities/shell_break": {
+   "event": "shell_break",
+   "duration": 0.6,
+   "influence": 0.55,
+   "text": "Wooden bark shield breaking apart, splintering crack, game sfx, dry"
+  },
+  "abilities/kindle_full": {
+   "event": "kindle_full",
+   "duration": 0.6,
+   "influence": 0.55,
+   "text": "Soft spark igniting, small magical ember flare with tiny chime, game sfx, dry"
+  },
+  "abilities/relic_equip": {
+   "event": "relic_equip",
+   "duration": 0.8,
+   "influence": 0.55,
+   "text": "Ancient relic equipped, mystical resonant clink with soft glow hum, fantasy game sfx, dry"
+  },
+  "abilities/double_jump": {
+   "event": "double_jump",
+   "duration": 0.5,
+   "influence": 0.55,
+   "text": "Light airy mid-air jump, soft magical whoosh puff, game sfx, dry"
+  },
+  "abilities/wall_jump": {
+   "event": "wall_jump",
+   "duration": 0.5,
+   "influence": 0.55,
+   "text": "Quick kick off a stone wall, scuffing push with short whoosh, game sfx, dry"
+  },
+  "abilities/class_special_01": {
+   "event": "class_special",
+   "duration": 0.9,
+   "influence": 0.55,
+   "text": "Charged heavy weapon attack released, powerful swoosh with metallic impact ring, action game sfx, dry"
+  },
+  "abilities/class_special_02": {
+   "event": "class_special",
+   "duration": 0.9,
+   "influence": 0.55,
+   "text": "Mighty charged weapon strike, heavy whoosh into a crunching shockwave, action game sfx, dry"
   }
  }
 }

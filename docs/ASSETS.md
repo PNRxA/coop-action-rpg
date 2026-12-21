@@ -244,17 +244,14 @@ before the fade-out). Import settings that matter, committed in the `.import` fi
 `cave_ambience_loop.ogg` have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
 (forward). Buses: `godot/default_bus_layout.tres` (Master, Music, SFX, UI, Ambience).
 
-Abilities currently reuse existing events (casts: `player_dash` / `player_land` /
-`player_attack_swing` / `item_equipped` / `checkpoint_activated` / `chest_opened`; heals and
-Hearthmend: `player_heal`; status hits: `player_attack_hit_enemy`). Wanted, as new events:
-`ability_bolt_cast` (ember whoosh), `ability_bolt_impact` (sizzle), `ability_slam` (root crack +
-rumble), `ability_blink` (airy shimmer), `ability_spin` (whirling blade loop), `ability_shell`
-(creaking bark), `ability_pulse` (warm chime swell), `ability_boomerang_loop` (spinning hum),
-`ability_lure_plant` / `ability_lure_burst`, `ability_chime` (bright bell), `ability_frost`
-(crystal crackle), `ability_spores` (soft puff), `mend_channel_loop` (ember crackle) and
-`mend_complete`, `status_burn_tick`, `status_poison_tick`, `status_chill_apply`,
-`status_stagger`, `shell_break`, `kindle_full` (soft spark), `relic_equip`, `class_special_*`
-(one per weapon class), `double_jump`, `wall_jump`.
+Ability and movement sounds (`audio/sfx/abilities/`, generated in world round 2): casts per
+ability kind `ability_bolt_cast`, `ability_blink`, `ability_boomerang`, `ability_slam`,
+`ability_frost`, `ability_spin`, `ability_shell`, `ability_pulse`, `ability_chime`,
+`ability_lure`, `ability_spores`; `class_special` (2 variants, charged heavies),
+`mend_complete`, status applications on enemies `status_burn_tick`, `status_poison_tick`,
+`status_chill_apply`, `status_stagger`, and `double_jump`, `wall_jump` — all wired. Generated but
+not hooked up yet (no clean hook in the kit code): `ability_bolt_impact`, `shell_break`,
+`kindle_full`, `relic_equip`. Heals still use `player_heal`.
 
 Headless runs use Godot's dummy driver: the director then routes and counts every playback
 request (logged as `[audio] ... played: event=count`) and decodes every stream once at startup,
