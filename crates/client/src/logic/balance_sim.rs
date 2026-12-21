@@ -716,3 +716,218 @@ fn capped_sources_cannot_max_a_skill_quickly() {
     eprintln!("hitting level-1 enemies forever: {hours:.0} h");
     assert!(hours >= min);
 }
+
+/// Professions pacing: one gathering skill trained alone from 1 to 50 on the best node its
+/// level allows (each harvest = the skill check's real length with a steady player, plus
+/// walking to the next node), early levels fast, 50 in the same order as a weapon skill.
+/// Also: coins per hour from selling what you gather vs fighting at the same level.
+#[test]
+fn profession_pacing_and_income() {
+    use super::prof::data::{ids, prof};
+    use super::prof::minigame::{MiniGame, Outcome, Status, simulate};
+    use super::prof::nodes::{best_node, harvest, pick_catch};
+    use super::skills::{SkillSave, skills};
+    let b = balance();
+    let s = &b.sim;
+    let p = prof();
+    let cat = skills();
+    // A steady (not perfect) player: the bot's timing, three-quarter quality.
+    const QUALITY: u32 = 75;
+    let check_secs = |node: &super::prof::data::NodeDef, rng: &mut Rng| -> f64 {
+        let mut total = 0.0;
+        for seed in 1..=8u32 {
+            let fish = pick_catch(node, node.level, 0, rng).and_then(|c| p.fish(c));
+            let mut g = MiniGame::new(&p.tuning, node.game, node.tier, 0, fish, seed * 7919);
+            let (st, t) = simulate(&mut g, None);
+            assert!(matches!(st, Status::Done(_)), "{}: {st:?}", node.id);
+            total += f64::from(t);
+        }
+        // A person needs a little longer than the bot.
+        total / 8.0 * 1.3
+    };
+    let mut rng = Rng::new(0x9A7E);
+    eprintln!("skill       first-lvl   lvl10   lvl25   lvl40   lvl50   harvests");
+    for skill in ids::GATHERING {
+        let mut save = SkillSave::default();
+        let mut secs = 0.0f64;
+        let mut harvests = 0u32;
+        let mut marks: Vec<(u16, f64)> = Vec::new();
+        let mut first = None;
+        while save.level(skill) < cat.max_level && secs < 80.0 * 3600.0 {
+            let lvl = save.level(skill);
+            let node = best_node(p, skill, lvl).expect("a node for every level");
+            let cycle = check_secs(node, &mut rng) + s.gather_travel_seconds;
+            // A batch of harvests at this level before re-evaluating (keeps the sim quick).
+            for _ in 0..10 {
+                let catch = pick_catch(node, lvl, 0, &mut rng);
+                let h = harvest(
+                    p,
+                    cat,
+                    node,
+                    Outcome {
+                        quality: QUALITY,
+                        perfects: 1,
+                        misses: 0,
+                    },
+                    save.level(skill),
+                    rng.chance(p.rich_pct),
+                    catch,
+                    &Default::default(),
+                    0,
+                    &mut rng,
+                );
+                secs += cycle;
+                harvests += 1;
+                let before = save.level(skill);
+                save.add_xp(skill, h.xp);
+                if first.is_none() && save.level(skill) > before {
+                    first = Some(secs);
+                }
+                for m in [10u16, 25, 40, 50] {
+                    if save.level(skill) >= m && !marks.iter().any(|(k, _)| *k == m) {
+                        marks.push((m, secs));
+                    }
+                }
+                if save.level(skill) != lvl {
+                    break;
+                }
+            }
+        }
+        let h = |m: u16| marks.iter().find(|(k, _)| *k == m).map_or(f64::NAN, |x| x.1 / 3600.0);
+        let first = first.unwrap_or(f64::MAX);
+        eprintln!(
+            "{skill:<11} {first:>7.0} s {:>6.2}h {:>6.2}h {:>6.2}h {:>6.2}h {harvests:>9}",
+            h(10),
+            h(25),
+            h(40),
+            h(50)
+        );
+        assert!(first < 150.0, "{skill}: first level after {first:.0} s");
+        within(h(50), s.gather_50_hours, &format!("hours to {skill} 50"), 50);
+        assert!(h(10) < 1.2, "{skill}: {:.2} h to level 10", h(10));
+    }
+
+    // Coins per hour: selling raw gathered goods vs fighting at the same level.
+    let farms = farms();
+    eprintln!("lvl  fight c/h  gather c/h (delving foraging angling scrounging)  ratio");
+    for level in [3u16, 12, 22, 32, 42] {
+        let farm = farms
+            .iter()
+            .rev()
+            .find(|f| f.level <= level)
+            .unwrap_or(&farms[0]);
+        let c = model::typical(level);
+        let worn = model::best_relics(&c);
+        let (bd, ad) = model::dps(&c, &worn);
+        let ttk = model::enemy_hp(&farm.kinds, farm.level) / (bd + ad);
+        let per_kill = coins_per_kill(b, &mut rng, farm, level, 2_000);
+        let fight = per_kill * 3600.0 / (ttk + s.kill_overhead_seconds);
+        let mut per_skill = Vec::new();
+        for skill in ids::GATHERING {
+            let node = best_node(p, skill, level).expect("node");
+            let cycle = check_secs(node, &mut rng) + s.gather_travel_seconds;
+            let mut coins = 0u64;
+            let n = 400;
+            for _ in 0..n {
+                let catch = pick_catch(node, level, 0, &mut rng);
+                let h = harvest(
+                    p,
+                    cat,
+                    node,
+                    Outcome {
+                        quality: QUALITY,
+                        perfects: 1,
+                        misses: 0,
+                    },
+                    level,
+                    rng.chance(p.rich_pct),
+                    catch,
+                    &Default::default(),
+                    0,
+                    &mut rng,
+                );
+                for (d, k) in h.items {
+                    coins += u64::from(b.sell_price(&Item::new(d, k)));
+                }
+            }
+            per_skill.push(coins as f64 / f64::from(n) * 3600.0 / cycle);
+        }
+        let gather = per_skill.iter().sum::<f64>() / per_skill.len() as f64;
+        eprintln!(
+            "{level:>3} {fight:>10.0} {gather:>11.0} ({:>6.0} {:>6.0} {:>6.0} {:>6.0})  {:.2}",
+            per_skill[0],
+            per_skill[1],
+            per_skill[2],
+            per_skill[3],
+            gather / fight
+        );
+        within(gather / fight, s.gather_gold_ratio, "gathering vs fighting coins/h", level);
+    }
+}
+
+/// Consumables (the best meal and weapon coating a character can make, fine, with a full
+/// tree) must not trivialise combat: ordinary enemies still take a moment, bosses minutes.
+#[test]
+fn consumables_dont_trivialise_fights() {
+    use super::prof::data::{ConsumableKind, prof};
+    let s = &balance().sim;
+    let p = prof();
+    let best_attack = p
+        .consumables
+        .iter()
+        .filter(|c| matches!(c.kind, ConsumableKind::Meal | ConsumableKind::Feast))
+        .map(|c| c.effects.scaled(50).attack_pct)
+        .max()
+        .unwrap_or(0);
+    let coating = p
+        .consumables
+        .iter()
+        .filter(|c| c.kind == ConsumableKind::Coating)
+        .map(|c| c.chance)
+        .max()
+        .unwrap_or(0);
+    let buffed = |c: &super::character::Character, worn: &[u16]| -> (f64, f64) {
+        let (b, a) = model::dps(c, worn);
+        let attack = f64::from(c.combat().attack);
+        let (_, rate) = model::basic(c, &c.bonuses());
+        // Burn from the coating: 15% Attack x 6 ticks per proc (x1.5 fine + tree).
+        let dot = f64::from(coating) / 100.0 * rate * attack * 0.15 * 6.0 * 1.5;
+        let base = b + a;
+        let with = b * f64::from(100 + best_attack) / 100.0 + a + dot;
+        (base, with)
+    };
+    eprintln!("best meal attack +{best_attack}%, coating {coating}%");
+    eprintln!("lvl zone              ttk  buffed  mult");
+    for farm in farms() {
+        let c = model::typical(farm.level);
+        let worn = model::best_relics(&c);
+        let (base, with) = buffed(&c, &worn);
+        let hp = model::enemy_hp(&farm.kinds, farm.level);
+        let (t0, t1) = (hp / base, hp / with);
+        eprintln!(
+            "{:>3} {:<17} {t0:>4.1} {t1:>7.1} {:>5.2}",
+            farm.level,
+            farm.id,
+            with / base
+        );
+        assert!(
+            with / base <= s.buff_dps_mult_max,
+            "{}: consumables multiply DPS by {:.2}",
+            farm.id,
+            with / base
+        );
+        assert!(
+            t1 >= s.buffed_ttk_min_seconds,
+            "{}: {t1:.1} s per kill with consumables",
+            farm.id
+        );
+    }
+    for (key, boss_hp, level) in model::bosses() {
+        let c = model::typical(level);
+        let worn = model::best_relics(&c);
+        let (_, with) = buffed(&c, &worn);
+        let secs = boss_hp / with;
+        eprintln!("boss {key} with consumables: {secs:.0} s");
+        within(secs, s.boss_seconds, "buffed solo boss fight", level);
+    }
+}
