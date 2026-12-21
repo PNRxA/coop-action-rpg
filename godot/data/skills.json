@@ -53,6 +53,7 @@
     "level_scale_pct": 12
   },
   "kill": {
+    "xp_mul_pct": 800,
     "weapon_pct": 100,
     "kindle_share_max_pct": 50,
     "toughness_pct": 15,

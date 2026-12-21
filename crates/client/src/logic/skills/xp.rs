@@ -98,7 +98,7 @@ pub fn split_kill(
     level_of: impl Fn(&str) -> u16,
 ) -> Vec<(String, u32)> {
     let kc = &c.kill;
-    let xp = k.xp as f32;
+    let xp = k.xp as f32 * kc.xp_mul_pct as f32 / 100.0;
     let mut out: BTreeMap<String, f32> = BTreeMap::new();
     let total: f32 = k.dealt.values().filter(|d| **d > 0.0).sum();
     if total > 0.0 {
@@ -259,6 +259,13 @@ impl Trainer {
         let f = self.fights.entry(entity).or_default();
         *f.dealt.entry(skill.to_owned()).or_default() += damage.max(1) as f32;
         f.t = t;
+    }
+
+    /// Whether we dealt damage to `entity` in this fight (and whether someone else did too).
+    pub fn touched(&self, entity: u32) -> (bool, bool) {
+        self.fights
+            .get(&entity)
+            .map_or((false, false), |f| (!f.dealt.is_empty(), f.others))
     }
 
     /// Someone else's hit on an enemy (for assists).
@@ -460,16 +467,19 @@ mod tests {
     #[test]
     fn kill_xp_goes_to_the_skills_used() {
         let c = skills();
+        // Kill XP worth 100 skill XP after the data's multiplier.
+        let base = 10_000 / c.kill.xp_mul_pct;
         let mut k = KillInput {
-            xp: 100,
+            xp: base,
             enemy_level: 5,
             ..Default::default()
         };
         k.dealt.insert("stonebreak".into(), 60.0);
         k.dealt.insert("fangwork".into(), 20.0);
         let out = split_kill(c, &k, lv1);
-        assert_eq!(total(&out, "stonebreak"), 75);
-        assert_eq!(total(&out, "fangwork"), 25);
+        let w = (base * c.kill.xp_mul_pct) as f32 / 100.0;
+        assert_eq!(total(&out, "stonebreak"), (w * 0.75).round() as u32);
+        assert_eq!(total(&out, "fangwork"), (w * 0.25).round() as u32);
         assert_eq!(total(&out, "kinship"), 0);
         assert_eq!(total(&out, "barkhide"), 0);
         // Abilities take their share (capped), toughness and assist add on top.
@@ -478,37 +488,44 @@ mod tests {
         k.assisted = true;
         let out = split_kill(c, &k, lv1);
         let ember = total(&out, "emberlore");
-        assert_eq!(ember, c.kill.kindle_share_max_pct.min(50));
-        assert_eq!(total(&out, "barkhide"), c.kill.toughness_pct);
-        assert_eq!(total(&out, "kinship"), c.kill.assist_pct);
+        let pct = |p: u32| (w * p as f32 / 100.0).round() as u32;
+        assert_eq!(ember, pct(c.kill.kindle_share_max_pct.min(50)));
+        assert_eq!(total(&out, "barkhide"), pct(c.kill.toughness_pct));
+        assert_eq!(total(&out, "kinship"), pct(c.kill.assist_pct));
         let sum = total(&out, "stonebreak") + total(&out, "fangwork") + ember;
-        assert!((99..=101).contains(&sum), "{sum}");
-        // Diminishing: a level-40 hammer barely learns from a level-5 kill.
-        let out = split_kill(c, &k, |s| if s == "stonebreak" { 40 } else { 1 });
-        assert!(total(&out, "stonebreak") < 10);
+        assert!(sum.abs_diff(w.round() as u32) <= 1, "{sum}");
+        // Diminishing: a level-45 hammer barely learns from a level-5 kill.
+        let full = total(&out, "stonebreak");
+        let out = split_kill(c, &k, |s| if s == "stonebreak" { 45 } else { 1 });
+        assert!(total(&out, "stonebreak") * 3 < full);
     }
 
     #[test]
     fn shared_kill_xp_follows_recent_skills() {
         let c = skills();
+        let base = 10_000 / c.kill.xp_mul_pct;
+        let w = (base * c.kill.xp_mul_pct) as f32 / 100.0;
         let mut k = KillInput {
-            xp: 100,
+            xp: base,
             enemy_level: 5,
             recent: vec!["reaping".into(), "emberlore".into()],
             ally_near: true,
             ..Default::default()
         };
         let out = split_kill(c, &k, lv1);
-        let each = c.kill.shared_pct / 2;
-        assert_eq!(total(&out, "reaping"), each);
-        assert_eq!(total(&out, "emberlore"), each);
-        assert_eq!(total(&out, "kinship"), c.kill.near_ally_pct);
+        let each = w * c.kill.shared_pct as f32 / 200.0;
+        assert_eq!(total(&out, "reaping"), each.round() as u32);
+        assert_eq!(total(&out, "emberlore"), each.round() as u32);
+        assert_eq!(
+            total(&out, "kinship"),
+            (w * c.kill.near_ally_pct as f32 / 100.0).round() as u32
+        );
         k.shared_bonus_pct = 20;
         let out = split_kill(c, &k, lv1);
-        assert_eq!(total(&out, "reaping"), each * 120 / 100);
+        assert_eq!(total(&out, "reaping"), (each * 1.2).round() as u32);
         // Idle players far from the fight get nothing for combat skills.
         let idle = KillInput {
-            xp: 100,
+            xp: base,
             enemy_level: 5,
             ..Default::default()
         };

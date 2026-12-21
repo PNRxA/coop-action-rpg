@@ -93,6 +93,10 @@ pub struct XpRates {
 /// How a kill's XP is split between the skills used in the fight (see `xp::split_kill`).
 #[derive(Debug, Clone, Deserialize)]
 pub struct KillSplit {
+    /// Kill XP (the game's per-kill XP: enemy kind, zone level, elite) is worth this many
+    /// percent in skill XP before the split.
+    #[serde(default = "hundred")]
+    pub xp_mul_pct: u32,
     /// Share of the kill XP that goes to the skills that dealt damage (weapons / Emberlore).
     pub weapon_pct: u32,
     /// Most of the combat share abilities may take.
@@ -153,6 +157,10 @@ pub struct NodeDef {
     pub effects: Vec<RelicEffect>,
     #[serde(default)]
     pub blurb: String,
+}
+
+fn hundred() -> u32 {
+    100
 }
 
 fn one() -> u8 {

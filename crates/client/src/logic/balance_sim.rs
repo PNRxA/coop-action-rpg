@@ -420,16 +420,15 @@ mod model {
         total / kinds.len().max(1) as f64
     }
 
-    /// Average kill XP of the kinds at zone level `level` (the game's chain: the enemy's
-    /// level-scaled XP, then the zone's kill-XP scaling).
+    /// Average kill XP of the kinds in a zone of level `level` (as the game grants it: the
+    /// kind's XP scaled by the zone level, `Game::scaled_kill_xp`).
     pub fn kill_xp(kinds: &[String], level: u16) -> f64 {
-        let ls = &catalog().level_scaling;
         let b = super::super::balance::balance();
         let total: f64 = kinds
             .iter()
             .map(|k| {
                 let base = kind_id_for_key(k).map_or(12, |id| enemy_def(id).xp);
-                f64::from(b.kill_xp(ls.xp(base, level), level))
+                f64::from(b.kill_xp(base, level))
             })
             .sum();
         total / kinds.len().max(1) as f64

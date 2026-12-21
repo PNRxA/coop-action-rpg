@@ -59,6 +59,8 @@ pub(super) struct SkillSession {
     toast_acc: BTreeMap<String, (u32, f32)>,
     setup_done: bool,
     bot_t: f32,
+    /// Allies' (combat, total) level last logged.
+    seen_allies: BTreeMap<PlayerId, (u16, u16)>,
 }
 
 impl SkillSession {
@@ -78,6 +80,7 @@ impl SkillSession {
             toast_acc: BTreeMap::new(),
             setup_done: false,
             bot_t: 0.0,
+            seen_allies: BTreeMap::new(),
         }
     }
 
@@ -226,6 +229,12 @@ impl Game {
             !r.is_downed() && (r.feet() - feet).length() < NEAR_ALLY
         });
         let shared = s.kit.relics.shared_xp_pct;
+        let (mine, others) = eid.map_or((false, false), |e| s.skills.trainer.touched(e.0));
+        let how = match (mine, others) {
+            (true, true) => "assist",
+            (true, false) => "own",
+            _ => "shared",
+        };
         let save = &self.character.skills;
         let split = s.skills.trainer.kill(
             eid.map_or(u32::MAX, |e| e.0),
@@ -238,7 +247,7 @@ impl Game {
         if !split.is_empty() {
             let parts: Vec<String> = split.iter().map(|(k, v)| format!("{k}+{v}")).collect();
             godot_print!(
-                "[skills] kill xp={xp} lvl={enemy_level} -> {}",
+                "[skills] kill xp={xp} lvl={enemy_level} ({how}) -> {}",
                 parts.join(" ")
             );
         }
@@ -335,6 +344,22 @@ impl Game {
         }
         if near && alive {
             sk.trainer.near_allies(dt);
+        }
+        // Allies' Combat / Total level (from their snapshots), logged when it changes.
+        for (id, r) in &s.remotes {
+            let r = r.bind();
+            if let Some(st) = r.last_state() {
+                let v = (st.level, st.total_level);
+                if sk.seen_allies.get(id) != Some(&v) {
+                    sk.seen_allies.insert(*id, v);
+                    godot_print!(
+                        "[skills] ally {} combat {} total {}",
+                        r.player_name,
+                        st.level,
+                        st.total_level
+                    );
+                }
+            }
         }
         let a = &skills().aura;
         let power = if aura_bits & AURA_POWER != 0 {
