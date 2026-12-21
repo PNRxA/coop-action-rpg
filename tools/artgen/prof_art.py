@@ -432,7 +432,8 @@ ICONS = (
 
 VEINS = {"copper": (STONE_R, COPPER_R, False), "iron": (STONE_R, IRON_R, False),
          "prism": (DARK_STONE_R, CRYS_R, True), "glowquartz": (DARK_STONE_R, QUARTZ_R, True),
-         "cinderite": (CINDER_R, FLAME_R, False), "starsteel": (DARK_STONE_R, STAR_R, True)}
+         "cinderite": (CINDER_R, FLAME_R, False), "starsteel": (DARK_STONE_R, STAR_R, True),
+         "galeglass": (ramp(hx("3a3c4a"), hx("6a6c78"), hx("9a9aa2"), hx("cfd0d0"), hx("f2f0ea")), CRYS_R, True)}
 
 
 def vein(kind, f=0):
@@ -459,7 +460,8 @@ def vein(kind, f=0):
 
 
 PLANTS = {"moss": MOSS_R, "hearthleaf": MOSS_R, "bellcap": PURP_R, "glimmercap": CRYS_R, "prismbloom": QUARTZ_R,
-          "ashmoss": ASH_R, "emberroot": SLAG_R}
+          "ashmoss": ASH_R, "emberroot": SLAG_R,
+          "windthistle": ramp(hx("3a4a48"), hx("6a8a84"), hx("a0c0b8"), hx("d0e8e0"), WHITE)}
 
 
 def plant(kind, f=0):
@@ -495,6 +497,15 @@ def plant(kind, f=0):
             ang = a * math.pi / 3 + f * 0.2
             p.seg(p.ell(12 + sway + 3.6 * math.cos(ang), 9 + 3.6 * math.sin(ang), 2.0, 2.0), r)
         p.put(p.ell(12 + sway, 9, 1.4, 1.4), CREAM)
+    elif kind == "windthistle":
+        # wind-bent stalks with pale thistle heads and drifting down
+        for (x, h, lean) in ((6, 12, 3), (10, 15, 4), (15, 11, 3)):
+            top = (x + lean + sway, 22 - h)
+            p.seg(p.taper((x, 22), top, 0.9, 0.5), MOSS_R, outline=False)
+            p.seg(p.ell(top[0], top[1], 2.4, 2.0), r)
+            p.put(p.px(top[0], top[1] - 2) | p.px(top[0] + 1, top[1] - 2), WHITE)
+        for k in range(2):
+            p.put(p.px(18 + k * 2 + (f % 2), 6 + k * 3), WHITE)
     elif kind == "emberroot":
         p.seg(p.ell(12, 18, 5, 4), r, details=[(p.ell(10, 17, 1.4, 1.2), 6)])
         for (a, b) in (((12, 14), (10 + sway, 6)), ((13, 14), (16 + sway, 7))):
@@ -504,7 +515,8 @@ def plant(kind, f=0):
     return p.rgba
 
 
-POOLS = {"mud": MUD_R, "deep": WATER_R, "glow": GLOW_R, "slag": SLAG_R}
+POOLS = {"mud": MUD_R, "deep": WATER_R, "glow": GLOW_R, "slag": SLAG_R,
+         "sky": ramp(hx("1a2a36"), hx("2a4a5e"), hx("5a8aa0"), hx("a8d8e0"), WHITE)}
 
 
 def pool(kind, f=0):
@@ -519,9 +531,9 @@ def pool(kind, f=0):
         for k in range(3):
             x = (8 + k * 14 + f * 3) % 40 + 4
             p.put(p.line((x, 12), (x + 3, 12)) & water, r[5])
-        if kind in ("glow", "slag"):
+        if kind in ("glow", "slag", "sky"):
             glow = p.ell(24, 9, 22, 6) & (p.rgba[..., 3] == 0)
-            col = (143, 240, 224) if kind == "glow" else (239, 141, 60)
+            col = (239, 141, 60) if kind == "slag" else (143, 240, 224)
             p.put(glow, (*col, 45 + 15 * (f % 2)))
         if kind == "slag" and f % 2:
             p.put(p.px(15 + f * 4, 10) | p.px(30, 9), AMBER)
@@ -557,6 +569,12 @@ def scrap(kind, f=0):
         p.seg(p.rect(20, 5, 23, 10), IRON_R)
         if f % 2:
             p.put(p.ell(22, 3, 1.6, 1.2) & (p.rgba[..., 3] == 0), (*MIST[:3], 200))
+    elif kind == "chime":
+        # a fallen wardens' chime-rack: a toppled frame of brass tubes and rope
+        p.seg(p.poly([(3, 23), (6, 14), (27, 12), (29, 23)]), WOOD_R, details=[(p.line((6, 17), (27, 15)), 3)])
+        for k, x in enumerate((9, 13, 17, 21, 25)):
+            p.seg(p.rect(x - 1, 8 + (k % 2) * 2, x, 13), BRASS_R)
+        p.put(p.px(13, 9) | p.px(21, 9), CRYS_R[5] if f % 2 else BRASS_R[6])
     elif kind == "boiler":
         p.seg(p.ell(16, 16, 12, 7) & p.rect(0, 0, 31, 23), BRASS_R, details=[(p.line((5, 14), (27, 14)), 3)])
         for x in (8, 16, 24):
@@ -642,7 +660,7 @@ PROPS = {
                       rows=lambda: _rows(pool, list(POOLS), 4, 4),
                       note="fishing pool (Angling): a basin on the floor, 3 tiles wide"),
     "node_scrap": dict(cell=(32, 24), anchor=[16, 23], collision=None,
-                       rows=lambda: _rows(scrap, ["roots", "wagon", "fossil", "engine", "boiler"], 2, 3),
+                       rows=lambda: _rows(scrap, ["roots", "wagon", "fossil", "engine", "boiler", "chime"], 2, 3),
                        note="roots, wrecks and machinery (Scrounging)"),
     "kitchen_hearth": dict(cell=(48, 48), anchor=[24, 47], collision=None, rows=lambda: [
         ("idle", [kitchen(f) for f in range(4)], 6, True)], note="hub kitchen (Hearthcraft station)"),

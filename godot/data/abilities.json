@@ -63,7 +63,19 @@
     { "id": "spore_veil", "num": 11, "name": "Spore Veil", "kind": "cloud", "cost": 30, "cooldown": 9.0, "windup": 0.2,
       "power": 20, "radius": 40, "secs": 3.0, "interval": 0.5, "status": ["poison", 5.0, 10],
       "unlock": { "drop": 8, "min_level": 9 }, "value": 190,
-      "blurb": "Shake loose a cloud of spores that poisons whatever lingers in it." }
+      "blurb": "Shake loose a cloud of spores that poisons whatever lingers in it." },
+    { "id": "gale_lance", "num": 12, "name": "Gale Lance", "kind": "bolt", "cost": 30, "cooldown": 3.5, "windup": 0.14,
+      "power": 150, "speed": 380, "range": 300, "radius": 7, "status": ["stagger", 0.5, 0],
+      "unlock": { "drop": 6, "min_level": 44 }, "value": 260,
+      "blurb": "Throw a spear of hard wind that flies far and staggers what it strikes." },
+    { "id": "sough_vortex", "num": 13, "name": "Sough Vortex", "kind": "cloud", "cost": 35, "cooldown": 10.0, "windup": 0.2,
+      "power": 28, "radius": 46, "secs": 3.5, "interval": 0.35, "status": ["chill", 3.0, 0],
+      "unlock": { "drop": 5, "min_level": 45 }, "value": 280,
+      "blurb": "Loose a whirl of the deep's breath: it keeps cutting and chilling whatever stays in it." },
+    { "id": "updraft_whirl", "num": 14, "name": "Updraft Whirl", "kind": "spin", "cost": 30, "cooldown": 6.0, "windup": 0.06,
+      "power": 62, "radius": 44, "ticks": 5, "interval": 0.1,
+      "unlock": { "drop": 6, "min_level": 44, "shop": 520, "shop_level": 45 }, "value": 270,
+      "blurb": "Spin up a column of wind with your blade; in the air you hang in it while it lasts." }
   ],
   "weapon_specials": {
     "_doc": "Charged heavy swing per weapon class (logic/kit/weapon.rs). power = percent of Attack per hit.",

@@ -1552,6 +1552,8 @@ impl Game {
             .map(|p| p.air_at(feet, clock))
             .unwrap_or_default();
         air.add(self.enc_boss_air(s, feet));
+        // Galeglass Lens and the like: the wind moves you less.
+        air.push *= (100 - s.kit.relics.wind_ward_pct.clamp(0, 80)) as f32 / 100.0;
         s.player.bind_mut().set_air(air);
         for ev in events {
             self.on_prop_event(s, ev);

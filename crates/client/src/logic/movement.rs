@@ -552,16 +552,13 @@ impl Controller {
         if self.hang_t > 0.0 && vel.y > 0.0 {
             vel.y = vel.y.min(30.0);
         }
-        // Updraft: rises (hold Down to sink out of it).
+        // Updraft: rises (hold Down to sink slowly out of it).
         if self.air.lift > 0.0 {
-            let lift = if input.down {
-                self.air.lift * 0.25
+            if input.down {
+                vel.y -= g * 0.5 * dt;
             } else {
-                self.air.lift
-            };
-            vel.y = (vel.y - (g + lift) * dt).max(-super::wind::UPDRAFT_RISE);
-            if !input.down {
-                vel.y = vel.y.min(super::wind::UPDRAFT_RISE * 0.25);
+                vel.y = (vel.y - (g + self.air.lift) * dt)
+                    .clamp(-super::wind::UPDRAFT_RISE, super::wind::UPDRAFT_RISE * 0.25);
             }
         }
 

@@ -7,12 +7,14 @@ biome foundry
 map -78 30
 exit 1 wraith_arena 2
 exit 2 hub 4
+exit 3 gale_stair 1
 legend m platform 0 -45 60
 legend G gate lever=L
 legend f prop furnace
 legend h prop chain_hoist
 legend a sign Cinder Lift. The old cage still rises to Lanternrest.
 legend b sign East: Lanternrest. The gate only works from below.
+legend c sign The old shaft runs on below the foundry.\nA cold draught rises from it.
 // Professions: resource nodes (every player harvests their own copy) and stations.
 place 8 35 node starsteel_vein
 place 14 11 node boiler_wreck
@@ -77,9 +79,9 @@ grid
 1......#................##
 1......#................##
 1...m...................##
-1........a..W....S...Pf.##
-##########################
-##########################
-##########################
-##########################
+1........a..W.c..S...Pf.##
+###################33#####
+###################33#####
+###################33#####
+###################33#####
 end

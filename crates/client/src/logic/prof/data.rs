@@ -547,7 +547,7 @@ impl ProfCatalog {
                 ids::SCROUNGING => GameKind::Pry,
                 s => return Err(format!("node {}: unknown skill {s}", n.id)),
             };
-            if n.game != expected || !(1..=6).contains(&n.tier) || n.xp <= 0.0 {
+            if n.game != expected || !(1..=7).contains(&n.tier) || n.xp <= 0.0 {
                 return Err(format!("node {}: game / tier / xp", n.id));
             }
             if (n.game == GameKind::Reel) != !n.catches.is_empty()

@@ -977,7 +977,7 @@ mod tests {
             GameKind::Reel,
             GameKind::Pry,
         ] {
-            for tier in 1..=6 {
+            for tier in 1..=7 {
                 for seed in 1..20 {
                     let mut g = game(kind, tier, seed);
                     let (st, secs) = simulate(&mut g, None);
@@ -1093,7 +1093,7 @@ mod tests {
             GameKind::Pry,
             GameKind::Reel,
         ] {
-            for tier in 1..=6 {
+            for tier in 1..=7 {
                 let (steady, sq) = rate(kind, tier, 0.04);
                 let (sloppy, lq) = rate(kind, tier, 0.15);
                 println!(

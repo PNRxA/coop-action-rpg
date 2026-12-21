@@ -52,6 +52,9 @@ LOOKS = {
              "cape": (2, hx("7a4c36"))},
     "nell": {"body": (1, hx("f6d2b4")), "face": (8, None), "hair": (2, hx("ef8d3c")),
              "headgear": (8, hx("7a8497")), "top": (10, hx("8a7a6a")), "bottom": (2, hx("47323a"))},
+    # Corra Windlass, the last warden of the Galewell: weathered, wind-burnt, rope and prayer cloth.
+    "corra": {"body": (1, hx("8a5a40")), "face": (7, None), "hair": (5, hx("d8dce0")),
+              "top": (7, hx("6a7a8a")), "bottom": (4, hx("3a4450")), "cape": (2, hx("c06478"))},
 }
 
 PAIR_BACK = {3: 1, 4: 2, 7: 3, 10: 4}   # hair variant -> hair_back variant
@@ -196,7 +199,20 @@ def _acc_nell(p, sk, f, talk):
     p.put(p.px(nx - 5, ny) | p.px(nx - 3, ny), STEEL_L)
 
 
-ACCESSORY = {"wick": _acc_wick, "bran": _acc_bran, "odile": _acc_odile, "hask": _acc_hask,
+def _acc_corra(p, sk, f, talk):
+    # A coil of rope over the shoulder and a small teal wind-lantern on a line at the hip.
+    nx, ny = sk.neck
+    coil = p.ell(nx - 2, ny + 4, 4.2, 3.2) & ~p.ell(nx - 2, ny + 4, 2.4, 1.6)
+    p.seg(coil, ramp(hx("2e2a2c"), hx("5e5652"), hx("8e8276"), hx("bcae9c"), hx("e8dcc8")), top=1, back=1)
+    hx_, hy = sk.hip
+    sway = [0, 1, 0, -1][f % 4]
+    p.put(p.line((hx_ + 2, hy), (hx_ + 3 + sway, hy + 5)), hx("bcae9c"))
+    lan = p.rect(hx_ + 2 + sway, hy + 5, hx_ + 4 + sway, hy + 8)
+    p.put(lan, hx("cfd0d0"))
+    p.put(p.px(hx_ + 3 + sway, hy + 6) | p.px(hx_ + 3 + sway, hy + 7), AQUA)
+
+
+ACCESSORY = {"corra": _acc_corra, "wick": _acc_wick, "bran": _acc_bran, "odile": _acc_odile, "hask": _acc_hask,
              "tamsin": _acc_tamsin, "fen": _acc_fen, "jory": _acc_jory, "nell": _acc_nell}
 
 
@@ -286,7 +302,7 @@ def mott(f, talk):
 PORTRAIT_BG = {
     "wick": hx("4a3a28"), "pell": hx("23304f"), "bran": hx("4a2a22"), "odile": hx("3a2c4a"),
     "hask": hx("3a2a2a"), "tamsin": hx("1f3a44"), "fen": hx("243a2c"), "jory": hx("4a3a1e"),
-    "mott": hx("1a2630"), "nell": hx("44302a"),
+    "mott": hx("1a2630"), "nell": hx("44302a"), "corra": hx("22303a"),
 }
 
 

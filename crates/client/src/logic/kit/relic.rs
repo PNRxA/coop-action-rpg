@@ -46,6 +46,12 @@ pub struct RelicBonuses {
     /// Recharge of the lethal-blow save, seconds; 0 = off.
     pub cheat_death: i32,
     pub mend_heal_pct: i32,
+    /// Percent less push from gusts and inhales (capped at 80).
+    pub wind_ward_pct: i32,
+    /// Kindle per second while airborne.
+    pub airborne_kindle: i32,
+    /// Haste after a kill, tenths of a second.
+    pub kill_haste: i32,
     // ---- Skill-tree effects (see `EffectKind`) ----
     pub wall_jump: i32,
     pub double_jump: i32,
@@ -131,6 +137,9 @@ impl RelicBonuses {
             EffectKind::StatusSecsPct => &mut self.status_secs_pct,
             EffectKind::CheatDeath => &mut self.cheat_death,
             EffectKind::MendHealPct => &mut self.mend_heal_pct,
+            EffectKind::WindWardPct => &mut self.wind_ward_pct,
+            EffectKind::AirborneKindle => &mut self.airborne_kindle,
+            EffectKind::KillHaste => &mut self.kill_haste,
             EffectKind::WallJump => &mut self.wall_jump,
             EffectKind::DoubleJump => &mut self.double_jump,
             EffectKind::WeaponDamagePct => &mut self.weapon_damage_pct,
@@ -215,6 +224,9 @@ impl RelicBonuses {
             ability_cost_pct,
             status_secs_pct,
             mend_heal_pct,
+            wind_ward_pct,
+            airborne_kindle,
+            kill_haste,
             wall_jump,
             double_jump,
             weapon_damage_pct,
@@ -294,6 +306,9 @@ impl RelicBonuses {
         self.buy_discount_pct = self.buy_discount_pct.clamp(0, 40);
         self.sell_bonus_pct = self.sell_bonus_pct.clamp(0, 100);
         self.hazard_ward_pct = self.hazard_ward_pct.clamp(0, 80);
+        self.wind_ward_pct = self.wind_ward_pct.clamp(0, 80);
+        self.airborne_kindle = self.airborne_kindle.clamp(0, 20);
+        self.kill_haste = self.kill_haste.clamp(0, 40);
         self.swing_speed_pct = self.swing_speed_pct.clamp(0, 40);
         self.shop_slots = self.shop_slots.clamp(0, 6);
         for v in self.prof.values_mut() {
@@ -459,6 +474,9 @@ pub fn describe(def: &RelicDef) -> Vec<String> {
                 EffectKind::StatusSecsPct => format!("+{v}% status duration"),
                 EffectKind::CheatDeath => format!("Survive a lethal blow (every {v}s)"),
                 EffectKind::MendHealPct => format!("+{v}% Hearthmend healing"),
+                EffectKind::WindWardPct => format!("-{v}% push from gusts and great breaths"),
+                EffectKind::AirborneKindle => format!("+{v} kindle per second airborne"),
+                EffectKind::KillHaste => format!("Kill: Haste for {:.1}s", v as f32 / 10.0),
                 // Skill-tree kinds: the shared wording.
                 _ => crate::logic::skills::effects::describe(e, 1),
             }

@@ -21,7 +21,14 @@
     "ember_vault": 38,
     "crucible_hall": 38,
     "cinder_lift": 40,
-    "wraith_arena": 42
+    "wraith_arena": 42,
+    "gale_stair": 44,
+    "windbreak_gallery": 45,
+    "chime_spires": 46,
+    "banner_bridges": 47,
+    "breathing_hall": 48,
+    "hollow_reliquary": 49,
+    "sough_arena": 50
   },
   "prices": {
     "gear_base": 40,
@@ -71,7 +78,7 @@
   "bounties": {
     "offers_per_day": 3,
     "max_active": 3,
-    "kill_kinds": ["shellgrub", "gloam_moth", "bloomspitter", "stonehorn", "driplurk", "anvilback", "slagworm", "cinderpot", "sparkmite"],
+    "kill_kinds": ["shellgrub", "gloam_moth", "bloomspitter", "stonehorn", "driplurk", "anvilback", "slagworm", "cinderpot", "sparkmite", "galeshrike", "reelhook", "cairnwarden", "hushpiper"],
     "kill_count": [6, 14],
     "collect": [951, 952, 953, 954, 955, 957, 958, 1021, 1031, 1011, 1101],
     "collect_count": [3, 8],
@@ -97,12 +104,19 @@
       "slagworm": { "chance_pct": 40, "count": [1, 2], "table": [[970, 25], [956, 45], [958, 30]] },
       "cinderpot": { "chance_pct": 40, "count": [1, 2], "table": [[958, 45], [969, 35], [970, 20]] },
       "sparkmite": { "chance_pct": 18, "count": [1, 1], "table": [[958, 60], [952, 40]] },
-      "kilnwraith": { "chance_pct": 100, "count": [2, 3], "table": [[970, 50], [964, 35], [963, 15]] }
+      "kilnwraith": { "chance_pct": 100, "count": [2, 3], "table": [[970, 50], [964, 35], [963, 15]] },
+      "galeshrike": { "chance_pct": 40, "count": [1, 2], "table": [[971, 65], [958, 20], [952, 15]] },
+      "reelhook": { "chance_pct": 45, "count": [1, 2], "table": [[972, 60], [954, 25], [969, 15]] },
+      "cairnwarden": { "chance_pct": 45, "count": [1, 2], "table": [[973, 60], [956, 25], [970, 15]] },
+      "hushpiper": { "chance_pct": 45, "count": [1, 2], "table": [[974, 60], [952, 25], [970, 15]] },
+      "hushmote": { "chance_pct": 12, "count": [1, 1], "table": [[952, 70], [974, 30]] },
+      "soughmother": { "chance_pct": 100, "count": [2, 3], "table": [[975, 45], [970, 35], [964, 20]] }
     },
     "biomes": {
       "ruins": { "chance_pct": 20, "count": [1, 1], "table": [[953, 40], [954, 30], [955, 25], [958, 5]] },
       "crystal": { "chance_pct": 20, "count": [1, 1], "table": [[957, 40], [956, 30], [952, 20], [964, 10]] },
-      "foundry": { "chance_pct": 20, "count": [1, 1], "table": [[956, 35], [955, 25], [969, 25], [970, 15]] }
+      "foundry": { "chance_pct": 20, "count": [1, 1], "table": [[956, 35], [955, 25], [969, 25], [970, 15]] },
+      "gale": { "chance_pct": 20, "count": [1, 1], "table": [[971, 30], [964, 25], [969, 25], [970, 20]] }
     },
     "gems": [965, 966, 967, 968],
     "gem_per_mille_base": 8,

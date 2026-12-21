@@ -294,6 +294,12 @@ pub enum EffectKind {
     StatusSecsPct,
     CheatDeath,
     MendHealPct,
+    /// Galewell relics: less push from gusts and inhales (percent, capped).
+    WindWardPct,
+    /// Kindle gained per second while airborne.
+    AirborneKindle,
+    /// Haste for this many tenths of a second after each kill you land.
+    KillHaste,
     // ---- Skill-tree effects (`skills.json`; relics may use them too) ----
     /// Wall jump unlocked.
     WallJump,

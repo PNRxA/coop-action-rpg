@@ -660,6 +660,11 @@ impl Game {
             let p = s.player.bind();
             (p.feet(), p.facing(), p.hp, p.max_hp)
         };
+        // Soughing Gill: kindle while airborne.
+        if s.kit.relics.airborne_kindle > 0 && s.player.bind().airborne() && s.player.bind().alive() {
+            let dt = 1.0 / 60.0;
+            s.kit.kindle.gain(s.kit.relics.airborne_kindle as f32 * dt);
+        }
         if out.events.dashed && s.kit.relics.dash_haste > 0 {
             let secs = s.kit.relics.dash_haste as f32 / 10.0;
             if let Some(d) = kit().status_by_kind(StatusKind::Haste) {
