@@ -717,7 +717,9 @@ impl Game {
                 || self.pause.as_ref().is_some_and(|p| p.in_settings || p.in_help)
                 || menu_cover
                 // (The HUD's potion count, name and ability slots drew over its footer.)
-                || self.dress.is_some();
+                || self.dress.is_some()
+                // Lodging windows and edit mode (the edit panel sits where the quick bar is).
+                || s.lodging.captures_input();
             s.rpg.hud.set_visible(!covered);
             s.coop.wev.set_covered(covered);
             s.trials.set_covered(covered);

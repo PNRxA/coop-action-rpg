@@ -45,6 +45,7 @@ boss3|headless|2400|420|--solo --bot --fight --zone=sough_arena --hit-mul=10 --i
 event|headless budget|2400|600|--solo --bot --fight --zone=mossgate_walk --hit-mul=2 --invulnerable --world-event=vigil@mossgate_walk:10:600
 sounding|headless budget|3000|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 zone-hop|headless budget|1400|60|--solo --bot --route= --invulnerable --exit-tour
+lodge-full|headless budget|1200|420|--solo --zone=hub --lodge-decorate=full
 w-hub-idle|windowed|900|180|--solo --zone=hub --bot --route=
 w-hub-crowd30|windowed|900|30|--solo --zone=hub --bot --route= --cosmetics-test=crowd=30,pets
 w-combat-solo|windowed|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable

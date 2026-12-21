@@ -41,6 +41,12 @@ hub-idle      orphans                  <= 0
 combat-solo   orphans                  <= 0
 sounding      orphans                  <= 0
 
+# A lodging at the furnishing budget (48 pieces, 8 lights, two mannequins' worth of looks).
+lodge-full    sys_ms.tick.avg          <= 1.0
+lodge-full    allocs_per_frame.p50     <= 100
+lodge-full    nodes_max                <= 500
+lodge-full    orphans                  <= 0
+
 # Zone builds (tiles, props, enemies), ms.
 zone-hop      events_ms.zone_load.p50  <= 60     # 10
 zone-hop      events_ms.zone_load.max  <= 200    # 26

@@ -314,8 +314,18 @@ impl Game {
         if s.zone.world.zone(zone).is_some() || !lg::is_lodge(zone) {
             return;
         }
-        if let Some(z) = build_zone(zone) {
-            godot_print!("[lodge] built {}", z.id);
+        if let Some(mut z) = build_zone(zone) {
+            // Named after its owner (the zone banner, the party list).
+            let owner = lg::owner_of(zone).map(PlayerId);
+            let name = if owner == Some(s.my_id.unwrap_or(PlayerId(0))) {
+                Some(self.character.name.clone())
+            } else {
+                owner.and_then(|o| s.zone.party.get(&o).map(|m| m.name.clone()))
+            };
+            if let Some(n) = name {
+                z.name = format!("{n}'s Lodging");
+            }
+            godot_print!("[lodge] built {} ({})", z.id, z.name);
             std::rc::Rc::make_mut(&mut s.zone.world)
                 .zones
                 .insert(z.id.clone(), z);
@@ -338,7 +348,9 @@ impl Game {
         s.lodging.owner_gone = false;
         s.lodging.away_t = 0.0;
         let Some(owner) = lg::owner_of(zone) else {
-            s.lodging.here = None;
+            if s.lodging.here.take().is_some() {
+                s.player.bind_mut().set_companion_hidden(false);
+            }
             s.lodging.shown = None;
             return;
         };
@@ -434,45 +446,77 @@ impl Game {
         };
         let cat = catalog();
         let root = &mut v.root;
-        // Wallpaper over the inside, the floor style over the floor's top.
-        if let Some(t) = tex("res://assets/lodgings/walls.png") {
-            let col = f32::from(sh.room.wall) * 32.0;
-            let mut a = AtlasTexture::new_gd();
-            a.set_atlas(&t);
-            a.set_region(Rect2::new(Vector2::new(col, 0.0), Vector2::new(32.0, 32.0)));
-            let mut grid = Node2D::new_alloc();
-            grid.set_z_index(crate::nodes::zone_view::z::BACKWALL + 1);
-            for gy in 0..8 {
-                for gx in 0..22 {
-                    let mut c = Sprite2D::new_alloc();
-                    c.set_texture(&a);
-                    c.set_centered(false);
-                    c.set_position(Vector2::new(
-                        ORIGIN_X + 32.0 * gx as f32,
-                        FLOOR_Y - 256.0 + 32.0 * gy as f32,
-                    ));
-                    grid.add_child(&c);
+        // Wallpaper over the inside, the floor style over the floor's top: one repeating
+        // sprite each (a style's cell cut from its strip), or a grid of atlas cells if the
+        // image can't be read.
+        let styles = [
+            (
+                "res://assets/lodgings/walls.png",
+                sh.room.wall,
+                Vector2::new(32.0, 32.0),
+                Rect2::new(
+                    Vector2::new(ORIGIN_X, FLOOR_Y - 256.0),
+                    Vector2::new(704.0, 256.0),
+                ),
+                crate::nodes::zone_view::z::BACKWALL + 1,
+            ),
+            (
+                "res://assets/lodgings/floors.png",
+                sh.room.floor,
+                Vector2::new(32.0, 16.0),
+                Rect2::new(Vector2::new(ORIGIN_X, FLOOR_Y), Vector2::new(704.0, 16.0)),
+                crate::nodes::zone_view::z::TERRAIN + 1,
+            ),
+        ];
+        for (path, style, cell, area, z) in styles {
+            let Some(t) = tex(path) else { continue };
+            let from = Vector2::new(f32::from(style) * cell.x, 0.0);
+            let tile = t
+                .get_image()
+                .and_then(|img| {
+                    img.get_region(Rect2i::new(
+                        Vector2i::new(from.x as i32, 0),
+                        Vector2i::new(cell.x as i32, cell.y as i32),
+                    ))
+                })
+                .and_then(|sub| godot::classes::ImageTexture::create_from_image(&sub));
+            match tile {
+                Some(tile) => {
+                    let mut sp = Sprite2D::new_alloc();
+                    sp.set_texture(&tile);
+                    sp.set_centered(false);
+                    sp.set_texture_repeat(godot::classes::canvas_item::TextureRepeat::ENABLED);
+                    sp.set_region_enabled(true);
+                    sp.set_region_rect(Rect2::new(Vector2::ZERO, area.size));
+                    sp.set_position(area.position);
+                    sp.set_z_index(z);
+                    root.add_child(&sp);
+                }
+                None => {
+                    let mut a = AtlasTexture::new_gd();
+                    a.set_atlas(&t);
+                    a.set_region(Rect2::new(from, cell));
+                    let mut grid = Node2D::new_alloc();
+                    grid.set_z_index(z);
+                    let (nx, ny) = (
+                        (area.size.x / cell.x).ceil() as i32,
+                        (area.size.y / cell.y).ceil() as i32,
+                    );
+                    for gy in 0..ny {
+                        for gx in 0..nx {
+                            let mut c = Sprite2D::new_alloc();
+                            c.set_texture(&a);
+                            c.set_centered(false);
+                            c.set_position(
+                                area.position
+                                    + Vector2::new(cell.x * gx as f32, cell.y * gy as f32),
+                            );
+                            grid.add_child(&c);
+                        }
+                    }
+                    root.add_child(&grid);
                 }
             }
-            root.add_child(&grid);
-        }
-        if let Some(t) = tex("res://assets/lodgings/floors.png") {
-            let mut a = AtlasTexture::new_gd();
-            a.set_atlas(&t);
-            a.set_region(Rect2::new(
-                Vector2::new(f32::from(sh.room.floor) * 32.0, 0.0),
-                Vector2::new(32.0, 16.0),
-            ));
-            let mut strip = Node2D::new_alloc();
-            strip.set_z_index(crate::nodes::zone_view::z::TERRAIN + 1);
-            for gx in 0..22 {
-                let mut c = Sprite2D::new_alloc();
-                c.set_texture(&a);
-                c.set_centered(false);
-                c.set_position(Vector2::new(ORIGIN_X + 32.0 * gx as f32, FLOOR_Y));
-                strip.add_child(&c);
-            }
-            root.add_child(&strip);
         }
         // The trophy board and its plaques.
         if let Some(t) = tex("res://assets/lodgings/trophy_board.png") {
@@ -721,6 +765,20 @@ impl Game {
             for r in &mut v.rigs {
                 r.bind_mut().advance(dt);
             }
+        }
+        // The owner's companion naps on the companion bed while they are home.
+        let napping = s.lodging.shown.as_ref().is_some_and(|sh| {
+            sh.companion != 0
+                && sh.room.items.iter().any(|p| {
+                    catalog()
+                        .get(&p.key)
+                        .is_some_and(|d| d.is(Func::CompanionBed))
+                })
+        });
+        if here.mine {
+            s.player.bind_mut().set_companion_hidden(napping);
+        } else if let Some(r) = s.remotes.get_mut(&PlayerId(here.owner)) {
+            r.bind_mut().set_companion_hidden(napping);
         }
         self.lodging_edit_tick(s, dt);
         self.lodging_window_keys(s);

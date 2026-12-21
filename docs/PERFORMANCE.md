@@ -194,7 +194,9 @@ group `perf`, not part of `core` or `full`; it wants the machine to itself) and 
 (job `perf budgets`). Only CPU-side numbers that are stable on a busy machine, each several
 times the measured value: game tick averages, the worst frame when 8 / 30 players arrive (was
 0.4 / 1.3 s), main-thread composition time per look, allocations per frame, node counts, zero
-orphan nodes, zone build p50 / worst.
+orphan nodes, zone build p50 / worst. Scene `lodge-full` is a lodging at the furnishing budget
+(48 pieces, 8 lights): its tick, allocations, nodes and orphans have budgets too (debug build:
+0.7 ms tick, 339 nodes).
 
 ## Debug overlay
 

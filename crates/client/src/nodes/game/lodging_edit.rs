@@ -29,6 +29,10 @@ use crate::nodes::{audio, gv, theme};
 
 /// Palette buttons shown at once.
 const PAL_SHOWN: usize = 9;
+/// The panel's top edge at the bottom of the screen, and at the top: it moves out of the way of
+/// the cursor (low while working on the upper half of the room, high for the floor).
+const PANEL_LOW: f32 = 360.0 - 92.0;
+const PANEL_HIGH: f32 = 4.0;
 
 /// What the cursor carries: a piece from storage (`from: None`) or one picked up from the room.
 #[derive(Clone)]
@@ -123,7 +127,7 @@ impl Game {
         ]));
         col.add_child(&hint);
         frame.add_child(&col);
-        frame.set_position(Vector2::new(theme::SCREEN_MARGIN, 360.0 - 92.0));
+        frame.set_position(Vector2::new(theme::SCREEN_MARGIN, PANEL_LOW));
         frame.set_custom_minimum_size(Vector2::new(640.0 - 2.0 * theme::SCREEN_MARGIN, 0.0));
         panel.add_child(&frame);
         s.lodging.layer.add_child(&panel);
@@ -373,7 +377,12 @@ impl Game {
                 let screen = r
                     .get_viewport()
                     .map_or(Vector2::ZERO, |v| v.get_mouse_position());
-                if (m - e.mouse).length() > 0.5 && screen.y < 360.0 - 96.0 {
+                let over_panel = e
+                    .panel
+                    .get_child(0)
+                    .and_then(|c| c.try_cast::<Control>().ok())
+                    .is_some_and(|f| f.get_global_rect().contains_point(screen));
+                if (m - e.mouse).length() > 0.5 && !over_panel {
                     let (cx, cy) = px_cell(V2::new(m.x, m.y));
                     e.cx = cx;
                     e.cy = cy;
@@ -382,18 +391,37 @@ impl Game {
             }
             e.cx = e.cx.clamp(0, i32::from(GRID_W) - 1);
             e.cy = e.cy.clamp(0, i32::from(GRID_H) - 1);
+            let y = if e.cy < i32::from(GRID_H) / 2 {
+                PANEL_HIGH
+            } else {
+                PANEL_LOW
+            };
+            if let Some(mut f) = e
+                .panel
+                .get_child(0)
+                .and_then(|c| c.try_cast::<Control>().ok())
+                && (f.get_position().y - y).abs() > 0.5
+            {
+                f.set_position(Vector2::new(theme::SCREEN_MARGIN, y));
+            }
         }
         // Mouse buttons (edges), over the room only.
         let (left, right) = (
             input.is_mouse_button_pressed(MouseButton::LEFT),
             input.is_mouse_button_pressed(MouseButton::RIGHT),
         );
-        let over_room = s
-            .zone
-            .root
-            .as_ref()
-            .and_then(|r| r.get_viewport())
-            .is_some_and(|v| v.get_mouse_position().y < 360.0 - 96.0);
+        let over_room = match (&s.zone.root, &s.lodging.edit) {
+            (Some(r), Some(e)) => {
+                let screen = r
+                    .get_viewport()
+                    .map_or(Vector2::ZERO, |v| v.get_mouse_position());
+                !e.panel
+                    .get_child(0)
+                    .and_then(|c| c.try_cast::<Control>().ok())
+                    .is_some_and(|f| f.get_global_rect().contains_point(screen))
+            }
+            _ => false,
+        };
         let (click_l, click_r) = {
             let e = s.lodging.edit.as_mut().expect("edit");
             let c = (

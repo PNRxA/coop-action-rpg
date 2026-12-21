@@ -7,6 +7,7 @@ zone lodge
 name Lodging
 biome ruins
 map 0 0
+decor none
 place 40 18 ledger
 place 44 18 lodge_exit
 grid

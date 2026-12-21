@@ -12,7 +12,10 @@
 //! - `--lodge-hostile`: the owner sends hostile layouts (thousands of pieces, junk ids, text).
 //! - `--lodge-visit[=Name]`: knock on Name's door (or anyone's) once they are online.
 //! - `--lodge-sign=TEXT`, `--lodge-admire`: in the room, sign the guest book / admire.
-//! - `--lodge-shots=DIR`: screenshots (`door`, `room`, `edit`, `vendor`, ...).
+//! - `--lodge-shots=DIR`: screenshots (`door`, `room_<plan>`, `edit_<plan>`, the trophies).
+//! - `--lodge-veteran`: (screenshots) the character has felled the three bosses, sounded
+//!   fathom 12, mastered three skills and cleared the trials with friends, as an old save
+//!   might show.
 
 use coop_protocol::{ClientMsg, GameEvent, LodgingItem, LodgingLayout, LodgingMsg, PlayerId};
 use godot::classes::{DisplayServer, Os};
@@ -60,6 +63,7 @@ pub(super) struct LodgeBot {
     sign: Option<String>,
     admire: bool,
     shots: Option<String>,
+    veteran: bool,
     // progress
     t: f32,
     step_t: f32,
@@ -109,6 +113,7 @@ impl LodgeBot {
             sign: arg_value("--lodge-sign="),
             admire: has_arg("--lodge-admire"),
             shots: arg_value("--lodge-shots="),
+            veteran: has_arg("--lodge-veteran"),
             ..Default::default()
         };
         Self {
@@ -199,6 +204,15 @@ fn plan(name: &str) -> Vec<(&'static str, u8, u8, bool)> {
             ("wind_chime", 56, 29, false),
             ("plate_shelf", 71, 14, false),
             ("portrait_frame", 30, 22, false),
+            // In front of the trophy board, and higher up the walls: the room's last pieces.
+            ("pine_bed", 0, 0, false),
+            ("writing_desk", 6, 0, false),
+            ("ember_brazier", 11, 0, false),
+            ("oak_chest", 13, 0, false),
+            ("dye_vats", 16, 0, false),
+            ("lantern_tapestry", 40, 20, false),
+            ("potion_shelf", 46, 22, false),
+            ("spice_rack", 52, 22, false),
         ],
     }
 }
@@ -207,6 +221,34 @@ impl Game {
     pub(super) fn lodging_test_tick(&mut self, s: &mut Session, dt: f32) {
         if !s.lodging.bot.on {
             return;
+        }
+        if s.lodging.bot.veteran {
+            s.lodging.bot.veteran = false;
+            let c = &mut self.character;
+            for b in ["colossus", "kilnwraith", "soughmother"] {
+                c.bosses_defeated.insert(b.to_owned());
+            }
+            c.sounding.best = c.sounding.best.max(12);
+            let curve = crate::logic::skills::skills();
+            for id in ["thornblade", "stride", "kinship", "hearthcraft"] {
+                c.add_skill_xp(id, curve.xp_for_level(50));
+            }
+            for k in crate::logic::trials::TrialKind::ALL {
+                c.trials.bests.insert(
+                    k.key().to_owned(),
+                    crate::logic::trials::Best {
+                        score: 860,
+                        rank: Some(crate::logic::trials::Rank::Gold),
+                        secs: 240.0,
+                        falls: 0,
+                        party: 4,
+                        clears: 3,
+                    },
+                );
+            }
+            c.prof.crafted.insert("hearthcraft".into(), 60);
+            c.prof.gathered.insert(1011, 140);
+            godot_print!("[lodge] veteran character (test hook)");
         }
         s.lodging.bot.t += dt;
         s.lodging.bot.step_t += dt;
@@ -285,6 +327,22 @@ impl Game {
                     self.lodging_menu_pick(s, LodgeAct::Visit(id, name));
                 }
             }
+            // With `--lodge-shots`: a picture once two others are in the room with us.
+            if visiting
+                && s.lodging.bot.shots.is_some()
+                && s.lodging.shown.is_some()
+                && s.remotes.len() >= 2
+                && s.lodging.bot.shot_n < 3
+            {
+                if s.lodging.bot.shot_n < 2 {
+                    s.lodging.bot.shot_n = 2;
+                    s.lodging.bot.step_t = 0.0;
+                    s.player.bind_mut().teleport(V2::new(360.0, 304.0));
+                } else if s.lodging.bot.step_t > 2.5 {
+                    s.lodging.bot.shot_n = 3;
+                    self.lodging_shot("visit");
+                }
+            }
             if visiting && s.lodging.shown.is_some() && s.lodging.bot.step_t > 1.0 {
                 if let Some(text) = s.lodging.bot.sign.clone()
                     && !s.lodging.bot.signed
@@ -328,9 +386,42 @@ impl Game {
             self.lodging_bot_decorate(s, &name);
             return;
         }
+        // With `--lodge-shots`: the room, edit mode over it, the trophies, then quit.
+        if s.lodging.bot.quit
+            && s.lodging.bot.decorated
+            && s.lodging.bot.shots.is_some()
+            && s.lodging.bot.shot_n < 6
+            && s.lodging.bot.step_t > 1.5
+        {
+            let plan = s.lodging.bot.decorate.clone().unwrap_or_default();
+            s.lodging.bot.step_t = 0.0;
+            match s.lodging.bot.shot_n {
+                0..=2 => {
+                    self.lodging_shot(&format!("room_{plan}"));
+                    self.lodging_open_edit(s);
+                    s.lodging.bot.shot_n = 3;
+                }
+                3 => {
+                    self.lodging_shot(&format!("edit_{plan}"));
+                    self.lodging_close_edit(s, false);
+                    s.player.bind_mut().teleport(V2::new(112.0, 304.0));
+                    s.lodging.bot.shot_n = 4;
+                }
+                4 => {
+                    self.lodging_shot(&format!("trophy_wall_{plan}"));
+                    self.lodging_trophies_window(s);
+                    s.lodging.bot.shot_n = 5;
+                }
+                _ => {
+                    self.lodging_shot(&format!("trophies_{plan}"));
+                    s.lodging.close_window();
+                    s.lodging.bot.shot_n = 6;
+                }
+            }
+            return;
+        }
         if s.lodging.bot.quit && s.lodging.bot.decorated && s.lodging.bot.step_t > 1.5 {
             s.lodging.bot.quit = false;
-            self.lodging_shot("decorated");
             self.save_character_now();
             godot_print!("[lodge] bot done");
             self.base().get_tree().quit();
@@ -387,6 +478,10 @@ impl Game {
     fn lodging_bot_decorate(&mut self, s: &mut Session, name: &str) {
         let cat = catalog();
         let pieces = plan(name);
+        if s.lodging.bot.shots.is_some() {
+            // The room's middle in view for the pictures.
+            s.player.bind_mut().teleport(V2::new(400.0, 304.0));
+        }
         self.character.coins = self.character.coins.max(60_000);
         self.character.trials.seals = self.character.trials.seals.max(400);
         // Clear the room into storage first (the starter set goes back too).

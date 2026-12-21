@@ -362,6 +362,15 @@ but starts no playback (a stream still playing when the engine quits is reported
   `quest_complete`, `skill_level_up` (the skill jingle) and `skill_node_learned` (a tree rank);
   music `exploration_hub` (Lanternrest's own theme; the director picks it for the start zone).
 
+## Lodgings (`tools/artgen/lodgings_art.py`)
+
+`lodgings/furnishings.png` (an atlas of 80 furnishings drawn at their grid size, 8 px cells,
+packed in catalogue order; rectangles in `data/furnishings.json`), `walls.png` (six 32x32
+tileable wall styles in a row), `floors.png` (six 32x16 floor styles), `trophies.png` (16x16
+plaques per trophy kind), `trophy_board.png`; props `lodge_door`, `lodge_cart`, `lodge_ledger`.
+`verify.py` checks the atlas against the catalogue; `python tools/artgen/lodgings_art.py --sheet
+OUT.png` writes a contact sheet.
+
 ## Licensing
 
 Only commit assets we have the rights to ship (generated in-house, or permissive licences such as

@@ -222,6 +222,15 @@ impl RemotePlayer {
         self.layout_plate();
     }
 
+    /// Hides the companion (it naps on its owner's companion bed meanwhile).
+    pub fn set_companion_hidden(&mut self, hidden: bool) {
+        if let Some(c) = &mut self.companion
+            && c.is_visible() == hidden
+        {
+            c.set_visible(!hidden);
+        }
+    }
+
     /// The companion's light, for the lighting pass.
     pub fn companion_light(&self) -> Option<(crate::logic::math::V2, Color)> {
         self.companion.as_ref().and_then(|c| c.bind().light())

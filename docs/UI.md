@@ -91,7 +91,8 @@ off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its
   every menu tab, a skill tree, the dressing room, every station, the world map, a waypoint
   menu, the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
-  quest banner and chat, and the inspect panel on a made-up player beside us; the quest tracker,
+  quest banner and chat, the inspect panel on a made-up player beside us, and the lodging
+screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest tracker,
   quest banners and hint cards step aside while it is open), checks each and saves `DIR/<screen>.png` when there is a display.
   `--ui-tour-pad` uses gamepad prompts; `--ui-tour-scale=N` captures the whole N x window.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts and fails
