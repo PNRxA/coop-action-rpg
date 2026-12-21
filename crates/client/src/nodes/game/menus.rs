@@ -492,6 +492,9 @@ impl Game {
     // -- actions (also used by the self-test) ---------------------------------------------------
 
     pub(super) fn menu_set_tab(&mut self, tab: Tab) {
+        if self.rpg.menu.as_ref().is_some_and(|m| m.tab != tab) {
+            crate::nodes::audio::play(crate::logic::audio::ev::UI_TAB);
+        }
         if let Some(m) = &mut self.rpg.menu {
             m.tab = tab;
             m.sel = None;

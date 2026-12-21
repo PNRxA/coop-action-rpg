@@ -118,6 +118,20 @@ pub mod ev {
     pub const KINDRED_STRIKE: &str = "kindred_strike";
     pub const SHARED_HEARTH: &str = "shared_hearth_loop";
     pub const AMBIENCE_GALE: &str = "ambience_gale";
+    // Polish round: cues that had no sound or borrowed an unrelated one.
+    pub const TRADE_OPEN: &str = "trade_open";
+    pub const TRADE_READY: &str = "trade_ready";
+    pub const EVENT_FAIL: &str = "event_fail";
+    pub const UI_TAB: &str = "ui_tab";
+    pub const UI_LOCKED: &str = "ui_locked";
+    pub const SOUNDING_CLEAR: &str = "sounding_clear";
+    pub const SOUNDING_VOTE: &str = "sounding_vote";
+    // Lantern Trials (`game/trials.rs`).
+    pub const TRIAL_BELL: &str = "trial_bell";
+    pub const TRIAL_PLATE: &str = "trial_plate";
+    pub const TRIAL_LOCK: &str = "trial_lock";
+    pub const TRIAL_TETHER_SNAP: &str = "trial_tether_snap";
+    pub const TRIAL_LANTERN: &str = "trial_lantern";
 }
 
 /// How one event is mixed and limited.
@@ -207,6 +221,9 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::sfx(-11.0, 2, 0.25)
         },
         UI_MOVE => EventMix::ui(-10.0, 0.04),
+        UI_TAB => EventMix::ui(-9.0, 0.05),
+        UI_LOCKED => EventMix::ui(-6.0, 0.15),
+        TRADE_OPEN | TRADE_READY | SOUNDING_VOTE => EventMix::ui(-6.0, 0.2),
         UI_CONFIRM => EventMix::ui(-6.0, 0.05),
         UI_CANCEL => EventMix::ui(-6.0, 0.05),
         JOINED | LEFT => EventMix::ui(-4.0, 0.3),

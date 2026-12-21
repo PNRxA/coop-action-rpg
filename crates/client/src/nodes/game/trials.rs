@@ -751,7 +751,7 @@ impl Game {
                 "{} needs {} seals (you have {})",
                 e.name, e.price, self.character.trials.seals
             ));
-            audio::play(crate::logic::audio::ev::UI_CANCEL);
+            audio::play(crate::logic::audio::ev::UI_LOCKED);
         } else {
             crate::logic::cosmetic_catalog::grant_key(self.account(), &e.key);
             // Seals (character) and the look (account) are saved together at once.
@@ -800,12 +800,14 @@ impl Game {
                 let ok = run.begin();
                 if ok {
                     godot_print!("[trial] bell rung by {name}: countdown");
+                    audio::play_at(crate::logic::audio::ev::TRIAL_BELL, pos);
                 }
                 ok
             }
             _ => match run.lantern_act(who, act, arg, pos, altar) {
                 LanternEvent::Taken(_) => {
                     godot_print!("[trial] lantern taken by {name}");
+                    audio::play_at(crate::logic::audio::ev::TRIAL_LANTERN, pos);
                     true
                 }
                 LanternEvent::Dropped => {
@@ -823,6 +825,7 @@ impl Game {
                 }
                 LanternEvent::Delivered => {
                     godot_print!("[trial] lantern delivered by {name}");
+                    audio::play_at(crate::logic::audio::ev::TRIAL_LANTERN, pos);
                     true
                 }
                 LanternEvent::Refused => false,
@@ -1204,6 +1207,7 @@ impl Game {
                 let t = run.plates_tick(&s.trials.plates, &pressed, tr::plate_latch(players), dt);
                 for lock in &t.opened {
                     godot_print!("[trial] lock {lock} opened ({players} player(s))");
+                    audio::play(crate::logic::audio::ev::TRIAL_LOCK);
                 }
                 if t.missed > 0 {
                     godot_print!("[trial] a plate's hold ran out (misses {})", run.misses);
@@ -1253,6 +1257,7 @@ impl Game {
                 }
                 for g in &t.cleared {
                     godot_print!("[trial] tether {g} felled (wave {wave})");
+                    audio::play(crate::logic::audio::ev::TRIAL_TETHER_SNAP);
                 }
                 changed |= t.changed;
             }
@@ -1300,7 +1305,7 @@ impl Game {
             && p.set_trial_gates(mask)
         {
             godot_print!("[trial] gates open {mask:#x}");
-            audio::play(crate::logic::audio::ev::WAYPOINT);
+            audio::play(crate::logic::audio::ev::TRIAL_LOCK);
         }
         s.trials.gates = mask;
         // Where the bearer is, if anyone carries it.

@@ -1355,7 +1355,7 @@ impl Game {
         audio::play(if progress.done {
             crate::logic::audio::ev::EVENT_FANFARE
         } else {
-            "quest_complete"
+            crate::logic::audio::ev::EVENT_FAIL
         });
         self.sync_character(s);
         self.save_character();

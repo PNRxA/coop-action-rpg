@@ -305,7 +305,14 @@ music `exploration_gale` (the Galewell) and `boss_soughmother` (third boss), the
 `hazard_gust` / `hazard_gust_warning`), `sounding_descend`, and enemies `shrike_rake` /
 `shrike_cry`, `reelhook_throw` / `reelhook_snap`, `warden_shove` / `warden_block`, `piper_tune` /
 `piper_hush`, `mote_pop`, `sough_roar` / `_swoop` / `_lances` / `_inhale` / `_squall` /
-`_death`. The director picks music and ambience by the zone's
+`_death`. Polish round (about 110 credits; measured with `measure.py`, not auditioned): act 4
+deaths `shrike_death`, `reelhook_death`, `warden_death`, `piper_death` (they used the
+Shellgrub's), `mote_dart` (was the Sparkmite's dart), `sough_summon` / `sough_shards` (the summon
+and the falling roof had borrowed the roar and the lances); co-op `trade_open` (was the dialogue
+sound), `trade_ready`, `event_fail` (a lost world event played the quest jingle); UI `ui_tab`
+(tab switch), `ui_locked` (not enough seals); the Sounding `sounding_clear` (was the waypoint
+chime), `sounding_vote`; Lantern Trials `trial_bell`, `trial_lantern`, `trial_lock` (locks and
+gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean press event). The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
 groups files by their `event` name, so variants (`_01/_02/_03`) are picked at random (never the
