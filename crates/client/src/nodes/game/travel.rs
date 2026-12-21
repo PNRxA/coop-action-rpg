@@ -199,6 +199,8 @@ pub(super) struct ZoneFlow {
     pub awaiting_welcome: bool,
     /// Shared prop ids already announced/applied in this zone (no echo loops).
     shared: HashSet<String>,
+    /// Wind already logged in this zone visit (bit 0 gust, bit 1 updraft).
+    wind_logged: u8,
     route: Option<RouteBot>,
     tour: Option<Tour>,
     was_alive: bool,
@@ -400,6 +402,7 @@ impl ZoneFlow {
             party: BTreeMap::new(),
             awaiting_welcome: false,
             shared: HashSet::new(),
+            wind_logged: 0,
             route: args.route.map(|exits| RouteBot {
                 exits,
                 ..Default::default()
@@ -606,6 +609,7 @@ impl Game {
         }
         s.rpg.clear_pickups();
         s.zone.shared.clear();
+        s.zone.wind_logged = 0;
         // Ledger, kill numbers, scaling, revive state belong to the zone we left.
         self.combat_zone_reset(s);
 
@@ -1622,6 +1626,15 @@ impl Game {
         air.add(self.enc_boss_air(s, feet));
         // Galeglass Lens and the like: the wind moves you less.
         air.push *= (100 - s.kit.relics.wind_ward_pct.clamp(0, 80)) as f32 / 100.0;
+        // Logged once per zone visit and kind (smoke tests watch for it).
+        if air.push != 0.0 && s.zone.wind_logged & 1 == 0 {
+            s.zone.wind_logged |= 1;
+            godot_print!("[wind] gust push {:.0} in {}", air.push, s.zone.zone_id);
+        }
+        if air.lift > 0.0 && s.zone.wind_logged & 2 == 0 {
+            s.zone.wind_logged |= 2;
+            godot_print!("[wind] updraft lift in {}", s.zone.zone_id);
+        }
         s.player.bind_mut().set_air(air);
         for ev in events {
             self.on_prop_event(s, ev);
