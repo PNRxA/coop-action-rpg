@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Headless end-to-end smoke test:
-#   1. solo session with a scripted bot (extension loads, classes register, game loop runs)
-#   2. RPG layer self-test: loot pickup, level-up, every menu screen, equip/unequip/use/drop/
-#      destroy/sort, wardrobe, chest, death penalty, save+reload, character select
-#   3. relay server + two bot clients in one world (drop-in, state relay, leave, authority
-#      migration, shared XP, live equipment changes, menus never pause co-op)
-#   4. shared combat: two fighting bots on the same enemies — both logs must agree on every
-#      hit (HP) and kill; one bot is dropped to 0 HP so the downed/revive flow runs
-#   5. authority leaves mid-fight with three fighting bots: the new authority replays un-acked
-#      hits, kill numbers stay unique and gap-free on every client
+#   1. solo fight bot in a tiled zone (extension loads, audio self-test, combat + kills)
+#   2. character creator; RPG layer self-test
+#   3. zone travel (route bot walks hub -> rootwound -> hub)
+#   4. two clients in one world: drop-in, state relay, in-place zone changes (SetZone), party
+#      roster, travel to ally, authority migration, shared XP, live equipment changes
+#   5. shared combat in a non-hub zone: two fighting bots agree on every hit (HP) and kill; one
+#      is dropped to 0 HP and revived by the other
+#   6. three bots fighting; the authority quits mid-fight: replay, unique gap-free kill numbers
+#   7. three bots fighting; the authority walks into another zone mid-fight: the zone's
+#      authority hands over inside the world, kills stay consistent
+#   8. shared gate: one client pulls the lever, the other's gate opens, a late joiner gets the
+#      zone's prop state in its ZoneWelcome
 #
 # Usage: GODOT=/path/to/godot ./scripts/smoke.sh
 set -euo pipefail
@@ -27,16 +30,16 @@ echo "== import"
 
 fail() { echo "FAIL: $*"; echo "logs in $LOGS"; exit 1; }
 no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
-
-# Kill lines "[combat] kill e=E n=N by=#P max=M auth=#A" → "E N" pairs; fails on duplicates
-# or gaps in any entity's kill numbering (lost/duplicated kills).
+# Kill lines "[combat] kill e=E n=N by=#P max=M auth=#A" -> fails on duplicated or skipped kill
+# numbers for any entity (lost/duplicated kills).
 kills_consistent() {
   grep -o "\[combat\] kill e=[0-9]* n=[0-9]*" "$1" | sed 's/.*e=\([0-9]*\) n=\([0-9]*\)/\1 \2/' |
     awk '{ if (($1 in last) && $2 != last[$1] + 1) { print "kill numbering broken: e=" $1 " " last[$1] " -> " $2; bad=1 } last[$1]=$2 } END { exit bad }'
 }
+wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
 
 echo "== solo"
-"$GODOT" --headless --path godot --quit-after 1500 -- --solo --bot --fight --profile=smoke-solo >"$LOGS/solo.log" 2>&1
+"$GODOT" --headless --path godot --quit-after 1800 -- --solo --bot --fight --zone=rootwound --profile=smoke-solo >"$LOGS/solo.log" 2>&1
 grep -q "Session started (solo)" "$LOGS/solo.log" || fail "solo session did not start"
 grep -q "\[audio\] self-test ok" "$LOGS/solo.log" || fail "audio self-test (events/streams/buses)"
 grep -q "\[combat\] kill e=" "$LOGS/solo.log" || fail "solo fight bot killed nothing"
@@ -48,19 +51,25 @@ echo "== creator"
 grep -q "creator self-test ok" "$LOGS/creator.log" || fail "creator self-test"
 
 echo "== rpg"
-"$GODOT" --headless --path godot --quit-after 20000 -- --solo --rpg-selftest --profile=smoke-rpg >"$LOGS/rpg.log" 2>&1
+"$GODOT" --headless --path godot --quit-after 20000 -- --solo --rpg-selftest --zone=hub --profile=smoke-rpg >"$LOGS/rpg.log" 2>&1
 grep -q "rpg self-test ok" "$LOGS/rpg.log" || fail "rpg self-test"
 no_errors "$LOGS/rpg.log" || fail "errors in rpg run"
+
+echo "== zones"
+"$GODOT" --headless --path godot --quit-after 4000 -- --solo --bot --zone=hub --route=2,1 --profile=smoke-zones >"$LOGS/zones.log" 2>&1
+grep -q "entered rootwound from hub" "$LOGS/zones.log" || fail "bot did not walk into rootwound"
+grep -q "entered hub from rootwound" "$LOGS/zones.log" || fail "bot did not walk back to the hub"
+no_errors "$LOGS/zones.log" || fail "errors in zones run"
 
 echo "== multiplayer"
 ./target/debug/coop-server --bind 127.0.0.1 --port "$PORT" >"$LOGS/server.log" 2>&1 &
 SERVER_PID=$!
 sleep 1
 URL="ws://127.0.0.1:$PORT"
-"$GODOT" --headless --path godot --quit-after 900 -- --connect="$URL" --world=smoke --name=Alpha --bot --rpg-selftest --profile=smoke-a >"$LOGS/a.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 2600 -- --connect="$URL" --world=smoke --name=Alpha --bot --rpg-selftest --zone=hub --route=2 --profile=smoke-a >"$LOGS/a.log" 2>&1 &
 A=$!
 sleep 2
-"$GODOT" --headless --path godot --quit-after 1800 -- --connect="$URL" --world=smoke --name=Bravo --bot --profile=smoke-b >"$LOGS/b.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 3800 -- --connect="$URL" --world=smoke --name=Bravo --bot --zone=hub --route= --travel-to-ally --profile=smoke-b >"$LOGS/b.log" 2>&1 &
 B=$!
 wait "$A" "$B"
 
@@ -72,17 +81,22 @@ grep -q "authority -> #" "$LOGS/b.log" || fail "authority did not migrate to Bra
 grep -q "online self-test ok" "$LOGS/a.log" || fail "Alpha's online RPG self-test"
 grep -q "appearance changed: Alpha" "$LOGS/b.log" || fail "Bravo did not see Alpha's new gear"
 grep -q "XP from a kill" "$LOGS/b.log" || fail "kill XP was not shared with Bravo"
+grep -q "in=rootwound world='smoke' remotes=\[Bravo" "$LOGS/a.log" || fail "Alpha did not see Bravo in rootwound"
+grep -q "in=rootwound world='smoke' remotes=\[Alpha" "$LOGS/b.log" || fail "Bravo did not see Alpha in rootwound"
+grep -q "player left the zone: Alpha#[0-9]* -> Rootwound" "$LOGS/b.log" || fail "Bravo did not see Alpha change zone in place"
+[ "$(grep -c "connecting to" "$LOGS/a.log")" -eq 1 ] || fail "zone changes must not reconnect"
+grep -q "\[party\] Alpha is in rootwound" "$LOGS/b.log" || fail "party presence: Bravo never learned Alpha's zone"
+grep -q "bot picks shrine option 'Travel to Alpha (Rootwound Terrace)'" "$LOGS/b.log" || fail "travel to ally"
 no_errors "$LOGS/a.log" && no_errors "$LOGS/b.log" || fail "errors in client logs"
 
-echo "== shared combat"
-"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=fight --name=Alpha --bot --fight --profile=fight-a >"$LOGS/fa.log" 2>&1 &
+echo "== shared combat (rootwound)"
+"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --profile=fight-a >"$LOGS/fa.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=fight --name=Bravo --bot --fight --down-after=14 --profile=fight-b >"$LOGS/fb.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --down-after=14 --profile=fight-b >"$LOGS/fb.log" 2>&1 &
 B=$!
 wait "$A" "$B"
-AID=$(grep -o "welcome: id=[0-9]*" "$LOGS/fa.log" | head -1 | cut -d= -f2)
-BID=$(grep -o "welcome: id=[0-9]*" "$LOGS/fb.log" | head -1 | cut -d= -f2)
+AID=$(wid "$LOGS/fa.log"); BID=$(wid "$LOGS/fb.log")
 grep -q "authority scaled enemies for 2 players" "$LOGS/fb.log" || fail "Bravo never got the 2-player enemy scaling"
 # While both were present (max HP scaled for 2 players = 38), every hit/kill the authority
 # resolved must appear identically in Bravo's log, and vice versa.
@@ -103,16 +117,17 @@ grep -q "revived by #$AID" "$LOGS/fb.log" || fail "Alpha never revived Bravo"
 kills_consistent "$LOGS/fa.log" && kills_consistent "$LOGS/fb.log" || fail "kill numbering"
 no_errors "$LOGS/fa.log" && no_errors "$LOGS/fb.log" || fail "errors in combat logs"
 
-echo "== authority leaves mid-fight"
-"$GODOT" --headless --path godot --quit-after 2500 -- --connect="$URL" --world=mig --name=Alpha --bot --fight --profile=mig-a >"$LOGS/ma.log" 2>&1 &
+echo "== authority quits mid-fight"
+"$GODOT" --headless --path godot --quit-after 2500 -- --connect="$URL" --world=mig --zone=rootwound --name=Alpha --bot --fight --profile=mig-a >"$LOGS/ma.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=mig --name=Bravo --bot --fight --profile=mig-b >"$LOGS/mb.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Bravo --bot --fight --profile=mig-b >"$LOGS/mb.log" 2>&1 &
 B=$!
-"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=mig --name=Charlie --bot --fight --profile=mig-c >"$LOGS/mc.log" 2>&1 &
+sleep 1  # Bravo must be older than Charlie (it inherits the zone)
+"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Charlie --bot --fight --profile=mig-c >"$LOGS/mc.log" 2>&1 &
 C=$!
 wait "$A" "$B" "$C"
-BID=$(grep -o "welcome: id=[0-9]*" "$LOGS/mb.log" | head -1 | cut -d= -f2)
+BID=$(wid "$LOGS/mb.log")
 grep -q "authority scaled enemies for 3 players" "$LOGS/mc.log" || fail "no 3-player scaling"
 grep -q "took over authority: replaying" "$LOGS/mb.log" || fail "Bravo did not take over"
 grep -q "authority scaled enemies for 2 players" "$LOGS/mc.log" || fail "no re-scaling after the authority left"
@@ -124,5 +139,50 @@ for l in ma mb mc; do
   kills_consistent "$LOGS/$l.log" || fail "kill numbering in $l"
   no_errors "$LOGS/$l.log" || fail "errors in $l"
 done
+
+echo "== authority changes zone mid-fight"
+"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Alpha --bot --fight --zone-hop-after=12 --profile=hop-a >"$LOGS/ha.log" 2>&1 &
+A=$!
+sleep 1
+"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Bravo --bot --fight --profile=hop-b >"$LOGS/hb.log" 2>&1 &
+B=$!
+sleep 1  # Bravo must be older than Charlie (it inherits the zone)
+"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Charlie --bot --fight --profile=hop-c >"$LOGS/hc.log" 2>&1 &
+C=$!
+wait "$A" "$B" "$C"
+AID=$(wid "$LOGS/ha.log"); BID=$(wid "$LOGS/hb.log")
+grep -q "test hook: leaving rootwound for hub mid-fight" "$LOGS/ha.log" || fail "Alpha never left mid-fight"
+grep -q "entered hub from rootwound" "$LOGS/ha.log" || fail "Alpha did not arrive in the hub"
+grep -q "zone welcome: zone=hub authority=$AID" "$LOGS/ha.log" || fail "Alpha should simulate the empty hub"
+grep -q "player left the zone: Alpha#$AID -> " "$LOGS/hb.log" || fail "Bravo did not see Alpha change zone"
+grep -q "took over authority: replaying" "$LOGS/hb.log" || fail "Bravo did not take over the zone"
+grep -q "\[combat\] kill e=.*auth=#$BID" "$LOGS/hc.log" || fail "no kill under the zone's new authority"
+grep -q "authority scaled enemies for 2 players" "$LOGS/hc.log" || fail "no re-scaling after the authority moved on"
+grep -q "\[party\] Alpha is in hub" "$LOGS/hc.log" || fail "party roster did not follow Alpha"
+grep -o "\[combat\] kill e=.*auth=#$BID" "$LOGS/hb.log" | sort -u >"$LOGS/hb.kills"
+grep -o "\[combat\] kill e=.*auth=#$BID" "$LOGS/hc.log" | sort -u >"$LOGS/hc.kills"
+[ -z "$(comm -13 "$LOGS/hb.kills" "$LOGS/hc.kills")" ] || fail "Charlie saw kills the zone's authority never made"
+for l in ha hb hc; do
+  kills_consistent "$LOGS/$l.log" || fail "kill numbering in $l"
+  no_errors "$LOGS/$l.log" || fail "errors in $l"
+done
+
+echo "== shared gate (mossgate_walk)"
+"$GODOT" --headless --path godot --quit-after 3000 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Alpha --bot --route= --pull-levers-after=5 --profile=gate-a >"$LOGS/ga.log" 2>&1 &
+A=$!
+sleep 1
+"$GODOT" --headless --path godot --quit-after 3000 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Bravo --bot --route= --profile=gate-b >"$LOGS/gb.log" 2>&1 &
+B=$!
+sleep 9
+"$GODOT" --headless --path godot --quit-after 800 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Charlie --bot --route= --profile=gate-c >"$LOGS/gc.log" 2>&1 &
+C=$!
+wait "$A" "$B" "$C"
+grep -qE "test hook: pulled mossgate_walk/lever|lever pulled: mossgate_walk/lever" "$LOGS/ga.log" || fail "Alpha did not pull the lever"
+grep -q "gate opened: mossgate_walk/gate" "$LOGS/ga.log" || fail "Alpha's gate did not open"
+grep -q "shared prop mossgate_walk/lever.* opened by the party" "$LOGS/gb.log" || fail "Bravo never got the lever"
+grep -q "gate opened: mossgate_walk/gate" "$LOGS/gb.log" || fail "Bravo's gate did not open"
+grep -q "zone welcome: zone=mossgate_walk .* props=[1-9]" "$LOGS/gc.log" || fail "late joiner got no prop state"
+grep -q "gate opened: mossgate_walk/gate" "$LOGS/gc.log" || fail "late joiner's gate is closed"
+for l in ga gb gc; do no_errors "$LOGS/$l.log" || fail "errors in $l"; done
 
 echo "OK (logs in $LOGS)"

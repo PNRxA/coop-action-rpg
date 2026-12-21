@@ -1,4 +1,10 @@
-//! World membership, snapshots, routing and authority migration.
+//! World membership, zones, snapshots, routing and authority migration.
+//!
+//! A **world** (keyed by join code) is split into **zones**. Every member is in exactly one zone
+//! (`""` until its first `SetZone`). Zone-scoped traffic — player/entity snapshots, gameplay
+//! events, joins/leaves, enemy authority, shared prop state — only flows inside a zone; the
+//! party roster (who is in which zone) goes to the whole world. Each zone has its own enemy
+//! authority (the first player to enter it; on leave, the oldest remaining player in the zone).
 //!
 //! A single mutex guards all worlds. Critical sections only touch in-memory maps and push
 //! pre-encoded frames into outboxes (no I/O, no awaits), so this is fine for a relay. If it ever
@@ -8,33 +14,133 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
-use coop_protocol::{Appearance, ClientMsg, EntityState, PlayerId, PlayerInfo, ServerMsg, Welcome};
+use coop_protocol::{
+    Appearance, ClientMsg, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo, ServerMsg,
+    Welcome, ZoneWelcome, normalize_zone,
+};
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::info;
 
 use crate::outbox::Outbox;
 
+/// Max shared prop states remembered per zone (ids are short level-defined strings).
+const MAX_PROPS_PER_ZONE: usize = 1024;
+const MAX_PROP_ID_LEN: usize = 64;
+
 struct Member {
     info: PlayerInfo,
     outbox: Arc<Outbox>,
+    zone: String,
+}
+
+#[derive(Default)]
+struct Zone {
+    authority: Option<PlayerId>,
+    /// Last entity snapshot from the zone's authority (handed to newcomers / a new authority).
+    entities: Vec<EntityState>,
+    /// Shared prop states (`GameEvent::PropChanged`); kept for the world's lifetime.
+    props: BTreeMap<String, u8>,
 }
 
 #[derive(Default)]
 struct World {
     /// Ordered by id, i.e. by join order (ids are monotonically increasing).
     members: BTreeMap<PlayerId, Member>,
-    authority: Option<PlayerId>,
-    /// Last entity snapshot from the authority, handed to newcomers and to a new authority.
-    entities: Vec<EntityState>,
+    zones: HashMap<String, Zone>,
 }
 
 impl World {
-    fn broadcast_reliable(&self, except: Option<PlayerId>, bytes: &Bytes) {
-        for (id, m) in &self.members {
+    fn in_zone<'a>(&'a self, zone: &'a str) -> impl Iterator<Item = (&'a PlayerId, &'a Member)> {
+        self.members.iter().filter(move |(_, m)| m.zone == zone)
+    }
+
+    fn broadcast_zone(&self, zone: &str, except: Option<PlayerId>, bytes: &Bytes) {
+        for (id, m) in self.in_zone(zone) {
             if Some(*id) != except {
                 m.outbox.push_reliable(bytes.clone());
             }
         }
+    }
+
+    fn broadcast_all(&self, bytes: &Bytes) {
+        for m in self.members.values() {
+            m.outbox.push_reliable(bytes.clone());
+        }
+    }
+
+    /// Sends the party roster (everyone's zone) to the whole world.
+    fn send_party(&self) {
+        let members = self
+            .members
+            .values()
+            .map(|m| PartyMember {
+                id: m.info.id,
+                name: m.info.name.clone(),
+                zone: m.zone.clone(),
+            })
+            .collect();
+        if let Some(b) = frame(&ServerMsg::Party { members }) {
+            self.broadcast_all(&b);
+        }
+    }
+
+    /// `id` (already removed from the zone's member set, or moved elsewhere) left `zone`: tell
+    /// the zone, purge its pending snapshots, and migrate the zone's authority if it was `id`.
+    fn left_zone(&mut self, world_code: &str, zone: &str, id: PlayerId) {
+        for (_, m) in self.in_zone(zone) {
+            m.outbox.forget_player(id);
+        }
+        if let Some(b) = frame(&ServerMsg::PlayerLeft { id }) {
+            self.broadcast_zone(zone, None, &b);
+        }
+        let next = self.in_zone(zone).map(|(id, _)| *id).next();
+        let Some(z) = self.zones.get_mut(zone) else {
+            return;
+        };
+        match next {
+            None => {
+                // Nobody left to simulate it: enemies reset next time, prop state stays.
+                z.authority = None;
+                z.entities.clear();
+            }
+            Some(next) if z.authority == Some(id) || z.authority.is_none() => {
+                z.authority = Some(next);
+                info!(
+                    world = world_code,
+                    zone,
+                    authority = next.0,
+                    "zone authority migrated"
+                );
+                if let Some(b) = frame(&ServerMsg::AuthorityChanged { authority: next }) {
+                    self.broadcast_zone(zone, None, &b);
+                }
+            }
+            Some(_) => {}
+        }
+    }
+
+    /// Puts `id` into `zone` (it must already be a member with `zone` set) and returns the
+    /// zone's authority. Announces it to the zone's other members.
+    fn entered_zone(&mut self, zone: &str, id: PlayerId) -> PlayerId {
+        let authority = *self
+            .zones
+            .entry(zone.to_owned())
+            .or_default()
+            .authority
+            .get_or_insert(id);
+        if let Some(m) = self.members.get(&id)
+            && let Some(b) = frame(&ServerMsg::PlayerJoined(m.info.clone()))
+        {
+            self.broadcast_zone(zone, Some(id), &b);
+        }
+        authority
+    }
+
+    fn others_in_zone(&self, zone: &str, me: PlayerId) -> Vec<PlayerInfo> {
+        self.in_zone(zone)
+            .filter(|(id, _)| **id != me)
+            .map(|(_, m)| m.info.clone())
+            .collect()
     }
 }
 
@@ -63,8 +169,8 @@ impl Hub {
         f(&mut guard)
     }
 
-    /// Adds a player to `world` (creating it), queues the `Welcome` snapshot on their outbox and
-    /// announces them to everyone else. The first player in a world becomes its authority.
+    /// Adds a player to `world` (creating it) in the default zone `""`, queues the `Welcome`
+    /// snapshot of that zone on their outbox, announces them, and sends the party roster.
     pub(crate) fn join(
         &self,
         world_code: &str,
@@ -75,35 +181,78 @@ impl Hub {
         let id = PlayerId(self.next_id.fetch_add(1, Ordering::Relaxed));
         self.with_worlds(|worlds| {
             let world = worlds.entry(world_code.to_owned()).or_default();
-            let authority = *world.authority.get_or_insert(id);
-            let welcome = ServerMsg::Welcome(Welcome {
-                your_id: id,
-                world: world_code.to_owned(),
-                authority,
-                players: world.members.values().map(|m| m.info.clone()).collect(),
-                entities: world.entities.clone(),
-            });
-            if let Some(b) = frame(&welcome) {
-                outbox.push_reliable(b);
-            }
             let info = PlayerInfo {
                 id,
                 name,
                 appearance,
                 state: None,
             };
-            if let Some(b) = frame(&ServerMsg::PlayerJoined(info.clone())) {
-                world.broadcast_reliable(None, &b);
+            let players = world.others_in_zone("", id);
+            world.members.insert(
+                id,
+                Member {
+                    info,
+                    outbox: outbox.clone(),
+                    zone: String::new(),
+                },
+            );
+            let authority = *world
+                .zones
+                .entry(String::new())
+                .or_default()
+                .authority
+                .get_or_insert(id);
+            let welcome = ServerMsg::Welcome(Welcome {
+                your_id: id,
+                world: world_code.to_owned(),
+                authority,
+                players,
+                entities: world.zones[""].entities.clone(),
+            });
+            if let Some(b) = frame(&welcome) {
+                outbox.push_reliable(b);
             }
-            world.members.insert(id, Member { info, outbox });
+            world.entered_zone("", id);
+            world.send_party();
         });
         id
+    }
+
+    /// Moves `id` to `zone` within its world (in place, same connection).
+    fn set_zone(world: &mut World, world_code: &str, id: PlayerId, zone: &str) {
+        let Some(m) = world.members.get_mut(&id) else {
+            return;
+        };
+        let old = std::mem::replace(&mut m.zone, zone.to_owned());
+        // A position from the old zone means nothing in the new one.
+        m.info.state = None;
+        let outbox = m.outbox.clone();
+        // Party first: when the old zone hears `PlayerLeft`, the roster already says where they
+        // went (so clients can tell "moved on" from "left the world").
+        world.send_party();
+        world.left_zone(world_code, &old, id);
+        let authority = world.entered_zone(zone, id);
+        let z = &world.zones[zone];
+        let welcome = ServerMsg::ZoneWelcome(ZoneWelcome {
+            zone: zone.to_owned(),
+            authority,
+            players: world.others_in_zone(zone, id),
+            entities: z.entities.clone(),
+            props: z.props.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+        });
+        if let Some(b) = frame(&welcome) {
+            outbox.reset_states_then_push(b);
+        }
+        info!(world = world_code, player = id.0, from = %old, to = zone, "zone change");
     }
 
     /// Routes one message from `from`.
     pub(crate) fn handle(&self, world_code: &str, from: PlayerId, msg: ClientMsg) {
         self.with_worlds(|worlds| {
             let Some(world) = worlds.get_mut(world_code) else {
+                return;
+            };
+            let Some(zone) = world.members.get(&from).map(|m| m.zone.clone()) else {
                 return;
             };
             match msg {
@@ -114,31 +263,53 @@ impl Hub {
                     let Some(b) = frame(&ServerMsg::PlayerState { id: from, state }) else {
                         return;
                     };
-                    for (id, m) in &world.members {
+                    for (id, m) in world.in_zone(&zone) {
                         if *id != from {
                             m.outbox.set_player_state(from, b.clone());
                         }
                     }
                 }
                 ClientMsg::EntityStates(states) => {
-                    // Routing, not validation: only the current authority's view is relayed, so a
+                    // Routing, not validation: only the zone authority's view is relayed, so a
                     // client that just lost authority cannot fight the new one.
-                    if world.authority != Some(from) {
+                    let Some(z) = world.zones.get_mut(&zone) else {
+                        return;
+                    };
+                    if z.authority != Some(from) {
                         return;
                     }
-                    world.entities = states.clone();
+                    z.entities = states.clone();
                     let Some(b) = frame(&ServerMsg::EntityStates { from, states }) else {
                         return;
                     };
-                    for (id, m) in &world.members {
+                    for (id, m) in world.in_zone(&zone) {
                         if *id != from {
                             m.outbox.set_entity_states(b.clone());
                         }
                     }
                 }
                 ClientMsg::Event(event) => {
+                    if let GameEvent::PropChanged { id, state } = &event {
+                        // Remembered for newcomers (bounded; ids are level-defined).
+                        let z = world.zones.entry(zone.clone()).or_default();
+                        if id.len() <= MAX_PROP_ID_LEN
+                            && (z.props.len() < MAX_PROPS_PER_ZONE || z.props.contains_key(id))
+                        {
+                            z.props.insert(id.clone(), *state);
+                        }
+                    }
+                    // Chat is party-wide; everything else stays in the zone.
+                    let world_wide = matches!(event, GameEvent::Chat { .. });
                     if let Some(b) = frame(&ServerMsg::Event { from, event }) {
-                        world.broadcast_reliable(Some(from), &b);
+                        if world_wide {
+                            for (id, m) in &world.members {
+                                if *id != from {
+                                    m.outbox.push_reliable(b.clone());
+                                }
+                            }
+                        } else {
+                            world.broadcast_zone(&zone, Some(from), &b);
+                        }
                     }
                 }
                 ClientMsg::SetAppearance(mut appearance) => {
@@ -150,43 +321,34 @@ impl Hub {
                         id: from,
                         appearance,
                     }) {
-                        world.broadcast_reliable(Some(from), &b);
+                        world.broadcast_zone(&zone, Some(from), &b);
                     }
+                }
+                ClientMsg::SetZone { zone: to } => {
+                    let to = normalize_zone(&to);
+                    Self::set_zone(world, world_code, from, &to);
                 }
                 ClientMsg::Hello { .. } | ClientMsg::Leave => {}
             }
         });
     }
 
-    /// Removes a player, tells the others, and migrates authority if needed.
+    /// Removes a player, tells their zone and the world, and migrates the zone's authority.
     pub(crate) fn leave(&self, world_code: &str, id: PlayerId) {
         self.with_worlds(|worlds| {
             let Some(world) = worlds.get_mut(world_code) else {
                 return;
             };
-            if world.members.remove(&id).is_none() {
+            let Some(m) = world.members.remove(&id) else {
                 return;
-            }
-            for m in world.members.values() {
-                m.outbox.forget_player(id);
-            }
-            if let Some(b) = frame(&ServerMsg::PlayerLeft { id }) {
-                world.broadcast_reliable(None, &b);
-            }
+            };
             if world.members.is_empty() {
                 worlds.remove(world_code);
                 info!(world = world_code, "world empty; removed");
                 return;
             }
-            if world.authority == Some(id) {
-                // Oldest remaining member takes over.
-                let next = *world.members.keys().next().expect("non-empty");
-                world.authority = Some(next);
-                info!(world = world_code, authority = next.0, "authority migrated");
-                if let Some(b) = frame(&ServerMsg::AuthorityChanged { authority: next }) {
-                    world.broadcast_reliable(None, &b);
-                }
-            }
+            world.send_party();
+            world.left_zone(world_code, &m.zone, id);
         });
     }
 

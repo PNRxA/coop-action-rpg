@@ -1,0 +1,539 @@
+//! Zone props: checkpoint shrines, chests, gates + levers, breakables, spikes, moving platforms,
+//! signposts and the merchant. Visuals come from `props.json` sheets.
+//!
+//! Prop state is **local to each player** for now (a chest I open stays closed for my friends,
+//! a gate I open is open only for me). The ids are stable (`<zone>/<kind><n>`), so replicating
+//! it later only needs a reliable "prop changed" event carrying the id; see `docs/LEVELS.md`.
+
+use std::collections::HashSet;
+
+use godot::classes::{
+    AnimatableBody2D, CollisionShape2D, Node, Node2D, PhysicsBody2D, RectangleShape2D, StaticBody2D,
+};
+use godot::prelude::*;
+
+use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
+use super::zone_view::z;
+use super::{gv, layers};
+use crate::logic::math::{Rect, V2};
+use crate::logic::zone::{GateTrigger, ObjKind, TILE, ZoneDef, ZoneObject};
+
+const SPIKE_DAMAGE: i32 = 3;
+/// How close (px, horizontally) the player must be to interact with a prop.
+const REACH: f32 = 14.0;
+
+/// What the props did this tick; the game reacts (heal, loot, travel menus, signals...).
+#[derive(Debug, Clone, PartialEq)]
+pub enum PropEvent {
+    /// A shrine was touched for the first time this session: new checkpoint.
+    ShrineActivated {
+        id: String,
+        pos: V2,
+    },
+    /// Interact pressed at a shrine (rest + travel menu).
+    ShrineUsed {
+        id: String,
+        pos: V2,
+    },
+    ChestOpened {
+        id: String,
+        pos: V2,
+    },
+    MerchantTalk {
+        pos: V2,
+    },
+    ReadSign(String),
+    GateOpened {
+        id: String,
+    },
+    LeverPulled {
+        id: String,
+    },
+    Broken {
+        id: String,
+        pos: V2,
+    },
+    /// Spikes hit the player.
+    Hazard {
+        damage: i32,
+        from_x: f32,
+    },
+}
+
+/// Per-tick inputs from the game.
+pub struct PropCtx<'a> {
+    pub dt: f32,
+    /// Shared clock (unix seconds) so moving platforms line up between players.
+    pub clock: f64,
+    pub player_box: Rect,
+    pub player_feet: V2,
+    pub player_alive: bool,
+    /// Active melee hitbox this tick, if any.
+    pub attack: Option<Rect>,
+    /// Interact (up) pressed this tick.
+    pub interact: bool,
+    /// Scripted bots open chests just by standing next to them.
+    pub auto_open: bool,
+    /// Zone has enemies and all of them are currently down.
+    pub enemies_cleared: bool,
+    /// Ids of props this player already used (chests, levers, gates, shrines).
+    pub used: &'a mut HashSet<String>,
+}
+
+enum Kind {
+    Shrine,
+    Chest,
+    Gate {
+        trigger: GateTrigger,
+        shape: Gd<CollisionShape2D>,
+    },
+    Lever {
+        ch: char,
+    },
+    Breakable {
+        anim: &'static str,
+    },
+    Spikes {
+        hitbox: Rect,
+    },
+    Platform {
+        body: Gd<AnimatableBody2D>,
+        start: V2,
+        delta: V2,
+        period: f64,
+    },
+    Sign(String),
+    Merchant,
+}
+
+struct Prop {
+    id: String,
+    pos: V2,
+    kind: Kind,
+    sprite: Option<SheetSprite>,
+    node: Gd<Node2D>,
+    /// Opened / pulled / broken / activated.
+    done: bool,
+}
+
+pub struct ZoneProps {
+    props: Vec<Prop>,
+    /// Lever chars pulled by someone else (shared state); their gates open next tick.
+    pending_pulls: Vec<char>,
+}
+
+fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
+    Some(match kind {
+        ObjKind::Shrine => ("checkpoint_shrine", "inactive"),
+        ObjKind::Chest { .. } => ("chest", "closed"),
+        ObjKind::Gate(_) => ("gate", "closed"),
+        ObjKind::Lever => ("lever", "off"),
+        ObjKind::Pot => ("breakables", "pot"),
+        ObjKind::Crate => ("breakables", "crate"),
+        ObjKind::Spikes { .. } => ("spikes", "static"),
+        ObjKind::Platform { .. } => ("moving_platform", "idle"),
+        ObjKind::Sign(_) => ("signpost", "idle"),
+        ObjKind::Merchant => ("merchant", "idle"),
+        _ => return None,
+    })
+}
+
+fn rect_shape(r: [f32; 4], anchor: [f32; 2]) -> Gd<CollisionShape2D> {
+    // Manifest rects are in cell pixels; convert to node-local (anchor at origin).
+    let local = Rect::new(r[0] - anchor[0], r[1] - anchor[1], r[2], r[3]);
+    let mut shape = RectangleShape2D::new_gd();
+    shape.set_size(Vector2::new(r[2], r[3]));
+    let mut col = CollisionShape2D::new_alloc();
+    col.set_shape(&shape);
+    col.set_position(gv(local.center()));
+    col
+}
+
+fn setup_body<T: Inherits<PhysicsBody2D> + Inherits<Node>>(body: &Gd<T>) {
+    let mut b = body.clone().upcast::<PhysicsBody2D>();
+    b.set_collision_layer(layers::WORLD);
+    b.set_collision_mask(0);
+}
+
+impl ZoneProps {
+    pub fn new(zone: &ZoneDef, parent: &mut Gd<Node2D>, used: &HashSet<String>) -> Self {
+        let mut props: Vec<Prop> = zone
+            .objects
+            .iter()
+            .filter_map(|o| Self::make(o, parent, used))
+            .collect();
+        // Things used earlier this session start in their end state.
+        for p in &mut props {
+            if p.done {
+                Self::show_done(p);
+            }
+        }
+        Self {
+            props,
+            pending_pulls: Vec::new(),
+        }
+    }
+
+    /// Applies shared state from another player (`GameEvent::PropChanged`): a lever pulled or a
+    /// gate opened in this zone. Returns true if it changed anything. Chests are never shared.
+    pub fn set_shared(&mut self, id: &str, used: &mut HashSet<String>) -> bool {
+        for p in &mut self.props {
+            if p.id != id || p.done {
+                continue;
+            }
+            match &p.kind {
+                Kind::Lever { ch } => {
+                    p.done = true;
+                    used.insert(p.id.clone());
+                    self.pending_pulls.push(*ch);
+                    if let Some(s) = &mut p.sprite {
+                        s.play("pull");
+                    }
+                    return true;
+                }
+                Kind::Gate { .. } => {
+                    // The gate loop in `tick` animates it open (and reports `GateOpened`).
+                    p.done = true;
+                    return true;
+                }
+                _ => return false,
+            }
+        }
+        false
+    }
+
+    fn make(o: &ZoneObject, parent: &mut Gd<Node2D>, used: &HashSet<String>) -> Option<Prop> {
+        let (key, anim) = sheet_for(&o.kind)?;
+        let mut node = Node2D::new_alloc();
+        node.set_name(&o.id.replace('/', "_"));
+        node.set_z_index(z::PROPS);
+        let mut pos = o.feet();
+        let mut sprite = SheetSprite::new(PROPS_MANIFEST, key, anim);
+        if sprite.is_none() {
+            godot_warn!("prop sheet `{key}` missing; {} has no visual", o.id);
+        }
+        let def = sprite.as_ref().map(|s| s.def.clone());
+        let anchor = def.as_ref().map(|d| d.anchor);
+        let collision = def.as_ref().and_then(|d| d.rect("collision"));
+        let kind = match &o.kind {
+            ObjKind::Shrine => Kind::Shrine,
+            ObjKind::Chest { .. } => Kind::Chest,
+            ObjKind::Gate(t) => {
+                let shape = rect_shape(
+                    collision.unwrap_or([5.0, 5.0, 22.0, 42.0]),
+                    anchor.unwrap_or([16.0, 47.0]),
+                );
+                let mut body = StaticBody2D::new_alloc();
+                setup_body(&body);
+                body.add_child(&shape);
+                node.add_child(&body);
+                Kind::Gate {
+                    trigger: t.clone(),
+                    shape,
+                }
+            }
+            ObjKind::Lever => Kind::Lever { ch: o.ch },
+            ObjKind::Pot => Kind::Breakable { anim: "pot_break" },
+            ObjKind::Crate => Kind::Breakable {
+                anim: "crate_break",
+            },
+            ObjKind::Spikes { ceiling } => {
+                let r = collision.unwrap_or([0.0, 6.0, 16.0, 10.0]);
+                let a = anchor.unwrap_or([8.0, 15.0]);
+                let mut hit = Rect::new(r[0] - a[0], r[1] - a[1], r[2], r[3]);
+                if *ceiling {
+                    // Hang from the ceiling: flip the node; anchor on the cell's top edge.
+                    pos.y -= TILE;
+                    node.set_scale(Vector2::new(1.0, -1.0));
+                    hit = Rect::new(hit.pos.x, -hit.pos.y - hit.size.y, hit.size.x, hit.size.y);
+                }
+                // Slightly forgiving hitbox.
+                Kind::Spikes {
+                    hitbox: Rect::new(
+                        pos.x + hit.pos.x + 2.0,
+                        pos.y + hit.pos.y + 2.0,
+                        hit.size.x - 4.0,
+                        hit.size.y - 2.0,
+                    ),
+                }
+            }
+            ObjKind::Platform { dx, dy, speed } => {
+                let mut shape = rect_shape(
+                    collision.unwrap_or([1.0, 3.0, 46.0, 6.0]),
+                    anchor.unwrap_or([24.0, 3.0]),
+                );
+                shape.set_one_way_collision(true);
+                let mut body = AnimatableBody2D::new_alloc();
+                setup_body(&body);
+                body.set_sync_to_physics(true);
+                body.add_child(&shape);
+                let delta = V2::new(dx * TILE, dy * TILE);
+                let dist = delta.length().max(1.0);
+                let period = f64::from(2.0 * dist / speed.max(1.0));
+                body.set_position(gv(pos));
+                if let Some(s) = &sprite {
+                    body.add_child(&s.sprite);
+                }
+                node.add_child(&body);
+                parent.add_child(&node);
+                return Some(Prop {
+                    id: o.id.clone(),
+                    pos,
+                    kind: Kind::Platform {
+                        body,
+                        start: pos,
+                        delta,
+                        period,
+                    },
+                    sprite,
+                    node,
+                    done: false,
+                });
+            }
+            ObjKind::Sign(text) => Kind::Sign(text.clone()),
+            ObjKind::Merchant => Kind::Merchant,
+            _ => return None,
+        };
+        node.set_position(gv(pos));
+        if let Some(s) = &mut sprite {
+            node.add_child(&s.sprite);
+        }
+        parent.add_child(&node);
+        Some(Prop {
+            done: used.contains(&o.id),
+            id: o.id.clone(),
+            pos,
+            kind,
+            sprite,
+            node,
+        })
+    }
+
+    /// Puts a prop straight into its end state (no animation), e.g. re-entering a zone.
+    fn show_done(p: &mut Prop) {
+        let end = match &mut p.kind {
+            Kind::Shrine => "active",
+            Kind::Chest => "open",
+            Kind::Lever { .. } => "on",
+            Kind::Gate { shape, .. } => {
+                shape.set_deferred("disabled", &true.to_variant());
+                "open"
+            }
+            _ => return,
+        };
+        if let Some(s) = &mut p.sprite {
+            s.play(end);
+        }
+    }
+
+    /// Ids of every lever in the zone.
+    pub fn lever_ids(&self) -> impl Iterator<Item = &str> {
+        self.props
+            .iter()
+            .filter(|p| matches!(p.kind, Kind::Lever { .. }))
+            .map(|p| p.id.as_str())
+    }
+
+    /// Feet position of every chest (id, pos, opened).
+    pub fn chests(&self) -> impl Iterator<Item = (&str, V2, bool)> {
+        self.props
+            .iter()
+            .filter(|p| matches!(p.kind, Kind::Chest))
+            .map(|p| (p.id.as_str(), p.pos, p.done))
+    }
+
+    /// Marks a chest open (animated) without interaction; returns false if it was already open.
+    pub fn force_open_chest(&mut self, id: &str, used: &mut HashSet<String>) -> bool {
+        for p in &mut self.props {
+            if p.id == id && matches!(p.kind, Kind::Chest) && !p.done {
+                p.done = true;
+                used.insert(p.id.clone());
+                if let Some(s) = &mut p.sprite {
+                    s.play("opening");
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Advances every prop. Returns the events plus the interaction hint to show, if any.
+    pub fn tick(&mut self, ctx: &mut PropCtx) -> (Vec<PropEvent>, Option<&'static str>) {
+        let mut ev = Vec::new();
+        let pb = ctx.player_box;
+        let feet = ctx.player_feet;
+        let near = |pos: V2, h: f32| {
+            (pos.x - feet.x).abs() <= REACH && feet.y > pos.y - h && feet.y < pos.y + 8.0
+        };
+        let mut prompt: Option<&'static str> = None;
+        let mut pulled: Vec<char> = std::mem::take(&mut self.pending_pulls);
+        let alive = ctx.player_alive;
+
+        for p in &mut self.props {
+            if let Some(s) = &mut p.sprite {
+                s.advance(ctx.dt);
+            }
+            match &mut p.kind {
+                Kind::Shrine => {
+                    if alive && near(p.pos, 40.0) {
+                        if !p.done {
+                            p.done = true;
+                            ctx.used.insert(p.id.clone());
+                            if let Some(s) = &mut p.sprite {
+                                s.play("active");
+                            }
+                            ev.push(PropEvent::ShrineActivated {
+                                id: p.id.clone(),
+                                pos: p.pos,
+                            });
+                        }
+                        prompt = Some("Up: rest at shrine");
+                        if ctx.interact {
+                            ev.push(PropEvent::ShrineUsed {
+                                id: p.id.clone(),
+                                pos: p.pos,
+                            });
+                        }
+                    }
+                }
+                Kind::Chest => {
+                    if alive && !p.done && near(p.pos, 24.0) {
+                        prompt = Some("Up: open chest");
+                        if ctx.interact || ctx.auto_open {
+                            p.done = true;
+                            ctx.used.insert(p.id.clone());
+                            if let Some(s) = &mut p.sprite {
+                                s.play("opening");
+                            }
+                            ev.push(PropEvent::ChestOpened {
+                                id: p.id.clone(),
+                                pos: p.pos,
+                            });
+                        }
+                    }
+                    if let Some(s) = &mut p.sprite
+                        && s.anim() == "opening"
+                        && s.finished()
+                    {
+                        s.play("open");
+                    }
+                }
+                Kind::Lever { ch } => {
+                    let close = alive && near(p.pos, 24.0);
+                    let struck = ctx
+                        .attack
+                        .is_some_and(|a| a.intersects(&Rect::from_feet(p.pos, 12.0, 14.0)));
+                    if !p.done && close {
+                        prompt = Some("Up: pull lever");
+                    }
+                    if !p.done && ((ctx.interact && close) || struck) {
+                        p.done = true;
+                        ctx.used.insert(p.id.clone());
+                        pulled.push(*ch);
+                        if let Some(s) = &mut p.sprite {
+                            s.play("pull");
+                        }
+                        ev.push(PropEvent::LeverPulled { id: p.id.clone() });
+                    }
+                    if let Some(s) = &mut p.sprite
+                        && s.anim() == "pull"
+                        && s.finished()
+                    {
+                        s.play("on");
+                    }
+                }
+                Kind::Gate { trigger, .. } => {
+                    if !p.done && *trigger == GateTrigger::Clear && ctx.enemies_cleared {
+                        p.done = true;
+                    }
+                }
+                Kind::Breakable { anim } => {
+                    if !p.done
+                        && ctx
+                            .attack
+                            .is_some_and(|a| a.intersects(&Rect::from_feet(p.pos, 14.0, 16.0)))
+                    {
+                        p.done = true;
+                        if let Some(s) = &mut p.sprite {
+                            s.play(anim);
+                        }
+                        ev.push(PropEvent::Broken {
+                            id: p.id.clone(),
+                            pos: p.pos,
+                        });
+                    }
+                    if p.done && p.sprite.as_ref().is_none_or(SheetSprite::finished) {
+                        p.node.set_visible(false);
+                    }
+                }
+                Kind::Spikes { hitbox } => {
+                    if alive && hitbox.intersects(&pb) {
+                        ev.push(PropEvent::Hazard {
+                            damage: SPIKE_DAMAGE,
+                            from_x: p.pos.x,
+                        });
+                    }
+                }
+                Kind::Platform {
+                    body,
+                    start,
+                    delta,
+                    period,
+                } => {
+                    let phase = (ctx.clock % *period) / *period;
+                    // Triangle wave with eased turnarounds.
+                    let tri = if phase < 0.5 {
+                        phase * 2.0
+                    } else {
+                        2.0 - phase * 2.0
+                    };
+                    let eased = (tri * tri * (3.0 - 2.0 * tri)) as f32;
+                    let pos = V2::new(start.x + delta.x * eased, start.y + delta.y * eased);
+                    body.set_position(gv(pos).round());
+                    p.pos = pos;
+                }
+                Kind::Sign(text) => {
+                    if alive && near(p.pos, 24.0) {
+                        prompt = Some("Up: read sign");
+                        if ctx.interact {
+                            ev.push(PropEvent::ReadSign(text.clone()));
+                        }
+                    }
+                }
+                Kind::Merchant => {
+                    if alive && near(p.pos, 40.0) {
+                        prompt = Some("Up: talk");
+                        if ctx.interact {
+                            ev.push(PropEvent::MerchantTalk { pos: p.pos });
+                        }
+                    }
+                }
+            }
+        }
+
+        // Levers open their gates; gates that just became open animate.
+        for p in &mut self.props {
+            if let Kind::Gate { trigger, shape } = &mut p.kind {
+                if matches!(trigger, GateTrigger::Lever(c) if pulled.contains(c)) {
+                    p.done = true;
+                }
+                let anim = p.sprite.as_ref().map_or("closed", |s| s.anim());
+                if p.done && anim == "closed" {
+                    shape.set_deferred("disabled", &true.to_variant());
+                    ctx.used.insert(p.id.clone());
+                    if let Some(s) = &mut p.sprite {
+                        s.play("opening");
+                    }
+                    ev.push(PropEvent::GateOpened { id: p.id.clone() });
+                } else if p.done
+                    && let Some(s) = &mut p.sprite
+                    && s.anim() == "opening"
+                    && s.finished()
+                {
+                    s.play("open");
+                }
+            }
+        }
+        (ev, prompt)
+    }
+}

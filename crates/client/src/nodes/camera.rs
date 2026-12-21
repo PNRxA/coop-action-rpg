@@ -2,12 +2,11 @@
 //! and shakes with a trauma model ([`crate::logic::feel`]). Each client shakes only its own
 //! camera, so effects never touch other players.
 
-use godot::builtin::Side;
 use godot::classes::{Camera2D, ICamera2D};
 use godot::prelude::*;
 
 use super::gv;
-use crate::logic::feel::{CameraFollow, Trauma};
+use crate::logic::feel::{CameraFollow, Trauma, clamp_view, zone_view_limits};
 use crate::logic::math::V2;
 use crate::logic::tuning::{CameraTuning, ShakeTuning};
 
@@ -16,6 +15,8 @@ use crate::logic::tuning::{CameraTuning, ShakeTuning};
 pub struct GameCamera {
     base: Base<Camera2D>,
     follow: Option<CameraFollow>,
+    /// Zone bounds (left, top, right, bottom) the view is kept inside.
+    limits: Option<[f32; 4]>,
     trauma: Trauma,
     cam: CameraTuning,
     shake: ShakeTuning,
@@ -44,11 +45,14 @@ impl GameCamera {
     pub fn configure(&mut self, cam: CameraTuning, shake: ShakeTuning, limits: V2) {
         self.cam = cam;
         self.shake = shake;
-        let mut b = self.base_mut();
-        b.set_limit(Side::LEFT, 0);
-        b.set_limit(Side::TOP, 0);
-        b.set_limit(Side::RIGHT, limits.x as i32);
-        b.set_limit(Side::BOTTOM, limits.y as i32);
+        self.set_zone_limits(limits.x, limits.y);
+    }
+
+    /// Per-zone bounds (zones smaller than the view are centred). The camera clamps its own
+    /// position instead of using `Camera2D` limits, so shake is applied after clamping and
+    /// still reads at the edges of a zone.
+    pub fn set_zone_limits(&mut self, w: f32, h: f32) {
+        self.limits = Some(zone_view_limits(w, h));
     }
 
     pub fn add_trauma(&mut self, amount: f32) {
@@ -61,7 +65,11 @@ impl GameCamera {
             None => self.follow = Some(CameraFollow::new(target, &self.cam)),
         }
         if let Some(f) = self.follow {
-            self.base_mut().set_global_position(gv(f.pos));
+            let pos = match self.limits {
+                Some(l) => clamp_view(f.pos, l),
+                None => f.pos,
+            };
+            self.base_mut().set_global_position(gv(pos));
             self.base_mut().reset_smoothing();
         }
     }
@@ -73,9 +81,15 @@ impl GameCamera {
             .follow
             .get_or_insert_with(|| CameraFollow::new(target, &cam));
         let pos = follow.update(dt, target, vel, facing, on_floor, &cam);
+        let pos = match self.limits {
+            Some(l) => clamp_view(pos, l),
+            None => pos,
+        };
         self.trauma.tick(dt, self.shake.decay);
         let (offset, roll) = self.trauma.offset(&self.shake);
         let mut b = self.base_mut();
+        b.set_limit_enabled(false);
+        b.set_zoom(Vector2::ONE);
         b.set_global_position(gv(pos));
         b.set_offset(Vector2::new(offset.x.round(), offset.y.round()));
         b.set_rotation(roll);

@@ -12,6 +12,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::fx::{flash_material, inherit_material, set_flash};
+use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite, enemy_sheet_key};
 use super::{gv, layers, lv, rect_points};
 use crate::logic::enemy_ai::{CRAWLER, EnemyAttackParams, EnemyBrain, HitResult, enemy_kind};
 use crate::logic::feel::HitStop;
@@ -44,6 +45,10 @@ pub struct EnemyNode {
     flash_mat: Option<Gd<ShaderMaterial>>,
     bar_root: Option<Gd<Node2D>>,
     bar_fill: Option<Gd<Polygon2D>>,
+    /// Sprite-sheet visual from `enemies.json` (placeholder shapes if missing).
+    sprite: Option<SheetSprite>,
+    /// Set while following snapshots (non-authority).
+    puppet_mode: bool,
     knockback: V2,
     stop: HitStop,
     hp_lock_until: f64,
@@ -74,16 +79,27 @@ impl EnemyNode {
         col.set_shape(&shape);
         col.set_position(Vector2::new(0.0, -size.y / 2.0));
 
-        // Placeholder body: a squat blob with an eye. Real art: assets/enemies/<kind>.png.
         let mut visual = Node2D::new_alloc();
+        self.sprite =
+            enemy_sheet_key(kind).and_then(|key| SheetSprite::new(ENEMIES_MANIFEST, key, "idle"));
+        if let Some(s) = &self.sprite {
+            visual.add_child(&s.sprite);
+        }
+        // Placeholder body (no sheet): a squat blob with an eye.
         let mut body = Polygon2D::new_alloc();
         body.set_polygon(&rect_points([-size.x / 2.0, -size.y, size.x, size.y]));
         body.set_color(BODY_COLOR);
         let mut eye = Polygon2D::new_alloc();
         eye.set_polygon(&rect_points([size.x / 2.0 - 6.0, -size.y + 3.0, 3.0, 3.0]));
         eye.set_color(Color::from_rgba8(250, 230, 120, 255));
-        visual.add_child(&body);
-        visual.add_child(&eye);
+        if self.sprite.is_none() {
+            visual.add_child(&body);
+            visual.add_child(&eye);
+        } else {
+            body.queue_free();
+            eye.queue_free();
+        }
+        // One flash material for the whole visual (sprite or placeholder parts).
         let mat = flash_material();
         visual.set_material(&mat);
         inherit_material(&visual.clone().upcast());
@@ -226,6 +242,7 @@ impl EnemyNode {
     /// Authority: AI + physics.
     pub fn simulate(&mut self, dt: f32, targets: &[V2]) -> EnemyTick {
         let mut out = EnemyTick::default();
+        self.puppet_mode = false;
         if self.stop.tick(dt) {
             self.brain.tick_cosmetic(dt);
             self.refresh_visual(dt);
@@ -274,6 +291,7 @@ impl EnemyNode {
     /// Non-authority: follow replicated state.
     pub fn puppet(&mut self, now: f64, dt: f32) {
         self.brain.tick_puppet(dt);
+        self.puppet_mode = true;
         if self.stop.tick(dt) {
             self.refresh_visual(dt);
             return;
@@ -354,6 +372,21 @@ impl EnemyNode {
             if self.bar_t <= 0.0 {
                 self.refresh_bar();
             }
+        }
+        let vx = self.base().get_velocity().x;
+        let state = if self.puppet_mode {
+            self.snap_anim
+        } else {
+            self.brain.anim(vx)
+        };
+        if let Some(s) = &mut self.sprite {
+            let want = super::sheet_sprite::enemy_anim(state);
+            let anim = [want, "move", "walk", "idle"]
+                .into_iter()
+                .find(|a| s.has_anim(a))
+                .unwrap_or("idle");
+            s.play(anim);
+            s.advance(dt);
         }
         let alive = self.brain.alive();
         let facing = f32::from(self.brain.facing);

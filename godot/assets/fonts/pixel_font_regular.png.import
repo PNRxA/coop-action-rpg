@@ -1,0 +1,25 @@
+[remap]
+
+importer="font_data_image"
+type="FontFile"
+uid="uid://dh8mmuwljyea1"
+path="res://.godot/imported/pixel_font_regular.png-9d4cd827c182e2f8418f95ed1270b1d2.fontdata"
+
+[deps]
+
+source_file="res://assets/fonts/pixel_font_regular.png"
+dest_files=["res://.godot/imported/pixel_font_regular.png-9d4cd827c182e2f8418f95ed1270b1d2.fontdata"]
+
+[params]
+
+character_ranges=PackedStringArray("32-126")
+kerning_pairs=PackedStringArray()
+columns=16
+rows=6
+image_margin=Rect2i(0, 0, 0, 0)
+character_margin=Rect2i(0, 0, 0, 0)
+ascent=7
+descent=1
+fallbacks=[]
+compress=true
+scaling_mode=1

@@ -13,6 +13,7 @@ mod characters;
 mod menus;
 mod rpg;
 mod selftest;
+mod travel;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -22,8 +23,7 @@ use coop_protocol::{
     PlayerInfo, ServerMsg, Slot, normalize_player_name, normalize_world_code,
 };
 use godot::classes::{
-    CanvasLayer, CollisionShape2D, Control, INode, Input, Label, LineEdit, Node2D, Os, Polygon2D,
-    ProjectSettings, RectangleShape2D, StaticBody2D,
+    CanvasLayer, Control, INode, Input, Label, LineEdit, Node2D, Os, ProjectSettings,
 };
 use godot::prelude::*;
 
@@ -31,11 +31,11 @@ use super::appearance_rig::{AppearanceRig, variant_count};
 use super::enemy::EnemyNode;
 use super::player::PlayerAvatar;
 use super::remote_player::RemotePlayer;
-use super::{layers, now_secs, rect_arr, rect_points, ui};
+use super::{now_secs, ui};
 use crate::logic::audio::{Track, ev};
 use crate::logic::character::Character;
 use crate::logic::items::{Item, equip_slot_name};
-use crate::logic::level::{Level, TEST_LEVEL};
+use crate::logic::level::Level;
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
@@ -70,6 +70,8 @@ struct Session {
     rng: Rng,
     combat: combat::Combat,
     rpg: rpg::RpgSession,
+    /// Current zone, exits, props, world map, party presence (see `game/travel.rs`).
+    zone: travel::ZoneFlow,
 }
 
 impl Session {
@@ -214,6 +216,8 @@ impl INode for Game {
     fn exit_tree(&mut self) {
         self.save_character();
         super::theme::release();
+        super::zone_view::release();
+        super::sheet_sprite::release();
     }
 }
 
@@ -582,12 +586,11 @@ impl Game {
 impl Game {
     fn start_session(&mut self, url: Option<String>, world: String) {
         self.clear_ui();
-        let level = Level::parse(TEST_LEVEL);
-
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
-        build_level(&mut world_root, &level);
+        let zone = travel::ZoneFlow::new(&mut world_root, &world, &self.save_path);
+        let level = zone.level();
 
         let look = self.character.effective_appearance();
         let mut player = PlayerAvatar::new_alloc();
@@ -601,28 +604,22 @@ impl Game {
         }
 
         let combat = combat::Combat::new(&mut world_root, &mut player, level.pixel_size());
-        let mut enemies = BTreeMap::new();
-        for (i, home) in level.enemy_spawns.iter().enumerate() {
-            let mut e = EnemyNode::new_alloc();
-            world_root.add_child(&e);
-            let id = EntityId(i as u32);
-            e.bind_mut().setup(id, 1, *home);
-            e.bind_mut().set_attack_params(combat.enemy_attack_params());
-            enemies.insert(id, e);
-        }
+        // Enemies are spawned per zone by `enter_zone`.
+        let enemies = BTreeMap::new();
 
         let mut hud = ui::label("", ui::FONT_SMALL);
         hud.set_position(Vector2::new(6.0, 52.0));
+        super::theme::apply(&mut hud);
         let rpg = match &mut self.ui_layer {
             Some(layer) => {
                 layer.add_child(&hud);
-                rpg::RpgSession::new(&mut world_root, &level, layer)
+                rpg::RpgSession::new(layer)
             }
             None => {
                 let mut layer = CanvasLayer::new_alloc();
                 self.base_mut().add_child(&layer);
                 layer.add_child(&hud);
-                let r = rpg::RpgSession::new(&mut world_root, &level, &mut layer);
+                let r = rpg::RpgSession::new(&mut layer);
                 self.ui_layer = Some(layer);
                 r
             }
@@ -630,7 +627,10 @@ impl Game {
 
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
-            godot_print!("[net] connecting to {u} world '{world_code}'");
+            godot_print!(
+                "[net] connecting to {u} world '{world_code}' (zone '{}')",
+                zone.zone_id
+            );
             NetClient::connect(
                 u.clone(),
                 ClientMsg::Hello {
@@ -664,7 +664,9 @@ impl Game {
             rng: Rng::new(seed),
             combat,
             rpg,
+            zone,
         };
+        self.zone_session_started(&mut s);
         let mode = if s.net.is_some() { "online" } else { "solo" };
         s.toast(format!(
             "Session started ({mode}) as {}",
@@ -681,9 +683,11 @@ impl Game {
             mut hud,
             net,
             mut rpg,
+            mut zone,
             ..
         } = s;
         rpg.free();
+        zone.free();
         drop(net); // sends Leave
         world_root.queue_free();
         hud.queue_free();
@@ -704,8 +708,11 @@ impl Game {
         }
 
         // 2. Input.
+        let zone_input = self.zone_input(s, dt);
         let input = if self.menu_is_open() {
             MoveInput::default()
+        } else if let Some(i) = zone_input {
+            i
         } else if self.opts.bot {
             bot_input(s.time, prev_t)
         } else {
@@ -723,6 +730,8 @@ impl Game {
         let out = s.player.bind_mut().tick(dt, &input, &boxes);
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
         self.combat_after_player(s, &out, dt);
+        // 3b. Zone: exits, props, hazards, checkpoints.
+        self.tick_zone(s, dt);
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {
             let spawn = s.level.spawn;
             s.player.bind_mut().teleport(spawn);
@@ -856,10 +865,27 @@ impl Game {
                     e.bind_mut().take_over();
                 }
                 self.combat_on_authority(s);
+                s.zone.awaiting_welcome = false;
+                s.zone.party.clear();
                 s.toast(format!("Offline ({reason}); continuing solo"));
                 return;
             }
         };
+        // After `SetZone`, zone-scoped messages still in flight from the zone we left are
+        // dropped until our `ZoneWelcome` arrives (entity ids repeat across zones).
+        let zone_scoped = match &msg {
+            ServerMsg::PlayerJoined(_)
+            | ServerMsg::PlayerLeft { .. }
+            | ServerMsg::PlayerState { .. }
+            | ServerMsg::AppearanceChanged { .. }
+            | ServerMsg::EntityStates { .. }
+            | ServerMsg::AuthorityChanged { .. } => true,
+            ServerMsg::Event { event, .. } => !matches!(event, GameEvent::Chat { .. }),
+            _ => false,
+        };
+        if zone_scoped && s.zone.awaiting_welcome {
+            return;
+        }
         match msg {
             ServerMsg::Welcome(w) => {
                 let names: Vec<String> = w
@@ -876,18 +902,10 @@ impl Game {
                     w.entities.len()
                 );
                 s.my_id = Some(w.your_id);
-                s.authority = Some(w.authority);
                 s.world_code = w.world.clone();
-                let others = w.players.len();
-                for p in w.players {
-                    self.spawn_remote(s, p, now);
-                }
-                self.combat_apply_entity_states(s, &w.entities, now);
-                s.toast(format!(
-                    "Joined world '{}' ({others} other{} here)",
-                    w.world,
-                    if others == 1 { "" } else { "s" }
-                ));
+                // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer
+                // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
+                s.toast(format!("Joined world '{}'", w.world));
             }
             ServerMsg::Rejected(reason) => {
                 s.toast(format!("Server rejected us: {reason:?}"));
@@ -901,12 +919,20 @@ impl Game {
             }
             ServerMsg::PlayerLeft { id } => {
                 let name = s.remote_name(id);
-                godot_print!("[net] player left: {name}#{}", id.0);
+                // The party roster arrives first, so it already says where they went.
+                let elsewhere = Self::party_elsewhere(s, id);
+                match &elsewhere {
+                    Some(z) => godot_print!("[net] player left the zone: {name}#{} -> {z}", id.0),
+                    None => godot_print!("[net] player left: {name}#{}", id.0),
+                }
                 if let Some(mut r) = s.remotes.remove(&id) {
                     r.queue_free();
                 }
-                self.combat_on_player_left(s, id);
-                s.toast(format!("{name} left"));
+                self.combat_on_player_left(s, id, elsewhere.is_none());
+                s.toast(match elsewhere {
+                    Some(z) => format!("{name} went to {z}"),
+                    None => format!("{name} left"),
+                });
             }
             ServerMsg::PlayerState { id, state } => {
                 if let Some(r) = s.remotes.get_mut(&id) {
@@ -935,6 +961,8 @@ impl Game {
                 }
             }
             ServerMsg::Event { from, event } => self.handle_event(s, from, event),
+            ServerMsg::ZoneWelcome(zw) => self.on_zone_welcome(s, zw, now),
+            ServerMsg::Party { members } => self.on_party(s, members),
             ServerMsg::AuthorityChanged { authority } => {
                 s.authority = Some(authority);
                 godot_print!("[net] authority -> #{}", authority.0);
@@ -1022,44 +1050,4 @@ impl Game {
         }
         s.hud.set_text(&text);
     }
-}
-
-/// Builds collision + placeholder visuals for a level.
-fn build_level(root: &mut Gd<Node2D>, level: &Level) {
-    let mut body = StaticBody2D::new_alloc();
-    body.set_name("LevelCollision");
-    body.set_collision_layer(layers::WORLD);
-    body.set_collision_mask(0);
-    let solid = Color::from_rgba8(52, 58, 74, 255);
-    let solid_top = Color::from_rgba8(92, 110, 96, 255);
-    let platform = Color::from_rgba8(140, 112, 80, 255);
-    for (rects, one_way) in [(&level.solids, false), (&level.platforms, true)] {
-        for r in rects.iter() {
-            let mut shape = RectangleShape2D::new_gd();
-            let h = if one_way { 4.0 } else { r.size.y };
-            shape.set_size(Vector2::new(r.size.x, h));
-            let mut col = CollisionShape2D::new_alloc();
-            col.set_shape(&shape);
-            col.set_position(Vector2::new(r.pos.x + r.size.x / 2.0, r.pos.y + h / 2.0));
-            col.set_one_way_collision(one_way);
-            body.add_child(&col);
-
-            let mut vis = Polygon2D::new_alloc();
-            let draw = if one_way {
-                [r.pos.x, r.pos.y, r.size.x, 4.0]
-            } else {
-                rect_arr(*r)
-            };
-            vis.set_polygon(&rect_points(draw));
-            vis.set_color(if one_way { platform } else { solid });
-            root.add_child(&vis);
-            if !one_way {
-                let mut top = Polygon2D::new_alloc();
-                top.set_polygon(&rect_points([r.pos.x, r.pos.y, r.size.x, 2.0]));
-                top.set_color(solid_top);
-                root.add_child(&top);
-            }
-        }
-    }
-    root.add_child(&body);
 }

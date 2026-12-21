@@ -2,6 +2,7 @@
 //! plain `cargo test`.
 
 pub mod audio;
+pub mod autotile;
 pub mod character;
 pub mod coop;
 pub mod enemy_ai;
@@ -17,6 +18,9 @@ pub mod options;
 pub mod paperdoll;
 pub mod pickups;
 pub mod profiles;
+pub mod sheet;
 pub mod stats;
 pub mod tuning;
 pub mod vfx;
+pub mod world;
+pub mod zone;

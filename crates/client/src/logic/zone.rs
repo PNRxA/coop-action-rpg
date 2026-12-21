@@ -1,0 +1,917 @@
+//! Zone (room) definitions, parsed from the plain-text `.zone` files in `godot/levels/`.
+//!
+//! A zone file is a small header of directives followed by one ASCII grid (one char per 16 px
+//! tile). See `docs/LEVELS.md` for the full format. Short version:
+//!
+//! ```text
+//! // comment
+//! zone hub                     id (must match the file name)
+//! name Lanternrest             display name
+//! biome ruins                  tileset + backdrop: ruins | crystal
+//! map 0 0                      top-left of this zone in world tile coordinates (world map)
+//! start                        (one zone only) where new players arrive
+//! exit 1 mossgate_walk 2       exit cells '1' lead to exit '2' of zone mossgate_walk
+//! legend a sign Welcome!       bind a grid char to an object (see ObjKind::parse)
+//! grid
+//! ##########
+//! 1....P...#
+//! ##########
+//! end
+//! ```
+//!
+//! Terrain chars: `#` solid, `=` one-way platform, `.` air. Digits `1`-`9` are exit cells (air)
+//! and must touch the map edge. Every other char is an object placed in an air cell; built-in
+//! chars are listed in [`default_legend`], and `legend` lines add or override them.
+
+use std::collections::BTreeMap;
+
+use super::autotile::{TileCatalog, cell_hash};
+use super::math::V2;
+
+pub const TILE: f32 = 16.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Biome {
+    Ruins,
+    Crystal,
+}
+
+impl Biome {
+    pub fn parse(s: &str) -> Option<Self> {
+        match s {
+            "ruins" => Some(Biome::Ruins),
+            "crystal" => Some(Biome::Crystal),
+            _ => None,
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Biome::Ruins => "ruins",
+            Biome::Crystal => "crystal",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cell {
+    Air,
+    Solid,
+    OneWay,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Side {
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+impl Side {
+    pub fn opposite(self) -> Side {
+        match self {
+            Side::Left => Side::Right,
+            Side::Right => Side::Left,
+            Side::Top => Side::Bottom,
+            Side::Bottom => Side::Top,
+        }
+    }
+}
+
+/// What opens a gate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GateTrigger {
+    /// A lever object bound to this grid char.
+    Lever(char),
+    /// All enemies in the zone defeated (at the same time).
+    Clear,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ObjKind {
+    /// Player spawn (exactly one per zone): where you appear when entering without an exit.
+    Spawn,
+    /// Enemy spawner by kind id from `enemies.json` (e.g. `shellgrub`).
+    Enemy(String),
+    Shrine,
+    Chest {
+        id: Option<String>,
+    },
+    Gate(GateTrigger),
+    Lever,
+    Pot,
+    Crate,
+    /// Spikes on the floor (`up`) or hanging from the ceiling (`down`).
+    Spikes {
+        ceiling: bool,
+    },
+    /// Moving platform travelling `dx`,`dy` tiles from its start and back at `speed` px/s.
+    Platform {
+        dx: f32,
+        dy: f32,
+        speed: f32,
+    },
+    Sign(String),
+    Merchant,
+    /// A decoration tile by name, or a group (`grass`, `rocks`, `vine`) picked per cell.
+    Deco(String),
+}
+
+impl ObjKind {
+    /// Parses `kind args...` from a `legend` line.
+    pub fn parse(spec: &str) -> Result<Self, String> {
+        let spec = spec.trim();
+        let (kind, rest) = spec.split_once(char::is_whitespace).unwrap_or((spec, ""));
+        let rest = rest.trim();
+        let args: Vec<&str> = rest.split_whitespace().collect();
+        let num = |i: usize, name: &str| -> Result<f32, String> {
+            args.get(i)
+                .ok_or_else(|| format!("{kind}: missing {name}"))?
+                .parse::<f32>()
+                .map_err(|_| format!("{kind}: {name} must be a number"))
+        };
+        Ok(match kind {
+            "spawn" => ObjKind::Spawn,
+            "enemy" => ObjKind::Enemy(
+                args.first()
+                    .ok_or("enemy: missing kind (e.g. shellgrub)")?
+                    .to_string(),
+            ),
+            "shrine" => ObjKind::Shrine,
+            "chest" => ObjKind::Chest {
+                id: args.first().map(|s| s.to_string()),
+            },
+            "gate" => match args.first().copied() {
+                None | Some("clear") => ObjKind::Gate(GateTrigger::Clear),
+                Some(a) => {
+                    let c = a
+                        .strip_prefix("lever=")
+                        .and_then(|c| {
+                            let mut it = c.chars();
+                            let ch = it.next()?;
+                            it.next().is_none().then_some(ch)
+                        })
+                        .ok_or("gate: expected `clear` or `lever=<char>`")?;
+                    ObjKind::Gate(GateTrigger::Lever(c))
+                }
+            },
+            "lever" => ObjKind::Lever,
+            "pot" => ObjKind::Pot,
+            "crate" => ObjKind::Crate,
+            "spikes" => ObjKind::Spikes {
+                ceiling: args.first() == Some(&"down"),
+            },
+            "platform" => ObjKind::Platform {
+                dx: num(0, "dx")?,
+                dy: num(1, "dy")?,
+                speed: if args.len() > 2 {
+                    num(2, "speed")?
+                } else {
+                    40.0
+                },
+            },
+            "sign" => {
+                if rest.is_empty() {
+                    return Err("sign: missing text".into());
+                }
+                ObjKind::Sign(rest.replace("\\n", "\n"))
+            }
+            "merchant" => ObjKind::Merchant,
+            "deco" => ObjKind::Deco(args.first().ok_or("deco: missing name")?.to_string()),
+            other => return Err(format!("unknown object kind `{other}`")),
+        })
+    }
+}
+
+/// Built-in legend; zone files can add/override with `legend <char> <kind> [args]`.
+pub fn default_legend() -> BTreeMap<char, ObjKind> {
+    let mut m = BTreeMap::new();
+    m.insert('P', ObjKind::Spawn);
+    m.insert('E', ObjKind::Enemy("shellgrub".into()));
+    m.insert('S', ObjKind::Shrine);
+    m.insert('C', ObjKind::Chest { id: None });
+    m.insert('G', ObjKind::Gate(GateTrigger::Clear));
+    m.insert('L', ObjKind::Lever);
+    m.insert('o', ObjKind::Pot);
+    m.insert('x', ObjKind::Crate);
+    m.insert('^', ObjKind::Spikes { ceiling: false });
+    m.insert('$', ObjKind::Merchant);
+    m.insert('"', ObjKind::Deco("grass".into()));
+    m.insert(',', ObjKind::Deco("rocks".into()));
+    m.insert('v', ObjKind::Deco("vine".into()));
+    m.insert('l', ObjKind::Deco("lantern".into()));
+    m.insert('m', ObjKind::Deco("mushrooms".into()));
+    m.insert('*', ObjKind::Deco("crystal".into()));
+    m.insert('r', ObjKind::Deco("roots".into()));
+    m.insert('k', ObjKind::Deco("skull".into()));
+    m
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ZoneObject {
+    pub kind: ObjKind,
+    /// Grid char that placed it (levers are referenced by gates through this).
+    pub ch: char,
+    pub cell: (i32, i32),
+    /// Stable id within the world, e.g. `hub/chest0`.
+    pub id: String,
+}
+
+impl ZoneObject {
+    /// Bottom-centre of the cell (where a floor prop's feet go).
+    pub fn feet(&self) -> V2 {
+        cell_feet(self.cell.0, self.cell.1)
+    }
+}
+
+pub fn cell_feet(x: i32, y: i32) -> V2 {
+    V2::new((x as f32 + 0.5) * TILE, (y + 1) as f32 * TILE)
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExitDef {
+    pub digit: char,
+    pub target_zone: String,
+    pub target_exit: char,
+    pub side: Side,
+    pub cells: Vec<(i32, i32)>,
+    /// Where a player arriving through this exit appears (feet).
+    pub arrival: V2,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ZoneDef {
+    pub id: String,
+    pub name: String,
+    pub biome: Biome,
+    pub map_pos: (i32, i32),
+    pub start: bool,
+    pub seed: u32,
+    pub auto_decor: bool,
+    pub width: i32,
+    pub height: i32,
+    cells: Vec<Cell>,
+    /// Exit digit per cell (0 = none).
+    exit_cells: Vec<u8>,
+    pub exits: Vec<ExitDef>,
+    pub objects: Vec<ZoneObject>,
+    pub spawn: V2,
+}
+
+impl ZoneDef {
+    pub fn cell(&self, x: i32, y: i32) -> Cell {
+        if x < 0 || y < 0 || x >= self.width || y >= self.height {
+            return Cell::Solid;
+        }
+        self.cells[(y * self.width + x) as usize]
+    }
+
+    /// Solid for autotiling: out of bounds counts as solid so borders read as continuous rock.
+    pub fn solid(&self, x: i32, y: i32) -> bool {
+        self.cell(x, y) == Cell::Solid
+    }
+
+    /// Cell as drawn, including a margin outside the map: rock everywhere except straight out
+    /// of an exit opening, so exits read as passages instead of dead ends.
+    pub fn view_cell(&self, x: i32, y: i32) -> Cell {
+        if x >= 0 && y >= 0 && x < self.width && y < self.height {
+            return self.cell(x, y);
+        }
+        let cx = x.clamp(0, self.width - 1);
+        let cy = y.clamp(0, self.height - 1);
+        if self.exit_at(cx, cy).is_some() {
+            Cell::Air
+        } else {
+            Cell::Solid
+        }
+    }
+
+    /// Something you can stand on (solid or one-way).
+    pub fn standable(&self, x: i32, y: i32) -> bool {
+        self.cell(x, y) != Cell::Air
+    }
+
+    pub fn exit_at(&self, x: i32, y: i32) -> Option<&ExitDef> {
+        if x < 0 || y < 0 || x >= self.width || y >= self.height {
+            return None;
+        }
+        let d = self.exit_cells[(y * self.width + x) as usize];
+        if d == 0 {
+            return None;
+        }
+        self.exits.iter().find(|e| e.digit as u8 == d)
+    }
+
+    /// The exit (if any) the player at `feet` is touching (uses the body centre).
+    pub fn exit_for_feet(&self, feet: V2) -> Option<&ExitDef> {
+        let cx = (feet.x / TILE).floor() as i32;
+        let cy = ((feet.y - 12.0) / TILE).floor() as i32;
+        self.exit_at(cx, cy)
+    }
+
+    pub fn exit(&self, digit: char) -> Option<&ExitDef> {
+        self.exits.iter().find(|e| e.digit == digit)
+    }
+
+    pub fn pixel_size(&self) -> V2 {
+        V2::new(self.width as f32 * TILE, self.height as f32 * TILE)
+    }
+
+    pub fn objects_of<'a>(
+        &'a self,
+        pred: impl Fn(&ObjKind) -> bool + 'a,
+    ) -> impl Iterator<Item = &'a ZoneObject> + 'a {
+        self.objects.iter().filter(move |o| pred(&o.kind))
+    }
+
+    /// Enemy spawners in grid order (row-major): the index is the entity id within the zone.
+    pub fn enemy_spawns(&self) -> Vec<(String, V2)> {
+        self.objects
+            .iter()
+            .filter_map(|o| match &o.kind {
+                ObjKind::Enemy(k) => Some((k.clone(), o.feet())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    pub fn shrine(&self) -> Option<&ZoneObject> {
+        self.objects.iter().find(|o| o.kind == ObjKind::Shrine)
+    }
+
+    /// Parses a zone file. Structural problems (unknown chars, missing spawn, exits that don't
+    /// touch the edge...) are errors; cross-zone links are checked by [`super::world`].
+    pub fn parse(src: &str) -> Result<Self, String> {
+        let mut id = None;
+        let mut name = None;
+        let mut biome = None;
+        let mut map_pos = None;
+        let mut start = false;
+        let mut seed = None;
+        let mut auto_decor = true;
+        let mut exit_lines: BTreeMap<char, (String, char)> = BTreeMap::new();
+        let mut legend = default_legend();
+        let mut grid: Vec<&str> = Vec::new();
+        let mut in_grid = false;
+        let mut grid_done = false;
+
+        for (ln, raw) in src.lines().enumerate() {
+            let ln = ln + 1;
+            let err = |m: String| format!("line {ln}: {m}");
+            if in_grid {
+                if raw.trim() == "end" {
+                    in_grid = false;
+                    grid_done = true;
+                } else {
+                    grid.push(raw.trim_end());
+                }
+                continue;
+            }
+            let line = raw.trim();
+            if line.is_empty() || line.starts_with("//") {
+                continue;
+            }
+            let (key, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+            let rest = rest.trim();
+            match key {
+                "zone" => id = Some(rest.to_owned()),
+                "name" => name = Some(rest.to_owned()),
+                "biome" => {
+                    biome = Some(
+                        Biome::parse(rest).ok_or_else(|| err(format!("unknown biome `{rest}`")))?,
+                    )
+                }
+                "map" => {
+                    let v: Vec<i32> = rest
+                        .split_whitespace()
+                        .map(|s| s.parse::<i32>())
+                        .collect::<Result<_, _>>()
+                        .map_err(|_| err("map: expected two integers".into()))?;
+                    if v.len() != 2 {
+                        return Err(err("map: expected two integers".into()));
+                    }
+                    map_pos = Some((v[0], v[1]));
+                }
+                "start" => start = true,
+                "seed" => {
+                    seed = Some(
+                        rest.parse::<u32>()
+                            .map_err(|_| err("seed: expected an integer".into()))?,
+                    )
+                }
+                "decor" => {
+                    auto_decor = match rest {
+                        "auto" => true,
+                        "none" => false,
+                        _ => return Err(err("decor: expected `auto` or `none`".into())),
+                    }
+                }
+                "exit" => {
+                    let a: Vec<&str> = rest.split_whitespace().collect();
+                    let digit = |s: &str| {
+                        let mut it = s.chars();
+                        match (it.next(), it.next()) {
+                            (Some(c @ '1'..='9'), None) => Some(c),
+                            _ => None,
+                        }
+                    };
+                    match a.as_slice() {
+                        [d, zone, td] => {
+                            let d = digit(d).ok_or_else(|| err("exit: digit 1-9".into()))?;
+                            let td =
+                                digit(td).ok_or_else(|| err("exit: target digit 1-9".into()))?;
+                            if exit_lines.insert(d, ((*zone).to_owned(), td)).is_some() {
+                                return Err(err(format!("exit {d} defined twice")));
+                            }
+                        }
+                        _ => {
+                            return Err(err("exit: expected `exit <digit> <zone> <digit>`".into()));
+                        }
+                    }
+                }
+                "legend" => {
+                    let mut it = rest.chars();
+                    let c = it
+                        .next()
+                        .ok_or_else(|| err("legend: missing char".into()))?;
+                    if matches!(c, '#' | '=' | '.' | '1'..='9') || c.is_whitespace() {
+                        return Err(err(format!("legend: `{c}` is reserved")));
+                    }
+                    let spec: String = it.collect();
+                    let kind = ObjKind::parse(&spec).map_err(err)?;
+                    legend.insert(c, kind);
+                }
+                "grid" => {
+                    if grid_done {
+                        return Err(err("only one grid per zone".into()));
+                    }
+                    in_grid = true;
+                }
+                other => return Err(err(format!("unknown directive `{other}`"))),
+            }
+        }
+        if in_grid {
+            return Err("grid: missing `end`".into());
+        }
+        let id = id.ok_or("missing `zone <id>`")?;
+        if id.is_empty()
+            || !id
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
+        {
+            return Err(format!("zone id `{id}` must be [a-z0-9_]"));
+        }
+        let height = grid.len() as i32;
+        if height < 4 {
+            return Err("grid: too small".into());
+        }
+        let width = grid[0].chars().count() as i32;
+        for (y, row) in grid.iter().enumerate() {
+            let w = row.chars().count() as i32;
+            if w != width {
+                return Err(format!(
+                    "grid row {y} is {w} wide, expected {width} (rows must be equal width)"
+                ));
+            }
+        }
+
+        let mut z = ZoneDef {
+            name: name.unwrap_or_else(|| id.clone()),
+            seed: seed
+                .unwrap_or_else(|| id.bytes().fold(17u32, |h, b| h.wrapping_mul(31) ^ b as u32)),
+            id,
+            biome: biome.ok_or("missing `biome`")?,
+            map_pos: map_pos.ok_or("missing `map <x> <y>`")?,
+            start,
+            auto_decor,
+            width,
+            height,
+            cells: vec![Cell::Air; (width * height) as usize],
+            exit_cells: vec![0; (width * height) as usize],
+            exits: Vec::new(),
+            objects: Vec::new(),
+            spawn: V2::ZERO,
+        };
+
+        let mut exit_cells: BTreeMap<char, Vec<(i32, i32)>> = BTreeMap::new();
+        let mut counters: BTreeMap<&'static str, u32> = BTreeMap::new();
+        let mut spawns = 0;
+        for (y, row) in grid.iter().enumerate() {
+            for (x, c) in row.chars().enumerate() {
+                let (x, y) = (x as i32, y as i32);
+                let i = (y * width + x) as usize;
+                match c {
+                    '#' => z.cells[i] = Cell::Solid,
+                    '=' => z.cells[i] = Cell::OneWay,
+                    '.' | ' ' => {}
+                    '1'..='9' => {
+                        z.exit_cells[i] = c as u8;
+                        exit_cells.entry(c).or_default().push((x, y));
+                    }
+                    _ => {
+                        let kind = legend
+                            .get(&c)
+                            .ok_or_else(|| format!("grid ({x},{y}): unknown char `{c}`"))?
+                            .clone();
+                        let tag = match &kind {
+                            ObjKind::Chest { .. } => "chest",
+                            ObjKind::Gate(_) => "gate",
+                            ObjKind::Lever => "lever",
+                            ObjKind::Shrine => "shrine",
+                            ObjKind::Sign(_) => "sign",
+                            ObjKind::Pot | ObjKind::Crate => "breakable",
+                            ObjKind::Platform { .. } => "platform",
+                            ObjKind::Enemy(_) => "enemy",
+                            _ => "obj",
+                        };
+                        let n = counters.entry(tag).or_default();
+                        let id = match &kind {
+                            ObjKind::Chest { id: Some(custom) } => custom.clone(),
+                            _ => format!("{}/{tag}{n}", z.id),
+                        };
+                        *n += 1;
+                        if kind == ObjKind::Spawn {
+                            spawns += 1;
+                            z.spawn = cell_feet(x, y);
+                        }
+                        z.objects.push(ZoneObject {
+                            kind,
+                            ch: c,
+                            cell: (x, y),
+                            id,
+                        });
+                    }
+                }
+            }
+        }
+        if spawns != 1 {
+            return Err(format!(
+                "zone needs exactly one player spawn `P` (found {spawns})"
+            ));
+        }
+
+        // Gates must reference levers that exist.
+        for o in &z.objects {
+            if let ObjKind::Gate(GateTrigger::Lever(c)) = &o.kind
+                && !z
+                    .objects
+                    .iter()
+                    .any(|l| l.ch == *c && l.kind == ObjKind::Lever)
+            {
+                return Err(format!(
+                    "gate at {:?} references missing lever `{c}`",
+                    o.cell
+                ));
+            }
+        }
+
+        for (d, cells) in &exit_cells {
+            let (target_zone, target_exit) = exit_lines
+                .get(d)
+                .ok_or_else(|| format!("exit cells `{d}` have no `exit {d} ...` line"))?
+                .clone();
+            let side = exit_side(&cells[..], width, height)
+                .ok_or_else(|| format!("exit {d} must touch exactly one map edge"))?;
+            let arrival = z
+                .arrival_point(side, cells)
+                .ok_or_else(|| format!("exit {d}: no floor to arrive on near the exit"))?;
+            z.exits.push(ExitDef {
+                digit: *d,
+                target_zone,
+                target_exit,
+                side,
+                cells: cells.clone(),
+                arrival,
+            });
+        }
+        for d in exit_lines.keys() {
+            if !exit_cells.contains_key(d) {
+                return Err(format!("exit {d} has no `{d}` cells in the grid"));
+            }
+        }
+        Ok(z)
+    }
+
+    /// First air cell with standable ground below it, scanning down from (x, y0).
+    fn drop_to_floor(&self, x: i32, y0: i32) -> Option<(i32, i32)> {
+        (y0.max(0)..self.height - 1).find_map(|y| {
+            (self.cell(x, y) == Cell::Air
+                && self.cell(x, y - 1) == Cell::Air
+                && self.exit_at(x, y).is_none()
+                && self.standable(x, y + 1))
+            .then_some((x, y))
+        })
+    }
+
+    fn arrival_point(&self, side: Side, cells: &[(i32, i32)]) -> Option<V2> {
+        let min_x = cells.iter().map(|c| c.0).min()?;
+        let max_x = cells.iter().map(|c| c.0).max()?;
+        let min_y = cells.iter().map(|c| c.1).min()?;
+        let max_y = cells.iter().map(|c| c.1).max()?;
+        let feet = |(x, y): (i32, i32)| cell_feet(x, y);
+        match side {
+            Side::Left => self.drop_to_floor(max_x + 2, min_y).map(feet),
+            Side::Right => self.drop_to_floor(min_x - 2, min_y).map(feet),
+            // Falling in from above: appear just under the opening and drop.
+            Side::Top => {
+                let x = (min_x + max_x) / 2;
+                let y = max_y + 2;
+                (self.cell(x, y) == Cell::Air && self.cell(x, y - 1) == Cell::Air)
+                    .then(|| feet((x, y)))
+            }
+            // Jumped up through a floor opening: stand on the nearest ledge beside it.
+            Side::Bottom => {
+                for dist in 1..=10 {
+                    for x in [min_x - dist, max_x + dist] {
+                        if x < 0 || x >= self.width {
+                            continue;
+                        }
+                        let lo = (self.height - 12).max(0);
+                        for y in (lo..self.height - 1).rev() {
+                            if self.cell(x, y) == Cell::Air
+                                && self.cell(x, y - 1) == Cell::Air
+                                && self.exit_at(x, y).is_none()
+                                && self.standable(x, y + 1)
+                            {
+                                return Some(feet((x, y)));
+                            }
+                        }
+                    }
+                }
+                None
+            }
+        }
+    }
+
+    /// Decoration tiles to draw: explicit `Deco` objects plus (unless `decor none`) automatic
+    /// grass/rocks/vines placed by deterministic per-cell randomness. Returns (cell, tile name).
+    pub fn decorations(&self, cat: &TileCatalog) -> Vec<((i32, i32), String)> {
+        let mut out = Vec::new();
+        let mut taken = vec![false; (self.width * self.height) as usize];
+        for o in &self.objects {
+            let (x, y) = o.cell;
+            taken[(y * self.width + x) as usize] = true;
+            if let ObjKind::Deco(name) = &o.kind {
+                let h = cell_hash(self.seed, x, y);
+                self.place_deco(cat, name, x, y, h, &mut out);
+            }
+        }
+        if !self.auto_decor {
+            return out;
+        }
+        let is_free = |x: i32, y: i32| {
+            x >= 0
+                && y >= 0
+                && x < self.width
+                && y < self.height
+                && self.cell(x, y) == Cell::Air
+                && self.exit_at(x, y).is_none()
+                && !taken[(y * self.width + x) as usize]
+        };
+        let crystal = self.biome == Biome::Crystal;
+        for y in 0..self.height {
+            for x in 0..self.width {
+                if !is_free(x, y) {
+                    continue;
+                }
+                let h = cell_hash(self.seed, x, y);
+                let roll = h % 100;
+                if self.solid(x, y + 1) && y + 1 < self.height {
+                    // Floor.
+                    let name = match roll {
+                        0..=17 => "grass",
+                        18..=21 => "rocks",
+                        22..=23 if crystal => "crystal",
+                        24..=25 => "mushrooms",
+                        _ => continue,
+                    };
+                    self.place_deco(cat, name, x, y, h >> 8, &mut out);
+                } else if self.solid(x, y - 1) && y > 0 {
+                    // Ceiling.
+                    let name = match roll {
+                        0..=9 => "vine",
+                        10..=13 => "roots",
+                        _ => continue,
+                    };
+                    self.place_deco(cat, name, x, y, h >> 8, &mut out);
+                }
+            }
+        }
+        // Drop decorations that ended up overlapping each other (vines growing into stuff).
+        let mut seen = std::collections::BTreeSet::new();
+        out.retain(|(c, _)| seen.insert(*c));
+        out
+    }
+
+    fn place_deco(
+        &self,
+        cat: &TileCatalog,
+        name: &str,
+        x: i32,
+        y: i32,
+        h: u32,
+        out: &mut Vec<((i32, i32), String)>,
+    ) {
+        let pick = |opts: &[&str]| -> String {
+            let avail: Vec<&&str> = opts
+                .iter()
+                .filter(|n| cat.decorations.contains_key(**n))
+                .collect();
+            if avail.is_empty() {
+                String::new()
+            } else {
+                avail[h as usize % avail.len()].to_string()
+            }
+        };
+        match name {
+            "grass" => out.push(((x, y), pick(&["grass_1", "grass_2", "grass_3"]))),
+            "rocks" => out.push(((x, y), pick(&["rocks_1", "rocks_2"]))),
+            "vine" => {
+                // Hang down while there's air, 1-3 tiles long.
+                let len = 1 + (h % 3) as i32;
+                let mut n = 0;
+                while n < len
+                    && self.cell(x, y + n) == Cell::Air
+                    && self.exit_at(x, y + n).is_none()
+                {
+                    n += 1;
+                }
+                for i in 0..n {
+                    let piece = if i == 0 && n > 1 {
+                        "vine_top"
+                    } else if i == n - 1 {
+                        "vine_end"
+                    } else {
+                        "vine_mid"
+                    };
+                    out.push(((x, y + i), piece.to_owned()));
+                }
+            }
+            other => out.push(((x, y), other.to_owned())),
+        }
+        out.retain(|(_, n)| !n.is_empty() && cat.decorations.contains_key(n));
+    }
+}
+
+/// Which map edge an exit region touches (must be exactly one).
+fn exit_side(cells: &[(i32, i32)], w: i32, h: i32) -> Option<Side> {
+    let mut sides = Vec::new();
+    if cells.iter().any(|c| c.0 == 0) {
+        sides.push(Side::Left);
+    }
+    if cells.iter().any(|c| c.0 == w - 1) {
+        sides.push(Side::Right);
+    }
+    if cells.iter().any(|c| c.1 == 0) {
+        sides.push(Side::Top);
+    }
+    if cells.iter().any(|c| c.1 == h - 1) {
+        sides.push(Side::Bottom);
+    }
+    match sides.as_slice() {
+        [s] => Some(*s),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SMALL: &str = r#"
+// a tiny test room
+zone test_room
+name Test Room
+biome ruins
+map 0 0
+exit 1 other 2
+exit 2 other 1
+exit 3 below 1
+legend a sign Hello\nworld
+legend g gate lever=L
+legend p platform 4 0 30
+grid
+##########33######
+1................#
+1....a.......E...2
+1..P.....L...g...2
+######==###...####
+#################.
+######...........#
+##################
+end
+"#;
+
+    #[test]
+    fn parses_header_and_grid() {
+        let z = ZoneDef::parse(SMALL).unwrap();
+        assert_eq!(z.id, "test_room");
+        assert_eq!(z.name, "Test Room");
+        assert_eq!(z.biome, Biome::Ruins);
+        assert_eq!((z.width, z.height), (18, 8));
+        assert_eq!(z.cell(0, 0), Cell::Solid);
+        assert_eq!(z.cell(6, 4), Cell::OneWay);
+        assert_eq!(z.cell(1, 1), Cell::Air);
+        assert_eq!(z.cell(-1, 3), Cell::Solid, "out of bounds is solid");
+        assert_eq!(
+            z.view_cell(-3, 3),
+            Cell::Air,
+            "drawn margin keeps exits open"
+        );
+        assert_eq!(z.view_cell(-3, 4), Cell::Solid);
+        assert_eq!(z.view_cell(10, -2), Cell::Air, "top exit column");
+        assert_eq!(z.spawn, cell_feet(3, 3));
+        let sign = z.objects.iter().find(|o| o.ch == 'a').unwrap();
+        assert_eq!(sign.kind, ObjKind::Sign("Hello\nworld".into()));
+        let gate = z.objects.iter().find(|o| o.ch == 'g').unwrap();
+        assert_eq!(gate.kind, ObjKind::Gate(GateTrigger::Lever('L')));
+        assert_eq!(
+            z.enemy_spawns(),
+            vec![("shellgrub".into(), cell_feet(13, 2))]
+        );
+    }
+
+    #[test]
+    fn exits_sides_and_arrivals() {
+        let z = ZoneDef::parse(SMALL).unwrap();
+        let e1 = z.exit('1').unwrap();
+        assert_eq!(e1.side, Side::Left);
+        assert_eq!(e1.target_zone, "other");
+        assert_eq!(e1.target_exit, '2');
+        // Arrive two columns inside the opening, standing on the floor.
+        assert_eq!(e1.arrival, cell_feet(2, 3));
+        let e2 = z.exit('2').unwrap();
+        assert_eq!(e2.side, Side::Right);
+        assert_eq!(e2.arrival, cell_feet(15, 3));
+        let e3 = z.exit('3').unwrap();
+        assert_eq!(e3.side, Side::Top);
+        assert_eq!(e3.arrival, cell_feet(10, 2));
+        // Body centre inside an exit cell triggers it.
+        assert_eq!(z.exit_for_feet(cell_feet(0, 3)).map(|e| e.digit), Some('1'));
+        assert!(z.exit_for_feet(e1.arrival).is_none());
+    }
+
+    #[test]
+    fn bottom_exit_arrival_finds_ledge() {
+        let src = "zone b\nbiome crystal\nmap 0 0\nexit 1 a 1\ngrid\n########\n#......#\n#.P....#\n#......#\n####.###\n####1###\nend\n";
+        // Exit 1 touches the bottom edge only.
+        let z = ZoneDef::parse(src).unwrap();
+        let e = z.exit('1').unwrap();
+        assert_eq!(e.side, Side::Bottom);
+        // Nearest ledge beside the hole at row 3, standing on row 4.
+        assert_eq!(e.arrival, cell_feet(3, 3));
+    }
+
+    #[test]
+    fn rejects_bad_zones() {
+        let base = "zone a\nbiome ruins\nmap 0 0\n";
+        let bad = [
+            (
+                format!("{base}grid\n####\n#..#\n#..#\n####\nend\n"),
+                "spawn",
+            ),
+            (
+                format!("{base}grid\n####\n#P.#\n#.#\n####\nend\n"),
+                "equal width",
+            ),
+            (
+                format!("{base}grid\n####\n#PQ#\n#..#\n####\nend\n"),
+                "unknown char",
+            ),
+            (format!("{base}grid\n####\n#P.#\n#.1#\n####\nend\n"), "exit"),
+            (
+                format!("{base}exit 1 b 1\ngrid\n####\n#P.#\n#..#\n####\nend\n"),
+                "no `1` cells",
+            ),
+            (
+                format!("{base}legend g gate lever=z\ngrid\n####\n#Pg#\n#..#\n####\nend\n"),
+                "missing lever",
+            ),
+            (
+                "zone a\nmap 0 0\ngrid\n####\n#P.#\n#..#\n####\nend\n".to_owned(),
+                "biome",
+            ),
+        ];
+        for (src, want) in bad {
+            let e = ZoneDef::parse(&src).unwrap_err();
+            assert!(e.contains(want), "expected `{want}` in `{e}`");
+        }
+    }
+
+    #[test]
+    fn decorations_are_deterministic_and_on_surfaces() {
+        let cat = TileCatalog::from_json(include_str!(
+            "../../../../godot/assets/tiles/ruins_tiles.json"
+        ))
+        .unwrap();
+        let z = ZoneDef::parse(SMALL).unwrap();
+        let a = z.decorations(&cat);
+        assert_eq!(a, z.decorations(&cat));
+        for ((x, y), name) in &a {
+            assert_eq!(z.cell(*x, *y), Cell::Air, "{name} at {x},{y}");
+            assert!(cat.decorations.contains_key(name));
+            assert!(z.exit_at(*x, *y).is_none());
+        }
+    }
+}

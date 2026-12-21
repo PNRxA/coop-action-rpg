@@ -69,7 +69,7 @@ pub(super) fn ensure_combat_actions() {
 pub(super) struct Combat {
     pub tuning: Tuning,
     pub(super) fx: Gd<FxLayer>,
-    camera: Gd<GameCamera>,
+    pub(super) camera: Gd<GameCamera>,
     hud: CombatHud,
     vitals: Vitals,
     revive: ReviveChannel,
@@ -453,8 +453,23 @@ impl Game {
         };
         let players = s.combat.scale_players.max(1);
         let amount = scaled_damage(base, players, &s.combat.tuning.coop);
+        self.combat_damage_player(s, amount, from_x, Some(source));
+    }
+
+    /// Damage to the local player from an enemy (`source`) or a hazard (spikes): defence, hit
+    /// feedback, `PlayerHurt` for everyone else, and the downed/death flow at 0 HP.
+    pub(super) fn combat_damage_player(
+        &mut self,
+        s: &mut Session,
+        raw: i32,
+        from_x: f32,
+        source: Option<EntityId>,
+    ) {
+        if !s.combat.vitals.is_alive() || !s.player.bind().alive() || self.rpg.peaceful {
+            return;
+        }
         // Defence from the RPG stats (CombatProfile::damage_taken).
-        let amount = self.character.combat().damage_taken(amount);
+        let amount = self.character.combat().damage_taken(raw);
         let dealt = s.player.bind_mut().take_damage(amount, 0, from_x);
         let Some(dealt) = dealt else {
             return;
@@ -480,12 +495,10 @@ impl Game {
         s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerHurt {
             amount: dealt,
             hp,
-            source: Some(source),
+            source,
         }));
-        godot_print!(
-            "[combat] hurt by e={} dmg={dealt} hp={hp}/{max_hp}",
-            source.0
-        );
+        let by = source.map_or_else(|| "hazard".to_owned(), |e| format!("e={}", e.0));
+        godot_print!("[combat] hurt by {by} dmg={dealt} hp={hp}/{max_hp}");
         if hp <= 0 {
             self.combat_on_lethal(s, true);
         }
@@ -612,12 +625,15 @@ impl Game {
                 p.max_hp,
             )
         };
-        let listener = s
-            .combat
-            .camera
-            .bind_mut()
-            .update(dt, feet, vel, facing, on_floor);
-        audio::set_listener(listener);
+        // (The screenshot tour drives the camera itself.)
+        if !s.zone.tour_active() {
+            let listener = s
+                .combat
+                .camera
+                .bind_mut()
+                .update(dt, feet, vel, facing, on_floor);
+            audio::set_listener(listener);
+        }
 
         // Music: combat when enemies are close or we've just been fighting.
         let mt = s.combat.tuning.music.clone();
@@ -735,6 +751,7 @@ impl Game {
                 dead: matches!(s.combat.vitals.life, crate::logic::coop::Life::Dead { .. }),
                 is_me: true,
                 authority: s.net.is_some() && s.is_authority(),
+                elsewhere: None,
             }
         }];
         for (id, r) in &s.remotes {
@@ -750,7 +767,28 @@ impl Game {
                 dead: st.anim == AnimState::Dead,
                 is_me: false,
                 authority: s.authority == Some(*id),
+                elsewhere: None,
             });
+        }
+        // Party members in other zones of the world (from the server's roster).
+        for (id, m) in &s.zone.party {
+            if Some(*id) == s.my_id || s.remotes.contains_key(id) {
+                continue;
+            }
+            if let Some(z) = Self::party_elsewhere(s, *id) {
+                entries.push(PartyEntry {
+                    key: id.0,
+                    name: m.name.clone(),
+                    level: 0,
+                    hp: 0,
+                    max_hp: 0,
+                    downed: false,
+                    dead: false,
+                    is_me: false,
+                    authority: false,
+                    elsewhere: Some(z),
+                });
+            }
         }
         s.combat.hud.set_party(&entries);
 
@@ -1107,15 +1145,43 @@ impl Game {
         }
     }
 
+    /// We changed zone: hits, kill numbers, scaling and revive state belonged to the old one.
+    pub(super) fn combat_zone_reset(&mut self, s: &mut Session) {
+        s.combat.ledger = HitLedger::default();
+        s.combat.kills = KillBook::default();
+        s.combat.scale_players = 1;
+        if let Some(t) = s.combat.revive.target.take() {
+            s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
+                target: t,
+                active: false,
+            }));
+        }
+        s.combat.revive = ReviveChannel::default();
+        s.combat.reviving_me.clear();
+        s.combat.remote_steps.clear();
+        s.combat.remote_anim.clear();
+        for id in std::mem::take(&mut s.combat.remote_sliding) {
+            audio::set_loop(&key_for(id), ev::WALL_SLIDE, None, false);
+        }
+    }
+
     /// A player left: drop their audio/revive bookkeeping.
-    pub(super) fn combat_on_player_left(&mut self, s: &mut Session, id: PlayerId) {
+    /// `left_world`: false when they only walked into another zone.
+    pub(super) fn combat_on_player_left(
+        &mut self,
+        s: &mut Session,
+        id: PlayerId,
+        left_world: bool,
+    ) {
         s.combat.remote_steps.remove(&id);
         s.combat.remote_anim.remove(&id);
         if s.combat.remote_sliding.remove(&id) {
             audio::set_loop(&key_for(id), ev::WALL_SLIDE, None, false);
         }
         s.combat.reviving_me.remove(&id);
-        audio::play(ev::LEFT);
+        if left_world {
+            audio::play(ev::LEFT);
+        }
     }
 
     pub(super) fn combat_on_player_joined(&mut self) {
@@ -1340,6 +1406,9 @@ impl Game {
                 let name = s.remote_name(from);
                 s.combat.fx.bind_mut().ping(V2::from_arr(pos), &name, kind);
                 audio::play(ev::UI_MOVE);
+            }
+            GameEvent::PropChanged { id, state } => {
+                self.apply_shared_prop(s, &id, state);
             }
             // Pre-existing variants are handled by `Game::handle_event`.
             _ => {}

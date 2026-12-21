@@ -184,6 +184,11 @@ impl PlayerAvatar {
         base.set_velocity(Vector2::ZERO);
     }
 
+    /// Hitbox of the swing in progress, if it is active this tick.
+    pub fn attack_box(&self) -> Option<Rect> {
+        self.controller.attack_hitbox(self.feet()).map(|(r, _)| r)
+    }
+
     pub fn hurtbox(&self) -> Rect {
         Rect::from_feet(self.feet(), HURTBOX.x, HURTBOX.y)
     }

@@ -70,6 +70,16 @@ impl Outbox {
         self.with(|i| i.player_states.remove(&from));
     }
 
+    /// Zone change: drops every undelivered snapshot (they belong to the old zone) and queues
+    /// `bytes` (the `ZoneWelcome`) in one step, so no old-zone snapshot can follow it.
+    pub fn reset_states_then_push(&self, bytes: Bytes) {
+        self.with(|i| {
+            i.player_states.clear();
+            i.entity_states = None;
+        });
+        self.push_reliable(bytes);
+    }
+
     pub fn set_entity_states(&self, bytes: Bytes) {
         self.with(|i| {
             if !i.closed {

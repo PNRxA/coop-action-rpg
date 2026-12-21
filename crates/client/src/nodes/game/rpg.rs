@@ -1,15 +1,14 @@
-//! RPG layer of a play session: loot pickups, chests, checkpoints, potions, death penalty and
-//! the HUD. A child module of `game` so it can reach `Game`/`Session` internals without
+//! RPG layer of a play session: loot pickups, chest loot, potions, death penalty and the HUD.
+//! (Chests and checkpoint shrines themselves are zone props, see `game/travel.rs`.) A child module of `game` so it can reach `Game`/`Session` internals without
 //! widening their API.
 
 use coop_protocol::{ClientMsg, GameEvent, Rarity};
-use godot::classes::{CanvasLayer, Input, Label, Node2D};
+use godot::classes::{CanvasLayer, Input, Node2D};
 use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::character::Character;
 use crate::logic::items::{Item, PotionEffect};
-use crate::logic::level::Level;
 use crate::logic::loot::{Drop, roll_chest, roll_kill};
 use crate::logic::math::V2;
 use crate::logic::pickups::{DROPPED_DELAY, POP_DELAY, PickupBody};
@@ -17,8 +16,6 @@ use crate::nodes::hud::{Hud, HudData};
 use crate::nodes::{gv, loot_visuals as vis, theme};
 
 pub(super) const POTION_COOLDOWN: f32 = 4.0;
-/// Interaction reach around a chest/shrine (half extents).
-const REACH: V2 = V2::new(14.0, 18.0);
 
 struct Pickup {
     body: PickupBody,
@@ -26,25 +23,10 @@ struct Pickup {
     node: Gd<Node2D>,
 }
 
-struct Chest {
-    pos: V2,
-    opened: bool,
-    lid: Gd<Node2D>,
-    prompt: Gd<Label>,
-}
-
-struct Shrine {
-    pos: V2,
-    flame: Gd<Node2D>,
-}
-
 /// Per-session RPG state (instanced: everything here is local to this player).
 pub(super) struct RpgSession {
     pub hud: Hud,
     pickups: Vec<Pickup>,
-    chests: Vec<Chest>,
-    shrines: Vec<Shrine>,
-    active_shrine: Option<usize>,
     pub potion_cd: f32,
     pub fury: f32,
     fury_pct: i32,
@@ -53,38 +35,10 @@ pub(super) struct RpgSession {
 }
 
 impl RpgSession {
-    pub fn new(world: &mut Gd<Node2D>, level: &Level, layer: &mut Gd<CanvasLayer>) -> Self {
-        let chests = level
-            .chests
-            .iter()
-            .map(|&pos| {
-                let (mut root, lid, prompt) = vis::chest_visual();
-                root.set_position(gv(pos));
-                world.add_child(&root);
-                Chest {
-                    pos,
-                    opened: false,
-                    lid,
-                    prompt,
-                }
-            })
-            .collect();
-        let shrines = level
-            .checkpoints
-            .iter()
-            .map(|&pos| {
-                let (mut root, flame) = vis::shrine_visual();
-                root.set_position(gv(pos));
-                world.add_child(&root);
-                Shrine { pos, flame }
-            })
-            .collect();
+    pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
         Self {
             hud: Hud::new(layer),
             pickups: Vec::new(),
-            chests,
-            shrines,
-            active_shrine: None,
             potion_cd: 0.0,
             fury: 0.0,
             fury_pct: 0,
@@ -97,20 +51,17 @@ impl RpgSession {
         self.pickups.len()
     }
 
-    pub fn chest_count(&self) -> (usize, usize) {
-        (
-            self.chests.iter().filter(|c| c.opened).count(),
-            self.chests.len(),
-        )
-    }
-
     pub fn free(&mut self) {
         self.hud.free();
+        self.clear_pickups();
     }
-}
 
-fn near(a: V2, b: V2) -> bool {
-    (a.x - b.x).abs() <= REACH.x && (a.y - b.y).abs() <= REACH.y
+    /// Removes loot lying in the world (zone change).
+    pub fn clear_pickups(&mut self) {
+        for mut p in self.pickups.drain(..) {
+            p.node.queue_free();
+        }
+    }
 }
 
 impl Game {
@@ -178,22 +129,12 @@ impl Game {
         });
     }
 
-    pub(super) fn open_chest(&mut self, s: &mut Session, i: usize) -> bool {
-        let Some(c) = s.rpg.chests.get_mut(i) else {
-            return false;
-        };
-        if c.opened {
-            return false;
-        }
-        c.opened = true;
-        c.prompt.set_visible(false);
-        vis::set_chest_open(&mut c.lid, true);
-        let pos = c.pos;
+    /// Loot for a chest opened at `pos` (wired to the zone props' `chest_opened` hook).
+    pub(super) fn chest_loot(&mut self, s: &mut Session, pos: V2) {
         let drops = roll_chest(&mut s.rng, self.character.level);
         self.spawn_drops(s, pos, drops, POP_DELAY);
         crate::nodes::audio::play_at(crate::logic::audio::ev::CHEST, pos);
         s.toast("Opened a treasure chest!");
-        true
     }
 
     /// Quick-use: drinks the smallest healing potion. Returns true if one was drunk.
@@ -302,7 +243,7 @@ impl Game {
         }
     }
 
-    /// Per-tick RPG update: timers, hotkeys, chests, shrines, pickups, HUD.
+    /// Per-tick RPG update: timers, hotkeys, pickups, HUD.
     pub(super) fn rpg_tick(&mut self, s: &mut Session, dt: f32, accept_input: bool) {
         let r = &mut s.rpg;
         r.t += dt;
@@ -319,39 +260,7 @@ impl Game {
             self.quick_potion(s);
         }
 
-        // Chests: stand next to one and press up (or the bot walks into it).
-        let mut prompt = None;
-        let mut open = None;
-        for (i, c) in s.rpg.chests.iter_mut().enumerate() {
-            let close = alive && !c.opened && near(feet, c.pos);
-            c.prompt.set_visible(close);
-            if close {
-                prompt = Some("Up: open chest".to_owned());
-                if accept_input && (bot || input.is_action_just_pressed("move_up")) {
-                    open = Some(i);
-                }
-            }
-        }
-        if let Some(i) = open {
-            self.open_chest(s, i);
-        }
-
-        // Checkpoints: touching one makes it the respawn point.
-        let t = s.rpg.t;
-        let mut activated = None;
-        for (i, sh) in s.rpg.shrines.iter_mut().enumerate() {
-            if alive && near(feet, sh.pos) && s.rpg.active_shrine != Some(i) {
-                activated = Some(i);
-            }
-            vis::set_shrine_lit(&mut sh.flame, s.rpg.active_shrine == Some(i), t);
-        }
-        if let Some(i) = activated {
-            s.rpg.active_shrine = Some(i);
-            let pos = s.rpg.shrines[i].pos;
-            s.player.bind_mut().spawn = pos;
-            crate::nodes::audio::play(crate::logic::audio::ev::CHECKPOINT);
-            s.toast("Checkpoint reached");
-        }
+        let prompt = s.zone.prompt.map(str::to_owned);
 
         // Pickups.
         let target = alive.then(|| V2::new(feet.x, feet.y - 12.0));

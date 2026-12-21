@@ -320,5 +320,39 @@
         "loop": false
       }
     }
+  },
+  "lever": {
+    "sheet": "res://assets/props/lever.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 3,
+    "anchor": [
+      8,
+      14
+    ],
+    "collision": null,
+    "animations": {
+      "off": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "pull": {
+        "row": 1,
+        "frames": 3,
+        "fps": 12,
+        "loop": false
+      },
+      "on": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "floor switch that opens gates; interact (up) or strike it"
   }
 }

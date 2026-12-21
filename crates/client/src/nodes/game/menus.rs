@@ -280,6 +280,10 @@ impl Game {
         if self.session.is_none() || self.opts.bot {
             return;
         }
+        // The world map / shrine menu / sign handle their own keys.
+        if self.session.as_ref().is_some_and(|s| s.zone.overlay_open()) {
+            return;
+        }
         let i = Input::singleton();
         if let Some(m) = &self.rpg.menu {
             if i.is_action_just_pressed("ui_cancel") || i.is_action_just_pressed("menu") {

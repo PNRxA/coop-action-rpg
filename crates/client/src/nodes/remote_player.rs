@@ -46,11 +46,13 @@ impl RemotePlayer {
         let mut label = Label::new_alloc();
         label.set_text(name);
         label.add_theme_font_size_override("font_size", 8);
-        label.set_position(Vector2::new(-30.0, -62.0));
-        label.set_size(Vector2::new(60.0, 10.0));
+        label.set_position(Vector2::new(-45.0, -62.0));
+        label.set_size(Vector2::new(90.0, 10.0));
         label.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         label.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
-        label.add_theme_constant_override("outline_size", 3);
+        label.add_theme_constant_override("outline_size", 2);
+        // Bitmap font from the pixel UI skin.
+        super::theme::apply(&mut label);
         let mat = flash_material();
         rig.set_material(&mat);
         inherit_material(&rig.clone().upcast());

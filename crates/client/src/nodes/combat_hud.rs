@@ -1,15 +1,21 @@
-//! Screen-space combat HUD owned by the play session: compact party list (top right),
-//! low-health vignette, downed/revive status line with a progress bar. Built in code; it sits on
-//! its own `CanvasLayer` so it never conflicts with the main HUD.
+//! Screen-space combat HUD owned by the play session: party panel (top right; everyone in the
+//! world, with HP bars for players in your zone and the zone name for the others), low-health
+//! vignette, downed/revive status line with a progress bar. Styled with the pixel UI skin
+//! (`nodes/theme.rs`: bitmap font, `HudPanel`, `HpBar`/`CdBar`); it sits on its own
+//! `CanvasLayer` so it never overlaps the main HUD (top left).
 
 use godot::classes::control::LayoutPreset;
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, HBoxContainer, Label, Node2D, ProgressBar, Shader,
+    CanvasLayer, ColorRect, Control, Label, Node2D, PanelContainer, ProgressBar, Shader,
     ShaderMaterial, VBoxContainer,
 };
 use godot::prelude::*;
 
+use super::theme;
+
 const VIGNETTE_SHADER: &str = "res://shaders/low_health_vignette.gdshader";
+const PANEL_W: f32 = 104.0;
+const BAR_W: f32 = 92.0;
 
 /// One party-list row.
 pub struct PartyEntry {
@@ -22,6 +28,8 @@ pub struct PartyEntry {
     pub dead: bool,
     pub is_me: bool,
     pub authority: bool,
+    /// Zone name when the member is in another zone (no HP shown then).
+    pub elsewhere: Option<String>,
 }
 
 struct Row {
@@ -33,23 +41,25 @@ struct Row {
 pub struct CombatHud {
     layer: Gd<CanvasLayer>,
     vignette_mat: Gd<ShaderMaterial>,
+    panel: Gd<PanelContainer>,
     party_box: Gd<VBoxContainer>,
     rows: Vec<Row>,
     status: Gd<Label>,
     progress: Gd<ProgressBar>,
 }
 
-fn small_label(text: &str) -> Gd<Label> {
+fn label(text: &str, variation: &str) -> Gd<Label> {
     let mut l = Label::new_alloc();
     l.set_text(text);
-    l.add_theme_font_size_override("font_size", 8);
+    l.set_theme_type_variation(variation);
     l.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
-    l.add_theme_constant_override("outline_size", 3);
+    l.add_theme_constant_override("outline_size", 2);
     l
 }
 
-fn bar(w: f32, h: f32) -> Gd<ProgressBar> {
+fn bar(variation: &str, w: f32, h: f32) -> Gd<ProgressBar> {
     let mut b = ProgressBar::new_alloc();
+    b.set_theme_type_variation(variation);
     b.set_show_percentage(false);
     b.set_custom_minimum_size(Vector2::new(w, h));
     b.set_max(1.0);
@@ -74,30 +84,41 @@ impl CombatHud {
         vignette.set_material(&mat);
         layer.add_child(&vignette);
 
+        let mut root = Control::new_alloc();
+        root.set_anchors_preset(LayoutPreset::FULL_RECT);
+        root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        theme::apply(&mut root);
+
+        // Absolute positions in the 640x360 base viewport; the main HUD panel is top-left.
+        let mut panel = PanelContainer::new_alloc();
+        panel.set_theme_type_variation("HudPanel");
+        panel.set_position(Vector2::new(640.0 - PANEL_W - 4.0, 4.0));
+        panel.set_custom_minimum_size(Vector2::new(PANEL_W, 0.0));
+        panel.set_visible(false);
         let mut party_box = VBoxContainer::new_alloc();
-        // Absolute position in the 640x360 base viewport, right below the top-right corner (the
-        // main HUD panel sits top-left).
-        party_box.set_position(Vector2::new(640.0 - 112.0, 4.0));
-        party_box.set_custom_minimum_size(Vector2::new(108.0, 0.0));
-        party_box.add_theme_constant_override("separation", 0);
-        layer.add_child(&party_box);
+        party_box.add_theme_constant_override("separation", 2);
+        panel.add_child(&party_box);
+        root.add_child(&panel);
 
         let mut center = VBoxContainer::new_alloc();
-        center.set_position(Vector2::new(320.0 - 80.0, 30.0));
-        center.set_custom_minimum_size(Vector2::new(160.0, 0.0));
-        let mut status = small_label("");
+        center.set_position(Vector2::new(320.0 - 90.0, 34.0));
+        center.set_custom_minimum_size(Vector2::new(180.0, 0.0));
+        center.add_theme_constant_override("separation", 2);
+        let mut status = label("", "Label");
         status.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        status.set_custom_minimum_size(Vector2::new(160.0, 0.0));
-        let mut progress = bar(160.0, 5.0);
+        status.set_custom_minimum_size(Vector2::new(180.0, 0.0));
+        let mut progress = bar("CdBar", 180.0, 4.0);
         progress.set_visible(false);
         center.add_child(&status);
         center.add_child(&progress);
-        layer.add_child(&center);
+        root.add_child(&center);
+        layer.add_child(&root);
 
         parent.add_child(&layer);
         Self {
             layer,
             vignette_mat: mat,
+            panel,
             party_box,
             rows: Vec::new(),
             status,
@@ -125,7 +146,7 @@ impl CombatHud {
         }
     }
 
-    /// Updates the party list (rows are rebuilt only when membership changes).
+    /// Updates the party panel (rows are rebuilt only when membership changes). Hidden solo.
     pub fn set_party(&mut self, entries: &[PartyEntry]) {
         let same = self.rows.len() == entries.len()
             && self.rows.iter().zip(entries).all(|(r, e)| r.key == e.key);
@@ -135,23 +156,19 @@ impl CombatHud {
                 child.queue_free();
             }
             self.rows.clear();
-            // Solo: no party list.
+            self.panel.set_visible(entries.len() > 1);
             if entries.len() <= 1 {
                 return;
             }
             for e in entries {
-                let mut row = HBoxContainer::new_alloc();
-                row.add_theme_constant_override("separation", 2);
-                let mut label = small_label("");
-                label.set_custom_minimum_size(Vector2::new(70.0, 0.0));
+                let mut row = VBoxContainer::new_alloc();
+                row.add_theme_constant_override("separation", 0);
+                let mut label = label("", "DimLabel");
+                label.set_custom_minimum_size(Vector2::new(BAR_W, 0.0));
                 label.set_clip_text(true);
-                let mut b = bar(36.0, 4.0);
-                b.set_position(Vector2::new(0.0, 4.0));
-                let mut bar_center = Control::new_alloc();
-                bar_center.set_custom_minimum_size(Vector2::new(36.0, 10.0));
-                bar_center.add_child(&b);
+                let b = bar("HpBar", BAR_W, 3.0);
                 row.add_child(&label);
-                row.add_child(&bar_center);
+                row.add_child(&b);
                 self.party_box.add_child(&row);
                 self.rows.push(Row {
                     key: e.key,
@@ -162,24 +179,31 @@ impl CombatHud {
         }
         for (r, e) in self.rows.iter_mut().zip(entries) {
             let mark = if e.authority { "*" } else { "" };
-            let state = if e.dead {
-                " x"
+            let text = if let Some(z) = &e.elsewhere {
+                format!("{} - {z}", e.name)
+            } else if e.dead {
+                format!("{mark}{} Lv{} x", e.name, e.level)
             } else if e.downed {
-                " DOWN"
+                format!("{mark}{} DOWN", e.name)
             } else {
-                ""
+                format!("{mark}{} Lv{}", e.name, e.level)
             };
-            let text = format!("{mark}{} {}{state}", e.name, e.level);
             if r.label.get_text() != text.as_str() {
                 r.label.set_text(&text);
             }
-            r.label.set_modulate(if e.downed || e.dead {
-                Color::from_rgba8(255, 110, 110, 255)
-            } else if e.is_me {
-                Color::from_rgba8(255, 240, 170, 255)
-            } else {
-                Color::WHITE
-            });
+            r.label.add_theme_color_override(
+                "font_color",
+                if e.downed || e.dead {
+                    theme::COL_BAD
+                } else if e.elsewhere.is_some() {
+                    theme::COL_DIM
+                } else if e.is_me {
+                    theme::COL_ACCENT
+                } else {
+                    theme::COL_TEXT
+                },
+            );
+            r.bar.set_visible(e.elsewhere.is_none());
             let frac = if e.max_hp > 0 {
                 e.hp as f32 / e.max_hp as f32
             } else {

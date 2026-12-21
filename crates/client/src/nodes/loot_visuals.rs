@@ -1,8 +1,9 @@
-//! Placeholder world visuals for loot, chests and checkpoint shrines (Polygon2D shapes, coloured
-//! by rarity). Real sprites can replace these later (`assets/vfx/loot_glow.png` etc.).
+//! Placeholder world visuals for loot pickups (Polygon2D shapes, coloured by rarity).
+//! Real sprites can replace these later (`assets/vfx/loot_glow.png` etc.). Chests and shrines
+//! are sprite props (`nodes/props.rs`).
 
 use coop_protocol::Rarity;
-use godot::classes::{Label, Node2D, Polygon2D};
+use godot::classes::{Node2D, Polygon2D};
 use godot::prelude::*;
 
 use super::{rect_points, theme};
@@ -107,77 +108,4 @@ pub fn animate_pickup(node: &mut Gd<Node2D>, age: f32, grounded: bool) {
             }
         }
     }
-}
-
-/// Treasure chest; origin = bottom centre. Returns (root, lid, prompt label).
-pub fn chest_visual() -> (Gd<Node2D>, Gd<Node2D>, Gd<Label>) {
-    let mut root = Node2D::new_alloc();
-    root.set_z_index(-1);
-    root.add_child(&rect(
-        [-8.0, -10.0, 16.0, 10.0],
-        Color::from_rgb(0.45, 0.28, 0.14),
-    ));
-    root.add_child(&rect(
-        [-8.0, -10.0, 16.0, 1.0],
-        Color::from_rgb(0.3, 0.18, 0.08),
-    ));
-    root.add_child(&rect([-1.0, -8.0, 2.0, 3.0], theme::COL_COIN));
-    let mut lid = Node2D::new_alloc();
-    lid.add_child(&rect(
-        [-8.0, -14.0, 16.0, 4.0],
-        Color::from_rgb(0.55, 0.35, 0.18),
-    ));
-    lid.add_child(&rect([-8.0, -11.0, 16.0, 1.0], theme::COL_COIN));
-    root.add_child(&lid);
-    let mut prompt = Label::new_alloc();
-    prompt.set_text("^ open");
-    prompt.add_theme_font_size_override("font_size", 8);
-    prompt.add_theme_color_override("font_color", theme::COL_ACCENT);
-    prompt.set_position(Vector2::new(-15.0, -28.0));
-    prompt.set_visible(false);
-    root.add_child(&prompt);
-    (root, lid, prompt)
-}
-
-pub fn set_chest_open(lid: &mut Gd<Node2D>, open: bool) {
-    if open {
-        lid.set_position(Vector2::new(-6.0, -4.0));
-        lid.set_rotation(-0.6);
-        lid.set_modulate(Color::from_rgb(0.7, 0.7, 0.7));
-    }
-}
-
-/// Checkpoint shrine; returns (root, flame).
-pub fn shrine_visual() -> (Gd<Node2D>, Gd<Node2D>) {
-    let mut root = Node2D::new_alloc();
-    root.set_z_index(-1);
-    root.add_child(&rect(
-        [-5.0, -4.0, 10.0, 4.0],
-        Color::from_rgb(0.4, 0.42, 0.5),
-    ));
-    root.add_child(&rect(
-        [-3.0, -20.0, 6.0, 16.0],
-        Color::from_rgb(0.5, 0.52, 0.6),
-    ));
-    root.add_child(&rect(
-        [-5.0, -22.0, 10.0, 2.0],
-        Color::from_rgb(0.4, 0.42, 0.5),
-    ));
-    let mut flame = Node2D::new_alloc();
-    flame.add_child(&poly(
-        &[(0.0, -32.0), (3.0, -25.0), (0.0, -22.0), (-3.0, -25.0)],
-        Color::from_rgb(0.4, 0.8, 1.0),
-    ));
-    flame.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.2));
-    root.add_child(&flame);
-    (root, flame)
-}
-
-pub fn set_shrine_lit(flame: &mut Gd<Node2D>, lit: bool, t: f32) {
-    let a = if lit {
-        0.8 + 0.2 * (t * 6.0).sin()
-    } else {
-        0.2
-    };
-    flame.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
 }

@@ -300,6 +300,21 @@ def signpost():
     return p.rgba
 
 
+def lever(t=0.0):
+    """Floor lever / switch, 16x16. t: 0 = off (handle tilted left), 1 = on (tilted right)."""
+    p = Painter(16, 16)
+    ang = math.radians(-45 + 90 * t)
+    bx, by = 8, 11
+    tx, ty = bx + 6 * math.sin(ang), by - 6 * math.cos(ang)
+    handle = p.cap((bx, by), (tx, ty), 0.8)
+    p.seg(handle, STEEL_R, top=0, bottom=0, back=1, details=[])
+    knob = p.ell(tx, ty, 1.5, 1.5)
+    p.seg(knob, TEALF_R if t > 0.5 else CLAY_R, top=1, bottom=0, back=0)
+    base = p.rect(3, 11, 12, 13)
+    p.seg(base, STONE_R, top=1, bottom=0, back=0, details=[(p.px(5, 12) | p.px(10, 12), 2)])
+    return p.rgba
+
+
 def _sheet(rows, cw, ch):
     cols = max(len(r) for _, r in rows)
     out = np.zeros((len(rows) * ch, cols * cw, 4), dtype=np.uint8)
@@ -341,6 +356,11 @@ PROPS = {
         note="NPC 'Pell the Wandering Moth' - talk/shop trigger"),
     "signpost": dict(cell=(32, 32), anchor=[16, 31], collision=None, rows=lambda: [
         ("idle", [signpost()], 1, False)]),
+    "lever": dict(cell=(16, 16), anchor=[8, 14], collision=None, rows=lambda: [
+        ("off", [lever(0.0)], 1, False),
+        ("pull", [lever(t) for t in (0.3, 0.65, 1.0)], 12, False),
+        ("on", [lever(1.0)], 1, False)],
+        note="floor switch that opens gates; interact (up) or strike it"),
 }
 
 

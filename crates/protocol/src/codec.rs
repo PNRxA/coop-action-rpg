@@ -161,6 +161,10 @@ mod tests {
                 pos: [10.0, 20.0],
                 kind: 1,
             },
+            GameEvent::PropChanged {
+                id: "hub/gate0".into(),
+                state: 1,
+            },
         ];
         for event in events {
             roundtrip(ClientMsg::Event(event.clone()));
@@ -169,6 +173,21 @@ mod tests {
                 event,
             });
         }
+        roundtrip(ClientMsg::SetZone { zone: "hub".into() });
+        roundtrip(ServerMsg::ZoneWelcome(ZoneWelcome {
+            zone: "hub".into(),
+            authority: PlayerId(3),
+            players: vec![],
+            entities: vec![EntityState::default()],
+            props: vec![("hub/gate0".into(), 1)],
+        }));
+        roundtrip(ServerMsg::Party {
+            members: vec![PartyMember {
+                id: PlayerId(1),
+                name: "Ada".into(),
+                zone: "hub".into(),
+            }],
+        });
         let mut st = sample_state();
         st.anim = AnimState::Downed;
         roundtrip(ClientMsg::State(st));

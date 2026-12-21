@@ -1,0 +1,198 @@
+//! World map screen: discovered zones laid out by their `map` coordinates, the local player's
+//! position and where party members are.
+
+use std::collections::BTreeSet;
+
+use godot::classes::control::LayoutPreset;
+use godot::classes::{ColorRect, Control, Label};
+use godot::prelude::*;
+
+use super::theme;
+use crate::logic::math::V2;
+use crate::logic::world::{WorldDef, map_rect};
+use crate::logic::zone::{Biome, TILE};
+
+/// A party member as the map shows them.
+pub struct MapMember {
+    pub name: String,
+    pub zone: String,
+    /// Position inside the zone (pixels), when known (same zone as us).
+    pub pos: Option<V2>,
+}
+
+const AREA: Rect2 = Rect2 {
+    position: Vector2::new(20.0, 34.0),
+    size: Vector2::new(600.0, 280.0),
+};
+
+fn rect(pos: Vector2, size: Vector2, c: Color) -> Gd<ColorRect> {
+    let mut r = ColorRect::new_alloc();
+    r.set_position(pos);
+    r.set_size(size);
+    r.set_color(c);
+    r.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+    r
+}
+
+fn label(text: &str, pos: Vector2, size: i32, c: Color) -> Gd<Label> {
+    let mut l = Label::new_alloc();
+    l.set_text(text);
+    l.set_position(pos);
+    l.add_theme_font_size_override("font_size", size);
+    l.add_theme_color_override("font_color", c);
+    l.add_theme_color_override("font_outline_color", Color::from_rgba8(8, 8, 14, 255));
+    l.add_theme_constant_override("outline_size", 2);
+    l
+}
+
+fn biome_color(b: Biome) -> Color {
+    match b {
+        Biome::Ruins => Color::from_rgb(0.30, 0.42, 0.28),
+        Biome::Crystal => Color::from_rgb(0.22, 0.32, 0.58),
+    }
+}
+
+/// Builds the full-screen map control.
+pub fn build(
+    world: &WorldDef,
+    discovered: &BTreeSet<String>,
+    current: &str,
+    me: V2,
+    party: &[MapMember],
+) -> Gd<Control> {
+    let mut root = Control::new_alloc();
+    root.set_anchors_preset(LayoutPreset::FULL_RECT);
+    theme::apply(&mut root);
+    root.add_child(&rect(
+        Vector2::ZERO,
+        Vector2::new(640.0, 360.0),
+        Color::from_rgba(0.03, 0.03, 0.06, 0.97),
+    ));
+    let title = world.zone(current).map_or_else(
+        || "World map".to_owned(),
+        |z| format!("World map  -  {}", z.name),
+    );
+    root.add_child(&label(
+        &title,
+        Vector2::new(20.0, 10.0),
+        16,
+        theme::COL_ACCENT,
+    ));
+
+    let (x0, y0, x1, y1) = world.bounds();
+    let (w, h) = ((x1 - x0).max(1) as f32, (y1 - y0).max(1) as f32);
+    let scale = (AREA.size.x / w).min(AREA.size.y / h);
+    let origin = AREA.position
+        + Vector2::new(
+            (AREA.size.x - w * scale) / 2.0,
+            (AREA.size.y - h * scale) / 2.0,
+        );
+    let to_screen = |tx: f32, ty: f32| {
+        origin + Vector2::new((tx - x0 as f32) * scale, (ty - y0 as f32) * scale)
+    };
+
+    let mut names = Vec::new();
+    for z in world.zones.values() {
+        if !discovered.contains(&z.id) && z.id != current {
+            continue;
+        }
+        let r = map_rect(z);
+        let p = to_screen(r.x0 as f32, r.y0 as f32);
+        let size = Vector2::new((r.x1 - r.x0) as f32 * scale, (r.y1 - r.y0) as f32 * scale);
+        let here = z.id == current;
+        let border = if here {
+            theme::COL_ACCENT
+        } else {
+            Color::from_rgb(0.55, 0.58, 0.66)
+        };
+        root.add_child(&rect(p - Vector2::ONE, size + Vector2::ONE * 2.0, border));
+        let mut fill = biome_color(z.biome);
+        if here {
+            fill = fill.lightened(0.25);
+        }
+        root.add_child(&rect(p, size, fill));
+        // Exits as small gaps-of-light on the rectangle edge.
+        for e in &z.exits {
+            let (cx, cy) = e.cells[e.cells.len() / 2];
+            let s = to_screen(r.x0 as f32 + cx as f32 + 0.5, r.y0 as f32 + cy as f32 + 0.5);
+            root.add_child(&rect(
+                s - Vector2::ONE * 1.5,
+                Vector2::ONE * 3.0,
+                Color::from_rgb(0.95, 0.92, 0.75),
+            ));
+        }
+        names.push((z.name.clone(), p, size));
+    }
+    // Names on top of all rectangles.
+    for (name, p, size) in names {
+        let mut l = label(&name, p, 8, theme::COL_TEXT);
+        l.set_size(Vector2::new(size.x.max(60.0), 10.0));
+        l.set_position(p + Vector2::new(0.0, (size.y / 2.0 - 5.0).max(0.0)));
+        if size.x < 60.0 {
+            l.set_position(p + Vector2::new(size.x / 2.0 - 30.0, (size.y / 2.0 - 5.0).max(0.0)));
+        }
+        l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        root.add_child(&l);
+    }
+
+    let zone_px = |zone: &str, pos: V2| -> Option<Vector2> {
+        let z = world.zone(zone)?;
+        Some(to_screen(
+            z.map_pos.0 as f32 + pos.x / TILE,
+            z.map_pos.1 as f32 + pos.y / TILE,
+        ))
+    };
+    // Party members: exact dot in our zone, a marker at the zone centre elsewhere.
+    let mut legend_y = AREA.position.y + AREA.size.y + 4.0;
+    let mut stack: std::collections::BTreeMap<&str, f32> = std::collections::BTreeMap::new();
+    for m in party {
+        let Some(z) = world.zone(&m.zone) else {
+            continue;
+        };
+        let at = match m.pos {
+            Some(p) => zone_px(&m.zone, p),
+            None => {
+                let k = stack.entry(m.zone.as_str()).or_default();
+                *k += 5.0;
+                zone_px(
+                    &m.zone,
+                    V2::new(z.width as f32 * TILE / 2.0, z.height as f32 * TILE / 2.0),
+                )
+                .map(|v| v + Vector2::new(*k - 5.0, 8.0))
+            }
+        };
+        if let Some(at) = at {
+            root.add_child(&rect(
+                at - Vector2::ONE * 2.0,
+                Vector2::ONE * 4.0,
+                Color::from_rgb(0.4, 0.9, 1.0),
+            ));
+        }
+        root.add_child(&label(
+            &format!("{}  -  {}", m.name, z.name),
+            Vector2::new(24.0, legend_y),
+            8,
+            Color::from_rgb(0.4, 0.9, 1.0),
+        ));
+        legend_y += 9.0;
+    }
+    if let Some(at) = zone_px(current, me) {
+        root.add_child(&rect(
+            at - Vector2::ONE * 3.0,
+            Vector2::ONE * 6.0,
+            Color::WHITE,
+        ));
+        root.add_child(&rect(
+            at - Vector2::ONE * 2.0,
+            Vector2::ONE * 4.0,
+            theme::COL_BAD,
+        ));
+    }
+    root.add_child(&label(
+        "M / Esc: close",
+        Vector2::new(540.0, 344.0),
+        8,
+        theme::COL_DIM,
+    ));
+    root
+}
