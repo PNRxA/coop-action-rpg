@@ -65,7 +65,13 @@ fn button(text: &str) -> Gd<Button> {
 
 fn xp_bar(frac: f64, w: f32, h: f32) -> Gd<ProgressBar> {
     let mut b = ProgressBar::new_alloc();
-    b.set_theme_type_variation("HudXpBar");
+    // Plain flat styles: the HUD's textured bar needs more height than these thin bars have.
+    let mut bg = godot::classes::StyleBoxFlat::new_gd();
+    bg.set_bg_color(Color::from_rgba(0.05, 0.05, 0.08, 0.9));
+    let mut fill = godot::classes::StyleBoxFlat::new_gd();
+    fill.set_bg_color(theme::COL_XP);
+    b.add_theme_stylebox_override("background", &bg);
+    b.add_theme_stylebox_override("fill", &fill);
     b.set_show_percentage(false);
     b.set_custom_minimum_size(Vector2::new(w, h));
     b.set_size(Vector2::new(w, h));
