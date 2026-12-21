@@ -95,6 +95,23 @@ impl RenderLayer {
         )
     }
 
+    /// `res://` path of a hat's hair mask (`headgear_NN_hair.png`, may not exist: bands and
+    /// circlets keep the hair whole); `None` for every other layer.
+    pub fn cut_path(self, variant: u16) -> Option<String> {
+        (self == RenderLayer::Headgear).then(|| {
+            format!(
+                "res://assets/characters/{0}/{0}_{1:02}_hair.png",
+                self.dir(),
+                variant
+            )
+        })
+    }
+
+    /// Hair layers (a hat's hair mask hides them under the hat).
+    pub fn is_hair(self) -> bool {
+        matches!(self, RenderLayer::Hair | RenderLayer::HairBack)
+    }
+
     /// `res://` path of a variant's sprite sheet, e.g. `res://assets/characters/hair/hair_01.png`.
     pub fn sheet_path(self, variant: u16) -> String {
         format!(

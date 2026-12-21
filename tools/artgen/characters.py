@@ -92,6 +92,44 @@ def render_sheet(layer, vi, frames=None):
     return sheet, mask
 
 
+# Headgear that sits on the hair instead of over it (bands, circlets, crowns, goggles): the
+# hair stays whole. Every other hat gets a hair mask (`headgear_NN_hair.png`).
+HAIR_KEEP = {"Headband", "Silver Circlet", "Leaf Crown", "Delver Goggles", "Flower Crown",
+             "Geode Circlet", "Emberlore Circlet", "Barkhide Antler Crown", "Paper Party Crown"}
+
+
+def hair_cut_sheet(sheet, frames):
+    """Per-hat hair mask (alpha 255 = hide hair / hair_back there), frame by frame, from the
+    hat's own pixels: in every column the hat covers, hair above the hat's lowest pixel is
+    under (or poking through) it; near the head, hair rising above the hat's top is cut too.
+    Only around the head and only while the hat is on it (a hat knocked off in the death row
+    cuts nothing)."""
+    out = np.zeros_like(sheet)
+    C = rig.CELL
+    for row, col, sk, _ in frames:
+        y0, x0 = row * C, col * C
+        hat = sheet[y0:y0 + C, x0:x0 + C, 3] > 0
+        if not hat.any():
+            continue
+        hx_, hy_ = sk.head
+        ys, xs = np.nonzero(hat)
+        if abs(xs.mean() - hx_) > 9 or abs(ys.mean() - hy_) > 11:
+            continue                       # knocked off: lying away from the head
+        cut = np.zeros((C, C), dtype=bool)
+        near = np.zeros((C, C), dtype=bool)
+        near[max(0, int(hy_) - 18):min(C, int(hy_) + 10), max(0, int(hx_) - 13):min(C, int(hx_) + 14)] = True
+        top = ys.min()
+        for x in np.unique(xs):
+            bottom = ys[xs == x].max()
+            cut[:bottom + 1, x] = True
+        cut[:top, :] |= True
+        cut &= near & ~hat
+        m = np.zeros((C, C, 4), dtype=np.uint8)
+        m[cut] = (255, 255, 255, 255)
+        out[y0:y0 + C, x0:x0 + C] = m
+    return out if out[..., 3].any() else None
+
+
 IMPORT_TEMPLATE = """[remap]
 
 importer="image"
@@ -134,6 +172,13 @@ def build(out_root):
             write_image_import(mpath)
             written.add(mpath)
         sheets[stem] = sheet
+        if layer == "headgear" and P.VARIANTS[layer][vi][0] not in HAIR_KEEP:
+            cut = hair_cut_sheet(sheet, frames)
+            if cut is not None:
+                cpath = os.path.join(d, stem + "_hair.png")
+                Image.fromarray(cut, "RGBA").save(cpath)
+                write_image_import(cpath)
+                written.add(cpath)
     # stale files (renumbered hair_back, masks of parts that lost their channels)
     for layer in P.LAYERS:
         d = os.path.join(croot, layer)
