@@ -169,7 +169,12 @@ fall back to the table above. Names must match the table.
   `windup`, `shove`, `recover`, `hurt`, `death`; fx `cairnwarden_gust` (ground: `roll`)),
   `hushpiper` (40x40: `idle`, `walk`, `play`, `hush`, `recover`, `hurt`, `death`), `hushmote`
   (16x16: `fly`, `windup`, `dart`, `hurt`, `death`), `soughmother` (160x160 boss, anchor (76,
-  104): `glide`, `rest`, `bank`, `swoop`, `inhale`, `beat`, `cast`, `roar`, `hurt`, `death`; fx
+  104), a **packed** sheet (`enemies4.PACKED`: frames row-major in 6 columns, animations carry
+  `col` and may wrap rows): per phase (`_2`, `_3` suffixes for phases 2 and 3: whole; torn wings
+  and a cracked back; shredded wings, a split belly on a blazing core, orbiting shards) `glide`,
+  `bank` / `swoop`, `draw` / `inhale`, `rear` / `beat`, `gather` / `cast` (each attack's telegraph
+  row, held on its last frame, then its attack row), `hurt`; plus `rest`, `roar` and an
+  8-frame `death` that a boss now plays out before it vanishes (`nodes/enemy.rs`); fx
   `soughmother_lance`, `soughmother_debris`, `soughmother_wave` (ground: `shockwave`)). The
   Galewell look: pale bone and slate bodies, rose cloth streamers and teal eyes / gills (kept
   bright by the glow overlays), read by value and silhouette against the pale chasm.
