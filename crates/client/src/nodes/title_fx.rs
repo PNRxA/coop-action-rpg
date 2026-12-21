@@ -10,16 +10,18 @@ use godot::prelude::*;
 use super::lighting::{additive_material, unshaded_material};
 use super::sheet_sprite::texture;
 
-/// (texture, position, colour, base strength, flicker, rotation)
-const GLOWS: [(&str, [f32; 2], [f32; 3], f32, f32, f32); 5] = [
+/// (texture, position, colour, base strength, flicker)
+type Glow = (&'static str, [f32; 2], [f32; 3], f32, f32);
+
+const GLOWS: [Glow; 5] = [
     // the emblem lantern (top of the menu column)
-    ("light_m", [139.0, 62.0], [1.0, 0.75, 0.4], 0.3, 0.08, 0.0),
-    ("light_s", [139.0, 62.0], [1.0, 0.85, 0.55], 0.45, 0.1, 0.0),
+    ("light_m", [139.0, 62.0], [1.0, 0.75, 0.4], 0.3, 0.08),
+    ("light_s", [139.0, 62.0], [1.0, 0.85, 0.55], 0.45, 0.1),
     // the beacon on the hill
-    ("light_l", [536.0, 182.0], [0.55, 0.9, 1.0], 0.22, 0.03, 0.0),
-    ("light_s", [536.0, 178.0], [0.7, 1.0, 1.0], 0.5, 0.05, 0.0),
+    ("light_l", [536.0, 182.0], [0.55, 0.9, 1.0], 0.22, 0.03),
+    ("light_s", [536.0, 178.0], [0.7, 1.0, 1.0], 0.5, 0.05),
     // warm spill low on the left, under the menu
-    ("light_l", [90.0, 330.0], [0.9, 0.5, 0.3], 0.18, 0.04, 0.0),
+    ("light_l", [90.0, 330.0], [0.9, 0.5, 0.3], 0.18, 0.04),
 ];
 
 #[derive(GodotClass)]
@@ -34,14 +36,13 @@ pub struct TitleGlow {
 #[godot_api]
 impl INode2D for TitleGlow {
     fn ready(&mut self) {
-        for (i, (tex, pos, col, strength, flicker, rot)) in GLOWS.into_iter().enumerate() {
+        for (i, (tex, pos, col, strength, flicker)) in GLOWS.into_iter().enumerate() {
             let Some(t) = texture(&format!("res://assets/lights/{tex}.png")) else {
                 continue;
             };
             let mut s = Sprite2D::new_alloc();
             s.set_texture(&t);
             s.set_position(Vector2::new(pos[0], pos[1]));
-            s.set_rotation(rot);
             s.set_material(&additive_material());
             self.base_mut().add_child(&s);
             let c = Color::from_rgba(col[0], col[1], col[2], 1.0);
