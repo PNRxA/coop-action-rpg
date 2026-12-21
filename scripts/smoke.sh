@@ -119,7 +119,7 @@ trials-linked-coop|240||Tethered Hall with two: tethers of two felled together o
 trials-latejoin|300||a third player joins a running Tethered Hall from the hub's trial board: the run's state on arrival, fights the last waves, paid with the others
 trials-handover|300||Gloam Crossing with three: the bearer's client dies (the lantern drops where it was last seen), then the authority's while carrying (the new authority drops it, takes it, delivers)
 trials-eight|300||eight players start the Tethered Hall together: tethers of four, all eight see it start and finish
-lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules, styles set; after a restart the room is the same (hash)
+lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
 lodge-owner-leaves|240||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors
 lodge-door|240||lodgings co-op: a party-only door admits a player who met the owner and refuses one who didn't; a closed door refuses everyone
@@ -1096,7 +1096,9 @@ lodge_hash() { grep -o "$2.*hash=[0-9a-f]*" "$1" | tail -1 | sed 's/.*hash=//'; 
 
 stage_lodge-solo() {
   local L1="$D/decorate.log" L2="$D/check.log"
-  gd --quit-after 3000 -- --solo --zone=hub --lodge-decorate=sparse --lodge-quit --profile=lodge-solo >"$L1" 2>&1
+  # Odile's quest is active: going home and placing a piece are its first two objectives.
+  gd --quit-after 3000 -- --solo --zone=hub --lodge-decorate=sparse --lodge-quit --quest-done=first_light,moss_and_teeth,kindred_flames --quest-start=a_place_of_your_own --profile=lodge-solo >"$L1" 2>&1
+  grep -q "\[quest\] progress a_place_of_your_own #1 1/1" "$L1" || fail "placing a furnishing did not count for Odile's quest"
   grep -q "\[lodge\] entered lodge-0 (owner #0, mine" "$L1" || fail "never entered the own lodging"
   grep -qE "\[lodge\] decorated sparse: bought=[0-9]+ placed=6 refused=0" "$L1" || { grep "\[lodge\]" "$L1" | tail -5; fail "the sparse plan was not placed"; }
   grep -q "\[lodge\] bot done" "$L1" || fail "the decorating bot did not finish"
@@ -1105,8 +1107,13 @@ stage_lodge-solo() {
   [ -n "$H" ] || fail "no layout hash"
   gd --quit-after 1500 -- --solo --zone=hub --lodge-check --profile=lodge-solo >"$L2" 2>&1
   grep -qE "\[lodge\] room check: items=6 wall=0 floor=0 .* hash=$H" "$L2" || { grep "\[lodge\]" "$L2" | tail -3; fail "the room changed after a restart (want hash $H)"; }
-  for l in "$L1" "$L2"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
-  echo "   room hash $H after a restart"
+  # Tell Odile: the quest completes and its five furnishings are earned.
+  local L3="$D/odile.log"
+  gd --quit-after 1500 -- --solo --zone=hub --bot --route= --quest-talk=odile@2 --profile=lodge-solo >"$L3" 2>&1
+  grep -q "\[quest\] complete a_place_of_your_own" "$L3" || fail "Odile's quest did not complete"
+  [ "$(grep -c "\[lodge\] earned furnishing" "$L3")" -eq 5 ] || fail "the quest's five furnishings were not earned"
+  for l in "$L1" "$L2" "$L3"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  echo "   room hash $H after a restart; Odile's quest done"
 }
 
 # Alpha owns the room and edits it live; visitors knock at the hub door.
