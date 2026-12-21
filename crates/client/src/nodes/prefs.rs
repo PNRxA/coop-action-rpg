@@ -150,6 +150,11 @@ pub fn damage_numbers() -> bool {
     with(|s| s.gameplay.damage_numbers)
 }
 
+/// Lights and atmosphere quality (read every frame by `nodes::lighting`; no allocation).
+pub fn lighting() -> crate::logic::prefs::LightingQuality {
+    with(|s| s.video.lighting)
+}
+
 pub fn chat_bubbles() -> bool {
     with(|s| s.gameplay.chat_bubbles)
 }

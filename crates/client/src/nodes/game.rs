@@ -274,6 +274,7 @@ impl INode for Game {
         super::theme::release();
         super::zone_view::release();
         super::sheet_sprite::release();
+        super::lighting::release();
     }
 }
 
