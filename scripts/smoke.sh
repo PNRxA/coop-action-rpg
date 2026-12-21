@@ -1142,14 +1142,16 @@ stage_comfort-settings() {
 stage_trials-pilot-lantern() {
   start_server
   local Z=trial-l-b0b-5-0
-  local C=(--connect="$URL" --world=trpl --zone=$Z --pilot --pilot-level=5 --pilot-wait=2 --pilot-solo-minded)
+  # (Roles reversed: Bravo, who is not the zone's authority, carries the lantern, so its hits
+  # travel to the authority as requests.)
+  local C=(--connect="$URL" --world=trpl --zone=$Z --pilot --pilot-level=5 --pilot-wait=2 --pilot-solo-minded --pilot-roles-reversed)
   gd -- "${C[@]}" --name=Alpha --pilot-seed=3 --profile=trpl-a >"$D/a.log" 2>&1 &
   local A=$!
   wait_log "$D/a.log" "zone welcome: zone=$Z" 300 || fail "Alpha did not get in"
   gd -- "${C[@]}" --name=Bravo --pilot-seed=4 --profile=trpl-b >"$D/b.log" 2>&1 &
   local B=$!
   wait_log "$D/a.log" "\[trial\] started: Gloam Crossing with 2 player(s)" 600 || fail "the pilots never rang the bell together"
-  wait_log "$D/a.log" "\[trial\] lantern taken by" 600 || fail "nobody took the lantern"
+  wait_log "$D/a.log" "\[trial\] lantern taken by #" 600 || fail "Bravo (not the authority) never took the lantern"
   local bites=0
   for _ in $(seq 1500); do
     grep -q "\[trial\] the gloom bites" "$D/a.log" "$D/b.log" 2>/dev/null && grep -q "\[trial\] the bearer was hit: flame" "$D/a.log" 2>/dev/null && { bites=1; break; }

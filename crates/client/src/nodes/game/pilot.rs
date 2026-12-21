@@ -54,6 +54,7 @@ pub(super) struct PilotOpts {
     /// `--pilot-sweep=SECS`: outside the trials, hunt every foe of the zone for this long
     /// (or until a boss falls), then report and quit.
     pub sweep: Option<f32>,
+    pub reversed: bool,
 }
 
 impl PilotOpts {
@@ -81,6 +82,7 @@ impl PilotOpts {
             limit: arg("--pilot-limit=").and_then(|v| v.parse().ok()),
             quit: a.iter().any(|x| x == "--pilot-quit"),
             sweep: arg("--pilot-sweep=").and_then(|v| v.parse().ok()),
+            reversed: a.iter().any(|x| x == "--pilot-roles-reversed"),
         })
     }
 }
@@ -365,6 +367,11 @@ impl Game {
         let mut ids: Vec<u32> = s.remotes.keys().map(|p| p.0).collect();
         ids.push(me.0);
         ids.sort_unstable();
+        // `--pilot-roles-reversed` (on every client): the last to join takes the first role
+        // (the lantern), so the bearer isn't the zone's authority.
+        if run.opts.reversed {
+            ids.reverse();
+        }
         let role = ids.iter().position(|p| *p == me.0).unwrap_or(0);
         let carried = r.carrier.is_some();
         let bearer = if carried {
