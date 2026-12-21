@@ -91,6 +91,8 @@ pub(super) struct Combat {
     clank_swing: u32,
     interact_held: bool,
     forced_down: bool,
+    shot_t: f32,
+    shots_taken: u32,
     status_t: f32,
     bot_attack_t: f32,
     bot_jump_t: f32,
@@ -151,6 +153,8 @@ impl Combat {
             clank_swing: u32::MAX,
             interact_held: false,
             forced_down: false,
+            shot_t: 0.0,
+            shots_taken: 0,
             status_t: 0.0,
             bot_attack_t: 0.0,
             bot_jump_t: 0.0,
@@ -638,7 +642,7 @@ impl Game {
         let frac = hp as f32 / max_hp.max(1) as f32;
         let low = s.combat.vitals.is_alive() && hp > 0 && frac <= fb.low_health;
         let vignette = if s.combat.vitals.is_downed() {
-            0.85
+            0.6
         } else if low {
             s.combat.heartbeat_t -= dt;
             if s.combat.heartbeat_t <= 0.0 {
@@ -653,6 +657,18 @@ impl Game {
         };
         s.combat.hud.set_vignette(vignette);
         self.combat_hud(s);
+
+        // `--fight --shots=DIR` (windowed): periodic combat screenshots for reviewing feel.
+        if self.opts.fight
+            && let Some(dir) = self.opts.shots.clone()
+        {
+            s.combat.shot_t -= dt;
+            if s.combat.shot_t <= 0.0 && s.combat.shots_taken < 40 && s.time > 2.0 {
+                s.combat.shot_t = 0.45;
+                s.combat.shots_taken += 1;
+                self.combat_screenshot(&dir, &format!("combat_{:02}", s.combat.shots_taken));
+            }
+        }
 
         // Ledger housekeeping + periodic status log.
         let ttl = f64::from(s.combat.tuning.coop.hit_ledger_ttl);
@@ -685,6 +701,24 @@ impl Game {
                 godot_print!("[fx] {}", s.combat.fx.bind().spawned_summary());
             }
         }
+    }
+
+    fn combat_screenshot(&self, dir: &str, name: &str) {
+        if godot::classes::DisplayServer::singleton().get_name() == "headless" {
+            return;
+        }
+        let Some(img) = self
+            .base()
+            .get_viewport()
+            .and_then(|v| v.get_texture())
+            .and_then(|t| t.get_image())
+        else {
+            return;
+        };
+        std::fs::create_dir_all(dir).ok();
+        let path = format!("{dir}/{name}.png");
+        img.save_png(&path);
+        godot_print!("[combat] screenshot {path}");
     }
 
     fn combat_hud(&mut self, s: &mut Session) {

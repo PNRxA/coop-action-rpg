@@ -155,6 +155,7 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
 fn button(text: &str) -> Gd<Button> {
     let mut b = Button::new_alloc();
     b.set_text(text);
+    crate::nodes::ui::add_sounds(&b);
     b
 }
 
@@ -178,6 +179,7 @@ fn spacer() -> Gd<Control> {
 
 fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
     let mut b = Button::new_alloc();
+    crate::nodes::ui::add_sounds(&b);
     b.set_theme_type_variation("SlotButton");
     b.set_custom_minimum_size(Vector2::new(SLOT_SIZE, SLOT_SIZE));
     b.set_clip_text(true);
@@ -297,6 +299,7 @@ impl Game {
     }
 
     fn menu_cancel_selection(&mut self) {
+        crate::nodes::audio::play(crate::logic::audio::ev::UI_CANCEL);
         if let Some(m) = &mut self.rpg.menu {
             m.focus = match m.sel.take() {
                 Some(Sel::Bag(i)) => Focus::Bag(i),

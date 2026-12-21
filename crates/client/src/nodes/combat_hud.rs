@@ -75,14 +75,15 @@ impl CombatHud {
         layer.add_child(&vignette);
 
         let mut party_box = VBoxContainer::new_alloc();
-        party_box.set_anchors_preset(LayoutPreset::TOP_RIGHT);
+        // Absolute position in the 640x360 base viewport, right below the top-right corner (the
+        // main HUD panel sits top-left).
         party_box.set_position(Vector2::new(640.0 - 112.0, 4.0));
         party_box.set_custom_minimum_size(Vector2::new(108.0, 0.0));
         party_box.add_theme_constant_override("separation", 0);
         layer.add_child(&party_box);
 
         let mut center = VBoxContainer::new_alloc();
-        center.set_position(Vector2::new(320.0 - 80.0, 250.0));
+        center.set_position(Vector2::new(320.0 - 80.0, 30.0));
         center.set_custom_minimum_size(Vector2::new(160.0, 0.0));
         let mut status = small_label("");
         status.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);

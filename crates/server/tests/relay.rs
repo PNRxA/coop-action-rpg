@@ -273,3 +273,154 @@ async fn appearance_changes_are_broadcast_and_in_snapshots() {
     let b_info = wc.players.iter().find(|p| p.id == wb.your_id).unwrap();
     assert_eq!(b_info.appearance, look);
 }
+
+/// Shared-combat traffic (protocol v2): hits reach every client (the authority applies them),
+/// the authority's verdicts reach everyone, and — what lossless migration relies on — a leaving
+/// authority's last verdicts are delivered before `PlayerLeft`/`AuthorityChanged`.
+#[tokio::test]
+async fn combat_events_and_migration_ordering() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "A", "arena").await;
+    let (mut b, wb) = TestClient::join(&addr, "B", "arena").await;
+    let (mut c, wc) = TestClient::join(&addr, "C", "arena").await;
+    assert_eq!(wc.authority, wa.your_id);
+    a.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wc.your_id))
+        .await;
+    b.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wc.your_id))
+        .await;
+
+    // C swings and hits entity 2: both A (authority) and B see it, from C.
+    c.send(ClientMsg::Event(GameEvent::AttackStarted {
+        dir: [1, 0],
+        weapon: 2,
+    }))
+    .await;
+    let hit = GameEvent::EntityHit {
+        seq: 1,
+        entity: EntityId(2),
+        damage: 7,
+        crit: false,
+        knockback: [150.0, -90.0],
+    };
+    c.send(ClientMsg::Event(hit.clone())).await;
+    for client in [&mut a, &mut b] {
+        let m = client
+            .recv_until(|m| {
+                matches!(
+                    m,
+                    ServerMsg::Event {
+                        event: GameEvent::EntityHit { .. },
+                        ..
+                    }
+                )
+            })
+            .await;
+        assert_eq!(
+            m,
+            ServerMsg::Event {
+                from: wc.your_id,
+                event: hit.clone()
+            }
+        );
+    }
+
+    // The authority resolves it, announces scaling, then leaves immediately.
+    let resolved = GameEvent::HitResolved {
+        attacker: wc.your_id,
+        seq: 1,
+        entity: EntityId(2),
+        applied: true,
+        damage: 7,
+        crit: false,
+        knockback: [150.0, -90.0],
+        hp: 0,
+        max_hp: 53,
+        killed: true,
+        kill_no: 1,
+    };
+    a.send(ClientMsg::Event(GameEvent::EnemyScale { players: 3 }))
+        .await;
+    a.send(ClientMsg::Event(resolved.clone())).await;
+    a.send(ClientMsg::Leave).await;
+
+    for client in [&mut b, &mut c] {
+        // Order: scale, verdict, PlayerLeft, AuthorityChanged (to B, the oldest remaining).
+        let m = client
+            .recv_until(|m| {
+                matches!(
+                    m,
+                    ServerMsg::Event {
+                        event: GameEvent::EnemyScale { .. },
+                        ..
+                    }
+                )
+            })
+            .await;
+        assert_eq!(
+            m,
+            ServerMsg::Event {
+                from: wa.your_id,
+                event: GameEvent::EnemyScale { players: 3 }
+            }
+        );
+        let mut seen_verdict = false;
+        loop {
+            match client.recv().await {
+                ServerMsg::Event { event, .. } if event == resolved => seen_verdict = true,
+                ServerMsg::PlayerLeft { id } => {
+                    assert_eq!(id, wa.your_id);
+                    assert!(
+                        seen_verdict,
+                        "verdict must arrive before the authority leaves"
+                    );
+                }
+                ServerMsg::AuthorityChanged { authority } => {
+                    assert!(seen_verdict);
+                    assert_eq!(authority, wb.your_id);
+                    break;
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // Victim-authoritative player events and revive requests are relayed as-is.
+    c.send(ClientMsg::Event(GameEvent::PlayerDowned {
+        bleed_out: 15.0,
+    }))
+    .await;
+    b.send(ClientMsg::Event(GameEvent::ReviveRequest {
+        target: wc.your_id,
+    }))
+    .await;
+    let m = b
+        .recv_until(|m| {
+            matches!(
+                m,
+                ServerMsg::Event {
+                    event: GameEvent::PlayerDowned { .. },
+                    ..
+                }
+            )
+        })
+        .await;
+    assert!(matches!(m, ServerMsg::Event { from, .. } if from == wc.your_id));
+    let m = c
+        .recv_until(|m| {
+            matches!(
+                m,
+                ServerMsg::Event {
+                    event: GameEvent::ReviveRequest { .. },
+                    ..
+                }
+            )
+        })
+        .await;
+    assert_eq!(
+        m,
+        ServerMsg::Event {
+            from: wb.your_id,
+            event: GameEvent::ReviveRequest { target: wc.your_id }
+        }
+    );
+}

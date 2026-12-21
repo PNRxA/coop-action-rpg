@@ -64,6 +64,8 @@ Open `godot/` in the Godot editor to work on scenes (`just editor`). Release bui
 | Character menu (inventory, sheet, wardrobe, quit) | Esc | Start |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
 | Open a chest | stand at it, Up | Up |
+| Revive a downed teammate (co-op) | hold E next to them | B / Circle |
+| Ping ("look here"; "help" while downed) | G | LB / L1 |
 
 Down-slash only works in the air; landing it on an enemy bounces you up (pogo).
 
@@ -77,6 +79,10 @@ godot --path godot -- --profile=alt                # separate save file (charact
 godot --path godot -- --solo --bot                 # scripted input, for headless tests
 godot --path godot -- --solo --rpg-selftest        # scripted RPG-layer end-to-end check
 godot --path godot -- --solo --rpg-selftest --shots=/tmp/shots   # + PNG of every screen (not headless)
+godot --path godot -- --solo --bot --fight         # bot seeks/fights enemies, revives allies
+godot --path godot -- --solo --bot --fight --shots=/tmp/s  # + periodic combat screenshots
+godot --path godot -- ... --down-after=14          # test hook: drop to 0 HP once, 14 s in (co-op)
+godot --path godot -- ... --max-hp=6               # test hook: cap max HP
 ```
 
 Characters are saved client-side in Godot's `user://characters/` directory (one versioned JSON
@@ -100,13 +106,33 @@ wardrobe) travels with the player to any world.
   you wear, and hair/face/skin/dyes can be changed any time. Other players see changes live.
 - Menus pause the game only in solo; in co-op the world keeps running.
 
+### Combat feel, audio and shared co-op combat
+
+- **Feel**: hit-stop (attacker + victim only, never a global pause), trauma-model camera shake,
+  camera look-ahead with a vertical dead zone, hit-flash shader, slash arcs / hit sparks / dust /
+  death poofs / heal and level-up bursts from `assets/vfx/` (generated placeholders if missing),
+  sprite-digit damage numbers (crits bigger, gold, "!"), low-health vignette + heartbeat, attack
+  buffering and dash i-frames. Every tunable lives in `godot/data/tuning.json`.
+- **Audio**: the `Audio` autoload (`AudioDirector`) plays named events from
+  `assets/audio/sfx/manifest.json` with variation, pitch/volume jitter, polyphony limits and
+  cooldowns; other players' and enemies' sounds are positional. Buses Master/Music/SFX/UI/Ambience
+  (`default_bus_layout.tres`), volumes in **Settings** (saved to `user://settings.json`). Music
+  crossfades between exploration and combat (enemies near / recent fighting), title theme in the
+  menu, looped cave ambience, wall-slide loop, footsteps synced to the run cycle.
+- **Shared combat**: everyone sees and hears every swing, hit, number and kill; enemy HP/damage
+  scale with the number of players present; in co-op, 0 HP means **downed** (15 s bleed-out,
+  teammates revive by holding E nearby) — a full death (bleed-out, or solo) applies the death
+  penalty and respawns you at the last shrine. Party list (top right), nameplates with health bars
+  over other players, join/leave chimes, pings.
+
 ## Checks
 
 ```sh
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace          # includes a real server + WebSocket clients integration test
-GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, 2-client co-op + migration
+GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, RPG, co-op, shared combat,
+                                          # authority leaving mid-fight
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of these on Linux, including the Godot smoke test.
