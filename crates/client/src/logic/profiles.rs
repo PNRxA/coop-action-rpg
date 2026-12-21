@@ -78,8 +78,8 @@ impl ProfileStore {
                         appearance: Some(c.effective_appearance()),
                         title: c.title_text(),
                         coins: c.coins,
-                        name: c.name,
-                        level: c.level,
+                        name: c.name.clone(),
+                        level: super::social::shown_level(&c),
                         broken: false,
                     },
                     Err(_) => ProfileInfo {

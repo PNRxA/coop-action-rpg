@@ -73,8 +73,8 @@ pub struct HudData {
     pub hp: i32,
     pub max_hp: i32,
     pub level: u16,
-    pub xp: u32,
-    pub xp_next: u32,
+    /// The thin bar under the HP bar: (label, current, max). Today XP to the next level.
+    pub progress: (&'static str, u32, u32),
     pub coins: u32,
     pub potions: u32,
     /// Remaining quick-use cooldown as a fraction (0 = ready).
@@ -504,7 +504,11 @@ impl Hud {
             .set_value(f64::from(hp) / f64::from(d.max_hp.max(1)));
         self.hp_text.set_text(&format!("{hp}/{}", d.max_hp));
         self.xp_bar
-            .set_value(f64::from(d.xp) / f64::from(d.xp_next.max(1)));
+            .set_value(f64::from(d.progress.1) / f64::from(d.progress.2.max(1)));
+        self.xp_bar.set_tooltip_text(&format!(
+            "{} {}/{}",
+            d.progress.0, d.progress.1, d.progress.2
+        ));
         self.level.set_text(&d.level.to_string());
         let name = match &d.title {
             Some(t) => format!("{}  {t}", d.name),

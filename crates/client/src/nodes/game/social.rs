@@ -321,7 +321,7 @@ impl Game {
     fn my_profile(&self) -> PlayerProfile {
         let c = &self.character;
         PlayerProfile {
-            level: c.level,
+            level: crate::logic::social::shown_level(c),
             title: c.title_text().unwrap_or_default().to_owned(),
             gear: EquipSlot::ALL
                 .iter()

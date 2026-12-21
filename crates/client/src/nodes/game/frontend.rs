@@ -396,7 +396,7 @@ impl Game {
         info.add_child(&outlined(
             &format!(
                 "Level {}{}",
-                c.level,
+                crate::logic::social::shown_level(c),
                 c.title_text()
                     .map(|t| format!("  \"{t}\""))
                     .unwrap_or_default()
@@ -620,7 +620,8 @@ impl Game {
         col.add_child(&outlined(
             &format!(
                 "Play as {} (Lv {})",
-                self.character.name, self.character.level
+                self.character.name,
+                crate::logic::social::shown_level(&self.character)
             ),
             theme::COL_ACCENT,
             10,
