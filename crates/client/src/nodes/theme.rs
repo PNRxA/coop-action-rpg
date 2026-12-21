@@ -283,6 +283,9 @@ pub fn item_icon(def: u16) -> Option<Gd<Texture2D>> {
 }
 
 fn icon_key(def: u16) -> Option<String> {
+    if let Some(k) = crate::logic::items::icon_hint(def) {
+        return Some(k.to_owned());
+    }
     let d = item_def(def)?;
     if let Some((slot, v)) = d.visual {
         return Some(format!("{}_{v:02}", slot.as_str()));

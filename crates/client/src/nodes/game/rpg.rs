@@ -9,7 +9,7 @@ use godot::prelude::*;
 use super::{Game, Session};
 use crate::logic::character::Character;
 use crate::logic::items::{Item, PotionEffect};
-use crate::logic::loot::{Drop, roll_chest, roll_kill};
+use crate::logic::loot::{Drop, roll_chest, roll_kill_in};
 use crate::logic::math::V2;
 use crate::logic::pickups::{DROPPED_DELAY, POP_DELAY, PickupBody};
 use crate::nodes::hud::{Hud, HudData};
@@ -108,9 +108,13 @@ impl Game {
     }
 
     /// Each player's own loot roll for a kill at `pos`.
+    /// Materials depend on the enemy kind and the zone's biome (`data/balance.json`); the kill
+    /// also counts for bounties and the compendium.
     pub(super) fn on_kill_loot(&mut self, s: &mut Session, pos: V2, enemy_level: u16) {
-        let drops = roll_kill(&mut s.rng, enemy_level, self.character.level);
+        let ctx = Self::kill_ctx(s, pos);
+        let drops = roll_kill_in(&mut s.rng, enemy_level, self.character.level, &ctx);
         self.spawn_drops(s, pos, drops, POP_DELAY);
+        self.econ_kill(ctx.kind);
     }
 
     /// Drops an item from the bag into the world in front of the player.
@@ -133,6 +137,7 @@ impl Game {
         let drops = roll_chest(&mut s.rng, self.character.level);
         self.spawn_drops(s, pos, drops, POP_DELAY);
         s.toast("Opened a treasure chest!");
+        self.econ_chest();
     }
 
     /// Quick-use: drinks the smallest healing potion. Returns true if one was drunk.
@@ -210,6 +215,7 @@ impl Game {
                 let rarity = item.rarity;
                 match self.character.add_item(item.clone()) {
                     Ok(()) => {
+                        self.account().compendium.see_item(item.def);
                         s.rpg.hud.push(&label, theme::rarity_color(rarity));
                         godot_print!("[loot] picked up {label} ({rarity:?})");
                         if rarity >= Rarity::Rare {
@@ -282,6 +288,7 @@ impl Game {
             self.save_character();
         }
 
+        self.econ_tick(s, dt);
         let data = self.hud_data(s, prompt);
         s.rpg.hud.update(&data, dt);
     }

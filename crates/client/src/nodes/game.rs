@@ -5,9 +5,12 @@
 //! the start of each tick, so no Godot object is touched off the main thread.
 
 mod characters;
+mod econ;
+mod econ_selftest;
 mod menus;
 mod rpg;
 mod selftest;
+mod station;
 mod travel;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -868,6 +871,7 @@ impl Game {
     /// Everyone in the world gets XP and their own loot roll for each kill.
     /// Everyone in the world gets XP; each player rolls their own loot, popping out at `pos`.
     fn grant_kill_rewards(&mut self, s: &mut Session, xp: u32, enemy_level: u16, pos: V2) {
+        let xp = self.scaled_kill_xp(s, xp);
         if xp > 0 {
             godot_print!("[game] +{xp} XP from a kill");
         }

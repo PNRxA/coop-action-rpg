@@ -3,6 +3,9 @@
 #   1. solo session with a scripted bot (extension loads, classes register, game loop runs)
 #   2. RPG layer self-test: loot pickup, level-up, every menu screen, equip/unequip/use/drop/
 #      destroy/sort, wardrobe, chest, death penalty, save+reload, character select
+#   2b. economy self-test: merchant buy/sell/buy-back/cosmetics, forge craft/upgrade/reroll/
+#      salvage, stash shared by two characters, bounty accept/complete, compendium milestones +
+#      titles, save/reload of character (v3) and account
 #   3. zones: a route bot walks hub -> rootwound -> hub (two zone transitions)
 #   4. relay server + two bot clients (drop-in, state relay, leave, authority migration, shared
 #      XP, live equipment changes, menus never pause co-op); Alpha walks from the hub into the
@@ -40,6 +43,11 @@ echo "== rpg"
 "$GODOT" --headless --path godot --quit-after 20000 -- --solo --rpg-selftest --zone=hub --profile=smoke-rpg >"$LOGS/rpg.log" 2>&1
 grep -q "rpg self-test ok" "$LOGS/rpg.log" || fail "rpg self-test"
 no_errors "$LOGS/rpg.log" || fail "errors in rpg run"
+
+echo "== economy"
+"$GODOT" --headless --path godot --quit-after 20000 -- --solo --econ-selftest --zone=hub --profile=smoke-econ >"$LOGS/econ.log" 2>&1
+grep -q "economy self-test ok" "$LOGS/econ.log" || fail "economy self-test"
+no_errors "$LOGS/econ.log" || fail "errors in economy run"
 
 echo "== zones"
 "$GODOT" --headless --path godot --quit-after 4000 -- --solo --bot --zone=hub --route=2,1 --profile=smoke-zones >"$LOGS/zones.log" 2>&1

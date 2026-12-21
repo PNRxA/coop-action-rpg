@@ -21,7 +21,7 @@ use super::selftest::SelfTest;
 use crate::logic::character::{Character, GEAR_LOOK_SLOTS, Look, item_for_look};
 use crate::logic::inventory::BAG_COLUMNS;
 use crate::logic::items::{Item, ItemKind, equip_slot_name, equip_slot_tag, tooltip};
-use crate::logic::paperdoll::{DYES, SKIN_TONES};
+use crate::logic::paperdoll::SKIN_TONES;
 use crate::logic::profiles::ProfileStore;
 use crate::logic::stats::{Attribute, MAX_CRIT, Stat};
 use crate::nodes::appearance_rig::{AppearanceRig, variant_count};
@@ -50,6 +50,7 @@ impl Tab {
 pub(super) enum Focus {
     Tab(Tab),
     Resume,
+    Collection,
     Quit,
     Bag(usize),
     Equip(EquipSlot),
@@ -57,6 +58,8 @@ pub(super) enum Focus {
     Sort,
     Attr(usize),
     Reset,
+    /// Title picker on the character sheet (0 = previous, 1 = next).
+    Title(u8),
     /// Wardrobe row, column (0 = prev, 1 = next, 2 = dye).
     Look(usize, u8),
 }
@@ -115,6 +118,8 @@ pub(super) struct RpgState {
     pub new_name: Option<Gd<LineEdit>>,
     /// Self-test only: enemies don't hurt the player.
     pub peaceful: bool,
+    /// Account save, hub stations, compendium (see `game/econ.rs`, `game/station.rs`).
+    pub econ: super::econ::EconState,
 }
 
 /// Wardrobe rows: `None` = skin tone.
@@ -237,7 +242,7 @@ impl Game {
     // -- open / close / hotkeys -----------------------------------------------------------------
 
     pub(super) fn menu_is_open(&self) -> bool {
-        self.rpg.menu.is_some()
+        self.rpg.menu.is_some() || self.station_is_open()
     }
 
     /// Solo play pauses the simulation while a menu is open; co-op never does.
@@ -269,6 +274,7 @@ impl Game {
             m.root.queue_free();
             godot_print!("[ui] menu closed");
         }
+        self.close_station();
     }
 
     /// Menu hotkeys, run every physics frame before the session tick (also while paused).
@@ -278,6 +284,9 @@ impl Game {
         }
         // The world map / shrine menu / sign handle their own keys.
         if self.session.as_ref().is_some_and(|s| s.zone.overlay_open()) {
+            return;
+        }
+        if self.station_hotkeys() {
             return;
         }
         let i = Input::singleton();
@@ -521,6 +530,31 @@ impl Game {
         ok
     }
 
+    /// Cycles the active title through the account's unlocked titles (and none).
+    pub(super) fn act_cycle_title(&mut self, delta: i32) {
+        let mut opts: Vec<Option<String>> = vec![None];
+        opts.extend(
+            crate::logic::compendium::TITLES
+                .iter()
+                .filter(|(id, _)| self.account().titles.contains(*id))
+                .map(|(id, _)| Some((*id).to_owned())),
+        );
+        let cur = opts
+            .iter()
+            .position(|o| *o == self.character.econ.title)
+            .unwrap_or(0) as i32;
+        let next = opts[(cur + delta).rem_euclid(opts.len() as i32) as usize].clone();
+        self.character.econ.title = next;
+        self.menu_message(format!(
+            "Title: {}",
+            self.character.title_text().unwrap_or("none")
+        ));
+        if let Some(m) = &mut self.rpg.menu {
+            m.focus = Focus::Title(u8::from(delta > 0));
+        }
+        self.after_change();
+    }
+
     pub(super) fn act_reset_points(&mut self) {
         self.character.reset_points();
         self.menu_message("Attribute points refunded");
@@ -573,9 +607,11 @@ impl Game {
         let Some(slot) = LOOK_ROWS.get(row).copied().flatten() else {
             return;
         };
+        // Free dyes plus every dye this account has unlocked (shop, forge, milestones).
+        let dyes = crate::logic::cosmetics::usable_dye_colours(&self.account().dyes);
         let cur = self.character.tint(slot);
-        let i = DYES.iter().position(|d| *d == cur).map_or(0, |i| i + 1);
-        self.character.set_tint(slot, DYES[i % DYES.len()]);
+        let i = dyes.iter().position(|d| *d == cur).map_or(0, |i| i + 1);
+        self.character.set_tint(slot, dyes[i % dyes.len()]);
         if let Some(m) = &mut self.rpg.menu {
             m.focus = Focus::Look(row, 2);
         }
@@ -685,6 +721,12 @@ impl Game {
             .connect_other(&gd, |g: &mut Self| g.close_menu());
         header.add_child(&resume);
         m.widgets.insert(Focus::Resume, resume.upcast());
+        let book = button("Collection");
+        book.signals().pressed().connect_other(&gd, |g: &mut Self| {
+            g.open_station_here(super::station::Screen::Compendium);
+        });
+        header.add_child(&book);
+        m.widgets.insert(Focus::Collection, book.upcast());
         let quit = button("Quit to title");
         quit.signals().pressed().connect_other(&gd, |g: &mut Self| {
             g.rpg.quit_requested = true;
@@ -916,6 +958,21 @@ impl Game {
             "3 points per level. Refunds are free.\nDeath drops 10% of carried coins.",
             "DimLabel",
         ));
+        // Title (unlocked through compendium milestones).
+        let mut trow = hbox(3);
+        trow.add_child(&label("Title", ""));
+        for (n, (text, delta)) in [("<", -1), (">", 1)].into_iter().enumerate() {
+            let b = button(text);
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.act_cycle_title(delta));
+            trow.add_child(&b);
+            m.widgets.insert(Focus::Title(n as u8), b.upcast());
+        }
+        let mut t = label(c.title_text().unwrap_or("(none)"), "");
+        t.add_theme_color_override("font_color", theme::COL_ACCENT);
+        trow.add_child(&t);
+        left.add_child(&trow);
         body.add_child(&left);
 
         let st = c.stats();
