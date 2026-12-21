@@ -37,6 +37,33 @@ impl WindowMode {
     }
 }
 
+/// Lights and atmosphere (darkened ambient, lantern lights, ambient particles).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LightingQuality {
+    /// Flat, fully lit world (no ambient darkening, lights or ambient particles).
+    Off,
+    /// Darkened ambient and fewer lights, no flicker, light particles.
+    Low,
+    #[default]
+    High,
+}
+
+impl LightingQuality {
+    pub const ALL: [LightingQuality; 3] = [
+        LightingQuality::Off,
+        LightingQuality::Low,
+        LightingQuality::High,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            LightingQuality::Off => "Off (flat)",
+            LightingQuality::Low => "Low",
+            LightingQuality::High => "High",
+        }
+    }
+}
+
 /// Which button glyphs prompts show.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -73,6 +100,8 @@ pub struct Video {
     pub scale: u8,
     /// Only integer scale factors (crisp pixels, may letterbox).
     pub pixel_perfect: bool,
+    /// Lights and atmosphere quality.
+    pub lighting: LightingQuality,
 }
 
 impl Default for Video {
@@ -81,6 +110,7 @@ impl Default for Video {
             mode: WindowMode::Windowed,
             scale: 2,
             pixel_perfect: true,
+            lighting: LightingQuality::High,
         }
     }
 }

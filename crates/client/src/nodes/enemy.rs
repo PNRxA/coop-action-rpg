@@ -206,13 +206,23 @@ impl EnemyNode {
             visual.add_child(&eye);
         }
         // One flash material for the whole visual (sprite or placeholder parts).
-        let mat = flash_material();
+        let mut mat = flash_material();
+        // Enemies take less of the readability lift than players: lanterns light them too, and
+        // big bright bodies would wash out (see `hit_flash.gdshader`).
+        mat.set_shader_parameter("self_lit", &0.3f32.to_variant());
         visual.set_material(&mat);
         inherit_material(&visual.clone().upcast());
+        // Glow overlays (eyes, cores, rims) are emissive: they stay bright in the dark.
+        if let Some(g) = &mut self.glow {
+            g.sprite.set_use_parent_material(false);
+            g.sprite.set_material(&super::lighting::unshaded_material());
+        }
 
         // Telegraph mark above the head, elite shield bubble.
         let mut warn = diamond(4.0, Color::from_rgba8(255, 70, 60, 255));
         warn.set_visible(false);
+        // Telegraphs and shields must read in any light.
+        warn.set_material(&super::lighting::unshaded_material());
         let mut shield = ellipse(
             size.x * 0.8 + 4.0,
             size.y * 0.75 + 4.0,
@@ -220,6 +230,7 @@ impl EnemyNode {
         );
         shield.set_position(Vector2::new(0.0, -size.y / 2.0));
         shield.set_visible(false);
+        shield.set_material(&super::lighting::unshaded_material());
 
         // Boss: ground warning sprite for the slam.
         if def.is_boss() {
@@ -229,6 +240,7 @@ impl EnemyNode {
                 // Hot and wide: the warning has to read against any floor.
                 g.sprite.set_modulate(Color::from_rgba(1.9, 1.0, 0.7, 1.0));
                 g.sprite.set_scale(Vector2::new(1.25, 1.1));
+                g.sprite.set_material(&super::lighting::unshaded_material());
             }
         }
 

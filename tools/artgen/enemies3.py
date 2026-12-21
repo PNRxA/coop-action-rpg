@@ -274,70 +274,117 @@ def sparkmite_frames():
 # Kilnwraith (64x64 boss): a masked fire spirit on a tail of flame
 # ---------------------------------------------------------------------------
 
-def kilnwraith(pose="idle", f=0, lean=0.0, arms=0.0, fade=0.0, rise=0.0, mask="glow"):
-    """arms: 0 down, 1 raised (cast/roar), -1 swept back (dash); rise: crouch(-) / lift(+)."""
-    p = Painter(64, 64)
-    cx = 30.0 + lean * 6
-    base_y = 62.0
-    top = 20.0 - rise * 4
-    flick = [0.0, 1.0, -0.5, 0.6, -1.0, 0.3][f % 6]
-    # flame tail (the "legs"): tapering flame from the body down to the floor
-    tail_pts = [(cx - 7, top + 22), (cx + 7, top + 22), (cx + 4 + flick, base_y - 6),
-                (cx + 1 - lean * 10, base_y), (cx - 4 + flick, base_y - 4)]
-    tail = p.poly(tail_pts)
-    p.seg(tail, FLAME_R, top=0, bottom=0, back=1, outline_color=EMBER_D, details=[(tail, 3)])
-    inner = p.poly([(cx - 3, top + 22), (cx + 3, top + 22), (cx + 1 + flick * 0.5, base_y - 8)])
-    p.put(inner, AMBER)
-    # cloak/body: soot-iron mantle
-    body = p.poly([(cx - 9, top + 6), (cx + 9, top + 6), (cx + 11 + lean * 3, top + 24), (cx - 10 + lean * 3, top + 24)])
-    p.seg(body, SOOT_R, top=1, bottom=1, back=1,
-          details=[(p.line((cx - 5, top + 8), (cx - 6, top + 23)), 2), (p.line((cx + 3, top + 8), (cx + 4, top + 23)), 4)])
-    # glowing ribs
-    for k in range(3):
-        y = top + 11 + k * 4
-        p.put(p.line((cx - 4, y), (cx + 4, y + 1)) & body, ORANGE if k != 1 else AMBER)
-    # arms: long iron-clawed limbs
+KW = 96   # Kilnwraith cell (boss scale: about twice a player's height with its crown)
+
+
+def _kw_arms(p, cx, sh_y, top, arms, sway):
     for side in (-1, 1):
-        sh = (cx + side * 9, top + 9)
+        sh = (cx + side * 16, sh_y + 3)
         if arms > 0.5:
-            hand = (cx + side * 15, top - 4)
+            el = (cx + side * 24, sh_y - 6)
+            hand = (cx + side * 22, top - 10 + sway)
         elif arms < -0.5:
-            hand = (cx - 16 + side * 2, top + 14)
+            el = (cx - 20 + side * 3, sh_y + 8)
+            hand = (cx - 32 + side * 3, sh_y + 16)
         else:
-            hand = (cx + side * 13 + (4 if side > 0 else 0) * arms, top + 22)
-        m = p.taper(sh, hand, 2.4, 1.4)
-        p.seg(m, SOOT_R if side < 0 else SHELL_R, top=1, bottom=0, back=1)
-        claw = p.ell(hand[0], hand[1], 2.2, 2.0)
-        p.seg(claw, IRON_R, top=1, bottom=1, back=1)
-        if arms > 0.5:
-            p.put(p.ell(hand[0], hand[1] - 3, 2.0, 2.5), AMBER)
-    # hood + iron mask
-    hood = p.ell(cx + 1, top + 2, 8.0, 7.5)
-    p.seg(hood, SOOT_R, top=1, bottom=0, back=1)
-    m = p.ell(cx + 3, top + 3, 4.6, 5.0)
-    p.seg(m, IRON_R, top=1, bottom=1, back=1)
-    if mask == "glow":
-        p.put(p.line((cx + 2, top + 2), (cx + 6, top + 2)), AMBER)
-        p.put(p.px(cx + 5, top + 2), CREAM)
-        p.put(p.line((cx + 3, top + 6), (cx + 5, top + 6)), ORANGE)
-    elif mask == "x":
-        p.put(p.line((cx + 2, top + 1), (cx + 5, top + 4)), INK)
-    else:
-        p.put(p.line((cx + 2, top + 2), (cx + 6, top + 2)), RUST)
-    # crown of flames on the hood
+            el = (cx + side * 22, sh_y + 14)
+            hand = (cx + side * 20 + (6 if side > 0 else 0) * arms, sh_y + 30 + sway)
+        col = SOOT_R if side < 0 else SHELL_R
+        m = p.taper(sh, el, 3.6, 2.8) | p.taper(el, hand, 2.8, 2.0)
+        p.seg(m, col, top=1, bottom=0, back=1, outline_color=hx("0d080b"))
+        p.put(p.px(el[0], el[1]), EMBER_R[3])
+        claw = p.ell(hand[0], hand[1], 3.4, 3.0)
+        p.seg(claw, IRON_R, top=1, bottom=1, back=1, outline_color=hx("0d080b"))
+        for k in (-1, 0, 1):        # talons
+            tip = (hand[0] + k * 2.5, hand[1] + (4 if arms <= 0.5 else -5))
+            p.put(p.line((hand[0] + k * 1.5, hand[1]), tip), STEEL_L)
+        if arms > 0.5:              # fire gathering in the claws
+            p.put(p.ell(hand[0], hand[1] - 5, 3.0, 3.6), ORANGE)
+            p.put(p.ell(hand[0], hand[1] - 5, 1.6, 2.0), CREAM)
+
+
+def kilnwraith(pose="idle", f=0, lean=0.0, arms=0.0, fade=0.0, rise=0.0, mask="glow"):
+    """A towering kiln spirit: a flame column for legs, a broad soot-iron mantle split by a
+    molten core, long iron-clawed arms, a horned kiln-mask and a crown of fire.
+    arms: 0 down, 1 raised (cast/roar), -1 swept back (dash); rise: crouch(-) / lift(+)."""
+    p = Painter(KW, KW)
+    cx = 46.0 + lean * 8
+    base_y = 94.0
+    top = 34.0 - rise * 6          # top of the hood
+    flick = [0.0, 1.5, -0.8, 0.9, -1.5, 0.5][f % 6]
+    sway = [0.0, 0.6, 1.0, 0.4, -0.4, -0.8][f % 6]
+    # --- flame column (legs): two tongues twisting to the floor, hot core inside
+    for side, ph in ((-1, 0.0), (1, 1.3)):
+        x0 = cx + side * 6
+        pts = [(x0 - 6, top + 34), (x0 + 6, top + 34),
+               (x0 + 3 + flick * side, base_y - 14), (x0 + side * 1 - lean * 16, base_y),
+               (x0 - 3 - flick * 0.5, base_y - 12)]
+        tongue = p.poly(pts)
+        p.seg(tongue, FLAME_R, top=0, bottom=0, back=1, outline_color=EMBER_D, details=[(tongue, 3)])
+    core = p.poly([(cx - 6, top + 36), (cx + 6, top + 36), (cx + 2 + flick, base_y - 12), (cx - 2, base_y - 16)])
+    p.put(core, AMBER)
+    p.put(p.poly([(cx - 2, top + 38), (cx + 2, top + 38), (cx + flick * 0.5, base_y - 22)]), CREAM)
+    sh_y = top + 14
+    hem = top + 40
+    if arms < -0.5:               # swept back: behind the mantle
+        _kw_arms(p, cx, sh_y, top, arms, sway)
+    # --- mantle: broad shoulders tapering to a tattered hem
+    lw = lean * 4
+    mantle = p.poly([(cx - 18, sh_y), (cx + 18, sh_y), (cx + 13 + lw, sh_y + 14), (cx + 10 + lw, hem - 2),
+                     (cx + 8 + lw, hem + 6), (cx + 4 + lw, hem), (cx + 1 + lw, hem + 8), (cx - 3 + lw, hem + 1),
+                     (cx - 6 + lw, hem + 7), (cx - 9 + lw, hem - 1), (cx - 12 + lw, sh_y + 14)])
+    p.seg(mantle, SOOT_R, top=1, bottom=1, back=1, outline_color=hx("0d080b"),
+          details=[(p.line((cx - 9, sh_y + 3), (cx - 11, hem - 1)), 2), (p.line((cx + 8, sh_y + 3), (cx + 10, hem - 2)), 4)])
+    # pauldrons: riveted iron plates on the shoulders
+    for side in (-1, 1):
+        pl = p.ell(cx + side * 15, sh_y + 2, 7.0, 4.5)
+        p.seg(pl, IRON_R, top=1, bottom=1, back=1, outline_color=hx("0d080b"))
+        p.put(p.px(cx + side * 15, sh_y + 1), STEEL_L)
+        p.put(p.px(cx + side * 12, sh_y + 3) | p.px(cx + side * 18, sh_y + 3), BRASS_R[5])
+    # molten core: a split down the chest showing the fire inside, with glowing ribs
+    split = p.poly([(cx - 3, sh_y + 4), (cx + 3, sh_y + 4), (cx + 5 + lean * 2, hem - 6), (cx - 4 + lean * 2, hem - 6)])
+    p.put(split & mantle, EMBER_R[3])
+    p.put(p.poly([(cx - 1, sh_y + 6), (cx + 1, sh_y + 6), (cx + 2 + lean * 2, hem - 9), (cx - 1 + lean * 2, hem - 9)])
+          & mantle, AMBER)
     for k in range(4):
-        x = cx - 4 + k * 3
-        h = 4 + ((f + k) % 3) * 1.5
-        fl = p.poly([(x - 1.6, top - 3), (x + flick * 0.4, top - 3 - h), (x + 1.6, top - 3)])
+        y = sh_y + 8 + k * 5
+        rib = (p.line((cx - 9, y + 1), (cx - 4, y)) | p.line((cx + 4, y), (cx + 9, y + 1))) & mantle
+        p.put(rib, ORANGE if k % 2 else EMBER_R[3])
+    if arms >= -0.5:
+        _kw_arms(p, cx, sh_y, top, arms, sway)
+    # --- hood, horned kiln-mask
+    hood = p.ell(cx + 1, top + 6, 10.5, 10.0)
+    p.seg(hood, SOOT_R, top=1, bottom=0, back=1, outline_color=hx("0d080b"))
+    for side in (-1, 1):            # swept horns
+        horn = p.taper((cx + side * 6, top + 1), (cx + side * 15, top - 9), 2.4, 0.6)
+        p.seg(horn, IRON_R, top=1, bottom=0, back=1, outline_color=hx("0d080b"))
+    m = p.ell(cx + 4, top + 7, 6.5, 7.0)
+    p.seg(m, IRON_R, top=1, bottom=1, back=1, outline_color=hx("0d080b"))
+    if mask == "glow":
+        p.put(p.line((cx + 1, top + 5), (cx + 4, top + 6)) | p.line((cx + 6, top + 6), (cx + 9, top + 5)), AMBER)
+        p.put(p.px(cx + 3, top + 6) | p.px(cx + 7, top + 6), CREAM)
+        p.put(p.line((cx + 2, top + 10), (cx + 7, top + 10)), ORANGE)   # grate mouth
+        p.put(p.px(cx + 3, top + 11) | p.px(cx + 5, top + 11) | p.px(cx + 7, top + 11), EMBER_R[3])
+    elif mask == "x":
+        p.put(p.line((cx + 2, top + 4), (cx + 7, top + 9)) | p.line((cx + 7, top + 4), (cx + 2, top + 9)), INK)
+    else:
+        p.put(p.line((cx + 1, top + 6), (cx + 9, top + 6)), RUST)
+    # --- crown of fire: tall licking flames behind the horns
+    for k in range(6):
+        x = cx - 8 + k * 3.4
+        h = 7 + ((f + k) % 3) * 2.5 + (3 if k in (2, 3) else 0)
+        fl = p.poly([(x - 2.2, top - 1), (x + flick * 0.6 + sway * 0.4, top - 1 - h), (x + 2.2, top - 1)])
         p.put(fl & (p.rgba[..., 3] == 0), ORANGE if k % 2 else AMBER)
+        p.put(p.poly([(x - 0.8, top - 1), (x + flick * 0.3, top - 1 - h * 0.5), (x + 0.8, top - 1)])
+              & (p.rgba[..., 3] == 0), CREAM)
     if pose == "dash":      # streak behind
-        for k in range(3):
-            y = top + 10 + k * 6
-            p.put(p.line((cx - 26 + k * 2, y), (cx - 14, y)) & p.rect(1, 1, 62, 62), AMBER if k == 1 else ORANGE)
+        for k in range(4):
+            y = sh_y + k * 8
+            p.put(p.line((cx - 44 + k * 3, y), (cx - 20, y)) & p.rect(1, 1, KW - 2, KW - 2), AMBER if k % 2 else ORANGE)
     if pose == "dive":
-        for k in range(3):
-            x = cx - 6 + k * 6
-            p.put(p.line((x, top - 16), (x, top - 6)) & p.rect(1, 1, 62, 62), AMBER)
+        for k in range(4):
+            x = cx - 12 + k * 8
+            p.put(p.line((x, top - 30), (x, top - 14)) & p.rect(1, 1, KW - 2, KW - 2), AMBER)
     p.rgba[0, :] = 0
     p.rgba[:, 0] = p.rgba[:, -1] = 0
     _fade(p, fade, 29, AMBER)
@@ -427,7 +474,7 @@ ENEMIES = {
     "slagworm": (slagworm_frames, [24, 47], "Slagworm", "burrower"),
     "cinderpot": (cinderpot_frames, [16, 31], "Cinderpot", "mobile mortar (lobber)"),
     "sparkmite": (sparkmite_frames, [8, 8], "Sparkmite", "swarm flyer (anchor = body centre)"),
-    "kilnwraith": (kilnwraith_frames, [32, 63], "Kilnwraith", "boss (agile)"),
+    "kilnwraith": (kilnwraith_frames, [48, 95], "Kilnwraith", "boss (agile)"),
 }
 
 FX = {
@@ -452,8 +499,8 @@ META = {
                   "projectile": "cinderpot_bomb", "projectile_spawn": [20, 11]},
     "sparkmite": {"hitbox": [4, 4, 8, 8], "hp_tier": "minion", "contact_damage": True,
                   "behaviour": "circles its target with its group; windup (flash) then dart"},
-    "kilnwraith": {"hitbox": [19, 23, 26, 40], "hp_tier": "boss", "contact_damage": True,
+    "kilnwraith": {"hitbox": [35, 55, 26, 40], "hp_tier": "boss", "contact_damage": True,
                    "behaviour": "agile boss: crouch->dash (leaves kilnwraith_flame), rise->dive (marked spot), "
                                 "cast (kilnwraith_bolt fan), perch (wall, shoots down)",
-                   "projectile": "kilnwraith_bolt", "projectile_spawn": [42, 35]},
+                   "projectile": "kilnwraith_bolt", "projectile_spawn": [58, 67]},
 }

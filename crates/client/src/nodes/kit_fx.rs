@@ -92,6 +92,9 @@ impl KitFx {
 impl INode2D for KitFx {
     fn ready(&mut self) {
         self.base_mut().set_z_index(40);
+        // Ability effects and status marks are emissive under the lighting model.
+        self.base_mut()
+            .set_material(&super::lighting::unshaded_material());
     }
 
     fn draw(&mut self) {

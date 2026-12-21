@@ -51,6 +51,13 @@ def slash_frame(direction, f):
         band &= n > 0.45
         core &= n > 0.7
     p.put(glow, _a(AQUA, 70 if f < 3 else 40))
+    if f in (1, 2):
+        # motion smear: a translucent fill swept inside the arc (reads as speed, glows under
+        # the lighting because VFX are emissive)
+        smear = inside & (dist < r_in) & (dist >= r_in - 9 * taper) & (taper > 0.15)
+        far = smear & (dist < r_in - 4 * taper)
+        p.put(smear, _a(CYAN, 90 if f == 1 else 60))
+        p.put(far, _a(TEAL, 55 if f == 1 else 35))
     p.put(band, _a(CYAN, 255))
     p.put(band & (dist >= outer - thick * taper * 0.8), AQUA)
     p.put(core, WHITE)

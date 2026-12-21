@@ -49,6 +49,9 @@ pub fn pickup_visual(drop: &Drop) -> Gd<Node2D> {
         }
         Drop::Item(item) => item_visual(&mut root, item),
     }
+    // Loot glints in the dark (emissive under the lighting model).
+    root.set_material(&super::lighting::unshaded_material());
+    super::fx::inherit_material(&root.clone().upcast());
     root
 }
 
