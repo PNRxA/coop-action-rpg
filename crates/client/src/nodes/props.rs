@@ -103,6 +103,11 @@ pub enum PropEvent {
     TrialBellUsed {
         pos: V2,
     },
+    /// Interact pressed at a lodging object (`game/lodging.rs`).
+    LodgeUsed {
+        obj: crate::logic::zone::LodgeObj,
+        pos: V2,
+    },
 }
 
 /// Per-tick inputs from the game.
@@ -188,6 +193,8 @@ enum Kind {
     /// The Trial Gate (Lantern Trials' entrance) and a trial room's bell.
     TrialGate,
     TrialBell,
+    /// Lodgings: the hub door, a room's way out, the furnishing cart, a room's ledger.
+    Lodge(crate::logic::zone::LodgeObj),
 }
 
 /// Light-giving prop kinds (see [`ZoneProps::lights`]).
@@ -272,6 +279,13 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
         ObjKind::Sounding => ("sounding_well", "idle"),
         ObjKind::TrialGate => ("trial_gate", "idle"),
         ObjKind::TrialBell => ("trial_bell", "idle"),
+        ObjKind::Lodge(o) => match o {
+            crate::logic::zone::LodgeObj::Door | crate::logic::zone::LodgeObj::Exit => {
+                ("lodge_door", "idle")
+            }
+            crate::logic::zone::LodgeObj::Cart => ("lodge_cart", "idle"),
+            crate::logic::zone::LodgeObj::Ledger => ("lodge_ledger", "idle"),
+        },
         _ => return None,
     })
 }
@@ -530,6 +544,7 @@ impl ZoneProps {
             ObjKind::Sounding => Kind::Sounding,
             ObjKind::TrialGate => Kind::TrialGate,
             ObjKind::TrialBell => Kind::TrialBell,
+            ObjKind::Lodge(o) => Kind::Lodge(*o),
             ObjKind::Crumble => {
                 let shape = rect_shape(
                     collision.unwrap_or([0.0, 0.0, 16.0, 6.0]),
@@ -717,7 +732,11 @@ impl ZoneProps {
                     Kind::Shrine => PropLight::Shrine,
                     Kind::Waypoint => PropLight::Waypoint,
                     Kind::Station(Station::Forge) => PropLight::Forge,
-                    Kind::Merchant | Kind::TrialGate => PropLight::Merchant,
+                    Kind::Merchant
+                    | Kind::TrialGate
+                    | Kind::Lodge(
+                        crate::logic::zone::LodgeObj::Cart | crate::logic::zone::LodgeObj::Door,
+                    ) => PropLight::Merchant,
                     Kind::Vent { .. } => PropLight::Vent,
                     Kind::Decor(name) if name == "furnace" => PropLight::Furnace,
                     Kind::Decor(name) if name == "crucible" => PropLight::Crucible,
@@ -816,7 +835,8 @@ impl ZoneProps {
                 | Kind::Station(_)
                 | Kind::Sounding
                 | Kind::TrialGate
-                | Kind::TrialBell => 40.0,
+                | Kind::TrialBell
+                | Kind::Lodge(_) => 40.0,
                 Kind::Chest if !p.done => 24.0,
                 Kind::Lever { .. } if !p.done => 24.0,
                 Kind::Sign(_) => 24.0,
@@ -1139,6 +1159,23 @@ impl ZoneProps {
                         my_prompt = Some("Up: ring the trial bell");
                         if interact {
                             ev.push(PropEvent::TrialBellUsed { pos: p.pos });
+                        }
+                    }
+                }
+                Kind::Lodge(o) => {
+                    use crate::logic::zone::LodgeObj;
+                    if alive && near(p.pos, 40.0) {
+                        my_prompt = Some(match o {
+                            LodgeObj::Door => "Up: the lodging door (your room, or visit)",
+                            LodgeObj::Exit => "Up: the door (back to Lanternrest)",
+                            LodgeObj::Cart => "Up: Bram's furnishing cart",
+                            LodgeObj::Ledger => "Up: the room ledger",
+                        });
+                        if interact {
+                            ev.push(PropEvent::LodgeUsed {
+                                obj: *o,
+                                pos: p.pos,
+                            });
                         }
                     }
                 }

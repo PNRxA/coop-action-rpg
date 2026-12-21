@@ -308,6 +308,8 @@ import gale_art as GA  # noqa: E402
 edge_ok_props.update(GA.EDGE_OK)
 import trials_art as TA  # noqa: E402
 edge_ok_props.update(TA.EDGE_OK)
+import lodgings_art as LA  # noqa: E402
+edge_ok_props.update(LA.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
                 edge_ok=edge_ok_props.get(k, ()), cols=v["columns"], rows=len(v["animations"]))
@@ -390,6 +392,43 @@ for n in nd["npcs"]:
     if n.get("stall") and n["stall"] not in nm["stalls"]["animations"]:
         errs.append(f"npc {n['id']}: no stall {n['stall']}")
 info.append(f"npcs: {len(nd['npcs'])} NPCs, {len(nm)} sheets")
+
+# Lodgings (lodgings_art.py): every furnishing in data/furnishings.json has its drawing in the
+# atlas at its grid size, nothing overlaps, the atlas matches the catalogue in generator order;
+# style strips and plaques have one cell per entry.
+fd = json.load(open(os.path.join(HERE, "..", "..", "godot", "data", "furnishings.json")))
+fa = load("lodgings/furnishings.png")
+taken = np.zeros(fa.shape[:2], dtype=bool)
+if [f["key"] for f in fd["furnishings"]] != [f[0] for f in LA.FURNISHINGS]:
+    errs.append("furnishings.json is out of date (run generate.py lodgings_art)")
+for i, f in enumerate(fd["furnishings"]):
+    x, y, w, h = f["atlas"]
+    if f["id"] != i + 1:
+        errs.append(f"furnishing {f['key']}: id {f['id']} not {i + 1} (append only)")
+    if (w, h) != (f["w"] * 8, f["h"] * 8):
+        errs.append(f"furnishing {f['key']}: atlas {w}x{h} for {f['w']}x{f['h']} cells")
+    if y + h > fa.shape[0] or x + w > fa.shape[1]:
+        errs.append(f"furnishing {f['key']}: outside the atlas")
+        continue
+    cell = fa[y:y + h, x:x + w, 3] > 0
+    if not cell.any():
+        errs.append(f"furnishing {f['key']}: empty")
+    if taken[y:y + h, x:x + w].any():
+        errs.append(f"furnishing {f['key']}: overlaps another in the atlas")
+    taken[y:y + h, x:x + w] = True
+    if f["mount"] in ("floor", "small", "rug") and not cell[-3:].any():
+        errs.append(f"furnishing {f['key']}: doesn't reach its bottom row (floats)")
+    if f["mount"] == "ceiling" and not cell[0].any():
+        errs.append(f"furnishing {f['key']}: doesn't hang from its top row")
+for name, n, cw, ch in (("walls", len(fd["walls"]), 32, 32), ("floors", len(fd["floors"]), 32, 16),
+                        ("trophies", len(fd["plaques"]), 16, 16)):
+    a = load(f"lodgings/{name}.png")
+    if a.shape[:2] != (ch, cw * n):
+        errs.append(f"lodgings/{name}.png: {a.shape[1]}x{a.shape[0]} for {n} cells of {cw}x{ch}")
+    for k in range(n):
+        if not a[:, k * cw:(k + 1) * cw, 3].any():
+            errs.append(f"lodgings/{name}.png: empty cell {k}")
+info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])} walls, {len(fd['floors'])} floors")
 
 print("\n".join(info))
 print("\n".join(errs) if errs else "ALL CHECKS PASSED")

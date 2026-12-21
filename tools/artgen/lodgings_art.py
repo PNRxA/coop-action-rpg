@@ -328,7 +328,7 @@ def chandelier(w, h, r=BRASS, n=3, crystal=False, iron=False):
 def lantern_string(w, h):
     p = _p(w, h)
     W, H = p.w, p.h
-    pts = [(1 + (W - 3) * t / 20, 2 + 3 * math.sin(math.pi * t / 20)) for t in range(21)]
+    pts = [(1 + (W - 3) * t / 20, 3 * math.sin(math.pi * t / 20)) for t in range(21)]
     for a, b in zip(pts, pts[1:]):
         p.put(p.line(a, b), IRON[3])
     cols = ["red", "gold", "teal", "rose", "green", "plum"]
@@ -1119,7 +1119,7 @@ def lodge_door(f=0):
     flick = [0, 1, 0, -1][f % 4]
     p.put(p.px(27, 10 + flick * 0) & (p.rgba[..., 3] > 0), CREAM)
     # house sign: a small roof shape over the arch
-    p.seg(p.poly([(9, 3), (15.5, 0), (22, 3), (22, 6), (9, 6)]), CLOTH["red"], outline_color=OUT)
+    p.seg(p.poly([(9, 5), (15.5, 2), (22, 5), (22, 8), (9, 8)]), CLOTH["red"], outline_color=OUT)
     return p.rgba
 
 

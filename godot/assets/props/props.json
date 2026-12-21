@@ -1376,6 +1376,72 @@
     },
     "note": "Gloam Crossing's altar (the lantern's goal)"
   },
+  "lodge_door": {
+    "sheet": "res://assets/props/lodge_door.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    },
+    "note": "a lodging door: in the hub Up = your lodging / visit; in a room Up = leave"
+  },
+  "lodge_cart": {
+    "sheet": "res://assets/props/lodge_cart.png",
+    "cell": [
+      48,
+      40
+    ],
+    "columns": 2,
+    "anchor": [
+      24,
+      39
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
+      }
+    },
+    "note": "the furnisher's cart (Lanternrest): Up = buy furnishings"
+  },
+  "lodge_ledger": {
+    "sheet": "res://assets/props/lodge_ledger.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 2,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 2,
+        "fps": 1,
+        "loop": true
+      }
+    },
+    "note": "a lodging's ledger: decorate, styles, the door, the guest book"
+  },
   "dressing_mirror": {
     "sheet": "res://assets/props/dressing_mirror.png",
     "cell": [

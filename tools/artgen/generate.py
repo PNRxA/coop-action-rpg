@@ -20,7 +20,7 @@ def main():
     only = [a for a in sys.argv[1:] if not a.startswith("--")]
     steps = [("characters", characters.build)]
     for mod in ("enemies", "tiles", "backgrounds", "vfx", "ui", "frontend_art", "props", "font", "lighting_art",
-                "npc_art", "cos_catalog", "ui_kit"):
+                "npc_art", "cos_catalog", "ui_kit", "lodgings_art"):
         try:
             m = __import__(mod)
             steps.append((mod, m.build))
