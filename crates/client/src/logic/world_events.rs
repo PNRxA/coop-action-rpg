@@ -497,11 +497,32 @@ pub fn roam_target(site: &Site, now: u64) -> super::math::V2 {
 pub fn site(z: &super::zone::ZoneDef) -> Option<Site> {
     use super::math::V2;
     use super::zone::{Cell, ObjKind, TILE};
+    // Cells the event ground must not run through: gates (several tiles tall), breakables and
+    // anything else that blocks or hurts (crates stopped creatures behind them), hazards.
     let gates: std::collections::BTreeSet<(i32, i32)> = z
         .objects
         .iter()
-        .filter(|o| matches!(o.kind, ObjKind::Gate(_)))
-        .flat_map(|o| (0..4).map(move |dy| (o.cell.0, o.cell.1 - dy)))
+        .filter(|o| {
+            matches!(
+                o.kind,
+                ObjKind::Gate(_)
+                    | ObjKind::Pot
+                    | ObjKind::Crate
+                    | ObjKind::Chest { .. }
+                    | ObjKind::Spikes { .. }
+                    | ObjKind::Vent { .. }
+                    | ObjKind::Station(_)
+                    | ObjKind::Merchant
+            )
+        })
+        .flat_map(|o| {
+            let tall = if matches!(o.kind, ObjKind::Gate(_)) {
+                4
+            } else {
+                1
+            };
+            (0..tall).map(move |dy| (o.cell.0, o.cell.1 - dy))
+        })
         .collect();
     // Solid for walking (secret walls are air).
     let floor = |x: i32, y: i32| z.cell(x, y) != Cell::Air && !z.hidden(x, y);

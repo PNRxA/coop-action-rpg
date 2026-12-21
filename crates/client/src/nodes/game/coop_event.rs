@@ -115,7 +115,8 @@ impl EventSession {
             l.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
             // A fixed width: long lines are cut, never widening the panel over the HUD.
             l.set_clip_text(true);
-            l.set_custom_minimum_size(Vector2::new(188.0, 0.0));
+            // (Clipped labels measure short: room for the whole glyphs.)
+            l.set_custom_minimum_size(Vector2::new(188.0, 10.0));
             l
         };
         let tracker_title = mk(Color::from_rgba8(255, 214, 140, 255));
@@ -796,7 +797,11 @@ impl Game {
         a.spawn_t -= dt;
         let left = a.progress.goal.saturating_sub(a.progress.progress);
         let spawn = match kind {
-            EventKind::Vigil => alive < want && alive < left && a.spawn_t <= 0.0,
+            // (No more than are still needed, unless nothing has fallen for a while: one stuck
+            // out of reach must not stall the vigil.)
+            EventKind::Vigil => {
+                alive < want && (alive < left || a.spawn_t <= -15.0) && a.spawn_t <= 0.0
+            }
             EventKind::Hunt => alive < want && a.spawn_t <= 0.0,
             EventKind::Rush => false,
         };
