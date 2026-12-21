@@ -28,7 +28,7 @@ same file as the fallback).
 | Anvilwork | crafting, upgrading (by item level), rerolling, salvaging | cheaper upgrades / rerolls / crafting, more salvage; recipes need its level |
 | Gleaning | chests, breakables, materials and coins picked up | pickup reach, coins, extra materials / gear / gems |
 | Haggling | coins spent and earned at the merchant | lower prices, better sell prices, extra stock slots |
-| Wayfaring | new zones (a lot), known zones (a little), shrines, levers, gates | zone haste, a map that shows undiscovered zones, hazard (spike) ward, a bonus to its own XP |
+| Wayfaring | everything through `Game::on_discovery` (new zones a lot, secrets, waypoints lit, levers), known zones a little, shrines, gates | zone haste, a map that shows undiscovered zones, hazard (spike) ward, a bonus to its own XP |
 | Kinship | assists, fighting near allies, healing allies, reviving | **auras** for allies near you (damage, damage taken, regen; empowered), revive speed / HP, more XP from allies' kills, **Quickening Chime** |
 
 ## XP sources and anti-grind
@@ -50,6 +50,9 @@ All rates are in `skills.json` `xp` / `kill`:
   dashing in place gives nothing); a teleport doesn't count.
 - **Flat sources** (chests, discoveries, forge work, revives) grow with the skill's level
   (`level_scale_pct`) so they stay meaningful.
+- **Respawn loop** (resting revives every enemy): farming the same enemies is ordinary play at
+  matched level; once a skill outgrows the zone, diminishing returns cut kill and hit XP to
+  `dim_min_pct`, so resting next to a low zone is not an XP engine.
 - The balance simulation (below) asserts that the capped trickles alone need many hours
   (`min_idle_hours`) to max a skill.
 
@@ -85,7 +88,7 @@ every tree is spent in its default order, abilities learned before stay learned,
 double jump earned by level stay unlocked. Relic slots by Total level match the old
 slots-by-level for migrated characters.
 
-## Network (protocol v7)
+## Network (protocol v8)
 
 `PlayerState.level` carries Combat level, `PlayerState.total_level` and `PlayerState.aura`
 (aura bits; every ally applies auras to itself when within `aura.radius`) were appended;
@@ -122,7 +125,8 @@ other screens.
 
 ## Balance
 
-`cargo test -p coop-client balance_sim -- --nocapture` prints: time to kill per zone at matched
-Combat level with typical trees (basic swings, with abilities + relics, elites), the solo boss
-time, the progression pace (Combat-level milestones and a weapon skill to 50) and the idle
+`cargo test -p coop-client balance_sim -- --nocapture` prints: time to kill per zone (levels
+1-44) at matched Combat level with typical trees (basic swings, with abilities + relics,
+elites; Anvilbacks and Slagworms count with their hittable uptime), hits survived from full
+HP, both bosses solo, the progression pace (Combat-level milestones and a weapon skill to 50) and the idle
 caps, with bounds in `crates/client/data/balance.json` `sim`.
