@@ -75,8 +75,19 @@ through it). The validator fails if no floor is found.
 | — | decorative prop from `props/props.json` (e.g. `furnace`, `anvil_stack`, `crucible`, `pipe_valve`, `chain_hoist` — the hoist hangs from the ceiling above its cell) | `prop <sheet>` |
 | `&` / `%` / `!` | forge / stash chest / bounty board (Up = open the station screen) | `forge` / `stash` / `board` |
 | — | moving platform: travels `dx`,`dy` tiles and back | `platform <dx> <dy> [speed px/s]` |
+| — | resource node (`professions.json` `nodes`): every player harvests their own copy; `rich` = always rich | `node <kind> [rich]` |
+| — | production station: `kitchen`, `still` or `campfire` (Up = its station screen) | `station <id>` |
 | — | signpost with text (`\n` = new line) | `sign <text>` |
 | `"` `,` `v` `l` `m` `*` `r` `k` | decorations: grass, rocks, vine, lantern, mushrooms, crystal, roots, skull | `deco <name>` |
+
+**Placing without the grid.** `place <x> <y> <legend spec>` (header line) puts a `node` or
+`station` at cell (x, y) without editing the grid (it must be a free air cell with something to
+stand on below). Their ids are `<zone>/node<n>` / `<zone>/station<n>` (own counters, so other
+object ids never move). Keep nodes 3+ cells and stations 4+ cells from other interactables
+(signs, chests, shrines, waypoints, levers): `cargo test` checks it, along with known kinds,
+camp-fires only at rest waypoints, and every gathering skill having nodes in every biome. Put a
+few plant nodes on high ledges (wall-jump / double-jump reach). Pools are 3 tiles wide: a
+3-cell solid floor under them.
 
 Objects sit in an air cell; floor props stand on the bottom of their cell. Moving platforms put
 their top surface on the bottom of their cell. Enemy entity ids are the spawner's index in

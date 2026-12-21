@@ -2,7 +2,11 @@
 //!
 //! Definitions are static data; ids are stable because they are saved. The id scheme groups
 //! them: weapons `100 + variant`, headgear `200 + v`, tops `300 + v`, bottoms `400 + v`, capes
-//! `500 + v`, trinkets `600 + n`, potions `900 + n`, materials `950 + n`. Equippable items for an
+//! `500 + v`, trinkets `600 + n`, relics `700 + n` and Lorestones `800 + n` (kit data), movement
+unlocks `850 + n`, potions `900 + n`, materials `950 + n`; professions (`godot/data/
+professions.json`): gathered materials `1000-1099`, refined `1100-1199`, meals `1200-1299`,
+tonics / coatings / bombs `1300-1349`, recipe notes `1350-1399`, crafted weapons `1400-1499`,
+crafted armour `1500-1599`. Equippable items for an
 //! appearance slot show the part variant with the same number (weapon 103 shows `weapon_03`).
 //!
 //! An [`Item`] is a definition id plus per-instance rolls: rarity, item level and affixes.

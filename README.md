@@ -264,6 +264,20 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
   kill with typical skill trees (ordinary, elite, boss), the skill progression pace and the
   idle caps, and fails if a number leaves the bounds in its `sim` block.
 
+### Professions: gathering and production
+
+Ore veins, herbs, pools and old machinery in every zone are worked with a short skill check
+(Delving: timed strikes; Foraging: cut when it opens; Angling: two-button line tension;
+Scrounging: pry in the shown direction). Every player harvests their own copy of a node, so
+friends never compete; rich nodes, tiers by skill level, respawn timers, enemies still attack.
+The hub kitchen, the still, camp-fires at rest waypoints and the forge turn the materials into
+meals (timed buffs; camp-fire feasts feed the whole party), tonics, weapon coatings, bombs,
+dyes, bars, tier II / III arms and armour and relics, with batch crafting, an optional focus hit
+for fine batches and recipes found from notes and experiments. Six new skills (Delving,
+Foraging, Angling, Scrounging, Hearthcraft, Stillwork) with their own trees. See
+[docs/PROFESSIONS.md](docs/PROFESSIONS.md); test hooks: `--prof-test`, `--prof-test=coop
+--prof-feast`, `--prof-bot`, `--prof-shots=<dir>`.
+
 ### Abilities, relics and statuses
 
 - **Kindle** (the second resource, a warm orange meter bottom right) fills when your hits land
