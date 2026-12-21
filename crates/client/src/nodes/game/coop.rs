@@ -704,11 +704,7 @@ impl Game {
             col.add_child(&l);
         }
         for (i, (id, name, zone, same)) in rows.iter().enumerate() {
-            let zone_name = s
-                .zone
-                .world
-                .zone(zone)
-                .map_or_else(|| zone.clone(), |z| z.name.clone());
+            let zone_name = super::travel::zone_label(s, zone);
             let level = s
                 .remotes
                 .get(id)

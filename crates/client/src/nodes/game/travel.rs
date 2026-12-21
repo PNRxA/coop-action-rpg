@@ -931,12 +931,7 @@ impl Game {
     /// Zone name of a party member, if they are in another zone of the world.
     pub(super) fn party_elsewhere(s: &Session, id: PlayerId) -> Option<String> {
         let m = s.zone.party.get(&id)?;
-        (!m.zone.is_empty() && m.zone != s.zone.zone_id).then(|| {
-            s.zone
-                .world
-                .zone(&m.zone)
-                .map_or_else(|| m.zone.clone(), |z| z.name.clone())
-        })
+        (!m.zone.is_empty() && m.zone != s.zone.zone_id).then(|| zone_label(s, &m.zone))
     }
 
     /// A shared prop (gate/lever) changed locally: tell the zone once.
@@ -2226,6 +2221,20 @@ impl Game {
     }
 }
 
+/// A zone's name for lists (party rows, travel): a lodging is "<owner>'s Lodging".
+pub(super) fn zone_label(s: &Session, zone: &str) -> String {
+    if let Some(o) = crate::logic::lodging::owner_of(zone) {
+        return match s.zone.party.get(&PlayerId(o)) {
+            Some(m) => format!("{}'s Lodging", m.name),
+            None => "a Lodging".to_owned(),
+        };
+    }
+    s.zone
+        .world
+        .zone(zone)
+        .map_or_else(|| zone.to_owned(), |z| z.name.clone())
+}
+
 /// "Travel to <ally> (<zone name>)" entries: party members currently in other zones.
 /// Party members in other zones (label, zone, who), for the Sounding's well menu.
 pub(super) fn ally_targets_pub(s: &Session) -> Vec<(String, String, PlayerId)> {
@@ -2245,7 +2254,8 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
             .world
             .zone(z)
             .map(|d| d.name.clone())
-            .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()));
+            .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()))
+            .or_else(|| crate::logic::lodging::is_lodge(z).then(|| zone_label(s, z)));
         if *z != s.zone.zone_id
             && let Some(name) = name
             && seen.insert((m.name.clone(), z.clone()))

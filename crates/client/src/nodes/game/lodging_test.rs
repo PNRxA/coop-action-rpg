@@ -157,7 +157,7 @@ fn plan(name: &str) -> Vec<(&'static str, u8, u8, bool)> {
             ("pine_bench", 50, 0, false),
             ("mannequin", 57, 0, false),
             ("relic_shelf", 44, 12, false),
-            ("music_box", 51, 2, false),
+            ("music_box", 73, 0, false),
             ("companion_bed", 62, 0, false),
             ("seal_banner", 52, 14, false),
             ("dressing_mirror", 66, 0, false),

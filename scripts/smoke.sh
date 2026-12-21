@@ -124,7 +124,7 @@ lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, se
 lodge-owner-leaves|240||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors
 lodge-door|240||lodgings co-op: a party-only door admits a player who met the owner and refuses one who didn't; a closed door refuses everyone
 lodge-guestbook|240||lodgings co-op: a visitor signs the guest book and admires the room (Kinship for both, once a day); the note survives the owner's restart; a second admire the same day is refused
-lodge-eight|300||lodgings co-op: eight players in one room; all seven visitors end on the owner's layout after live edits
+lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
 lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
@@ -1226,12 +1226,21 @@ stage_lodge-eight() {
   lodge_owner 8 "$D/a.log" --lodge-home --lodge-wait=8 --lodge-edits=3
   local A=$LODGE_A pids=() i
   wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
-  for i in 2 3 4 5 6 7 8; do
+  # Five knock at the hub door; two follow Alpha in from the Party window (travel to player,
+  # knocking on arrival).
+  for i in 2 3 4 5 6; do
     lodge_visitor 8 "V$i" "$D/v$i.log" --lodge-visit=Alpha
+    pids+=("$LODGE_V")
+  done
+  for i in 7 8; do
+    lodge_visitor 8 "V$i" "$D/v$i.log" --travel-to-player=6
     pids+=("$LODGE_V")
   done
   for i in 2 3 4 5 6 7 8; do
     wait_log "$D/v$i.log" "\[lodge\] entered lodge-" 600 || fail "V$i never got in"
+  done
+  for i in 7 8; do
+    grep -q "\[party\] travel channel to Alpha" "$D/v$i.log" || fail "V$i did not come by the Party window"
   done
   wait_log "$D/a.log" "\[lodge\] edits done: rev=[0-9]* visitors=7" 900 || { grep "\[lodge\]" "$D/a.log" | tail -3; fail "Alpha's edits with seven visitors did not finish"; }
   local H
