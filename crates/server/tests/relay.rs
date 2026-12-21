@@ -610,3 +610,80 @@ async fn zones_in_one_world() {
             .await;
     }
 }
+
+/// Protocol v4 boss fight: the authority's AI state (phase), cues and projectiles reach the
+/// zone; the arena gate's shared state can close (2) and reopen (1); a late joiner gets the
+/// latest gate state and the boss mid-fight in its `ZoneWelcome`.
+#[tokio::test]
+async fn boss_fight_state_reaches_late_joiners() {
+    let (addr, _stop) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "A", "boss").await;
+    set_zone(&mut a, "arena").await;
+    let (mut b, _wb) = TestClient::join(&addr, "B", "boss").await;
+    set_zone(&mut b, "arena").await;
+    let gate = |state| GameEvent::PropChanged {
+        id: "arena/gate0".into(),
+        state,
+    };
+    let boss = |phase, hp| EntityState {
+        id: EntityId(4),
+        kind: 6,
+        hp,
+        max_hp: 1120,
+        ai: EnemyAi {
+            mode: 3,
+            phase,
+            n: 7,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    a.send(ClientMsg::Event(gate(1))).await;
+    a.send(ClientMsg::Event(gate(2))).await;
+    let cue = GameEvent::EnemyCue {
+        entity: EntityId(4),
+        cue: 2,
+        arg: 2,
+    };
+    a.send(ClientMsg::Event(cue.clone())).await;
+    let shot = GameEvent::ProjectileFired {
+        seq: 1,
+        owner: EntityId(4),
+        kind: 2,
+        pos: [1.0, 2.0],
+        vel: [3.0, -4.0],
+        delay: 0.0,
+    };
+    a.send(ClientMsg::Event(shot.clone())).await;
+    a.send(ClientMsg::EntityStates(vec![boss(2, 600)])).await;
+    for want in [gate(1), gate(2), cue, shot] {
+        match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+            ServerMsg::Event { from, event } => {
+                assert_eq!(from, wa.your_id);
+                assert_eq!(event, want);
+            }
+            _ => unreachable!(),
+        }
+    }
+    match b
+        .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
+        .await
+    {
+        ServerMsg::EntityStates { states, .. } => assert_eq!(states[0].ai.phase, 2),
+        _ => unreachable!(),
+    }
+    // Late joiner: sealed gate + the boss in phase 2.
+    let (mut c, _wc) = TestClient::join(&addr, "C", "boss").await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let zc = set_zone(&mut c, "arena").await;
+    assert_eq!(zc.props, vec![("arena/gate0".to_owned(), 2)]);
+    assert_eq!(zc.entities, vec![boss(2, 600)]);
+    // Victory: the gate reopens for everyone, newcomers included.
+    a.send(ClientMsg::Event(gate(1))).await;
+    c.recv_until(|m| matches!(m, ServerMsg::Event { event, .. } if *event == gate(1)))
+        .await;
+    let (mut d, _wd) = TestClient::join(&addr, "D", "boss").await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let zd = set_zone(&mut d, "arena").await;
+    assert_eq!(zd.props, vec![("arena/gate0".to_owned(), 1)]);
+}

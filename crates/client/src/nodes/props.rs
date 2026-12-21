@@ -81,6 +81,8 @@ pub struct PropCtx<'a> {
     pub auto_open: bool,
     /// Zone has enemies and all of them are currently down.
     pub enemies_cleared: bool,
+    /// Spawn point and alive flag of every enemy (room gates), dormant boss minions excluded.
+    pub enemies: &'a [(V2, bool)],
     /// Ids of props this player already used (chests, levers, gates, shrines).
     pub used: &'a mut HashSet<String>,
 }
@@ -309,8 +311,10 @@ impl ZoneProps {
             node.add_child(&s.sprite);
         }
         parent.add_child(&node);
+        let boss_gate = matches!(o.kind, ObjKind::Gate(GateTrigger::Boss));
         Some(Prop {
-            done: used.contains(&o.id),
+            // Boss arena gates start open (they seal while the fight runs).
+            done: used.contains(&o.id) || boss_gate,
             id: o.id.clone(),
             pos,
             kind,
@@ -334,6 +338,56 @@ impl ZoneProps {
         if let Some(s) = &mut p.sprite {
             s.play(end);
         }
+    }
+
+    /// Boss arena gates: (id, feet).
+    pub fn boss_gates(&self) -> Vec<(String, V2)> {
+        self.props
+            .iter()
+            .filter(|p| {
+                matches!(
+                    p.kind,
+                    Kind::Gate {
+                        trigger: GateTrigger::Boss,
+                        ..
+                    }
+                )
+            })
+            .map(|p| (p.id.clone(), p.pos))
+            .collect()
+    }
+
+    pub fn is_boss_gate(&self, id: &str) -> bool {
+        self.boss_gates().iter().any(|(g, _)| g == id)
+    }
+
+    /// Seals (`true`) or opens the boss arena gates. Returns true if anything changed.
+    pub fn set_boss_gates(&mut self, sealed: bool) -> bool {
+        let mut changed = false;
+        for p in &mut self.props {
+            let Kind::Gate {
+                trigger: GateTrigger::Boss,
+                shape,
+            } = &mut p.kind
+            else {
+                continue;
+            };
+            if sealed == !p.done {
+                continue;
+            }
+            changed = true;
+            if sealed {
+                p.done = false;
+                shape.set_deferred("disabled", &false.to_variant());
+                if let Some(s) = &mut p.sprite {
+                    s.play("closed");
+                }
+            } else {
+                // The gate loop in `tick` animates it open.
+                p.done = true;
+            }
+        }
+        changed
     }
 
     /// Ids of every lever in the zone.
@@ -454,6 +508,12 @@ impl ZoneProps {
                 }
                 Kind::Gate { trigger, .. } => {
                     if !p.done && *trigger == GateTrigger::Clear && ctx.enemies_cleared {
+                        p.done = true;
+                    }
+                    if let GateTrigger::Room(tiles) = trigger
+                        && !p.done
+                        && crate::logic::zone::room_cleared(p.pos, *tiles, ctx.enemies)
+                    {
                         p.done = true;
                     }
                 }

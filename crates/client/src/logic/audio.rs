@@ -326,6 +326,8 @@ pub enum Track {
     Title,
     Explore,
     Combat,
+    /// Boss fight (forced while a boss is engaged in the zone).
+    Boss,
 }
 
 impl Track {
@@ -333,7 +335,7 @@ impl Track {
         match self {
             Track::Title => "title_menu",
             Track::Explore => "exploration_ruins",
-            Track::Combat => "combat_boss",
+            Track::Combat | Track::Boss => "combat_boss",
         }
     }
 }

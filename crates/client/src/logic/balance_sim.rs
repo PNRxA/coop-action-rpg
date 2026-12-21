@@ -9,7 +9,7 @@ use coop_protocol::Rarity;
 
 use super::balance::{Balance, balance};
 use super::bounties;
-use super::enemy_ai::enemy_kind;
+use super::enemy_ai::enemy_def;
 use super::items::{Item, RED_TONIC};
 use super::loot::{Drop, KillCtx, Rng, roll_kill_in};
 use super::world::WorldDef;
@@ -48,7 +48,13 @@ fn farms() -> Vec<Farm> {
         .zones
         .values()
         .filter_map(|z| {
-            let kinds: Vec<String> = z.enemy_spawns().into_iter().map(|(k, _)| k).collect();
+            // Boss arenas are not farms (one long fight, its own loot burst).
+            let kinds: Vec<String> = z
+                .enemy_spawns()
+                .into_iter()
+                .map(|(k, _)| k)
+                .filter(|k| kind_id_for_key(k).is_none_or(|id| !enemy_def(id).is_boss()))
+                .collect();
             (!kinds.is_empty()).then(|| Farm {
                 id: z.id.clone(),
                 level: b.zone_level(&z.id),
@@ -66,7 +72,8 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
     let mut total = 0u64;
     for n in 0..kills {
         let kind = &farm.kinds[n as usize % farm.kinds.len()];
-        let enemy_level = kind_id_for_key(kind).map_or(1, |id| enemy_kind(id).level);
+        // Enemies are the zone's level (`balance.json` `zone_levels`).
+        let enemy_level = farm.level;
         let ctx = KillCtx {
             kind: Some(kind),
             biome: Some(farm.biome),
@@ -98,7 +105,7 @@ fn simulate() -> Vec<Row> {
             let base_xp: f64 = farm
                 .kinds
                 .iter()
-                .map(|k| f64::from(kind_id_for_key(k).map_or(12, |id| enemy_kind(id).xp)))
+                .map(|k| f64::from(kind_id_for_key(k).map_or(12, |id| enemy_def(id).xp)))
                 .sum::<f64>()
                 / farm.kinds.len() as f64;
             let xp_per_kill = f64::from(b.kill_xp(base_xp as u32, farm.level));

@@ -62,12 +62,12 @@
   "bounties": {
     "offers_per_day": 3,
     "max_active": 3,
-    "kill_kinds": ["shellgrub"],
+    "kill_kinds": ["shellgrub", "gloam_moth", "bloomspitter", "stonehorn", "driplurk"],
     "kill_count": [6, 14],
     "collect": [951, 952, 953, 954, 955, 957, 958],
     "collect_count": [3, 8],
     "chest_count": [1, 2],
-    "reward_coins_base": 30,
+    "reward_coins_base": 36,
     "reward_coins_per_level": 12,
     "reward_xp_pct": 22,
     "reward_material_count": [1, 3]

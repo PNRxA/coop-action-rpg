@@ -86,6 +86,9 @@ pub struct Character {
     pub dyes: BTreeMap<Slot, Rgba8>,
     /// Economy state: title, bounties, buy-back list, today's shop purchases (save v3).
     pub econ: CharEcon,
+    /// Bosses this character has defeated (`enemies.json` kind keys). Added within save v3:
+    /// older saves load with none; older games ignore it.
+    pub bosses_defeated: BTreeSet<String>,
 }
 
 impl Default for Character {
@@ -95,6 +98,11 @@ impl Default for Character {
 }
 
 impl Character {
+    /// Records a boss kill; returns true the first time (first-kill reward).
+    pub fn record_boss_defeat(&mut self, boss: &str) -> bool {
+        self.bosses_defeated.insert(boss.to_owned())
+    }
+
     pub fn new(name: impl Into<String>) -> Self {
         let mut c = Self {
             name: name.into(),
@@ -110,6 +118,7 @@ impl Character {
             owned_looks: BTreeSet::new(),
             dyes: BTreeMap::new(),
             econ: CharEcon::default(),
+            bosses_defeated: BTreeSet::new(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -689,5 +698,21 @@ mod tests {
         assert!(c.equipment.is_empty(), "weapon in head slot dropped");
         assert_eq!(c.bag.count_of(951), 5);
         assert_eq!(c.level, 1);
+    }
+
+    #[test]
+    fn boss_defeats_persist_and_old_saves_have_none() {
+        let mut c = Character::new("Vel");
+        assert!(c.record_boss_defeat("colossus"));
+        assert!(!c.record_boss_defeat("colossus"), "first kill only once");
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert!(back.bosses_defeated.contains("colossus"));
+        let old = r#"{"version":3,"character":{"name":"Old"}}"#;
+        assert!(
+            Character::from_json(old)
+                .unwrap()
+                .bosses_defeated
+                .is_empty()
+        );
     }
 }

@@ -121,6 +121,11 @@ impl PlayerAvatar {
             .map(|(r, d)| (r, d, self.controller.swing_id()))
     }
 
+    /// Seconds into the current swing (parry window), if swinging.
+    pub fn swing_age(&self) -> Option<f32> {
+        self.controller.swing_age()
+    }
+
     /// Applies combat tunables (attack buffering, dash i-frames).
     pub fn set_combat_params(&mut self, attack_buffer: f32, dash_iframes: bool) {
         self.controller.params.attack_buffer = attack_buffer;
@@ -277,9 +282,20 @@ impl PlayerAvatar {
     /// if it didn't land (i-frames, dash, already down). At 0 HP the character stops being
     /// controllable; the caller decides between downed and dead (`logic::coop::Vitals`).
     pub fn take_damage(&mut self, amount: i32, defense: i32, from_x: f32) -> Option<i32> {
+        self.take_damage_knock(amount, defense, from_x, 1.0)
+    }
+
+    /// [`Self::take_damage`] with a knockback multiplier (heavy hits, charges).
+    pub fn take_damage_knock(
+        &mut self,
+        amount: i32,
+        defense: i32,
+        from_x: f32,
+        knock: f32,
+    ) -> Option<i32> {
         let mut vel = lv(self.base().get_velocity());
         let my_x = self.feet().x;
-        if !self.controller.hurt(from_x, my_x, &mut vel) {
+        if !self.controller.hurt_scaled(from_x, my_x, &mut vel, knock) {
             return None;
         }
         let dealt = (amount - defense / 2).max(1);

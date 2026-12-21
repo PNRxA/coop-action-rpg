@@ -83,6 +83,14 @@ impl WorldDef {
     pub fn validate_links(&self) -> Vec<String> {
         let mut errs = Vec::new();
         for z in self.zones.values() {
+            for (spawn, _) in z.enemy_spawners() {
+                if super::enemy_ai::kind_id(&spawn.kind).is_none() {
+                    errs.push(format!(
+                        "{}: unknown enemy kind `{}` (see data/enemies.json)",
+                        z.id, spawn.kind
+                    ));
+                }
+            }
             for e in &z.exits {
                 let Some(t) = self.zones.get(&e.target_zone) else {
                     errs.push(format!(
@@ -340,8 +348,13 @@ mod tests {
                 .any(|o| o.kind == super::super::zone::ObjKind::Merchant)
         );
         for z in w.zones.values() {
-            for (kind, _) in z.enemy_spawns() {
-                assert_eq!(kind, "shellgrub", "{}: only the crawler is wired up", z.id);
+            for (spawn, _) in z.enemy_spawners() {
+                assert!(
+                    crate::logic::enemy_ai::kind_id(&spawn.kind).is_some(),
+                    "{}: unknown enemy kind `{}`",
+                    z.id,
+                    spawn.kind
+                );
             }
         }
         // Zone ids survive the server's normalisation unchanged (and stay distinct).

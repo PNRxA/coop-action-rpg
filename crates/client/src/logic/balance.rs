@@ -341,7 +341,7 @@ impl Balance {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::logic::enemy_ai::CRAWLER;
+    use crate::logic::enemy_ai::enemy_def;
     use crate::logic::items::{ITEM_DB, RED_TONIC, item_def};
 
     #[test]
@@ -438,7 +438,7 @@ mod tests {
         assert_eq!(b.zone_level("hub"), 1);
         assert_eq!(b.zone_level("nowhere"), 1);
         assert!(b.zone_level("glimmer_hall") > b.zone_level("rootwound"));
-        assert_eq!(b.kill_xp(CRAWLER.xp, 1), CRAWLER.xp);
-        assert!(b.kill_xp(CRAWLER.xp, 20) > 4 * CRAWLER.xp);
+        assert_eq!(b.kill_xp(enemy_def(1).xp, 1), enemy_def(1).xp);
+        assert!(b.kill_xp(enemy_def(1).xp, 20) > 4 * enemy_def(1).xp);
     }
 }

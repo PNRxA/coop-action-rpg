@@ -1,0 +1,690 @@
+//! Enemy roster glue for a play session (a child module of `game`): what the brains in
+//! `logic::enemy_ai` ask for, and the boss fight around them.
+//!
+//! - **Authority side**: brain events become network events — telegraphs (`EnemyTelegraph`),
+//!   projectiles (`ProjectileFired`), fight moments (`EnemyCue`); summons wake the arena's
+//!   dormant minions; respawns roll elites (more likely with more players); a volatile elite's
+//!   death leaves a fused blast; the boss arena's gate follows the fight (`PropChanged`, state
+//!   2 = sealed, 1 = open), so late joiners get it in their `ZoneWelcome`.
+//! - **Every client**: simulates projectiles, takes damage from them (victim-authoritative),
+//!   strikes them down with slashes (`ProjectileGone`; a slash early in the swing deflects them
+//!   back), shows the boss bar, forces the boss music, holds the bleed-out of downed players
+//!   while the fight runs (only allies can revive them; a wipe resets the fight and they
+//!   respawn), and on a kill grants XP/loot through the economy's hooks (kind, level, elite;
+//!   bosses burst extra loot, record the defeat in the character save, first-kill reward).
+
+use coop_protocol::{ClientMsg, EntityId, GameEvent, PlayerId, Rarity};
+use godot::classes::Node2D;
+use godot::prelude::*;
+
+use super::{Game, Session};
+use crate::logic::audio::{Track, ev};
+use crate::logic::coop::scaled_damage;
+use crate::logic::enemy_ai::defs::mix;
+use crate::logic::enemy_ai::{AttackId, BrainEvent, Cue, Elite, EliteTuning, catalog};
+use crate::logic::loot::{Drop, roll_equipment, roll_kill_in};
+use crate::logic::math::V2;
+use crate::logic::movement::AttackDir;
+use crate::logic::projectile::FRIENDLY_BIT;
+use crate::nodes::audio;
+use crate::nodes::boss_hud::BossHud;
+use crate::nodes::projectiles::ProjectileLayer;
+
+/// Owner id of projectiles deflected by players.
+const PLAYER_OWNED: EntityId = EntityId(u32::MAX);
+
+pub(super) struct Encounter {
+    pub shots: ProjectileLayer,
+    hud: BossHud,
+    shot_seq: u32,
+    /// Boss gate state this authority last announced.
+    gate_sent: Option<u8>,
+    /// A boss fight runs in this zone (music, bleed-out hold, HUD).
+    pub boss_active: bool,
+    /// Logged the boss's state since this fight became visible to us (late joiners).
+    logged_state: bool,
+}
+
+impl Encounter {
+    pub fn new(world_root: &mut Gd<Node2D>) -> Self {
+        Self {
+            shots: ProjectileLayer::new(world_root),
+            hud: BossHud::new(world_root),
+            shot_seq: 0,
+            gate_sent: None,
+            boss_active: false,
+            logged_state: false,
+        }
+    }
+
+    pub fn free(&mut self) {
+        self.shots.clear();
+        self.hud.free();
+    }
+}
+
+fn cue_name(c: Cue) -> &'static str {
+    match c {
+        Cue::Intro => "intro",
+        Cue::Phase => "phase",
+        Cue::Stagger => "stagger",
+        Cue::Summon => "summon",
+        Cue::Reset => "reset",
+        Cue::WallStun => "wall-stun",
+    }
+}
+
+impl Game {
+    // -----------------------------------------------------------------------------------------
+    // Authority: brain events
+    // -----------------------------------------------------------------------------------------
+
+    /// Turns an enemy's brain events into network events and local effects (authority).
+    pub(super) fn enc_enemy_events(
+        &mut self,
+        s: &mut Session,
+        id: EntityId,
+        events: Vec<BrainEvent>,
+    ) {
+        for ev in events {
+            match ev {
+                BrainEvent::Telegraph { attack, secs, aim } => {
+                    s.send(ClientMsg::Event(GameEvent::EnemyTelegraph {
+                        entity: id,
+                        attack: attack as u8,
+                        secs,
+                        aim: aim.arr(),
+                    }));
+                    Self::enc_telegraph_sound(s, id, attack);
+                }
+                BrainEvent::Fire {
+                    kind,
+                    pos,
+                    vel,
+                    delay,
+                } => self.enc_fire(s, id, kind, pos, vel, delay),
+                BrainEvent::Cue { cue, arg } => {
+                    s.send(ClientMsg::Event(GameEvent::EnemyCue {
+                        entity: id,
+                        cue: cue as u8,
+                        arg,
+                    }));
+                    self.enc_cue(s, id, cue, arg);
+                }
+                BrainEvent::Summon { count } => self.enc_summon(s, count),
+                BrainEvent::Respawned => {}
+            }
+        }
+    }
+
+    fn enc_telegraph_sound(s: &Session, id: EntityId, attack: AttackId) {
+        let Some(e) = s.enemies.get(&id) else {
+            return;
+        };
+        let e = e.bind();
+        let sound = e
+            .brain()
+            .def
+            .sounds
+            .attack
+            .clone()
+            .unwrap_or_else(|| ev::ENEMY_ATTACK.to_owned());
+        // The big ones only roar for their charge/slam; volleys and drops are quieter cues.
+        let sound = match attack {
+            AttackId::Volley | AttackId::Summon | AttackId::Shards | AttackId::Drop => {
+                ev::ENEMY_ATTACK.to_owned()
+            }
+            _ => sound,
+        };
+        audio::play_at(&sound, e.feet());
+    }
+
+    /// Launches a projectile owned by enemy `owner` (authority) and tells the zone.
+    fn enc_fire(
+        &mut self,
+        s: &mut Session,
+        owner: EntityId,
+        kind: u8,
+        pos: V2,
+        vel: V2,
+        delay: f32,
+    ) {
+        s.enc.shot_seq = s.enc.shot_seq.wrapping_add(1);
+        let seq = s.enc.shot_seq;
+        let key = (s.me(), seq);
+        let damage = Self::enc_shot_damage(s, owner, kind);
+        let level = s.level.clone();
+        s.enc
+            .shots
+            .spawn(key, owner, kind, pos, vel, delay, damage, &level);
+        s.send(ClientMsg::Event(GameEvent::ProjectileFired {
+            seq,
+            owner,
+            kind,
+            pos: pos.arr(),
+            vel: vel.arr(),
+            delay,
+        }));
+    }
+
+    /// Damage of a projectile (kind's base, scaled by the owner's level and elite).
+    fn enc_shot_damage(s: &Session, owner: EntityId, kind: u8) -> i32 {
+        if kind & FRIENDLY_BIT != 0 {
+            return 0;
+        }
+        let base = crate::logic::enemy_ai::projectile_def(kind).map_or(0, |d| d.damage);
+        s.enemies
+            .get(&owner)
+            .map_or(base, |e| e.bind().projectile_damage(base))
+    }
+
+    /// Wakes up to `count` dormant boss minions (authority).
+    fn enc_summon(&mut self, s: &mut Session, count: u8) {
+        let dormant: Vec<EntityId> = s
+            .enemies
+            .iter()
+            .filter(|(_, e)| {
+                let e = e.bind();
+                e.brain().summon_only && !e.alive()
+            })
+            .map(|(id, _)| *id)
+            .take(usize::from(count))
+            .collect();
+        for id in &dormant {
+            if let Some(e) = s.enemies.get_mut(id) {
+                let home = e.bind().brain().home;
+                e.bind_mut().activate(home);
+                let feet = e.bind().feet();
+                s.combat.fx.bind_mut().sparkle(feet);
+                audio::play_at(ev::ENEMY_SPAWNED, feet);
+            }
+        }
+        godot_print!("[boss] summoned {} minion(s)", dormant.len());
+    }
+
+    /// A (re)spawned enemy: roll its elite modifier and rescale (authority).
+    pub(super) fn enc_on_respawn(&mut self, s: &mut Session, id: EntityId) {
+        let seed = s.zone.zone().seed;
+        let players = s.combat.scale_players.max(1);
+        let all = self.opts.all_elite;
+        let coop = s.combat.tuning.coop.clone();
+        let Some(e) = s.enemies.get_mut(&id) else {
+            return;
+        };
+        let (summon, boss, forced, lives) = {
+            let e = e.bind();
+            let b = e.brain();
+            (b.summon_only, b.def.is_boss(), b.forced_elite, b.lives)
+        };
+        if boss || !e.bind().alive() {
+            return;
+        }
+        let tuning: &EliteTuning = &catalog().elite;
+        let elite = if summon {
+            Elite::None
+        } else {
+            let roll_seed =
+                mix(seed ^ id.0.wrapping_mul(0x9e37_79b9) ^ lives.wrapping_mul(0x85eb_ca6b));
+            tuning.roll(roll_seed, players, forced || all)
+        };
+        e.bind_mut().set_elite(elite);
+        let base = e.bind().base_max_hp();
+        let max = crate::logic::coop::scaled_max_hp(base, players, &coop);
+        e.bind_mut().rescale(max);
+        if elite.is_elite() {
+            godot_print!(
+                "[enemies] elite e={} {} {} hp={}",
+                id.0,
+                elite.label(),
+                e.bind().kind_key(),
+                max
+            );
+        }
+    }
+
+    /// Rolls elites for every enemy of a zone we just started simulating from scratch.
+    pub(super) fn enc_roll_elites(&mut self, s: &mut Session) {
+        let ids: Vec<EntityId> = s.enemies.keys().copied().collect();
+        for id in ids {
+            self.enc_on_respawn(s, id);
+        }
+    }
+
+    /// An enemy died (authority): volatile blast, boss clean-up.
+    pub(super) fn enc_on_kill(&mut self, s: &mut Session, eid: EntityId) {
+        let Some(e) = s.enemies.get(&eid) else {
+            return;
+        };
+        let (elite, center, boss) = {
+            let e = e.bind();
+            (e.elite(), e.center(), e.is_boss())
+        };
+        if elite == Elite::Volatile {
+            let kind = crate::logic::enemy_ai::projectile_id("blast");
+            let fuse = catalog().elite.blast_delay;
+            self.enc_fire(s, eid, kind, center, V2::ZERO, fuse);
+        }
+        if boss {
+            let minions: Vec<EntityId> = s
+                .enemies
+                .iter()
+                .filter(|(_, e)| {
+                    let e = e.bind();
+                    e.brain().summon_only && e.alive()
+                })
+                .map(|(id, _)| *id)
+                .collect();
+            for id in minions {
+                if let Some(m) = s.enemies.get_mut(&id) {
+                    m.bind_mut().despawn();
+                }
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Every client
+    // -----------------------------------------------------------------------------------------
+
+    /// Network events of the enemy roster.
+    pub(super) fn enc_handle_event(&mut self, s: &mut Session, from: PlayerId, event: GameEvent) {
+        match event {
+            GameEvent::EnemyTelegraph {
+                entity,
+                attack,
+                secs,
+                ..
+            } => {
+                if s.is_authority() {
+                    return;
+                }
+                if let Some(e) = s.enemies.get_mut(&entity) {
+                    e.bind_mut().telegraph(secs);
+                }
+                Self::enc_telegraph_sound(s, entity, AttackId::from_u8(attack));
+            }
+            GameEvent::ProjectileFired {
+                seq,
+                owner,
+                kind,
+                pos,
+                vel,
+                delay,
+            } => {
+                let damage = Self::enc_shot_damage(s, owner, kind);
+                let level = s.level.clone();
+                s.enc.shots.spawn(
+                    (from, seq),
+                    owner,
+                    kind,
+                    V2::from_arr(pos),
+                    V2::from_arr(vel),
+                    delay,
+                    damage,
+                    &level,
+                );
+            }
+            GameEvent::ProjectileGone { by, seq, struck } => {
+                if let Some(at) = s.enc.shots.remove(&(by, seq))
+                    && struck
+                {
+                    s.combat
+                        .fx
+                        .bind_mut()
+                        .hit_spark(at, V2::new(0.0, -60.0), false);
+                    audio::play_at(ev::CLANK, at);
+                }
+            }
+            GameEvent::EnemyCue { entity, cue, arg } => {
+                if let Some(c) = Cue::from_u8(cue) {
+                    self.enc_cue(s, entity, c, arg);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A fight moment, on every client (local on the authority, `EnemyCue` elsewhere).
+    fn enc_cue(&mut self, s: &mut Session, eid: EntityId, cue: Cue, arg: u8) {
+        let Some(e) = s.enemies.get(&eid) else {
+            return;
+        };
+        let (feet, name, roar) = {
+            let e = e.bind();
+            let d = e.brain().def;
+            (
+                e.feet(),
+                d.name.clone(),
+                d.sounds
+                    .roar
+                    .clone()
+                    .unwrap_or_else(|| ev::BOSS_ROAR.to_owned()),
+            )
+        };
+        godot_print!("[boss] {} {arg} e={} ({name})", cue_name(cue), eid.0);
+        match cue {
+            Cue::Intro => {
+                audio::play_at(&roar, feet);
+                s.combat.camera.bind_mut().add_trauma(0.7);
+                s.enc.hud.banner(&name.to_uppercase(), 3.0);
+            }
+            Cue::Phase => {
+                audio::play_at(&roar, feet);
+                s.combat.camera.bind_mut().add_trauma(0.6);
+                let text = match arg {
+                    2 => format!("The {name} burns brighter!"),
+                    _ => format!("The {name} is desperate!"),
+                };
+                s.enc.hud.banner(&text, 2.5);
+            }
+            Cue::Stagger => {
+                s.combat.camera.bind_mut().add_trauma(0.35);
+                audio::play_at(ev::CLANK, feet);
+                s.toast(format!("The {name} staggers - strike now!"));
+            }
+            Cue::Summon => {
+                audio::play_at(ev::ENEMY_SPAWNED, feet);
+            }
+            Cue::Reset => {
+                s.enc
+                    .hud
+                    .banner(&format!("The {name} slumbers again..."), 2.5);
+            }
+            Cue::WallStun => {
+                s.combat.camera.bind_mut().add_trauma(0.3);
+                audio::play_at(ev::CLANK, feet);
+            }
+        }
+    }
+
+    /// A slash met a projectile (local player). Returns true if it connected.
+    pub(super) fn enc_strike(&mut self, s: &mut Session, eid: EntityId, dir: AttackDir) -> bool {
+        let Some(key) = s.enc.shots.key_for(eid) else {
+            return false;
+        };
+        let window = s.combat.tuning.combat.parry_window;
+        let age = s.player.bind().swing_age().unwrap_or(f32::MAX);
+        let Some(shot) = s.enc.shots.get(&key) else {
+            return false;
+        };
+        let (pos, owner, kind) = (shot.p.pos, shot.owner, shot.p.kind);
+        s.enc.shots.remove(&key);
+        s.send(ClientMsg::Event(GameEvent::ProjectileGone {
+            by: key.0,
+            seq: key.1,
+            struck: true,
+        }));
+        audio::play(ev::HIT);
+        if dir == AttackDir::Down {
+            audio::play(ev::POGO);
+        }
+        s.combat
+            .fx
+            .bind_mut()
+            .hit_spark(pos, V2::new(0.0, -80.0), false);
+        s.combat.last_fight_t = s.time;
+        if age <= window && dir != AttackDir::Down {
+            // Deflect: back at whoever threw it.
+            let toward = s
+                .enemies
+                .get(&owner)
+                .filter(|e| e.bind().alive())
+                .map(|e| e.bind().center());
+            let def = crate::logic::enemy_ai::projectile_def(kind);
+            let Some(def) = def else {
+                return true;
+            };
+            let mut p = crate::logic::projectile::Projectile::new(def, pos, V2::ZERO, 0.0);
+            let facing = f32::from(s.player.bind().facing());
+            p.vel = V2::new(facing * 200.0, -60.0);
+            p.deflect(toward);
+            s.enc.shot_seq = s.enc.shot_seq.wrapping_add(1);
+            let seq = s.enc.shot_seq;
+            let me = s.me();
+            let fk = kind | FRIENDLY_BIT;
+            let level = s.level.clone();
+            s.enc
+                .shots
+                .spawn((me, seq), PLAYER_OWNED, fk, pos, p.vel, 0.0, 0, &level);
+            if let Some(sh) = s.enc.shots.get_mut(&(me, seq)) {
+                sh.mine = true;
+                sh.p.gravity = p.gravity;
+                sh.p.life = p.life;
+            }
+            s.send(ClientMsg::Event(GameEvent::ProjectileFired {
+                seq,
+                owner: PLAYER_OWNED,
+                kind: fk,
+                pos: pos.arr(),
+                vel: p.vel.arr(),
+                delay: 0.0,
+            }));
+            audio::play(ev::CLANK);
+            s.combat.camera.bind_mut().add_trauma(0.2);
+            godot_print!("[combat] deflected a projectile");
+        }
+        true
+    }
+
+    /// Per tick on every client: projectiles, boss HUD/music/gate, late-join log.
+    pub(super) fn enc_tick(&mut self, s: &mut Session, dt: f32) {
+        // Flights.
+        let level = s.level.clone();
+        for (_, at, step) in s.enc.shots.step(dt, &level.solids) {
+            if step == crate::logic::projectile::Step::HitSolid {
+                s.combat
+                    .fx
+                    .bind_mut()
+                    .hit_spark(at, V2::new(0.0, -40.0), false);
+            }
+        }
+        // Hostile projectiles vs our character (victim-authoritative).
+        if s.combat.vitals.is_alive() && s.player.bind().alive() {
+            let hb = s.player.bind().hurtbox();
+            for (key, dmg, from_x, owner, pierce) in s.enc.shots.hits_on(&hb) {
+                let players = s.combat.scale_players.max(1);
+                let raw = scaled_damage(dmg, players, &s.combat.tuning.coop);
+                let landed = self.combat_damage_player_knock(s, raw, from_x, Some(owner), 1.2);
+                if landed && !pierce {
+                    s.enc.shots.remove(&key);
+                    s.send(ClientMsg::Event(GameEvent::ProjectileGone {
+                        by: key.0,
+                        seq: key.1,
+                        struck: false,
+                    }));
+                }
+            }
+        }
+        // Our deflected shots vs enemies.
+        let boxes: Vec<(EntityId, crate::logic::math::Rect)> = s
+            .enemies
+            .iter()
+            .filter(|(_, e)| e.bind().alive())
+            .map(|(id, e)| (*id, e.bind().hurtbox()))
+            .collect();
+        for (key, eid, vel) in s.enc.shots.friendly_hits(&boxes) {
+            let (dmg, _, crit) = self.roll_hit(s);
+            let mul = s.combat.tuning.combat.parry_damage_mul;
+            let dmg = self.test_hit_mul(((dmg as f32) * mul).round() as i32);
+            let knock = vel.normalized() * 150.0;
+            let seq = Self::next_hit_seq(s);
+            if let Some(e) = s.enemies.get_mut(&eid) {
+                let mut e = e.bind_mut();
+                e.flash();
+                let center = e.center();
+                drop(e);
+                s.combat.fx.bind_mut().hit_spark(center, knock, crit);
+            }
+            self.send_enemy_hit(s, seq, eid, dmg, crit, knock);
+            s.enc.shots.remove(&key);
+            s.send(ClientMsg::Event(GameEvent::ProjectileGone {
+                by: key.0,
+                seq: key.1,
+                struck: true,
+            }));
+        }
+        self.enc_boss_tick(s, dt);
+    }
+
+    fn enc_boss_tick(&mut self, s: &mut Session, dt: f32) {
+        let boss = s
+            .enemies
+            .iter()
+            .find(|(_, e)| e.bind().is_boss())
+            .map(|(id, e)| (*id, e.clone()));
+        let Some((bid, boss)) = boss else {
+            s.enc.hud.set(None, dt);
+            return;
+        };
+        let (active, hp, max_hp, phase, name, phases) = {
+            let e = boss.bind();
+            let b = e.brain();
+            (
+                b.fight_active(),
+                b.hp,
+                b.max_hp,
+                b.phase,
+                b.def.name.clone(),
+                b.def.ai.boss.phase_thresholds.len() as u8 + 1,
+            )
+        };
+        if active != s.enc.boss_active {
+            s.enc.boss_active = active;
+            if active {
+                audio::music(Some(Track::Boss));
+            } else {
+                audio::music(Some(Track::Explore));
+                s.enc.logged_state = false;
+            }
+        }
+        if active && !s.enc.logged_state {
+            s.enc.logged_state = true;
+            godot_print!(
+                "[boss] fight state e={} phase={phase} hp={hp}/{max_hp} auth={}",
+                bid.0,
+                if s.is_authority() { "me" } else { "other" }
+            );
+        }
+        let show = active.then_some((name.as_str(), hp, max_hp, phase, phases));
+        s.enc.hud.set(show, dt);
+
+        // The authority keeps the arena gate in step with the fight (shared prop state).
+        if s.is_authority() {
+            let gates: Vec<String> = s
+                .zone
+                .props
+                .as_ref()
+                .map(|p| p.boss_gates().into_iter().map(|(id, _)| id).collect())
+                .unwrap_or_default();
+            let want = if active { 2 } else { 1 };
+            if !gates.is_empty() && s.enc.gate_sent != Some(want) {
+                s.enc.gate_sent = Some(want);
+                self.enc_set_gate(s, active);
+                for id in gates {
+                    s.send(ClientMsg::Event(GameEvent::PropChanged { id, state: want }));
+                }
+            }
+        }
+    }
+
+    /// Seals / opens the arena gate locally. Sealing pulls a living player standing outside it
+    /// into the arena (late joiners arrive at the entrance).
+    pub(super) fn enc_set_gate(&mut self, s: &mut Session, sealed: bool) {
+        let Some(props) = &mut s.zone.props else {
+            return;
+        };
+        if !props.set_boss_gates(sealed) {
+            return;
+        }
+        let gates = props.boss_gates();
+        godot_print!(
+            "[boss] arena gate {}",
+            if sealed { "sealed" } else { "opened" }
+        );
+        audio::play(ev::CHEST);
+        if !sealed {
+            return;
+        }
+        let home = s
+            .enemies
+            .values()
+            .find(|e| e.bind().is_boss())
+            .map(|e| e.bind().brain().home);
+        let (Some(home), Some((_, gate))) = (home, gates.first().cloned()) else {
+            return;
+        };
+        let inside = if home.x < gate.x { -1.0 } else { 1.0 };
+        let feet = s.player.bind().feet();
+        let alive = s.player.bind().alive();
+        if alive && (feet.x - gate.x) * inside < 0.0 {
+            let to = V2::new(gate.x + inside * 30.0, gate.y);
+            s.player.bind_mut().teleport(to);
+            s.combat.camera.bind_mut().snap(to);
+            s.combat.fx.bind_mut().sparkle(to);
+            s.toast("The arena seals - you are drawn inside");
+            godot_print!("[boss] pulled into the arena");
+        }
+    }
+
+    /// XP and loot for a kill, on every client (`EntityDied` / the authority's own kill):
+    /// through the economy hooks with the kind, level and elite flag; bosses burst extra loot,
+    /// mark the defeat in the character save and give a first-kill reward.
+    pub(super) fn enc_kill_rewards(&mut self, s: &mut Session, eid: EntityId, xp: u32, pos: V2) {
+        let info = s.enemies.get(&eid).map(|e| {
+            let e = e.bind();
+            (
+                e.kind_key(),
+                e.kind_level(),
+                e.elite().is_elite(),
+                e.loot_rolls(),
+                e.is_boss(),
+                e.brain().def.name.clone(),
+            )
+        });
+        let Some((kind, level, elite, rolls, boss, name)) = info else {
+            self.grant_kill_rewards_for(s, xp, None, 1, false, pos);
+            return;
+        };
+        self.grant_kill_rewards_for(s, xp, Some(kind), level, elite, pos);
+        // Extra loot rolls (bosses, heavy kinds): same tables, no extra bounty/compendium count.
+        for i in 1..rolls {
+            let mut ctx = Self::kill_ctx(s, pos);
+            ctx.kind = Some(kind);
+            ctx.elite = elite;
+            let drops = roll_kill_in(&mut s.rng, level, self.character.level, &ctx);
+            let at = pos + V2::new(((i % 5) as f32 - 2.0) * 6.0, -4.0);
+            self.spawn_drops(s, at, drops, 0.15 + 0.08 * i as f32);
+        }
+        if !boss {
+            return;
+        }
+        let first = self.character.record_boss_defeat(kind);
+        godot_print!("[boss] victory over {kind} e={} first={first}", eid.0);
+        s.enc.hud.banner("VICTORY", 4.0);
+        audio::play(ev::LEVEL_UP);
+        s.combat.camera.bind_mut().add_trauma(0.8);
+        if first {
+            let item = roll_equipment(&mut s.rng, level, Rarity::Epic, 40);
+            let coins = 60 * u32::from(level.max(1));
+            let drops = vec![Drop::Item(item), Drop::Coins(coins)];
+            self.spawn_drops(s, pos + V2::new(0.0, -10.0), drops, 0.6);
+            s.toast(format!(
+                "First victory over the {name}! A rare spoil awaits."
+            ));
+        } else {
+            s.toast(format!("The {name} falls again."));
+        }
+        self.save_character();
+    }
+
+    /// We left the zone: its projectiles and fight belong to it.
+    pub(super) fn enc_zone_reset(&mut self, s: &mut Session) {
+        s.enc.shots.clear();
+        s.enc.gate_sent = None;
+        s.enc.logged_state = false;
+        if s.enc.boss_active {
+            s.enc.boss_active = false;
+            audio::music(Some(Track::Explore));
+        }
+    }
+}

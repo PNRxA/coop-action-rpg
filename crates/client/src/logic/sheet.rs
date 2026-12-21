@@ -100,6 +100,15 @@ pub fn parse_manifest(json: &str) -> Result<(SheetManifest, Vec<String>), serde_
     let mut out = SheetManifest::new();
     let mut skipped = Vec::new();
     for (k, v) in raw {
+        // Effect sheets nested under an entry (`"fx": { "colossus_orb": {...} }`) are listed
+        // as top-level keys too.
+        if let Some(fx) = v.get("fx").and_then(Value::as_object) {
+            for (fk, fv) in fx {
+                if let Ok(d) = serde_json::from_value::<SheetDef>(fv.clone()) {
+                    out.insert(fk.clone(), d);
+                }
+            }
+        }
         match serde_json::from_value::<SheetDef>(v) {
             Ok(d) => {
                 out.insert(k, d);
@@ -149,6 +158,11 @@ mod tests {
         let grub = &m["shellgrub"];
         assert!(grub.animations.contains_key("walk"));
         assert_eq!(grub.rect("hitbox"), Some([6.0, 13.0, 21.0, 18.0]));
+        // Nested effect sheets are reachable by their own key.
+        for fx in ["bloomspitter_glob", "colossus_orb", "colossus_slam_fx"] {
+            assert!(m.contains_key(fx), "{fx}");
+        }
+        assert!(m["colossus_slam_fx"].animations.contains_key("telegraph"));
     }
 
     #[test]

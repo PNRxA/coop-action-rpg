@@ -145,4 +145,3 @@ pub(super) fn tick_brute(b: &mut EnemyBrain, s: &Sense) -> Drive {
     }
     Drive::ground(f32::from(b.facing) * b.def.speed * fast)
 }
-

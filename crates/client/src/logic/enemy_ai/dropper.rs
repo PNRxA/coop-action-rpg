@@ -135,7 +135,11 @@ fn climb(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 b.k = 1;
             }
             let v = f32::from(b.facing) * def.speed.max(20.0) * b.speed_mul();
-            return Drive::ground(if dx.abs() < v.abs() * s.dt { dx / s.dt } else { v });
+            return Drive::ground(if dx.abs() < v.abs() * s.dt {
+                dx / s.dt
+            } else {
+                v
+            });
         }
         b.k = 1;
     }

@@ -24,12 +24,13 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::balance::balance;
 use crate::logic::level::Level;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::world::{WorldDef, WorldProgress, ZONE_EXT, wire_zone};
 use crate::logic::zone::{ObjKind, Side, ZoneDef};
-use crate::nodes::enemy::EnemyNode;
+use crate::nodes::enemy::{EnemyNode, SpawnInfo};
 use crate::nodes::props::{PropCtx, PropEvent, ZoneProps};
 use crate::nodes::sheet_sprite::enemy_kind_id;
 use crate::nodes::zone_events::ZoneEvents;
@@ -134,7 +135,7 @@ pub(super) struct ZoneFlow {
     pub code: String,
     pub zone_id: String,
     root: Option<Gd<Node2D>>,
-    props: Option<ZoneProps>,
+    pub(super) props: Option<ZoneProps>,
     backdrop: Option<Backdrop>,
     /// Interaction hint for the HUD.
     pub prompt: Option<&'static str>,
@@ -464,21 +465,45 @@ impl Game {
         build_zone_tiles(zone, &mut root);
         s.zone.backdrop = Some(Backdrop::new(zone.biome, &mut root));
         s.zone.props = Some(ZoneProps::new(zone, &mut root, &s.zone.used));
-        for (i, (kind, home)) in zone.enemy_spawns().into_iter().enumerate() {
+        let level = balance().zone_level(id);
+        for (i, (spawn, home)) in zone.enemy_spawners().into_iter().enumerate() {
+            // Test hook `--enemies=<kind>`: every (non-minion) spawner spawns that kind.
+            let kind = match &self.opts.enemies {
+                Some(k) if !spawn.summon => k.clone(),
+                _ => spawn.kind.clone(),
+            };
             let Some(kind_id) = enemy_kind_id(&kind) else {
-                godot_warn!("[zone] {id}: enemy kind `{kind}` not implemented yet; skipped");
+                godot_warn!("[zone] {id}: unknown enemy kind `{kind}`; skipped");
                 continue;
             };
+            let def = crate::logic::enemy_ai::enemy_def(kind_id);
+            let ceiling = (def.archetype == crate::logic::enemy_ai::Archetype::Dropper)
+                .then(|| ceiling_above(zone, home, def.ai.ceiling_search, def.size[1]))
+                .flatten();
             let mut e = EnemyNode::new_alloc();
             root.add_child(&e);
             let eid = EntityId(i as u32);
-            e.bind_mut().setup(eid, kind_id, home);
-            e.bind_mut()
-                .set_attack_params(s.combat.enemy_attack_params());
+            e.bind_mut().setup(
+                eid,
+                kind_id,
+                home,
+                SpawnInfo {
+                    level,
+                    ceiling,
+                    forced_elite: spawn.elite,
+                    summon_only: spawn.summon,
+                },
+            );
+            let w = zone.pixel_size().x;
+            e.bind_mut().set_bounds(16.0, w - 16.0);
             s.enemies.insert(eid, e);
         }
         s.zone.root = Some(root);
         s.level = Level::from_zone(zone);
+        if s.net.is_none() {
+            // Solo: we simulate this zone from scratch (online: on our `ZoneWelcome`).
+            self.enc_roll_elites(s);
+        }
 
         let feet = match &arrival {
             Arrival::Exit(d) => zone.exit(*d).map_or(zone.spawn, |e| e.arrival),
@@ -561,6 +586,10 @@ impl Game {
                     e.bind_mut().apply_state(now, st);
                 }
             }
+            if zw.entities.is_empty() {
+                // A fresh zone: roll its elites.
+                self.enc_roll_elites(s);
+            }
             for e in s.enemies.values_mut() {
                 e.bind_mut().take_over();
             }
@@ -608,6 +637,11 @@ impl Game {
 
     /// Someone in our zone opened a gate / pulled a lever (or it was already so on arrival).
     pub(super) fn apply_shared_prop(&mut self, s: &mut Session, id: &str, state: u8) {
+        if s.zone.props.as_ref().is_some_and(|p| p.is_boss_gate(id)) {
+            // Boss arena gates open and close (state 2 = sealed, 1 = open).
+            self.enc_set_gate(s, state == 2);
+            return;
+        }
         if state == 0 || !s.zone.shared.insert(id.to_owned()) {
             return;
         }
@@ -909,6 +943,15 @@ impl Game {
         // Props.
         let enemies_cleared =
             !s.enemies.is_empty() && s.enemies.values().all(|e| !e.bind().alive());
+        let enemy_homes: Vec<(V2, bool)> = s
+            .enemies
+            .values()
+            .filter(|e| !e.bind().brain().summon_only)
+            .map(|e| {
+                let e = e.bind();
+                (e.brain().home, e.alive())
+            })
+            .collect();
         let interact = !self.opts.bot
             && s.zone.overlay.is_none()
             && s.zone.fade.is_none()
@@ -926,6 +969,7 @@ impl Game {
                 interact,
                 auto_open: self.opts.bot,
                 enemies_cleared,
+                enemies: &enemy_homes,
                 used: &mut used,
             }),
             None => (Vec::new(), None),
@@ -1010,6 +1054,10 @@ impl Game {
             }
             PropEvent::GateOpened { id } => {
                 godot_print!("[zone] gate opened: {id}");
+                if s.zone.props.as_ref().is_some_and(|p| p.is_boss_gate(&id)) {
+                    // Driven by the boss fight (`game/encounter.rs`), not a one-off.
+                    return;
+                }
                 self.share_prop(s, id);
             }
             PropEvent::LeverPulled { id } => {
@@ -1273,4 +1321,18 @@ fn route_input(s: &mut Session, dt: f32) -> MoveInput {
         dash_pressed: false,
         attack_pressed: attack,
     }
+}
+
+/// Hanging position (feet) under the ceiling above a spawner, if there is one within `search`
+/// pixels (droppers): the body hangs from the ceiling's underside.
+fn ceiling_above(zone: &ZoneDef, feet: V2, search: f32, height: f32) -> Option<V2> {
+    let tile = crate::logic::zone::TILE;
+    let cx = (feet.x / tile).floor() as i32;
+    let cy = (feet.y / tile).floor() as i32 - 1;
+    let max = (search / tile).ceil() as i32;
+    (0..=max).find_map(|d| {
+        let y = cy - d;
+        zone.solid(cx, y - 1)
+            .then(|| V2::new(feet.x, y as f32 * tile + height))
+    })
 }

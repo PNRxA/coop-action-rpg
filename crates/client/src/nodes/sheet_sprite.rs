@@ -139,21 +139,17 @@ impl SheetSprite {
     }
 }
 
-/// `enemies.json` entry for an enemy kind id (see `logic::enemy_ai::ENEMY_KINDS`). Adding the
-/// visuals of a new kind = one line here + its sheet in `enemies.json`.
+/// Kind key (`godot/data/enemies.json` `key`, also its loot/bounty/compendium id) of an enemy
+/// kind id.
 pub fn enemy_sheet_key(kind: u16) -> Option<&'static str> {
-    match kind {
-        1 => Some("shellgrub"),
-        _ => None,
-    }
+    crate::logic::enemy_ai::catalog()
+        .kind(kind)
+        .map(|d| d.key.as_str())
 }
 
-/// Spawner kind name in level files -> enemy kind id.
+/// Spawner kind name in level files (key or alias) -> enemy kind id.
 pub fn enemy_kind_id(name: &str) -> Option<u16> {
-    match name {
-        "shellgrub" | "crawler" => Some(1),
-        _ => None,
-    }
+    crate::logic::enemy_ai::kind_id(name)
 }
 
 /// Animation name in an enemy sheet for a replicated animation state.

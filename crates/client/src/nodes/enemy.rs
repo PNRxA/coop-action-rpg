@@ -1,5 +1,11 @@
-//! `EnemyNode`: a world enemy. Simulated (AI + physics) only on the world's authority client;
-//! a replicated puppet everywhere else.
+//! `EnemyNode`: a world enemy of any kind in `data/enemies.json`. Simulated (AI + physics) only
+//! on the zone's authority client; a replicated puppet everywhere else.
+//!
+//! The brain (`logic::enemy_ai`) decides; this node senses (floor/wall/ceiling contacts,
+//! targets), applies the brain's [`Drive`] with `move_and_slide`, and draws: sprite sheet
+//! aligned so the sheet's `sprite_feet` pixel sits on the hurtbox's bottom-centre, facing,
+//! telegraphs (red pulse + a warning mark, the boss's ground warning), elite tint/scale/shield,
+//! the dropper's hidden ceiling pose (dim body, glinting eyes) and a health bar.
 //!
 //! HP changes arrive reliably (`HitResolved`) and are applied immediately; the latest-wins
 //! snapshots also carry HP, but are ignored for a short window after a reliable update so a
@@ -12,9 +18,11 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::fx::{flash_material, inherit_material, set_flash};
-use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite, enemy_sheet_key};
+use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
 use super::{gv, layers, lv, rect_points};
-use crate::logic::enemy_ai::{CRAWLER, EnemyAttackParams, EnemyBrain, HitResult, enemy_kind};
+use crate::logic::enemy_ai::{
+    Archetype, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, enemy_def,
+};
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::{Rect, V2};
@@ -22,14 +30,30 @@ use crate::logic::math::{Rect, V2};
 const GRAVITY: f32 = 900.0;
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
 const HP_LOCK: f64 = 0.4;
-const BODY_COLOR: Color = Color::from_rgba8(150, 60, 70, 255);
 
 /// What happened during one enemy tick / state application.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct EnemyTick {
     pub respawned: bool,
-    pub attack_started: bool,
     pub died: bool,
+    /// Brain events (authority only): telegraphs, projectiles, cues, summons.
+    pub events: Vec<BrainEvent>,
+}
+
+impl EnemyTick {
+    pub fn is_empty(&self) -> bool {
+        !self.respawned && !self.died && self.events.is_empty()
+    }
+}
+
+/// How an enemy spawner was set up (from the zone file + level).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SpawnInfo {
+    pub level: u16,
+    /// Feet position while hanging from the ceiling found above the spawner (droppers).
+    pub ceiling: Option<V2>,
+    pub forced_elite: bool,
+    pub summon_only: bool,
 }
 
 #[derive(GodotClass)]
@@ -37,15 +61,24 @@ pub struct EnemyTick {
 pub struct EnemyNode {
     base: Base<CharacterBody2D>,
     pub id: EntityId,
-    #[init(val = EnemyBrain::new(&CRAWLER, V2::ZERO))]
+    #[init(val = EnemyBrain::new(enemy_def(1), V2::ZERO, 1))]
     brain: EnemyBrain,
     interp: InterpBuffer,
     wall: i8,
+    on_floor: bool,
+    on_ceiling: bool,
+    shape: Option<Gd<RectangleShape2D>>,
+    col: Option<Gd<CollisionShape2D>>,
     visual: Option<Gd<Node2D>>,
     flash_mat: Option<Gd<ShaderMaterial>>,
     bar_root: Option<Gd<Node2D>>,
     bar_fill: Option<Gd<Polygon2D>>,
-    /// Sprite-sheet visual from `enemies.json` (placeholder shapes if missing).
+    warn: Option<Gd<Polygon2D>>,
+    shield: Option<Gd<Polygon2D>>,
+    aura: Option<Gd<Polygon2D>>,
+    /// Boss ground warning under the slam.
+    ground_warn: Option<SheetSprite>,
+    /// Sprite-sheet visual (placeholder shapes if missing).
     sprite: Option<SheetSprite>,
     /// Set while following snapshots (non-authority).
     puppet_mode: bool,
@@ -56,7 +89,11 @@ pub struct EnemyNode {
     snap_anim: AnimState,
     /// Remaining telegraph flash (seconds).
     telegraph_t: f32,
+    telegraph_len: f32,
     bar_t: f32,
+    shown_elite: Elite,
+    /// Horizontal limits (zone edges minus a tile): enemies never wander out through exits.
+    bounds: Option<(f32, f32)>,
 }
 
 #[godot_api]
@@ -67,11 +104,56 @@ impl EnemyNode {
     }
 }
 
+fn diamond(r: f32, color: Color) -> Gd<Polygon2D> {
+    let mut p = Polygon2D::new_alloc();
+    p.set_polygon(
+        &[
+            Vector2::new(0.0, -r),
+            Vector2::new(r * 0.7, 0.0),
+            Vector2::new(0.0, r),
+            Vector2::new(-r * 0.7, 0.0),
+        ]
+        .into_iter()
+        .collect::<PackedVector2Array>(),
+    );
+    p.set_color(color);
+    p
+}
+
+fn ellipse(rx: f32, ry: f32, color: Color) -> Gd<Polygon2D> {
+    let mut p = Polygon2D::new_alloc();
+    let pts: PackedVector2Array = (0..20)
+        .map(|i| {
+            let a = i as f32 / 20.0 * std::f32::consts::TAU;
+            Vector2::new(a.cos() * rx, a.sin() * ry)
+        })
+        .collect();
+    p.set_polygon(&pts);
+    p.set_color(color);
+    p
+}
+
+pub fn elite_tint(e: Elite) -> Color {
+    match e {
+        Elite::None => Color::WHITE,
+        Elite::Shielded => Color::from_rgba8(170, 215, 255, 255),
+        Elite::Fast => Color::from_rgba8(255, 235, 140, 255),
+        Elite::Volatile => Color::from_rgba8(255, 150, 120, 255),
+    }
+}
+
 impl EnemyNode {
-    pub fn setup(&mut self, id: EntityId, kind: u16, home: V2) {
+    pub fn setup(&mut self, id: EntityId, kind: u16, home: V2, info: SpawnInfo) {
         self.id = id;
-        self.brain = EnemyBrain::new(enemy_kind(kind), home);
-        let size = self.brain.kind.size;
+        let def = enemy_def(kind);
+        let mut brain = EnemyBrain::new(def, home, info.level);
+        brain.forced_elite = info.forced_elite;
+        brain.set_ceiling(info.ceiling);
+        if info.summon_only {
+            brain.make_summon_only();
+        }
+        self.brain = brain;
+        let size = self.brain.size();
 
         let mut shape = RectangleShape2D::new_gd();
         shape.set_size(gv(size));
@@ -80,32 +162,58 @@ impl EnemyNode {
         col.set_position(Vector2::new(0.0, -size.y / 2.0));
 
         let mut visual = Node2D::new_alloc();
-        self.sprite =
-            enemy_sheet_key(kind).and_then(|key| SheetSprite::new(ENEMIES_MANIFEST, key, "idle"));
-        if let Some(s) = &self.sprite {
+        // Elite aura behind the body.
+        let mut aura = ellipse(
+            size.x * 0.75,
+            size.y * 0.7,
+            Color::from_rgba(1.0, 1.0, 1.0, 0.0),
+        );
+        aura.set_position(Vector2::new(0.0, -size.y / 2.0));
+        aura.set_visible(false);
+        visual.add_child(&aura);
+        self.sprite = SheetSprite::new(ENEMIES_MANIFEST, &def.sprite, "idle");
+        if let Some(s) = &mut self.sprite {
+            s.sprite
+                .set_offset(Vector2::new(-def.sprite_feet[0], -def.sprite_feet[1]));
             visual.add_child(&s.sprite);
-        }
-        // Placeholder body (no sheet): a squat blob with an eye.
-        let mut body = Polygon2D::new_alloc();
-        body.set_polygon(&rect_points([-size.x / 2.0, -size.y, size.x, size.y]));
-        body.set_color(BODY_COLOR);
-        let mut eye = Polygon2D::new_alloc();
-        eye.set_polygon(&rect_points([size.x / 2.0 - 6.0, -size.y + 3.0, 3.0, 3.0]));
-        eye.set_color(Color::from_rgba8(250, 230, 120, 255));
-        if self.sprite.is_none() {
+        } else {
+            // Placeholder body (no sheet): a squat blob with an eye.
+            let mut body = Polygon2D::new_alloc();
+            body.set_polygon(&rect_points([-size.x / 2.0, -size.y, size.x, size.y]));
+            body.set_color(Color::from_rgba8(150, 60, 70, 255));
+            let mut eye = Polygon2D::new_alloc();
+            eye.set_polygon(&rect_points([size.x / 2.0 - 6.0, -size.y + 3.0, 3.0, 3.0]));
+            eye.set_color(Color::from_rgba8(250, 230, 120, 255));
             visual.add_child(&body);
             visual.add_child(&eye);
-        } else {
-            body.queue_free();
-            eye.queue_free();
         }
         // One flash material for the whole visual (sprite or placeholder parts).
         let mat = flash_material();
         visual.set_material(&mat);
         inherit_material(&visual.clone().upcast());
 
-        // Health bar, shown for a few seconds after taking damage.
-        let w = size.x + 4.0;
+        // Telegraph mark above the head, elite shield bubble.
+        let mut warn = diamond(4.0, Color::from_rgba8(255, 70, 60, 255));
+        warn.set_visible(false);
+        let mut shield = ellipse(
+            size.x * 0.8 + 4.0,
+            size.y * 0.75 + 4.0,
+            Color::from_rgba8(130, 200, 255, 70),
+        );
+        shield.set_position(Vector2::new(0.0, -size.y / 2.0));
+        shield.set_visible(false);
+
+        // Boss: ground warning sprite for the slam.
+        if def.is_boss() {
+            self.ground_warn = SheetSprite::new(ENEMIES_MANIFEST, "colossus_slam_fx", "telegraph");
+            if let Some(g) = &mut self.ground_warn {
+                g.sprite.set_visible(false);
+                g.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.9));
+            }
+        }
+
+        // Health bar, shown for a few seconds after taking damage (bosses use the boss bar).
+        let w = size.x.min(40.0) + 4.0;
         let mut bar_root = Node2D::new_alloc();
         bar_root.set_position(Vector2::new(-w / 2.0, -size.y - 7.0));
         let mut back = Polygon2D::new_alloc();
@@ -123,17 +231,51 @@ impl EnemyNode {
         base.set_collision_mask(layers::WORLD);
         base.add_child(&col);
         base.add_child(&visual);
+        base.add_child(&shield);
+        base.add_child(&warn);
         base.add_child(&bar_root);
         base.set_global_position(gv(home));
         drop(base);
+        if let Some(g) = &self.ground_warn {
+            let mut s = g.sprite.clone();
+            self.base_mut().add_child(&s);
+            s.set_z_index(-1);
+        }
         self.visual = Some(visual);
         self.flash_mat = Some(mat);
         self.bar_root = Some(bar_root);
         self.bar_fill = Some(fill);
+        self.warn = Some(warn);
+        self.shield = Some(shield);
+        self.aura = Some(aura);
+        self.shape = Some(shape);
+        self.col = Some(col);
+        self.on_floor = true;
+        if let Some(c) = info.ceiling {
+            self.base_mut().set_global_position(gv(c));
+        }
+        self.refresh_elite_visual();
     }
 
-    pub fn set_attack_params(&mut self, p: EnemyAttackParams) {
-        self.brain.attack_params = p;
+    /// Keeps the enemy inside `[min_x, max_x]` (feet), treating the limits as walls.
+    pub fn set_bounds(&mut self, min_x: f32, max_x: f32) {
+        self.bounds = Some((min_x, max_x));
+    }
+
+    pub fn brain(&self) -> &EnemyBrain {
+        &self.brain
+    }
+
+    pub fn kind(&self) -> u16 {
+        self.brain.def.id
+    }
+
+    pub fn kind_key(&self) -> &'static str {
+        self.brain.def.key.as_str()
+    }
+
+    pub fn is_boss(&self) -> bool {
+        self.brain.def.is_boss()
     }
 
     pub fn alive(&self) -> bool {
@@ -148,12 +290,17 @@ impl EnemyNode {
         self.brain.max_hp
     }
 
+    /// Unscaled max HP (kind x level x elite); callers apply player-count scaling.
     pub fn base_max_hp(&self) -> i32 {
-        self.brain.kind.max_hp
+        self.brain.base_max_hp()
     }
 
     pub fn aggro(&self) -> bool {
         self.brain.aggro
+    }
+
+    pub fn elite(&self) -> Elite {
+        self.brain.elite
     }
 
     pub fn feet(&self) -> V2 {
@@ -161,29 +308,51 @@ impl EnemyNode {
     }
 
     pub fn center(&self) -> V2 {
-        self.feet() - V2::new(0.0, self.brain.kind.size.y / 2.0)
+        self.feet() - V2::new(0.0, self.brain.size().y / 2.0)
     }
 
     pub fn body_color(&self) -> Color {
-        BODY_COLOR
+        match self.brain.def.archetype {
+            Archetype::Flyer => Color::from_rgba8(110, 200, 210, 255),
+            Archetype::Turret => Color::from_rgba8(170, 80, 150, 255),
+            Archetype::Brute => Color::from_rgba8(120, 95, 80, 255),
+            Archetype::Dropper => Color::from_rgba8(80, 200, 210, 255),
+            Archetype::Boss => Color::from_rgba8(255, 190, 90, 255),
+            Archetype::Crawler => Color::from_rgba8(150, 60, 70, 255),
+        }
     }
 
     pub fn hurtbox(&self) -> Rect {
-        let s = self.brain.kind.size;
+        let s = self.brain.size();
         Rect::from_feet(self.feet(), s.x, s.y)
     }
 
-    /// Unscaled contact damage (callers scale it for the player count).
-    pub fn contact_damage(&self) -> i32 {
-        self.brain.kind.contact_damage
+    /// The part of the body that hurts on touch.
+    pub fn contact_box(&self) -> Rect {
+        self.hurtbox().inset(self.brain.def.contact_inset)
+    }
+
+    /// Contact damage (level + elite applied; callers scale it for the player count) and its
+    /// knockback multiplier, if touching it hurts right now.
+    pub fn contact_damage(&self) -> Option<(i32, f32)> {
+        self.brain.contact_damage()
+    }
+
+    /// Damage of one of its projectiles (level + elite applied).
+    pub fn projectile_damage(&self, base: i32) -> i32 {
+        self.brain.scale_damage(base)
     }
 
     pub fn xp(&self) -> u32 {
-        self.brain.kind.xp
+        self.brain.def.xp
+    }
+
+    pub fn loot_rolls(&self) -> u32 {
+        self.brain.def.loot_rolls
     }
 
     pub fn kind_level(&self) -> u16 {
-        self.brain.kind.level
+        self.brain.level
     }
 
     /// Authority: changes max HP (player-count scaling), keeping the HP fraction.
@@ -198,15 +367,37 @@ impl EnemyNode {
         self.refresh_bar();
     }
 
+    /// Authority: sets the elite modifier (on spawn/respawn). Returns true if it changed.
+    pub fn set_elite(&mut self, e: Elite) -> bool {
+        let changed = self.brain.set_elite(e);
+        if changed {
+            self.refresh_elite_visual();
+        }
+        changed
+    }
+
     /// Authority only: apply a hit.
     pub fn take_hit(&mut self, damage: i32, knockback: V2) -> HitResult {
         let r = self.brain.take_hit(damage);
         if r != HitResult::Ignored {
-            self.knockback = knockback;
+            let def = self.brain.def;
+            let k = if def.is_boss() || self.brain.hanging() {
+                0.0
+            } else if def.poise {
+                0.25
+            } else {
+                1.0
+            };
+            self.knockback = knockback * k;
             self.bar_t = 3.0;
             self.refresh_bar();
         }
         r
+    }
+
+    /// Drains the brain's pending events (hits can cause cues: stagger, phase change).
+    pub fn take_events(&mut self) -> Vec<BrainEvent> {
+        std::mem::take(&mut self.brain.events)
     }
 
     /// Any client: the authority's verdict on a hit (reliable). Returns true if it died now.
@@ -234,13 +425,28 @@ impl EnemyNode {
         self.stop.add(secs);
     }
 
-    /// Puppet: show the attack telegraph (from `EnemyAttack`).
+    /// Puppet: show the attack telegraph (from `EnemyTelegraph`).
     pub fn telegraph(&mut self, secs: f32) {
         self.telegraph_t = secs;
+        self.telegraph_len = secs.max(0.01);
+    }
+
+    /// Authority: silently remove a boss minion.
+    pub fn despawn(&mut self) {
+        self.brain.despawn();
+        self.refresh_bar();
+    }
+
+    /// Authority: wake a dormant boss minion at `pos`.
+    pub fn activate(&mut self, pos: V2) {
+        self.brain.activate(pos);
+        let mut base = self.base_mut();
+        base.set_global_position(gv(pos));
+        base.set_velocity(Vector2::ZERO);
     }
 
     /// Authority: AI + physics.
-    pub fn simulate(&mut self, dt: f32, targets: &[V2]) -> EnemyTick {
+    pub fn simulate(&mut self, dt: f32, targets: &[V2], players: u32) -> EnemyTick {
         let mut out = EnemyTick::default();
         self.puppet_mode = false;
         if self.stop.tick(dt) {
@@ -248,27 +454,50 @@ impl EnemyNode {
             self.refresh_visual(dt);
             return out;
         }
+        let was_alive = self.brain.alive();
         let pos = self.feet();
         let mut vel = lv(self.base().get_velocity());
-        let (vx, respawned) = self.brain.tick(dt, pos, vel.x, self.wall, targets);
-        if respawned {
-            let home = gv(self.brain.home);
-            self.base_mut().set_global_position(home);
-            vel = V2::ZERO;
+        let sense = Sense {
+            dt,
+            pos,
+            vel,
+            on_floor: self.on_floor,
+            wall: self.wall,
+            on_ceiling: self.on_ceiling,
+            targets,
+            players,
+        };
+        let drive = self.brain.tick(&sense);
+        out.events = std::mem::take(&mut self.brain.events);
+        if out.events.contains(&BrainEvent::Respawned) {
             out.respawned = true;
             self.bar_t = 0.0;
+            vel = V2::ZERO;
         }
-        if std::mem::take(&mut self.brain.attack_started) {
-            out.attack_started = true;
-            self.telegraph_t = self.brain.attack_params.windup;
+        if let Some(p) = drive.snap {
+            self.base_mut().set_global_position(gv(p));
+            if !out.respawned {
+                vel = V2::ZERO;
+            }
         }
+        for e in &out.events {
+            if let BrainEvent::Telegraph { secs, .. } = e {
+                self.telegraph(*secs);
+            }
+        }
+        out.died = was_alive && !self.brain.alive();
         if self.brain.alive() {
-            vel.x = vx;
+            vel.x = drive.vx;
+            if let Some(vy) = drive.vy {
+                vel.y = vy;
+            }
             if self.knockback != V2::ZERO {
                 vel = self.knockback;
                 self.knockback = V2::ZERO;
             }
-            vel.y = (vel.y + GRAVITY * dt).min(400.0);
+            if drive.gravity {
+                vel.y = (vel.y + GRAVITY * dt).min(400.0);
+            }
             let mut base = self.base_mut();
             base.set_velocity(gv(vel));
             base.move_and_slide();
@@ -281,8 +510,24 @@ impl EnemyNode {
             } else {
                 0
             };
+            let (floor, ceiling) = (base.is_on_floor(), base.is_on_ceiling());
             drop(base);
+            let mut wall = wall;
+            if let Some((lo, hi)) = self.bounds {
+                let half = self.brain.size().x / 2.0;
+                let mut p = self.feet();
+                if p.x - half < lo || p.x + half > hi {
+                    wall = if p.x - half < lo { -1 } else { 1 };
+                    p.x = p.x.clamp(lo + half, (hi - half).max(lo + half));
+                    let mut base = self.base_mut();
+                    base.set_global_position(gv(p));
+                    let v = base.get_velocity();
+                    base.set_velocity(Vector2::new(0.0, v.y));
+                }
+            }
             self.wall = wall;
+            self.on_floor = floor;
+            self.on_ceiling = ceiling;
         }
         self.refresh_visual(dt);
         out
@@ -307,6 +552,13 @@ impl EnemyNode {
         let mut out = EnemyTick::default();
         let pos = V2::from_arr(s.pos);
         let was_dead = !self.brain.alive();
+        if self.brain.set_elite(Elite::from_u8(s.elite)) {
+            self.refresh_elite_visual();
+        }
+        self.brain.shield = s.shield;
+        if s.max_hp > 0 {
+            self.brain.max_hp = s.max_hp;
+        }
         if now >= self.hp_lock_until {
             if s.hp <= 0 {
                 if !was_dead {
@@ -321,9 +573,22 @@ impl EnemyNode {
                 self.brain.hp = s.hp;
             }
         }
+        if self.brain.alive() {
+            let was_windup = self.brain.winding_up();
+            self.brain.restore(&s.ai);
+            if self.brain.winding_up() && !was_windup && self.telegraph_t <= 0.0 {
+                // Missed the telegraph event (late joiner): show the rest of it.
+                self.telegraph(self.brain.t);
+            }
+        }
         self.brain.facing = s.facing;
         self.snap_anim = s.anim;
-        if out.respawned || self.interp.is_empty() {
+        // Teleports (respawn, dropper snapping to its ceiling, boss reset) don't interpolate.
+        let jump = self
+            .interp
+            .sample(now)
+            .is_some_and(|p| (p - pos).length() > 48.0);
+        if out.respawned || self.interp.is_empty() || jump {
             self.interp.reset(now, pos);
         } else {
             self.interp.push(now, pos, V2::from_arr(s.vel));
@@ -339,24 +604,56 @@ impl EnemyNode {
         let vel = lv(self.base().get_velocity());
         EntityState {
             id: self.id,
-            kind: self.brain.kind.id,
+            kind: self.brain.def.id,
             pos: self.feet().arr(),
             vel: vel.arr(),
             facing: self.brain.facing,
             hp: self.brain.hp,
             anim: self.brain.anim(vel.x),
+            max_hp: self.brain.max_hp,
+            ai: self.brain.wire(),
+            elite: self.brain.elite as u8,
+            shield: self.brain.shield,
         }
     }
 
     /// Called when this client becomes the authority, so simulation starts from what we see:
-    /// the displayed position, the last replicated velocity, HP and the respawn countdown.
+    /// the displayed position, the last replicated velocity, HP, AI state and respawn countdown.
     pub fn take_over(&mut self) {
         self.interp = InterpBuffer::default();
     }
 
+    fn refresh_elite_visual(&mut self) {
+        let e = self.brain.elite;
+        self.shown_elite = e;
+        let size = self.brain.size();
+        if let Some(s) = &mut self.shape {
+            s.set_size(gv(size));
+        }
+        if let Some(c) = &mut self.col {
+            c.set_position(Vector2::new(0.0, -size.y / 2.0));
+        }
+        if let Some(a) = &mut self.aura {
+            a.set_visible(e.is_elite());
+            let tint = elite_tint(e);
+            a.set_color(Color::from_rgba(tint.r, tint.g, tint.b, 0.28));
+            a.set_position(Vector2::new(0.0, -size.y / 2.0));
+        }
+        if let Some(s) = &mut self.sprite {
+            s.sprite.set_modulate(elite_tint(e));
+        }
+        if let Some(b) = &mut self.bar_root {
+            let w = size.x.min(40.0) + 4.0;
+            b.set_position(Vector2::new(
+                -w / 2.0,
+                -size.y * self.brain.visual_scale() - 7.0,
+            ));
+        }
+    }
+
     fn refresh_bar(&mut self) {
         let frac = (self.brain.hp as f32 / self.brain.max_hp.max(1) as f32).clamp(0.0, 1.0);
-        let show = self.bar_t > 0.0 && self.brain.alive();
+        let show = self.bar_t > 0.0 && self.brain.alive() && !self.brain.def.is_boss();
         if let Some(f) = &mut self.bar_fill {
             f.set_scale(Vector2::new(frac.max(0.001), 1.0));
         }
@@ -373,47 +670,100 @@ impl EnemyNode {
                 self.refresh_bar();
             }
         }
-        let vx = self.base().get_velocity().x;
-        let state = if self.puppet_mode {
-            self.snap_anim
-        } else {
-            self.brain.anim(vx)
-        };
+        let vel = lv(self.base().get_velocity());
+        let alive = self.brain.alive();
+        let def = self.brain.def;
+        let hurt_snap = self.puppet_mode
+            && self.snap_anim == AnimState::Hurt
+            && self.brain.mode != Mode::Stunned
+            && !def.is_boss();
+        let hanging = self.brain.hanging();
         if let Some(s) = &mut self.sprite {
-            let want = super::sheet_sprite::enemy_anim(state);
-            let anim = [want, "move", "walk", "idle"]
+            let want = if hurt_snap {
+                "hurt"
+            } else {
+                self.brain.sprite_anim(vel)
+            };
+            let anim = [want, "idle", "hover", "cling"]
                 .into_iter()
                 .find(|a| s.has_anim(a))
                 .unwrap_or("idle");
             s.play(anim);
             s.advance(dt);
+            let feet = if hanging {
+                def.sprite_feet_hanging.unwrap_or(def.sprite_feet)
+            } else {
+                def.sprite_feet
+            };
+            s.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
         }
-        let alive = self.brain.alive();
         let facing = f32::from(self.brain.facing);
         let flashing = self.brain.flashing();
-        let telegraph = self.telegraph_t > 0.0;
-        // Squash while winding up, stretch while lunging.
-        let lunging = !telegraph
-            && (self.brain.attacking()
-                || self.snap_anim == AnimState::AttackSide && !self.stop.active());
-        let (sx, sy) = if telegraph {
+        let telegraph = alive && (self.telegraph_t > 0.0 || self.brain.winding_up());
+        let attacking = alive && self.brain.mode == Mode::Attack && !self.stop.active();
+        // Squash while winding up, stretch while attacking (not for the big ones).
+        let squashy = matches!(def.archetype, Archetype::Crawler | Archetype::Dropper);
+        let (sx, sy) = if !squashy {
+            (1.0, 1.0)
+        } else if telegraph {
             (1.15, 0.85)
-        } else if lunging {
+        } else if attacking {
             (1.2, 0.9)
         } else {
             (1.0, 1.0)
         };
+        let scale = self.brain.visual_scale();
+        // A charged-up shiver during telegraphs (everyone reads it, even off-colour).
+        let shake = if telegraph {
+            ((self.telegraph_t * 60.0).sin() * 1.0).round()
+        } else {
+            0.0
+        };
         if let Some(v) = &mut self.visual {
             v.set_visible(alive);
-            v.set_scale(Vector2::new(facing * sx, sy));
+            v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
+            v.set_position(Vector2::new(shake, 0.0));
+            // Hidden on the ceiling: darker, but the elite aura/eyes still read.
+            v.set_modulate(if hanging {
+                Color::from_rgba(0.75, 0.8, 0.9, 1.0)
+            } else {
+                Color::WHITE
+            });
+        }
+        let size = self.brain.size();
+        if let Some(w) = &mut self.warn {
+            w.set_visible(telegraph);
+            if telegraph {
+                let top = if hanging { 6.0 } else { -size.y * scale - 9.0 };
+                w.set_position(Vector2::new(0.0, top));
+                let pulse = 1.0 + 0.3 * (self.telegraph_t * 30.0).sin().abs();
+                w.set_scale(Vector2::new(pulse, pulse));
+            }
+        }
+        if let Some(sh) = &mut self.shield {
+            sh.set_visible(alive && self.brain.shield > 0);
+            let a = 0.18 + 0.06 * (self.brain.shield as f32);
+            sh.set_color(Color::from_rgba(0.55, 0.8, 1.0, a.min(0.45)));
+        }
+        if let Some(g) = &mut self.ground_warn {
+            let slam = alive && self.brain.winding_up() && self.brain.n == AttackId::Slam;
+            g.sprite.set_visible(slam);
+            if slam {
+                g.advance(dt);
+            }
         }
         if let Some(m) = &mut self.flash_mat {
             if flashing {
                 set_flash(m, 1.0, Color::WHITE);
             } else if telegraph {
-                // Pulsing red warning.
-                let pulse = 0.35 + 0.3 * (self.telegraph_t * 40.0).sin().abs();
+                // Pulsing red warning, brightening towards the strike.
+                let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
+                let pulse = 0.3 + 0.25 * (1.0 - left) + 0.2 * (self.telegraph_t * 40.0).sin().abs();
                 set_flash(m, pulse, Color::from_rgba8(255, 40, 40, 255));
+            } else if alive && self.brain.vulnerable() {
+                // Stunned / staggered: a soft golden glow (hit it now).
+                let p = 0.2 + 0.15 * (self.brain.t * 10.0).sin().abs();
+                set_flash(m, p, Color::from_rgba8(255, 220, 120, 255));
             } else {
                 set_flash(m, 0.0, Color::WHITE);
             }

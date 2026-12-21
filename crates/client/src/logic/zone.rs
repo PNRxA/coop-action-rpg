@@ -86,14 +86,20 @@ pub enum GateTrigger {
     Lever(char),
     /// All enemies in the zone defeated (at the same time).
     Clear,
+    /// Boss arena gate: open, sealed while the zone's boss fight runs (shared prop state 2),
+    /// open again after the fight (state 1).
+    Boss,
+    /// "Clear the room": every enemy that spawns within this many tiles of the gate is down.
+    Room(u8),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ObjKind {
     /// Player spawn (exactly one per zone): where you appear when entering without an exit.
     Spawn,
-    /// Enemy spawner by kind id from `enemies.json` (e.g. `shellgrub`).
-    Enemy(String),
+    /// Enemy spawner by kind key from `data/enemies.json` (e.g. `shellgrub`). `elite`: always
+    /// spawns an elite (chest guards); `summon`: a boss minion, dormant until summoned.
+    Enemy(EnemySpawn),
     Shrine,
     Chest {
         id: Option<String>,
@@ -135,17 +141,33 @@ impl ObjKind {
         };
         Ok(match kind {
             "spawn" => ObjKind::Spawn,
-            "enemy" => ObjKind::Enemy(
-                args.first()
+            "enemy" => {
+                let kind = args
+                    .first()
                     .ok_or("enemy: missing kind (e.g. shellgrub)")?
-                    .to_string(),
-            ),
+                    .to_string();
+                let mut spawn = EnemySpawn::new(&kind);
+                for flag in &args[1..] {
+                    match *flag {
+                        "elite" => spawn.elite = true,
+                        "summon" => spawn.summon = true,
+                        other => return Err(format!("enemy: unknown flag `{other}`")),
+                    }
+                }
+                ObjKind::Enemy(spawn)
+            }
             "shrine" => ObjKind::Shrine,
             "chest" => ObjKind::Chest {
                 id: args.first().map(|s| s.to_string()),
             },
             "gate" => match args.first().copied() {
                 None | Some("clear") => ObjKind::Gate(GateTrigger::Clear),
+                Some("boss") => ObjKind::Gate(GateTrigger::Boss),
+                Some(a) if a.starts_with("room") => ObjKind::Gate(GateTrigger::Room(
+                    a.strip_prefix("room=")
+                        .map_or(Ok(10), str::parse::<u8>)
+                        .map_err(|_| "gate: `room=<tiles>` needs a number")?,
+                )),
                 Some(a) => {
                     let c = a
                         .strip_prefix("lever=")
@@ -154,7 +176,9 @@ impl ObjKind {
                             let ch = it.next()?;
                             it.next().is_none().then_some(ch)
                         })
-                        .ok_or("gate: expected `clear` or `lever=<char>`")?;
+                        .ok_or(
+                            "gate: expected `clear`, `room=<tiles>`, `boss` or `lever=<char>`",
+                        )?;
                     ObjKind::Gate(GateTrigger::Lever(c))
                 }
             },
@@ -207,11 +231,45 @@ impl Station {
     }
 }
 
+/// An enemy spawner (`enemy <kind> [elite] [summon]`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnemySpawn {
+    pub kind: String,
+    pub elite: bool,
+    pub summon: bool,
+}
+
+impl EnemySpawn {
+    pub fn new(kind: &str) -> Self {
+        Self {
+            kind: kind.to_owned(),
+            elite: false,
+            summon: false,
+        }
+    }
+}
+
+/// A room gate opens when every enemy spawning within `tiles` (horizontally; half that
+/// vertically) of it is down at the same time. A room without enemies never opens by itself.
+pub fn room_cleared(gate: V2, tiles: u8, enemies: &[(V2, bool)]) -> bool {
+    let r = f32::from(tiles) * TILE;
+    let mut any = false;
+    for (home, alive) in enemies {
+        if (home.x - gate.x).abs() <= r && (home.y - gate.y).abs() <= r * 0.5 {
+            any = true;
+            if *alive {
+                return false;
+            }
+        }
+    }
+    any
+}
+
 /// Built-in legend; zone files can add/override with `legend <char> <kind> [args]`.
 pub fn default_legend() -> BTreeMap<char, ObjKind> {
     let mut m = BTreeMap::new();
     m.insert('P', ObjKind::Spawn);
-    m.insert('E', ObjKind::Enemy("shellgrub".into()));
+    m.insert('E', ObjKind::Enemy(EnemySpawn::new("shellgrub")));
     m.insert('S', ObjKind::Shrine);
     m.insert('C', ObjKind::Chest { id: None });
     m.insert('G', ObjKind::Gate(GateTrigger::Clear));
@@ -351,12 +409,24 @@ impl ZoneDef {
         self.objects.iter().filter(move |o| pred(&o.kind))
     }
 
-    /// Enemy spawners in grid order (row-major): the index is the entity id within the zone.
+    /// Every enemy spawner in grid order (row-major): the index is the entity id within the
+    /// zone (boss minions included).
+    pub fn enemy_spawners(&self) -> Vec<(EnemySpawn, V2)> {
+        self.objects
+            .iter()
+            .filter_map(|o| match &o.kind {
+                ObjKind::Enemy(e) => Some((e.clone(), o.feet())),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Kinds and feet of the enemies that are around from the start (no dormant minions).
     pub fn enemy_spawns(&self) -> Vec<(String, V2)> {
         self.objects
             .iter()
             .filter_map(|o| match &o.kind {
-                ObjKind::Enemy(k) => Some((k.clone(), o.feet())),
+                ObjKind::Enemy(e) if !e.summon => Some((e.kind.clone(), o.feet())),
                 _ => None,
             })
             .collect()
@@ -940,5 +1010,36 @@ end
             assert!(cat.decorations.contains_key(name));
             assert!(z.exit_at(*x, *y).is_none());
         }
+    }
+
+    #[test]
+    fn enemy_flags_and_gate_kinds() {
+        assert_eq!(
+            ObjKind::parse("enemy stonehorn elite").unwrap(),
+            ObjKind::Enemy(EnemySpawn {
+                kind: "stonehorn".into(),
+                elite: true,
+                summon: false
+            })
+        );
+        assert!(matches!(
+            ObjKind::parse("enemy gloam_moth summon").unwrap(),
+            ObjKind::Enemy(EnemySpawn { summon: true, .. })
+        ));
+        assert!(ObjKind::parse("enemy x bogus").is_err());
+        assert_eq!(
+            ObjKind::parse("gate room=12").unwrap(),
+            ObjKind::Gate(GateTrigger::Room(12))
+        );
+        assert_eq!(
+            ObjKind::parse("gate boss").unwrap(),
+            ObjKind::Gate(GateTrigger::Boss)
+        );
+        let gate = V2::new(100.0, 100.0);
+        let near = V2::new(150.0, 100.0);
+        let far = V2::new(900.0, 100.0);
+        assert!(!room_cleared(gate, 12, &[]), "an empty room stays shut");
+        assert!(!room_cleared(gate, 12, &[(near, true), (far, true)]));
+        assert!(room_cleared(gate, 12, &[(near, false), (far, true)]));
     }
 }

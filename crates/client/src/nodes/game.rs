@@ -7,6 +7,7 @@
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
 mod combat;
+mod encounter;
 mod settings;
 
 mod characters;
@@ -72,6 +73,8 @@ struct Session {
     time: f32,
     rng: Rng,
     combat: combat::Combat,
+    /// Enemy projectiles, elites, the boss fight (see `game/encounter.rs`).
+    enc: encounter::Encounter,
     rpg: rpg::RpgSession,
     /// Current zone, exits, props, world map, party presence (see `game/travel.rs`).
     zone: travel::ZoneFlow,
@@ -135,6 +138,7 @@ pub struct Game {
 #[godot_api]
 impl INode for Game {
     fn ready(&mut self) {
+        install_enemy_roster();
         let args: Vec<String> = Os::singleton()
             .get_cmdline_user_args()
             .as_slice()
@@ -230,6 +234,23 @@ impl Game {
     #[func]
     pub fn remote_count(&self) -> i32 {
         self.session.as_ref().map_or(0, |s| s.remotes.len() as i32)
+    }
+}
+
+/// Loads `res://data/enemies.json` into the enemy catalogue (the build's copy if missing/bad).
+fn install_enemy_roster() {
+    use crate::logic::enemy_ai::defs::{ENEMIES_PATH, install};
+    if !godot::classes::FileAccess::file_exists(ENEMIES_PATH) {
+        godot_warn!("{ENEMIES_PATH} missing; using the built-in enemy roster");
+        return;
+    }
+    let text = godot::classes::FileAccess::get_file_as_string(ENEMIES_PATH).to_string();
+    match install(&text) {
+        Ok(()) => godot_print!(
+            "[enemies] roster: {} kinds",
+            crate::logic::enemy_ai::catalog().kinds.len()
+        ),
+        Err(e) => godot_warn!("{ENEMIES_PATH}: {e}; using the built-in roster"),
     }
 }
 
@@ -607,6 +628,7 @@ impl Game {
         }
 
         let combat = combat::Combat::new(&mut world_root, &mut player, level.pixel_size());
+        let enc = encounter::Encounter::new(&mut world_root);
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
 
@@ -666,6 +688,7 @@ impl Game {
             time: 0.0,
             rng: Rng::new(seed),
             combat,
+            enc,
             rpg,
             zone,
         };
@@ -729,6 +752,7 @@ impl Game {
             .iter()
             .filter(|(_, e)| e.bind().alive())
             .map(|(id, e)| (*id, e.bind().hurtbox()))
+            .chain(s.enc.shots.strike_boxes())
             .collect();
         let out = s.player.bind_mut().tick(dt, &input, &boxes);
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
@@ -745,6 +769,8 @@ impl Game {
 
         // 5. Enemies (simulated + scaled by the authority, puppets elsewhere).
         self.combat_enemies(s, dt, now);
+        // 5b. Projectiles, elites, the boss fight.
+        self.enc_tick(s, dt);
 
         // 6. Remote puppets.
         for r in s.remotes.values_mut() {
@@ -1022,8 +1048,7 @@ impl Game {
             GameEvent::EntityDied {
                 entity, xp, pos, ..
             } => {
-                let level = s.enemies.get(&entity).map_or(1, |e| e.bind().kind_level());
-                self.grant_kill_rewards(s, xp, level, V2::from_arr(pos));
+                self.enc_kill_rewards(s, entity, xp, V2::from_arr(pos));
             }
             GameEvent::LootFound { name, .. } => {
                 let who = s.remote_name(from);

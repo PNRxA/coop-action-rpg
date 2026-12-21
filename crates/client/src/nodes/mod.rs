@@ -3,6 +3,7 @@
 
 pub mod appearance_rig;
 pub mod audio;
+pub mod boss_hud;
 pub mod camera;
 pub mod combat_hud;
 pub mod enemy;
@@ -11,6 +12,7 @@ pub mod game;
 pub mod hud;
 pub mod loot_visuals;
 pub mod player;
+pub mod projectiles;
 pub mod props;
 pub mod remote_player;
 pub mod sheet_sprite;

@@ -16,9 +16,7 @@
     "extra_loot_rolls": 2,
     "shield_hits": 4,
     "fast_mul": 1.35,
-    "blast_delay": 0.9,
-    "blast_radius": 34.0,
-    "blast_damage": 7
+    "blast_delay": 0.9
   },
   "projectiles": [
     {

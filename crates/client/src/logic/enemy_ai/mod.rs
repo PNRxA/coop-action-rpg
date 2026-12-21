@@ -239,7 +239,9 @@ pub enum BrainEvent {
         arg: u8,
     },
     /// Boss: wake `count` dormant minions.
-    Summon { count: u8 },
+    Summon {
+        count: u8,
+    },
     /// Came back to life at home.
     Respawned,
 }
@@ -716,7 +718,8 @@ impl EnemyBrain {
         self.n = attack;
         self.t = secs;
         self.aim = aim;
-        self.events.push(BrainEvent::Telegraph { attack, secs, aim });
+        self.events
+            .push(BrainEvent::Telegraph { attack, secs, aim });
     }
 
     fn face_toward(&mut self, x: f32, from: f32) {

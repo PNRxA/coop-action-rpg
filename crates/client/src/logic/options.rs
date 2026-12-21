@@ -33,6 +33,14 @@ pub struct LaunchOptions {
     pub rpg_selftest: bool,
     /// Directory to save self-test screenshots into (needs a non-headless renderer).
     pub shots: Option<String>,
+    /// Testing: every enemy spawner of the zone spawns this kind (`data/enemies.json` key).
+    pub enemies: Option<String>,
+    /// Testing: multiply the damage of the local player's hits.
+    pub hit_mul: Option<f32>,
+    /// Testing: the local player takes no damage.
+    pub invulnerable: bool,
+    /// Testing: every (re)spawn is an elite.
+    pub all_elite: bool,
 }
 
 impl LaunchOptions {
@@ -61,6 +69,10 @@ impl LaunchOptions {
                 "--customise" => o.customise = true,
                 "--rpg-selftest" => o.rpg_selftest = true,
                 "--shots" => o.shots = val.filter(|v| !v.is_empty()),
+                "--enemies" => o.enemies = val.filter(|v| !v.is_empty()),
+                "--hit-mul" => o.hit_mul = val.and_then(|v| v.parse().ok()).filter(|v| *v > 0.0),
+                "--invulnerable" => o.invulnerable = true,
+                "--all-elite" => o.all_elite = true,
                 _ => {}
             }
         }
@@ -109,6 +121,10 @@ mod tests {
         );
         assert_eq!(LaunchOptions::parse(["--max-hp=x"]).max_hp, None);
         assert!(o.rpg_selftest);
+        let t = LaunchOptions::parse(["--enemies=stonehorn", "--hit-mul=8", "--invulnerable"]);
+        assert_eq!(t.enemies.as_deref(), Some("stonehorn"));
+        assert_eq!(t.hit_mul, Some(8.0));
+        assert!(t.invulnerable && !t.all_elite);
         assert_eq!(o.shots.as_deref(), Some("/tmp/x"));
         assert_eq!(o.connect.as_deref(), Some("ws://h:1"));
         assert_eq!(o.world.as_deref(), Some("w"));

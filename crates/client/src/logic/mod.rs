@@ -27,6 +27,7 @@ pub mod options;
 pub mod paperdoll;
 pub mod pickups;
 pub mod profiles;
+pub mod projectile;
 pub mod sheet;
 pub mod shop;
 pub mod stats;

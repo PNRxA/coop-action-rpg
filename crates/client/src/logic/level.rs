@@ -55,6 +55,16 @@ impl Level {
         lvl
     }
 
+    /// Top of the first floor (solid or one-way) at or below `p`, if any.
+    pub fn ground_below(&self, p: V2) -> Option<f32> {
+        self.solids
+            .iter()
+            .chain(&self.platforms)
+            .filter(|r| r.pos.x <= p.x && p.x < r.pos.x + r.size.x && r.pos.y + r.size.y > p.y)
+            .map(|r| r.pos.y.max(p.y))
+            .min_by(f32::total_cmp)
+    }
+
     pub fn pixel_size(&self) -> V2 {
         V2::new(self.width as f32 * TILE, self.height as f32 * TILE)
     }
@@ -75,6 +85,7 @@ mod tests {
         assert_eq!(l.spawn, V2::new(1.5 * TILE, 3.0 * TILE));
         // Row 0 one run, rows 1-2 two singles each, row 3 "##" twice.
         assert_eq!(l.solids.len(), 7);
+        assert!(l.ground_below(V2::new(24.0, 0.0)).is_some());
         assert_eq!(l.platforms, vec![Rect::new(32.0, 48.0, 32.0, 16.0)]);
     }
 }

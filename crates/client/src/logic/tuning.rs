@@ -140,12 +140,11 @@ pub struct CombatTuning {
     pub attack_buffer: f32,
     /// Dashing makes the player invulnerable.
     pub dash_iframes: bool,
-    /// Enemy lunge attack: windup, lunge time and speed, cooldown, trigger range.
-    pub enemy_windup: f32,
-    pub enemy_lunge_time: f32,
-    pub enemy_lunge_speed: f32,
-    pub enemy_attack_cooldown: f32,
-    pub enemy_attack_range: f32,
+    /// A slash that strikes a projectile within this many seconds of the swing's start deflects
+    /// it back at the enemies (otherwise it is just struck down).
+    pub parry_window: f32,
+    /// Damage multiplier of a deflected projectile.
+    pub parry_damage_mul: f32,
 }
 
 impl Default for CombatTuning {
@@ -157,11 +156,8 @@ impl Default for CombatTuning {
             crit_knockback_mul: 1.4,
             attack_buffer: 0.15,
             dash_iframes: true,
-            enemy_windup: 0.38,
-            enemy_lunge_time: 0.2,
-            enemy_lunge_speed: 170.0,
-            enemy_attack_cooldown: 1.6,
-            enemy_attack_range: 44.0,
+            parry_window: 0.1,
+            parry_damage_mul: 1.5,
         }
     }
 }

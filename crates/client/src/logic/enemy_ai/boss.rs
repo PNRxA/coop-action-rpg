@@ -368,7 +368,11 @@ fn shards(b: &mut EnemyBrain, s: &Sense) {
         let t = targets[i % targets.len()];
         // One right on each player, the rest fanned out around them, alternating sides.
         let ring = (i / targets.len()) as f32;
-        let side = if (i / targets.len()) % 2 == 0 { 1.0 } else { -1.0 };
+        let side = if (i / targets.len()).is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
         let x = t.x + side * ((ring + 1.0) / 2.0).floor() * bp.shard_spread;
         b.events.push(BrainEvent::Fire {
             kind,

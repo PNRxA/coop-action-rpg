@@ -44,11 +44,8 @@
     "crit_knockback_mul": 1.4,
     "attack_buffer": 0.15,
     "dash_iframes": true,
-    "enemy_windup": 0.38,
-    "enemy_lunge_time": 0.2,
-    "enemy_lunge_speed": 170.0,
-    "enemy_attack_cooldown": 1.6,
-    "enemy_attack_range": 44.0
+    "parry_window": 0.1,
+    "parry_damage_mul": 1.5
   },
   "coop": {
     "hp_per_player": 0.6,

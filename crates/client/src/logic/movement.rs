@@ -195,6 +195,11 @@ impl Controller {
         self.swing
     }
 
+    /// Seconds since the current swing started (`None` when not swinging).
+    pub fn swing_age(&self) -> Option<f32> {
+        (self.attack_t > 0.0).then_some(self.params.attack_time - self.attack_t)
+    }
+
     /// Advances one physics tick and returns the new velocity.
     pub fn step(
         &mut self,
@@ -374,13 +379,19 @@ impl Controller {
 
     /// Applies damage knockback from a source at `from_x`. Returns false if invulnerable.
     pub fn hurt(&mut self, from_x: f32, my_x: f32, vel: &mut V2) -> bool {
+        self.hurt_scaled(from_x, my_x, vel, 1.0)
+    }
+
+    /// [`Self::hurt`] with the knockback scaled (heavy hitters push harder).
+    pub fn hurt_scaled(&mut self, from_x: f32, my_x: f32, vel: &mut V2, knock: f32) -> bool {
         if self.is_invulnerable() {
             return false;
         }
         let away = if my_x >= from_x { 1.0 } else { -1.0 };
+        let k = knock.clamp(0.3, 3.0);
         *vel = V2::new(
-            away * self.params.hurt_knockback.x,
-            -self.params.hurt_knockback.y,
+            away * self.params.hurt_knockback.x * k,
+            -self.params.hurt_knockback.y * k.sqrt(),
         );
         self.hurt_t = self.params.hurt_time;
         self.invuln_t = self.params.invuln_time;

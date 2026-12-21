@@ -38,7 +38,13 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             let shots_due = |at: f32| before < at && elapsed >= at;
             let second = ap.fire_at + 0.14;
             if (b.k >= 1 && shots_due(ap.fire_at)) || (b.k >= 2 && shots_due(second)) {
-                fire(b, s.pos, ap.projectile, ap, if shots_due(second) { 18.0 } else { 0.0 });
+                fire(
+                    b,
+                    s.pos,
+                    ap.projectile,
+                    ap,
+                    if shots_due(second) { 18.0 } else { 0.0 },
+                );
             }
             if b.t <= 0.0 {
                 b.mode = Mode::Idle;

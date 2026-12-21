@@ -64,6 +64,51 @@ mod tests {
             knockback: [1.0, -0.5],
         }));
         roundtrip(ClientMsg::Event(GameEvent::Chat { text: "hi".into() }));
+        // Protocol v4: enemy roster.
+        roundtrip(ClientMsg::EntityStates(vec![EntityState {
+            id: EntityId(7),
+            kind: 6,
+            hp: 500,
+            max_hp: 1120,
+            elite: 0,
+            shield: 0,
+            ai: crate::EnemyAi {
+                mode: 3,
+                t: 0.4,
+                cd: 0.2,
+                aim: [10.0, -4.0],
+                n: 8,
+                k: 3,
+                r: 2,
+                phase: 2,
+                meter: 5,
+            },
+            ..Default::default()
+        }]));
+        roundtrip(ClientMsg::Event(GameEvent::EnemyTelegraph {
+            entity: EntityId(1),
+            attack: 7,
+            secs: 0.9,
+            aim: [1.0, 2.0],
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::ProjectileFired {
+            seq: 9,
+            owner: EntityId(2),
+            kind: 1,
+            pos: [3.0, 4.0],
+            vel: [-50.0, -120.0],
+            delay: 0.0,
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::ProjectileGone {
+            by: PlayerId(4),
+            seq: 9,
+            struck: true,
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::EnemyCue {
+            entity: EntityId(3),
+            cue: 2,
+            arg: 3,
+        }));
         roundtrip(ClientMsg::SetAppearance(Appearance::default()));
         roundtrip(ClientMsg::Leave);
     }

@@ -192,11 +192,17 @@ pub enum LifeEvent {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Vitals {
     pub life: Life,
+    /// Boss fight running in the zone: a downed player is never written off by the bleed-out
+    /// (only an ally can bring them back); when the fight ends they die and respawn as usual.
+    pub hold_bleed: bool,
 }
 
 impl Default for Vitals {
     fn default() -> Self {
-        Self { life: Life::Alive }
+        Self {
+            life: Life::Alive,
+            hold_bleed: false,
+        }
     }
 }
 
@@ -232,6 +238,10 @@ impl Vitals {
             Life::Alive => None,
             Life::Downed { remaining } => {
                 *remaining -= dt;
+                if self.hold_bleed && allies_present {
+                    *remaining = remaining.max(0.0);
+                    return None;
+                }
                 // Bleeding out, or nobody left who could revive you.
                 if *remaining <= 0.0 || !allies_present {
                     self.life = Life::Dead {
@@ -547,6 +557,31 @@ mod tests {
             Some(LifeEvent::Died),
             "last ally left"
         );
+    }
+
+    #[test]
+    fn boss_fight_holds_the_bleed_out_until_it_ends() {
+        let t = t();
+        let mut v = Vitals {
+            hold_bleed: true,
+            ..Vitals::default()
+        };
+        v.on_lethal(true, &t);
+        assert_eq!(v.tick(t.bleed_out * 3.0, true, &t), None);
+        assert!(v.is_downed(), "only an ally can bring them back");
+        assert_eq!(v.revive(), Some(LifeEvent::Revived));
+        v.on_lethal(true, &t);
+        v.tick(t.bleed_out * 3.0, true, &t);
+        // The fight ended (won or wiped): the held bleed-out runs out at once.
+        v.hold_bleed = false;
+        assert_eq!(v.tick(0.016, true, &t), Some(LifeEvent::Died));
+        // Nobody left to revive: dies even during the fight.
+        let mut v = Vitals {
+            hold_bleed: true,
+            ..Vitals::default()
+        };
+        v.on_lethal(true, &t);
+        assert_eq!(v.tick(0.1, false, &t), Some(LifeEvent::Died));
     }
 
     #[test]

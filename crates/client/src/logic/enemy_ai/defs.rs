@@ -121,7 +121,12 @@ impl Default for BossParams {
             patterns: vec![
                 vec!["slam".into(), "volley".into()],
                 vec!["slam".into(), "volley".into(), "summon".into()],
-                vec!["slam".into(), "shards".into(), "volley".into(), "summon".into()],
+                vec![
+                    "slam".into(),
+                    "shards".into(),
+                    "volley".into(),
+                    "summon".into(),
+                ],
             ],
         }
     }
@@ -407,9 +412,8 @@ pub struct EliteTuning {
     pub extra_loot_rolls: u32,
     pub shield_hits: u8,
     pub fast_mul: f32,
+    /// Fuse of a volatile elite's death blast (the `blast` projectile).
     pub blast_delay: f32,
-    pub blast_radius: f32,
-    pub blast_damage: i32,
 }
 
 impl Default for EliteTuning {
@@ -426,8 +430,6 @@ impl Default for EliteTuning {
             shield_hits: 4,
             fast_mul: 1.35,
             blast_delay: 0.9,
-            blast_radius: 34.0,
-            blast_damage: 7,
         }
     }
 }
