@@ -67,6 +67,13 @@ mod tests {
             },
             TradeStep::Cancel,
             TradeStep::Done,
+            TradeStep::Prepared { nonce: u64::MAX },
+            TradeStep::Sync {
+                mine: 7,
+                yours: 0,
+                state: 2,
+                reply: true,
+            },
         ] {
             roundtrip(GameEvent::Trade {
                 to: PlayerId(1),

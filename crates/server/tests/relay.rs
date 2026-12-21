@@ -1013,3 +1013,143 @@ async fn connection_limit() {
     a.send(ClientMsg::Event(GameEvent::Chat { text: "ok".into() }))
         .await;
 }
+
+fn enemy(id: u32, x: f32, hp: i32) -> EntityState {
+    EntityState {
+        id: EntityId(id),
+        pos: [x, 0.0],
+        hp,
+        max_hp: 10,
+        ..Default::default()
+    }
+}
+
+/// v14: the new authority of a zone first gets the whole remembered zone (interest management
+/// only sent it the enemies near it), then the hand-over; and an enemy coming into range gets
+/// its remembered state even between full snapshots.
+#[tokio::test]
+async fn hand_over_and_range_entry_use_the_whole_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "far").await;
+    set_zone(&mut a, "big").await;
+    let (mut b, wb) = TestClient::join(&addr, "Bob", "far").await;
+    let zw = set_zone(&mut b, "big").await;
+    assert_eq!(zw.authority, wa.your_id);
+    // Bob stands far from the fight; Alice (authority) fights enemy 1 at x=0.
+    b.send(ClientMsg::State(state_at(5000.0))).await;
+    a.send(ClientMsg::State(state_at(0.0))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    a.send(ClientMsg::EntityStates(vec![
+        enemy(1, 0.0, 3),
+        enemy(2, 5100.0, 10),
+        enemy(3, 40.0, 0),
+    ]))
+    .await;
+    // Bob only gets the enemy near him.
+    match b
+        .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
+        .await
+    {
+        ServerMsg::EntityStates { states, .. } => {
+            assert_eq!(states.iter().map(|e| e.id.0).collect::<Vec<_>>(), vec![2]);
+        }
+        _ => unreachable!(),
+    }
+    // A partial snapshot (enemy 3 is dead: only in full snapshots), then Bob teleports next
+    // to the fight: he gets the dead one's remembered state with the next snapshot.
+    a.send(ClientMsg::EntityStates(vec![
+        enemy(1, 0.0, 3),
+        enemy(2, 5100.0, 10),
+    ]))
+    .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    b.send(ClientMsg::State(state_at(20.0))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    a.send(ClientMsg::EntityStates(vec![
+        enemy(1, 0.0, 2),
+        enemy(2, 5100.0, 10),
+    ]))
+    .await;
+    loop {
+        match b
+            .recv_until(|m| matches!(m, ServerMsg::EntityStates { .. }))
+            .await
+        {
+            ServerMsg::EntityStates { states, .. } if states.iter().any(|e| e.hp == 2) => {
+                assert!(
+                    states.iter().any(|e| e.id.0 == 3 && e.hp == 0),
+                    "dead enemy 3 missing on range entry: {states:?}"
+                );
+                break;
+            }
+            _ => {}
+        }
+    }
+    // Bob walks away again; Alice fights on (enemy 1 down to 1 HP), then leaves the zone.
+    b.send(ClientMsg::State(state_at(5000.0))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    a.send(ClientMsg::EntityStates(vec![
+        enemy(1, 0.0, 1),
+        enemy(2, 5100.0, 10),
+    ]))
+    .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    set_zone(&mut a, "elsewhere").await;
+    // Before the hand-over Bob gets the whole zone, with enemy 1 as Alice last had it.
+    let mut whole = None;
+    loop {
+        match b.recv().await {
+            ServerMsg::EntityStates { states, .. } if states.len() == 3 => whole = Some(states),
+            ServerMsg::AuthorityChanged { authority } => {
+                assert_eq!(authority, wb.your_id);
+                break;
+            }
+            _ => {}
+        }
+    }
+    let whole = whole.expect("no full zone snapshot before the hand-over");
+    assert!(whole.iter().any(|e| e.id.0 == 1 && e.hp == 1), "{whole:?}");
+    assert!(whole.iter().any(|e| e.id.0 == 3 && e.hp == 0), "{whole:?}");
+}
+
+/// v14: trade steps go to their partner alone, in whichever zone they are.
+#[tokio::test]
+async fn trades_go_to_the_partner_in_any_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "tr").await;
+    set_zone(&mut a, "hub").await;
+    let (mut b, wb) = TestClient::join(&addr, "Bob", "tr").await;
+    set_zone(&mut b, "mines").await;
+    let (mut c, _) = TestClient::join(&addr, "Cleo", "tr").await;
+    set_zone(&mut c, "hub").await;
+    let step = TradeStep::Sync {
+        mine: 42,
+        yours: 0,
+        state: 1,
+        reply: false,
+    };
+    a.send(ClientMsg::Event(GameEvent::Trade {
+        to: wb.your_id,
+        step: step.clone(),
+    }))
+    .await;
+    // A ping after it, so Cleo has something to receive (and must not see the trade first).
+    a.send(ClientMsg::Event(ping(0))).await;
+    match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { from, event } => {
+            assert_eq!(from, wa.your_id);
+            assert_eq!(
+                event,
+                GameEvent::Trade {
+                    to: wb.your_id,
+                    step
+                }
+            );
+        }
+        _ => unreachable!(),
+    }
+    match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { event, .. } => assert_eq!(event, ping(0)),
+        _ => unreachable!(),
+    }
+}

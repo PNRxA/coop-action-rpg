@@ -32,8 +32,10 @@ pub use messages::{
 /// bounties). v12: cosmetics: `Slot::{Brows, Mouth, FaceAcc, Hip}`, `PartRef::{dye2, dye3,
 /// pattern}`, `Appearance::{v, style}`, the cosmetic `AnimState` rows, `GameEvent::GroupPhoto`.
 /// v13: co-op: `PlayerState::kindle`, `GameEvent::{Trade, WorldEventState, WorldEventPoints}`,
-/// `TradeStep`, `ServerMsg::Bundle` (state frames bundled), ping kinds 3/4.
-pub const PROTOCOL_VERSION: u16 = 13;
+/// `TradeStep`, `ServerMsg::Bundle` (state frames bundled), ping kinds 3/4. v14: co-op
+/// hardening: `TradeStep::{Prepared, Sync}` (journaled trade commit), `GameEvent::Trade`
+/// delivered to its `to` only, world-wide.
+pub const PROTOCOL_VERSION: u16 = 14;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

@@ -10,11 +10,14 @@
 //! - **Enemy snapshots** carry only the enemies within [`ENTITY_RANGE`] of the recipient
 //!   (all of them while the recipient's position is unknown). Far puppets hold their last
 //!   state until they come in range; joins (`ZoneWelcome`) and the stored zone snapshot stay
-//!   complete.
+//!   complete. An enemy that comes into a recipient's range (it walked there, the enemy
+//!   moved, or it teleported to a checkpoint) gets its remembered state at once (v14), so
+//!   dead / dormant enemies (only in every full snapshot) never show stale on arrival.
 
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
-use coop_protocol::{EntityState, PlayerState};
+use coop_protocol::{EntityId, EntityState, PlayerState};
 
 /// Players further apart than this (|dx| or |dy|, px) are "far" (the view is 640x360).
 pub const FAR_X: f32 = 720.0;
@@ -81,6 +84,47 @@ pub fn entities_for(states: &[EntityState], viewer: Option<[f32; 2]>) -> Option<
         return None;
     }
     Some(states.iter().copied().filter(near).collect())
+}
+
+fn near_entity(e: &EntityState, viewer: Option<[f32; 2]>) -> bool {
+    viewer.is_none_or(|v| {
+        (e.pos[0] - v[0]).abs() <= ENTITY_RANGE[0] && (e.pos[1] - v[1]).abs() <= ENTITY_RANGE[1]
+    })
+}
+
+/// [`entities_for`] for one recipient (v14): also the remembered state (`stored`, the zone
+/// memory after merging `states`) of every enemy that came into the recipient's range since
+/// the last snapshot and isn't in `states` (dead / dormant ones between full snapshots).
+/// `in_range` is the recipient's set from the last call (updated). `None` = all of `states`.
+pub fn entities_for_member(
+    states: &[EntityState],
+    stored: &[EntityState],
+    viewer: Option<[f32; 2]>,
+    in_range: &mut HashSet<EntityId>,
+) -> Option<Vec<EntityState>> {
+    let now_in: HashSet<EntityId> = stored
+        .iter()
+        .chain(states)
+        .filter(|e| near_entity(e, viewer))
+        .map(|e| e.id)
+        .collect();
+    let mut extra: Vec<EntityState> = stored
+        .iter()
+        .filter(|e| {
+            now_in.contains(&e.id)
+                && !in_range.contains(&e.id)
+                && !states.iter().any(|s| s.id == e.id)
+        })
+        .copied()
+        .collect();
+    *in_range = now_in;
+    let base = entities_for(states, viewer);
+    if extra.is_empty() {
+        return base;
+    }
+    let mut v = base.unwrap_or_else(|| states.to_vec());
+    v.append(&mut extra);
+    Some(v)
 }
 
 #[cfg(test)]
@@ -169,5 +213,39 @@ mod tests {
         let near = entities_for(&all, Some([0.0, 100.0])).unwrap();
         assert_eq!(near.iter().map(|e| e.id.0).collect::<Vec<_>>(), vec![0, 1]);
         assert!(entities_for(&all, Some([0.0, 5000.0])).unwrap().is_empty());
+    }
+
+    #[test]
+    fn enemies_coming_into_range_get_their_remembered_state() {
+        let e = |id: u32, x: f32, hp: i32| EntityState {
+            id: EntityId(id),
+            pos: [x, 100.0],
+            hp,
+            ..Default::default()
+        };
+        // Zone memory: 0 alive near, 1 dead far, 2 alive far.
+        let stored = vec![e(0, 10.0, 5), e(1, 3000.0, 0), e(2, 3100.0, 7)];
+        // A partial snapshot (the living only).
+        let live = vec![e(0, 10.0, 5), e(2, 3100.0, 7)];
+        let mut seen = HashSet::new();
+        let v = Some([0.0, 100.0]);
+        let first = entities_for_member(&live, &stored, v, &mut seen).unwrap();
+        assert_eq!(first.iter().map(|e| e.id.0).collect::<Vec<_>>(), vec![0]);
+        // The recipient teleports next to the dead one: it gets the remembered (dead) state
+        // with the next snapshot even though the authority left it out.
+        let v = Some([3050.0, 100.0]);
+        let next = entities_for_member(&live, &stored, v, &mut seen).unwrap();
+        let mut ids: Vec<u32> = next.iter().map(|e| e.id.0).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, vec![1, 2]);
+        assert!(next.iter().any(|e| e.id.0 == 1 && e.hp == 0));
+        // Once in range it isn't repeated (the next full snapshot carries it).
+        let again = entities_for_member(&live, &stored, v, &mut seen).unwrap();
+        assert_eq!(again.iter().map(|e| e.id.0).collect::<Vec<_>>(), vec![2]);
+        // Unknown position: everything, the remembered dead included, once.
+        let mut fresh = HashSet::new();
+        let all = entities_for_member(&live, &stored, None, &mut fresh).unwrap();
+        assert_eq!(all.len(), 3);
+        assert_eq!(entities_for_member(&live, &stored, None, &mut fresh), None);
     }
 }

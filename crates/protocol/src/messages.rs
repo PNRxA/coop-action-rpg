@@ -411,8 +411,9 @@ pub enum GameEvent {
         secs: f32,
     },
     // ---- Co-op (protocol v13). Append new variants below; never reorder. ----
-    /// Face-to-face trade between the sender and `to` (both in the zone; everyone else
-    /// ignores it). Each side's own client moves its own items (see `TradeStep`).
+    /// Face-to-face trade between the sender and `to` (everyone else ignores it). Each side's
+    /// own client moves its own items (see `TradeStep`). Since v14 the relay delivers it to
+    /// `to` alone, in whichever zone of the world they are (journal resolution).
     Trade {
         to: PlayerId,
         step: TradeStep,
@@ -460,6 +461,24 @@ pub enum TradeStep {
     },
     Cancel,
     Done,
+    // ---- Protocol v14: crash-safe commit (`logic/trade.rs` journal). Append below. ----
+    /// The sender moved what it gives into its persisted trade journal (escrow) for the agreed
+    /// offers; `nonce` names its journal entry. A side commits (takes what it gets) only once
+    /// it is prepared itself and has heard the peer is prepared (or committed).
+    Prepared {
+        nonce: u64,
+    },
+    /// Journal state of the sender's entry `mine` for the trade whose peer entry is `yours`
+    /// (0 = unknown): 0 = no such trade (never prepared / aborted / finished), 1 = prepared,
+    /// 2 = committed. Sent after committing and to resolve trades a dropped connection left
+    /// half-done (`reply` = answer to a `Sync`, never answered itself). Routed to `to` in any
+    /// zone of the world.
+    Sync {
+        mine: u64,
+        yours: u64,
+        state: u8,
+        reply: bool,
+    },
 }
 
 /// Public profile of a player (`GameEvent::Profile`, protocol v6). Cosmetic only.

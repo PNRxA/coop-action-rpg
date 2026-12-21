@@ -13,14 +13,14 @@
 //! pre-encoded frames into outboxes (no I/O, no awaits), so this is fine for a relay. If it ever
 //! shows up in profiles, shard by world.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use coop_protocol::{
-    Appearance, ClientMsg, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo, ServerMsg,
-    Welcome, ZoneWelcome, normalize_zone,
+    Appearance, ClientMsg, EntityId, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo,
+    ServerMsg, Welcome, ZoneWelcome, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::info;
@@ -40,6 +40,10 @@ struct Member {
     zone: String,
     /// Interest management (v13): the last state of each zone mate relayed to this member.
     relayed: HashMap<PlayerId, Relayed>,
+    /// Enemies that were within this member's range at the last snapshot (v14): one that
+    /// comes into range gets its remembered state at once, even dead / dormant ones the
+    /// authority only sends in its full snapshots.
+    in_range: HashSet<EntityId>,
 }
 
 #[derive(Default)]
@@ -118,6 +122,19 @@ impl World {
             }
             Some(next) if z.authority == Some(id) || z.authority.is_none() => {
                 z.authority = Some(next);
+                // The new authority continues from what it displays, and interest management
+                // (v13) only sent it the enemies near it: first the whole remembered zone
+                // (reliable, so it is applied before the hand-over below), or far enemies
+                // would come back with stale HP / positions, dead ones alive.
+                if !z.entities.is_empty()
+                    && let Some(m) = self.members.get(&next)
+                    && let Some(b) = frame(&ServerMsg::EntityStates {
+                        from: id,
+                        states: z.entities.clone(),
+                    })
+                {
+                    m.outbox.push_reliable(b);
+                }
                 info!(
                     world = world_code,
                     zone,
@@ -222,6 +239,7 @@ impl Hub {
                     outbox: outbox.clone(),
                     zone: String::new(),
                     relayed: HashMap::new(),
+                    in_range: HashSet::new(),
                 },
             );
             let authority = *world
@@ -258,6 +276,7 @@ impl Hub {
         // A position from the old zone means nothing in the new one.
         m.info.state = None;
         m.relayed.clear();
+        m.in_range.clear();
         let outbox = m.outbox.clone();
         // Party first: when the old zone hears `PlayerLeft`, the roster already says where they
         // went (so clients can tell "moved on" from "left the world").
@@ -332,18 +351,24 @@ impl Hub {
                     if z.authority != Some(from) {
                         return;
                     }
-                    // Each recipient gets the enemies near it (v13); the stored snapshot (zone
+                    // Merged by id (v13): snapshots between full ones leave out the dead /
+                    // dormant, whose last state stays remembered.
+                    merge_entities(&mut z.entities, states.clone());
+                    let World { members, zones } = world;
+                    let stored = &zones[&zone].entities;
+                    // Each recipient gets the enemies near it (v13), plus the remembered state
+                    // of any that just came into its range (v14); the stored snapshot (zone
                     // memory, newcomers) stays complete.
                     let mut full = None;
-                    for (id, m) in world.in_zone(&zone) {
-                        if *id == from {
+                    for (id, m) in members.iter_mut() {
+                        if *id == from || m.zone != zone {
                             continue;
                         }
                         let viewer = m.info.state.map(|s| s.pos);
                         let near = if crate::plain_relay() {
                             None
                         } else {
-                            interest::entities_for(&states, viewer)
+                            interest::entities_for_member(&states, stored, viewer, &mut m.in_range)
                         };
                         let b = match near {
                             None => full
@@ -360,11 +385,6 @@ impl Hub {
                         if let Some(b) = b {
                             m.outbox.set_entity_states(b);
                         }
-                    }
-                    if let Some(z) = world.zones.get_mut(&zone) {
-                        // Merged by id (v13): snapshots between full ones leave out the
-                        // dead / dormant, whose last state stays remembered.
-                        merge_entities(&mut z.entities, states);
                     }
                 }
                 ClientMsg::Event(event) => {
@@ -388,6 +408,18 @@ impl Hub {
                                 z.emptied_at = None;
                             }
                         }
+                    }
+                    // Trades (v14) go to their partner alone, in any zone (a trade left
+                    // half-done by a dropped connection is resolved wherever they meet).
+                    if let GameEvent::Trade { to, .. } = &event {
+                        let to = *to;
+                        if to != from
+                            && let Some(m) = world.members.get(&to)
+                            && let Some(b) = frame(&ServerMsg::Event { from, event })
+                        {
+                            m.outbox.push_reliable(b);
+                        }
+                        return;
                     }
                     // Chat and rests are party-wide; everything else stays in the zone.
                     let world_wide =
