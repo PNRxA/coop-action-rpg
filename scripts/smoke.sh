@@ -24,7 +24,7 @@
 # stay dead for minutes (zone memory); fight stages that need repeated kills pass --respawn.
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="${SMOKE_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$ROOT" || exit 1
 GODOT="${GODOT:-godot}"
 JOBS="${SMOKE_JOBS:-3}"
@@ -173,13 +173,14 @@ BASE_PORT="${SMOKE_PORT:-$((20000 + RANDOM % 20000))}"
 # ---------------------------------------------------------------------------------------------
 # Pacing. Headless Godot renders frames as fast as it can, so a frame budget (--quit-after)
 # meant a different amount of game time on a busy or an idle machine (the source of "flaky
-# under load" stages). Every run uses a fixed 1/60 s step (--fixed-fps 60): a frame is always
-# 1/60 s of game time. Single-client stages then run as fast as the CPU allows (much faster
-# than real time). Stages with a relay server (real time between clients) also cap at 60 fps
-# (--max-fps 60) so every client and the server stay near wall-clock time.
+# under load" stages). Single-client stages use a fixed 1/60 s step (--fixed-fps 60): a frame
+# is always 1/60 s of game time, and they run as fast as the CPU allows (5-10x faster than
+# real time). Stages with a relay server stay in real time (no flag): clients talk to each
+# other through the wall clock, and --fixed-fps disables real-time sync (--max-fps does not
+# bring it back headless), so their scripts wait on log events instead of fixed sleeps.
 gd() {
-  local pace=(--fixed-fps 60)
-  [ -n "${URL:-}" ] && pace+=(--max-fps 60)
+  local pace=()
+  [ -z "${URL:-}" ] && pace=(--fixed-fps 60)
   "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@"
 }
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
