@@ -806,12 +806,10 @@ fn content_references_exist() {
                     ObjKind::Enter { zone: z }
                     | ObjKind::Reach { zone: z, .. }
                     | ObjKind::Race { zone: z, .. } => assert!(zone(z), "{at}: zone {z}"),
-                    ObjKind::Discover { what, id } => {
-                        if let Some(z) = id {
-                            assert!(zone(z), "{at}: zone {z}");
-                            if *what == DiscoverWhat::Waypoint {
-                                assert!(waypoint(z), "{at}: {z} has no waypoint");
-                            }
+                    ObjKind::Discover { what, id: Some(z) } => {
+                        assert!(zone(z), "{at}: zone {z}");
+                        if *what == DiscoverWhat::Waypoint {
+                            assert!(waypoint(z), "{at}: {z} has no waypoint");
                         }
                     }
                     ObjKind::Collect { item: i } | ObjKind::Deliver { item: i, .. } => {
@@ -1351,9 +1349,7 @@ fn every_side_quest_is_offered_and_completable() {
             assert!(offered, "{} is never offered by {}", q.id, q.giver);
             assert!(sim.s.offers(cat, &q.giver, &sim.w).contains(&q.id));
             sim.s.start(cat, &q.id, &mut sim.w);
-            for prefer in [0usize] {
-                sim.play(&q.id, prefer);
-            }
+            sim.play(&q.id, 0);
             assert!(sim.s.is_done(&q.id));
         }
         todo = later;

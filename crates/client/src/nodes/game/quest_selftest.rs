@@ -265,7 +265,7 @@ impl Game {
             return true;
         }
         if let Some(n) = s.quests_npc_here(npc) {
-            s.player.bind_mut().teleport(n + V2::new(-12.0, 0.0));
+            s.player.bind_mut().teleport(n + V2::new(-22.0, 0.0));
             return self.quests_talk_to(s, npc);
         }
         // Where are they now?

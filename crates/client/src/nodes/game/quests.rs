@@ -713,10 +713,13 @@ impl Game {
                     n.bark = Some((l, BARK_SECS));
                 }
             }
-            if n.interactive && alive && dx <= TALK_REACH && dy < 24.0 {
-                if best.is_none_or(|(_, d)| dx < d) {
-                    best = Some((i, dx));
-                }
+            if n.interactive
+                && alive
+                && dx <= TALK_REACH
+                && dy < 24.0
+                && best.is_none_or(|(_, d)| dx < d)
+            {
+                best = Some((i, dx));
             }
         }
         s.quests.near = best.map(|(i, _)| i);
