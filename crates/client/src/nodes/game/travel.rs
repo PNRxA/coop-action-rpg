@@ -561,10 +561,10 @@ impl Game {
         crate::nodes::audio::biome(zone.biome.id());
         // Waypoints this character lit before start lit.
         let mut used = s.zone.used.clone();
-        if s.zone.progress.waypoints.contains(id) || zone.start {
-            if let Some(w) = zone.waypoint() {
-                used.insert(w.id.clone());
-            }
+        if (s.zone.progress.waypoints.contains(id) || zone.start)
+            && let Some(w) = zone.waypoint()
+        {
+            used.insert(w.id.clone());
         }
         s.zone.props = Some(ZoneProps::new(zone, &mut root, &used));
         let belts = s.zone.props.as_ref().and_then(ZoneProps::conveyor_centre);

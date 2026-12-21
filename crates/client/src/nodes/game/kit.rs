@@ -1394,9 +1394,7 @@ impl Game {
         }
         let at = e.feet();
         drop(e);
-        if fresh
-            && let Some(d) = kit().status_by_num(st.status)
-        {
+        if fresh && let Some(d) = kit().status_by_num(st.status) {
             let sound = match d.kind {
                 StatusKind::Burn => Some("status_burn_tick"),
                 StatusKind::Poison => Some("status_poison_tick"),

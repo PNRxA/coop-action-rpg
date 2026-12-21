@@ -332,10 +332,12 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
 
 /// Secret walls of a zone: each group turns see-through while the player is inside it (and
 /// stays a little translucent once found).
+/// One secret-wall group: (layer, cells, found, alpha).
+type SecretGroup = (Gd<TileMapLayer>, Vec<(i32, i32)>, bool, f32);
+
 #[derive(Default)]
 pub struct SecretWalls {
-    /// (layer, cells, found, alpha)
-    groups: Vec<(Gd<TileMapLayer>, Vec<(i32, i32)>, bool, f32)>,
+    groups: Vec<SecretGroup>,
 }
 
 impl SecretWalls {
