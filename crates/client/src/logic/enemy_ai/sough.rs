@@ -376,19 +376,39 @@ fn wave(b: &mut EnemyBrain, at: V2, dir: f32, sp: f32) {
     });
 }
 
-/// Sheet animation for its state.
+/// Sheet rows per pose, by phase (1..3): her sheet draws each fighting pose three times, whole,
+/// torn and burning (`tools/artgen/enemies4.py`).
+pub const PHASE_ROWS: [[&str; 3]; 10] = [
+    ["glide", "glide_2", "glide_3"],
+    ["bank", "bank_2", "bank_3"],
+    ["swoop", "swoop_2", "swoop_3"],
+    ["draw", "draw_2", "draw_3"],
+    ["inhale", "inhale_2", "inhale_3"],
+    ["rear", "rear_2", "rear_3"],
+    ["beat", "beat_2", "beat_3"],
+    ["gather", "gather_2", "gather_3"],
+    ["cast", "cast_2", "cast_3"],
+    ["hurt", "hurt_2", "hurt_3"],
+];
+
+/// Sheet animation for its state: every attack's windup has its own telegraph row (bank for
+/// the swoop, draw for the inhale, rear for the squall, gather for lances / summon / shards).
 pub(super) fn sprite_anim(b: &EnemyBrain) -> &'static str {
-    match (b.mode, b.n) {
-        (Mode::Stunned | Mode::PhaseShift, _) => "hurt",
-        (Mode::Intro, _) => "roar",
-        (Mode::Idle, _) if b.phase == 0 => "rest",
-        (Mode::Windup, AttackId::Swoop) => "bank",
-        (Mode::Attack, AttackId::Swoop) => "swoop",
-        (Mode::Windup | Mode::Attack, AttackId::Inhale) => "inhale",
-        (Mode::Windup | Mode::Attack, AttackId::Squall) => "beat",
-        (Mode::Windup | Mode::Attack, _) => "cast",
-        _ => "glide",
-    }
+    let row = match (b.mode, b.n) {
+        (Mode::Stunned | Mode::PhaseShift, _) => 9,
+        (Mode::Intro, _) => return "roar",
+        (Mode::Idle, _) if b.phase == 0 => return "rest",
+        (Mode::Windup, AttackId::Swoop) => 1,
+        (Mode::Attack, AttackId::Swoop) => 2,
+        (Mode::Windup, AttackId::Inhale) => 3,
+        (Mode::Attack, AttackId::Inhale) => 4,
+        (Mode::Windup, AttackId::Squall) => 5,
+        (Mode::Attack, AttackId::Squall) => 6,
+        (Mode::Windup, _) => 7,
+        (Mode::Attack, _) => 8,
+        _ => 0,
+    };
+    PHASE_ROWS[row][usize::from(b.phase.clamp(1, 3) - 1)]
 }
 
 /// Whether the boss is inhaling now (players are pulled toward [`mouth`]).

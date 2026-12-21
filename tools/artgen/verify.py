@@ -58,8 +58,11 @@ def check_cells(path, cell, used, allow_alpha=False, edge_ok=(), cols=None, rows
     return a
 
 
-def used_from(anims):
-    return {(v["row"], f) for v in anims.values() for f in range(v["frames"])}
+def used_from(anims, cols=None):
+    """Cells an animation table uses; with `cols`, packed tables (`col`, wrapping rows)."""
+    if cols is None:
+        return {(v["row"], v.get("col", 0) + f) for v in anims.values() for f in range(v["frames"])}
+    return {divmod(v["row"] * cols + v.get("col", 0) + f, cols) for v in anims.values() for f in range(v["frames"])}
 
 
 # --- characters --------------------------------------------------------------
@@ -181,8 +184,11 @@ for k, v in en.items():
     edge_ok = ("bottom",) if v["anchor"][1] == v["cell"][1] - 1 else ()
     if k == "driplurk":
         edge_ok = ("top", "bottom")
-    check_cells(f"enemies/{k}.png", v["cell"], used_from(v["animations"]), edge_ok=edge_ok,
-                cols=v["columns"], rows=len(v["animations"]))
+    packed = any("col" in a for a in v["animations"].values())
+    nrows = (max(a["row"] * v["columns"] + a.get("col", 0) + a["frames"] - 1 for a in v["animations"].values())
+             // v["columns"] + 1) if packed else len(v["animations"])
+    check_cells(f"enemies/{k}.png", v["cell"], used_from(v["animations"], v["columns"] if packed else None),
+                edge_ok=edge_ok, cols=v["columns"], rows=nrows)
     for fk, fv in v.get("fx", {}).items():
         # Soft glows (e.g. the Driplurk rim glow) fade out across their whole cell by design.
         if fk.endswith("_glow"):
@@ -190,7 +196,9 @@ for k, v in en.items():
         else:
             edge = ("bottom",) if fv["anchor"][1] == fv["cell"][1] - 1 else ()
         # Generated emissive overlays may have frames with nothing hot in them (e.g. dying).
-        check_cells(f"enemies/{fk}.png", fv["cell"], used_from(fv["animations"]), allow_alpha=True,
+        fpacked = any("col" in a for a in fv["animations"].values())
+        check_cells(f"enemies/{fk}.png", fv["cell"],
+                    used_from(fv["animations"], fv["columns"] if fpacked else None), allow_alpha=True,
                     edge_ok=edge, allow_empty=fk.endswith("_glow") and fk != "driplurk_glow")
 info.append(f"enemies: {len(en)}")
 

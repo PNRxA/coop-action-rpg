@@ -2140,61 +2140,232 @@
     "animations": {
       "glide": {
         "row": 0,
+        "col": 0,
         "frames": 6,
         "fps": 8,
         "loop": true
       },
-      "rest": {
-        "row": 1,
-        "frames": 2,
-        "fps": 2,
-        "loop": true
-      },
       "bank": {
-        "row": 2,
+        "row": 1,
+        "col": 0,
         "frames": 3,
         "fps": 8,
         "loop": false
       },
       "swoop": {
-        "row": 3,
+        "row": 1,
+        "col": 3,
         "frames": 4,
         "fps": 12,
         "loop": true
       },
+      "draw": {
+        "row": 2,
+        "col": 1,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
       "inhale": {
-        "row": 4,
+        "row": 2,
+        "col": 4,
         "frames": 4,
         "fps": 8,
         "loop": true
       },
+      "rear": {
+        "row": 3,
+        "col": 2,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
       "beat": {
-        "row": 5,
+        "row": 3,
+        "col": 5,
         "frames": 4,
         "fps": 10,
         "loop": true
       },
-      "cast": {
-        "row": 6,
-        "frames": 4,
+      "gather": {
+        "row": 4,
+        "col": 3,
+        "frames": 3,
         "fps": 8,
-        "loop": true
+        "loop": false
       },
-      "roar": {
-        "row": 7,
+      "cast": {
+        "row": 5,
+        "col": 0,
         "frames": 4,
         "fps": 8,
         "loop": true
       },
       "hurt": {
-        "row": 8,
+        "row": 5,
+        "col": 4,
         "frames": 2,
         "fps": 6,
         "loop": false
       },
-      "death": {
-        "row": 9,
+      "glide_2": {
+        "row": 6,
+        "col": 0,
         "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "bank_2": {
+        "row": 7,
+        "col": 0,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "swoop_2": {
+        "row": 7,
+        "col": 3,
+        "frames": 4,
+        "fps": 12,
+        "loop": true
+      },
+      "draw_2": {
+        "row": 8,
+        "col": 1,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "inhale_2": {
+        "row": 8,
+        "col": 4,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "rear_2": {
+        "row": 9,
+        "col": 2,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "beat_2": {
+        "row": 9,
+        "col": 5,
+        "frames": 4,
+        "fps": 10,
+        "loop": true
+      },
+      "gather_2": {
+        "row": 10,
+        "col": 3,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "cast_2": {
+        "row": 11,
+        "col": 0,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "hurt_2": {
+        "row": 11,
+        "col": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "glide_3": {
+        "row": 12,
+        "col": 0,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "bank_3": {
+        "row": 13,
+        "col": 0,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "swoop_3": {
+        "row": 13,
+        "col": 3,
+        "frames": 4,
+        "fps": 12,
+        "loop": true
+      },
+      "draw_3": {
+        "row": 14,
+        "col": 1,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "inhale_3": {
+        "row": 14,
+        "col": 4,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "rear_3": {
+        "row": 15,
+        "col": 2,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "beat_3": {
+        "row": 15,
+        "col": 5,
+        "frames": 4,
+        "fps": 10,
+        "loop": true
+      },
+      "gather_3": {
+        "row": 16,
+        "col": 3,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "cast_3": {
+        "row": 17,
+        "col": 0,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "hurt_3": {
+        "row": 17,
+        "col": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "rest": {
+        "row": 18,
+        "col": 0,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
+      },
+      "roar": {
+        "row": 18,
+        "col": 2,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "death": {
+        "row": 19,
+        "col": 0,
+        "frames": 8,
         "fps": 8,
         "loop": false
       }
@@ -2223,61 +2394,232 @@
         "animations": {
           "glide": {
             "row": 0,
+            "col": 0,
             "frames": 6,
             "fps": 8,
             "loop": true
           },
-          "rest": {
-            "row": 1,
-            "frames": 2,
-            "fps": 2,
-            "loop": true
-          },
           "bank": {
-            "row": 2,
+            "row": 1,
+            "col": 0,
             "frames": 3,
             "fps": 8,
             "loop": false
           },
           "swoop": {
-            "row": 3,
+            "row": 1,
+            "col": 3,
             "frames": 4,
             "fps": 12,
             "loop": true
           },
+          "draw": {
+            "row": 2,
+            "col": 1,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
           "inhale": {
-            "row": 4,
+            "row": 2,
+            "col": 4,
             "frames": 4,
             "fps": 8,
             "loop": true
           },
+          "rear": {
+            "row": 3,
+            "col": 2,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
           "beat": {
-            "row": 5,
+            "row": 3,
+            "col": 5,
             "frames": 4,
             "fps": 10,
             "loop": true
           },
-          "cast": {
-            "row": 6,
-            "frames": 4,
+          "gather": {
+            "row": 4,
+            "col": 3,
+            "frames": 3,
             "fps": 8,
-            "loop": true
+            "loop": false
           },
-          "roar": {
-            "row": 7,
+          "cast": {
+            "row": 5,
+            "col": 0,
             "frames": 4,
             "fps": 8,
             "loop": true
           },
           "hurt": {
-            "row": 8,
+            "row": 5,
+            "col": 4,
             "frames": 2,
             "fps": 6,
             "loop": false
           },
-          "death": {
-            "row": 9,
+          "glide_2": {
+            "row": 6,
+            "col": 0,
             "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "bank_2": {
+            "row": 7,
+            "col": 0,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "swoop_2": {
+            "row": 7,
+            "col": 3,
+            "frames": 4,
+            "fps": 12,
+            "loop": true
+          },
+          "draw_2": {
+            "row": 8,
+            "col": 1,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "inhale_2": {
+            "row": 8,
+            "col": 4,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "rear_2": {
+            "row": 9,
+            "col": 2,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "beat_2": {
+            "row": 9,
+            "col": 5,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          },
+          "gather_2": {
+            "row": 10,
+            "col": 3,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "cast_2": {
+            "row": 11,
+            "col": 0,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "hurt_2": {
+            "row": 11,
+            "col": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "glide_3": {
+            "row": 12,
+            "col": 0,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "bank_3": {
+            "row": 13,
+            "col": 0,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "swoop_3": {
+            "row": 13,
+            "col": 3,
+            "frames": 4,
+            "fps": 12,
+            "loop": true
+          },
+          "draw_3": {
+            "row": 14,
+            "col": 1,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "inhale_3": {
+            "row": 14,
+            "col": 4,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "rear_3": {
+            "row": 15,
+            "col": 2,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "beat_3": {
+            "row": 15,
+            "col": 5,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          },
+          "gather_3": {
+            "row": 16,
+            "col": 3,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "cast_3": {
+            "row": 17,
+            "col": 0,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "hurt_3": {
+            "row": 17,
+            "col": 4,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "rest": {
+            "row": 18,
+            "col": 0,
+            "frames": 2,
+            "fps": 2,
+            "loop": true
+          },
+          "roar": {
+            "row": 18,
+            "col": 2,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "death": {
+            "row": 19,
+            "col": 0,
+            "frames": 8,
             "fps": 8,
             "loop": false
           }
