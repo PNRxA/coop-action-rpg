@@ -375,7 +375,7 @@ impl Game {
     pub(super) fn kit_menu_wear(&mut self, i: usize) -> bool {
         match self.character.wear_relic(i) {
             Ok(()) => {
-                crate::nodes::audio::play(crate::logic::audio::ev::EQUIP);
+                crate::nodes::audio::play("relic_equip");
                 let name = self
                     .character
                     .kit

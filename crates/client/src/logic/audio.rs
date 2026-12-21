@@ -700,6 +700,11 @@ mod tests {
             "status_stagger",
             "double_jump",
             "wall_jump",
+            // Wired in game/kit.rs and kit_menu.rs.
+            "ability_bolt_impact",
+            "shell_break",
+            "kindle_full",
+            "relic_equip",
         ] {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }

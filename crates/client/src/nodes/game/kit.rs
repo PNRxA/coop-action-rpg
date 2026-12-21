@@ -142,6 +142,8 @@ pub(super) struct KitSession {
     pending: Vec<Pending>,
     /// Slam waiting for the plunge to land.
     plunge_area: Option<Area>,
+    /// The kindle meter was full last tick (for the "full" chime).
+    kindle_was_full: bool,
     fx: Gd<KitFx>,
     hud: AbilityHud,
     shield_t: f32,
@@ -189,6 +191,7 @@ impl KitSession {
             rings: Vec::new(),
             pending: Vec::new(),
             plunge_area: None,
+            kindle_was_full: false,
             fx,
             hud: AbilityHud::new(layer),
             shield_t: 0.0,
@@ -343,11 +346,25 @@ impl Game {
         for id in &o.relics {
             if let Some(r) = kit().relic_by_id(id) {
                 let num = crate::logic::kit::RELIC_ITEM_BASE + r.num;
-                if !self.character.kit.relics.iter().any(|it| it.def == num) {
-                    self.character
-                        .kit
-                        .relics
-                        .push(crate::logic::items::Item::new(num, 1));
+                if self.character.kit.relics.iter().any(|it| it.def == num) {
+                    continue;
+                }
+                // The normal wearing rules (free slots, uniqueness, level) apply to the test
+                // hook too: it used to push past the slot count. Extras go to the bag.
+                let item = crate::logic::items::Item::new(num, 1);
+                match crate::logic::kit::relic::can_wear(
+                    &self.character.kit.relic_nums(),
+                    r.num,
+                    self.character.relic_slots(),
+                    self.character.combat_level(),
+                ) {
+                    Ok(()) => self.character.kit.relics.push(item),
+                    Err(e) => {
+                        godot_print!(
+                            "[ability] test hook: relic {id} not worn ({e:?}), to the bag"
+                        );
+                        let _ = self.character.bag.add(item);
+                    }
                 }
             }
         }
@@ -845,6 +862,12 @@ impl Game {
         self.kit_watch_remote(s);
         self.kit_draw(s, dt);
         self.kit_hud(s);
+        // A soft chime when the kindle meter fills up (once per fill).
+        let full = s.kit.kindle.cur + 1e-3 >= s.kit.kindle.max;
+        if full && !s.kit.kindle_was_full && s.time > 1.0 {
+            audio::play("kindle_full");
+        }
+        s.kit.kindle_was_full = full;
     }
 
     fn kit_test_hooks(&mut self, s: &mut Session) {
@@ -1134,6 +1157,9 @@ impl Game {
                     .fx
                     .bind_mut()
                     .hit_spark(ls.shot.pos, ls.shot.vel * -0.2, false);
+                if !ls.blade {
+                    audio::play_at("ability_bolt_impact", ls.shot.pos);
+                }
                 return false;
             }
             if !ls.mine {
@@ -1143,6 +1169,9 @@ impl Game {
             for (id, hb) in &boxes {
                 if hb.intersects(&rect) && ls.shot.try_hit(*id) {
                     hits.push((*id, ls.shot.hit, ls.shot.vel));
+                    if !ls.blade {
+                        audio::play_at("ability_bolt_impact", ls.shot.pos);
+                    }
                     if !ls.shot.pierce {
                         return false;
                     }
@@ -1497,6 +1526,7 @@ impl Game {
         let (mut amount, absorbed) = s.kit.status.absorb(amount);
         if absorbed {
             godot_print!("[effect] shell absorbed a hit -> {amount}");
+            audio::play("shell_break");
             let feet = s.player.bind().feet();
             s.combat
                 .fx
