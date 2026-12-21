@@ -1032,7 +1032,9 @@ impl Rank {
 }
 
 /// Gold from this score, silver from [`SILVER`]; any clear is bronze.
-pub const GOLD: u32 = 800;
+/// (Measured: at 800 a competent solo player took Gold in the vault three runs in five at
+/// level 20; at 850 Gold needs a near-clean run as well as a fast one.)
+pub const GOLD: u32 = 850;
 pub const SILVER: u32 = 550;
 /// Score lost per fall.
 pub const FALL_COST: u32 = 60;
