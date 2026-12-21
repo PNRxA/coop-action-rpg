@@ -964,9 +964,9 @@ impl Game {
             ));
         }
         lines.push(("Up/Down choose, Jump confirm, Dash close".to_owned(), false));
-        // At a waypoint the list sits on the right, over the world map.
+        // At a waypoint the list sits bottom-left, over an empty corner of the world map.
         let panel = if waypoint {
-            panel_box_at(&lines, 230.0, Vector2::new(400.0, 36.0))
+            panel_box_at(&lines, 230.0, Vector2::new(12.0, 262.0))
         } else {
             panel_box(&lines, 300.0, false)
         };

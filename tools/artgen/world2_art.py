@@ -309,7 +309,7 @@ def foundry_far():
         h = 250 + 10 * _periodic(x, 501)
         for y in range(int(h) - 30, int(h)):
             if (x + y) % 2 == 0 or y > h - 12:
-                img[y, x] = hx("4a2020")
+                img[y, x] = hx("3a1a1c")
     # far smokestacks with ember-lit tops
     sil = hx("1a1016")
     for x in range(BW):
@@ -357,6 +357,8 @@ def foundry_mid():
                          (bx - 6, 190 + (i % 2) * 20)], dark)
         _wrap_rect(img, bx - 7, 176 + (i % 2) * 20, bx + 8, 178 + (i % 2) * 20, glow)
     img[..., 3] = np.where(img[..., :3].sum(-1) > 0, 255, 0)
+    # Keep the mid layer low-contrast so enemies read in front of it.
+    img[..., :3] = (img[..., :3].astype(np.float32) * 0.72).astype(np.uint8)
     return img
 
 

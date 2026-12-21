@@ -23,7 +23,7 @@ SOOT_R = ramp(hx("170f13"), hx("2e2224"), hx("4a3634"), hx("6a5048"), hx("8c6c5c
 CLAY_R = ramp(EMBER_D, hx("7a3a32"), hx("a8583e"), hx("d08a5a"), CREAM)
 EMBER_R = ramp(EMBER_D, RUST, RED, ORANGE, AMBER)
 FLAME_R = ramp(RUST, ORANGE, AMBER, CREAM, WHITE)
-SHELL_R = ramp(hx("1d1419"), hx("3a2428"), hx("5c3430"), hx("82463a"), hx("a8604a"))
+SHELL_R = ramp(hx("3a2428"), hx("6a3c34"), hx("945440"), hx("c07450"), hx("e09a68"))
 
 
 # ---------------------------------------------------------------------------
