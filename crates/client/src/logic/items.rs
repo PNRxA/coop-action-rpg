@@ -1,0 +1,788 @@
+//! Item database (game content) and item instances.
+//!
+//! Definitions are static data; ids are stable because they are saved. The id scheme groups
+//! them: weapons `100 + variant`, headgear `200 + v`, tops `300 + v`, bottoms `400 + v`, capes
+//! `500 + v`, trinkets `600 + n`, potions `900 + n`, materials `950 + n`. Equippable items for an
+//! appearance slot show the part variant with the same number (weapon 103 shows `weapon_03`).
+//!
+//! An [`Item`] is a definition id plus per-instance rolls: rarity, item level and affixes.
+
+use coop_protocol::{EquipSlot, Rarity, Slot};
+use serde::{Deserialize, Serialize};
+
+use super::stats::{Stat, StatBlock, WeaponClass};
+
+pub type DefId = u16;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PotionEffect {
+    /// Restores this percentage of max HP.
+    Heal(i32),
+    /// Attack +`pct`% for `secs` seconds.
+    Fury { pct: i32, secs: f32 },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ItemKind {
+    Equip {
+        slot: EquipSlot,
+        class: Option<WeaponClass>,
+    },
+    Potion(PotionEffect),
+    Material,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ItemDef {
+    pub id: DefId,
+    pub name: &'static str,
+    pub kind: ItemKind,
+    pub level_req: u16,
+    /// Stats at item level 1, common rarity.
+    pub base: &'static [(Stat, i32)],
+    /// Appearance part variant shown when equipped.
+    pub visual: Option<(Slot, u16)>,
+    pub max_stack: u16,
+    pub blurb: &'static str,
+}
+
+impl ItemDef {
+    pub fn equip_slot(&self) -> Option<EquipSlot> {
+        match self.kind {
+            ItemKind::Equip { slot, .. } => Some(slot),
+            _ => None,
+        }
+    }
+
+    pub fn weapon_class(&self) -> Option<WeaponClass> {
+        match self.kind {
+            ItemKind::Equip { class, .. } => class,
+            _ => None,
+        }
+    }
+
+    pub fn stackable(&self) -> bool {
+        self.max_stack > 1
+    }
+
+    /// Category order used by sorting and short labels.
+    pub fn category(&self) -> u8 {
+        match self.kind {
+            ItemKind::Equip { slot, .. } => slot as u8,
+            ItemKind::Potion(_) => 20,
+            ItemKind::Material => 30,
+        }
+    }
+}
+
+use Stat::MoveSpeed as SPD;
+use Stat::{Attack as ATK, Crit as CRIT, DashCooldown as DASH, Defence as DEF, MaxHp as HP};
+
+const fn weapon(
+    v: u16,
+    name: &'static str,
+    class: WeaponClass,
+    req: u16,
+    base: &'static [(Stat, i32)],
+    blurb: &'static str,
+) -> ItemDef {
+    ItemDef {
+        id: 100 + v,
+        name,
+        kind: ItemKind::Equip {
+            slot: EquipSlot::Weapon,
+            class: Some(class),
+        },
+        level_req: req,
+        base,
+        visual: Some((Slot::Weapon, v)),
+        max_stack: 1,
+        blurb,
+    }
+}
+
+const fn gear(
+    slot: EquipSlot,
+    v: u16,
+    name: &'static str,
+    req: u16,
+    base: &'static [(Stat, i32)],
+) -> ItemDef {
+    let (id_base, vis) = match slot {
+        EquipSlot::Head => (200, Some(Slot::Headgear)),
+        EquipSlot::Body => (300, Some(Slot::Top)),
+        EquipSlot::Legs => (400, Some(Slot::Bottom)),
+        EquipSlot::Back => (500, Some(Slot::Cape)),
+        EquipSlot::Trinket => (600, None),
+        EquipSlot::Weapon => (100, Some(Slot::Weapon)),
+    };
+    ItemDef {
+        id: id_base + v,
+        name,
+        kind: ItemKind::Equip { slot, class: None },
+        level_req: req,
+        base,
+        visual: match vis {
+            Some(s) => Some((s, v)),
+            None => None,
+        },
+        max_stack: 1,
+        blurb: "",
+    }
+}
+
+const fn potion(n: u16, name: &'static str, effect: PotionEffect, blurb: &'static str) -> ItemDef {
+    ItemDef {
+        id: 900 + n,
+        name,
+        kind: ItemKind::Potion(effect),
+        level_req: 1,
+        base: &[],
+        visual: None,
+        max_stack: 20,
+        blurb,
+    }
+}
+
+const fn material(n: u16, name: &'static str, blurb: &'static str) -> ItemDef {
+    ItemDef {
+        id: 950 + n,
+        name,
+        kind: ItemKind::Material,
+        level_req: 1,
+        base: &[],
+        visual: None,
+        max_stack: 99,
+        blurb,
+    }
+}
+
+use EquipSlot::{Back, Body, Head, Legs, Trinket};
+use WeaponClass::*;
+
+pub const RED_TONIC: DefId = 901;
+pub const HEARTY_DRAUGHT: DefId = 902;
+pub const EMBER_ELIXIR: DefId = 903;
+pub const CRAWLER_SHELL: DefId = 951;
+pub const GLIMMER_DUST: DefId = 952;
+
+/// The item catalogue. Append only; never reuse an id.
+pub const ITEM_DB: &[ItemDef] = &[
+    // Weapons: one per weapon art variant (1..=8).
+    weapon(
+        1,
+        "Brindle Shortblade",
+        ShortBlade,
+        1,
+        &[(ATK, 3)],
+        "Balanced and forgiving.",
+    ),
+    weapon(
+        2,
+        "Wayfarer Longblade",
+        LongBlade,
+        3,
+        &[(ATK, 5)],
+        "Longer arc, slower swing.",
+    ),
+    weapon(
+        3,
+        "Quarrybreaker Maul",
+        Hammer,
+        5,
+        &[(ATK, 7), (DEF, 1)],
+        "Slow. Sends foes flying.",
+    ),
+    weapon(
+        4,
+        "Reedline Pike",
+        Spear,
+        4,
+        &[(ATK, 5)],
+        "Hits from far away.",
+    ),
+    weapon(
+        5,
+        "Needlefang Dagger",
+        Dagger,
+        2,
+        &[(ATK, 3), (CRIT, 5)],
+        "Very quick jabs.",
+    ),
+    weapon(6, "Thornbark Hatchet", Axe, 3, &[(ATK, 6)], "Heavy chops."),
+    weapon(
+        7,
+        "Ashwood Staff",
+        Staff,
+        6,
+        &[(ATK, 5), (HP, 6)],
+        "Wide sweeps, strong shove.",
+    ),
+    weapon(
+        8,
+        "Gloamreap Scythe",
+        Scythe,
+        9,
+        &[(ATK, 8), (CRIT, 3)],
+        "Long, deadly reach.",
+    ),
+    // Headgear (1..=10).
+    gear(Head, 1, "Burlap Hood", 1, &[(HP, 4)]),
+    gear(Head, 2, "Leafweave Cap", 1, &[(HP, 3), (DEF, 1)]),
+    gear(Head, 3, "Tinker's Goggles", 3, &[(CRIT, 3), (DEF, 1)]),
+    gear(Head, 4, "Riveted Helm", 4, &[(DEF, 3), (HP, 4)]),
+    gear(Head, 5, "Feathered Beret", 5, &[(SPD, 4), (HP, 4)]),
+    gear(Head, 6, "Duskwool Cowl", 6, &[(CRIT, 3), (HP, 8)]),
+    gear(Head, 7, "Hornrim Helm", 8, &[(DEF, 4), (ATK, 1), (HP, 6)]),
+    gear(Head, 8, "Lanternbearer Hat", 9, &[(HP, 14), (DASH, 4)]),
+    gear(Head, 9, "Crested Visor", 11, &[(DEF, 6), (HP, 10)]),
+    gear(
+        Head,
+        10,
+        "Starglass Circlet",
+        12,
+        &[(CRIT, 6), (ATK, 2), (HP, 8)],
+    ),
+    // Tops (1..=10).
+    gear(Body, 1, "Linen Shirt", 1, &[(HP, 5)]),
+    gear(Body, 2, "Quilted Gambeson", 2, &[(HP, 6), (DEF, 1)]),
+    gear(Body, 3, "Patchleather Vest", 3, &[(HP, 6), (DEF, 2)]),
+    gear(Body, 4, "Ringmail Shirt", 5, &[(HP, 8), (DEF, 3)]),
+    gear(Body, 5, "Wanderer's Coat", 6, &[(HP, 10), (SPD, 3)]),
+    gear(
+        Body,
+        6,
+        "Scalehide Jerkin",
+        7,
+        &[(HP, 10), (DEF, 3), (CRIT, 2)],
+    ),
+    gear(Body, 7, "Bramble Tabard", 8, &[(HP, 12), (ATK, 2)]),
+    gear(Body, 8, "Ironleaf Cuirass", 10, &[(HP, 14), (DEF, 5)]),
+    gear(
+        Body,
+        9,
+        "Emberthread Robe",
+        11,
+        &[(HP, 12), (ATK, 3), (CRIT, 3)],
+    ),
+    gear(
+        Body,
+        10,
+        "Bastion Plate",
+        12,
+        &[(HP, 20), (DEF, 7), (SPD, -4)],
+    ),
+    // Bottoms (1..=8).
+    gear(Legs, 1, "Plain Trousers", 1, &[(SPD, 2)]),
+    gear(Legs, 2, "Roamer's Leggings", 2, &[(SPD, 4), (HP, 2)]),
+    gear(Legs, 3, "Hempcord Breeches", 3, &[(SPD, 3), (DEF, 1)]),
+    gear(Legs, 4, "Studded Greaves", 5, &[(DEF, 3), (HP, 4)]),
+    gear(Legs, 5, "Marsh Waders", 6, &[(HP, 8), (DEF, 2)]),
+    gear(Legs, 6, "Scout Tights", 8, &[(SPD, 8), (DASH, 4)]),
+    gear(Legs, 7, "Banded Legguards", 10, &[(DEF, 5), (HP, 8)]),
+    gear(
+        Legs,
+        8,
+        "Windstep Slacks",
+        12,
+        &[(SPD, 10), (DASH, 6), (CRIT, 2)],
+    ),
+    // Capes (1..=5).
+    gear(Back, 1, "Tattered Mantle", 2, &[(DASH, 5)]),
+    gear(Back, 2, "Swiftwind Cloak", 4, &[(DASH, 6), (SPD, 3)]),
+    gear(Back, 3, "Mossback Shroud", 6, &[(DASH, 5), (HP, 8)]),
+    gear(Back, 4, "Ravenfeather Cape", 9, &[(DASH, 8), (CRIT, 3)]),
+    gear(
+        Back,
+        5,
+        "Dawnflare Mantle",
+        12,
+        &[(DASH, 10), (SPD, 5), (ATK, 2)],
+    ),
+    // Trinkets (no visual).
+    gear(Trinket, 1, "Copper Charm", 1, &[(CRIT, 3)]),
+    gear(Trinket, 2, "Mossy Pebble", 3, &[(HP, 8)]),
+    gear(Trinket, 3, "Glintstone Ring", 6, &[(ATK, 2), (CRIT, 3)]),
+    // Consumables.
+    potion(
+        1,
+        "Red Tonic",
+        PotionEffect::Heal(35),
+        "Restores 35% of max HP.",
+    ),
+    potion(
+        2,
+        "Hearty Draught",
+        PotionEffect::Heal(75),
+        "Restores 75% of max HP.",
+    ),
+    potion(
+        3,
+        "Ember Elixir",
+        PotionEffect::Fury {
+            pct: 30,
+            secs: 20.0,
+        },
+        "+30% Attack for 20 seconds.",
+    ),
+    // Materials.
+    material(
+        1,
+        "Crawler Shell",
+        "A cracked carapace. Someone may want these.",
+    ),
+    material(2, "Glimmer Dust", "Faintly glowing powder."),
+];
+
+pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
+    ITEM_DB.iter().find(|d| d.id == id)
+}
+
+/// Equippable item showing appearance part `variant` in `slot`, if any.
+pub fn def_for_part(slot: Slot, variant: u16) -> Option<&'static ItemDef> {
+    ITEM_DB.iter().find(|d| d.visual == Some((slot, variant)))
+}
+
+/// Number of art variants per appearance slot (the asset spec's target set).
+pub const fn part_variants(slot: Slot) -> u16 {
+    match slot {
+        Slot::Hair | Slot::Headgear | Slot::Top => 10,
+        Slot::Face | Slot::Bottom | Slot::Weapon => 8,
+        Slot::Cape => 5,
+        Slot::Body => 2,
+    }
+}
+
+/// Rarity colour as RGB (UI, drop visuals).
+pub const fn rarity_rgb(r: Rarity) -> [u8; 3] {
+    match r {
+        Rarity::Common => [220, 220, 220],
+        Rarity::Uncommon => [100, 220, 110],
+        Rarity::Rare => [90, 160, 255],
+        Rarity::Epic => [200, 110, 255],
+        Rarity::Legendary => [255, 170, 60],
+    }
+}
+
+pub const fn rarity_name(r: Rarity) -> &'static str {
+    match r {
+        Rarity::Common => "Common",
+        Rarity::Uncommon => "Uncommon",
+        Rarity::Rare => "Rare",
+        Rarity::Epic => "Epic",
+        Rarity::Legendary => "Legendary",
+    }
+}
+
+/// Base stat multiplier for rarity, percent.
+pub const fn rarity_base_pct(r: Rarity) -> i32 {
+    match r {
+        Rarity::Common => 100,
+        Rarity::Uncommon => 110,
+        Rarity::Rare => 120,
+        Rarity::Epic => 135,
+        Rarity::Legendary => 150,
+    }
+}
+
+/// Number of rolled affixes for a rarity.
+pub const fn affix_count(r: Rarity) -> usize {
+    match r {
+        Rarity::Common => 0,
+        Rarity::Uncommon => 1,
+        Rarity::Rare => 2,
+        Rarity::Epic | Rarity::Legendary => 3,
+    }
+}
+
+/// A rolled bonus on an item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Affix {
+    pub stat: Stat,
+    pub value: i32,
+}
+
+fn one() -> u16 {
+    1
+}
+
+/// A concrete item (or stack).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Item {
+    pub def: DefId,
+    #[serde(default)]
+    pub rarity: Rarity,
+    #[serde(default = "one")]
+    pub ilvl: u16,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub affixes: Vec<Affix>,
+    #[serde(default = "one")]
+    pub count: u16,
+}
+
+impl Item {
+    /// A plain common item (or a stack of `count`).
+    pub fn new(def: DefId, count: u16) -> Self {
+        Self {
+            def,
+            rarity: Rarity::Common,
+            ilvl: 1,
+            affixes: Vec::new(),
+            count: count.max(1),
+        }
+    }
+
+    pub fn def(&self) -> Option<&'static ItemDef> {
+        item_def(self.def)
+    }
+
+    pub fn is_valid(&self) -> bool {
+        self.def().is_some() && self.count > 0
+    }
+
+    /// Whether `other` can merge into this stack.
+    pub fn stacks_with(&self, other: &Item) -> bool {
+        self.def == other.def
+            && self.def().is_some_and(ItemDef::stackable)
+            && self.rarity == other.rarity
+            && self.affixes == other.affixes
+    }
+
+    pub fn level_req(&self) -> u16 {
+        self.def().map_or(1, |d| d.level_req)
+    }
+
+    /// Total stat modifiers this item grants when equipped.
+    pub fn stats(&self) -> StatBlock {
+        let Some(def) = self.def() else {
+            return StatBlock::default();
+        };
+        let level_pct = 100 + 6 * i32::from(self.ilvl.saturating_sub(1));
+        let mut s = StatBlock::of(def.base)
+            .scaled(rarity_base_pct(self.rarity))
+            .scaled(level_pct);
+        for a in &self.affixes {
+            s.add_stat(a.stat, a.value);
+        }
+        s
+    }
+
+    /// Single number for sorting/comparison.
+    pub fn power(&self) -> i32 {
+        let s = self.stats();
+        s.get(Stat::MaxHp)
+            + s.get(Stat::Attack) * 4
+            + s.get(Stat::Defence) * 3
+            + s.get(Stat::Crit) * 2
+            + s.get(Stat::MoveSpeed)
+            + s.get(Stat::DashCooldown)
+    }
+
+    pub fn display_name(&self) -> String {
+        let name = self.def().map_or("Unknown Item", |d| d.name);
+        match self.affixes.iter().max_by_key(|a| affix_weight(a)) {
+            Some(a) => format!("{} {name}", a.stat.affix_word()),
+            None => name.to_owned(),
+        }
+    }
+
+    /// Name with a stack count, e.g. `Red Tonic x3`.
+    pub fn label(&self) -> String {
+        if self.count > 1 {
+            format!("{} x{}", self.display_name(), self.count)
+        } else {
+            self.display_name()
+        }
+    }
+
+    /// 2-4 letter tag for a slot without an icon.
+    pub fn short_tag(&self) -> &'static str {
+        let Some(def) = self.def() else {
+            return "?";
+        };
+        match def.kind {
+            ItemKind::Equip { class: Some(c), .. } => match c {
+                ShortBlade => "SWD",
+                LongBlade => "LSW",
+                Hammer => "HAM",
+                Spear => "SPR",
+                Dagger => "DAG",
+                Axe => "AXE",
+                Staff => "STF",
+                Scythe => "SCY",
+            },
+            ItemKind::Equip { slot, .. } => equip_slot_tag(slot),
+            ItemKind::Potion(PotionEffect::Heal(_)) => "POT",
+            ItemKind::Potion(_) => "ELX",
+            ItemKind::Material => "MAT",
+        }
+    }
+}
+
+fn affix_weight(a: &Affix) -> i32 {
+    // Rough value per point, so "+12 HP" doesn't always beat "+3 Attack".
+    let per = match a.stat {
+        Stat::MaxHp => 1,
+        Stat::Attack => 4,
+        Stat::Defence => 3,
+        Stat::Crit => 2,
+        Stat::MoveSpeed | Stat::DashCooldown => 1,
+    };
+    a.value * per
+}
+
+pub const fn equip_slot_tag(slot: EquipSlot) -> &'static str {
+    match slot {
+        EquipSlot::Weapon => "WPN",
+        EquipSlot::Head => "HAT",
+        EquipSlot::Body => "TOP",
+        EquipSlot::Legs => "LEG",
+        EquipSlot::Back => "CPE",
+        EquipSlot::Trinket => "TRK",
+    }
+}
+
+pub const fn equip_slot_name(slot: EquipSlot) -> &'static str {
+    match slot {
+        EquipSlot::Weapon => "Weapon",
+        EquipSlot::Head => "Head",
+        EquipSlot::Body => "Top",
+        EquipSlot::Legs => "Bottom",
+        EquipSlot::Back => "Cape",
+        EquipSlot::Trinket => "Trinket",
+    }
+}
+
+/// Colour role of a tooltip line; the UI theme maps it to a colour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tone {
+    Title(Rarity),
+    Normal,
+    Dim,
+    Good,
+    Bad,
+}
+
+/// Tooltip text for `item`: name, type, requirement, stats, and a comparison against `equipped`
+/// (the item currently worn in the same slot, if any).
+pub fn tooltip(item: &Item, equipped: Option<&Item>, char_level: u16) -> Vec<(String, Tone)> {
+    let mut out = Vec::new();
+    let Some(def) = item.def() else {
+        out.push(("Unknown item".to_owned(), Tone::Bad));
+        return out;
+    };
+    out.push((item.label(), Tone::Title(item.rarity)));
+    match def.kind {
+        ItemKind::Equip { slot, class } => {
+            let kind = match class {
+                Some(c) => format!("{} {} - {}", rarity_name(item.rarity), c.name(), "weapon"),
+                None => format!("{} {}", rarity_name(item.rarity), equip_slot_name(slot)),
+            };
+            out.push((format!("{kind}  (ilvl {})", item.ilvl), Tone::Dim));
+            if let Some(c) = class {
+                let p = c.params();
+                out.push((
+                    format!(
+                        "Dmg {}%  Reach {:.0}%  Swing {:.2}s  Knock {:.0}%",
+                        p.damage_pct,
+                        p.reach * 100.0,
+                        p.cooldown,
+                        p.knockback * 100.0
+                    ),
+                    Tone::Dim,
+                ));
+            }
+            let req_tone = if char_level >= def.level_req {
+                Tone::Dim
+            } else {
+                Tone::Bad
+            };
+            out.push((format!("Requires level {}", def.level_req), req_tone));
+            let mine = item.stats();
+            for (s, v) in mine.nonzero() {
+                out.push((s.format_mod(v), Tone::Normal));
+            }
+            if let Some(eq) = equipped {
+                let theirs = eq.stats();
+                let mut lines = Vec::new();
+                for s in Stat::ALL {
+                    let d = mine.get(s) - theirs.get(s);
+                    if d != 0 {
+                        let good = d > 0;
+                        lines.push((format!("  {}", s.format_mod(d)), good));
+                    }
+                }
+                out.push((format!("vs. {}:", eq.display_name()), Tone::Dim));
+                if lines.is_empty() {
+                    out.push(("  no stat difference".to_owned(), Tone::Dim));
+                }
+                for (t, good) in lines {
+                    out.push((t, if good { Tone::Good } else { Tone::Bad }));
+                }
+            }
+        }
+        ItemKind::Potion(_) => {
+            out.push(("Consumable".to_owned(), Tone::Dim));
+            out.push((def.blurb.to_owned(), Tone::Normal));
+        }
+        ItemKind::Material => {
+            out.push(("Material".to_owned(), Tone::Dim));
+            out.push((def.blurb.to_owned(), Tone::Normal));
+        }
+    }
+    if matches!(def.kind, ItemKind::Equip { .. }) && !def.blurb.is_empty() {
+        out.push((def.blurb.to_owned(), Tone::Dim));
+    }
+    out
+}
+
+/// Base affix size per stat at item level 1.
+const fn affix_base(stat: Stat) -> i32 {
+    match stat {
+        Stat::MaxHp => 4,
+        Stat::Attack => 1,
+        Stat::Defence => 1,
+        Stat::MoveSpeed => 3,
+        Stat::Crit => 2,
+        Stat::DashCooldown => 4,
+    }
+}
+
+const fn affix_strength_pct(r: Rarity) -> i32 {
+    match r {
+        Rarity::Common => 0,
+        Rarity::Uncommon => 100,
+        Rarity::Rare => 130,
+        Rarity::Epic => 170,
+        Rarity::Legendary => 200,
+    }
+}
+
+/// Rolls affixes for an item of `rarity` at `ilvl`. `roll(n)` must return a value in `0..n`.
+pub fn roll_affixes(rarity: Rarity, ilvl: u16, mut roll: impl FnMut(u32) -> u32) -> Vec<Affix> {
+    let mut pool: Vec<Stat> = Stat::ALL.to_vec();
+    let mut out = Vec::new();
+    for _ in 0..affix_count(rarity) {
+        if pool.is_empty() {
+            break;
+        }
+        let stat = pool.remove(roll(pool.len() as u32) as usize);
+        let level_scale = 100 + 25 * i32::from(ilvl.saturating_sub(1));
+        let quality = 70 + roll(31) as i32; // 70..=100 %
+        let v =
+            affix_base(stat) * level_scale / 100 * affix_strength_pct(rarity) / 100 * quality / 100;
+        out.push(Affix {
+            stat,
+            value: v.max(1),
+        });
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_unique_and_schemed() {
+        let mut ids: Vec<_> = ITEM_DB.iter().map(|d| d.id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), ITEM_DB.len());
+        for d in ITEM_DB {
+            if let Some((slot, v)) = d.visual {
+                assert_eq!(d.id % 100, v, "{}", d.name);
+                assert!(v >= 1 && v <= part_variants(slot), "{}", d.name);
+            }
+        }
+    }
+
+    #[test]
+    fn every_art_variant_has_an_item() {
+        for slot in [
+            Slot::Headgear,
+            Slot::Top,
+            Slot::Bottom,
+            Slot::Cape,
+            Slot::Weapon,
+        ] {
+            for v in 1..=part_variants(slot) {
+                assert!(def_for_part(slot, v).is_some(), "{slot:?} {v}");
+            }
+        }
+        // Weapon variants cover every class exactly once.
+        let classes: Vec<_> = (1..=8)
+            .filter_map(|v| def_for_part(Slot::Weapon, v).and_then(ItemDef::weapon_class))
+            .collect();
+        for c in WeaponClass::ALL {
+            assert_eq!(classes.iter().filter(|x| **x == c).count(), 1, "{c:?}");
+        }
+        assert_eq!(part_variants(Slot::Hair), 10);
+        assert_eq!(part_variants(Slot::Face), 8);
+    }
+
+    #[test]
+    fn rarity_and_level_scale_stats() {
+        let mut a = Item::new(104, 1);
+        let base = a.stats().get(Stat::Attack);
+        a.rarity = Rarity::Epic;
+        a.ilvl = 6;
+        assert!(a.stats().get(Stat::Attack) > base);
+        a.affixes.push(Affix {
+            stat: Stat::Crit,
+            value: 4,
+        });
+        assert_eq!(a.stats().get(Stat::Crit), 4);
+        assert_eq!(a.display_name(), "Keen Reedline Pike");
+    }
+
+    #[test]
+    fn affixes_follow_rarity() {
+        let mut n = 0u32;
+        let mut roll = |m: u32| {
+            n = n.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (n >> 8) % m
+        };
+        assert!(roll_affixes(Rarity::Common, 5, &mut roll).is_empty());
+        assert_eq!(roll_affixes(Rarity::Uncommon, 5, &mut roll).len(), 1);
+        let epic = roll_affixes(Rarity::Epic, 5, &mut roll);
+        assert_eq!(epic.len(), 3);
+        // Distinct stats.
+        assert!(epic[0].stat != epic[1].stat && epic[1].stat != epic[2].stat);
+        assert!(epic.iter().all(|a| a.value >= 1));
+        // Higher level => bigger rolls (on average; compare max quality).
+        let lo = roll_affixes(Rarity::Rare, 1, |m| m - 1);
+        let hi = roll_affixes(Rarity::Rare, 12, |m| m - 1);
+        assert!(hi[0].value > lo[0].value);
+    }
+
+    #[test]
+    fn stacking_rules() {
+        let a = Item::new(RED_TONIC, 2);
+        assert!(a.stacks_with(&Item::new(RED_TONIC, 1)));
+        assert!(!a.stacks_with(&Item::new(HEARTY_DRAUGHT, 1)));
+        assert!(!Item::new(101, 1).stacks_with(&Item::new(101, 1)));
+        assert_eq!(a.label(), "Red Tonic x2");
+    }
+
+    #[test]
+    fn tooltip_compares() {
+        let mut new = Item::new(102, 1);
+        new.rarity = Rarity::Rare;
+        let old = Item::new(101, 1);
+        let lines = tooltip(&new, Some(&old), 1);
+        assert!(matches!(lines[0].1, Tone::Title(Rarity::Rare)));
+        assert!(
+            lines
+                .iter()
+                .any(|(t, tone)| t.contains("Attack") && *tone == Tone::Good)
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|(t, tone)| t.contains("Requires level 3") && *tone == Tone::Bad)
+        );
+        let pot = tooltip(&Item::new(RED_TONIC, 3), None, 1);
+        assert!(pot.iter().any(|(t, _)| t.contains("35%")));
+    }
+}

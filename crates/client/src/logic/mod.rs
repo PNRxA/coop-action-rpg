@@ -4,9 +4,14 @@
 pub mod character;
 pub mod enemy_ai;
 pub mod interp;
+pub mod inventory;
+pub mod items;
 pub mod level;
 pub mod loot;
 pub mod math;
 pub mod movement;
 pub mod options;
 pub mod paperdoll;
+pub mod pickups;
+pub mod profiles;
+pub mod stats;
