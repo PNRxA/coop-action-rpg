@@ -64,6 +64,21 @@ pub const ROOM_POOL: &[&str] = &[
 /// The landing every fifth fathom (a small, quiet room).
 pub const LANDING_BASE: &str = "hollow_reliquary";
 
+/// Pool zones whose spawn point can't reach every foe once the exits are walled up (a shaft
+/// entered at the bottom): their rooms are entered at this exit's arrival instead. The sweep
+/// test `every_room_of_many_weeks_can_be_cleared` checks every pool zone's entry.
+pub const ROOM_ENTRY: &[(&str, char)] = &[("hollow_drop", '1'), ("prism_chimney", '1')];
+
+/// Where a room built from `base` is entered (feet): its spawn, or the exit named in
+/// [`ROOM_ENTRY`].
+pub fn room_entry(base: &ZoneDef) -> V2 {
+    ROOM_ENTRY
+        .iter()
+        .find(|(z, _)| *z == base.id)
+        .and_then(|(_, d)| base.exits.iter().find(|e| e.digit == *d))
+        .map_or(base.spawn, |e| e.arrival)
+}
+
 /// Run modifiers (bit `n` of the room id's modifier mask).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Modifier {
@@ -434,12 +449,15 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
                     None
                 } else {
                     let def = super::enemy_ai::kind_id(&spawn.kind).map(super::enemy_ai::enemy_def);
+                    // Ceiling droppers count as air slots: a walker put on a ceiling falls to
+                    // whatever is below, which can be a pit no one can reach.
                     let flying = def.is_some_and(|d| {
                         matches!(
                             d.archetype,
                             super::enemy_ai::Archetype::Flyer
                                 | super::enemy_ai::Archetype::Swarm
                                 | super::enemy_ai::Archetype::Skimmer
+                                | super::enemy_ai::Archetype::Dropper
                         )
                     });
                     let kind = if flying {
@@ -501,9 +519,10 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
         }
     }
     // The lantern line: where you arrive (Up at it once the fathom is clear).
+    z.spawn = room_entry(base);
     let spawn_cell = (
-        (base.spawn.x / TILE).floor() as i32,
-        (base.spawn.y / TILE).ceil() as i32 - 1,
+        (z.spawn.x / TILE).floor() as i32,
+        (z.spawn.y / TILE).ceil() as i32 - 1,
     );
     objects.push(ZoneObject {
         kind: ObjKind::Sounding,
@@ -819,5 +838,80 @@ mod tests {
         for z in ROOM_POOL.iter().chain([&LANDING_BASE]) {
             assert!(w.zones.contains_key(*z), "{z}");
         }
+    }
+
+    /// Where a ground foe placed at `cell` ends up: the floor (solid or one-way) under it.
+    fn landing_floor(z: &ZoneDef, (x, mut y): (i32, i32)) -> (i32, i32) {
+        while y + 1 < z.height && !z.standable(x, y + 1) {
+            y += 1;
+        }
+        (x, y)
+    }
+
+    /// Soft-lock hunt over many weekly seeds: every fathom down to 20 (the first offer voted at
+    /// each landing, so modifiers pile up) has foes, and every foe can be fought by a player
+    /// with no movement unlocks: fliers come to you; every walker, turret, warden, burrower...
+    /// lands on a floor reachable from where the room is entered (the line is there too).
+    #[test]
+    fn every_room_of_many_weeks_can_be_cleared() {
+        use crate::logic::enemy_ai::{Archetype, enemy_def, kind_id};
+        use crate::logic::movement::MoveParams;
+        let w = world();
+        // A room's floors depend only on its base zone (gusts don't change them).
+        let reach: std::collections::HashMap<&str, crate::logic::reach::Reach> = ROOM_POOL
+            .iter()
+            .map(|b| {
+                let z = build_room(&w.zones[*b], &RoomId::first(0, 1));
+                (*b, crate::logic::reach::explore(&z, &[z.spawn], MoveParams::default()))
+            })
+            .collect();
+        let weeks = (0..60).chain(2_900..3_200);
+        let mut rooms = 0;
+        for week in weeks {
+            let mut r = RoomId::first(week, 1);
+            for _ in 0..20 {
+                let base = r.base_zone();
+                let z = build_room(&w.zones[base], &r);
+                if r.is_landing() {
+                    assert!(z.enemy_spawners().is_empty());
+                } else {
+                    rooms += 1;
+                    let foes = z.enemy_spawns();
+                    assert!(!foes.is_empty(), "{}: no foes", z.id);
+                    let at = &reach[base];
+                    for o in &z.objects {
+                        let ObjKind::Enemy(s) = &o.kind else {
+                            continue;
+                        };
+                        if s.summon {
+                            continue;
+                        }
+                        let def = enemy_def(kind_id(&s.kind).expect("roster kind exists"));
+                        if matches!(
+                            def.archetype,
+                            Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer
+                        ) {
+                            continue;
+                        }
+                        let (x, y) = landing_floor(&z, o.cell);
+                        let ok = at
+                            .spots
+                            .iter()
+                            .any(|(sx, sy)| (sx - x).abs() <= 2 && (sy - y).abs() <= 1);
+                        assert!(
+                            ok,
+                            "{} (from {base}): {} at {:?} lands at {:?}, out of reach of the entry",
+                            z.id, s.kind, o.cell, (x, y)
+                        );
+                    }
+                }
+                r = if r.is_landing() {
+                    r.next(r.offers().first().copied())
+                } else {
+                    r.next(None)
+                };
+            }
+        }
+        assert!(rooms > 5_000);
     }
 }

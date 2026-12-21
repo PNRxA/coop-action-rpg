@@ -39,7 +39,7 @@ impl CosTest {
     }
 }
 
-fn random_look(seed: u64) -> Appearance {
+pub(super) fn random_look(seed: u64) -> Appearance {
     let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
     let mut next = || {
         r ^= r << 13;

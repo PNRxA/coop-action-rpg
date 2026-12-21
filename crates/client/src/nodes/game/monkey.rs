@@ -10,9 +10,25 @@ use super::Game;
 use crate::logic::monkey::{Sample, Watch};
 use crate::nodes::monkey::MonkeyInput;
 
+/// `--soak-hop`: the zones visited in turn.
+const SOAK_TOUR: &[&str] = &[
+    "hub",
+    "rootwound",
+    "mossgate_walk",
+    "glimmer_hall",
+    "cinder_gate",
+    "windbreak_gallery",
+    "breathing_hall",
+    "sunken_belfry",
+    "crucible_hall",
+];
+
 pub(super) struct MonkeyRun {
     node: Gd<MonkeyInput>,
     watch: Watch,
+    /// `--soak-hop`: seconds to the next hop, hops so far.
+    hop_t: f32,
+    hops: u32,
     t: f32,
     next_sample: f32,
     bad: u32,
@@ -35,6 +51,8 @@ impl Game {
         self.monkey = Some(MonkeyRun {
             node,
             watch: Watch::default(),
+            hop_t: self.opts.soak_hop.unwrap_or(0.0),
+            hops: 0,
             t: 0.0,
             next_sample: 1.0,
             bad: 0,
@@ -78,6 +96,23 @@ impl Game {
                 }
             }
         }
+        let hop = match self.opts.soak_hop {
+            Some(every) if in_session => {
+                m.hop_t -= dt;
+                (m.hop_t <= 0.0).then(|| {
+                    m.hop_t = every;
+                    m.hops += 1;
+                    m.hops
+                })
+            }
+            _ => None,
+        };
+        if let Some(n) = hop {
+            self.soak_hop(n);
+        }
+        let Some(m) = &mut self.monkey else {
+            return;
+        };
         if m.t >= secs {
             m.done = true;
             m.node.bind_mut().release_all();
@@ -90,6 +125,25 @@ impl Game {
             );
             self.base().get_tree().quit();
         }
+    }
+
+    /// `--soak-hop`: travel to the next zone of the tour; every other hop, a new outfit.
+    fn soak_hop(&mut self, n: u32) {
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        if !s.zone.fade_active() && !s.zone.awaiting_welcome {
+            if n.is_multiple_of(2) {
+                let seed = u64::from(n) * 7 + u64::from(self.opts.monkey_seed);
+                self.character.appearance = super::cosmetics_test::random_look(seed);
+                self.apply_character(&mut s);
+                godot_print!("[monkey] soak: new outfit #{n}");
+            }
+            let zone = SOAK_TOUR[n as usize % SOAK_TOUR.len()];
+            godot_print!("[monkey] soak: hop #{n} to {zone}");
+            self.start_travel(&mut s, zone, super::travel::Arrival::Spawn);
+        }
+        self.session = Some(s);
     }
 
     /// Something legitimately keeps the player from moving right now.

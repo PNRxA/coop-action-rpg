@@ -451,7 +451,12 @@ impl Game {
                 godot_print!("[sounding] bot reached fathom {to}");
                 s.sounding.bot_to = None;
             }
-            return;
+            // The last fathom must be cleared too: keep stepping to its foes (the bot used to
+            // leave the fight bot alone here, which only finds foes on its own floor, so the
+            // stage depended on that week's room).
+            if r.depth > to || s.sounding.bot_to.is_none() {
+                return;
+            }
         }
         if s.sounding.t < 1.5 {
             return;
@@ -486,10 +491,12 @@ impl Game {
             }
         } else if s.sounding.cleared && s.sounding.t > 2.0 {
             self.sounding_descend(s);
-        } else if !s.sounding.cleared && (s.sounding.t % 4.0) < s.sounding.t.min(1.0 / 60.0) * 1.01
+        } else if !s.sounding.cleared && (s.sounding.t % 1.0) < s.sounding.t.min(1.0 / 60.0) * 1.01
         {
-            // The fight bot only finds foes on its own floor: every 4 s, step next to the
-            // nearest one still standing (test hook only).
+            // The fight bot only finds foes on its own floor: every second, unless one is
+            // already at hand, step next to the nearest one still standing (test hook only).
+            // Under Pack Hunters fallen foes rise again after 25 s, so a bot that took 4 s per
+            // foe could never have a room of seven or more down at once (the old flake).
             let me = s.player.bind().feet();
             let target = s
                 .enemies
@@ -500,7 +507,9 @@ impl Game {
                 })
                 .map(|e| e.bind().feet())
                 .min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()));
-            if let Some(t) = target {
+            if let Some(t) = target
+                && (t - me).length() > 40.0
+            {
                 s.player.bind_mut().teleport(t + V2::new(-18.0, -4.0));
             }
         }

@@ -108,7 +108,7 @@ kind-cairnwarden|120||solo bot fights cairnwardens (linked pairs)
 kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
 boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
-sounding|300||the Sounding solo: a dive from the well through five fathoms and a landing vote
+sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
@@ -816,22 +816,33 @@ stage_gale-walk() {
 }
 
 stage_sounding() {
-  local L="$D/sounding.log"
-  gd --quit-after 40000 -- --solo --bot --fight --zone=windbreak_gallery --sounding-bot=6 --hit-mul=40 --invulnerable --profile=smoke-sd >"$L" 2>&1
-  for want in "\[sounding\] new dive sounding-" "\[sounding\] fathom 1 cleared (reward true)" "\[sounding\] fathom 4 cleared" \
-      "\[sounding\] fathom 5 (landing true)" "\[sounding\] bot voted 0" "\[sounding\] descending to sounding-[0-9a-f]*-[0-9a-f]*-6-[1-9a-f]" \
-      "\[sounding\] bot reached fathom 6"; do
-    grep -q -- "$want" "$L" || { grep "\[sounding\]" "$L" | tail -5; fail "Sounding: missing '$want'"; }
+  # Fixed weekly seeds (the rooms are a function of the week): 2973 votes Pack Hunters into
+  # an eight-foe room at fathom 6 (foes rise again after 25 s), 2965 dives into the Prism
+  # Chimney (entered from the top), 2960 votes Squalls. Unit test
+  # `every_room_of_many_weeks_can_be_cleared` sweeps the generator over hundreds of weeks.
+  local w pids=()
+  for w in 2973 2965 2960; do
+    gd --quit-after 40000 -- --solo --bot --fight --zone=windbreak_gallery --sounding-bot=6 --sounding-seed=$w:1 --hit-mul=40 --invulnerable --profile=smoke-sd$w >"$D/sounding-$w.log" 2>&1 &
+    pids+=($!)
   done
-  no_errors "$L" || fail "errors in the Sounding"
-  echo "   $(grep -c "\[sounding\] fathom [0-9]* cleared" "$L") fathoms cleared"
+  wait "${pids[@]}"
+  for w in 2973 2965 2960; do
+    local L="$D/sounding-$w.log"
+    for want in "\[sounding\] new dive sounding-" "\[sounding\] fathom 1 cleared (reward true)" "\[sounding\] fathom 4 cleared" \
+        "\[sounding\] fathom 5 (landing true)" "\[sounding\] bot voted 0" "\[sounding\] descending to sounding-[0-9a-f]*-[0-9a-f]*-6-[1-9a-f]" \
+        "\[sounding\] fathom 6 cleared" "\[sounding\] bot reached fathom 6"; do
+      grep -q -- "$want" "$L" || { grep "\[sounding\]" "$L" | tail -5; fail "Sounding week $w: missing '$want'"; }
+    done
+    no_errors "$L" || fail "errors in the Sounding (week $w)"
+  done
+  echo "   weeks 2973 2965 2960: $(cat "$D"/sounding-*.log | grep -c "\[sounding\] fathom [0-9]* cleared") fathoms cleared"
 }
 
 stage_sounding-coop() {
   start_server
   # Alpha starts the dive and goes down; Bravo follows at once and Charlie later, both from the
   # well through travel-to-ally (the party window's channel): each must land in Alpha's room.
-  gd --quit-after 30000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Alpha --bot --fight --sounding-bot=6 --hit-mul=40 --invulnerable --profile=sd-a >"$D/sda.log" 2>&1 &
+  gd --quit-after 30000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Alpha --bot --fight --sounding-bot=6 --sounding-seed=2960:1 --hit-mul=40 --invulnerable --profile=sd-a >"$D/sda.log" 2>&1 &
   local A=$!
   wait_log "$D/sda.log" "\[sounding\] new dive" || fail "Alpha never started a dive"
   gd --quit-after 26000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Bravo --bot --route= --travel-to-player=3 --invulnerable --profile=sd-b >"$D/sdb.log" 2>&1 &
