@@ -241,6 +241,10 @@ impl RemotePlayer {
         let teleport = self
             .last
             .is_some_and(|l| (V2::from_arr(l.pos) - pos).length() > 200.0);
+        if self.last.is_none() {
+            // Far players arrive at 5 Hz, near ones at 20 Hz (v13 interest management).
+            self.interp = InterpBuffer::adaptive();
+        }
         if self.last.is_none() || teleport {
             self.interp.reset(now, pos);
         } else {
