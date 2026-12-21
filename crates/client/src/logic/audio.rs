@@ -126,6 +126,12 @@ pub mod ev {
     pub const UI_LOCKED: &str = "ui_locked";
     pub const SOUNDING_CLEAR: &str = "sounding_clear";
     pub const SOUNDING_VOTE: &str = "sounding_vote";
+    // Lodgings (`game/lodging.rs`, `game/lodging_edit.rs`).
+    pub const LODGE_PLACE: &str = "lodge_place";
+    pub const LODGE_PICKUP: &str = "lodge_pickup";
+    pub const LODGE_FLIP: &str = "lodge_flip";
+    pub const LODGE_STORE: &str = "lodge_store";
+    pub const LODGE_DOOR: &str = "lodge_door";
     // Lantern Trials (`game/trials.rs`).
     pub const TRIAL_BELL: &str = "trial_bell";
     pub const TRIAL_PLATE: &str = "trial_plate";

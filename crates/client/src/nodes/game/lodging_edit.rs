@@ -487,7 +487,7 @@ impl Game {
                 p.key,
                 if h.from.is_some() { " (moved)" } else { "" }
             );
-            audio::play(crate::logic::audio::ev::UI_CONFIRM);
+            audio::play(crate::logic::audio::ev::LODGE_PLACE);
             s.quests.push(crate::logic::quests::QuestEvent::Action(
                 crate::logic::quests::data::Action::PlaceFurnishing,
             ));
@@ -505,7 +505,7 @@ impl Game {
                     if let Some(e) = &mut s.lodging.edit {
                         e.held = Some(Held { placed: p, from });
                     }
-                    audio::play(crate::logic::audio::ev::UI_MOVE);
+                    audio::play(crate::logic::audio::ev::LODGE_PICKUP);
                     self.lodging_changed(s);
                     self.lodging_edit_refresh(s);
                 }
@@ -524,7 +524,7 @@ impl Game {
         let Some(e) = &mut s.lodging.edit else { return };
         if let Some(h) = &mut e.held {
             h.placed.flags ^= 1;
-            audio::play(crate::logic::audio::ev::UI_MOVE);
+            audio::play(crate::logic::audio::ev::LODGE_FLIP);
             return;
         }
         let (cx, cy) = (e.cx as u8, e.cy as u8);
@@ -545,7 +545,7 @@ impl Game {
         let Some(e) = &mut s.lodging.edit else { return };
         if let Some(h) = e.held.take() {
             godot_print!("[lodge] stored {}", h.placed.key);
-            audio::play(crate::logic::audio::ev::UI_CANCEL);
+            audio::play(crate::logic::audio::ev::LODGE_STORE);
             self.lodging_edit_refresh(s);
             return;
         }
@@ -554,7 +554,7 @@ impl Game {
             match self.character.lodging.room.remove(cat, i) {
                 Ok(p) => {
                     godot_print!("[lodge] stored {}", p.key);
-                    audio::play(crate::logic::audio::ev::UI_CANCEL);
+                    audio::play(crate::logic::audio::ev::LODGE_STORE);
                     self.lodging_changed(s);
                     self.lodging_edit_refresh(s);
                 }

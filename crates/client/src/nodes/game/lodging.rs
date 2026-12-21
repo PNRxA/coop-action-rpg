@@ -1098,7 +1098,7 @@ impl Game {
                 let zone = Self::lodging_my_zone(s);
                 self.lodging_ensure(s, &zone);
                 godot_print!("[lodge] going home to {zone}");
-                audio::play(crate::logic::audio::ev::UI_CONFIRM);
+                audio::play(crate::logic::audio::ev::LODGE_DOOR);
                 self.start_travel(s, &zone, Arrival::Spawn);
             }
             LodgeAct::Visit(id, name) => self.lodging_knock(s, id, &name),
@@ -1288,6 +1288,7 @@ impl Game {
                 .map(|o| o.feet())
         });
         godot_print!("[lodge] leaving to Lanternrest");
+        audio::play(crate::logic::audio::ev::LODGE_DOOR);
         let arrival = door.map_or(Arrival::Spawn, |p| Arrival::Pos(p + V2::new(-18.0, 0.0)));
         self.start_travel(s, "hub", arrival);
     }
@@ -1400,6 +1401,7 @@ impl Game {
                     let zone = lg::zone_id(from.0);
                     s.lodging.heard.insert(from.0, l.clone());
                     godot_print!("[lodge] {} opened the door: travelling to {zone}", k.name);
+                    audio::play(crate::logic::audio::ev::LODGE_DOOR);
                     if !ours {
                         self.lodging_ensure(s, &zone);
                         self.start_travel(s, &zone, Arrival::Spawn);
@@ -1765,6 +1767,7 @@ impl Game {
         let typing = w.input.as_ref().is_some_and(|e| e.has_focus());
         let back = i.is_action_just_pressed("menu") || i.is_action_just_pressed("ui_cancel");
         if back || (!typing && i.is_action_just_pressed("dash")) {
+            godot_print!("[lodge] window {:?} closed", s.lodging.window_kind());
             s.lodging.close_window();
             audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
             return;

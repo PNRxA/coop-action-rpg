@@ -369,7 +369,9 @@ packed in catalogue order; rectangles in `data/furnishings.json`), `walls.png` (
 tileable wall styles in a row), `floors.png` (six 32x16 floor styles), `trophies.png` (16x16
 plaques per trophy kind), `trophy_board.png`; props `lodge_door`, `lodge_cart`, `lodge_ledger`.
 `verify.py` checks the atlas against the catalogue; `python tools/artgen/lodgings_art.py --sheet
-OUT.png` writes a contact sheet.
+OUT.png` writes a contact sheet. Sounds (ElevenLabs, measured with `measure.py`, not auditioned):
+`ui/lodge_place`, `lodge_pickup`, `lodge_flip`, `lodge_store` (edit mode) and `world/lodge_door`
+(going in and out); the music box plays the existing music tracks.
 
 ## Licensing
 
