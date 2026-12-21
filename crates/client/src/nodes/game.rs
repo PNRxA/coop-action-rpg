@@ -430,6 +430,8 @@ fn perf_sample(s: &Session, usec: u64) {
             s.remotes.len()
         );
     });
+}
+
 /// Loads `res://data/{npcs,dialogue,quests}.json` (+ `skills.json` `quest_xp`) into the quest
 /// catalogue (the build's copies if any is missing or broken).
 fn install_quest_data() {
