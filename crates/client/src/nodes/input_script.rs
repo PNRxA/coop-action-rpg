@@ -1,0 +1,293 @@
+//! `InputScript`: plays an input script (`logic/input_script.rs`) through Godot's real input
+//! pipeline, for play-testing like a person would (title screen, menus, focus, rebinding,
+//! movement) under `xvfb-run`. Enabled with `--input-script=<file>`; screenshots go to
+//! `--input-shots=<dir>` (default: next to the script). Runs while the tree is paused.
+//!
+//! Every step is logged as `[input] ...`; the end is logged as `[input] script done`.
+
+use godot::classes::{
+    DisplayServer, INode, Input, InputEventJoypadButton, InputEventJoypadMotion, InputEventKey,
+    Node, Os,
+};
+use godot::global::{JoyAxis, JoyButton, Key};
+use godot::prelude::*;
+
+use crate::logic::input_script::{Step, TAP_SECS, parse, shot_file};
+
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct InputScript {
+    base: Base<Node>,
+    steps: Vec<Step>,
+    next: usize,
+    /// Seconds until the next step may run.
+    wait: f64,
+    /// Releases due later: (seconds left, release).
+    pending: Vec<(f64, Release)>,
+    shots_dir: String,
+    shot_no: usize,
+    /// Characters left of a `type` step.
+    typing: Vec<char>,
+}
+
+#[derive(Clone)]
+enum Release {
+    Key(Key),
+    Pad(JoyButton),
+    Axis(JoyAxis),
+}
+
+/// Reads `--input-script=` / `--input-shots=` from the user args.
+pub fn from_args() -> Option<(String, String)> {
+    let args = Os::singleton().get_cmdline_user_args();
+    let mut script = None;
+    let mut shots = None;
+    for a in args.as_slice() {
+        let a = a.to_string();
+        if let Some(v) = a.strip_prefix("--input-script=") {
+            script = Some(v.to_owned());
+        } else if let Some(v) = a.strip_prefix("--input-shots=") {
+            shots = Some(v.to_owned());
+        }
+    }
+    let script = script?;
+    let shots = shots.unwrap_or_else(|| {
+        std::path::Path::new(&script)
+            .parent()
+            .map(|p| p.join("shots").to_string_lossy().into_owned())
+            .unwrap_or_else(|| "shots".into())
+    });
+    Some((script, shots))
+}
+
+/// Adds an `InputScript` under `parent` when `--input-script=` was given.
+pub fn install(parent: &mut Gd<Node>) {
+    let Some((path, shots)) = from_args() else {
+        return;
+    };
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) => {
+            godot_error!("[input] cannot read {path}: {e}");
+            return;
+        }
+    };
+    let steps = match parse(&text) {
+        Ok(s) => s,
+        Err(e) => {
+            godot_error!("[input] {path}: {e}");
+            return;
+        }
+    };
+    godot_print!(
+        "[input] script {path}: {} steps, shots in {shots}",
+        steps.len()
+    );
+    let mut node = InputScript::new_alloc();
+    {
+        let mut b = node.bind_mut();
+        b.steps = steps;
+        b.shots_dir = shots;
+        b.wait = 0.5;
+    }
+    node.set_name("InputScript");
+    node.set_process_mode(godot::classes::node::ProcessMode::ALWAYS);
+    parent.add_child(&node);
+}
+
+#[godot_api]
+impl INode for InputScript {
+    fn process(&mut self, delta: f64) {
+        // Releases first, so a tap is never shorter than its frames.
+        let mut due = Vec::new();
+        self.pending.retain_mut(|(t, r)| {
+            *t -= delta;
+            if *t <= 0.0 {
+                due.push(r.clone());
+                false
+            } else {
+                true
+            }
+        });
+        for r in due {
+            release(r);
+        }
+        if let Some(c) = (!self.typing.is_empty()).then(|| self.typing.remove(0)) {
+            type_char(c);
+            return;
+        }
+        self.wait -= delta;
+        while self.wait <= 0.0 && self.typing.is_empty() {
+            let Some(step) = self.steps.get(self.next).cloned() else {
+                if self.next == self.steps.len() {
+                    godot_print!("[input] script done");
+                    self.next += 1;
+                }
+                return;
+            };
+            self.next += 1;
+            self.run(step);
+        }
+    }
+}
+
+impl InputScript {
+    fn run(&mut self, step: Step) {
+        match step {
+            Step::Wait(s) => {
+                self.wait = f64::from(s);
+            }
+            Step::Key(name, hold) => {
+                let k = key(&name);
+                godot_print!("[input] key {name} {hold}");
+                key_event(k, true);
+                let hold = f64::from(hold.max(TAP_SECS));
+                self.pending.push((hold, Release::Key(k)));
+                // Taps don't block; holds do (plus a frame so the release lands first).
+                self.wait = if hold > f64::from(TAP_SECS) {
+                    hold + 0.02
+                } else {
+                    f64::from(TAP_SECS) * 2.0
+                };
+            }
+            Step::KeyDown(name) => {
+                godot_print!("[input] down {name}");
+                key_event(key(&name), true);
+            }
+            Step::KeyUp(name) => {
+                godot_print!("[input] up {name}");
+                key_event(key(&name), false);
+            }
+            Step::Pad(b, hold) => {
+                let b = JoyButton::from_ord(b);
+                godot_print!("[input] pad {b:?} {hold}");
+                pad_event(b, true);
+                let hold = f64::from(hold.max(TAP_SECS));
+                self.pending.push((hold, Release::Pad(b)));
+                self.wait = if hold > f64::from(TAP_SECS) {
+                    hold + 0.02
+                } else {
+                    f64::from(TAP_SECS) * 2.0
+                };
+            }
+            Step::PadDown(b) => pad_event(JoyButton::from_ord(b), true),
+            Step::PadUp(b) => pad_event(JoyButton::from_ord(b), false),
+            Step::Axis(a, v, secs) => {
+                let a = JoyAxis::from_ord(a);
+                godot_print!("[input] axis {a:?} {v} {secs}");
+                axis_event(a, v);
+                self.pending.push((f64::from(secs), Release::Axis(a)));
+                self.wait = f64::from(secs) + 0.02;
+            }
+            Step::Type(text) => {
+                godot_print!("[input] type '{text}'");
+                self.typing = text.chars().collect();
+            }
+            Step::Shot(name) => self.shot(&name),
+            Step::Focus => {
+                let owner = self
+                    .base()
+                    .get_viewport()
+                    .and_then(|v| v.gui_get_focus_owner());
+                match owner {
+                    Some(c) => {
+                        let text = c
+                            .get("text")
+                            .try_to::<GString>()
+                            .map(|s| s.to_string())
+                            .unwrap_or_default();
+                        godot_print!(
+                            "[input] focus: {} ({}) '{}'",
+                            c.get_path(),
+                            c.get_class(),
+                            text
+                        );
+                    }
+                    None => godot_print!("[input] focus: none"),
+                }
+            }
+            Step::Log(text) => godot_print!("[input] {text}"),
+            Step::Quit => {
+                godot_print!("[input] quit");
+                self.base().get_tree().quit();
+            }
+        }
+    }
+
+    fn shot(&mut self, name: &str) {
+        self.shot_no += 1;
+        if DisplayServer::singleton().get_name() == "headless" {
+            return;
+        }
+        let Some(img) = self
+            .base()
+            .get_viewport()
+            .and_then(|v| v.get_texture())
+            .and_then(|tex| tex.get_image())
+        else {
+            return;
+        };
+        std::fs::create_dir_all(&self.shots_dir).ok();
+        let path = std::path::Path::new(&self.shots_dir).join(shot_file(self.shot_no, name));
+        img.save_png(path.to_string_lossy().as_ref());
+        godot_print!("[input] shot {}", path.display());
+    }
+}
+
+fn key(name: &str) -> Key {
+    let k = Os::singleton().find_keycode_from_string(name);
+    if k == Key::NONE {
+        godot_error!("[input] unknown key '{name}'");
+    }
+    k
+}
+
+fn key_event(key: Key, pressed: bool) {
+    let mut ev = InputEventKey::new_gd();
+    ev.set_keycode(key);
+    ev.set_physical_keycode(key);
+    ev.set_pressed(pressed);
+    Input::singleton().parse_input_event(&ev);
+}
+
+fn type_char(c: char) {
+    let mut ev = InputEventKey::new_gd();
+    let code = if c.is_ascii_alphabetic() {
+        c.to_ascii_uppercase() as i32
+    } else {
+        c as i32
+    };
+    ev.set_keycode(Key::from_ord(code));
+    ev.set_unicode(c as u32);
+    ev.set_pressed(true);
+    Input::singleton().parse_input_event(&ev);
+    let mut up = InputEventKey::new_gd();
+    up.set_keycode(Key::from_ord(code));
+    up.set_pressed(false);
+    Input::singleton().parse_input_event(&up);
+}
+
+fn pad_event(b: JoyButton, pressed: bool) {
+    let mut ev = InputEventJoypadButton::new_gd();
+    ev.set_device(0);
+    ev.set_button_index(b);
+    ev.set_pressed(pressed);
+    ev.set_pressure(if pressed { 1.0 } else { 0.0 });
+    Input::singleton().parse_input_event(&ev);
+}
+
+fn axis_event(a: JoyAxis, v: f32) {
+    let mut ev = InputEventJoypadMotion::new_gd();
+    ev.set_device(0);
+    ev.set_axis(a);
+    ev.set_axis_value(v);
+    Input::singleton().parse_input_event(&ev);
+}
+
+fn release(r: Release) {
+    match r {
+        Release::Key(k) => key_event(k, false),
+        Release::Pad(b) => pad_event(b, false),
+        Release::Axis(a) => axis_event(a, 0.0),
+    }
+}

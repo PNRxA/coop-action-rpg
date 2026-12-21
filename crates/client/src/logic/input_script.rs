@@ -1,0 +1,152 @@
+//! Input scripts for play-testing the real game: a tiny line-based language whose steps the
+//! `InputScript` node (`nodes/input_script.rs`) turns into genuine Godot input events
+//! (`Input.parse_input_event`), so menus, focus, the input map and rebinding are exercised
+//! exactly as a player's keyboard / gamepad would.
+//!
+//! ```text
+//! # comment
+//! wait 1.5              # seconds
+//! key Enter             # tap a key (held ~3 frames)
+//! key D 1.2             # hold a key for 1.2 s (blocks the script while held)
+//! down D / up D         # press / release without blocking (combine keys)
+//! pad 0                 # tap a gamepad button (Godot JoyButton index; A=0 B=1 X=2 Y=3 ...)
+//! pad 0 0.5             # hold it
+//! paddown 9 / padup 9
+//! axis 0 -1.0 0.8       # gamepad axis 0 at -1.0 for 0.8 s, then back to 0
+//! type Hello there      # text: one key event per character (for LineEdits)
+//! shot title            # save <shots dir>/<nn>_title.png
+//! focus                 # log the control that has keyboard focus
+//! log any text          # print "[input] any text"
+//! quit                  # end the game
+//! ```
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    Wait(f32),
+    /// Key name as Godot's `OS.find_keycode_from_string` reads it; hold seconds (0 = tap).
+    Key(String, f32),
+    KeyDown(String),
+    KeyUp(String),
+    Pad(i32, f32),
+    PadDown(i32),
+    PadUp(i32),
+    Axis(i32, f32, f32),
+    Type(String),
+    Shot(String),
+    Focus,
+    Log(String),
+    Quit,
+}
+
+/// How long a "tap" keeps a key down: long enough for every physics tick and `_process`
+/// reader to see `is_action_just_pressed`.
+pub const TAP_SECS: f32 = 0.06;
+
+/// Parses a script; errors name the line.
+pub fn parse(text: &str) -> Result<Vec<Step>, String> {
+    let mut out = Vec::new();
+    for (n, raw) in text.lines().enumerate() {
+        let line = raw.split(" #").next().unwrap_or("").trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (cmd, rest) = line.split_once(' ').unwrap_or((line, ""));
+        let rest = rest.trim();
+        let args: Vec<&str> = rest.split_whitespace().collect();
+        let num = |i: usize, default: Option<f32>| -> Result<f32, String> {
+            match args.get(i) {
+                Some(a) => a
+                    .parse::<f32>()
+                    .map_err(|_| format!("line {}: '{a}' is not a number", n + 1)),
+                None => default.ok_or_else(|| format!("line {}: '{cmd}' needs a number", n + 1)),
+            }
+        };
+        let first = || -> Result<String, String> {
+            args.first()
+                .map(|s| s.to_string())
+                .ok_or_else(|| format!("line {}: '{cmd}' needs an argument", n + 1))
+        };
+        let step = match cmd {
+            "wait" => Step::Wait(num(0, None)?),
+            "key" => Step::Key(first()?, num(1, Some(0.0))?),
+            "down" => Step::KeyDown(first()?),
+            "up" => Step::KeyUp(first()?),
+            "pad" => Step::Pad(num(0, None)? as i32, num(1, Some(0.0))?),
+            "paddown" => Step::PadDown(num(0, None)? as i32),
+            "padup" => Step::PadUp(num(0, None)? as i32),
+            "axis" => Step::Axis(num(0, None)? as i32, num(1, None)?, num(2, Some(0.3))?),
+            "type" => Step::Type(rest.to_owned()),
+            "shot" => Step::Shot(first()?),
+            "focus" => Step::Focus,
+            "log" => Step::Log(rest.to_owned()),
+            "quit" => Step::Quit,
+            other => return Err(format!("line {}: unknown command '{other}'", n + 1)),
+        };
+        out.push(step);
+    }
+    Ok(out)
+}
+
+/// A shot file name: `<nn>_<name>.png` with anything but `[A-Za-z0-9_-]` replaced.
+pub fn shot_file(index: usize, name: &str) -> String {
+    let clean: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    format!("{index:03}_{clean}.png")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_every_command() {
+        let s = parse(
+            "# hi\nwait 1.5\nkey Enter\nkey D 1.2 # hold\ndown Space\nup Space\npad 0\npad 1 0.5\n\
+             paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\ntype Hello there\nshot title screen\n\
+             focus\nlog hi there\nquit\n",
+        )
+        .unwrap();
+        assert_eq!(
+            s,
+            vec![
+                Step::Wait(1.5),
+                Step::Key("Enter".into(), 0.0),
+                Step::Key("D".into(), 1.2),
+                Step::KeyDown("Space".into()),
+                Step::KeyUp("Space".into()),
+                Step::Pad(0, 0.0),
+                Step::Pad(1, 0.5),
+                Step::PadDown(9),
+                Step::PadUp(9),
+                Step::Axis(0, -1.0, 0.8),
+                Step::Axis(1, 1.0, 0.3),
+                Step::Type("Hello there".into()),
+                Step::Shot("title".into()),
+                Step::Focus,
+                Step::Log("hi there".into()),
+                Step::Quit,
+            ]
+        );
+    }
+
+    #[test]
+    fn errors_name_the_line() {
+        assert!(parse("wait\n").unwrap_err().contains("line 1"));
+        assert!(parse("wait 1\nfly 2\n").unwrap_err().contains("line 2"));
+        assert!(parse("key\n").is_err());
+        assert!(parse("wait x\n").is_err());
+    }
+
+    #[test]
+    fn shot_names_are_safe() {
+        assert_eq!(shot_file(3, "a b/c"), "003_a_b_c.png");
+    }
+}

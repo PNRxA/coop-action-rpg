@@ -12,6 +12,7 @@ pub mod fx;
 pub mod game;
 pub mod glyphs;
 pub mod hud;
+pub mod input_script;
 pub mod kit_fx;
 pub mod loot_visuals;
 pub mod player;
