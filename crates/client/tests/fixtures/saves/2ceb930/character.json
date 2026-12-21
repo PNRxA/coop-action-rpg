@@ -1,0 +1,223 @@
+{
+  "version": 5,
+  "character": {
+    "name": "Golden Hand",
+    "appearance": {
+      "skin": {
+        "r": 224,
+        "g": 172,
+        "b": 130,
+        "a": 255
+      },
+      "parts": [
+        [
+          "Body",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            }
+          }
+        ],
+        [
+          "Bottom",
+          {
+            "id": 1,
+            "tint": {
+              "r": 60,
+              "g": 60,
+              "b": 70,
+              "a": 255
+            }
+          }
+        ],
+        [
+          "Top",
+          {
+            "id": 1,
+            "tint": {
+              "r": 60,
+              "g": 110,
+              "b": 170,
+              "a": 255
+            }
+          }
+        ],
+        [
+          "Face",
+          {
+            "id": 1,
+            "tint": {
+              "r": 255,
+              "g": 255,
+              "b": 255,
+              "a": 255
+            }
+          }
+        ],
+        [
+          "Hair",
+          {
+            "id": 1,
+            "tint": {
+              "r": 70,
+              "g": 45,
+              "b": 30,
+              "a": 255
+            }
+          }
+        ],
+        [
+          "Weapon",
+          {
+            "id": 1,
+            "tint": {
+              "r": 200,
+              "g": 200,
+              "b": 210,
+              "a": 255
+            }
+          }
+        ]
+      ]
+    },
+    "skills": {
+      "xp": {
+        "barkhide": 60000,
+        "stride": 30000,
+        "thornblade": 120000,
+        "vaulting": 9000
+      },
+      "trees": {},
+      "last": "vaulting"
+    },
+    "coins": 4321,
+    "bag": [
+      {
+        "def": 901,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 8
+      },
+      {
+        "def": 101,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 1
+      },
+      {
+        "def": 201,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 1
+      },
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "equipment": {
+      "Weapon": {
+        "def": 102,
+        "rarity": "Common",
+        "ilvl": 12,
+        "count": 1
+      },
+      "Body": {
+        "def": 301,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 1
+      },
+      "Legs": {
+        "def": 401,
+        "rarity": "Common",
+        "ilvl": 1,
+        "count": 1
+      }
+    },
+    "wardrobe": {},
+    "owned_looks": [
+      [
+        "Bottom",
+        1
+      ],
+      [
+        "Top",
+        1
+      ],
+      [
+        "Weapon",
+        1
+      ]
+    ],
+    "dyes": {},
+    "econ": {
+      "title": null,
+      "buyback": [],
+      "shop_day": 0,
+      "shop_bought": [],
+      "bounties": [],
+      "bounty_day": 0,
+      "bounties_taken": []
+    },
+    "bosses_defeated": [
+      "lantern_colossus"
+    ],
+    "kit": {
+      "learned": [],
+      "bar": [
+        null,
+        null,
+        null
+      ],
+      "relics": [],
+      "moves": {
+        "wall_jump": false,
+        "double_jump": false
+      }
+    },
+    "quests": {
+      "started": false,
+      "active": {},
+      "done": [],
+      "flags": [],
+      "tracked": null,
+      "talked": {}
+    },
+    "prof": {
+      "harvested": {},
+      "cycles": {},
+      "gathered": {},
+      "crafted": {}
+    }
+  }
+}

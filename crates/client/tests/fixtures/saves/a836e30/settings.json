@@ -1,0 +1,424 @@
+{
+  "controls": {
+    "ability_1": {
+      "keys": [
+        {
+          "code": 49,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        null,
+        null
+      ]
+    },
+    "ability_2": {
+      "keys": [
+        {
+          "code": 50,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        null,
+        null
+      ]
+    },
+    "ability_3": {
+      "keys": [
+        {
+          "code": 51,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        null,
+        null
+      ]
+    },
+    "ability_mod": {
+      "keys": [
+        null,
+        null,
+        null
+      ],
+      "pad": [
+        {
+          "axis": 4,
+          "positive": true,
+          "t": "axis"
+        },
+        null
+      ]
+    },
+    "attack": {
+      "keys": [
+        {
+          "code": 74,
+          "t": "key"
+        },
+        {
+          "code": 88,
+          "t": "key"
+        },
+        null
+      ],
+      "pad": [
+        {
+          "index": 2,
+          "t": "button"
+        },
+        null
+      ]
+    },
+    "chat": {
+      "keys": [
+        {
+          "code": 4194309,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        null,
+        null
+      ]
+    },
+    "dash": {
+      "keys": [
+        {
+          "code": 75,
+          "t": "key"
+        },
+        {
+          "code": 67,
+          "t": "key"
+        },
+        {
+          "code": 4194325,
+          "t": "key"
+        }
+      ],
+      "pad": [
+        {
+          "index": 10,
+          "t": "button"
+        },
+        {
+          "axis": 5,
+          "positive": true,
+          "t": "axis"
+        }
+      ]
+    },
+    "emote": {
+      "keys": [
+        {
+          "code": 84,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        {
+          "index": 7,
+          "t": "button"
+        },
+        null
+      ]
+    },
+    "inspect": {
+      "keys": [
+        {
+          "code": 86,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        null,
+        null
+      ]
+    },
+    "interact": {
+      "keys": [
+        {
+          "code": 69,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        {
+          "index": 1,
+          "t": "button"
+        },
+        null
+      ]
+    },
+    "inventory": {
+      "keys": [
+        {
+          "code": 73,
+          "t": "key"
+        },
+        {
+          "code": 4194306,
+          "t": "key"
+        },
+        null
+      ],
+      "pad": [
+        {
+          "index": 4,
+          "t": "button"
+        },
+        null
+      ]
+    },
+    "jump": {
+      "keys": [
+        {
+          "code": 32,
+          "t": "key"
+        },
+        {
+          "code": 90,
+          "t": "key"
+        },
+        null
+      ],
+      "pad": [
+        {
+          "index": 0,
+          "t": "button"
+        },
+        null
+      ]
+    },
+    "mend": {
+      "keys": [
+        {
+          "code": 82,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        null,
+        null
+      ]
+    },
+    "menu": {
+      "keys": [
+        {
+          "code": 4194305,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        {
+          "index": 6,
+          "t": "button"
+        },
+        null
+      ]
+    },
+    "move_down": {
+      "keys": [
+        {
+          "code": 83,
+          "t": "key"
+        },
+        {
+          "code": 4194322,
+          "t": "key"
+        },
+        null
+      ],
+      "pad": [
+        {
+          "axis": 1,
+          "positive": true,
+          "t": "axis"
+        },
+        {
+          "index": 12,
+          "t": "button"
+        }
+      ]
+    },
+    "move_left": {
+      "keys": [
+        {
+          "code": 65,
+          "t": "key"
+        },
+        {
+          "code": 4194319,
+          "t": "key"
+        },
+        null
+      ],
+      "pad": [
+        {
+          "axis": 0,
+          "positive": false,
+          "t": "axis"
+        },
+        {
+          "index": 13,
+          "t": "button"
+        }
+      ]
+    },
+    "move_right": {
+      "keys": [
+        {
+          "code": 68,
+          "t": "key"
+        },
+        {
+          "code": 4194321,
+          "t": "key"
+        },
+        null
+      ],
+      "pad": [
+        {
+          "axis": 0,
+          "positive": true,
+          "t": "axis"
+        },
+        {
+          "index": 14,
+          "t": "button"
+        }
+      ]
+    },
+    "move_up": {
+      "keys": [
+        {
+          "code": 87,
+          "t": "key"
+        },
+        {
+          "code": 4194320,
+          "t": "key"
+        },
+        null
+      ],
+      "pad": [
+        {
+          "axis": 1,
+          "positive": false,
+          "t": "axis"
+        },
+        {
+          "index": 11,
+          "t": "button"
+        }
+      ]
+    },
+    "party": {
+      "keys": [
+        {
+          "code": 80,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        null,
+        null
+      ]
+    },
+    "ping": {
+      "keys": [
+        {
+          "code": 71,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        {
+          "index": 9,
+          "t": "button"
+        },
+        null
+      ]
+    },
+    "use_potion": {
+      "keys": [
+        {
+          "code": 81,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        {
+          "index": 3,
+          "t": "button"
+        },
+        null
+      ]
+    },
+    "world_map": {
+      "keys": [
+        {
+          "code": 77,
+          "t": "key"
+        },
+        null,
+        null
+      ],
+      "pad": [
+        {
+          "index": 8,
+          "t": "button"
+        },
+        null
+      ]
+    }
+  },
+  "gameplay": {
+    "chat_bubbles": false,
+    "colorblind": true,
+    "damage_numbers": false,
+    "flashes": 0.4000000059604645,
+    "hints": false,
+    "hit_stop": 0.25,
+    "prompts": "auto",
+    "quest_tracker": "full",
+    "revive_toggle": true,
+    "screen_shake": 0.5
+  },
+  "play": {
+    "address": "ws://golden:7777",
+    "world": "goldworld"
+  },
+  "video": {
+    "lighting": "high",
+    "mode": "windowed",
+    "pixel_perfect": false,
+    "scale": 3
+  }
+}

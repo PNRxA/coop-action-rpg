@@ -1,0 +1,198 @@
+//! Golden saves: the character, account, world-progress and settings files written by five
+//! older builds (`tests/fixtures/saves/<commit>/`, produced by running each commit's own save
+//! code: `fixtures/saves/README.md`) must load in this build without losing anything. A field
+//! the old file had must come back with the same value after loading and saving again, except
+//! the documented migrations listed in `MIGRATED`.
+
+use std::path::{Path, PathBuf};
+
+use coop_client::logic::account::Account;
+use coop_client::logic::character::Character;
+use coop_client::logic::prefs::Settings;
+use coop_client::logic::world::WorldProgress;
+use serde_json::Value;
+
+/// The builds the fixtures come from, oldest first (074fdc8: the first build that writes
+/// character save v5 and runs).
+const COMMITS: [&str; 5] = ["074fdc8", "b1f64e6", "2ceb930", "0190feb", "a836e30"];
+
+/// Paths (prefixes) that newer builds rewrite on purpose: the look (old single "Face" part
+/// became eyes + mouth + brows, `logic/cosmetics.rs`), and the key bindings' table (new
+/// actions get their defaults; existing bindings are compared through `Settings`).
+const MIGRATED: [&str; 2] = ["character.appearance", "controls"];
+
+fn dir(c: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/saves")
+        .join(c)
+}
+
+fn read(c: &str, f: &str) -> String {
+    std::fs::read_to_string(dir(c).join(f)).unwrap_or_else(|e| panic!("{c}/{f}: {e}"))
+}
+
+/// Every leaf of `old` (path -> value) must be in `new` with the same value.
+fn lost(old: &Value, new: &Value, path: &str, out: &mut Vec<String>) {
+    if MIGRATED
+        .iter()
+        .any(|m| path == *m || path.starts_with(&format!("{m}.")))
+    {
+        return;
+    }
+    match old {
+        Value::Object(m) => {
+            for (k, v) in m {
+                let p = if path.is_empty() {
+                    k.clone()
+                } else {
+                    format!("{path}.{k}")
+                };
+                match new.get(k) {
+                    Some(n) => lost(v, n, &p, out),
+                    None if v.is_null() => {}
+                    None => out.push(format!("{p}: missing (was {v})")),
+                }
+            }
+        }
+        Value::Array(a) => match new.as_array() {
+            Some(b) if a.len() == b.len() => {
+                for (i, (x, y)) in a.iter().zip(b).enumerate() {
+                    lost(x, y, &format!("{path}[{i}]"), out);
+                }
+            }
+            // A set that gained entries (looks unlocked from owned gear are recomputed on
+            // load): nothing of the old one may be missing.
+            Some(b) if a.len() < b.len() => {
+                for x in a {
+                    if !b.contains(x) {
+                        out.push(format!("{path}: lost {x}"));
+                    }
+                }
+            }
+            _ => out.push(format!("{path}: {old} -> {new}")),
+        },
+        Value::Number(x) => {
+            let same = match (x.as_f64(), new.as_f64()) {
+                (Some(a), Some(b)) => (a - b).abs() < 1e-6,
+                _ => false,
+            };
+            if !same {
+                out.push(format!("{path}: {old} -> {new}"));
+            }
+        }
+        _ => {
+            if old != new {
+                out.push(format!("{path}: {old} -> {new}"));
+            }
+        }
+    }
+}
+
+fn json(s: &str) -> Value {
+    serde_json::from_str(s).expect("valid json")
+}
+
+#[test]
+fn every_golden_character_loads_without_loss() {
+    for c in COMMITS {
+        let old = read(c, "character.json");
+        let ch = Character::from_json(&old).unwrap_or_else(|e| panic!("{c}: {e:?}"));
+        assert_eq!(ch.name, "Golden Hand", "{c}");
+        assert_eq!(ch.coins, 4321, "{c}");
+        assert!(ch.skill_level("thornblade") > 1, "{c}: weapon skill lost");
+        assert!(ch.healing_potions() >= 5, "{c}: potions lost");
+        assert!(ch.bosses_defeated.contains("lantern_colossus"), "{c}");
+        // Fields newer than the file come back at their defaults.
+        assert!(
+            ch.econ.bought.is_empty(),
+            "{c}: Haggling ledger not defaulted"
+        );
+        assert_eq!(
+            ch.trials,
+            Default::default(),
+            "{c}: trial records not defaulted"
+        );
+        let new = ch.to_json();
+        let mut out = Vec::new();
+        lost(&json(&old), &json(&new), "", &mut out);
+        assert!(
+            out.is_empty(),
+            "{c}: character lost data:\n{}",
+            out.join("\n")
+        );
+        // And it loads the same again.
+        assert_eq!(Character::from_json(&new).unwrap(), ch, "{c}: not stable");
+    }
+}
+
+#[test]
+fn every_golden_account_loads_without_loss() {
+    for c in COMMITS {
+        let old = read(c, "account.json");
+        let a = Account::from_json(&old).unwrap_or_else(|e| panic!("{c}: {e:?}"));
+        assert_eq!(a.stash_coins, 777, "{c}");
+        assert!(a.titles.contains("curio_seeker"), "{c}: title lost");
+        let new = a.to_json();
+        let mut out = Vec::new();
+        lost(&json(&old), &json(&new), "", &mut out);
+        assert!(
+            out.is_empty(),
+            "{c}: account lost data:\n{}",
+            out.join("\n")
+        );
+    }
+}
+
+#[test]
+fn every_golden_world_progress_loads_without_loss() {
+    for c in COMMITS {
+        let old = read(c, "world.json");
+        let p: WorldProgress = serde_json::from_str(&old).unwrap_or_else(|e| panic!("{c}: {e}"));
+        assert_eq!(p.last_zone.as_deref(), Some("mossgate_walk"), "{c}");
+        assert!(p.discovered.contains("glimmer_hall"), "{c}");
+        let new = serde_json::to_string(&p).unwrap();
+        let mut out = Vec::new();
+        lost(&json(&old), &json(&new), "", &mut out);
+        assert!(
+            out.is_empty(),
+            "{c}: progress lost data:\n{}",
+            out.join("\n")
+        );
+    }
+}
+
+#[test]
+fn every_golden_settings_file_loads_without_loss() {
+    for c in COMMITS {
+        let old = read(c, "settings.json");
+        let s = Settings::from_json(&old);
+        assert_eq!(s.video.scale, 3, "{c}: window scale lost");
+        assert!(
+            !s.gameplay.damage_numbers,
+            "{c}: damage numbers setting lost"
+        );
+        assert!(!s.gameplay.chat_bubbles, "{c}: chat bubbles setting lost");
+        assert_eq!(s.play.world, "goldworld", "{c}");
+        // Every binding of the old file is still bound the same way.
+        let old_s = json(&old);
+        let new = s.merge_into_json("{}");
+        let mut out = Vec::new();
+        lost(&old_s, &json(&new), "", &mut out);
+        if let (Some(oc), Some(nc)) = (old_s.get("controls"), json(&new).get("controls")) {
+            for (action, b) in oc.as_object().into_iter().flatten() {
+                match nc.get(action) {
+                    Some(n) => lost(b, n, &format!("controls.{action}"), &mut Vec::new()),
+                    None => out.push(format!("controls.{action}: missing")),
+                }
+                if nc.get(action) != Some(b) {
+                    out.push(format!("controls.{action}: {b} -> {:?}", nc.get(action)));
+                }
+            }
+        }
+        assert!(
+            out.is_empty(),
+            "{c}: settings lost data:\n{}",
+            out.join("\n")
+        );
+    }
+}

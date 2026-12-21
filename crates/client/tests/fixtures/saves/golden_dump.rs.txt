@@ -1,0 +1,50 @@
+//! Writes this commit's saves (character, account, world progress, settings) for the golden
+//! fixtures. Dropped into an old checkout and run once; not part of the repository.
+use coop_client::logic::account::Account;
+use coop_client::logic::character::Character;
+use coop_client::logic::items::Item;
+use coop_client::logic::prefs::Settings;
+use coop_client::logic::world::WorldProgress;
+use coop_protocol::EquipSlot;
+
+#[test]
+fn dump() {
+    let out = std::path::PathBuf::from(std::env::var("GOLDEN_OUT").expect("GOLDEN_OUT"));
+    std::fs::create_dir_all(&out).unwrap();
+    let mut c = Character::new("Golden Hand");
+    c.coins = 4321;
+    for (id, xp) in [("thornblade", 120_000), ("barkhide", 60_000), ("stride", 30_000), ("vaulting", 9_000)] {
+        let _ = c.add_skill_xp(id, xp);
+    }
+    let _ = c.bag.add(Item::new(101, 1));
+    let _ = c.bag.add(Item::new(201, 1));
+    let _ = c.bag.add(Item::new(coop_client::logic::items::RED_TONIC, 5));
+    let mut w = Item::new(102, 1);
+    w.ilvl = 12;
+    c.equipment.insert(EquipSlot::Weapon, w);
+    c.record_boss_defeat("lantern_colossus");
+    EXTRA_CHARACTER(&mut c);
+    std::fs::write(out.join("character.json"), c.to_json()).unwrap();
+    let mut a = Account::default();
+    a.stash_coins = 777;
+    a.titles.insert("curio_seeker".to_owned());
+    let _ = a.stash.add(Item::new(301, 1));
+    std::fs::write(out.join("account.json"), a.to_json()).unwrap();
+    let p: WorldProgress = serde_json::from_value(serde_json::json!({
+        "last_zone": "mossgate_walk",
+        "checkpoint": ["rootwound", [312.0, 240.0]],
+        "discovered": ["hub", "rootwound", "mossgate_walk", "glimmer_hall"],
+        "waypoints": ["hub", "rootwound"],
+        "secrets": ["rootwound#1"]
+    }))
+    .unwrap();
+    std::fs::write(out.join("world.json"), serde_json::to_string_pretty(&p).unwrap()).unwrap();
+    let s = Settings::from_json(
+        r#"{"video": {"scale": 3, "pixel_perfect": false},
+            "gameplay": {"screen_shake": 0.5, "hit_stop": 0.25, "damage_numbers": false,
+                         "chat_bubbles": false, "flashes": 0.4, "quest_tracker": "full",
+                         "hints": false, "colorblind": true, "revive_toggle": true},
+            "play": {"address": "ws://golden:7777", "world": "goldworld"}}"#,
+    );
+    std::fs::write(out.join("settings.json"), SETTINGS_JSON(&s)).unwrap();
+}

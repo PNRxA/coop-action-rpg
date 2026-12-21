@@ -1,0 +1,20 @@
+{
+  "last_zone": "mossgate_walk",
+  "checkpoint": [
+    "rootwound",
+    [
+      312.0,
+      240.0
+    ]
+  ],
+  "discovered": [
+    "glimmer_hall",
+    "hub",
+    "mossgate_walk",
+    "rootwound"
+  ],
+  "waypoints": [
+    "hub",
+    "rootwound"
+  ]
+}
