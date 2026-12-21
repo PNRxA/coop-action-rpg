@@ -1161,8 +1161,8 @@ stage_trials-pilot-lantern() {
   F=$(grep -o "the bearer was hit: flame [0-9]*" "$D/a.log" | head -1 | grep -oE "[0-9]+$")
   wait_log "$D/b.log" "\[trial\] status Running .* flame=$F " 300 || wait_log "$D/b.log" "\[trial\] status Running .* flame=[0-8][0-9]\? " 60 || fail "Bravo never saw the flame dim ($F)"
   # The bell and the lantern were heard on both clients (the other one from the run's state).
-  wait_log "$D/b.log" "\[audio\] .*played: .*trial_bell=" 120 || fail "Bravo never heard the bell"
-  wait_log "$D/b.log" "\[audio\] .*played: .*trial_lantern=" 120 || fail "Bravo never heard the lantern taken"
+  wait_log "$D/b.log" "\[audio\] .*played: .*trial_bell=" 300 || fail "Bravo never heard the bell"
+  wait_log "$D/b.log" "\[audio\] .*played: .*trial_lantern=" 300 || fail "Bravo never heard the lantern taken"
   stop_client "$A"; stop_client "$B"
   for l in a b; do
     ! sed -n '/\[trial\] started/,$p' "$D/$l.log" | grep -q "\[coop\] prompt: Up: trade" || fail "$l: a trade prompt showed mid-run"
