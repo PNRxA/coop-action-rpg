@@ -1843,28 +1843,25 @@ impl Game {
         // During a world event here, the event's creatures come first (players go where the
         // event is), and with none awake the bot heads for the objective.
         let objective = self.wev_objective(s);
+        let pool = |id: &coop_protocol::EntityId| id.0 >= crate::logic::world_events::POOL_BASE;
+        let event_foes = objective.is_some()
+            && s.enemies.iter().any(|(id, e)| pool(id) && e.bind().alive());
         let target = s
             .enemies
             .iter()
-            .filter(|(_, e)| e.bind().alive())
-            .map(|(id, e)| {
+            .filter(|(id, e)| e.bind().alive() && (!event_foes || pool(id)))
+            .map(|(_, e)| {
                 let e = e.bind();
                 let f = e.feet();
                 // A shield-bearer facing us: our side slash would push it away from us.
                 let push = V2::new((f.x - me.x).signum() * 100.0, 0.0);
-                let weight = if objective.is_some() && id.0 >= crate::logic::world_events::POOL_BASE {
-                    0.2
-                } else {
-                    1.0
-                };
-                (f, e.brain().blocks(push), weight)
+                (f, e.brain().blocks(push))
             })
-            .min_by(|(a, _, wa), (b, _, wb)| {
-                let da = ((a.x - me.x).abs() + (a.y - me.y).abs() * 2.0) * wa;
-                let db = ((b.x - me.x).abs() + (b.y - me.y).abs() * 2.0) * wb;
+            .min_by(|(a, _), (b, _)| {
+                let da = (a.x - me.x).abs() + (a.y - me.y).abs() * 2.0;
+                let db = (b.x - me.x).abs() + (b.y - me.y).abs() * 2.0;
                 da.total_cmp(&db)
             })
-            .map(|(f, b, _)| (f, b))
             .or(objective.map(|(p, _)| (p, false)));
         let Some((t, shielded)) = target else {
             return (super::bot_input(s.time, s.time - dt), false);

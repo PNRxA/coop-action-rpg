@@ -501,11 +501,17 @@ impl Game {
             s.coop.wev.log_t = 0.0;
             if let Some(a) = &s.coop.wev.active
                 && !a.finished
+                && !a.away
             {
-                self.character
-                    .coop
-                    .events
-                    .remember(key(&s.coop.wev.cfg, a.slot), a.mine);
+                let k = key(&s.coop.wev.cfg, a.slot);
+                // Saved, so a crash or a dropped connection resumes from here.
+                if self.character.coop.events.contribution(k) != a.mine {
+                    self.character.coop.events.remember(k, a.mine);
+                    self.save_character();
+                }
+            }
+            if running && here && paid && s.coop.wev.active.is_none() {
+                godot_print!("[event] slot={} already paid", ev.slot);
             }
             if let Some(a) = s.coop.wev.active.as_ref().filter(|a| !a.finished && !a.away) {
                 godot_print!(

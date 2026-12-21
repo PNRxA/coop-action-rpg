@@ -92,7 +92,11 @@ cosmetics-coop|150||two clients: a live look change, a companion and a group pho
 cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged, no errors
 coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a dialogue in progress, a trade (items + coins, saved)
 coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
-world-event|300||world event: a vigil with a late joiner and a third client; shared progress, contribution, rewards
+world-event|300||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
+world-event-hunt|300||elite hunt to its goal: the quarry roams, 2 clients + a late joiner, the authority quits mid-hunt
+world-event-rush|300||glowfall to its goal: gatherers on 2 clients + a late joiner, points relayed to the authority
+world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), paid once
+trade-crash|240||a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
@@ -933,6 +937,15 @@ stage_quest-coop() {
 # ---------------------------------------------------------------------------------------------
 # Co-op (docs/COOP.md)
 # ---------------------------------------------------------------------------------------------
+# Stops a client started with `gd ... &` ($! is the subshell running the `gd` function; the
+# game is its child): signal both, by PID (never by name).
+stop_client() { # pid [signal]
+  local c
+  for c in $(pgrep -P "$1" 2>/dev/null); do kill "-${2:-TERM}" "$c" 2>/dev/null; done
+  kill "-${2:-TERM}" "$1" 2>/dev/null
+  wait "$1" 2>/dev/null
+  return 0
+}
 wait_log() { # file pattern tries(0.2 s each)
   for _ in $(seq "${3:-300}"); do grep -q -- "$2" "$1" 2>/dev/null && return 0; sleep 0.2; done
   return 1
@@ -990,31 +1003,50 @@ stage_coop-travel() {
   for l in ta tb; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
+ev_ok() { # log kind: the event reached its goal, the player was paid, no errors
+  grep -qE "\[event\] finished slot=[0-9]+ kind=$2 why=goal done=true" "$1" || return 1
+  grep -qE "\[event\] reward coins=[1-9][0-9]* " "$1" || return 1
+  no_errors "$1"
+}
+rewards() { grep -c "\[event\] reward coins=" "$@" 2>/dev/null | awk -F: '{s+=$NF} END {print s+0}'; }
+
 stage_world-event() {
   start_server
-  # A short test schedule shared by every client: a vigil in Mossgate Walk every 60 s,
-  # lasting 50 s. Alpha is there first, Bravo joins mid-event, Charlie a bit later.
-  local EV=--world-event=vigil@mossgate_walk:60:50
+  # A vigil in Mossgate Walk every 90 s, lasting 80. Alpha is there first, Bravo and Charlie
+  # join mid-event. Charlie is killed mid-event and restarts (resumes its contribution, paid
+  # once); Bravo restarts after being paid (not paid again). Waits on log events, not time.
+  local EV=--world-event=vigil@mossgate_walk:90:80
   local C=(--connect="$URL" --world=event --zone=mossgate_walk --bot --fight --hit-mul=9 --invulnerable "$EV")
-  # Headless frames are not real time: the clients run long and are stopped once everyone
-  # has been paid (or the stage times out).
-  gd --quit-after 60000 -- "${C[@]}" --name=Alpha --profile=ev-a >"$D/ea.log" 2>&1 &
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --profile=ev-a >"$D/ea.log" 2>&1 &
   local A=$!
   # An event Alpha is in from its first seconds (not the tail of one already running).
-  wait_log "$D/ea.log" "\\[event\\] joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" 450 || fail "the event never started for Alpha"
-  wait_log "$D/ea.log" "\\[event\\] spawned e=" 100 || fail "Alpha's event spawned nothing"
-  sleep 4
-  gd --quit-after 60000 -- "${C[@]}" --name=Bravo --profile=ev-b >"$D/eb.log" 2>&1 &
+  wait_log "$D/ea.log" "\\[event\\] joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" 500 || fail "the event never started for Alpha"
+  local SLOT
+  SLOT=$(grep -o "joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" "$D/ea.log" | tail -1 | grep -o "slot=[0-9]*")
+  # Some progress in that event before the others come.
+  wait_log "$D/ea.log" "\\[event\\] status $SLOT [1-9]" 300 || fail "Alpha made no progress in $SLOT"
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=ev-b >"$D/eb.log" 2>&1 &
   local B=$!
   wait_log "$D/eb.log" "\\[event\\] state from" 300 || fail "Bravo never got the event state"
-  gd --quit-after 60000 -- "${C[@]}" --name=Charlie --profile=ev-c >"$D/ec.log" 2>&1 &
+  gd --quit-after 90000 -- "${C[@]}" --name=Charlie --profile=ev-c >"$D/ec.log" 2>&1 &
   local CC=$!
-  for l in ea eb ec; do
+  # Charlie fights a little (its contribution is saved), then is killed and comes back.
+  wait_log "$D/ec.log" "\\[event\\] kill e=9[0-9]* mine=true" 300 || fail "Charlie never landed an event kill"
+  wait_log "$D/ec.log" "\\[event\\] status slot=.* points=[1-9]" 100 || fail "Charlie's contribution was never saved"
+  stop_client "$CC" KILL
+  gd --quit-after 90000 -- "${C[@]}" --name=Charlie --profile=ev-c >"$D/ec2.log" 2>&1 &
+  CC=$!
+  for l in ea eb ec2; do
     wait_log "$D/$l.log" "\\[event\\] finished slot=" 600 || fail "the event never finished for $l"
   done
-  sleep 1
-  kill "$A" "$B" "$CC" 2>/dev/null
-  wait "$A" "$B" "$CC" 2>/dev/null
+  # Bravo was paid: restarted in the same event, it must not be paid again.
+  stop_client "$B"
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=ev-b >"$D/eb2.log" 2>&1 &
+  local B2=$!
+  wait_log "$D/eb2.log" "\\[event\\] slot=[0-9]* already paid" 300 || fail "Bravo's restart did not know the event was paid"
+  sleep 2
+  kill "$A" "$CC" "$B2" 2>/dev/null
+  wait "$A" "$CC" "$B2" 2>/dev/null
   local AID
   AID=$(wid "$D/ea.log")
   grep -q "\[event\] announce slot=[0-9]* kind=vigil zone=mossgate_walk" "$D/eb.log" || fail "Bravo saw no announcement"
@@ -1022,19 +1054,163 @@ stage_world-event() {
     grep -qE "\[event\] joined slot=[0-9]+ kind=vigil zone=mossgate_walk players=[2-9] t\+[1-9]" "$D/$l.log" || fail "$l did not join the running event late"
     grep -qE "\[event\] state from #$AID: [0-9]+/[0-9]+ participants=" "$D/$l.log" || fail "$l got no state from the authority"
   done
+  grep -qE "\[event\] joined slot=[0-9]+ kind=vigil .* resumed points=[1-9]" "$D/ec2.log" || fail "Charlie's restart did not resume its contribution"
   # Scaling: the goal grew with the party.
   grep -qE "\[event\] status slot=[0-9]+ [0-9]+/(1[5-9]|2[0-9]) participants=[2-9]" "$D/ea.log" || fail "the goal did not grow with the party"
   grep -q "\[event\] kill e=9[0-9][0-9] mine=true" "$D/ea.log" || fail "Alpha killed no event creature"
-  # Everyone who took part is paid for their own contribution.
-  for l in ea eb; do
-    grep -qE "\[event\] finished slot=[0-9]+ kind=vigil why=(goal|time)" "$D/$l.log" || fail "the event never finished for $l"
-    grep -qE "\[event\] reward coins=[1-9][0-9]* xp=[0-9]+ .* allies=true" "$D/$l.log" || fail "$l got no reward"
+  # Everyone reached the goal together and was paid exactly once.
+  for l in ea eb ec2; do
+    ev_ok "$D/$l.log" vigil || fail "$l: the vigil did not reach its goal / pay ($(grep "\[event\] finished" "$D/$l.log" | tail -1))"
+    grep -qE "\[event\] reward .* allies=true" "$D/$l.log" || fail "$l: no allies in its reward"
   done
-  grep "\[event\] reward" "$D/ea.log" "$D/eb.log" | head -2 | sed 's/^.*\/\(e[ab]\).log:/   \1: /'
-  for l in ea eb ec; do
+  [ "$(rewards "$D/eb.log" "$D/eb2.log")" = 1 ] || fail "Bravo was paid $(rewards "$D/eb.log" "$D/eb2.log") times"
+  [ "$(rewards "$D/ec.log" "$D/ec2.log")" = 1 ] || fail "Charlie was paid $(rewards "$D/ec.log" "$D/ec2.log") times"
+  grep "\[event\] reward" "$D/ea.log" "$D/eb.log" "$D/ec2.log" | sed 's/^.*\/\(e[a-c]2*\).log:/   \1: /'
+  for l in ea eb ec ec2 eb2; do
     kills_consistent "$D/$l.log" || fail "kill numbering in $l"
     no_errors "$D/$l.log" || fail "errors in $l"
   done
+}
+
+stage_world-event-hunt() {
+  start_server
+  # An elite hunt in Rootwound: Alpha (the authority) and Bravo hunt the roaming quarry,
+  # Charlie joins late; Alpha quits mid-hunt (a new authority continues the quarry's HP).
+  local EV=--world-event=hunt@rootwound:160:150
+  local C=(--connect="$URL" --world=hunt --zone=rootwound --bot --fight --hit-mul=2 --invulnerable "$EV")
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --profile=eh-a >"$D/ha.log" 2>&1 &
+  local A=$!
+  wait_log "$D/ha.log" "\\[event\\] joined slot=[0-9]* kind=hunt zone=rootwound players=1 t+[0-9]s" 900 || fail "the hunt never started for Alpha"
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=eh-b >"$D/hb.log" 2>&1 &
+  local B=$!
+  wait_log "$D/ha.log" "\\[event\\] hunt quarry e=900" 200 || fail "no quarry"
+  wait_log "$D/hb.log" "\\[event\\] state from" 300 || fail "Bravo never got the hunt state"
+  gd --quit-after 90000 -- "${C[@]}" --name=Charlie --profile=eh-c >"$D/hc.log" 2>&1 &
+  local CC=$!
+  wait_log "$D/hc.log" "\\[event\\] state from" 300 || fail "Charlie never got the hunt state"
+  # Some damage on the quarry, then the authority quits.
+  wait_log "$D/hb.log" "\\[combat\\] hit e=900 by=" 300 || fail "Bravo never hit the quarry"
+  stop_client "$A"
+  wait_log "$D/hb.log" "\\[net\\] authority -> #$(wid "$D/hb.log")" 100 || fail "Bravo did not take over"
+  for l in hb hc; do
+    wait_log "$D/$l.log" "\\[event\\] finished slot=" 900 || fail "the hunt never finished for $l"
+  done
+  sleep 1
+  kill "$B" "$CC" 2>/dev/null; wait "$B" "$CC" 2>/dev/null
+  # The new authority continued the quarry it was shown (not a fresh one at full HP).
+  for l in hb hc; do
+    ev_ok "$D/$l.log" hunt || fail "$l: the hunt did not reach its goal / pay ($(grep "\[event\] finished" "$D/$l.log" | tail -1))"
+  done
+  [ "$(grep -c "\[event\] hunt quarry e=900" "$D/hb.log")" -le 1 ] || fail "the new authority made a second quarry"
+  grep "\[event\] reward" "$D/hb.log" "$D/hc.log" | sed 's/^.*\/\(h[bc]\).log:/   \1: /'
+  # The quarry moved around its ground (it roams, not parked at the beacon).
+  grep -o "e900:[0-9]*/[0-9]*:[A-Za-z]*@[0-9]*" "$D/hb.log" | awk -F@ '{print $2}' | sort -n | awk 'NR==1{lo=$1} {hi=$1} END {if (hi - lo < 120) {print "quarry stayed within " lo ".." hi; exit 1}}' || fail "the quarry did not roam"
+  for l in ha hb hc; do
+    kills_consistent "$D/$l.log" || fail "kill numbering in $l"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+}
+
+stage_world-event-rush() {
+  start_server
+  # Glowfall in Ivy Cistern: Alpha and Bravo gather from their own (replenished, rich) node
+  # copies; Bravo's items reach the authority as points; Charlie joins late.
+  local EV=--world-event=rush@ivy_cistern:120:110
+  local C=(--connect="$URL" --world=glow --zone=ivy_cistern --bot --prof-test=gather --prof-bot --invulnerable "$EV"
+    --skill-xp=delving:40000,foraging:40000,angling:40000,scrounging:40000)
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --profile=er-a >"$D/ra.log" 2>&1 &
+  local A=$!
+  wait_log "$D/ra.log" "\\[event\\] joined slot=[0-9]* kind=rush zone=ivy_cistern players=1 t+[0-9]s" 700 || fail "glowfall never started for Alpha"
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=er-b >"$D/rb.log" 2>&1 &
+  local B=$!
+  wait_log "$D/rb.log" "\\[event\\] glowfall: nodes replenished" 300 || fail "Bravo's nodes were not replenished"
+  gd --quit-after 90000 -- "${C[@]}" --name=Charlie --profile=er-c >"$D/rc.log" 2>&1 &
+  local CC=$!
+  for l in ra rb rc; do
+    wait_log "$D/$l.log" "\\[event\\] finished slot=" 900 || fail "glowfall never finished for $l"
+  done
+  sleep 1
+  kill "$A" "$B" "$CC" 2>/dev/null; wait "$A" "$B" "$CC" 2>/dev/null
+  grep -qE "\[event\] \+[0-9]+ from #$(wid "$D/rb.log")" "$D/ra.log" || fail "Bravo's gathering never reached the authority"
+  for l in ra rb rc; do
+    ev_ok "$D/$l.log" rush || fail "$l: glowfall did not reach its goal / pay ($(grep "\[event\] finished" "$D/$l.log" | tail -1))"
+  done
+  grep -qE "\[event\] finished .* participants=[3-9]" "$D/ra.log" || fail "the goal did not grow to three gatherers"
+  grep "\[event\] reward" "$D/ra.log" "$D/rb.log" "$D/rc.log" | sed 's/^.*\/\(r[a-c]\).log:/   \1: /'
+}
+
+stage_world-event-solo() {
+  # Each kind alone (game time runs fast here; the schedule follows the wall clock).
+  gd --quit-after 40000 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=9 --invulnerable --world-event=vigil@mossgate_walk:70:60 --profile=es-v >"$D/sv.log" 2>&1 &
+  local V=$!
+  gd --quit-after 40000 -- --solo --bot --fight --zone=rootwound --hit-mul=20 --invulnerable --world-event=hunt@rootwound:100:90 --profile=es-h >"$D/sh.log" 2>&1 &
+  local H=$!
+  gd --quit-after 40000 -- --solo --bot --prof-test=gather --prof-bot --zone=ivy_cistern --invulnerable --world-event=rush@ivy_cistern:70:60 --skill-xp=delving:40000,foraging:40000,angling:40000,scrounging:40000 --profile=es-r >"$D/sr.log" 2>&1 &
+  local R=$!
+  local ok=0
+  for _ in $(seq 900); do
+    ok=0
+    grep -q "why=goal done=true" "$D/sv.log" && ok=$((ok + 1))
+    grep -q "why=goal done=true" "$D/sh.log" && ok=$((ok + 1))
+    grep -q "why=goal done=true" "$D/sr.log" && ok=$((ok + 1))
+    [ "$ok" = 3 ] && break
+    sleep 0.2
+  done
+  sleep 1
+  kill "$V" "$H" "$R" 2>/dev/null; wait "$V" "$H" "$R" 2>/dev/null
+  ev_ok "$D/sv.log" vigil || fail "solo vigil: $(grep "\[event\] finished" "$D/sv.log" | head -2 | tr '\n' ' ')"
+  ev_ok "$D/sh.log" hunt || fail "solo hunt: $(grep "\[event\] finished" "$D/sh.log" | head -2 | tr '\n' ' ')"
+  ev_ok "$D/sr.log" rush || fail "solo glowfall: $(grep "\[event\] finished" "$D/sr.log" | head -2 | tr '\n' ' ')"
+  for l in sv sh sr; do
+    grep "\[event\] reward" "$D/$l.log" | head -1 | sed "s/^/   $l: /"
+    # One pay-out per event (slot).
+    [ "$(grep -o "\[event\] finished slot=[0-9]*" "$D/$l.log" | sort | uniq -d | wc -l)" = 0 ] || fail "$l: an event paid twice"
+  done
+}
+
+stage_trade-crash() {
+  start_server
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  local C=(--connect="$URL" --world=tc --zone=hub --bot --route= --invulnerable)
+  coins_of() { grep -ho '"coins": [0-9]*' "$UD/characters_$1/"*.json 2>/dev/null | head -1 | grep -o '[0-9]*$'; }
+  # 1. Alpha saves its escrow and dies before telling Bravo: on restart both abort.
+  gd --quit-after 6000 -- "${C[@]}" --name=Alpha --trade-test --trade-crash=prepared --profile=tc-a >"$D/a1.log" 2>&1 &
+  local A=$!
+  sleep 1
+  gd --quit-after 9000 -- "${C[@]}" --name=Bravo --trade-test --profile=tc-b >"$D/b1.log" 2>&1 &
+  local B=$!
+  wait "$A"
+  grep -q "\[trade\] test: crashing after the escrow was saved" "$D/a1.log" || fail "Alpha never reached the crash point"
+  wait_log "$D/b1.log" "\\[trade\\] prepared nonce=" 100 || fail "Bravo never prepared"
+  gd --quit-after 6000 -- "${C[@]}" --name=Alpha --profile=tc-a >"$D/a2.log" 2>&1 &
+  A=$!
+  wait_log "$D/a2.log" "\\[trade\\] aborted nonce=" 300 || fail "Alpha's escrow did not come back"
+  wait_log "$D/b1.log" "\\[trade\\] aborted nonce=" 300 || fail "Bravo's escrow did not come back"
+  ! grep -q "\[trade\] done with" "$D/a2.log" "$D/b1.log" || fail "a half of the aborted trade happened"
+  grep -q "\[trade\] journal: 0 unfinished" "$D/a2.log" || fail "Alpha's journal not cleared"
+  kill "$A" "$B" 2>/dev/null; wait "$A" "$B" 2>/dev/null
+  # 2. Alpha commits and dies before saying so: Bravo commits on Alpha's Prepared, and both
+  # forget the trade once Alpha is back.
+  gd --quit-after 6000 -- "${C[@]}" --world=tc2 --name=Alpha --trade-test --trade-crash=committed --profile=tc-c >"$D/a3.log" 2>&1 &
+  A=$!
+  sleep 1
+  gd --quit-after 9000 -- "${C[@]}" --world=tc2 --name=Bravo --trade-test --profile=tc-d >"$D/b3.log" 2>&1 &
+  B=$!
+  wait "$A"
+  grep -q "\[trade\] test: crashing after the commit was saved" "$D/a3.log" || fail "Alpha never reached the second crash point"
+  wait_log "$D/b3.log" "\\[trade\\] done with" 100 || fail "Bravo did not commit"
+  gd --quit-after 6000 -- "${C[@]}" --world=tc2 --name=Alpha --profile=tc-c >"$D/a4.log" 2>&1 &
+  A=$!
+  wait_log "$D/a4.log" "\\[trade\\] journal: 0 unfinished" 300 || fail "Alpha never finished the trade"
+  wait_log "$D/b3.log" "\\[trade\\] journal: 0 unfinished" 300 || fail "Bravo never finished the trade"
+  kill "$A" "$B" 2>/dev/null; wait "$A" "$B" 2>/dev/null
+  # Alpha gave 25 coins (and its last item): exactly one side of every exchange.
+  local CA CB
+  CA=$(coins_of tc-c); CB=$(coins_of tc-d)
+  echo "   after the crash and resolution: Alpha $CA coins, Bravo $CB coins"
+  [ "$CA" = 75 ] && [ "$CB" = 125 ] || fail "coins not conserved (Alpha $CA, Bravo $CB)"
+  # (a1 / a3 end in a hard exit: the engine's shutdown complaints there are expected.)
+  for l in a2 a4 b1 b3; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_coop-crowd() {
