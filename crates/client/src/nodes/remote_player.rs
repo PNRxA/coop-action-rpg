@@ -28,6 +28,11 @@ pub struct RemotePlayer {
     freeze_t: f32,
     /// Someone is reviving this player (shown on the nameplate).
     pub being_revived: bool,
+    /// Current look (for the inspect panel).
+    pub appearance: Appearance,
+    /// Title under the name (`GameEvent::Profile`).
+    title: Option<Gd<Label>>,
+    has_title: bool,
 }
 
 #[godot_api]
@@ -41,6 +46,7 @@ impl RemotePlayer {
 impl RemotePlayer {
     pub fn setup(&mut self, name: &str, appearance: &Appearance) {
         self.player_name = name.to_owned();
+        self.appearance = appearance.clone();
         let mut rig = AppearanceRig::new_alloc();
         rig.bind_mut().set_appearance(appearance);
         let mut label = Label::new_alloc();
@@ -53,6 +59,17 @@ impl RemotePlayer {
         label.add_theme_constant_override("outline_size", 2);
         // Bitmap font from the pixel UI skin.
         super::theme::apply(&mut label);
+        // Title under the name (hidden until the player's profile names one).
+        let mut title = Label::new_alloc();
+        title.add_theme_font_size_override("font_size", 8);
+        title.set_position(Vector2::new(-45.0, -61.0));
+        title.set_size(Vector2::new(90.0, 10.0));
+        title.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        title.add_theme_color_override("font_color", super::theme::COL_ACCENT);
+        title.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
+        title.add_theme_constant_override("outline_size", 2);
+        title.set_visible(false);
+        super::theme::apply(&mut title);
         let mat = flash_material();
         rig.set_material(&mat);
         inherit_material(&rig.clone().upcast());
@@ -73,15 +90,38 @@ impl RemotePlayer {
         self.base_mut().set_visible(false);
         self.base_mut().add_child(&rig);
         self.base_mut().add_child(&label);
+        self.base_mut().add_child(&title);
         self.base_mut().add_child(&bar_root);
         self.rig = Some(rig);
         self.label = Some(label);
+        self.title = Some(title);
         self.bar_fill = Some(fill);
         self.bar_root = Some(bar_root);
         self.flash_mat = Some(mat);
     }
 
+    /// Shows `title` under the name (`""` hides it); the name moves up to make room.
+    pub fn set_title(&mut self, title: &str) {
+        self.has_title = !title.is_empty();
+        if let Some(t) = &mut self.title {
+            t.set_text(title);
+            t.set_visible(self.has_title);
+        }
+        if let Some(l) = &mut self.label {
+            l.set_position(Vector2::new(
+                -45.0,
+                if self.has_title { -70.0 } else { -62.0 },
+            ));
+        }
+    }
+
+    /// Local y (above the feet) where bubbles sit: just above the nameplate.
+    pub fn bubble_y(&self) -> f32 {
+        if self.has_title { -72.0 } else { -64.0 }
+    }
+
     pub fn set_appearance(&mut self, appearance: &Appearance) {
+        self.appearance = appearance.clone();
         if let Some(rig) = &mut self.rig {
             rig.bind_mut().set_appearance(appearance);
             inherit_material(&rig.clone().upcast());

@@ -15,18 +15,21 @@ START THE GAME
 PLAY WITH FRIENDS
   1. One person runs the relay server (coop-server, a separate download), or you use a hosted
      one. Default port: 7777.
-  2. Everyone starts the game, enters the same server address and the same world code in the
-     main menu, and presses Join. Addresses look like:
+  2. Everyone starts the game (Play -> pick or create a character -> Play), enters the same
+     server address and world code, and presses Join world ("Host new world" makes up a code
+     to share). Addresses look like:
          ws://203.0.113.7:7777       (a server on a home PC or VPS, port forwarded/open)
          wss://relay.example.com     (a server behind a TLS reverse proxy)
      A bare "host:port" means ws://host:port.
   3. Players can drop in and out at any time; the world code is just a name you agree on.
 
-  "Play solo" needs no server.
+  "Solo" needs no server.
 
 CONTROLS (keyboard / gamepad)
   Move A/D or arrows | Jump Space/Z (A) | Slash J/X (X) | Dash K/C/Shift (RB)
-  Tonic Q (Y) | Inventory Tab/I | Menu Esc (Start) | Map M | Interact Up | Revive hold E | Ping G
+  Tonic Q (Y) | Inventory Tab/I | Pause menu Esc (Start) | Map M | Interact Up | Revive hold E
+  Ping G (LB) | Emote wheel T (L3) | Chat Enter | Inspect player V
+  Every binding can be changed in Settings -> Controls.
 
 SAVES
   Characters and settings are stored per user, not next to the game:

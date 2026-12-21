@@ -1,0 +1,181 @@
+//! Pause / system menu (Esc / Start in game): resume, character, settings, return to title,
+//! quit. Solo play pauses the simulation while it is open; in co-op the world keeps running
+//! (`Game::sim_paused`).
+
+use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::classes::{
+    Button, CenterContainer, ColorRect, Control, Label, PanelContainer, VBoxContainer,
+};
+use godot::global::HorizontalAlignment;
+use godot::prelude::*;
+
+use super::Game;
+use super::menus::Tab;
+use crate::nodes::{glyphs, theme, ui};
+
+pub(super) struct PauseMenu {
+    root: Gd<Control>,
+    /// Settings opened from here (the panel is hidden meanwhile).
+    pub in_settings: bool,
+}
+
+impl Game {
+    pub(super) fn pause_is_open(&self) -> bool {
+        self.pause.is_some()
+    }
+
+    pub(super) fn open_pause(&mut self) {
+        if self.session.is_none() || self.pause.is_some() {
+            return;
+        }
+        self.close_menu();
+        let gd = self.to_gd();
+        let solo = self.session.as_ref().is_some_and(|s| s.net.is_none());
+
+        let mut root = Control::new_alloc();
+        root.set_name("PauseMenu");
+        root.set_anchors_preset(LayoutPreset::FULL_RECT);
+        root.set_size(Vector2::new(640.0, 360.0));
+        theme::apply(&mut root);
+        let mut dim = ColorRect::new_alloc();
+        dim.set_color(Color::from_rgba(
+            0.02,
+            0.01,
+            0.05,
+            if solo { 0.6 } else { 0.35 },
+        ));
+        dim.set_size(Vector2::new(640.0, 360.0));
+        dim.set_mouse_filter(MouseFilter::IGNORE);
+        root.add_child(&dim);
+        let mut center = CenterContainer::new_alloc();
+        center.set_size(Vector2::new(640.0, 360.0));
+        let mut panel = PanelContainer::new_alloc();
+        let mut col = VBoxContainer::new_alloc();
+        col.add_theme_constant_override("separation", 4);
+        col.set_custom_minimum_size(Vector2::new(150.0, 0.0));
+        let mut title = Label::new_alloc();
+        title.set_text(if solo { "Paused" } else { "Menu" });
+        title.set_theme_type_variation("TitleLabel");
+        title.set_horizontal_alignment(HorizontalAlignment::CENTER);
+        col.add_child(&title);
+        if !solo {
+            let mut note = Label::new_alloc();
+            note.set_text("The world keeps running!");
+            note.set_theme_type_variation("DimLabel");
+            note.add_theme_color_override("font_color", theme::COL_BAD);
+            note.set_horizontal_alignment(HorizontalAlignment::CENTER);
+            col.add_child(&note);
+        }
+        let mut first: Option<Gd<Button>> = None;
+        type Item = (&'static str, fn(&mut Game));
+        let items: [Item; 5] = [
+            ("Resume", |g| g.close_pause()),
+            ("Character", |g| {
+                g.close_pause();
+                g.open_menu(Tab::Character);
+            }),
+            ("Settings", |g| g.pause_settings()),
+            ("Return to title", |g| g.return_to_title()),
+            ("Quit game", |g| g.quit_game()),
+        ];
+        for (text, f) in items {
+            let mut b = ui::button(text);
+            b.set_custom_minimum_size(Vector2::new(150.0, 18.0));
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| f(g));
+            col.add_child(&b);
+            if first.is_none() {
+                first = Some(b);
+            }
+        }
+        let mut hint = glyphs::prompt_row("menu", "resume", theme::COL_DIM);
+        hint.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
+        col.add_child(&hint);
+        panel.add_child(&col);
+        center.add_child(&panel);
+        root.add_child(&center);
+        if let Some(layer) = &mut self.ui_layer {
+            layer.add_child(&root);
+        }
+        if let Some(mut b) = first {
+            b.call_deferred("grab_focus", &[]);
+        }
+        crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        godot_print!("[ui] pause menu opened (solo={solo})");
+        self.pause = Some(PauseMenu {
+            root,
+            in_settings: false,
+        });
+    }
+
+    pub(super) fn close_pause(&mut self) {
+        if let Some(mut p) = self.pause.take() {
+            p.root.queue_free();
+            if p.in_settings {
+                self.clear_ui();
+            }
+            crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
+            godot_print!("[ui] pause menu closed");
+        }
+    }
+
+    pub(super) fn pause_settings(&mut self) {
+        if let Some(p) = &mut self.pause {
+            p.in_settings = true;
+            p.root.set_visible(false);
+        }
+        self.show_settings();
+    }
+
+    /// Back from the settings screen opened in the pause menu.
+    pub(super) fn pause_settings_closed(&mut self) {
+        self.clear_ui();
+        if let Some(p) = &mut self.pause {
+            p.in_settings = false;
+            p.root.set_visible(true);
+            // Focus the first button again.
+            if let Some(mut b) = p
+                .root
+                .find_child_ex("*Button*")
+                .recursive(true)
+                .owned(false)
+                .done()
+                .and_then(|n| n.try_cast::<Button>().ok())
+            {
+                b.call_deferred("grab_focus", &[]);
+            }
+        }
+        self.refresh_feel();
+    }
+
+    pub(super) fn return_to_title(&mut self) {
+        godot_print!("[ui] return to title");
+        self.close_pause();
+        self.rpg.quit_requested = true;
+    }
+
+    /// Esc / Start while the pause menu is open. Returns true if it handled the frame.
+    pub(super) fn pause_hotkeys(&mut self) -> bool {
+        let Some(p) = &self.pause else {
+            return false;
+        };
+        let i = godot::classes::Input::singleton();
+        let back = i.is_action_just_pressed("menu") || i.is_action_just_pressed("ui_cancel");
+        if p.in_settings {
+            if back && !crate::nodes::prefs::capture_guard() {
+                self.settings_back();
+            }
+        } else if back {
+            self.close_pause();
+        }
+        true
+    }
+
+    /// Re-reads feel settings into the running session (hit-stop scale).
+    pub(super) fn refresh_feel(&mut self) {
+        if let Some(s) = &mut self.session {
+            s.combat.tuning.hitstop = super::combat::load_tuning().hitstop;
+        }
+    }
+}

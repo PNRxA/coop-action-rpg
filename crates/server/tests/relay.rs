@@ -688,7 +688,7 @@ async fn boss_fight_state_reaches_late_joiners() {
     assert_eq!(zd.props, vec![("arena/gate0".to_owned(), 1)]);
 }
 
-/// Protocol v6 zone memory: an empty zone keeps its last snapshot; the next player in becomes
+/// Protocol v7 zone memory: an empty zone keeps its last snapshot; the next player in becomes
 /// its authority and gets it with how long the zone was empty. A rest anywhere in the world
 /// (`WorldRested`, relayed world-wide) makes empty zones start fresh.
 #[tokio::test]

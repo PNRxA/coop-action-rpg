@@ -5,7 +5,7 @@
 //! events, joins/leaves, enemy authority, shared prop state — only flows inside a zone; the
 //! party roster (who is in which zone) goes to the whole world. Each zone has its own enemy
 //! authority (the first player to enter it; on leave, the oldest remaining player in the zone).
-//! **Zone memory** (v6): an empty zone keeps its last enemy snapshot and when it emptied; the
+//! **Zone memory** (v7): an empty zone keeps its last enemy snapshot and when it emptied; the
 //! next player in gets both and continues from them. `GameEvent::WorldRested` (world-wide)
 //! makes every empty zone start fresh.
 //!

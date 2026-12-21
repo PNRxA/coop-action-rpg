@@ -187,7 +187,7 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   with `AuthorityChanged`, exactly like the world-level migration (their last messages are
   delivered first, un-acknowledged hits are replayed). Enemy HP/damage scale with the number of
   players *in the zone*.
-- **Zone memory** (protocol v6). A zone nobody is in keeps the last enemy snapshot its
+- **Zone memory** (protocol v7). A zone nobody is in keeps the last enemy snapshot its
   authority sent, and the server notes when it emptied (kept for up to an hour). The next
   player in becomes its authority and gets both in `ZoneWelcome { entities, empty_secs }`: it
   continues from the snapshot — wounded enemies stay wounded, the dead stay dead. A dead
@@ -211,7 +211,7 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   `PlayerHurt`, downed/death). A downed player can't use exits or shrines.
 - Moving platforms and steam vents run on the wall clock, so they line up across clients
   without traffic. Crumbling ledges are set off by whoever stands on them: that client sends
-  `GameEvent::HazardTriggered { id }` (v6) and every client in the zone starts the same
+  `GameEvent::HazardTriggered { id }` (v7) and every client in the zone starts the same
   shake / fall / re-form cycle (not stored: they reset on their own). Conveyors are static
   (`StaticBody2D` constant velocity), the same for everyone.
 

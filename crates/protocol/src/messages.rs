@@ -309,7 +309,17 @@ pub enum GameEvent {
         hp: i32,
         by: Option<PlayerId>,
     },
-    // ---- Zone hazards and world memory (protocol v6). Append new variants below. ----
+    // ---- Social (protocol v6). Append new variants below; never reorder. ----
+    /// The sender plays an emote (a bubble above their head; `id` is a client-side emote id,
+    /// see `coop_client::logic::social::EMOTES`; unknown ids are ignored).
+    Emote {
+        id: u8,
+    },
+    /// The sender's public profile for nameplates and the inspect panel: level, chosen title
+    /// (`""` = none) and a summary of the equipped gear. Sent on entering a zone, when someone
+    /// joins the zone and whenever it changes.
+    Profile(PlayerProfile),
+    // ---- Zone hazards and world memory (protocol v7). Append new variants below. ----
     /// A shared zone hazard was set off (e.g. a crumbling ledge, by its prop id). Relayed in
     /// the zone, not remembered (hazards reset on their own).
     HazardTriggered {
@@ -318,6 +328,27 @@ pub enum GameEvent {
     /// A party member rested at a shrine/waypoint: every zone's dead enemies come back. Relayed
     /// to the whole world; the server also forgets the snapshots of empty zones.
     WorldRested,
+}
+
+/// Public profile of a player (`GameEvent::Profile`, protocol v6). Cosmetic only.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct PlayerProfile {
+    pub level: u16,
+    /// Display title under the nameplate (`""` = none).
+    pub title: String,
+    pub gear: Vec<GearInfo>,
+}
+
+/// One equipped item as shown on the inspect panel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GearInfo {
+    pub slot: crate::items::EquipSlot,
+    /// Client-side item definition id (icons).
+    pub def: u16,
+    pub rarity: Rarity,
+    pub level: u16,
+    /// Display name with affixes / upgrades, as the owner sees it.
+    pub name: String,
 }
 
 /// One player's presence in a world: which zone they are in. Sent to everyone in the world
@@ -344,7 +375,7 @@ pub struct ZoneWelcome {
     pub entities: Vec<EntityState>,
     /// Shared prop states of this zone (`GameEvent::PropChanged`), sorted by id.
     pub props: Vec<(String, u8)>,
-    // ---- Protocol v6: zone memory ----
+    // ---- Protocol v7: zone memory ----
     /// How long the zone sat empty before this entry (seconds; 0 if someone was there or it
     /// was never visited). `entities` is then the snapshot it was left with: the new
     /// authority continues from it (dead enemies stay dead until their respawn countdown,

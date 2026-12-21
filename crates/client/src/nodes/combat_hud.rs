@@ -89,10 +89,11 @@ impl CombatHud {
         root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         theme::apply(&mut root);
 
-        // Absolute positions in the 640x360 base viewport; the main HUD panel is top-left.
+        // Absolute positions in the 640x360 base viewport; the main HUD panel is top-left, the
+        // connection / zone lines (hud.rs) sit above the party panel.
         let mut panel = PanelContainer::new_alloc();
         panel.set_theme_type_variation("HudPanel");
-        panel.set_position(Vector2::new(640.0 - PANEL_W - 4.0, 4.0));
+        panel.set_position(Vector2::new(640.0 - PANEL_W - 4.0, 30.0));
         panel.set_custom_minimum_size(Vector2::new(PANEL_W, 0.0));
         panel.set_visible(false);
         let mut party_box = VBoxContainer::new_alloc();

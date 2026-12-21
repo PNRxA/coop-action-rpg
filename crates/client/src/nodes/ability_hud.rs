@@ -1,16 +1,19 @@
-//! Minimal, self-contained HUD for the kit: the Kindle meter, the three ability slots plus
-//! Hearthmend with cooldown sweeps, and the local player's status icons (bottom right).
+//! The kit's HUD pieces: the Kindle meter, the three ability slots plus Hearthmend with
+//! cooldown sweeps, and the local player's status marks.
 //!
-//! Kept deliberately small and separate from `hud.rs`: the API (`set_resource`,
-//! `set_ability`, `set_statuses`) is what a HUD rebuild needs to host these elsewhere.
+//! The API (`set_resource`, `set_ability`, `set_statuses`) is driven by `game/kit.rs`. The
+//! widgets mount into the main HUD's host containers (`hud.rs`: [`RESOURCE_HOST`] under the HP
+//! bar, [`ABILITY_HOST`] in the quick bar, [`STATUS_HOST`] in the status row) the first time
+//! they are updated, so they share its pixel style and layout; without a HUD in the layer they
+//! fall back to the bottom-right corner on their own.
 
 use godot::classes::control::{LayoutPreset, MouseFilter};
-use godot::classes::{
-    CanvasLayer, ColorRect, Control, Label, PanelContainer, ProgressBar, TextureRect,
-};
+use godot::classes::{CanvasLayer, Control, HBoxContainer, Label, Node, ProgressBar, TextureRect};
+use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
-use super::theme;
+use super::hud::{ABILITY_HOST, QuickSlot, RESOURCE_HOST, STATUS_HOST};
+use super::{prefs, theme};
 
 /// What one ability slot shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,40 +25,34 @@ pub struct AbilityView {
     pub cd_left: f32,
     /// Enough kindle to cast.
     pub affordable: bool,
-    /// Input hint ("1", "2", "3", "R").
+    /// Input hint ("1", "2", "3", "R"); the slot shows the glyph of its input action instead.
     pub key: String,
 }
 
-const SLOT: f32 = 20.0;
 const SLOTS: usize = 4;
+/// Input action behind each slot (glyphs follow rebinding and the last used device).
+const SLOT_ACTIONS: [&str; SLOTS] = ["ability_1", "ability_2", "ability_3", "mend"];
+const BAR_W: f32 = 124.0;
 
-struct SlotWidgets {
-    frame: Gd<PanelContainer>,
-    icon: Gd<TextureRect>,
-    shade: Gd<ColorRect>,
-    key: Gd<Label>,
-    secs: Gd<Label>,
+struct Slot {
+    q: QuickSlot,
     shown: Option<AbilityView>,
 }
 
 pub struct AbilityHud {
+    layer: Gd<CanvasLayer>,
+    /// Own root: the channel bar, and the fallback position when no HUD hosts us.
     root: Gd<Control>,
+    meter: Gd<Control>,
     bar: Gd<ProgressBar>,
     text: Gd<Label>,
     channel: Gd<ProgressBar>,
-    slots: Vec<SlotWidgets>,
-    status: Gd<godot::classes::HBoxContainer>,
+    slots: Vec<Slot>,
+    slot_row: Gd<HBoxContainer>,
+    status: Gd<HBoxContainer>,
     shown_status: Vec<u8>,
-}
-
-fn small_label(text: &str) -> Gd<Label> {
-    let mut l = Label::new_alloc();
-    l.set_text(text);
-    l.set_theme_type_variation("DimLabel");
-    l.add_theme_color_override("font_outline_color", Color::BLACK);
-    l.add_theme_constant_override("outline_size", 2);
-    l.set_mouse_filter(MouseFilter::IGNORE);
-    l
+    mounted: bool,
+    epoch: u32,
 }
 
 impl AbilityHud {
@@ -65,38 +62,34 @@ impl AbilityHud {
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.set_mouse_filter(MouseFilter::IGNORE);
         theme::apply(&mut root);
-        // Bottom right of the 640x360 base viewport.
-        let (x0, y0) = (536.0, 318.0);
-        let mut back = PanelContainer::new_alloc();
-        back.set_theme_type_variation("HudPanel");
-        back.set_position(Vector2::new(x0 - 5.0, y0 - 23.0));
-        back.set_size(Vector2::new(4.0 * (SLOT + 3.0) + 7.0, SLOT + 34.0));
-        back.set_custom_minimum_size(Vector2::new(4.0 * (SLOT + 3.0) + 7.0, SLOT + 34.0));
-        back.set_mouse_filter(MouseFilter::IGNORE);
-        root.add_child(&back);
 
+        // Kindle meter: the HUD bar frame with an ember fill, value on top.
+        let mut meter = Control::new_alloc();
+        meter.set_name("KindleMeter");
+        meter.set_custom_minimum_size(Vector2::new(BAR_W, 7.0));
+        meter.set_size(Vector2::new(BAR_W, 7.0));
+        meter.set_mouse_filter(MouseFilter::IGNORE);
+        theme::apply(&mut meter);
         let mut bar = ProgressBar::new_alloc();
-        bar.set_theme_type_variation("KindleBar");
+        bar.set_theme_type_variation("HudKindleBar");
         bar.set_show_percentage(false);
         bar.set_max(1.0);
         bar.set_step(0.0);
-        bar.set_position(Vector2::new(x0, y0 - 8.0));
-        bar.set_size(Vector2::new(4.0 * (SLOT + 3.0) - 3.0, 5.0));
-        bar.set_custom_minimum_size(Vector2::new(4.0 * (SLOT + 3.0) - 3.0, 5.0));
-        let mut fill = godot::classes::StyleBoxFlat::new_gd();
-        fill.set_bg_color(Color::from_rgba8(255, 150, 60, 255));
-        bar.add_theme_stylebox_override("fill", &fill);
-        let mut bg = godot::classes::StyleBoxFlat::new_gd();
-        bg.set_bg_color(Color::from_rgba8(30, 22, 28, 220));
-        bg.set_border_width_all(1);
-        bg.set_border_color(Color::from_rgba8(90, 60, 50, 255));
-        bar.add_theme_stylebox_override("background", &bg);
-        root.add_child(&bar);
+        bar.set_size(Vector2::new(BAR_W, 7.0));
+        bar.set_custom_minimum_size(Vector2::new(BAR_W, 7.0));
+        bar.set_mouse_filter(MouseFilter::IGNORE);
+        meter.add_child(&bar);
+        // Small (regular 5x7) value inside the 7 px meter so it doesn't cover the HP bar.
+        let mut text = Label::new_alloc();
+        text.set_theme_type_variation("DimLabel");
+        text.add_theme_color_override("font_color", theme::COL_INK);
+        text.set_mouse_filter(MouseFilter::IGNORE);
+        text.set_position(Vector2::new(0.0, -1.0));
+        text.set_size(Vector2::new(BAR_W, 8.0));
+        text.set_horizontal_alignment(HorizontalAlignment::CENTER);
+        meter.add_child(&text);
 
-        let mut text = small_label("Kindle 0");
-        text.set_position(Vector2::new(x0, y0 - 21.0));
-        root.add_child(&text);
-
+        // Hearthmend channel progress (centre of the screen, under the player).
         let mut channel = ProgressBar::new_alloc();
         channel.set_theme_type_variation("CdBar");
         channel.set_show_percentage(false);
@@ -108,72 +101,97 @@ impl AbilityHud {
         channel.set_visible(false);
         root.add_child(&channel);
 
+        let mut slot_row = HBoxContainer::new_alloc();
+        slot_row.set_name("KitSlots");
+        slot_row.add_theme_constant_override("separation", 3);
+        slot_row.set_mouse_filter(MouseFilter::IGNORE);
         let mut slots = Vec::new();
-        for i in 0..SLOTS {
-            let mut frame = PanelContainer::new_alloc();
-            frame.set_theme_type_variation("InsetPanel");
-            frame.set_position(Vector2::new(x0 + i as f32 * (SLOT + 3.0), y0));
-            frame.set_size(Vector2::new(SLOT, SLOT));
-            frame.set_custom_minimum_size(Vector2::new(SLOT, SLOT));
-            frame.set_mouse_filter(MouseFilter::IGNORE);
-            let mut holder = Control::new_alloc();
-            holder.set_mouse_filter(MouseFilter::IGNORE);
-            let mut icon = TextureRect::new_alloc();
-            icon.set_position(Vector2::new(0.0, 0.0));
-            icon.set_size(Vector2::new(16.0, 16.0));
-            icon.set_mouse_filter(MouseFilter::IGNORE);
-            holder.add_child(&icon);
-            let mut shade = ColorRect::new_alloc();
-            shade.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.62));
-            shade.set_size(Vector2::new(16.0, 0.0));
-            shade.set_mouse_filter(MouseFilter::IGNORE);
-            holder.add_child(&shade);
-            frame.add_child(&holder);
-            root.add_child(&frame);
-            let mut key = small_label("");
-            key.set_position(Vector2::new(
-                x0 + i as f32 * (SLOT + 3.0) + 1.0,
-                y0 + SLOT - 1.0,
-            ));
-            root.add_child(&key);
-            let mut secs = small_label("");
-            secs.add_theme_color_override("font_color", Color::WHITE);
-            secs.set_position(Vector2::new(x0 + i as f32 * (SLOT + 3.0) + 4.0, y0 + 4.0));
-            root.add_child(&secs);
-            slots.push(SlotWidgets {
-                frame,
-                icon,
-                shade,
-                key,
-                secs,
-                shown: None,
-            });
+        for action in SLOT_ACTIONS {
+            let q = QuickSlot::new(action);
+            slot_row.add_child(&q.root);
+            slots.push(Slot { q, shown: None });
         }
-
-        let mut status = godot::classes::HBoxContainer::new_alloc();
+        let mut status = HBoxContainer::new_alloc();
+        status.set_name("KitStatuses");
         status.add_theme_constant_override("separation", 2);
-        status.set_position(Vector2::new(x0 - 4.0, y0 - 38.0));
         status.set_mouse_filter(MouseFilter::IGNORE);
-        root.add_child(&status);
 
         layer.add_child(&root);
         Self {
+            layer: layer.clone(),
             root,
+            meter,
             bar,
             text,
             channel,
             slots,
+            slot_row,
             status,
             shown_status: Vec::new(),
+            mounted: false,
+            epoch: u32::MAX,
+        }
+    }
+
+    fn host(&self, name: &str) -> Option<Gd<Node>> {
+        self.layer
+            .find_child_ex(name)
+            .recursive(true)
+            .owned(false)
+            .done()
+    }
+
+    /// Moves the widgets into the main HUD's hosts (or the fallback corner) once.
+    fn mount(&mut self) {
+        if self.mounted {
+            return;
+        }
+        self.mounted = true;
+        match (
+            self.host(RESOURCE_HOST),
+            self.host(ABILITY_HOST),
+            self.host(STATUS_HOST),
+        ) {
+            (Some(mut r), Some(mut a), Some(mut st)) => {
+                r.add_child(&self.meter);
+                a.add_child(&self.slot_row);
+                st.add_child(&self.status);
+            }
+            _ => {
+                godot_warn!("[hud] no HUD hosts in the layer; kit HUD drawn on its own");
+                self.meter
+                    .set_position(Vector2::new(640.0 - 6.0 - BAR_W, 300.0));
+                self.root.add_child(&self.meter);
+                self.slot_row
+                    .set_position(Vector2::new(640.0 - 6.0 - 4.0 * 25.0, 326.0));
+                self.root.add_child(&self.slot_row);
+                self.status
+                    .set_position(Vector2::new(640.0 - 6.0 - BAR_W, 286.0));
+                self.root.add_child(&self.status);
+            }
+        }
+    }
+
+    fn refresh_glyphs(&mut self) {
+        let e = prefs::epoch();
+        if e != self.epoch {
+            self.epoch = e;
+            for s in &mut self.slots {
+                s.q.refresh_glyph();
+            }
         }
     }
 
     /// Kindle meter; `channel` = Hearthmend progress while channelling.
     pub fn set_resource(&mut self, cur: f32, max: f32, channel: Option<f32>) {
+        self.mount();
+        self.refresh_glyphs();
         self.bar
             .set_value(f64::from((cur / max.max(1.0)).clamp(0.0, 1.0)));
-        self.text
-            .set_text(&format!("Kindle {:.0}/{:.0}", cur.floor(), max));
+        let t = format!("{:.0}/{:.0}", cur.floor(), max);
+        if self.text.get_text() != t.as_str() {
+            self.text.set_text(&t);
+        }
         match channel {
             Some(f) => {
                 self.channel.set_visible(true);
@@ -185,6 +203,7 @@ impl AbilityHud {
 
     /// Slot 0..2: abilities; slot 3: Hearthmend. `None` = empty slot.
     pub fn set_ability(&mut self, slot: usize, v: Option<&AbilityView>) {
+        self.mount();
         let Some(w) = self.slots.get_mut(slot) else {
             return;
         };
@@ -194,34 +213,31 @@ impl AbilityHud {
         w.shown = v.cloned();
         match v {
             None => {
-                w.icon
+                w.q.icon
                     .set_texture(Option::<&Gd<godot::classes::Texture2D>>::None);
-                w.shade.set_size(Vector2::new(16.0, 0.0));
-                w.key.set_text("");
-                w.secs.set_text("");
-                w.frame.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.45));
+                w.q.set_cd(0.0);
+                w.q.set_count("");
+                w.q.root.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.45));
             }
             Some(v) => {
                 if let Some(t) = theme::icon_by_key(&v.icon) {
-                    w.icon.set_texture(&t);
+                    w.q.icon.set_texture(&t);
                 }
-                let h = 16.0 * v.cd_frac.clamp(0.0, 1.0);
-                w.shade.set_position(Vector2::new(0.0, 16.0 - h));
-                w.shade.set_size(Vector2::new(16.0, h));
-                w.key.set_text(&v.key);
-                w.secs.set_text(&if v.cd_left > 0.05 {
+                w.q.set_cd(v.cd_frac);
+                w.q.set_count(&if v.cd_left > 0.05 {
                     format!("{:.0}", v.cd_left.ceil())
                 } else {
                     String::new()
                 });
                 let a = if v.affordable { 1.0 } else { 0.5 };
-                w.frame.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+                w.q.root.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
             }
         }
     }
 
     /// Local player's statuses: (wire id, icon key).
     pub fn set_statuses(&mut self, list: &[(u8, String)]) {
+        self.mount();
         let nums: Vec<u8> = list.iter().map(|(n, _)| *n).collect();
         if nums == self.shown_status {
             return;
@@ -231,22 +247,41 @@ impl AbilityHud {
             c.queue_free();
         }
         for (_, key) in list {
+            let mut frame = TextureRect::new_alloc();
+            if let Some(f) = theme::texture(theme::UI_STATUS_FRAME) {
+                frame.set_texture(&f);
+            }
+            frame.set_mouse_filter(MouseFilter::IGNORE);
             let mut t = TextureRect::new_alloc();
             if let Some(tex) = theme::icon_by_key(key) {
                 t.set_texture(&tex);
             }
-            t.set_custom_minimum_size(Vector2::new(12.0, 12.0));
+            t.set_position(Vector2::new(1.0, 1.0));
+            t.set_size(Vector2::new(12.0, 12.0));
             t.set_expand_mode(godot::classes::texture_rect::ExpandMode::IGNORE_SIZE);
             t.set_mouse_filter(MouseFilter::IGNORE);
-            self.status.add_child(&t);
+            frame.add_child(&t);
+            self.status.add_child(&frame);
         }
     }
 
     pub fn set_visible(&mut self, v: bool) {
         self.root.set_visible(v);
+        self.meter.set_visible(v);
+        self.slot_row.set_visible(v);
+        self.status.set_visible(v);
     }
 
     pub fn free(&mut self) {
-        self.root.queue_free();
+        for mut n in [
+            self.meter.clone().upcast::<Node>(),
+            self.slot_row.clone().upcast(),
+            self.status.clone().upcast(),
+            self.root.clone().upcast(),
+        ] {
+            if n.is_instance_valid() {
+                n.queue_free();
+            }
+        }
     }
 }
