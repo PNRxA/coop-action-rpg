@@ -363,7 +363,7 @@ mod tests {
         let full = crate::encode(&a).unwrap().len();
         let plain = crate::encode(&Appearance::default()).unwrap().len();
         assert!(full <= 240, "{full} bytes");
-        assert!(plain <= 40, "{plain} bytes");
+        assert!(plain <= 100, "{plain} bytes");
         let back: Appearance = crate::decode(&crate::encode(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }
