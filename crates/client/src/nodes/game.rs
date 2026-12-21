@@ -475,9 +475,26 @@ fn install_quest_data() {
 /// through every menu (the D-pad is in `ui_up`/`ui_down`) but never press a button or back
 /// out. Bottom face button = accept, right face button = back (on every device).
 fn ensure_pad_ui_actions() {
-    use godot::classes::InputEventJoypadButton;
-    use godot::global::JoyButton;
+    use godot::classes::{InputEventJoypadButton, InputEventKey};
+    use godot::global::{JoyButton, Key};
     let mut map = godot::classes::InputMap::singleton();
+    // Menu / station tab switching: shoulder buttons, Page Up / Page Down.
+    for (action, button, key) in [
+        ("ui_tab_prev", JoyButton::LEFT_SHOULDER, Key::PAGEUP),
+        ("ui_tab_next", JoyButton::RIGHT_SHOULDER, Key::PAGEDOWN),
+    ] {
+        if map.has_action(action) {
+            continue;
+        }
+        map.add_action(action);
+        let mut ev = InputEventJoypadButton::new_gd();
+        ev.set_device(-1);
+        ev.set_button_index(button);
+        map.action_add_event(action, &ev);
+        let mut k = InputEventKey::new_gd();
+        k.set_keycode(key);
+        map.action_add_event(action, &k);
+    }
     for (action, button) in [("ui_accept", JoyButton::A), ("ui_cancel", JoyButton::B)] {
         if !map.has_action(action) {
             continue;

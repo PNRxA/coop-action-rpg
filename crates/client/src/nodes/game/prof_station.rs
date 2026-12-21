@@ -416,10 +416,7 @@ impl Game {
             ));
         }
         out.push((String::new(), theme::COL_DIM));
-        out.push((
-            "Select: Enter / (A)   Back: Esc / (B)".to_owned(),
-            theme::COL_DIM,
-        ));
+        out.push((crate::nodes::prefs::menu_hint(false), theme::COL_DIM));
         out
     }
 

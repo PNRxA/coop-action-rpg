@@ -23,6 +23,7 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Chat (Enter sends, Esc cancels) | Enter | - |
 | Inspect the nearest player | V | - |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
+| Menus and stations: previous / next tab | Page Up / Page Down | LB / RB |
 
 ## Rebinding
 
