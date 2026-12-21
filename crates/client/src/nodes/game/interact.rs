@@ -31,6 +31,23 @@ impl Game {
         if let Some(props) = &s.zone.props {
             props.interact_candidates(feet, &mut cands);
         }
+        // Other players (Up: trade), only when nothing else is in reach (`logic::interact`).
+        if s.net.is_some() && !s.coop.captures_input() {
+            for (i, r) in s.remotes.values().enumerate() {
+                let r = r.bind();
+                if r.has_state() && !r.is_downed() {
+                    cands.push(
+                        Candidate::new(
+                            interact::Source::Player,
+                            i,
+                            r.feet(),
+                            crate::logic::trade::RANGE * 0.5,
+                        )
+                        .vertical(20.0, 20.0),
+                    );
+                }
+            }
+        }
         let target = interact::pick(feet, facing, &cands);
         let pressed = target.is_some()
             && !self.opts.bot

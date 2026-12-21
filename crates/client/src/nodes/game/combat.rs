@@ -448,12 +448,14 @@ impl Game {
             let sh = &s.combat.tuning.shake;
             let trauma = if crit { sh.crit } else { sh.hit };
             s.combat.camera.bind_mut().add_trauma(trauma);
+            // (With Kindred Strike's bonus, as the hit will land.)
+            let shown = self.coop_kindred_preview(s, eid, damage);
             {
                 let mut fx = s.combat.fx.bind_mut();
                 fx.hit_spark(center, knock, crit);
                 fx.damage_number(
                     center - V2::new(0.0, 10.0),
-                    damage,
+                    shown,
                     crit,
                     false,
                     fb.damage_number_life,

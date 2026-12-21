@@ -1058,7 +1058,8 @@ impl Game {
         let accept = !self.menu_is_open()
             && !s.social.captures_input()
             && !s.quests.captures_input()
-            && !s.coop.captures_input();
+            && !s.coop.captures_input()
+            && !s.zone.overlay_open();
         self.rpg_tick(s, dt, accept);
 
         // 7. Outgoing snapshots.

@@ -191,14 +191,16 @@ impl CombatHud {
         }
         for (r, e) in self.rows.iter_mut().zip(entries) {
             let mark = if e.authority { "*" } else { "" };
+            // Short enough for the panel: long names are cut, "C12" is the Combat level.
+            let name = short(&e.name, 12);
             let text = if let Some(z) = &e.elsewhere {
-                format!("{} - {z}", e.name)
+                format!("{name} - {}", short(z, 20usize.saturating_sub(name.len() + 3)))
             } else if e.dead {
-                format!("{mark}{} Combat {} x {}", e.name, e.level, e.bearing)
+                format!("{mark}{name} C{} x {}", e.level, e.bearing)
             } else if e.downed {
-                format!("{mark}{} DOWN {}", e.name, e.bearing)
+                format!("{mark}{name} DOWN {}", e.bearing)
             } else {
-                format!("{mark}{} Combat {} {}", e.name, e.level, e.bearing)
+                format!("{mark}{name} C{} {}", e.level, e.bearing)
             };
             let text = text.trim_end().to_owned();
             if r.label.get_text() != text.as_str() {
@@ -231,5 +233,15 @@ impl CombatHud {
 
     pub fn free(&mut self) {
         self.layer.queue_free();
+    }
+}
+
+/// `text` cut to `max` characters (a `~` marks the cut).
+fn short(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        text.to_owned()
+    } else {
+        let head: String = text.chars().take(max.saturating_sub(1)).collect();
+        format!("{head}~")
     }
 }

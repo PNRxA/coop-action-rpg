@@ -356,7 +356,8 @@ impl Game {
             .quests
             .prompt
             .clone()
-            .or_else(|| s.zone.prompt.map(str::to_owned));
+            .or_else(|| s.zone.prompt.map(str::to_owned))
+            .or_else(|| s.coop.prompt.clone());
 
         // Pickups.
         let target = alive.then(|| V2::new(feet.x, feet.y - 12.0));

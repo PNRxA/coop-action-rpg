@@ -63,6 +63,22 @@ pub fn build(
     party: &[MapMember],
     waypoints: &[(String, bool)],
 ) -> Gd<Control> {
+    build_in(world, discovered, current, me, party, waypoints, AREA, true)
+}
+
+/// [`build`] drawing the map into `area` (the Party window keeps the right side for its list);
+/// `footer`: the "M / Esc: close" line.
+#[allow(clippy::too_many_arguments)]
+pub fn build_in(
+    world: &WorldDef,
+    discovered: &BTreeSet<String>,
+    current: &str,
+    me: V2,
+    party: &[MapMember],
+    waypoints: &[(String, bool)],
+    area: Rect2,
+    footer: bool,
+) -> Gd<Control> {
     let mut root = Control::new_alloc();
     root.set_anchors_preset(LayoutPreset::FULL_RECT);
     theme::apply(&mut root);
@@ -84,11 +100,11 @@ pub fn build(
 
     let (x0, y0, x1, y1) = world.bounds();
     let (w, h) = ((x1 - x0).max(1) as f32, (y1 - y0).max(1) as f32);
-    let scale = (AREA.size.x / w).min(AREA.size.y / h);
-    let origin = AREA.position
+    let scale = (area.size.x / w).min(area.size.y / h);
+    let origin = area.position
         + Vector2::new(
-            (AREA.size.x - w * scale) / 2.0,
-            (AREA.size.y - h * scale) / 2.0,
+            (area.size.x - w * scale) / 2.0,
+            (area.size.y - h * scale) / 2.0,
         );
     let to_screen = |tx: f32, ty: f32| {
         origin + Vector2::new((tx - x0 as f32) * scale, (ty - y0 as f32) * scale)
@@ -146,7 +162,7 @@ pub fn build(
         ))
     };
     // Party members: exact dot in our zone, a marker at the zone centre elsewhere.
-    let mut legend_y = AREA.position.y + AREA.size.y + 4.0;
+    let mut legend_y = area.position.y + area.size.y + 4.0;
     let mut stack: std::collections::BTreeMap<&str, f32> = std::collections::BTreeMap::new();
     for m in party {
         let Some(z) = world.zone(&m.zone) else {
@@ -212,12 +228,14 @@ pub fn build(
             theme::COL_BAD,
         ));
     }
-    root.add_child(&label(
-        "M / Esc: close",
-        Vector2::new(540.0, 344.0),
-        8,
-        theme::COL_DIM,
-    ));
+    if footer {
+        root.add_child(&label(
+            "M / Esc: close",
+            Vector2::new(540.0, 344.0),
+            8,
+            theme::COL_DIM,
+        ));
+    }
     root
 }
 

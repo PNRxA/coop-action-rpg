@@ -72,8 +72,11 @@ struct Channel {
 
 pub(super) struct PartyWindow {
     root: Gd<Control>,
-    /// (member, label, zone id, same zone)
+    /// The world map on the left (rebuilt when the selection changes).
+    map: Option<Gd<Control>>,
+    /// (member, name, zone id, same zone)
     rows: Vec<(PlayerId, String, String, bool)>,
+    buttons: Vec<Gd<godot::classes::Button>>,
     sel: usize,
 }
 
@@ -91,6 +94,9 @@ struct CoopTest {
 
 pub(super) struct CoopSession {
     layer: Gd<CanvasLayer>,
+    /// The Party window's own layer: above the HUD (10), so the quest tracker and the player
+    /// frame don't print over the map and the list.
+    window_layer: Gd<CanvasLayer>,
     markers: Gd<Control>,
     marker_pool: Vec<Gd<Label>>,
     /// Colour each pooled marker was last styled with.
@@ -112,6 +118,8 @@ pub(super) struct CoopSession {
     hearth_xp: f32,
     hearth_on: bool,
     pub(super) trade: super::coop_trade::TradeUi,
+    /// "Up: trade with ..." when the interaction arbiter picked a player.
+    pub(super) prompt: Option<String>,
     pub(super) wev: super::coop_event::EventSession,
     test: CoopTest,
 }
@@ -127,6 +135,10 @@ impl CoopSession {
         theme::apply(&mut markers);
         layer.add_child(&markers);
         parent.add_child(&layer);
+        let mut window_layer = CanvasLayer::new_alloc();
+        window_layer.set_layer(11);
+        window_layer.set_name("PartyWindowLayer");
+        parent.add_child(&window_layer);
         let test = CoopTest {
             travel_after: arg_value("--travel-to-player=").and_then(|v| v.parse().ok()),
             ping_test: has_arg("--ping-test"),
@@ -137,6 +149,7 @@ impl CoopSession {
         let trade = super::coop_trade::TradeUi::new(&mut layer);
         Self {
             layer,
+            window_layer,
             markers,
             marker_pool: Vec::new(),
             marker_cols: Vec::new(),
@@ -155,6 +168,7 @@ impl CoopSession {
             hearth_xp: 0.0,
             hearth_on: false,
             trade,
+            prompt: None,
             wev,
             test,
         }
@@ -167,6 +181,7 @@ impl CoopSession {
 
     pub fn free(&mut self) {
         self.layer.queue_free();
+        self.window_layer.queue_free();
     }
 }
 
@@ -203,6 +218,8 @@ pub(super) fn hint_line(parts: &[(&str, &str)]) -> String {
                 ("updown", true) => "(D-pad)".to_owned(),
                 ("leftright", false) => "[Left/Right]".to_owned(),
                 ("leftright", true) => "(D-pad L/R)".to_owned(),
+                // No button of its own on a gamepad: through the world map.
+                ("party", true) => "(R3) map, (Y) Party:".to_owned(),
                 (a, true) => crate::nodes::prefs::prompt_bind(a)
                     .map_or_else(|| format!("[{a}]"), |b| b.label()),
                 (a, false) => crate::nodes::prefs::key_label(a),
@@ -397,6 +414,7 @@ impl Game {
             .retain(|_, (_, t)| now - *t < MY_STATUS_SECS);
         s.coop.ally_mend.retain(|_, (until, _)| *until > now);
         self.coop_markers(s);
+        self.coop_player_interact(s);
         self.coop_channel_tick(s, dt);
         self.coop_hearth(s, dt);
         self.coop_test_hooks(s, dt);
@@ -482,11 +500,20 @@ impl Game {
                 l.add_theme_stylebox_override("normal", &sb);
                 l.add_theme_color_override("font_color", *col);
             }
-            // The real text width (font metrics), so the whole label stays on screen.
-            l.reset_size();
-            let size = l.get_minimum_size();
-            let w = size.x.max(8.0);
-            let h = size.y.max(9.0);
+            // The real text width (font metrics), so the whole label stays on screen (the
+            // label's own minimum size only updates next frame).
+            let fsize = l.get_theme_font_size("font_size");
+            let w = l
+                .get_theme_font("font")
+                .map(|f| {
+                    f.get_string_size_ex(text.as_str())
+                        .font_size(fsize)
+                        .done()
+                        .x
+                })
+                .unwrap_or(6.0 * text.len() as f32)
+                + 6.0;
+            let h = 12.0;
             // Hug the edge it points through.
             let mut x = if dir.x < -0.5 && at.x < 20.0 {
                 2.0
@@ -518,6 +545,22 @@ impl Game {
         }
     }
 
+    /// The interaction arbiter picked another player: "Up: trade with ...", Up asks them.
+    fn coop_player_interact(&mut self, s: &mut Session) {
+        use crate::logic::interact::Source;
+        let picked = s
+            .interact
+            .of(Source::Player)
+            .and_then(|i| s.remotes.keys().nth(i).copied());
+        s.coop.prompt = picked.map(|id| format!("Up: trade with {}", s.remote_name(id)));
+        if let Some(id) = picked
+            && let Some(i) = s.interact.of(Source::Player)
+            && s.interact.pressed_on(Source::Player, i)
+        {
+            self.trade_request(s, id);
+        }
+    }
+
     // -----------------------------------------------------------------------------------------
     // Party window and travel to player
     // -----------------------------------------------------------------------------------------
@@ -537,7 +580,9 @@ impl Game {
         }
     }
 
-    /// Opens the party window (key `party`, or the pause menu's "Party").
+    /// Opens the party window (key `party`, the pause menu's "Party", or Ability / (Y) on the
+    /// world map): the world map on the left, every party member on the right with what you
+    /// can do (travel to / trade), as buttons (keyboard, mouse and gamepad).
     pub(super) fn party_window_open(&mut self, s: &mut Session) {
         if let Some(mut w) = s.coop.window.take() {
             w.root.queue_free();
@@ -547,54 +592,58 @@ impl Game {
             if Some(*id) == s.my_id {
                 continue;
             }
-            let same = s.remotes.contains_key(id);
+            rows.push((*id, m.name.clone(), m.zone.clone(), s.remotes.contains_key(id)));
+        }
+        let mut root = Control::new_alloc();
+        root.set_anchors_preset(LayoutPreset::FULL_RECT);
+        theme::apply(&mut root);
+        let mut panel = godot::classes::PanelContainer::new_alloc();
+        let mut sb = godot::classes::StyleBoxFlat::new_gd();
+        sb.set_bg_color(Color::from_rgba(0.07, 0.05, 0.11, 0.98));
+        sb.set_border_color(Color::from_rgba(0.55, 0.42, 0.66, 1.0));
+        sb.set_border_width_all(1);
+        sb.set_content_margin_all(5.0);
+        panel.add_theme_stylebox_override("panel", &sb);
+        let mut col = godot::classes::VBoxContainer::new_alloc();
+        col.add_theme_constant_override("separation", 3);
+        let mut title = Label::new_alloc();
+        title.set_text(&format!("Party  -  {} online", rows.len() + 1));
+        title.add_theme_color_override("font_color", theme::COL_ACCENT);
+        col.add_child(&title);
+        let feet = s.player.bind().feet();
+        let gd = self.to_gd();
+        let mut buttons = Vec::new();
+        if rows.is_empty() {
+            let mut l = Label::new_alloc();
+            l.set_text(if s.net.is_some() {
+                "Nobody else is in this world yet"
+            } else {
+                "Play online to see your party"
+            });
+            l.add_theme_color_override("font_color", theme::COL_DIM);
+            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+            l.set_custom_minimum_size(Vector2::new(236.0, 0.0));
+            col.add_child(&l);
+        }
+        for (i, (id, name, zone, same)) in rows.iter().enumerate() {
             let zone_name = s
                 .zone
                 .world
-                .zone(&m.zone)
-                .map_or_else(|| m.zone.clone(), |z| z.name.clone());
-            rows.push((
-                *id,
-                format!("{} ({zone_name})", m.name),
-                m.zone.clone(),
-                same,
-            ));
-        }
-        self.party_window_show(s, rows, 0);
-        audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
-        godot_print!("[party] window opened ({} members)", s.zone.party.len());
-    }
-
-    fn party_window_show(
-        &mut self,
-        s: &mut Session,
-        rows: Vec<(PlayerId, String, String, bool)>,
-        sel: usize,
-    ) {
-        if let Some(mut w) = s.coop.window.take() {
-            w.root.queue_free();
-        }
-        let mut lines = vec![("Party".to_owned(), true)];
-        if rows.is_empty() {
-            lines.push((
-                if s.net.is_some() {
-                    "Nobody else is in this world yet".to_owned()
-                } else {
-                    "Play online to see your party".to_owned()
-                },
-                false,
-            ));
-        }
-        let feet = s.player.bind().feet();
-        for (i, (id, label, _, same)) in rows.iter().enumerate() {
+                .zone(zone)
+                .map_or_else(|| zone.clone(), |z| z.name.clone());
+            let level = s
+                .remotes
+                .get(id)
+                .and_then(|r| r.bind().last_state())
+                .map(|st| format!("  Combat {}", st.level))
+                .unwrap_or_default();
             let what = if *same {
-                let near = s.remotes.get(id).map(|r| r.bind().feet());
-                match near {
+                match s.remotes.get(id).map(|r| r.bind().feet()) {
                     Some(p) if (p - feet).length() <= crate::logic::trade::RANGE => {
-                        "here - Trade".to_owned()
+                        "here: Trade".to_owned()
                     }
                     Some(p) => format!(
-                        "here {}{}m (walk up to trade)",
+                        "here {}{}m: walk up to trade",
                         party::arrow(feet, p),
                         party::distance_m(feet, p)
                     ),
@@ -602,19 +651,65 @@ impl Game {
                 }
             } else {
                 match party::can_travel(&self.travel_check(s, *id)) {
-                    Ok(()) => "Travel to".to_owned(),
-                    Err(why) => format!("can't travel: {why}"),
+                    Ok(()) => format!("{zone_name}: Travel to"),
+                    Err(why) => format!("{zone_name}: {why}"),
                 }
             };
-            lines.push((
-                format!("{} {label}: {what}", if i == sel { ">" } else { " " }),
-                i == sel,
-            ));
+            let mut b = crate::nodes::ui::button(&format!("{name}{level}\n  {what}"));
+            b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
+            b.set_clip_text(true);
+            b.set_custom_minimum_size(Vector2::new(240.0, 24.0));
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.party_window_pick(i));
+            b.signals()
+                .focus_entered()
+                .connect_other(&gd, move |g: &mut Self| g.party_window_select(i));
+            b.signals()
+                .mouse_entered()
+                .connect_other(&gd, move |g: &mut Self| g.party_window_hover(i));
+            col.add_child(&b);
+            buttons.push(b);
         }
-        lines.push(("Up/Down choose, Jump confirm, Dash close".to_owned(), false));
-        let panel = super::travel::panel_box_at(&lines, 300.0, Vector2::new(170.0, 96.0));
-        // The world map behind the list, the selected member's zone highlighted.
-        let focus = rows.get(sel).map(|r| r.2.clone());
+        let mut hint = Label::new_alloc();
+        hint.set_text(&if rows.is_empty() {
+            hint_line(&[("back", "close")])
+        } else {
+            hint_line(&[("updown", "choose"), ("confirm", "go"), ("back", "close")])
+        });
+        hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        hint.add_theme_color_override("font_color", theme::COL_DIM);
+        hint.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        hint.set_custom_minimum_size(Vector2::new(240.0, 0.0));
+        col.add_child(&hint);
+        panel.add_child(&col);
+        panel.set_position(Vector2::new(384.0, 30.0));
+        panel.set_custom_minimum_size(Vector2::new(250.0, 0.0));
+        root.add_child(&panel);
+        s.coop.window_layer.add_child(&root);
+        if let Some(b) = buttons.first() {
+            b.clone().call_deferred("grab_focus", &[]);
+        }
+        s.coop.window = Some(PartyWindow {
+            root,
+            map: None,
+            rows,
+            buttons,
+            sel: 0,
+        });
+        Self::party_window_map(s);
+        audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        godot_print!("[party] window opened ({} members)", s.zone.party.len());
+    }
+
+    /// (Re)draws the map behind the list, the selected member's zone highlighted.
+    fn party_window_map(s: &mut Session) {
+        let Some(w) = &mut s.coop.window else { return };
+        if let Some(mut m) = w.map.take() {
+            m.queue_free();
+        }
+        let feet = s.player.bind().feet();
+        let focus = w.rows.get(w.sel).map(|r| r.2.clone());
         let lit: Vec<(String, bool)> = s
             .zone
             .world
@@ -629,32 +724,74 @@ impl Game {
             .party
             .iter()
             .filter(|(id, m)| Some(**id) != s.my_id && !m.zone.is_empty())
-            .map(|(_, m)| crate::nodes::world_map::MapMember {
+            .map(|(id, m)| crate::nodes::world_map::MapMember {
                 name: m.name.clone(),
                 zone: m.zone.clone(),
-                pos: None,
+                pos: s.remotes.get(id).map(|r| r.bind().feet()),
             })
             .collect();
-        let mut map = crate::nodes::world_map::build(
+        let map = crate::nodes::world_map::build_in(
             &s.zone.world,
             &s.zone.progress.discovered,
             &s.zone.zone_id,
             feet,
             &party,
             &lit,
+            Rect2::new(Vector2::new(10.0, 32.0), Vector2::new(366.0, 250.0)),
+            false,
         );
-        map.add_child(&panel);
-        s.coop.layer.add_child(&map);
-        s.coop.window = Some(PartyWindow {
-            root: map,
-            rows,
-            sel,
-        });
+        w.root.add_child(&map);
+        w.root.move_child(&map, 0);
+        w.map = Some(map);
+    }
+
+    /// Keyboard / gamepad focus moved to member `i`.
+    fn party_window_select(&mut self, i: usize) {
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        if let Some(w) = &mut s.coop.window
+            && w.sel != i
+        {
+            w.sel = i;
+            audio::play(crate::logic::audio::ev::UI_MOVE);
+            Self::party_window_map(&mut s);
+        }
+        self.session = Some(s);
+    }
+
+    /// The mouse went over member `i`: focus follows (one highlight).
+    fn party_window_hover(&mut self, i: usize) {
+        if let Some(s) = &self.session
+            && let Some(w) = &s.coop.window
+            && let Some(b) = w.buttons.get(i)
+        {
+            // Deferred: focusing emits `focus_entered`, whose handler needs the game.
+            b.clone().call_deferred("grab_focus", &[]);
+        }
+    }
+
+    /// Member `i` chosen (Enter / A / click): trade next to us, travel to another zone.
+    fn party_window_pick(&mut self, i: usize) {
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        let row = s.coop.window.as_ref().and_then(|w| w.rows.get(i).cloned());
+        if let Some((who, _, _, same)) = row {
+            if let Some(mut w) = s.coop.window.take() {
+                w.root.queue_free();
+            }
+            if same {
+                self.trade_request(&mut s, who);
+            } else {
+                self.coop_travel_start(&mut s, who);
+            }
+        }
+        self.session = Some(s);
     }
 
     fn party_window_keys(&mut self, s: &mut Session) {
         let Some(w) = &s.coop.window else { return };
-        let (n, sel) = (w.rows.len(), w.sel);
         let back = just("menu") || just("ui_cancel") || just("dash") || just("party");
         if back {
             if let Some(mut w) = s.coop.window.take() {
@@ -663,31 +800,13 @@ impl Game {
             audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
             return;
         }
-        if n == 0 {
-            return;
-        }
-        let moved = if just("move_down") {
-            Some((sel + 1) % n)
-        } else if just("move_up") {
-            Some((sel + n - 1) % n)
-        } else {
-            None
-        };
-        if let Some(to) = moved {
-            let rows = w.rows.clone();
-            audio::play(crate::logic::audio::ev::UI_MOVE);
-            self.party_window_show(s, rows, to);
-            return;
-        }
-        if just("jump") || just("attack") || just("ui_accept") {
-            let (who, _, _, same) = w.rows[sel].clone();
-            if let Some(mut w) = s.coop.window.take() {
-                w.root.queue_free();
-            }
-            if same {
-                self.trade_request(s, who);
-            } else {
-                self.coop_travel_start(s, who);
+        // Jump / Slash confirm too (Enter / A press the focused button themselves).
+        if (just("jump") || just("attack")) && !just("ui_accept") && !w.rows.is_empty() {
+            let sel = w.sel;
+            if let Some(b) = w.buttons.get(sel) {
+                // Deferred: the handler needs the game, which is busy with this tick.
+                b.clone()
+                    .call_deferred("emit_signal", &["pressed".to_variant()]);
             }
         }
     }
@@ -770,6 +889,30 @@ impl Game {
     // Synergies (Kinship)
     // -----------------------------------------------------------------------------------------
 
+    /// The damage our hit will deal after Kindred Strike, without side effects: for the
+    /// number shown at once on our screen (on every client, not only the simulating one).
+    pub(super) fn coop_kindred_preview(&self, s: &Session, eid: EntityId, damage: i32) -> i32 {
+        let harmful = Self::harmful_mask();
+        let enemy = s.enemies.get(&eid).map(|e| e.bind().status_mask());
+        let mine = s.coop.my_status.get(&eid).map_or(0, |(m, _)| *m);
+        match enemy {
+            Some(mask) if !s.remotes.is_empty() => party::kindred_strike(mask, mine, harmful)
+                .map_or(damage, |mul| ((damage as f32) * mul).round() as i32),
+            _ => damage,
+        }
+    }
+
+    fn harmful_mask() -> u16 {
+        crate::logic::kit::kit()
+            .statuses
+            .iter()
+            .filter(|st| {
+                use crate::logic::kit::data::StatusKind as K;
+                matches!(st.kind, K::Burn | K::Chill | K::Poison | K::Stagger)
+            })
+            .fold(0u16, |m, st| m | (1 << st.num))
+    }
+
     /// Every hit of ours goes through here before it is applied / sent: Kindred Strike (an
     /// enemy carrying a status someone else put on it takes more), and remembers the statuses
     /// we apply.
@@ -781,14 +924,7 @@ impl Game {
         status: Option<u8>,
     ) -> i32 {
         let now = s.time;
-        let harmful = crate::logic::kit::kit()
-            .statuses
-            .iter()
-            .filter(|st| {
-                use crate::logic::kit::data::StatusKind as K;
-                matches!(st.kind, K::Burn | K::Chill | K::Poison | K::Stagger)
-            })
-            .fold(0u16, |m, st| m | (1 << st.num));
+        let harmful = Self::harmful_mask();
         let enemy = s.enemies.get(&eid).map(|e| e.bind().status_mask());
         let mine = s.coop.my_status.get(&eid).map_or(0, |(m, _)| *m);
         let mut out = damage;

@@ -916,6 +916,15 @@ impl Game {
             .collect();
         let mut c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
         self.quests_map_marks(s, &mut c);
+        if s.net.is_some() {
+            // The Party window is one press away (the gamepad has no free button of its own).
+            let mut l = godot::classes::Label::new_alloc();
+            l.set_text(&super::coop::hint_line(&[("use_potion", "party: travel, trade")]));
+            l.add_theme_font_size_override("font_size", 8);
+            l.add_theme_color_override("font_color", theme::COL_DIM);
+            l.set_position(Vector2::new(330.0, 344.0));
+            c.add_child(&l);
+        }
         s.quests.push(crate::logic::quests::QuestEvent::Action(
             crate::logic::quests::data::Action::Map,
         ));
@@ -930,6 +939,9 @@ impl Game {
             Some(Overlay::Map(_)) => {
                 if back || just("world_map") {
                     s.zone.close_overlay();
+                } else if just("use_potion") && s.net.is_some() {
+                    s.zone.close_overlay();
+                    self.party_window_open(s);
                 }
             }
             Some(Overlay::Sign(_, pos)) => {

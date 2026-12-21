@@ -1308,12 +1308,13 @@ impl Game {
         }
         audio::play(ev::HIT);
         let fb = s.combat.tuning.feedback.clone();
+        let shown = self.coop_kindred_preview(s, eid, damage);
         {
             let mut fx = s.combat.fx.bind_mut();
             fx.hit_spark(center, knock, crit);
             fx.damage_number(
                 center - V2::new(0.0, 10.0),
-                damage,
+                shown,
                 crit,
                 false,
                 fb.damage_number_life,

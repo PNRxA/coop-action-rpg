@@ -112,17 +112,20 @@ impl EventSession {
             l.add_theme_color_override("font_color", color);
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             l.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+            // A fixed width: long lines are cut, never widening the panel over the HUD.
+            l.set_clip_text(true);
+            l.set_custom_minimum_size(Vector2::new(188.0, 0.0));
             l
         };
         let tracker_title = mk(Color::from_rgba8(255, 214, 140, 255));
         let tracker_goal = mk(theme::COL_TEXT);
         let tracker_mine = mk(theme::COL_DIM);
         let mut bar_root = Control::new_alloc();
-        bar_root.set_custom_minimum_size(Vector2::new(180.0, 4.0));
+        bar_root.set_custom_minimum_size(Vector2::new(188.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut tracker_bar_back = ColorRect::new_alloc();
         tracker_bar_back.set_color(Color::from_rgba8(40, 30, 50, 255));
-        tracker_bar_back.set_size(Vector2::new(180.0, 4.0));
+        tracker_bar_back.set_size(Vector2::new(188.0, 4.0));
         let mut tracker_bar = ColorRect::new_alloc();
         tracker_bar.set_color(Color::from_rgba8(245, 196, 90, 255));
         tracker_bar.set_size(Vector2::new(0.0, 4.0));
@@ -478,9 +481,9 @@ impl Game {
                     .filter(|a| a.away)
                     .map(|a| a.progress.fraction()),
                 mine: if s.coop.wev.active.as_ref().is_some_and(|a| a.away) {
-                    "You left: back in time to be paid in full".to_owned()
+                    "You left: what you did still counts".to_owned()
                 } else {
-                    "Waypoint, or Party (P): travel to a friend there".to_owned()
+                    format!("Waypoint, or {} to a friend", super::coop::hint_line(&[("party", "travel")]))
                 },
             }),
             (_, When::Soon(secs)) => Some(TrackerView {
@@ -564,12 +567,12 @@ impl Game {
         ));
         let _ = &w.tracker_bar_back;
         w.tracker.set_visible(true);
-        // Centred under the top edge, between the player frame and the zone / party list.
+        // Under the top edge, right of the player frame and clear of the connection / zone
+        // lines (which grow to the left from the top-right corner).
         w.tracker.set_custom_minimum_size(Vector2::new(196.0, 0.0));
         w.tracker.reset_size();
         let size = w.tracker.get_size();
-        w.tracker
-            .set_position(Vector2::new(((640.0 - size.x) / 2.0).round(), 2.0));
+        w.tracker.set_position(Vector2::new(178.0, 2.0));
         let bottom = 2.0 + size.y + 2.0;
         s.skills.toasts.set_top(bottom.max(30.0));
     }

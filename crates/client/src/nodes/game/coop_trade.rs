@@ -2,7 +2,8 @@
 //! `coop_protocol::TradeStep`). Started from the party window next to a player; the other
 //! player gets an invitation (Jump accept, Dash decline). In the window: Up/Down choose a
 //! row, Jump toggles a bag item into / out of your offer or presses Ready / Cancel,
-//! Left/Right change the coins (by 10; by 100 with Shift or the ability modifier). Ready
+//! Left/Right change the coins (by 10; by 100 with Ctrl or the ability modifier); the mouse
+//! clicks rows and the coin buttons. Ready
 //! locks your offer; when both are ready on the same offers each side moves what it gives
 //! into its saved trade journal (escrow) and says so (`Prepared`), and takes what it gets once
 //! it has heard the other side is prepared too (`logic/trade.rs`: a dropped connection or a
@@ -129,7 +130,38 @@ fn line(text: &str, color: Color) -> Gd<Label> {
     l.add_theme_font_size_override("font_size", theme::FONT);
     l.add_theme_color_override("font_color", color);
     l.set_clip_text(true);
+    // (Clipped labels measure short: without this the glyphs' bottoms were cut off.)
+    l.set_custom_minimum_size(Vector2::new(0.0, 12.0));
     l
+}
+
+/// A clickable row of the trade window: mouse picks it (keyboard / gamepad move the `>`
+/// marker themselves, so the button never takes focus).
+fn row_button(text: &str, color: Color, row: usize, gd: &Gd<Game>) -> Gd<godot::classes::Button> {
+    let mut b = godot::classes::Button::new_alloc();
+    b.set_text(text);
+    b.set_flat(true);
+    b.set_focus_mode(godot::classes::control::FocusMode::NONE);
+    b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
+    b.set_clip_text(true);
+    b.add_theme_font_size_override("font_size", theme::FONT);
+    for st in ["font_color", "font_hover_color", "font_pressed_color"] {
+        b.add_theme_color_override(st, color);
+    }
+    b.add_theme_constant_override("h_separation", 0);
+    let mut sb = godot::classes::StyleBoxEmpty::new_gd();
+    sb.set_content_margin_all(0.0);
+    for st in ["normal", "hover", "pressed", "focus"] {
+        b.add_theme_stylebox_override(st, &sb);
+    }
+    b.set_custom_minimum_size(Vector2::new(0.0, 12.0));
+    b.signals()
+        .pressed()
+        .connect_other(gd, move |g: &mut Game| g.trade_click(row, 0));
+    b.signals()
+        .mouse_entered()
+        .connect_other(gd, move |g: &mut Game| g.trade_hover(row));
+    b
 }
 
 /// An opaque dark panel (the window must read over a bright zone).
@@ -626,8 +658,10 @@ impl Game {
             ui.sel = (ui.sel + rows - 1) % rows;
             ui.dirty = true;
         }
+        // By 100 with the ability modifier (LT) or Ctrl (Shift is a Dash key: it would
+        // cancel the trade).
         let step = if Input::singleton().is_action_pressed("ability_mod")
-            || Input::singleton().is_key_pressed(godot::global::Key::SHIFT)
+            || Input::singleton().is_key_pressed(godot::global::Key::CTRL)
         {
             100
         } else {
@@ -751,6 +785,60 @@ impl Game {
         }
     }
 
+    /// Mouse: a row was clicked (`dir` -1 / +1 for the coin buttons).
+    fn trade_click(&mut self, row: usize, dir: i32) {
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        s.coop.trade.sel = row;
+        s.coop.trade.dirty = true;
+        let locked = s
+            .coop
+            .trade
+            .trade
+            .as_ref()
+            .is_some_and(|t| t.my_ready.is_some());
+        match row {
+            ROW_READY => self.trade_ready(&mut s),
+            ROW_CANCEL => self.trade_cancel(&mut s),
+            ROW_COINS if !locked && dir != 0 => {
+                let ui = &mut s.coop.trade;
+                ui.coins = if dir > 0 {
+                    (ui.coins + 10).min(self.character.coins)
+                } else {
+                    ui.coins.saturating_sub(10)
+                };
+                self.trade_push_offer(&mut s);
+            }
+            ROW_COINS => {}
+            n if !locked => {
+                let bag: Vec<usize> = self.character.bag.iter().map(|(i, _)| i).collect();
+                if let Some(slot) = bag.get(n - ROW_BAG).copied() {
+                    let ui = &mut s.coop.trade;
+                    if let Some(i) = ui.slots.iter().position(|x| *x == slot) {
+                        ui.slots.remove(i);
+                    } else if ui.slots.len() < trade::MAX_ITEMS {
+                        ui.slots.push(slot);
+                    }
+                    audio::play(crate::logic::audio::ev::UI_MOVE);
+                    self.trade_push_offer(&mut s);
+                }
+            }
+            _ => s.toast("Your offer is locked (you are ready); cancel to change it"),
+        }
+        self.session = Some(s);
+    }
+
+    /// Mouse over a row: the `>` marker follows.
+    fn trade_hover(&mut self, row: usize) {
+        if let Some(s) = &mut self.session
+            && s.coop.trade.sel != row
+        {
+            s.coop.trade.sel = row;
+            s.coop.trade.dirty = true;
+        }
+    }
+
     fn trade_draw(&mut self, s: &mut Session) {
         if let Some(mut r) = s.coop.trade.root.take() {
             r.queue_free();
@@ -772,7 +860,7 @@ impl Game {
         if t.phase == Phase::Invited {
             col.add_child(&line(&format!("{name} wants to trade"), theme::COL_ACCENT));
             col.add_child(&line(
-                "Jump: open the trade   Dash: decline",
+                &super::coop::hint_line(&[("jump", "open the trade"), ("dash", "decline")]),
                 theme::COL_DIM,
             ));
             panel.add_child(&col);
@@ -826,32 +914,63 @@ impl Game {
                 theme::COL_TEXT
             }
         };
-        col.add_child(&line(
+        let gd = self.to_gd();
+        let mut coins_row = godot::classes::HBoxContainer::new_alloc();
+        coins_row.add_theme_constant_override("separation", 4);
+        let mut cb = row_button(
             &format!(
-                "{}Coins: < {} >  (of {}; Shift: 100s)",
+                "{}Coins: {}  (of {})",
                 mark(ROW_COINS),
                 s.coop.trade.coins,
                 self.character.coins
             ),
             hl(ROW_COINS),
-        ));
+            ROW_COINS,
+            &gd,
+        );
+        cb.set_custom_minimum_size(Vector2::new(170.0, 0.0));
+        coins_row.add_child(&cb);
+        for (text, dir) in [("[-10]", -1), ("[+10]", 1)] {
+            let mut b = row_button(text, theme::COL_ACCENT, ROW_COINS, &gd);
+            b.set_custom_minimum_size(Vector2::new(34.0, 12.0));
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Game| g.trade_click(ROW_COINS, dir));
+            coins_row.add_child(&b);
+        }
+        col.add_child(&coins_row);
         let ready_text = if t.my_ready.is_some() {
             "Waiting for them..."
         } else {
             "Ready (locks your offer)"
         };
-        col.add_child(&line(
+        col.add_child(&row_button(
             &format!("{}{ready_text}", mark(ROW_READY)),
             hl(ROW_READY),
+            ROW_READY,
+            &gd,
         ));
-        col.add_child(&line(
+        col.add_child(&row_button(
             &format!("{}Cancel trade", mark(ROW_CANCEL)),
             hl(ROW_CANCEL),
+            ROW_CANCEL,
+            &gd,
         ));
-        col.add_child(&line(
-            "Your bag (Jump: add / remove)   Dash: cancel",
+        let mut hint = line(
+            &super::coop::hint_line(&[
+                ("updown", "choose"),
+                ("jump", "add / remove / press"),
+                ("leftright", "coins"),
+                ("dash", "cancel"),
+            ]),
             theme::COL_DIM,
-        ));
+        );
+        hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        hint.set_clip_text(false);
+        hint.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        hint.set_custom_minimum_size(Vector2::new(w - 12.0, 0.0));
+        col.add_child(&hint);
+        col.add_child(&line("Your bag (click or select to offer)", theme::COL_DIM));
         let bag: Vec<(usize, Item)> = self
             .character
             .bag
@@ -865,7 +984,7 @@ impl Game {
         for (n, (slot, it)) in bag.iter().enumerate().skip(first).take(BAG_VISIBLE) {
             let row = ROW_BAG + n;
             let on = s.coop.trade.slots.contains(slot);
-            col.add_child(&line(
+            col.add_child(&row_button(
                 &format!(
                     "{}[{}] {}",
                     mark(row),
@@ -873,6 +992,8 @@ impl Game {
                     item_line(it)
                 ),
                 hl(row),
+                row,
+                &gd,
             ));
         }
         panel.add_child(&col);

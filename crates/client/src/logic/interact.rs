@@ -13,6 +13,9 @@
 //! 3. The nearest wins, measured horizontally, with a [`BEHIND_PENALTY`] for targets behind the
 //!    player (so the one you face wins when two are about equally close).
 //! 4. Ties (within 0.5 px): by [`Source`] order (NPC, station, prop, node), then by index.
+//!
+//! Other players (Up: trade) are candidates too, but only win when nothing else is in reach,
+//! so a friend standing at the merchant never takes the merchant's Up press.
 
 use super::math::V2;
 
@@ -28,6 +31,8 @@ pub enum Source {
     Station,
     Prop,
     Node,
+    /// Another player (trade).
+    Player,
 }
 
 /// What the player is in reach of: `index` is the owning system's own index.
@@ -93,9 +98,12 @@ pub fn pick(feet: V2, facing: f32, cands: &[Candidate]) -> Option<Target> {
         let behind = dx * facing.signum() < -AHEAD_SLACK;
         dx.abs() + if behind { BEHIND_PENALTY } else { 0.0 }
     };
+    let others = cands
+        .iter()
+        .any(|c| c.source != Source::Player && c.in_reach(feet));
     cands
         .iter()
-        .filter(|c| c.in_reach(feet))
+        .filter(|c| c.in_reach(feet) && !(others && c.source == Source::Player))
         .min_by(|a, b| {
             (!a.usable)
                 .cmp(&!b.usable)
@@ -234,5 +242,27 @@ mod tests {
         assert!(!v.pressed_on(Source::Npc, 1));
         assert!(!v.pressed_on(Source::Prop, 2));
         assert_eq!(v.of(Source::Station), None);
+    }
+
+    #[test]
+    fn players_only_win_when_nothing_else_is_in_reach() {
+        let me = V2::new(100.0, 100.0);
+        let npc = Candidate::new(Source::Npc, 0, V2::new(130.0, 100.0), 40.0);
+        let friend = Candidate::new(Source::Player, 0, V2::new(104.0, 100.0), 40.0);
+        // The friend is closer, but the NPC (in reach) keeps the Up press.
+        assert_eq!(
+            pick(me, 1.0, &[friend, npc]).map(|t| t.source),
+            Some(Source::Npc)
+        );
+        assert_eq!(
+            pick(me, 1.0, &[friend]).map(|t| t.source),
+            Some(Source::Player)
+        );
+        // An NPC out of reach doesn't block the trade.
+        let far = Candidate::new(Source::Npc, 0, V2::new(300.0, 100.0), 40.0);
+        assert_eq!(
+            pick(me, 1.0, &[far, friend]).map(|t| t.source),
+            Some(Source::Player)
+        );
     }
 }

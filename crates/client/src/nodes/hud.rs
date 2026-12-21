@@ -369,6 +369,8 @@ impl Hud {
         let mut tr = VBoxContainer::new_alloc();
         tr.set_position(Vector2::new(640.0 - 4.0 - 200.0, 4.0));
         tr.set_size(Vector2::new(200.0, 22.0));
+        // A long world or zone name grows to the left, never off the right edge.
+        tr.set_h_grow_direction(godot::classes::control::GrowDirection::BEGIN);
         tr.add_theme_constant_override("separation", 1);
         tr.set_mouse_filter(MouseFilter::IGNORE);
         let mut net_row = HBoxContainer::new_alloc();
@@ -558,7 +560,8 @@ impl Hud {
             } => (
                 if *host { "host" } else { "online" },
                 format!(
-                    "{world}  {players} player{}",
+                    "{}  {players} player{}",
+                    short_world(world),
                     if *players == 1 { "" } else { "s" }
                 ),
                 theme::COL_GOOD,
@@ -671,5 +674,16 @@ impl Hud {
 
     pub fn free(&mut self) {
         self.root.queue_free();
+    }
+}
+
+/// A world code short enough for the top-right line (codes may be 32 characters long).
+fn short_world(world: &str) -> String {
+    const MAX: usize = 12;
+    if world.chars().count() <= MAX {
+        world.to_owned()
+    } else {
+        let head: String = world.chars().take(MAX - 1).collect();
+        format!("{head}~")
     }
 }
