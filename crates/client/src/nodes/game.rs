@@ -188,6 +188,8 @@ pub struct Game {
     reconnect: Option<(String, String)>,
     /// Soak test driver (`--monkey`, see `game/monkey.rs`).
     monkey: Option<monkey::MonkeyRun>,
+    /// Physics frame on which a screen closed on a key press (other screens ignore that press).
+    keys_used_frame: u64,
     /// Why the last server refused us (shown on the connect screen once the session ended).
     net_refusal: Option<String>,
     /// The human-like player bot (`--pilot`, see `game/pilot.rs`).
@@ -1050,6 +1052,19 @@ impl Game {
         self.quests_session_started(&mut s);
         self.zone_session_started(&mut s);
         let mode = if s.net.is_some() { "online" } else { "solo" };
+        {
+            // The comfort options in effect (input-script checks that they survive a restart).
+            use super::prefs as p;
+            godot_print!(
+                "[prefs] in effect: flashes={:.2} tracker={:?} hints={} colorblind={} (bad #{}) revive_toggle={}",
+                p::flash_scale(),
+                p::tracker_mode(),
+                p::hints_on(),
+                p::colorblind(),
+                super::theme::bad().to_html_without_alpha(),
+                p::revive_toggle()
+            );
+        }
         s.toast(format!(
             "Session started ({mode}) as {}",
             self.character.name

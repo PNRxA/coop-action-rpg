@@ -332,6 +332,8 @@ impl Game {
         let Some(mut d) = self.dress.take() else {
             return;
         };
+        // The Esc that closed it must not also open the pause menu this frame.
+        self.keys_used_frame = godot::classes::Engine::singleton().get_physics_frames();
         d.root.queue_free();
         if keep {
             let kept = self.dressing_commit(&d.draft);

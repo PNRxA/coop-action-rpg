@@ -360,6 +360,11 @@ impl Game {
 
     /// Menu hotkeys, run every physics frame before the session tick (also while paused).
     pub(super) fn menu_hotkeys(&mut self) {
+        // A screen that closed on this frame's key already used it (the dressing room's Esc
+        // used to open the pause menu too).
+        if self.keys_used_frame == godot::classes::Engine::singleton().get_physics_frames() {
+            return;
+        }
         if let Some(tab) = self.session.as_mut().and_then(|s| s.quests.open_tab.take()) {
             self.open_menu(tab);
             return;
