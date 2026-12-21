@@ -1,0 +1,166 @@
+# Development
+
+## Prerequisites
+
+- Rust stable, 1.94 or newer (`rust-version` in `Cargo.toml`); `rustup` picks up
+  `rust-toolchain.toml`.
+- Godot 4.7.x, standard build (not .NET). The extension is built against the 4.7 API (`godot`
+  crate 0.5 via [gdext](https://github.com/godot-rust/gdext)) and declares
+  `compatibility_minimum = 4.7`.
+- Optional: [`just`](https://github.com/casey/just). Set `GODOT` to your Godot binary if it is
+  not on `PATH` as `godot`, and `COOP_PORT` to change the server port `just server` uses.
+
+## Build and run
+
+```sh
+# 1. Build the extension (Godot loads target/debug/libcoop_client.{so,dll,dylib})
+cargo build -p coop-client                 # just client
+
+# 2. First time only: let Godot import the project
+godot --headless --path godot --import     # just import
+
+# 3a. Play: title screen -> character select -> Solo, or Host / Join a world by code
+godot --path godot                         # just play
+
+# 3b. Run a relay server (defaults 0.0.0.0:7777; env COOP_BIND / COOP_PORT also work)
+cargo run -p coop-server -- --port 7777    # just server
+```
+
+`just editor` opens the project in the Godot editor; `just solo` goes straight into a solo
+session. Release extension: `cargo build -p coop-client --release` (`just client-release`);
+`godot/coop_client.gdextension` maps release export templates to `target/release`.
+
+Server flags, Docker and TLS: [HOSTING.md](HOSTING.md).
+
+## Launch flags
+
+Game options go after `--`: `godot --path godot -- --solo`, or `just play --solo`.
+Flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip the
+menus.
+
+### Sessions
+
+| Flag | Effect |
+| --- | --- |
+| `--solo` | Straight into a solo session. |
+| `--connect=ws://host:7777 --world=friends --name=Ada` | Join a world directly. |
+| `--customise` | Open the character creator. |
+| `--profile=alt` | Separate saves and settings (`characters_alt/`, `settings_alt.json`). |
+| `--zone=glimmer_hall` | Start in a given zone. |
+
+### Bots and self-tests
+
+| Flag | Effect |
+| --- | --- |
+| `--bot` | Scripted input, for headless tests. |
+| `--bot --fight` | Bot seeks and fights enemies, revives allies. |
+| `--bot --route=2,1` | Bot walks to exit 2, then exit 1. `--route=` stays put. |
+| `--bot --route= --exit-tour` | Walk through every exit of every zone. |
+| `--waypoint-tour=hub,cinder_gate` | Light and fast-travel between waypoints. |
+| `--travel-to-ally` | After its route, bot uses the shrine menu to travel to an ally in another zone. |
+| `--enter-zone-after=40:rootwound` | Bot changes to a zone after N seconds. |
+| `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once). |
+| `--pull-levers-after=5` | Pull every lever in the zone after N seconds (once). |
+| `--kit-bot` | Bot casts its bar, Hearthmend and charged heavies. |
+| `--skill-bot` | Bot buys skill-tree nodes. |
+| `--rpg-selftest` | Scripted RPG-layer end-to-end check. |
+| `--econ-selftest --zone=hub` | Economy end-to-end check. |
+| `--frontend-test --profile=t` | Scripted menu flow test. |
+| `--social-test` | Emote, chat and inspect test (with `--connect=`, `--bot`). |
+
+### Test hooks
+
+| Flag | Effect |
+| --- | --- |
+| `--hit-mul=6` | Multiply your damage. |
+| `--invulnerable` | Take no damage. |
+| `--max-hp=6` | Cap max HP. |
+| `--down-after=14` | Drop to 0 HP once, N seconds in (co-op). |
+| `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
+| `--enemies=stonehorn` | Every spawner spawns that kind. |
+| `--all-elite` | Every enemy is an elite. |
+| `--respawn=12` | Regular enemies respawn after N seconds. |
+| `--rest-after=30` | Rest (revive the world's enemies) after N seconds. |
+| `--learn-all` | Every ability and both movement unlocks. |
+| `--bar=cinder_bolt,rootquake,spore_veil` | Set the ability bar. |
+| `--relics=venom_gland` | Wear these relics. |
+| `--kindle-full` | The kindle meter never empties. |
+| `--skill-xp=stride:470` | Grant skill XP at session start (`id:xp,id:xp`). |
+| `--skill-auto` | Spend every tree's points in default order at session start. |
+
+### Screenshots (need a display, e.g. under `xvfb-run`)
+
+| Flag | Effect |
+| --- | --- |
+| `--shots=/tmp/shots` | PNGs from the self-tests or the fight bot. |
+| `--shot-every=1` | Seconds between fight-bot screenshots (default 0.45). |
+| `--world-shots=/tmp/w` | PNG of every zone and the world map, then quit (`just world-shots DIR`). |
+| `--world-shots-detail` | Also capture 1:1 tiles of every zone. |
+| `--menu-shot=/tmp/m` | PNG of the Kit tab (use with `--learn-all`). |
+| `--skills-shot=/tmp/s` | PNGs of the skills list, trees, level-up toast and HUD. |
+
+Example ability bot, as the smoke test runs it:
+
+```sh
+godot --path godot -- --solo --bot --fight --kit-bot --learn-all --kindle-full \
+  --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound
+```
+
+## Tests
+
+```sh
+just check     # cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings;
+               # cargo test --workspace (includes a real server + WebSocket clients test)
+just levels    # cargo run -p coop-client --bin validate-levels: zone files + exit graph
+just smoke     # GODOT=/path/to/godot ./scripts/smoke.sh
+```
+
+`scripts/smoke.sh` runs headless Godot clients against a real server: solo fight, character
+creator, menu flow, RPG and economy self-tests, abilities, skills, save migration, zone travel,
+co-op, emotes / chat / inspect, shared combat, zone change mid-fight, authority migration,
+shared gates, every enemy kind, elites, both bosses solo and co-op, every exit, waypoints and
+zone memory. Logs go to a temporary directory whose path is printed on failure.
+
+`cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1-44),
+time to kill with typical skill trees (ordinary, elite, boss), the skill progression pace and
+the idle caps, and fails if a number leaves the bounds in the `sim` block of
+`crates/client/data/balance.json` ([SKILLS.md](SKILLS.md#balance)).
+
+## CI and downloadable builds
+
+- `.github/workflows/ci.yml` (pushes to `main` and pull requests): fmt, clippy, tests and build
+  on Linux, plus the Godot smoke test.
+- `.github/workflows/build.yml` (every push to `main`, manual runs and `v*` tags): builds the
+  release extension and `coop-server` natively on Linux, Windows and macOS (a universal macOS
+  library), exports every platform from Linux, smoke-tests the exported Linux build, and
+  uploads `coop-action-rpg-<platform>.zip` and `coop-server-<platform>.zip` as artifacts. For
+  `v*` tags it attaches them to a GitHub Release. Platforms: `linux-x86_64`, `windows-x86_64`,
+  `macos-universal`. Nothing is signed.
+
+## Packaging locally
+
+`godot/export_presets.cfg` has Linux, Windows and macOS (universal) presets. With Godot 4.7.2
+export templates installed (editor: *Editor -> Manage Export Templates*):
+
+```sh
+just package linux-x86_64
+# or by hand:
+cargo build --release -p coop-client -p coop-server
+GODOT=/path/to/godot scripts/export.sh linux-x86_64   # -> dist/coop-action-rpg-linux-x86_64.zip
+```
+
+Exporting copies the extension library for the target platform from `target/release`, so build
+that platform's library first (Windows: `coop_client.dll`; macOS: a universal
+`libcoop_client.dylib` made with `lipo`). Data files read at runtime (`*.json`,
+`levels/*.zone`) are in the presets' include filter. Logs go to `dist/logs/`. The text file
+shipped next to the game is `scripts/dist-readme.txt`.
+
+The relay server Docker image: `just docker`, or `docker compose up -d` ([HOSTING.md](HOSTING.md)).
+
+## Art and audio
+
+- `tools/artgen/`: procedural pixel art for every sprite, tile and UI element, plus the app
+  icon ([its README](../tools/artgen/README.md)).
+- `tools/audiogen/`: regenerates sound effects and music from prompts
+  ([its README](../tools/audiogen/README.md)).
+- The asset specification is [ASSETS.md](ASSETS.md).

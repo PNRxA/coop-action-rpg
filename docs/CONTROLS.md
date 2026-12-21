@@ -1,0 +1,45 @@
+# Controls
+
+Default bindings. Every binding can be changed in **Settings -> Controls**.
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Move | A/D or ←/→ | Left stick / D-pad |
+| Aim slash up / down | W/S or ↑/↓ | Left stick / D-pad |
+| Jump (hold for higher) | Space or Z | A / Cross |
+| Slash | J or X | X / Square |
+| Charged class special | hold Slash, release | hold X, release |
+| Dash | K, C or Shift | RB / RT |
+| Drink a tonic (quick-use, 4 s cooldown) | Q | Y / Triangle |
+| Abilities on the bar (slots 1-3) | 1 / 2 / 3 | hold LT + X / Y / B |
+| Hearthmend (channelled self-heal, costs kindle) | R | hold LT + A |
+| Interact: open chest, read sign, rest at shrine / waypoint, pull lever, talk | stand at it, Up | Up |
+| Revive a downed teammate (co-op) | hold E next to them | B / Circle |
+| Ping ("look here"; "help" while downed) | G | LB / L1 |
+| Inventory | Tab or I | Back / Select |
+| World map | M | Right stick press |
+| Pause / system menu | Esc | Start |
+| Emote wheel (aim + confirm, or 1-0) | T | Left stick press |
+| Chat (Enter sends, Esc cancels) | Enter | - |
+| Inspect the nearest player | V | - |
+| Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
+
+## Rebinding
+
+- Keyboard has three slots per action, gamepad two.
+- Binding an input that another action already uses swaps the two.
+- Backspace clears a slot; reset one action or all of them.
+- Esc is reserved for the pause menu.
+- Button prompts show keys or gamepad buttons for the device used last, or a fixed style chosen
+  in **Settings -> Gameplay**.
+- While the chat line or the emote wheel is open, no gameplay input is read.
+
+Implementation: `crates/client/src/logic/bindings.rs` (the action table; defaults mirror
+`godot/project.godot`) and `nodes/prefs.rs` ([ARCHITECTURE.md](ARCHITECTURE.md#front-end-settings-hud-client)).
+
+## Combat notes
+
+- Down-slash only works in the air; landing it on an enemy or a projectile bounces you up (pogo).
+- Slashing an enemy projectile strikes it down; catching it right at the start of a swing
+  deflects it back at the enemies.
+- Dashing gives brief invulnerability; attacks are buffered.
