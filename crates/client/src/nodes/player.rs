@@ -62,6 +62,8 @@ pub struct PlayerAvatar {
     /// Emote / profession pose shown while standing still (`AnimState::Sit`, `Mine`...);
     /// cleared as soon as the player does anything else.
     pub pose: Option<AnimState>,
+    /// Seconds left of a timed pose (infinite for poses that last until the player moves).
+    pub pose_t: f32,
     /// Cosmetic companion (`Appearance::style`).
     companion: Option<Gd<super::companion::Companion>>,
 }
@@ -127,6 +129,12 @@ impl PlayerAvatar {
     /// White hit flash for `secs`.
     pub fn flash(&mut self, secs: f32) {
         self.flash_t = self.flash_t.max(secs);
+    }
+
+    /// Strikes a pose (emotes, professions) until the player moves or `secs` pass.
+    pub fn set_pose(&mut self, pose: Option<AnimState>, secs: Option<f32>) {
+        self.pose = pose;
+        self.pose_t = secs.unwrap_or(f32::INFINITY);
     }
 
     /// The companion's light (glowing species), for the lighting pass.
@@ -355,6 +363,12 @@ impl PlayerAvatar {
         } else {
             self.controller.anim(self.contacts, vel_after)
         };
+        if self.pose.is_some() {
+            self.pose_t -= dt;
+            if self.pose_t <= 0.0 {
+                self.pose = None;
+            }
+        }
         match (anim, self.pose) {
             (AnimState::Idle, Some(p)) => anim = p,
             (_, Some(_)) => self.pose = None,

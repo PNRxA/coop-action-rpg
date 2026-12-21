@@ -411,6 +411,14 @@ impl Game {
         s.social.last_emote = Some(id);
         Self::show_emote(s, Owner::Me, id);
         s.send(ClientMsg::Event(GameEvent::Emote { id }));
+        // The body acts it out (others see the pose through our replicated animation).
+        if let Some((pose, secs)) = crate::logic::social::emote_pose(id) {
+            s.player.bind_mut().set_pose(Some(pose), secs);
+        }
+        if id == crate::logic::social::EMOTE_PHOTO {
+            self.photo_call(s);
+        }
+        self.cosmetic_emote_hook(s, id);
     }
 
     /// Sends a chat line (world-wide) and shows it over our head.

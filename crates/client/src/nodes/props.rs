@@ -229,6 +229,7 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
         ObjKind::Station(Station::Forge) => ("forge", "idle"),
         ObjKind::Station(Station::Stash) => ("stash_chest", "closed"),
         ObjKind::Station(Station::Board) => ("notice_board", "idle"),
+        ObjKind::Station(Station::Mirror) => ("dressing_mirror", "idle"),
         ObjKind::Waypoint => ("waypoint", "dormant"),
         ObjKind::Vent { .. } => ("steam_vent", "idle"),
         ObjKind::Crumble => ("crumble_ledge", "solid"),
@@ -976,6 +977,7 @@ impl ZoneProps {
                             Station::Forge => "Up: use the forge",
                             Station::Stash => "Up: open your stash",
                             Station::Board => "Up: read the bounty board",
+                            Station::Mirror => "Up: dress up at the mirror",
                         });
                         if interact {
                             ev.push(PropEvent::StationUse {

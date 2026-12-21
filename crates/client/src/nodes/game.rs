@@ -13,6 +13,7 @@ mod kit_menu;
 mod settings;
 
 mod characters;
+mod cosmetics_play;
 mod dressing;
 mod econ;
 mod econ_selftest;
@@ -165,6 +166,8 @@ pub struct Game {
     reconnect: Option<(String, String)>,
     /// The dressing room (see `game/dressing.rs`).
     dress: Option<dressing::Dressing>,
+    /// Group photo, cosmetic unlocks in play (see `game/cosmetics_play.rs`).
+    cos: cosmetics_play::CosPlay,
 }
 
 #[godot_api]
@@ -1130,8 +1133,14 @@ impl Game {
                     }
                 }
             }
-            ServerMsg::AppearanceChanged { id, appearance } => {
-                godot_print!("[net] appearance changed: {}", s.remote_name(id));
+            ServerMsg::AppearanceChanged { id, mut appearance } => {
+                appearance.sanitize();
+                godot_print!(
+                    "[net] appearance changed: {} code={} companion={}",
+                    s.remote_name(id),
+                    crate::logic::outfit::encode(&appearance),
+                    appearance.style.companion
+                );
                 if let Some(r) = s.remotes.get_mut(&id) {
                     r.bind_mut().set_appearance(&appearance);
                 }
@@ -1203,6 +1212,9 @@ impl Game {
                 ..
             } => self.skills_on_remote_level_up(s, from, skill, level, combat),
             GameEvent::Talking { active } => self.quests_on_remote_talking(s, from, active),
+            GameEvent::GroupPhoto { pos, radius, secs } => {
+                self.photo_on_event(s, from, pos, radius, secs)
+            }
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }
             | GameEvent::CampFeast { .. }) => self.prof_on_event(s, from, ev),

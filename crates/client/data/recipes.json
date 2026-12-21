@@ -103,5 +103,13 @@
   {"id": "dye_sporebloom", "cat": "Dyes", "level": 10, "coins": 20, "in": [[1109, 1], [953, 2]], "out": {"dye": "sporebloom"}, "skill": "stillwork", "stations": ["still"]},
   {"id": "dye_deepwater", "cat": "Dyes", "level": 20, "coins": 30, "in": [[1023, 2], [966, 1]], "out": {"dye": "deepwater"}, "skill": "stillwork", "stations": ["still"]},
   {"id": "dye_quartzlight", "cat": "Dyes", "level": 26, "coins": 40, "in": [[1001, 2], [952, 2]], "out": {"dye": "quartzlight"}, "skill": "stillwork", "stations": ["still"]},
-  {"id": "dye_slagglow", "cat": "Dyes", "level": 30, "coins": 50, "in": [[1110, 1], [965, 1]], "out": {"dye": "slagglow"}, "skill": "stillwork", "stations": ["still"]}
+  {"id": "dye_slagglow", "cat": "Dyes", "level": 30, "coins": 50, "in": [[1110, 1], [965, 1]], "out": {"dye": "slagglow"}, "skill": "stillwork", "stations": ["still"]},
+  {"id": "tailor_cinder_helm", "cat": "Tailoring", "level": 15, "coins": 50, "in": [[956, 3], [970, 1]], "out": {"cosmetic": "item/headgear_21"}, "skill": "anvilwork", "stations": ["forge"]},
+  {"id": "tailor_cinder_coat", "cat": "Tailoring", "level": 20, "coins": 60, "in": [[956, 4], [954, 4], [970, 1]], "out": {"cosmetic": "item/top_21"}, "skill": "anvilwork", "stations": ["forge"]},
+  {"id": "tailor_cinder_trousers", "cat": "Tailoring", "level": 18, "coins": 56, "in": [[956, 3], [954, 3]], "out": {"cosmetic": "item/bottom_17"}, "skill": "anvilwork", "stations": ["forge"]},
+  {"id": "tailor_chimney_pack", "cat": "Tailoring", "level": 25, "coins": 70, "in": [[956, 5], [970, 2]], "out": {"cosmetic": "item/cape_14"}, "skill": "anvilwork", "stations": ["forge"]},
+  {"id": "tailor_wanderer_robe", "cat": "Tailoring", "level": 12, "coins": 44, "in": [[954, 6], [953, 4]], "out": {"cosmetic": "item/top_33"}, "skill": "stillwork", "stations": ["still"]},
+  {"id": "tailor_moth_hat", "cat": "Tailoring", "level": 10, "coins": 40, "in": [[954, 3], [957, 2]], "out": {"cosmetic": "item/headgear_33"}, "skill": "stillwork", "stations": ["still"]},
+  {"id": "tailor_soot_smudges", "cat": "Tailoring", "level": 1, "coins": 22, "in": [[955, 2]], "out": {"cosmetic": "item/face_acc_15"}, "skill": "stillwork", "stations": ["still"]},
+  {"id": "tailor_pattern_checks", "cat": "Tailoring", "level": 8, "coins": 36, "in": [[954, 4]], "out": {"cosmetic": "pattern/checks"}, "skill": "hearthcraft", "stations": ["kitchen"]}
 ]

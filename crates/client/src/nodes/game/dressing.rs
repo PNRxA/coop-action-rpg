@@ -133,6 +133,15 @@ pub(super) enum DFocus {
     CodeTry,
     CodeWear,
     Wish(usize),
+    Buy,
+}
+
+/// Cosmetics Pell offers per day.
+pub(super) const SHOP_STOCK: usize = 6;
+
+/// Seed of today's cosmetics stock (the shared day: the party sees the same stock).
+pub(super) fn shop_seed() -> u64 {
+    u64::from(super::econ::now_day()).wrapping_mul(0x2545_F491_4F6C_DD1D)
 }
 
 /// Rows the preview cycles through.
@@ -816,6 +825,28 @@ impl Game {
         info.set_text(&Self::dressing_info(d, acct));
         right.add_child(&info);
         d.info = Some(info);
+        // Pell's rotating cosmetics stock: buy the picked piece here.
+        if let Some((s, v)) = d.picked
+            && let Some(it) = catalog().item(s, v)
+            && it.source.kind == SourceKind::Shop
+            && !item_unlocked(acct, Some(&d.draft), it)
+        {
+            let stock = crate::logic::cosmetic_catalog::shop_stock(shop_seed(), SHOP_STOCK);
+            if stock.iter().any(|x| x.id == it.id) {
+                let price = it.source.price.unwrap_or(0);
+                let mut b = button(&format!("Buy for {price} coins"));
+                b.set_disabled(self.character.coins < price);
+                b.signals()
+                    .pressed()
+                    .connect_other(&gd, |g: &mut Self| g.dressing_press(DFocus::Buy));
+                right.add_child(&b);
+                d.widgets.insert(DFocus::Buy, b.upcast());
+            } else {
+                let mut l = small("Not in Pell's stock today.");
+                l.add_theme_color_override("font_color", theme::COL_DIM);
+                right.add_child(&l);
+            }
+        }
         let fav = button("Favourite");
         fav.signals()
             .pressed()
@@ -1354,6 +1385,31 @@ impl Game {
                     d.draft.set_look(s, None);
                 } else {
                     d.draft.set_look(s, Some(Look::Hidden));
+                }
+            }
+            DFocus::Buy => {
+                let Some(it) = d.picked.and_then(|(s, v)| catalog().item(s, v)) else {
+                    return;
+                };
+                let price = it.source.price.unwrap_or(0);
+                let key = crate::logic::cosmetic_catalog::key_item(&it.id);
+                if self.character.coins >= price {
+                    self.character.coins -= price;
+                    crate::logic::cosmetic_catalog::grant_key(self.account(), &key);
+                    let mut c = std::mem::take(&mut self.character);
+                    self.account().sync_character(&mut c);
+                    self.character = c;
+                    let (slot, v) = (it.slot.unwrap_or(Slot::Top), it.variant);
+                    if let Some(d) = &mut self.dress {
+                        d.draft.coins = self.character.coins;
+                        d.draft.owned_looks.insert((slot, v));
+                        d.message = format!("Bought {} for {price} coins.", it.name);
+                    }
+                    self.econ_mark_dirty();
+                    self.econ_save();
+                    self.save_character();
+                    godot_print!("[wardrobe] bought {} for {price}", it.id);
+                    crate::nodes::audio::play(crate::logic::audio::ev::RARE_ITEM);
                 }
             }
             DFocus::Fav => {

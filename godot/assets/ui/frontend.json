@@ -232,7 +232,11 @@
       "alert",
       "sad",
       "angry",
-      "sleepy"
+      "sleepy",
+      "sit",
+      "lean",
+      "dance",
+      "photo"
     ],
     "note": "index = emote id (crates/client/src/logic/social.rs EMOTES)"
   }

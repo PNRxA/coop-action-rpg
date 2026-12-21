@@ -158,6 +158,7 @@ impl Game {
         self.prof_kill_drops(s, &mut drops, elite || boss);
         self.spawn_drops(s, pos, drops, POP_DELAY);
         self.econ_kill(ctx.kind);
+        self.cosmetic_kill_drop(s);
     }
 
     /// Drops an item from the bag into the world in front of the player.
@@ -393,6 +394,7 @@ impl Game {
         }
 
         self.econ_tick(s, dt);
+        self.photo_tick(s, dt);
         let data = self.hud_data(s, prompt);
         s.rpg.hud.update(&data, dt);
     }

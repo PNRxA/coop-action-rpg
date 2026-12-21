@@ -116,7 +116,7 @@
     "kind": "shop",
     "price": 260
    },
-   "hint": "Merchant's cosmetics stock (260 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 260 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 8
   },
   {
@@ -129,7 +129,7 @@
     "kind": "shop",
     "price": 200
    },
-   "hint": "Merchant's cosmetics stock (200 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 200 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 9,
    "set": "wanderer",
    "dyes": [
@@ -354,7 +354,7 @@
     "kind": "shop",
     "price": 380
    },
-   "hint": "Merchant's cosmetics stock (380 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 380 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 21
   },
   {
@@ -610,7 +610,7 @@
     "kind": "shop",
     "price": 200
    },
-   "hint": "Merchant's cosmetics stock (200 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 200 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 42
   },
   {
@@ -623,7 +623,7 @@
     "kind": "shop",
     "price": 200
    },
-   "hint": "Merchant's cosmetics stock (200 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 200 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 43
   },
   {
@@ -636,7 +636,7 @@
     "kind": "shop",
     "price": 240
    },
-   "hint": "Merchant's cosmetics stock (240 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 240 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 44
   },
   {
@@ -1057,7 +1057,7 @@
     "kind": "shop",
     "price": 260
    },
-   "hint": "Merchant's cosmetics stock (260 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 260 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 71
   },
   {
@@ -1070,7 +1070,7 @@
     "kind": "shop",
     "price": 300
    },
-   "hint": "Merchant's cosmetics stock (300 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 300 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 72
   },
   {
@@ -1095,7 +1095,7 @@
     "kind": "shop",
     "price": 220
    },
-   "hint": "Merchant's cosmetics stock (220 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 220 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 74
   },
   {
@@ -1108,7 +1108,7 @@
     "kind": "shop",
     "price": 240
    },
-   "hint": "Merchant's cosmetics stock (240 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 240 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 75
   },
   {
@@ -1121,7 +1121,7 @@
     "kind": "shop",
     "price": 320
    },
-   "hint": "Merchant's cosmetics stock (320 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 320 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 76
   },
   {
@@ -1588,7 +1588,7 @@
     "kind": "shop",
     "price": 180
    },
-   "hint": "Merchant's cosmetics stock (180 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 180 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 102
   },
   {
@@ -2453,7 +2453,7 @@
     "kind": "shop",
     "price": 180
    },
-   "hint": "Merchant's cosmetics stock (180 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 180 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 167
   },
   {
@@ -2486,7 +2486,7 @@
     "kind": "shop",
     "price": 140
    },
-   "hint": "Merchant's cosmetics stock (140 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 140 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 169
   },
   {
@@ -2499,7 +2499,7 @@
     "kind": "shop",
     "price": 220
    },
-   "hint": "Merchant's cosmetics stock (220 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 220 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 170
   },
   {
@@ -2586,7 +2586,7 @@
     "kind": "shop",
     "price": 260
    },
-   "hint": "Merchant's cosmetics stock (260 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 260 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 176
   },
   {
@@ -2680,7 +2680,7 @@
     "kind": "shop",
     "price": 600
    },
-   "hint": "Merchant's cosmetics stock (600 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 600 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 181
   },
   {
@@ -3239,7 +3239,7 @@
     "kind": "shop",
     "price": 160
    },
-   "hint": "Merchant's cosmetics stock (160 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 160 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 227
   },
   {
@@ -3264,7 +3264,7 @@
     "kind": "shop",
     "price": 150
    },
-   "hint": "Merchant's cosmetics stock (150 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 150 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 229
   },
   {
@@ -3550,7 +3550,7 @@
     "kind": "shop",
     "price": 200
    },
-   "hint": "Merchant's cosmetics stock (200 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 200 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 245,
    "set": "stillworker",
    "dyes": [
@@ -3727,7 +3727,7 @@
     "kind": "shop",
     "price": 420
    },
-   "hint": "Merchant's cosmetics stock (420 coins, rotates daily)",
+   "hint": "Pell's cosmetics, 420 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 255
   },
   {

@@ -882,6 +882,7 @@ impl Game {
             def.skill,
             if rich { " rich" } else { "" }
         );
+        Self::cosmetic_gather_pose(s, &def.skill, true);
         s.send(ClientMsg::Event(GameEvent::Gathering {
             node: id,
             skill: skill_num(&def.skill),
@@ -1017,6 +1018,7 @@ impl Game {
         if let Some(r) = reason {
             s.rpg.hud.push(r, theme::COL_DIM);
         }
+        Self::cosmetic_gather_pose(s, &skill, false);
         s.send(ClientMsg::Event(GameEvent::Gathering {
             node: node.to_owned(),
             skill: skill_num(&skill),
@@ -1597,6 +1599,7 @@ impl Game {
             "campfire" => super::station::Screen::Camp,
             _ => super::station::Screen::Kitchen,
         };
+        Self::cosmetic_craft_pose(s);
         self.open_station(s, screen);
     }
 

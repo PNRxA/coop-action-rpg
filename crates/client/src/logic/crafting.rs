@@ -31,6 +31,9 @@ pub struct RecipeOut {
     /// An account-wide dye unlock.
     #[serde(default)]
     pub dye: Option<String>,
+    /// An account-wide cosmetic unlock key (`cosmetic_catalog`, e.g. `item/top_21`): tailoring.
+    #[serde(default)]
+    pub cosmetic: Option<String>,
     /// A camp-fire feast (`professions.json` consumable): eaten at once by everyone nearby.
     #[serde(default)]
     pub feast: Option<DefId>,
@@ -100,6 +103,8 @@ pub fn recipe(id: &str) -> Option<&'static Recipe> {
 pub enum Crafted {
     Item(Item),
     Dye(String),
+    /// A cosmetic unlock key (tailoring recipes).
+    Cosmetic(String),
     /// A camp-fire feast (consumable id) to share with everyone nearby.
     Feast(DefId),
 }
@@ -145,6 +150,9 @@ impl std::fmt::Display for ForgeError {
 impl Recipe {
     /// Display name (from the output).
     pub fn name(&self) -> String {
+        if let Some(k) = &self.out.cosmetic {
+            return crate::logic::cosmetic_catalog::key_name(k).unwrap_or_else(|| k.clone());
+        }
         if let Some(d) = &self.out.dye {
             return format!("{} dye", cosmetics::dye(d).map_or(d.as_str(), |d| d.name));
         }
@@ -170,6 +178,9 @@ impl Recipe {
 
     /// The item this recipe makes for a crafter of `level` (gear rarity/affixes from `rng`).
     fn make(&self, level: u16, rng: &mut Rng) -> Option<Crafted> {
+        if let Some(k) = &self.out.cosmetic {
+            return Some(Crafted::Cosmetic(k.clone()));
+        }
         if let Some(d) = &self.out.dye {
             return Some(Crafted::Dye(d.clone()));
         }
@@ -295,6 +306,11 @@ pub fn can_craft(c: &Character, acct: &Account, r: &Recipe) -> Result<(), ForgeE
     {
         return Err(ForgeError::AlreadyOwned);
     }
+    if let Some(k) = &r.out.cosmetic
+        && acct.cosmetics.contains(k)
+    {
+        return Err(ForgeError::AlreadyOwned);
+    }
     let cost = craft_cost(c, r);
     if !c.can_afford(cost.coins, &cost.items) {
         return Err(ForgeError::Missing(cost));
@@ -363,6 +379,9 @@ pub fn craft_ex(
         }
         Crafted::Dye(d) => {
             acct.dyes.insert(d.clone());
+        }
+        Crafted::Cosmetic(k) => {
+            acct.cosmetics.insert(k.clone());
         }
         Crafted::Feast(_) => {}
     }
@@ -461,6 +480,7 @@ mod tests {
                 r.out.gear.is_some(),
                 r.out.dye.is_some(),
                 r.out.feast.is_some(),
+                r.out.cosmetic.is_some(),
             ];
             assert_eq!(
                 outs.iter().filter(|x| **x).count(),

@@ -365,7 +365,7 @@ def hint(s):
     if k == "secret":
         return "A secret"
     if k == "shop":
-        return f"Merchant's cosmetics stock ({s['price']} coins, rotates daily)"
+        return f"Pell's cosmetics, {s['price']} coins (stock rotates daily; buy in the dressing room)"
     return ""
 
 
@@ -606,8 +606,64 @@ def badges(out_root):
     Image.fromarray(atlas, "RGBA").save(os.path.join(d, "badges.png"))
 
 
+# ---------------------------------------------------------------------------
+# The dressing mirror prop (hub): 32x48, anchor (16, 46), 4-frame shimmer
+# ---------------------------------------------------------------------------
+
+def mirror_sheet():
+    from palette import INK, WOOD_D, WOOD, WOOD_L, GOLD, GOLD_L, CREAM, TEAL_D, TEAL, CYAN, AQUA, WHITE, MIST
+    W_, H_ = 32, 48
+    out = np.zeros((H_, W_ * 4, 4), dtype=np.uint8)
+    for f in range(4):
+        a = np.zeros((H_, W_, 4), dtype=np.uint8)
+
+        def put(m, c):
+            a[m] = c
+        frame = R.ellipse(W_, H_, 16, 19, 10.5, 15.5)
+        glass = R.ellipse(W_, H_, 16, 19, 8.0, 13.0)
+        legs = R.line(W_, H_, (9, 33), (6, 46)) | R.line(W_, H_, (23, 33), (26, 46)) | R.line(W_, H_, (16, 34), (16, 46))
+        legs = R.dilate(legs)
+        put(R.dilate(legs) & ~legs, INK)
+        put(legs, WOOD)
+        put(R.dilate(frame, diag=True) & ~frame, INK)
+        put(frame, WOOD)
+        put(frame & ~R.shift(frame, 0, 1), WOOD_L)
+        put(frame & ~R.shift(frame, 0, -1), WOOD_D)
+        # brass ornaments
+        for (x, y) in ((16, 3), (16, 35), (5, 19), (27, 19)):
+            put(R.ellipse(W_, H_, x, y, 1.6, 1.6), GOLD)
+            put(R.ellipse(W_, H_, x - 0.4, y - 0.4, 0.6, 0.6), GOLD_L)
+        put(glass, TEAL_D)
+        put(glass & R.ellipse(W_, H_, 15, 17, 6.5, 11.0), TEAL)
+        # a moving highlight band
+        band = R.polygon(W_, H_, [(6 + f * 5, 30), (10 + f * 5, 30), (16 + f * 5, 6), (12 + f * 5, 6)]) & glass
+        put(band, CYAN)
+        put(band & R.shift(band, 1, 0) & ~R.shift(band, -1, 0), AQUA)
+        put(R.ellipse(W_, H_, 12, 11, 1.2, 2.0) & glass, WHITE)
+        put(R.ellipse(W_, H_, 19, 27, 0.8, 0.8) & glass, MIST)
+        a[0, :] = 0
+        a[47, :] = 0
+        out[:, f * W_:(f + 1) * W_] = a
+    return out
+
+
+def mirror(out_root):
+    d = os.path.join(out_root, "props")
+    Image.fromarray(mirror_sheet(), "RGBA").save(os.path.join(d, "dressing_mirror.png"))
+    pj = os.path.join(d, "props.json")
+    props = json.load(open(pj))
+    props["dressing_mirror"] = {
+        "sheet": "res://assets/props/dressing_mirror.png", "cell": [32, 48], "columns": 4,
+        "anchor": [16, 46], "collision": None,
+        "animations": {"idle": {"row": 0, "frames": 4, "fps": 4, "loop": True}},
+        "note": "hub dressing mirror: opens the dressing room (tools/artgen/cos_catalog.py)"}
+    with open(pj, "w") as f:
+        json.dump(props, f, indent=2)
+
+
 def build(out_root):
     import companions_art
+    mirror(out_root)
     cat = catalogue()
     with open(DATA, "w") as f:
         json.dump(cat, f, indent=1)
