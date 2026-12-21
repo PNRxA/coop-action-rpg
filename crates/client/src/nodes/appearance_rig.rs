@@ -429,15 +429,27 @@ pub fn pump() {
     let _span = crate::logic::perf::span(crate::logic::perf::Sys::Compose);
     let t0 = std::time::Instant::now();
     let over = || t0.elapsed().as_secs_f64() * 1000.0 >= UPLOAD_BUDGET_MS;
+    let mut finished = false;
     loop {
         let done = POOL.with(|p| p.borrow().as_ref().and_then(Pool::try_recv));
         let Some(done) = done else {
             break;
         };
         finish(done);
+        finished = true;
         if over() {
             break;
         }
+    }
+    if finished && PENDING.with(|p| p.borrow().is_empty()) {
+        // The burst is over: give the transient buffers' memory back.
+        let t = std::time::Instant::now();
+        crate::logic::perf::trim_heap();
+        crate::logic::perf::event(
+            crate::logic::perf::Sys::Compose,
+            t.elapsed().as_secs_f64() * 1000.0,
+        );
+        return;
     }
     // Hand queued looks to the workers (reading their layer files), within the budget.
     let t1 = std::time::Instant::now();

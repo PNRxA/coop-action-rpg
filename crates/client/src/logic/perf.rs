@@ -281,6 +281,26 @@ unsafe impl std::alloc::GlobalAlloc for CountingAlloc {
     }
 }
 
+/// Hands memory the allocator keeps after a burst of large, short-lived buffers back to the OS
+/// (glibc `malloc_trim`; nothing elsewhere). Looks composed on worker threads free a few MB
+/// each, and glibc's growing mmap threshold kept all of it resident (+75 MB of RSS after thirty
+/// players arrived). Takes about a millisecond; called when a burst of compositions is done.
+pub fn trim_heap() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        // The C library's own function, no arguments to get wrong.
+        #[allow(unsafe_code)]
+        unsafe extern "C" {
+            fn malloc_trim(pad: usize) -> i32;
+        }
+        #[allow(unsafe_code)]
+        // SAFETY: `malloc_trim` only releases free memory; it is thread-safe.
+        unsafe {
+            malloc_trim(0);
+        }
+    }
+}
+
 /// Rust allocations (count, bytes) since start, every thread.
 pub fn allocs() -> (u64, u64) {
     (
