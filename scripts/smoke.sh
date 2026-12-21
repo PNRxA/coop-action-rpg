@@ -96,6 +96,8 @@ world-event|300||vigil to its goal: 3 clients (late joiners), one restarts mid-e
 world-event-hunt|300||elite hunt to its goal: the quarry roams, 2 clients + a late joiner, the authority quits mid-hunt
 world-event-rush|300||glowfall to its goal: gatherers on 2 clients + a late joiner, points relayed to the authority
 world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), paid once
+net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
+coop-eight|240||eight real clients fighting in one zone: everyone sees everyone, kills agree, smooth motion, traffic per client
 trade-crash|240||a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
@@ -1165,6 +1167,93 @@ stage_world-event-solo() {
     grep "\[event\] reward" "$D/$l.log" | head -1 | sed "s/^/   $l: /"
     # One pay-out per event (slot).
     [ "$(grep -o "\[event\] finished slot=[0-9]*" "$D/$l.log" | sort | uniq -d | wc -l)" = 0 ] || fail "$l: an event paid twice"
+  done
+}
+
+# Dead enemies in the last "[combat-status]" line of a log (ids), sorted.
+dead_in_status() { # log [line-pattern]
+  grep "\[combat-status\]" "$1" | tail -1 | grep -o "e[0-9]*:0/" | tr -d 'e:/' | sort -n | tr '\n' ' '
+}
+
+stage_net-interest() {
+  start_server
+  # Slag Galleries is 1600 px wide: Alpha fights all over it, Bravo stays at the entrance,
+  # so Alpha crosses the near / far boundary (720 px) again and again.
+  local C=(--connect="$URL" --world=far --zone=slag_galleries --invulnerable)
+  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --bot --fight --hit-mul=9 --walk-to=30:120 --zone-hop-after=60 --profile=ni-a >"$D/na.log" 2>&1 &
+  local A=$!
+  wait_log "$D/na.log" "zone welcome: zone=slag_galleries" || fail "Alpha did not get in"
+  # Bravo waits at the far (west) end; Alpha comes in at the east end and fights westwards.
+  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --bot --route= --interp-log --quest-at=3,28 --profile=ni-b >"$D/nb.log" 2>&1 &
+  local B=$!
+  wait_log "$D/nb.log" "zone welcome: zone=slag_galleries" || fail "Bravo did not get in"
+  # Alpha kills its way through the zone, then walks out: Bravo, far away, takes over.
+  wait_log "$D/nb.log" "\\[combat\\] took over: dead=" 600 || fail "Bravo never took over"
+  # A late joiner gets the whole zone (dead ones included) at once.
+  gd --quit-after 90000 -- "${C[@]}" --name=Charlie --bot --route= --profile=ni-c >"$D/nc.log" 2>&1 &
+  local CC=$!
+  wait_log "$D/nc.log" "\\[combat-status\\]" 300 || fail "Charlie never reported"
+  sleep 3
+  stop_client "$A"; stop_client "$B"; stop_client "$CC"
+  local AID
+  AID=$(wid "$D/na.log")
+  # Motion: Bravo saw Alpha far (5 Hz) and near (20 Hz), and never jump.
+  grep -q "\[interp\] #$AID .* far=true frames=[1-9]" "$D/nb.log" || fail "Alpha never moved far from Bravo"
+  grep -q "\[interp\] #$AID .* far=false frames=[1-9]" "$D/nb.log" || fail "Alpha never came near Bravo"
+  local J
+  J=$(grep "\[interp\] #$AID " "$D/nb.log" | grep -o "jumps=[0-9]*" | cut -d= -f2 | awk '{s+=$1} END {print s+0}')
+  echo "   Bravo watching Alpha: $(grep -c "\[interp\] #$AID .*far=true" "$D/nb.log") far / $(grep -c "\[interp\] #$AID .*far=false" "$D/nb.log") near windows, $J jumps, worst $(grep "\[interp\] #$AID " "$D/nb.log" | grep -o "max=[0-9]*" | cut -d= -f2 | sort -n | tail -1) px/s, delay $(grep "\[interp\] #$AID .*far=true" "$D/nb.log" | grep -o "delay=[0-9.]*" | tail -1)"
+  [ "$J" = 0 ] || fail "Alpha's puppet jumped $J times on Bravo's screen"
+  # Hand-over: every enemy dead in Alpha's last view is dead in what Bravo continued from.
+  local KILLED
+  KILLED=$(grep -o "\[combat\] kill e=[0-9]*" "$D/na.log" | grep -o "[0-9]*$" | sort -un)
+  [ -n "$KILLED" ] || fail "Alpha killed nothing"
+  local TOOK
+  TOOK=$(grep -o "\[combat\] took over: dead=\[[0-9,]*\]" "$D/nb.log" | head -1 | grep -o "\[[0-9,]*\]" | tr -d '[]' | tr ',' ' ')
+  local e
+  for e in $(dead_in_status "$D/na.log"); do
+    echo " $TOOK " | grep -q " $e " || fail "enemy e$e was dead for Alpha but alive when Bravo took over (stale far snapshot)"
+  done
+  echo "   Alpha killed $(echo $KILLED | wc -w) enemies; Bravo took over with dead=[$TOOK]"
+  # The late joiner's first view agrees with the authority's.
+  local CD BD
+  CD=$(grep "\[combat-status\]" "$D/nc.log" | head -1 | grep -o "e[0-9]*:0/" | tr -d 'e:/' | sort -n | tr '\n' ' ')
+  BD=$(grep "\[combat-status\]" "$D/nb.log" | tail -1 | grep -o "e[0-9]*:0/" | tr -d 'e:/' | sort -n | tr '\n' ' ')
+  for e in $BD; do
+    echo " $CD " | grep -q " $e " || fail "late joiner Charlie saw e$e alive (dead for the authority)"
+  done
+  for l in na nb nc; do
+    kills_consistent "$D/$l.log" || fail "kill numbering in $l"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+}
+
+stage_coop-eight() {
+  start_server
+  local pids=() i
+  local C=(--connect="$URL" --world=eight --zone=rootwound --bot --fight --hit-mul=9 --invulnerable --respawn=12 --perf-log)
+  for i in 1 2 3 4 5 6 7 8; do
+    local extra=()
+    [ "$i" = 8 ] && extra=(--interp-log)
+    gd --quit-after 90000 -- "${C[@]}" "${extra[@]}" --name="P$i" --profile="e8-$i" >"$D/p$i.log" 2>&1 &
+    pids+=($!)
+    wait_log "$D/p$i.log" "zone welcome: zone=rootwound" 300 || fail "P$i did not get in"
+  done
+  # Everyone sees the seven others, then fights on for a while.
+  for i in 1 2 3 4 5 6 7 8; do
+    wait_log "$D/p$i.log" "remotes=\[[^]]*,[^]]*,[^]]*,[^]]*,[^]]*,[^]]*,[^]]*\]" 300 || fail "P$i never saw all seven others"
+  done
+  wait_log "$D/p8.log" "\\[net\\] traffic" 300 || fail "no traffic report"
+  wait_log "$D/p1.log" "\\[combat\\] kill e=" 300 || fail "nobody killed anything"
+  sleep 20
+  for i in "${pids[@]}"; do stop_client "$i"; done
+  local J
+  J=$(grep "\[interp\]" "$D/p8.log" | grep -o "jumps=[0-9]*" | cut -d= -f2 | awk '{s+=$1} END {print s+0}')
+  echo "   P8 watching 7 players: $(grep -c "\[interp\]" "$D/p8.log") windows, $J jumps; traffic in $(grep "\[net\] traffic" "$D/p8.log" | tail -3 | grep -o "in=[0-9]*" | cut -d= -f2 | awk '{s+=$1; n++} END {printf "%.1f KB/s", s/n/1000}')"
+  [ "$J" -le 2 ] || fail "remote players jumped $J times on P8's screen"
+  for i in 1 2 3 4 5 6 7 8; do
+    kills_consistent "$D/p$i.log" || fail "kill numbering in P$i"
+    no_errors "$D/p$i.log" || fail "errors in P$i"
   done
 }
 

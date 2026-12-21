@@ -581,12 +581,7 @@ pub fn site(z: &super::zone::ZoneDef) -> Option<Site> {
         V2::new(x0 + edge + TILE * 2.0, y),
         V2::new(x1 - edge - TILE * 2.0, y),
     ];
-    let roam = vec![
-        V2::new(x0 + edge, y),
-        beacon,
-        V2::new(x1 - edge, y),
-        beacon,
-    ];
+    let roam = vec![V2::new(x0 + edge, y), beacon, V2::new(x1 - edge, y), beacon];
     Some(Site {
         beacon,
         spawns,
@@ -896,7 +891,10 @@ mod tests {
                 .chain(z.exits.iter().map(|e| e.arrival))
                 .collect();
             let r = explore(z, &entries, MoveParams::default());
-            for p in std::iter::once(st.beacon).chain(st.spawns.clone()).chain(st.roam.clone()) {
+            for p in std::iter::once(st.beacon)
+                .chain(st.spawns.clone())
+                .chain(st.roam.clone())
+            {
                 let spot = ((p.x / 16.0).floor() as i32, (p.y / 16.0).round() as i32 - 1);
                 if !r.spots.contains(&spot) {
                     bad.push(format!("{id}: {p:?} ({spot:?}) unreachable"));

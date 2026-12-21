@@ -503,7 +503,11 @@ impl Game {
                 if !placed.iter().any(|p| p.intersects(r)) {
                     break;
                 }
-                y = if y + h + 1.0 > 300.0 { y - h - 1.0 } else { y + h + 1.0 };
+                y = if y + h + 1.0 > 300.0 {
+                    y - h - 1.0
+                } else {
+                    y + h + 1.0
+                };
             }
             x = x.round();
             y = y.round();

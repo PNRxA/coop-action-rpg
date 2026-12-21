@@ -36,7 +36,27 @@ pub struct RemotePlayer {
     /// Cosmetic companion and nameplate badge (`Appearance::style`).
     companion: Option<Gd<super::companion::Companion>>,
     badge: Option<Gd<godot::classes::TextureRect>>,
+    /// Displayed motion, for `--interp-log` (smoothness measurements).
+    pub motion: MotionStats,
+    snapped: bool,
 }
+
+/// How smoothly the puppet moved on screen since the last report.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct MotionStats {
+    pub frames: u32,
+    /// Fastest displayed speed (px/s, teleports excluded).
+    pub max_speed: f32,
+    /// Frames faster than any real movement (a visible jump).
+    pub jumps: u32,
+    /// Frames the puppet stood still while its latest state said it was moving.
+    pub stalls: u32,
+    /// Interpolation delay at the end of the window (s).
+    pub delay: f64,
+}
+
+/// Faster than a character ever moves (run, dash, falls): a displayed jump.
+pub const JUMP_SPEED: f32 = 700.0;
 
 #[godot_api]
 impl RemotePlayer {
@@ -246,6 +266,7 @@ impl RemotePlayer {
             self.interp = InterpBuffer::adaptive();
         }
         if self.last.is_none() || teleport {
+            self.snapped = true;
             self.interp.reset(now, pos);
         } else {
             self.interp.push(now, pos, V2::from_arr(s.vel));
@@ -273,11 +294,50 @@ impl RemotePlayer {
         self.refresh_plate();
         if self.freeze_t > 0.0 {
             self.freeze_t -= dt;
+            // Hit-stop pauses the puppet's clock too: afterwards it carries on from where it
+            // stopped (the adaptive delay eases back) instead of snapping ahead.
+            self.interp.pause(f64::from(dt));
             return;
         }
         if let Some(p) = self.interp.sample(now) {
+            let before = self.base().get_global_position();
+            let shown = self.base().is_visible();
             self.base_mut().set_global_position(gv(p));
             self.base_mut().set_visible(true);
+            if shown && !self.snapped && dt > 0.0 {
+                let step = (gv(p) - before).length();
+                let speed = step / dt;
+                let m = &mut self.motion;
+                m.frames += 1;
+                m.max_speed = m.max_speed.max(speed);
+                if speed > JUMP_SPEED {
+                    m.jumps += 1;
+                    if std::env::var_os("COOP_INTERP_DEBUG").is_some() {
+                        godot_print!(
+                            "[interp] jump {} step={step:.1} dt={dt:.4} anim={:?} vel=({:.0},{:.0}) delay={:.3} last_t={:.3} now={now:.3}",
+                            self.player_name,
+                            s.anim,
+                            s.vel[0],
+                            s.vel[1],
+                            self.interp.delay,
+                            self.interp.newest_t()
+                        );
+                        godot_print!(
+                            "[interp]   from ({:.0},{:.0}) to ({:.0},{:.0}) samples {}",
+                            before.x,
+                            before.y,
+                            p.x,
+                            p.y,
+                            self.interp.debug_samples()
+                        );
+                    }
+                }
+                if step < 0.01 && V2::from_arr(s.vel).length() > 60.0 {
+                    m.stalls += 1;
+                }
+            }
+            self.snapped = false;
+            self.motion.delay = self.interp.delay;
         }
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();

@@ -804,9 +804,19 @@ mod tests {
         let mut q: [std::collections::VecDeque<Msg>; 2] = Default::default();
         let slot_a = sides[0].c.bag.find(base_def(901).unwrap().id).unwrap();
         let slot_b = sides[1].c.bag.find(base_def(902).unwrap().id).unwrap();
-        let oa = sides[0].t.as_mut().unwrap().set_offer(&sides[0].c, &[slot_a], 120).unwrap();
+        let oa = sides[0]
+            .t
+            .as_mut()
+            .unwrap()
+            .set_offer(&sides[0].c, &[slot_a], 120)
+            .unwrap();
         q[1].push_back(Msg::Out(oa));
-        let ob = sides[1].t.as_mut().unwrap().set_offer(&sides[1].c, &[slot_b], 0).unwrap();
+        let ob = sides[1]
+            .t
+            .as_mut()
+            .unwrap()
+            .set_offer(&sides[1].c, &[slot_b], 0)
+            .unwrap();
         q[0].push_back(Msg::Out(ob));
         // Ready: both press it right away (their Ready is queued behind their offer).
         let ra = {
@@ -862,7 +872,10 @@ mod tests {
         }
         assert!(q[0].is_empty() && q[1].is_empty(), "no quiescence");
         if !crashed {
-            assert!(delivered < 14, "the kill points don't cover every step ({delivered})");
+            assert!(
+                delivered < 14,
+                "the kill points don't cover every step ({delivered})"
+            );
         }
         let [a, b] = sides;
         (a, b)
@@ -878,9 +891,17 @@ mod tests {
             for victim in 0..2 {
                 for kill_at in 0..15 {
                     let (a, b) = play(kill_at, victim, a_first);
-                    let ctx = format!("kill {} after {kill_at} deliveries (a_first={a_first})", ["Ann", "Bea"][victim]);
+                    let ctx = format!(
+                        "kill {} after {kill_at} deliveries (a_first={a_first})",
+                        ["Ann", "Bea"][victim]
+                    );
                     // Every entry resolved, nothing left in escrow.
-                    assert!(a.j.is_empty() && b.j.is_empty(), "{ctx}: unresolved {:?} {:?}", a.j, b.j);
+                    assert!(
+                        a.j.is_empty() && b.j.is_empty(),
+                        "{ctx}: unresolved {:?} {:?}",
+                        a.j,
+                        b.j
+                    );
                     // Conserved.
                     assert_eq!(total(worth(&a.c), worth(&b.c)), before, "{ctx}");
                     assert_eq!(escrow(&a.j), (0, 0, 0));

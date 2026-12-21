@@ -1412,6 +1412,16 @@ impl Game {
             replay.len(),
             s.combat.scale_players
         );
+        // What we continue from (the smoke stages compare it with the old authority's view).
+        let mut dead: Vec<u32> = s
+            .enemies
+            .iter()
+            .filter(|(_, e)| !e.bind().alive())
+            .map(|(id, _)| id.0)
+            .collect();
+        dead.sort_unstable();
+        let dead: Vec<String> = dead.iter().map(u32::to_string).collect();
+        godot_print!("[combat] took over: dead=[{}]", dead.join(","));
         for h in replay {
             let alive = s.enemies.get(&h.entity).is_some_and(|e| e.bind().alive());
             // One line per replayed hit (the smoke stage checks each in-flight hit is
@@ -1840,12 +1850,27 @@ impl Game {
             return (input, close);
         }
 
+        // `--walk-to=SECS:X`: stop fighting and walk over there (network tests).
+        if let Some((after, x)) = self.opts.walk_to
+            && s.time >= after
+        {
+            let dx = x - me.x;
+            if dx.abs() > 8.0 {
+                input.x = dx.signum();
+            }
+            if dx.abs() > 8.0 && on_floor && s.combat.bot_jump_t <= -1.0 {
+                s.combat.bot_jump_t = 0.8;
+                input.jump_pressed = true;
+            }
+            input.jump_held = s.combat.bot_jump_t > 0.4;
+            return (input, false);
+        }
         // During a world event here, the event's creatures come first (players go where the
         // event is), and with none awake the bot heads for the objective.
         let objective = self.wev_objective(s);
         let pool = |id: &coop_protocol::EntityId| id.0 >= crate::logic::world_events::POOL_BASE;
-        let event_foes = objective.is_some()
-            && s.enemies.iter().any(|(id, e)| pool(id) && e.bind().alive());
+        let event_foes =
+            objective.is_some() && s.enemies.iter().any(|(id, e)| pool(id) && e.bind().alive());
         let target = s
             .enemies
             .iter()

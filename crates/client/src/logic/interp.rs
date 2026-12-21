@@ -7,7 +7,8 @@
 //! **Adaptive delay** (remote players, v14): the relay sends far players at 5 Hz and near ones
 //! at 20 Hz (interest management), so a fixed 0.1 s delay ran dry between far samples and the
 //! puppet stuttered (extrapolate, hold, snap). With `adaptive` set, the delay follows the
-//! observed gap between *moving* samples (1.25 gaps + 50 ms, 0.1..0.4 s) and changes smoothly
+//! observed gap between *moving* samples (the longest of the last few, +10 % + 30 ms;
+//! 0.1..0.4 s) and changes smoothly
 //! (the render clock runs at 0.6x..1.4x while it adapts), never jumping.
 
 use std::collections::VecDeque;
@@ -25,6 +26,8 @@ pub struct Sample {
 pub const MIN_DELAY: f64 = 0.1;
 pub const MAX_DELAY: f64 = 0.4;
 const SLEW: f64 = 0.4;
+/// Players send their state at 20 Hz (`nodes/game.rs` `STATE_RATE`), a little under.
+pub const MIN_SAMPLE_GAP: f64 = 0.045;
 
 #[derive(Debug, Clone)]
 pub struct InterpBuffer {
@@ -35,6 +38,8 @@ pub struct InterpBuffer {
     pub adaptive: bool,
     /// Smoothed gap between moving samples (s).
     gap: f64,
+    /// The last few gaps between moving samples (s).
+    gaps: VecDeque<f64>,
     last_push: Option<(f64, V2)>,
     last_sample_t: Option<f64>,
 }
@@ -47,6 +52,7 @@ impl Default for InterpBuffer {
             max_extrapolate: 0.15,
             adaptive: false,
             gap: 0.05,
+            gaps: VecDeque::with_capacity(12),
             last_push: None,
             last_sample_t: None,
         }
@@ -64,7 +70,11 @@ impl InterpBuffer {
 
     /// The delay the adaptive buffer is heading for.
     pub fn target_delay(&self) -> f64 {
-        (self.gap * 1.25 + 0.05).clamp(MIN_DELAY, MAX_DELAY)
+        // The longest recent gap, not the average: one late sample is what makes a puppet run
+        // dry and then jump (far players come at 5 Hz with extra samples on animation changes,
+        // so the average says little about the gaps).
+        let worst = self.gaps.iter().copied().fold(0.0, f64::max);
+        (worst * 1.1 + 0.03).clamp(MIN_DELAY, MAX_DELAY)
     }
 
     pub fn push(&mut self, t: f64, pos: V2, vel: V2) {
@@ -72,13 +82,32 @@ impl InterpBuffer {
         if self.samples.back().is_some_and(|s| s.t > t) {
             return;
         }
+        // Samples are stamped on receipt: two that arrive close together (a hitch, a burst)
+        // would make a short segment the puppet crosses too fast. A player sends at most
+        // 20 states a second, so consecutive ones are at least that far apart at the source:
+        // space them like that (the delay absorbs it).
+        let mut t = t;
+        if self.adaptive
+            && let Some(b) = self.samples.back()
+            && t < b.t + MIN_SAMPLE_GAP
+        {
+            t = b.t + MIN_SAMPLE_GAP;
+        }
         if let Some((pt, pp)) = self.last_push
             && (pp - pos).length() > 0.01
+            && t > pt
         {
             // Only gaps between moving samples: an idle player's 2 Hz keep-alives say nothing
             // about how fast samples come while it moves.
             let g = (t - pt).clamp(0.0, 1.0);
             self.gap += (g - self.gap) * 0.25;
+            if g < 0.6 {
+                // (Longer: they stopped, or a hitch; not the rate.)
+                self.gaps.push_back(g);
+                while self.gaps.len() > 10 {
+                    self.gaps.pop_front();
+                }
+            }
         }
         self.last_push = Some((t, pos));
         self.samples.push_back(Sample { t, pos, vel });
@@ -94,6 +123,29 @@ impl InterpBuffer {
         self.push(t, pos, V2::ZERO);
     }
 
+    /// The puppet's clock stands still for `dt` (hit-stop): it carries on from the same
+    /// moment afterwards, later by `dt` (the adaptive delay eases back).
+    pub fn pause(&mut self, dt: f64) {
+        self.delay += dt;
+        if let Some(l) = &mut self.last_sample_t {
+            *l += dt;
+        }
+    }
+
+    /// The buffered samples (debugging).
+    pub fn debug_samples(&self) -> String {
+        self.samples
+            .iter()
+            .map(|s| format!("{:.3}:({:.0},{:.0})", s.t, s.pos.x, s.pos.y))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    /// Receive time of the newest sample.
+    pub fn newest_t(&self) -> f64 {
+        self.samples.back().map_or(0.0, |s| s.t)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
@@ -101,9 +153,13 @@ impl InterpBuffer {
     /// Position to display at local time `now`.
     pub fn sample(&mut self, now: f64) -> Option<V2> {
         if self.adaptive {
-            let dt = self.last_sample_t.map_or(0.0, |l| (now - l).clamp(0.0, 0.25));
+            let dt = self
+                .last_sample_t
+                .map_or(0.0, |l| (now - l).clamp(0.0, 0.25));
             let step = SLEW * dt;
             self.delay += (self.target_delay() - self.delay).clamp(-step, step);
+            // (A paused puppet may have pushed it up; never further behind than this.)
+            self.delay = self.delay.min(MAX_DELAY + 0.3);
         }
         self.last_sample_t = Some(now);
         let render_t = now - self.delay;
@@ -268,5 +324,30 @@ mod tests {
             x += 10.0;
         }
         assert!(b.delay > 0.25);
+    }
+
+    #[test]
+    fn samples_arriving_together_are_spaced_out() {
+        let mut b = InterpBuffer::adaptive();
+        // 20 Hz, then a hitch delivers three at once.
+        let mut t = 0.0;
+        for i in 0..20 {
+            b.push(t, V2::new(i as f32 * 6.0, 0.0), V2::new(120.0, 0.0));
+            t += 0.05;
+        }
+        for i in 20..23 {
+            b.push(t + 0.1, V2::new(i as f32 * 6.0, 0.0), V2::new(120.0, 0.0));
+        }
+        // Rendered at 60 fps through the burst: no step much faster than the real 2 px/frame.
+        let mut prev = b.sample(0.95).unwrap();
+        let mut now = 0.95;
+        let mut worst: f32 = 0.0;
+        while now < 1.6 {
+            now += 1.0 / 60.0;
+            let p = b.sample(now).unwrap();
+            worst = worst.max((p - prev).length());
+            prev = p;
+        }
+        assert!(worst < 5.0, "burst stepped {worst} px in a frame");
     }
 }

@@ -154,7 +154,6 @@ impl EventSession {
             log_t: 0.0,
         }
     }
-
 }
 
 /// What the tracker shows.
@@ -403,8 +402,7 @@ impl Game {
         }
         // The authority puts away event creatures when no event runs here.
         if s.is_authority()
-            && s
-                .coop
+            && s.coop
                 .wev
                 .active
                 .as_ref()
@@ -513,7 +511,13 @@ impl Game {
             if running && here && paid && s.coop.wev.active.is_none() {
                 godot_print!("[event] slot={} already paid", ev.slot);
             }
-            if let Some(a) = s.coop.wev.active.as_ref().filter(|a| !a.finished && !a.away) {
+            if let Some(a) = s
+                .coop
+                .wev
+                .active
+                .as_ref()
+                .filter(|a| !a.finished && !a.away)
+            {
                 godot_print!(
                     "[event] status slot={} {}/{} participants={} points={:.0} present={:.0}s auth={}",
                     a.slot,
@@ -547,11 +551,17 @@ impl Game {
         set(&mut w.tracker_goal, &v.goal);
         set(&mut w.tracker_mine, &v.mine);
         let shown = v.frac.is_some();
-        if let Some(mut root) = w.tracker_bar.get_parent().and_then(|p| p.try_cast::<Control>().ok()) {
+        if let Some(mut root) = w
+            .tracker_bar
+            .get_parent()
+            .and_then(|p| p.try_cast::<Control>().ok())
+        {
             root.set_visible(shown);
         }
-        w.tracker_bar
-            .set_size(Vector2::new(180.0 * v.frac.unwrap_or(0.0).clamp(0.0, 1.0), 4.0));
+        w.tracker_bar.set_size(Vector2::new(
+            180.0 * v.frac.unwrap_or(0.0).clamp(0.0, 1.0),
+            4.0,
+        ));
         let _ = &w.tracker_bar_back;
         w.tracker.set_visible(true);
         // Centred under the top edge, between the player frame and the zone / party list.
@@ -716,7 +726,10 @@ impl Game {
                 theme::COL_DIM,
             )),
         }
-        col.add_child(&line(&super::coop::hint_line(&[("confirm", "close")]), theme::COL_DIM));
+        col.add_child(&line(
+            &super::coop::hint_line(&[("confirm", "close")]),
+            theme::COL_DIM,
+        ));
         panel.add_child(&col);
         panel.set_custom_minimum_size(Vector2::new(300.0, 0.0));
         root.add_child(&panel);

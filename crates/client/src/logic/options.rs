@@ -96,6 +96,10 @@ pub struct LaunchOptions {
     pub monkey: Option<f32>,
     /// Seed of the monkey's presses.
     pub monkey_seed: u32,
+    /// Testing: log how smoothly remote players move on screen every 5 s (`[interp]`).
+    pub interp_log: bool,
+    /// Testing: after `.0` seconds the fight bot stops fighting and walks to x = `.1` (px).
+    pub walk_to: Option<(f32, f32)>,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -130,6 +134,13 @@ impl LaunchOptions {
                 "--solo" => o.solo = true,
                 "--bot" => o.bot = true,
                 "--fight" => o.fight = true,
+                "--interp-log" => o.interp_log = true,
+                "--walk-to" => {
+                    o.walk_to = val.and_then(|v| {
+                        let (t, x) = v.split_once(':')?;
+                        Some((t.parse().ok()?, x.parse().ok()?))
+                    })
+                }
                 "--down-after" => o.down_after = val.and_then(|v| v.parse().ok()),
                 "--max-hp" => o.max_hp = val.and_then(|v| v.parse().ok()).filter(|v| *v > 0),
                 "--customise" => o.customise = true,

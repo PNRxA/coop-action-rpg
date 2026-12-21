@@ -490,6 +490,39 @@ thread_local! {
 
 /// Every 10 s online: bytes / messages per second received and sent over the last window
 /// (bandwidth per client at different party sizes; see docs/COOP.md).
+/// `--interp-log`: how smoothly each remote player moved on screen (every 5 s), with how far
+/// away they are (the relay sends far players at 5 Hz).
+fn interp_log(s: &mut Session, dt: f32) {
+    thread_local! {
+        static T: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
+    }
+    let t = T.with(|c| {
+        let t = c.get() + dt;
+        c.set(if t >= 5.0 { 0.0 } else { t });
+        t
+    });
+    if t < 5.0 {
+        return;
+    }
+    let me = s.player.bind().feet();
+    for (id, r) in s.remotes.iter_mut() {
+        let m = std::mem::take(&mut r.bind_mut().motion);
+        let d = r.bind().feet() - me;
+        godot_print!(
+            "[interp] #{} dist={:.0},{:.0} far={} frames={} max={:.0}px/s jumps={} stalls={} delay={:.2}",
+            id.0,
+            d.x.abs(),
+            d.y.abs(),
+            d.x.abs() > 720.0 || d.y.abs() > 440.0,
+            m.frames,
+            m.max_speed,
+            m.jumps,
+            m.stalls,
+            m.delay
+        );
+    }
+}
+
 fn traffic_log(s: &Session, dt: f32) {
     if s.net.is_none() {
         return;
@@ -1011,6 +1044,9 @@ impl Game {
         // 6. Remote puppets.
         for r in s.remotes.values_mut() {
             r.bind_mut().update(now, dt);
+        }
+        if self.opts.interp_log {
+            interp_log(s, dt);
         }
         // Remote audio, downed/revive, camera, music, combat HUD.
         self.combat_post(s, dt);
