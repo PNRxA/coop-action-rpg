@@ -227,7 +227,12 @@ impl Game {
             .as_ref()
             .is_none_or(|(z, c, _)| *z != zone_id || *c != closed);
         if rebuild {
-            let params = s.player.bind().controller().params;
+            let mut params = s.player.bind().controller().params;
+            // Plans without double / wall jumps: executed by key events they slipped far more
+            // often than single jumps (an open pilot limitation, docs/TRIALS.md); every trial
+            // room and story zone is reachable without them (`reach` tests).
+            params.air_jumps = 0;
+            params.wall_jump = false;
             run.pilot.params = params;
             let nav = Nav::new(s.zone.zone(), params, &closed);
             run.nav = Some((zone_id.clone(), closed, nav));

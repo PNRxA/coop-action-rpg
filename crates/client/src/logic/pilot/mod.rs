@@ -614,7 +614,9 @@ impl Pilot {
         // Not on our floor (and not a flyer we can jump at): walk by the planner to a place it
         // can be hit from.
         let (c, half) = (f.center, f.half_w);
-        let high = if f.flyer { 95.0 } else { 80.0 };
+        // A foe on a ledge above is fought from the ledge (jump-slashes from below rarely
+        // land); flyers come down to a jump.
+        let high = if f.flyer { 95.0 } else { 40.0 };
         // A flyer that hasn't noticed us: get close enough for it to (it then dives).
         let lure = f.flyer && !f.aggro;
         let strike = move |p: V2| {
