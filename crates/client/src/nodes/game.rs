@@ -28,6 +28,7 @@ mod interact;
 mod menus;
 mod monkey;
 mod pause;
+mod pilot;
 mod prof_station;
 mod prof_test;
 mod professions;
@@ -187,6 +188,8 @@ pub struct Game {
     reconnect: Option<(String, String)>,
     /// Soak test driver (`--monkey`, see `game/monkey.rs`).
     monkey: Option<monkey::MonkeyRun>,
+    /// The human-like player bot (`--pilot`, see `game/pilot.rs`).
+    pilot: Option<pilot::PilotRun>,
     /// The dressing room (see `game/dressing.rs`).
     dress: Option<dressing::Dressing>,
     /// Group photo, cosmetic unlocks in play (see `game/cosmetics_play.rs`).
@@ -250,6 +253,8 @@ impl INode for Game {
         super::input_script::install(&mut self.base_mut().clone().upcast());
         // Soak testing: `--monkey=SECS` presses random inputs, then saves and quits.
         self.monkey_install();
+        // Play-testing: `--pilot` plays through real key events like a person.
+        self.pilot_install();
         // Play menu values remembered from last time (launch flags win).
         let play = super::prefs::get().play;
         if self.opts.connect.is_none() && !play.address.is_empty() {
@@ -1152,6 +1157,8 @@ impl Game {
         self.sounding_tick(s, dt);
         self.trials_tick(s, dt);
         drop(span);
+        // `--pilot`: the keys for the next frame (`game/pilot.rs`).
+        self.pilot_tick(s, dt);
         // 3c. Resource nodes, gathering checks, buffs (`game/professions.rs`).
         let span = perf::span(Sys::Prof);
         self.prof_tick(s, dt);

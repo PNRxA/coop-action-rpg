@@ -1196,6 +1196,17 @@ impl Game {
     }
 
     /// A titled choice list (the Sounding's menus), drawn like the shrine menu.
+    /// The list menu on screen (shrine, waypoint, trial board / bell / shop): its option
+    /// labels and the highlighted one (the player bot reads it like a player reads the screen).
+    pub(super) fn list_menu_state(s: &Session) -> Option<(Vec<String>, usize)> {
+        match &s.zone.overlay {
+            Some(Overlay::Shrine { options, sel, .. }) => {
+                Some((options.iter().map(|o| o.0.clone()).collect(), *sel))
+            }
+            _ => None,
+        }
+    }
+
     pub(super) fn show_list_menu(
         &mut self,
         s: &mut Session,

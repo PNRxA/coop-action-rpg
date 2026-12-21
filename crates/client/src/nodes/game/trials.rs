@@ -156,9 +156,9 @@ pub(super) struct TrialSession {
     /// Plates I stood on lately (lock -> seconds ago) and tethers we hit, for Kinship.
     my_plates: BTreeMap<u8, f32>,
     /// The room's mechanic data.
-    plates: Vec<Plate>,
-    slots: Vec<Vec<u32>>,
-    altar: V2,
+    pub(super) plates: Vec<Plate>,
+    pub(super) slots: Vec<Vec<u32>>,
+    pub(super) altar: V2,
     /// Gates already asked to open (mask).
     gates: u32,
     visuals: Option<Visuals>,
@@ -1420,7 +1420,7 @@ impl Game {
     }
 
     /// Where the lantern's light is now.
-    fn trials_light(s: &Session) -> V2 {
+    pub(super) fn trials_light(s: &Session) -> V2 {
         let Some(run) = &s.trials.run else {
             return V2::ZERO;
         };

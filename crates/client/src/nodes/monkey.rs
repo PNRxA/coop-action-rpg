@@ -36,7 +36,9 @@ impl MonkeyInput {
         })
     }
 
-    fn send(action: &str, pressed: bool) {
+    /// Presses or releases `action` with its first bound event (key, pad button or axis),
+    /// through `Input::parse_input_event`: the path a real device's events take.
+    pub fn send(action: &str, pressed: bool) {
         let mut map = InputMap::singleton();
         if !map.has_action(action) {
             return;

@@ -486,6 +486,8 @@ impl Game {
                 );
             }
         }
+        // `--pilot-level`: the typical character of that level (measurement runs).
+        self.pilot_preset();
         if self.opts.skill_auto {
             for d in &skills().skills {
                 self.character.skills.auto_spend(&d.id);

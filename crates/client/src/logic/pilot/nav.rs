@@ -1,0 +1,315 @@
+//! Route planning for the player bot: an A* search over the same movement graph the
+//! reachability check builds (`logic/reach.rs`: the real movement controller against the
+//! zone's tiles, a fan of input patterns from every standing spot), so every step of a route
+//! is a jump, a drop or a walk the real controller can do. Closed gates are solid.
+//!
+//! The graph is built lazily (a spot's hops are simulated the first time the search reaches
+//! it) and kept for the zone, so planning again after a knock-back is cheap.
+
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
+
+use super::super::math::V2;
+use super::super::movement::MoveParams;
+use super::super::reach::{BODY_W, Collider, Pattern, Spot, hop, patterns};
+use super::super::zone::{TILE, ZoneDef};
+
+/// One step of a route: from `from` (standing at `x`, `feet`), run `pat` until standing on `to`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Edge {
+    pub from: Spot,
+    pub to: Spot,
+    pub x: f32,
+    pub feet: f32,
+    pub(crate) pat: Pattern,
+    /// Seconds the hop takes in the simulation.
+    pub secs: f32,
+}
+
+impl Edge {
+    /// A plain walk to the next spot along the same floor (no need to stop first).
+    pub fn is_walk(&self) -> bool {
+        !self.pat.jump && self.pat.dash_t.is_none() && self.to.1 == self.from.1
+    }
+}
+
+/// Extra cost (s) of a jump or a drop over walking, and of an air dash (a human prefers to
+/// walk, and a jump can fail).
+const JUMP_COST: f32 = 0.25;
+const DASH_COST: f32 = 0.35;
+
+pub struct Nav {
+    c: Collider,
+    params: MoveParams,
+    pats: Vec<Pattern>,
+    edges: BTreeMap<Spot, Vec<Edge>>,
+    /// Extra cost per edge that failed in play (from, to) -> failures.
+    failed: BTreeMap<(Spot, Spot), u32>,
+    pub width: f32,
+}
+
+impl Nav {
+    /// The planner for `z` with `blocked` cells solid (closed gates).
+    pub fn new(z: &ZoneDef, params: MoveParams, blocked: &[(i32, i32)]) -> Self {
+        let mut c = Collider::new(z);
+        for &(x, y) in blocked {
+            c.block(x, y);
+        }
+        Self {
+            c,
+            params,
+            pats: patterns(params),
+            edges: BTreeMap::new(),
+            failed: BTreeMap::new(),
+            width: z.width as f32 * TILE,
+        }
+    }
+
+    /// The spot a body standing at `feet` is on (None in the air).
+    pub fn spot_at(&self, feet: V2) -> Option<Spot> {
+        for dy in [0.0, 1.0, -1.0, 2.0] {
+            if self.c.on_floor(feet.x, feet.y + dy) {
+                return Some(self.c.spot(feet.x, feet.y + dy));
+            }
+        }
+        None
+    }
+
+    /// Is `feet` standing on something (in the planner's world)?
+    pub fn standing(&self, feet: V2) -> bool {
+        self.spot_at(feet).is_some()
+    }
+
+    /// The edge `from -> to` failed in play: plan around it.
+    pub fn fail(&mut self, from: Spot, to: Spot) {
+        *self.failed.entry((from, to)).or_default() += 1;
+    }
+
+    /// Forget failures (a slip is often bad luck: try those jumps again later).
+    pub fn forgive(&mut self) {
+        self.failed.clear();
+    }
+
+    fn succ(&mut self, s: Spot) -> &[Edge] {
+        if !self.edges.contains_key(&s) {
+            let e = self.expand(s);
+            self.edges.insert(s, e);
+        }
+        &self.edges[&s]
+    }
+
+    fn expand(&self, s: Spot) -> Vec<Edge> {
+        let cx = s.0 as f32 * TILE;
+        let f = (s.1 + 1) as f32 * TILE;
+        let mut xs = vec![cx + TILE / 2.0];
+        for (edge, probe) in [
+            (cx + BODY_W / 2.0 + 0.5, cx - BODY_W / 2.0 - 1.0),
+            (
+                cx + TILE - BODY_W / 2.0 - 0.5,
+                cx + TILE + BODY_W / 2.0 + 1.0,
+            ),
+        ] {
+            if !self.c.on_floor(probe, f) {
+                xs.push(edge);
+            }
+        }
+        // Best edge to each reachable spot.
+        let mut best: BTreeMap<Spot, Edge> = BTreeMap::new();
+        for x in xs {
+            if self.c.hits_solid(Collider::body(x, f)) || !self.c.on_floor(x, f) {
+                continue;
+            }
+            // Room for a run-up behind the take-off (the model gives a running start for free).
+            let runup = |dir: f32| {
+                (1..=4).all(|i| {
+                    let bx = x - dir * 6.0 * i as f32;
+                    !self.c.hits_solid(Collider::body(bx, f)) && self.c.on_floor(bx, f)
+                })
+            };
+            for p in &self.pats {
+                if p.running && p.dir0 != 0.0 && !runup(p.dir0) {
+                    continue;
+                }
+                let h = hop(&self.c, self.params, x, f, *p);
+                for &(to, _, _, t) in &h.spots {
+                    if to == s {
+                        continue;
+                    }
+                    // (Spots before leaving the ground are on this floor's row; a landing
+                    // after a drop or a jump is on another, or past a gap.)
+                    let walk = !p.jump && p.dash_t.is_none() && to.1 == s.1;
+                    let mut cost = t.max(0.05);
+                    if p.jump {
+                        cost += JUMP_COST;
+                    } else if !walk {
+                        cost += JUMP_COST * 0.4;
+                    }
+                    if p.dash_t.is_some() {
+                        cost += DASH_COST;
+                    }
+                    let e = Edge {
+                        from: s,
+                        to,
+                        x,
+                        feet: f,
+                        pat: *p,
+                        secs: cost,
+                    };
+                    match best.get(&to) {
+                        Some(o) if o.secs <= e.secs => {}
+                        _ => {
+                            best.insert(to, e);
+                        }
+                    }
+                }
+            }
+        }
+        best.into_values().collect()
+    }
+
+    /// A* from `from` to the nearest spot where `goal(spot)` holds, guided by `toward` (a
+    /// point near the goal). At most `budget` spots are expanded. Returns the edges in order.
+    pub fn plan(
+        &mut self,
+        from: Spot,
+        goal: &dyn Fn(Spot) -> bool,
+        toward: V2,
+        budget: usize,
+    ) -> Option<Vec<Edge>> {
+        if goal(from) {
+            return Some(Vec::new());
+        }
+        let speed = self.params.run_speed.max(60.0);
+        let h = |s: Spot| {
+            let p = V2::new((s.0 as f32 + 0.5) * TILE, (s.1 + 1) as f32 * TILE);
+            // Falling is fast, climbing slow: weigh vertical distance a little.
+            ((p.x - toward.x).abs() + (p.y - toward.y).abs() * 0.5) / (speed * 1.6)
+        };
+        #[derive(PartialEq)]
+        struct Item(f32, Spot);
+        impl Eq for Item {}
+        impl PartialOrd for Item {
+            fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
+                Some(self.cmp(o))
+            }
+        }
+        impl Ord for Item {
+            fn cmp(&self, o: &Self) -> std::cmp::Ordering {
+                o.0.total_cmp(&self.0).then_with(|| o.1.cmp(&self.1))
+            }
+        }
+        let mut open = BinaryHeap::new();
+        let mut g: BTreeMap<Spot, f32> = BTreeMap::new();
+        let mut came: BTreeMap<Spot, Edge> = BTreeMap::new();
+        let mut closed: BTreeSet<Spot> = BTreeSet::new();
+        g.insert(from, 0.0);
+        open.push(Item(h(from), from));
+        let mut found = None;
+        while let Some(Item(_, s)) = open.pop() {
+            if !closed.insert(s) {
+                continue;
+            }
+            if goal(s) {
+                found = Some(s);
+                break;
+            }
+            if closed.len() > budget {
+                break;
+            }
+            let gs = g[&s];
+            let edges: Vec<Edge> = self.succ(s).to_vec();
+            for e in edges {
+                let pen = self.failed.get(&(e.from, e.to)).copied().unwrap_or(0);
+                if pen >= 3 {
+                    continue;
+                }
+                let ng = gs + e.secs * (1.0 + 2.0 * pen as f32);
+                if g.get(&e.to).is_none_or(|o| ng < *o) {
+                    g.insert(e.to, ng);
+                    came.insert(e.to, e);
+                    open.push(Item(ng + h(e.to), e.to));
+                }
+            }
+        }
+        let mut s = found?;
+        let mut path = Vec::new();
+        while s != from {
+            let e = came[&s];
+            path.push(e);
+            s = e.from;
+        }
+        path.reverse();
+        Some(path)
+    }
+}
+
+/// The spot of a standing position (feet) by the grid alone.
+pub fn spot_of(feet: V2) -> Spot {
+    (
+        (feet.x / TILE).floor() as i32,
+        ((feet.y - 0.5) / TILE).floor() as i32,
+    )
+}
+
+/// Feet of the middle of a spot.
+pub fn spot_feet(s: Spot) -> V2 {
+    V2::new((s.0 as f32 + 0.5) * TILE, (s.1 + 1) as f32 * TILE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::trials::TrialKind;
+
+    fn room(kind: TrialKind) -> ZoneDef {
+        let path = format!(
+            "{}/../../godot/levels/trials/{}.zone",
+            env!("CARGO_MANIFEST_DIR"),
+            kind.base_zone()
+        );
+        ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn plans_across_every_trial_room() {
+        for k in TrialKind::ALL {
+            let z = room(k);
+            let mut nav = Nav::new(&z, MoveParams::default(), &[]);
+            let from = nav.spot_at(z.spawn).expect("spawn stands");
+            let far = V2::new(z.width as f32 * TILE - 40.0, z.spawn.y);
+            let goal_x = (far.x / TILE) as i32;
+            let path = nav
+                .plan(from, &|s: Spot| (s.0 - goal_x).abs() <= 2, far, 20_000)
+                .unwrap_or_else(|| panic!("{k:?}: no route to the far end"));
+            assert!(!path.is_empty());
+            // Consecutive edges chain.
+            for w in path.windows(2) {
+                assert_eq!(w[0].to, w[1].from);
+            }
+        }
+    }
+
+    #[test]
+    fn a_closed_gate_blocks_the_route() {
+        let z = room(TrialKind::Linked);
+        let gate = z
+            .objects
+            .iter()
+            .find(|o| {
+                matches!(
+                    o.kind,
+                    crate::logic::zone::ObjKind::Gate(crate::logic::zone::GateTrigger::Trial(0))
+                )
+            })
+            .unwrap();
+        let (gx, gy) = gate.cell;
+        let cells: Vec<(i32, i32)> = (gy - 3..=gy).map(|y| (gx, y)).collect();
+        let mut nav = Nav::new(&z, MoveParams::default(), &cells);
+        let from = nav.spot_at(z.spawn).unwrap();
+        let goal_x = gx + 6;
+        let far = V2::new((goal_x as f32 + 0.5) * TILE, z.spawn.y);
+        assert!(
+            nav.plan(from, &|s: Spot| s.0 >= goal_x, far, 5_000).is_none(),
+            "walked through a closed gate"
+        );
+    }
+}

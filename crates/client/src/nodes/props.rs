@@ -675,6 +675,19 @@ impl ZoneProps {
         changed
     }
 
+    /// Cells a closed gate fills (the player bot's planner treats them as rock).
+    pub fn closed_gate_cells(&self) -> Vec<(i32, i32)> {
+        let mut out = Vec::new();
+        for p in &self.props {
+            if matches!(p.kind, Kind::Gate { .. }) && !p.done {
+                let x = (p.pos.x / TILE).floor() as i32;
+                let y = ((p.pos.y - 0.5) / TILE).floor() as i32;
+                out.extend((0..3).map(|d| (x, y - d)));
+            }
+        }
+        out
+    }
+
     /// Feet of the Trial Gate / a trial bell, if the zone has one.
     pub fn trial_spot(&self, bell: bool) -> Option<V2> {
         self.props

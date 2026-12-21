@@ -20,7 +20,7 @@ use super::movement::{Contacts, Controller, MoveInput, MoveParams};
 use super::zone::{Cell, ObjKind, Side, TILE, ZoneDef};
 
 /// Player body (matches `nodes/player.rs::HURTBOX`).
-const BODY_W: f32 = 10.0;
+pub(crate) const BODY_W: f32 = 10.0;
 const BODY_H: f32 = 26.0;
 const DT: f32 = 1.0 / 60.0;
 
@@ -109,6 +109,13 @@ impl Collider {
         self.rows[r0..=r1].iter().flatten()
     }
 
+    /// Makes a cell solid (a closed gate, for the player bot's planner: `logic/pilot`).
+    pub(crate) fn block(&mut self, x: i32, y: i32) {
+        if x >= 0 && y >= 0 && x < self.w && y < self.h {
+            self.solid[(y * self.w + x) as usize] = true;
+        }
+    }
+
     fn cell_solid(&self, x: i32, y: i32) -> bool {
         if y < 0 {
             // Open sky above a top exit is still rock elsewhere; exits are inside the grid.
@@ -121,7 +128,7 @@ impl Collider {
     }
 
     /// Does the box [x0,x1]x[y0,y1] overlap anything solid?
-    fn hits_solid(&self, b: [f32; 4]) -> bool {
+    pub(crate) fn hits_solid(&self, b: [f32; 4]) -> bool {
         let eps = 0.01;
         let (cx0, cx1) = (
             ((b[0] + eps) / TILE).floor() as i32,
@@ -159,16 +166,16 @@ impl Collider {
             .min_by(|a, b| a.total_cmp(b))
     }
 
-    fn body(x: f32, feet: f32) -> [f32; 4] {
+    pub(crate) fn body(x: f32, feet: f32) -> [f32; 4] {
         [x - BODY_W / 2.0, feet - BODY_H, x + BODY_W / 2.0, feet]
     }
 
-    fn on_floor(&self, x: f32, feet: f32) -> bool {
+    pub(crate) fn on_floor(&self, x: f32, feet: f32) -> bool {
         self.hits_solid(Self::body(x, feet + 1.0))
             || self.one_way_landing(x, feet, feet + 1.0).is_some()
     }
 
-    fn wall(&self, x: f32, feet: f32) -> i8 {
+    pub(crate) fn wall(&self, x: f32, feet: f32) -> i8 {
         if self.hits_solid(Self::body(x - 1.0, feet - 1.0)) {
             -1
         } else if self.hits_solid(Self::body(x + 1.0, feet - 1.0)) {
@@ -180,7 +187,7 @@ impl Collider {
 
     /// Moves the body by `d`, x then y, stopping at solids / one-way tops. Returns the new
     /// position and the velocity with blocked components zeroed.
-    fn slide(&self, mut x: f32, mut feet: f32, d: V2, mut vel: V2) -> (f32, f32, V2) {
+    pub(crate) fn slide(&self, mut x: f32, mut feet: f32, d: V2, mut vel: V2) -> (f32, f32, V2) {
         let steps = (d.x.abs().max(d.y.abs()) / 2.0).ceil().max(1.0) as i32;
         let (sx, sy) = (d.x / steps as f32, d.y / steps as f32);
         for _ in 0..steps {
@@ -209,7 +216,7 @@ impl Collider {
     }
 
     /// The standing spot at feet position (x, feet), if standing.
-    fn spot(&self, x: f32, feet: f32) -> Spot {
+    pub(crate) fn spot(&self, x: f32, feet: f32) -> Spot {
         (
             (x / TILE).floor() as i32,
             ((feet - 0.5) / TILE).floor() as i32,
@@ -218,22 +225,37 @@ impl Collider {
 }
 
 /// One input pattern for a hop.
-#[derive(Debug, Clone, Copy)]
-struct Pattern {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Pattern {
     /// Horizontal input before / after `turn_t`.
-    dir0: f32,
-    dir1: f32,
-    turn_t: f32,
-    jump: bool,
+    pub dir0: f32,
+    pub dir1: f32,
+    pub turn_t: f32,
+    pub jump: bool,
     /// Air dash at this time (seconds after take-off), in `dir1`.
-    dash_t: Option<f32>,
+    pub dash_t: Option<f32>,
     /// Second jump press at this time (only with air jumps / wall jump).
-    jump2_t: Option<f32>,
+    pub jump2_t: Option<f32>,
     /// Start with full run speed in `dir0` (a running start).
-    running: bool,
+    pub running: bool,
 }
 
-fn patterns(params: MoveParams) -> Vec<Pattern> {
+impl Pattern {
+    /// The input of this pattern `t` seconds after it started (`dt`: the frame).
+    pub(crate) fn input(&self, t: f32, dt: f32) -> MoveInput {
+        let dir = if t < self.turn_t { self.dir0 } else { self.dir1 };
+        MoveInput {
+            x: dir,
+            jump_pressed: self.jump
+                && (t < dt * 0.5 || self.jump2_t.is_some_and(|j| t < j + dt * 0.5 && t + dt > j)),
+            jump_held: self.jump && t < self.jump2_t.map_or(0.5, |j| j + 0.5),
+            dash_pressed: self.dash_t.is_some_and(|d| t < d + dt * 0.5 && t + dt > d),
+            ..Default::default()
+        }
+    }
+}
+
+pub(crate) fn patterns(params: MoveParams) -> Vec<Pattern> {
     let mut out = Vec::new();
     if params.air_jumps > 0 || params.wall_jump {
         for d in [-1.0f32, 0.0, 1.0] {
@@ -317,12 +339,13 @@ fn patterns(params: MoveParams) -> Vec<Pattern> {
 
 /// Everything one hop from a spot touches: spots stood on (with the exact feet position of
 /// the first time) and cells the body overlapped.
-struct Hop {
-    spots: Vec<(Spot, f32, f32)>,
-    cells: Vec<(i32, i32)>,
+pub(crate) struct Hop {
+    /// (spot, x, feet, seconds after the start).
+    pub spots: Vec<(Spot, f32, f32, f32)>,
+    pub cells: Vec<(i32, i32)>,
 }
 
-fn hop(c: &Collider, params: MoveParams, x: f32, feet: f32, p: Pattern) -> Hop {
+pub(crate) fn hop(c: &Collider, params: MoveParams, x: f32, feet: f32, p: Pattern) -> Hop {
     let mut ctl = Controller::new(params);
     let mut vel = V2::new(
         if p.running {
@@ -345,7 +368,7 @@ fn hop(c: &Collider, params: MoveParams, x: f32, feet: f32, p: Pattern) -> Hop {
         if on_floor {
             let s = c.spot(x, feet);
             if out.spots.last().map(|l| l.0) != Some(s) {
-                out.spots.push((s, x, feet));
+                out.spots.push((s, x, feet, t));
             }
             if left_ground && t > 0.05 {
                 break;
@@ -358,15 +381,7 @@ fn hop(c: &Collider, params: MoveParams, x: f32, feet: f32, p: Pattern) -> Hop {
         if !left_ground && t > 0.25 {
             break;
         }
-        let dir = if t < p.turn_t { p.dir0 } else { p.dir1 };
-        let input = MoveInput {
-            x: dir,
-            jump_pressed: p.jump
-                && (t == 0.0 || p.jump2_t.is_some_and(|j| t < j + DT * 0.5 && t + DT > j)),
-            jump_held: p.jump && t < p.jump2_t.map_or(0.5, |j| j + 0.5),
-            dash_pressed: p.dash_t.is_some_and(|d| t < d + DT * 0.5 && t + DT > d),
-            ..Default::default()
-        };
+        let input = p.input(t, DT);
         let contacts = Contacts {
             on_floor,
             wall: c.wall(x, feet),
@@ -428,7 +443,7 @@ impl<'a> ZoneGraph<'a> {
     }
 
     fn note(&mut self, h: &Hop) {
-        for &(s, x, f) in &h.spots {
+        for &(s, x, f, _) in &h.spots {
             let v = self.pos.entry(s).or_default();
             if v.len() < 2 && !v.iter().any(|&(_, pf)| (pf - f).abs() < 0.5) {
                 v.push((x, f));

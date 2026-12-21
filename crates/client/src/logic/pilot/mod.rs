@@ -1,0 +1,990 @@
+//! The **pilot**: a human-like player bot for play-testing (`--pilot`, `nodes/game/pilot.rs`).
+//!
+//! Unlike the test bots (`--bot`: scripted [`MoveInput`](super::movement::MoveInput), short
+//! teleports, `--invulnerable`), the pilot only *presses keys*: its decisions become key events
+//! through Godot's input map (`nodes/monkey.rs::send_action`), so it walks, jumps, dashes and
+//! swings through exactly the path a player's keyboard takes, with normal damage and normal
+//! vulnerability. It plays like a competent but imperfect person:
+//!
+//! - it sees foes [`Skill::reaction`] late (a short memory of what they did), so a telegraphed
+//!   attack is dodged only sometimes ([`Skill::dodge`]) and never instantly;
+//! - it misjudges range a little ([`Skill::range_lo`]..[`Skill::range_hi`]), so some swings whiff;
+//! - its jumps start a few pixels off and are planned with the real movement controller over
+//!   the zone's tiles ([`nav`]), so a route is one a player could run, and a slip means a replan;
+//! - it drinks a potion when low, revives a downed friend when nobody is on top of it, and
+//!   otherwise does what its [`Order`] says (the trial strategies: [`trial`]).
+//!
+//! Pure logic: [`Pilot::tick`] turns a [`View`] of the world and an [`Order`] into the [`Keys`]
+//! to hold this frame. Never used in normal play (only with `--pilot`).
+
+pub mod nav;
+pub mod preset;
+pub mod trial;
+
+use std::collections::VecDeque;
+
+use super::math::V2;
+use super::movement::MoveParams;
+use nav::{Edge, Nav};
+
+/// How well the pilot plays.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Skill {
+    /// Seconds between something happening and the pilot reacting to it, and the spread.
+    pub reaction: f32,
+    pub reaction_jitter: f32,
+    /// Chance to dodge a telegraphed attack it is in reach of.
+    pub dodge: f32,
+    /// A swing starts when the foe looks this far inside the true reach (a range: some whiff).
+    pub range_lo: f32,
+    pub range_hi: f32,
+    /// Pixels a jump starts away from the ideal spot (each way).
+    pub sloppy_px: f32,
+    /// Seconds between attack presses.
+    pub swing_gap: f32,
+    /// Drink a potion below this share of Max HP.
+    pub potion_at: f32,
+}
+
+impl Skill {
+    /// A competent player: a quarter-second reaction, dodges half the telegraphs, a few whiffs.
+    pub const COMPETENT: Skill = Skill {
+        reaction: 0.24,
+        reaction_jitter: 0.06,
+        dodge: 0.5,
+        range_lo: 0.75,
+        range_hi: 1.2,
+        sloppy_px: 2.5,
+        swing_gap: 0.36,
+        potion_at: 0.35,
+    };
+    /// A careful, quick player (Gold runs).
+    pub const GOOD: Skill = Skill {
+        reaction: 0.18,
+        reaction_jitter: 0.04,
+        dodge: 0.75,
+        range_lo: 0.8,
+        range_hi: 1.05,
+        sloppy_px: 1.5,
+        swing_gap: 0.32,
+        potion_at: 0.4,
+    };
+    /// A new player: slow, rarely dodges, swings early.
+    pub const NOVICE: Skill = Skill {
+        reaction: 0.38,
+        reaction_jitter: 0.1,
+        dodge: 0.15,
+        range_lo: 0.7,
+        range_hi: 1.45,
+        sloppy_px: 4.0,
+        swing_gap: 0.45,
+        potion_at: 0.25,
+    };
+
+    pub fn named(name: &str) -> Option<Skill> {
+        match name {
+            "competent" | "" => Some(Self::COMPETENT),
+            "good" => Some(Self::GOOD),
+            "novice" => Some(Self::NOVICE),
+            _ => None,
+        }
+    }
+}
+
+/// A foe as the pilot sees it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Foe {
+    pub id: u32,
+    pub feet: V2,
+    pub center: V2,
+    /// Hurtbox half width.
+    pub half_w: f32,
+    pub alive: bool,
+    pub aggro: bool,
+    /// Winding up an attack (the telegraph).
+    pub winding: bool,
+    pub flyer: bool,
+    /// A side slash from where we stand would be blocked (shield facing us).
+    pub shielded: bool,
+    /// Can't be hit right now (burrowed, a phase change).
+    pub untouchable: bool,
+    pub hp: i32,
+    pub max_hp: i32,
+}
+
+/// Another player in the zone.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Ally {
+    pub id: u32,
+    pub feet: V2,
+    pub downed: bool,
+}
+
+/// What the pilot knows this frame.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct View {
+    pub t: f32,
+    pub dt: f32,
+    pub feet: V2,
+    pub vel: V2,
+    pub on_floor: bool,
+    pub facing: i8,
+    pub hp: i32,
+    pub max_hp: i32,
+    pub alive: bool,
+    pub potions: u32,
+    /// The side slash's reach (px past the feet).
+    pub reach: f32,
+    /// Swinging now (a press would only be buffered).
+    pub swinging: bool,
+    pub foes: Vec<Foe>,
+    pub allies: Vec<Ally>,
+    /// Up (interact) does something here right now (the game's prompt is up).
+    pub prompt: bool,
+}
+
+/// Which foes to fight.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Fight {
+    /// Don't start fights (a hit back when cornered still happens).
+    #[default]
+    Avoid,
+    /// Foes within `r` of a point.
+    Near(V2, f32),
+    /// Any awake foe within `r` of us.
+    Around(f32),
+    /// These foes first (by id), then nothing else.
+    Only(Vec<u32>),
+}
+
+/// What the strategy wants this frame.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Order {
+    /// Stand within `.1` px (horizontally) of this point.
+    pub go: Option<(V2, f32)>,
+    pub fight: Fight,
+    /// Tap Up once there (an interaction; a new key re-arms it), then wait (and tap again
+    /// after a while if nothing happened).
+    pub tap_up: Option<u32>,
+    /// A list menu is open: pick the option starting with this (the node does the keys).
+    pub menu: Option<&'static str>,
+    /// The pilot may not swing or dash (the lantern's bearer).
+    pub no_attack: bool,
+}
+
+/// Keys to hold this frame (the node turns changes into press / release events).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Keys {
+    pub left: bool,
+    pub right: bool,
+    pub up: bool,
+    pub down: bool,
+    pub jump: bool,
+    pub attack: bool,
+    pub dash: bool,
+    pub interact: bool,
+    pub potion: bool,
+}
+
+impl Keys {
+    fn x(&mut self, dir: f32) {
+        self.left = dir < -0.1;
+        self.right = dir > 0.1;
+    }
+}
+
+/// Counters for the run's report.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Stats {
+    pub swings: u32,
+    pub dodges: u32,
+    pub potions: u32,
+    pub replans: u32,
+    pub slips: u32,
+    pub revives: u32,
+    /// Foes given up on (out of reach for a while).
+    pub gave_up: u32,
+}
+
+/// A tiny deterministic generator (the pilot's dice).
+#[derive(Debug, Clone)]
+struct Dice(u64);
+
+impl Dice {
+    fn next(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 >> 40) as f32 / (1u64 << 24) as f32
+    }
+
+    fn range(&mut self, lo: f32, hi: f32) -> f32 {
+        lo + (hi - lo) * self.next()
+    }
+}
+
+/// A hop in progress: the edge, seconds since its start, left the ground yet.
+#[derive(Debug, Clone, Copy)]
+struct Hop {
+    edge: Edge,
+    t: f32,
+    airborne: bool,
+    /// Where it actually started.
+    x0: f32,
+}
+
+/// Following a route.
+#[derive(Debug, Default)]
+struct Mover {
+    plan: Vec<Edge>,
+    /// Where the plan leads (spot x, spot y, tolerance in px).
+    target: Option<(V2, f32)>,
+    hop: Option<Hop>,
+    /// A frame with jump released before a jump (the key must go up first).
+    prime: bool,
+    /// Seconds without progress, and where it was measured.
+    stuck_t: f32,
+    stuck_x: f32,
+    replan_t: f32,
+    /// Offset of the next hop's start (sloppiness).
+    slop: f32,
+    /// Running-start set-up: backing off from the take-off point.
+    backoff: bool,
+    /// The last search found no route.
+    no_route: bool,
+}
+
+pub struct Pilot {
+    pub skill: Skill,
+    dice: Dice,
+    /// What the pilot remembers of foes, oldest first: (time, foes).
+    seen: VecDeque<(f32, Vec<Foe>)>,
+    /// The reaction delay in use (re-rolled now and then).
+    lag: f32,
+    lag_t: f32,
+    forgive_t: f32,
+    mover: Mover,
+    swing_t: f32,
+    potion_t: f32,
+    /// A dodge on its way: (seconds until it fires, direction).
+    dodge: Option<(f32, f32)>,
+    /// Foes whose current telegraph was already judged (no second roll for the same one).
+    judged: Vec<u32>,
+    /// Range factor for the next swing.
+    range_k: f32,
+    tapped: bool,
+    tap_key: Option<u32>,
+    up_t: f32,
+    last: Keys,
+    /// The foe being fought: (id, its lowest HP seen, seconds since it last lost HP).
+    fighting: Option<(u32, i32, f32)>,
+    /// Foes given up on for now (out of reach): (id, seconds left).
+    ignored: Vec<(u32, f32)>,
+    pub stats: Stats,
+    pub params: MoveParams,
+    /// Debug notes (`--pilot-debug` prints them).
+    pub debug: bool,
+    pub notes: Vec<String>,
+}
+
+/// How far the pilot looks for foes when told to fight "around" itself.
+pub const AROUND: f32 = 150.0;
+
+impl Pilot {
+    pub fn new(skill: Skill, seed: u64, params: MoveParams) -> Self {
+        let mut dice = Dice(seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1);
+        let range_k = dice.range(skill.range_lo, skill.range_hi);
+        Self {
+            skill,
+            lag: skill.reaction,
+            dice,
+            seen: VecDeque::new(),
+            lag_t: 0.0,
+            forgive_t: 0.0,
+            mover: Mover::default(),
+            swing_t: 0.0,
+            potion_t: 0.0,
+            dodge: None,
+            judged: Vec::new(),
+            range_k,
+            tapped: false,
+            tap_key: None,
+            up_t: 0.0,
+            last: Keys::default(),
+            fighting: None,
+            ignored: Vec::new(),
+            stats: Stats::default(),
+            params,
+            debug: false,
+            notes: Vec::new(),
+        }
+    }
+
+    fn note(&mut self, s: String) {
+        if self.debug && self.notes.len() < 64 {
+            self.notes.push(s);
+        }
+    }
+
+    /// Forget the route (a new zone, a respawn).
+    pub fn reset_route(&mut self) {
+        self.mover = Mover::default();
+        self.tapped = false;
+    }
+
+    /// Foes as the pilot perceives them now: as they were `lag` seconds ago (alive / dead and
+    /// positions of foes that weren't there then are taken from now).
+    fn perceived(&self, v: &View) -> Vec<Foe> {
+        let when = v.t - self.lag;
+        let old = self
+            .seen
+            .iter()
+            .rev()
+            .find(|(t, _)| *t <= when)
+            .or(self.seen.front())
+            .map(|(_, f)| f);
+        v.foes
+            .iter()
+            .map(|now| {
+                let f = old
+                    .and_then(|o| o.iter().find(|p| p.id == now.id))
+                    .copied()
+                    .unwrap_or(*now);
+                // (A foe that died a moment ago still looks alive: the pilot swings at it
+                // once more; one that just rose is not noticed yet.)
+                f
+            })
+            .filter(|f| f.alive)
+            .collect()
+    }
+
+    /// One frame: the keys to hold.
+    pub fn tick(&mut self, v: &View, nav: &mut Nav, o: &Order) -> Keys {
+        let dt = v.dt.max(1e-4);
+        self.seen.push_back((v.t, v.foes.clone()));
+        while self.seen.len() > 2
+            && self.seen.get(1).is_some_and(|(t, _)| *t < v.t - 1.0)
+        {
+            self.seen.pop_front();
+        }
+        self.forgive_t += dt;
+        if self.forgive_t > 30.0 {
+            self.forgive_t = 0.0;
+            nav.forgive();
+        }
+        self.lag_t -= dt;
+        if self.lag_t <= 0.0 {
+            self.lag_t = 2.0;
+            let j = self.skill.reaction_jitter;
+            self.lag = (self.skill.reaction + self.dice.range(-j, j)).max(0.05);
+        }
+        self.swing_t -= dt;
+        self.potion_t -= dt;
+        for (_, t) in &mut self.ignored {
+            *t -= dt;
+        }
+        self.ignored.retain(|(_, t)| *t > 0.0);
+        self.up_t -= dt;
+        let mut k = Keys::default();
+        if !v.alive {
+            self.reset_route();
+            self.dodge = None;
+            self.last = k;
+            return k;
+        }
+        let foes = self.perceived(v);
+        // A potion when low (one at a time).
+        if v.max_hp > 0
+            && (v.hp as f32) < v.max_hp as f32 * self.skill.potion_at
+            && v.potions > 0
+            && self.potion_t <= 0.0
+        {
+            self.potion_t = 2.5;
+            self.stats.potions += 1;
+            k.potion = true;
+        }
+        // A dodge already decided on.
+        if let Some((t, dir)) = &mut self.dodge {
+            *t -= dt;
+            if *t <= 0.0 {
+                let dir = *dir;
+                self.dodge = None;
+                if !o.no_attack {
+                    self.stats.dodges += 1;
+                    k.x(dir);
+                    k.dash = true;
+                    self.mover.hop = None;
+                    return self.finish(k);
+                }
+            }
+        }
+        // Telegraphs in reach: dodge some of them.
+        for f in &foes {
+            let near = (f.center.x - v.feet.x).abs() < 56.0 && (f.feet.y - v.feet.y).abs() < 40.0;
+            if f.winding && near {
+                if !self.judged.contains(&f.id) {
+                    self.judged.push(f.id);
+                    if self.dice.next() < self.skill.dodge && self.dodge.is_none() {
+                        let away = if f.center.x > v.feet.x { -1.0 } else { 1.0 };
+                        self.dodge = Some((0.0, away));
+                    }
+                }
+            } else if !f.winding {
+                self.judged.retain(|id| *id != f.id);
+            }
+        }
+        // Revive a downed friend when nobody is right on top of us.
+        let threatened = foes
+            .iter()
+            .any(|f| f.aggro && (f.feet - v.feet).length() < 48.0);
+        if let Some(a) = v
+            .allies
+            .iter()
+            .filter(|a| a.downed && (a.feet - v.feet).length() < 260.0)
+            .min_by(|a, b| {
+                (a.feet - v.feet)
+                    .length()
+                    .total_cmp(&(b.feet - v.feet).length())
+            })
+            && !threatened
+        {
+            let (mk, there) = self.go(v, nav, a.feet, 10.0);
+            if there {
+                k.interact = true;
+                self.stats.revives += u32::from(!self.last.interact);
+            } else {
+                k = Self::merge_move(k, mk);
+            }
+            return self.finish(k);
+        }
+        // Fights.
+        let target = if o.no_attack {
+            None
+        } else {
+            self.pick_target(v, &foes, &o.fight)
+        };
+        // A foe that loses no HP for a while is out of reach (on a ledge it can't get to, up
+        // on the ceiling): leave it for now, as a player would.
+        match (target, &mut self.fighting) {
+            (Some(t), Some((id, low, since))) if *id == t.id => {
+                if t.hp < *low {
+                    *low = t.hp;
+                    *since = 0.0;
+                } else {
+                    *since += dt;
+                    // (Not a foe the order names: those are waited for.)
+                    if *since > 6.0 && !matches!(o.fight, Fight::Only(_)) {
+                        self.ignored.push((t.id, 12.0));
+                        self.fighting = None;
+                        self.stats.gave_up += 1;
+                    }
+                }
+            }
+            (Some(t), _) => self.fighting = Some((t.id, t.hp, 0.0)),
+            (None, _) => self.fighting = None,
+        }
+        if let Some(t) = target
+            && !self.ignored.iter().any(|(id, _)| *id == t.id)
+        {
+            let fk = self.engage(v, nav, &t);
+            return self.finish(Self::merge_move(k, fk));
+        }
+        // Somewhere to be.
+        if let Some((to, tol)) = o.go {
+            let (mk, there) = self.go(v, nav, to, tol);
+            k = Self::merge_move(k, mk);
+            if o.tap_up != self.tap_key {
+                self.tap_key = o.tap_up;
+                self.tapped = false;
+            }
+            // (Tap again if nothing came of it after a while: the press can land on a frame
+            // where the prompt wasn't up yet.)
+            if self.tapped && self.up_t < -2.0 {
+                self.tapped = false;
+            }
+            if there && o.tap_up.is_some() && !self.tapped && v.on_floor && v.prompt {
+                self.tapped = true;
+                self.up_t = 0.0;
+                k.up = true;
+            }
+        }
+        self.finish(k)
+    }
+
+    fn merge_move(mut k: Keys, m: Keys) -> Keys {
+        k.left |= m.left;
+        k.right |= m.right;
+        k.jump |= m.jump;
+        k.dash |= m.dash;
+        k.down |= m.down;
+        k.up |= m.up;
+        k.attack |= m.attack;
+        k
+    }
+
+    fn finish(&mut self, k: Keys) -> Keys {
+        self.last = k;
+        k
+    }
+
+    fn pick_target(&self, v: &View, foes: &[Foe], fight: &Fight) -> Option<Foe> {
+        let dist = |f: &Foe| (f.feet.x - v.feet.x).abs() + (f.feet.y - v.feet.y).abs() * 1.5;
+        let ok = |f: &&Foe| !f.untouchable && !self.ignored.iter().any(|(id, _)| *id == f.id);
+        let pool: Vec<&Foe> = match fight {
+            Fight::Avoid => foes
+                .iter()
+                .filter(ok)
+                // Cornered: something awake right on us is hit back.
+                .filter(|f| f.aggro && (f.center - v.feet).length() < 34.0)
+                .collect(),
+            Fight::Near(p, r) => foes
+                .iter()
+                .filter(ok)
+                .filter(|f| (f.feet - *p).length() <= *r && (f.aggro || (f.feet - *p).length() < r * 0.6))
+                .collect(),
+            Fight::Around(r) => foes
+                .iter()
+                .filter(ok)
+                .filter(|f| (f.feet - v.feet).length() <= *r)
+                .collect(),
+            Fight::Only(ids) => {
+                // In the given order of preference: the first id that stands.
+                return ids
+                    .iter()
+                    .find_map(|id| foes.iter().find(|f| f.id == *id && ok(&f)))
+                    .copied();
+            }
+        };
+        pool.into_iter()
+            .min_by(|a, b| dist(a).total_cmp(&dist(b)))
+            .copied()
+    }
+
+    /// Close in and swing at `f`.
+    fn engage(&mut self, v: &View, nav: &mut Nav, f: &Foe) -> Keys {
+        let mut k = Keys::default();
+        let dx = f.center.x - v.feet.x;
+        let dy = f.feet.y - v.feet.y;
+        let reach = v.reach.max(20.0);
+        // Not on our floor (and not a flyer we can jump at): walk by the planner to a place it
+        // can be hit from.
+        let (c, half) = (f.center, f.half_w);
+        let high = if f.flyer { 95.0 } else { 80.0 };
+        // A flyer that hasn't noticed us: get close enough for it to (it then dives).
+        let lure = f.flyer && !f.aggro;
+        let strike = move |p: V2| {
+            if lure {
+                (p.x - c.x).abs() <= 48.0 && (p - V2::new(0.0, 13.0) - c).length() <= 122.0
+            } else {
+                (p.x - c.x).abs() <= reach + half && c.y >= p.y - high && c.y <= p.y + 4.0
+            }
+        };
+        let jumpable = f.flyer && dy > -90.0 && dy < 30.0;
+        if !strike(v.feet)
+            && ((dy.abs() > 26.0 && !jumpable) || (dx.abs() > 120.0 && dy.abs() > 10.0))
+        {
+            let key = V2::new((c.x / 24.0).round() * 24.0, (c.y / 24.0).round() * 24.0);
+            let (mk, _) = self.go_where(v, nav, key, reach, &strike, &strike);
+            if !self.mover.no_route {
+                return mk;
+            }
+            // Nowhere to hit it from (a flyer up under the ceiling): get under it and wait
+            // for it to come down.
+        }
+        if self.mover.hop.is_some() && !v.on_floor {
+            // Finish a hop in progress first.
+            let (mk, _) = self.go_continue(v, nav);
+            return mk;
+        }
+        self.mover.hop = None;
+        self.mover.plan.clear();
+        let gap = dx.abs() - f.half_w;
+        let want = reach * self.range_k;
+        if f.shielded && v.on_floor && dx.abs() < 46.0 {
+            // Shield towards us: hop over it and come down on its back.
+            k.x(dx.signum());
+            k.jump = !self.last.jump;
+            return k;
+        }
+        if !v.on_floor && dy > 4.0 && dx.abs() < 18.0 {
+            // Above it: a down-slash (pogo).
+            k.down = true;
+            if self.swing_t <= 0.0 {
+                k.attack = true;
+                self.swing();
+            }
+            return k;
+        }
+        if gap > want {
+            k.x(dx.signum());
+        } else if gap < 2.0 {
+            // Too close: step back (contact hurts).
+            k.x(-dx.signum());
+        } else if f32::from(v.facing) * dx < 0.0 {
+            // Face it.
+            k.x(dx.signum());
+        }
+        // A flyer above: jump and slash up at it.
+        let above = f.center.y < v.feet.y - 34.0;
+        if above && dx.abs() < 26.0 && v.on_floor && !self.last.jump {
+            k.jump = true;
+        } else if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
+            k.jump = true;
+        }
+        if gap <= want && self.swing_t <= 0.0 && !v.swinging {
+            k.attack = true;
+            k.up = above && dx.abs() < 24.0;
+            self.swing();
+        }
+        k
+    }
+
+    fn swing(&mut self) {
+        self.swing_t = self.skill.swing_gap * self.dice.range(0.9, 1.25);
+        self.range_k = self.dice.range(self.skill.range_lo, self.skill.range_hi);
+        self.stats.swings += 1;
+    }
+
+    /// Keys to get to `to` (feet, within `tol` px horizontally); `true` when there.
+    pub fn go(&mut self, v: &View, nav: &mut Nav, to: V2, tol: f32) -> (Keys, bool) {
+        let (gx, gy) = (to.x, to.y);
+        let wide = tol.max(8.0);
+        self.go_where(
+            v,
+            nav,
+            to,
+            tol,
+            &move |f: V2| (f.x - gx).abs() <= wide && (f.y - gy).abs() <= 14.0,
+            &move |f: V2| (f.x - gx).abs() <= tol && (f.y - gy).abs() <= 14.0,
+        )
+    }
+
+    /// Keys to get to a standing place where `goal(feet)` holds (planned spots) / `there(feet)`
+    /// (where we stand now); `key` names the destination (a new one replans) and `tol` is how
+    /// close to it walking straight is enough.
+    fn go_where(
+        &mut self,
+        v: &View,
+        nav: &mut Nav,
+        key: V2,
+        tol: f32,
+        goal: &dyn Fn(V2) -> bool,
+        there: &dyn Fn(V2) -> bool,
+    ) -> (Keys, bool) {
+        let dt = v.dt.max(1e-4);
+        let to = key;
+        let changed = self
+            .mover
+            .target
+            .is_none_or(|(p, t)| (p - to).length() > 20.0 || (t - tol).abs() > 0.5);
+        if changed {
+            // (A goal next to one just found unreachable: don't search again right away.)
+            let near_failed = self.mover.no_route
+                && self.mover.target.is_some_and(|(p, _)| (p - to).length() < 96.0);
+            self.mover.target = Some((to, tol));
+            self.mover.plan.clear();
+            self.mover.backoff = false;
+            if !near_failed {
+                self.mover.replan_t = 0.0;
+                self.mover.no_route = false;
+            }
+        }
+        if self.mover.hop.is_some() {
+            return self.go_continue(v, nav);
+        }
+        if there(v.feet) && v.on_floor {
+            self.mover.plan.clear();
+            return (Keys::default(), true);
+        }
+        if !v.on_floor {
+            // Knocked into the air or falling: wait to land (steer a little toward the goal).
+            let mut k = Keys::default();
+            if (to.x - v.feet.x).abs() > tol {
+                k.x((to.x - v.feet.x).signum() * 0.5);
+            }
+            return (k, false);
+        }
+        let Some(cur) = nav.spot_at(v.feet) else {
+            // The planner doesn't see a floor here (a moving platform, a crumble): walk.
+            let mut k = Keys::default();
+            k.x((to.x - v.feet.x).signum());
+            return (k, false);
+        };
+        self.mover.replan_t -= dt;
+        let on_plan = self.mover.plan.iter().any(|e| e.from == cur);
+        if (!on_plan && (!self.mover.plan.is_empty() || self.mover.replan_t <= 0.0))
+            || self.mover.replan_t <= 0.0
+        {
+            let g = |s: (i32, i32)| goal(nav::spot_feet(s));
+            match nav.plan(cur, &g, to, 4_000) {
+                Some(p) => {
+                    self.mover.plan = p;
+                    self.mover.replan_t = 3.0;
+                    self.mover.no_route = false;
+                }
+                None => {
+                    self.note(format!(
+                        "no route from {cur:?} ({:.0},{:.0}) to ({:.0},{:.0})",
+                        v.feet.x, v.feet.y, to.x, to.y
+                    ));
+                    // No route (yet): walk straight at it and try again in a moment.
+                    self.mover.no_route = true;
+                    self.mover.plan.clear();
+                    self.mover.replan_t = 1.0;
+                }
+            }
+            self.stats.replans += 1;
+            self.mover.slop = self.dice.range(-self.skill.sloppy_px, self.skill.sloppy_px);
+        }
+        let i = self
+            .mover
+            .plan
+            .iter()
+            .position(|e| e.from == cur)
+            .unwrap_or(0);
+        self.mover.plan.drain(..i.min(self.mover.plan.len()));
+        // Walk along the floor to the next take-off.
+        let next = self.mover.plan.iter().position(|e| !e.is_walk());
+        let mut k = Keys::default();
+        let Some(n) = next else {
+            // Only walking left (or no route): straight there.
+            let dx = to.x - v.feet.x;
+            if dx.abs() > tol.min(3.0) {
+                k.x(dx.signum());
+            }
+            self.watch_stuck(v, nav, cur, dt);
+            return (k, false);
+        };
+        let e = self.mover.plan[n];
+        let start = e.x + self.mover.slop;
+        let dx = start - v.feet.x;
+        let speed = v.vel.x.abs();
+        let running_ok = e.pat.running
+            && e.pat.dir0 != 0.0
+            && v.vel.x.signum() == e.pat.dir0.signum()
+            && speed >= self.params.run_speed * 0.75;
+        let on_spot = e.from == cur;
+        if on_spot && e.pat.running && !running_ok && !self.mover.backoff && dx.abs() < 14.0 {
+            // Need a run-up: back off first.
+            self.mover.backoff = true;
+        }
+        if !e.pat.running {
+            self.mover.backoff = false;
+        }
+        if self.mover.backoff {
+            let back = start - e.pat.dir0.signum() * 20.0;
+            if (back - v.feet.x).abs() > 3.0 {
+                k.x((back - v.feet.x).signum());
+                self.watch_stuck(v, nav, cur, dt);
+                return (k, false);
+            }
+            self.mover.backoff = false;
+        }
+        let ready = on_spot
+            && if e.pat.running {
+                running_ok && dx.abs() <= 7.0
+            } else {
+                dx.abs() <= 3.0 && speed < 40.0
+            };
+        if ready {
+            if e.pat.jump && self.last.jump {
+                // Let go of jump for a frame first.
+                self.mover.prime = true;
+                return (k, false);
+            }
+            self.mover.hop = Some(Hop {
+                edge: e,
+                t: 0.0,
+                airborne: false,
+                x0: v.feet.x,
+            });
+            self.mover.plan.remove(n);
+            return self.go_continue(v, nav);
+        }
+        if dx.abs() > 2.0 || e.pat.running {
+            let dir = if e.pat.running && dx.abs() <= 7.0 {
+                e.pat.dir0
+            } else {
+                dx.signum()
+            };
+            k.x(dir);
+        }
+        self.watch_stuck(v, nav, cur, dt);
+        (k, false)
+    }
+
+    /// Runs the hop in progress.
+    fn go_continue(&mut self, v: &View, nav: &mut Nav) -> (Keys, bool) {
+        let dt = v.dt.max(1e-4);
+        let Some(mut h) = self.mover.hop else {
+            return (Keys::default(), false);
+        };
+        let p = h.edge.pat;
+        let mut k = Keys::default();
+        let dir = if h.t < p.turn_t { p.dir0 } else { p.dir1 };
+        k.x(dir);
+        // Jump: held from the start for half a second (a second press with an air jump, after
+        // a frame released).
+        k.jump = p.jump
+            && match p.jump2_t {
+                // (Released for the frame before the second press.)
+                Some(j) => h.t < j - dt * 1.5 || (h.t >= j - dt * 0.5 && h.t < j + 0.5),
+                None => h.t < 0.5,
+            };
+        k.dash = p.dash_t.is_some_and(|d| h.t >= d && h.t < d + dt * 1.5);
+        if !v.on_floor {
+            h.airborne = true;
+        }
+        h.t += dt;
+        let landed = v.on_floor && (h.airborne || !p.jump) && h.t > 0.1;
+        let walked_off = !p.jump && v.on_floor && !h.airborne && h.t > 0.6;
+        if landed || walked_off || h.t > 2.8 {
+            self.mover.hop = None;
+            let now = nav.spot_at(v.feet);
+            if now != Some(h.edge.to) {
+                self.note(format!(
+                    "slip {:?} -> {:?}: landed {:?} at ({:.0},{:.0}) after {:.2}s, from x {:.1} (planned {:.1}) {:?}",
+                    h.edge.from, h.edge.to, now, v.feet.x, v.feet.y, h.t, h.x0, h.edge.x, h.edge.pat
+                ));
+                self.stats.slips += 1;
+                nav.fail(h.edge.from, h.edge.to);
+                self.mover.plan.clear();
+            }
+            self.mover.slop = self.dice.range(-self.skill.sloppy_px, self.skill.sloppy_px);
+            return (Keys::default(), false);
+        }
+        self.mover.hop = Some(h);
+        (k, false)
+    }
+
+    /// No progress along the floor for a while: the next step is blocked (an enemy, a gate
+    /// the planner thinks open, a crate): plan around it.
+    fn watch_stuck(&mut self, v: &View, nav: &mut Nav, cur: (i32, i32), dt: f32) {
+        if (v.feet.x - self.mover.stuck_x).abs() > 6.0 {
+            self.mover.stuck_x = v.feet.x;
+            self.mover.stuck_t = 0.0;
+            return;
+        }
+        self.mover.stuck_t += dt;
+        if self.mover.stuck_t > 2.0 {
+            self.mover.stuck_t = 0.0;
+            let next = self.mover.plan.first().copied();
+            self.note(format!(
+                "stuck at ({:.0},{:.0}) spot {cur:?}, next {:?}",
+                v.feet.x, v.feet.y, next
+            ));
+            if let Some(e) = self.mover.plan.first() {
+                nav.fail(cur, e.to);
+            }
+            self.mover.plan.clear();
+            self.mover.backoff = false;
+            self.stats.slips += 1;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::movement::{Contacts, Controller, MoveInput};
+    use crate::logic::reach::Collider;
+    use crate::logic::trials::TrialKind;
+    use crate::logic::zone::ZoneDef;
+
+    fn room(kind: TrialKind) -> ZoneDef {
+        let path = format!(
+            "{}/../../godot/levels/trials/{}.zone",
+            env!("CARGO_MANIFEST_DIR"),
+            kind.base_zone()
+        );
+        ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap()
+    }
+
+    /// Plays the pilot's keys through the real controller against the tile collider (one
+    /// frame of input lag, like key events), until it stands at `to` or time runs out.
+    fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
+        let c = Collider::new(z);
+        let params = MoveParams::default();
+        let mut nav = Nav::new(z, params, &[]);
+        let mut pilot = Pilot::new(Skill::COMPETENT, 7, params);
+        let mut ctl = Controller::new(params);
+        let (mut x, mut feet, mut vel) = (from.x, from.y, V2::ZERO);
+        let dt = 1.0 / 60.0;
+        let mut t = 0.0;
+        let mut held = Keys::default();
+        let mut prev = Keys::default();
+        let order = Order {
+            go: Some((to, 6.0)),
+            ..Default::default()
+        };
+        while t < secs {
+            let on_floor = c.on_floor(x, feet);
+            let v = View {
+                t,
+                dt,
+                feet: V2::new(x, feet),
+                vel,
+                on_floor,
+                facing: 1,
+                hp: 10,
+                max_hp: 10,
+                alive: true,
+                reach: 30.0,
+                ..Default::default()
+            };
+            let keys = pilot.tick(&v, &mut nav, &order);
+            // Last frame's keys act this frame.
+            let input = MoveInput {
+                x: f32::from(i8::from(held.right) - i8::from(held.left)),
+                jump_pressed: held.jump && !prev.jump,
+                jump_held: held.jump,
+                dash_pressed: held.dash && !prev.dash,
+                ..Default::default()
+            };
+            prev = held;
+            held = keys;
+            let contacts = Contacts {
+                on_floor,
+                wall: c.wall(x, feet),
+            };
+            let (nv, _) = ctl.step(dt, &input, contacts, vel);
+            let (nx, nf, nv) = c.slide(x, feet, nv * dt, nv);
+            x = nx;
+            feet = nf;
+            vel = nv;
+            t += dt;
+            if (x - to.x).abs() <= 6.0 && (feet - to.y).abs() <= 14.0 && c.on_floor(x, feet) {
+                return (true, V2::new(x, feet), pilot.stats);
+            }
+        }
+        (false, V2::new(x, feet), pilot.stats)
+    }
+
+    #[test]
+    fn the_pilot_climbs_the_vault_shaft_to_the_upper_plate() {
+        let z = room(TrialKind::Plates);
+        let plates = crate::logic::trials::plates(&z);
+        let lock1: Vec<V2> = plates.iter().filter(|p| p.lock == 1).map(|p| p.pos).collect();
+        let (lo, hi) = if lock1[0].y > lock1[1].y {
+            (lock1[0], lock1[1])
+        } else {
+            (lock1[1], lock1[0])
+        };
+        let (ok, at, st) = walk(&z, lo, hi, 20.0);
+        assert!(ok, "stuck at {at:?} (wanted {hi:?}), {st:?}");
+        let (ok, at, st) = walk(&z, hi, lo, 20.0);
+        assert!(ok, "down: stuck at {at:?} (wanted {lo:?}), {st:?}");
+    }
+
+    #[test]
+    fn the_pilot_walks_every_trial_room_end_to_end_with_real_keys() {
+        for k in TrialKind::ALL {
+            let z = room(k);
+            // The far end of the spawn's floor (every room's goal side).
+            let far_x = (z.width as f32 - 3.5) * crate::logic::zone::TILE;
+            let to = V2::new(far_x, z.spawn.y);
+            let (ok, at, st) = walk(&z, z.spawn, to, 90.0);
+            assert!(ok, "{k:?}: stuck at {at:?} (wanted {to:?}), {st:?}");
+        }
+    }
+}
