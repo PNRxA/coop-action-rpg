@@ -8,7 +8,7 @@
 #   scripts/soak.sh churn [CYCLES]  # the relay under join / leave churn (default 600 cycles)
 #
 # Options (before the mode): --no-build, --out=DIR. Every client logs `[perf-soak]` lines
-# (RSS, nodes, orphan nodes, objects, resources, texture memory) every 30 s wall time; the
+# (RSS, nodes, orphan nodes, objects, resources, texture memory) every 30 s of game time; the
 # summary prints first / peak / last of each and the growth over the second half of the run
 # (warm-up excluded). Uses the release-library mirror of the project that scripts/perf.sh makes.
 set -uo pipefail

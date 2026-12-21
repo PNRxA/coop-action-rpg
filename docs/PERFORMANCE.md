@@ -106,6 +106,9 @@ What the measurements showed, in order of impact:
 2. **Allocator memory after a burst of compositions.** Freed multi-MB buffers stayed resident
    (glibc raises its mmap threshold): +75 MB RSS after 30 arrivals. `malloc_trim` once the
    burst is done brings RSS back to the old 265 MB.
+   The look cache also kept every look ever composed (40, each 1.2-2.4 MB of texture memory):
+   in a 60-minute soak with an outfit change every 90 s Godot's memory climbed by ~100 MB.
+   Now at most 8 looks nobody wears are kept (`UNUSED_LOOKS`), plus whatever is on screen.
 3. **Saves wrote and fsynced on the main thread** on every kill, pickup, level-up and harvest
    (1-6 ms, spikes to 119 ms on a busy disk). These now go through a background writer
    (`logic/savefile.rs::write_atomic_soon`): same atomic temp + fsync + rename + `.bak`, one

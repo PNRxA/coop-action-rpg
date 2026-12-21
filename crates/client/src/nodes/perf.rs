@@ -11,7 +11,7 @@
 //!   afterwards. CPU-side numbers: frame interval, the game tick and its per-system spans,
 //!   Rust allocations per frame. GPU-side proxies: draw calls, objects, primitives,
 //!   texture / video memory (0 headless).
-//! - `--perf-soak=<secs>`: every SECS a `[perf-soak]` line with RSS, nodes, orphan nodes,
+//! - `--perf-soak=<secs>`: every SECS of game time a `[perf-soak]` line with RSS, nodes, orphan nodes,
 //!   objects, resources and texture memory (leak hunting over long runs).
 
 use std::collections::VecDeque;
@@ -110,7 +110,9 @@ pub struct PerfProbe {
     recent: VecDeque<f32>,
     rec: Option<Record>,
     done: bool,
-    soak_t: Option<Instant>,
+    /// Game seconds since start, and when the next `[perf-soak]` line is due.
+    game_t: f64,
+    soak_next: f64,
     started: Option<Instant>,
     prev_probe: Option<Instant>,
     overlay: Option<(Gd<CanvasLayer>, Gd<PerfOverlay>)>,
@@ -161,7 +163,7 @@ impl INode for PerfProbe {
         }
     }
 
-    fn process(&mut self, _delta: f64) {
+    fn process(&mut self, delta: f64) {
         let now = Instant::now();
         let dt_ms = self
             .last
@@ -195,11 +197,10 @@ impl INode for PerfProbe {
             self.harness_frame(dt_ms, da, db, &spans, &span_allocs, around);
         }
         if let Some(every) = self.cfg.soak {
-            let due = self
-                .soak_t
-                .is_none_or(|t| now.duration_since(t).as_secs_f64() >= every);
-            if due {
-                self.soak_t = Some(now);
+            // Game time (a --fixed-fps soak runs many times faster than the clock).
+            self.game_t += delta;
+            if self.game_t >= self.soak_next {
+                self.soak_next = self.game_t + every;
                 self.soak_line();
             }
         }
@@ -402,7 +403,7 @@ impl PerfProbe {
     }
 
     fn soak_line(&self) {
-        let t = self.started.map_or(0.0, |s| s.elapsed().as_secs_f64());
+        let t = self.game_t;
         godot_print!(
             "[perf-soak] t={t:.0} rss_mb={:.1} static_mb={:.1} nodes={:.0} orphans={:.0} objects={:.0} resources={:.0} texture_mb={:.1} remotes={} enemies={} allocs={}",
             perf::rss_bytes() as f64 / 1048576.0,
