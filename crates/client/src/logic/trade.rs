@@ -10,6 +10,28 @@
 //! Cheating is not a concern here (a modified client can always give itself items); accidental
 //! loss is: items that don't fit the bag at commit time are handed back to the caller to put
 //! somewhere safe (stash / dropped at the player's feet), never discarded.
+//!
+//! **Crash-safe commit (journal, protocol v14).** Committing each half on its own could
+//! duplicate or lose items when a connection dropped between the two halves (one side
+//! committed, the other never heard it was agreed). Now, once both sides are ready on the same
+//! offers, each side first *prepares*: it moves what it gives out of the bag into a
+//! [`PendingTrade`] in its character save (escrow) and saves, then sends `Prepared`. A side
+//! *commits* (takes what it gets) only when it is prepared itself and has heard the peer is
+//! prepared or committed; it then sends `Sync { state: committed }`. A journal entry is
+//! deleted once both sides are known to have committed (or the trade is known to be off). If
+//! the connection drops in between, the entries survive restarts and are resolved the next
+//! time both players are online in the same world (any zone): each side tells the other the
+//! state of its entry ([`Journal::on_peer`]), and the rules below make both end up committed or
+//! both aborted (escrow returned), never one of each:
+//!
+//! | me \ peer says | none (never prepared / aborted / finished) | prepared | committed |
+//! | --- | --- | --- | --- |
+//! | prepared | abort: escrow back to the bag | commit | commit, delete |
+//! | committed | delete (the peer finished) | keep, tell them | delete |
+//!
+//! A side commits only after hearing the peer's nonce from a prepared or committed peer, so
+//! "none" from a peer that knows our nonce can't come from a committed peer; a peer that never
+//! heard our nonce can't have committed either (it needed our `Prepared`), so it aborts too.
 
 use super::character::Character;
 use super::items::Item;
@@ -267,6 +289,216 @@ impl Trade {
     }
 }
 
+/// Journal entry state (`TradeStep::Sync::state`: 0 = no entry).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum JState {
+    Prepared,
+    Committed,
+}
+
+impl JState {
+    pub fn wire(state: Option<JState>) -> u8 {
+        match state {
+            None => 0,
+            Some(JState::Prepared) => 1,
+            Some(JState::Committed) => 2,
+        }
+    }
+
+    pub fn from_wire(n: u8) -> Option<JState> {
+        match n {
+            1 => Some(JState::Prepared),
+            2 => Some(JState::Committed),
+            _ => None,
+        }
+    }
+}
+
+/// A trade this character agreed to and hasn't finished with its peer (saved with the
+/// character; see the module docs).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PendingTrade {
+    /// Our entry's id (random, never 0).
+    pub nonce: u64,
+    /// The peer's entry id, once heard (0 = not yet).
+    #[serde(default)]
+    pub peer_nonce: u64,
+    /// Character name of the peer (who to resolve it with after reconnecting).
+    pub peer_name: String,
+    /// What we give (in escrow while prepared).
+    pub gave: Vec<Item>,
+    pub gave_coins: u32,
+    /// What we get once committed.
+    pub got: Vec<Item>,
+    pub got_coins: u32,
+    pub state: JState,
+    /// When it was prepared (unix seconds; the log and a "pending since" line).
+    #[serde(default)]
+    pub since: u64,
+}
+
+impl PendingTrade {
+    pub fn moves_anything(&self) -> bool {
+        !self.gave.is_empty() || !self.got.is_empty() || self.gave_coins > 0 || self.got_coins > 0
+    }
+}
+
+/// What [`Journal::on_peer`] did with one message.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Resolution {
+    /// The entry was committed now (the trade happened for us): what we got.
+    pub committed: Option<PendingTrade>,
+    /// The entry was aborted: escrow back in the bag.
+    pub aborted: Option<PendingTrade>,
+    /// Items that did not fit the bag (committed or aborted): put them somewhere safe.
+    pub overflow: Vec<Item>,
+    /// Entry finished and removed.
+    pub deleted: bool,
+    /// Message to send back: `Sync { mine, yours, state, reply }`.
+    pub send: Option<(u64, u64, u8, bool)>,
+    /// The journal changed (save it before sending).
+    pub changed: bool,
+}
+
+/// This character's unfinished trades (`Character::coop.trades`).
+pub type Journal = Vec<PendingTrade>;
+
+/// Prepares our half of an agreed trade: checks, then moves what we give out of the bag and
+/// the coins into a new journal entry (escrow). The caller saves, then sends `Prepared`.
+pub fn prepare(
+    t: &mut Trade,
+    c: &mut Character,
+    journal: &mut Journal,
+    peer_name: &str,
+    nonce: u64,
+    now: u64,
+) -> Result<u64, TradeError> {
+    if !t.agreed() {
+        return Err(TradeError::NotOpen);
+    }
+    t.check(c)?;
+    let mut gave = Vec::new();
+    for (i, _) in &t.mine {
+        if let Some(it) = c.bag.take(*i) {
+            gave.push(it);
+        }
+    }
+    c.coins -= t.my_coins;
+    let nonce = nonce.max(1);
+    journal.push(PendingTrade {
+        nonce,
+        peer_nonce: 0,
+        peer_name: peer_name.to_owned(),
+        gave,
+        gave_coins: t.my_coins,
+        got: t.theirs.clone(),
+        got_coins: t.their_coins,
+        state: JState::Prepared,
+        since: now,
+    });
+    t.phase = Phase::Done;
+    Ok(nonce)
+}
+
+fn put_back(c: &mut Character, items: &[Item], coins: u32, overflow: &mut Vec<Item>) {
+    c.coins = c.coins.saturating_add(coins);
+    for it in items {
+        if let Err(back) = c.bag.add(it.clone()) {
+            overflow.push(back);
+        }
+    }
+}
+
+/// The entry of `journal` a message from `peer_name` is about: the sender's entry is
+/// `their` (its `mine`), ours is `ours` (its `yours`, 0 = it doesn't know it).
+pub fn find(journal: &Journal, peer_name: &str, their: u64, ours: u64) -> Option<usize> {
+    journal.iter().position(|e| {
+        e.peer_name == peer_name
+            && ((ours != 0 && e.nonce == ours) || (their != 0 && e.peer_nonce == their))
+    })
+}
+
+/// The peer `peer_name` says its entry `their` (about our entry `ours`) is in `peer_state`
+/// (`None` = it has no such trade). Applies the table in the module docs to our matching
+/// entry. `reply`: the message was itself an answer (never answered again).
+pub fn on_peer(
+    journal: &mut Journal,
+    c: &mut Character,
+    peer_name: &str,
+    their: u64,
+    ours: u64,
+    peer_state: Option<JState>,
+    reply: bool,
+) -> Resolution {
+    let mut r = Resolution::default();
+    let Some(i) = find(journal, peer_name, their, ours) else {
+        if !reply && their != 0 {
+            r.send = Some((0, their, 0, true));
+        }
+        return r;
+    };
+    if their != 0 && journal[i].peer_nonce != their {
+        journal[i].peer_nonce = their;
+        r.changed = true;
+    }
+    let mine = journal[i].nonce;
+    let mut just_committed = false;
+    match (journal[i].state, peer_state) {
+        (JState::Prepared, Some(_)) => {
+            let e = journal[i].clone();
+            put_back(c, &e.got, e.got_coins, &mut r.overflow);
+            journal[i].state = JState::Committed;
+            r.committed = Some(e);
+            r.changed = true;
+            just_committed = true;
+            if peer_state == Some(JState::Committed) {
+                journal.remove(i);
+                r.deleted = true;
+            }
+        }
+        (JState::Prepared, None) => {
+            let e = journal.remove(i);
+            put_back(c, &e.gave, e.gave_coins, &mut r.overflow);
+            r.aborted = Some(e);
+            r.deleted = true;
+            r.changed = true;
+        }
+        (JState::Committed, None | Some(JState::Committed)) => {
+            journal.remove(i);
+            r.deleted = true;
+            r.changed = true;
+        }
+        (JState::Committed, Some(JState::Prepared)) => {}
+    }
+    // Answer a question, and tell the peer when we just committed (it may be waiting for
+    // that to commit or to forget the trade). Answers are never answered.
+    if !reply || just_committed {
+        let state = if r.aborted.is_some() { 0 } else { 2 };
+        let state = if r.deleted || r.committed.is_some() || r.aborted.is_some() {
+            state
+        } else {
+            JState::wire(journal.iter().find(|e| e.nonce == mine).map(|e| e.state))
+        };
+        r.send = Some((mine, their, state, true));
+    }
+    r
+}
+
+/// Live trade: the peer said it aborted before preparing (`Cancel` after we prepared, while we
+/// haven't heard its `Prepared`): it never will, so our escrow goes back.
+pub fn abort_unheard(journal: &mut Journal, c: &mut Character, nonce: u64) -> Option<Resolution> {
+    let i = journal
+        .iter()
+        .position(|e| e.nonce == nonce && e.peer_nonce == 0 && e.state == JState::Prepared)?;
+    let mut r = Resolution::default();
+    let e = journal.remove(i);
+    put_back(c, &e.gave, e.gave_coins, &mut r.overflow);
+    r.aborted = Some(e);
+    r.deleted = true;
+    r.changed = true;
+    Some(r)
+}
+
 /// Kinship XP for a finished trade.
 pub const TRADE_KINSHIP_XP: f32 = 15.0;
 
@@ -419,5 +651,279 @@ mod tests {
         let first = 0;
         deliver(&mut tb, ta.set_offer(&a, &[first], 0).unwrap());
         assert!(ta.ready(&a).is_ok());
+    }
+
+    // ---- Journal: a client killed at every step of a trade ----
+
+    #[derive(Clone, Debug)]
+    enum Msg {
+        Out(Out),
+        Prepared(u64),
+        Sync(u64, u64, u8, bool),
+        Cancel,
+    }
+
+    #[derive(Clone)]
+    struct Side {
+        name: &'static str,
+        c: Character,
+        j: Journal,
+        t: Option<Trade>,
+        live: u64,
+        /// What a restart loads (saved at every journal change).
+        saved: (Character, Journal),
+        next_nonce: u64,
+    }
+
+    impl Side {
+        fn save(&mut self) {
+            self.saved = (self.c.clone(), self.j.clone());
+        }
+        fn crash(&mut self) {
+            self.c = self.saved.0.clone();
+            self.j = self.saved.1.clone();
+            self.t = None;
+            self.live = 0;
+        }
+        /// Both ready: prepare (escrow), save, tell the peer.
+        fn try_prepare(&mut self, out: &mut Vec<Msg>, peer: &str) {
+            let Some(t) = &mut self.t else { return };
+            if !t.agreed() {
+                return;
+            }
+            self.next_nonce += 1;
+            let n = prepare(t, &mut self.c, &mut self.j, peer, self.next_nonce, 0).unwrap();
+            self.live = n;
+            self.save();
+            out.push(Msg::Prepared(n));
+        }
+        fn on(&mut self, m: Msg, peer: &str, out: &mut Vec<Msg>) {
+            match m {
+                Msg::Out(o) => {
+                    if let Some(t) = &mut self.t {
+                        match o {
+                            Out::Offer { rev, items, coins } => t.on_offer(rev, items, coins),
+                            Out::Ready { rev, peer_rev } => t.on_ready(rev, peer_rev),
+                        }
+                    }
+                    self.try_prepare(out, peer);
+                }
+                Msg::Prepared(n) => {
+                    let r = on_peer(
+                        &mut self.j,
+                        &mut self.c,
+                        peer,
+                        n,
+                        self.live,
+                        Some(JState::Prepared),
+                        false,
+                    );
+                    self.after(r, out);
+                }
+                Msg::Sync(mine, yours, st, reply) => {
+                    let r = on_peer(
+                        &mut self.j,
+                        &mut self.c,
+                        peer,
+                        mine,
+                        yours,
+                        JState::from_wire(st),
+                        reply,
+                    );
+                    self.after(r, out);
+                }
+                Msg::Cancel => {
+                    self.t = None;
+                    if let Some(r) = abort_unheard(&mut self.j, &mut self.c, self.live) {
+                        self.after(r, out);
+                    }
+                }
+            }
+        }
+        fn after(&mut self, r: Resolution, out: &mut Vec<Msg>) {
+            assert!(r.overflow.is_empty());
+            if r.changed {
+                self.save();
+            }
+            if let Some((a, b, c, d)) = r.send {
+                out.push(Msg::Sync(a, b, c, d));
+            }
+        }
+        /// After a reconnect: ask about every unfinished entry.
+        fn resync(&self, out: &mut Vec<Msg>) {
+            for e in &self.j {
+                out.push(Msg::Sync(
+                    e.nonce,
+                    e.peer_nonce,
+                    JState::wire(Some(e.state)),
+                    false,
+                ));
+            }
+        }
+    }
+
+    fn worth(c: &Character) -> (u32, u32, u32) {
+        (
+            c.coins,
+            c.bag.count_of(base_def(901).unwrap().id),
+            c.bag.count_of(base_def(902).unwrap().id),
+        )
+    }
+
+    fn escrow(j: &Journal) -> (u32, u32, u32) {
+        let mut w = (0, 0, 0);
+        for e in j.iter().filter(|e| e.state == JState::Prepared) {
+            w.0 += e.gave_coins;
+            for it in &e.gave {
+                if it.def == base_def(901).unwrap().id {
+                    w.1 += u32::from(it.count);
+                } else if it.def == base_def(902).unwrap().id {
+                    w.2 += u32::from(it.count);
+                }
+            }
+        }
+        w
+    }
+
+    /// Runs the whole trade with message delivery in order (A's and B's messages
+    /// interleaved by `order`), killing `victim` after `kill_at` deliveries; then both come
+    /// back online and resolve. Returns (A, B) characters.
+    fn play(kill_at: usize, victim: usize, a_first: bool) -> (Side, Side) {
+        let (a, b, ta, tb) = pair();
+        let mk = |name, c: Character, t| Side {
+            name,
+            saved: (c.clone(), Vec::new()),
+            c,
+            j: Vec::new(),
+            t: Some(t),
+            live: 0,
+            next_nonce: if name == "Ann" { 100 } else { 200 },
+        };
+        let mut sides = [mk("Ann", a, ta), mk("Bea", b, tb)];
+        // Queues: messages to A, to B.
+        let mut q: [std::collections::VecDeque<Msg>; 2] = Default::default();
+        let slot_a = sides[0].c.bag.find(base_def(901).unwrap().id).unwrap();
+        let slot_b = sides[1].c.bag.find(base_def(902).unwrap().id).unwrap();
+        let oa = sides[0].t.as_mut().unwrap().set_offer(&sides[0].c, &[slot_a], 120).unwrap();
+        q[1].push_back(Msg::Out(oa));
+        let ob = sides[1].t.as_mut().unwrap().set_offer(&sides[1].c, &[slot_b], 0).unwrap();
+        q[0].push_back(Msg::Out(ob));
+        // Ready: both press it right away (their Ready is queued behind their offer).
+        let ra = {
+            let s = &mut sides[0];
+            let t = s.t.as_mut().unwrap();
+            // A agrees to B's offer: deliver B's offer first.
+            if let Some(Msg::Out(o)) = q[0].pop_front() {
+                if let Out::Offer { rev, items, coins } = o {
+                    t.on_offer(rev, items, coins);
+                }
+            }
+            t.ready(&s.c).unwrap()
+        };
+        q[1].push_back(Msg::Out(ra));
+        let rb = {
+            let s = &mut sides[1];
+            let t = s.t.as_mut().unwrap();
+            if let Some(Msg::Out(Out::Offer { rev, items, coins })) = q[1].pop_front() {
+                t.on_offer(rev, items, coins);
+            }
+            t.ready(&s.c).unwrap()
+        };
+        q[0].push_back(Msg::Out(rb));
+        let names = ["Ann", "Bea"];
+        let mut delivered = 0;
+        let mut crashed = false;
+        let mut turn = usize::from(!a_first);
+        for _ in 0..200 {
+            if !crashed && delivered == kill_at {
+                crashed = true;
+                sides[victim].crash();
+                // Everything in flight to or from the victim is lost with its connection.
+                q[0].clear();
+                q[1].clear();
+                // The survivor sees them leave: a live trade that hasn't prepared ends.
+                let other = 1 - victim;
+                sides[other].t = None;
+                // Both are back: each asks about its unfinished trades.
+                let mut out = Vec::new();
+                sides[0].resync(&mut out);
+                q[1].extend(out);
+                let mut out = Vec::new();
+                sides[1].resync(&mut out);
+                q[0].extend(out);
+            }
+            let who = if q[turn].is_empty() { 1 - turn } else { turn };
+            turn = 1 - turn;
+            let Some(m) = q[who].pop_front() else { break };
+            delivered += 1;
+            let mut out = Vec::new();
+            sides[who].on(m, names[1 - who], &mut out);
+            q[1 - who].extend(out);
+        }
+        assert!(q[0].is_empty() && q[1].is_empty(), "no quiescence");
+        if !crashed {
+            assert!(delivered < 14, "the kill points don't cover every step ({delivered})");
+        }
+        let [a, b] = sides;
+        (a, b)
+    }
+
+    #[test]
+    fn a_killed_client_at_any_step_never_duplicates_or_loses_anything() {
+        let (a0, b0, _, _) = pair();
+        let total = |x: (u32, u32, u32), y: (u32, u32, u32)| (x.0 + y.0, x.1 + y.1, x.2 + y.2);
+        let before = total(worth(&a0), worth(&b0));
+        let mut outcomes = std::collections::BTreeMap::new();
+        for a_first in [true, false] {
+            for victim in 0..2 {
+                for kill_at in 0..15 {
+                    let (a, b) = play(kill_at, victim, a_first);
+                    let ctx = format!("kill {} after {kill_at} deliveries (a_first={a_first})", ["Ann", "Bea"][victim]);
+                    // Every entry resolved, nothing left in escrow.
+                    assert!(a.j.is_empty() && b.j.is_empty(), "{ctx}: unresolved {:?} {:?}", a.j, b.j);
+                    // Conserved.
+                    assert_eq!(total(worth(&a.c), worth(&b.c)), before, "{ctx}");
+                    assert_eq!(escrow(&a.j), (0, 0, 0));
+                    // All or nothing: either both halves happened or neither.
+                    let traded_a = worth(&a.c) == (380, 0, 2);
+                    let untouched_a = worth(&a.c) == worth(&a0);
+                    let traded_b = worth(&b.c) == (160, 3, 0);
+                    let untouched_b = worth(&b.c) == worth(&b0);
+                    assert!(
+                        (traded_a && traded_b) || (untouched_a && untouched_b),
+                        "{ctx}: A {:?} B {:?}",
+                        worth(&a.c),
+                        worth(&b.c)
+                    );
+                    *outcomes.entry(traded_a).or_insert(0) += 1;
+                }
+            }
+        }
+        // Both endings occur (early kills cancel, late ones complete).
+        assert!(outcomes.len() == 2, "{outcomes:?}");
+    }
+
+    #[test]
+    fn journal_entries_survive_a_save_round_trip_and_old_saves_have_none() {
+        let mut c = Character::new("Ann");
+        c.coop.trades.push(PendingTrade {
+            nonce: 7,
+            peer_nonce: 0,
+            peer_name: "Bea".into(),
+            gave: vec![bag_item(RED_TONIC, 2)],
+            gave_coins: 5,
+            got: vec![],
+            got_coins: 9,
+            state: JState::Prepared,
+            since: 1,
+        });
+        let json = serde_json::to_string(&c).unwrap();
+        let back: Character = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.coop, c.coop);
+        // A pre-v14 character JSON has no `coop` field: it loads with an empty journal.
+        let mut v: serde_json::Value = serde_json::to_value(&c).unwrap();
+        v.as_object_mut().unwrap().remove("coop");
+        let old: Character = serde_json::from_value(v).unwrap();
+        assert!(old.coop.trades.is_empty() && old.coop.events_paid().is_empty());
     }
 }

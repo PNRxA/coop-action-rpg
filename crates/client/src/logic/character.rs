@@ -116,6 +116,9 @@ pub struct Character {
     /// Professions: node harvest times, lifetime gathered / crafted counts. A defaulted field
     /// within save v5 (older saves load with none; their new skills start at level 1).
     pub prof: crate::logic::prof::ProfSave,
+    /// Co-op: unfinished trades (journal) and world events paid (a defaulted field within save
+    /// v5, added with protocol v14; older saves load with none).
+    pub coop: crate::logic::party::CoopSave,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -156,6 +159,7 @@ impl Character {
             kit: KitSave::default(),
             quests: QuestSave::default(),
             prof: crate::logic::prof::ProfSave::default(),
+            coop: crate::logic::party::CoopSave::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);

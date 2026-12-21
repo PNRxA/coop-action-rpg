@@ -4,6 +4,24 @@
 
 use super::math::V2;
 
+/// Co-op state saved with the character (a defaulted field added in v14: older saves load with
+/// nothing pending and nothing paid).
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct CoopSave {
+    /// Trades agreed but not finished with the peer (`logic/trade.rs` journal).
+    pub trades: super::trade::Journal,
+    /// World events paid and the running one's contribution.
+    pub events: super::world_events::EventSave,
+}
+
+impl CoopSave {
+    /// Test helper / journal view: events paid.
+    pub fn events_paid(&self) -> &[super::world_events::EventKey] {
+        &self.events.paid
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Pings
 // ---------------------------------------------------------------------------------------------

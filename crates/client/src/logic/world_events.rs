@@ -367,7 +367,8 @@ pub const PTS_PER_SEC: f32 = 0.1;
 pub const MIN_PRESENT: f32 = 15.0;
 
 /// One player's own contribution to one event.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Contribution {
     pub points: f32,
     /// Seconds spent in the event's zone while it ran.
@@ -458,6 +459,66 @@ pub fn reward(
         },
         share,
     })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Persistence (character save, v14): an event pays once per character, and a reconnect or a
+// trip out of the zone keeps what you did so far.
+// ---------------------------------------------------------------------------------------------
+
+/// Events remembered as paid (oldest dropped first).
+pub const PAID_KEEP: usize = 32;
+
+/// One event, identified by its schedule (`period`, so test schedules never collide with the
+/// real one) and slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct EventKey {
+    pub period: u64,
+    pub slot: u64,
+}
+
+/// World-event part of `Character::coop`.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct EventSave {
+    /// Events this character has been paid for.
+    pub paid: Vec<EventKey>,
+    /// Contribution to the event it last took part in (restored on re-entry / reconnect).
+    pub current: Option<(EventKey, Contribution)>,
+}
+
+impl EventSave {
+    pub fn is_paid(&self, k: EventKey) -> bool {
+        self.paid.contains(&k)
+    }
+
+    /// Marks `k` paid (once); returns false if it already was.
+    pub fn mark_paid(&mut self, k: EventKey) -> bool {
+        if self.is_paid(k) {
+            return false;
+        }
+        self.paid.push(k);
+        if self.paid.len() > PAID_KEEP {
+            let extra = self.paid.len() - PAID_KEEP;
+            self.paid.drain(..extra);
+        }
+        if self.current.is_some_and(|(c, _)| c == k) {
+            self.current = None;
+        }
+        true
+    }
+
+    /// What we did so far in `k` (zero for another event).
+    pub fn contribution(&self, k: EventKey) -> Contribution {
+        match self.current {
+            Some((c, m)) if c == k => m,
+            _ => Contribution::default(),
+        }
+    }
+
+    pub fn remember(&mut self, k: EventKey, m: Contribution) {
+        self.current = Some((k, m));
+    }
 }
 
 #[cfg(test)]
@@ -638,5 +699,37 @@ mod tests {
             b.coins > 0,
             "running out of time still pays for what was done"
         );
+    }
+
+    #[test]
+    fn events_pay_once_per_character_and_keep_contribution() {
+        let k = EventKey {
+            period: 900,
+            slot: 5,
+        };
+        let mut save = EventSave::default();
+        let mut m = Contribution::default();
+        m.kill();
+        save.remember(k, m);
+        // A reconnect (a new session) starts from the saved contribution.
+        let back: EventSave = serde_json::from_str(&serde_json::to_string(&save).unwrap()).unwrap();
+        assert_eq!(back.contribution(k).kills, 1);
+        assert_eq!(
+            back.contribution(EventKey {
+                period: 60,
+                slot: 5
+            }),
+            Contribution::default()
+        );
+        assert!(save.mark_paid(k));
+        assert!(!save.mark_paid(k), "paid twice");
+        assert!(save.current.is_none());
+        for slot in 10..100 {
+            save.mark_paid(EventKey { period: 900, slot });
+        }
+        assert_eq!(save.paid.len(), PAID_KEEP);
+        // An empty object (older games) loads as nothing paid.
+        let old: EventSave = serde_json::from_str("{}").unwrap();
+        assert!(old.paid.is_empty() && old.current.is_none());
     }
 }
