@@ -721,6 +721,18 @@ impl Game {
     /// Sizes and places the tracker panel; the toast column goes under it.
     fn wev_layout_tracker(s: &mut Session) {
         let w = &mut s.coop.wev;
+        // The bitmap font draws its glyphs a couple of pixels below an 8 px line box, so the
+        // last line sat on the panel's bottom edge: give every line 2 px more.
+        for l in [
+            &mut w.tracker_title,
+            &mut w.tracker_goal,
+            &mut w.tracker_mine,
+        ] {
+            let h = (l.get_line_count().max(1) * (l.get_line_height() + 2)) as f32;
+            if l.get_custom_minimum_size().y != h {
+                l.set_custom_minimum_size(Vector2::new(188.0, h));
+            }
+        }
         // Under the top edge, right of the player frame and clear of the connection / zone
         // lines (which grow to the left from the top-right corner).
         w.tracker.set_custom_minimum_size(Vector2::new(196.0, 0.0));
