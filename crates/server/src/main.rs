@@ -21,6 +21,9 @@ struct Args {
     /// 0 if it answers 200 (for container health checks; the image has no curl).
     #[arg(long)]
     healthcheck: bool,
+    /// Most connections served at once; more are refused.
+    #[arg(long, env = "COOP_MAX_CONNECTIONS", default_value_t = 1024)]
+    max_connections: usize,
 }
 
 #[tokio::main]
@@ -40,7 +43,10 @@ async fn main() -> anyhow::Result<()> {
         "coop-server starting"
     );
     let listener = tokio::net::TcpListener::bind((args.bind, args.port)).await?;
-    coop_server::serve(listener, shutdown_signal()).await
+    let limits = coop_server::Limits {
+        max_connections: args.max_connections,
+    };
+    coop_server::serve_with(listener, shutdown_signal(), limits).await
 }
 
 /// One blocking `GET /health` against the local server.

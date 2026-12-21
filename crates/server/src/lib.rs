@@ -38,6 +38,30 @@ const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long shutdown waits for open connections to close cleanly before giving up on them.
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 
+/// Largest WebSocket message (and frame) a client may send. The biggest legitimate one is an
+/// authority's entity snapshot (a few KB); tungstenite's default (64 MiB) let one client make
+/// the server buffer that much.
+pub const MAX_MESSAGE_BYTES: usize = 256 * 1024;
+
+/// Undecodable messages a connection may send before it is dropped (a wrong or broken client;
+/// a few stray frames are tolerated).
+const MAX_BAD_MESSAGES: u32 = 64;
+
+/// Server limits (`serve_with`); `Limits::default()` is what `serve` uses.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    /// Open connections at once (WebSocket and plain HTTP); further ones are closed at once.
+    pub max_connections: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_connections: 1024,
+        }
+    }
+}
+
 /// Accepts connections on `listener` until `shutdown` resolves, then closes every open
 /// connection (WebSocket close frame, so clients see "server closed the connection") and waits
 /// up to [`SHUTDOWN_GRACE`] for them to finish.
@@ -49,7 +73,17 @@ pub async fn serve(
     listener: TcpListener,
     shutdown: impl Future<Output = ()>,
 ) -> anyhow::Result<()> {
+    serve_with(listener, shutdown, Limits::default()).await
+}
+
+/// [`serve`] with explicit [`Limits`].
+pub async fn serve_with(
+    listener: TcpListener,
+    shutdown: impl Future<Output = ()>,
+    limits: Limits,
+) -> anyhow::Result<()> {
     let hub = Arc::new(Hub::default());
+    let slots = Arc::new(tokio::sync::Semaphore::new(limits.max_connections.max(1)));
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut tasks = JoinSet::new();
     info!(addr = %listener.local_addr()?, "relay listening");
@@ -65,9 +99,15 @@ pub async fn serve(
                         continue;
                     }
                 };
+                let Ok(slot) = slots.clone().try_acquire_owned() else {
+                    warn!(%peer, max = limits.max_connections, "connection limit reached; refusing");
+                    drop(stream);
+                    continue;
+                };
                 let hub = hub.clone();
                 let stop = stop_rx.clone();
                 tasks.spawn(async move {
+                    let _slot = slot;
                     if let Err(e) = handle_connection(hub, stream, peer, stop).await {
                         debug!(%peer, "connection ended with error: {e:#}");
                     }
@@ -194,7 +234,17 @@ async fn handle_connection(
             return answer_http(stream, "426 Upgrade Required", body).await;
         }
     }
-    let ws = tokio_tungstenite::accept_async(stream).await?;
+    let config = tokio_tungstenite::tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(MAX_MESSAGE_BYTES))
+        .max_frame_size(Some(MAX_MESSAGE_BYTES))
+        // The 128 KiB default is allocated per connection up front; frames are small.
+        .read_buffer_size(16 * 1024)
+        .write_buffer_size(16 * 1024);
+    let ws = tokio::time::timeout(
+        HELLO_TIMEOUT,
+        tokio_tungstenite::accept_async_with_config(stream, Some(config)),
+    )
+    .await??;
     let (mut sink, mut source) = ws.split();
 
     // --- Handshake -------------------------------------------------------------------------
@@ -268,6 +318,7 @@ async fn handle_connection(
 
     // --- Reader loop -----------------------------------------------------------------------
     let result: anyhow::Result<()> = async {
+        let mut bad = 0u32;
         loop {
             let frame = tokio::select! {
                 frame = source.next() => frame,
@@ -282,7 +333,15 @@ async fn handle_connection(
             let msg = match decode::<ClientMsg>(&bytes) {
                 Ok(m) => m,
                 Err(e) => {
-                    debug!(player = id.0, "dropping undecodable message: {e}");
+                    bad += 1;
+                    debug!(player = id.0, bad, "dropping undecodable message: {e}");
+                    if bad > MAX_BAD_MESSAGES {
+                        warn!(
+                            player = id.0,
+                            "too many undecodable messages; disconnecting"
+                        );
+                        break;
+                    }
                     continue;
                 }
             };

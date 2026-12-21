@@ -15,10 +15,13 @@ use tokio_tungstenite::tungstenite::Bytes;
 
 /// Reliable backlog after which a client is considered dead and kicked.
 const MAX_RELIABLE_BACKLOG: usize = 8192;
+/// Same, in bytes (a slow reader of big messages is cut off before it costs much memory).
+const MAX_RELIABLE_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Default)]
 struct Inner {
     reliable: VecDeque<Bytes>,
+    reliable_bytes: usize,
     player_states: BTreeMap<PlayerId, Bytes>,
     entity_states: Option<Bytes>,
     closed: bool,
@@ -41,8 +44,9 @@ impl Outbox {
             if i.closed {
                 return false;
             }
+            i.reliable_bytes += bytes.len();
             i.reliable.push_back(bytes);
-            if i.reliable.len() > MAX_RELIABLE_BACKLOG {
+            if i.reliable.len() > MAX_RELIABLE_BACKLOG || i.reliable_bytes > MAX_RELIABLE_BYTES {
                 i.closed = true;
                 true
             } else {
@@ -105,6 +109,7 @@ impl Outbox {
         loop {
             let (open, got) = self.with(|i| {
                 out.extend(i.reliable.drain(..));
+                i.reliable_bytes = 0;
                 out.extend(i.entity_states.take());
                 out.extend(std::mem::take(&mut i.player_states).into_values());
                 (!i.closed, !out.is_empty())

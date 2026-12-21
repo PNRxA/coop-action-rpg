@@ -856,3 +856,78 @@ async fn abilities_and_statuses_are_relayed() {
         }
     ));
 }
+
+async fn start_server_with(
+    limits: coop_server::Limits,
+) -> (String, tokio::sync::oneshot::Sender<()>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let (tx, rx) = tokio::sync::oneshot::channel::<()>();
+    tokio::spawn(coop_server::serve_with(
+        listener,
+        async {
+            rx.await.ok();
+        },
+        limits,
+    ));
+    (addr, tx)
+}
+
+/// Robustness: garbage frames are ignored (the connection keeps working), an oversized
+/// message closes only that connection, and a flood of garbage gets the sender dropped.
+#[tokio::test]
+async fn malformed_and_oversized_messages() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, _) = TestClient::join(&addr, "Alice", "robust").await;
+    let (mut b, wb) = TestClient::join(&addr, "Bob", "robust").await;
+    // A few undecodable frames, then a real message: still relayed.
+    for junk in [vec![0xff; 3], vec![], vec![200, 1, 2, 3, 4, 5]] {
+        a.ws.send(Message::Binary(junk.into())).await.unwrap();
+    }
+    a.ws.send(Message::Text("hello?".into())).await.unwrap();
+    a.send(ClientMsg::Event(GameEvent::Chat {
+        text: "still here".into(),
+    }))
+    .await;
+    b.recv_until(|m| {
+        matches!(m, ServerMsg::Event { event: GameEvent::Chat { text }, .. } if text == "still here")
+    })
+    .await;
+    // An oversized message: that connection ends (A sees nothing more; B sees A leave).
+    let big = vec![0u8; coop_server::MAX_MESSAGE_BYTES + 1024];
+    let _ = a.ws.send(Message::Binary(big.into())).await;
+    b.recv_until(|m| matches!(m, ServerMsg::PlayerLeft { .. }))
+        .await;
+    // A garbage flood from B ends B's connection too.
+    let (mut c, _) = TestClient::join(&addr, "Cleo", "robust").await;
+    for _ in 0..80 {
+        if b.ws
+            .send(Message::Binary(vec![0xff, 0xff].into()))
+            .await
+            .is_err()
+        {
+            break;
+        }
+    }
+    c.recv_until(|m| matches!(m, ServerMsg::PlayerLeft { id } if *id == wb.your_id))
+        .await;
+}
+
+/// Connections beyond the limit are refused; the ones already in keep working.
+#[tokio::test]
+async fn connection_limit() {
+    let (addr, _shutdown) = start_server_with(coop_server::Limits { max_connections: 2 }).await;
+    let (mut a, _) = TestClient::join(&addr, "Alice", "full").await;
+    let (_b, _) = TestClient::join(&addr, "Bob", "full").await;
+    let third = tokio::time::timeout(
+        Duration::from_secs(3),
+        connect_async(format!("ws://{addr}")),
+    )
+    .await;
+    assert!(
+        !matches!(third, Ok(Ok(_))),
+        "a third connection must be refused"
+    );
+    a.send(ClientMsg::Event(GameEvent::Chat { text: "ok".into() }))
+        .await;
+}
