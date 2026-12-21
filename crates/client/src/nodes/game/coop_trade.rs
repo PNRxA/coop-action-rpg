@@ -7,7 +7,7 @@
 //! and saves at once.
 //!
 //! Test hook `--trade-test`: two bots next to each other trade (the lower id asks, the other
-//! accepts); each offers its last bag item and 25 coins, then both get ready.
+//! accepts); each offers its last bag item (the asker also 25 coins), then both get ready.
 
 use coop_protocol::{ClientMsg, GameEvent, PlayerId, TradeStep};
 use godot::classes::control::{LayoutPreset, MouseFilter};
@@ -502,7 +502,9 @@ impl Game {
                     self.character.coins += 100;
                     godot_print!("[trade] test: +100 coins");
                 }
-                s.coop.trade.coins = 25;
+                // The asker (lower id) adds coins, so the two offers differ.
+                let asker = s.my_id.is_some_and(|me| me.0 < t.peer);
+                s.coop.trade.coins = if asker { 25 } else { 0 };
                 self.trade_push_offer(s);
             }
             (Phase::Open, 1) if s.coop.trade.test_t > 2.0 && t.their_rev > 0 => {

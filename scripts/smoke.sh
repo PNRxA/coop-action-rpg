@@ -965,6 +965,7 @@ stage_coop-party() {
   # What one gave, the other got (items and coins).
   [ "$(echo "$TA" | sed 's/.*gave=\(\[[^]]*\]+[0-9]*c\).*/\1/')" = "$(echo "$TB" | sed 's/.*got=\(\[[^]]*\]+[0-9]*c\).*/\1/')" ] || fail "Alpha's offer is not what Bravo got"
   echo "$TA" | grep -q "+25c got=" || fail "Alpha's coins were not in the trade"
+  echo "$TB" | grep -q "+25c coins 100->125" || fail "Bravo did not get Alpha's coins"
   # Saved right away: the characters on disk hold the new coin counts.
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   local CA
