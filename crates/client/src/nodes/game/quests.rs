@@ -705,6 +705,7 @@ impl Game {
                         Color::from_rgba(0.0, 0.0, 0.0, 1.0),
                     );
                     l.add_theme_constant_override("outline_size", 3);
+                    crate::nodes::theme::text_shadow(&mut l);
                     theme::apply(&mut l);
                     l.set_material(&crate::nodes::lighting::unshaded_material());
                     l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);

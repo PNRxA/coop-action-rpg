@@ -10,6 +10,7 @@ use super::fx::{flash_material, inherit_material, set_flash};
 use super::{gv, rect_points};
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::V2;
+use crate::logic::nameplates::{Placed, Plate, ROW_H};
 
 #[derive(GodotClass)]
 #[class(base = Node2D, init)]
@@ -41,6 +42,10 @@ pub struct RemotePlayer {
     snapped: bool,
     /// Wall clock of the last displayed position (motion stats).
     last_shown_at: Option<f64>,
+    /// Nameplate declutter (`logic/nameplates.rs`): shown, rows climbed, name / title widths.
+    plate: Placed,
+    name_w: f32,
+    title_w: f32,
 }
 
 /// How smoothly the puppet moved on screen since the last report.
@@ -78,23 +83,22 @@ impl RemotePlayer {
         let mut label = Label::new_alloc();
         label.set_text(name);
         label.add_theme_font_size_override("font_size", 8);
-        label.set_position(Vector2::new(-60.0, -62.0));
-        label.set_size(Vector2::new(120.0, 10.0));
         label.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        // Bitmap fonts can't draw `outline_size` outlines: use the pre-outlined HUD font so
-        // the name stays readable over bright backgrounds (crystal, lava, sky).
+        // Bitmap fonts can't draw `outline_size` outlines: the pre-outlined HUD font on a
+        // translucent dark backing the width of the name, so it reads over bright backgrounds
+        // (crystal, lava, sky) and over other players.
         super::theme::apply(&mut label);
         super::theme::use_outline_font(&mut label);
+        super::theme::world_text_backing(&mut label);
         // Title under the name (hidden until the player's profile names one).
         let mut title = Label::new_alloc();
         title.add_theme_font_size_override("font_size", 8);
-        title.set_position(Vector2::new(-60.0, -61.0));
-        title.set_size(Vector2::new(120.0, 10.0));
         title.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         title.add_theme_color_override("font_color", super::theme::COL_ACCENT);
         title.set_visible(false);
         super::theme::apply(&mut title);
         super::theme::use_outline_font(&mut title);
+        super::theme::world_text_backing(&mut title);
         let mat = flash_material();
         rig.set_material(&mat);
         inherit_material(&rig.clone().upcast());
@@ -131,7 +135,72 @@ impl RemotePlayer {
         self.bar_fill = Some(fill);
         self.bar_root = Some(bar_root);
         self.flash_mat = Some(mat);
+        self.plate = Placed {
+            shown: true,
+            rows: 0,
+        };
         self.apply_style();
+        self.measure_name();
+    }
+
+    /// Name row's y above the feet (the title, when shown, sits under it).
+    fn name_y(&self) -> f32 {
+        if self.has_title { -71.0 } else { -62.0 }
+    }
+
+    /// Re-measures the name after a text change (its backing is as wide as the text).
+    fn measure_name(&mut self) {
+        if let Some(l) = &mut self.label {
+            l.reset_size();
+            self.name_w = l.get_minimum_size().x.max(8.0);
+        }
+        self.layout_plate();
+    }
+
+    /// Places name, title and badge for the current declutter result.
+    fn layout_plate(&mut self) {
+        let y = self.name_y() - f32::from(self.plate.rows) * ROW_H;
+        let (shown, has_title) = (self.plate.shown, self.has_title);
+        let (nw, tw) = (self.name_w, self.title_w);
+        if let Some(l) = &mut self.label {
+            l.set_visible(shown);
+            l.set_size(Vector2::new(nw, 10.0));
+            l.set_position(Vector2::new((-nw / 2.0).round(), y));
+        }
+        if let Some(t) = &mut self.title {
+            t.set_visible(shown && has_title);
+            t.set_size(Vector2::new(tw, 10.0));
+            t.set_position(Vector2::new((-tw / 2.0).round(), y + 10.0));
+        }
+        if let Some(b) = &mut self.badge {
+            b.set_visible(shown);
+            b.set_position(Vector2::new(super::nameplate::badge_x_w(nw), y));
+        }
+    }
+
+    /// This player's nameplate for the declutter pass (`logic/nameplates.rs`).
+    pub fn plate(&self, me: V2) -> Plate {
+        let feet = self.feet();
+        let badge = if self.badge.is_some() { 12.0 } else { 0.0 };
+        Plate {
+            x: feet.x - badge / 2.0,
+            top: feet.y + self.name_y(),
+            w: self
+                .name_w
+                .max(if self.has_title { self.title_w } else { 0.0 })
+                + badge,
+            h: if self.has_title { 20.0 } else { 10.0 },
+            dist: (feet - me).length(),
+            urgent: self.is_downed(),
+        }
+    }
+
+    /// Applies the declutter result (shown / hidden, rows climbed).
+    pub fn set_plate(&mut self, p: Placed) {
+        if p != self.plate {
+            self.plate = p;
+            self.layout_plate();
+        }
     }
 
     /// Companion and nameplate cosmetics from the current look.
@@ -150,6 +219,7 @@ impl RemotePlayer {
         }
         let mut node = self.to_gd().upcast::<Node2D>();
         super::nameplate::sync_badge(&mut node, &mut self.badge, style.badge, -62.0);
+        self.layout_plate();
     }
 
     /// The companion's light, for the lighting pass.
@@ -168,25 +238,18 @@ impl RemotePlayer {
     pub fn set_title(&mut self, title: &str) {
         self.has_title = !title.is_empty();
         if let Some(t) = &mut self.title {
-            t.set_text(title);
-            t.set_visible(self.has_title);
+            if t.get_text() != title {
+                t.set_text(title);
+            }
+            t.reset_size();
+            self.title_w = t.get_minimum_size().x;
         }
-        if let Some(l) = &mut self.label {
-            l.set_position(Vector2::new(
-                -60.0,
-                if self.has_title { -71.0 } else { -62.0 },
-            ));
-        }
-        let y = if self.has_title { -71.0 } else { -62.0 };
-        if let Some(b) = &mut self.badge {
-            let x = b.get_position().x;
-            b.set_position(Vector2::new(x, y));
-        }
+        self.layout_plate();
     }
 
     /// Local y (above the feet) where bubbles sit: just above the nameplate.
     pub fn bubble_y(&self) -> f32 {
-        if self.has_title { -73.0 } else { -64.0 }
+        (if self.has_title { -73.0 } else { -64.0 }) - f32::from(self.plate.rows) * ROW_H
     }
 
     pub fn set_appearance(&mut self, appearance: &Appearance) {
@@ -242,19 +305,20 @@ impl RemotePlayer {
         } else {
             format!("{} (Combat {})", self.player_name, s.level)
         };
+        let mut changed = false;
         if let Some(l) = &mut self.label {
             if l.get_text() != text.as_str() {
                 l.set_text(&text);
-                if let Some(b) = &mut self.badge {
-                    let y = b.get_position().y;
-                    b.set_position(Vector2::new(super::nameplate::badge_x(text.len()), y));
-                }
+                changed = true;
             }
             l.set_modulate(if downed {
                 Color::from_rgba8(255, 120, 120, 255)
             } else {
                 Color::WHITE
             });
+        }
+        if changed {
+            self.measure_name();
         }
     }
 

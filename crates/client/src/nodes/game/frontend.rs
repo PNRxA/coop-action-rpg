@@ -69,6 +69,7 @@ fn outlined(text: &str, color: Color, size: i32) -> Gd<Label> {
     l.add_theme_color_override("font_color", color);
     l.add_theme_color_override("font_outline_color", theme::COL_INK);
     l.add_theme_constant_override("outline_size", 2);
+    crate::nodes::theme::text_shadow(&mut l);
     l
 }
 

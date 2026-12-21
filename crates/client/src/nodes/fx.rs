@@ -606,6 +606,7 @@ impl FxLayer {
         l.add_theme_color_override("font_color", color);
         l.add_theme_color_override("font_outline_color", Color::from_rgba8(20, 12, 20, 255));
         l.add_theme_constant_override("outline_size", if crit { 4 } else { 3 });
+        crate::nodes::theme::text_shadow(&mut l);
         l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         l.set_size(Vector2::new(40.0, 14.0));
         l.set_position(Vector2::new(-20.0, -7.0));
@@ -646,6 +647,7 @@ impl FxLayer {
         l.add_theme_color_override("font_color", color);
         l.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
         l.add_theme_constant_override("outline_size", 3);
+        crate::nodes::theme::text_shadow(&mut l);
         l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         l.set_size(Vector2::new(60.0, 22.0));
         l.set_position(Vector2::new(-30.0, -30.0));

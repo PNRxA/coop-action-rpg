@@ -167,6 +167,7 @@ impl GameView {
         info.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         info.add_theme_color_override("font_outline_color", Color::BLACK);
         info.add_theme_constant_override("outline_size", 2);
+        crate::nodes::theme::text_shadow(&mut info);
         theme::use_outline_font(&mut info);
         root.add_child(&info);
         let mut prompts = VBoxContainer::new_alloc();
@@ -208,6 +209,7 @@ impl GameView {
             l.add_theme_color_override("font_color", theme::COL_TEXT);
             l.add_theme_color_override("font_outline_color", Color::BLACK);
             l.add_theme_constant_override("outline_size", 2);
+            crate::nodes::theme::text_shadow(&mut l);
             theme::use_outline_font(&mut l);
             row.add_child(&l);
             self.prompts.add_child(&row);
@@ -1580,6 +1582,7 @@ impl Game {
         l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         l.add_theme_color_override("font_outline_color", Color::BLACK);
         l.add_theme_constant_override("outline_size", 2);
+        crate::nodes::theme::text_shadow(&mut l);
         theme::use_outline_font(&mut l);
         root.add_child(&l);
         s.prof.world_ui.add_child(&root);
@@ -1671,6 +1674,7 @@ impl Game {
             l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
             l.add_theme_color_override("font_outline_color", Color::BLACK);
             l.add_theme_constant_override("outline_size", 2);
+            crate::nodes::theme::text_shadow(&mut l);
             row.add_child(&l);
             s.prof.hud.add_child(&row);
         }

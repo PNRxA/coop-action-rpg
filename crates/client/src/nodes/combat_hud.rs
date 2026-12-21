@@ -62,6 +62,7 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
     l.set_theme_type_variation(variation);
     l.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
     l.add_theme_constant_override("outline_size", 2);
+    crate::nodes::theme::text_shadow(&mut l);
     l
 }
 

@@ -134,6 +134,7 @@ impl Game {
             l.add_theme_color_override("font_color", Color::from_rgba8(160, 240, 225, 255));
             l.add_theme_color_override("font_outline_color", Color::from_rgba8(8, 8, 14, 255));
             l.add_theme_constant_override("outline_size", 3);
+            crate::nodes::theme::text_shadow(&mut l);
             crate::nodes::theme::apply(&mut l);
             if let Some(mut parent) = s.zone.banner.get_parent() {
                 parent.add_child(&l);

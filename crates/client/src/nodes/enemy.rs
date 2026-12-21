@@ -56,6 +56,9 @@ pub struct SpawnInfo {
     pub summon_only: bool,
 }
 
+/// After a boss's death row ends, its last frame stays this long (s from the death).
+const BOSS_DEATH_HOLD: f32 = 1.6;
+
 #[derive(GodotClass)]
 #[class(base = CharacterBody2D, init)]
 pub struct EnemyNode {
@@ -106,6 +109,8 @@ pub struct EnemyNode {
     shown_elite: Elite,
     /// Seconds since spawn (cosmetic pulses).
     clock: f32,
+    /// Seconds since this enemy died (a boss's death row plays out before it vanishes).
+    dead_t: f32,
     /// Horizontal limits (zone edges minus a tile): enemies never wander out through exits.
     bounds: Option<(f32, f32)>,
 }
@@ -802,6 +807,14 @@ impl EnemyNode {
         let vel = lv(self.base().get_velocity());
         let alive = self.brain.alive();
         let def = self.brain.def;
+        self.dead_t = if alive { 0.0 } else { self.dead_t + dt };
+        // Ordinary foes pop (death burst) and vanish at once; a boss plays its death row out
+        // (it holds the last frame) and is gone a moment later.
+        let death_shown = !alive
+            && def.is_boss()
+            && self.sprite.as_ref().is_some_and(|s| {
+                s.has_anim("death") && (!s.finished() || self.dead_t < BOSS_DEATH_HOLD)
+            });
         let hurt_snap = self.puppet_mode
             && self.snap_anim == AnimState::Hurt
             && self.brain.mode != Mode::Stunned
@@ -872,7 +885,7 @@ impl EnemyNode {
             b.set_visible(false);
         }
         if let Some(v) = &mut self.visual {
-            v.set_visible(alive);
+            v.set_visible(alive || death_shown);
             v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
             v.set_position(Vector2::new(shake, 0.0));
         }

@@ -101,6 +101,7 @@ pub fn prompt_row(action: &str, text: &str, color: Color) -> Gd<HBoxContainer> {
     l.add_theme_color_override("font_color", color);
     l.add_theme_color_override("font_outline_color", Color::BLACK);
     l.add_theme_constant_override("outline_size", 2);
+    crate::nodes::theme::text_shadow(&mut l);
     h.add_child(&l);
     h
 }
@@ -125,6 +126,7 @@ pub fn ui_prompt(confirm: bool, text: &str) -> Gd<HBoxContainer> {
     l.add_theme_color_override("font_color", theme::COL_DIM);
     l.add_theme_color_override("font_outline_color", Color::BLACK);
     l.add_theme_constant_override("outline_size", 2);
+    crate::nodes::theme::text_shadow(&mut l);
     h.add_child(&l);
     h
 }
