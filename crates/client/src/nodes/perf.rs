@@ -31,6 +31,8 @@ use crate::logic::perf::{self, SYS_COUNT, Summary, Sys};
 
 /// Frames shown in the overlay graph.
 const GRAPH_FRAMES: usize = 240;
+/// The harness logs where a frame longer than this went.
+const HITCH_MS: f64 = 50.0;
 
 #[derive(Default, Clone)]
 struct Config {
@@ -41,6 +43,8 @@ struct Config {
     quit: bool,
     overlay: bool,
     soak: Option<f64>,
+    /// Save a screenshot (with the overlay, if shown) here when the harness finishes.
+    shot: Option<String>,
 }
 
 impl Config {
@@ -67,6 +71,7 @@ impl Config {
             quit: args.iter().any(|a| a == "--perf-quit"),
             overlay: args.iter().any(|a| a == "--perf-overlay"),
             soak: val("--perf-soak=").and_then(|v| v.parse().ok()),
+            shot: val("--perf-shot="),
         }
     }
 }
@@ -133,6 +138,16 @@ impl INode for PerfProbe {
         self.base_mut().set_process_priority(i32::MAX);
         self.base_mut()
             .set_process_mode(godot::classes::node::ProcessMode::ALWAYS);
+    }
+
+    fn exit_tree(&mut self) {
+        // The game quit before the harness had all its frames (a tour that ended): report
+        // what was measured.
+        if self.cfg.harness.is_some() && !self.done && self.rec.is_some() {
+            self.cfg.quit = false;
+            self.cfg.shot = None;
+            self.finish();
+        }
     }
 
     fn input(&mut self, ev: Gd<InputEvent>) {
@@ -212,6 +227,28 @@ impl PerfProbe {
             }
         });
         rec.frame_ms.push(dt_ms);
+        if dt_ms > HITCH_MS {
+            // Where a long frame went (CPU side; the rest is the engine / renderer).
+            let mut top: Vec<(u64, Sys)> = spans
+                .iter()
+                .zip(Sys::ALL)
+                .filter(|(_, s)| *s != Sys::Tick)
+                .map(|(ns, s)| (*ns, s))
+                .collect();
+            top.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+            let top: Vec<String> = top
+                .iter()
+                .take(3)
+                .filter(|(ns, _)| *ns > 100_000)
+                .map(|(ns, s)| format!("{}={:.1}", s.name(), *ns as f64 / 1e6))
+                .collect();
+            godot_print!(
+                "[perf] hitch {dt_ms:.1} ms at frame {}: tick={:.1} {}",
+                self.frame,
+                spans[Sys::Tick as usize] as f64 / 1e6,
+                top.join(" ")
+            );
+        }
         rec.allocs.push(da as f64);
         rec.alloc_kb.push(db as f64 / 1024.0);
         rec.draw_calls
@@ -326,9 +363,28 @@ impl PerfProbe {
             godot_warn!("[perf] could not write {path}: {e}");
         }
         perf::set_enabled(false);
+        if let Some(path) = self.cfg.shot.clone() {
+            self.screenshot(&path);
+        }
         if self.cfg.quit {
             self.base().get_tree().quit();
         }
+    }
+
+    fn screenshot(&self, path: &str) {
+        if godot::classes::DisplayServer::singleton().get_name() == "headless" {
+            return;
+        }
+        let Some(img) = self
+            .base()
+            .get_viewport()
+            .and_then(|v| v.get_texture())
+            .and_then(|t| t.get_image())
+        else {
+            return;
+        };
+        img.save_png(path);
+        godot_print!("[perf] screenshot {path}");
     }
 
     fn soak_line(&self) {
