@@ -163,9 +163,11 @@ impl CombatHud {
             }
             for e in entries {
                 let mut row = VBoxContainer::new_alloc();
-                row.add_theme_constant_override("separation", 0);
+                row.add_theme_constant_override("separation", 1);
                 let mut label = label("", "DimLabel");
-                label.set_custom_minimum_size(Vector2::new(BAR_W, 0.0));
+                // (At 0 px the HP bar was drawn over the bottom of the name's letters.)
+                label.set_custom_minimum_size(Vector2::new(BAR_W, 11.0));
+                label.set_vertical_alignment(godot::global::VerticalAlignment::TOP);
                 label.set_clip_text(true);
                 let b = bar("HpBar", BAR_W, 3.0);
                 row.add_child(&label);
@@ -183,11 +185,11 @@ impl CombatHud {
             let text = if let Some(z) = &e.elsewhere {
                 format!("{} - {z}", e.name)
             } else if e.dead {
-                format!("{mark}{} Lv{} x", e.name, e.level)
+                format!("{mark}{} Combat {} x", e.name, e.level)
             } else if e.downed {
                 format!("{mark}{} DOWN", e.name)
             } else {
-                format!("{mark}{} Lv{}", e.name, e.level)
+                format!("{mark}{} Combat {}", e.name, e.level)
             };
             if r.label.get_text() != text.as_str() {
                 r.label.set_text(&text);

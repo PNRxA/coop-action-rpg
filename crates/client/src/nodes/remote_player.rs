@@ -177,7 +177,7 @@ impl RemotePlayer {
         } else if s.anim == AnimState::Dead {
             format!("{} (dead)", self.player_name)
         } else {
-            format!("{} Lv{}", self.player_name, s.level)
+            format!("{} (Combat {})", self.player_name, s.level)
         };
         if let Some(l) = &mut self.label {
             if l.get_text() != text.as_str() {

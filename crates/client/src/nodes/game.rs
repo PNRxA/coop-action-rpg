@@ -703,7 +703,7 @@ impl Game {
         let c = &self.character;
         let p = c.combat();
         let mut text = format!(
-            "{}  Lv{}\nHP {}  ATK {}  DEF {}\nCRIT {}%  SPD x{:.2}\n\nEquipped:\n",
+            "{}  Combat {}\nHP {}  ATK {}  DEF {}\nCRIT {}%  SPD x{:.2}\n\nEquipped:\n",
             c.name,
             c.combat_level(),
             p.max_hp,
