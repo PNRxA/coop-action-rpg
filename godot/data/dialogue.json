@@ -367,6 +367,20 @@
        "goto": "where"
       },
       {
+       "say": "There are fish that glide down below.",
+       "when": {
+        "all": [
+         {
+          "new": "sky_fishing"
+         },
+         {
+          "flag": "corra_met"
+         }
+        ]
+       },
+       "goto": "offer_sky_fishing"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -442,6 +456,23 @@
        "do": [
         {
          "start": "one_that_got_away"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Fish. That glide. On the wind. Catch me two and I'll eat my hat. Not this hat.",
+     "id": "offer_sky_fishing",
+     "choices": [
+      {
+       "say": "Two flying fish.",
+       "do": [
+        {
+         "start": "sky_fishing"
         }
        ]
       },
@@ -901,6 +932,34 @@
        "goto": "offer_kindred_strikes"
       },
       {
+       "say": "Heard of stone wardens below?",
+       "when": {
+        "all": [
+         {
+          "new": "twin_wards"
+         },
+         {
+          "flag": "corra_met"
+         }
+        ]
+       },
+       "goto": "offer_twin_wards"
+      },
+      {
+       "say": "Pipers in the deep?",
+       "when": {
+        "all": [
+         {
+          "new": "pipers_hush"
+         },
+         {
+          "done": "the_breathing_hall"
+         }
+        ]
+       },
+       "goto": "offer_pipers_hush"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -1016,6 +1075,40 @@
        "do": [
         {
          "start": "kindred_strikes"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Stone wardens that guard each other's backs. Bring down four, and I'll believe they fall.",
+     "id": "offer_twin_wards",
+     "choices": [
+      {
+       "say": "Four wardens.",
+       "do": [
+        {
+         "start": "twin_wards"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Pipers calling motes out of the dark. Three of them, quiet. Permanently.",
+     "id": "offer_pipers_hush",
+     "choices": [
+      {
+       "say": "I'll hush them.",
+       "do": [
+        {
+         "start": "pipers_hush"
         }
        ]
       },
@@ -1147,6 +1240,20 @@
        "goto": "lore"
       },
       {
+       "say": "Want a chart of the Galewell?",
+       "when": {
+        "all": [
+         {
+          "new": "ride_the_breath"
+         },
+         {
+          "flag": "corra_met"
+         }
+        ]
+       },
+       "goto": "offer_ride_the_breath"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -1182,6 +1289,23 @@
        "do": [
         {
          "start": "beacon_run"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "A chart of the Galewell? I'd give my good compass. I need a sighting from the high east ledge of the Chime Spires. The updraft goes there.",
+     "id": "offer_ride_the_breath",
+     "choices": [
+      {
+       "say": "I'll ride it up.",
+       "do": [
+        {
+         "start": "ride_the_breath"
         }
        ]
       },
@@ -1306,6 +1430,20 @@
        "goto": "advice"
       },
       {
+       "say": "Anything for tight chests?",
+       "when": {
+        "all": [
+         {
+          "new": "windthistle_tea"
+         },
+         {
+          "flag": "corra_met"
+         }
+        ]
+       },
+       "goto": "offer_windthistle_tea"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -1358,6 +1496,23 @@
        "do": [
         {
          "start": "kitchen_duty"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Windthistle grows where the wind never stops. Three heads, picked gently, and I'll brew for the whole town.",
+     "id": "offer_windthistle_tea",
+     "choices": [
+      {
+       "say": "Three, gently.",
+       "do": [
+        {
+         "start": "windthistle_tea"
         }
        ]
       },
@@ -2057,6 +2212,20 @@
        "goto": "kiln_advice"
       },
       {
+       "say": "Ever heard of glass that whistles?",
+       "when": {
+        "all": [
+         {
+          "new": "galeglass_samples"
+         },
+         {
+          "flag": "corra_met"
+         }
+        ]
+       },
+       "goto": "offer_galeglass_samples"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -2099,6 +2268,23 @@
      "say": "Fast. Hot. It dashes, it jumps, it sits on the walls and throws fire. Jump the fire. That's my whole advice.",
      "id": "kiln_advice",
      "end": true
+    },
+    {
+     "say": "Glass that WHISTLES? Down the old shaft? Bring me four. For science. And whistling.",
+     "id": "offer_galeglass_samples",
+     "choices": [
+      {
+       "say": "Four pieces.",
+       "do": [
+        {
+         "start": "galeglass_samples"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
     }
    ]
   },
@@ -2206,6 +2392,401 @@
    "lines": [
     {
      "say": "Warm, isn't it? Giving. Don't make a habit of it near my shop. Here's a little something."
+    }
+   ]
+  },
+  "mott_draught": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "Warm one. You came back. Listen with me. ...There. Do you hear it?"
+    },
+    {
+     "say": "The draught under the kiln. It's stronger. And the little lamps lean again, downhill, like they're tired."
+    },
+    {
+     "say": "The old lift's shaft goes down past the foundry. Further than anyone measured. Something below is breathing in, and not out."
+    },
+    {
+     "say": "I would go myself, but stilts and stairs are not friends.",
+     "end": true
+    }
+   ]
+  },
+  "corra_meet": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "Stop there. Let the wind see you. ...You carry a spark. Haven't seen one of those since the lid went on."
+    },
+    {
+     "say": "Who are you?",
+     "who": "player"
+    },
+    {
+     "say": "Corra Windlass. Last warden of the Galewell. There were forty of us once, and a beacon, and chimes on every spire."
+    },
+    {
+     "say": "This chasm is the Underways' breath. Warmth sinks down here, and she breathes it back up as the draughts that keep your lamps alive."
+    },
+    {
+     "say": "She?",
+     "who": "player"
+    },
+    {
+     "say": "The Soughmother. Since your foundry's kiln cracked she only breathes in. Every lamp's warmth runs down to her and stays."
+    },
+    {
+     "say": "First things first. The shrikes have the chimes, and my beacon is cold. Help me make this gallery a place to stand.",
+     "do": [
+      {
+       "xp": {
+        "skill": "kinship",
+        "rate": "small"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "corra_warden_done": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "A lit beacon. I'd forgotten the colour. Thank you, spark."
+    },
+    {
+     "say": "Now the chime. When the wardens rang it, the deep answered. If she still answers, she can still be reached."
+    }
+   ]
+  },
+  "corra_ropes_done": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "I heard it. Everyone down here heard it. And under it - did you feel it? A pause, like a held breath."
+    },
+    {
+     "say": "She knows someone's listening. Good. Now we need to know how the wardens used to make her breathe out."
+    },
+    {
+     "say": "Our records are sealed in the reliquary behind the spires. And your lamplighter up top - lamplighters used to sing to us. Ask him what they sang."
+    }
+   ]
+  },
+  "wick_galewell": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "The deep? Ha! You've been down the old shaft. My grandmother's grandmother sang about it."
+    },
+    {
+     "say": "'Light goes down to the long breath, and the long breath sends it home.' We sang it lighting lamps. I thought it was about bedtime."
+    },
+    {
+     "say": "If something down there has stopped breathing out... then that's why the lamps lean. Go on. Tell your warden we remember the song."
+    }
+   ]
+  },
+  "corra_carries_done": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "'And the long breath sends it home.' They remembered."
+    },
+    {
+     "say": "The records agree. When she choked before, the wardens went down to the Throat and made her gasp."
+    },
+    {
+     "say": "One hard breath out, and the warmth went home."
+    },
+    {
+     "say": "Past the Banner Bridges, through the Breathing Hall. Mind the pipers. They call things out of the dark that ought to stay there."
+    }
+   ]
+  },
+  "corra_after": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "Did you feel it? Of course you did. The whole chasm sighed."
+    },
+    {
+     "say": "She isn't dead. Breath doesn't die. She'll sleep, and breathe slow, the way she should. Warm air's already rising up the stair."
+    },
+    {
+     "say": "You'll want to see your lamps. Go on. I'll keep the beacon lit - and the Sounding well. If you ever want to know how deep this goes, the line's there."
+    }
+   ]
+  },
+  "wick_first_breath": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Did you see? Every lamp jumped. Every one at once! Gus nearly singed my eyebrows."
+    },
+    {
+     "say": "'And the long breath sends it home.' I'll never sing it the old way again. Mott's by the west wall. He's been staring at a jar all morning."
+    }
+   ]
+  },
+  "mott_last_jar": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "Warm one. This is the last jar. The first light I ever caught. I kept it longest because it was the warmest."
+    },
+    {
+     "say": "I think it was trying to go down, all along. To be breathed home. I held it out of the wind."
+    },
+    {
+     "say": "Will you open it with me?",
+     "choices": [
+      {
+       "say": "Let it go home.",
+       "goto": "free"
+      },
+      {
+       "say": "Keep it. It's yours.",
+       "goto": "keep"
+      }
+     ]
+    },
+    {
+     "say": "There. Up the draught, see? Home.",
+     "id": "free",
+     "do": [
+      {
+       "flag": "mott_jar_freed"
+      }
+     ],
+     "end": true
+    },
+    {
+     "say": "...Mine. Thank you. I'll open it when I'm braver.",
+     "id": "keep"
+    }
+   ]
+  },
+  "corra_greet": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "The wind's steady today.",
+     "alt": [
+      {
+       "when": {
+        "flag": "galewell_breathing"
+       },
+       "say": "Feel that? Warm air going up the stair. That's how it should be."
+      }
+     ],
+     "choices": [
+      {
+       "say": "Shrikes still bothering you?",
+       "when": {
+        "all": [
+         {
+          "new": "shrike_season"
+         },
+         {
+          "done": "the_last_warden"
+         }
+        ]
+       },
+       "goto": "offer_shrike_season"
+      },
+      {
+       "say": "Anything snagging the lines?",
+       "when": {
+        "all": [
+         {
+          "new": "cut_lines"
+         },
+         {
+          "done": "ropes_and_ribbons"
+         }
+        ]
+       },
+       "goto": "offer_cut_lines"
+      },
+      {
+       "say": "What happened to the old chimes?",
+       "when": {
+        "all": [
+         {
+          "new": "chime_salvage"
+         },
+         {
+          "done": "ropes_and_ribbons"
+         }
+        ]
+       },
+       "goto": "offer_chime_salvage"
+      },
+      {
+       "say": "Where now?",
+       "when": {
+        "active": "the_breathing_hall"
+       },
+       "goto": "hall"
+      },
+      {
+       "say": "How do I fight her?",
+       "when": {
+        "active": "soughmother"
+       },
+       "goto": "sough"
+      },
+      {
+       "say": "Tell me about the Sounding.",
+       "goto": "sounding"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Six. Six fewer shrikes, and the chimes sing again.",
+     "id": "offer_shrike_season",
+     "choices": [
+      {
+       "say": "Six it is.",
+       "do": [
+        {
+         "start": "shrike_season"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Reelhooks reel in anything that crosses the bridges. Cut five lines and I'll sleep better.",
+     "id": "offer_cut_lines",
+     "choices": [
+      {
+       "say": "Five lines.",
+       "do": [
+        {
+         "start": "cut_lines"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "The wind knocked the chime-racks down years ago. Pry me some brass from the caches and I'll hang new ones.",
+     "id": "offer_chime_salvage",
+     "choices": [
+      {
+       "say": "I'll find brass.",
+       "do": [
+        {
+         "start": "chime_salvage"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "West. Over the bridges, through the Breathing Hall, to the Throat.",
+     "id": "hall",
+     "end": true
+    },
+    {
+     "say": "Ride the updrafts up to her. When her gills open, strike. Jump the gusts she beats down. Don't stand where the lances mark.",
+     "id": "sough",
+     "end": true
+    },
+    {
+     "say": "The wardens measured the deep with a lantern line: a new chamber each fathom down. Nobody reached the bottom.",
+     "id": "sounding"
+    },
+    {
+     "say": "Go as far as you dare, alone or with friends. The line remembers the deepest any of us went.",
+     "end": true
+    }
+   ]
+  },
+  "corra_shrike_done": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "Listen. The chimes. Thank you, spark."
+    }
+   ]
+  },
+  "corra_lines_done": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "The bridges feel safer already. Not safe. Safer."
+    }
+   ]
+  },
+  "corra_chimes_done": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "Good brass. Still rings true. I'll have the racks up by the next breath."
+    }
+   ]
+  },
+  "hask_wards_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Stone wardens that guard each other's backs. And you went over their heads. Good. Paid."
+    }
+   ]
+  },
+  "hask_pipers_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "No more tunes from the dark. Here. Earned."
+    }
+   ]
+  },
+  "nell_glass_done": {
+   "npc": "nell",
+   "lines": [
+    {
+     "say": "It whistles! Listen! ...Okay it whistles if you swing it. I'm going to make a kettle that sings. Thank you!"
+    }
+   ]
+  },
+  "fen_tea_done": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Windthistle. Steep it, breathe the steam. The whole town will sleep better tonight. Thank you, child."
+    }
+   ]
+  },
+  "wick_skyskate_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "It... glides. The fish glides. I take back everything. Except about the matchbox."
+    }
+   ]
+  },
+  "tamsin_breath_done": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "A sighting from the high ledge! The Galewell's twice as deep as I'd drawn it. Back to the drawing board. Literally."
     }
    ]
   }

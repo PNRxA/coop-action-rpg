@@ -826,8 +826,8 @@ fn content_size() {
     assert!(cat.npcs.len() >= 8, "at least 8 NPCs");
     let main = cat.main_chain();
     assert!(
-        (12..=15).contains(&main.len()),
-        "main chain 12-15 ({})",
+        (12..=22).contains(&main.len()),
+        "main chain 12-22 ({})",
         main.len()
     );
     let side = cat.quests.values().filter(|q| !q.is_main()).count();

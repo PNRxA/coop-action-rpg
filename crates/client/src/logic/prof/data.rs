@@ -738,7 +738,7 @@ mod tests {
                 .iter()
                 .filter(|g| g.class.as_deref() == Some(class_key(cls)))
                 .count();
-            assert_eq!(n, 2, "{cls:?}");
+            assert_eq!(n, 3, "{cls:?}");
         }
         assert!(prof_item_def(1001).is_some() && prof_item_def(955).is_none());
     }

@@ -135,7 +135,8 @@
     {"item": 1027, "pull": 0.3, "band": 0.4, "fight": 0.8},
     {"item": 969, "pull": 0.25, "band": 0.42, "fight": 0.7},
     {"item": 1002, "pull": 0.4, "band": 0.36, "fight": 0.9},
-    {"item": 1028, "pull": 0.95, "band": 0.22, "fight": 1.95}
+    {"item": 1028, "pull": 0.95, "band": 0.22, "fight": 1.95},
+    {"item": 1003, "pull": 0.45, "band": 0.34, "fight": 1.0}
   ],
   "nodes": [
     {"id": "copper_vein", "name": "Copper Vein", "skill": "delving", "game": "strike", "tier": 1, "level": 1, "xp": 52, "respawn": 70, "yield": [955, 1, 2], "extra": [[958, 60]], "rare": [[965, 5], [967, 6]], "sprite": ["node_vein", "copper"]},
