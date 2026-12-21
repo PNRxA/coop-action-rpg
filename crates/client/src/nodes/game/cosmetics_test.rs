@@ -116,12 +116,15 @@ impl Game {
                 }
             }
             m if m.starts_with("crowd") => {
-                let n: usize = m
-                    .split_once('=')
-                    .and_then(|(_, n)| n.parse().ok())
-                    .unwrap_or(16);
+                // `crowd=N` or `crowd=N,pets` (every puppet with a companion: perf harness).
+                let arg = m.split_once('=').map_or("", |(_, a)| a);
+                let (n, pets) = match arg.split_once(',') {
+                    Some((n, flag)) => (n, flag == "pets"),
+                    None => (arg, false),
+                };
+                let n: usize = n.parse().unwrap_or(16);
                 if t > 1.0 {
-                    self.crowd_spawn(s, n);
+                    self.crowd_spawn(s, n, pets);
                     self.cos.test.done = true;
                 }
             }
@@ -324,13 +327,17 @@ impl Game {
 
     // -- crowd ----------------------------------------------------------------------------------
 
-    fn crowd_spawn(&mut self, s: &mut Session, n: usize) {
+    fn crowd_spawn(&mut self, s: &mut Session, n: usize, pets: bool) {
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
+        let species = catalog().companions.len().max(1);
         for i in 0..n {
             let mut r = RemotePlayer::new_alloc();
             r.set_name(&format!("Crowd_{i}"));
             s.world_root.add_child(&r);
-            let look = random_look(i as u64 + 1);
+            let mut look = random_look(i as u64 + 1);
+            if pets && look.style.companion == 0 && !catalog().companions.is_empty() {
+                look.style.companion = catalog().companions[i % species].num;
+            }
             r.bind_mut().setup(NAMES[i % NAMES.len()], &look);
             self.cos.test.crowd.push(r);
         }

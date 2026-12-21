@@ -40,6 +40,9 @@ pub(super) struct SoundingSession {
     label: Option<Gd<Label>>,
     /// Test hook `--sounding-bot`: keep descending (to this depth).
     pub bot_to: Option<u16>,
+    /// Test hook `--sounding-seed=<week>:<run>`: the dive's week and run instead of the clock's
+    /// (makes a dive reproducible).
+    pub seed: Option<(u32, u16)>,
 }
 
 impl SoundingSession {
@@ -329,7 +332,8 @@ impl Game {
     pub(super) fn sounding_start_run(&mut self, s: &mut Session) {
         let now = super::econ::server_now();
         let run = ((now / 60) as u16) ^ (s.my_id.map_or(0, |p| p.0 as u16)).rotate_left(5);
-        let r = RoomId::first(week_now(), run);
+        let (week, run) = s.sounding.seed.unwrap_or((week_now(), run));
+        let r = RoomId::first(week, run);
         godot_print!("[sounding] new dive {}", r.zone_id());
         crate::nodes::audio::play("sounding_descend");
         self.start_travel(s, &r.zone_id(), Arrival::Spawn);

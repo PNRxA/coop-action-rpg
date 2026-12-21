@@ -940,14 +940,23 @@ impl Game {
             prof,
             coop,
             interact: Default::default(),
-            // Test hook `--sounding-bot=<depth>`.
-            sounding: sounding::SoundingSession::new(
-                Os::singleton()
-                    .get_cmdline_user_args()
-                    .as_slice()
-                    .iter()
-                    .find_map(|a| a.to_string().strip_prefix("--sounding-bot=")?.parse().ok()),
-            ),
+            // Test hooks `--sounding-bot=<depth>`, `--sounding-seed=<week>:<run>`.
+            sounding: {
+                let args = Os::singleton().get_cmdline_user_args();
+                let arg = |k: &str| {
+                    args.as_slice()
+                        .iter()
+                        .find_map(|a| a.to_string().strip_prefix(k).map(str::to_owned))
+                };
+                let mut sd = sounding::SoundingSession::new(
+                    arg("--sounding-bot=").and_then(|v| v.parse().ok()),
+                );
+                sd.seed = arg("--sounding-seed=").and_then(|v| {
+                    let (w, r) = v.split_once(':')?;
+                    Some((w.parse().ok()?, r.parse().ok()?))
+                });
+                sd
+            },
         };
         self.kit_refresh(&mut s);
         self.prof_test_start(&mut s);
