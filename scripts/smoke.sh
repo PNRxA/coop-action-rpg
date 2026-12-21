@@ -72,6 +72,7 @@ kit-coop|90||party buff, shell and party heal seen by both clients
 exits|900||every exit of every zone walked through
 waypoints|180||light a waypoint, fast travel, persisted unlock
 conveyor|60||a conveyor belt carries a player standing still on it
+reconnect|90|core|server unreachable -> clear message, solo; server drops mid-session -> offline, pause menu Reconnect rejoins
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
@@ -592,6 +593,27 @@ stage_conveyor() {
   [ -n "$moved" ] || fail "conveyor test did not run"
   [ "$moved" -le -60 ] || fail "the belt carried the player ${moved} px in 2 s (expected ~ -100)"
   no_errors "$D/conveyor.log" || fail "errors in the conveyor run"
+}
+
+stage_reconnect() {
+  # Unreachable server: a plain message and the session continues offline.
+  gd --quit-after 400 -- --connect="ws://127.0.0.1:1" --world=rc --name=Ann --profile=rc0 >"$D/unreachable.log" 2>&1
+  grep -q "Can't reach the server" "$D/unreachable.log" || fail "no clear message for an unreachable server"
+  grep -q "Session started (online)" "$D/unreachable.log" || fail "the session did not start offline"
+  # The server goes away mid-session and comes back: Esc -> Reconnect joins again.
+  start_server
+  local S1=$! G
+  gd -- --connect="$URL" --world=rc --name=Ann --profile=rc --input-script="$ROOT/scripts/input/reconnect.txt" >"$D/client.log" 2>&1 &
+  G=$!
+  for _ in $(seq 100); do grep -q "zone welcome" "$D/client.log" 2>/dev/null && break; sleep 0.1; done
+  kill "$S1"; wait "$S1" 2>/dev/null
+  sleep 2
+  start_server
+  wait "$G"
+  grep -q "connection to the server was lost" "$D/client.log" || fail "no message when the server dropped"
+  grep -q "\[ui\] reconnect to" "$D/client.log" || fail "the pause menu offered no Reconnect"
+  [ "$(grep -c "\[net\] zone welcome" "$D/client.log")" -ge 2 ] || fail "reconnect did not rejoin the world"
+  no_errors "$D/client.log" || fail "errors in the reconnect run"
 }
 
 stage_memory() {

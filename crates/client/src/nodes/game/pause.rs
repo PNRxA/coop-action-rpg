@@ -68,8 +68,16 @@ impl Game {
         }
         let mut first: Option<Gd<Button>> = None;
         type Item = (&'static str, fn(&mut Game));
-        let items: [Item; 5] = [
-            ("Resume", |g| g.close_pause()),
+        // Lost the connection to a server (and not rejected by it): offer to join again.
+        let dropped = self
+            .session
+            .as_ref()
+            .is_some_and(|s| s.server_url.is_some() && s.net.is_none());
+        let mut items: Vec<Item> = vec![("Resume", |g| g.close_pause())];
+        if dropped {
+            items.push(("Reconnect", |g| g.pause_reconnect()));
+        }
+        items.extend::<[Item; 4]>([
             ("Character", |g| {
                 g.close_pause();
                 g.open_menu(Tab::Character);
@@ -77,7 +85,7 @@ impl Game {
             ("Settings", |g| g.pause_settings()),
             ("Return to title", |g| g.return_to_title()),
             ("Quit game", |g| g.quit_game()),
-        ];
+        ]);
         for (text, f) in items {
             let mut b = ui::button(text);
             b.set_custom_minimum_size(Vector2::new(150.0, 18.0));
@@ -147,6 +155,22 @@ impl Game {
             }
         }
         self.refresh_feel();
+    }
+
+    /// Ends the offline session and joins the same server and world again (the character
+    /// is saved in between, like returning to the title and joining).
+    pub(super) fn pause_reconnect(&mut self) {
+        let Some((url, world)) = self
+            .session
+            .as_ref()
+            .and_then(|s| s.server_url.clone().map(|u| (u, s.world_code.clone())))
+        else {
+            return;
+        };
+        godot_print!("[ui] reconnect to {url} world '{world}'");
+        self.close_pause();
+        self.reconnect = Some((url, world));
+        self.rpg.quit_requested = true;
     }
 
     pub(super) fn return_to_title(&mut self) {

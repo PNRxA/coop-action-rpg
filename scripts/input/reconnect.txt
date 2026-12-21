@@ -1,0 +1,11 @@
+# Smoke stage "reconnect": wait for the server to drop, open the pause menu, pick Reconnect.
+wait 9
+key Escape
+wait 0.5
+focus
+key Down
+focus
+key Enter
+wait 6
+log done
+quit

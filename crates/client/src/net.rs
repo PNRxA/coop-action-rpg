@@ -223,6 +223,24 @@ async fn run(
     }
 }
 
+/// A player-facing explanation of a lost / failed connection (the raw reason goes to the log).
+pub fn friendly_reason(raw: &str) -> String {
+    let r = raw.to_ascii_lowercase();
+    if r.contains("refused") || r.contains("unreachable") || r.contains("no route") {
+        "Can't reach the server (is it running? check the address and port)".into()
+    } else if r.contains("dns") || r.contains("lookup") || r.contains("resolve") {
+        "Unknown server address (check the spelling)".into()
+    } else if r.contains("timed out") || r.contains("timeout") {
+        "The server did not answer in time".into()
+    } else if r.contains("tls") || r.contains("certificate") || r.contains("handshake") {
+        "Secure connection failed (wss:// needs a TLS proxy; try ws://)".into()
+    } else if r.contains("closed") || r.contains("reset") || r.contains("eof") {
+        "The connection to the server was lost".into()
+    } else {
+        "Connection problem".into()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -361,5 +379,17 @@ mod tests {
             Some(NetEvent::Disconnected(_)) => {}
             other => panic!("expected Disconnected, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn friendly_reasons() {
+        assert!(
+            super::friendly_reason(
+                "connect to ws://h:1 failed: IO error: Connection refused (os error 111)"
+            )
+            .contains("Can't reach")
+        );
+        assert!(super::friendly_reason("connection closed by server").contains("lost"));
+        assert!(super::friendly_reason("weird").contains("Connection problem"));
     }
 }
