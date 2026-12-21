@@ -54,6 +54,7 @@ pub mod text_lint;
 pub mod trade;
 pub mod tuning;
 pub mod vfx;
+pub mod wind;
 pub mod world;
 pub mod world_events;
 pub mod zone;

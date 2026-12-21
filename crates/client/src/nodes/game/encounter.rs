@@ -114,7 +114,7 @@ impl Game {
                     }));
                     self.enc_cue(s, id, cue, arg);
                 }
-                BrainEvent::Summon { count } => self.enc_summon(s, count),
+                BrainEvent::Summon { count } => self.enc_summon(s, id, count),
                 BrainEvent::Respawned => {}
             }
         }
@@ -180,20 +180,43 @@ impl Game {
     }
 
     /// Wakes up to `count` dormant boss minions (authority).
-    fn enc_summon(&mut self, s: &mut Session, count: u8) {
-        let dormant: Vec<EntityId> = s
+    /// Wakes `count` dormant minions. A boss wakes them where they were placed; a summoner
+    /// (Hushpiper) wakes the ones placed nearest to it, bursting out of its pipe.
+    fn enc_summon(&mut self, s: &mut Session, by: EntityId, count: u8) {
+        let caller = s.enemies.get(&by).map(|e| {
+            let e = e.bind();
+            (e.feet(), e.brain().def.is_boss())
+        });
+        let mut dormant: Vec<(EntityId, f32)> = s
             .enemies
             .iter()
             .filter(|(_, e)| {
                 let e = e.bind();
                 e.brain().summon_only && !e.alive()
             })
-            .map(|(id, _)| *id)
+            .map(|(id, e)| {
+                let d = caller.map_or(0.0, |(p, _)| (e.bind().brain().home - p).length());
+                (*id, d)
+            })
+            .collect();
+        if caller.is_some_and(|(_, boss)| !boss) {
+            dormant.sort_by(|a, b| a.1.total_cmp(&b.1));
+            // A piper only calls minions placed near it.
+            dormant.retain(|(_, d)| *d < 260.0);
+        }
+        let dormant: Vec<EntityId> = dormant
+            .into_iter()
+            .map(|(id, _)| id)
             .take(usize::from(count))
             .collect();
-        for id in &dormant {
+        for (i, id) in dormant.iter().enumerate() {
             if let Some(e) = s.enemies.get_mut(id) {
-                let home = e.bind().brain().home;
+                let home = match caller {
+                    Some((p, false)) => {
+                        p + V2::new((i as f32 - 0.5 * (dormant.len() as f32 - 1.0)) * 14.0, -22.0)
+                    }
+                    _ => e.bind().brain().home,
+                };
                 e.bind_mut().activate(home);
                 let feet = e.bind().feet();
                 s.combat.fx.bind_mut().sparkle(feet);
@@ -201,6 +224,27 @@ impl Game {
             }
         }
         godot_print!("[boss] summoned {} minion(s)", dormant.len());
+    }
+
+    /// Air pulling on our player from an inhaling boss (the Soughmother), on every client from
+    /// the boss's replicated state.
+    pub(super) fn enc_boss_air(&self, s: &Session, feet: V2) -> crate::logic::wind::AirCurrent {
+        use crate::logic::enemy_ai::sough;
+        let mut air = crate::logic::wind::AirCurrent::default();
+        for e in s.enemies.values() {
+            let e = e.bind();
+            let b = e.brain();
+            if b.def.is_boss() && b.def.ai.boss.style == "sough" && sough::inhaling(b) {
+                let bp = &b.def.ai.boss;
+                air.add(crate::logic::wind::inhale_pull(
+                    sough::mouth(b, e.feet()),
+                    feet,
+                    bp.inhale_pull,
+                    bp.inhale_range,
+                ));
+            }
+        }
+        air
     }
 
     /// A (re)spawned enemy: roll its elite modifier and rescale (authority).
@@ -494,15 +538,24 @@ impl Game {
             for (key, dmg, from_x, owner, pierce) in s.enc.shots.hits_on(&hb) {
                 let players = s.combat.scale_players.max(1);
                 let raw = scaled_damage(dmg, players, &s.combat.tuning.coop);
-                let kind = s
+                let pdef = s
                     .enc
                     .shots
                     .get(&key)
-                    .and_then(|sh| crate::logic::enemy_ai::projectile_def(sh.p.kind & 0x7f))
-                    .map(|d| d.key.clone());
-                let landed = self.combat_damage_player_knock(s, raw, from_x, Some(owner), 1.2);
+                    .and_then(|sh| crate::logic::enemy_ai::projectile_def(sh.p.kind & 0x7f));
+                let kind = pdef.map(|d| d.key.clone());
+                let (pull, knock) = pdef.map_or((false, 1.0), |d| (d.pull, d.knock));
+                let landed =
+                    self.combat_damage_player_knock(s, raw, from_x, Some(owner), 1.2 * knock);
                 if landed && let Some(k) = kind {
                     self.kit_hurt_by(s, &k, raw);
+                }
+                // A grappler's hook reels us toward whoever threw it.
+                if landed
+                    && pull
+                    && let Some(src) = s.enemies.get(&owner).map(|e| e.bind().feet())
+                {
+                    s.player.bind_mut().reel_toward(src);
                 }
                 if landed && !pierce {
                     s.enc.shots.remove(&key);
@@ -566,10 +619,10 @@ impl Game {
                 b.def.name.clone(),
                 b.def.ai.boss.phase_thresholds.len() as u8 + 1,
                 // Each boss has its own theme.
-                if b.def.ai.boss.style == "wraith" {
-                    Track::Boss2
-                } else {
-                    Track::Boss
+                match b.def.ai.boss.style.as_str() {
+                    "wraith" => Track::Boss2,
+                    "sough" => Track::Boss3,
+                    _ => Track::Boss,
                 },
             )
         };

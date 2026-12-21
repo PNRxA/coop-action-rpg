@@ -16,11 +16,16 @@ mod boss;
 mod burrower;
 mod dropper;
 mod flyer;
+mod grappler;
 mod ground;
 mod guard;
 mod lobber;
+mod skimmer;
+pub mod sough;
+pub mod summoner;
 mod swarm;
 mod turret;
+mod warden;
 mod wraith;
 
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -125,6 +130,26 @@ pub enum AttackId {
     Fan = 17,
     /// Wraith boss: cling to a wall high up and shoot down.
     Perch = 18,
+    /// Skimmer: a flat rake across a locked altitude (airborne players).
+    Rake = 19,
+    /// Grappler: a hook thrown at a player (reels them in).
+    Hook = 20,
+    /// Grappler: a quick snap at close range.
+    Bite = 21,
+    /// Summoner: calls dormant minions.
+    Conjure = 22,
+    /// Summoner: a burst around it when cornered.
+    Hush = 23,
+    /// Warden: a wall of wind rolling along the floor.
+    Shove = 24,
+    /// Gale boss: a dipping sweep across the arena.
+    Swoop = 25,
+    /// Gale boss: a wind-lance marked on every player.
+    Lances = 26,
+    /// Gale boss: pulls every player toward its mouth (gills open), then exhales.
+    Inhale = 27,
+    /// Gale boss: lands and sends gust waves along the floor.
+    Squall = 28,
 }
 
 impl AttackId {
@@ -148,6 +173,16 @@ impl AttackId {
             16 => AttackId::Leap,
             17 => AttackId::Fan,
             18 => AttackId::Perch,
+            19 => AttackId::Rake,
+            20 => AttackId::Hook,
+            21 => AttackId::Bite,
+            22 => AttackId::Conjure,
+            23 => AttackId::Hush,
+            24 => AttackId::Shove,
+            25 => AttackId::Swoop,
+            26 => AttackId::Lances,
+            27 => AttackId::Inhale,
+            28 => AttackId::Squall,
             _ => AttackId::None,
         }
     }
@@ -162,6 +197,10 @@ impl AttackId {
             "leap" => AttackId::Leap,
             "fan" => AttackId::Fan,
             "perch" => AttackId::Perch,
+            "swoop" => AttackId::Swoop,
+            "lances" => AttackId::Lances,
+            "inhale" => AttackId::Inhale,
+            "squall" => AttackId::Squall,
             _ => AttackId::None,
         }
     }
@@ -188,6 +227,16 @@ impl AttackId {
             AttackId::Leap => "leap",
             AttackId::Fan => "fan",
             AttackId::Perch => "perch",
+            AttackId::Rake => "rake",
+            AttackId::Hook => "hook",
+            AttackId::Bite => "bite",
+            AttackId::Conjure => "conjure",
+            AttackId::Hush => "hush",
+            AttackId::Shove => "shove",
+            AttackId::Swoop => "swoop",
+            AttackId::Lances => "lances",
+            AttackId::Inhale => "inhale",
+            AttackId::Squall => "squall",
         }
     }
 }
@@ -241,6 +290,11 @@ pub struct Sense<'a> {
     pub targets: &'a [V2],
     /// Players in the zone (attack pattern scaling).
     pub players: u32,
+    /// Per target (same order as `targets`): in the air (jumping, falling, riding a current).
+    /// Empty = unknown (all grounded).
+    pub airborne: &'a [bool],
+    /// Wardens: the feet of the nearest other living warden in the zone, if any.
+    pub partner: Option<V2>,
 }
 
 impl<'a> Sense<'a> {
@@ -255,6 +309,8 @@ impl<'a> Sense<'a> {
             ledge: false,
             targets,
             players: 1,
+            airborne: &[],
+            partner: None,
         }
     }
 }
@@ -576,7 +632,7 @@ impl EnemyBrain {
 
     /// Takes extra damage right now (stunned brute, staggered boss).
     pub fn vulnerable(&self) -> bool {
-        self.mode == Mode::Stunned
+        self.mode == Mode::Stunned || (self.def.ai.boss.style == "sough" && sough::inhaling(self))
     }
 
     /// Body contact damage and knockback multiplier right now (unscaled for players), if the
@@ -613,14 +669,23 @@ impl EnemyBrain {
                 if self.phase == 0 || matches!(self.mode, Mode::Intro) {
                     (0, 1.0)
                 } else if self.mode == Mode::Attack
-                    && matches!(self.n, AttackId::Dash | AttackId::Leap)
+                    && matches!(
+                        self.n,
+                        AttackId::Dash | AttackId::Leap | AttackId::Swoop | AttackId::Inhale
+                    )
                 {
                     (d.attack, d.knockback)
                 } else {
                     (d.contact, 1.0)
                 }
             }
-            Archetype::Guard | Archetype::Swarm | Archetype::Lobber => {
+            Archetype::Guard
+            | Archetype::Swarm
+            | Archetype::Lobber
+            | Archetype::Skimmer
+            | Archetype::Grappler
+            | Archetype::Warden
+            | Archetype::Summoner => {
                 if self.mode == Mode::Attack {
                     (d.attack, d.knockback)
                 } else {
@@ -655,11 +720,20 @@ impl EnemyBrain {
     /// from the side it faces, while its guard is up (not recovering from a bash or stunned).
     /// Up/down slashes (mostly vertical knockback) always get through.
     pub fn blocks(&self, knock: V2) -> bool {
-        self.def.archetype == Archetype::Guard
-            && self.alive()
+        let guard_up = self.alive()
             && !matches!(self.mode, Mode::Recover | Mode::Stunned)
-            && knock.x.abs() > knock.y.abs()
-            && knock.x * f32::from(self.facing) < 0.0
+            && knock.x.abs() > knock.y.abs();
+        match self.def.archetype {
+            Archetype::Guard => guard_up && knock.x * f32::from(self.facing) < 0.0,
+            // Wardens: the front always; both sides while linked with a partner (`r`).
+            Archetype::Warden => guard_up && (self.r == 1 || knock.x * f32::from(self.facing) < 0.0),
+            _ => false,
+        }
+    }
+
+    /// Wardens: linked with a partner right now (sideways hits from behind are turned too).
+    pub fn linked(&self) -> bool {
+        self.def.archetype == Archetype::Warden && self.alive() && self.r == 1
     }
 
     /// Applies a hit (authority). `knock` is the knockback the attacker gave it (its direction
@@ -698,7 +772,7 @@ impl EnemyBrain {
             Archetype::Boss => boss::on_hit(self),
             // The burrower stays put while exposed (that's the point); a guard shrugs off
             // hits from behind without losing its bash.
-            Archetype::Burrower | Archetype::Guard if self.def.poise => {}
+            Archetype::Burrower | Archetype::Guard | Archetype::Warden if self.def.poise => {}
             Archetype::Dropper if self.hanging() => {
                 // Knocked off its perch.
                 self.mode = Mode::Fall;
@@ -717,7 +791,7 @@ impl EnemyBrain {
     /// A hit-stun cancels the current attack (rewarding aggression).
     fn interrupt(&mut self) {
         match self.def.archetype {
-            Archetype::Flyer | Archetype::Swarm => {
+            Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer => {
                 if matches!(self.mode, Mode::Windup | Mode::Attack) {
                     self.mode = Mode::Recover;
                     self.t = self.def.ai.recover_time;
@@ -849,7 +923,10 @@ impl EnemyBrain {
         self.cd = (self.cd - dt).max(0.0);
         if self.stun_t > 0.0 {
             self.stun_t -= dt;
-            let flying = matches!(self.def.archetype, Archetype::Flyer | Archetype::Swarm);
+            let flying = matches!(
+                self.def.archetype,
+                Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer
+            );
             return Drive {
                 vx: approach(s.vel.x, 0.0, 600.0 * dt),
                 vy: flying.then(|| approach(s.vel.y, 0.0, 600.0 * dt)),
@@ -864,11 +941,16 @@ impl EnemyBrain {
             Archetype::Turret => turret::tick(self, s),
             Archetype::Dropper => dropper::tick(self, s),
             Archetype::Boss if self.def.ai.boss.style == "wraith" => wraith::tick(self, s),
+            Archetype::Boss if self.def.ai.boss.style == "sough" => sough::tick(self, s),
             Archetype::Boss => boss::tick(self, s),
             Archetype::Guard => guard::tick(self, s),
             Archetype::Burrower => burrower::tick(self, s),
             Archetype::Lobber => lobber::tick(self, s),
             Archetype::Swarm => swarm::tick(self, s),
+            Archetype::Skimmer => skimmer::tick(self, s),
+            Archetype::Grappler => grappler::tick(self, s),
+            Archetype::Warden => warden::tick(self, s),
+            Archetype::Summoner => summoner::tick(self, s),
         }
     }
 
@@ -974,6 +1056,7 @@ impl EnemyBrain {
             Archetype::Boss if self.def.ai.boss.style == "wraith" => {
                 wraith::sprite_anim(self, moving)
             }
+            Archetype::Boss if self.def.ai.boss.style == "sough" => sough::sprite_anim(self),
             Archetype::Boss => match self.mode {
                 Mode::Attack => match self.n {
                     AttackId::Slam => "slam",
@@ -1007,6 +1090,35 @@ impl EnemyBrain {
                 Mode::Windup => "windup",
                 Mode::Attack => "dart",
                 _ => "fly",
+            },
+            Archetype::Skimmer => match self.mode {
+                Mode::Windup => "windup",
+                Mode::Attack => "rake",
+                Mode::Recover => "recover",
+                _ => "glide",
+            },
+            Archetype::Grappler => match (self.mode, self.n) {
+                (Mode::Windup, AttackId::Hook) => "windup",
+                (Mode::Attack, AttackId::Hook) => "reel",
+                (Mode::Windup, _) => "snap_windup",
+                (Mode::Attack, _) => "bite",
+                (Mode::Recover, _) => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Warden => match self.mode {
+                Mode::Windup => "windup",
+                Mode::Attack => "shove",
+                Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Summoner => match self.mode {
+                Mode::Windup if self.n == AttackId::Hush => "hush",
+                Mode::Windup | Mode::Attack => "play",
+                Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
             },
         }
     }

@@ -205,6 +205,8 @@ pub fn biome_ambient(biome: Biome, hub: bool) -> Color {
         Biome::Ruins => Color::from_rgba(0.5, 0.47, 0.6, 1.0),
         Biome::Crystal => Color::from_rgba(0.42, 0.48, 0.64, 1.0),
         Biome::Foundry => Color::from_rgba(0.52, 0.44, 0.47, 1.0),
+        // The Galewell: cold dawn-teal air, pale stone.
+        Biome::Gale => Color::from_rgba(0.5, 0.56, 0.62, 1.0),
     };
     if hub {
         // The town is kept brighter: lamps everywhere, a safe place.
@@ -252,6 +254,26 @@ fn deco_light(biome: Biome, name: &str, at: Vector2) -> Option<Source> {
         (Biome::Foundry, "mushrooms") => {
             Source::new(at, ember, 0.55, LightSize::Small).flicker(0.06)
         }
+        // Galewell: wind-chime lanterns burn a cold teal; mushrooms are pale rose lichen.
+        (Biome::Gale, "lantern") => Source::new(
+            at,
+            Color::from_rgba(0.62, 0.95, 0.92, 1.0),
+            0.8,
+            LightSize::Medium,
+        )
+        .flicker(0.05),
+        (Biome::Gale, "crystal") => Source::new(
+            at,
+            Color::from_rgba(0.75, 0.95, 1.0, 1.0),
+            0.55,
+            LightSize::Small,
+        ),
+        (Biome::Gale, "mushrooms") => Source::new(
+            at,
+            Color::from_rgba(1.0, 0.7, 0.78, 1.0),
+            0.45,
+            LightSize::Small,
+        ),
         (Biome::Crystal, "lantern") => Source::new(
             at,
             Color::from_rgba(0.6, 0.85, 1.0, 1.0),
@@ -744,6 +766,36 @@ fn biome_emitters(biome: Biome) -> Vec<Emitter> {
                 spread: 40.0,
                 scale: (1.0, 1.0),
                 glow: false,
+                twinkle: true,
+            },
+        ],
+        Biome::Gale => vec![
+            // Wind-borne grit streaming sideways through the chasm.
+            Emitter {
+                amount: 60,
+                lifetime: 5.0,
+                color: Color::from_rgba(0.86, 0.94, 0.96, 0.7),
+                end: Color::from_rgba(0.86, 0.94, 0.96, 0.0),
+                gravity: Vector2::new(6.0, -1.0),
+                velocity: (30.0, 60.0),
+                direction: Vector2::new(1.0, -0.1),
+                spread: 12.0,
+                scale: (1.0, 2.0),
+                glow: false,
+                twinkle: false,
+            },
+            // Faint teal motes rising on the updrafts.
+            Emitter {
+                amount: 30,
+                lifetime: 8.0,
+                color: Color::from_rgba(0.55, 1.0, 0.92, 0.9),
+                end: Color::from_rgba(0.55, 1.0, 0.92, 0.0),
+                gravity: Vector2::new(1.0, -5.0),
+                velocity: (4.0, 14.0),
+                direction: Vector2::new(0.2, -1.0),
+                spread: 40.0,
+                scale: (1.0, 1.0),
+                glow: true,
                 twinkle: true,
             },
         ],

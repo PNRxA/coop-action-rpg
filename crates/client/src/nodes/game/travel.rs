@@ -1543,6 +1543,16 @@ impl Game {
         };
         s.zone.used = used;
         s.zone.prompt = prompt;
+        // Galewell air currents (and a boss's inhale) move the player next tick.
+        let clock = Time::singleton().get_unix_time_from_system();
+        let mut air = s
+            .zone
+            .props
+            .as_ref()
+            .map(|p| p.air_at(feet, clock))
+            .unwrap_or_default();
+        air.add(self.enc_boss_air(s, feet));
+        s.player.bind_mut().set_air(air);
         for ev in events {
             self.on_prop_event(s, ev);
         }
@@ -1629,6 +1639,9 @@ impl Game {
             }
             PropEvent::HazardSound { event, pos } => {
                 crate::nodes::audio::play_at(event, pos);
+            }
+            PropEvent::SoundingUsed { pos } => {
+                self.sounding_open(s, pos);
             }
             PropEvent::Scald { damage, pos } => {
                 // Scalded: knocked up and away from the column's centre.

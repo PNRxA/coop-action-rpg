@@ -255,14 +255,16 @@ def glow_overlay(sheet):
 def build(out_root):
     import enemies2
     import enemies3
+    import enemies4
     d = os.path.join(out_root, "enemies")
     os.makedirs(d, exist_ok=True)
     manifest = {}
     allen = dict(ENEMIES)
     allen.update(enemies2.ENEMIES)
     allen.update(enemies3.ENEMIES)
-    meta_all = {**enemies2.META, **enemies3.META}
-    fx_all = {**enemies2.FX, **enemies3.FX}
+    allen.update(enemies4.ENEMIES)
+    meta_all = {**enemies2.META, **enemies3.META, **enemies4.META}
+    fx_all = {**enemies2.FX, **enemies3.FX, **enemies4.FX}
     for key, (fn, anchor, name, kind) in allen.items():
         rows = fn()
         cell = rows[0][1][0].w

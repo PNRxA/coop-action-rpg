@@ -13,7 +13,8 @@
 
 use coop_protocol::{AnimState, EntityId, EntityState};
 use godot::classes::{
-    CharacterBody2D, CollisionShape2D, Node2D, Polygon2D, RectangleShape2D, ShaderMaterial,
+    CharacterBody2D, CollisionShape2D, Line2D, Node2D, Polygon2D, RectangleShape2D,
+    ShaderMaterial,
 };
 use godot::prelude::*;
 
@@ -78,6 +79,8 @@ pub struct EnemyNode {
     aura: Option<Gd<Polygon2D>>,
     /// Boss ground warning under the slam.
     ground_warn: Option<SheetSprite>,
+    /// Aim line of line attacks (rake, hook, swoop) during their telegraph.
+    aim_line: Option<Gd<Line2D>>,
     /// Sprite-sheet visual (placeholder shapes if missing).
     sprite: Option<SheetSprite>,
     /// Readability overlay (`<sprite>_glow`, e.g. the Driplurk's rim light), synced to `sprite`.
@@ -244,6 +247,19 @@ impl EnemyNode {
             }
         }
 
+        // Line attacks: a red line shows where the rake / hook / swoop will go.
+        let lined = matches!(def.archetype, Archetype::Skimmer | Archetype::Grappler)
+            || (def.is_boss() && def.ai.boss.style == "sough");
+        if lined {
+            let mut l = Line2D::new_alloc();
+            l.set_width(2.0);
+            l.set_default_color(Color::from_rgba8(255, 80, 60, 200));
+            l.set_material(&super::lighting::unshaded_material());
+            l.set_visible(false);
+            l.set_z_index(3);
+            self.aim_line = Some(l);
+        }
+
         // Health bar, shown for a few seconds after taking damage (bosses use the boss bar).
         let w = size.x.min(40.0) + 4.0;
         let mut bar_root = Node2D::new_alloc();
@@ -272,6 +288,10 @@ impl EnemyNode {
             let mut s = g.sprite.clone();
             self.base_mut().add_child(&s);
             s.set_z_index(-1);
+        }
+        if let Some(l) = &self.aim_line {
+            let l = l.clone();
+            self.base_mut().add_child(&l);
         }
         self.visual = Some(visual);
         self.flash_mat = Some(mat);
@@ -364,6 +384,10 @@ impl EnemyNode {
             Archetype::Burrower => Color::from_rgba8(200, 110, 60, 255),
             Archetype::Lobber => Color::from_rgba8(210, 120, 70, 255),
             Archetype::Swarm => Color::from_rgba8(255, 200, 90, 255),
+            Archetype::Skimmer => Color::from_rgba8(200, 225, 230, 255),
+            Archetype::Grappler => Color::from_rgba8(120, 150, 140, 255),
+            Archetype::Warden => Color::from_rgba8(190, 185, 170, 255),
+            Archetype::Summoner => Color::from_rgba8(150, 200, 190, 255),
         }
     }
 
@@ -504,7 +528,14 @@ impl EnemyNode {
     }
 
     /// Authority: AI + physics.
-    pub fn simulate(&mut self, dt: f32, targets: &[V2], players: u32) -> EnemyTick {
+    pub fn simulate(
+        &mut self,
+        dt: f32,
+        targets: &[V2],
+        airborne: &[bool],
+        partner: Option<V2>,
+        players: u32,
+    ) -> EnemyTick {
         let mut out = EnemyTick::default();
         self.puppet_mode = false;
         if self.stop.tick(dt) {
@@ -526,6 +557,8 @@ impl EnemyNode {
             ledge,
             targets,
             players,
+            airborne,
+            partner,
         };
         let drive = self.brain.tick(&sense);
         out.events = std::mem::take(&mut self.brain.events);
@@ -850,9 +883,53 @@ impl EnemyNode {
             }
         }
         if let Some(sh) = &mut self.shield {
-            sh.set_visible(alive && self.brain.shield > 0);
-            let a = 0.18 + 0.06 * (self.brain.shield as f32);
-            sh.set_color(Color::from_rgba(0.55, 0.8, 1.0, a.min(0.45)));
+            let linked = self.brain.linked();
+            sh.set_visible(alive && (self.brain.shield > 0 || linked));
+            if self.brain.shield > 0 {
+                let a = 0.18 + 0.06 * (self.brain.shield as f32);
+                sh.set_color(Color::from_rgba(0.55, 0.8, 1.0, a.min(0.45)));
+            } else {
+                // Linked wardens: a pale wind ward, breathing.
+                let a = 0.16 + 0.08 * (self.clock * 3.0).sin().abs();
+                sh.set_color(Color::from_rgba(0.7, 1.0, 0.92, a));
+            }
+        }
+        let feet_line = self.feet();
+        let body_h = self.brain.size().y;
+        if let Some(l) = &mut self.aim_line {
+            let n = self.brain.n;
+            let show = alive
+                && self.brain.winding_up()
+                && matches!(n, AttackId::Rake | AttackId::Hook | AttackId::Swoop);
+            l.set_visible(show);
+            if show {
+                let feet = feet_line;
+                let aim = self.brain.aim;
+                let rel = |p: V2| Vector2::new(p.x - feet.x, p.y - feet.y);
+                let pts: Vec<Vector2> = match n {
+                    // Flat across the locked altitude.
+                    AttackId::Rake => vec![
+                        rel(V2::new(aim.x - 110.0, aim.y)),
+                        rel(V2::new(aim.x + 110.0, aim.y)),
+                    ],
+                    // From its arm to your chest.
+                    AttackId::Hook => {
+                        vec![Vector2::new(0.0, -body_h * 0.6), rel(aim)]
+                    }
+                    // Its dipping path through the target.
+                    _ => (0..=8)
+                        .map(|i| {
+                            let u = i as f32 / 4.0 - 1.0;
+                            let y = aim.y - 14.0 + 70.0 * u * u;
+                            rel(V2::new(aim.x + u * 170.0, y))
+                        })
+                        .collect(),
+                };
+                l.set_points(&PackedVector2Array::from(pts.as_slice()));
+                let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
+                let a = 0.35 + 0.5 * (1.0 - left);
+                l.set_default_color(Color::from_rgba(1.0, 0.32, 0.24, a));
+            }
         }
         let feet_now = self.feet();
         if let Some(g) = &mut self.ground_warn {

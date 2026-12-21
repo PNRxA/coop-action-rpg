@@ -39,6 +39,7 @@ mod skills;
 mod skills_menu;
 mod social;
 mod station;
+mod sounding;
 mod travel;
 
 use std::collections::BTreeMap;

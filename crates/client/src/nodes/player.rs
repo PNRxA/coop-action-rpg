@@ -295,6 +295,30 @@ impl PlayerAvatar {
         !self.controller.dead
     }
 
+    /// Reeled in by a hook: a short forced pull toward `src` (stops a body's length away).
+    pub fn reel_toward(&mut self, src: V2) {
+        let feet = self.feet();
+        let d = src.x - feet.x;
+        let dist = (d.abs() - 22.0).max(0.0);
+        if dist <= 0.0 {
+            return;
+        }
+        let speed = 300.0;
+        let secs = (dist / speed).min(0.45);
+        self.controller
+            .reel(V2::new(d.signum() * speed, -40.0), secs);
+    }
+
+    /// Off the ground (jumping, falling, riding a current).
+    pub fn airborne(&self) -> bool {
+        !self.contacts.on_floor
+    }
+
+    /// Air currents acting on the player (Galewell wind, a boss's inhale).
+    pub fn set_air(&mut self, air: crate::logic::wind::AirCurrent) {
+        self.controller.air = air;
+    }
+
     pub fn tick(&mut self, dt: f32, input: &MoveInput, enemies: &[(EntityId, Rect)]) -> TickOut {
         let mut out = TickOut::default();
         self.flash_t = (self.flash_t - dt).max(0.0);
