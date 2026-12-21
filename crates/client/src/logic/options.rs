@@ -41,6 +41,9 @@ pub struct LaunchOptions {
     pub invulnerable: bool,
     /// Testing: every (re)spawn is an elite.
     pub all_elite: bool,
+    /// With `--fight --shots`: seconds between combat screenshots (default 0.45, up to 40 shots;
+    /// with this set, up to 150).
+    pub shot_every: Option<f32>,
 }
 
 impl LaunchOptions {
@@ -73,6 +76,9 @@ impl LaunchOptions {
                 "--hit-mul" => o.hit_mul = val.and_then(|v| v.parse().ok()).filter(|v| *v > 0.0),
                 "--invulnerable" => o.invulnerable = true,
                 "--all-elite" => o.all_elite = true,
+                "--shot-every" => {
+                    o.shot_every = val.and_then(|v| v.parse().ok()).filter(|v: &f32| *v > 0.05)
+                }
                 _ => {}
             }
         }

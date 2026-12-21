@@ -121,6 +121,11 @@ impl PlayerAvatar {
             .map(|(r, d)| (r, d, self.controller.swing_id()))
     }
 
+    /// The current swing is a charged heavy swing.
+    pub fn swing_heavy(&self) -> bool {
+        self.controller.swing_heavy()
+    }
+
     /// Seconds into the current swing (parry window), if swinging.
     pub fn swing_age(&self) -> Option<f32> {
         self.controller.swing_age()
@@ -206,7 +211,15 @@ impl PlayerAvatar {
         let mut out = TickOut::default();
         self.flash_t = (self.flash_t - dt).max(0.0);
         if let Some(m) = &mut self.flash_mat {
-            set_flash(m, if self.flash_t > 0.0 { 0.85 } else { 0.0 }, Color::WHITE);
+            if self.flash_t > 0.0 {
+                set_flash(m, 0.85, Color::WHITE);
+            } else if self.controller.charged() {
+                // Heavy swing ready: a warm pulse until released.
+                let pulse = 0.25 + 0.2 * (self.blink_t * 14.0).sin().abs();
+                set_flash(m, pulse, Color::from_rgba8(255, 210, 120, 255));
+            } else {
+                set_flash(m, 0.0, Color::WHITE);
+            }
         }
         if self.frozen {
             // Hit-stop: hold pose and momentum; nothing advances.

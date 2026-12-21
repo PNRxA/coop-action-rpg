@@ -284,6 +284,7 @@ fn read_input() -> MoveInput {
         jump_held: i.is_action_pressed("jump"),
         dash_pressed: i.is_action_just_pressed("dash"),
         attack_pressed: i.is_action_just_pressed("attack"),
+        attack_held: i.is_action_pressed("attack"),
     }
 }
 
@@ -301,6 +302,7 @@ fn bot_input(t: f32, prev_t: f32) -> MoveInput {
         jump_held: (t % 1.3) < 0.25,
         dash_pressed: every(3.1, 0.5),
         attack_pressed: every(0.45, 0.2),
+        attack_held: false,
     }
 }
 

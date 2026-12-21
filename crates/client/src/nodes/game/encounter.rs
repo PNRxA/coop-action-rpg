@@ -423,6 +423,7 @@ impl Game {
             .bind_mut()
             .hit_spark(pos, V2::new(0.0, -80.0), false);
         s.combat.last_fight_t = s.time;
+        godot_print!("[combat] struck down a projectile ({dir:?})");
         if age <= window && dir != AttackDir::Down {
             // Deflect: back at whoever threw it.
             let toward = s

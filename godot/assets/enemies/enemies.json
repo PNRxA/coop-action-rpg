@@ -320,6 +320,58 @@
       "pounce": "ground",
       "hurt": "ground",
       "death": "ground"
+    },
+    "fx": {
+      "driplurk_glow": {
+        "sheet": "res://assets/enemies/driplurk_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          16
+        ],
+        "columns": 4,
+        "animations": {
+          "cling": {
+            "row": 0,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "crawl": {
+            "row": 1,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "drop": {
+            "row": 2,
+            "frames": 2,
+            "fps": 8,
+            "loop": false
+          },
+          "pounce": {
+            "row": 3,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "hurt": {
+            "row": 4,
+            "frames": 1,
+            "fps": 1,
+            "loop": false
+          },
+          "death": {
+            "row": 5,
+            "frames": 4,
+            "fps": 8,
+            "loop": false
+          }
+        }
+      }
     }
   },
   "colossus": {

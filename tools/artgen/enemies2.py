@@ -505,6 +505,27 @@ def colossus_slam_fx():
     return [("telegraph", tele), ("shockwave", wave)]
 
 
+def driplurk_glow_fx():
+    """Readability overlay for the Driplurk (dark chitin on dark caves): a soft cyan rim around
+    the silhouette plus brightened eyes/sac, frame-for-frame with the main sheet's rows. Drawn
+    on top of the body by the game (it pulses while the Driplurk hangs in hiding)."""
+    rows = []
+    for an, frames, _fps, _loop in driplurk_frames():
+        out = []
+        for pnt in frames:
+            src = pnt.rgba
+            body = src[..., 3] > 0
+            rim = R.dilate(body) & ~body
+            g = np.zeros_like(src)
+            g[rim] = (110, 235, 225, 150)
+            # Eyes and the glowing sac: anything already bright cyan in the body.
+            bright = body & (src[..., 1] > 170) & (src[..., 2] > 170)
+            g[bright] = (200, 255, 250, 255)
+            out.append(g)
+        rows.append((an, out))
+    return rows
+
+
 ENEMIES = {
     "bloomspitter": (spitter_frames, [16, 31], "Bloomspitter", "ranged turret (rooted)"),
     "stonehorn": (stonehorn_frames, [24, 47], "Stonehorn", "charging brute"),
@@ -517,6 +538,10 @@ FX = {
                           {"fly": {"fps": 12, "loop": True}, "burst": {"fps": 14, "loop": False}}),
     "colossus_orb": (colossus_orb_fx, (16, 16), [8, 8],
                      {"fly": {"fps": 12, "loop": True}, "burst": {"fps": 14, "loop": False}}),
+    "driplurk_glow": (driplurk_glow_fx, (32, 32), [16, 16],
+                      {"cling": {"fps": 4, "loop": True}, "crawl": {"fps": 8, "loop": True},
+                       "drop": {"fps": 8, "loop": False}, "pounce": {"fps": 10, "loop": False},
+                       "hurt": {"fps": 1, "loop": False}, "death": {"fps": 8, "loop": False}}),
     "colossus_slam_fx": (colossus_slam_fx, (96, 32), [48, 31],
                          {"telegraph": {"fps": 8, "loop": True,
                                         "note": "ground warning under the boss before slam lands"},

@@ -136,10 +136,17 @@ fall back to the table above. Names must match the table.
   facing right.
 - First kind: **crawler** — small ground walker, physics box 20×14 px, suggested cell 32×32,
   anchor (16, 30).
-- In game: enemy sprites are driven by `enemies.json` (`nodes/sheet_sprite.rs`): the sheet,
-  cell, anchor and animation rows come from the manifest, so a new kind's visuals are data plus
-  one line mapping its kind id to its manifest key (`enemy_sheet_key`). Animation names used:
-  `idle`, `walk` (or `move`), `hurt`, `death`, `attack`.
+- In game: each kind in `godot/data/enemies.json` names its sheet key (`sprite`) in
+  `assets/enemies/enemies.json` and the sheet pixel that sits on the hurtbox's bottom-centre
+  (`sprite_feet`; droppers also `sprite_feet_hanging` for the upside-down ceiling rows), so a
+  sprite always lines up with its hitbox whatever the sheet's anchor. Animation names per
+  archetype: crawler `idle`/`walk`/`hurt`/`death`; flyer `hover`/`dive`; turret `idle`/`attack`;
+  brute `idle`/`walk`/`windup`/`charge`/`stun`; dropper `cling`/`crawl`/`drop`/`pounce`; boss
+  `idle`/`slam`/`volley`/`hurt`/`death`. Effect sheets nested under an entry's `fx` (globs, orbs,
+  the slam telegraph/shockwave) are addressable by their own key.
+- `enemies/driplurk_glow.png` (added through `tools/artgen/enemies2.py`, `driplurk_glow` under
+  the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
+  Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.
 
 ## Tiles and props (in use)
 

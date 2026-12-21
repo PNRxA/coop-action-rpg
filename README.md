@@ -71,7 +71,9 @@ Open `godot/` in the Godot editor to work on scenes (`just editor`). Release bui
 | Revive a downed teammate (co-op) | hold E next to them | B / Circle |
 | Ping ("look here"; "help" while downed) | G | LB / L1 |
 
-Down-slash only works in the air; landing it on an enemy bounces you up (pogo).
+Down-slash only works in the air; landing it on an enemy or a projectile bounces you up (pogo).
+Slashing an enemy projectile strikes it down; catching it right at the start of a swing
+**deflects** it back at the enemies.
 
 ### Command-line options (after `--`)
 
@@ -91,6 +93,9 @@ godot --path godot -- ... --max-hp=6               # test hook: cap max HP
 godot --path godot -- --solo --zone=glimmer_hall   # start in a given zone
 godot --path godot -- --solo --world-shots=/tmp/w  # PNG of every zone + the map, then quit
 godot --path godot -- --solo --bot --route=2,1     # bot walks to exit 2, then exit 1 (tests)
+godot --path godot -- --solo --bot --fight --zone=rootwound --enemies=stonehorn  # every spawner = that kind
+godot --path godot -- ... --hit-mul=6 --invulnerable --all-elite  # test hooks (damage x6, no damage taken, elites)
+godot --path godot -- --solo --bot --fight --zone=shardcrown_arena --shots=/tmp/b --shot-every=1  # boss shots
 ```
 
 Characters are saved client-side in Godot's `user://characters/` directory (one versioned JSON
@@ -144,6 +149,25 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
   `cargo test -p coop-client balance_sim -- --nocapture` plays out income and XP per zone for
   levels 1–30 and fails if a curve leaves the bounds in its `sim` block.
 
+### Enemies and the boss
+
+- **Roster** (`godot/data/enemies.json`, AI in `crates/client/src/logic/enemy_ai/`): Shellgrub
+  (crawler: patrol, chase, telegraphed lunge), Gloam Moth (hovers, locks on and dives, rises
+  back slowly), Bloomspitter (rooted, lobs a glob onto where you stood — jump it, step out or
+  slash it down), Stonehorn (winds up and charges with heavy knockback; into a wall it stuns
+  itself and takes extra damage), Driplurk (hides on ceilings with a faint rim glow, drops when
+  you pass below, pounces, climbs back). Every attack is telegraphed (red pulse + warning
+  mark) with fixed timings; down-slash pogo works on all of them.
+- **Elites** (tinted, larger, tougher) carry one modifier — shielded (absorbs hits), swift, or
+  volatile (a fused blast where it dies) — appear more often with more players, guard chests,
+  and drop better loot. Enemy level = the zone's level (HP, damage, XP, loot).
+- **Lantern Colossus** (Shardcrown Arena): wakes when you cross the arena gate (roar, boss
+  music, the gate seals, boss bar), three phases (slam + shockwaves you must jump, orb volleys,
+  summoned moths, falling shards), staggers after enough hits; HP and patterns scale with the
+  party. While it fights, downed players can only be revived by allies; if everyone falls it
+  resets. Victory opens the gate, bursts loot for everyone, marks the boss defeated in each
+  participant's save and gives a first-kill reward. It can be fought again.
+
 ### Combat feel, audio and shared co-op combat
 
 - **Feel**: hit-stop (attacker + victim only, never a global pause), trauma-model camera shake,
@@ -171,7 +195,8 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace          # includes a real server + WebSocket clients integration test
 cargo run -p coop-client --bin validate-levels   # zone files + exit graph (`just levels`)
 GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, RPG, zone travel, co-op,
-                                          # shared combat, zone change mid-fight, shared gates
+                                          # shared combat, zone change mid-fight, shared gates,
+                                          # every enemy kind, elites, boss solo + co-op
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of these on Linux, including the Godot smoke test.
@@ -193,8 +218,8 @@ loot. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Art/audio spec:
 
 Early but playable: a world of ten tile-based zones across two biomes (mossy ruins and crystal
 caverns: a hub town with merchant and signposts, branching paths, vertical shafts, secret nooks,
-an empty boss arena) with checkpoint shrines, chests, gates and levers, spikes, breakables and
+a boss arena) with checkpoint shrines, chests, gates and levers, spikes, breakables and
 moving platforms; each zone is its own co-op relay world ([docs/LEVELS.md](docs/LEVELS.md)).
-One enemy type (Shellgrub crawler), a full item catalogue
+Five enemy kinds plus elites and the Lantern Colossus boss, a full item catalogue
 (`crates/client/src/logic/items.rs`), generated pixel art for characters, enemies, tiles, props
 and UI.

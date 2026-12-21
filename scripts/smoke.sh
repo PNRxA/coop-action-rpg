@@ -14,6 +14,11 @@
 #      authority hands over inside the world, kills stay consistent
 #   8. shared gate: one client pulls the lever, the other's gate opens, a late joiner gets the
 #      zone's prop state in its ZoneWelcome
+#   9. enemy roster: a solo bot fights each enemy kind (kills registered, no errors), and a
+#      solo bot beats the Lantern Colossus (intro, every phase, victory, defeated flag)
+#  10. boss fight in co-op: two bots fight the boss, a late joiner arrives mid-fight (gets the
+#      current phase/HP and the sealed arena gate), the authority quits mid-fight (hand-over),
+#      the fight runs to the end with every phase change seen identically by everyone
 #
 # Usage: GODOT=/path/to/godot ./scripts/smoke.sh
 set -euo pipefail
@@ -35,7 +40,7 @@ no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
 # Kill lines "[combat] kill e=E n=N by=#P max=M auth=#A" -> fails on duplicated or skipped kill
 # numbers for any entity (lost/duplicated kills).
 kills_consistent() {
-  grep -o "\[combat\] kill e=[0-9]* n=[0-9]*" "$1" | sed 's/.*e=\([0-9]*\) n=\([0-9]*\)/\1 \2/' |
+  { grep -o "\[combat\] kill e=[0-9]* n=[0-9]*" "$1" || true; } | sed 's/.*e=\([0-9]*\) n=\([0-9]*\)/\1 \2/' |
     awk '{ if (($1 in last) && $2 != last[$1] + 1) { print "kill numbering broken: e=" $1 " " last[$1] " -> " $2; bad=1 } last[$1]=$2 } END { exit bad }'
 }
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
@@ -105,9 +110,11 @@ B=$!
 wait "$A" "$B"
 AID=$(wid "$LOGS/fa.log"); BID=$(wid "$LOGS/fb.log")
 grep -q "authority scaled enemies for 2 players" "$LOGS/fb.log" || fail "Bravo never got the 2-player enemy scaling"
-# While both were present (max HP scaled for 2 players = 38), every hit/kill the authority
-# resolved must appear identically in Bravo's log, and vice versa.
-pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "/38 |max=38 " | sort -u; }
+# While both were present (max HPs scaled for 2 players: the values Bravo ever saw), every
+# hit/kill the authority resolved must appear identically in Bravo's log, and vice versa.
+# Rootwound is a mixed group (crawlers, a stonehorn, spitters, a moth).
+MAXES=$(grep -oE "\[combat\] (hit|kill) e=.*auth=#$AID" "$LOGS/fb.log" | grep -oE "(/|max=)[0-9]+ " | grep -oE "[0-9]+" | sort -u | paste -sd'|')
+pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "(/|max=)($MAXES) " | sort -u; }
 pick "$LOGS/fa.log" hit >"$LOGS/fa.hits"; pick "$LOGS/fb.log" hit >"$LOGS/fb.hits"
 pick "$LOGS/fa.log" kill >"$LOGS/fa.kills"; pick "$LOGS/fb.log" kill >"$LOGS/fb.kills"
 echo "   hits: A=$(wc -l <"$LOGS/fa.hits") B=$(wc -l <"$LOGS/fb.hits")  kills: A=$(wc -l <"$LOGS/fa.kills") B=$(wc -l <"$LOGS/fb.kills")"
@@ -191,5 +198,58 @@ grep -q "gate opened: mossgate_walk/gate" "$LOGS/gb.log" || fail "Bravo's gate d
 grep -q "zone welcome: zone=mossgate_walk .* props=[1-9]" "$LOGS/gc.log" || fail "late joiner got no prop state"
 grep -q "gate opened: mossgate_walk/gate" "$LOGS/gc.log" || fail "late joiner's gate is closed"
 for l in ga gb gc; do no_errors "$LOGS/$l.log" || fail "errors in $l"; done
+
+echo "== enemy roster (solo, each kind)"
+for k in shellgrub gloam_moth bloomspitter stonehorn driplurk; do
+  "$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --zone=rootwound --enemies=$k --hit-mul=3 --profile=kind-$k >"$LOGS/kind-$k.log" 2>&1
+  grep -q "\[combat\] kill e=.* k=$k " "$LOGS/kind-$k.log" || fail "solo bot killed no $k"
+  no_errors "$LOGS/kind-$k.log" || fail "errors fighting $k"
+  echo "   $k: $(grep -c "\[combat\] kill e=" "$LOGS/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$LOGS/kind-$k.log")x"
+done
+"$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --zone=rootwound --all-elite --hit-mul=3 --profile=kind-elite >"$LOGS/elite.log" 2>&1
+grep -q "\[enemies\] elite e=.* Shielded" "$LOGS/elite.log" || fail "no shielded elite"
+grep -q "\[combat\] kill e=" "$LOGS/elite.log" || fail "no elite kill"
+no_errors "$LOGS/elite.log" || fail "errors with elites"
+
+echo "== boss (solo)"
+"$GODOT" --headless --path godot --quit-after 9000 -- --solo --bot --fight --zone=shardcrown_arena --hit-mul=20 --invulnerable --profile=boss-solo >"$LOGS/boss-solo.log" 2>&1
+for want in "\[boss\] intro 1" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" "\[boss\] victory over colossus e=[0-9]* first=true" "\[boss\] arena gate opened"; do
+  grep -q "$want" "$LOGS/boss-solo.log" || fail "solo boss: missing '$want'"
+done
+no_errors "$LOGS/boss-solo.log" || fail "errors in the solo boss fight"
+
+echo "== boss (co-op: late joiner, authority quits mid-fight)"
+"$GODOT" --headless --path godot --quit-after 4400 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Alpha --bot --fight --hit-mul=6 --invulnerable --profile=boss-a >"$LOGS/bossa.log" 2>&1 &
+A=$!
+sleep 1
+"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Bravo --bot --fight --hit-mul=6 --invulnerable --profile=boss-b >"$LOGS/bossb.log" 2>&1 &
+B=$!
+sleep 12
+"$GODOT" --headless --path godot --quit-after 14000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Charlie --bot --fight --hit-mul=6 --invulnerable --profile=boss-c >"$LOGS/bossc.log" 2>&1 &
+C=$!
+wait "$A" "$B" "$C"
+AID=$(wid "$LOGS/bossa.log"); BID=$(wid "$LOGS/bossb.log")
+grep -q "\[boss\] intro 1" "$LOGS/bossa.log" || fail "boss never woke for Alpha"
+grep -q "\[boss\] intro 1" "$LOGS/bossb.log" || fail "Bravo did not see the intro"
+grep -qE "\[boss\] fight state e=[0-9]+ phase=[1-3] hp=[0-9]+/[0-9]+ auth=other" "$LOGS/bossc.log" || fail "late joiner did not get the fight state"
+grep -q "zone welcome: zone=shardcrown_arena .* props=[1-9]" "$LOGS/bossc.log" || fail "late joiner got no gate state"
+grep -q "\[boss\] arena gate sealed" "$LOGS/bossc.log" || fail "late joiner's arena gate is open"
+grep -q "took over authority: replaying" "$LOGS/bossb.log" || fail "Bravo did not take over the boss fight"
+for l in bossb bossc; do
+  grep -q "\[boss\] victory over colossus" "$LOGS/$l.log" || fail "no victory in $l"
+  grep -q "\[boss\] arena gate opened" "$LOGS/$l.log" || fail "gate stayed sealed in $l"
+done
+grep -q "\[combat\] kill e=[0-9]* n=1 .*k=colossus auth=#$BID" "$LOGS/bossc.log" || fail "the boss kill was not made by the new authority"
+# Phase changes Charlie saw (after joining) are exactly the last ones Bravo saw, in order.
+grep -o "\[boss\] phase [0-9]" "$LOGS/bossb.log" >"$LOGS/bossb.phases"
+grep -o "\[boss\] phase [0-9]" "$LOGS/bossc.log" >"$LOGS/bossc.phases"
+echo "   phases: Bravo=[$(paste -sd' ' "$LOGS/bossb.phases" | sed 's/\[boss\] phase //g')] Charlie=[$(paste -sd' ' "$LOGS/bossc.phases" | sed 's/\[boss\] phase //g')]"
+grep -q "phase 3" "$LOGS/bossb.phases" || fail "Bravo never saw phase 3"
+[ "$(grep -c . "$LOGS/bossc.phases")" -ge 1 ] || fail "Charlie saw no phase change"
+[ "$(tail -n "$(grep -c . "$LOGS/bossc.phases")" "$LOGS/bossb.phases")" = "$(cat "$LOGS/bossc.phases")" ] || fail "phase changes differ between Bravo and Charlie"
+for l in bossa bossb bossc; do
+  kills_consistent "$LOGS/$l.log" || fail "kill numbering in $l"
+  no_errors "$LOGS/$l.log" || fail "errors in $l"
+done
 
 echo "OK (logs in $LOGS)"

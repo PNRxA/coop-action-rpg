@@ -1320,6 +1320,7 @@ fn route_input(s: &mut Session, dt: f32) -> MoveInput {
         jump_held: r.jump_t > 0.0,
         dash_pressed: false,
         attack_pressed: attack,
+        attack_held: false,
     }
 }
 

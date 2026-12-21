@@ -145,6 +145,9 @@ pub struct CombatTuning {
     pub parry_window: f32,
     /// Damage multiplier of a deflected projectile.
     pub parry_damage_mul: f32,
+    /// Charged heavy swing: damage and knockback multipliers.
+    pub heavy_damage_mul: f32,
+    pub heavy_knock_mul: f32,
 }
 
 impl Default for CombatTuning {
@@ -158,6 +161,8 @@ impl Default for CombatTuning {
             dash_iframes: true,
             parry_window: 0.1,
             parry_damage_mul: 1.5,
+            heavy_damage_mul: 2.2,
+            heavy_knock_mul: 1.7,
         }
     }
 }

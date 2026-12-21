@@ -45,7 +45,9 @@
     "attack_buffer": 0.15,
     "dash_iframes": true,
     "parry_window": 0.1,
-    "parry_damage_mul": 1.5
+    "parry_damage_mul": 1.5,
+    "heavy_damage_mul": 2.2,
+    "heavy_knock_mul": 1.7
   },
   "coop": {
     "hp_per_player": 0.6,

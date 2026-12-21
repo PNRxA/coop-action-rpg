@@ -80,6 +80,8 @@ pub struct EnemyNode {
     ground_warn: Option<SheetSprite>,
     /// Sprite-sheet visual (placeholder shapes if missing).
     sprite: Option<SheetSprite>,
+    /// Readability overlay (`<sprite>_glow`, e.g. the Driplurk's rim light), synced to `sprite`.
+    glow: Option<SheetSprite>,
     /// Set while following snapshots (non-authority).
     puppet_mode: bool,
     knockback: V2,
@@ -92,6 +94,8 @@ pub struct EnemyNode {
     telegraph_len: f32,
     bar_t: f32,
     shown_elite: Elite,
+    /// Seconds since spawn (cosmetic pulses).
+    clock: f32,
     /// Horizontal limits (zone edges minus a tile): enemies never wander out through exits.
     bounds: Option<(f32, f32)>,
 }
@@ -176,6 +180,12 @@ impl EnemyNode {
             s.sprite
                 .set_offset(Vector2::new(-def.sprite_feet[0], -def.sprite_feet[1]));
             visual.add_child(&s.sprite);
+            self.glow = SheetSprite::new(ENEMIES_MANIFEST, &format!("{}_glow", def.sprite), "idle");
+            if let Some(g) = &mut self.glow {
+                g.sprite
+                    .set_offset(Vector2::new(-def.sprite_feet[0], -def.sprite_feet[1]));
+                visual.add_child(&g.sprite);
+            }
         } else {
             // Placeholder body (no sheet): a squat blob with an eye.
             let mut body = Polygon2D::new_alloc();
@@ -208,7 +218,9 @@ impl EnemyNode {
             self.ground_warn = SheetSprite::new(ENEMIES_MANIFEST, "colossus_slam_fx", "telegraph");
             if let Some(g) = &mut self.ground_warn {
                 g.sprite.set_visible(false);
-                g.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.9));
+                // Hot and wide: the warning has to read against any floor.
+                g.sprite.set_modulate(Color::from_rgba(1.9, 1.0, 0.7, 1.0));
+                g.sprite.set_scale(Vector2::new(1.25, 1.1));
             }
         }
 
@@ -457,6 +469,7 @@ impl EnemyNode {
         let was_alive = self.brain.alive();
         let pos = self.feet();
         let mut vel = lv(self.base().get_velocity());
+        let ledge = self.on_floor && self.brain.alive() && self.ledge_ahead();
         let sense = Sense {
             dt,
             pos,
@@ -464,6 +477,7 @@ impl EnemyNode {
             on_floor: self.on_floor,
             wall: self.wall,
             on_ceiling: self.on_ceiling,
+            ledge,
             targets,
             players,
         };
@@ -531,6 +545,16 @@ impl EnemyNode {
         }
         self.refresh_visual(dt);
         out
+    }
+
+    /// No floor just in front of the feet (a ledge or a pit), probed with a short test move.
+    fn ledge_ahead(&mut self) -> bool {
+        let half = self.brain.size().x / 2.0;
+        let facing = f32::from(self.brain.facing);
+        let mut base = self.base_mut();
+        let mut xf = base.get_global_transform();
+        xf.origin += Vector2::new(facing * (half + 3.0), -2.0);
+        !base.test_move(xf, Vector2::new(0.0, 10.0))
     }
 
     /// Non-authority: follow replicated state.
@@ -663,6 +687,7 @@ impl EnemyNode {
     }
 
     fn refresh_visual(&mut self, dt: f32) {
+        self.clock += dt;
         self.telegraph_t = (self.telegraph_t - dt).max(0.0);
         if self.bar_t > 0.0 {
             self.bar_t -= dt;
@@ -696,6 +721,24 @@ impl EnemyNode {
                 def.sprite_feet
             };
             s.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
+            // Hidden on the ceiling: a darker body; the rim glow (below) still reads.
+            s.sprite.set_self_modulate(if hanging {
+                Color::from_rgba(0.7, 0.75, 0.85, 1.0)
+            } else {
+                Color::WHITE
+            });
+            if let Some(g) = &mut self.glow {
+                g.play(anim);
+                g.advance(dt);
+                g.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
+                // Hiding on the ceiling: a slow pulse; otherwise a steady rim.
+                let a = if hanging {
+                    0.75 + 0.25 * (self.clock * 2.2).sin().abs()
+                } else {
+                    0.6
+                };
+                g.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+            }
         }
         let facing = f32::from(self.brain.facing);
         let flashing = self.brain.flashing();
@@ -723,12 +766,6 @@ impl EnemyNode {
             v.set_visible(alive);
             v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
             v.set_position(Vector2::new(shake, 0.0));
-            // Hidden on the ceiling: darker, but the elite aura/eyes still read.
-            v.set_modulate(if hanging {
-                Color::from_rgba(0.75, 0.8, 0.9, 1.0)
-            } else {
-                Color::WHITE
-            });
         }
         let size = self.brain.size();
         if let Some(w) = &mut self.warn {

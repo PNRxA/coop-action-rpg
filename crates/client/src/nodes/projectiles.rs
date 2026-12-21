@@ -126,7 +126,8 @@ impl ProjectileLayer {
             if def.ground {
                 // Bottom-centre on the floor; face the travel direction.
                 s.sprite
-                    .set_scale(Vector2::new(if vel.x < 0.0 { -0.45 } else { 0.45 }, 0.6));
+                    .set_scale(Vector2::new(if vel.x < 0.0 { -0.6 } else { 0.6 }, 0.85));
+                s.sprite.set_modulate(Color::from_rgba(1.5, 1.2, 1.0, 1.0));
             }
             if def.key == "shard" {
                 s.sprite.set_modulate(Color::from_rgba8(150, 230, 255, 255));

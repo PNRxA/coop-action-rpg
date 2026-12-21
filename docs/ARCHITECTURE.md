@@ -77,7 +77,12 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Damage to enemies | attacker detects the hit, authority applies it | `Event::EntityHit` → authority → `Event::HitResolved` |
 | Enemy deaths | authority | `HitResolved { killed, kill_no }` + `Event::EntityDied` (rewards) |
 | Enemy HP/damage scaling | authority | `Event::EnemyScale { players }` |
-| Enemy attacks (telegraph) | authority | `Event::EnemyAttack` |
+| Enemy AI state (mode, timers, aim, boss phase/pattern/stagger), elite, shield | authority | `EntityStates` (`EntityState::ai/elite/shield/max_hp`, v4) |
+| Enemy attacks (telegraph) | authority | `Event::EnemyTelegraph` (v4; `EnemyAttack` before) |
+| Enemy projectiles | authority fires, every client simulates | `Event::ProjectileFired`; `Event::ProjectileGone` from whoever struck/was hit by it |
+| Boss moments (intro, phase, stagger, summon, reset) | authority | `Event::EnemyCue` |
+| Boss arena gate | authority (follows the fight) | `Event::PropChanged` state 2 sealed / 1 open |
+| Boss defeated flag, first-kill reward | each participant, locally (character save) | — |
 | Damage to players | each victim, locally, from what they see | `Event::PlayerHurt` (cosmetic for others) |
 | Downed / death / respawn / revive | the victim | `PlayerDowned`, `PlayerDied`, `PlayerRespawned`, `PlayerRevived`; reviver sends `Reviving`, `ReviveRequest` |
 | Pings | anyone | `Event::Ping` |
@@ -153,6 +158,44 @@ downed player's own client applies it (if still downed) and broadcasts `PlayerRe
 **Hit-stop** never pauses the game: it freezes the local attacker's avatar and the struck enemy
 (on the authority that delays its simulation; elsewhere only the display) for 55–110 ms, and other
 clients freeze the remote attacker's puppet cosmetically.
+
+## Enemy roster and boss fights (protocol v4)
+
+Enemy kinds are data (`godot/data/enemies.json`: stats, AI archetype + parameters, hurtbox,
+sprite feet, damage, XP, loot rolls, sounds; projectile kinds; elite and level scaling) and
+each archetype is a small state machine in `crates/client/src/logic/enemy_ai/` (crawler,
+flyer, turret, brute, dropper, boss; unit-tested without Godot). Only the zone's authority
+ticks them; the **whole state machine is in the snapshot** (`EntityState::ai`: mode, time
+left, cooldown, locked aim, attack id, counters, boss phase/pattern position/stagger meter),
+so puppets animate and telegraph from it and a client that takes over authority simply
+continues it — a hand-over mid-windup, mid-charge or mid-boss-phase doesn't reset anything.
+
+- **Telegraphs**: every attack starts with a windup (>= 0.35 s; the boss's slam 0.9 s plus
+  its arm raise) shown as a red pulse, a warning mark and a shiver, plus the boss's ground
+  warning. `EnemyTelegraph` starts it at once on other screens.
+- **Projectiles** (glob, orb, shockwave, falling shard, blast, slam area): the authority sends
+  `ProjectileFired { seq, owner, kind, pos, vel, delay }`; every client runs the same flight
+  (`logic/projectile.rs`). Each client checks only its own character (victim-authoritative,
+  like contact damage) and announces `ProjectileGone` when one hits it; any player can strike
+  a strikable one down with a slash (down-slashes pogo off it), and a slash early in its swing
+  (`tuning.json` `combat.parry_window`) deflects it: the deflected shot is the deflector's
+  (`kind | 0x80`, harmless to players) and its hits go through the normal `EntityHit` path.
+- **Elites**: rolled by the authority on every (re)spawn (deterministic hash of zone, spawner,
+  life count; chance grows with the player count; `elite` spawners always) and replicated in
+  `EntityState::elite`; bigger, tougher, one modifier (shield hits, faster, a fused death
+  blast), better loot through the economy's kill hooks.
+- **Boss** (`archetype: boss`): dormant until a living player is in range, then intro (roar,
+  boss music, the arena's `gate boss` seals: the authority sends `PropChanged` state 2 and
+  newcomers get it in `ZoneWelcome`, a player outside is pulled in), phases at HP thresholds
+  (faster, longer patterns: slam + shockwaves, orb volley, summons of the arena's dormant
+  minions, falling shards), stagger after enough hits, `EnemyCue` for every moment. HP
+  scales with players like every enemy; orbs/shards/cooldowns/stagger meter scale with them
+  too. A downed player isn't written off while the fight runs (only allies can revive them);
+  when nobody is left standing the boss resets (cue `Reset`, gate opens) and the downed die
+  and respawn as usual. Victory: gate opens, every participant gets the kill through the
+  economy hooks plus extra loot rolls, records the defeat in their character save
+  (`bosses_defeated`) and, the first time, a guaranteed epic + coins. The boss respawns
+  dormant (`respawn` seconds) and can be fought again.
 
 ## Threading (client)
 

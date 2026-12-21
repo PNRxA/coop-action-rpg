@@ -45,6 +45,11 @@ pub struct MoveParams {
     pub hurt_knockback: V2,
     /// Melee hitbox reach multiplier (weapon class).
     pub attack_reach: f32,
+    /// Holding attack this long after a swing charges a heavy swing, released on letting go.
+    pub charge_time: f32,
+    /// Heavy swing: reach multiplier and how much longer its hitbox stays live.
+    pub heavy_reach: f32,
+    pub heavy_active_mul: f32,
 }
 
 impl Default for MoveParams {
@@ -76,6 +81,9 @@ impl Default for MoveParams {
             invuln_time: 1.0,
             hurt_knockback: V2::new(150.0, 190.0),
             attack_reach: 1.0,
+            charge_time: 0.5,
+            heavy_reach: 1.35,
+            heavy_active_mul: 1.5,
         }
     }
 }
@@ -91,6 +99,8 @@ pub struct MoveInput {
     pub jump_held: bool,
     pub dash_pressed: bool,
     pub attack_pressed: bool,
+    /// Attack held (charging a heavy swing).
+    pub attack_held: bool,
 }
 
 /// Collision feedback from the previous `move_and_slide`.
@@ -114,6 +124,10 @@ pub struct StepEvents {
     pub jumped: bool,
     pub dashed: bool,
     pub attack: Option<AttackDir>,
+    /// The swing started this tick is a charged heavy swing.
+    pub heavy: bool,
+    /// A heavy swing just became ready (charge complete).
+    pub charged: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -131,6 +145,10 @@ pub struct Controller {
     attack_cd: f32,
     attack_buffer_t: f32,
     attack_dir: AttackDir,
+    /// Current swing is a heavy one.
+    heavy: bool,
+    /// Seconds attack has been held since the last swing ended.
+    charge_t: f32,
     /// Incremented per swing so callers can de-duplicate hits.
     swing: u32,
     recoil_t: f32,
@@ -163,6 +181,8 @@ impl Controller {
             attack_cd: 0.0,
             attack_buffer_t: 0.0,
             attack_dir: AttackDir::Side,
+            heavy: false,
+            charge_t: 0.0,
             swing: 0,
             recoil_t: 0.0,
             recoil_vx: 0.0,
@@ -271,20 +291,30 @@ impl Controller {
             return (vel, ev);
         }
 
-        // Attack (can be started on ground or air; doesn't stop movement).
-        if self.attack_buffer_t > 0.0 && self.attack_cd <= 0.0 {
+        // Attack (can be started on ground or air; doesn't stop movement). Keep holding after a
+        // swing to charge a heavy one; it goes off when attack is released.
+        let dir = if input.up {
+            AttackDir::Up
+        } else if input.down && !contacts.on_floor {
+            AttackDir::Down
+        } else {
+            AttackDir::Side
+        };
+        let ready = self.charge_t >= p.charge_time;
+        if input.attack_held && self.attack_t <= 0.0 {
+            self.charge_t += dt;
+            ev.charged = !ready && self.charge_t >= p.charge_time;
+        } else if !input.attack_held && ready && self.attack_cd <= 0.0 {
+            self.charge_t = 0.0;
+            self.start_swing(dir, true);
+            ev.attack = Some(dir);
+            ev.heavy = true;
+        } else if !input.attack_held {
+            self.charge_t = 0.0;
+        }
+        if self.attack_buffer_t > 0.0 && self.attack_cd <= 0.0 && ev.attack.is_none() {
             self.attack_buffer_t = 0.0;
-            let dir = if input.up {
-                AttackDir::Up
-            } else if input.down && !contacts.on_floor {
-                AttackDir::Down
-            } else {
-                AttackDir::Side
-            };
-            self.attack_dir = dir;
-            self.attack_t = p.attack_time;
-            self.attack_cd = p.attack_cooldown;
-            self.swing = self.swing.wrapping_add(1);
+            self.start_swing(dir, false);
             ev.attack = Some(dir);
         }
 
@@ -335,14 +365,39 @@ impl Controller {
         (vel, ev)
     }
 
+    fn start_swing(&mut self, dir: AttackDir, heavy: bool) {
+        let p = self.params;
+        self.attack_dir = dir;
+        self.attack_t = p.attack_time;
+        self.attack_cd = p.attack_cooldown;
+        self.swing = self.swing.wrapping_add(1);
+        self.heavy = heavy;
+        self.charge_t = 0.0;
+    }
+
+    /// The current swing is a charged heavy swing.
+    pub fn swing_heavy(&self) -> bool {
+        self.heavy && self.attack_t > 0.0
+    }
+
+    /// A heavy swing is charged and waiting for the release.
+    pub fn charged(&self) -> bool {
+        self.charge_t >= self.params.charge_time
+    }
+
     /// Hitbox of the current swing while it is active, relative to the feet position.
     pub fn attack_hitbox(&self, feet: V2) -> Option<(Rect, AttackDir)> {
         let p = self.params;
-        if self.attack_t <= p.attack_time - p.attack_active || self.attack_t <= 0.0 {
+        let active = if self.heavy {
+            (p.attack_active * p.heavy_active_mul).min(p.attack_time)
+        } else {
+            p.attack_active
+        };
+        if self.attack_t <= p.attack_time - active || self.attack_t <= 0.0 {
             return None;
         }
         let f = f32::from(self.facing);
-        let k = p.attack_reach.clamp(0.5, 2.0);
+        let k = p.attack_reach.clamp(0.5, 2.0) * if self.heavy { p.heavy_reach } else { 1.0 };
         let rect = match self.attack_dir {
             AttackDir::Side => Rect::new(
                 if f > 0.0 {
@@ -397,6 +452,7 @@ impl Controller {
         self.invuln_t = self.params.invuln_time;
         self.dash_t = 0.0;
         self.attack_t = 0.0;
+        self.charge_t = 0.0;
         true
     }
 
@@ -731,5 +787,61 @@ mod tests {
         let (v, _) = c.step(DT, &push, wall, V2::new(0.0, 300.0));
         assert!(v.y <= c.params.wall_slide_speed);
         assert_eq!(c.anim(wall, v), AnimState::WallSlide);
+    }
+
+    #[test]
+    fn holding_attack_charges_a_heavy_swing_released_on_letting_go() {
+        let mut c = Controller::default();
+        let floor = Contacts {
+            on_floor: true,
+            wall: 0,
+        };
+        let dt = 1.0 / 60.0;
+        let press = MoveInput {
+            attack_pressed: true,
+            attack_held: true,
+            ..Default::default()
+        };
+        let hold = MoveInput {
+            attack_held: true,
+            ..Default::default()
+        };
+        // The press itself is an ordinary swing (no input lag for taps).
+        let (_, ev) = c.step(dt, &press, floor, V2::ZERO);
+        assert_eq!(ev.attack, Some(AttackDir::Side));
+        assert!(!ev.heavy && !c.swing_heavy());
+        let normal = c.attack_hitbox(V2::ZERO).unwrap().0;
+        // Keep holding: charges after the swing, signals once when ready.
+        let mut charged = 0;
+        for _ in 0..90 {
+            let (_, ev) = c.step(dt, &hold, floor, V2::ZERO);
+            assert!(ev.attack.is_none(), "holding never re-swings");
+            charged += usize::from(ev.charged);
+        }
+        assert_eq!(charged, 1);
+        assert!(c.charged());
+        // Release: the heavy swing, with a longer reach.
+        let (_, ev) = c.step(dt, &MoveInput::default(), floor, V2::ZERO);
+        assert_eq!(ev.attack, Some(AttackDir::Side));
+        assert!(ev.heavy && c.swing_heavy());
+        let heavy = c.attack_hitbox(V2::ZERO).unwrap().0;
+        assert!(heavy.size.x > normal.size.x);
+        // Letting go early (not charged) does nothing.
+        let mut c = Controller::default();
+        c.step(dt, &press, floor, V2::ZERO);
+        for _ in 0..20 {
+            c.step(dt, &hold, floor, V2::ZERO);
+        }
+        let (_, ev) = c.step(dt, &MoveInput::default(), floor, V2::ZERO);
+        assert!(ev.attack.is_none() && !c.charged());
+        // Getting hit loses the charge.
+        let mut c = Controller::default();
+        c.step(dt, &press, floor, V2::ZERO);
+        for _ in 0..90 {
+            c.step(dt, &hold, floor, V2::ZERO);
+        }
+        let mut v = V2::ZERO;
+        assert!(c.hurt(10.0, 0.0, &mut v));
+        assert!(!c.charged());
     }
 }

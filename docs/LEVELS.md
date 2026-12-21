@@ -59,10 +59,10 @@ through it). The validator fails if no floor is found.
 | Char | Object | `legend` form |
 | --- | --- | --- |
 | `P` | player spawn (exactly one per zone) | `spawn` |
-| `E` | enemy spawner, Shellgrub crawler | `enemy <kind>` (kind id from `enemies.json`) |
+| `E` | enemy spawner, Shellgrub crawler | `enemy <kind> [elite] [summon]` (kind key from `data/enemies.json`) |
 | `S` | checkpoint shrine (respawn point, heals; Up = rest / travel to ally) | `shrine` |
 | `C` | treasure chest (Up opens; loot via the chest hook) | `chest [id]` |
-| `G` | gate, opens when every enemy in the zone is down | `gate clear` / `gate lever=<char>` |
+| `G` | gate, opens when every enemy in the zone is down | `gate clear` / `gate room=<tiles>` / `gate lever=<char>` / `gate boss` |
 | `L` | lever (Up or a slash pulls it; opens gates bound to its char) | `lever` |
 | `o` / `x` | breakable pot / crate (slash it) | `pot` / `crate` |
 | `^` | floor spikes (damage + knockback) | `spikes` / `spikes down` (ceiling) |
@@ -74,7 +74,35 @@ through it). The validator fails if no floor is found.
 
 Objects sit in an air cell; floor props stand on the bottom of their cell. Moving platforms put
 their top surface on the bottom of their cell. Enemy entity ids are the spawner's index in
-row-major grid order, so keep spawners stable once a zone is live.
+row-major grid order (boss minions included), so keep spawners stable once a zone is live.
+
+### Enemies, gates and the boss arena
+
+- **Kinds** (`godot/data/enemies.json`): `shellgrub` (crawler), `gloam_moth` (flyer: place it
+  in the air where it should hover), `bloomspitter` (rooted turret: on a floor), `stonehorn`
+  (charging brute: give it room to charge and a wall to stun itself on), `driplurk` (put the
+  spawner right under a ceiling - it hangs there and drops on players below; with no solid
+  ceiling within 6 tiles above it just prowls the ground), `colossus` (the boss).
+- **Flags**: `elite` always spawns an elite (tinted, bigger, tougher, one modifier, better
+  loot) - use it for chest guards; everything else rolls elites by chance (more likely with
+  more players). `summon` makes a boss minion: dormant (and not counted anywhere) until the
+  zone's boss summons it.
+- **Level**: enemies are the zone's level (`crates/client/data/balance.json` `zone_levels`):
+  HP, damage, XP and loot scale with it (`level_scaling` in `enemies.json`).
+- **Gates**: `gate clear` opens when every enemy in the zone is down at once; `gate room=N`
+  when every enemy spawning within N tiles (N/2 vertically) is down - a "clear the room"
+  encounter; `gate boss` is a boss arena gate: open, sealed while the zone's boss fight runs
+  (players outside are pulled in), open again after victory or a wipe. Put it between the
+  entrance (exit, shrine) and the arena so late joiners and respawns arrive outside the fight.
+- **Encounter design** (difficulty rises with the zone level, away from the hub):
+  Mossgate Walk (3) crawlers + spitter + moth, an elite crawler in the lever alcove; Rootwound
+  Terrace (5) adds a stonehorn and a room gate (crawler + spitter), elite spitter on the chest
+  ledge; Sunken Belfry (8) driplurks under the overhangs, an elite moth at the chest; Whisper
+  Nook (11) an elite driplurk over the chest; Hollow Drop (14) moths in the shaft, a driplurk
+  at the bottom; Prism Chimney (18) moths and a driplurk; Echoing Pools (22) stonehorn,
+  spitter, moths, driplurk, elite moth at the chest; Glimmerdeep Hall (26) a room-gated east
+  corridor (stonehorn, spitter, moth) and an elite stonehorn on the chest structure;
+  Shardcrown Arena (30) the Lantern Colossus with three dormant moths.
 
 Object ids are stable strings `<zone>/<kind><n>` (n = row-major index per kind), e.g.
 `hub/chest0`; `chest <id>` sets an explicit id.

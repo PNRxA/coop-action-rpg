@@ -290,15 +290,29 @@ impl Game {
                     .and_then(|d| d.weapon_class()),
             );
             let d = dir_vec(dir, facing);
+            // Heavy (charged) swings are flagged in the weapon byte's top bit.
+            let weapon = if out.events.heavy {
+                weapon | 0x80
+            } else {
+                weapon
+            };
             s.send(coop_protocol::ClientMsg::Event(GameEvent::AttackStarted {
                 dir: d,
                 weapon,
             }));
+            if out.events.heavy {
+                s.combat.camera.bind_mut().add_trauma(0.15);
+                audio::play(ev::DASH);
+            }
             audio::play(ev::SWING);
             s.combat
                 .fx
                 .bind_mut()
                 .slash(feet, d, Color::from_rgba8(255, 255, 255, 230));
+        }
+        if out.events.charged {
+            audio::play(ev::UI_MOVE);
+            s.combat.fx.bind_mut().sparkle(feet);
         }
         if out.events.jumped {
             audio::play(ev::JUMP);
@@ -355,7 +369,13 @@ impl Game {
             // RPG stats: Attack x weapon class, crit chance, fury buff (`Game::roll_hit`).
             let (damage, weapon_knock, crit) = self.roll_hit(s);
             let damage = self.test_hit_mul(damage);
-            let knock = s.combat.knockback(dir, facing, crit, weapon_knock);
+            let mut knock = s.combat.knockback(dir, facing, crit, weapon_knock);
+            let damage = if s.player.bind().swing_heavy() {
+                knock = knock * s.combat.tuning.combat.heavy_knock_mul;
+                ((damage as f32) * s.combat.tuning.combat.heavy_damage_mul).round() as i32
+            } else {
+                damage
+            };
             let seq = Self::next_hit_seq(s);
 
             // Instant local feedback (the HP change itself waits for the authority).
@@ -721,10 +741,11 @@ impl Game {
             && let Some(dir) = self.opts.shots.clone()
         {
             s.combat.shot_t -= dt;
-            if s.combat.shot_t <= 0.0 && s.combat.shots_taken < 40 && s.time > 2.0 {
-                s.combat.shot_t = 0.45;
+            let (every, cap) = self.opts.shot_every.map_or((0.45, 40), |e| (e, 150));
+            if s.combat.shot_t <= 0.0 && s.combat.shots_taken < cap && s.time > 2.0 {
+                s.combat.shot_t = every;
                 s.combat.shots_taken += 1;
-                self.combat_screenshot(&dir, &format!("combat_{:02}", s.combat.shots_taken));
+                self.combat_screenshot(&dir, &format!("combat_{:03}", s.combat.shots_taken));
             }
         }
 
@@ -1265,14 +1286,16 @@ impl Game {
     ) {
         let fb = s.combat.tuning.feedback.clone();
         match event {
-            GameEvent::AttackStarted { dir, .. } => {
+            GameEvent::AttackStarted { dir, weapon } => {
                 if let Some(r) = s.remotes.get(&from) {
                     let feet = r.bind().feet();
                     audio::play_at(ev::SWING, feet);
-                    s.combat
-                        .fx
-                        .bind_mut()
-                        .slash(feet, dir, Color::from_rgba8(190, 225, 255, 200));
+                    let tint = if weapon & 0x80 != 0 {
+                        Color::from_rgba8(255, 215, 130, 230)
+                    } else {
+                        Color::from_rgba8(190, 225, 255, 200)
+                    };
+                    s.combat.fx.bind_mut().slash(feet, dir, tint);
                 }
             }
             GameEvent::EntityHit {
@@ -1549,7 +1572,8 @@ impl Game {
             input.jump_pressed = true;
         }
         input.jump_held = s.combat.bot_jump_t > 0.4;
-        if dx.abs() < 36.0 && dy.abs() < 40.0 && s.combat.bot_attack_t <= 0.0 {
+        // (Flyers hover above head height: jump and slash up at them.)
+        if dx.abs() < 36.0 && dy > -70.0 && dy < 40.0 && s.combat.bot_attack_t <= 0.0 {
             s.combat.bot_attack_t = 0.36;
             input.attack_pressed = true;
             input.up = dy < -22.0;

@@ -78,9 +78,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     }
     // Prowl (also the default without a ceiling).
     b.mode = Mode::Prowl;
-    if s.wall != 0 && s.wall == b.facing {
-        b.facing = -b.facing;
-    }
+    let blocked = b.blocked_ahead(s);
     let target = b.nearest(s, def.aggro, 56.0);
     b.aggro = target.is_some();
     if let Some(t) = target {
@@ -91,7 +89,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             b.begin_windup(AttackId::Pounce, ap.windup, t);
             return Drive::ground(0.0);
         }
-        let v = if dx > 20.0 {
+        let v = if dx > 20.0 && !blocked {
             f32::from(b.facing) * def.chase_speed * fast
         } else {
             0.0
@@ -109,7 +107,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         return Drive::ground(0.0);
     }
     // Wander around home.
-    if (s.pos.x - b.home.x).abs() > 48.0 {
+    if blocked {
+        b.facing = -b.facing;
+    } else if (s.pos.x - b.home.x).abs() > 48.0 {
         b.facing = if s.pos.x > b.home.x { -1 } else { 1 };
     }
     Drive::ground(f32::from(b.facing) * def.speed * 0.6 * fast)

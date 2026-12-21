@@ -163,6 +163,8 @@ pub struct Sense<'a> {
     /// -1 wall on the left, 1 on the right, 0 none.
     pub wall: i8,
     pub on_ceiling: bool,
+    /// No floor just ahead (in the facing direction) while standing: a ledge or a pit.
+    pub ledge: bool,
     /// Feet of living, targetable players in the zone.
     pub targets: &'a [V2],
     /// Players in the zone (attack pattern scaling).
@@ -178,6 +180,7 @@ impl<'a> Sense<'a> {
             on_floor: true,
             wall: 0,
             on_ceiling: false,
+            ledge: false,
             targets,
             players: 1,
         }
@@ -720,6 +723,11 @@ impl EnemyBrain {
         self.aim = aim;
         self.events
             .push(BrainEvent::Telegraph { attack, secs, aim });
+    }
+
+    /// A wall or a ledge right in front (walkers turn / stop there).
+    fn blocked_ahead(&self, s: &Sense) -> bool {
+        (s.wall != 0 && s.wall == self.facing) || (s.on_floor && s.ledge)
     }
 
     fn face_toward(&mut self, x: f32, from: f32) {
