@@ -208,12 +208,13 @@ impl ProjectileLayer {
     }
 
     /// Advances every flight; returns those that ended (burst on terrain / expired).
-    pub fn step(&mut self, dt: f32, solids: &[Rect]) -> Vec<(ShotKey, V2, Step)> {
+    /// Advances every shot; returns the ones that ended: (key, position, how, kind).
+    pub fn step(&mut self, dt: f32, solids: &[Rect]) -> Vec<(ShotKey, V2, Step, u8)> {
         let mut ended = Vec::new();
         for (k, s) in &mut self.shots {
             let r = s.p.step(dt, solids);
             if r != Step::Flying {
-                ended.push((*k, s.p.pos, r));
+                ended.push((*k, s.p.pos, r, s.p.kind));
                 continue;
             }
             s.node.set_position(gv(s.p.pos));
@@ -240,7 +241,7 @@ impl ProjectileLayer {
                 }
             }
         }
-        for (k, _, _) in &ended {
+        for (k, _, _, _) in &ended {
             self.remove(k);
         }
         ended

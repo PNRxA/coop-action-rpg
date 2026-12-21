@@ -178,6 +178,8 @@ struct ZoneArgs {
     hop_after: Option<f32>,
     /// Test hook: after this many seconds, pull every lever in the zone (once).
     levers_after: Option<f32>,
+    /// Test hook: respawn delay of regular enemies (seconds), for fights that need many kills.
+    respawn: Option<f32>,
 }
 
 fn zone_args() -> ZoneArgs {
@@ -196,6 +198,8 @@ fn zone_args() -> ZoneArgs {
             a.hop_after = v.parse().ok();
         } else if let Some(v) = arg.strip_prefix("--pull-levers-after=") {
             a.levers_after = v.parse().ok();
+        } else if let Some(v) = arg.strip_prefix("--respawn=") {
+            a.respawn = v.parse().ok();
         } else if arg == "--travel-to-ally" {
             a.travel_to_ally = true;
         } else if arg == "--world-shots-detail" {
@@ -230,6 +234,7 @@ impl ZoneFlow {
     pub fn new(world_root: &mut Gd<Node2D>, code: &str, character_save: &std::path::Path) -> Self {
         let world = world_def();
         let args = zone_args();
+        crate::logic::enemy_ai::set_respawn_override(args.respawn);
         let path = progress_path(character_save);
         let progress = std::fs::read_to_string(&path)
             .map(|s| WorldProgress::from_json(&s))

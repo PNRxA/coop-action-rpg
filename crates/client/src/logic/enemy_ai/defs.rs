@@ -29,6 +29,16 @@ pub enum Archetype {
     Dropper,
     /// Multi-phase boss.
     Boss,
+    /// Shield-bearer: blocks hits from the front (strike it from behind, or pogo/up-slash it),
+    /// telegraphed shield bash, guard down while it recovers.
+    Guard,
+    /// Swims under the floor (untouchable), surfaces under a player after a rumbling
+    /// telegraph, then lies exposed before diving again.
+    Burrower,
+    /// Mobile mortar: keeps its distance and lobs a spread of arcing bombs.
+    Lobber,
+    /// Tiny swarming flyer: circles its target with its siblings and darts in one by one.
+    Swarm,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -38,6 +48,10 @@ pub struct Sounds {
     pub death: Option<String>,
     pub idle: Option<String>,
     pub roar: Option<String>,
+    /// Telegraph sound per attack name (`dash`, `leap`, ...); falls back to `attack`.
+    pub attacks: std::collections::BTreeMap<String, String>,
+    /// Hit blocked by a guard.
+    pub block: Option<String>,
 }
 
 /// Boss-only parameters (`ai.boss`).
@@ -82,8 +96,32 @@ pub struct BossParams {
     pub near: f32,
     /// Attack cooldown shrinks by this fraction per extra player.
     pub cooldown_per_player: f32,
-    /// Attack rotation per phase: `slam`, `volley`, `summon`, `shards`.
+    /// Attack rotation per phase: `slam`, `volley`, `summon`, `shards` (colossus) or `dash`,
+    /// `leap`, `fan`, `perch` (wraith).
     pub patterns: Vec<Vec<String>>,
+    /// Fighting style: `colossus` (slow slammer) or `wraith` (agile: dashes, leaps, perches).
+    pub style: String,
+    /// Wraith: half the arena's width (perch walls are this far from home).
+    pub arena_half: f32,
+    pub dash_windup: f32,
+    pub dash_speed: f32,
+    pub dash_time: f32,
+    /// Horizontal spacing of the flames a dash leaves behind.
+    pub trail_gap: f32,
+    pub leap_windup: f32,
+    pub leap_height: f32,
+    pub dive_speed: f32,
+    pub fan_windup: f32,
+    /// Bolts per fan by phase (+1 per extra player).
+    pub fan_bolts: Vec<u8>,
+    pub fan_spread: f32,
+    pub bolt_speed: f32,
+    pub perch_windup: f32,
+    pub perch_shots: u8,
+    pub perch_gap: f32,
+    pub perch_height: f32,
+    /// Distance the wraith likes to keep from its target between attacks.
+    pub keep_away: f32,
 }
 
 impl Default for BossParams {
@@ -128,6 +166,24 @@ impl Default for BossParams {
                     "summon".into(),
                 ],
             ],
+            style: "colossus".into(),
+            arena_half: 200.0,
+            dash_windup: 0.6,
+            dash_speed: 330.0,
+            dash_time: 1.2,
+            trail_gap: 36.0,
+            leap_windup: 0.75,
+            leap_height: 110.0,
+            dive_speed: 430.0,
+            fan_windup: 0.55,
+            fan_bolts: vec![3, 4, 5],
+            fan_spread: 0.5,
+            bolt_speed: 170.0,
+            perch_windup: 0.7,
+            perch_shots: 3,
+            perch_gap: 0.5,
+            perch_height: 96.0,
+            keep_away: 90.0,
         }
     }
 }
@@ -178,6 +234,30 @@ pub struct AiParams {
     pub climb_speed: f32,
     pub ceiling_search: f32,
     pub give_up: f32,
+    // Guard.
+    /// Seconds to turn around toward a target behind it (the opening to get behind it).
+    pub turn_time: f32,
+    pub bash_speed: f32,
+    pub bash_time: f32,
+    // Burrower.
+    /// Speed while swimming under the floor toward its target point (windup).
+    pub tunnel_speed: f32,
+    pub erupt_jump: f32,
+    pub erupt_time: f32,
+    /// Exposed after surfacing (the punish window).
+    pub exposed_time: f32,
+    pub dive_time_burrow: f32,
+    // Lobber.
+    /// Backs away from players closer than this; walks closer beyond `range`.
+    pub keep_away: f32,
+    pub shots: u8,
+    pub shot_gap: f32,
+    pub spread: f32,
+    // Swarm.
+    pub orbit_radius: f32,
+    pub orbit_speed: f32,
+    pub dart_speed: f32,
+    pub dart_time: f32,
     pub boss: BossParams,
 }
 
@@ -217,6 +297,22 @@ impl Default for AiParams {
             climb_speed: 60.0,
             ceiling_search: 96.0,
             give_up: 3.0,
+            turn_time: 0.6,
+            bash_speed: 160.0,
+            bash_time: 0.25,
+            tunnel_speed: 90.0,
+            erupt_jump: 300.0,
+            erupt_time: 0.45,
+            exposed_time: 1.3,
+            dive_time_burrow: 0.45,
+            keep_away: 80.0,
+            shots: 3,
+            shot_gap: 0.18,
+            spread: 26.0,
+            orbit_radius: 38.0,
+            orbit_speed: 2.2,
+            dart_speed: 250.0,
+            dart_time: 0.4,
             boss: BossParams::default(),
         }
     }
@@ -317,6 +413,9 @@ pub struct ProjectileDef {
     /// Keeps going after hitting a player (each player is hit at most once).
     #[serde(default)]
     pub pierce: bool,
+    /// Sound when it bursts on the level geometry.
+    #[serde(default)]
+    pub impact_sound: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -497,7 +596,8 @@ impl EnemyCatalog {
             if k.hp <= 0 || k.size[0] <= 0.0 || k.size[1] <= 0.0 {
                 return Err(format!("{}: hp and size must be positive", k.key));
             }
-            if k.archetype == Archetype::Turret && self.projectile(k.ai.projectile).is_none() {
+            let shoots = matches!(k.archetype, Archetype::Turret | Archetype::Lobber);
+            if shoots && self.projectile(k.ai.projectile).is_none() {
                 return Err(format!("{}: unknown projectile {}", k.key, k.ai.projectile));
             }
         }
@@ -571,12 +671,27 @@ mod tests {
             ("stonehorn", Archetype::Brute),
             ("driplurk", Archetype::Dropper),
             ("colossus", Archetype::Boss),
+            ("anvilback", Archetype::Guard),
+            ("slagworm", Archetype::Burrower),
+            ("cinderpot", Archetype::Lobber),
+            ("sparkmite", Archetype::Swarm),
+            ("kilnwraith", Archetype::Boss),
         ] {
             let k = c.by_name(key).unwrap_or_else(|| panic!("{key} missing"));
             assert_eq!(k.archetype, arch);
         }
         assert_eq!(c.by_name("crawler").unwrap().id, 1, "legacy alias");
-        for key in ["glob", "orb", "shockwave", "shard", "blast", "slam"] {
+        for key in [
+            "glob",
+            "orb",
+            "shockwave",
+            "shard",
+            "blast",
+            "slam",
+            "cinder",
+            "ember_bolt",
+            "ember_trail",
+        ] {
             assert!(c.projectile_by_key(key).is_some(), "{key}");
         }
         // Every attack telegraph is long enough to react to.

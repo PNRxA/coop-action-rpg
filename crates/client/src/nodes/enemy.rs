@@ -331,6 +331,10 @@ impl EnemyNode {
             Archetype::Dropper => Color::from_rgba8(80, 200, 210, 255),
             Archetype::Boss => Color::from_rgba8(255, 190, 90, 255),
             Archetype::Crawler => Color::from_rgba8(150, 60, 70, 255),
+            Archetype::Guard => Color::from_rgba8(150, 140, 150, 255),
+            Archetype::Burrower => Color::from_rgba8(200, 110, 60, 255),
+            Archetype::Lobber => Color::from_rgba8(210, 120, 70, 255),
+            Archetype::Swarm => Color::from_rgba8(255, 200, 90, 255),
         }
     }
 
@@ -390,8 +394,11 @@ impl EnemyNode {
 
     /// Authority only: apply a hit.
     pub fn take_hit(&mut self, damage: i32, knockback: V2) -> HitResult {
-        let r = self.brain.take_hit(damage);
-        if r != HitResult::Ignored {
+        let r = self.brain.take_hit_from(damage, knockback);
+        if matches!(
+            r,
+            HitResult::Damaged | HitResult::Killed | HitResult::Shielded
+        ) {
             let def = self.brain.def;
             let k = if def.is_boss() || self.brain.hanging() {
                 0.0
@@ -589,6 +596,10 @@ impl EnemyNode {
                     self.brain.mark_dead();
                     out.died = true;
                 }
+                // The authority's respawn countdown (zone memory / hand-over).
+                if s.ai.t >= 0.0 {
+                    self.brain.set_respawn_in(s.ai.t);
+                }
             } else {
                 if was_dead {
                     out.respawned = true;
@@ -762,6 +773,11 @@ impl EnemyNode {
         } else {
             0.0
         };
+        // A burrower under the floor is only an ash trail (its sheet's `burrow` row).
+        let show_bar_ok = !self.brain.untouchable();
+        if !show_bar_ok && let Some(b) = &mut self.bar_root {
+            b.set_visible(false);
+        }
         if let Some(v) = &mut self.visual {
             v.set_visible(alive);
             v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
@@ -782,11 +798,24 @@ impl EnemyNode {
             let a = 0.18 + 0.06 * (self.brain.shield as f32);
             sh.set_color(Color::from_rgba(0.55, 0.8, 1.0, a.min(0.45)));
         }
+        let feet_now = self.feet();
         if let Some(g) = &mut self.ground_warn {
-            let slam = alive && self.brain.winding_up() && self.brain.n == AttackId::Slam;
+            let n = self.brain.n;
+            let slam =
+                alive && self.brain.winding_up() && matches!(n, AttackId::Slam | AttackId::Leap);
             g.sprite.set_visible(slam);
             if slam {
                 g.advance(dt);
+                // The wraith's leap marks the spot it will dive onto, on the floor.
+                let at = if n == AttackId::Leap {
+                    Vector2::new(
+                        self.brain.aim.x - feet_now.x,
+                        self.brain.home.y - feet_now.y,
+                    )
+                } else {
+                    Vector2::ZERO
+                };
+                g.sprite.set_position(at);
             }
         }
         if let Some(m) = &mut self.flash_mat {

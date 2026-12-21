@@ -24,7 +24,7 @@ use super::super::projectile::lob_velocity;
 use super::defs::{BossParams, projectile_def, projectile_id};
 use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense};
 
-fn phase_speed(b: &EnemyBrain) -> f32 {
+pub(super) fn phase_speed(b: &EnemyBrain) -> f32 {
     let bp = &b.def.ai.boss;
     let i = usize::from(b.phase.max(1) - 1);
     bp.phase_speed
@@ -35,7 +35,7 @@ fn phase_speed(b: &EnemyBrain) -> f32 {
         .max(0.1)
 }
 
-fn per_phase<T: Copy + Default>(v: &[T], phase: u8) -> T {
+pub(super) fn per_phase<T: Copy + Default>(v: &[T], phase: u8) -> T {
     let i = usize::from(phase.max(1) - 1);
     v.get(i).or(v.last()).copied().unwrap_or_default()
 }
@@ -63,7 +63,7 @@ pub fn pattern_attack(bp: &BossParams, phase: u8, r: u8) -> AttackId {
     AttackId::from_name(&p[usize::from(r) % p.len()])
 }
 
-fn start_fight(b: &mut EnemyBrain) {
+pub(super) fn start_fight(b: &mut EnemyBrain) {
     let bp = &b.def.ai.boss;
     b.phase = 1;
     b.mode = Mode::Intro;

@@ -498,5 +498,438 @@
         }
       }
     }
+  },
+  "anvilback": {
+    "name": "Anvilback",
+    "kind": "shield-bearer",
+    "sheet": "res://assets/enemies/anvilback.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      24,
+      47
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "walk": {
+        "row": 1,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "windup": {
+        "row": 2,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "bash": {
+        "row": 3,
+        "frames": 2,
+        "fps": 10,
+        "loop": false
+      },
+      "recover": {
+        "row": 4,
+        "frames": 3,
+        "fps": 5,
+        "loop": false
+      },
+      "hurt": {
+        "row": 5,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "death": {
+        "row": 6,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      11,
+      23,
+      26,
+      24
+    ],
+    "hp_tier": "mid",
+    "contact_damage": true,
+    "behaviour": "walks behind a riveted slab that blocks side hits from the front; turns slowly; windup (slab raised) -> bash (slab thrust) -> recover (slab lowered: guard down)",
+    "weak_point": "its back, or from above/below (pogo / up-slash)"
+  },
+  "slagworm": {
+    "name": "Slagworm",
+    "kind": "burrower",
+    "sheet": "res://assets/enemies/slagworm.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      24,
+      47
+    ],
+    "facing": "right",
+    "animations": {
+      "burrow": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "rumble": {
+        "row": 1,
+        "frames": 4,
+        "fps": 12,
+        "loop": true
+      },
+      "erupt": {
+        "row": 2,
+        "frames": 4,
+        "fps": 12,
+        "loop": false
+      },
+      "exposed": {
+        "row": 3,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "dive": {
+        "row": 4,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "hurt": {
+        "row": 5,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "death": {
+        "row": 6,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      15,
+      25,
+      18,
+      22
+    ],
+    "hp_tier": "mid",
+    "contact_damage": true,
+    "behaviour": "burrow row = ash trail while under the floor (untouchable); rumble = telegraph mound; erupt -> exposed (vulnerable) -> dive"
+  },
+  "cinderpot": {
+    "name": "Cinderpot",
+    "kind": "mobile mortar (lobber)",
+    "sheet": "res://assets/enemies/cinderpot.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "walk": {
+        "row": 1,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "windup": {
+        "row": 2,
+        "frames": 3,
+        "fps": 6,
+        "loop": false
+      },
+      "attack": {
+        "row": 3,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "hurt": {
+        "row": 4,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "death": {
+        "row": 5,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      7,
+      11,
+      18,
+      20
+    ],
+    "hp_tier": "mid",
+    "contact_damage": true,
+    "behaviour": "keeps its distance; windup (heats up) then attack fires cinderpot_bomb x3 in a spread",
+    "projectile": "cinderpot_bomb",
+    "projectile_spawn": [
+      20,
+      11
+    ],
+    "fx": {
+      "cinderpot_bomb": {
+        "sheet": "res://assets/enemies/cinderpot_bomb.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 12,
+            "loop": true
+          },
+          "burst": {
+            "row": 1,
+            "frames": 4,
+            "fps": 14,
+            "loop": false
+          }
+        }
+      }
+    }
+  },
+  "sparkmite": {
+    "name": "Sparkmite",
+    "kind": "swarm flyer (anchor = body centre)",
+    "sheet": "res://assets/enemies/sparkmite.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      8
+    ],
+    "facing": "right",
+    "animations": {
+      "fly": {
+        "row": 0,
+        "frames": 4,
+        "fps": 14,
+        "loop": true
+      },
+      "windup": {
+        "row": 1,
+        "frames": 2,
+        "fps": 12,
+        "loop": true
+      },
+      "dart": {
+        "row": 2,
+        "frames": 2,
+        "fps": 14,
+        "loop": true
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      4,
+      4,
+      8,
+      8
+    ],
+    "hp_tier": "minion",
+    "contact_damage": true,
+    "behaviour": "circles its target with its group; windup (flash) then dart"
+  },
+  "kilnwraith": {
+    "name": "Kilnwraith",
+    "kind": "boss (agile)",
+    "sheet": "res://assets/enemies/kilnwraith.png",
+    "cell": [
+      64,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      32,
+      63
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "run": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      },
+      "crouch": {
+        "row": 2,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "dash": {
+        "row": 3,
+        "frames": 4,
+        "fps": 14,
+        "loop": true
+      },
+      "rise": {
+        "row": 4,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "dive": {
+        "row": 5,
+        "frames": 3,
+        "fps": 12,
+        "loop": true
+      },
+      "perch": {
+        "row": 6,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "cast": {
+        "row": 7,
+        "frames": 4,
+        "fps": 10,
+        "loop": true
+      },
+      "roar": {
+        "row": 8,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "hurt": {
+        "row": 9,
+        "frames": 2,
+        "fps": 6,
+        "loop": false
+      },
+      "death": {
+        "row": 10,
+        "frames": 6,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      19,
+      23,
+      26,
+      40
+    ],
+    "hp_tier": "boss",
+    "contact_damage": true,
+    "behaviour": "agile boss: crouch->dash (leaves kilnwraith_flame), rise->dive (marked spot), cast (kilnwraith_bolt fan), perch (wall, shoots down)",
+    "projectile": "kilnwraith_bolt",
+    "projectile_spawn": [
+      42,
+      35
+    ],
+    "fx": {
+      "kilnwraith_bolt": {
+        "sheet": "res://assets/enemies/kilnwraith_bolt.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 14,
+            "loop": true
+          },
+          "burst": {
+            "row": 1,
+            "frames": 4,
+            "fps": 14,
+            "loop": false
+          }
+        }
+      },
+      "kilnwraith_flame": {
+        "sheet": "res://assets/enemies/kilnwraith_flame.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          15
+        ],
+        "columns": 4,
+        "animations": {
+          "shockwave": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          }
+        }
+      }
+    }
   }
 }

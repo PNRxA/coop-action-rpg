@@ -378,6 +378,32 @@ impl Game {
             };
             let seq = Self::next_hit_seq(s);
 
+            // A guard's shield turns side hits from the front aside: clank, no number (the
+            // authority decides; this is the same rule on the replicated state).
+            let blocked = s.enemies.get(&eid).and_then(|e| {
+                let e = e.bind();
+                e.brain().blocks(knock).then(|| {
+                    e.brain()
+                        .def
+                        .sounds
+                        .block
+                        .clone()
+                        .unwrap_or_else(|| ev::CLANK.to_owned())
+                })
+            });
+            if let Some(sound) = blocked {
+                audio::play(&sound);
+                s.combat
+                    .fx
+                    .bind_mut()
+                    .hit_spark(center, knock * -0.5, false);
+                s.combat.camera.bind_mut().add_trauma(0.08);
+                s.combat.last_fight_t = s.time;
+                godot_print!("[combat] blocked by e={} (shield)", eid.0);
+                self.send_enemy_hit(s, seq, eid, damage, crit, knock);
+                continue;
+            }
+
             // Instant local feedback (the HP change itself waits for the authority).
             let hs = &s.combat.tuning.hitstop;
             let stop = if crit { hs.crit } else { hs.hit };
@@ -1545,17 +1571,28 @@ impl Game {
             .enemies
             .values()
             .filter(|e| e.bind().alive())
-            .map(|e| e.bind().feet())
-            .min_by(|a, b| {
+            .map(|e| {
+                let e = e.bind();
+                let f = e.feet();
+                // A shield-bearer facing us: our side slash would push it away from us.
+                let push = V2::new((f.x - me.x).signum() * 100.0, 0.0);
+                (f, e.brain().blocks(push))
+            })
+            .min_by(|(a, _), (b, _)| {
                 let da = (a.x - me.x).abs() + (a.y - me.y).abs() * 2.0;
                 let db = (b.x - me.x).abs() + (b.y - me.y).abs() * 2.0;
                 da.total_cmp(&db)
             });
-        let Some(t) = target else {
+        let Some((t, shielded)) = target else {
             return (super::bot_input(s.time, s.time - dt), false);
         };
         let dx = t.x - me.x;
         let dy = t.y - me.y;
+        // Shielded from this side: hop over it and pogo off its back.
+        if shielded && dx.abs() < 44.0 && on_floor && s.combat.bot_jump_t <= 0.0 {
+            s.combat.bot_jump_t = 0.9;
+            input.jump_pressed = true;
+        }
         if dx.abs() > 14.0 {
             input.x = dx.signum();
         } else if dx.abs() > 2.0 {

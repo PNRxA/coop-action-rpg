@@ -23,7 +23,10 @@
       "id": 1,
       "key": "glob",
       "sprite": "bloomspitter_glob",
-      "size": [10, 10],
+      "size": [
+        10,
+        10
+      ],
       "gravity": 420.0,
       "damage": 5,
       "life": 4.0,
@@ -33,7 +36,10 @@
       "id": 2,
       "key": "orb",
       "sprite": "colossus_orb",
-      "size": [12, 12],
+      "size": [
+        12,
+        12
+      ],
       "gravity": 260.0,
       "damage": 6,
       "life": 5.0,
@@ -43,7 +49,10 @@
       "id": 3,
       "key": "shockwave",
       "sprite": "colossus_slam_fx",
-      "size": [26, 14],
+      "size": [
+        26,
+        14
+      ],
       "gravity": 0.0,
       "damage": 8,
       "life": 2.6,
@@ -55,7 +64,10 @@
       "id": 4,
       "key": "shard",
       "sprite": "colossus_orb",
-      "size": [10, 16],
+      "size": [
+        10,
+        16
+      ],
       "gravity": 520.0,
       "damage": 7,
       "life": 4.0,
@@ -64,7 +76,10 @@
     {
       "id": 5,
       "key": "blast",
-      "size": [68, 68],
+      "size": [
+        68,
+        68
+      ],
       "gravity": 0.0,
       "damage": 7,
       "life": 0.15,
@@ -74,54 +89,129 @@
     {
       "id": 6,
       "key": "slam",
-      "size": [96, 22],
+      "size": [
+        96,
+        22
+      ],
       "gravity": 0.0,
       "damage": 9,
       "life": 0.14,
       "strikable": false,
       "pierce": true,
       "ground": true
+    },
+    {
+      "id": 7,
+      "key": "cinder",
+      "sprite": "cinderpot_bomb",
+      "size": [
+        10,
+        10
+      ],
+      "gravity": 420.0,
+      "damage": 6,
+      "life": 4.0,
+      "strikable": true,
+      "impact_sound": "lobber_burst"
+    },
+    {
+      "id": 8,
+      "key": "ember_bolt",
+      "sprite": "kilnwraith_bolt",
+      "size": [
+        10,
+        10
+      ],
+      "gravity": 0.0,
+      "damage": 7,
+      "life": 3.2,
+      "strikable": true
+    },
+    {
+      "id": 9,
+      "key": "ember_trail",
+      "sprite": "kilnwraith_flame",
+      "size": [
+        14,
+        12
+      ],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 1.7,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
     }
   ],
   "kinds": [
     {
       "id": 1,
       "key": "shellgrub",
-      "aliases": ["crawler"],
+      "aliases": [
+        "crawler"
+      ],
       "name": "Shellgrub",
       "archetype": "crawler",
       "sprite": "shellgrub",
-      "size": [20, 14],
-      "sprite_feet": [16, 31],
+      "size": [
+        20,
+        14
+      ],
+      "sprite_feet": [
+        16,
+        31
+      ],
       "hp": 24,
       "contact": 4,
       "attack": 4,
       "xp": 12,
-      "respawn": 10.0,
+      "respawn": 150.0,
       "speed": 30.0,
       "chase_speed": 55.0,
       "aggro": 110.0,
-      "sounds": { "attack": "flyer_dive_attack", "death": "crawler_died", "idle": "crawler_idle" },
-      "ai": { "windup": 0.38, "lunge_time": 0.2, "lunge_speed": 170.0, "cooldown": 1.6, "range": 44.0 }
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "crawler_died",
+        "idle": "crawler_idle"
+      },
+      "ai": {
+        "windup": 0.38,
+        "lunge_time": 0.2,
+        "lunge_speed": 170.0,
+        "cooldown": 1.6,
+        "range": 44.0
+      }
     },
     {
       "id": 2,
       "key": "gloam_moth",
-      "aliases": ["moth"],
+      "aliases": [
+        "moth"
+      ],
       "name": "Gloam Moth",
       "archetype": "flyer",
       "sprite": "gloam_moth",
-      "size": [16, 16],
-      "sprite_feet": [18, 24],
+      "size": [
+        16,
+        16
+      ],
+      "sprite_feet": [
+        18,
+        24
+      ],
       "hp": 16,
       "contact": 4,
       "attack": 5,
       "xp": 14,
-      "respawn": 12.0,
+      "respawn": 150.0,
       "speed": 26.0,
       "chase_speed": 40.0,
       "aggro": 130.0,
-      "sounds": { "attack": "flyer_dive_attack", "death": "crawler_died", "idle": "flyer_flap" },
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "crawler_died",
+        "idle": "flyer_flap"
+      },
       "ai": {
         "windup": 0.5,
         "cooldown": 2.2,
@@ -137,20 +227,31 @@
     {
       "id": 3,
       "key": "bloomspitter",
-      "aliases": ["spitter"],
+      "aliases": [
+        "spitter"
+      ],
       "name": "Bloomspitter",
       "archetype": "turret",
       "sprite": "bloomspitter",
-      "size": [15, 22],
-      "sprite_feet": [16, 31],
+      "size": [
+        15,
+        22
+      ],
+      "sprite_feet": [
+        16,
+        31
+      ],
       "hp": 30,
       "contact": 0,
       "attack": 5,
       "xp": 18,
-      "respawn": 14.0,
+      "respawn": 150.0,
       "aggro": 190.0,
       "poise": true,
-      "sounds": { "attack": "flyer_dive_attack", "death": "crawler_died" },
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "crawler_died"
+      },
       "ai": {
         "windup": 0.55,
         "cooldown": 2.0,
@@ -161,30 +262,44 @@
         "pace": 150.0,
         "flight_min": 0.55,
         "flight_max": 1.25,
-        "muzzle": [10, -17]
+        "muzzle": [
+          10,
+          -17
+        ]
       }
     },
     {
       "id": 4,
       "key": "stonehorn",
-      "aliases": ["brute"],
+      "aliases": [
+        "brute"
+      ],
       "name": "Stonehorn",
       "archetype": "brute",
       "sprite": "stonehorn",
-      "size": [34, 26],
-      "sprite_feet": [25, 47],
+      "size": [
+        34,
+        26
+      ],
+      "sprite_feet": [
+        25,
+        47
+      ],
       "hp": 70,
       "contact": 5,
       "attack": 9,
       "knockback": 1.9,
       "xp": 40,
-      "respawn": 18.0,
+      "respawn": 150.0,
       "speed": 24.0,
       "chase_speed": 24.0,
       "aggro": 170.0,
       "poise": true,
       "loot_rolls": 2,
-      "sounds": { "attack": "boss_roar", "death": "crawler_died" },
+      "sounds": {
+        "attack": "boss_roar",
+        "death": "crawler_died"
+      },
       "ai": {
         "windup": 0.7,
         "cooldown": 1.8,
@@ -199,22 +314,37 @@
     {
       "id": 5,
       "key": "driplurk",
-      "aliases": ["dropper"],
+      "aliases": [
+        "dropper"
+      ],
       "name": "Driplurk",
       "archetype": "dropper",
       "sprite": "driplurk",
-      "size": [18, 14],
-      "sprite_feet": [16, 31],
-      "sprite_feet_hanging": [16, 14],
+      "size": [
+        18,
+        14
+      ],
+      "sprite_feet": [
+        16,
+        31
+      ],
+      "sprite_feet_hanging": [
+        16,
+        14
+      ],
       "hp": 22,
       "contact": 5,
       "attack": 5,
       "xp": 16,
-      "respawn": 12.0,
+      "respawn": 150.0,
       "speed": 40.0,
       "chase_speed": 50.0,
       "aggro": 120.0,
-      "sounds": { "attack": "flyer_dive_attack", "death": "crawler_died", "idle": "crawler_idle" },
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "crawler_died",
+        "idle": "crawler_idle"
+      },
       "ai": {
         "windup": 0.4,
         "cooldown": 0.9,
@@ -232,12 +362,20 @@
     {
       "id": 6,
       "key": "colossus",
-      "aliases": ["lantern_colossus"],
+      "aliases": [
+        "lantern_colossus"
+      ],
       "name": "Lantern Colossus",
       "archetype": "boss",
       "sprite": "colossus",
-      "size": [52, 74],
-      "sprite_feet": [48, 95],
+      "size": [
+        52,
+        74
+      ],
+      "sprite_feet": [
+        48,
+        95
+      ],
       "contact_inset": 10.0,
       "hp": 700,
       "contact": 5,
@@ -249,15 +387,29 @@
       "aggro": 400.0,
       "poise": true,
       "loot_rolls": 6,
-      "sounds": { "attack": "boss_roar", "death": "crawler_died", "roar": "boss_roar" },
+      "sounds": {
+        "attack": "boss_roar",
+        "death": "crawler_died",
+        "roar": "boss_roar"
+      },
       "ai": {
         "cooldown": 1.5,
-        "muzzle": [-3, -48],
+        "muzzle": [
+          -3,
+          -48
+        ],
         "boss": {
           "trigger_range": 300.0,
           "intro_time": 2.6,
-          "phase_thresholds": [0.66, 0.33],
-          "phase_speed": [1.0, 1.2, 1.4],
+          "phase_thresholds": [
+            0.66,
+            0.33
+          ],
+          "phase_speed": [
+            1.0,
+            1.2,
+            1.4
+          ],
           "phase_shift_time": 1.6,
           "slam_windup": 0.9,
           "slam_time": 0.6,
@@ -266,10 +418,18 @@
           "wave_offset": 30.0,
           "volley_windup": 0.7,
           "volley_gap": 0.28,
-          "volley_orbs": [3, 4, 5],
+          "volley_orbs": [
+            3,
+            4,
+            5
+          ],
           "orb_pace": 140.0,
           "summon_windup": 0.8,
-          "summon_count": [0, 2, 3],
+          "summon_count": [
+            0,
+            2,
+            3
+          ],
           "shards_windup": 0.8,
           "shard_count": 5,
           "shard_delay": 1.0,
@@ -284,12 +444,320 @@
           "near": 64.0,
           "cooldown_per_player": 0.08,
           "patterns": [
-            ["slam", "volley"],
-            ["slam", "volley", "summon", "slam", "volley"],
-            ["slam", "shards", "volley", "summon", "slam", "shards"]
+            [
+              "slam",
+              "volley"
+            ],
+            [
+              "slam",
+              "volley",
+              "summon",
+              "slam",
+              "volley"
+            ],
+            [
+              "slam",
+              "shards",
+              "volley",
+              "summon",
+              "slam",
+              "shards"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "id": 7,
+      "key": "anvilback",
+      "aliases": [
+        "guard"
+      ],
+      "name": "Anvilback",
+      "archetype": "guard",
+      "sprite": "anvilback",
+      "size": [
+        26,
+        24
+      ],
+      "sprite_feet": [
+        24,
+        47
+      ],
+      "hp": 60,
+      "contact": 5,
+      "attack": 9,
+      "knockback": 1.8,
+      "xp": 36,
+      "respawn": 150.0,
+      "speed": 18.0,
+      "chase_speed": 26.0,
+      "aggro": 150.0,
+      "poise": true,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "bulwark_bash",
+        "death": "crawler_died",
+        "block": "bulwark_block"
+      },
+      "ai": {
+        "windup": 0.55,
+        "cooldown": 1.6,
+        "range": 40.0,
+        "bash_speed": 170.0,
+        "bash_time": 0.28,
+        "recover_time": 0.85,
+        "turn_time": 0.65,
+        "patrol_radius": 60.0
+      }
+    },
+    {
+      "id": 8,
+      "key": "slagworm",
+      "aliases": [
+        "burrower"
+      ],
+      "name": "Slagworm",
+      "archetype": "burrower",
+      "sprite": "slagworm",
+      "size": [
+        18,
+        22
+      ],
+      "sprite_feet": [
+        24,
+        47
+      ],
+      "hp": 34,
+      "contact": 4,
+      "attack": 8,
+      "knockback": 1.6,
+      "xp": 28,
+      "respawn": 150.0,
+      "speed": 30.0,
+      "chase_speed": 60.0,
+      "aggro": 170.0,
+      "poise": true,
+      "sounds": {
+        "attack": "burrower_erupt",
+        "death": "crawler_died",
+        "idle": "burrower_dig"
+      },
+      "ai": {
+        "windup": 0.65,
+        "cooldown": 1.4,
+        "range": 34.0,
+        "tunnel_speed": 95.0,
+        "erupt_jump": 320.0,
+        "erupt_time": 0.45,
+        "exposed_time": 1.4,
+        "dive_time_burrow": 0.45,
+        "patrol_radius": 50.0
+      }
+    },
+    {
+      "id": 9,
+      "key": "cinderpot",
+      "aliases": [
+        "lobber"
+      ],
+      "name": "Cinderpot",
+      "archetype": "lobber",
+      "sprite": "cinderpot",
+      "size": [
+        18,
+        20
+      ],
+      "sprite_feet": [
+        16,
+        31
+      ],
+      "hp": 30,
+      "contact": 3,
+      "attack": 5,
+      "xp": 26,
+      "respawn": 150.0,
+      "speed": 24.0,
+      "chase_speed": 48.0,
+      "aggro": 210.0,
+      "sounds": {
+        "attack": "lobber_launch",
+        "death": "crawler_died"
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 2.4,
+        "range": 170.0,
+        "keep_away": 80.0,
+        "shots": 3,
+        "shot_gap": 0.18,
+        "spread": 26.0,
+        "projectile": 7,
+        "pace": 140.0,
+        "flight_min": 0.6,
+        "flight_max": 1.3,
+        "muzzle": [
+          4,
+          -20
+        ],
+        "recover_time": 0.6,
+        "patrol_radius": 50.0
+      }
+    },
+    {
+      "id": 10,
+      "key": "sparkmite",
+      "aliases": [
+        "swarm"
+      ],
+      "name": "Sparkmite",
+      "archetype": "swarm",
+      "sprite": "sparkmite",
+      "size": [
+        8,
+        8
+      ],
+      "sprite_feet": [
+        8,
+        12
+      ],
+      "hp": 6,
+      "contact": 2,
+      "attack": 3,
+      "xp": 6,
+      "respawn": 150.0,
+      "speed": 30.0,
+      "chase_speed": 95.0,
+      "aggro": 150.0,
+      "hit_stun": 0.2,
+      "sounds": {
+        "attack": "swarm_dart",
+        "death": "crawler_died",
+        "idle": "swarm_buzz"
+      },
+      "ai": {
+        "windup": 0.38,
+        "cooldown": 2.2,
+        "orbit_radius": 38.0,
+        "orbit_speed": 2.4,
+        "dart_speed": 250.0,
+        "dart_time": 0.38,
+        "recover_time": 0.5
+      }
+    },
+    {
+      "id": 11,
+      "key": "kilnwraith",
+      "aliases": [
+        "wraith"
+      ],
+      "name": "Kilnwraith",
+      "archetype": "boss",
+      "sprite": "kilnwraith",
+      "size": [
+        26,
+        40
+      ],
+      "sprite_feet": [
+        32,
+        63
+      ],
+      "contact_inset": 4.0,
+      "hp": 640,
+      "contact": 5,
+      "attack": 9,
+      "knockback": 1.6,
+      "xp": 520,
+      "respawn": 30.0,
+      "speed": 70.0,
+      "chase_speed": 70.0,
+      "aggro": 400.0,
+      "poise": true,
+      "loot_rolls": 6,
+      "sounds": {
+        "attack": "kilnwraith_dash",
+        "death": "crawler_died",
+        "roar": "kilnwraith_roar",
+        "attacks": {
+          "dash": "kilnwraith_dash",
+          "leap": "kilnwraith_dive",
+          "fan": "kilnwraith_fan",
+          "perch": "kilnwraith_fan"
+        }
+      },
+      "ai": {
+        "cooldown": 0.9,
+        "muzzle": [
+          10,
+          -28
+        ],
+        "boss": {
+          "style": "wraith",
+          "trigger_range": 260.0,
+          "intro_time": 2.2,
+          "phase_thresholds": [
+            0.66,
+            0.33
+          ],
+          "phase_speed": [
+            1.0,
+            1.15,
+            1.3
+          ],
+          "phase_shift_time": 1.4,
+          "wave_speed": 160.0,
+          "recover_time": 0.75,
+          "stagger_hits": 10,
+          "stagger_hits_per_player": 3,
+          "stagger_time": 2.2,
+          "stagger_damage_mul": 1.5,
+          "reset_after": 3.0,
+          "cooldown_per_player": 0.08,
+          "arena_half": 232.0,
+          "dash_windup": 0.6,
+          "dash_speed": 330.0,
+          "dash_time": 1.3,
+          "trail_gap": 36.0,
+          "leap_windup": 0.75,
+          "leap_height": 110.0,
+          "dive_speed": 430.0,
+          "fan_windup": 0.55,
+          "fan_bolts": [
+            3,
+            4,
+            5
+          ],
+          "fan_spread": 0.55,
+          "bolt_speed": 170.0,
+          "perch_windup": 0.7,
+          "perch_shots": 3,
+          "perch_gap": 0.5,
+          "perch_height": 96.0,
+          "keep_away": 90.0,
+          "patterns": [
+            [
+              "dash",
+              "fan",
+              "leap"
+            ],
+            [
+              "dash",
+              "leap",
+              "fan",
+              "perch"
+            ],
+            [
+              "dash",
+              "perch",
+              "leap",
+              "fan",
+              "dash",
+              "leap"
+            ]
           ]
         }
       }
     }
-  ]
+  ],
+  "_doc_respawn": "Regular kinds stay dead for `respawn` seconds (wall clock, also while the zone is empty: the server keeps the zone's last snapshot) or until a party member rests at a shrine/waypoint. Bosses come back dormant after their `respawn` (rematch)."
 }
