@@ -153,6 +153,8 @@ pub struct ScheduleCfg {
     pub max_offset: u64,
     pub forced_kind: Option<EventKind>,
     pub forced_zone: Option<String>,
+    /// Tests: every event lasts this long instead of its kind's duration.
+    pub duration: Option<u64>,
 }
 
 impl Default for ScheduleCfg {
@@ -163,25 +165,33 @@ impl Default for ScheduleCfg {
             max_offset: MAX_OFFSET,
             forced_kind: None,
             forced_zone: None,
+            duration: None,
         }
     }
 }
 
 impl ScheduleCfg {
-    /// The test hook `--world-event=<kind>[@zone][:period]`: that kind (and zone) every
-    /// `period` seconds (default 300), starting right at the slot start, announced 10 s
-    /// before. Every client of a test must pass the same value.
+    /// The test hook `--world-event=<kind>[@zone][:period[:duration]]`: that kind (and
+    /// zone) every `period` seconds (default 300), starting right at the slot start,
+    /// announced 10 s before, lasting `duration` seconds (default: the kind's). Every client
+    /// of a test must pass the same value.
     pub fn from_flag(v: &str) -> Option<Self> {
-        let (rest, period) = match v.split_once(':') {
-            Some((r, p)) => (r, p.parse().ok()?),
-            None => (v, 300),
+        let mut parts = v.split(':');
+        let rest = parts.next()?;
+        let period: u64 = match parts.next() {
+            Some(p) => p.parse().ok()?,
+            None => 300,
+        };
+        let duration: Option<u64> = match parts.next() {
+            Some(d) => Some(d.parse().ok()?),
+            None => None,
         };
         let (kind, zone) = match rest.split_once('@') {
             Some((k, z)) => (k, Some(z.to_owned())),
             None => (rest, None),
         };
         let kind = EventKind::from_id(kind)?;
-        if period < kind.duration() + 20 {
+        if period < duration.unwrap_or(kind.duration()) + 10 || duration == Some(0) {
             return None;
         }
         Some(Self {
@@ -190,7 +200,13 @@ impl ScheduleCfg {
             max_offset: 0,
             forced_kind: Some(kind),
             forced_zone: zone,
+            duration,
         })
+    }
+
+    /// How long events of `kind` run under this schedule.
+    pub fn duration(&self, kind: EventKind) -> u64 {
+        self.duration.unwrap_or(kind.duration())
     }
 }
 
@@ -267,7 +283,7 @@ pub fn event_of_slot(slot: u64, cfg: &ScheduleCfg) -> Scheduled {
         kind,
         zone,
         start,
-        end: start + kind.duration(),
+        end: start + cfg.duration(kind),
     }
 }
 
@@ -504,6 +520,9 @@ mod tests {
         assert_eq!(e.zone, "rootwound");
         assert_eq!(e.start, 1000 * 300);
         assert!(ScheduleCfg::from_flag("rush:600").is_some());
+        let short = ScheduleCfg::from_flag("hunt@glimmer_hall:60:45").unwrap();
+        let e = current_or_next(7 * 60 + 50, &short);
+        assert_eq!((e.start, e.end, e.zone.as_str()), (8 * 60, 8 * 60 + 45, "glimmer_hall"));
         assert!(
             ScheduleCfg::from_flag("hunt:60").is_none(),
             "period shorter than the event"

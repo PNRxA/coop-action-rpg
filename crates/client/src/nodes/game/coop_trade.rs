@@ -2,12 +2,12 @@
 //! `coop_protocol::TradeStep`). Started from the party window next to a player; the other
 //! player gets an invitation (Jump accept, Dash decline). In the window: Up/Down choose a
 //! row, Jump toggles a bag item into / out of your offer or presses Ready / Cancel,
-//! Left/Right change the coins (by 10; hold Up/Down... no: by 10, 100 with the ability
-//! modifier). Ready locks your offer; when both are ready on the same offers each side
-//! commits its own half and saves at once.
+//! Left/Right change the coins (by 10; by 100 with Shift or the ability modifier). Ready
+//! locks your offer; when both are ready on the same offers each side commits its own half
+//! and saves at once.
 //!
 //! Test hook `--trade-test`: two bots next to each other trade (the lower id asks, the other
-//! accepts); each offers its first bag item and 25 coins, then both get ready.
+//! accepts); each offers its last bag item and 25 coins, then both get ready.
 
 use coop_protocol::{ClientMsg, GameEvent, PlayerId, TradeStep};
 use godot::classes::control::{LayoutPreset, MouseFilter};
@@ -469,9 +469,15 @@ impl Game {
             (Phase::Open, 0) if s.coop.trade.test_t > 1.0 => {
                 s.coop.trade.test_t = 0.0;
                 s.coop.trade.test_step = 1;
-                let first = self.character.bag.iter().map(|(i, _)| i).next();
-                s.coop.trade.slots = first.into_iter().collect();
-                s.coop.trade.coins = 25.min(self.character.coins);
+                // The last bag item (a fresh character's first slot holds its tonics), and
+                // coins (granted by the test if it has none).
+                let last = self.character.bag.iter().map(|(i, _)| i).last();
+                s.coop.trade.slots = last.into_iter().collect();
+                if self.character.coins < 25 {
+                    self.character.coins += 100;
+                    godot_print!("[trade] test: +100 coins");
+                }
+                s.coop.trade.coins = 25;
                 self.trade_push_offer(s);
             }
             (Phase::Open, 1) if s.coop.trade.test_t > 2.0 && t.their_rev > 0 => {

@@ -549,7 +549,8 @@ impl Game {
         s.coop.wev.paid.push(slot);
         let level = crate::logic::balance::balance().zone_level(&s.zone.zone_id);
         let allies = !s.remotes.is_empty() || progress.participants > 1;
-        let reward = we::reward(kind, &progress, &mine, level, kind.duration() as f32);
+        let dur = s.coop.wev.cfg.duration(kind) as f32;
+        let reward = we::reward(kind, &progress, &mine, level, dur);
         godot_print!(
             "[event] finished slot={slot} kind={} why={why} done={} {}/{} participants={} points={:.0} present={:.0}s",
             kind.id(),
