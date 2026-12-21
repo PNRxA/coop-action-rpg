@@ -146,6 +146,11 @@ impl SocialSession {
         self.ui_had_keys = true;
     }
 
+    /// Height the chat line takes at the bottom of the screen (0 when closed).
+    pub fn chat_height(&self) -> f32 {
+        self.chat.as_ref().map_or(0.0, |c| c.get_size().y + 4.0)
+    }
+
     pub fn captures_input(&self) -> bool {
         self.wheel.is_some() || self.chat.is_some()
     }
@@ -644,8 +649,11 @@ impl Game {
         e.set_placeholder("Say something (Enter: send, Esc: cancel)");
         e.set_max_length(crate::logic::social::CHAT_MAX as i32);
         e.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        e.set_position(Vector2::new(4.0, 360.0 - 4.0 - 16.0 - 38.0));
+        // At the bottom edge; the feed moves up above it while it is open (it used to sit
+        // over the last feed lines).
         e.set_size(Vector2::new(260.0, 14.0));
+        let h = e.get_combined_minimum_size().y.max(14.0);
+        e.set_position(Vector2::new(4.0, 360.0 - 4.0 - h));
         s.social.layer.add_child(&e);
         e.call_deferred("grab_focus", &[]);
         s.social.chat = Some(e);

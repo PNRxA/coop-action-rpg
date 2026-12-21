@@ -338,6 +338,15 @@ impl INode for Game {
                 || self.dress.is_some();
             s.rpg.hud.set_visible(!covered);
             s.coop.wev.set_covered(covered);
+            s.rpg.hud.set_feed_lift(s.social.chat_height());
+            // The toast column sits under the event tracker as it is laid out now (its
+            // wrapped lines settle a frame after the text changes).
+            let top = s
+                .coop
+                .wev
+                .tracker_bottom()
+                .map_or(30.0, |b| (b + 2.0).max(30.0));
+            s.skills.toasts.set_top(top);
             let y = if s.rpg.hud.res_shown() { 38.0 } else { 30.0 };
             s.skills.toasts.set_current_y(y);
             s.skills.toasts.set_visible(!covered);

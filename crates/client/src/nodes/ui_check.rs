@@ -47,7 +47,18 @@ struct TextItem {
     screen: usize,
     /// Draw order key: (canvas layer, tree order).
     layer: i32,
+    /// Tree order (later draws on top within a layer).
+    order: usize,
     text: String,
+}
+
+/// A framed panel on screen (it hides what is under it).
+struct PanelItem {
+    node: Gd<Control>,
+    rect: Rect2,
+    screen: usize,
+    layer: i32,
+    order: usize,
 }
 
 struct Screen {
@@ -234,6 +245,8 @@ fn covers_view(c: &Gd<Control>) -> bool {
 
 struct Walker {
     items: Vec<TextItem>,
+    panels: Vec<PanelItem>,
+    order: usize,
     screens: Vec<Screen>,
     issues: Vec<Issue>,
 }
@@ -274,12 +287,20 @@ impl Walker {
             if covers_view(&c) {
                 self.screens[screen].modal = true;
             }
+            self.order += 1;
             self.check_control(&c, &ctx, screen);
             let rect = c.get_global_rect();
             let framed = c.clone().try_cast::<PanelContainer>().is_ok()
                 || c.clone().try_cast::<Panel>().is_ok();
             if framed && rect.size.x * rect.size.y < VIEW.size.x * VIEW.size.y * 0.95 {
                 ctx.panel = Some(rect);
+                self.panels.push(PanelItem {
+                    node: c.clone(),
+                    rect,
+                    screen,
+                    layer: ctx.layer,
+                    order: self.order,
+                });
             }
             if let Ok(sc) = c.clone().try_cast::<ScrollContainer>() {
                 let h = sc.get_horizontal_scroll_mode()
@@ -420,6 +441,7 @@ impl Walker {
             rect: visible,
             screen,
             layer: ctx.layer,
+            order: self.order,
             text,
         });
     }
@@ -449,6 +471,43 @@ impl Walker {
                 }
                 found.push((i, j, r));
             }
+        }
+        // Text under another screen's panel (a HUD piece drawn over another one's words).
+        let mut covered = Vec::new();
+        for (ti, t) in self.items.iter().enumerate() {
+            for (pi, p) in self.panels.iter().enumerate() {
+                if p.screen == t.screen
+                    || self.screens[p.screen].modal
+                    || self.screens[t.screen].modal
+                    || (p.layer, p.order) < (t.layer, t.order)
+                {
+                    continue;
+                }
+                let Some(r) = intersect(t.rect, p.rect) else {
+                    continue;
+                };
+                if r.size.x < 2.0 || r.size.y < 2.0 {
+                    continue;
+                }
+                let pn = p.node.clone().upcast::<Node>();
+                if pn.is_ancestor_of(&t.node.clone().upcast::<Node>()) {
+                    continue;
+                }
+                covered.push((ti, pi));
+            }
+        }
+        for (ti, pi) in covered {
+            let (t, p) = (&self.items[ti], &self.panels[pi]);
+            self.issues.push(Issue {
+                kind: "covered",
+                what: format!(
+                    "{} '{}' under {}",
+                    short_path(&t.node.clone().upcast()),
+                    t.text.chars().take(24).collect::<String>(),
+                    short_path(&p.node.clone().upcast())
+                ),
+                detail: format!("layers {}/{}", t.layer, p.layer),
+            });
         }
         for (i, j, r) in found {
             let (a, b) = (&self.items[i], &self.items[j]);
@@ -486,6 +545,8 @@ impl Walker {
 pub fn check(root: Gd<Node>) -> Vec<Issue> {
     let mut w = Walker {
         items: Vec::new(),
+        panels: Vec::new(),
+        order: 0,
         screens: Vec::new(),
         issues: Vec::new(),
     };

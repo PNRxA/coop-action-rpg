@@ -168,6 +168,20 @@ impl EventSession {
         }
     }
 
+    /// Bottom edge of the tracker on screen (laid out last frame), when it shows.
+    pub fn tracker_bottom(&self) -> Option<f32> {
+        self.tracker
+            .is_visible()
+            .then(|| self.tracker.get_global_rect().end().y)
+    }
+
+    /// Test hook (UI tour): closes the results panel.
+    pub fn close_results(&mut self) {
+        if let Some((mut r, _)) = self.results.take() {
+            r.queue_free();
+        }
+    }
+
     /// The tracker shows an event (announced, soon, running or just done).
     pub fn announced(&self) -> bool {
         self.tracker.is_visible()

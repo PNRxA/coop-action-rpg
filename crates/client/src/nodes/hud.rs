@@ -599,6 +599,14 @@ impl Hud {
         self.prompt_box.add_child(&row);
     }
 
+    /// Raises the feed by `px` (the chat line takes its bottom while open).
+    pub fn set_feed_lift(&mut self, px: f32) {
+        let y = 360.0 - 4.0 - 120.0 - px;
+        if (self.feed.get_position().y - y).abs() > 0.5 {
+            self.feed.set_position(Vector2::new(4.0, y));
+        }
+    }
+
     /// Whether the second meter (kindle) is mounted in the player frame.
     pub fn res_shown(&self) -> bool {
         self.res_shown

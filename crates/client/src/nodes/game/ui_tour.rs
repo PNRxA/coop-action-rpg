@@ -82,6 +82,7 @@ fn close_all(g: &mut Game) {
             g.quests_close_dialogue(s);
         }
         s.social.close_wheel_now();
+        s.coop.wev.close_results();
         s.social.close_chat_now();
     });
 }
