@@ -982,6 +982,302 @@
           1,
           15
         ]
+      },
+      {
+        "id": "skill_thornblade",
+        "name": "Thornblade",
+        "atlas": [
+          2,
+          15
+        ]
+      },
+      {
+        "id": "skill_longedge",
+        "name": "Longedge",
+        "atlas": [
+          3,
+          15
+        ]
+      },
+      {
+        "id": "skill_stonebreak",
+        "name": "Stonebreak",
+        "atlas": [
+          4,
+          15
+        ]
+      },
+      {
+        "id": "skill_reedlance",
+        "name": "Reedlance",
+        "atlas": [
+          5,
+          15
+        ]
+      },
+      {
+        "id": "skill_fangwork",
+        "name": "Fangwork",
+        "atlas": [
+          6,
+          15
+        ]
+      },
+      {
+        "id": "skill_hewing",
+        "name": "Hewing",
+        "atlas": [
+          7,
+          15
+        ]
+      },
+      {
+        "id": "skill_rootstaff",
+        "name": "Rootstaff",
+        "atlas": [
+          0,
+          16
+        ]
+      },
+      {
+        "id": "skill_reaping",
+        "name": "Reaping",
+        "atlas": [
+          1,
+          16
+        ]
+      },
+      {
+        "id": "skill_stride",
+        "name": "Stride",
+        "atlas": [
+          2,
+          16
+        ]
+      },
+      {
+        "id": "skill_vaulting",
+        "name": "Vaulting",
+        "atlas": [
+          3,
+          16
+        ]
+      },
+      {
+        "id": "skill_barkhide",
+        "name": "Barkhide",
+        "atlas": [
+          4,
+          16
+        ]
+      },
+      {
+        "id": "skill_emberlore",
+        "name": "Emberlore",
+        "atlas": [
+          5,
+          16
+        ]
+      },
+      {
+        "id": "skill_tending",
+        "name": "Tending",
+        "atlas": [
+          6,
+          16
+        ]
+      },
+      {
+        "id": "skill_anvilwork",
+        "name": "Anvilwork",
+        "atlas": [
+          7,
+          16
+        ]
+      },
+      {
+        "id": "skill_gleaning",
+        "name": "Gleaning",
+        "atlas": [
+          0,
+          17
+        ]
+      },
+      {
+        "id": "skill_haggling",
+        "name": "Haggling",
+        "atlas": [
+          1,
+          17
+        ]
+      },
+      {
+        "id": "skill_wayfaring",
+        "name": "Wayfaring",
+        "atlas": [
+          2,
+          17
+        ]
+      },
+      {
+        "id": "skill_kinship",
+        "name": "Kinship",
+        "atlas": [
+          3,
+          17
+        ]
+      },
+      {
+        "id": "node_attack",
+        "name": "Node: attack",
+        "atlas": [
+          4,
+          17
+        ]
+      },
+      {
+        "id": "node_hp",
+        "name": "Node: health",
+        "atlas": [
+          5,
+          17
+        ]
+      },
+      {
+        "id": "node_defence",
+        "name": "Node: defence",
+        "atlas": [
+          6,
+          17
+        ]
+      },
+      {
+        "id": "node_speed",
+        "name": "Node: speed",
+        "atlas": [
+          7,
+          17
+        ]
+      },
+      {
+        "id": "node_crit",
+        "name": "Node: critical",
+        "atlas": [
+          0,
+          18
+        ]
+      },
+      {
+        "id": "node_dash",
+        "name": "Node: dash",
+        "atlas": [
+          1,
+          18
+        ]
+      },
+      {
+        "id": "node_combo",
+        "name": "Node: combo",
+        "atlas": [
+          2,
+          18
+        ]
+      },
+      {
+        "id": "node_reach",
+        "name": "Node: reach",
+        "atlas": [
+          3,
+          18
+        ]
+      },
+      {
+        "id": "node_special",
+        "name": "Node: special",
+        "atlas": [
+          4,
+          18
+        ]
+      },
+      {
+        "id": "node_kindle",
+        "name": "Node: kindle",
+        "atlas": [
+          5,
+          18
+        ]
+      },
+      {
+        "id": "node_heal",
+        "name": "Node: healing",
+        "atlas": [
+          6,
+          18
+        ]
+      },
+      {
+        "id": "node_revive",
+        "name": "Node: revive",
+        "atlas": [
+          7,
+          18
+        ]
+      },
+      {
+        "id": "node_coin",
+        "name": "Node: coins",
+        "atlas": [
+          0,
+          19
+        ]
+      },
+      {
+        "id": "node_find",
+        "name": "Node: finds",
+        "atlas": [
+          1,
+          19
+        ]
+      },
+      {
+        "id": "node_forge",
+        "name": "Node: forge",
+        "atlas": [
+          2,
+          19
+        ]
+      },
+      {
+        "id": "node_map",
+        "name": "Node: map",
+        "atlas": [
+          3,
+          19
+        ]
+      },
+      {
+        "id": "node_aura",
+        "name": "Node: aura",
+        "atlas": [
+          4,
+          19
+        ]
+      },
+      {
+        "id": "node_air",
+        "name": "Node: air",
+        "atlas": [
+          5,
+          19
+        ]
+      },
+      {
+        "id": "node_xp",
+        "name": "Node: learning",
+        "atlas": [
+          6,
+          19
+        ]
       }
     ]
   },

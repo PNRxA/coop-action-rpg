@@ -119,6 +119,16 @@ _need += [s["icon"] for s in json.load(open(os.path.join(_data, "statuses.json")
 for k in _need:
     if k not in icon_ids:
         errs.append(f"no icon for kit key {k}")
+# skills: one icon per skill, one per node category (godot/data/skills.json, logic/skills/effects.rs)
+_sk = json.load(open(os.path.join(_data, "skills.json")))
+for sk in _sk["skills"]:
+    if "skill_" + sk["id"] not in icon_ids:
+        errs.append(f"no icon for skill {sk['id']}")
+_cats = ["attack", "hp", "defence", "speed", "crit", "dash", "combo", "reach", "special", "kindle",
+         "heal", "revive", "coin", "find", "forge", "map", "aura", "air", "xp"]
+for c in _cats:
+    if "node_" + c not in icon_ids:
+        errs.append(f"no icon for skill node category {c}")
 info.append(f"icons: {len(ui['icons']['items'])}")
 
 # --- enemies -----------------------------------------------------------------
