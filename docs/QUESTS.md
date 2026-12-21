@@ -63,8 +63,9 @@ the Colossus' light (trusted or refused: Wick's line), blaming or forgiving Mott
   skips the typewriter), Up / Down pick a choice, Dash / Esc / B leaves. The box sits in the
   upper middle so the speakers stay in view. The world never pauses for a dialogue (in co-op
   or solo); others see a small "..." bubble over you.
-- Markers over NPCs: gold `!` a quest to offer, gold `?` a turn-in, grey `?` someone a quest
-  needs you to talk to later.
+- Markers over NPCs (shape, not only colour, tells them apart): gold `!` a quest to offer, a
+  `?` in a round gold badge a turn-in, a grey hourglass someone a quest needs you to talk to
+  later.
 - HUD tracker (top left, under the status row): the tracked quest, its step and objectives with
   progress; `{action}` tokens in objective text show the bound key (`[Space]`), so the tutorial
   prompts follow rebinding and the device.
