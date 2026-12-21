@@ -43,7 +43,7 @@
     "gear_slots": 8,
     "rarity_bonus_per_mille": 220,
     "level_offsets": [-1, 0, 0, 0, 1, 1, 2, 3],
-    "staples": [901, 902, 903, 953, 954, 955, 952],
+    "staples": [901, 902, 903, 953, 954, 955, 952, 112, 113, 114, 115, 116, 117, 118],
     "markup_pct": 125
   },
   "upgrade": {

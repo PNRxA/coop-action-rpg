@@ -117,6 +117,41 @@ const fn weapon(
     }
 }
 
+/// A training weapon: level 1, weak, sold by the merchant, so every weapon class (and so every
+/// weapon skill) can be trained from the start. Same look as the class's real weapon (`v`);
+/// ids `STARTER_WEAPONS` (110 + v); never rolled as loot or rotating stock.
+const fn starter_weapon(
+    v: u16,
+    name: &'static str,
+    class: WeaponClass,
+    base: &'static [(Stat, i32)],
+) -> ItemDef {
+    ItemDef {
+        id: 110 + v,
+        name,
+        kind: ItemKind::Equip {
+            slot: EquipSlot::Weapon,
+            class: Some(class),
+        },
+        level_req: 1,
+        base,
+        visual: Some((Slot::Weapon, v)),
+        max_stack: 1,
+        blurb: "A training weapon: light, blunted, cheap. Learn the moves, then find a real one.",
+    }
+}
+
+/// Ids of the training weapons (one per class except the short blade, whose real weapon is
+/// already level 1).
+pub const STARTER_WEAPONS: std::ops::RangeInclusive<DefId> = 112..=118;
+
+impl ItemDef {
+    /// Training weapons are only bought (never loot / rotating stock).
+    pub fn is_starter(&self) -> bool {
+        STARTER_WEAPONS.contains(&self.id)
+    }
+}
+
 const fn gear(
     slot: EquipSlot,
     v: u16,
@@ -434,6 +469,14 @@ pub const ITEM_DB: &[ItemDef] = &[
         MoveUnlock::DoubleJump,
         "A plume that rides its own wind: jump again in mid-air.",
     ),
+    // Training weapons (110 + n): every class from level 1 (appended; see `starter_weapon`).
+    starter_weapon(2, "Training Longblade", LongBlade, &[(ATK, 2)]),
+    starter_weapon(3, "Training Maul", Hammer, &[(ATK, 3)]),
+    starter_weapon(4, "Training Pike", Spear, &[(ATK, 2)]),
+    starter_weapon(5, "Training Dagger", Dagger, &[(ATK, 1), (CRIT, 3)]),
+    starter_weapon(6, "Training Hatchet", Axe, &[(ATK, 2)]),
+    starter_weapon(7, "Training Staff", Staff, &[(ATK, 2), (HP, 2)]),
+    starter_weapon(8, "Training Scythe", Scythe, &[(ATK, 2)]),
 ];
 
 pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
@@ -921,7 +964,9 @@ mod tests {
         assert_eq!(ids.len(), ITEM_DB.len());
         for d in ITEM_DB {
             if let Some((slot, v)) = d.visual {
-                assert_eq!(d.id % 100, v, "{}", d.name);
+                // Training weapons are 110 + v (a second item per weapon look).
+                let base = if d.is_starter() { d.id - 10 } else { d.id };
+                assert_eq!(base % 100, v, "{}", d.name);
                 assert!(v >= 1 && v <= part_variants(slot), "{}", d.name);
             }
         }

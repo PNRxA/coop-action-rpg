@@ -64,7 +64,9 @@ pub fn roll_rarity(rng: &mut Rng, bonus: u32) -> Rarity {
 pub fn roll_equipment(rng: &mut Rng, level: u16, min_rarity: Rarity, bonus: u32) -> Item {
     let pool: Vec<_> = ITEM_DB
         .iter()
-        .filter(|d| matches!(d.kind, ItemKind::Equip { .. }) && d.level_req <= level + 1)
+        .filter(|d| {
+            matches!(d.kind, ItemKind::Equip { .. }) && d.level_req <= level + 1 && !d.is_starter()
+        })
         .collect();
     let def = pool[rng.below(pool.len() as u32) as usize];
     let rarity = roll_rarity(rng, bonus).max(min_rarity);

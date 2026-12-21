@@ -110,12 +110,14 @@ pub fn stock_rolls_n(world: &str, day: u32, extra: usize) -> Vec<StockRoll> {
 pub fn materialise(roll: &StockRoll, level: u16) -> Item {
     let mut pool: Vec<&ItemDef> = ITEM_DB
         .iter()
-        .filter(|d| d.equip_slot() == Some(roll.slot) && d.level_req <= level + 1)
+        .filter(|d| {
+            d.equip_slot() == Some(roll.slot) && d.level_req <= level + 1 && !d.is_starter()
+        })
         .collect();
     if pool.is_empty() {
         pool = ITEM_DB
             .iter()
-            .filter(|d| d.equip_slot() == Some(roll.slot))
+            .filter(|d| d.equip_slot() == Some(roll.slot) && !d.is_starter())
             .collect();
     }
     pool.sort_by_key(|d| (d.level_req, d.id));
@@ -315,6 +317,32 @@ pub fn buy_look(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn every_weapon_class_can_be_trained_from_level_1() {
+        // Weapons need Combat level, not their own skill: a level-1 character must be able to
+        // get a weapon of every class (the merchant's staples or the starting short blade).
+        use crate::logic::items::ItemKind;
+        use crate::logic::stats::WeaponClass;
+        let mut have: Vec<WeaponClass> = vec![WeaponClass::ShortBlade];
+        for (it, _price) in staples(1) {
+            let d = it.def().unwrap();
+            if let ItemKind::Equip { class: Some(c), .. } = d.kind {
+                assert_eq!(d.level_req, 1, "{} in stock at level 1", d.name);
+                have.push(c);
+            }
+        }
+        for c in WeaponClass::ALL {
+            assert!(have.contains(&c), "no level-1 {c:?} to buy");
+        }
+        // Training weapons never show up as loot or rotating stock.
+        let mut rng = crate::logic::loot::Rng::new(3);
+        for _ in 0..2000 {
+            let it = crate::logic::loot::roll_equipment(&mut rng, 1, Rarity::Common, 0);
+            assert!(!it.def().unwrap().is_starter());
+        }
+    }
+
     use super::*;
     use crate::logic::items::{CRAWLER_SHELL, RED_TONIC};
 
