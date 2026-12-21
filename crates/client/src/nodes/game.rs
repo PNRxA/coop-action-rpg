@@ -13,6 +13,9 @@ mod kit_menu;
 mod settings;
 
 mod characters;
+mod cosmetics_play;
+mod cosmetics_test;
+mod dressing;
 mod econ;
 mod econ_selftest;
 mod frontend;
@@ -51,9 +54,9 @@ use godot::prelude::*;
 
 use super::appearance_rig::{AppearanceRig, variant_count};
 use super::enemy::EnemyNode;
+use super::now_secs;
 use super::player::PlayerAvatar;
 use super::remote_player::RemotePlayer;
-use super::{now_secs, ui};
 use crate::logic::character::Character;
 use crate::logic::items::equip_slot_name;
 use crate::logic::level::Level;
@@ -168,6 +171,10 @@ pub struct Game {
     reconnect: Option<(String, String)>,
     /// Soak test driver (`--monkey`, see `game/monkey.rs`).
     monkey: Option<monkey::MonkeyRun>,
+    /// The dressing room (see `game/dressing.rs`).
+    dress: Option<dressing::Dressing>,
+    /// Group photo, cosmetic unlocks in play (see `game/cosmetics_play.rs`).
+    cos: cosmetics_play::CosPlay,
 }
 
 #[godot_api]
@@ -184,6 +191,8 @@ impl INode for Game {
             .map(|s| s.to_string())
             .collect();
         self.opts = LaunchOptions::parse(&args);
+        super::appearance_rig::set_layered(self.opts.layered_rig);
+        install_cosmetics_data();
         let user_dir = ProjectSettings::singleton()
             .globalize_path("user://")
             .to_string();
@@ -271,6 +280,7 @@ impl INode for Game {
         self.frontend_test_tick(delta as f32);
         self.settings_poll();
         self.frontend_tick(delta as f32);
+        self.dressing_tick(delta as f32);
         self.menu_hotkeys();
         // Professions: the focus hit over a station screen (runs while paused).
         self.prof_frame(delta as f32);
@@ -319,6 +329,7 @@ impl INode for Game {
         super::zone_view::release();
         super::sheet_sprite::release();
         super::lighting::release();
+        super::appearance_rig::release();
     }
 }
 
@@ -379,6 +390,24 @@ fn install_kit_data() {
             );
         }
         Err(e) => godot_warn!("kit data: {e}; using the built-in copies"),
+    }
+}
+
+/// Loads `res://data/cosmetics.json` into the cosmetics catalogue (the build's copy if
+/// missing/bad).
+fn install_cosmetics_data() {
+    use crate::logic::cosmetic_catalog::{COSMETICS_PATH, install};
+    if !godot::classes::FileAccess::file_exists(COSMETICS_PATH) {
+        godot_warn!("{COSMETICS_PATH} missing; using the built-in copy");
+        return;
+    }
+    let text = godot::classes::FileAccess::get_file_as_string(COSMETICS_PATH).to_string();
+    match install(&text) {
+        Ok(()) => godot_print!(
+            "[cosmetics] catalogue: {} items",
+            crate::logic::cosmetic_catalog::catalog().items.len()
+        ),
+        Err(e) => godot_warn!("{COSMETICS_PATH}: {e}; using the built-in copy"),
     }
 }
 
@@ -605,94 +634,11 @@ impl Game {
         self.show_title();
     }
 
+    /// The character creator: the dressing room in creator mode (every free piece, plus
+    /// whatever the account has unlocked).
     fn show_creator(&mut self) {
-        let gd = self.to_gd();
-        let (mut root, mut col) = ui::centered_panel();
-        if let Some(t) = super::theme::texture(super::theme::UI_MENU_BACKGROUND) {
-            let mut bg = godot::classes::TextureRect::new_alloc();
-            bg.set_texture(&t);
-            bg.set_modulate(Color::from_rgb(0.45, 0.42, 0.5));
-            root.add_child(&bg);
-            root.move_child(&bg, 0);
-        }
-        let mut title = ui::label("Customise your look", ui::FONT_TITLE);
-        title.set_theme_type_variation("TitleLabel");
-        col.add_child(&title);
-
-        let mut top = ui::hbox();
-        let mut preview_box = Control::new_alloc();
-        preview_box.set_custom_minimum_size(Vector2::new(110.0, 120.0));
-        let mut rig = AppearanceRig::new_alloc();
-        rig.set_position(Vector2::new(55.0, 112.0));
-        rig.set_scale(Vector2::new(2.0, 2.0));
-        preview_box.add_child(&rig);
-        top.add_child(&preview_box);
-
-        let mut controls = godot::classes::VBoxContainer::new_alloc();
-        controls.add_theme_constant_override("separation", 1);
-        let mut skin = ui::hbox();
-        skin.add_child(&ui::label("skin", ui::FONT_SMALL));
-        let prev = ui::button("<");
-        let next = ui::button(">");
-        prev.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.cycle_skin(-1));
-        next.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.cycle_skin(1));
-        skin.add_child(&prev);
-        skin.add_child(&next);
-        controls.add_child(&skin);
-
-        for slot in Slot::DRAW_ORDER {
-            let mut row = ui::hbox();
-            let mut l = ui::label(slot.as_str(), ui::FONT_SMALL);
-            l.set_custom_minimum_size(Vector2::new(50.0, 0.0));
-            row.add_child(&l);
-            let prev = ui::button("<");
-            let next = ui::button(">");
-            prev.signals()
-                .pressed()
-                .connect_other(&gd, move |g: &mut Self| g.cycle_part(slot, -1));
-            next.signals()
-                .pressed()
-                .connect_other(&gd, move |g: &mut Self| g.cycle_part(slot, 1));
-            row.add_child(&prev);
-            row.add_child(&next);
-            if !slot.uses_skin_tone() {
-                let dye = ui::button("dye");
-                dye.signals()
-                    .pressed()
-                    .connect_other(&gd, move |g: &mut Self| g.cycle_dye(slot));
-                row.add_child(&dye);
-            }
-            controls.add_child(&row);
-        }
-        top.add_child(&controls);
-
-        let info = ui::label("", ui::FONT_SMALL);
-        top.add_child(&info);
-        col.add_child(&top);
-
-        let mut buttons = ui::hbox();
-        let done = ui::button("Save & back");
-        done.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.on_creator_done());
-        let strip = ui::button("Unequip all");
-        strip
-            .signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.unequip_all());
-        buttons.add_child(&done);
-        buttons.add_child(&strip);
-        col.add_child(&buttons);
-
-        self.set_ui(root);
-        self.fe.rigs = vec![rig.clone()];
-        self.preview = Some(rig);
-        self.creator_info = Some(info);
-        self.refresh_creator();
+        self.clear_ui();
+        self.open_dressing(true);
     }
 
     fn refresh_creator(&mut self) {
@@ -745,6 +691,7 @@ impl Game {
         let part = (next > 0).then(|| PartRef::new(next as u16, tint));
         self.character.appearance.set(slot, part);
         self.refresh_creator();
+        self.dressing_sync_draft();
     }
 
     fn cycle_dye(&mut self, slot: Slot) {
@@ -758,6 +705,7 @@ impl Game {
         part.tint = DYES[i % DYES.len()];
         self.character.appearance.set(slot, Some(part));
         self.refresh_creator();
+        self.dressing_sync_draft();
     }
 
     fn cycle_skin(&mut self, delta: i32) {
@@ -768,16 +716,14 @@ impl Game {
             .map_or(0, |i| i as i32);
         self.character.appearance.skin = SKIN_TONES[(i + delta).rem_euclid(n) as usize];
         self.refresh_creator();
-    }
-
-    fn unequip_all(&mut self) {
-        for slot in EquipSlot::ALL {
-            let _ = self.character.unequip(slot);
-        }
-        self.refresh_creator();
+        self.dressing_sync_draft();
     }
 
     fn on_creator_done(&mut self) {
+        if let Some(mut d) = self.dress.take() {
+            d.root.queue_free();
+        }
+        self.preview = None;
         self.save_character();
         self.show_character_select();
     }
@@ -1117,7 +1063,9 @@ impl Game {
         let mut r = RemotePlayer::new_alloc();
         r.set_name(&format!("Remote_{}", info.id.0));
         s.world_root.add_child(&r);
-        r.bind_mut().setup(&info.name, &info.appearance);
+        let mut look = info.appearance.clone();
+        look.sanitize();
+        r.bind_mut().setup(&info.name, &look);
         if let Some(st) = info.state {
             r.bind_mut().push_state(now, st);
         }
@@ -1240,8 +1188,14 @@ impl Game {
                     }
                 }
             }
-            ServerMsg::AppearanceChanged { id, appearance } => {
-                godot_print!("[net] appearance changed: {}", s.remote_name(id));
+            ServerMsg::AppearanceChanged { id, mut appearance } => {
+                appearance.sanitize();
+                godot_print!(
+                    "[net] appearance changed: {} code={} companion={}",
+                    s.remote_name(id),
+                    crate::logic::outfit::encode(&appearance),
+                    appearance.style.companion
+                );
                 if let Some(r) = s.remotes.get_mut(&id) {
                     r.bind_mut().set_appearance(&appearance);
                 }
@@ -1313,6 +1267,9 @@ impl Game {
                 ..
             } => self.skills_on_remote_level_up(s, from, skill, level, combat),
             GameEvent::Talking { active } => self.quests_on_remote_talking(s, from, active),
+            GameEvent::GroupPhoto { pos, radius, secs } => {
+                self.photo_on_event(s, from, pos, radius, secs)
+            }
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }
             | GameEvent::CampFeast { .. }) => self.prof_on_event(s, from, ev),

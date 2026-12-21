@@ -64,6 +64,13 @@ pub struct LaunchOptions {
     pub frontend_test: bool,
     /// Co-op social test: emote + chat to another player, inspect them (`game/social.rs`).
     pub social_test: bool,
+    /// Cosmetics test (`game/cosmetics_test.rs`): `coop-a` / `coop-b` (live look change and
+    /// companion seen by the other client, group photo, wishlist), `codes` (outfit codes and
+    /// saved outfits round trip), `migrate` (log an old save's upgraded look), `crowd=N`
+    /// (N dressed puppets around you; draw calls and frame time).
+    pub cosmetics_test: Option<String>,
+    /// Draw characters one sprite per layer (the old renderer), for performance comparisons.
+    pub layered_rig: bool,
     /// Testing: buy skill-tree nodes as soon as they can be afforded (and log their effect).
     pub skill_bot: bool,
     /// Testing: grant skill XP at session start (`id:xp,id:xp`).
@@ -134,6 +141,8 @@ impl LaunchOptions {
                 "--all-elite" => o.all_elite = true,
                 "--frontend-test" => o.frontend_test = true,
                 "--social-test" => o.social_test = true,
+                "--cosmetics-test" => o.cosmetics_test = val.filter(|v| !v.is_empty()),
+                "--layered-rig" => o.layered_rig = true,
                 "--kit-bot" => o.kit_bot = true,
                 "--skill-bot" => o.skill_bot = true,
                 "--prof-bot" => o.prof_bot = true,

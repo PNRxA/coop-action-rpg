@@ -203,10 +203,12 @@ impl Game {
         let (reached, coins) = acct.claim_milestones();
         c.coins = c.coins.saturating_add(coins);
         self.character = c;
-        let names: Vec<String> = reached
+        let mut names: Vec<String> = reached
             .iter()
             .map(|m| format!("{}: {}", m.metric.name(), m.reward.describe()))
             .collect();
+        // Cosmetics earned through skills, bosses, quests, bounties (`game/cosmetics_play.rs`).
+        names.extend(self.cosmetics_claim());
         if !names.is_empty() {
             ui_event("milestone");
             for n in &names {

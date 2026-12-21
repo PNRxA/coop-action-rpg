@@ -58,6 +58,8 @@ impl From<zone::Station> for Screen {
             zone::Station::Forge => Screen::Forge,
             zone::Station::Stash => Screen::Stash,
             zone::Station::Board => Screen::Board,
+            // Not a station screen: the mirror opens the dressing room (`game/travel.rs`).
+            zone::Station::Mirror => Screen::Compendium,
         }
     }
 }
@@ -802,7 +804,7 @@ impl Game {
                         Crafted::Dye(d) => {
                             format!("{} dye", cosmetics::dye(&d).map_or("?", |d| d.name))
                         }
-                        Crafted::Feast(_) => r.name(),
+                        Crafted::Feast(_) | Crafted::Cosmetic(_) => r.name(),
                     };
                     ("forge_craft", format!("Crafted {what}"))
                 })

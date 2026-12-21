@@ -59,6 +59,13 @@ pub struct PlayerAvatar {
     pub status_mask: u16,
     /// Tint while a status is active (chill blue, burn orange...), set by the kit layer.
     pub status_tint: Option<Color>,
+    /// Emote / profession pose shown while standing still (`AnimState::Sit`, `Mine`...);
+    /// cleared as soon as the player does anything else.
+    pub pose: Option<AnimState>,
+    /// Seconds left of a timed pose (infinite for poses that last until the player moves).
+    pub pose_t: f32,
+    /// Cosmetic companion (`Appearance::style`).
+    companion: Option<Gd<super::companion::Companion>>,
 }
 
 #[godot_api]
@@ -96,6 +103,13 @@ impl PlayerAvatar {
         drop(base);
         self.rig = Some(rig);
         self.flash_mat = Some(mat);
+        let mut owner = self.to_gd().upcast::<godot::classes::Node>();
+        super::companion::sync(
+            &mut owner,
+            &mut self.companion,
+            appearance.style.companion,
+            &appearance.style.companion_name,
+        );
     }
 
     pub fn set_appearance(&mut self, appearance: &Appearance) {
@@ -103,11 +117,29 @@ impl PlayerAvatar {
             rig.bind_mut().set_appearance(appearance);
             inherit_material(&rig.clone().upcast());
         }
+        let mut owner = self.to_gd().upcast::<godot::classes::Node>();
+        super::companion::sync(
+            &mut owner,
+            &mut self.companion,
+            appearance.style.companion,
+            &appearance.style.companion_name,
+        );
     }
 
     /// White hit flash for `secs`.
     pub fn flash(&mut self, secs: f32) {
         self.flash_t = self.flash_t.max(secs);
+    }
+
+    /// Strikes a pose (emotes, professions) until the player moves or `secs` pass.
+    pub fn set_pose(&mut self, pose: Option<AnimState>, secs: Option<f32>) {
+        self.pose = pose;
+        self.pose_t = secs.unwrap_or(f32::INFINITY);
+    }
+
+    /// The companion's light (glowing species), for the lighting pass.
+    pub fn companion_light(&self) -> Option<(V2, Color)> {
+        self.companion.as_ref().and_then(|c| c.bind().light())
     }
 
     pub fn velocity(&self) -> V2 {
@@ -326,11 +358,26 @@ impl PlayerAvatar {
         }
 
         // Visuals.
-        let anim = if self.downed {
+        let mut anim = if self.downed {
             AnimState::Downed
         } else {
             self.controller.anim(self.contacts, vel_after)
         };
+        if self.pose.is_some() {
+            self.pose_t -= dt;
+            if self.pose_t <= 0.0 {
+                self.pose = None;
+            }
+        }
+        match (anim, self.pose) {
+            (AnimState::Idle, Some(p)) => anim = p,
+            (_, Some(_)) => self.pose = None,
+            _ => {}
+        }
+        let (feet_now, face_now) = (self.feet(), self.controller.facing);
+        if let Some(c) = &mut self.companion {
+            c.bind_mut().update(feet_now, face_now, dt);
+        }
         out.anim = anim;
         out.wall_sliding = anim == AnimState::WallSlide;
         let facing = self.controller.facing;
@@ -391,6 +438,8 @@ impl PlayerAvatar {
                 AnimState::Downed
             } else if self.controller.dead {
                 AnimState::Dead
+            } else if anim == AnimState::Idle {
+                self.pose.unwrap_or(anim)
             } else {
                 anim
             },

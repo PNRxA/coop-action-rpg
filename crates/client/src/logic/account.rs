@@ -146,6 +146,16 @@ pub struct Account {
     pub compendium: Compendium,
     /// Claimed milestone ids.
     pub milestones: BTreeSet<String>,
+    /// Cosmetic unlocks (keys from `cosmetic_catalog::key_item` / `key_extra`, e.g.
+    /// `item/top_21`, `pattern/checks`, `companion/spark`). Added within account version 1
+    /// (older files load with none).
+    pub cosmetics: BTreeSet<String>,
+    /// Saved outfits (codes), `outfit::OUTFIT_SLOTS` slots; `None` = empty slot.
+    pub outfits: Vec<Option<super::outfit::SavedOutfit>>,
+    /// Looks saved from other players (inspect panel) or pasted codes.
+    pub wishlist: Vec<super::outfit::SavedOutfit>,
+    /// Favourite catalogue items (ids) shown first in the dressing room.
+    pub favourites: BTreeSet<String>,
 }
 
 impl Default for Account {
@@ -158,6 +168,10 @@ impl Default for Account {
             titles: BTreeSet::new(),
             compendium: Compendium::default(),
             milestones: BTreeSet::new(),
+            cosmetics: BTreeSet::new(),
+            outfits: Vec::new(),
+            wishlist: Vec::new(),
+            favourites: BTreeSet::new(),
         };
         a.sanitize();
         a
@@ -199,6 +213,12 @@ impl Account {
         });
         self.titles
             .retain(|t| super::compendium::title_name(t).is_some());
+        self.cosmetics
+            .retain(|k| super::cosmetic_catalog::key_is_valid(k));
+        self.outfits.resize(super::outfit::OUTFIT_SLOTS, None);
+        self.wishlist.truncate(40);
+        let cat = super::cosmetic_catalog::catalog();
+        self.favourites.retain(|id| cat.item_by_id(id).is_some());
     }
 
     /// Shares account unlocks with a character and records what it owns in the compendium.
@@ -207,10 +227,17 @@ impl Account {
         for l in &self.looks {
             c.owned_looks.insert(*l);
         }
-        for &(s, v) in &c.owned_looks {
-            if super::character::GEAR_LOOK_SLOTS.contains(&s) {
-                self.compendium.see_look(s, v);
+        // Cosmetic unlocks: every character of the account may wear them.
+        let cat = super::cosmetic_catalog::catalog();
+        for k in &self.cosmetics {
+            if let Some(it) = k.strip_prefix("item/").and_then(|id| cat.item_by_id(id))
+                && let Some(slot) = it.slot
+            {
+                c.owned_looks.insert((slot, it.variant));
             }
+        }
+        for &(s, v) in &c.owned_looks {
+            self.compendium.see_look(s, v);
         }
         let items: Vec<u16> = c
             .bag

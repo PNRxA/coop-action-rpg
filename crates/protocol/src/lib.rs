@@ -11,7 +11,9 @@ pub mod codec;
 pub mod items;
 pub mod messages;
 
-pub use appearance::{Appearance, PartRef, Rgba8, Slot};
+pub use appearance::{
+    APPEARANCE_FORMAT, Appearance, MAX_COMPANION_NAME, PartRef, Rgba8, Slot, Style,
+};
 pub use codec::{CodecError, decode, encode};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
@@ -27,8 +29,9 @@ pub use messages::{
 /// `SkillLevelUp`). v9: professions (`Gathering`, `Gathered`, `CampFeast`). v10: quests
 /// (`GameEvent::Talking`). v11: `EntityState::{status_secs, status_power}` (enemy status
 /// durations survive an authority hand-over), `Welcome::server_time` (shared day for shop /
-/// bounties).
-pub const PROTOCOL_VERSION: u16 = 11;
+/// bounties). v12: cosmetics: `Slot::{Brows, Mouth, FaceAcc, Hip}`, `PartRef::{dye2, dye3,
+/// pattern}`, `Appearance::{v, style}`, the cosmetic `AnimState` rows, `GameEvent::GroupPhoto`.
+pub const PROTOCOL_VERSION: u16 = 12;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

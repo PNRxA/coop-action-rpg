@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://dagnb5kneoe6o"
+path="res://.godot/imported/body_02.png-10b6d47d3b0a999d81f2de14f7424d6e.image"
+
+[deps]
+
+source_file="res://assets/characters/body/body_02.png"
+dest_files=["res://.godot/imported/body_02.png-10b6d47d3b0a999d81f2de14f7424d6e.image"]
+
+[params]
+

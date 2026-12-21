@@ -12,6 +12,7 @@ sys.path.insert(0, HERE)
 ROOT = os.path.join(HERE, "..", "..", "godot", "assets")
 import rig  # noqa: E402
 import parts as P  # noqa: E402
+import parts_extra as PX  # noqa: E402
 from raster import erode  # noqa: E402
 
 errs = []
@@ -66,42 +67,68 @@ anim = jload("characters/anim.json")
 assert anim["layer_order"] == P.LAYERS
 cused = used_from(anim["animations"])
 parts = jload("characters/parts.json")
+import characters as CH  # noqa: E402
+SHEET_H = len(rig.ANIMS) * 48
+if anim.get("rows") != len(rig.ANIMS):
+    errs.append(f"anim.json rows {anim.get('rows')} != {len(rig.ANIMS)}")
 for layer in P.LAYERS:
     vs = parts["layers"][layer]["variants"]
     if len(vs) != len(P.VARIANTS[layer]):
         errs.append(f"parts.json {layer}: {len(vs)} entries vs {len(P.VARIANTS[layer])} variants")
     for i, v in enumerate(vs):
-        p = f"characters/{layer}/{layer}_{i + 1:02d}.png"
+        stem = f"characters/{layer}/{layer}_{CH.file_number(layer, i):02d}"
+        p = stem + ".png"
         a = load(p)
-        if a.shape[:2] != (528, 288):
+        if a.shape[:2] != (SHEET_H, 288):
             errs.append(f"{p}: size {a.shape[1]}x{a.shape[0]}")
-        check_cells(p, (48, 48), cused)
+        # every animation row has art (faces may be hidden face-down; hidden weapons / beards
+        # may be empty in a few frames)
+        check_cells(p, (48, 48), cused, allow_empty=layer in ("face", "mouth", "brows", "weapon", "face_acc"))
+        for row, (name, n, _, _) in enumerate(rig.ANIMS):
+            if layer in ("face", "mouth", "brows"):
+                break   # a pixel or two: an arm in front of the face may hide them
+            if not a[row * 48:(row + 1) * 48, :, 3].any():
+                errs.append(f"{p}: animation row {name} is empty")
+        imp = os.path.join(ROOT, p + ".import")
+        if not os.path.exists(imp) or 'importer="image"' not in open(imp).read():
+            errs.append(f"{p}: not imported as an Image (see characters.write_image_import)")
+        mp = os.path.join(ROOT, stem + "_dye.png")
+        if os.path.exists(mp):
+            m = load(stem + "_dye.png")
+            if m.shape != a.shape:
+                errs.append(f"{stem}_dye.png: size differs from the sheet")
+            elif np.any((m.any(axis=-1)) & (a[..., 3] == 0)):
+                errs.append(f"{stem}_dye.png: mask outside the sheet's pixels")
+            elif np.any((m[..., 3] > 0) & (m[..., 3] < 128)):
+                errs.append(f"{stem}_dye.png: bad pattern codes")
+            if not os.path.exists(mp + ".import") or 'importer="image"' not in open(mp + ".import").read():
+                errs.append(f"{stem}_dye.png: not imported as an Image")
         if layer == "body":
             ys = np.where(a[0:48, 0:48, 3] > 0)[0]
             if ys.max() != 46:
                 errs.append(f"body idle lowest row {ys.max()} != 46")
-        if layer in ("headgear", "top", "bottom", "cape", "weapon"):
+        if layer in ("headgear", "top", "bottom", "cape", "weapon") and i < len(PX.RARITY.get(layer, [])):
             for k in ("rarity", "slot", "icon"):
                 if k not in v:
                     errs.append(f"parts.json {v['id']}: missing {k}")
-        if layer == "weapon" and ("weapon_class" not in v or "reach_px" not in v):
+        if layer == "weapon" and i < 8 and ("weapon_class" not in v or "reach_px" not in v):
             errs.append(f"parts.json {v['id']}: missing weapon_class/reach_px")
 info.append(f"character variants: " + ", ".join(f"{l}={len(P.VARIANTS[l])}" for l in P.LAYERS))
 # registration: body torso never shows through any top
+_torso = [(row, col, erode(erode(P.body_slot_map(sk).slot == 3))) for row, col, name, fi, sk in rig.all_frames()]
 for ti in range(len(P.VARIANTS["top"])):
     leaks = 0
-    for row, col, name, fi, sk in rig.all_frames():
-        bcv = P.body_slot_map(sk)
-        top = P.render_part("top", ti, sk, bcv)
-        torso = (bcv.slot == 3)
-        leaks += int((torso & (top.rgba[..., 3] == 0) & erode(erode(torso))).sum())
+    ts = load(f"characters/top/top_{ti + 1:02d}.png")
+    for row, col, inner in _torso:
+        cell = ts[row * 48:(row + 1) * 48, col * 48:(col + 1) * 48, 3]
+        leaks += int((inner & (cell == 0)).sum())
     if leaks:
         errs.append(f"top_{ti + 1:02d}: {leaks} uncovered interior torso px over all frames")
 # icons cover every equippable variant
 ui = jload("ui/ui.json")
 icon_ids = {i["id"] for i in ui["icons"]["items"]}
 for layer in ("headgear", "top", "bottom", "cape", "weapon"):
-    for v in parts["layers"][layer]["variants"]:
+    for v in parts["layers"][layer]["variants"][:len(PX.RARITY[layer])]:
         if v["id"] not in icon_ids:
             errs.append(f"no icon for {v['id']}")
 ic = load("ui/icons.png")

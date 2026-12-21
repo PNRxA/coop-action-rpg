@@ -10,13 +10,18 @@
   "anchor_note": "feet bottom-centre; lowest opaque pixel row of standing frames is y=46",
   "facing": "right",
   "columns": 6,
+  "rows": 22,
   "layer_order": [
     "cape",
     "hair_back",
     "body",
     "bottom",
     "top",
+    "hip",
     "face",
+    "mouth",
+    "brows",
+    "face_acc",
     "hair",
     "headgear",
     "weapon"
@@ -86,6 +91,72 @@
       "row": 10,
       "frames": 1,
       "fps": 1,
+      "loop": true
+    },
+    "idle_b": {
+      "row": 11,
+      "frames": 4,
+      "fps": 5,
+      "loop": true
+    },
+    "idle_c": {
+      "row": 12,
+      "frames": 4,
+      "fps": 5,
+      "loop": true
+    },
+    "sit": {
+      "row": 13,
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "lean": {
+      "row": 14,
+      "frames": 4,
+      "fps": 3,
+      "loop": true
+    },
+    "cheer": {
+      "row": 15,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "wave": {
+      "row": 16,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "dance": {
+      "row": 17,
+      "frames": 6,
+      "fps": 10,
+      "loop": true
+    },
+    "mine": {
+      "row": 18,
+      "frames": 4,
+      "fps": 8,
+      "loop": true
+    },
+    "forage": {
+      "row": 19,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "fish": {
+      "row": 20,
+      "frames": 4,
+      "fps": 4,
+      "loop": true
+    },
+    "craft": {
+      "row": 21,
+      "frames": 4,
+      "fps": 8,
       "loop": true
     }
   }

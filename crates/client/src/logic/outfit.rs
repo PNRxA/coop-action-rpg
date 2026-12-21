@@ -1,0 +1,280 @@
+//! Outfit codes: a whole look (every slot, its dyes and pattern, skin, stance, companion, badge,
+//! title style) packed into a short text code friends can paste (`LB1-...`), and saved outfit
+//! slots.
+//!
+//! Bit-packed (6-bit variants and dye indices into the dye catalogue, 3-bit patterns), then
+//! written in a 64-letter URL-safe alphabet with a checksum, so a typo is caught instead of
+//! dressing you in something else. Colours that are not catalogue dyes snap to the nearest dye.
+
+use coop_protocol::{Appearance, PartRef, Rgba8, Slot, Style};
+
+use super::cosmetics::DYE_CATALOG;
+use super::paperdoll::SKIN_TONES;
+
+pub const CODE_PREFIX: &str = "LB1-";
+/// Saved outfit slots on the account.
+pub const OUTFIT_SLOTS: usize = 10;
+const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub struct SavedOutfit {
+    pub name: String,
+    pub code: String,
+}
+
+struct Bits {
+    out: Vec<u8>,
+    acc: u32,
+    n: u32,
+}
+
+impl Bits {
+    fn new() -> Self {
+        Self {
+            out: Vec::new(),
+            acc: 0,
+            n: 0,
+        }
+    }
+    fn put(&mut self, v: u32, bits: u32) {
+        for i in (0..bits).rev() {
+            self.acc = (self.acc << 1) | ((v >> i) & 1);
+            self.n += 1;
+            if self.n == 6 {
+                self.out.push(self.acc as u8);
+                self.acc = 0;
+                self.n = 0;
+            }
+        }
+    }
+    fn finish(mut self) -> Vec<u8> {
+        if self.n > 0 {
+            self.out.push((self.acc << (6 - self.n)) as u8);
+        }
+        self.out
+    }
+}
+
+struct Reader<'a> {
+    six: &'a [u8],
+    pos: usize,
+}
+
+impl Reader<'_> {
+    fn get(&mut self, bits: u32) -> Option<u32> {
+        let mut v = 0;
+        for _ in 0..bits {
+            let byte = *self.six.get(self.pos / 6)?;
+            let bit = (byte >> (5 - (self.pos % 6))) & 1;
+            v = (v << 1) | u32::from(bit);
+            self.pos += 1;
+        }
+        Some(v)
+    }
+}
+
+fn dist(a: Rgba8, b: Rgba8) -> i32 {
+    let d = |x: u8, y: u8| (i32::from(x) - i32::from(y)).pow(2);
+    d(a.r, b.r) + d(a.g, b.g) + d(a.b, b.b)
+}
+
+/// Index of the nearest catalogue dye.
+pub fn dye_index(c: Rgba8) -> u32 {
+    DYE_CATALOG
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, d)| dist(d.rgb, c))
+        .map_or(0, |(i, _)| i as u32)
+}
+
+fn skin_index(c: Rgba8) -> u32 {
+    SKIN_TONES
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, s)| dist(**s, c))
+        .map_or(0, |(i, _)| i as u32)
+}
+
+fn checksum(six: &[u8]) -> u32 {
+    six.iter()
+        .enumerate()
+        .fold(7u32, |a, (i, b)| (a * 31 + u32::from(*b) + i as u32) % 4096)
+}
+
+/// The code for `look` (the parts as shown, not the gear behind them).
+pub fn encode(look: &Appearance) -> String {
+    let mut b = Bits::new();
+    b.put(skin_index(look.skin), 5);
+    let mut mask = 0u32;
+    for (i, s) in Slot::DRAW_ORDER.iter().enumerate() {
+        if look.get(*s).is_some() {
+            mask |= 1 << i;
+        }
+    }
+    b.put(mask, Slot::DRAW_ORDER.len() as u32);
+    for s in Slot::DRAW_ORDER {
+        let Some(p) = look.get(s) else { continue };
+        b.put(u32::from(p.id.min(63)), 6);
+        b.put(dye_index(p.tint), 6);
+        b.put(u32::from(p.pattern.min(7)), 3);
+        for d in [p.dye2, p.dye3] {
+            match d {
+                Some(c) => {
+                    b.put(1, 1);
+                    b.put(dye_index(c), 6);
+                }
+                None => b.put(0, 1),
+            }
+        }
+    }
+    let st = &look.style;
+    b.put(u32::from(st.stance.min(7)), 3);
+    b.put(u32::from(st.companion.min(31)), 5);
+    b.put(u32::from(st.badge.min(31)), 5);
+    b.put(u32::from(st.plate.min(15)), 4);
+    let six = b.finish();
+    let sum = checksum(&six);
+    let mut s = String::from(CODE_PREFIX);
+    for v in six
+        .iter()
+        .copied()
+        .chain([(sum >> 6) as u8, (sum & 63) as u8])
+    {
+        s.push(ALPHABET[usize::from(v)] as char);
+    }
+    s
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum CodeError {
+    #[error("not an outfit code")]
+    Format,
+    #[error("the code has a typo")]
+    Checksum,
+}
+
+/// Decodes a code into a look (parts sanitised; the companion name is not part of a code).
+pub fn decode(code: &str) -> Result<Appearance, CodeError> {
+    let body = code
+        .trim()
+        .strip_prefix(CODE_PREFIX)
+        .ok_or(CodeError::Format)?;
+    let six: Vec<u8> = body
+        .bytes()
+        .map(|c| ALPHABET.iter().position(|a| *a == c).map(|i| i as u8))
+        .collect::<Option<_>>()
+        .ok_or(CodeError::Format)?;
+    if six.len() < 3 {
+        return Err(CodeError::Format);
+    }
+    let (data, sum) = six.split_at(six.len() - 2);
+    if (u32::from(sum[0]) << 6 | u32::from(sum[1])) != checksum(data) {
+        return Err(CodeError::Checksum);
+    }
+    let mut r = Reader { six: data, pos: 0 };
+    let mut look = Appearance::default();
+    let skin = r.get(5).ok_or(CodeError::Format)? as usize;
+    look.skin = SKIN_TONES[skin.min(SKIN_TONES.len() - 1)];
+    let mask = r
+        .get(Slot::DRAW_ORDER.len() as u32)
+        .ok_or(CodeError::Format)?;
+    let dye = |i: u32| DYE_CATALOG.get(i as usize).map_or(Rgba8::WHITE, |d| d.rgb);
+    for (i, s) in Slot::DRAW_ORDER.iter().enumerate() {
+        if mask & (1 << i) == 0 {
+            look.set(*s, None);
+            continue;
+        }
+        let id = r.get(6).ok_or(CodeError::Format)? as u16;
+        let tint = dye(r.get(6).ok_or(CodeError::Format)?);
+        let pattern = r.get(3).ok_or(CodeError::Format)? as u8;
+        let mut p = PartRef::new(id.max(1), tint);
+        p.pattern = pattern;
+        if r.get(1).ok_or(CodeError::Format)? == 1 {
+            p.dye2 = Some(dye(r.get(6).ok_or(CodeError::Format)?));
+        }
+        if r.get(1).ok_or(CodeError::Format)? == 1 {
+            p.dye3 = Some(dye(r.get(6).ok_or(CodeError::Format)?));
+        }
+        look.set(*s, Some(p));
+    }
+    look.style = Style {
+        stance: r.get(3).ok_or(CodeError::Format)? as u8,
+        companion: r.get(5).ok_or(CodeError::Format)? as u8,
+        badge: r.get(5).ok_or(CodeError::Format)? as u8,
+        plate: r.get(4).ok_or(CodeError::Format)? as u8,
+        companion_name: String::new(),
+    };
+    look.sanitize();
+    Ok(look)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dressed() -> Appearance {
+        let mut a = Appearance::default();
+        a.skin = SKIN_TONES[15];
+        let d = |i: usize| DYE_CATALOG[i].rgb;
+        for (k, s) in Slot::DRAW_ORDER.iter().enumerate() {
+            let mut p = PartRef::new(1 + (k as u16 * 3) % 40, d(k * 5 % DYE_CATALOG.len()));
+            if k % 2 == 0 {
+                p.dye2 = Some(d(k + 1));
+            }
+            if k % 3 == 0 {
+                p.dye3 = Some(d(k + 20));
+                p.pattern = (k % 7) as u8;
+            }
+            a.set(*s, Some(p));
+        }
+        a.set(Slot::FaceAcc, None);
+        a.style = Style {
+            stance: 2,
+            companion: 5,
+            badge: 9,
+            plate: 3,
+            companion_name: String::new(),
+        };
+        a
+    }
+
+    #[test]
+    fn round_trip() {
+        let a = dressed();
+        let code = encode(&a);
+        assert!(code.starts_with(CODE_PREFIX));
+        assert!(code.len() < 64, "{} chars: {code}", code.len());
+        assert_eq!(decode(&code).unwrap(), a);
+        // a default look is very short
+        assert!(encode(&Appearance::default()).len() < 40);
+        assert_eq!(
+            decode(&format!("  {code}\n")).unwrap(),
+            a,
+            "whitespace is fine"
+        );
+    }
+
+    #[test]
+    fn colours_snap_to_dyes() {
+        let mut a = Appearance::default();
+        let mut p = a.get(Slot::Top).unwrap();
+        p.tint = Rgba8::rgb(61, 109, 171); // one off cornflower
+        a.set(Slot::Top, Some(p));
+        let b = decode(&encode(&a)).unwrap();
+        assert_eq!(b.get(Slot::Top).unwrap().tint, Rgba8::rgb(60, 110, 170));
+    }
+
+    #[test]
+    fn typos_and_junk_are_rejected() {
+        let code = encode(&dressed());
+        let mut bad: Vec<char> = code.chars().collect();
+        let i = CODE_PREFIX.len() + 3;
+        bad[i] = if bad[i] == 'A' { 'B' } else { 'A' };
+        let bad: String = bad.into_iter().collect();
+        assert_eq!(decode(&bad), Err(CodeError::Checksum));
+        assert_eq!(decode("hello"), Err(CodeError::Format));
+        assert_eq!(decode("LB1-***"), Err(CodeError::Format));
+        assert_eq!(decode("LB1-"), Err(CodeError::Format));
+        assert!(decode(&code[..code.len() - 4]).is_err());
+    }
+}

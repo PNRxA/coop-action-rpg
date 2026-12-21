@@ -264,6 +264,7 @@ impl ObjKind {
             "forge" => ObjKind::Station(Station::Forge),
             "stash" => ObjKind::Station(Station::Stash),
             "board" => ObjKind::Station(Station::Board),
+            "mirror" => ObjKind::Station(Station::Mirror),
             "deco" => ObjKind::Deco(args.first().ok_or("deco: missing name")?.to_string()),
             "waypoint" => ObjKind::Waypoint,
             "vent" => ObjKind::Vent {
@@ -322,6 +323,8 @@ pub enum Station {
     Forge,
     Stash,
     Board,
+    /// The dressing mirror: opens the dressing room (`nodes/game/dressing.rs`).
+    Mirror,
 }
 
 impl Station {
@@ -330,6 +333,7 @@ impl Station {
             Station::Forge => "forge",
             Station::Stash => "stash",
             Station::Board => "board",
+            Station::Mirror => "mirror",
         }
     }
 }
@@ -692,9 +696,14 @@ impl ZoneDef {
                     let kind = ObjKind::parse(spec).map_err(err)?;
                     if !matches!(
                         kind,
-                        ObjKind::Node { .. } | ObjKind::Craft(_) | ObjKind::Npc(_)
+                        ObjKind::Node { .. }
+                            | ObjKind::Craft(_)
+                            | ObjKind::Npc(_)
+                            | ObjKind::Station(Station::Mirror)
                     ) {
-                        return Err(err("place: only `node`, `station` and `npc` objects".into()));
+                        return Err(err(
+                            "place: only `node`, `station`, `npc` and `mirror` objects".into(),
+                        ));
                     }
                     placed.push((x, y, kind));
                 }

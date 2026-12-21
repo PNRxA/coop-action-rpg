@@ -1,8 +1,25 @@
-"""Builds paper-doll layer sheets + anim/parts manifests."""
+"""Builds paper-doll layer sheets + anim/parts manifests.
+
+Per layer variant: `characters/<layer>/<layer>_NN.png` (greyscale or own-colour art, 48x48 cells,
+6 columns x one row per animation) and, when the part uses dye channels, glow or patterns,
+`<layer>_NN_dye.png` of the same size:
+
+    R  secondary-dye weight (0..255; gradients such as hair tips use the steps between)
+    G  trim-dye weight
+    B  255 = emissive (stays lit in the dark: drawn again on the unshaded glow overlay)
+    A  pattern coordinate: 0 = no pattern here, else 128 + (u % 8) + 8 * (v % 8), where (u, v)
+       is the pixel relative to the part's anchor (hips; the head for headgear), so a pattern
+       overlay moves with the body instead of swimming over it.
+
+Both are imported as Godot `Image` resources (not textures): the game composes every character
+into one texture on the CPU (`logic/compose.rs`). `hair_back_NN` uses the number of the hair
+style it belongs to.
+"""
 from __future__ import annotations
 
 import json
 import os
+import re
 
 import numpy as np
 from PIL import Image
@@ -12,6 +29,7 @@ import parts_extra as PX
 import rig
 
 SLOT = {"body": "appearance", "face": "appearance", "hair": "appearance", "hair_back": "appearance",
+        "mouth": "appearance", "brows": "appearance", "face_acc": "appearance", "hip": "appearance",
         "headgear": "head", "top": "chest", "bottom": "legs", "cape": "back", "weapon": "main_hand"}
 
 SHEET_W = rig.COLS * rig.CELL
@@ -25,29 +43,108 @@ def _frames():
     return out
 
 
+def file_number(layer, vi):
+    """Variant number in the file name (hair_back: the hair style's number)."""
+    if layer == "hair_back":
+        return P.VARIANTS["hair_back"][vi][2]
+    return vi + 1
+
+
 def layer_files():
     """[(layer, file_stem, vidx)]"""
     res = []
     for layer in P.LAYERS:
         for i, _ in enumerate(P.VARIANTS[layer]):
-            res.append((layer, f"{layer}_{i + 1:02d}", i))
+            res.append((layer, f"{layer}_{file_number(layer, i):02d}", i))
     return res
+
+
+def _pattern_codes(cv, anchor):
+    ys, xs = np.nonzero(cv.pat)
+    out = np.zeros((rig.CELL, rig.CELL), dtype=np.uint8)
+    ax, ay = int(round(anchor[0])), int(round(anchor[1]))
+    out[ys, xs] = 128 + ((xs - ax) & 7) + 8 * ((ys - ay) & 7)
+    return out
+
+
+PATTERNED = ("top", "bottom", "cape", "headgear", "hip", "face_acc")
+
+
+def render_sheet(layer, vi, frames=None):
+    """(sheet RGBA, dye mask RGBA or None) for one variant."""
+    frames = frames or _frames()
+    sheet = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
+    mask = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
+    for row, col, sk, bcv in frames:
+        cv = P.render_part(layer, vi, sk, bcv)
+        y, x = row * rig.CELL, col * rig.CELL
+        sheet[y:y + rig.CELL, x:x + rig.CELL] = cv.rgba
+        opaque = cv.rgba[..., 3] > 0
+        m = np.zeros((rig.CELL, rig.CELL, 4), dtype=np.uint8)
+        m[..., :3] = cv.dye
+        anchor = sk.head if layer == "headgear" else sk.hip
+        if layer in PATTERNED:
+            m[..., 3] = _pattern_codes(cv, anchor)
+        m[~opaque] = 0
+        mask[y:y + rig.CELL, x:x + rig.CELL] = m
+    if not mask.any():
+        mask = None
+    return sheet, mask
+
+
+IMPORT_TEMPLATE = """[remap]
+
+importer="image"
+type="Image"
+{uid}"""
+
+
+def write_image_import(png_path):
+    """Makes Godot import `png_path` as an `Image` resource (keeps an existing uid). Godot fills
+    in the rest of the file on its next import."""
+    imp = png_path + ".import"
+    uid = ""
+    if os.path.exists(imp):
+        old = open(imp).read()
+        if 'importer="image"' in old:
+            return
+        m = re.search(r'^uid="[^"]*"', old, re.M)
+        if m:
+            uid = m.group(0) + "\n"
+    with open(imp, "w") as f:
+        f.write(IMPORT_TEMPLATE.format(uid=uid))
 
 
 def build(out_root):
     croot = os.path.join(out_root, "characters")
     frames = _frames()
     sheets = {}
+    written = set()
     for layer, stem, vi in layer_files():
-        sheet = np.zeros((SHEET_H, SHEET_W, 4), dtype=np.uint8)
-        for row, col, sk, bcv in frames:
-            cv = P.render_part(layer, vi, sk, bcv)
-            y, x = row * rig.CELL, col * rig.CELL
-            sheet[y:y + rig.CELL, x:x + rig.CELL] = cv.rgba
+        sheet, mask = render_sheet(layer, vi, frames)
         d = os.path.join(croot, layer)
         os.makedirs(d, exist_ok=True)
-        Image.fromarray(sheet, "RGBA").save(os.path.join(d, stem + ".png"))
+        path = os.path.join(d, stem + ".png")
+        Image.fromarray(sheet, "RGBA").save(path)
+        write_image_import(path)
+        written.add(path)
+        if mask is not None:
+            mpath = os.path.join(d, stem + "_dye.png")
+            Image.fromarray(mask, "RGBA").save(mpath)
+            write_image_import(mpath)
+            written.add(mpath)
         sheets[stem] = sheet
+    # stale files (renumbered hair_back, masks of parts that lost their channels)
+    for layer in P.LAYERS:
+        d = os.path.join(croot, layer)
+        if not os.path.isdir(d):
+            continue
+        for fn in os.listdir(d):
+            p = os.path.join(d, fn)
+            if fn.endswith(".png") and p not in written:
+                os.remove(p)
+                if os.path.exists(p + ".import"):
+                    os.remove(p + ".import")
 
     anim = {
         "cell": [rig.CELL, rig.CELL],
@@ -55,6 +152,7 @@ def build(out_root):
         "anchor_note": "feet bottom-centre; lowest opaque pixel row of standing frames is y=46",
         "facing": "right",
         "columns": rig.COLS,
+        "rows": len(rig.ANIMS),
         "layer_order": P.LAYERS,
         "animations": {
             name: {"row": r, "frames": n, "fps": fps, "loop": loop}
@@ -68,18 +166,19 @@ def build(out_root):
     for layer in P.LAYERS:
         lst = []
         for i, entry in enumerate(P.VARIANTS[layer]):
-            item = {"id": f"{layer}_{i + 1:02d}", "name": entry[0],
-                    "path": f"res://assets/characters/{layer}/{layer}_{i + 1:02d}.png"}
+            num = file_number(layer, i)
+            item = {"id": f"{layer}_{num:02d}", "name": entry[0],
+                    "path": f"res://assets/characters/{layer}/{layer}_{num:02d}.png"}
             if layer == "hair_back":
                 item["pairs_with_hair"] = f"hair_{entry[2]:02d}"
             if layer == "hair":
-                pair = [f"hair_back_{k + 1:02d}" for k, e in enumerate(P.VARIANTS["hair_back"]) if e[2] == i + 1]
-                item["hair_back"] = pair[0] if pair else None
+                backs = {e[2] for e in P.VARIANTS["hair_back"]}
+                item["hair_back"] = f"hair_back_{i + 1:02d}" if i + 1 in backs else None
             item["slot"] = SLOT[layer]
-            if layer in PX.RARITY:
+            if layer in PX.RARITY and i < len(PX.RARITY[layer]):
                 item["rarity"] = PX.RARITY[layer][i]
                 item["icon"] = {"sheet": "res://assets/ui/icons.png", "id": item["id"]}
-            if layer == "weapon":
+            if layer == "weapon" and i < len(PX.WEAPON_INFO):
                 cls, reach, feel = PX.WEAPON_INFO[i]
                 item["weapon_class"] = cls
                 item["reach_px"] = reach
@@ -88,17 +187,19 @@ def build(out_root):
         parts["layers"][layer] = {
             "tintable": P.TINTED[layer] is not None,
             "tint_channel": P.TINTED[layer],
-            "optional": layer not in ("body", "face"),
+            "optional": layer not in ("body", "face", "mouth"),
             "variants": lst,
         }
     parts["tint_note"] = ("Greyscale layers are multiply-tinted. tint_channel groups layers that "
-                          "normally share a colour: skin (body), hair (hair + hair_back), cloth "
-                          "(each clothing item gets its own dye colour). face and weapon carry "
-                          "their own colours - draw untinted.")
+                          "normally share a colour: skin (body), hair (hair + hair_back + brows), "
+                          "cloth (each clothing item gets its own dye colour). face, mouth and "
+                          "weapon carry their own colours. <stem>_dye.png masks add secondary / "
+                          "trim channels, glow and pattern coordinates (see characters.py).")
     parts["rarity_tiers"] = ["common", "uncommon", "rare", "epic"]
-    parts["slot_note"] = ("slot 'appearance' = character-creator choice (not loot); other slots are equippable "
-                          "gear with a matching 16x16 icon in ui/icons.png (same id)")
-    parts["hair_back_rule"] = "Show hair_back_NN only when the paired hair style is equipped."
+    parts["slot_note"] = ("slot 'appearance' = cosmetic choice (not loot); other slots are equippable "
+                          "gear (variants 1-10 have items and icons in ui/icons.png; later variants are "
+                          "appearance-only, see data/cosmetics.json)")
+    parts["hair_back_rule"] = "hair_back_NN belongs to hair_NN and is shown only with it."
     with open(os.path.join(croot, "parts.json"), "w") as f:
         json.dump(parts, f, indent=2)
     return sheets

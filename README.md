@@ -14,6 +14,7 @@ any time, with no lobby and no player cap.
 - Ten NPCs with dialogue, a 14-quest story, side quests, a quest log and a skippable tutorial.
 - Nineteen zones across three biomes, two bosses, waypoints and secrets.
 - Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
+- A dressing room with ~290 looks, dye channels, patterns, poses, companions and shareable outfit codes, earned across the game.
 - Every binding can be remapped; keyboard and gamepad are both supported.
 
 ## Play
@@ -76,3 +77,4 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): networking, authority model and client structure.
 - [LEVELS.md](docs/LEVELS.md): zone file format, world graph, props and adding a zone.
 - [ASSETS.md](docs/ASSETS.md): art and audio specification.
+- [COSMETICS.md](docs/COSMETICS.md): the dressing room, looks and how they are earned, the appearance format.

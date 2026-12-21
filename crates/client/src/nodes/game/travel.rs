@@ -1664,7 +1664,15 @@ impl Game {
                     crate::logic::zone::Station::Forge => OpenScreen::Forge,
                     crate::logic::zone::Station::Stash => OpenScreen::Stash,
                     crate::logic::zone::Station::Board => OpenScreen::Board,
+                    crate::logic::zone::Station::Mirror => {
+                        godot_print!("[wardrobe] mirror used");
+                        self.open_dressing(false);
+                        return;
+                    }
                 };
+                if screen == OpenScreen::Forge {
+                    Self::cosmetic_craft_pose(s);
+                }
                 self.quests_station(s, screen);
             }
             PropEvent::ReadSign(text) => {
@@ -1748,6 +1756,17 @@ impl Game {
         for (id, r) in &s.remotes {
             let r = r.bind();
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
+        }
+        // Glowing companions (cosmetic) carry a small light of their own colour.
+        let pets = s.player.bind().companion_light().into_iter().chain(
+            s.remotes
+                .values()
+                .filter_map(|r| r.bind().companion_light()),
+        );
+        for (pos, color) in pets {
+            l.push(
+                lighting::Source::new(gv(pos), color, 0.4, lighting::LightSize::Small).halo(0.2),
+            );
         }
         // NPCs carry a small warm lamp, so the people you talk to read in the dark.
         for p in s.quests.light_spots() {

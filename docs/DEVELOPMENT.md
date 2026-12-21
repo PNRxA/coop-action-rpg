@@ -70,6 +70,7 @@ menus.
 | `--econ-selftest --zone=hub` | Economy end-to-end check. |
 | `--frontend-test --profile=t` | Scripted menu flow test. |
 | `--social-test` | Emote, chat and inspect test (with `--connect=`, `--bot`). |
+| `--cosmetics-test=coop-a\|coop-b\|codes\|migrate\|crowd=N` `--layered-rig` | Cosmetics checks and the crowd benchmark ([COSMETICS.md](COSMETICS.md#tests)). |
 | `--prof-test` / `--prof-test=coop [--prof-feast]` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
 | `--prof-bot` | The bot plays any professions skill check that's started. |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |

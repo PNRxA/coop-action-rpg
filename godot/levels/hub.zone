@@ -31,6 +31,8 @@ place 5 21 node root_tangle
 place 40 13 node copper_vein
 place 6 15 node moss_patch
 place 16 11 node hearthleaf_tuft
+// The dressing mirror (cosmetics: opens the dressing room).
+place 32 22 mirror
 // NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
 place 23 24 npc wick
 place 38 22 npc hask

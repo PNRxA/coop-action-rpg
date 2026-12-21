@@ -980,5 +980,27 @@
       }
     },
     "note": "camp-fire at rest spots (Hearthcraft, feasts)"
+  },
+  "dressing_mirror": {
+    "sheet": "res://assets/props/dressing_mirror.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      46
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    },
+    "note": "hub dressing mirror: opens the dressing room (tools/artgen/cos_catalog.py)"
   }
 }

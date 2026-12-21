@@ -378,7 +378,7 @@ impl Game {
                     item_name(it.def)
                 )
             }
-            Some(Crafted::Dye(_)) => format!("{} unlocked", r.name()),
+            Some(Crafted::Dye(_) | Crafted::Cosmetic(_)) => format!("{} unlocked", r.name()),
             Some(Crafted::Feast(_)) => format!("{} served", r.name()),
             None => r.name(),
         };

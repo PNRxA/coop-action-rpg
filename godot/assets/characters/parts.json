@@ -59,6 +59,108 @@
             "sheet": "res://assets/ui/icons.png",
             "id": "cape_05"
           }
+        },
+        {
+          "id": "cape_06",
+          "name": "Hooded Cloak",
+          "path": "res://assets/characters/cape/cape_06.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_07",
+          "name": "Half Cape",
+          "path": "res://assets/characters/cape/cape_07.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_08",
+          "name": "Travel Pack",
+          "path": "res://assets/characters/cape/cape_08.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_09",
+          "name": "Quiver",
+          "path": "res://assets/characters/cape/cape_09.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_10",
+          "name": "Moth Wings",
+          "path": "res://assets/characters/cape/cape_10.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_11",
+          "name": "Lantern on a Pole",
+          "path": "res://assets/characters/cape/cape_11.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_12",
+          "name": "Bedroll Pack",
+          "path": "res://assets/characters/cape/cape_12.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_13",
+          "name": "Geode Shards",
+          "path": "res://assets/characters/cape/cape_13.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_14",
+          "name": "Chimney Pack",
+          "path": "res://assets/characters/cape/cape_14.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_15",
+          "name": "Ember-Hem Cloak",
+          "path": "res://assets/characters/cape/cape_15.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_16",
+          "name": "Fern Cloak",
+          "path": "res://assets/characters/cape/cape_16.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_17",
+          "name": "Ore Pack",
+          "path": "res://assets/characters/cape/cape_17.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_18",
+          "name": "Junk Pack",
+          "path": "res://assets/characters/cape/cape_18.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_19",
+          "name": "Map Tube",
+          "path": "res://assets/characters/cape/cape_19.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_20",
+          "name": "Warden Banner",
+          "path": "res://assets/characters/cape/cape_20.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_21",
+          "name": "Gloam Wings",
+          "path": "res://assets/characters/cape/cape_21.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_22",
+          "name": "Snail-Shell Pack",
+          "path": "res://assets/characters/cape/cape_22.png",
+          "slot": "back"
         }
       ]
     },
@@ -68,31 +170,108 @@
       "optional": true,
       "variants": [
         {
-          "id": "hair_back_01",
+          "id": "hair_back_03",
           "name": "Long (back)",
-          "path": "res://assets/characters/hair_back/hair_back_01.png",
+          "path": "res://assets/characters/hair_back/hair_back_03.png",
           "pairs_with_hair": "hair_03",
           "slot": "appearance"
         },
         {
-          "id": "hair_back_02",
+          "id": "hair_back_04",
           "name": "Ponytail (back)",
-          "path": "res://assets/characters/hair_back/hair_back_02.png",
+          "path": "res://assets/characters/hair_back/hair_back_04.png",
           "pairs_with_hair": "hair_04",
           "slot": "appearance"
         },
         {
-          "id": "hair_back_03",
+          "id": "hair_back_07",
           "name": "Braid (back)",
-          "path": "res://assets/characters/hair_back/hair_back_03.png",
+          "path": "res://assets/characters/hair_back/hair_back_07.png",
           "pairs_with_hair": "hair_07",
           "slot": "appearance"
         },
         {
-          "id": "hair_back_04",
+          "id": "hair_back_10",
           "name": "Wild Mane (back)",
-          "path": "res://assets/characters/hair_back/hair_back_04.png",
+          "path": "res://assets/characters/hair_back/hair_back_10.png",
           "pairs_with_hair": "hair_10",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_13",
+          "name": "Long and Straight (back)",
+          "path": "res://assets/characters/hair_back/hair_back_13.png",
+          "pairs_with_hair": "hair_13",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_15",
+          "name": "Twin Tails (back)",
+          "path": "res://assets/characters/hair_back/hair_back_15.png",
+          "pairs_with_hair": "hair_15",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_17",
+          "name": "Long Curls (back)",
+          "path": "res://assets/characters/hair_back/hair_back_17.png",
+          "pairs_with_hair": "hair_17",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_19",
+          "name": "Wavy Bob (back)",
+          "path": "res://assets/characters/hair_back/hair_back_19.png",
+          "pairs_with_hair": "hair_19",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_21",
+          "name": "Low Bun (back)",
+          "path": "res://assets/characters/hair_back/hair_back_21.png",
+          "pairs_with_hair": "hair_21",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_22",
+          "name": "Pigtail Braids (back)",
+          "path": "res://assets/characters/hair_back/hair_back_22.png",
+          "pairs_with_hair": "hair_22",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_23",
+          "name": "Locs (back)",
+          "path": "res://assets/characters/hair_back/hair_back_23.png",
+          "pairs_with_hair": "hair_23",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_25",
+          "name": "Wolf Cut (back)",
+          "path": "res://assets/characters/hair_back/hair_back_25.png",
+          "pairs_with_hair": "hair_25",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_29",
+          "name": "Mossy Tangle (back)",
+          "path": "res://assets/characters/hair_back/hair_back_29.png",
+          "pairs_with_hair": "hair_29",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_31",
+          "name": "Ember Wisps (back)",
+          "path": "res://assets/characters/hair_back/hair_back_31.png",
+          "pairs_with_hair": "hair_31",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_33",
+          "name": "Half-Up (back)",
+          "path": "res://assets/characters/hair_back/hair_back_33.png",
+          "pairs_with_hair": "hair_33",
           "slot": "appearance"
         }
       ]
@@ -106,6 +285,60 @@
           "id": "body_01",
           "name": "Base",
           "path": "res://assets/characters/body/body_01.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "body_02",
+          "name": "Pointed Ears",
+          "path": "res://assets/characters/body/body_02.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "body_03",
+          "name": "Long Ears",
+          "path": "res://assets/characters/body/body_03.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "body_04",
+          "name": "Small Horns",
+          "path": "res://assets/characters/body/body_04.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "body_05",
+          "name": "Ram Horns",
+          "path": "res://assets/characters/body/body_05.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "body_06",
+          "name": "Moth Antennae",
+          "path": "res://assets/characters/body/body_06.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "body_07",
+          "name": "Dappled",
+          "path": "res://assets/characters/body/body_07.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "body_08",
+          "name": "Stoneborn",
+          "path": "res://assets/characters/body/body_08.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "body_09",
+          "name": "Glowing Antennae",
+          "path": "res://assets/characters/body/body_09.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "body_10",
+          "name": "Tailed",
+          "path": "res://assets/characters/body/body_10.png",
           "slot": "appearance"
         }
       ]
@@ -202,6 +435,126 @@
             "sheet": "res://assets/ui/icons.png",
             "id": "bottom_08"
           }
+        },
+        {
+          "id": "bottom_09",
+          "name": "Cargo Trousers",
+          "path": "res://assets/characters/bottom/bottom_09.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_10",
+          "name": "Wrap Skirt",
+          "path": "res://assets/characters/bottom/bottom_10.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_11",
+          "name": "Puffed Breeches",
+          "path": "res://assets/characters/bottom/bottom_11.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_12",
+          "name": "Pleated Skirt",
+          "path": "res://assets/characters/bottom/bottom_12.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_13",
+          "name": "Riding Trousers",
+          "path": "res://assets/characters/bottom/bottom_13.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_14",
+          "name": "Sandalled Leggings",
+          "path": "res://assets/characters/bottom/bottom_14.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_15",
+          "name": "Mossbound Leggings",
+          "path": "res://assets/characters/bottom/bottom_15.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_16",
+          "name": "Geode Greaves",
+          "path": "res://assets/characters/bottom/bottom_16.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_17",
+          "name": "Cinderforged Trousers",
+          "path": "res://assets/characters/bottom/bottom_17.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_18",
+          "name": "Colossus Greaves",
+          "path": "res://assets/characters/bottom/bottom_18.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_19",
+          "name": "Wraith Tatters",
+          "path": "res://assets/characters/bottom/bottom_19.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_20",
+          "name": "Delver's Knee-pads",
+          "path": "res://assets/characters/bottom/bottom_20.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_21",
+          "name": "Angler's Waders",
+          "path": "res://assets/characters/bottom/bottom_21.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_22",
+          "name": "Scrounger's Patched Trousers",
+          "path": "res://assets/characters/bottom/bottom_22.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_23",
+          "name": "Checked Kitchen Trousers",
+          "path": "res://assets/characters/bottom/bottom_23.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_24",
+          "name": "Warden Legplates",
+          "path": "res://assets/characters/bottom/bottom_24.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_25",
+          "name": "Mender's Long Skirt",
+          "path": "res://assets/characters/bottom/bottom_25.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_26",
+          "name": "Lamplighter Boots",
+          "path": "res://assets/characters/bottom/bottom_26.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_27",
+          "name": "Stride Runners",
+          "path": "res://assets/characters/bottom/bottom_27.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_28",
+          "name": "Acrobat's Tights",
+          "path": "res://assets/characters/bottom/bottom_28.png",
+          "slot": "legs"
         }
       ]
     },
@@ -319,6 +672,277 @@
             "sheet": "res://assets/ui/icons.png",
             "id": "top_10"
           }
+        },
+        {
+          "id": "top_11",
+          "name": "Linen Shirt",
+          "path": "res://assets/characters/top/top_11.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_12",
+          "name": "Quilted Gambeson",
+          "path": "res://assets/characters/top/top_12.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_13",
+          "name": "Layered Tabard",
+          "path": "res://assets/characters/top/top_13.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_14",
+          "name": "Sailor Blouse",
+          "path": "res://assets/characters/top/top_14.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_15",
+          "name": "Shawl Wrap",
+          "path": "res://assets/characters/top/top_15.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_16",
+          "name": "Laced Jerkin",
+          "path": "res://assets/characters/top/top_16.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_17",
+          "name": "Puff-Sleeve Doublet",
+          "path": "res://assets/characters/top/top_17.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_18",
+          "name": "Knit Sweater",
+          "path": "res://assets/characters/top/top_18.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_19",
+          "name": "Mossbound Tunic",
+          "path": "res://assets/characters/top/top_19.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_20",
+          "name": "Geode Vest",
+          "path": "res://assets/characters/top/top_20.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_21",
+          "name": "Cinderforged Coat",
+          "path": "res://assets/characters/top/top_21.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_22",
+          "name": "Colossus Plate",
+          "path": "res://assets/characters/top/top_22.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_23",
+          "name": "Ashen Wraith Robe",
+          "path": "res://assets/characters/top/top_23.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_24",
+          "name": "Delver's Padded Vest",
+          "path": "res://assets/characters/top/top_24.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_25",
+          "name": "Forager's Leaf Poncho",
+          "path": "res://assets/characters/top/top_25.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_26",
+          "name": "Angler's Oilskin",
+          "path": "res://assets/characters/top/top_26.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_27",
+          "name": "Scrounger's Patchwork",
+          "path": "res://assets/characters/top/top_27.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_28",
+          "name": "Cook's Apron",
+          "path": "res://assets/characters/top/top_28.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_29",
+          "name": "Stillworker's Coat",
+          "path": "res://assets/characters/top/top_29.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_30",
+          "name": "Smith's Leather Apron",
+          "path": "res://assets/characters/top/top_30.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_31",
+          "name": "Lamplighter Longcoat",
+          "path": "res://assets/characters/top/top_31.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_32",
+          "name": "Warden Brigandine",
+          "path": "res://assets/characters/top/top_32.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_33",
+          "name": "Wanderer's Layered Robe",
+          "path": "res://assets/characters/top/top_33.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_34",
+          "name": "Mender's Robe",
+          "path": "res://assets/characters/top/top_34.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_35",
+          "name": "Cartographer's Coat",
+          "path": "res://assets/characters/top/top_35.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_36",
+          "name": "Foundry Overalls",
+          "path": "res://assets/characters/top/top_36.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_37",
+          "name": "Acrobat's Wrap",
+          "path": "res://assets/characters/top/top_37.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_38",
+          "name": "Barkhide Cuirass",
+          "path": "res://assets/characters/top/top_38.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_39",
+          "name": "Emberlore Mantle",
+          "path": "res://assets/characters/top/top_39.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_40",
+          "name": "Festival Shirt",
+          "path": "res://assets/characters/top/top_40.png",
+          "slot": "chest"
+        }
+      ]
+    },
+    "hip": {
+      "tintable": true,
+      "tint_channel": "cloth",
+      "optional": true,
+      "variants": [
+        {
+          "id": "hip_01",
+          "name": "Belt Pouch",
+          "path": "res://assets/characters/hip/hip_01.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_02",
+          "name": "Belt Lantern",
+          "path": "res://assets/characters/hip/hip_02.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_03",
+          "name": "Chained Tome",
+          "path": "res://assets/characters/hip/hip_03.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_04",
+          "name": "Hip Flask",
+          "path": "res://assets/characters/hip/hip_04.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_05",
+          "name": "Key Ring",
+          "path": "res://assets/characters/hip/hip_05.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_06",
+          "name": "Fishing Creel",
+          "path": "res://assets/characters/hip/hip_06.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_07",
+          "name": "Herb Satchel",
+          "path": "res://assets/characters/hip/hip_07.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_08",
+          "name": "Hammer Loop",
+          "path": "res://assets/characters/hip/hip_08.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_09",
+          "name": "Bottle Bandolier",
+          "path": "res://assets/characters/hip/hip_09.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_10",
+          "name": "Ladle and Spoon",
+          "path": "res://assets/characters/hip/hip_10.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_11",
+          "name": "Map Case",
+          "path": "res://assets/characters/hip/hip_11.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_12",
+          "name": "Bell Charm",
+          "path": "res://assets/characters/hip/hip_12.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_13",
+          "name": "Coin Purse",
+          "path": "res://assets/characters/hip/hip_13.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_14",
+          "name": "Glowmoss Sprig",
+          "path": "res://assets/characters/hip/hip_14.png",
+          "slot": "appearance"
         }
       ]
     },
@@ -353,7 +977,7 @@
         },
         {
           "id": "face_05",
-          "name": "Fanged",
+          "name": "Plain",
           "path": "res://assets/characters/face/face_05.png",
           "slot": "appearance"
         },
@@ -373,6 +997,387 @@
           "id": "face_08",
           "name": "Freckled",
           "path": "res://assets/characters/face/face_08.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_09",
+          "name": "Lidded",
+          "path": "res://assets/characters/face/face_09.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_10",
+          "name": "Starry",
+          "path": "res://assets/characters/face/face_10.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_11",
+          "name": "Slit-eyed",
+          "path": "res://assets/characters/face/face_11.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_12",
+          "name": "Big-eyed",
+          "path": "res://assets/characters/face/face_12.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_13",
+          "name": "Glow-eyed",
+          "path": "res://assets/characters/face/face_13.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_14",
+          "name": "Lashes",
+          "path": "res://assets/characters/face/face_14.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_15",
+          "name": "Tired",
+          "path": "res://assets/characters/face/face_15.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_16",
+          "name": "Button",
+          "path": "res://assets/characters/face/face_16.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_17",
+          "name": "Odd-eyed",
+          "path": "res://assets/characters/face/face_17.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_18",
+          "name": "Scarred",
+          "path": "res://assets/characters/face/face_18.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_19",
+          "name": "Moth-eyed",
+          "path": "res://assets/characters/face/face_19.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_20",
+          "name": "Squinting",
+          "path": "res://assets/characters/face/face_20.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_21",
+          "name": "Sparkly",
+          "path": "res://assets/characters/face/face_21.png",
+          "slot": "appearance"
+        }
+      ]
+    },
+    "mouth": {
+      "tintable": false,
+      "tint_channel": null,
+      "optional": false,
+      "variants": [
+        {
+          "id": "mouth_01",
+          "name": "Smile",
+          "path": "res://assets/characters/mouth/mouth_01.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_02",
+          "name": "Firm",
+          "path": "res://assets/characters/mouth/mouth_02.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_03",
+          "name": "Small",
+          "path": "res://assets/characters/mouth/mouth_03.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_04",
+          "name": "Soft",
+          "path": "res://assets/characters/mouth/mouth_04.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_05",
+          "name": "Fanged Grin",
+          "path": "res://assets/characters/mouth/mouth_05.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_06",
+          "name": "Cheery",
+          "path": "res://assets/characters/mouth/mouth_06.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_07",
+          "name": "Wry",
+          "path": "res://assets/characters/mouth/mouth_07.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_08",
+          "name": "Tiny",
+          "path": "res://assets/characters/mouth/mouth_08.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_09",
+          "name": "Smirk",
+          "path": "res://assets/characters/mouth/mouth_09.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_10",
+          "name": "Broad Grin",
+          "path": "res://assets/characters/mouth/mouth_10.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_11",
+          "name": "Surprised",
+          "path": "res://assets/characters/mouth/mouth_11.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_12",
+          "name": "Tusked",
+          "path": "res://assets/characters/mouth/mouth_12.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_13",
+          "name": "Pout",
+          "path": "res://assets/characters/mouth/mouth_13.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_14",
+          "name": "Stubble",
+          "path": "res://assets/characters/mouth/mouth_14.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_15",
+          "name": "Short Beard",
+          "path": "res://assets/characters/mouth/mouth_15.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_16",
+          "name": "Long Beard",
+          "path": "res://assets/characters/mouth/mouth_16.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_17",
+          "name": "Moustache",
+          "path": "res://assets/characters/mouth/mouth_17.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_18",
+          "name": "Braided Beard",
+          "path": "res://assets/characters/mouth/mouth_18.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_19",
+          "name": "Goatee",
+          "path": "res://assets/characters/mouth/mouth_19.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "mouth_20",
+          "name": "Side-whiskers",
+          "path": "res://assets/characters/mouth/mouth_20.png",
+          "slot": "appearance"
+        }
+      ]
+    },
+    "brows": {
+      "tintable": true,
+      "tint_channel": "hair",
+      "optional": true,
+      "variants": [
+        {
+          "id": "brows_01",
+          "name": "Stern",
+          "path": "res://assets/characters/brows/brows_01.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "brows_02",
+          "name": "Soft Arch",
+          "path": "res://assets/characters/brows/brows_02.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "brows_03",
+          "name": "Thick",
+          "path": "res://assets/characters/brows/brows_03.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "brows_04",
+          "name": "Thin",
+          "path": "res://assets/characters/brows/brows_04.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "brows_05",
+          "name": "Raised",
+          "path": "res://assets/characters/brows/brows_05.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "brows_06",
+          "name": "Furrowed",
+          "path": "res://assets/characters/brows/brows_06.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "brows_07",
+          "name": "Bushy",
+          "path": "res://assets/characters/brows/brows_07.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "brows_08",
+          "name": "Slanted",
+          "path": "res://assets/characters/brows/brows_08.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "brows_09",
+          "name": "Split Brow",
+          "path": "res://assets/characters/brows/brows_09.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "brows_10",
+          "name": "Dot Brows",
+          "path": "res://assets/characters/brows/brows_10.png",
+          "slot": "appearance"
+        }
+      ]
+    },
+    "face_acc": {
+      "tintable": true,
+      "tint_channel": "cloth",
+      "optional": true,
+      "variants": [
+        {
+          "id": "face_acc_01",
+          "name": "Round Glasses",
+          "path": "res://assets/characters/face_acc/face_acc_01.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_02",
+          "name": "Monocle",
+          "path": "res://assets/characters/face_acc/face_acc_02.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_03",
+          "name": "Lowered Goggles",
+          "path": "res://assets/characters/face_acc/face_acc_03.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_04",
+          "name": "Neck Scarf",
+          "path": "res://assets/characters/face_acc/face_acc_04.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_05",
+          "name": "Face Scarf",
+          "path": "res://assets/characters/face_acc/face_acc_05.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_06",
+          "name": "Domino Mask",
+          "path": "res://assets/characters/face_acc/face_acc_06.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_07",
+          "name": "Kiln Mask",
+          "path": "res://assets/characters/face_acc/face_acc_07.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_08",
+          "name": "Mender's Face Veil",
+          "path": "res://assets/characters/face_acc/face_acc_08.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_09",
+          "name": "War Paint",
+          "path": "res://assets/characters/face_acc/face_acc_09.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_10",
+          "name": "Head Bandage",
+          "path": "res://assets/characters/face_acc/face_acc_10.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_11",
+          "name": "Half-Moon Spectacles",
+          "path": "res://assets/characters/face_acc/face_acc_11.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_12",
+          "name": "Shade Visor",
+          "path": "res://assets/characters/face_acc/face_acc_12.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_13",
+          "name": "Leaf Mask",
+          "path": "res://assets/characters/face_acc/face_acc_13.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_14",
+          "name": "Geode Face-Gems",
+          "path": "res://assets/characters/face_acc/face_acc_14.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_15",
+          "name": "Soot Smudges",
+          "path": "res://assets/characters/face_acc/face_acc_15.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_16",
+          "name": "Filter Mask",
+          "path": "res://assets/characters/face_acc/face_acc_16.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_17",
+          "name": "Glowing Goggles",
+          "path": "res://assets/characters/face_acc/face_acc_17.png",
           "slot": "appearance"
         }
       ]
@@ -400,14 +1405,14 @@
           "id": "hair_03",
           "name": "Long",
           "path": "res://assets/characters/hair/hair_03.png",
-          "hair_back": "hair_back_01",
+          "hair_back": "hair_back_03",
           "slot": "appearance"
         },
         {
           "id": "hair_04",
           "name": "Ponytail",
           "path": "res://assets/characters/hair/hair_04.png",
-          "hair_back": "hair_back_02",
+          "hair_back": "hair_back_04",
           "slot": "appearance"
         },
         {
@@ -428,7 +1433,7 @@
           "id": "hair_07",
           "name": "Braid",
           "path": "res://assets/characters/hair/hair_07.png",
-          "hair_back": "hair_back_03",
+          "hair_back": "hair_back_07",
           "slot": "appearance"
         },
         {
@@ -449,7 +1454,175 @@
           "id": "hair_10",
           "name": "Wild Mane",
           "path": "res://assets/characters/hair/hair_10.png",
-          "hair_back": "hair_back_04",
+          "hair_back": "hair_back_10",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_11",
+          "name": "Buzzcut",
+          "path": "res://assets/characters/hair/hair_11.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_12",
+          "name": "Shaved",
+          "path": "res://assets/characters/hair/hair_12.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_13",
+          "name": "Long and Straight",
+          "path": "res://assets/characters/hair/hair_13.png",
+          "hair_back": "hair_back_13",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_14",
+          "name": "Top Knot",
+          "path": "res://assets/characters/hair/hair_14.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_15",
+          "name": "Twin Tails",
+          "path": "res://assets/characters/hair/hair_15.png",
+          "hair_back": "hair_back_15",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_16",
+          "name": "Short Curls",
+          "path": "res://assets/characters/hair/hair_16.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_17",
+          "name": "Long Curls",
+          "path": "res://assets/characters/hair/hair_17.png",
+          "hair_back": "hair_back_17",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_18",
+          "name": "Side Shave",
+          "path": "res://assets/characters/hair/hair_18.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_19",
+          "name": "Wavy Bob",
+          "path": "res://assets/characters/hair/hair_19.png",
+          "hair_back": "hair_back_19",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_20",
+          "name": "Spiky",
+          "path": "res://assets/characters/hair/hair_20.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_21",
+          "name": "Low Bun",
+          "path": "res://assets/characters/hair/hair_21.png",
+          "hair_back": "hair_back_21",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_22",
+          "name": "Pigtail Braids",
+          "path": "res://assets/characters/hair/hair_22.png",
+          "hair_back": "hair_back_22",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_23",
+          "name": "Locs",
+          "path": "res://assets/characters/hair/hair_23.png",
+          "hair_back": "hair_back_23",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_24",
+          "name": "Cloud Fluff",
+          "path": "res://assets/characters/hair/hair_24.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_25",
+          "name": "Wolf Cut",
+          "path": "res://assets/characters/hair/hair_25.png",
+          "hair_back": "hair_back_25",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_26",
+          "name": "Slicked Back",
+          "path": "res://assets/characters/hair/hair_26.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_27",
+          "name": "Curtain Fringe",
+          "path": "res://assets/characters/hair/hair_27.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_28",
+          "name": "Crown Braid",
+          "path": "res://assets/characters/hair/hair_28.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_29",
+          "name": "Mossy Tangle",
+          "path": "res://assets/characters/hair/hair_29.png",
+          "hair_back": "hair_back_29",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_30",
+          "name": "Crystal Crest",
+          "path": "res://assets/characters/hair/hair_30.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_31",
+          "name": "Ember Wisps",
+          "path": "res://assets/characters/hair/hair_31.png",
+          "hair_back": "hair_back_31",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_32",
+          "name": "Hood-Friendly Crop",
+          "path": "res://assets/characters/hair/hair_32.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_33",
+          "name": "Half-Up",
+          "path": "res://assets/characters/hair/hair_33.png",
+          "hair_back": "hair_back_33",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_34",
+          "name": "Long Fringe",
+          "path": "res://assets/characters/hair/hair_34.png",
+          "hair_back": null,
           "slot": "appearance"
         }
       ]
@@ -568,6 +1741,186 @@
             "sheet": "res://assets/ui/icons.png",
             "id": "headgear_10"
           }
+        },
+        {
+          "id": "headgear_11",
+          "name": "Beret",
+          "path": "res://assets/characters/headgear/headgear_11.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_12",
+          "name": "Straw Hat",
+          "path": "res://assets/characters/headgear/headgear_12.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_13",
+          "name": "Bandana",
+          "path": "res://assets/characters/headgear/headgear_13.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_14",
+          "name": "Bucket Hat",
+          "path": "res://assets/characters/headgear/headgear_14.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_15",
+          "name": "Tall Hat",
+          "path": "res://assets/characters/headgear/headgear_15.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_16",
+          "name": "Knit Beanie",
+          "path": "res://assets/characters/headgear/headgear_16.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_17",
+          "name": "Flower Crown",
+          "path": "res://assets/characters/headgear/headgear_17.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_18",
+          "name": "Feathered Cap",
+          "path": "res://assets/characters/headgear/headgear_18.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_19",
+          "name": "Mossbound Hood",
+          "path": "res://assets/characters/headgear/headgear_19.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_20",
+          "name": "Geode Circlet",
+          "path": "res://assets/characters/headgear/headgear_20.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_21",
+          "name": "Cinderforged Helm",
+          "path": "res://assets/characters/headgear/headgear_21.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_22",
+          "name": "Lantern-Cage Helm",
+          "path": "res://assets/characters/headgear/headgear_22.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_23",
+          "name": "Wraith Hood",
+          "path": "res://assets/characters/headgear/headgear_23.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_24",
+          "name": "Delver's Lamp Helmet",
+          "path": "res://assets/characters/headgear/headgear_24.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_25",
+          "name": "Forager's Wide Hat",
+          "path": "res://assets/characters/headgear/headgear_25.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_26",
+          "name": "Angler's Rain Hat",
+          "path": "res://assets/characters/headgear/headgear_26.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_27",
+          "name": "Scrounger's Patch Cap",
+          "path": "res://assets/characters/headgear/headgear_27.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_28",
+          "name": "Cook's Toque",
+          "path": "res://assets/characters/headgear/headgear_28.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_29",
+          "name": "Smith's Cap",
+          "path": "res://assets/characters/headgear/headgear_29.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_30",
+          "name": "Stillworker's Cap",
+          "path": "res://assets/characters/headgear/headgear_30.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_31",
+          "name": "Lamplighter's Peaked Hat",
+          "path": "res://assets/characters/headgear/headgear_31.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_32",
+          "name": "Warden Kettle Helm",
+          "path": "res://assets/characters/headgear/headgear_32.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_33",
+          "name": "Moth-Feather Hat",
+          "path": "res://assets/characters/headgear/headgear_33.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_34",
+          "name": "Mender's Veil",
+          "path": "res://assets/characters/headgear/headgear_34.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_35",
+          "name": "Wayfinder's Folded Hat",
+          "path": "res://assets/characters/headgear/headgear_35.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_36",
+          "name": "Foundry Soot Cap",
+          "path": "res://assets/characters/headgear/headgear_36.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_37",
+          "name": "Emberlore Circlet",
+          "path": "res://assets/characters/headgear/headgear_37.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_38",
+          "name": "Barkhide Antler Crown",
+          "path": "res://assets/characters/headgear/headgear_38.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_39",
+          "name": "Paper Party Crown",
+          "path": "res://assets/characters/headgear/headgear_39.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_40",
+          "name": "Fox-Eared Hood",
+          "path": "res://assets/characters/headgear/headgear_40.png",
+          "slot": "head"
         }
       ]
     },
@@ -687,17 +2040,161 @@
           "weapon_class": "scythe",
           "reach_px": 34,
           "feel": "wide arc"
+        },
+        {
+          "id": "weapon_09",
+          "name": "Mossbound Shortblade",
+          "path": "res://assets/characters/weapon/weapon_09.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_10",
+          "name": "Mossbound Longblade",
+          "path": "res://assets/characters/weapon/weapon_10.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_11",
+          "name": "Mossbound Maul",
+          "path": "res://assets/characters/weapon/weapon_11.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_12",
+          "name": "Mossbound Spear",
+          "path": "res://assets/characters/weapon/weapon_12.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_13",
+          "name": "Mossbound Dagger",
+          "path": "res://assets/characters/weapon/weapon_13.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_14",
+          "name": "Mossbound Hatchet",
+          "path": "res://assets/characters/weapon/weapon_14.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_15",
+          "name": "Mossbound Crystal Staff",
+          "path": "res://assets/characters/weapon/weapon_15.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_16",
+          "name": "Mossbound Scythe",
+          "path": "res://assets/characters/weapon/weapon_16.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_17",
+          "name": "Geode Shortblade",
+          "path": "res://assets/characters/weapon/weapon_17.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_18",
+          "name": "Geode Longblade",
+          "path": "res://assets/characters/weapon/weapon_18.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_19",
+          "name": "Geode Maul",
+          "path": "res://assets/characters/weapon/weapon_19.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_20",
+          "name": "Geode Spear",
+          "path": "res://assets/characters/weapon/weapon_20.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_21",
+          "name": "Geode Dagger",
+          "path": "res://assets/characters/weapon/weapon_21.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_22",
+          "name": "Geode Hatchet",
+          "path": "res://assets/characters/weapon/weapon_22.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_23",
+          "name": "Geode Crystal Staff",
+          "path": "res://assets/characters/weapon/weapon_23.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_24",
+          "name": "Geode Scythe",
+          "path": "res://assets/characters/weapon/weapon_24.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_25",
+          "name": "Cinderforged Shortblade",
+          "path": "res://assets/characters/weapon/weapon_25.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_26",
+          "name": "Cinderforged Longblade",
+          "path": "res://assets/characters/weapon/weapon_26.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_27",
+          "name": "Cinderforged Maul",
+          "path": "res://assets/characters/weapon/weapon_27.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_28",
+          "name": "Cinderforged Spear",
+          "path": "res://assets/characters/weapon/weapon_28.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_29",
+          "name": "Cinderforged Dagger",
+          "path": "res://assets/characters/weapon/weapon_29.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_30",
+          "name": "Cinderforged Hatchet",
+          "path": "res://assets/characters/weapon/weapon_30.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_31",
+          "name": "Cinderforged Crystal Staff",
+          "path": "res://assets/characters/weapon/weapon_31.png",
+          "slot": "main_hand"
+        },
+        {
+          "id": "weapon_32",
+          "name": "Cinderforged Scythe",
+          "path": "res://assets/characters/weapon/weapon_32.png",
+          "slot": "main_hand"
         }
       ]
     }
   },
-  "tint_note": "Greyscale layers are multiply-tinted. tint_channel groups layers that normally share a colour: skin (body), hair (hair + hair_back), cloth (each clothing item gets its own dye colour). face and weapon carry their own colours - draw untinted.",
+  "tint_note": "Greyscale layers are multiply-tinted. tint_channel groups layers that normally share a colour: skin (body), hair (hair + hair_back + brows), cloth (each clothing item gets its own dye colour). face, mouth and weapon carry their own colours. <stem>_dye.png masks add secondary / trim channels, glow and pattern coordinates (see characters.py).",
   "rarity_tiers": [
     "common",
     "uncommon",
     "rare",
     "epic"
   ],
-  "slot_note": "slot 'appearance' = character-creator choice (not loot); other slots are equippable gear with a matching 16x16 icon in ui/icons.png (same id)",
-  "hair_back_rule": "Show hair_back_NN only when the paired hair style is equipped."
+  "slot_note": "slot 'appearance' = cosmetic choice (not loot); other slots are equippable gear (variants 1-10 have items and icons in ui/icons.png; later variants are appearance-only, see data/cosmetics.json)",
+  "hair_back_rule": "hair_back_NN belongs to hair_NN and is shown only with it."
 }

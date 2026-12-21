@@ -15,7 +15,7 @@ const fn e(id: u8, key: &'static str, name: &'static str) -> EmoteDef {
 }
 
 /// Wheel order (clockwise from the top); ids are stable, append new ones.
-pub const EMOTES: [EmoteDef; 10] = [
+pub const EMOTES: [EmoteDef; 14] = [
     e(0, "wave", "Wave"),
     e(1, "heart", "Heart"),
     e(2, "laugh", "Laugh"),
@@ -26,7 +26,34 @@ pub const EMOTES: [EmoteDef; 10] = [
     e(7, "sad", "Sad"),
     e(8, "angry", "Grr"),
     e(9, "sleepy", "Sleepy"),
+    // Cosmetics update: emotes that pose the whole body; "photo" calls a group photo.
+    e(10, "sit", "Sit"),
+    e(11, "lean", "Lean"),
+    e(12, "dance", "Dance"),
+    e(13, "photo", "Group photo"),
 ];
+
+/// Id of the group-photo emote.
+pub const EMOTE_PHOTO: u8 = 13;
+
+/// The body pose an emote plays (and for how long; `None` = until the player moves).
+pub fn emote_pose(id: u8) -> Option<(coop_protocol::AnimState, Option<f32>)> {
+    use coop_protocol::AnimState as A;
+    Some(match id {
+        0 => (A::Wave, Some(2.0)),
+        2..=4 => (A::Cheer, Some(1.6)),
+        9 | 10 => (A::Sit, None),
+        11 => (A::Lean, None),
+        12 => (A::Dance, None),
+        EMOTE_PHOTO => (A::Cheer, Some(PHOTO_SECS)),
+        _ => return None,
+    })
+}
+
+/// How long everyone holds their pose for a group photo (seconds).
+pub const PHOTO_SECS: f32 = 3.0;
+/// Players within this distance of the caller join a group photo (px).
+pub const PHOTO_RADIUS: f32 = 160.0;
 
 /// Seconds an emote bubble stays up.
 pub const EMOTE_SECS: f32 = 2.6;
@@ -177,6 +204,10 @@ mod tests {
         }
         assert!(EMOTES.len() >= 8);
         assert_eq!(emote(200), None);
+        // Pose emotes play a body row; the plain bubbles don't.
+        assert!(emote_pose(10).is_some_and(|(_, t)| t.is_none()));
+        assert!(emote_pose(EMOTE_PHOTO).is_some());
+        assert!(emote_pose(1).is_none());
     }
 
     #[test]

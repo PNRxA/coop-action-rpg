@@ -417,9 +417,38 @@ def em_sleepy(p):
     p.put(small & inner, MAUVE)
 
 
+def em_sit(p):
+    # a little stool
+    p.seg(p.rect(5, 6, 12, 7), ramp(GOLD_D, hx("7a4c36"), hx("a8704a"), CREAM), top=1, bottom=1, back=0)
+    p.put(p.line((6, 8), (5, 11)) | p.line((11, 8), (12, 11)), hx("4a2f2a"))
+
+
+def em_lean(p):
+    # a wall and a slanted figure
+    p.put(p.rect(4, 3, 5, 11), MAUVE)
+    body = p.cap((7, 4), (10, 11), 1.3)
+    p.seg(body, BLUE_R, top=1, bottom=1, back=0)
+    p.put(p.ell(7, 3.5, 1.5, 1.5), hx("e2a77f"))
+
+
+def em_dance(p):
+    for x, y, c in ((5, 9, PLUM), (11, 5, BLUE_R[4])):
+        m = p.ell(x, y, 1.4, 1.2) | p.line((x + 1, y), (x + 1, y - 4)) | p.line((x + 1, y - 4), (x + 3, y - 3))
+        p.put(m, c)
+
+
+def em_photo(p):
+    cam = p.rect(4, 5, 13, 11) | p.rect(6, 4, 8, 4)
+    p.seg(cam, ramp(INK, hx("3d4456"), hx("7a8497"), hx("b9c2cf")), top=1, bottom=1, back=0)
+    p.put(p.ell(8.5, 8, 2.0, 2.0), AQUA)
+    p.put(p.px(12, 6), GOLD)
+
+
 EMOTE_ART = [("wave", em_wave), ("heart", em_heart), ("laugh", em_laugh), ("cheer", em_cheer),
              ("thumbs", em_thumbs), ("question", em_question), ("alert", em_alert), ("sad", em_sad),
-             ("angry", em_angry), ("sleepy", em_sleepy)]
+             ("angry", em_angry), ("sleepy", em_sleepy),
+             # round 3: emotes that pose the body (sit, lean, dance) and the group photo
+             ("sit", em_sit), ("lean", em_lean), ("dance", em_dance), ("photo", em_photo)]
 
 
 def emote(fn):
