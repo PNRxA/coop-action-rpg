@@ -85,12 +85,15 @@ impl PilotOpts {
     }
 }
 
+/// A planner for a zone with its closed gates: (zone id, closed gate cells, planner).
+type ZoneNav = (String, Vec<(i32, i32)>, Nav);
+
 /// The pilot in play.
 pub(super) struct PilotRun {
     pub opts: PilotOpts,
     pilot: Pilot,
     /// The planner for (zone, closed gates).
-    nav: Option<(String, Vec<(i32, i32)>, Nav)>,
+    nav: Option<ZoneNav>,
     held: Keys,
     mem: trial::Memory,
     menu_t: f32,

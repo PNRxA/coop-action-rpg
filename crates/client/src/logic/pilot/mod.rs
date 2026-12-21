@@ -596,7 +596,7 @@ impl Pilot {
                 // In the given order of preference: the first id that stands.
                 return ids
                     .iter()
-                    .find_map(|id| foes.iter().find(|f| f.id == *id && ok(&f)))
+                    .find_map(|id| foes.iter().find(|f| f.id == *id && ok(f)))
                     .copied();
             }
         };
@@ -669,9 +669,9 @@ impl Pilot {
         }
         // A flyer above: jump and slash up at it.
         let above = f.center.y < v.feet.y - 34.0;
-        if above && dx.abs() < 26.0 && v.on_floor && !self.last.jump {
-            k.jump = true;
-        } else if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
+        let jump_now = above && dx.abs() < 26.0 && v.on_floor && !self.last.jump;
+        let keep_rising = !v.on_floor && self.last.jump && v.vel.y < 0.0;
+        if jump_now || keep_rising {
             k.jump = true;
         }
         // Abilities now and then when close (the game refuses an empty slot, a cooldown or too
