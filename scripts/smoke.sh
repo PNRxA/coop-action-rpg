@@ -171,7 +171,17 @@ BASE_PORT="${SMOKE_PORT:-$((20000 + RANDOM % 20000))}"
 # ---------------------------------------------------------------------------------------------
 # Helpers available inside stages ($D = the stage's log dir, $URL = its server once started)
 # ---------------------------------------------------------------------------------------------
-gd() { "$GODOT" --headless "${PROJ[@]}" "$@"; }
+# Pacing. Headless Godot renders frames as fast as it can, so a frame budget (--quit-after)
+# meant a different amount of game time on a busy or an idle machine (the source of "flaky
+# under load" stages). Every run uses a fixed 1/60 s step (--fixed-fps 60): a frame is always
+# 1/60 s of game time. Single-client stages then run as fast as the CPU allows (much faster
+# than real time). Stages with a relay server (real time between clients) also cap at 60 fps
+# (--max-fps 60) so every client and the server stay near wall-clock time.
+gd() {
+  local pace=(--fixed-fps 60)
+  [ -n "${URL:-}" ] && pace+=(--max-fps 60)
+  "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@"
+}
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
 no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
 # Kill lines "[combat] kill e=E n=N by=#P max=M auth=#A" -> fails on duplicated or skipped kill
