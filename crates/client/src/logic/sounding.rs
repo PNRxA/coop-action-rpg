@@ -792,10 +792,16 @@ mod tests {
         let w = RoomId::first(11, 1);
         assert!(s.cleared(&w));
         assert_eq!((s.best, s.week_best(11), s.week_best(10)), (2, 1, 0));
-        // Old saves: the field defaults.
-        let c: crate::logic::character::Character =
-            serde_json::from_str(r#"{"name":"Old"}"#).unwrap_or_default();
-        assert_eq!(c.sounding, SoundingSave::default());
+        // Old saves (no `sounding` field) load with empty records; a saved record survives.
+        use crate::logic::character::Character;
+        let mut c = Character::new("Old");
+        c.sounding = s.clone();
+        let mut v: serde_json::Value = serde_json::from_str(&c.to_json()).unwrap();
+        assert_eq!(Character::from_json(&v.to_string()).unwrap().sounding, s);
+        v["character"].as_object_mut().unwrap().remove("sounding");
+        let old = Character::from_json(&v.to_string()).unwrap();
+        assert_eq!(old.sounding, SoundingSave::default());
+        assert_eq!(old.name, "Old");
     }
 
     #[test]

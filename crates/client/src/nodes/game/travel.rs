@@ -328,7 +328,7 @@ fn progress_path(character_save: &std::path::Path) -> PathBuf {
 impl ZoneFlow {
     /// Loads the world and picks the entry zone (command line, then the save, then the start).
     pub fn new(world_root: &mut Gd<Node2D>, code: &str, character_save: &std::path::Path) -> Self {
-        let world = world_def();
+        let mut world = world_def();
         let args = zone_args();
         crate::logic::enemy_ai::set_respawn_override(args.respawn);
         let path = progress_path(character_save);
@@ -338,8 +338,17 @@ impl ZoneFlow {
         let zone_id = args
             .zone
             .clone()
-            .filter(|z| world.zones.contains_key(z))
+            // (Test hook: a Sounding room id starts inside a dive.)
+            .filter(|z| world.zones.contains_key(z) || crate::logic::sounding::is_room(z))
             .unwrap_or_else(|| progress.entry_zone(&world).to_owned());
+        if let Some(r) = crate::logic::sounding::RoomId::parse(&zone_id)
+            && let Some(base) = world.zone(r.base_zone()).cloned()
+        {
+            let room = crate::logic::sounding::build_room(&base, &r);
+            std::rc::Rc::make_mut(&mut world)
+                .zones
+                .insert(room.id.clone(), room);
+        }
 
         let mut events = ZoneEvents::new_alloc();
         events.set_name("ZoneEvents");

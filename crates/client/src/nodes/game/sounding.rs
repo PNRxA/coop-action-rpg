@@ -168,7 +168,7 @@ impl Game {
             if e.brain().summon_only {
                 continue;
             }
-            if (900..912).contains(&e.id.0) {
+            if super::coop_event::is_pool_id(e.id) {
                 continue; // world-event pool (never runs here)
             }
             any = true;

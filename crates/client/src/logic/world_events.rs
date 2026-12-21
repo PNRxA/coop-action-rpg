@@ -102,6 +102,8 @@ impl EventKind {
                 "slag_galleries",
                 "crucible_hall",
                 "cinder_gate",
+                "banner_bridges",
+                "breathing_hall",
             ],
             EventKind::Rush => &[
                 "rootwound",
@@ -112,6 +114,8 @@ impl EventKind {
                 "glimmer_hall",
                 "slag_galleries",
                 "crucible_hall",
+                "windbreak_gallery",
+                "banner_bridges",
             ],
         }
     }

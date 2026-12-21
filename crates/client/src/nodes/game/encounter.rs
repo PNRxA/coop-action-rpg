@@ -190,9 +190,10 @@ impl Game {
         let mut dormant: Vec<(EntityId, f32)> = s
             .enemies
             .iter()
-            .filter(|(_, e)| {
+            .filter(|(id, e)| {
                 let e = e.bind();
-                e.brain().summon_only && !e.alive()
+                // Never a world event's dormant pool (ids 900-911).
+                e.brain().summon_only && !e.alive() && !super::coop_event::is_pool_id(**id)
             })
             .map(|(id, e)| {
                 let d = caller.map_or(0.0, |(p, _)| (e.bind().brain().home - p).length());
