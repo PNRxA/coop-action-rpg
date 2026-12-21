@@ -67,6 +67,7 @@ fn loot_item(def: u16, rarity: Rarity) -> Drop {
 impl Game {
     /// Runs one step of the self-test when it is due. Called every physics frame.
     pub(super) fn selftest_tick(&mut self, dt: f32) {
+        self.econ_selftest_tick(dt);
         let Some(mut t) = self.rpg.selftest.take() else {
             return;
         };

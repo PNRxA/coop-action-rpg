@@ -354,5 +354,77 @@
       }
     },
     "note": "floor switch that opens gates; interact (up) or strike it"
+  },
+  "forge": {
+    "sheet": "res://assets/props/forge.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    },
+    "note": "hub forge + anvil: crafting, upgrades, rerolls, salvage"
+  },
+  "stash_chest": {
+    "sheet": "res://assets/props/stash_chest.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "open": {
+        "row": 1,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "personal stash: shared by all of a player's characters"
+  },
+  "notice_board": {
+    "sheet": "res://assets/props/notice_board.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      46
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      }
+    },
+    "note": "bounty notice board"
   }
 }

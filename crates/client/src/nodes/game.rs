@@ -10,9 +10,12 @@ mod combat;
 mod settings;
 
 mod characters;
+mod econ;
+mod econ_selftest;
 mod menus;
 mod rpg;
 mod selftest;
+mod station;
 mod travel;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -808,6 +811,22 @@ impl Game {
     /// Everyone in the world gets XP and their own loot roll for each kill.
     /// Everyone in the world gets XP; each player rolls their own loot, popping out at `pos`.
     fn grant_kill_rewards(&mut self, s: &mut Session, xp: u32, enemy_level: u16, pos: V2) {
+        self.grant_kill_rewards_for(s, xp, None, enemy_level, false, pos);
+    }
+
+    /// [`Self::grant_kill_rewards`] with the enemy kind id (`enemies.json` key; `None` = the
+    /// enemy nearest `pos`), its level and elite flag: XP scales with the zone level (and elite),
+    /// loot tables follow kind + biome, and the kill counts for bounties and the compendium.
+    fn grant_kill_rewards_for(
+        &mut self,
+        s: &mut Session,
+        xp: u32,
+        kind: Option<&str>,
+        enemy_level: u16,
+        elite: bool,
+        pos: V2,
+    ) {
+        let xp = self.scaled_kill_xp(s, xp, elite);
         if xp > 0 {
             godot_print!("[game] +{xp} XP from a kill");
         }
@@ -825,7 +844,7 @@ impl Game {
             p.hp = p.max_hp;
         }
         if pos != V2::ZERO {
-            self.on_kill_loot(s, pos, enemy_level);
+            self.on_kill_loot(s, pos, kind, enemy_level, elite);
         }
         self.sync_character(s);
         self.save_character();

@@ -1,0 +1,196 @@
+//! Cosmetics: the dye catalogue and appearance-only look unlocks sold by the merchant.
+//!
+//! Dyes are account-wide unlocks (every character of the player can use them). The first twelve
+//! are the original free palette (`paperdoll::DYES`, kept in the same order so old saves cycle
+//! the same way); the rest are bought, crafted at the forge, or earned from compendium
+//! milestones. Gear look unlocks (`(Slot, variant)`) let the wardrobe show a part without ever
+//! owning the item.
+
+use coop_protocol::{Rgba8, Slot};
+
+use super::character::GEAR_LOOK_SLOTS;
+use super::items::{def_for_part, part_variants};
+
+/// How a dye is obtained.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DyeSource {
+    Free,
+    /// Sold in the merchant's cosmetics tab.
+    Shop(u32),
+    /// Made at the forge (see `data/recipes.json`).
+    Craft,
+    /// Granted by a compendium milestone.
+    Reward,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Dye {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub rgb: Rgba8,
+    pub source: DyeSource,
+}
+
+const fn mk_dye(
+    id: &'static str,
+    name: &'static str,
+    r: u8,
+    g: u8,
+    b: u8,
+    source: DyeSource,
+) -> Dye {
+    Dye {
+        id,
+        name,
+        rgb: Rgba8::rgb(r, g, b),
+        source,
+    }
+}
+
+use DyeSource::{Craft, Free, Reward, Shop};
+
+/// Every dye. Append only: ids are saved.
+pub const DYE_CATALOG: &[Dye] = &[
+    // The original free palette (same colours as `paperdoll::DYES`).
+    mk_dye("chalk", "Chalk", 240, 240, 235, Free),
+    mk_dye("soot", "Soot", 40, 40, 48, Free),
+    mk_dye("loam", "Loam", 70, 45, 30, Free),
+    mk_dye("tanbark", "Tanbark", 150, 90, 40, Free),
+    mk_dye("straw", "Straw", 230, 200, 110, Free),
+    mk_dye("brick", "Brick", 200, 60, 50, Free),
+    mk_dye("marigold", "Marigold", 230, 130, 50, Free),
+    mk_dye("fern", "Fern", 90, 170, 80, Free),
+    mk_dye("cornflower", "Cornflower", 60, 110, 170, Free),
+    mk_dye("heather", "Heather", 110, 80, 170, Free),
+    mk_dye("blossom", "Blossom", 220, 120, 170, Free),
+    mk_dye("pewter", "Pewter", 200, 200, 210, Free),
+    // Merchant dyes.
+    mk_dye("crimson", "Crimson", 170, 24, 40, Shop(60)),
+    mk_dye("coral", "Coral", 245, 120, 100, Shop(60)),
+    mk_dye("rust", "Rust", 160, 70, 40, Shop(60)),
+    mk_dye("apricot", "Apricot", 250, 180, 120, Shop(60)),
+    mk_dye("buttercup", "Buttercup", 250, 220, 60, Shop(60)),
+    mk_dye("olive", "Olive", 120, 120, 50, Shop(60)),
+    mk_dye("lime", "Lime", 160, 220, 60, Shop(80)),
+    mk_dye("pine", "Pine", 30, 90, 60, Shop(80)),
+    mk_dye("mint", "Mint", 150, 230, 190, Shop(80)),
+    mk_dye("teal", "Teal", 30, 130, 140, Shop(80)),
+    mk_dye("sky", "Sky", 130, 190, 240, Shop(80)),
+    mk_dye("navy", "Navy", 30, 40, 100, Shop(80)),
+    mk_dye("indigo", "Indigo", 70, 50, 140, Shop(100)),
+    mk_dye("lavender", "Lavender", 180, 160, 230, Shop(100)),
+    mk_dye("plum", "Plum", 110, 40, 90, Shop(100)),
+    mk_dye("rose", "Rose", 240, 90, 130, Shop(100)),
+    mk_dye("cocoa", "Cocoa", 100, 60, 50, Shop(100)),
+    mk_dye("sand", "Sand", 220, 200, 160, Shop(100)),
+    mk_dye("slate", "Slate", 90, 100, 120, Shop(120)),
+    mk_dye("charcoal", "Charcoal", 60, 60, 64, Shop(120)),
+    mk_dye("snow", "Snow", 255, 255, 255, Shop(150)),
+    mk_dye("ink", "Ink", 18, 18, 26, Shop(150)),
+    mk_dye("seafoam", "Seafoam", 110, 200, 170, Shop(150)),
+    mk_dye("peach", "Peach", 255, 200, 170, Shop(150)),
+    mk_dye("wine", "Wine", 100, 20, 40, Shop(200)),
+    mk_dye("moss", "Deep Moss", 60, 90, 40, Shop(200)),
+    mk_dye("glacier", "Glacier", 200, 235, 250, Shop(250)),
+    mk_dye("magenta", "Magenta", 210, 40, 160, Shop(250)),
+    // Forge-made dyes (gems + moss).
+    mk_dye("ember_red", "Ember Red", 255, 80, 40, Craft),
+    mk_dye("tide_blue", "Tide Blue", 40, 150, 255, Craft),
+    mk_dye("verdant", "Verdant", 40, 220, 110, Craft),
+    mk_dye("dusk_violet", "Dusk Violet", 150, 70, 230, Craft),
+    mk_dye("amber_glow", "Amber Glow", 255, 190, 60, Craft),
+    mk_dye("shell_bone", "Shell Bone", 235, 220, 190, Craft),
+    // Compendium rewards.
+    mk_dye("lantern_gold", "Lantern Gold", 255, 214, 90, Reward),
+    mk_dye("gloam", "Gloam", 70, 40, 110, Reward),
+    mk_dye("prism", "Prism", 160, 255, 240, Reward),
+    mk_dye("rootheart", "Rootheart", 140, 50, 30, Reward),
+    mk_dye("starsteel", "Starsteel", 170, 200, 230, Reward),
+    mk_dye("void", "Void", 10, 8, 20, Reward),
+];
+
+pub fn dye(id: &str) -> Option<&'static Dye> {
+    DYE_CATALOG.iter().find(|d| d.id == id)
+}
+
+/// Dye ids that need no unlock.
+pub fn free_dyes() -> impl Iterator<Item = &'static Dye> {
+    DYE_CATALOG.iter().filter(|d| d.source == Free)
+}
+
+/// Colours the wardrobe cycles through: free dyes first, then unlocked ones in catalogue order.
+pub fn usable_dye_colours(unlocked: &std::collections::BTreeSet<String>) -> Vec<Rgba8> {
+    DYE_CATALOG
+        .iter()
+        .filter(|d| d.source == Free || unlocked.contains(d.id))
+        .map(|d| d.rgb)
+        .collect()
+}
+
+/// Name of the dye with this colour, if it's a catalogue dye.
+pub fn dye_name(c: Rgba8) -> Option<&'static str> {
+    DYE_CATALOG.iter().find(|d| d.rgb == c).map(|d| d.name)
+}
+
+/// Price of an appearance-only look unlock for a gear part.
+pub fn look_price(slot: Slot, variant: u16) -> u32 {
+    let req = def_for_part(slot, variant).map_or(1, |d| u32::from(d.level_req));
+    let slot_base = match slot {
+        Slot::Weapon => 90,
+        Slot::Cape => 80,
+        Slot::Headgear => 70,
+        Slot::Top => 70,
+        _ => 60,
+    };
+    slot_base + 25 * req
+}
+
+/// Every gear look that can be unlocked in the shop.
+pub fn all_looks() -> Vec<(Slot, u16)> {
+    GEAR_LOOK_SLOTS
+        .iter()
+        .flat_map(|&s| (1..=part_variants(s)).map(move |v| (s, v)))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::paperdoll::DYES;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn catalogue_is_consistent() {
+        let ids: BTreeSet<_> = DYE_CATALOG.iter().map(|d| d.id).collect();
+        assert_eq!(ids.len(), DYE_CATALOG.len(), "unique ids");
+        let colours: BTreeSet<_> = DYE_CATALOG
+            .iter()
+            .map(|d| (d.rgb.r, d.rgb.g, d.rgb.b))
+            .collect();
+        assert_eq!(colours.len(), DYE_CATALOG.len(), "unique colours");
+        // Free dyes are exactly the original palette, in order.
+        let free: Vec<_> = free_dyes().map(|d| d.rgb).collect();
+        assert_eq!(free, DYES.to_vec());
+        assert!(DYE_CATALOG.len() >= 48, "plenty of dyes");
+        assert!(DYE_CATALOG.iter().any(|d| d.source == Reward));
+        assert!(DYE_CATALOG.iter().any(|d| d.source == Craft));
+    }
+
+    #[test]
+    fn unlocks_extend_the_cycle() {
+        let mut un = BTreeSet::new();
+        assert_eq!(usable_dye_colours(&un).len(), DYES.len());
+        un.insert("crimson".to_owned());
+        un.insert("bogus".to_owned());
+        let c = usable_dye_colours(&un);
+        assert_eq!(c.len(), DYES.len() + 1);
+        assert_eq!(dye_name(c[DYES.len()]), Some("Crimson"));
+    }
+
+    #[test]
+    fn looks_have_prices() {
+        let all = all_looks();
+        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8);
+        assert!(look_price(Slot::Weapon, 8) > look_price(Slot::Weapon, 1));
+    }
+}

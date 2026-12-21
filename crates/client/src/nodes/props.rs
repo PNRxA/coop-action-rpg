@@ -1,5 +1,5 @@
 //! Zone props: checkpoint shrines, chests, gates + levers, breakables, spikes, moving platforms,
-//! signposts and the merchant. Visuals come from `props.json` sheets.
+//! signposts, the merchant and the hub stations (forge, stash, bounty board). Visuals come from `props.json` sheets.
 //!
 //! Prop state is **local to each player** for now (a chest I open stays closed for my friends,
 //! a gate I open is open only for me). The ids are stable (`<zone>/<kind><n>`), so replicating
@@ -16,7 +16,7 @@ use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use super::zone_view::z;
 use super::{gv, layers};
 use crate::logic::math::{Rect, V2};
-use crate::logic::zone::{GateTrigger, ObjKind, TILE, ZoneDef, ZoneObject};
+use crate::logic::zone::{GateTrigger, ObjKind, Station, TILE, ZoneDef, ZoneObject};
 
 const SPIKE_DAMAGE: i32 = 3;
 /// How close (px, horizontally) the player must be to interact with a prop.
@@ -40,6 +40,11 @@ pub enum PropEvent {
         pos: V2,
     },
     MerchantTalk {
+        pos: V2,
+    },
+    /// Interact pressed at a forge / stash / bounty board.
+    StationUse {
+        station: Station,
         pos: V2,
     },
     ReadSign(String),
@@ -104,6 +109,7 @@ enum Kind {
     },
     Sign(String),
     Merchant,
+    Station(Station),
 }
 
 struct Prop {
@@ -134,6 +140,9 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
         ObjKind::Platform { .. } => ("moving_platform", "idle"),
         ObjKind::Sign(_) => ("signpost", "idle"),
         ObjKind::Merchant => ("merchant", "idle"),
+        ObjKind::Station(Station::Forge) => ("forge", "idle"),
+        ObjKind::Station(Station::Stash) => ("stash_chest", "closed"),
+        ObjKind::Station(Station::Board) => ("notice_board", "idle"),
         _ => return None,
     })
 }
@@ -292,6 +301,7 @@ impl ZoneProps {
             }
             ObjKind::Sign(text) => Kind::Sign(text.clone()),
             ObjKind::Merchant => Kind::Merchant,
+            ObjKind::Station(st) => Kind::Station(*st),
             _ => return None,
         };
         node.set_position(gv(pos));
@@ -505,6 +515,31 @@ impl ZoneProps {
                         prompt = Some("Up: talk");
                         if ctx.interact {
                             ev.push(PropEvent::MerchantTalk { pos: p.pos });
+                        }
+                    }
+                }
+                Kind::Station(st) => {
+                    let close = alive && near(p.pos, 40.0);
+                    if close {
+                        prompt = Some(match st {
+                            Station::Forge => "Up: use the forge",
+                            Station::Stash => "Up: open your stash",
+                            Station::Board => "Up: read the bounty board",
+                        });
+                        if ctx.interact {
+                            ev.push(PropEvent::StationUse {
+                                station: *st,
+                                pos: p.pos,
+                            });
+                        }
+                    }
+                    // The stash lid stands open while you're at it.
+                    if *st == Station::Stash
+                        && let Some(s) = &mut p.sprite
+                    {
+                        let want = if close { "open" } else { "closed" };
+                        if s.anim() != want {
+                            s.play(want);
                         }
                     }
                 }

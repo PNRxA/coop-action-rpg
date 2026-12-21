@@ -542,6 +542,78 @@
           2,
           8
         ]
+      },
+      {
+        "id": "mat_fibre",
+        "name": "Rootwound Fibre",
+        "atlas": [
+          3,
+          8
+        ]
+      },
+      {
+        "id": "mat_scrap",
+        "name": "Scrap Bundle",
+        "atlas": [
+          4,
+          8
+        ]
+      },
+      {
+        "id": "mat_ember",
+        "name": "Resonant Ember",
+        "atlas": [
+          5,
+          8
+        ]
+      },
+      {
+        "id": "potion_great",
+        "name": "Brimming Flask",
+        "atlas": [
+          6,
+          8
+        ]
+      },
+      {
+        "id": "potion_wrath",
+        "name": "Wrath Tincture",
+        "atlas": [
+          7,
+          8
+        ]
+      },
+      {
+        "id": "trinket_01",
+        "name": "Copper Charm",
+        "atlas": [
+          0,
+          9
+        ]
+      },
+      {
+        "id": "trinket_02",
+        "name": "Mossy Pebble",
+        "atlas": [
+          1,
+          9
+        ]
+      },
+      {
+        "id": "trinket_03",
+        "name": "Glintstone Ring",
+        "atlas": [
+          2,
+          9
+        ]
+      },
+      {
+        "id": "dye_vial",
+        "name": "Dye Vial",
+        "atlas": [
+          3,
+          9
+        ]
       }
     ]
   },

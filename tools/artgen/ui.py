@@ -27,7 +27,8 @@ STONE_R = ramp(STONE_D, STONE, STONE_L, STONE_LL, MIST)
 
 def icon(name):
     import ui2
-    for key, _, fn in ui2.NEW_ICONS:
+    import econ_art
+    for key, _, fn in ui2.NEW_ICONS + econ_art.ICONS:
         if key == name:
             return ui2._icon(fn)
     p = Painter(16, 16)
@@ -142,6 +143,8 @@ ICONS = [("weapon_01", "Shortblade"), ("weapon_02", "Longblade"), ("weapon_03", 
 
 import ui2 as _ui2  # noqa: E402
 ICONS = ICONS + [(k, n) for k, n, _ in _ui2.NEW_ICONS]
+import econ_art as _econ_art  # noqa: E402
+ICONS = ICONS + [(k, n) for k, n, _ in _econ_art.ICONS]
 
 
 def health_pip(full):

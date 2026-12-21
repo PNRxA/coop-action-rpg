@@ -66,7 +66,8 @@ through it). The validator fails if no floor is found.
 | `L` | lever (Up or a slash pulls it; opens gates bound to its char) | `lever` |
 | `o` / `x` | breakable pot / crate (slash it) | `pot` / `crate` |
 | `^` | floor spikes (damage + knockback) | `spikes` / `spikes down` (ceiling) |
-| `$` | merchant NPC (Up = talk; shop hook) | `merchant` |
+| `$` | merchant NPC (Up = talk; opens the shop) | `merchant` |
+| `&` / `%` / `!` | forge / stash chest / bounty board (Up = open the station screen) | `forge` / `stash` / `board` |
 | — | moving platform: travels `dx`,`dy` tiles and back | `platform <dx> <dy> [speed px/s]` |
 | — | signpost with text (`\n` = new line) | `sign <text>` |
 | `"` `,` `v` `l` `m` `*` `r` `k` | decorations: grass, rocks, vine, lantern, mushrooms, crystal, roots, skull | `deco <name>` |

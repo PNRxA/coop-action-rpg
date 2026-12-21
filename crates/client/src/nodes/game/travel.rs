@@ -995,8 +995,11 @@ impl Game {
                     .emit(&GString::from(&id), gv(pos));
             }
             PropEvent::MerchantTalk { pos } => {
-                s.toast("Pell the wandering moth: \"Wares soon, friend. Wares soon.\"");
+                self.open_station(s, super::station::Screen::Shop);
                 s.zone.events.signals().merchant_interact().emit(gv(pos));
+            }
+            PropEvent::StationUse { station, .. } => {
+                self.open_station(s, super::station::Screen::from(station));
             }
             PropEvent::ReadSign(text) => {
                 let feet = s.player.bind().feet();

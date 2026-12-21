@@ -189,10 +189,28 @@ because `focus_entered` handlers need `&mut Game`, which is bound while a screen
 
 ### Character save
 
-`{"version": 2, "character": {...}}`, written atomically. Loading is tolerant: missing fields
-take defaults, unknown fields are ignored, unknown item ids are dropped, and version-1 saves
-(the pre-RPG format) are migrated. A save from a newer game version is refused rather than
-truncated.
+`{"version": 3, "character": {...}}`, written atomically. Loading is tolerant: missing fields
+take defaults, unknown fields are ignored, unknown item ids are dropped, version-1 saves (the
+pre-RPG format) are migrated and version-2 saves load as-is (v3 only added `econ` — title,
+bounties, buy-back, today's shop purchases — and item `upgrades`). A save from a newer game
+version is refused rather than truncated.
+
+### Account save and economy
+
+`<profile dir>.account.json` (`{"version": 1, "account": {...}}`, same tolerance rules; an
+unreadable file is renamed `.broken` instead of overwritten) holds what all characters of a
+player share: stash items + coin vault, compendium, unlocked dyes / looks / titles and claimed
+milestones (`logic/account.rs`). The economy rules are plain Rust in `logic/` (`balance`,
+`shop`, `crafting`, `bounties`, `compendium`, `cosmetics`, `econ`); data in
+`crates/client/data/{balance,recipes}.json` (compiled in). Shop stock and bounty notices are
+seeded from the world code + UTC day, so co-op friends agree without any protocol message. The
+Godot side is `game/econ.rs` (account, kill/chest/zone hooks, milestones, audio via
+`ui_event`) and `game/station.rs` (all station screens, on their own canvas layer).
+
+Kill rewards: `Game::grant_kill_rewards_for(s, xp, kind, enemy_level, elite, pos)` (kind =
+`enemies.json` id or `None` for "the enemy nearest `pos`") scales XP by zone level and elite,
+rolls `loot::roll_kill_in(rng, enemy_level, player_level, &KillCtx { kind, biome, zone_level,
+elite })` and counts the kill for bounties and the compendium.
 
 ## Scaling notes / future work
 

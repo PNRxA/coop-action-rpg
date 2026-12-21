@@ -1,0 +1,262 @@
+//! Economy glue for a play session: the account save (stash, compendium, unlocks), kill/chest/
+//! zone hooks feeding bounties and the compendium, milestone rewards, zone-scaled kill XP and
+//! loot context. The screens themselves are in `game/station.rs`.
+//!
+//! Audio/feedback: every economy action calls [`ui_event`] with a stable name (`shop_buy`,
+//! `forge_upgrade`, `milestone`...), which plays the matching audio event.
+
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use coop_protocol::normalize_world_code;
+use godot::prelude::*;
+
+use super::station::Station;
+use super::{Game, Session};
+use crate::logic::account::{Account, account_path};
+use crate::logic::balance::balance;
+use crate::logic::bounties;
+use crate::logic::loot::{KillCtx, Rng};
+use crate::logic::math::V2;
+use crate::logic::shop::day_number;
+use crate::nodes::sheet_sprite::enemy_sheet_key;
+use crate::nodes::theme;
+
+/// Single hook for economy feedback (sounds, particles...). Names are stable: `shop_buy`,
+/// `shop_sell`, `shop_buyback`, `shop_unlock`, `forge_craft`, `forge_upgrade`, `forge_reroll`,
+/// `forge_salvage`, `stash_deposit`, `stash_withdraw`, `bounty_accept`, `bounty_complete`,
+/// `milestone`, `title_set`, `station_open`, `station_close`, `ui_error`, `ui_move`. Mapped to
+/// the audio director's named events here.
+pub(crate) fn ui_event(name: &'static str) {
+    use crate::logic::audio::ev;
+    let sound = match name {
+        "shop_buy" | "shop_sell" | "shop_buyback" | "stash_deposit" | "stash_withdraw" => ev::COIN,
+        "shop_unlock" | "title_set" => ev::EQUIP,
+        "forge_craft" | "forge_salvage" | "forge_upgrade" => ev::ITEM,
+        "forge_reroll" | "milestone" => ev::RARE_ITEM,
+        "bounty_complete" => ev::LEVEL_UP,
+        "station_open" => ev::INVENTORY_OPEN,
+        "station_close" => ev::INVENTORY_CLOSE,
+        "ui_error" | "bounty_abandon" => ev::UI_CANCEL,
+        "ui_move" => ev::UI_MOVE,
+        _ => ev::UI_CONFIRM,
+    };
+    crate::nodes::audio::play(sound);
+}
+
+/// Economy state that lives on `Game` (outside a session).
+#[derive(Default)]
+pub(super) struct EconState {
+    account: Option<Account>,
+    path: PathBuf,
+    dirty: bool,
+    save_t: f32,
+    sync_t: f32,
+    rng: Option<Rng>,
+    pub station: Option<Station>,
+    pub layer: Option<Gd<godot::classes::CanvasLayer>>,
+    pub selftest: Option<super::econ_selftest::EconSelfTest>,
+    pub selftest_checked: bool,
+}
+
+fn empty_account() -> &'static Account {
+    static A: OnceLock<Account> = OnceLock::new();
+    A.get_or_init(Account::default)
+}
+
+pub(super) fn now_day() -> u32 {
+    day_number(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs()),
+    )
+}
+
+impl Game {
+    /// Where the account file lives for the current profile directory.
+    pub(super) fn account_file(&self) -> PathBuf {
+        self.rpg
+            .store
+            .as_ref()
+            .map(|s| account_path(s.dir()))
+            .unwrap_or_default()
+    }
+
+    /// The account, loaded on first use.
+    pub(super) fn account(&mut self) -> &mut Account {
+        let path = self.account_file();
+        let e = &mut self.rpg.econ;
+        if e.account.is_none() || e.path != path {
+            let acct = if path.as_os_str().is_empty() {
+                Account::default()
+            } else {
+                match Account::load_from(&path) {
+                    Ok(a) => a,
+                    Err(err) => {
+                        // Keep the unreadable file for inspection instead of overwriting it.
+                        godot_warn!("account save unreadable ({err}); starting a fresh one");
+                        std::fs::rename(&path, path.with_extension("json.broken")).ok();
+                        Account::default()
+                    }
+                }
+            };
+            godot_print!("[econ] account loaded: {}", path.display());
+            e.account = Some(acct);
+            e.path = path;
+        }
+        e.account.get_or_insert_with(Account::default)
+    }
+
+    /// Read-only view (a fresh account if none is loaded yet).
+    pub(super) fn acct(&self) -> &Account {
+        self.rpg
+            .econ
+            .account
+            .as_ref()
+            .unwrap_or_else(|| empty_account())
+    }
+
+    /// Forgets the loaded account (it is re-read from disk on next use).
+    pub(super) fn reload_account(&mut self) {
+        self.rpg.econ.account = None;
+    }
+
+    pub(super) fn econ_rng(&mut self) -> &mut Rng {
+        self.rpg.econ.rng.get_or_insert_with(|| {
+            Rng::new(
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(7, |d| d.subsec_nanos())
+                    ^ std::process::id(),
+            )
+        })
+    }
+
+    pub(super) fn econ_save(&mut self) {
+        self.rpg.econ.dirty = false;
+        let path = self.rpg.econ.path.clone();
+        if path.as_os_str().is_empty() {
+            return;
+        }
+        if let Some(a) = &self.rpg.econ.account
+            && let Err(e) = a.save_to(&path)
+        {
+            godot_warn!("failed to save account: {e}");
+        }
+    }
+
+    pub(super) fn econ_mark_dirty(&mut self) {
+        self.rpg.econ.dirty = true;
+    }
+
+    /// Shares unlocks with the active character, records discoveries and grants milestones.
+    /// Returns the milestone messages (already logged and saved).
+    fn econ_claim(&mut self) -> Vec<String> {
+        let mut c = std::mem::take(&mut self.character);
+        let acct = self.account();
+        acct.sync_character(&mut c);
+        let (reached, coins) = acct.claim_milestones();
+        c.coins = c.coins.saturating_add(coins);
+        self.character = c;
+        let names: Vec<String> = reached
+            .iter()
+            .map(|m| format!("{}: {}", m.metric.name(), m.reward.describe()))
+            .collect();
+        if !names.is_empty() {
+            ui_event("milestone");
+            for n in &names {
+                godot_print!("[econ] milestone reached: {n}");
+            }
+            self.econ_save();
+            self.save_character();
+        }
+        names
+    }
+
+    /// [`Self::econ_claim`] with HUD toasts, for when the session is stored in `self`.
+    pub(super) fn econ_sync(&mut self) {
+        let names = self.econ_claim();
+        if let Some(s) = &mut self.session {
+            for n in &names {
+                s.rpg
+                    .hud
+                    .push(&format!("Compendium! {n}"), theme::COL_ACCENT);
+            }
+        }
+    }
+
+    /// World code + day used to seed the shop and bounty board.
+    pub(super) fn econ_world(s: &Session) -> String {
+        normalize_world_code(&s.zone.code)
+    }
+
+    /// Kill XP scaled by the zone's level (`balance.json` `zone_levels`).
+    pub(super) fn scaled_kill_xp(&self, s: &Session, xp: u32, elite: bool) -> u32 {
+        balance().kill_xp_for(xp, balance().zone_level(&s.zone.zone_id), elite)
+    }
+
+    /// Enemy kind id (`enemies.json` key) of the enemy closest to `pos` (the one that just died).
+    pub(super) fn kind_near(s: &Session, pos: V2) -> Option<&'static str> {
+        s.enemies
+            .values()
+            .map(|e| {
+                let e = e.bind();
+                let f = e.feet();
+                ((f.x - pos.x).abs() + (f.y - pos.y).abs(), e.state().kind)
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .filter(|(d, _)| *d < 48.0)
+            .and_then(|(_, k)| enemy_sheet_key(k))
+    }
+
+    /// Loot context of a kill at `pos` in the current zone.
+    pub(super) fn kill_ctx<'a>(s: &Session, pos: V2) -> KillCtx<'a> {
+        KillCtx {
+            elite: false,
+            kind: Self::kind_near(s, pos),
+            biome: Some(s.zone.zone().biome.id()),
+            zone_level: balance().zone_level(&s.zone.zone_id),
+        }
+    }
+
+    /// A kill counted for bounties and the compendium.
+    pub(super) fn econ_kill(&mut self, kind: Option<&str>) {
+        let Some(kind) = kind else {
+            return;
+        };
+        bounties::on_kill(&mut self.character, kind);
+        self.account().compendium.add_kill(kind);
+        self.econ_mark_dirty();
+    }
+
+    pub(super) fn econ_chest(&mut self) {
+        bounties::on_chest(&mut self.character);
+        self.account().compendium.chests += 1;
+        self.econ_mark_dirty();
+    }
+
+    /// Per-tick: zone discovery, periodic sync/milestones and autosave.
+    pub(super) fn econ_tick(&mut self, s: &mut Session, dt: f32) {
+        let zone = s.zone.zone_id.clone();
+        if self.account().compendium.see_zone(&zone) {
+            godot_print!("[econ] compendium: found zone {zone}");
+            self.econ_mark_dirty();
+        }
+        let e = &mut self.rpg.econ;
+        e.sync_t -= dt;
+        e.save_t -= dt;
+        if e.sync_t <= 0.0 {
+            e.sync_t = 1.0;
+            for n in self.econ_claim() {
+                s.rpg
+                    .hud
+                    .push(&format!("Compendium! {n}"), theme::COL_ACCENT);
+            }
+        }
+        if self.rpg.econ.dirty && self.rpg.econ.save_t <= 0.0 {
+            self.rpg.econ.save_t = 3.0;
+            self.econ_save();
+        }
+    }
+}

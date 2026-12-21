@@ -163,8 +163,28 @@ use WeaponClass::*;
 pub const RED_TONIC: DefId = 901;
 pub const HEARTY_DRAUGHT: DefId = 902;
 pub const EMBER_ELIXIR: DefId = 903;
+pub const BRIMMING_FLASK: DefId = 904;
+pub const WRATH_TINCTURE: DefId = 905;
 pub const CRAWLER_SHELL: DefId = 951;
 pub const GLIMMER_DUST: DefId = 952;
+pub const MOSS_TUFT: DefId = 953;
+pub const ROOT_FIBRE: DefId = 954;
+pub const COPPER_ORE: DefId = 955;
+pub const IRON_ORE: DefId = 956;
+pub const PRISM_SHARD: DefId = 957;
+pub const AMBER_BEAD: DefId = 958;
+pub const WINGSCALE: DefId = 959;
+pub const BLOOM_SEED: DefId = 960;
+pub const HORN_CHIP: DefId = 961;
+pub const LURK_SILK: DefId = 962;
+pub const LANTERN_CORE: DefId = 963;
+pub const STARSTEEL_ORE: DefId = 964;
+pub const SUNSTONE: DefId = 965;
+pub const TIDESTONE: DefId = 966;
+pub const VERDANT_GEM: DefId = 967;
+pub const DUSKSTONE: DefId = 968;
+pub const SCRAP_BUNDLE: DefId = 969;
+pub const RESONANT_EMBER: DefId = 970;
 
 /// The item catalogue. Append only; never reuse an id.
 pub const ITEM_DB: &[ItemDef] = &[
@@ -332,10 +352,78 @@ pub const ITEM_DB: &[ItemDef] = &[
         "A cracked carapace. Someone may want these.",
     ),
     material(2, "Glimmer Dust", "Faintly glowing powder."),
+    // Economy update: stronger brews and a material per biome / enemy kind.
+    potion(
+        4,
+        "Brimming Flask",
+        PotionEffect::Heal(100),
+        "Restores all of your HP.",
+    ),
+    potion(
+        5,
+        "Wrath Tincture",
+        PotionEffect::Fury {
+            pct: 50,
+            secs: 25.0,
+        },
+        "+50% Attack for 25 seconds.",
+    ),
+    material(3, "Moss Tuft", "Springy ruin moss. Brews and dyes."),
+    material(4, "Rootwound Fibre", "Tough root strands for bindings."),
+    material(5, "Copper Ore", "Soft ore from the old ruins."),
+    material(6, "Iron Ore", "Common forge ore."),
+    material(7, "Prism Shard", "A splinter of cave crystal."),
+    material(8, "Amber Bead", "Old resin with a warm glow."),
+    material(9, "Wingscale", "Powdery scales from a gloam moth."),
+    material(10, "Bloom Seed", "Hard seed spat by a bloomspitter."),
+    material(11, "Horn Chip", "A flake of stonehorn tusk."),
+    material(12, "Lurk Silk", "Sticky thread from a driplurk."),
+    material(13, "Lantern Core", "Still warm. Hums faintly."),
+    material(14, "Starsteel Ore", "Deep ore that rings when struck."),
+    material(15, "Sunstone", "A gem the colour of embers."),
+    material(16, "Tidestone", "A cool blue gem."),
+    material(17, "Verdant Gem", "A green gem with a leaf inside."),
+    material(18, "Duskstone", "A violet gem that drinks light."),
+    material(19, "Scrap Bundle", "Salvaged straps, rivets and plates."),
+    material(
+        20,
+        "Resonant Ember",
+        "Essence left when fine gear is salvaged.",
+    ),
 ];
 
 pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
     ITEM_DB.iter().find(|d| d.id == id)
+}
+
+/// Icon atlas key (`assets/ui/ui.json`) for items whose icon isn't derived from their look or
+/// name (economy materials, new brews, trinkets).
+pub fn icon_hint(id: DefId) -> Option<&'static str> {
+    Some(match id {
+        BRIMMING_FLASK => "potion_great",
+        WRATH_TINCTURE => "potion_wrath",
+        ROOT_FIBRE => "mat_fibre",
+        COPPER_ORE => "ore_copper",
+        IRON_ORE => "ore_iron",
+        PRISM_SHARD => "mat_crystal",
+        AMBER_BEAD => "mat_amber",
+        WINGSCALE => "mat_wing",
+        BLOOM_SEED => "drop_spitter_seed",
+        HORN_CHIP => "drop_horn",
+        LURK_SILK => "drop_silk",
+        LANTERN_CORE => "drop_colossus_core",
+        STARSTEEL_ORE => "ore_mythril",
+        SUNSTONE => "gem_ruby",
+        TIDESTONE => "gem_sapphire",
+        VERDANT_GEM => "gem_emerald",
+        DUSKSTONE => "gem_amethyst",
+        SCRAP_BUNDLE => "mat_scrap",
+        RESONANT_EMBER => "mat_ember",
+        601 => "trinket_01",
+        602 => "trinket_02",
+        603 => "trinket_03",
+        _ => return None,
+    })
 }
 
 /// Equippable item showing appearance part `variant` in `slot`, if any.
@@ -418,6 +506,13 @@ pub struct Item {
     pub affixes: Vec<Affix>,
     #[serde(default = "one")]
     pub count: u16,
+    /// Forge upgrades applied (+1..+N); each one also raised `ilvl` by one.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub upgrades: u8,
+}
+
+fn is_zero(v: &u8) -> bool {
+    *v == 0
 }
 
 impl Item {
@@ -429,6 +524,7 @@ impl Item {
             ilvl: 1,
             affixes: Vec::new(),
             count: count.max(1),
+            upgrades: 0,
         }
     }
 
@@ -446,6 +542,7 @@ impl Item {
             && self.def().is_some_and(ItemDef::stackable)
             && self.rarity == other.rarity
             && self.affixes == other.affixes
+            && self.upgrades == other.upgrades
     }
 
     pub fn level_req(&self) -> u16 {
@@ -480,9 +577,14 @@ impl Item {
 
     pub fn display_name(&self) -> String {
         let name = self.def().map_or("Unknown Item", |d| d.name);
-        match self.affixes.iter().max_by_key(|a| affix_weight(a)) {
+        let base = match self.affixes.iter().max_by_key(|a| affix_weight(a)) {
             Some(a) => format!("{} {name}", a.stat.affix_word()),
             None => name.to_owned(),
+        };
+        if self.upgrades > 0 {
+            format!("{base} +{}", self.upgrades)
+        } else {
+            base
         }
     }
 
@@ -677,6 +779,34 @@ pub fn roll_affixes(rarity: Rarity, ilvl: u16, mut roll: impl FnMut(u32) -> u32)
         });
     }
     out
+}
+
+/// Rolls one replacement affix whose stat is not in `exclude` (forge reroll). Same value
+/// formula as [`roll_affixes`]. `None` if every stat is excluded or the rarity has no affixes.
+pub fn roll_affix_excluding(
+    rarity: Rarity,
+    ilvl: u16,
+    exclude: &[Stat],
+    mut roll: impl FnMut(u32) -> u32,
+) -> Option<Affix> {
+    if affix_count(rarity) == 0 {
+        return None;
+    }
+    let pool: Vec<Stat> = Stat::ALL
+        .into_iter()
+        .filter(|s| !exclude.contains(s))
+        .collect();
+    if pool.is_empty() {
+        return None;
+    }
+    let stat = pool[roll(pool.len() as u32) as usize];
+    let level_scale = 100 + 25 * i32::from(ilvl.saturating_sub(1));
+    let quality = 70 + roll(31) as i32;
+    let v = affix_base(stat) * level_scale / 100 * affix_strength_pct(rarity) / 100 * quality / 100;
+    Some(Affix {
+        stat,
+        value: v.max(1),
+    })
 }
 
 #[cfg(test)]

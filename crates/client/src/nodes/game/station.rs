@@ -1,0 +1,1835 @@
+//! Hub station screens: the merchant (buy / sell / buy back / cosmetics), the forge (craft /
+//! upgrade / reroll / salvage), the stash (deposit / withdraw), the bounty board and the
+//! compendium. One list-and-details layout serves them all, styled by `theme.rs` and fully
+//! keyboard/gamepad navigable (Godot focus + `ui_*` actions; Esc / B backs out).
+//!
+//! Like the character menu, a screen is rebuilt after every change and focus is restored to a
+//! logical target, grabbed *deferred* (handlers need `&mut Game`, which is bound while building).
+//! Rules live in `logic/{shop,crafting,account,bounties,compendium}.rs`; this file only lists,
+//! describes and dispatches.
+
+use std::collections::HashMap;
+
+use coop_protocol::{EquipSlot, Rarity, Rgba8, Slot};
+use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
+use godot::classes::image::Format;
+use godot::classes::scroll_container::ScrollMode;
+use godot::classes::text_server::OverrunBehavior;
+use godot::classes::{
+    Button, CanvasLayer, ColorRect, Control, HBoxContainer, Image, ImageTexture, Input, Label,
+    PanelContainer, RichTextLabel, ScrollContainer, Texture2D, VBoxContainer,
+};
+use godot::prelude::*;
+
+use super::econ::{now_day, ui_event};
+use super::{Game, Session};
+use crate::logic::balance::{Cost, balance};
+use crate::logic::bounties::{self, Goal};
+use crate::logic::character::item_for_look;
+use crate::logic::compendium::{self, ENEMY_KINDS, MILESTONES, TITLES};
+use crate::logic::cosmetics::{self, DYE_CATALOG, DyeSource};
+use crate::logic::crafting::{self, Crafted, Target, recipes};
+use crate::logic::items::{DefId, ITEM_DB, Item, ItemKind, def_for_part, item_def, tooltip};
+use crate::logic::shop;
+use crate::logic::zone;
+use crate::nodes::theme;
+
+const PANEL_W: f32 = 608.0;
+const PANEL_H: f32 = 332.0;
+const LIST_W: f32 = 300.0;
+const ROW_H: f32 = 20.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Screen {
+    Shop,
+    Forge,
+    Stash,
+    Board,
+    Compendium,
+}
+
+impl From<zone::Station> for Screen {
+    fn from(s: zone::Station) -> Self {
+        match s {
+            zone::Station::Forge => Screen::Forge,
+            zone::Station::Stash => Screen::Stash,
+            zone::Station::Board => Screen::Board,
+        }
+    }
+}
+
+impl Screen {
+    fn title(self) -> &'static str {
+        match self {
+            Screen::Shop => "Pell's Wares",
+            Screen::Forge => "Forge",
+            Screen::Stash => "Stash",
+            Screen::Board => "Bounty Board",
+            Screen::Compendium => "Compendium",
+        }
+    }
+
+    fn tabs(self) -> &'static [&'static str] {
+        match self {
+            Screen::Shop => &["Buy", "Sell", "Buy back", "Cosmetics"],
+            Screen::Forge => &["Craft", "Upgrade", "Reroll", "Salvage"],
+            Screen::Stash => &["Deposit", "Withdraw"],
+            Screen::Board => &["Bounties"],
+            Screen::Compendium => &["Milestones", "Items", "Looks", "Foes & zones", "Titles"],
+        }
+    }
+}
+
+/// What a list row stands for.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Key {
+    /// A non-interactive section title.
+    Header,
+    Staple(DefId),
+    Gear(usize),
+    Bag(usize),
+    Equipped(EquipSlot),
+    Buyback(usize),
+    Dye(&'static str),
+    Look(Slot, u16),
+    Recipe(usize),
+    StashSlot(usize),
+    CoinsIn,
+    CoinsOut,
+    Offer(usize),
+    Active(usize),
+    Milestone(usize),
+    ItemDef(DefId),
+    Kind(usize),
+    Zone(String),
+    Title(&'static str),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Act {
+    Buy(u16),
+    Sell,
+    BuyBack,
+    Unlock,
+    Craft,
+    Upgrade,
+    Reroll(usize),
+    Salvage,
+    Deposit,
+    Withdraw,
+    DepositCoins(u32),
+    WithdrawCoins(u32),
+    Accept,
+    TurnIn,
+    Abandon,
+    UseTitle,
+    Cancel,
+}
+
+#[derive(Clone)]
+enum Icon {
+    None,
+    Item(DefId),
+    Swatch(Rgba8),
+}
+
+#[derive(Clone)]
+struct Entry {
+    key: Key,
+    label: String,
+    right: String,
+    icon: Icon,
+    color: Color,
+}
+
+impl Entry {
+    fn header(text: impl Into<String>) -> Self {
+        Self {
+            key: Key::Header,
+            label: text.into(),
+            right: String::new(),
+            icon: Icon::None,
+            color: theme::COL_ACCENT,
+        }
+    }
+
+    fn new(key: Key, label: impl Into<String>, right: impl Into<String>) -> Self {
+        Self {
+            key,
+            label: label.into(),
+            right: right.into(),
+            icon: Icon::None,
+            color: theme::COL_TEXT,
+        }
+    }
+
+    fn icon(mut self, icon: Icon) -> Self {
+        self.icon = icon;
+        self
+    }
+
+    fn color(mut self, c: Color) -> Self {
+        self.color = c;
+        self
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum SFocus {
+    Tab(usize),
+    Entry(usize),
+    Action(usize),
+    Close,
+}
+
+/// An open station screen.
+pub(crate) struct Station {
+    pub screen: Screen,
+    pub tab: usize,
+    sel: Option<usize>,
+    confirm: bool,
+    focus: SFocus,
+    widgets: HashMap<SFocus, Gd<Control>>,
+    details: Option<Gd<RichTextLabel>>,
+    root: Option<Gd<Control>>,
+    message: String,
+    world: String,
+    day: u32,
+    /// (zone id, display name) of every zone, for the compendium.
+    zones: Vec<(String, String)>,
+    entries: Vec<Entry>,
+}
+
+fn label(text: &str, variation: &str) -> Gd<Label> {
+    let mut l = Label::new_alloc();
+    l.set_text(text);
+    if !variation.is_empty() {
+        l.set_theme_type_variation(variation);
+    }
+    l
+}
+
+fn button(text: &str) -> Gd<Button> {
+    let mut b = Button::new_alloc();
+    b.set_text(text);
+    b
+}
+
+fn vbox(sep: i32) -> Gd<VBoxContainer> {
+    let mut v = VBoxContainer::new_alloc();
+    v.add_theme_constant_override("separation", sep);
+    v
+}
+
+fn hbox(sep: i32) -> Gd<HBoxContainer> {
+    let mut h = HBoxContainer::new_alloc();
+    h.add_theme_constant_override("separation", sep);
+    h
+}
+
+fn spacer() -> Gd<Control> {
+    let mut c = Control::new_alloc();
+    c.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    c
+}
+
+fn swatch(c: Rgba8) -> Option<Gd<Texture2D>> {
+    let mut img = Image::create_empty(12, 12, false, Format::RGBA8)?;
+    img.fill(Color::from_rgba8(20, 16, 30, 255));
+    img.fill_rect(
+        Rect2i::new(Vector2i::new(1, 1), Vector2i::new(10, 10)),
+        crate::nodes::color(c),
+    );
+    ImageTexture::create_from_image(&img).map(Gd::upcast)
+}
+
+fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
+    rt.clear();
+    for (i, (text, col)) in lines.iter().enumerate() {
+        if i > 0 {
+            rt.newline();
+        }
+        rt.push_color(*col);
+        rt.add_text(text);
+        rt.pop();
+    }
+}
+
+fn item_name(d: DefId) -> &'static str {
+    item_def(d).map_or("?", |d| d.name)
+}
+
+fn is_gear(it: &Item) -> bool {
+    it.def().is_some_and(|d| d.equip_slot().is_some())
+}
+
+fn salvage_needs_confirm(it: &Item) -> bool {
+    it.rarity >= Rarity::Rare || it.upgrades > 0
+}
+
+impl Game {
+    // -- open / close / keys ------------------------------------------------------------------
+
+    /// Station screens draw on their own canvas layer, above the HUD and zone banners.
+    fn station_layer(&mut self) -> Gd<CanvasLayer> {
+        if let Some(l) = &self.rpg.econ.layer {
+            return l.clone();
+        }
+        let mut l = CanvasLayer::new_alloc();
+        l.set_name("StationLayer");
+        l.set_layer(20);
+        self.base_mut().add_child(&l);
+        self.rpg.econ.layer = Some(l.clone());
+        l
+    }
+
+    pub(super) fn station_is_open(&self) -> bool {
+        self.rpg.econ.station.is_some()
+    }
+
+    /// Opens a station screen (called from zone prop events; the session is borrowed out).
+    pub(super) fn open_station(&mut self, s: &Session, screen: Screen) {
+        let zones = s
+            .zone
+            .world
+            .zones
+            .values()
+            .map(|z| (z.id.clone(), z.name.clone()))
+            .collect();
+        let world = Self::econ_world(s);
+        self.open_station_with(screen, world, zones);
+    }
+
+    /// Opens a station screen while the session is stored in `self` (menu buttons, tests).
+    pub(super) fn open_station_here(&mut self, screen: Screen) {
+        let Some(s) = self.session.take() else {
+            return;
+        };
+        self.open_station(&s, screen);
+        self.session = Some(s);
+    }
+
+    fn open_station_with(&mut self, screen: Screen, world: String, zones: Vec<(String, String)>) {
+        self.close_menu();
+        self.account();
+        self.econ_sync();
+        self.rpg.econ.station = Some(Station {
+            screen,
+            tab: 0,
+            sel: None,
+            confirm: false,
+            focus: SFocus::Entry(0),
+            widgets: HashMap::new(),
+            details: None,
+            root: None,
+            message: String::new(),
+            world,
+            day: now_day(),
+            zones,
+            entries: Vec::new(),
+        });
+        ui_event("station_open");
+        godot_print!("[ui] station opened: {}", screen.title());
+        self.station_rebuild();
+    }
+
+    pub(super) fn close_station(&mut self) {
+        if let Some(mut st) = self.rpg.econ.station.take() {
+            if let Some(mut r) = st.root.take() {
+                r.queue_free();
+            }
+            ui_event("station_close");
+            godot_print!("[ui] station closed: {}", st.screen.title());
+            self.econ_save();
+            self.save_character();
+        }
+    }
+
+    /// Station keys (run before the character-menu hotkeys). Returns true if a station is open.
+    pub(super) fn station_hotkeys(&mut self) -> bool {
+        let Some(st) = &self.rpg.econ.station else {
+            return false;
+        };
+        let has_sel = st.sel.is_some();
+        let i = Input::singleton();
+        if i.is_action_just_pressed("ui_cancel") || i.is_action_just_pressed("menu") {
+            if has_sel {
+                self.station_cancel();
+            } else {
+                self.close_station();
+            }
+        } else if i.is_action_just_pressed("inventory") {
+            self.close_station();
+        }
+        true
+    }
+
+    pub(super) fn station_set_tab(&mut self, tab: usize) {
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.tab = tab.min(st.screen.tabs().len() - 1);
+            st.sel = None;
+            st.confirm = false;
+            st.focus = SFocus::Tab(st.tab);
+        }
+        self.station_rebuild();
+    }
+
+    fn station_cancel(&mut self) {
+        if let Some(st) = &mut self.rpg.econ.station {
+            if let Some(i) = st.sel.take() {
+                st.focus = SFocus::Entry(i);
+            }
+            st.confirm = false;
+        }
+        self.station_rebuild();
+    }
+
+    fn station_select(&mut self, i: usize) {
+        let key = self
+            .rpg
+            .econ
+            .station
+            .as_ref()
+            .and_then(|st| st.entries.get(i))
+            .map(|e| e.key.clone());
+        let Some(key) = key else {
+            return;
+        };
+        if self.station_actions(&key).is_empty() {
+            return;
+        }
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.sel = Some(i);
+            st.confirm = false;
+            st.focus = SFocus::Action(0);
+        }
+        self.station_rebuild();
+    }
+
+    fn station_hover(&mut self, f: SFocus) {
+        let Some(st) = &mut self.rpg.econ.station else {
+            return;
+        };
+        if st.sel.is_some() {
+            return;
+        }
+        if st.focus != f {
+            ui_event("ui_move");
+        }
+        st.focus = f;
+        let key = match f {
+            SFocus::Entry(i) => st.entries.get(i).map(|e| e.key.clone()),
+            _ => None,
+        };
+        let lines = key.map_or_else(|| self.station_hint(), |k| self.station_details(&k));
+        if let Some(rt) = self
+            .rpg
+            .econ
+            .station
+            .as_mut()
+            .and_then(|st| st.details.as_mut())
+        {
+            write_lines(rt, &lines);
+        }
+    }
+
+    /// Selects the row with `key` on the current tab and runs `act` on it, as if the player had
+    /// pressed the buttons (used by the self-test). Returns whether the action succeeded.
+    pub(super) fn station_run(&mut self, key: Key, act: Act) -> bool {
+        let idx = self
+            .rpg
+            .econ
+            .station
+            .as_ref()
+            .and_then(|st| st.entries.iter().position(|e| e.key == key));
+        let Some(idx) = idx else {
+            godot_print!("[ui] station_run: no row {key:?}");
+            return false;
+        };
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.sel = Some(idx);
+        }
+        self.station_rebuild();
+        self.station_act(act)
+    }
+
+    /// Row keys of the current tab (self-test helper).
+    pub(super) fn station_keys(&self) -> Vec<Key> {
+        self.rpg
+            .econ
+            .station
+            .as_ref()
+            .map(|st| st.entries.iter().map(|e| e.key.clone()).collect())
+            .unwrap_or_default()
+    }
+
+    // -- actions ------------------------------------------------------------------------------
+
+    fn station_actions(&self, key: &Key) -> Vec<(String, Act)> {
+        let Some(st) = &self.rpg.econ.station else {
+            return Vec::new();
+        };
+        let c = &self.character;
+        let mut v: Vec<(String, Act)> = match (st.screen, st.tab, key) {
+            (Screen::Shop, _, Key::Staple(_)) => {
+                vec![("Buy 1".into(), Act::Buy(1)), ("Buy 5".into(), Act::Buy(5))]
+            }
+            (Screen::Shop, _, Key::Gear(_)) => vec![("Buy".into(), Act::Buy(1))],
+            (Screen::Shop, _, Key::Bag(_)) => vec![("Sell".into(), Act::Sell)],
+            (Screen::Shop, _, Key::Buyback(_)) => vec![("Buy back".into(), Act::BuyBack)],
+            (Screen::Shop, _, Key::Dye(_) | Key::Look(..)) => {
+                vec![("Unlock".into(), Act::Unlock)]
+            }
+            (Screen::Forge, _, Key::Recipe(_)) => vec![("Craft".into(), Act::Craft)],
+            (Screen::Forge, 1, Key::Bag(_) | Key::Equipped(_)) => {
+                vec![("Upgrade +1".into(), Act::Upgrade)]
+            }
+            (Screen::Forge, 2, k @ (Key::Bag(_) | Key::Equipped(_))) => {
+                let t = match k {
+                    Key::Bag(i) => Target::Bag(*i),
+                    Key::Equipped(s) => Target::Equipped(*s),
+                    _ => unreachable!(),
+                };
+                crafting::target_item(c, t)
+                    .map(|it| {
+                        it.affixes
+                            .iter()
+                            .enumerate()
+                            .map(|(n, a)| {
+                                (
+                                    format!("Reroll {}", a.stat.format_mod(a.value)),
+                                    Act::Reroll(n),
+                                )
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            }
+            (Screen::Forge, 3, Key::Bag(i)) => {
+                let confirm = st.confirm && c.bag.get(*i).is_some_and(salvage_needs_confirm);
+                vec![(
+                    if confirm {
+                        "Really salvage?".into()
+                    } else {
+                        "Salvage".into()
+                    },
+                    Act::Salvage,
+                )]
+            }
+            (Screen::Stash, _, Key::Bag(_)) => vec![("Deposit".into(), Act::Deposit)],
+            (Screen::Stash, _, Key::StashSlot(_)) => vec![("Withdraw".into(), Act::Withdraw)],
+            (Screen::Stash, _, Key::CoinsIn) => vec![
+                ("Deposit 100".into(), Act::DepositCoins(100)),
+                ("Deposit all".into(), Act::DepositCoins(u32::MAX)),
+            ],
+            (Screen::Stash, _, Key::CoinsOut) => vec![
+                ("Withdraw 100".into(), Act::WithdrawCoins(100)),
+                ("Withdraw all".into(), Act::WithdrawCoins(u32::MAX)),
+            ],
+            (Screen::Board, _, Key::Offer(_)) => vec![("Accept".into(), Act::Accept)],
+            (Screen::Board, _, Key::Active(_)) => vec![
+                ("Turn in".into(), Act::TurnIn),
+                ("Abandon".into(), Act::Abandon),
+            ],
+            (Screen::Compendium, _, Key::Title(id)) if self.acct().titles.contains(*id) => {
+                vec![("Use this title".into(), Act::UseTitle)]
+            }
+            _ => Vec::new(),
+        };
+        if !v.is_empty() {
+            v.push(("Cancel".into(), Act::Cancel));
+        }
+        v
+    }
+
+    /// Runs `act` on the selected row. Returns whether it succeeded.
+    pub(super) fn station_act(&mut self, act: Act) -> bool {
+        let Some(st) = &self.rpg.econ.station else {
+            return false;
+        };
+        if act == Act::Cancel {
+            self.station_cancel();
+            return true;
+        }
+        let Some(key) = st
+            .sel
+            .and_then(|i| st.entries.get(i))
+            .map(|e| e.key.clone())
+        else {
+            return false;
+        };
+        let (world, day, screen, sel) = (st.world.clone(), st.day, st.screen, st.sel);
+        // Two-step salvage for valuable items.
+        if act == Act::Salvage
+            && let Key::Bag(i) = key
+            && self.character.bag.get(i).is_some_and(salvage_needs_confirm)
+            && !st.confirm
+        {
+            if let Some(st) = &mut self.rpg.econ.station {
+                st.confirm = true;
+                st.focus = SFocus::Action(0);
+            }
+            self.station_rebuild();
+            return false;
+        }
+        let result = self.station_apply(act, &key, &world, day);
+        let ok = result.is_ok();
+        let msg = match result {
+            Ok((event, msg)) => {
+                ui_event(event);
+                msg
+            }
+            Err(msg) => {
+                ui_event("ui_error");
+                msg
+            }
+        };
+        godot_print!("[ui] {}: {msg}", screen.title());
+        self.econ_mark_dirty();
+        self.econ_save();
+        self.save_character();
+        if let Some(mut s) = self.session.take() {
+            self.apply_character(&mut s);
+            self.session = Some(s);
+        }
+        self.econ_sync();
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.message = msg;
+            st.sel = None;
+            st.confirm = false;
+            st.focus = SFocus::Entry(sel.unwrap_or(0));
+        }
+        self.station_rebuild();
+        ok
+    }
+
+    /// Performs an action; Ok((ui event, message)) or Err(message).
+    fn station_apply(
+        &mut self,
+        act: Act,
+        key: &Key,
+        world: &str,
+        day: u32,
+    ) -> Result<(&'static str, String), String> {
+        let tab = self.rpg.econ.station.as_ref().map_or(0, |s| s.tab);
+        let screen = self.rpg.econ.station.as_ref().map(|s| s.screen);
+        let target = |k: &Key| match k {
+            Key::Bag(i) => Some(Target::Bag(*i)),
+            Key::Equipped(s) => Some(Target::Equipped(*s)),
+            _ => None,
+        };
+        let e = |x: &dyn std::fmt::Display| format!("Can't: {x}");
+        match (act, key) {
+            (Act::Buy(n), Key::Staple(d)) => shop::buy_staple(&mut self.character, *d, n)
+                .map(|it| ("shop_buy", format!("Bought {}", it.label())))
+                .map_err(|x| e(&x)),
+            (Act::Buy(_), Key::Gear(i)) => shop::buy_gear(&mut self.character, world, day, *i)
+                .map(|it| ("shop_buy", format!("Bought {}", it.display_name())))
+                .map_err(|x| e(&x)),
+            (Act::Sell, Key::Bag(i)) => {
+                let name = self
+                    .character
+                    .bag
+                    .get(*i)
+                    .map(Item::label)
+                    .unwrap_or_default();
+                shop::sell(&mut self.character, *i)
+                    .map(|p| ("shop_sell", format!("Sold {name} for {p} coins")))
+                    .map_err(|x| e(&x))
+            }
+            (Act::BuyBack, Key::Buyback(i)) => shop::buy_back(&mut self.character, *i)
+                .map(|it| ("shop_buyback", format!("Bought back {}", it.label())))
+                .map_err(|x| e(&x)),
+            (Act::Unlock, Key::Dye(id)) => {
+                let mut c = std::mem::take(&mut self.character);
+                let r = shop::buy_dye(&mut c, self.account(), id);
+                self.character = c;
+                r.map(|p| {
+                    let n = cosmetics::dye(id).map_or("?", |d| d.name);
+                    ("shop_unlock", format!("Unlocked {n} dye for {p} coins"))
+                })
+                .map_err(|x| e(&x))
+            }
+            (Act::Unlock, Key::Look(slot, v)) => {
+                let mut c = std::mem::take(&mut self.character);
+                let r = shop::buy_look(&mut c, self.account(), *slot, *v);
+                self.character = c;
+                r.map(|p| {
+                    let n = item_for_look(*slot, *v).unwrap_or("?");
+                    (
+                        "shop_unlock",
+                        format!("Unlocked the {n} look for {p} coins"),
+                    )
+                })
+                .map_err(|x| e(&x))
+            }
+            (Act::Craft, Key::Recipe(i)) => {
+                let r = recipes().get(*i).ok_or("Can't: no recipe")?;
+                let mut c = std::mem::take(&mut self.character);
+                let mut rng = self.econ_rng().clone();
+                let out = crafting::craft(&mut c, self.account(), r, &mut rng);
+                *self.econ_rng() = rng;
+                self.character = c;
+                out.map(|o| {
+                    let what = match o {
+                        Crafted::Item(it) => it.label(),
+                        Crafted::Dye(d) => {
+                            format!("{} dye", cosmetics::dye(&d).map_or("?", |d| d.name))
+                        }
+                    };
+                    ("forge_craft", format!("Crafted {what}"))
+                })
+                .map_err(|x| e(&x))
+            }
+            (Act::Upgrade, k) => {
+                let t = target(k).ok_or("Can't: nothing selected")?;
+                crafting::upgrade(&mut self.character, t)
+                    .map(|n| {
+                        let name = crafting::target_item(&self.character, t)
+                            .map(Item::display_name)
+                            .unwrap_or_default();
+                        ("forge_upgrade", format!("Upgraded to +{n}: {name}"))
+                    })
+                    .map_err(|x| e(&x))
+            }
+            (Act::Reroll(n), k) => {
+                let t = target(k).ok_or("Can't: nothing selected")?;
+                let mut rng = self.econ_rng().clone();
+                let r = crafting::reroll(&mut self.character, t, n, &mut rng);
+                *self.econ_rng() = rng;
+                r.map(|()| {
+                    let a = crafting::target_item(&self.character, t)
+                        .and_then(|it| it.affixes.get(n).copied());
+                    let what = a.map_or_else(String::new, |a| a.stat.format_mod(a.value));
+                    ("forge_reroll", format!("Rerolled into {what}"))
+                })
+                .map_err(|x| e(&x))
+            }
+            (Act::Salvage, Key::Bag(i)) => {
+                let name = self
+                    .character
+                    .bag
+                    .get(*i)
+                    .map(Item::label)
+                    .unwrap_or_default();
+                let mut c = std::mem::take(&mut self.character);
+                let r = crafting::salvage(&mut c, self.account(), *i);
+                self.character = c;
+                r.map(|got| {
+                    let list: Vec<String> = got.iter().map(Item::label).collect();
+                    (
+                        "forge_salvage",
+                        format!("Salvaged {name}: {}", list.join(", ")),
+                    )
+                })
+                .map_err(|x| e(&x))
+            }
+            (Act::Deposit, Key::Bag(i)) => {
+                let name = self
+                    .character
+                    .bag
+                    .get(*i)
+                    .map(Item::label)
+                    .unwrap_or_default();
+                let mut c = std::mem::take(&mut self.character);
+                let r = self.account().deposit(&mut c, *i);
+                self.character = c;
+                r.map(|()| ("stash_deposit", format!("Stored {name}")))
+                    .map_err(|x| e(&x))
+            }
+            (Act::Withdraw, Key::StashSlot(i)) => {
+                let name = self
+                    .acct()
+                    .stash
+                    .get(*i)
+                    .map(Item::label)
+                    .unwrap_or_default();
+                let mut c = std::mem::take(&mut self.character);
+                let r = self.account().withdraw(&mut c, *i);
+                self.character = c;
+                r.map(|()| ("stash_withdraw", format!("Took {name}")))
+                    .map_err(|x| e(&x))
+            }
+            (Act::DepositCoins(n), Key::CoinsIn) => {
+                let mut c = std::mem::take(&mut self.character);
+                let moved = self.account().deposit_coins(&mut c, n);
+                self.character = c;
+                Ok(("stash_deposit", format!("Stored {moved} coins")))
+            }
+            (Act::WithdrawCoins(n), Key::CoinsOut) => {
+                let mut c = std::mem::take(&mut self.character);
+                let moved = self.account().withdraw_coins(&mut c, n);
+                self.character = c;
+                Ok(("stash_withdraw", format!("Took {moved} coins")))
+            }
+            (Act::Accept, Key::Offer(i)) => {
+                let o = bounties::offers(world, day)
+                    .into_iter()
+                    .nth(*i)
+                    .ok_or("Can't: no such notice")?;
+                bounties::accept(&mut self.character, &o)
+                    .map(|()| ("bounty_accept", format!("Accepted: {}", o.goal.describe())))
+                    .map_err(|x| e(&x))
+            }
+            (Act::TurnIn, Key::Active(i)) => match bounties::complete(&mut self.character, *i) {
+                Ok(p) => {
+                    self.account().compendium.bounties += 1;
+                    let mut msg = format!(
+                        "Bounty done! +{} coins, +{} XP, {}",
+                        p.coins,
+                        p.xp,
+                        p.material.label()
+                    );
+                    if p.levels > 0 {
+                        msg.push_str(&format!("  Level up! Lv{}", self.character.level));
+                    }
+                    Ok(("bounty_complete", msg))
+                }
+                Err(x) => Err(e(&x)),
+            },
+            (Act::Abandon, Key::Active(i)) => bounties::abandon(&mut self.character, *i)
+                .map(|()| ("bounty_abandon", "Bounty abandoned".to_owned()))
+                .map_err(|x| e(&x)),
+            (Act::UseTitle, Key::Title(id)) => {
+                if self.acct().titles.contains(*id) {
+                    self.character.econ.title = Some((*id).to_owned());
+                    Ok((
+                        "title_set",
+                        format!("Title: {}", compendium::title_name(id).unwrap_or(id)),
+                    ))
+                } else {
+                    Err("Can't: title not unlocked yet".to_owned())
+                }
+            }
+            _ => Err(format!("Can't do that here ({screen:?} tab {tab})")),
+        }
+    }
+
+    // -- rows -----------------------------------------------------------------------------------
+
+    fn station_entries(&self, st: &Station) -> Vec<Entry> {
+        let c = &self.character;
+        let acct = self.acct();
+        let b = balance();
+        let item_row = |key: Key, it: &Item, right: String| {
+            Entry::new(key, it.label(), right)
+                .icon(Icon::Item(it.def))
+                .color(theme::rarity_color(it.rarity))
+        };
+        let mut out = Vec::new();
+        match (st.screen, st.tab) {
+            (Screen::Shop, 0) => {
+                out.push(Entry::header("Staples - always in stock"));
+                for (it, price) in shop::staples(c.level) {
+                    out.push(item_row(Key::Staple(it.def), &it, format!("{price}c")));
+                }
+                out.push(Entry::header("Today's gear - one each"));
+                for (i, it) in shop::gear_stock(&st.world, st.day, c.level)
+                    .iter()
+                    .enumerate()
+                {
+                    let sold = shop::is_sold_out(c, st.day, i);
+                    let right = if sold {
+                        "sold".to_owned()
+                    } else {
+                        format!("{}c", b.buy_price(it, c.level))
+                    };
+                    let mut row = item_row(Key::Gear(i), it, right);
+                    if sold {
+                        row = row.color(theme::COL_DIM);
+                    }
+                    out.push(row);
+                }
+            }
+            (Screen::Shop, 1) | (Screen::Stash, 0) | (Screen::Forge, 3) => {
+                if st.screen == Screen::Stash {
+                    out.push(
+                        Entry::new(
+                            Key::CoinsIn,
+                            format!("Coins: carrying {}", c.coins),
+                            format!("vault {}", acct.stash_coins),
+                        )
+                        .color(theme::COL_COIN),
+                    );
+                }
+                out.push(Entry::header(format!(
+                    "Bag {}/{}",
+                    c.bag.used(),
+                    c.bag.len()
+                )));
+                for (i, it) in c.bag.iter() {
+                    if st.screen == Screen::Forge && !is_gear(it) {
+                        continue;
+                    }
+                    let right = match st.screen {
+                        Screen::Shop => format!("{}c", b.sell_price(it)),
+                        Screen::Forge => "salvage".to_owned(),
+                        _ => String::new(),
+                    };
+                    out.push(item_row(Key::Bag(i), it, right));
+                }
+            }
+            (Screen::Shop, 2) => {
+                out.push(Entry::header("Sold items (last few)"));
+                for (i, s) in c.econ.buyback.iter().enumerate() {
+                    out.push(item_row(Key::Buyback(i), &s.item, format!("{}c", s.price)));
+                }
+            }
+            (Screen::Shop, _) => {
+                out.push(Entry::header("Dyes - unlock for all your characters"));
+                for d in DYE_CATALOG {
+                    if let DyeSource::Shop(p) = d.source {
+                        let owned = acct.dyes.contains(d.id);
+                        out.push(
+                            Entry::new(
+                                Key::Dye(d.id),
+                                d.name,
+                                if owned {
+                                    "owned".into()
+                                } else {
+                                    format!("{p}c")
+                                },
+                            )
+                            .icon(Icon::Swatch(d.rgb))
+                            .color(if owned {
+                                theme::COL_DIM
+                            } else {
+                                theme::COL_TEXT
+                            }),
+                        );
+                    }
+                }
+                out.push(Entry::header("Looks - appearance only, wear over any gear"));
+                for (slot, v) in cosmetics::all_looks() {
+                    let owned = c.owns_look(slot, v);
+                    let name = item_for_look(slot, v).unwrap_or("?");
+                    let mut row = Entry::new(
+                        Key::Look(slot, v),
+                        format!("{name} look"),
+                        if owned {
+                            "owned".into()
+                        } else {
+                            format!("{}c", cosmetics::look_price(slot, v))
+                        },
+                    );
+                    if let Some(d) = def_for_part(slot, v) {
+                        row = row.icon(Icon::Item(d.id));
+                    }
+                    if owned {
+                        row = row.color(theme::COL_DIM);
+                    }
+                    out.push(row);
+                }
+            }
+            (Screen::Forge, 0) => {
+                let mut cat = "";
+                for (i, r) in recipes().iter().enumerate() {
+                    if r.cat != cat {
+                        cat = &r.cat;
+                        out.push(Entry::header(cat.to_owned()));
+                    }
+                    let ok = crafting::can_craft(c, acct, r).is_ok();
+                    let icon = match (&r.out.dye, r.out.item.or(r.out.gear)) {
+                        (Some(d), _) => {
+                            cosmetics::dye(d).map_or(Icon::None, |d| Icon::Swatch(d.rgb))
+                        }
+                        (None, Some(def)) => Icon::Item(def),
+                        _ => Icon::None,
+                    };
+                    let right = if c.level < r.level {
+                        format!("Lv{}", r.level)
+                    } else {
+                        format!("{}c", r.cost(c.level).coins)
+                    };
+                    out.push(
+                        Entry::new(Key::Recipe(i), r.name(), right)
+                            .icon(icon)
+                            .color(if ok { theme::COL_TEXT } else { theme::COL_DIM }),
+                    );
+                }
+            }
+            (Screen::Forge, tab) => {
+                let want = |it: &Item| is_gear(it) && (tab != 2 || !it.affixes.is_empty());
+                let right = |it: &Item| {
+                    if tab == 1 {
+                        if it.upgrades >= b.upgrade.max {
+                            "MAX".to_owned()
+                        } else {
+                            format!("+{}/{}", it.upgrades, b.upgrade.max)
+                        }
+                    } else {
+                        format!("{} affix", it.affixes.len())
+                    }
+                };
+                let worn: Vec<Entry> = c
+                    .equipment
+                    .iter()
+                    .filter(|(_, it)| want(it))
+                    .map(|(slot, it)| item_row(Key::Equipped(*slot), it, right(it)))
+                    .collect();
+                let bag: Vec<Entry> = c
+                    .bag
+                    .iter()
+                    .filter(|(_, it)| want(it))
+                    .map(|(i, it)| item_row(Key::Bag(i), it, right(it)))
+                    .collect();
+                for (title, rows) in [("Equipped", worn), ("Bag", bag)] {
+                    if !rows.is_empty() {
+                        out.push(Entry::header(title));
+                        out.extend(rows);
+                    }
+                }
+                if out.is_empty() {
+                    out.push(Entry::header(if tab == 2 {
+                        "No gear with affixes (uncommon or better)"
+                    } else {
+                        "No gear to upgrade"
+                    }));
+                }
+            }
+            (Screen::Stash, _) => {
+                out.push(
+                    Entry::new(
+                        Key::CoinsOut,
+                        format!("Coins: vault {}", acct.stash_coins),
+                        format!("carrying {}", c.coins),
+                    )
+                    .color(theme::COL_COIN),
+                );
+                out.push(Entry::header(format!(
+                    "Stash {}/{} - shared by all your characters",
+                    acct.stash.used(),
+                    acct.stash.len()
+                )));
+                for (i, it) in acct.stash.iter() {
+                    out.push(item_row(Key::StashSlot(i), it, String::new()));
+                }
+            }
+            (Screen::Board, _) => {
+                out.push(Entry::header("Today's notices"));
+                for (i, o) in bounties::offers(&st.world, st.day).iter().enumerate() {
+                    let taken = bounties::is_taken(c, o);
+                    out.push(
+                        Entry::new(
+                            Key::Offer(i),
+                            o.goal.describe(),
+                            if taken { "taken" } else { "" },
+                        )
+                        .color(if taken {
+                            theme::COL_DIM
+                        } else {
+                            theme::COL_TEXT
+                        }),
+                    );
+                }
+                out.push(Entry::header(format!(
+                    "Your bounties {}/{}",
+                    c.econ.bounties.len(),
+                    b.bounties.max_active
+                )));
+                for (i, a) in c.econ.bounties.iter().enumerate() {
+                    let done = a.done(c);
+                    out.push(
+                        Entry::new(
+                            Key::Active(i),
+                            a.goal.describe(),
+                            if done {
+                                "DONE".to_owned()
+                            } else {
+                                format!("{}/{}", a.current(c), a.goal.target())
+                            },
+                        )
+                        .color(if done {
+                            theme::COL_GOOD
+                        } else {
+                            theme::COL_TEXT
+                        }),
+                    );
+                }
+            }
+            (Screen::Compendium, 0) => {
+                for (i, m) in MILESTONES.iter().enumerate() {
+                    let have = acct.compendium.value(m.metric);
+                    let done = acct.milestones.contains(m.id);
+                    out.push(
+                        Entry::new(
+                            Key::Milestone(i),
+                            format!("{} {}", m.metric.name(), m.need),
+                            if done {
+                                "done".to_owned()
+                            } else {
+                                format!("{}/{}", have.min(m.need), m.need)
+                            },
+                        )
+                        .color(if done {
+                            theme::COL_GOOD
+                        } else {
+                            theme::COL_TEXT
+                        }),
+                    );
+                }
+            }
+            (Screen::Compendium, 1) => {
+                out.push(Entry::header(format!(
+                    "Items found {}/{}",
+                    acct.compendium.items.len(),
+                    ITEM_DB.len()
+                )));
+                for d in ITEM_DB {
+                    let seen = acct.compendium.items.contains(&d.id);
+                    out.push(if seen {
+                        Entry::new(Key::ItemDef(d.id), d.name, kind_tag(d.kind))
+                            .icon(Icon::Item(d.id))
+                    } else {
+                        Entry::new(Key::ItemDef(d.id), "???", kind_tag(d.kind))
+                            .color(theme::COL_DIM)
+                    });
+                }
+            }
+            (Screen::Compendium, 2) => {
+                let looks = cosmetics::all_looks();
+                out.push(Entry::header(format!(
+                    "Gear looks {}/{}",
+                    acct.compendium.looks.len(),
+                    looks.len()
+                )));
+                for (slot, v) in looks {
+                    let seen = acct.compendium.looks.contains(&(slot, v));
+                    let name = item_for_look(slot, v).unwrap_or("?");
+                    let mut row = Entry::new(
+                        Key::Look(slot, v),
+                        if seen { name } else { "???" },
+                        slot.as_str(),
+                    );
+                    if seen && let Some(d) = def_for_part(slot, v) {
+                        row = row.icon(Icon::Item(d.id));
+                    } else if !seen {
+                        row = row.color(theme::COL_DIM);
+                    }
+                    out.push(row);
+                }
+                let usable = cosmetics::usable_dye_colours(&acct.dyes).len();
+                out.push(Entry::header(format!(
+                    "Dyes {usable}/{}",
+                    compendium::dye_total()
+                )));
+                for d in DYE_CATALOG {
+                    let owned = d.source == DyeSource::Free || acct.dyes.contains(d.id);
+                    out.push(if owned {
+                        Entry::new(Key::Dye(d.id), d.name, dye_source(d.source))
+                            .icon(Icon::Swatch(d.rgb))
+                    } else {
+                        Entry::new(Key::Dye(d.id), "???", dye_source(d.source))
+                            .color(theme::COL_DIM)
+                    });
+                }
+            }
+            (Screen::Compendium, 3) => {
+                let kinds = acct.compendium.value(compendium::Metric::EnemyKinds);
+                out.push(Entry::header(format!(
+                    "Foes defeated {kinds}/{}",
+                    ENEMY_KINDS.len()
+                )));
+                for (i, (id, name)) in ENEMY_KINDS.iter().enumerate() {
+                    let n = acct.compendium.kills.get(*id).copied().unwrap_or(0);
+                    out.push(
+                        Entry::new(
+                            Key::Kind(i),
+                            if n > 0 { *name } else { "???" },
+                            n.to_string(),
+                        )
+                        .color(if n > 0 {
+                            theme::COL_TEXT
+                        } else {
+                            theme::COL_DIM
+                        }),
+                    );
+                }
+                out.push(Entry::header(format!(
+                    "Zones found {}/{}",
+                    acct.compendium.zones.len(),
+                    st.zones.len()
+                )));
+                for (id, name) in &st.zones {
+                    let seen = acct.compendium.zones.contains(id);
+                    out.push(
+                        Entry::new(
+                            Key::Zone(id.clone()),
+                            if seen { name.as_str() } else { "???" },
+                            format!("Lv{}", balance().zone_level(id)),
+                        )
+                        .color(if seen {
+                            theme::COL_TEXT
+                        } else {
+                            theme::COL_DIM
+                        }),
+                    );
+                }
+            }
+            (Screen::Compendium, _) => {
+                out.push(Entry::header("Titles - shown on your character sheet"));
+                for (id, text) in TITLES {
+                    let have = acct.titles.contains(*id);
+                    let active = c.econ.title.as_deref() == Some(*id);
+                    out.push(
+                        Entry::new(
+                            Key::Title(id),
+                            if have { *text } else { "???" },
+                            if active { "active" } else { "" },
+                        )
+                        .color(if active {
+                            theme::COL_ACCENT
+                        } else if have {
+                            theme::COL_TEXT
+                        } else {
+                            theme::COL_DIM
+                        }),
+                    );
+                }
+            }
+        }
+        out
+    }
+
+    // -- details --------------------------------------------------------------------------------
+
+    fn station_hint(&self) -> Vec<(String, Color)> {
+        let Some(st) = &self.rpg.econ.station else {
+            return Vec::new();
+        };
+        let text = match st.screen {
+            Screen::Shop => {
+                "Pell's wares change every day.\nFriends in your world see the same stock."
+            }
+            Screen::Forge => {
+                "Craft from materials, upgrade gear (+1 item level each),\nreroll an affix, or salvage gear into materials."
+            }
+            Screen::Stash => "Everything here is shared by all of your characters.",
+            Screen::Board => "New notices every day. Defeats by your party count.",
+            Screen::Compendium => {
+                "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
+            }
+        };
+        vec![
+            (text.to_owned(), theme::COL_DIM),
+            (String::new(), theme::COL_DIM),
+            (
+                "Select: Enter / (A)   Back: Esc / (B)".to_owned(),
+                theme::COL_DIM,
+            ),
+        ]
+    }
+
+    fn item_lines(&self, it: &Item) -> Vec<(String, Color)> {
+        let c = &self.character;
+        let worn = it
+            .def()
+            .and_then(|d| d.equip_slot())
+            .and_then(|s| c.equipment.get(&s))
+            .filter(|w| *w != it);
+        tooltip(it, worn, c.level)
+            .into_iter()
+            .map(|(t, tone)| (t, theme::tone_color(tone)))
+            .collect()
+    }
+
+    fn cost_lines(&self, cost: &Cost) -> Vec<(String, Color)> {
+        let c = &self.character;
+        let mut out = vec![(
+            format!("Coins {} (you have {})", cost.coins, c.coins),
+            if c.coins >= cost.coins {
+                theme::COL_GOOD
+            } else {
+                theme::COL_BAD
+            },
+        )];
+        for (d, n) in &cost.items {
+            let have = c.bag.count_of(*d);
+            out.push((
+                format!("{} {}/{}", item_name(*d), have, n),
+                if have >= u32::from(*n) {
+                    theme::COL_GOOD
+                } else {
+                    theme::COL_BAD
+                },
+            ));
+        }
+        out
+    }
+
+    fn station_details(&self, key: &Key) -> Vec<(String, Color)> {
+        let Some(st) = &self.rpg.econ.station else {
+            return Vec::new();
+        };
+        let c = &self.character;
+        let acct = self.acct();
+        let b = balance();
+        let dim = |s: String| (s, theme::COL_DIM);
+        let norm = |s: String| (s, theme::COL_TEXT);
+        let mut out = Vec::new();
+        match key {
+            Key::Header => return self.station_hint(),
+            Key::Staple(d) => {
+                let it = Item::new(*d, 1);
+                out = self.item_lines(&it);
+                out.push(norm(format!(
+                    "Price {} coins each",
+                    b.buy_price(&it, c.level)
+                )));
+                out.push(dim(format!("You have {}", c.bag.count_of(*d))));
+            }
+            Key::Gear(i) => {
+                if let Some(it) = shop::gear_stock(&st.world, st.day, c.level).get(*i) {
+                    out = self.item_lines(it);
+                    out.push(norm(format!("Price {} coins", b.buy_price(it, c.level))));
+                    if shop::is_sold_out(c, st.day, *i) {
+                        out.push(("Sold out until tomorrow".into(), theme::COL_BAD));
+                    }
+                }
+            }
+            Key::Bag(i) | Key::StashSlot(i) => {
+                let it = match key {
+                    Key::Bag(_) => c.bag.get(*i),
+                    _ => acct.stash.get(*i),
+                };
+                if let Some(it) = it {
+                    out = self.item_lines(it);
+                    match (st.screen, st.tab) {
+                        (Screen::Shop, _) => {
+                            out.push(norm(format!("Sells for {} coins", b.sell_price(it))))
+                        }
+                        (Screen::Forge, 1) => out.extend(self.upgrade_lines(it)),
+                        (Screen::Forge, 2) => out.extend(self.reroll_lines(it)),
+                        (Screen::Forge, 3) => {
+                            out.push(norm("Salvage yields:".into()));
+                            for (d, n) in b.salvage_yield(it).unwrap_or_default() {
+                                out.push(norm(format!("  {} x{n}", item_name(d))));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Key::Equipped(s) => {
+                if let Some(it) = c.equipment.get(s) {
+                    out = self.item_lines(it);
+                    if st.tab == 1 {
+                        out.extend(self.upgrade_lines(it));
+                    } else {
+                        out.extend(self.reroll_lines(it));
+                    }
+                }
+            }
+            Key::Buyback(i) => {
+                if let Some(s) = c.econ.buyback.get(*i) {
+                    out = self.item_lines(&s.item);
+                    out.push(norm(format!("Buy back for {} coins", s.price)));
+                }
+            }
+            Key::Dye(id) => {
+                if let Some(d) = cosmetics::dye(id) {
+                    let owned = d.source == DyeSource::Free || acct.dyes.contains(d.id);
+                    out.push((
+                        format!(
+                            "{} dye",
+                            if owned || st.screen == Screen::Shop {
+                                d.name
+                            } else {
+                                "???"
+                            }
+                        ),
+                        crate::nodes::color(d.rgb),
+                    ));
+                    out.push(dim("Colours hair, clothes and gear in the wardrobe.".into()));
+                    out.push(dim(format!("How to get it: {}", dye_source(d.source))));
+                    if let DyeSource::Shop(p) = d.source
+                        && !owned
+                    {
+                        out.push(norm(format!("Price {p} coins (you have {})", c.coins)));
+                    }
+                    out.push(if owned {
+                        ("Unlocked".into(), theme::COL_GOOD)
+                    } else {
+                        ("Locked".into(), theme::COL_BAD)
+                    });
+                }
+            }
+            Key::Look(slot, v) => {
+                let name = item_for_look(*slot, *v).unwrap_or("?");
+                let owned = c.owns_look(*slot, *v);
+                let seen = acct.compendium.looks.contains(&(*slot, *v));
+                if st.screen == Screen::Compendium && !seen {
+                    out.push(dim("Not yet found".into()));
+                } else {
+                    out.push(norm(format!("{name} look ({})", slot.as_str())));
+                    out.push(dim(
+                        "Appearance only: show it in the wardrobe over any gear.".into(),
+                    ));
+                    if !owned {
+                        out.push(norm(format!(
+                            "Price {} coins (you have {})",
+                            cosmetics::look_price(*slot, *v),
+                            c.coins
+                        )));
+                    } else {
+                        out.push(("Unlocked".into(), theme::COL_GOOD));
+                    }
+                }
+            }
+            Key::Recipe(i) => {
+                if let Some(r) = recipes().get(*i) {
+                    out.push((r.name(), theme::COL_ACCENT));
+                    if let Some(g) = r.out.gear {
+                        let mut it = Item::new(g, 1);
+                        it.ilvl = c.level.max(item_def(g).map_or(1, |d| d.level_req));
+                        it.rarity = r.out.rarity.unwrap_or(Rarity::Common);
+                        let lines = self.item_lines(&it);
+                        out.extend(lines.into_iter().skip(1));
+                        out.push(dim("Made at your level, random affixes.".into()));
+                    } else if let Some(d) = r.out.item {
+                        out.extend(self.item_lines(&Item::new(d, 1)).into_iter().skip(1));
+                    } else {
+                        out.push(dim("Unlocks a dye for all your characters.".into()));
+                    }
+                    out.push((
+                        format!("Requires level {}", r.level),
+                        if c.level >= r.level {
+                            theme::COL_DIM
+                        } else {
+                            theme::COL_BAD
+                        },
+                    ));
+                    out.push(norm("Needs:".into()));
+                    out.extend(self.cost_lines(&r.cost(c.level)));
+                    if let Err(crafting::ForgeError::AlreadyOwned) = crafting::can_craft(c, acct, r)
+                    {
+                        out.push(("Already unlocked".into(), theme::COL_GOOD));
+                    }
+                }
+            }
+            Key::CoinsIn | Key::CoinsOut => {
+                out.push(norm(format!("Carrying {} coins", c.coins)));
+                out.push(norm(format!("In the vault {} coins", acct.stash_coins)));
+                out.push(dim("Vault coins are safe from death drops and".into()));
+                out.push(dim("shared by all your characters.".into()));
+            }
+            Key::Offer(i) => {
+                if let Some(o) = bounties::offers(&st.world, st.day).get(*i) {
+                    out.push((o.goal.describe(), theme::COL_ACCENT));
+                    out.extend(self.bounty_reward_lines(o.material));
+                    if bounties::is_taken(c, o) {
+                        out.push(dim("Already taken today.".into()));
+                    }
+                    if matches!(o.goal, Goal::Collect { .. }) {
+                        out.push(dim("The items are taken when you turn it in.".into()));
+                    }
+                }
+            }
+            Key::Active(i) => {
+                if let Some(a) = c.econ.bounties.get(*i) {
+                    out.push((a.goal.describe(), theme::COL_ACCENT));
+                    out.push(norm(format!(
+                        "Progress {}/{}",
+                        a.current(c),
+                        a.goal.target()
+                    )));
+                    out.extend(self.bounty_reward_lines(a.material));
+                }
+            }
+            Key::Milestone(i) => {
+                if let Some(m) = MILESTONES.get(*i) {
+                    let have = acct.compendium.value(m.metric);
+                    out.push((format!("{} {}", m.metric.name(), m.need), theme::COL_ACCENT));
+                    out.push(norm(format!("Progress {}/{}", have.min(m.need), m.need)));
+                    out.push(norm(format!("Reward: {}", m.reward.describe())));
+                    out.push(if acct.milestones.contains(m.id) {
+                        ("Claimed".into(), theme::COL_GOOD)
+                    } else {
+                        dim("Claimed automatically when reached.".into())
+                    });
+                }
+            }
+            Key::ItemDef(d) => {
+                if acct.compendium.items.contains(d) {
+                    out = self.item_lines(&Item::new(*d, 1));
+                } else {
+                    out.push(dim("Not yet found".into()));
+                }
+            }
+            Key::Kind(i) => {
+                if let Some((id, name)) = ENEMY_KINDS.get(*i) {
+                    let n = acct.compendium.kills.get(*id).copied().unwrap_or(0);
+                    if n > 0 {
+                        out.push((name.to_string(), theme::COL_ACCENT));
+                        out.push(norm(format!("Defeated {n}")));
+                        if let Some(t) = b.loot.kinds.get(*id) {
+                            out.push(dim("Drops:".into()));
+                            for (d, _) in &t.table {
+                                out.push(dim(format!("  {}", item_name(*d))));
+                            }
+                        }
+                    } else {
+                        out.push(dim("Not yet defeated".into()));
+                    }
+                }
+            }
+            Key::Zone(id) => {
+                let seen = acct.compendium.zones.contains(id);
+                let name = st
+                    .zones
+                    .iter()
+                    .find(|(z, _)| z == id)
+                    .map(|(_, n)| n.as_str());
+                if seen {
+                    out.push((name.unwrap_or(id).to_owned(), theme::COL_ACCENT));
+                    out.push(norm(format!("Zone level {}", b.zone_level(id))));
+                } else {
+                    out.push(dim("Not yet found".into()));
+                }
+            }
+            Key::Title(id) => {
+                let have = acct.titles.contains(*id);
+                let how = MILESTONES
+                    .iter()
+                    .find(|m| m.reward == compendium::Reward::Title(id))
+                    .map(|m| format!("{} {}", m.metric.name(), m.need));
+                if have {
+                    out.push((
+                        compendium::title_name(id).unwrap_or(id).to_owned(),
+                        theme::COL_ACCENT,
+                    ));
+                    out.push(dim("Shown on your character sheet.".into()));
+                } else {
+                    out.push(dim("Locked".into()));
+                }
+                if let Some(h) = how {
+                    out.push(dim(format!("Earned by: {h}")));
+                }
+            }
+        }
+        out
+    }
+
+    fn upgrade_lines(&self, it: &Item) -> Vec<(String, Color)> {
+        let b = balance();
+        match b.upgrade_cost(it) {
+            Some(cost) => {
+                let mut v = vec![(
+                    format!(
+                        "Upgrade to +{}: item level {} -> {}",
+                        it.upgrades + 1,
+                        it.ilvl,
+                        it.ilvl + 1
+                    ),
+                    theme::COL_ACCENT,
+                )];
+                v.extend(self.cost_lines(&cost));
+                v
+            }
+            None => vec![("Fully upgraded".into(), theme::COL_GOOD)],
+        }
+    }
+
+    fn reroll_lines(&self, it: &Item) -> Vec<(String, Color)> {
+        match balance().reroll_cost(it) {
+            Some(cost) => {
+                let mut v = vec![(
+                    "Reroll one affix into a new stat:".to_owned(),
+                    theme::COL_ACCENT,
+                )];
+                v.extend(self.cost_lines(&cost));
+                v
+            }
+            None => vec![("No affixes to reroll".into(), theme::COL_DIM)],
+        }
+    }
+
+    fn bounty_reward_lines(&self, mat: (DefId, u16)) -> Vec<(String, Color)> {
+        let (coins, xp) = balance().bounty_reward(self.character.level);
+        vec![
+            ("Reward:".to_owned(), theme::COL_TEXT),
+            (format!("  {coins} coins"), theme::COL_COIN),
+            (format!("  {xp} XP"), theme::COL_XP),
+            (
+                format!("  {} x{}", item_name(mat.0), mat.1),
+                theme::COL_TEXT,
+            ),
+        ]
+    }
+
+    // -- building -------------------------------------------------------------------------------
+
+    pub(super) fn station_rebuild(&mut self) {
+        let Some(mut st) = self.rpg.econ.station.take() else {
+            return;
+        };
+        if let Some(mut r) = st.root.take() {
+            r.queue_free();
+        }
+        st.widgets.clear();
+        st.details = None;
+        st.entries = self.station_entries(&st);
+        // The selection may have moved (item sold, list changed).
+        if st
+            .sel
+            .is_some_and(|i| st.entries.get(i).is_none_or(|e| e.key == Key::Header))
+        {
+            st.sel = None;
+        }
+        // Temporarily put it back so the action list can read the screen/tab.
+        let sel_key = st
+            .sel
+            .and_then(|i| st.entries.get(i))
+            .map(|e| e.key.clone());
+        let screen = st.screen;
+        let tab = st.tab;
+        self.rpg.econ.station = Some(st);
+        let actions = sel_key
+            .as_ref()
+            .map(|k| self.station_actions(k))
+            .unwrap_or_default();
+        let details = match &sel_key {
+            Some(k) => self.station_details(k),
+            None => Vec::new(),
+        };
+        let Some(mut st) = self.rpg.econ.station.take() else {
+            return;
+        };
+        let gd = self.to_gd();
+
+        let mut root = Control::new_alloc();
+        root.set_name("StationScreen");
+        root.set_anchors_preset(LayoutPreset::FULL_RECT);
+        theme::apply(&mut root);
+        let mut dim = ColorRect::new_alloc();
+        dim.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.45));
+        dim.set_anchors_preset(LayoutPreset::FULL_RECT);
+        root.add_child(&dim);
+
+        let mut panel = PanelContainer::new_alloc();
+        panel.set_position(Vector2::new(16.0, 14.0));
+        panel.set_size(Vector2::new(PANEL_W, PANEL_H));
+        panel.set_custom_minimum_size(Vector2::new(PANEL_W, PANEL_H));
+        let mut col = vbox(4);
+
+        // Header: title, tabs, coins, close.
+        let mut header = hbox(3);
+        header.add_child(&label(screen.title(), "HeaderLabel"));
+        header.add_child(&spacer());
+        let tabs = screen.tabs();
+        if tabs.len() > 1 {
+            for (n, t) in tabs.iter().enumerate() {
+                let mut b = button(t);
+                b.set_theme_type_variation("TabButton");
+                if n == tab {
+                    b.add_theme_color_override("font_color", theme::COL_ACCENT);
+                }
+                b.signals()
+                    .pressed()
+                    .connect_other(&gd, move |g: &mut Self| g.station_set_tab(n));
+                header.add_child(&b);
+                st.widgets.insert(SFocus::Tab(n), b.upcast());
+            }
+        }
+        header.add_child(&spacer());
+        let mut coins = label(&format!("{} coins", self.character.coins), "");
+        coins.add_theme_color_override("font_color", theme::COL_COIN);
+        header.add_child(&coins);
+        let close = button("Close");
+        close
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| g.close_station());
+        header.add_child(&close);
+        st.widgets.insert(SFocus::Close, close.upcast());
+        col.add_child(&header);
+
+        // Body: list | details + actions.
+        let mut body = hbox(6);
+        body.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        let mut scroll = ScrollContainer::new_alloc();
+        scroll.set_custom_minimum_size(Vector2::new(LIST_W, 0.0));
+        scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        scroll.set_horizontal_scroll_mode(ScrollMode::DISABLED);
+        scroll.set_follow_focus(true);
+        let mut list = vbox(1);
+        list.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        if st.entries.is_empty() {
+            list.add_child(&label("Nothing here yet.", "DimLabel"));
+        }
+        for (i, e) in st.entries.iter().enumerate() {
+            if e.key == Key::Header {
+                let mut l = label(&e.label, "DimLabel");
+                l.add_theme_color_override("font_color", e.color);
+                l.set_custom_minimum_size(Vector2::new(0.0, 13.0));
+                l.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
+                list.add_child(&l);
+                continue;
+            }
+            let mut b = Button::new_alloc();
+            b.set_text(&e.label);
+            b.set_custom_minimum_size(Vector2::new(LIST_W - 14.0, ROW_H));
+            b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
+            b.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+            b.set_clip_text(true);
+            b.add_theme_color_override("font_color", e.color);
+            if st.sel == Some(i) {
+                b.add_theme_color_override("font_color", theme::COL_ACCENT);
+            }
+            let icon = match &e.icon {
+                Icon::Item(d) => theme::item_icon(*d),
+                Icon::Swatch(c) => swatch(*c),
+                Icon::None => None,
+            };
+            if let Some(icon) = icon {
+                b.set_button_icon(&icon);
+            }
+            if !e.right.is_empty() {
+                let mut r = label(&e.right, "DimLabel");
+                r.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
+                r.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+                r.set_anchors_preset(LayoutPreset::FULL_RECT);
+                r.set_offset(godot::builtin::Side::RIGHT, -6.0);
+                r.set_mouse_filter(MouseFilter::IGNORE);
+                b.add_child(&r);
+            }
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.station_select(i));
+            let f = SFocus::Entry(i);
+            b.signals()
+                .focus_entered()
+                .connect_other(&gd, move |g: &mut Self| g.station_hover(f));
+            b.signals()
+                .mouse_entered()
+                .connect_other(&gd, move |g: &mut Self| g.station_hover(f));
+            list.add_child(&b);
+            st.widgets.insert(f, b.upcast());
+        }
+        scroll.add_child(&list);
+        body.add_child(&scroll);
+
+        let mut side = PanelContainer::new_alloc();
+        side.set_theme_type_variation("InsetPanel");
+        side.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        let mut dcol = vbox(4);
+        let mut rt = RichTextLabel::new_alloc();
+        rt.set_fit_content(true);
+        rt.set_custom_minimum_size(Vector2::new(250.0, 0.0));
+        rt.set_scroll_active(false);
+        rt.set_clip_contents(false);
+        rt.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        rt.add_theme_constant_override("line_separation", 2);
+        rt.set_mouse_filter(MouseFilter::IGNORE);
+        dcol.add_child(&rt);
+        if st.sel.is_some() {
+            let mut acts = vbox(2);
+            for (n, (text, act)) in actions.iter().enumerate() {
+                let mut b = button(text);
+                if text.starts_with("Really") {
+                    b.add_theme_color_override("font_color", theme::COL_BAD);
+                }
+                let act = *act;
+                b.signals()
+                    .pressed()
+                    .connect_other(&gd, move |g: &mut Self| {
+                        g.station_act(act);
+                    });
+                acts.add_child(&b);
+                st.widgets.insert(SFocus::Action(n), b.upcast());
+            }
+            dcol.add_child(&acts);
+        }
+        side.add_child(&dcol);
+        body.add_child(&side);
+        col.add_child(&body);
+
+        let hint = match screen {
+            Screen::Shop | Screen::Board => format!(
+                "World '{}', stock and notices refresh daily.  Esc/(B) back",
+                st.world
+            ),
+            _ => "Enter/(A) select  Esc/(B) back  Tab/I close".to_owned(),
+        };
+        let msg = if st.message.is_empty() {
+            hint
+        } else {
+            format!("{}   |   {hint}", st.message)
+        };
+        let mut footer = label(&msg, "DimLabel");
+        footer.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
+        footer.set_custom_minimum_size(Vector2::new(PANEL_W - 16.0, 12.0));
+        col.add_child(&footer);
+
+        panel.add_child(&col);
+        root.add_child(&panel);
+        self.station_layer().add_child(&root);
+        st.root = Some(root);
+
+        // Restore focus (deferred) and fill the details box.
+        let first_entry = st
+            .entries
+            .iter()
+            .position(|e| e.key != Key::Header)
+            .map(SFocus::Entry);
+        let target = [
+            Some(st.focus),
+            first_entry,
+            Some(SFocus::Tab(tab)),
+            Some(SFocus::Close),
+        ]
+        .into_iter()
+        .flatten()
+        .find(|f| st.widgets.contains_key(f))
+        .unwrap_or(SFocus::Close);
+        st.focus = target;
+        if let Some(w) = st.widgets.get_mut(&target) {
+            w.call_deferred("grab_focus", &[]);
+        }
+        let lines = if st.sel.is_some() {
+            details
+        } else {
+            match target {
+                SFocus::Entry(i) => {
+                    let key = st.entries.get(i).map(|e| e.key.clone());
+                    self.rpg.econ.station = Some(st);
+                    let l = key.map_or_else(|| self.station_hint(), |k| self.station_details(&k));
+                    let Some(s) = self.rpg.econ.station.take() else {
+                        return;
+                    };
+                    st = s;
+                    l
+                }
+                _ => {
+                    self.rpg.econ.station = Some(st);
+                    let l = self.station_hint();
+                    let Some(s) = self.rpg.econ.station.take() else {
+                        return;
+                    };
+                    st = s;
+                    l
+                }
+            }
+        };
+        write_lines(&mut rt, &lines);
+        st.details = Some(rt);
+        self.rpg.econ.station = Some(st);
+    }
+}
+
+fn kind_tag(k: ItemKind) -> &'static str {
+    match k {
+        ItemKind::Equip { .. } => "gear",
+        ItemKind::Potion(_) => "brew",
+        ItemKind::Material => "material",
+    }
+}
+
+fn dye_source(s: DyeSource) -> &'static str {
+    match s {
+        DyeSource::Free => "free",
+        DyeSource::Shop(_) => "merchant",
+        DyeSource::Craft => "forge",
+        DyeSource::Reward => "milestone",
+    }
+}

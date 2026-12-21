@@ -79,6 +79,7 @@ pub fn roll_equipment(rng: &mut Rng, level: u16, min_rarity: Rarity, bonus: u32)
         ilvl,
         affixes,
         count: 1,
+        upgrades: 0,
     }
 }
 
@@ -104,6 +105,20 @@ fn coin_piles(total: u32) -> Vec<Drop> {
 /// Drops for killing an enemy of `enemy_level`. Loot scales to the stronger of the enemy and
 /// the player so every level keeps finding usable gear.
 pub fn roll_kill(rng: &mut Rng, enemy_level: u16, player_level: u16) -> Vec<Drop> {
+    let mut out = roll_kill_common(rng, enemy_level, player_level);
+    if rng.chance(25) {
+        let def = if rng.chance(80) {
+            CRAWLER_SHELL
+        } else {
+            GLIMMER_DUST
+        };
+        out.push(Drop::Item(Item::new(def, 1)));
+    }
+    out
+}
+
+/// Coins, gear and potions of a kill.
+fn roll_kill_common(rng: &mut Rng, enemy_level: u16, player_level: u16) -> Vec<Drop> {
     let level = enemy_level.max(player_level).max(1);
     let coins = 2 + rng.below(4 + u32::from(level) * 2);
     let mut out = coin_piles(coins);
@@ -118,13 +133,79 @@ pub fn roll_kill(rng: &mut Rng, enemy_level: u16, player_level: u16) -> Vec<Drop
         };
         out.push(Drop::Item(Item::new(def, 1)));
     }
-    if rng.chance(25) {
-        let def = if rng.chance(80) {
-            CRAWLER_SHELL
-        } else {
-            GLIMMER_DUST
-        };
-        out.push(Drop::Item(Item::new(def, 1)));
+    out
+}
+
+/// Where a kill happened, for material tables (`data/balance.json` `loot`).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct KillCtx<'a> {
+    /// Enemy kind id from `enemies.json` (e.g. `shellgrub`).
+    pub kind: Option<&'a str>,
+    /// Zone biome (`ruins`, `crystal`).
+    pub biome: Option<&'a str>,
+    /// Zone level (`balance::zone_level`); also raises the loot level.
+    pub zone_level: u16,
+    /// Elite enemy: loot two levels higher, better rarity odds, materials roll twice.
+    pub elite: bool,
+}
+
+fn roll_table(rng: &mut Rng, t: &super::balance::DropTable, out: &mut Vec<Drop>) {
+    if !rng.chance(t.chance_pct) {
+        return;
+    }
+    let total: u32 = t.table.iter().map(|(_, w)| *w).sum();
+    let mut r = rng.below(total.max(1));
+    let def = t
+        .table
+        .iter()
+        .find(|(_, w)| {
+            if r < *w {
+                true
+            } else {
+                r -= *w;
+                false
+            }
+        })
+        .map(|(d, _)| *d);
+    let (lo, hi) = t.count;
+    let n = lo + rng.below(u32::from(hi.saturating_sub(lo)) + 1) as u16;
+    if let Some(def) = def {
+        out.push(Drop::Item(Item::new(def, n.max(1))));
+    }
+}
+
+/// Drops for a kill with zone context: coins, gear and potions as [`roll_kill`] (at the zone's
+/// level if higher), plus materials from the enemy kind's table, the biome's table and a small
+/// gem chance that grows with the zone level.
+pub fn roll_kill_in(
+    rng: &mut Rng,
+    enemy_level: u16,
+    player_level: u16,
+    ctx: &KillCtx,
+) -> Vec<Drop> {
+    let b = super::balance::balance();
+    let level = enemy_level.max(ctx.zone_level) + if ctx.elite { 2 } else { 0 };
+    let mut out = roll_kill_common(rng, level, player_level);
+    if ctx.elite {
+        out.push(Drop::Item(roll_equipment(
+            rng,
+            level,
+            Rarity::Uncommon,
+            200,
+        )));
+    }
+    let tables = if ctx.elite { 2 } else { 1 };
+    for _ in 0..tables {
+        if let Some(t) = ctx.kind.and_then(|k| b.loot.kinds.get(k)) {
+            roll_table(rng, t, &mut out);
+        }
+    }
+    if let Some(t) = ctx.biome.and_then(|k| b.loot.biomes.get(k)) {
+        roll_table(rng, t, &mut out);
+    }
+    if !b.loot.gems.is_empty() && rng.below(1000) < b.gem_per_mille(ctx.zone_level.max(1)) {
+        let g = b.loot.gems[rng.below(b.loot.gems.len() as u32) as usize];
+        out.push(Drop::Item(Item::new(g, 1)));
     }
     out
 }
@@ -194,6 +275,55 @@ mod tests {
         assert!((1_500..2_000).contains(&gear), "gear={gear}");
         assert!(common * 2 > gear, "common should be most frequent");
         assert!(epic > 0 && epic < gear / 10);
+    }
+
+    #[test]
+    fn kill_materials_follow_kind_and_biome() {
+        use crate::logic::items::{PRISM_SHARD, STARSTEEL_ORE};
+        let count = |kind: &str, biome: &str, zl: u16, def: u16| {
+            let mut rng = Rng::new(42);
+            let ctx = KillCtx {
+                kind: Some(kind),
+                biome: Some(biome),
+                zone_level: zl,
+                elite: false,
+            };
+            (0..4_000)
+                .flat_map(|_| roll_kill_in(&mut rng, 1, 1, &ctx))
+                .filter(|d| matches!(d, Drop::Item(it) if it.def == def))
+                .count()
+        };
+        assert!(count("shellgrub", "ruins", 1, CRAWLER_SHELL) > 400);
+        assert_eq!(count("stonehorn", "ruins", 1, CRAWLER_SHELL), 0);
+        assert!(count("shellgrub", "crystal", 5, PRISM_SHARD) > 150);
+        assert_eq!(count("shellgrub", "ruins", 5, PRISM_SHARD), 0);
+        assert!(count("colossus", "crystal", 30, STARSTEEL_ORE) > 1_000);
+        // Zone level raises the loot level.
+        let mut rng = Rng::new(9);
+        let ctx = KillCtx {
+            zone_level: 20,
+            ..Default::default()
+        };
+        let elite = KillCtx {
+            kind: Some("shellgrub"),
+            elite: true,
+            ..Default::default()
+        };
+        assert!(
+            roll_kill_in(&mut Rng::new(4), 1, 1, &elite)
+                .iter()
+                .any(|d| matches!(d, Drop::Item(it) if it.rarity >= Rarity::Uncommon)),
+            "elites always drop uncommon+ gear"
+        );
+        let max_ilvl = (0..500)
+            .flat_map(|_| roll_kill_in(&mut rng, 1, 1, &ctx))
+            .filter_map(|d| match d {
+                Drop::Item(it) if it.def().unwrap().equip_slot().is_some() => Some(it.ilvl),
+                _ => None,
+            })
+            .max()
+            .unwrap();
+        assert!(max_ilvl >= 19);
     }
 
     #[test]

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Headless end-to-end smoke test:
 #   1. solo fight bot in a tiled zone (extension loads, audio self-test, combat + kills)
-#   2. character creator; RPG layer self-test
+#   2. character creator; RPG layer self-test; economy self-test (merchant buy/sell/buy-back/
+#      cosmetics, forge craft/upgrade/reroll/salvage, stash shared by two characters, bounties,
+#      compendium milestones + titles, save/reload of character v3 + account)
 #   3. zone travel (route bot walks hub -> rootwound -> hub)
 #   4. two clients in one world: drop-in, state relay, in-place zone changes (SetZone), party
 #      roster, travel to ally, authority migration, shared XP, live equipment changes
@@ -54,6 +56,11 @@ echo "== rpg"
 "$GODOT" --headless --path godot --quit-after 20000 -- --solo --rpg-selftest --zone=hub --profile=smoke-rpg >"$LOGS/rpg.log" 2>&1
 grep -q "rpg self-test ok" "$LOGS/rpg.log" || fail "rpg self-test"
 no_errors "$LOGS/rpg.log" || fail "errors in rpg run"
+
+echo "== economy"
+"$GODOT" --headless --path godot --quit-after 20000 -- --solo --econ-selftest --zone=hub --profile=smoke-econ >"$LOGS/econ.log" 2>&1
+grep -q "economy self-test ok" "$LOGS/econ.log" || fail "economy self-test"
+no_errors "$LOGS/econ.log" || fail "errors in economy run"
 
 echo "== zones"
 "$GODOT" --headless --path godot --quit-after 4000 -- --solo --bot --zone=hub --route=2,1 --profile=smoke-zones >"$LOGS/zones.log" 2>&1
