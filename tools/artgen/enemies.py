@@ -265,16 +265,32 @@ def build(out_root):
     allen.update(enemies4.ENEMIES)
     meta_all = {**enemies2.META, **enemies3.META, **enemies4.META}
     fx_all = {**enemies2.FX, **enemies3.FX, **enemies4.FX}
+    packed_all = dict(getattr(enemies4, "PACKED", {}))
     for key, (fn, anchor, name, kind) in allen.items():
         rows = fn()
         cell = rows[0][1][0].w
-        cols = max(len(fr) for _, fr, _, _ in rows)
-        sheet = np.zeros((len(rows) * cell, cols * cell, 4), dtype=np.uint8)
         anims = {}
-        for r, (an, frames, fps, loop) in enumerate(rows):
-            for c, pnt in enumerate(frames):
-                sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = pnt.rgba
-            anims[an] = {"row": r, "frames": len(frames), "fps": fps, "loop": loop}
+        if key in packed_all:
+            # Packed: frames run row-major through `cols` columns, an animation may start
+            # mid-row (`col`) and wrap (the game indexes frames as row * columns + col + f).
+            cols = packed_all[key]
+            total = sum(len(fr) for _, fr, _, _ in rows)
+            nrows = (total + cols - 1) // cols
+            sheet = np.zeros((nrows * cell, cols * cell, 4), dtype=np.uint8)
+            i = 0
+            for an, frames, fps, loop in rows:
+                anims[an] = {"row": i // cols, "col": i % cols, "frames": len(frames), "fps": fps, "loop": loop}
+                for pnt in frames:
+                    r, c = divmod(i, cols)
+                    sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = pnt.rgba
+                    i += 1
+        else:
+            cols = max(len(fr) for _, fr, _, _ in rows)
+            sheet = np.zeros((len(rows) * cell, cols * cell, 4), dtype=np.uint8)
+            for r, (an, frames, fps, loop) in enumerate(rows):
+                for c, pnt in enumerate(frames):
+                    sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = pnt.rgba
+                anims[an] = {"row": r, "frames": len(frames), "fps": fps, "loop": loop}
         Image.fromarray(sheet, "RGBA").save(os.path.join(d, f"{key}.png"))
         extra = meta_all.get(key, {})
         manifest[key] = {"name": name, "kind": kind, "sheet": f"res://assets/enemies/{key}.png",

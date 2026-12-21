@@ -249,7 +249,7 @@ impl Game {
         s.coop.trade.age = 0.0;
         send_step(s, who, TradeStep::Request);
         s.toast(format!("Asked {name} to trade"));
-        audio::play("dialogue_open");
+        audio::play(crate::logic::audio::ev::TRADE_OPEN);
     }
 
     pub(super) fn trade_on_event(
@@ -547,7 +547,7 @@ impl Game {
                 let peer = PlayerId(t.peer);
                 godot_print!("[trade] ready");
                 send_out(s, peer, out);
-                audio::play(crate::logic::audio::ev::UI_CONFIRM);
+                audio::play(crate::logic::audio::ev::TRADE_READY);
                 self.trade_try_commit(s);
             }
             Err(e) => {

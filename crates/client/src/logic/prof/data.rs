@@ -199,6 +199,9 @@ pub struct GearDef {
     pub base: Vec<(Stat, i32)>,
     #[serde(default)]
     pub blurb: String,
+    /// Its own icon in the atlas (else the icon of its look, `visual`).
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -629,6 +632,12 @@ impl ProfCatalog {
         self.material(id)
             .map(|m| m.icon.as_str())
             .or_else(|| self.consumable(id).map(|c| c.icon.as_str()))
+            .or_else(|| {
+                self.gear
+                    .iter()
+                    .find(|g| g.id == id)
+                    .and_then(|g| g.icon.as_deref())
+            })
     }
 
     /// Nodes of a skill, lowest level first.

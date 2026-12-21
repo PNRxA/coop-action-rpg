@@ -110,6 +110,13 @@ def compose(look):
         look["hair_back"] = look["hair"]
     out = None
     glow = None
+    # The hat's hair mask hides hair and hair_back under / poking through it (compose.rs).
+    cut = None
+    hg = look.get("headgear")
+    if hg:
+        cp = os.path.join(ROOT, "characters", "headgear", f"headgear_{hg[0]:02d}_hair.png")
+        if os.path.exists(cp):
+            cut = np.array(Image.open(cp).convert("RGBA"))[..., 3] > 0
     for layer in P.LAYERS:
         e = look.get(layer)
         if not e:
@@ -120,6 +127,11 @@ def compose(look):
             continue
         sheet, mask = d
         rgba, g = tint_layer(sheet, mask, p, s, t, pat or 0)
+        if cut is not None and layer in ("hair", "hair_back"):
+            rgba = rgba.copy()
+            g = g.copy()
+            rgba[cut] = 0
+            g[cut] = 0
         if out is None:
             out = np.zeros_like(rgba)
             glow = np.zeros_like(rgba)

@@ -52,7 +52,7 @@ skills|150|core|skills solo: running/jumping/fighting train skills, level-up, tr
 migrate|60|core|a version-4 save loads converted into skills
 saves|90|core|a torn character save loads its backup; a newer-version account file is never overwritten
 prof-migrate|60|core|a pre-professions v5 save loads with the new skills at 1 and its relic slots
-prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt; eat, coat, learn, throw
+prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt; eat, coat, learn, throw; a fishing check cut by a hit, then quit (no leak)
 prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|150|core|two clients: drop-in, zone changes, party, travel to ally, migration, shared XP
@@ -440,6 +440,14 @@ stage_prof() {
   grep -q "\[prof\] threw Spore Bomb" "$L" || fail "no bomb thrown"
   grep -q "\[prof\] hook gathered" "$L" && grep -q "\[prof\] hook crafted" "$L" && grep -q "\[prof\] hook caught" "$L" || fail "quest hooks not called"
   no_errors "$L" || fail "errors in the professions run"
+  # A fishing check knocked out by a hit, then quitting at once: nothing left behind.
+  local I="$D/prof-interrupt.log"
+  gd --quit-after 1200 -- --solo --zone=hub --prof-test=interrupt --prof-bot --profile=smoke-prof-int >"$I" 2>&1
+  grep -qE "\[prof\] interrupted at hub/node[0-9]+" "$I" || fail "the fishing check was not interrupted by the hit"
+  grep -qE "\[prof\] test: interrupted check busy=false orphans before=([0-9]+) after=\1$" "$I" ||
+    fail "the interrupted check left orphan nodes"
+  ! grep -qE "leaked at exit|resources still in use" "$I" || fail "objects leaked after the interrupted check"
+  no_errors "$I" || fail "errors in the interrupted check"
   echo "   $(grep -c "\[prof\] harvest " "$L") harvests, $(grep -c "\[prof\] crafted " "$L") crafts"
 }
 

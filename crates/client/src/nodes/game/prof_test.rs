@@ -14,6 +14,10 @@
 //! `--prof-test=gather`: works every node of the zone in turn, over and over (no stations):
 //! a gatherer for world-event tests (Glowfall replenishes the nodes).
 //!
+//! `--prof-test=interrupt`: starts fishing at the zone's pool, is hit a moment later (the check
+//! is interrupted) and quits right after: the exit must leave no orphan node or leaked object
+//! (smoke stage `prof`).
+//!
 //! `--prof-bot` alone just lets the bot policy play any check that's started.
 
 use godot::classes::DisplayServer;
@@ -40,6 +44,10 @@ enum Step {
     Consume,
     Feast,
     CoopFire(f32),
+    /// Fishing at node `i`, seconds in: a hit, then quitting.
+    Interrupt(usize, f32),
+    /// After the interrupted check: orphan nodes before it, seconds since the hit.
+    AfterHit(f64, f32),
     Done,
 }
 
@@ -47,6 +55,7 @@ pub(super) struct ProfTest {
     step: Step,
     coop: bool,
     gather: bool,
+    interrupt: bool,
     feast: bool,
     harvests: u32,
     shots: Option<String>,
@@ -59,6 +68,7 @@ impl ProfTest {
             step: Step::Wait(2.0),
             coop: mode == "coop",
             gather: mode == "gather",
+            interrupt: mode == "interrupt",
             feast,
             harvests: 0,
             shots,
@@ -150,6 +160,22 @@ impl Game {
             Step::Wait(left) => {
                 if left - dt > 0.0 {
                     Step::Wait(left - dt)
+                } else if t.interrupt {
+                    match nodes.iter().position(|(_, k, _)| k.ends_with("pool")) {
+                        Some(i) => {
+                            let (_, _, pos) = nodes[i].clone();
+                            s.player.bind_mut().teleport(pos + V2::new(-28.0, 0.0));
+                            s.prof.test = Some(t);
+                            let started = self.prof_start(s, i);
+                            t = s.prof.test.take().expect("test");
+                            godot_print!("[prof] test: fishing at node {i} started={started}");
+                            Step::Interrupt(i, 0.0)
+                        }
+                        None => {
+                            godot_print!("[prof] test: no pool in {}", s.zone.zone_id);
+                            Step::Done
+                        }
+                    }
                 } else if nodes.is_empty() {
                     godot_print!("[prof] test: no nodes in {}", s.zone.zone_id);
                     Step::Stations(0, 0.0)
@@ -213,6 +239,36 @@ impl Game {
             }
             // Station steps run from `prof_test_frame` (the session must sit in `self`).
             st @ (Step::Stations(..) | Step::Focus(_) | Step::Consume | Step::Feast) => st,
+            Step::Interrupt(i, el) => {
+                let el = el + dt;
+                if el >= 0.8 {
+                    // A hit lands mid-check (as an enemy's would: HP drops).
+                    let orphans = orphan_nodes();
+                    let mut p = s.player.bind_mut();
+                    p.hp = (p.hp - 1).max(1);
+                    drop(p);
+                    godot_print!("[prof] test: hit while fishing (busy={})", s.prof.busy());
+                    Step::AfterHit(orphans, 0.0)
+                } else {
+                    Step::Interrupt(i, el)
+                }
+            }
+            Step::AfterHit(before, el) => {
+                let el = el + dt;
+                if el >= 0.5 {
+                    // Freed nodes are gone by now: the interrupted check left nothing behind.
+                    let after = orphan_nodes();
+                    godot_print!(
+                        "[prof] test: interrupted check busy={} orphans before={before:.0} after={after:.0}",
+                        s.prof.busy()
+                    );
+                    godot_print!("[prof] test: quitting right after the interrupted check");
+                    self.base().get_tree().quit();
+                    Step::Done
+                } else {
+                    Step::AfterHit(before, el)
+                }
+            }
             Step::CoopFire(el) => {
                 let fire = s
                     .prof
@@ -420,4 +476,10 @@ impl Game {
             _ => {}
         }
     }
+}
+
+/// Nodes outside the scene tree that nothing freed (Godot's orphan monitor).
+fn orphan_nodes() -> f64 {
+    godot::classes::Performance::singleton()
+        .get_monitor(godot::classes::performance::Monitor::OBJECT_ORPHAN_NODE_COUNT)
 }

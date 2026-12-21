@@ -134,6 +134,7 @@ impl Game {
             l.add_theme_color_override("font_color", Color::from_rgba8(160, 240, 225, 255));
             l.add_theme_color_override("font_outline_color", Color::from_rgba8(8, 8, 14, 255));
             l.add_theme_constant_override("outline_size", 3);
+            crate::nodes::theme::text_shadow(&mut l);
             crate::nodes::theme::apply(&mut l);
             if let Some(mut parent) = s.zone.banner.get_parent() {
                 parent.add_child(&l);
@@ -204,7 +205,7 @@ impl Game {
     fn sounding_cleared(&mut self, s: &mut Session, r: RoomId) {
         let due = self.character.sounding.cleared(&r);
         let rw = r.reward();
-        crate::nodes::audio::play(crate::logic::audio::ev::WAYPOINT);
+        crate::nodes::audio::play(crate::logic::audio::ev::SOUNDING_CLEAR);
         if due {
             self.character.coins += rw.coins;
             let x = crate::logic::skills::skills().xp.zone_new * rw.xp_mul;
@@ -343,6 +344,7 @@ impl Game {
         let me = s.my_id.map_or(0, |p| p.0);
         s.sounding.my_vote = Some(i);
         s.sounding.votes.insert(me, i);
+        crate::nodes::audio::play(crate::logic::audio::ev::SOUNDING_VOTE);
         let id = format!("{VOTE_PROP}{me}");
         s.send(ClientMsg::Event(GameEvent::PropChanged {
             id,

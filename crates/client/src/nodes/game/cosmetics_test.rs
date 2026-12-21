@@ -407,6 +407,8 @@ impl Game {
             b.push_state(now, st);
             b.update(now + 0.2, dt);
         }
+        // Their names go through the same declutter as real players'.
+        super::coop::declutter_plates(&mut s.coop.plates, dt, feet, self.cos.test.crowd.iter());
         if t > 2.0 {
             let rs = RenderingServer::singleton();
             let draws = rs.get_rendering_info(

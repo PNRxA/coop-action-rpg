@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
+
 import raster as R
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
@@ -380,148 +382,352 @@ def hushmote_frames():
 
 
 # ---------------------------------------------------------------------------
-# The Soughmother (160x160 boss): a vast wind-ray with swallowed lamplight inside
+# The Soughmother (160x160 boss): a vast wind-ray that swallowed a procession's lanterns
 # ---------------------------------------------------------------------------
+#
+# Side view, facing right. Back to front: the whip tail (rose streamers, a caged tail lamp),
+# the far wing, the lantern pods hanging on cords from her belly, the body (bone dorsal plates,
+# a ribbed belly with the swallowed lamplight showing through its windows, teal gill slits),
+# the head (curled cephalic lobes, a wide baleen mouth), the near wing (bone spars, a pale
+# leading edge, rose markings, prayer-cloth strips hanging from the spar ends).
+#
+# Three phases read at a glance: 1 whole and calm (lamplight a low ember glow); 2 torn
+# (holes in both wings, a cracked back leaking light, brighter windows, a pod gone); 3 the
+# roof gives (wings shredded to the spars, the belly split open on a blazing core, streamers
+# burning at the tips, bone shards orbiting her). Every attack has its own telegraph row:
+# bank (swoop), draw (inhale), rear (squall), gather (lances / summon / shards).
 
 SM = 160
+LAMP_R = ramp(hx("6a2a1a"), hx("b0552a"), ORANGE, AMBER, CREAM)
+CORE_R = ramp(ORANGE, AMBER, CREAM, hx("fff6d8"), WHITE)
+BURN = (ORANGE, AMBER, CREAM)
 
 
-def soughmother(pose="glide", f=0, wing=0.0, bank=0.0, mouth=0.0, gills=0.5, fade=0.0, eye="open", rest=0.0):
-    """wing: -1 down .. 1 up; bank: -1..1 tilt; mouth 0..1 open; rest: 1 = folded on the floor."""
-    p = Painter(SM, SM)
-    cx = 72.0
-    cy = 86.0 + rest * 8
-    span = 72.0 * (1 - rest * 0.45)
-    # whip tail with rose lamp-ribbons
-    for side in (0,):
-        pts = []
-        for i in range(12):
-            t = i / 11
-            x = cx - 30 - t * 46
-            y = cy + 4 + math.sin(t * 5 + f * 0.9) * (4 + t * 5) * (1 - rest * 0.7) + rest * t * 10
-            pts.append((x, y))
-        for i, (a, b) in enumerate(zip(pts, pts[1:])):
-            p.put(p.cap(a, b, 2.2 - i * 0.15) & p.rect(1, 1, SM - 2, SM - 2), DUSK_R[3] if i % 2 else DUSK_R[4])
-        for k in (3, 6, 9):
-            x, y = pts[k]
-            rib = p.poly([(x, y), (x - 6, y + 6 + (f + k) % 3), (x - 2, y + 8), (x + 2, y + 2)])
-            p.seg(rib & p.rect(1, 1, SM - 2, SM - 2), ROSE_R, top=1, bottom=0, back=1, outline_color=OUT)
-    # wings, seen from the side: both beat together (up / down), the far one darker and
-    # offset back; each is a broad triangle from the body to a long swept tip.
-    def wing_shape(side_far):
-        # A curved leading edge out to a long swept tip, a scalloped trailing edge back.
-        lift = wing * (1 - rest)
-        reach = span * (0.95 if side_far else 1.0)
-        dx = -10 if side_far else 0
-        tip = (cx - 16 + dx - bank * 8, cy - lift * reach + (6 if side_far else 14) * (1 - abs(lift)) + rest * 8)
-        lead = (cx + 26 + dx * 0.5, cy - 3)
-        root_t = (cx - 36 + dx, cy + 2)
-        pts = []
-        for i in range(7):            # leading edge: bowed outward
-            t = i / 6
-            x = lead[0] + (tip[0] - lead[0]) * t
-            y = lead[1] + (tip[1] - lead[1]) * t
-            bow = math.sin(t * math.pi) * 7 * (1 if tip[1] < cy else -1)
-            pts.append((x + bow * 0.4, y - bow * 0.6))
-        for i in range(1, 10):        # trailing edge: three scallops back to the body
-            t = i / 9
-            x = tip[0] + (root_t[0] - tip[0]) * t
-            y = tip[1] + (root_t[1] - tip[1]) * t
-            sc = abs(math.sin(t * math.pi * 3)) * 3.5 * (1 - t)
-            inward = (cy - y) * 0.12
-            pts.append((x + sc * 0.5, y + inward + sc * (1 if tip[1] < cy else -1)))
-        return p.poly(pts)
+def _wing_geom(cx, cy, lift, far, bank, rest):
+    """Shoulder, tip and the trailing-edge points of a wing (side view)."""
+    sx, sy = (cx + 4 - (12 if far else 0), cy - 9 - (2 if far else 0) + rest * 4)
+    length = (64 if far else 72) * (1 - rest * 0.35)
+    a = math.pi - lift * 1.15 - bank * 0.25
+    tip = (sx + length * math.cos(a) - bank * 6, sy - length * math.sin(a) * (0.92 if far else 1.0))
+    root = (cx - 34 - (8 if far else 0), cy + 1 + rest * 3)
+    return (sx, sy), tip, root
 
-    def wing_marks(mask, side_far):
-        # rose markings near the leading edge and a pale band (a ray's spots)
-        lift = wing * (1 - rest)
+
+def _wing(p, cx, cy, lift, far, bank, rest, f, phase, fade_cloth=0.0):
+    """Draws one wing; returns its membrane mask (for later masking)."""
+    (sx, sy), tip, root = _wing_geom(cx, cy, lift, far, bank, rest)
+    front = (sx + 18, sy + 3)
+    up = 1 if tip[1] < sy else -1
+    pts = []
+    for i in range(9):                   # leading edge, bowed outward
+        t = i / 8
+        x = front[0] + (tip[0] - front[0]) * t
+        y = front[1] + (tip[1] - front[1]) * t
+        bow = math.sin(t * math.pi) * 8
+        pts.append((x - bow * 0.35 * up, y - bow * 0.75 * up))
+    ends = []
+    n = 4                                # spar ends on the trailing edge
+    for i in range(1, 25):               # trailing edge: scallops sagging between spars
+        t = i / 24
+        x = tip[0] + (root[0] - tip[0]) * t
+        y = tip[1] + (root[1] - tip[1]) * t
+        k = t * n
+        sag = math.sin(math.pi * (k - int(k))) * (5.0 + (3.0 if phase >= 3 else 0.0)) * (1 - t * 0.5)
+        dx, dy = sx - x, sy - y
+        d = math.hypot(dx, dy) or 1
+        if phase >= 3:                   # ragged: jagged cuts into the edge
+            sag += 3.0 * R.hash01(i, int(far), 77)
+        pts.append((x + dx / d * sag, y + dy / d * sag))
+        if abs(k - round(k)) < 1e-6 and 0 < round(k) < n:
+            ends.append((x, y))
+    clip = p.rect(1, 1, SM - 2, SM - 2)
+    mem = p.poly(pts) & clip
+    # tears: phase 2 a few holes, phase 3 most of the membrane gone between the spars
+    holes = np.zeros_like(mem)
+    if phase >= 2:
+        spots = [(0.6, 0.25, 4.6), (0.5, 0.6, 4.2), (0.78, 0.8, 3.4)] if phase == 2 else \
+                [(0.5, 0.2, 7.5), (0.5, 0.55, 8.0), (0.75, 0.38, 6.0), (0.3, 0.4, 5.0), (0.78, 0.8, 5.5)]
+        for j, (u, v, r) in enumerate(spots):
+            # u along the shoulder->edge direction, v across from leading edge to root
+            ex = tip[0] + (root[0] - tip[0]) * v
+            ey = tip[1] + (root[1] - tip[1]) * v
+            hx_, hy_ = sx + (ex - sx) * u, sy + (ey - sy) * u
+            holes |= p.ell(hx_ + (j % 2), hy_, r, r * 0.8)
+    mem_t = mem & ~holes
+    ramp_ = DUSK_R if far else FEATHER_R
+    p.seg(mem_t, ramp_, top=1, bottom=1, back=1, outline_color=OUT)
+    if not far:
+        edge_pts = pts[:9]
+        lead = np.zeros_like(mem)
+        for a_, b_ in zip(edge_pts, edge_pts[1:]):
+            lead |= p.cap(a_, b_, 1.2)
+        p.put(lead & mem_t & R.erode(mem | ~mem) , FEATHER_R[6])
+        # rose spots near the leading edge (a ray's markings)
         for k in range(4):
-            t = 0.25 + k * 0.17
-            x = cx + 18 - t * 44 + (-10 if side_far else 0)
-            y = cy - lift * span * t * 0.8 - 2
-            p.put(p.ell(x, y, 1.6, 1.2) & mask, ROSE_R[4] if not side_far else ROSE_R[2])
-    far = wing_shape(True) & p.rect(1, 1, SM - 2, SM - 2)
-    p.seg(far, DUSK_R, top=1, bottom=0, back=1, outline_color=OUT,
-          details=[(p.line((cx - 10, cy - 2), (cx - 20, cy - wing * span * 0.7)), 3)])
-    wing_marks(far, True)
-    # body: a broad flat disc
-    body = p.ell(cx, cy, 46, 14 - rest * 2, -0.06 * bank)
-    p.seg(body, SLATE_R, top=1, bottom=1, back=1, outline_color=OUT,
-          details=[(p.line((cx - 26, cy - 3), (cx + 24, cy - 6)), 5)])
-    # pale belly underside
-    belly = p.ell(cx + 2, cy + 7, 36, 6) & body
+            t = 0.22 + k * 0.17
+            x = front[0] + (tip[0] - front[0]) * t
+            y = front[1] + (tip[1] - front[1]) * t
+            p.put(p.ell(x - 4 * up * 0, y + 5 * up, 1.7, 1.3) & mem_t, ROSE_R[4] if phase < 3 else ROSE_R[3])
+    # bone spars over the membrane (they stay when it tears)
+    spar_r = BONE_R if not far else ramp(BONE_R[2], BONE_R[3], BONE_R[3], BONE_R[4], BONE_R[4])
+    spars = p.taper((sx, sy), tip, 2.2, 0.8)
+    for e in ends:
+        spars |= p.taper((sx + 2, sy + 1), e, 1.8, 0.7)
+    p.seg(spars & clip, spar_r, top=1, bottom=0, back=1, outline_color=OUT)
+    # prayer-cloth strips from the spar ends (and the tip): they flutter back
+    for j, e in enumerate([tip] + ends):
+        if phase >= 3 and j == 2:
+            continue
+        ln = 7 + (j * 3) % 5
+        cpts = []
+        for i in range(ln):
+            cpts.append((e[0] - i * 0.9, e[1] + i * 1.0 + math.sin(i * 0.8 + f * 1.3 + j) * 1.2))
+        for i, (a_, b_) in enumerate(zip(cpts, cpts[1:])):
+            col = ROSE_R[5] if i % 3 else ROSE_R[4]
+            if far:
+                col = ROSE_R[3]
+            if phase >= 3 and i >= len(cpts) - 3:
+                col = BURN[min(2, i - (len(cpts) - 3))]
+            m = p.cap(a_, b_, 0.9) & clip & (p.rgba[..., 3] == 0) if far else p.cap(a_, b_, 0.9) & clip
+            p.put(m, col)
+    return mem
+
+
+def _pods(p, cx, cy, f, phase, rest, lit):
+    """Lantern pods hanging from the belly on cords (on the floor when resting)."""
+    clip = p.rect(1, 1, SM - 2, SM - 2)
+    for k, (dx, ln) in enumerate(((-20, 12), (-4, 16), (12, 10))):
+        if phase >= 2 and k == 2:
+            continue                       # one pod torn off
+        top = (cx + dx, cy + 12)
+        sway = math.sin(f * 0.9 + k * 1.7) * 2.5 * (1 - rest)
+        bot = (top[0] + sway, top[1] + ln * (1 - rest * 0.6))
+        p.put(p.line(top, bot) & clip, DUSK_R[3])
+        pod = p.ell(bot[0], bot[1] + 3, 3.0, 3.8)
+        p.seg(pod & clip, LAMP_R if lit < 0.5 else CORE_R, top=1, bottom=1, back=1, outline_color=OUT)
+        # cage ribs over the pod
+        p.put((p.line((bot[0] - 3, bot[1] + 3), (bot[0] + 3, bot[1] + 3)) |
+               p.line((bot[0], bot[1]), (bot[0], bot[1] + 6))) & pod, BONE_R[3])
+        p.put(p.px(bot[0] - 1, bot[1] + 2), CREAM if lit > 0.2 else AMBER)
+
+
+def soughmother(pose="glide", f=0, wing=0.0, bank=0.0, mouth=0.0, gills=0.5, fade=0.0, eye="open",
+                rest=0.0, phase=1, lit=None, sink=0.0, gather=0.0, burst=0.0):
+    """wing: -1 down .. 1 up; bank: -1..1 tilt; mouth 0..1 open; rest: 1 = folded on the floor;
+    phase 1..3 (the fight's damage states); lit: lamplight 0..1 (default by phase); sink: px
+    lower (draw / rear); gather: light drawn to the head lobes (cast telegraph); burst: the
+    belly breaking open (death)."""
+    p = Painter(SM, SM)
+    lit = (0.15, 0.5, 1.0)[phase - 1] if lit is None else lit
+    cx = 72.0
+    cy = 86.0 + rest * 8 + sink
+    lift = wing * (1 - rest)
+    clip = p.rect(1, 1, SM - 2, SM - 2)
+    # whip tail, behind everything: bone knots, rose streamers, a caged lamp at the tip
+    pts = []
+    for i in range(14):
+        t = i / 13
+        x = cx - 36 - t * 50
+        y = cy + 3 + math.sin(t * 5 + f * 0.9) * (3 + t * 5) * (1 - rest * 0.7) + rest * t * 12
+        pts.append((x, y))
+    tail = np.zeros((SM, SM), bool)
+    for i, (a_, b_) in enumerate(zip(pts, pts[1:])):
+        tail |= p.cap(a_, b_, 3.0 - i * 0.18)
+    p.seg(tail & clip, DUSK_R, top=1, bottom=1, back=1, outline_color=OUT,
+          details=[(p.ell(*pts[k], 1.6, 1.6), 5) for k in (2, 5, 8, 11)])
+    for k in (3, 6, 9):
+        x, y = pts[k]
+        rib = p.poly([(x, y), (x - 7, y + 7 + (f + k) % 3), (x - 3, y + 9), (x + 2, y + 2)])
+        p.seg(rib & clip, ROSE_R, top=1, bottom=0, back=1, outline_color=OUT)
+        if phase >= 3:
+            p.put(p.px(x - 6, y + 8 + (f + k) % 3) | p.px(x - 3, y + 8), AMBER)
+    tx, ty = pts[-1]
+    cage = p.ell(tx - 1, ty + 3, 2.6, 3.2)
+    p.seg(cage & clip, LAMP_R if lit < 0.5 else CORE_R, outline_color=OUT)
+    # the far wing
+    _wing(p, cx, cy, lift * 0.94, True, bank, rest, f, phase)
+    # lantern pods hang between the far wing and the body
+    _pods(p, cx, cy, f, phase, rest, lit)
+    # body: a broad flat disc with a heavy belly
+    body = p.ell(cx, cy, 46, 13 - rest * 2, -0.06 * bank) | p.ell(cx - 4, cy + 5, 36, 10 - rest * 2)
+    body &= clip
+    crack = p.line((cx - 30, cy - 4), (cx - 18, cy - 8)) | p.line((cx - 18, cy - 8), (cx - 8, cy - 5)) | \
+        p.line((cx - 8, cy - 5), (cx + 4, cy - 9))
+    det = [(p.line((cx - 28, cy - 4), (cx + 26, cy - 7)), 5)]
+    p.seg(body, SLATE_R, top=1, bottom=1, back=1, outline_color=OUT, details=det)
+    belly = p.ell(cx - 2, cy + 8, 38, 6) & body
     p.seg(belly, BONE_R, top=1, bottom=0, back=1, outline=False)
-    # gills: two rows of teal lights along the belly (brighter while inhaling)
-    gc = EYE_HI if gills > 0.8 else (EYE if gills > 0.3 else TEAL)
-    for k in range(6):
-        gx = cx - 18 + k * 8
-        p.put(p.line((gx, cy + 4), (gx + 1, cy + 7)) & body, gc)
-    # near wing (front), banded with a pale leading edge
-    near = wing_shape(False) & p.rect(1, 1, SM - 2, SM - 2)
-    p.seg(near, FEATHER_R, top=1, bottom=1, back=1, outline_color=OUT,
-          details=[(p.line((cx - 4, cy - 2), (cx - 12, cy - wing * span * 0.75)), 3),
-                   (p.line((cx - 18, cy - 1), (cx - 22, cy - wing * span * 0.5)), 3)])
-    edge = near & ~R.erode(near)
-    p.put(edge & ~(R.dilate(near) & ~near) & p.rect(1, 1, SM - 2, SM - 2), FEATHER_R[6])
-    wing_marks(near, False)
-    # wind-worn bone ridges along the back
+    # ribbed windows: the swallowed lamplight shows through the belly
+    glow_col = CORE_R if lit >= 0.5 else LAMP_R
     for k in range(5):
-        rx = cx - 20 + k * 9
-        p.put(p.ell(rx, cy - 11, 2.2, 1.6) & ~belly, BONE_R[5])
-    # head: a blunt wide mouth at the front with swallowed lamplight inside
-    mx, my = cx + 46, cy + 1
-    head = p.ell(mx - 4, my - 1, 10, 9 - rest * 2)
-    p.seg(head, SLATE_R, top=1, bottom=1, back=1, outline_color=OUT)
-    # cephalic horns (curled lobes)
+        wx = cx - 26 + k * 11
+        win = p.ell(wx, cy + 5, 3.6 + lit * 1.2, 2.6 + lit) & body
+        p.seg(win, glow_col, top=1, bottom=0, back=1, outline_color=OUT)
+        p.put(p.line((wx, cy + 2), (wx, cy + 9)) & win, BONE_R[3])
+    # phase 2+: the back cracks and leaks light; phase 3: the belly splits on a blazing core
+    if phase >= 2:
+        wide = crack | R.dilate(crack)
+        p.put(wide & body, SLATE_R[2])
+        p.put(crack & body, AMBER if phase == 2 else CREAM)
+        p.put(p.px(cx - 18, cy - 7) & body, CREAM)
+        # a second crack down the flank toward the belly windows
+        c2 = p.line((cx + 8, cy - 9), (cx + 12, cy - 2)) | p.line((cx + 12, cy - 2), (cx + 9, cy + 3))
+        p.put((c2 | R.dilate(c2)) & body, SLATE_R[2])
+        p.put(c2 & body, AMBER if phase == 2 else CREAM)
+    if phase >= 3 or burst > 0:
+        b = max(burst, 0.6 if phase >= 3 else 0.0)
+        core = p.ell(cx - 6, cy + 4, 14 + b * 10, 3 + b * 4) & body
+        p.seg(core, CORE_R, top=1, bottom=1, back=1, outline=False)
+        for k in range(5):           # jagged edges of the split
+            x = cx - 18 + k * 6
+            p.put(p.line((x, cy + 1), (x + 2, cy + 4 + (k % 2) * 2)) & body, SLATE_R[2])
+    # dorsal bone plates, worn by the wind
+    for k in range(6):
+        rx = cx - 30 + k * 10
+        if phase >= 3 and k in (1, 4):
+            continue                   # shed in the last phase
+        plate = p.poly([(rx - 3, cy - 11), (rx + 1, cy - 17 - (k % 2) * 2), (rx + 4, cy - 11)]) & clip
+        p.seg(plate, BONE_R, top=1, bottom=0, back=1, outline_color=OUT)
+    # gill slits behind the head (bright while inhaling)
+    gc = EYE_HI if gills > 0.8 else (EYE if gills > 0.3 else TEAL)
+    for k in range(5):
+        gx = cx + 22 + k * 3
+        arc = p.line((gx, cy - 3 + (k % 2)), (gx - 1, cy + 4)) & body
+        p.put(arc, gc)
+        if gills > 0.8:
+            p.put(p.line((gx + 1, cy - 2), (gx, cy + 4)) & body, EYE)
+    # head: broad and blunt, with the lamplight deep in the mouth
+    mx, my = cx + 46, cy
+    head = p.ell(mx - 4, my - 1, 11, 10 - rest * 2) | p.ell(mx - 1, my + 5, 9, 4 + mouth * 2)
+    p.seg(head & clip, SLATE_R, top=1, bottom=1, back=1, outline_color=OUT)
+    # cephalic lobes: two curls forward of the head (they spread when roaring / gathering)
     for s_ in (-1, 1):
-        lobe = p.taper((mx - 2, my - 4 + s_ * 3), (mx + 8, my - 8 + s_ * 8 + mouth * s_ * 3), 3.0, 1.2)
-        p.seg(lobe, FEATHER_R, top=1, bottom=1, back=1, outline_color=OUT)
+        spread = mouth * 3 + gather * 2
+        a0 = (mx - 2, my - 5 + s_ * 3)
+        a1 = (mx + 9, my - 9 + s_ * (7 + spread))
+        a2 = (mx + 12, my - 4 + s_ * (6 + spread))
+        lobe = p.taper(a0, a1, 3.2, 2.0) | p.taper(a1, a2, 2.0, 1.0)
+        p.seg(lobe & clip, FEATHER_R, top=1, bottom=1, back=1, outline_color=OUT)
+        if gather > 0:
+            p.put(p.ell(*a2, 1.0 + gather * 1.5, 1.0 + gather * 1.5) & clip, CREAM if gather > 0.5 else AMBER)
     if mouth > 0:
-        m = p.ell(mx + 3, my + 1, 3.0 + mouth * 3, 1.5 + mouth * 5)
+        m = p.ell(mx + 4, my + 2, 2.5 + mouth * 3, 1.2 + mouth * 4.5) & clip
         p.put(m, INK)
-        p.put(p.ell(mx + 2, my + 1, 1.5 + mouth * 2, 0.8 + mouth * 3), AMBER)
-        p.put(p.ell(mx + 1, my + 1, 0.8 + mouth, 0.5 + mouth * 1.5), CREAM)
+        p.put(p.ell(mx + 3, my + 2, 1.2 + mouth * 2, 0.6 + mouth * 2.5) & m, AMBER)
+        p.put(p.ell(mx + 2, my + 2, 0.6 + mouth, 0.4 + mouth * 1.2) & m, CREAM)
+        for k in range(3):            # baleen slats
+            p.put(p.line((mx + 3 + k * 2, my - 1 - mouth * 3), (mx + 3 + k * 2, my + 1 - mouth * 2)) & m, BONE_R[4])
         if mouth > 0.7:   # air rushing in
-            _streaks(p, mx + 10, SM - 4, (my - 8, my - 2, my + 4, my + 10), bound=p.rect(1, 1, SM - 2, SM - 2))
+            _streaks(p, mx + 12, SM - 4, (my - 10, my - 3, my + 4, my + 11), bound=clip)
     else:
-        p.put(p.line((mx + 1, my + 2), (mx + 6, my + 2)), INK)
-        p.put(p.px(mx + 3, my + 2), AMBER)
+        p.put(p.line((mx + 1, my + 3), (mx + 7, my + 3)), INK)
+        p.put(p.px(mx + 4, my + 3), AMBER)
+    ex_, ey_ = mx - 6, my - 4
     if eye == "open":
-        for s_ in (-1, 1):
-            p.put(p.px(mx - 6, my - 4 + s_ * 2) | p.px(mx - 5, my - 4 + s_ * 2), EYE)
-        p.put(p.px(mx - 5, my - 6), EYE_HI)
+        p.put(p.ell(ex_, ey_, 1.6, 1.2), EYE)
+        p.put(p.px(ex_ + 1, ey_ - 1), EYE_HI)
+        if phase >= 3:
+            p.put(p.line((ex_ + 2, ey_), (ex_ + 5, ey_ - 1)) & clip, EYE)   # blazing trail
     elif eye == "x":
-        p.put(p.line((mx - 8, my - 7), (mx - 4, my - 3)) | p.line((mx - 8, my - 3), (mx - 4, my - 7)), INK)
+        p.put(p.line((ex_ - 2, ey_ - 2), (ex_ + 2, ey_ + 2)) | p.line((ex_ - 2, ey_ + 2), (ex_ + 2, ey_ - 2)), INK)
     else:
-        p.put(p.line((mx - 8, my - 5), (mx - 3, my - 5)), INK)
+        p.put(p.line((ex_ - 2, ey_), (ex_ + 2, ey_)), INK)
+    # the near wing over the body
+    _wing(p, cx, cy, lift, False, bank, rest, f, phase)
+    # pose effects
     if pose == "swoop":
-        _streaks(p, 4, cx - 40, (cy - 20, cy - 8, cy + 6, cy + 18), bound=p.rect(1, 1, SM - 2, SM - 2))
+        _streaks(p, 4, cx - 44, (cy - 22, cy - 10, cy + 4, cy + 16), bound=clip)
     if pose == "beat":
         for k in range(5):
             x = cx - 30 + k * 15
             p.put(p.line((x, SM - 12), (x + 6, SM - 12)) & (p.rgba[..., 3] == 0), WIND)
+    if pose == "rear":                  # wind gathering under the raised wings
+        for k in range(3):
+            r = 10 + k * 7 + f * 2
+            arc = p.ell(cx - 12, cy + 26, r, r * 0.3) & ~p.ell(cx - 12, cy + 25, r - 1.5, r * 0.3 - 1)
+            p.put(arc & (p.rgba[..., 3] == 0) & clip & p.rect(0, cy + 22, SM, SM), WIND)
+    if pose == "draw":                  # air beginning to bend toward the mouth
+        for k in range(f + 1):
+            y = my - 9 + k * 6
+            p.put(p.line((mx + 16 + k * 3, y), (mx + 24 + k * 3, y + 1)) & (p.rgba[..., 3] == 0) & clip, WIND)
+    if pose in ("gather", "cast") and gather > 0:
+        # motes spiralling in to the lobes
+        for k in range(6):
+            a = k * math.pi / 3 + f * 0.5
+            r = 18 * (1 - gather) + 6
+            p.put(p.px(mx + 8 + r * math.cos(a), my - 2 + r * math.sin(a) * 0.7) & (p.rgba[..., 3] == 0) & clip,
+                  AMBER if k % 2 else EYE)
+    if phase >= 3 and pose not in ("death", "rest"):
+        # bone shards orbiting her (the roof gives)
+        for k in range(4):
+            a = k * math.pi / 2 + f * 0.6
+            x, y = cx - 6 + 52 * math.cos(a), cy - 6 + 20 * math.sin(a)
+            shard = p.poly([(x - 2, y + 1), (x, y - 2), (x + 2, y), (x, y + 2)]) & clip
+            p.seg(shard & (p.rgba[..., 3] == 0), BONE_R, outline_color=OUT)
+    if burst > 0:
+        # light bursting out of the split belly
+        for k in range(8):
+            a = -math.pi * (0.1 + 0.8 * k / 7)
+            r0, r1 = 6 + burst * 6, 14 + burst * 22
+            a_ = (cx - 6 + r0 * math.cos(a) * 1.6, cy + 4 + r0 * math.sin(a))
+            b_ = (cx - 6 + r1 * math.cos(a) * 1.6, cy + 4 + r1 * math.sin(a))
+            p.put(p.line(a_, b_) & clip & (p.rgba[..., 3] == 0), CREAM if k % 2 else AMBER)
     _clip(p)
-    _fade(p, fade, 41, EYE)
+    _fade(p, fade, 41, AMBER)
     return p
 
 
-def soughmother_frames():
+SOUGH_ROWS = ("glide", "bank", "swoop", "draw", "inhale", "rear", "beat", "gather", "cast", "hurt")
+
+
+def _sough_phase(ph):
+    """Every fighting row of one phase (row names get `_2` / `_3` after phase 1)."""
     w6 = [0.2, 0.7, 1.0, 0.6, -0.2, -0.5]
-    glide = [soughmother("glide", f, w6[f]) for f in range(6)]  # noqa: E501
-    rest = [soughmother("rest", f, -0.3, rest=1.0, gills=0.2, eye="closed") for f in range(2)]
-    bank = [soughmother("bank", f, 0.9, bank=-0.6 - 0.1 * f) for f in range(3)]
-    swoop = [soughmother("swoop", f, -0.6 + 0.2 * (f % 2), bank=0.4) for f in range(4)]
-    inhale = [soughmother("inhale", f, 0.3 * (f % 2), mouth=0.6 + 0.13 * f, gills=1.0) for f in range(4)]
-    beat = [soughmother("beat", f, w) for f, w in enumerate((1.0, 0.4, -0.8, -1.0))]
-    cast = [soughmother("cast", f, 0.8, mouth=0.3, gills=0.9) for f in range(4)]
-    roar = [soughmother("roar", f, 1.0, mouth=1.0, gills=1.0) for f in range(4)]
-    hurt = [soughmother("hurt", 0, -0.6, eye="closed", gills=0.1), soughmother("hurt", 1, -0.8, eye="closed", gills=0.1)]
-    death = [soughmother("death", f, -0.8, rest=min(1.0, f * 0.25), eye="x", gills=0.0, fade=v)
-             for f, v in enumerate((0.0, 0.15, 0.35, 0.55, 0.75, 0.9))]
-    return [("glide", glide, 8, True), ("rest", rest, 2, True), ("bank", bank, 8, False),
-            ("swoop", swoop, 12, True), ("inhale", inhale, 8, True), ("beat", beat, 10, True),
-            ("cast", cast, 8, True), ("roar", roar, 8, True), ("hurt", hurt, 6, False),
-            ("death", death, 8, False)]
+    sm = lambda pose, f, w, **k: soughmother(pose, f, w, phase=ph, **k)  # noqa: E731
+    rows = {
+        "glide": [sm("glide", f, w6[f]) for f in range(6)],
+        # telegraphs: each attack's windup has its own row (held on the last frame)
+        "bank": [sm("bank", f, 0.9, bank=-0.6 - 0.15 * f) for f in range(3)],
+        "swoop": [sm("swoop", f, -0.6 + 0.2 * (f % 2), bank=0.4) for f in range(4)],
+        "draw": [sm("draw", f, 0.5 - 0.25 * f, mouth=0.15 + 0.15 * f, gills=0.6 + 0.2 * f, sink=2 + 2 * f)
+                 for f in range(3)],
+        "inhale": [sm("inhale", f, 0.3 * (f % 2), mouth=0.6 + 0.13 * f, gills=1.0, sink=6) for f in range(4)],
+        "rear": [sm("rear", f, 0.85 + 0.15 * min(f, 1), sink=2 + f, mouth=0.1) for f in range(3)],
+        "beat": [sm("beat", f, w) for f, w in enumerate((1.0, 0.4, -0.8, -1.0))],
+        "gather": [sm("gather", f, 0.6, mouth=0.2, gills=0.8, gather=0.35 + 0.3 * f) for f in range(3)],
+        "cast": [sm("cast", f, 0.8, mouth=0.4, gills=0.9, gather=1.0 if f < 2 else 0.6) for f in range(4)],
+        "hurt": [sm("hurt", 0, -0.6, eye="closed", gills=0.1), sm("hurt", 1, -0.8, eye="closed", gills=0.1)],
+    }
+    return rows
+
+
+SOUGH_META = {"glide": (8, True), "bank": (8, False), "swoop": (12, True), "draw": (8, False),
+              "inhale": (8, True), "rear": (8, False), "beat": (10, True), "gather": (8, False),
+              "cast": (8, True), "hurt": (6, False)}
+
+
+def soughmother_frames():
+    out = []
+    for ph in (1, 2, 3):
+        rows = _sough_phase(ph)
+        for name in SOUGH_ROWS:
+            fps, loop = SOUGH_META[name]
+            out.append((name if ph == 1 else f"{name}_{ph}", rows[name], fps, loop))
+    out.append(("rest", [soughmother("rest", f, -0.3, rest=1.0, gills=0.2, eye="closed", lit=0.05)
+                         for f in range(2)], 2, True))
+    out.append(("roar", [soughmother("roar", f, 1.0, mouth=1.0, gills=1.0, gather=0.5 * (f % 2), lit=0.4)
+                         for f in range(4)], 8, True))
+    # death: recoil, the belly bursts with light, the wings fold, she sinks and comes apart
+    death = [soughmother("death", 0, 1.0, eye="x", gills=0.0, phase=3, mouth=0.8),
+             soughmother("death", 1, 0.7, eye="x", gills=0.0, phase=3, mouth=0.6, burst=0.3),
+             soughmother("death", 2, 0.2, eye="x", gills=0.0, phase=3, burst=0.7, lit=1.0),
+             soughmother("death", 3, -0.3, eye="x", gills=0.0, phase=3, burst=1.0, rest=0.25),
+             soughmother("death", 4, -0.7, eye="x", gills=0.0, phase=3, burst=0.6, rest=0.55, fade=0.15),
+             soughmother("death", 5, -0.9, eye="x", gills=0.0, phase=3, burst=0.3, rest=0.8, fade=0.35),
+             soughmother("death", 6, -0.9, eye="x", gills=0.0, phase=3, rest=1.0, fade=0.6),
+             soughmother("death", 7, -0.9, eye="x", gills=0.0, phase=3, rest=1.0, fade=0.85)]
+    out.append(("death", death, 8, False))
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -610,6 +816,10 @@ ENEMIES = {
     "hushmote": (hushmote_frames, [8, 13], "Hushmote", "summoned wisp (swarm)"),
     "soughmother": (soughmother_frames, [76, 104], "The Soughmother", "boss (gale)"),
 }
+
+# Sheets packed row-major into this many columns (animations start mid-row and wrap): the
+# Soughmother's three phases of rows would otherwise need a sheet three times as tall.
+PACKED = {"soughmother": 6}
 
 FX = {
     "reelhook_hook": (reelhook_hook_fx, (16, 16), [8, 8], {"fly": {"fps": 12, "loop": True}}),

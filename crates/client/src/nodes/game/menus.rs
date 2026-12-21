@@ -244,6 +244,7 @@ fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
                 n.add_theme_color_override("font_color", theme::COL_TEXT);
                 n.add_theme_color_override("font_outline_color", Color::BLACK);
                 n.add_theme_constant_override("outline_size", 2);
+                crate::nodes::theme::text_shadow(&mut n);
                 n.set_position(Vector2::new(SLOT_SIZE - 10.0, SLOT_SIZE - 12.0));
                 b.add_child(&n);
             }
@@ -491,6 +492,9 @@ impl Game {
     // -- actions (also used by the self-test) ---------------------------------------------------
 
     pub(super) fn menu_set_tab(&mut self, tab: Tab) {
+        if self.rpg.menu.as_ref().is_some_and(|m| m.tab != tab) {
+            crate::nodes::audio::play(crate::logic::audio::ev::UI_TAB);
+        }
         if let Some(m) = &mut self.rpg.menu {
             m.tab = tab;
             m.sel = None;

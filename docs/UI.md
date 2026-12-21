@@ -25,8 +25,15 @@ made from generated art (`tools/artgen/ui.py`, `ui2.py`, `ui_kit.py` -> `godot/a
 | Tooltip (`tooltip.png`) | `TooltipPanel`, `TooltipLabel` | mouse tooltips |
 
 Fonts: the 6x8 bitmap font (`assets/fonts/`) at `FONT_SMALL` (8), `FONT` (10) and
-`FONT_TITLE` (16); text over the world uses the outlined variant (`theme::use_outline_font`) or
-sits on a HUD strip (bitmap fonts cannot draw `outline_size` outlines).
+`FONT_TITLE` (16); text over the world uses the outlined variant (`theme::use_outline_font`), a
+drop shadow (`theme::text_shadow`, drawn with the same glyphs) or sits on a HUD strip (bitmap
+fonts cannot draw `outline_size` outlines; labels that set one also get the shadow).
+Nameplates sit on a dark strip as wide as the name (`theme::world_text_backing`, type
+`NameplateLabel`). Disabled buttons are the button art dimmed (no longer a near-invisible box).
+
+**Nameplates in a crowd** (`logic/nameplates.rs`, every 0.1 s): downed players and the nearest
+eight keep their names; a name that would overlap one already placed climbs up to two rows,
+else it hides (the health bar stays). Full names: the inspect panel and the party list.
 
 Colour roles (`theme::COL_*`): text, dim (secondary), accent (titles, the open tab, focus,
 "this happened"), hint (onboarding), key (key names in running text), good / bad (better /
@@ -83,8 +90,9 @@ off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its
 - `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, dialogue,
   every menu tab, a skill tree, the dressing room, every station, the world map, a waypoint
   menu, the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
-  emote wheel, chat, a hint card, a trial's tracker and results, event results, and a busy HUD with a boss bar, a world event, a party of eight, toasts, a
-  quest banner and chat), checks each and saves `DIR/<screen>.png` when there is a display.
+  emote wheel, chat, a hint card, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
+  quest banner and chat, and the inspect panel on a made-up player beside us; the quest tracker,
+  quest banners and hint cards step aside while it is open), checks each and saves `DIR/<screen>.png` when there is a display.
   `--ui-tour-pad` uses gamepad prompts; `--ui-tour-scale=N` captures the whole N x window.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts and fails
   on any issue.

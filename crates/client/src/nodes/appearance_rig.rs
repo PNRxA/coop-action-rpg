@@ -282,6 +282,8 @@ fn job_of(key: u64, specs: &[LayerSpec]) -> Job {
             let sheet = job_src(&sheet_path)?;
             let mask_path = spec.layer.mask_path(spec.variant);
             let mask = job_src(&mask_path);
+            let cut_path = spec.layer.cut_path(spec.variant);
+            let cut = cut_path.as_deref().and_then(job_src);
             Some(JobLayer {
                 sheet_path,
                 sheet,
@@ -289,6 +291,9 @@ fn job_of(key: u64, specs: &[LayerSpec]) -> Job {
                 mask,
                 dyes: spec.dyes,
                 pattern: spec.pattern,
+                cut_path: cut_path.unwrap_or_default(),
+                cut,
+                hair: spec.layer.is_hair(),
             })
         })
         .collect();
@@ -500,6 +505,11 @@ pub fn compose_check(specs: &[LayerSpec]) -> bool {
                     .then(|| godot_decode(&mask_path))
                     .flatten()
                     .map(Src::Pixels);
+                let cut_path = spec.layer.cut_path(spec.variant).unwrap_or_default();
+                let cut = (!cut_path.is_empty() && resource_exists(&cut_path))
+                    .then(|| godot_decode(&cut_path))
+                    .flatten()
+                    .map(Src::Pixels);
                 Some(JobLayer {
                     sheet: Src::Pixels(godot_decode(&sheet_path)?),
                     sheet_path,
@@ -507,6 +517,9 @@ pub fn compose_check(specs: &[LayerSpec]) -> bool {
                     mask,
                     dyes: spec.dyes,
                     pattern: spec.pattern,
+                    cut_path,
+                    cut,
+                    hair: spec.layer.is_hair(),
                 })
             })
             .collect(),
@@ -525,13 +538,21 @@ pub fn compose_check(specs: &[LayerSpec]) -> bool {
                     Some(Src::Png(Arc::new(png.to_vec())))
                 };
                 let mask_path = spec.layer.mask_path(spec.variant);
+                let cut_path = spec.layer.cut_path(spec.variant).unwrap_or_default();
                 Some(JobLayer {
                     sheet: read(&sheet_path)?,
                     mask: read(&mask_path),
+                    cut: if cut_path.is_empty() {
+                        None
+                    } else {
+                        read(&cut_path)
+                    },
                     sheet_path,
                     mask_path,
+                    cut_path,
                     dyes: spec.dyes,
                     pattern: spec.pattern,
+                    hair: spec.layer.is_hair(),
                 })
             })
             .collect(),

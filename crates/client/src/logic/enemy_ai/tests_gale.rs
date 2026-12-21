@@ -472,3 +472,48 @@ fn soughmother_keeps_fighting_players_lifted_to_the_ceiling() {
     }
     assert!(reset);
 }
+
+/// Every row the Soughmother's states ask for is in her (packed) sheet, for all three phases,
+/// and packed frames index row-major past the end of a row.
+#[test]
+fn soughmother_sheet_has_every_phase_and_telegraph_row() {
+    let json = include_str!("../../../../../godot/assets/enemies/enemies.json");
+    let (m, bad) = crate::logic::sheet::parse_manifest(json).unwrap();
+    assert!(bad.is_empty(), "{bad:?}");
+    let def = &m["soughmother"];
+    for row in super::sough::PHASE_ROWS.iter().flatten() {
+        assert!(def.animations.contains_key(*row), "missing row {row}");
+    }
+    for extra in ["rest", "roar", "death"] {
+        assert!(def.animations.contains_key(extra), "missing row {extra}");
+    }
+    // Telegraph rows differ from their attack rows and hold their last frame.
+    for (tele, attack) in [
+        ("bank", "swoop"),
+        ("draw", "inhale"),
+        ("rear", "beat"),
+        ("gather", "cast"),
+    ] {
+        assert!(!def.animations[tele].looping, "{tele} should hold");
+        assert_ne!(def.frame_index(tele, 0.0), def.frame_index(attack, 0.0));
+    }
+    // Packed: frame f of an animation is cell row * columns + col + f; all inside the sheet.
+    let cells = def.rows() * def.columns;
+    for (name, a) in &def.animations {
+        let last = def.frame_index(name, 1000.0);
+        assert!(last < cells, "{name} frame {last} past {cells}");
+        assert_eq!(def.frame_index(name, 0.0), a.row * def.columns + a.col);
+    }
+    // Each phase of a fight shows its own rows.
+    let mut b = brain("soughmother");
+    b.mode = Mode::Idle;
+    for (phase, want) in [(1, "glide"), (2, "glide_2"), (3, "glide_3")] {
+        b.phase = phase;
+        assert_eq!(b.sprite_anim(V2::ZERO), want);
+    }
+    b.mode = Mode::Windup;
+    b.n = AttackId::Inhale;
+    assert_eq!(b.sprite_anim(V2::ZERO), "draw_3");
+    b.mode = Mode::Attack;
+    assert_eq!(b.sprite_anim(V2::ZERO), "inhale_3");
+}

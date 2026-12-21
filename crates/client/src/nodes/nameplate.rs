@@ -54,7 +54,7 @@ pub fn sync_badge(owner: &mut Gd<Node2D>, slot: &mut Option<Gd<TextureRect>>, nu
     }
 }
 
-/// x of a badge left of a centred name of `chars` characters (bitmap font, 6 px advance).
-pub fn badge_x(chars: usize) -> f32 {
-    -(chars as f32 * 6.0) / 2.0 - f32::from(BADGE_PX as u8) - 2.0
+/// x of a badge left of a centred name `w` pixels wide.
+pub fn badge_x_w(w: f32) -> f32 {
+    (-w / 2.0).round() - f32::from(BADGE_PX as u8) - 2.0
 }

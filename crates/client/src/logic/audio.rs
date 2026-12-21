@@ -118,6 +118,20 @@ pub mod ev {
     pub const KINDRED_STRIKE: &str = "kindred_strike";
     pub const SHARED_HEARTH: &str = "shared_hearth_loop";
     pub const AMBIENCE_GALE: &str = "ambience_gale";
+    // Polish round: cues that had no sound or borrowed an unrelated one.
+    pub const TRADE_OPEN: &str = "trade_open";
+    pub const TRADE_READY: &str = "trade_ready";
+    pub const EVENT_FAIL: &str = "event_fail";
+    pub const UI_TAB: &str = "ui_tab";
+    pub const UI_LOCKED: &str = "ui_locked";
+    pub const SOUNDING_CLEAR: &str = "sounding_clear";
+    pub const SOUNDING_VOTE: &str = "sounding_vote";
+    // Lantern Trials (`game/trials.rs`).
+    pub const TRIAL_BELL: &str = "trial_bell";
+    pub const TRIAL_PLATE: &str = "trial_plate";
+    pub const TRIAL_LOCK: &str = "trial_lock";
+    pub const TRIAL_TETHER_SNAP: &str = "trial_tether_snap";
+    pub const TRIAL_LANTERN: &str = "trial_lantern";
 }
 
 /// How one event is mixed and limited.
@@ -207,6 +221,9 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::sfx(-11.0, 2, 0.25)
         },
         UI_MOVE => EventMix::ui(-10.0, 0.04),
+        UI_TAB => EventMix::ui(-9.0, 0.05),
+        UI_LOCKED => EventMix::ui(-6.0, 0.15),
+        TRADE_OPEN | TRADE_READY | SOUNDING_VOTE => EventMix::ui(-6.0, 0.2),
         UI_CONFIRM => EventMix::ui(-6.0, 0.05),
         UI_CANCEL => EventMix::ui(-6.0, 0.05),
         JOINED | LEFT => EventMix::ui(-4.0, 0.3),
@@ -486,6 +503,8 @@ struct ManifestTrack {
     path: String,
     #[serde(default)]
     suggested_loop_end_s: Option<f64>,
+    #[serde(default)]
+    loop_start_s: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -498,6 +517,8 @@ struct MusicManifest {
 pub struct TrackInfo {
     pub path: String,
     pub loop_end: Option<f64>,
+    /// Where the loop comes back in (seconds; past a quiet intro). 0 = the top.
+    pub loop_start: f64,
 }
 
 pub fn parse_music_manifest(json: &str) -> Result<HashMap<String, TrackInfo>, serde_json::Error> {
@@ -510,6 +531,7 @@ pub fn parse_music_manifest(json: &str) -> Result<HashMap<String, TrackInfo>, se
                 TrackInfo {
                     path: t.path,
                     loop_end: t.suggested_loop_end_s,
+                    loop_start: t.loop_start_s.unwrap_or(0.0).max(0.0),
                 },
             )
         })
@@ -871,6 +893,18 @@ mod tests {
         }
         assert_eq!(tracks["exploration_ruins"].loop_end, Some(72.0));
         assert_eq!(tracks["title_menu"].loop_end, Some(58.5));
+        // Tracks with a quiet intro come back in past it (no dip at the loop point).
+        for (name, t) in &tracks {
+            if let Some(end) = t.loop_end {
+                assert!(
+                    t.loop_start < end - 10.0,
+                    "{name}: loop start {}",
+                    t.loop_start
+                );
+            }
+        }
+        assert!(tracks["combat_boss"].loop_start > 0.0);
+        assert!(tracks["exploration_foundry"].loop_start > 0.0);
     }
 
     #[test]

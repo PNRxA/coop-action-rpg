@@ -37,6 +37,20 @@ pub struct CharEcon {
     /// Haggling XP owed back (sales that were bought back): paid off by the next Haggling XP
     /// from trading, so selling and buying back trains nothing.
     pub haggle_debt: u32,
+    /// Recent purchases from the merchant with the Haggling XP each one paid, most recent
+    /// first (`shop::record_purchase`): selling one back owes that XP back and pays none, so
+    /// buying and selling back trains nothing. Defaulted: older saves load with none.
+    pub bought: Vec<Purchase>,
+}
+
+/// One purchase from the merchant still remembered (see [`CharEcon::bought`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Purchase {
+    /// What was bought (`count` = how many of them are still unsold).
+    pub item: Item,
+    /// Haggling XP the purchase paid for the unsold ones.
+    #[serde(default)]
+    pub xp: u32,
 }
 
 impl Character {

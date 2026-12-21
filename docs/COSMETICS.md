@@ -108,6 +108,12 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
   weapon rests on the back; in `mine`, `fish` and `craft` it is replaced by the tool.
 - Layers, back to front: `cape, hair_back, body, bottom, top, hip, face, mouth, brows, face_acc,
   hair, headgear, weapon` (`hair_back_NN` belongs to `hair_NN`).
+- **Hat hair masks**: `headgear_NN_hair.png` (generated from the hat's own pixels by
+  `characters.hair_cut_sheet`; alpha = hide `hair` / `hair_back` there): in every column the
+  hat covers, hair above the hat's lowest pixel is under it, and near the head hair rising above
+  the hat's top is cut too, only while the hat sits on the head. Bands, circlets, crowns and
+  goggles (`characters.HAIR_KEEP`) have no mask and keep the hair whole. Both composition paths
+  apply it (`logic/compose.rs`, `LayerIn::cut`), so the `compose-check` stays byte-identical.
 - **Dye masks**: `<layer>_NN_dye.png` next to a sheet: R = secondary-dye weight (gradients use the
   steps between), G = trim weight, B = emissive, A = pattern coordinate (`128 + u + 8v`, the pixel
   relative to the hips / head, mod 8, so patterns move with the body).

@@ -1036,6 +1036,120 @@
    "duration": 3.0,
    "influence": 0.6,
    "loop": true
+  },
+  "enemies/shrike_death": {
+   "event": "shrike_death",
+   "duration": 0.9,
+   "influence": 0.55,
+   "text": "Large wind raptor shot down: a short strangled screech cut off, feathers ruffling as it tumbles, game sfx, dry"
+  },
+  "enemies/reelhook_death": {
+   "event": "reelhook_death",
+   "duration": 0.9,
+   "influence": 0.55,
+   "text": "Small spindly creature collapsing: a rattling spool unwinding fast and a wet clack, game sfx, dry"
+  },
+  "enemies/warden_death": {
+   "event": "warden_death",
+   "duration": 1.1,
+   "influence": 0.55,
+   "text": "Carved stone guardian toppling: stacked stones grinding and tumbling apart, a low hollow hum fading, game sfx, dry"
+  },
+  "enemies/piper_death": {
+   "event": "piper_death",
+   "duration": 0.9,
+   "influence": 0.55,
+   "text": "Reed flute player falling silent: a breathy reed note bending down and choking off, soft thud, game sfx, dry"
+  },
+  "enemies/mote_dart": {
+   "event": "mote_dart",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Tiny glowing wisp darting fast, a quick soft airy zip with a faint chime, game sfx, dry"
+  },
+  "enemies/sough_summon": {
+   "event": "sough_summon",
+   "duration": 1.3,
+   "influence": 0.55,
+   "text": "Giant flying wind creature calling its brood: a low resonant moaning call through hollow chambers, wind rising, fantasy sfx, dry"
+  },
+  "enemies/sough_shards": {
+   "event": "sough_shards",
+   "duration": 1.2,
+   "influence": 0.55,
+   "text": "Cavern ceiling cracking above, stone shards breaking loose and falling, sharp cracks then scattered rubble, game sfx, dry"
+  },
+  "ui/trade_open": {
+   "event": "trade_open",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Small wooden merchant box opening with a soft latch click and a coin jingle, cosy game UI sfx, dry"
+  },
+  "ui/trade_ready": {
+   "event": "trade_ready",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Two light coins set down on a wooden counter with a soft confirming tick, game UI sfx, dry"
+  },
+  "ui/event_fail": {
+   "event": "event_fail",
+   "duration": 1.2,
+   "influence": 0.55,
+   "text": "Low fading horn call that falls in pitch, a lost moment, gentle not harsh, fantasy game sfx, dry"
+  },
+  "ui/ui_tab": {
+   "event": "ui_tab",
+   "duration": 0.5,
+   "influence": 0.65,
+   "text": "Very short paper page flip tick for switching tabs in a game menu, soft, dry"
+  },
+  "ui/ui_locked": {
+   "event": "ui_locked",
+   "duration": 0.5,
+   "influence": 0.65,
+   "text": "Short muted wooden knock with a tiny metallic padlock rattle, game menu denied sound, soft, dry"
+  },
+  "world/sounding_clear": {
+   "event": "sounding_clear",
+   "duration": 1.2,
+   "influence": 0.55,
+   "text": "Deep well chamber cleared: a low resonant chime rising, bubbles of air released upward, fantasy game sfx, dry"
+  },
+  "world/sounding_vote": {
+   "event": "sounding_vote",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Pebble dropped into a stone bowl with a soft ring, a single vote cast, game sfx, dry"
+  },
+  "world/trial_bell": {
+   "event": "trial_bell",
+   "duration": 1.6,
+   "influence": 0.55,
+   "text": "Small bronze shrine bell struck once, clear ringing tone with a long soft decay, fantasy game sfx"
+  },
+  "world/trial_plate": {
+   "event": "trial_plate",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Heavy stone pressure plate pressed down, deep grinding click into place, game sfx, dry"
+  },
+  "world/trial_lock": {
+   "event": "trial_lock",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Old iron lock and stone seal sliding open, heavy clunk and a short scrape, game sfx, dry"
+  },
+  "world/trial_tether_snap": {
+   "event": "trial_tether_snap",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Glowing magical tether snapping, a taut string twang breaking into a crackle of sparks, game sfx, dry"
+  },
+  "world/trial_lantern": {
+   "event": "trial_lantern",
+   "duration": 0.9,
+   "influence": 0.55,
+   "text": "Lantern flame catching and swelling, a soft whoosh of fire with a warm glassy hum, game sfx, dry"
   }
  }
 }

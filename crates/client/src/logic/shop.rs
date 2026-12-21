@@ -214,10 +214,64 @@ pub fn resale_cap(c: &Character, def: DefId) -> Option<u32> {
 /// Haggling XP for selling `item` for `earned` coins: nothing for what the merchant stocks
 /// himself (flipping his own goods trains nothing), otherwise by the coins earned.
 pub fn sale_xp(c: &Character, item: &Item, earned: u32, coins_per_xp: f32) -> u32 {
-    if stocked(item.def, c.combat_level()) {
+    if stocked(item.def, c.combat_level()) || bought_here(c, item) {
         return 0;
     }
     (earned as f32 / coins_per_xp.max(1.0)).round() as u32
+}
+
+/// How many purchases [`CharEcon::bought`](super::econ::CharEcon::bought) remembers.
+pub const PURCHASES_KEPT: usize = 32;
+
+/// Haggling XP for spending `spent` coins at the merchant (at least 1 for any purchase).
+pub fn buy_xp(spent: u32, coins_per_xp: f32) -> u32 {
+    ((spent as f32 / coins_per_xp.max(1.0)).round() as u32).max(1)
+}
+
+/// Remembers that `item` was bought for `xp` Haggling XP (selling it back owes that back).
+pub fn record_purchase(c: &mut Character, item: Item, xp: u32) {
+    c.econ.bought.insert(0, super::econ::Purchase { item, xp });
+    c.econ.bought.truncate(PURCHASES_KEPT);
+}
+
+/// Same item as a remembered purchase (stack size aside)?
+fn same_goods(a: &Item, b: &Item) -> bool {
+    a.def == b.def
+        && a.rarity == b.rarity
+        && a.ilvl == b.ilvl
+        && a.affixes == b.affixes
+        && a.upgrades == b.upgrades
+}
+
+/// Was `item` (or part of its stack) bought from the merchant recently?
+pub fn bought_here(c: &Character, item: &Item) -> bool {
+    c.econ.bought.iter().any(|p| same_goods(&p.item, item))
+}
+
+/// Selling `item` back: the Haggling XP its purchase paid (for as many as are sold) is owed
+/// back, and those purchases are forgotten. Returns the XP added to `haggle_debt`.
+pub fn reclaim_purchase(c: &mut Character, item: &Item) -> u32 {
+    let mut left = u32::from(item.count);
+    let mut owed = 0;
+    for p in &mut c.econ.bought {
+        if left == 0 {
+            break;
+        }
+        if !same_goods(&p.item, item) || p.item.count == 0 {
+            continue;
+        }
+        let n = left.min(u32::from(p.item.count));
+        let have = u32::from(p.item.count);
+        // Round up: a part of a purchase never keeps a fraction of its XP.
+        let xp = (p.xp * n).div_ceil(have).min(p.xp);
+        owed += xp;
+        p.xp -= xp;
+        p.item.count -= n as u16;
+        left -= n;
+    }
+    c.econ.bought.retain(|p| p.item.count > 0);
+    c.econ.haggle_debt = c.econ.haggle_debt.saturating_add(owed);
+    owed
 }
 
 /// Staples with their unit price for `c`.
@@ -311,6 +365,8 @@ pub fn sell(c: &mut Character, i: usize) -> Result<u32, ShopError> {
 pub fn sell_ex(c: &mut Character, i: usize, xp: u32) -> Result<u32, ShopError> {
     let price = sell_price_for(c, c.bag.get(i).ok_or(ShopError::NoItem)?);
     let item = c.bag.take(i).ok_or(ShopError::NoItem)?;
+    // Selling the merchant's own goods back undoes the purchase's Haggling XP.
+    reclaim_purchase(c, &item);
     c.coins = c.coins.saturating_add(price);
     c.econ.buyback.insert(0, SoldItem { item, price, xp });
     c.econ.buyback.truncate(balance().prices.buyback_slots);
@@ -331,6 +387,11 @@ pub fn buy_back(c: &mut Character, i: usize) -> Result<Item, ShopError> {
     // Undoing a sale takes back the Haggling XP it paid (owed until earned again).
     c.econ.haggle_debt = c.econ.haggle_debt.saturating_add(e.xp);
     c.add_item(e.item.clone()).map_err(|_| ShopError::BagFull)?;
+    // A sale that paid nothing (his own goods) comes back as his goods: selling it again
+    // pays nothing either. A sale that paid XP pays it again (its debt evens that out).
+    if e.xp == 0 {
+        record_purchase(c, e.item.clone(), 0);
+    }
     Ok(e.item)
 }
 

@@ -155,6 +155,11 @@ impl SocialSession {
         self.wheel.is_some() || self.chat.is_some()
     }
 
+    /// The inspect panel is open (the quest tracker and hint cards step aside for it).
+    pub fn inspect_open(&self) -> bool {
+        self.inspect.is_some()
+    }
+
     /// Chat line or inspect panel open: other hotkeys (menus) stay off.
     pub fn blocks_hotkeys(&self) -> bool {
         self.captures_input() || self.inspect.is_some()
@@ -228,6 +233,7 @@ fn outlined(text: &str, color: Color) -> Gd<Label> {
     l.add_theme_color_override("font_color", color);
     l.add_theme_color_override("font_outline_color", theme::COL_INK);
     l.add_theme_constant_override("outline_size", 2);
+    crate::nodes::theme::text_shadow(&mut l);
     l
 }
 
@@ -693,6 +699,67 @@ impl Game {
             .map(|(id, _)| id)
     }
 
+    /// UI tour: a made-up player next to us (a dressed look, a title, gear and skills like a
+    /// real profile) and the inspect panel open on them. `remove` takes them away again.
+    pub(super) fn ui_tour_inspect(&mut self, s: &mut Session, remove: bool) {
+        let id = PlayerId(9_001);
+        if remove {
+            s.social.close_inspect();
+            s.social.profiles.remove(&id);
+            if let Some(mut r) = s.remotes.remove(&id) {
+                r.queue_free();
+            }
+            return;
+        }
+        let look = super::cosmetics_test::random_look(7);
+        let mut r = crate::nodes::remote_player::RemotePlayer::new_alloc();
+        r.set_name("TourInspect");
+        s.world_root.add_child(&r);
+        r.bind_mut().setup("Tamsin-the-Bold", &look);
+        let feet = s.player.bind().feet();
+        r.bind_mut().push_state(
+            crate::nodes::now_secs(),
+            coop_protocol::PlayerState {
+                pos: (feet + crate::logic::math::V2::new(24.0, 0.0)).arr(),
+                facing: -1,
+                hp: 74,
+                max_hp: 90,
+                level: 31,
+                ..Default::default()
+            },
+        );
+        r.bind_mut().update(crate::nodes::now_secs() + 0.2, 0.0);
+        let mut p = self.my_profile();
+        p.level = 31;
+        p.total_level = 412;
+        p.title = "Warden of the Lower Wells".into();
+        if p.gear.is_empty() {
+            p.gear = [(EquipSlot::Weapon, 103u16), (EquipSlot::Body, 205u16)]
+                .into_iter()
+                .map(|(slot, def)| GearInfo {
+                    slot,
+                    def,
+                    rarity: coop_protocol::Rarity::Rare,
+                    level: 30,
+                    name: crate::logic::items::item_def(def)
+                        .map_or("Gear".to_owned(), |d| format!("Gleaming {}", d.name)),
+                })
+                .collect();
+        }
+        let cat = crate::logic::skills::skills();
+        p.top_skills = cat
+            .skills
+            .iter()
+            .take(4)
+            .enumerate()
+            .map(|(i, d)| (d.num, 48 - i as u16 * 5))
+            .collect();
+        s.social.profiles.insert(id, p.clone());
+        r.bind_mut().set_title(&p.title);
+        s.remotes.insert(id, r);
+        self.open_inspect(s, id);
+    }
+
     /// Opens (or refreshes) the inspect panel for `id`.
     pub(super) fn open_inspect(&mut self, s: &mut Session, id: PlayerId) {
         s.social.close_inspect();
@@ -845,12 +912,16 @@ impl Game {
         // The outfit, piece by piece (`game/cosmetics_play.rs`).
         body.add_child(&super::cosmetics_play::outfit_column(&look));
         col.add_child(&body);
-        col.add_child(&glyphs::prompt_row(
+        // Both prompts on one row: the panel then ends above the feed (bottom left).
+        let mut prompts = HBoxContainer::new_alloc();
+        prompts.add_theme_constant_override("separation", 10);
+        prompts.add_child(&glyphs::prompt_row(
             "interact",
             "save this look to your wishlist",
             theme::COL_DIM,
         ));
-        col.add_child(&glyphs::prompt_row("inspect", "close", theme::COL_DIM));
+        prompts.add_child(&glyphs::prompt_row("inspect", "close", theme::COL_DIM));
+        col.add_child(&prompts);
         panel.add_child(&col);
         root.add_child(&panel);
         s.social.layer.add_child(&root);

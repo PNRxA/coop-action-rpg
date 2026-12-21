@@ -83,6 +83,10 @@ pub(super) struct EventSession {
     /// Zone the pool was built for.
     pool_zone: Option<String>,
     log_t: f32,
+    /// The schedule's current or next event (recomputed when it can change, not per frame).
+    sched: Option<std::rc::Rc<we::Scheduled>>,
+    /// What the tracker shows now: its text is rebuilt only when this changes.
+    tracker_key: Option<TrackerKey>,
 }
 
 impl EventSession {
@@ -155,6 +159,8 @@ impl EventSession {
             active: None,
             pool_zone: None,
             log_t: 0.0,
+            sched: None,
+            tracker_key: None,
         }
     }
 }
@@ -207,6 +213,31 @@ struct TrackerView {
     /// Progress 0..1 (`None`: no bar).
     frac: Option<f32>,
     mine: String,
+}
+
+/// Everything the tracker's text depends on (whole seconds, whole percents): the text and the
+/// panel layout are rebuilt only when this changes, so a running event allocates nothing per
+/// frame (perf span `coop`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum TrackerKey {
+    Running {
+        kind: EventKind,
+        left: u64,
+        /// The hunt's quarry health in percent (rounded as shown).
+        hp_pct: Option<u32>,
+        progress: Progress,
+        mine: (u32, u32, u32),
+    },
+    Complete(EventKind),
+    Elsewhere {
+        slot: u64,
+        left: u64,
+        away: Option<Progress>,
+    },
+    Soon {
+        slot: u64,
+        secs: u64,
+    },
 }
 
 fn fmt_secs(s: u64) -> String {
@@ -321,9 +352,19 @@ impl Game {
     /// Per tick: schedule, announcements, tracker, running the event in our zone.
     pub(super) fn wev_tick(&mut self, s: &mut Session, dt: f32) {
         let now = super::econ::server_now();
-        let ev = we::current_or_next(now, &s.coop.wev.cfg);
+        // The schedule only changes at slot boundaries and an event's end: reuse it between.
+        let base = now / s.coop.wev.cfg.period.max(1);
+        let valid = s
+            .coop
+            .wev
+            .sched
+            .as_ref()
+            .is_some_and(|e| e.slot == base && now < e.end || e.slot == base + 1);
+        if !valid {
+            s.coop.wev.sched = Some(std::rc::Rc::new(we::current_or_next(now, &s.coop.wev.cfg)));
+        }
+        let ev = std::rc::Rc::clone(s.coop.wev.sched.as_ref().expect("set above"));
         let when = ev.when(now, &s.coop.wev.cfg);
-        let zname = zone_name(s, &ev.zone);
         // Announcements (everyone in every zone).
         let stage = match when {
             When::Soon(_) => 1,
@@ -334,6 +375,7 @@ impl Game {
             let first = s.coop.wev.announced.0 != ev.slot || s.coop.wev.announced.1 < stage;
             s.coop.wev.announced = (ev.slot, stage);
             if first {
+                let zname = zone_name(s, &ev.zone);
                 let text = match when {
                     When::Soon(secs) => {
                         format!("World event: {} in {zname} in {secs} s", ev.kind.name())
@@ -485,80 +527,56 @@ impl Game {
             .and_then(|q| s.enemies.get(&q))
             .filter(|e| e.bind().alive() && e.bind().elite() != Elite::None)
             .map(|e| e.bind().hp() as f32 / e.bind().max_hp().max(1) as f32);
-        let view = match (&s.coop.wev.active, when) {
-            (Some(a), When::Running(left)) if !a.finished && !a.away => Some(TrackerView {
-                title: format!("{}  {}", a.kind.name(), fmt_secs(left)),
-                goal: match (a.kind, quarry_hp) {
-                    (EventKind::Hunt, Some(hp)) => {
-                        format!("{}: {:.0}% left", a.kind.goal_text(), hp * 100.0)
-                    }
-                    _ => format!(
-                        "{}  {}/{}",
-                        a.kind.goal_text(),
-                        a.progress.progress,
-                        a.progress.goal
-                    ),
+        let away_progress = s
+            .coop
+            .wev
+            .active
+            .as_ref()
+            .filter(|a| a.away)
+            .map(|a| a.progress);
+        let tkey = match (&s.coop.wev.active, when) {
+            (Some(a), When::Running(left)) if !a.finished && !a.away => Some(TrackerKey::Running {
+                kind: a.kind,
+                left,
+                hp_pct: match (a.kind, quarry_hp) {
+                    (EventKind::Hunt, Some(hp)) => Some((hp * 100.0).round() as u32),
+                    _ => None,
                 },
-                frac: Some(match (a.kind, quarry_hp) {
-                    (EventKind::Hunt, Some(hp)) => 1.0 - hp,
-                    _ => a.progress.fraction(),
-                }),
+                progress: a.progress,
                 mine: match a.kind {
-                    EventKind::Rush => format!("You: {} gathered", a.mine.gathered),
-                    _ => format!(
-                        "You: {} kill{}{}",
-                        a.mine.kills,
-                        if a.mine.kills == 1 { "" } else { "s" },
-                        if a.mine.revives > 0 {
-                            format!(", {} revives", a.mine.revives)
-                        } else {
-                            String::new()
-                        }
-                    ),
+                    EventKind::Rush => (a.mine.gathered, 0, 0),
+                    _ => (a.mine.kills, a.mine.revives, 0),
                 },
             }),
-            (Some(a), _) if a.finished && !a.away => Some(TrackerView {
-                title: format!("{}: complete!", a.kind.name()),
-                goal: String::new(),
-                frac: Some(1.0),
-                mine: String::new(),
+            (Some(a), _) if a.finished && !a.away => Some(TrackerKey::Complete(a.kind)),
+            (_, When::Running(left)) if !paid => Some(TrackerKey::Elsewhere {
+                slot: ev.slot,
+                left,
+                away: away_progress,
             }),
-            (_, When::Running(left)) if !paid => Some(TrackerView {
-                title: format!("{}  {}", ev.kind.name(), fmt_secs(left)),
-                goal: format!("in {zname}: anyone can join"),
-                frac: s
-                    .coop
-                    .wev
-                    .active
-                    .as_ref()
-                    .filter(|a| a.away)
-                    .map(|a| a.progress.fraction()),
-                mine: if s.coop.wev.active.as_ref().is_some_and(|a| a.away) {
-                    "You left: what you did still counts".to_owned()
-                } else {
-                    format!(
-                        "Waypoint, or {}",
-                        super::coop::hint_line(&[("party", "travel")])
-                    )
-                },
-            }),
-            (_, When::Soon(secs)) => Some(TrackerView {
-                title: format!("{} in {secs} s", ev.kind.name()),
-                goal: format!("in {zname}"),
-                frac: None,
-                mine: String::new(),
+            (_, When::Soon(secs)) => Some(TrackerKey::Soon {
+                slot: ev.slot,
+                secs,
             }),
             _ => None,
         };
         // In a Lantern Trial its own tracker has this spot (the event is elsewhere anyway).
-        let view = if crate::logic::trials::is_trial(&s.zone.zone_id)
+        let tkey = if crate::logic::trials::is_trial(&s.zone.zone_id)
             || super::ui_tour::fake(|f| f.trial)
         {
             None
         } else {
-            view
+            tkey
         };
-        Self::wev_draw_tracker(s, view);
+        if tkey != s.coop.wev.tracker_key {
+            s.coop.wev.tracker_key = tkey;
+            let view = tkey.map(|k| Self::wev_tracker_view(s, k, &ev));
+            Self::wev_draw_tracker(s, view);
+        } else if s.coop.wev.tracker.is_visible() {
+            // Wrapped labels settle their height after the container sorts them: keep laying
+            // the panel out (engine calls only, no allocation).
+            Self::wev_layout_tracker(s);
+        }
         self.wev_beacon_tick(s, dt);
         self.wev_results_tick(s, dt);
         s.coop.wev.log_t += dt;
@@ -599,6 +617,72 @@ impl Game {
         }
     }
 
+    /// The tracker's text for `key` (only built when the key changes).
+    fn wev_tracker_view(s: &Session, key: TrackerKey, ev: &we::Scheduled) -> TrackerView {
+        match key {
+            TrackerKey::Running {
+                kind,
+                left,
+                hp_pct,
+                progress,
+                mine,
+            } => TrackerView {
+                title: format!("{}  {}", kind.name(), fmt_secs(left)),
+                goal: match hp_pct {
+                    Some(hp) => format!("{}: {hp}% left", kind.goal_text()),
+                    None => format!(
+                        "{}  {}/{}",
+                        kind.goal_text(),
+                        progress.progress,
+                        progress.goal
+                    ),
+                },
+                frac: Some(match hp_pct {
+                    Some(hp) => 1.0 - hp as f32 / 100.0,
+                    None => progress.fraction(),
+                }),
+                mine: match kind {
+                    EventKind::Rush => format!("You: {} gathered", mine.0),
+                    _ => format!(
+                        "You: {} kill{}{}",
+                        mine.0,
+                        if mine.0 == 1 { "" } else { "s" },
+                        if mine.1 > 0 {
+                            format!(", {} revives", mine.1)
+                        } else {
+                            String::new()
+                        }
+                    ),
+                },
+            },
+            TrackerKey::Complete(kind) => TrackerView {
+                title: format!("{}: complete!", kind.name()),
+                goal: String::new(),
+                frac: Some(1.0),
+                mine: String::new(),
+            },
+            TrackerKey::Elsewhere { left, away, .. } => TrackerView {
+                title: format!("{}  {}", ev.kind.name(), fmt_secs(left)),
+                goal: format!("in {}: anyone can join", zone_name(s, &ev.zone)),
+                frac: away.map(|p| p.fraction()),
+                mine: if away.is_some() {
+                    "You left: what you did still counts".to_owned()
+                } else {
+                    format!(
+                        "Waypoint, or {}",
+                        super::coop::hint_line(&[("party", "travel")])
+                    )
+                },
+            },
+            TrackerKey::Soon { secs, .. } => TrackerView {
+                title: format!("{} in {secs} s", ev.kind.name()),
+                goal: format!("in {}", zone_name(s, &ev.zone)),
+                frac: None,
+                mine: String::new(),
+            },
+        }
+    }
+
     fn wev_draw_tracker(s: &mut Session, view: Option<TrackerView>) {
         let w = &mut s.coop.wev;
         let Some(v) = view else {
@@ -631,14 +715,32 @@ impl Game {
         ));
         let _ = &w.tracker_bar_back;
         w.tracker.set_visible(true);
+        Self::wev_layout_tracker(s);
+    }
+
+    /// Sizes and places the tracker panel; the toast column goes under it.
+    fn wev_layout_tracker(s: &mut Session) {
+        let w = &mut s.coop.wev;
+        // The bitmap font draws its glyphs a couple of pixels below an 8 px line box, so the
+        // last line sat on the panel's bottom edge: give every line 2 px more.
+        for l in [
+            &mut w.tracker_title,
+            &mut w.tracker_goal,
+            &mut w.tracker_mine,
+        ] {
+            let h = (l.get_line_count().max(1) * (l.get_line_height() + 2)) as f32;
+            if l.get_custom_minimum_size().y != h {
+                l.set_custom_minimum_size(Vector2::new(188.0, h));
+            }
+        }
         // Under the top edge, right of the player frame and clear of the connection / zone
         // lines (which grow to the left from the top-right corner).
         w.tracker.set_custom_minimum_size(Vector2::new(196.0, 0.0));
         w.tracker.reset_size();
         let size = w.tracker.get_size();
         w.tracker.set_position(Vector2::new(178.0, 2.0));
-        let bottom = 2.0 + size.y + 2.0;
-        s.skills.toasts.set_top(bottom.max(30.0));
+        let bottom = (2.0 + size.y + 2.0).max(30.0);
+        s.skills.toasts.set_top(bottom);
     }
 
     /// The beacon is lit while an event runs here (vigil / hunt ground), bright when won.
@@ -1265,7 +1367,7 @@ impl Game {
         audio::play(if progress.done {
             crate::logic::audio::ev::EVENT_FANFARE
         } else {
-            "quest_complete"
+            crate::logic::audio::ev::EVENT_FAIL
         });
         self.sync_character(s);
         self.save_character();

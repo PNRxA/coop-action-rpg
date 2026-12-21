@@ -76,7 +76,11 @@ Release build, headless, median of 3 (before -> after):
 (Real-time scenes' frame intervals include the engine's idle time; compare the tick. Both
 crowd columns include the arrival frame. Hub idle's allocations were mostly the route test bot
 copying the zone every frame. The ~10 extra allocations a frame in most "after" scenes came
-with the merged UI work (the world-event tracker in `coop`), not with these changes.)
+with the merged UI work (the world-event tracker in `coop`): its schedule is now reused between
+slot boundaries and its text rebuilt only when what it shows changes (whole seconds, counts,
+whole percents), so a running event allocates nothing per frame there. Allocations per frame (p50, release,
+`smoke perf` after that change): hub idle 42 -> 29, 30 players 103 -> 90, combat 50 -> 34,
+boss 1 44 -> 31, event 46 -> 42, the Sounding 44 -> 31, zone hop 43 -> 32.)
 
 One-off costs (ms, median of the per-run maximum / median):
 
@@ -153,7 +157,12 @@ cached), the relay server (below).
 | solo 60 min, before | 147 / 305 / 305, still climbing | 46 -> 147, climbing | 306-560 | 1 at the end | 1 `HBoxContainer` + 1 RID leaked |
 | solo 60 min, after | 148 / 262 / 247, flat over the second half | 46 -> 85-92, flat | 291-650 | 0 | clean |
 | 4 clients 30 min, before | 148 / 273-289 / 273-289 (+18-29 in the second half) | 46 -> 113-132 | 304-734 | 0-2 | - |
-| 4 clients 30 min, after | 149 / 250-261 / 247-250, flat over the second half | 46 -> 88-90, flat | 312-743 | 0-1 | one client: 1 orphan `CanvasItem` after a fishing check interrupted by a hit just before quitting (not yet tracked down) |
+| 4 clients 30 min, after | 149 / 250-261 / 247-250, flat over the second half | 46 -> 88-90, flat | 312-743 | 0-1 | one client: 1 orphan `CanvasItem` after a fishing check interrupted by a hit just before quitting (not reproduced since: `--prof-test=interrupt` in smoke `prof` checks that case solo, see below) |
+
+The interrupted-fishing leak could not be reproduced in isolation (solo and with two clients on
+a relay, with and without the reel held, with `--verbose`): orphan count unchanged, nothing
+leaked at exit. Smoke `prof` now runs that case (`--prof-test=interrupt`) and fails on an orphan
+or a leak; the original soak conditions (monkey input, real enemy hits, 30 min) were not re-run.
 
 Leaks found and fixed: every composed look stayed cached (see 2 above); the dressing room left
 its sub-tab row orphaned (never added, never freed) each time a single-slot tab was rebuilt,
@@ -189,7 +198,8 @@ orphan nodes, zone build p50 / worst.
 
 ## Debug overlay
 
-F3 in any session (or `--perf-overlay`) shows a frame-time graph (green under 17.5 ms, yellow,
+F3 in any session (or `--perf-overlay`) shows, on the left edge between the quest tracker and
+the feed (it covers no HUD piece), a frame-time graph (green under 17.5 ms, yellow,
 red over 33 ms, guides at 16.7 / 33.3 ms), average / worst frame and FPS, draw calls and
 objects, nodes, lights on, remote players, enemies, network in/out KB/s, RSS, texture memory
 and Rust allocations per frame. Screenshots: `coop-action-rpg-previews/perf/`.

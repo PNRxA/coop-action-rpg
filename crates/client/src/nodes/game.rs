@@ -735,16 +735,18 @@ impl Game {
             s.skills.toasts.set_current_y(y);
             s.skills.toasts.set_visible(!covered);
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
-            s.quests
-                .set_hud_visible(!covered && !menu && !s.quests.dialogue_open());
+            s.quests.set_hud_visible(
+                !covered && !menu && !s.quests.dialogue_open() && !s.social.inspect_open(),
+            );
             // HUD priority (docs/UI.md): the quest tracker steps aside for a boss fight, a
-            // world event here, a co-op window, the emote wheel / chat line.
+            // world event here, a co-op window, the emote wheel / chat line, inspect.
             let busy = s.enc.boss_active
                 || ui_tour::fake(|f| f.boss.is_some())
                 || s.coop.wev.running_here()
                 || s.trials.running()
                 || s.coop.window_on_screen()
-                || s.social.captures_input();
+                || s.social.captures_input()
+                || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
             let hint_busy = busy
                 || s.trials.results_up()

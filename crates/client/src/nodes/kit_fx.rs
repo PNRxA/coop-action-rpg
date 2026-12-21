@@ -15,11 +15,15 @@ use crate::logic::math::V2;
 #[derive(Debug, Clone, Copy)]
 pub struct FxShot {
     pub pos: V2,
+    /// Flight direction (velocity): the effect sheet is turned along it.
+    pub dir: V2,
     pub radius: f32,
     pub color: Color,
     /// Spinning blade (boomerang) instead of a glowing ball.
     pub blade: bool,
     pub age: f32,
+    /// The ability's own effect sheet (`assets/vfx/<art>.png`), drawn instead of the shapes.
+    pub art: Option<&'static str>,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -33,6 +37,41 @@ pub struct FxArea {
     pub color: Color,
     /// Lingering cloud (soft puffs) rather than a burst.
     pub cloud: bool,
+    /// Seconds since it started (effect sheet frames).
+    pub age: f32,
+    pub art: Option<&'static str>,
+}
+
+/// An ability's own effect sheet: (sheet key in `assets/vfx/vfx.json`, cell, frames, fps).
+/// The Galewell abilities have one; the rest draw the generic shapes of their kind.
+pub const ABILITY_ART: [(&str, &str, [f32; 2], u32, f32); 3] = [
+    ("gale_lance", "ability_gale_lance", [32.0, 16.0], 4, 14.0),
+    (
+        "sough_vortex",
+        "ability_sough_vortex",
+        [48.0, 48.0],
+        6,
+        10.0,
+    ),
+    (
+        "updraft_whirl",
+        "ability_updraft_whirl",
+        [48.0, 48.0],
+        6,
+        14.0,
+    ),
+];
+
+/// The effect sheet of ability `id`, if it has its own.
+pub fn ability_art(id: &str) -> Option<&'static str> {
+    ABILITY_ART.iter().find(|a| a.0 == id).map(|a| a.1)
+}
+
+fn art_info(key: &str) -> Option<([f32; 2], u32, f32)> {
+    ABILITY_ART
+        .iter()
+        .find(|a| a.1 == key)
+        .map(|a| (a.2, a.3, a.4))
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -68,6 +107,7 @@ pub struct KitFx {
     base: Base<Node2D>,
     frame: KitFrame,
     icons: HashMap<u8, Option<Gd<Texture2D>>>,
+    sheets: HashMap<&'static str, Option<Gd<Texture2D>>>,
 }
 
 fn c(c: Color, a: f32) -> Color {
@@ -78,6 +118,13 @@ impl KitFx {
     pub fn set_frame(&mut self, f: KitFrame) {
         self.frame = f;
         self.base_mut().queue_redraw();
+    }
+
+    fn sheet(&mut self, key: &'static str) -> Option<Gd<Texture2D>> {
+        self.sheets
+            .entry(key)
+            .or_insert_with(|| super::theme::texture(&format!("res://assets/vfx/{key}.png")))
+            .clone()
     }
 
     fn icon(&mut self, num: u8, key: &str) -> Option<Gd<Texture2D>> {
@@ -112,6 +159,19 @@ impl INode2D for KitFx {
                 icons.push((V2::new(x, pos.y), col, tex));
             }
         }
+        let mut arts: HashMap<&'static str, Gd<Texture2D>> = HashMap::new();
+        for key in f
+            .shots
+            .iter()
+            .filter_map(|s| s.art)
+            .chain(f.areas.iter().filter_map(|a| a.art))
+        {
+            if !arts.contains_key(key)
+                && let Some(t) = self.sheet(key)
+            {
+                arts.insert(key, t);
+            }
+        }
         let mut b = self.base_mut();
         for r in &f.rings {
             let rad = if r.inward {
@@ -133,7 +193,36 @@ impl INode2D for KitFx {
         }
         for a in &f.areas {
             let fade = (1.0 - a.frac).clamp(0.0, 1.0);
-            if let Some(h) = a.half {
+            if let Some((tex, (cell, frames, fps))) =
+                a.art.and_then(|k| Some((arts.get(k)?, art_info(k)?)))
+            {
+                // Its own sheet, scaled to the area (a cloud keeps a soft tint under it).
+                let i = (a.age * fps) as u32 % frames.max(1);
+                let size = a.radius * 2.0;
+                let dst = Rect2::new(
+                    Vector2::new(a.center.x - size / 2.0, a.center.y - size / 2.0),
+                    Vector2::new(size, size),
+                );
+                let src = Rect2::new(
+                    Vector2::new(i as f32 * cell[0], 0.0),
+                    Vector2::new(cell[0], cell[1]),
+                );
+                if a.cloud {
+                    b.draw_circle(
+                        gv(a.center),
+                        a.radius * 0.8,
+                        c(a.color, 0.10 * fade.max(0.3)),
+                    );
+                }
+                b.draw_texture_rect_region_ex(tex, dst, src)
+                    .modulate(Color::from_rgba(
+                        1.0,
+                        1.0,
+                        1.0,
+                        fade.max(if a.cloud { 0.4 } else { 0.0 }),
+                    ))
+                    .done();
+            } else if let Some(h) = a.half {
                 let rect = Rect2::new(
                     Vector2::new(a.center.x - h.x, a.center.y - h.y),
                     Vector2::new(h.x * 2.0, h.y * 2.0),
@@ -174,7 +263,28 @@ impl INode2D for KitFx {
             }
         }
         for s in &f.shots {
-            if s.blade {
+            if let Some((tex, (cell, frames, fps))) =
+                s.art.and_then(|k| Some((arts.get(k)?, art_info(k)?)))
+            {
+                // Its own sheet, turned along its flight.
+                let i = (s.age * fps) as u32 % frames.max(1);
+                let ang = if s.dir.length() > 0.01 {
+                    s.dir.y.atan2(s.dir.x)
+                } else {
+                    0.0
+                };
+                b.draw_set_transform_ex(gv(s.pos)).rotation(ang).done();
+                let src = Rect2::new(
+                    Vector2::new(i as f32 * cell[0], 0.0),
+                    Vector2::new(cell[0], cell[1]),
+                );
+                let dst = Rect2::new(
+                    Vector2::new(-cell[0] / 2.0, -cell[1] / 2.0),
+                    Vector2::new(cell[0], cell[1]),
+                );
+                b.draw_texture_rect_region(tex, dst, src);
+                b.draw_set_transform(Vector2::ZERO);
+            } else if s.blade {
                 let ang = s.age * 22.0;
                 for k in 0..3 {
                     let a0 = ang + k as f32 * TAU / 3.0;
@@ -253,6 +363,33 @@ impl INode2D for KitFx {
                     b.draw_circle(gv(pos), 2.0, col);
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ABILITY_ART;
+
+    /// Each ability effect sheet the kit draws exists in `vfx.json` with the same cell, frame
+    /// count and speed, and belongs to a real ability.
+    #[test]
+    fn ability_art_matches_the_vfx_manifest() {
+        let m: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../godot/assets/vfx/vfx.json")).unwrap();
+        for (id, key, cell, frames, fps) in ABILITY_ART {
+            let v = &m[key];
+            assert_eq!(v["cell"][0].as_f64(), Some(f64::from(cell[0])), "{key}");
+            assert_eq!(v["cell"][1].as_f64(), Some(f64::from(cell[1])), "{key}");
+            assert_eq!(v["frames"].as_u64(), Some(u64::from(frames)), "{key}");
+            assert_eq!(v["fps"].as_f64(), Some(f64::from(fps)), "{key}");
+            assert!(
+                crate::logic::kit::kit()
+                    .abilities
+                    .iter()
+                    .any(|a| a.id == id),
+                "{id}"
+            );
         }
     }
 }

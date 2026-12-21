@@ -873,7 +873,7 @@
       "aggro": 200.0,
       "sounds": {
         "attack": "shrike_rake",
-        "death": "crawler_died",
+        "death": "shrike_death",
         "idle": "shrike_cry"
       },
       "ai": {
@@ -917,7 +917,7 @@
       "loot_rolls": 2,
       "sounds": {
         "attack": "reelhook_throw",
-        "death": "crawler_died",
+        "death": "reelhook_death",
         "attacks": {
           "hook": "reelhook_throw",
           "bite": "reelhook_snap"
@@ -972,7 +972,7 @@
       "loot_rolls": 2,
       "sounds": {
         "attack": "warden_shove",
-        "death": "crawler_died",
+        "death": "warden_death",
         "block": "warden_block"
       },
       "ai": {
@@ -1016,7 +1016,7 @@
       "loot_rolls": 2,
       "sounds": {
         "attack": "piper_tune",
-        "death": "crawler_died",
+        "death": "piper_death",
         "attacks": {
           "conjure": "piper_tune",
           "hush": "piper_hush"
@@ -1063,7 +1063,7 @@
       "aggro": 220.0,
       "hit_stun": 0.2,
       "sounds": {
-        "attack": "swarm_dart",
+        "attack": "mote_dart",
         "death": "mote_pop"
       },
       "ai": {
@@ -1114,8 +1114,8 @@
           "lances": "sough_lances",
           "inhale": "sough_inhale",
           "squall": "sough_squall",
-          "summon": "sough_roar",
-          "shards": "sough_lances"
+          "summon": "sough_summon",
+          "shards": "sough_shards"
         }
       },
       "ai": {

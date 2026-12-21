@@ -640,7 +640,7 @@ impl AudioDirector {
                 let stream = self.tracks.get(name).and_then(|i| load_stream(&i.path));
                 godot_print!("[audio] music -> {name} (biome)");
                 let d = self.music_tuning.crossfade;
-                self.start_crossfade(stream, d);
+                self.start_crossfade(stream, d, 0.0);
             }
         }
         // Crossfade the ambience bed.
@@ -693,11 +693,11 @@ impl AudioDirector {
             .and_then(|info| load_stream(&info.path));
         godot_print!("[audio] music -> {track:?} ({})", name.unwrap_or("-"));
         let duration = self.music_tuning.crossfade;
-        self.start_crossfade(stream, duration);
+        self.start_crossfade(stream, duration, 0.0);
     }
 
     /// Starts `stream` (or silence) on the idle player and crossfades to it.
-    fn start_crossfade(&mut self, stream: Option<Gd<AudioStream>>, duration: f32) {
+    fn start_crossfade(&mut self, stream: Option<Gd<AudioStream>>, duration: f32, at: f32) {
         if self.music_players.len() < 2 {
             return;
         }
@@ -713,7 +713,7 @@ impl AudioDirector {
                 p.set_stream(&s);
                 p.set_volume_db(linear_to_db(0.0));
                 if !self.dry_run {
-                    p.play();
+                    p.play_ex().from_position(at).done();
                 }
             }
             None => p.stop(),
@@ -747,10 +747,10 @@ impl AudioDirector {
         if self.music_fade.is_some() || self.music_players.len() < 2 {
             return;
         }
-        let Some(loop_end) = self
+        let Some((loop_end, loop_start)) = self
             .tracks
             .get(track.name_in(&self.biome))
-            .and_then(|t| t.loop_end)
+            .and_then(|t| Some((t.loop_end?, t.loop_start)))
         else {
             return;
         };
@@ -758,7 +758,8 @@ impl AudioDirector {
         if p.is_playing() && f64::from(p.get_playback_position()) >= loop_end - 0.05 {
             let stream = p.get_stream();
             let d = self.music_tuning.loop_crossfade;
-            self.start_crossfade(stream, d);
+            // Back in past the intro (`loop_start_s` in the manifest), not at the top.
+            self.start_crossfade(stream, d, loop_start as f32);
         }
     }
 }

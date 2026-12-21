@@ -34,6 +34,7 @@ pub mod loot;
 pub mod math;
 pub mod monkey;
 pub mod movement;
+pub mod nameplates;
 pub mod options;
 pub mod outfit;
 pub mod paperdoll;

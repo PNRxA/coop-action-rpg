@@ -169,7 +169,12 @@ fall back to the table above. Names must match the table.
   `windup`, `shove`, `recover`, `hurt`, `death`; fx `cairnwarden_gust` (ground: `roll`)),
   `hushpiper` (40x40: `idle`, `walk`, `play`, `hush`, `recover`, `hurt`, `death`), `hushmote`
   (16x16: `fly`, `windup`, `dart`, `hurt`, `death`), `soughmother` (160x160 boss, anchor (76,
-  104): `glide`, `rest`, `bank`, `swoop`, `inhale`, `beat`, `cast`, `roar`, `hurt`, `death`; fx
+  104), a **packed** sheet (`enemies4.PACKED`: frames row-major in 6 columns, animations carry
+  `col` and may wrap rows): per phase (`_2`, `_3` suffixes for phases 2 and 3: whole; torn wings
+  and a cracked back; shredded wings, a split belly on a blazing core, orbiting shards) `glide`,
+  `bank` / `swoop`, `draw` / `inhale`, `rear` / `beat`, `gather` / `cast` (each attack's telegraph
+  row, held on its last frame, then its attack row), `hurt`; plus `rest`, `roar` and an
+  8-frame `death` that a boss now plays out before it vanishes (`nodes/enemy.rs`); fx
   `soughmother_lance`, `soughmother_debris`, `soughmother_wave` (ground: `shockwave`)). The
   Galewell look: pale bone and slate bodies, rose cloth streamers and teal eyes / gills (kept
   bright by the glow overlays), read by value and silhouette against the pale chasm.
@@ -245,6 +250,13 @@ chest, mirrored for left), `hit_spark`, `land_dust` (land + jump), `dash_puff`, 
 `player_hurt`). Any missing sheet falls back to a generated placeholder (polygons /
 `CPUParticles2D`). Sheets are white/neutral and tinted in-game where needed.
 
+The three Galewell abilities have their own effect sheets (`tools/artgen/vfx.py`
+`build_gale_abilities`): `ability_gale_lance` (32x16, turned along its flight),
+`ability_sough_vortex` and `ability_updraft_whirl` (48x48, scaled to the area); `KitFx` draws
+them instead of its generic ball / cloud / ring (`nodes/kit_fx.rs` `ABILITY_ART`). The act 4
+relics, Sough Vortex and the Galeborn gear have their own icons (`tools/artgen/gale_icons.py`;
+gear icons through the `icon` field of `professions.json` gear).
+
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
 lighting model through the global uniform `lantern_lift`, declared in `project.godot`
@@ -305,14 +317,22 @@ music `exploration_gale` (the Galewell) and `boss_soughmother` (third boss), the
 `hazard_gust` / `hazard_gust_warning`), `sounding_descend`, and enemies `shrike_rake` /
 `shrike_cry`, `reelhook_throw` / `reelhook_snap`, `warden_shove` / `warden_block`, `piper_tune` /
 `piper_hush`, `mote_pop`, `sough_roar` / `_swoop` / `_lances` / `_inhale` / `_squall` /
-`_death`. The director picks music and ambience by the zone's
+`_death`. Polish round (about 110 credits; measured with `measure.py`, not auditioned): act 4
+deaths `shrike_death`, `reelhook_death`, `warden_death`, `piper_death` (they used the
+Shellgrub's), `mote_dart` (was the Sparkmite's dart), `sough_summon` / `sough_shards` (the summon
+and the falling roof had borrowed the roar and the lances); co-op `trade_open` (was the dialogue
+sound), `trade_ready`, `event_fail` (a lost world event played the quest jingle); UI `ui_tab`
+(tab switch), `ui_locked` (not enough seals); the Sounding `sounding_clear` (was the waypoint
+chime), `sounding_vote`; Lantern Trials `trial_bell`, `trial_lantern`, `trial_lock` (locks and
+gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean press event). The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
 groups files by their `event` name, so variants (`_01/_02/_03`) are picked at random (never the
 same twice in a row). Per-event volume, jitter, polyphony, cooldown and audible distance live in
 `event_mix` (`crates/client/src/logic/audio.rs`); new events get category defaults. Music loop
-ends come from the manifest's `suggested_loop_end_s` (the director crossfades back to the start
-before the fade-out). Import settings that matter, committed in the `.import` files: music and
+ends come from the manifest's `suggested_loop_end_s` (the director crossfades back to the start,
+or to `loop_start_s` past a quiet intro, before the fade-out; `measure.py` simulates that seam
+and fails on a dip). Import settings that matter, committed in the `.import` files: music and
 `cave_ambience_loop.ogg` have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
 (forward). Buses: `godot/default_bus_layout.tres` (Master, Music, SFX, UI, Ambience).
 

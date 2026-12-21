@@ -13,6 +13,10 @@ use serde_json::Value;
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct SheetAnim {
     pub row: u32,
+    /// First column (packed sheets: an animation may start mid-row and run on into the next
+    /// rows, frames are row-major).
+    #[serde(default)]
+    pub col: u32,
     pub frames: u32,
     #[serde(default = "default_fps")]
     pub fps: f32,
@@ -41,9 +45,10 @@ pub struct SheetDef {
 impl SheetDef {
     /// Number of rows the sheet needs (max animation row + 1).
     pub fn rows(&self) -> u32 {
+        let cols = self.columns.max(1);
         self.animations
             .values()
-            .map(|a| a.row + 1)
+            .map(|a| (a.row * cols + a.col + a.frames.max(1) - 1) / cols + 1)
             .max()
             .unwrap_or(1)
     }
@@ -57,7 +62,7 @@ impl SheetDef {
         let n = a.frames.max(1);
         let f = (t.max(0.0) * a.fps) as u32;
         let f = if a.looping { f % n } else { f.min(n - 1) };
-        a.row * self.columns + f
+        a.row * self.columns + a.col + f
     }
 
     /// Whether a non-looping animation has played to its end.

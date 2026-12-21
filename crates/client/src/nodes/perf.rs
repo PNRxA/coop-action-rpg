@@ -430,8 +430,8 @@ impl PerfProbe {
         layer.set_layer(128);
         let mut o = PerfOverlay::new_alloc();
         o.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
-        o.set_position(Vector2::new(4.0, 4.0));
-        o.set_size(Vector2::new(216.0, 92.0));
+        o.set_size(OVERLAY_SIZE);
+        o.set_position(overlay_pos(360.0, OVERLAY_SIZE.y));
         layer.add_child(&o);
         self.base_mut().add_child(&layer);
         self.text_t = 0.0;
@@ -486,14 +486,26 @@ impl PerfProbe {
             );
         }
         drop(ov);
-        // Bottom left, clear of the HUD's portrait and quick bar.
         let h = o
             .get_viewport()
             .map_or(360.0, |v| v.get_visible_rect().size.y);
-        let size = o.get_size();
-        o.set_position(Vector2::new(4.0, h - size.y - 4.0));
+        let pos = overlay_pos(h, o.get_size().y);
+        o.set_position(pos);
         o.queue_redraw();
     }
+}
+
+const OVERLAY_SIZE: Vector2 = Vector2::new(216.0, 92.0);
+
+/// Where the overlay sits on the 640x360 HUD canvas: the left edge, between the quest tracker
+/// (under the player frame, top left) and the feed / chat (bottom left), level with the open
+/// world. Nothing of the HUD has a home there (docs/UI.md, HUD priority): the player frame,
+/// quest tracker, feed, quick bar, party list, boss bar and hint card all stay uncovered.
+fn overlay_pos(view_h: f32, h: f32) -> Vector2 {
+    let top = 140.0_f32;
+    // Bottom of the free band: the feed's top line (5 lines + chat above the bottom edge).
+    let bottom = view_h - 124.0;
+    Vector2::new(4.0, top.min((bottom - h).max(4.0)))
 }
 
 /// Milliseconds from engine start to the first frame of the title / session (set once).

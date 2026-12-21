@@ -284,6 +284,12 @@ def _m4(cv, hf):
     cv.put(_px(hf, 3.4, 3.3), MOUTH, 4)
 
 
+def _m_soft(cv, hf):
+    # Soft: a wider, lighter pair of lips (it read the same as Small as one dark pixel).
+    cv.put(_px(hf, 3.0, 3.4) | _px(hf, 3.9, 3.4), hx("b8606c"), 4)
+    cv.put(_px(hf, 3.5, 3.9), hx("d88a90"), 4)
+
+
 def _m5(cv, hf):
     cv.put(_px(hf, 2.9, 3.2) | _px(hf, 3.9, 3.2) | _px(hf, 4.8, 2.8), MOUTH, 4)
     cv.put(_px(hf, 3.9, 4.0), WHITE, 4)
@@ -296,7 +302,8 @@ def _m6(cv, hf):
 
 
 def _m7(cv, hf):
-    cv.put(_px(hf, 3.3, 3.3) | _px(hf, 4.1, 3.4), MOUTH, 4)
+    # Wry: a crooked line, down at the corner (it read the same as Firm).
+    cv.put(_px(hf, 2.8, 3.1) | _px(hf, 3.7, 3.4) | _px(hf, 4.6, 3.9), MOUTH, 4)
 
 
 def _m8(cv, hf):
@@ -325,7 +332,7 @@ def _m_pout(cv, hf):
     cv.put(_px(hf, 3.6, 3.6), hx("a0485a"), 4)
 
 
-_MOUTHS = {1: _m1, 2: _m2, 3: _m3, 4: _m4, 5: _m5, 6: _m6, 7: _m7, 8: _m8, 9: _m_smirk,
+_MOUTHS = {1: _m1, 2: _m2, 3: _m3, 4: _m_soft, 5: _m5, 6: _m6, 7: _m7, 8: _m8, 9: _m_smirk,
            10: _m_grin, 11: _m_o, 12: _m_tusks, 13: _m_pout, 14: _m4, 15: _m_dot, 16: _m4,
            17: _m_dot, 18: _m_dot, 19: _m4}
 
@@ -424,7 +431,7 @@ _BROWS = {
     7: lambda l: [(x + d, -1.0 + l + (0.5 if d > 0 else 0)) for x in EX for d in (-0.6, 0.4, 1.2)],
     8: _brow_pair(-0.5, -0.4, 0.6, -1.2),          # slanted up
     9: lambda l: [(EX[0] - 0.4, -0.9 + l), (EX[0] + 0.6, -0.9 + l), (EX[1] + 0.6, -1.0 + l)],  # split
-    10: lambda l: [(x, -1.2 + l) for x in EX],     # dots (same pixels, darker read)
+    10: lambda l: [(x + 0.7, -1.9 + l) for x in EX],   # dots: set high and wide (thin is level)
 }
 BROW_NAMES = ["Stern", "Soft Arch", "Thick", "Thin", "Raised", "Furrowed", "Bushy", "Slanted",
               "Split Brow", "Dot Brows"]
@@ -490,7 +497,12 @@ def body_spots(sk, cv, v):
     hf = _hf(sk)
     F = P.torso_frame(sk)
     spots = _pxs(hf, [(-2.4, 1.0), (-3.4, -1.4), (0.2, 2.6)]) | (
-        R.dilate(P._px(F, -1.0, -3.0)) & (cv.slot == 3))
+        R.dilate(P._px(F, -1.0, -3.0)) & (cv.slot == 3)) | (
+        R.dilate(P._px(F, 1.4, -5.6)) & (cv.slot == 3)) | (
+        P._px(F, 0.4, -1.2) & (cv.slot == 3))
+    # Darker in the greyscale too, so the dapples read whatever the secondary dye.
+    m = spots & (cv.slot >= 3) & (cv.rgba[..., 3] > 0)
+    cv.rgba[m, :3] = (cv.rgba[m, :3].astype(int) * 3 // 4).astype(cv.rgba.dtype)
     cv.paint(spots & (cv.slot >= 3), ch=P.SECONDARY)
 
 

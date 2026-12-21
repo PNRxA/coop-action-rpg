@@ -20,6 +20,7 @@ use super::travel::Arrival;
 use super::{Game, Session};
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
+use crate::logic::nameplates::{self, Placed, Plate};
 use crate::logic::party::{
     self, PING_COOLDOWN, PING_SECS, PINGS, TRAVEL_CHANNEL, TRAVEL_COOLDOWN, TravelCheck,
 };
@@ -122,6 +123,54 @@ pub(super) struct CoopSession {
     pub(super) prompt: Option<String>,
     pub(super) wev: super::coop_event::EventSession,
     test: CoopTest,
+    /// Nameplate declutter state (buffers reused between passes).
+    pub(super) plates: PlateState,
+}
+
+/// Reused buffers of the nameplate declutter (`logic/nameplates.rs`).
+#[derive(Default)]
+pub(super) struct PlateState {
+    plates: Vec<Plate>,
+    placed: Vec<Placed>,
+    who: Vec<Gd<crate::nodes::remote_player::RemotePlayer>>,
+    buf: nameplates::Buffers,
+    /// Seconds to the next pass (names move slowly; a pass every few frames is plenty).
+    t: f32,
+}
+
+/// Every this many seconds the nameplates are laid out again.
+const PLATE_EVERY: f32 = 0.1;
+
+/// Lays out the nameplates of `puppets` (remote players, or the crowd test's puppets) around
+/// the local player at `me`: the nearest names and downed players show, overlapping names
+/// climb a row or hide (`logic/nameplates.rs`). Runs every [`PLATE_EVERY`] s.
+pub(super) fn declutter_plates<'a>(
+    st: &mut PlateState,
+    dt: f32,
+    me: V2,
+    puppets: impl Iterator<Item = &'a Gd<crate::nodes::remote_player::RemotePlayer>>,
+) {
+    st.t -= dt;
+    if st.t > 0.0 {
+        return;
+    }
+    st.t = PLATE_EVERY;
+    st.plates.clear();
+    st.who.clear();
+    for r in puppets {
+        st.plates.push(r.bind().plate(me));
+        st.who.push(r.clone());
+    }
+    nameplates::declutter(
+        &st.plates,
+        nameplates::MAX_NAMES,
+        &mut st.buf,
+        &mut st.placed,
+    );
+    for (r, p) in st.who.iter_mut().zip(st.placed.iter()) {
+        r.bind_mut().set_plate(*p);
+    }
+    st.who.clear();
 }
 
 impl CoopSession {
@@ -172,6 +221,7 @@ impl CoopSession {
             prompt: None,
             wev,
             test,
+            plates: PlateState::default(),
         }
     }
 
@@ -209,6 +259,7 @@ fn outlined(text: &str, color: Color) -> Gd<Label> {
     l.add_theme_color_override("font_color", color);
     l.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
     l.add_theme_constant_override("outline_size", 3);
+    crate::nodes::theme::text_shadow(&mut l);
     l.set_mouse_filter(MouseFilter::IGNORE);
     l
 }
@@ -437,6 +488,10 @@ impl Game {
             .retain(|_, (_, t)| now - *t < MY_STATUS_SECS);
         s.coop.ally_mend.retain(|_, (until, _)| *until > now);
         self.coop_markers(s);
+        if !s.remotes.is_empty() {
+            let me = s.player.bind().feet();
+            declutter_plates(&mut s.coop.plates, dt, me, s.remotes.values());
+        }
         self.coop_player_interact(s);
         self.coop_channel_tick(s, dt);
         self.coop_hearth(s, dt);

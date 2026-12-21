@@ -56,6 +56,7 @@ fn label(text: &str, color: Color) -> Gd<Label> {
         Color::from_rgba(0.02, 0.02, 0.05, 1.0),
     );
     l.add_theme_constant_override("outline_size", 2);
+    crate::nodes::theme::text_shadow(&mut l);
     l.add_theme_constant_override("line_spacing", 0);
     l.set_mouse_filter(MouseFilter::IGNORE);
     l

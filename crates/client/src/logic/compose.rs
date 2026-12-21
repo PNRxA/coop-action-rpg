@@ -40,6 +40,11 @@ pub struct LayerIn<'a> {
     /// Primary, secondary, trim.
     pub dyes: [Rgba8; 3],
     pub pattern: u8,
+    /// A hat's hair mask (`headgear_NN_hair.png`, same size): where its alpha is set, hair
+    /// layers are not drawn (hair under the hat or poking through it).
+    pub cut: Option<&'a [u8]>,
+    /// This is a hair layer (hair, hair_back): the hat's mask applies to it.
+    pub hair: bool,
 }
 
 /// Composed result: `rgba` and `glow` are RGBA8 of the sheet size.
@@ -72,15 +77,19 @@ pub fn compose(layers: &[LayerIn<'_>], len: usize) -> Composed {
     let mut rgba = vec![0u8; len];
     let mut glow = vec![0u8; len];
     let mut has_glow = false;
+    let cut = layers
+        .iter()
+        .find_map(|l| l.cut.filter(|c| c.len() == len && l.sheet.len() == len));
     for l in layers {
         if l.sheet.len() != len || l.mask.is_some_and(|m| m.len() != len) {
             continue;
         }
+        let cut = if l.hair { cut } else { None };
         let [p, s, t] = l.dyes;
         let pat = pattern_colour(p, s);
         for i in (0..len).step_by(4) {
             let a = l.sheet[i + 3];
-            if a == 0 {
+            if a == 0 || cut.is_some_and(|c| c[i + 3] > 0) {
                 continue;
             }
             let mut c = [p.r, p.g, p.b];
@@ -185,6 +194,11 @@ pub struct JobLayer {
     pub mask: Option<Src>,
     pub dyes: [Rgba8; 3],
     pub pattern: u8,
+    /// A hat's hair mask (see [`LayerIn::cut`]) and its path.
+    pub cut_path: String,
+    pub cut: Option<Src>,
+    /// A hair layer (the hat's mask applies to it).
+    pub hair: bool,
 }
 
 /// A look to compose: its cache key and its layers (only the ones whose sheet exists).
@@ -274,7 +288,7 @@ pub fn run_job(job: Job) -> Done {
         }
     };
     let mut size = None;
-    let mut loaded: Vec<(Pixels, Option<Pixels>, &JobLayer)> = Vec::new();
+    let mut loaded: Vec<(Pixels, Option<Pixels>, Option<Pixels>, &JobLayer)> = Vec::new();
     for l in &job.layers {
         let Some(sheet) = resolve(&l.sheet_path, &l.sheet, &mut decoded, &mut warnings) else {
             continue;
@@ -291,20 +305,27 @@ pub fn run_job(job: Job) -> Done {
             .as_ref()
             .and_then(|m| resolve(&l.mask_path, m, &mut decoded, &mut warnings))
             .filter(|m| (m.w, m.h) == (sheet.w, sheet.h));
-        loaded.push((sheet, mask, l));
+        let cut = l
+            .cut
+            .as_ref()
+            .and_then(|m| resolve(&l.cut_path, m, &mut decoded, &mut warnings))
+            .filter(|m| (m.w, m.h) == (sheet.w, sheet.h));
+        loaded.push((sheet, mask, cut, l));
     }
     let used = loaded
         .iter()
-        .map(|(_, _, l)| l.sheet_path.clone())
+        .map(|(_, _, _, l)| l.sheet_path.clone())
         .collect();
     let out = size.map(|(w, h)| {
         let layers: Vec<LayerIn<'_>> = loaded
             .iter()
-            .map(|(sheet, mask, l)| LayerIn {
+            .map(|(sheet, mask, cut, l)| LayerIn {
                 sheet: sheet.rgba.as_slice(),
                 mask: mask.as_ref().map(|m| m.rgba.as_slice()),
                 dyes: l.dyes,
                 pattern: l.pattern,
+                cut: cut.as_ref().map(|m| m.rgba.as_slice()),
+                hair: l.hair,
             })
             .collect();
         (compose(&layers, (w * h * 4) as usize), w, h)
@@ -405,12 +426,16 @@ mod tests {
                     mask: None,
                     dyes: [red, red, red],
                     pattern: 0,
+                    cut: None,
+                    hair: false,
                 },
                 LayerIn {
                     sheet: &front,
                     mask: None,
                     dyes: [blue, blue, blue],
                     pattern: 0,
+                    cut: None,
+                    hair: false,
                 },
             ],
             8,
@@ -444,6 +469,8 @@ mod tests {
             mask: Some(&mask),
             dyes: [p, s, t],
             pattern,
+            cut: None,
+            hair: false,
         };
         let out = compose(&[l(0)], 16);
         assert_eq!(&out.rgba[0..3], &[100, 100, 100]);
@@ -466,6 +493,8 @@ mod tests {
                     mask: None,
                     dyes: [WHITE; 3],
                     pattern: 0,
+                    cut: None,
+                    hair: false,
                 },
             ],
             16,
@@ -490,6 +519,8 @@ mod tests {
                 mask: None,
                 dyes: [WHITE; 3],
                 pattern: 0,
+                cut: None,
+                hair: false,
             }],
             8,
         );
@@ -570,12 +601,16 @@ mod tests {
                     mask: Some(&am),
                     dyes,
                     pattern: 2,
+                    cut: None,
+                    hair: false,
                 },
                 LayerIn {
                     sheet: &b,
                     mask: None,
                     dyes,
                     pattern: 0,
+                    cut: None,
+                    hair: false,
                 },
             ],
             len,
@@ -598,6 +633,9 @@ mod tests {
                     mask: Some(src(&am)),
                     dyes,
                     pattern: 2,
+                    cut_path: String::new(),
+                    cut: None,
+                    hair: false,
                 },
                 JobLayer {
                     sheet_path: "b".into(),
@@ -606,6 +644,9 @@ mod tests {
                     mask: None,
                     dyes,
                     pattern: 0,
+                    cut_path: String::new(),
+                    cut: None,
+                    hair: false,
                 },
             ],
         };
