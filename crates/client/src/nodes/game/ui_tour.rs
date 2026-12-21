@@ -199,6 +199,25 @@ fn steps() -> Vec<Step> {
             g.open_pause();
         }),
         ("pause_settings", 30, |g| g.pause_settings()),
+        ("pause_help", 30, |g| {
+            close_all(g);
+            g.open_pause();
+            g.open_help();
+        }),
+        ("pause_help_together", 20, |g| {
+            let i = crate::logic::hints::topics()
+                .iter()
+                .position(|t| *t == "Together")
+                .unwrap_or(0);
+            g.help_set_topic(i);
+        }),
+        ("pause_help_controls", 20, |g| {
+            g.help_set_topic(crate::logic::hints::topics().len());
+        }),
+        ("hud_hint", 60, |g| {
+            close_all(g);
+            g.hints_show("player_near");
+        }),
         ("social_emote_wheel", 20, |g| {
             close_all(g);
             with_session(g, |_, s| Game::open_wheel(s, false));

@@ -228,7 +228,7 @@ impl CombatHud {
             r.label.add_theme_color_override(
                 "font_color",
                 if e.downed || e.dead {
-                    theme::COL_BAD
+                    theme::bad()
                 } else if e.elsewhere.is_some() {
                     theme::COL_DIM
                 } else if e.is_me {
@@ -240,7 +240,7 @@ impl CombatHud {
             r.status.add_theme_color_override(
                 "font_color",
                 if e.downed || e.dead {
-                    theme::COL_BAD
+                    theme::bad()
                 } else {
                     theme::COL_DIM
                 },

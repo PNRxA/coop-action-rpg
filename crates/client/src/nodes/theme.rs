@@ -587,8 +587,27 @@ pub fn tone_color(t: Tone) -> Color {
         Tone::Title(r) => rarity_color(r),
         Tone::Normal => COL_TEXT,
         Tone::Dim => COL_DIM,
-        Tone::Good => COL_GOOD,
-        Tone::Bad => COL_BAD,
+        Tone::Good => good(),
+        Tone::Bad => bad(),
+    }
+}
+
+/// "Better / ready" colour: green, or blue with Settings -> Status colours (colour-blind safe).
+/// Text using it always carries a sign or a word too (`+3`, `READY`, `DOWN`).
+pub fn good() -> Color {
+    if super::prefs::colorblind() {
+        Color::from_rgb(0.40, 0.70, 1.0)
+    } else {
+        COL_GOOD
+    }
+}
+
+/// "Worse / danger" colour: red, or orange with the colour-blind setting.
+pub fn bad() -> Color {
+    if super::prefs::colorblind() {
+        Color::from_rgb(1.0, 0.62, 0.15)
+    } else {
+        COL_BAD
     }
 }
 

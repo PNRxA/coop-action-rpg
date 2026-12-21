@@ -797,14 +797,10 @@ impl Game {
                 .collect()
         };
         match f {
+            // Same lines as the stations: stats, the difference to what is worn, and (once
+            // discovered) where it comes from.
             Focus::Bag(i) => match c.bag.get(i) {
-                Some(it) => {
-                    let worn = it
-                        .def()
-                        .and_then(|d| d.equip_slot())
-                        .and_then(|s| c.equipment.get(&s));
-                    item_lines(it, worn)
-                }
+                Some(it) => self.item_lines(it),
                 None => vec![("Empty slot".to_owned(), theme::COL_DIM)],
             },
             Focus::Equip(s) => match c.equipment.get(&s) {
@@ -822,7 +818,7 @@ impl Game {
             Focus::Quest(k) => self.quest_details(k),
             Focus::Tab(Tab::Quests) => self.quest_details(0),
             _ => vec![(
-                format!("Select an item.\n{}", crate::nodes::prefs::menu_hint(false)),
+                "Point at an item for its stats and how it compares to what you wear.".to_owned(),
                 theme::COL_DIM,
             )],
         }

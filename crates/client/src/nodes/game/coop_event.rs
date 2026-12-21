@@ -168,6 +168,11 @@ impl EventSession {
         }
     }
 
+    /// The tracker shows an event (announced, soon, running or just done).
+    pub fn announced(&self) -> bool {
+        self.tracker.is_visible()
+    }
+
     /// A world event is running in this zone (the HUD's quest tracker steps aside).
     pub fn running_here(&self) -> bool {
         self.active.as_ref().is_some_and(|a| !a.away && !a.finished)

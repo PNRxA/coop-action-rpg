@@ -1,0 +1,280 @@
+//! Onboarding: short, once-per-character hints shown the first time a system becomes relevant
+//! (`nodes/game/hints.rs` decides when and draws the card), and the pause menu's Help pages,
+//! generated from the same table so the two never disagree.
+//!
+//! Hint text names actions as `{action}` (an input action id from `logic::bindings`); the UI
+//! replaces each with the current binding for the device in use ("[G]", "[LB]"), so a rebind
+//! or a gamepad shows the right key. Engine-free.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+/// One hint / help page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Hint {
+    pub id: &'static str,
+    /// Help topic it is listed under.
+    pub topic: &'static str,
+    pub title: &'static str,
+    /// One or two short sentences with `{action}` placeholders.
+    pub text: &'static str,
+    /// Also shown as a first-time card in play (false: Help only).
+    pub card: bool,
+}
+
+const fn h(
+    id: &'static str,
+    topic: &'static str,
+    title: &'static str,
+    text: &'static str,
+    card: bool,
+) -> Hint {
+    Hint {
+        id,
+        topic,
+        title,
+        text,
+        card,
+    }
+}
+
+/// Every hint, in Help order. Ids are stored in saves: never rename one.
+pub const HINTS: &[Hint] = &[
+    h(
+        "basics",
+        "Basics",
+        "Moving and fighting",
+        "{jump} jumps (hold for higher), {attack} slashes, {dash} dashes through danger. Hold {move_down} in the air and slash to bounce off foes.",
+        false,
+    ),
+    h(
+        "tonic",
+        "Basics",
+        "Tonics",
+        "{use_potion} drinks a tonic. Rest at a shrine or waypoint ({move_up}) to heal and refill.",
+        false,
+    ),
+    h(
+        "menus",
+        "Basics",
+        "Your menu",
+        "{inventory} opens your bag, character, quests, skills and kit. {world_map} shows the map.",
+        false,
+    ),
+    h(
+        "skill_point",
+        "Growing",
+        "A skill point!",
+        "Everything you do trains a skill. Spend its point in that skill's tree: {inventory}, then Skills.",
+        true,
+    ),
+    h(
+        "profession_node",
+        "Growing",
+        "Gathering",
+        "Stand at a resource node and press {move_up}, then strike when the marker is in the bright zone. Materials cook, brew and forge into gear.",
+        true,
+    ),
+    h(
+        "relic_slot",
+        "Growing",
+        "Relics",
+        "You found a relic: wear it in the Kit tab ({inventory}, then Kit) for a passive effect. More slots open as your total level grows.",
+        true,
+    ),
+    h(
+        "ability",
+        "Growing",
+        "Abilities",
+        "Put learned abilities on your bar in the Kit tab; cast them with the ability keys. They burn kindle, which fighting refills.",
+        false,
+    ),
+    h(
+        "waypoint",
+        "World",
+        "Waypoints",
+        "Press {move_up} to light a waypoint. Lit waypoints rest you and let you travel between them.",
+        true,
+    ),
+    h(
+        "mirror",
+        "World",
+        "The mirror",
+        "Change your look any time at the mirror. Looks never change your stats; save outfits and share them as codes.",
+        true,
+    ),
+    h(
+        "sounding",
+        "World",
+        "The Sounding",
+        "A weekly dive through remixed rooms. At each landing everyone votes on a modifier; deeper fathoms pay more.",
+        true,
+    ),
+    h(
+        "world_event",
+        "Together",
+        "World event",
+        "Anyone in the world can join a world event. Go by waypoint or {party} to travel to a friend. Everyone who helps is rewarded.",
+        true,
+    ),
+    h(
+        "player_near",
+        "Together",
+        "Another player",
+        "{move_up} next to them: trade. {inspect}: inspect. {ping}: ping (hold for the wheel). {emote}: emote. {party}: party window and travel.",
+        true,
+    ),
+    h(
+        "revive",
+        "Together",
+        "Reviving",
+        "A downed friend can be brought back: stand by them and hold {interact} (or tap it, with the Revive setting on Toggle).",
+        false,
+    ),
+    h(
+        "companion",
+        "Style",
+        "Companions and outfits",
+        "Companions you earn follow you around; pick one, and save whole outfits, in the dressing room at the mirror or from Wardrobe.",
+        false,
+    ),
+];
+
+/// The hint with this id.
+pub fn hint(id: &str) -> Option<&'static Hint> {
+    HINTS.iter().find(|h| h.id == id)
+}
+
+/// Help topics in order, each once.
+pub fn topics() -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = Vec::new();
+    for h in HINTS {
+        if !out.contains(&h.topic) {
+            out.push(h.topic);
+        }
+    }
+    out
+}
+
+/// Replaces every `{action}` with `label(action)`; an unknown placeholder stays as written.
+pub fn render(text: &str, label: impl Fn(&str) -> Option<String>) -> String {
+    let mut out = String::with_capacity(text.len() + 16);
+    let mut rest = text;
+    while let Some(i) = rest.find('{') {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 1..];
+        match after.find('}') {
+            Some(j) => {
+                let name = &after[..j];
+                match label(name) {
+                    Some(l) => out.push_str(&l),
+                    None => {
+                        out.push('{');
+                        out.push_str(name);
+                        out.push('}');
+                    }
+                }
+                rest = &after[j + 1..];
+            }
+            None => {
+                out.push_str(&rest[i..]);
+                rest = "";
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// What a character has been shown (a defaulted field of the character save: older saves
+/// load with nothing seen).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct HintSave {
+    pub seen: BTreeSet<String>,
+}
+
+impl HintSave {
+    pub fn seen(&self, id: &str) -> bool {
+        self.seen.contains(id)
+    }
+
+    /// Marks `id` seen; true the first time.
+    pub fn mark(&mut self, id: &str) -> bool {
+        self.seen.insert(id.to_owned())
+    }
+}
+
+/// Spacing between two cards, and how long one stays (seconds).
+pub const CARD_GAP: f32 = 6.0;
+pub const CARD_SECS: f32 = 11.0;
+
+/// Picks the next card to show from the hints whose moment has come (`due`, in priority
+/// order): the first one not seen yet.
+pub fn next_card<'a>(
+    save: &HintSave,
+    due: impl IntoIterator<Item = &'a str>,
+) -> Option<&'static Hint> {
+    due.into_iter()
+        .filter_map(hint)
+        .find(|h| h.card && !save.seen(h.id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::bindings::ACTIONS;
+
+    #[test]
+    fn ids_unique_and_placeholders_are_actions() {
+        let mut ids = BTreeSet::new();
+        for h in HINTS {
+            assert!(ids.insert(h.id), "duplicate hint id {}", h.id);
+            let mut rest = h.text;
+            while let Some(i) = rest.find('{') {
+                let j = rest[i..].find('}').expect("closed placeholder") + i;
+                let name = &rest[i + 1..j];
+                assert!(
+                    ACTIONS.iter().any(|a| a.id == name),
+                    "hint {} names unknown action {name}",
+                    h.id
+                );
+                rest = &rest[j + 1..];
+            }
+            // Short enough for the card (two or three lines at the small font).
+            assert!(h.text.len() <= 160, "hint {} is too long", h.id);
+        }
+    }
+
+    #[test]
+    fn render_replaces_known_actions() {
+        let s = render("{jump} up, {nope} stays, {attack}", |a| {
+            (a != "nope").then(|| format!("[{a}]"))
+        });
+        assert_eq!(s, "[jump] up, {nope} stays, [attack]");
+        assert_eq!(render("no braces", |_| None), "no braces");
+        assert_eq!(render("open {brace", |_| Some("x".into())), "open {brace");
+    }
+
+    #[test]
+    fn cards_show_once() {
+        let mut save = HintSave::default();
+        assert_eq!(
+            next_card(&save, ["basics", "waypoint"]).unwrap().id,
+            "waypoint"
+        );
+        assert!(save.mark("waypoint"));
+        assert!(!save.mark("waypoint"));
+        assert!(next_card(&save, ["waypoint"]).is_none());
+        // Old saves: the field is missing.
+        let old: HintSave = serde_json::from_str("{}").unwrap();
+        assert!(old.seen.is_empty());
+    }
+
+    #[test]
+    fn topics_in_order() {
+        assert_eq!(topics()[0], "Basics");
+        assert!(topics().contains(&"Together"));
+    }
+}
