@@ -1204,7 +1204,7 @@ impl Game {
         if let Some(n) = s.prof.nodes.iter_mut().find(|n| n.id == node_id) {
             n.shown = None;
         }
-        self.save_character();
+        self.save_character_soon();
     }
 
     // -- quest / bounty hooks --------------------------------------------------------------

@@ -32,7 +32,14 @@ pub(super) struct CosTest {
     samples: Vec<(f64, f64)>,
 }
 
-fn random_look(seed: u64) -> Appearance {
+impl CosTest {
+    /// Puppets of `--cosmetics-test=crowd=N` (perf harness scene stats).
+    pub(super) fn crowd_len(&self) -> usize {
+        self.crowd.len()
+    }
+}
+
+pub(super) fn random_look(seed: u64) -> Appearance {
     let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
     let mut next = || {
         r ^= r << 13;
@@ -116,12 +123,15 @@ impl Game {
                 }
             }
             m if m.starts_with("crowd") => {
-                let n: usize = m
-                    .split_once('=')
-                    .and_then(|(_, n)| n.parse().ok())
-                    .unwrap_or(16);
+                // `crowd=N` or `crowd=N,pets` (every puppet with a companion: perf harness).
+                let arg = m.split_once('=').map_or("", |(_, a)| a);
+                let (n, pets) = match arg.split_once(',') {
+                    Some((n, flag)) => (n, flag == "pets"),
+                    None => (arg, false),
+                };
+                let n: usize = n.parse().unwrap_or(16);
                 if t > 1.0 {
-                    self.crowd_spawn(s, n);
+                    self.crowd_spawn(s, n, pets);
                     self.cos.test.done = true;
                 }
             }
@@ -130,6 +140,23 @@ impl Game {
                     self.cos_test_wear_set(s, &m["wear:".len()..]);
                     self.cos.test.done = true;
                 }
+            }
+            "compose-check" => {
+                // The background pipeline (PNG decoded by the game) and Godot's own image
+                // loader must compose every look to the same pixels.
+                let n = 24;
+                let same = (0..n)
+                    .filter(|i| {
+                        let look = random_look(1000 + *i as u64);
+                        let specs = crate::logic::paperdoll::render_layers(&look);
+                        crate::nodes::appearance_rig::compose_check(&specs)
+                    })
+                    .count();
+                godot_print!("[cos-test] compose-check: {same}/{n} looks identical");
+                if same == n {
+                    godot_print!("[cos-test] compose-check ok");
+                }
+                self.cos.test.done = true;
             }
             "companions" => {
                 if t > 1.0 {
@@ -324,13 +351,17 @@ impl Game {
 
     // -- crowd ----------------------------------------------------------------------------------
 
-    fn crowd_spawn(&mut self, s: &mut Session, n: usize) {
+    fn crowd_spawn(&mut self, s: &mut Session, n: usize, pets: bool) {
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
+        let species = catalog().companions.len().max(1);
         for i in 0..n {
             let mut r = RemotePlayer::new_alloc();
             r.set_name(&format!("Crowd_{i}"));
             s.world_root.add_child(&r);
-            let look = random_look(i as u64 + 1);
+            let mut look = random_look(i as u64 + 1);
+            if pets && look.style.companion == 0 && !catalog().companions.is_empty() {
+                look.style.companion = catalog().companions[i % species].num;
+            }
             r.bind_mut().setup(NAMES[i % NAMES.len()], &look);
             self.cos.test.crowd.push(r);
         }

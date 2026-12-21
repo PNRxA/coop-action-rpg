@@ -187,7 +187,7 @@ impl Game {
         }));
         self.econ_skills_milestones();
         self.apply_character(s);
-        self.save_character();
+        self.save_character_soon();
     }
 
     /// Another player's skill level-up: a flourish over them and a feed line.

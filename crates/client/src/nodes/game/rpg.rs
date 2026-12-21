@@ -401,7 +401,7 @@ impl Game {
         }
         s.rpg.pickups = kept;
         if changed {
-            self.save_character();
+            self.save_character_soon();
         }
 
         self.econ_tick(s, dt);

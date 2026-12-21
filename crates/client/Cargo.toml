@@ -21,6 +21,7 @@ tokio-tungstenite = { workspace = true, features = ["rustls-tls-webpki-roots"] }
 rustls.workspace = true
 futures-util.workspace = true
 thiserror.workspace = true
+png.workspace = true
 
 [dev-dependencies]
 coop-server.workspace = true

@@ -52,6 +52,11 @@ pub fn release() {
 /// Rock drawn outside the map (tiles), enough to fill a 640x360 view around any zone.
 const MARGIN_X: i32 = 24;
 const MARGIN_Y: i32 = 14;
+/// Rock outside the map this many cells deep collides (nothing gets further out without
+/// leaving through an exit first); the rest of the margin is drawn by a layer without
+/// collision. Most of a zone's terrain cells are margin: building their collision shapes was
+/// most of a zone change's engine time.
+const MARGIN_SOLID: i32 = 2;
 
 fn tiles_json_path(biome: Biome) -> String {
     format!("res://assets/tiles/{}_tiles.json", biome.id())
@@ -192,6 +197,13 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     };
     let cat = &bt.catalog;
     let mut terrain = tile_layer(&bt, "Terrain", z::TERRAIN, true);
+    let mut margin = tile_layer(&bt, "TerrainMargin", z::TERRAIN, false);
+    let deep_margin = |x: i32, y: i32| {
+        x < -MARGIN_SOLID
+            || y < -MARGIN_SOLID
+            || x >= zone.width + MARGIN_SOLID
+            || y >= zone.height + MARGIN_SOLID
+    };
     let mut decor = tile_layer(&bt, "Decor", z::DECOR, false);
     let mut shade = tile_layer(&bt, "Shade", z::TERRAIN_DETAIL, false);
     let mut inlay = tile_layer(&bt, "Inlay", z::TERRAIN_DETAIL, false);
@@ -218,7 +230,12 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
                 Cell::Solid => {
                     let mask = neighbour_mask(x, y, looks_solid);
                     let t = cat.resolve(mask, cell_hash(zone.seed, x, y));
-                    set(&mut terrain, x, y, t.atlas);
+                    let layer = if deep_margin(x, y) {
+                        &mut margin
+                    } else {
+                        &mut terrain
+                    };
+                    set(layer, x, y, t.atlas);
                 }
                 Cell::OneWay => {
                     let l = zone.cell(x - 1, y) == Cell::OneWay;
@@ -324,6 +341,7 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     parent.add_child(&backwall);
     parent.add_child(&decor);
     parent.add_child(&terrain);
+    parent.add_child(&margin);
     parent.add_child(&shade);
     parent.add_child(&inlay);
     parent.add_child(&front);

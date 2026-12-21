@@ -739,6 +739,9 @@ impl Game {
         }
         if slots.len() > 1 || d.tab == DTab::Body {
             mid.add_child(&subs);
+        } else {
+            // Not shown: free it (it leaked once per rebuild of a single-slot tab).
+            subs.queue_free();
         }
 
         let mut split = hbox(4);

@@ -7,6 +7,11 @@ pub mod logic;
 pub mod net;
 pub mod nodes;
 
+/// Counts Rust allocations for the perf harness (`logic/perf.rs`); forwards to the system
+/// allocator.
+#[global_allocator]
+static ALLOC: logic::perf::CountingAlloc = logic::perf::CountingAlloc;
+
 // gdext's entry point is an `unsafe impl`; confine the lint exception to this module.
 #[allow(unsafe_code)]
 mod entry {

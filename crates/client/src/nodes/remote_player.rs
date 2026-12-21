@@ -39,6 +39,8 @@ pub struct RemotePlayer {
     /// Displayed motion, for `--interp-log` (smoothness measurements).
     pub motion: MotionStats,
     snapped: bool,
+    /// Wall clock of the last displayed position (motion stats).
+    last_shown_at: Option<f64>,
 }
 
 /// How smoothly the puppet moved on screen since the last report.
@@ -71,7 +73,8 @@ impl RemotePlayer {
         self.player_name = name.to_owned();
         self.appearance = appearance.clone();
         let mut rig = AppearanceRig::new_alloc();
-        rig.bind_mut().set_appearance(appearance);
+        // Composed in the background: many players arriving at once never stall a frame.
+        rig.bind_mut().set_appearance_async(appearance);
         let mut label = Label::new_alloc();
         label.set_text(name);
         label.add_theme_font_size_override("font_size", 8);
@@ -189,7 +192,7 @@ impl RemotePlayer {
     pub fn set_appearance(&mut self, appearance: &Appearance) {
         self.appearance = appearance.clone();
         if let Some(rig) = &mut self.rig {
-            rig.bind_mut().set_appearance(appearance);
+            rig.bind_mut().set_appearance_async(appearance);
             inherit_material(&rig.clone().upcast());
         }
         self.apply_style();
@@ -304,9 +307,15 @@ impl RemotePlayer {
             let shown = self.base().is_visible();
             self.base_mut().set_global_position(gv(p));
             self.base_mut().set_visible(true);
+            // Screen speed over the wall time since the last displayed frame: under load the
+            // observer's own frames come late (the clock moved on further than one physics
+            // step), and dividing by the step's `dt` counted every such hitch of the watching
+            // client as a jump of the remote player (smoke `coop-eight` under machine load).
+            let since = self.last_shown_at.map_or(f64::from(dt), |t| now - t);
+            self.last_shown_at = Some(now);
             if shown && !self.snapped && dt > 0.0 {
                 let step = (gv(p) - before).length();
-                let speed = step / dt;
+                let speed = step / (since.max(f64::from(dt)) as f32);
                 let m = &mut self.motion;
                 m.frames += 1;
                 m.max_speed = m.max_speed.max(speed);

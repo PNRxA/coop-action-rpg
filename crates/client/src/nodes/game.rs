@@ -72,6 +72,7 @@ use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::options::LaunchOptions;
 use crate::logic::paperdoll::{DYES, SKIN_TONES};
+use crate::logic::perf::{self, Sys};
 use crate::net::{NetClient, NetEvent};
 
 const STATE_RATE: f32 = 1.0 / 20.0;
@@ -241,6 +242,10 @@ impl INode for Game {
         let mut watcher = super::prefs::InputWatcher::new_alloc();
         watcher.set_name("InputWatcher");
         self.base_mut().add_child(&watcher);
+        // Frame statistics, the perf harness and the F3 overlay (`nodes/perf.rs`).
+        let mut probe = super::perf::PerfProbe::new_alloc();
+        probe.set_name("PerfProbe");
+        self.base_mut().add_child(&probe);
         // Play-testing: `--input-script=<file>` feeds real input events (smoke tooling).
         super::input_script::install(&mut self.base_mut().clone().upcast());
         // Soak testing: `--monkey=SECS` presses random inputs, then saves and quits.
@@ -295,97 +300,16 @@ impl INode for Game {
     }
 
     fn physics_process(&mut self, delta: f64) {
-        self.ui_tour_tick();
-        self.monkey_tick(delta as f32);
-        self.selftest_tick(delta as f32);
-        self.frontend_test_tick(delta as f32);
-        self.settings_poll();
-        self.frontend_tick(delta as f32);
-        self.dressing_tick(delta as f32);
-        self.menu_hotkeys();
-        // Professions: the focus hit over a station screen (runs while paused).
-        self.prof_frame(delta as f32);
-        let paused = self.sim_paused();
-        let Some(mut s) = self.session.take() else {
-            return;
-        };
-        let quit = std::mem::take(&mut self.rpg.quit_requested);
-        if paused || self.pause_is_open() {
-            s.social.note_ui_had_keys();
-        }
-        let t0 = godot::classes::Time::singleton().get_ticks_usec();
-        let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
-        perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
-        if keep {
-            self.session = Some(s);
-        } else {
-            self.end_session(s);
-            if let Some((url, world)) = self.reconnect.take() {
-                godot_print!("[net] reconnecting to {url} world '{world}'");
-                self.start_session(Some(url), world);
-            } else {
-                self.show_menu();
-            }
-        }
-        let menu_cover = self.rpg.menu.is_some() || self.station_is_open();
-        let mut hint_busy_out = None;
-        if let Some(s) = &mut self.session {
-            // The HUD (layer 10) would cover the world map / shrine overlays (layer 5) and
-            // the settings screen.
-            // Same for the character menu and station screens (HUD digits and icons used to
-            // show through on top of them).
-            let covered = s.zone.overlay_open()
-                || self.pause.as_ref().is_some_and(|p| p.in_settings || p.in_help)
-                || menu_cover
-                // (The HUD's potion count, name and ability slots drew over its footer.)
-                || self.dress.is_some();
-            s.rpg.hud.set_visible(!covered);
-            s.coop.wev.set_covered(covered);
-            s.trials.set_covered(covered);
-            s.rpg.hud.set_feed_lift(s.social.chat_height());
-            // The toast column sits under the event tracker as it is laid out now (its
-            // wrapped lines settle a frame after the text changes).
-            let top = s
-                .coop
-                .wev
-                .tracker_bottom()
-                .or(s.trials.tracker_bottom())
-                .map_or(30.0, |b| (b + 2.0).max(30.0));
-            s.skills.toasts.set_top(top);
-            let y = if s.rpg.hud.res_shown() { 38.0 } else { 30.0 };
-            s.skills.toasts.set_current_y(y);
-            s.skills.toasts.set_visible(!covered);
-            let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
-            s.quests
-                .set_hud_visible(!covered && !menu && !s.quests.dialogue_open());
-            // HUD priority (docs/UI.md): the quest tracker steps aside for a boss fight, a
-            // world event here, a co-op window, the emote wheel / chat line.
-            let busy = s.enc.boss_active
-                || ui_tour::fake(|f| f.boss.is_some())
-                || s.coop.wev.running_here()
-                || s.trials.running()
-                || s.coop.window_on_screen()
-                || s.social.captures_input();
-            s.quests.hud.set_suppressed(busy);
-            let hint_busy = busy
-                || s.trials.results_up()
-                || covered
-                || menu
-                || self.pause.is_some()
-                || s.quests.dialogue_open()
-                || !s.combat.vitals.is_alive();
-            hint_busy_out = Some(hint_busy);
-        }
-        if let Some(busy) = hint_busy_out
-            && let Some(mut s) = self.session.take()
-        {
-            self.hints_tick(&mut s, busy, delta as f32);
-            self.session = Some(s);
-        }
+        let tick_t0 = std::time::Instant::now();
+        let _tick = perf::span(Sys::Tick);
+        self.physics_process_inner(delta);
+        perf::tick_done(tick_t0);
     }
 
     fn exit_tree(&mut self) {
         self.save_character();
+        // Every background save is on disk before the game goes.
+        crate::logic::savefile::flush();
         super::theme::release();
         super::zone_view::release();
         super::sheet_sprite::release();
@@ -736,6 +660,104 @@ fn bot_input(t: f32, prev_t: f32) -> MoveInput {
 // ---------------------------------------------------------------------------------------------
 
 impl Game {
+    /// The frame's work (`physics_process`, timed as a whole for the perf harness).
+    fn physics_process_inner(&mut self, delta: f64) {
+        super::perf::mark_startup(if self.session.is_some() {
+            "first session tick"
+        } else {
+            "first menu frame"
+        });
+        // Looks composed in the background become textures (a small budget per frame).
+        super::appearance_rig::pump();
+        self.ui_tour_tick();
+        self.monkey_tick(delta as f32);
+        self.selftest_tick(delta as f32);
+        self.frontend_test_tick(delta as f32);
+        self.settings_poll();
+        self.frontend_tick(delta as f32);
+        self.dressing_tick(delta as f32);
+        self.menu_hotkeys();
+        // Professions: the focus hit over a station screen (runs while paused).
+        self.prof_frame(delta as f32);
+        let paused = self.sim_paused();
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        let quit = std::mem::take(&mut self.rpg.quit_requested);
+        if paused || self.pause_is_open() {
+            s.social.note_ui_had_keys();
+        }
+        let t0 = godot::classes::Time::singleton().get_ticks_usec();
+        let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
+        perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
+        if keep {
+            self.session = Some(s);
+        } else {
+            self.end_session(s);
+            if let Some((url, world)) = self.reconnect.take() {
+                godot_print!("[net] reconnecting to {url} world '{world}'");
+                self.start_session(Some(url), world);
+            } else {
+                self.show_menu();
+            }
+        }
+        let menu_cover = self.rpg.menu.is_some() || self.station_is_open();
+        let mut hint_busy_out = None;
+        if let Some(s) = &mut self.session {
+            // The HUD (layer 10) would cover the world map / shrine overlays (layer 5) and
+            // the settings screen.
+            // Same for the character menu and station screens (HUD digits and icons used to
+            // show through on top of them).
+            let covered = s.zone.overlay_open()
+                || self.pause.as_ref().is_some_and(|p| p.in_settings || p.in_help)
+                || menu_cover
+                // (The HUD's potion count, name and ability slots drew over its footer.)
+                || self.dress.is_some();
+            s.rpg.hud.set_visible(!covered);
+            s.coop.wev.set_covered(covered);
+            s.trials.set_covered(covered);
+            s.rpg.hud.set_feed_lift(s.social.chat_height());
+            // The toast column sits under the event tracker as it is laid out now (its
+            // wrapped lines settle a frame after the text changes).
+            let top = s
+                .coop
+                .wev
+                .tracker_bottom()
+                .or(s.trials.tracker_bottom())
+                .map_or(30.0, |b| (b + 2.0).max(30.0));
+            s.skills.toasts.set_top(top);
+            let y = if s.rpg.hud.res_shown() { 38.0 } else { 30.0 };
+            s.skills.toasts.set_current_y(y);
+            s.skills.toasts.set_visible(!covered);
+            let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
+            s.quests
+                .set_hud_visible(!covered && !menu && !s.quests.dialogue_open());
+            // HUD priority (docs/UI.md): the quest tracker steps aside for a boss fight, a
+            // world event here, a co-op window, the emote wheel / chat line.
+            let busy = s.enc.boss_active
+                || ui_tour::fake(|f| f.boss.is_some())
+                || s.coop.wev.running_here()
+                || s.trials.running()
+                || s.coop.window_on_screen()
+                || s.social.captures_input();
+            s.quests.hud.set_suppressed(busy);
+            let hint_busy = busy
+                || s.trials.results_up()
+                || covered
+                || menu
+                || self.pause.is_some()
+                || s.quests.dialogue_open()
+                || !s.combat.vitals.is_alive();
+            hint_busy_out = Some(hint_busy);
+        }
+        if let Some(busy) = hint_busy_out
+            && let Some(mut s) = self.session.take()
+        {
+            self.hints_tick(&mut s, busy, delta as f32);
+            self.session = Some(s);
+        }
+    }
+
     fn set_ui(&mut self, mut root: Gd<Control>) {
         self.clear_ui();
         super::theme::apply(&mut root);
@@ -865,9 +887,21 @@ impl Game {
         if self.save_path.as_os_str().is_empty() {
             return;
         }
+        let _span = perf::span(Sys::Save);
         if let Err(e) = self.character.save_to(&self.save_path) {
             godot_warn!("failed to save character: {e}");
         }
+    }
+
+    /// Saves the character on the background writer (frequent saves: kills, pickups,
+    /// level-ups, harvests). Same file, same order; a later [`Self::save_character`] (trades,
+    /// menus, quitting) waits for it.
+    fn save_character_soon(&self) {
+        if self.save_path.as_os_str().is_empty() {
+            return;
+        }
+        let _span = perf::span(Sys::Save);
+        self.character.save_to_soon(&self.save_path);
     }
 }
 
@@ -979,14 +1013,23 @@ impl Game {
             prof,
             coop,
             interact: Default::default(),
-            // Test hook `--sounding-bot=<depth>`.
-            sounding: sounding::SoundingSession::new(
-                Os::singleton()
-                    .get_cmdline_user_args()
-                    .as_slice()
-                    .iter()
-                    .find_map(|a| a.to_string().strip_prefix("--sounding-bot=")?.parse().ok()),
-            ),
+            // Test hooks `--sounding-bot=<depth>`, `--sounding-seed=<week>:<run>`.
+            sounding: {
+                let args = Os::singleton().get_cmdline_user_args();
+                let arg = |k: &str| {
+                    args.as_slice()
+                        .iter()
+                        .find_map(|a| a.to_string().strip_prefix(k).map(str::to_owned))
+                };
+                let mut sd = sounding::SoundingSession::new(
+                    arg("--sounding-bot=").and_then(|v| v.parse().ok()),
+                );
+                sd.seed = arg("--sounding-seed=").and_then(|v| {
+                    let (w, r) = v.split_once(':')?;
+                    Some((w.parse().ok()?, r.parse().ok()?))
+                });
+                sd
+            },
             trials,
         };
         self.kit_refresh(&mut s);
@@ -1040,10 +1083,13 @@ impl Game {
         let now = now_secs();
 
         // 1. Network events.
+        let span = perf::span(Sys::Net);
         let events = s.net.as_ref().map(NetClient::poll).unwrap_or_default();
         for ev in events {
             self.handle_net(s, ev, now);
         }
+        drop(span);
+        let span = perf::span(Sys::Player);
 
         // 2. Input.
         let coop_input = self.coop_input(s);
@@ -1068,6 +1114,11 @@ impl Game {
         let input = self.combat_input(s, input, dt);
         let input = self.kit_input(s, input, dt);
         let input = self.quest_input(s, input);
+        // Test hook `--wait-for-party=N`: hold still until N players share the zone.
+        let input = match self.opts.wait_for_party {
+            Some(n) if self.opts.bot && s.remotes.len() + 1 < n => MoveInput::default(),
+            _ => input,
+        };
         // Lantern Trials: the lantern's bearer can't attack or dash.
         let input = self.trials_input(s, input);
 
@@ -1090,41 +1141,60 @@ impl Game {
         self.quests_after_player(s, &out);
         // One target for Up among NPCs, stations, props and resource nodes.
         self.interact_tick(s);
+        drop(span);
         // NPCs, dialogue, quest events.
+        let span = perf::span(Sys::Quests);
         self.quests_tick(s, dt);
+        drop(span);
         // 3b. Zone: exits, props, hazards, checkpoints.
+        let span = perf::span(Sys::Zone);
         self.tick_zone(s, dt);
         self.sounding_tick(s, dt);
         self.trials_tick(s, dt);
+        drop(span);
         // 3c. Resource nodes, gathering checks, buffs (`game/professions.rs`).
+        let span = perf::span(Sys::Prof);
         self.prof_tick(s, dt);
+        drop(span);
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {
             let spawn = s.level.spawn;
             s.player.bind_mut().teleport(spawn);
         }
 
         // 4. Contact damage (each client handles its own character; victim-authoritative).
+        let span = perf::span(Sys::Enemies);
         self.combat_contact_damage(s);
 
         // 5. Enemies (simulated + scaled by the authority, puppets elsewhere).
         self.combat_enemies(s, dt, now);
+        drop(span);
         // 5b. Projectiles, elites, the boss fight.
+        let span = perf::span(Sys::Encounter);
         self.enc_tick(s, dt);
+        drop(span);
         // 5c. Abilities, statuses, Hearthmend, kit HUD.
+        let span = perf::span(Sys::Kit);
         self.kit_tick(s, dt);
+        drop(span);
 
         // 6. Remote puppets.
+        let span = perf::span(Sys::Remotes);
         for r in s.remotes.values_mut() {
             r.bind_mut().update(now, dt);
         }
         if self.opts.interp_log {
             interp_log(s, dt);
         }
+        drop(span);
         // Remote audio, downed/revive, camera, music, combat HUD.
+        let span = perf::span(Sys::Post);
         self.combat_post(s, dt);
+        drop(span);
         // Party markers, pings, travel channel, synergies, trades, world events.
+        let span = perf::span(Sys::Coop);
         self.coop_tick(s, dt);
         self.trade_test_start(s);
+        drop(span);
 
         // 6b. Loot, chests, checkpoints, potions, HUD.
         let accept = !self.menu_is_open()
@@ -1132,9 +1202,16 @@ impl Game {
             && !s.quests.captures_input()
             && !s.coop.captures_input()
             && !s.zone.overlay_open();
+        let span = perf::span(Sys::Hud);
         self.rpg_tick(s, dt, accept);
+        drop(span);
 
         // 7. Outgoing snapshots.
+        let _span = perf::span(Sys::Send);
+        perf::update_scene(|sc| {
+            sc.remotes = (s.remotes.len() + self.cos.test.crowd_len()) as u32;
+            sc.enemies = s.enemies.len() as u32;
+        });
         if s.net.is_some() && s.my_id.is_some() {
             s.state_timer += dt;
             if s.state_timer >= STATE_RATE {
@@ -1225,7 +1302,7 @@ impl Game {
             self.on_kill_loot(s, pos, kind, enemy_level, elite);
         }
         self.sync_character(s);
-        self.save_character();
+        self.save_character_soon();
     }
 
     /// Pushes character stats/appearance to the avatar and (if changed) to other players.

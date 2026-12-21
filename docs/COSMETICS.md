@@ -143,8 +143,18 @@ Lanternrest (debug build, software OpenGL under xvfb):
 | 20 dressed players, composed (now) | 218 | 498 |
 | 20 dressed players, one sprite per layer (`--layered-rig`, the old way) | 423 | 703 |
 
-(The remaining per-player calls are the nameplate, health bar, badge and companion.) Composing a
-new look takes a few milliseconds and happens once per look change.
+(The remaining per-player calls are the nameplate, health bar, badge and companion.)
+
+Composing a look means decoding a dozen layer sheets and masks (PNG) and dyeing them: 30-60 ms
+in a release build, which used to stall the frame (30 players arriving at once: 1.3 s). Other
+players' looks, and any look change on a rig already showing one, are now composed on two
+worker threads: the main thread reads the layers' imported files a few per frame, the workers
+decode (Rust `png`) and compose, and finished looks become textures within a ~3 ms budget per
+frame; a rig keeps its previous look (or shows nothing, for a new player) until then. Only
+the first look of the local player's avatar, the HUD portrait and menu previews is composed at
+once (~15 ms, at session start or when a screen opens). The
+`compose-check` cosmetics test composes 24 looks both ways (Godot's image loader vs. the
+pipeline) and requires identical pixels ([PERFORMANCE.md](PERFORMANCE.md)).
 
 ## Networking and saves
 
@@ -175,4 +185,5 @@ many pieces were left out.
   `outfit-codes`, `cosmetics-migrate` (an old save's look), `cosmetics-coop` (a live look change,
   a companion and a group photo seen by a second client, wishlist from inspect),
   `cosmetics-crowd`.
-- Launch flags: `--cosmetics-test=coop-a|coop-b|codes|migrate|crowd=N`, `--layered-rig`.
+- Launch flags: `--cosmetics-test=coop-a|coop-b|codes|migrate|crowd=N[,pets]|compose-check`,
+  `--layered-rig`.

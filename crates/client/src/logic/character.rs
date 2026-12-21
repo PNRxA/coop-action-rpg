@@ -629,6 +629,12 @@ impl Character {
         Ok(())
     }
 
+    /// [`Self::save_to`] on the background writer (`savefile::write_atomic_soon`): for
+    /// frequent saves (kills, pickups); a later synchronous save or load waits for it.
+    pub fn save_to_soon(&self, path: &Path) {
+        super::savefile::write_atomic_soon(path, self.to_json());
+    }
+
     /// Loads a save; a corrupt or empty file falls back to its `.bak` (the previous save).
     /// A save from a newer game version is refused, never replaced by its backup.
     pub fn load_from(path: &Path) -> Result<Self, SaveError> {

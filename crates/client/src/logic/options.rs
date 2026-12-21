@@ -96,6 +96,12 @@ pub struct LaunchOptions {
     pub monkey: Option<f32>,
     /// Seed of the monkey's presses.
     pub monkey_seed: u32,
+    /// Test hook: the bot stands still until this many players (itself included) are in its
+    /// zone (a stage that needs a teammate present before the fight starts).
+    pub wait_for_party: Option<usize>,
+    /// Soak test (with `--monkey`): every this many seconds travel to the next zone of a
+    /// fixed tour, and every other time put on a different outfit (leak hunting).
+    pub soak_hop: Option<f32>,
     /// Testing: log how smoothly remote players move on screen every 5 s (`[interp]`).
     pub interp_log: bool,
     /// Testing: after `.0` seconds the fight bot stops fighting and walks to x = `.1` (px).
@@ -161,6 +167,8 @@ impl LaunchOptions {
                     o.monkey = Some(val.and_then(|v| v.parse().ok()).unwrap_or(120.0));
                 }
                 "--monkey-seed" => o.monkey_seed = val.and_then(|v| v.parse().ok()).unwrap_or(0),
+                "--soak-hop" => o.soak_hop = val.and_then(|v| v.parse().ok()),
+                "--wait-for-party" => o.wait_for_party = val.and_then(|v| v.parse().ok()),
                 "--prof-feast" => o.prof_feast = true,
                 "--prof-test" => {
                     o.prof_test = Some(

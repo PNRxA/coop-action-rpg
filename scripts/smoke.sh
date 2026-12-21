@@ -90,7 +90,7 @@ wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room
 outfit-codes|90|core|outfit codes: wear a code in the dressing room, save an outfit slot, reload the account
 cosmetics-migrate|60|core|a pre-cosmetics save's look (old face = eyes + mouth + brows) loads and plays
 cosmetics-coop|150||two clients: a live look change, a companion and a group photo seen by the other; wishlist from inspect
-cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged, no errors
+cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged, no errors; background-composed looks pixel-identical to Godot-loaded ones
 coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a dialogue in progress, a trade (items + coins, saved)
 coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
 world-event|300||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
@@ -109,7 +109,7 @@ kind-cairnwarden|120||solo bot fights cairnwardens (linked pairs)
 kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
 boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
-sounding|300||the Sounding solo: a dive from the well through five fathoms and a landing vote
+sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
 trials-repeat|150||trials solo: the week's featured trial pays its bonus once, a repeat the same day pays seals only, records and seals survive a restart
@@ -121,13 +121,18 @@ trials-handover|300||Gloam Crossing with three: the bearer's client dies (the la
 trials-eight|300||eight players start the Tethered Hall together: tethers of four, all eight see it start and finish
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
+perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
 "
-STAGE_GROUPS="core nightly full export"
+STAGE_GROUPS="core nightly full export perf"
 
 stage_names() { echo "$STAGES" | awk -F'|' 'NF>2{print $1}'; }
 stage_field() { echo "$STAGES" | awk -F'|' -v s="$1" -v f="$2" '$1==s{print $f}'; }
 in_group() { # stage group
-  [ "$2" = full ] && return 0
+  # `full` is every stage except the perf budgets (they want the machine to themselves).
+  if [ "$2" = full ]; then
+    case " $(stage_field "$1" 3) " in *" perf "*) return 1 ;; esac
+    return 0
+  fi
   case " $(stage_field "$1" 3) " in *" $2 "*) return 0 ;; esac
   return 1
 }
@@ -137,7 +142,7 @@ usage() {
   echo
   echo "Stages (timeout s, groups):"
   echo "$STAGES" | awk -F'|' 'NF>2{printf "  %-18s %4ss  %-12s %s\n", $1, $2, $3, $4}'
-  echo "Groups: $STAGE_GROUPS (full = every stage)"
+  echo "Groups: $STAGE_GROUPS (full = every stage but perf)"
 }
 
 for a in "$@"; do
@@ -570,6 +575,10 @@ stage_cosmetics-crowd() {
   grep -q "\[perf-cos\] crowd=20 layered=false draw_calls_avg=" "$L" || fail "no crowd frame stats"
   no_errors "$L" || fail "errors with a crowd of dressed players"
   grep "\[perf-cos\] crowd=" "$L" | tail -1 | sed 's/^/   /'
+  # Looks composed by the background pipeline (PNG decoded by the game) are pixel-identical to
+  # the ones composed from Godot's image loader.
+  gd --quit-after 200 -- --solo --zone=hub --bot --route= --cosmetics-test=compose-check --profile=smoke-cc >"$D/check.log" 2>&1
+  grep -q "\[cos-test\] compose-check ok" "$D/check.log" || { grep "compose-check" "$D/check.log"; fail "composed looks differ between the pipeline and Godot's loader"; }
 }
 
 stage_combat() {
@@ -777,9 +786,11 @@ stage_boss() {
 boss_coop() { # zone hit-mul boss-id label
   local zone="$1" mul="$2" boss="$3" p="$4"
   start_server
-  gd --quit-after 4400 -- --connect="$URL" --world=boss --zone="$zone" --name=Alpha --bot --fight --hit-mul="$mul" --invulnerable --profile="$p-a" >"$D/${p}a.log" 2>&1 &
+  # Alpha (the authority) waits at the door until Bravo is in the arena, so Bravo sees the
+  # intro however slowly its client starts on a loaded machine (it used to be a 1 s head start).
+  gd --quit-after 4400 -- --connect="$URL" --world=boss --zone="$zone" --name=Alpha --bot --fight --wait-for-party=2 --hit-mul="$mul" --invulnerable --profile="$p-a" >"$D/${p}a.log" 2>&1 &
   local A=$!
-  sleep 1
+  wait_log "$D/${p}a.log" "zone welcome: zone=$zone" 300 || fail "Alpha did not get in"
   gd --quit-after 16000 -- --connect="$URL" --world=boss --zone="$zone" --name=Bravo --bot --fight --hit-mul="$mul" --invulnerable --profile="$p-b" >"$D/${p}b.log" 2>&1 &
   local B=$!
   # The late joiner arrives once the fight is on (intro seen), not on a fixed delay.
@@ -843,22 +854,33 @@ stage_gale-walk() {
 }
 
 stage_sounding() {
-  local L="$D/sounding.log"
-  gd --quit-after 40000 -- --solo --bot --fight --zone=windbreak_gallery --sounding-bot=6 --hit-mul=40 --invulnerable --profile=smoke-sd >"$L" 2>&1
-  for want in "\[sounding\] new dive sounding-" "\[sounding\] fathom 1 cleared (reward true)" "\[sounding\] fathom 4 cleared" \
-      "\[sounding\] fathom 5 (landing true)" "\[sounding\] bot voted 0" "\[sounding\] descending to sounding-[0-9a-f]*-[0-9a-f]*-6-[1-9a-f]" \
-      "\[sounding\] bot reached fathom 6"; do
-    grep -q -- "$want" "$L" || { grep "\[sounding\]" "$L" | tail -5; fail "Sounding: missing '$want'"; }
+  # Fixed weekly seeds (the rooms are a function of the week): 2973 votes Pack Hunters into
+  # an eight-foe room at fathom 6 (foes rise again after 25 s), 2965 dives into the Prism
+  # Chimney (entered from the top), 2960 votes Squalls. Unit test
+  # `every_room_of_many_weeks_can_be_cleared` sweeps the generator over hundreds of weeks.
+  local w pids=()
+  for w in 2973 2965 2960; do
+    gd --quit-after 40000 -- --solo --bot --fight --zone=windbreak_gallery --sounding-bot=6 --sounding-seed=$w:1 --hit-mul=40 --invulnerable --profile=smoke-sd$w >"$D/sounding-$w.log" 2>&1 &
+    pids+=($!)
   done
-  no_errors "$L" || fail "errors in the Sounding"
-  echo "   $(grep -c "\[sounding\] fathom [0-9]* cleared" "$L") fathoms cleared"
+  wait "${pids[@]}"
+  for w in 2973 2965 2960; do
+    local L="$D/sounding-$w.log"
+    for want in "\[sounding\] new dive sounding-" "\[sounding\] fathom 1 cleared (reward true)" "\[sounding\] fathom 4 cleared" \
+        "\[sounding\] fathom 5 (landing true)" "\[sounding\] bot voted 0" "\[sounding\] descending to sounding-[0-9a-f]*-[0-9a-f]*-6-[1-9a-f]" \
+        "\[sounding\] fathom 6 cleared" "\[sounding\] bot reached fathom 6"; do
+      grep -q -- "$want" "$L" || { grep "\[sounding\]" "$L" | tail -5; fail "Sounding week $w: missing '$want'"; }
+    done
+    no_errors "$L" || fail "errors in the Sounding (week $w)"
+  done
+  echo "   weeks 2973 2965 2960: $(cat "$D"/sounding-*.log | grep -c "\[sounding\] fathom [0-9]* cleared") fathoms cleared"
 }
 
 stage_sounding-coop() {
   start_server
   # Alpha starts the dive and goes down; Bravo follows at once and Charlie later, both from the
   # well through travel-to-ally (the party window's channel): each must land in Alpha's room.
-  gd --quit-after 30000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Alpha --bot --fight --sounding-bot=6 --hit-mul=40 --invulnerable --profile=sd-a >"$D/sda.log" 2>&1 &
+  gd --quit-after 30000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Alpha --bot --fight --sounding-bot=6 --sounding-seed=2960:1 --hit-mul=40 --invulnerable --profile=sd-a >"$D/sda.log" 2>&1 &
   local A=$!
   wait_log "$D/sda.log" "\[sounding\] new dive" || fail "Alpha never started a dive"
   gd --quit-after 26000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Bravo --bot --route= --travel-to-player=3 --invulnerable --profile=sd-b >"$D/sdb.log" 2>&1 &
@@ -1378,8 +1400,11 @@ stage_world-event-hunt() {
   done
   [ "$(grep -c "\[event\] hunt quarry e=900" "$D/hb.log")" -le 1 ] || fail "the new authority made a second quarry"
   grep "\[event\] reward" "$D/hb.log" "$D/hc.log" | sed 's/^.*\/\(h[bc]\).log:/   \1: /'
-  # The quarry moved around its ground (it roams, not parked at the beacon).
-  grep -o "e900:[0-9]*/[0-9]*:[A-Za-z]*@[0-9]*" "$D/hb.log" | awk -F@ '{print $2}' | sort -n | awk 'NR==1{lo=$1} {hi=$1} END {if (hi - lo < 120) {print "quarry stayed within " lo ".." hi; exit 1}}' || fail "the quarry did not roam"
+  # The quarry roams its ground (not parked at the beacon): the authorities set it new roam
+  # targets on the server clock, and it moved (positions seen by all three clients: one
+  # client's samples could all fall in one leg when it ran slowly on a loaded machine).
+  [ "$(cat "$D/ha.log" "$D/hb.log" | grep -o "\[event\] quarry roams leg=[0-9]* to x=[0-9]*" | awk '{print $NF}' | sort -u | wc -l)" -ge 2 ] || fail "the quarry was never sent roaming"
+  cat "$D/ha.log" "$D/hb.log" "$D/hc.log" | grep -o "e900:[0-9]*/[0-9]*:[A-Za-z]*@[0-9]*" | awk -F@ '{print $2}' | sort -n | awk 'NR==1{lo=$1} {hi=$1} END {if (hi - lo < 120) {print "quarry stayed within " lo ".." hi; exit 1}}' || fail "the quarry did not roam"
   for l in ha hb hc; do
     kills_consistent "$D/$l.log" || fail "kill numbering in $l"
     no_errors "$D/$l.log" || fail "errors in $l"
@@ -1653,6 +1678,15 @@ stage_monkey() {
   grep -o "monkey-seed=[0-9]*\|seed [0-9]*" "$D/monkey.log" | head -1
   monkey_ok "$D/monkey.log" || fail "monkey run found problems (see [monkey] lines)"
   save_loads mk "$D/reload.log" || fail "the monkey's save did not load cleanly"
+}
+
+stage_perf() {
+  # Timing budgets want a quiet machine: run this group on its own (`scripts/smoke.sh perf`).
+  [ -n "$EXPORTED" ] && fail "the perf stage measures the project, not an exported build"
+  GODOT="$GODOT" bash "$ROOT/scripts/perf.sh" --check --reps=3 --out="$D/perf" budget >"$D/perf.log" 2>&1
+  local rc=$?
+  grep -E "BUDGET|budgets:" "$D/perf.log" | sed 's/^/   /'
+  [ "$rc" = 0 ] || { tail -60 "$D/perf.log"; fail "perf budgets (see $D/perf.log)"; }
 }
 
 stage_monkey-coop() {
