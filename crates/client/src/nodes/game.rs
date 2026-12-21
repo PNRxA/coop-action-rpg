@@ -927,7 +927,7 @@ impl Game {
                 .map(|a| a.name.clone())
                 .collect();
             s.toast(format!(
-                "New ability: {} (character menu > Abilities)",
+                "New ability: {} (character menu > Skills)",
                 names.join(", ")
             ));
         }

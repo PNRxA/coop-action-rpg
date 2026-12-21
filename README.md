@@ -63,7 +63,7 @@ Open `godot/` in the Godot editor to work on scenes (`just editor`). Release bui
 | Slash | J or X | X / Square |
 | Dash | K, C or Shift | RB / RT |
 | Drink a tonic (quick-use, 4 s cooldown) | Q | Y / Triangle |
-| Abilities on the bar (slots 1-3) | 1 / 2 / 3 (or U / I / O) | hold LT + X / Y / B |
+| Abilities on the bar (slots 1-3) | 1 / 2 / 3 | hold LT + X / Y / B |
 | Hearthmend (channelled self-heal, costs kindle) | R | hold LT + A |
 | Charged class special | hold Slash, release | hold X, release |
 | Inventory | Tab or I | Back / Select |
@@ -167,7 +167,7 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
   (a decoy lantern enemies chase, bursts at the end), Quickening Chime (party haste), Rime
   Thistle (chilling burst), Spore Veil (poison cloud). Each has a kindle cost, a cooldown, a
   telegraph and scales with your stats (damage with Attack, heals with Max HP, shells with
-  Defence, cooldowns with Agility). Three go on the **ability bar** (character menu → Abilities).
+  Defence, cooldowns with Agility). Three go on the **ability bar** (character menu → Skills).
   They are learned by level (Cinder Bolt 2, Barkward 3, Wisp Step 4, Rootquake 6, Glare Lure
   10), from **Lorestones** (elites, bosses, chests, Pell's Wares, the forge).
 - **Weapon classes** each have their own swing feel (reach, speed, knockback, combo length 1-4

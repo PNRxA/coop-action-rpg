@@ -239,13 +239,14 @@ done
 no_errors "$LOGS/boss-solo.log" || fail "errors in the solo boss fight"
 
 echo "== boss (co-op: late joiner, authority quits mid-fight)"
-"$GODOT" --headless --path godot --quit-after 4400 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Alpha --bot --fight --hit-mul=6 --invulnerable --profile=boss-a >"$LOGS/bossa.log" 2>&1 &
+# (Combo finishers made the party hit harder: --hit-mul keeps the fight longer than Alpha stays.)
+"$GODOT" --headless --path godot --quit-after 4400 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Alpha --bot --fight --hit-mul=3.5 --invulnerable --profile=boss-a >"$LOGS/bossa.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Bravo --bot --fight --hit-mul=6 --invulnerable --profile=boss-b >"$LOGS/bossb.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Bravo --bot --fight --hit-mul=3.5 --invulnerable --profile=boss-b >"$LOGS/bossb.log" 2>&1 &
 B=$!
 sleep 12
-"$GODOT" --headless --path godot --quit-after 14000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Charlie --bot --fight --hit-mul=6 --invulnerable --profile=boss-c >"$LOGS/bossc.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 14000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Charlie --bot --fight --hit-mul=3.5 --invulnerable --profile=boss-c >"$LOGS/bossc.log" 2>&1 &
 C=$!
 wait "$A" "$B" "$C"
 AID=$(wid "$LOGS/bossa.log"); BID=$(wid "$LOGS/bossb.log")

@@ -209,7 +209,7 @@ Data: `godot/data/{abilities,relics,statuses}.json` (loaded at startup from `res
 build embeds the same files as fallback; `logic/kit/data.rs`). Pure logic in `logic/kit/`
 (`kindle` resource + Hearthmend channel, `ability` cast rules / effect maths / projectile and
 area simulations, `relic` stacking + bonuses, `status` sets, `drops`, `progress` = the saved
-kit); the session glue is `nodes/game/kit.rs`, the Abilities tab `nodes/game/kit_menu.rs`,
+kit); the session glue is `nodes/game/kit.rs`, the Skills tab `nodes/game/kit_menu.rs`,
 drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
 
 - **Casts** are announced with `AbilityCast { ability, pos, dir, windup }` when the telegraph

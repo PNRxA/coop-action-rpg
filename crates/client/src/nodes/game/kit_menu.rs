@@ -22,6 +22,14 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
     l
 }
 
+/// A dim label that wraps inside its column.
+fn note(text: &str) -> Gd<Label> {
+    let mut l = label(text, "DimLabel");
+    l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+    l.set_custom_minimum_size(Vector2::new(130.0, 0.0));
+    l
+}
+
 fn vbox(sep: i32) -> Gd<VBoxContainer> {
     let mut v = VBoxContainer::new_alloc();
     v.add_theme_constant_override("separation", sep);
@@ -125,7 +133,7 @@ impl Game {
 
         // Bar + learned abilities.
         let mut left = vbox(2);
-        left.set_custom_minimum_size(Vector2::new(170.0, 0.0));
+        left.set_custom_minimum_size(Vector2::new(232.0, 0.0));
         left.add_child(&label("Ability bar  [1] [2] [3]", "HeaderLabel"));
         for slot in 0..SLOTS {
             let d = k.slot_def(slot);
@@ -136,7 +144,7 @@ impl Game {
                 d.map_or("(empty)", |d| d.name.as_str())
             );
             let icon = d.and_then(|d| theme::icon_by_key(&format!("ability_{}", d.id)));
-            let mut b = entry(icon, &text, 160.0);
+            let mut b = entry(icon, &text, 228.0);
             if m.kit_slot == slot {
                 b.add_theme_color_override("font_color", theme::COL_ACCENT);
             }
@@ -166,7 +174,7 @@ impl Game {
         grid.add_theme_constant_override("v_separation", 2);
         for (n, a) in learned.iter().enumerate() {
             let icon = theme::icon_by_key(&format!("ability_{}", a.id));
-            let b = entry(icon, &a.name, 84.0);
+            let b = entry(icon, &a.name, 113.0);
             let id = a.id.clone();
             b.signals()
                 .pressed()
@@ -186,17 +194,19 @@ impl Game {
 
         // Relics.
         let mut mid = vbox(2);
-        mid.set_custom_minimum_size(Vector2::new(150.0, 0.0));
+        mid.set_custom_minimum_size(Vector2::new(140.0, 0.0));
+        mid.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
         let slots = c.relic_slots();
         mid.add_child(&label(
             &format!("Relics  {}/{}", k.relics.len(), slots),
             "HeaderLabel",
         ));
-        for i in 0..slots {
+        // (Test hooks can wear more than the slots allow: show them all.)
+        for i in 0..slots.max(k.relics.len()) {
             let it = k.relics.get(i);
             let icon = it.and_then(|it| theme::item_icon(it.def));
             let text = it.map_or_else(|| "(empty relic slot)".to_owned(), Item::display_name);
-            let mut b = entry(icon, &text, 146.0);
+            let mut b = entry(icon, &text, 136.0);
             if let Some(it) = it {
                 b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
                 b.signals()
@@ -212,16 +222,16 @@ impl Game {
             .iter()
             .find(|(l, n)| *l > c.level && usize::from(*n) > slots);
         if let Some((l, _)) = next {
-            mid.add_child(&label(&format!("Next relic slot at Lv {l}"), "DimLabel"));
+            mid.add_child(&note(&format!("Next relic slot at Lv {l}")));
         }
-        mid.add_child(&label("In your bag - press to wear", "DimLabel"));
+        mid.add_child(&note("In your bag - press to wear"));
         let mut any = false;
         for (i, it) in c.bag.iter() {
             if !matches!(it.def().map(|d| d.kind), Some(ItemKind::Relic(_))) {
                 continue;
             }
             any = true;
-            let mut b = entry(theme::item_icon(it.def), &it.display_name(), 146.0);
+            let mut b = entry(theme::item_icon(it.def), &it.display_name(), 136.0);
             b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
             b.signals()
                 .pressed()
@@ -231,9 +241,8 @@ impl Game {
             m.widgets.insert(Focus::KitBag(i), b.upcast());
         }
         if !any {
-            mid.add_child(&label(
-                "None. Elites, bosses and chests drop\nrelics; some are sold or forged.",
-                "DimLabel",
+            mid.add_child(&note(
+                "None. Elites, bosses and chests drop relics; some are sold or forged.",
             ));
         }
         body.add_child(&mid);
@@ -245,7 +254,7 @@ impl Game {
         let mut dcol = vbox(4);
         let mut rt = RichTextLabel::new_alloc();
         rt.set_fit_content(true);
-        rt.set_custom_minimum_size(Vector2::new(170.0, 0.0));
+        rt.set_custom_minimum_size(Vector2::new(150.0, 0.0));
         rt.set_scroll_active(false);
         rt.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         dcol.add_child(&rt);
@@ -314,8 +323,30 @@ impl Game {
         } else {
             format!("Double jump: Lv {} or Updraft Plume", mv.double_jump_level)
         };
-        out.push((format!("{wall}   {dbl}"), theme::COL_DIM));
+        out.push((wall, theme::COL_DIM));
+        out.push((dbl, theme::COL_DIM));
         out
+    }
+
+    /// `--menu-shot=DIR`: opens the Skills tab ~4 s into the session, saves
+    /// `DIR/abilities_tab.png`, closes it. Counts physics frames (the sim pauses in solo).
+    pub(super) fn kit_menu_shot_tick(&mut self) {
+        let Some(dir) = self.opts.menu_shot.clone() else {
+            return;
+        };
+        if self.session.is_none() {
+            return;
+        }
+        self.rpg.kit_shot_frames += 1;
+        match self.rpg.kit_shot_frames {
+            240 => {
+                self.open_menu(super::menus::Tab::Abilities);
+                self.menu_hover(Focus::KitSlot(0));
+            }
+            300 => self.combat_screenshot(&dir, "abilities_tab"),
+            320 => self.close_menu(),
+            _ => {}
+        }
     }
 
     // -- actions (also used by the self-test) ----------------------------------------------------
@@ -399,7 +430,7 @@ impl Game {
         let msg = match self.character.use_kit_item(slot)? {
             KitUse::Learned(n) => {
                 crate::nodes::audio::play(crate::logic::audio::ev::LEVEL_UP);
-                format!("Learned {n}! (Abilities tab)")
+                format!("Learned {n}! (Skills tab)")
             }
             KitUse::AlreadyKnown(n) => format!("You already know {n}"),
             KitUse::Unlocked(m) => {

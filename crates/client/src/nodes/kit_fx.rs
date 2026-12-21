@@ -103,7 +103,7 @@ impl INode2D for KitFx {
             let defs: Vec<_> = mask_statuses(*mask).collect();
             let n = defs.len() as f32;
             for (i, d) in defs.into_iter().enumerate() {
-                let x = pos.x + (i as f32 - (n - 1.0) / 2.0) * 9.0;
+                let x = pos.x + (i as f32 - (n - 1.0) / 2.0) * 11.0;
                 let col = Color::from_rgba8(d.color[0], d.color[1], d.color[2], 255);
                 let tex = self.icon(d.num, &d.icon);
                 icons.push((V2::new(x, pos.y), col, tex));
@@ -240,8 +240,8 @@ impl INode2D for KitFx {
                 Some(tex) => b.draw_texture_rect(
                     &tex,
                     Rect2::new(
-                        Vector2::new(pos.x - 4.0, pos.y - 4.0),
-                        Vector2::new(8.0, 8.0),
+                        Vector2::new(pos.x - 5.0, pos.y - 5.0),
+                        Vector2::new(10.0, 10.0),
                     ),
                     false,
                 ),

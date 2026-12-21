@@ -67,6 +67,13 @@ impl AbilityHud {
         theme::apply(&mut root);
         // Bottom right of the 640x360 base viewport.
         let (x0, y0) = (536.0, 318.0);
+        let mut back = PanelContainer::new_alloc();
+        back.set_theme_type_variation("HudPanel");
+        back.set_position(Vector2::new(x0 - 5.0, y0 - 23.0));
+        back.set_size(Vector2::new(4.0 * (SLOT + 3.0) + 7.0, SLOT + 34.0));
+        back.set_custom_minimum_size(Vector2::new(4.0 * (SLOT + 3.0) + 7.0, SLOT + 34.0));
+        back.set_mouse_filter(MouseFilter::IGNORE);
+        root.add_child(&back);
 
         let mut bar = ProgressBar::new_alloc();
         bar.set_theme_type_variation("KindleBar");
@@ -145,7 +152,7 @@ impl AbilityHud {
 
         let mut status = godot::classes::HBoxContainer::new_alloc();
         status.add_theme_constant_override("separation", 2);
-        status.set_position(Vector2::new(x0 - 2.0, y0 - 36.0));
+        status.set_position(Vector2::new(x0 - 4.0, y0 - 38.0));
         status.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&status);
 

@@ -56,6 +56,9 @@ pub struct LaunchOptions {
     pub hurt_self: Option<f32>,
     /// Testing: the kindle meter stays full.
     pub kindle_full: bool,
+    /// Testing (windowed): open the Abilities tab a few seconds in, save a PNG of it here,
+    /// close it again.
+    pub menu_shot: Option<String>,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -102,6 +105,7 @@ impl LaunchOptions {
                 "--kit-bot" => o.kit_bot = true,
                 "--learn-all" => o.learn_all = true,
                 "--kindle-full" => o.kindle_full = true,
+                "--menu-shot" => o.menu_shot = val.filter(|v| !v.is_empty()),
                 "--bar" => o.bar = list(val),
                 "--relics" => o.relics = list(val),
                 "--hurt-self" => o.hurt_self = val.and_then(|v| v.parse().ok()),

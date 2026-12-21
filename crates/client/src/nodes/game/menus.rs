@@ -47,7 +47,7 @@ impl Tab {
         match self {
             Tab::Inventory => "Inventory",
             Tab::Character => "Character",
-            Tab::Abilities => "Abilities",
+            Tab::Abilities => "Skills",
             Tab::Wardrobe => "Wardrobe",
         }
     }
@@ -135,6 +135,8 @@ pub(super) struct RpgState {
     pub peaceful: bool,
     /// Account save, hub stations, compendium (see `game/econ.rs`, `game/station.rs`).
     pub econ: super::econ::EconState,
+    /// `--menu-shot`: physics frames counted (see `game/kit_menu.rs`).
+    pub kit_shot_frames: u32,
 }
 
 /// Wardrobe rows: `None` = skin tone.
@@ -747,6 +749,8 @@ impl Game {
         for tab in Tab::ALL {
             let mut b = button(tab.title());
             b.set_theme_type_variation("TabButton");
+            // Four tabs + the header buttons: a size smaller so the row fits the panel.
+            b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
             if tab == m.tab {
                 b.add_theme_color_override("font_color", theme::COL_ACCENT);
             }

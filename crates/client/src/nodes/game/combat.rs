@@ -845,7 +845,7 @@ impl Game {
         }
     }
 
-    fn combat_screenshot(&self, dir: &str, name: &str) {
+    pub(super) fn combat_screenshot(&self, dir: &str, name: &str) {
         if godot::classes::DisplayServer::singleton().get_name() == "headless" {
             return;
         }

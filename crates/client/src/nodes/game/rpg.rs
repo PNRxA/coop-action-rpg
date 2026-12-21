@@ -306,7 +306,12 @@ impl Game {
         let input = Input::singleton();
         let bot = self.opts.bot;
 
-        if accept_input && !bot && input.is_action_just_pressed("use_potion") {
+        // (Holding the ability modifier turns the potion button into ability slot 2.)
+        if accept_input
+            && !bot
+            && input.is_action_just_pressed("use_potion")
+            && !input.is_action_pressed("ability_mod")
+        {
             self.quick_potion(s);
         }
 

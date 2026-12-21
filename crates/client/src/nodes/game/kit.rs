@@ -45,15 +45,15 @@ const NO_STATUS: u8 = 255;
 /// Seconds without being hurt / fighting before relic regeneration starts.
 const REGEN_DELAY: f32 = 4.0;
 
-/// Adds the kit's input actions if `project.godot` doesn't define them: ability slots on 1/2/3
-/// (and U/I/O), Hearthmend on R; on a gamepad, hold the left trigger (`ability_mod`) and press
+/// Adds the kit's input actions if `project.godot` doesn't define them: ability slots on 1/2/3,
+/// Hearthmend on R; on a gamepad, hold the left trigger (`ability_mod`) and press
 /// X/Y/B for the slots or A for Hearthmend.
 pub(super) fn ensure_kit_actions() {
     let mut map = InputMap::singleton();
     let keys: [(&str, &[Key]); 4] = [
-        ("ability_1", &[Key::KEY_1, Key::U]),
-        ("ability_2", &[Key::KEY_2, Key::I]),
-        ("ability_3", &[Key::KEY_3, Key::O]),
+        ("ability_1", &[Key::KEY_1]),
+        ("ability_2", &[Key::KEY_2]),
+        ("ability_3", &[Key::KEY_3]),
         ("mend", &[Key::R]),
     ];
     for (action, ks) in keys {
@@ -1719,7 +1719,7 @@ impl Game {
             if mask != 0 && e.alive() {
                 let hb = e.hurtbox();
                 f.statuses
-                    .push((V2::new(hb.center().x, hb.pos.y - 12.0), mask));
+                    .push((V2::new(hb.center().x, hb.pos.y - 16.0), mask));
             }
         }
         s.kit.fx.bind_mut().set_frame(f);
