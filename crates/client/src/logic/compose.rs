@@ -152,6 +152,236 @@ pub fn cell(sheet: &[u8], sheet_w: usize, col: usize, row: usize, w: usize, h: u
     out
 }
 
+// ---------------------------------------------------------------------------------------------
+// Composition jobs: decoding and composing off the main thread
+// ---------------------------------------------------------------------------------------------
+
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+/// Decoded RGBA8 pixels of a layer sheet / mask, with its width and height.
+#[derive(Clone)]
+pub struct Pixels {
+    pub rgba: Arc<Vec<u8>>,
+    pub w: u32,
+    pub h: u32,
+}
+
+/// Where a layer's pixels come from.
+#[derive(Clone)]
+pub enum Src {
+    /// Already decoded (cached on the main thread).
+    Pixels(Pixels),
+    /// PNG file bytes to decode.
+    Png(Arc<Vec<u8>>),
+}
+
+/// One layer of a [`Job`] (back to front), as `compose` takes it.
+pub struct JobLayer {
+    pub sheet_path: String,
+    pub sheet: Src,
+    pub mask_path: String,
+    /// `None`: the part has no mask.
+    pub mask: Option<Src>,
+    pub dyes: [Rgba8; 3],
+    pub pattern: u8,
+}
+
+/// A look to compose: its cache key and its layers (only the ones whose sheet exists).
+pub struct Job {
+    pub key: u64,
+    pub layers: Vec<JobLayer>,
+}
+
+/// A finished [`Job`].
+pub struct Done {
+    pub key: u64,
+    /// `None` when no layer could be used (the caller falls back to placeholders).
+    pub out: Option<(Composed, u32, u32)>,
+    /// Layers that were composed, by sheet path.
+    pub used: Vec<String>,
+    /// Pixels decoded by this job (the main thread caches them), by path.
+    pub decoded: Vec<(String, Pixels)>,
+    /// Problems to report (a sheet that would not decode, a size mismatch).
+    pub warnings: Vec<String>,
+    /// Time spent decoding and composing (ms).
+    pub ms: f64,
+}
+
+/// Strips Godot's imported-image header (`GDIM`, a length-prefixed format name such as
+/// `png`) from an imported `.image` file; returns the embedded file's bytes and its format.
+pub fn strip_gdim(bytes: &[u8]) -> Option<(&[u8], &str)> {
+    let rest = bytes.strip_prefix(b"GDIM")?;
+    let len = u32::from_le_bytes(rest.get(..4)?.try_into().ok()?) as usize;
+    let ext = std::str::from_utf8(rest.get(4..4 + len)?).ok()?;
+    Some((rest.get(4 + len..)?, ext))
+}
+
+/// Decodes a PNG into RGBA8 the way Godot's loader converts it (16-bit to 8-bit, palettes
+/// expanded, grey to grey-grey-grey, missing alpha opaque).
+pub fn decode_png(bytes: &[u8]) -> Option<Pixels> {
+    let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
+    dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = dec.read_info().ok()?;
+    let mut buf = vec![0u8; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut buf).ok()?;
+    buf.truncate(info.buffer_size());
+    let (w, h) = (info.width, info.height);
+    let n = (w * h) as usize;
+    let rgba = match info.color_type {
+        png::ColorType::Rgba => buf,
+        png::ColorType::Rgb => buf
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|c| [c[0], c[1], c[2], 255])
+            .collect(),
+        png::ColorType::GrayscaleAlpha => buf
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .flat_map(|c| [c[0], c[0], c[0], c[1]])
+            .collect(),
+        png::ColorType::Grayscale => buf.iter().flat_map(|&l| [l, l, l, 255]).collect(),
+        png::ColorType::Indexed => return None,
+    };
+    (rgba.len() == n * 4).then(|| Pixels {
+        rgba: Arc::new(rgba),
+        w,
+        h,
+    })
+}
+
+/// Decodes (if needed) and composes a job. Mirrors the synchronous composition exactly: a
+/// layer whose sheet can't be read or differs in size from the first is skipped; a mask is
+/// used only if it matches the sheet's size.
+pub fn run_job(job: Job) -> Done {
+    let t0 = std::time::Instant::now();
+    let mut decoded = Vec::new();
+    let mut warnings = Vec::new();
+    let resolve = |path: &str,
+                   src: &Src,
+                   decoded: &mut Vec<(String, Pixels)>,
+                   warnings: &mut Vec<String>| match src {
+        Src::Pixels(p) => Some(p.clone()),
+        Src::Png(bytes) => {
+            let p = decode_png(bytes);
+            match &p {
+                Some(p) => decoded.push((path.to_owned(), p.clone())),
+                None => warnings.push(format!("{path}: could not decode the image")),
+            }
+            p
+        }
+    };
+    let mut size = None;
+    let mut loaded: Vec<(Pixels, Option<Pixels>, &JobLayer)> = Vec::new();
+    for l in &job.layers {
+        let Some(sheet) = resolve(&l.sheet_path, &l.sheet, &mut decoded, &mut warnings) else {
+            continue;
+        };
+        if *size.get_or_insert((sheet.w, sheet.h)) != (sheet.w, sheet.h) {
+            warnings.push(format!(
+                "{}: size {}x{} differs from the other layers; skipped",
+                l.sheet_path, sheet.w, sheet.h
+            ));
+            continue;
+        }
+        let mask = l
+            .mask
+            .as_ref()
+            .and_then(|m| resolve(&l.mask_path, m, &mut decoded, &mut warnings))
+            .filter(|m| (m.w, m.h) == (sheet.w, sheet.h));
+        loaded.push((sheet, mask, l));
+    }
+    let used = loaded
+        .iter()
+        .map(|(_, _, l)| l.sheet_path.clone())
+        .collect();
+    let out = size.map(|(w, h)| {
+        let layers: Vec<LayerIn<'_>> = loaded
+            .iter()
+            .map(|(sheet, mask, l)| LayerIn {
+                sheet: sheet.rgba.as_slice(),
+                mask: mask.as_ref().map(|m| m.rgba.as_slice()),
+                dyes: l.dyes,
+                pattern: l.pattern,
+            })
+            .collect();
+        (compose(&layers, (w * h * 4) as usize), w, h)
+    });
+    Done {
+        key: job.key,
+        out,
+        used,
+        decoded,
+        warnings,
+        ms: t0.elapsed().as_secs_f64() * 1000.0,
+    }
+}
+
+/// A few worker threads running [`run_job`]. Results come back in completion order.
+pub struct Pool {
+    tx: Option<Sender<Job>>,
+    rx: Receiver<Done>,
+    workers: Vec<std::thread::JoinHandle<()>>,
+}
+
+impl Pool {
+    pub fn new(threads: usize) -> Self {
+        let (tx, jobs) = channel::<Job>();
+        let (done_tx, rx) = channel::<Done>();
+        let jobs = Arc::new(std::sync::Mutex::new(jobs));
+        let workers = (0..threads.max(1))
+            .filter_map(|i| {
+                let jobs = jobs.clone();
+                let done = done_tx.clone();
+                std::thread::Builder::new()
+                    .name(format!("compose-{i}"))
+                    .spawn(move || {
+                        loop {
+                            let job = match jobs.lock() {
+                                Ok(rx) => rx.recv(),
+                                Err(_) => return,
+                            };
+                            let Ok(job) = job else { return };
+                            if done.send(run_job(job)).is_err() {
+                                return;
+                            }
+                        }
+                    })
+                    .ok()
+            })
+            .collect();
+        Self {
+            tx: Some(tx),
+            rx,
+            workers,
+        }
+    }
+
+    /// Queues a job; `false` if the pool has no worker (run it yourself).
+    pub fn submit(&self, job: Job) -> Result<(), Job> {
+        match &self.tx {
+            Some(tx) if !self.workers.is_empty() => tx.send(job).map_err(|e| e.0),
+            _ => Err(job),
+        }
+    }
+
+    /// A finished job, if any.
+    pub fn try_recv(&self) -> Option<Done> {
+        self.rx.try_recv().ok()
+    }
+}
+
+impl Drop for Pool {
+    fn drop(&mut self) {
+        self.tx = None;
+        for w in self.workers.drain(..) {
+            let _ = w.join();
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,5 +501,151 @@ mod tests {
         // 2x1 cells of 1x1 px in a 2x1 sheet
         let sheet = [1, 1, 1, 1, 2, 2, 2, 2];
         assert_eq!(cell(&sheet, 2, 1, 0, 1, 1), vec![2, 2, 2, 2]);
+    }
+
+    fn png_bytes(w: u32, h: u32, ct: png::ColorType, data: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        {
+            let mut e = png::Encoder::new(&mut out, w, h);
+            e.set_color(ct);
+            e.set_depth(png::BitDepth::Eight);
+            let mut wr = e.write_header().unwrap();
+            wr.write_image_data(data).unwrap();
+        }
+        out
+    }
+
+    #[test]
+    fn png_decoding_matches_godots_rgba8_conversion() {
+        let rgba = [1, 2, 3, 4, 5, 6, 7, 8];
+        let p = decode_png(&png_bytes(2, 1, png::ColorType::Rgba, &rgba)).unwrap();
+        assert_eq!((p.w, p.h, p.rgba.as_slice()), (2, 1, &rgba[..]));
+        let p = decode_png(&png_bytes(2, 1, png::ColorType::Rgb, &[9, 8, 7, 6, 5, 4])).unwrap();
+        assert_eq!(p.rgba.as_slice(), &[9, 8, 7, 255, 6, 5, 4, 255]);
+        let p = decode_png(&png_bytes(1, 1, png::ColorType::GrayscaleAlpha, &[50, 60])).unwrap();
+        assert_eq!(p.rgba.as_slice(), &[50, 50, 50, 60]);
+        assert!(decode_png(b"not a png").is_none());
+        let mut gdim = b"GDIM".to_vec();
+        gdim.extend(3u32.to_le_bytes());
+        gdim.extend(b"png");
+        gdim.extend(png_bytes(2, 1, png::ColorType::Rgba, &rgba));
+        let (inner, ext) = strip_gdim(&gdim).unwrap();
+        assert_eq!(ext, "png");
+        assert_eq!(decode_png(inner).unwrap().rgba.as_slice(), &rgba[..]);
+        assert!(strip_gdim(b"PNG...").is_none());
+    }
+
+    /// The real character sheets decode to the size the animation manifest expects.
+    #[test]
+    fn character_sheets_decode() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../godot/assets/characters/body");
+        let f = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(Result::ok)
+            .find(|e| e.path().extension().is_some_and(|x| x == "png"))
+            .unwrap();
+        let p = decode_png(&std::fs::read(f.path()).unwrap()).unwrap();
+        assert_eq!((p.w, p.h), (288, 1056));
+    }
+
+    #[test]
+    fn jobs_compose_like_the_direct_call_on_any_thread() {
+        let len = 8 * 4 * 4;
+        let mk = |seed: u8| -> Vec<u8> {
+            (0..len)
+                .map(|i| (i as u8).wrapping_mul(31).wrapping_add(seed))
+                .collect()
+        };
+        let (a, am, b) = (mk(1), mk(7), mk(3));
+        let dyes = [
+            Rgba8::rgb(200, 10, 10),
+            Rgba8::rgb(10, 200, 10),
+            Rgba8::rgb(10, 10, 200),
+        ];
+        let direct = compose(
+            &[
+                LayerIn {
+                    sheet: &a,
+                    mask: Some(&am),
+                    dyes,
+                    pattern: 2,
+                },
+                LayerIn {
+                    sheet: &b,
+                    mask: None,
+                    dyes,
+                    pattern: 0,
+                },
+            ],
+            len,
+        );
+        let px = |v: &Vec<u8>| {
+            Src::Pixels(Pixels {
+                rgba: Arc::new(v.clone()),
+                w: 8,
+                h: 4,
+            })
+        };
+        let enc = |v: &Vec<u8>| Src::Png(Arc::new(png_bytes(8, 4, png::ColorType::Rgba, v)));
+        let job = |src: &dyn Fn(&Vec<u8>) -> Src, key| Job {
+            key,
+            layers: vec![
+                JobLayer {
+                    sheet_path: "a".into(),
+                    sheet: src(&a),
+                    mask_path: "am".into(),
+                    mask: Some(src(&am)),
+                    dyes,
+                    pattern: 2,
+                },
+                JobLayer {
+                    sheet_path: "b".into(),
+                    sheet: src(&b),
+                    mask_path: "bm".into(),
+                    mask: None,
+                    dyes,
+                    pattern: 0,
+                },
+            ],
+        };
+        let d = run_job(job(&px, 1));
+        let (c, w, h) = d.out.unwrap();
+        assert_eq!((w, h), (8, 4));
+        assert_eq!(
+            (c.rgba, c.glow, c.has_glow),
+            (direct.rgba.clone(), direct.glow.clone(), direct.has_glow)
+        );
+        assert!(d.decoded.is_empty());
+        // Decoded from PNG bytes on a worker thread: the same pixels, and the decoded layers
+        // come back for the cache.
+        let pool = Pool::new(2);
+        assert!(pool.submit(job(&enc, 2)).is_ok());
+        let d = loop {
+            if let Some(d) = pool.try_recv() {
+                break d;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        };
+        assert_eq!(d.key, 2);
+        assert_eq!(d.decoded.len(), 3);
+        assert_eq!(d.used, vec!["a".to_owned(), "b".to_owned()]);
+        assert_eq!(d.out.unwrap().0.rgba, direct.rgba);
+        // A layer of another size is skipped (with a warning), as before.
+        let mut j = job(&px, 3);
+        j.layers[1].sheet = Src::Pixels(Pixels {
+            rgba: Arc::new(vec![0; 16]),
+            w: 2,
+            h: 2,
+        });
+        let d = run_job(j);
+        assert_eq!(d.used.len(), 1);
+        assert_eq!(d.warnings.len(), 1);
+        // Nothing usable: no output.
+        let d = run_job(Job {
+            key: 4,
+            layers: vec![],
+        });
+        assert!(d.out.is_none());
     }
 }

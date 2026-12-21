@@ -284,7 +284,10 @@ impl PerfProbe {
             );
         }
         j.push_str("},\"events_ms\":{");
-        for (i, s) in [Sys::Compose, Sys::ZoneLoad, Sys::Save].iter().enumerate() {
+        for (i, s) in [Sys::Compose, Sys::ComposeBg, Sys::ZoneLoad, Sys::Save]
+            .iter()
+            .enumerate()
+        {
             let _ = write!(
                 j,
                 "{}\"{}\":{}",

@@ -71,7 +71,8 @@ impl RemotePlayer {
         self.player_name = name.to_owned();
         self.appearance = appearance.clone();
         let mut rig = AppearanceRig::new_alloc();
-        rig.bind_mut().set_appearance(appearance);
+        // Composed in the background: many players arriving at once never stall a frame.
+        rig.bind_mut().set_appearance_async(appearance);
         let mut label = Label::new_alloc();
         label.set_text(name);
         label.add_theme_font_size_override("font_size", 8);
@@ -189,7 +190,7 @@ impl RemotePlayer {
     pub fn set_appearance(&mut self, appearance: &Appearance) {
         self.appearance = appearance.clone();
         if let Some(rig) = &mut self.rig {
-            rig.bind_mut().set_appearance(appearance);
+            rig.bind_mut().set_appearance_async(appearance);
             inherit_material(&rig.clone().upcast());
         }
         self.apply_style();

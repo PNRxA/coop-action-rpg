@@ -14,7 +14,7 @@
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use coop_protocol::{AnimState, Appearance, Slot};
 use godot::classes::image::Format;
@@ -24,7 +24,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{color, rect_points};
-use crate::logic::compose::{LayerIn, compose};
+use crate::logic::compose::{Done, Job, JobLayer, Pixels, Pool, Src, run_job, strip_gdim};
 use crate::logic::paperdoll::{
     AnimSheet, LayerSpec, RenderLayer, placeholder_rects, render_layers, stance_row,
 };
@@ -58,13 +58,13 @@ fn layer_texture(path: &str) -> Option<Gd<ImageTexture>> {
     if let Some(t) = LAYER_TEX.with(|m| m.borrow().get(path).cloned()) {
         return Some(t);
     }
-    let (bytes, w, h) = image_bytes(path)?;
+    let px = godot_image(path)?;
     let img = Image::create_from_data(
-        w as i32,
-        h as i32,
+        px.w as i32,
+        px.h as i32,
         false,
         Format::RGBA8,
-        &PackedByteArray::from(bytes.as_slice()),
+        &PackedByteArray::from(px.rgba.as_slice()),
     )?;
     let tex = ImageTexture::create_from_image(&img)?;
     LAYER_TEX.with(|m| m.borrow_mut().insert(path.to_owned(), tex.clone()));
@@ -80,19 +80,34 @@ pub struct ComposedLook {
     pub art_layers: usize,
 }
 
-/// Decoded RGBA8 bytes, width, height and the tick it was last used.
-type CachedImage = (Rc<Vec<u8>>, u32, u32, u64);
+/// Decoded RGBA8 pixels and the tick they were last used.
+type CachedImage = (Pixels, u64);
 
 thread_local! {
     static SHEET: RefCell<Option<AnimSheet>> = const { RefCell::new(None) };
     static EXISTS: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
     static LOGGED: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
-    /// path -> (RGBA8 bytes, width, height), with a use counter for eviction.
+    /// path -> decoded pixels, with a use counter for eviction.
     static IMAGES: RefCell<HashMap<String, CachedImage>> = RefCell::new(HashMap::new());
     static COMPOSED: RefCell<HashMap<u64, (ComposedLook, u64)>> = RefCell::new(HashMap::new());
     static TICK: RefCell<u64> = const { RefCell::new(0) };
     static STATS: RefCell<(u64, u64)> = const { RefCell::new((0, 0)) };
+    /// Imported file of each sheet (from its `.import` remap; `None` = read it through Godot).
+    static IMPORTED: RefCell<HashMap<String, Option<String>>> = RefCell::new(HashMap::new());
+    /// Background composition: the worker pool, looks being composed, looks without art.
+    static POOL: RefCell<Option<Pool>> = const { RefCell::new(None) };
+    static PENDING: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
+    /// Requested looks whose layer files are still to be read (a few per frame, by `pump`).
+    static QUEUE: RefCell<std::collections::VecDeque<(u64, Vec<LayerSpec>)>> =
+        const { RefCell::new(std::collections::VecDeque::new()) };
+    static NO_ART: RefCell<HashSet<u64>> = RefCell::new(HashSet::new());
 }
+
+/// Worker threads composing looks in the background.
+const WORKERS: usize = 2;
+/// Main-thread time per frame for reading queued looks' layer files and for turning finished
+/// looks into textures (at least one of each per frame always goes ahead).
+const UPLOAD_BUDGET_MS: f64 = 3.0;
 
 fn tick() -> u64 {
     TICK.with(|t| {
@@ -106,11 +121,15 @@ pub fn compose_stats() -> (u64, u64) {
     STATS.with(|s| *s.borrow())
 }
 
-/// Frees cached images and textures (on exit).
+/// Frees cached images and textures and stops the workers (on exit).
 pub fn release() {
     IMAGES.with(|m| m.borrow_mut().clear());
     COMPOSED.with(|m| m.borrow_mut().clear());
     LAYER_TEX.with(|m| m.borrow_mut().clear());
+    PENDING.with(|m| m.borrow_mut().clear());
+    QUEUE.with(|m| m.borrow_mut().clear());
+    // Joins the workers (they finish the job in hand).
+    POOL.with(|p| p.borrow_mut().take());
 }
 
 /// Animation manifest, loaded once from `anim.json` if present (spec defaults otherwise).
@@ -147,20 +166,46 @@ pub fn resource_exists(path: &str) -> bool {
     })
 }
 
-/// RGBA8 bytes of an image resource (cached), or `None` if it does not exist.
-fn image_bytes(path: &str) -> Option<(Rc<Vec<u8>>, u32, u32)> {
+fn cached_image(path: &str) -> Option<Pixels> {
+    let now = tick();
+    IMAGES.with(|m| {
+        m.borrow_mut().get_mut(path).map(|e| {
+            e.1 = now;
+            e.0.clone()
+        })
+    })
+}
+
+fn cache_image(path: &str, px: Pixels) {
+    let now = tick();
+    IMAGES.with(|m| {
+        let mut m = m.borrow_mut();
+        if !m.contains_key(path)
+            && m.len() >= SHEET_CACHE
+            && let Some(old) = m.iter().min_by_key(|(_, v)| v.1).map(|(k, _)| k.clone())
+        {
+            m.remove(&old);
+        }
+        m.insert(path.to_owned(), (px, now));
+    });
+}
+
+/// RGBA8 pixels of an image resource decoded by Godot (cached), or `None` if it does not
+/// exist. The fallback when an imported file can't be read directly, and the reference the
+/// composition check compares with.
+fn godot_image(path: &str) -> Option<Pixels> {
     if !resource_exists(path) {
         return None;
     }
-    let now = tick();
-    if let Some(hit) = IMAGES.with(|m| {
-        m.borrow_mut().get_mut(path).map(|e| {
-            e.3 = now;
-            (e.0.clone(), e.1, e.2)
-        })
-    }) {
+    if let Some(hit) = cached_image(path) {
         return Some(hit);
     }
+    let px = godot_decode(path)?;
+    cache_image(path, px.clone());
+    Some(px)
+}
+
+fn godot_decode(path: &str) -> Option<Pixels> {
     let mut img = match godot::tools::try_load::<Image>(path) {
         Ok(i) => i,
         Err(e) => {
@@ -171,18 +216,49 @@ fn image_bytes(path: &str) -> Option<(Rc<Vec<u8>>, u32, u32)> {
     if img.get_format() != Format::RGBA8 {
         img.convert(Format::RGBA8);
     }
-    let (w, h) = (img.get_width() as u32, img.get_height() as u32);
-    let bytes = Rc::new(img.get_data().to_vec());
-    IMAGES.with(|m| {
-        let mut m = m.borrow_mut();
-        if m.len() >= SHEET_CACHE
-            && let Some(old) = m.iter().min_by_key(|(_, v)| v.3).map(|(k, _)| k.clone())
-        {
-            m.remove(&old);
+    Some(Pixels {
+        w: img.get_width() as u32,
+        h: img.get_height() as u32,
+        rgba: Arc::new(img.get_data().to_vec()),
+    })
+}
+
+/// The imported `.image` file behind `path` (Godot's `GDIM` wrapper around the PNG), from
+/// the `.import` remap next to it.
+fn imported_file(path: &str) -> Option<String> {
+    IMPORTED.with(|m| {
+        m.borrow_mut()
+            .entry(path.to_owned())
+            .or_insert_with(|| {
+                let remap = format!("{path}.import");
+                if !FileAccess::file_exists(&remap) {
+                    return None;
+                }
+                let text = FileAccess::get_file_as_string(&remap).to_string();
+                let line = text.lines().find(|l| l.starts_with("path="))?;
+                let p = line.trim_start_matches("path=").trim_matches('"');
+                (p.ends_with(".image") && FileAccess::file_exists(p)).then(|| p.to_owned())
+            })
+            .clone()
+    })
+}
+
+/// A layer image for a job: cached pixels, else the PNG inside its imported file (decoded by
+/// the job), else decoded by Godot now. `None` if it doesn't exist.
+fn job_src(path: &str) -> Option<Src> {
+    if !resource_exists(path) {
+        return None;
+    }
+    if let Some(px) = cached_image(path) {
+        return Some(Src::Pixels(px));
+    }
+    if let Some(file) = imported_file(path) {
+        let bytes = FileAccess::get_file_as_bytes(&file).to_vec();
+        if let Some((png, "png")) = strip_gdim(&bytes) {
+            return Some(Src::Png(Arc::new(png.to_vec())));
         }
-        m.insert(path.to_owned(), (bytes.clone(), w, h, now));
-    });
-    Some((bytes, w, h))
+    }
+    godot_image(path).map(Src::Pixels)
 }
 
 fn look_key(specs: &[LayerSpec]) -> u64 {
@@ -191,48 +267,54 @@ fn look_key(specs: &[LayerSpec]) -> u64 {
     h.finish()
 }
 
-/// The composed textures of `specs` (cached by look; `None` if no layer has art).
-pub fn composed(specs: &[LayerSpec]) -> Option<ComposedLook> {
-    let key = look_key(specs);
+fn job_of(key: u64, specs: &[LayerSpec]) -> Job {
+    let layers = specs
+        .iter()
+        .filter_map(|spec| {
+            let sheet_path = spec.layer.sheet_path(spec.variant);
+            let sheet = job_src(&sheet_path)?;
+            let mask_path = spec.layer.mask_path(spec.variant);
+            let mask = job_src(&mask_path);
+            Some(JobLayer {
+                sheet_path,
+                sheet,
+                mask_path,
+                mask,
+                dyes: spec.dyes,
+                pattern: spec.pattern,
+            })
+        })
+        .collect();
+    Job { key, layers }
+}
+
+fn cached_look(key: u64) -> Option<ComposedLook> {
     let now = tick();
-    if let Some(hit) = COMPOSED.with(|m| {
+    COMPOSED.with(|m| {
         m.borrow_mut().get_mut(&key).map(|e| {
             e.1 = now;
             e.0.clone()
         })
-    }) {
-        STATS.with(|s| s.borrow_mut().1 += 1);
-        return Some(hit);
-    }
+    })
+}
+
+/// Turns a finished job into textures and caches it. Returns the look (`None`: no art).
+fn finish(done: Done) -> Option<ComposedLook> {
     let t0 = std::time::Instant::now();
-    let mut loaded = Vec::new();
-    let mut size = None;
-    for spec in specs {
-        let path = spec.layer.sheet_path(spec.variant);
-        let Some((sheet, w, h)) = image_bytes(&path) else {
-            continue;
-        };
-        if *size.get_or_insert((w, h)) != (w, h) {
-            godot_warn!("{path}: size {w}x{h} differs from the other layers; skipped");
-            continue;
-        }
-        log_sheet_once(&path);
-        let mask = image_bytes(&spec.layer.mask_path(spec.variant))
-            .filter(|(_, mw, mh)| (*mw, *mh) == (w, h))
-            .map(|(m, _, _)| m);
-        loaded.push((sheet, mask, spec));
+    PENDING.with(|p| p.borrow_mut().remove(&done.key));
+    for w in &done.warnings {
+        godot_warn!("{w}");
     }
-    let (w, h) = size?;
-    let layers: Vec<LayerIn<'_>> = loaded
-        .iter()
-        .map(|(sheet, mask, spec)| LayerIn {
-            sheet: sheet.as_slice(),
-            mask: mask.as_ref().map(|m| m.as_slice()),
-            dyes: spec.dyes,
-            pattern: spec.pattern,
-        })
-        .collect();
-    let out = compose(&layers, (w * h * 4) as usize);
+    for (path, px) in done.decoded {
+        cache_image(&path, px);
+    }
+    for path in &done.used {
+        log_sheet_once(path);
+    }
+    let Some((out, w, h)) = done.out else {
+        NO_ART.with(|n| n.borrow_mut().insert(done.key));
+        return None;
+    };
     let tex = |bytes: &[u8]| {
         let img = Image::create_from_data(
             w as i32,
@@ -243,17 +325,21 @@ pub fn composed(specs: &[LayerSpec]) -> Option<ComposedLook> {
         )?;
         ImageTexture::create_from_image(&img)
     };
-    let sheet = tex(&out.rgba)?;
+    let Some(sheet) = tex(&out.rgba) else {
+        NO_ART.with(|n| n.borrow_mut().insert(done.key));
+        return None;
+    };
     let glow = if out.has_glow { tex(&out.glow) } else { None };
     let look = ComposedLook {
         sheet,
         glow,
-        art_layers: loaded.len(),
+        art_layers: done.used.len(),
     };
     STATS.with(|s| s.borrow_mut().0 += 1);
-    let ms = t0.elapsed().as_secs_f64() * 1000.0;
-    crate::logic::perf::event(crate::logic::perf::Sys::Compose, ms);
-    crate::logic::perf::add(crate::logic::perf::Sys::Compose, (ms * 1e6) as u64);
+    let upload_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    crate::logic::perf::event(crate::logic::perf::Sys::ComposeBg, done.ms);
+    crate::logic::perf::event(crate::logic::perf::Sys::Compose, upload_ms);
+    let now = tick();
     COMPOSED.with(|m| {
         let mut m = m.borrow_mut();
         if m.len() >= LOOK_CACHE
@@ -261,9 +347,169 @@ pub fn composed(specs: &[LayerSpec]) -> Option<ComposedLook> {
         {
             m.remove(&old);
         }
-        m.insert(key, (look.clone(), now));
+        m.insert(done.key, (look.clone(), now));
     });
     Some(look)
+}
+
+/// The composed textures of `specs` (cached by look; `None` if no layer has art), composed
+/// now on this thread if needed.
+pub fn composed(specs: &[LayerSpec]) -> Option<ComposedLook> {
+    let key = look_key(specs);
+    if let Some(hit) = cached_look(key) {
+        STATS.with(|s| s.borrow_mut().1 += 1);
+        return Some(hit);
+    }
+    let t0 = std::time::Instant::now();
+    let job = job_of(key, specs);
+    let done = run_job(job);
+    let look = finish(done);
+    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    crate::logic::perf::event(crate::logic::perf::Sys::Compose, ms);
+    look
+}
+
+/// Asks for the composed textures of `specs` without blocking: the cached look, or `None`
+/// while it is composed on a worker thread ([`pump`] finishes it; [`look_ready`] tells).
+fn request(key: u64, specs: &[LayerSpec]) -> Option<ComposedLook> {
+    if let Some(hit) = cached_look(key) {
+        STATS.with(|s| s.borrow_mut().1 += 1);
+        return Some(hit);
+    }
+    if PENDING.with(|p| p.borrow_mut().insert(key)) {
+        QUEUE.with(|q| q.borrow_mut().push_back((key, specs.to_vec())));
+    }
+    None
+}
+
+/// Reads the layer files of the next queued look and hands it to the workers.
+fn submit_next() -> bool {
+    let Some((key, specs)) = QUEUE.with(|q| q.borrow_mut().pop_front()) else {
+        return false;
+    };
+    let t0 = std::time::Instant::now();
+    let job = job_of(key, &specs);
+    let rejected = POOL.with(|p| {
+        p.borrow_mut()
+            .get_or_insert_with(|| Pool::new(WORKERS))
+            .submit(job)
+            .err()
+    });
+    crate::logic::perf::event(
+        crate::logic::perf::Sys::Compose,
+        t0.elapsed().as_secs_f64() * 1000.0,
+    );
+    if let Some(job) = rejected {
+        // No worker threads: compose here.
+        finish(run_job(job));
+    }
+    true
+}
+
+/// What became of a requested look.
+enum Ready {
+    Look(ComposedLook),
+    NoArt,
+    Waiting,
+}
+
+fn look_ready(key: u64) -> Ready {
+    if let Some(l) = cached_look(key) {
+        return Ready::Look(l);
+    }
+    if NO_ART.with(|n| n.borrow().contains(&key)) {
+        return Ready::NoArt;
+    }
+    Ready::Waiting
+}
+
+/// Once per frame: turns looks the workers finished into textures (within a small time
+/// budget; rigs waiting for them pick them up in their next `advance`).
+pub fn pump() {
+    let _span = crate::logic::perf::span(crate::logic::perf::Sys::Compose);
+    let t0 = std::time::Instant::now();
+    let over = || t0.elapsed().as_secs_f64() * 1000.0 >= UPLOAD_BUDGET_MS;
+    loop {
+        let done = POOL.with(|p| p.borrow().as_ref().and_then(Pool::try_recv));
+        let Some(done) = done else {
+            break;
+        };
+        finish(done);
+        if over() {
+            break;
+        }
+    }
+    // Hand queued looks to the workers (reading their layer files), within the budget.
+    let t1 = std::time::Instant::now();
+    while submit_next() {
+        if t1.elapsed().as_secs_f64() * 1000.0 >= UPLOAD_BUDGET_MS {
+            break;
+        }
+    }
+}
+
+/// Composition check (`--cosmetics-test=compose-check`): composes `specs` with the layers
+/// decoded by Godot (the old path) and by the job pipeline; returns whether both agree byte
+/// for byte (sheet and glow).
+pub fn compose_check(specs: &[LayerSpec]) -> bool {
+    let via_godot = Job {
+        key: 0,
+        layers: specs
+            .iter()
+            .filter_map(|spec| {
+                let sheet_path = spec.layer.sheet_path(spec.variant);
+                if !resource_exists(&sheet_path) {
+                    return None;
+                }
+                let mask_path = spec.layer.mask_path(spec.variant);
+                let mask = resource_exists(&mask_path)
+                    .then(|| godot_decode(&mask_path))
+                    .flatten()
+                    .map(Src::Pixels);
+                Some(JobLayer {
+                    sheet: Src::Pixels(godot_decode(&sheet_path)?),
+                    sheet_path,
+                    mask_path,
+                    mask,
+                    dyes: spec.dyes,
+                    pattern: spec.pattern,
+                })
+            })
+            .collect(),
+    };
+    // The pipeline as the game runs it, from file bytes (not from the cache).
+    let via_files = Job {
+        key: 0,
+        layers: specs
+            .iter()
+            .filter_map(|spec| {
+                let sheet_path = spec.layer.sheet_path(spec.variant);
+                let read = |p: &str| -> Option<Src> {
+                    let file = imported_file(p)?;
+                    let bytes = FileAccess::get_file_as_bytes(&file).to_vec();
+                    let (png, _) = strip_gdim(&bytes)?;
+                    Some(Src::Png(Arc::new(png.to_vec())))
+                };
+                let mask_path = spec.layer.mask_path(spec.variant);
+                Some(JobLayer {
+                    sheet: read(&sheet_path)?,
+                    mask: read(&mask_path),
+                    sheet_path,
+                    mask_path,
+                    dyes: spec.dyes,
+                    pattern: spec.pattern,
+                })
+            })
+            .collect(),
+    };
+    let (a, b) = (run_job(via_godot), run_job(via_files));
+    match (a.out, b.out) {
+        (Some((a, aw, ah)), Some((b, bw, bh))) => {
+            (aw, ah) == (bw, bh) && a.rgba == b.rgba && a.glow == b.glow && a.has_glow == b.has_glow
+        }
+        (None, None) => true,
+        _ => false,
+    }
 }
 
 /// How many variants the wardrobe offers for `slot` (the cosmetics catalogue).
@@ -292,6 +538,8 @@ pub struct AppearanceRig {
     forced_row: Option<String>,
     #[init(val = 1)]
     facing: i8,
+    /// A look being composed in the background (`set_appearance_async`): its key and layers.
+    pending: Option<(u64, Vec<LayerSpec>)>,
 }
 
 #[godot_api]
@@ -310,14 +558,93 @@ impl AppearanceRig {
 }
 
 impl AppearanceRig {
-    /// Rebuilds the drawing for `appearance` (cheap when the look is cached).
+    /// Rebuilds the drawing for `appearance` (cheap when the look is cached; otherwise the
+    /// look is composed now, on this thread).
     pub fn set_appearance(&mut self, appearance: &Appearance) {
         self.sheet = anim_sheet();
         self.stance = appearance.style.stance;
         let specs = render_layers(appearance);
-        if specs == self.specs && (self.sprite.is_some() || !self.placeholders.is_empty()) {
+        if self.pending.is_none()
+            && specs == self.specs
+            && (self.sprite.is_some() || !self.placeholders.is_empty())
+        {
             return;
         }
+        self.pending = None;
+        let look = if layered() { None } else { composed(&specs) };
+        self.apply_look(specs, look);
+    }
+
+    /// Like [`Self::set_appearance`], but never composes on this thread: an uncached look is
+    /// composed by the worker threads and shown once it is ready (the previous look, if any,
+    /// stays until then). For other players' characters, so a crowd arriving at once never
+    /// stalls a frame.
+    pub fn set_appearance_async(&mut self, appearance: &Appearance) {
+        if layered() {
+            self.set_appearance(appearance);
+            return;
+        }
+        let Some(specs) = self.begin_look(appearance) else {
+            return;
+        };
+        let key = look_key(&specs);
+        match request(key, &specs) {
+            Some(look) => {
+                self.pending = None;
+                self.apply_look(specs, Some(look));
+            }
+            None => self.pending = Some((key, specs)),
+        }
+    }
+
+    /// Whether a look is still being composed for this rig.
+    pub fn look_pending(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    /// The layers of `appearance`, or `None` if they are what is shown (or on the way).
+    fn begin_look(&mut self, appearance: &Appearance) -> Option<Vec<LayerSpec>> {
+        self.sheet = anim_sheet();
+        self.stance = appearance.style.stance;
+        let specs = render_layers(appearance);
+        if let Some((_, want)) = &self.pending {
+            if *want == specs {
+                return None;
+            }
+        } else if specs == self.specs && (self.sprite.is_some() || !self.placeholders.is_empty()) {
+            return None;
+        }
+        Some(specs)
+    }
+
+    /// A pending look that is ready now.
+    fn poll_pending(&mut self) {
+        let Some((key, _)) = &self.pending else {
+            return;
+        };
+        let look = match look_ready(*key) {
+            Ready::Waiting => {
+                // Evicted before we saw it, or never queued: ask again.
+                if !PENDING.with(|p| p.borrow().contains(key)) {
+                    let (key, specs) = self.pending.take().unwrap_or_default();
+                    match request(key, &specs) {
+                        Some(look) => self.apply_look(specs, Some(look)),
+                        None => self.pending = Some((key, specs)),
+                    }
+                }
+                return;
+            }
+            Ready::Look(l) => Some(l),
+            Ready::NoArt => None,
+        };
+        if let Some((_, specs)) = self.pending.take() {
+            self.apply_look(specs, look);
+        }
+    }
+
+    /// Shows `specs`: the composed `look`, one sprite per layer (`--layered-rig`), or
+    /// placeholders when no layer has art.
+    fn apply_look(&mut self, specs: Vec<LayerSpec>, look: Option<ComposedLook>) {
         self.specs = specs;
         for (_, mut n) in self.placeholders.drain(..) {
             n.queue_free();
@@ -348,7 +675,7 @@ impl AppearanceRig {
             self.apply_frame();
             return;
         }
-        match composed(&self.specs) {
+        match look {
             Some(look) => {
                 self.art_layers = look.art_layers;
                 let anchor = Vector2::new(-self.sheet.anchor[0], -self.sheet.anchor[1]);
@@ -403,6 +730,13 @@ impl AppearanceRig {
                 }
             }
         }
+        // A look that arrives later (background composition) must take the hit-flash
+        // material like the owner's `inherit_material` gave the old one (the glow overlay is
+        // switched back to its own material in `advance`).
+        if self.base().get_material().is_some() {
+            let node: Gd<godot::classes::Node> = self.base().clone().upcast();
+            super::fx::inherit_material(&node);
+        }
         self.apply_frame();
     }
 
@@ -433,6 +767,9 @@ impl AppearanceRig {
 
     pub fn advance(&mut self, dt: f32) {
         self.anim_t += dt;
+        if self.pending.is_some() {
+            self.poll_pending();
+        }
         // `inherit_material` (hit flash) is applied to every child by the owner; the glow
         // overlay must stay unshaded.
         if let Some(g) = &mut self.glow

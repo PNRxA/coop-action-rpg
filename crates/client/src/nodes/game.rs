@@ -296,6 +296,8 @@ impl INode for Game {
         } else {
             "first menu frame"
         });
+        // Looks composed in the background become textures (a small budget per frame).
+        super::appearance_rig::pump();
         self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
         self.frontend_test_tick(delta as f32);
@@ -348,6 +350,8 @@ impl INode for Game {
 
     fn exit_tree(&mut self) {
         self.save_character();
+        // Every background save is on disk before the game goes.
+        crate::logic::savefile::flush();
         super::theme::release();
         super::zone_view::release();
         super::sheet_sprite::release();
@@ -827,9 +831,21 @@ impl Game {
         if self.save_path.as_os_str().is_empty() {
             return;
         }
+        let _span = perf::span(Sys::Save);
         if let Err(e) = self.character.save_to(&self.save_path) {
             godot_warn!("failed to save character: {e}");
         }
+    }
+
+    /// Saves the character on the background writer (frequent saves: kills, pickups,
+    /// level-ups, harvests). Same file, same order; a later [`Self::save_character`] (trades,
+    /// menus, quitting) waits for it.
+    fn save_character_soon(&self) {
+        if self.save_path.as_os_str().is_empty() {
+            return;
+        }
+        let _span = perf::span(Sys::Save);
+        self.character.save_to_soon(&self.save_path);
     }
 }
 
@@ -1219,7 +1235,7 @@ impl Game {
             self.on_kill_loot(s, pos, kind, enemy_level, elite);
         }
         self.sync_character(s);
-        self.save_character();
+        self.save_character_soon();
     }
 
     /// Pushes character stats/appearance to the avatar and (if changed) to other players.

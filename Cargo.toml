@@ -27,6 +27,8 @@ clap = { version = "4", features = ["derive", "env"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 godot = { version = "0.5.6", features = ["api-4-7"] }
+# Decodes character sheets on worker threads (look composition off the main thread).
+png = "0.17"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

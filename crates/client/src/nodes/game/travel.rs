@@ -2154,7 +2154,9 @@ fn route_input(s: &mut Session, dt: f32) -> MoveInput {
             body.is_on_floor(),
         )
     };
-    let zone = s.zone.world.zone(&s.zone.zone_id).cloned();
+    // (The world is shared: no per-frame copy of the zone.)
+    let world = s.zone.world.clone();
+    let zone = world.zone(&s.zone.zone_id);
     let Some(r) = &mut s.zone.route else {
         return MoveInput::default();
     };

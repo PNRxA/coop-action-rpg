@@ -35,8 +35,8 @@ WANT=()
 SCENES="
 title|headless budget|600|120|
 hub-idle|headless budget|1200|180|--solo --zone=hub --bot --route=
-hub-crowd8|headless budget|1200|240|--solo --zone=hub --bot --route= --cosmetics-test=crowd=8,pets
-hub-crowd30|headless budget|1200|240|--solo --zone=hub --bot --route= --cosmetics-test=crowd=30,pets
+hub-crowd8|headless budget|1200|30|--solo --zone=hub --bot --route= --cosmetics-test=crowd=8,pets
+hub-crowd30|headless budget|1200|30|--solo --zone=hub --bot --route= --cosmetics-test=crowd=30,pets
 combat-solo|headless budget|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable
 combat-elite|headless|2400|300|--solo --bot --fight --zone=crucible_hall --respawn=6 --hit-mul=3 --invulnerable --all-elite
 boss1|headless budget|2400|420|--solo --bot --fight --zone=shardcrown_arena --hit-mul=25 --invulnerable
@@ -46,7 +46,7 @@ event|headless budget|2400|600|--solo --bot --fight --zone=mossgate_walk --hit-m
 sounding|headless budget|3000|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 zone-hop|headless budget|6000|60|--solo --bot --route= --invulnerable --exit-tour
 w-hub-idle|windowed|900|180|--solo --zone=hub --bot --route=
-w-hub-crowd30|windowed|900|240|--solo --zone=hub --bot --route= --cosmetics-test=crowd=30,pets
+w-hub-crowd30|windowed|900|30|--solo --zone=hub --bot --route= --cosmetics-test=crowd=30,pets
 w-combat-solo|windowed|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable
 w-boss1|windowed|900|420|--solo --bot --fight --zone=shardcrown_arena --hit-mul=25 --invulnerable
 w-sounding|windowed|900|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
@@ -91,7 +91,8 @@ if [ "$BUILD" = 1 ]; then
     cargo build -p coop-client -p coop-server --example crowd || exit 1
   fi
 fi
-LIB="$ROOT/target/$LIBDIR/libcoop_client.so"
+# PERF_LIB=<path>: measure another build of the library (e.g. a saved baseline).
+LIB="${PERF_LIB:-$ROOT/target/$LIBDIR/libcoop_client.so}"
 [ -f "$LIB" ] || { echo "missing $LIB"; exit 1; }
 SERVER_BIN="$ROOT/target/release/coop-server"
 [ -x "$SERVER_BIN" ] || SERVER_BIN="$ROOT/target/debug/coop-server"
@@ -99,7 +100,7 @@ CROWD_BIN="$ROOT/target/release/examples/crowd"
 [ -x "$CROWD_BIN" ] || CROWD_BIN="$ROOT/target/debug/examples/crowd"
 
 # The release mirror of the project (see the header).
-PROJ="$ROOT/target/perf-project-$LIBDIR"
+PROJ="$ROOT/target/perf-project-$([ -n "${PERF_LIB:-}" ] && echo custom || echo "$LIBDIR")"
 mkdir -p "$PROJ"
 "$GODOT" --headless --path godot --import >/dev/null 2>&1 || true
 for e in godot/* godot/.[!.]*; do
@@ -108,7 +109,7 @@ for e in godot/* godot/.[!.]*; do
   [ -e "$PROJ/$n" ] || ln -s "$ROOT/$e" "$PROJ/$n"
 done
 rm -rf "$PROJ/.godot" && cp -r godot/.godot "$PROJ/.godot"
-sed -e "s|res://../target/debug/|$ROOT/target/$LIBDIR/|g" -e "s|res://../target/release/|$ROOT/target/$LIBDIR/|g" \
+sed -E "s#\"res://\.\./target/(debug|release)/libcoop_client\.so\"#\"$LIB\"#" \
   godot/coop_client.gdextension >"$PROJ/coop_client.gdextension"
 
 if [ -n "$OUT" ]; then mkdir -p "$OUT"; OUT="$(cd "$OUT" && pwd)"; else OUT="$(mktemp -d "${TMPDIR:-/tmp}/perf.XXXXXX")"; fi
@@ -124,7 +125,7 @@ run_godot() { # mode dir log args...
   mkdir -p "$xdg/data" "$xdg/config" "$xdg/cache"
   if [ "$mode" = windowed ]; then
     XDG_DATA_HOME="$xdg/data" XDG_CONFIG_HOME="$xdg/config" XDG_CACHE_HOME="$xdg/cache" \
-      timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 \
+      timeout 900 xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --audio-driver Dummy \
       --resolution 1280x720 --path "$PROJ" "$@" >"$log" 2>&1
   else
     XDG_DATA_HOME="$xdg/data" XDG_CONFIG_HOME="$xdg/config" XDG_CACHE_HOME="$xdg/cache" \

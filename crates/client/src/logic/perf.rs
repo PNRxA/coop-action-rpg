@@ -40,8 +40,11 @@ pub enum Sys {
     Send,
     /// The light pool assignment (part of `Zone`).
     Lighting,
-    /// Composing a new look (character sheet) on a cache miss.
+    /// Main-thread work for looks (character sheets): gathering layers, uploading textures,
+    /// or a whole composition when one is needed at once.
     Compose,
+    /// Decoding and composing a look on a worker thread (events only).
+    ComposeBg,
     /// Writing a save file (on whichever thread does it).
     Save,
     /// Building a zone (tiles, props, enemies) on entry.
@@ -50,7 +53,7 @@ pub enum Sys {
     Tick,
 }
 
-pub const SYS_COUNT: usize = 18;
+pub const SYS_COUNT: usize = 19;
 
 impl Sys {
     pub const ALL: [Sys; SYS_COUNT] = [
@@ -69,6 +72,7 @@ impl Sys {
         Sys::Send,
         Sys::Lighting,
         Sys::Compose,
+        Sys::ComposeBg,
         Sys::Save,
         Sys::ZoneLoad,
         Sys::Tick,
@@ -91,6 +95,7 @@ impl Sys {
             Sys::Send => "send",
             Sys::Lighting => "lighting",
             Sys::Compose => "compose",
+            Sys::ComposeBg => "compose_bg",
             Sys::Save => "save",
             Sys::ZoneLoad => "zone_load",
             Sys::Tick => "tick",

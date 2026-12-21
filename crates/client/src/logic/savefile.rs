@@ -2,6 +2,14 @@
 //! to a temporary file, flushed to disk, then renamed over the old one, which is first kept as
 //! `<file>.bak`. Loading falls back to the backup when the main file is missing its contents or
 //! is unreadable (e.g. a crash or a full disk during an older, non-atomic write).
+//!
+//! Frequent saves (a kill, a pickup) can go through [`write_atomic_soon`]: the same write, on a
+//! background thread, so the game never waits for the disk. Writes keep their order: one
+//! queue, one writer; a queued write is only replaced by a newer write of the same file queued
+//! right behind it (so what is on disk is always a state the synchronous sequence would have
+//! passed through). [`write_atomic`] and every read first wait for the queue ([`flush`]), so a
+//! synchronous save (a trade step, quitting) is on disk, after everything before it, when it
+//! returns.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -20,7 +28,13 @@ fn tmp_path(path: &Path) -> PathBuf {
 }
 
 /// Writes `contents` to `path` atomically, keeping the previous version as `<path>.bak`.
+/// Waits for queued background writes first (they come before this one).
 pub fn write_atomic(path: &Path, contents: &str) -> std::io::Result<()> {
+    flush();
+    write_now(path, contents)
+}
+
+fn write_now(path: &Path, contents: &str) -> std::io::Result<()> {
     let t0 = std::time::Instant::now();
     let r = write_atomic_inner(path, contents);
     super::perf::event(super::perf::Sys::Save, t0.elapsed().as_secs_f64() * 1000.0);
@@ -70,6 +84,7 @@ pub fn read_with_backup<T, E>(
 where
     E: From<std::io::Error>,
 {
+    flush();
     let main = std::fs::read_to_string(path)
         .map_err(E::from)
         .and_then(|s| parse(&s));
@@ -83,6 +98,92 @@ where
             },
             Err(_) => Err(e),
         },
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Background writes
+// ---------------------------------------------------------------------------------------------
+
+#[derive(Default)]
+struct Queue {
+    items: std::collections::VecDeque<(PathBuf, String)>,
+    /// A write is in progress on the writer thread.
+    busy: bool,
+    started: bool,
+}
+
+static QUEUE: std::sync::Mutex<Queue> = std::sync::Mutex::new(Queue {
+    items: std::collections::VecDeque::new(),
+    busy: false,
+    started: false,
+});
+static WAKE: std::sync::Condvar = std::sync::Condvar::new();
+
+/// Queues an atomic write of `path` for the background writer and returns at once. A write
+/// that fails is reported on stderr (`[save] ...`); the next save of the file retries.
+pub fn write_atomic_soon(path: &Path, contents: String) {
+    let Ok(mut q) = QUEUE.lock() else {
+        let _ = write_now(path, &contents);
+        return;
+    };
+    if !q.started {
+        let spawned = std::thread::Builder::new()
+            .name("save-writer".into())
+            .spawn(writer)
+            .is_ok();
+        if !spawned {
+            drop(q);
+            let _ = write_now(path, &contents);
+            return;
+        }
+        q.started = true;
+    }
+    // Only the newest version of a file queued right behind itself survives.
+    match q.items.back_mut() {
+        Some((p, c)) if p == path => *c = contents,
+        _ => q.items.push_back((path.to_owned(), contents)),
+    }
+    WAKE.notify_all();
+}
+
+/// Waits until every queued background write is on disk.
+pub fn flush() {
+    let Ok(mut q) = QUEUE.lock() else {
+        return;
+    };
+    while q.busy || !q.items.is_empty() {
+        q = match WAKE.wait(q) {
+            Ok(q) => q,
+            Err(_) => return,
+        };
+    }
+}
+
+fn writer() {
+    loop {
+        let (path, contents) = {
+            let Ok(mut q) = QUEUE.lock() else {
+                return;
+            };
+            loop {
+                if let Some(item) = q.items.pop_front() {
+                    q.busy = true;
+                    break item;
+                }
+                q = match WAKE.wait(q) {
+                    Ok(q) => q,
+                    Err(_) => return,
+                };
+            }
+        };
+        if let Err(e) = write_now(&path, &contents) {
+            eprintln!("[save] failed to save {}: {e}", path.display());
+        }
+        if let Ok(mut q) = QUEUE.lock() {
+            q.busy = false;
+        }
+        WAKE.notify_all();
     }
 }
 
@@ -129,6 +230,25 @@ mod tests {
         std::fs::write(&p, "x").unwrap();
         write_atomic(&backup_path(&p), "5").unwrap();
         assert!(read_with_backup(&p, parse, |_| true).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn background_writes_land_in_order_and_sync_writes_wait_for_them() {
+        let d = dir("c");
+        let (a, b) = (d.join("a.json"), d.join("b.json"));
+        for i in 0..50 {
+            write_atomic_soon(&a, format!("{i}"));
+        }
+        write_atomic_soon(&b, "b1".into());
+        write_atomic_soon(&a, "last".into());
+        // A synchronous write (and any read) comes after everything queued before it.
+        write_atomic(&b, "b2").unwrap();
+        assert_eq!(std::fs::read_to_string(&a).unwrap(), "last");
+        assert_eq!(std::fs::read_to_string(&b).unwrap(), "b2");
+        assert_eq!(std::fs::read_to_string(backup_path(&b)).unwrap(), "b1");
+        write_atomic_soon(&a, "7".into());
+        assert_eq!(read_with_backup(&a, parse, |_| false).unwrap(), (7, false));
         let _ = std::fs::remove_dir_all(&d);
     }
 }

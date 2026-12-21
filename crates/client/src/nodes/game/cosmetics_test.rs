@@ -141,6 +141,23 @@ impl Game {
                     self.cos.test.done = true;
                 }
             }
+            "compose-check" => {
+                // The background pipeline (PNG decoded by the game) and Godot's own image
+                // loader must compose every look to the same pixels.
+                let n = 24;
+                let same = (0..n)
+                    .filter(|i| {
+                        let look = random_look(1000 + *i as u64);
+                        let specs = crate::logic::paperdoll::render_layers(&look);
+                        crate::nodes::appearance_rig::compose_check(&specs)
+                    })
+                    .count();
+                godot_print!("[cos-test] compose-check: {same}/{n} looks identical");
+                if same == n {
+                    godot_print!("[cos-test] compose-check ok");
+                }
+                self.cos.test.done = true;
+            }
             "companions" => {
                 if t > 1.0 {
                     self.crowd_companions(s);
