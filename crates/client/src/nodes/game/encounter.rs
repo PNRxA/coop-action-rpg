@@ -74,6 +74,9 @@ fn cue_name(c: Cue) -> &'static str {
     }
 }
 
+/// Two death reports of the same enemy within this many seconds are one kill.
+const DUPLICATE_DEATH_SECS: f32 = 5.0;
+
 impl Game {
     // -----------------------------------------------------------------------------------------
     // Authority: brain events
@@ -651,6 +654,16 @@ impl Game {
     /// through the economy hooks with the kind, level and elite flag; bosses burst extra loot,
     /// mark the defeat in the character save and give a first-kill reward.
     pub(super) fn enc_kill_rewards(&mut self, s: &mut Session, eid: EntityId, xp: u32, pos: V2) {
+        // One reward per death: a duplicate report of the same kill within a few seconds
+        // (enemies stay dead far longer) would count it twice.
+        let now = s.time;
+        s.combat
+            .rewarded
+            .retain(|_, t| now - *t < DUPLICATE_DEATH_SECS);
+        if s.combat.rewarded.insert(eid, now).is_some() {
+            godot_print!("[combat] duplicate death of e={} ignored", eid.0);
+            return;
+        }
         let info = s.enemies.get(&eid).map(|e| {
             let e = e.bind();
             (

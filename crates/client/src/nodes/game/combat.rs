@@ -74,6 +74,9 @@ pub(super) fn ensure_combat_actions() {
 
 /// Per-session combat state.
 pub(super) struct Combat {
+    /// Enemies whose kill rewards were just granted (entity -> session time): a second death
+    /// report for the same enemy (e.g. around an authority hand-over) pays nothing.
+    pub(super) rewarded: std::collections::HashMap<coop_protocol::EntityId, f32>,
     pub tuning: Tuning,
     pub(super) fx: Gd<FxLayer>,
     pub(super) camera: Gd<GameCamera>,
@@ -159,6 +162,7 @@ impl Combat {
             wall_dust_t: 0.0,
             clank_swing: u32::MAX,
             interact_held: false,
+            rewarded: std::collections::HashMap::new(),
             forced_down: false,
             shot_t: 0.0,
             shots_taken: 0,

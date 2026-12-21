@@ -657,6 +657,8 @@ impl Game {
         s.level = Level::from_zone(zone);
         // This player's copies of the zone's resource nodes, and its stations.
         self.prof_enter_zone(s);
+        // Entity ids restart per zone: forget recent kills.
+        s.combat.rewarded.clear();
         if s.net.is_none() {
             // Solo: we simulate this zone, from what we left it as if we were here recently
             // (online: on our `ZoneWelcome`).
