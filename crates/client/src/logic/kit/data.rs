@@ -354,6 +354,25 @@ pub enum EffectKind {
     SharedXpPct,
     /// Bonus XP for the skill whose tree holds the node, percent.
     SkillXpPct,
+    // ---- Profession tree effects (per skill: they act on the tree's own skill) ----
+    /// Chance of one more unit (gathering) / output (crafting), percent.
+    YieldPct,
+    /// Wider timing windows (skill checks, the focus hit), percent.
+    WindowPct,
+    /// Rare finds (gems, trinkets, rarer catches), percent.
+    RareFindPct,
+    /// Nodes grow back sooner, percent.
+    RespawnPct,
+    /// Extra chance of rich nodes (points).
+    RichChancePct,
+    /// Chance of a fine craft without a perfect focus hit, percent.
+    QualityPct,
+    /// Chance to save an ingredient, percent.
+    InputSavePct,
+    /// Longer buffs from what this skill makes, percent.
+    BuffSecsPct,
+    /// Stronger buffs from what this skill makes, percent.
+    BuffPowerPct,
 }
 
 #[derive(Debug, Clone, Deserialize)]

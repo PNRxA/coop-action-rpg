@@ -97,6 +97,9 @@ pub struct Character {
     pub bosses_defeated: BTreeSet<String>,
     /// Abilities, ability bar, worn relics, movement unlocks (save v4).
     pub kit: KitSave,
+    /// Professions: node harvest times, lifetime gathered / crafted counts. A defaulted field
+    /// within save v5 (older saves load with none; their new skills start at level 1).
+    pub prof: crate::logic::prof::ProfSave,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -134,6 +137,7 @@ impl Character {
             econ: CharEcon::default(),
             bosses_defeated: BTreeSet::new(),
             kit: KitSave::default(),
+            prof: crate::logic::prof::ProfSave::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -773,7 +777,10 @@ mod tests {
     #[test]
     fn skills_level_and_trees_take_effect() {
         let mut c = Character::new("Ada");
-        assert_eq!((c.combat_level(), c.total_level()), (1, 18));
+        assert_eq!(
+            (c.combat_level(), c.total_level()),
+            (1, skills().min_total())
+        );
         assert!(c.add_skill_xp("barkhide", 5).is_none());
         let up = c
             .add_skill_xp("barkhide", skills().xp_for_level(6))
@@ -1012,6 +1019,75 @@ mod tests {
         let back = Character::from_json(&c.to_json()).unwrap();
         assert_eq!(back, c);
         assert_eq!(Character::save_version_of(&c.to_json()), Some(SAVE_VERSION));
+    }
+
+    /// A v5 save from before the professions (18 skills, no `prof`) keeps everything: the new
+    /// skills start at level 1, relic slots and Total-level milestones are unchanged, the
+    /// professions state starts empty, and it saves back with the new fields.
+    #[test]
+    fn pre_professions_v5_saves_keep_their_entitlements() {
+        let sk = skills();
+        let mut old = Character::new("Old");
+        for (id, lvl) in [
+            ("thornblade", 30),
+            ("barkhide", 25),
+            ("stride", 20),
+            ("anvilwork", 14),
+        ] {
+            old.skills.xp.insert(id.into(), sk.xp_for_level(lvl));
+        }
+        old.coins = 321;
+        let mut json: serde_json::Value = serde_json::from_str(&old.to_json()).unwrap();
+        json["character"].as_object_mut().unwrap().remove("prof");
+        let text = json.to_string();
+        assert!(!text.contains("\"prof\""));
+        let c = Character::from_json(&text).unwrap();
+        for p in [
+            "delving",
+            "foraging",
+            "angling",
+            "scrounging",
+            "hearthcraft",
+            "stillwork",
+        ] {
+            assert_eq!(c.skill_level(p), 1, "{p}");
+        }
+        assert_eq!(c.coins, 321);
+        assert_eq!(c.combat_level(), old.combat_level());
+        // The old Total (18 skills) against the authored thresholds = the new Total (24)
+        // against the shifted ones.
+        let old_total = c.total_level() - (sk.min_total() - sk.total_baseline);
+        let authored = sk
+            .relic_slots_by_total
+            .iter()
+            .filter(|(t, _)| *t <= old_total)
+            .map(|(_, n)| usize::from(*n))
+            .max()
+            .unwrap_or(1);
+        assert_eq!(c.relic_slots(), authored);
+        for m in crate::logic::compendium::MILESTONES
+            .iter()
+            .filter(|m| m.metric == crate::logic::compendium::Metric::TotalLevel)
+        {
+            assert_eq!(
+                c.total_level() >= m.target(),
+                old_total >= m.need,
+                "{}",
+                m.id
+            );
+        }
+        assert_eq!(c.prof, crate::logic::prof::ProfSave::default());
+        // The moved brews stay open to the old smith (Anvilwork 14 = Wrath Tincture).
+        let acct = crate::logic::account::Account::default();
+        let wrath = crate::logic::crafting::recipe("wrath_tincture").unwrap();
+        assert!(crate::logic::crafting::skill_ok(&c, wrath));
+        assert!(!matches!(
+            crate::logic::crafting::can_craft(&c, &acct, wrath),
+            Err(crate::logic::crafting::ForgeError::NeedsSkill(..))
+        ));
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!(back, c);
+        assert!(c.to_json().contains("\"prof\""));
     }
 
     #[test]

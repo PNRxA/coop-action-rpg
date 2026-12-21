@@ -85,7 +85,7 @@ pub struct EntityState {
     // ---- Protocol v5: abilities and statuses ----
     /// Active status effects, one bit per client-side status id (`statuses.json` `num`).
     pub status: u16,
-    // ---- Protocol v9: status durations ----
+    // ---- Protocol v10: status durations ----
     /// Seconds left of each active status, in tenths (index = status `num`, saturating at
     /// 25.5 s), so a client that takes over the enemy continues its statuses instead of
     /// restarting them as short tails.
@@ -351,6 +351,33 @@ pub enum GameEvent {
         combat: u16,
         total: u16,
     },
+    // ---- Professions (protocol v9). Append new variants below; never reorder. ----
+    /// The sender started (`active`) or stopped working resource node `node` (zone object id,
+    /// e.g. `hub/node0`); `skill` = the gathering skill's client-side `num`. Every player
+    /// harvests their own copy of a node, so this is cosmetic: others animate the gatherer.
+    Gathering {
+        node: String,
+        skill: u8,
+        active: bool,
+    },
+    /// The sender finished a harvest at `node`: `item` x `count` (a small loot pop over them on
+    /// other screens), from a rich node or not.
+    Gathered {
+        node: String,
+        item: u16,
+        count: u16,
+        rich: bool,
+    },
+    /// A camp-fire feast was cooked at `pos`: every player within `radius` (as their own client
+    /// sees it) eats it themselves (victim-authoritative, like `SupportPulse`): consumable
+    /// `feast` for `secs` seconds at `power` percent.
+    CampFeast {
+        feast: u16,
+        pos: [f32; 2],
+        radius: f32,
+        secs: f32,
+        power: i32,
+    },
 }
 
 /// Public profile of a player (`GameEvent::Profile`, protocol v6). Cosmetic only.
@@ -424,7 +451,7 @@ pub struct Welcome {
     pub players: Vec<PlayerInfo>,
     /// Last entity snapshot the authority sent, so newcomers see enemies immediately.
     pub entities: Vec<EntityState>,
-    /// Protocol v9: the server's clock (Unix seconds) when it sent this. Clients seed daily
+    /// Protocol v10: the server's clock (Unix seconds) when it sent this. Clients seed daily
     /// rotations (shop stock, bounties) from it, so a party agrees on "today" whatever their
     /// own clocks and time zones say.
     pub server_time: u64,

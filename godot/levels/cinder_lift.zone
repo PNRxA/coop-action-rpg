@@ -13,6 +13,10 @@ legend f prop furnace
 legend h prop chain_hoist
 legend a sign Cinder Lift. The old cage still rises to Lanternrest.
 legend b sign East: Lanternrest. The gate only works from below.
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 8 35 node starsteel_vein
+place 14 11 node boiler_wreck
+place 14 47 station campfire
 grid
 ##########################
 ##########################

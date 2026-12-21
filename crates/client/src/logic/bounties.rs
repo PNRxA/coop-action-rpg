@@ -19,14 +19,21 @@ pub enum Goal {
     Collect { def: DefId, count: u32 },
     /// Open `count` treasure chests.
     Chests { count: u32 },
+    /// Gather `count` units with a gathering skill (`skills.json` id: delving, foraging,
+    /// angling, scrounging). Appended (professions): older saves never contain it.
+    Gather { skill: String, count: u32 },
+    /// Craft `count` times with a production skill (hearthcraft, stillwork, anvilwork).
+    Craft { skill: String, count: u32 },
 }
 
 impl Goal {
     pub fn target(&self) -> u32 {
         match self {
-            Goal::Defeat { count, .. } | Goal::Collect { count, .. } | Goal::Chests { count } => {
-                *count
-            }
+            Goal::Defeat { count, .. }
+            | Goal::Collect { count, .. }
+            | Goal::Chests { count }
+            | Goal::Gather { count, .. }
+            | Goal::Craft { count, .. } => *count,
         }
     }
 
@@ -40,6 +47,29 @@ impl Goal {
                 "Open {count} treasure chest{}",
                 if *count == 1 { "" } else { "s" }
             ),
+            Goal::Gather { skill, count } => {
+                let verb = match skill.as_str() {
+                    "delving" => "Mine",
+                    "foraging" => "Forage",
+                    "angling" => "Catch",
+                    _ => "Scrounge",
+                };
+                let what = match skill.as_str() {
+                    "angling" => "fish (or anything that bites)",
+                    "delving" => "ore or crystal",
+                    "foraging" => "herbs or fungi",
+                    _ => "salvage",
+                };
+                format!("{verb} {count} {what}")
+            }
+            Goal::Craft { skill, count } => {
+                let what = match skill.as_str() {
+                    "hearthcraft" => "meals",
+                    "stillwork" => "brews",
+                    _ => "things at the forge",
+                };
+                format!("Make {count} {what}")
+            }
         }
     }
 }
@@ -115,11 +145,20 @@ fn span(rng: &mut Rng, (lo, hi): (u32, u32)) -> u32 {
 pub fn offers(world: &str, day: u32) -> Vec<Offer> {
     let b = &balance().bounties;
     let mut rng = Rng::new(world_seed(world, day, 0xB0B7));
-    let first = rng.below(3) as usize;
+    let first = rng.below(5) as usize;
     (0..b.offers_per_day)
         .map(|i| {
             // Cycle the goal types so a board always has some variety.
-            let goal = match (first + i) % 3 {
+            let goal = match (first + i) % 5 {
+                3 if !b.gather_skills.is_empty() => Goal::Gather {
+                    skill: b.gather_skills[rng.below(b.gather_skills.len() as u32) as usize]
+                        .clone(),
+                    count: span(&mut rng, b.gather_count),
+                },
+                4 if !b.craft_skills.is_empty() => Goal::Craft {
+                    skill: b.craft_skills[rng.below(b.craft_skills.len() as u32) as usize].clone(),
+                    count: span(&mut rng, b.craft_count),
+                },
                 0 if !b.kill_kinds.is_empty() => Goal::Defeat {
                     kind: b.kill_kinds[rng.below(b.kill_kinds.len() as u32) as usize].clone(),
                     count: span(&mut rng, b.kill_count),
@@ -189,6 +228,24 @@ pub fn on_kill(c: &mut Character, kind: &str) {
     }
 }
 
+/// Counts gathered units toward matching bounties (`skill` = the gathering skill).
+pub fn on_gather(c: &mut Character, skill: &str, _item: DefId, n: u32) {
+    for b in &mut c.econ.bounties {
+        if matches!(&b.goal, Goal::Gather { skill: s, .. } if s == skill) {
+            b.progress += n;
+        }
+    }
+}
+
+/// Counts crafts toward matching bounties.
+pub fn on_craft(c: &mut Character, skill: &str, n: u32) {
+    for b in &mut c.econ.bounties {
+        if matches!(&b.goal, Goal::Craft { skill: s, .. } if s == skill) {
+            b.progress += n;
+        }
+    }
+}
+
 pub fn on_chest(c: &mut Character) {
     for b in &mut c.econ.bounties {
         if matches!(b.goal, Goal::Chests { .. }) {
@@ -220,6 +277,7 @@ pub fn bounty_skill(c: &Character, goal: &Goal) -> String {
             )
             .id
             .clone(),
+        Goal::Gather { skill, .. } | Goal::Craft { skill, .. } => skill.clone(),
         _ => ids::GLEANING.to_owned(),
     }
 }
@@ -273,7 +331,7 @@ mod tests {
         assert_eq!(a, offers("friends", 100));
         assert_eq!(a.len(), balance().bounties.offers_per_day);
         assert_ne!(a, offers("friends", 101));
-        // Three notices = one of each goal type.
+        // Three notices = three different goal types.
         let kinds: std::collections::HashSet<_> =
             a.iter().map(|o| std::mem::discriminant(&o.goal)).collect();
         assert_eq!(kinds.len(), 3);
@@ -285,6 +343,8 @@ mod tests {
         assert!(all.iter().any(|g| matches!(g, Goal::Defeat { .. })));
         assert!(all.iter().any(|g| matches!(g, Goal::Collect { .. })));
         assert!(all.iter().any(|g| matches!(g, Goal::Chests { .. })));
+        assert!(all.iter().any(|g| matches!(g, Goal::Gather { .. })));
+        assert!(all.iter().any(|g| matches!(g, Goal::Craft { .. })));
         for g in &all {
             assert!(g.target() >= 1 && !g.describe().contains('?'));
         }
@@ -339,6 +399,41 @@ mod tests {
         assert!(accept(&mut c, &next).is_ok());
         assert!(abandon(&mut c, 0).is_ok());
         assert_eq!(accept(&mut c, &next), Err(BountyError::AlreadyTaken));
+    }
+
+    #[test]
+    fn gather_and_craft_bounties() {
+        let mut c = Character::new("Ada");
+        let g = Offer {
+            day: 3,
+            index: 0,
+            goal: Goal::Gather {
+                skill: "delving".into(),
+                count: 4,
+            },
+            material: (953, 1),
+        };
+        let k = Offer {
+            day: 3,
+            index: 1,
+            goal: Goal::Craft {
+                skill: "hearthcraft".into(),
+                count: 2,
+            },
+            material: (953, 1),
+        };
+        accept(&mut c, &g).unwrap();
+        accept(&mut c, &k).unwrap();
+        on_gather(&mut c, "foraging", 953, 5);
+        on_gather(&mut c, "delving", 955, 3);
+        assert_eq!(complete(&mut c, 0), Err(BountyError::NotDone));
+        on_gather(&mut c, "delving", 955, 1);
+        let p = complete(&mut c, 0).unwrap();
+        assert_eq!(p.skill, "delving", "the gathering skill gets the XP");
+        on_craft(&mut c, "hearthcraft", 2);
+        let p = complete(&mut c, 0).unwrap();
+        assert_eq!(p.skill, "hearthcraft");
+        assert!(g.goal.describe().starts_with("Mine 4"));
     }
 
     #[test]

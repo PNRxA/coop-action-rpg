@@ -172,6 +172,25 @@ mod tests {
             combat: 12,
             total: 99,
         }));
+        // Protocol v9: professions.
+        roundtrip(ClientMsg::Event(GameEvent::Gathering {
+            node: "hub/node0".into(),
+            skill: 19,
+            active: true,
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::Gathered {
+            node: "hub/node0".into(),
+            item: 955,
+            count: 2,
+            rich: false,
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::CampFeast {
+            feast: 1221,
+            pos: [120.0, 300.0],
+            radius: 150.0,
+            secs: 300.0,
+            power: 110,
+        }));
         roundtrip(ClientMsg::SetAppearance(Appearance::default()));
         roundtrip(ClientMsg::Leave);
     }

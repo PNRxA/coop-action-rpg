@@ -18,6 +18,12 @@ legend k prop anvil_stack
 legend h prop chain_hoist
 legend a sign The Crucible Hall. Something burns brighter to the east.
 legend b sign Beyond: the great kiln. It does not sleep for long.
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 41 17 node starsteel_vein
+place 8 29 node boiler_wreck
+place 72 29 node slag_pool
+place 41 14 node emberroot
+place 25 23 node ashmoss_bed
 grid
 ####################################################################################################
 ####################################################################################################

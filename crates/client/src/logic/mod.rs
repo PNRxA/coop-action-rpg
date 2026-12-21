@@ -31,6 +31,7 @@ pub mod options;
 pub mod paperdoll;
 pub mod pickups;
 pub mod prefs;
+pub mod prof;
 pub mod profiles;
 pub mod projectile;
 pub mod reach;

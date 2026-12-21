@@ -170,6 +170,14 @@ pub enum ObjKind {
     /// Decorative prop by sheet name in `props/props.json` (`prop furnace`), standing on the
     /// bottom of its cell; animated with its first animation, no collision.
     Prop(String),
+    /// Resource node by id in `data/professions.json` (`node copper_vein [rich]`): every player
+    /// harvests their own copy. `rich`: always rich (otherwise rich by chance per respawn).
+    Node {
+        kind: String,
+        rich: bool,
+    },
+    /// Production station by id in `data/professions.json` (`station kitchen|still|campfire`).
+    Craft(String),
 }
 
 impl ObjKind {
@@ -282,6 +290,23 @@ impl ObjKind {
             },
             "hidden" => ObjKind::Hidden,
             "prop" => ObjKind::Prop(args.first().ok_or("prop: missing sheet name")?.to_string()),
+            "node" => {
+                let kind = args
+                    .first()
+                    .ok_or("node: missing kind (e.g. copper_vein)")?
+                    .to_string();
+                let rich = match args.get(1).copied() {
+                    None => false,
+                    Some("rich") => true,
+                    Some(o) => return Err(format!("node: unknown flag `{o}`")),
+                };
+                ObjKind::Node { kind, rich }
+            }
+            "station" => ObjKind::Craft(
+                args.first()
+                    .ok_or("station: missing id (kitchen, still, campfire)")?
+                    .to_string(),
+            ),
             other => return Err(format!("unknown object kind `{other}`")),
         })
     }
@@ -560,6 +585,8 @@ impl ZoneDef {
         let mut grid: Vec<&str> = Vec::new();
         let mut in_grid = false;
         let mut grid_done = false;
+        // `place <x> <y> <kind args>` lines: objects at a cell without touching the grid.
+        let mut placed: Vec<(i32, i32, ObjKind)> = Vec::new();
 
         for (ln, raw) in src.lines().enumerate() {
             let ln = ln + 1;
@@ -646,6 +673,23 @@ impl ZoneDef {
                     let spec: String = it.collect();
                     let kind = ObjKind::parse(&spec).map_err(err)?;
                     legend.insert(c, kind);
+                }
+                "place" => {
+                    let mut it = rest.splitn(3, char::is_whitespace);
+                    let (Some(x), Some(y), Some(spec)) = (it.next(), it.next(), it.next()) else {
+                        return Err(err("place: expected `place <x> <y> <kind args>`".into()));
+                    };
+                    let (x, y) = (
+                        x.parse::<i32>()
+                            .map_err(|_| err("place: x must be an integer".into()))?,
+                        y.parse::<i32>()
+                            .map_err(|_| err("place: y must be an integer".into()))?,
+                    );
+                    let kind = ObjKind::parse(spec).map_err(err)?;
+                    if !matches!(kind, ObjKind::Node { .. } | ObjKind::Craft(_)) {
+                        return Err(err("place: only `node` and `station` objects".into()));
+                    }
+                    placed.push((x, y, kind));
                 }
                 "grid" => {
                     if grid_done {
@@ -735,6 +779,8 @@ impl ZoneDef {
                             ObjKind::Crumble => "crumble",
                             ObjKind::Conveyor { .. } => "conveyor",
                             ObjKind::Hidden => "hidden",
+                            ObjKind::Node { .. } => "node",
+                            ObjKind::Craft(_) => "station",
                             _ => "obj",
                         };
                         let n = counters.entry(tag).or_default();
@@ -764,6 +810,35 @@ impl ZoneDef {
             return Err(format!(
                 "zone needs exactly one player spawn `P` (found {spawns})"
             ));
+        }
+        // Placed nodes / stations (ids continue the grid's counters).
+        for (x, y, kind) in placed {
+            if x < 0 || y < 0 || x >= width || y >= height {
+                return Err(format!("place {x} {y}: outside the grid"));
+            }
+            if z.cell(x, y) != Cell::Air
+                || z.exit_cells[(y * width + x) as usize] != 0
+                || z.objects.iter().any(|o| o.cell == (x, y))
+            {
+                return Err(format!("place {x} {y}: not a free air cell"));
+            }
+            if !z.standable(x, y + 1) {
+                return Err(format!("place {x} {y}: nothing to stand on below"));
+            }
+            let tag = if matches!(kind, ObjKind::Node { .. }) {
+                "node"
+            } else {
+                "station"
+            };
+            let n = counters.entry(tag).or_default();
+            let id = format!("{}/{tag}{n}", z.id);
+            *n += 1;
+            z.objects.push(ZoneObject {
+                kind,
+                ch: '.',
+                cell: (x, y),
+                id,
+            });
         }
 
         // Gates must reference levers that exist.
@@ -1049,6 +1124,53 @@ end
             z.enemy_spawns(),
             vec![("shellgrub".into(), cell_feet(13, 2))]
         );
+    }
+
+    #[test]
+    fn nodes_and_stations_by_legend_and_place() {
+        let src = SMALL.replacen(
+            "grid",
+            "legend n node copper_vein rich\nplace 2 3 node mud_pool\nplace 4 3 station campfire\ngrid",
+            1,
+        );
+        // The legend char isn't used in the grid; the two placed objects are.
+        let z = ZoneDef::parse(&src).unwrap();
+        let pool = z.objects.iter().find(|o| o.cell == (2, 3)).unwrap();
+        assert_eq!(
+            pool.kind,
+            ObjKind::Node {
+                kind: "mud_pool".into(),
+                rich: false
+            }
+        );
+        assert_eq!(pool.id, "test_room/node0");
+        let fire = z.objects.iter().find(|o| o.cell == (4, 3)).unwrap();
+        assert_eq!(fire.kind, ObjKind::Craft("campfire".into()));
+        assert_eq!(fire.id, "test_room/station0");
+        assert_eq!(
+            ObjKind::parse("node copper_vein rich"),
+            Ok(ObjKind::Node {
+                kind: "copper_vein".into(),
+                rich: true
+            })
+        );
+        assert!(ObjKind::parse("node copper_vein shiny").is_err());
+        // Placing on rock, on another object or outside the grid fails.
+        let bad = SMALL.replacen("grid", "place 0 0 node mud_pool\ngrid", 1);
+        assert!(ZoneDef::parse(&bad).is_err());
+        let bad = SMALL.replacen("grid", "place 99 3 node mud_pool\ngrid", 1);
+        assert!(ZoneDef::parse(&bad).is_err());
+        let bad = SMALL.replacen("grid", "place 3 3 station kitchen\ngrid", 1);
+        assert!(ZoneDef::parse(&bad).is_err(), "the spawn is there");
+        let bad = SMALL.replacen("grid", "place 2 1 node mud_pool\ngrid", 1);
+        assert!(ZoneDef::parse(&bad).is_err(), "in mid-air");
+        let bad = SMALL.replacen("grid", "place 2 3 chest\ngrid", 1);
+        assert!(ZoneDef::parse(&bad).is_err(), "only nodes and stations");
+        // Older object ids don't move.
+        let plain = ZoneDef::parse(SMALL).unwrap();
+        for o in &plain.objects {
+            assert!(z.objects.iter().any(|p| p.id == o.id && p.cell == o.cell));
+        }
     }
 
     #[test]

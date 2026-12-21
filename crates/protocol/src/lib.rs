@@ -24,9 +24,10 @@ pub use messages::{
 /// v5: abilities/statuses. v6: social (emotes, profiles). v7: zone memory
 /// (`ZoneWelcome::empty_secs`), `HazardTriggered`, `WorldRested`. v8: skills
 /// (`PlayerState::{total_level, aura}`, `PlayerProfile::{total_level, top_skills}`,
-/// `SkillLevelUp`). v9: `EntityState::{status_secs, status_power}` (enemy status durations
-/// survive an authority hand-over), `Welcome::server_time` (shared day for shop / bounties).
-pub const PROTOCOL_VERSION: u16 = 9;
+/// `SkillLevelUp`). v9: professions (`Gathering`, `Gathered`, `CampFeast`). v10:
+/// `EntityState::{status_secs, status_power}` (enemy status durations survive an authority
+/// hand-over), `Welcome::server_time` (shared day for shop / bounties).
+pub const PROTOCOL_VERSION: u16 = 10;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

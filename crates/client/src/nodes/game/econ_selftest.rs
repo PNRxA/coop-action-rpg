@@ -224,7 +224,12 @@ impl Game {
                 self.eshot(t, "forge_craft");
                 let idx = |id: &str| recipes().iter().position(|r| r.id == id).unwrap_or(0);
                 let tonics = self.character.bag.count_of(RED_TONIC);
-                let ok = self.station_run(Key::Recipe(idx("red_tonic")), Act::Craft);
+                // Tonics are brewed at the still (Stillwork) since the professions.
+                self.close_station();
+                self.open_station_here(Screen::Still);
+                let ok = self.station_run(Key::Recipe(idx("red_tonic")), Act::Make(1));
+                self.close_station();
+                self.open_station_here(Screen::Forge);
                 Self::echeck(
                     t,
                     ok && self.character.bag.count_of(RED_TONIC) == tonics + 2,
@@ -414,6 +419,15 @@ impl Game {
                         }
                         Goal::Collect { def, count } => {
                             let _ = self.character.add_item(Item::new(*def, *count as u16));
+                        }
+                        Goal::Gather { skill, count } => crate::logic::bounties::on_gather(
+                            &mut self.character,
+                            skill,
+                            955,
+                            *count,
+                        ),
+                        Goal::Craft { skill, count } => {
+                            crate::logic::bounties::on_craft(&mut self.character, skill, *count)
                         }
                     }
                 }

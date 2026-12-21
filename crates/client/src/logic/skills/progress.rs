@@ -322,14 +322,14 @@ mod tests {
     fn levels_come_from_xp() {
         let mut s = SkillSave::default();
         assert_eq!(s.level("stride"), 1);
-        assert_eq!(s.total_level(), 18);
+        assert_eq!(s.total_level(), skills().min_total());
         assert_eq!(s.combat_level(), 1);
         let up = s.add_xp("stride", at(5)).unwrap();
         assert_eq!((up.from, up.to), (1, 5));
         assert_eq!(s.last.as_deref(), Some("stride"));
         assert!(s.add_xp("stride", 1).is_none());
         assert!(s.add_xp("no_such_skill", 100).is_none());
-        assert_eq!(s.total_level(), 22);
+        assert_eq!(s.total_level(), skills().min_total() + 4);
         let (cur, need) = s.progress("stride");
         assert_eq!(cur, 1);
         assert_eq!(need, skills().xp_to_next(5));

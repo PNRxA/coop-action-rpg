@@ -49,6 +49,9 @@ kit|150|core|abilities solo: bar, casts, ability hits, statuses, Hearthmend, cla
 skills|150|core|skills solo: running/jumping/fighting train skills, level-up, tree node
 migrate|60|core|a version-4 save loads converted into skills
 saves|90|core|a torn character save loads its backup; a newer-version account file is never overwritten
+prof-migrate|60|core|a pre-professions v5 save loads with the new skills at 1 and its relic slots
+prof|240|core|professions solo: mine, forage, fish, scrounge; cook, brew, smelt; eat, coat, learn, throw
+prof-coop|150||professions co-op: two players work the same node; a camp-fire feast feeds both
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|150|core|two clients: drop-in, zone changes, party, travel to ally, migration, shared XP
 social|120||emotes, chat bubbles, profiles, inspect between two clients
@@ -256,7 +259,7 @@ stage_skills() {
   # levels up, and the skill bot buys a Stride node that changes run speed.
   gd --quit-after 3600 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=3 --respawn=12 --skill-bot --skill-xp=stride:470 --profile=smoke-skills >"$D/skills.log" 2>&1
   local L="$D/skills.log"
-  grep -q "\[skills\] data: 18 skills" "$L" || fail "skills data not loaded"
+  grep -q "\[skills\] data: 24 skills" "$L" || fail "skills data not loaded"
   for k in stride vaulting thornblade; do
     [ "$(grep -cE "\[skills\] xp .*$k\+[0-9]+" "$L")" -ge 2 ] || fail "no $k XP in play"
   done
@@ -307,6 +310,64 @@ stage_saves() {
   [ "$(cksum <"$acct")" = "$before" ] || fail "a newer-version account file was overwritten"
   grep -q "newer game version" "$D/s4.log" || fail "no warning about the newer account file"
   for l in s1 s2 s3 s4; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_prof-migrate() {
+  # A v5 save from before the professions (18 skills, Total 109, no `prof` field): the six new
+  # skills start at 1 (Total 115) and the relic slots stay at 2 (unshifted thresholds give 3).
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD/characters_smoke-v5"
+  cat >"$UD/characters_smoke-v5/smith.json" <<'JSON'
+{"version": 5, "character": {"name": "Smith", "coins": 55,
+ "skills": {"xp": {"thornblade": 844890, "barkhide": 445790, "stride": 208890, "anvilwork": 208890}, "trees": {}},
+ "equipment": {"Weapon": {"def": 101}}}}
+JSON
+  gd --quit-after 300 -- --solo --zone=hub --profile=smoke-v5 >"$D/v5.log" 2>&1
+  grep -qE "\[prof\] professions: delving 1 foraging 1 angling 1 scrounging 1 hearthcraft 1 stillwork 1 total 115 relic_slots=2" "$D/v5.log" || fail "pre-professions save: new skills / relic slots"
+  grep -q "Session started (solo) as Smith" "$D/v5.log" || fail "pre-professions character did not play"
+  no_errors "$D/v5.log" || fail "errors loading a pre-professions save"
+  grep -q '"prof"' "$UD/characters_smoke-v5/smith.json" || fail "the professions state was not saved"
+}
+
+stage_prof() {
+  local L="$D/prof.log"
+  gd --quit-after 2400 -- --solo --zone=hub --prof-test --skill-xp=foraging:7000 --profile=smoke-prof >"$L" 2>&1
+  grep -q "\[prof\] self-test ok" "$L" || fail "professions self-test did not finish"
+  grep -q "\[prof\] zone hub: 5 nodes, stations \[kitchen, still, campfire\]" "$L" || fail "hub nodes / stations not built"
+  for k in delving foraging angling scrounging; do
+    grep -qE "\[prof\] harvest hub/node[0-9]+ .* xp=$k\+[0-9]+" "$L" || fail "no $k harvest"
+    grep -qE "\[skills\] xp .*$k\+[0-9]+" "$L" || fail "no $k XP"
+  done
+  for k in hearthcraft stillwork; do
+    grep -qE "\[prof\] crafted [a-z_]+ x[0-9]+ .* xp=$k\+[0-9]+" "$L" || fail "no $k craft"
+  done
+  grep -qE "\[skills\] xp .*anvilwork\+[0-9]+" "$L" || fail "smelting gave no Anvilwork XP"
+  grep -q "\[prof\] focus hit: Perfect" "$L" || fail "the focus hit was not perfect"
+  grep -qE "\[prof\] crafted cook_grilled_mudskip x1 fine=1" "$L" || fail "no fine batch from the focus hit"
+  grep -q "\[prof\] ate Grilled Mudskip" "$L" || fail "could not eat a meal"
+  grep -q "\[prof\] coated the weapon" "$L" || fail "no coating"
+  grep -q "\[prof\] learned recipe" "$L" || fail "recipe note not learned"
+  grep -q "\[prof\] threw Spore Bomb" "$L" || fail "no bomb thrown"
+  grep -q "\[prof\] hook gathered" "$L" && grep -q "\[prof\] hook crafted" "$L" && grep -q "\[prof\] hook caught" "$L" || fail "quest hooks not called"
+  no_errors "$L" || fail "errors in the professions run"
+  echo "   $(grep -c "\[prof\] harvest " "$L") harvests, $(grep -c "\[prof\] crafted " "$L") crafts"
+}
+
+stage_prof-coop() {
+  start_server
+  gd --quit-after 3000 -- --connect="$URL" --world=prof --zone=hub --name=Alpha --prof-test=coop --prof-feast --skill-xp=hearthcraft:7000 --profile=prof-a >"$D/pra.log" 2>&1 &
+  local A=$!
+  sleep 1
+  gd --quit-after 3000 -- --connect="$URL" --world=prof --zone=hub --name=Bravo --prof-test=coop --profile=prof-b >"$D/prb.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  grep -qE "\[prof\] harvest hub/node0 " "$D/pra.log" || fail "Alpha did not harvest the pool"
+  grep -qE "\[prof\] harvest hub/node0 " "$D/prb.log" || fail "Bravo did not harvest the same pool (per-player copies)"
+  grep -q "\[prof\] Alpha gathering at hub/node0 active=true" "$D/prb.log" || fail "Bravo did not see Alpha gathering"
+  grep -q "\[prof\] Bravo gathered" "$D/pra.log" || fail "Alpha did not see Bravo's loot pop"
+  grep -q "\[prof\] cooked feast Camp Stew for 1 allies nearby" "$D/pra.log" || fail "Alpha's feast had nobody to serve"
+  grep -q "\[prof\] ate Camp Stew from Alpha" "$D/prb.log" || fail "the feast did not feed Bravo"
+  no_errors "$D/pra.log" && no_errors "$D/prb.log" || fail "errors in the co-op professions run"
 }
 
 stage_zones() {
@@ -502,7 +563,7 @@ stage_skills-coop() {
   ACOMBAT=$(grep -oE "\[skills\] session: combat [0-9]+" "$D/ska.log" | head -1 | grep -oE "[0-9]+$")
   [ "${ACOMBAT:-1}" -ge 5 ] || fail "Alpha's test skills did not raise combat level ($ACOMBAT)"
   grep -qE "\[skills\] ally Alpha combat $ACOMBAT total [0-9]+" "$D/skb.log" || fail "Bravo did not see Alpha's combat level $ACOMBAT"
-  grep -qE "\[skills\] ally Bravo combat 1 total 18" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
+  grep -qE "\[skills\] ally Bravo combat 1 total 24" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
   grep -qE "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \((assist|shared)\) -> .*thornblade\+" "$D/skb.log" || fail "no shared kill XP in Bravo's weapon skill"
   grep -qE "\[skills\] kill xp=" "$D/ska.log" || fail "Alpha got no kill XP"
   no_errors "$D/ska.log" && no_errors "$D/skb.log" || fail "errors in the co-op skills run"

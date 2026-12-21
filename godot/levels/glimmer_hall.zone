@@ -16,6 +16,13 @@ legend M enemy gloam_moth
 legend D enemy driplurk
 legend K enemy stonehorn elite
 legend G gate room=12
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 12 11 node glowquartz_seam
+place 21 7 node prismbloom
+place 93 17 node glow_pool
+place 62 11 node fossil_husk
+place 24 24 node prism_seam
+place 17 24 station campfire
 grid
 ################111#############################################################################
 ################...#############################################################################

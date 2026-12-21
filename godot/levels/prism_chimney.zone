@@ -11,6 +11,11 @@ legend a sign Down: the Echoing Pools. Up: the Rootwound Terrace.
 legend M enemy gloam_moth
 legend D enemy driplurk
 legend B enemy bloomspitter
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 9 14 node prism_seam
+place 28 49 node prism_seam
+place 19 12 node glimmercap_ring
+place 8 55 node glow_pool
 grid
 ##############111#############
 ##############...#############

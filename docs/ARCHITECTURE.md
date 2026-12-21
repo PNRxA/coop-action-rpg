@@ -55,7 +55,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
   3. broadcasts `PlayerJoined` to everyone else.
 - Leaving (clean `Leave` or socket drop): the player is removed, any undelivered snapshot from
   them is purged from other outboxes, and `PlayerLeft` is broadcast.
-- The client's character (look, level, bag, equipment) is **saved locally** and sent on join, so
+- The client's character (look, skills, bag, equipment) is **saved locally** and sent on join, so
   a character moves freely between worlds and servers.
 - **Zones inside a world** (protocol v3). The game world is split into zones
   (`godot/levels/*.zone`). One connection per player: after `Hello` the client sends
@@ -92,6 +92,8 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
 | Skill XP | every player splits the kill's XP on `EntityDied` over the skills it used in that fight (its own hit ledger; allies get a share in skills used recently); all other skill XP is local | `PlayerState::{level (Combat), total_level, aura}` (v8), `SkillLevelUp` (v8) |
 | Skill auras | each player applies allies' aura bits to itself when near them | `PlayerState::aura` |
+| Resource nodes (harvest state, respawn, rich roll), gathering checks, crafting, buffs | each player, locally (every player has their own copy of each node) | `Gathering`, `Gathered` (v9, cosmetic: animation, loot pop) |
+| Camp-fire feasts | each player in range applies it to itself (victim-authoritative) | `CampFeast` (v9) |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 | Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
 | Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v7) |
@@ -343,12 +345,13 @@ because `focus_entered` handlers need `&mut Game`, which is bound while a screen
 
 ### Character save
 
-`{"version": 4, "character": {...}}`, written atomically. Loading is tolerant: missing fields
+`{"version": 5, "character": {...}}`, written atomically. Loading is tolerant: missing fields
 take defaults, unknown fields are ignored, unknown item ids are dropped, version-1 saves (the
-pre-RPG format) are migrated and version-2/3 saves load as-is (v3 only added `econ` — title,
-bounties, buy-back, today's shop purchases — and item `upgrades`; v4 only added `kit` —
-learned abilities, the ability bar, worn relics, movement unlocks — and level unlocks are
-applied on load). A save from a newer game version is refused rather than truncated.
+pre-RPG format) are migrated, v3 added `econ` (title, bounties, buy-back, today's shop
+purchases) and item `upgrades`, v4 added `kit` (learned abilities, the ability bar, worn relics,
+movement unlocks), and v5 replaced the single level, XP and attributes with `skills`; v1-v4
+saves are converted on load ([SKILLS.md](SKILLS.md#old-saves)). A save from a newer game
+version is refused rather than truncated.
 
 ### Account save and economy
 

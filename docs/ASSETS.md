@@ -5,8 +5,8 @@ code depends on it. Sections marked *suggested* (tiles, enemies, VFX, UI, audio)
 plan and may be refined as content is made.
 
 Generated art is produced by a script under `tools/artgen/` (Python + Pillow) and committed into
-`godot/assets/`. Audio is planned to be generated (e.g. ElevenLabs sound effects) and exported to
-the paths below.
+`godot/assets/`. Audio is generated with the scripts under `tools/audiogen/` and exported to the
+paths below.
 
 ## Global rendering setup (in `godot/project.godot`)
 

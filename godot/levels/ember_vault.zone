@@ -10,6 +10,9 @@ legend D chest
 legend q prop crucible
 legend f prop furnace
 legend a sign Few remember this vault. Fewer leave it empty-handed.
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 11 12 node starsteel_vein
+place 13 7 node emberroot
 grid
 ##############################
 ##############################
