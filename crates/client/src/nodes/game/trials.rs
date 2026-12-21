@@ -85,6 +85,11 @@ struct TrialBot {
     quit: bool,
     /// `--trial-board`: open the trial board once in the hub, then quit.
     board: bool,
+    /// Seconds since the run ended; the hub shot (at the gate) was taken.
+    done_t: f32,
+    gate_shot: bool,
+    /// A hub choice waiting for its menu's screenshot: (what, shot name, seconds shown).
+    menu_shot: Option<(HubAct, &'static str, f32)>,
     /// `--trial-bearer`: this bot takes the lantern at once (others wait a while first).
     bearer: bool,
     /// Seconds the lantern has been lying on the ground.
@@ -99,6 +104,14 @@ struct TrialBot {
     opened: bool,
     shot: BTreeSet<&'static str>,
     left: bool,
+}
+
+/// What the hub bot does once its menu was photographed.
+#[derive(Clone)]
+enum HubAct {
+    Open(u8, u16),
+    Join(String, PlayerId),
+    Buy(String),
 }
 
 /// What the run looks like in the world (rebuilt on entering a trial zone).
@@ -417,6 +430,7 @@ impl Game {
         s.trials.gates = 0;
         s.trials.last_seen.clear();
         s.trials.bot.t = 0.0;
+        s.trials.bot.done_t = 0.0;
         s.trials.was_up = true;
         let Some(r) = room else {
             return;
@@ -486,9 +500,9 @@ impl Game {
                     }
                     // The latch: a thin bar over the plate that runs down.
                     let mut latch = ColorRect::new_alloc();
-                    latch.set_color(Color::from_rgba8(120, 230, 210, 230));
-                    latch.set_position(Vector2::new(-8.0, -9.0));
-                    latch.set_size(Vector2::new(0.0, 2.0));
+                    latch.set_color(Color::from_rgba8(150, 255, 235, 255));
+                    latch.set_position(Vector2::new(-8.0, -11.0));
+                    latch.set_size(Vector2::new(0.0, 3.0));
                     latch.set_material(&crate::nodes::lighting::unshaded_material());
                     node.add_child(&latch);
                     root.add_child(&node);
@@ -1335,7 +1349,7 @@ impl Game {
                 });
                 sp.advance(dt);
             }
-            bar.set_size(Vector2::new(16.0 * (t / latch_max).clamp(0.0, 1.0), 2.0));
+            bar.set_size(Vector2::new(16.0 * (t / latch_max).clamp(0.0, 1.0), 3.0));
         }
         // Tethers: a line through the standing members of each tether not yet felled.
         if run.kind == TrialKind::Linked {
@@ -1719,18 +1733,19 @@ impl Game {
             l.add_theme_color_override("font_color", *color);
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-            l.set_custom_minimum_size(Vector2::new(344.0, 0.0));
+            l.set_custom_minimum_size(Vector2::new(296.0, 0.0));
             col.add_child(&l);
         }
         panel.add_child(&col);
-        panel.set_custom_minimum_size(Vector2::new(360.0, 0.0));
+        // The world events' size and place: clear of the feed (bottom left) and the quick bar.
+        panel.set_custom_minimum_size(Vector2::new(312.0, 0.0));
         root.add_child(&panel);
         s.trials.layer.add_child(&root);
         panel.reset_size();
         let size = panel.get_size();
         panel.set_position(Vector2::new(
             ((640.0 - size.x) / 2.0).round(),
-            (352.0 - size.y).min(206.0).round(),
+            (340.0 - size.y).min(222.0).round(),
         ));
         s.trials.results = Some((root, RESULTS_SECS));
     }
@@ -1959,13 +1974,27 @@ impl Game {
     // Test bots
     // -----------------------------------------------------------------------------------------
 
-    /// In the hub: open a trial at the gate, or join one a party member is in.
+    /// In the hub: open a trial at the gate, or join one a party member is in. With
+    /// `--trial-shots` each choice is shown on its menu first and photographed a moment later
+    /// (once the layout settled).
     fn trials_hub_bot(&mut self, s: &mut Session, dt: f32) {
         if s.trials.room.is_some() || s.zone.fade_active() || s.zone.awaiting_welcome {
             s.trials.bot.hub_t = 0.0;
             return;
         }
         s.trials.bot.hub_t += dt;
+        if let Some((action, name, t)) = &mut s.trials.bot.menu_shot {
+            *t += dt;
+            if *t < 0.6 {
+                return;
+            }
+            let (action, name) = (action.clone(), *name);
+            s.trials.bot.menu_shot = None;
+            self.trials_shot(s, name);
+            s.zone.close_overlay();
+            self.trials_hub_act(s, action);
+            return;
+        }
         if s.trials.bot.hub_t < 2.0 {
             return;
         }
@@ -1977,17 +2006,22 @@ impl Game {
             self.base().get_tree().quit();
             return;
         }
+        let shots = s.trials.bot.shots.is_some();
         if s.trials.bot.buy && s.trials.bot.open.is_empty() && s.trials.bot.opened {
             s.trials.bot.buy = false;
+            let Some(p) = crate::logic::cosmetic_catalog::trial_stock()
+                .first()
+                .cloned()
+            else {
+                return;
+            };
             self.trials_shop(s, 0);
-            if let Some(dir) = s.trials.bot.shots.clone() {
-                self.combat_screenshot(&dir, "trial_shop");
+            if shots {
+                s.trials.bot.menu_shot = Some((HubAct::Buy(p.key), "trial_shop", 0.0));
+            } else {
+                s.zone.close_overlay();
+                self.trials_hub_act(s, HubAct::Buy(p.key));
             }
-            s.zone.close_overlay();
-            if let Some(p) = crate::logic::cosmetic_catalog::trial_stock().first() {
-                self.trials_buy(s, &p.key.clone());
-            }
-            s.zone.close_overlay();
             return;
         }
         if s.trials.bot.opened {
@@ -2001,36 +2035,63 @@ impl Game {
             return;
         }
         if !s.trials.bot.open.is_empty() {
+            // With `--trial-shots`: first stand at the Trial Gate for a picture of it.
+            if shots && !s.trials.bot.gate_shot {
+                if let Some(at) = s.zone.props.as_ref().and_then(|p| p.trial_spot(false)) {
+                    if s.trials.bot.hub_t < 4.0 {
+                        s.player.bind_mut().teleport(at + V2::new(-22.0, -2.0));
+                        return;
+                    }
+                    self.trials_shot(s, "trial_gate_hub");
+                }
+                s.trials.bot.gate_shot = true;
+                return;
+            }
             let (kind, featured) = s.trials.bot.open.remove(0);
             s.trials.bot.opened = s.trials.bot.open.is_empty();
             s.trials.bot.left = false;
             s.trials.bot.shot.clear();
-            // As a player would: the board, then the choice.
-            self.trials_gate_menu(s);
-            if let Some(dir) = s.trials.bot.shots.clone() {
-                self.combat_screenshot(&dir, "trial_gate_board");
-            }
-            s.zone.close_overlay();
             let mods = if featured {
                 tr::featured(week_now()).1.bit()
             } else {
                 0
             };
-            self.trials_open(s, kind.num(), mods);
+            // As a player would: the board, then the choice.
+            self.trials_gate_menu(s);
+            let act = HubAct::Open(kind.num(), mods);
+            if shots {
+                s.trials.bot.menu_shot = Some((act, "trial_gate_board", 0.0));
+            } else {
+                s.zone.close_overlay();
+                self.trials_hub_act(s, act);
+            }
             return;
         }
         if s.trials.bot.join
             && let Some((_, zone, who)) = Self::trials_open_runs(s).into_iter().next()
         {
             s.trials.bot.opened = true;
-            if let Some(dir) = s.trials.bot.shots.clone() {
-                self.trials_gate_menu(s);
-                self.combat_screenshot(&dir, "trial_gate_join");
+            self.trials_gate_menu(s);
+            let act = HubAct::Join(zone, who);
+            if shots {
+                s.trials.bot.menu_shot = Some((act, "trial_gate_join", 0.0));
+            } else {
                 s.zone.close_overlay();
+                self.trials_hub_act(s, act);
             }
-            godot_print!("[trial] joining a party member in {zone}");
-            self.start_travel(s, &zone, Arrival::Ally(who));
         }
+    }
+
+    fn trials_hub_act(&mut self, s: &mut Session, act: HubAct) {
+        match act {
+            HubAct::Open(kind, mods) => self.trials_open(s, kind, mods),
+            HubAct::Join(zone, who) => {
+                godot_print!("[trial] joining a party member in {zone}");
+                self.start_travel(s, &zone, Arrival::Ally(who));
+            }
+            HubAct::Buy(key) => self.trials_buy(s, &key),
+        }
+        s.zone.close_overlay();
     }
 
     fn trials_shot(&mut self, s: &mut Session, name: &'static str) {
@@ -2047,8 +2108,14 @@ impl Game {
         if !s.trials.bot.on {
             return;
         }
+        // Screenshots want a slower, more readable pace.
+        let pace = if s.trials.bot.shots.is_some() {
+            2.5
+        } else {
+            1.0
+        };
         s.trials.bot.t += dt;
-        s.trials.bot.step_t += dt;
+        s.trials.bot.step_t += dt / pace;
         let Some(run) = s.trials.run.clone() else {
             return;
         };
@@ -2073,7 +2140,8 @@ impl Game {
             }
             Phase::Countdown => return,
             Phase::Done => {
-                if s.trials.bot.t > 3.0 {
+                s.trials.bot.done_t += dt;
+                if s.trials.bot.done_t > 1.0 && s.trials.results.is_some() {
                     self.trials_shot(s, "trial_results");
                 }
                 if s.trials.bot.leave && !s.trials.bot.left && s.trials.finished {
@@ -2109,9 +2177,6 @@ impl Game {
                         if let Some(y) = floor_y(z, x) {
                             s.player.bind_mut().teleport(V2::new(x, y - 1.0));
                         }
-                        if s.trials.bot.t > 20.0 && here > 1 {
-                            self.trials_shot(s, "trial_lantern_escort");
-                        }
                     }
                 } else if run.carrier.is_none()
                     && s.trials.pending.is_none()
@@ -2130,6 +2195,13 @@ impl Game {
                     // Defenders stay in the light, beside it.
                     s.trials.bot.step_t = 0.0;
                     let light = Self::trials_light(s);
+                    if here > 1
+                        && run.carrier.is_some()
+                        && run.secs > 8.0
+                        && (feet - light).length() < 90.0
+                    {
+                        self.trials_shot(s, "trial_lantern_escort");
+                    }
                     if (feet - light).length() > 70.0 {
                         let x = light.x - 24.0 - 10.0 * role as f32;
                         let z = s.zone.zone();
@@ -2169,7 +2241,8 @@ impl Game {
                     s.trials.bot.cycle = (s.trials.bot.cycle + 1) % mine.len();
                     let at = mine[s.trials.bot.cycle];
                     s.player.bind_mut().teleport(at + V2::new(0.0, -1.0));
-                    if here > 1 && s.trials.bot.t > 8.0 {
+                    let held = run.timers.iter().filter(|t| **t > 0.0).count();
+                    if here > 1 && run.open & 2 != 0 && held >= 1 {
                         self.trials_shot(s, "trial_plates_held");
                     }
                 }
