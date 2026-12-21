@@ -98,8 +98,8 @@ Exporting copies the extension library for the target platform from `target/rele
 that platform's library first (Windows: `coop_client.dll`, macOS: a universal
 `libcoop_client.dylib` made with `lipo`). Data files read at runtime (`*.json`, `levels/*.zone`)
 are in the presets' include filter. The [Build workflow](.github/workflows/build.yml) does all of
-this on GitHub: native libraries and `coop-server` on Linux/Windows (every push to `main`) and
-macOS (tags and manual runs), exports every platform from Linux, smoke-tests the exported Linux
+this on GitHub: native libraries and `coop-server` on Linux, Windows and macOS (every push to `main`),
+exports every platform from Linux, smoke-tests the exported Linux
 build, uploads `coop-action-rpg-<platform>.zip` / `coop-server-<platform>.zip`, and attaches
 them to a GitHub Release for `v*` tags. The relay server image: `docker compose up -d`
 ([docs/HOSTING.md](docs/HOSTING.md)).
