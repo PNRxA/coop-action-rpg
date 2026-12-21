@@ -383,7 +383,10 @@ impl SecretWalls {
 pub struct Backdrop {
     tint: Color,
     root: Gd<Node2D>,
-    layers: Vec<(Gd<Sprite2D>, f32)>,
+    /// (sprite, motion scale, drift px/s): tiled layers scrolled through their region.
+    layers: Vec<(Gd<Sprite2D>, f32, f32)>,
+    /// Light shafts (god rays): (sprite, x in the 700 px period).
+    shafts: Vec<(Gd<Sprite2D>, f32)>,
     size: Vector2,
 }
 
@@ -393,6 +396,24 @@ const BACKDROP_LAYERS: [(&str, f32, i32, f32); 3] = [
     // In front of gameplay: kept translucent so characters stay readable behind it.
     ("near", 1.25, z::BACKDROP_NEAR, 0.55),
 ];
+
+/// Motion scale of the light shafts and their period (wider than the screen, so they wrap).
+const SHAFT_SCALE: f32 = 0.55;
+const SHAFT_PERIOD: f32 = 700.0;
+
+fn backdrop_sprite(tex: &Gd<godot::classes::Texture2D>, zi: i32) -> Gd<Sprite2D> {
+    let mut s = Sprite2D::new_alloc();
+    s.set_texture(tex);
+    s.set_centered(false);
+    s.set_z_index(zi);
+    s.set_z_as_relative(false);
+    // Parallax layers are not lit (lanterns light the playfield, not the distant scenery)
+    // and skip the ambient darkening: their values are authored, and `Backdrop::set_tint`
+    // applies the scene mood instead.
+    s.set_light_mask(0);
+    s.set_material(&super::lighting::unshaded_material());
+    s
+}
 
 impl Backdrop {
     pub fn new(biome: Biome, parent: &mut Gd<Node2D>) -> Self {
@@ -404,28 +425,49 @@ impl Backdrop {
             let path = format!("res://assets/backgrounds/{}_bg_{name}.png", biome.id());
             let Some(tex) = texture(&path) else { continue };
             size = tex.get_size();
-            let mut s = Sprite2D::new_alloc();
-            s.set_texture(&tex);
-            s.set_centered(false);
+            let mut s = backdrop_sprite(&tex, zi);
             s.set_region_enabled(true);
             s.set_texture_repeat(TextureRepeat::ENABLED);
             s.set_region_rect(Rect2::new(Vector2::ZERO, size));
-            s.set_z_index(zi);
-            s.set_z_as_relative(false);
             s.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, alpha));
-            // Parallax layers are not lit (lanterns light the playfield, not the distant
-            // scenery) and skip the ambient darkening: their values are authored, and
-            // `Backdrop::set_tint` applies the scene mood instead.
-            s.set_light_mask(0);
-            s.set_material(&super::lighting::unshaded_material());
             root.add_child(&s);
-            layers.push((s, scale));
+            layers.push((s, scale, 0.0));
+        }
+        // Depth haze: a low fog band between the mid layer and the world, drifting slowly.
+        if let Some(tex) = texture(&format!("res://assets/lights/fog_{}.png", biome.id())) {
+            let fs = tex.get_size();
+            let mut s = backdrop_sprite(&tex, z::BACKDROP_MID + 2);
+            s.set_region_enabled(true);
+            s.set_texture_repeat(TextureRepeat::ENABLED);
+            s.set_region_rect(Rect2::new(Vector2::ZERO, Vector2::new(size.x, fs.y)));
+            s.set_position(Vector2::new(0.0, size.y - fs.y));
+            s.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.75));
+            root.add_child(&s);
+            layers.push((s, 0.6, 6.0));
+        }
+        // God rays falling from cracks above (warm in the foundry, pale elsewhere).
+        let mut shafts = Vec::new();
+        if let Some(tex) = texture("res://assets/lights/shaft.png") {
+            let tint = match biome {
+                Biome::Ruins => Color::from_rgba(0.34, 0.3, 0.42, 1.0),
+                Biome::Crystal => Color::from_rgba(0.2, 0.32, 0.42, 1.0),
+                Biome::Foundry => Color::from_rgba(0.34, 0.16, 0.08, 1.0),
+            };
+            for (k, x) in [40.0f32, 300.0, 520.0].into_iter().enumerate() {
+                let mut s = backdrop_sprite(&tex, z::BACKDROP_MID + 1);
+                s.set_material(&super::lighting::additive_material());
+                s.set_modulate(tint);
+                s.set_flip_h(k == 1);
+                root.add_child(&s);
+                shafts.push((s, x));
+            }
         }
         parent.add_child(&root);
         Self {
             tint: Color::WHITE,
             root,
             layers,
+            shafts,
             size,
         }
     }
@@ -442,9 +484,18 @@ impl Backdrop {
     pub fn follow(&mut self, view_centre: Vector2) {
         let half = self.size / 2.0;
         self.root.set_position((view_centre - half).round());
-        for (s, scale) in &mut self.layers {
-            let off = (view_centre.x * *scale).rem_euclid(self.size.x).round();
-            s.set_region_rect(Rect2::new(Vector2::new(off, 0.0), self.size));
+        let t = godot::classes::Time::singleton().get_ticks_msec() as f32 / 1000.0;
+        for (s, scale, drift) in &mut self.layers {
+            let off = (view_centre.x * *scale + t * *drift)
+                .rem_euclid(self.size.x)
+                .round();
+            let r = s.get_region_rect();
+            s.set_region_rect(Rect2::new(Vector2::new(off, 0.0), r.size));
+        }
+        let scroll = view_centre.x * SHAFT_SCALE;
+        for (s, x) in &mut self.shafts {
+            let sx = (*x - scroll).rem_euclid(SHAFT_PERIOD) - 30.0;
+            s.set_position(Vector2::new(sx.round(), 0.0));
         }
     }
 }
