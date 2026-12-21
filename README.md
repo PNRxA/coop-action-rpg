@@ -59,7 +59,11 @@ Open `godot/` in the Godot editor to work on scenes (`just editor`). Release bui
 | Jump (hold for higher) | Space or Z | A / Cross |
 | Slash | J or X | X / Square |
 | Dash | K, C or Shift | RB / RT |
-| Back to menu | Esc | Start |
+| Drink a tonic (quick-use, 4 s cooldown) | Q | Y / Triangle |
+| Inventory | Tab or I | Back / Select |
+| Character menu (inventory, sheet, wardrobe, quit) | Esc | Start |
+| Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
+| Open a chest | stand at it, Up | Up |
 
 Down-slash only works in the air; landing it on an enemy bounces you up (pogo).
 
@@ -71,10 +75,30 @@ godot --path godot -- --connect=ws://host:7777 --world=friends --name=Ada
 godot --path godot -- --customise                  # open the character creator
 godot --path godot -- --profile=alt                # separate save file (character_alt.json)
 godot --path godot -- --solo --bot                 # scripted input, for headless tests
+godot --path godot -- --solo --rpg-selftest        # scripted RPG-layer end-to-end check
+godot --path godot -- --solo --rpg-selftest --shots=/tmp/shots   # + PNG of every screen (not headless)
 ```
 
-The character (look, level, XP, bag, equipment) is saved client-side in Godot's `user://`
-directory and travels with the player to any world.
+Characters are saved client-side in Godot's `user://characters/` directory (one versioned JSON
+file per character; `--profile=x` uses `characters_x/`). The main menu's **Characters** screen
+creates, selects and deletes them. A character (look, level, attributes, coins, bag, equipment,
+wardrobe) travels with the player to any world.
+
+### RPG layer
+
+- **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown. Each level gives
+  a little base growth plus **3 attribute points** for Might (+2 Attack), Vigor (+6 HP, +1
+  Defence per 2) or Agility (+1% crit, +1% speed, +2% dash cooldown). Refunds are free.
+- **Weapons** come in 8 classes (short blade, long blade, hammer, spear, dagger, axe, staff,
+  scythe) that change hitbox reach, swing speed, damage and knockback.
+- **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
+  tonics and materials that are pulled in by a magnet. Rarity (common → epic) decides how many
+  rolled affixes an item gets and how strong they are. Nothing is auto-equipped.
+- **XP** from kills is shared by everyone in the world. **Death** drops 10% of carried coins
+  where you fell (go back for them); you respawn at the last checkpoint shrine.
+- **Looks never cost stats**: the wardrobe can show any part you own (or hide a slot) whatever
+  you wear, and hair/face/skin/dyes can be changed any time. Other players see changes live.
+- Menus pause the game only in solo; in co-op the world keeps running.
 
 ## Checks
 
@@ -100,6 +124,7 @@ loot. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Art/audio spec:
 
 ## Status
 
-Early scaffold: one placeholder test level (ASCII map), one enemy type, a placeholder item table,
-placeholder shapes for every paper-doll layer (sprite sheets are picked up automatically when they
+Early scaffold: one placeholder test level (ASCII map), one enemy type, a full item catalogue
+(`crates/client/src/logic/items.rs`) with placeholder drop/UI visuals, placeholder shapes for
+every paper-doll layer (sprite sheets are picked up automatically when they
 exist under `godot/assets/characters/`).

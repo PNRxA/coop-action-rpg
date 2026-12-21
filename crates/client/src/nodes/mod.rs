@@ -4,8 +4,11 @@
 pub mod appearance_rig;
 pub mod enemy;
 pub mod game;
+pub mod hud;
+pub mod loot_visuals;
 pub mod player;
 pub mod remote_player;
+pub mod theme;
 mod ui;
 
 use coop_protocol::Rgba8;

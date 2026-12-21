@@ -68,7 +68,9 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Damage to enemies | attacker detects the hit, authority applies it | `Event::HitEntity` → authority |
 | Enemy deaths | authority | `Event::EntityDied` (reliable) |
 | Damage to players | each victim, locally, from what they see | — |
-| Loot | each player rolls their own (instanced) | optional `Event::LootFound` toast |
+| Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
+| XP | every player grants itself the kill's XP on `EntityDied` (shared) | — |
+| Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 
 - The server makes the **first player in a world the authority**. When the authority leaves, the
   **oldest remaining player** (lowest id) becomes authority and everyone gets `AuthorityChanged`.
@@ -99,8 +101,22 @@ tick (60 Hz): network events → input → local player (`PlayerAvatar::tick`) �
 driver avoids cross-node borrow conflicts in gdext and keeps ordering explicit.
 
 Pure logic lives in `crates/client/src/logic/` (movement state machine, combat rects, enemy brain,
-stats/inventory/save, loot RNG, interpolation, level parsing, paper-doll layout) and is covered by
-`cargo test` without Godot.
+stats/items/inventory/save + migration, profiles, loot RNG, pickup physics, interpolation, level
+parsing, paper-doll layout) and is covered by `cargo test` without Godot.
+
+The RPG layer's Godot side is split out of `game.rs` into child modules of `game`
+(`game/rpg.rs` session loot/chests/potions/death, `game/menus.rs` character menu + character
+select, `game/characters.rs` profiles, `game/selftest.rs`), plus `nodes/hud.rs`,
+`nodes/loot_visuals.rs` and `nodes/theme.rs` (the single place that styles the UI; it picks up
+`assets/ui/` art automatically). Menus are rebuilt on every change and grab focus *deferred*,
+because `focus_entered` handlers need `&mut Game`, which is bound while a screen is built.
+
+### Character save
+
+`{"version": 2, "character": {...}}`, written atomically. Loading is tolerant: missing fields
+take defaults, unknown fields are ignored, unknown item ids are dropped, and version-1 saves
+(the pre-RPG format) are migrated. A save from a newer game version is refused rather than
+truncated.
 
 ## Scaling notes / future work
 
