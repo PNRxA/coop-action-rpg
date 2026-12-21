@@ -862,7 +862,10 @@ mod tests {
             .iter()
             .map(|b| {
                 let z = build_room(&w.zones[*b], &RoomId::first(0, 1));
-                (*b, crate::logic::reach::explore(&z, &[z.spawn], MoveParams::default()))
+                (
+                    *b,
+                    crate::logic::reach::explore(&z, &[z.spawn], MoveParams::default()),
+                )
             })
             .collect();
         let weeks = (0..60).chain(2_900..3_200);
@@ -901,7 +904,10 @@ mod tests {
                         assert!(
                             ok,
                             "{} (from {base}): {} at {:?} lands at {:?}, out of reach of the entry",
-                            z.id, s.kind, o.cell, (x, y)
+                            z.id,
+                            s.kind,
+                            o.cell,
+                            (x, y)
                         );
                     }
                 }

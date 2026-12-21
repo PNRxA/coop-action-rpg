@@ -577,6 +577,8 @@ impl Game {
         announce: bool,
     ) {
         let load_t0 = std::time::Instant::now();
+        // Zone load breakdown for the perf harness (cumulative ms at each step).
+        let mut load_marks: Vec<(&str, std::time::Duration)> = Vec::new();
         let _load_span = crate::logic::perf::span(crate::logic::perf::Sys::ZoneLoad);
         self.sounding_ensure(s, id);
         let world = s.zone.world.clone();
@@ -624,6 +626,7 @@ impl Game {
         s.world_root.add_child(&root);
         s.world_root.move_child(&root, 0);
         s.zone.secrets = build_zone_tiles(zone, &mut root);
+        load_marks.push(("tiles", load_t0.elapsed()));
         // Secrets this character found before start translucent (and give no XP again).
         let prefix = format!("{}#", zone.id);
         for key in &s.zone.progress.secrets {
@@ -632,6 +635,7 @@ impl Game {
             }
         }
         s.zone.backdrop = Some(Backdrop::new(zone.biome, &mut root));
+        load_marks.push(("backdrop", load_t0.elapsed()));
         crate::nodes::audio::biome(if zone.start { "hub" } else { zone.biome.id() });
         // Waypoints this character lit before start lit.
         let mut used = s.zone.used.clone();
@@ -641,6 +645,7 @@ impl Game {
             used.insert(w.id.clone());
         }
         s.zone.props = Some(ZoneProps::new(zone, &mut root, &used));
+        load_marks.push(("props", load_t0.elapsed()));
         let prop_lights = s
             .zone
             .props
@@ -648,6 +653,7 @@ impl Game {
             .map(ZoneProps::lights)
             .unwrap_or_default();
         s.zone.lighting.set_zone(zone, &prop_lights, &mut root);
+        load_marks.push(("lighting", load_t0.elapsed()));
         let belts = s.zone.props.as_ref().and_then(ZoneProps::conveyor_centre);
         crate::nodes::audio::set_loop("conveyor", "hazard_conveyor", belts, false);
         let level = balance().zone_level(id);
@@ -685,12 +691,15 @@ impl Game {
         }
         // World events: the zone's dormant event creatures (`game/coop_event.rs`).
         self.wev_build_pool(s, &mut root);
+        load_marks.push(("enemies", load_t0.elapsed()));
         // NPCs (who is there depends on this character's story).
         self.quests_zone_built(s, &mut root);
+        load_marks.push(("npcs", load_t0.elapsed()));
         s.zone.root = Some(root);
         s.level = Level::from_zone(zone);
         // This player's copies of the zone's resource nodes, and its stations.
         self.prof_enter_zone(s);
+        load_marks.push(("prof", load_t0.elapsed()));
         // Entity ids restart per zone: forget recent kills.
         s.combat.rewarded.clear();
         if s.net.is_none() {
@@ -768,6 +777,23 @@ impl Game {
         s.zone.banner_t = 2.5;
         let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;
         crate::logic::perf::event(crate::logic::perf::Sys::ZoneLoad, load_ms);
+        if crate::logic::perf::enabled() {
+            let mut prev = 0.0;
+            let steps: Vec<String> = load_marks
+                .iter()
+                .map(|(n, d)| {
+                    let ms = d.as_secs_f64() * 1000.0;
+                    let step = format!("{n}={:.1}", ms - prev);
+                    prev = ms;
+                    step
+                })
+                .collect();
+            godot_print!(
+                "[perf] zone load {id}: {} rest={:.1}",
+                steps.join(" "),
+                load_ms - prev
+            );
+        }
         godot_print!(
             "[zone] entered {id} from {from} ({}) in {load_ms:.1} ms",
             s.zone.presence_key()
