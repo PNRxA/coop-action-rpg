@@ -1,0 +1,796 @@
+//! Rebindable input: the table of game actions with their default keyboard and gamepad
+//! bindings, the player's current bindings, and the rules for changing them (conflicts swap,
+//! required actions never lose their last binding, reset to defaults).
+//!
+//! Engine-free: keys are Godot physical keycodes (`u32`), gamepad inputs are Godot joypad button
+//! indices / axes. `nodes::prefs` applies a [`Bindings`] to Godot's `InputMap` (only for the
+//! actions listed in [`ACTIONS`]; other actions in `project.godot` are left alone).
+//!
+//! **Adding an action** (e.g. ability slots): append an [`ActionDef`] to [`ACTIONS`]. Saved
+//! settings without it simply get its defaults, and it shows up on the Controls screen.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+/// Keyboard slots per action (primary, secondary, tertiary).
+pub const KEY_SLOTS: usize = 3;
+/// Gamepad slots per action.
+pub const PAD_SLOTS: usize = 2;
+
+/// One physical input.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "t", rename_all = "snake_case")]
+pub enum Bind {
+    /// Godot physical keycode.
+    Key { code: u32 },
+    /// Godot `JoyButton` index.
+    Button { index: u8 },
+    /// Godot `JoyAxis` index and direction.
+    Axis { axis: u8, positive: bool },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Device {
+    Keyboard,
+    Gamepad,
+}
+
+impl Device {
+    pub fn slots(self) -> usize {
+        match self {
+            Device::Keyboard => KEY_SLOTS,
+            Device::Gamepad => PAD_SLOTS,
+        }
+    }
+}
+
+impl Bind {
+    pub const fn key(code: u32) -> Self {
+        Bind::Key { code }
+    }
+    pub const fn button(index: u8) -> Self {
+        Bind::Button { index }
+    }
+    pub const fn axis(axis: u8, positive: bool) -> Self {
+        Bind::Axis { axis, positive }
+    }
+
+    pub fn device(self) -> Device {
+        match self {
+            Bind::Key { .. } => Device::Keyboard,
+            _ => Device::Gamepad,
+        }
+    }
+
+    /// Short label for a key cap / button glyph.
+    pub fn label(self) -> String {
+        match self {
+            Bind::Key { code } => key_name(code),
+            Bind::Button { index } => pad_button_name(index).to_owned(),
+            Bind::Axis { axis, positive } => pad_axis_name(axis, positive).to_owned(),
+        }
+    }
+}
+
+/// Godot `Key` codes used here (`KEY_SPECIAL` = 1 << 22).
+pub mod keys {
+    const S: u32 = 1 << 22;
+    pub const ESCAPE: u32 = S | 0x01;
+    pub const TAB: u32 = S | 0x02;
+    pub const BACKSPACE: u32 = S | 0x04;
+    pub const ENTER: u32 = S | 0x05;
+    pub const KP_ENTER: u32 = S | 0x06;
+    pub const INSERT: u32 = S | 0x07;
+    pub const DELETE: u32 = S | 0x08;
+    pub const HOME: u32 = S | 0x0D;
+    pub const END: u32 = S | 0x0E;
+    pub const LEFT: u32 = S | 0x0F;
+    pub const UP: u32 = S | 0x10;
+    pub const RIGHT: u32 = S | 0x11;
+    pub const DOWN: u32 = S | 0x12;
+    pub const PAGE_UP: u32 = S | 0x13;
+    pub const PAGE_DOWN: u32 = S | 0x14;
+    pub const SHIFT: u32 = S | 0x15;
+    pub const CTRL: u32 = S | 0x16;
+    pub const META: u32 = S | 0x17;
+    pub const ALT: u32 = S | 0x18;
+    pub const CAPS: u32 = S | 0x19;
+    pub const F1: u32 = S | 0x1C;
+    pub const F12: u32 = S | 0x27;
+    pub const SPACE: u32 = 32;
+    pub const fn ch(c: char) -> u32 {
+        c as u32
+    }
+}
+
+/// Godot `JoyButton` indices.
+pub mod pad {
+    pub const A: u8 = 0;
+    pub const B: u8 = 1;
+    pub const X: u8 = 2;
+    pub const Y: u8 = 3;
+    pub const BACK: u8 = 4;
+    pub const GUIDE: u8 = 5;
+    pub const START: u8 = 6;
+    pub const LSTICK: u8 = 7;
+    pub const RSTICK: u8 = 8;
+    pub const LB: u8 = 9;
+    pub const RB: u8 = 10;
+    pub const DUP: u8 = 11;
+    pub const DDOWN: u8 = 12;
+    pub const DLEFT: u8 = 13;
+    pub const DRIGHT: u8 = 14;
+    /// Axes.
+    pub const LX: u8 = 0;
+    pub const LY: u8 = 1;
+    pub const LT: u8 = 4;
+    pub const RT: u8 = 5;
+}
+
+pub fn key_name(code: u32) -> String {
+    use keys::*;
+    let named = match code {
+        ESCAPE => "Esc",
+        TAB => "Tab",
+        BACKSPACE => "Bksp",
+        ENTER | KP_ENTER => "Enter",
+        INSERT => "Ins",
+        DELETE => "Del",
+        HOME => "Home",
+        END => "End",
+        LEFT => "Left",
+        UP => "Up",
+        RIGHT => "Right",
+        DOWN => "Down",
+        PAGE_UP => "PgUp",
+        PAGE_DOWN => "PgDn",
+        SHIFT => "Shift",
+        CTRL => "Ctrl",
+        META => "Meta",
+        ALT => "Alt",
+        CAPS => "Caps",
+        SPACE => "Space",
+        _ => "",
+    };
+    if !named.is_empty() {
+        return named.to_owned();
+    }
+    if (F1..=F12).contains(&code) {
+        return format!("F{}", code - F1 + 1);
+    }
+    match char::from_u32(code) {
+        Some(c) if c.is_ascii_graphic() => c.to_ascii_uppercase().to_string(),
+        _ => format!("#{code}"),
+    }
+}
+
+pub fn pad_button_name(index: u8) -> &'static str {
+    match index {
+        pad::A => "A",
+        pad::B => "B",
+        pad::X => "X",
+        pad::Y => "Y",
+        pad::BACK => "Back",
+        pad::GUIDE => "Home",
+        pad::START => "Start",
+        pad::LSTICK => "L3",
+        pad::RSTICK => "R3",
+        pad::LB => "LB",
+        pad::RB => "RB",
+        pad::DUP => "D-Up",
+        pad::DDOWN => "D-Down",
+        pad::DLEFT => "D-Left",
+        pad::DRIGHT => "D-Right",
+        _ => "Btn",
+    }
+}
+
+pub fn pad_axis_name(axis: u8, positive: bool) -> &'static str {
+    match (axis, positive) {
+        (0, false) => "LS Left",
+        (0, true) => "LS Right",
+        (1, false) => "LS Up",
+        (1, true) => "LS Down",
+        (2, false) => "RS Left",
+        (2, true) => "RS Right",
+        (3, false) => "RS Up",
+        (3, true) => "RS Down",
+        (pad::LT, _) => "LT",
+        (pad::RT, _) => "RT",
+        _ => "Axis",
+    }
+}
+
+/// A rebindable game action.
+#[derive(Debug, Clone, Copy)]
+pub struct ActionDef {
+    /// Godot input action name.
+    pub id: &'static str,
+    /// Label on the Controls screen.
+    pub label: &'static str,
+    /// Must keep at least one binding per device (menus would become unreachable otherwise).
+    pub required: bool,
+    pub keys: &'static [Bind],
+    pub pad: &'static [Bind],
+}
+
+const fn act(
+    id: &'static str,
+    label: &'static str,
+    required: bool,
+    keys: &'static [Bind],
+    pad: &'static [Bind],
+) -> ActionDef {
+    ActionDef {
+        id,
+        label,
+        required,
+        keys,
+        pad,
+    }
+}
+
+use keys::ch;
+
+/// Every rebindable action with its defaults (mirrors `project.godot`'s `[input]` section, plus
+/// actions the game adds at runtime). Order = order on the Controls screen.
+pub const ACTIONS: &[ActionDef] = &[
+    act(
+        "move_left",
+        "Move left",
+        true,
+        &[Bind::key(ch('A')), Bind::key(keys::LEFT)],
+        &[Bind::axis(pad::LX, false), Bind::button(pad::DLEFT)],
+    ),
+    act(
+        "move_right",
+        "Move right",
+        true,
+        &[Bind::key(ch('D')), Bind::key(keys::RIGHT)],
+        &[Bind::axis(pad::LX, true), Bind::button(pad::DRIGHT)],
+    ),
+    act(
+        "move_up",
+        "Up / interact",
+        true,
+        &[Bind::key(ch('W')), Bind::key(keys::UP)],
+        &[Bind::axis(pad::LY, false), Bind::button(pad::DUP)],
+    ),
+    act(
+        "move_down",
+        "Down",
+        true,
+        &[Bind::key(ch('S')), Bind::key(keys::DOWN)],
+        &[Bind::axis(pad::LY, true), Bind::button(pad::DDOWN)],
+    ),
+    act(
+        "jump",
+        "Jump",
+        true,
+        &[Bind::key(keys::SPACE), Bind::key(ch('Z'))],
+        &[Bind::button(pad::A)],
+    ),
+    act(
+        "attack",
+        "Slash",
+        true,
+        &[Bind::key(ch('J')), Bind::key(ch('X'))],
+        &[Bind::button(pad::X)],
+    ),
+    act(
+        "dash",
+        "Dash",
+        false,
+        &[
+            Bind::key(ch('K')),
+            Bind::key(ch('C')),
+            Bind::key(keys::SHIFT),
+        ],
+        &[Bind::button(pad::RB), Bind::axis(pad::RT, true)],
+    ),
+    act(
+        "use_potion",
+        "Drink tonic",
+        false,
+        &[Bind::key(ch('Q'))],
+        &[Bind::button(pad::Y)],
+    ),
+    act(
+        "interact",
+        "Revive (hold)",
+        false,
+        &[Bind::key(ch('E'))],
+        &[Bind::button(pad::B)],
+    ),
+    act(
+        "ping",
+        "Ping",
+        false,
+        &[Bind::key(ch('G'))],
+        &[Bind::button(pad::LB)],
+    ),
+    act(
+        "emote",
+        "Emote wheel",
+        false,
+        &[Bind::key(ch('T'))],
+        &[Bind::axis(pad::LT, true)],
+    ),
+    act("chat", "Chat", false, &[Bind::key(keys::ENTER)], &[]),
+    act("inspect", "Inspect player", false, &[Bind::key(ch('V'))], &[]),
+    act(
+        "inventory",
+        "Inventory",
+        true,
+        &[Bind::key(ch('I')), Bind::key(keys::TAB)],
+        &[Bind::button(pad::BACK)],
+    ),
+    act(
+        "world_map",
+        "World map",
+        false,
+        &[Bind::key(ch('M'))],
+        &[Bind::button(pad::RSTICK)],
+    ),
+    act(
+        "menu",
+        "Pause menu",
+        true,
+        &[Bind::key(keys::ESCAPE)],
+        &[Bind::button(pad::START)],
+    ),
+];
+
+pub fn action_def(id: &str) -> Option<&'static ActionDef> {
+    ACTIONS.iter().find(|a| a.id == id)
+}
+
+/// Bindings of one action.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct ActionBinds {
+    pub keys: [Option<Bind>; KEY_SLOTS],
+    pub pad: [Option<Bind>; PAD_SLOTS],
+}
+
+impl ActionBinds {
+    fn from_def(d: &ActionDef) -> Self {
+        let mut b = Self::default();
+        for (slot, k) in b.keys.iter_mut().zip(d.keys) {
+            *slot = Some(*k);
+        }
+        for (slot, p) in b.pad.iter_mut().zip(d.pad) {
+            *slot = Some(*p);
+        }
+        b
+    }
+
+    pub fn slots(&self, device: Device) -> &[Option<Bind>] {
+        match device {
+            Device::Keyboard => &self.keys,
+            Device::Gamepad => &self.pad,
+        }
+    }
+
+    fn slots_mut(&mut self, device: Device) -> &mut [Option<Bind>] {
+        match device {
+            Device::Keyboard => &mut self.keys,
+            Device::Gamepad => &mut self.pad,
+        }
+    }
+
+    /// All bindings (keyboard first).
+    pub fn all(&self) -> impl Iterator<Item = Bind> + '_ {
+        self.keys.iter().chain(&self.pad).flatten().copied()
+    }
+
+    /// First binding for `device`, for prompts.
+    pub fn first(&self, device: Device) -> Option<Bind> {
+        self.slots(device).iter().flatten().next().copied()
+    }
+
+    fn count(&self, device: Device) -> usize {
+        self.slots(device).iter().flatten().count()
+    }
+}
+
+/// What [`Bindings::assign`] did besides setting the binding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Assigned {
+    /// Nothing else changed.
+    Plain,
+    /// The input was bound to another action; that action got this slot's previous binding
+    /// (or lost the input, when the slot was empty).
+    Swapped {
+        other: &'static str,
+        gave: Option<Bind>,
+    },
+    /// The input was already in another slot of the same action; the two slots swapped.
+    Moved,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BindError {
+    UnknownAction,
+    BadSlot,
+    /// The input belongs to the other device (e.g. a key into a gamepad slot).
+    WrongDevice,
+    /// The input is the last binding of a required action, which would be left unbound.
+    WouldUnbind(&'static str),
+    /// Reserved inputs that can't be bound to gameplay actions.
+    Reserved,
+}
+
+impl std::fmt::Display for BindError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            BindError::UnknownAction => write!(f, "unknown action"),
+            BindError::BadSlot => write!(f, "no such slot"),
+            BindError::WrongDevice => write!(f, "wrong device for this column"),
+            BindError::WouldUnbind(a) => {
+                let label = action_def(a).map_or(*a, |d| d.label);
+                write!(f, "'{label}' needs at least one binding")
+            }
+            BindError::Reserved => write!(f, "that input is reserved"),
+        }
+    }
+}
+
+/// The player's bindings for every action in [`ACTIONS`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bindings {
+    map: BTreeMap<&'static str, ActionBinds>,
+}
+
+impl Default for Bindings {
+    fn default() -> Self {
+        Self {
+            map: ACTIONS
+                .iter()
+                .map(|d| (d.id, ActionBinds::from_def(d)))
+                .collect(),
+        }
+    }
+}
+
+impl Bindings {
+    pub fn get(&self, action: &str) -> Option<&ActionBinds> {
+        self.map.get(action)
+    }
+
+    /// Label of the first binding of `action` for `device` (falls back to the other device).
+    pub fn prompt(&self, action: &str, device: Device) -> Option<Bind> {
+        let b = self.get(action)?;
+        b.first(device).or_else(|| {
+            b.first(match device {
+                Device::Keyboard => Device::Gamepad,
+                Device::Gamepad => Device::Keyboard,
+            })
+        })
+    }
+
+    /// Which action (and slot) currently has `bind`.
+    pub fn owner(&self, bind: Bind) -> Option<(&'static str, usize)> {
+        let dev = bind.device();
+        self.map.iter().find_map(|(id, b)| {
+            b.slots(dev)
+                .iter()
+                .position(|s| *s == Some(bind))
+                .map(|i| (*id, i))
+        })
+    }
+
+    /// Binds `bind` to `action`'s `slot` (of the bind's device). If another action had this
+    /// input, it gets this slot's previous binding instead (a swap), unless that would leave a
+    /// required action without any binding for the device.
+    pub fn assign(
+        &mut self,
+        action: &str,
+        slot: usize,
+        bind: Bind,
+    ) -> Result<Assigned, BindError> {
+        let def = action_def(action).ok_or(BindError::UnknownAction)?;
+        let dev = bind.device();
+        if slot >= dev.slots() {
+            return Err(BindError::BadSlot);
+        }
+        // Escape always opens the pause menu (so a bad binding can be undone).
+        if bind == Bind::key(keys::ESCAPE) && def.id != "menu" {
+            return Err(BindError::Reserved);
+        }
+        let old = self.map[def.id].slots(dev)[slot];
+        if old == Some(bind) {
+            return Ok(Assigned::Plain);
+        }
+        match self.owner(bind) {
+            Some((other, j)) if other == def.id => {
+                let slots = self.map.get_mut(def.id).expect("action").slots_mut(dev);
+                slots.swap(slot, j);
+                Ok(Assigned::Moved)
+            }
+            Some((other, j)) => {
+                let other_def = action_def(other).expect("known action");
+                let o = &self.map[other];
+                if other_def.required && old.is_none() && o.count(dev) == 1 {
+                    return Err(BindError::WouldUnbind(other_def.id));
+                }
+                self.map.get_mut(other).expect("action").slots_mut(dev)[j] = old;
+                self.map.get_mut(def.id).expect("action").slots_mut(dev)[slot] = Some(bind);
+                Ok(Assigned::Swapped {
+                    other: other_def.id,
+                    gave: old,
+                })
+            }
+            None => {
+                self.map.get_mut(def.id).expect("action").slots_mut(dev)[slot] = Some(bind);
+                Ok(Assigned::Plain)
+            }
+        }
+    }
+
+    /// Removes a binding (refused for the last binding of a required action).
+    pub fn clear(&mut self, action: &str, device: Device, slot: usize) -> Result<(), BindError> {
+        let def = action_def(action).ok_or(BindError::UnknownAction)?;
+        if slot >= device.slots() {
+            return Err(BindError::BadSlot);
+        }
+        let b = self.map.get_mut(def.id).expect("action");
+        if b.slots(device)[slot].is_none() {
+            return Ok(());
+        }
+        if def.required && b.count(device) == 1 {
+            return Err(BindError::WouldUnbind(def.id));
+        }
+        b.slots_mut(device)[slot] = None;
+        Ok(())
+    }
+
+    pub fn reset_action(&mut self, action: &str) {
+        if let Some(d) = action_def(action) {
+            // Take the defaults back from whoever has them now.
+            let fresh = ActionBinds::from_def(d);
+            for bind in fresh.all() {
+                if let Some((other, j)) = self.owner(bind)
+                    && other != d.id
+                {
+                    self.map.get_mut(other).expect("action").slots_mut(bind.device())[j] = None;
+                }
+            }
+            self.map.insert(d.id, fresh);
+        }
+    }
+
+    pub fn reset_all(&mut self) {
+        *self = Self::default();
+    }
+
+    /// Inputs bound to more than one action (empty for any state reachable through the API).
+    pub fn duplicates(&self) -> Vec<Bind> {
+        let mut seen = std::collections::HashSet::new();
+        let mut dup = Vec::new();
+        for b in self.map.values().flat_map(ActionBinds::all) {
+            if !seen.insert(b) {
+                dup.push(b);
+            }
+        }
+        dup
+    }
+
+    /// JSON object `{ action: { keys: [...], pad: [...] } }` (all actions).
+    pub fn to_json(&self) -> serde_json::Value {
+        serde_json::to_value(
+            self.map
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.clone()))
+                .collect::<BTreeMap<_, _>>(),
+        )
+        .unwrap_or_default()
+    }
+
+    /// Reads saved bindings over the defaults: unknown actions are ignored, missing ones keep
+    /// their defaults, a bind in a slot of the wrong device is dropped, and a saved state that
+    /// binds one input twice or leaves a required action unbound falls back to defaults for
+    /// the affected actions.
+    pub fn from_json(v: &serde_json::Value) -> Self {
+        let mut out = Self::default();
+        let Some(obj) = v.as_object() else {
+            return out;
+        };
+        for d in ACTIONS {
+            let Some(saved) = obj.get(d.id).and_then(serde_json::Value::as_object) else {
+                continue;
+            };
+            // Each entry on its own: a bad one is just an empty slot.
+            let read = |key: &str, dev: Device, out: &mut [Option<Bind>]| {
+                let list = saved.get(key).and_then(serde_json::Value::as_array);
+                for (slot, v) in out.iter_mut().zip(list.into_iter().flatten()) {
+                    *slot = serde_json::from_value::<Bind>(v.clone())
+                        .ok()
+                        .filter(|b| b.device() == dev);
+                }
+            };
+            let mut clean = ActionBinds::default();
+            read("keys", Device::Keyboard, &mut clean.keys);
+            read("pad", Device::Gamepad, &mut clean.pad);
+            if d.required && (clean.count(Device::Keyboard) == 0 || clean.count(Device::Gamepad) == 0)
+            {
+                continue;
+            }
+            out.map.insert(d.id, clean);
+        }
+        // Resolve duplicates: the later action in table order loses the input.
+        let mut seen = std::collections::HashSet::new();
+        for d in ACTIONS {
+            let b = out.map.get_mut(d.id).expect("action");
+            for dev in [Device::Keyboard, Device::Gamepad] {
+                for s in b.slots_mut(dev) {
+                    if let Some(x) = *s
+                        && !seen.insert(x)
+                    {
+                        *s = None;
+                    }
+                }
+            }
+        }
+        for d in ACTIONS.iter().filter(|d| d.required) {
+            let b = &out.map[d.id];
+            if b.count(Device::Keyboard) == 0 || b.count(Device::Gamepad) == 0 {
+                out.reset_action(d.id);
+            }
+        }
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_have_no_duplicates_and_every_required_action_is_bound() {
+        let b = Bindings::default();
+        assert!(b.duplicates().is_empty(), "{:?}", b.duplicates());
+        for d in ACTIONS.iter().filter(|d| d.required) {
+            let a = b.get(d.id).unwrap();
+            assert!(a.first(Device::Keyboard).is_some(), "{}", d.id);
+            assert!(a.first(Device::Gamepad).is_some(), "{}", d.id);
+        }
+        assert_eq!(
+            b.prompt("use_potion", Device::Keyboard).unwrap().label(),
+            "Q"
+        );
+        assert_eq!(b.prompt("use_potion", Device::Gamepad).unwrap().label(), "Y");
+        // No gamepad binding: falls back to the keyboard one.
+        assert_eq!(b.prompt("chat", Device::Gamepad).unwrap().label(), "Enter");
+    }
+
+    #[test]
+    fn conflicting_assignment_swaps() {
+        let mut b = Bindings::default();
+        // Bind the tonic to G (the ping key): ping gets Q.
+        let r = b.assign("use_potion", 0, Bind::key(ch('G'))).unwrap();
+        assert_eq!(
+            r,
+            Assigned::Swapped {
+                other: "ping",
+                gave: Some(Bind::key(ch('Q')))
+            }
+        );
+        assert_eq!(b.get("use_potion").unwrap().keys[0], Some(Bind::key(ch('G'))));
+        assert_eq!(b.get("ping").unwrap().keys[0], Some(Bind::key(ch('Q'))));
+        assert!(b.duplicates().is_empty());
+    }
+
+    #[test]
+    fn assigning_into_an_empty_slot_takes_the_input_away() {
+        let mut b = Bindings::default();
+        // dash slot 2 is Shift; bind ping's G into tonic's empty 2nd slot.
+        let r = b.assign("use_potion", 1, Bind::key(ch('G'))).unwrap();
+        assert_eq!(
+            r,
+            Assigned::Swapped {
+                other: "ping",
+                gave: None
+            }
+        );
+        assert_eq!(b.get("ping").unwrap().first(Device::Keyboard), None);
+        assert!(b.duplicates().is_empty());
+    }
+
+    #[test]
+    fn required_actions_keep_a_binding() {
+        let mut b = Bindings::default();
+        // Menu has only Esc; Esc is reserved for it anyway.
+        assert_eq!(
+            b.assign("jump", 2, Bind::key(keys::ESCAPE)),
+            Err(BindError::Reserved)
+        );
+        assert_eq!(
+            b.clear("menu", Device::Keyboard, 0),
+            Err(BindError::WouldUnbind("menu"))
+        );
+        // Start is menu's only pad binding: moving it into an empty slot elsewhere is refused.
+        assert_eq!(
+            b.assign("ping", 1, Bind::button(pad::START)),
+            Err(BindError::WouldUnbind("menu"))
+        );
+        // ...but swapping it for another binding is fine.
+        assert!(b.assign("ping", 0, Bind::button(pad::START)).is_ok());
+        assert_eq!(
+            b.get("menu").unwrap().pad[0],
+            Some(Bind::button(pad::LB))
+        );
+        // Clearing a secondary binding of a required action is fine.
+        assert!(b.clear("jump", Device::Keyboard, 1).is_ok());
+        assert_eq!(
+            b.clear("jump", Device::Keyboard, 0),
+            Err(BindError::WouldUnbind("jump"))
+        );
+    }
+
+    #[test]
+    fn device_and_slot_checks() {
+        let mut b = Bindings::default();
+        assert_eq!(
+            b.assign("jump", 3, Bind::key(ch('P'))),
+            Err(BindError::BadSlot)
+        );
+        assert_eq!(
+            b.assign("jump", 2, Bind::button(pad::A)),
+            Err(BindError::BadSlot)
+        );
+        assert_eq!(
+            b.assign("nope", 0, Bind::key(ch('P'))),
+            Err(BindError::UnknownAction)
+        );
+        // Same action, other slot: the slots swap.
+        assert_eq!(b.assign("jump", 1, Bind::key(keys::SPACE)), Ok(Assigned::Moved));
+        assert_eq!(b.get("jump").unwrap().keys[0], Some(Bind::key(ch('Z'))));
+    }
+
+    #[test]
+    fn reset_restores_defaults_and_takes_inputs_back() {
+        let mut b = Bindings::default();
+        b.assign("ping", 0, Bind::key(ch('Q'))).unwrap(); // tonic now has G
+        b.reset_action("use_potion"); // takes Q back from ping
+        assert_eq!(b.get("use_potion").unwrap().keys[0], Some(Bind::key(ch('Q'))));
+        assert_eq!(b.get("ping").unwrap().first(Device::Keyboard), None);
+        assert!(b.duplicates().is_empty());
+        b.reset_all();
+        assert_eq!(b, Bindings::default());
+    }
+
+    #[test]
+    fn json_roundtrip_and_tolerance() {
+        let mut b = Bindings::default();
+        b.assign("attack", 0, Bind::key(ch('L'))).unwrap();
+        b.assign("dash", 0, Bind::button(pad::LB)).unwrap();
+        let v = b.to_json();
+        assert_eq!(Bindings::from_json(&v), b);
+        // Garbage, unknown actions, wrong devices, duplicates, unbound required actions.
+        assert_eq!(Bindings::from_json(&serde_json::json!(3)), Bindings::default());
+        let v = serde_json::json!({
+            "nonsense": { "keys": [] },
+            "ping": { "keys": [{"t": "button", "index": 2}, null, null], "pad": [] },
+            "dash": { "keys": [{"t": "key", "code": 81}, null, null], "pad": [] },
+            "jump": { "keys": [null, null, null], "pad": [null, null] }
+        });
+        let r = Bindings::from_json(&v);
+        assert_eq!(r.get("ping").unwrap().first(Device::Keyboard), None);
+        // Q is both dash (earlier in the table) and the tonic: the tonic loses it.
+        assert_eq!(r.get("dash").unwrap().keys[0], Some(Bind::key(ch('Q'))));
+        assert_eq!(r.get("use_potion").unwrap().first(Device::Keyboard), None);
+        assert_eq!(r.get("jump"), Bindings::default().get("jump"));
+        assert!(r.duplicates().is_empty());
+    }
+
+    #[test]
+    fn names() {
+        assert_eq!(key_name(keys::ESCAPE), "Esc");
+        assert_eq!(key_name(ch('j')), "J");
+        assert_eq!(key_name(keys::F1 + 4), "F5");
+        assert_eq!(Bind::axis(pad::LT, true).label(), "LT");
+        assert_eq!(Bind::button(pad::START).label(), "Start");
+    }
+}

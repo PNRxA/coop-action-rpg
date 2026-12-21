@@ -1,0 +1,194 @@
+//! Social layer rules: the emote catalogue and wheel, chat text clean-up and wrapping for
+//! bubbles, and HUD number formatting. Engine-free (see `nodes/game/social.rs`).
+
+/// One emote. `id` goes over the network (`GameEvent::Emote`) and indexes the bubble atlas
+/// `assets/ui/emotes.png` (16x16 cells, one row).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EmoteDef {
+    pub id: u8,
+    pub key: &'static str,
+    pub name: &'static str,
+}
+
+const fn e(id: u8, key: &'static str, name: &'static str) -> EmoteDef {
+    EmoteDef { id, key, name }
+}
+
+/// Wheel order (clockwise from the top); ids are stable, append new ones.
+pub const EMOTES: [EmoteDef; 10] = [
+    e(0, "wave", "Wave"),
+    e(1, "heart", "Heart"),
+    e(2, "laugh", "Laugh"),
+    e(3, "cheer", "Cheer"),
+    e(4, "thumbs", "Nice!"),
+    e(5, "question", "Huh?"),
+    e(6, "alert", "Look out!"),
+    e(7, "sad", "Sad"),
+    e(8, "angry", "Grr"),
+    e(9, "sleepy", "Sleepy"),
+];
+
+/// Seconds an emote bubble stays up.
+pub const EMOTE_SECS: f32 = 2.6;
+/// Seconds a chat bubble stays up (plus a little per character).
+pub const CHAT_SECS: f32 = 4.0;
+pub const CHAT_MAX: usize = 100;
+/// Characters per bubble line (5x7 font: 6 px per character).
+pub const BUBBLE_COLS: usize = 22;
+pub const BUBBLE_LINES: usize = 3;
+
+pub fn emote(id: u8) -> Option<&'static EmoteDef> {
+    EMOTES.iter().find(|e| e.id == id)
+}
+
+/// Wheel slot for a stick/mouse direction (`y` down), or `None` inside the dead zone. Slot 0
+/// is straight up, then clockwise, one per emote.
+pub fn wheel_slot(x: f32, y: f32, dead: f32) -> Option<usize> {
+    if !(x.is_finite() && y.is_finite()) || (x * x + y * y).sqrt() < dead {
+        return None;
+    }
+    let n = EMOTES.len() as f32;
+    // Angle clockwise from up, in 0..TAU.
+    let a = x.atan2(-y).rem_euclid(std::f32::consts::TAU);
+    let step = std::f32::consts::TAU / n;
+    Some((((a + step / 2.0) / step) as usize) % EMOTES.len())
+}
+
+/// Offset of wheel slot `i` from the centre, `r` px out (y down).
+pub fn wheel_offset(i: usize, r: f32) -> (f32, f32) {
+    let a = i as f32 * std::f32::consts::TAU / EMOTES.len() as f32;
+    (a.sin() * r, -a.cos() * r)
+}
+
+/// Chat text as sent: trimmed, single-line, printable ASCII only (the bitmap font has no
+/// other glyphs; anything else becomes `?`), at most [`CHAT_MAX`] characters. `None` if empty.
+pub fn clean_chat(text: &str) -> Option<String> {
+    let t: String = text
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_graphic() || c == ' ' {
+                c
+            } else if c.is_whitespace() {
+                ' '
+            } else {
+                '?'
+            }
+        })
+        .take(CHAT_MAX)
+        .collect();
+    let t = t.trim().to_owned();
+    (!t.is_empty()).then_some(t)
+}
+
+/// Word-wraps for a bubble: at most `lines` lines of `cols` characters (long words are split,
+/// overflow ends with `..`).
+pub fn wrap(text: &str, cols: usize, lines: usize) -> Vec<String> {
+    let cols = cols.max(3);
+    let mut out: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut words: std::collections::VecDeque<String> =
+        text.split_whitespace().map(str::to_owned).collect();
+    while let Some(w) = words.pop_front() {
+        if w.len() > cols {
+            let (a, b) = w.split_at(cols);
+            words.push_front(b.to_owned());
+            words.push_front(a.to_owned());
+            continue;
+        }
+        let need = if cur.is_empty() { w.len() } else { cur.len() + 1 + w.len() };
+        if need <= cols {
+            if !cur.is_empty() {
+                cur.push(' ');
+            }
+            cur.push_str(&w);
+        } else {
+            out.push(std::mem::take(&mut cur));
+            cur = w;
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    if out.len() > lines {
+        out.truncate(lines);
+        if let Some(last) = out.last_mut() {
+            while last.len() + 2 > cols {
+                last.pop();
+            }
+            last.push_str("..");
+        }
+    }
+    out
+}
+
+/// Seconds a chat bubble with `text` stays up.
+pub fn chat_secs(text: &str) -> f32 {
+    CHAT_SECS + (text.len() as f32 * 0.04).min(3.0)
+}
+
+/// Compact counter for the HUD: `999`, `12.3k`, `1.2M`.
+pub fn compact(n: u32) -> String {
+    match n {
+        0..=99_999 => n.to_string(),
+        100_000..=999_999 => format!("{}k", n / 1000),
+        _ => format!("{:.1}M", f64::from(n) / 1_000_000.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn emote_ids_are_unique_and_dense() {
+        for (i, e) in EMOTES.iter().enumerate() {
+            assert_eq!(usize::from(e.id), i, "ids index the atlas");
+            assert_eq!(emote(e.id), Some(e));
+        }
+        assert!(EMOTES.len() >= 8);
+        assert_eq!(emote(200), None);
+    }
+
+    #[test]
+    fn wheel_maps_directions_to_slots() {
+        let n = EMOTES.len();
+        assert_eq!(wheel_slot(0.0, -1.0, 0.3), Some(0));
+        assert_eq!(wheel_slot(0.0, 1.0, 0.3), Some(n / 2));
+        assert_eq!(wheel_slot(-0.1, 0.1, 0.3), None);
+        assert_eq!(wheel_slot(f32::NAN, 0.0, 0.3), None);
+        // Every slot's own direction picks that slot.
+        for i in 0..n {
+            let (x, y) = wheel_offset(i, 1.0);
+            assert_eq!(wheel_slot(x, y, 0.3), Some(i));
+        }
+    }
+
+    #[test]
+    fn chat_cleanup() {
+        assert_eq!(clean_chat("   "), None);
+        assert_eq!(clean_chat(" hi\tthere\n"), Some("hi there".into()));
+        assert_eq!(clean_chat("caf\u{e9}!"), Some("caf?!".into()));
+        assert_eq!(clean_chat(&"x".repeat(300)).unwrap().len(), CHAT_MAX);
+    }
+
+    #[test]
+    fn wrapping() {
+        assert_eq!(wrap("hello there friend", 11, 3), vec!["hello there", "friend"]);
+        assert_eq!(wrap("abcdefghij", 4, 5), vec!["abcd", "efgh", "ij"]);
+        let w = wrap("one two three four five six seven", 9, 2);
+        assert_eq!(w.len(), 2);
+        assert!(w[1].ends_with(".."));
+        assert!(w.iter().all(|l| l.len() <= 9));
+        assert!(wrap("", 10, 2).is_empty());
+        assert!(chat_secs("hi") < chat_secs(&"x".repeat(80)));
+    }
+
+    #[test]
+    fn compact_numbers() {
+        assert_eq!(compact(0), "0");
+        assert_eq!(compact(99_999), "99999");
+        assert_eq!(compact(123_456), "123k");
+        assert_eq!(compact(2_500_000), "2.5M");
+    }
+}
