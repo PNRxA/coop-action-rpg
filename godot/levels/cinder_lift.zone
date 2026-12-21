@@ -1,5 +1,6 @@
 // Cinder Lift: a rest stop past the Great Kiln. Light the waypoint, rest at the shrine, ride
-// the old lift up; the gate to Lanternrest opens with the lever on the way up (a shortcut).
+// the old lift up to the landing that leads to Lanternrest. The landing's gate opens with the
+// lever on the way up, so the lift becomes a shortcut down from town.
 zone cinder_lift
 name Cinder Lift
 biome foundry
@@ -11,20 +12,20 @@ legend G gate lever=L
 legend f prop furnace
 legend h prop chain_hoist
 legend a sign Cinder Lift. The old cage still rises to Lanternrest.
-legend b sign Lanternrest is just above. The gate only works from below.
+legend b sign East: Lanternrest. The gate only works from below.
 grid
-##########2222############
-##########....############
-##########....############
-##########....############
-##.........===..h.......##
-##......................##
-##........====..........##
+##########################
+##########################
+##########################
+##########################
+##..............h.......##
 ##......................##
 ##......................##
-##........====..........##
 ##......................##
-##......G.........b.....##
+##.......................2
+##.......................2
+##.......................2
+##......G.........b......2
 ##.....###################
 ##.....###################
 ##.....#................##

@@ -90,6 +90,11 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | XP | every player grants itself the kill's XP on `EntityDied` (shared) | — |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 | Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
+| Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v5) |
+| Crumbling ledges | whoever stands on one | `Event::HazardTriggered { id }` (v5, not stored) |
+| Steam vents, moving platforms, conveyors | nobody (wall clock / static) | — |
+| Rest (world's dead enemies return) | the player resting | `Event::WorldRested` (v5, world-wide; the server forgets empty zones' snapshots) |
+| Waypoints lit, world progress | each player, locally (world progress file) | — |
 | Zone presence | the server (from `SetZone`) | `ServerMsg::Party` to the whole world |
 
 - The server makes the **first player in a zone its authority**. When the authority leaves the
@@ -197,6 +202,26 @@ continues it — a hand-over mid-windup, mid-charge or mid-boss-phase doesn't re
   (`bosses_defeated`) and, the first time, a guaranteed epic + coins. The boss respawns
   dormant (`respawn` seconds) and can be fought again.
 
+## World round 2 (protocol v5)
+
+- **Zone memory**: `ZoneWelcome` gained `empty_secs` (how long the zone sat empty). The server
+  no longer clears a zone's entity snapshot when its last player leaves; it records when it
+  emptied and hands both to the next player in (who becomes the authority). Enemy snapshots of
+  dead enemies carry the remaining respawn countdown in `EnemyAi::t`, so a new authority keeps
+  them dead on schedule (minus `empty_secs`). This is the only server change besides relaying
+  the two new events.
+- **New events** (appended): `HazardTriggered { id }` (relayed in the zone, not stored) and
+  `WorldRested` (relayed to the whole world like chat; on receipt the server drops the
+  snapshots of zones nobody is in).
+- **Second boss** (`archetype: boss` with `ai.boss.style: "wraith"`): same framework (dormant,
+  intro, phases at HP thresholds, stagger, wipe reset, player scaling, arena gate, `EnemyCue`s,
+  replicated AI state so a hand-over mid-dash or mid-dive continues), its own move set in
+  `logic/enemy_ai/wraith.rs`; it flies during leaps/perches (`Drive::fly`).
+- **New archetypes**: `guard` (blocks side hits from the front: `EnemyBrain::blocks(knock)`
+  uses the hit's knockback direction, so the attacker's prediction and the authority's verdict
+  agree; a blocked hit is `HitResolved { applied: true }` with unchanged HP), `burrower`
+  (untouchable while under the floor: hits are `Ignored`), `lobber`, `swarm`.
+
 ## Threading (client)
 
 Godot objects are only touched on the main thread. `NetClient::connect` spawns a dedicated
@@ -261,6 +286,8 @@ elite })` and counts the kill for bounties and the compendium.
   if it ever shows in profiles.
 - Interest management (only relay nearby players) becomes relevant with very large worlds/player
   counts; `PlayerState` already carries position for that.
-- Persistence of world state (placed blocks, chests) would need either the authority to upload
-  snapshots or a server-side store; deliberately out of scope for a relay.
+- Zone memory (v5) is the authority's last snapshot kept in memory per zone while it is empty
+  (up to an hour), plus the shared prop states; nothing survives the world itself (the last
+  player leaving drops it). A server-side store would be needed for that; deliberately out of
+  scope for a relay.
 - No auth/accounts; names are free text. Add a lightweight token if public servers appear.
