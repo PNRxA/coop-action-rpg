@@ -254,7 +254,7 @@ impl Game {
         let mut dcol = vbox(4);
         let mut rt = RichTextLabel::new_alloc();
         rt.set_fit_content(true);
-        rt.set_custom_minimum_size(Vector2::new(150.0, 0.0));
+        rt.set_custom_minimum_size(Vector2::new(150.0, 230.0));
         rt.set_scroll_active(false);
         rt.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         dcol.add_child(&rt);
