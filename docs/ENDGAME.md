@@ -87,6 +87,10 @@ the same landing offers: compare depths with friends. Pool: 17 combat zones from
 - Rooms are built on demand by each client (`sounding::build_room`, deterministic) and inserted
   into its world when travelling or entering; they are not saved as the last zone, not
   discovered, and not drawn on the world map.
+- A room is entered at its base zone's spawn, except shaft zones whose spawn can't reach every
+  foe once the exits are walled (`ROOM_ENTRY`: the Hollow Drop and the Prism Chimney are
+  entered from the top). Ceiling droppers' spawners take fliers from the air roster (a walker
+  on a ceiling could fall into a pit no one can reach).
 
 ## Tests
 
@@ -94,7 +98,17 @@ the same landing offers: compare depths with friends. Pool: 17 combat zones from
   offers for everyone in a week, a new dive next week, no repeats), landings, depth and
   modifier scaling, rewards bounded and paid once per run and depth, vote tallies, room
   building (walled exits, stripped objects, re-rolled roster, the line, squalls, deterministic).
-- Smoke `sounding` (solo: a dive from the well through five fathoms and a landing vote) and
-  `sounding-coop` (two divers; a third drops in mid-run through travel-to-ally and builds the
+- `every_room_of_many_weeks_can_be_cleared`: a sweep over 360 weekly seeds, 20 fathoms each
+  (the first offer voted at every landing): every room has foes and every walker, turret or
+  warden lands on a floor a player without movement unlocks can reach from the room's entry.
+- Smoke `sounding` (solo: three dives with fixed weekly seeds, `--sounding-seed=<week>:<run>`,
+  from the well through a landing vote to a cleared fathom 6: one votes Pack Hunters into an
+  eight-foe room, one dives through the Prism Chimney, one votes Squalls) and `sounding-coop`
+  (two divers on a fixed seed; a third drops in mid-run through travel-to-ally and builds the
   same room). Test hook `--sounding-bot=<depth>`: start a dive at the well and go deeper as soon
-  as a fathom is clear, voting the first offer at landings.
+  as a fathom is clear, voting the first offer at landings; every second it steps next to the
+  nearest standing foe unless one is at hand (the fight bot only finds foes on its own floor).
+- The old flake: the stage used the real week, the bot stopped helping at its last fathom (the
+  fight bot alone had to find every foe of that week's room) and stepped to a foe only every
+  4 s, so a week whose fathom 6 rolled Pack Hunters (foes rise after 25 s) into a room of seven
+  or more never cleared.

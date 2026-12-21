@@ -89,7 +89,7 @@ wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room
 outfit-codes|90|core|outfit codes: wear a code in the dressing room, save an outfit slot, reload the account
 cosmetics-migrate|60|core|a pre-cosmetics save's look (old face = eyes + mouth + brows) loads and plays
 cosmetics-coop|150||two clients: a live look change, a companion and a group photo seen by the other; wishlist from inspect
-cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged, no errors
+cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged, no errors; background-composed looks pixel-identical to Godot-loaded ones
 coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a dialogue in progress, a trade (items + coins, saved)
 coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
 world-event|300||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
@@ -548,6 +548,10 @@ stage_cosmetics-crowd() {
   grep -q "\[perf-cos\] crowd=20 layered=false draw_calls_avg=" "$L" || fail "no crowd frame stats"
   no_errors "$L" || fail "errors with a crowd of dressed players"
   grep "\[perf-cos\] crowd=" "$L" | tail -1 | sed 's/^/   /'
+  # Looks composed by the background pipeline (PNG decoded by the game) are pixel-identical to
+  # the ones composed from Godot's image loader.
+  gd --quit-after 200 -- --solo --zone=hub --bot --route= --cosmetics-test=compose-check --profile=smoke-cc >"$D/check.log" 2>&1
+  grep -q "\[cos-test\] compose-check ok" "$D/check.log" || { grep "compose-check" "$D/check.log"; fail "composed looks differ between the pipeline and Godot's loader"; }
 }
 
 stage_combat() {

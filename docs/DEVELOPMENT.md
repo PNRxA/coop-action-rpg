@@ -78,11 +78,15 @@ menus.
 | `--econ-selftest --zone=hub` | Economy end-to-end check. |
 | `--frontend-test --profile=t` | Scripted menu flow test. |
 | `--social-test` | Emote, chat and inspect test (with `--connect=`, `--bot`). |
-| `--cosmetics-test=coop-a\|coop-b\|codes\|migrate\|crowd=N` `--layered-rig` | Cosmetics checks and the crowd benchmark ([COSMETICS.md](COSMETICS.md#tests)). |
+| `--cosmetics-test=coop-a\|coop-b\|codes\|migrate\|crowd=N[,pets]\|compose-check` `--layered-rig` | Cosmetics checks and the crowd benchmark ([COSMETICS.md](COSMETICS.md#tests)). |
 | `--prof-test` / `--prof-test=coop [--prof-feast]` / `--prof-test=gather` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
 | `--prof-bot` | The bot plays any professions skill check that's started. |
+| `--sounding-seed=2973:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
+| `--soak-hop=SECS` | With `--monkey`: every SECS travel to the next zone of a fixed tour, every other time in a new outfit (`scripts/soak.sh`). |
+| `--perf-harness=NAME` `--perf-warmup=N` `--perf-frames=N` `--perf-out=FILE` `--perf-quit` | Perf harness: per-system timing on, after N warm-up frames record N frames, print `[perf-summary] {json}` ([PERFORMANCE.md](PERFORMANCE.md)). |
+| `--perf-overlay` (or F3 in game) `--perf-soak=SECS` `--perf-shot=FILE` | The debug overlay; `[perf-soak]` memory / node lines every SECS; a screenshot when the harness finishes. |
 
 ### Test hooks
 
@@ -140,6 +144,7 @@ clients, against a real relay server where a stage needs one):
 scripts/smoke.sh --list                 # every stage, its group(s), timeout and what it covers
 scripts/smoke.sh core                   # the per-push subset (~2 min on 4 cores)
 scripts/smoke.sh nightly                # the soak stages (monkey solo + four clients)
+scripts/smoke.sh perf                   # release perf budgets (not in full; run it alone)
 scripts/smoke.sh                        # everything ("full")
 scripts/smoke.sh boss-coop exits -j2    # chosen stages, two at a time
 scripts/smoke.sh --exported=dist/.../coop-action-rpg.x86_64 export   # a packaged build
