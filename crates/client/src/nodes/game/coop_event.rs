@@ -551,7 +551,9 @@ impl Game {
             _ => None,
         };
         // In a Lantern Trial its own tracker has this spot (the event is elsewhere anyway).
-        let view = if crate::logic::trials::is_trial(&s.zone.zone_id) {
+        let view = if crate::logic::trials::is_trial(&s.zone.zone_id)
+            || super::ui_tour::fake(|f| f.trial)
+        {
             None
         } else {
             view

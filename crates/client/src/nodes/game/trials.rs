@@ -1745,7 +1745,8 @@ impl Game {
         let size = panel.get_size();
         panel.set_position(Vector2::new(
             ((640.0 - size.x) / 2.0).round(),
-            (340.0 - size.y).min(222.0).round(),
+            // Above the interaction prompt (bottom centre).
+            (286.0 - size.y).min(206.0).round(),
         ));
         s.trials.results = Some((root, RESULTS_SECS));
     }
