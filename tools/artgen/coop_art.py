@@ -32,18 +32,18 @@ def beacon(state="lit", f=0):
     roof = p.poly([(8, 9), (16, 2), (24, 9)])
     lit = state != "dormant"
     if lit:
-        bright = 1.4 if state == "triumph" else 1.0
         fl = [0.0, 0.7, 1.2, 0.5, -0.4, 0.3][f % 6]
         # Halo behind everything (alpha only where the sprite is still clear).
         clear = p.rgba[..., 3] == 0
-        halo_r = 13 * bright + (f % 3) * 0.6
+        # (Within the 32 px cell: the halo may not touch its edges.)
+        halo_r = (14.0 if state == "triumph" else 12.5) + (f % 3) * 0.5
         p.put(p.ell(16, 16, halo_r, halo_r) & clear & ~p.ell(16, 16, halo_r - 3, halo_r - 3), (245, 196, 90, 45))
         p.put(p.ell(16, 16, halo_r - 3, halo_r - 3) & clear, (245, 196, 90, 80))
         if state == "triumph":
             for k in range(8):
                 a = k * math.pi / 4 + f * 0.13
                 ray = p.line((16 + 9 * math.cos(a), 16 + 9 * math.sin(a)),
-                             (16 + 15 * math.cos(a), 16 + 15 * math.sin(a)))
+                             (16 + 14 * math.cos(a), 16 + 14 * math.sin(a)))
                 p.put(ray & clear, (251, 234, 166, 200))
         glass = cage
         p.put(glass, (122, 70, 40, 255))
@@ -73,3 +73,6 @@ PROPS = {
         ("triumph", [beacon("triumph", f) for f in range(6)], 12, True)],
         note="world-event beacon (Lantern Vigil / Elite Hunt ground); creatures converge on it"),
 }
+
+# The stone foot stands on the cell's bottom row (the anchor).
+EDGE_OK = {k: ("bottom",) for k in PROPS}
