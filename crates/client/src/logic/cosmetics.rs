@@ -17,7 +17,7 @@ pub enum DyeSource {
     Free,
     /// Sold in the merchant's cosmetics tab.
     Shop(u32),
-    /// Made at the forge (see `data/recipes.json`).
+    /// Made at the forge or the still (see `data/recipes.json`).
     Craft,
     /// Granted by a compendium milestone.
     Reward,
@@ -102,6 +102,11 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("dusk_violet", "Dusk Violet", 150, 70, 230, Craft),
     mk_dye("amber_glow", "Amber Glow", 255, 190, 60, Craft),
     mk_dye("shell_bone", "Shell Bone", 235, 220, 190, Craft),
+    // Still-brewed dyes (professions).
+    mk_dye("sporebloom", "Sporebloom", 70, 190, 150, Craft),
+    mk_dye("deepwater", "Deepwater", 20, 70, 120, Craft),
+    mk_dye("quartzlight", "Quartzlight", 225, 245, 255, Craft),
+    mk_dye("slagglow", "Slagglow", 255, 120, 20, Craft),
     // Compendium rewards.
     mk_dye("lantern_gold", "Lantern Gold", 255, 214, 90, Reward),
     mk_dye("gloam", "Gloam", 70, 40, 110, Reward),

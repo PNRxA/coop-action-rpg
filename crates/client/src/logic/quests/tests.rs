@@ -752,6 +752,71 @@ fn placements(w: &WorldDef) -> BTreeMap<String, Vec<String>> {
     out
 }
 
+fn item_ok(i: u16) -> bool {
+    crate::logic::items::item_def(i).is_some()
+}
+
+#[test]
+fn professions_objectives() {
+    let q = r#""p": {"name": "P", "kind": "side", "giver": "ann", "summary": "",
+      "steps": [{"text": "s", "objectives": [
+        {"type": "gather", "skill": "delving", "count": 5, "text": "g"},
+        {"type": "catch", "count": 2, "text": "c"},
+        {"type": "produce", "skill": "stillwork", "count": 2, "text": "p"},
+        {"type": "feast", "with_ally": true, "text": "f"}]}]},"#;
+    let q = T_QUESTS.replacen("{\"quests\": {", &format!("{{\"quests\": {{{q}"), 1);
+    let cat = QuestCatalog::parse(T_NPCS, T_DIALOGUE, &q, T_SKILLS).unwrap();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    s.start(&cat, "p", &mut w);
+    let gather = |sk: &str, n| QuestEvent::Gather {
+        skill: sk.into(),
+        item: 1101,
+        count: n,
+    };
+    s.on_event(&cat, &gather("foraging", 3), &mut w);
+    assert_eq!(count(&s, "p", 0), 0, "other skill");
+    s.on_event(&cat, &gather("delving", 3), &mut w);
+    s.on_event(&cat, &gather("delving", 3), &mut w);
+    assert_eq!(count(&s, "p", 0), 5, "counts items, capped");
+    s.on_event(&cat, &QuestEvent::Catch { item: 1 }, &mut w);
+    s.on_event(&cat, &QuestEvent::Catch { item: 2 }, &mut w);
+    let produce = |sk: &str| QuestEvent::Produce {
+        skill: sk.into(),
+        recipe: "x".into(),
+        count: 2,
+    };
+    s.on_event(&cat, &produce("hearthcraft"), &mut w);
+    assert_eq!(count(&s, "p", 2), 0);
+    s.on_event(&cat, &produce("stillwork"), &mut w);
+    s.on_event(&cat, &QuestEvent::Feast { allies: 0 }, &mut w);
+    assert!(s.is_active("p"), "the feast needs an ally");
+    s.on_event(&cat, &QuestEvent::Feast { allies: 2 }, &mut w);
+    assert!(s.is_done("p"));
+}
+
+#[test]
+fn every_profession_skill_has_a_quest() {
+    let cat = quests();
+    for skill in [
+        "delving",
+        "foraging",
+        "angling",
+        "scrounging",
+        "hearthcraft",
+        "stillwork",
+    ] {
+        assert!(
+            crate::logic::skills::skills().skill(skill).is_some(),
+            "{skill}"
+        );
+        let has = cat
+            .quests
+            .values()
+            .any(|q| q.rewards.xp.iter().any(|x| x.skill == skill));
+        assert!(has, "no quest trains {skill}");
+    }
+}
+
 #[test]
 fn content_size() {
     let cat = quests();
@@ -836,6 +901,17 @@ fn content_references_exist() {
                         }
                     }
                     ObjKind::Chest { zone: Some(z) } => assert!(zone(z), "{at}: zone {z}"),
+                    ObjKind::Gather { skill, item } => {
+                        if let Some(s) = skill {
+                            assert!(skills.skill(s).is_some(), "{at}: skill {s}");
+                        }
+                        if let Some(i) = item {
+                            assert!(self::item_ok(*i), "{at}: item {i}");
+                        }
+                    }
+                    ObjKind::Produce { skill: Some(s), .. } => {
+                        assert!(skills.skill(s).is_some(), "{at}: skill {s}")
+                    }
                     _ => {}
                 }
                 if let ObjKind::Reach { zone: z, x, y, .. } = &o.kind {
@@ -1208,6 +1284,34 @@ impl<'a> Sim<'a> {
             ObjKind::Action { action } => ev(self, QuestEvent::Action(*action)),
             ObjKind::Flag { flag } => panic!("{q}: flag objective `{flag}` has no player action"),
             ObjKind::Party => self.w.allies = 1,
+            ObjKind::Gather { skill, item } => ev(
+                self,
+                QuestEvent::Gather {
+                    skill: skill.clone().unwrap_or_else(|| "delving".into()),
+                    item: item.unwrap_or(1101),
+                    count: 1,
+                },
+            ),
+            ObjKind::Catch { item } => ev(
+                self,
+                QuestEvent::Catch {
+                    item: item.unwrap_or(1),
+                },
+            ),
+            ObjKind::Produce { skill, recipe } => ev(
+                self,
+                QuestEvent::Produce {
+                    skill: skill.clone().unwrap_or_else(|| "hearthcraft".into()),
+                    recipe: recipe.clone().unwrap_or_else(|| "any".into()),
+                    count: 1,
+                },
+            ),
+            ObjKind::Feast { with_ally } => ev(
+                self,
+                QuestEvent::Feast {
+                    allies: usize::from(*with_ally),
+                },
+            ),
         }
         self.s.tick(self.cat, 0.1, &mut self.w);
         self.w.allies = 0;

@@ -92,6 +92,8 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
 | Skill XP | every player splits the kill's XP on `EntityDied` over the skills it used in that fight (its own hit ledger; allies get a share in skills used recently); all other skill XP is local | `PlayerState::{level (Combat), total_level, aura}` (v8), `SkillLevelUp` (v8) |
 | Skill auras | each player applies allies' aura bits to itself when near them | `PlayerState::aura` |
+| Resource nodes (harvest state, respawn, rich roll), gathering checks, crafting, buffs | each player, locally (every player has their own copy of each node) | `Gathering`, `Gathered` (v9, cosmetic: animation, loot pop) |
+| Camp-fire feasts | each player in range applies it to itself (victim-authoritative) | `CampFeast` (v9) |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 | Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
 | Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v7) |

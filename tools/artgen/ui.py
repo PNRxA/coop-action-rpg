@@ -30,7 +30,8 @@ def icon(name):
     import econ_art
     import kit_art
     import skill_art
-    for key, _, fn in ui2.NEW_ICONS + econ_art.ICONS + kit_art.ICONS + skill_art.ICONS:
+    import prof_art
+    for key, _, fn in ui2.NEW_ICONS + econ_art.ICONS + kit_art.ICONS + skill_art.ICONS + prof_art.ICONS:
         if key == name:
             return ui2._icon(fn)
     p = Painter(16, 16)
@@ -151,6 +152,8 @@ import kit_art as _kit_art  # noqa: E402
 ICONS = ICONS + [(k, n) for k, n, _ in _kit_art.ICONS]
 import skill_art as _skill_art  # noqa: E402
 ICONS = ICONS + [(k, n) for k, n, _ in _skill_art.ICONS]
+import prof_art as _prof_art  # noqa: E402
+ICONS = ICONS + [(k, n) for k, n, _ in _prof_art.ICONS]
 
 
 def health_pip(full):

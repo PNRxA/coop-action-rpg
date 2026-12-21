@@ -4,8 +4,11 @@ There is no single character level. Everything the player does trains a **skill*
 levels from 1 to 50 on its own XP and has its own small **tree**, bought with that skill's
 points only. Two derived numbers stand in where one number is still needed:
 
-- **Total level** = the sum of every skill's level (18 at the start, 900 at the end). Relic
-  slots grow with it; the inspect panel and character select show it.
+- **Total level** = the sum of every skill's level (24 at the start, 1200 at the end). Relic
+  slots grow with it; the inspect panel and character select show it. Thresholds derived from
+  Total (relic slots, the compendium's Total milestones) are authored for `total_baseline` (18)
+  skills and shift by one for every skill added since (each starts at level 1), so adding
+  skills never changes a character's entitlements (`SkillCatalog::total_shift`).
 - **Combat level** = `(2 x best weapon skill + Barkhide + Emberlore) / 4` (formula in data).
   Enemy and loot scaling, gear requirements, the merchant's stock and prices, bounty rewards,
   nameplates, the party list and `PlayerState.level` / `PlayerProfile.level` use it.
@@ -29,7 +32,9 @@ same file as the fallback).
 | Gleaning | chests, breakables, materials and coins picked up | pickup reach, coins, extra materials / gear / gems |
 | Haggling | coins spent and earned at the merchant | lower prices, better sell prices, extra stock slots |
 | Wayfaring | everything through `Game::on_discovery` (new zones a lot, secrets, waypoints lit, levers), known zones a little, shrines, gates | zone haste, a map that shows undiscovered zones, hazard (spike) ward, a bonus to its own XP |
-| Kinship | assists, fighting near allies, healing allies, reviving | **auras** for allies near you (damage, damage taken, regen; empowered), revive speed / HP, more XP from allies' kills, **Quickening Chime** |
+| Kinship | assists, fighting near allies, healing allies, reviving, gathering near allies, serving feasts | **auras** for allies near you (damage, damage taken, regen; empowered), revive speed / HP, more XP from allies' kills, **Quickening Chime** |
+| Delving, Foraging, Angling, Scrounging (gathering) | harvesting resource nodes (a skill check each; XP per harvest by node tier, quality, rich nodes) | wider timing windows, more yield, rare finds, rich nodes, faster regrowth; see [PROFESSIONS.md](PROFESSIONS.md) |
+| Hearthcraft, Stillwork (production) | cooking at the kitchen / camp-fires, brewing at the still (XP per craft by recipe level) | fine batches, buff strength / duration, saved ingredients, extra outputs |
 
 Quests and talking feed skills too, through `skills.json` `quest_xp` (rates for quest
 rewards and dialogue choices, a small payment per finished objective to the skill its type
@@ -78,7 +83,10 @@ Node effects use the same vocabulary as relics (`kit::data::EffectKind`): stats 
 `heal_power_pct`, `potion_heal_pct`, `upgrade_cost_pct`, `reroll_cost_pct`,
 `craft_cost_pct`, `salvage_bonus_pct`, `material_find_pct`, `gear_find_pct`, `gem_find_pct`,
 `buy_discount_pct`, `sell_bonus_pct`, `shop_slots`, `map_reveal`, `hazard_ward_pct`,
-`aura_damage`, `aura_defence`, `aura_regen`, `aura_power`, `shared_xp_pct`, `skill_xp_pct`.
+`aura_damage`, `aura_defence`, `aura_regen`, `aura_power`, `shared_xp_pct`, `skill_xp_pct`,
+and the per-skill profession kinds `yield_pct`, `window_pct`, `rare_find_pct`, `respawn_pct`,
+`rich_chance_pct`, `quality_pct`, `input_save_pct`, `buff_secs_pct`, `buff_power_pct` (they act
+on the tree's own skill; `Bonuses::prof`).
 `skills::effects::tree_bonuses` folds bought nodes into the same `Bonuses` aggregate relics
 produce; `Character::bonuses()` merges both, and everything reads that.
 
@@ -92,6 +100,11 @@ other skills start at half the old level, the in-level XP carries over to the we
 every tree is spent in its default order, abilities learned before stay learned, and wall /
 double jump earned by level stay unlocked. Relic slots by Total level match the old
 slots-by-level for migrated characters.
+
+Professions (after save v5) added six skills and a defaulted `prof` field: older saves load
+with the new skills at level 1 and an empty professions state; relic slots and Total-level
+milestones stay where they were (`total_baseline`). Brews that moved from the forge to the
+still accept Anvilwork at the old level (`legacy`).
 
 ## Network (protocol v8)
 

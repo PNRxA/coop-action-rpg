@@ -39,12 +39,16 @@ the ending Mott moves in too.
 **Main chain** (14): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
 The Dimming, Lost Lines, Down the Hollow, Glimmer and Grief, The Lamp-Bearer (Colossus), What It
 Carried, Through the Cinder Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
-Home. **Side quests** (18), at least one per non-combat skill: Proof of the Hammer, Small
+Home. **Side quests** (25), at least one per non-combat skill: Proof of the Hammer, Small
 Repairs (Anvilwork), Odile's Ledger (Gleaning), A Coin Well Spent, Jory's Dropped Pack, Jory's
 Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder, Signal Fires
 (Kinship), Warm Hands (Tending), The Lamplighter's Dash (Stride, a timed run), Up the Flue
 (Vaulting, reach a ledge), Practice Makes Steady (tree nodes), Bottled Sparks (Emberlore), Grub
-Cull, Horns Down, Marked Foes (combat). Choices that matter later: Pell's cut (Haggling 5 gets
+Cull, Horns Down, Marked Foes (combat); for the professions: Rock and Root (Delving), The
+Forager's Basket (Foraging), The One That Got Away (Angling), Treasure in the Rubbish
+(Scrounging), Kitchen Duty (Hearthcraft), Something for the Cold (Stillwork) and A Feast for
+the Kindled (a camp-fire feast for the party: Hearthcraft + Kinship). Quests use existing items
+only (no quest-only item ids are allocated). Choices that matter later: Pell's cut (Haggling 5 gets
 more), Jory paid or befriended (changes his line and the later reward: coins or a dye), Fen's
 lesson (Tending or Barkhide XP), Mott's spark (a Lorestone or a relic; changes his lines),
 the Colossus' light (trusted or refused: Wick's line), blaming or forgiving Mott (his coda).
@@ -208,6 +212,10 @@ key tokens):
 | `action` | `action`: `move`, `jump`, `air_jump`, `wall_jump`, `dash`, `slash`, `pogo`, `heal`, `skills_menu`, `kit_menu`, `quest_log`, `map`, `rest` | tutorial / challenges |
 | `flag` | `flag` | a flag set (by a dialogue) |
 | `party` | | another player in your zone |
+| `gather` | `skill`, `item` | items harvested from resource nodes (`Game::on_gathered`) |
+| `catch` | `item` | fish landed (`Game::on_caught`) |
+| `produce` | `skill`, `recipe` | things made at a production station (`Game::on_crafted`) |
+| `feast` | `with_ally` | a camp-fire feast cooked (someone else ate it too) |
 
 ### Skill XP (`skills.json` `quest_xp`)
 
@@ -225,7 +233,8 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
 2. Art: a look in `tools/artgen/npc_art.py` (`LOOKS` + an accessory, or a freehand function
    like Mott's) and its `PORTRAIT_BG`; `python tools/artgen/generate.py npc_art`, then
    `python tools/artgen/verify.py` (checks every NPC has its sprite, portrait and stall).
-3. Place it: `legend X npc <id>` in a zone file and the char on a floor cell; list the zone in
+3. Place it: a header line `place <x> <y> npc <id>` in a zone file (a free air cell over a
+   floor; `legend X npc <id>` + a grid char works too); list the zone in
    `appear` if it should only be there sometimes.
 4. `cargo test -p coop-client quests` lints the content (below).
 

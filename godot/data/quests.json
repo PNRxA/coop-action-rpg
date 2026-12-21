@@ -1452,6 +1452,270 @@
      }
     ]
    }
+  },
+  "rock_and_root": {
+   "name": "Rock and Root",
+   "kind": "side",
+   "giver": "bran",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Bran's ore bin echoes. He'd like it not to. Any vein will do; he isn't fussy about rock.",
+   "steps": [
+    {
+     "text": "Fill the ore bin",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Mine ore and stone (Delving)",
+       "skill": "delving",
+       "count": 6
+      },
+      {
+       "type": "talk",
+       "text": "Bring Bran the ore",
+       "npc": "bran"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 90,
+    "xp": [
+     {
+      "skill": "delving",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "forager_basket": {
+   "name": "The Forager's Basket",
+   "kind": "side",
+   "giver": "fen",
+   "available": {
+    "flag": "fen_rescued"
+   },
+   "summary": "Fen's remedies start in the moss. Hers is running thin.",
+   "steps": [
+    {
+     "text": "Pick what grows",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Forage plants (Foraging)",
+       "skill": "foraging",
+       "count": 8
+      },
+      {
+       "type": "talk",
+       "text": "Fill Fen's basket",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "items": [
+     [
+      902,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "foraging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "one_that_got_away": {
+   "name": "The One That Got Away",
+   "kind": "side",
+   "giver": "wick",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Wick swears a fish once stole his matchbox. Catch a few and he'll tell you about it. At length.",
+   "steps": [
+    {
+     "text": "Go fishing",
+     "objectives": [
+      {
+       "type": "catch",
+       "text": "Land fish at any pool (Angling)",
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Show Wick your catch",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 60,
+    "xp": [
+     {
+      "skill": "angling",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "treasure_in_rubbish": {
+   "name": "Treasure in the Rubbish",
+   "kind": "side",
+   "giver": "jory",
+   "available": {
+    "done": "first_light"
+   },
+   "summary": "Jory believes every wreck holds one good bolt. Find him some.",
+   "steps": [
+    {
+     "text": "Rummage",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Scrounge wrecks and tangles (Scrounging)",
+       "skill": "scrounging",
+       "count": 5
+      },
+      {
+       "type": "talk",
+       "text": "Show Jory the finds",
+       "npc": "jory"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 70,
+    "xp": [
+     {
+      "skill": "scrounging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "kitchen_duty": {
+   "name": "Kitchen Duty",
+   "kind": "side",
+   "giver": "fen",
+   "available": {
+    "flag": "fen_rescued"
+   },
+   "summary": "'A good soup heals more than bandages,' says Fen. 'And it's cheaper.' The hearth kitchen is by the east floor.",
+   "steps": [
+    {
+     "text": "Cook something",
+     "objectives": [
+      {
+       "type": "produce",
+       "text": "Cook dishes at the hearth kitchen (Hearthcraft)",
+       "skill": "hearthcraft",
+       "count": 2
+      },
+      {
+       "type": "talk",
+       "text": "Let Fen taste",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 60,
+    "xp": [
+     {
+      "skill": "hearthcraft",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "something_for_the_cold": {
+   "name": "Something for the Cold",
+   "kind": "side",
+   "giver": "mott",
+   "available": {
+    "done": "the_dimming"
+   },
+   "summary": "Mott collects bottles almost as much as jars. He'd like two from the still, full of something warm.",
+   "steps": [
+    {
+     "text": "Distil",
+     "objectives": [
+      {
+       "type": "produce",
+       "text": "Make draughts, coatings or bombs at the still (Stillwork)",
+       "skill": "stillwork",
+       "count": 2
+      },
+      {
+       "type": "talk",
+       "text": "Bring Mott the bottles",
+       "npc": "mott"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 80,
+    "xp": [
+     {
+      "skill": "stillwork",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "feast_for_the_kindled": {
+   "name": "A Feast for the Kindled",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Hask claims a party that eats together fights together. Cook a camp-fire feast and feed whoever's near.",
+   "steps": [
+    {
+     "text": "Light the camp-fire",
+     "objectives": [
+      {
+       "type": "feast",
+       "text": "Cook a feast at a camp-fire"
+      },
+      {
+       "type": "feast",
+       "text": "Share it with a friend (co-op)",
+       "with_ally": true,
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Tell Hask how it went",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 100,
+    "xp": [
+     {
+      "skill": "hearthcraft",
+      "rate": "small"
+     },
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
   }
  }
 }

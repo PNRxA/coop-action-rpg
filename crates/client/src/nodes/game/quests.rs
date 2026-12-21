@@ -314,6 +314,10 @@ fn objective_skill_key(o: &crate::logic::quests::data::Objective) -> &'static st
         K::Action { .. } => "action",
         K::Flag { .. } => "flag",
         K::Party => "party",
+        K::Gather { .. } => "gather",
+        K::Catch { .. } => "catch",
+        K::Produce { .. } => "produce",
+        K::Feast { .. } => "feast",
     }
 }
 

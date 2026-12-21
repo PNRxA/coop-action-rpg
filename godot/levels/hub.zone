@@ -15,14 +15,26 @@ legend b sign East: Rootwound Terrace.\nMind the thorn pits.
 legend c sign Lanternrest. Rest at the shrine, trade with Pell,\nwork the forge, keep your things in the stash.\nThe hole west of here drops into the Hollow.
 legend d sign Below: the Hollow Drop, to the glimmering caves.\nSlide down the walls to slow your fall.
 legend e sign The old lift shaft: west, down to the Cinderworks.\nIts gate below only opens from the far side.
-legend Y npc wick
-legend H npc hask
-legend O npc odile
-legend B npc bran
-legend T npc tamsin
-legend F npc fen
-legend N npc nell
-legend M npc mott
+// Professions: resource nodes (every player harvests their own copy) and stations: the hearth
+// kitchen, the still and a camp-fire on the east floor, practice nodes by the spawn and on
+// the platforms.
+place 53 24 station kitchen
+place 59 24 station still
+place 63 24 station campfire
+place 11 24 node mud_pool
+place 5 21 node root_tangle
+place 40 13 node copper_vein
+place 6 15 node moss_patch
+place 16 11 node hearthleaf_tuft
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 24 24 npc wick
+place 38 22 npc hask
+place 43 22 npc odile
+place 46 22 npc bran
+place 55 24 npc tamsin
+place 65 24 npc fen
+place 7 24 npc nell
+place 20 24 npc mott
 grid
 ########################################################################
 ########################################################################
@@ -46,9 +58,9 @@ grid
 #........====..........................................................#
 #..................====................................................#
 1......................................................................2
-1...====..........................c..!H..$.O%.B&.W.....................2
+1...====..........................c..!...$..%..&.W.....................2
 1..............................####################....................2
-1...a.N..o.M......d...P.Y.S..########################..T.xx....F...b...2
+1...a....o........d...P...S..########################....xx........b...2
 ##############...#######################################################
 ##############...#######################################################
 ##############...#######################################################

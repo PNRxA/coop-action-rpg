@@ -360,6 +360,20 @@
        "goto": "offer_signal_fires"
       },
       {
+       "say": "Do you fish?",
+       "when": {
+        "all": [
+         {
+          "new": "one_that_got_away"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_one_that_got_away"
+      },
+      {
        "say": "Where should I go?",
        "goto": "where"
       },
@@ -422,6 +436,23 @@
        "do": [
         {
          "start": "signal_fires"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Fish? A fish once stole my matchbox. Bring me three and I'll tell you the whole story. Whether you like it or not.",
+     "id": "offer_one_that_got_away",
+     "choices": [
+      {
+       "say": "Three fish.",
+       "do": [
+        {
+         "start": "one_that_got_away"
         }
        ]
       },
@@ -595,6 +626,20 @@
        "goto": "offer_hammer_proof"
       },
       {
+       "say": "Need ore?",
+       "when": {
+        "all": [
+         {
+          "new": "rock_and_root"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_rock_and_root"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -608,6 +653,23 @@
        "do": [
         {
          "start": "hammer_proof"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Ore bin's empty. Six lumps of anything off a vein. Copper, iron, I'm not fussy.",
+     "id": "offer_rock_and_root",
+     "choices": [
+      {
+       "say": "I'll dig.",
+       "do": [
+        {
+         "start": "rock_and_root"
         }
        ]
       },
@@ -777,6 +839,20 @@
        "goto": "offer_shoulder_to_shoulder"
       },
       {
+       "say": "What keeps a party together?",
+       "when": {
+        "all": [
+         {
+          "new": "feast_for_the_kindled"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_feast_for_the_kindled"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -841,6 +917,23 @@
        "do": [
         {
          "start": "shoulder_to_shoulder"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Food. Cook a feast at a camp-fire and feed whoever's near. A party that eats together doesn't run.",
+     "id": "offer_feast_for_the_kindled",
+     "choices": [
+      {
+       "say": "I'll cook.",
+       "do": [
+        {
+         "start": "feast_for_the_kindled"
         }
        ]
       },
@@ -1099,6 +1192,34 @@
        "goto": "offer_warm_hands"
       },
       {
+       "say": "Need herbs?",
+       "when": {
+        "all": [
+         {
+          "new": "forager_basket"
+         },
+         {
+          "flag": "fen_rescued"
+         }
+        ]
+       },
+       "goto": "offer_forager_basket"
+      },
+      {
+       "say": "Can I help with the cooking?",
+       "when": {
+        "all": [
+         {
+          "new": "kitchen_duty"
+         },
+         {
+          "flag": "fen_rescued"
+         }
+        ]
+       },
+       "goto": "offer_kitchen_duty"
+      },
+      {
        "say": "Any advice?",
        "goto": "advice"
       },
@@ -1121,6 +1242,40 @@
        "do": [
         {
          "start": "warm_hands"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Eight of anything green that grows down here. Moss, caps, roots. I'll sort them.",
+     "id": "offer_forager_basket",
+     "choices": [
+      {
+       "say": "I'll pick.",
+       "do": [
+        {
+         "start": "forager_basket"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Cook two dishes at the hearth kitchen. Anything. A good soup heals more than bandages, and it's cheaper.",
+     "id": "offer_kitchen_duty",
+     "choices": [
+      {
+       "say": "I'll cook.",
+       "do": [
+        {
+         "start": "kitchen_duty"
         }
        ]
       },
@@ -1231,6 +1386,20 @@
        "goto": "offer_jorys_hot_goods"
       },
       {
+       "say": "Anything worth finding?",
+       "when": {
+        "all": [
+         {
+          "new": "treasure_in_rubbish"
+         },
+         {
+          "done": "first_light"
+         }
+        ]
+       },
+       "goto": "offer_treasure_in_rubbish"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -1261,6 +1430,23 @@
        "do": [
         {
          "start": "jorys_hot_goods"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Every wreck has one good bolt in it. Rummage through five wrecks or tangles and bring me what shines.",
+     "id": "offer_treasure_in_rubbish",
+     "choices": [
+      {
+       "say": "I'll rummage.",
+       "do": [
+        {
+         "start": "treasure_in_rubbish"
         }
        ]
       },
@@ -1449,6 +1635,20 @@
        "goto": "offer_bottled_sparks"
       },
       {
+       "say": "Collecting anything else?",
+       "when": {
+        "all": [
+         {
+          "new": "something_for_the_cold"
+         },
+         {
+          "done": "the_dimming"
+         }
+        ]
+       },
+       "goto": "offer_something_for_the_cold"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -1467,6 +1667,23 @@
       },
       {
        "say": "Absolutely not."
+      }
+     ]
+    },
+    {
+     "say": "Bottles. Two, from the still, with something warm inside. The jars get cold at night.",
+     "id": "offer_something_for_the_cold",
+     "choices": [
+      {
+       "say": "Two bottles.",
+       "do": [
+        {
+         "start": "something_for_the_cold"
+        }
+       ]
+      },
+      {
+       "say": "No."
       }
      ]
     }
@@ -1816,6 +2033,73 @@
    "lines": [
     {
      "say": "Bits! Lovely bits. I'm going to build a bird. A metal one. It won't fly. Thank you!"
+    }
+   ]
+  },
+  "bran_rock_done": {
+   "npc": "bran",
+   "lines": [
+    {
+     "say": "Six lumps. Good weight. That'll keep the forge fed a week. Here."
+    }
+   ]
+  },
+  "fen_basket_done": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Oh, that smells like the pools used to. Thank you. Here's a draught from the first batch."
+    }
+   ]
+  },
+  "fen_kitchen_done": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Mm. Too much salt. Perfect. Eat it while it's warm."
+    }
+   ]
+  },
+  "wick_fish_done": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "Three! Now. It was a dark night, much like this one, and the fish was enormous..."
+    },
+    {
+     "say": "...and that's why I keep my matches in my hat. Here, for listening."
+    }
+   ]
+  },
+  "jory_rubbish_done": {
+   "npc": "jory",
+   "lines": [
+    {
+     "say": "Look at that bolt. LOOK at it. That's a good bolt. Pleasure doing business, friend."
+    }
+   ]
+  },
+  "mott_cold_done": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "Warm bottles. The jars will be so pleased.",
+     "alt": [
+      {
+       "when": {
+        "flag": "lanterns_relit"
+       },
+       "say": "Warm bottles. For the empty jars. They miss the light; this will help."
+      }
+     ]
+    }
+   ]
+  },
+  "hask_feast_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Fed the party, did you? Good. Nobody runs on a full stomach. Here's yours."
     }
    ]
   }

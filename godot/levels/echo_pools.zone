@@ -13,7 +13,14 @@ legend B enemy bloomspitter
 legend M enemy gloam_moth
 legend D enemy driplurk
 legend K enemy gloam_moth elite
-legend F npc fen
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 34 20 node glow_pool
+place 53 8 node glow_pool
+place 41 3 node fossil_husk
+place 20 23 node prism_seam
+place 42 11 node glimmercap_ring
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 11 24 npc fen
 grid
 #########################################222####################
 #########################################...####################
@@ -39,7 +46,7 @@ grid
 1...............................#####..........................#
 1...............................#####..........................#
 1...............................#####..........................#
-1....a..P..F..E.....======......#####..........................#
+1....a..P.....E.....======......#####..........................#
 #############...................#####..........................#
 #############...................#####...H....x......B.......oo.#
 ################...............#########################...#####

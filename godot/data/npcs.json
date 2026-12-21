@@ -119,6 +119,12 @@
      "start": "wick_practice_done"
     },
     {
+     "when": {
+      "ready": "one_that_got_away"
+     },
+     "start": "wick_fish_done"
+    },
+    {
      "start": "wick_greet"
     }
    ]
@@ -168,6 +174,12 @@
       "ready": "hammer_proof"
      },
      "start": "bran_hammer_done"
+    },
+    {
+     "when": {
+      "ready": "rock_and_root"
+     },
+     "start": "bran_rock_done"
     },
     {
      "start": "bran_greet"
@@ -236,6 +248,12 @@
       "ready": "marked_foes"
      },
      "start": "hask_marked_done"
+    },
+    {
+     "when": {
+      "ready": "feast_for_the_kindled"
+     },
+     "start": "hask_feast_done"
     },
     {
      "start": "hask_greet"
@@ -382,6 +400,18 @@
      "start": "fen_warm_done"
     },
     {
+     "when": {
+      "ready": "forager_basket"
+     },
+     "start": "fen_basket_done"
+    },
+    {
+     "when": {
+      "ready": "kitchen_duty"
+     },
+     "start": "fen_kitchen_done"
+    },
+    {
      "start": "fen_greet"
     }
    ]
@@ -430,6 +460,12 @@
       "ready": "jorys_hot_goods"
      },
      "start": "jory_hot_done"
+    },
+    {
+     "when": {
+      "ready": "treasure_in_rubbish"
+     },
+     "start": "jory_rubbish_done"
     },
     {
      "start": "jory_greet"
@@ -572,6 +608,12 @@
       "ready": "bottled_sparks"
      },
      "start": "mott_sparks_done"
+    },
+    {
+     "when": {
+      "ready": "something_for_the_cold"
+     },
+     "start": "mott_cold_done"
     },
     {
      "start": "mott_greet"

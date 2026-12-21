@@ -1,8 +1,9 @@
 {
-  "_doc": "Use-based skills (logic/skills/). Loaded from res://data/skills.json at startup; the build embeds this file as the fallback. Every skill levels 1..max_level on its own XP (curve: xp to go from level l to l+1 = base * (l + offset)^exp + linear * l). Each level above 1 grants one point for THAT skill's tree. Tree nodes: `pos` [column 0-4, row 0-6], `ranks`, `cost` per rank, `req` = skill level needed, `parents` = any one of them must have a rank, `group` = only one node of a group per tree (exclusive choice), `effects` use the shared effect vocabulary (kit EffectKind, as in relics.json, plus tree-only kinds). Weapon-skill trees (`weapon`) only apply while that class is wielded. `num` is the wire id (SkillLevelUp): never renumber; ids are saved: never rename. `auto` lists the order the old-save migration and the balance sim spend points in (default: tree order). Combat level = (best weapon skill * best_weapon + sum(level * weight of `terms`)) / divisor. Relic slots by total level (sum of every skill). XP sources, caps and the kill-XP split are under `xp` / `kill`; anti-grind: per-second caps on movement XP, `dim` reduces XP from enemies far below the skill's level.",
+  "_doc": "Use-based skills (logic/skills/). Loaded from res://data/skills.json at startup; the build embeds this file as the fallback. Every skill levels 1..max_level on its own XP (curve: xp to go from level l to l+1 = base * (l + offset)^exp + linear * l). Each level above 1 grants one point for THAT skill's tree. Tree nodes: `pos` [column 0-4, row 0-6], `ranks`, `cost` per rank, `req` = skill level needed, `parents` = any one of them must have a rank, `group` = only one node of a group per tree (exclusive choice), `effects` use the shared effect vocabulary (kit EffectKind, as in relics.json, plus tree-only kinds). Weapon-skill trees (`weapon`) only apply while that class is wielded. `num` is the wire id (SkillLevelUp): never renumber; ids are saved: never rename. `auto` lists the order the old-save migration and the balance sim spend points in (default: tree order). Combat level = (best weapon skill * best_weapon + sum(level * weight of `terms`)) / divisor. Relic slots by total level (sum of every skill); `total_baseline` = how many skills there were when those thresholds (and the compendium's Total milestones) were set: every skill added since starts at level 1 and shifts each threshold by one, so adding skills changes nobody's entitlements. XP sources, caps and the kill-XP split are under `xp` / `kill`; anti-grind: per-second caps on movement XP, `dim` reduces XP from enemies far below the skill's level.",
   "max_level": 50,
   "curve": {"base": 1.7, "offset": 5.0, "exp": 3.1, "linear": 20.0},
   "combat_level": {"best_weapon": 2, "terms": {"barkhide": 1, "emberlore": 1}, "divisor": 4},
+  "total_baseline": 18,
   "relic_slots_by_total": [[0, 1], [50, 2], [110, 3], [170, 4], [240, 5]],
   "respec_coins_per_point": 0,
   "xp": {
@@ -51,7 +52,7 @@
     "near_ally_per_sec": 1.2,
     "ally_heal_xp": 12.0,
     "assist": 0.0,
-    "level_scale_pct": 12
+    "level_scale_pct": 12, "prof_craft_base": 40.0, "prof_craft_per_level": 9.0
   },
   "quest_xp": {
     "_doc": "Quests and talking feed skills (logic/quests). `rates` are flat bases (scaled with the skill's level like other flat sources) named by quest rewards and dialogue `xp` effects; `objective` is paid once per finished objective to the skill in `objective_skill` (by objective type; `kill_with_ally` for co-op kills); `met` to `met_skill` the first time you talk to someone.",
@@ -505,6 +506,144 @@
         {"id": "battle_kin", "name": "Battle Kin", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "stat", "value": 1, "stat": "Attack"}], "parents": ["rescuers_haste", "bond"]},
         {"id": "guardian", "name": "Guardian", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "stat", "value": 1, "stat": "Defence"}], "parents": ["companionship", "bond"]},
         {"id": "lanternbond", "name": "Lanternbond", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "aura_power", "value": 1}], "parents": ["battle_kin", "guardian"], "blurb": "Your auras are half again as strong."}
+      ]
+    },
+    {
+      "id": "delving",
+      "num": 19,
+      "name": "Delving",
+      "blurb": "Reading the rock: ore veins and crystal seams.",
+      "sources": "Striking ore veins and crystal seams",
+      "tree": [
+        {"id": "steady_pick", "name": "Steady Pick", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "window_pct", "value": 6}]},
+        {"id": "vein_reader", "name": "Vein Reader", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "yield_pct", "value": 6}], "parents": ["steady_pick"]},
+        {"id": "gem_eye", "name": "Gem Eye", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "rare_find_pct", "value": 15}], "parents": ["steady_pick"]},
+        {"id": "prospectors_sense", "name": "Prospector's Sense", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "rich_chance_pct", "value": 10}], "parents": ["vein_reader", "gem_eye"], "blurb": "Rich veins show up more often."},
+        {"id": "stonehide", "name": "Stonehide", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "stat", "value": 3, "stat": "MaxHp"}], "parents": ["vein_reader"]},
+        {"id": "quick_return", "name": "Quick Return", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "respawn_pct", "value": 8}], "parents": ["gem_eye"]},
+        {"id": "echo_strike", "name": "Echo Strike", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "yield_pct", "value": 20}], "parents": ["prospectors_sense", "stonehide"], "group": "x"},
+        {"id": "seam_sight", "name": "Seam Sight", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "rare_find_pct", "value": 60}], "parents": ["prospectors_sense", "quick_return"], "group": "x"},
+        {"id": "ore_lore", "name": "Ore Lore", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "skill_xp_pct", "value": 4}], "parents": ["echo_strike", "seam_sight"]},
+        {"id": "clean_breaks", "name": "Clean Breaks", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "window_pct", "value": 5}], "parents": ["stonehide"]},
+        {"id": "lodestone_luck", "name": "Lodestone Luck", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "rich_chance_pct", "value": 3}], "parents": ["quick_return"]},
+        {"id": "mother_lode", "name": "Mother Lode", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "yield_pct", "value": 10}], "parents": ["clean_breaks", "ore_lore"]},
+        {"id": "prospectors_purse", "name": "Prospector's Purse", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "sell_bonus_pct", "value": 4}], "parents": ["lodestone_luck", "ore_lore"]},
+        {"id": "heart_of_stone", "name": "Heart of Stone", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "yield_pct", "value": 25}, {"kind": "rare_find_pct", "value": 50}], "parents": ["mother_lode", "prospectors_purse"]}
+      ]
+    },
+    {
+      "id": "foraging",
+      "num": 20,
+      "name": "Foraging",
+      "blurb": "Herbs, fungi and mosses - and where they grow.",
+      "sources": "Harvesting plants, fungi and mosses",
+      "tree": [
+        {"id": "light_fingers", "name": "Light Fingers", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "window_pct", "value": 6}]},
+        {"id": "green_thumb", "name": "Green Thumb", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "yield_pct", "value": 6}], "parents": ["light_fingers"]},
+        {"id": "spore_sense", "name": "Spore Sense", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "rare_find_pct", "value": 15}], "parents": ["light_fingers"]},
+        {"id": "bramble_step", "name": "Bramble Step", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "hazard_ward_pct", "value": 15}], "parents": ["green_thumb", "spore_sense"], "blurb": "Thorns and spikes hurt less."},
+        {"id": "wide_satchel", "name": "Wide Satchel", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "magnet_pct", "value": 6}], "parents": ["green_thumb"]},
+        {"id": "regrowth", "name": "Regrowth", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "respawn_pct", "value": 8}], "parents": ["spore_sense"]},
+        {"id": "twin_stems", "name": "Twin Stems", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "yield_pct", "value": 20}], "parents": ["bramble_step", "wide_satchel"], "group": "x"},
+        {"id": "rare_blooms", "name": "Rare Blooms", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "rare_find_pct", "value": 60}], "parents": ["bramble_step", "regrowth"], "group": "x"},
+        {"id": "root_memory", "name": "Root Memory", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "skill_xp_pct", "value": 4}], "parents": ["twin_stems", "rare_blooms"]},
+        {"id": "patient_blade", "name": "Patient Blade", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "window_pct", "value": 5}], "parents": ["wide_satchel"]},
+        {"id": "rich_soil", "name": "Rich Soil", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "rich_chance_pct", "value": 3}], "parents": ["regrowth"]},
+        {"id": "full_basket", "name": "Full Basket", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "yield_pct", "value": 10}], "parents": ["patient_blade", "root_memory"]},
+        {"id": "sun_dried", "name": "Sun-dried", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "sell_bonus_pct", "value": 4}], "parents": ["rich_soil", "root_memory"]},
+        {"id": "wildheart", "name": "Wildheart", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "yield_pct", "value": 25}, {"kind": "regen_pct", "value": 1}], "parents": ["full_basket", "sun_dried"]}
+      ]
+    },
+    {
+      "id": "angling",
+      "num": 21,
+      "name": "Angling",
+      "blurb": "Pools, flooded halls and slag runoff - and what lives in them.",
+      "sources": "Landing fish (and junk) from pools",
+      "tree": [
+        {"id": "soft_hands", "name": "Soft Hands", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "window_pct", "value": 6}]},
+        {"id": "deep_hooks", "name": "Deep Hooks", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "yield_pct", "value": 6}], "parents": ["soft_hands"]},
+        {"id": "glint_lure", "name": "Glint Lure", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "rare_find_pct", "value": 15}], "parents": ["soft_hands"]},
+        {"id": "patient_line", "name": "Patient Line", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "respawn_pct", "value": 20}], "parents": ["deep_hooks", "glint_lure"], "blurb": "Pools restock sooner."},
+        {"id": "strong_reel", "name": "Strong Reel", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "window_pct", "value": 4}], "parents": ["deep_hooks"]},
+        {"id": "bait_lore", "name": "Bait Lore", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "skill_xp_pct", "value": 3}], "parents": ["glint_lure"]},
+        {"id": "double_hook", "name": "Double Hook", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "yield_pct", "value": 20}], "parents": ["patient_line", "strong_reel"], "group": "x"},
+        {"id": "treasure_line", "name": "Treasure Line", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "rare_find_pct", "value": 60}], "parents": ["patient_line", "bait_lore"], "group": "x"},
+        {"id": "still_waters", "name": "Still Waters", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "skill_xp_pct", "value": 4}], "parents": ["double_hook", "treasure_line"]},
+        {"id": "sure_footing", "name": "Sure Footing", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "hazard_ward_pct", "value": 5}], "parents": ["strong_reel"]},
+        {"id": "shoal_sense", "name": "Shoal Sense", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "rich_chance_pct", "value": 3}], "parents": ["bait_lore"]},
+        {"id": "cinder_line", "name": "Cinder Line", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "hazard_ward_pct", "value": 10}], "parents": ["sure_footing", "still_waters"], "blurb": "Heat and hazards hurt less."},
+        {"id": "fishmonger", "name": "Fishmonger", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "sell_bonus_pct", "value": 4}], "parents": ["shoal_sense", "still_waters"]},
+        {"id": "lord_of_the_pools", "name": "Lord of the Pools", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "yield_pct", "value": 25}, {"kind": "window_pct", "value": 10}], "parents": ["cinder_line", "fishmonger"]}
+      ]
+    },
+    {
+      "id": "scrounging",
+      "num": 22,
+      "name": "Scrounging",
+      "blurb": "Prying useful things out of roots, wrecks and old machinery.",
+      "sources": "Prying apart roots, wrecks and machinery",
+      "tree": [
+        {"id": "pry_bar", "name": "Pry Bar", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "window_pct", "value": 6}]},
+        {"id": "pocketful", "name": "Pocketful", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "yield_pct", "value": 6}], "parents": ["pry_bar"]},
+        {"id": "tinkers_eye", "name": "Tinker's Eye", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "rare_find_pct", "value": 15}], "parents": ["pry_bar"]},
+        {"id": "junk_sense", "name": "Junk Sense", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "rich_chance_pct", "value": 10}], "parents": ["pocketful", "tinkers_eye"], "blurb": "Rich wrecks show up more often."},
+        {"id": "oily_hands", "name": "Oily Hands", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "respawn_pct", "value": 8}], "parents": ["pocketful"]},
+        {"id": "scrap_haggler", "name": "Scrap Haggler", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "sell_bonus_pct", "value": 3}], "parents": ["tinkers_eye"]},
+        {"id": "strip_it_all", "name": "Strip It All", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "yield_pct", "value": 20}], "parents": ["junk_sense", "oily_hands"], "group": "x"},
+        {"id": "spare_parts", "name": "Spare Parts", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "rare_find_pct", "value": 60}], "parents": ["junk_sense", "scrap_haggler"], "group": "x"},
+        {"id": "rust_lore", "name": "Rust Lore", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "skill_xp_pct", "value": 4}], "parents": ["strip_it_all", "spare_parts"]},
+        {"id": "splinterproof", "name": "Splinterproof", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 1, "stat": "Defence"}], "parents": ["oily_hands"]},
+        {"id": "lucky_junk", "name": "Lucky Junk", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "rare_find_pct", "value": 10}], "parents": ["scrap_haggler"]},
+        {"id": "gearhand", "name": "Gearhand", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "craft_cost_pct", "value": 3}], "parents": ["splinterproof", "rust_lore"]},
+        {"id": "salvagers_knack", "name": "Salvager's Knack", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "salvage_bonus_pct", "value": 10}], "parents": ["lucky_junk", "rust_lore"]},
+        {"id": "clockwork_heart", "name": "Clockwork Heart", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "yield_pct", "value": 25}, {"kind": "rare_find_pct", "value": 50}], "parents": ["gearhand", "salvagers_knack"]}
+      ]
+    },
+    {
+      "id": "hearthcraft",
+      "num": 23,
+      "name": "Hearthcraft",
+      "blurb": "Cooking: meals that keep you going, feasts for the whole party.",
+      "sources": "Cooking at the kitchen and camp-fires",
+      "tree": [
+        {"id": "warm_pot", "name": "Warm Pot", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "quality_pct", "value": 6}]},
+        {"id": "hearty_portions", "name": "Hearty Portions", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "buff_secs_pct", "value": 8}], "parents": ["warm_pot"]},
+        {"id": "spice_rack", "name": "Spice Rack", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "yield_pct", "value": 6}], "parents": ["warm_pot"]},
+        {"id": "shared_table", "name": "Shared Table", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "buff_secs_pct", "value": 20}], "parents": ["hearty_portions", "spice_rack"], "blurb": "Meals and feasts last longer."},
+        {"id": "taste_test", "name": "Taste Test", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "input_save_pct", "value": 5}], "parents": ["hearty_portions"]},
+        {"id": "kitchen_garden", "name": "Kitchen Garden", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "skill_xp_pct", "value": 3}], "parents": ["spice_rack"]},
+        {"id": "gourmet", "name": "Gourmet", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "quality_pct", "value": 25}], "parents": ["shared_table", "taste_test"], "group": "x"},
+        {"id": "big_batches", "name": "Big Batches", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "yield_pct", "value": 25}], "parents": ["shared_table", "kitchen_garden"], "group": "x"},
+        {"id": "seasoned", "name": "Seasoned", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "buff_power_pct", "value": 3}], "parents": ["gourmet", "big_batches"]},
+        {"id": "steady_stir", "name": "Steady Stir", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "window_pct", "value": 6}], "parents": ["taste_test"]},
+        {"id": "trail_rations", "name": "Trail Rations", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 3, "stat": "MaxHp"}], "parents": ["kitchen_garden"]},
+        {"id": "leftovers", "name": "Leftovers", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "input_save_pct", "value": 8}], "parents": ["steady_stir", "seasoned"]},
+        {"id": "feast_master", "name": "Feast Master", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "buff_secs_pct", "value": 10}], "parents": ["trail_rations", "seasoned"]},
+        {"id": "hearth_sage", "name": "Hearth Sage", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "buff_power_pct", "value": 15}, {"kind": "quality_pct", "value": 20}], "parents": ["leftovers", "feast_master"]}
+      ]
+    },
+    {
+      "id": "stillwork",
+      "num": 24,
+      "name": "Stillwork",
+      "blurb": "The still: tonics, weapon coatings, bombs and dyes.",
+      "sources": "Brewing at the still",
+      "tree": [
+        {"id": "clean_glass", "name": "Clean Glass", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "quality_pct", "value": 6}]},
+        {"id": "long_steep", "name": "Long Steep", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "buff_secs_pct", "value": 8}], "parents": ["clean_glass"]},
+        {"id": "double_drip", "name": "Double Drip", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "yield_pct", "value": 6}], "parents": ["clean_glass"]},
+        {"id": "stillheart", "name": "Stillheart", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "potion_heal_pct", "value": 15}], "parents": ["long_steep", "double_drip"], "blurb": "Tonics heal more."},
+        {"id": "measured_pour", "name": "Measured Pour", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "input_save_pct", "value": 5}], "parents": ["long_steep"]},
+        {"id": "fume_hood", "name": "Fume Hood", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "skill_xp_pct", "value": 3}], "parents": ["double_drip"]},
+        {"id": "potent_mixtures", "name": "Potent Mixtures", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "buff_power_pct", "value": 25}], "parents": ["stillheart", "measured_pour"], "group": "x"},
+        {"id": "big_batches", "name": "Big Batches", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "yield_pct", "value": 25}], "parents": ["stillheart", "fume_hood"], "group": "x"},
+        {"id": "distiller", "name": "Distiller", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "buff_power_pct", "value": 3}], "parents": ["potent_mixtures", "big_batches"]},
+        {"id": "steady_flame", "name": "Steady Flame", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "window_pct", "value": 6}], "parents": ["measured_pour"]},
+        {"id": "dye_lore", "name": "Dye Lore", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "craft_cost_pct", "value": 4}], "parents": ["fume_hood"]},
+        {"id": "recycler", "name": "Recycler", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "input_save_pct", "value": 8}], "parents": ["steady_flame", "distiller"]},
+        {"id": "lasting_brews", "name": "Lasting Brews", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "buff_secs_pct", "value": 10}], "parents": ["dye_lore", "distiller"]},
+        {"id": "master_distiller", "name": "Master Distiller", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "quality_pct", "value": 20}, {"kind": "buff_power_pct", "value": 15}], "parents": ["recycler", "lasting_brews"]}
       ]
     }
   ]

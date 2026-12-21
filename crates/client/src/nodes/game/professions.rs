@@ -1,0 +1,1616 @@
+//! Professions in play: resource nodes in the zone (each player harvests their own copy),
+//! the skill checks (mini-games) drawn over the node, timed buffs from meals / feasts /
+//! coatings, bombs, recipe notes, camp-fire feasts for the party, other players' gathering
+//! animation and loot pops, and the test hooks (`--prof-test`, `--prof-bot`).
+//!
+//! Pure rules are in `logic/prof/`; station screens in `game/prof_station.rs`.
+//!
+//! Hooks for other systems (quests, achievements): [`Game::on_gathered`], [`Game::on_crafted`]
+//! and [`Game::on_caught`] are called once per finished harvest / craft / catch.
+
+use std::collections::BTreeMap;
+
+use coop_protocol::{ClientMsg, GameEvent, PlayerId};
+use godot::classes::{
+    CanvasLayer, ColorRect, Control, HBoxContainer, Input, Label, Line2D, Node2D, Sprite2D,
+    TextureRect, VBoxContainer,
+};
+use godot::prelude::*;
+
+use super::{Game, Session};
+use crate::logic::items::{DefId, Item, item_def};
+use crate::logic::loot::Drop;
+use crate::logic::math::V2;
+use crate::logic::movement::MoveInput;
+use crate::logic::prof::buffs::{ActiveBuffs, Coating, potency};
+use crate::logic::prof::data::{ConsumableKind, GameKind, prof};
+use crate::logic::prof::minigame::{Dir, GameInput, Hit, MiniGame, Status, View};
+use crate::logic::prof::nodes::{self, Gate};
+use crate::logic::zone::ObjKind;
+use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
+use crate::nodes::zone_view::z;
+use crate::nodes::{audio, glyphs, gv, theme};
+
+/// How close (px, feet to node) you must stand to work a node / use a station.
+const REACH: f32 = 26.0;
+const STATION_REACH: f32 = 36.0;
+
+/// Pools are wide: fish from the bank.
+fn reach_of(kind: &str) -> f32 {
+    if kind.ends_with("pool") { 36.0 } else { REACH }
+}
+
+/// One node of the current zone (this player's copy).
+struct NodeInst {
+    id: String,
+    kind: String,
+    pos: V2,
+    forced_rich: bool,
+    root: Gd<Node2D>,
+    sprite: Option<SheetSprite>,
+    sparkle_t: f32,
+    /// Shown state: (ready, rich).
+    shown: Option<(bool, bool)>,
+}
+
+struct StationInst {
+    station: String,
+    pos: V2,
+    sprite: Option<SheetSprite>,
+}
+
+/// The check being played.
+struct Active {
+    node: usize,
+    game: MiniGame,
+    catch: Option<DefId>,
+    rich: bool,
+    hp: i32,
+    t: f32,
+    view: GameView,
+    line: Option<Gd<Line2D>>,
+}
+
+/// Another player working a node (for their animation).
+struct RemoteGather {
+    pos: V2,
+    skill: String,
+    t: f32,
+    line: Option<Gd<Line2D>>,
+}
+
+/// A small floating "+2 Copper Ore" icon.
+struct Pop {
+    node: Gd<Node2D>,
+    t: f32,
+}
+
+/// The mini-game panel drawn over the node (world space).
+struct GameView {
+    root: Gd<Node2D>,
+    bar: Gd<ColorRect>,
+    zone: Gd<ColorRect>,
+    perfect: Gd<ColorRect>,
+    marker: Gd<ColorRect>,
+    fill: Gd<ColorRect>,
+    info: Gd<Label>,
+    prompts: Gd<VBoxContainer>,
+    prompt_key: String,
+}
+
+const BAR_W: f32 = 64.0;
+const BAR_H: f32 = 6.0;
+
+fn rect(parent: &mut Gd<Node2D>, pos: Vector2, size: Vector2, c: Color) -> Gd<ColorRect> {
+    let mut r = ColorRect::new_alloc();
+    r.set_position(pos);
+    r.set_size(size);
+    r.set_color(c);
+    r.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+    parent.add_child(&r);
+    r
+}
+
+impl GameView {
+    fn new(world: &mut Gd<CanvasLayer>, at: V2) -> Self {
+        let mut root = Node2D::new_alloc();
+        root.set_name("ProfCheck");
+        root.set_z_index(40);
+        root.set_position(gv(at));
+        world.add_child(&root);
+        let x0 = -BAR_W / 2.0;
+        let _frame = rect(
+            &mut root,
+            Vector2::new(x0 - 2.0, -2.0),
+            Vector2::new(BAR_W + 4.0, BAR_H + 4.0),
+            Color::from_rgba8(12, 10, 20, 230),
+        );
+        let bar = rect(
+            &mut root,
+            Vector2::new(x0, 0.0),
+            Vector2::new(BAR_W, BAR_H),
+            Color::from_rgba8(52, 46, 66, 255),
+        );
+        let fill = rect(
+            &mut root,
+            Vector2::new(x0, 0.0),
+            Vector2::new(0.0, BAR_H),
+            Color::from_rgba8(110, 200, 140, 255),
+        );
+        let zone = rect(
+            &mut root,
+            Vector2::new(x0, 0.0),
+            Vector2::new(1.0, BAR_H),
+            Color::from_rgba8(230, 170, 60, 255),
+        );
+        let perfect = rect(
+            &mut root,
+            Vector2::new(x0, 0.0),
+            Vector2::new(1.0, BAR_H),
+            Color::from_rgba8(255, 240, 160, 255),
+        );
+        let marker = rect(
+            &mut root,
+            Vector2::new(x0, -2.0),
+            Vector2::new(2.0, BAR_H + 4.0),
+            Color::from_rgba8(250, 250, 255, 255),
+        );
+        let mut info = Label::new_alloc();
+        info.set_position(Vector2::new(x0 - 8.0, BAR_H + 2.0));
+        info.set_size(Vector2::new(BAR_W + 16.0, 10.0));
+        info.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        info.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        info.add_theme_color_override("font_outline_color", Color::BLACK);
+        info.add_theme_constant_override("outline_size", 2);
+        theme::use_outline_font(&mut info);
+        root.add_child(&info);
+        let mut prompts = VBoxContainer::new_alloc();
+        prompts.set_position(Vector2::new(x0 - 6.0, -19.0));
+        prompts.add_theme_constant_override("separation", 1);
+        root.add_child(&prompts);
+        Self {
+            root,
+            bar,
+            zone,
+            perfect,
+            marker,
+            fill,
+            info,
+            prompts,
+            prompt_key: String::new(),
+        }
+    }
+
+    fn set_prompts(&mut self, lines: &[(&'static str, &'static str)]) {
+        let key: String = lines.iter().map(|(a, t)| format!("{a}{t}")).collect();
+        let key = format!("{key}{}", crate::nodes::prefs::epoch());
+        if key == self.prompt_key {
+            return;
+        }
+        self.prompt_key = key;
+        for mut c in self.prompts.get_children().iter_shared() {
+            c.queue_free();
+        }
+        for (action, text) in lines {
+            let mut row = HBoxContainer::new_alloc();
+            row.add_theme_constant_override("separation", 2);
+            let mut g = glyphs::action_glyph(action);
+            g.set_v_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
+            row.add_child(&g);
+            let mut l = Label::new_alloc();
+            l.set_text(*text);
+            l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+            l.add_theme_color_override("font_color", theme::COL_TEXT);
+            l.add_theme_color_override("font_outline_color", Color::BLACK);
+            l.add_theme_constant_override("outline_size", 2);
+            theme::use_outline_font(&mut l);
+            row.add_child(&l);
+            self.prompts.add_child(&row);
+        }
+        let n = lines.len() as f32;
+        self.prompts
+            .set_position(Vector2::new(-BAR_W / 2.0 - 6.0, -4.0 - 15.0 * n));
+    }
+
+    fn show(&mut self, v: View) {
+        let x0 = -BAR_W / 2.0;
+        let at = |u: f32| x0 + u.clamp(0.0, 1.0) * BAR_W;
+        let hide = |r: &mut Gd<ColorRect>| r.set_size(Vector2::new(0.0, BAR_H));
+        match v {
+            View::Bar {
+                marker,
+                zone_c,
+                zone_w,
+                perfect_w,
+                got,
+                need,
+                left,
+            } => {
+                self.zone
+                    .set_position(Vector2::new(at(zone_c - zone_w), 0.0));
+                self.zone
+                    .set_size(Vector2::new(zone_w * 2.0 * BAR_W, BAR_H));
+                self.perfect
+                    .set_position(Vector2::new(at(zone_c - perfect_w), 0.0));
+                self.perfect
+                    .set_size(Vector2::new(perfect_w * 2.0 * BAR_W, BAR_H));
+                self.marker
+                    .set_position(Vector2::new(at(marker) - 1.0, -2.0));
+                hide(&mut self.fill);
+                self.info.set_text(&format!("{got}/{need}  swings {left}"));
+            }
+            View::Pulse {
+                ripe,
+                threshold,
+                got,
+                need,
+                bruises,
+            } => {
+                self.fill.set_size(Vector2::new(ripe * BAR_W, BAR_H));
+                let open = ripe >= threshold;
+                self.fill.set_color(if open {
+                    Color::from_rgba8(150, 240, 120, 255)
+                } else {
+                    Color::from_rgba8(80, 140, 90, 255)
+                });
+                self.zone.set_position(Vector2::new(at(threshold), 0.0));
+                self.zone
+                    .set_size(Vector2::new((1.0 - threshold) * BAR_W, BAR_H));
+                self.zone.set_color(Color::from_rgba8(230, 170, 60, 120));
+                hide(&mut self.perfect);
+                self.marker.set_position(Vector2::new(at(ripe) - 1.0, -2.0));
+                let b = if bruises > 0 {
+                    format!("  bruised {bruises}/3")
+                } else {
+                    String::new()
+                };
+                self.info.set_text(&format!("cut {got}/{need}{b}"));
+            }
+            View::Line {
+                tension,
+                lo,
+                hi,
+                dist,
+                pulling,
+                slack,
+            } => {
+                self.zone.set_position(Vector2::new(at(lo), 0.0));
+                self.zone.set_size(Vector2::new((hi - lo) * BAR_W, BAR_H));
+                self.zone.set_color(Color::from_rgba8(90, 200, 230, 200));
+                hide(&mut self.perfect);
+                self.fill
+                    .set_size(Vector2::new((1.0 - dist.min(1.0)) * BAR_W, 2.0));
+                self.fill.set_position(Vector2::new(x0, BAR_H + 1.0));
+                self.fill.set_color(Color::from_rgba8(110, 200, 140, 255));
+                self.marker
+                    .set_position(Vector2::new(at(tension) - 1.0, -2.0));
+                self.marker.set_color(if tension > hi {
+                    Color::from_rgba8(255, 90, 70, 255)
+                } else {
+                    Color::from_rgba8(250, 250, 255, 255)
+                });
+                let mut t = if pulling {
+                    "It pulls!".to_owned()
+                } else {
+                    "tension".to_owned()
+                };
+                if slack > 0.3 {
+                    t = "Too slack!".to_owned();
+                }
+                self.info.set_text(&t);
+            }
+            View::Arrows {
+                dir,
+                left,
+                got,
+                need,
+            } => {
+                self.fill.set_size(Vector2::new(left * BAR_W, BAR_H));
+                self.fill.set_color(if left < 0.3 {
+                    Color::from_rgba8(240, 120, 80, 255)
+                } else {
+                    Color::from_rgba8(110, 200, 140, 255)
+                });
+                hide(&mut self.zone);
+                hide(&mut self.perfect);
+                self.marker.set_position(Vector2::new(at(left) - 1.0, -2.0));
+                let arrow = match dir {
+                    Dir::Left => "<",
+                    Dir::Right => ">",
+                    Dir::Up => "^",
+                    Dir::Down => "v",
+                };
+                self.info.set_text(&format!("pry {arrow}   {got}/{need}"));
+            }
+        }
+        let _ = &self.bar;
+    }
+
+    fn free(&mut self) {
+        self.root.queue_free();
+    }
+}
+
+/// Per-session professions state (everything here is this player's own).
+pub(super) struct ProfSession {
+    pub buffs: ActiveBuffs,
+    /// World-space UI above the darkened world (mini-game bars, loot pops, fishing lines): a
+    /// canvas layer that follows the camera, so `CanvasModulate` doesn't touch it.
+    world_ui: Gd<CanvasLayer>,
+    nodes: Vec<NodeInst>,
+    stations: Vec<StationInst>,
+    active: Option<Active>,
+    /// A check knocked out of your hands: (node index, check), resumable for a few seconds.
+    resume: Option<(usize, MiniGame, f32)>,
+    remotes: BTreeMap<PlayerId, RemoteGather>,
+    pops: Vec<Pop>,
+    hud: Gd<HBoxContainer>,
+    hud_key: String,
+    prompts: BTreeMap<String, &'static str>,
+    pub(super) test: Option<super::prof_test::ProfTest>,
+    regen_t: f32,
+    pub(super) focus: Option<super::prof_station::FocusRun>,
+    last_hp: i32,
+}
+
+impl ProfSession {
+    pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
+        let mut hud = HBoxContainer::new_alloc();
+        hud.set_name("ProfBuffs");
+        hud.add_theme_constant_override("separation", 3);
+        hud.set_position(Vector2::new(8.0, 62.0));
+        hud.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        layer.add_child(&hud);
+        let mut world_ui = CanvasLayer::new_alloc();
+        world_ui.set_name("ProfWorldUi");
+        world_ui.set_layer(4);
+        world_ui.set_follow_viewport(true);
+        if let Some(mut parent) = layer.get_parent() {
+            parent.add_child(&world_ui);
+        }
+        Self {
+            buffs: ActiveBuffs::default(),
+            world_ui,
+            nodes: Vec::new(),
+            stations: Vec::new(),
+            active: None,
+            resume: None,
+            remotes: BTreeMap::new(),
+            pops: Vec::new(),
+            hud,
+            hud_key: String::new(),
+            prompts: BTreeMap::new(),
+            test: None,
+            regen_t: 0.0,
+            focus: None,
+            last_hp: 0,
+        }
+    }
+
+    pub fn free(&mut self) {
+        self.hud.queue_free();
+        self.world_ui.queue_free();
+        for mut p in self.pops.drain(..) {
+            p.node.queue_free();
+        }
+        if let Some(mut f) = self.focus.take() {
+            f.free();
+        }
+    }
+
+    /// True while a check is being played (movement input is held).
+    pub fn busy(&self) -> bool {
+        self.active.is_some()
+    }
+
+    fn prompt(&mut self, text: String) -> &'static str {
+        if let Some(p) = self.prompts.get(&text) {
+            return p;
+        }
+        let leaked: &'static str = Box::leak(text.clone().into_boxed_str());
+        self.prompts.insert(text, leaked);
+        leaked
+    }
+
+    /// Light sources for this frame (nodes glint so they can be found in the dark, rich ones
+    /// brighter; crystal seams, glow / slag pools, embers and the stations light their
+    /// surroundings).
+    pub fn push_lights(&self, l: &mut crate::nodes::lighting::Lighting) {
+        use crate::nodes::lighting::{LightSize, Source};
+        for n in &self.nodes {
+            let Some((ready, rich)) = n.shown else {
+                continue;
+            };
+            if !ready {
+                continue;
+            }
+            let Some(def) = prof().node(&n.kind) else {
+                continue;
+            };
+            let (color, glow) = match def.sprite.1.as_str() {
+                "prism" | "glow" => (Color::from_rgba(0.45, 1.0, 0.95, 1.0), 0.55),
+                "glowquartz" | "starsteel" | "prismbloom" => {
+                    (Color::from_rgba(0.75, 0.85, 1.0, 1.0), 0.5)
+                }
+                "cinderite" | "slag" | "emberroot" | "boiler" => {
+                    (Color::from_rgba(1.0, 0.55, 0.25, 1.0), 0.55)
+                }
+                "glimmercap" => (Color::from_rgba(0.5, 1.0, 0.9, 1.0), 0.45),
+                _ => (Color::from_rgba(1.0, 0.9, 0.7, 1.0), 0.3),
+            };
+            let (energy, size) = if rich {
+                (glow + 0.35, LightSize::Small)
+            } else {
+                (glow, LightSize::Glint)
+            };
+            let at = gv(n.pos) + Vector2::new(0.0, -8.0);
+            l.push(Source::new(at, color, energy, size).halo(if rich { 0.3 } else { 0.12 }));
+        }
+        for st in &self.stations {
+            let at = gv(st.pos);
+            let s = match st.station.as_str() {
+                "still" => Source::new(
+                    at + Vector2::new(0.0, -14.0),
+                    Color::from_rgba(0.6, 1.0, 0.55, 1.0),
+                    0.5,
+                    LightSize::Small,
+                ),
+                "campfire" => Source::new(
+                    at + Vector2::new(0.0, -8.0),
+                    Color::from_rgba(1.0, 0.6, 0.3, 1.0),
+                    0.9,
+                    LightSize::Medium,
+                )
+                .flicker(0.09),
+                _ => Source::new(
+                    at + Vector2::new(0.0, -10.0),
+                    Color::from_rgba(1.0, 0.62, 0.32, 1.0),
+                    0.8,
+                    LightSize::Medium,
+                )
+                .flicker(0.07),
+            };
+            l.push(s);
+        }
+    }
+
+    /// Node positions of the zone (tests, the smoke bots).
+    pub fn node_list(&self) -> Vec<(String, String, V2)> {
+        self.nodes
+            .iter()
+            .map(|n| (n.id.clone(), n.kind.clone(), n.pos))
+            .collect()
+    }
+
+    pub fn station_list(&self) -> Vec<(String, V2)> {
+        self.stations
+            .iter()
+            .map(|s| (s.station.clone(), s.pos))
+            .collect()
+    }
+}
+
+fn skill_num(skill: &str) -> u8 {
+    crate::logic::skills::skills()
+        .skill(skill)
+        .map_or(0, |s| s.num)
+}
+
+fn skill_by_num(num: u8) -> String {
+    crate::logic::skills::skills()
+        .skill_by_num(num)
+        .map_or_else(String::new, |s| s.id.clone())
+}
+
+fn just(action: &str) -> bool {
+    Input::singleton().is_action_just_pressed(action)
+}
+
+/// Real input for a check.
+fn read_game_input() -> GameInput {
+    let i = Input::singleton();
+    let dir = Dir::ALL
+        .into_iter()
+        .find(|d| i.is_action_just_pressed(d.action()));
+    GameInput {
+        primary: i.is_action_just_pressed("attack"),
+        primary_held: i.is_action_pressed("attack"),
+        secondary: i.is_action_just_pressed("jump"),
+        dir,
+    }
+}
+
+impl Game {
+    // -- zone ---------------------------------------------------------------------------------
+
+    /// Builds this player's copies of the zone's nodes and its stations (zone entry).
+    pub(super) fn prof_enter_zone(&mut self, s: &mut Session) {
+        self.prof_cancel(s, None);
+        s.prof.resume = None;
+        s.prof.nodes.clear();
+        s.prof.stations.clear();
+        for (_, mut r) in std::mem::take(&mut s.prof.remotes) {
+            if let Some(l) = &mut r.line {
+                l.queue_free();
+            }
+        }
+        let Some(mut root) = s.zone.root.clone() else {
+            return;
+        };
+        let zone = s.zone.zone().clone();
+        let p = prof();
+        for o in &zone.objects {
+            match &o.kind {
+                ObjKind::Node { kind, rich } => {
+                    let Some(def) = p.node(kind) else {
+                        godot_warn!("[prof] {}: unknown node kind `{kind}`", o.id);
+                        continue;
+                    };
+                    let mut node = Node2D::new_alloc();
+                    node.set_name(&o.id.replace('/', "_"));
+                    node.set_z_index(z::PROPS);
+                    node.set_position(gv(o.feet()));
+                    let sprite = SheetSprite::new(PROPS_MANIFEST, &def.sprite.0, &def.sprite.1);
+                    match &sprite {
+                        Some(sp) => node.add_child(&sp.sprite),
+                        None => godot_warn!("[prof] sheet {} missing", def.sprite.0),
+                    }
+                    root.add_child(&node);
+                    s.prof.nodes.push(NodeInst {
+                        id: o.id.clone(),
+                        kind: kind.clone(),
+                        pos: o.feet(),
+                        forced_rich: *rich,
+                        root: node,
+                        sprite,
+                        sparkle_t: 0.0,
+                        shown: None,
+                    });
+                }
+                ObjKind::Craft(id) => {
+                    let Some(def) = p.station(id) else {
+                        godot_warn!("[prof] {}: unknown station `{id}`", o.id);
+                        continue;
+                    };
+                    let mut node = Node2D::new_alloc();
+                    node.set_name(&o.id.replace('/', "_"));
+                    node.set_z_index(z::PROPS);
+                    node.set_position(gv(o.feet()));
+                    let sprite = SheetSprite::new(PROPS_MANIFEST, &def.sprite, "idle");
+                    if let Some(sp) = &sprite {
+                        node.add_child(&sp.sprite);
+                    }
+                    root.add_child(&node);
+                    s.prof.stations.push(StationInst {
+                        station: id.clone(),
+                        pos: o.feet(),
+                        sprite,
+                    });
+                }
+                _ => {}
+            }
+        }
+        if !s.prof.nodes.is_empty() || !s.prof.stations.is_empty() {
+            godot_print!(
+                "[prof] zone {}: {} nodes, stations [{}]",
+                zone.id,
+                s.prof.nodes.len(),
+                s.prof
+                    .stations
+                    .iter()
+                    .map(|st| st.station.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+        }
+        self.character.prof.prune(Self::unix_now());
+    }
+
+    fn unix_now() -> f64 {
+        godot::classes::Time::singleton().get_unix_time_from_system()
+    }
+
+    fn who_seed(&self) -> u32 {
+        nodes::player_seed(&self.character.name)
+    }
+
+    fn node_rich(&self, n: &NodeInst) -> bool {
+        let b = self
+            .character
+            .bonuses()
+            .prof_of(prof().node(&n.kind).map_or("", |d| d.skill.as_str()));
+        n.forced_rich
+            || nodes::is_rich(
+                prof(),
+                &n.id,
+                self.character.prof.cycle(&n.id),
+                self.who_seed(),
+                &b,
+            )
+    }
+
+    // -- per tick ------------------------------------------------------------------------------
+
+    /// Input override while a check runs: the character stands still.
+    pub(super) fn prof_input(&self, s: &Session) -> Option<MoveInput> {
+        s.prof.busy().then(MoveInput::default)
+    }
+
+    /// Nodes, checks, buffs, remote animations, HUD (after the zone tick).
+    pub(super) fn prof_tick(&mut self, s: &mut Session, dt: f32) {
+        self.prof_test_tick(s, dt);
+        self.prof_buffs_tick(s, dt);
+        self.prof_nodes_visuals(s, dt);
+        self.prof_remotes_tick(s, dt);
+        if s.prof.active.is_some() {
+            self.prof_active_tick(s, dt);
+        } else {
+            self.prof_idle_tick(s);
+        }
+        if let Some((_, _, t)) = &mut s.prof.resume {
+            *t -= dt;
+            if *t <= 0.0 {
+                s.prof.resume = None;
+            }
+        }
+        s.prof.last_hp = s.player.bind().hp;
+        self.prof_hud(s);
+    }
+
+    fn prof_buffs_tick(&mut self, s: &mut Session, dt: f32) {
+        let had_meal = s.prof.buffs.meal.is_some();
+        let heal_pct = s.prof.buffs.tick(dt);
+        if heal_pct > 0 && s.player.bind().alive() {
+            let mut p = s.player.bind_mut();
+            let amount = (p.max_hp * heal_pct / 100).max(1);
+            if p.hp < p.max_hp {
+                p.heal(amount);
+            }
+        }
+        if had_meal && s.prof.buffs.meal.is_none() {
+            s.rpg.hud.push("Your meal wore off", theme::COL_DIM);
+            godot_print!("[prof] meal wore off");
+            self.apply_character(s);
+        }
+        s.prof.regen_t += dt;
+    }
+
+    fn prof_nodes_visuals(&mut self, s: &mut Session, dt: f32) {
+        let now = Self::unix_now();
+        let mut infos = Vec::new();
+        for (i, n) in s.prof.nodes.iter().enumerate() {
+            let Some(def) = prof().node(&n.kind) else {
+                continue;
+            };
+            let b = self.character.bonuses().prof_of(&def.skill);
+            let ready = self.character.prof.ready(&n.id, def, now, &b);
+            infos.push((i, ready, ready && self.node_rich(n)));
+        }
+        for (i, ready, rich) in infos {
+            let n = &mut s.prof.nodes[i];
+            if let Some(sp) = &mut n.sprite {
+                sp.advance(dt);
+            }
+            if n.shown != Some((ready, rich)) {
+                n.shown = Some((ready, rich));
+                let col = match (ready, rich) {
+                    (false, _) => Color::from_rgba(0.45, 0.42, 0.5, 0.75),
+                    (true, true) => Color::from_rgb(1.25, 1.12, 0.75),
+                    (true, false) => Color::WHITE,
+                };
+                n.root.set_modulate(col);
+                if let Some(sp) = &mut n.sprite {
+                    let want = if ready {
+                        prof()
+                            .node(&n.kind)
+                            .map_or("idle".to_owned(), |d| d.sprite.1.clone())
+                    } else {
+                        "spent".to_owned()
+                    };
+                    if sp.has_anim(&want) {
+                        sp.play(&want);
+                    }
+                }
+            }
+            if rich && ready {
+                n.sparkle_t -= dt;
+                if n.sparkle_t <= 0.0 {
+                    n.sparkle_t = 1.6;
+                    let at = n.pos;
+                    s.combat.fx.bind_mut().sparkle(at);
+                }
+            }
+        }
+        for st in &mut s.prof.stations {
+            if let Some(sp) = &mut st.sprite {
+                sp.advance(dt);
+            }
+        }
+        // Loot pops rise and fade.
+        s.prof.pops.retain_mut(|p| {
+            p.t += dt;
+            let y = p.node.get_position().y - 14.0 * dt;
+            let x = p.node.get_position().x;
+            p.node.set_position(Vector2::new(x, y));
+            let a = (1.6 - p.t).clamp(0.0, 1.0);
+            p.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+            if p.t >= 1.6 {
+                p.node.queue_free();
+                false
+            } else {
+                true
+            }
+        });
+    }
+
+    /// Near a node or station: the prompt and Up to start.
+    fn prof_idle_tick(&mut self, s: &mut Session) {
+        let (feet, alive) = {
+            let p = s.player.bind();
+            (p.feet(), p.alive())
+        };
+        if !alive || s.zone.overlay_open() || s.zone.fade_active() {
+            return;
+        }
+        let interact = !self.opts.bot && !self.menu_is_open() && just("move_up");
+        let near = |pos: V2, r: f32| (pos.x - feet.x).abs() <= r && (pos.y - feet.y).abs() <= 20.0;
+        // Stations first (they're big).
+        if let Some(st) = s
+            .prof
+            .stations
+            .iter()
+            .find(|st| near(st.pos, STATION_REACH))
+            .map(|st| st.station.clone())
+        {
+            let verb = match st.as_str() {
+                "still" => "Up: brew at the still",
+                "campfire" => "Up: cook at the camp-fire",
+                _ => "Up: cook in the kitchen",
+            };
+            s.zone.prompt = Some(verb);
+            if interact {
+                self.prof_open_station(s, &st);
+            }
+            return;
+        }
+        let now = Self::unix_now();
+        let found = s
+            .prof
+            .nodes
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| near(n.pos, reach_of(&n.kind)))
+            .min_by(|a, b| {
+                (a.1.pos.x - feet.x)
+                    .abs()
+                    .total_cmp(&(b.1.pos.x - feet.x).abs())
+            })
+            .map(|(i, n)| (i, n.id.clone(), n.kind.clone()));
+        let Some((i, id, kind)) = found else {
+            return;
+        };
+        let Some(def) = prof().node(&kind) else {
+            return;
+        };
+        let level = self.character.skill_level(&def.skill);
+        let b = self.character.bonuses().prof_of(&def.skill);
+        let skill_name = crate::logic::skills::skills()
+            .skill(&def.skill)
+            .map_or(def.skill.clone(), |d| d.name.clone());
+        let text = match nodes::gate(&self.character.prof, &id, def, level, now, &b) {
+            Some(Gate::Level(l)) => format!("{}: needs {skill_name} {l}", def.name),
+            Some(Gate::Respawning(w)) => format!("{}: grows back in {:.0} s", def.name, w.ceil()),
+            None => format!("Up: {} the {}", def.game.verb(), def.name),
+        };
+        s.zone.prompt = Some(s.prof.prompt(text));
+        if interact {
+            self.prof_start(s, i);
+        }
+    }
+
+    /// Starts the check at node `i` (if this player's copy is ready and the level allows).
+    pub(super) fn prof_start(&mut self, s: &mut Session, i: usize) -> bool {
+        let Some(n) = s.prof.nodes.get(i) else {
+            return false;
+        };
+        let (id, kind, pos) = (n.id.clone(), n.kind.clone(), n.pos);
+        let Some(def) = prof().node(&kind) else {
+            return false;
+        };
+        let level = self.character.skill_level(&def.skill);
+        let b = self.character.bonuses().prof_of(&def.skill);
+        let now = Self::unix_now();
+        if let Some(g) = nodes::gate(&self.character.prof, &id, def, level, now, &b) {
+            godot_print!("[prof] can't work {id}: {g:?}");
+            ui_bad(
+                s,
+                match g {
+                    Gate::Level(_) => "Your skill is too low for this one",
+                    Gate::Respawning(_) => "Nothing left here yet",
+                },
+            );
+            return false;
+        }
+        let rich = self.node_rich(&s.prof.nodes[i]);
+        let resumed = match s.prof.resume.take() {
+            Some((ri, g, _)) if ri == i => Some(g),
+            _ => None,
+        };
+        let seed = s.rng.next_u32();
+        let catch = (def.game == GameKind::Reel)
+            .then(|| nodes::pick_catch(def, level, b.rare_find_pct, &mut s.rng))
+            .flatten();
+        let game = resumed.unwrap_or_else(|| {
+            MiniGame::new(
+                &prof().tuning,
+                def.game,
+                def.tier,
+                b.window_pct,
+                catch.and_then(|c| prof().fish(c)),
+                seed,
+            )
+        });
+        let catch = match &game {
+            MiniGame::Reel(r) => Some(r.catch),
+            _ => catch,
+        };
+        let mut view = GameView::new(&mut s.prof.world_ui, pos - V2::new(0.0, 52.0));
+        view.set_prompts(&game.prompts());
+        let line = (def.game == GameKind::Reel).then(|| {
+            let mut l = Line2D::new_alloc();
+            l.set_width(1.0);
+            l.set_default_color(Color::from_rgba8(236, 236, 244, 230));
+            l.set_z_index(20);
+            s.prof.world_ui.add_child(&l);
+            l
+        });
+        let hp = s.player.bind().hp;
+        s.prof.active = Some(Active {
+            node: i,
+            game,
+            catch,
+            rich,
+            hp,
+            t: 0.0,
+            view,
+            line,
+        });
+        godot_print!(
+            "[prof] start {id} ({kind}, {:?} tier {}) {} lvl {level}{}",
+            def.game,
+            def.tier,
+            def.skill,
+            if rich { " rich" } else { "" }
+        );
+        s.send(ClientMsg::Event(GameEvent::Gathering {
+            node: id,
+            skill: skill_num(&def.skill),
+            active: true,
+        }));
+        true
+    }
+
+    fn prof_active_tick(&mut self, s: &mut Session, dt: f32) {
+        let Some(mut a) = s.prof.active.take() else {
+            return;
+        };
+        a.t += dt;
+        let (node_id, kind, pos) = {
+            let n = &s.prof.nodes[a.node];
+            (n.id.clone(), n.kind.clone(), n.pos)
+        };
+        let Some(def) = prof().node(&kind) else {
+            a.view.free();
+            return;
+        };
+        let (feet, alive, hp) = {
+            let p = s.player.bind();
+            (p.feet(), p.alive(), p.hp)
+        };
+        // Walking away, dying, or the cancel button ends it.
+        let cancel = !self.opts.bot && !self.prof_test_active(s) && just("dash");
+        if !alive || cancel || (feet.x - pos.x).abs() > reach_of(&kind) * 2.5 {
+            self.prof_end(s, a, &node_id, def.skill.clone(), Some("Stopped"));
+            return;
+        }
+        // Hit while gathering.
+        if hp < a.hp {
+            let reason = a.game.hurt(def.fragile);
+            a.hp = hp;
+            if let Some(r) = reason {
+                godot_print!("[prof] interrupted at {node_id}: {r}");
+                if !def.fragile && !matches!(a.game, MiniGame::Reel(_) | MiniGame::Cut(_)) {
+                    s.prof.resume = Some((a.node, a.game.clone(), 6.0));
+                }
+                self.prof_end(s, a, &node_id, def.skill.clone(), Some(r));
+                return;
+            }
+        }
+        a.hp = hp;
+        let bot = self.opts.prof_bot || self.prof_test_active(s);
+        let input = if bot && self.opts.prof_shots.is_some() && a.t < 0.9 {
+            // (Screenshots: let the check run a moment before the bot plays it.)
+            GameInput::default()
+        } else if bot {
+            a.game.bot()
+        } else if self.menu_is_open() {
+            GameInput::default()
+        } else {
+            read_game_input()
+        };
+        let st = a.game.tick(dt, input);
+        if let Some(hit) = a.game.take_hit() {
+            self.prof_hit_fx(s, def.game, pos, hit);
+        }
+        a.view.show(a.game.view());
+        a.view.set_prompts(&a.game.prompts());
+        // Fishing line from the player to the pool, bobbing.
+        if let Some(l) = &mut a.line {
+            let hand = feet - V2::new(-6.0 * f32::from(s.player.bind().facing()), 18.0);
+            let bob = (a.t * 6.0).sin() * 1.5;
+            l.clear_points();
+            l.add_point(gv(hand));
+            l.add_point(gv(V2::new((hand.x + pos.x) / 2.0, hand.y - 10.0)));
+            l.add_point(gv(pos - V2::new(0.0, 3.0 - bob)));
+        }
+        // Plants open and close with the check.
+        if let (MiniGame::Cut(c), Some(sp)) = (&a.game, &mut s.prof.nodes[a.node].sprite) {
+            let r = c.ripe();
+            sp.sprite
+                .set_scale(Vector2::new(1.0 + 0.12 * r, 0.9 + 0.2 * r));
+        }
+        match st {
+            Status::Running => s.prof.active = Some(a),
+            Status::Failed(reason) => {
+                godot_print!("[prof] failed at {node_id}: {reason}");
+                self.prof_end(s, a, &node_id, def.skill.clone(), Some(reason));
+            }
+            Status::Done(outcome) => {
+                let catch = a.catch;
+                let rich = a.rich;
+                self.prof_end(s, a, &node_id, def.skill.clone(), None);
+                self.prof_harvest(s, &node_id, &kind, pos, outcome, rich, catch);
+            }
+        }
+    }
+
+    fn prof_hit_fx(&mut self, s: &mut Session, game: GameKind, pos: V2, hit: Hit) {
+        let at = pos - V2::new(0.0, 8.0);
+        match hit {
+            Hit::Perfect => {
+                audio::play(crate::logic::audio::ev::POGO);
+                s.combat
+                    .fx
+                    .bind_mut()
+                    .hit_spark(at, V2::new(0.0, -1.0), true);
+            }
+            Hit::Good => {
+                audio::play(match game {
+                    GameKind::Strike | GameKind::Pry => crate::logic::audio::ev::CLANK,
+                    _ => crate::logic::audio::ev::HIT,
+                });
+                s.combat
+                    .fx
+                    .bind_mut()
+                    .hit_spark(at, V2::new(0.0, -1.0), false);
+            }
+            Hit::Miss => audio::play(crate::logic::audio::ev::UI_CANCEL),
+        }
+    }
+
+    /// Ends the running check (with a reason shown if it didn't finish).
+    fn prof_end(
+        &mut self,
+        s: &mut Session,
+        mut a: Active,
+        node: &str,
+        skill: String,
+        reason: Option<&'static str>,
+    ) {
+        a.view.free();
+        if let Some(mut l) = a.line.take() {
+            l.queue_free();
+        }
+        if let Some(sp) = &mut s.prof.nodes[a.node].sprite {
+            sp.sprite.set_scale(Vector2::new(1.0, 1.0));
+        }
+        if let Some(r) = reason {
+            s.rpg.hud.push(r, theme::COL_DIM);
+        }
+        s.send(ClientMsg::Event(GameEvent::Gathering {
+            node: node.to_owned(),
+            skill: skill_num(&skill),
+            active: false,
+        }));
+    }
+
+    /// Cancels a running check (zone change, menus).
+    pub(super) fn prof_cancel(&mut self, s: &mut Session, reason: Option<&'static str>) {
+        if let Some(a) = s.prof.active.take() {
+            let n = s
+                .prof
+                .nodes
+                .get(a.node)
+                .map(|n| (n.id.clone(), n.kind.clone()));
+            let (id, kind) = n.unwrap_or_default();
+            let skill = prof()
+                .node(&kind)
+                .map_or(String::new(), |d| d.skill.clone());
+            self.prof_end(s, a, &id, skill, reason);
+        }
+    }
+
+    /// A finished harvest: roll it, pop the loot, grant XP, record the respawn.
+    #[allow(clippy::too_many_arguments)]
+    fn prof_harvest(
+        &mut self,
+        s: &mut Session,
+        node_id: &str,
+        kind: &str,
+        pos: V2,
+        outcome: crate::logic::prof::minigame::Outcome,
+        rich: bool,
+        catch: Option<DefId>,
+    ) {
+        let Some(def) = prof().node(kind) else {
+            return;
+        };
+        let level = self.character.skill_level(&def.skill);
+        let b = self.character.bonuses().prof_of(&def.skill);
+        let h = nodes::harvest(
+            prof(),
+            crate::logic::skills::skills(),
+            def,
+            outcome,
+            level,
+            rich,
+            catch,
+            &b,
+            s.prof.buffs.gather_xp_pct(),
+            &mut s.rng,
+        );
+        self.character
+            .prof
+            .record(node_id, Self::unix_now(), &h.items);
+        let names: Vec<String> = h
+            .items
+            .iter()
+            .map(|(d, n)| format!("{}x{n}", item_def(*d).map_or("?", |d| d.name)))
+            .collect();
+        godot_print!(
+            "[prof] harvest {node_id} ({kind}) q={} perfects={} rich={} items=[{}] xp={}+{}",
+            outcome.quality,
+            outcome.perfects,
+            rich,
+            names.join(", "),
+            def.skill,
+            h.xp
+        );
+        self.skills_grant(s, &def.skill.clone(), h.xp);
+        // Kinship: gathering side by side.
+        let near_ally = s.remotes.values().any(|r| {
+            let f = r.bind().feet();
+            (f - pos).length() <= prof().near_ally_radius
+        });
+        if near_ally {
+            let x = prof().near_ally_xp;
+            self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, x);
+            godot_print!("[prof] gathered near an ally: kinship");
+        }
+        let drops: Vec<Drop> = h
+            .items
+            .iter()
+            .map(|(d, n)| Drop::Item(Item::new(*d, *n)))
+            .collect();
+        self.spawn_drops(
+            s,
+            pos - V2::new(0.0, 4.0),
+            drops,
+            crate::logic::pickups::POP_DELAY,
+        );
+        if rich {
+            s.rpg.hud.push("A rich find!", theme::COL_ACCENT);
+        }
+        if h.rare {
+            audio::play(crate::logic::audio::ev::RARE_ITEM);
+        }
+        if let Some((first, n)) = h.items.first() {
+            s.send(ClientMsg::Event(GameEvent::Gathered {
+                node: node_id.to_owned(),
+                item: *first,
+                count: *n,
+                rich,
+            }));
+        }
+        for (d, n) in &h.items {
+            self.on_gathered(s, &def.skill.clone(), *d, *n);
+            if def.game == GameKind::Reel && Some(*d) == catch {
+                self.on_caught(s, *d);
+            }
+        }
+        if let Some(n) = s.prof.nodes.iter_mut().find(|n| n.id == node_id) {
+            n.shown = None;
+        }
+        self.save_character();
+    }
+
+    // -- quest / bounty hooks --------------------------------------------------------------
+
+    /// Hook: this player gathered `count` of `item` with gathering skill `skill` (every unit of
+    /// every finished harvest: the yield, extras and rare finds). Bounties count it here; other
+    /// systems (quests) can listen here too.
+    pub(super) fn on_gathered(&mut self, s: &mut Session, skill: &str, item: DefId, count: u16) {
+        crate::logic::bounties::on_gather(&mut self.character, skill, item, u32::from(count));
+        s.quests.push(crate::logic::quests::QuestEvent::Gather {
+            skill: skill.to_owned(),
+            item,
+            count: u32::from(count),
+        });
+        godot_print!("[prof] hook gathered {skill} {item} x{count}");
+    }
+
+    /// Hook: this player landed a catch (`item`) while angling (also reported by
+    /// [`Self::on_gathered`]).
+    pub(super) fn on_caught(&mut self, s: &mut Session, item: DefId) {
+        s.quests
+            .push(crate::logic::quests::QuestEvent::Catch { item });
+        godot_print!("[prof] hook caught {item}");
+    }
+
+    /// Hook: this player crafted `count` of recipe `recipe` (skill `skill`; `item` = what it
+    /// made, `None` for dyes and feasts). Called once per batch.
+    pub(super) fn on_crafted(
+        &mut self,
+        recipe: &str,
+        skill: &str,
+        item: Option<DefId>,
+        count: u32,
+    ) {
+        crate::logic::bounties::on_craft(&mut self.character, skill, count);
+        self.quest_event_now(crate::logic::quests::QuestEvent::Produce {
+            skill: skill.to_owned(),
+            recipe: recipe.to_owned(),
+            count,
+        });
+        godot_print!("[prof] hook crafted {recipe} ({skill}) item={item:?} x{count}");
+    }
+
+    // -- consumables ---------------------------------------------------------------------------
+
+    /// Uses a professions consumable from the bag (already taken out): meal, coating, bomb,
+    /// recipe note. Returns true if it did something.
+    pub(super) fn prof_use(&mut self, s: &mut Session, id: DefId, fine: bool) -> bool {
+        let Some(c) = prof().consumable(id) else {
+            return false;
+        };
+        let b = self.character.bonuses().prof_of(&c.skill);
+        match c.kind {
+            ConsumableKind::Meal => {
+                let (e, secs) = potency(c, fine, b.buff_power_pct, b.buff_secs_pct);
+                s.prof.buffs.eat(id, e, secs, false);
+                godot_print!("[prof] ate {} for {secs:.0} s: {:?}", c.name, e.describe());
+                s.rpg.hud.push(
+                    &format!("{}: {}", c.name, e.describe().join(", ")),
+                    theme::COL_GOOD,
+                );
+                audio::play(crate::logic::audio::ev::HEAL);
+                self.apply_character(s);
+            }
+            ConsumableKind::Coating => {
+                let Some(st) = crate::logic::kit::kit().status_by_id(&c.status) else {
+                    return false;
+                };
+                let (_, secs) = potency(c, fine, 0, b.buff_secs_pct);
+                s.prof.buffs.coat(Coating {
+                    id,
+                    status: st.num,
+                    chance: c.chance,
+                    left: secs.max(c.secs),
+                    power_pct: if fine { 120 } else { 100 } + b.buff_power_pct,
+                });
+                godot_print!("[prof] coated the weapon with {}", c.name);
+                s.rpg
+                    .hud
+                    .push(&format!("{} applied", c.name), theme::COL_ACCENT);
+                audio::play(crate::logic::audio::ev::EQUIP);
+            }
+            ConsumableKind::Bomb => self.prof_throw(s, id, fine),
+            ConsumableKind::Note => {
+                let learned = crate::logic::prof::craft::learn(self.account(), &c.recipe);
+                self.econ_mark_dirty();
+                let name = crate::logic::crafting::recipe(&c.recipe)
+                    .map_or_else(|| c.recipe.clone(), |r| r.name());
+                godot_print!("[prof] learned recipe {} (new={learned})", c.recipe);
+                s.rpg.hud.push(
+                    &if learned {
+                        format!("Recipe learned: {name}")
+                    } else {
+                        format!("You already know {name}")
+                    },
+                    theme::COL_ACCENT,
+                );
+                audio::play(crate::logic::audio::ev::RARE_ITEM);
+            }
+            ConsumableKind::Tonic | ConsumableKind::Feast => return false,
+        }
+        true
+    }
+
+    /// A bomb lands ahead of the player: damage + status to every enemy in its radius (the
+    /// normal hit path: the authority applies them).
+    fn prof_throw(&mut self, s: &mut Session, id: DefId, fine: bool) {
+        let Some(c) = prof().consumable(id) else {
+            return;
+        };
+        let Some(st) = crate::logic::kit::kit().status_by_id(&c.status) else {
+            return;
+        };
+        let (feet, facing) = {
+            let p = s.player.bind();
+            (p.feet(), f32::from(p.facing()))
+        };
+        let at = V2::new(feet.x + facing * 44.0, feet.y - 10.0);
+        let b = self.character.bonuses().prof_of(&c.skill);
+        let attack = self.character.combat().attack;
+        let pct = c.power * (if fine { 120 } else { 100 } + b.buff_power_pct) / 100;
+        let damage = (attack * pct / 100).max(1);
+        let targets: Vec<(coop_protocol::EntityId, V2)> = s
+            .enemies
+            .iter()
+            .filter(|(_, e)| e.bind().alive())
+            .map(|(id, e)| (*id, e.bind().center()))
+            .filter(|(_, ctr)| (*ctr - at).length() <= c.radius)
+            .collect();
+        {
+            let mut fx = s.combat.fx.bind_mut();
+            fx.death_burst(at, Color::from_rgb(1.0, 0.8, 0.5));
+            fx.hit_spark(at, V2::new(0.0, -1.0), true);
+        }
+        audio::play(crate::logic::audio::ev::CLANK);
+        let power = match st.kind {
+            crate::logic::kit::data::StatusKind::Burn
+            | crate::logic::kit::data::StatusKind::Poison => (attack * 15 / 100).max(1),
+            _ => 0,
+        };
+        for (eid, ctr) in &targets {
+            let seq = Self::next_hit_seq(s);
+            let knock = V2::new((ctr.x - at.x).signum() * 60.0, -40.0);
+            let status = crate::logic::coop::HitStatus {
+                status: st.num,
+                secs: 4.0,
+                power,
+                stacks: 1,
+            };
+            self.send_enemy_hit_ex(s, seq, *eid, damage, false, knock, Some(status));
+        }
+        godot_print!(
+            "[prof] threw {} at ({:.0},{:.0}): {} enemies hit for {damage}",
+            c.name,
+            at.x,
+            at.y,
+            targets.len()
+        );
+    }
+
+    /// On-hit status from the weapon coating (rolled per landed swing).
+    pub(super) fn prof_coating_hit(
+        &mut self,
+        s: &mut Session,
+    ) -> Option<crate::logic::coop::HitStatus> {
+        let c = s.prof.buffs.coating?;
+        if !s.rng.chance(c.chance) {
+            return None;
+        }
+        let def = crate::logic::kit::kit().status_by_num(c.status)?;
+        let attack = self.character.combat().attack;
+        let power = match def.kind {
+            crate::logic::kit::data::StatusKind::Burn => attack * 15 * c.power_pct / 10_000,
+            crate::logic::kit::data::StatusKind::Poison => attack * 10 * c.power_pct / 10_000,
+            _ => 0,
+        };
+        Some(crate::logic::coop::HitStatus {
+            status: c.status,
+            secs: 3.0,
+            power: power.max(i32::from(power > 0)),
+            stacks: 1,
+        })
+    }
+
+    /// Extra drops of a kill: recipe notes (rare; elites and bosses more often).
+    pub(super) fn prof_kill_drops(&mut self, s: &mut Session, drops: &mut Vec<Drop>, elite: bool) {
+        let per_mille = if elite { 60 } else { 6 };
+        if s.rng.below(1000) >= per_mille {
+            return;
+        }
+        let notes: Vec<DefId> = prof()
+            .consumables
+            .iter()
+            .filter(|c| c.kind == ConsumableKind::Note)
+            .map(|c| c.id)
+            .collect();
+        if notes.is_empty() {
+            return;
+        }
+        let pick = notes[s.rng.below(notes.len() as u32) as usize];
+        godot_print!("[loot] recipe note {pick}");
+        drops.push(Drop::Item(Item::new(pick, 1)));
+    }
+
+    // -- camp-fire feasts ------------------------------------------------------------------------
+
+    /// A feast cooked at a camp-fire: eat it yourself and serve everyone nearby.
+    pub(super) fn prof_feast(&mut self, s: &mut Session, id: DefId, fine: bool) {
+        let Some(c) = prof().consumable(id) else {
+            return;
+        };
+        let b = self.character.bonuses().prof_of(&c.skill);
+        let power = 100 + b.buff_power_pct + if fine { 20 } else { 0 };
+        let (_, secs) = potency(c, fine, 0, b.buff_secs_pct);
+        let pos = s.player.bind().feet();
+        let effects = c.effects.scaled(power - 100);
+        s.prof.buffs.eat(id, effects, secs, false);
+        self.apply_character(s);
+        let radius = prof().camp_radius;
+        let allies = s
+            .remotes
+            .values()
+            .filter(|r| (r.bind().feet() - pos).length() <= radius)
+            .count();
+        godot_print!(
+            "[prof] cooked feast {} for {allies} allies nearby ({secs:.0} s)",
+            c.name
+        );
+        s.rpg.hud.push(
+            &format!("{} served - everyone nearby eats", c.name),
+            theme::COL_GOOD,
+        );
+        s.combat.fx.bind_mut().sparkle(pos);
+        audio::play(crate::logic::audio::ev::HEAL);
+        s.quests
+            .push(crate::logic::quests::QuestEvent::Feast { allies });
+        if allies > 0 {
+            let x = prof().near_ally_xp * 3.0 * allies as f32;
+            self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, x);
+        }
+        s.send(ClientMsg::Event(GameEvent::CampFeast {
+            feast: id,
+            pos: pos.arr(),
+            radius,
+            secs,
+            power,
+        }));
+    }
+
+    // -- other players ---------------------------------------------------------------------------
+
+    /// Professions events from other players.
+    pub(super) fn prof_on_event(&mut self, s: &mut Session, from: PlayerId, event: GameEvent) {
+        match event {
+            GameEvent::Gathering {
+                node,
+                skill,
+                active,
+            } => {
+                let pos = s
+                    .prof
+                    .nodes
+                    .iter()
+                    .find(|n| n.id == node)
+                    .map(|n| n.pos)
+                    .or_else(|| s.remotes.get(&from).map(|r| r.bind().feet()));
+                if let Some(mut old) = s.prof.remotes.remove(&from)
+                    && let Some(l) = &mut old.line
+                {
+                    l.queue_free();
+                }
+                let who = s.remote_name(from);
+                godot_print!("[prof] {who} gathering at {node} active={active}");
+                if active && let Some(pos) = pos {
+                    let skill = skill_by_num(skill);
+                    let line = (skill == crate::logic::prof::data::ids::ANGLING).then(|| {
+                        let mut l = Line2D::new_alloc();
+                        l.set_width(1.0);
+                        l.set_default_color(Color::from_rgba8(220, 220, 230, 170));
+                        l.set_z_index(20);
+                        s.prof.world_ui.add_child(&l);
+                        l
+                    });
+                    s.prof.remotes.insert(
+                        from,
+                        RemoteGather {
+                            pos,
+                            skill,
+                            t: 0.0,
+                            line,
+                        },
+                    );
+                }
+            }
+            GameEvent::Gathered {
+                node,
+                item,
+                count,
+                rich,
+            } => {
+                let who = s.remote_name(from);
+                let name = item_def(item).map_or("?", |d| d.name);
+                godot_print!(
+                    "[prof] {who} gathered {name} x{count} at {node}{}",
+                    if rich { " (rich)" } else { "" }
+                );
+                if let Some(feet) = s.remotes.get(&from).map(|r| r.bind().feet()) {
+                    self.prof_pop(s, feet - V2::new(0.0, 40.0), item, count);
+                }
+            }
+            GameEvent::CampFeast {
+                feast,
+                pos,
+                radius,
+                secs,
+                power,
+            } => {
+                let who = s.remote_name(from);
+                let feet = s.player.bind().feet();
+                let d = (feet - V2::from_arr(pos)).length();
+                let Some(c) = prof().consumable(feast) else {
+                    return;
+                };
+                if d > radius || !s.player.bind().alive() {
+                    godot_print!("[prof] {who} cooked {} too far away ({d:.0} px)", c.name);
+                    return;
+                }
+                // Victim-authoritative: we apply it to ourselves.
+                let effects = c.effects.scaled(power - 100);
+                s.prof.buffs.eat(feast, effects, secs, true);
+                self.apply_character(s);
+                godot_print!(
+                    "[prof] ate {} from {who}: {}",
+                    c.name,
+                    effects.describe().join(", ")
+                );
+                s.rpg
+                    .hud
+                    .push(&format!("{who} shared a {}", c.name), theme::COL_GOOD);
+                s.combat.fx.bind_mut().sparkle(feet);
+            }
+            _ => {}
+        }
+    }
+
+    fn prof_pop(&mut self, s: &mut Session, at: V2, item: DefId, count: u16) {
+        let mut root = Node2D::new_alloc();
+        root.set_z_index(45);
+        root.set_position(gv(at));
+        if let Some(t) = theme::item_icon(item) {
+            let mut sp = Sprite2D::new_alloc();
+            sp.set_texture(&t);
+            sp.set_position(Vector2::new(-6.0, 0.0));
+            root.add_child(&sp);
+        }
+        let mut l = Label::new_alloc();
+        l.set_text(&format!("+{count}"));
+        l.set_position(Vector2::new(3.0, -7.0));
+        l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        l.add_theme_color_override("font_outline_color", Color::BLACK);
+        l.add_theme_constant_override("outline_size", 2);
+        theme::use_outline_font(&mut l);
+        root.add_child(&l);
+        s.prof.world_ui.add_child(&root);
+        s.prof.pops.push(Pop { node: root, t: 0.0 });
+    }
+
+    /// Other players' gathering: sparks / leaves at the node, a fishing line from them.
+    fn prof_remotes_tick(&mut self, s: &mut Session, dt: f32) {
+        let ids: Vec<PlayerId> = s.prof.remotes.keys().copied().collect();
+        for id in ids {
+            let Some(feet) = s.remotes.get(&id).map(|r| r.bind().feet()) else {
+                if let Some(mut g) = s.prof.remotes.remove(&id)
+                    && let Some(l) = &mut g.line
+                {
+                    l.queue_free();
+                }
+                continue;
+            };
+            let Some(g) = s.prof.remotes.get_mut(&id) else {
+                continue;
+            };
+            let before = g.t;
+            g.t += dt;
+            let tick = (g.t / 0.55).floor() != (before / 0.55).floor();
+            let pos = g.pos;
+            if let Some(l) = &mut g.line {
+                let hand = feet - V2::new(0.0, 18.0);
+                let bob = (g.t * 6.0).sin() * 1.5;
+                l.clear_points();
+                l.add_point(gv(hand));
+                l.add_point(gv(V2::new((hand.x + pos.x) / 2.0, hand.y - 10.0)));
+                l.add_point(gv(pos - V2::new(0.0, 3.0 - bob)));
+            }
+            if tick {
+                let skill = g.skill.clone();
+                let at = pos - V2::new(0.0, 8.0);
+                match skill.as_str() {
+                    crate::logic::prof::data::ids::DELVING
+                    | crate::logic::prof::data::ids::SCROUNGING => {
+                        s.combat
+                            .fx
+                            .bind_mut()
+                            .hit_spark(at, V2::new(0.0, -1.0), false);
+                        audio::play_at(crate::logic::audio::ev::CLANK, at);
+                    }
+                    crate::logic::prof::data::ids::FORAGING => {
+                        s.combat.fx.bind_mut().sparkle(pos);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    // -- HUD ----------------------------------------------------------------------------------------
+
+    fn prof_hud(&mut self, s: &mut Session) {
+        let lines = s.prof.buffs.hud();
+        let key: String = lines
+            .iter()
+            .map(|(k, t)| {
+                format!(
+                    "{k}:{}",
+                    (t / 60.0).ceil() as i32 + (*t < 60.0) as i32 * 1000
+                )
+            })
+            .collect();
+        if key == s.prof.hud_key {
+            return;
+        }
+        s.prof.hud_key = key;
+        for mut c in s.prof.hud.get_children().iter_shared() {
+            c.queue_free();
+        }
+        for (icon, left) in lines {
+            let mut row = HBoxContainer::new_alloc();
+            row.add_theme_constant_override("separation", 1);
+            if let Some(t) = theme::icon_by_key(&icon) {
+                let mut r = TextureRect::new_alloc();
+                r.set_texture(&t);
+                row.add_child(&r);
+            }
+            let mut l = Label::new_alloc();
+            l.set_text(&if left >= 60.0 {
+                format!("{}m", (left / 60.0).ceil())
+            } else {
+                format!("{:.0}s", left.ceil())
+            });
+            l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+            l.add_theme_color_override("font_outline_color", Color::BLACK);
+            l.add_theme_constant_override("outline_size", 2);
+            row.add_child(&l);
+            s.prof.hud.add_child(&row);
+        }
+        let _: Option<Gd<Control>> = None;
+    }
+
+    /// Opens the station screen for a station id (`kitchen`, `still`, `campfire`).
+    pub(super) fn prof_open_station(&mut self, s: &mut Session, id: &str) {
+        let screen = match id {
+            "still" => super::station::Screen::Still,
+            "campfire" => super::station::Screen::Camp,
+            _ => super::station::Screen::Kitchen,
+        };
+        self.open_station(s, screen);
+    }
+
+    /// Whether the player stands at a camp-fire (feasts are cooked there).
+    pub(super) fn prof_at_campfire(s: &Session) -> bool {
+        let feet = s.player.bind().feet();
+        s.prof
+            .stations
+            .iter()
+            .any(|st| st.station == "campfire" && (st.pos - feet).length() <= STATION_REACH * 2.0)
+    }
+}
+
+fn ui_bad(s: &mut Session, text: &str) {
+    s.rpg.hud.push(text, theme::COL_BAD);
+    audio::play(crate::logic::audio::ev::UI_CANCEL);
+}

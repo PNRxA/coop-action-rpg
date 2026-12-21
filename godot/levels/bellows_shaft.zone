@@ -16,7 +16,14 @@ legend s enemy sparkmite
 legend h prop chain_hoist
 legend v prop pipe_valve
 legend a sign Up the flue: the Crucible Hall. Mind the vents.
-legend N npc nell
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 18 12 node cinderite_lode
+place 27 78 node ashmoss_bed
+place 33 45 node seized_engine
+place 2 35 node boiler_wreck
+place 31 15 node emberroot
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 22 81 npc nell
 grid
 ##############11111#################
 ##############.....#################
@@ -99,7 +106,7 @@ grid
 ##.................................2
 ##..................========.......2
 ##.................................2
-##..v...V...w.......a...w..N..P....2
+##..v...V...w.......a...w.....P....2
 ####################################
 ####################################
 ####################################

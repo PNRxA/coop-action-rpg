@@ -70,6 +70,8 @@ menus.
 | `--econ-selftest --zone=hub` | Economy end-to-end check. |
 | `--frontend-test --profile=t` | Scripted menu flow test. |
 | `--social-test` | Emote, chat and inspect test (with `--connect=`, `--bot`). |
+| `--prof-test` / `--prof-test=coop [--prof-feast]` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
+| `--prof-bot` | The bot plays any professions skill check that's started. |
 
 ### Test hooks
 
@@ -101,6 +103,7 @@ menus.
 | `--world-shots-detail` | Also capture 1:1 tiles of every zone. |
 | `--menu-shot=/tmp/m` | PNG of the Kit tab (use with `--learn-all`). |
 | `--skills-shot=/tmp/s` | PNGs of the skills list, trees, level-up toast and HUD. |
+| `--prof-shots=/tmp/p` | With `--prof-test`: PNGs of the skill checks, station screens and the focus hit. |
 
 Example ability bot, as the smoke test runs it:
 

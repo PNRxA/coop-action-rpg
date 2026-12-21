@@ -400,6 +400,32 @@ pub enum ObjKind {
     },
     /// Be in a zone with another player.
     Party,
+    /// Gather items from resource nodes (a gathering skill and / or an item; any if absent);
+    /// counts items.
+    Gather {
+        #[serde(default)]
+        skill: Option<String>,
+        #[serde(default)]
+        item: Option<u16>,
+    },
+    /// Land fish (an item, or any).
+    Catch {
+        #[serde(default)]
+        item: Option<u16>,
+    },
+    /// Make things at a production station (a production skill / a recipe id, or any); counts
+    /// what was made.
+    Produce {
+        #[serde(default)]
+        skill: Option<String>,
+        #[serde(default)]
+        recipe: Option<String>,
+    },
+    /// Cook a camp-fire feast (with `with_ally`: someone else eats it too).
+    Feast {
+        #[serde(default)]
+        with_ally: bool,
+    },
 }
 
 fn two() -> f32 {

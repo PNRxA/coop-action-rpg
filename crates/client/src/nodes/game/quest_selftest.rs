@@ -248,7 +248,7 @@ impl Game {
 
     /// Talks to `npc`: walks (teleports) to them, or travels to the zone where they are.
     fn quest_test_talk(&mut self, s: &mut Session, npc: &str) -> bool {
-        if s.quests.dialogue_open() || s.zone.traveling() {
+        if s.quests.dialogue_open() || s.zone.fade_active() {
             return false;
         }
         let cat = quests();
@@ -298,7 +298,7 @@ impl Game {
 
     /// One step of the scripted play-through.
     fn quest_test_drive(&mut self, s: &mut Session, dt: f32) {
-        let busy = s.zone.traveling() || s.quests.dialogue_open() || self.menu_is_open();
+        let busy = s.zone.fade_active() || s.quests.dialogue_open() || self.menu_is_open();
         let Some(t) = &mut s.quests.test else { return };
         let mode = t.mode;
         if t.finished {

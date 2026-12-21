@@ -344,7 +344,34 @@ pub enum GameEvent {
         combat: u16,
         total: u16,
     },
-    // ---- Quests (protocol v9). Append new variants below; never reorder. ----
+    // ---- Professions (protocol v9). Append new variants below; never reorder. ----
+    /// The sender started (`active`) or stopped working resource node `node` (zone object id,
+    /// e.g. `hub/node0`); `skill` = the gathering skill's client-side `num`. Every player
+    /// harvests their own copy of a node, so this is cosmetic: others animate the gatherer.
+    Gathering {
+        node: String,
+        skill: u8,
+        active: bool,
+    },
+    /// The sender finished a harvest at `node`: `item` x `count` (a small loot pop over them on
+    /// other screens), from a rich node or not.
+    Gathered {
+        node: String,
+        item: u16,
+        count: u16,
+        rich: bool,
+    },
+    /// A camp-fire feast was cooked at `pos`: every player within `radius` (as their own client
+    /// sees it) eats it themselves (victim-authoritative, like `SupportPulse`): consumable
+    /// `feast` for `secs` seconds at `power` percent.
+    CampFeast {
+        feast: u16,
+        pos: [f32; 2],
+        radius: f32,
+        secs: f32,
+        power: i32,
+    },
+    // ---- Quests (protocol v10). Append new variants below; never reorder. ----
     /// The sender opened (`true`) or closed a dialogue with an NPC. Cosmetic: a small
     /// "talking" bubble over them (the world never pauses for it).
     Talking {

@@ -694,5 +694,291 @@
         "loop": true
       }
     }
+  },
+  "node_vein": {
+    "sheet": "res://assets/props/node_vein.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "copper": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "iron": {
+        "row": 1,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "prism": {
+        "row": 2,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "glowquartz": {
+        "row": 3,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "cinderite": {
+        "row": 4,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "starsteel": {
+        "row": 5,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "spent": {
+        "row": 6,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "ore vein / crystal seam (Delving); one row per kind, `spent` while it regrows"
+  },
+  "node_plant": {
+    "sheet": "res://assets/props/node_plant.png",
+    "cell": [
+      24,
+      24
+    ],
+    "columns": 4,
+    "anchor": [
+      12,
+      23
+    ],
+    "collision": null,
+    "animations": {
+      "moss": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "hearthleaf": {
+        "row": 1,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "bellcap": {
+        "row": 2,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "glimmercap": {
+        "row": 3,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "prismbloom": {
+        "row": 4,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "ashmoss": {
+        "row": 5,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "emberroot": {
+        "row": 6,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "spent": {
+        "row": 7,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "herbs, fungi and mosses (Foraging)"
+  },
+  "node_pool": {
+    "sheet": "res://assets/props/node_pool.png",
+    "cell": [
+      48,
+      16
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      15
+    ],
+    "collision": null,
+    "animations": {
+      "mud": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "deep": {
+        "row": 1,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "glow": {
+        "row": 2,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "slag": {
+        "row": 3,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "spent": {
+        "row": 4,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "fishing pool (Angling): a basin on the floor, 3 tiles wide"
+  },
+  "node_scrap": {
+    "sheet": "res://assets/props/node_scrap.png",
+    "cell": [
+      32,
+      24
+    ],
+    "columns": 2,
+    "anchor": [
+      16,
+      23
+    ],
+    "collision": null,
+    "animations": {
+      "roots": {
+        "row": 0,
+        "frames": 2,
+        "fps": 3,
+        "loop": true
+      },
+      "wagon": {
+        "row": 1,
+        "frames": 2,
+        "fps": 3,
+        "loop": true
+      },
+      "fossil": {
+        "row": 2,
+        "frames": 2,
+        "fps": 3,
+        "loop": true
+      },
+      "engine": {
+        "row": 3,
+        "frames": 2,
+        "fps": 3,
+        "loop": true
+      },
+      "boiler": {
+        "row": 4,
+        "frames": 2,
+        "fps": 3,
+        "loop": true
+      },
+      "spent": {
+        "row": 5,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "roots, wrecks and machinery (Scrounging)"
+  },
+  "kitchen_hearth": {
+    "sheet": "res://assets/props/kitchen_hearth.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      }
+    },
+    "note": "hub kitchen (Hearthcraft station)"
+  },
+  "copper_still": {
+    "sheet": "res://assets/props/copper_still.png",
+    "cell": [
+      32,
+      40
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      39
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      }
+    },
+    "note": "the still (Stillwork station)"
+  },
+  "campfire": {
+    "sheet": "res://assets/props/campfire.png",
+    "cell": [
+      32,
+      24
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      23
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    },
+    "note": "camp-fire at rest spots (Hearthcraft, feasts)"
   }
 }

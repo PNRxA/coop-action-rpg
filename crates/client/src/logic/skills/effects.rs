@@ -28,6 +28,9 @@ pub fn add_effect(b: &mut Bonuses, e: &RelicEffect, ranks: u8, skill: &str) {
         EffectKind::SkillXpPct => {
             *b.skill_xp_pct.entry(skill.to_owned()).or_default() += v;
         }
+        k if crate::logic::prof::bonus::ProfBonus::handles(k) => {
+            b.prof.entry(skill.to_owned()).or_default().add(k, v);
+        }
         k => b.add(k, v, e.stat),
     }
 }
@@ -133,6 +136,7 @@ pub fn describe(e: &RelicEffect, ranks: u8) -> String {
         EffectKind::AuraPower => format!("Auras +{}% stronger", skills().aura.power_pct),
         EffectKind::SharedXpPct => pct("XP from allies' kills"),
         EffectKind::SkillXpPct => pct("XP for this skill"),
+        k => crate::logic::prof::bonus::describe(k, v).unwrap_or_default(),
     }
 }
 
@@ -206,15 +210,24 @@ pub fn node_icon(n: &NodeDef) -> String {
         | EffectKind::SharedXpPct => "aura",
         EffectKind::AirborneDamagePct | EffectKind::PogoDamagePct => "air",
         EffectKind::SkillXpPct => "xp",
+        EffectKind::YieldPct | EffectKind::RichChancePct => "yield",
+        EffectKind::WindowPct => "timing",
+        EffectKind::RareFindPct => "find",
+        EffectKind::RespawnPct => "regrow",
+        EffectKind::QualityPct
+        | EffectKind::InputSavePct
+        | EffectKind::BuffSecsPct
+        | EffectKind::BuffPowerPct => "brew",
     };
     format!("node_{cat}")
 }
 
 /// Every node-category icon key (tools/artgen draws one per key).
 /// (Keep in step with tools/artgen/skill_art.py `NODES` and verify.py.)
-pub const NODE_ICON_CATEGORIES: [&str; 19] = [
+pub const NODE_ICON_CATEGORIES: [&str; 23] = [
     "attack", "hp", "defence", "speed", "crit", "dash", "combo", "reach", "special", "kindle",
-    "heal", "revive", "coin", "find", "forge", "map", "aura", "air", "xp",
+    "heal", "revive", "coin", "find", "forge", "map", "aura", "air", "xp", "yield", "timing",
+    "regrow", "brew",
 ];
 
 #[cfg(test)]

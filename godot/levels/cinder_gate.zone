@@ -20,7 +20,14 @@ legend a sign Cinderworks Gate. Touch the beacon to light it:\nyou can travel be
 legend b sign Vents hiss before they blast. Wait for the hiss to fade, then go.
 legend c sign Slag ledges give way under your feet. Keep moving.
 legend d sign Anvilbacks turn their slab toward you.\nGet behind them - or strike from above.
-legend J npc jory
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 5 23 node cinderite_lode
+place 76 23 node ashmoss_bed
+place 40 13 node seized_engine
+place 49 23 node slag_pool
+place 72 23 station campfire
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 64 26 npc jory
 grid
 ####################################################################################
 ####################################################################################
@@ -48,7 +55,7 @@ grid
 1..................................................................................2
 1....#####......................................######..................=====......2
 1....#####......................................######.............................2
-1..v.#####..b.V......Un......c...............k..######...A....d.J...f...a...W..P...2
+1..v.#####..b.V......Un......c...............k..######...A....d.....f...a...W..P...2
 ###############################~~~~~~~~~~~~~~#######################################
 ###############################^^^^^^^^^^^^^^#######################################
 ####################################################################################

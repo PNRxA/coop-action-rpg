@@ -54,6 +54,9 @@ conveyors, breakables and moving platforms.
   you wear, and hair, face, skin and dyes can be changed any time. Other players see changes
   live.
 
+Professions (gathering nodes, skill checks, kitchen / still / camp-fire, recipes): see
+[PROFESSIONS.md](PROFESSIONS.md).
+
 ## Economy and long-term goals
 
 The hub has four stations; walk up to one and press Up. All screens are list + details,

@@ -46,6 +46,10 @@ pub(crate) enum Screen {
     Stash,
     Board,
     Compendium,
+    /// Professions (`game/prof_station.rs`): the hub kitchen, the still, a camp-fire.
+    Kitchen,
+    Still,
+    Camp,
 }
 
 impl From<zone::Station> for Screen {
@@ -66,6 +70,9 @@ impl Screen {
             Screen::Stash => "Stash",
             Screen::Board => "Bounty Board",
             Screen::Compendium => "Compendium",
+            Screen::Kitchen => "Hearth Kitchen",
+            Screen::Still => "Copper Still",
+            Screen::Camp => "Camp-fire",
         }
     }
 
@@ -76,7 +83,24 @@ impl Screen {
             Screen::Stash => &["Deposit", "Withdraw"],
             Screen::Board => &["Bounties"],
             Screen::Compendium => &["Milestones", "Items", "Looks", "Foes & zones", "Titles"],
+            Screen::Kitchen => &["Cook", "Experiment"],
+            Screen::Still => &["Brew", "Experiment"],
+            Screen::Camp => &["Cook", "Feasts"],
         }
+    }
+
+    /// The professions station id (`professions.json` / recipe `stations`) of a screen.
+    pub(crate) fn station_id(self) -> &'static str {
+        match self {
+            Screen::Kitchen => "kitchen",
+            Screen::Still => "still",
+            Screen::Camp => "campfire",
+            _ => "forge",
+        }
+    }
+
+    pub(crate) fn is_prof(self) -> bool {
+        matches!(self, Screen::Kitchen | Screen::Still | Screen::Camp)
     }
 }
 
@@ -103,6 +127,8 @@ pub(crate) enum Key {
     Kind(usize),
     Zone(String),
     Title(&'static str),
+    /// Professions: try something new with what you carry.
+    Experiment,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,17 +150,22 @@ pub(crate) enum Act {
     Abandon,
     UseTitle,
     Cancel,
+    /// Professions: craft up to this many (`u32::MAX` = as many as you can).
+    Make(u32),
+    /// Professions: the focus hit for a fine batch, then craft as many as you can.
+    MakeFocus,
+    Experiment,
 }
 
 #[derive(Clone)]
-enum Icon {
+pub(super) enum Icon {
     None,
     Item(DefId),
     Swatch(Rgba8),
 }
 
 #[derive(Clone)]
-struct Entry {
+pub(super) struct Entry {
     key: Key,
     label: String,
     right: String,
@@ -143,7 +174,7 @@ struct Entry {
 }
 
 impl Entry {
-    fn header(text: impl Into<String>) -> Self {
+    pub(super) fn header(text: impl Into<String>) -> Self {
         Self {
             key: Key::Header,
             label: text.into(),
@@ -153,7 +184,7 @@ impl Entry {
         }
     }
 
-    fn new(key: Key, label: impl Into<String>, right: impl Into<String>) -> Self {
+    pub(super) fn new(key: Key, label: impl Into<String>, right: impl Into<String>) -> Self {
         Self {
             key,
             label: label.into(),
@@ -163,12 +194,12 @@ impl Entry {
         }
     }
 
-    fn icon(mut self, icon: Icon) -> Self {
+    pub(super) fn icon(mut self, icon: Icon) -> Self {
         self.icon = icon;
         self
     }
 
-    fn color(mut self, c: Color) -> Self {
+    pub(super) fn color(mut self, c: Color) -> Self {
         self.color = c;
         self
     }
@@ -285,6 +316,44 @@ impl Game {
 
     pub(super) fn station_is_open(&self) -> bool {
         self.rpg.econ.station.is_some()
+    }
+
+    /// The station canvas layer (professions overlays draw on it too).
+    pub(super) fn station_layer_pub(&mut self) -> Gd<CanvasLayer> {
+        self.station_layer()
+    }
+
+    /// Hides the open screen (while the professions focus hit runs over it).
+    pub(super) fn station_set_visible(&mut self, visible: bool) {
+        if let Some(r) = self
+            .rpg
+            .econ
+            .station
+            .as_mut()
+            .and_then(|st| st.root.as_mut())
+            && r.is_visible() != visible
+        {
+            r.set_visible(visible);
+        }
+    }
+
+    /// Shows a message on the open screen and rebuilds it.
+    pub(super) fn station_message(&mut self, msg: String) {
+        godot_print!("[ui] station: {msg}");
+        self.econ_mark_dirty();
+        self.econ_save();
+        self.save_character();
+        if let Some(mut s) = self.session.take() {
+            self.apply_character(&mut s);
+            self.session = Some(s);
+        }
+        self.econ_sync();
+        if let Some(st) = &mut self.rpg.econ.station {
+            st.message = msg;
+            st.sel = None;
+            st.confirm = false;
+        }
+        self.station_rebuild();
     }
 
     /// Opens a station screen (called from zone prop events; the session is borrowed out).
@@ -534,6 +603,9 @@ impl Game {
             (Screen::Compendium, _, Key::Title(id)) if self.acct().titles.contains(*id) => {
                 vec![("Use this title".into(), Act::UseTitle)]
             }
+            (sc, _, k @ (Key::Recipe(_) | Key::Experiment)) if sc.is_prof() => {
+                self.prof_station_actions(k)
+            }
             _ => Vec::new(),
         };
         if !v.is_empty() {
@@ -683,6 +755,7 @@ impl Game {
                 })
                 .map_err(|x| e(&x))
             }
+            (Act::Make(_) | Act::MakeFocus | Act::Experiment, k) => self.prof_station_apply(act, k),
             (Act::Craft, Key::Recipe(i)) => {
                 let r = recipes().get(*i).ok_or("Can't: no recipe")?;
                 let mut c = std::mem::take(&mut self.character);
@@ -696,6 +769,7 @@ impl Game {
                         Crafted::Dye(d) => {
                             format!("{} dye", cosmetics::dye(&d).map_or("?", |d| d.name))
                         }
+                        Crafted::Feast(_) => r.name(),
                     };
                     ("forge_craft", format!("Crafted {what}"))
                 })
@@ -945,9 +1019,12 @@ impl Game {
                     out.push(row);
                 }
             }
+            (sc @ (Screen::Kitchen | Screen::Still | Screen::Camp), tab) => {
+                out = self.prof_station_entries(sc, tab)
+            }
             (Screen::Forge, 0) => {
                 let mut cat = "";
-                for (i, r) in recipes().iter().enumerate() {
+                for (i, r) in crafting::recipes_at("forge") {
                     if r.cat != cat {
                         cat = &r.cat;
                         out.push(Entry::header(cat.to_owned()));
@@ -960,7 +1037,7 @@ impl Game {
                         (None, Some(def)) => Icon::Item(def),
                         _ => Icon::None,
                     };
-                    let right = if c.skill_level(crafting::FORGE_SKILL) < r.level {
+                    let right = if !crafting::skill_ok(c, r) {
                         format!("Lv{}", r.level)
                     } else {
                         format!("{}c", crafting::craft_cost(c, r).coins)
@@ -1078,11 +1155,11 @@ impl Game {
                     out.push(
                         Entry::new(
                             Key::Milestone(i),
-                            format!("{} {}", m.metric.name(), m.need),
+                            format!("{} {}", m.metric.name(), m.target()),
                             if done {
                                 "done".to_owned()
                             } else {
-                                format!("{}/{}", have.min(m.need), m.need)
+                                format!("{}/{}", have.min(m.target()), m.target())
                             },
                         )
                         .color(if done {
@@ -1233,6 +1310,9 @@ impl Game {
             Screen::Compendium => {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
             }
+            Screen::Kitchen | Screen::Still | Screen::Camp => {
+                return self.prof_station_hint(st.screen);
+            }
         };
         vec![
             (text.to_owned(), theme::COL_DIM),
@@ -1244,20 +1324,29 @@ impl Game {
         ]
     }
 
-    fn item_lines(&self, it: &Item) -> Vec<(String, Color)> {
+    pub(super) fn item_lines(&self, it: &Item) -> Vec<(String, Color)> {
         let c = &self.character;
         let worn = it
             .def()
             .and_then(|d| d.equip_slot())
             .and_then(|s| c.equipment.get(&s))
             .filter(|w| *w != it);
-        tooltip(it, worn, c.combat_level())
+        let mut out: Vec<(String, Color)> = tooltip(it, worn, c.combat_level())
             .into_iter()
             .map(|(t, tone)| (t, theme::tone_color(tone)))
-            .collect()
+            .collect();
+        // Once discovered: where it comes from (nodes, enemies, stations, the merchant).
+        if self.acct().compendium.items.contains(&it.def) {
+            let src = crate::logic::prof::find::sources(it.def);
+            if !src.is_empty() {
+                out.push(("Where to find:".to_owned(), theme::COL_DIM));
+                out.extend(src.into_iter().map(|l| (format!("  {l}"), theme::COL_DIM)));
+            }
+        }
+        out
     }
 
-    fn cost_lines(&self, cost: &Cost) -> Vec<(String, Color)> {
+    pub(super) fn cost_lines(&self, cost: &Cost) -> Vec<(String, Color)> {
         let c = &self.character;
         let mut out = vec![(
             format!("Coins {} (you have {})", cost.coins, c.coins),
@@ -1401,6 +1490,21 @@ impl Game {
                     }
                 }
             }
+            Key::Recipe(i)
+                if st.screen.is_prof()
+                    && recipes()
+                        .get(*i)
+                        .is_some_and(|r| !crafting::is_known(acct, r)) =>
+            {
+                if let Some(r) = recipes().get(*i) {
+                    out.push(("Undiscovered recipe".into(), theme::COL_ACCENT));
+                    out.push((
+                        crate::nodes::game::prof_station::requirement_text(r),
+                        theme::COL_DIM,
+                    ));
+                    out.extend(self.prof_recipe_extra(r));
+                }
+            }
             Key::Recipe(i) => {
                 if let Some(r) = recipes().get(*i) {
                     out.push((r.name(), theme::COL_ACCENT));
@@ -1417,8 +1521,8 @@ impl Game {
                         out.push(dim("Unlocks a dye for all your characters.".into()));
                     }
                     out.push((
-                        format!("Requires Anvilwork {}", r.level),
-                        if c.skill_level(crafting::FORGE_SKILL) >= r.level {
+                        crate::nodes::game::prof_station::requirement_text(r),
+                        if crafting::skill_ok(c, r) {
                             theme::COL_DIM
                         } else {
                             theme::COL_BAD
@@ -1430,8 +1534,12 @@ impl Game {
                     {
                         out.push(("Already unlocked".into(), theme::COL_GOOD));
                     }
+                    if st.screen.is_prof() {
+                        out.extend(self.prof_recipe_extra(r));
+                    }
                 }
             }
+            Key::Experiment => out = self.prof_experiment_lines(),
             Key::CoinsIn | Key::CoinsOut => {
                 out.push(norm(format!("Carrying {} coins", c.coins)));
                 out.push(norm(format!("In the vault {} coins", acct.stash_coins)));
@@ -1464,8 +1572,15 @@ impl Game {
             Key::Milestone(i) => {
                 if let Some(m) = MILESTONES.get(*i) {
                     let have = acct.compendium.value(m.metric);
-                    out.push((format!("{} {}", m.metric.name(), m.need), theme::COL_ACCENT));
-                    out.push(norm(format!("Progress {}/{}", have.min(m.need), m.need)));
+                    out.push((
+                        format!("{} {}", m.metric.name(), m.target()),
+                        theme::COL_ACCENT,
+                    ));
+                    out.push(norm(format!(
+                        "Progress {}/{}",
+                        have.min(m.target()),
+                        m.target()
+                    )));
                     out.push(norm(format!("Reward: {}", m.reward.describe())));
                     out.push(if acct.milestones.contains(m.id) {
                         ("Claimed".into(), theme::COL_GOOD)
@@ -1517,7 +1632,7 @@ impl Game {
                 let how = MILESTONES
                     .iter()
                     .find(|m| m.reward == compendium::Reward::Title(id))
-                    .map(|m| format!("{} {}", m.metric.name(), m.need));
+                    .map(|m| format!("{} {}", m.metric.name(), m.target()));
                 if have {
                     out.push((
                         compendium::title_name(id).unwrap_or(id).to_owned(),

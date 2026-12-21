@@ -19,6 +19,9 @@ mod frontend;
 mod frontend_selftest;
 mod menus;
 mod pause;
+mod prof_station;
+mod prof_test;
+mod professions;
 mod quest_log;
 mod quest_selftest;
 mod quests;
@@ -95,6 +98,8 @@ struct Session {
     skills: skills::SkillSession,
     /// NPCs, dialogue, quests, the quest tracker (see `game/quests.rs`).
     quests: quests::QuestSession,
+    /// Resource nodes, gathering checks, meal / coating buffs (see `game/professions.rs`).
+    prof: professions::ProfSession,
 }
 
 impl Session {
@@ -254,6 +259,8 @@ impl INode for Game {
         self.settings_poll();
         self.frontend_tick(delta as f32);
         self.menu_hotkeys();
+        // Professions: the focus hit over a station screen (runs while paused).
+        self.prof_frame(delta as f32);
         let paused = self.sim_paused();
         let Some(mut s) = self.session.take() else {
             return;
@@ -727,6 +734,7 @@ impl Game {
         let social = social::SocialSession::new(&mut layer);
         let skills = skills::SkillSession::new(&mut layer);
         let quests = quests::QuestSession::new(&mut layer);
+        let prof = professions::ProfSession::new(&mut layer);
 
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
@@ -771,8 +779,10 @@ impl Game {
             kit,
             skills,
             quests,
+            prof,
         };
         self.kit_refresh(&mut s);
+        self.prof_test_start(&mut s);
         self.quests_session_started(&mut s);
         self.zone_session_started(&mut s);
         let mode = if s.net.is_some() { "online" } else { "solo" };
@@ -796,9 +806,11 @@ impl Game {
             mut kit,
             mut skills,
             mut quests,
+            mut prof,
             ..
         } = s;
         quests.free();
+        prof.free();
         skills.free();
         kit.free();
         rpg.free();
@@ -824,9 +836,12 @@ impl Game {
 
         // 2. Input.
         let zone_input = self.zone_input(s, dt);
+        let prof_input = self.prof_input(s);
         let input = if self.menu_is_open() || s.social.captures_input() || s.quests.captures_input()
         {
             MoveInput::default()
+        } else if let Some(i) = prof_input {
+            i
         } else if let Some(i) = zone_input {
             i
         } else if self.opts.bot {
@@ -858,6 +873,8 @@ impl Game {
         self.quests_tick(s, dt);
         // 3b. Zone: exits, props, hazards, checkpoints.
         self.tick_zone(s, dt);
+        // 3c. Resource nodes, gathering checks, buffs (`game/professions.rs`).
+        self.prof_tick(s, dt);
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {
             let spawn = s.level.spawn;
             s.player.bind_mut().teleport(spawn);
@@ -1162,6 +1179,9 @@ impl Game {
                 ..
             } => self.skills_on_remote_level_up(s, from, skill, level, combat),
             GameEvent::Talking { active } => self.quests_on_remote_talking(s, from, active),
+            ev @ (GameEvent::Gathering { .. }
+            | GameEvent::Gathered { .. }
+            | GameEvent::CampFeast { .. }) => self.prof_on_event(s, from, ev),
             other => self.handle_combat_event(s, from, other),
         }
     }

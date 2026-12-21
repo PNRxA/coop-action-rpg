@@ -71,8 +71,11 @@ impl Game {
         let p = self.character.combat();
         let crit = s.rng.chance(p.crit_pct);
         let mut dmg = p.hit_damage(crit);
-        if s.rpg.fury > 0.0 {
-            dmg = dmg * (100 + s.rpg.fury_pct) / 100;
+        // Consumable Attack buffs (elixirs, meals) don't stack: the strongest applies.
+        let fury = if s.rpg.fury > 0.0 { s.rpg.fury_pct } else { 0 };
+        let pct = crate::logic::prof::buffs::attack_pct(fury, s.prof.buffs.meal_attack_pct());
+        if pct > 0 {
+            dmg = dmg * (100 + pct) / 100;
         }
         (dmg, p.weapon.knockback, crit)
     }
@@ -80,7 +83,8 @@ impl Game {
     /// Pushes derived stats (HP, speed, weapon timing/reach, dash) and the look to the avatar,
     /// and broadcasts the look if it changed.
     pub(super) fn apply_character(&self, s: &mut Session) {
-        let profile = self.character.combat();
+        // Meals raise Max HP / Defence / speed / crit (`game/professions.rs`).
+        let profile = s.prof.buffs.apply(self.character.combat());
         s.player
             .bind_mut()
             .apply_combat(&profile, self.character.combat_level());
@@ -150,6 +154,8 @@ impl Game {
                 drops.push(Drop::Item(it));
             }
         }
+        // Recipe notes (professions).
+        self.prof_kill_drops(s, &mut drops, elite || boss);
         self.spawn_drops(s, pos, drops, POP_DELAY);
         self.econ_kill(ctx.kind);
     }
@@ -214,6 +220,11 @@ impl Game {
             .get(slot)
             .map(Item::display_name)
             .unwrap_or_default();
+        let fine = self
+            .character
+            .bag
+            .get(slot)
+            .is_some_and(|it| it.rarity > Rarity::Common);
         let Some(effect) = self.character.use_item(slot) else {
             return false;
         };
@@ -242,6 +253,10 @@ impl Game {
                 s.rpg
                     .hud
                     .push(&format!("{name}: +{pct}% Attack"), theme::COL_ACCENT);
+            }
+            // Meals, coatings, bombs, recipe notes (`game/professions.rs`); no potion cooldown.
+            PotionEffect::Prof(id) => {
+                return self.prof_use(s, id, fine);
             }
         }
         s.rpg.potion_cd = POTION_COOLDOWN;

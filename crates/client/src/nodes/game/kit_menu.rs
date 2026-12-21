@@ -213,8 +213,8 @@ impl Game {
             mid.add_child(&b);
             m.widgets.insert(Focus::KitWorn(i), b.upcast());
         }
-        let next = crate::logic::skills::skills()
-            .relic_slots_by_total
+        let thresholds = crate::logic::skills::skills().relic_slot_thresholds();
+        let next = thresholds
             .iter()
             .find(|(t, n)| *t > c.total_level() && usize::from(*n) > slots);
         if let Some((t, _)) = next {

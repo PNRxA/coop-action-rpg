@@ -103,6 +103,25 @@ pub enum QuestEvent {
     Chest,
     Break,
     Action(Action),
+    /// Items gathered from a node (`skill` = the gathering skill).
+    Gather {
+        skill: String,
+        item: u16,
+        count: u32,
+    },
+    Catch {
+        item: u16,
+    },
+    /// Made `count` at a station.
+    Produce {
+        skill: String,
+        recipe: String,
+        count: u32,
+    },
+    /// Cooked a camp-fire feast; `allies` ate it too.
+    Feast {
+        allies: usize,
+    },
 }
 
 /// What changed, for the game to show / apply.
@@ -756,6 +775,31 @@ fn match_event(o: &Objective, ev: &QuestEvent, w: &dyn QuestWorld) -> u32 {
             },
         ) => npc == n && dialogue.as_ref().is_none_or(|x| x == d),
         (ObjKind::Action { action }, QuestEvent::Action(a)) => action == a,
+        (
+            ObjKind::Gather { skill, item },
+            QuestEvent::Gather {
+                skill: s,
+                item: i,
+                count,
+            },
+        ) => {
+            let ok = skill.as_ref().is_none_or(|x| x == s) && item.is_none_or(|x| x == *i);
+            return if ok { *count } else { 0 };
+        }
+        (ObjKind::Catch { item }, QuestEvent::Catch { item: i }) => item.is_none_or(|x| x == *i),
+        (
+            ObjKind::Produce { skill, recipe },
+            QuestEvent::Produce {
+                skill: s,
+                recipe: r,
+                count,
+            },
+        ) => {
+            let ok =
+                skill.as_ref().is_none_or(|x| x == s) && recipe.as_ref().is_none_or(|x| x == r);
+            return if ok { *count } else { 0 };
+        }
+        (ObjKind::Feast { with_ally }, QuestEvent::Feast { allies }) => !*with_ally || *allies > 0,
         _ => false,
     };
     u32::from(hit)

@@ -15,6 +15,13 @@ legend H enemy stonehorn
 legend R enemy driplurk
 legend a sign Ivy Cistern. The beacon here links the old roads.
 legend b sign The gauge room opens from the walkway above.
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 20 8 node deep_pool
+place 32 17 node deep_pool
+place 11 5 node bellcap_cluster
+place 30 11 node iron_lode
+place 39 14 node rotted_wagon
+place 34 14 station campfire
 grid
 ############################################
 ############################################

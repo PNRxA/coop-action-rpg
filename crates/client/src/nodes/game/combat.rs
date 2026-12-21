@@ -385,6 +385,11 @@ impl Game {
             let heavy = s.player.bind().swing_heavy();
             // Combo finisher, relic damage, kindle, on-hit statuses (`game/kit.rs`).
             let (damage, combo_knock, status) = self.kit_melee_hit(s, damage, crit, dir, heavy);
+            // A weapon coating's status (`game/professions.rs`) when the kit rolled none.
+            let status = match status {
+                Some(st) => Some(st),
+                None => self.prof_coating_hit(s),
+            };
             let damage = self.test_hit_mul(damage);
             let mut knock = s.combat.knockback(dir, facing, crit, weapon_knock) * combo_knock;
             let damage = if heavy {

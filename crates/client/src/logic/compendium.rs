@@ -26,6 +26,8 @@ pub struct Compendium {
     pub best_total: u32,
     pub best_skill: u32,
     pub best_combat: u32,
+    /// Recipes discovered (notes, experiments), account-wide (professions).
+    pub recipes: BTreeSet<String>,
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).
@@ -97,6 +99,17 @@ pub struct Milestone {
     pub metric: Metric,
     pub need: u32,
     pub reward: Reward,
+}
+
+impl Milestone {
+    /// What the metric must reach. Total-level milestones move with the skill list (see
+    /// `SkillCatalog::total_shift`), so adding skills grants nothing for free.
+    pub fn target(&self) -> u32 {
+        match self.metric {
+            Metric::TotalLevel => self.need + super::skills::skills().total_shift(),
+            _ => self.need,
+        }
+    }
 }
 
 const fn ms(id: &'static str, metric: Metric, need: u32, reward: Reward) -> Milestone {
@@ -245,7 +258,7 @@ pub fn total(m: Metric, zones: usize) -> Option<u32> {
         Metric::EnemyKinds => Some(ENEMY_KINDS.len() as u32),
         Metric::Zones => Some(zones as u32),
         Metric::SkillLevel | Metric::CombatLevel => Some(50),
-        Metric::TotalLevel => Some(900),
+        Metric::TotalLevel => Some(super::skills::skills().max_total()),
         _ => None,
     }
 }
@@ -275,7 +288,7 @@ mod tests {
                 _ => {}
             }
             if let Some(t) = total(m.metric, ZONE_COUNT_HINT) {
-                assert!(m.need <= t, "{} is unreachable", m.id);
+                assert!(m.target() <= t, "{} is unreachable", m.id);
             }
         }
         // Every reward dye is granted by some milestone.

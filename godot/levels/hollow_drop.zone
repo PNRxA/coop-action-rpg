@@ -9,6 +9,11 @@ exit 2 glimmer_hall 1
 legend a sign Up: Lanternrest. Down: Glimmerdeep Hall.
 legend M enemy gloam_moth
 legend D enemy driplurk
+// Professions: resource nodes (every player harvests their own copy) and stations.
+place 18 53 node iron_lode
+place 1 7 node prism_seam
+place 7 7 node glimmercap_ring
+place 22 29 node fossil_husk
 grid
 ############111###############
 ############...###############
