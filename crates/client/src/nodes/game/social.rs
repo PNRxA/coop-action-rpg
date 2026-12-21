@@ -13,8 +13,8 @@ use std::path::PathBuf;
 use coop_protocol::{ClientMsg, EquipSlot, GameEvent, GearInfo, PlayerId, PlayerProfile};
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, DisplayServer, HBoxContainer, Input, Label, LineEdit, Node2D,
-    PanelContainer, Sprite2D, TextureRect, VBoxContainer,
+    CanvasLayer, ColorRect, Control, DisplayServer, HBoxContainer, Input, Label, LineEdit,
+    NinePatchRect, Node2D, PanelContainer, Sprite2D, TextureRect, VBoxContainer,
 };
 use godot::global::Key;
 use godot::prelude::*;
@@ -143,6 +143,11 @@ impl SocialSession {
         self.profile_t = PROFILE_EVERY;
     }
 
+    /// Test hook.
+    pub fn close_wheel_now(&mut self) {
+        self.close_wheel();
+    }
+
     fn close_wheel(&mut self) {
         if let Some(mut w) = self.wheel.take() {
             w.root.queue_free();
@@ -199,25 +204,38 @@ fn emote_bubble(id: u8) -> (Gd<Node2D>, Option<Gd<Sprite2D>>) {
 fn chat_bubble(text: &str) -> Gd<Node2D> {
     let lines = wrap(text, BUBBLE_COLS, BUBBLE_LINES);
     let cols = lines.iter().map(String::len).max().unwrap_or(1) as f32;
-    let w = (cols * 6.0 + 8.0).max(18.0).round();
-    let h = (lines.len() as f32 * 9.0 + 6.0).round();
+    // 5x7 font in 6x8 cells; 3 px padding, 1 px between lines.
+    let w = (cols * 6.0 + 7.0).max(18.0).round();
+    let h = lines.len() as f32 * 9.0 + 7.0;
     let mut node = Node2D::new_alloc();
     node.set_name("ChatBubble");
-    let mut panel = PanelContainer::new_alloc();
-    theme::apply(&mut panel);
-    let mut sb = theme::piece_style("bubble");
-    sb.set_content_margin_all(3.0);
-    panel.add_theme_stylebox_override("panel", &sb);
+    let mut bg = NinePatchRect::new_alloc();
+    if let Some(t) = theme::texture(theme::UI_CHAT_BUBBLE) {
+        bg.set_texture(&t);
+    }
+    for m in [
+        godot::builtin::Side::LEFT,
+        godot::builtin::Side::TOP,
+        godot::builtin::Side::RIGHT,
+        godot::builtin::Side::BOTTOM,
+    ] {
+        bg.set_patch_margin(m, 4);
+    }
+    let x0 = -(w / 2.0).floor();
+    bg.set_position(Vector2::new(x0, -h - 4.0));
+    bg.set_size(Vector2::new(w, h));
+    bg.set_mouse_filter(MouseFilter::IGNORE);
+    node.add_child(&bg);
     let mut l = Label::new_alloc();
+    theme::apply(&mut l);
     l.set_text(&lines.join("\n"));
     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     l.add_theme_color_override("font_color", theme::COL_INK);
     l.add_theme_constant_override("line_spacing", 1);
-    panel.add_child(&l);
-    panel.set_position(Vector2::new(-(w / 2.0).floor(), -h - 4.0));
-    panel.set_size(Vector2::new(w, h));
-    panel.set_mouse_filter(MouseFilter::IGNORE);
-    node.add_child(&panel);
+    l.set_position(Vector2::new(x0 + 4.0, -h - 4.0 + 3.0));
+    l.set_size(Vector2::new(w - 6.0, h - 4.0));
+    l.set_mouse_filter(MouseFilter::IGNORE);
+    node.add_child(&l);
     let mut tail = TextureRect::new_alloc();
     if let Some(t) = theme::texture(theme::UI_CHAT_TAIL) {
         tail.set_texture(&t);
@@ -405,12 +423,32 @@ impl Game {
 
     // -- wheel --------------------------------------------------------------------------------
 
+    /// Test hook: opens the emote wheel (as if the emote input was pressed).
+    pub(super) fn social_open_wheel(s: &mut Session) {
+        Self::open_wheel(s, false);
+    }
+
     fn open_wheel(s: &mut Session, held: bool) {
         let mut root = Control::new_alloc();
         root.set_name("EmoteWheel");
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.set_mouse_filter(MouseFilter::IGNORE);
         theme::apply(&mut root);
+        // Backing disc so the wheel reads over any background.
+        let r = WHEEL_R + 17.0;
+        let mut disc = godot::classes::Panel::new_alloc();
+        let mut sb = godot::classes::StyleBoxFlat::new_gd();
+        sb.set_bg_color(Color::from_rgba(0.06, 0.04, 0.10, 0.72));
+        sb.set_border_color(Color::from_rgba(0.42, 0.33, 0.52, 0.9));
+        sb.set_border_width_all(1);
+        sb.set_corner_radius_all(r as i32);
+        sb.set_corner_detail(12);
+        sb.set_anti_aliased(false);
+        disc.add_theme_stylebox_override("panel", &sb);
+        disc.set_position(WHEEL_CENTER - Vector2::new(r, r));
+        disc.set_size(Vector2::new(2.0 * r, 2.0 * r));
+        disc.set_mouse_filter(MouseFilter::IGNORE);
+        root.add_child(&disc);
         let mut slots = Vec::new();
         for (i, e) in EMOTES.iter().enumerate() {
             let (dx, dy) = wheel_offset(i, WHEEL_R);
@@ -439,7 +477,7 @@ impl Game {
         root.add_child(&caption);
         let mut hint = outlined("aim + confirm, or 1-0", theme::COL_DIM);
         hint.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        hint.set_position(WHEEL_CENTER + Vector2::new(-70.0, WHEEL_R + 18.0));
+        hint.set_position(WHEEL_CENTER + Vector2::new(-70.0, WHEEL_R + 21.0));
         hint.set_size(Vector2::new(140.0, 10.0));
         root.add_child(&hint);
         s.social.layer.add_child(&root);
@@ -598,7 +636,7 @@ impl Game {
         root.set_mouse_filter(MouseFilter::IGNORE);
         theme::apply(&mut root);
         let mut panel = PanelContainer::new_alloc();
-        panel.set_position(Vector2::new(400.0, 70.0));
+        panel.set_position(Vector2::new(8.0, 64.0));
         panel.set_custom_minimum_size(Vector2::new(220.0, 0.0));
         let mut col = VBoxContainer::new_alloc();
         col.add_theme_constant_override("separation", 3);

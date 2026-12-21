@@ -253,9 +253,11 @@ impl INode for Game {
             self.show_menu();
         }
         if let Some(s) = &mut self.session {
-            s.rpg
-                .hud
-                .set_visible(self.pause.as_ref().is_none_or(|p| !p.in_settings));
+            // The HUD (layer 10) would cover the world map / shrine overlays (layer 5) and
+            // the settings screen.
+            let covered =
+                s.zone.overlay_open() || self.pause.as_ref().is_some_and(|p| p.in_settings);
+            s.rpg.hud.set_visible(!covered);
         }
     }
 

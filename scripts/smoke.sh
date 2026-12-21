@@ -19,6 +19,10 @@
 #  10. boss fight in co-op: two bots fight the boss, a late joiner arrives mid-fight (gets the
 #      current phase/HP and the sealed arena gate), the authority quits mid-fight (hand-over),
 #      the fight runs to the end with every phase change seen identically by everyone
+#  11. front end: title -> new character -> solo -> pause (Esc) -> settings (rebinding with a
+#      conflict, reset, saved settings) -> return to title -> delete the character (confirmed)
+#  12. social: two clients exchange emotes and chat lines (bubbles), profiles (title/gear) and
+#      inspect each other
 #
 # Usage: GODOT=/path/to/godot ./scripts/smoke.sh
 set -euo pipefail
@@ -56,6 +60,13 @@ no_errors "$LOGS/solo.log" || fail "errors in solo run"
 echo "== creator"
 "$GODOT" --headless --path godot --quit-after 30 -- --customise --bot --profile=smoke-cc >"$LOGS/creator.log" 2>&1
 grep -q "creator self-test ok" "$LOGS/creator.log" || fail "creator self-test"
+
+echo "== front end (menu flow)"
+# Driven by the same handlers as the buttons, plus the real input map for Esc; the test quits
+# by itself when done (--quit-after is only a safety net for slow machines).
+"$GODOT" --headless --path godot --quit-after 12000 -- --frontend-test --profile=smoke-fe >"$LOGS/frontend.log" 2>&1
+grep -q "frontend self-test ok" "$LOGS/frontend.log" || { grep "fe-test" "$LOGS/frontend.log" | tail -20; fail "front-end flow"; }
+no_errors "$LOGS/frontend.log" || fail "errors in the front-end run"
 
 echo "== rpg"
 "$GODOT" --headless --path godot --quit-after 20000 -- --solo --rpg-selftest --zone=hub --profile=smoke-rpg >"$LOGS/rpg.log" 2>&1
@@ -100,6 +111,23 @@ grep -q "player left the zone: Alpha#[0-9]* -> Rootwound" "$LOGS/b.log" || fail 
 grep -q "\[party\] Alpha is in rootwound" "$LOGS/b.log" || fail "party presence: Bravo never learned Alpha's zone"
 grep -q "bot picks shrine option 'Travel to Alpha (Rootwound Terrace)'" "$LOGS/b.log" || fail "travel to ally"
 no_errors "$LOGS/a.log" && no_errors "$LOGS/b.log" || fail "errors in client logs"
+
+echo "== social (emotes, chat bubbles, profiles, inspect)"
+"$GODOT" --headless --path godot --quit-after 3000 -- --connect="$URL" --world=social --name=Alpha --bot --zone=hub --route= --social-test --profile=social-a >"$LOGS/sa.log" 2>&1 &
+A=$!
+sleep 1
+"$GODOT" --headless --path godot --quit-after 3000 -- --connect="$URL" --world=social --name=Bravo --bot --zone=hub --route= --social-test --profile=social-b >"$LOGS/sb.log" 2>&1 &
+B=$!
+wait "$A" "$B"
+for pair in "sa Bravo" "sb Alpha"; do
+  set -- $pair
+  grep -q "\[social\] emote from $2: " "$LOGS/$1.log" || fail "$1 never saw an emote from $2"
+  grep -q "\[social\] chat bubble $2: hi! $2 here" "$LOGS/$1.log" || fail "$1 never saw $2's chat bubble"
+  grep -q "\[social\] profile $2: Lv[0-9]* title='.*' gear=[0-9]" "$LOGS/$1.log" || fail "$1 never got $2's profile"
+  grep -q "\[social\] inspect $2 Lv[0-9]* gear=" "$LOGS/$1.log" || fail "$1 could not inspect $2"
+  grep -q "\[social\] self-test ok" "$LOGS/$1.log" || fail "social self-test in $1"
+  no_errors "$LOGS/$1.log" || fail "errors in $1"
+done
 
 echo "== shared combat (rootwound)"
 # Alpha is invulnerable so it is always up to revive Bravo (rootwound's stonehorn knocks

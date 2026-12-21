@@ -169,19 +169,40 @@ impl Game {
                     self.session.as_ref().is_some_and(|s| s.net.is_none()),
                     "solo session started from the play menu",
                 );
-                t.wait = 2.5;
+                t.wait = 0.8;
             }
             6 => {
+                // The zone banner is still up: the character menu must cover it.
+                self.open_menu(super::menus::Tab::Character);
+            }
+            7 => {
+                self.fe_shot(t, "07a_menu_over_zone_banner");
+                self.close_menu();
+                if let Some(mut s) = self.session.take() {
+                    Self::social_open_wheel(&mut s);
+                    self.session = Some(s);
+                }
+            }
+            8 => {
+                self.fe_shot(t, "07b_emote_wheel");
+                if let Some(mut s) = self.session.take() {
+                    s.social.close_wheel_now();
+                    self.send_emote(&mut s, 3);
+                    self.send_chat(&mut s, "Testing the chat bubble over my head!");
+                    self.session = Some(s);
+                }
+            }
+            9 => {
                 self.fe_shot(t, "07_hud");
                 // Real input path: the `menu` action (Esc / Start).
                 input.action_press("menu");
             }
-            7 => {
+            10 => {
                 input.action_release("menu");
                 Self::fe_check(t, self.pause_is_open(), "Esc opens the pause menu");
                 t.paused_at = self.session.as_ref().map_or(0.0, |s| s.time);
             }
-            8 => {
+            11 => {
                 let now = self.session.as_ref().map_or(-1.0, |s| s.time);
                 Self::fe_check(
                     t,
@@ -198,13 +219,13 @@ impl Game {
                 self.settings.tab = SettingsTab::Controls;
                 self.settings_rebuild();
             }
-            9 => {
+            12 => {
                 self.fe_shot(t, "09_settings_controls");
                 // Q (tonic) -> G, which is the ping key: they swap.
                 self.settings_begin_capture("use_potion", Device::Keyboard, 0);
                 prefs::inject_capture(CaptureResult::Bound(Bind::key(keys::ch('G'))));
             }
-            10 => {
+            13 => {
                 let c = prefs::get().controls;
                 Self::fe_check(
                     t,
@@ -223,7 +244,7 @@ impl Game {
                 self.settings_begin_capture("jump", Device::Gamepad, 0);
                 prefs::inject_capture(CaptureResult::Bound(Bind::button(pad::Y)));
             }
-            11 => {
+            14 => {
                 let c = prefs::get().controls;
                 Self::fe_check(
                     t,
@@ -235,7 +256,7 @@ impl Game {
                 self.settings_begin_capture("menu", Device::Keyboard, 0);
                 prefs::inject_capture(CaptureResult::Cleared);
             }
-            12 => {
+            15 => {
                 let c = prefs::get().controls;
                 Self::fe_check(
                     t,
@@ -252,7 +273,7 @@ impl Game {
                 self.settings.tab = SettingsTab::Gameplay;
                 self.settings_rebuild();
             }
-            13 => {
+            16 => {
                 self.fe_shot(t, "11_settings_gameplay_pad");
                 prefs::force_device(Device::Keyboard);
                 prefs::update(|s| s.gameplay.damage_numbers = false);
@@ -266,7 +287,7 @@ impl Game {
                 self.settings.tab = SettingsTab::Video;
                 self.settings_rebuild();
             }
-            14 => {
+            17 => {
                 self.fe_shot(t, "12_settings_video");
                 self.settings_back();
                 Self::fe_check(
@@ -277,7 +298,7 @@ impl Game {
                 self.return_to_title();
                 t.wait = 1.5;
             }
-            15 => {
+            18 => {
                 Self::fe_check(
                     t,
                     self.session.is_none() && self.fe.screen == FrontScreen::Title,
@@ -291,7 +312,7 @@ impl Game {
                     self.show_character_select();
                 }
             }
-            16 => {
+            19 => {
                 self.fe_shot(t, "13_delete_confirm");
                 let id = t.new_id.clone().unwrap_or_default();
                 self.fe_delete_confirm(&id);
@@ -302,7 +323,7 @@ impl Game {
                     "delete with confirmation removes the character",
                 );
             }
-            17 => {
+            20 => {
                 if t.failures.is_empty() {
                     godot_print!("[fe-test] frontend self-test ok");
                 } else {

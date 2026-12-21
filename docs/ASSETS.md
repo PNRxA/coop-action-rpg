@@ -189,7 +189,21 @@ when present (missing ones fall back to flat colours):
 - `ui/items/item_<id>.png` — 16×16 item icons by item id (e.g. `item_103.png`), else the cell
   of `ui/icons.png` named in `ui.json` (gear by its look `<slot>_<NN>`, potions/materials by
   name).
-- Later: HP/XP bar textures (currently flat `HpBar`/`XpBar`/`CdBar` theme styles).
+- HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana.png`
+  (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`); the older flat `HpBar`/`XpBar`/`CdBar`
+  styles remain for the party list and menus.
+- Front end / HUD art (`tools/artgen/frontend_art.py`, described in `ui/frontend.json`, checked by
+  `verify.py`): `keycap.png` (9-slice key cap, the key name is drawn in-engine),
+  `pad_glyphs.png` (14x14 gamepad glyphs: A B X Y Back Home Start L3 R3 LB RB D-pad x4 LT RT LS
+  RS), `hud_portrait.png` + `hud_portrait_back.png` (player frame; the portrait is the live
+  paper-doll rig clipped to 22x22), `level_badge.png`, `hud_plate.png`, `ability_slot.png` +
+  `cooldown_mask.png` (radial sweep), `status_frame.png`, `hud_icons.png` (10x10: coin, points,
+  fury, solo, online, connecting, host, zone, offline, chat, potion), `emotes.png` (18x18 speech
+  bubbles, index = emote id in `logic/social.rs`), `chat_bubble.png` + `chat_tail.png`,
+  `wheel_slot(_active).png`, `card(_selected).png` (save slots), `title_emblem.png`,
+  `title_divider.png`. The title screen and character select reuse `menu_background.png`.
+- Fonts: `pixel_font_bold.png` and `pixel_font_outline.png` are imported as image fonts too
+  (`font_data_image`, like the regular one).
 - Rarity colours: common light grey, uncommon green, rare blue, epic purple.
 
 ## Audio

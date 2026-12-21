@@ -42,7 +42,7 @@ const UI_HUD_ICONS: &str = "res://assets/ui/hud_icons.png";
 const UI_EMOTES: &str = "res://assets/ui/emotes.png";
 const UI_CARD: &str = "res://assets/ui/card.png";
 const UI_CARD_SELECTED: &str = "res://assets/ui/card_selected.png";
-const UI_BUBBLE: &str = "res://assets/ui/chat_bubble.png";
+pub const UI_CHAT_BUBBLE: &str = "res://assets/ui/chat_bubble.png";
 const UI_LEVEL_BADGE: &str = "res://assets/ui/level_badge.png";
 const UI_HUD_PLATE: &str = "res://assets/ui/hud_plate.png";
 const UI_BAR_FRAME: &str = "res://assets/ui/bar_frame.png";
@@ -194,7 +194,11 @@ pub fn piece_style(name: &str) -> Gd<StyleBox> {
     let (path, m, fallback): (&str, f32, (Color, Color)) = match name {
         "card" => (UI_CARD, 6.0, (COL_PANEL, COL_PANEL_BORDER)),
         "card_selected" => (UI_CARD_SELECTED, 6.0, (COL_BUTTON_HOVER, COL_ACCENT)),
-        "bubble" => (UI_BUBBLE, 4.0, (Color::from_rgb(0.94, 0.90, 0.86), COL_INK)),
+        "bubble" => (
+            UI_CHAT_BUBBLE,
+            4.0,
+            (Color::from_rgb(0.94, 0.90, 0.86), COL_INK),
+        ),
         "level_badge" => (
             UI_LEVEL_BADGE,
             4.0,
