@@ -1,18 +1,26 @@
 use std::net::IpAddr;
 
 use clap::Parser;
+use tracing::info;
 use tracing_subscriber::EnvFilter;
 
 /// WebSocket relay server for coop-action-rpg.
+///
+/// Players connect with `ws://HOST:PORT` (or `wss://HOST` through a TLS reverse proxy).
+/// `GET /health` on the same port answers `200 ok` for health checks.
 #[derive(Debug, Parser)]
 #[command(version, about)]
 struct Args {
-    /// Address to bind.
+    /// Address to bind (`0.0.0.0` = all IPv4 interfaces, `::` = all interfaces).
     #[arg(long, env = "COOP_BIND", default_value = "0.0.0.0")]
     bind: IpAddr,
     /// TCP port to listen on.
     #[arg(long, short, env = "COOP_PORT", default_value_t = coop_protocol::DEFAULT_PORT)]
     port: u16,
+    /// Instead of serving, ask the server on this machine's `--port` for `GET /health` and exit
+    /// 0 if it answers 200 (for container health checks; the image has no curl).
+    #[arg(long)]
+    healthcheck: bool,
 }
 
 #[tokio::main]
@@ -23,9 +31,69 @@ async fn main() -> anyhow::Result<()> {
         )
         .init();
     let args = Args::parse();
+    if args.healthcheck {
+        return healthcheck(args.bind, args.port);
+    }
+    info!(
+        version = env!("CARGO_PKG_VERSION"),
+        protocol = coop_protocol::PROTOCOL_VERSION,
+        "coop-server starting"
+    );
     let listener = tokio::net::TcpListener::bind((args.bind, args.port)).await?;
-    coop_server::serve(listener, async {
+    coop_server::serve(listener, shutdown_signal()).await
+}
+
+/// One blocking `GET /health` against the local server.
+fn healthcheck(bind: IpAddr, port: u16) -> anyhow::Result<()> {
+    use std::io::{Read, Write};
+    use std::time::Duration;
+    let host: IpAddr = match bind {
+        IpAddr::V4(a) if a.is_unspecified() => [127, 0, 0, 1].into(),
+        IpAddr::V6(a) if a.is_unspecified() => std::net::Ipv6Addr::LOCALHOST.into(),
+        other => other,
+    };
+    let addr = std::net::SocketAddr::new(host, port);
+    let mut s = std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(3))?;
+    s.set_read_timeout(Some(Duration::from_secs(3)))?;
+    s.write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")?;
+    let mut reply = String::new();
+    s.read_to_string(&mut reply)?;
+    if reply.starts_with("HTTP/1.1 200") {
+        println!(
+            "{}",
+            reply
+                .lines()
+                .skip_while(|l| !l.is_empty())
+                .skip(1)
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
+        Ok(())
+    } else {
+        anyhow::bail!("unhealthy: {}", reply.lines().next().unwrap_or("no reply"))
+    }
+}
+
+/// Resolves on Ctrl+C, or on SIGTERM (what `docker stop` and systemd send) on Unix.
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        match signal(SignalKind::terminate()) {
+            Ok(mut term) => {
+                tokio::select! {
+                    _ = tokio::signal::ctrl_c() => info!("Ctrl+C received"),
+                    _ = term.recv() => info!("SIGTERM received"),
+                }
+            }
+            Err(_) => {
+                tokio::signal::ctrl_c().await.ok();
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
         tokio::signal::ctrl_c().await.ok();
-    })
-    .await
+        info!("Ctrl+C received");
+    }
 }

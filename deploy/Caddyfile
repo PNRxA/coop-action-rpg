@@ -1,0 +1,6 @@
+# TLS reverse proxy for the relay: players connect to wss://{$COOP_DOMAIN}
+# Caddy gets and renews a Let's Encrypt certificate automatically (ports 80 and 443 must be
+# reachable and the domain must point at this machine). WebSocket upgrades are proxied as-is.
+{$COOP_DOMAIN} {
+	reverse_proxy relay:7777
+}

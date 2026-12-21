@@ -33,9 +33,11 @@ pub struct NetClient {
 }
 
 impl NetClient {
-    /// Starts connecting to `url` (e.g. `ws://127.0.0.1:7777`) and sends `hello` once connected.
-    /// Returns immediately; failures arrive as [`NetEvent::Disconnected`].
+    /// Starts connecting to `url` (e.g. `ws://127.0.0.1:7777`, or `wss://relay.example.com`
+    /// through a TLS proxy; see [`server_url`] for the accepted forms) and sends `hello` once
+    /// connected. Returns immediately; failures arrive as [`NetEvent::Disconnected`].
     pub fn connect(url: String, hello: ClientMsg) -> Self {
+        let url = server_url(&url);
         let (reliable_tx, reliable_rx) = tmpsc::unbounded_channel();
         let (state_tx, state_rx) = watch::channel(None);
         let (entities_tx, entities_rx) = watch::channel(None);
@@ -117,6 +119,36 @@ impl Drop for NetClient {
     }
 }
 
+/// Normalises a server address typed by a player into a WebSocket URL:
+/// `host:port` → `ws://host:port`, `http://` → `ws://`, `https://` → `wss://`; `ws://` and
+/// `wss://` are kept. Surrounding whitespace is ignored.
+pub fn server_url(input: &str) -> String {
+    let s = input.trim();
+    let lower = s.to_ascii_lowercase();
+    if lower.starts_with("ws://") || lower.starts_with("wss://") {
+        s.to_owned()
+    } else if lower.starts_with("https://") {
+        format!("wss://{}", &s["https://".len()..])
+    } else if lower.starts_with("http://") {
+        format!("ws://{}", &s["http://".len()..])
+    } else if s.contains("://") {
+        // Unknown scheme: let the connector report it.
+        s.to_owned()
+    } else {
+        format!("ws://{s}")
+    }
+}
+
+/// Makes `ring` the process-wide rustls crypto provider (once; harmless if already set).
+///
+/// `ring` is deprecated in rustls only for lacking post-quantum key exchange; it is kept because
+/// it builds everywhere without CMake/NASM (unlike aws-lc-rs), which matters for the Windows and
+/// macOS release builds. A game relay's traffic does not need post-quantum secrecy.
+#[allow(deprecated)]
+fn install_tls_provider() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 async fn run(
     url: String,
     hello: ClientMsg,
@@ -125,6 +157,7 @@ async fn run(
     mut entities: watch::Receiver<Option<Vec<EntityState>>>,
     events: mpsc::Sender<NetEvent>,
 ) -> String {
+    install_tls_provider();
     let ws =
         match tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(&url)).await {
             Ok(Ok((ws, _))) => ws,
@@ -193,6 +226,51 @@ async fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn server_urls_are_normalised() {
+        assert_eq!(server_url("127.0.0.1:7777"), "ws://127.0.0.1:7777");
+        assert_eq!(server_url("  host:1 "), "ws://host:1");
+        assert_eq!(server_url("ws://h:1"), "ws://h:1");
+        assert_eq!(
+            server_url("wss://relay.example.com"),
+            "wss://relay.example.com"
+        );
+        assert_eq!(
+            server_url("WSS://Relay.example.com/x"),
+            "WSS://Relay.example.com/x"
+        );
+        assert_eq!(
+            server_url("https://relay.example.com"),
+            "wss://relay.example.com"
+        );
+        assert_eq!(server_url("HTTP://h:2"), "ws://h:2");
+    }
+
+    /// The TLS stack is compiled in and reports certificate problems as connection errors
+    /// (no network needed: a local plain-TCP listener that is not speaking TLS).
+    #[test]
+    fn wss_uses_tls() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        thread::spawn(move || {
+            if let Ok((mut s, _)) = listener.accept() {
+                use std::io::Write;
+                let _ = s.write_all(b"HTTP/1.1 400 Bad Request\r\n\r\n");
+            }
+        });
+        let c = NetClient::connect(format!("wss://{addr}"), hello("x"));
+        match c.wait_event(Duration::from_secs(10)) {
+            Some(NetEvent::Disconnected(reason)) => {
+                assert!(
+                    !reason.contains("TLS support not compiled in"),
+                    "rustls missing: {reason}"
+                );
+                assert!(reason.contains("failed"), "{reason}");
+            }
+            other => panic!("expected a TLS failure, got {other:?}"),
+        }
+    }
     use coop_protocol::{Appearance, PROTOCOL_VERSION, PlayerId, Welcome};
 
     fn start_server() -> String {
