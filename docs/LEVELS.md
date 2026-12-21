@@ -163,9 +163,13 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
 - Backdrop: the biome's far/mid layers behind the world and the near layer in front (55%
   opacity), scrolling horizontally at the manifest's motion scales, locked to the screen
   vertically.
+  A fog band (`lights/fog_<biome>.png`) drifts between the mid layer and the world, and three
+  light shafts scroll at 0.55. Light sources come from the zone itself: `lantern`, `crystal` and
+  `mushrooms` decorations (tile JSON `light: true`), shrines and waypoints (dim until
+  activated), the forge, the merchant, steam vents and `furnace` / `crucible` props.
 - **Interior-detail pass** (every zone, automatic; `logic/detail.rs`, tiles with `kind:
-  "detail"` in the tile JSON): rock is shaded by its distance to open air (dithered, three
-  steps from 2 cells in, so walls keep a lit rim and big masses get a dark core); large features
+  "detail"` in the tile JSON): rock is shaded by its distance to open air (translucent ink,
+  three steps from 2 cells in, so walls keep a lit rim and big masses get a dark core); large features
   (2x2: fallen columns and arches / geodes and crystal veins / pipe junctions and cogs; 1x1
   fossils, shards, plates) are buried sparsely in deep rock inside the map; a darker back wall
   is drawn behind open air within 2 cells of terrain (the second ring dithered); small

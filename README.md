@@ -187,7 +187,7 @@ are converted to skills on load (`docs/SKILLS.md`).
 
 **Settings** (title screen or pause menu) are saved to `user://settings.json`
 (`--profile=x` uses `settings_x.json`): volumes per bus, window mode / window size (integer
-multiples of 640x360) / integer scaling, screen shake and hit-stop intensity, damage numbers,
+multiples of 640x360) / integer scaling, lighting quality (Off / Low / High), screen shake and hit-stop intensity, damage numbers,
 chat bubbles, button prompt style, and the key / gamepad bindings.
 
 ### HUD and social
@@ -350,6 +350,31 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
 - **Audio**: exploration themes per biome (ruins, caverns, Cinderworks) and the Kilnwraith's own
   boss theme, ambience beds per biome (crossfaded when you change biome), per-surface footsteps
   (stone, moss, crystal, iron), SFX for every new enemy, hazard, boss move and the waypoints.
+
+### Lighting and atmosphere
+
+The world is lit like a lantern-carrier's descent (`crates/client/src/nodes/lighting.rs`):
+
+- **Ambient**: a `CanvasModulate` darkens the world canvas to a per-biome colour (the town a
+  little brighter); HUD, toasts and menus are on canvas layers and never darkened. Boss fights
+  shift it by phase (the Colossus' arena cools and dims, the Great Kiln heats up and pulses in
+  the last phase) and the lights gutter for a moment when a fight begins.
+- **Lights**: a fixed pool of `PointLight2D` (20 on High, 8 on Low; additive, no shadows) is
+  handed out every frame: every player's lantern first (each remote player is a moving light
+  too), then bosses and short light pops from hits, kills and heals, then the zone's own
+  sources (lanterns, crystals, glowing mushrooms, furnaces, crucibles, the forge, the merchant,
+  shrines and waypoints, which brighten once activated) by distance to the view, plus glowing
+  projectiles. Sources are plain structs in reused vectors (no per-frame allocation), each
+  light has an additive halo so it also reads in open air, and fire flickers subtly (High).
+- **Readability**: VFX, projectiles, telegraphs, shields, loot and enemy glow overlays (eyes,
+  cores, flames) are unshaded; characters and enemies partly undo the ambient through the
+  hit-flash shader (`lantern_lift`), so nothing that matters goes dark. Parallax layers are
+  unlit and authored for a far > mid > playfield value order, with a fog band and light shafts.
+- **Ambient particles** per biome: spores and dust (ruins), crystal motes (caverns), rising
+  embers and falling ash (Cinderworks). Off turns all of it off (flat, fully lit world).
+
+Cost (debug build, software GL under xvfb, 640x360): about 3 ms per frame on top of Off, and
+about the same on Low and High; on a GPU it is negligible.
 
 ### Combat feel, audio and shared co-op combat
 
