@@ -69,6 +69,7 @@ use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::options::LaunchOptions;
 use crate::logic::paperdoll::{DYES, SKIN_TONES};
+use crate::logic::perf::{self, Sys};
 use crate::net::{NetClient, NetEvent};
 
 const STATE_RATE: f32 = 1.0 / 20.0;
@@ -232,6 +233,10 @@ impl INode for Game {
         let mut watcher = super::prefs::InputWatcher::new_alloc();
         watcher.set_name("InputWatcher");
         self.base_mut().add_child(&watcher);
+        // Frame statistics, the perf harness and the F3 overlay (`nodes/perf.rs`).
+        let mut probe = super::perf::PerfProbe::new_alloc();
+        probe.set_name("PerfProbe");
+        self.base_mut().add_child(&probe);
         // Play-testing: `--input-script=<file>` feeds real input events (smoke tooling).
         super::input_script::install(&mut self.base_mut().clone().upcast());
         // Soak testing: `--monkey=SECS` presses random inputs, then saves and quits.
@@ -285,6 +290,12 @@ impl INode for Game {
     }
 
     fn physics_process(&mut self, delta: f64) {
+        let _tick = perf::span(Sys::Tick);
+        super::perf::mark_startup(if self.session.is_some() {
+            "first session tick"
+        } else {
+            "first menu frame"
+        });
         self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
         self.frontend_test_tick(delta as f32);
@@ -988,10 +999,13 @@ impl Game {
         let now = now_secs();
 
         // 1. Network events.
+        let span = perf::span(Sys::Net);
         let events = s.net.as_ref().map(NetClient::poll).unwrap_or_default();
         for ev in events {
             self.handle_net(s, ev, now);
         }
+        drop(span);
+        let span = perf::span(Sys::Player);
 
         // 2. Input.
         let coop_input = self.coop_input(s);
@@ -1036,40 +1050,59 @@ impl Game {
         self.quests_after_player(s, &out);
         // One target for Up among NPCs, stations, props and resource nodes.
         self.interact_tick(s);
+        drop(span);
         // NPCs, dialogue, quest events.
+        let span = perf::span(Sys::Quests);
         self.quests_tick(s, dt);
+        drop(span);
         // 3b. Zone: exits, props, hazards, checkpoints.
+        let span = perf::span(Sys::Zone);
         self.tick_zone(s, dt);
         self.sounding_tick(s, dt);
+        drop(span);
         // 3c. Resource nodes, gathering checks, buffs (`game/professions.rs`).
+        let span = perf::span(Sys::Prof);
         self.prof_tick(s, dt);
+        drop(span);
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {
             let spawn = s.level.spawn;
             s.player.bind_mut().teleport(spawn);
         }
 
         // 4. Contact damage (each client handles its own character; victim-authoritative).
+        let span = perf::span(Sys::Enemies);
         self.combat_contact_damage(s);
 
         // 5. Enemies (simulated + scaled by the authority, puppets elsewhere).
         self.combat_enemies(s, dt, now);
+        drop(span);
         // 5b. Projectiles, elites, the boss fight.
+        let span = perf::span(Sys::Encounter);
         self.enc_tick(s, dt);
+        drop(span);
         // 5c. Abilities, statuses, Hearthmend, kit HUD.
+        let span = perf::span(Sys::Kit);
         self.kit_tick(s, dt);
+        drop(span);
 
         // 6. Remote puppets.
+        let span = perf::span(Sys::Remotes);
         for r in s.remotes.values_mut() {
             r.bind_mut().update(now, dt);
         }
         if self.opts.interp_log {
             interp_log(s, dt);
         }
+        drop(span);
         // Remote audio, downed/revive, camera, music, combat HUD.
+        let span = perf::span(Sys::Post);
         self.combat_post(s, dt);
+        drop(span);
         // Party markers, pings, travel channel, synergies, trades, world events.
+        let span = perf::span(Sys::Coop);
         self.coop_tick(s, dt);
         self.trade_test_start(s);
+        drop(span);
 
         // 6b. Loot, chests, checkpoints, potions, HUD.
         let accept = !self.menu_is_open()
@@ -1077,9 +1110,16 @@ impl Game {
             && !s.quests.captures_input()
             && !s.coop.captures_input()
             && !s.zone.overlay_open();
+        let span = perf::span(Sys::Hud);
         self.rpg_tick(s, dt, accept);
+        drop(span);
 
         // 7. Outgoing snapshots.
+        let _span = perf::span(Sys::Send);
+        perf::update_scene(|sc| {
+            sc.remotes = s.remotes.len() as u32;
+            sc.enemies = s.enemies.len() as u32;
+        });
         if s.net.is_some() && s.my_id.is_some() {
             s.state_timer += dt;
             if s.state_timer >= STATE_RATE {

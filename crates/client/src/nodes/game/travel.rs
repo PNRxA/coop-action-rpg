@@ -576,6 +576,8 @@ impl Game {
         arrival: Arrival,
         announce: bool,
     ) {
+        let load_t0 = std::time::Instant::now();
+        let _load_span = crate::logic::perf::span(crate::logic::perf::Sys::ZoneLoad);
         self.sounding_ensure(s, id);
         let world = s.zone.world.clone();
         let Some(zone) = world.zone(id) else {
@@ -764,8 +766,10 @@ impl Game {
         s.zone.banner.set_text(&zone.name);
         s.zone.banner.set_visible(true);
         s.zone.banner_t = 2.5;
+        let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;
+        crate::logic::perf::event(crate::logic::perf::Sys::ZoneLoad, load_ms);
         godot_print!(
-            "[zone] entered {id} from {from} ({})",
+            "[zone] entered {id} from {from} ({}) in {load_ms:.1} ms",
             s.zone.presence_key()
         );
         s.zone

@@ -21,6 +21,13 @@ fn tmp_path(path: &Path) -> PathBuf {
 
 /// Writes `contents` to `path` atomically, keeping the previous version as `<path>.bak`.
 pub fn write_atomic(path: &Path, contents: &str) -> std::io::Result<()> {
+    let t0 = std::time::Instant::now();
+    let r = write_atomic_inner(path, contents);
+    super::perf::event(super::perf::Sys::Save, t0.elapsed().as_secs_f64() * 1000.0);
+    r
+}
+
+fn write_atomic_inner(path: &Path, contents: &str) -> std::io::Result<()> {
     if let Some(dir) = path.parent()
         && !dir.as_os_str().is_empty()
     {

@@ -37,6 +37,7 @@ pub mod options;
 pub mod outfit;
 pub mod paperdoll;
 pub mod party;
+pub mod perf;
 pub mod pickups;
 pub mod prefs;
 pub mod prof;

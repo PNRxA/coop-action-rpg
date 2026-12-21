@@ -20,6 +20,7 @@ pub mod lighting;
 pub mod loot_visuals;
 pub mod monkey;
 pub mod nameplate;
+pub mod perf;
 pub mod player;
 pub mod prefs;
 pub mod projectiles;

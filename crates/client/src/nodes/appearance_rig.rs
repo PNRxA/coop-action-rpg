@@ -204,6 +204,7 @@ pub fn composed(specs: &[LayerSpec]) -> Option<ComposedLook> {
         STATS.with(|s| s.borrow_mut().1 += 1);
         return Some(hit);
     }
+    let t0 = std::time::Instant::now();
     let mut loaded = Vec::new();
     let mut size = None;
     for spec in specs {
@@ -250,6 +251,9 @@ pub fn composed(specs: &[LayerSpec]) -> Option<ComposedLook> {
         art_layers: loaded.len(),
     };
     STATS.with(|s| s.borrow_mut().0 += 1);
+    let ms = t0.elapsed().as_secs_f64() * 1000.0;
+    crate::logic::perf::event(crate::logic::perf::Sys::Compose, ms);
+    crate::logic::perf::add(crate::logic::perf::Sys::Compose, (ms * 1e6) as u64);
     COMPOSED.with(|m| {
         let mut m = m.borrow_mut();
         if m.len() >= LOOK_CACHE

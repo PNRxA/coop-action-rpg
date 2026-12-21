@@ -534,6 +534,13 @@ impl Lighting {
     /// Per frame: ambient colour, light assignment, flicker, particles. `view` is the camera's
     /// view centre; `lit` says whether prop `i` is activated (waypoint lit, shrine touched).
     pub fn update(&mut self, view: Vector2, dt: f32, lit: impl Fn(usize) -> bool) {
+        let _span = crate::logic::perf::span(crate::logic::perf::Sys::Lighting);
+        self.update_inner(view, dt, lit);
+        let on = self.shown.iter().filter(|s| s.is_some()).count() as u32;
+        crate::logic::perf::update_scene(|sc| sc.lights = on);
+    }
+
+    fn update_inner(&mut self, view: Vector2, dt: f32, lit: impl Fn(usize) -> bool) {
         self.time += dt;
         self.apply_quality(false);
         if let Some(a) = &mut self.ambience {
