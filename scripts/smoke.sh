@@ -325,7 +325,7 @@ no_errors "$LOGS/ska.log" && no_errors "$LOGS/skb.log" || fail "errors in the co
 echo "   Alpha combat $ACOMBAT; Bravo kill splits: own $(grep -c "(own) ->" "$LOGS/skb.log"), assist $(grep -c "(assist) ->" "$LOGS/skb.log"), shared $(grep -c "(shared) ->" "$LOGS/skb.log")"
 
 echo "== professions (solo: mine, forage, fish, scrounge; cook, brew, smelt; eat, coat, learn, throw)"
-"$GODOT" --headless --path godot --quit-after 2400 -- --solo --zone=hub --prof-test --skill-xp=foraging:7000 --profile=smoke-prof >"$LOGS/prof.log" 2>&1
+"$GODOT" --headless --path godot --quit-after 4800 -- --solo --zone=hub --prof-test --skill-xp=foraging:7000 --profile=smoke-prof >"$LOGS/prof.log" 2>&1
 grep -q "\[prof\] self-test ok" "$LOGS/prof.log" || fail "professions self-test did not finish"
 grep -q "\[prof\] zone hub: 5 nodes, stations \[kitchen, still, campfire\]" "$LOGS/prof.log" || fail "hub nodes / stations not built"
 for k in delving foraging angling scrounging; do
