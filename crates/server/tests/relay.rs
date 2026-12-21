@@ -1153,3 +1153,71 @@ async fn trades_go_to_the_partner_in_any_zone() {
         _ => unreachable!(),
     }
 }
+
+/// v15: a trial's notice reaches the whole world (the hub lists open trials); its state and
+/// the players' requests stay inside the trial zone, like every zone event.
+#[tokio::test]
+async fn trial_notices_are_world_wide_and_trial_state_stays_in_the_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "trials").await;
+    set_zone(&mut a, "trial-l-1-5-0").await;
+    let (mut b, _) = TestClient::join(&addr, "Bob", "trials").await;
+    set_zone(&mut b, "hub").await;
+    let (mut c, _) = TestClient::join(&addr, "Cleo", "trials").await;
+    set_zone(&mut c, "trial-l-1-5-0").await;
+    let state = GameEvent::TrialState(coop_protocol::TrialSnap {
+        kind: 0,
+        phase: 2,
+        secs: 12.0,
+        carrier: Some(wa.your_id),
+        meter: 90,
+        ..Default::default()
+    });
+    let notice = GameEvent::TrialNotice {
+        zone: "trial-l-1-5-0".into(),
+        kind: 0,
+        phase: 2,
+        players: 2,
+    };
+    a.send(ClientMsg::Event(state.clone())).await;
+    a.send(ClientMsg::Event(notice.clone())).await;
+    // Cleo (same zone) gets both, in order.
+    for want in [&state, &notice] {
+        match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+            ServerMsg::Event { from, event } => {
+                assert_eq!(from, wa.your_id);
+                assert_eq!(&event, want);
+            }
+            _ => unreachable!(),
+        }
+    }
+    // Bob (the hub) gets only the notice.
+    match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { event, .. } => assert_eq!(event, notice),
+        _ => unreachable!(),
+    }
+    // A request goes to the zone only (Cleo sees it; Bob's next event is a later notice).
+    c.send(ClientMsg::Event(GameEvent::TrialAct {
+        act: 1,
+        arg: 0,
+        pos: [10.0, 20.0],
+    }))
+    .await;
+    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { event, .. } => {
+            assert!(matches!(event, GameEvent::TrialAct { act: 1, .. }))
+        }
+        _ => unreachable!(),
+    }
+    let later = GameEvent::TrialNotice {
+        zone: "trial-l-1-5-0".into(),
+        kind: 0,
+        phase: 3,
+        players: 2,
+    };
+    c.send(ClientMsg::Event(later.clone())).await;
+    match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { event, .. } => assert_eq!(event, later),
+        _ => unreachable!(),
+    }
+}

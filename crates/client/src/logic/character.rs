@@ -125,6 +125,9 @@ pub struct Character {
     /// Onboarding hints already shown (`logic/hints.rs`). A defaulted field within save v5
     /// (older saves load with none seen).
     pub hints: crate::logic::hints::HintSave,
+    /// Lantern Trials: seals, best runs, runs paid, today's and this week's first clears. A
+    /// defaulted field within save v5 (older saves load with none).
+    pub trials: crate::logic::trials::TrialSave,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -168,6 +171,7 @@ impl Character {
             coop: crate::logic::party::CoopSave::default(),
             sounding: crate::logic::sounding::SoundingSave::default(),
             hints: crate::logic::hints::HintSave::default(),
+            trials: crate::logic::trials::TrialSave::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
