@@ -732,7 +732,7 @@ impl Game {
         self.combat_post(s, dt);
 
         // 6b. Loot, chests, checkpoints, potions, HUD.
-        let accept = !self.menu_is_open();
+        let accept = !self.menu_is_open() && !s.social.captures_input();
         self.rpg_tick(s, dt, accept);
 
         // 7. Outgoing snapshots.

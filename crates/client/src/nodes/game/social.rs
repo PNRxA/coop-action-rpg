@@ -88,11 +88,15 @@ pub(in crate::nodes::game) struct SocialSession {
     chat: Option<Gd<LineEdit>>,
     /// Ignore the chat key until it is released (the Enter that sent a line).
     chat_cooldown: bool,
+    /// Enter was down when the chat line opened: only a fresh press sends.
+    chat_enter_held: bool,
     profiles: BTreeMap<PlayerId, PlayerProfile>,
     sent_profile: Option<PlayerProfile>,
     profile_t: f32,
     inspect: Option<Inspect>,
     test: Option<SocialTest>,
+    /// Last emote this player sent (tests).
+    pub last_emote: Option<u8>,
 }
 
 impl SocialSession {
@@ -119,11 +123,13 @@ impl SocialSession {
             wheel: None,
             chat: None,
             chat_cooldown: false,
+            chat_enter_held: false,
             profiles: BTreeMap::new(),
             sent_profile: None,
             profile_t: 0.0,
             inspect: None,
             test,
+            last_emote: None,
         }
     }
 
@@ -141,6 +147,21 @@ impl SocialSession {
     pub fn resend_profile(&mut self) {
         self.sent_profile = None;
         self.profile_t = PROFILE_EVERY;
+    }
+
+    pub fn chat_is_open(&self) -> bool {
+        self.chat.is_some()
+    }
+
+    pub fn wheel_is_open(&self) -> bool {
+        self.wheel.is_some()
+    }
+
+    /// Test hook: types into the open chat line.
+    pub fn set_chat_text(&mut self, text: &str) {
+        if let Some(e) = &mut self.chat {
+            e.set_text(text);
+        }
     }
 
     /// Test hook.
@@ -378,6 +399,7 @@ impl Game {
     pub(super) fn send_emote(&mut self, s: &mut Session, id: u8) {
         let Some(e) = emote(id) else { return };
         godot_print!("[social] sent emote {}", e.key);
+        s.social.last_emote = Some(id);
         Self::show_emote(s, Owner::Me, id);
         s.send(ClientMsg::Event(GameEvent::Emote { id }));
     }
@@ -589,6 +611,7 @@ impl Game {
         s.social.layer.add_child(&e);
         e.call_deferred("grab_focus", &[]);
         s.social.chat = Some(e);
+        s.social.chat_enter_held = true;
     }
 
     fn tick_chat(&mut self, s: &mut Session) {
@@ -598,7 +621,12 @@ impl Game {
             s.social.close_chat();
             return;
         }
-        if input.is_key_pressed(Key::ENTER) || input.is_key_pressed(Key::KP_ENTER) {
+        let enter = input.is_key_pressed(Key::ENTER) || input.is_key_pressed(Key::KP_ENTER);
+        if s.social.chat_enter_held {
+            s.social.chat_enter_held = enter;
+            return;
+        }
+        if enter {
             let text = e.get_text().to_string();
             s.social.close_chat();
             s.social.chat_cooldown = true;
@@ -781,9 +809,9 @@ impl Game {
             self.tick_chat(s);
             return;
         }
-        if s.social.chat_cooldown {
+        let cooldown = s.social.chat_cooldown;
+        if cooldown {
             s.social.chat_cooldown = input.is_action_pressed("chat");
-            return;
         }
         if s.social.wheel.is_some() {
             if let Some(id) = self.tick_wheel(s) {
@@ -801,7 +829,7 @@ impl Game {
         }
         if input.is_action_just_pressed("emote") {
             Self::open_wheel(s, true);
-        } else if input.is_action_just_pressed("chat") {
+        } else if !cooldown && input.is_action_just_pressed("chat") {
             Self::open_chat(s);
         } else if input.is_action_just_pressed("inspect") {
             match Self::nearest_remote(s) {

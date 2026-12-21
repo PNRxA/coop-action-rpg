@@ -257,7 +257,7 @@ impl Game {
             let (bot, hold) = self.fight_bot(s, dt);
             input = bot;
             interact = hold;
-        } else if !self.opts.bot {
+        } else if !self.opts.bot && !s.social.captures_input() {
             let i = Input::singleton();
             interact = i.is_action_pressed("interact");
             if i.is_action_just_pressed("ping") {

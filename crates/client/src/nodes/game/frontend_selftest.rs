@@ -10,7 +10,8 @@
 use std::path::PathBuf;
 
 use coop_protocol::Slot;
-use godot::classes::{DisplayServer, Input};
+use godot::classes::{DisplayServer, Input, InputEventKey};
+use godot::global::Key;
 use godot::prelude::*;
 
 use super::Game;
@@ -193,16 +194,62 @@ impl Game {
                 }
             }
             9 => {
+                // Chat through the real inputs: the chat action opens the line, Enter sends.
+                input.action_press("chat");
+            }
+            10 => {
+                input.action_release("chat");
+                let open = self
+                    .session
+                    .as_ref()
+                    .is_some_and(|s| s.social.chat_is_open());
+                Self::fe_check(t, open, "the chat key opens the chat line");
+                if let Some(s) = &mut self.session {
+                    s.social.set_chat_text("typed for real");
+                }
+                key_event(Key::ENTER, true);
+            }
+            11 => {
+                key_event(Key::ENTER, false);
+                let sent = self.session.as_ref().is_some_and(|s| {
+                    !s.social.chat_is_open()
+                        && s.rpg
+                            .hud
+                            .feed_texts()
+                            .iter()
+                            .any(|l| l.contains("typed for real"))
+                });
+                Self::fe_check(t, sent, "Enter sends the chat line");
+                input.action_press("emote");
+            }
+            12 => {
+                input.action_release("emote");
+                let open = self
+                    .session
+                    .as_ref()
+                    .is_some_and(|s| s.social.wheel_is_open());
+                Self::fe_check(t, open, "the emote key opens the wheel");
+                key_event(Key::KEY_2, true);
+            }
+            13 => {
+                key_event(Key::KEY_2, false);
+                let sent = self
+                    .session
+                    .as_ref()
+                    .is_some_and(|s| !s.social.wheel_is_open() && s.social.last_emote == Some(1));
+                Self::fe_check(t, sent, "number key 2 on the wheel sends the second emote");
+            }
+            14 => {
                 self.fe_shot(t, "07_hud");
                 // Real input path: the `menu` action (Esc / Start).
                 input.action_press("menu");
             }
-            10 => {
+            15 => {
                 input.action_release("menu");
                 Self::fe_check(t, self.pause_is_open(), "Esc opens the pause menu");
                 t.paused_at = self.session.as_ref().map_or(0.0, |s| s.time);
             }
-            11 => {
+            16 => {
                 let now = self.session.as_ref().map_or(-1.0, |s| s.time);
                 Self::fe_check(
                     t,
@@ -219,13 +266,13 @@ impl Game {
                 self.settings.tab = SettingsTab::Controls;
                 self.settings_rebuild();
             }
-            12 => {
+            17 => {
                 self.fe_shot(t, "09_settings_controls");
                 // Q (tonic) -> G, which is the ping key: they swap.
                 self.settings_begin_capture("use_potion", Device::Keyboard, 0);
                 prefs::inject_capture(CaptureResult::Bound(Bind::key(keys::ch('G'))));
             }
-            13 => {
+            18 => {
                 let c = prefs::get().controls;
                 Self::fe_check(
                     t,
@@ -244,7 +291,7 @@ impl Game {
                 self.settings_begin_capture("jump", Device::Gamepad, 0);
                 prefs::inject_capture(CaptureResult::Bound(Bind::button(pad::Y)));
             }
-            14 => {
+            19 => {
                 let c = prefs::get().controls;
                 Self::fe_check(
                     t,
@@ -256,7 +303,7 @@ impl Game {
                 self.settings_begin_capture("menu", Device::Keyboard, 0);
                 prefs::inject_capture(CaptureResult::Cleared);
             }
-            15 => {
+            20 => {
                 let c = prefs::get().controls;
                 Self::fe_check(
                     t,
@@ -273,7 +320,7 @@ impl Game {
                 self.settings.tab = SettingsTab::Gameplay;
                 self.settings_rebuild();
             }
-            16 => {
+            21 => {
                 self.fe_shot(t, "11_settings_gameplay_pad");
                 prefs::force_device(Device::Keyboard);
                 prefs::update(|s| s.gameplay.damage_numbers = false);
@@ -287,7 +334,7 @@ impl Game {
                 self.settings.tab = SettingsTab::Video;
                 self.settings_rebuild();
             }
-            17 => {
+            22 => {
                 self.fe_shot(t, "12_settings_video");
                 self.settings_back();
                 Self::fe_check(
@@ -298,7 +345,7 @@ impl Game {
                 self.return_to_title();
                 t.wait = 1.5;
             }
-            18 => {
+            23 => {
                 Self::fe_check(
                     t,
                     self.session.is_none() && self.fe.screen == FrontScreen::Title,
@@ -312,7 +359,7 @@ impl Game {
                     self.show_character_select();
                 }
             }
-            19 => {
+            24 => {
                 self.fe_shot(t, "13_delete_confirm");
                 let id = t.new_id.clone().unwrap_or_default();
                 self.fe_delete_confirm(&id);
@@ -323,7 +370,7 @@ impl Game {
                     "delete with confirmation removes the character",
                 );
             }
-            20 => {
+            25 => {
                 if t.failures.is_empty() {
                     godot_print!("[fe-test] frontend self-test ok");
                 } else {
@@ -334,4 +381,13 @@ impl Game {
             _ => {}
         }
     }
+}
+
+/// Feeds a physical key press/release through the input pipeline (as a real keyboard would).
+fn key_event(key: Key, pressed: bool) {
+    let mut ev = InputEventKey::new_gd();
+    ev.set_keycode(key);
+    ev.set_physical_keycode(key);
+    ev.set_pressed(pressed);
+    Input::singleton().parse_input_event(&ev);
 }
