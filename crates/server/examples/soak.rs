@@ -104,7 +104,7 @@ async fn main() -> anyhow::Result<()> {
                     max_hp: 30,
                     ..Default::default()
                 })];
-                if authority && n % 4 != 0 {
+                if authority && !n.is_multiple_of(4) {
                     out.push(ClientMsg::EntityStates(
                         (0..24)
                             .map(|e| EntityState {
@@ -133,7 +133,7 @@ async fn main() -> anyhow::Result<()> {
                     }
                     sent.fetch_add(1, Ordering::Relaxed);
                 }
-                if misbehaves && n % 20 == 0 {
+                if misbehaves && n.is_multiple_of(20) {
                     let _ = tx
                         .send(Message::Binary(vec![0xff, 0x00, 0x13].into()))
                         .await;

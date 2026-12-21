@@ -394,7 +394,7 @@ fn perf_sample(s: &Session, usec: u64) {
             .get_cmdline_user_args()
             .as_slice()
             .iter()
-            .any(|a| a.to_string() == "--perf-log")
+            .any(|a| *a == "--perf-log")
     });
     if !on {
         return;

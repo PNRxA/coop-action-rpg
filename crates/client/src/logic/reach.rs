@@ -90,8 +90,8 @@ impl Collider {
                 Floor::Solid(b) => (row(b[1]), row(b[3] - 0.01)),
                 Floor::OneWay(top, ..) => (row(top - 0.5), row(top + 0.5)),
             };
-            for r in r0..=r1 {
-                rows[r].push(f);
+            for row in &mut rows[r0..=r1] {
+                row.push(f);
             }
         }
         Self {
@@ -400,6 +400,9 @@ pub struct Reach {
     pub cells: BTreeSet<(i32, i32)>,
 }
 
+/// Spots one hop from a spot, and the cells the body crossed on the way.
+type Edges = (Vec<Spot>, Vec<(i32, i32)>);
+
 /// A zone's movement graph, built lazily (each spot's hops are simulated once and reused
 /// for every entry point).
 pub struct ZoneGraph<'a> {
@@ -409,7 +412,7 @@ pub struct ZoneGraph<'a> {
     pats: Vec<Pattern>,
     /// Exact feet positions a spot was first stood at.
     pos: BTreeMap<Spot, Vec<(f32, f32)>>,
-    edges: BTreeMap<Spot, (Vec<Spot>, Vec<(i32, i32)>)>,
+    edges: BTreeMap<Spot, Edges>,
 }
 
 impl<'a> ZoneGraph<'a> {
@@ -433,7 +436,7 @@ impl<'a> ZoneGraph<'a> {
         }
     }
 
-    fn succ(&mut self, s: Spot) -> (Vec<Spot>, Vec<(i32, i32)>) {
+    fn succ(&mut self, s: Spot) -> Edges {
         if let Some(e) = self.edges.get(&s) {
             return e.clone();
         }
