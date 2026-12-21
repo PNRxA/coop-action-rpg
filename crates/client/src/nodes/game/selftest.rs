@@ -327,18 +327,9 @@ impl Game {
                 // Chest: stand next to it and open it.
                 t.coins = self.character.coins;
                 let opened = self
-                    .with_session(|g, s| {
-                        let Some(&pos) = s.level.chests.first() else {
-                            return false;
-                        };
-                        s.player.bind_mut().teleport(pos);
-                        g.open_chest(s, 0)
-                    })
+                    .with_session(|g, s| g.open_first_chest(s))
                     .unwrap_or(false);
-                let (open, total) = self
-                    .session
-                    .as_ref()
-                    .map_or((0, 0), |s| s.rpg.chest_count());
+                let (open, total) = self.session.as_ref().map_or((0, 0), Self::chest_count);
                 Self::check(t, opened && open == 1 && total >= 1, "open treasure chest");
                 t.wait = 1.4;
             }
@@ -454,8 +445,12 @@ impl Game {
             0 => {
                 t.wait = 0.25;
                 t.pickups += 1;
-                let others = self.session.as_ref().map_or(0, |s| s.remotes.len());
-                return others > 0 || t.pickups > 80;
+                // With a scripted route, wait until it's walked (both players in the same zone).
+                let (others, arrived) = self
+                    .session
+                    .as_ref()
+                    .map_or((0, true), |s| (s.remotes.len(), s.zone.route_finished()));
+                return (others > 0 && arrived) || t.pickups > 160;
             }
             1 => {}
             2 => {

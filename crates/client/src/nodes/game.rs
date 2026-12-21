@@ -8,6 +8,7 @@ mod characters;
 mod menus;
 mod rpg;
 mod selftest;
+mod travel;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
@@ -17,8 +18,7 @@ use coop_protocol::{
     PlayerInfo, ServerMsg, Slot, normalize_player_name, normalize_world_code,
 };
 use godot::classes::{
-    CanvasLayer, CollisionShape2D, Control, INode, Input, Label, LineEdit, Node2D, Os, Polygon2D,
-    ProjectSettings, RectangleShape2D, StaticBody2D,
+    CanvasLayer, Control, INode, Input, Label, LineEdit, Node2D, Os, ProjectSettings,
 };
 use godot::prelude::*;
 
@@ -26,11 +26,11 @@ use super::appearance_rig::{AppearanceRig, variant_count};
 use super::enemy::EnemyNode;
 use super::player::PlayerAvatar;
 use super::remote_player::RemotePlayer;
-use super::{layers, now_secs, rect_arr, rect_points, ui};
+use super::{now_secs, ui};
 use crate::logic::character::Character;
 use crate::logic::enemy_ai::HitResult;
 use crate::logic::items::{Item, equip_slot_name};
-use crate::logic::level::{Level, TEST_LEVEL};
+use crate::logic::level::Level;
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
 use crate::logic::movement::{AttackDir, MoveInput};
@@ -63,6 +63,8 @@ struct Session {
     time: f32,
     rng: Rng,
     rpg: rpg::RpgSession,
+    /// Current zone, exits, props, world map, party presence (see `game/travel.rs`).
+    zone: travel::ZoneFlow,
 }
 
 impl Session {
@@ -207,6 +209,8 @@ impl INode for Game {
     fn exit_tree(&mut self) {
         self.save_character();
         super::theme::release();
+        super::zone_view::release();
+        super::sheet_sprite::release();
     }
 }
 
@@ -574,12 +578,11 @@ impl Game {
 impl Game {
     fn start_session(&mut self, url: Option<String>, world: String) {
         self.clear_ui();
-        let level = Level::parse(TEST_LEVEL);
-
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
-        build_level(&mut world_root, &level);
+        let zone = travel::ZoneFlow::new(&mut world_root, &world, &self.save_path);
+        let level = zone.level();
 
         let look = self.character.effective_appearance();
         let mut player = PlayerAvatar::new_alloc();
@@ -592,41 +595,37 @@ impl Game {
             p.hp = p.max_hp;
         }
 
-        let mut enemies = BTreeMap::new();
-        for (i, home) in level.enemy_spawns.iter().enumerate() {
-            let mut e = EnemyNode::new_alloc();
-            world_root.add_child(&e);
-            let id = EntityId(i as u32);
-            e.bind_mut().setup(id, 1, *home);
-            enemies.insert(id, e);
-        }
+        // Enemies are spawned per zone by `enter_zone`.
+        let enemies = BTreeMap::new();
 
         let mut hud = ui::label("", ui::FONT_SMALL);
         hud.set_position(Vector2::new(6.0, 52.0));
+        super::theme::apply(&mut hud);
         let rpg = match &mut self.ui_layer {
             Some(layer) => {
                 layer.add_child(&hud);
-                rpg::RpgSession::new(&mut world_root, &level, layer)
+                rpg::RpgSession::new(layer)
             }
             None => {
                 let mut layer = CanvasLayer::new_alloc();
                 self.base_mut().add_child(&layer);
                 layer.add_child(&hud);
-                let r = rpg::RpgSession::new(&mut world_root, &level, &mut layer);
+                let r = rpg::RpgSession::new(&mut layer);
                 self.ui_layer = Some(layer);
                 r
             }
         };
 
         let world_code = normalize_world_code(&world);
+        let relay = zone.relay_key();
         let net = url.as_ref().map(|u| {
-            godot_print!("[net] connecting to {u} world '{world_code}'");
+            godot_print!("[net] connecting to {u} world '{world_code}' (zone relay '{relay}')");
             NetClient::connect(
                 u.clone(),
                 ClientMsg::Hello {
                     version: PROTOCOL_VERSION,
                     name: self.character.name.clone(),
-                    world: world_code.clone(),
+                    world: relay.clone(),
                     appearance: look.clone(),
                 },
             )
@@ -653,7 +652,9 @@ impl Game {
             time: 0.0,
             rng: Rng::new(seed),
             rpg,
+            zone,
         };
+        self.zone_session_started(&mut s);
         let mode = if s.net.is_some() { "online" } else { "solo" };
         s.toast(format!(
             "Session started ({mode}) as {}",
@@ -669,9 +670,11 @@ impl Game {
             mut hud,
             net,
             mut rpg,
+            mut zone,
             ..
         } = s;
         rpg.free();
+        zone.free();
         drop(net); // sends Leave
         world_root.queue_free();
         hud.queue_free();
@@ -692,8 +695,11 @@ impl Game {
         }
 
         // 2. Input.
+        let zone_input = self.zone_input(s, dt);
         let input = if self.menu_is_open() {
             MoveInput::default()
+        } else if let Some(i) = zone_input {
+            i
         } else if self.opts.bot {
             bot_input(s.time, prev_t)
         } else {
@@ -735,6 +741,8 @@ impl Game {
                 }));
             }
         }
+        // 3b. Zone: exits, props, hazards, checkpoints.
+        self.tick_zone(s, dt);
         if out.respawned {
             s.toast("Respawned");
         }
@@ -1074,44 +1082,4 @@ impl Game {
         }
         s.hud.set_text(&text);
     }
-}
-
-/// Builds collision + placeholder visuals for a level.
-fn build_level(root: &mut Gd<Node2D>, level: &Level) {
-    let mut body = StaticBody2D::new_alloc();
-    body.set_name("LevelCollision");
-    body.set_collision_layer(layers::WORLD);
-    body.set_collision_mask(0);
-    let solid = Color::from_rgba8(52, 58, 74, 255);
-    let solid_top = Color::from_rgba8(92, 110, 96, 255);
-    let platform = Color::from_rgba8(140, 112, 80, 255);
-    for (rects, one_way) in [(&level.solids, false), (&level.platforms, true)] {
-        for r in rects.iter() {
-            let mut shape = RectangleShape2D::new_gd();
-            let h = if one_way { 4.0 } else { r.size.y };
-            shape.set_size(Vector2::new(r.size.x, h));
-            let mut col = CollisionShape2D::new_alloc();
-            col.set_shape(&shape);
-            col.set_position(Vector2::new(r.pos.x + r.size.x / 2.0, r.pos.y + h / 2.0));
-            col.set_one_way_collision(one_way);
-            body.add_child(&col);
-
-            let mut vis = Polygon2D::new_alloc();
-            let draw = if one_way {
-                [r.pos.x, r.pos.y, r.size.x, 4.0]
-            } else {
-                rect_arr(*r)
-            };
-            vis.set_polygon(&rect_points(draw));
-            vis.set_color(if one_way { platform } else { solid });
-            root.add_child(&vis);
-            if !one_way {
-                let mut top = Polygon2D::new_alloc();
-                top.set_polygon(&rect_points([r.pos.x, r.pos.y, r.size.x, 2.0]));
-                top.set_color(solid_top);
-                root.add_child(&top);
-            }
-        }
-    }
-    root.add_child(&body);
 }

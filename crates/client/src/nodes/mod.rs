@@ -7,14 +7,19 @@ pub mod game;
 pub mod hud;
 pub mod loot_visuals;
 pub mod player;
+pub mod props;
 pub mod remote_player;
+pub mod sheet_sprite;
 pub mod theme;
 mod ui;
+pub mod world_map;
+pub mod zone_events;
+pub mod zone_view;
 
 use coop_protocol::Rgba8;
 use godot::prelude::*;
 
-use crate::logic::math::{Rect, V2};
+use crate::logic::math::V2;
 
 pub(crate) fn gv(v: V2) -> Vector2 {
     Vector2::new(v.x, v.y)
@@ -39,10 +44,6 @@ pub(crate) fn rect_points(r: [f32; 4]) -> PackedVector2Array {
     ]
     .into_iter()
     .collect()
-}
-
-pub(crate) fn rect_arr(r: Rect) -> [f32; 4] {
-    [r.pos.x, r.pos.y, r.size.x, r.size.y]
 }
 
 /// Seconds since engine start (monotonic), for interpolation timestamps.

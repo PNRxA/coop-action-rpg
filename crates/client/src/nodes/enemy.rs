@@ -5,6 +5,7 @@ use coop_protocol::{EntityId, EntityState};
 use godot::classes::{CharacterBody2D, CollisionShape2D, Node2D, Polygon2D, RectangleShape2D};
 use godot::prelude::*;
 
+use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite, enemy_sheet_key};
 use super::{gv, layers, lv, rect_points};
 use crate::logic::enemy_ai::{CRAWLER, EnemyBrain, HitResult, enemy_kind};
 use crate::logic::interp::InterpBuffer;
@@ -22,6 +23,8 @@ pub struct EnemyNode {
     interp: InterpBuffer,
     wall: i8,
     visual: Option<Gd<Node2D>>,
+    /// Sprite-sheet visual from `enemies.json` (placeholder shapes if missing).
+    sprite: Option<SheetSprite>,
     knockback: V2,
 }
 
@@ -45,16 +48,26 @@ impl EnemyNode {
         col.set_shape(&shape);
         col.set_position(Vector2::new(0.0, -size.y / 2.0));
 
-        // Placeholder body: a squat blob with an eye. Real art: assets/enemies/<kind>.png.
         let mut visual = Node2D::new_alloc();
+        self.sprite =
+            enemy_sheet_key(kind).and_then(|key| SheetSprite::new(ENEMIES_MANIFEST, key, "idle"));
+        if let Some(s) = &self.sprite {
+            visual.add_child(&s.sprite);
+        }
+        // Placeholder body (no sheet): a squat blob with an eye.
         let mut body = Polygon2D::new_alloc();
         body.set_polygon(&rect_points([-size.x / 2.0, -size.y, size.x, size.y]));
         body.set_color(Color::from_rgba8(150, 60, 70, 255));
         let mut eye = Polygon2D::new_alloc();
         eye.set_polygon(&rect_points([size.x / 2.0 - 6.0, -size.y + 3.0, 3.0, 3.0]));
         eye.set_color(Color::from_rgba8(250, 230, 120, 255));
-        visual.add_child(&body);
-        visual.add_child(&eye);
+        if self.sprite.is_none() {
+            visual.add_child(&body);
+            visual.add_child(&eye);
+        } else {
+            body.queue_free();
+            eye.queue_free();
+        }
 
         let mut base = self.base_mut();
         base.set_collision_layer(layers::ENEMIES);
@@ -137,7 +150,7 @@ impl EnemyNode {
             drop(base);
             self.wall = wall;
         }
-        self.refresh_visual();
+        self.refresh_visual(dt);
     }
 
     /// Non-authority: follow replicated state.
@@ -146,7 +159,7 @@ impl EnemyNode {
         if let Some(p) = self.interp.sample(now) {
             self.base_mut().set_global_position(gv(p));
         }
-        self.refresh_visual();
+        self.refresh_visual(dt);
     }
 
     pub fn apply_state(&mut self, now: f64, s: &EntityState) {
@@ -182,7 +195,17 @@ impl EnemyNode {
         self.interp = InterpBuffer::default();
     }
 
-    fn refresh_visual(&mut self) {
+    fn refresh_visual(&mut self, dt: f32) {
+        let vx = self.base().get_velocity().x;
+        if let Some(s) = &mut self.sprite {
+            let want = super::sheet_sprite::enemy_anim(self.brain.anim(vx));
+            let anim = [want, "move", "walk", "idle"]
+                .into_iter()
+                .find(|a| s.has_anim(a))
+                .unwrap_or("idle");
+            s.play(anim);
+            s.advance(dt);
+        }
         let alive = self.brain.alive();
         let facing = f32::from(self.brain.facing);
         let flashing = self.brain.flashing();
