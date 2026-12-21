@@ -1,0 +1,792 @@
+//! Zone reachability: can a fresh character (no double jump, no wall jump — those are skill-tree
+//! unlocks now) get to every exit, chest, shrine, waypoint, lever and station of a zone?
+//!
+//! It runs the real movement controller (`logic/movement.rs`, default parameters: one air
+//! dash, no air jumps, no wall jump) against a pure tile collider of the zone: from every
+//! standing spot it tries a fan of input patterns (walk, run off, jump with late steering,
+//! running jump, air dash at a few moments) and records where the character can stand. A
+//! breadth-first search over standing spots from the zone's entry points (spawn and every
+//! exit's arrival) then tells what is reachable.
+//!
+//! Model choices (deliberately generous where the game is generous, strict where it is not):
+//! gates count as open (they open by clearing / levers), breakables as gone, crumbling ledges
+//! and conveyors as floors, secret walls as air, moving platforms as one-way floors anywhere
+//! along their path. Hazards (spikes, vents) are ignored: they hurt but don't block.
+
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+use super::math::V2;
+use super::movement::{Contacts, Controller, MoveInput, MoveParams};
+use super::zone::{Cell, ObjKind, Side, TILE, ZoneDef};
+
+/// Player body (matches `nodes/player.rs::HURTBOX`).
+const BODY_W: f32 = 10.0;
+const BODY_H: f32 = 26.0;
+const DT: f32 = 1.0 / 60.0;
+
+/// A standing spot: feet in column `x`, on the floor at the bottom of row `y`.
+pub type Spot = (i32, i32);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Floor {
+    /// Solid box [x0, x1] x [y0, y1].
+    Solid([f32; 4]),
+    /// One-way surface at height y over [x0, x1].
+    OneWay(f32, f32, f32),
+}
+
+/// The zone as collision geometry.
+pub struct Collider {
+    w: i32,
+    h: i32,
+    solid: Vec<bool>,
+    /// Extra floors (one-way platforms, conveyors, crumbles, moving platforms) bucketed by
+    /// the grid row(s) they occupy, so collision checks stay local.
+    rows: Vec<Vec<Floor>>,
+}
+
+impl Collider {
+    pub fn new(z: &ZoneDef) -> Self {
+        let mut solid = vec![false; (z.width * z.height) as usize];
+        let mut extra = Vec::new();
+        for y in 0..z.height {
+            for x in 0..z.width {
+                match z.cell(x, y) {
+                    Cell::Solid if !z.hidden(x, y) => solid[(y * z.width + x) as usize] = true,
+                    Cell::OneWay => {
+                        let (x0, y0) = (x as f32 * TILE, y as f32 * TILE);
+                        extra.push(Floor::OneWay(y0, x0, x0 + TILE));
+                    }
+                    _ => {}
+                }
+            }
+        }
+        for o in &z.objects {
+            let (x, y) = o.cell;
+            let (x0, y0) = (x as f32 * TILE, y as f32 * TILE);
+            match &o.kind {
+                ObjKind::Conveyor { .. } => {
+                    extra.push(Floor::Solid([x0, y0 + TILE / 2.0, x0 + TILE, y0 + TILE]));
+                }
+                ObjKind::Crumble => extra.push(Floor::OneWay(y0, x0, x0 + TILE)),
+                ObjKind::Platform { dx, dy, .. } => {
+                    // Top surface at the bottom of its cell, 46 px wide; every spot along the
+                    // path (it carries you there).
+                    let start = V2::new(x0 + TILE / 2.0, y0 + TILE);
+                    let delta = V2::new(dx * TILE, dy * TILE);
+                    let n = (delta.length() / 8.0).ceil().max(1.0) as i32;
+                    for i in 0..=n {
+                        let p = start + delta * (i as f32 / n as f32);
+                        extra.push(Floor::OneWay(p.y, p.x - 23.0, p.x + 23.0));
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut rows = vec![Vec::new(); (z.height + 2) as usize];
+        let row = |y: f32| ((y / TILE).floor() as i32).clamp(0, z.height + 1) as usize;
+        for f in extra {
+            let (r0, r1) = match f {
+                Floor::Solid(b) => (row(b[1]), row(b[3] - 0.01)),
+                Floor::OneWay(top, ..) => (row(top - 0.5), row(top + 0.5)),
+            };
+            for r in r0..=r1 {
+                rows[r].push(f);
+            }
+        }
+        Self {
+            w: z.width,
+            h: z.height,
+            solid,
+            rows,
+        }
+    }
+
+    fn floors_in(&self, y0: f32, y1: f32) -> impl Iterator<Item = &Floor> {
+        let last = self.rows.len() as i32 - 1;
+        let r0 = ((y0 / TILE).floor() as i32).clamp(0, last) as usize;
+        let r1 = ((y1 / TILE).floor() as i32).clamp(0, last) as usize;
+        self.rows[r0..=r1].iter().flatten()
+    }
+
+    fn cell_solid(&self, x: i32, y: i32) -> bool {
+        if y < 0 {
+            // Open sky above a top exit is still rock elsewhere; exits are inside the grid.
+            return true;
+        }
+        if x < 0 || x >= self.w || y >= self.h {
+            return true;
+        }
+        self.solid[(y * self.w + x) as usize]
+    }
+
+    /// Does the box [x0,x1]x[y0,y1] overlap anything solid?
+    fn hits_solid(&self, b: [f32; 4]) -> bool {
+        let eps = 0.01;
+        let (cx0, cx1) = (
+            ((b[0] + eps) / TILE).floor() as i32,
+            ((b[2] - eps) / TILE).floor() as i32,
+        );
+        let (cy0, cy1) = (
+            ((b[1] + eps) / TILE).floor() as i32,
+            ((b[3] - eps) / TILE).floor() as i32,
+        );
+        for cy in cy0..=cy1 {
+            for cx in cx0..=cx1 {
+                if self.cell_solid(cx, cy) {
+                    return true;
+                }
+            }
+        }
+        self.floors_in(b[1], b[3]).any(|f| match f {
+            Floor::Solid(s) => b[0] < s[2] && b[2] > s[0] && b[1] < s[3] && b[3] > s[1],
+            Floor::OneWay(..) => false,
+        })
+    }
+
+    /// One-way surface the feet cross when moving down from `y0` to `y1` at `x`.
+    fn one_way_landing(&self, x: f32, y0: f32, y1: f32) -> Option<f32> {
+        let half = BODY_W / 2.0;
+        self.floors_in(y0 - 1.0, y1 + 1.0)
+            .filter_map(|f| match *f {
+                Floor::OneWay(top, a, b)
+                    if x + half > a && x - half < b && y0 <= top + 0.01 && y1 >= top =>
+                {
+                    Some(top)
+                }
+                _ => None,
+            })
+            .min_by(|a, b| a.total_cmp(b))
+    }
+
+    fn body(x: f32, feet: f32) -> [f32; 4] {
+        [x - BODY_W / 2.0, feet - BODY_H, x + BODY_W / 2.0, feet]
+    }
+
+    fn on_floor(&self, x: f32, feet: f32) -> bool {
+        self.hits_solid(Self::body(x, feet + 1.0))
+            || self.one_way_landing(x, feet, feet + 1.0).is_some()
+    }
+
+    fn wall(&self, x: f32, feet: f32) -> i8 {
+        if self.hits_solid(Self::body(x - 1.0, feet - 1.0)) {
+            -1
+        } else if self.hits_solid(Self::body(x + 1.0, feet - 1.0)) {
+            1
+        } else {
+            0
+        }
+    }
+
+    /// Moves the body by `d`, x then y, stopping at solids / one-way tops. Returns the new
+    /// position and the velocity with blocked components zeroed.
+    fn slide(&self, mut x: f32, mut feet: f32, d: V2, mut vel: V2) -> (f32, f32, V2) {
+        let steps = (d.x.abs().max(d.y.abs()) / 2.0).ceil().max(1.0) as i32;
+        let (sx, sy) = (d.x / steps as f32, d.y / steps as f32);
+        for _ in 0..steps {
+            if sx != 0.0 {
+                if self.hits_solid(Self::body(x + sx, feet)) {
+                    vel.x = 0.0;
+                } else {
+                    x += sx;
+                }
+            }
+            if sy != 0.0 {
+                let ny = feet + sy;
+                if self.hits_solid(Self::body(x, ny)) {
+                    vel.y = 0.0;
+                } else if sy > 0.0
+                    && let Some(top) = self.one_way_landing(x, feet, ny)
+                {
+                    feet = top;
+                    vel.y = 0.0;
+                } else {
+                    feet = ny;
+                }
+            }
+        }
+        (x, feet, vel)
+    }
+
+    /// The standing spot at feet position (x, feet), if standing.
+    fn spot(&self, x: f32, feet: f32) -> Spot {
+        (
+            (x / TILE).floor() as i32,
+            ((feet - 0.5) / TILE).floor() as i32,
+        )
+    }
+}
+
+/// One input pattern for a hop.
+#[derive(Debug, Clone, Copy)]
+struct Pattern {
+    /// Horizontal input before / after `turn_t`.
+    dir0: f32,
+    dir1: f32,
+    turn_t: f32,
+    jump: bool,
+    /// Air dash at this time (seconds after take-off), in `dir1`.
+    dash_t: Option<f32>,
+    /// Second jump press at this time (only with air jumps / wall jump).
+    jump2_t: Option<f32>,
+    /// Start with full run speed in `dir0` (a running start).
+    running: bool,
+}
+
+fn patterns(params: MoveParams) -> Vec<Pattern> {
+    let mut out = Vec::new();
+    if params.air_jumps > 0 || params.wall_jump {
+        for d in [-1.0f32, 0.0, 1.0] {
+            for j2 in [0.25, 0.4, 0.55] {
+                for d1 in [-1.0f32, 1.0] {
+                    out.push(Pattern {
+                        dir0: d,
+                        dir1: d1,
+                        turn_t: j2,
+                        jump: true,
+                        dash_t: None,
+                        jump2_t: Some(j2),
+                        running: d != 0.0,
+                    });
+                }
+            }
+        }
+    }
+    for d in [-1.0f32, 1.0] {
+        // Walk / run off a ledge, with or without an air dash.
+        for dash in [None, Some(0.08), Some(0.25)] {
+            out.push(Pattern {
+                dir0: d,
+                dir1: d,
+                turn_t: 0.0,
+                jump: false,
+                dash_t: dash,
+                jump2_t: None,
+                running: true,
+            });
+        }
+        for running in [false, true] {
+            for dash in [None, Some(0.2), Some(0.35), Some(0.5)] {
+                out.push(Pattern {
+                    dir0: d,
+                    dir1: d,
+                    turn_t: 0.0,
+                    jump: true,
+                    dash_t: dash,
+                    jump2_t: None,
+                    running,
+                });
+            }
+        }
+        // Straight up, then steer (onto a ledge right above-beside).
+        for turn in [0.12, 0.22, 0.32] {
+            for dash in [None, Some(turn + 0.05)] {
+                out.push(Pattern {
+                    dir0: 0.0,
+                    dir1: d,
+                    turn_t: turn,
+                    jump: true,
+                    dash_t: dash,
+                    jump2_t: None,
+                    running: false,
+                });
+            }
+        }
+        // Jump one way, drift back (over a ledge lip).
+        out.push(Pattern {
+            dir0: d,
+            dir1: -d,
+            turn_t: 0.3,
+            jump: true,
+            dash_t: None,
+            jump2_t: None,
+            running: true,
+        });
+    }
+    out.push(Pattern {
+        dir0: 0.0,
+        dir1: 0.0,
+        turn_t: 0.0,
+        jump: true,
+        dash_t: None,
+        jump2_t: None,
+        running: false,
+    });
+    out
+}
+
+/// Everything one hop from a spot touches: spots stood on (with the exact feet position of
+/// the first time) and cells the body overlapped.
+struct Hop {
+    spots: Vec<(Spot, f32, f32)>,
+    cells: Vec<(i32, i32)>,
+}
+
+fn hop(c: &Collider, params: MoveParams, x: f32, feet: f32, p: Pattern) -> Hop {
+    let mut ctl = Controller::new(params);
+    let mut vel = V2::new(
+        if p.running {
+            p.dir0 * params.run_speed
+        } else {
+            0.0
+        },
+        0.0,
+    );
+    let (mut x, mut feet) = (x, feet);
+    let mut out = Hop {
+        spots: Vec::new(),
+        cells: Vec::new(),
+    };
+    let mut left_ground = false;
+    let mut t = 0.0;
+    let mut last_cell = (i32::MIN, i32::MIN);
+    while t < 2.6 {
+        let on_floor = c.on_floor(x, feet);
+        if on_floor {
+            let s = c.spot(x, feet);
+            if out.spots.last().map(|l| l.0) != Some(s) {
+                out.spots.push((s, x, feet));
+            }
+            if left_ground && t > 0.05 {
+                break;
+            }
+        } else {
+            left_ground = true;
+        }
+        // Walking along a floor: neighbouring spots chain on from each other, so a hop that
+        // is still on the ground after a few steps has shown all it can.
+        if !left_ground && t > 0.25 {
+            break;
+        }
+        let dir = if t < p.turn_t { p.dir0 } else { p.dir1 };
+        let input = MoveInput {
+            x: dir,
+            jump_pressed: p.jump
+                && (t == 0.0 || p.jump2_t.is_some_and(|j| t < j + DT * 0.5 && t + DT > j)),
+            jump_held: p.jump && t < p.jump2_t.map_or(0.5, |j| j + 0.5),
+            dash_pressed: p.dash_t.is_some_and(|d| t < d + DT * 0.5 && t + DT > d),
+            ..Default::default()
+        };
+        let contacts = Contacts {
+            on_floor,
+            wall: c.wall(x, feet),
+        };
+        let (v, _) = ctl.step(DT, &input, contacts, vel);
+        let (nx, nf, nv) = c.slide(x, feet, v * DT, v);
+        x = nx;
+        feet = nf;
+        vel = nv;
+        // The cell the game tests for exits (`ZoneDef::exit_for_feet`: 12 px above the feet).
+        let cell = (
+            (x / TILE).floor() as i32,
+            ((feet - 12.0) / TILE).floor() as i32,
+        );
+        if cell != last_cell {
+            last_cell = cell;
+            out.cells.push(cell);
+        }
+        t += DT;
+        if feet > (c.h as f32 + 2.0) * TILE {
+            break;
+        }
+    }
+    out
+}
+
+/// Reachable spots and touched cells of a zone.
+#[derive(Debug, Default)]
+pub struct Reach {
+    pub spots: BTreeSet<Spot>,
+    pub cells: BTreeSet<(i32, i32)>,
+}
+
+/// A zone's movement graph, built lazily (each spot's hops are simulated once and reused
+/// for every entry point).
+pub struct ZoneGraph<'a> {
+    zone: &'a ZoneDef,
+    c: Collider,
+    params: MoveParams,
+    pats: Vec<Pattern>,
+    /// Exact feet positions a spot was first stood at.
+    pos: BTreeMap<Spot, Vec<(f32, f32)>>,
+    edges: BTreeMap<Spot, (Vec<Spot>, Vec<(i32, i32)>)>,
+}
+
+impl<'a> ZoneGraph<'a> {
+    pub fn new(zone: &'a ZoneDef, params: MoveParams) -> Self {
+        Self {
+            zone,
+            c: Collider::new(zone),
+            params,
+            pats: patterns(params),
+            pos: BTreeMap::new(),
+            edges: BTreeMap::new(),
+        }
+    }
+
+    fn note(&mut self, h: &Hop) {
+        for &(s, x, f) in &h.spots {
+            let v = self.pos.entry(s).or_default();
+            if v.len() < 2 && !v.iter().any(|&(_, pf)| (pf - f).abs() < 0.5) {
+                v.push((x, f));
+            }
+        }
+    }
+
+    fn succ(&mut self, s: Spot) -> (Vec<Spot>, Vec<(i32, i32)>) {
+        if let Some(e) = self.edges.get(&s) {
+            return e.clone();
+        }
+        let mut starts: Vec<(f32, f32)> = Vec::new();
+        let cx = s.0 as f32 * TILE;
+        let feet_grid = (s.1 + 1) as f32 * TILE;
+        let mut feets = vec![feet_grid];
+        feets.extend(self.pos.get(&s).into_iter().flatten().map(|&(_, f)| f));
+        for f in feets {
+            // The middle of the cell, plus the edge when it is a ledge (a running jump goes
+            // farther from the lip); along a floor the neighbours cover the rest.
+            let mut xs = vec![cx + TILE / 2.0];
+            for (edge, probe) in [
+                (cx + BODY_W / 2.0 + 0.5, cx - BODY_W / 2.0 - 1.0),
+                (
+                    cx + TILE - BODY_W / 2.0 - 0.5,
+                    cx + TILE + BODY_W / 2.0 + 1.0,
+                ),
+            ] {
+                if !self.c.on_floor(probe, f) {
+                    xs.push(edge);
+                }
+            }
+            for x in xs {
+                // Only from positions where the body actually fits standing there.
+                if !self.c.hits_solid(Collider::body(x, f))
+                    && self.c.on_floor(x, f)
+                    && !starts.iter().any(|&(sx, sf)| sx == x && sf == f)
+                {
+                    starts.push((x, f));
+                }
+            }
+        }
+        let mut next = BTreeSet::new();
+        let mut cells = BTreeSet::new();
+        for (x, f) in starts {
+            for i in 0..self.pats.len() {
+                let h = hop(&self.c, self.params, x, f, self.pats[i]);
+                self.note(&h);
+                next.extend(h.spots.iter().map(|t| t.0));
+                cells.extend(h.cells);
+            }
+        }
+        let e = (next.into_iter().collect(), cells.into_iter().collect());
+        self.edges.insert(s, e.clone());
+        e
+    }
+
+    /// Everything reachable from feet positions `entries`.
+    pub fn explore(&mut self, entries: &[V2]) -> Reach {
+        let mut r = Reach::default();
+        let mut queue = VecDeque::new();
+        for e in entries {
+            // Settle the entry onto the floor (side arrivals stand; top-exit arrivals fall).
+            let idle = Pattern {
+                dir0: 0.0,
+                dir1: 0.0,
+                turn_t: 0.0,
+                jump: false,
+                dash_t: None,
+                jump2_t: None,
+                running: false,
+            };
+            let h = hop(&self.c, self.params, e.x, e.y - 0.5, idle);
+            self.note(&h);
+            for (s, ..) in h.spots {
+                if r.spots.insert(s) {
+                    queue.push_back(s);
+                }
+            }
+            r.cells.extend(h.cells);
+        }
+        while let Some(s) = queue.pop_front() {
+            let (next, cells) = self.succ(s);
+            r.cells.extend(cells);
+            for s2 in next {
+                if r.spots.insert(s2) {
+                    queue.push_back(s2);
+                }
+            }
+        }
+        r
+    }
+
+    pub fn zone(&self) -> &ZoneDef {
+        self.zone
+    }
+}
+
+/// Everything reachable in `z` from feet positions `entries`.
+pub fn explore(z: &ZoneDef, entries: &[V2], params: MoveParams) -> Reach {
+    ZoneGraph::new(z, params).explore(entries)
+}
+
+/// Things a player must be able to get to, with a name for the report.
+pub fn targets(z: &ZoneDef) -> Vec<(String, Target)> {
+    let mut out = Vec::new();
+    for e in &z.exits {
+        out.push((
+            format!("exit {} -> {}", e.digit, e.target_zone),
+            Target::Cells(e.cells.clone(), e.side),
+        ));
+    }
+    for o in &z.objects {
+        let what = match &o.kind {
+            ObjKind::Chest { .. } => "chest",
+            ObjKind::Shrine => "shrine",
+            ObjKind::Waypoint => "waypoint",
+            ObjKind::Lever => "lever",
+            ObjKind::Merchant => "merchant",
+            ObjKind::Station(_) => "station",
+            _ => continue,
+        };
+        out.push((
+            format!("{what} {} at {:?}", o.id, o.cell),
+            Target::Stand(o.cell),
+        ));
+    }
+    out
+}
+
+pub enum Target {
+    /// Exit cells (the body must overlap one), on this side of the map.
+    Cells(Vec<(i32, i32)>, Side),
+    /// An object in this cell: stand in it or next to it.
+    Stand((i32, i32)),
+}
+
+impl Reach {
+    pub fn reaches(&self, t: &Target) -> bool {
+        t.hit(self)
+    }
+}
+
+impl Target {
+    pub fn hit(&self, r: &Reach) -> bool {
+        match self {
+            Target::Cells(cells, _) => cells.iter().any(|c| r.cells.contains(c)),
+            Target::Stand((x, y)) => (-1..=1).any(|dx| r.spots.contains(&(x + dx, *y))),
+        }
+    }
+}
+
+/// Every target of `z` that a character without air jumps or wall jumps can't reach from
+/// any of the zone's entry points (spawn + exit arrivals).
+pub fn unreachable(z: &ZoneDef) -> Vec<String> {
+    let mut entries = vec![z.spawn];
+    entries.extend(z.exits.iter().map(|e| e.arrival));
+    let r = explore(z, &entries, MoveParams::default());
+    targets(z)
+        .into_iter()
+        .filter(|(_, t)| !r.reaches(t))
+        .map(|(n, _)| n)
+        .collect()
+}
+
+/// Walks the whole world the way a new character must: starting at the start zone's spawn,
+/// a zone is entered through an exit only if that exit can be reached from where the player
+/// came in (so one-way drops count one way). Returns every zone or target that can't be
+/// reached that way, with `params` (default: no double jump, no wall jump).
+pub fn world_unreachable(w: &super::world::WorldDef, params: MoveParams) -> Vec<String> {
+    let mut graphs: BTreeMap<&str, ZoneGraph> = w
+        .zones
+        .values()
+        .map(|z| (z.id.as_str(), ZoneGraph::new(z, params)))
+        .collect();
+    // State: (zone, entry exit digit or None for the spawn).
+    let mut seen: BTreeSet<(String, Option<char>)> = BTreeSet::new();
+    let mut queue: VecDeque<(String, Option<char>)> = VecDeque::new();
+    let start = (w.start.clone(), None);
+    seen.insert(start.clone());
+    queue.push_back(start);
+    let mut reached: BTreeMap<String, Reach> = BTreeMap::new();
+    while let Some((zid, entry)) = queue.pop_front() {
+        let Some(g) = graphs.get_mut(zid.as_str()) else {
+            continue;
+        };
+        let z = g.zone();
+        let at = match entry {
+            None => z.spawn,
+            Some(d) => match z.exits.iter().find(|e| e.digit == d) {
+                Some(e) => e.arrival,
+                None => continue,
+            },
+        };
+        let exits: Vec<_> = z.exits.clone();
+        // Respawning at a shrine / resting at a waypoint puts you there too (a fallback
+        // the player always has once they reached it), so their spots are entries as well.
+        let r = g.explore(&[at]);
+        for e in &exits {
+            if Target::Cells(e.cells.clone(), e.side).hit(&r) {
+                let next = (e.target_zone.clone(), Some(e.target_exit));
+                if seen.insert(next.clone()) {
+                    queue.push_back(next);
+                }
+            }
+        }
+        let acc = reached.entry(zid.clone()).or_default();
+        acc.spots.extend(r.spots);
+        acc.cells.extend(r.cells);
+    }
+    let mut bad = Vec::new();
+    for z in w.zones.values() {
+        let Some(r) = reached.get(&z.id) else {
+            bad.push(format!("{}: zone never entered", z.id));
+            continue;
+        };
+        for (name, t) in targets(z) {
+            if !t.hit(r) {
+                bad.push(format!("{}: {name}", z.id));
+            }
+        }
+    }
+    bad
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::world::WorldDef;
+    use std::path::Path;
+
+    fn parse(src: &str) -> ZoneDef {
+        ZoneDef::parse(src).unwrap_or_else(|e| panic!("{e:?}"))
+    }
+
+    #[test]
+    fn a_three_tile_ledge_is_reachable_but_five_is_not() {
+        let low = parse(
+            "zone t\nname T\nbiome ruins\nmap 0 0\ngrid\n\
+             ##########\n\
+             #........#\n\
+             #........#\n\
+             #.....C..#\n\
+             #....#####\n\
+             #........#\n\
+             #.P......#\n\
+             ##########\nend\n",
+        );
+        // Floor top at row 7, ledge top at row 4: a 3-tile rise.
+        assert!(unreachable(&low).is_empty(), "{:?}", unreachable(&low));
+        let high = parse(
+            "zone t\nname T\nbiome ruins\nmap 0 0\ngrid\n\
+             ##########\n\
+             #.....C..#\n\
+             #....#####\n\
+             #........#\n\
+             #........#\n\
+             #........#\n\
+             #.P......#\n\
+             ##########\nend\n",
+        );
+        assert_eq!(
+            unreachable(&high).len(),
+            1,
+            "a 5-tile rise needs more than a jump"
+        );
+    }
+
+    /// Every exit, chest, shrine, waypoint, lever and station of every real zone is reachable
+    /// without double jump or wall jump (both are skill-tree unlocks).
+    #[test]
+    fn every_zone_is_traversable_without_movement_unlocks() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        let w = WorldDef::load_dir(&dir).unwrap_or_else(|e| panic!("{}", e.join("\n")));
+        // Shafts you drop down: going back up is the Vaulting tree's double jump (or the
+        // waypoints); the world stays connected without it.
+        const ONE_WAY_UP: [&str; 3] = [
+            "glimmer_hall: exit 1 -> hollow_drop",
+            "hollow_drop: exit 1 -> hub",
+            "prism_chimney: exit 1 -> rootwound",
+        ];
+        let bad: Vec<String> = world_unreachable(&w, MoveParams::default())
+            .into_iter()
+            .filter(|b| !ONE_WAY_UP.contains(&b.as_str()))
+            .collect();
+        assert!(
+            bad.is_empty(),
+            "unreachable without double/wall jump:\n{}",
+            bad.join("\n")
+        );
+    }
+}
+#[cfg(test)]
+mod dbg {
+    use super::*;
+    /// `REACH_ZONE=<id> cargo test -p coop-client --lib dbg_map -- --ignored --nocapture`:
+    /// the zone's grid with reachable standing spots ('@') from every entry.
+    #[test]
+    #[ignore]
+    fn dbg_map() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        let w = crate::logic::world::WorldDef::load_dir(&dir).unwrap();
+        let ids: Vec<String> = match std::env::var("REACH_ZONE") {
+            Ok(z) => z.split(',').map(str::to_owned).collect(),
+            Err(_) => w.zones.keys().cloned().collect(),
+        };
+        let src_dir = dir.clone();
+        for id in ids {
+            let z = &w.zones[&id];
+            let mut g = ZoneGraph::new(z, MoveParams::default());
+            let mut entries = vec![("spawn".to_owned(), z.spawn)];
+            for e in &z.exits {
+                entries.push((format!("exit {}", e.digit), e.arrival));
+            }
+            let text = std::fs::read_to_string(src_dir.join(format!("{id}.zone"))).unwrap();
+            let grid: Vec<&str> = text
+                .lines()
+                .skip_while(|l| l.trim() != "grid")
+                .skip(1)
+                .take_while(|l| l.trim() != "end")
+                .collect();
+            for (name, at) in entries {
+                let r = g.explore(&[at]);
+                eprintln!("== {id} from {name}");
+                for t in targets(z) {
+                    eprintln!("   {} {}", if t.1.hit(&r) { "ok " } else { "NO " }, t.0);
+                }
+                for (y, row) in grid.iter().enumerate() {
+                    let line: String = row
+                        .chars()
+                        .enumerate()
+                        .map(|(x, c)| {
+                            if r.spots.contains(&(x as i32, y as i32)) && c == '.' {
+                                '@'
+                            } else {
+                                c
+                            }
+                        })
+                        .collect();
+                    eprintln!("{y:2} {line}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn dbg_world() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        let w = crate::logic::world::WorldDef::load_dir(&dir).unwrap();
+        for (name, p) in [
+            ("base", MoveParams::default()),
+            (
+                "double",
+                MoveParams {
+                    air_jumps: 1,
+                    ..MoveParams::default()
+                },
+            ),
+        ] {
+            let bad = world_unreachable(&w, p);
+            eprintln!("== {name}: {}\n{}", bad.len(), bad.join("\n"));
+        }
+    }
+}
