@@ -148,6 +148,24 @@ impl Drop for Span {
     }
 }
 
+thread_local! {
+    /// When this frame's game tick started and ended (hitch reports: what the engine did
+    /// around it).
+    static TICK_AT: Cell<Option<(Instant, Instant)>> = const { Cell::new(None) };
+}
+
+/// Records the game tick's start and end (when enabled).
+pub fn tick_done(start: Instant) {
+    if enabled() {
+        TICK_AT.with(|c| c.set(Some((start, Instant::now()))));
+    }
+}
+
+/// This frame's game tick (start, end), once.
+pub fn take_tick_at() -> Option<(Instant, Instant)> {
+    TICK_AT.with(Cell::take)
+}
+
 /// Allocations per system since the last call (and resets them).
 pub fn take_allocs() -> [u64; SYS_COUNT] {
     ALLOC_ACC.with(|a| std::mem::replace(&mut *a.borrow_mut(), [0; SYS_COUNT]))

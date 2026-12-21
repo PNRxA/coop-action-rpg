@@ -547,7 +547,9 @@ impl AppearanceRig {
     /// GDScript-facing helper for tools/tests: number of layers in the look.
     #[func]
     pub fn layer_count(&self) -> i32 {
-        self.specs.len() as i32
+        self.pending
+            .as_ref()
+            .map_or(self.specs.len(), |(_, s)| s.len()) as i32
     }
 
     /// GDScript-facing helper: how many layers are drawn from real sprite sheets.
@@ -558,9 +560,15 @@ impl AppearanceRig {
 }
 
 impl AppearanceRig {
-    /// Rebuilds the drawing for `appearance` (cheap when the look is cached; otherwise the
-    /// look is composed now, on this thread).
+    /// Rebuilds the drawing for `appearance` (cheap when the look is cached). A rig that shows
+    /// nothing yet composes the look now, on this thread; a rig that already shows a look keeps
+    /// it until the new one is composed in the background (a change of outfit never stalls a
+    /// frame).
     pub fn set_appearance(&mut self, appearance: &Appearance) {
+        if self.sprite.is_some() && !layered() {
+            self.set_appearance_async(appearance);
+            return;
+        }
         self.sheet = anim_sheet();
         self.stance = appearance.style.stance;
         let specs = render_layers(appearance);

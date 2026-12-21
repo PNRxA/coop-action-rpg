@@ -112,6 +112,7 @@ pub struct PerfProbe {
     done: bool,
     soak_t: Option<Instant>,
     started: Option<Instant>,
+    prev_probe: Option<Instant>,
     overlay: Option<(Gd<CanvasLayer>, Gd<PerfOverlay>)>,
     /// Overlay text refresh timer, last traffic totals and when.
     text_t: f64,
@@ -179,8 +180,19 @@ impl INode for PerfProbe {
         }
         let spans = perf::take();
         let span_allocs = perf::take_allocs();
+        // Engine time around the game tick: from the previous frame's probe to the tick's
+        // start (deletions, rendering, input), and from its end to now (physics, process).
+        let around = perf::take_tick_at()
+            .zip(self.prev_probe)
+            .map(|((t0, t1), prev)| {
+                (
+                    t0.saturating_duration_since(prev).as_secs_f64() * 1000.0,
+                    now.saturating_duration_since(t1).as_secs_f64() * 1000.0,
+                )
+            });
+        self.prev_probe = Some(now);
         if self.cfg.harness.is_some() && !self.done {
-            self.harness_frame(dt_ms, da, db, &spans, &span_allocs);
+            self.harness_frame(dt_ms, da, db, &spans, &span_allocs, around);
         }
         if let Some(every) = self.cfg.soak {
             let due = self
@@ -210,6 +222,7 @@ impl PerfProbe {
         db: u64,
         spans: &[u64; SYS_COUNT],
         span_allocs: &[u64; SYS_COUNT],
+        around: Option<(f64, f64)>,
     ) {
         if self.frame <= u64::from(self.cfg.warmup) {
             return;
@@ -242,8 +255,9 @@ impl PerfProbe {
                 .filter(|(ns, _)| *ns > 100_000)
                 .map(|(ns, s)| format!("{}={:.1}", s.name(), *ns as f64 / 1e6))
                 .collect();
+            let (before, after) = around.unwrap_or_default();
             godot_print!(
-                "[perf] hitch {dt_ms:.1} ms at frame {}: tick={:.1} {}",
+                "[perf] hitch {dt_ms:.1} ms at frame {}: engine before tick={before:.1} tick={:.1} engine after={after:.1} | {}",
                 self.frame,
                 spans[Sys::Tick as usize] as f64 / 1e6,
                 top.join(" ")

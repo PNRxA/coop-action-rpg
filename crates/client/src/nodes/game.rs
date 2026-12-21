@@ -290,62 +290,10 @@ impl INode for Game {
     }
 
     fn physics_process(&mut self, delta: f64) {
+        let tick_t0 = std::time::Instant::now();
         let _tick = perf::span(Sys::Tick);
-        super::perf::mark_startup(if self.session.is_some() {
-            "first session tick"
-        } else {
-            "first menu frame"
-        });
-        // Looks composed in the background become textures (a small budget per frame).
-        super::appearance_rig::pump();
-        self.monkey_tick(delta as f32);
-        self.selftest_tick(delta as f32);
-        self.frontend_test_tick(delta as f32);
-        self.settings_poll();
-        self.frontend_tick(delta as f32);
-        self.dressing_tick(delta as f32);
-        self.menu_hotkeys();
-        // Professions: the focus hit over a station screen (runs while paused).
-        self.prof_frame(delta as f32);
-        let paused = self.sim_paused();
-        let Some(mut s) = self.session.take() else {
-            return;
-        };
-        let quit = std::mem::take(&mut self.rpg.quit_requested);
-        if paused || self.pause_is_open() {
-            s.social.note_ui_had_keys();
-        }
-        let t0 = godot::classes::Time::singleton().get_ticks_usec();
-        let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
-        perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
-        if keep {
-            self.session = Some(s);
-        } else {
-            self.end_session(s);
-            if let Some((url, world)) = self.reconnect.take() {
-                godot_print!("[net] reconnecting to {url} world '{world}'");
-                self.start_session(Some(url), world);
-            } else {
-                self.show_menu();
-            }
-        }
-        let menu_cover = self.rpg.menu.is_some() || self.station_is_open();
-        if let Some(s) = &mut self.session {
-            // The HUD (layer 10) would cover the world map / shrine overlays (layer 5) and
-            // the settings screen.
-            // Same for the character menu and station screens (HUD digits and icons used to
-            // show through on top of them).
-            let covered = s.zone.overlay_open()
-                || self.pause.as_ref().is_some_and(|p| p.in_settings)
-                || menu_cover
-                // (The HUD's potion count, name and ability slots drew over its footer.)
-                || self.dress.is_some();
-            s.rpg.hud.set_visible(!covered);
-            s.skills.toasts.set_visible(!covered);
-            let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
-            s.quests
-                .set_hud_visible(!covered && !menu && !s.quests.dialogue_open());
-        }
+        self.physics_process_inner(delta);
+        perf::tick_done(tick_t0);
     }
 
     fn exit_tree(&mut self) {
@@ -702,6 +650,65 @@ fn bot_input(t: f32, prev_t: f32) -> MoveInput {
 // ---------------------------------------------------------------------------------------------
 
 impl Game {
+    /// The frame's work (`physics_process`, timed as a whole for the perf harness).
+    fn physics_process_inner(&mut self, delta: f64) {
+        super::perf::mark_startup(if self.session.is_some() {
+            "first session tick"
+        } else {
+            "first menu frame"
+        });
+        // Looks composed in the background become textures (a small budget per frame).
+        super::appearance_rig::pump();
+        self.monkey_tick(delta as f32);
+        self.selftest_tick(delta as f32);
+        self.frontend_test_tick(delta as f32);
+        self.settings_poll();
+        self.frontend_tick(delta as f32);
+        self.dressing_tick(delta as f32);
+        self.menu_hotkeys();
+        // Professions: the focus hit over a station screen (runs while paused).
+        self.prof_frame(delta as f32);
+        let paused = self.sim_paused();
+        let Some(mut s) = self.session.take() else {
+            return;
+        };
+        let quit = std::mem::take(&mut self.rpg.quit_requested);
+        if paused || self.pause_is_open() {
+            s.social.note_ui_had_keys();
+        }
+        let t0 = godot::classes::Time::singleton().get_ticks_usec();
+        let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
+        perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
+        if keep {
+            self.session = Some(s);
+        } else {
+            self.end_session(s);
+            if let Some((url, world)) = self.reconnect.take() {
+                godot_print!("[net] reconnecting to {url} world '{world}'");
+                self.start_session(Some(url), world);
+            } else {
+                self.show_menu();
+            }
+        }
+        let menu_cover = self.rpg.menu.is_some() || self.station_is_open();
+        if let Some(s) = &mut self.session {
+            // The HUD (layer 10) would cover the world map / shrine overlays (layer 5) and
+            // the settings screen.
+            // Same for the character menu and station screens (HUD digits and icons used to
+            // show through on top of them).
+            let covered = s.zone.overlay_open()
+                || self.pause.as_ref().is_some_and(|p| p.in_settings)
+                || menu_cover
+                // (The HUD's potion count, name and ability slots drew over its footer.)
+                || self.dress.is_some();
+            s.rpg.hud.set_visible(!covered);
+            s.skills.toasts.set_visible(!covered);
+            let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
+            s.quests
+                .set_hud_visible(!covered && !menu && !s.quests.dialogue_open());
+        }
+    }
+
     fn set_ui(&mut self, mut root: Gd<Control>) {
         self.clear_ui();
         super::theme::apply(&mut root);
