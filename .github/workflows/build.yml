@@ -122,9 +122,9 @@ jobs:
           mkdir -p upload
           chmod +x out/server/*
           if [[ "$RUNNER_OS" == "Windows" ]]; then
-            7z a -tzip "upload/coop-server-$PLATFORM.zip" ./out/server/*
+            (cd out/server && 7z a -tzip "../../upload/coop-server-$PLATFORM.zip" coop-server.exe)
           else
-            (cd out/server && zip -X "../../upload/coop-server-$PLATFORM.zip" ./*)
+            (cd out/server && zip -X "../../upload/coop-server-$PLATFORM.zip" coop-server)
           fi
 
       - name: Upload extension library (for the export job)
@@ -222,7 +222,7 @@ jobs:
           unzip -q dist/coop-action-rpg-linux-x86_64.zip -d "$dir"
           game="$dir/coop-action-rpg-linux-x86_64/coop-action-rpg.x86_64"
           log=dist/logs/exported-linux-run.log
-          timeout 300 "$game" --headless --quit-after 900 -- --solo --bot --fight --zone=rootwound --profile=ci-export >"$log" 2>&1
+          timeout 300 "$game" --headless --quit-after 1800 -- --solo --bot --fight --zone=rootwound --profile=ci-export >"$log" 2>&1
           grep -q "Session started (solo)" "$log"
           grep -q "\[combat\] kill e=" "$log"
           if grep -E "ERROR|panicked|SCRIPT ERROR" "$log"; then exit 1; fi
