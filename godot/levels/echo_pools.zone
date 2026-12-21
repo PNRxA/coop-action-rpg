@@ -16,7 +16,7 @@ legend K enemy gloam_moth elite
 // Professions: resource nodes (every player harvests their own copy) and stations.
 place 34 20 node glow_pool
 place 53 8 node glow_pool
-place 41 3 node fossil_husk
+place 42 4 node fossil_husk
 place 20 23 node prism_seam
 place 42 11 node glimmercap_ring
 grid

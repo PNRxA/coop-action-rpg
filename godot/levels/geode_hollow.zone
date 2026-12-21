@@ -15,7 +15,7 @@ legend a sign Geode Hollow. The waypoint's glow carries far.
 // Professions: resource nodes (every player harvests their own copy) and stations.
 place 28 7 node glowquartz_seam
 place 2 25 node glowquartz_seam
-place 27 4 node prismbloom
+place 28 5 node prismbloom
 place 40 31 node fossil_husk
 place 7 25 node glow_pool
 place 16 25 station campfire
