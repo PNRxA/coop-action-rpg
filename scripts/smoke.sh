@@ -542,18 +542,22 @@ stage_hit-handover() {
   held=$(grep -oE "holding hit #$BID:[0-9]+" "$D/ha.log" | grep -oE "[0-9]+$" | sort -u)
   [ -n "$held" ] || fail "no hit of Bravo's was in flight when Alpha left"
   grep -qE "took over authority: replaying [1-9][0-9]* pending" "$D/hb.log" || fail "Bravo replayed nothing"
-  # Each held hit is applied at most once (a later one may find its enemy already dead and be
-  # resolved as not applied), never by the old authority, and at least one lands.
-  local total=0 AID
+  # Each held hit is processed exactly once by the new authority (a replay line: applied, or
+  # ignored when its enemy is already down) and never applied twice or by the old authority.
+  local AID r applied=0
   AID=$(wid "$D/ha.log")
   for q in $held; do
+    r=$(grep -c "\[combat\] replay #$BID:$q " "$D/hb.log")
+    [ "$r" -eq 1 ] || fail "held hit #$BID:$q replayed $r times (expected once)"
     n=$(grep -cE "\[combat\] hit e=[0-9]+ by=#$BID:$q .*auth=#$BID" "$D/hb.log")
     [ "$n" -le 1 ] || fail "held hit #$BID:$q applied $n times by the new authority"
     ! grep -qE "\[combat\] hit e=[0-9]+ by=#$BID:$q .*auth=#$AID" "$D/hb.log" || fail "held hit #$BID:$q was applied by the old authority"
-    total=$((total + n))
+    if grep -q "\[combat\] replay #$BID:$q .*enemy_alive=true" "$D/hb.log"; then
+      [ "$n" -eq 1 ] || fail "held hit #$BID:$q on a live enemy was not applied (lost)"
+    fi
+    applied=$((applied + n))
   done
-  [ "$total" -ge 1 ] || fail "no held hit was applied after the hand-over (lost)"
-  echo "   $(echo "$held" | wc -l) in-flight hit(s), $total applied by the new authority, none twice"
+  echo "   $(echo "$held" | wc -l) in-flight hit(s) replayed once each, $applied applied"
   for l in ha hb; do
     kills_consistent "$D/$l.log" || fail "kill numbering in $l"
     no_errors "$D/$l.log" || fail "errors in $l"

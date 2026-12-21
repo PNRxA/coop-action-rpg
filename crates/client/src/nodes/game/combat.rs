@@ -1397,6 +1397,15 @@ impl Game {
             s.combat.scale_players
         );
         for h in replay {
+            let alive = s.enemies.get(&h.entity).is_some_and(|e| e.bind().alive());
+            // One line per replayed hit (the smoke stage checks each in-flight hit is
+            // processed exactly once: applied, or ignored because its enemy is down).
+            godot_print!(
+                "[combat] replay #{}:{} e={} enemy_alive={alive}",
+                h.attacker.0,
+                h.seq,
+                h.entity.0
+            );
             self.apply_hit_ex(
                 s,
                 h.attacker,
