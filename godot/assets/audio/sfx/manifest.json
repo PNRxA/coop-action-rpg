@@ -1586,6 +1586,102 @@
    "prompt": "Small alchemical bomb bursting, punchy pop and puff with glass shards tinkling, not a big explosion, dry game sfx",
    "requested_duration_s": 1.0,
    "prompt_influence": 0.5
+  },
+  {
+   "name": "dressing_open",
+   "path": "res://assets/audio/sfx/ui/dressing_open.wav",
+   "category": "ui",
+   "duration_s": 0.55,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "dressing_open",
+   "prompt": "Wardrobe door swinging open with a soft fabric swish and a light wooden creak, cosy, dry game UI sound",
+   "requested_duration_s": 0.8,
+   "prompt_influence": 0.5
+  },
+  {
+   "name": "dressing_close",
+   "path": "res://assets/audio/sfx/ui/dressing_close.wav",
+   "category": "ui",
+   "duration_s": 0.469,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "dressing_close",
+   "prompt": "Wardrobe door closing gently with a soft wooden knock and fabric settle, dry game UI sound",
+   "requested_duration_s": 0.6,
+   "prompt_influence": 0.5
+  },
+  {
+   "name": "dye_tick",
+   "path": "res://assets/audio/sfx/ui/dye_tick.wav",
+   "category": "ui",
+   "duration_s": 0.249,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "dye_tick",
+   "prompt": "Tiny soft paint-brush dab with a small liquid tick, very short, subtle UI click, dry",
+   "requested_duration_s": 0.5,
+   "prompt_influence": 0.6
+  },
+  {
+   "name": "cloth_rustle",
+   "path": "res://assets/audio/sfx/ui/cloth_rustle.wav",
+   "category": "ui",
+   "duration_s": 0.343,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "cloth_rustle",
+   "prompt": "Quick soft cloth rustle of a garment being put on, short fabric swish, dry game sfx",
+   "requested_duration_s": 0.5,
+   "prompt_influence": 0.5
+  },
+  {
+   "name": "unlock_jingle",
+   "path": "res://assets/audio/sfx/ui/unlock_jingle.wav",
+   "category": "ui",
+   "duration_s": 0.437,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "cosmetic_unlock",
+   "prompt": "Short bright magical jingle of small bells and a sparkle, new item unlocked, cheerful, no voice, dry game UI sfx",
+   "requested_duration_s": 1.2,
+   "prompt_influence": 0.5
+  },
+  {
+   "name": "camera_shutter",
+   "path": "res://assets/audio/sfx/ui/camera_shutter.wav",
+   "category": "ui",
+   "duration_s": 0.236,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "camera_shutter",
+   "prompt": "Old mechanical camera shutter click with a soft film wind, dry sound effect",
+   "requested_duration_s": 0.6,
+   "prompt_influence": 0.6
+  },
+  {
+   "name": "companion_chirp",
+   "path": "res://assets/audio/sfx/world/companion_chirp.wav",
+   "category": "world",
+   "duration_s": 0.436,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "companion_idle",
+   "prompt": "Tiny cute creature chirp, soft friendly squeak of a small pet, short, dry game sfx",
+   "requested_duration_s": 0.6,
+   "prompt_influence": 0.5
+  },
+  {
+   "name": "mirror_shimmer",
+   "path": "res://assets/audio/sfx/world/mirror_shimmer.wav",
+   "category": "world",
+   "duration_s": 1.0,
+   "format": "wav pcm16 mono 44.1kHz",
+   "loop": false,
+   "event": "mirror_shimmer",
+   "prompt": "Magic mirror shimmer, soft glassy sparkle rising, gentle, dry game sfx",
+   "requested_duration_s": 1.0,
+   "prompt_influence": 0.5
   }
  ]
 }

@@ -26,6 +26,8 @@ pub struct Companion {
     follow: Follow,
     moving: bool,
     light: Option<Color>,
+    /// Seconds until the next idle chirp (only while it stands still).
+    chirp_t: f32,
 }
 
 #[godot_api]
@@ -119,6 +121,15 @@ impl Companion {
         self.moving = self.follow.step(feet, facing, flying, dt);
         let pos = self.follow.pos;
         let face = self.follow.facing;
+        // Now and then a soft chirp while it stands still (positional, culled by distance).
+        self.chirp_t -= dt;
+        if self.chirp_t <= 0.0 {
+            let jitter = (self.follow.t * 13.7).fract() * 6.0;
+            self.chirp_t = 9.0 + jitter;
+            if !self.moving && self.follow.t > 3.0 {
+                crate::nodes::audio::play_at(crate::logic::audio::ev::COMPANION_IDLE, pos);
+            }
+        }
         let row = i32::from(self.moving);
         let fps = if self.moving { 10.0 } else { 6.0 };
         let frame = row * 4 + ((self.follow.t * fps) as i32).rem_euclid(4);

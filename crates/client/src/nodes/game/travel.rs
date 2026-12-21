@@ -1666,6 +1666,7 @@ impl Game {
                     crate::logic::zone::Station::Board => OpenScreen::Board,
                     crate::logic::zone::Station::Mirror => {
                         godot_print!("[wardrobe] mirror used");
+                        crate::nodes::audio::play(crate::logic::audio::ev::MIRROR_SHIMMER);
                         self.open_dressing(false);
                         return;
                     }

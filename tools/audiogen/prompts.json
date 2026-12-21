@@ -799,6 +799,54 @@
    "duration": 1.0,
    "influence": 0.5,
    "text": "Small alchemical bomb bursting, punchy pop and puff with glass shards tinkling, not a big explosion, dry game sfx"
+  },
+  "ui/dressing_open": {
+   "event": "dressing_open",
+   "duration": 0.8,
+   "influence": 0.5,
+   "text": "Wardrobe door swinging open with a soft fabric swish and a light wooden creak, cosy, dry game UI sound"
+  },
+  "ui/dressing_close": {
+   "event": "dressing_close",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Wardrobe door closing gently with a soft wooden knock and fabric settle, dry game UI sound"
+  },
+  "ui/dye_tick": {
+   "event": "dye_tick",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Tiny soft paint-brush dab with a small liquid tick, very short, subtle UI click, dry"
+  },
+  "ui/cloth_rustle": {
+   "event": "cloth_rustle",
+   "duration": 0.5,
+   "influence": 0.5,
+   "text": "Quick soft cloth rustle of a garment being put on, short fabric swish, dry game sfx"
+  },
+  "ui/unlock_jingle": {
+   "event": "cosmetic_unlock",
+   "duration": 1.2,
+   "influence": 0.5,
+   "text": "Short bright magical jingle of small bells and a sparkle, new item unlocked, cheerful, no voice, dry game UI sfx"
+  },
+  "ui/camera_shutter": {
+   "event": "camera_shutter",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Old mechanical camera shutter click with a soft film wind, dry sound effect"
+  },
+  "world/companion_chirp": {
+   "event": "companion_idle",
+   "duration": 0.6,
+   "influence": 0.5,
+   "text": "Tiny cute creature chirp, soft friendly squeak of a small pet, short, dry game sfx"
+  },
+  "world/mirror_shimmer": {
+   "event": "mirror_shimmer",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Magic mirror shimmer, soft glassy sparkle rising, gentle, dry game sfx"
   }
  }
 }

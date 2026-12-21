@@ -323,7 +323,7 @@ impl Game {
             rng: (crate::nodes::now_secs() * 1000.0) as u64 ^ 0x5eed,
         });
         self.dressing_rebuild();
-        crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        crate::nodes::audio::play(crate::logic::audio::ev::DRESSING_OPEN);
         godot_print!("[wardrobe] dressing room opened (creator={creator})");
     }
 
@@ -342,7 +342,7 @@ impl Game {
         } else {
             godot_print!("[wardrobe] dressing room closed: changes dropped");
         }
-        crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
+        crate::nodes::audio::play(crate::logic::audio::ev::DRESSING_CLOSE);
         if d.creator {
             self.preview = None;
             self.on_creator_done();
@@ -1222,6 +1222,7 @@ impl Game {
 
     /// Picks variant `v` for `slot` (0 = none / hidden, `u16::MAX` = show gear).
     pub(super) fn dressing_pick(&mut self, slot: Slot, v: u16) {
+        crate::nodes::audio::play(crate::logic::audio::ev::CLOTH_RUSTLE);
         let acct = self.acct().clone();
         let Some(d) = &mut self.dress else { return };
         d.preview_look = None;
@@ -1270,6 +1271,7 @@ impl Game {
     }
 
     fn dressing_dye(&mut self, ch: u8, dir: i8) {
+        crate::nodes::audio::play(crate::logic::audio::ev::DYE_TICK);
         let dyes = usable_dye_colours(&self.acct().dyes);
         let Some(d) = &mut self.dress else { return };
         let Some(slot) = d.slot() else { return };
@@ -1302,6 +1304,7 @@ impl Game {
     }
 
     fn dressing_pattern(&mut self, dir: i8) {
+        crate::nodes::audio::play(crate::logic::audio::ev::DYE_TICK);
         let acct = self.acct().clone();
         let Some(d) = &mut self.dress else { return };
         let Some(slot) = d.slot() else { return };

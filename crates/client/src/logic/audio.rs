@@ -94,6 +94,15 @@ pub mod ev {
     pub const CAMPFIRE_LOOP: &str = "campfire_loop";
     pub const BOMB_THROW: &str = "bomb_throw";
     pub const BOMB_POP: &str = "bomb_pop";
+    // Cosmetics (`sfx/ui`, `sfx/world`).
+    pub const DRESSING_OPEN: &str = "dressing_open";
+    pub const DRESSING_CLOSE: &str = "dressing_close";
+    pub const DYE_TICK: &str = "dye_tick";
+    pub const CLOTH_RUSTLE: &str = "cloth_rustle";
+    pub const COSMETIC_UNLOCK: &str = "cosmetic_unlock";
+    pub const CAMERA_SHUTTER: &str = "camera_shutter";
+    pub const COMPANION_IDLE: &str = "companion_idle";
+    pub const MIRROR_SHIMMER: &str = "mirror_shimmer";
     pub const AMBIENCE_FOUNDRY: &str = "ambience_foundry";
 }
 
@@ -226,6 +235,12 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
         ev::PROF_STRIKE_PERFECT | ev::PROF_CRYSTAL => EventMix::sfx(-8.0, 2, 0.1),
         ev::PROF_SIZZLE | ev::PROF_BUBBLE => EventMix::ui(-8.0, 0.3),
         ev::BOMB_POP => EventMix::sfx(-4.0, 3, 0.05),
+        ev::DYE_TICK => EventMix::ui(-10.0, 0.04),
+        ev::CLOTH_RUSTLE => EventMix::ui(-8.0, 0.08),
+        ev::COMPANION_IDLE => EventMix {
+            max_distance: 200.0,
+            ..EventMix::sfx(-14.0, 2, 1.0)
+        },
         "skill_node_learned" => EventMix::ui(-6.0, 0.1),
         _ => default_mix(category),
     }
@@ -711,6 +726,14 @@ mod tests {
             ev::CAMPFIRE_LOOP,
             ev::BOMB_THROW,
             ev::BOMB_POP,
+            ev::DRESSING_OPEN,
+            ev::DRESSING_CLOSE,
+            ev::DYE_TICK,
+            ev::CLOTH_RUSTLE,
+            ev::COSMETIC_UNLOCK,
+            ev::CAMERA_SHUTTER,
+            ev::COMPANION_IDLE,
+            ev::MIRROR_SHIMMER,
             ev::AMBIENCE_CRYSTAL,
             ev::AMBIENCE_FOUNDRY,
             ev::FOOTSTEP_MOSS,
