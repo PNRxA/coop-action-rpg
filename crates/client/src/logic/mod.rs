@@ -13,6 +13,7 @@ pub mod compendium;
 pub mod coop;
 pub mod cosmetics;
 pub mod crafting;
+pub mod detail;
 pub mod econ;
 pub mod enemy_ai;
 pub mod feel;

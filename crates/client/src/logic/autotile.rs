@@ -72,6 +72,17 @@ struct RawTile {
     attach: Option<String>,
     #[serde(default)]
     light: Option<bool>,
+    // Detail tiles (interior pass): role, level, inlay group/part, minimum depth.
+    #[serde(default)]
+    role: Option<String>,
+    #[serde(default)]
+    level: Option<u8>,
+    #[serde(default)]
+    group: Option<String>,
+    #[serde(default)]
+    part: Option<[i32; 2]>,
+    #[serde(default)]
+    depth: Option<u8>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -100,6 +111,31 @@ pub struct DecoTile {
     /// "floor", "ceiling" or "below vine".
     pub attach: String,
     pub light: bool,
+}
+
+/// What a detail tile (`kind: "detail"`) is for (see `logic/detail.rs`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DetailRole {
+    /// Dithered darkening over rock far from open air (`level` 1-3 = depth 2, 3, 4+).
+    Shade,
+    /// Part of a large feature embedded deep in rock (`group`, `part` = cell offset).
+    Inlay,
+    /// Back wall drawn in open air next to rock (`level` 1 = touching, 2 = one cell further).
+    Backwall,
+    /// Small accent drawn in front of characters on floors.
+    Foreground,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct DetailTile {
+    pub name: String,
+    pub atlas: [i32; 2],
+    pub role: DetailRole,
+    pub level: u8,
+    pub group: String,
+    pub part: [i32; 2],
+    /// Minimum rock depth (cells to the nearest air) for inlays.
+    pub depth: u8,
 }
 
 /// Which piece of a one-way platform run.
@@ -134,6 +170,8 @@ pub struct TileCatalog {
     /// Collision rect of one-way tiles, tile-pixel coordinates `[x, y, w, h]`.
     pub oneway_rect: [f32; 4],
     pub decorations: BTreeMap<String, DecoTile>,
+    /// Interior-detail tiles (shading, inlays, back walls, foreground accents).
+    pub details: Vec<DetailTile>,
 }
 
 impl TileCatalog {
@@ -143,6 +181,7 @@ impl TileCatalog {
         let mut oneway: [Option<[i32; 2]>; 4] = [None; 4];
         let mut oneway_rect = [0.0, 0.0, 16.0, 6.0];
         let mut decorations = BTreeMap::new();
+        let mut details = Vec::new();
         for t in raw.tiles {
             match t.kind.as_str() {
                 "terrain" => {
@@ -181,6 +220,24 @@ impl TileCatalog {
                         },
                     );
                 }
+                "detail" => {
+                    let role = match t.role.as_deref() {
+                        Some("shade") => DetailRole::Shade,
+                        Some("inlay") => DetailRole::Inlay,
+                        Some("backwall") => DetailRole::Backwall,
+                        Some("foreground") => DetailRole::Foreground,
+                        other => return Err(format!("{}: unknown detail role {other:?}", t.name)),
+                    };
+                    details.push(DetailTile {
+                        group: t.group.unwrap_or_else(|| t.name.clone()),
+                        name: t.name,
+                        atlas: t.atlas,
+                        role,
+                        level: t.level.unwrap_or(1),
+                        part: t.part.unwrap_or([0, 0]),
+                        depth: t.depth.unwrap_or(2),
+                    });
+                }
                 other => return Err(format!("{}: unknown tile kind {other}", t.name)),
             }
         }
@@ -200,6 +257,7 @@ impl TileCatalog {
             oneway: ow,
             oneway_rect,
             decorations,
+            details,
         })
     }
 

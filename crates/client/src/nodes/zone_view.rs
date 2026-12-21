@@ -15,15 +15,22 @@ use godot::prelude::*;
 use super::layers;
 use super::sheet_sprite::texture;
 use crate::logic::autotile::{NEIGHBOURS, RunPiece, TileCatalog, cell_hash, neighbour_mask};
-use crate::logic::zone::{Biome, Cell, ZoneDef};
+use crate::logic::detail::{DetailInput, plan};
+use crate::logic::zone::{Biome, Cell, ObjKind, ZoneDef};
 
 /// Draw order inside the world.
 pub mod z {
     pub const BACKDROP_FAR: i32 = -40;
     pub const BACKDROP_MID: i32 = -35;
+    /// Back rock face behind open air (interior-detail pass).
+    pub const BACKWALL: i32 = -30;
     pub const DECOR: i32 = -5;
     pub const TERRAIN: i32 = -2;
+    /// Shading and buried features over the rock (no collision).
+    pub const TERRAIN_DETAIL: i32 = -2;
     pub const PROPS: i32 = -1;
+    /// Small floor accents in front of characters.
+    pub const FOREGROUND: i32 = 12;
     pub const BACKDROP_NEAR: i32 = 30;
 }
 
@@ -162,24 +169,34 @@ fn build_tileset(cat: &TileCatalog) -> Option<(Gd<TileSet>, i32)> {
     for d in cat.decorations.values() {
         create(&mut src, d.atlas);
     }
+    for d in &cat.details {
+        create(&mut src, d.atlas);
+    }
     Some((ts, source_id))
 }
 
-/// The tile layers of a zone, added under `parent`.
-pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) {
+fn tile_layer(bt: &BiomeTiles, name: &str, z_index: i32, collision: bool) -> Gd<TileMapLayer> {
+    let mut l = TileMapLayer::new_alloc();
+    l.set_name(name);
+    l.set_tile_set(&bt.tileset);
+    l.set_collision_enabled(collision);
+    l.set_z_index(z_index);
+    l
+}
+
+/// The tile layers of a zone, added under `parent`. Returns the secret-wall layers (one per
+/// connected group of `hidden` cells) with their cells, for [`SecretWalls`].
+pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls {
     let Some(bt) = biome_tiles(zone.biome) else {
-        return;
+        return SecretWalls::default();
     };
     let cat = &bt.catalog;
-    let mut terrain = TileMapLayer::new_alloc();
-    terrain.set_name("Terrain");
-    terrain.set_tile_set(&bt.tileset);
-    terrain.set_z_index(z::TERRAIN);
-    let mut decor = TileMapLayer::new_alloc();
-    decor.set_name("Decor");
-    decor.set_tile_set(&bt.tileset);
-    decor.set_collision_enabled(false);
-    decor.set_z_index(z::DECOR);
+    let mut terrain = tile_layer(&bt, "Terrain", z::TERRAIN, true);
+    let mut decor = tile_layer(&bt, "Decor", z::DECOR, false);
+    let mut shade = tile_layer(&bt, "Shade", z::TERRAIN_DETAIL, false);
+    let mut inlay = tile_layer(&bt, "Inlay", z::TERRAIN_DETAIL, false);
+    let mut backwall = tile_layer(&bt, "Backwall", z::BACKWALL, false);
+    let mut front = tile_layer(&bt, "Foreground", z::FOREGROUND, false);
 
     let set = |layer: &mut Gd<TileMapLayer>, x: i32, y: i32, a: [i32; 2]| {
         layer
@@ -188,12 +205,16 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) {
             .atlas_coords(Vector2i::new(a[0], a[1]))
             .done();
     };
+    let looks_solid = |x: i32, y: i32| zone.looks_solid(x, y);
     // Draw a rock margin around the map so small zones and screen edges never show the void.
     for y in -MARGIN_Y..zone.height + MARGIN_Y {
         for x in -MARGIN_X..zone.width + MARGIN_X {
+            if zone.hidden(x, y) {
+                continue;
+            }
             match zone.view_cell(x, y) {
                 Cell::Solid => {
-                    let mask = neighbour_mask(x, y, |x, y| zone.view_cell(x, y) == Cell::Solid);
+                    let mask = neighbour_mask(x, y, looks_solid);
                     let t = cat.resolve(mask, cell_hash(zone.seed, x, y));
                     set(&mut terrain, x, y, t.atlas);
                 }
@@ -206,13 +227,150 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) {
             }
         }
     }
-    for ((x, y), name) in zone.decorations(cat) {
-        if let Some(d) = cat.decorations.get(&name) {
-            set(&mut decor, x, y, d.atlas);
+    let decos = zone.decorations(cat);
+    for ((x, y), name) in &decos {
+        if let Some(d) = cat.decorations.get(name) {
+            set(&mut decor, *x, *y, d.atlas);
         }
     }
+
+    // Interior-detail pass: shading, buried features, back walls, foreground accents.
+    let mut busy: std::collections::HashSet<(i32, i32)> = decos.iter().map(|(c, _)| *c).collect();
+    for o in &zone.objects {
+        if !matches!(o.kind, ObjKind::Deco(_)) {
+            busy.insert(o.cell);
+        }
+    }
+    let open = |x: i32, y: i32| {
+        zone.view_cell(x, y) == Cell::Air && !zone.hidden(x, y) && zone.exit_at(x, y).is_none()
+    };
+    let floor_free = |x: i32, y: i32| {
+        x >= 0
+            && y >= 0
+            && x < zone.width
+            && y + 1 < zone.height
+            && open(x, y)
+            && zone.solid(x, y + 1)
+            && !busy.contains(&(x, y))
+            && !busy.contains(&(x, y - 1))
+    };
+    let p = plan(
+        &DetailInput {
+            seed: zone.seed,
+            x0: -MARGIN_X,
+            y0: -MARGIN_Y,
+            x1: zone.width + MARGIN_X,
+            y1: zone.height + MARGIN_Y,
+            rock: &looks_solid,
+            open: &open,
+            floor_free: &floor_free,
+        },
+        &cat.details,
+    );
+    for ((x, y), a) in &p.shade {
+        if !zone.hidden(*x, *y) {
+            set(&mut shade, *x, *y, *a);
+        }
+    }
+    for ((x, y), a) in &p.inlay {
+        if !zone.hidden(*x, *y) {
+            set(&mut inlay, *x, *y, *a);
+        }
+    }
+    for ((x, y), a) in &p.backwall {
+        set(&mut backwall, *x, *y, *a);
+    }
+    for ((x, y), a) in &p.foreground {
+        set(&mut front, *x, *y, *a);
+    }
+
+    // Secret walls: drawn like rock in their own layers (no collision), one per connected group.
+    let mut secrets = SecretWalls::default();
+    let mut seen = std::collections::HashSet::new();
+    for o in zone.objects.iter().filter(|o| o.kind == ObjKind::Hidden) {
+        if seen.contains(&o.cell) {
+            continue;
+        }
+        let mut cells = Vec::new();
+        let mut stack = vec![o.cell];
+        seen.insert(o.cell);
+        while let Some((x, y)) = stack.pop() {
+            cells.push((x, y));
+            for (dx, dy) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
+                let c = (x + dx, y + dy);
+                if zone.hidden(c.0, c.1) && seen.insert(c) {
+                    stack.push(c);
+                }
+            }
+        }
+        let mut layer = tile_layer(
+            &bt,
+            &format!("Secret{}", secrets.groups.len()),
+            z::FOREGROUND,
+            false,
+        );
+        for (x, y) in &cells {
+            let mask = neighbour_mask(*x, *y, looks_solid);
+            let t = cat.resolve(mask, cell_hash(zone.seed, *x, *y));
+            set(&mut layer, *x, *y, t.atlas);
+        }
+        parent.add_child(&layer);
+        secrets.groups.push((layer, cells, false, 1.0));
+    }
+
+    parent.add_child(&backwall);
     parent.add_child(&decor);
     parent.add_child(&terrain);
+    parent.add_child(&shade);
+    parent.add_child(&inlay);
+    parent.add_child(&front);
+    secrets
+}
+
+/// Secret walls of a zone: each group turns see-through while the player is inside it (and
+/// stays a little translucent once found).
+#[derive(Default)]
+pub struct SecretWalls {
+    /// (layer, cells, found, alpha)
+    groups: Vec<(Gd<TileMapLayer>, Vec<(i32, i32)>, bool, f32)>,
+}
+
+impl SecretWalls {
+    /// Fades groups by whether the player's body (cells at the feet and chest) is inside.
+    /// Returns true the first time a group is entered.
+    pub fn update(&mut self, feet: crate::logic::math::V2, dt: f32) -> bool {
+        let tile = crate::logic::zone::TILE;
+        let cx = (feet.x / tile).floor() as i32;
+        let body = [
+            (cx, ((feet.y - 4.0) / tile).floor() as i32),
+            (cx, ((feet.y - 20.0) / tile).floor() as i32),
+        ];
+        let mut first = false;
+        for (layer, cells, found, alpha) in &mut self.groups {
+            let inside = cells.iter().any(|c| body.contains(c));
+            if inside && !*found {
+                *found = true;
+                first = true;
+            }
+            let target = if inside {
+                0.3
+            } else if *found {
+                0.75
+            } else {
+                1.0
+            };
+            let next = if *alpha > target {
+                (*alpha - dt * 3.0).max(target)
+            } else {
+                (*alpha + dt * 1.5).min(target)
+            };
+            if next != *alpha {
+                *alpha = next;
+                layer.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, next));
+            }
+        }
+        first
+    }
 }
 
 /// Three-layer parallax backdrop (far/mid behind the world, near in front), following the

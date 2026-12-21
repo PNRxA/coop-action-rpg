@@ -34,7 +34,7 @@ use crate::nodes::enemy::{EnemyNode, SpawnInfo};
 use crate::nodes::props::{PropCtx, PropEvent, ZoneProps};
 use crate::nodes::sheet_sprite::enemy_kind_id;
 use crate::nodes::zone_events::ZoneEvents;
-use crate::nodes::zone_view::{Backdrop, build_zone_tiles};
+use crate::nodes::zone_view::{Backdrop, SecretWalls, build_zone_tiles};
 use crate::nodes::{gv, theme, world_map};
 
 const LEVELS_DIR: &str = "res://levels";
@@ -137,6 +137,7 @@ pub(super) struct ZoneFlow {
     root: Option<Gd<Node2D>>,
     pub(super) props: Option<ZoneProps>,
     backdrop: Option<Backdrop>,
+    secrets: SecretWalls,
     /// Interaction hint for the HUD.
     pub prompt: Option<&'static str>,
     /// Props this player used this session (local, not replicated; see `nodes/props.rs`).
@@ -280,6 +281,7 @@ impl ZoneFlow {
             root: None,
             props: None,
             backdrop: None,
+            secrets: SecretWalls::default(),
             prompt: None,
             used: HashSet::new(),
             progress,
@@ -462,7 +464,7 @@ impl Game {
         root.set_name(&format!("Zone_{id}"));
         s.world_root.add_child(&root);
         s.world_root.move_child(&root, 0);
-        build_zone_tiles(zone, &mut root);
+        s.zone.secrets = build_zone_tiles(zone, &mut root);
         s.zone.backdrop = Some(Backdrop::new(zone.biome, &mut root));
         s.zone.props = Some(ZoneProps::new(zone, &mut root, &s.zone.used));
         let level = balance().zone_level(id);
@@ -913,6 +915,11 @@ impl Game {
             let p = s.player.bind();
             (p.feet(), p.alive(), p.hurtbox(), p.attack_box())
         };
+
+        if s.zone.secrets.update(feet, dt) {
+            godot_print!("[zone] secret passage found in {}", s.zone.zone_id);
+            s.toast("A hidden passage!");
+        }
 
         // Death -> respawn at the checkpoint, which may be in another zone.
         if alive

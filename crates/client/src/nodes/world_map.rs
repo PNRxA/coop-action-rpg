@@ -49,6 +49,7 @@ fn biome_color(b: Biome) -> Color {
     match b {
         Biome::Ruins => Color::from_rgb(0.30, 0.42, 0.28),
         Biome::Crystal => Color::from_rgb(0.22, 0.32, 0.58),
+        Biome::Foundry => Color::from_rgb(0.55, 0.30, 0.18),
     }
 }
 

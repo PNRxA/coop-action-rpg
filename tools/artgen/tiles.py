@@ -20,7 +20,7 @@ from palette import *  # noqa: F401,F403
 
 T = 16
 COLS = 8
-ROWS = 6
+ROWS = 8
 
 BIOMES = {
     "ruins": dict(
@@ -38,6 +38,26 @@ BIOMES = {
         brick=ramp(hx("1e2648"), hx("33427a"), hx("4f63a0"), hx("7f98c8"), hx("b5cdea")),
         plank=ramp(hx("1e2648"), hx("3a4a80"), hx("6a80b8"), hx("a8c0e8"), WHITE), plank_moss=hx("aef2ff"),
         fleck=(hx("2a6f9a"), hx("4fb8d8"))),
+    # Cinderworks: an abandoned foundry - soot-black iron, brass edging, ember glints.
+    "foundry": dict(
+        name="Cinderworks", file="foundry_tiles",
+        earth=(hx("170f13"), hx("241a1e"), hx("3a2a2a")),
+        stone=ramp(hx("170f13"), hx("3a2a2c"), hx("54403a"), hx("74584a"), hx("9a7458")),
+        cover=(GOLD_D, GOLD, hx("5a3a22")), outline=hx("0d080b"), rim=(hx("170f13"), hx("4a3230")),
+        relic=ramp(EMBER_D, RUST, RED, ORANGE, AMBER), glow=ORANGE,
+        brick=ramp(hx("241c24"), STEEL_D, hx("59607a"), STEEL, STEEL_L),
+        plank=ramp(hx("241c24"), STEEL_D, STEEL, STEEL_L, WHITE), plank_moss=ORANGE,
+        fleck=(RUST, ORANGE)),
+}
+
+# Interior-detail colours per biome: shade (dither ink), back wall base / seam / accent.
+DETAIL = {
+    "ruins": dict(shade=hx("1d1520"), back=hx("2b2239"), seam=hx("221a2e"), accent=hx("3a3050"),
+                  fg=ramp(MOSS_D, MOSS, LEAF, LIME, SPRING)),
+    "crystal": dict(shade=hx("0b0f22"), back=hx("121a3a"), seam=hx("0d1430"), accent=hx("1d2a5a"),
+                    fg=ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE)),
+    "foundry": dict(shade=hx("0d080b"), back=hx("1f1619"), seam=hx("160f12"), accent=hx("2e2024"),
+                    fg=ramp(hx("241c24"), STEEL_D, STEEL, STEEL_L, WHITE)),
 }
 
 
@@ -270,7 +290,122 @@ def _vine(p, vr, y1, seed, leafy=True):
                 p.seg(leaf, vr, top=1, bottom=1, back=1, outline=False)
 
 
+def foundry_decor(name):
+    """Cinderworks decorations (same names as the other biomes, foundry art)."""
+    p = Painter(T, T)
+    IRON = ramp(hx("241c24"), STEEL_D, STEEL, STEEL_L, WHITE)
+    SLAG = ramp(hx("170f13"), hx("3a2a2c"), hx("54403a"), hx("74584a"), hx("9a7458"))
+    EMB = ramp(EMBER_D, RUST, RED, ORANGE, AMBER)
+    BRASS = ramp(GOLD_D, GOLD_D, GOLD, GOLD_L, CREAM)
+    if name.startswith("grass"):      # ash tufts with ember glints
+        k = int(name[-1])
+        for i, (x, r) in enumerate(((4, 2.4), (8.5, 3.0), (12, 2.0)) if k != 3 else ((7, 2.6), (11, 1.8))):
+            p.seg(p.ell(x, 15.5, r, 1.6 + 0.3 * k) & p.rect(0, 0, 15, 15), SLAG, top=1, bottom=0, back=1)
+            if (i + k) % 2 == 0:
+                p.put(p.px(int(x), 14), ORANGE)
+        if k == 3:
+            p.seg(p.ell(8.5, 11.5, 1.4, 1.4), EMB, top=1, bottom=1, back=1, outline_color=EMBER_D)
+            p.put(p.px(8, 11), CREAM)
+    elif name.startswith("vine"):     # hanging chains
+        part = name.split("_")[1]
+        y1 = 16 if part != "end" else 10
+        for vx in (5, 11):
+            for y in range(0, y1, 3):
+                p.put(p.rect(vx - 1, y, vx + 1, y + 1) & ~p.px(vx, y), IRON[4] if y % 6 else IRON[3])
+                p.put(p.px(vx, y + 2), IRON[2])
+        if part == "end":
+            p.seg(p.poly([(9.5, 10), (12.5, 10), (12.5, 12.5), (11, 14), (9.5, 12.5)]), IRON)
+            p.seg(p.rect(4, 10, 6, 12), IRON)
+        if part == "top":
+            p.put(p.rect(2, 0, 13, 0), IRON[2])
+    elif name.startswith("rocks"):    # slag lumps with molten cracks
+        if name.endswith("1"):
+            m = p.ell(6.5, 13, 4.2, 2.8) & p.rect(0, 0, 15, 15)
+            p.seg(m, SLAG)
+            p.put(p.line((4, 13), (7, 12)) & m, ORANGE)
+            p.seg(p.ell(12, 14, 2.4, 1.6), SLAG)
+        else:
+            shape = p.poly([(3, 15.5), (5, 10), (9, 8.5), (12, 11), (13, 15.5)])
+            p.seg(shape, SLAG, top=1, back=1)
+            p.put(p.line((6, 11), (8, 13)) & shape, RED)
+            p.put(p.px(7, 12) & shape, AMBER)
+    elif name == "lantern":           # caged furnace lamp
+        p.put(p.line((8, 0), (8, 3)), IRON[2])
+        glow = p.ell(8, 9, 6.5, 6.5) & ~p.ell(8, 9, 4.5, 4.5)
+        p.rgba[glow] = (239, 141, 60, 52)
+        p.seg(p.rect(5, 5, 11, 12), IRON)
+        p.put(p.rect(6, 6, 10, 11), RED)
+        p.put(p.rect(7, 7, 9, 10), ORANGE)
+        p.put(p.rect(7, 8, 9, 9), AMBER)
+        p.put(p.line((6, 6), (6, 11)) | p.line((10, 6), (10, 11)) | p.line((8, 6), (8, 11)), IRON[3])
+        p.seg(p.rect(6, 3, 10, 4), BRASS)
+    elif name == "mushrooms":         # bubbling slag puddle
+        pool = p.ell(8, 15, 6.5, 2.2) & p.rect(0, 0, 15, 15)
+        p.seg(pool, EMB, top=1, bottom=0, back=1, outline_color=hx("170f13"))
+        for x, y in ((5, 14), (10, 14), (8, 15)):
+            p.put(p.px(x, y), AMBER)
+        p.seg(p.ell(6, 11.5, 1.2, 1.2), EMB, outline_color=EMBER_D)
+        p.seg(p.ell(10.5, 10, 0.9, 0.9), EMB, outline_color=EMBER_D)
+    elif name == "crystal":           # ember crystals
+        for pts in ([(4, 15.5), (5, 9), (7, 6), (8, 15.5)], [(7, 15.5), (9.5, 4), (12, 15.5)],
+                    [(11, 15.5), (13, 10), (14.5, 15.5)]):
+            p.seg(p.poly(pts), EMB, top=1, bottom=0, back=1, front=1, outline_color=hx("170f13"))
+        p.put(p.line((9, 7), (9, 12)), CREAM)
+    elif name == "roots":             # dripping pipes from the ceiling
+        for x, ln in ((4, 9), (10, 13)):
+            p.seg(p.rect(x - 1.5, 0, x + 1.5, ln), IRON, top=0, bottom=1, back=1)
+            p.seg(p.rect(x - 2.5, ln - 2, x + 2.5, ln), BRASS)
+            p.put(p.px(x, ln + 2), ORANGE)
+        p.seg(p.rect(13, 0, 14, 5), IRON)
+    elif name == "skull":             # broken cog
+        cog = p.ell(8, 12, 4.6, 4.6) | p.rect(7, 6, 9, 16) | p.rect(2, 11, 14, 13)
+        cog &= ~p.ell(8, 12, 1.6, 1.6) & p.rect(0, 0, 15, 15) & ~p.poly([(10, 6), (15, 6), (15, 11)])
+        p.seg(cog, BRASS, top=1, bottom=1, back=1)
+        p.put(p.ell(3, 15, 2.2, 1.0) & p.rect(0, 14, 15, 15), ORANGE)
+    elif name.startswith("debris"):   # scrap: bolts, plate, gear tooth
+        if name.endswith("1"):
+            p.seg(p.poly([(2, 15.5), (3, 12), (9, 11), (10, 15.5)]), IRON, top=1, back=1)
+            p.put(p.px(4, 13) | p.px(8, 13), IRON[5])
+            p.seg(p.rect(11, 13, 14, 15), BRASS)
+        else:
+            p.seg(p.ell(6, 14, 3, 2) & p.rect(0, 0, 15, 15), SLAG)
+            p.seg(p.rect(9, 12, 10, 15), IRON)
+            p.seg(p.rect(12, 14, 14, 15), IRON)
+            p.put(p.px(5, 13), ORANGE)
+    return p.rgba
+
+
+def debris(name, biome):
+    """Extra floor clutter for every biome (`debris_1`, `debris_2`)."""
+    p = Painter(T, T)
+    if biome == "crystal":
+        CR = ramp(hx("33427a"), hx("4f63a0"), hx("7f98c8"), hx("b5cdea"), WHITE)
+        PINK = ramp(hx("5a2a6a"), hx("9a3a9a"), hx("e05ac8"), hx("ff9ae8"), WHITE)
+        if name.endswith("1"):      # shard pile
+            for pts in ([(2, 15.5), (4, 12), (6, 15.5)], [(5, 15.5), (8, 11), (10, 15.5)],
+                        [(9, 15.5), (11, 13), (13, 15.5)]):
+                p.seg(p.poly(pts), CR, top=1, bottom=0, back=1)
+        else:                       # a fallen pink crystal
+            p.seg(p.poly([(3, 15.5), (12, 12), (13.5, 13.5), (5, 15.5)]), PINK, top=1, back=1)
+            p.seg(p.ell(12, 15, 2, 1.2), CR)
+    else:
+        BR = ramp(STONE_D, STONE, STONE_L, STONE_LL, MIST)
+        CL = ramp(EARTH_D, RUST, hx("b0583a"), hx("d07a4a"), CREAM)
+        if name.endswith("1"):      # broken bricks
+            p.seg(p.rect(2, 12, 7, 15), BR, top=1, back=1)
+            p.seg(p.poly([(8, 15.5), (9, 13), (13, 12), (14, 15.5)]), BR, top=1, back=1)
+            p.put(p.px(5, 12) | p.px(6, 12), LEAF)
+        else:                       # pot shards
+            p.seg(p.poly([(3, 15.5), (4, 12), (8, 11.5), (7, 15.5)]), CL, top=1, back=1)
+            p.seg(p.poly([(9, 15.5), (11, 13), (13, 15.5)]), CL, top=1, back=1)
+    return p.rgba
+
+
 def decor(name, biome="ruins"):
+    if biome == "foundry":
+        return foundry_decor(name)
+    if name.startswith("debris"):
+        return debris(name, biome)
     p = Painter(T, T)
     crystal = biome == "crystal"
     CR = ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE)
@@ -419,6 +554,188 @@ DECOR = [("grass_1", (4, 3)), ("grass_2", (5, 3)), ("grass_3", (6, 3)), ("rocks_
          ("skull", (6, 2))]
 
 
+def shade_tile(biome, level):
+    """Dithered darkening (opaque pixels, transparent elsewhere); 16-periodic so it tiles."""
+    p = Painter(T, T)
+    ink = DETAIL[biome]["shade"]
+    for y in range(T):
+        for x in range(T):
+            bayer = [[0, 2], [3, 1]][y % 2][x % 2]
+            if level == 1:      # 1 pixel in 8
+                on = bayer == 0 and (x // 2 + y // 2) % 2 == 0
+            elif level == 2:    # 1 in 4
+                on = bayer == 0
+            else:               # 3 in 8
+                on = bayer == 0 or (bayer == 1 and (x // 2 + y // 2) % 2 == 0)
+            if on:
+                p.rgba[y, x] = ink
+    return p.rgba
+
+
+def backwall_tile(biome, level):
+    """Back rock face behind open air next to terrain; level 2 is a dithered fade-out."""
+    D = DETAIL[biome]
+    p = Painter(T, T)
+    p.rgba[...] = D["back"]
+    if biome == "ruins":        # big dark masonry
+        for y in (0, 8):
+            p.put(p.rect(0, y, 15, y), D["seam"])
+        for x, y0 in ((4, 1), (12, 1), (0, 9), (8, 9)):
+            p.put(p.rect(x, y0, x, y0 + 6), D["seam"])
+        p.put(p.rect(1, 1, 3, 1) | p.rect(9, 9, 11, 9), D["accent"])
+    elif biome == "crystal":    # faceted cave wall
+        p.put(p.line((0, 11), (7, 3)) | p.line((7, 3), (15, 9)) | p.line((4, 15), (10, 8)), D["seam"])
+        p.put(p.line((8, 4), (13, 7)), D["accent"])
+    else:                       # riveted iron plates
+        p.put(p.rect(0, 0, 15, 0) | p.rect(0, 0, 0, 15), D["seam"])
+        p.put(p.rect(0, 8, 15, 8), D["seam"])
+        for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
+            p.put(p.px(x, y), D["accent"])
+    if level == 2:
+        for y in range(T):
+            for x in range(T):
+                if (x + y) % 2:
+                    p.rgba[y, x] = 0
+    return p.rgba
+
+
+def foreground_tile(biome, k):
+    """Small accents drawn in front of characters (bottom of a floor cell)."""
+    p = Painter(T, T)
+    F = DETAIL[biome]["fg"]
+    if biome == "ruins":
+        blades = ((2, 7, -1), (4, 9, 0.5), (6, 6, 1), (9, 8, -0.5), (12, 6, 1)) if k == 1 else \
+                 ((3, 5, 1), (7, 8, -1), (8, 6, 0.5), (13, 7, -0.5))
+        for x, hgt, lean in blades:
+            p.seg(p.taper((x, 15.5), (x + lean * 2, 15.5 - hgt), 1.1, 0.3), F, top=1, bottom=0, back=1, front=1)
+    elif biome == "crystal":
+        for x, hgt in (((3, 6), (6, 9), (8, 5)) if k == 1 else ((9, 7), (12, 5), (14, 3))):
+            p.seg(p.poly([(x - 1.5, 15.5), (x, 15.5 - hgt), (x + 1.5, 15.5)]), F, top=1, bottom=0, back=1, front=1)
+    else:
+        if k == 1:      # chain-link fence post
+            p.seg(p.rect(3, 8, 4, 15), F)
+            p.put(p.line((5, 10), (12, 13)) | p.line((5, 13), (12, 10)), F[3])
+            p.seg(p.rect(12, 9, 13, 15), F)
+        else:           # scrap heap edge
+            p.seg(p.poly([(1, 15.5), (4, 11), (8, 12), (11, 10), (15, 15.5)]), F, top=1, back=1)
+            p.put(p.px(6, 13) | p.px(10, 12), ORANGE)
+    return p.rgba
+
+
+def inlay(biome, which):
+    """Large (32x32) or small (16x16) features buried in deep rock; transparent around them."""
+    big = which in ("a", "b")
+    n = 32 if big else 16
+    p = Painter(n, n)
+    B = BIOMES[biome]
+    ed = B["earth"][0]
+    if biome == "ruins":
+        if which == "a":        # fallen fluted column
+            col = p.poly([(2, 20), (27, 9), (30, 15), (5, 27)])
+            p.seg(col, B["brick"], top=1, bottom=1, back=1, outline_color=ed,
+                  details=[(p.line((5, 22), (28, 11)), 3), (p.line((6, 25), (29, 14)), 3)])
+            p.seg(p.ell(28.5, 12, 3, 4.5, 0.4), B["brick"], outline_color=ed)
+        elif which == "b":      # buried archway with a rune
+            arch = p.ell(16, 18, 13, 12) & ~p.ell(16, 19, 8.5, 8) & p.rect(0, 0, 31, 27)
+            p.seg(arch, B["brick"], top=1, bottom=0, back=1, outline_color=ed)
+            p.put(p.rect(12, 21, 20, 27), ed)
+            p.put(p.line((16, 22), (16, 26)) | p.line((14, 24), (18, 24)), B["glow"])
+        elif which == "c":      # coiled shell fossil
+            p.seg(p.ell(8, 8, 5, 4.5), B["relic"], outline_color=ed)
+            p.put(p.ell(8, 8, 3, 2.6) & ~p.ell(8, 8, 2, 1.6), B["relic"][3])
+            p.put(p.px(8, 8), B["relic"][2])
+        else:                   # small skull
+            p.seg(p.ell(8, 7.5, 4, 3.5) | p.rect(6, 9, 10, 12), B["relic"], outline_color=ed)
+            p.put(p.px(6, 8) | p.px(10, 8), ed)
+    elif biome == "crystal":
+        PINK = ramp(hx("5a2a6a"), hx("9a3a9a"), hx("e05ac8"), hx("ff9ae8"), WHITE)
+        if which == "a":        # geode
+            p.seg(p.ell(16, 16, 12, 10), B["brick"], outline_color=ed)
+            p.put(p.ell(16, 16, 8.5, 6.5), hx("0c0f20"))
+            for a in range(0, 360, 40):
+                x, y = 16 + 7 * math.cos(math.radians(a)), 16 + 5 * math.sin(math.radians(a))
+                p.seg(p.poly([(x, y), (16 + 2 * math.cos(math.radians(a + 12)), 16 + 2 * math.sin(math.radians(a + 12))),
+                              (16 + 3 * math.cos(math.radians(a - 12)), 16 + 3 * math.sin(math.radians(a - 12)))]),
+                      PINK, outline=False)
+        elif which == "b":      # crystal vein
+            vein = p.cap((3, 27), (14, 16), 2.2) | p.cap((14, 16), (28, 6), 1.6) | p.cap((14, 16), (21, 26), 1.2)
+            p.seg(vein, ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE), outline_color=ed)
+            p.put(p.px(14, 16) | p.px(20, 11), WHITE)
+        elif which == "c":      # tiny geode
+            p.seg(p.ell(8, 8, 5, 4), B["brick"], outline_color=ed)
+            p.put(p.ell(8, 8, 2.6, 1.8), PINK[4])
+        else:                   # embedded shard
+            p.seg(p.poly([(4, 12), (9, 3), (12, 11)]), ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE), outline_color=ed)
+    else:
+        IRON = ramp(hx("241c24"), STEEL_D, hx("59607a"), STEEL, STEEL_L)
+        BRASS = ramp(GOLD_D, GOLD_D, GOLD, GOLD_L, CREAM)
+        if which == "a":        # buried pipe junction
+            p.seg(p.rect(0, 11, 31, 18), IRON, top=1, bottom=1, back=0, outline_color=ed)
+            p.seg(p.rect(13, 0, 20, 31), IRON, top=0, bottom=0, back=1, front=1, outline_color=ed)
+            p.seg(p.rect(10, 8, 23, 21), BRASS, outline_color=ed)
+            p.put(p.ell(16.5, 14.5, 3, 3), hx("170f13"))
+            p.put(p.ell(16.5, 14.5, 1.6, 1.6), ORANGE)
+            for x, y in ((11, 9), (22, 9), (11, 20), (22, 20)):
+                p.put(p.px(x, y), BRASS[5])
+        elif which == "b":      # half-buried cog
+            cog = p.ell(16, 16, 11, 11)
+            for a in range(0, 360, 45):
+                c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
+                cog |= p.cap((16 + 10 * c, 16 + 10 * s_), (16 + 14 * c, 16 + 14 * s_), 2.2)
+            cog &= ~p.ell(16, 16, 4, 4)
+            p.seg(cog & p.rect(0, 0, 31, 31), IRON, outline_color=ed)
+            p.put(p.ell(16, 16, 7.5, 7.5) & ~p.ell(16, 16, 6.5, 6.5), IRON[2])
+        elif which == "c":      # riveted plate
+            p.seg(p.rect(2, 3, 13, 12), IRON, outline_color=ed)
+            for x, y in ((4, 5), (11, 5), (4, 10), (11, 10)):
+                p.put(p.px(x, y), IRON[6])
+        else:                   # ember vein
+            v = p.cap((2, 12), (8, 7), 1.0) | p.cap((8, 7), (14, 4), 0.8)
+            p.put(R.dilate(v) & ~v, ed)
+            p.put(v, ORANGE)
+            p.put(p.px(8, 7), AMBER)
+    return p.rgba
+
+
+DETAIL_TILES = [
+    # name, atlas, role, level, group, part, min depth
+    ("shade_1", (5, 5), "shade", 1, None, None, None),
+    ("shade_2", (6, 5), "shade", 2, None, None, None),
+    ("shade_3", (7, 5), "shade", 3, None, None, None),
+    ("backwall_1", (0, 6), "backwall", 1, None, None, None),
+    ("backwall_2", (1, 6), "backwall", 2, None, None, None),
+    ("inlay_c", (2, 6), "inlay", 1, "inlay_c", (0, 0), 2),
+    ("inlay_d", (3, 6), "inlay", 1, "inlay_d", (0, 0), 2),
+    ("inlay_a_00", (4, 6), "inlay", 1, "inlay_a", (0, 0), 3),
+    ("inlay_a_10", (5, 6), "inlay", 1, "inlay_a", (1, 0), 3),
+    ("inlay_a_01", (4, 7), "inlay", 1, "inlay_a", (0, 1), 3),
+    ("inlay_a_11", (5, 7), "inlay", 1, "inlay_a", (1, 1), 3),
+    ("inlay_b_00", (6, 6), "inlay", 1, "inlay_b", (0, 0), 3),
+    ("inlay_b_10", (7, 6), "inlay", 1, "inlay_b", (1, 0), 3),
+    ("inlay_b_01", (6, 7), "inlay", 1, "inlay_b", (0, 1), 3),
+    ("inlay_b_11", (7, 7), "inlay", 1, "inlay_b", (1, 1), 3),
+    ("fg_1", (0, 7), "foreground", 1, None, None, None),
+    ("fg_2", (1, 7), "foreground", 1, None, None, None),
+]
+
+EXTRA_DECOR = [("debris_1", (2, 7)), ("debris_2", (3, 7))]
+
+
+def detail_cell(biome, name):
+    if name.startswith("shade"):
+        return shade_tile(biome, int(name[-1]))
+    if name.startswith("backwall"):
+        return backwall_tile(biome, int(name[-1]))
+    if name.startswith("fg"):
+        return foreground_tile(biome, int(name[-1]))
+    which = name.split("_")[1]
+    big = inlay(biome, which)
+    if which in ("a", "b"):
+        dx, dy = int(name[-2]), int(name[-1])
+        return big[dy * T:(dy + 1) * T, dx * T:(dx + 1) * T]
+    return big
+
+
 def build_biome(out_root, key):
     B = BIOMES[key]
     d = os.path.join(out_root, "tiles")
@@ -444,7 +761,13 @@ def build_biome(out_root, key):
         meta["tiles"].append({"name": name, "atlas": [c, r], "kind": "one_way_platform",
                               "collision": "one_way_top", "collision_rect": [0, 0, 16, 6],
                               "desc": f"one-way platform ({kind})"})
-    for name, (c, r) in DECOR:
+    for name, (c, r), role, level, group, part, depth in DETAIL_TILES:
+        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = detail_cell(key, name)
+        e = {"name": name, "atlas": [c, r], "kind": "detail", "collision": "none", "role": role, "level": level}
+        if group:
+            e.update(group=group, part=list(part), depth=depth)
+        meta["tiles"].append(e)
+    for name, (c, r) in DECOR + EXTRA_DECOR:
         sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = decor(name, key)
         attach = "ceiling" if name in ("vine_top", "lantern", "roots") else (
             "below vine" if name.startswith("vine") else "floor")
