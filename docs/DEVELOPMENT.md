@@ -84,6 +84,7 @@ menus.
 | `--sounding-seed=2973:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
+| `--wait-for-party=N` | The bot stands still until N players share its zone (boss co-op stages). |
 | `--soak-hop=SECS` | With `--monkey`: every SECS travel to the next zone of a fixed tour, every other time in a new outfit (`scripts/soak.sh`). |
 | `--perf-harness=NAME` `--perf-warmup=N` `--perf-frames=N` `--perf-out=FILE` `--perf-quit` | Perf harness: per-system timing on, after N warm-up frames record N frames, print `[perf-summary] {json}` ([PERFORMANCE.md](PERFORMANCE.md)). |
 | `--perf-overlay` (or F3 in game) `--perf-soak=SECS` `--perf-shot=FILE` | The debug overlay; `[perf-soak]` memory / node lines every SECS; a screenshot when the harness finishes. |

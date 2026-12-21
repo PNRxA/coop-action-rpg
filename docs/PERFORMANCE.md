@@ -60,22 +60,23 @@ Release build, headless, median of 3 (before -> after):
 
 | scene | frame avg ms | frame p99 | worst frame | game tick avg | allocs / frame (p50) |
 |---|---|---|---|---|---|
-| title | 0.01 -> 0.01 | 0.04 -> 0.02 | 0.14 -> 0.09 | 0 | 0 |
-| hub idle | 0.25 -> 0.31 | 1.04 -> 1.39 | 5.8 -> 6.2 | 0.14 -> 0.13 | 118 -> 32 |
-| hub, 8 dressed players arrive | 0.86 -> 0.47 | 2.0 -> 3.9 | **396 -> 8** | 0.57 -> 0.23 | 136 -> 49 |
-| hub, 30 dressed players arrive | 1.68 -> 0.72 | 1.7 -> 5.2 | **1310 -> 17** | 1.43 -> 0.41 | 180 -> 93 |
-| combat solo (21 foes) | 0.66 -> 0.64 | 2.0 -> 2.4 | 7.0 -> 7.0 | 0.43 -> 0.38 | 36 -> 37 |
-| combat, all elite | 0.70 -> 0.61 | 2.2 -> 1.8 | 6.9 -> 4.7 | 0.42 -> 0.37 | 37 -> 38 |
-| boss 1 / 2 / 3 | 0.38 / 0.30 / 0.25 -> 0.33 / 0.31 / 0.24 | ~1.5 -> ~1.4 | 5-7 -> 4-7 | 0.15-0.20 -> 0.13-0.15 | 33 -> 34 |
-| world event | 0.53 -> 0.42 | 2.4 -> 1.6 | 14.8 -> 11.0 | 0.30 -> 0.25 | 35 -> 36 |
-| the Sounding | 0.50 -> 0.52 | 2.2 -> 2.8 | 52 -> 46 | 0.26 -> 0.28 | 31 -> 34 |
-| zone hopping | 3.8 -> 2.9 | 55 -> 40 | 63 -> 59 | 1.06 -> 1.01 | 35 -> 35 |
+| title | 0.01 -> 0.01 | 0.04 -> 0.02 | 0.14 -> 0.07 | 0 | 0 |
+| hub idle | 0.25 -> 0.36 | 1.04 -> 1.05 | 5.8 -> 2.2 | 0.14 -> 0.16 | 118 -> 42 |
+| hub, 8 dressed players arrive | 0.86 -> 0.44 | 2.0 -> 1.7 | **396 -> 7** | 0.57 -> 0.23 | 136 -> 59 |
+| hub, 30 dressed players arrive | 1.68 -> 0.68 | 1.7 -> 4.5 | **1310 -> 15** | 1.43 -> 0.40 | 180 -> 103 |
+| combat solo (21 foes) | 0.66 -> 0.64 | 2.0 -> 1.7 | 7.0 -> 5.3 | 0.43 -> 0.39 | 36 -> 50 |
+| combat, all elite | 0.70 -> 0.63 | 2.2 -> 1.8 | 6.9 -> 4.1 | 0.42 -> 0.38 | 37 -> 48 |
+| boss 1 / 2 / 3 | 0.38 / 0.30 / 0.25 -> 0.36 / 0.36 / 0.26 | 1.9 / 1.6 / 1.5 -> 1.4 / 1.4 / 1.3 | 7.0 / 4.8 / 6.5 -> 3.7 / 4.2 / 3.1 | 0.15-0.20 -> 0.15-0.17 | 33 -> 44 |
+| world event | 0.53 -> 0.49 | 2.4 -> 1.6 | 14.8 -> 5.0 | 0.30 -> 0.26 | 35 -> 46 |
+| the Sounding | 0.50 -> 0.52 | 2.2 -> 1.8 | 52 -> 40 | 0.26 -> 0.29 | 31 -> 44 |
+| zone hopping | 3.8 -> 2.7 | 55 -> 38 | 63 -> 50 | 1.06 -> 0.96 | 35 -> 43 |
 | 30 relayed players (real time) | - | 15.7 -> 11.0 | 20 -> 14 | 0.91 -> 0.65 | - |
 | 8 clients fighting, authority (real time) | - | 26 -> 19 | 52 -> 43 | 1.20 -> 0.76 | - |
 
-(Real-time scenes' frame intervals include the engine's idle time; compare the tick. The
-"before" crowd frames include the arrival frame; hub idle's allocations were mostly the route
-test bot copying the zone every frame.)
+(Real-time scenes' frame intervals include the engine's idle time; compare the tick. Both
+crowd columns include the arrival frame. Hub idle's allocations were mostly the route test bot
+copying the zone every frame. The ~10 extra allocations a frame in most "after" scenes came
+with the merged UI work (the world-event tracker in `coop`), not with these changes.)
 
 One-off costs (ms, median of the per-run maximum / median):
 
@@ -147,7 +148,35 @@ cached), the relay server (below).
 - **Clean shutdown**: no `ObjectDB instances leaked` / `resources still in use` at exit in any
   harness or soak run; the save writer is flushed in `Game::exit_tree`.
 
-SOAK_TABLE
+| run | RSS first / peak / last (MB) | Godot static memory (MB) | nodes | orphan nodes | at exit |
+|---|---|---|---|---|---|
+| solo 60 min, before | 147 / 305 / 305, still climbing | 46 -> 147, climbing | 306-560 | 1 at the end | 1 `HBoxContainer` + 1 RID leaked |
+| solo 60 min, after | 148 / 262 / 247, flat over the second half | 46 -> 85-92, flat | 291-650 | 0 | clean |
+| 4 clients 30 min, before | 148 / 273-289 / 273-289 (+18-29 in the second half) | 46 -> 113-132 | 304-734 | 0-2 | - |
+| 4 clients 30 min, after | COOP2 |
+
+Leaks found and fixed: every composed look stayed cached (see 2 above); the dressing room left
+its sub-tab row orphaned (never added, never freed) each time a single-slot tab was rebuilt,
+which showed up as an orphan node and `ObjectDB instances leaked` at exit after the hour-long
+soak. Monkeys: 0 problems (stuck player / bad numbers), 0 errors, saves load.
+
+### Stages that failed only under load
+
+Three co-op smoke stages failed when the machine was overloaded (load > 12) and passed alone;
+all three were the test, not the game:
+
+- `coop-eight` ("remote players jumped"): the jump metric divided a remote player's on-screen
+  step by the *observer's* physics step (1/60 s) while the interpolation follows the wall
+  clock, so every late frame of the watching client counted as a jump of every remote player.
+  It now divides by the wall time between displayed frames (`remote_player.rs`).
+- `boss-coop` / `boss2-coop` / `boss3-coop` ("Bravo did not see the intro"): Bravo got a fixed
+  1 s head start on Alpha walking into the boss; a slow start lost the race. Alpha now waits at
+  the door until Bravo is in the zone (`--wait-for-party=2`), and Bravo starts once Alpha's
+  welcome is logged.
+- `world-event-hunt` ("the quarry did not roam"): judged from one client's status samples (a
+  slow client could take them all inside one 18 s roam leg). The authority now logs each roam
+  leg it sets (`[event] quarry roams leg=...`); the stage requires two different targets and
+  takes the quarry's positions from all three clients.
 
 ## Budgets
 
