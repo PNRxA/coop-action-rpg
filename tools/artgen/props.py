@@ -363,6 +363,9 @@ PROPS = {
         note="floor switch that opens gates; interact (up) or strike it"),
 }
 
+import econ_art as _econ  # noqa: E402
+PROPS.update(_econ.PROPS)
+
 
 def build(out_root):
     d = os.path.join(out_root, "props")
