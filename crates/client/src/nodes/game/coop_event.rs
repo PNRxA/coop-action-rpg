@@ -73,6 +73,8 @@ pub(super) struct EventSession {
     beacon: Option<(Gd<Node2D>, SheetSprite)>,
     /// Pool id of the hunt's quarry (a mobile creature).
     quarry: Option<EntityId>,
+    /// The quarry's current roam leg (server clock / `ROAM_SECS`), for the log.
+    roam_leg: Option<u64>,
     results: Option<(Gd<Control>, f32)>,
     cfg: ScheduleCfg,
     /// (slot, stage) last announced: 1 = soon, 2 = begun.
@@ -146,6 +148,7 @@ impl EventSession {
             site: None,
             beacon: None,
             quarry: None,
+            roam_leg: None,
             results: None,
             cfg,
             announced: (u64::MAX, 0),
@@ -929,6 +932,14 @@ impl Game {
                 .filter(|e| e.bind().alive())
                 .map(|e| e.bind().feet());
             let now = super::econ::server_now();
+            if kind == EventKind::Hunt && quarry_feet.is_some() {
+                let leg = now / we::ROAM_SECS;
+                if s.coop.wev.roam_leg != Some(leg) {
+                    s.coop.wev.roam_leg = Some(leg);
+                    let t = we::roam_target(&site, now);
+                    godot_print!("[event] quarry roams leg={leg} to x={:.0}", t.x);
+                }
+            }
             for id in &pool {
                 let Some(e) = s.enemies.get_mut(id) else {
                     continue;

@@ -778,9 +778,11 @@ stage_boss() {
 boss_coop() { # zone hit-mul boss-id label
   local zone="$1" mul="$2" boss="$3" p="$4"
   start_server
-  gd --quit-after 4400 -- --connect="$URL" --world=boss --zone="$zone" --name=Alpha --bot --fight --hit-mul="$mul" --invulnerable --profile="$p-a" >"$D/${p}a.log" 2>&1 &
+  # Alpha (the authority) waits at the door until Bravo is in the arena, so Bravo sees the
+  # intro however slowly its client starts on a loaded machine (it used to be a 1 s head start).
+  gd --quit-after 4400 -- --connect="$URL" --world=boss --zone="$zone" --name=Alpha --bot --fight --wait-for-party=2 --hit-mul="$mul" --invulnerable --profile="$p-a" >"$D/${p}a.log" 2>&1 &
   local A=$!
-  sleep 1
+  wait_log "$D/${p}a.log" "zone welcome: zone=$zone" 300 || fail "Alpha did not get in"
   gd --quit-after 16000 -- --connect="$URL" --world=boss --zone="$zone" --name=Bravo --bot --fight --hit-mul="$mul" --invulnerable --profile="$p-b" >"$D/${p}b.log" 2>&1 &
   local B=$!
   # The late joiner arrives once the fight is on (intro seen), not on a fixed delay.
@@ -1215,8 +1217,11 @@ stage_world-event-hunt() {
   done
   [ "$(grep -c "\[event\] hunt quarry e=900" "$D/hb.log")" -le 1 ] || fail "the new authority made a second quarry"
   grep "\[event\] reward" "$D/hb.log" "$D/hc.log" | sed 's/^.*\/\(h[bc]\).log:/   \1: /'
-  # The quarry moved around its ground (it roams, not parked at the beacon).
-  grep -o "e900:[0-9]*/[0-9]*:[A-Za-z]*@[0-9]*" "$D/hb.log" | awk -F@ '{print $2}' | sort -n | awk 'NR==1{lo=$1} {hi=$1} END {if (hi - lo < 120) {print "quarry stayed within " lo ".." hi; exit 1}}' || fail "the quarry did not roam"
+  # The quarry roams its ground (not parked at the beacon): the authorities set it new roam
+  # targets on the server clock, and it moved (positions seen by all three clients: one
+  # client's samples could all fall in one leg when it ran slowly on a loaded machine).
+  [ "$(cat "$D/ha.log" "$D/hb.log" | grep -o "\[event\] quarry roams leg=[0-9]* to x=[0-9]*" | awk '{print $NF}' | sort -u | wc -l)" -ge 2 ] || fail "the quarry was never sent roaming"
+  cat "$D/ha.log" "$D/hb.log" "$D/hc.log" | grep -o "e900:[0-9]*/[0-9]*:[A-Za-z]*@[0-9]*" | awk -F@ '{print $2}' | sort -n | awk 'NR==1{lo=$1} {hi=$1} END {if (hi - lo < 120) {print "quarry stayed within " lo ".." hi; exit 1}}' || fail "the quarry did not roam"
   for l in ha hb hc; do
     kills_consistent "$D/$l.log" || fail "kill numbering in $l"
     no_errors "$D/$l.log" || fail "errors in $l"

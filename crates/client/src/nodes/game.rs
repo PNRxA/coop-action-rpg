@@ -1105,6 +1105,11 @@ impl Game {
         let input = self.combat_input(s, input, dt);
         let input = self.kit_input(s, input, dt);
         let input = self.quest_input(s, input);
+        // Test hook `--wait-for-party=N`: hold still until N players share the zone.
+        let input = match self.opts.wait_for_party {
+            Some(n) if self.opts.bot && s.remotes.len() + 1 < n => MoveInput::default(),
+            _ => input,
+        };
 
         // 3. Local player.
         let boxes: Vec<_> = s
