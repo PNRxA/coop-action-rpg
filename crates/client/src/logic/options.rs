@@ -85,6 +85,10 @@ pub struct LaunchOptions {
     pub prof_feast: bool,
     /// Testing (windowed): professions screenshots saved here during `--prof-test`.
     pub prof_shots: Option<String>,
+    /// Soak test: random input for this many seconds, then save and quit (`logic/monkey.rs`).
+    pub monkey: Option<f32>,
+    /// Seed of the monkey's presses.
+    pub monkey_seed: u32,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -133,6 +137,10 @@ impl LaunchOptions {
                 "--kit-bot" => o.kit_bot = true,
                 "--skill-bot" => o.skill_bot = true,
                 "--prof-bot" => o.prof_bot = true,
+                "--monkey" => {
+                    o.monkey = Some(val.and_then(|v| v.parse().ok()).unwrap_or(120.0));
+                }
+                "--monkey-seed" => o.monkey_seed = val.and_then(|v| v.parse().ok()).unwrap_or(0),
                 "--prof-feast" => o.prof_feast = true,
                 "--prof-test" => {
                     o.prof_test = Some(

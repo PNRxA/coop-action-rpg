@@ -72,6 +72,7 @@ menus.
 | `--social-test` | Emote, chat and inspect test (with `--connect=`, `--bot`). |
 | `--prof-test` / `--prof-test=coop [--prof-feast]` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
 | `--prof-bot` | The bot plays any professions skill check that's started. |
+| `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
 
 ### Test hooks
 
@@ -127,6 +128,7 @@ clients, against a real relay server where a stage needs one):
 ```sh
 scripts/smoke.sh --list                 # every stage, its group(s), timeout and what it covers
 scripts/smoke.sh core                   # the per-push subset (~2 min on 4 cores)
+scripts/smoke.sh nightly                # the soak stages (monkey solo + four clients)
 scripts/smoke.sh                        # everything ("full")
 scripts/smoke.sh boss-coop exits -j2    # chosen stages, two at a time
 scripts/smoke.sh --exported=dist/.../coop-action-rpg.x86_64 export   # a packaged build

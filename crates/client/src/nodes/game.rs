@@ -19,6 +19,7 @@ mod frontend;
 mod frontend_selftest;
 mod interact;
 mod menus;
+mod monkey;
 mod pause;
 mod prof_station;
 mod prof_test;
@@ -165,6 +166,8 @@ pub struct Game {
     fe_test: Option<frontend_selftest::FrontTest>,
     /// Pause menu "Reconnect": (server URL, world) to join again once the session ended.
     reconnect: Option<(String, String)>,
+    /// Soak test driver (`--monkey`, see `game/monkey.rs`).
+    monkey: Option<monkey::MonkeyRun>,
 }
 
 #[godot_api]
@@ -212,6 +215,8 @@ impl INode for Game {
         self.base_mut().add_child(&watcher);
         // Play-testing: `--input-script=<file>` feeds real input events (smoke tooling).
         super::input_script::install(&mut self.base_mut().clone().upcast());
+        // Soak testing: `--monkey=SECS` presses random inputs, then saves and quits.
+        self.monkey_install();
         // Play menu values remembered from last time (launch flags win).
         let play = super::prefs::get().play;
         if self.opts.connect.is_none() && !play.address.is_empty() {
@@ -261,6 +266,7 @@ impl INode for Game {
     }
 
     fn physics_process(&mut self, delta: f64) {
+        self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
         self.frontend_test_tick(delta as f32);
         self.settings_poll();

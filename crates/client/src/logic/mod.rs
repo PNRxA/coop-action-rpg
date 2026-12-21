@@ -27,6 +27,7 @@ pub mod kit;
 pub mod level;
 pub mod loot;
 pub mod math;
+pub mod monkey;
 pub mod movement;
 pub mod options;
 pub mod paperdoll;

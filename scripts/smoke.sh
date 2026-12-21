@@ -85,8 +85,10 @@ boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
 quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
+monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
+monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 "
-STAGE_GROUPS="core full export"
+STAGE_GROUPS="core nightly full export"
 
 stage_names() { echo "$STAGES" | awk -F'|' 'NF>2{print $1}'; }
 stage_field() { echo "$STAGES" | awk -F'|' -v s="$1" -v f="$2" '$1==s{print $f}'; }
@@ -846,6 +848,40 @@ declare -A PGID STARTED
 RUNNING=()
 FAILED=()
 PASSED=()
+
+# Random input (`--monkey`, logic/monkey.rs): the referee logs "[monkey] BAD ..." for a stuck
+# player or a bad number; afterwards the character must load again.
+monkey_ok() { # log
+  grep -q "\[monkey\] done: .* 0 problem(s)" "$1" || { grep "\[monkey\]" "$1" | tail -5; return 1; }
+  no_errors "$1"
+}
+save_loads() { # profile log
+  gd --quit-after 300 -- --solo --profile="$1" >"$2" 2>&1
+  grep -q "Session started (solo)" "$2" && ! grep -q "unreadable" "$2" && no_errors "$2"
+}
+
+stage_monkey() {
+  gd --quit-after 200000 -- --solo --monkey=1800 --monkey-seed=$((RANDOM % 1000)) --profile=mk >"$D/monkey.log" 2>&1
+  grep -o "monkey-seed=[0-9]*\|seed [0-9]*" "$D/monkey.log" | head -1
+  monkey_ok "$D/monkey.log" || fail "monkey run found problems (see [monkey] lines)"
+  save_loads mk "$D/reload.log" || fail "the monkey's save did not load cleanly"
+}
+
+stage_monkey-coop() {
+  start_server
+  local pids=() i
+  for i in 1 2 3 4; do
+    gd -- --connect="$URL" --world=monkeys --name="Monkey$i" --monkey=150 --monkey-seed=$((RANDOM % 1000 + i)) --profile="mk$i" >"$D/m$i.log" 2>&1 &
+    pids+=($!)
+    sleep 1
+  done
+  wait "${pids[@]}"
+  for i in 1 2 3 4; do
+    monkey_ok "$D/m$i.log" || fail "client $i: monkey run found problems"
+  done
+  grep -q "player joined: Monkey" "$D/m1.log" || fail "the clients never met"
+  URL="" save_loads mk2 "$D/reload.log" || fail "a co-op monkey's save did not load cleanly"
+}
 
 cleanup() {
   for s in "${RUNNING[@]}"; do
