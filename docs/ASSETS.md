@@ -163,6 +163,16 @@ fall back to the table above. Names must match the table.
   `run`, `crouch`, `dash`, `rise`, `dive`, `perch`, `cast`, `roar`, `hurt`, `death`; fx
   `kilnwraith_bolt`, `kilnwraith_flame` (ground: `shockwave`)). Each has a bright accent
   (amber eyes, ember cores) to read against dark foundry rock.
+- Act 4 (`tools/artgen/enemies4.py`): `galeshrike` (48x48: `glide`, `windup`, `rake`,
+  `recover`, `hurt`, `death`), `reelhook` (40x40: `idle`, `walk`, `windup`, `reel`, `snap_windup`,
+  `bite`, `recover`, `hurt`, `death`; fx `reelhook_hook`), `cairnwarden` (48x48: `idle`, `walk`,
+  `windup`, `shove`, `recover`, `hurt`, `death`; fx `cairnwarden_gust` (ground: `roll`)),
+  `hushpiper` (40x40: `idle`, `walk`, `play`, `hush`, `recover`, `hurt`, `death`), `hushmote`
+  (16x16: `fly`, `windup`, `dart`, `hurt`, `death`), `soughmother` (160x160 boss, anchor (76,
+  104): `glide`, `rest`, `bank`, `swoop`, `inhale`, `beat`, `cast`, `roar`, `hurt`, `death`; fx
+  `soughmother_lance`, `soughmother_debris`, `soughmother_wave` (ground: `shockwave`)). The
+  Galewell look: pale bone and slate bodies, rose cloth streamers and teal eyes / gills (kept
+  bright by the glow overlays), read by value and silhouette against the pale chasm.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox is unchanged, 26x40).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
@@ -187,7 +197,13 @@ fall back to the table above. Names must match the table.
   `pull`, `on`) was added through `tools/artgen/props.py` for lever-operated gates.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black iron with brass edging and ember glints; decorations re-drawn as ash tufts, chains,
-  slag lumps, furnace lamps, slag puddles, ember crystals, drip pipes, broken cogs). All three
+  slag lumps, furnace lamps, slag puddles, ember crystals, drip pipes, broken cogs), `gale` (the
+  Galewell: pale wind-carved sandstone in undulating layers under a frosted sage lip, a deep
+  slate-blue back wall; decorations as wind-bent grass, prayer-flag strings, polished pebbles,
+  teal wind-chime lanterns, rose lichen, wind-glass, frayed ropes, a bird skull; backdrop
+  `gale_bg_*` (a cold sky-glow, distant spires, arches and rope bridges hung with flags, frayed
+  overhangs) and props `gust_vane`, `gust_streak`, `updraft_grate`, `updraft_column`,
+  `sounding_well`, `windbanner`, `chime_post`, `rope_post` from `tools/artgen/gale_art.py`). All four
   share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
@@ -283,7 +299,13 @@ footsteps per surface `footstep_moss_*`, `footstep_crystal_*`, `footstep_metal_*
 `player_footstep`); hazards `steam_vent`, `vent_warning`, `platform_crumble`, `conveyor_loop`;
 `waypoint_activate`, `waypoint_travel`; enemies `bulwark_bash`/`bulwark_block` (Anvilback),
 `burrower_dig`/`burrower_erupt`, `lobber_launch`/`lobber_burst`, `swarm_buzz`/`swarm_dart`,
-`kilnwraith_roar`/`_dash`/`_dive`/`_fan`. The director picks music and ambience by the zone's
+`kilnwraith_roar`/`_dash`/`_dive`/`_fan`. Round 3 (act 4, about 4,900 ElevenLabs credits):
+music `exploration_gale` (the Galewell) and `boss_soughmother` (third boss), the ambience bed
+`ambience_gale_loop` (event `ambience_gale`), hazards `gust` / `gust_warning` (events
+`hazard_gust` / `hazard_gust_warning`), `sounding_descend`, and enemies `shrike_rake` /
+`shrike_cry`, `reelhook_throw` / `reelhook_snap`, `warden_shove` / `warden_block`, `piper_tune` /
+`piper_hush`, `mote_pop`, `sough_roar` / `_swoop` / `_lances` / `_inhale` / `_squall` /
+`_death`. The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
 groups files by their `event` name, so variants (`_01/_02/_03`) are picked at random (never the

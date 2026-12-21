@@ -628,6 +628,8 @@ impl Game {
             raw
         };
         let raw = (raw * (100 - s.skills.aura_in.defence_pct.clamp(0, 50)) / 100).max(1);
+        // The Sounding: Glass Lantern.
+        let raw = (raw * Self::sounding_taken_pct(s) / 100).max(1);
         // Defence from the RPG stats (CombatProfile::damage_taken), then shells / the locket.
         let amount = self.character.combat().damage_taken(raw);
         let before_shell = amount;
@@ -726,15 +728,40 @@ impl Game {
                 godot_print!("[combat] enemies scaled for {n} players (was {old})");
             }
             let mut targets = Vec::new();
+            // Who is in the air (skimmers rake airborne players), same order as `targets`.
+            let mut airborne = Vec::new();
             if s.combat.vitals.is_alive() && s.player.bind().alive() {
                 targets.push(s.player.bind().feet());
+                airborne.push(s.player.bind().airborne());
             }
-            targets.extend(s.remotes.values().filter_map(|r| {
+            for r in s.remotes.values() {
                 let r = r.bind();
-                r.last_state()
+                if let Some(st) = r
+                    .last_state()
                     .filter(|st| st.hp > 0 && st.anim != AnimState::Downed)
-                    .map(|_| r.feet())
-            }));
+                {
+                    targets.push(r.feet());
+                    airborne.push(matches!(
+                        st.anim,
+                        AnimState::Jump
+                            | AnimState::Fall
+                            | AnimState::Dash
+                            | AnimState::AttackDown
+                            | AnimState::WallSlide
+                    ));
+                }
+            }
+            // Wardens: where every living warden stands (each one's partner is the nearest).
+            let wardens: Vec<(EntityId, V2)> = s
+                .enemies
+                .iter()
+                .filter(|(_, e)| {
+                    let e = e.bind();
+                    e.alive()
+                        && e.brain().def.archetype == crate::logic::enemy_ai::Archetype::Warden
+                })
+                .map(|(id, e)| (*id, e.bind().feet()))
+                .collect();
             let mut ticks = Vec::new();
             // Lures: enemies near a decoy chase it instead of the players.
             let decoys = s.kit.decoys();
@@ -749,9 +776,18 @@ impl Game {
                     .map(|d| d.pos)
                     .take(1)
                     .collect();
-                let aim = if lured.is_empty() { &targets } else { &lured };
+                let (aim, air): (&[V2], &[bool]) = if lured.is_empty() {
+                    (&targets, &airborne)
+                } else {
+                    (&lured, &[])
+                };
+                let partner = wardens
+                    .iter()
+                    .filter(|(wid, _)| wid != id)
+                    .map(|(_, p)| *p)
+                    .min_by(|a, b| (a.x - feet.x).abs().total_cmp(&(b.x - feet.x).abs()));
                 // Chill slows everything the enemy does (haste quickens it).
-                let t = e.bind_mut().simulate(dt * speed, aim, n);
+                let t = e.bind_mut().simulate(dt * speed, aim, air, partner, n);
                 if !t.is_empty() {
                     ticks.push((*id, t));
                 }

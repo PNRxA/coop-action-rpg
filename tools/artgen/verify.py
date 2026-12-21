@@ -293,6 +293,8 @@ import prof_art as PA  # noqa: E402
 edge_ok_props.update(PA.EDGE_OK)
 import coop_art as CA  # noqa: E402
 edge_ok_props.update(CA.EDGE_OK)
+import gale_art as GA  # noqa: E402
+edge_ok_props.update(GA.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
                 edge_ok=edge_ok_props.get(k, ()), cols=v["columns"], rows=len(v["animations"]))

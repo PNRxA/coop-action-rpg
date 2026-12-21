@@ -848,6 +848,121 @@
    "influence": 0.5,
    "text": "Magic mirror shimmer, soft glassy sparkle rising, gentle, dry game sfx"
   },
+  "world/ambience_gale_loop": {
+   "event": "ambience_gale",
+   "duration": 15.0,
+   "influence": 0.4,
+   "loop": true,
+   "text": "Vast windy underground chasm ambience, deep hollow wind moaning and slowly swelling and falling like breathing, faint distant wooden wind chimes, flapping cloth, calm seamless background loop"
+  },
+  "world/gust": {
+   "event": "hazard_gust",
+   "duration": 1.6,
+   "influence": 0.55,
+   "text": "Sudden strong gust of wind whooshing past, cloth flapping hard, short and powerful then fading, game sfx, dry"
+  },
+  "world/gust_warning": {
+   "event": "hazard_gust_warning",
+   "duration": 0.9,
+   "influence": 0.55,
+   "text": "Rising whistle of wind building up, a pennant fluttering faster, short warning, game sfx, dry"
+  },
+  "world/sounding_descend": {
+   "event": "sounding_descend",
+   "duration": 2.0,
+   "influence": 0.5,
+   "text": "Rope paying out over a creaking wooden windlass, a small bell ringing once, a descending airy whoosh, game sfx"
+  },
+  "enemies/shrike_rake": {
+   "event": "shrike_rake",
+   "duration": 0.9,
+   "influence": 0.55,
+   "text": "Large bird of prey swooping past fast, sharp wing whoosh with a raking talon swipe, game sfx, dry"
+  },
+  "enemies/shrike_cry": {
+   "event": "shrike_cry",
+   "duration": 1.0,
+   "influence": 0.5,
+   "text": "Distant shrill raptor cry echoing in a canyon, single call, game sfx"
+  },
+  "enemies/reelhook_throw": {
+   "event": "reelhook_throw",
+   "duration": 0.8,
+   "influence": 0.55,
+   "text": "Barbed hook thrown on a rope, whirring line paying out fast, short whip crack, game sfx, dry"
+  },
+  "enemies/reelhook_snap": {
+   "event": "reelhook_snap",
+   "duration": 0.6,
+   "influence": 0.55,
+   "text": "Creature jaws snapping shut hard, bony clack with a growl, short game sfx, dry"
+  },
+  "enemies/warden_shove": {
+   "event": "warden_shove",
+   "duration": 1.0,
+   "influence": 0.55,
+   "text": "Heavy stone slab pushed forward with a thick wall of wind, low whump and rushing air, game sfx, dry"
+  },
+  "enemies/warden_block": {
+   "event": "warden_block",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Weapon striking a carved stone ward and glancing off, dull stone clank with a short airy ring, game sfx, dry"
+  },
+  "enemies/piper_tune": {
+   "event": "piper_tune",
+   "duration": 1.3,
+   "influence": 0.5,
+   "text": "Eerie hollow bone flute playing a short three note summoning call, breathy and haunting, game sfx"
+  },
+  "enemies/piper_hush": {
+   "event": "piper_hush",
+   "duration": 0.8,
+   "influence": 0.55,
+   "text": "Bone staff slammed on stone releasing a soft shushing burst of air, short game sfx, dry"
+  },
+  "enemies/mote_pop": {
+   "event": "mote_pop",
+   "duration": 0.5,
+   "influence": 0.55,
+   "text": "Tiny airy spirit popping into wisps, soft breathy pop with a faint chime, game sfx, dry"
+  },
+  "enemies/sough_roar": {
+   "event": "sough_roar",
+   "duration": 3.0,
+   "influence": 0.5,
+   "text": "Colossal flying creature's deep moaning call like a huge wind through a canyon, whale-like and airy, fantasy boss sfx"
+  },
+  "enemies/sough_swoop": {
+   "event": "sough_swoop",
+   "duration": 1.6,
+   "influence": 0.55,
+   "text": "Huge wings sweeping past overhead, massive rushing whoosh of air passing by, fantasy boss sfx, dry"
+  },
+  "enemies/sough_lances": {
+   "event": "sough_lances",
+   "duration": 1.2,
+   "influence": 0.55,
+   "text": "Several sharp spears of wind whistling down from above, high piercing whistles, fantasy sfx, dry"
+  },
+  "enemies/sough_inhale": {
+   "event": "sough_inhale",
+   "duration": 2.5,
+   "influence": 0.55,
+   "text": "Enormous creature inhaling a vast breath, deep rushing suction of air rising in pitch, fantasy boss sfx"
+  },
+  "enemies/sough_squall": {
+   "event": "sough_squall",
+   "duration": 1.5,
+   "influence": 0.55,
+   "text": "Giant wings beating down once, a heavy gust slamming the ground and rolling away, fantasy boss sfx, dry"
+  },
+  "enemies/sough_death": {
+   "event": "sough_death",
+   "duration": 3.0,
+   "influence": 0.5,
+   "text": "Colossal airy creature's long fading exhale, a final sigh of wind dying away with soft chimes, fantasy boss sfx"
+  },
   "ui/ping_here": {
    "event": "ping_here",
    "text": "Short bright two-note wooden marimba blip, friendly 'look over here' signal, clean, dry 2D game UI sound, no voice",

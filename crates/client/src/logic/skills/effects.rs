@@ -92,6 +92,9 @@ pub fn describe(e: &RelicEffect, ranks: u8) -> String {
         EffectKind::StatusSecsPct => pct("status duration"),
         EffectKind::CheatDeath => format!("Survive a lethal blow (every {} s)", e.value),
         EffectKind::MendHealPct => pct("Hearthmend healing"),
+        EffectKind::WindWardPct => format!("-{v}% push from gusts and great breaths"),
+        EffectKind::AirborneKindle => format!("{v:+} kindle per second in the air"),
+        EffectKind::KillHaste => format!("Haste for {:.1} s after a kill", v as f32 / 10.0),
         EffectKind::WeaponDamagePct => pct("weapon damage"),
         EffectKind::ComboExtra => format!("{v:+} swing per combo"),
         EffectKind::ReachPct => pct("reach"),
@@ -208,7 +211,11 @@ pub fn node_icon(n: &NodeDef) -> String {
         | EffectKind::AuraRegen
         | EffectKind::AuraPower
         | EffectKind::SharedXpPct => "aura",
-        EffectKind::AirborneDamagePct | EffectKind::PogoDamagePct => "air",
+        EffectKind::AirborneDamagePct
+        | EffectKind::PogoDamagePct
+        | EffectKind::WindWardPct
+        | EffectKind::AirborneKindle => "air",
+        EffectKind::KillHaste => return "status_haste".into(),
         EffectKind::SkillXpPct => "xp",
         EffectKind::YieldPct | EffectKind::RichChancePct => "yield",
         EffectKind::WindowPct => "timing",

@@ -244,6 +244,9 @@ pub(crate) fn rarity_index(r: Rarity) -> usize {
 impl Balance {
     /// Level of a zone (drives kill XP and loot level). Unknown zones are level 1.
     pub fn zone_level(&self, zone: &str) -> u16 {
+        if super::sounding::is_room(zone) {
+            return super::sounding::LEVEL;
+        }
         self.zone_levels.get(zone).copied().unwrap_or(1).max(1)
     }
 

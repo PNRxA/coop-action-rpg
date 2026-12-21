@@ -55,7 +55,7 @@
     {
      "text": "Show Wick",
      "objectives": [
-            {
+      {
        "type": "talk",
        "text": "Show Wick what you can do",
        "npc": "wick"
@@ -776,7 +776,8 @@
       "rate": "large"
      }
     ]
-   }
+   },
+   "next": "the_draught_below"
   },
   "hammer_proof": {
    "name": "Proof of the Hammer",
@@ -1821,6 +1822,769 @@
      {
       "skill": "kinship",
       "rate": "medium"
+     }
+    ]
+   }
+  },
+  "the_draught_below": {
+   "name": "The Draught Below",
+   "kind": "main",
+   "act": 4,
+   "order": 15,
+   "giver": "mott",
+   "summary": "Mott heard a draught under the cold kiln, and the lamps have begun to lean downhill again. The Cinder Lift's old shaft runs deeper than the foundry ever did.",
+   "steps": [
+    {
+     "text": "Follow the draught",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Descend the old shaft below the Cinder Lift",
+       "zone": "gale_stair"
+      },
+      {
+       "type": "enter",
+       "text": "Reach the bottom of the Sighing Stair",
+       "zone": "windbreak_gallery"
+      }
+     ]
+    },
+    {
+     "text": "Someone lives down here",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to the stranger in the Windbreak Gallery",
+       "npc": "corra"
+      }
+     ],
+     "do": [
+      {
+       "flag": "corra_met"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 450,
+    "waypoint": "windbreak_gallery",
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_last_warden"
+  },
+  "the_last_warden": {
+   "name": "The Last Warden",
+   "kind": "main",
+   "act": 4,
+   "order": 16,
+   "giver": "corra",
+   "summary": "Corra Windlass is the last warden of the Galewell. Galeshrikes have taken the gallery's chimes, and its beacon has been cold for years.",
+   "steps": [
+    {
+     "text": "Make the gallery safe",
+     "objectives": [
+      {
+       "type": "discover",
+       "text": "Light the Windbreak Gallery waypoint",
+       "what": "waypoint",
+       "id": "windbreak_gallery"
+      },
+      {
+       "type": "kill",
+       "text": "Drive off galeshrikes",
+       "kind": "galeshrike",
+       "count": 3
+      }
+     ]
+    },
+    {
+     "text": "Back to Corra",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Corra",
+       "npc": "corra"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 480,
+    "items": [
+     [
+      971,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "stride",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "ropes_and_ribbons"
+  },
+  "ropes_and_ribbons": {
+   "name": "Ropes and Ribbons",
+   "kind": "main",
+   "act": 4,
+   "order": 17,
+   "giver": "corra",
+   "summary": "The wardens' warning chime hangs on the bridge over the Chime Spires. Ring it so the deep knows someone is listening again, and cut down the reelhooks fouling the lines.",
+   "steps": [
+    {
+     "text": "Ring the warning chime",
+     "objectives": [
+      {
+       "type": "reach",
+       "text": "Cross the rope bridge at the top of the Chime Spires",
+       "zone": "chime_spires",
+       "x": 11,
+       "y": 7,
+       "r": 2
+      },
+      {
+       "type": "kill",
+       "text": "Cut down reelhooks",
+       "kind": "reelhook",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "text": "Back to Corra",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Corra the chime rang",
+       "npc": "corra"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 500,
+    "items": [
+     [
+      972,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "vaulting",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "what_the_wind_carries"
+  },
+  "what_the_wind_carries": {
+   "name": "What the Wind Carries",
+   "kind": "main",
+   "act": 4,
+   "order": 18,
+   "giver": "corra",
+   "summary": "The wardens sealed their records in a reliquary behind the spires. Find it - and ask Wick what the old lamplighters sang about the deep.",
+   "steps": [
+    {
+     "text": "Find the reliquary",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Find the hidden reliquary (something whistles behind the rock)",
+       "zone": "hollow_reliquary"
+      },
+      {
+       "type": "kill",
+       "text": "Defeat the reliquary's warden",
+       "kind": "cairnwarden"
+      }
+     ]
+    },
+    {
+     "text": "The lamplighters' song",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Ask Wick about the deep (Lanternrest)",
+       "npc": "wick"
+      }
+     ],
+     "do": [
+      {
+       "flag": "wick_sang"
+      }
+     ]
+    },
+    {
+     "text": "Back to Corra",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Corra what you learned",
+       "npc": "corra"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 520,
+    "items": [
+     [
+      973,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_breathing_hall"
+  },
+  "the_breathing_hall": {
+   "name": "The Breathing Hall",
+   "kind": "main",
+   "act": 4,
+   "order": 19,
+   "giver": "corra",
+   "summary": "Beyond the Banner Bridges the chasm narrows and breathes. Cross it, silence the pipers, and find the Soughing Throat.",
+   "steps": [
+    {
+     "text": "Cross the Banner Bridges",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Reach the Banner Bridges (west of the gallery)",
+       "zone": "banner_bridges"
+      },
+      {
+       "type": "kill",
+       "text": "Part the Cairnwardens on the bridges",
+       "kind": "cairnwarden",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "text": "Through the Breathing Hall",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Enter the Breathing Hall",
+       "zone": "breathing_hall"
+      },
+      {
+       "type": "kill",
+       "text": "Silence the hushpipers",
+       "kind": "hushpiper",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "text": "The Throat",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Reach the Soughing Throat",
+       "zone": "sough_arena"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 560,
+    "items": [
+     [
+      974,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "stride",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "soughmother"
+  },
+  "soughmother": {
+   "name": "The Soughmother",
+   "kind": "main",
+   "act": 4,
+   "order": 20,
+   "giver": "corra",
+   "summary": "The great breath of the Underways has been holding it since the kiln-lid cracked: every lamp's warmth swallowed, none let out. Make her breathe out.",
+   "steps": [
+    {
+     "text": "Make her breathe out",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat the Soughmother (the Soughing Throat)",
+       "kind": "soughmother",
+       "boss": true
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 700,
+    "items": [
+     [
+      1357,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "emberlore",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "first_breath"
+  },
+  "first_breath": {
+   "name": "First Breath",
+   "kind": "main",
+   "act": 4,
+   "order": 21,
+   "giver": "corra",
+   "summary": "She breathed out, and every lamp in the Underways flared at once. Corra wants a word; so will Lanternrest.",
+   "steps": [
+    {
+     "text": "Corra",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to Corra in the Windbreak Gallery",
+       "npc": "corra"
+      }
+     ],
+     "do": [
+      {
+       "flag": "galewell_breathing"
+      }
+     ]
+    },
+    {
+     "text": "Home",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Return to Lanternrest",
+       "zone": "hub"
+      },
+      {
+       "type": "talk",
+       "text": "Talk to Wick",
+       "npc": "wick"
+      }
+     ]
+    },
+    {
+     "text": "The last jar",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Mott has one jar left",
+       "npc": "mott"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 800,
+    "items": [
+     [
+      731,
+      1
+     ]
+    ],
+    "title": "windwarden",
+    "dye": "sough_breath",
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "shrike_season": {
+   "name": "Shrike Season",
+   "kind": "side",
+   "giver": "corra",
+   "available": {
+    "done": "the_last_warden"
+   },
+   "summary": "Galeshrikes nest in the chimes every year. This year nobody stopped them.",
+   "steps": [
+    {
+     "text": "Thin the nests",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat galeshrikes",
+       "kind": "galeshrike",
+       "count": 6
+      },
+      {
+       "type": "talk",
+       "text": "Back to Corra",
+       "npc": "corra"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 300,
+    "items": [
+     [
+      971,
+      3
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "cut_lines": {
+   "name": "Cut Lines",
+   "kind": "side",
+   "giver": "corra",
+   "available": {
+    "done": "ropes_and_ribbons"
+   },
+   "summary": "Reelhooks reel in anything that crosses the bridges, Corra included, once.",
+   "steps": [
+    {
+     "text": "Cut their lines",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat reelhooks",
+       "kind": "reelhook",
+       "count": 5
+      },
+      {
+       "type": "talk",
+       "text": "Back to Corra",
+       "npc": "corra"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 320,
+    "items": [
+     [
+      972,
+      3
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "stride",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "chime_salvage": {
+   "name": "Chime Salvage",
+   "kind": "side",
+   "giver": "corra",
+   "available": {
+    "done": "ropes_and_ribbons"
+   },
+   "summary": "The old chime-racks lie where the wind dropped them. Corra wants the brass back.",
+   "steps": [
+    {
+     "text": "Salvage chime brass",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Pry chime brass from chime caches (Scrounging)",
+       "skill": "scrounging",
+       "item": 1035,
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Bring Corra the brass",
+       "npc": "corra"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 300,
+    "xp": [
+     {
+      "skill": "scrounging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "twin_wards": {
+   "name": "Twin Wards",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "flag": "corra_met"
+   },
+   "summary": "Hask has heard about the stone wardens that guard each other's backs. He wants proof they fall.",
+   "steps": [
+    {
+     "text": "Break the wards",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat Cairnwardens",
+       "kind": "cairnwarden",
+       "count": 4
+      },
+      {
+       "type": "kill",
+       "text": "...with an ally in the zone (optional)",
+       "kind": "cairnwarden",
+       "count": 2,
+       "with_ally": true,
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Collect from Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 360,
+    "items": [
+     [
+      973,
+      3
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "pipers_hush": {
+   "name": "The Pipers' Hush",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "the_breathing_hall"
+   },
+   "summary": "Pipers calling motes out of the dark. Hask doesn't like the tune.",
+   "steps": [
+    {
+     "text": "Silence the pipers",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat hushpipers",
+       "kind": "hushpiper",
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Collect from Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 340,
+    "items": [
+     [
+      974,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "galeglass_samples": {
+   "name": "Galeglass Samples",
+   "kind": "side",
+   "giver": "nell",
+   "available": {
+    "flag": "corra_met"
+   },
+   "summary": "Nell has heard of glass that whistles. She would like some. For science. And whistling.",
+   "steps": [
+    {
+     "text": "Mine galeglass",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Mine galeglass in the Galewell (Delving)",
+       "skill": "delving",
+       "item": 1003,
+       "count": 4
+      },
+      {
+       "type": "talk",
+       "text": "Bring Nell the galeglass",
+       "npc": "nell"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 280,
+    "xp": [
+     {
+      "skill": "delving",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "windthistle_tea": {
+   "name": "Windthistle Tea",
+   "kind": "side",
+   "giver": "fen",
+   "available": {
+    "flag": "corra_met"
+   },
+   "summary": "Sister Fen says windthistle eases the chest. Everyone's chest has been tight since the lamps leaned.",
+   "steps": [
+    {
+     "text": "Pick windthistle",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Pick windthistle (Foraging; it snaps if you're rough)",
+       "skill": "foraging",
+       "item": 1017,
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Bring Fen the windthistle",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 280,
+    "xp": [
+     {
+      "skill": "foraging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "sky_fishing": {
+   "name": "Fish That Fly",
+   "kind": "side",
+   "giver": "wick",
+   "available": {
+    "flag": "corra_met"
+   },
+   "summary": "Wick does not believe in fish that glide on updrafts. Prove him wrong.",
+   "steps": [
+    {
+     "text": "Catch skyskates",
+     "objectives": [
+      {
+       "type": "catch",
+       "text": "Land skyskates at a Galewell sky pool (Angling)",
+       "item": 1028,
+       "count": 2
+      },
+      {
+       "type": "talk",
+       "text": "Show Wick",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 300,
+    "xp": [
+     {
+      "skill": "angling",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "ride_the_breath": {
+   "name": "Ride the Breath",
+   "kind": "side",
+   "giver": "tamsin",
+   "available": {
+    "flag": "corra_met"
+   },
+   "summary": "Tamsin needs a sighting from the high ledge of the Chime Spires for her chart of the Galewell. The updraft goes up there. So could you.",
+   "steps": [
+    {
+     "text": "Take a sighting",
+     "objectives": [
+      {
+       "type": "reach",
+       "text": "Reach the high ledge on the east side of the Chime Spires",
+       "zone": "chime_spires",
+       "x": 28,
+       "y": 12,
+       "r": 2
+      }
+     ]
+    },
+    {
+     "text": "Back to Tamsin",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Give Tamsin the sighting",
+       "npc": "tamsin"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 260,
+    "xp": [
+     {
+      "skill": "vaulting",
+      "rate": "large"
      }
     ]
    }

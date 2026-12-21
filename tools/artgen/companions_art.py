@@ -161,9 +161,33 @@ def ink_bat(p, f, moving):
     p.put(R.rect(C, C, 8, y, 9, y + 1) | R.rect(C, C, 9.5, y, 10.5, y + 1), CREAM)
 
 
+def breath_wisp(p, f, moving):
+    """A little curl of the Soughmother's breath: a pale swirl with teal gill-lights."""
+    bob = [0, -1, 0, 1][f]
+    y = 9 + bob
+    tail = P_([(3, y + 1), (6, y - 1), (8, y), (6, y + 2)])
+    p.shape(tail, hx("cfd6d8"), hx("5a6270"), hx("f2f4ee"))
+    body = E(9, y, 3.2, 2.6)
+    p.shape(body, hx("a8c4d0"), hx("3c4a60"), hx("e6f4f4"))
+    sw = [0, 1, 0, -1][f]
+    p.put(R.line(C, C, (11, y - 2 + sw), (13, y - 4)), hx("cfd6d8"))
+    p.put(R.rect(C, C, 9, y, 10, y + 1) | R.rect(C, C, 11, y, 12, y + 1), AQUA, glow=True)
+
+
+def fathom_ray(p, f, moving):
+    """A hand-sized lantern-ray from the deep: flat wings that ripple, a lamp in its belly."""
+    flap = [1.5, 0, -1.5, 0][f]
+    y = 8 + [0, 0, 1, 0][f]
+    wing = P_([(3, y + flap), (8, y - 2), (13, y + flap), (8, y + 2.5)])
+    p.shape(wing, hx("6a8298"), hx("23283a"), hx("a8c4d0"))
+    p.put(R.line(C, C, (8, y + 2), (6 - [0, 1, 0, -1][f], y + 5)), hx("c06478"))
+    p.put(E(8, y + 0.5, 1.2, 1.0), AMBER, glow=True)
+    p.put(R.rect(C, C, 10, y - 1, 11, y), AQUA, glow=True)
+
+
 DRAW = {"glow_moth": glow_moth, "potlid_crab": potlid_crab, "spark": spark, "moss_sprite": moss_sprite,
         "lantern_jelly": lantern_jelly, "pebble_snail": pebble_snail, "ember_newt": ember_newt,
-        "ink_bat": ink_bat}
+        "ink_bat": ink_bat, "breath_wisp": breath_wisp, "fathom_ray": fathom_ray}
 
 
 def sheet(cid):

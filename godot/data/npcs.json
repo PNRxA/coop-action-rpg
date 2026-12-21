@@ -125,6 +125,44 @@
      "start": "wick_fish_done"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "what_the_wind_carries",
+         1
+        ]
+       },
+       {
+        "ready": "what_the_wind_carries"
+       }
+      ]
+     },
+     "start": "wick_galewell"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "first_breath",
+         1
+        ]
+       },
+       {
+        "ready": "first_breath"
+       }
+      ]
+     },
+     "start": "wick_first_breath"
+    },
+    {
+     "when": {
+      "ready": "sky_fishing"
+     },
+     "start": "wick_skyskate_done"
+    },
+    {
      "start": "wick_greet"
     }
    ]
@@ -274,6 +312,18 @@
      "start": "hask_feast_done"
     },
     {
+     "when": {
+      "ready": "twin_wards"
+     },
+     "start": "hask_wards_done"
+    },
+    {
+     "when": {
+      "ready": "pipers_hush"
+     },
+     "start": "hask_pipers_done"
+    },
+    {
      "start": "hask_greet"
     }
    ]
@@ -347,6 +397,12 @@
       "ready": "beacon_run"
      },
      "start": "tamsin_beacon_done"
+    },
+    {
+     "when": {
+      "ready": "ride_the_breath"
+     },
+     "start": "tamsin_breath_done"
     },
     {
      "start": "tamsin_greet"
@@ -428,6 +484,12 @@
       "ready": "kitchen_duty"
      },
      "start": "fen_kitchen_done"
+    },
+    {
+     "when": {
+      "ready": "windthistle_tea"
+     },
+     "start": "fen_tea_done"
     },
     {
      "start": "fen_greet"
@@ -634,6 +696,31 @@
      "start": "mott_cold_done"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "first_breath",
+         2
+        ]
+       },
+       {
+        "ready": "first_breath"
+       }
+      ]
+     },
+     "start": "mott_last_jar"
+    },
+    {
+     "when": {
+      "step": [
+       "the_draught_below",
+       0
+      ]
+     },
+     "start": "mott_draught"
+    },
+    {
      "start": "mott_greet"
     }
    ]
@@ -709,7 +796,114 @@
      "start": "nell_repairs_done"
     },
     {
+     "when": {
+      "ready": "galeglass_samples"
+     },
+     "start": "nell_glass_done"
+    },
+    {
      "start": "nell_greet"
+    }
+   ]
+  },
+  {
+   "id": "corra",
+   "name": "Corra Windlass",
+   "role": "Last warden of the Galewell",
+   "sprite": "corra",
+   "portrait": "corra",
+   "voice": "low",
+   "color": [
+    160,
+    230,
+    220
+   ],
+   "barks": [
+    "The wind's talking. Mostly complaints.",
+    "Mind the planks. The third one bites.",
+    "Forty wardens once. Now one, and a beacon."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "the_draught_below",
+         1
+        ]
+       },
+       {
+        "ready": "the_draught_below"
+       }
+      ]
+     },
+     "start": "corra_meet"
+    },
+    {
+     "when": {
+      "ready": "the_last_warden"
+     },
+     "start": "corra_warden_done"
+    },
+    {
+     "when": {
+      "ready": "ropes_and_ribbons"
+     },
+     "start": "corra_ropes_done"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "what_the_wind_carries",
+         2
+        ]
+       },
+       {
+        "ready": "what_the_wind_carries"
+       }
+      ]
+     },
+     "start": "corra_carries_done"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "first_breath",
+         0
+        ]
+       },
+       {
+        "ready": "first_breath"
+       }
+      ]
+     },
+     "start": "corra_after"
+    },
+    {
+     "when": {
+      "ready": "shrike_season"
+     },
+     "start": "corra_shrike_done"
+    },
+    {
+     "when": {
+      "ready": "cut_lines"
+     },
+     "start": "corra_lines_done"
+    },
+    {
+     "when": {
+      "ready": "chime_salvage"
+     },
+     "start": "corra_chimes_done"
+    },
+    {
+     "start": "corra_greet"
     }
    ]
   }

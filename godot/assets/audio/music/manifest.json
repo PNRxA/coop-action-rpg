@@ -85,6 +85,30 @@
    "force_instrumental": true,
    "suggested_loop_end_s": 56.0,
    "loop_note": "Loop end before the closing fade (not beat-checked)."
+  },
+  {
+   "name": "exploration_gale",
+   "path": "res://assets/audio/music/exploration_gale.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 73.0,
+   "use": "Exploration BGM for the Galewell, a wind-scoured chasm (loop)",
+   "prompt": "Original instrumental video game exploration theme for a vast wind-scoured chasm far underground, pale stone spires, rope bridges and prayer flags. Airy, lonely and wondrous; breathy wooden flute melody, soft plucked strings, shimmering wind chimes, slow swelling pads that rise and fall like breathing, sparse soft frame drum, light retro synth undertone. Slow tempo around 76 BPM, steady mood throughout with no big ending so it can loop. No vocals.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 70.7,
+   "loop_note": "Loop end chosen where the level matches the opening (tools/audiogen/measure.py music seam 0.2 dB)."
+  },
+  {
+   "name": "boss_soughmother",
+   "path": "res://assets/audio/music/boss_soughmother.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 73.1,
+   "use": "Third boss fight BGM (the Soughmother, the Galewell) (loop)",
+   "prompt": "Original instrumental video game boss battle theme against a colossal wind-ray soaring in a deep chasm. Epic, sweeping and tense but melodic; driving toms and low taiko, soaring string ostinatos, breathy flute and whistle lead, huge airy choir-like pads without words, gusting synth swells, light chiptune flavour. Fast tempo around 150 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 72.0,
+   "loop_note": "Loop end chosen where the level matches the opening (tools/audiogen/measure.py music seam 1.7 dB)."
   }
  ],
  "generated_round2": "2026-12-21"

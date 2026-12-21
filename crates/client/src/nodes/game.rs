@@ -38,6 +38,7 @@ mod selftest;
 mod skills;
 mod skills_menu;
 mod social;
+mod sounding;
 mod station;
 mod travel;
 
@@ -114,6 +115,8 @@ struct Session {
     coop: coop::CoopSession,
     /// The one thing Up acts on this tick (`game/interact.rs`, `logic::interact`).
     interact: crate::logic::interact::Verdict,
+    /// The Sounding, the endgame (see `game/sounding.rs`).
+    sounding: sounding::SoundingSession,
 }
 
 impl Session {
@@ -804,6 +807,11 @@ impl Game {
         self.show_character_select();
     }
 
+    /// Saves the character now (the Sounding's records).
+    pub(super) fn save_character_now(&self) {
+        self.save_character();
+    }
+
     fn save_character(&self) {
         if self.save_path.as_os_str().is_empty() {
             return;
@@ -921,6 +929,14 @@ impl Game {
             prof,
             coop,
             interact: Default::default(),
+            // Test hook `--sounding-bot=<depth>`.
+            sounding: sounding::SoundingSession::new(
+                Os::singleton()
+                    .get_cmdline_user_args()
+                    .as_slice()
+                    .iter()
+                    .find_map(|a| a.to_string().strip_prefix("--sounding-bot=")?.parse().ok()),
+            ),
         };
         self.kit_refresh(&mut s);
         self.prof_test_start(&mut s);
@@ -1024,6 +1040,7 @@ impl Game {
         self.quests_tick(s, dt);
         // 3b. Zone: exits, props, hazards, checkpoints.
         self.tick_zone(s, dt);
+        self.sounding_tick(s, dt);
         // 3c. Resource nodes, gathering checks, buffs (`game/professions.rs`).
         self.prof_tick(s, dt);
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {

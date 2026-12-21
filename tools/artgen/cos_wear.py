@@ -466,6 +466,13 @@ TOPS = [
     ("Barkhide Cuirass", dict(sleeve="short", hem="hip", scales=True, pauldron="round", belt="belt", grow=0.9)),
     ("Emberlore Mantle", dict(sleeve="bell", hem="thigh", collar="cowl", glow=("runes",), hem_trim=True)),
     ("Festival Shirt", dict(sleeve="puff", hem="hip", collar="big", buttons=True)),
+    # the Galewell (act 4)
+    ("Windwarden Wrap", dict(sleeve="long", sleeve_ch=SECONDARY, hem="thigh", collar="shawl", belt="sash",
+                             tatter=True, lining=True)),
+    ("Gill-Light Mantle", dict(sleeve="bell", hem="knee", collar="cowl", glow=("runes",), flare=1.4,
+                               hem_trim=True)),
+    ("Deep-Sounded Coat", dict(sleeve="long", hem="ankle", split=True, collar="high", buttons=True,
+                               glow=("seam",), belt="belt", flare=1.0)),
 ]
 
 BOTTOMS = [
@@ -494,6 +501,9 @@ BOTTOMS = [
     # skills
     ("Stride Runners", dict(legs="tights", boots="shoe", stripe=True, glow=("wings",))),
     ("Acrobat's Tights", dict(legs="tights", boots="none", belt=True)),
+    # the Galewell (act 4)
+    ("Windwarden Leggings", dict(legs="wrap", boots="tall", hem_trim=True)),
+    ("Undertow Tatters", dict(legs="tatters", boots="sandal", glow=("hem",))),
 ]
 
 

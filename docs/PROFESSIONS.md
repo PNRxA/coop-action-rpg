@@ -109,8 +109,11 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
 - **Bombs**: thrown ahead, damage + a status in an area through the normal hit path.
 - **Dyes**: four new still-brewed dyes (account unlocks).
 - **Anvilwork**: smelting (copper / iron / cinderite / starsteel bars, rootwood hafts,
-  glowquartz lenses, brass fittings), Tempered (tier II) and Cinderforged (tier III) arms for
-  every weapon class and armour, five relic recipes. Upgrades from item level 30 take
+  glowquartz lenses, brass fittings, galeglass bars), Tempered (tier II), Cinderforged (tier III)
+  and Galeborn (tier IV, Anvilwork 44-46, act 4) arms for every weapon class and armour, seven
+  relic recipes. **Tier 7 nodes** (level 44, the Galewell): Galeglass Seam (Delving), Windthistle
+  (Foraging, fragile), Sky Pool (Angling: skyskates), Chime Cache (Scrounging); with them a
+  Skyskate Fillet (Hearthcraft), the Gust Flask bomb and the Galeglass dye (Stillwork). Upgrades from item level 30 take
   Cinderite Bars.
 
 **Discovery**: recipes marked `note` are taught by Recipe Notes (enemy drops: 0.6%, elites and

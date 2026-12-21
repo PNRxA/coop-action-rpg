@@ -281,6 +281,10 @@ HATS = [
     ("Barkhide Antler Crown", dict(crown="band", orn=("antlers",))),
     ("Paper Party Crown", dict(crown="crown", rim=True)),
     ("Fox-Eared Hood", dict(crown="hood", orn=("ears",), ground=6.8)),
+    # the Galewell (act 4): biome set, boss set, the Sounding
+    ("Windwarden Hood", dict(crown="hood", orn=("feather", "pin"), ground=6.8)),
+    ("Sough Cowl", dict(crown="deephood", orn=("antenna",), glow=("antenna",), ground=7.0)),
+    ("Line-Walker's Lamp Hood", dict(crown="hood", orn=("lamp",), glow=("lamp",), ground=6.8)),
 ]
 
 

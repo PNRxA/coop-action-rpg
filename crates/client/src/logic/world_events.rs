@@ -102,6 +102,8 @@ impl EventKind {
                 "slag_galleries",
                 "crucible_hall",
                 "cinder_gate",
+                "banner_bridges",
+                "breathing_hall",
             ],
             EventKind::Rush => &[
                 "rootwound",
@@ -112,6 +114,8 @@ impl EventKind {
                 "glimmer_hall",
                 "slag_galleries",
                 "crucible_hall",
+                "windbreak_gallery",
+                "banner_bridges",
             ],
         }
     }
@@ -523,6 +527,13 @@ pub fn site(z: &super::zone::ZoneDef) -> Option<Site> {
             };
             (0..tall).map(move |dy| (o.cell.0, o.cell.1 - dy))
         })
+        // Updrafts (two tiles wide) would toss the event's fighters into the air.
+        .chain(
+            z.objects
+                .iter()
+                .filter(|o| matches!(o.kind, ObjKind::Updraft { .. }))
+                .flat_map(|o| (0..2).map(move |dx| (o.cell.0 + dx, o.cell.1))),
+        )
         .collect();
     // Solid for walking (secret walls are air).
     let floor = |x: i32, y: i32| z.cell(x, y) != Cell::Air && !z.hidden(x, y);

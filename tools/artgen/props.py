@@ -371,6 +371,8 @@ import prof_art as _prof  # noqa: E402
 PROPS.update(_prof.PROPS)
 import coop_art as _coop  # noqa: E402
 PROPS.update(_coop.PROPS)
+import gale_art as _gale  # noqa: E402
+PROPS.update(_gale.PROPS)
 
 
 def build(out_root):

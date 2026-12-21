@@ -117,6 +117,7 @@ pub mod ev {
     pub const TRAVEL_HUM: &str = "travel_hum_loop";
     pub const KINDRED_STRIKE: &str = "kindred_strike";
     pub const SHARED_HEARTH: &str = "shared_hearth_loop";
+    pub const AMBIENCE_GALE: &str = "ambience_gale";
 }
 
 /// How one event is mixed and limited.
@@ -215,7 +216,7 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::ui(-6.0, 0.04)
         },
         RARE_ITEM => EventMix::ui(-3.0, 0.3),
-        AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY => EventMix {
+        AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY | AMBIENCE_GALE => EventMix {
             bus: Bus::Ambience,
             ..EventMix::ui(-8.0, 0.0)
         },
@@ -421,6 +422,8 @@ pub enum Track {
     Boss,
     /// The second boss's own theme (the Kilnwraith).
     Boss2,
+    /// The third boss's own theme (the Soughmother).
+    Boss3,
 }
 
 impl Track {
@@ -431,6 +434,7 @@ impl Track {
             Track::Explore => "exploration_ruins",
             Track::Combat | Track::Boss => "combat_boss",
             Track::Boss2 => "boss_kilnwraith",
+            Track::Boss3 => "boss_soughmother",
         }
     }
 
@@ -448,6 +452,7 @@ pub fn explore_track(biome: &str) -> &'static str {
     match biome {
         "crystal" => "exploration_caverns",
         "foundry" => "exploration_foundry",
+        "gale" => "exploration_gale",
         // Lanternrest (the start zone) has its own theme.
         "hub" => "exploration_hub",
         _ => "exploration_ruins",
@@ -459,6 +464,7 @@ pub fn ambience_event(biome: &str) -> &'static str {
     match biome {
         "crystal" => ev::AMBIENCE_CRYSTAL,
         "foundry" => ev::AMBIENCE_FOUNDRY,
+        "gale" => ev::AMBIENCE_GALE,
         _ => ev::AMBIENCE_CAVE,
     }
 }
@@ -758,6 +764,7 @@ mod tests {
             ev::MIRROR_SHIMMER,
             ev::AMBIENCE_CRYSTAL,
             ev::AMBIENCE_FOUNDRY,
+            ev::AMBIENCE_GALE,
             ev::FOOTSTEP_MOSS,
             ev::FOOTSTEP_CRYSTAL,
             ev::FOOTSTEP_METAL,
@@ -818,7 +825,7 @@ mod tests {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }
         // Every biome has its music, ambience and footsteps.
-        for biome in ["ruins", "crystal", "foundry"] {
+        for biome in ["ruins", "crystal", "foundry", "gale"] {
             assert!(bank.get(ambience_event(biome)).unwrap().looping, "{biome}");
             assert_eq!(
                 bank.get(ambience_event(biome)).unwrap().mix.bus,
@@ -849,10 +856,16 @@ mod tests {
         assert_eq!(bank.get(ev::AMBIENCE_CAVE).unwrap().mix.bus, Bus::Ambience);
         let music = include_str!("../../../../godot/assets/audio/music/manifest.json");
         let tracks = parse_music_manifest(music).unwrap();
-        for t in [Track::Title, Track::Explore, Track::Combat, Track::Boss2] {
+        for t in [
+            Track::Title,
+            Track::Explore,
+            Track::Combat,
+            Track::Boss2,
+            Track::Boss3,
+        ] {
             assert!(tracks.contains_key(t.manifest_name()), "{t:?}");
         }
-        for biome in ["ruins", "crystal", "foundry"] {
+        for biome in ["ruins", "crystal", "foundry", "gale"] {
             let name = Track::Explore.name_in(biome);
             assert!(tracks[name].loop_end.is_some(), "{biome}: {name}");
         }

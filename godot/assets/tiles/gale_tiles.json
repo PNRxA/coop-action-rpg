@@ -1,0 +1,974 @@
+{
+  "tile_size": [
+    16,
+    16
+  ],
+  "columns": 8,
+  "rows": 8,
+  "texture": "res://assets/tiles/gale_tiles.png",
+  "biome": "gale",
+  "biome_name": "The Galewell",
+  "terrain_note": "terrain tiles: 'solid' gives each neighbour (N,NE,E,SE,S,SW,W,NW) that must be solid terrain for this tile; use with Godot TileSet terrain mode 'Match Corners and Sides' (peering bits = solid neighbours). Centre-fill variants all share the same peering bits; use 'probability' = centre_weight.",
+  "tiles": [
+    {
+      "name": "tl",
+      "atlas": [
+        0,
+        0
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "E",
+        "SE",
+        "S"
+      ],
+      "desc": "outer corner top-left (cover on top)"
+    },
+    {
+      "name": "t",
+      "atlas": [
+        1,
+        0
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W"
+      ],
+      "desc": "top edge"
+    },
+    {
+      "name": "tr",
+      "atlas": [
+        2,
+        0
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "S",
+        "SW",
+        "W"
+      ],
+      "desc": "outer corner top-right"
+    },
+    {
+      "name": "l",
+      "atlas": [
+        0,
+        1
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S"
+      ],
+      "desc": "left wall"
+    },
+    {
+      "name": "c",
+      "atlas": [
+        1,
+        1
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill",
+      "centre_weight": 10
+    },
+    {
+      "name": "r",
+      "atlas": [
+        2,
+        1
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "right wall"
+    },
+    {
+      "name": "bl",
+      "atlas": [
+        0,
+        2
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E"
+      ],
+      "desc": "outer corner bottom-left"
+    },
+    {
+      "name": "b",
+      "atlas": [
+        1,
+        2
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "W",
+        "NW"
+      ],
+      "desc": "bottom edge (ceiling underside)"
+    },
+    {
+      "name": "br",
+      "atlas": [
+        2,
+        2
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "W",
+        "NW"
+      ],
+      "desc": "outer corner bottom-right"
+    },
+    {
+      "name": "inner_tl",
+      "atlas": [
+        3,
+        1
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W"
+      ],
+      "desc": "inner corner: air at top-left diagonal"
+    },
+    {
+      "name": "inner_tr",
+      "atlas": [
+        4,
+        1
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "inner corner: air at top-right diagonal"
+    },
+    {
+      "name": "inner_bl",
+      "atlas": [
+        3,
+        2
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "W",
+        "NW"
+      ],
+      "desc": "inner corner: air at bottom-left diagonal"
+    },
+    {
+      "name": "inner_br",
+      "atlas": [
+        4,
+        2
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "inner corner: air at bottom-right diagonal"
+    },
+    {
+      "name": "strip_l",
+      "atlas": [
+        3,
+        0
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "E"
+      ],
+      "desc": "1-tall ledge, left end"
+    },
+    {
+      "name": "strip_m",
+      "atlas": [
+        4,
+        0
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "E",
+        "W"
+      ],
+      "desc": "1-tall ledge, middle"
+    },
+    {
+      "name": "strip_r",
+      "atlas": [
+        5,
+        0
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "W"
+      ],
+      "desc": "1-tall ledge, right end"
+    },
+    {
+      "name": "single",
+      "atlas": [
+        6,
+        0
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [],
+      "desc": "isolated single block"
+    },
+    {
+      "name": "col_t",
+      "atlas": [
+        7,
+        0
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "S"
+      ],
+      "desc": "1-wide pillar top"
+    },
+    {
+      "name": "col_m",
+      "atlas": [
+        7,
+        1
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "S"
+      ],
+      "desc": "1-wide pillar middle"
+    },
+    {
+      "name": "col_b",
+      "atlas": [
+        7,
+        2
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N"
+      ],
+      "desc": "1-wide pillar bottom"
+    },
+    {
+      "name": "c_alt1",
+      "atlas": [
+        5,
+        1
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: buried ruin brick",
+      "centre_weight": 1
+    },
+    {
+      "name": "c_alt2",
+      "atlas": [
+        6,
+        1
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: buried relic",
+      "centre_weight": 1
+    },
+    {
+      "name": "c_alt3",
+      "atlas": [
+        5,
+        2
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: plain",
+      "centre_weight": 6
+    },
+    {
+      "name": "c_alt4",
+      "atlas": [
+        0,
+        5
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: darker patch",
+      "centre_weight": 5
+    },
+    {
+      "name": "c_alt5",
+      "atlas": [
+        1,
+        5
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: root / vein",
+      "centre_weight": 2
+    },
+    {
+      "name": "c_alt6",
+      "atlas": [
+        2,
+        5
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: slab",
+      "centre_weight": 3
+    },
+    {
+      "name": "c_alt7",
+      "atlas": [
+        3,
+        5
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: pebbles",
+      "centre_weight": 3
+    },
+    {
+      "name": "c_alt8",
+      "atlas": [
+        4,
+        5
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: glowing flecks",
+      "centre_weight": 1
+    },
+    {
+      "name": "oneway_l",
+      "atlas": [
+        0,
+        3
+      ],
+      "kind": "one_way_platform",
+      "collision": "one_way_top",
+      "collision_rect": [
+        0,
+        0,
+        16,
+        6
+      ],
+      "desc": "one-way platform (left)"
+    },
+    {
+      "name": "oneway_m",
+      "atlas": [
+        1,
+        3
+      ],
+      "kind": "one_way_platform",
+      "collision": "one_way_top",
+      "collision_rect": [
+        0,
+        0,
+        16,
+        6
+      ],
+      "desc": "one-way platform (mid)"
+    },
+    {
+      "name": "oneway_r",
+      "atlas": [
+        2,
+        3
+      ],
+      "kind": "one_way_platform",
+      "collision": "one_way_top",
+      "collision_rect": [
+        0,
+        0,
+        16,
+        6
+      ],
+      "desc": "one-way platform (right)"
+    },
+    {
+      "name": "oneway_single",
+      "atlas": [
+        3,
+        3
+      ],
+      "kind": "one_way_platform",
+      "collision": "one_way_top",
+      "collision_rect": [
+        0,
+        0,
+        16,
+        6
+      ],
+      "desc": "one-way platform (single)"
+    },
+    {
+      "name": "shade_1",
+      "atlas": [
+        5,
+        5
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "shade",
+      "level": 1
+    },
+    {
+      "name": "shade_2",
+      "atlas": [
+        6,
+        5
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "shade",
+      "level": 2
+    },
+    {
+      "name": "shade_3",
+      "atlas": [
+        7,
+        5
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "shade",
+      "level": 3
+    },
+    {
+      "name": "backwall_1",
+      "atlas": [
+        0,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "backwall",
+      "level": 1
+    },
+    {
+      "name": "backwall_2",
+      "atlas": [
+        1,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "backwall",
+      "level": 2
+    },
+    {
+      "name": "inlay_c",
+      "atlas": [
+        2,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_c",
+      "part": [
+        0,
+        0
+      ],
+      "depth": 2
+    },
+    {
+      "name": "inlay_d",
+      "atlas": [
+        3,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_d",
+      "part": [
+        0,
+        0
+      ],
+      "depth": 2
+    },
+    {
+      "name": "inlay_a_00",
+      "atlas": [
+        4,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_a",
+      "part": [
+        0,
+        0
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_a_10",
+      "atlas": [
+        5,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_a",
+      "part": [
+        1,
+        0
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_a_01",
+      "atlas": [
+        4,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_a",
+      "part": [
+        0,
+        1
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_a_11",
+      "atlas": [
+        5,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_a",
+      "part": [
+        1,
+        1
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_b_00",
+      "atlas": [
+        6,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_b",
+      "part": [
+        0,
+        0
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_b_10",
+      "atlas": [
+        7,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_b",
+      "part": [
+        1,
+        0
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_b_01",
+      "atlas": [
+        6,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_b",
+      "part": [
+        0,
+        1
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_b_11",
+      "atlas": [
+        7,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_b",
+      "part": [
+        1,
+        1
+      ],
+      "depth": 3
+    },
+    {
+      "name": "fg_1",
+      "atlas": [
+        0,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "foreground",
+      "level": 1
+    },
+    {
+      "name": "fg_2",
+      "atlas": [
+        1,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "foreground",
+      "level": 1
+    },
+    {
+      "name": "grass_1",
+      "atlas": [
+        4,
+        3
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    },
+    {
+      "name": "grass_2",
+      "atlas": [
+        5,
+        3
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    },
+    {
+      "name": "grass_3",
+      "atlas": [
+        6,
+        3
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    },
+    {
+      "name": "rocks_1",
+      "atlas": [
+        7,
+        3
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    },
+    {
+      "name": "vine_top",
+      "atlas": [
+        0,
+        4
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "ceiling",
+      "light": false
+    },
+    {
+      "name": "vine_mid",
+      "atlas": [
+        1,
+        4
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "below vine",
+      "light": false
+    },
+    {
+      "name": "vine_end",
+      "atlas": [
+        2,
+        4
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "below vine",
+      "light": false
+    },
+    {
+      "name": "rocks_2",
+      "atlas": [
+        3,
+        4
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    },
+    {
+      "name": "lantern",
+      "atlas": [
+        4,
+        4
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "ceiling",
+      "light": true
+    },
+    {
+      "name": "mushrooms",
+      "atlas": [
+        5,
+        4
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": true
+    },
+    {
+      "name": "crystal",
+      "atlas": [
+        6,
+        4
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": true
+    },
+    {
+      "name": "roots",
+      "atlas": [
+        7,
+        4
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "ceiling",
+      "light": false
+    },
+    {
+      "name": "skull",
+      "atlas": [
+        6,
+        2
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    },
+    {
+      "name": "debris_1",
+      "atlas": [
+        2,
+        7
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    },
+    {
+      "name": "debris_2",
+      "atlas": [
+        3,
+        7
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    }
+  ]
+}

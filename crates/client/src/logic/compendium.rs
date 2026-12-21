@@ -186,6 +186,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("the_kindled", "the Kindled"),
     ("lampbreaker", "Lampbreaker"),
     ("lanternbearer", "Lanternbearer"),
+    ("windwarden", "Windwarden"),
 ];
 
 /// Title everyone starts with.

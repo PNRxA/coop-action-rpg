@@ -185,6 +185,11 @@ fn is_pool(eid: EntityId) -> bool {
     (POOL_BASE..POOL_BASE + POOL_SIZE).contains(&eid.0)
 }
 
+/// A world event's dormant pool creature (summoners must never wake these).
+pub(super) fn is_pool_id(eid: EntityId) -> bool {
+    is_pool(eid)
+}
+
 fn zone_name(s: &Session, id: &str) -> String {
     s.zone
         .world
@@ -236,7 +241,10 @@ impl Game {
                 let id = crate::nodes::sheet_sprite::enemy_kind_id(&sp.kind)?;
                 let def = crate::logic::enemy_ai::enemy_def(id);
                 (!def.is_boss()
-                    && !matches!(def.archetype, Archetype::Dropper | Archetype::Burrower))
+                    && !matches!(
+                        def.archetype,
+                        Archetype::Dropper | Archetype::Burrower | Archetype::Summoner
+                    ))
                 .then_some((id, home))
             })
             .collect();

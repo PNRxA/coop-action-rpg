@@ -36,6 +36,8 @@ pub enum Biome {
     Crystal,
     /// Cinderworks: an abandoned ember-lit foundry (act 3).
     Foundry,
+    /// The Galewell: a wind-scoured chasm under the Great Kiln (act 4).
+    Gale,
 }
 
 impl Biome {
@@ -44,6 +46,7 @@ impl Biome {
             "ruins" => Some(Biome::Ruins),
             "crystal" => Some(Biome::Crystal),
             "foundry" => Some(Biome::Foundry),
+            "gale" => Some(Biome::Gale),
             _ => None,
         }
     }
@@ -53,10 +56,11 @@ impl Biome {
             Biome::Ruins => "ruins",
             Biome::Crystal => "crystal",
             Biome::Foundry => "foundry",
+            Biome::Gale => "gale",
         }
     }
 
-    pub const ALL: [Biome; 3] = [Biome::Ruins, Biome::Crystal, Biome::Foundry];
+    pub const ALL: [Biome; 4] = [Biome::Ruins, Biome::Crystal, Biome::Foundry, Biome::Gale];
 
     /// Footstep surface of the biome's ground (audio).
     pub fn surface(self) -> Surface {
@@ -64,6 +68,7 @@ impl Biome {
             Biome::Ruins => Surface::Moss,
             Biome::Crystal => Surface::Crystal,
             Biome::Foundry => Surface::Metal,
+            Biome::Gale => Surface::Stone,
         }
     }
 }
@@ -181,6 +186,27 @@ pub enum ObjKind {
     },
     /// Production station by id in `data/professions.json` (`station kitchen|still|campfire`).
     Craft(String),
+    /// Gust lane (Galewell): `w` x `h` tiles from this cell (its bottom-left) that blows
+    /// players `dir` (-1 / 1) for `on` s every `period` s (offset `phase`), after a warning.
+    /// Wall clock, shared for free (`logic/wind.rs`).
+    Gust {
+        dir: i8,
+        w: f32,
+        h: f32,
+        period: f32,
+        phase: f32,
+        on: f32,
+    },
+    /// Updraft (Galewell): a column two tiles wide rising `h` tiles from this cell that lifts
+    /// players; with a `period` it runs for `on` s of every period (0 = always).
+    Updraft {
+        h: f32,
+        period: f32,
+        phase: f32,
+        on: f32,
+    },
+    /// The Sounding well (the endgame's entrance; Up = start or join a run).
+    Sounding,
 }
 
 impl ObjKind {
@@ -285,6 +311,36 @@ impl ObjKind {
                 },
             },
             "crumble" => ObjKind::Crumble,
+            "gust" => {
+                let dir = match args.first().copied() {
+                    Some("left") => -1,
+                    Some("right") => 1,
+                    _ => return Err("gust: expected `left` or `right`".into()),
+                };
+                let opt = |i: usize, d: f32, name: &str| -> Result<f32, String> {
+                    if args.len() > i { num(i, name) } else { Ok(d) }
+                };
+                ObjKind::Gust {
+                    dir,
+                    w: num(1, "width")?.clamp(1.0, 64.0),
+                    h: num(2, "height")?.clamp(1.0, 32.0),
+                    period: opt(3, 5.0, "period")?.max(2.0),
+                    phase: opt(4, 0.0, "phase")?,
+                    on: opt(5, 1.8, "on")?.clamp(0.3, 10.0),
+                }
+            }
+            "updraft" => {
+                let opt = |i: usize, d: f32, name: &str| -> Result<f32, String> {
+                    if args.len() > i { num(i, name) } else { Ok(d) }
+                };
+                ObjKind::Updraft {
+                    h: num(0, "height")?.clamp(2.0, 40.0),
+                    period: opt(1, 0.0, "period")?.max(0.0),
+                    phase: opt(2, 0.0, "phase")?,
+                    on: opt(3, 3.0, "on")?.max(1.0),
+                }
+            }
+            "sounding" => ObjKind::Sounding,
             "conveyor" => ObjKind::Conveyor {
                 speed: match args.first().copied() {
                     Some("left") => -50.0,
@@ -509,6 +565,23 @@ impl ZoneDef {
     }
 
     /// The zone's fast-travel waypoint, if it has one.
+    /// A copy of this zone under another id and name with every exit walled up (Sounding
+    /// rooms, `logic/sounding.rs`).
+    pub fn walled_copy(&self, id: &str, name: &str) -> ZoneDef {
+        let mut z = self.clone();
+        for i in 0..z.cells.len() {
+            if z.exit_cells[i] != 0 {
+                z.cells[i] = Cell::Solid;
+                z.exit_cells[i] = 0;
+            }
+        }
+        z.exits.clear();
+        z.id = id.to_owned();
+        z.name = name.to_owned();
+        z.start = false;
+        z
+    }
+
     pub fn waypoint(&self) -> Option<&ZoneObject> {
         self.objects.iter().find(|o| o.kind == ObjKind::Waypoint)
     }
@@ -793,6 +866,9 @@ impl ZoneDef {
                             ObjKind::Waypoint => "waypoint",
                             ObjKind::Vent { .. } => "vent",
                             ObjKind::Crumble => "crumble",
+                            ObjKind::Gust { .. } => "gust",
+                            ObjKind::Updraft { .. } => "updraft",
+                            ObjKind::Sounding => "sounding",
                             ObjKind::Conveyor { .. } => "conveyor",
                             ObjKind::Hidden => "hidden",
                             ObjKind::Npc(_) => "npc",

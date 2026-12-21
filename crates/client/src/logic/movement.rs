@@ -208,6 +208,9 @@ pub struct Controller {
     jumping: bool,
     wall_sliding: bool,
     pub dead: bool,
+    /// Air currents acting on the player this tick (Galewell gusts / updrafts, the
+    /// Soughmother's inhale; `logic/wind.rs`). Set by the game every tick.
+    pub air: super::wind::AirCurrent,
 }
 
 impl Default for Controller {
@@ -254,6 +257,7 @@ impl Controller {
             jumping: false,
             wall_sliding: false,
             dead: false,
+            air: super::wind::AirCurrent::default(),
         }
     }
 
@@ -289,6 +293,12 @@ impl Controller {
     pub fn impulse(&mut self, vel: V2, secs: f32) {
         self.impulse_v = vel;
         self.impulse_t = secs;
+    }
+
+    /// Reeled in by a hook: the pull replaces the hit's knockback (i-frames stay).
+    pub fn reel(&mut self, vel: V2, secs: f32) {
+        self.hurt_t = 0.0;
+        self.impulse(vel, secs);
     }
 
     /// Slow the fall for `secs` (spinning in the air).
@@ -480,8 +490,14 @@ impl Controller {
             ev.attack = Some(dir);
         }
 
-        // Horizontal.
-        let target = input.x.clamp(-1.0, 1.0) * p.run_speed * self.speed_mul * self.status_speed;
+        // Horizontal (a gust adds to where you're trying to go; on the ground you brace).
+        let push = if contacts.on_floor {
+            self.air.push * 0.6
+        } else {
+            self.air.push
+        };
+        let target =
+            input.x.clamp(-1.0, 1.0) * p.run_speed * self.speed_mul * self.status_speed + push;
         let accel = if contacts.on_floor {
             p.ground_accel
         } else {
@@ -535,6 +551,15 @@ impl Controller {
         vel.y = (vel.y + g * dt).min(p.max_fall);
         if self.hang_t > 0.0 && vel.y > 0.0 {
             vel.y = vel.y.min(30.0);
+        }
+        // Updraft: rises (hold Down to sink slowly out of it).
+        if self.air.lift > 0.0 {
+            if input.down {
+                vel.y -= g * 0.5 * dt;
+            } else {
+                vel.y = (vel.y - (g + self.air.lift) * dt)
+                    .clamp(-super::wind::UPDRAFT_RISE, super::wind::UPDRAFT_RISE * 0.25);
+            }
         }
 
         // Wall slide: falling, airborne, pushing into a wall.
@@ -741,6 +766,58 @@ mod tests {
         c.step(DT, &MoveInput::default(), AIR, V2::new(0.0, 460.0));
         let (_, ev) = c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
         assert!(ev.plunge_landed);
+    }
+
+    #[test]
+    fn updrafts_lift_and_gusts_push() {
+        use super::super::wind::{AirCurrent, UPDRAFT_RISE};
+        let mut c = Controller {
+            air: AirCurrent {
+                push: 0.0,
+                lift: 520.0,
+            },
+            ..Default::default()
+        };
+        let mut v = V2::ZERO;
+        for _ in 0..60 {
+            v = c.step(DT, &MoveInput::default(), AIR, v).0;
+        }
+        assert!(v.y < -150.0 && v.y >= -UPDRAFT_RISE, "rises: {v:?}");
+        // Holding Down sinks out of it.
+        let down = MoveInput {
+            down: true,
+            ..Default::default()
+        };
+        for _ in 0..60 {
+            v = c.step(DT, &down, AIR, v).0;
+        }
+        assert!(v.y > 0.0, "sinks: {v:?}");
+        // A gust drifts an idle player, less on the ground; a dash cuts through it.
+        let mut c = Controller {
+            air: AirCurrent {
+                push: 150.0,
+                lift: 0.0,
+            },
+            ..Default::default()
+        };
+        let mut v = V2::ZERO;
+        for _ in 0..60 {
+            v = c.step(DT, &MoveInput::default(), AIR, v).0;
+        }
+        assert!((v.x - 150.0).abs() < 1.0, "{v:?}");
+        let mut g = V2::ZERO;
+        for _ in 0..60 {
+            g = c.step(DT, &MoveInput::default(), GROUND, g).0;
+        }
+        assert!(g.x > 50.0 && g.x < 100.0, "{g:?}");
+        c.facing = -1;
+        let dash = MoveInput {
+            dash_pressed: true,
+            x: -1.0,
+            ..Default::default()
+        };
+        let (d, _) = c.step(DT, &dash, GROUND, g);
+        assert!(d.x < -200.0, "dash ignores the wind: {d:?}");
     }
 
     #[test]

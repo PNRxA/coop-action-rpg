@@ -77,6 +77,8 @@ impl Game {
         if pct > 0 {
             dmg = dmg * (100 + pct) / 100;
         }
+        // The Sounding: Glass Lantern.
+        dmg = (dmg * Self::sounding_dealt_pct(s) / 100).max(1);
         (dmg, p.weapon.knockback, crit)
     }
 
@@ -125,6 +127,14 @@ impl Game {
         enemy_level: u16,
         elite: bool,
     ) {
+        // Shrike Talon: a kill quickens you.
+        if s.kit.relics.kill_haste > 0
+            && let Some(d) =
+                crate::logic::kit::kit().status_by_kind(crate::logic::kit::data::StatusKind::Haste)
+        {
+            let secs = s.kit.relics.kill_haste as f32 / 10.0;
+            s.kit.status.apply(d, secs, 0, false);
+        }
         let mut ctx = Self::kill_ctx(s, pos);
         if kind.is_some() {
             ctx.kind = kind;

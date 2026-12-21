@@ -203,6 +203,10 @@ BACKS = [
     ("Warden Banner", pack("banner")),
     ("Gloam Wings", pack("wings", glow=True)),
     ("Snail-Shell Pack", pack("shell")),
+    # the Galewell (act 4)
+    ("Prayer-Cloth Streamer", cloak(dict(length=15.0, width=4.0, tatter=True, hem_trim=True, clasp=True))),
+    ("Ray-Wing Cloak", cloak(dict(length=17.0, width=6.0, base=3, glow_hem=True))),
+    ("Fathom Cloak", cloak(dict(length=14.0, hood=True, lining=True, clasp=True, glow_hem=True))),
 ]
 
 

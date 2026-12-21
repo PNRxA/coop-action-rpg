@@ -207,6 +207,32 @@
       }
     }
   },
+  "corra": {
+    "sheet": "res://assets/npcs/corra.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
   "mott": {
     "sheet": "res://assets/npcs/mott.png",
     "cell": [
@@ -252,56 +278,62 @@
         "fps": 6,
         "loop": true
       },
-      "fen": {
+      "corra": {
         "row": 1,
         "frames": 2,
         "fps": 6,
         "loop": true
       },
-      "hask": {
+      "fen": {
         "row": 2,
         "frames": 2,
         "fps": 6,
         "loop": true
       },
-      "jory": {
+      "hask": {
         "row": 3,
         "frames": 2,
         "fps": 6,
         "loop": true
       },
-      "mott": {
+      "jory": {
         "row": 4,
         "frames": 2,
         "fps": 6,
         "loop": true
       },
-      "nell": {
+      "mott": {
         "row": 5,
         "frames": 2,
         "fps": 6,
         "loop": true
       },
-      "odile": {
+      "nell": {
         "row": 6,
         "frames": 2,
         "fps": 6,
         "loop": true
       },
-      "pell": {
+      "odile": {
         "row": 7,
         "frames": 2,
         "fps": 6,
         "loop": true
       },
-      "tamsin": {
+      "pell": {
         "row": 8,
         "frames": 2,
         "fps": 6,
         "loop": true
       },
-      "wick": {
+      "tamsin": {
         "row": 9,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "wick": {
+        "row": 10,
         "frames": 2,
         "fps": 6,
         "loop": true

@@ -111,7 +111,7 @@ pub(super) enum Discovery {
 
 /// A choice in the shrine / waypoint menu.
 #[derive(Debug, Clone, PartialEq)]
-enum MenuOpt {
+pub(super) enum MenuOpt {
     /// Heal, set the respawn point, and wake the world's enemies (`WorldRested`).
     Rest,
     /// Fast travel to a lit waypoint.
@@ -120,6 +120,11 @@ enum MenuOpt {
     Ally(String, PlayerId),
     /// Information only.
     Info,
+    /// The Sounding (`game/sounding.rs`): start a run, go deeper, vote at a landing, climb out.
+    SoundStart,
+    SoundDescend,
+    SoundVote(u8),
+    SoundLeave,
 }
 
 struct Fade {
@@ -138,6 +143,8 @@ enum Overlay {
         sel: usize,
         /// Opened at a waypoint (fast travel list + map) rather than a shrine.
         waypoint: bool,
+        /// Another list's title (the Sounding's menus).
+        title: Option<String>,
     },
 }
 
@@ -182,7 +189,7 @@ pub(super) struct ZoneFlow {
     pub events: Gd<ZoneEvents>,
     layer: Gd<CanvasLayer>,
     fade_rect: Gd<ColorRect>,
-    banner: Gd<Label>,
+    pub(super) banner: Gd<Label>,
     banner_t: f32,
     fade: Option<Fade>,
     overlay: Option<Overlay>,
@@ -192,6 +199,8 @@ pub(super) struct ZoneFlow {
     pub awaiting_welcome: bool,
     /// Shared prop ids already announced/applied in this zone (no echo loops).
     shared: HashSet<String>,
+    /// Wind already logged in this zone visit (bit 0 gust, bit 1 updraft).
+    wind_logged: u8,
     route: Option<RouteBot>,
     tour: Option<Tour>,
     was_alive: bool,
@@ -229,6 +238,8 @@ struct ZoneArgs {
     route: Option<Vec<char>>,
     shots: Option<PathBuf>,
     detail: bool,
+    /// `--world-shots-zones=a,b`: only these zones.
+    shot_zones: Option<Vec<String>>,
     travel_to_ally: bool,
     /// Test hook: after this many seconds, walk out through the zone's first exit (once).
     hop_after: Option<f32>,
@@ -287,6 +298,8 @@ fn zone_args() -> ZoneArgs {
             a.travel_to_ally = true;
         } else if arg == "--world-shots-detail" {
             a.detail = true;
+        } else if let Some(v) = arg.strip_prefix("--world-shots-zones=") {
+            a.shot_zones = Some(v.split(',').map(str::to_owned).collect());
         } else if let Some(v) = arg.strip_prefix("--world-shots=") {
             a.shots = Some(PathBuf::from(v));
         }
@@ -315,7 +328,7 @@ fn progress_path(character_save: &std::path::Path) -> PathBuf {
 impl ZoneFlow {
     /// Loads the world and picks the entry zone (command line, then the save, then the start).
     pub fn new(world_root: &mut Gd<Node2D>, code: &str, character_save: &std::path::Path) -> Self {
-        let world = world_def();
+        let mut world = world_def();
         let args = zone_args();
         crate::logic::enemy_ai::set_respawn_override(args.respawn);
         let path = progress_path(character_save);
@@ -325,8 +338,17 @@ impl ZoneFlow {
         let zone_id = args
             .zone
             .clone()
-            .filter(|z| world.zones.contains_key(z))
+            // (Test hook: a Sounding room id starts inside a dive.)
+            .filter(|z| world.zones.contains_key(z) || crate::logic::sounding::is_room(z))
             .unwrap_or_else(|| progress.entry_zone(&world).to_owned());
+        if let Some(r) = crate::logic::sounding::RoomId::parse(&zone_id)
+            && let Some(base) = world.zone(r.base_zone()).cloned()
+        {
+            let room = crate::logic::sounding::build_room(&base, &r);
+            std::rc::Rc::make_mut(&mut world)
+                .zones
+                .insert(room.id.clone(), room);
+        }
 
         let mut events = ZoneEvents::new_alloc();
         events.set_name("ZoneEvents");
@@ -358,7 +380,10 @@ impl ZoneFlow {
         let tour = args.shots.map(|dir| Tour {
             dir,
             detail: args.detail,
-            zones: world.zones.keys().cloned().collect(),
+            zones: match &args.shot_zones {
+                Some(z) => z.clone(),
+                None => world.zones.keys().cloned().collect(),
+            },
             i: 0,
             step: 0,
             wait: 0.5,
@@ -386,6 +411,7 @@ impl ZoneFlow {
             party: BTreeMap::new(),
             awaiting_welcome: false,
             shared: HashSet::new(),
+            wind_logged: 0,
             route: args.route.map(|exits| RouteBot {
                 exits,
                 ..Default::default()
@@ -463,7 +489,7 @@ impl ZoneFlow {
         }
     }
 
-    fn close_overlay(&mut self) {
+    pub(super) fn close_overlay(&mut self) {
         match self.overlay.take() {
             Some(
                 Overlay::Map(mut c) | Overlay::Sign(mut c, _) | Overlay::Shrine { root: mut c, .. },
@@ -550,11 +576,14 @@ impl Game {
         arrival: Arrival,
         announce: bool,
     ) {
+        self.sounding_ensure(s, id);
         let world = s.zone.world.clone();
         let Some(zone) = world.zone(id) else {
             godot_error!("[zone] unknown zone `{id}`");
             return;
         };
+        // The Sounding: this room's rules (or none) before its foes spawn.
+        self.sounding_entered(s, id);
         let prev_for_memory = s.zone.zone_id.clone();
         let prev = std::mem::replace(&mut s.zone.zone_id, id.to_owned());
         let from = if s.zone.root.is_some() {
@@ -584,6 +613,7 @@ impl Game {
         }
         s.rpg.clear_pickups();
         s.zone.shared.clear();
+        s.zone.wind_logged = 0;
         // Ledger, kill numbers, scaling, revive state belong to the zone we left.
         self.combat_zone_reset(s);
 
@@ -714,9 +744,14 @@ impl Game {
             s.entity_timer = 0.0;
         }
 
-        s.zone.progress.last_zone = Some(id.to_owned());
-        let new = s.zone.progress.discovered.insert(id.to_owned());
-        if new {
+        let room = crate::logic::sounding::is_room(id);
+        if !room {
+            s.zone.progress.last_zone = Some(id.to_owned());
+        }
+        let new = !room && s.zone.progress.discovered.insert(id.to_owned());
+        if room {
+            // Sounding rooms are not places on the map (and not saved as where you are).
+        } else if new {
             self.on_discovery(s, Discovery::Zone, id);
         } else {
             // Wayfaring: a known zone is worth a little (a new one a lot, `on_discovery`).
@@ -833,6 +868,9 @@ impl Game {
 
     /// Someone in our zone opened a gate / pulled a lever (or it was already so on arrival).
     pub(super) fn apply_shared_prop(&mut self, s: &mut Session, id: &str, state: u8) {
+        if self.sounding_prop(s, id, state) {
+            return;
+        }
         if s.zone.props.as_ref().is_some_and(|p| p.is_boss_gate(id)) {
             // Boss arena gates open and close (state 2 = sealed, 1 = open).
             self.enc_set_gate(s, state == 2);
@@ -957,6 +995,7 @@ impl Game {
                 options,
                 sel,
                 waypoint,
+                title,
                 ..
             }) => {
                 let n = options.len();
@@ -975,9 +1014,12 @@ impl Game {
                     s.zone.close_overlay();
                     self.menu_pick(s, pick);
                 } else if moved {
-                    let (opts, sel, wp) = (options.clone(), *sel, *waypoint);
+                    let (opts, sel, wp, title) = (options.clone(), *sel, *waypoint, title.clone());
                     s.zone.close_overlay();
-                    self.show_shrine_menu(s, opts, sel, wp);
+                    match title {
+                        Some(t) => self.show_list_menu(s, &t, opts, sel),
+                        None => self.show_shrine_menu(s, opts, sel, wp),
+                    }
                 }
             }
             None => {}
@@ -1079,7 +1121,36 @@ impl Game {
             options,
             sel,
             waypoint,
+            title: None,
         });
+    }
+
+    /// A titled choice list (the Sounding's menus), drawn like the shrine menu.
+    pub(super) fn show_list_menu(
+        &mut self,
+        s: &mut Session,
+        title: &str,
+        options: Vec<(String, MenuOpt)>,
+        sel: usize,
+    ) {
+        let mut lines = vec![(title.to_owned(), true)];
+        for (i, (t, _)) in options.iter().enumerate() {
+            lines.push((
+                format!("{} {t}", if i == sel { ">" } else { " " }),
+                i == sel,
+            ));
+        }
+        lines.push(("Up/Down choose, Jump confirm, Dash close".to_owned(), false));
+        let panel = panel_box(&lines, 380.0, false);
+        let root = s.zone.show_overlay(panel);
+        s.zone.overlay = Some(Overlay::Shrine {
+            root,
+            options,
+            sel,
+            waypoint: false,
+            title: Some(title.to_owned()),
+        });
+        godot_print!("[sounding] menu '{title}' ({} options)", lines.len() - 2);
     }
 
     /// A shrine / waypoint menu choice.
@@ -1097,6 +1168,10 @@ impl Game {
                 self.start_travel(s, &zone, Arrival::Ally(who));
             }
             MenuOpt::Info => {}
+            MenuOpt::SoundStart => self.sounding_start_run(s),
+            MenuOpt::SoundDescend => self.sounding_descend(s),
+            MenuOpt::SoundVote(i) => self.sounding_vote(s, i),
+            MenuOpt::SoundLeave => self.sounding_leave(s),
         }
     }
 
@@ -1373,6 +1448,7 @@ impl Game {
 
     /// Starts the fade to another zone.
     pub(super) fn start_travel(&mut self, s: &mut Session, zone: &str, arrival: Arrival) {
+        self.sounding_ensure(s, zone);
         if s.zone.fade.is_some() || s.zone.world.zone(zone).is_none() {
             return;
         }
@@ -1558,6 +1634,27 @@ impl Game {
         };
         s.zone.used = used;
         s.zone.prompt = prompt;
+        // Galewell air currents (and a boss's inhale) move the player next tick.
+        let clock = Time::singleton().get_unix_time_from_system();
+        let mut air = s
+            .zone
+            .props
+            .as_ref()
+            .map(|p| p.air_at(feet, clock))
+            .unwrap_or_default();
+        air.add(self.enc_boss_air(s, feet));
+        // Galeglass Lens and the like: the wind moves you less.
+        air.push *= (100 - s.kit.relics.wind_ward_pct.clamp(0, 80)) as f32 / 100.0;
+        // Logged once per zone visit and kind (smoke tests watch for it).
+        if air.push != 0.0 && s.zone.wind_logged & 1 == 0 {
+            s.zone.wind_logged |= 1;
+            godot_print!("[wind] gust push {:.0} in {}", air.push, s.zone.zone_id);
+        }
+        if air.lift > 0.0 && s.zone.wind_logged & 2 == 0 {
+            s.zone.wind_logged |= 2;
+            godot_print!("[wind] updraft lift in {}", s.zone.zone_id);
+        }
+        s.player.bind_mut().set_air(air);
         for ev in events {
             self.on_prop_event(s, ev);
         }
@@ -1644,6 +1741,9 @@ impl Game {
             }
             PropEvent::HazardSound { event, pos } => {
                 crate::nodes::audio::play_at(event, pos);
+            }
+            PropEvent::SoundingUsed { pos } => {
+                self.sounding_open(s, pos);
             }
             PropEvent::Scald { damage, pos } => {
                 // Scalded: knocked up and away from the column's centre.
@@ -2010,6 +2110,11 @@ impl Game {
 }
 
 /// "Travel to <ally> (<zone name>)" entries: party members currently in other zones.
+/// Party members in other zones (label, zone, who), for the Sounding's well menu.
+pub(super) fn ally_targets_pub(s: &Session) -> Vec<(String, String, PlayerId)> {
+    ally_targets(s)
+}
+
 fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
@@ -2018,15 +2123,17 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
             continue;
         }
         let z = &m.zone;
+        let name = s
+            .zone
+            .world
+            .zone(z)
+            .map(|d| d.name.clone())
+            .or_else(|| crate::logic::sounding::RoomId::parse(z).map(|r| r.name()));
         if *z != s.zone.zone_id
-            && let Some(def) = s.zone.world.zone(z)
+            && let Some(name) = name
             && seen.insert((m.name.clone(), z.clone()))
         {
-            out.push((
-                format!("Travel to {} ({})", m.name, def.name),
-                z.clone(),
-                *id,
-            ));
+            out.push((format!("Travel to {} ({name})", m.name), z.clone(), *id));
         }
     }
     out

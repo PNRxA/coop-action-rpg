@@ -8,7 +8,8 @@
 use std::collections::HashSet;
 
 use godot::classes::{
-    AnimatableBody2D, CollisionShape2D, Node, Node2D, PhysicsBody2D, RectangleShape2D, StaticBody2D,
+    AnimatableBody2D, CollisionShape2D, Node, Node2D, PhysicsBody2D, RectangleShape2D, Sprite2D,
+    StaticBody2D,
 };
 use godot::prelude::*;
 
@@ -90,6 +91,10 @@ pub enum PropEvent {
         damage: i32,
         pos: V2,
     },
+    /// Interact pressed at the Sounding well (the endgame).
+    SoundingUsed {
+        pos: V2,
+    },
 }
 
 /// Per-tick inputs from the game.
@@ -158,6 +163,20 @@ enum Kind {
     },
     Conveyor,
     Decor(String),
+    /// Galewell gust lane (`logic/wind.rs`): streaks over the lane show its stage.
+    Gust {
+        current: crate::logic::wind::Current,
+        streaks: Vec<(Gd<Sprite2D>, V2)>,
+        stage: crate::logic::wind::Stage,
+    },
+    /// Galewell updraft: a rising column of motes over a carved grate.
+    Updraft {
+        current: crate::logic::wind::Current,
+        column: Option<SheetSprite>,
+        stage: crate::logic::wind::Stage,
+    },
+    /// The Sounding well (endgame entrance).
+    Sounding,
 }
 
 /// Light-giving prop kinds (see [`ZoneProps::lights`]).
@@ -237,6 +256,9 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
         ObjKind::Vent { .. } => ("steam_vent", "idle"),
         ObjKind::Crumble => ("crumble_ledge", "solid"),
         ObjKind::Conveyor { .. } => ("conveyor", "run"),
+        ObjKind::Gust { .. } => ("gust_vane", "idle"),
+        ObjKind::Updraft { .. } => ("updraft_grate", "idle"),
+        ObjKind::Sounding => ("sounding_well", "idle"),
         _ => return None,
     })
 }
@@ -439,6 +461,60 @@ impl ZoneProps {
                     stage: 0,
                 }
             }
+            ObjKind::Gust { .. } | ObjKind::Updraft { .. } => {
+                let current =
+                    crate::logic::wind::current_of(o).expect("a gust or updraft is a current");
+                let local = |v: V2| v - pos;
+                if let ObjKind::Gust { dir, w, h, .. } = &o.kind {
+                    // A few streaks scattered over the lane (additive, so they read in the dark).
+                    let mut streaks = Vec::new();
+                    let n = ((w * h) / 6.0).clamp(3.0, 18.0) as usize;
+                    let tex = super::sheet_sprite::texture("res://assets/props/gust_streak.png");
+                    for k in 0..n {
+                        let Some(t) = &tex else { break };
+                        let fx = ((k as f32 * 0.618_034) % 1.0) * current.area.size.x;
+                        let fy = ((k as f32 * 0.414_214 + 0.3) % 1.0) * current.area.size.y;
+                        let at = current.area.pos + V2::new(fx, fy);
+                        let mut sp = Sprite2D::new_alloc();
+                        sp.set_texture(t);
+                        sp.set_material(&super::lighting::additive_material());
+                        sp.set_flip_h(*dir < 0);
+                        sp.set_position(gv(local(at)));
+                        sp.set_z_index(2);
+                        sp.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.0));
+                        node.add_child(&sp);
+                        streaks.push((sp, local(at)));
+                    }
+                    if let Some(sp) = &mut sprite {
+                        sp.sprite.set_flip_h(*dir < 0);
+                    }
+                    Kind::Gust {
+                        current,
+                        streaks,
+                        stage: crate::logic::wind::Stage::Calm,
+                    }
+                } else {
+                    let h = current.area.size.y;
+                    let mut column = SheetSprite::new(PROPS_MANIFEST, "updraft_column", "rise");
+                    if let Some(c) = &mut column {
+                        // A 4-tile sheet stretched to the column's height, from the grate up.
+                        c.sprite.set_scale(Vector2::new(1.0, h / (4.0 * TILE)));
+                        c.sprite.set_material(&super::lighting::additive_material());
+                        c.sprite.set_position(Vector2::new(8.0, 0.0));
+                        c.sprite.set_z_index(1);
+                        node.add_child(&c.sprite);
+                    }
+                    if let Some(sp) = &mut sprite {
+                        sp.sprite.set_position(Vector2::new(8.0, 0.0));
+                    }
+                    Kind::Updraft {
+                        current,
+                        column,
+                        stage: crate::logic::wind::Stage::Calm,
+                    }
+                }
+            }
+            ObjKind::Sounding => Kind::Sounding,
             ObjKind::Crumble => {
                 let shape = rect_shape(
                     collision.unwrap_or([0.0, 0.0, 16.0, 6.0]),
@@ -632,6 +708,25 @@ impl ZoneProps {
         })
     }
 
+    /// The zone's air currents (gust lanes, updrafts) for the player's movement.
+    pub fn air_at(&self, feet: V2, clock: f64) -> crate::logic::wind::AirCurrent {
+        let mut a = crate::logic::wind::AirCurrent::default();
+        for p in &self.props {
+            if let Kind::Gust { current, .. } | Kind::Updraft { current, .. } = &p.kind {
+                a.add(current.air_at(feet, clock));
+            }
+        }
+        a
+    }
+
+    /// Feet position of the Sounding well, if the zone has one.
+    pub fn sounding(&self) -> Option<V2> {
+        self.props
+            .iter()
+            .find(|p| matches!(p.kind, Kind::Sounding))
+            .map(|p| p.pos)
+    }
+
     /// Ids of every lever in the zone.
     pub fn lever_ids(&self) -> impl Iterator<Item = &str> {
         self.props
@@ -667,7 +762,11 @@ impl ZoneProps {
     pub fn interact_candidates(&self, feet: V2, out: &mut Vec<Candidate>) {
         for (i, p) in self.props.iter().enumerate() {
             let h = match &p.kind {
-                Kind::Shrine | Kind::Waypoint | Kind::Merchant | Kind::Station(_) => 40.0,
+                Kind::Shrine
+                | Kind::Waypoint
+                | Kind::Merchant
+                | Kind::Station(_)
+                | Kind::Sounding => 40.0,
                 Kind::Chest if !p.done => 24.0,
                 Kind::Lever { .. } if !p.done => 24.0,
                 Kind::Sign(_) => 24.0,
@@ -896,6 +995,85 @@ impl ZoneProps {
                             damage: VENT_DAMAGE,
                             pos: p.pos,
                         });
+                    }
+                }
+                Kind::Gust {
+                    current,
+                    streaks,
+                    stage,
+                } => {
+                    use crate::logic::wind::{CurrentKind, Stage};
+                    let now = current.stage(ctx.clock);
+                    if now != *stage {
+                        *stage = now;
+                        if let Some(s) = &mut p.sprite {
+                            s.play(match now {
+                                Stage::Blowing => "blow",
+                                Stage::Warn => "warn",
+                                Stage::Calm => "idle",
+                            });
+                        }
+                        let near_player = (current.area.center() - feet).length() < 400.0;
+                        if near_player && now != Stage::Calm {
+                            ev.push(PropEvent::HazardSound {
+                                event: if now == Stage::Blowing {
+                                    "hazard_gust"
+                                } else {
+                                    "hazard_gust_warning"
+                                },
+                                pos: current.area.center(),
+                            });
+                        }
+                    }
+                    let dir = match current.kind {
+                        CurrentKind::Gust { dir, .. } => dir,
+                        _ => 1.0,
+                    };
+                    let (alpha, speed) = match now {
+                        Stage::Blowing => (0.85, 260.0),
+                        Stage::Warn => (0.35 + 0.25 * (ctx.clock * 18.0).sin().abs() as f32, 40.0),
+                        Stage::Calm => (0.0, 0.0),
+                    };
+                    let w = current.area.size.x;
+                    let x0 = current.area.pos.x - p.pos.x;
+                    for (k, (sp, home)) in streaks.iter_mut().enumerate() {
+                        let drift = ((ctx.clock * speed + k as f64 * 37.0)
+                            .rem_euclid(f64::from(w.max(16.0))))
+                            as f32;
+                        let x = x0 + (home.x - x0 + dir * drift).rem_euclid(w.max(16.0));
+                        sp.set_position(Vector2::new(x, home.y));
+                        sp.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, alpha));
+                    }
+                }
+                Kind::Updraft {
+                    current,
+                    column,
+                    stage,
+                } => {
+                    use crate::logic::wind::Stage;
+                    let now = current.stage(ctx.clock);
+                    if now != *stage {
+                        *stage = now;
+                        if let Some(s) = &mut p.sprite {
+                            s.play(if now == Stage::Calm { "idle" } else { "on" });
+                        }
+                    }
+                    if let Some(c) = column {
+                        c.advance(ctx.dt);
+                        let a = match now {
+                            Stage::Blowing => 0.75,
+                            Stage::Warn => 0.25 + 0.3 * (ctx.clock * 14.0).sin().abs() as f32,
+                            Stage::Calm => 0.05,
+                        };
+                        c.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+                    }
+                }
+                Kind::Sounding => {
+                    if alive && near(p.pos, 40.0) {
+                        my_prompt = Some("Up: the Sounding (descend)");
+                        if interact {
+                            ev.push(PropEvent::SoundingUsed { pos: p.pos });
+                        }
                     }
                 }
                 Kind::Crumble {

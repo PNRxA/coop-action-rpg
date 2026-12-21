@@ -547,7 +547,7 @@ impl ProfCatalog {
                 ids::SCROUNGING => GameKind::Pry,
                 s => return Err(format!("node {}: unknown skill {s}", n.id)),
             };
-            if n.game != expected || !(1..=6).contains(&n.tier) || n.xp <= 0.0 {
+            if n.game != expected || !(1..=7).contains(&n.tier) || n.xp <= 0.0 {
                 return Err(format!("node {}: game / tier / xp", n.id));
             }
             if (n.game == GameKind::Reel) != !n.catches.is_empty()
@@ -738,7 +738,7 @@ mod tests {
                 .iter()
                 .filter(|g| g.class.as_deref() == Some(class_key(cls)))
                 .count();
-            assert_eq!(n, 2, "{cls:?}");
+            assert_eq!(n, 3, "{cls:?}");
         }
         assert!(prof_item_def(1001).is_some() && prof_item_def(955).is_none());
     }

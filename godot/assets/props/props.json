@@ -744,8 +744,14 @@
         "fps": 4,
         "loop": true
       },
-      "spent": {
+      "galeglass": {
         "row": 6,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "spent": {
+        "row": 7,
         "frames": 1,
         "fps": 1,
         "loop": false
@@ -808,8 +814,14 @@
         "fps": 3,
         "loop": true
       },
-      "spent": {
+      "windthistle": {
         "row": 7,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "spent": {
+        "row": 8,
         "frames": 1,
         "fps": 1,
         "loop": false
@@ -854,8 +866,14 @@
         "fps": 4,
         "loop": true
       },
-      "spent": {
+      "sky": {
         "row": 4,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "spent": {
+        "row": 5,
         "frames": 1,
         "fps": 1,
         "loop": false
@@ -906,8 +924,14 @@
         "fps": 3,
         "loop": true
       },
-      "spent": {
+      "chime": {
         "row": 5,
+        "frames": 2,
+        "fps": 3,
+        "loop": true
+      },
+      "spent": {
+        "row": 6,
         "frames": 1,
         "fps": 1,
         "loop": false
@@ -1014,6 +1038,203 @@
       }
     },
     "note": "world-event beacon (Lantern Vigil / Elite Hunt ground); creatures converge on it"
+  },
+  "gust_vane": {
+    "sheet": "res://assets/props/gust_vane.png",
+    "cell": [
+      16,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "warn": {
+        "row": 1,
+        "frames": 4,
+        "fps": 14,
+        "loop": true
+      },
+      "blow": {
+        "row": 2,
+        "frames": 4,
+        "fps": 14,
+        "loop": true
+      }
+    },
+    "note": "Galewell gust lane marker at the lane's bottom-left cell: limp, flutters (warning), streams (blowing)"
+  },
+  "gust_streak": {
+    "sheet": "res://assets/props/gust_streak.png",
+    "cell": [
+      24,
+      6
+    ],
+    "columns": 1,
+    "anchor": [
+      12,
+      3
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "additive wind streak scattered over gust lanes"
+  },
+  "updraft_grate": {
+    "sheet": "res://assets/props/updraft_grate.png",
+    "cell": [
+      32,
+      16
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      15
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "on": {
+        "row": 1,
+        "frames": 4,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "note": "updraft base (2 tiles wide from the object's cell)"
+  },
+  "updraft_column": {
+    "sheet": "res://assets/props/updraft_column.png",
+    "cell": [
+      32,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "rise": {
+        "row": 0,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      }
+    },
+    "note": "rising wind column (4 tiles), stretched to the updraft's height; additive"
+  },
+  "sounding_well": {
+    "sheet": "res://assets/props/sounding_well.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      },
+      "active": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    },
+    "note": "the Sounding (endgame entrance): Up = start / join a run"
+  },
+  "windbanner": {
+    "sheet": "res://assets/props/windbanner.png",
+    "cell": [
+      32,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      6,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "chime_post": {
+    "sheet": "res://assets/props/chime_post.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    }
+  },
+  "rope_post": {
+    "sheet": "res://assets/props/rope_post.png",
+    "cell": [
+      16,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      8,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
   },
   "dressing_mirror": {
     "sheet": "res://assets/props/dressing_mirror.png",

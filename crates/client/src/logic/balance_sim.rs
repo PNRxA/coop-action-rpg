@@ -1,5 +1,5 @@
 //! Balance simulation (test only): plays out the expected income of farming the zone that fits
-//! each Combat level from 1 to 44 (through the Cinderworks) (real loot rolls, prices and zone files), time to kill by zone
+//! each Combat level from 1 to 50 (through the Galewell) (real loot rolls, prices and zone files), time to kill by zone
 //! with typical skill-tree investment (ordinary enemies, elites, the boss), the skill progression
 //! pace (Combat-level milestones, a weapon skill to 50) and the idle caps, and asserts all of it
 //! stays within the bounds in `balance.json`'s `sim` block. Run with
@@ -93,7 +93,7 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
 }
 
 /// Highest character level simulated (the act-3 zones go up to level 42).
-const SIM_MAX: u16 = 44;
+const SIM_MAX: u16 = 50;
 
 fn simulate() -> Vec<Row> {
     let b = balance();
@@ -432,11 +432,17 @@ mod model {
             return 1.0;
         };
         if def.is_boss() {
-            return 0.85;
+            // The Soughmother glides above the floor between moves (reach it with a jump and an
+            // up-slash, or ride an updraft).
+            return if key == "soughmother" { 0.7 } else { 0.85 };
         }
         match key {
             "anvilback" => 0.55,
             "slagworm" => 0.45,
+            // Linked wardens block both sides; skimmers hang high between rakes.
+            "cairnwarden" => 0.5,
+            "galeshrike" => 0.6,
+            "hushpiper" => 0.85,
             _ => 1.0,
         }
     }
@@ -495,6 +501,7 @@ mod model {
         let arenas = [
             ("colossus", "shardcrown_arena"),
             ("kilnwraith", "wraith_arena"),
+            ("soughmother", "sough_arena"),
         ];
         catalog()
             .kinds

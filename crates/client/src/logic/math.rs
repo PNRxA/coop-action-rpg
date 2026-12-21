@@ -107,6 +107,13 @@ impl Rect {
         )
     }
 
+    pub fn contains(&self, p: V2) -> bool {
+        p.x >= self.pos.x
+            && p.x < self.pos.x + self.size.x
+            && p.y >= self.pos.y
+            && p.y < self.pos.y + self.size.y
+    }
+
     pub fn intersects(&self, o: &Rect) -> bool {
         self.pos.x < o.pos.x + o.size.x
             && o.pos.x < self.pos.x + self.size.x

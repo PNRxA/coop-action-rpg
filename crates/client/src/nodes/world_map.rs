@@ -50,6 +50,7 @@ fn biome_color(b: Biome) -> Color {
         Biome::Ruins => Color::from_rgb(0.30, 0.42, 0.28),
         Biome::Crystal => Color::from_rgb(0.22, 0.32, 0.58),
         Biome::Foundry => Color::from_rgb(0.55, 0.30, 0.18),
+        Biome::Gale => Color::from_rgb(0.42, 0.58, 0.60),
     }
 }
 
@@ -112,6 +113,9 @@ pub fn build_in(
 
     let mut names = Vec::new();
     for z in world.zones.values() {
+        if crate::logic::sounding::is_room(&z.id) {
+            continue;
+        }
         if !discovered.contains(&z.id) && z.id != current {
             continue;
         }

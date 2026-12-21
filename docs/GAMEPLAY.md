@@ -6,8 +6,8 @@ them. Networking details are in [ARCHITECTURE.md](ARCHITECTURE.md), zones in
 
 ## World
 
-A world of nineteen tile-based zones across three biomes: mossy ruins, crystal caverns and the
-Cinderworks foundry. There is a hub town (Lanternrest) with a merchant and signposts, branching
+A world of twenty-six tile-based zones across four biomes: mossy ruins, crystal caverns, the
+Cinderworks foundry and the Galewell. There is a hub town (Lanternrest) with a merchant and signposts, branching
 paths, vertical shafts, secret walls and nooks, two boss arenas and a shortcut lift, plus
 checkpoint shrines, waypoints, chests, gates and levers, spikes, steam vents, crumbling ledges,
 conveyors, breakables and moving platforms.
@@ -17,6 +17,15 @@ conveyors, breakables and moving platforms.
   Bellows Shaft, the secret Ember Vault, the Crucible Hall, the Great Kiln (boss) and the Cinder
   Lift, a rest stop whose old lift is a shortcut back up to Lanternrest (its gate works from
   below only).
+- **The Galewell** (act 4, down the Cinder Lift's old shaft): a pale, wind-scoured chasm of
+  carved spires, rope bridges and prayer cloth under a cold sky-glow, seven zones: the Sighing
+  Stair, the Windbreak Gallery (waypoint, shrine, camp-fire, Corra, the Sounding well), the Chime
+  Spires (a vertical climb), the secret Hushed Reliquary, the Banner Bridges (spans over the
+  chasm), the Breathing Hall (two room gates) and the Soughing Throat (boss). Its own movement:
+  **gust lanes** (a pennant flutters for 0.9 s, then the wind shoves whoever is in the lane
+  sideways for a moment; on the wall clock, like the vents; a dash cuts straight through) and
+  **updrafts** (columns that lift you while you're in them; hold Down to sink out; some breathe on
+  and off). Falling off a bridge is not death: the chasm floor has ledges and updrafts back up.
 - **Hazards**: steam vents (hiss, then a scalding column; on the wall clock, so every player
   sees the same cycle), crumbling ledges (give way under whoever stands on them, for everyone
   in the zone; re-form a few seconds later) and conveyor belts.
@@ -95,7 +104,9 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   charged heavies, crits and pogos) and is spent on abilities and **Hearthmend**: kneel for
   1.1 s and draw warmth from it (heals a third of your Max HP; it roots you, and taking damage
   or being staggered breaks it).
-- **Abilities** (`godot/data/abilities.json`, 11): Cinder Bolt (burning bolt), Rootquake
+- **Abilities** (`godot/data/abilities.json`, 14; the Galewell's Lorestones: Gale Lance (a far
+  piercing wind spear that staggers), Sough Vortex (a lingering whirl that cuts and chills),
+  Updraft Whirl (a long spinning cut you hang in)): Cinder Bolt (burning bolt), Rootquake
   (staggering ground burst; plunges first in the air), Wisp Step (blink with i-frames), Gyre Cut
   (spinning cut, hangs in the air), Barkward (a shell that blunts the next hit), Lantern Pulse
   (heals you and nearby allies), Moonhook (returning blade), Glare Lure (a decoy lantern enemies
@@ -111,7 +122,11 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
   Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
   (scythe).
-- **Relics** (`godot/data/relics.json`, 25): passive equippables in relic slots that grow with
+- **Relics** (`godot/data/relics.json`, 31; the Galewell's six: Stormcrest Quill (a second air
+  dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
+  Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
+  (haste after kills, harder crits), Lantern-Line Knot (a co-op aura of Defence and regen, fast
+  revives)): passive equippables in relic slots that grow with
   Total level (1 at the start, 5 at Total 240): more kindle per hit, a second air dash,
   full-health waves, thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster
   revives, on-hit burn / chill / poison, shells, a lethal-blow save and more. Copies stack per
@@ -141,8 +156,30 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   - Cinderpot (Cinderworks): a walking kiln that keeps its distance and lobs a spread of ember
     bombs.
   - Sparkmites (Cinderworks): tiny swarms that circle you and dart in one by one.
+  - Galeshrike (Galewell): glides high, out of easy reach; the moment you're airborne it
+    swings out and rakes flat across your height (a red line marks it). Grounded players draw
+    only an occasional lazy rake; it labours back up afterwards (the window to hit it).
+  - Reelhook (Galewell): throws a barbed hook (a line telegraphs it; slash the hook down) that
+    reels you in, then snaps at whoever it dragged close. Dash out of the pull or hit it first.
+  - Cairnwarden (Galewell): a stone ward-bearer that comes in pairs. Its ward turns side hits
+    from the front; while its partner stands close their wards link (a pale ring) and turn side
+    hits from behind too. Part them, go over their heads, or punish the opening after a shove
+    (a wall of wind that rolls along the floor and pushes hard).
+  - Hushpiper (Galewell): keeps its distance and plays to call hushmotes out of the dark
+    (dormant minions placed beside it; one more per two extra players); cornered, it hushes (a
+    burst around it). Silence the piper first.
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
+- **The Soughmother** (the Soughing Throat, the Galewell): a vast wind-ray that glides above
+  the floor, just in reach of a jump and an up-slash (the throat's two updrafts carry you up to
+  her). Swoop (a dipping sweep marked by a line), Lances (a wind-lance marked on every player,
+  more per phase), Inhale (she sinks low and pulls every player toward her mouth, each client
+  pulling its own player from her replicated state; her gills open and she takes extra damage
+  while she inhales; it ends with a gust wave both ways), Squall (she lands and beats gust waves
+  along the floor: jump them; the longest opening), from phase 2 Summon (galeshrikes and
+  hushmotes sleeping in the arena), in phase 3 Shards (the roof gives: debris on marked spots
+  around everyone). Same boss framework as the others (intro, sealed gate, stagger, co-op
+  scaling, late join, hand-over, first-kill reward, rematch); her own theme.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
   drop better loot. Enemy level = the zone's level (HP, damage, XP, loot).
@@ -157,6 +194,19 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   ways), fans ember bolts, springs onto the walls to shoot down; phase 3 dashes back and forth.
   Same framework as the Colossus (boss bar, intro, sealed gate, co-op scaling, late join,
   authority hand-over, first-kill reward, rematch) and its own theme.
+
+## The Sounding (endgame)
+
+The Galewell's wardens measured the deep with a lantern line. From the well in the Windbreak
+Gallery, dive fathom by fathom through rooms remixed from the rest of the world (re-rolled foes,
+walled exits), every fifth fathom a quiet landing where the party votes a modifier onto the rest
+of the run. The week's seed (server clock) fixes the rooms for everyone; your deepest fathom of
+the week and of all time are kept, and depth unlocks the Sounding's looks and a title. Friends
+drop into a run with travel-to-ally. Rewards are skill XP, a few coins and cosmetics, not power.
+Details: [ENDGAME.md](ENDGAME.md).
+
+**Act 4 gear**: Galeborn arms and armour (Anvilwork 44-46, forge; galeglass bars, chime brass,
+windthistle and Galewell trophies), the scythe from a recipe note the Soughmother drops.
 
 ## Shared co-op combat
 

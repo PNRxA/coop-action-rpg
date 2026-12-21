@@ -696,6 +696,40 @@ fn old_saves_load_without_quests_and_are_placed_in_the_story() {
 }
 
 #[test]
+fn act_four_continues_old_saves_and_bootstraps_after_the_soughmother() {
+    let cat = quests();
+    // A save that finished Embers Home before act 4 existed: the chain continues on load.
+    let mut q = QuestSave::default();
+    let mut w = Mock::new();
+    w.bosses.insert("kilnwraith".into());
+    w.bosses.insert("colossus".into());
+    q.bootstrap(cat, true, &mut w);
+    q.mark_done(cat, AFTER_KILNWRAITH);
+    assert!(!q.is_active("the_draught_below"));
+    let json = serde_json::to_string(&q).unwrap();
+    let mut old: QuestSave = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        old.continue_chains(cat, &mut w),
+        vec!["the_draught_below".to_owned()]
+    );
+    assert!(old.is_active("the_draught_below"));
+    // Idempotent, and nothing restarts what is done.
+    assert!(old.continue_chains(cat, &mut w).is_empty());
+    // A fresh character is not pushed anywhere by it.
+    let mut fresh = QuestSave::default();
+    assert!(fresh.continue_chains(cat, &mut Mock::new()).is_empty());
+    // A returning character who already beat the Soughmother lands on the epilogue.
+    let mut w = Mock::new();
+    for b in ["colossus", "kilnwraith", "soughmother"] {
+        w.bosses.insert(b.into());
+    }
+    let mut q = QuestSave::default();
+    q.bootstrap(cat, true, &mut w);
+    assert!(q.is_active(AFTER_SOUGHMOTHER));
+    assert!(q.is_done("the_breathing_hall") && q.flag("corra_met"));
+}
+
+#[test]
 fn skipping_the_tutorial() {
     let cat = quests();
     let mut q = QuestSave::default();
@@ -826,8 +860,8 @@ fn content_size() {
     assert!(cat.npcs.len() >= 8, "at least 8 NPCs");
     let main = cat.main_chain();
     assert!(
-        (12..=15).contains(&main.len()),
-        "main chain 12-15 ({})",
+        (12..=22).contains(&main.len()),
+        "main chain 12-22 ({})",
         main.len()
     );
     let side = cat.quests.values().filter(|q| !q.is_main()).count();

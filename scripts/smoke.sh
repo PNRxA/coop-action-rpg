@@ -101,6 +101,15 @@ coop-eight|240||eight real clients fighting in one zone: everyone sees everyone,
 coop-input|150||real keyboard, mouse and gamepad events on the co-op screens: Party window (P, R3+Y, click), trade by mouse, ping wheel, Up on a player
 trade-crash|240||a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
+gale-walk|240||route bot across the Banner Bridges into the Breathing Hall (wind moves it) and down the Cinder Lift's shaft into the Sighing Stair
+kind-galeshrike|120||solo bot fights galeshrikes (anti-air rakes)
+kind-reelhook|120||solo bot fights reelhooks (hook pulls, bites)
+kind-cairnwarden|120||solo bot fights cairnwardens (linked pairs)
+kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
+boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
+boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
+sounding|300||the Sounding solo: a dive from the well through five fathoms and a landing vote
+sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 "
@@ -716,7 +725,7 @@ kind_stage() {
   no_errors "$D/kind-$k.log" || fail "errors fighting $k"
   echo "   $k: $(grep -c "\[combat\] kill e=" "$D/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$D/kind-$k.log")x"
 }
-for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite; do
+for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper; do
   eval "stage_kind-$k() { kind_stage $k; }"
 done
 
@@ -782,6 +791,65 @@ boss_coop() { # zone hit-mul boss-id label
 # (Combo finishers made the party hit harder: --hit-mul keeps the fight longer than Alpha stays.)
 stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
 stage_boss2-coop() { boss_coop wraith_arena 78 kilnwraith boss2; }
+stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
+
+stage_boss3() {
+  gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=90 --invulnerable --profile=boss3-solo >"$D/boss3-solo.log" 2>&1
+  for want in "\[boss\] intro 1 e=[0-9]* (The Soughmother)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
+      "\[boss\] summoned [1-9]" "\[boss\] victory over soughmother e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss3)"; do
+    grep -q -- "$want" "$D/boss3-solo.log" || fail "solo Soughmother: missing '$want'"
+  done
+  no_errors "$D/boss3-solo.log" || fail "errors in the solo Soughmother fight"
+}
+
+stage_gale-walk() {
+  local L="$D/gale-walk.log"
+  # Across the Banner Bridges (gust lanes, rotten planks, updrafts out of the chasm) into the
+  # Breathing Hall; then down the Cinder Lift's shaft into the Sighing Stair.
+  gd --quit-after 12000 -- --solo --bot --route=2 --invulnerable --zone=banner_bridges --profile=smoke-gale >"$L" 2>&1
+  gd --quit-after 3000 -- --solo --bot --route=3 --invulnerable --zone=cinder_lift --profile=smoke-gale2 >"$L.2" 2>&1
+  grep -q "entered breathing_hall from banner_bridges" "$L" || fail "Galewell walk: never crossed the Banner Bridges"
+  grep -qE "\[wind\] (gust push|updraft lift)" "$L" "$L.2" || fail "Galewell walk: no wind moved the player"
+  grep -q "entered gale_stair from cinder_lift" "$L.2" || fail "Galewell walk: the Cinder Lift's shaft does not lead down"
+  no_errors "$L" && no_errors "$L.2" || fail "errors walking the Galewell"
+  echo "   $(grep -ohE "\[wind\] [a-z]+ [a-z]+" "$L" "$L.2" | sort -u | paste -sd, -)"
+}
+
+stage_sounding() {
+  local L="$D/sounding.log"
+  gd --quit-after 40000 -- --solo --bot --fight --zone=windbreak_gallery --sounding-bot=6 --hit-mul=40 --invulnerable --profile=smoke-sd >"$L" 2>&1
+  for want in "\[sounding\] new dive sounding-" "\[sounding\] fathom 1 cleared (reward true)" "\[sounding\] fathom 4 cleared" \
+      "\[sounding\] fathom 5 (landing true)" "\[sounding\] bot voted 0" "\[sounding\] descending to sounding-[0-9a-f]*-[0-9a-f]*-6-[1-9a-f]" \
+      "\[sounding\] bot reached fathom 6"; do
+    grep -q -- "$want" "$L" || { grep "\[sounding\]" "$L" | tail -5; fail "Sounding: missing '$want'"; }
+  done
+  no_errors "$L" || fail "errors in the Sounding"
+  echo "   $(grep -c "\[sounding\] fathom [0-9]* cleared" "$L") fathoms cleared"
+}
+
+stage_sounding-coop() {
+  start_server
+  # Alpha starts the dive and goes down; Bravo follows at once and Charlie later, both from the
+  # well through travel-to-ally (the party window's channel): each must land in Alpha's room.
+  gd --quit-after 30000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Alpha --bot --fight --sounding-bot=6 --hit-mul=40 --invulnerable --profile=sd-a >"$D/sda.log" 2>&1 &
+  local A=$!
+  wait_log "$D/sda.log" "\[sounding\] new dive" || fail "Alpha never started a dive"
+  gd --quit-after 26000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Bravo --bot --route= --travel-to-player=3 --invulnerable --profile=sd-b >"$D/sdb.log" 2>&1 &
+  local B=$!
+  wait_log "$D/sda.log" "\[sounding\] fathom 3 cleared" 900 || fail "Alpha did not reach fathom 3"
+  gd --quit-after 12000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Charlie --bot --route= --travel-to-player=2 --invulnerable --profile=sd-c >"$D/sdc.log" 2>&1 &
+  local C=$!
+  wait "$A" "$B" "$C"
+  grep -q "\[sounding\] fathom 6 (landing false)" "$D/sda.log" || { grep "\[sounding\]" "$D/sda.log" | tail -5; fail "Alpha did not reach fathom 6"; }
+  grep -qE "\[sounding\] descending to sounding-[0-9a-f]+-[0-9a-f]+-6-[1-9a-f]" "$D/sda.log" || fail "the landing vote added no modifier"
+  grep -qE "entered sounding-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+ from windbreak_gallery" "$D/sdb.log" || fail "Bravo did not drop in"
+  grep -qE "entered sounding-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+ from windbreak_gallery" "$D/sdc.log" || fail "Charlie (late) did not drop in"
+  grep -qE "\[sounding\] built sounding-" "$D/sdc.log" || fail "Charlie did not build the room"
+  grep -qE "zone welcome: zone=sounding-" "$D/sdc.log" || fail "Charlie got no welcome in the room"
+  # (Entity ids restart in every room, so kill numbers are only checked for the ones who stay.)
+  for l in sdb sdc; do kills_consistent "$D/$l.log" || fail "kill numbering in $l"; done
+  for l in sda sdb sdc; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
 
 stage_kit-coop() {
   start_server

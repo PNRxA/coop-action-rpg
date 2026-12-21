@@ -39,6 +39,14 @@ pub enum Archetype {
     Lobber,
     /// Tiny swarming flyer: circles its target with its siblings and darts in one by one.
     Swarm,
+    /// Wind-riding flyer that rakes across the altitude of airborne players.
+    Skimmer,
+    /// Throws a hook that reels a player in, then bites.
+    Grappler,
+    /// Paired shield-bearer: linked with a partner it blocks sideways hits from both sides.
+    Warden,
+    /// Keeps away and wakes dormant minions placed near it.
+    Summoner,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -122,6 +130,25 @@ pub struct BossParams {
     pub perch_height: f32,
     /// Distance the wraith likes to keep from its target between attacks.
     pub keep_away: f32,
+    // Gale style (the Soughmother).
+    /// Gliding height of its feet over the arena floor between moves.
+    pub hover: f32,
+    pub swoop_windup: f32,
+    pub swoop_speed: f32,
+    pub lance_windup: f32,
+    /// Lances per player by phase.
+    pub lance_count: Vec<u8>,
+    pub lance_delay: f32,
+    pub lance_spread: f32,
+    pub inhale_windup: f32,
+    pub inhale_time: f32,
+    /// Inhale pull on players (px/s added to their target speed, near the mouth).
+    pub inhale_pull: f32,
+    pub inhale_range: f32,
+    pub squall_windup: f32,
+    /// Gust waves per squall by phase.
+    pub squall_waves: Vec<u8>,
+    pub squall_gap: f32,
 }
 
 impl Default for BossParams {
@@ -184,6 +211,20 @@ impl Default for BossParams {
             perch_gap: 0.5,
             perch_height: 96.0,
             keep_away: 90.0,
+            hover: 60.0,
+            swoop_windup: 0.8,
+            swoop_speed: 300.0,
+            lance_windup: 0.6,
+            lance_count: vec![1, 2, 3],
+            lance_delay: 1.0,
+            lance_spread: 44.0,
+            inhale_windup: 0.9,
+            inhale_time: 2.2,
+            inhale_pull: 110.0,
+            inhale_range: 360.0,
+            squall_windup: 0.7,
+            squall_waves: vec![1, 2, 3],
+            squall_gap: 0.55,
         }
     }
 }
@@ -258,6 +299,22 @@ pub struct AiParams {
     pub orbit_speed: f32,
     pub dart_speed: f32,
     pub dart_time: f32,
+    // Skimmer.
+    pub rake_speed: f32,
+    pub rake_time: f32,
+    // Grappler.
+    pub hook_speed: f32,
+    /// Seconds it braces while the hook is out.
+    pub reel_time: f32,
+    pub bite_range: f32,
+    pub bite_windup: f32,
+    // Warden.
+    /// A partner within this horizontal distance links their wards.
+    pub link_range: f32,
+    pub shove_speed: f32,
+    // Summoner.
+    /// Minions woken per conjure (solo).
+    pub summons: u8,
     pub boss: BossParams,
 }
 
@@ -313,6 +370,15 @@ impl Default for AiParams {
             orbit_speed: 2.2,
             dart_speed: 250.0,
             dart_time: 0.4,
+            rake_speed: 280.0,
+            rake_time: 0.75,
+            hook_speed: 260.0,
+            reel_time: 0.6,
+            bite_range: 30.0,
+            bite_windup: 0.38,
+            link_range: 110.0,
+            shove_speed: 150.0,
+            summons: 2,
             boss: BossParams::default(),
         }
     }
@@ -416,6 +482,12 @@ pub struct ProjectileDef {
     /// Sound when it bursts on the level geometry.
     #[serde(default)]
     pub impact_sound: Option<String>,
+    /// Reels a player it hits toward where it was thrown from (grappler hooks).
+    #[serde(default)]
+    pub pull: bool,
+    /// Knockback multiplier on players (gust walls push hard).
+    #[serde(default = "one")]
+    pub knock: f32,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]

@@ -1758,6 +1758,174 @@
           2,
           27
         ]
+      },
+      {
+        "id": "mat_galefeather",
+        "name": "Galefeather",
+        "atlas": [
+          3,
+          27
+        ]
+      },
+      {
+        "id": "mat_reel_line",
+        "name": "Reel Line",
+        "atlas": [
+          4,
+          27
+        ]
+      },
+      {
+        "id": "mat_ward_shard",
+        "name": "Ward Shard",
+        "atlas": [
+          5,
+          27
+        ]
+      },
+      {
+        "id": "mat_hush_reed",
+        "name": "Hush Reed",
+        "atlas": [
+          6,
+          27
+        ]
+      },
+      {
+        "id": "mat_sough_pearl",
+        "name": "Sough Pearl",
+        "atlas": [
+          7,
+          27
+        ]
+      },
+      {
+        "id": "mat_galeglass",
+        "name": "Galeglass",
+        "atlas": [
+          0,
+          28
+        ]
+      },
+      {
+        "id": "herb_windthistle",
+        "name": "Windthistle",
+        "atlas": [
+          1,
+          28
+        ]
+      },
+      {
+        "id": "fish_skyskate",
+        "name": "Skyskate",
+        "atlas": [
+          2,
+          28
+        ]
+      },
+      {
+        "id": "mat_chime_brass",
+        "name": "Chime Brass",
+        "atlas": [
+          3,
+          28
+        ]
+      },
+      {
+        "id": "bar_galeglass",
+        "name": "Galeglass Bar",
+        "atlas": [
+          4,
+          28
+        ]
+      },
+      {
+        "id": "meal_skyskate",
+        "name": "Skyskate Fillet",
+        "atlas": [
+          5,
+          28
+        ]
+      },
+      {
+        "id": "bomb_gust",
+        "name": "Gust Flask",
+        "atlas": [
+          6,
+          28
+        ]
+      },
+      {
+        "id": "relic_stormcrest_quill",
+        "name": "Stormcrest Quill",
+        "atlas": [
+          7,
+          28
+        ]
+      },
+      {
+        "id": "relic_soughing_gill",
+        "name": "Soughing Gill",
+        "atlas": [
+          0,
+          29
+        ]
+      },
+      {
+        "id": "relic_galeglass_lens",
+        "name": "Galeglass Lens",
+        "atlas": [
+          1,
+          29
+        ]
+      },
+      {
+        "id": "relic_cairn_heart",
+        "name": "Cairn Heart",
+        "atlas": [
+          2,
+          29
+        ]
+      },
+      {
+        "id": "relic_shrike_talon",
+        "name": "Shrike Talon",
+        "atlas": [
+          3,
+          29
+        ]
+      },
+      {
+        "id": "relic_lantern_line_knot",
+        "name": "Lantern-Line Knot",
+        "atlas": [
+          4,
+          29
+        ]
+      },
+      {
+        "id": "ability_gale_lance",
+        "name": "Gale Lance",
+        "atlas": [
+          5,
+          29
+        ]
+      },
+      {
+        "id": "ability_sough_vortex",
+        "name": "Sough Vortex",
+        "atlas": [
+          6,
+          29
+        ]
+      },
+      {
+        "id": "ability_updraft_whirl",
+        "name": "Updraft Whirl",
+        "atlas": [
+          7,
+          29
+        ]
       }
     ]
   },

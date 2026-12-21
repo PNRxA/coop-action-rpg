@@ -16,11 +16,16 @@ mod boss;
 mod burrower;
 mod dropper;
 mod flyer;
+mod grappler;
 mod ground;
 mod guard;
 mod lobber;
+mod skimmer;
+pub mod sough;
+pub mod summoner;
 mod swarm;
 mod turret;
+mod warden;
 mod wraith;
 
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -37,6 +42,38 @@ use super::math::{V2, approach};
 /// Test hook (`--respawn=<secs>`): respawn delay of regular (non-boss) enemies, as f32 bits
 /// (0 = use the roster's value).
 static RESPAWN_OVERRIDE: AtomicU32 = AtomicU32::new(0);
+
+/// The Sounding's room rules (`logic/sounding.rs`): HP, damage and speed multipliers and the
+/// respawn delay (f32 bits; 0 = not in a Sounding room). Every client sets them from the zone
+/// id when it enters a zone, so they agree without messages.
+static ROOM_HP: AtomicU32 = AtomicU32::new(0);
+static ROOM_DMG: AtomicU32 = AtomicU32::new(0);
+static ROOM_SPEED: AtomicU32 = AtomicU32::new(0);
+static ROOM_RESPAWN: AtomicU32 = AtomicU32::new(0);
+
+/// Sets (or clears, with `None`) the current zone's Sounding rules.
+pub fn set_room_rules(s: Option<&super::sounding::Scaling>) {
+    let (hp, dmg, speed, respawn) = match s {
+        Some(s) => (
+            s.hp_mul,
+            s.dmg_mul,
+            s.speed_mul,
+            s.respawn.unwrap_or(f32::INFINITY),
+        ),
+        None => (0.0, 0.0, 0.0, 0.0),
+    };
+    ROOM_HP.store(hp.to_bits(), Ordering::Relaxed);
+    ROOM_DMG.store(dmg.to_bits(), Ordering::Relaxed);
+    ROOM_SPEED.store(speed.to_bits(), Ordering::Relaxed);
+    ROOM_RESPAWN.store(respawn.to_bits(), Ordering::Relaxed);
+}
+
+fn room_mul(a: &AtomicU32) -> f32 {
+    match f32::from_bits(a.load(Ordering::Relaxed)) {
+        v if v > 0.0 => v,
+        _ => 1.0,
+    }
+}
 
 /// Overrides the respawn delay of every regular enemy (smoke tests that need repeated kills).
 pub fn set_respawn_override(secs: Option<f32>) {
@@ -125,6 +162,26 @@ pub enum AttackId {
     Fan = 17,
     /// Wraith boss: cling to a wall high up and shoot down.
     Perch = 18,
+    /// Skimmer: a flat rake across a locked altitude (airborne players).
+    Rake = 19,
+    /// Grappler: a hook thrown at a player (reels them in).
+    Hook = 20,
+    /// Grappler: a quick snap at close range.
+    Bite = 21,
+    /// Summoner: calls dormant minions.
+    Conjure = 22,
+    /// Summoner: a burst around it when cornered.
+    Hush = 23,
+    /// Warden: a wall of wind rolling along the floor.
+    Shove = 24,
+    /// Gale boss: a dipping sweep across the arena.
+    Swoop = 25,
+    /// Gale boss: a wind-lance marked on every player.
+    Lances = 26,
+    /// Gale boss: pulls every player toward its mouth (gills open), then exhales.
+    Inhale = 27,
+    /// Gale boss: lands and sends gust waves along the floor.
+    Squall = 28,
 }
 
 impl AttackId {
@@ -148,6 +205,16 @@ impl AttackId {
             16 => AttackId::Leap,
             17 => AttackId::Fan,
             18 => AttackId::Perch,
+            19 => AttackId::Rake,
+            20 => AttackId::Hook,
+            21 => AttackId::Bite,
+            22 => AttackId::Conjure,
+            23 => AttackId::Hush,
+            24 => AttackId::Shove,
+            25 => AttackId::Swoop,
+            26 => AttackId::Lances,
+            27 => AttackId::Inhale,
+            28 => AttackId::Squall,
             _ => AttackId::None,
         }
     }
@@ -162,6 +229,10 @@ impl AttackId {
             "leap" => AttackId::Leap,
             "fan" => AttackId::Fan,
             "perch" => AttackId::Perch,
+            "swoop" => AttackId::Swoop,
+            "lances" => AttackId::Lances,
+            "inhale" => AttackId::Inhale,
+            "squall" => AttackId::Squall,
             _ => AttackId::None,
         }
     }
@@ -188,6 +259,16 @@ impl AttackId {
             AttackId::Leap => "leap",
             AttackId::Fan => "fan",
             AttackId::Perch => "perch",
+            AttackId::Rake => "rake",
+            AttackId::Hook => "hook",
+            AttackId::Bite => "bite",
+            AttackId::Conjure => "conjure",
+            AttackId::Hush => "hush",
+            AttackId::Shove => "shove",
+            AttackId::Swoop => "swoop",
+            AttackId::Lances => "lances",
+            AttackId::Inhale => "inhale",
+            AttackId::Squall => "squall",
         }
     }
 }
@@ -241,6 +322,11 @@ pub struct Sense<'a> {
     pub targets: &'a [V2],
     /// Players in the zone (attack pattern scaling).
     pub players: u32,
+    /// Per target (same order as `targets`): in the air (jumping, falling, riding a current).
+    /// Empty = unknown (all grounded).
+    pub airborne: &'a [bool],
+    /// Wardens: the feet of the nearest other living warden in the zone, if any.
+    pub partner: Option<V2>,
 }
 
 impl<'a> Sense<'a> {
@@ -255,6 +341,8 @@ impl<'a> Sense<'a> {
             ledge: false,
             targets,
             players: 1,
+            airborne: &[],
+            partner: None,
         }
     }
 }
@@ -450,6 +538,11 @@ impl EnemyBrain {
     /// Unscaled max HP: kind x level x elite.
     pub fn base_max_hp(&self) -> i32 {
         let hp = catalog().level_scaling.hp(self.def.hp, self.level);
+        let hp = if self.def.is_boss() {
+            hp
+        } else {
+            ((hp as f32) * room_mul(&ROOM_HP)).round() as i32
+        };
         if self.elite.is_elite() {
             ((hp as f32) * Self::catalog_elite().hp_mul).round() as i32
         } else {
@@ -460,6 +553,11 @@ impl EnemyBrain {
     /// Damage scaled by level and elite (not by player count; the victim does that).
     pub fn scale_damage(&self, base: i32) -> i32 {
         let d = catalog().level_scaling.damage(base, self.level);
+        let d = if d > 0 {
+            ((d as f32) * room_mul(&ROOM_DMG)).round().max(1.0) as i32
+        } else {
+            d
+        };
         if self.elite.is_elite() && d > 0 {
             ((d as f32) * Self::catalog_elite().damage_mul).round() as i32
         } else {
@@ -503,10 +601,11 @@ impl EnemyBrain {
 
     /// Movement/recovery multiplier (fast elites).
     pub fn speed_mul(&self) -> f32 {
+        let room = room_mul(&ROOM_SPEED);
         if self.elite == Elite::Fast {
-            Self::catalog_elite().fast_mul
+            Self::catalog_elite().fast_mul * room
         } else {
-            1.0
+            room
         }
     }
 
@@ -576,7 +675,7 @@ impl EnemyBrain {
 
     /// Takes extra damage right now (stunned brute, staggered boss).
     pub fn vulnerable(&self) -> bool {
-        self.mode == Mode::Stunned
+        self.mode == Mode::Stunned || (self.def.ai.boss.style == "sough" && sough::inhaling(self))
     }
 
     /// Body contact damage and knockback multiplier right now (unscaled for players), if the
@@ -613,14 +712,23 @@ impl EnemyBrain {
                 if self.phase == 0 || matches!(self.mode, Mode::Intro) {
                     (0, 1.0)
                 } else if self.mode == Mode::Attack
-                    && matches!(self.n, AttackId::Dash | AttackId::Leap)
+                    && matches!(
+                        self.n,
+                        AttackId::Dash | AttackId::Leap | AttackId::Swoop | AttackId::Inhale
+                    )
                 {
                     (d.attack, d.knockback)
                 } else {
                     (d.contact, 1.0)
                 }
             }
-            Archetype::Guard | Archetype::Swarm | Archetype::Lobber => {
+            Archetype::Guard
+            | Archetype::Swarm
+            | Archetype::Lobber
+            | Archetype::Skimmer
+            | Archetype::Grappler
+            | Archetype::Warden
+            | Archetype::Summoner => {
                 if self.mode == Mode::Attack {
                     (d.attack, d.knockback)
                 } else {
@@ -655,11 +763,22 @@ impl EnemyBrain {
     /// from the side it faces, while its guard is up (not recovering from a bash or stunned).
     /// Up/down slashes (mostly vertical knockback) always get through.
     pub fn blocks(&self, knock: V2) -> bool {
-        self.def.archetype == Archetype::Guard
-            && self.alive()
+        let guard_up = self.alive()
             && !matches!(self.mode, Mode::Recover | Mode::Stunned)
-            && knock.x.abs() > knock.y.abs()
-            && knock.x * f32::from(self.facing) < 0.0
+            && knock.x.abs() > knock.y.abs();
+        match self.def.archetype {
+            Archetype::Guard => guard_up && knock.x * f32::from(self.facing) < 0.0,
+            // Wardens: the front always; both sides while linked with a partner (`r`).
+            Archetype::Warden => {
+                guard_up && (self.r == 1 || knock.x * f32::from(self.facing) < 0.0)
+            }
+            _ => false,
+        }
+    }
+
+    /// Wardens: linked with a partner right now (sideways hits from behind are turned too).
+    pub fn linked(&self) -> bool {
+        self.def.archetype == Archetype::Warden && self.alive() && self.r == 1
     }
 
     /// Applies a hit (authority). `knock` is the knockback the attacker gave it (its direction
@@ -698,7 +817,7 @@ impl EnemyBrain {
             Archetype::Boss => boss::on_hit(self),
             // The burrower stays put while exposed (that's the point); a guard shrugs off
             // hits from behind without losing its bash.
-            Archetype::Burrower | Archetype::Guard if self.def.poise => {}
+            Archetype::Burrower | Archetype::Guard | Archetype::Warden if self.def.poise => {}
             Archetype::Dropper if self.hanging() => {
                 // Knocked off its perch.
                 self.mode = Mode::Fall;
@@ -717,7 +836,7 @@ impl EnemyBrain {
     /// A hit-stun cancels the current attack (rewarding aggression).
     fn interrupt(&mut self) {
         match self.def.archetype {
-            Archetype::Flyer | Archetype::Swarm => {
+            Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer => {
                 if matches!(self.mode, Mode::Windup | Mode::Attack) {
                     self.mode = Mode::Recover;
                     self.t = self.def.ai.recover_time;
@@ -772,7 +891,11 @@ impl EnemyBrain {
     /// Seconds a dead enemy of this kind stays dead (bosses: their rematch delay).
     pub fn respawn_secs(&self) -> f32 {
         let o = RESPAWN_OVERRIDE.load(Ordering::Relaxed);
-        if o != 0 && !self.def.is_boss() {
+        let room = ROOM_RESPAWN.load(Ordering::Relaxed);
+        if room != 0 && !self.def.is_boss() {
+            // Inside a Sounding run the fallen stay down (Pack Hunters: they rise again).
+            f32::from_bits(room)
+        } else if o != 0 && !self.def.is_boss() {
             f32::from_bits(o)
         } else {
             self.def.respawn
@@ -786,8 +909,9 @@ impl EnemyBrain {
 
     /// Zone memory: a dead enemy's remaining time, from a snapshot (minions keep sleeping).
     pub fn set_respawn_in(&mut self, secs: f32) {
-        if !self.alive() && !self.summon_only && secs.is_finite() {
-            self.respawn_t = secs.max(0.0);
+        // A negative countdown on the wire means "never" (dormant minions, Sounding rooms).
+        if !self.alive() && !self.summon_only && secs.is_finite() && secs >= 0.0 {
+            self.respawn_t = secs;
         }
     }
 
@@ -849,7 +973,10 @@ impl EnemyBrain {
         self.cd = (self.cd - dt).max(0.0);
         if self.stun_t > 0.0 {
             self.stun_t -= dt;
-            let flying = matches!(self.def.archetype, Archetype::Flyer | Archetype::Swarm);
+            let flying = matches!(
+                self.def.archetype,
+                Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer
+            );
             return Drive {
                 vx: approach(s.vel.x, 0.0, 600.0 * dt),
                 vy: flying.then(|| approach(s.vel.y, 0.0, 600.0 * dt)),
@@ -864,11 +991,16 @@ impl EnemyBrain {
             Archetype::Turret => turret::tick(self, s),
             Archetype::Dropper => dropper::tick(self, s),
             Archetype::Boss if self.def.ai.boss.style == "wraith" => wraith::tick(self, s),
+            Archetype::Boss if self.def.ai.boss.style == "sough" => sough::tick(self, s),
             Archetype::Boss => boss::tick(self, s),
             Archetype::Guard => guard::tick(self, s),
             Archetype::Burrower => burrower::tick(self, s),
             Archetype::Lobber => lobber::tick(self, s),
             Archetype::Swarm => swarm::tick(self, s),
+            Archetype::Skimmer => skimmer::tick(self, s),
+            Archetype::Grappler => grappler::tick(self, s),
+            Archetype::Warden => warden::tick(self, s),
+            Archetype::Summoner => summoner::tick(self, s),
         }
     }
 
@@ -974,6 +1106,7 @@ impl EnemyBrain {
             Archetype::Boss if self.def.ai.boss.style == "wraith" => {
                 wraith::sprite_anim(self, moving)
             }
+            Archetype::Boss if self.def.ai.boss.style == "sough" => sough::sprite_anim(self),
             Archetype::Boss => match self.mode {
                 Mode::Attack => match self.n {
                     AttackId::Slam => "slam",
@@ -1007,6 +1140,35 @@ impl EnemyBrain {
                 Mode::Windup => "windup",
                 Mode::Attack => "dart",
                 _ => "fly",
+            },
+            Archetype::Skimmer => match self.mode {
+                Mode::Windup => "windup",
+                Mode::Attack => "rake",
+                Mode::Recover => "recover",
+                _ => "glide",
+            },
+            Archetype::Grappler => match (self.mode, self.n) {
+                (Mode::Windup, AttackId::Hook) => "windup",
+                (Mode::Attack, AttackId::Hook) => "reel",
+                (Mode::Windup, _) => "snap_windup",
+                (Mode::Attack, _) => "bite",
+                (Mode::Recover, _) => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Warden => match self.mode {
+                Mode::Windup => "windup",
+                Mode::Attack => "shove",
+                Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Summoner => match self.mode {
+                Mode::Windup if self.n == AttackId::Hush => "hush",
+                Mode::Windup | Mode::Attack => "play",
+                Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
             },
         }
     }
@@ -1044,3 +1206,6 @@ impl EnemyBrain {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_gale;

@@ -358,6 +358,64 @@
    "thumb": 21
   },
   {
+   "id": "cape_23",
+   "slot": "Cape",
+   "variant": 23,
+   "name": "Prayer-Cloth Streamer",
+   "category": "back",
+   "source": {
+    "kind": "drop",
+    "biome": "gale",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Galewell",
+   "thumb": 22,
+   "set": "windwarden",
+   "dyes": [
+    "glacier",
+    "rose",
+    "galeglass"
+   ]
+  },
+  {
+   "id": "cape_24",
+   "slot": "Cape",
+   "variant": 24,
+   "name": "Ray-Wing Cloak",
+   "category": "back",
+   "source": {
+    "kind": "boss",
+    "boss": "soughmother"
+   },
+   "hint": "First victory over the Soughmother",
+   "thumb": 23,
+   "set": "soughmother",
+   "dyes": [
+    "ink",
+    "navy",
+    "sough_breath"
+   ]
+  },
+  {
+   "id": "cape_25",
+   "slot": "Cape",
+   "variant": 25,
+   "name": "Fathom Cloak",
+   "category": "back",
+   "source": {
+    "kind": "sounding",
+    "level": 5
+   },
+   "hint": "The Sounding: clear fathom 5",
+   "thumb": 24,
+   "set": "sounding",
+   "dyes": [
+    "navy",
+    "chalk",
+    "galeglass"
+   ]
+  },
+  {
    "id": "body_01",
    "slot": "Body",
    "variant": 1,
@@ -367,7 +425,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 22
+   "thumb": 25
   },
   {
    "id": "body_02",
@@ -379,7 +437,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 23
+   "thumb": 26
   },
   {
    "id": "body_03",
@@ -391,7 +449,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 24
+   "thumb": 27
   },
   {
    "id": "body_04",
@@ -403,7 +461,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 25
+   "thumb": 28
   },
   {
    "id": "body_05",
@@ -415,7 +473,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 26
+   "thumb": 29
   },
   {
    "id": "body_06",
@@ -427,7 +485,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 27
+   "thumb": 30
   },
   {
    "id": "body_07",
@@ -439,7 +497,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 28
+   "thumb": 31
   },
   {
    "id": "body_08",
@@ -453,7 +511,7 @@
     "level": 40
    },
    "hint": "Reach Barkhide 40",
-   "thumb": 29
+   "thumb": 32
   },
   {
    "id": "body_09",
@@ -466,7 +524,7 @@
     "secret": "mirror_dance"
    },
    "hint": "A secret",
-   "thumb": 30
+   "thumb": 33
   },
   {
    "id": "body_10",
@@ -478,7 +536,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 31
+   "thumb": 34
   },
   {
    "id": "bottom_01",
@@ -490,7 +548,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 32
+   "thumb": 35
   },
   {
    "id": "bottom_02",
@@ -502,7 +560,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 33
+   "thumb": 36
   },
   {
    "id": "bottom_03",
@@ -514,7 +572,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 34
+   "thumb": 37
   },
   {
    "id": "bottom_04",
@@ -526,7 +584,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 35
+   "thumb": 38
   },
   {
    "id": "bottom_05",
@@ -538,7 +596,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 36
+   "thumb": 39
   },
   {
    "id": "bottom_06",
@@ -550,7 +608,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 37
+   "thumb": 40
   },
   {
    "id": "bottom_07",
@@ -562,7 +620,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 38
+   "thumb": 41
   },
   {
    "id": "bottom_08",
@@ -574,7 +632,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 39
+   "thumb": 42
   },
   {
    "id": "bottom_09",
@@ -586,7 +644,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 40
+   "thumb": 43
   },
   {
    "id": "bottom_10",
@@ -598,7 +656,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 41
+   "thumb": 44
   },
   {
    "id": "bottom_11",
@@ -611,7 +669,7 @@
     "price": 200
    },
    "hint": "Pell's cosmetics, 200 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 42
+   "thumb": 45
   },
   {
    "id": "bottom_12",
@@ -624,7 +682,7 @@
     "price": 200
    },
    "hint": "Pell's cosmetics, 200 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 43
+   "thumb": 46
   },
   {
    "id": "bottom_13",
@@ -637,7 +695,7 @@
     "price": 240
    },
    "hint": "Pell's cosmetics, 240 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 44
+   "thumb": 47
   },
   {
    "id": "bottom_14",
@@ -649,7 +707,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 45
+   "thumb": 48
   },
   {
    "id": "bottom_15",
@@ -663,7 +721,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Mossy Ruins",
-   "thumb": 46,
+   "thumb": 49,
    "set": "mossbound",
    "dyes": [
     "fern",
@@ -683,7 +741,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Crystal Caverns",
-   "thumb": 47,
+   "thumb": 50,
    "set": "geode",
    "dyes": [
     "slate",
@@ -704,7 +762,7 @@
     "level": 18
    },
    "hint": "Craft it (Anvilwork 18)",
-   "thumb": 48,
+   "thumb": 51,
    "set": "cinderforged",
    "dyes": [
     "charcoal",
@@ -723,7 +781,7 @@
     "count": 35
    },
    "hint": "Complete 35 bounties",
-   "thumb": 49,
+   "thumb": 52,
    "set": "colossus",
    "dyes": [
     "slate",
@@ -742,7 +800,7 @@
     "count": 45
    },
    "hint": "Complete 45 bounties",
-   "thumb": 50,
+   "thumb": 53,
    "set": "kilnwraith",
    "dyes": [
     "pewter",
@@ -762,7 +820,7 @@
     "level": 40
    },
    "hint": "Reach Delving 40",
-   "thumb": 51,
+   "thumb": 54,
    "set": "delver",
    "dyes": [
     "olive",
@@ -782,7 +840,7 @@
     "level": 50
    },
    "hint": "Reach Angling 50",
-   "thumb": 52,
+   "thumb": 55,
    "set": "angler",
    "dyes": [
     "buttercup",
@@ -802,7 +860,7 @@
     "level": 25
    },
    "hint": "Reach Scrounging 25",
-   "thumb": 53,
+   "thumb": 56,
    "set": "scrounger",
    "dyes": [
     "tanbark",
@@ -822,7 +880,7 @@
     "level": 50
    },
    "hint": "Reach Hearthcraft 50",
-   "thumb": 54,
+   "thumb": 57,
    "set": "hearth_cook",
    "dyes": [
     "chalk",
@@ -841,7 +899,7 @@
     "count": 15
    },
    "hint": "Complete 15 bounties",
-   "thumb": 55,
+   "thumb": 58,
    "set": "warden",
    "dyes": [
     "pewter",
@@ -860,7 +918,7 @@
     "quest": "kitchen_duty"
    },
    "hint": "Quest reward",
-   "thumb": 56,
+   "thumb": 59,
    "set": "mender",
    "dyes": [
     "chalk",
@@ -879,7 +937,7 @@
     "quest": "signal_fires"
    },
    "hint": "Quest reward",
-   "thumb": 57,
+   "thumb": 60,
    "set": "lamplighter",
    "dyes": [
     "navy",
@@ -899,7 +957,7 @@
     "level": 10
    },
    "hint": "Reach Stride 10",
-   "thumb": 58
+   "thumb": 61
   },
   {
    "id": "bottom_28",
@@ -913,7 +971,46 @@
     "level": 25
    },
    "hint": "Reach Vaulting 25",
-   "thumb": 59
+   "thumb": 62
+  },
+  {
+   "id": "bottom_29",
+   "slot": "Bottom",
+   "variant": 29,
+   "name": "Windwarden Leggings",
+   "category": "bottom",
+   "source": {
+    "kind": "drop",
+    "biome": "gale",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Galewell",
+   "thumb": 63,
+   "set": "windwarden",
+   "dyes": [
+    "glacier",
+    "rose",
+    "galeglass"
+   ]
+  },
+  {
+   "id": "bottom_30",
+   "slot": "Bottom",
+   "variant": 30,
+   "name": "Undertow Tatters",
+   "category": "bottom",
+   "source": {
+    "kind": "boss",
+    "boss": "soughmother"
+   },
+   "hint": "First victory over the Soughmother",
+   "thumb": 64,
+   "set": "soughmother",
+   "dyes": [
+    "ink",
+    "navy",
+    "sough_breath"
+   ]
   },
   {
    "id": "top_01",
@@ -925,7 +1022,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 60
+   "thumb": 65
   },
   {
    "id": "top_02",
@@ -937,7 +1034,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 61
+   "thumb": 66
   },
   {
    "id": "top_03",
@@ -949,7 +1046,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 62
+   "thumb": 67
   },
   {
    "id": "top_04",
@@ -961,7 +1058,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 63
+   "thumb": 68
   },
   {
    "id": "top_05",
@@ -973,7 +1070,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 64
+   "thumb": 69
   },
   {
    "id": "top_06",
@@ -985,7 +1082,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 65
+   "thumb": 70
   },
   {
    "id": "top_07",
@@ -997,7 +1094,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 66
+   "thumb": 71
   },
   {
    "id": "top_08",
@@ -1009,7 +1106,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 67
+   "thumb": 72
   },
   {
    "id": "top_09",
@@ -1021,7 +1118,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 68
+   "thumb": 73
   },
   {
    "id": "top_10",
@@ -1033,7 +1130,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 69
+   "thumb": 74
   },
   {
    "id": "top_11",
@@ -1045,7 +1142,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 70
+   "thumb": 75
   },
   {
    "id": "top_12",
@@ -1058,7 +1155,7 @@
     "price": 260
    },
    "hint": "Pell's cosmetics, 260 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 71
+   "thumb": 76
   },
   {
    "id": "top_13",
@@ -1071,7 +1168,7 @@
     "price": 300
    },
    "hint": "Pell's cosmetics, 300 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 72
+   "thumb": 77
   },
   {
    "id": "top_14",
@@ -1083,7 +1180,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 73
+   "thumb": 78
   },
   {
    "id": "top_15",
@@ -1096,7 +1193,7 @@
     "price": 220
    },
    "hint": "Pell's cosmetics, 220 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 74
+   "thumb": 79
   },
   {
    "id": "top_16",
@@ -1109,7 +1206,7 @@
     "price": 240
    },
    "hint": "Pell's cosmetics, 240 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 75
+   "thumb": 80
   },
   {
    "id": "top_17",
@@ -1122,7 +1219,7 @@
     "price": 320
    },
    "hint": "Pell's cosmetics, 320 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 76
+   "thumb": 81
   },
   {
    "id": "top_18",
@@ -1134,7 +1231,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 77
+   "thumb": 82
   },
   {
    "id": "top_19",
@@ -1148,7 +1245,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Mossy Ruins",
-   "thumb": 78,
+   "thumb": 83,
    "set": "mossbound",
    "dyes": [
     "fern",
@@ -1168,7 +1265,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Crystal Caverns",
-   "thumb": 79,
+   "thumb": 84,
    "set": "geode",
    "dyes": [
     "slate",
@@ -1189,7 +1286,7 @@
     "level": 20
    },
    "hint": "Craft it (Anvilwork 20)",
-   "thumb": 80,
+   "thumb": 85,
    "set": "cinderforged",
    "dyes": [
     "charcoal",
@@ -1208,7 +1305,7 @@
     "boss": "colossus"
    },
    "hint": "First victory over the Lantern Colossus",
-   "thumb": 81,
+   "thumb": 86,
    "set": "colossus",
    "dyes": [
     "slate",
@@ -1227,7 +1324,7 @@
     "boss": "kilnwraith"
    },
    "hint": "First victory over the Kilnwraith",
-   "thumb": 82,
+   "thumb": 87,
    "set": "kilnwraith",
    "dyes": [
     "pewter",
@@ -1247,7 +1344,7 @@
     "level": 25
    },
    "hint": "Reach Delving 25",
-   "thumb": 83,
+   "thumb": 88,
    "set": "delver",
    "dyes": [
     "olive",
@@ -1267,7 +1364,7 @@
     "level": 40
    },
    "hint": "Reach Foraging 40",
-   "thumb": 84,
+   "thumb": 89,
    "set": "forager",
    "dyes": [
     "straw",
@@ -1287,7 +1384,7 @@
     "level": 40
    },
    "hint": "Reach Angling 40",
-   "thumb": 85,
+   "thumb": 90,
    "set": "angler",
    "dyes": [
     "buttercup",
@@ -1307,7 +1404,7 @@
     "level": 40
    },
    "hint": "Reach Scrounging 40",
-   "thumb": 86,
+   "thumb": 91,
    "set": "scrounger",
    "dyes": [
     "tanbark",
@@ -1327,7 +1424,7 @@
     "level": 40
    },
    "hint": "Reach Hearthcraft 40",
-   "thumb": 87,
+   "thumb": 92,
    "set": "hearth_cook",
    "dyes": [
     "chalk",
@@ -1347,7 +1444,7 @@
     "level": 40
    },
    "hint": "Reach Stillwork 40",
-   "thumb": 88,
+   "thumb": 93,
    "set": "stillworker",
    "dyes": [
     "chalk",
@@ -1367,7 +1464,7 @@
     "level": 25
    },
    "hint": "Reach Anvilwork 25",
-   "thumb": 89,
+   "thumb": 94,
    "set": "anvilwright",
    "dyes": [
     "cocoa",
@@ -1386,7 +1483,7 @@
     "quest": "embers_home"
    },
    "hint": "Quest reward",
-   "thumb": 90,
+   "thumb": 95,
    "set": "lamplighter",
    "dyes": [
     "navy",
@@ -1405,7 +1502,7 @@
     "count": 8
    },
    "hint": "Complete 8 bounties",
-   "thumb": 91,
+   "thumb": 96,
    "set": "warden",
    "dyes": [
     "pewter",
@@ -1426,7 +1523,7 @@
     "level": 12
    },
    "hint": "Craft it (Stillwork 12)",
-   "thumb": 92,
+   "thumb": 97,
    "set": "wanderer",
    "dyes": [
     "lavender",
@@ -1445,7 +1542,7 @@
     "quest": "warm_hands"
    },
    "hint": "Quest reward",
-   "thumb": 93,
+   "thumb": 98,
    "set": "mender",
    "dyes": [
     "chalk",
@@ -1464,7 +1561,7 @@
     "quest": "blank_spaces"
    },
    "hint": "Quest reward",
-   "thumb": 94,
+   "thumb": 99,
    "set": "cartographer",
    "dyes": [
     "teal",
@@ -1483,7 +1580,7 @@
     "quest": "up_the_flue"
    },
    "hint": "Quest reward",
-   "thumb": 95,
+   "thumb": 100,
    "set": "foundry_hand",
    "dyes": [
     "cornflower",
@@ -1503,7 +1600,7 @@
     "level": 10
    },
    "hint": "Reach Vaulting 10",
-   "thumb": 96
+   "thumb": 101
   },
   {
    "id": "top_38",
@@ -1517,7 +1614,7 @@
     "level": 10
    },
    "hint": "Reach Barkhide 10",
-   "thumb": 97
+   "thumb": 102
   },
   {
    "id": "top_39",
@@ -1531,7 +1628,7 @@
     "level": 25
    },
    "hint": "Reach Emberlore 25",
-   "thumb": 98
+   "thumb": 103
   },
   {
    "id": "top_40",
@@ -1545,7 +1642,65 @@
     "level": 40
    },
    "hint": "Reach Kinship 40",
-   "thumb": 99
+   "thumb": 104
+  },
+  {
+   "id": "top_41",
+   "slot": "Top",
+   "variant": 41,
+   "name": "Windwarden Wrap",
+   "category": "top",
+   "source": {
+    "kind": "drop",
+    "biome": "gale",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Galewell",
+   "thumb": 105,
+   "set": "windwarden",
+   "dyes": [
+    "glacier",
+    "rose",
+    "galeglass"
+   ]
+  },
+  {
+   "id": "top_42",
+   "slot": "Top",
+   "variant": 42,
+   "name": "Gill-Light Mantle",
+   "category": "top",
+   "source": {
+    "kind": "boss",
+    "boss": "soughmother"
+   },
+   "hint": "First victory over the Soughmother",
+   "thumb": 106,
+   "set": "soughmother",
+   "dyes": [
+    "ink",
+    "navy",
+    "sough_breath"
+   ]
+  },
+  {
+   "id": "top_43",
+   "slot": "Top",
+   "variant": 43,
+   "name": "Deep-Sounded Coat",
+   "category": "top",
+   "source": {
+    "kind": "sounding",
+    "level": 20
+   },
+   "hint": "The Sounding: clear fathom 20",
+   "thumb": 107,
+   "set": "sounding",
+   "dyes": [
+    "navy",
+    "chalk",
+    "galeglass"
+   ]
   },
   {
    "id": "hip_01",
@@ -1557,7 +1712,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 100
+   "thumb": 108
   },
   {
    "id": "hip_02",
@@ -1570,7 +1725,7 @@
     "quest": "lamplighters_dash"
    },
    "hint": "Quest reward",
-   "thumb": 101,
+   "thumb": 109,
    "set": "lamplighter",
    "dyes": [
     "navy",
@@ -1589,7 +1744,7 @@
     "price": 180
    },
    "hint": "Pell's cosmetics, 180 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 102
+   "thumb": 110
   },
   {
    "id": "hip_04",
@@ -1603,7 +1758,7 @@
     "level": 10
    },
    "hint": "Reach Stillwork 10",
-   "thumb": 103,
+   "thumb": 111,
    "set": "stillworker",
    "dyes": [
     "chalk",
@@ -1623,7 +1778,7 @@
     "level": 10
    },
    "hint": "Reach Gleaning 10",
-   "thumb": 104
+   "thumb": 112
   },
   {
    "id": "hip_06",
@@ -1637,7 +1792,7 @@
     "level": 25
    },
    "hint": "Reach Angling 25",
-   "thumb": 105,
+   "thumb": 113,
    "set": "angler",
    "dyes": [
     "buttercup",
@@ -1657,7 +1812,7 @@
     "level": 25
    },
    "hint": "Reach Foraging 25",
-   "thumb": 106,
+   "thumb": 114,
    "set": "forager",
    "dyes": [
     "straw",
@@ -1677,7 +1832,7 @@
     "level": 40
    },
    "hint": "Reach Anvilwork 40",
-   "thumb": 107,
+   "thumb": 115,
    "set": "anvilwright",
    "dyes": [
     "cocoa",
@@ -1697,7 +1852,7 @@
     "level": 50
    },
    "hint": "Reach Stillwork 50",
-   "thumb": 108,
+   "thumb": 116,
    "set": "stillworker",
    "dyes": [
     "chalk",
@@ -1717,7 +1872,7 @@
     "level": 10
    },
    "hint": "Reach Hearthcraft 10",
-   "thumb": 109,
+   "thumb": 117,
    "set": "hearth_cook",
    "dyes": [
     "chalk",
@@ -1736,7 +1891,7 @@
     "quest": "beacon_run"
    },
    "hint": "Quest reward",
-   "thumb": 110,
+   "thumb": 118,
    "set": "cartographer",
    "dyes": [
     "teal",
@@ -1756,7 +1911,7 @@
     "level": 25
    },
    "hint": "Reach Tending 25",
-   "thumb": 111
+   "thumb": 119
   },
   {
    "id": "hip_13",
@@ -1770,7 +1925,7 @@
     "level": 10
    },
    "hint": "Reach Haggling 10",
-   "thumb": 112,
+   "thumb": 120,
    "set": "wanderer",
    "dyes": [
     "lavender",
@@ -1790,7 +1945,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Mossy Ruins",
-   "thumb": 113,
+   "thumb": 121,
    "set": "mossbound",
    "dyes": [
     "fern",
@@ -1808,7 +1963,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 114
+   "thumb": 122
   },
   {
    "id": "face_02",
@@ -1820,7 +1975,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 115
+   "thumb": 123
   },
   {
    "id": "face_03",
@@ -1832,7 +1987,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 116
+   "thumb": 124
   },
   {
    "id": "face_04",
@@ -1844,7 +1999,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 117
+   "thumb": 125
   },
   {
    "id": "face_05",
@@ -1856,7 +2011,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 118
+   "thumb": 126
   },
   {
    "id": "face_06",
@@ -1868,7 +2023,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 119
+   "thumb": 127
   },
   {
    "id": "face_07",
@@ -1880,7 +2035,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 120
+   "thumb": 128
   },
   {
    "id": "face_08",
@@ -1892,7 +2047,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 121
+   "thumb": 129
   },
   {
    "id": "face_09",
@@ -1904,7 +2059,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 122
+   "thumb": 130
   },
   {
    "id": "face_10",
@@ -1916,7 +2071,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 123
+   "thumb": 131
   },
   {
    "id": "face_11",
@@ -1928,7 +2083,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 124
+   "thumb": 132
   },
   {
    "id": "face_12",
@@ -1940,7 +2095,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 125
+   "thumb": 133
   },
   {
    "id": "face_13",
@@ -1953,7 +2108,7 @@
     "secret": "mirror_dance"
    },
    "hint": "A secret",
-   "thumb": 126
+   "thumb": 134
   },
   {
    "id": "face_14",
@@ -1965,7 +2120,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 127
+   "thumb": 135
   },
   {
    "id": "face_15",
@@ -1977,7 +2132,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 128
+   "thumb": 136
   },
   {
    "id": "face_16",
@@ -1989,7 +2144,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 129
+   "thumb": 137
   },
   {
    "id": "face_17",
@@ -2001,7 +2156,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 130
+   "thumb": 138
   },
   {
    "id": "face_18",
@@ -2013,7 +2168,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 131
+   "thumb": 139
   },
   {
    "id": "face_19",
@@ -2025,7 +2180,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 132
+   "thumb": 140
   },
   {
    "id": "face_20",
@@ -2037,7 +2192,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 133
+   "thumb": 141
   },
   {
    "id": "face_21",
@@ -2049,7 +2204,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 134
+   "thumb": 142
   },
   {
    "id": "mouth_01",
@@ -2061,7 +2216,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 135
+   "thumb": 143
   },
   {
    "id": "mouth_02",
@@ -2073,7 +2228,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 136
+   "thumb": 144
   },
   {
    "id": "mouth_03",
@@ -2085,7 +2240,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 137
+   "thumb": 145
   },
   {
    "id": "mouth_04",
@@ -2097,7 +2252,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 138
+   "thumb": 146
   },
   {
    "id": "mouth_05",
@@ -2109,7 +2264,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 139
+   "thumb": 147
   },
   {
    "id": "mouth_06",
@@ -2121,7 +2276,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 140
+   "thumb": 148
   },
   {
    "id": "mouth_07",
@@ -2133,7 +2288,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 141
+   "thumb": 149
   },
   {
    "id": "mouth_08",
@@ -2145,7 +2300,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 142
+   "thumb": 150
   },
   {
    "id": "mouth_09",
@@ -2157,7 +2312,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 143
+   "thumb": 151
   },
   {
    "id": "mouth_10",
@@ -2169,7 +2324,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 144
+   "thumb": 152
   },
   {
    "id": "mouth_11",
@@ -2181,7 +2336,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 145
+   "thumb": 153
   },
   {
    "id": "mouth_12",
@@ -2193,7 +2348,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 146
+   "thumb": 154
   },
   {
    "id": "mouth_13",
@@ -2205,7 +2360,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 147
+   "thumb": 155
   },
   {
    "id": "mouth_14",
@@ -2217,7 +2372,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 148
+   "thumb": 156
   },
   {
    "id": "mouth_15",
@@ -2229,7 +2384,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 149
+   "thumb": 157
   },
   {
    "id": "mouth_16",
@@ -2241,7 +2396,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 150
+   "thumb": 158
   },
   {
    "id": "mouth_17",
@@ -2253,7 +2408,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 151
+   "thumb": 159
   },
   {
    "id": "mouth_18",
@@ -2265,7 +2420,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 152
+   "thumb": 160
   },
   {
    "id": "mouth_19",
@@ -2277,7 +2432,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 153
+   "thumb": 161
   },
   {
    "id": "mouth_20",
@@ -2289,7 +2444,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 154
+   "thumb": 162
   },
   {
    "id": "brows_01",
@@ -2301,7 +2456,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 155
+   "thumb": 163
   },
   {
    "id": "brows_02",
@@ -2313,7 +2468,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 156
+   "thumb": 164
   },
   {
    "id": "brows_03",
@@ -2325,7 +2480,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 157
+   "thumb": 165
   },
   {
    "id": "brows_04",
@@ -2337,7 +2492,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 158
+   "thumb": 166
   },
   {
    "id": "brows_05",
@@ -2349,7 +2504,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 159
+   "thumb": 167
   },
   {
    "id": "brows_06",
@@ -2361,7 +2516,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 160
+   "thumb": 168
   },
   {
    "id": "brows_07",
@@ -2373,7 +2528,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 161
+   "thumb": 169
   },
   {
    "id": "brows_08",
@@ -2385,7 +2540,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 162
+   "thumb": 170
   },
   {
    "id": "brows_09",
@@ -2397,7 +2552,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 163
+   "thumb": 171
   },
   {
    "id": "brows_10",
@@ -2409,7 +2564,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 164
+   "thumb": 172
   },
   {
    "id": "face_acc_01",
@@ -2421,7 +2576,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 165
+   "thumb": 173
   },
   {
    "id": "face_acc_02",
@@ -2435,7 +2590,7 @@
     "level": 25
    },
    "hint": "Reach Haggling 25",
-   "thumb": 166,
+   "thumb": 174,
    "set": "cartographer",
    "dyes": [
     "teal",
@@ -2454,7 +2609,7 @@
     "price": 180
    },
    "hint": "Pell's cosmetics, 180 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 167
+   "thumb": 175
   },
   {
    "id": "face_acc_04",
@@ -2468,7 +2623,7 @@
     "level": 25
    },
    "hint": "Reach Stride 25",
-   "thumb": 168,
+   "thumb": 176,
    "set": "foundry_hand",
    "dyes": [
     "cornflower",
@@ -2487,7 +2642,7 @@
     "price": 140
    },
    "hint": "Pell's cosmetics, 140 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 169
+   "thumb": 177
   },
   {
    "id": "face_acc_06",
@@ -2500,7 +2655,7 @@
     "price": 220
    },
    "hint": "Pell's cosmetics, 220 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 170
+   "thumb": 178
   },
   {
    "id": "face_acc_07",
@@ -2513,7 +2668,7 @@
     "boss": "kilnwraith"
    },
    "hint": "First victory over the Kilnwraith",
-   "thumb": 171,
+   "thumb": 179,
    "set": "kilnwraith",
    "dyes": [
     "pewter",
@@ -2532,7 +2687,7 @@
     "quest": "forager_basket"
    },
    "hint": "Quest reward",
-   "thumb": 172,
+   "thumb": 180,
    "set": "mender",
    "dyes": [
     "chalk",
@@ -2550,7 +2705,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 173
+   "thumb": 181
   },
   {
    "id": "face_acc_10",
@@ -2562,7 +2717,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 174
+   "thumb": 182
   },
   {
    "id": "face_acc_11",
@@ -2574,7 +2729,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 175
+   "thumb": 183
   },
   {
    "id": "face_acc_12",
@@ -2587,7 +2742,7 @@
     "price": 260
    },
    "hint": "Pell's cosmetics, 260 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 176
+   "thumb": 184
   },
   {
    "id": "face_acc_13",
@@ -2601,7 +2756,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Mossy Ruins",
-   "thumb": 177,
+   "thumb": 185,
    "set": "mossbound",
    "dyes": [
     "fern",
@@ -2621,7 +2776,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Crystal Caverns",
-   "thumb": 178,
+   "thumb": 186,
    "set": "geode",
    "dyes": [
     "slate",
@@ -2642,7 +2797,7 @@
     "level": 1
    },
    "hint": "Craft it (Stillwork 1)",
-   "thumb": 179,
+   "thumb": 187,
    "set": "cinderforged",
    "dyes": [
     "charcoal",
@@ -2662,7 +2817,7 @@
     "level": 25
    },
    "hint": "Reach Stillwork 25",
-   "thumb": 180,
+   "thumb": 188,
    "set": "stillworker",
    "dyes": [
     "chalk",
@@ -2681,7 +2836,7 @@
     "price": 600
    },
    "hint": "Pell's cosmetics, 600 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 181
+   "thumb": 189
   },
   {
    "id": "hair_01",
@@ -2693,7 +2848,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 182
+   "thumb": 190
   },
   {
    "id": "hair_02",
@@ -2705,7 +2860,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 183
+   "thumb": 191
   },
   {
    "id": "hair_03",
@@ -2717,7 +2872,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 184
+   "thumb": 192
   },
   {
    "id": "hair_04",
@@ -2729,7 +2884,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 185
+   "thumb": 193
   },
   {
    "id": "hair_05",
@@ -2741,7 +2896,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 186
+   "thumb": 194
   },
   {
    "id": "hair_06",
@@ -2753,7 +2908,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 187
+   "thumb": 195
   },
   {
    "id": "hair_07",
@@ -2765,7 +2920,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 188
+   "thumb": 196
   },
   {
    "id": "hair_08",
@@ -2777,7 +2932,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 189
+   "thumb": 197
   },
   {
    "id": "hair_09",
@@ -2789,7 +2944,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 190
+   "thumb": 198
   },
   {
    "id": "hair_10",
@@ -2801,7 +2956,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 191
+   "thumb": 199
   },
   {
    "id": "hair_11",
@@ -2813,7 +2968,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 192
+   "thumb": 200
   },
   {
    "id": "hair_12",
@@ -2825,7 +2980,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 193
+   "thumb": 201
   },
   {
    "id": "hair_13",
@@ -2837,7 +2992,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 194
+   "thumb": 202
   },
   {
    "id": "hair_14",
@@ -2849,7 +3004,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 195
+   "thumb": 203
   },
   {
    "id": "hair_15",
@@ -2861,7 +3016,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 196
+   "thumb": 204
   },
   {
    "id": "hair_16",
@@ -2873,7 +3028,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 197
+   "thumb": 205
   },
   {
    "id": "hair_17",
@@ -2885,7 +3040,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 198
+   "thumb": 206
   },
   {
    "id": "hair_18",
@@ -2897,7 +3052,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 199
+   "thumb": 207
   },
   {
    "id": "hair_19",
@@ -2909,7 +3064,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 200
+   "thumb": 208
   },
   {
    "id": "hair_20",
@@ -2921,7 +3076,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 201
+   "thumb": 209
   },
   {
    "id": "hair_21",
@@ -2933,7 +3088,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 202
+   "thumb": 210
   },
   {
    "id": "hair_22",
@@ -2945,7 +3100,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 203
+   "thumb": 211
   },
   {
    "id": "hair_23",
@@ -2957,7 +3112,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 204
+   "thumb": 212
   },
   {
    "id": "hair_24",
@@ -2969,7 +3124,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 205
+   "thumb": 213
   },
   {
    "id": "hair_25",
@@ -2981,7 +3136,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 206
+   "thumb": 214
   },
   {
    "id": "hair_26",
@@ -2993,7 +3148,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 207
+   "thumb": 215
   },
   {
    "id": "hair_27",
@@ -3005,7 +3160,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 208
+   "thumb": 216
   },
   {
    "id": "hair_28",
@@ -3017,7 +3172,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 209
+   "thumb": 217
   },
   {
    "id": "hair_29",
@@ -3031,7 +3186,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Mossy Ruins",
-   "thumb": 210
+   "thumb": 218
   },
   {
    "id": "hair_30",
@@ -3045,7 +3200,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Crystal Caverns",
-   "thumb": 211
+   "thumb": 219
   },
   {
    "id": "hair_31",
@@ -3059,7 +3214,7 @@
     "level": 40
    },
    "hint": "Reach Emberlore 40",
-   "thumb": 212
+   "thumb": 220
   },
   {
    "id": "hair_32",
@@ -3071,7 +3226,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 213
+   "thumb": 221
   },
   {
    "id": "hair_33",
@@ -3083,7 +3238,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 214
+   "thumb": 222
   },
   {
    "id": "hair_34",
@@ -3095,7 +3250,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 215
+   "thumb": 223
   },
   {
    "id": "headgear_01",
@@ -3107,7 +3262,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 216
+   "thumb": 224
   },
   {
    "id": "headgear_02",
@@ -3119,7 +3274,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 217
+   "thumb": 225
   },
   {
    "id": "headgear_03",
@@ -3131,7 +3286,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 218
+   "thumb": 226
   },
   {
    "id": "headgear_04",
@@ -3143,7 +3298,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 219
+   "thumb": 227
   },
   {
    "id": "headgear_05",
@@ -3155,7 +3310,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 220
+   "thumb": 228
   },
   {
    "id": "headgear_06",
@@ -3167,7 +3322,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 221
+   "thumb": 229
   },
   {
    "id": "headgear_07",
@@ -3179,7 +3334,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 222
+   "thumb": 230
   },
   {
    "id": "headgear_08",
@@ -3191,7 +3346,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 223
+   "thumb": 231
   },
   {
    "id": "headgear_09",
@@ -3203,7 +3358,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 224
+   "thumb": 232
   },
   {
    "id": "headgear_10",
@@ -3215,7 +3370,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 225
+   "thumb": 233
   },
   {
    "id": "headgear_11",
@@ -3227,7 +3382,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 226
+   "thumb": 234
   },
   {
    "id": "headgear_12",
@@ -3240,7 +3395,7 @@
     "price": 160
    },
    "hint": "Pell's cosmetics, 160 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 227
+   "thumb": 235
   },
   {
    "id": "headgear_13",
@@ -3252,7 +3407,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 228
+   "thumb": 236
   },
   {
    "id": "headgear_14",
@@ -3265,7 +3420,7 @@
     "price": 150
    },
    "hint": "Pell's cosmetics, 150 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 229
+   "thumb": 237
   },
   {
    "id": "headgear_15",
@@ -3279,7 +3434,7 @@
     "level": 40
    },
    "hint": "Reach Haggling 40",
-   "thumb": 230
+   "thumb": 238
   },
   {
    "id": "headgear_16",
@@ -3291,7 +3446,7 @@
     "kind": "free"
    },
    "hint": "Free",
-   "thumb": 231
+   "thumb": 239
   },
   {
    "id": "headgear_17",
@@ -3305,7 +3460,7 @@
     "level": 10
    },
    "hint": "Reach Tending 10",
-   "thumb": 232
+   "thumb": 240
   },
   {
    "id": "headgear_18",
@@ -3319,7 +3474,7 @@
     "level": 25
    },
    "hint": "Reach Wayfaring 25",
-   "thumb": 233
+   "thumb": 241
   },
   {
    "id": "headgear_19",
@@ -3333,7 +3488,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Mossy Ruins",
-   "thumb": 234,
+   "thumb": 242,
    "set": "mossbound",
    "dyes": [
     "fern",
@@ -3353,7 +3508,7 @@
     "per_mille": 6
    },
    "hint": "Rare find in the Crystal Caverns",
-   "thumb": 235,
+   "thumb": 243,
    "set": "geode",
    "dyes": [
     "slate",
@@ -3374,7 +3529,7 @@
     "level": 15
    },
    "hint": "Craft it (Anvilwork 15)",
-   "thumb": 236,
+   "thumb": 244,
    "set": "cinderforged",
    "dyes": [
     "charcoal",
@@ -3393,7 +3548,7 @@
     "boss": "colossus"
    },
    "hint": "First victory over the Lantern Colossus",
-   "thumb": 237,
+   "thumb": 245,
    "set": "colossus",
    "dyes": [
     "slate",
@@ -3412,7 +3567,7 @@
     "boss": "kilnwraith"
    },
    "hint": "First victory over the Kilnwraith",
-   "thumb": 238,
+   "thumb": 246,
    "set": "kilnwraith",
    "dyes": [
     "pewter",
@@ -3432,7 +3587,7 @@
     "level": 10
    },
    "hint": "Reach Delving 10",
-   "thumb": 239,
+   "thumb": 247,
    "set": "delver",
    "dyes": [
     "olive",
@@ -3452,7 +3607,7 @@
     "level": 10
    },
    "hint": "Reach Foraging 10",
-   "thumb": 240,
+   "thumb": 248,
    "set": "forager",
    "dyes": [
     "straw",
@@ -3472,7 +3627,7 @@
     "level": 10
    },
    "hint": "Reach Angling 10",
-   "thumb": 241,
+   "thumb": 249,
    "set": "angler",
    "dyes": [
     "buttercup",
@@ -3492,7 +3647,7 @@
     "level": 10
    },
    "hint": "Reach Scrounging 10",
-   "thumb": 242,
+   "thumb": 250,
    "set": "scrounger",
    "dyes": [
     "tanbark",
@@ -3512,7 +3667,7 @@
     "level": 25
    },
    "hint": "Reach Hearthcraft 25",
-   "thumb": 243,
+   "thumb": 251,
    "set": "hearth_cook",
    "dyes": [
     "chalk",
@@ -3532,7 +3687,7 @@
     "level": 10
    },
    "hint": "Reach Anvilwork 10",
-   "thumb": 244,
+   "thumb": 252,
    "set": "anvilwright",
    "dyes": [
     "cocoa",
@@ -3551,7 +3706,7 @@
     "price": 200
    },
    "hint": "Pell's cosmetics, 200 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 245,
+   "thumb": 253,
    "set": "stillworker",
    "dyes": [
     "chalk",
@@ -3570,7 +3725,7 @@
     "quest": "kindred_flames"
    },
    "hint": "Quest reward",
-   "thumb": 246,
+   "thumb": 254,
    "set": "lamplighter",
    "dyes": [
     "navy",
@@ -3589,7 +3744,7 @@
     "count": 3
    },
    "hint": "Complete 3 bounties",
-   "thumb": 247,
+   "thumb": 255,
    "set": "warden",
    "dyes": [
     "pewter",
@@ -3610,7 +3765,7 @@
     "level": 10
    },
    "hint": "Craft it (Stillwork 10)",
-   "thumb": 248,
+   "thumb": 256,
    "set": "wanderer",
    "dyes": [
     "lavender",
@@ -3629,7 +3784,7 @@
     "quest": "glimmer_and_grief"
    },
    "hint": "Quest reward",
-   "thumb": 249,
+   "thumb": 257,
    "set": "mender",
    "dyes": [
     "chalk",
@@ -3648,7 +3803,7 @@
     "quest": "down_the_hollow"
    },
    "hint": "Quest reward",
-   "thumb": 250,
+   "thumb": 258,
    "set": "cartographer",
    "dyes": [
     "teal",
@@ -3667,7 +3822,7 @@
     "quest": "smoke_child"
    },
    "hint": "Quest reward",
-   "thumb": 251,
+   "thumb": 259,
    "set": "foundry_hand",
    "dyes": [
     "cornflower",
@@ -3687,7 +3842,7 @@
     "level": 10
    },
    "hint": "Reach Emberlore 10",
-   "thumb": 252
+   "thumb": 260
   },
   {
    "id": "headgear_38",
@@ -3701,7 +3856,7 @@
     "level": 25
    },
    "hint": "Reach Barkhide 25",
-   "thumb": 253
+   "thumb": 261
   },
   {
    "id": "headgear_39",
@@ -3715,7 +3870,7 @@
     "level": 25
    },
    "hint": "Reach Kinship 25",
-   "thumb": 254
+   "thumb": 262
   },
   {
    "id": "headgear_40",
@@ -3728,7 +3883,65 @@
     "price": 420
    },
    "hint": "Pell's cosmetics, 420 coins (stock rotates daily; buy in the dressing room)",
-   "thumb": 255
+   "thumb": 263
+  },
+  {
+   "id": "headgear_41",
+   "slot": "Headgear",
+   "variant": 41,
+   "name": "Windwarden Hood",
+   "category": "head",
+   "source": {
+    "kind": "drop",
+    "biome": "gale",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Galewell",
+   "thumb": 264,
+   "set": "windwarden",
+   "dyes": [
+    "glacier",
+    "rose",
+    "galeglass"
+   ]
+  },
+  {
+   "id": "headgear_42",
+   "slot": "Headgear",
+   "variant": 42,
+   "name": "Sough Cowl",
+   "category": "head",
+   "source": {
+    "kind": "boss",
+    "boss": "soughmother"
+   },
+   "hint": "First victory over the Soughmother",
+   "thumb": 265,
+   "set": "soughmother",
+   "dyes": [
+    "ink",
+    "navy",
+    "sough_breath"
+   ]
+  },
+  {
+   "id": "headgear_43",
+   "slot": "Headgear",
+   "variant": 43,
+   "name": "Line-Walker's Lamp Hood",
+   "category": "head",
+   "source": {
+    "kind": "sounding",
+    "level": 10
+   },
+   "hint": "The Sounding: clear fathom 10",
+   "thumb": 266,
+   "set": "sounding",
+   "dyes": [
+    "navy",
+    "chalk",
+    "galeglass"
+   ]
   },
   {
    "id": "weapon_01",
@@ -3740,7 +3953,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 256,
+   "thumb": 267,
    "weapon_class": "short_blade"
   },
   {
@@ -3753,7 +3966,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 257,
+   "thumb": 268,
    "weapon_class": "long_blade"
   },
   {
@@ -3766,7 +3979,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 258,
+   "thumb": 269,
    "weapon_class": "hammer"
   },
   {
@@ -3779,7 +3992,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 259,
+   "thumb": 270,
    "weapon_class": "spear"
   },
   {
@@ -3792,7 +4005,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 260,
+   "thumb": 271,
    "weapon_class": "dagger"
   },
   {
@@ -3805,7 +4018,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 261,
+   "thumb": 272,
    "weapon_class": "axe"
   },
   {
@@ -3818,7 +4031,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 262,
+   "thumb": 273,
    "weapon_class": "staff"
   },
   {
@@ -3831,7 +4044,7 @@
     "kind": "gear"
    },
    "hint": "Own the matching gear, or buy the look from the merchant",
-   "thumb": 263,
+   "thumb": 274,
    "weapon_class": "scythe"
   },
   {
@@ -3846,7 +4059,7 @@
     "level": 25
    },
    "hint": "Reach Thornblade 25",
-   "thumb": 264,
+   "thumb": 275,
    "weapon_class": "short_blade"
   },
   {
@@ -3861,7 +4074,7 @@
     "level": 25
    },
    "hint": "Reach Longedge 25",
-   "thumb": 265,
+   "thumb": 276,
    "weapon_class": "long_blade"
   },
   {
@@ -3876,7 +4089,7 @@
     "level": 25
    },
    "hint": "Reach Stonebreak 25",
-   "thumb": 266,
+   "thumb": 277,
    "weapon_class": "hammer"
   },
   {
@@ -3891,7 +4104,7 @@
     "level": 25
    },
    "hint": "Reach Reedlance 25",
-   "thumb": 267,
+   "thumb": 278,
    "weapon_class": "spear"
   },
   {
@@ -3906,7 +4119,7 @@
     "level": 25
    },
    "hint": "Reach Fangwork 25",
-   "thumb": 268,
+   "thumb": 279,
    "weapon_class": "dagger"
   },
   {
@@ -3921,7 +4134,7 @@
     "level": 25
    },
    "hint": "Reach Hewing 25",
-   "thumb": 269,
+   "thumb": 280,
    "weapon_class": "axe"
   },
   {
@@ -3936,7 +4149,7 @@
     "level": 25
    },
    "hint": "Reach Rootstaff 25",
-   "thumb": 270,
+   "thumb": 281,
    "weapon_class": "staff"
   },
   {
@@ -3951,7 +4164,7 @@
     "level": 25
    },
    "hint": "Reach Reaping 25",
-   "thumb": 271,
+   "thumb": 282,
    "weapon_class": "scythe"
   },
   {
@@ -3966,7 +4179,7 @@
     "level": 40
    },
    "hint": "Reach Thornblade 40",
-   "thumb": 272,
+   "thumb": 283,
    "weapon_class": "short_blade"
   },
   {
@@ -3981,7 +4194,7 @@
     "level": 40
    },
    "hint": "Reach Longedge 40",
-   "thumb": 273,
+   "thumb": 284,
    "weapon_class": "long_blade"
   },
   {
@@ -3996,7 +4209,7 @@
     "level": 40
    },
    "hint": "Reach Stonebreak 40",
-   "thumb": 274,
+   "thumb": 285,
    "weapon_class": "hammer"
   },
   {
@@ -4011,7 +4224,7 @@
     "level": 40
    },
    "hint": "Reach Reedlance 40",
-   "thumb": 275,
+   "thumb": 286,
    "weapon_class": "spear"
   },
   {
@@ -4026,7 +4239,7 @@
     "level": 40
    },
    "hint": "Reach Fangwork 40",
-   "thumb": 276,
+   "thumb": 287,
    "weapon_class": "dagger"
   },
   {
@@ -4041,7 +4254,7 @@
     "level": 40
    },
    "hint": "Reach Hewing 40",
-   "thumb": 277,
+   "thumb": 288,
    "weapon_class": "axe"
   },
   {
@@ -4056,7 +4269,7 @@
     "level": 40
    },
    "hint": "Reach Rootstaff 40",
-   "thumb": 278,
+   "thumb": 289,
    "weapon_class": "staff"
   },
   {
@@ -4071,7 +4284,7 @@
     "level": 40
    },
    "hint": "Reach Reaping 40",
-   "thumb": 279,
+   "thumb": 290,
    "weapon_class": "scythe"
   },
   {
@@ -4086,7 +4299,7 @@
     "level": 50
    },
    "hint": "Reach Thornblade 50",
-   "thumb": 280,
+   "thumb": 291,
    "weapon_class": "short_blade"
   },
   {
@@ -4101,7 +4314,7 @@
     "level": 50
    },
    "hint": "Reach Longedge 50",
-   "thumb": 281,
+   "thumb": 292,
    "weapon_class": "long_blade"
   },
   {
@@ -4116,7 +4329,7 @@
     "level": 50
    },
    "hint": "Reach Stonebreak 50",
-   "thumb": 282,
+   "thumb": 293,
    "weapon_class": "hammer"
   },
   {
@@ -4131,7 +4344,7 @@
     "level": 50
    },
    "hint": "Reach Reedlance 50",
-   "thumb": 283,
+   "thumb": 294,
    "weapon_class": "spear"
   },
   {
@@ -4146,7 +4359,7 @@
     "level": 50
    },
    "hint": "Reach Fangwork 50",
-   "thumb": 284,
+   "thumb": 295,
    "weapon_class": "dagger"
   },
   {
@@ -4161,7 +4374,7 @@
     "level": 50
    },
    "hint": "Reach Hewing 50",
-   "thumb": 285,
+   "thumb": 296,
    "weapon_class": "axe"
   },
   {
@@ -4176,7 +4389,7 @@
     "level": 50
    },
    "hint": "Reach Rootstaff 50",
-   "thumb": 286,
+   "thumb": 297,
    "weapon_class": "staff"
   },
   {
@@ -4191,7 +4404,7 @@
     "level": 50
    },
    "hint": "Reach Reaping 50",
-   "thumb": 287,
+   "thumb": 298,
    "weapon_class": "scythe"
   }
  ],
@@ -4387,6 +4600,38 @@
     "hip_11",
     "cape_19",
     "face_acc_02"
+   ]
+  },
+  {
+   "id": "windwarden",
+   "name": "Windwarden",
+   "theme": "biome:gale",
+   "pieces": [
+    "headgear_41",
+    "top_41",
+    "bottom_29",
+    "cape_23"
+   ]
+  },
+  {
+   "id": "soughmother",
+   "name": "Soughmother",
+   "theme": "boss:soughmother",
+   "pieces": [
+    "headgear_42",
+    "top_42",
+    "bottom_30",
+    "cape_24"
+   ]
+  },
+  {
+   "id": "sounding",
+   "name": "Sounding",
+   "theme": "endgame:sounding",
+   "pieces": [
+    "cape_25",
+    "headgear_43",
+    "top_43"
    ]
   },
   {
@@ -4594,6 +4839,40 @@
     "secret": "group_photo"
    },
    "hint": "A secret"
+  },
+  {
+   "id": "breath_wisp",
+   "num": 9,
+   "name": "Breath Wisp",
+   "sheet": "res://assets/companions/breath_wisp.png",
+   "glow": "res://assets/companions/breath_wisp_glow.png",
+   "light": [
+    150,
+    240,
+    225
+   ],
+   "source": {
+    "kind": "boss",
+    "boss": "soughmother"
+   },
+   "hint": "First victory over the Soughmother"
+  },
+  {
+   "id": "fathom_ray",
+   "num": 10,
+   "name": "Fathom Ray",
+   "sheet": "res://assets/companions/fathom_ray.png",
+   "glow": "res://assets/companions/fathom_ray_glow.png",
+   "light": [
+    150,
+    200,
+    255
+   ],
+   "source": {
+    "kind": "sounding",
+    "level": 15
+   },
+   "hint": "The Sounding: clear fathom 15"
   }
  ],
  "badges": [
@@ -4794,6 +5073,28 @@
     "kind": "free"
    },
    "hint": "Free"
+  },
+  {
+   "id": "gale",
+   "num": 18,
+   "name": "Gale Plume",
+   "atlas": 17,
+   "source": {
+    "kind": "boss",
+    "boss": "soughmother"
+   },
+   "hint": "First victory over the Soughmother"
+  },
+  {
+   "id": "fathom",
+   "num": 19,
+   "name": "Fathom Line",
+   "atlas": 18,
+   "source": {
+    "kind": "sounding",
+    "level": 20
+   },
+   "hint": "The Sounding: clear fathom 20"
   }
  ],
  "plates": [

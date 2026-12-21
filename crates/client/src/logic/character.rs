@@ -119,6 +119,9 @@ pub struct Character {
     /// Co-op: unfinished trades (journal) and world events paid (a defaulted field within save
     /// v5, added with protocol v14; older saves load with none).
     pub coop: crate::logic::party::CoopSave,
+    /// The Sounding (endgame): deepest fathoms, the run rewards were last paid in. A defaulted
+    /// field within save v5 (older saves load with none).
+    pub sounding: crate::logic::sounding::SoundingSave,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -160,6 +163,7 @@ impl Character {
             quests: QuestSave::default(),
             prof: crate::logic::prof::ProfSave::default(),
             coop: crate::logic::party::CoopSave::default(),
+            sounding: crate::logic::sounding::SoundingSave::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);

@@ -76,6 +76,12 @@
       "blurb": "A lethal blow leaves you at 1 HP instead (recharges in value seconds)." },
     { "id": "hearth_moth", "num": 25, "name": "Hearth Moth", "rarity": "Uncommon", "stack": "add", "max_copies": 2,
       "effects": [{ "kind": "mend_heal_pct", "value": 40 }], "drop": 9, "min_level": 2, "shop": 130, "value": 70,
-      "blurb": "Hearthmend heals more." }
+      "blurb": "Hearthmend heals more." },
+    {"id": "stormcrest_quill", "num": 26, "name": "Stormcrest Quill", "rarity": "Epic", "stack": "unique", "excludes": ["gale_plume", "rampart_stone"], "effects": [{"kind": "air_dashes", "value": 1}, {"kind": "airborne_damage_pct", "value": 30}, {"kind": "stat", "stat": "MaxHp", "value": -20}], "drop": 3, "min_level": 44, "value": 420, "blurb": "A galeshrike's crest feather: a second air dash and fiercer blows aloft, but a lighter frame."},
+    {"id": "soughing_gill", "num": 27, "name": "Soughing Gill", "rarity": "Rare", "stack": "diminish", "max_copies": 2, "effects": [{"kind": "airborne_kindle", "value": 8}], "drop": 5, "min_level": 44, "value": 300, "blurb": "Breathes while you fly: kindle builds every second your feet are off the ground."},
+    {"id": "galeglass_lens", "num": 28, "name": "Galeglass Lens", "rarity": "Rare", "stack": "unique", "effects": [{"kind": "wind_ward_pct", "value": 70}, {"kind": "stat", "stat": "Crit", "value": 5}], "drop": 5, "min_level": 44, "value": 280, "blurb": "Through it the wind looks still: gusts and great breaths barely move you."},
+    {"id": "cairn_heart", "num": 29, "name": "Cairn Heart", "rarity": "Rare", "stack": "unique", "excludes": ["quickstep_anklet"], "effects": [{"kind": "stat", "stat": "Defence", "value": 12}, {"kind": "thorns_pct", "value": 180}, {"kind": "stat", "stat": "MoveSpeed", "value": -12}], "drop": 4, "min_level": 44, "value": 300, "blurb": "A warden's stone heart: stand your ground and make every blow cost them."},
+    {"id": "shrike_talon", "num": 30, "name": "Shrike Talon", "rarity": "Rare", "stack": "add", "max_copies": 2, "effects": [{"kind": "kill_haste", "value": 20}, {"kind": "crit_damage_pct", "value": 15}], "drop": 5, "min_level": 45, "value": 290, "blurb": "Every kill quickens you for a moment, and crits bite deeper."},
+    {"id": "lantern_line_knot", "num": 31, "name": "Lantern-Line Knot", "rarity": "Epic", "stack": "unique", "effects": [{"kind": "revive_speed_pct", "value": 80}, {"kind": "aura_defence", "value": 6}, {"kind": "aura_regen", "value": 1}], "drop": 3, "min_level": 46, "value": 400, "blurb": "The wardens' rope-knot: allies near you stand firmer and mend, and you raise them quickly."}
   ]
 }

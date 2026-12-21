@@ -119,6 +119,9 @@ pub const DYE_CATALOG: &[Dye] = &[
     mk_dye("beacon_orange", "Beacon Orange", 255, 140, 40, Quest),
     mk_dye("wanderer_teal", "Wanderer's Teal", 40, 170, 160, Quest),
     mk_dye("kiln_glow", "Kiln Glow", 255, 110, 70, Quest),
+    // The Galewell (act 4): a still-brewed dye and the act's quest dye.
+    mk_dye("galeglass", "Galeglass", 170, 230, 235, Craft),
+    mk_dye("sough_breath", "Sough Breath", 110, 215, 200, Quest),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {
