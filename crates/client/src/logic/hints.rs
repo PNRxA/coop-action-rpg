@@ -126,6 +126,20 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "trials",
+        "Together",
+        "Lantern Trials",
+        "Open a trial at the Trial Gate ({move_up}); friends join from the gate. Ring the bell to begin. Ranks pay seals for the trial shop.",
+        true,
+    ),
+    h(
+        "trial_lantern",
+        "Together",
+        "Gloam Crossing",
+        "{move_up} takes or sets down the lantern. Its bearer can't fight, so guard them, and stay in its light: the gloom bites.",
+        true,
+    ),
+    h(
         "revive",
         "Together",
         "Reviving",

@@ -368,6 +368,7 @@ impl INode for Game {
                 || s.social.captures_input();
             s.quests.hud.set_suppressed(busy);
             let hint_busy = busy
+                || s.trials.results_up()
                 || covered
                 || menu
                 || self.pause.is_some()

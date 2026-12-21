@@ -274,14 +274,15 @@ impl TrialSession {
         }
     }
 
+    /// The results panel is up (hint cards wait for it).
+    pub fn results_up(&self) -> bool {
+        self.results.is_some()
+    }
+
     pub fn close_results(&mut self) {
         if let Some((mut r, _)) = self.results.take() {
             r.queue_free();
         }
-    }
-
-    pub fn results_open(&self) -> bool {
-        self.results.is_some()
     }
 
     /// We carry the lantern (can't attack, dash or cast).
@@ -958,6 +959,10 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     pub(super) fn trials_tick(&mut self, s: &mut Session, dt: f32) {
+        // (The UI tour shows a made-up tracker and results: leave them be.)
+        if super::ui_tour::fake(|f| f.trial) {
+            return;
+        }
         self.trials_hub_bot(s);
         let Some(room) = s.trials.room else {
             self.trials_draw_tracker(s, None);
@@ -1682,6 +1687,35 @@ impl Game {
     pub(super) fn trials_results_again(&mut self, s: &mut Session) {
         if let Some(lines) = s.trials.last_results.clone() {
             Self::trials_results_show(s, &lines);
+        }
+    }
+
+    /// Test hook (UI tour): a running Twinlock Vault's tracker.
+    pub(super) fn trials_tour_tracker(&mut self, s: &mut Session) {
+        let view = (
+            "Twinlock Vault - Sharp Teeth  3:12".to_owned(),
+            "Locks open 2/4".to_owned(),
+            Some(0.5),
+            "Lock 3: 1/2 plates held".to_owned(),
+        );
+        self.trials_draw_tracker(s, Some(view));
+    }
+
+    /// Test hook (UI tour): a trial room's bell, as in its antechamber.
+    pub(super) fn trials_tour_bell(&mut self, s: &mut Session) {
+        let (room, run) = (s.trials.room, s.trials.run.clone());
+        s.trials.room = Some(RunId::new(TrialKind::Lantern, 1, 12, 0));
+        s.trials.run = Some(Run::new(TrialKind::Lantern, V2::ZERO));
+        self.trials_bell_menu(s);
+        s.trials.room = room;
+        s.trials.run = run;
+    }
+
+    /// Test hook (UI tour): no made-up tracker or results left on screen.
+    pub(super) fn trials_tour_clear(&mut self, s: &mut Session) {
+        s.trials.close_results();
+        if s.trials.room.is_none() {
+            self.trials_draw_tracker(s, None);
         }
     }
 

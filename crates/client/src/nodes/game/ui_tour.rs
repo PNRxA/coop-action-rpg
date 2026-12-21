@@ -28,6 +28,8 @@ use crate::nodes::combat_hud::PartyEntry;
 pub(crate) struct Fake {
     pub party: Vec<PartyEntry>,
     pub boss: Option<(String, i32, i32, u8, u8)>,
+    /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
+    pub trial: bool,
 }
 
 thread_local! {
@@ -83,6 +85,8 @@ fn close_all(g: &mut Game) {
         }
         s.social.close_wheel_now();
         s.coop.wev.close_results();
+        fake(|f| f.trial = false);
+        g.trials_tour_clear(s);
         s.social.close_chat_now();
     });
 }
@@ -220,6 +224,19 @@ fn steps() -> Vec<Step> {
                 s.sounding.room = old;
             });
         }),
+        // Lantern Trials: the board at the Trial Gate, the shop, a room's bell.
+        ("map_trial_gate", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.trials_gate_menu(s));
+        }),
+        ("map_trial_shop", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.trials_shop(s, 0));
+        }),
+        ("map_trial_bell", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.trials_tour_bell(s));
+        }),
         ("pause_menu", 30, |g| {
             close_all(g);
             g.open_pause();
@@ -251,6 +268,19 @@ fn steps() -> Vec<Step> {
         ("social_chat", 20, |g| {
             close_all(g);
             with_session(g, |_, s| Game::open_chat(s));
+        }),
+        ("hud_trial_tracker", 40, |g| {
+            close_all(g);
+            fake(|f| f.trial = true);
+            with_session(g, |g, s| g.trials_tour_tracker(s));
+        }),
+        ("hud_trial_results", 40, |g| {
+            close_all(g);
+            fake(|f| f.trial = true);
+            with_session(g, |g, s| {
+                g.trials_tour_tracker(s);
+                Game::trials_results_sample(s);
+            });
         }),
         ("hud_event_results", 40, |g| {
             close_all(g);
