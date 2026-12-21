@@ -312,7 +312,10 @@ impl Game {
             );
             name.set_mouse_filter(MouseFilter::IGNORE);
             inner.add_child(&name);
-            let detail = if p.broken {
+            let detail = if p.newer {
+                // Not "unreadable": the player must not be nudged into deleting it.
+                "made by a newer game version: update to play".to_owned()
+            } else if p.broken {
                 "unreadable save (delete only)".to_owned()
             } else {
                 let mut d = format!("Combat {}  Total {}", p.level, p.total);

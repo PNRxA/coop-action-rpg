@@ -546,14 +546,24 @@ impl Character {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, self.to_json())?;
-        std::fs::rename(&tmp, path)?;
+        // Temp file + fsync + rename; the previous save is kept as `.bak`.
+        super::savefile::write_atomic(path, &self.to_json())?;
         Ok(())
     }
 
+    /// Loads a save; a corrupt or empty file falls back to its `.bak` (the previous save).
+    /// A save from a newer game version is refused, never replaced by its backup.
     pub fn load_from(path: &Path) -> Result<Self, SaveError> {
-        Self::from_json(&std::fs::read_to_string(path)?)
+        let (c, from_backup) = super::savefile::read_with_backup(path, Self::from_json, |e| {
+            matches!(e, SaveError::TooNew(_))
+        })?;
+        if from_backup {
+            eprintln!(
+                "[save] {} was unreadable; loaded its backup",
+                path.display()
+            );
+        }
+        Ok(c)
     }
 }
 

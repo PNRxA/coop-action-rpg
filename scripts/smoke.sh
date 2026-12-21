@@ -48,6 +48,7 @@ econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
 kit|150|core|abilities solo: bar, casts, ability hits, statuses, Hearthmend, class special
 skills|150|core|skills solo: running/jumping/fighting train skills, level-up, tree node
 migrate|60|core|a version-4 save loads converted into skills
+saves|90|core|a torn character save loads its backup; a newer-version account file is never overwritten
 zones|120||route bot walks hub -> rootwound -> hub
 multiplayer|150|core|two clients: drop-in, zone changes, party, travel to ally, migration, shared XP
 social|120||emotes, chat bubbles, profiles, inspect between two clients
@@ -283,6 +284,28 @@ JSON
   grep -q "Session started (solo) as Old Hero" "$D/migrate.log" || fail "migrated character did not play"
   no_errors "$D/migrate.log" || fail "errors loading a migrated save"
   grep -q '"version": 5' "$UD/characters_smoke-mig/old-hero.json" || fail "migrated save was not written back as v5"
+}
+
+stage_saves() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  # Two sessions make a save and its backup; then the save is torn (as by a crash).
+  gd --quit-after 300 -- --solo --zone=hub --name=Tess --profile=sv >"$D/s1.log" 2>&1
+  gd --quit-after 300 -- --solo --zone=hub --profile=sv >"$D/s2.log" 2>&1
+  local f="$UD/characters_sv/tess.json"
+  [ -f "$f" ] && [ -f "$f.bak" ] || fail "no save + backup after two sessions"
+  : >"$f"
+  gd --quit-after 300 -- --solo --zone=hub --profile=sv >"$D/s3.log" 2>&1
+  grep -q "unreadable; loaded its backup" "$D/s3.log" || fail "a torn save did not fall back to its backup"
+  grep -q "Session started (solo) as Tess" "$D/s3.log" || fail "the character was lost after a torn save"
+  # An account file from a newer game version stays byte-for-byte untouched.
+  local acct="$UD/characters_sv.account.json"
+  echo '{"version": 99, "account": {"vault": 12345}}' >"$acct"
+  local before
+  before=$(cksum <"$acct")
+  gd --quit-after 600 -- --solo --zone=hub --profile=sv >"$D/s4.log" 2>&1
+  [ "$(cksum <"$acct")" = "$before" ] || fail "a newer-version account file was overwritten"
+  grep -q "newer game version" "$D/s4.log" || fail "no warning about the newer account file"
+  for l in s1 s2 s3 s4; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_zones() {

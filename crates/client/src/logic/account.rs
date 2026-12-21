@@ -283,19 +283,20 @@ impl Account {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let tmp = path.with_extension("json.tmp");
-        std::fs::write(&tmp, self.to_json())?;
-        std::fs::rename(&tmp, path)?;
+        // Temp file + fsync + rename; the previous save is kept as `.bak`.
+        super::savefile::write_atomic(path, &self.to_json())?;
         Ok(())
     }
 
     /// Loads the account file; a missing file is a fresh account.
     pub fn load_from(path: &Path) -> Result<Self, SaveError> {
-        match std::fs::read_to_string(path) {
-            Ok(s) => Self::from_json(&s),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
-            Err(e) => Err(e.into()),
+        if !path.exists() && !super::savefile::backup_path(path).exists() {
+            return Ok(Self::default());
         }
+        super::savefile::read_with_backup(path, Self::from_json, |e| {
+            matches!(e, SaveError::TooNew(_))
+        })
+        .map(|(a, _)| a)
     }
 
     // -- stash --------------------------------------------------------------------------------

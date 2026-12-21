@@ -136,7 +136,7 @@ fn save(s: &Settings) {
     let path = ProjectSettings::singleton()
         .globalize_path(&settings_path())
         .to_string();
-    if let Err(e) = std::fs::write(&path, json) {
+    if let Err(e) = crate::logic::savefile::write_atomic(std::path::Path::new(&path), &json) {
         godot_warn!("[settings] failed to save {path}: {e}");
     }
 }

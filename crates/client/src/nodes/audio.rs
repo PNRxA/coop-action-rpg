@@ -384,7 +384,7 @@ impl AudioDirector {
         let path = ProjectSettings::singleton()
             .globalize_path(SETTINGS_PATH)
             .to_string();
-        if let Err(e) = std::fs::write(&path, json) {
+        if let Err(e) = crate::logic::savefile::write_atomic(std::path::Path::new(&path), &json) {
             godot_warn!("[audio] failed to save {path}: {e}");
         }
     }

@@ -18,6 +18,8 @@ pub struct ProfileInfo {
     pub total: u32,
     /// Save could not be read (shown, but can only be deleted).
     pub broken: bool,
+    /// ...because a newer version of the game wrote it (update the game to play it).
+    pub newer: bool,
     /// Look with gear and wardrobe applied (for the select screen preview).
     pub appearance: Option<coop_protocol::Appearance>,
     pub title: Option<&'static str>,
@@ -85,8 +87,10 @@ impl ProfileStore {
                         level: super::social::shown_level(&c),
                         total: c.total_level(),
                         broken: false,
+                        newer: false,
                     },
-                    Err(_) => ProfileInfo {
+                    Err(e) => ProfileInfo {
+                        newer: matches!(e, SaveError::TooNew(_)),
                         name: id.clone(),
                         id,
                         level: 0,
@@ -131,6 +135,8 @@ impl ProfileStore {
 
     pub fn delete(&self, id: &str) -> Result<(), SaveError> {
         std::fs::remove_file(self.path_of(id))?;
+        // A deliberate (confirmed) delete: the backup goes too.
+        std::fs::remove_file(super::savefile::backup_path(&self.path_of(id))).ok();
         if self.last_used().as_deref() == Some(id) {
             std::fs::remove_file(self.dir.join(LAST_FILE)).ok();
         }

@@ -53,6 +53,9 @@ pub(super) struct EconState {
     save_t: f32,
     sync_t: f32,
     pub(super) rng: Option<Rng>,
+    /// The account file was written by a newer game version: play with a fresh account in
+    /// memory and never write over that file.
+    pub(super) readonly: bool,
     pub station: Option<Station>,
     pub layer: Option<Gd<godot::classes::CanvasLayer>>,
     pub selftest: Option<super::econ_selftest::EconSelfTest>,
@@ -103,11 +106,21 @@ impl Game {
         let path = self.account_file();
         let e = &mut self.rpg.econ;
         if e.account.is_none() || e.path != path {
+            e.readonly = false;
             let acct = if path.as_os_str().is_empty() {
                 Account::default()
             } else {
                 match Account::load_from(&path) {
                     Ok(a) => a,
+                    Err(crate::logic::character::SaveError::TooNew(v)) => {
+                        // Renaming it away (as for broken files) lost the stash and unlocks
+                        // to an older build; keep it and don't save over it.
+                        godot_warn!(
+                            "account save is from a newer game version ({v}); not touching it"
+                        );
+                        e.readonly = true;
+                        Account::default()
+                    }
                     Err(err) => {
                         // Keep the unreadable file for inspection instead of overwriting it.
                         godot_warn!("account save unreadable ({err}); starting a fresh one");
@@ -151,7 +164,7 @@ impl Game {
     pub(super) fn econ_save(&mut self) {
         self.rpg.econ.dirty = false;
         let path = self.rpg.econ.path.clone();
-        if path.as_os_str().is_empty() {
+        if path.as_os_str().is_empty() || self.rpg.econ.readonly {
             return;
         }
         if let Some(a) = &self.rpg.econ.account

@@ -1135,7 +1135,9 @@ impl Game {
             } else {
                 "  "
             };
-            let text = if p.broken {
+            let text = if p.newer {
+                format!("{mark}{} (newer game version)", p.name)
+            } else if p.broken {
                 format!("{mark}{} (unreadable save)", p.name)
             } else {
                 format!("{mark}{}  Lv {}", p.name, p.level)

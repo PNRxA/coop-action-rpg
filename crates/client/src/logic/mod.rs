@@ -34,6 +34,7 @@ pub mod prefs;
 pub mod profiles;
 pub mod projectile;
 pub mod reach;
+pub mod savefile;
 pub mod sheet;
 pub mod shop;
 pub mod skills;

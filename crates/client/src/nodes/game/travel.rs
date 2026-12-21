@@ -451,7 +451,9 @@ impl ZoneFlow {
         if let Some(dir) = self.progress_path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        if let Err(e) = std::fs::write(&self.progress_path, self.progress.to_json()) {
+        if let Err(e) =
+            crate::logic::savefile::write_atomic(&self.progress_path, &self.progress.to_json())
+        {
             godot_warn!("failed to save world progress: {e}");
         }
     }
