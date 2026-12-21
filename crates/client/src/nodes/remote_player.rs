@@ -52,24 +52,23 @@ impl RemotePlayer {
         let mut label = Label::new_alloc();
         label.set_text(name);
         label.add_theme_font_size_override("font_size", 8);
-        label.set_position(Vector2::new(-45.0, -62.0));
-        label.set_size(Vector2::new(90.0, 10.0));
+        label.set_position(Vector2::new(-60.0, -62.0));
+        label.set_size(Vector2::new(120.0, 10.0));
         label.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        label.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
-        label.add_theme_constant_override("outline_size", 2);
-        // Bitmap font from the pixel UI skin.
+        // Bitmap fonts can't draw `outline_size` outlines: use the pre-outlined HUD font so
+        // the name stays readable over bright backgrounds (crystal, lava, sky).
         super::theme::apply(&mut label);
+        super::theme::use_outline_font(&mut label);
         // Title under the name (hidden until the player's profile names one).
         let mut title = Label::new_alloc();
         title.add_theme_font_size_override("font_size", 8);
-        title.set_position(Vector2::new(-45.0, -61.0));
-        title.set_size(Vector2::new(90.0, 10.0));
+        title.set_position(Vector2::new(-60.0, -61.0));
+        title.set_size(Vector2::new(120.0, 10.0));
         title.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         title.add_theme_color_override("font_color", super::theme::COL_ACCENT);
-        title.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
-        title.add_theme_constant_override("outline_size", 2);
         title.set_visible(false);
         super::theme::apply(&mut title);
+        super::theme::use_outline_font(&mut title);
         let mat = flash_material();
         rig.set_material(&mat);
         inherit_material(&rig.clone().upcast());
@@ -109,15 +108,15 @@ impl RemotePlayer {
         }
         if let Some(l) = &mut self.label {
             l.set_position(Vector2::new(
-                -45.0,
-                if self.has_title { -70.0 } else { -62.0 },
+                -60.0,
+                if self.has_title { -71.0 } else { -62.0 },
             ));
         }
     }
 
     /// Local y (above the feet) where bubbles sit: just above the nameplate.
     pub fn bubble_y(&self) -> f32 {
-        if self.has_title { -72.0 } else { -64.0 }
+        if self.has_title { -73.0 } else { -64.0 }
     }
 
     pub fn set_appearance(&mut self, appearance: &Appearance) {

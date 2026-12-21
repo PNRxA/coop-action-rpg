@@ -58,6 +58,8 @@ struct Wheel {
     /// Opened by holding the emote input; releasing it with a slot highlighted sends.
     held: bool,
     keys_down: [bool; 10],
+    /// Where the wheel's centre is on screen (around the player).
+    center: Vector2,
 }
 
 struct Inspect {
@@ -459,8 +461,12 @@ impl Game {
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.set_mouse_filter(MouseFilter::IGNORE);
         theme::apply(&mut root);
-        // Backing disc so the wheel reads over any background.
+        // Around the player (it used to open at screen centre, away from the character when
+        // the camera is clamped at a zone edge), kept fully on screen.
         let r = WHEEL_R + 17.0;
+        let center = wheel_center(s);
+        root.set_position(center - WHEEL_CENTER);
+        // Backing disc so the wheel reads over any background.
         let mut disc = godot::classes::Panel::new_alloc();
         let mut sb = godot::classes::StyleBoxFlat::new_gd();
         sb.set_bg_color(Color::from_rgba(0.06, 0.04, 0.10, 0.72));
@@ -518,6 +524,7 @@ impl Game {
             hover: None,
             held,
             keys_down,
+            center,
         });
     }
 
@@ -567,7 +574,7 @@ impl Game {
         if hover.is_none()
             && let Some(vp) = s.social.layer.get_viewport()
         {
-            let m = vp.get_mouse_position() - WHEEL_CENTER;
+            let m = vp.get_mouse_position() - w.center;
             if m.length() > 18.0 && m.length() < WHEEL_R + 30.0 {
                 hover = wheel_slot(m.x, m.y, 18.0);
             }
@@ -971,6 +978,20 @@ impl Game {
         img.save_png(path.to_string_lossy().as_ref());
         godot_print!("[social] screenshot {}", path.display());
     }
+}
+
+/// Screen position for the emote wheel's centre: on the player's body, clamped so the whole
+/// wheel (disc, caption and hint) stays inside the 640x360 view.
+fn wheel_center(s: &Session) -> Vector2 {
+    use godot::classes::CanvasItem;
+    let body = s.player.clone().upcast::<CanvasItem>();
+    let feet = body.get_global_transform_with_canvas().origin;
+    let at = feet - Vector2::new(0.0, 20.0);
+    let r = WHEEL_R + 17.0;
+    Vector2::new(
+        at.x.clamp(r + 2.0, 640.0 - r - 2.0).max(r),
+        at.y.clamp(r + 2.0, 360.0 - (WHEEL_R + 33.0)),
+    )
 }
 
 fn number_key(i: usize) -> Key {
