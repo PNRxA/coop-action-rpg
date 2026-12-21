@@ -11,8 +11,9 @@ any time, with no lobby and no player cap.
 - Professions: mine, forage, fish and scrounge resource nodes with quick skill checks; cook, brew and smith at stations.
 - Instanced loot, eight weapon classes, abilities, relics and status effects.
 - A hub town with a merchant, forge, shared stash, daily bounties and a compendium.
-- Ten NPCs with dialogue, a 14-quest story, side quests, a quest log and a skippable tutorial.
-- Nineteen zones across three biomes, two bosses, waypoints and secrets.
+- Eleven NPCs with dialogue, a 21-quest story in four acts, side quests, a quest log and a skippable tutorial.
+- Twenty-six zones across four biomes, three bosses, waypoints, secrets, gusts and updrafts.
+- The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
 - Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses, companions and shareable outfit codes, earned across the game.

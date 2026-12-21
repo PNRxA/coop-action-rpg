@@ -12,7 +12,7 @@ dest_files=["res://.godot/imported/exploration_gale.ogg-2f777eeacf99db852d58e521
 
 [params]
 
-loop=false
+loop=true
 loop_offset=0
 bpm=0
 beat_count=0

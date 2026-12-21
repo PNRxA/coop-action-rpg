@@ -389,9 +389,9 @@ SM = 160
 def soughmother(pose="glide", f=0, wing=0.0, bank=0.0, mouth=0.0, gills=0.5, fade=0.0, eye="open", rest=0.0):
     """wing: -1 down .. 1 up; bank: -1..1 tilt; mouth 0..1 open; rest: 1 = folded on the floor."""
     p = Painter(SM, SM)
-    cx = 74.0
-    cy = 84.0 + rest * 8
-    span = 64.0 * (1 - rest * 0.45)
+    cx = 72.0
+    cy = 86.0 + rest * 8
+    span = 72.0 * (1 - rest * 0.45)
     # whip tail with rose lamp-ribbons
     for side in (0,):
         pts = []
@@ -409,20 +409,43 @@ def soughmother(pose="glide", f=0, wing=0.0, bank=0.0, mouth=0.0, gills=0.5, fad
     # wings, seen from the side: both beat together (up / down), the far one darker and
     # offset back; each is a broad triangle from the body to a long swept tip.
     def wing_shape(side_far):
+        # A curved leading edge out to a long swept tip, a scalloped trailing edge back.
         lift = wing * (1 - rest)
         reach = span * (0.95 if side_far else 1.0)
         dx = -10 if side_far else 0
-        tip = (cx - 14 + dx - bank * 8, cy - lift * reach + (6 if side_far else 14) * (1 - abs(lift)) + rest * 8)
-        trail = (cx - 34 + dx, cy + 2)
-        lead = (cx + 24 + dx * 0.5, cy - 3)
-        mid_lead = (cx + 6 + dx, cy - lift * reach * 0.55 - 4 * (1 if lift >= 0 else -1))
-        mid_trail = (cx - 28 + dx, cy - lift * reach * 0.45)
-        return p.poly([lead, mid_lead, tip, mid_trail, trail])
-    far = wing_shape(True)
-    p.seg(far & p.rect(1, 1, SM - 2, SM - 2), DUSK_R, top=1, bottom=0, back=1, outline_color=OUT,
+        tip = (cx - 16 + dx - bank * 8, cy - lift * reach + (6 if side_far else 14) * (1 - abs(lift)) + rest * 8)
+        lead = (cx + 26 + dx * 0.5, cy - 3)
+        root_t = (cx - 36 + dx, cy + 2)
+        pts = []
+        for i in range(7):            # leading edge: bowed outward
+            t = i / 6
+            x = lead[0] + (tip[0] - lead[0]) * t
+            y = lead[1] + (tip[1] - lead[1]) * t
+            bow = math.sin(t * math.pi) * 7 * (1 if tip[1] < cy else -1)
+            pts.append((x + bow * 0.4, y - bow * 0.6))
+        for i in range(1, 10):        # trailing edge: three scallops back to the body
+            t = i / 9
+            x = tip[0] + (root_t[0] - tip[0]) * t
+            y = tip[1] + (root_t[1] - tip[1]) * t
+            sc = abs(math.sin(t * math.pi * 3)) * 3.5 * (1 - t)
+            inward = (cy - y) * 0.12
+            pts.append((x + sc * 0.5, y + inward + sc * (1 if tip[1] < cy else -1)))
+        return p.poly(pts)
+
+    def wing_marks(mask, side_far):
+        # rose markings near the leading edge and a pale band (a ray's spots)
+        lift = wing * (1 - rest)
+        for k in range(4):
+            t = 0.25 + k * 0.17
+            x = cx + 18 - t * 44 + (-10 if side_far else 0)
+            y = cy - lift * span * t * 0.8 - 2
+            p.put(p.ell(x, y, 1.6, 1.2) & mask, ROSE_R[4] if not side_far else ROSE_R[2])
+    far = wing_shape(True) & p.rect(1, 1, SM - 2, SM - 2)
+    p.seg(far, DUSK_R, top=1, bottom=0, back=1, outline_color=OUT,
           details=[(p.line((cx - 10, cy - 2), (cx - 20, cy - wing * span * 0.7)), 3)])
+    wing_marks(far, True)
     # body: a broad flat disc
-    body = p.ell(cx, cy, 42, 13 - rest * 2, -0.06 * bank)
+    body = p.ell(cx, cy, 46, 14 - rest * 2, -0.06 * bank)
     p.seg(body, SLATE_R, top=1, bottom=1, back=1, outline_color=OUT,
           details=[(p.line((cx - 26, cy - 3), (cx + 24, cy - 6)), 5)])
     # pale belly underside
@@ -434,18 +457,19 @@ def soughmother(pose="glide", f=0, wing=0.0, bank=0.0, mouth=0.0, gills=0.5, fad
         gx = cx - 18 + k * 8
         p.put(p.line((gx, cy + 4), (gx + 1, cy + 7)) & body, gc)
     # near wing (front), banded with a pale leading edge
-    near = wing_shape(False)
-    p.seg(near & p.rect(1, 1, SM - 2, SM - 2), FEATHER_R, top=1, bottom=1, back=1, outline_color=OUT,
+    near = wing_shape(False) & p.rect(1, 1, SM - 2, SM - 2)
+    p.seg(near, FEATHER_R, top=1, bottom=1, back=1, outline_color=OUT,
           details=[(p.line((cx - 4, cy - 2), (cx - 12, cy - wing * span * 0.75)), 3),
                    (p.line((cx - 18, cy - 1), (cx - 22, cy - wing * span * 0.5)), 3)])
     edge = near & ~R.erode(near)
     p.put(edge & ~(R.dilate(near) & ~near) & p.rect(1, 1, SM - 2, SM - 2), FEATHER_R[6])
+    wing_marks(near, False)
     # wind-worn bone ridges along the back
     for k in range(5):
         rx = cx - 20 + k * 9
         p.put(p.ell(rx, cy - 11, 2.2, 1.6) & ~belly, BONE_R[5])
     # head: a blunt wide mouth at the front with swallowed lamplight inside
-    mx, my = cx + 42, cy + 1
+    mx, my = cx + 46, cy + 1
     head = p.ell(mx - 4, my - 1, 10, 9 - rest * 2)
     p.seg(head, SLATE_R, top=1, bottom=1, back=1, outline_color=OUT)
     # cephalic horns (curled lobes)

@@ -117,6 +117,22 @@ shows a tracker line (top centre) with what, where and how long.
 - **Mid-dialogue**: a player in a dialogue re-sends `Talking` when someone joins their zone, so
   the newcomer sees the bubble (stage `coop-party`).
 
+## The Galewell and the Sounding (act 4)
+
+- Gusts and updrafts run on the wall clock like the vents: every client sees the same cycle and
+  moves its own player; enemies ignore the wind. The Soughmother's inhale pulls each player
+  toward her mouth on that player's own client, from her replicated state (no messages).
+- Galeshrikes rake *airborne* players: the authority infers "airborne" for remote players from
+  their animation (jump, fall, dash, down-slash, wall slide). Cairnwardens link with the
+  nearest other warden on the authority's side; the link (`r`) is in the wire state, so every
+  client shows the ward ring and a new authority continues it.
+- The Soughmother's lances are per player (one on each, more per phase), her summons and
+  stagger meter scale with the party like the other bosses; the arena takes late joiners and
+  hand-over exactly as the Kilnwraith's (smoke `boss3-coop`).
+- **The Sounding** needs no protocol change: a room's zone id carries its week, run, depth and
+  modifiers, so drop-in mid-run is travel-to-ally into that zone; landing votes are shared prop
+  state. Details: [ENDGAME.md](ENDGAME.md).
+
 ## Scale
 
 Measured on the shared 4-core development machine (debug game builds, release relay).
@@ -150,6 +166,7 @@ in one zone.
   `logic::trade` (state machine, commit, no loss), `logic::party` (markers, travel rules,
   combos), `logic::exploits` (trading mints nothing), `interest` and `hub` in the relay.
 - Smoke stages: `coop-party` (pings, mid-dialogue late join, a saved trade), `coop-travel`,
-  `world-event` (a vigil with two late joiners), `coop-crowd`; plus the existing `boss-coop`.
+  `world-event` (a vigil with two late joiners), `coop-crowd`; plus the existing `boss-coop`,
+  and for act 4 `boss3-coop` and `sounding-coop` (a third player drops into a running dive).
 - `--world-event=<kind>[@zone][:period[:duration]]` replaces the schedule (every client of a test
   passes the same value): e.g. `vigil@mossgate_walk:60:50`.

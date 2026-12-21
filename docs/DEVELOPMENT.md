@@ -78,6 +78,7 @@ menus.
 | `--cosmetics-test=coop-a\|coop-b\|codes\|migrate\|crowd=N` `--layered-rig` | Cosmetics checks and the crowd benchmark ([COSMETICS.md](COSMETICS.md#tests)). |
 | `--prof-test` / `--prof-test=coop [--prof-feast]` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
 | `--prof-bot` | The bot plays any professions skill check that's started. |
+| `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
 
 ### Test hooks
@@ -108,6 +109,7 @@ menus.
 | `--shot-every=1` | Seconds between fight-bot screenshots (default 0.45). |
 | `--world-shots=/tmp/w` | PNG of every zone and the world map, then quit (`just world-shots DIR`). |
 | `--world-shots-detail` | Also capture 1:1 tiles of every zone. |
+| `--world-shots-zones=a,b` | Only these zones. |
 | `--menu-shot=/tmp/m` | PNG of the Kit tab (use with `--learn-all`). |
 | `--skills-shot=/tmp/s` | PNGs of the skills list, trees, level-up toast and HUD. |
 | `--prof-shots=/tmp/p` | With `--prof-test`: PNGs of the skill checks, station screens and the focus hit. |

@@ -20,7 +20,7 @@ edge), the world-map rectangles don't overlap and every zone is reachable from t
 // Comments start with // (only in the header; `#` is solid rock in the grid).
 zone mossgate_walk           id: [a-z0-9_], must match the file name
 name Mossgate Walk           shown on the zone banner and world map
-biome ruins                  tileset + backdrop: ruins | crystal | foundry
+biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale
 map -80 4                    top-left of the zone in world tiles (world map layout)
 start                        exactly one zone: where new players arrive (the hub)
 seed 7                       optional: decoration randomness (defaults to a hash of the id)
@@ -71,6 +71,9 @@ through it). The validator fails if no floor is found.
 | `V` | steam vent in the floor: hisses 0.8 s, then a scalding column `height` tiles tall for 1 s, every `period` s (offset `phase`) | `vent [period] [phase] [height]` (defaults 3.2 0 4) |
 | `~` | crumbling ledge (one tile, surface on the cell's top): shakes 0.5 s under whoever stands on it, falls, re-forms 3.5 s later; shared in the zone | `crumble` |
 | `<` / `>` | conveyor belt segment (solid, top half of its cell — put it in the floor row): carries what stands on it left / right at 50 px/s | `conveyor left\|right\|<speed>` |
+| — | gust lane (Galewell): `w` x `h` tiles from this cell (its bottom-left); a pennant flutters 0.9 s, then it shoves players `left`/`right` for `on` s every `period` s (offset `phase`); wall clock, shared for free; a dash cuts through | `gust left\|right <w> <h> [period] [phase] [on]` (defaults 5 0 1.8) |
+| — | updraft (Galewell): a column two tiles wide rising `h` tiles from this cell that lifts players (Down sinks out); with a `period` it runs `on` s of every period, sputtering before it stops (0 = always on) | `updraft <h> [period] [phase] [on]` |
+| — | the Sounding well (the endgame's entrance; Up = start or join a dive, [ENDGAME.md](ENDGAME.md)) | `sounding` |
 | `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
 | — | decorative prop from `props/props.json` (e.g. `furnace`, `anvil_stack`, `crucible`, `pipe_valve`, `chain_hoist` — the hoist hangs from the ceiling above its cell) | `prop <sheet>` |
 | `&` / `%` / `!` | forge / stash chest / bounty board (Up = open the station screen) | `forge` / `stash` / `board` |
@@ -106,7 +109,12 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   `cinderpot` (lobber: it backs away, so leave it floor behind it), `sparkmite` (swarm: place 2-4
   close together in the air), `kilnwraith` (the second boss: a wide flat kiln with walls on both
   sides; `ai.boss.arena_half` in `enemies.json` must match the arena's half width, the walls it
-  perches on).
+  perches on); act 4: `galeshrike` (anti-air skimmer: place it in the air; give it width to rake
+  across), `reelhook` (grappler: a floor with a few tiles of run-up), `cairnwarden` (place two
+  within ~6 tiles of each other so they link), `hushpiper` (summoner: put two `hushmote summon`
+  spawners next to it, it wakes the dormant ones nearest it), `soughmother` (the third boss: a
+  long arena with headroom; `arena_half` = the arena's half width; updrafts near its ends help
+  players reach her).
 - **Flags**: `elite` always spawns an elite (tinted, bigger, tougher, one modifier, better
   loot) - use it for chest guards; everything else rolls elites by chance (more likely with
   more players). `summon` makes a boss minion: dormant (and not counted anywhere) until the
@@ -136,7 +144,19 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   sparkmites by the loft; Bellows Shaft (36) slagworms at the bottom, an anvilback on a ledge,
   cinderpots and sparkmites up the flue; Ember Vault (38) an elite cinderpot; Crucible Hall (38)
   a room gate east (anvilbacks, slagworm, cinderpots, sparkmites); The Great Kiln (42) the
-  Kilnwraith; Cinder Lift (40) a rest stop (waypoint, shrine), no enemies.
+  Kilnwraith; Cinder Lift (40) a rest stop (waypoint, shrine), no enemies, whose floor shaft
+  leads down to act 4.
+  Round 3, the Galewell: Sighing Stair (44) galeshrikes over the shelves, a reelhook, a gust
+  lane and an updraft to teach both; Windbreak Gallery (45, the rest stop: waypoint, shrine,
+  camp-fire, Corra, the Sounding well) a hushpiper with motes on the walkway, a reelhook, a
+  galeshrike; Chime Spires (46) a vertical climb on both sides of a central spire (an updraft
+  that breathes on the east side), galeshrikes, a hushpiper, a reelhook, a rotten-plank bridge
+  over the top and a secret wall to the Hushed Reliquary (49, an elite cairnwarden, two
+  chests); Banner Bridges (47) three spans with gust lanes and rotten planks, a cairnwarden pair
+  on the middle span, reelhooks, galeshrikes, updrafts back up out of the chasm; Breathing Hall
+  (48) two room-gated rooms (wardens, a hushpiper with motes, reelhooks, a galeshrike, a
+  breathing updraft by the door, a long floor gust); the Soughing Throat (50) the Soughmother,
+  two updrafts, five dormant minions (galeshrikes, hushmotes).
 
 NPC placements (`npc`): Lanternrest has Wick by the shrine, Hask / Odile / Bran beside their
 stations, and spots for Tamsin, Fen, Nell and Mott that fill as the story goes; Tamsin waits in
@@ -262,7 +282,7 @@ every lit waypoint (the start zone's is always lit), and **Travel to <ally> (<zo
 members in other zones — you arrive at that zone's waypoint (or shrine) and, once the
 `ZoneWelcome` tells where they stand, right next to them. Shrines offer Rest and the ally
 travel. Current waypoints: Lanternrest, Glimmerdeep Hall, Ivy Cistern, Geode Hollow,
-Cinderworks Gate, Cinder Lift.
+Cinderworks Gate, Cinder Lift, Windbreak Gallery.
 
 Exploration moments — first visit to a zone, a secret wall found, a waypoint lit, a lever
 pulled — each go through one call site, `Game::on_discovery(Discovery::…, id)` in

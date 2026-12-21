@@ -453,6 +453,21 @@ impl Game {
             return;
         }
         if r.is_landing() {
+            // With `--shots`: show the landing's vote list a moment and photograph it.
+            if let Some(dir) = self.opts.shots.clone()
+                && s.sounding.my_vote.is_none()
+            {
+                if !s.zone.overlay_open() {
+                    let pos = s.player.bind().feet();
+                    self.sounding_open(s, pos);
+                    return;
+                }
+                if s.sounding.t < 3.0 {
+                    return;
+                }
+                self.combat_screenshot(&dir, "sounding_landing");
+                s.zone.close_overlay();
+            }
             if s.sounding.my_vote.is_none() {
                 s.sounding.my_vote = Some(0);
                 let me = s.my_id.map_or(0, |p| p.0);
@@ -462,7 +477,7 @@ impl Game {
                     state: 1,
                 }));
                 godot_print!("[sounding] bot voted 0");
-            } else if s.sounding.t > 3.0 {
+            } else if s.sounding.t > 4.0 {
                 self.sounding_descend(s);
             }
         } else if s.sounding.cleared && s.sounding.t > 2.0 {

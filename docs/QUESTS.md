@@ -1,7 +1,7 @@
 # NPCs, dialogue and quests
 
-Lanternrest has people now: ten named NPCs, a dialogue box, a quest log and a short story in
-three acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
+Lanternrest has people now: eleven named NPCs, a dialogue box, a quest log and a story in
+four acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
 embeds the same files as the fallback):
 
 | File | What |
@@ -27,19 +27,35 @@ Colossus, the lamp-bearer that once carried fire up from the kiln and now hoards
 Cinderworks) rescues Nell, a foundry apprentice, and learns that Mott cracked the old kiln seal
 for "one jar" and woke the Kilnwraith, which has been drinking every lamp since. Quench it and
 the lamps of Lanternrest relight — and Mott, listening at the cold kiln, hears a draught below
-the floor: the kiln was a lid. (Room for act 4.)
+the floor: the kiln was a lid. Act 4 (the Galewell) follows the draught down the Cinder Lift's
+old shaft into a wind-scoured chasm, where Corra Windlass, the last of its wardens, explains: the
+chasm is the Underways' breath. Warmth sinks down to the Soughmother and she breathes it back up
+as the draughts that keep every lamp alive; since the kiln-lid cracked she only breathes in. The
+lamplighters' old song ("light goes down to the long breath, and the long breath sends it home")
+and the wardens' records agree on the cure: make her gasp. Beaten, she breathes out, every lamp in
+the Underways flares at once, and Mott opens (or keeps) his last jar. Corra keeps the Sounding,
+the wardens' lantern line into the deep (the endgame, [ENDGAME.md](ENDGAME.md)).
 
 **NPCs**: Wick Amberly (lamplighter, guide), Pell (merchant, moth-folk), Bran Ironsides (smith),
 Odile Fairweather (stash), Warden Hask (bounty board), Tamsin Quell (cartographer, rescued),
 Sister Fen (healer, rescued), Jory Pocketts (wandering trader: Rootwound, later the Cinderworks
-Gate), Mott the Jarkeeper (the odd recurring figure), Nell Tinder (foundry apprentice, rescued).
+Gate), Mott the Jarkeeper (the odd recurring figure), Nell Tinder (foundry apprentice, rescued),
+Corra Windlass (the last warden of the Galewell; stays in the Windbreak Gallery).
 Rescued NPCs move into the hub with their furniture (map table, cot and herbs, workbench); after
 the ending Mott moves in too.
 
-**Main chain** (14): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
+**Main chain** (21): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
 The Dimming, Lost Lines, Down the Hollow, Glimmer and Grief, The Lamp-Bearer (Colossus), What It
 Carried, Through the Cinderworks Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
-Home. **Side quests** (25), at least one per non-combat skill: Proof of the Hammer, Small
+Home; act 4: The Draught Below (Mott), The Last Warden, Ropes and Ribbons, What the Wind Carries
+(a trip home to ask Wick), The Breathing Hall, The Soughmother, First Breath (Corra, then Wick and
+Mott in Lanternrest). **Act 4 side quests** (9): Shrike Season, Cut Lines, Chime Salvage
+(Scrounging) from Corra; Twin Wards (co-op optional objective) and The Pipers' Hush from Hask;
+Galeglass Samples (Nell, Delving), Windthistle Tea (Fen, Foraging), Fish That Fly (Wick, Angling),
+Ride the Breath (Tamsin, Vaulting: the high east ledge of the Chime Spires; the updraft helps).
+Saves that finished Embers Home before act 4 existed start The Draught Below on load
+(`QuestSave::continue_chains`); returning characters who already beat the Soughmother are placed
+at First Breath. **Side quests before act 4** (25), at least one per non-combat skill: Proof of the Hammer, Small
 Repairs (Anvilwork), Odile's Ledger (Gleaning), A Coin Well Spent, Jory's Dropped Pack, Jory's
 Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder, Signal Fires
 (Kinship), Warm Hands (Tending), The Lamplighter's Dash (Stride, a timed run), Up the Flue

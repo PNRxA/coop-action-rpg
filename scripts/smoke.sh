@@ -787,7 +787,7 @@ stage_boss2-coop() { boss_coop wraith_arena 78 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 
 stage_boss3() {
-  gd --quit-after 14000 -- --solo --bot --fight --zone=sough_arena --hit-mul=200 --invulnerable --profile=boss3-solo >"$D/boss3-solo.log" 2>&1
+  gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=90 --invulnerable --profile=boss3-solo >"$D/boss3-solo.log" 2>&1
   for want in "\[boss\] intro 1 e=[0-9]* (The Soughmother)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
       "\[boss\] summoned [1-9]" "\[boss\] victory over soughmother e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss3)"; do
     grep -q -- "$want" "$D/boss3-solo.log" || fail "solo Soughmother: missing '$want'"
@@ -822,26 +822,26 @@ stage_sounding() {
 
 stage_sounding-coop() {
   start_server
-  # Alpha starts the dive and goes down; Bravo dives along with the same bot; Charlie drops in
-  # later from the well through travel-to-ally and must land in the same room.
+  # Alpha starts the dive and goes down; Bravo follows at once and Charlie later, both from the
+  # well through travel-to-ally (the party window's channel): each must land in Alpha's room.
   gd --quit-after 30000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Alpha --bot --fight --sounding-bot=6 --hit-mul=40 --invulnerable --profile=sd-a >"$D/sda.log" 2>&1 &
   local A=$!
   wait_log "$D/sda.log" "\[sounding\] new dive" || fail "Alpha never started a dive"
-  gd --quit-after 26000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Bravo --bot --fight --travel-to-player=3 --hit-mul=40 --invulnerable --profile=sd-b >"$D/sdb.log" 2>&1 &
+  gd --quit-after 26000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Bravo --bot --route= --travel-to-player=3 --invulnerable --profile=sd-b >"$D/sdb.log" 2>&1 &
   local B=$!
   wait_log "$D/sda.log" "\[sounding\] fathom 3 cleared" 900 || fail "Alpha did not reach fathom 3"
-  gd --quit-after 12000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Charlie --bot --fight --travel-to-player=2 --hit-mul=40 --invulnerable --profile=sd-c >"$D/sdc.log" 2>&1 &
+  gd --quit-after 12000 -- --connect="$URL" --world=sound --zone=windbreak_gallery --name=Charlie --bot --route= --travel-to-player=2 --invulnerable --profile=sd-c >"$D/sdc.log" 2>&1 &
   local C=$!
   wait "$A" "$B" "$C"
-  grep -q "\[sounding\] bot reached fathom 6" "$D/sda.log" || { grep "\[sounding\]" "$D/sda.log" | tail -5; fail "Alpha did not reach fathom 6"; }
+  grep -q "\[sounding\] fathom 6 (landing false)" "$D/sda.log" || { grep "\[sounding\]" "$D/sda.log" | tail -5; fail "Alpha did not reach fathom 6"; }
+  grep -qE "\[sounding\] descending to sounding-[0-9a-f]+-[0-9a-f]+-6-[1-9a-f]" "$D/sda.log" || fail "the landing vote added no modifier"
   grep -qE "entered sounding-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+ from windbreak_gallery" "$D/sdb.log" || fail "Bravo did not drop in"
   grep -qE "entered sounding-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+ from windbreak_gallery" "$D/sdc.log" || fail "Charlie (late) did not drop in"
   grep -qE "\[sounding\] built sounding-" "$D/sdc.log" || fail "Charlie did not build the room"
   grep -qE "zone welcome: zone=sounding-" "$D/sdc.log" || fail "Charlie got no welcome in the room"
-  for l in sda sdb sdc; do
-    kills_consistent "$D/$l.log" || fail "kill numbering in $l"
-    no_errors "$D/$l.log" || fail "errors in $l"
-  done
+  # (Entity ids restart in every room, so kill numbers are only checked for the ones who stay.)
+  for l in sdb sdc; do kills_consistent "$D/$l.log" || fail "kill numbering in $l"; done
+  for l in sda sdb sdc; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_kit-coop() {

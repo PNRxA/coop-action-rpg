@@ -449,6 +449,11 @@ impl ZoneFlow {
         format!("{}/{}", self.code, self.zone_id)
     }
 
+    /// A menu, sign or the map is open over the world.
+    pub fn overlay_open(&self) -> bool {
+        self.overlay.is_some()
+    }
+
     /// A zone change is fading in or out.
     pub fn travelling(&self) -> bool {
         self.fade.is_some()
