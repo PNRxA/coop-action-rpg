@@ -207,6 +207,7 @@ chat bubbles, button prompt style, and the key / gamepad bindings.
 
 ### RPG layer
 
+- **Professions** ([docs/PROFESSIONS.md](docs/PROFESSIONS.md)): gather from resource nodes (mining, foraging, fishing, scrounging) and cook, brew and smith at stations.
 - **Skills** (`docs/SKILLS.md`, `godot/data/skills.json`): everything you do trains a skill —
   each weapon class, Stride (running), Vaulting (jumps, dashes, wall kicks, pogos), Barkhide
   (taking hits), Emberlore (abilities, kindle), Tending (healing, revives), Anvilwork (the
@@ -263,20 +264,6 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
   `cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1–44, through the Cinderworks), time to
   kill with typical skill trees (ordinary, elite, boss), the skill progression pace and the
   idle caps, and fails if a number leaves the bounds in its `sim` block.
-
-### Professions: gathering and production
-
-Ore veins, herbs, pools and old machinery in every zone are worked with a short skill check
-(Delving: timed strikes; Foraging: cut when it opens; Angling: two-button line tension;
-Scrounging: pry in the shown direction). Every player harvests their own copy of a node, so
-friends never compete; rich nodes, tiers by skill level, respawn timers, enemies still attack.
-The hub kitchen, the still, camp-fires at rest waypoints and the forge turn the materials into
-meals (timed buffs; camp-fire feasts feed the whole party), tonics, weapon coatings, bombs,
-dyes, bars, tier II / III arms and armour and relics, with batch crafting, an optional focus hit
-for fine batches and recipes found from notes and experiments. Six new skills (Delving,
-Foraging, Angling, Scrounging, Hearthcraft, Stillwork) with their own trees. See
-[docs/PROFESSIONS.md](docs/PROFESSIONS.md); test hooks: `--prof-test`, `--prof-test=coop
---prof-feast`, `--prof-bot`, `--prof-shots=<dir>`.
 
 ### Abilities, relics and statuses
 
