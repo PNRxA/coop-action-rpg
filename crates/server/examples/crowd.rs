@@ -41,7 +41,7 @@ fn proc_stats(pid: u32) -> Option<(f64, u64)> {
 fn enemy(e: u32, n: u64) -> EntityState {
     let t = n as f32 / 15.0;
     let x = 100.0 + e as f32 * 95.0 + (t + e as f32).sin() * 40.0;
-    let alive = e % 6 != 0;
+    let alive = !e.is_multiple_of(6);
     EntityState {
         id: EntityId(e),
         kind: (e % 9) as u16,
@@ -188,7 +188,7 @@ async fn main() -> anyhow::Result<()> {
                     aura: 0,
                     ..Default::default()
                 })];
-                if authority && n % 4 != 0 {
+                if authority && !n.is_multiple_of(4) {
                     out.push(ClientMsg::EntityStates(
                         (0..24).map(|e| enemy(e, n)).collect(),
                     ));

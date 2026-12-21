@@ -906,14 +906,13 @@ impl Game {
             s.coop.ping_cd = 0.0;
             Self::open_ping_wheel(s);
         }
+        // The test's wheel stays up for the "pings" shot (taken at 9 s), then closes.
         if s.coop.test.ping_test
             && s.coop.test.pings_sent
-            && s.coop.wheel.is_some()
-            && s.coop.test.shot_t > 1.5
+            && s.coop.test.shot_t > ping_at + 2.5
+            && let Some(mut w) = s.coop.wheel.take()
         {
-            if let Some(mut w) = s.coop.wheel.take() {
-                w.root.queue_free();
-            }
+            w.root.queue_free();
         }
         if let Some(dir) = s.coop.test.shots.clone() {
             if !s.coop.test.trade_shot
