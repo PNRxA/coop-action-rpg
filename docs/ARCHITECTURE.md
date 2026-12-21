@@ -57,13 +57,14 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
   them is purged from other outboxes, and `PlayerLeft` is broadcast.
 - The client's character (look, level, bag, equipment) is **saved locally** and sent on join, so
   a character moves freely between worlds and servers.
-- **Zones are relay worlds.** The game world is split into zones (`godot/levels/*.zone`); the
-  client joins the relay world `<world code>__<zone id>` for the zone it is in and reconnects
-  when it walks through an exit (the protocol has no in-place leave/join). So drop-in, the
-  `Welcome` snapshot and enemy authority all work per zone with no server changes. A second
-  connection to `<world code>__party` carries zone presence for the world map and "travel to
-  ally". Details and what a protocol-level version would look like:
-  [LEVELS.md](LEVELS.md#co-op).
+- **Zones inside a world** (protocol v3). The game world is split into zones
+  (`godot/levels/*.zone`). One connection per player: after `Hello` the client sends
+  `SetZone { zone }` (and again on every exit). The server keeps each member's zone, relays
+  zone-scoped traffic (snapshots, events, joins/leaves, appearance) only inside the zone, keeps
+  an enemy authority, the last entity snapshot and shared prop states **per zone**, answers
+  `SetZone` with `ZoneWelcome`, and broadcasts the world roster (`Party`) to every zone. A
+  client starts in zone `""`, so a v3 client that never sends `SetZone` sees the world as one
+  zone. Details: [LEVELS.md](LEVELS.md#co-op).
 
 ## Authority model
 
@@ -71,7 +72,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | --- | --- | --- |
 | Your character (movement, HP, i-frames, downed/death/respawn) | you | `State` (latest-wins; `AnimState::Downed`) + events below |
 | Your appearance / equipment visuals | you | `SetAppearance` (reliable) |
-| Enemies / world entities | the world's **authority** client | `EntityStates` (latest-wins) |
+| Enemies / world entities | the zone's **authority** client | `EntityStates` (latest-wins) |
 | Swings | attacker | `Event::AttackStarted` (dir, weapon class) |
 | Damage to enemies | attacker detects the hit, authority applies it | `Event::EntityHit` → authority → `Event::HitResolved` |
 | Enemy deaths | authority | `HitResolved { killed, kill_no }` + `Event::EntityDied` (rewards) |
@@ -83,11 +84,14 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
 | XP | every player grants itself the kill's XP on `EntityDied` (shared) | — |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
+| Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
+| Zone presence | the server (from `SetZone`) | `ServerMsg::Party` to the whole world |
 
-- The server makes the **first player in a world the authority**. When the authority leaves, the
-  **oldest remaining player** (lowest id) becomes authority and everyone gets `AuthorityChanged`.
-  The new authority simply starts simulating enemies from the state it was displaying, so the
-  hand-over is seamless.
+- The server makes the **first player in a zone its authority**. When the authority leaves the
+  zone (walks into another zone or leaves the world), the **oldest remaining player in the
+  zone** (lowest id) becomes authority and the zone gets `AuthorityChanged`. The new authority
+  simply starts simulating enemies from the state it was displaying, so the hand-over is
+  seamless.
 - The server only relays `EntityStates` from the current authority. That is routing, not
   validation: it stops a client that just lost authority from fighting the new one.
 - Offline/solo play, and a client that loses its connection, act as their own authority, so the
@@ -97,9 +101,9 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 
 ## Shared combat (protocol v2)
 
-All combat events are ordinary reliable `GameEvent`s (appended in v2; the server stays a dumb
-relay and needs no changes — `crates/server/tests/relay.rs` checks the delivery order this design
-relies on). Client side: `nodes/game/combat.rs` (glue) and `logic/coop.rs` (pure, unit-tested).
+All combat events are ordinary reliable `GameEvent`s (appended in v2), relayed inside the
+sender's zone; the server does not interpret them — `crates/server/tests/relay.rs` checks the
+delivery order this design relies on, including an authority walking into another zone). Client side: `nodes/game/combat.rs` (glue) and `logic/coop.rs` (pure, unit-tested).
 
 **Swings and hits.** A swing sends `AttackStarted { dir, weapon }`; every client draws the arc
 and plays the swing positionally. When a swing overlaps an enemy, the attacker computes damage
@@ -131,9 +135,9 @@ position, replicated velocity, HP and the respawn countdown (puppets run the cou
 the death they observed), so nothing teleports, resets or respawns early. A client that loses its
 connection does the same and continues solo.
 
-**Scaling.** Enemy max HP and contact damage scale with the number of players in the world
+**Scaling.** Enemy max HP and contact damage scale with the number of players in the zone
 (`scaled_max_hp` / `scaled_damage`, +60% HP and +20% damage per extra player by default, capped at
-8 players). The authority re-evaluates on every join/leave (and after taking over), rescales each
+8 players). The authority re-evaluates whenever someone enters/leaves the zone (and after taking over), rescales each
 enemy keeping its HP fraction, and announces `EnemyScale { players }`; other clients use it for
 health bars and for the damage they apply to themselves.
 

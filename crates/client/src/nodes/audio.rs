@@ -169,11 +169,12 @@ impl INode for AudioDirector {
         // Keep running while the tree is paused (menus).
         self.base_mut()
             .set_process_mode(godot::classes::node::ProcessMode::ALWAYS);
-        // Headless (dummy driver): nothing is audible, and a stream still playing when the
+        // Headless / no audio device (dummy driver): nothing is audible, and a stream still playing when the
         // engine quits (e.g. `--quit-after`) is reported as a leaked resource. So in headless
         // runs every playback request goes through selection/limiting/voice allocation and is
         // counted, but not started; the self-test instead decodes each stream once.
-        self.dry_run = DisplayServer::singleton().get_name() == "headless";
+        self.dry_run = DisplayServer::singleton().get_name() == "headless"
+            || AudioServer::singleton().get_driver_name() == "Dummy";
         ensure_buses();
         self.load_settings();
         self.apply_volumes();

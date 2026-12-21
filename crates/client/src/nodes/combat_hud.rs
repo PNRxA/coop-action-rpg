@@ -14,8 +14,8 @@ use godot::prelude::*;
 use super::theme;
 
 const VIGNETTE_SHADER: &str = "res://shaders/low_health_vignette.gdshader";
-const PANEL_W: f32 = 104.0;
-const BAR_W: f32 = 92.0;
+const PANEL_W: f32 = 132.0;
+const BAR_W: f32 = 120.0;
 
 /// One party-list row.
 pub struct PartyEntry {

@@ -251,8 +251,8 @@ impl ZoneFlow {
         fade_rect.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.0));
         fade_rect.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut banner = Label::new_alloc();
-        banner.set_anchors_preset(LayoutPreset::CENTER_TOP);
-        banner.set_position(Vector2::new(170.0, 40.0));
+        // Absolute position in the 640x360 base viewport (a CENTER_TOP anchor shifted it right).
+        banner.set_position(Vector2::new(170.0, 60.0));
         banner.set_size(Vector2::new(300.0, 20.0));
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         banner.add_theme_font_size_override("font_size", 16);

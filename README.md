@@ -147,11 +147,13 @@ CI (`.github/workflows/ci.yml`) runs all of these on Linux, including the Godot 
 
 ## Architecture in one paragraph
 
-The server is a **relay**: it groups connections into worlds by join code, sends each newcomer a
-snapshot of who is there (and the last enemy snapshot), relays player snapshots latest-wins and
-gameplay events reliably, and never validates gameplay. Each client simulates its own character.
-One client per world is the **entity authority** (runs enemy AI/physics and broadcasts enemy
-snapshots); when it leaves, the server hands the role to the oldest remaining player. Hits on
+The server is a **relay**: it groups connections into worlds by join code and worlds into zones
+(one connection per player; `SetZone` moves you in place), sends each newcomer a snapshot of who
+is in their zone (and the last enemy snapshot and shared gate states), relays player snapshots
+latest-wins and gameplay events reliably within a zone, broadcasts the party roster to the whole
+world, and never validates gameplay. Each client simulates its own character. One client per
+zone is the **entity authority** (runs enemy AI/physics and broadcasts enemy snapshots); when it
+leaves the zone, the server hands the role to the oldest remaining player there. Hits on
 enemies are sent to the authority as events; kills are broadcast, and every player rolls their own
 loot. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Art/audio spec:
 [docs/ASSETS.md](docs/ASSETS.md).
