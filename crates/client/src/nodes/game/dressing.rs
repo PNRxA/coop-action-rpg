@@ -485,11 +485,8 @@ impl Game {
         header.add_child(&label("Dressing Room", "HeaderLabel"));
         for tab in DTab::ALL {
             let mut b = button(tab.title());
-            b.set_theme_type_variation("TabButton");
+            theme::set_tab(&mut b, tab == d.tab);
             b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            if tab == d.tab {
-                b.add_theme_color_override("font_color", theme::COL_ACCENT);
-            }
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| g.dressing_set_tab(tab, 0));

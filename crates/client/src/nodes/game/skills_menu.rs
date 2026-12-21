@@ -437,22 +437,6 @@ impl Game {
                 _ => Color::WHITE,
             });
             b.set_tooltip_text(&n.name);
-            // Rank badge.
-            if n.ranks > 1 || rank > 0 {
-                let mut r = small(
-                    &format!("{rank}/{}", n.ranks),
-                    if rank >= n.ranks {
-                        theme::COL_ACCENT
-                    } else {
-                        theme::COL_TEXT
-                    },
-                );
-                crate::nodes::theme::use_outline_font(&mut r);
-                r.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-                // Beside the node (names sit under it).
-                r.set_position(Vector2::new(NODE + 2.0, 6.0));
-                b.add_child(&r);
-            }
             let skill = def.id.clone();
             let node = n.id.clone();
             b.signals()
@@ -463,9 +447,15 @@ impl Game {
             self.connect_skills_focus(&b, Focus::Node(k));
             canvas.add_child(&b);
             m.widgets.insert(Focus::Node(k), b.upcast());
-            // Name under the node.
+            // Name and rank under the node (the rank used to sit beside the node, where the
+            // row above's names ran into it).
+            let text = if n.ranks > 1 || rank > 0 {
+                format!("{} {rank}/{}", n.name, n.ranks)
+            } else {
+                n.name.clone()
+            };
             let mut nl = small(
-                &n.name,
+                &text,
                 match st {
                     NodeState::Maxed | NodeState::Bought => theme::COL_ACCENT,
                     NodeState::Available => theme::COL_TEXT,
@@ -474,7 +464,8 @@ impl Game {
             );
             // Nodes in a row are at least two columns apart: names may spill into the gap.
             let w = (CELL_W * 1.8).round();
-            let x = (ctr.x - w / 2.0).clamp(10.0, TREE_W - w);
+            // (Clear of the row level marks on the left edge.)
+            let x = (ctr.x - w / 2.0).clamp(18.0, TREE_W - w);
             nl.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             nl.set_position(Vector2::new(x, ctr.y + NODE / 2.0));
             nl.set_size(Vector2::new(w, 9.0));

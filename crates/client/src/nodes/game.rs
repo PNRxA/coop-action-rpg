@@ -333,10 +333,21 @@ impl INode for Game {
                 // (The HUD's potion count, name and ability slots drew over its footer.)
                 || self.dress.is_some();
             s.rpg.hud.set_visible(!covered);
+            s.coop.wev.set_covered(covered);
+            let y = if s.rpg.hud.res_shown() { 38.0 } else { 30.0 };
+            s.skills.toasts.set_current_y(y);
             s.skills.toasts.set_visible(!covered);
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
             s.quests
                 .set_hud_visible(!covered && !menu && !s.quests.dialogue_open());
+            // HUD priority (docs/UI.md): the quest tracker steps aside for a boss fight, a
+            // world event here, a co-op window, the emote wheel / chat line.
+            let busy = s.enc.boss_active
+                || ui_tour::fake(|f| f.boss.is_some())
+                || s.coop.wev.running_here()
+                || s.coop.window_on_screen()
+                || s.social.captures_input();
+            s.quests.hud.set_suppressed(busy);
         }
     }
 

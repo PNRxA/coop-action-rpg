@@ -1,0 +1,114 @@
+{
+ "nine_slice": {
+  "focus": {
+   "margins": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "note": "focus ring (no fill)",
+   "path": "res://assets/ui/kit/focus.png"
+  },
+  "hint": {
+   "margins": [
+    6,
+    6,
+    6,
+    6
+   ],
+   "note": "onboarding hint card",
+   "path": "res://assets/ui/kit/hint.png"
+  },
+  "hud_strip": {
+   "margins": [
+    3,
+    3,
+    3,
+    3
+   ],
+   "note": "translucent HUD backing (trackers, feed)",
+   "path": "res://assets/ui/kit/hud_strip.png"
+  },
+  "inset": {
+   "margins": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "note": "details / description box",
+   "path": "res://assets/ui/kit/inset.png"
+  },
+  "row_hover": {
+   "margins": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "note": "list row under the mouse / focus",
+   "path": "res://assets/ui/kit/row_hover.png"
+  },
+  "row_normal": {
+   "margins": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "note": "list row",
+   "path": "res://assets/ui/kit/row_normal.png"
+  },
+  "row_selected": {
+   "margins": [
+    4,
+    4,
+    4,
+    4
+   ],
+   "note": "the chosen row (gold rule + tick)",
+   "path": "res://assets/ui/kit/row_selected.png"
+  },
+  "scroll_grabber": {
+   "margins": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "note": "scrollbar grabber",
+   "path": "res://assets/ui/kit/scroll_grabber.png"
+  },
+  "scroll_grabber_hover": {
+   "margins": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "note": "grabber under the mouse",
+   "path": "res://assets/ui/kit/scroll_grabber_hover.png"
+  },
+  "scroll_track": {
+   "margins": [
+    2,
+    3,
+    2,
+    3
+   ],
+   "note": "scrollbar track",
+   "path": "res://assets/ui/kit/scroll_track.png"
+  },
+  "toast": {
+   "margins": [
+    5,
+    5,
+    5,
+    5
+   ],
+   "note": "toasts, the world-event tracker and results",
+   "path": "res://assets/ui/kit/toast.png"
+  }
+ }
+}

@@ -167,15 +167,10 @@ fn row_button(text: &str, color: Color, row: usize, gd: &Gd<Game>) -> Gd<godot::
     b
 }
 
-/// An opaque dark panel (the window must read over a bright zone).
+/// The kit's opaque window panel (the window must read over a bright zone).
 fn solid_panel() -> Gd<PanelContainer> {
     let mut panel = PanelContainer::new_alloc();
-    let mut sb = godot::classes::StyleBoxFlat::new_gd();
-    sb.set_bg_color(Color::from_rgba(0.06, 0.04, 0.10, 0.94));
-    sb.set_border_color(Color::from_rgba(0.55, 0.42, 0.66, 1.0));
-    sb.set_border_width_all(1);
-    sb.set_content_margin_all(5.0);
-    panel.add_theme_stylebox_override("panel", &sb);
+    theme::apply(&mut panel);
     panel
 }
 
@@ -935,7 +930,7 @@ impl Game {
         coins_row.add_child(&cb);
         for (text, dir) in [("[-10]", -1), ("[+10]", 1)] {
             let mut b = row_button(text, theme::COL_ACCENT, ROW_COINS, &gd);
-            b.set_custom_minimum_size(Vector2::new(34.0, 12.0));
+            b.set_custom_minimum_size(Vector2::new(42.0, 12.0));
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Game| g.trade_click(ROW_COINS, dir));
@@ -962,7 +957,7 @@ impl Game {
         let mut hint = line(
             &super::coop::hint_line(&[
                 ("updown", "choose"),
-                ("jump", "add / remove / press"),
+                ("jump", "pick"),
                 ("leftright", "coins"),
                 ("dash", "cancel"),
             ]),

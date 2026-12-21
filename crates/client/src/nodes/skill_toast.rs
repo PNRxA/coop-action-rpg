@@ -47,19 +47,8 @@ pub struct SkillToasts {
 
 fn strip(level_up: bool) -> Gd<PanelContainer> {
     let mut p = PanelContainer::new_alloc();
-    let mut sb = godot::classes::StyleBoxFlat::new_gd();
-    if level_up {
-        sb.set_bg_color(Color::from_rgba(0.22, 0.14, 0.04, 0.85));
-        sb.set_border_color(theme::COL_ACCENT);
-        sb.set_border_width_all(1);
-    } else {
-        sb.set_bg_color(Color::from_rgba(0.03, 0.02, 0.06, 0.55));
-    }
-    sb.set_corner_radius_all(2);
-    sb.set_content_margin_all(1.0);
-    sb.set_content_margin(godot::builtin::Side::LEFT, 3.0);
-    sb.set_content_margin(godot::builtin::Side::RIGHT, 4.0);
-    p.add_theme_stylebox_override("panel", &sb);
+    // The UI kit: a level-up is a toast (gold frame), a gain a quiet HUD strip.
+    p.set_theme_type_variation(if level_up { "ToastPanel" } else { "HudStrip" });
     p.set_mouse_filter(MouseFilter::IGNORE);
     p.set_h_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
     p
@@ -176,6 +165,15 @@ impl SkillToasts {
         self.rows.push(r);
         self.highlight = 1.6;
         self.trim();
+    }
+
+    /// Moves the skill name under the HUD's progress bar (it moves down when the kindle meter
+    /// is mounted; the name used to sit on the bar).
+    pub fn set_current_y(&mut self, y: f32) {
+        let p = self.current.get_position();
+        if (p.y - y).abs() > 0.5 {
+            self.current.set_position(Vector2::new(p.x, y));
+        }
     }
 
     /// The skill shown on the HUD's progress bar.

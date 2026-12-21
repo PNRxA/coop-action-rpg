@@ -97,12 +97,7 @@ impl EventSession {
             })
             .unwrap_or_default();
         let mut tracker = PanelContainer::new_alloc();
-        let mut sb = godot::classes::StyleBoxFlat::new_gd();
-        sb.set_bg_color(Color::from_rgba(0.06, 0.04, 0.10, 0.78));
-        sb.set_border_color(Color::from_rgba8(245, 196, 90, 200));
-        sb.set_border_width_all(1);
-        sb.set_content_margin_all(3.0);
-        tracker.add_theme_stylebox_override("panel", &sb);
+        tracker.set_theme_type_variation("ToastPanel");
         tracker.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         theme::apply(&mut tracker);
         let mut col = VBoxContainer::new_alloc();
@@ -113,10 +108,10 @@ impl EventSession {
             l.add_theme_color_override("font_color", color);
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             l.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
-            // A fixed width: long lines are cut, never widening the panel over the HUD.
-            l.set_clip_text(true);
-            // (Clipped labels measure short: room for the whole glyphs.)
-            l.set_custom_minimum_size(Vector2::new(188.0, 10.0));
+            // A fixed width: long lines wrap (they used to be cut mid-word), never widening
+            // the panel over the HUD.
+            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+            l.set_custom_minimum_size(Vector2::new(188.0, 0.0));
             l
         };
         let tracker_title = mk(Color::from_rgba8(255, 214, 140, 255));
@@ -163,6 +158,21 @@ impl EventSession {
 
 impl EventSession {
     /// The results panel is up (it takes confirm / back to close).
+    /// Fades the tracker out while a menu or window covers the HUD (it sits on its own layer
+    /// and used to peek over the character menu).
+    pub fn set_covered(&mut self, covered: bool) {
+        let a = if covered { 0.0 } else { 1.0 };
+        if (self.tracker.get_modulate().a - a).abs() > 0.01 {
+            self.tracker
+                .set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+        }
+    }
+
+    /// A world event is running in this zone (the HUD's quest tracker steps aside).
+    pub fn running_here(&self) -> bool {
+        self.active.as_ref().is_some_and(|a| !a.away && !a.finished)
+    }
+
     pub fn results_open(&self) -> bool {
         self.results.is_some()
     }
@@ -505,7 +515,7 @@ impl Game {
                     "You left: what you did still counts".to_owned()
                 } else {
                     format!(
-                        "Waypoint, or {} to a friend",
+                        "Waypoint, or {}",
                         super::coop::hint_line(&[("party", "travel")])
                     )
                 },
@@ -676,12 +686,7 @@ impl Game {
         root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         theme::apply(&mut root);
         let mut panel = PanelContainer::new_alloc();
-        let mut sb = godot::classes::StyleBoxFlat::new_gd();
-        sb.set_bg_color(Color::from_rgba(0.06, 0.04, 0.10, 0.94));
-        sb.set_border_color(Color::from_rgba8(245, 196, 90, 255));
-        sb.set_border_width_all(1);
-        sb.set_content_margin_all(6.0);
-        panel.add_theme_stylebox_override("panel", &sb);
+        panel.set_theme_type_variation("ToastPanel");
         let mut col = VBoxContainer::new_alloc();
         col.add_theme_constant_override("separation", 2);
         let line = |text: &str, color: Color| {

@@ -1,6 +1,11 @@
 //! The tracked-quest widget: a compact list under the HUD's status row (top left) — the quest
 //! name, the current step, and its objectives with progress (done ones dimmed and ticked).
 //! Also a short centred banner for quest moments ("New quest", "Quest complete").
+//!
+//! HUD priority (docs/UI.md): the tracker shows in full when its quest changes, folds to the
+//! quest name and the next step after [`FOLD_SECS`] (Settings -> Quest tracker: Auto), and
+//! steps aside (hidden, banners still show) during boss fights, world events in the zone and
+//! while a window is open (`set_suppressed`).
 
 use godot::classes::control::MouseFilter;
 use godot::classes::{CanvasLayer, Control, Label, VBoxContainer};
@@ -11,6 +16,8 @@ use super::theme;
 /// Top-left corner of the tracker (under the player frame and the status row).
 const POS: Vector2 = Vector2::new(6.0, 76.0);
 const WIDTH: f32 = 168.0;
+/// Seconds without a change before the tracker folds (Auto mode).
+pub const FOLD_SECS: f32 = 12.0;
 
 /// What the tracker shows.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -31,6 +38,11 @@ pub struct QuestHud {
     banner_t: f32,
     shown: Option<Tracked>,
     visible: bool,
+    /// Seconds since the tracked quest last changed.
+    idle: f32,
+    folded: bool,
+    suppressed: bool,
+    mode: crate::logic::prefs::TrackerMode,
 }
 
 fn label(text: &str, color: Color) -> Gd<Label> {
@@ -49,15 +61,6 @@ fn label(text: &str, color: Color) -> Gd<Label> {
     l
 }
 
-/// The tracker's backing: a translucent dark strip so the text reads over any zone.
-fn backing() -> Gd<godot::classes::StyleBoxFlat> {
-    let mut sb = godot::classes::StyleBoxFlat::new_gd();
-    sb.set_bg_color(Color::from_rgba(0.03, 0.02, 0.06, 0.55));
-    sb.set_content_margin_all(3.0);
-    sb.set_corner_radius_all(2);
-    sb
-}
-
 impl QuestHud {
     pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
         let mut root = Control::new_alloc();
@@ -66,7 +69,7 @@ impl QuestHud {
         root.set_size(Vector2::new(640.0, 360.0));
         theme::apply(&mut root);
         let mut panel = godot::classes::PanelContainer::new_alloc();
-        panel.add_theme_stylebox_override("panel", &backing());
+        panel.set_theme_type_variation("HudStrip");
         panel.set_position(POS);
         panel.set_mouse_filter(MouseFilter::IGNORE);
         let mut list = VBoxContainer::new_alloc();
@@ -77,13 +80,14 @@ impl QuestHud {
         root.add_child(&panel);
         let mut banner = label("", theme::COL_ACCENT);
         banner.add_theme_font_size_override("font_size", theme::FONT);
-        banner.set_position(Vector2::new(120.0, 96.0));
+        // Below the toast column (30..110) so a level-up and a new quest never stack.
+        banner.set_position(Vector2::new(120.0, 116.0));
         banner.set_size(Vector2::new(400.0, 14.0));
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         banner.set_visible(false);
         root.add_child(&banner);
         let mut sub = label("", theme::COL_TEXT);
-        sub.set_position(Vector2::new(120.0, 110.0));
+        sub.set_position(Vector2::new(120.0, 130.0));
         sub.set_size(Vector2::new(400.0, 12.0));
         sub.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         sub.set_visible(false);
@@ -98,26 +102,68 @@ impl QuestHud {
             banner_t: 0.0,
             shown: None,
             visible: true,
+            idle: 0.0,
+            folded: false,
+            suppressed: false,
+            mode: crate::logic::prefs::TrackerMode::Auto,
         }
     }
 
-    /// Redraws the list when the tracked quest changes.
+    /// Hides the tracker (not the banners) while something more important owns the screen.
+    pub fn set_suppressed(&mut self, v: bool) {
+        if v != self.suppressed {
+            self.suppressed = v;
+            self.update_panel_visibility();
+        }
+    }
+
+    fn update_panel_visibility(&mut self) {
+        let on = self.shown.is_some()
+            && !self.suppressed
+            && self.mode != crate::logic::prefs::TrackerMode::Off;
+        self.panel.set_visible(on);
+    }
+
+    /// Whether the tracker is folded to the quest and its next step.
+    pub fn folded(&self) -> bool {
+        self.folded
+    }
+
+    /// Redraws the list when the tracked quest changes (and unfolds it).
     pub fn set(&mut self, t: Option<Tracked>) {
         if self.shown == t {
             return;
         }
+        self.shown = t;
+        self.idle = 0.0;
+        self.folded = false;
+        self.rebuild();
+    }
+
+    fn rebuild(&mut self) {
         for mut c in self.list.get_children().iter_shared() {
             c.queue_free();
         }
-        self.panel.set_visible(t.is_some());
+        self.update_panel_visibility();
         // Shrink back to the content.
         self.panel.set_size(Vector2::ZERO);
-        if let Some(t) = &t {
+        let folded = self.folded;
+        if let Some(t) = &self.shown {
             let tag = if t.main { "" } else { "(side) " };
             let mut title = label(&format!("{tag}{}", t.quest), theme::COL_ACCENT);
             title.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
             title.set_custom_minimum_size(Vector2::new(WIDTH, 0.0));
             self.list.add_child(&title);
+            if folded {
+                // Folded: the next open objective only.
+                if let Some((text, _, _)) = t.lines.iter().find(|(_, done, opt)| !done && !opt) {
+                    let mut l = label(&format!("- {text}"), theme::COL_TEXT);
+                    l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+                    l.set_custom_minimum_size(Vector2::new(WIDTH, 0.0));
+                    self.list.add_child(&l);
+                }
+                return;
+            }
             let mut step = label(&t.step, theme::COL_TEXT);
             step.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
             step.set_custom_minimum_size(Vector2::new(WIDTH, 0.0));
@@ -137,7 +183,6 @@ impl QuestHud {
                 self.list.add_child(&l);
             }
         }
-        self.shown = t;
     }
 
     /// A centred two-line banner for a few seconds.
@@ -150,6 +195,19 @@ impl QuestHud {
     }
 
     pub fn tick(&mut self, dt: f32) {
+        use crate::logic::prefs::TrackerMode;
+        let mode = crate::nodes::prefs::tracker_mode();
+        if mode != self.mode {
+            self.mode = mode;
+            self.folded = false;
+            self.rebuild();
+        }
+        self.idle += dt;
+        let fold = mode == TrackerMode::Auto && self.idle > FOLD_SECS;
+        if fold != self.folded {
+            self.folded = fold;
+            self.rebuild();
+        }
         if self.banner_t > 0.0 {
             self.banner_t -= dt;
             let a = self.banner_t.clamp(0.0, 1.0);

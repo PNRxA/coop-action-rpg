@@ -529,7 +529,8 @@ impl Game {
         }
         let mut caption = outlined("Emote", theme::COL_ACCENT);
         caption.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        caption.set_position(WHEEL_CENTER - Vector2::new(40.0, 6.0));
+        // Above the ring (in the middle, the slot numbers ran into it).
+        caption.set_position(WHEEL_CENTER - Vector2::new(40.0, r + 12.0));
         caption.set_size(Vector2::new(80.0, 10.0));
         root.add_child(&caption);
         let mut hint = outlined("aim + confirm, or 1-0", theme::COL_DIM);

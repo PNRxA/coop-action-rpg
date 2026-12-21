@@ -439,7 +439,20 @@ impl Walker {
                 short_path(&b.node.clone().upcast()),
                 b.text.chars().take(24).collect::<String>(),
             );
-            let detail = format!("layers {}/{} overlap {:?}", a.layer, b.layer, r.size);
+            let detail = format!(
+                "layers {}/{}: {:.0},{:.0} {:.0}x{:.0} and {:.0},{:.0} {:.0}x{:.0}",
+                a.layer,
+                b.layer,
+                a.rect.position.x,
+                a.rect.position.y,
+                a.rect.size.x,
+                a.rect.size.y,
+                b.rect.position.x,
+                b.rect.position.y,
+                b.rect.size.x,
+                b.rect.size.y
+            );
+            let _ = r;
             self.issues.push(Issue {
                 kind: "overlap",
                 what,

@@ -100,6 +100,8 @@ pub(super) struct Combat {
     wall_dust_t: f32,
     clank_swing: u32,
     interact_held: bool,
+    /// Settings -> revive toggle: a tap latched "reviving" on.
+    revive_latch: bool,
     forced_down: bool,
     shot_t: f32,
     shots_taken: u32,
@@ -162,6 +164,7 @@ impl Combat {
             wall_dust_t: 0.0,
             clank_swing: u32::MAX,
             interact_held: false,
+            revive_latch: false,
             rewarded: std::collections::HashMap::new(),
             forced_down: false,
             shot_t: 0.0,
@@ -272,7 +275,22 @@ impl Game {
             let i = Input::singleton();
             // Hold Interact revives; not while it means something else: Back in a menu or a
             // dialogue, ability slot 3 with the modifier, or a skill check in progress.
-            interact = i.is_action_pressed("interact")
+            let held = if crate::nodes::prefs::revive_toggle() {
+                // Toggle: a tap starts reviving, a tap or moving stops it.
+                if i.is_action_just_pressed("interact") {
+                    s.combat.revive_latch = !s.combat.revive_latch;
+                }
+                if i.is_action_pressed("move_left")
+                    || i.is_action_pressed("move_right")
+                    || i.is_action_pressed("jump")
+                {
+                    s.combat.revive_latch = false;
+                }
+                s.combat.revive_latch
+            } else {
+                i.is_action_pressed("interact")
+            };
+            interact = held
                 && !self.menu_is_open()
                 && !s.quests.dialogue_open()
                 && !i.is_action_pressed("ability_mod")
@@ -955,6 +973,16 @@ impl Game {
     }
 
     pub(super) fn combat_screenshot(&self, dir: &str, name: &str) {
+        // `--ui-check`: the layout check on every screen a shot flag captures.
+        if godot::classes::Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .any(|a| a.to_string() == "--ui-check")
+        {
+            let root = self.base().get_tree().get_root().upcast::<Node>();
+            crate::nodes::ui_check::check_and_log(root, name);
+        }
         if godot::classes::DisplayServer::singleton().get_name() == "headless" {
             return;
         }

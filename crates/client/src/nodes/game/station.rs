@@ -1887,10 +1887,7 @@ impl Game {
         if tabs.len() > 1 {
             for (n, t) in tabs.iter().enumerate() {
                 let mut b = button(t);
-                b.set_theme_type_variation("TabButton");
-                if n == tab {
-                    b.add_theme_color_override("font_color", theme::COL_ACCENT);
-                }
+                theme::set_tab(&mut b, n == tab);
                 b.signals()
                     .pressed()
                     .connect_other(&gd, move |g: &mut Self| g.station_set_tab(n));
@@ -1941,9 +1938,9 @@ impl Game {
             b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
             b.set_text_overrun_behavior(OverrunBehavior::TRIM_ELLIPSIS);
             b.set_clip_text(true);
-            b.add_theme_color_override("font_color", e.color);
-            if st.sel == Some(i) {
-                b.add_theme_color_override("font_color", theme::COL_ACCENT);
+            theme::set_row(&mut b, st.sel == Some(i));
+            if st.sel != Some(i) {
+                b.add_theme_color_override("font_color", e.color);
             }
             let icon = match &e.icon {
                 Icon::Item(d) => theme::item_icon(*d),
