@@ -35,6 +35,8 @@ pub enum AnimState {
     Hurt,
     Dead,
     WallSlide,
+    /// Down but revivable (co-op only): on the ground, waiting for a teammate.
+    Downed,
 }
 
 /// A player's self-reported character state. Each client is authoritative over its own.
@@ -102,6 +104,81 @@ pub enum GameEvent {
     },
     Chat {
         text: String,
+    },
+    // ---- Shared combat (protocol v2). Append new variants below; never reorder. ----
+    /// A player started a swing. `dir` is (x, y) in -1..=1; `weapon` is a client-side weapon
+    /// class id (see `coop_client::logic::coop::weapon_class`), used for remote VFX/SFX.
+    AttackStarted {
+        dir: [i8; 2],
+        weapon: u8,
+    },
+    /// A player's swing connected with an entity. Every client receives it; only the world's
+    /// authority applies it. `seq` is unique per attacker, so (sender, seq) identifies the hit
+    /// for acknowledgement and for replay after an authority migration.
+    EntityHit {
+        seq: u32,
+        entity: EntityId,
+        damage: i32,
+        crit: bool,
+        knockback: [f32; 2],
+    },
+    /// Authority: outcome of one hit (from `attacker`, possibly the authority itself). Doubles as
+    /// the acknowledgement of `(attacker, seq)`. `applied == false` means the hit was ignored
+    /// (target already dead); `kill_no` counts deaths of this entity and identifies a kill.
+    HitResolved {
+        attacker: PlayerId,
+        seq: u32,
+        entity: EntityId,
+        applied: bool,
+        damage: i32,
+        crit: bool,
+        knockback: [f32; 2],
+        hp: i32,
+        max_hp: i32,
+        killed: bool,
+        kill_no: u32,
+    },
+    /// Authority: the number of players enemy HP/damage are currently scaled for.
+    EnemyScale {
+        players: u8,
+    },
+    /// Authority: an enemy started an attack (telegraph + sound on every screen).
+    EnemyAttack {
+        entity: EntityId,
+        facing: i8,
+    },
+    /// Victim-authoritative: the sender's character took damage. `source` is the enemy, if any.
+    PlayerHurt {
+        amount: i32,
+        hp: i32,
+        source: Option<EntityId>,
+    },
+    /// The sender is down (co-op) and can be revived until the bleed-out timer ends.
+    PlayerDowned {
+        bleed_out: f32,
+    },
+    /// The sender fully died (bled out, or solo death); respawns at the spawn point.
+    PlayerDied,
+    /// The sender respawned at the spawn point.
+    PlayerRespawned,
+    /// The sender started (`active`) or stopped reviving `target`.
+    Reviving {
+        target: PlayerId,
+        active: bool,
+    },
+    /// The sender finished channelling a revive on `target`; `target`'s own client applies it.
+    ReviveRequest {
+        target: PlayerId,
+    },
+    /// The sender was revived by `by`, back up with `hp`.
+    PlayerRevived {
+        by: PlayerId,
+        hp: i32,
+    },
+    /// Quick ping / emote at a world position (`kind` 0 = "look here", 1 = "help", 2 = "go").
+    Ping {
+        pos: [f32; 2],
+        kind: u8,
     },
 }
 
