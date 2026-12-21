@@ -444,7 +444,13 @@ fn soughmother_keeps_fighting_players_lifted_to_the_ceiling() {
     for _ in 0..(60 * 10) {
         let ev = w.step(&mut b, &top, &[true], None, 1);
         assert!(
-            !ev.iter().any(|e| matches!(e, BrainEvent::Cue { cue: Cue::Reset, .. })),
+            !ev.iter().any(|e| matches!(
+                e,
+                BrainEvent::Cue {
+                    cue: Cue::Reset,
+                    ..
+                }
+            )),
             "she reset with the party at the ceiling"
         );
     }
@@ -454,8 +460,15 @@ fn soughmother_keeps_fighting_players_lifted_to_the_ceiling() {
     let mut reset = false;
     for _ in 0..(60 * 8) {
         let ev = w.step(&mut b, &gone, &[false], None, 1);
-        reset |= ev.iter().any(|e| matches!(e, BrainEvent::Cue { cue: Cue::Reset, .. }));
+        reset |= ev.iter().any(|e| {
+            matches!(
+                e,
+                BrainEvent::Cue {
+                    cue: Cue::Reset,
+                    ..
+                }
+            )
+        });
     }
     assert!(reset);
 }
-
