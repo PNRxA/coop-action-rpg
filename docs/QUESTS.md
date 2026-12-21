@@ -30,15 +30,15 @@ the lamps of Lanternrest relight — and Mott, listening at the cold kiln, hears
 the floor: the kiln was a lid. (Room for act 4.)
 
 **NPCs**: Wick Amberly (lamplighter, guide), Pell (merchant, moth-folk), Bran Ironsides (smith),
-Odile Fairweather (strongbox), Warden Hask (bounty board), Tamsin Quell (cartographer, rescued),
-Sister Fen (healer, rescued), Jory Pocketts (wandering trader: Rootwound, later the Cinder
+Odile Fairweather (stash), Warden Hask (bounty board), Tamsin Quell (cartographer, rescued),
+Sister Fen (healer, rescued), Jory Pocketts (wandering trader: Rootwound, later the Cinderworks
 Gate), Mott the Jarkeeper (the odd recurring figure), Nell Tinder (foundry apprentice, rescued).
 Rescued NPCs move into the hub with their furniture (map table, cot and herbs, workbench); after
 the ending Mott moves in too.
 
 **Main chain** (14): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
 The Dimming, Lost Lines, Down the Hollow, Glimmer and Grief, The Lamp-Bearer (Colossus), What It
-Carried, Through the Cinder Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
+Carried, Through the Cinderworks Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
 Home. **Side quests** (25), at least one per non-combat skill: Proof of the Hammer, Small
 Repairs (Anvilwork), Odile's Ledger (Gleaning), A Coin Well Spent, Jory's Dropped Pack, Jory's
 Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder, Signal Fires

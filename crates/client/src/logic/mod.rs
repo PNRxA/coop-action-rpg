@@ -45,6 +45,7 @@ pub mod shop;
 pub mod skills;
 pub mod social;
 pub mod stats;
+pub mod text_lint;
 pub mod tuning;
 pub mod vfx;
 pub mod world;

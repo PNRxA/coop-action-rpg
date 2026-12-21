@@ -182,7 +182,7 @@
       },
       {
        "type": "talk",
-       "text": "Meet Odile at the strongbox",
+       "text": "Meet Odile at the stash",
        "npc": "odile"
       },
       {
@@ -541,7 +541,7 @@
    "next": "through_the_gate"
   },
   "through_the_gate": {
-   "name": "Through the Cinder Gate",
+   "name": "Through the Cinderworks Gate",
    "kind": "main",
    "act": 3,
    "order": 10,
