@@ -485,7 +485,16 @@ impl Game {
             for (key, dmg, from_x, owner, pierce) in s.enc.shots.hits_on(&hb) {
                 let players = s.combat.scale_players.max(1);
                 let raw = scaled_damage(dmg, players, &s.combat.tuning.coop);
+                let kind = s
+                    .enc
+                    .shots
+                    .get(&key)
+                    .and_then(|sh| crate::logic::enemy_ai::projectile_def(sh.p.kind & 0x7f))
+                    .map(|d| d.key.clone());
                 let landed = self.combat_damage_player_knock(s, raw, from_x, Some(owner), 1.2);
+                if landed && let Some(k) = kind {
+                    self.kit_hurt_by(s, &k, raw);
+                }
                 if landed && !pierce {
                     s.enc.shots.remove(&key);
                     s.send(ClientMsg::Event(GameEvent::ProjectileGone {

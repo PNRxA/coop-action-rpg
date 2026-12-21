@@ -110,6 +110,15 @@ for it in ui["icons"]["items"]:
     c, r = it["atlas"]
     if not ic[r * 16:(r + 1) * 16, c * 16:(c + 1) * 16, 3].any():
         errs.append(f"icon {it['id']} empty")
+# kit data (abilities, statuses, relics) all have icons
+_data = os.path.join(HERE, "..", "..", "godot", "data")
+_need = ["ability_hearthmend", "lorestone", "unlock_wall_jump", "unlock_double_jump"]
+_need += ["ability_" + a["id"] for a in json.load(open(os.path.join(_data, "abilities.json")))["abilities"]]
+_need += ["relic_" + r["id"] for r in json.load(open(os.path.join(_data, "relics.json")))["relics"]]
+_need += [s["icon"] for s in json.load(open(os.path.join(_data, "statuses.json")))["statuses"]]
+for k in _need:
+    if k not in icon_ids:
+        errs.append(f"no icon for kit key {k}")
 info.append(f"icons: {len(ui['icons']['items'])}")
 
 # --- enemies -----------------------------------------------------------------

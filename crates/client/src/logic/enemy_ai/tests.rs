@@ -55,7 +55,7 @@ impl Sim {
         if d.gravity {
             self.vel.y = (self.vel.y + 900.0 * DT).min(400.0);
         }
-        self.pos = self.pos + self.vel * DT;
+        self.pos += self.vel * DT;
         self.on_floor = false;
         if self.pos.y >= 0.0 {
             self.pos.y = 0.0;

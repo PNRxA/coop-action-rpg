@@ -90,6 +90,7 @@ impl Game {
             s.send(ClientMsg::SetAppearance(look.clone()));
             s.sent_appearance = look;
         }
+        self.kit_refresh(s);
     }
 
     pub(super) fn spawn_drops(&mut self, s: &mut Session, pos: V2, drops: Vec<Drop>, delay: f32) {
@@ -222,6 +223,8 @@ impl Game {
     fn collect(&mut self, s: &mut Session, drop: &Drop) -> bool {
         match drop {
             Drop::Coins(n) => {
+                // Relic: more coins.
+                let n = &(*n * (100 + s.kit.relics.coin_pct.max(0) as u32) / 100);
                 self.character.coins = self.character.coins.saturating_add(*n);
                 crate::nodes::audio::play(crate::logic::audio::ev::COIN);
                 s.rpg.hud.push(&format!("+{n} coins"), theme::COL_COIN);
@@ -284,7 +287,11 @@ impl Game {
         let mut pickups = std::mem::take(&mut s.rpg.pickups);
         let mut kept = Vec::with_capacity(pickups.len());
         let mut changed = false;
+        let magnet = crate::logic::pickups::MAGNET_RADIUS
+            * (100 + s.kit.relics.magnet_pct.max(0)) as f32
+            / 100.0;
         for mut p in pickups.drain(..) {
+            p.body.magnet = magnet;
             let hit = p.body.step(dt, &s.level.solids, &s.level.platforms, target);
             if hit && self.collect(s, &p.drop) {
                 p.node.queue_free();

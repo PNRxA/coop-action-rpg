@@ -46,7 +46,7 @@ impl Game {
                 godot_print!("[econ-selftest] starting");
                 // Deterministic forge rolls: crafted gear rarity (a 12% bump to Rare, which
                 // makes salvage ask for confirmation) used to depend on the wall clock.
-                self.rpg.econ.rng = Some(crate::logic::loot::Rng::new(0x5EED_EC0));
+                self.rpg.econ.rng = Some(crate::logic::loot::Rng::new(0x05EE_DEC0));
                 self.rpg.econ.selftest = Some(EconSelfTest {
                     step: 0,
                     wait: 1.0,

@@ -27,6 +27,8 @@ pub struct PickupBody {
     pub delay: f32,
     pub grounded: bool,
     pub magnetised: bool,
+    /// Magnet reach (relics extend it).
+    pub magnet: f32,
 }
 
 impl PickupBody {
@@ -38,6 +40,7 @@ impl PickupBody {
             delay,
             grounded: false,
             magnetised: false,
+            magnet: MAGNET_RADIUS,
         }
     }
 
@@ -71,7 +74,7 @@ impl PickupBody {
             if d <= COLLECT_RADIUS {
                 return true;
             }
-            if d <= MAGNET_RADIUS || self.magnetised {
+            if d <= self.magnet || self.magnetised {
                 // Once caught, keep homing (ignores terrain) until collected.
                 self.magnetised = true;
                 let speed = (self.vel.length() + MAGNET_ACCEL * dt).min(420.0);

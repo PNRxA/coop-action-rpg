@@ -50,6 +50,20 @@ pub struct MoveParams {
     /// Heavy swing: reach multiplier and how much longer its hitbox stays live.
     pub heavy_reach: f32,
     pub heavy_active_mul: f32,
+    /// Swings per combo (weapon class); consecutive swings within `combo_window` of the
+    /// previous swing's cooldown advance the combo.
+    pub combo_len: u8,
+    pub combo_window: f32,
+    /// Extra jumps in mid-air (double jump unlock).
+    pub air_jumps: u8,
+    /// Air jump strength relative to `jump_velocity`.
+    pub air_jump_mul: f32,
+    /// Jump off a wall while touching it in the air (wall-jump unlock).
+    pub wall_jump: bool,
+    /// Horizontal push of a wall jump.
+    pub wall_jump_push: f32,
+    /// Dashes allowed per airtime (1 + relics).
+    pub air_dashes: u8,
 }
 
 impl Default for MoveParams {
@@ -84,6 +98,13 @@ impl Default for MoveParams {
             charge_time: 0.5,
             heavy_reach: 1.35,
             heavy_active_mul: 1.5,
+            combo_len: 1,
+            combo_window: 0.3,
+            air_jumps: 0,
+            air_jump_mul: 0.88,
+            wall_jump: false,
+            wall_jump_push: 175.0,
+            air_dashes: 1,
         }
     }
 }
@@ -128,6 +149,12 @@ pub struct StepEvents {
     pub heavy: bool,
     /// A heavy swing just became ready (charge complete).
     pub charged: bool,
+    /// Jumped in mid-air (double jump).
+    pub air_jumped: bool,
+    /// Jumped off a wall.
+    pub wall_jumped: bool,
+    /// A plunge (airborne slam) reached the ground.
+    pub plunge_landed: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -140,7 +167,29 @@ pub struct Controller {
     buffer_t: f32,
     dash_t: f32,
     dash_cd: f32,
-    air_dash_ready: bool,
+    air_dashes_left: u8,
+    air_jumps_left: u8,
+    wall_lock_t: f32,
+    /// Combo position of the current swing (0-based) and the window to chain the next one.
+    combo_step: u8,
+    combo_t: f32,
+    /// Stagger: no control for a moment (no knockback, no i-frames).
+    stun_t: f32,
+    /// Forced velocity (spear lunge), seconds left.
+    impulse_t: f32,
+    impulse_v: V2,
+    /// Slowed fall (spinning in the air).
+    hang_t: f32,
+    /// Plunging down (airborne slam) until landing.
+    plunge_t: f32,
+    /// I-frames without the blink (blink ability).
+    ghost_t: f32,
+    /// Rooted (channelling): no movement or actions.
+    pub rooted: bool,
+    /// Speed multiplier from statuses (chill / haste), applied on top of `speed_mul`.
+    pub status_speed: f32,
+    /// Swing cooldown multiplier from statuses.
+    pub attack_time_mul: f32,
     attack_t: f32,
     attack_cd: f32,
     attack_buffer_t: f32,
@@ -176,7 +225,20 @@ impl Controller {
             buffer_t: 0.0,
             dash_t: 0.0,
             dash_cd: 0.0,
-            air_dash_ready: true,
+            air_dashes_left: params.air_dashes,
+            air_jumps_left: params.air_jumps,
+            wall_lock_t: 0.0,
+            combo_step: 0,
+            combo_t: 0.0,
+            stun_t: 0.0,
+            impulse_t: 0.0,
+            impulse_v: V2::ZERO,
+            hang_t: 0.0,
+            plunge_t: 0.0,
+            ghost_t: 0.0,
+            rooted: false,
+            status_speed: 1.0,
+            attack_time_mul: 1.0,
             attack_t: 0.0,
             attack_cd: 0.0,
             attack_buffer_t: 0.0,
@@ -199,7 +261,62 @@ impl Controller {
     }
 
     pub fn is_invulnerable(&self) -> bool {
-        self.invuln_t > 0.0 || self.dead || (self.params.dash_iframes && self.dash_t > 0.0)
+        self.invuln_t > 0.0
+            || self.ghost_t > 0.0
+            || self.dead
+            || (self.params.dash_iframes && self.dash_t > 0.0)
+    }
+
+    /// Combo position of the current swing (0 = first).
+    pub fn combo_step(&self) -> u8 {
+        self.combo_step
+    }
+
+    /// Stagger: lose control for `secs` (no knockback, no i-frames).
+    pub fn stun(&mut self, secs: f32) {
+        if !self.dead {
+            self.stun_t = self.stun_t.max(secs);
+            self.charge_t = 0.0;
+        }
+    }
+
+    pub fn is_stunned(&self) -> bool {
+        self.stun_t > 0.0
+    }
+
+    /// Forced movement for `secs` (lunges); gravity is off meanwhile.
+    pub fn impulse(&mut self, vel: V2, secs: f32) {
+        self.impulse_v = vel;
+        self.impulse_t = secs;
+    }
+
+    /// Slow the fall for `secs` (spinning in the air).
+    pub fn hang(&mut self, secs: f32) {
+        self.hang_t = self.hang_t.max(secs);
+    }
+
+    /// Plunge straight down until landing (at most `secs`).
+    pub fn plunge(&mut self, secs: f32) {
+        self.plunge_t = secs;
+    }
+
+    pub fn is_plunging(&self) -> bool {
+        self.plunge_t > 0.0
+    }
+
+    /// Untouchable for `secs` without the hurt blink.
+    pub fn ghost(&mut self, secs: f32) {
+        self.ghost_t = self.ghost_t.max(secs);
+    }
+
+    /// Busy with something that blocks casting (hurt, stunned, mid-dash, plunging, dead).
+    pub fn busy(&self) -> bool {
+        self.dead
+            || self.hurt_t > 0.0
+            || self.stun_t > 0.0
+            || self.dash_t > 0.0
+            || self.plunge_t > 0.0
+            || self.rooted
     }
 
     /// Post-hit invulnerability window (the blinking period), not counting dash i-frames.
@@ -242,6 +359,12 @@ impl Controller {
             &mut self.recoil_t,
             &mut self.hurt_t,
             &mut self.invuln_t,
+            &mut self.wall_lock_t,
+            &mut self.combo_t,
+            &mut self.stun_t,
+            &mut self.impulse_t,
+            &mut self.hang_t,
+            &mut self.ghost_t,
         ] {
             *t = (*t - dt).max(0.0);
         }
@@ -254,9 +377,20 @@ impl Controller {
 
         if contacts.on_floor {
             self.coyote_t = p.coyote_time;
-            self.air_dash_ready = true;
+            self.air_dashes_left = p.air_dashes;
+            self.air_jumps_left = p.air_jumps;
             if vel.y >= 0.0 {
                 self.jumping = false;
+            }
+        }
+        // Plunge: straight down until the ground.
+        if self.plunge_t > 0.0 {
+            self.plunge_t = (self.plunge_t - dt).max(0.0);
+            if contacts.on_floor {
+                self.plunge_t = 0.0;
+                ev.plunge_landed = true;
+            } else {
+                return (V2::new(0.0, 460.0), ev);
             }
         }
         if input.jump_pressed {
@@ -266,9 +400,24 @@ impl Controller {
             self.attack_buffer_t = p.attack_buffer.max(dt);
         }
 
-        // Hurt stun: no control, just physics.
-        if self.hurt_t > 0.0 {
+        // Hurt stun / stagger: no control, just physics.
+        if self.hurt_t > 0.0 || self.stun_t > 0.0 {
+            if self.hurt_t <= 0.0 {
+                // Staggered (no knockback): skid to a stop.
+                vel.x = approach(vel.x, 0.0, p.ground_accel * 0.5 * dt);
+            }
             vel.y = (vel.y + p.gravity * dt).min(p.max_fall);
+            return (vel, ev);
+        }
+        // Lunge: forced velocity.
+        if self.impulse_t > 0.0 {
+            return (self.impulse_v, ev);
+        }
+        // Rooted (channelling): stand still, no actions.
+        if self.rooted {
+            vel.x = approach(vel.x, 0.0, p.ground_accel * dt);
+            vel.y = (vel.y + p.gravity * dt).min(p.max_fall);
+            self.charge_t = 0.0;
             return (vel, ev);
         }
 
@@ -278,11 +427,19 @@ impl Controller {
         }
 
         // Dash.
-        if input.dash_pressed && self.dash_cd <= 0.0 && (contacts.on_floor || self.air_dash_ready) {
+        if input.dash_pressed
+            && self.dash_cd <= 0.0
+            && (contacts.on_floor || self.air_dashes_left > 0)
+        {
             self.dash_t = p.dash_time;
-            self.dash_cd = p.dash_cooldown;
+            self.dash_cd = if contacts.on_floor || self.air_dashes_left <= 1 {
+                p.dash_cooldown
+            } else {
+                // Chained air dashes (relic) need only a short gap.
+                p.dash_time + 0.05
+            };
             if !contacts.on_floor {
-                self.air_dash_ready = false;
+                self.air_dashes_left -= 1;
             }
             ev.dashed = true;
         }
@@ -319,24 +476,43 @@ impl Controller {
         }
 
         // Horizontal.
-        let target = input.x.clamp(-1.0, 1.0) * p.run_speed * self.speed_mul;
+        let target = input.x.clamp(-1.0, 1.0) * p.run_speed * self.speed_mul * self.status_speed;
         let accel = if contacts.on_floor {
             p.ground_accel
         } else {
             p.air_accel
         };
-        vel.x = approach(vel.x, target, accel * dt);
+        if self.wall_lock_t <= 0.0 {
+            vel.x = approach(vel.x, target, accel * dt);
+        }
         if self.recoil_t > 0.0 {
             vel.x = self.recoil_vx;
         }
 
-        // Jump (buffered + coyote).
+        // Jump (buffered + coyote), then wall jump and air jump on a fresh press.
         if self.buffer_t > 0.0 && self.coyote_t > 0.0 {
             vel.y = -p.jump_velocity;
             self.buffer_t = 0.0;
             self.coyote_t = 0.0;
             self.jumping = true;
             ev.jumped = true;
+        } else if input.jump_pressed && !contacts.on_floor && p.wall_jump && contacts.wall != 0 {
+            let away = -f32::from(contacts.wall);
+            vel = V2::new(away * p.wall_jump_push, -p.jump_velocity * 0.95);
+            self.facing = if away > 0.0 { 1 } else { -1 };
+            self.wall_lock_t = 0.14;
+            self.buffer_t = 0.0;
+            self.jumping = true;
+            self.air_dashes_left = p.air_dashes;
+            ev.jumped = true;
+            ev.wall_jumped = true;
+        } else if input.jump_pressed && !contacts.on_floor && self.air_jumps_left > 0 {
+            vel.y = -p.jump_velocity * p.air_jump_mul;
+            self.air_jumps_left -= 1;
+            self.buffer_t = 0.0;
+            self.jumping = true;
+            ev.jumped = true;
+            ev.air_jumped = true;
         }
 
         // Variable jump height: releasing jump while rising cuts the arc.
@@ -352,6 +528,9 @@ impl Controller {
             p.gravity
         };
         vel.y = (vel.y + g * dt).min(p.max_fall);
+        if self.hang_t > 0.0 && vel.y > 0.0 {
+            vel.y = vel.y.min(30.0);
+        }
 
         // Wall slide: falling, airborne, pushing into a wall.
         self.wall_sliding = !contacts.on_floor
@@ -367,9 +546,21 @@ impl Controller {
 
     fn start_swing(&mut self, dir: AttackDir, heavy: bool) {
         let p = self.params;
+        // Combo: a swing soon after the previous one continues the chain; heavies reset it.
+        if heavy || self.combo_t <= 0.0 || p.combo_len <= 1 {
+            self.combo_step = 0;
+        } else {
+            self.combo_step = (self.combo_step + 1) % p.combo_len;
+        }
+        let mul = self.attack_time_mul.clamp(0.4, 2.5);
+        self.combo_t = if heavy {
+            0.0
+        } else {
+            p.attack_cooldown * mul + p.combo_window
+        };
         self.attack_dir = dir;
         self.attack_t = p.attack_time;
-        self.attack_cd = p.attack_cooldown;
+        self.attack_cd = p.attack_cooldown * mul;
         self.swing = self.swing.wrapping_add(1);
         self.heavy = heavy;
         self.charge_t = 0.0;
@@ -425,7 +616,7 @@ impl Controller {
             AttackDir::Down => {
                 vel.y = -self.params.pogo_velocity;
                 self.jumping = false;
-                self.air_dash_ready = true;
+                self.air_dashes_left = self.params.air_dashes;
                 self.dash_cd = 0.0;
             }
             AttackDir::Up => {}
@@ -453,6 +644,8 @@ impl Controller {
         self.dash_t = 0.0;
         self.attack_t = 0.0;
         self.charge_t = 0.0;
+        self.impulse_t = 0.0;
+        self.plunge_t = 0.0;
         true
     }
 
@@ -466,6 +659,12 @@ impl Controller {
         *self = Self::new(params);
         self.speed_mul = speed_mul;
         self.invuln_t = params.invuln_time;
+    }
+
+    /// Refills air jumps/dashes after a parameter change (unlocks, relics).
+    pub fn refresh_air(&mut self) {
+        self.air_jumps_left = self.air_jumps_left.min(self.params.air_jumps);
+        self.air_dashes_left = self.air_dashes_left.min(self.params.air_dashes.max(1));
     }
 
     /// Animation to display / replicate.
@@ -787,6 +986,180 @@ mod tests {
         let (v, _) = c.step(DT, &push, wall, V2::new(0.0, 300.0));
         assert!(v.y <= c.params.wall_slide_speed);
         assert_eq!(c.anim(wall, v), AnimState::WallSlide);
+    }
+
+    #[test]
+    fn double_jump_only_when_unlocked_and_once_per_airtime() {
+        let mut c = Controller::default();
+        let (v, _) = c.step(DT, &press_jump(), GROUND, V2::ZERO);
+        let mut v = v;
+        for _ in 0..20 {
+            v = c.step(DT, &MoveInput::default(), AIR, v).0;
+        }
+        let (_, ev) = c.step(DT, &press_jump(), AIR, v);
+        assert!(!ev.jumped, "no double jump without the unlock");
+        let mut c = Controller::default();
+        c.params.air_jumps = 1;
+        c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+        let mut v = c.step(DT, &press_jump(), GROUND, V2::ZERO).0;
+        for _ in 0..20 {
+            v = c.step(DT, &MoveInput::default(), AIR, v).0;
+        }
+        let (v2, ev) = c.step(DT, &press_jump(), AIR, v);
+        assert!(ev.jumped && ev.air_jumped);
+        assert!(v2.y < -200.0);
+        for _ in 0..10 {
+            c.step(DT, &MoveInput::default(), AIR, v2);
+        }
+        assert!(!c.step(DT, &press_jump(), AIR, v2).1.jumped, "only one");
+        // Landing refills it.
+        c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+        for _ in 0..12 {
+            c.step(DT, &MoveInput::default(), AIR, V2::new(0.0, 50.0));
+        }
+        assert!(c.step(DT, &press_jump(), AIR, V2::ZERO).1.air_jumped);
+    }
+
+    #[test]
+    fn wall_jump_pushes_away_from_the_wall() {
+        let wall = Contacts {
+            on_floor: false,
+            wall: 1,
+        };
+        let mut c = Controller::default();
+        for _ in 0..15 {
+            c.step(DT, &MoveInput::default(), AIR, V2::new(0.0, 60.0));
+        }
+        assert!(!c.step(DT, &press_jump(), wall, V2::new(0.0, 60.0)).1.jumped);
+        let mut c = Controller::default();
+        c.params.wall_jump = true;
+        for _ in 0..15 {
+            c.step(DT, &MoveInput::default(), AIR, V2::new(0.0, 60.0));
+        }
+        let push = MoveInput {
+            x: 1.0,
+            ..press_jump()
+        };
+        let (v, ev) = c.step(DT, &push, wall, V2::new(0.0, 60.0));
+        assert!(ev.wall_jumped);
+        assert!(v.x < -100.0 && v.y < -200.0, "{v:?}");
+        assert_eq!(c.facing, -1);
+        // Holding into the wall doesn't cancel the push right away.
+        let (v, _) = c.step(
+            DT,
+            &MoveInput {
+                x: 1.0,
+                ..Default::default()
+            },
+            AIR,
+            v,
+        );
+        assert!(v.x < -100.0);
+    }
+
+    #[test]
+    fn extra_air_dashes_from_relics() {
+        let dash = MoveInput {
+            dash_pressed: true,
+            ..Default::default()
+        };
+        let mut c = Controller::default();
+        c.params.air_dashes = 2;
+        c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+        let mut dashes = 0;
+        for _ in 0..90 {
+            dashes += usize::from(c.step(DT, &dash, AIR, V2::ZERO).1.dashed);
+        }
+        assert_eq!(dashes, 2);
+    }
+
+    #[test]
+    fn combos_chain_within_the_window_and_reset() {
+        let atk = MoveInput {
+            attack_pressed: true,
+            ..Default::default()
+        };
+        let mut c = Controller::default();
+        c.params.combo_len = 3;
+        let mut steps = vec![];
+        for _ in 0..4 {
+            let mut fired = false;
+            for _ in 0..60 {
+                if c.step(DT, &atk, GROUND, V2::ZERO).1.attack.is_some() {
+                    steps.push(c.combo_step());
+                    fired = true;
+                    break;
+                }
+            }
+            assert!(fired);
+        }
+        assert_eq!(steps, vec![0, 1, 2, 0]);
+        // A pause breaks the chain.
+        for _ in 0..90 {
+            c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+        }
+        c.step(DT, &atk, GROUND, V2::ZERO);
+        assert_eq!(c.combo_step(), 0);
+    }
+
+    #[test]
+    fn stun_root_haste_and_chill() {
+        let run = MoveInput {
+            x: 1.0,
+            ..Default::default()
+        };
+        let mut c = Controller::default();
+        c.stun(0.3);
+        assert!(c.busy());
+        let (v, _) = c.step(DT, &run, GROUND, V2::ZERO);
+        assert_eq!(v.x, 0.0, "staggered: no control");
+        let mut c = Controller {
+            rooted: true,
+            ..Default::default()
+        };
+        let (v, ev) = c.step(
+            DT,
+            &MoveInput {
+                attack_pressed: true,
+                ..run
+            },
+            GROUND,
+            V2::ZERO,
+        );
+        assert!(v.x == 0.0 && ev.attack.is_none());
+        let mut fast = Controller {
+            status_speed: 1.25,
+            ..Default::default()
+        };
+        let mut slow = Controller {
+            status_speed: 0.65,
+            ..Default::default()
+        };
+        let (mut vf, mut vs) = (V2::ZERO, V2::ZERO);
+        for _ in 0..60 {
+            vf = fast.step(DT, &run, GROUND, vf).0;
+            vs = slow.step(DT, &run, GROUND, vs).0;
+        }
+        assert!(vf.x > 140.0 && vs.x < 90.0, "{} {}", vf.x, vs.x);
+    }
+
+    #[test]
+    fn plunge_drops_until_landing_and_impulse_forces_velocity() {
+        let mut c = Controller::default();
+        c.plunge(0.6);
+        let (v, ev) = c.step(DT, &MoveInput::default(), AIR, V2::new(50.0, -100.0));
+        assert!(v.y > 400.0 && v.x == 0.0 && !ev.plunge_landed);
+        let (_, ev) = c.step(DT, &MoveInput::default(), GROUND, v);
+        assert!(ev.plunge_landed && !c.is_plunging());
+        let mut c = Controller::default();
+        c.impulse(V2::new(330.0, 0.0), 0.1);
+        let (v, _) = c.step(DT, &MoveInput::default(), AIR, V2::ZERO);
+        assert_eq!(v, V2::new(330.0, 0.0));
+        let mut c = Controller::default();
+        c.ghost(0.2);
+        let mut v = V2::ZERO;
+        assert!(!c.hurt(0.0, 1.0, &mut v));
+        assert!(!c.is_recovering(), "no blink");
     }
 
     #[test]

@@ -84,6 +84,11 @@ pub struct EnemyNode {
     glow: Option<SheetSprite>,
     /// Set while following snapshots (non-authority).
     puppet_mode: bool,
+    /// Status effects: simulated on the authority (DoT, chill, stagger), shown elsewhere from
+    /// the replicated mask (see `game/kit.rs`).
+    pub statuses: crate::logic::kit::status::StatusSet,
+    /// Replicated status mask (puppets).
+    pub shown_status: u16,
     knockback: V2,
     stop: HitStop,
     hp_lock_until: f64,
@@ -280,6 +285,15 @@ impl EnemyNode {
 
     pub fn kind(&self) -> u16 {
         self.brain.def.id
+    }
+
+    /// Statuses to draw: the simulated set on the authority, the replicated mask elsewhere.
+    pub fn status_mask(&self) -> u16 {
+        if self.puppet_mode {
+            self.shown_status
+        } else {
+            self.statuses.mask()
+        }
     }
 
     pub fn kind_key(&self) -> &'static str {
@@ -580,6 +594,7 @@ impl EnemyNode {
             self.refresh_elite_visual();
         }
         self.brain.shield = s.shield;
+        self.shown_status = s.status;
         if s.max_hp > 0 {
             self.brain.max_hp = s.max_hp;
         }
@@ -638,6 +653,7 @@ impl EnemyNode {
             ai: self.brain.wire(),
             elite: self.brain.elite as u8,
             shield: self.brain.shield,
+            status: self.statuses.mask(),
         }
     }
 
@@ -645,6 +661,11 @@ impl EnemyNode {
     /// the displayed position, the last replicated velocity, HP, AI state and respawn countdown.
     pub fn take_over(&mut self) {
         self.interp = InterpBuffer::default();
+        // Statuses continue as short tails at a nominal strength (durations and power aren't
+        // replicated, only which ones are active).
+        let dot = (self.brain.max_hp / 60).max(1);
+        self.statuses =
+            crate::logic::kit::status::StatusSet::from_mask(self.shown_status, 1.0, dot);
     }
 
     fn refresh_elite_visual(&mut self) {
