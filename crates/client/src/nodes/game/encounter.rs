@@ -63,6 +63,15 @@ impl Encounter {
     }
 }
 
+/// A boss name with exactly one article: data names may or may not start with "The".
+fn the_name(name: &str, sentence_start: bool) -> String {
+    let bare = name
+        .strip_prefix("The ")
+        .or_else(|| name.strip_prefix("the "))
+        .unwrap_or(name);
+    format!("{} {bare}", if sentence_start { "The" } else { "the" })
+}
+
 fn cue_name(c: Cue) -> &'static str {
     match c {
         Cue::Intro => "intro",
@@ -425,15 +434,15 @@ impl Game {
                 audio::play_at(&roar, feet);
                 s.combat.camera.bind_mut().add_trauma(0.6);
                 let text = match arg {
-                    2 => format!("The {name} burns brighter!"),
-                    _ => format!("The {name} is desperate!"),
+                    2 => format!("{} burns brighter!", the_name(&name, true)),
+                    _ => format!("{} is desperate!", the_name(&name, true)),
                 };
                 s.enc.hud.banner(&text, 2.5);
             }
             Cue::Stagger => {
                 s.combat.camera.bind_mut().add_trauma(0.35);
                 audio::play_at(ev::CLANK, feet);
-                s.toast(format!("The {name} staggers - strike now!"));
+                s.toast(format!("{} staggers - strike now!", the_name(&name, true)));
             }
             Cue::Summon => {
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
@@ -441,7 +450,7 @@ impl Game {
             Cue::Reset => {
                 s.enc
                     .hud
-                    .banner(&format!("The {name} slumbers again..."), 2.5);
+                    .banner(&format!("{} slumbers again...", the_name(&name, true)), 2.5);
             }
             Cue::WallStun => {
                 s.combat.camera.bind_mut().add_trauma(0.3);
@@ -772,10 +781,11 @@ impl Game {
             let drops = vec![Drop::Item(item), Drop::Coins(coins)];
             self.spawn_drops(s, pos + V2::new(0.0, -10.0), drops, 0.6);
             s.toast(format!(
-                "First victory over the {name}! A rare spoil awaits."
+                "First victory over {}! A rare spoil awaits.",
+                the_name(&name, false)
             ));
         } else {
-            s.toast(format!("The {name} falls again."));
+            s.toast(format!("{} falls again.", the_name(&name, true)));
         }
         self.save_character();
     }
