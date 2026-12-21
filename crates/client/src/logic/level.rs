@@ -55,11 +55,11 @@ impl Level {
         lvl
     }
 
-    /// Top of the first floor (solid or one-way) at or below `p`, if any.
+    /// Top of the first solid floor at or below `p`, if any (one-way platforms don't count:
+    /// falling projectiles go through them).
     pub fn ground_below(&self, p: V2) -> Option<f32> {
         self.solids
             .iter()
-            .chain(&self.platforms)
             .filter(|r| r.pos.x <= p.x && p.x < r.pos.x + r.size.x && r.pos.y + r.size.y > p.y)
             .map(|r| r.pos.y.max(p.y))
             .min_by(f32::total_cmp)
