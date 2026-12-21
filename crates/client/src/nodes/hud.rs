@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 
-use godot::classes::control::{GrowDirection, LayoutPreset};
+use godot::classes::control::LayoutPreset;
 use godot::classes::{
     CanvasLayer, Control, HBoxContainer, Label, PanelContainer, ProgressBar, VBoxContainer,
 };
@@ -127,7 +127,6 @@ impl Hud {
 
         let mut prompt = label("", "");
         prompt.add_theme_color_override("font_color", theme::COL_ACCENT);
-        prompt.set_anchors_preset(LayoutPreset::CENTER_BOTTOM);
         prompt.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         prompt.set_position(Vector2::new(220.0, 300.0));
         prompt.set_size(Vector2::new(200.0, 12.0));
@@ -135,10 +134,10 @@ impl Hud {
 
         let mut feed = VBoxContainer::new_alloc();
         feed.set_name("PickupFeed");
-        feed.set_anchors_preset(LayoutPreset::BOTTOM_LEFT);
-        feed.set_v_grow_direction(GrowDirection::BEGIN);
-        feed.set_position(Vector2::new(6.0, 300.0));
-        feed.set_size(Vector2::new(220.0, 54.0));
+        // Absolute positions in the 640x360 base viewport (anchors would be resolved against
+        // the not-yet-sized root).
+        feed.set_position(Vector2::new(6.0, 286.0));
+        feed.set_size(Vector2::new(220.0, 70.0));
         feed.set_alignment(godot::classes::box_container::AlignmentMode::END);
         feed.add_theme_constant_override("separation", 0);
         root.add_child(&feed);

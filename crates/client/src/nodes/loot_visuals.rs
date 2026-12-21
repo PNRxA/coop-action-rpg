@@ -100,7 +100,7 @@ pub fn animate_pickup(node: &mut Gd<Node2D>, age: f32, grounded: bool) {
     for i in 0..node.get_child_count() {
         if let Some(mut c) = node.get_child(i).and_then(|c| c.try_cast::<Node2D>().ok()) {
             if c.get_name() == "Beam" {
-                let a = 0.25 + 0.15 * (age * 3.0).sin();
+                let a = 0.45 + 0.15 * (age * 3.0).sin();
                 c.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
             } else {
                 c.set_position(Vector2::new(0.0, bob.round()));

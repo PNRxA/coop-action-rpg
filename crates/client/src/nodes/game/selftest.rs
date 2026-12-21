@@ -340,9 +340,14 @@ impl Game {
                     .as_ref()
                     .map_or((0, 0), |s| s.rpg.chest_count());
                 Self::check(t, opened && open == 1 && total >= 1, "open treasure chest");
-                t.wait = 3.0;
+                t.wait = 1.4;
             }
             9 => {
+                // Mid-pickup: loot beams + the pickup feed.
+                self.shot(t, "chest_loot");
+                t.wait = 2.0;
+            }
+            10 => {
                 Self::check(t, self.character.coins > t.coins, "chest loot collected");
                 // Death penalty.
                 t.coins = self.character.coins;
@@ -367,7 +372,7 @@ impl Game {
                 );
                 t.wait = 3.0;
             }
-            10 => {
+            11 => {
                 let alive = self
                     .session
                     .as_ref()
@@ -381,14 +386,31 @@ impl Game {
                     back.as_ref().is_ok_and(|c| *c == self.character),
                     "save and reload round-trips",
                 );
+                // Showcase drops out of magnet reach, for the screenshot.
+                self.with_session(|g, s| {
+                    let feet = s.player.bind().feet();
+                    let drops = vec![
+                        loot_item(105, Rarity::Common),
+                        loot_item(302, Rarity::Uncommon),
+                        loot_item(108, Rarity::Rare),
+                        loot_item(205, Rarity::Epic),
+                        Drop::Coins(12),
+                        Drop::Item(Item::new(RED_TONIC, 1)),
+                    ];
+                    g.spawn_drops(s, V2::new(feet.x + 150.0, feet.y), drops, 30.0);
+                });
+                t.wait = 1.6;
+            }
+            12 => {
+                self.shot(t, "loot_drops");
                 // Character select screen.
                 self.rpg.quit_requested = true;
             }
-            11 => {
+            13 => {
                 self.show_profiles();
                 t.profiles = self.rpg.store.as_ref().map_or(0, |s| s.list().len());
             }
-            12 => {
+            14 => {
                 self.shot(t, "profiles");
                 let me = self.rpg.profile_id.clone().unwrap_or_default();
                 let temp = self.create_profile("Temp Hero");
@@ -410,7 +432,7 @@ impl Game {
                 self.delete_profile(&me);
                 self.show_menu();
             }
-            13 => {
+            15 => {
                 self.shot(t, "menu");
                 if t.failures.is_empty() {
                     godot_print!("[selftest] rpg self-test ok");
