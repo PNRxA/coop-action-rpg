@@ -9,6 +9,7 @@ python tools/artgen/generate.py              # rebuild all assets (deterministic
 python tools/artgen/generate.py characters   # one module (characters|enemies|tiles|backgrounds|vfx|ui|props|font)
 python tools/artgen/generate.py --preview    # + contact sheets / GIFs / mock scene in preview/
 python tools/artgen/verify.py                # mechanical checks (sizes, cell bounds, alpha, seams)
+python tools/artgen/icon.py                  # app icon -> godot/icon.png (project + exports)
 ```
 
 ## Modules
@@ -27,6 +28,7 @@ python tools/artgen/verify.py                # mechanical checks (sizes, cell bo
 | `vfx.py` | slashes, sparks, dust, poof, heal, level-up, loot beams, impacts, damage digits |
 | `font.py` | 5x7 ASCII bitmap font (regular / bold / outline) for Godot image-font import |
 | `ui.py`, `ui2.py` | icons, 9-slice panels, slots, rarity frames, bars, tabs, tooltip, party frame, menu bg |
+| `icon.py` | application icon (lantern + crossed blades, 32x32 scaled 8x to 256x256); standalone |
 | `compose.py`, `preview.py`, `preview_all.py` | tinting/stacking helpers + preview output |
 
 ## Character format

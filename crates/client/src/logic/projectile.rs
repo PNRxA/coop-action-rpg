@@ -94,7 +94,7 @@ impl Projectile {
             return Step::Expired;
         }
         self.vel.y += self.gravity * dt;
-        self.pos = self.pos + self.vel * dt;
+        self.pos += self.vel * dt;
         // Ground waves only stop at walls: probe their upper part (the floor under them is fine).
         let probe = if self.ground {
             let r = self.rect();

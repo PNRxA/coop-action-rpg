@@ -265,11 +265,16 @@ pub fn item_icon(def: u16) -> Option<Gd<Texture2D>> {
     if let Some(t) = try_load::<Texture2D>(&format!("res://assets/ui/items/item_{def}.png")) {
         return Some(t);
     }
-    let key = icon_key(def)?;
+    icon_by_key(&icon_key(def)?)
+}
+
+/// A cell of the generated icon atlas by its key in `assets/ui/ui.json` (ability, status,
+/// relic icons, ...).
+pub fn icon_by_key(key: &str) -> Option<Gd<Texture2D>> {
     let cell = ICONS.with(|m| {
         m.borrow_mut()
             .get_or_insert_with(load_icon_cells)
-            .get(&key)
+            .get(key)
             .copied()
     })?;
     let atlas = try_load::<Texture2D>(UI_ICONS)?;
@@ -285,6 +290,9 @@ pub fn item_icon(def: u16) -> Option<Gd<Texture2D>> {
 fn icon_key(def: u16) -> Option<String> {
     if let Some(k) = crate::logic::items::icon_hint(def) {
         return Some(k.to_owned());
+    }
+    if let Some(k) = crate::logic::kit::kit_icon_key(def) {
+        return Some(k);
     }
     let d = item_def(def)?;
     if let Some((slot, v)) = d.visual {

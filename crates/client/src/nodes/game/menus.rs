@@ -31,15 +31,23 @@ use crate::nodes::theme::{self, SLOT_SIZE};
 pub(super) enum Tab {
     Inventory,
     Character,
+    /// Ability bar, relics, movement unlocks (`game/kit_menu.rs`).
+    Abilities,
     Wardrobe,
 }
 
 impl Tab {
-    const ALL: [Tab; 3] = [Tab::Inventory, Tab::Character, Tab::Wardrobe];
-    fn title(self) -> &'static str {
+    const ALL: [Tab; 4] = [
+        Tab::Inventory,
+        Tab::Character,
+        Tab::Abilities,
+        Tab::Wardrobe,
+    ];
+    pub(super) fn title(self) -> &'static str {
         match self {
             Tab::Inventory => "Inventory",
             Tab::Character => "Character",
+            Tab::Abilities => "Skills",
             Tab::Wardrobe => "Wardrobe",
         }
     }
@@ -62,6 +70,11 @@ pub(super) enum Focus {
     Title(u8),
     /// Wardrobe row, column (0 = prev, 1 = next, 2 = dye).
     Look(usize, u8),
+    /// Abilities tab: bar slot, learned ability, worn relic, relic in bag slot.
+    KitSlot(usize),
+    KitLearned(usize),
+    KitWorn(usize),
+    KitBag(usize),
 }
 
 /// What an action list refers to.
@@ -100,10 +113,12 @@ pub(super) struct Menu {
     pub tab: Tab,
     pub sel: Option<Sel>,
     confirm_destroy: bool,
-    focus: Focus,
-    widgets: HashMap<Focus, Gd<Control>>,
-    details: Option<Gd<RichTextLabel>>,
+    pub(super) focus: Focus,
+    pub(super) widgets: HashMap<Focus, Gd<Control>>,
+    pub(super) details: Option<Gd<RichTextLabel>>,
     message: String,
+    /// Abilities tab: the bar slot learned abilities go to.
+    pub(super) kit_slot: usize,
 }
 
 /// RPG-layer state that lives on `Game` (outside a session).
@@ -120,6 +135,8 @@ pub(super) struct RpgState {
     pub peaceful: bool,
     /// Account save, hub stations, compendium (see `game/econ.rs`, `game/station.rs`).
     pub econ: super::econ::EconState,
+    /// `--menu-shot`: physics frames counted (see `game/kit_menu.rs`).
+    pub kit_shot_frames: u32,
 }
 
 /// Wardrobe rows: `None` = skin tone.
@@ -266,6 +283,7 @@ impl Game {
             widgets: HashMap::new(),
             details: None,
             message: String::new(),
+            kit_slot: 0,
         });
         self.menu_rebuild();
         crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
@@ -395,8 +413,10 @@ impl Game {
                     .and_then(Item::def)
                     .map(|d| d.kind);
                 let mut v = match kind {
-                    Some(ItemKind::Equip { .. }) => vec![Action::Equip],
-                    Some(ItemKind::Potion(_)) => vec![Action::Use],
+                    Some(ItemKind::Equip { .. } | ItemKind::Relic(_)) => vec![Action::Equip],
+                    Some(ItemKind::Potion(_) | ItemKind::Lorestone(_) | ItemKind::Unlock(_)) => {
+                        vec![Action::Use]
+                    }
                     _ => vec![],
                 };
                 v.extend([Action::Drop, Action::Destroy, Action::Cancel]);
@@ -450,6 +470,17 @@ impl Game {
     }
 
     pub(super) fn act_equip(&mut self, i: usize) -> bool {
+        // Relics go to the relic slots (Abilities tab).
+        if matches!(
+            self.character
+                .bag
+                .get(i)
+                .and_then(Item::def)
+                .map(|d| d.kind),
+            Some(ItemKind::Relic(_))
+        ) {
+            return self.kit_menu_wear(i);
+        }
         match self.character.equip(i) {
             Ok(slot) => {
                 crate::nodes::audio::play(crate::logic::audio::ev::EQUIP);
@@ -485,6 +516,12 @@ impl Game {
     }
 
     pub(super) fn act_use(&mut self, i: usize) -> bool {
+        // Lorestones and movement unlocks teach something (no potion cooldown).
+        if let Some(msg) = self.kit_use_item(i) {
+            self.menu_message(msg);
+            self.after_change();
+            return true;
+        }
         let Some(mut s) = self.session.take() else {
             return false;
         };
@@ -665,6 +702,9 @@ impl Game {
                 )],
             },
             Focus::Sort => vec![("Merge stacks and order the bag".to_owned(), theme::COL_DIM)],
+            Focus::KitSlot(_) | Focus::KitLearned(_) | Focus::KitWorn(_) | Focus::KitBag(_) => {
+                self.kit_details(f)
+            }
             _ => vec![(
                 "Select an item: Enter / (A)\nBack: Esc / (B)".to_owned(),
                 theme::COL_DIM,
@@ -709,6 +749,8 @@ impl Game {
         for tab in Tab::ALL {
             let mut b = button(tab.title());
             b.set_theme_type_variation("TabButton");
+            // Four tabs + the header buttons: a size smaller so the row fits the panel.
+            b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
             if tab == m.tab {
                 b.add_theme_color_override("font_color", theme::COL_ACCENT);
             }
@@ -746,6 +788,7 @@ impl Game {
         match m.tab {
             Tab::Inventory => self.build_inventory(&mut m, &mut body),
             Tab::Character => self.build_sheet(&mut m, &mut body),
+            Tab::Abilities => self.build_kit_tab(&mut m, &mut body),
             Tab::Wardrobe => self.build_wardrobe(&mut m, &mut body),
         }
         col.add_child(&body);

@@ -50,6 +50,9 @@ pub struct PlayerState {
     pub hp: i32,
     pub max_hp: i32,
     pub level: u16,
+    // ---- Protocol v5: abilities and statuses ----
+    /// Active status effects, one bit per client-side status id (`statuses.json` `num`).
+    pub status: u16,
 }
 
 /// State of one world entity, simulated by the world's authority client.
@@ -72,6 +75,9 @@ pub struct EntityState {
     pub elite: u8,
     /// Remaining elite shield hits.
     pub shield: u8,
+    // ---- Protocol v5: abilities and statuses ----
+    /// Active status effects, one bit per client-side status id (`statuses.json` `num`).
+    pub status: u16,
 }
 
 /// Replicated AI state of one enemy (client-side meaning per AI archetype). Carries everything
@@ -255,7 +261,55 @@ pub enum GameEvent {
         cue: u8,
         arg: u8,
     },
-    // ---- Zone hazards and world memory (protocol v5). Append new variants below. ----
+    // ---- Abilities and statuses (protocol v5). Append new variants below; never reorder. ----
+    /// The sender started an ability (client-side ability id; 0 = the channelled self-heal,
+    /// 200+ = weapon-class specials). Everyone shows its telegraph for `windup` seconds, then
+    /// replays its effect cosmetically from `pos` / `dir`; the zone's authority also uses lures
+    /// (decoys enemies chase). Hits are sent separately (`EntityHit` / `EntityHitStatus`).
+    AbilityCast {
+        ability: u8,
+        pos: [f32; 2],
+        dir: [f32; 2],
+        windup: f32,
+    },
+    /// The sender's channel/cast was broken (damage, stagger).
+    AbilityCancelled {
+        ability: u8,
+    },
+    /// Like `EntityHit`, plus a status the authority applies to the entity (`status` = client
+    /// status id, `secs` duration, `power` per-tick damage or strength, `stacks` applications).
+    /// Acknowledged by `HitResolved` like any hit.
+    EntityHitStatus {
+        seq: u32,
+        entity: EntityId,
+        damage: i32,
+        crit: bool,
+        knockback: [f32; 2],
+        status: u8,
+        secs: f32,
+        power: i32,
+        stacks: u8,
+    },
+    /// A support ability (party heal, party buff) went off at `pos`. Every player within
+    /// `radius` (as their own client sees it) applies it to themselves (victim-authoritative):
+    /// `heal_pct` of their Max HP (+`heal_bonus_pct`), and the status if `status != 255`.
+    SupportPulse {
+        ability: u8,
+        pos: [f32; 2],
+        radius: f32,
+        heal_pct: i32,
+        heal_bonus_pct: i32,
+        status: u8,
+        secs: f32,
+        power: i32,
+    },
+    /// The sender was healed by `amount` (now at `hp`); `by` is the healer (none = self).
+    PlayerHealed {
+        amount: i32,
+        hp: i32,
+        by: Option<PlayerId>,
+    },
+    // ---- Zone hazards and world memory (protocol v6). Append new variants below. ----
     /// A shared zone hazard was set off (e.g. a crumbling ledge, by its prop id). Relayed in
     /// the zone, not remembered (hazards reset on their own).
     HazardTriggered {

@@ -1,6 +1,6 @@
 //! Tiny engine-independent vector/rect types so game logic is testable without Godot.
 
-use std::ops::{Add, Mul, Sub};
+use std::ops::{Add, AddAssign, Mul, Sub};
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct V2 {
@@ -46,6 +46,12 @@ impl Add for V2 {
     type Output = V2;
     fn add(self, o: V2) -> V2 {
         V2::new(self.x + o.x, self.y + o.y)
+    }
+}
+
+impl AddAssign for V2 {
+    fn add_assign(&mut self, o: V2) {
+        *self = *self + o;
     }
 }
 

@@ -8,6 +8,33 @@ other's worlds at any time, with no lobby and no player cap.
 Built with **Godot 4.7** and **Rust** through [gdext](https://github.com/godot-rust/gdext)
 (`godot` crate 0.5).
 
+## Play with friends
+
+1. **Download the game** for your system from the
+   [Releases page](https://github.com/PNRxA/coop-action-rpg/releases) (tagged versions), or from
+   the latest run of the [Build workflow](https://github.com/PNRxA/coop-action-rpg/actions/workflows/build.yml) (Artifacts):
+   `coop-action-rpg-windows-x86_64.zip`, `coop-action-rpg-linux-x86_64.zip` or
+   `coop-action-rpg-macos-universal.zip`. Unzip it anywhere; keep the files together.
+   - **Windows**: run `coop-action-rpg.exe`. The build is not code-signed, so SmartScreen may
+     show "Windows protected your PC": click **More info → Run anyway**.
+   - **macOS** (Apple Silicon and Intel): move `coop-action-rpg.app` to Applications, then
+     right-click it → **Open** → **Open** (it is not notarised). If macOS says the app "is
+     damaged", run `xattr -cr /Applications/coop-action-rpg.app` once in Terminal.
+   - **Linux**: run `./coop-action-rpg.x86_64` (glibc 2.35+; `chmod +x` it if needed).
+2. **One person runs the relay server** — download `coop-server-<platform>.zip` and run
+   `coop-server` (port 7777; forward TCP 7777 on your router, or use a VPS / Docker / a TLS
+   proxy; see [docs/HOSTING.md](docs/HOSTING.md)) — or everyone uses a server someone already
+   hosts.
+3. **Everyone enters the same server address and world code** in the main menu and presses
+   **Join world**: `ws://203.0.113.7:7777` for a plain server, `wss://relay.example.com` behind
+   TLS (`host:port` alone means `ws://`). Pick any world code; players can join and leave at any
+   time. **Play solo** needs no server.
+
+Characters and settings are saved per user (`%APPDATA%\Godot\app_userdata\coop-action-rpg`,
+`~/Library/Application Support/Godot/app_userdata/coop-action-rpg`,
+`~/.local/share/godot/app_userdata/coop-action-rpg`), not next to the game, so updating to a new
+build keeps them.
+
 ## Repository layout
 
 ```
@@ -23,7 +50,9 @@ crates/
 godot/        the Godot project (project.godot, .gdextension, scenes, assets, levels/*.zone)
 docs/         ARCHITECTURE.md (networking/authority), ASSETS.md (art & audio spec),
               LEVELS.md (zone file format, world graph, props, how to add a zone)
-scripts/      smoke.sh: headless end-to-end test
+scripts/      smoke.sh: headless end-to-end test; export.sh: package the game for a platform
+deploy/       Caddyfile (TLS reverse proxy example); Dockerfile + docker-compose.yml at the root
+tools/        artgen (procedural pixel art + app icon), audiogen
 ```
 
 ## Prerequisites
@@ -53,6 +82,26 @@ Open `godot/` in the Godot editor to work on scenes (`just editor`). Release bui
 `cargo build -p coop-client --release` (the `.gdextension` file maps release export templates to
 `target/release`).
 
+### Packaged builds
+
+`godot/export_presets.cfg` has Linux, Windows and macOS (universal) presets. With Godot 4.7.2
+export templates installed (editor: *Editor → Manage Export Templates*):
+
+```sh
+cargo build --release -p coop-client -p coop-server
+GODOT=/path/to/godot scripts/export.sh linux-x86_64     # -> dist/coop-action-rpg-linux-x86_64.zip
+```
+
+Exporting copies the extension library for the target platform from `target/release`, so build
+that platform's library first (Windows: `coop_client.dll`, macOS: a universal
+`libcoop_client.dylib` made with `lipo`). Data files read at runtime (`*.json`, `levels/*.zone`)
+are in the presets' include filter. The [Build workflow](.github/workflows/build.yml) does all of
+this on GitHub: native libraries and `coop-server` on Linux/Windows (every push to `main`) and
+macOS (tags and manual runs), exports every platform from Linux, smoke-tests the exported Linux
+build, uploads `coop-action-rpg-<platform>.zip` / `coop-server-<platform>.zip`, and attaches
+them to a GitHub Release for `v*` tags. The relay server image: `docker compose up -d`
+([docs/HOSTING.md](docs/HOSTING.md)).
+
 ### Controls
 
 | Action | Keyboard | Gamepad |
@@ -63,6 +112,9 @@ Open `godot/` in the Godot editor to work on scenes (`just editor`). Release bui
 | Slash | J or X | X / Square |
 | Dash | K, C or Shift | RB / RT |
 | Drink a tonic (quick-use, 4 s cooldown) | Q | Y / Triangle |
+| Abilities on the bar (slots 1-3) | 1 / 2 / 3 | hold LT + X / Y / B |
+| Hearthmend (channelled self-heal, costs kindle) | R | hold LT + A |
+| Charged class special | hold Slash, release | hold X, release |
 | Inventory | Tab or I | Back / Select |
 | Character menu (inventory, sheet, wardrobe, quit) | Esc | Start |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
@@ -100,6 +152,11 @@ godot --path godot -- ... --respawn=12              # test hook: regular enemies
 godot --path godot -- --solo --bot --zone=cinder_gate --waypoint-tour=hub,cinder_gate  # light + fast travel
 godot --path godot -- ... --rest-after=30           # test hook: rest (revive the world's enemies) at 30 s
 godot --path godot -- --solo --bot --route= --exit-tour   # walk through every exit of every zone
+godot --path godot -- --solo --bot --fight --kit-bot --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound   # ability bot
+godot --path godot -- ... --hurt-self=6            # test hook: drop to 40% HP 6 s in (heals, Hearthmend)
+#   --kit-bot (bot casts its bar / Hearthmend / charged heavies), --learn-all (every ability + both
+#   movement unlocks), --bar=a,b,c and --relics=x,y (set them up), --kindle-full (meter never empties)
+godot --path godot -- --solo --learn-all --menu-shot=/tmp/m   # PNG of the Skills tab (not headless)
 ```
 
 Characters are saved client-side in Godot's `user://characters/` directory (one versioned JSON
@@ -153,6 +210,39 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
   `cargo test -p coop-client balance_sim -- --nocapture` plays out income and XP per zone for
   levels 1–44 (through the Cinderworks) and fails if a curve leaves the bounds in its `sim`
   block.
+
+### Abilities, relics and statuses
+
+- **Kindle** (the second resource, a warm orange meter bottom right) fills when your hits land
+  (more for charged heavies, crits and pogos) and is spent on abilities and **Hearthmend**: kneel
+  for 1.1 s and draw warmth from it (heals a third of your Max HP; it roots you, and taking
+  damage or being staggered breaks it).
+- **Abilities** (`godot/data/abilities.json`, 11 to start): Cinder Bolt (burning bolt),
+  Rootquake (staggering ground burst; plunges first in the air), Wisp Step (blink with
+  i-frames), Gyre Cut (spinning cut, hangs in the air), Barkward (a shell that blunts the next
+  hit), Lantern Pulse (heals you and nearby allies), Moonhook (returning blade), Glare Lure
+  (a decoy lantern enemies chase, bursts at the end), Quickening Chime (party haste), Rime
+  Thistle (chilling burst), Spore Veil (poison cloud). Each has a kindle cost, a cooldown, a
+  telegraph and scales with your stats (damage with Attack, heals with Max HP, shells with
+  Defence, cooldowns with Agility). Three go on the **ability bar** (character menu → Skills).
+  They are learned by level (Cinder Bolt 2, Barkward 3, Wisp Step 4, Rootquake 6, Glare Lure
+  10), from **Lorestones** (elites, bosses, chests, Pell's Wares, the forge).
+- **Weapon classes** each have their own swing feel (reach, speed, knockback, combo length 1-4
+  with a stronger finisher) and a **class special** on the charged heavy swing: Riposte Flurry
+  (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
+  Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
+  (scythe).
+- **Relics** (`godot/data/relics.json`, 25): passive equippables in relic slots that grow with
+  level (1 at Lv 1 → 5 at Lv 30): more kindle per hit, a second air dash, full-health waves,
+  thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster revives, on-hit
+  burn/chill/poison, shells, a lethal-blow save and more. Copies stack per the relic's rule
+  (unique / add / diminishing), some pairs exclude each other. They drop from elites, bosses
+  and chests; some are sold by Pell or forged (Relics recipes).
+- **Statuses** (`godot/data/statuses.json`): burn, chill (slow), poison (stacks), stagger,
+  shielded, haste — on players and enemies, with icons over heads and on the HUD. Some enemy
+  attacks inflict them (spitter globs poison, colossus orbs burn, shockwaves stagger).
+- **Movement unlocks**: wall jump (Lv 4 or Mossgrip Claws) and double jump (Lv 14 or Updraft
+  Plume, from bosses), saved per character.
 
 ### Enemies and the boss
 
@@ -235,11 +325,13 @@ cargo test --workspace          # includes a real server + WebSocket clients int
 cargo run -p coop-client --bin validate-levels   # zone files + exit graph (`just levels`)
 GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, RPG, zone travel, co-op,
                                           # shared combat, zone change mid-fight, shared gates,
-                                          # every enemy kind, elites, both bosses solo + co-op,
-                                          # every exit, waypoints, zone memory
+                                          # every enemy kind, elites, boss solo + co-op,
+                                          # abilities solo + co-op (party heal, statuses),
+                                          # second boss, every exit, waypoints, zone memory
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of these on Linux, including the Godot smoke test.
+`.github/workflows/build.yml` builds the downloadable packages (see *Packaged builds*).
 
 ## Architecture in one paragraph
 

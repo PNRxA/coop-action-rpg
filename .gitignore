@@ -6,9 +6,12 @@
 godot/.godot/
 godot/.import/
 *.import.bak
-godot/export_presets.cfg
+# godot/export_presets.cfg is committed (no secrets in it; signing is off).
 godot/build/
 *.translation
+
+# Packaged builds (scripts/export.sh, CI)
+/dist/
 
 # Editors / OS
 .vscode/
@@ -25,3 +28,5 @@ Thumbs.db
 
 # ElevenLabs raw downloads (tools/audiogen)
 /raw/
+# Python
+__pycache__/

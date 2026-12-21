@@ -614,6 +614,374 @@
           3,
           9
         ]
+      },
+      {
+        "id": "ability_cinder_bolt",
+        "name": "Cinder Bolt",
+        "atlas": [
+          4,
+          9
+        ]
+      },
+      {
+        "id": "ability_rootquake",
+        "name": "Rootquake",
+        "atlas": [
+          5,
+          9
+        ]
+      },
+      {
+        "id": "ability_wisp_step",
+        "name": "Wisp Step",
+        "atlas": [
+          6,
+          9
+        ]
+      },
+      {
+        "id": "ability_gyre_cut",
+        "name": "Gyre Cut",
+        "atlas": [
+          7,
+          9
+        ]
+      },
+      {
+        "id": "ability_barkward",
+        "name": "Barkward",
+        "atlas": [
+          0,
+          10
+        ]
+      },
+      {
+        "id": "ability_lantern_pulse",
+        "name": "Lantern Pulse",
+        "atlas": [
+          1,
+          10
+        ]
+      },
+      {
+        "id": "ability_moonhook",
+        "name": "Moonhook",
+        "atlas": [
+          2,
+          10
+        ]
+      },
+      {
+        "id": "ability_glare_lure",
+        "name": "Glare Lure",
+        "atlas": [
+          3,
+          10
+        ]
+      },
+      {
+        "id": "ability_quickening_chime",
+        "name": "Quickening Chime",
+        "atlas": [
+          4,
+          10
+        ]
+      },
+      {
+        "id": "ability_rime_thistle",
+        "name": "Rime Thistle",
+        "atlas": [
+          5,
+          10
+        ]
+      },
+      {
+        "id": "ability_spore_veil",
+        "name": "Spore Veil",
+        "atlas": [
+          6,
+          10
+        ]
+      },
+      {
+        "id": "ability_hearthmend",
+        "name": "Hearthmend",
+        "atlas": [
+          7,
+          10
+        ]
+      },
+      {
+        "id": "status_burn",
+        "name": "Burn",
+        "atlas": [
+          0,
+          11
+        ]
+      },
+      {
+        "id": "status_chill",
+        "name": "Chill",
+        "atlas": [
+          1,
+          11
+        ]
+      },
+      {
+        "id": "status_poison",
+        "name": "Poison",
+        "atlas": [
+          2,
+          11
+        ]
+      },
+      {
+        "id": "status_stagger",
+        "name": "Stagger",
+        "atlas": [
+          3,
+          11
+        ]
+      },
+      {
+        "id": "status_shielded",
+        "name": "Shielded",
+        "atlas": [
+          4,
+          11
+        ]
+      },
+      {
+        "id": "status_haste",
+        "name": "Haste",
+        "atlas": [
+          5,
+          11
+        ]
+      },
+      {
+        "id": "relic_ember_wick",
+        "name": "Ember Wick",
+        "atlas": [
+          6,
+          11
+        ]
+      },
+      {
+        "id": "relic_gale_plume",
+        "name": "Gale Plume",
+        "atlas": [
+          7,
+          11
+        ]
+      },
+      {
+        "id": "relic_brimming_lantern",
+        "name": "Brimming Lantern",
+        "atlas": [
+          0,
+          12
+        ]
+      },
+      {
+        "id": "relic_thornbark_husk",
+        "name": "Thornbark Husk",
+        "atlas": [
+          1,
+          12
+        ]
+      },
+      {
+        "id": "relic_magpie_charm",
+        "name": "Magpie Charm",
+        "atlas": [
+          2,
+          12
+        ]
+      },
+      {
+        "id": "relic_stillwater_bead",
+        "name": "Stillwater Bead",
+        "atlas": [
+          3,
+          12
+        ]
+      },
+      {
+        "id": "relic_bloodmoss_sigil",
+        "name": "Bloodmoss Sigil",
+        "atlas": [
+          4,
+          12
+        ]
+      },
+      {
+        "id": "relic_skyborn_feather",
+        "name": "Skyborn Feather",
+        "atlas": [
+          5,
+          12
+        ]
+      },
+      {
+        "id": "relic_kinship_knot",
+        "name": "Kinship Knot",
+        "atlas": [
+          6,
+          12
+        ]
+      },
+      {
+        "id": "relic_cinder_heart",
+        "name": "Cinder Heart",
+        "atlas": [
+          7,
+          12
+        ]
+      },
+      {
+        "id": "relic_frostmoss_charm",
+        "name": "Frostmoss Charm",
+        "atlas": [
+          0,
+          13
+        ]
+      },
+      {
+        "id": "relic_venom_gland",
+        "name": "Venom Gland",
+        "atlas": [
+          1,
+          13
+        ]
+      },
+      {
+        "id": "relic_quickstep_anklet",
+        "name": "Quickstep Anklet",
+        "atlas": [
+          2,
+          13
+        ]
+      },
+      {
+        "id": "relic_hollow_bell",
+        "name": "Hollow Bell",
+        "atlas": [
+          3,
+          13
+        ]
+      },
+      {
+        "id": "relic_kindle_flask",
+        "name": "Kindle Flask",
+        "atlas": [
+          4,
+          13
+        ]
+      },
+      {
+        "id": "relic_warden_shell",
+        "name": "Warden Shell",
+        "atlas": [
+          5,
+          13
+        ]
+      },
+      {
+        "id": "relic_lastlight_ember",
+        "name": "Lastlight Ember",
+        "atlas": [
+          6,
+          13
+        ]
+      },
+      {
+        "id": "relic_pogo_spur",
+        "name": "Pogo Spur",
+        "atlas": [
+          7,
+          13
+        ]
+      },
+      {
+        "id": "relic_gloom_lens",
+        "name": "Gloom Lens",
+        "atlas": [
+          0,
+          14
+        ]
+      },
+      {
+        "id": "relic_moss_mantle",
+        "name": "Moss Mantle",
+        "atlas": [
+          1,
+          14
+        ]
+      },
+      {
+        "id": "relic_echo_shard",
+        "name": "Echo Shard",
+        "atlas": [
+          2,
+          14
+        ]
+      },
+      {
+        "id": "relic_rampart_stone",
+        "name": "Rampart Stone",
+        "atlas": [
+          3,
+          14
+        ]
+      },
+      {
+        "id": "relic_wildfire_fuse",
+        "name": "Wildfire Fuse",
+        "atlas": [
+          4,
+          14
+        ]
+      },
+      {
+        "id": "relic_second_wind_locket",
+        "name": "Second Wind Locket",
+        "atlas": [
+          5,
+          14
+        ]
+      },
+      {
+        "id": "relic_hearth_moth",
+        "name": "Hearth Moth",
+        "atlas": [
+          6,
+          14
+        ]
+      },
+      {
+        "id": "lorestone",
+        "name": "Lorestone",
+        "atlas": [
+          7,
+          14
+        ]
+      },
+      {
+        "id": "unlock_wall_jump",
+        "name": "Mossgrip Claws",
+        "atlas": [
+          0,
+          15
+        ]
+      },
+      {
+        "id": "unlock_double_jump",
+        "name": "Updraft Plume",
+        "atlas": [
+          1,
+          15
+        ]
       }
     ]
   },

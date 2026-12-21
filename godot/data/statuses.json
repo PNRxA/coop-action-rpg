@@ -1,0 +1,17 @@
+{
+  "_doc": "Status effects (logic/kit/status.rs). Loaded from res://data/statuses.json at startup; the build embeds this file as the fallback. `kind` picks the code behaviour; the numbers are tunables. `power` of an application overrides `magnitude` when > 0 (damage per tick for burn/poison, percent for chill/shielded/haste). `enemy_sources` maps an enemies.json projectile key or enemy kind key to [status, seconds, power % of that hit's damage] applied to a player it hits.",
+  "statuses": [
+    { "id": "burn", "num": 0, "name": "Burn", "kind": "burn", "tick": 0.5, "max_stacks": 1, "magnitude": 0, "boss_secs_pct": 100, "color": [255, 132, 48], "icon": "status_burn", "blurb": "Takes fire damage every half second." },
+    { "id": "chill", "num": 1, "name": "Chill", "kind": "chill", "tick": 0, "max_stacks": 1, "magnitude": 35, "boss_secs_pct": 60, "color": [140, 210, 255], "icon": "status_chill", "blurb": "Moves and acts slower." },
+    { "id": "poison", "num": 2, "name": "Poison", "kind": "poison", "tick": 1.0, "max_stacks": 5, "magnitude": 0, "boss_secs_pct": 100, "color": [140, 220, 70], "icon": "status_poison", "blurb": "Stacking damage over time." },
+    { "id": "stagger", "num": 3, "name": "Stagger", "kind": "stagger", "tick": 0, "max_stacks": 1, "magnitude": 0, "boss_secs_pct": 0, "color": [255, 236, 140], "icon": "status_stagger", "blurb": "Reeling: can't act." },
+    { "id": "shielded", "num": 4, "name": "Shielded", "kind": "shielded", "tick": 0, "max_stacks": 1, "magnitude": 60, "boss_secs_pct": 100, "color": [200, 170, 110], "icon": "status_shielded", "blurb": "The next hit is reduced." },
+    { "id": "haste", "num": 5, "name": "Haste", "kind": "haste", "tick": 0, "max_stacks": 1, "magnitude": 25, "boss_secs_pct": 100, "color": [255, 220, 90], "icon": "status_haste", "blurb": "Faster movement and swings." }
+  ],
+  "enemy_sources": {
+    "glob": ["poison", 4.0, 12],
+    "orb": ["burn", 2.5, 15],
+    "shockwave": ["stagger", 0.3, 0],
+    "stonehorn": ["stagger", 0.3, 0]
+  }
+}

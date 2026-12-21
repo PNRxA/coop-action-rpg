@@ -59,8 +59,19 @@ pub struct PendingHit {
     pub damage: i32,
     pub crit: bool,
     pub knockback: [f32; 2],
+    /// Status the hit applies (`EntityHitStatus`), replayed with it.
+    pub status: Option<HitStatus>,
     /// Local time it was sent/received.
     pub t: f64,
+}
+
+/// The status part of an `EntityHitStatus`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HitStatus {
+    pub status: u8,
+    pub secs: f32,
+    pub power: i32,
+    pub stacks: u8,
 }
 
 /// Every non-authority client remembers each hit it has sent or seen until the authority
@@ -410,6 +421,7 @@ mod tests {
             damage: 5,
             crit: false,
             knockback: [0.0, 0.0],
+            status: None,
             t,
         }
     }

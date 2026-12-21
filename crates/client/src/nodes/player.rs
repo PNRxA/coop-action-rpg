@@ -51,6 +51,10 @@ pub struct PlayerAvatar {
     pub downed: bool,
     flash_mat: Option<Gd<ShaderMaterial>>,
     flash_t: f32,
+    /// Active statuses (replicated in `PlayerState::status`), set by the kit layer.
+    pub status_mask: u16,
+    /// Tint while a status is active (chill blue, burn orange...), set by the kit layer.
+    pub status_tint: Option<Color>,
 }
 
 #[godot_api]
@@ -129,6 +133,52 @@ impl PlayerAvatar {
     /// Seconds into the current swing (parry window), if swinging.
     pub fn swing_age(&self) -> Option<f32> {
         self.controller.swing_age()
+    }
+
+    pub fn controller(&self) -> &Controller {
+        &self.controller
+    }
+
+    /// Kit layer: movement unlocks, relic air dashes, status speed, root, stun, lunge...
+    pub fn controller_mut(&mut self) -> &mut Controller {
+        &mut self.controller
+    }
+
+    /// Restores HP (capped); returns what was actually healed.
+    pub fn heal(&mut self, amount: i32) -> i32 {
+        if !self.alive() || self.downed {
+            return 0;
+        }
+        let before = self.hp;
+        self.hp = (self.hp + amount.max(0)).min(self.max_hp);
+        self.hp - before
+    }
+
+    /// Damage over time (burn, poison): no knockback, no i-frames, ignores defence. Returns
+    /// the damage dealt (0 if already down).
+    pub fn take_dot(&mut self, amount: i32) -> i32 {
+        if !self.alive() || self.downed || amount <= 0 {
+            return 0;
+        }
+        let dealt = amount.min(self.hp);
+        self.hp -= dealt;
+        if self.hp <= 0 {
+            self.hp = 0;
+            self.controller.kill();
+        }
+        dealt
+    }
+
+    /// Teleports up to `offset`, stopping at walls (blink). Returns the distance moved.
+    pub fn blink(&mut self, offset: V2) -> f32 {
+        let start = self.feet();
+        let mut base = self.base_mut();
+        // Lift a hair so floor contact doesn't stop a horizontal blink.
+        base.move_and_collide(Vector2::new(0.0, -1.0));
+        base.move_and_collide(gv(offset));
+        base.move_and_collide(Vector2::new(0.0, 1.0));
+        drop(base);
+        (self.feet() - start).length()
     }
 
     /// Applies combat tunables (attack buffering, dash i-frames).
@@ -217,6 +267,9 @@ impl PlayerAvatar {
                 // Heavy swing ready: a warm pulse until released.
                 let pulse = 0.25 + 0.2 * (self.blink_t * 14.0).sin().abs();
                 set_flash(m, pulse, Color::from_rgba8(255, 210, 120, 255));
+            } else if let Some(tint) = self.status_tint {
+                let pulse = 0.18 + 0.12 * (self.blink_t * 6.0).sin().abs();
+                set_flash(m, pulse, tint);
             } else {
                 set_flash(m, 0.0, Color::WHITE);
             }
@@ -340,6 +393,7 @@ impl PlayerAvatar {
             hp: self.hp,
             max_hp: self.max_hp,
             level: self.level,
+            status: self.status_mask,
         }
     }
 }

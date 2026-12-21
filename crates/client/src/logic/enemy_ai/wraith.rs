@@ -40,7 +40,7 @@ fn fall(s: &Sense, dt: f32) -> Drive {
 fn glide(s: &Sense, to: V2, t: f32) -> Drive {
     let v = (to - s.pos) * (1.0 / t.max(s.dt).max(0.016));
     let l = v.length();
-    Drive::fly(if l > 520.0 { v * (520.0 / l) } else { v })
+    Drive::fly(if l > 900.0 { v * (900.0 / l) } else { v })
 }
 
 pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
@@ -258,7 +258,9 @@ fn attack(b: &mut EnemyBrain, s: &Sense, sp: f32) -> Drive {
                 b.t = bp.recover_time * 1.3;
                 return Drive::ground(0.0);
             }
-            Drive::fly(V2::new(0.0, bp.dive_speed))
+            // Dive onto the marked spot even if the rise fell short.
+            let vx = ((b.aim.x - s.pos.x) / 0.2).clamp(-450.0, 450.0);
+            Drive::fly(V2::new(vx, bp.dive_speed))
         }
         AttackId::Perch => {
             b.cd -= dt;

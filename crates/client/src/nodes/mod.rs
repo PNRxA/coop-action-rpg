@@ -1,6 +1,7 @@
 //! Godot classes. These stay thin: input, physics calls, scene-tree plumbing and rendering.
 //! Game rules live in [`crate::logic`].
 
+pub mod ability_hud;
 pub mod appearance_rig;
 pub mod audio;
 pub mod boss_hud;
@@ -10,6 +11,7 @@ pub mod enemy;
 pub mod fx;
 pub mod game;
 pub mod hud;
+pub mod kit_fx;
 pub mod loot_visuals;
 pub mod player;
 pub mod projectiles;
