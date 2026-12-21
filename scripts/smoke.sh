@@ -1719,6 +1719,8 @@ trap 'exit 130' INT TERM
 
 run_stage() { # name index -> runs in the background in its own process group
   local s="$1" i="$2" d="$LOGS/$1"
+  # A reused log directory must not carry an earlier run's verdict, logs or saves into this one.
+  rm -rf "$d"
   mkdir -p "$d/xdg/data" "$d/xdg/config" "$d/xdg/cache"
   local t
   t=$(awk -v a="$(stage_field "$s" 2)" -v m="$TMUL" 'BEGIN{printf "%d", a*m}')
