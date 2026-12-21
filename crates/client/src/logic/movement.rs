@@ -153,7 +153,8 @@ pub struct StepEvents {
     pub air_jumped: bool,
     /// Jumped off a wall.
     pub wall_jumped: bool,
-    /// A plunge (airborne slam) reached the ground.
+    /// A plunge (airborne slam) ended: it reached the ground, or its time ran out in the air
+    /// (the slam still bursts where it ended).
     pub plunge_landed: bool,
 }
 
@@ -388,6 +389,10 @@ impl Controller {
             self.plunge_t = (self.plunge_t - dt).max(0.0);
             if contacts.on_floor {
                 self.plunge_t = 0.0;
+                ev.plunge_landed = true;
+            } else if self.plunge_t <= 0.0 {
+                // Timed out over a pit / long drop: end the plunge anyway, so the slam's burst
+                // is not lost (it used to wait for a landing that never cleared it).
                 ev.plunge_landed = true;
             } else {
                 return (V2::new(0.0, 460.0), ev);
@@ -717,6 +722,25 @@ mod tests {
             jump_held: true,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn plunge_ends_with_a_burst_even_without_landing() {
+        let mut c = Controller::default();
+        c.plunge(0.1);
+        let mut ended = 0;
+        for _ in 0..20 {
+            let (_, ev) = c.step(DT, &MoveInput::default(), AIR, V2::new(0.0, 460.0));
+            ended += usize::from(ev.plunge_landed);
+        }
+        assert_eq!(ended, 1, "a timed-out plunge reports its end exactly once");
+        assert!(!c.is_plunging());
+        // Landing still ends it.
+        let mut c = Controller::default();
+        c.plunge(0.8);
+        c.step(DT, &MoveInput::default(), AIR, V2::new(0.0, 460.0));
+        let (_, ev) = c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+        assert!(ev.plunge_landed);
     }
 
     #[test]
