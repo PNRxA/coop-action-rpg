@@ -152,7 +152,19 @@ enum Kind {
         t: f32,
     },
     Conveyor,
-    Decor,
+    Decor(String),
+}
+
+/// Light-giving prop kinds (see [`ZoneProps::lights`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PropLight {
+    Shrine,
+    Waypoint,
+    Forge,
+    Merchant,
+    Vent,
+    Furnace,
+    Crucible,
 }
 
 /// Crumbling ledge life cycle.
@@ -303,7 +315,7 @@ impl ZoneProps {
             return Some(Prop {
                 id: o.id.clone(),
                 pos: o.feet(),
-                kind: Kind::Decor,
+                kind: Kind::Decor(name.clone()),
                 sprite,
                 node,
                 done: false,
@@ -563,6 +575,33 @@ impl ZoneProps {
             }
         }
         false
+    }
+
+    /// Props that give off light, for `nodes::lighting`: (index for [`Self::lit`], feet, kind).
+    pub fn lights(&self) -> Vec<(usize, V2, PropLight)> {
+        self.props
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| {
+                let k = match &p.kind {
+                    Kind::Shrine => PropLight::Shrine,
+                    Kind::Waypoint => PropLight::Waypoint,
+                    Kind::Station(Station::Forge) => PropLight::Forge,
+                    Kind::Merchant => PropLight::Merchant,
+                    Kind::Vent { .. } => PropLight::Vent,
+                    Kind::Decor(name) if name == "furnace" => PropLight::Furnace,
+                    Kind::Decor(name) if name == "crucible" => PropLight::Crucible,
+                    _ => return None,
+                };
+                Some((i, p.pos, k))
+            })
+            .collect()
+    }
+
+    /// Whether prop `i` (from [`Self::lights`]) is in its activated state (lit waypoint,
+    /// active shrine).
+    pub fn lit(&self, i: usize) -> bool {
+        self.props.get(i).is_some_and(|p| p.done)
     }
 
     /// Feet position of the zone's waypoint (id, pos, lit).
@@ -890,7 +929,7 @@ impl ZoneProps {
                     }
                     let _ = body;
                 }
-                Kind::Conveyor | Kind::Decor => {}
+                Kind::Conveyor | Kind::Decor(_) => {}
                 Kind::Sign(text) => {
                     if alive && near(p.pos, 24.0) {
                         prompt = Some("Up: read sign");

@@ -26,7 +26,7 @@ def jload(p):
     return json.load(open(os.path.join(ROOT, p)))
 
 
-def check_cells(path, cell, used, allow_alpha=False, edge_ok=(), cols=None, rows=None):
+def check_cells(path, cell, used, allow_alpha=False, edge_ok=(), cols=None, rows=None, allow_empty=False):
     a = load(path)
     cw, ch = cell
     al = a[..., 3]
@@ -47,7 +47,7 @@ def check_cells(path, cell, used, allow_alpha=False, edge_ok=(), cols=None, rows
                 if cellm.any():
                     errs.append(f"{path}: content in unused cell {r},{c}")
                 continue
-            if not cellm.any() and "/face/" not in path:   # faces may be fully hidden (e.g. lying face-down)
+            if not cellm.any() and "/face/" not in path and not allow_empty:   # faces may be fully hidden (e.g. lying face-down)
                 errs.append(f"{path}: used cell {r},{c} is empty")
             edges = {"top": cellm[0].any(), "bottom": cellm[-1].any(), "left": cellm[:, 0].any(),
                      "right": cellm[:, -1].any()}
@@ -162,8 +162,9 @@ for k, v in en.items():
             edge = ("top", "bottom", "left", "right")
         else:
             edge = ("bottom",) if fv["anchor"][1] == fv["cell"][1] - 1 else ()
+        # Generated emissive overlays may have frames with nothing hot in them (e.g. dying).
         check_cells(f"enemies/{fk}.png", fv["cell"], used_from(fv["animations"]), allow_alpha=True,
-                    edge_ok=edge)
+                    edge_ok=edge, allow_empty=fk.endswith("_glow") and fk != "driplurk_glow")
 info.append(f"enemies: {len(en)}")
 
 # --- vfx ---------------------------------------------------------------------

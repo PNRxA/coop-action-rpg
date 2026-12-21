@@ -155,6 +155,22 @@ fall back to the table above. Names must match the table.
   `run`, `crouch`, `dash`, `rise`, `dive`, `perch`, `cast`, `roar`, `hurt`, `death`; fx
   `kilnwraith_bolt`, `kilnwraith_flame` (ground: `shockwave`)). Each has a bright accent
   (amber eyes, ember cores) to read against dark foundry rock.
+- The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
+  (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox is unchanged, 26x40).
+- **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
+  hand-made one (its hot amber/orange/cream and bright cyan pixels, frame-for-frame, listed
+  under the kind's `fx`). The game draws it unshaded over the enemy, so eyes, cores and flames
+  stay bright under the lighting model. Frames with nothing hot in them may be empty.
+
+## Lighting and atmosphere (`tools/artgen/lighting_art.py`, `assets/lights/`)
+
+- `light_s|m|l.png` (96 / 160 / 256 px) and `light_glint.png` (32 px): white radial falloffs
+  (alpha) in flat bands with a narrow Bayer-dithered strip at each band edge, drawn at scale 1
+  by `PointLight2D`, so light pools read as pixel art. Also used, additive, for light halos and
+  the title screen glows.
+- `fog_<biome>.png` (640x120, tiles horizontally): the low haze band of the backdrop.
+- `shaft.png` (64x240): a slanted god ray, additive, in the backdrop and on the title screen.
+- How the game uses them: `crates/client/src/nodes/lighting.rs` (see README, *Lighting*).
 
 ## Tiles and props (in use)
 
@@ -167,11 +183,20 @@ fall back to the table above. Names must match the table.
   share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
-  plus `debris_1/2` floor clutter. `verify.py` checks every biome's sheet, seams, centre
+  plus `debris_1/2` floor clutter.
+- **Rock materials** (`tiles._material`, per biome `material`): packed earth in wavy strata
+  (ruins), a toroidal Voronoi of cracked crystal facets (caverns) and soot-brick courses
+  (foundry) — big, flat-valued structure instead of per-pixel speckle. The foundry's top
+  surface is a brass edge plate with rivets and slag drips (`lip: "plate"`); its back wall is
+  cool slate so the warm rock and brass read in front of it. `shade_1-3` are flat translucent
+  ink (alpha 80/135/185), not dither, so big masses get a dark core and keep their material. `verify.py` checks every biome's sheet, seams, centre
   variants and that each inlay group is complete.
-- **Backgrounds**: `backgrounds/foundry_bg_{far,mid,near}.png` (smokestacks and a furnace glow;
-  gantries, pipes and hanging buckets; chains and scrap heaps in front), from
-  `tools/artgen/world2_art.py`.
+- **Backgrounds**: `backgrounds/foundry_bg_{far,mid,near}.png` from
+  `tools/artgen/world2_art.py`, in cool slate darks with hot accents (value steps: hazy far
+  halls with sawtooth roofs, lit windows and ember-mouthed stacks over a warm horizon glow;
+  darker mid gantries, pipes, a cog and molten ladles; black near layer), so the warm playfield
+  and enemies pop. Backdrop layers are drawn unshaded and unlit (their values are authored);
+  the scene mood tints them.
 - **Props (round 2, `tools/artgen/world2_art.py`)**: `waypoint` (32x48: `dormant`, `lit`),
   `steam_vent` (16x16: `idle`, `warn`, `blast`) + `steam_column` (16x64, stretched to the vent
   height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,
@@ -197,7 +222,10 @@ chest, mirrored for left), `hit_spark`, `land_dust` (land + jump), `dash_puff`, 
 `CPUParticles2D`). Sheets are white/neutral and tinted in-game where needed.
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
-material per object with children inheriting it) and `low_health_vignette.gdshader`.
+material per object with children inheriting it; it also applies the readability lift of the
+lighting model through the global uniform `lantern_lift`, declared in `project.godot`
+`[shader_globals]`) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
+(emissive) under the lighting; `slash_arc` frames 1-2 carry a translucent motion smear.
 
 ## UI (suggested)
 

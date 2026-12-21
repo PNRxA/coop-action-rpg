@@ -17,7 +17,7 @@ use super::Game;
 use super::frontend::FrontScreen;
 use crate::logic::audio::{Bus, ev};
 use crate::logic::bindings::{ACTIONS, Assigned, Device, KEY_SLOTS, PAD_SLOTS};
-use crate::logic::prefs::{MAX_SCALE, PromptStyle, WindowMode};
+use crate::logic::prefs::{LightingQuality, MAX_SCALE, PromptStyle, WindowMode};
 use crate::nodes::prefs::{self, CaptureResult};
 use crate::nodes::{audio, glyphs, theme, ui};
 
@@ -361,6 +361,13 @@ impl Game {
             },
             |_, _| prefs::update(|s| s.video.pixel_perfect = !s.video.pixel_perfect),
         );
+        self.choice_row(body, "lighting", "Lighting", v.lighting.label(), |_, d| {
+            prefs::update(|s| {
+                let all = LightingQuality::ALL;
+                let i = all.iter().position(|q| *q == s.video.lighting).unwrap_or(2) as i32;
+                s.video.lighting = all[(i + d).rem_euclid(all.len() as i32) as usize];
+            });
+        });
         let mut note = label(
             "Window size applies in windowed mode (limited to your screen).",
             "DimLabel",

@@ -64,12 +64,22 @@ impl ProjectileLayer {
         let mut root = Node2D::new_alloc();
         root.set_name("Projectiles");
         root.set_z_index(5);
+        // Projectiles and their landing marks are emissive: they read in the dark.
+        root.set_material(&super::lighting::unshaded_material());
         parent.add_child(&root);
         Self {
             root,
             shots: BTreeMap::new(),
             next_handle: 1,
         }
+    }
+
+    /// Flying shots for the lighting rig: (centre, friendly).
+    pub fn glows(&self) -> impl Iterator<Item = (V2, bool)> + '_ {
+        self.shots
+            .values()
+            .filter(|s| s.p.delay <= 0.0)
+            .map(|s| (s.p.pos, s.p.friendly))
     }
 
     pub fn len(&self) -> usize {
@@ -167,10 +177,13 @@ impl ProjectileLayer {
                 .collect::<PackedVector2Array>(),
             );
             m.set_color(Color::from_rgba8(255, 80, 60, 200));
+            m.set_use_parent_material(true);
             m.set_position(Vector2::new(pos.x, ground));
             self.root.add_child(&m);
             marker = Some(m);
         }
+        node.set_use_parent_material(true);
+        super::fx::inherit_material(&node.clone().upcast());
         self.root.add_child(&node);
         let handle = self.next_handle;
         self.next_handle = (self.next_handle + 1) % 0x0FFF_FFFF;
