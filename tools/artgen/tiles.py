@@ -24,14 +24,14 @@ ROWS = 8
 
 BIOMES = {
     "ruins": dict(
-        name="Mossy Ruins", file="ruins_tiles",
+        name="Mossy Ruins", file="ruins_tiles", material="earth",
         earth=(EARTH_D, hx("3c2a33"), EARTH_L), stone=ramp(EARTH_D, hx("3a3040"), hx("4a4258"), hx("5c5470"), STONE_L),
         cover=(LEAF, LIME, MOSS), outline=INK, rim=(EARTH_D, hx("5a4044")),
         relic=ramp(MAUVE, MAUVE, LILAC, MIST, MIST), glow=AMBER, brick=ramp(STONE_D, STONE, STONE_L, STONE_LL, MIST),
         plank=ramp(WOOD_D, WOOD, WOOD_L, hx("c99064"), CREAM), plank_moss=LIME,
         fleck=(MOSS, LEAF)),
     "crystal": dict(
-        name="Crystal Caverns", file="crystal_tiles",
+        name="Crystal Caverns", file="crystal_tiles", material="facets",
         earth=(hx("141a33"), hx("1e2648"), hx("2d3a66")), stone=ramp(hx("141a33"), hx("263266"), hx("33427a"), hx("4a5c96"), hx("6f86bc")),
         cover=(hx("4fb8d8"), hx("aef2ff"), hx("2a6f9a")), outline=hx("0c0f20"), rim=(hx("141a33"), hx("3a4a80")),
         relic=ramp(hx("6a4aa8"), hx("8a5ac8"), hx("c47ae8"), hx("f0b8ff"), WHITE), glow=hx("ff7ad8"),
@@ -40,10 +40,11 @@ BIOMES = {
         fleck=(hx("2a6f9a"), hx("4fb8d8"))),
     # Cinderworks: an abandoned foundry - soot-black iron, brass edging, ember glints.
     "foundry": dict(
-        name="Cinderworks", file="foundry_tiles",
+        name="Cinderworks", file="foundry_tiles", material="brick",
         earth=(hx("170f13"), hx("241a1e"), hx("3a2a2a")),
         stone=ramp(hx("170f13"), hx("3a2a2c"), hx("54403a"), hx("74584a"), hx("9a7458")),
-        cover=(GOLD_D, GOLD, hx("5a3a22")), outline=hx("0d080b"), rim=(hx("170f13"), hx("4a3230")),
+        cover=(GOLD, hx("f2d48a"), hx("6a4a26")), outline=hx("0d080b"), rim=(hx("170f13"), hx("4a3230")),
+        lip="plate", rivet=hx("fff2c0"), slag=hx("c4502a"),
         relic=ramp(EMBER_D, RUST, RED, ORANGE, AMBER), glow=ORANGE,
         brick=ramp(hx("241c24"), STEEL_D, hx("59607a"), STEEL, STEEL_L),
         plank=ramp(hx("241c24"), STEEL_D, STEEL, STEEL_L, WHITE), plank_moss=ORANGE,
@@ -56,7 +57,9 @@ DETAIL = {
                   fg=ramp(MOSS_D, MOSS, LEAF, LIME, SPRING)),
     "crystal": dict(shade=hx("0b0f22"), back=hx("121a3a"), seam=hx("0d1430"), accent=hx("1d2a5a"),
                     fg=ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE)),
-    "foundry": dict(shade=hx("0d080b"), back=hx("1f1619"), seam=hx("160f12"), accent=hx("2e2024"),
+    # Foundry back wall: cool slate iron like the backdrop, so the warm rock and brass edges
+    # stand out in front of it (hot accents against cool darks).
+    "foundry": dict(shade=hx("0d080b"), back=hx("1a1b2c"), seam=hx("111220"), accent=hx("2a2c42"),
                     fg=ramp(hx("241c24"), STEEL_D, STEEL, STEEL_L, WHITE)),
 }
 
@@ -66,25 +69,79 @@ def _band(x, y):
     return min(x, y, T - 1 - x, T - 1 - y)
 
 
+def _material(B):
+    """The 16-periodic base material of a biome's rock (no speckle noise: big, readable
+    structure that survives the darkening of the interior-detail pass and the lighting)."""
+    ed, em, el = B["earth"]
+    S = B["stone"]
+    kind = B.get("material", "earth")
+    p = Painter(48, 48)
+    p.rgba[...] = em
+    X, Y = np.meshgrid(np.arange(48), np.arange(48))
+    if kind == "earth":
+        # Packed earth in strata: two wavy darker seams per tile with a lit lip above each,
+        # a few edge-straddling stones (centred on edges/corners so they wrap seamlessly).
+        for base_y, amp, ph in ((4.0, 1.0, 0.0), (11.0, 1.2, 1.9)):
+            yy = base_y + amp * np.sin(2 * math.pi * (X % 16) / 16.0 + ph)
+            seam = np.abs((Y % 16) - yy) < 0.5
+            p.rgba[seam] = ed
+            lip = np.abs((Y % 16) - (yy - 1.0)) < 0.5
+            p.rgba[lip & (((X // 3) % 3) != 0)] = el
+        edge_stones = [(0.0, 0.0, 1.8, 1.3)]
+        for ox in (-16, 0, 16, 32):
+            for oy in (-16, 0, 16, 32):
+                for sx, sy, rx, ry in edge_stones:
+                    m = p.ell(sx + ox + 16, sy + oy + 16, rx, ry)
+                    p.seg(m, S, top=1, bottom=1, back=1, outline_color=ed)
+    elif kind == "facets":
+        # Faceted crystal rock: planes split by diagonal fractures, each plane a flat value.
+        # Cracked crystal rock: a toroidal Voronoi of a few facets (irregular inside a tile,
+        # seamless across tiles), each facet one flat value, cracks dark, upper-left edges lit.
+        u = (X % 16).astype(float) + 0.5
+        v = (Y % 16).astype(float) + 0.5
+        pts = [(3.0, 3.5), (11.5, 2.0), (7.5, 9.0), (14.5, 11.5), (2.5, 13.5)]
+        vals = [el, em, S[2], em, el]
+        best = np.full(u.shape, 1e9)
+        second = np.full(u.shape, 1e9)
+        idx = np.zeros(u.shape, int)
+        for k, (px_, py_) in enumerate(pts):
+            dx = np.abs(u - px_)
+            dx = np.minimum(dx, 16 - dx)
+            dy = np.abs(v - py_)
+            dy = np.minimum(dy, 16 - dy)
+            d = np.hypot(dx, dy * 1.2)
+            closer = d < best
+            second = np.where(closer, best, np.minimum(second, d))
+            idx = np.where(closer, k, idx)
+            best = np.where(closer, d, best)
+        for k, c in enumerate(vals):
+            p.rgba[idx == k] = c
+        crack = (second - best) < 0.9
+        p.rgba[crack] = ed
+        lit = ~crack & np.roll(crack, 1, axis=0) & np.roll(crack, 1, axis=1)
+        p.rgba[lit] = S[4]
+    else:
+        # Soot brick masonry: two 8-px courses per tile, joints offset by half a brick.
+        u = (X % 16)
+        v = (Y % 16)
+        course = v // 8
+        joint_x = np.where(course == 0, 0, 8)
+        mortar = (v % 8 == 0) | (u == joint_x)
+        p.rgba[...] = em
+        p.rgba[(v % 8 == 1) & ~mortar] = el            # lit top row of each brick
+        p.rgba[(v % 8 == 7) & ~mortar] = S[2]           # shaded bottom row
+        # one brick of each course slightly hotter / sootier for variety
+        hot = (course == 0) & (u >= 1) & (u <= 7)
+        p.rgba[hot & (v % 8 >= 2) & (v % 8 <= 6)] = S[3]
+        p.rgba[mortar] = ed
+        p.rgba[(v % 8 == 0) & (u % 8 == 4)] = S[2]      # mortar chips
+    return p
+
+
 def base_texture(variant=0, B=None):
     B = B or BIOMES["ruins"]
     ed, em, el = B["earth"]
-    p = Painter(48, 48)
-    p.rgba[...] = em
-    for y in range(48):
-        for x in range(48):
-            h = R.hash01(x % 16, y % 16, 11)
-            if h < 0.07:
-                p.rgba[y, x] = ed
-            elif h > 0.955:
-                p.rgba[y, x] = el
-    # edge stones: centred on tile edges/corners so they wrap seamlessly; all within 3.5px of an edge
-    edge_stones = [(0.0, 0.0, 2.0, 1.6), (9.5, 16.0, 1.6, 1.2)]
-    for ox in (-16, 0, 16, 32):
-        for oy in (-16, 0, 16, 32):
-            for sx, sy, rx, ry in edge_stones:
-                m = p.ell(sx + ox + 16, sy + oy + 16, rx, ry)
-                p.seg(m, B["stone"], top=1, bottom=1, back=1, outline_color=ed)
+    p = _material(B)
     out = p.rgba[16:32, 16:32].copy()
     q = Painter(16, 16)
     q.rgba = out
@@ -151,7 +208,8 @@ def terrain_tile(nb, variant=0, B=None):
     for y in range(T):
         for x in range(T):
             if N:
-                gl = 3 + (1 if _h(x, 1) > 0.55 else 0) + (1 if _h(x, 2) > 0.85 else 0)
+                plate = B.get("lip") == "plate"
+                gl = 3 if plate else 3 + (1 if _h(x, 1) > 0.55 else 0) + (1 if _h(x, 2) > 0.85 else 0)
                 if y == 0:
                     setc(y, x, 5)
                 elif y == 1:
@@ -226,6 +284,22 @@ def terrain_tile(nb, variant=0, B=None):
         for y in range(1, T):
             if cls[y, x] == 3 and (y == T - 1 or cls[y + 1, x] in (0, 1, 2)):
                 out[y, x] = cov_d
+    if B.get("lip") == "plate" and N:
+        # Brass edge plate: bright top row, body, a dark lower seam, rivets every 8 px, and
+        # a few slag drips hanging under the plate.
+        for x in range(T):
+            if cls[1, x] in (3, 4):
+                out[1, x] = cov_hi
+            if cls[2, x] in (3, 4):
+                out[2, x] = cov
+            if cls[3, x] in (3, 4):
+                out[3, x] = cov_d
+            if x % 8 == 4 and cls[2, x] in (3, 4):
+                out[2, x] = B["rivet"]
+            if _h(x, 7) > 0.8 and cls[4, x] in (0, 1) and not (W and x < 2) and not (E and x > T - 3):
+                out[4, x] = B["slag"]
+                if _h(x, 8) > 0.5 and cls[5, x] in (0, 1):
+                    out[5, x] = B["slag"]
     out[cls == 9] = 0
     return out
 
@@ -555,20 +629,11 @@ DECOR = [("grass_1", (4, 3)), ("grass_2", (5, 3)), ("grass_3", (6, 3)), ("rocks_
 
 
 def shade_tile(biome, level):
-    """Dithered darkening (opaque pixels, transparent elsewhere); 16-periodic so it tiles."""
+    """Depth darkening over rock far from open air: a flat translucent ink (levels 1-3), so big
+    masses get a dark core while keeping their material, instead of dither noise."""
     p = Painter(T, T)
     ink = DETAIL[biome]["shade"]
-    for y in range(T):
-        for x in range(T):
-            bayer = [[0, 2], [3, 1]][y % 2][x % 2]
-            if level == 1:      # 1 pixel in 8
-                on = bayer == 0 and (x // 2 + y // 2) % 2 == 0
-            elif level == 2:    # 1 in 4
-                on = bayer == 0
-            else:               # 3 in 8
-                on = bayer == 0 or (bayer == 1 and (x // 2 + y // 2) % 2 == 0)
-            if on:
-                p.rgba[y, x] = ink
+    p.rgba[...] = (ink[0], ink[1], ink[2], (0, 80, 135, 185)[level])
     return p.rgba
 
 
