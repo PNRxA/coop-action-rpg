@@ -35,6 +35,8 @@ use crate::nodes::{audio, glyphs, gv, theme};
 /// How close (px, feet to node) you must stand to work a node / use a station.
 const REACH: f32 = 26.0;
 const STATION_REACH: f32 = 24.0;
+/// After a check ends, Up doesn't start the next one for this long (s).
+const RESTART_LOCK: f32 = 0.6;
 
 /// Pools are wide: fish from the bank.
 fn reach_of(kind: &str) -> f32 {
@@ -315,13 +317,13 @@ impl GameView {
                 hide(&mut self.zone);
                 hide(&mut self.perfect);
                 self.marker.set_position(Vector2::new(at(left) - 1.0, -2.0));
-                let arrow = match dir {
-                    Dir::Left => "<",
-                    Dir::Right => ">",
-                    Dir::Up => "^",
-                    Dir::Down => "v",
+                let way = match dir {
+                    Dir::Left => "left",
+                    Dir::Right => "right",
+                    Dir::Up => "up",
+                    Dir::Down => "down",
                 };
-                self.info.set_text(&format!("pry {arrow}   {got}/{need}"));
+                self.info.set_text(&format!("pry {way}  {got}/{need}"));
             }
         }
         let _ = &self.bar;
@@ -352,6 +354,9 @@ pub(super) struct ProfSession {
     regen_t: f32,
     pub(super) focus: Option<super::prof_station::FocusRun>,
     last_hp: i32,
+    /// Seconds after a check ends during which Up doesn't start another one (the presses
+    /// that played the check, e.g. a pry Up, must not restart it).
+    restart_lock: f32,
 }
 
 impl ProfSession {
@@ -385,6 +390,7 @@ impl ProfSession {
             regen_t: 0.0,
             focus: None,
             last_hp: 0,
+            restart_lock: 0.0,
         }
     }
 
@@ -655,6 +661,7 @@ impl Game {
             }
         }
         s.prof.last_hp = s.player.bind().hp;
+        s.prof.restart_lock = (s.prof.restart_lock - dt).max(0.0);
         self.prof_hud(s);
     }
 
@@ -809,7 +816,7 @@ impl Game {
             None => format!("Up: {} the {}", def.game.verb(), def.name),
         };
         s.zone.prompt = Some(s.prof.prompt(text));
-        if s.interact.pressed_on(Source::Node, i) {
+        if s.interact.pressed_on(Source::Node, i) && s.prof.restart_lock <= 0.0 {
             self.prof_start(s, i);
         }
     }
@@ -1014,6 +1021,7 @@ impl Game {
         reason: Option<&'static str>,
     ) {
         a.view.free();
+        s.prof.restart_lock = RESTART_LOCK;
         if let Some(mut l) = a.line.take() {
             l.queue_free();
         }
