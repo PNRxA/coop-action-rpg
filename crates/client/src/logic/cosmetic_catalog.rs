@@ -607,7 +607,9 @@ mod tests {
                         it.id
                     );
                 }
-                SourceKind::Shop => assert!(it.source.price.unwrap_or(0) > 0),
+                SourceKind::Shop | SourceKind::Trial => {
+                    assert!(it.source.price.unwrap_or(0) > 0, "{}", it.id)
+                }
                 SourceKind::Craft => assert!(
                     c.recipes
                         .iter()
@@ -769,6 +771,46 @@ mod tests {
         for it in catalog().slot_items(Slot::Weapon) {
             let i = usize::from((it.variant - 1) % 8);
             assert_eq!(it.weapon_class.as_deref(), Some(names[i]), "{}", it.id);
+        }
+    }
+
+    /// The Lantern Trials' shop: a few exclusive pieces, all priced, never obtainable another
+    /// way (no other source), never claimed by the rule-based unlocks, and bought by key.
+    #[test]
+    fn the_trial_shop_sells_exclusive_priced_pieces() {
+        let stock = trial_stock();
+        assert!(stock.len() >= 5, "{stock:?}");
+        assert!(stock.iter().any(|p| p.what == "badge"));
+        assert!(stock.iter().any(|p| p.what == "title style"));
+        assert!(stock.iter().filter(|p| p.key.starts_with("item/")).count() >= 3);
+        for w in stock.windows(2) {
+            assert!(w[0].price <= w[1].price, "cheapest first");
+        }
+        for p in &stock {
+            assert!(p.price > 0 && key_is_valid(&p.key), "{p:?}");
+        }
+        // Earning everything else never hands out a trial piece.
+        let mut acct = Account::default();
+        let mut c = Character::new("Champion");
+        c.sounding.best = 99;
+        acct.compendium.bounties = 999;
+        claim_earned(&mut acct, &c);
+        for p in &stock {
+            assert!(
+                !acct.cosmetics.contains(&p.key),
+                "{} claimed for free",
+                p.key
+            );
+        }
+        assert!(grant_key(&mut acct, &stock[0].key));
+        let it = catalog()
+            .items
+            .iter()
+            .find(|i| key_item(&i.id) == stock[stock.len() - 1].key);
+        if let Some(it) = it {
+            assert!(!item_unlocked(&acct, Some(&c), it));
+            grant_key(&mut acct, &stock[stock.len() - 1].key);
+            assert!(item_unlocked(&acct, Some(&c), it));
         }
     }
 }

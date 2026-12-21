@@ -473,6 +473,9 @@ TOPS = [
                                hem_trim=True)),
     ("Deep-Sounded Coat", dict(sleeve="long", hem="ankle", split=True, collar="high", buttons=True,
                                glow=("seam",), belt="belt", flare=1.0)),
+    # Lantern Trials (the trial shop, seals)
+    ("Gloamwalker Coat", dict(sleeve="long", hem="knee", collar="high", belt="belt", cuff_trim=True,
+                              glow=("seam",), lining=True)),
 ]
 
 BOTTOMS = [

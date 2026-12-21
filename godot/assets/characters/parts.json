@@ -179,6 +179,12 @@
           "name": "Fathom Cloak",
           "path": "res://assets/characters/cape/cape_25.png",
           "slot": "back"
+        },
+        {
+          "id": "cape_26",
+          "name": "Twinlock Mantle",
+          "path": "res://assets/characters/cape/cape_26.png",
+          "slot": "back"
         }
       ]
     },
@@ -899,6 +905,12 @@
           "id": "top_43",
           "name": "Deep-Sounded Coat",
           "path": "res://assets/characters/top/top_43.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_44",
+          "name": "Gloamwalker Coat",
+          "path": "res://assets/characters/top/top_44.png",
           "slot": "chest"
         }
       ]
@@ -1986,6 +1998,12 @@
           "id": "headgear_43",
           "name": "Line-Walker's Lamp Hood",
           "path": "res://assets/characters/headgear/headgear_43.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_44",
+          "name": "Seal-Bearer's Circlet",
+          "path": "res://assets/characters/headgear/headgear_44.png",
           "slot": "head"
         }
       ]

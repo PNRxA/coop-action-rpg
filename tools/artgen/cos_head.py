@@ -285,6 +285,8 @@ HATS = [
     ("Windwarden Hood", dict(crown="hood", orn=("feather", "pin"), ground=6.8)),
     ("Sough Cowl", dict(crown="deephood", orn=("antenna",), glow=("antenna",), ground=7.0)),
     ("Line-Walker's Lamp Hood", dict(crown="hood", orn=("lamp",), glow=("lamp",), ground=6.8)),
+    # Lantern Trials (the trial shop, seals)
+    ("Seal-Bearer's Circlet", dict(crown="band", orn=("gem", "pin"), glow=("gem",))),
 ]
 
 
