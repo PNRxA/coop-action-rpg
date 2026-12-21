@@ -31,6 +31,10 @@ pub struct MoveParams {
     /// Portion of `attack_time` during which the hitbox is live.
     pub attack_active: f32,
     pub attack_cooldown: f32,
+    /// An attack pressed up to this long before the swing cooldown ends still fires (buffering).
+    pub attack_buffer: f32,
+    /// Dashing makes the player invulnerable (i-frames).
+    pub dash_iframes: bool,
     /// Horizontal push-back when a side slash connects.
     pub recoil_speed: f32,
     pub recoil_time: f32,
@@ -61,6 +65,8 @@ impl Default for MoveParams {
             attack_time: 0.26,
             attack_active: 0.12,
             attack_cooldown: 0.34,
+            attack_buffer: 0.15,
+            dash_iframes: true,
             recoil_speed: 140.0,
             recoil_time: 0.1,
             pogo_velocity: 270.0,
@@ -120,6 +126,7 @@ pub struct Controller {
     air_dash_ready: bool,
     attack_t: f32,
     attack_cd: f32,
+    attack_buffer_t: f32,
     attack_dir: AttackDir,
     /// Incremented per swing so callers can de-duplicate hits.
     swing: u32,
@@ -151,6 +158,7 @@ impl Controller {
             air_dash_ready: true,
             attack_t: 0.0,
             attack_cd: 0.0,
+            attack_buffer_t: 0.0,
             attack_dir: AttackDir::Side,
             swing: 0,
             recoil_t: 0.0,
@@ -168,7 +176,12 @@ impl Controller {
     }
 
     pub fn is_invulnerable(&self) -> bool {
-        self.invuln_t > 0.0 || self.dead
+        self.invuln_t > 0.0 || self.dead || (self.params.dash_iframes && self.dash_t > 0.0)
+    }
+
+    /// Post-hit invulnerability window (the blinking period), not counting dash i-frames.
+    pub fn is_recovering(&self) -> bool {
+        self.invuln_t > 0.0 && !self.dead
     }
 
     pub fn is_hurt(&self) -> bool {
@@ -197,6 +210,7 @@ impl Controller {
             &mut self.dash_cd,
             &mut self.attack_t,
             &mut self.attack_cd,
+            &mut self.attack_buffer_t,
             &mut self.recoil_t,
             &mut self.hurt_t,
             &mut self.invuln_t,
@@ -219,6 +233,9 @@ impl Controller {
         }
         if input.jump_pressed {
             self.buffer_t = p.jump_buffer;
+        }
+        if input.attack_pressed {
+            self.attack_buffer_t = p.attack_buffer.max(dt);
         }
 
         // Hurt stun: no control, just physics.
@@ -247,7 +264,8 @@ impl Controller {
         }
 
         // Attack (can be started on ground or air; doesn't stop movement).
-        if input.attack_pressed && self.attack_cd <= 0.0 {
+        if self.attack_buffer_t > 0.0 && self.attack_cd <= 0.0 {
+            self.attack_buffer_t = 0.0;
             let dir = if input.up {
                 AttackDir::Up
             } else if input.down && !contacts.on_floor {
@@ -604,6 +622,63 @@ mod tests {
             c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
         }
         assert!(c.hurt(10.0, 0.0, &mut v));
+    }
+
+    #[test]
+    fn attack_pressed_during_cooldown_is_buffered() {
+        let mut c = Controller::default();
+        let attack = MoveInput {
+            attack_pressed: true,
+            ..Default::default()
+        };
+        assert!(c.step(DT, &attack, GROUND, V2::ZERO).1.attack.is_some());
+        // Mash again 0.1 s before the cooldown ends: no swing yet...
+        let wait = ((c.params.attack_cooldown - 0.1) / DT) as i32;
+        for _ in 0..wait {
+            c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+        }
+        assert!(c.step(DT, &attack, GROUND, V2::ZERO).1.attack.is_none());
+        // ...but it fires on its own once the cooldown is over.
+        let mut fired = false;
+        for _ in 0..10 {
+            fired |= c
+                .step(DT, &MoveInput::default(), GROUND, V2::ZERO)
+                .1
+                .attack
+                .is_some();
+        }
+        assert!(fired, "buffered attack fires");
+        // A press long before the cooldown ends is dropped.
+        let mut c = Controller::default();
+        c.step(DT, &attack, GROUND, V2::ZERO);
+        c.step(DT, &attack, GROUND, V2::ZERO);
+        let mut fired = 0;
+        for _ in 0..60 {
+            fired += i32::from(
+                c.step(DT, &MoveInput::default(), GROUND, V2::ZERO)
+                    .1
+                    .attack
+                    .is_some(),
+            );
+        }
+        assert_eq!(fired, 0, "stale press expired");
+    }
+
+    #[test]
+    fn dash_grants_iframes() {
+        let mut c = Controller::default();
+        let dash = MoveInput {
+            dash_pressed: true,
+            ..Default::default()
+        };
+        c.step(DT, &dash, GROUND, V2::ZERO);
+        assert!(c.is_invulnerable() && !c.is_recovering());
+        let mut v = V2::ZERO;
+        assert!(!c.hurt(10.0, 0.0, &mut v), "dash dodges damage");
+        for _ in 0..20 {
+            c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+        }
+        assert!(!c.is_invulnerable());
     }
 
     #[test]

@@ -3,6 +3,7 @@
 //! ```text
 //! godot --path godot -- --connect=ws://127.0.0.1:7777 --world=test --name=Ada --bot
 //! godot --path godot -- --solo
+//! godot --path godot -- --solo --bot --fight
 //! godot --path godot -- --customise
 //! ```
 
@@ -16,6 +17,10 @@ pub struct LaunchOptions {
     pub solo: bool,
     /// Drive the local player with a scripted input pattern (for headless smoke tests).
     pub bot: bool,
+    /// With `--bot`: seek and fight enemies (and revive downed teammates) instead of wandering.
+    pub fight: bool,
+    /// Debug/testing: cap the character's max HP (e.g. to exercise downed/revive in tests).
+    pub max_hp: Option<i32>,
     /// Open the character creator directly.
     pub customise: bool,
     /// Save-profile suffix, so several local instances don't share a save file.
@@ -42,6 +47,8 @@ impl LaunchOptions {
                 "--profile" => o.profile = val.filter(|v| !v.is_empty()),
                 "--solo" => o.solo = true,
                 "--bot" => o.bot = true,
+                "--fight" => o.fight = true,
+                "--max-hp" => o.max_hp = val.and_then(|v| v.parse().ok()).filter(|v| *v > 0),
                 "--customise" => o.customise = true,
                 _ => {}
             }
@@ -78,7 +85,12 @@ mod tests {
             "--bot",
             "--profile=a/../b",
             "--unknown",
+            "--fight",
+            "--max-hp=6",
         ]);
+        assert!(o.fight);
+        assert_eq!(o.max_hp, Some(6));
+        assert_eq!(LaunchOptions::parse(["--max-hp=x"]).max_hp, None);
         assert_eq!(o.connect.as_deref(), Some("ws://h:1"));
         assert_eq!(o.world.as_deref(), Some("w"));
         assert_eq!(o.name.as_deref(), Some("Ada"));

@@ -6,17 +6,16 @@
 use std::collections::HashSet;
 
 use coop_protocol::{AnimState, Appearance, EntityId, PlayerState};
-use godot::builtin::Side;
-use godot::classes::{Camera2D, CharacterBody2D, CollisionShape2D, RectangleShape2D};
+use godot::classes::{CharacterBody2D, CollisionShape2D, RectangleShape2D, ShaderMaterial};
 use godot::prelude::*;
 
 use super::appearance_rig::AppearanceRig;
+use super::fx::{flash_material, inherit_material, set_flash};
 use super::{gv, layers, lv};
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, Contacts, Controller, MoveInput, StepEvents};
 
 pub const HURTBOX: V2 = V2::new(10.0, 26.0);
-const RESPAWN_DELAY: f32 = 2.0;
 
 /// Result of one tick.
 #[derive(Debug, Default)]
@@ -24,7 +23,11 @@ pub struct TickOut {
     pub events: StepEvents,
     /// Enemies newly hit by the current swing.
     pub hits: Vec<(EntityId, AttackDir)>,
-    pub respawned: bool,
+    /// Touched the ground this tick, with this downward speed (px/s).
+    pub landed: Option<f32>,
+    pub wall_sliding: bool,
+    /// Displayed animation this tick.
+    pub anim: AnimState,
 }
 
 #[derive(GodotClass)]
@@ -40,8 +43,13 @@ pub struct PlayerAvatar {
     pub max_hp: i32,
     pub level: u16,
     pub spawn: V2,
-    respawn_t: f32,
     blink_t: f32,
+    /// Hit-stop: while set, the avatar holds its pose and velocity (the caller times it).
+    pub frozen: bool,
+    /// Downed (co-op): replicated as `AnimState::Downed`.
+    pub downed: bool,
+    flash_mat: Option<Gd<ShaderMaterial>>,
+    flash_t: f32,
 }
 
 #[godot_api]
@@ -53,8 +61,9 @@ impl PlayerAvatar {
 }
 
 impl PlayerAvatar {
-    /// Builds collision + rig + camera. Call once after creation.
-    pub fn setup(&mut self, spawn: V2, appearance: &Appearance, limits: V2) {
+    /// Builds collision + rig. Call once after creation. (The camera is a separate
+    /// `GameCamera` that follows the avatar.)
+    pub fn setup(&mut self, spawn: V2, appearance: &Appearance, _limits: V2) {
         self.spawn = spawn;
         let mut shape = RectangleShape2D::new_gd();
         shape.set_size(Vector2::new(HURTBOX.x, HURTBOX.y));
@@ -64,15 +73,9 @@ impl PlayerAvatar {
 
         let mut rig = AppearanceRig::new_alloc();
         rig.bind_mut().set_appearance(appearance);
-
-        let mut cam = Camera2D::new_alloc();
-        cam.set_position(Vector2::new(0.0, -24.0));
-        cam.set_position_smoothing_enabled(true);
-        cam.set_position_smoothing_speed(10.0);
-        cam.set_limit(Side::LEFT, 0);
-        cam.set_limit(Side::TOP, 0);
-        cam.set_limit(Side::RIGHT, limits.x as i32);
-        cam.set_limit(Side::BOTTOM, limits.y as i32);
+        let mat = flash_material();
+        rig.set_material(&mat);
+        inherit_material(&rig.clone().upcast());
 
         let mut base = self.base_mut();
         base.set_collision_layer(layers::PLAYERS);
@@ -80,16 +83,65 @@ impl PlayerAvatar {
         base.set_floor_snap_length(4.0);
         base.add_child(&col);
         base.add_child(&rig);
-        base.add_child(&cam);
         base.set_global_position(gv(spawn));
         drop(base);
         self.rig = Some(rig);
+        self.flash_mat = Some(mat);
     }
 
     pub fn set_appearance(&mut self, appearance: &Appearance) {
         if let Some(rig) = &mut self.rig {
             rig.bind_mut().set_appearance(appearance);
+            inherit_material(&rig.clone().upcast());
         }
+    }
+
+    /// White hit flash for `secs`.
+    pub fn flash(&mut self, secs: f32) {
+        self.flash_t = self.flash_t.max(secs);
+    }
+
+    pub fn velocity(&self) -> V2 {
+        lv(self.base().get_velocity())
+    }
+
+    pub fn on_floor(&self) -> bool {
+        self.contacts.on_floor
+    }
+
+    pub fn facing(&self) -> i8 {
+        self.controller.facing
+    }
+
+    /// The live swing hitbox, if any, and the swing's id (for once-per-swing effects).
+    pub fn attack_hitbox(&self) -> Option<(Rect, AttackDir, u32)> {
+        self.controller
+            .attack_hitbox(self.feet())
+            .map(|(r, d)| (r, d, self.controller.swing_id()))
+    }
+
+    /// Applies combat tunables (attack buffering, dash i-frames).
+    pub fn set_combat_params(&mut self, attack_buffer: f32, dash_iframes: bool) {
+        self.controller.params.attack_buffer = attack_buffer;
+        self.controller.params.dash_iframes = dash_iframes;
+    }
+
+    /// Full respawn at the spawn point (after a full death).
+    pub fn respawn_at_spawn(&mut self) {
+        self.controller.revive();
+        self.downed = false;
+        self.hp = self.max_hp;
+        let spawn = gv(self.spawn);
+        let mut base = self.base_mut();
+        base.set_global_position(spawn);
+        base.set_velocity(Vector2::ZERO);
+    }
+
+    /// Back on your feet where you lie (revived by a teammate).
+    pub fn revive_in_place(&mut self, hp: i32) {
+        self.controller.revive();
+        self.downed = false;
+        self.hp = hp.clamp(1, self.max_hp);
     }
 
     pub fn set_stats(&mut self, max_hp: i32, speed_pct: i32, level: u16) {
@@ -123,20 +175,19 @@ impl PlayerAvatar {
 
     pub fn tick(&mut self, dt: f32, input: &MoveInput, enemies: &[(EntityId, Rect)]) -> TickOut {
         let mut out = TickOut::default();
-
-        if self.controller.dead {
-            self.respawn_t -= dt;
-            if self.respawn_t <= 0.0 {
-                self.controller.revive();
-                self.hp = self.max_hp;
-                let spawn = gv(self.spawn);
-                self.base_mut().set_global_position(spawn);
-                self.base_mut().set_velocity(Vector2::ZERO);
-                out.respawned = true;
-            }
+        self.flash_t = (self.flash_t - dt).max(0.0);
+        if let Some(m) = &mut self.flash_mat {
+            set_flash(m, if self.flash_t > 0.0 { 0.85 } else { 0.0 }, Color::WHITE);
+        }
+        if self.frozen {
+            // Hit-stop: hold pose and momentum; nothing advances.
+            out.anim = self.controller.anim(self.contacts, self.velocity());
+            return out;
         }
 
+        let was_on_floor = self.contacts.on_floor;
         let vel = lv(self.base().get_velocity());
+        let fall_speed = vel.y;
         let (mut vel, events) = self.controller.step(dt, input, self.contacts, vel);
         out.events = events;
 
@@ -171,12 +222,21 @@ impl PlayerAvatar {
         let vel_after = lv(base.get_velocity());
         drop(base);
         self.contacts = Contacts { on_floor, wall };
+        if on_floor && !was_on_floor && !self.controller.dead {
+            out.landed = Some(fall_speed.max(0.0));
+        }
 
         // Visuals.
-        let anim = self.controller.anim(self.contacts, vel_after);
+        let anim = if self.downed {
+            AnimState::Downed
+        } else {
+            self.controller.anim(self.contacts, vel_after)
+        };
+        out.anim = anim;
+        out.wall_sliding = anim == AnimState::WallSlide;
         let facing = self.controller.facing;
         self.blink_t += dt;
-        let blink = self.controller.is_invulnerable() && !self.controller.dead;
+        let blink = self.controller.is_recovering();
         let visible = !blink || (self.blink_t * 20.0) as i32 % 2 == 0;
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();
@@ -189,21 +249,24 @@ impl PlayerAvatar {
         out
     }
 
-    /// Applies contact damage from a source at `from_x`. Returns true if it landed.
-    pub fn take_damage(&mut self, amount: i32, defense: i32, from_x: f32) -> bool {
+    /// Applies contact damage from a source at `from_x`. Returns the damage taken, or `None`
+    /// if it didn't land (i-frames, dash, already down). At 0 HP the character stops being
+    /// controllable; the caller decides between downed and dead (`logic::coop::Vitals`).
+    pub fn take_damage(&mut self, amount: i32, defense: i32, from_x: f32) -> Option<i32> {
         let mut vel = lv(self.base().get_velocity());
         let my_x = self.feet().x;
         if !self.controller.hurt(from_x, my_x, &mut vel) {
-            return false;
+            return None;
         }
-        self.hp -= (amount - defense / 2).max(1);
+        let dealt = (amount - defense / 2).max(1);
+        self.hp -= dealt;
         if self.hp <= 0 {
             self.hp = 0;
             self.controller.kill();
-            self.respawn_t = RESPAWN_DELAY;
         }
         self.base_mut().set_velocity(gv(vel));
-        true
+        self.flash(0.1);
+        Some(dealt)
     }
 
     pub fn state(&self) -> PlayerState {
@@ -214,7 +277,9 @@ impl PlayerAvatar {
             pos: self.feet().arr(),
             vel: lv(self.base().get_velocity()).arr(),
             facing: self.controller.facing,
-            anim: if self.controller.dead {
+            anim: if self.downed {
+                AnimState::Downed
+            } else if self.controller.dead {
                 AnimState::Dead
             } else {
                 anim

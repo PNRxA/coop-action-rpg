@@ -1,11 +1,13 @@
 //! `RemotePlayer`: puppet for another player's character, interpolated from relayed snapshots.
+//! Shows a nameplate with a health bar, a hit flash and a "DOWN" marker when downed.
 
-use coop_protocol::{Appearance, PlayerState};
-use godot::classes::{Label, Node2D};
+use coop_protocol::{AnimState, Appearance, PlayerState};
+use godot::classes::{Label, Node2D, Polygon2D, ShaderMaterial};
 use godot::prelude::*;
 
 use super::appearance_rig::AppearanceRig;
-use super::gv;
+use super::fx::{flash_material, inherit_material, set_flash};
+use super::{gv, rect_points};
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::V2;
 
@@ -16,8 +18,16 @@ pub struct RemotePlayer {
     pub player_name: String,
     rig: Option<Gd<AppearanceRig>>,
     label: Option<Gd<Label>>,
+    bar_fill: Option<Gd<Polygon2D>>,
+    bar_root: Option<Gd<Node2D>>,
     interp: InterpBuffer,
     last: Option<PlayerState>,
+    flash_mat: Option<Gd<ShaderMaterial>>,
+    flash_t: f32,
+    /// Cosmetic hit-stop: hold the displayed pose briefly when their hit lands.
+    freeze_t: f32,
+    /// Someone is reviving this player (shown on the nameplate).
+    pub being_revived: bool,
 }
 
 #[godot_api]
@@ -39,17 +49,96 @@ impl RemotePlayer {
         label.set_position(Vector2::new(-30.0, -62.0));
         label.set_size(Vector2::new(60.0, 10.0));
         label.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        label.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
+        label.add_theme_constant_override("outline_size", 3);
+        let mat = flash_material();
+        rig.set_material(&mat);
+        inherit_material(&rig.clone().upcast());
+
+        // Health bar under the name: 24x3 px.
+        let mut bar_root = Node2D::new_alloc();
+        bar_root.set_position(Vector2::new(-12.0, -50.0));
+        let mut back = Polygon2D::new_alloc();
+        back.set_polygon(&rect_points([-1.0, -1.0, 26.0, 5.0]));
+        back.set_color(Color::from_rgba8(15, 10, 20, 220));
+        let mut fill = Polygon2D::new_alloc();
+        fill.set_polygon(&rect_points([0.0, 0.0, 24.0, 3.0]));
+        fill.set_color(Color::from_rgba8(90, 220, 110, 255));
+        bar_root.add_child(&back);
+        bar_root.add_child(&fill);
+
         // Hidden until the first snapshot places the puppet.
         self.base_mut().set_visible(false);
         self.base_mut().add_child(&rig);
         self.base_mut().add_child(&label);
+        self.base_mut().add_child(&bar_root);
         self.rig = Some(rig);
         self.label = Some(label);
+        self.bar_fill = Some(fill);
+        self.bar_root = Some(bar_root);
+        self.flash_mat = Some(mat);
     }
 
     pub fn set_appearance(&mut self, appearance: &Appearance) {
         if let Some(rig) = &mut self.rig {
             rig.bind_mut().set_appearance(appearance);
+            inherit_material(&rig.clone().upcast());
+        }
+    }
+
+    pub fn flash(&mut self, secs: f32) {
+        self.flash_t = self.flash_t.max(secs);
+    }
+
+    pub fn freeze(&mut self, secs: f32) {
+        self.freeze_t = self.freeze_t.max(secs);
+    }
+
+    pub fn is_downed(&self) -> bool {
+        self.last.is_some_and(|s| s.anim == AnimState::Downed)
+    }
+
+    /// Displayed animation (latest snapshot).
+    pub fn anim(&self) -> AnimState {
+        self.last.map_or(AnimState::Idle, |s| s.anim)
+    }
+
+    fn refresh_plate(&mut self) {
+        let Some(s) = self.last else { return };
+        let frac = if s.max_hp > 0 {
+            (s.hp as f32 / s.max_hp as f32).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let downed = s.anim == AnimState::Downed;
+        if let Some(fill) = &mut self.bar_fill {
+            fill.set_scale(Vector2::new(frac.max(0.001), 1.0));
+            fill.set_color(if frac > 0.5 {
+                Color::from_rgba8(90, 220, 110, 255)
+            } else if frac > 0.25 {
+                Color::from_rgba8(240, 200, 70, 255)
+            } else {
+                Color::from_rgba8(235, 70, 70, 255)
+            });
+        }
+        let text = if downed && self.being_revived {
+            format!("{} (reviving)", self.player_name)
+        } else if downed {
+            format!("{} DOWN", self.player_name)
+        } else if s.anim == AnimState::Dead {
+            format!("{} (dead)", self.player_name)
+        } else {
+            format!("{} Lv{}", self.player_name, s.level)
+        };
+        if let Some(l) = &mut self.label {
+            if l.get_text() != text.as_str() {
+                l.set_text(&text);
+            }
+            l.set_modulate(if downed {
+                Color::from_rgba8(255, 120, 120, 255)
+            } else {
+                Color::WHITE
+            });
         }
     }
 
@@ -79,6 +168,16 @@ impl RemotePlayer {
 
     pub fn update(&mut self, now: f64, dt: f32) {
         let Some(s) = self.last else { return };
+        self.flash_t = (self.flash_t - dt).max(0.0);
+        let flash = if self.flash_t > 0.0 { 0.85 } else { 0.0 };
+        if let Some(m) = &mut self.flash_mat {
+            set_flash(m, flash, Color::WHITE);
+        }
+        self.refresh_plate();
+        if self.freeze_t > 0.0 {
+            self.freeze_t -= dt;
+            return;
+        }
         if let Some(p) = self.interp.sample(now) {
             self.base_mut().set_global_position(gv(p));
             self.base_mut().set_visible(true);
