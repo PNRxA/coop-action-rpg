@@ -80,6 +80,8 @@ catalogue entry has a `source`.
 | `drop` | rare finds on kills in a biome (Mossbound in the ruins, Geode in the caverns, Gloam Wings in the Cinderworks), one at a time |
 | `shop` | Pell's cosmetics stock: six pieces a day, the same for the whole party (shared day) |
 | `secret` | two secrets (try dancing in front of the mirror; take a group photo with friends) |
+| `sounding` | the Sounding's depth milestones ([ENDGAME.md](ENDGAME.md)) |
+| `trial` | the Lantern Trials' shop: bought with trial seals at the Trial Gate (the Seal-Bearer set, a badge, a title style; [TRIALS.md](TRIALS.md)) |
 
 Rule-based unlocks are claimed with the compendium sync (every second in play) and announced in a
 toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as `item/top_21`,

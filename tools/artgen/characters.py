@@ -95,7 +95,8 @@ def render_sheet(layer, vi, frames=None):
 # Headgear that sits on the hair instead of over it (bands, circlets, crowns, goggles): the
 # hair stays whole. Every other hat gets a hair mask (`headgear_NN_hair.png`).
 HAIR_KEEP = {"Headband", "Silver Circlet", "Leaf Crown", "Delver Goggles", "Flower Crown",
-             "Geode Circlet", "Emberlore Circlet", "Barkhide Antler Crown", "Paper Party Crown"}
+             "Geode Circlet", "Emberlore Circlet", "Barkhide Antler Crown", "Paper Party Crown",
+             "Seal-Bearer's Circlet"}
 
 
 def hair_cut_sheet(sheet, frames):

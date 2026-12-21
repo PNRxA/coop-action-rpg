@@ -28,6 +28,7 @@ impl Game {
         let mut cands: Vec<Candidate> = Vec::new();
         self.quests_candidates(s, feet, &mut cands);
         self.prof_candidates(s, feet, &mut cands);
+        self.trials_candidates(s, feet, &mut cands);
         if let Some(props) = &s.zone.props {
             props.interact_candidates(feet, &mut cands);
         }

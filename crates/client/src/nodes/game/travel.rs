@@ -125,6 +125,14 @@ pub(super) enum MenuOpt {
     SoundDescend,
     SoundVote(u8),
     SoundLeave,
+    /// Lantern Trials (`game/trials.rs`): open a trial (kind, modifiers), ring the bell, leave,
+    /// the shop, buy a piece, the last results again.
+    TrialOpen(u8, u16),
+    TrialBegin,
+    TrialLeave,
+    TrialShop,
+    TrialBuy(String),
+    TrialResults,
 }
 
 struct Fade {
@@ -338,13 +346,22 @@ impl ZoneFlow {
         let zone_id = args
             .zone
             .clone()
-            // (Test hook: a Sounding room id starts inside a dive.)
-            .filter(|z| world.zones.contains_key(z) || crate::logic::sounding::is_room(z))
+            // (Test hook: a Sounding room / trial run id starts inside a dive / a trial.)
+            .filter(|z| {
+                world.zones.contains_key(z)
+                    || crate::logic::sounding::is_room(z)
+                    || super::trials::build_zone(z).is_some()
+            })
             .unwrap_or_else(|| progress.entry_zone(&world).to_owned());
         if let Some(r) = crate::logic::sounding::RoomId::parse(&zone_id)
             && let Some(base) = world.zone(r.base_zone()).cloned()
         {
             let room = crate::logic::sounding::build_room(&base, &r);
+            std::rc::Rc::make_mut(&mut world)
+                .zones
+                .insert(room.id.clone(), room);
+        }
+        if let Some(room) = super::trials::build_zone(&zone_id) {
             std::rc::Rc::make_mut(&mut world)
                 .zones
                 .insert(room.id.clone(), room);
@@ -595,13 +612,16 @@ impl Game {
         let mut load_marks: Vec<(&str, std::time::Duration)> = Vec::new();
         let _load_span = crate::logic::perf::span(crate::logic::perf::Sys::ZoneLoad);
         self.sounding_ensure(s, id);
+        self.trials_ensure(s, id);
         let world = s.zone.world.clone();
         let Some(zone) = world.zone(id) else {
             godot_error!("[zone] unknown zone `{id}`");
             return;
         };
-        // The Sounding: this room's rules (or none) before its foes spawn.
+        // The Sounding: this room's rules (or none) before its foes spawn; a Lantern Trial's
+        // after it (its run state, its modifiers).
         self.sounding_entered(s, id);
+        self.trials_entered(s, id);
         let prev_for_memory = s.zone.zone_id.clone();
         let prev = std::mem::replace(&mut s.zone.zone_id, id.to_owned());
         let from = if s.zone.root.is_some() {
@@ -705,6 +725,8 @@ impl Game {
         }
         // World events: the zone's dormant event creatures (`game/coop_event.rs`).
         self.wev_build_pool(s, &mut root);
+        // Lantern Trials: the lantern, the altar, plates, tethers (`game/trials.rs`).
+        self.trials_build_visuals(s, &mut root);
         load_marks.push(("enemies", load_t0.elapsed()));
         // NPCs (who is there depends on this character's story).
         self.quests_zone_built(s, &mut root);
@@ -769,7 +791,7 @@ impl Game {
             s.entity_timer = 0.0;
         }
 
-        let room = crate::logic::sounding::is_room(id);
+        let room = crate::logic::sounding::is_room(id) || Self::trials_is_room(id);
         if !room {
             s.zone.progress.last_zone = Some(id.to_owned());
         }
@@ -1226,6 +1248,12 @@ impl Game {
             MenuOpt::SoundDescend => self.sounding_descend(s),
             MenuOpt::SoundVote(i) => self.sounding_vote(s, i),
             MenuOpt::SoundLeave => self.sounding_leave(s),
+            MenuOpt::TrialOpen(kind, mods) => self.trials_open(s, kind, mods),
+            MenuOpt::TrialBegin => self.trials_begin(s),
+            MenuOpt::TrialLeave => self.trials_leave(s),
+            MenuOpt::TrialShop => self.trials_shop(s, 0),
+            MenuOpt::TrialBuy(key) => self.trials_buy(s, &key),
+            MenuOpt::TrialResults => self.trials_results_again(s),
         }
     }
 
@@ -1503,6 +1531,7 @@ impl Game {
     /// Starts the fade to another zone.
     pub(super) fn start_travel(&mut self, s: &mut Session, zone: &str, arrival: Arrival) {
         self.sounding_ensure(s, zone);
+        self.trials_ensure(s, zone);
         if s.zone.fade.is_some() || s.zone.world.zone(zone).is_none() {
             return;
         }
@@ -1625,10 +1654,12 @@ impl Game {
         }
 
         // Death -> respawn at the checkpoint, which may be in another zone.
+        // (Not out of a Lantern Trial: you respawn in its antechamber and walk back in.)
         if alive
             && !s.zone.was_alive
             && let Some((z, p)) = s.zone.progress.checkpoint.clone()
             && z != s.zone.zone_id
+            && !Self::trials_is_room(&s.zone.zone_id)
         {
             self.start_travel(s, &z, Arrival::Pos(V2::from_arr(p)));
         }
@@ -1799,6 +1830,8 @@ impl Game {
             PropEvent::SoundingUsed { pos } => {
                 self.sounding_open(s, pos);
             }
+            PropEvent::TrialGateUsed { .. } => self.trials_gate_menu(s),
+            PropEvent::TrialBellUsed { .. } => self.trials_bell_menu(s),
             PropEvent::Scald { damage, pos } => {
                 // Scalded: knocked up and away from the column's centre.
                 let feet = s.player.bind().feet();
@@ -1915,8 +1948,13 @@ impl Game {
     /// Lights for this frame: every player's lantern (local and remote), the boss, and the
     /// boss-phase mood; then the rig assigns its light pool (see `nodes/lighting.rs`).
     fn tick_lighting(&mut self, s: &mut Session, view: Vector2, dt: f32) {
+        // Lantern Trials: the lantern and the altar; the gloom darkens the crossing.
+        let (trial_lights, gloam) = Self::trials_lights(s);
         let l = &mut s.zone.lighting;
         l.begin();
+        for t in trial_lights {
+            l.push(t);
+        }
         {
             let p = s.player.bind();
             let mut lamp = lighting::lantern(gv(p.feet()), 0.0);
@@ -2015,6 +2053,9 @@ impl Game {
         }
         // Resource nodes and stations (`game/professions.rs`).
         s.prof.push_lights(l);
+        if gloam && mood == Mood::Calm {
+            mood = Mood::Gloam;
+        }
         l.set_mood(mood);
         let props = s.zone.props.as_ref();
         l.update(view, dt, |i| props.is_some_and(|p| p.lit(i)));

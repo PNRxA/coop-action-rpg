@@ -421,9 +421,14 @@ impl Hub {
                         }
                         return;
                     }
-                    // Chat and rests are party-wide; everything else stays in the zone.
-                    let world_wide =
-                        matches!(event, GameEvent::Chat { .. } | GameEvent::WorldRested);
+                    // Chat, rests and trial notices (v15) are party-wide; everything else stays
+                    // in the zone.
+                    let world_wide = matches!(
+                        event,
+                        GameEvent::Chat { .. }
+                            | GameEvent::WorldRested
+                            | GameEvent::TrialNotice { .. }
+                    );
                     if let Some(b) = frame(&ServerMsg::Event { from, event }) {
                         if world_wide {
                             for (id, m) in &world.members {

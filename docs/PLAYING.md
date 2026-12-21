@@ -46,12 +46,21 @@ game). The builds are not code-signed or notarised:
 - **Help**: how to play, by topic (basics, growing, world, together, style), and the controls
   for the device you are using, with your current bindings.
 - **Hints**: the first time something new matters (a skill point to spend, a resource node, a
-  relic, a waypoint, the mirror, the Sounding, a world event, another player nearby) a short
+  relic, a waypoint, the mirror, the Sounding, the Trial Gate, a trial's lantern, a world
+  event, another player nearby) a short
   card shows above the interaction prompt for a few seconds, once per character. They never
   stop play; turn them off in Settings -> Gameplay.
 - **Character menu**: inventory, character, quests, skills, kit and wardrobe tabs; the
   Compendium button sits in its footer. Point at (or select) an item for its stats, the
   difference to what you wear and where to find it.
+
+## Lantern Trials
+
+Up at the **Trial Gate** in Lanternrest (on the ledge east of the stage) opens the trial board:
+open a trial, open the week's featured trial, join a friend's, or visit the trial shop. Ring the
+bell in the trial's antechamber to begin; friends can join before or after. Clears pay seals
+(and, once a day per trial, coins, XP and trial caches) by rank; spend seals on trial-only looks.
+Details: [TRIALS.md](TRIALS.md).
 
 Launch flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip
 the menus; see [DEVELOPMENT.md](DEVELOPMENT.md#launch-flags).
@@ -81,7 +90,8 @@ keeps them:
 Inside it (Godot's `user://`):
 
 - `characters/`: one versioned JSON file per character. A character (look, skills, coins, bag,
-  equipment, wardrobe) travels with the player to any world or server. Old saves (one level plus
+  equipment, wardrobe, trial seals and records) travels with the player to any world or
+  server. Old saves (one level plus
   attributes) are converted to skills on load ([SKILLS.md](SKILLS.md#old-saves)).
 - `characters.account.json`: what all characters share (stash, coin vault, compendium,
   unlocked dyes, looks and titles).

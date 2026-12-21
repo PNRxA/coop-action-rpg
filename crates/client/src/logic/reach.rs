@@ -551,6 +551,11 @@ pub fn targets(z: &ZoneDef) -> Vec<(String, Target)> {
             ObjKind::Node { .. } => "resource node",
             ObjKind::Craft(_) => "craft station",
             ObjKind::Npc(_) => "npc",
+            ObjKind::TrialGate => "trial gate",
+            ObjKind::TrialBell => "trial bell",
+            ObjKind::Plate(_) => "plate",
+            ObjKind::TrialLantern => "lantern",
+            ObjKind::TrialAltar => "altar",
             _ => continue,
         };
         out.push((

@@ -421,6 +421,10 @@ impl Game {
         if !s.combat.vitals.is_alive() || !s.player.bind().alive() {
             return input;
         }
+        // Lantern Trials: the lantern's bearer casts nothing.
+        if Self::trials_blocks_casts(s) {
+            return input;
+        }
         let mut casts: [bool; SLOTS] = [false; SLOTS];
         let mut mend = false;
         if self.opts.bot {

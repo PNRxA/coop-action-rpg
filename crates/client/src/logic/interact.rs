@@ -31,6 +31,8 @@ pub enum Source {
     Station,
     Prop,
     Node,
+    /// A Lantern Trial's lantern (take, set down, deliver).
+    Trial,
     /// Another player (trade).
     Player,
 }

@@ -49,6 +49,8 @@ pub enum SourceKind {
     Secret,
     /// The Sounding (endgame): the deepest fathom cleared (`level`).
     Sounding,
+    /// The Lantern Trials' shop: bought with trial seals (`price`).
+    Trial,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -422,6 +424,66 @@ pub fn roll_drop(acct: &mut Account, biome: &str, roll: u32) -> Option<Earned> {
 }
 
 /// Grants an unlock key directly (shop purchase, crafting, quest scripting). True if new.
+/// One piece of the trial shop (source `trial`): its unlock key, name, what it is, price in
+/// seals.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrialPiece {
+    pub key: String,
+    pub name: String,
+    pub what: &'static str,
+    pub price: u32,
+}
+
+/// The Lantern Trials' shop: every catalogue piece with source `trial`, cheapest first.
+pub fn trial_stock() -> Vec<TrialPiece> {
+    let cat = catalog();
+    let mut out: Vec<TrialPiece> = cat
+        .items
+        .iter()
+        .filter(|i| i.source.kind == SourceKind::Trial)
+        .map(|i| TrialPiece {
+            key: key_item(&i.id),
+            name: i.name.clone(),
+            what: match i.slot {
+                Some(Slot::Headgear) => "head",
+                Some(Slot::Cape) => "back",
+                Some(Slot::Top) => "top",
+                Some(Slot::Bottom) => "legs",
+                Some(Slot::Hip) => "hip",
+                Some(Slot::FaceAcc) => "face",
+                _ => "look",
+            },
+            price: i.source.price.unwrap_or(0),
+        })
+        .collect();
+    for kind in [
+        Extra::Pattern,
+        Extra::Companion,
+        Extra::Badge,
+        Extra::Plate,
+        Extra::Stance,
+    ] {
+        for e in cat.extras(kind) {
+            if e.source.kind == SourceKind::Trial {
+                out.push(TrialPiece {
+                    key: key_extra(kind, &e.id),
+                    name: e.name.clone(),
+                    what: match kind {
+                        Extra::Pattern => "dye pattern",
+                        Extra::Companion => "companion",
+                        Extra::Badge => "badge",
+                        Extra::Plate => "title style",
+                        Extra::Stance => "stance",
+                    },
+                    price: e.source.price.unwrap_or(0),
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| a.price.cmp(&b.price).then(a.name.cmp(&b.name)));
+    out
+}
+
 pub fn grant_key(acct: &mut Account, key: &str) -> bool {
     acct.cosmetics.insert(key.to_owned())
 }
@@ -545,7 +607,9 @@ mod tests {
                         it.id
                     );
                 }
-                SourceKind::Shop => assert!(it.source.price.unwrap_or(0) > 0),
+                SourceKind::Shop | SourceKind::Trial => {
+                    assert!(it.source.price.unwrap_or(0) > 0, "{}", it.id)
+                }
                 SourceKind::Craft => assert!(
                     c.recipes
                         .iter()
@@ -707,6 +771,46 @@ mod tests {
         for it in catalog().slot_items(Slot::Weapon) {
             let i = usize::from((it.variant - 1) % 8);
             assert_eq!(it.weapon_class.as_deref(), Some(names[i]), "{}", it.id);
+        }
+    }
+
+    /// The Lantern Trials' shop: a few exclusive pieces, all priced, never obtainable another
+    /// way (no other source), never claimed by the rule-based unlocks, and bought by key.
+    #[test]
+    fn the_trial_shop_sells_exclusive_priced_pieces() {
+        let stock = trial_stock();
+        assert!(stock.len() >= 5, "{stock:?}");
+        assert!(stock.iter().any(|p| p.what == "badge"));
+        assert!(stock.iter().any(|p| p.what == "title style"));
+        assert!(stock.iter().filter(|p| p.key.starts_with("item/")).count() >= 3);
+        for w in stock.windows(2) {
+            assert!(w[0].price <= w[1].price, "cheapest first");
+        }
+        for p in &stock {
+            assert!(p.price > 0 && key_is_valid(&p.key), "{p:?}");
+        }
+        // Earning everything else never hands out a trial piece.
+        let mut acct = Account::default();
+        let mut c = Character::new("Champion");
+        c.sounding.best = 99;
+        acct.compendium.bounties = 999;
+        claim_earned(&mut acct, &c);
+        for p in &stock {
+            assert!(
+                !acct.cosmetics.contains(&p.key),
+                "{} claimed for free",
+                p.key
+            );
+        }
+        assert!(grant_key(&mut acct, &stock[0].key));
+        let it = catalog()
+            .items
+            .iter()
+            .find(|i| key_item(&i.id) == stock[stock.len() - 1].key);
+        if let Some(it) = it {
+            assert!(!item_unlocked(&acct, Some(&c), it));
+            grant_key(&mut acct, &stock[stock.len() - 1].key);
+            assert!(item_unlocked(&acct, Some(&c), it));
         }
     }
 }

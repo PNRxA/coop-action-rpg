@@ -14,6 +14,7 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Abilities on the bar (slots 1-3) | 1 / 2 / 3 | hold LT + X / Y / B |
 | Hearthmend (channelled self-heal, costs kindle) | R | hold LT + A |
 | Interact: open chest, read sign, rest at shrine / waypoint, pull lever, talk | stand at it, Up | Up |
+| Lantern Trials: the Trial Gate / a trial's bell; take, set down or deliver the lantern | Up | Up |
 | Revive a downed teammate (co-op) | hold E next to them (or tap, with Settings -> Revive: Tap to toggle) | B / Circle |
 | Ping: tap = "here" ("help" while downed); hold = ping wheel (here / help / loot / danger) | G | LB / L1 |
 | Party window (travel to a player, trade) | P | R3 (world map), then Y; or Pause menu -> Party |

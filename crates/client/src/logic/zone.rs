@@ -120,6 +120,9 @@ pub enum GateTrigger {
     Boss,
     /// "Clear the room": every enemy that spawns within this many tiles of the gate is down.
     Room(u8),
+    /// Lantern Trials (`logic/trials.rs`): opened by the trial's shared state: 0 = the start
+    /// gate (opens when the run begins), n = lock n of the Twinlock Vault.
+    Trial(u8),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -207,6 +210,16 @@ pub enum ObjKind {
     },
     /// The Sounding well (the endgame's entrance; Up = start or join a run).
     Sounding,
+    /// The Trial Gate in the hub (Lantern Trials' entrance; Up = the trial board).
+    TrialGate,
+    /// A trial room's bell (Up = begin the run / leave the trial).
+    TrialBell,
+    /// A trial pressure plate of lock `n` (Twinlock Vault).
+    Plate(u8),
+    /// Where a trial's lantern waits at the start (Gloam Crossing).
+    TrialLantern,
+    /// The altar the lantern is carried to (Gloam Crossing).
+    TrialAltar,
 }
 
 impl ObjKind {
@@ -246,6 +259,12 @@ impl ObjKind {
             "gate" => match args.first().copied() {
                 None | Some("clear") => ObjKind::Gate(GateTrigger::Clear),
                 Some("boss") => ObjKind::Gate(GateTrigger::Boss),
+                Some(a) if a.starts_with("trial=") => ObjKind::Gate(GateTrigger::Trial(
+                    a.strip_prefix("trial=")
+                        .and_then(|n| n.parse::<u8>().ok())
+                        .filter(|n| *n < 16)
+                        .ok_or("gate: `trial=<lock 0-15>` needs a number")?,
+                )),
                 Some(a) if a.starts_with("room") => ObjKind::Gate(GateTrigger::Room(
                     a.strip_prefix("room=")
                         .map_or(Ok(10), str::parse::<u8>)
@@ -260,7 +279,8 @@ impl ObjKind {
                             it.next().is_none().then_some(ch)
                         })
                         .ok_or(
-                            "gate: expected `clear`, `room=<tiles>`, `boss` or `lever=<char>`",
+                            "gate: expected `clear`, `room=<tiles>`, `boss`, `trial=<n>` or \
+                             `lever=<char>`",
                         )?;
                     ObjKind::Gate(GateTrigger::Lever(c))
                 }
@@ -341,6 +361,16 @@ impl ObjKind {
                 }
             }
             "sounding" => ObjKind::Sounding,
+            "trials" => ObjKind::TrialGate,
+            "trial_bell" => ObjKind::TrialBell,
+            "trial_lantern" => ObjKind::TrialLantern,
+            "trial_altar" => ObjKind::TrialAltar,
+            "plate" => ObjKind::Plate(
+                args.first()
+                    .and_then(|n| n.parse::<u8>().ok())
+                    .filter(|n| (1..16).contains(n))
+                    .ok_or("plate: expected a lock number 1-15")?,
+            ),
             "conveyor" => ObjKind::Conveyor {
                 speed: match args.first().copied() {
                     Some("left") => -50.0,
@@ -773,9 +803,11 @@ impl ZoneDef {
                             | ObjKind::Craft(_)
                             | ObjKind::Npc(_)
                             | ObjKind::Station(Station::Mirror)
+                            | ObjKind::TrialGate
                     ) {
                         return Err(err(
-                            "place: only `node`, `station`, `npc` and `mirror` objects".into(),
+                            "place: only `node`, `station`, `npc`, `mirror` and `trials` objects"
+                                .into(),
                         ));
                     }
                     placed.push((x, y, kind));
@@ -869,6 +901,11 @@ impl ZoneDef {
                             ObjKind::Gust { .. } => "gust",
                             ObjKind::Updraft { .. } => "updraft",
                             ObjKind::Sounding => "sounding",
+                            ObjKind::TrialGate => "trials",
+                            ObjKind::TrialBell => "bell",
+                            ObjKind::Plate(_) => "plate",
+                            ObjKind::TrialLantern => "lantern",
+                            ObjKind::TrialAltar => "altar",
                             ObjKind::Conveyor { .. } => "conveyor",
                             ObjKind::Hidden => "hidden",
                             ObjKind::Npc(_) => "npc",
@@ -921,6 +958,7 @@ impl ZoneDef {
             let tag = match kind {
                 ObjKind::Node { .. } => "node",
                 ObjKind::Npc(_) => "npc",
+                ObjKind::TrialGate => "trials",
                 _ => "station",
             };
             let n = counters.entry(tag).or_default();

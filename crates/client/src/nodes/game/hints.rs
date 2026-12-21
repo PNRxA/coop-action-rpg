@@ -102,6 +102,12 @@ impl Game {
         if prompt.contains("Sounding") {
             due.push("sounding");
         }
+        if prompt.contains("Trial Gate") || prompt.contains("trial bell") {
+            due.push("trials");
+        }
+        if s.interact.of(Source::Trial).is_some() {
+            due.push("trial_lantern");
+        }
         due
     }
 

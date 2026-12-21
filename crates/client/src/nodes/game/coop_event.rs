@@ -560,6 +560,14 @@ impl Game {
             }),
             _ => None,
         };
+        // In a Lantern Trial its own tracker has this spot (the event is elsewhere anyway).
+        let tkey = if crate::logic::trials::is_trial(&s.zone.zone_id)
+            || super::ui_tour::fake(|f| f.trial)
+        {
+            None
+        } else {
+            tkey
+        };
         if tkey != s.coop.wev.tracker_key {
             s.coop.wev.tracker_key = tkey;
             let view = tkey.map(|k| Self::wev_tracker_view(s, k, &ev));

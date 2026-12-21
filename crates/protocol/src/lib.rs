@@ -18,8 +18,8 @@ pub use codec::{CodecError, decode, encode};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
     AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo, PartyMember,
-    PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, TradeStep, Welcome,
-    ZoneWelcome,
+    PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, TradeStep,
+    TrialSnap, Welcome, ZoneWelcome,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
@@ -34,8 +34,9 @@ pub use messages::{
 /// v13: co-op: `PlayerState::kindle`, `GameEvent::{Trade, WorldEventState, WorldEventPoints}`,
 /// `TradeStep`, `ServerMsg::Bundle` (state frames bundled), ping kinds 3/4. v14: co-op
 /// hardening: `TradeStep::{Prepared, Sync}` (journaled trade commit), `GameEvent::Trade`
-/// delivered to its `to` only, world-wide.
-pub const PROTOCOL_VERSION: u16 = 14;
+/// delivered to its `to` only, world-wide. v15: Lantern Trials: `GameEvent::{TrialState,
+/// TrialAct, TrialNotice}` (`TrialNotice` relayed world-wide), `TrialSnap`.
+pub const PROTOCOL_VERSION: u16 = 15;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

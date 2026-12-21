@@ -435,6 +435,62 @@ pub enum GameEvent {
         slot: u64,
         amount: u16,
     },
+    // ---- Lantern Trials (protocol v15). Append new variants below; never reorder. ----
+    /// The trial zone's authority: the shared state of the trial run in this zone (sent every
+    /// couple of seconds, on every change and when someone enters the zone, so late joiners
+    /// and a new authority continue it). The relay does not look inside.
+    TrialState(TrialSnap),
+    /// A player in a trial zone asks the zone's authority for something only it decides
+    /// (`act` is a client-side id: begin the run, take or set down the lantern, ...; `arg` its
+    /// parameter, `pos` where the sender stands). Relayed in the zone.
+    TrialAct {
+        act: u8,
+        arg: u32,
+        pos: [f32; 2],
+    },
+    /// A trial run's public notice for the whole world (the hub lists open trials): its zone,
+    /// client-side kind and phase, how many are inside. Relayed to every zone, like chat.
+    TrialNotice {
+        zone: String,
+        kind: u8,
+        phase: u8,
+        players: u8,
+    },
+}
+
+/// Shared state of a Lantern Trial run (`GameEvent::TrialState`, protocol v15), owned by the
+/// trial zone's authority. One shape for every trial kind; fields a kind doesn't use stay at
+/// their defaults (see `coop_client::logic::trials`).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct TrialSnap {
+    /// Client-side trial kind id.
+    pub kind: u8,
+    /// 0 = waiting in the antechamber, 1 = counting down, 2 = running, 3 = done.
+    pub phase: u8,
+    /// Seconds: countdown left (phase 1), run time so far (2), final run time (3).
+    pub secs: f32,
+    /// Times a party member went down or died during the run.
+    pub falls: u16,
+    /// Most players seen in the trial zone during the run.
+    pub party: u8,
+    /// Who carries the trial's lantern (lantern trial), if anyone.
+    pub carrier: Option<PlayerId>,
+    /// Where the lantern rests when nobody carries it (feet, world px).
+    pub item: [f32; 2],
+    /// The lantern's flame, 0..=100 (lantern trial).
+    pub meter: u8,
+    /// Bit mask: locks opened (plates), groups cleared (linked foes), lantern delivered.
+    pub open: u32,
+    /// Per-mechanic timers in milliseconds (plate latches, linked-group windows).
+    pub timers: Vec<u16>,
+    /// Stage of the run (the wave of the linked-foes trial).
+    pub stage: u8,
+    /// Players the current stage was built for (linked foes: tether size and count).
+    pub size: u8,
+    /// Run time (s) at which the current stage starts (linked foes: the next wave).
+    pub stage_at: f32,
+    /// Mechanic mistakes so far (plate latches that ran out, linked foes that rose again).
+    pub misses: u16,
 }
 
 /// One step of a face-to-face trade (`GameEvent::Trade`, protocol v13). Append only.

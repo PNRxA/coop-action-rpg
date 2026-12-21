@@ -82,8 +82,8 @@ off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its
   font metrics), not the control boxes.
 - `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, dialogue,
   every menu tab, a skill tree, the dressing room, every station, the world map, a waypoint
-  menu, the Sounding well and a landing vote, pause, Help, the emote wheel, chat, a hint card,
-  event results, and a busy HUD with a boss bar, a world event, a party of eight, toasts, a
+  menu, the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
+  emote wheel, chat, a hint card, a trial's tracker and results, event results, and a busy HUD with a boss bar, a world event, a party of eight, toasts, a
   quest banner and chat), checks each and saves `DIR/<screen>.png` when there is a display.
   `--ui-tour-pad` uses gamepad prompts; `--ui-tour-scale=N` captures the whole N x window.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts and fails

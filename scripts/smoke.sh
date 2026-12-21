@@ -111,6 +111,14 @@ boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
+trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
+trials-repeat|150||trials solo: the week's featured trial pays its bonus once, a repeat the same day pays seals only, records and seals survive a restart
+trials-lantern-coop|240||Gloam Crossing with two: opened at the gate, joined from the trial board in the hub, carried by one while the other guards, both paid
+trials-plates-coop|240||Twinlock Vault with two: every lock opened with a player on each plate (Kinship), both paid
+trials-linked-coop|240||Tethered Hall with two: tethers of two felled together over four waves (Kinship), both paid
+trials-latejoin|300||a third player joins a running Tethered Hall from the hub's trial board: the run's state on arrival, fights the last waves, paid with the others
+trials-handover|300||Gloam Crossing with three: the bearer's client dies (the lantern drops where it was last seen), then the authority's while carrying (the new authority drops it, takes it, delivers)
+trials-eight|300||eight players start the Tethered Hall together: tethers of four, all eight see it start and finish
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
@@ -890,6 +898,181 @@ stage_sounding-coop() {
   # (Entity ids restart in every room, so kill numbers are only checked for the ones who stay.)
   for l in sdb sdc; do kills_consistent "$D/$l.log" || fail "kill numbering in $l"; done
   for l in sda sdb sdc; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+# Lantern Trials (docs/TRIALS.md). Bots: --trial-bot plays any trial it is in (rings the bell
+# once --trial-wait=N players are in, carries / holds plates / chases tethers by short teleports),
+# --trial-open=l,p,k opens trials at the Trial Gate in turn, --trial-join joins a party member's.
+trials_paid() { # log kind-letter -> fails unless that trial's result and reward are logged
+  grep -qE "\[trial\] result trial-$2-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+ rank=(Gold|Silver|Bronze)" "$1" || return 1
+}
+
+stage_trials-solo() {
+  local L="$D/solo.log"
+  gd --quit-after 16000 -- --solo --zone=hub --trial-open=l,p,k --trial-bot --trial-leave --trial-buy --trial-quit --bot --fight --invulnerable --hit-mul=20 --profile=trial-solo >"$L" 2>&1
+  for k in l p k; do
+    trials_paid "$L" "$k" || { grep "\[trial\]" "$L" | grep -v status | tail -8; fail "solo trial $k not cleared"; }
+  done
+  [ "$(grep -c "\[trial\] reward seals=[0-9]* coins=[1-9][0-9]* .*first_today=true" "$L")" -eq 3 ] || fail "not three first clears with coins"
+  grep -q "\[trial\] lock 4 opened (1 player(s))" "$L" || fail "the vault's last lock (four plates) never opened alone"
+  grep -q "\[trial\] wave 4: [0-9]* tether(s) of 2" "$L" || fail "the Tethered Hall never reached wave 4"
+  grep -q "\[trial\] lantern delivered by me" "$L" || fail "the lantern was never delivered"
+  grep -qE "\[trial\] bought badge/seal for 20 seals" "$L" || fail "nothing bought in the trial shop"
+  grep -q "\[trial\] bot done" "$L" || fail "the trial bot did not finish"
+  no_errors "$L" || fail "errors in the solo trials"
+  echo "   $(grep "\[trial\] result" "$L" | sed 's/.*result \(trial-.\)[^ ]* rank=\([A-Za-z]*\).* time=\([0-9.]*\).*/\1 \2 \3s/' | tr '\n' ' ')"
+}
+
+stage_trials-repeat() {
+  local L1="$D/r1.log" L2="$D/r2.log"
+  # The week's featured trial twice: its weekly bonus once, then a same-day repeat.
+  gd --quit-after 16000 -- --solo --zone=hub --trial-open=f,f --trial-bot --trial-leave --trial-quit --bot --fight --invulnerable --hit-mul=20 --profile=trial-rep >"$L1" 2>&1
+  grep -qE "\[trial\] reward seals=(2[0-9]) .*first_today=true featured=true" "$L1" || { grep "\[trial\] reward" "$L1"; fail "the featured trial paid no weekly bonus"; }
+  [ "$(grep -c "\[trial\] reward .*featured=true" "$L1")" -eq 1 ] || fail "featured bonus more than once"
+  grep -qE "\[trial\] reward seals=[1-3] coins=0 xp=0 loot=0 first_today=false" "$L1" || { grep "\[trial\] reward" "$L1"; fail "a repeat the same day paid more than seals"; }
+  local SEALS
+  SEALS=$(grep -o "\[trial\] bot done: seals=[0-9]*" "$L1" | cut -d= -f2)
+  [ -n "$SEALS" ] || fail "no seal total"
+  # A restart: the board shows the same seals and records.
+  gd --quit-after 600 -- --solo --zone=hub --trial-board --profile=trial-rep >"$L2" 2>&1
+  grep -q "\[trial\] board: seals=$SEALS " "$L2" || { grep "\[trial\] board" "$L2"; fail "seals not saved ($SEALS)"; }
+  grep -qE "\[trial\] board: .*bests=\[[a-z_]+:[0-9]+/2\]" "$L2" || fail "the trial's record (two clears) not saved"
+  for l in r1 r2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  echo "   seals after the day: $SEALS"
+}
+
+# Two players: Alpha opens the trial at the Trial Gate, Bravo joins it from the board.
+trials_pair() { # kind-letter tag [extra Alpha flags]
+  local K="$1" T="$2"; shift 2
+  start_server
+  local C=(--connect="$URL" --world="tr$T" --zone=hub --bot --fight --invulnerable --hit-mul=20 --trial-bot)
+  gd --quit-after 20000 -- "${C[@]}" --name=Alpha --trial-open="$K" --trial-wait=2 "$@" --profile="tr$T-a" >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[trial\] entered trial-$K-" 300 || fail "Alpha never opened the trial"
+  gd --quit-after 20000 -- "${C[@]}" --name=Bravo --trial-join --profile="tr$T-b" >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[trial\] joining a party member in trial-$K-" 300 || fail "Bravo never saw the open trial on the board"
+  wait_log "$D/a.log" "\[trial\] started: .* with 2 player(s)" 300 || fail "the trial never started with two"
+  wait_log "$D/a.log" "\[trial\] reward " 900 || { grep "\[trial\]" "$D/a.log" | tail -5; fail "Alpha was not paid"; }
+  wait_log "$D/b.log" "\[trial\] reward " 300 || { grep "\[trial\]" "$D/b.log" | tail -5; fail "Bravo was not paid"; }
+  stop_client "$A"; stop_client "$B"
+  for l in a b; do
+    trials_paid "$D/$l.log" "$K" || fail "$l: no result"
+    grep -q "party=2" <(grep "\[trial\] result" "$D/$l.log") || fail "$l: the result is not a party of two"
+    kills_consistent "$D/$l.log" || fail "kill numbering in $l"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  grep -qE "\[trial\] notice from #[0-9]+: trial-$K-[0-9a-f-]+ .* Lobby" "$D/b.log" || fail "Bravo heard no notice in the hub"
+  grep -qE "\[trial\] state from #[0-9]+: phase Lobby" "$D/b.log" || fail "Bravo got no state on arrival"
+}
+
+stage_trials-lantern-coop() {
+  trials_pair l lc --trial-bearer
+  grep -q "\[trial\] lantern taken by me" "$D/a.log" || fail "Alpha never carried the lantern"
+  grep -q "\[trial\] lantern delivered by me" "$D/a.log" || fail "the lantern was not delivered"
+  grep -qE "\[trial\] status Running .* carrier=Some\([0-9]+\)" "$D/b.log" || fail "Bravo never saw the bearer"
+}
+
+stage_trials-plates-coop() {
+  trials_pair p pc
+  for n in 1 2 3 4; do grep -q "\[trial\] lock $n opened (2 player(s))" "$D/a.log" || fail "lock $n never opened with two"; done
+  grep -q "\[trial\] kinship: lock [0-9] opened together" "$D/b.log" || fail "no Kinship for opening a lock together"
+  # (A lock's gates open from the run's state or, a moment earlier, the shared prop state.)
+  grep -qE "\[trial\] gates open 0x1?f|/gate6 opened by the party" "$D/b.log" || fail "Bravo's gates did not follow the locks"
+}
+
+stage_trials-linked-coop() {
+  trials_pair k kc
+  grep -q "\[trial\] wave 1: 1 tether(s) of 2" "$D/a.log" || fail "wave 1 was not one tether of two"
+  grep -q "\[trial\] wave 4: " "$D/a.log" || fail "the hall never reached wave 4"
+  grep -q "\[trial\] finished: Tethered Hall" "$D/a.log" || fail "the hall was never finished"
+}
+
+stage_trials-latejoin() {
+  start_server
+  local C=(--connect="$URL" --world=trlate --zone=hub --bot --fight --invulnerable --hit-mul=8 --trial-bot)
+  gd --quit-after 24000 -- "${C[@]}" --name=Alpha --trial-open=k --trial-wait=2 --profile=trl-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[trial\] entered trial-k-" 300 || fail "Alpha never opened the trial"
+  gd --quit-after 24000 -- "${C[@]}" --name=Bravo --trial-join --profile=trl-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/a.log" "\[trial\] wave 2: " 900 || fail "the hall never reached wave 2"
+  # Charlie arrives in the hub mid-run and joins from the board.
+  gd --quit-after 24000 -- "${C[@]}" --name=Charlie --trial-join --profile=trl-c >"$D/c.log" 2>&1 &
+  local CC=$!
+  wait_log "$D/c.log" "\[trial\] joining a party member in trial-k-" 300 || fail "Charlie never saw the running trial"
+  wait_log "$D/c.log" "\[trial\] state from #[0-9]*: phase Running" 300 || fail "Charlie got no running state on arrival"
+  wait_log "$D/a.log" "\[trial\] reward " 1200 || fail "the run did not finish"
+  wait_log "$D/c.log" "\[trial\] result " 300 || fail "Charlie saw no result"
+  stop_client "$A"; stop_client "$B"; stop_client "$CC"
+  grep -qE "gates open 0x1|/gate0 opened by the party" "$D/c.log" || fail "Charlie's start gate was not open"
+  grep -qE "\[trial\] state from #[0-9]*: phase Running t=[0-9.]+ .* falls=[0-9]+" "$D/c.log" || fail "no state line"
+  local W
+  W=$(grep -o "\[trial\] state from #[0-9]*: phase Running t=[0-9.]*" "$D/c.log" | head -1 | sed 's/.*t=//')
+  echo "   Charlie joined ${W}s into the run; $(grep -o "result [^ ]* rank=[A-Za-z]* .*" "$D/c.log" | head -1)"
+  grep -q "party=3" <(grep "\[trial\] result" "$D/a.log") || fail "the result did not count three players"
+  for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  for l in a b; do kills_consistent "$D/$l.log" || fail "kill numbering in $l"; done
+}
+
+stage_trials-handover() {
+  start_server
+  local Z=trial-l-77-5-0
+  local C=(--connect="$URL" --world=trho --zone=$Z --bot --fight --invulnerable --hit-mul=20 --trial-bot --trial-wait=3)
+  gd --quit-after 24000 -- "${C[@]}" --name=Alpha --profile=tho-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "zone welcome: zone=$Z" 300 || fail "Alpha did not get in"
+  gd --quit-after 24000 -- "${C[@]}" --name=Bravo --trial-bearer --profile=tho-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "zone welcome: zone=$Z" 300 || fail "Bravo did not get in"
+  gd --quit-after 24000 -- "${C[@]}" --name=Charlie --profile=tho-c >"$D/c.log" 2>&1 &
+  local CC=$!
+  wait_log "$D/a.log" "\[trial\] started: Gloam Crossing with 3 player(s)" 600 || fail "the crossing never started with three"
+  local AID BID
+  AID=$(wid "$D/a.log"); BID=$(wid "$D/b.log")
+  wait_log "$D/a.log" "\[trial\] lantern taken by #$BID" 300 || fail "Bravo never took the lantern"
+  # Bravo (not the authority) carries a while, then its client dies.
+  wait_log "$D/b.log" "\[trial\] status Running t=[0-9.]* party=3 carrier=Some($BID)" 300 || fail "Bravo did not carry"
+  stop_client "$B" KILL
+  wait_log "$D/a.log" "\[trial\] the bearer #$BID left: lantern dropped at" 300 || fail "the authority did not drop the lantern where Bravo was"
+  wait_log "$D/c.log" "\[trial\] status Running .* carrier=None" 300 || fail "Charlie did not see the lantern drop"
+  # Alpha (the authority) takes it on, carries a while, then its client dies too.
+  wait_log "$D/a.log" "\[trial\] lantern taken by me" 300 || fail "Alpha never took the dropped lantern"
+  wait_log "$D/a.log" "\[trial\] status Running t=[0-9.]* party=3 carrier=Some($AID)" 300 || fail "Alpha did not carry"
+  stop_client "$A" KILL
+  wait_log "$D/c.log" "\[net\] authority -> #$(wid "$D/c.log")" 300 || fail "Charlie did not take over"
+  wait_log "$D/c.log" "\[trial\] the bearer #$AID left: lantern dropped at" 300 || fail "the new authority did not drop the lantern"
+  wait_log "$D/c.log" "\[trial\] lantern delivered by me" 900 || fail "Charlie did not finish the crossing"
+  wait_log "$D/c.log" "\[trial\] reward " 300 || fail "Charlie was not paid"
+  stop_client "$CC"
+  for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  echo "   $(grep -o "the bearer #[0-9]* left: lantern dropped at ([0-9,]*)" "$D/a.log" "$D/c.log" | sed 's/.*\///' | tr '\n' ' ')"
+}
+
+stage_trials-eight() {
+  start_server
+  local Z=trial-k-88-9-0 pids=() i
+  local C=(--connect="$URL" --world=tr8 --zone=$Z --bot --fight --invulnerable --hit-mul=20 --trial-bot --trial-wait=8)
+  for i in 1 2 3 4 5 6 7 8; do
+    gd --quit-after 40000 -- "${C[@]}" --name="P$i" --profile="tr8-$i" >"$D/p$i.log" 2>&1 &
+    pids+=($!)
+    wait_log "$D/p$i.log" "zone welcome: zone=$Z" 300 || fail "P$i did not get in"
+  done
+  wait_log "$D/p1.log" "\[trial\] started: Tethered Hall with 8 player(s)" 600 || fail "the hall never started with eight"
+  wait_log "$D/p1.log" "\[trial\] wave 1: 1 tether(s) of 4" 300 || fail "eight players did not get tethers of four"
+  for i in 2 3 4 5 6 7 8; do
+    wait_log "$D/p$i.log" "\[trial\] phase Running (heard)" 300 || fail "P$i never saw the start"
+  done
+  for i in 1 2 3 4 5 6 7 8; do
+    wait_log "$D/p$i.log" "\[trial\] result trial-k-" 1200 || fail "P$i saw no result"
+  done
+  for i in "${pids[@]}"; do stop_client "$i"; done
+  grep -q "party=8" <(grep "\[trial\] result" "$D/p1.log") || fail "the result did not count eight"
+  for i in 1 2 3 4 5 6 7 8; do
+    kills_consistent "$D/p$i.log" || fail "kill numbering in P$i"
+    no_errors "$D/p$i.log" || fail "errors in P$i"
+  done
+  echo "   $(grep -o "result [^ ]* rank=[A-Za-z]* score=[0-9]* time=[0-9.]*" "$D/p1.log")"
 }
 
 stage_kit-coop() {

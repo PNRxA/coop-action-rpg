@@ -14,6 +14,7 @@ any time, with no lobby and no player cap.
 - Eleven NPCs with dialogue, a 21-quest story in four acts, side quests, a quest log and a skippable tutorial.
 - Twenty-six zones across four biomes, three bosses, waypoints, secrets, gusts and updrafts.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
+- Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).
 - Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses, companions and shareable outfit codes, earned across the game.
@@ -74,6 +75,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [SKILLS.md](docs/SKILLS.md): the skill system, trees, XP sources and how to add a skill.
 - [QUESTS.md](docs/QUESTS.md): NPCs, dialogue and quests: story, data formats, co-op rules.
 - [COOP.md](docs/COOP.md): party HUD, pings, travel to player, trading, world events, co-op synergies, scaling.
+- [TRIALS.md](docs/TRIALS.md): Lantern Trials, the co-op challenge rooms: mechanics, scaling, ranks, rewards, netcode.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.
 - [HOSTING.md](docs/HOSTING.md): running the relay server on a PC, VPS, Docker or behind TLS.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, launch flags, tests, CI and packaging.

@@ -62,7 +62,7 @@ through it). The validator fails if no floor is found.
 | `E` | enemy spawner, Shellgrub crawler | `enemy <kind> [elite] [summon]` (kind key from `data/enemies.json`) |
 | `S` | checkpoint shrine (respawn point, heals; Up = rest / travel to ally) | `shrine` |
 | `C` | treasure chest (Up opens; loot via the chest hook) | `chest [id]` |
-| `G` | gate, opens when every enemy in the zone is down | `gate clear` / `gate room=<tiles>` / `gate lever=<char>` / `gate boss` |
+| `G` | gate, opens when every enemy in the zone is down | `gate clear` / `gate room=<tiles>` / `gate lever=<char>` / `gate boss` / `gate trial=<n>` (a trial's start gate 0 / lock n) |
 | `L` | lever (Up or a slash pulls it; opens gates bound to its char) | `lever` |
 | `o` / `x` | breakable pot / crate (slash it) | `pot` / `crate` |
 | `^` | floor spikes (damage + knockback) | `spikes` / `spikes down` (ceiling) |
@@ -74,6 +74,7 @@ through it). The validator fails if no floor is found.
 | — | gust lane (Galewell): `w` x `h` tiles from this cell (its bottom-left); a pennant flutters 0.9 s, then it shoves players `left`/`right` for `on` s every `period` s (offset `phase`); wall clock, shared for free; a dash cuts through | `gust left\|right <w> <h> [period] [phase] [on]` (defaults 5 0 1.8) |
 | — | updraft (Galewell): a column two tiles wide rising `h` tiles from this cell that lifts players (Down sinks out); with a `period` it runs `on` s of every period, sputtering before it stops (0 = always on) | `updraft <h> [period] [phase] [on]` |
 | — | the Sounding well (the endgame's entrance; Up = start or join a dive, [ENDGAME.md](ENDGAME.md)) | `sounding` |
+| — | Lantern Trials ([TRIALS.md](TRIALS.md)): the Trial Gate (hub; `place` allowed), a trial room's bell, its lantern's start and altar, a pressure plate of lock n | `trials` / `trial_bell` / `trial_lantern` / `trial_altar` / `plate <n>` |
 | `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
 | — | decorative prop from `props/props.json` (e.g. `furnace`, `anvil_stack`, `crucible`, `pipe_valve`, `chain_hoist` — the hoist hangs from the ceiling above its cell) | `prop <sheet>` |
 | `&` / `%` / `!` | forge / stash chest / bounty board (Up = open the station screen) | `forge` / `stash` / `board` |

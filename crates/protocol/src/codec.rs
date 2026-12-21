@@ -92,6 +92,33 @@ mod tests {
             slot: 1_888_888,
             amount: 2,
         });
+        roundtrip(GameEvent::TrialState(crate::TrialSnap {
+            kind: 2,
+            phase: 2,
+            secs: 93.5,
+            falls: 1,
+            party: 8,
+            carrier: Some(PlayerId(7)),
+            item: [120.0, 64.0],
+            meter: 74,
+            open: 0b101,
+            timers: vec![0, 2500, 65_535],
+            stage: 3,
+            size: 4,
+            stage_at: 101.0,
+            misses: 2,
+        }));
+        roundtrip(GameEvent::TrialAct {
+            act: 1,
+            arg: 9,
+            pos: [3.0, -4.5],
+        });
+        roundtrip(GameEvent::TrialNotice {
+            zone: "trial-l-1f-c-0".into(),
+            kind: 0,
+            phase: 1,
+            players: 4,
+        });
         let inner = encode(&ServerMsg::PlayerState {
             id: PlayerId(2),
             state: sample_state(),
