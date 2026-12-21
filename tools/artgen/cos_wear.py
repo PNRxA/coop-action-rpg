@@ -317,6 +317,11 @@ def bottom(spec):
                     cv.seg(foot, slot, base=b - 1, top=1, details=det)
                     if boots == "sandal":
                         cv.put(R.line(W, H, _lerp(kn, an, 0.7), an), GREY[2], slot, ch=TRIM)
+                if spec.get("buckles") and boots == "tall":
+                    # two buckled straps across the boot shaft (trim)
+                    for t in (0.35, 0.7):
+                        c = _lerp(kn, an, t)
+                        cv.put(R.ellipse(W, H, c[0], c[1], 2.0, 0.5) & foot, GREY[6], slot, ch=TRIM)
             # legs
             if legs in ("trousers", "cargo", "breeches", "riding", "baggy", "tights", "plated",
                         "roots", "crystal"):
@@ -362,6 +367,13 @@ def bottom(spec):
                     pm = R.ellipse(W, H, *_lerp(hp, kn, 0.7), 1.1, 1.1) & leg
                     cv.rgba[pm] = GREY[5]
                     cv.paint(pm, ch=SECONDARY)
+                if spec.get("tassets"):
+                    # a heavy angular plate hanging over the thigh from the belt (trim)
+                    ta = R.polygon(W, H, [(hp[0] - 2.4, hp[1] - 0.6), (hp[0] + 2.6, hp[1] - 0.6),
+                                          (kn[0] + 2.8, kn[1] - 1.6), (kn[0] - 1.8, kn[1] - 0.8)])
+                    with cv.channel(TRIM):
+                        cv.seg(ta & ~foot, slot, base=b + 1, top=1, bottom=1,
+                               details=[(R.line(W, H, (hp[0] - 1.6, hp[1] + 1.4), (hp[0] + 2.0, hp[1] + 1.2)), b - 1)])
                 if "kneeglow" in spec.get("glow", ()):
                     cv.put(R.ellipse(W, H, kn[0] + 1.2, kn[1], 0.7, 0.7) & leg, GREY[6], slot, ch=TRIM, glow=True)
                 if "wings" in spec.get("glow", ()) and boots != "none":
@@ -471,8 +483,8 @@ TOPS = [
                              tatter=True, lining=True)),
     ("Gill-Light Mantle", dict(sleeve="bell", hem="knee", collar="cowl", glow=("runes",), flare=1.4,
                                hem_trim=True)),
-    ("Deep-Sounded Coat", dict(sleeve="long", hem="ankle", split=True, collar="high", buttons=True,
-                               glow=("seam",), belt="belt", flare=1.0)),
+    ("Deep-Sounded Coat", dict(sleeve="bell", hem="ankle", split=True, collar="cowl", lining=True,
+                               glow=("seam",), belt="sash", flare=1.4, cuff_trim=True)),
     # Lantern Trials (the trial shop, seals)
     ("Gloamwalker Coat", dict(sleeve="long", hem="knee", collar="high", belt="belt", cuff_trim=True,
                               glow=("seam",), lining=True)),
@@ -490,7 +502,7 @@ BOTTOMS = [
     ("Geode Greaves", dict(legs="crystal", boots="tall", glow=("crystal",))),
     ("Cinderforged Trousers", dict(legs="plated", boots="boots", belt=True, glow=("kneeglow",))),
     # boss sets
-    ("Colossus Greaves", dict(legs="plated", boots="tall", boot_cuff=True, belt=True)),
+    ("Colossus Greaves", dict(legs="plated", boots="tall", boot_cuff=True, belt=True, tassets=True)),
     ("Wraith Tatters", dict(legs="tatters", boots="none", glow=("hem",))),
     # professions
     ("Delver's Knee-pads", dict(legs="trousers", boots="boots", kneepad=True, pouch=True)),
@@ -500,7 +512,7 @@ BOTTOMS = [
     # factions
     ("Warden Legplates", dict(legs="plated", boots="tall", belt=True, stripe=True)),
     ("Mender's Long Skirt", dict(legs="longskirt", boots="shoe", hem_trim=True)),
-    ("Lamplighter Boots", dict(legs="riding", boots="tall", boot_cuff=True, stripe=True)),
+    ("Lamplighter Boots", dict(legs="riding", boots="tall", boot_cuff=True, stripe=True, buckles=True)),
     # skills
     ("Stride Runners", dict(legs="tights", boots="shoe", stripe=True, glow=("wings",))),
     ("Acrobat's Tights", dict(legs="tights", boots="none", belt=True)),

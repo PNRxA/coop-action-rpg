@@ -119,6 +119,25 @@ def pack(kind, glow=False):
                 eye = R.ellipse(W, H, *F.p(-8.6 if k == 0 else -7.6, up - 1.0 if k == 0 else 0.2), 1.5, 1.5)
                 cv.put(eye & m, GREY[6], -1, ch=TRIM, glow=glow)
                 cv.paint(m & ~R.erode(m), ch=SECONDARY)
+        elif kind == "gloamwings":
+            # Ragged dusk wings: one tall swept upper wing with a torn edge and two eye-spots,
+            # and a long trailing hind wing ending in a tail streamer.
+            flap = 0.6 * math.sin(sk.hip[0] + sk.hip[1] * 2.3) + sw
+            up = -9.0 - 2.4 * flap
+            w1 = F.poly([(-2.4, -7.0), (-6.0 - 1.6 * flap, up - 8.0), (-10.4, up - 7.0), (-14.6, up - 1.0),
+                         (-12.4, up + 1.2), (-13.8, up + 3.8), (-10.0, up + 4.2), (-3.0, -3.2)])
+            w2 = F.poly([(-2.6, -4.0), (-10.0, -2.6 - flap), (-12.6, 1.6), (-15.0, 6.4 + flap),
+                         (-11.6, 4.4), (-8.0, 3.4), (-3.0, -1.0)])
+            for k, m in enumerate((w1, w2)):
+                m = R.clean(m)
+                cv.seg(m, -1, top=1, bottom=1, back=1, base=3 - k)
+                veins = R.line(W, H, F.p(-2.8, -5.0 if k == 0 else -2.4),
+                               F.p(-11.0 if k == 0 else -12.4, up + 1.0 if k == 0 else 2.6))
+                cv.put(veins & R.erode(m), GREY[2], -1, ch=SECONDARY)
+                for (ex, ey) in (((-7.8, up - 2.0), (-11.6, up + 1.6)) if k == 0 else ((-9.6, 1.0),)):
+                    eye = R.ellipse(W, H, *F.p(ex, ey), 1.2, 1.2)
+                    cv.put(eye & m, GREY[6], -1, ch=TRIM, glow=glow)
+                cv.paint(m & ~R.erode(m), ch=SECONDARY)
         elif kind == "pole":
             # lantern on a pole over the shoulder: pole from the hip up past the head
             a = F.p(-3.0, 1.0)
@@ -201,7 +220,7 @@ BACKS = [
     ("Junk Pack", pack("junk")),
     ("Map Tube", pack("scroll")),
     ("Warden Banner", pack("banner")),
-    ("Gloam Wings", pack("wings", glow=True)),
+    ("Gloam Wings", pack("gloamwings", glow=True)),
     ("Snail-Shell Pack", pack("shell")),
     # the Galewell (act 4)
     ("Prayer-Cloth Streamer", cloak(dict(length=15.0, width=4.0, tatter=True, hem_trim=True, clasp=True))),

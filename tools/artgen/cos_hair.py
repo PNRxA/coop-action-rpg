@@ -223,14 +223,14 @@ STYLES = [
     ("Cloud Fluff", dict(kind="volume", curls=True, curl_r=2.0), None),
     ("Wolf Cut", dict(kind="cap", low=2.2, spikes=True, fringe="long"), dict(kind="wolf")),
     ("Slicked Back", dict(kind="cap", low=1.2, grow=-0.2, slick=True), None),
-    ("Curtain Fringe", dict(kind="cap", low=2.4, fringe="curtain"), None),
+    ("Curtain Fringe", dict(kind="cap", low=2.8, grow=0.2, fringe="curtain", sidelock=True), None),
     ("Crown Braid", dict(kind="cap", low=2.0, crownbraid=True, fringe="swept"), None),
     ("Mossy Tangle", dict(kind="cap", low=2.6, spikes=True, fringe="long", glow=True,
                           beads=((-6.0, -1.0), (1.0, -6.0))), dict(kind="wolf")),
     ("Crystal Crest", dict(kind="cap", low=1.4, spikes=True, glow=True), None),
     ("Ember Wisps", dict(kind="cap", low=2.0, spikes=True, fringe="spiky", glow=True), dict(kind="long", len=6.0)),
     ("Hood-Friendly Crop", dict(kind="cap", low=1.0, grow=-0.4, fringe="straight"), None),
-    ("Half-Up", dict(kind="cap", low=2.4, fringe="swept"), dict(kind="halfup")),
+    ("Half-Up", dict(kind="cap", low=2.6, fringe="straight", beads=((-5.4, -3.0),)), dict(kind="halfup")),
     ("Long Fringe", dict(kind="cap", low=2.4, fringe="long", sidelock=True), None),
 ]
 
