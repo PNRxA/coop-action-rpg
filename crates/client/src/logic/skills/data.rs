@@ -91,6 +91,20 @@ pub struct XpRates {
     /// Flat XP sources (chests, forge work, discoveries, revives) grow with the skill's level
     /// by this many percent per level, so they keep pace with the curve.
     pub level_scale_pct: u32,
+    /// Professions: base XP of one craft at the kitchen / still / camp-fire, plus this much per
+    /// level of the recipe (a recipe's own `xp` overrides both).
+    #[serde(default = "default_prof_craft_base")]
+    pub prof_craft_base: f32,
+    #[serde(default = "default_prof_craft_per_level")]
+    pub prof_craft_per_level: f32,
+}
+
+fn default_prof_craft_base() -> f32 {
+    40.0
+}
+
+fn default_prof_craft_per_level() -> f32 {
+    9.0
 }
 
 /// How a kill's XP is split between the skills used in the fight (see `xp::split_kill`).
@@ -223,6 +237,8 @@ struct SkillFile {
     combat_level: CombatFormula,
     relic_slots_by_total: Vec<(u32, u8)>,
     #[serde(default)]
+    total_baseline: Option<u32>,
+    #[serde(default)]
     respec_coins_per_point: u32,
     xp: XpRates,
     kill: KillSplit,
@@ -237,7 +253,11 @@ pub struct SkillCatalog {
     pub max_level: u16,
     pub curve: Curve,
     pub combat: CombatFormula,
+    /// Relic slots by Total level as authored (for `total_baseline` skills, see
+    /// [`SkillCatalog::total_shift`]).
     pub relic_slots_by_total: Vec<(u32, u8)>,
+    /// Number of skills when the Total-level thresholds were set.
+    pub total_baseline: u32,
     pub respec_coins_per_point: u32,
     pub xp: XpRates,
     pub kill: KillSplit,
@@ -283,11 +303,13 @@ impl SkillCatalog {
             let step = xp_step(&f.curve, l - 1);
             thresholds[usize::from(l)] = thresholds[usize::from(l - 1)].saturating_add(step);
         }
+        let baseline = f.total_baseline.unwrap_or(skills.len() as u32);
         let cat = Self {
             max_level: max,
             curve: f.curve,
             combat: f.combat_level,
             relic_slots_by_total: f.relic_slots_by_total,
+            total_baseline: baseline,
             respec_coins_per_point: f.respec_coins_per_point,
             xp: f.xp,
             kill: f.kill,
@@ -418,9 +440,25 @@ impl SkillCatalog {
         (i.saturating_sub(1) as u16).clamp(1, self.max_level)
     }
 
+    /// How far every Total-level threshold moved since it was authored: each skill added later
+    /// starts at level 1 and so adds 1 to everyone's Total. Shifting the thresholds by the
+    /// same amount keeps every character's relic slots and milestones exactly as they were.
+    pub fn total_shift(&self) -> u32 {
+        self.min_total().saturating_sub(self.total_baseline)
+    }
+
+    /// Relic slot thresholds (Total level, slots) in today's Totals.
+    pub fn relic_slot_thresholds(&self) -> Vec<(u32, u8)> {
+        let shift = self.total_shift();
+        self.relic_slots_by_total
+            .iter()
+            .map(|(t, n)| (if *t == 0 { 0 } else { t + shift }, *n))
+            .collect()
+    }
+
     /// Relic slots unlocked at a total level.
     pub fn relic_slots(&self, total: u32) -> usize {
-        self.relic_slots_by_total
+        self.relic_slot_thresholds()
             .iter()
             .filter(|(t, _)| *t <= total)
             .map(|(_, n)| usize::from(*n))
@@ -431,6 +469,11 @@ impl SkillCatalog {
     /// Total level of a fresh character (every skill at 1).
     pub fn min_total(&self) -> u32 {
         self.skills.len() as u32
+    }
+
+    /// Total level with every skill maxed.
+    pub fn max_total(&self) -> u32 {
+        self.skills.len() as u32 * u32::from(self.max_level)
     }
 }
 
@@ -464,7 +507,7 @@ mod tests {
     #[test]
     fn embedded_data_is_complete() {
         let c = SkillCatalog::parse(SKILLS_EMBEDDED).unwrap();
-        assert_eq!(c.skills.len(), 18, "8 weapon skills + 10 others");
+        assert_eq!(c.skills.len(), 24, "8 weapon skills + 10 others + 6 professions");
         for s in &c.skills {
             assert!(
                 (10..=16).contains(&s.tree.len()),
@@ -502,7 +545,8 @@ mod tests {
         assert!(has("vaulting", EffectKind::WallJump));
         assert!(has("vaulting", EffectKind::DoubleJump));
         assert!(has("emberlore", EffectKind::Ability));
-        assert_eq!(c.min_total(), 18);
+        assert_eq!(c.min_total(), 24);
+        assert_eq!(c.total_shift(), 6, "the professions were added after 18 skills");
     }
 
     #[test]
@@ -547,7 +591,26 @@ mod tests {
     #[test]
     fn relic_slots_grow_with_total_level() {
         let c = skills();
-        assert_eq!(c.relic_slots(18), 1);
+        assert_eq!(c.relic_slots(c.min_total()), 1);
         assert!(c.relic_slots(500) > c.relic_slots(60));
+    }
+
+    /// Adding skills must not change anyone's relic slots: a character's old Total (the 18
+    /// original skills) against the authored thresholds gives the same slots as its new Total
+    /// (every added skill at level 1) against the shifted ones.
+    #[test]
+    fn added_skills_keep_relic_entitlements() {
+        let c = skills();
+        let added = c.min_total() - c.total_baseline;
+        for old_total in c.total_baseline..=(c.total_baseline * 50) {
+            let authored = c
+                .relic_slots_by_total
+                .iter()
+                .filter(|(t, _)| *t <= old_total)
+                .map(|(_, n)| usize::from(*n))
+                .max()
+                .unwrap_or(1);
+            assert_eq!(c.relic_slots(old_total + added), authored, "old total {old_total}");
+        }
     }
 }

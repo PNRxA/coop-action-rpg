@@ -24,8 +24,8 @@ pub use messages::{
 /// v5: abilities/statuses. v6: social (emotes, profiles). v7: zone memory
 /// (`ZoneWelcome::empty_secs`), `HazardTriggered`, `WorldRested`. v8: skills
 /// (`PlayerState::{total_level, aura}`, `PlayerProfile::{total_level, top_skills}`,
-/// `SkillLevelUp`).
-pub const PROTOCOL_VERSION: u16 = 8;
+/// `SkillLevelUp`). v9: professions (`Gathering`, `Gathered`, `CampFeast`).
+pub const PROTOCOL_VERSION: u16 = 9;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

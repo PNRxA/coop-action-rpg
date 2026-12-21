@@ -855,4 +855,65 @@ async fn abilities_and_statuses_are_relayed() {
             ..
         }
     ));
+    // Professions (v9): gathering animation, loot pop and a camp-fire feast are relayed in the
+    // zone like any event, in order.
+    a.send(ClientMsg::Event(GameEvent::Gathering {
+        node: "rootwound/node0".into(),
+        skill: 19,
+        active: true,
+    }))
+    .await;
+    a.send(ClientMsg::Event(GameEvent::Gathered {
+        node: "rootwound/node0".into(),
+        item: 955,
+        count: 2,
+        rich: true,
+    }))
+    .await;
+    a.send(ClientMsg::Event(GameEvent::CampFeast {
+        feast: 1221,
+        pos: [10.0, 20.0],
+        radius: 150.0,
+        secs: 300.0,
+        power: 100,
+    }))
+    .await;
+    let m = c
+        .recv_until(|m| {
+            matches!(
+                m,
+                ServerMsg::Event {
+                    event: GameEvent::Gathering { .. },
+                    ..
+                }
+            )
+        })
+        .await;
+    assert!(matches!(
+        m,
+        ServerMsg::Event {
+            event: GameEvent::Gathering { active: true, .. },
+            ..
+        }
+    ));
+    let m = c
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await;
+    assert!(matches!(
+        m,
+        ServerMsg::Event {
+            event: GameEvent::Gathered { count: 2, rich: true, .. },
+            ..
+        }
+    ));
+    let m = c
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await;
+    assert!(matches!(
+        m,
+        ServerMsg::Event {
+            event: GameEvent::CampFeast { feast: 1221, .. },
+            ..
+        }
+    ));
 }

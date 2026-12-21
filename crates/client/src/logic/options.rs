@@ -73,6 +73,14 @@ pub struct LaunchOptions {
     /// Testing (windowed): screenshots of the Skills screen, two trees, a level-up toast in
     /// play and the HUD, saved here (`game/skills_menu.rs`).
     pub skills_shot: Option<String>,
+    /// Testing: the bot policy plays every professions check (mini-game) that's started.
+    pub prof_bot: bool,
+    /// Testing: the professions self-test (`solo` or `coop`, see `nodes/game/prof_test.rs`).
+    pub prof_test: Option<String>,
+    /// With `--prof-test=coop`: cook a feast at the camp-fire once an ally is there.
+    pub prof_feast: bool,
+    /// Testing (windowed): professions screenshots saved here during `--prof-test`.
+    pub prof_shots: Option<String>,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -120,6 +128,12 @@ impl LaunchOptions {
                 "--social-test" => o.social_test = true,
                 "--kit-bot" => o.kit_bot = true,
                 "--skill-bot" => o.skill_bot = true,
+                "--prof-bot" => o.prof_bot = true,
+                "--prof-feast" => o.prof_feast = true,
+                "--prof-test" => {
+                    o.prof_test = Some(val.filter(|v| !v.is_empty()).unwrap_or_else(|| "solo".into()))
+                }
+                "--prof-shots" => o.prof_shots = val.filter(|v| !v.is_empty()),
                 "--skill-auto" => o.skill_auto = true,
                 "--skills-shot" => o.skills_shot = val.filter(|v| !v.is_empty()),
                 "--skill-xp" => {
@@ -196,6 +210,12 @@ mod tests {
             "--hurt-self=9",
         ]);
         assert!(k.kit_bot && k.learn_all);
+        let p = LaunchOptions::parse(["--prof-test", "--prof-bot", "--prof-shots=/tmp/p"]);
+        assert_eq!(p.prof_test.as_deref(), Some("solo"));
+        assert!(p.prof_bot && p.prof_shots.is_some());
+        let p = LaunchOptions::parse(["--prof-test=coop", "--prof-feast"]);
+        assert_eq!(p.prof_test.as_deref(), Some("coop"));
+        assert!(p.prof_feast);
         let s = LaunchOptions::parse(["--skill-bot", "--skill-xp=stride:200,bad,hewing:5"]);
         assert!(s.skill_bot);
         assert_eq!(

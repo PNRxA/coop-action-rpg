@@ -322,7 +322,7 @@ mod tests {
     fn levels_come_from_xp() {
         let mut s = SkillSave::default();
         assert_eq!(s.level("stride"), 1);
-        assert_eq!(s.total_level(), 18);
+        assert_eq!(s.total_level(), skills().min_total());
         assert_eq!(s.combat_level(), 1);
         let up = s.add_xp("stride", at(5)).unwrap();
         assert_eq!((up.from, up.to), (1, 5));

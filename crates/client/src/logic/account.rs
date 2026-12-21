@@ -236,7 +236,7 @@ impl Account {
         let mut out = Vec::new();
         let mut coins = 0;
         for m in MILESTONES {
-            if self.milestones.contains(m.id) || self.compendium.value(m.metric) < m.need {
+            if self.milestones.contains(m.id) || self.compendium.value(m.metric) < m.target() {
                 continue;
             }
             self.milestones.insert(m.id.to_owned());

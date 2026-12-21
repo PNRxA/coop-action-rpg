@@ -31,6 +31,30 @@ pub struct RecipeOut {
     /// An account-wide dye unlock.
     #[serde(default)]
     pub dye: Option<String>,
+    /// A camp-fire feast (`professions.json` consumable): eaten at once by everyone nearby.
+    #[serde(default)]
+    pub feast: Option<DefId>,
+}
+
+fn forge_skill() -> String {
+    FORGE_SKILL.to_owned()
+}
+
+fn forge_station() -> Vec<String> {
+    vec!["forge".to_owned()]
+}
+
+/// How a recipe becomes known.
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Discover {
+    /// Known from the start.
+    #[default]
+    Known,
+    /// Taught by a recipe note (enemy drops, the merchant).
+    Note,
+    /// Found by experimenting at its station with its ingredients in the bag.
+    Experiment,
 }
 
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -44,9 +68,25 @@ pub struct Recipe {
     #[serde(rename = "in")]
     pub inputs: Vec<(DefId, u16)>,
     pub out: RecipeOut,
+    /// The skill whose level `level` is (default Anvilwork).
+    #[serde(default = "forge_skill")]
+    pub skill: String,
+    /// Stations that offer it (`forge`, `kitchen`, `still`, `campfire`).
+    #[serde(default = "forge_station")]
+    pub stations: Vec<String>,
+    #[serde(default)]
+    pub discover: Discover,
+    /// Recipes that moved to a new skill stay open to characters who could make them before:
+    /// this skill at the same level also qualifies.
+    #[serde(default)]
+    pub legacy: Option<String>,
+    /// Base XP for the recipe's skill (default `xp.craft` in `skills.json`).
+    #[serde(default)]
+    pub xp: Option<u32>,
 }
 
 pub fn recipes() -> &'static [Recipe] {
+    // (Profession recipes are in the same file: one list, filtered by station.)
     static R: OnceLock<Vec<Recipe>> = OnceLock::new();
     R.get_or_init(|| serde_json::from_str(RECIPES_JSON).expect("data/recipes.json is valid"))
 }
@@ -60,11 +100,19 @@ pub fn recipe(id: &str) -> Option<&'static Recipe> {
 pub enum Crafted {
     Item(Item),
     Dye(String),
+    /// A camp-fire feast (consumable id) to share with everyone nearby.
+    Feast(DefId),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ForgeError {
     LevelTooLow(u16),
+    /// Needs another skill (name) at a level.
+    NeedsSkill(String, u16),
+    /// The recipe isn't discovered yet.
+    Unknown,
+    /// Nothing to experiment with.
+    NoExperiment,
     Missing(Cost),
     BagFull,
     AlreadyOwned,
@@ -78,6 +126,11 @@ impl std::fmt::Display for ForgeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ForgeError::LevelTooLow(l) => write!(f, "requires Anvilwork {l}"),
+            ForgeError::NeedsSkill(s, l) => write!(f, "requires {s} {l}"),
+            ForgeError::Unknown => write!(f, "recipe not discovered yet"),
+            ForgeError::NoExperiment => {
+                write!(f, "nothing new to try with what you carry")
+            }
             ForgeError::Missing(_) => write!(f, "missing coins or materials"),
             ForgeError::BagFull => write!(f, "bag is full"),
             ForgeError::AlreadyOwned => write!(f, "already unlocked"),
@@ -94,6 +147,11 @@ impl Recipe {
     pub fn name(&self) -> String {
         if let Some(d) = &self.out.dye {
             return format!("{} dye", cosmetics::dye(d).map_or(d.as_str(), |d| d.name));
+        }
+        if let Some(f) = self.out.feast {
+            return crate::logic::prof::data::prof()
+                .consumable(f)
+                .map_or_else(|| "?".to_owned(), |c| c.name.clone());
         }
         let def = self.out.item.or(self.out.gear).and_then(item_def);
         let name = def.map_or("?", |d| d.name);
@@ -114,6 +172,9 @@ impl Recipe {
     fn make(&self, level: u16, rng: &mut Rng) -> Option<Crafted> {
         if let Some(d) = &self.out.dye {
             return Some(Crafted::Dye(d.clone()));
+        }
+        if let Some(f) = self.out.feast {
+            return Some(Crafted::Feast(f));
         }
         if let Some(def) = self.out.gear {
             let d = item_def(def)?;
@@ -148,6 +209,34 @@ impl Recipe {
 
 /// Skill id of the forge (recipes need its level).
 pub const FORGE_SKILL: &str = crate::logic::skills::xp::ids::ANVILWORK;
+
+/// Whether the character's skill (or the recipe's legacy skill) is high enough.
+pub fn skill_ok(c: &Character, r: &Recipe) -> bool {
+    c.skill_level(&r.skill) >= r.level
+        || r.legacy
+            .as_deref()
+            .is_some_and(|l| c.skill_level(l) >= r.level)
+}
+
+/// Whether the account has discovered the recipe (known ones always are).
+pub fn is_known(acct: &Account, r: &Recipe) -> bool {
+    r.discover == Discover::Known || acct.compendium.recipes.contains(&r.id)
+}
+
+/// Recipes a station offers, in file order.
+pub fn recipes_at(station: &str) -> impl Iterator<Item = (usize, &'static Recipe)> {
+    recipes()
+        .iter()
+        .enumerate()
+        .filter(move |(_, r)| r.stations.iter().any(|s| s == station))
+}
+
+/// Options for one craft: a fine result (focus hit / tree), extra outputs.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CraftOpts {
+    pub fine: bool,
+    pub extra: u16,
+}
 
 /// Coins after an Anvilwork discount (`pct`, capped).
 fn discounted(coins: u32, pct: i32) -> u32 {
@@ -189,8 +278,17 @@ pub fn salvage_yield_for(c: &Character, item: &Item) -> Option<Vec<(DefId, u16)>
 
 /// Checks a recipe without changing anything.
 pub fn can_craft(c: &Character, acct: &Account, r: &Recipe) -> Result<(), ForgeError> {
-    if c.skill_level(FORGE_SKILL) < r.level {
-        return Err(ForgeError::LevelTooLow(r.level));
+    if !skill_ok(c, r) {
+        if r.skill == FORGE_SKILL {
+            return Err(ForgeError::LevelTooLow(r.level));
+        }
+        let name = crate::logic::skills::skills()
+            .skill(&r.skill)
+            .map_or_else(|| r.skill.clone(), |s| s.name.clone());
+        return Err(ForgeError::NeedsSkill(name, r.level));
+    }
+    if !is_known(acct, r) {
+        return Err(ForgeError::Unknown);
     }
     if let Some(d) = &r.out.dye
         && acct.dyes.contains(d)
@@ -210,8 +308,47 @@ pub fn craft(
     r: &Recipe,
     rng: &mut Rng,
 ) -> Result<Crafted, ForgeError> {
+    craft_ex(c, acct, r, rng, CraftOpts::default())
+}
+
+/// [`craft`] with a fine result / extra outputs: fine gear comes out one rarity better, a fine
+/// consumable is uncommon ("Fine": stronger, longer), fine materials give one more.
+pub fn craft_ex(
+    c: &mut Character,
+    acct: &mut Account,
+    r: &Recipe,
+    rng: &mut Rng,
+    opts: CraftOpts,
+) -> Result<Crafted, ForgeError> {
     can_craft(c, acct, r)?;
-    let out = r.make(c.combat_level(), rng).ok_or(ForgeError::NoItem)?;
+    let mut out = r.make(c.combat_level(), rng).ok_or(ForgeError::NoItem)?;
+    if let Crafted::Item(it) = &mut out {
+        let kind = it.def().map(|d| d.kind);
+        match kind {
+            Some(super::items::ItemKind::Equip { .. }) if opts.fine => {
+                let better = match it.rarity {
+                    Rarity::Common => Rarity::Uncommon,
+                    Rarity::Uncommon => Rarity::Rare,
+                    Rarity::Rare => Rarity::Epic,
+                    r => r,
+                };
+                if better != it.rarity {
+                    it.rarity = better;
+                    it.affixes = roll_affixes(better, it.ilvl, |n| rng.below(n));
+                }
+            }
+            Some(super::items::ItemKind::Potion(_)) => {
+                if opts.fine {
+                    it.rarity = Rarity::Uncommon;
+                }
+                it.count += opts.extra;
+            }
+            Some(_) => {
+                it.count += opts.extra + u16::from(opts.fine);
+            }
+            None => {}
+        }
+    }
     let cost = craft_cost(c, r);
     // Inputs are consumed first, so a full bag can still take a brew that frees a stack.
     let before = c.clone();
@@ -227,6 +364,7 @@ pub fn craft(
         Crafted::Dye(d) => {
             acct.dyes.insert(d.clone());
         }
+        Crafted::Feast(_) => {}
     }
     acct.compendium.crafts += 1;
     Ok(out)
@@ -322,6 +460,7 @@ mod tests {
                 r.out.item.is_some(),
                 r.out.gear.is_some(),
                 r.out.dye.is_some(),
+                r.out.feast.is_some(),
             ];
             assert_eq!(
                 outs.iter().filter(|x| **x).count(),

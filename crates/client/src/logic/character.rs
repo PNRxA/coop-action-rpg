@@ -97,6 +97,9 @@ pub struct Character {
     pub bosses_defeated: BTreeSet<String>,
     /// Abilities, ability bar, worn relics, movement unlocks (save v4).
     pub kit: KitSave,
+    /// Professions: node harvest times, lifetime gathered / crafted counts. A defaulted field
+    /// within save v5 (older saves load with none; their new skills start at level 1).
+    pub prof: crate::logic::prof::ProfSave,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -134,6 +137,7 @@ impl Character {
             econ: CharEcon::default(),
             bosses_defeated: BTreeSet::new(),
             kit: KitSave::default(),
+            prof: crate::logic::prof::ProfSave::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -763,7 +767,7 @@ mod tests {
     #[test]
     fn skills_level_and_trees_take_effect() {
         let mut c = Character::new("Ada");
-        assert_eq!((c.combat_level(), c.total_level()), (1, 18));
+        assert_eq!((c.combat_level(), c.total_level()), (1, skills().min_total()));
         assert!(c.add_skill_xp("barkhide", 5).is_none());
         let up = c
             .add_skill_xp("barkhide", skills().xp_for_level(6))

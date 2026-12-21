@@ -166,7 +166,7 @@ pub(super) struct ZoneFlow {
     /// The world code the player picked (online).
     pub code: String,
     pub zone_id: String,
-    root: Option<Gd<Node2D>>,
+    pub(super) root: Option<Gd<Node2D>>,
     pub(super) props: Option<ZoneProps>,
     backdrop: Option<Backdrop>,
     secrets: SecretWalls,
@@ -423,6 +423,11 @@ impl ZoneFlow {
         self.tour.is_some()
     }
 
+    /// A zone change is fading in or out.
+    pub fn fade_active(&self) -> bool {
+        self.fade.is_some()
+    }
+
     pub fn overlay_open(&self) -> bool {
         self.overlay.is_some()
     }
@@ -618,6 +623,8 @@ impl Game {
         }
         s.zone.root = Some(root);
         s.level = Level::from_zone(zone);
+        // This player's copies of the zone's resource nodes, and its stations.
+        self.prof_enter_zone(s);
         if s.net.is_none() {
             // Solo: we simulate this zone, from what we left it as if we were here recently
             // (online: on our `ZoneWelcome`).
@@ -1535,6 +1542,8 @@ impl Game {
                 } else {
                     pos.x
                 };
+                // A meal's heat ward (`game/professions.rs`).
+                let damage = s.prof.buffs.warded(damage).max(1);
                 // Scalding steam burns (`statuses.json` `enemy_sources.steam_vent`).
                 if self.combat_damage_player_knock(s, damage, from_x, None, 1.4) {
                     self.kit_hurt_by(s, "steam_vent", damage);
@@ -1583,6 +1592,7 @@ impl Game {
                 s.skills.trainer.gleaned(x);
             }
             PropEvent::Hazard { damage, from_x } => {
+                let damage = s.prof.buffs.warded(damage).max(1);
                 // Same victim-authoritative path as enemy hits (defence, downed/death, events).
                 self.combat_damage_player(s, damage, from_x, None);
             }

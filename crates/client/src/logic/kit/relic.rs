@@ -84,6 +84,8 @@ pub struct RelicBonuses {
     pub abilities: Vec<String>,
     /// Bonus XP per skill id (`SkillXpPct` nodes count for their own tree's skill).
     pub skill_xp_pct: BTreeMap<String, i32>,
+    /// Profession effects per skill id (`YieldPct`... count for their own tree's skill).
+    pub prof: BTreeMap<String, crate::logic::prof::bonus::ProfBonus>,
 }
 
 /// The same aggregate serves relics and skill-tree nodes.
@@ -164,6 +166,15 @@ impl RelicBonuses {
             EffectKind::SharedXpPct => &mut self.shared_xp_pct,
             // Need the node's ability id / skill: handled by `skills::effects`.
             EffectKind::Ability | EffectKind::SkillXpPct => return,
+            EffectKind::YieldPct
+            | EffectKind::WindowPct
+            | EffectKind::RareFindPct
+            | EffectKind::RespawnPct
+            | EffectKind::RichChancePct
+            | EffectKind::QualityPct
+            | EffectKind::InputSavePct
+            | EffectKind::BuffSecsPct
+            | EffectKind::BuffPowerPct => return,
             EffectKind::Stat => {
                 if let Some(s) = stat {
                     self.stats.add_stat(s, v);
@@ -256,6 +267,10 @@ impl RelicBonuses {
         for (k, v) in &o.skill_xp_pct {
             *self.skill_xp_pct.entry(k.clone()).or_default() += v;
         }
+        for (k, v) in &o.prof {
+            let e = self.prof.entry(k.clone()).or_default();
+            *e = e.merged(v);
+        }
         self.clamp()
     }
 
@@ -281,7 +296,15 @@ impl RelicBonuses {
         self.hazard_ward_pct = self.hazard_ward_pct.clamp(0, 80);
         self.swing_speed_pct = self.swing_speed_pct.clamp(0, 40);
         self.shop_slots = self.shop_slots.clamp(0, 6);
+        for v in self.prof.values_mut() {
+            *v = v.clamped();
+        }
         self
+    }
+
+    /// Profession effects of skill `skill` (zero if none).
+    pub fn prof_of(&self, skill: &str) -> crate::logic::prof::bonus::ProfBonus {
+        self.prof.get(skill).copied().unwrap_or_default()
     }
 
     /// Damage multiplier, percent, for a hit in the given situation.

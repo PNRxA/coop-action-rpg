@@ -20,6 +20,10 @@ pub struct Prices {
     pub rarity_pct: [u32; 5],
     pub upgrade_value_pct: u32,
     pub sell_pct: u32,
+    /// The merchant buys raw and refined goods (materials) at this share of their value
+    /// (gear and consumables: `sell_pct`). Defaults to `sell_pct`.
+    #[serde(default)]
+    pub goods_sell_pct: Option<u32>,
     pub buyback_slots: usize,
     pub consumables: BTreeMap<String, u32>,
     pub materials: BTreeMap<String, u32>,
@@ -77,6 +81,23 @@ pub struct BountyCfg {
     pub reward_coins_per_level: u32,
     pub reward_xp_pct: u32,
     pub reward_material_count: (u16, u16),
+    /// Professions: gathering / crafting notices (skill ids and counts).
+    #[serde(default)]
+    pub gather_skills: Vec<String>,
+    #[serde(default = "default_gather_count")]
+    pub gather_count: (u32, u32),
+    #[serde(default)]
+    pub craft_skills: Vec<String>,
+    #[serde(default = "default_craft_count")]
+    pub craft_count: (u32, u32),
+}
+
+fn default_gather_count() -> (u32, u32) {
+    (6, 14)
+}
+
+fn default_craft_count() -> (u32, u32) {
+    (3, 6)
 }
 
 /// One weighted material table.
@@ -124,6 +145,43 @@ pub struct SimCfg {
     /// Capped sources (running, acrobatics, near allies) alone take at least this long to max a
     /// skill.
     pub min_idle_hours: f64,
+    /// Professions: hours of steady gathering to 50 in a gathering skill.
+    #[serde(default = "default_gather_hours")]
+    pub gather_50_hours: (f64, f64),
+    /// Seconds between harvests that aren't the skill check (walking to the next node, picking
+    /// up).
+    #[serde(default = "default_gather_travel")]
+    pub gather_travel_seconds: f64,
+    /// Coins per hour from selling what you gather, divided by coins per hour from fighting at
+    /// the same level (min, max).
+    #[serde(default = "default_gold_ratio")]
+    pub gather_gold_ratio: (f64, f64),
+    /// With the best consumables (meal, coating) a typical fight is at least this long.
+    #[serde(default = "default_buffed_ttk")]
+    pub buffed_ttk_min_seconds: f64,
+    /// Most consumables may multiply DPS.
+    #[serde(default = "default_buff_mult")]
+    pub buff_dps_mult_max: f64,
+}
+
+fn default_gather_hours() -> (f64, f64) {
+    (15.0, 25.0)
+}
+
+fn default_gather_travel() -> f64 {
+    7.0
+}
+
+fn default_gold_ratio() -> (f64, f64) {
+    (0.4, 1.6)
+}
+
+fn default_buffed_ttk() -> f64 {
+    1.5
+}
+
+fn default_buff_mult() -> f64 {
+    1.45
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -211,6 +269,7 @@ impl Balance {
             .consumables
             .get(&def.to_string())
             .copied()
+            .or_else(|| super::prof::prof().value(def))
             .unwrap_or(10);
         base * (100 + self.prices.consumable_per_level_pct * u32::from(level.max(1) - 1)) / 100
     }
@@ -220,6 +279,7 @@ impl Balance {
             .materials
             .get(&def.to_string())
             .copied()
+            .or_else(|| super::prof::prof().value(def))
             .unwrap_or(self.prices.material_default)
     }
 
@@ -245,7 +305,11 @@ impl Balance {
 
     /// Coins the merchant pays for the whole stack.
     pub fn sell_price(&self, item: &Item) -> u32 {
-        let each = (self.unit_value(item) * self.prices.sell_pct / 100).max(1);
+        let pct = match item.def().map(|d| d.kind) {
+            Some(ItemKind::Material) => self.prices.goods_sell_pct.unwrap_or(self.prices.sell_pct),
+            _ => self.prices.sell_pct,
+        };
+        let each = (self.unit_value(item) * pct / 100).max(1);
         each * u32::from(item.count.max(1))
     }
 

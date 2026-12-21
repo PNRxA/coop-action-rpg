@@ -415,6 +415,15 @@ impl Game {
                         Goal::Collect { def, count } => {
                             let _ = self.character.add_item(Item::new(*def, *count as u16));
                         }
+                        Goal::Gather { skill, count } => crate::logic::bounties::on_gather(
+                            &mut self.character,
+                            skill,
+                            955,
+                            *count,
+                        ),
+                        Goal::Craft { skill, count } => {
+                            crate::logic::bounties::on_craft(&mut self.character, skill, *count)
+                        }
                     }
                 }
                 self.station_set_tab(0);

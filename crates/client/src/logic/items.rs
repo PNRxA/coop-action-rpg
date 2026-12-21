@@ -20,6 +20,9 @@ pub enum PotionEffect {
     Heal(i32),
     /// Attack +`pct`% for `secs` seconds.
     Fury { pct: i32, secs: f32 },
+    /// A professions consumable (meal, coating, bomb, recipe note) by item id
+    /// (`godot/data/professions.json`).
+    Prof(DefId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -441,6 +444,7 @@ pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
         .iter()
         .find(|d| d.id == id)
         .or_else(|| super::kit::kit_item_def(id))
+        .or_else(|| super::prof::prof_item_def(id))
 }
 
 /// Icon atlas key (`assets/ui/ui.json`) for items whose icon isn't derived from their look or
@@ -471,7 +475,7 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         601 => "trinket_01",
         602 => "trinket_02",
         603 => "trinket_03",
-        _ => return None,
+        _ => return super::prof::prof().icon(id),
     })
 }
 
@@ -627,6 +631,14 @@ impl Item {
 
     pub fn display_name(&self) -> String {
         let name = self.def().map_or("Unknown Item", |d| d.name);
+        // Crafted consumables made with a perfect focus hit (or a lucky tree) are "Fine".
+        if self.rarity > Rarity::Common
+            && self
+                .def()
+                .is_some_and(|d| matches!(d.kind, ItemKind::Potion(_)))
+        {
+            return format!("Fine {name}");
+        }
         let base = match self.affixes.iter().max_by_key(|a| affix_weight(a)) {
             Some(a) => format!("{} {name}", a.stat.affix_word()),
             None => name.to_owned(),
@@ -775,6 +787,10 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(
                     out.push((t, if good { Tone::Good } else { Tone::Bad }));
                 }
             }
+        }
+        ItemKind::Potion(PotionEffect::Prof(id)) => {
+            out.extend(super::prof::data::consumable_tooltip(id, item.rarity > Rarity::Common));
+            out.push((def.blurb.to_owned(), Tone::Normal));
         }
         ItemKind::Potion(_) => {
             out.push(("Consumable".to_owned(), Tone::Dim));
