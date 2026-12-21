@@ -1,0 +1,1141 @@
+//! Character menu (inventory + equipment paper-doll, character sheet, wardrobe) and the
+//! character select/create/delete screen. All keyboard/gamepad navigable through Godot's focus
+//! system (`ui_*` actions); Esc / B backs out.
+//!
+//! Screens are rebuilt from scratch after every change (cheap at this size), and focus is
+//! restored to a logical target. Focus is always grabbed *deferred*: `grab_focus` emits
+//! `focus_entered`, whose handler needs `&mut Game`, which is already bound while we build.
+
+use std::collections::HashMap;
+
+use coop_protocol::{EquipSlot, PartRef, Slot};
+use godot::classes::control::{LayoutPreset, SizeFlags};
+use godot::classes::{
+    Button, ColorRect, Control, GridContainer, HBoxContainer, Input, Label, LineEdit,
+    PanelContainer, RichTextLabel, VBoxContainer,
+};
+use godot::prelude::*;
+
+use super::Game;
+use super::selftest::SelfTest;
+use crate::logic::character::{Character, GEAR_LOOK_SLOTS, Look, item_for_look};
+use crate::logic::inventory::BAG_COLUMNS;
+use crate::logic::items::{Item, ItemKind, equip_slot_name, equip_slot_tag, tooltip};
+use crate::logic::paperdoll::{DYES, SKIN_TONES};
+use crate::logic::profiles::ProfileStore;
+use crate::logic::stats::{Attribute, MAX_CRIT, Stat};
+use crate::nodes::appearance_rig::{AppearanceRig, variant_count};
+use crate::nodes::theme::{self, SLOT_SIZE};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Tab {
+    Inventory,
+    Character,
+    Wardrobe,
+}
+
+impl Tab {
+    const ALL: [Tab; 3] = [Tab::Inventory, Tab::Character, Tab::Wardrobe];
+    fn title(self) -> &'static str {
+        match self {
+            Tab::Inventory => "Inventory",
+            Tab::Character => "Character",
+            Tab::Wardrobe => "Wardrobe",
+        }
+    }
+}
+
+/// Logical focus targets, so focus survives rebuilds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Focus {
+    Tab(Tab),
+    Resume,
+    Quit,
+    Bag(usize),
+    Equip(EquipSlot),
+    Action(usize),
+    Sort,
+    Attr(usize),
+    Reset,
+    /// Wardrobe row, column (0 = prev, 1 = next, 2 = dye).
+    Look(usize, u8),
+}
+
+/// What an action list refers to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Sel {
+    Bag(usize),
+    Equip(EquipSlot),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Action {
+    Equip,
+    Use,
+    Drop,
+    Destroy,
+    Unequip,
+    Cancel,
+}
+
+impl Action {
+    fn label(self, confirm: bool) -> &'static str {
+        match self {
+            Action::Equip => "Equip",
+            Action::Use => "Use",
+            Action::Drop => "Drop",
+            Action::Destroy if confirm => "Really destroy?",
+            Action::Destroy => "Destroy",
+            Action::Unequip => "Unequip",
+            Action::Cancel => "Cancel",
+        }
+    }
+}
+
+pub(super) struct Menu {
+    root: Gd<Control>,
+    pub tab: Tab,
+    pub sel: Option<Sel>,
+    confirm_destroy: bool,
+    focus: Focus,
+    widgets: HashMap<Focus, Gd<Control>>,
+    details: Option<Gd<RichTextLabel>>,
+    message: String,
+}
+
+/// RPG-layer state that lives on `Game` (outside a session).
+#[derive(Default)]
+pub(super) struct RpgState {
+    pub store: Option<ProfileStore>,
+    pub profile_id: Option<String>,
+    pub menu: Option<Menu>,
+    pub quit_requested: bool,
+    pub selftest: Option<SelfTest>,
+    pub pending_delete: Option<String>,
+    pub new_name: Option<Gd<LineEdit>>,
+    /// Self-test only: enemies don't hurt the player.
+    pub peaceful: bool,
+}
+
+/// Wardrobe rows: `None` = skin tone.
+const LOOK_ROWS: [Option<Slot>; 9] = [
+    None,
+    Some(Slot::Hair),
+    Some(Slot::Face),
+    Some(Slot::Body),
+    Some(Slot::Headgear),
+    Some(Slot::Top),
+    Some(Slot::Bottom),
+    Some(Slot::Cape),
+    Some(Slot::Weapon),
+];
+
+fn slot_title(slot: Slot) -> &'static str {
+    match slot {
+        Slot::Cape => "Cape",
+        Slot::Body => "Body",
+        Slot::Bottom => "Bottom",
+        Slot::Top => "Top",
+        Slot::Face => "Face",
+        Slot::Hair => "Hair",
+        Slot::Headgear => "Headgear",
+        Slot::Weapon => "Weapon",
+    }
+}
+
+fn label(text: &str, variation: &str) -> Gd<Label> {
+    let mut l = Label::new_alloc();
+    l.set_text(text);
+    if !variation.is_empty() {
+        l.set_theme_type_variation(variation);
+    }
+    l
+}
+
+fn button(text: &str) -> Gd<Button> {
+    let mut b = Button::new_alloc();
+    b.set_text(text);
+    b
+}
+
+fn vbox(sep: i32) -> Gd<VBoxContainer> {
+    let mut v = VBoxContainer::new_alloc();
+    v.add_theme_constant_override("separation", sep);
+    v
+}
+
+fn hbox(sep: i32) -> Gd<HBoxContainer> {
+    let mut h = HBoxContainer::new_alloc();
+    h.add_theme_constant_override("separation", sep);
+    h
+}
+
+fn spacer() -> Gd<Control> {
+    let mut c = Control::new_alloc();
+    c.set_h_size_flags(SizeFlags::EXPAND_FILL);
+    c
+}
+
+fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
+    let mut b = Button::new_alloc();
+    b.set_theme_type_variation("SlotButton");
+    b.set_custom_minimum_size(Vector2::new(SLOT_SIZE, SLOT_SIZE));
+    b.set_clip_text(true);
+    let sb = theme::slot_style(item.map(|i| i.rarity));
+    b.add_theme_stylebox_override("normal", &sb);
+    b.add_theme_stylebox_override("hover", &sb);
+    match item {
+        Some(it) => {
+            if let Some(icon) = theme::item_icon(it.def) {
+                b.set_button_icon(&icon);
+                b.set_icon_alignment(godot::global::HorizontalAlignment::CENTER);
+            } else {
+                b.set_text(it.short_tag());
+            }
+            b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
+            if it.count > 1 {
+                let mut n = label(&it.count.to_string(), "DimLabel");
+                n.add_theme_color_override("font_color", theme::COL_TEXT);
+                n.add_theme_color_override("font_outline_color", Color::BLACK);
+                n.add_theme_constant_override("outline_size", 2);
+                n.set_position(Vector2::new(SLOT_SIZE - 10.0, SLOT_SIZE - 12.0));
+                b.add_child(&n);
+            }
+        }
+        None => {
+            b.set_text(empty);
+            b.add_theme_color_override("font_color", theme::COL_DIM);
+        }
+    }
+    b
+}
+
+fn preview(c: &Character, size: Vector2, scale: f32) -> Gd<Control> {
+    let mut holder = Control::new_alloc();
+    holder.set_custom_minimum_size(size);
+    let mut rig = AppearanceRig::new_alloc();
+    rig.set_position(Vector2::new(size.x / 2.0, size.y - 4.0));
+    rig.set_scale(Vector2::new(scale, scale));
+    rig.bind_mut().set_appearance(&c.effective_appearance());
+    holder.add_child(&rig);
+    holder
+}
+
+fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
+    rt.clear();
+    for (i, (text, col)) in lines.iter().enumerate() {
+        if i > 0 {
+            rt.newline();
+        }
+        rt.push_color(*col);
+        rt.add_text(text);
+        rt.pop();
+    }
+}
+
+impl Game {
+    // -- open / close / hotkeys -----------------------------------------------------------------
+
+    pub(super) fn menu_is_open(&self) -> bool {
+        self.rpg.menu.is_some()
+    }
+
+    /// Solo play pauses the simulation while a menu is open; co-op never does.
+    pub(super) fn sim_paused(&self) -> bool {
+        self.menu_is_open() && self.session.as_ref().is_some_and(|s| s.net.is_none())
+    }
+
+    pub(super) fn open_menu(&mut self, tab: Tab) {
+        if self.session.is_none() {
+            return;
+        }
+        self.close_menu();
+        self.rpg.menu = Some(Menu {
+            root: Control::new_alloc(),
+            tab,
+            sel: None,
+            confirm_destroy: false,
+            focus: Focus::Tab(tab),
+            widgets: HashMap::new(),
+            details: None,
+            message: String::new(),
+        });
+        self.menu_rebuild();
+        crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        godot_print!("[ui] menu opened: {}", tab.title());
+    }
+
+    pub(super) fn close_menu(&mut self) {
+        if let Some(mut m) = self.rpg.menu.take() {
+            m.root.queue_free();
+            crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
+            godot_print!("[ui] menu closed");
+        }
+    }
+
+    /// Menu hotkeys, run every physics frame before the session tick (also while paused).
+    pub(super) fn menu_hotkeys(&mut self) {
+        if self.session.is_none() || self.opts.bot {
+            return;
+        }
+        let i = Input::singleton();
+        if let Some(m) = &self.rpg.menu {
+            if i.is_action_just_pressed("ui_cancel") || i.is_action_just_pressed("menu") {
+                if m.sel.is_some() {
+                    self.menu_cancel_selection();
+                } else {
+                    self.close_menu();
+                }
+            } else if i.is_action_just_pressed("inventory") {
+                self.close_menu();
+            }
+        } else if i.is_action_just_pressed("inventory") {
+            self.open_menu(Tab::Inventory);
+        } else if i.is_action_just_pressed("menu") {
+            self.open_menu(Tab::Character);
+        }
+    }
+
+    fn menu_cancel_selection(&mut self) {
+        if let Some(m) = &mut self.rpg.menu {
+            m.focus = match m.sel.take() {
+                Some(Sel::Bag(i)) => Focus::Bag(i),
+                Some(Sel::Equip(s)) => Focus::Equip(s),
+                None => m.focus,
+            };
+            m.confirm_destroy = false;
+        }
+        self.menu_rebuild();
+    }
+
+    pub(super) fn menu_message(&mut self, msg: impl Into<String>) {
+        let msg = msg.into();
+        godot_print!("[ui] {msg}");
+        if let Some(m) = &mut self.rpg.menu {
+            m.message = msg;
+        }
+    }
+
+    /// Saves, pushes the new stats/look to the avatar (and other players), rebuilds the menu.
+    pub(super) fn after_change(&mut self) {
+        // Any finished action closes the action list.
+        if let Some(m) = &mut self.rpg.menu {
+            if let Some(sel) = m.sel.take()
+                && matches!(m.focus, Focus::Action(_))
+            {
+                m.focus = match sel {
+                    Sel::Bag(i) => Focus::Bag(i),
+                    Sel::Equip(s) => Focus::Equip(s),
+                };
+            }
+            m.confirm_destroy = false;
+        }
+        self.save_character();
+        if let Some(mut s) = self.session.take() {
+            self.apply_character(&mut s);
+            self.session = Some(s);
+        }
+        if self.rpg.menu.is_some() {
+            self.menu_rebuild();
+        }
+    }
+
+    // -- actions (also used by the self-test) ---------------------------------------------------
+
+    pub(super) fn menu_set_tab(&mut self, tab: Tab) {
+        if let Some(m) = &mut self.rpg.menu {
+            m.tab = tab;
+            m.sel = None;
+            m.confirm_destroy = false;
+            m.focus = Focus::Tab(tab);
+        }
+        self.menu_rebuild();
+    }
+
+    pub(super) fn menu_select(&mut self, sel: Sel) {
+        let has = match sel {
+            Sel::Bag(i) => self.character.bag.get(i).is_some(),
+            Sel::Equip(s) => self.character.equipment.contains_key(&s),
+        };
+        if !has {
+            return;
+        }
+        if let Some(m) = &mut self.rpg.menu {
+            m.sel = Some(sel);
+            m.confirm_destroy = false;
+            m.focus = Focus::Action(0);
+        }
+        self.menu_rebuild();
+    }
+
+    fn actions_for(&self, sel: Sel) -> Vec<Action> {
+        match sel {
+            Sel::Equip(_) => vec![Action::Unequip, Action::Cancel],
+            Sel::Bag(i) => {
+                let kind = self
+                    .character
+                    .bag
+                    .get(i)
+                    .and_then(Item::def)
+                    .map(|d| d.kind);
+                let mut v = match kind {
+                    Some(ItemKind::Equip { .. }) => vec![Action::Equip],
+                    Some(ItemKind::Potion(_)) => vec![Action::Use],
+                    _ => vec![],
+                };
+                v.extend([Action::Drop, Action::Destroy, Action::Cancel]);
+                v
+            }
+        }
+    }
+
+    fn menu_action(&mut self, action: Action) {
+        let Some(sel) = self.rpg.menu.as_ref().and_then(|m| m.sel) else {
+            return;
+        };
+        let back = match sel {
+            Sel::Bag(i) => Focus::Bag(i),
+            Sel::Equip(s) => Focus::Equip(s),
+        };
+        match (action, sel) {
+            (Action::Equip, Sel::Bag(i)) => {
+                self.act_equip(i);
+            }
+            (Action::Use, Sel::Bag(i)) => {
+                self.act_use(i);
+            }
+            (Action::Drop, Sel::Bag(i)) => {
+                self.act_drop(i);
+            }
+            (Action::Destroy, Sel::Bag(i)) => {
+                let confirmed = self.rpg.menu.as_ref().is_some_and(|m| m.confirm_destroy);
+                if !confirmed {
+                    let n = self.actions_for(sel).len().saturating_sub(2);
+                    if let Some(m) = &mut self.rpg.menu {
+                        m.confirm_destroy = true;
+                        m.focus = Focus::Action(n);
+                    }
+                    self.menu_rebuild();
+                    return;
+                }
+                self.act_destroy(i);
+            }
+            (Action::Unequip, Sel::Equip(s)) => {
+                self.act_unequip(s);
+            }
+            _ => {}
+        }
+        if let Some(m) = &mut self.rpg.menu {
+            m.sel = None;
+            m.confirm_destroy = false;
+            m.focus = back;
+        }
+        self.menu_rebuild();
+    }
+
+    pub(super) fn act_equip(&mut self, i: usize) -> bool {
+        match self.character.equip(i) {
+            Ok(slot) => {
+                crate::nodes::audio::play(crate::logic::audio::ev::EQUIP);
+                let name = self
+                    .character
+                    .equipment
+                    .get(&slot)
+                    .map(Item::display_name)
+                    .unwrap_or_default();
+                self.menu_message(format!("Equipped {name}"));
+                self.after_change();
+                true
+            }
+            Err(e) => {
+                self.menu_message(format!("Can't equip: {e}"));
+                false
+            }
+        }
+    }
+
+    pub(super) fn act_unequip(&mut self, slot: EquipSlot) -> bool {
+        match self.character.unequip(slot) {
+            Ok(()) => {
+                self.menu_message(format!("Unequipped {}", equip_slot_name(slot)));
+                self.after_change();
+                true
+            }
+            Err(e) => {
+                self.menu_message(format!("Can't unequip: {e}"));
+                false
+            }
+        }
+    }
+
+    pub(super) fn act_use(&mut self, i: usize) -> bool {
+        let Some(mut s) = self.session.take() else {
+            return false;
+        };
+        let ok = self.use_bag_item(&mut s, i);
+        self.session = Some(s);
+        self.menu_message(if ok { "Used it" } else { "Can't use that now" });
+        self.after_change();
+        ok
+    }
+
+    pub(super) fn act_drop(&mut self, i: usize) -> bool {
+        let Some(item) = self.character.bag.take(i) else {
+            return false;
+        };
+        let name = item.label();
+        if let Some(mut s) = self.session.take() {
+            self.drop_in_world(&mut s, item);
+            self.session = Some(s);
+        }
+        self.menu_message(format!("Dropped {name}"));
+        self.after_change();
+        true
+    }
+
+    pub(super) fn act_destroy(&mut self, i: usize) -> bool {
+        let Some(item) = self.character.bag.take(i) else {
+            return false;
+        };
+        self.menu_message(format!("Destroyed {}", item.label()));
+        self.after_change();
+        true
+    }
+
+    pub(super) fn act_sort(&mut self) {
+        self.character.bag.sort();
+        self.menu_message("Bag sorted");
+        if let Some(m) = &mut self.rpg.menu {
+            m.focus = Focus::Sort;
+        }
+        self.after_change();
+    }
+
+    pub(super) fn act_spend(&mut self, a: Attribute) -> bool {
+        let ok = self.character.spend_point(a);
+        if ok {
+            self.menu_message(format!("+1 {}", a.name()));
+        }
+        self.after_change();
+        ok
+    }
+
+    pub(super) fn act_reset_points(&mut self) {
+        self.character.reset_points();
+        self.menu_message("Attribute points refunded");
+        self.after_change();
+    }
+
+    /// Wardrobe: step the value of row `row` by `delta`.
+    pub(super) fn act_cycle_look(&mut self, row: usize, delta: i32) {
+        let c = &mut self.character;
+        match LOOK_ROWS.get(row).copied().flatten() {
+            None => {
+                let n = SKIN_TONES.len() as i32;
+                let i = SKIN_TONES
+                    .iter()
+                    .position(|t| *t == c.appearance.skin)
+                    .map_or(0, |i| i as i32);
+                c.appearance.skin = SKIN_TONES[(i + delta).rem_euclid(n) as usize];
+            }
+            Some(slot) if GEAR_LOOK_SLOTS.contains(&slot) => {
+                let mut opts: Vec<Option<Look>> = vec![None, Some(Look::Hidden)];
+                opts.extend(
+                    c.look_options(slot, variant_count(slot))
+                        .into_iter()
+                        .map(|v| Some(Look::Part(v))),
+                );
+                let cur = c.wardrobe.get(&slot).copied();
+                let i = opts.iter().position(|o| *o == cur).unwrap_or(0) as i32;
+                let next = opts[(i + delta).rem_euclid(opts.len() as i32) as usize];
+                c.set_look(slot, next);
+            }
+            Some(slot) => {
+                let min = if slot.optional() { 0 } else { 1 };
+                let max =
+                    i32::from(variant_count(slot).max(crate::logic::items::part_variants(slot)));
+                let cur = c.appearance.get(slot).map_or(0, |p| i32::from(p.id));
+                let span = max - min + 1;
+                let next = (cur - min + delta).rem_euclid(span) + min;
+                let tint = c.tint(slot);
+                c.appearance
+                    .set(slot, (next > 0).then(|| PartRef::new(next as u16, tint)));
+            }
+        }
+        if let Some(m) = &mut self.rpg.menu {
+            m.focus = Focus::Look(row, if delta < 0 { 0 } else { 1 });
+        }
+        self.after_change();
+    }
+
+    pub(super) fn act_dye(&mut self, row: usize) {
+        let Some(slot) = LOOK_ROWS.get(row).copied().flatten() else {
+            return;
+        };
+        let cur = self.character.tint(slot);
+        let i = DYES.iter().position(|d| *d == cur).map_or(0, |i| i + 1);
+        self.character.set_tint(slot, DYES[i % DYES.len()]);
+        if let Some(m) = &mut self.rpg.menu {
+            m.focus = Focus::Look(row, 2);
+        }
+        self.after_change();
+    }
+
+    pub(super) fn menu_hover(&mut self, f: Focus) {
+        let Some(m) = &mut self.rpg.menu else {
+            return;
+        };
+        if m.sel.is_some() {
+            return;
+        }
+        m.focus = f;
+        let lines = self.details_lines(f);
+        if let Some(rt) = self.rpg.menu.as_mut().and_then(|m| m.details.as_mut()) {
+            write_lines(rt, &lines);
+        }
+    }
+
+    fn details_lines(&self, f: Focus) -> Vec<(String, Color)> {
+        let c = &self.character;
+        let item_lines = |item: &Item, cmp: Option<&Item>| -> Vec<(String, Color)> {
+            tooltip(item, cmp, c.level)
+                .into_iter()
+                .map(|(t, tone)| (t, theme::tone_color(tone)))
+                .collect()
+        };
+        match f {
+            Focus::Bag(i) => match c.bag.get(i) {
+                Some(it) => {
+                    let worn = it
+                        .def()
+                        .and_then(|d| d.equip_slot())
+                        .and_then(|s| c.equipment.get(&s));
+                    item_lines(it, worn)
+                }
+                None => vec![("Empty slot".to_owned(), theme::COL_DIM)],
+            },
+            Focus::Equip(s) => match c.equipment.get(&s) {
+                Some(it) => item_lines(it, None),
+                None => vec![(
+                    format!("{}: nothing equipped", equip_slot_name(s)),
+                    theme::COL_DIM,
+                )],
+            },
+            Focus::Sort => vec![("Merge stacks and order the bag".to_owned(), theme::COL_DIM)],
+            _ => vec![(
+                "Select an item: Enter / (A)\nBack: Esc / (B)".to_owned(),
+                theme::COL_DIM,
+            )],
+        }
+    }
+
+    // -- building -------------------------------------------------------------------------------
+
+    pub(super) fn menu_rebuild(&mut self) {
+        let Some(mut m) = self.rpg.menu.take() else {
+            return;
+        };
+        m.root.queue_free();
+        m.widgets.clear();
+        m.details = None;
+        let gd = self.to_gd();
+
+        let mut root = Control::new_alloc();
+        root.set_name("CharacterMenu");
+        root.set_anchors_preset(LayoutPreset::FULL_RECT);
+        theme::apply(&mut root);
+        let mut dim = ColorRect::new_alloc();
+        dim.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.45));
+        dim.set_anchors_preset(LayoutPreset::FULL_RECT);
+        root.add_child(&dim);
+
+        let mut panel = PanelContainer::new_alloc();
+        panel.set_position(Vector2::new(16.0, 14.0));
+        panel.set_size(Vector2::new(608.0, 332.0));
+        panel.set_custom_minimum_size(Vector2::new(608.0, 332.0));
+        let mut col = vbox(4);
+
+        // Header: name + tabs + resume/quit.
+        let mut header = hbox(3);
+        let c = &self.character;
+        header.add_child(&label(
+            &format!("{}  Lv {}", c.name, c.level),
+            "HeaderLabel",
+        ));
+        header.add_child(&spacer());
+        for tab in Tab::ALL {
+            let mut b = button(tab.title());
+            b.set_theme_type_variation("TabButton");
+            if tab == m.tab {
+                b.add_theme_color_override("font_color", theme::COL_ACCENT);
+            }
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.menu_set_tab(tab));
+            header.add_child(&b);
+            m.widgets.insert(Focus::Tab(tab), b.upcast());
+        }
+        header.add_child(&spacer());
+        let paused = self.session.as_ref().is_some_and(|s| s.net.is_none());
+        let resume = button(if paused { "Resume" } else { "Close" });
+        resume
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| g.close_menu());
+        header.add_child(&resume);
+        m.widgets.insert(Focus::Resume, resume.upcast());
+        let quit = button("Quit to title");
+        quit.signals().pressed().connect_other(&gd, |g: &mut Self| {
+            g.rpg.quit_requested = true;
+        });
+        header.add_child(&quit);
+        m.widgets.insert(Focus::Quit, quit.upcast());
+        col.add_child(&header);
+
+        let mut body = hbox(6);
+        body.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        match m.tab {
+            Tab::Inventory => self.build_inventory(&mut m, &mut body),
+            Tab::Character => self.build_sheet(&mut m, &mut body),
+            Tab::Wardrobe => self.build_wardrobe(&mut m, &mut body),
+        }
+        col.add_child(&body);
+
+        let hint = if paused {
+            "Game paused.  Enter/(A) select  Esc/(B) back  Tab/I close"
+        } else {
+            "Co-op: the world keeps running!  Enter/(A) select  Esc/(B) back"
+        };
+        let msg = if m.message.is_empty() {
+            hint.to_owned()
+        } else {
+            format!("{}   |   {hint}", m.message)
+        };
+        col.add_child(&label(&msg, "DimLabel"));
+
+        panel.add_child(&col);
+        root.add_child(&panel);
+        if let Some(layer) = &mut self.ui_layer {
+            layer.add_child(&root);
+        }
+        m.root = root;
+
+        // Restore focus (deferred, see module docs) and fill the details box.
+        let target = if m.widgets.contains_key(&m.focus) {
+            m.focus
+        } else {
+            Focus::Tab(m.tab)
+        };
+        m.focus = target;
+        if let Some(w) = m.widgets.get_mut(&target) {
+            w.call_deferred("grab_focus", &[]);
+        }
+        let sel_focus = m.sel.map(|s| match s {
+            Sel::Bag(i) => Focus::Bag(i),
+            Sel::Equip(e) => Focus::Equip(e),
+        });
+        let lines = self.details_lines(sel_focus.unwrap_or(target));
+        if let Some(rt) = &mut m.details {
+            write_lines(rt, &lines);
+        }
+        self.rpg.menu = Some(m);
+    }
+
+    fn connect_focus(&self, b: &Gd<Button>, f: Focus) {
+        let gd = self.to_gd();
+        b.signals()
+            .focus_entered()
+            .connect_other(&gd, move |g: &mut Self| g.menu_hover(f));
+        b.signals()
+            .mouse_entered()
+            .connect_other(&gd, move |g: &mut Self| g.menu_hover(f));
+    }
+
+    fn build_inventory(&self, m: &mut Menu, body: &mut Gd<HBoxContainer>) {
+        let gd = self.to_gd();
+        let c = &self.character;
+
+        // Equipment paper-doll.
+        let mut eq = vbox(3);
+        eq.set_custom_minimum_size(Vector2::new(116.0, 0.0));
+        eq.add_child(&label("Equipped", "HeaderLabel"));
+        eq.add_child(&preview(c, Vector2::new(116.0, 92.0), 1.6));
+        let mut grid = GridContainer::new_alloc();
+        grid.set_columns(3);
+        grid.add_theme_constant_override("h_separation", 4);
+        grid.add_theme_constant_override("v_separation", 4);
+        for slot in EquipSlot::ALL {
+            let mut cell = vbox(0);
+            let b = slot_button(c.equipment.get(&slot), equip_slot_tag(slot));
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.menu_select(Sel::Equip(slot)));
+            self.connect_focus(&b, Focus::Equip(slot));
+            cell.add_child(&b);
+            let mut l = label(equip_slot_name(slot), "DimLabel");
+            l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            cell.add_child(&l);
+            grid.add_child(&cell);
+            m.widgets.insert(Focus::Equip(slot), b.upcast());
+        }
+        let mut center = godot::classes::CenterContainer::new_alloc();
+        center.add_child(&grid);
+        eq.add_child(&center);
+        body.add_child(&eq);
+
+        // Bag.
+        let mut bag = vbox(3);
+        bag.add_child(&label(
+            &format!("Bag  {}/{}", c.bag.used(), c.bag.len()),
+            "HeaderLabel",
+        ));
+        let mut grid = GridContainer::new_alloc();
+        grid.set_columns(BAG_COLUMNS as i32);
+        grid.add_theme_constant_override("h_separation", 2);
+        grid.add_theme_constant_override("v_separation", 2);
+        for i in 0..c.bag.len() {
+            let b = slot_button(c.bag.get(i), "");
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.menu_select(Sel::Bag(i)));
+            self.connect_focus(&b, Focus::Bag(i));
+            grid.add_child(&b);
+            m.widgets.insert(Focus::Bag(i), b.upcast());
+        }
+        bag.add_child(&grid);
+        let mut row = hbox(6);
+        let sort = button("Sort");
+        sort.signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| g.act_sort());
+        row.add_child(&sort);
+        m.widgets.insert(Focus::Sort, sort.upcast());
+        let mut coins = label(&format!("{} coins", c.coins), "");
+        coins.add_theme_color_override("font_color", theme::COL_COIN);
+        row.add_child(&coins);
+        bag.add_child(&row);
+        body.add_child(&bag);
+
+        // Details + actions.
+        let mut side = PanelContainer::new_alloc();
+        side.set_theme_type_variation("InsetPanel");
+        side.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        let mut dcol = vbox(4);
+        let mut rt = RichTextLabel::new_alloc();
+        rt.set_fit_content(true);
+        rt.set_custom_minimum_size(Vector2::new(170.0, 0.0));
+        rt.set_scroll_active(false);
+        rt.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        dcol.add_child(&rt);
+        if let Some(sel) = m.sel {
+            let mut actions = vbox(2);
+            for (n, a) in self.actions_for(sel).into_iter().enumerate() {
+                let mut b = button(a.label(m.confirm_destroy && a == Action::Destroy));
+                if a == Action::Destroy && m.confirm_destroy {
+                    b.add_theme_color_override("font_color", theme::COL_BAD);
+                }
+                b.signals()
+                    .pressed()
+                    .connect_other(&gd, move |g: &mut Self| {
+                        if a == Action::Cancel {
+                            g.menu_cancel_selection();
+                        } else {
+                            g.menu_action(a);
+                        }
+                    });
+                actions.add_child(&b);
+                m.widgets.insert(Focus::Action(n), b.upcast());
+            }
+            dcol.add_child(&actions);
+        }
+        side.add_child(&dcol);
+        body.add_child(&side);
+        m.details = Some(rt);
+    }
+
+    fn build_sheet(&self, m: &mut Menu, body: &mut Gd<HBoxContainer>) {
+        let gd = self.to_gd();
+        let c = &self.character;
+
+        let mut left = vbox(4);
+        left.set_custom_minimum_size(Vector2::new(220.0, 0.0));
+        left.add_child(&label("Attributes", "HeaderLabel"));
+        let mut pts = label(&format!("Unspent points: {}", c.points), "");
+        if c.points > 0 {
+            pts.add_theme_color_override("font_color", theme::COL_ACCENT);
+        }
+        left.add_child(&pts);
+        for (n, a) in Attribute::ALL.into_iter().enumerate() {
+            let mut row = hbox(4);
+            let mut name = label(a.name(), "");
+            name.set_custom_minimum_size(Vector2::new(52.0, 0.0));
+            row.add_child(&name);
+            let mut v = label(&c.attributes.get(a).to_string(), "");
+            v.set_custom_minimum_size(Vector2::new(20.0, 0.0));
+            row.add_child(&v);
+            let mut plus = button("+");
+            plus.set_disabled(c.points == 0);
+            plus.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| {
+                    if let Some(m) = &mut g.rpg.menu {
+                        m.focus = Focus::Attr(n);
+                    }
+                    g.act_spend(a);
+                });
+            row.add_child(&plus);
+            row.add_child(&label(a.blurb(), "DimLabel"));
+            left.add_child(&row);
+            m.widgets.insert(Focus::Attr(n), plus.upcast());
+        }
+        let reset = button("Refund points");
+        reset
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| {
+                if let Some(m) = &mut g.rpg.menu {
+                    m.focus = Focus::Reset;
+                }
+                g.act_reset_points();
+            });
+        left.add_child(&reset);
+        m.widgets.insert(Focus::Reset, reset.upcast());
+        left.add_child(&label(
+            &format!(
+                "Level {}   XP {}/{}\n{} coins   {} tonics",
+                c.level,
+                c.xp,
+                Character::xp_to_next(c.level),
+                c.coins,
+                c.healing_potions()
+            ),
+            "",
+        ));
+        left.add_child(&label(
+            "3 points per level. Refunds are free.\nDeath drops 10% of carried coins.",
+            "DimLabel",
+        ));
+        body.add_child(&left);
+
+        let st = c.stats();
+        let p = c.combat();
+        let weapon = c
+            .equipment
+            .get(&EquipSlot::Weapon)
+            .and_then(Item::def)
+            .and_then(|d| d.weapon_class())
+            .map_or("Unarmed", |w| w.name());
+        let mut mid = vbox(2);
+        mid.set_custom_minimum_size(Vector2::new(200.0, 0.0));
+        mid.add_child(&label("Stats", "HeaderLabel"));
+        let lines = [
+            format!("{}  {}", Stat::MaxHp.name(), p.max_hp),
+            format!(
+                "{}  {}  ({} per hit)",
+                Stat::Attack.name(),
+                p.attack,
+                p.hit_damage(false)
+            ),
+            format!(
+                "{}  {}  (takes {}% dmg)",
+                Stat::Defence.name(),
+                p.defence,
+                p.damage_taken(100)
+            ),
+            format!("{}  {:+}%", Stat::MoveSpeed.name(), st.get(Stat::MoveSpeed)),
+            format!("{}  {}%  (max {MAX_CRIT}%)", Stat::Crit.name(), p.crit_pct),
+            format!("{}  {:.2}s", Stat::DashCooldown.name(), p.dash_cooldown),
+        ];
+        for l in lines {
+            mid.add_child(&label(&l, ""));
+        }
+        mid.add_child(&label("Weapon", "HeaderLabel"));
+        mid.add_child(&label(
+            &format!(
+                "{weapon}\nDamage {}%  Reach {:.0}%\nSwing {:.2}s  Knockback {:.0}%",
+                p.weapon.damage_pct,
+                p.weapon.reach * 100.0,
+                p.weapon.cooldown,
+                p.weapon.knockback * 100.0
+            ),
+            "",
+        ));
+        body.add_child(&mid);
+        body.add_child(&preview(c, Vector2::new(140.0, 200.0), 3.0));
+    }
+
+    fn build_wardrobe(&self, m: &mut Menu, body: &mut Gd<HBoxContainer>) {
+        let gd = self.to_gd();
+        let c = &self.character;
+        body.add_child(&preview(c, Vector2::new(150.0, 240.0), 4.0));
+
+        let mut rows = vbox(2);
+        rows.add_child(&label(
+            "Wardrobe - looks never cost stats. Gear slots show any part you own.",
+            "DimLabel",
+        ));
+        let shown = c.effective_appearance();
+        for (n, row_slot) in LOOK_ROWS.into_iter().enumerate() {
+            let mut row = hbox(3);
+            let mut name = label(row_slot.map_or("Skin", slot_title), "");
+            name.set_custom_minimum_size(Vector2::new(58.0, 0.0));
+            row.add_child(&name);
+            let prev = button("<");
+            prev.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.act_cycle_look(n, -1));
+            row.add_child(&prev);
+            m.widgets.insert(Focus::Look(n, 0), prev.upcast());
+
+            let value = match row_slot {
+                None => {
+                    let i = SKIN_TONES.iter().position(|t| *t == c.appearance.skin);
+                    format!("Tone {}", i.map_or(0, |i| i + 1))
+                }
+                Some(slot) if GEAR_LOOK_SLOTS.contains(&slot) => {
+                    let part = shown.get(slot).map(|p| p.id);
+                    let what = part
+                        .map(|v| {
+                            item_for_look(slot, v).map_or_else(|| format!("#{v}"), str::to_owned)
+                        })
+                        .unwrap_or_else(|| "nothing".to_owned());
+                    match c.wardrobe.get(&slot) {
+                        None => format!("Gear: {what}"),
+                        Some(Look::Hidden) => "Hidden".to_owned(),
+                        Some(Look::Part(_)) => format!("Style: {what}"),
+                    }
+                }
+                Some(slot) => match c.appearance.get(slot) {
+                    Some(p) => format!("Style {}", p.id),
+                    None => "None".to_owned(),
+                },
+            };
+            let mut v = label(&value, "");
+            v.set_custom_minimum_size(Vector2::new(150.0, 0.0));
+            v.set_clip_text(true);
+            row.add_child(&v);
+            let next = button(">");
+            next.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.act_cycle_look(n, 1));
+            row.add_child(&next);
+            m.widgets.insert(Focus::Look(n, 1), next.upcast());
+            if let Some(slot) = row_slot.filter(|s| !s.uses_skin_tone()) {
+                let dye = button("Dye");
+                dye.signals()
+                    .pressed()
+                    .connect_other(&gd, move |g: &mut Self| g.act_dye(n));
+                row.add_child(&dye);
+                let mut swatch = ColorRect::new_alloc();
+                swatch.set_color(crate::nodes::color(c.tint(slot)));
+                swatch.set_custom_minimum_size(Vector2::new(10.0, 10.0));
+                swatch.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+                row.add_child(&swatch);
+                m.widgets.insert(Focus::Look(n, 2), dye.upcast());
+            }
+            rows.add_child(&row);
+        }
+        body.add_child(&rows);
+    }
+
+    // -- character select -------------------------------------------------------------------------
+
+    pub(super) fn show_profiles(&mut self) {
+        let gd = self.to_gd();
+        let (root, mut col) = crate::nodes::ui::centered_panel();
+        col.add_child(&label("Characters", "TitleLabel"));
+        let profiles = self
+            .rpg
+            .store
+            .as_ref()
+            .map(ProfileStore::list)
+            .unwrap_or_default();
+        let current = self.rpg.profile_id.clone();
+        let mut first: Option<Gd<Button>> = None;
+        for p in profiles {
+            let mut row = hbox(4);
+            let mark = if current.as_deref() == Some(p.id.as_str()) {
+                "> "
+            } else {
+                "  "
+            };
+            let text = if p.broken {
+                format!("{mark}{} (unreadable save)", p.name)
+            } else {
+                format!("{mark}{}  Lv {}", p.name, p.level)
+            };
+            let mut pick = button(&text);
+            pick.set_custom_minimum_size(Vector2::new(180.0, 0.0));
+            pick.set_disabled(p.broken);
+            let id = p.id.clone();
+            pick.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| {
+                    g.select_profile(&id);
+                    g.show_menu();
+                });
+            row.add_child(&pick);
+            let confirming = self.rpg.pending_delete.as_deref() == Some(p.id.as_str());
+            let mut del = button(if confirming {
+                "Confirm delete"
+            } else {
+                "Delete"
+            });
+            if confirming {
+                del.add_theme_color_override("font_color", theme::COL_BAD);
+            }
+            let id = p.id.clone();
+            del.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| g.delete_profile_pressed(&id));
+            row.add_child(&del);
+            col.add_child(&row);
+            if first.is_none() && !p.broken {
+                first = Some(pick);
+            }
+        }
+        let mut new_row = hbox(4);
+        let name = crate::nodes::ui::line_edit("", "new character name");
+        new_row.add_child(&name);
+        let create = button("Create");
+        create
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| {
+                let name = g
+                    .rpg
+                    .new_name
+                    .as_ref()
+                    .map(|e| e.get_text().to_string())
+                    .unwrap_or_default();
+                g.create_profile(&name);
+                g.show_menu();
+            });
+        new_row.add_child(&create);
+        col.add_child(&new_row);
+        let back = button("Back");
+        back.signals().pressed().connect_other(&gd, |g: &mut Self| {
+            g.rpg.pending_delete = None;
+            g.show_menu();
+        });
+        col.add_child(&back);
+        col.add_child(&label(
+            "Each character keeps its own level, gear, coins and look.",
+            "DimLabel",
+        ));
+        self.set_ui(root);
+        self.rpg.new_name = Some(name);
+        let mut focus: Gd<Control> = first.map_or_else(|| create.upcast(), Gd::upcast);
+        focus.call_deferred("grab_focus", &[]);
+    }
+
+    fn delete_profile_pressed(&mut self, id: &str) {
+        if self.rpg.pending_delete.as_deref() == Some(id) {
+            self.rpg.pending_delete = None;
+            self.delete_profile(id);
+        } else {
+            self.rpg.pending_delete = Some(id.to_owned());
+        }
+        self.show_profiles();
+    }
+}

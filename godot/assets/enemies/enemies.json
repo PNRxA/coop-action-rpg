@@ -1,0 +1,450 @@
+{
+  "shellgrub": {
+    "name": "Shellgrub",
+    "kind": "ground crawler",
+    "sheet": "res://assets/enemies/shellgrub.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 1,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "hurt": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "death": {
+        "row": 3,
+        "frames": 4,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      6,
+      13,
+      21,
+      18
+    ],
+    "hp_tier": "low",
+    "contact_damage": true,
+    "behaviour": "patrols ground, turns at ledges/walls"
+  },
+  "gloam_moth": {
+    "name": "Gloam Moth",
+    "kind": "flyer (anchor = body centre)",
+    "sheet": "res://assets/enemies/gloam_moth.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 4,
+    "anchor": [
+      18,
+      17
+    ],
+    "facing": "right",
+    "animations": {
+      "hover": {
+        "row": 0,
+        "frames": 4,
+        "fps": 10,
+        "loop": true
+      },
+      "dive": {
+        "row": 1,
+        "frames": 4,
+        "fps": 12,
+        "loop": false
+      },
+      "hurt": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "death": {
+        "row": 3,
+        "frames": 4,
+        "fps": 10,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      10,
+      8,
+      16,
+      16
+    ],
+    "hp_tier": "low",
+    "contact_damage": true,
+    "behaviour": "hovers, then dives at player (dive row)"
+  },
+  "bloomspitter": {
+    "name": "Bloomspitter",
+    "kind": "ranged turret (rooted)",
+    "sheet": "res://assets/enemies/bloomspitter.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "attack": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": false
+      },
+      "hurt": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "death": {
+        "row": 3,
+        "frames": 4,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      9,
+      8,
+      15,
+      23
+    ],
+    "hp_tier": "mid",
+    "contact_damage": false,
+    "behaviour": "stationary; attack row fires bloomspitter_glob on frame 2",
+    "projectile": "bloomspitter_glob",
+    "projectile_spawn": [
+      26,
+      14
+    ],
+    "projectile_frame": 2,
+    "fx": {
+      "bloomspitter_glob": {
+        "sheet": "res://assets/enemies/bloomspitter_glob.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 12,
+            "loop": true
+          },
+          "burst": {
+            "row": 1,
+            "frames": 4,
+            "fps": 14,
+            "loop": false
+          }
+        }
+      }
+    }
+  },
+  "stonehorn": {
+    "name": "Stonehorn",
+    "kind": "charging brute",
+    "sheet": "res://assets/enemies/stonehorn.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      24,
+      47
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "walk": {
+        "row": 1,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "windup": {
+        "row": 2,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      },
+      "charge": {
+        "row": 3,
+        "frames": 4,
+        "fps": 14,
+        "loop": true
+      },
+      "stun": {
+        "row": 4,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "hurt": {
+        "row": 5,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "death": {
+        "row": 6,
+        "frames": 5,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      20,
+      34,
+      27
+    ],
+    "hp_tier": "high",
+    "contact_damage": true,
+    "behaviour": "walks; on sight plays windup then charge (loop) until it hits a wall -> stun",
+    "weak_point": "stun state takes extra damage"
+  },
+  "driplurk": {
+    "name": "Driplurk",
+    "kind": "ceiling clinger / dropper",
+    "sheet": "res://assets/enemies/driplurk.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      16
+    ],
+    "facing": "right",
+    "animations": {
+      "cling": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "crawl": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      },
+      "drop": {
+        "row": 2,
+        "frames": 2,
+        "fps": 8,
+        "loop": false
+      },
+      "pounce": {
+        "row": 3,
+        "frames": 3,
+        "fps": 10,
+        "loop": false
+      },
+      "hurt": {
+        "row": 4,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "death": {
+        "row": 5,
+        "frames": 4,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      8,
+      14,
+      18,
+      12
+    ],
+    "hp_tier": "low",
+    "contact_damage": true,
+    "behaviour": "cling/crawl rows are drawn upside-down hanging from a ceiling (surface at y=0); drop when player passes below, then pounce on the ground (ground rows: feet at y=31)",
+    "surface": {
+      "cling": "ceiling",
+      "crawl": "ceiling",
+      "drop": "ceiling->air",
+      "pounce": "ground",
+      "hurt": "ground",
+      "death": "ground"
+    }
+  },
+  "colossus": {
+    "name": "Lantern Colossus",
+    "kind": "boss",
+    "sheet": "res://assets/enemies/colossus.png",
+    "cell": [
+      96,
+      96
+    ],
+    "columns": 6,
+    "anchor": [
+      48,
+      95
+    ],
+    "facing": "right",
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "slam": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": false
+      },
+      "volley": {
+        "row": 2,
+        "frames": 6,
+        "fps": 10,
+        "loop": false
+      },
+      "hurt": {
+        "row": 3,
+        "frames": 2,
+        "fps": 10,
+        "loop": false
+      },
+      "death": {
+        "row": 4,
+        "frames": 6,
+        "fps": 6,
+        "loop": false
+      }
+    },
+    "hitbox": [
+      22,
+      20,
+      52,
+      75
+    ],
+    "hp_tier": "boss",
+    "contact_damage": true,
+    "weak_point": {
+      "rect": [
+        37,
+        37,
+        18,
+        18
+      ],
+      "note": "lantern core; glows brighter (core>=2) when vulnerable"
+    },
+    "behaviour": "alternates slam (impact on frame 3; spawn colossus_slam_fx shockwave at feet, telegraph shown before) and volley (fires colossus_orb from core on frames 2-3)",
+    "projectile": "colossus_orb",
+    "projectile_spawn": [
+      45,
+      47
+    ],
+    "fx": {
+      "colossus_orb": {
+        "sheet": "res://assets/enemies/colossus_orb.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 12,
+            "loop": true
+          },
+          "burst": {
+            "row": 1,
+            "frames": 4,
+            "fps": 14,
+            "loop": false
+          }
+        }
+      },
+      "colossus_slam_fx": {
+        "sheet": "res://assets/enemies/colossus_slam_fx.png",
+        "cell": [
+          96,
+          32
+        ],
+        "anchor": [
+          48,
+          31
+        ],
+        "columns": 4,
+        "animations": {
+          "telegraph": {
+            "row": 0,
+            "frames": 4,
+            "fps": 8,
+            "loop": true,
+            "note": "ground warning under the boss before slam lands"
+          },
+          "shockwave": {
+            "row": 1,
+            "frames": 4,
+            "fps": 12,
+            "loop": false
+          }
+        }
+      }
+    }
+  }
+}

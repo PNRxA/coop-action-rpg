@@ -1,0 +1,242 @@
+"""Mechanical checks on generated assets. Run: python tools/artgen/verify.py
+Exits non-zero if anything fails."""
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+ROOT = os.path.join(HERE, "..", "..", "godot", "assets")
+import rig  # noqa: E402
+import parts as P  # noqa: E402
+from raster import erode  # noqa: E402
+
+errs = []
+info = []
+
+
+def load(p):
+    return np.array(Image.open(os.path.join(ROOT, p)).convert("RGBA"))
+
+
+def jload(p):
+    return json.load(open(os.path.join(ROOT, p)))
+
+
+def check_cells(path, cell, used, allow_alpha=False, edge_ok=(), cols=None, rows=None):
+    a = load(path)
+    cw, ch = cell
+    al = a[..., 3]
+    if a.shape[0] % ch or a.shape[1] % cw:
+        errs.append(f"{path}: size {a.shape[1]}x{a.shape[0]} not a multiple of cell {cw}x{ch}")
+        return a
+    if not allow_alpha and np.any((al > 0) & (al < 255)):
+        errs.append(f"{path}: semi-transparent pixels")
+    nr, nc = al.shape[0] // ch, al.shape[1] // cw
+    if rows is not None and nr != rows:
+        errs.append(f"{path}: {nr} rows, manifest says {rows}")
+    if cols is not None and nc != cols:
+        errs.append(f"{path}: {nc} columns, manifest says {cols}")
+    for r in range(nr):
+        for c in range(nc):
+            cellm = al[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] > 0
+            if (r, c) not in used:
+                if cellm.any():
+                    errs.append(f"{path}: content in unused cell {r},{c}")
+                continue
+            if not cellm.any() and "/face/" not in path:   # faces may be fully hidden (e.g. lying face-down)
+                errs.append(f"{path}: used cell {r},{c} is empty")
+            edges = {"top": cellm[0].any(), "bottom": cellm[-1].any(), "left": cellm[:, 0].any(),
+                     "right": cellm[:, -1].any()}
+            bad = [k for k, v in edges.items() if v and k not in edge_ok]
+            if bad:
+                errs.append(f"{path}: cell {r},{c} touches {bad}")
+    return a
+
+
+def used_from(anims):
+    return {(v["row"], f) for v in anims.values() for f in range(v["frames"])}
+
+
+# --- characters --------------------------------------------------------------
+anim = jload("characters/anim.json")
+assert anim["layer_order"] == P.LAYERS
+cused = used_from(anim["animations"])
+parts = jload("characters/parts.json")
+for layer in P.LAYERS:
+    vs = parts["layers"][layer]["variants"]
+    if len(vs) != len(P.VARIANTS[layer]):
+        errs.append(f"parts.json {layer}: {len(vs)} entries vs {len(P.VARIANTS[layer])} variants")
+    for i, v in enumerate(vs):
+        p = f"characters/{layer}/{layer}_{i + 1:02d}.png"
+        a = load(p)
+        if a.shape[:2] != (528, 288):
+            errs.append(f"{p}: size {a.shape[1]}x{a.shape[0]}")
+        check_cells(p, (48, 48), cused)
+        if layer == "body":
+            ys = np.where(a[0:48, 0:48, 3] > 0)[0]
+            if ys.max() != 46:
+                errs.append(f"body idle lowest row {ys.max()} != 46")
+        if layer in ("headgear", "top", "bottom", "cape", "weapon"):
+            for k in ("rarity", "slot", "icon"):
+                if k not in v:
+                    errs.append(f"parts.json {v['id']}: missing {k}")
+        if layer == "weapon" and ("weapon_class" not in v or "reach_px" not in v):
+            errs.append(f"parts.json {v['id']}: missing weapon_class/reach_px")
+info.append(f"character variants: " + ", ".join(f"{l}={len(P.VARIANTS[l])}" for l in P.LAYERS))
+# registration: body torso never shows through any top
+for ti in range(len(P.VARIANTS["top"])):
+    leaks = 0
+    for row, col, name, fi, sk in rig.all_frames():
+        bcv = P.body_slot_map(sk)
+        top = P.render_part("top", ti, sk, bcv)
+        torso = (bcv.slot == 3)
+        leaks += int((torso & (top.rgba[..., 3] == 0) & erode(erode(torso))).sum())
+    if leaks:
+        errs.append(f"top_{ti + 1:02d}: {leaks} uncovered interior torso px over all frames")
+# icons cover every equippable variant
+ui = jload("ui/ui.json")
+icon_ids = {i["id"] for i in ui["icons"]["items"]}
+for layer in ("headgear", "top", "bottom", "cape", "weapon"):
+    for v in parts["layers"][layer]["variants"]:
+        if v["id"] not in icon_ids:
+            errs.append(f"no icon for {v['id']}")
+ic = load("ui/icons.png")
+cols = ui["icons"]["columns"]
+for it in ui["icons"]["items"]:
+    c, r = it["atlas"]
+    if not ic[r * 16:(r + 1) * 16, c * 16:(c + 1) * 16, 3].any():
+        errs.append(f"icon {it['id']} empty")
+info.append(f"icons: {len(ui['icons']['items'])}")
+
+# --- enemies -----------------------------------------------------------------
+en = jload("enemies/enemies.json")
+for k, v in en.items():
+    for key in ("hitbox", "hp_tier"):
+        if key not in v:
+            errs.append(f"enemies.json {k}: missing {key}")
+    edge_ok = ("bottom",) if v["anchor"][1] == v["cell"][1] - 1 else ()
+    if k == "driplurk":
+        edge_ok = ("top", "bottom")
+    check_cells(f"enemies/{k}.png", v["cell"], used_from(v["animations"]), edge_ok=edge_ok,
+                cols=v["columns"], rows=len(v["animations"]))
+    for fk, fv in v.get("fx", {}).items():
+        check_cells(f"enemies/{fk}.png", fv["cell"], used_from(fv["animations"]), allow_alpha=True,
+                    edge_ok=("bottom",) if fv["anchor"][1] == fv["cell"][1] - 1 else ())
+info.append(f"enemies: {len(en)}")
+
+# --- vfx ---------------------------------------------------------------------
+vx = jload("vfx/vfx.json")
+for k, v in vx.items():
+    nrows = len(v.get("rows", {"a": 0}))
+    used = {(r, f) for r in range(nrows) for f in range(v["frames"])}
+    if k == "damage_digits":
+        a = load("vfx/damage_digits.png")
+        if a.shape[1] != 9 * len(v["glyphs"]) or a.shape[0] != 10 * nrows:
+            errs.append("damage_digits size mismatch")
+        continue
+    ok = ("bottom",) if v["anchor"][1] >= v["cell"][1] - 1 else ()
+    if k == "loot_beam":
+        ok = ("top", "bottom")
+    check_cells(f"vfx/{k}.png", v["cell"], used, allow_alpha=True, edge_ok=ok)
+info.append(f"vfx sheets: {len(vx)}")
+
+# --- tiles -------------------------------------------------------------------
+for biome in ("ruins", "crystal"):
+    meta = jload(f"tiles/{biome}_tiles.json")
+    t = load(f"tiles/{biome}_tiles.png")
+    if t.shape[:2] != (meta["rows"] * 16, meta["columns"] * 16):
+        errs.append(f"{biome} tiles size mismatch")
+    tl = {x["name"]: x["atlas"] for x in meta["tiles"]}
+    seen = set()
+    for x in meta["tiles"]:
+        pos = tuple(x["atlas"])
+        if pos in seen:
+            errs.append(f"{biome}: duplicate atlas {pos}")
+        seen.add(pos)
+        c, r = pos
+        if not t[r * 16:(r + 1) * 16, c * 16:(c + 1) * 16, 3].any():
+            errs.append(f"{biome}: tile {x['name']} empty")
+
+    def tile(n):
+        c, r = tl[n]
+        return t[r * 16:(r + 1) * 16, c * 16:(c + 1) * 16].astype(int)
+    centres = [n for n in tl if n == "c" or n.startswith("c_alt")]
+    # every centre variant must be interchangeable: identical outer border pixels
+    ref = tile("c")
+    for n in centres:
+        a = tile(n)
+        if not (np.array_equal(a[0], ref[0]) and np.array_equal(a[-1], ref[-1]) and
+                np.array_equal(a[:, 0], ref[:, 0]) and np.array_equal(a[:, -1], ref[:, -1])):
+            errs.append(f"{biome}: {n} border differs from c")
+    # seams: neighbours that share an edge in the terrain must continue the same row/column
+    for left, right in (("t", "t"), ("tl", "t"), ("t", "tr"), ("c", "r"), ("l", "c"), ("b", "br"), ("bl", "b"),
+                        ("strip_l", "strip_m"), ("strip_m", "strip_r")):
+        a, b = tile(left), tile(right)
+        # content rows (alpha) must agree across the seam
+        if not np.array_equal(a[:, -1, 3] > 0, b[:, 0, 3] > 0):
+            errs.append(f"{biome}: alpha seam {left}|{right}")
+    for top, bot in (("t", "c"), ("tl", "l"), ("c", "b"), ("col_t", "col_m"), ("col_m", "col_b")):
+        a, b = tile(top), tile(bot)
+        if not np.array_equal(a[-1, :, 3] > 0, b[0, :, 3] > 0):
+            errs.append(f"{biome}: alpha seam {top}/{bot}")
+    # base texture is 16-periodic: c's opposite borders continue each other
+    c = tile("c")
+    d1 = np.abs(c[:, 0] - c[:, -1]).sum()
+    info.append(f"{biome}: {len(meta['tiles'])} tiles, centre variants={len(centres)}")
+
+# --- backgrounds -------------------------------------------------------------
+bgm = jload("backgrounds/backgrounds.json")
+for L in bgm["layers"]:
+    b = load(f"backgrounds/{L['name']}.png").astype(int)
+    if b.shape[:2] != (360, 640):
+        errs.append(f"{L['name']}: size")
+    d = np.abs(np.diff(b, axis=1)).sum(axis=(0, 2))
+    seam = np.abs(b[:, -1] - b[:, 0]).sum()
+    if seam > max(np.percentile(d, 99), 1) * 1.5:
+        errs.append(f"{L['name']}: horizontal wrap seam {seam} vs p99 {np.percentile(d, 99):.0f}")
+info.append(f"background layers: {len(bgm['layers'])}")
+
+# --- props -------------------------------------------------------------------
+pm = jload("props/props.json")
+edge_ok_props = {"gate": ("top", "bottom", "left", "right"), "moving_platform": ("left", "right"),
+                 "checkpoint_shrine": ("bottom",), "spikes": ("bottom", "left", "right"),
+                 "merchant": ("bottom",), "chest": ("bottom",), "breakables": ("bottom",), "signpost": ("bottom",),
+                 "coin_drop": (), "potion_drop": ()}
+for k, v in pm.items():
+    check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
+                edge_ok=edge_ok_props.get(k, ()), cols=v["columns"], rows=len(v["animations"]))
+info.append(f"props: {len(pm)}")
+
+# --- fonts -------------------------------------------------------------------
+fm = jload("fonts/fonts.json")
+for k, v in fm.items():
+    a = load(f"fonts/{k}.png")
+    cw, ch = v["cell"]
+    if a.shape[:2] != (v["rows"] * ch, v["columns"] * cw):
+        errs.append(f"{k}: size")
+    if len(v["char_order"]) != 95:
+        errs.append(f"{k}: char count")
+    for i, chh in enumerate(v["char_order"]):
+        r, c = divmod(i, v["columns"])
+        has = a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, 3].any()
+        if (chh != " ") != has:
+            errs.append(f"{k}: glyph {chh!r} empty={not has}")
+info.append(f"fonts: {len(fm)}")
+
+# --- ui singles ----------------------------------------------------------------
+for k, v in ui["nine_slice"].items():
+    a = load(v["path"].replace("res://assets/", ""))
+    m = v["margins"]
+    if a.shape[1] <= m[0] + m[2] or a.shape[0] <= m[1] + m[3]:
+        errs.append(f"{k}: 9-slice margins too big")
+mb = load("ui/menu_background.png")
+if mb.shape[:2] != (360, 640) or (mb[..., 3] < 255).any():
+    errs.append("menu_background must be opaque 640x360")
+
+print("\n".join(info))
+print("\n".join(errs) if errs else "ALL CHECKS PASSED")
+sys.exit(1 if errs else 0)

@@ -173,7 +173,7 @@ impl INode for AudioDirector {
         // engine quits (e.g. `--quit-after`) is reported as a leaked resource. So in headless
         // runs every playback request goes through selection/limiting/voice allocation and is
         // counted, but not started; the self-test instead decodes each stream once.
-        self.dry_run = DisplayServer::singleton().get_name().to_string() == "headless";
+        self.dry_run = DisplayServer::singleton().get_name() == "headless";
         ensure_buses();
         self.load_settings();
         self.apply_volumes();

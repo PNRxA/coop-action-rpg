@@ -8,8 +8,11 @@ pub mod combat_hud;
 pub mod enemy;
 pub mod fx;
 pub mod game;
+pub mod hud;
+pub mod loot_visuals;
 pub mod player;
 pub mod remote_player;
+pub mod theme;
 mod ui;
 
 use coop_protocol::Rgba8;

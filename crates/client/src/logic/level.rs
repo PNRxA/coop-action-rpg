@@ -1,7 +1,8 @@
 //! ASCII test levels. Real levels will move to Godot TileMapLayer scenes; this keeps a playable
 //! test map without any art or editor work, and is unit-testable.
 //!
-//! Legend: `#` solid, `=` one-way platform, `P` player spawn, `E` enemy spawn, anything else empty.
+//! Legend: `#` solid, `=` one-way platform, `P` player spawn, `E` enemy spawn, `C` treasure chest,
+//! `S` checkpoint shrine, anything else empty.
 
 use super::math::{Rect, V2};
 
@@ -22,11 +23,11 @@ pub const TEST_LEVEL: &str = r"
 #...................................=======..................=====.............#
 #.........====.........................................####....................#
 #...........................E..................................................#
-#.....P......................................#####.......................E......#
+#.....P.............................C........#####.......................E......#
 #.................................######.........................#####.........#
 #...........######.................................E...........................#
 #..............................................................................#
-#......E.................................................######................#
+#......E..............C.......S..........................######................#
 ################################################################################
 ################################################################################
 ";
@@ -43,6 +44,10 @@ pub struct Level {
     pub spawn: V2,
     /// Feet positions of enemy spawns, in map order (index = stable entity id).
     pub enemy_spawns: Vec<V2>,
+    /// Feet positions of treasure chests, in map order.
+    pub chests: Vec<V2>,
+    /// Feet positions of checkpoint shrines, in map order.
+    pub checkpoints: Vec<V2>,
 }
 
 impl Level {
@@ -79,6 +84,8 @@ impl Level {
                     }
                     'P' => lvl.spawn = feet_of(x, y),
                     'E' => lvl.enemy_spawns.push(feet_of(x, y)),
+                    'C' => lvl.chests.push(feet_of(x, y)),
+                    'S' => lvl.checkpoints.push(feet_of(x, y)),
                     _ => {}
                 }
                 x += 1;
@@ -117,5 +124,9 @@ mod tests {
         assert!(l.spawn != V2::ZERO);
         assert!(l.enemy_spawns.len() >= 3);
         assert!(l.width >= 40 && l.height >= 15);
+        assert!(!l.chests.is_empty() && !l.checkpoints.is_empty());
+        let c = Level::parse("\n#C.S#\n#####\n");
+        assert_eq!(c.chests, vec![V2::new(1.5 * TILE, TILE)]);
+        assert_eq!(c.checkpoints, vec![V2::new(3.5 * TILE, TILE)]);
     }
 }

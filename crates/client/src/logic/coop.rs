@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use coop_protocol::{EntityId, PlayerId};
 
 use super::math::V2;
+use super::stats::WeaponClass;
 use super::tuning::CoopTuning;
 
 // ---------------------------------------------------------------------------------------------
@@ -339,9 +340,19 @@ pub fn threat_nearby(me: V2, enemies: impl IntoIterator<Item = V2>, radius: f32)
         .any(|e| (e.x - me.x).abs() <= radius && (e.y - me.y).abs() <= radius * 0.6)
 }
 
-/// Weapon class sent with `AttackStarted` (the equipped weapon's visual variant; 0 = unarmed).
-pub fn weapon_class(weapon_variant: Option<u16>) -> u8 {
-    weapon_variant.map_or(0, |v| v.min(255) as u8)
+/// Weapon class id sent with `AttackStarted`: 0 = unarmed, else 1 + index in
+/// [`WeaponClass::ALL`].
+pub fn weapon_class(class: Option<WeaponClass>) -> u8 {
+    class
+        .and_then(|c| WeaponClass::ALL.iter().position(|x| *x == c))
+        .map_or(0, |i| i as u8 + 1)
+}
+
+/// Inverse of [`weapon_class`].
+pub fn weapon_from_id(id: u8) -> Option<WeaponClass> {
+    WeaponClass::ALL
+        .get(usize::from(id).checked_sub(1)?)
+        .copied()
 }
 
 #[cfg(test)]
@@ -592,6 +603,10 @@ mod tests {
             "other floor"
         );
         assert_eq!(weapon_class(None), 0);
-        assert_eq!(weapon_class(Some(2)), 2);
+        for c in WeaponClass::ALL {
+            assert_eq!(weapon_from_id(weapon_class(Some(c))), Some(c));
+        }
+        assert_eq!(weapon_from_id(0), None);
+        assert_eq!(weapon_from_id(200), None);
     }
 }

@@ -1,140 +1,93 @@
-//! Character data model: item catalogue, inventory, equipment, stats, progression and the
-//! client-side save file. The character belongs to the player and travels between worlds.
+//! Character data model: progression, bag, equipment, wardrobe, and the client-side save file.
+//! The character belongs to the player and travels between worlds.
+//!
+//! Appearance is split from stats: the creator look (`appearance`) is the base, equipped items
+//! show their part, and a per-slot wardrobe override can show any *owned* part (or hide the
+//! slot) regardless of what is worn. Hair, face, skin and colours are free to change any time.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 
-use coop_protocol::{Appearance, EquipSlot, ItemId, ItemInstance, Rarity, Slot, Stats};
+use coop_protocol::{Appearance, EquipSlot, PartRef, Rarity, Rgba8, Slot};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-/// Static item definition (game content).
-#[derive(Debug, Clone, Copy)]
-pub struct ItemDef {
-    pub id: ItemId,
-    pub name: &'static str,
-    pub slot: EquipSlot,
-    pub base: Stats,
-    /// Appearance part variant this item shows when equipped (overrides the cosmetic variant,
-    /// keeps the player's chosen tint).
-    pub visual: Option<(Slot, u16)>,
+use super::inventory::Inventory;
+use super::items::{
+    DefId, Item, ItemKind, PotionEffect, RED_TONIC, def_for_part, item_def, part_variants,
+};
+use super::stats::{
+    Attribute, Attributes, CombatProfile, MAX_LEVEL, POINTS_PER_LEVEL, StatBlock, base_stats,
+};
+
+pub const SAVE_VERSION: u32 = 2;
+/// Share of carried coins dropped on death, percent.
+pub const DEATH_COIN_PCT: u32 = 10;
+
+/// Appearance slots that are driven by equipment (and therefore by the wardrobe).
+pub const GEAR_LOOK_SLOTS: [Slot; 5] = [
+    Slot::Headgear,
+    Slot::Top,
+    Slot::Bottom,
+    Slot::Cape,
+    Slot::Weapon,
+];
+
+/// Wardrobe override for one gear appearance slot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Look {
+    /// Show nothing in this slot.
+    Hidden,
+    /// Show this owned part variant.
+    Part(u16),
 }
 
-const fn stats(max_hp: i32, attack: i32, defense: i32, crit: i32, speed: i32) -> Stats {
-    Stats {
-        max_hp,
-        attack,
-        defense,
-        crit,
-        speed,
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EquipError {
+    NoItem,
+    NotEquippable,
+    LevelTooLow(u16),
+    BagFull,
+}
+
+impl std::fmt::Display for EquipError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            EquipError::NoItem => write!(f, "nothing there"),
+            EquipError::NotEquippable => write!(f, "can't equip that"),
+            EquipError::LevelTooLow(l) => write!(f, "requires level {l}"),
+            EquipError::BagFull => write!(f, "bag is full"),
+        }
     }
 }
 
-/// Placeholder catalogue. Ids are stable (they are saved); append, never reorder.
-pub const ITEMS: &[ItemDef] = &[
-    ItemDef {
-        id: ItemId(1),
-        name: "Rusty Blade",
-        slot: EquipSlot::Weapon,
-        base: stats(0, 3, 0, 2, 0),
-        visual: Some((Slot::Weapon, 1)),
-    },
-    ItemDef {
-        id: ItemId(2),
-        name: "Long Blade",
-        slot: EquipSlot::Weapon,
-        base: stats(0, 5, 0, 4, -2),
-        visual: Some((Slot::Weapon, 2)),
-    },
-    ItemDef {
-        id: ItemId(3),
-        name: "Leaf Cap",
-        slot: EquipSlot::Head,
-        base: stats(4, 0, 1, 0, 0),
-        visual: Some((Slot::Headgear, 1)),
-    },
-    ItemDef {
-        id: ItemId(4),
-        name: "Iron Helm",
-        slot: EquipSlot::Head,
-        base: stats(6, 0, 3, 0, -2),
-        visual: Some((Slot::Headgear, 2)),
-    },
-    ItemDef {
-        id: ItemId(5),
-        name: "Padded Tunic",
-        slot: EquipSlot::Body,
-        base: stats(8, 0, 2, 0, 0),
-        visual: Some((Slot::Top, 2)),
-    },
-    ItemDef {
-        id: ItemId(6),
-        name: "Traveller Trousers",
-        slot: EquipSlot::Legs,
-        base: stats(4, 0, 1, 0, 4),
-        visual: Some((Slot::Bottom, 2)),
-    },
-    ItemDef {
-        id: ItemId(7),
-        name: "Wind Cape",
-        slot: EquipSlot::Back,
-        base: stats(0, 0, 0, 2, 8),
-        visual: Some((Slot::Cape, 1)),
-    },
-    ItemDef {
-        id: ItemId(8),
-        name: "Lucky Charm",
-        slot: EquipSlot::Trinket,
-        base: stats(2, 1, 0, 6, 0),
-        visual: None,
-    },
-];
-
-pub fn item_def(id: ItemId) -> Option<&'static ItemDef> {
-    ITEMS.iter().find(|d| d.id == id)
-}
-
-/// Final stats an item instance grants (base scaled by rarity and item level).
-pub fn item_stats(item: &ItemInstance) -> Stats {
-    let Some(def) = item_def(item.def) else {
-        return Stats::default();
-    };
-    let level_pct = 100 + 10 * i32::from(item.level.saturating_sub(1));
-    def.base
-        .scaled(item.rarity.stat_percent())
-        .scaled(level_pct)
-}
-
-/// Single-number ranking used for auto-equip suggestions.
-pub fn item_power(item: &ItemInstance) -> i32 {
-    let s = item_stats(item);
-    s.max_hp + s.attack * 3 + s.defense * 2 + s.crit + s.speed / 2
-}
-
-pub fn item_display_name(item: &ItemInstance) -> String {
-    let name = item_def(item.def).map_or("Unknown Item", |d| d.name);
-    let prefix = match item.rarity {
-        Rarity::Common => "",
-        Rarity::Uncommon => "Fine ",
-        Rarity::Rare => "Rare ",
-        Rarity::Epic => "Epic ",
-        Rarity::Legendary => "Legendary ",
-    };
-    format!("{prefix}{name} (Lv{})", item.level)
-}
-
-pub const INVENTORY_CAPACITY: usize = 40;
-pub const SAVE_VERSION: u32 = 1;
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Character {
     pub name: String,
-    /// Cosmetic base look chosen in the creator.
+    /// Base look chosen in the creator (also the "under-layer" when a gear slot is empty).
     pub appearance: Appearance,
     pub level: u16,
     pub xp: u32,
-    pub inventory: Vec<ItemInstance>,
-    pub equipment: BTreeMap<EquipSlot, ItemInstance>,
+    pub attributes: Attributes,
+    /// Unspent attribute points.
+    pub points: u16,
+    pub coins: u32,
+    pub bag: Inventory,
+    pub equipment: BTreeMap<EquipSlot, Item>,
+    /// Per-slot cosmetic override.
+    pub wardrobe: BTreeMap<Slot, Look>,
+    /// Gear parts unlocked for the wardrobe (by owning an item that shows them).
+    pub owned_looks: BTreeSet<(Slot, u16)>,
+    /// Per-slot dye that also applies to gear/wardrobe parts.
+    pub dyes: BTreeMap<Slot, Rgba8>,
+}
+
+impl Default for Character {
+    fn default() -> Self {
+        Self::new("Wanderer")
+    }
 }
 
 impl Character {
@@ -144,118 +97,264 @@ impl Character {
             appearance: Appearance::default(),
             level: 1,
             xp: 0,
-            inventory: Vec::new(),
+            attributes: Attributes::default(),
+            points: 0,
+            coins: 0,
+            bag: Inventory::default(),
             equipment: BTreeMap::new(),
+            wardrobe: BTreeMap::new(),
+            owned_looks: BTreeSet::new(),
+            dyes: BTreeMap::new(),
         };
-        c.equipment.insert(
-            EquipSlot::Weapon,
-            ItemInstance {
-                def: ItemId(1),
-                rarity: Rarity::Common,
-                level: 1,
-            },
-        );
+        for def in [101, 301, 401] {
+            let it = Item::new(def, 1);
+            c.unlock_look(&it);
+            if let Some(slot) = it.def().and_then(|d| d.equip_slot()) {
+                c.equipment.insert(slot, it);
+            }
+        }
+        let _ = c.bag.add(Item::new(RED_TONIC, 3));
+        // Starting appearance parts are always owned.
+        for slot in GEAR_LOOK_SLOTS {
+            if let Some(p) = c.appearance.get(slot) {
+                c.owned_looks.insert((slot, p.id));
+            }
+        }
         c
     }
 
-    /// Base stats from level alone.
-    pub fn base_stats(&self) -> Stats {
-        let l = i32::from(self.level);
-        Stats {
-            max_hp: 20 + 4 * (l - 1),
-            attack: 5 + 2 * (l - 1),
-            defense: l / 2,
-            crit: 5,
-            speed: 0,
-        }
-    }
+    // -- stats ----------------------------------------------------------------------------------
 
-    pub fn stats(&self) -> Stats {
+    pub fn stats(&self) -> StatBlock {
         self.equipment
             .values()
-            .fold(self.base_stats(), |acc, it| acc + item_stats(it))
+            .fold(base_stats(self.level, &self.attributes), |acc, it| {
+                acc + it.stats()
+            })
     }
 
-    /// Appearance as other players see it: cosmetic base with equipment visuals applied.
-    pub fn effective_appearance(&self) -> Appearance {
-        let mut a = self.appearance.clone();
-        for item in self.equipment.values() {
-            if let Some((slot, variant)) = item_def(item.def).and_then(|d| d.visual) {
-                let tint = a.get(slot).map_or(coop_protocol::Rgba8::WHITE, |p| p.tint);
-                a.set(slot, Some(coop_protocol::PartRef::new(variant, tint)));
-            }
-        }
-        a
+    pub fn combat(&self) -> CombatProfile {
+        let class = self
+            .equipment
+            .get(&EquipSlot::Weapon)
+            .and_then(|w| w.def())
+            .and_then(|d| d.weapon_class());
+        CombatProfile::new(&self.stats(), class)
     }
+
+    // -- progression ----------------------------------------------------------------------------
 
     pub fn xp_to_next(level: u16) -> u32 {
         let l = u32::from(level);
         30 + l * l * 12
     }
 
-    /// Adds XP; returns the number of levels gained.
+    /// Adds XP; returns the number of levels gained. Each level grants attribute points.
     pub fn add_xp(&mut self, xp: u32) -> u16 {
+        if self.level >= MAX_LEVEL {
+            return 0;
+        }
         self.xp = self.xp.saturating_add(xp);
         let mut gained = 0;
-        while self.xp >= Self::xp_to_next(self.level) && self.level < 999 {
+        while self.level < MAX_LEVEL && self.xp >= Self::xp_to_next(self.level) {
             self.xp -= Self::xp_to_next(self.level);
             self.level += 1;
             gained += 1;
         }
+        if self.level >= MAX_LEVEL {
+            self.xp = 0;
+        }
+        self.points += gained * POINTS_PER_LEVEL;
         gained
     }
 
-    /// Puts an item in the bag. Returns it back if the bag is full.
-    pub fn add_item(&mut self, item: ItemInstance) -> Result<(), ItemInstance> {
-        if self.inventory.len() >= INVENTORY_CAPACITY {
-            return Err(item);
-        }
-        self.inventory.push(item);
-        Ok(())
-    }
-
-    /// Equips the bag item at `index`, swapping any previously equipped item into the bag.
-    pub fn equip(&mut self, index: usize) -> bool {
-        if index >= self.inventory.len() {
+    pub fn spend_point(&mut self, a: Attribute) -> bool {
+        if self.points == 0 {
             return false;
         }
-        let item = self.inventory.remove(index);
-        let Some(def) = item_def(item.def) else {
-            self.inventory.insert(index, item);
-            return false;
-        };
-        if let Some(old) = self.equipment.insert(def.slot, item) {
-            self.inventory.push(old);
-        }
+        self.points -= 1;
+        *self.attributes.get_mut(a) += 1;
         true
     }
 
-    pub fn unequip(&mut self, slot: EquipSlot) -> bool {
-        if self.inventory.len() >= INVENTORY_CAPACITY {
-            return false;
-        }
-        match self.equipment.remove(&slot) {
-            Some(it) => {
-                self.inventory.push(it);
-                true
-            }
-            None => false,
+    /// Free respec: all spent points come back.
+    pub fn reset_points(&mut self) {
+        self.points += self.attributes.total();
+        self.attributes = Attributes::default();
+    }
+
+    /// Coins lost on death (the caller drops them in the world to be picked up again).
+    pub fn apply_death_penalty(&mut self) -> u32 {
+        let lost = (self.coins * DEATH_COIN_PCT).div_ceil(100).min(self.coins);
+        self.coins -= lost;
+        lost
+    }
+
+    // -- items ----------------------------------------------------------------------------------
+
+    fn unlock_look(&mut self, item: &Item) {
+        if let Some(v) = item.def().and_then(|d| d.visual) {
+            self.owned_looks.insert(v);
         }
     }
 
-    /// Equips the bag item at `index` if it beats what is worn in its slot.
-    pub fn equip_if_better(&mut self, index: usize) -> bool {
-        let Some(item) = self.inventory.get(index) else {
-            return false;
+    /// Picks up an item into the bag; unlocks its look for the wardrobe.
+    pub fn add_item(&mut self, item: Item) -> Result<(), Item> {
+        let look = item.clone();
+        self.bag.add(item)?;
+        self.unlock_look(&look);
+        Ok(())
+    }
+
+    pub fn can_equip(&self, item: &Item) -> Result<EquipSlot, EquipError> {
+        let def = item.def().ok_or(EquipError::NoItem)?;
+        let slot = def.equip_slot().ok_or(EquipError::NotEquippable)?;
+        if self.level < def.level_req {
+            return Err(EquipError::LevelTooLow(def.level_req));
+        }
+        Ok(slot)
+    }
+
+    /// Equips the bag item at `index`; the previously worn item takes its bag slot.
+    pub fn equip(&mut self, index: usize) -> Result<EquipSlot, EquipError> {
+        let item = self.bag.get(index).ok_or(EquipError::NoItem)?;
+        let slot = self.can_equip(item)?;
+        let item = self.bag.take(index).ok_or(EquipError::NoItem)?;
+        self.unlock_look(&item);
+        if let Some(old) = self.equipment.insert(slot, item) {
+            // The slot we just emptied is free, so this cannot fail.
+            let _ = self.bag.put_at(index, old);
+        }
+        Ok(slot)
+    }
+
+    pub fn unequip(&mut self, slot: EquipSlot) -> Result<(), EquipError> {
+        let item = self.equipment.get(&slot).ok_or(EquipError::NoItem)?;
+        if !self.bag.can_fit(item) {
+            return Err(EquipError::BagFull);
+        }
+        let item = self.equipment.remove(&slot).ok_or(EquipError::NoItem)?;
+        self.bag.add(item).map_err(|_| EquipError::BagFull)
+    }
+
+    /// Consumes one potion from bag slot `index`, returning its effect.
+    pub fn use_item(&mut self, index: usize) -> Option<PotionEffect> {
+        let effect = match self.bag.get(index)?.def()?.kind {
+            ItemKind::Potion(e) => e,
+            _ => return None,
         };
-        let Some(def) = item_def(item.def) else {
-            return false;
-        };
-        let better = self
+        self.bag.take_one(index);
+        Some(effect)
+    }
+
+    /// Bag slot of the potion the quick-use key drinks: the smallest healing potion.
+    pub fn quick_potion_slot(&self) -> Option<usize> {
+        self.bag
+            .iter()
+            .filter_map(|(i, it)| match it.def()?.kind {
+                ItemKind::Potion(PotionEffect::Heal(p)) => Some((p, i)),
+                _ => None,
+            })
+            .min()
+            .map(|(_, i)| i)
+    }
+
+    pub fn healing_potions(&self) -> u32 {
+        self.bag
+            .iter()
+            .filter(|(_, it)| {
+                it.def()
+                    .is_some_and(|d| matches!(d.kind, ItemKind::Potion(PotionEffect::Heal(_))))
+            })
+            .map(|(_, it)| u32::from(it.count))
+            .sum()
+    }
+
+    // -- appearance -----------------------------------------------------------------------------
+
+    pub fn owns_look(&self, slot: Slot, variant: u16) -> bool {
+        !GEAR_LOOK_SLOTS.contains(&slot) || self.owned_looks.contains(&(slot, variant))
+    }
+
+    /// Variants the wardrobe/creator may pick for `slot` (gear slots: owned only).
+    pub fn look_options(&self, slot: Slot, available: u16) -> Vec<u16> {
+        let n = available.max(part_variants(slot));
+        (1..=n).filter(|v| self.owns_look(slot, *v)).collect()
+    }
+
+    pub fn set_look(&mut self, slot: Slot, look: Option<Look>) -> bool {
+        match look {
+            Some(Look::Part(v)) if !self.owns_look(slot, v) => false,
+            Some(l) if GEAR_LOOK_SLOTS.contains(&slot) => {
+                self.wardrobe.insert(slot, l);
+                true
+            }
+            Some(_) => false,
+            None => {
+                self.wardrobe.remove(&slot);
+                true
+            }
+        }
+    }
+
+    /// Appearance as other players see it: base look, then equipped items, then wardrobe.
+    pub fn effective_appearance(&self) -> Appearance {
+        let mut a = self.appearance.clone();
+        for item in self.equipment.values() {
+            if let Some((slot, variant)) = item.def().and_then(|d| d.visual) {
+                a.set(slot, Some(PartRef::new(variant, self.tint(slot))));
+            }
+        }
+        for (&slot, &look) in &self.wardrobe {
+            match look {
+                Look::Hidden => a.set(slot, None),
+                Look::Part(v) => a.set(slot, Some(PartRef::new(v, self.tint(slot)))),
+            }
+        }
+        a
+    }
+
+    /// Dye of `slot` (explicit dye, else the base part's tint).
+    pub fn tint(&self, slot: Slot) -> Rgba8 {
+        self.dyes
+            .get(&slot)
+            .copied()
+            .unwrap_or_else(|| tint_of(&self.appearance, slot))
+    }
+
+    /// Sets the dye of `slot`; applies to whatever part ends up shown there.
+    pub fn set_tint(&mut self, slot: Slot, tint: Rgba8) {
+        if let Some(mut p) = self.appearance.get(slot) {
+            p.tint = tint;
+            self.appearance.set(slot, Some(p));
+        }
+        self.dyes.insert(slot, tint);
+    }
+
+    // -- save -----------------------------------------------------------------------------------
+
+    /// Restores invariants after loading (unknown items dropped, ranges clamped).
+    pub fn sanitize(&mut self) {
+        self.appearance.sanitize();
+        self.level = self.level.clamp(1, MAX_LEVEL);
+        self.equipment
+            .retain(|slot, it| it.def().and_then(|d| d.equip_slot()) == Some(*slot));
+        self.wardrobe
+            .retain(|slot, _| GEAR_LOOK_SLOTS.contains(slot));
+        let items: Vec<Item> = self
             .equipment
-            .get(&def.slot)
-            .is_none_or(|cur| item_power(item) > item_power(cur));
-        better && self.equip(index)
+            .values()
+            .cloned()
+            .chain(self.bag.iter().map(|(_, i)| i.clone()))
+            .collect();
+        for it in &items {
+            self.unlock_look(it);
+        }
+        for slot in GEAR_LOOK_SLOTS {
+            if let Some(p) = self.appearance.get(slot) {
+                self.owned_looks.insert((slot, p.id));
+            }
+        }
     }
 
     pub fn to_json(&self) -> String {
@@ -267,13 +366,18 @@ impl Character {
     }
 
     pub fn from_json(s: &str) -> Result<Self, SaveError> {
-        let save: SaveFile = serde_json::from_str(s)?;
-        if save.version > SAVE_VERSION {
-            return Err(SaveError::TooNew(save.version));
+        let v: Value = serde_json::from_str(s)?;
+        let version = v.get("version").and_then(Value::as_u64).unwrap_or(1) as u32;
+        if version > SAVE_VERSION {
+            return Err(SaveError::TooNew(version));
         }
-        let mut c = save.character;
-        c.appearance.sanitize();
-        c.level = c.level.max(1);
+        let ch = v.get("character").cloned().unwrap_or(Value::Null);
+        let mut c = if version < 2 {
+            migrate_v1(ch)?
+        } else {
+            serde_json::from_value(ch)?
+        };
+        c.sanitize();
         Ok(c)
     }
 
@@ -293,10 +397,83 @@ impl Character {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+fn tint_of(base: &Appearance, slot: Slot) -> Rgba8 {
+    base.get(slot).map_or(Rgba8::WHITE, |p| p.tint)
+}
+
+#[derive(Serialize)]
 struct SaveFile {
     version: u32,
     character: Character,
+}
+
+/// Version-1 saves: `inventory` was a list of `{def, rarity, level}` with an 8-item placeholder
+/// catalogue, and `equipment` mapped slots to the same shape.
+fn migrate_v1(v: Value) -> Result<Character, SaveError> {
+    #[derive(Deserialize)]
+    struct OldItem {
+        def: u16,
+        #[serde(default)]
+        rarity: Rarity,
+        #[serde(default)]
+        level: u16,
+    }
+    #[derive(Deserialize)]
+    struct Old {
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        appearance: Option<Appearance>,
+        #[serde(default)]
+        level: Option<u16>,
+        #[serde(default)]
+        xp: u32,
+        #[serde(default)]
+        inventory: Vec<OldItem>,
+        #[serde(default)]
+        equipment: BTreeMap<EquipSlot, OldItem>,
+    }
+    fn convert(o: &OldItem) -> Option<Item> {
+        // Old placeholder ids -> new catalogue.
+        let def: DefId = match o.def {
+            1 => 101,
+            2 => 102,
+            3 => 201,
+            4 => 204,
+            5 => 302,
+            6 => 402,
+            7 => 501,
+            8 => 601,
+            _ => return None,
+        };
+        item_def(def)?;
+        let mut it = Item::new(def, 1);
+        it.rarity = o.rarity.min(Rarity::Epic);
+        it.ilvl = o.level.max(1);
+        Some(it)
+    }
+    let old: Old = serde_json::from_value(v)?;
+    let mut c = Character::new(old.name.unwrap_or_else(|| "Wanderer".to_owned()));
+    if let Some(a) = old.appearance {
+        c.appearance = a;
+    }
+    c.level = old.level.unwrap_or(1).max(1);
+    c.xp = old.xp;
+    c.points = (c.level - 1) * POINTS_PER_LEVEL;
+    c.equipment.clear();
+    for (slot, o) in &old.equipment {
+        if let Some(it) =
+            convert(o).filter(|it| it.def().and_then(|d| d.equip_slot()) == Some(*slot))
+        {
+            c.equipment.insert(*slot, it);
+        }
+    }
+    for o in &old.inventory {
+        if let Some(it) = convert(o) {
+            let _ = c.bag.add(it);
+        }
+    }
+    Ok(c)
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -309,87 +486,133 @@ pub enum SaveError {
     TooNew(u32),
 }
 
+/// Exposed so the UI can show which item would show a given part.
+pub fn item_for_look(slot: Slot, variant: u16) -> Option<&'static str> {
+    def_for_part(slot, variant).map(|d| d.name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::items::{EMBER_ELIXIR, HEARTY_DRAUGHT};
+    use crate::logic::stats::Stat;
 
-    fn item(id: u16, rarity: Rarity, level: u16) -> ItemInstance {
-        ItemInstance {
-            def: ItemId(id),
-            rarity,
-            level,
-        }
+    #[test]
+    fn starter_kit() {
+        let c = Character::new("Ada");
+        assert_eq!(c.equipment.len(), 3);
+        assert!(c.combat().weapon.reach >= 1.0);
+        assert_eq!(c.healing_potions(), 3);
+        assert!(c.owns_look(Slot::Weapon, 1));
+        assert!(!c.owns_look(Slot::Headgear, 5));
+        assert!(c.owns_look(Slot::Hair, 9), "hair is always free");
     }
 
     #[test]
-    fn catalogue_ids_unique() {
-        let mut ids: Vec<_> = ITEMS.iter().map(|d| d.id).collect();
-        ids.sort();
-        ids.dedup();
-        assert_eq!(ids.len(), ITEMS.len());
-    }
-
-    #[test]
-    fn equipment_adds_stats_and_visuals() {
+    fn equip_swaps_and_respects_level() {
         let mut c = Character::new("Ada");
         let before = c.stats();
-        c.add_item(item(4, Rarity::Rare, 2)).unwrap();
-        assert!(c.equip(0));
-        let after = c.stats();
-        assert!(after.defense > before.defense);
-        assert!(after.max_hp > before.max_hp);
+        c.add_item(Item::new(204, 1)).unwrap(); // Riveted Helm, level 4
+        let idx = c.bag.find(204).unwrap();
+        assert_eq!(c.equip(idx), Err(EquipError::LevelTooLow(4)));
+        c.add_xp(10_000);
+        assert_eq!(c.equip(idx), Ok(EquipSlot::Head));
+        assert!(c.stats().get(Stat::Defence) > before.get(Stat::Defence));
         assert_eq!(
             c.effective_appearance().get(Slot::Headgear).map(|p| p.id),
-            Some(2)
+            Some(4)
         );
-        // Cosmetic base untouched.
-        assert!(c.appearance.get(Slot::Headgear).is_none());
+        // Swap: equip another weapon, old one lands in the same bag slot.
+        c.add_item(Item::new(105, 1)).unwrap();
+        let w = c.bag.find(105).unwrap();
+        c.equip(w).unwrap();
+        assert_eq!(c.bag.get(w).unwrap().def, 101);
+        assert!(c.unequip(EquipSlot::Head).is_ok());
+        assert!(!c.equipment.contains_key(&EquipSlot::Head));
+        assert_eq!(
+            c.equip(c.bag.find(RED_TONIC).unwrap()),
+            Err(EquipError::NotEquippable)
+        );
     }
 
     #[test]
-    fn equip_swaps_into_bag() {
-        let mut c = Character::new("Ada");
-        c.add_item(item(2, Rarity::Common, 1)).unwrap();
-        assert!(c.equip(0));
-        assert_eq!(c.inventory.len(), 1);
-        assert_eq!(c.inventory[0].def, ItemId(1));
-        assert!(c.unequip(EquipSlot::Weapon));
-        assert_eq!(c.inventory.len(), 2);
-    }
-
-    #[test]
-    fn equip_if_better_only_upgrades() {
-        let mut c = Character::new("Ada");
-        c.add_item(item(1, Rarity::Common, 1)).unwrap(); // same as starter
-        assert!(!c.equip_if_better(0));
-        c.add_item(item(1, Rarity::Epic, 3)).unwrap();
-        assert!(c.equip_if_better(1));
-    }
-
-    #[test]
-    fn levelling() {
+    fn levelling_grants_points() {
         let mut c = Character::new("Ada");
         assert_eq!(c.add_xp(10), 0);
         let gained = c.add_xp(10_000);
         assert!(gained >= 3);
+        assert_eq!(c.points, gained * POINTS_PER_LEVEL);
         assert!(c.xp < Character::xp_to_next(c.level));
-        assert!(c.stats().attack > Character::new("x").stats().attack);
+        let atk = c.stats().get(Stat::Attack);
+        assert!(c.spend_point(Attribute::Might));
+        assert_eq!(c.stats().get(Stat::Attack), atk + 2);
+        c.reset_points();
+        assert_eq!(c.points, gained * POINTS_PER_LEVEL);
+        assert_eq!(c.attributes.total(), 0);
+        let mut capped = Character::new("x");
+        capped.add_xp(u32::MAX);
+        assert_eq!(capped.level, MAX_LEVEL);
     }
 
     #[test]
-    fn bag_capacity() {
+    fn potions_and_death() {
         let mut c = Character::new("Ada");
-        for _ in 0..INVENTORY_CAPACITY {
-            c.add_item(item(8, Rarity::Common, 1)).unwrap();
-        }
-        assert!(c.add_item(item(8, Rarity::Common, 1)).is_err());
+        c.add_item(Item::new(HEARTY_DRAUGHT, 1)).unwrap();
+        c.add_item(Item::new(EMBER_ELIXIR, 1)).unwrap();
+        let q = c.quick_potion_slot().unwrap();
+        assert_eq!(c.bag.get(q).unwrap().def, RED_TONIC, "smallest heal first");
+        assert_eq!(c.use_item(q), Some(PotionEffect::Heal(35)));
+        assert_eq!(c.healing_potions(), 3);
+        let e = c.bag.find(EMBER_ELIXIR).unwrap();
+        assert!(matches!(c.use_item(e), Some(PotionEffect::Fury { .. })));
+        assert!(c.use_item(0).is_none() || c.bag.get(0).is_some());
+        c.coins = 95;
+        assert_eq!(c.apply_death_penalty(), 10);
+        assert_eq!(c.coins, 85);
+        c.coins = 0;
+        assert_eq!(c.apply_death_penalty(), 0);
+    }
+
+    #[test]
+    fn wardrobe_overrides_gear() {
+        let mut c = Character::new("Ada");
+        assert!(
+            !c.set_look(Slot::Headgear, Some(Look::Part(3))),
+            "not owned"
+        );
+        c.add_item(Item::new(203, 1)).unwrap();
+        assert!(c.set_look(Slot::Headgear, Some(Look::Part(3))));
+        assert_eq!(c.effective_appearance().get(Slot::Headgear).unwrap().id, 3);
+        // Hide the weapon even though one is equipped.
+        assert!(c.set_look(Slot::Weapon, Some(Look::Hidden)));
+        assert!(c.effective_appearance().get(Slot::Weapon).is_none());
+        assert!(c.set_look(Slot::Weapon, None));
+        assert!(c.effective_appearance().get(Slot::Weapon).is_some());
+        // Hair is not a wardrobe slot (changed directly on the base look).
+        assert!(!c.set_look(Slot::Hair, Some(Look::Part(2))));
+        let tint = Rgba8::rgb(1, 2, 3);
+        c.set_tint(Slot::Cape, tint);
+        assert_eq!(c.tint(Slot::Cape), tint);
+        c.add_item(Item::new(501, 1)).unwrap();
+        c.set_look(Slot::Cape, Some(Look::Part(1)));
+        assert_eq!(c.effective_appearance().get(Slot::Cape).unwrap().tint, tint);
+        assert_eq!(c.look_options(Slot::Headgear, 3), vec![3]);
+        assert_eq!(c.look_options(Slot::Hair, 4).len(), 10);
     }
 
     #[test]
     fn save_roundtrip_on_disk() {
         let mut c = Character::new("Ada");
-        c.add_item(item(7, Rarity::Legendary, 5)).unwrap();
+        let mut it = Item::new(207, 1);
+        it.rarity = Rarity::Epic;
+        it.affixes.push(crate::logic::items::Affix {
+            stat: Stat::Crit,
+            value: 5,
+        });
+        c.add_item(it).unwrap();
         c.add_xp(77);
+        c.coins = 42;
+        c.set_look(Slot::Weapon, Some(Look::Hidden));
         let dir = std::env::temp_dir().join(format!("coop-save-test-{}", std::process::id()));
         let path = dir.join("character.json");
         c.save_to(&path).unwrap();
@@ -402,10 +625,46 @@ mod tests {
     fn rejects_future_saves() {
         let json = Character::new("x")
             .to_json()
-            .replace("\"version\": 1", "\"version\": 999");
+            .replace("\"version\": 2", "\"version\": 999");
         assert!(matches!(
             Character::from_json(&json),
             Err(SaveError::TooNew(999))
         ));
+    }
+
+    #[test]
+    fn migrates_v1_saves() {
+        let v1 = r#"{
+          "version": 1,
+          "character": {
+            "name": "Old Timer",
+            "appearance": {"skin": {"r":1,"g":2,"b":3,"a":255},
+              "parts": [["Body", {"id":1,"tint":{"r":255,"g":255,"b":255,"a":255}}]]},
+            "level": 4, "xp": 12,
+            "inventory": [{"def": 4, "rarity": "Legendary", "level": 3}, {"def": 99, "rarity": "Common", "level": 1}],
+            "equipment": {"Weapon": {"def": 2, "rarity": "Rare", "level": 2}}
+          }
+        }"#;
+        let c = Character::from_json(v1).unwrap();
+        assert_eq!(c.name, "Old Timer");
+        assert_eq!(c.level, 4);
+        assert_eq!(c.points, 9);
+        assert_eq!(c.equipment[&EquipSlot::Weapon].def, 102);
+        assert_eq!(c.equipment[&EquipSlot::Weapon].rarity, Rarity::Rare);
+        let helm = c.bag.find(204).expect("helm migrated");
+        assert_eq!(c.bag.get(helm).unwrap().rarity, Rarity::Epic);
+        assert!(c.appearance.get(Slot::Face).is_some(), "sanitised");
+        assert!(c.owns_look(Slot::Headgear, 4));
+    }
+
+    #[test]
+    fn tolerant_of_missing_and_unknown_fields() {
+        let json = r#"{"version":2,"character":{"name":"Min","future_field":true,
+            "equipment":{"Head":{"def":101}}, "bag":[{"def":951,"count":5}]}}"#;
+        let c = Character::from_json(json).unwrap();
+        assert_eq!(c.name, "Min");
+        assert!(c.equipment.is_empty(), "weapon in head slot dropped");
+        assert_eq!(c.bag.count_of(951), 5);
+        assert_eq!(c.level, 1);
     }
 }

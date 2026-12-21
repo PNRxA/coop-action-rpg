@@ -2,19 +2,19 @@
 //! floating damage numbers and pings — plus the hit-flash shader shared by enemies and players.
 //!
 //! Visuals come from sprite sheets in `res://assets/vfx/` when present (see docs/ASSETS.md,
-//! "VFX": an optional `vfx.json` manifest, else `<name>.png` with square frames in one row), and
+//! "VFX": the `vfx.json` manifest, see [`crate::logic::vfx`]), and
 //! fall back to generated placeholders (`Polygon2D` arcs, `CPUParticles2D` squares) otherwise.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use crate::logic::vfx::{SheetDef, parse_manifest};
 use godot::classes::cpu_particles_2d::Parameter;
 use godot::classes::{
     CanvasItem, CpuParticles2D, FileAccess, INode2D, Label, Node, Node2D, Polygon2D,
     ResourceLoader, Shader, ShaderMaterial, Sprite2D, Texture2D,
 };
 use godot::prelude::*;
-use serde::Deserialize;
 
 use super::gv;
 use crate::logic::feel::{damage_number_rise, damage_text};
@@ -26,7 +26,7 @@ const VFX_MANIFEST: &str = "res://assets/vfx/vfx.json";
 const FLASH_SHADER: &str = "res://shaders/hit_flash.gdshader";
 
 thread_local! {
-    static SHEETS: RefCell<Option<HashMap<String, Option<SheetDef>>>> = const { RefCell::new(None) };
+    static SHEETS: RefCell<Option<HashMap<String, SheetDef>>> = const { RefCell::new(None) };
 }
 
 /// A fresh material instance of the hit-flash shader (one per flashing object).
@@ -56,80 +56,56 @@ pub fn inherit_material(node: &Gd<Node>) {
     }
 }
 
-/// One VFX sprite sheet: a single row of frames.
-#[derive(Debug, Clone, Deserialize)]
-struct SheetDef {
-    path: String,
-    #[serde(default)]
-    frames: u32,
-    #[serde(default = "default_fps")]
-    fps: f32,
-    /// Anchor (pivot) within a frame; default: centre.
-    #[serde(default)]
-    anchor: Option<[f32; 2]>,
-}
-
-fn default_fps() -> f32 {
-    20.0
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct VfxManifest {
-    #[serde(default)]
-    effects: HashMap<String, SheetDef>,
-}
-
-/// Looks up a sheet by effect name: manifest entry first, else `res://assets/vfx/<name>.png`.
+/// Effect sheets from `vfx.json` (loaded once).
 fn sheet(name: &str) -> Option<SheetDef> {
     SHEETS.with(|s| {
         let mut s = s.borrow_mut();
         let map = s.get_or_insert_with(|| {
-            let mut m = HashMap::new();
-            if FileAccess::file_exists(VFX_MANIFEST) {
-                let text = FileAccess::get_file_as_string(VFX_MANIFEST).to_string();
-                match serde_json::from_str::<VfxManifest>(&text) {
-                    Ok(man) => {
-                        for (k, v) in man.effects {
-                            m.insert(k, Some(v));
-                        }
+            if !FileAccess::file_exists(VFX_MANIFEST) {
+                return HashMap::new();
+            }
+            let text = FileAccess::get_file_as_string(VFX_MANIFEST).to_string();
+            match parse_manifest(&text) {
+                Ok((m, bad)) => {
+                    for b in bad {
+                        godot_warn!("{VFX_MANIFEST}: skipped {b}");
                     }
-                    Err(e) => godot_warn!("{VFX_MANIFEST}: {e}"),
+                    godot_print!("[fx] {} VFX sheets in {VFX_MANIFEST}", m.len());
+                    m
+                }
+                Err(e) => {
+                    godot_warn!("{VFX_MANIFEST}: {e}");
+                    HashMap::new()
                 }
             }
-            m
         });
-        map.entry(name.to_owned())
-            .or_insert_with(|| {
-                let path = format!("{VFX_DIR}/{name}.png");
-                ResourceLoader::singleton().exists(&path).then(|| SheetDef {
-                    path,
-                    frames: 0,
-                    fps: default_fps(),
-                    anchor: None,
-                })
-            })
-            .clone()
+        map.get(name).cloned()
     })
 }
 
-/// A sprite-sheet animation instance, if the sheet exists.
-fn sheet_sprite(name: &str) -> Option<(Gd<Sprite2D>, u32, f32)> {
+/// A sprite for one row of effect sheet `name`: (sprite, first frame index, def).
+fn sheet_sprite(name: &str, row: &str) -> Option<(Gd<Sprite2D>, i32, SheetDef)> {
     let def = sheet(name)?;
-    let tex = godot::tools::try_load::<Texture2D>(&def.path).ok()?;
+    let path = def.texture_path(VFX_DIR, name);
+    if !ResourceLoader::singleton().exists(&path) {
+        return None;
+    }
+    let tex = godot::tools::try_load::<Texture2D>(&path).ok()?;
     let size = tex.get_size();
-    let frames = if def.frames > 0 {
-        def.frames
-    } else {
-        ((size.x / size.y.max(1.0)).round() as u32).max(1)
-    };
+    let cols = ((size.x as u32) / def.cell[0].max(1)).max(1);
+    let rows = ((size.y as u32) / def.cell[1].max(1)).max(1);
     let mut s = Sprite2D::new_alloc();
     s.set_texture(&tex);
-    s.set_hframes(frames as i32);
-    if let Some([ax, ay]) = def.anchor {
-        s.set_centered(false);
-        s.set_offset(Vector2::new(-ax, -ay));
-    }
-    Some((s, frames, def.fps))
+    s.set_hframes(cols as i32);
+    s.set_vframes(rows as i32);
+    let [ax, ay] = def
+        .anchor
+        .unwrap_or([def.cell[0] as f32 / 2.0, def.cell[1] as f32 / 2.0]);
+    s.set_centered(false);
+    s.set_offset(Vector2::new(-ax, -ay));
+    let base = (def.row(row).min(rows - 1) * cols) as i32;
+    s.set_frame(base);
+    Some((s, base, def))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,8 +121,8 @@ enum Motion {
     Fade { grow: f32 },
     /// Floating number: rise and fade.
     Rise { start: Vector2, rise: f32 },
-    /// Sprite-sheet animation; freed after the last frame.
-    Sheet { frames: u32, fps: f32 },
+    /// Sprite-sheet animation from frame `base`; freed after the last frame.
+    Sheet { base: i32, frames: u32, fps: f32 },
     /// Particles: just wait for them to finish.
     Wait,
     /// Ping marker: bob, then fade.
@@ -200,10 +176,10 @@ impl INode2D for FxLayer {
                     let a = if u > 0.6 { 1.0 - (u - 0.6) / 0.4 } else { 1.0 };
                     t.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
                 }
-                Motion::Sheet { frames, fps } => {
+                Motion::Sheet { base, frames, fps } => {
                     let f = ((t.age * fps) as u32).min(frames.saturating_sub(1));
                     if let Ok(mut s) = t.node.clone().try_cast::<Sprite2D>() {
-                        s.set_frame(f as i32);
+                        s.set_frame(base + f as i32);
                     }
                 }
                 Motion::Wait => {}
@@ -236,17 +212,31 @@ impl FxLayer {
         });
     }
 
-    /// Tries a sprite-sheet effect; returns false if there is no sheet for `name`.
-    fn try_sheet(&mut self, name: &'static str, pos: V2, flip: f32, rot: f32, tint: Color) -> bool {
-        let Some((mut s, frames, fps)) = sheet_sprite(name) else {
+    /// Plays row `row` of effect sheet `sheet_name` at `pos`; false if the sheet is missing.
+    #[allow(clippy::too_many_arguments)]
+    fn try_sheet(
+        &mut self,
+        label: &'static str,
+        sheet_name: &str,
+        row: &str,
+        pos: V2,
+        flip: f32,
+        rot: f32,
+        tint: Color,
+    ) -> bool {
+        let Some((mut s, base, def)) = sheet_sprite(sheet_name, row) else {
             return false;
         };
         s.set_position(gv(pos));
         s.set_scale(Vector2::new(flip, 1.0));
         s.set_rotation(rot);
-        s.set_modulate(tint);
-        let life = frames as f32 / fps.max(1.0);
-        self.add(name, s.upcast(), life, Motion::Sheet { frames, fps });
+        s.set_self_modulate(tint);
+        let motion = Motion::Sheet {
+            base,
+            frames: def.frames,
+            fps: def.fps,
+        };
+        self.add(label, s.upcast(), def.duration(), motion);
         true
     }
 
@@ -273,13 +263,14 @@ impl FxLayer {
             }
         };
         let flip = if dir[0] < 0 { -1.0 } else { 1.0 };
-        if self.try_sheet(
-            name,
-            center,
-            if dir[1] == 0 { flip } else { 1.0 },
-            if dir[1] == 0 { 0.0 } else { angle },
-            tint,
-        ) {
+        // Sheet anchor is the attacker's chest, ~16 px above the feet; rows are pre-drawn.
+        let row = match dir[1] {
+            -1 => "up",
+            1 => "down",
+            _ => "side",
+        };
+        let chest = V2::new(feet.x, feet.y - 16.0);
+        if self.try_sheet(name, "slash_arc", row, chest, flip, 0.0, tint) {
             return;
         }
         // Placeholder: a crescent.
@@ -313,7 +304,7 @@ impl FxLayer {
         } else {
             Color::from_rgba8(255, 250, 230, 255)
         };
-        if self.try_sheet("hit_spark", pos, 1.0, rot, tint) {
+        if self.try_sheet("hit_spark", "hit_spark", "", pos, 1.0, rot, tint) && !crit {
             return;
         }
         let mut p = particles(if crit { 16 } else { 10 }, 0.28, tint);
@@ -353,13 +344,15 @@ impl FxLayer {
             Dust::Wall => "dust_wall",
         };
         let f = f32::from(facing.signum());
-        if self.try_sheet(
-            name,
-            feet,
-            if f == 0.0 { 1.0 } else { f },
-            0.0,
-            Color::WHITE,
-        ) {
+        let flip = if f == 0.0 { 1.0 } else { f };
+        let sheet_name = match kind {
+            Dust::Land | Dust::Jump => Some("land_dust"),
+            Dust::Dash => Some("dash_puff"),
+            Dust::Wall => None,
+        };
+        if let Some(sn) = sheet_name
+            && self.try_sheet(name, sn, "", feet, flip, 0.0, Color::WHITE)
+        {
             return;
         }
         let tint = Color::from_rgba8(190, 180, 160, 200);
@@ -413,10 +406,10 @@ impl FxLayer {
 
     /// Enemy death: a burst of chunks in the enemy's colour plus a white pop.
     pub fn death_burst(&mut self, center: V2, tint: Color) {
-        if self.try_sheet("death_burst", center, 1.0, 0.0, Color::WHITE) {
-            return;
-        }
-        let mut p = particles(26, 0.7, tint);
+        let poof = V2::new(center.x, center.y + 4.0);
+        let sheet = self.try_sheet("death_poof", "death_poof", "", poof, 1.0, 0.0, Color::WHITE);
+        // Chunks in the enemy's colour fly either way; the white pop only without the sheet.
+        let mut p = particles(if sheet { 14 } else { 26 }, 0.7, tint);
         p.set_direction(Vector2::new(0.0, -1.0));
         p.set_spread(180.0);
         p.set_param_min(Parameter::INITIAL_LINEAR_VELOCITY, 60.0);
@@ -426,6 +419,9 @@ impl FxLayer {
         p.set_gravity(Vector2::new(0.0, 420.0));
         p.set_position(gv(center));
         self.add("death_burst", p.upcast(), 0.8, Motion::Wait);
+        if sheet {
+            return;
+        }
         let mut ring = Polygon2D::new_alloc();
         ring.set_polygon(&circle(10.0, 12));
         ring.set_color(Color::from_rgba8(255, 255, 255, 220));
@@ -437,7 +433,7 @@ impl FxLayer {
 
     /// Green sparkles (revive, heal, respawn).
     pub fn sparkle(&mut self, feet: V2) {
-        if self.try_sheet("heal", feet, 1.0, 0.0, Color::WHITE) {
+        if self.try_sheet("heal_aura", "heal_aura", "", feet, 1.0, 0.0, Color::WHITE) {
             return;
         }
         let mut p = particles(14, 0.8, Color::from_rgba8(140, 255, 160, 230));
@@ -450,6 +446,51 @@ impl FxLayer {
         self.add("sparkle", p.upcast(), 0.9, Motion::Wait);
     }
 
+    /// Level-up burst at the feet.
+    pub fn level_up(&mut self, feet: V2) {
+        if !self.try_sheet("level_up", "level_up", "", feet, 1.0, 0.0, Color::WHITE) {
+            self.sparkle(feet);
+        }
+    }
+
+    /// Damage number from the `damage_digits` glyph sheet; false if the sheet is missing.
+    fn sheet_number(
+        &mut self,
+        start: Vector2,
+        text: &str,
+        row: &str,
+        scale: f32,
+        life: f32,
+        rise: f32,
+    ) -> bool {
+        let Some(def) = sheet("damage_digits") else {
+            return false;
+        };
+        let cells = def.glyph_cells(text);
+        if cells.is_empty() {
+            return false;
+        }
+        let advance = def.advance.unwrap_or(def.cell[0] as f32);
+        let width = advance * (cells.len() as f32 - 1.0);
+        let mut root = Node2D::new_alloc();
+        for (i, cell) in cells.iter().enumerate() {
+            let Some((mut g, base, _)) = sheet_sprite("damage_digits", row) else {
+                return false;
+            };
+            g.set_frame(base + *cell as i32);
+            g.set_offset(Vector2::new(
+                -(def.cell[0] as f32) / 2.0,
+                -(def.cell[1] as f32) / 2.0,
+            ));
+            g.set_position(Vector2::new(i as f32 * advance - width / 2.0, 0.0));
+            root.add_child(&g);
+        }
+        root.set_scale(Vector2::new(scale, scale));
+        root.set_position(start);
+        self.add("damage_number", root, life, Motion::Rise { start, rise });
+        true
+    }
+
     /// Floating damage number above `pos`. Crits are bigger, warmer and end in "!".
     pub fn damage_number(
         &mut self,
@@ -460,6 +501,22 @@ impl FxLayer {
         life: f32,
         rise: f32,
     ) {
+        // Small horizontal scatter so simultaneous numbers don't overlap.
+        let scatter = ((amount * 37) % 9 - 4) as f32;
+        let at = gv(pos) + Vector2::new(scatter, 0.0);
+        let row = match (against_player, crit) {
+            (true, _) => "player_hurt",
+            (false, true) => "crit",
+            (false, false) => "damage",
+        };
+        let (scale, l2, r2) = if crit {
+            (1.5, life * 1.3, rise * 1.3)
+        } else {
+            (1.0, life, rise)
+        };
+        if self.sheet_number(at, &damage_text(amount, crit), row, scale, l2, r2) {
+            return;
+        }
         let mut l = Label::new_alloc();
         l.set_text(&damage_text(amount, crit));
         let size = if crit { 12 } else { 8 };

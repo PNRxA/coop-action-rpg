@@ -69,6 +69,9 @@ pub mod ev {
     pub const LEFT: &str = "coop_player_left";
     pub const AMBIENCE_CAVE: &str = "ambience_cave";
     pub const CHECKPOINT: &str = "checkpoint_activated";
+    pub const CHEST: &str = "chest_opened";
+    pub const INVENTORY_OPEN: &str = "inventory_opened";
+    pub const INVENTORY_CLOSE: &str = "inventory_closed";
 }
 
 /// How one event is mixed and limited.

@@ -1,0 +1,324 @@
+{
+  "chest": {
+    "sheet": "res://assets/props/chest.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": [
+      6,
+      12,
+      20,
+      19
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 4,
+        "fps": 12,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "checkpoint_shrine": {
+    "sheet": "res://assets/props/checkpoint_shrine.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "inactive": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "active": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": true
+      }
+    }
+  },
+  "gate": {
+    "sheet": "res://assets/props/gate.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "breakables": {
+    "sheet": "res://assets/props/breakables.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": {
+      "pot": [
+        10,
+        16,
+        12,
+        15
+      ],
+      "crate": [
+        8,
+        16,
+        16,
+        15
+      ]
+    },
+    "animations": {
+      "pot": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "pot_break": {
+        "row": 1,
+        "frames": 5,
+        "fps": 14,
+        "loop": false
+      },
+      "crate": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "crate_break": {
+        "row": 3,
+        "frames": 5,
+        "fps": 14,
+        "loop": false
+      }
+    }
+  },
+  "spikes": {
+    "sheet": "res://assets/props/spikes.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 6,
+    "anchor": [
+      8,
+      15
+    ],
+    "collision": [
+      0,
+      6,
+      16,
+      10
+    ],
+    "animations": {
+      "static": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "retract_cycle": {
+        "row": 1,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      }
+    },
+    "note": "floor spikes; rotate the node for wall/ceiling. Damage only while t>=0.6 (frames 0-1 of cycle)."
+  },
+  "moving_platform": {
+    "sheet": "res://assets/props/moving_platform.png",
+    "cell": [
+      48,
+      16
+    ],
+    "columns": 2,
+    "anchor": [
+      24,
+      3
+    ],
+    "collision": [
+      1,
+      3,
+      46,
+      6
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 2,
+        "fps": 4,
+        "loop": true
+      }
+    },
+    "note": "solid or one-way; anchor = top surface centre"
+  },
+  "coin_drop": {
+    "sheet": "res://assets/props/coin_drop.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 6,
+    "anchor": [
+      8,
+      13
+    ],
+    "collision": [
+      3,
+      3,
+      10,
+      11
+    ],
+    "animations": {
+      "spin": {
+        "row": 0,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      }
+    }
+  },
+  "potion_drop": {
+    "sheet": "res://assets/props/potion_drop.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      14
+    ],
+    "collision": [
+      4,
+      4,
+      9,
+      11
+    ],
+    "animations": {
+      "health": {
+        "row": 0,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "mana": {
+        "row": 1,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      },
+      "swift": {
+        "row": 2,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      }
+    }
+  },
+  "merchant": {
+    "sheet": "res://assets/props/merchant.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    },
+    "note": "NPC 'Pell the Wandering Moth' - talk/shop trigger"
+  },
+  "signpost": {
+    "sheet": "res://assets/props/signpost.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  }
+}

@@ -29,7 +29,6 @@
     "offset_y": -28.0
   },
   "combat": {
-    "crit_multiplier": 2,
     "knockback_side": [
       150.0,
       -90.0

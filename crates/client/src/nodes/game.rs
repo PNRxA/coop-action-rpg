@@ -9,12 +9,17 @@
 mod combat;
 mod settings;
 
+mod characters;
+mod menus;
+mod rpg;
+mod selftest;
+
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 
 use coop_protocol::{
     Appearance, ClientMsg, EntityId, EquipSlot, GameEvent, PROTOCOL_VERSION, PartRef, PlayerId,
-    PlayerInfo, Rarity, ServerMsg, Slot, normalize_player_name, normalize_world_code,
+    PlayerInfo, ServerMsg, Slot, normalize_player_name, normalize_world_code,
 };
 use godot::classes::{
     CanvasLayer, CollisionShape2D, Control, INode, Input, Label, LineEdit, Node2D, Os, Polygon2D,
@@ -28,9 +33,10 @@ use super::player::PlayerAvatar;
 use super::remote_player::RemotePlayer;
 use super::{layers, now_secs, rect_arr, rect_points, ui};
 use crate::logic::audio::{Track, ev};
-use crate::logic::character::{Character, INVENTORY_CAPACITY, item_def, item_display_name};
+use crate::logic::character::Character;
+use crate::logic::items::{Item, equip_slot_name};
 use crate::logic::level::{Level, TEST_LEVEL};
-use crate::logic::loot::{Rng, roll_drop};
+use crate::logic::loot::Rng;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::options::LaunchOptions;
@@ -40,7 +46,6 @@ use crate::nodes::audio;
 
 const STATE_RATE: f32 = 1.0 / 20.0;
 const ENTITY_RATE: f32 = 1.0 / 15.0;
-const DROP_CHANCE: u32 = 45;
 const DEFAULT_SERVER: &str = "ws://127.0.0.1:7777";
 
 /// One play session (solo or online). Lives only while playing.
@@ -64,6 +69,7 @@ struct Session {
     time: f32,
     rng: Rng,
     combat: combat::Combat,
+    rpg: rpg::RpgSession,
 }
 
 impl Session {
@@ -117,6 +123,8 @@ pub struct Game {
     /// Remembered menu values between screens.
     last_address: String,
     last_world: String,
+    /// Profiles, character menu, self-test (see `game/menus.rs`).
+    rpg: menus::RpgState,
 }
 
 #[godot_api]
@@ -132,14 +140,14 @@ impl INode for Game {
         let user_dir = ProjectSettings::singleton()
             .globalize_path("user://")
             .to_string();
-        self.save_path = PathBuf::from(user_dir).join(self.opts.save_file_name());
-        self.character = match Character::load_from(&self.save_path) {
-            Ok(c) => {
-                godot_print!("[game] loaded character '{}' (Lv{})", c.name, c.level);
-                c
+        self.init_profiles(PathBuf::from(user_dir));
+        if self.opts.rpg_selftest {
+            if self.opts.connect.is_none() {
+                self.create_profile("Selftest");
             }
-            Err(_) => Character::new("Wanderer"),
-        };
+            self.rpg.selftest = Some(selftest::SelfTest::new(self.opts.shots.clone()));
+            self.rpg.peaceful = self.opts.connect.is_none();
+        }
         if let Some(name) = &self.opts.name {
             self.character.name = normalize_player_name(name);
         }
@@ -187,10 +195,14 @@ impl INode for Game {
     }
 
     fn physics_process(&mut self, delta: f64) {
+        self.selftest_tick(delta as f32);
+        self.menu_hotkeys();
+        let paused = self.sim_paused();
         let Some(mut s) = self.session.take() else {
             return;
         };
-        let keep = self.tick_session(&mut s, delta as f32);
+        let quit = std::mem::take(&mut self.rpg.quit_requested);
+        let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
         if keep {
             self.session = Some(s);
         } else {
@@ -201,6 +213,7 @@ impl INode for Game {
 
     fn exit_tree(&mut self) {
         self.save_character();
+        super::theme::release();
     }
 }
 
@@ -224,6 +237,8 @@ fn check_input_map() {
         "attack",
         "dash",
         "menu",
+        "inventory",
+        "use_potion",
     ] {
         if !map.has_action(action) {
             godot_warn!("input action '{action}' missing from project.godot");
@@ -266,8 +281,9 @@ fn bot_input(t: f32, prev_t: f32) -> MoveInput {
 // ---------------------------------------------------------------------------------------------
 
 impl Game {
-    fn set_ui(&mut self, root: Gd<Control>) {
+    fn set_ui(&mut self, mut root: Gd<Control>) {
         self.clear_ui();
+        super::theme::apply(&mut root);
         if let Some(layer) = &mut self.ui_layer {
             layer.add_child(&root);
         }
@@ -293,6 +309,13 @@ impl Game {
         let gd = self.to_gd();
         let (root, mut col) = ui::centered_panel();
         col.add_child(&ui::label("coop-action-rpg", ui::FONT_TITLE));
+        col.add_child(&ui::label(
+            &format!(
+                "Character: {} (Lv {})",
+                self.character.name, self.character.level
+            ),
+            ui::FONT,
+        ));
         let address = ui::line_edit(&self.last_address, DEFAULT_SERVER);
         let world = ui::line_edit(&self.last_world, "world code");
         let name = ui::line_edit(&self.character.name, "your name");
@@ -319,14 +342,20 @@ impl Game {
             .signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.on_customise_pressed());
+        let chars = ui::button("Characters");
+        chars
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| g.show_profiles());
         buttons.add_child(&join);
         buttons.add_child(&solo);
         buttons.add_child(&custom);
         buttons.add_child(&settings);
+        buttons.add_child(&chars);
         col.add_child(&buttons);
 
         let status = ui::label(
-            "Arrows/WASD move, Space jump, J/X slash (hold up/down to aim), K/C dash, Esc menu",
+            "Arrows/WASD move, Space jump, J/X slash (up/down aims), K/C dash, Q tonic, Tab bag, Esc menu",
             ui::FONT_SMALL,
         );
         col.add_child(&status);
@@ -461,21 +490,21 @@ impl Game {
             p.bind_mut().set_appearance(&look);
         }
         let c = &self.character;
-        let st = c.stats();
+        let p = c.combat();
         let mut text = format!(
-            "{}  Lv{}\nHP {}  ATK {}  DEF {}\nCRIT {}%  SPD {:+}%\n\nEquipped:\n",
-            c.name, c.level, st.max_hp, st.attack, st.defense, st.crit, st.speed
+            "{}  Lv{}\nHP {}  ATK {}  DEF {}\nCRIT {}%  SPD x{:.2}\n\nEquipped:\n",
+            c.name, c.level, p.max_hp, p.attack, p.defence, p.crit_pct, p.speed_mul
         );
         for slot in EquipSlot::ALL {
             if let Some(it) = c.equipment.get(&slot) {
-                text.push_str(&format!(" {:?}: {}\n", slot, item_display_name(it)));
+                text.push_str(&format!(
+                    " {}: {}\n",
+                    equip_slot_name(slot),
+                    it.display_name()
+                ));
             }
         }
-        text.push_str(&format!(
-            "\nBag {}/{}",
-            c.inventory.len(),
-            INVENTORY_CAPACITY
-        ));
+        text.push_str(&format!("\nBag {}/{}", c.bag.used(), c.bag.len()));
         if let Some(l) = &mut self.creator_info {
             l.set_text(&text);
         }
@@ -487,7 +516,14 @@ impl Game {
         let cur = self.character.appearance.get(slot);
         let id = cur.map_or(0, |p| i32::from(p.id));
         let span = count - min + 1;
-        let next = (id - min + delta).rem_euclid(span) + min;
+        let mut next = (id - min + delta).rem_euclid(span) + min;
+        // Gear slots only offer parts the character owns (wardrobe rule).
+        for _ in 0..span {
+            if next == 0 || self.character.owns_look(slot, next as u16) {
+                break;
+            }
+            next = (next - min + delta.signum()).rem_euclid(span) + min;
+        }
         let tint = cur.map_or(DYES[8], |p| p.tint);
         let part = (next > 0).then(|| PartRef::new(next as u16, tint));
         self.character.appearance.set(slot, part);
@@ -519,7 +555,7 @@ impl Game {
 
     fn unequip_all(&mut self) {
         for slot in EquipSlot::ALL {
-            self.character.unequip(slot);
+            let _ = self.character.unequip(slot);
         }
         self.refresh_creator();
     }
@@ -560,8 +596,7 @@ impl Game {
         {
             let mut p = player.bind_mut();
             p.setup(level.spawn, &look, level.pixel_size());
-            let st = self.character.stats();
-            p.set_stats(st.max_hp, st.speed, self.character.level);
+            p.apply_combat(&self.character.combat(), self.character.level);
             p.hp = p.max_hp;
         }
 
@@ -577,10 +612,21 @@ impl Game {
         }
 
         let mut hud = ui::label("", ui::FONT_SMALL);
-        hud.set_position(Vector2::new(4.0, 2.0));
-        if let Some(layer) = &mut self.ui_layer {
-            layer.add_child(&hud);
-        }
+        hud.set_position(Vector2::new(6.0, 52.0));
+        let rpg = match &mut self.ui_layer {
+            Some(layer) => {
+                layer.add_child(&hud);
+                rpg::RpgSession::new(&mut world_root, &level, layer)
+            }
+            None => {
+                let mut layer = CanvasLayer::new_alloc();
+                self.base_mut().add_child(&layer);
+                layer.add_child(&hud);
+                let r = rpg::RpgSession::new(&mut world_root, &level, &mut layer);
+                self.ui_layer = Some(layer);
+                r
+            }
+        };
 
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
@@ -617,6 +663,7 @@ impl Game {
             time: 0.0,
             rng: Rng::new(seed),
             combat,
+            rpg,
         };
         let mode = if s.net.is_some() { "online" } else { "solo" };
         s.toast(format!(
@@ -628,12 +675,15 @@ impl Game {
 
     fn end_session(&mut self, mut s: Session) {
         self.combat_end(&mut s);
+        self.close_menu();
         let Session {
             mut world_root,
             mut hud,
             net,
+            mut rpg,
             ..
         } = s;
+        rpg.free();
         drop(net); // sends Leave
         world_root.queue_free();
         hud.queue_free();
@@ -654,13 +704,11 @@ impl Game {
         }
 
         // 2. Input.
-        let input = if self.opts.bot {
+        let input = if self.menu_is_open() {
+            MoveInput::default()
+        } else if self.opts.bot {
             bot_input(s.time, prev_t)
         } else {
-            if Input::singleton().is_action_just_pressed("menu") {
-                audio::play(ev::UI_CANCEL);
-                return false;
-            }
             read_input()
         };
         let input = self.combat_input(s, input, dt);
@@ -692,6 +740,10 @@ impl Game {
         }
         // Remote audio, downed/revive, camera, music, combat HUD.
         self.combat_post(s, dt);
+
+        // 6b. Loot, chests, checkpoints, potions, HUD.
+        let accept = !self.menu_is_open();
+        self.rpg_tick(s, dt, accept);
 
         // 7. Outgoing snapshots.
         if s.net.is_some() && s.my_id.is_some() {
@@ -745,40 +797,26 @@ impl Game {
     }
 
     /// Everyone in the world gets XP and their own loot roll for each kill.
-    fn grant_kill_rewards(&mut self, s: &mut Session, xp: u32, enemy_level: u16) {
+    /// Everyone in the world gets XP; each player rolls their own loot, popping out at `pos`.
+    fn grant_kill_rewards(&mut self, s: &mut Session, xp: u32, enemy_level: u16, pos: V2) {
+        if xp > 0 {
+            godot_print!("[game] +{xp} XP from a kill");
+        }
         let gained = self.character.add_xp(xp);
         if gained > 0 {
             audio::play(ev::LEVEL_UP);
-            s.toast(format!("Level up! Now Lv{}", self.character.level));
+            let feet = s.player.bind().feet();
+            s.combat.fx.bind_mut().level_up(feet);
+            s.toast(format!(
+                "Level up! Now Lv{} (+{} stat points)",
+                self.character.level,
+                gained * crate::logic::stats::POINTS_PER_LEVEL
+            ));
+            let mut p = s.player.bind_mut();
+            p.hp = p.max_hp;
         }
-        if let Some(item) = roll_drop(
-            &mut s.rng,
-            enemy_level.max(self.character.level / 2),
-            DROP_CHANCE,
-        ) {
-            let name = item_display_name(&item);
-            let rarity = item.rarity;
-            match self.character.add_item(item) {
-                Ok(()) => {
-                    let idx = self.character.inventory.len() - 1;
-                    let equipped = self.character.equip_if_better(idx);
-                    audio::play(if rarity >= Rarity::Rare {
-                        ev::RARE_ITEM
-                    } else if equipped {
-                        ev::EQUIP
-                    } else {
-                        ev::ITEM
-                    });
-                    s.toast(format!(
-                        "Found {name}{}",
-                        if equipped { " (equipped)" } else { "" }
-                    ));
-                    if rarity >= Rarity::Rare {
-                        s.send(ClientMsg::Event(GameEvent::LootFound { rarity, name }));
-                    }
-                }
-                Err(_) => s.toast("Bag full!"),
-            }
+        if pos != V2::ZERO {
+            self.on_kill_loot(s, pos, enemy_level);
         }
         self.sync_character(s);
         self.save_character();
@@ -786,16 +824,7 @@ impl Game {
 
     /// Pushes character stats/appearance to the avatar and (if changed) to other players.
     fn sync_character(&self, s: &mut Session) {
-        let st = self.character.stats();
-        s.player
-            .bind_mut()
-            .set_stats(st.max_hp, st.speed, self.character.level);
-        let look = self.character.effective_appearance();
-        if look != s.sent_appearance {
-            s.player.bind_mut().set_appearance(&look);
-            s.send(ClientMsg::SetAppearance(look.clone()));
-            s.sent_appearance = look;
-        }
+        self.apply_character(s);
     }
 
     fn spawn_remote(&mut self, s: &mut Session, info: PlayerInfo, now: f64) {
@@ -895,6 +924,7 @@ impl Game {
                 }
             }
             ServerMsg::AppearanceChanged { id, appearance } => {
+                godot_print!("[net] appearance changed: {}", s.remote_name(id));
                 if let Some(r) = s.remotes.get_mut(&id) {
                     r.bind_mut().set_appearance(&appearance);
                 }
@@ -942,9 +972,11 @@ impl Game {
                     );
                 }
             }
-            GameEvent::EntityDied { entity, xp, .. } => {
+            GameEvent::EntityDied {
+                entity, xp, pos, ..
+            } => {
                 let level = s.enemies.get(&entity).map_or(1, |e| e.bind().kind_level());
-                self.grant_kill_rewards(s, xp, level);
+                self.grant_kill_rewards(s, xp, level, V2::from_arr(pos));
             }
             GameEvent::LootFound { name, .. } => {
                 let who = s.remote_name(from);
@@ -965,12 +997,6 @@ impl Game {
         while s.toasts.front().is_some_and(|t| t.1 <= 0.0) {
             s.toasts.pop_front();
         }
-        let c = &self.character;
-        let st = c.stats();
-        let (hp, max) = {
-            let p = s.player.bind();
-            (p.hp, p.max_hp)
-        };
         let net = match (&s.net, s.my_id) {
             (None, _) => "Solo (offline)".to_owned(),
             (Some(_), None) => format!(
@@ -984,23 +1010,12 @@ impl Game {
                 if s.is_authority() { "  [sim host]" } else { "" }
             ),
         };
-        let weapon = c
+        let weapon = self
+            .character
             .equipment
             .get(&EquipSlot::Weapon)
-            .and_then(|i| item_def(i.def))
-            .map_or("fists", |d| d.name);
-        let mut text = format!(
-            "{}  Lv{}  HP {hp}/{max}  XP {}/{}\nATK {} DEF {} CRIT {}%  {weapon}  Bag {}/{}\n{net}",
-            c.name,
-            c.level,
-            c.xp,
-            Character::xp_to_next(c.level),
-            st.attack,
-            st.defense,
-            st.crit,
-            c.inventory.len(),
-            INVENTORY_CAPACITY,
-        );
+            .map_or_else(|| "fists".to_owned(), Item::display_name);
+        let mut text = format!("{}  ({weapon})\n{net}", self.character.name);
         for (msg, _) in &s.toasts {
             text.push('\n');
             text.push_str(msg);

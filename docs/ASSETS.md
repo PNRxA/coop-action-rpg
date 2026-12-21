@@ -93,10 +93,12 @@ frames 1–2.
   in the save/protocol are these numbers (id 1 → `_01`). Ids 0 means "none" for optional slots
   (cape, headgear, hair, top, bottom, weapon). The creator offers every consecutive variant it
   finds on disk.
-- Equipment items reference variants by number (see `ITEMS` in
-  `crates/client/src/logic/character.rs`): e.g. weapon 1 Rusty Blade, weapon 2 Long Blade,
-  headgear 1 Leaf Cap, headgear 2 Iron Helm, top 2 Padded Tunic, bottom 2 Traveller Trousers,
-  cape 1 Wind Cape. Keep variant numbers stable once used.
+- Equipment items reference variants by number (see `ITEM_DB` in
+  `crates/client/src/logic/items.rs`; item id = slot base + variant, e.g. weapon variant 3 is item
+  103). There is one item per planned variant: headgear 1–10, top 1–10, bottom 1–8, cape 1–5,
+  weapon 1–8. Weapon variants map to classes: 1 short blade, 2 long blade, 3 hammer, 4 spear,
+  5 dagger, 6 axe, 7 staff, 8 scythe — draw them to read as that class. Keep variant numbers
+  stable once used.
 - **Hitbox reference:** the physics body is 10×26 px standing on the anchor; the side slash
   hitbox reaches ~30 px in front, up-slash ~30 px above the head, down-slash ~28 px below the feet.
   Keep the silhouette roughly within those bounds so hits read correctly.
@@ -150,9 +152,16 @@ fall back to the table above. Names must match the table.
 
 ## UI (suggested)
 
-- Item icons 16×16 in one atlas (`ui/items.png`, row-major by item id).
-- HUD frame, HP bar (9-slice), XP bar, panel 9-slice, button states, cursor.
-- A pixel font (OFL licence) at 8 px and 16 px for HUD/menus.
+All UI styling is in `crates/client/src/nodes/theme.rs`; these files are picked up automatically
+when present (missing ones fall back to flat colours):
+
+- `ui/theme.tres` — a complete Godot Theme; if present it replaces the generated one entirely.
+- `ui/font.fnt` / `font.ttf` / `font.otf` — pixel font (OFL licence), used at 8/10/16 px.
+- `ui/panel.png`, `ui/button.png`, `ui/button_focus.png`, `ui/slot.png` — 9-slice textures with
+  6 px margins (slot frames are tinted with the item's rarity colour, so draw them light/grey).
+- `ui/items/item_<id>.png` — 16×16 item icons by item id (e.g. `item_103.png`, `item_901.png`).
+- Later: HP/XP bar textures (currently flat `HpBar`/`XpBar`/`CdBar` theme styles).
+- Rarity colours: common light grey, uncommon green, rare blue, epic purple.
 
 ## Audio (suggested)
 

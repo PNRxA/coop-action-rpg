@@ -39,7 +39,7 @@ impl Game {
         });
         col.add_child(&back);
         col.add_child(&ui::label(
-            "In game: E (hold) revive a downed teammate, Q ping",
+            "In game: E (hold) revive a downed teammate, G ping",
             ui::FONT_SMALL,
         ));
         self.set_ui(root);

@@ -19,3 +19,6 @@ Thumbs.db
 
 # Local saves / logs
 *.log
+
+# Local agent worktrees
+.claude/worktrees/

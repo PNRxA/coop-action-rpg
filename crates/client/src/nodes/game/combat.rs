@@ -49,8 +49,8 @@ pub(super) fn load_tuning() -> Tuning {
 pub(super) fn ensure_combat_actions() {
     let mut map = InputMap::singleton();
     for (action, key, joy) in [
-        ("interact", Key::E, JoyButton::Y),
-        ("ping", Key::Q, JoyButton::LEFT_SHOULDER),
+        ("interact", Key::E, JoyButton::B),
+        ("ping", Key::G, JoyButton::LEFT_SHOULDER),
     ] {
         if map.has_action(action) {
             continue;
@@ -68,7 +68,7 @@ pub(super) fn ensure_combat_actions() {
 /// Per-session combat state.
 pub(super) struct Combat {
     pub tuning: Tuning,
-    fx: Gd<FxLayer>,
+    pub(super) fx: Gd<FxLayer>,
     camera: Gd<GameCamera>,
     hud: CombatHud,
     vitals: Vitals,
@@ -90,6 +90,7 @@ pub(super) struct Combat {
     wall_dust_t: f32,
     clank_swing: u32,
     interact_held: bool,
+    forced_down: bool,
     status_t: f32,
     bot_attack_t: f32,
     bot_jump_t: f32,
@@ -149,6 +150,7 @@ impl Combat {
             wall_dust_t: 0.0,
             clank_swing: u32::MAX,
             interact_held: false,
+            forced_down: false,
             status_t: 0.0,
             bot_attack_t: 0.0,
             bot_jump_t: 0.0,
@@ -168,7 +170,8 @@ impl Combat {
         }
     }
 
-    fn knockback(&self, dir: AttackDir, facing: i8, crit: bool) -> V2 {
+    /// Knockback for a hit; `weapon_mul` is the equipped weapon class's knockback multiplier.
+    fn knockback(&self, dir: AttackDir, facing: i8, crit: bool, weapon_mul: f32) -> V2 {
         let c = &self.tuning.combat;
         let k = match dir {
             AttackDir::Side => {
@@ -177,6 +180,7 @@ impl Combat {
             AttackDir::Up => V2::from_arr(c.knockback_up),
             AttackDir::Down => V2::from_arr(c.knockback_down),
         };
+        let k = k * weapon_mul.clamp(0.3, 3.0);
         if crit { k * c.crit_knockback_mul } else { k }
     }
 }
@@ -233,6 +237,16 @@ impl Game {
     ) -> MoveInput {
         let frozen = s.combat.player_stop.tick(dt);
         s.player.bind_mut().frozen = frozen;
+        if let Some(at) = self.opts.down_after
+            && s.time >= at
+            && !s.combat.forced_down
+            && s.allies_present()
+            && s.combat.vitals.is_alive()
+        {
+            s.combat.forced_down = true;
+            godot_print!("[combat] test hook: dropping to 0 HP");
+            s.player.bind_mut().kill_now();
+        }
         if let Some(cap) = self.opts.max_hp {
             let mut p = s.player.bind_mut();
             p.max_hp = p.max_hp.min(cap);
@@ -278,9 +292,10 @@ impl Game {
         if let Some(dir) = out.events.attack {
             let weapon = weapon_class(
                 self.character
-                    .effective_appearance()
-                    .get(coop_protocol::Slot::Weapon)
-                    .map(|p| p.id),
+                    .equipment
+                    .get(&coop_protocol::EquipSlot::Weapon)
+                    .and_then(|w| w.def())
+                    .and_then(|d| d.weapon_class()),
             );
             let d = dir_vec(dir, facing);
             s.send(coop_protocol::ClientMsg::Event(GameEvent::AttackStarted {
@@ -328,7 +343,6 @@ impl Game {
         }
 
         // Hits this tick.
-        let stats = self.character.stats();
         let mut landed_any = false;
         for (eid, dir) in out.hits.iter().copied() {
             let Some((center, alive)) = s.enemies.get(&eid).map(|e| {
@@ -341,14 +355,9 @@ impl Game {
                 continue;
             }
             landed_any = true;
-            let crit = s.rng.chance(stats.crit.max(0) as u32);
-            let mult = if crit {
-                s.combat.tuning.combat.crit_multiplier.max(1)
-            } else {
-                1
-            };
-            let damage = stats.attack.max(1) * mult;
-            let knock = s.combat.knockback(dir, facing, crit);
+            // RPG stats: Attack x weapon class, crit chance, fury buff (`Game::roll_hit`).
+            let (damage, weapon_knock, crit) = self.roll_hit(s);
+            let knock = s.combat.knockback(dir, facing, crit, weapon_knock);
             s.combat.hit_seq = s.combat.hit_seq.wrapping_add(1);
             let seq = s.combat.hit_seq;
 
@@ -426,7 +435,7 @@ impl Game {
 
     /// Enemy contact/lunge damage to the local player (victim-authoritative).
     pub(super) fn combat_contact_damage(&mut self, s: &mut Session) {
-        if !s.combat.vitals.is_alive() || !s.player.bind().alive() {
+        if !s.combat.vitals.is_alive() || !s.player.bind().alive() || self.rpg.peaceful {
             return;
         }
         let hb = s.player.bind().hurtbox();
@@ -440,8 +449,9 @@ impl Game {
         };
         let players = s.combat.scale_players.max(1);
         let amount = scaled_damage(base, players, &s.combat.tuning.coop);
-        let defense = self.character.stats().defense;
-        let dealt = s.player.bind_mut().take_damage(amount, defense, from_x);
+        // Defence from the RPG stats (CombatProfile::damage_taken).
+        let amount = self.character.combat().damage_taken(amount);
+        let dealt = s.player.bind_mut().take_damage(amount, 0, from_x);
         let Some(dealt) = dealt else {
             return;
         };
@@ -473,26 +483,36 @@ impl Game {
             source.0
         );
         if hp <= 0 {
-            let allies = s.allies_present();
-            match s.combat.vitals.on_lethal(allies, &s.combat.tuning.coop) {
-                Some(LifeEvent::Downed) => {
-                    s.player.bind_mut().downed = true;
-                    let bleed = s.combat.tuning.coop.bleed_out;
-                    s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerDowned {
-                        bleed_out: bleed,
-                    }));
-                    audio::play(ev::DIED);
-                    s.toast("You're down! A teammate can revive you (hold E near you)");
-                    godot_print!("[combat] downed");
-                }
-                Some(LifeEvent::Died) => {
-                    s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerDied));
-                    audio::play(ev::DIED);
-                    s.toast("You fell!");
-                    godot_print!("[combat] died");
-                }
-                _ => {}
+            self.combat_on_lethal(s, true);
+        }
+    }
+
+    /// HP hit zero: down (co-op) or dead (solo / nobody to revive). `penalty` applies the RPG
+    /// death penalty on a full death (false when the caller already did).
+    fn combat_on_lethal(&mut self, s: &mut Session, penalty: bool) {
+        let allies = s.allies_present();
+        match s.combat.vitals.on_lethal(allies, &s.combat.tuning.coop) {
+            Some(LifeEvent::Downed) => {
+                s.player.bind_mut().downed = true;
+                let bleed = s.combat.tuning.coop.bleed_out;
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerDowned {
+                    bleed_out: bleed,
+                }));
+                audio::play(ev::DIED);
+                s.toast("You're down! A teammate can revive you (hold E near you)");
+                godot_print!("[combat] downed");
             }
+            Some(LifeEvent::Died) => {
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerDied));
+                audio::play(ev::DIED);
+                s.toast("You fell!");
+                godot_print!("[combat] died");
+                if penalty {
+                    // Full death: the RPG death penalty (coins dropped where you fell).
+                    self.on_player_died(s);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -792,6 +812,14 @@ impl Game {
 
     /// Bleed-out and respawn timers of the local player.
     fn combat_life(&mut self, s: &mut Session, dt: f32) {
+        // Killed by something other than enemy contact (self-test, future hazards).
+        let externally_dead = {
+            let p = s.player.bind();
+            !p.alive() && p.hp <= 0
+        };
+        if externally_dead && s.combat.vitals.is_alive() {
+            self.combat_on_lethal(s, false);
+        }
         let allies = s.allies_present();
         let event = s.combat.vitals.tick(dt, allies, &s.combat.tuning.coop);
         match event {
@@ -804,6 +832,7 @@ impl Game {
                     "Nobody left to revive you"
                 });
                 godot_print!("[combat] died (bled out)");
+                self.on_player_died(s);
             }
             Some(LifeEvent::Respawned) => {
                 s.player.bind_mut().respawn_at_spawn();
@@ -871,6 +900,13 @@ impl Game {
 // ---------------------------------------------------------------------------------------------
 
 impl Game {
+    /// Authority-local hit with no attacker swing (debug/self-test kills).
+    pub(super) fn damage_enemy(&mut self, s: &mut Session, eid: EntityId, damage: i32, knock: V2) {
+        s.combat.hit_seq = s.combat.hit_seq.wrapping_add(1);
+        let (me, seq) = (s.me(), s.combat.hit_seq);
+        self.apply_hit(s, me, Some(seq), eid, damage, false, knock);
+    }
+
     /// Authority: applies one hit (own or relayed), broadcasts the outcome, grants kill rewards.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn apply_hit(
@@ -951,7 +987,7 @@ impl Game {
                 xp,
                 seed,
             }));
-            self.grant_kill_rewards(s, xp, level);
+            self.grant_kill_rewards(s, xp, level, feet);
         }
     }
 
@@ -1291,11 +1327,19 @@ impl Game {
             .filter(|r| r.bind().is_downed())
             .map(|r| r.bind().feet())
             .min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()));
+        // ...unless an enemy is right on top of us: clear it first (getting hit knocks the
+        // reviver out of range and resets the channel).
+        let threatened = s.enemies.values().any(|e| {
+            let e = e.bind();
+            e.alive() && (e.feet() - me).length() < 56.0
+        });
         if let Some(d) = downed
             && (d - me).length() < 400.0
+            && !threatened
         {
             let dx = d.x - me.x;
-            if dx.abs() > 8.0 {
+            let reach = s.combat.tuning.coop.revive_radius * 0.6;
+            if dx.abs() > reach {
                 input.x = dx.signum();
             }
             if d.y < me.y - 24.0 && on_floor && s.combat.bot_jump_t <= 0.0 {

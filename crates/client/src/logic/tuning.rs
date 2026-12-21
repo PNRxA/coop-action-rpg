@@ -131,7 +131,6 @@ impl Default for CameraTuning {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CombatTuning {
-    pub crit_multiplier: i32,
     /// Knockback velocities applied to enemies, per slash direction (x is along facing).
     pub knockback_side: [f32; 2],
     pub knockback_up: [f32; 2],
@@ -152,7 +151,6 @@ pub struct CombatTuning {
 impl Default for CombatTuning {
     fn default() -> Self {
         Self {
-            crit_multiplier: 2,
             knockback_side: [150.0, -90.0],
             knockback_up: [0.0, -190.0],
             knockback_down: [0.0, 130.0],
