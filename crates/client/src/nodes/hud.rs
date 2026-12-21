@@ -96,11 +96,23 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
     l
 }
 
+/// HUD text over the game world: the outlined bitmap font.
 fn outlined(text: &str, color: Color) -> Gd<Label> {
     let mut l = label(text, "DimLabel");
     l.add_theme_color_override("font_color", color);
-    l.add_theme_color_override("font_outline_color", theme::COL_INK);
-    l.add_theme_constant_override("outline_size", 2);
+    theme::use_outline_font(&mut l);
+    l
+}
+
+/// Feed line: regular font on a translucent dark strip (long lines stay compact).
+fn feed_label(text: &str, color: Color) -> Gd<Label> {
+    let mut l = label(text, "DimLabel");
+    l.add_theme_color_override("font_color", color);
+    let mut sb = godot::classes::StyleBoxFlat::new_gd();
+    sb.set_bg_color(Color::from_rgba(0.03, 0.02, 0.06, 0.55));
+    sb.set_content_margin_all(1.0);
+    sb.set_content_margin(godot::builtin::Side::LEFT, 2.0);
+    l.add_theme_stylebox_override("normal", &sb);
     l
 }
 
@@ -174,9 +186,13 @@ impl QuickSlot {
         sweep.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&sweep);
         let mut count = outlined("", theme::COL_TEXT);
-        count.set_position(Vector2::new(8.0, 9.0));
-        count.set_size(Vector2::new(13.0, 10.0));
+        // Small dark badge so the number reads over any icon (placed by `set_count`).
+        let mut badge = godot::classes::StyleBoxFlat::new_gd();
+        badge.set_bg_color(Color::from_rgba(0.06, 0.04, 0.1, 0.85));
+        badge.set_content_margin_all(0.0);
+        count.add_theme_stylebox_override("normal", &badge);
         count.set_horizontal_alignment(HorizontalAlignment::RIGHT);
+        count.set_z_index(1);
         root.add_child(&count);
         let mut glyph_box = CenterContainer::new_alloc();
         glyph_box.set_position(Vector2::new(-4.0, 17.0));
@@ -204,6 +220,15 @@ impl QuickSlot {
             self.glyph_box
                 .add_child(&glyphs::action_glyph(&self.action));
         }
+    }
+
+    /// Count in the slot's bottom-right corner (empty text hides it).
+    fn set_count(&mut self, text: &str) {
+        self.count.set_text(text);
+        self.count.set_visible(!text.is_empty());
+        let w = text.len() as f32 * 9.0;
+        self.count.set_position(Vector2::new(20.0 - w, 11.0));
+        self.count.set_size(Vector2::new(w, 10.0));
     }
 
     fn set_cd(&mut self, frac: f32) {
@@ -282,7 +307,10 @@ impl Hud {
             Vector2::new(2.0, 2.0),
         ));
         let mut badge = PanelContainer::new_alloc();
-        badge.add_theme_stylebox_override("panel", &theme::piece_style("level_badge"));
+        let mut badge_style = theme::piece_style("level_badge");
+        badge_style.set_content_margin(godot::builtin::Side::TOP, 0.0);
+        badge_style.set_content_margin(godot::builtin::Side::BOTTOM, 2.0);
+        badge.add_theme_stylebox_override("panel", &badge_style);
         badge.set_position(Vector2::new(5.0, 27.0));
         badge.set_custom_minimum_size(Vector2::new(24.0, 11.0));
         badge.set_mouse_filter(MouseFilter::IGNORE);
@@ -396,7 +424,7 @@ impl Hud {
         feed.set_position(Vector2::new(4.0, 360.0 - 4.0 - 120.0));
         feed.set_size(Vector2::new(FEED_W, 120.0));
         feed.set_alignment(godot::classes::box_container::AlignmentMode::END);
-        feed.add_theme_constant_override("separation", 0);
+        feed.add_theme_constant_override("separation", 1);
         feed.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&feed);
 
@@ -485,7 +513,7 @@ impl Hud {
         };
         self.name.set_text(&name);
         self.coins.set_text(&compact(d.coins));
-        self.potion.count.set_text(&d.potions.to_string());
+        self.potion.set_count(&d.potions.to_string());
         self.potion.count.add_theme_color_override(
             "font_color",
             if d.potions == 0 {
@@ -633,7 +661,7 @@ impl Hud {
     // -- feed ---------------------------------------------------------------------------------
 
     fn feed_line(&mut self, text: &str, color: Color, secs: f32) {
-        let mut l = outlined(text, color);
+        let mut l = feed_label(text, color);
         l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         l.set_custom_minimum_size(Vector2::new(FEED_W, 0.0));
         self.feed.add_child(&l);

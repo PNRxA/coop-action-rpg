@@ -130,6 +130,21 @@ fn flat(bg: Color, border: Color, border_w: i32, margin: f32) -> Gd<StyleBoxFlat
     s
 }
 
+/// The bitmap font with a dark outline baked in (`pixel_font_outline.png`, 9x10 cells; use
+/// at size 10). Image fonts can't draw `outline_size` outlines, so text over the game world
+/// uses this one.
+pub fn outline_font() -> Option<Gd<Font>> {
+    try_load::<Font>(FONT_OUTLINE)
+}
+
+/// Makes `l` use the outlined bitmap font (falls back to the regular one).
+pub fn use_outline_font(l: &mut Gd<godot::classes::Label>) {
+    if let Some(f) = outline_font() {
+        l.add_theme_font_override("font", &f);
+        l.add_theme_font_size_override("font_size", 10);
+    }
+}
+
 /// A texture from `res://assets/...` if it exists (Godot caches loaded resources).
 pub fn texture(path: &str) -> Option<Gd<Texture2D>> {
     try_load::<Texture2D>(path)
