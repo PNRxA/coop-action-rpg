@@ -207,11 +207,52 @@ impl InputScript {
                 }
             }
             Step::Log(text) => godot_print!("[input] {text}"),
+            Step::Video(mode, scale) => {
+                use crate::logic::prefs::WindowMode;
+                if mode == "maximized" {
+                    // Not a setting: what a window manager's maximise button does.
+                    DisplayServer::singleton()
+                        .window_set_mode(godot::classes::display_server::WindowMode::MAXIMIZED);
+                } else {
+                    let m = match mode.as_str() {
+                        "fullscreen" => WindowMode::Fullscreen,
+                        "exclusive" => WindowMode::Exclusive,
+                        _ => WindowMode::Windowed,
+                    };
+                    super::prefs::update(|s| {
+                        s.video.mode = m;
+                        if scale > 0 {
+                            s.video.scale = scale;
+                        }
+                    });
+                }
+                self.wait = 0.8;
+                self.log_window(&format!("video {mode} {scale}"));
+            }
+            Step::Window => self.log_window("window"),
             Step::Quit => {
                 godot_print!("[input] quit");
                 self.base().get_tree().quit();
             }
         }
+    }
+
+    fn log_window(&self, what: &str) {
+        let ds = DisplayServer::singleton();
+        let vp = self
+            .base()
+            .get_viewport()
+            .map(|v| v.get_visible_rect().size)
+            .unwrap_or_default();
+        let root = self.base().get_tree().get_root();
+        godot_print!(
+            "[input] {what}: mode={:?} window={:?} screen={:?} viewport={:?} scale={}",
+            ds.window_get_mode(),
+            ds.window_get_size(),
+            ds.screen_get_size(),
+            vp,
+            root.get_content_scale_factor()
+        );
     }
 
     fn shot(&mut self, name: &str) {

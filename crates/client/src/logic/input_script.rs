@@ -17,6 +17,9 @@
 //! shot title            # save <shots dir>/<nn>_title.png
 //! focus                 # log the control that has keyboard focus
 //! log any text          # print "[input] any text"
+//! video windowed 2        # settings: window mode (windowed|fullscreen|exclusive|maximized)
+//!                         # and windowed scale, then log the window / viewport sizes
+//! window                  # log the window / viewport sizes
 //! quit                  # end the game
 //! ```
 
@@ -35,6 +38,10 @@ pub enum Step {
     Shot(String),
     Focus,
     Log(String),
+    /// Window mode and windowed scale (through the saved settings, like the Video screen).
+    Video(String, u8),
+    /// Log the window state.
+    Window,
     Quit,
 }
 
@@ -79,6 +86,8 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "shot" => Step::Shot(first()?),
             "focus" => Step::Focus,
             "log" => Step::Log(rest.to_owned()),
+            "video" => Step::Video(first()?, num(1, Some(0.0))? as u8),
+            "window" => Step::Window,
             "quit" => Step::Quit,
             other => return Err(format!("line {}: unknown command '{other}'", n + 1)),
         };

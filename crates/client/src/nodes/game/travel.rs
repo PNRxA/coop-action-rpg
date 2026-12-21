@@ -207,6 +207,9 @@ pub(super) struct ZoneFlow {
     waypoint_tour: Option<(Vec<String>, f32)>,
     rest_after: Option<f32>,
     enter_after: Option<(f32, String)>,
+    /// `--conveyor-test`: (phase, start x) - stand the player on the zone's belts, measure
+    /// how far they carry it with no input.
+    conveyor_test: Option<(u8, f32)>,
     /// `--exit-tour`: (zone, exit) pairs still to walk through, the one in progress, links ok.
     exit_tour: Option<ExitTour>,
 }
@@ -241,6 +244,8 @@ struct ZoneArgs {
     exit_tour: bool,
     /// Test hook: travel to this zone (its spawn) after this many seconds.
     enter_after: Option<(f32, String)>,
+    /// Test hook: put the player on the zone's conveyor belts and log how far they carry it.
+    conveyor_test: bool,
 }
 
 fn zone_args() -> ZoneArgs {
@@ -263,6 +268,8 @@ fn zone_args() -> ZoneArgs {
             a.respawn = v.parse().ok();
         } else if let Some(v) = arg.strip_prefix("--rest-after=") {
             a.rest_after = v.parse().ok();
+        } else if arg == "--conveyor-test" {
+            a.conveyor_test = true;
         } else if arg == "--exit-tour" {
             a.exit_tour = true;
         } else if let Some(v) = arg.strip_prefix("--enter-zone-after=") {
@@ -394,6 +401,7 @@ impl ZoneFlow {
             waypoint_tour: args.waypoint_tour.map(|z| (z, 2.0)),
             rest_after: args.rest_after,
             enter_after: args.enter_after,
+            conveyor_test: args.conveyor_test.then_some((0, 0.0)),
             exit_tour: args.exit_tour.then(|| ExitTour {
                 todo: world_def()
                     .zones
@@ -1336,6 +1344,31 @@ impl Game {
         {
             godot_print!("[zone] test hook: travelling to {zone}");
             self.start_travel(s, &zone, Arrival::Spawn);
+        }
+        // Conveyor belts were never seen to move anyone (static bodies with a constant
+        // velocity): stand on them for 2 s with no input and measure the drift.
+        if let Some((phase, x0)) = s.zone.conveyor_test {
+            let belt = s.zone.props.as_ref().and_then(ZoneProps::conveyor_centre);
+            let x = s.player.bind().feet().x;
+            match (phase, belt) {
+                (0, Some(b)) if s.time >= 1.0 => {
+                    s.player.bind_mut().teleport(b + V2::new(0.0, -2.0));
+                    s.zone.conveyor_test = Some((1, s.time));
+                }
+                (1, _) if s.time >= x0 + 0.5 => s.zone.conveyor_test = Some((2, x)),
+                (2, _) if s.time >= 3.5 => {
+                    godot_print!(
+                        "[zone] conveyor test: carried {:.0} px in 2 s ({x0:.0} -> {x:.0})",
+                        x - x0
+                    );
+                    s.zone.conveyor_test = None;
+                }
+                (0, None) => {
+                    godot_print!("[zone] conveyor test: no belts in {}", s.zone.zone_id);
+                    s.zone.conveyor_test = None;
+                }
+                _ => {}
+            }
         }
         if s.zone.rest_after.is_some_and(|t| s.time >= t) {
             s.zone.rest_after = None;
