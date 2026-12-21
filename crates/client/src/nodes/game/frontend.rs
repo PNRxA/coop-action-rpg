@@ -620,6 +620,20 @@ impl Game {
 
     // -- play menu ----------------------------------------------------------------------------
 
+    /// A line under the play menu's buttons (a refused join says why there).
+    pub(super) fn fe_status(&mut self, text: &str, bad: bool) {
+        if let Some(l) = &mut self.fe.status
+            && l.is_instance_valid()
+        {
+            l.set_text(text);
+            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+            l.set_custom_minimum_size(Vector2::new(300.0, 0.0));
+            if bad {
+                l.add_theme_color_override("font_color", theme::bad());
+            }
+        }
+    }
+
     pub(super) fn show_play_menu(&mut self) {
         let gd = self.to_gd();
         let mut root = backdrop(0.55);

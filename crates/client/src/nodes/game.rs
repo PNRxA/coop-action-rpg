@@ -188,6 +188,8 @@ pub struct Game {
     reconnect: Option<(String, String)>,
     /// Soak test driver (`--monkey`, see `game/monkey.rs`).
     monkey: Option<monkey::MonkeyRun>,
+    /// Why the last server refused us (shown on the connect screen once the session ended).
+    net_refusal: Option<String>,
     /// The human-like player bot (`--pilot`, see `game/pilot.rs`).
     pilot: Option<pilot::PilotRun>,
     /// The dressing room (see `game/dressing.rs`).
@@ -702,6 +704,10 @@ impl Game {
             if let Some((url, world)) = self.reconnect.take() {
                 godot_print!("[net] reconnecting to {url} world '{world}'");
                 self.start_session(Some(url), world);
+            } else if let Some(text) = self.net_refusal.take() {
+                self.show_play_menu();
+                self.fe_status(&text, true);
+                godot_print!("[ui] connect screen: {text}");
             } else {
                 self.show_menu();
             }
@@ -1340,6 +1346,10 @@ impl Game {
             NetEvent::Message(m) => m,
             NetEvent::Disconnected(reason) => {
                 godot_print!("[net] disconnected: {reason}");
+                if self.net_refusal.is_some() {
+                    // Refused: the connect screen says why (no "playing offline").
+                    return;
+                }
                 s.net = None;
                 s.my_id = None;
                 s.authority = None;
@@ -1403,15 +1413,17 @@ impl Game {
             ServerMsg::Rejected(reason) => {
                 godot_print!("[net] rejected: {reason:?}");
                 let text = match reason {
-                    coop_protocol::RejectReason::VersionMismatch { server } => format!(
-                        "This server runs a different game version (network v{server}, yours \
-                         v{PROTOCOL_VERSION}). Everyone needs the same build to play together"
-                    ),
+                    coop_protocol::RejectReason::VersionMismatch { server } => {
+                        crate::net::version_refusal(server, PROTOCOL_VERSION)
+                    }
                     coop_protocol::RejectReason::NotJoined => "The server refused the join".into(),
                 };
-                s.toast(text);
-                // The server closes the socket next; don't retry automatically.
+                // Back to the connect screen with the reason (not a session that carries on
+                // offline under a "connection lost" toast: the server closes the socket next).
                 s.server_url = None;
+                s.net = None;
+                self.net_refusal = Some(text);
+                self.rpg.quit_requested = true;
             }
             ServerMsg::PlayerJoined(info) => {
                 godot_print!("[net] player joined: {}#{}", info.name, info.id.0);

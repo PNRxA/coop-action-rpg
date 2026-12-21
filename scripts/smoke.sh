@@ -79,6 +79,7 @@ kit-coop|90||party buff, shell and party heal seen by both clients
 exits|900||every exit of every zone walked through
 waypoints|180||light a waypoint, fast travel, persisted unlock
 conveyor|60||a conveyor belt carries a player standing still on it
+version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
 reconnect|90|core|server unreachable -> clear message, solo; server drops mid-session -> offline, pause menu Reconnect rejoins
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 boss2|360||Kilnwraith solo
@@ -1188,6 +1189,26 @@ stage_reconnect() {
   grep -q "\[ui\] reconnect to" "$D/client.log" || fail "the pause menu offered no Reconnect"
   [ "$(grep -c "\[net\] zone welcome" "$D/client.log")" -ge 2 ] || fail "reconnect did not rejoin the world"
   no_errors "$D/client.log" || fail "errors in the reconnect run"
+}
+
+stage_version-mismatch() {
+  local v
+  for v in older newer; do
+    local PV=$(( $(grep -oE "PROTOCOL_VERSION: u16 = [0-9]+" "$ROOT/crates/protocol/src/lib.rs" | grep -oE "[0-9]+$") + $([ $v = older ] && echo -1 || echo 1) ))
+    "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --test-protocol-version="$PV" >"$D/server-$v.log" 2>&1 &
+    local S=$!
+    for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 0.1; done
+    gd --quit-after 600 -- --connect="ws://127.0.0.1:$PORT" --world=vm --name=Ann --profile=vm-$v >"$D/$v.log" 2>&1
+    kill "$S"; wait "$S" 2>/dev/null
+    grep -q "\[net\] rejected: VersionMismatch { server: $PV }" "$D/$v.log" || fail "$v: the client was not refused"
+    if [ $v = older ]; then
+      grep -q "\[ui\] connect screen: This server runs an older version .*host needs to update the server" "$D/$v.log" || fail "older server: no clear message on the connect screen"
+    else
+      grep -q "\[ui\] connect screen: This server runs a newer version .*Update your game" "$D/$v.log" || fail "newer server: no clear message on the connect screen"
+    fi
+    ! grep -q "Playing offline" "$D/$v.log" || fail "$v: the refusal was buried under a connection-lost toast"
+    no_errors "$D/$v.log" || fail "errors in the $v run"
+  done
 }
 
 stage_memory() {

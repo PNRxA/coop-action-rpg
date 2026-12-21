@@ -41,6 +41,20 @@ pub fn set_plain_relay(on: bool) {
     PLAIN_RELAY.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+static ANNOUNCED_VERSION: std::sync::atomic::AtomicU16 =
+    std::sync::atomic::AtomicU16::new(PROTOCOL_VERSION);
+
+/// Test hook (`--test-protocol-version`, hidden): behave as a relay of another network version
+/// in the handshake, so a client's "update your game / the server" message can be tested
+/// end to end without an old build.
+pub fn set_announced_version(v: u16) {
+    ANNOUNCED_VERSION.store(v, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn announced_version() -> u16 {
+    ANNOUNCED_VERSION.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 pub(crate) fn plain_relay() -> bool {
     PLAIN_RELAY.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -280,9 +294,9 @@ async fn handle_connection(
             world,
             appearance,
         }) => {
-            if version != PROTOCOL_VERSION {
+            if version != announced_version() {
                 let reject = RejectReason::VersionMismatch {
-                    server: PROTOCOL_VERSION,
+                    server: announced_version(),
                 };
                 if let Some(b) = encode_server(&ServerMsg::Rejected(reject)) {
                     sink.send(Message::Binary(b.into())).await?;

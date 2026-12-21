@@ -265,6 +265,23 @@ async fn run(
     }
 }
 
+/// What a player reads when a server refuses them for a different network version: which side
+/// has to update.
+pub fn version_refusal(server: u16, ours: u16) -> String {
+    use std::cmp::Ordering::*;
+    match server.cmp(&ours) {
+        Greater => format!(
+            "This server runs a newer version of the game (network v{server}, yours v{ours}). \
+             Update your game to play on it."
+        ),
+        Less => format!(
+            "This server runs an older version of the game (network v{server}, yours v{ours}). \
+             Its host needs to update the server."
+        ),
+        Equal => "The server refused the join".to_owned(),
+    }
+}
+
 /// A player-facing explanation of a lost / failed connection (the raw reason goes to the log).
 pub fn friendly_reason(raw: &str) -> String {
     let r = raw.to_ascii_lowercase();
@@ -286,6 +303,13 @@ pub fn friendly_reason(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_version_refusal_says_who_must_update() {
+        assert!(version_refusal(16, 15).contains("Update your game"));
+        assert!(version_refusal(14, 15).contains("host needs to update the server"));
+        assert!(version_refusal(14, 15).contains("v14") && version_refusal(14, 15).contains("v15"));
+    }
 
     #[test]
     fn server_urls_are_normalised() {

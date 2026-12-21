@@ -28,6 +28,9 @@ struct Args {
     /// interest management; for bandwidth comparisons).
     #[arg(long, env = "COOP_PLAIN_RELAY")]
     plain_relay: bool,
+    /// Test hook: answer the handshake as a relay of this network version.
+    #[arg(long, hide = true)]
+    test_protocol_version: Option<u16>,
 }
 
 #[tokio::main]
@@ -47,6 +50,9 @@ async fn main() -> anyhow::Result<()> {
         "coop-server starting"
     );
     coop_server::set_plain_relay(args.plain_relay);
+    if let Some(v) = args.test_protocol_version {
+        coop_server::set_announced_version(v);
+    }
     let listener = tokio::net::TcpListener::bind((args.bind, args.port)).await?;
     let limits = coop_server::Limits {
         max_connections: args.max_connections,

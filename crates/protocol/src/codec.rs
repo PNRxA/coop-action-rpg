@@ -31,6 +31,40 @@ mod tests {
         assert_eq!(v, back);
     }
 
+    /// The handshake is what lets two different versions talk at all: a client of any version
+    /// must be able to send a `Hello` any server reads up to its `version`, and read the
+    /// server's `Rejected` back, so the player sees "update your game / the server" instead of
+    /// a hang or a silent disconnect. These bytes are pinned: never move these variants or
+    /// fields (protocol changes append).
+    #[test]
+    fn the_version_handshake_bytes_never_change() {
+        let hello = encode(&ClientMsg::Hello {
+            version: 14,
+            name: "Ann".into(),
+            world: "w".into(),
+            appearance: Appearance::default(),
+        })
+        .unwrap();
+        // Variant 0 (Hello), then the version as a varint, then the name.
+        assert_eq!(&hello[..5], &[0, 14, 3, b'A', b'n']);
+        // Any server reads the version without understanding the rest of the message.
+        assert_eq!(hello[1], 14);
+        let rejected = encode(&ServerMsg::Rejected(RejectReason::VersionMismatch {
+            server: 15,
+        }))
+        .unwrap();
+        assert_eq!(
+            rejected,
+            vec![1, 0, 15],
+            "ServerMsg::Rejected must stay variant 1"
+        );
+        let back: ServerMsg = decode(&[1, 0, 16]).unwrap();
+        assert_eq!(
+            back,
+            ServerMsg::Rejected(RejectReason::VersionMismatch { server: 16 })
+        );
+    }
+
     fn sample_state() -> PlayerState {
         PlayerState {
             pos: [12.5, -3.0],
