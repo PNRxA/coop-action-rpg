@@ -120,6 +120,7 @@ trials-linked-coop|240||Tethered Hall with two: tethers of two felled together o
 trials-latejoin|300||a third player joins a running Tethered Hall from the hub's trial board: the run's state on arrival, fights the last waves, paid with the others
 trials-handover|300||Gloam Crossing with three: the bearer's client dies (the lantern drops where it was last seen), then the authority's while carrying (the new authority drops it, takes it, delivers)
 trials-eight|300||eight players start the Tethered Hall together: tethers of four, all eight see it start and finish
+trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
@@ -1084,6 +1085,35 @@ stage_trials-eight() {
     no_errors "$D/p$i.log" || fail "errors in P$i"
   done
   echo "   $(grep -o "result [^ ]* rank=[A-Za-z]* score=[0-9]* time=[0-9.]*" "$D/p1.log")"
+}
+
+stage_trials-pilot-lantern() {
+  start_server
+  local Z=trial-l-b0b-5-0
+  local C=(--connect="$URL" --world=trpl --zone=$Z --pilot --pilot-level=5 --pilot-wait=2 --pilot-solo-minded)
+  gd -- "${C[@]}" --name=Alpha --pilot-seed=3 --profile=trpl-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "zone welcome: zone=$Z" 300 || fail "Alpha did not get in"
+  gd -- "${C[@]}" --name=Bravo --pilot-seed=4 --profile=trpl-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/a.log" "\[trial\] started: Gloam Crossing with 2 player(s)" 600 || fail "the pilots never rang the bell together"
+  wait_log "$D/a.log" "\[trial\] lantern taken by" 600 || fail "nobody took the lantern"
+  local bites=0
+  for _ in $(seq 1500); do
+    grep -q "\[trial\] the gloom bites" "$D/a.log" "$D/b.log" 2>/dev/null && grep -q "\[trial\] the bearer was hit: flame" "$D/a.log" 2>/dev/null && { bites=1; break; }
+    sleep 0.2
+  done
+  [ $bites = 1 ] || { grep "\[pilot\] at\|\[trial\] status" "$D/a.log" | tail -4; fail "no gloom damage and bearer hit within the run"; }
+  # The dimmed flame reaches the other client through the run's state.
+  local F
+  F=$(grep -o "the bearer was hit: flame [0-9]*" "$D/a.log" | head -1 | grep -oE "[0-9]+$")
+  wait_log "$D/b.log" "\[trial\] status Running .* flame=$F " 300 || wait_log "$D/b.log" "\[trial\] status Running .* flame=[0-8][0-9]\? " 60 || fail "Bravo never saw the flame dim ($F)"
+  stop_client "$A"; stop_client "$B"
+  for l in a b; do
+    ! sed -n '/\[trial\] started/,$p' "$D/$l.log" | grep -q "\[coop\] prompt: Up: trade" || fail "$l: a trade prompt showed mid-run"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  echo "   gloom bites: $(cat "$D/a.log" "$D/b.log" | grep -c "gloom bites"), bearer hits: $(grep -c "the bearer was hit" "$D/a.log")"
 }
 
 stage_trials-week() {

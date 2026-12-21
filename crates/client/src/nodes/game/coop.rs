@@ -630,7 +630,11 @@ impl Game {
             .interact
             .of(Source::Player)
             .and_then(|i| s.remotes.keys().nth(i).copied());
-        s.coop.prompt = picked.map(|id| format!("Up: trade with {}", s.remote_name(id)));
+        let prompt = picked.map(|id| format!("Up: trade with {}", s.remote_name(id)));
+        if prompt.is_some() && prompt != s.coop.prompt {
+            godot_print!("[coop] prompt: {}", prompt.as_deref().unwrap_or(""));
+        }
+        s.coop.prompt = prompt;
         if let Some(id) = picked
             && let Some(i) = s.interact.of(Source::Player)
             && s.interact.pressed_on(Source::Player, i)
