@@ -5,7 +5,8 @@
 //!
 //! Test hook `--social-test`: once another player is in the zone, send an emote and a chat
 //! line (repeated a few times), then inspect them once their profile arrived; with `--shots`
-//! a screenshot is taken while bubbles are up.
+//! a screenshot is taken while bubbles are up. The test character wears the default "Newcomer"
+//! title (use a throwaway `--profile`).
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -787,6 +788,12 @@ impl Game {
         s.social.profile_t += dt;
         if s.social.profile_t >= PROFILE_EVERY && s.my_id.is_some() {
             s.social.profile_t = 0.0;
+            // Titles for puppets that (re)appeared after their profile arrived.
+            for (id, prof) in &s.social.profiles {
+                if let Some(r) = s.remotes.get_mut(id) {
+                    r.bind_mut().set_title(&prof.title);
+                }
+            }
             let p = self.my_profile();
             if s.social.sent_profile.as_ref() != Some(&p) {
                 s.send(ClientMsg::Event(GameEvent::Profile(p.clone())));
@@ -843,6 +850,10 @@ impl Game {
         let Some(mut t) = s.social.test.take() else {
             return;
         };
+        if t.t == 0.0 {
+            // Throwaway test characters wear a title so nameplates and profiles carry one.
+            self.character.econ.title = Some(crate::logic::compendium::DEFAULT_TITLE.to_owned());
+        }
         t.t += dt;
         let other = s
             .remotes

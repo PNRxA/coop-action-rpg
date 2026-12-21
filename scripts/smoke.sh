@@ -123,7 +123,7 @@ for pair in "sa Bravo" "sb Alpha"; do
   set -- $pair
   grep -q "\[social\] emote from $2: " "$LOGS/$1.log" || fail "$1 never saw an emote from $2"
   grep -q "\[social\] chat bubble $2: hi! $2 here" "$LOGS/$1.log" || fail "$1 never saw $2's chat bubble"
-  grep -q "\[social\] profile $2: Lv[0-9]* title='.*' gear=[0-9]" "$LOGS/$1.log" || fail "$1 never got $2's profile"
+  grep -q "\[social\] profile $2: Lv[0-9]* title='Newcomer' gear=[0-9]" "$LOGS/$1.log" || fail "$1 never got $2's profile (title)"
   grep -q "\[social\] inspect $2 Lv[0-9]* gear=" "$LOGS/$1.log" || fail "$1 could not inspect $2"
   grep -q "\[social\] self-test ok" "$LOGS/$1.log" || fail "social self-test in $1"
   no_errors "$LOGS/$1.log" || fail "errors in $1"
