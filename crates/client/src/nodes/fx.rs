@@ -108,6 +108,30 @@ fn sheet_sprite(name: &str, row: &str) -> Option<(Gd<Sprite2D>, i32, SheetDef)> 
     Some((s, base, def))
 }
 
+/// Concurrent light pops kept by the effect layer.
+const FLASH_SLOTS: usize = 6;
+
+/// A brief light at an effect (read by `nodes::lighting` every frame).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LightFlash {
+    pub pos: Vector2,
+    pub color: Color,
+    pub energy: f32,
+    pub age: f32,
+    pub life: f32,
+}
+
+impl LightFlash {
+    /// Current strength (0 when spent): a quick rise, then a fall.
+    pub fn strength(&self) -> f32 {
+        if self.life <= 0.0 || self.age >= self.life {
+            return 0.0;
+        }
+        let u = self.age / self.life;
+        self.energy * (1.0 - u) * (1.0 - u)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dust {
     Land,
@@ -141,6 +165,9 @@ struct Transient {
 pub struct FxLayer {
     base: Base<Node2D>,
     items: Vec<Transient>,
+    /// Short light pops for the lighting rig (hits, kills, heals): a fixed ring, no allocation.
+    flashes: [LightFlash; FLASH_SLOTS],
+    next_flash: usize,
     /// Counters for headless verification.
     pub spawned: HashMap<&'static str, u32>,
 }
@@ -155,6 +182,9 @@ impl INode2D for FxLayer {
 
     fn process(&mut self, delta: f64) {
         let dt = delta as f32;
+        for f in &mut self.flashes {
+            f.age += dt;
+        }
         let mut i = 0;
         while i < self.items.len() {
             let t = &mut self.items[i];
@@ -203,6 +233,23 @@ impl INode2D for FxLayer {
 }
 
 impl FxLayer {
+    /// Starts a light pop (oldest slot reused).
+    pub fn light_pop(&mut self, pos: V2, color: Color, energy: f32, life: f32) {
+        self.flashes[self.next_flash] = LightFlash {
+            pos: gv(pos),
+            color,
+            energy,
+            age: 0.0,
+            life,
+        };
+        self.next_flash = (self.next_flash + 1) % FLASH_SLOTS;
+    }
+
+    /// Light pops still glowing.
+    pub fn light_pops(&self) -> impl Iterator<Item = &LightFlash> {
+        self.flashes.iter().filter(|f| f.strength() > 0.02)
+    }
+
     fn add(&mut self, name: &'static str, mut node: Gd<Node2D>, life: f32, motion: Motion) {
         // Combat VFX are emissive (the layer's unshaded material): bright under the lighting.
         node.set_use_parent_material(true);
@@ -304,6 +351,12 @@ impl FxLayer {
     /// Hit sparks flying along `dir`.
     pub fn hit_spark(&mut self, pos: V2, dir: V2, crit: bool) {
         let rot = dir.y.atan2(dir.x);
+        self.light_pop(
+            pos,
+            Color::from_rgba(1.0, 0.85, 0.6, 1.0),
+            if crit { 1.2 } else { 0.7 },
+            if crit { 0.22 } else { 0.14 },
+        );
         let tint = if crit {
             Color::from_rgba8(255, 210, 90, 255)
         } else {
@@ -411,6 +464,7 @@ impl FxLayer {
 
     /// Enemy death: a burst of chunks in the enemy's colour plus a white pop.
     pub fn death_burst(&mut self, center: V2, tint: Color) {
+        self.light_pop(center, Color::from_rgba(1.0, 0.9, 0.75, 1.0), 1.3, 0.35);
         let poof = V2::new(center.x, center.y + 4.0);
         let sheet = self.try_sheet("death_poof", "death_poof", "", poof, 1.0, 0.0, Color::WHITE);
         // Chunks in the enemy's colour fly either way; the white pop only without the sheet.
@@ -438,6 +492,12 @@ impl FxLayer {
 
     /// Green sparkles (revive, heal, respawn).
     pub fn sparkle(&mut self, feet: V2) {
+        self.light_pop(
+            feet - V2::new(0.0, 14.0),
+            Color::from_rgba(0.6, 1.0, 0.7, 1.0),
+            0.9,
+            0.6,
+        );
         if self.try_sheet("heal_aura", "heal_aura", "", feet, 1.0, 0.0, Color::WHITE) {
             return;
         }
@@ -453,6 +513,12 @@ impl FxLayer {
 
     /// Level-up burst at the feet.
     pub fn level_up(&mut self, feet: V2) {
+        self.light_pop(
+            feet - V2::new(0.0, 16.0),
+            Color::from_rgba(1.0, 0.9, 0.55, 1.0),
+            1.3,
+            0.8,
+        );
         if !self.try_sheet("level_up", "level_up", "", feet, 1.0, 0.0, Color::WHITE) {
             self.sparkle(feet);
         }

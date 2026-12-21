@@ -1652,6 +1652,25 @@ impl Game {
             let r = r.bind();
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
         }
+        // Light pops from combat effects (hits, kills, heals).
+        for f in s.combat.fx.bind().light_pops() {
+            l.push(
+                lighting::Source::new(f.pos, f.color, f.strength(), lighting::LightSize::Medium)
+                    .tier(1)
+                    .halo(0.25),
+            );
+        }
+        // Projectiles glow (enemy fire warm, deflected shots green).
+        for (pos, friendly) in s.enc.shots.glows() {
+            let color = if friendly {
+                Color::from_rgba(0.6, 1.0, 0.7, 1.0)
+            } else {
+                Color::from_rgba(1.0, 0.55, 0.3, 1.0)
+            };
+            l.push(
+                lighting::Source::new(gv(pos), color, 0.6, lighting::LightSize::Small).halo(0.15),
+            );
+        }
         let mut mood = Mood::Calm;
         for e in s.enemies.values() {
             let e = e.bind();

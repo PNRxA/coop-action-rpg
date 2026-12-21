@@ -23,6 +23,7 @@ pub mod remote_player;
 pub mod sheet_sprite;
 pub mod skill_toast;
 pub mod theme;
+pub mod title_fx;
 mod ui;
 pub mod world_map;
 pub mod zone_events;
