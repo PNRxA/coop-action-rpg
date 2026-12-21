@@ -550,6 +550,7 @@ pub fn targets(z: &ZoneDef) -> Vec<(String, Target)> {
             ObjKind::Station(_) => "station",
             ObjKind::Node { .. } => "resource node",
             ObjKind::Craft(_) => "craft station",
+            ObjKind::Npc(_) => "npc",
             _ => continue,
         };
         out.push((
@@ -600,6 +601,25 @@ pub fn unreachable(z: &ZoneDef) -> Vec<String> {
 /// came in (so one-way drops count one way). Returns every zone or target that can't be
 /// reached that way, with `params` (default: no double jump, no wall jump).
 pub fn world_unreachable(w: &super::world::WorldDef, params: MoveParams) -> Vec<String> {
+    let reached = world_reach(w, params);
+    let mut bad = Vec::new();
+    for z in w.zones.values() {
+        let Some(r) = reached.get(&z.id) else {
+            bad.push(format!("{}: zone never entered", z.id));
+            continue;
+        };
+        for (name, t) in targets(z) {
+            if !t.hit(r) {
+                bad.push(format!("{}: {name}", z.id));
+            }
+        }
+    }
+    bad
+}
+
+/// Where a new character can get to, per zone, walking the world from the start zone's spawn
+/// (entering a zone only through an exit reachable from where they came in).
+pub fn world_reach(w: &super::world::WorldDef, params: MoveParams) -> BTreeMap<String, Reach> {
     let mut graphs: BTreeMap<&str, ZoneGraph> = w
         .zones
         .values()
@@ -640,19 +660,7 @@ pub fn world_unreachable(w: &super::world::WorldDef, params: MoveParams) -> Vec<
         acc.spots.extend(r.spots);
         acc.cells.extend(r.cells);
     }
-    let mut bad = Vec::new();
-    for z in w.zones.values() {
-        let Some(r) = reached.get(&z.id) else {
-            bad.push(format!("{}: zone never entered", z.id));
-            continue;
-        };
-        for (name, t) in targets(z) {
-            if !t.hit(r) {
-                bad.push(format!("{}: {name}", z.id));
-            }
-        }
-    }
-    bad
+    reached
 }
 
 #[cfg(test)]
@@ -696,6 +704,110 @@ mod tests {
             1,
             "a 5-tile rise needs more than a jump"
         );
+    }
+
+    /// Soft-lock hunt over the content: every quest objective's place (zones to enter / race
+    /// to, ledges to reach, kill / chest / emote zones) and every NPC placement can be reached
+    /// by a new character with no movement unlocks (quests never grant them, and no quest locks
+    /// a zone, so where an objective sits in the chain doesn't change what's reachable); every
+    /// gathering skill has a reachable node of every tier its nodes span, with no gap.
+    #[test]
+    fn quest_objectives_npcs_and_node_tiers_are_reachable() {
+        use crate::logic::prof::data::prof;
+        use crate::logic::quests::data::ObjKind as Q;
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        let w = WorldDef::load_dir(&dir).unwrap_or_else(|e| panic!("{}", e.join("\n")));
+        let reached = world_reach(&w, MoveParams::default());
+        let mut bad = Vec::new();
+        let zone_ok = |z: &str| reached.contains_key(z);
+        for (qid, q) in &crate::logic::quests::quests().quests {
+            for (si, st) in q.steps.iter().enumerate() {
+                for o in &st.objectives {
+                    let at = format!("{qid} step {si} '{}'", o.text);
+                    match &o.kind {
+                        Q::Enter { zone } | Q::Race { zone, .. } if !zone_ok(zone) => {
+                            bad.push(format!("{at}: zone {zone} never entered"));
+                        }
+                        Q::Reach { zone, x, y, r } => {
+                            let r2 = r.ceil() as i32;
+                            let ok = reached.get(zone).is_some_and(|rz| {
+                                rz.spots
+                                    .iter()
+                                    .any(|(sx, sy)| (sx - x).abs() <= r2 && (sy - y).abs() <= r2)
+                            });
+                            if !ok {
+                                bad.push(format!("{at}: ({x},{y}) in {zone} unreachable"));
+                            }
+                        }
+                        Q::Kill { zone: Some(z), .. }
+                        | Q::Emote { zone: Some(z), .. }
+                        | Q::Chest { zone: Some(z) }
+                            if !zone_ok(z) =>
+                        {
+                            bad.push(format!("{at}: zone {z} never entered"));
+                        }
+                        Q::Talk { npc, .. } | Q::Deliver { npc, .. } => {
+                            let placed = w.zones.values().any(|z| {
+                                z.objects.iter().any(|ob| {
+                                    matches!(&ob.kind, ObjKind::Npc(n) if n == npc)
+                                        && reached
+                                            .get(&z.id)
+                                            .is_some_and(|r| Target::Stand(ob.cell).hit(r))
+                                })
+                            });
+                            // Station keepers are talked to at their station (reachable too).
+                            let keeper = crate::logic::quests::quests()
+                                .npc(npc)
+                                .is_some_and(|d| d.station.is_some());
+                            if !placed && !keeper {
+                                bad.push(format!("{at}: {npc} isn't placed anywhere reachable"));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        // Every NPC placement and node of every zone (targets() includes them).
+        for z in w.zones.values() {
+            let Some(r) = reached.get(&z.id) else {
+                continue;
+            };
+            for (name, t) in targets(z) {
+                if (name.starts_with("npc") || name.starts_with("resource node")) && !t.hit(r) {
+                    bad.push(format!("{}: {name}", z.id));
+                }
+            }
+        }
+        // Tiers: for each gathering skill, the tiers of reachable placed nodes cover every
+        // tier from 1 to the highest defined for it.
+        let p = prof();
+        let mut tiers: BTreeMap<String, BTreeSet<u8>> = BTreeMap::new();
+        for z in w.zones.values() {
+            let Some(r) = reached.get(&z.id) else {
+                continue;
+            };
+            for ob in &z.objects {
+                if let ObjKind::Node { kind, .. } = &ob.kind
+                    && let Some(d) = p.node(kind)
+                    && Target::Stand(ob.cell).hit(r)
+                {
+                    tiers.entry(d.skill.clone()).or_default().insert(d.tier);
+                }
+            }
+        }
+        for d in &p.nodes {
+            let have = tiers.get(&d.skill).cloned().unwrap_or_default();
+            for t in 1..=d.tier {
+                let defined = p.nodes.iter().any(|n| n.skill == d.skill && n.tier == t);
+                if defined && !have.contains(&t) {
+                    bad.push(format!("{}: no reachable tier-{t} node", d.skill));
+                }
+            }
+        }
+        bad.sort();
+        bad.dedup();
+        assert!(bad.is_empty(), "soft locks:\n{}", bad.join("\n"));
     }
 
     /// Every exit, chest, shrine, waypoint, lever and station of every real zone is reachable

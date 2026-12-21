@@ -153,7 +153,9 @@ the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
 
 Other checks: `cargo test -p coop-client --lib reach` walks every zone with the real movement
 controller (no double jump, no wall jump) and fails if an exit, chest, shrine, waypoint, lever,
-station or resource node can't be reached (`REACH_ZONE=<id> cargo test -p coop-client --lib
+station, resource node or NPC can't be reached; `quest_objectives_npcs_and_node_tiers_are_reachable`
+also checks every quest objective's place, every NPC placement and that each gathering skill
+has a reachable node of every tier (`REACH_ZONE=<id> cargo test -p coop-client --lib
 dbg_map -- --ignored --nocapture` prints a zone with its reachable spots).
 `cargo run --release -p coop-server --example soak -- ws://127.0.0.1:<port> 100 4 30 <pid>`
 runs 100 fake clients against a server and reports its CPU and peak memory.
