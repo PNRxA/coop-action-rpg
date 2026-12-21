@@ -26,6 +26,15 @@ place 5 21 node root_tangle
 place 40 13 node copper_vein
 place 6 15 node moss_patch
 place 16 11 node hearthleaf_tuft
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 24 24 npc wick
+place 38 22 npc hask
+place 43 22 npc odile
+place 46 22 npc bran
+place 55 24 npc tamsin
+place 65 24 npc fen
+place 7 24 npc nell
+place 20 24 npc mott
 grid
 ########################################################################
 ########################################################################

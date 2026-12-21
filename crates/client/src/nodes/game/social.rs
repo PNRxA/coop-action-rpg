@@ -404,6 +404,10 @@ impl Game {
     pub(super) fn send_emote(&mut self, s: &mut Session, id: u8) {
         let Some(e) = emote(id) else { return };
         godot_print!("[social] sent emote {}", e.key);
+        s.quests.push(crate::logic::quests::QuestEvent::Emote {
+            name: e.key.to_owned(),
+            near: Vec::new(),
+        });
         s.social.last_emote = Some(id);
         Self::show_emote(s, Owner::Me, id);
         s.send(ClientMsg::Event(GameEvent::Emote { id }));

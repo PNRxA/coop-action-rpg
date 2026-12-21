@@ -9,6 +9,8 @@ legend K enemy driplurk elite
 // Professions: resource nodes (every player harvests their own copy) and stations.
 place 8 10 node iron_lode
 place 17 8 node bellcap_cluster
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 21 8 npc tamsin
 grid
 ########################
 ########################

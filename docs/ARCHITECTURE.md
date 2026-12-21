@@ -101,6 +101,9 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Steam vents, moving platforms, conveyors | nobody (wall clock / static) | — |
 | Rest (world's dead enemies return) | the player resting | `Event::WorldRested` (v7, world-wide; the server forgets empty zones' snapshots) |
 | Waypoints lit, world progress | each player, locally (world progress file) | — |
+| Quests, story flags, rescued NPCs, dialogue choices | each player, locally (character save `quests`) | — |
+| Quest kill objectives | every client counts the kills it sees in its zone | `EntityDied` (existing) |
+| Talking to an NPC | the talker (the world never pauses) | `Event::Talking { active }` (v9, cosmetic bubble) |
 | Zone presence | the server (from `SetZone`) | `ServerMsg::Party` to the whole world |
 | Ability casts (telegraph + effect visuals) | caster | `Event::AbilityCast` (v5); everyone replays it cosmetically |
 | Ability / special hits on enemies | caster detects, authority applies | `EntityHit`, or `EntityHitStatus` with a status (v5) → `HitResolved` |
@@ -235,7 +238,7 @@ drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
   status from the hit, slows chilled enemies' simulation, freezes staggered ones (bosses are
   immune to stagger and resist durations), and applies damage over time as its own hits
   (`HitResolved` like any hit, so HP stays consistent everywhere). Others see the
-  `EntityState::status` mask; since protocol v10 the snapshot also carries each status's
+  `EntityState::status` mask; since protocol v11 the snapshot also carries each status's
   remaining time and strength (`status_secs`, `status_power`), so a new authority continues
   them where they were.
 - **Statuses on players**, Kindle and Hearthmend are victim-local like HP; the mask rides on
@@ -344,6 +347,12 @@ select, `game/characters.rs` profiles, `game/selftest.rs`), plus `nodes/hud.rs`,
 `assets/ui/` art automatically). Menus are rebuilt on every change and grab focus *deferred*,
 because `focus_entered` handlers need `&mut Game`, which is bound while a screen is built.
 
+### Quests (protocol v9)
+
+`GameEvent::Talking { active }` was appended (cosmetic: a "..." bubble over a player in a
+dialogue). Everything else about quests is client-side and per character: see
+[QUESTS.md](QUESTS.md) for the co-op rules.
+
 ### Character save
 
 `{"version": 5, "character": {...}}`, written atomically. Loading is tolerant: missing fields
@@ -351,7 +360,9 @@ take defaults, unknown fields are ignored, unknown item ids are dropped, version
 pre-RPG format) are migrated, v3 added `econ` (title, bounties, buy-back, today's shop
 purchases) and item `upgrades`, v4 added `kit` (learned abilities, the ability bar, worn relics,
 movement unlocks), and v5 replaced the single level, XP and attributes with `skills`; v1-v4
-saves are converted on load ([SKILLS.md](SKILLS.md#old-saves)). A save from a newer game
+saves are converted on load ([SKILLS.md](SKILLS.md#old-saves)). Within v5, `quests` (active
+quests, story flags, the tracked quest, last talk per NPC) was added with a default; a save
+without it is placed in the story on its first session ([QUESTS.md](QUESTS.md)). A save from a newer game
 version is refused rather than truncated.
 
 ### Account save and economy
@@ -362,7 +373,7 @@ player share: stash items + coin vault, compendium, unlocked dyes / looks / titl
 milestones (`logic/account.rs`). The economy rules are plain Rust in `logic/` (`balance`,
 `shop`, `crafting`, `bounties`, `compendium`, `cosmetics`, `econ`); data in
 `crates/client/data/{balance,recipes}.json` (compiled in). Shop stock and bounty notices are
-seeded from the world code + the day on the server's clock (`Welcome::server_time`, v10; the
+seeded from the world code + the day on the server's clock (`Welcome::server_time`, v11; the
 local clock solo), so co-op friends agree even across midnight or with wrong clocks. The
 Godot side is `game/econ.rs` (account, kill/chest/zone hooks, milestones, audio via
 `ui_event`) and `game/station.rs` (all station screens, on their own canvas layer).

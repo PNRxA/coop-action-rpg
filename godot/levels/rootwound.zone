@@ -21,6 +21,8 @@ place 48 16 node hearthleaf_tuft
 place 21 22 node hearthleaf_tuft
 place 46 22 node copper_vein
 place 13 22 node mud_pool
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 11 22 npc jory
 grid
 ####################################################################################
 ####################################################################################

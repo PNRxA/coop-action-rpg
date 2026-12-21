@@ -85,7 +85,7 @@ pub struct EntityState {
     // ---- Protocol v5: abilities and statuses ----
     /// Active status effects, one bit per client-side status id (`statuses.json` `num`).
     pub status: u16,
-    // ---- Protocol v10: status durations ----
+    // ---- Protocol v11: status durations ----
     /// Seconds left of each active status, in tenths (index = status `num`, saturating at
     /// 25.5 s), so a client that takes over the enemy continues its statuses instead of
     /// restarting them as short tails.
@@ -378,6 +378,12 @@ pub enum GameEvent {
         secs: f32,
         power: i32,
     },
+    // ---- Quests (protocol v10). Append new variants below; never reorder. ----
+    /// The sender opened (`true`) or closed a dialogue with an NPC. Cosmetic: a small
+    /// "talking" bubble over them (the world never pauses for it).
+    Talking {
+        active: bool,
+    },
 }
 
 /// Public profile of a player (`GameEvent::Profile`, protocol v6). Cosmetic only.
@@ -451,7 +457,7 @@ pub struct Welcome {
     pub players: Vec<PlayerInfo>,
     /// Last entity snapshot the authority sent, so newcomers see enemies immediately.
     pub entities: Vec<EntityState>,
-    /// Protocol v10: the server's clock (Unix seconds) when it sent this. Clients seed daily
+    /// Protocol v11: the server's clock (Unix seconds) when it sent this. Clients seed daily
     /// rotations (shop stock, bounties) from it, so a party agrees on "today" whatever their
     /// own clocks and time zones say.
     pub server_time: u64,

@@ -503,6 +503,8 @@ impl Game {
             (p.feet(), f32::from(p.facing()))
         };
         s.kit.casts += 1;
+        s.quests
+            .push(crate::logic::quests::QuestEvent::Ability { id: def.id.clone() });
         // Emberlore: casting (by the kindle it cost).
         s.skills
             .trainer
@@ -715,6 +717,9 @@ impl Game {
             let any = !e.shots.is_empty() || !e.areas.is_empty();
             add_effects(&mut s.kit, e, true, num);
             godot_print!("[ability] special {}", sp.name);
+            s.quests.push(crate::logic::quests::QuestEvent::Ability {
+                id: "special".into(),
+            });
             s.send(ClientMsg::Event(GameEvent::AbilityCast {
                 ability: num,
                 pos: feet.arr(),
@@ -768,6 +773,9 @@ impl Game {
         // An ally's battle aura (Kinship).
         damage = (damage * (100 + s.skills.aura_in.damage_pct) / 100).max(1);
         if pogo {
+            s.quests.push(crate::logic::quests::QuestEvent::Action(
+                crate::logic::quests::data::Action::Pogo,
+            ));
             s.skills
                 .trainer
                 .acrobatics(crate::logic::skills::skills().xp.pogo);
@@ -1092,6 +1100,11 @@ impl Game {
             s.combat.fx.bind_mut().sparkle(feet);
             audio::play("mend_complete");
             godot_print!("[kindle] mend complete +{amount}");
+            s.quests
+                .push(crate::logic::quests::QuestEvent::Ability { id: "mend".into() });
+            s.quests.push(crate::logic::quests::QuestEvent::Action(
+                crate::logic::quests::data::Action::Heal,
+            ));
         }
     }
 

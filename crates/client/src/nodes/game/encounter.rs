@@ -667,6 +667,12 @@ impl Game {
             return;
         };
         self.grant_kill_rewards_for(s, Some(eid), xp, Some(kind), level, elite, pos);
+        // Quests: every kill in the zone counts for everyone here.
+        s.quests.push(crate::logic::quests::QuestEvent::Kill {
+            kind: kind.to_owned(),
+            elite,
+            boss,
+        });
         // Extra loot rolls (bosses, heavy kinds): same tables, no extra bounty/compendium count.
         for i in 1..rolls {
             let mut ctx = Self::kill_ctx(s, pos);

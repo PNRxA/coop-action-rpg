@@ -323,6 +323,30 @@ if keys != fe["emotes"]["order"]:
 info.append(f"front-end art: {len(fe['singles'])} singles, {len(fe['emotes']['order'])} emotes, "
             f"{len(fe['pad_glyphs']['order'])} pad glyphs")
 
+# NPCs (npc_art.py): every sheet matches its manifest; every NPC in data/npcs.json has its
+# sprite, portrait and stall.
+nm = jload("npcs/npcs.json")
+for k, v in nm.items():
+    rows = max(a["row"] for a in v["animations"].values()) + 1
+    a = load(v["sheet"].replace("res://assets/", ""))
+    cw, ch = v["cell"]
+    if a.shape[0] != rows * ch or a.shape[1] != v["columns"] * cw:
+        errs.append(f"npcs/{k}: size {a.shape[1]}x{a.shape[0]} for {rows} rows x {v['columns']} cols")
+    for name, an in v["animations"].items():
+        for fr in range(an["frames"]):
+            cell = a[an["row"] * ch:(an["row"] + 1) * ch, fr * cw:(fr + 1) * cw]
+            if not cell[..., 3].any():
+                errs.append(f"npcs/{k}: empty frame {name}/{fr}")
+nd = json.load(open(os.path.join(HERE, "..", "..", "godot", "data", "npcs.json")))
+for n in nd["npcs"]:
+    if n.get("sprite") and n["sprite"] not in nm:
+        errs.append(f"npc {n['id']}: no sheet {n['sprite']}")
+    if n.get("portrait") and n["portrait"] not in nm["portraits"]["animations"]:
+        errs.append(f"npc {n['id']}: no portrait {n['portrait']}")
+    if n.get("stall") and n["stall"] not in nm["stalls"]["animations"]:
+        errs.append(f"npc {n['id']}: no stall {n['stall']}")
+info.append(f"npcs: {len(nd['npcs'])} NPCs, {len(nm)} sheets")
+
 print("\n".join(info))
 print("\n".join(errs) if errs else "ALL CHECKS PASSED")
 sys.exit(1 if errs else 0)

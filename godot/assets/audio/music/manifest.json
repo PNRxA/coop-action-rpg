@@ -73,6 +73,18 @@
    "force_instrumental": true,
    "suggested_loop_end_s": 69.5,
    "loop_note": "Track ends with a short fade-out; loop end set before the fade from per-second RMS (not beat-checked, not listened to)."
+  },
+  {
+   "name": "exploration_hub",
+   "path": "res://assets/audio/music/exploration_hub.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 59.8,
+   "use": "Hub town theme variant for Lanternrest (loop)",
+   "prompt": "Original instrumental video game theme for a small cosy lantern-lit refuge camp in underground ruins, a safe haven between adventures. Warm, gentle and homely; soft acoustic guitar and plucked harp, a simple hummable melody on a mellow retro synth flute with subtle chiptune flavour, light brushed percussion, warm pads, a hint of quiet hope. Relaxed tempo around 84 BPM, steady mood throughout with no big ending so it can loop. No vocals.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 56.0,
+   "loop_note": "Loop end before the closing fade (not beat-checked)."
   }
  ],
  "generated_round2": "2026-12-21"

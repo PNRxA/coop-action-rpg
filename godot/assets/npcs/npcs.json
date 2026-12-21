@@ -1,0 +1,384 @@
+{
+  "wick": {
+    "sheet": "res://assets/npcs/wick.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "bran": {
+    "sheet": "res://assets/npcs/bran.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "odile": {
+    "sheet": "res://assets/npcs/odile.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "hask": {
+    "sheet": "res://assets/npcs/hask.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "tamsin": {
+    "sheet": "res://assets/npcs/tamsin.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "fen": {
+    "sheet": "res://assets/npcs/fen.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "jory": {
+    "sheet": "res://assets/npcs/jory.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "nell": {
+    "sheet": "res://assets/npcs/nell.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "mott": {
+    "sheet": "res://assets/npcs/mott.png",
+    "cell": [
+      48,
+      64
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      62
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    },
+    "note": "Mott the Jarkeeper: stilts and a tall hat, taller than the rig"
+  },
+  "portraits": {
+    "sheet": "res://assets/npcs/portraits.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 2,
+    "anchor": [
+      24,
+      24
+    ],
+    "animations": {
+      "bran": {
+        "row": 0,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "fen": {
+        "row": 1,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "hask": {
+        "row": 2,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "jory": {
+        "row": 3,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "mott": {
+        "row": 4,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "nell": {
+        "row": 5,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "odile": {
+        "row": 6,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "pell": {
+        "row": 7,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "tamsin": {
+        "row": 8,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "wick": {
+        "row": 9,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      }
+    },
+    "note": "dialogue portraits: one row per NPC, frame 0 neutral, frame 1 talking"
+  },
+  "stalls": {
+    "sheet": "res://assets/npcs/stalls.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 2,
+    "anchor": [
+      16,
+      31
+    ],
+    "animations": {
+      "fen_stall": {
+        "row": 0,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
+      },
+      "nell_stall": {
+        "row": 1,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
+      },
+      "tamsin_stall": {
+        "row": 2,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
+      }
+    },
+    "note": "hub furniture of rescued NPCs, drawn beside them"
+  },
+  "marks": {
+    "sheet": "res://assets/npcs/marks.png",
+    "cell": [
+      12,
+      12
+    ],
+    "columns": 4,
+    "anchor": [
+      6,
+      11
+    ],
+    "animations": {
+      "available": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "turn_in": {
+        "row": 1,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "pending": {
+        "row": 2,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      },
+      "talking": {
+        "row": 3,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    },
+    "note": "quest markers over NPCs; `talking` = someone is in a dialogue"
+  }
+}

@@ -19,6 +19,8 @@ place 53 8 node glow_pool
 place 42 4 node fossil_husk
 place 20 23 node prism_seam
 place 42 11 node glimmercap_ring
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 11 24 npc fen
 grid
 #########################################222####################
 #########################################222####################

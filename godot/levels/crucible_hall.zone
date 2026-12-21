@@ -24,6 +24,8 @@ place 8 29 node boiler_wreck
 place 72 29 node slag_pool
 place 41 14 node emberroot
 place 25 23 node ashmoss_bed
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 22 26 npc mott
 grid
 ####################################################################################################
 ####################################################################################################

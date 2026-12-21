@@ -1,0 +1,1721 @@
+{
+ "_doc": "Quests: see docs/QUESTS.md. Keys are quest ids (saved; never rename).",
+ "quests": {
+  "first_light": {
+   "name": "A Light in Lanternrest",
+   "kind": "main",
+   "act": 1,
+   "order": 1,
+   "giver": "wick",
+   "onboarding": true,
+   "summary": "You woke by the shrine with an ember in your chest that will not go out. The old lamplighter wants a word.",
+   "steps": [
+    {
+     "text": "Wake up and say hello",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to Wick by the shrine ({move_up})",
+       "npc": "wick"
+      }
+     ]
+    },
+    {
+     "text": "Stretch your legs",
+     "objectives": [
+      {
+       "type": "action",
+       "text": "Run left and right ({move_left} {move_right})",
+       "action": "move",
+       "count": 2
+      },
+      {
+       "type": "action",
+       "text": "Jump ({jump})",
+       "action": "jump",
+       "count": 2
+      },
+      {
+       "type": "action",
+       "text": "Dash ({dash})",
+       "action": "dash"
+      },
+      {
+       "type": "action",
+       "text": "Slash ({attack})",
+       "action": "slash",
+       "count": 3
+      }
+     ]
+    },
+    {
+     "text": "Break something",
+     "objectives": [
+      {
+       "type": "break",
+       "text": "Slash a pot or crate to bits"
+      },
+      {
+       "type": "talk",
+       "text": "Show Wick what you can do",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 20,
+    "items": [
+     [
+      901,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "stride",
+      "rate": "small"
+     },
+     {
+      "skill": "vaulting",
+      "rate": "small"
+     }
+    ]
+   },
+   "next": "moss_and_teeth"
+  },
+  "moss_and_teeth": {
+   "name": "Moss and Teeth",
+   "kind": "main",
+   "act": 1,
+   "order": 2,
+   "giver": "wick",
+   "onboarding": true,
+   "summary": "Shellgrubs have crept up the Mossgate Walk, west of town. Wick wants them gone, and you warmed up.",
+   "steps": [
+    {
+     "text": "Clear the Mossgate Walk",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go west to the Mossgate Walk",
+       "zone": "mossgate_walk"
+      },
+      {
+       "type": "kill",
+       "text": "Defeat Shellgrubs",
+       "kind": "shellgrub",
+       "count": 3
+      },
+      {
+       "type": "action",
+       "text": "Down-slash a foe in the air to bounce ({move_down} + {attack})",
+       "action": "pogo",
+       "optional": true
+      },
+      {
+       "type": "action",
+       "text": "Heal: hold {mend} (Hearthmend) or drink a tonic ({use_potion})",
+       "action": "heal",
+       "optional": true
+      }
+     ]
+    },
+    {
+     "text": "Look at what you learned",
+     "objectives": [
+      {
+       "type": "action",
+       "text": "Open your Skills ({inventory}, then the Skills tab)",
+       "action": "skills_menu"
+      },
+      {
+       "type": "talk",
+       "text": "Tell Wick it's done",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 40,
+    "items": [
+     [
+      901,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "vaulting",
+      "rate": "small"
+     },
+     {
+      "skill": "barkhide",
+      "rate": "small"
+     }
+    ]
+   },
+   "next": "kindred_flames"
+  },
+  "kindred_flames": {
+   "name": "Kindred Flames",
+   "kind": "main",
+   "act": 1,
+   "order": 3,
+   "giver": "wick",
+   "onboarding": true,
+   "summary": "Lanternrest is small, but nobody here is alone. Meet the folk who keep it running.",
+   "steps": [
+    {
+     "text": "Meet the folk of Lanternrest",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Say hello to Pell at the stall",
+       "npc": "pell"
+      },
+      {
+       "type": "talk",
+       "text": "Meet Bran at the forge",
+       "npc": "bran"
+      },
+      {
+       "type": "talk",
+       "text": "Meet Odile at the strongbox",
+       "npc": "odile"
+      },
+      {
+       "type": "talk",
+       "text": "Meet Warden Hask at the board",
+       "npc": "hask"
+      },
+      {
+       "type": "ability",
+       "text": "Use an ability ({ability_1}; learn one in a skill tree, set it in the Kit tab)",
+       "optional": true
+      },
+      {
+       "type": "party",
+       "text": "Play with a friend: Host or Join a world from the title screen",
+       "optional": true
+      }
+     ]
+    },
+    {
+     "text": "Rest a moment",
+     "objectives": [
+      {
+       "type": "action",
+       "text": "Rest at the shrine or the waypoint ({move_up})",
+       "action": "rest"
+      },
+      {
+       "type": "talk",
+       "text": "Back to Wick",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 30,
+    "title": "the_kindled",
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "small"
+     }
+    ]
+   },
+   "next": "the_dimming"
+  },
+  "the_dimming": {
+   "name": "The Dimming",
+   "kind": "main",
+   "act": 1,
+   "order": 4,
+   "giver": "wick",
+   "summary": "Lamps below are going out one by one, as if something is drinking them. Wick saw a stranger with jars near the old belfry.",
+   "steps": [
+    {
+     "text": "Find the stranger in the belfry",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Reach the Sunken Belfry",
+       "zone": "sunken_belfry"
+      },
+      {
+       "type": "talk",
+       "text": "Find the stranger with the jars",
+       "npc": "mott"
+      }
+     ]
+    },
+    {
+     "text": "Report to Wick",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Wick about Mott",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 60,
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "lost_lines"
+  },
+  "lost_lines": {
+   "name": "Lost Lines",
+   "kind": "main",
+   "act": 1,
+   "order": 5,
+   "giver": "wick",
+   "summary": "Tamsin Quell went to map the dark and never came back. Mott says the belfry 'listens'. Start at the Whisper Nook.",
+   "steps": [
+    {
+     "text": "Find the missing cartographer",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Reach the Whisper Nook, above the belfry",
+       "zone": "whisper_nook"
+      },
+      {
+       "type": "talk",
+       "text": "Find Tamsin",
+       "npc": "tamsin"
+      }
+     ],
+     "do": [
+      {
+       "flag": "tamsin_rescued"
+      }
+     ]
+    },
+    {
+     "text": "Survey with Tamsin",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Visit the Ivy Cistern for Tamsin's survey",
+       "zone": "ivy_cistern",
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Find Tamsin back in Lanternrest",
+       "npc": "tamsin"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 80,
+    "waypoint": "ivy_cistern",
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "down_the_hollow"
+  },
+  "down_the_hollow": {
+   "name": "Down the Hollow",
+   "kind": "main",
+   "act": 2,
+   "order": 6,
+   "giver": "tamsin",
+   "summary": "Tamsin's half-finished map ends at the Echoing Pools, beside a note: 'Fen went ahead.'",
+   "steps": [
+    {
+     "text": "Follow the map down",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Drop through the Hollow (below Lanternrest)",
+       "zone": "hollow_drop",
+       "optional": true
+      },
+      {
+       "type": "enter",
+       "text": "Reach the Echoing Pools",
+       "zone": "echo_pools"
+      },
+      {
+       "type": "talk",
+       "text": "Find Sister Fen",
+       "npc": "fen"
+      }
+     ],
+     "do": [
+      {
+       "flag": "fen_rescued"
+      }
+     ]
+    },
+    {
+     "text": "See Fen settled",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Visit Fen in Lanternrest",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 100,
+    "items": [
+     [
+      902,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "tending",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "glimmer_and_grief"
+  },
+  "glimmer_and_grief": {
+   "name": "Glimmer and Grief",
+   "kind": "main",
+   "act": 2,
+   "order": 7,
+   "giver": "fen",
+   "summary": "Fen felt the caverns flinch, like something huge rolled over in its sleep. Light the Glimmerdeep beacon and look.",
+   "steps": [
+    {
+     "text": "Light the deep beacon",
+     "objectives": [
+      {
+       "type": "discover",
+       "text": "Light the Glimmerdeep Hall waypoint",
+       "what": "waypoint",
+       "id": "glimmer_hall"
+      },
+      {
+       "type": "kill",
+       "text": "Defeat a marked foe (an elite)",
+       "elite": true
+      },
+      {
+       "type": "kill",
+       "text": "Defeat Stonehorns",
+       "kind": "stonehorn",
+       "count": 2,
+       "optional": true
+      }
+     ]
+    },
+    {
+     "text": "Tell Wick",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Wick what you saw",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 140,
+    "items": [
+     [
+      706,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "shardcrown"
+  },
+  "shardcrown": {
+   "name": "The Lamp-Bearer",
+   "kind": "main",
+   "act": 2,
+   "order": 8,
+   "giver": "wick",
+   "summary": "The Lantern Colossus once carried light up from the kiln. Now it sits in Shardcrown, hoarding the last of it.",
+   "steps": [
+    {
+     "text": "Put out the Colossus",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat the Lantern Colossus (Shardcrown Arena)",
+       "kind": "colossus",
+       "boss": true
+      }
+     ]
+    },
+    {
+     "text": "Back to Wick",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Wick the giant is down",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 300,
+    "title": "lampbreaker",
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "what_it_carried"
+  },
+  "what_it_carried": {
+   "name": "What It Carried",
+   "kind": "main",
+   "act": 2,
+   "order": 9,
+   "giver": "wick",
+   "summary": "Something glowed inside the fallen Colossus. Mott was seen heading for the arena with an empty jar.",
+   "steps": [
+    {
+     "text": "Catch Mott at Shardcrown",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Return to the Shardcrown Arena",
+       "zone": "shardcrown_arena"
+      },
+      {
+       "type": "talk",
+       "text": "Talk to Mott",
+       "npc": "mott"
+      }
+     ]
+    },
+    {
+     "text": "Decide what to tell Wick",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to Wick",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 160,
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "small"
+     }
+    ]
+   },
+   "next": "through_the_gate"
+  },
+  "through_the_gate": {
+   "name": "Through the Cinder Gate",
+   "kind": "main",
+   "act": 3,
+   "order": 10,
+   "giver": "wick",
+   "summary": "Past Shardcrown the air turns hot. The light isn't fading down there; it's being pulled.",
+   "steps": [
+    {
+     "text": "Enter the Cinderworks",
+     "objectives": [
+      {
+       "type": "discover",
+       "text": "Light the Cinderworks Gate waypoint",
+       "what": "waypoint",
+       "id": "cinder_gate"
+      },
+      {
+       "type": "kill",
+       "text": "Defeat Cinderpots",
+       "kind": "cinderpot",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "text": "Find someone who knows the foundry",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to the trader at the gate",
+       "npc": "jory"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 180,
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "smoke_child"
+  },
+  "smoke_child": {
+   "name": "The Smoke Child",
+   "kind": "main",
+   "act": 3,
+   "order": 11,
+   "giver": "jory",
+   "summary": "Jory heard a child singing to the bellows. Nobody should be singing down there.",
+   "steps": [
+    {
+     "text": "Find the singer",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Climb into the Bellows Shaft",
+       "zone": "bellows_shaft"
+      },
+      {
+       "type": "talk",
+       "text": "Find whoever is singing",
+       "npc": "nell"
+      },
+      {
+       "type": "enter",
+       "text": "Find the hidden Ember Vault",
+       "zone": "ember_vault",
+       "optional": true
+      }
+     ],
+     "do": [
+      {
+       "flag": "nell_rescued"
+      }
+     ]
+    },
+    {
+     "text": "See Nell home",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Visit Nell in Lanternrest",
+       "npc": "nell"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 200,
+    "items": [
+     [
+      804,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "kiln_heart"
+  },
+  "kiln_heart": {
+   "name": "Heart of the Kiln",
+   "kind": "main",
+   "act": 3,
+   "order": 12,
+   "giver": "nell",
+   "summary": "Nell says the kiln 'woke up hungry' after someone broke the seal. She saw a tall man with jars.",
+   "steps": [
+    {
+     "text": "Corner Mott in the Crucible Hall",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Reach the Crucible Hall",
+       "zone": "crucible_hall"
+      },
+      {
+       "type": "kill",
+       "text": "Defeat Anvilbacks",
+       "kind": "anvilback",
+       "count": 2
+      },
+      {
+       "type": "talk",
+       "text": "Make Mott talk",
+       "npc": "mott"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 220,
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "kilnwraith"
+  },
+  "kilnwraith": {
+   "name": "The Kilnwraith",
+   "kind": "main",
+   "act": 3,
+   "order": 13,
+   "giver": "nell",
+   "summary": "The fire-spirit of the Great Kiln is drinking every lamp in the Underways. Put it back to sleep.",
+   "steps": [
+    {
+     "text": "Quench the Kilnwraith",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat the Kilnwraith (The Great Kiln)",
+       "kind": "kilnwraith",
+       "boss": true
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 400,
+    "items": [
+     [
+      717,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "emberlore",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "embers_home"
+  },
+  "embers_home": {
+   "name": "Embers Home",
+   "kind": "main",
+   "act": 3,
+   "order": 14,
+   "giver": "wick",
+   "summary": "The pull has stopped. Up in Lanternrest, Wick is waiting with a long match and a longer speech.",
+   "steps": [
+    {
+     "text": "Go home",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Return to Lanternrest",
+       "zone": "hub"
+      },
+      {
+       "type": "talk",
+       "text": "Talk to Wick",
+       "npc": "wick"
+      }
+     ],
+     "do": [
+      {
+       "flag": "lanterns_relit"
+      }
+     ]
+    },
+    {
+     "text": "One more word",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Mott is waiting by the west wall",
+       "npc": "mott"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 500,
+    "title": "lanternbearer",
+    "dye": "kiln_glow",
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "hammer_proof": {
+   "name": "Proof of the Hammer",
+   "kind": "side",
+   "giver": "bran",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Bran doesn't trust anyone who hasn't burned a thumb on his anvil.",
+   "steps": [
+    {
+     "text": "Work the forge",
+     "objectives": [
+      {
+       "type": "craft",
+       "text": "Craft anything at the forge"
+      },
+      {
+       "type": "upgrade",
+       "text": "Upgrade a piece of gear"
+      },
+      {
+       "type": "talk",
+       "text": "Show Bran your work",
+       "npc": "bran"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "items": [
+     [
+      956,
+      3
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "anvilwork",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "odile_ledger": {
+   "name": "Odile's Ledger",
+   "kind": "side",
+   "giver": "odile",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Odile's ledger has a hole where 'moss, assorted' should be. Also she'd like to know what's in the chests out there.",
+   "steps": [
+    {
+     "text": "Fill the ledger",
+     "objectives": [
+      {
+       "type": "chest",
+       "text": "Open chests",
+       "count": 3
+      },
+      {
+       "type": "deliver",
+       "text": "Bring Odile Moss Tufts",
+       "item": 953,
+       "npc": "odile",
+       "count": 4
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 90,
+    "xp": [
+     {
+      "skill": "gleaning",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "coin_well_spent": {
+   "name": "A Coin Well Spent",
+   "kind": "side",
+   "giver": "pell",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Pell says trade is a conversation. You have to say something first.",
+   "steps": [
+    {
+     "text": "Trade with Pell",
+     "objectives": [
+      {
+       "type": "buy",
+       "text": "Buy something from Pell"
+      },
+      {
+       "type": "sell",
+       "text": "Sell Pell something"
+      },
+      {
+       "type": "talk",
+       "text": "Settle up with Pell",
+       "npc": "pell"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "xp": [
+     {
+      "skill": "haggling",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "jorys_pack": {
+   "name": "Jory's Dropped Pack",
+   "kind": "side",
+   "giver": "jory",
+   "available": {
+    "done": "first_light"
+   },
+   "summary": "A stonehorn charged Jory's pack off the terrace. The horn chips would pay for a new one.",
+   "steps": [
+    {
+     "text": "Bring Jory horn chips",
+     "objectives": [
+      {
+       "type": "deliver",
+       "text": "Bring Jory Horn Chips (Stonehorns drop them)",
+       "item": 961,
+       "npc": "jory",
+       "count": 2
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "xp": [
+     {
+      "skill": "haggling",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "blank_spaces": {
+   "name": "Blank Spaces",
+   "kind": "side",
+   "giver": "tamsin",
+   "available": {
+    "flag": "tamsin_rescued"
+   },
+   "summary": "Tamsin's map is mostly margins. Fill them in.",
+   "steps": [
+    {
+     "text": "Chart the Underways",
+     "objectives": [
+      {
+       "type": "discover",
+       "text": "Discover zones",
+       "what": "zone",
+       "count": 10
+      },
+      {
+       "type": "discover",
+       "text": "Find a hidden passage (walk into odd-looking walls)",
+       "what": "secret"
+      },
+      {
+       "type": "talk",
+       "text": "Bring your notes to Tamsin",
+       "npc": "tamsin"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "dye": "inkwash",
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "beacon_run": {
+   "name": "Beacon Run",
+   "kind": "side",
+   "giver": "tamsin",
+   "available": {
+    "done": "blank_spaces"
+   },
+   "summary": "A map is only as good as the way back. Light the beacons.",
+   "steps": [
+    {
+     "text": "Light the beacons",
+     "objectives": [
+      {
+       "type": "discover",
+       "text": "Light waypoints",
+       "what": "waypoint",
+       "count": 4
+      },
+      {
+       "type": "talk",
+       "text": "Report to Tamsin",
+       "npc": "tamsin"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "waypoint": "geode_hollow",
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "shoulder_to_shoulder": {
+   "name": "Shoulder to Shoulder",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Hask has a theory that two fools fight better than one hero. Prove it (co-op).",
+   "steps": [
+    {
+     "text": "Fight beside a friend",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat foes with an ally in the zone (co-op)",
+       "with_ally": true,
+       "count": 6
+      },
+      {
+       "type": "revive",
+       "text": "Revive a downed ally",
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Report to Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 120,
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "signal_fires": {
+   "name": "Signal Fires",
+   "kind": "side",
+   "giver": "wick",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Lamplighters greet each other across the dark. Wick wants to see if you've got the knack.",
+   "steps": [
+    {
+     "text": "Send the signals",
+     "objectives": [
+      {
+       "type": "emote",
+       "text": "Wave at the Lanternrest waypoint ({emote})",
+       "emote": "wave",
+       "zone": "hub",
+       "near": "waypoint"
+      },
+      {
+       "type": "emote",
+       "text": "Cheer in the Glimmerdeep Hall",
+       "emote": "cheer",
+       "zone": "glimmer_hall"
+      },
+      {
+       "type": "talk",
+       "text": "Tell Wick they saw you",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "dye": "beacon_orange",
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "warm_hands": {
+   "name": "Warm Hands",
+   "kind": "side",
+   "giver": "fen",
+   "available": {
+    "flag": "fen_rescued"
+   },
+   "summary": "Fen wants you to learn to mend yourself before you need someone else to.",
+   "steps": [
+    {
+     "text": "Practise mending",
+     "objectives": [
+      {
+       "type": "ability",
+       "text": "Hearthmend ({mend})",
+       "ability": "mend",
+       "count": 3
+      },
+      {
+       "type": "skill_level",
+       "text": "Reach Tending level 5",
+       "skill": "tending",
+       "level": 5
+      },
+      {
+       "type": "talk",
+       "text": "Show Fen",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "items": [
+     [
+      902,
+      2
+     ]
+    ]
+   }
+  },
+  "lamplighters_dash": {
+   "name": "The Lamplighter's Dash",
+   "kind": "side",
+   "giver": "wick",
+   "available": {
+    "done": "moss_and_teeth"
+   },
+   "summary": "In Wick's day, a lamplighter could reach Rootwound before a match burned down. Probably.",
+   "steps": [
+    {
+     "text": "Race the match",
+     "objectives": [
+      {
+       "type": "race",
+       "text": "Reach Rootwound Terrace (east) in time",
+       "zone": "rootwound",
+       "secs": 25
+      }
+     ]
+    },
+    {
+     "text": "Back to Wick",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Wick your time",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "xp": [
+     {
+      "skill": "stride",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "up_the_flue": {
+   "name": "Up the Flue",
+   "kind": "side",
+   "giver": "nell",
+   "available": {
+    "flag": "nell_rescued"
+   },
+   "summary": "Nell left her lucky wrench on the high shelf in the Bellows Shaft. Halfway up. On the right.",
+   "steps": [
+    {
+     "text": "Climb",
+     "objectives": [
+      {
+       "type": "reach",
+       "text": "Reach the high shelf in the Bellows Shaft",
+       "zone": "bellows_shaft",
+       "x": 28,
+       "y": 15
+      }
+     ]
+    },
+    {
+     "text": "Back to Nell",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Give Nell her wrench",
+       "npc": "nell"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 120,
+    "xp": [
+     {
+      "skill": "vaulting",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "grub_cull": {
+   "name": "Grub Cull",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "first_light"
+   },
+   "summary": "Shellgrubs breed in the moss. Hask would prefer they didn't.",
+   "steps": [
+    {
+     "text": "Thin the grubs",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat Shellgrubs",
+       "kind": "shellgrub",
+       "count": 8
+      },
+      {
+       "type": "talk",
+       "text": "Collect from Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 70,
+    "items": [
+     [
+      807,
+      1
+     ]
+    ]
+   }
+  },
+  "horns_down": {
+   "name": "Horns Down",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "lost_lines"
+   },
+   "summary": "Stonehorns keep ramming the terrace supports. Hask wants fewer horns.",
+   "steps": [
+    {
+     "text": "Stop the charges",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat Stonehorns",
+       "kind": "stonehorn",
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Collect from Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 150,
+    "items": [
+     [
+      704,
+      1
+     ]
+    ]
+   }
+  },
+  "marked_foes": {
+   "name": "Marked Foes",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "glimmer_and_grief"
+   },
+   "summary": "Some foes glow a little meaner than the rest. Hask pays extra for those.",
+   "steps": [
+    {
+     "text": "Hunt the marked",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat elite foes",
+       "elite": true,
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Collect from Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 260,
+    "items": [
+     [
+      718,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "bottled_sparks": {
+   "name": "Bottled Sparks",
+   "kind": "side",
+   "giver": "mott",
+   "available": {
+    "done": "the_dimming"
+   },
+   "summary": "Mott wants to watch you burn. Your kindle, that is. He's very clear it's just your kindle.",
+   "steps": [
+    {
+     "text": "Show Mott your fire",
+     "objectives": [
+      {
+       "type": "ability",
+       "text": "Use abilities",
+       "count": 10
+      },
+      {
+       "type": "talk",
+       "text": "Let Mott see",
+       "npc": "mott"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "xp": [
+     {
+      "skill": "emberlore",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "practice_makes": {
+   "name": "Practice Makes Steady",
+   "kind": "side",
+   "giver": "wick",
+   "available": {
+    "done": "moss_and_teeth"
+   },
+   "summary": "'A skill's a lamp,' says Wick. 'Trim the wick or it smokes.' He means: spend your points.",
+   "steps": [
+    {
+     "text": "Train",
+     "objectives": [
+      {
+       "type": "buy_node",
+       "text": "Learn skill tree ranks",
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Show Wick",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 50
+   }
+  },
+  "jorys_hot_goods": {
+   "name": "Jory's Hot Goods",
+   "kind": "side",
+   "giver": "jory",
+   "available": {
+    "done": "through_the_gate"
+   },
+   "summary": "Jory has a buyer for foundry scrap. Jory always has a buyer.",
+   "steps": [
+    {
+     "text": "Bring scrap",
+     "objectives": [
+      {
+       "type": "deliver",
+       "text": "Bring Jory Scrap Bundles (salvage or foundry foes)",
+       "item": 969,
+       "npc": "jory",
+       "count": 3
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "xp": [
+     {
+      "skill": "haggling",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "small_repairs": {
+   "name": "Small Repairs",
+   "kind": "side",
+   "giver": "nell",
+   "available": {
+    "flag": "nell_rescued"
+   },
+   "summary": "Nell needs parts. Not new parts. Interesting parts.",
+   "steps": [
+    {
+     "text": "Break things down",
+     "objectives": [
+      {
+       "type": "salvage",
+       "text": "Salvage gear at the forge",
+       "count": 2
+      },
+      {
+       "type": "talk",
+       "text": "Bring Nell the bits",
+       "npc": "nell"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 80,
+    "xp": [
+     {
+      "skill": "anvilwork",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "rock_and_root": {
+   "name": "Rock and Root",
+   "kind": "side",
+   "giver": "bran",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Bran's ore bin echoes. He'd like it not to. Any vein will do; he isn't fussy about rock.",
+   "steps": [
+    {
+     "text": "Fill the ore bin",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Mine ore and stone (Delving)",
+       "skill": "delving",
+       "count": 6
+      },
+      {
+       "type": "talk",
+       "text": "Bring Bran the ore",
+       "npc": "bran"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 90,
+    "xp": [
+     {
+      "skill": "delving",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "forager_basket": {
+   "name": "The Forager's Basket",
+   "kind": "side",
+   "giver": "fen",
+   "available": {
+    "flag": "fen_rescued"
+   },
+   "summary": "Fen's remedies start in the moss. Hers is running thin.",
+   "steps": [
+    {
+     "text": "Pick what grows",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Forage plants (Foraging)",
+       "skill": "foraging",
+       "count": 8
+      },
+      {
+       "type": "talk",
+       "text": "Fill Fen's basket",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "items": [
+     [
+      902,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "foraging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "one_that_got_away": {
+   "name": "The One That Got Away",
+   "kind": "side",
+   "giver": "wick",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Wick swears a fish once stole his matchbox. Catch a few and he'll tell you about it. At length.",
+   "steps": [
+    {
+     "text": "Go fishing",
+     "objectives": [
+      {
+       "type": "catch",
+       "text": "Land fish at any pool (Angling)",
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Show Wick your catch",
+       "npc": "wick"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 60,
+    "xp": [
+     {
+      "skill": "angling",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "treasure_in_rubbish": {
+   "name": "Treasure in the Rubbish",
+   "kind": "side",
+   "giver": "jory",
+   "available": {
+    "done": "first_light"
+   },
+   "summary": "Jory believes every wreck holds one good bolt. Find him some.",
+   "steps": [
+    {
+     "text": "Rummage",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Scrounge wrecks and tangles (Scrounging)",
+       "skill": "scrounging",
+       "count": 5
+      },
+      {
+       "type": "talk",
+       "text": "Show Jory the finds",
+       "npc": "jory"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 70,
+    "xp": [
+     {
+      "skill": "scrounging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "kitchen_duty": {
+   "name": "Kitchen Duty",
+   "kind": "side",
+   "giver": "fen",
+   "available": {
+    "flag": "fen_rescued"
+   },
+   "summary": "'A good soup heals more than bandages,' says Fen. 'And it's cheaper.' The hearth kitchen is by the east floor.",
+   "steps": [
+    {
+     "text": "Cook something",
+     "objectives": [
+      {
+       "type": "produce",
+       "text": "Cook dishes at the hearth kitchen (Hearthcraft)",
+       "skill": "hearthcraft",
+       "count": 2
+      },
+      {
+       "type": "talk",
+       "text": "Let Fen taste",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 60,
+    "xp": [
+     {
+      "skill": "hearthcraft",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "something_for_the_cold": {
+   "name": "Something for the Cold",
+   "kind": "side",
+   "giver": "mott",
+   "available": {
+    "done": "the_dimming"
+   },
+   "summary": "Mott collects bottles almost as much as jars. He'd like two from the still, full of something warm.",
+   "steps": [
+    {
+     "text": "Distil",
+     "objectives": [
+      {
+       "type": "produce",
+       "text": "Make draughts, coatings or bombs at the still (Stillwork)",
+       "skill": "stillwork",
+       "count": 2
+      },
+      {
+       "type": "talk",
+       "text": "Bring Mott the bottles",
+       "npc": "mott"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 80,
+    "xp": [
+     {
+      "skill": "stillwork",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "feast_for_the_kindled": {
+   "name": "A Feast for the Kindled",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Hask claims a party that eats together fights together. Cook a camp-fire feast and feed whoever's near.",
+   "steps": [
+    {
+     "text": "Light the camp-fire",
+     "objectives": [
+      {
+       "type": "feast",
+       "text": "Cook a feast at a camp-fire"
+      },
+      {
+       "type": "feast",
+       "text": "Share it with a friend (co-op)",
+       "with_ally": true,
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Tell Hask how it went",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 100,
+    "xp": [
+     {
+      "skill": "hearthcraft",
+      "rate": "small"
+     },
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
+  }
+ }
+}

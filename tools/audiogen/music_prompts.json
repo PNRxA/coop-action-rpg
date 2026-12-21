@@ -28,5 +28,10 @@
   "use": "Second boss fight BGM (Kilnwraith, Cinderworks) (loop)",
   "length_ms": 75000,
   "prompt": "Original instrumental video game boss battle theme against a fast, agile fire spirit in a burning foundry. Frantic and fiery but melodic; rapid driving percussion with metallic anvil hits, fast staccato strings and spiraling runs, aggressive distorted retro synth lead with light chiptune flavour, roaring low brass stabs. Fast tempo around 165 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals."
+ },
+ "exploration_hub": {
+  "use": "Hub town theme variant for Lanternrest (loop)",
+  "length_ms": 60000,
+  "prompt": "Original instrumental video game theme for a small cosy lantern-lit refuge camp in underground ruins, a safe haven between adventures. Warm, gentle and homely; soft acoustic guitar and plucked harp, a simple hummable melody on a mellow retro synth flute with subtle chiptune flavour, light brushed percussion, warm pads, a hint of quiet hope. Relaxed tempo around 84 BPM, steady mood throughout with no big ending so it can loop. No vocals."
  }
 }

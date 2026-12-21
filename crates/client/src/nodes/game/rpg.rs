@@ -240,6 +240,9 @@ impl Game {
                 crate::nodes::audio::play(crate::logic::audio::ev::HEAL);
                 s.combat.fx.bind_mut().sparkle(feet);
                 s.skills.trainer.healed(pct as f32, false);
+                s.quests.push(crate::logic::quests::QuestEvent::Action(
+                    crate::logic::quests::data::Action::Heal,
+                ));
                 s.rpg
                     .hud
                     .push(&format!("{name}: +{amount} HP"), theme::COL_GOOD);
@@ -348,7 +351,11 @@ impl Game {
             self.quick_potion(s);
         }
 
-        let prompt = s.zone.prompt.map(str::to_owned);
+        let prompt = s
+            .quests
+            .prompt
+            .clone()
+            .or_else(|| s.zone.prompt.map(str::to_owned));
 
         // Pickups.
         let target = alive.then(|| V2::new(feet.x, feet.y - 12.0));

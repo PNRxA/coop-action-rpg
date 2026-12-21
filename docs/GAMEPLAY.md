@@ -67,8 +67,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (52 dyes in total; the rest come from
-  forge recipes and compendium milestones).
+  appearance-only unlock, shared by all your characters (56 dyes in total; the rest come from
+  forge recipes, compendium milestones and quests).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
   coins + tier ore, rising cost); **reroll** one affix into a different stat; **salvage** gear

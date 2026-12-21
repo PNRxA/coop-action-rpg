@@ -22,6 +22,8 @@ place 27 78 node ashmoss_bed
 place 33 45 node seized_engine
 place 2 35 node boiler_wreck
 place 31 15 node emberroot
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 22 81 npc nell
 grid
 ##############11111#################
 ##############.....#################

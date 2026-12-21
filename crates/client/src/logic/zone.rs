@@ -170,6 +170,9 @@ pub enum ObjKind {
     /// Decorative prop by sheet name in `props/props.json` (`prop furnace`), standing on the
     /// bottom of its cell; animated with its first animation, no collision.
     Prop(String),
+    /// A named NPC (`npc <id>`, an id from `data/npcs.json`), standing on the bottom of its
+    /// cell. Whether it is there depends on the character's story (`npcs.json` `appear`).
+    Npc(String),
     /// Resource node by id in `data/professions.json` (`node copper_vein [rich]`): every player
     /// harvests their own copy. `rich`: always rich (otherwise rich by chance per respawn).
     Node {
@@ -290,6 +293,7 @@ impl ObjKind {
             },
             "hidden" => ObjKind::Hidden,
             "prop" => ObjKind::Prop(args.first().ok_or("prop: missing sheet name")?.to_string()),
+            "npc" => ObjKind::Npc(args.first().ok_or("npc: missing npc id")?.to_string()),
             "node" => {
                 let kind = args
                     .first()
@@ -686,8 +690,11 @@ impl ZoneDef {
                             .map_err(|_| err("place: y must be an integer".into()))?,
                     );
                     let kind = ObjKind::parse(spec).map_err(err)?;
-                    if !matches!(kind, ObjKind::Node { .. } | ObjKind::Craft(_)) {
-                        return Err(err("place: only `node` and `station` objects".into()));
+                    if !matches!(
+                        kind,
+                        ObjKind::Node { .. } | ObjKind::Craft(_) | ObjKind::Npc(_)
+                    ) {
+                        return Err(err("place: only `node`, `station` and `npc` objects".into()));
                     }
                     placed.push((x, y, kind));
                 }
@@ -779,6 +786,7 @@ impl ZoneDef {
                             ObjKind::Crumble => "crumble",
                             ObjKind::Conveyor { .. } => "conveyor",
                             ObjKind::Hidden => "hidden",
+                            ObjKind::Npc(_) => "npc",
                             ObjKind::Node { .. } => "node",
                             ObjKind::Craft(_) => "station",
                             _ => "obj",
@@ -825,10 +833,10 @@ impl ZoneDef {
             if !z.standable(x, y + 1) {
                 return Err(format!("place {x} {y}: nothing to stand on below"));
             }
-            let tag = if matches!(kind, ObjKind::Node { .. }) {
-                "node"
-            } else {
-                "station"
+            let tag = match kind {
+                ObjKind::Node { .. } => "node",
+                ObjKind::Npc(_) => "npc",
+                _ => "station",
             };
             let n = counters.entry(tag).or_default();
             let id = format!("{}/{tag}{n}", z.id);

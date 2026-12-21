@@ -1,0 +1,699 @@
+{
+ "_doc": "NPCs: see docs/QUESTS.md. `appear`: zone -> condition (zones not listed: always, where placed by a zone `npc` object). `dialogue`: first rule whose `when` holds starts. `station`: the hub station this NPC tends (its Up opens their dialogue).",
+ "npcs": [
+  {
+   "id": "wick",
+   "name": "Wick Amberly",
+   "role": "Lamplighter of Lanternrest",
+   "sprite": "wick",
+   "portrait": "wick",
+   "voice": "mid",
+   "color": [
+    255,
+    206,
+    110
+   ],
+   "barks": [
+    "Mind the draught, spark.",
+    "Every lamp has a name. That one's Gus.",
+    "Light travels. So should you."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "step": [
+       "first_light",
+       0
+      ]
+     },
+     "start": "wick_intro"
+    },
+    {
+     "when": {
+      "ready": "first_light"
+     },
+     "start": "wick_first_done"
+    },
+    {
+     "when": {
+      "active": "first_light"
+     },
+     "start": "wick_first_hint"
+    },
+    {
+     "when": {
+      "ready": "moss_and_teeth"
+     },
+     "start": "wick_moss_done"
+    },
+    {
+     "when": {
+      "active": "moss_and_teeth"
+     },
+     "start": "wick_moss_hint"
+    },
+    {
+     "when": {
+      "ready": "kindred_flames"
+     },
+     "start": "wick_kindred_done"
+    },
+    {
+     "when": {
+      "active": "kindred_flames"
+     },
+     "start": "wick_kindred_hint"
+    },
+    {
+     "when": {
+      "ready": "the_dimming"
+     },
+     "start": "wick_dimming_done"
+    },
+    {
+     "when": {
+      "ready": "glimmer_and_grief"
+     },
+     "start": "wick_glimmer_done"
+    },
+    {
+     "when": {
+      "ready": "shardcrown"
+     },
+     "start": "wick_colossus_done"
+    },
+    {
+     "when": {
+      "ready": "what_it_carried"
+     },
+     "start": "wick_carried_done"
+    },
+    {
+     "when": {
+      "ready": "embers_home"
+     },
+     "start": "wick_ending"
+    },
+    {
+     "when": {
+      "failed": "lamplighters_dash"
+     },
+     "start": "wick_dash_retry"
+    },
+    {
+     "when": {
+      "ready": "lamplighters_dash"
+     },
+     "start": "wick_dash_done"
+    },
+    {
+     "when": {
+      "ready": "signal_fires"
+     },
+     "start": "wick_signal_done"
+    },
+    {
+     "when": {
+      "ready": "practice_makes"
+     },
+     "start": "wick_practice_done"
+    },
+    {
+     "when": {
+      "ready": "one_that_got_away"
+     },
+     "start": "wick_fish_done"
+    },
+    {
+     "start": "wick_greet"
+    }
+   ]
+  },
+  {
+   "id": "pell",
+   "name": "Pell",
+   "role": "the Wandering Moth, merchant",
+   "sprite": "",
+   "portrait": "pell",
+   "voice": "chirp",
+   "color": [
+    200,
+    220,
+    255
+   ],
+   "station": "shop",
+   "dialogue": [
+    {
+     "when": {
+      "ready": "coin_well_spent"
+     },
+     "start": "pell_coin_done"
+    },
+    {
+     "start": "pell_greet"
+    }
+   ]
+  },
+  {
+   "id": "bran",
+   "name": "Bran Ironsides",
+   "role": "Smith",
+   "sprite": "bran",
+   "portrait": "bran",
+   "voice": "low",
+   "color": [
+    255,
+    150,
+    90
+   ],
+   "station": "forge",
+   "appear": {},
+   "dialogue": [
+    {
+     "when": {
+      "ready": "hammer_proof"
+     },
+     "start": "bran_hammer_done"
+    },
+    {
+     "when": {
+      "ready": "rock_and_root"
+     },
+     "start": "bran_rock_done"
+    },
+    {
+     "start": "bran_greet"
+    }
+   ]
+  },
+  {
+   "id": "odile",
+   "name": "Odile Fairweather",
+   "role": "Keeper of the Strongbox",
+   "sprite": "odile",
+   "portrait": "odile",
+   "voice": "high",
+   "color": [
+    200,
+    170,
+    255
+   ],
+   "station": "stash",
+   "dialogue": [
+    {
+     "when": {
+      "ready": "odile_ledger"
+     },
+     "start": "odile_ledger_done"
+    },
+    {
+     "start": "odile_greet"
+    }
+   ]
+  },
+  {
+   "id": "hask",
+   "name": "Warden Hask",
+   "role": "keeps the bounty board",
+   "sprite": "hask",
+   "portrait": "hask",
+   "voice": "low",
+   "color": [
+    230,
+    120,
+    110
+   ],
+   "station": "board",
+   "dialogue": [
+    {
+     "when": {
+      "ready": "shoulder_to_shoulder"
+     },
+     "start": "hask_shoulder_done"
+    },
+    {
+     "when": {
+      "ready": "grub_cull"
+     },
+     "start": "hask_grub_done"
+    },
+    {
+     "when": {
+      "ready": "horns_down"
+     },
+     "start": "hask_horns_done"
+    },
+    {
+     "when": {
+      "ready": "marked_foes"
+     },
+     "start": "hask_marked_done"
+    },
+    {
+     "when": {
+      "ready": "feast_for_the_kindled"
+     },
+     "start": "hask_feast_done"
+    },
+    {
+     "start": "hask_greet"
+    }
+   ]
+  },
+  {
+   "id": "tamsin",
+   "name": "Tamsin Quell",
+   "role": "Cartographer",
+   "sprite": "tamsin",
+   "portrait": "tamsin",
+   "voice": "high",
+   "color": [
+    130,
+    210,
+    255
+   ],
+   "stall": "tamsin_stall",
+   "appear": {
+    "whisper_nook": {
+     "not": {
+      "flag": "tamsin_rescued"
+     }
+    },
+    "hub": {
+     "flag": "tamsin_rescued"
+    }
+   },
+   "barks": [
+    "North is wherever I say it is.",
+    "Hold still, I'm measuring you."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "lost_lines",
+         0
+        ]
+       },
+       {
+        "ready": "lost_lines"
+       }
+      ]
+     },
+     "start": "tamsin_found"
+    },
+    {
+     "when": {
+      "not": {
+       "flag": "tamsin_rescued"
+      }
+     },
+     "start": "tamsin_waiting"
+    },
+    {
+     "when": {
+      "ready": "lost_lines"
+     },
+     "start": "tamsin_home"
+    },
+    {
+     "when": {
+      "ready": "blank_spaces"
+     },
+     "start": "tamsin_blank_done"
+    },
+    {
+     "when": {
+      "ready": "beacon_run"
+     },
+     "start": "tamsin_beacon_done"
+    },
+    {
+     "start": "tamsin_greet"
+    }
+   ]
+  },
+  {
+   "id": "fen",
+   "name": "Sister Fen",
+   "role": "Healer",
+   "sprite": "fen",
+   "portrait": "fen",
+   "voice": "mid",
+   "color": [
+    150,
+    235,
+    170
+   ],
+   "stall": "fen_stall",
+   "appear": {
+    "echo_pools": {
+     "not": {
+      "flag": "fen_rescued"
+     }
+    },
+    "hub": {
+     "flag": "fen_rescued"
+    }
+   },
+   "barks": [
+    "Breathe out. Slower.",
+    "Bruises are just stories that haven't healed yet."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "down_the_hollow",
+         0
+        ]
+       },
+       {
+        "ready": "down_the_hollow"
+       }
+      ]
+     },
+     "start": "fen_found"
+    },
+    {
+     "when": {
+      "not": {
+       "flag": "fen_rescued"
+      }
+     },
+     "start": "fen_waiting"
+    },
+    {
+     "when": {
+      "ready": "down_the_hollow"
+     },
+     "start": "fen_home"
+    },
+    {
+     "when": {
+      "ready": "warm_hands"
+     },
+     "start": "fen_warm_done"
+    },
+    {
+     "when": {
+      "ready": "forager_basket"
+     },
+     "start": "fen_basket_done"
+    },
+    {
+     "when": {
+      "ready": "kitchen_duty"
+     },
+     "start": "fen_kitchen_done"
+    },
+    {
+     "start": "fen_greet"
+    }
+   ]
+  },
+  {
+   "id": "jory",
+   "name": "Jory Pocketts",
+   "role": "Wandering trader",
+   "sprite": "jory",
+   "portrait": "jory",
+   "voice": "chirp",
+   "color": [
+    255,
+    190,
+    90
+   ],
+   "appear": {
+    "rootwound": {
+     "not": {
+      "done": "what_it_carried"
+     }
+    },
+    "cinder_gate": {
+     "done": "what_it_carried"
+    }
+   },
+   "barks": [
+    "Psst. Bargains. Real ones.",
+    "Everything's for sale except the hat."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "ready": "jorys_pack"
+     },
+     "start": "jory_pack_done"
+    },
+    {
+     "when": {
+      "ready": "through_the_gate"
+     },
+     "start": "jory_gate"
+    },
+    {
+     "when": {
+      "ready": "jorys_hot_goods"
+     },
+     "start": "jory_hot_done"
+    },
+    {
+     "when": {
+      "ready": "treasure_in_rubbish"
+     },
+     "start": "jory_rubbish_done"
+    },
+    {
+     "start": "jory_greet"
+    }
+   ]
+  },
+  {
+   "id": "mott",
+   "name": "Mott",
+   "role": "the Jarkeeper",
+   "sprite": "mott",
+   "portrait": "mott",
+   "voice": "low",
+   "color": [
+    190,
+    255,
+    220
+   ],
+   "appear": {
+    "sunken_belfry": {
+     "all": [
+      {
+       "not": {
+        "new": "the_dimming"
+       }
+      },
+      {
+       "not": {
+        "active": "what_it_carried"
+       }
+      },
+      {
+       "not": {
+        "done": "what_it_carried"
+       }
+      }
+     ]
+    },
+    "shardcrown_arena": {
+     "any": [
+      {
+       "active": "what_it_carried"
+      },
+      {
+       "all": [
+        {
+         "done": "what_it_carried"
+        },
+        {
+         "not": {
+          "active": "kiln_heart"
+         }
+        },
+        {
+         "not": {
+          "done": "kiln_heart"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "crucible_hall": {
+     "any": [
+      {
+       "active": "kiln_heart"
+      },
+      {
+       "all": [
+        {
+         "done": "kiln_heart"
+        },
+        {
+         "not": {
+          "flag": "lanterns_relit"
+         }
+        }
+       ]
+      }
+     ]
+    },
+    "hub": {
+     "flag": "lanterns_relit"
+    }
+   },
+   "barks": [
+    "Shh. The jars are sleeping.",
+    "Warm one. Warm, warm one."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "the_dimming",
+         0
+        ]
+       },
+       {
+        "ready": "the_dimming"
+       }
+      ]
+     },
+     "start": "mott_first"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "what_it_carried",
+         0
+        ]
+       },
+       {
+        "ready": "what_it_carried"
+       }
+      ]
+     },
+     "start": "mott_core"
+    },
+    {
+     "when": {
+      "ready": "kiln_heart"
+     },
+     "start": "mott_confession"
+    },
+    {
+     "when": {
+      "step": [
+       "embers_home",
+       1
+      ]
+     },
+     "start": "mott_coda"
+    },
+    {
+     "when": {
+      "ready": "bottled_sparks"
+     },
+     "start": "mott_sparks_done"
+    },
+    {
+     "when": {
+      "ready": "something_for_the_cold"
+     },
+     "start": "mott_cold_done"
+    },
+    {
+     "start": "mott_greet"
+    }
+   ]
+  },
+  {
+   "id": "nell",
+   "name": "Nell Tinder",
+   "role": "Foundry apprentice (aged eleven)",
+   "sprite": "nell",
+   "portrait": "nell",
+   "voice": "high",
+   "color": [
+    255,
+    170,
+    120
+   ],
+   "stall": "nell_stall",
+   "appear": {
+    "bellows_shaft": {
+     "not": {
+      "flag": "nell_rescued"
+     }
+    },
+    "hub": {
+     "flag": "nell_rescued"
+    }
+   },
+   "barks": [
+    "I can fix that. Probably.",
+    "Did you know bellows breathe? They do."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "smoke_child",
+         0
+        ]
+       },
+       {
+        "ready": "smoke_child"
+       }
+      ]
+     },
+     "start": "nell_found"
+    },
+    {
+     "when": {
+      "not": {
+       "flag": "nell_rescued"
+      }
+     },
+     "start": "nell_waiting"
+    },
+    {
+     "when": {
+      "ready": "smoke_child"
+     },
+     "start": "nell_home"
+    },
+    {
+     "when": {
+      "ready": "up_the_flue"
+     },
+     "start": "nell_flue_done"
+    },
+    {
+     "when": {
+      "ready": "small_repairs"
+     },
+     "start": "nell_repairs_done"
+    },
+    {
+     "start": "nell_greet"
+    }
+   ]
+  }
+ ]
+}

@@ -11,6 +11,7 @@ any time, with no lobby and no player cap.
 - Professions: mine, forage, fish and scrounge resource nodes with quick skill checks; cook, brew and smith at stations.
 - Instanced loot, eight weapon classes, abilities, relics and status effects.
 - A hub town with a merchant, forge, shared stash, daily bounties and a compendium.
+- Ten NPCs with dialogue, a 14-quest story, side quests, a quest log and a skippable tutorial.
 - Nineteen zones across three biomes, two bosses, waypoints and secrets.
 - Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
 - Every binding can be remapped; keyboard and gamepad are both supported.
@@ -68,6 +69,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [CONTROLS.md](docs/CONTROLS.md): default keyboard and gamepad bindings, rebinding.
 - [GAMEPLAY.md](docs/GAMEPLAY.md): RPG layer, economy, abilities, enemies, bosses and the world.
 - [SKILLS.md](docs/SKILLS.md): the skill system, trees, XP sources and how to add a skill.
+- [QUESTS.md](docs/QUESTS.md): NPCs, dialogue and quests: story, data formats, co-op rules.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.
 - [HOSTING.md](docs/HOSTING.md): running the relay server on a PC, VPS, Docker or behind TLS.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, launch flags, tests, CI and packaging.

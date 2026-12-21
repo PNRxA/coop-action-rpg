@@ -1156,6 +1156,7 @@ impl Game {
                 }));
             }
             ReviveUpdate::Completed(target) => {
+                s.quests.push(crate::logic::quests::QuestEvent::Revive);
                 s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
                     target,
                     active: false,

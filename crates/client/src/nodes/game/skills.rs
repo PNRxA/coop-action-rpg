@@ -166,7 +166,7 @@ impl Game {
             up.to,
             self.character.skills.unspent(&up.skill)
         );
-        audio::play(ev::LEVEL_UP);
+        audio::play("skill_level_up");
         let feet = s.player.bind().feet();
         s.combat.fx.bind_mut().level_up(feet);
         let gained = up.to - up.from;
@@ -530,6 +530,9 @@ impl Game {
             let hp_before = self.character.stats();
             let node_id = node.id.clone();
             if let Ok(rank) = self.character.buy_node(&skill, &node_id) {
+                s.quests.push(crate::logic::quests::QuestEvent::BuyNode {
+                    skill: skill.clone(),
+                });
                 let after = self.character.combat();
                 let hp_after = self.character.stats();
                 godot_print!(

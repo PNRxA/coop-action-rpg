@@ -81,6 +81,9 @@ reconnect|90|core|server unreachable -> clear message, solo; server drops mid-se
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
+quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
+quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
+quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
 "
 STAGE_GROUPS="core full export"
 
@@ -778,6 +781,48 @@ stage_boss2() {
     grep -q -- "$want" "$D/boss2-solo.log" || fail "solo Kilnwraith: missing '$want'"
   done
   no_errors "$D/boss2-solo.log" || fail "errors in the solo Kilnwraith fight"
+}
+
+stage_quest-open() {
+  # A new character: Wick's dialogue, the tutorial's jumps / dashes / slashes (the fight bot's),
+  # breaking a pot, the Mossgate shellgrubs, the Skills tab, meeting the station keepers through
+  # their stations, resting, until the main story starts.
+  local L="$D/quest-open.log"
+  gd --quit-after 40000 -- --solo --bot --fight --quest-bot --zone=hub --enemies=shellgrub --hit-mul=3 --respawn=8 --profile=smoke-qbot >"$L" 2>&1
+  for want in "\[quest\] bootstrap: new character -> active=\[first_light\]" "\[dialogue\] end wick_intro (finished)" \
+      "\[quest\] complete first_light" "\[quest\] complete moss_and_teeth" "\[quest\] complete kindred_flames" \
+      "\[ui\] station opened: Pell's Wares" "\[quest\] started the_dimming" "\[quest-test\] opening done"; do
+    grep -q -- "$want" "$L" || { grep -E "quest" "$L" | tail -15; fail "quest opening: missing '$want'"; }
+  done
+  no_errors "$L" || fail "errors in the quest opening"
+}
+
+stage_quest-ff() {
+  local L="$D/quest-ff.log"
+  gd --quit-after 200000 -- --solo --quest-ff --zone=hub --invulnerable --profile=smoke-qff >"$L" 2>&1
+  grep -q "\[quest-test\] main chain done" "$L" || { grep -E "quest-test" "$L" | tail -10; fail "main chain did not finish"; }
+  [ "$(grep -c "\[quest\] complete " "$L")" -ge 14 ] || fail "main chain: too few quests completed"
+  grep -q "\[quest\] main chain complete" "$L" || fail "the last main quest did not report the end"
+  no_errors "$L" || fail "errors in the main chain run"
+  echo "   $(grep -c "\[dialogue\] end" "$L") dialogues"
+}
+
+stage_quest-coop() {
+  start_server
+  local QC=(--connect="$URL" --world=quests --zone=rootwound --enemies=shellgrub --respawn=10 --invulnerable --quest-start=grub_cull,jorys_pack)
+  gd --quit-after 4000 -- "${QC[@]}" --name=Ann --profile=smoke-qa --bot --fight --hit-mul=3 --quest-give=961:2 --quest-talk=jory@20 >"$D/quest-a.log" 2>&1 &
+  local A=$!
+  sleep 2
+  gd --quit-after 3800 -- "${QC[@]}" --name=Bea --profile=smoke-qb >"$D/quest-b.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  grep -qE "\[quest\] progress grub_cull #0 [2-8]/8" "$D/quest-b.log" || fail "Bea's kill objective did not count Ann's kills"
+  ! grep -q "\[combat\] kill e=.* by=#$(wid "$D/quest-b.log") " "$D/quest-b.log" || fail "Bea was not supposed to fight"
+  grep -q "\[quest\] delivered 961x2 to jory" "$D/quest-a.log" || fail "Ann's hand-in to Jory"
+  grep -q "\[quest\] complete jorys_pack" "$D/quest-a.log" || fail "Ann's hand-in quest did not complete"
+  ! grep -qE "\[quest\] (progress|complete) jorys_pack" "$D/quest-b.log" || fail "Ann's hand-in advanced Bea's quest"
+  grep -q "\[quest\] #[0-9]* is talking" "$D/quest-b.log" || fail "Bea did not see Ann talking"
+  for l in quest-a quest-b; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 # ---------------------------------------------------------------------------------------------

@@ -1139,14 +1139,21 @@ impl Game {
     /// Hook: this player gathered `count` of `item` with gathering skill `skill` (every unit of
     /// every finished harvest: the yield, extras and rare finds). Bounties count it here; other
     /// systems (quests) can listen here too.
-    pub(super) fn on_gathered(&mut self, _s: &mut Session, skill: &str, item: DefId, count: u16) {
+    pub(super) fn on_gathered(&mut self, s: &mut Session, skill: &str, item: DefId, count: u16) {
         crate::logic::bounties::on_gather(&mut self.character, skill, item, u32::from(count));
+        s.quests.push(crate::logic::quests::QuestEvent::Gather {
+            skill: skill.to_owned(),
+            item,
+            count: u32::from(count),
+        });
         godot_print!("[prof] hook gathered {skill} {item} x{count}");
     }
 
     /// Hook: this player landed a catch (`item`) while angling (also reported by
     /// [`Self::on_gathered`]).
-    pub(super) fn on_caught(&mut self, _s: &mut Session, item: DefId) {
+    pub(super) fn on_caught(&mut self, s: &mut Session, item: DefId) {
+        s.quests
+            .push(crate::logic::quests::QuestEvent::Catch { item });
         godot_print!("[prof] hook caught {item}");
     }
 
@@ -1160,6 +1167,11 @@ impl Game {
         count: u32,
     ) {
         crate::logic::bounties::on_craft(&mut self.character, skill, count);
+        self.quest_event_now(crate::logic::quests::QuestEvent::Produce {
+            skill: skill.to_owned(),
+            recipe: recipe.to_owned(),
+            count,
+        });
         godot_print!("[prof] hook crafted {recipe} ({skill}) item={item:?} x{count}");
     }
 
@@ -1354,6 +1366,8 @@ impl Game {
         );
         s.combat.fx.bind_mut().sparkle(pos);
         audio::play(crate::logic::audio::ev::HEAL);
+        s.quests
+            .push(crate::logic::quests::QuestEvent::Feast { allies });
         if allies > 0 {
             let x = prof().near_ally_xp * 3.0 * allies as f32;
             self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, x);

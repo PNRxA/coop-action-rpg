@@ -63,6 +63,9 @@ menus.
 | `--pull-levers-after=5` | Pull every lever in the zone after N seconds (once). |
 | `--kit-bot` | Bot casts its bar, Hearthmend and charged heavies. |
 | `--skill-bot` | Bot buys skill-tree nodes. |
+| `--quest-bot` (with `--bot --fight`) | Plays the tutorial quests through dialogue ([QUESTS.md](QUESTS.md#tests)). |
+| `--quest-ff` | Fast-forwards the main chain (real travel and dialogue). |
+| `--quest-start=a,b` `--quest-done=a,b` `--quest-flags=a,b` `--quest-give=961:2` `--quest-talk=jory@20` `--quest-at=x,y` `--quest-shots=DIR` | Quest test set-up and screenshots. |
 | `--rpg-selftest` | Scripted RPG-layer end-to-end check. |
 | `--econ-selftest --zone=hub` | Economy end-to-end check. |
 | `--frontend-test --profile=t` | Scripted menu flow test. |

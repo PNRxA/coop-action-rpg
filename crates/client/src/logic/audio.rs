@@ -193,6 +193,14 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             max_distance: 240.0,
             ..EventMix::sfx(-13.0, 2, 1.2)
         },
+        // Quests / dialogue (`sfx/dialogue`, `sfx/ui/quest_*`): on the UI bus, blips quiet
+        // and rate limited.
+        e if e.starts_with("dialogue_blip") => EventMix::ui(-14.0, 0.05),
+        "dialogue_open" => EventMix::ui(-10.0, 0.2),
+        "quest_accepted" | "quest_complete" => EventMix::ui(-4.0, 0.5),
+        "quest_updated" => EventMix::ui(-8.0, 0.2),
+        "skill_level_up" => EventMix::ui(-4.0, 0.5),
+        "skill_node_learned" => EventMix::ui(-6.0, 0.1),
         _ => default_mix(category),
     }
 }
@@ -377,6 +385,8 @@ pub fn explore_track(biome: &str) -> &'static str {
     match biome {
         "crystal" => "exploration_caverns",
         "foundry" => "exploration_foundry",
+        // Lanternrest (the start zone) has its own theme.
+        "hub" => "exploration_hub",
         _ => "exploration_ruins",
     }
 }

@@ -21,6 +21,7 @@ use super::items::{
 };
 use super::kit::progress::KitSave;
 use super::kit::relic::{Bonuses, RelicError, can_wear};
+use super::quests::QuestSave;
 use super::skills::effects::tree_bonuses;
 use super::skills::migrate::{Legacy, OLD_DOUBLE_JUMP_LEVEL, OLD_WALL_JUMP_LEVEL, migrate};
 use super::skills::{LevelUp, SkillSave, skills};
@@ -97,6 +98,9 @@ pub struct Character {
     pub bosses_defeated: BTreeSet<String>,
     /// Abilities, ability bar, worn relics, movement unlocks (save v4).
     pub kit: KitSave,
+    /// Quests, story flags, NPC talks (added within save v5 with a default: older saves load
+    /// without quests and are placed in the story on their first session; `logic/quests`).
+    pub quests: QuestSave,
     /// Professions: node harvest times, lifetime gathered / crafted counts. A defaulted field
     /// within save v5 (older saves load with none; their new skills start at level 1).
     pub prof: crate::logic::prof::ProfSave,
@@ -137,6 +141,7 @@ impl Character {
             econ: CharEcon::default(),
             bosses_defeated: BTreeSet::new(),
             kit: KitSave::default(),
+            quests: QuestSave::default(),
             prof: crate::logic::prof::ProfSave::default(),
         };
         for def in [101, 301, 401] {

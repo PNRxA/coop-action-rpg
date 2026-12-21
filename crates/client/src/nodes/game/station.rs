@@ -659,6 +659,17 @@ impl Game {
         let result = self.station_apply(act, &key, &world, day);
         if let Ok((event, _)) = &result {
             self.skills_station(event, coins_before, ilvl);
+            let ev = match *event {
+                "shop_buy" | "shop_buyback" => Some(crate::logic::quests::QuestEvent::Buy),
+                "shop_sell" => Some(crate::logic::quests::QuestEvent::Sell),
+                "forge_craft" => Some(crate::logic::quests::QuestEvent::Craft),
+                "forge_upgrade" => Some(crate::logic::quests::QuestEvent::Upgrade),
+                "forge_salvage" => Some(crate::logic::quests::QuestEvent::Salvage),
+                _ => None,
+            };
+            if let Some(ev) = ev {
+                self.quest_event_now(ev);
+            }
         }
         let ok = result.is_ok();
         let msg = match result {
@@ -1987,5 +1998,6 @@ fn dye_source(s: DyeSource) -> &'static str {
         DyeSource::Shop(_) => "merchant",
         DyeSource::Craft => "forge",
         DyeSource::Reward => "milestone",
+        DyeSource::Quest => "quest",
     }
 }

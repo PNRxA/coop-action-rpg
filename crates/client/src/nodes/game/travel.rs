@@ -177,7 +177,7 @@ pub(super) struct ZoneFlow {
     pub prompt: Option<&'static str>,
     /// Props this player used this session (local, not replicated; see `nodes/props.rs`).
     used: HashSet<String>,
-    progress: WorldProgress,
+    pub(super) progress: WorldProgress,
     progress_path: PathBuf,
     pub events: Gd<ZoneEvents>,
     layer: Gd<CanvasLayer>,
@@ -452,7 +452,7 @@ impl ZoneFlow {
             .is_none_or(|r| r.next >= r.exits.len() && self.fade.is_none())
     }
 
-    fn save_progress(&self) {
+    pub(super) fn save_progress(&self) {
         if let Some(dir) = self.progress_path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
@@ -600,7 +600,7 @@ impl Game {
             }
         }
         s.zone.backdrop = Some(Backdrop::new(zone.biome, &mut root));
-        crate::nodes::audio::biome(zone.biome.id());
+        crate::nodes::audio::biome(if zone.start { "hub" } else { zone.biome.id() });
         // Waypoints this character lit before start lit.
         let mut used = s.zone.used.clone();
         if (s.zone.progress.waypoints.contains(id) || zone.start)
@@ -651,6 +651,8 @@ impl Game {
             e.bind_mut().set_bounds(16.0, w - 16.0);
             s.enemies.insert(eid, e);
         }
+        // NPCs (who is there depends on this character's story).
+        self.quests_zone_built(s, &mut root);
         s.zone.root = Some(root);
         s.level = Level::from_zone(zone);
         // This player's copies of the zone's resource nodes, and its stations.
@@ -844,6 +846,13 @@ impl Game {
         s.zone.used = used;
         if changed {
             godot_print!("[zone] shared prop {id} opened by the party");
+            // A lever an ally pulled counts for everyone in the zone.
+            if id.contains("/lever") {
+                s.quests.push(crate::logic::quests::QuestEvent::Discover {
+                    what: crate::logic::quests::data::DiscoverWhat::Lever,
+                    zone: s.zone.zone_id.clone(),
+                });
+            }
         }
     }
 
@@ -901,7 +910,11 @@ impl Game {
             .filter(|z| z.start || s.zone.progress.waypoints.contains(&z.id))
             .map(|z| (z.id.clone(), false))
             .collect();
-        let c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
+        let mut c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
+        self.quests_map_marks(s, &mut c);
+        s.quests.push(crate::logic::quests::QuestEvent::Action(
+            crate::logic::quests::data::Action::Map,
+        ));
         let c = s.zone.show_overlay(c);
         s.zone.overlay = Some(Overlay::Map(c));
         godot_print!("[zone] world map opened");
@@ -1081,6 +1094,17 @@ impl Game {
             Discovery::Lever => x.lever,
         };
         self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, base);
+        // Quests: zones / waypoints are counted from the saved progress; secrets and levers
+        // from here (by zone).
+        use crate::logic::quests::data::DiscoverWhat as W;
+        let (what, zone) = match what {
+            Discovery::Zone => (W::Zone, id.to_owned()),
+            Discovery::Waypoint => (W::Waypoint, id.to_owned()),
+            Discovery::Secret => (W::Secret, s.zone.zone_id.clone()),
+            Discovery::Lever => (W::Lever, s.zone.zone_id.clone()),
+        };
+        s.quests
+            .push(crate::logic::quests::QuestEvent::Discover { what, zone });
     }
 
     /// Rest: heal, and every dead enemy in the world comes back (online: `WorldRested` to the
@@ -1094,6 +1118,9 @@ impl Game {
         self.zone_respawn_all(s);
         s.send(ClientMsg::Event(GameEvent::WorldRested));
         s.toast("You rest. Foes stir again across the world.");
+        s.quests.push(crate::logic::quests::QuestEvent::Action(
+            crate::logic::quests::data::Action::Rest,
+        ));
         godot_print!("[zone] rested: the world's enemies return");
     }
 
@@ -1490,6 +1517,8 @@ impl Game {
             && s.zone.overlay.is_none()
             && s.zone.fade.is_none()
             && !self.menu_is_open()
+            && !s.quests.dialogue_open()
+            && s.quests.prompt.is_none()
             && just("move_up");
         let mut used = std::mem::take(&mut s.zone.used);
         let (events, prompt) = match &mut s.zone.props {
@@ -1615,6 +1644,7 @@ impl Game {
             PropEvent::ChestOpened { id, pos } => {
                 godot_print!("[zone] chest opened: {id}");
                 self.chest_loot(s, pos);
+                s.quests.push(crate::logic::quests::QuestEvent::Chest);
                 s.zone
                     .events
                     .signals()
@@ -1622,11 +1652,18 @@ impl Game {
                     .emit(&GString::from(&id), gv(pos));
             }
             PropEvent::MerchantTalk { pos } => {
-                self.open_station(s, super::station::Screen::Shop);
+                // Pell has a face now: the stall opens from the dialogue.
+                self.quests_station(s, crate::logic::quests::data::OpenScreen::Shop);
                 s.zone.events.signals().merchant_interact().emit(gv(pos));
             }
             PropEvent::StationUse { station, .. } => {
-                self.open_station(s, super::station::Screen::from(station));
+                use crate::logic::quests::data::OpenScreen;
+                let screen = match station {
+                    crate::logic::zone::Station::Forge => OpenScreen::Forge,
+                    crate::logic::zone::Station::Stash => OpenScreen::Stash,
+                    crate::logic::zone::Station::Board => OpenScreen::Board,
+                };
+                self.quests_station(s, screen);
             }
             PropEvent::ReadSign(text) => {
                 let feet = s.player.bind().feet();
@@ -1653,6 +1690,7 @@ impl Game {
             PropEvent::Broken { .. } => {
                 let x = crate::logic::skills::skills().xp.breakable;
                 s.skills.trainer.gleaned(x);
+                s.quests.push(crate::logic::quests::QuestEvent::Break);
             }
             PropEvent::Hazard { damage, from_x } => {
                 let damage = s.prof.buffs.warded(damage).max(1);
@@ -1708,6 +1746,18 @@ impl Game {
         for (id, r) in &s.remotes {
             let r = r.bind();
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
+        }
+        // NPCs carry a small warm lamp, so the people you talk to read in the dark.
+        for p in s.quests.light_spots() {
+            l.push(
+                lighting::Source::new(
+                    gv(p + V2::new(0.0, -16.0)),
+                    Color::from_rgba(1.0, 0.85, 0.6, 1.0),
+                    0.45,
+                    lighting::LightSize::Small,
+                )
+                .halo(0.1),
+            );
         }
         // Light pops from combat effects (hits, kills, heals).
         for f in s.combat.fx.bind().light_pops() {

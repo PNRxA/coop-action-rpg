@@ -17,6 +17,8 @@ place 15 17 node bellcap_cluster
 place 10 32 node iron_lode
 place 28 24 node rotted_wagon
 place 1 43 node moss_patch
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 11 43 npc mott
 grid
 ##############################
 ##############################

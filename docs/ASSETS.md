@@ -299,6 +299,19 @@ Headless runs use Godot's dummy driver: the director then routes and counts ever
 request (logged as `[audio] ... played: event=count`) and decodes every stream once at startup,
 but starts no playback (a stream still playing when the engine quits is reported as a leak).
 
+## NPCs and quest audio
+
+- `npcs/` (`tools/artgen/npc_art.py`): one sheet per NPC (48x48, Mott 48x64: rows `idle` 4 and
+  `talk` 4, feet at the anchor; humanoids are composed from the paper-doll parts with fixed tints
+  plus a hand-drawn accessory), `portraits.png` (48x48, one row per NPC: neutral, talking),
+  `stalls.png` (32x32 hub furniture of rescued NPCs), `marks.png` (12x12 quest markers and the
+  "talking" bubble). NPC sprites use the hit-flash shader (lifted out of the biome darkness like
+  players) and carry a small warm light; marks, bubbles and barks are unshaded.
+- Audio: `sfx/dialogue/` blips per voice group (`dialogue_blip_low|mid|high|chirp|player`,
+  trimmed to ~0.13 s), `dialogue_open`; `sfx/ui/` `quest_accepted`, `quest_updated`,
+  `quest_complete`, `skill_level_up` (the skill jingle) and `skill_node_learned` (a tree rank);
+  music `exploration_hub` (Lanternrest's own theme; the director picks it for the start zone).
+
 ## Licensing
 
 Only commit assets we have the rights to ship (generated in-house, or permissive licences such as

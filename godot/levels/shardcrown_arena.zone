@@ -13,6 +13,8 @@ legend X enemy colossus
 legend s enemy gloam_moth summon
 legend g gate boss
 legend G gate clear
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 54 22 npc mott
 grid
 ########################################################
 ########################################################

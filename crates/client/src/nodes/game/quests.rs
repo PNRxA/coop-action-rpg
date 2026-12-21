@@ -1,0 +1,1238 @@
+//! Session glue for NPCs, dialogue and quests (rules in `logic/quests`):
+//!
+//! - NPC nodes in the current zone (sprite, idle/talk animation, facing, quest marker, barks,
+//!   the stall of a rescued NPC), shown when their `appear` condition holds for this character;
+//! - the dialogue box (typewriter, blips per voice, choices, effects), opened with Up next to an
+//!   NPC or at a hub station (which belongs to its keeper); the world keeps running, and other
+//!   players see a "talking" bubble (`GameEvent::Talking`);
+//! - quest events from the rest of the game (a queue drained once a frame), the periodic check
+//!   of state objectives, notes -> toasts, banners, stingers, rewards and skill XP;
+//! - the HUD tracker and world-map markers.
+//!
+//! Co-op: quest state is per character. Kills by anyone in the zone reach every client
+//! (`EntityDied`), so they count for everyone present with that objective; levers pulled by an
+//! ally count as discovered for everyone in the zone (shared props); hand-ins take the items of
+//! the player who talks; rescues and story flags are per character (each player's hub shows
+//! their own story). Nothing a quest does blocks a zone, so a friend can always follow.
+
+use std::collections::{BTreeSet, HashSet};
+
+use coop_protocol::{ClientMsg, GameEvent, PlayerId};
+use godot::classes::{CanvasLayer, Input, Label, Node2D};
+use godot::prelude::*;
+
+use super::{Game, Session};
+use crate::logic::character::Character;
+use crate::logic::items::{Item, item_def};
+use crate::logic::math::V2;
+use crate::logic::quests::data::{Action, DiscoverWhat, Effect, OpenScreen, QuestCatalog};
+use crate::logic::quests::dialogue::{self, Run};
+use crate::logic::quests::text::{fill_keys, reward_lines, step_lines};
+use crate::logic::quests::{Note, QuestEvent, QuestSave, QuestWorld, quests};
+use crate::logic::skills::skills;
+use crate::logic::zone::{ObjKind, TILE};
+use crate::nodes::dialogue_box::{DialogueBox, NPCS_MANIFEST};
+use crate::nodes::quest_hud::{QuestHud, Tracked};
+use crate::nodes::sheet_sprite::SheetSprite;
+use crate::nodes::zone_view::z;
+use crate::nodes::{audio, gv, prefs, theme};
+
+/// How close (px, horizontally) the player must be to talk.
+const TALK_REACH: f32 = 18.0;
+const CHECK_EVERY: f32 = 0.25;
+const BARK_RANGE: f32 = 72.0;
+const BARK_SECS: f32 = 3.0;
+const BARK_COOLDOWN: f32 = 25.0;
+
+struct NpcView {
+    id: String,
+    node: Gd<Node2D>,
+    sprite: Option<SheetSprite>,
+    mark: Option<SheetSprite>,
+    mark_kind: &'static str,
+    stall: Option<Gd<Node2D>>,
+    pos: V2,
+    visible: bool,
+    /// Station keepers are talked to through their station.
+    interactive: bool,
+    bark: Option<(Gd<Label>, f32)>,
+    bark_cd: f32,
+}
+
+/// A dialogue in progress.
+struct Talk {
+    run: Run,
+    ui: DialogueBox,
+    choices: Vec<(usize, String)>,
+    sel: usize,
+    speaker: String,
+    /// A station screen to open when the dialogue ends.
+    open: Option<OpenScreen>,
+    age: f32,
+    voice: String,
+    bot_t: f32,
+}
+
+pub(super) struct QuestSession {
+    events: Vec<QuestEvent>,
+    npcs: Vec<NpcView>,
+    talk: Option<Talk>,
+    hud: QuestHud,
+    layer: Gd<CanvasLayer>,
+    /// Interaction hint when next to an NPC.
+    pub prompt: Option<String>,
+    near: Option<usize>,
+    check_t: f32,
+    /// Objectives whose XP was paid this session (quest, step, objective).
+    paid: HashSet<(String, usize, usize)>,
+    /// Remote players currently in a dialogue: their bubble.
+    talking: std::collections::BTreeMap<PlayerId, Gd<Node2D>>,
+    /// Ground run in one direction (px), for the tutorial's "move" action.
+    run_px: f32,
+    run_dir: f32,
+    last_x: f32,
+    sound_t: f32,
+    /// A character-menu tab to open after this tick (tests; menus need the session back).
+    pub(super) open_tab: Option<super::menus::Tab>,
+    /// Self-test drivers (see `game/quest_selftest.rs`).
+    pub(super) test: Option<super::quest_selftest::QuestTest>,
+}
+
+impl QuestSession {
+    pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
+        Self {
+            events: Vec::new(),
+            npcs: Vec::new(),
+            talk: None,
+            hud: QuestHud::new(layer),
+            layer: layer.clone(),
+            prompt: None,
+            near: None,
+            check_t: 0.0,
+            paid: HashSet::new(),
+            talking: Default::default(),
+            run_px: 0.0,
+            run_dir: 0.0,
+            last_x: 0.0,
+            sound_t: 0.0,
+            open_tab: None,
+            test: None,
+        }
+    }
+
+    pub fn push(&mut self, ev: QuestEvent) {
+        self.events.push(ev);
+    }
+
+    pub fn dialogue_open(&self) -> bool {
+        self.talk.is_some()
+    }
+
+    /// Player input goes to the dialogue box.
+    pub fn captures_input(&self) -> bool {
+        self.talk.is_some()
+    }
+
+    pub fn set_hud_visible(&mut self, v: bool) {
+        self.hud.set_visible(v);
+    }
+
+    /// Where NPCs stand (each carries a small warm light, see `travel.rs` `tick_lighting`).
+    pub fn light_spots(&self) -> impl Iterator<Item = V2> + '_ {
+        self.npcs.iter().filter(|n| n.visible).map(|n| n.pos)
+    }
+
+    pub fn dialogue_typing(&self) -> bool {
+        self.talk.as_ref().is_some_and(|t| !t.ui.typing_done())
+    }
+
+    pub fn dialogue_has_choices(&self) -> bool {
+        self.talk.as_ref().is_some_and(|t| !t.choices.is_empty())
+    }
+
+    /// Feet of NPC `id` if it stands (visible) in this zone.
+    pub fn npc_pos(&self, id: &str) -> Option<V2> {
+        self.npcs
+            .iter()
+            .find(|n| n.id == id && n.visible)
+            .map(|n| n.pos)
+    }
+
+    pub fn free(&mut self) {
+        if let Some(mut t) = self.talk.take() {
+            t.ui.free();
+        }
+        self.clear_npcs();
+        self.hud.free();
+    }
+
+    fn clear_npcs(&mut self) {
+        for mut n in self.npcs.drain(..) {
+            n.node.queue_free();
+        }
+        self.near = None;
+        self.prompt = None;
+    }
+}
+
+/// The quest engine's view of the game.
+struct Qw<'a> {
+    c: &'a mut Character,
+    zone: &'a str,
+    tile: (f32, f32),
+    allies: usize,
+    discovered: &'a BTreeSet<String>,
+    waypoints: &'a BTreeSet<String>,
+    start: &'a str,
+}
+
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+impl QuestWorld for Qw<'_> {
+    fn skill_level(&self, id: &str) -> u16 {
+        self.c.skill_level(id)
+    }
+    fn item_count(&self, item: u16) -> u32 {
+        self.c.bag.count_of(item)
+    }
+    fn take_items(&mut self, item: u16, n: u32) -> bool {
+        self.c.remove_items(item, n.min(u32::from(u16::MAX)) as u16)
+    }
+    fn boss_defeated(&self, kind: &str) -> bool {
+        self.c.bosses_defeated.contains(kind)
+    }
+    fn coins(&self) -> u32 {
+        self.c.coins
+    }
+    fn zone(&self) -> &str {
+        self.zone
+    }
+    fn tile_pos(&self) -> (f32, f32) {
+        self.tile
+    }
+    fn allies_here(&self) -> usize {
+        self.allies
+    }
+    fn now(&self) -> u64 {
+        unix_now()
+    }
+    fn discovered(&self, what: DiscoverWhat, id: Option<&str>) -> u32 {
+        match what {
+            DiscoverWhat::Zone => match id {
+                Some(z) => u32::from(self.discovered.contains(z)),
+                None => self.discovered.len() as u32,
+            },
+            DiscoverWhat::Waypoint => match id {
+                Some(z) => u32::from(z == self.start || self.waypoints.contains(z)),
+                None => {
+                    self.waypoints.len() as u32 + u32::from(!self.waypoints.contains(self.start))
+                }
+            },
+            _ => 0,
+        }
+    }
+}
+
+/// A read-only view for conditions outside the session tick (menus).
+pub(super) struct CharWorld<'a>(pub &'a Character);
+
+impl QuestWorld for CharWorld<'_> {
+    fn skill_level(&self, id: &str) -> u16 {
+        self.0.skill_level(id)
+    }
+    fn item_count(&self, item: u16) -> u32 {
+        self.0.bag.count_of(item)
+    }
+    fn take_items(&mut self, _: u16, _: u32) -> bool {
+        false
+    }
+    fn boss_defeated(&self, kind: &str) -> bool {
+        self.0.bosses_defeated.contains(kind)
+    }
+    fn coins(&self) -> u32 {
+        self.0.coins
+    }
+    fn zone(&self) -> &str {
+        ""
+    }
+    fn tile_pos(&self) -> (f32, f32) {
+        (0.0, 0.0)
+    }
+    fn allies_here(&self) -> usize {
+        0
+    }
+    fn now(&self) -> u64 {
+        unix_now()
+    }
+    fn discovered(&self, _: DiscoverWhat, _: Option<&str>) -> u32 {
+        0
+    }
+}
+
+/// Key label for `{action}` tokens: `[Space]`.
+fn key_label(action: &str) -> String {
+    match prefs::prompt_bind(action) {
+        Some(b) => format!("[{}]", b.label()),
+        None => format!("[{action}]"),
+    }
+}
+
+fn npc_color(c: [u8; 3]) -> Color {
+    Color::from_rgba8(c[0], c[1], c[2], 255)
+}
+
+fn objective_skill_key(o: &crate::logic::quests::data::Objective) -> &'static str {
+    use crate::logic::quests::data::ObjKind as K;
+    match &o.kind {
+        K::Kill {
+            with_ally: true, ..
+        } => "kill_with_ally",
+        K::Kill { .. } => "kill",
+        K::Enter { .. } => "enter",
+        K::Discover { .. } => "discover",
+        K::Reach { .. } => "reach",
+        K::Race { .. } => "race",
+        K::Collect { .. } => "collect",
+        K::Deliver { .. } => "deliver",
+        K::Craft => "craft",
+        K::Upgrade => "upgrade",
+        K::Salvage => "salvage",
+        K::Buy => "buy",
+        K::Sell => "sell",
+        K::SkillLevel { .. } => "skill_level",
+        K::BuyNode { .. } => "buy_node",
+        K::Ability { .. } => "ability",
+        K::Revive => "revive",
+        K::Emote { .. } => "emote",
+        K::Talk { .. } => "talk",
+        K::Chest { .. } => "chest",
+        K::Break => "break",
+        K::Action { .. } => "action",
+        K::Flag { .. } => "flag",
+        K::Party => "party",
+        K::Gather { .. } => "gather",
+        K::Catch { .. } => "catch",
+        K::Produce { .. } => "produce",
+        K::Feast { .. } => "feast",
+    }
+}
+
+impl Game {
+    /// Runs `f` with the character's quest save and the engine's world view.
+    fn with_quests<R>(
+        &mut self,
+        s: &Session,
+        f: impl FnOnce(&mut QuestSave, &mut dyn QuestWorld) -> R,
+    ) -> R {
+        let mut q = std::mem::take(&mut self.character.quests);
+        let feet = s.player.bind().feet();
+        let start = s.zone.world.start.clone();
+        let mut w = Qw {
+            c: &mut self.character,
+            zone: &s.zone.zone_id,
+            tile: (feet.x / TILE, feet.y / TILE),
+            allies: s.remotes.len(),
+            discovered: &s.zone.progress.discovered,
+            waypoints: &s.zone.progress.waypoints,
+            start: &start,
+        };
+        let r = f(&mut q, &mut w);
+        self.character.quests = q;
+        r
+    }
+
+    /// First thing in a session: place the character in the story (new characters start the
+    /// tutorial; older saves skip it), tidy the save.
+    pub(super) fn quests_session_started(&mut self, s: &mut Session) {
+        let cat = quests();
+        let veteran = self.character.skills.total_level() > skills().skills.len() as u32
+            || !self.character.bosses_defeated.is_empty();
+        let first = !self.character.quests.started;
+        let notes = self.with_quests(s, |q, w| {
+            q.sanitize(cat);
+            q.bootstrap(cat, veteran, w);
+            Vec::<Note>::new()
+        });
+        if first {
+            godot_print!(
+                "[quest] bootstrap: {} -> active=[{}] done={}",
+                if veteran {
+                    "returning character"
+                } else {
+                    "new character"
+                },
+                self.character
+                    .quests
+                    .active
+                    .keys()
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                self.character.quests.done.len()
+            );
+        }
+        self.quests_notes(s, notes);
+        s.quests.test = super::quest_selftest::QuestTest::from_opts(&self.opts);
+        self.quests_refresh(s);
+        self.save_character();
+    }
+
+    /// The zone was (re)built: spawn its NPCs.
+    pub(super) fn quests_zone_built(&mut self, s: &mut Session, root: &mut Gd<Node2D>) {
+        s.quests.clear_npcs();
+        for (_, mut b) in std::mem::take(&mut s.quests.talking) {
+            b.queue_free();
+        }
+        if let Some(mut t) = s.quests.talk.take() {
+            t.ui.free();
+        }
+        let cat = quests();
+        let zone = s.zone.zone().clone();
+        for o in &zone.objects {
+            let ObjKind::Npc(id) = &o.kind else { continue };
+            let Some(def) = cat.npc(id) else {
+                godot_warn!("[quest] {}: unknown npc `{id}`", zone.id);
+                continue;
+            };
+            let mut node = Node2D::new_alloc();
+            node.set_name(&format!("Npc_{id}"));
+            node.set_z_index(z::PROPS);
+            let pos = o.feet();
+            node.set_position(gv(pos));
+            let mut sprite = SheetSprite::new(NPCS_MANIFEST, &def.sprite, "idle");
+            if let Some(sp) = &mut sprite {
+                // Like players: the hit-flash shader lifts them out of the biome's darkness.
+                sp.sprite.set_material(&crate::nodes::fx::flash_material());
+                node.add_child(&sp.sprite);
+            } else {
+                godot_warn!("[quest] npc sheet `{}` missing", def.sprite);
+            }
+            let mut mark = SheetSprite::new(NPCS_MANIFEST, "marks", "available");
+            if let Some(m) = &mut mark {
+                let h = sprite.as_ref().map_or(48.0, |s| s.def.cell[1] as f32);
+                m.sprite.set_position(Vector2::new(0.0, -h + 8.0));
+                m.sprite.set_visible(false);
+                m.sprite
+                    .set_material(&crate::nodes::lighting::unshaded_material());
+                node.add_child(&m.sprite);
+            }
+            let stall = def
+                .stall
+                .as_ref()
+                .filter(|_| zone.start)
+                .and_then(|k| SheetSprite::new(NPCS_MANIFEST, "stalls", k))
+                .map(|sp| {
+                    let mut n = Node2D::new_alloc();
+                    n.set_z_index(z::DECOR);
+                    n.set_position(gv(pos + V2::new(22.0, 0.0)));
+                    n.add_child(&sp.sprite);
+                    root.add_child(&n);
+                    n
+                });
+            root.add_child(&node);
+            s.quests.npcs.push(NpcView {
+                id: id.clone(),
+                node,
+                sprite,
+                mark,
+                mark_kind: "",
+                stall,
+                pos,
+                visible: true,
+                interactive: def.station.is_none(),
+                bark: None,
+                bark_cd: 4.0,
+            });
+        }
+        self.quests_refresh(s);
+    }
+
+    /// Recomputes NPC visibility, quest markers and the tracker.
+    fn quests_refresh(&mut self, s: &mut Session) {
+        let cat = quests();
+        let zone = s.zone.zone_id.clone();
+        let (vis, marks, tracked) = self.with_quests(s, |q, w| {
+            let wanted = q.wanted_npcs(cat);
+            let mut vis = Vec::new();
+            let mut marks = Vec::new();
+            for id in s.quests.npcs.iter().map(|n| n.id.clone()) {
+                let def = cat.npc(&id);
+                let show = def
+                    .and_then(|d| d.appear.get(&zone))
+                    .is_none_or(|c| q.check(cat, c, w));
+                vis.push(show);
+                let ready = wanted.get(&id).copied();
+                let turn_in = cat
+                    .quests
+                    .keys()
+                    .any(|qid| q.is_active(qid) && q.turn_in(cat, qid, &id, w));
+                let mark = if turn_in {
+                    "turn_in"
+                } else if !q.offers(cat, &id, w).is_empty() {
+                    "available"
+                } else if ready.is_some() {
+                    "pending"
+                } else {
+                    ""
+                };
+                marks.push(mark);
+            }
+            (vis, marks, tracked_view(cat, q))
+        });
+        for (i, n) in s.quests.npcs.iter_mut().enumerate() {
+            if n.visible != vis[i] {
+                n.visible = vis[i];
+                n.node.set_visible(n.visible);
+                if let Some(st) = &mut n.stall {
+                    st.set_visible(n.visible);
+                }
+            }
+            if n.mark_kind != marks[i] {
+                n.mark_kind = marks[i];
+                if let Some(m) = &mut n.mark {
+                    m.sprite.set_visible(!marks[i].is_empty());
+                    if !marks[i].is_empty() {
+                        m.play(marks[i]);
+                    }
+                }
+            }
+        }
+        s.quests.hud.set(tracked);
+    }
+
+    /// Evaluates a quest condition for this character now.
+    pub(super) fn quests_check_cond(
+        &mut self,
+        s: &Session,
+        c: &crate::logic::quests::data::Cond,
+    ) -> bool {
+        let cat = quests();
+        self.with_quests(s, |q, w| q.check(cat, c, w))
+    }
+
+    /// Test helpers: move the open dialogue on / show its text / close it.
+    pub(super) fn quests_dialogue_next(&mut self, s: &mut Session) {
+        let Some(t) = &mut s.quests.talk else { return };
+        if !t.ui.typing_done() {
+            t.ui.finish_typing();
+            return;
+        }
+        if !t.choices.is_empty() {
+            return;
+        }
+        let moved = t.run.advance(quests());
+        for e in &moved.effects {
+            self.quests_effect(s, e);
+        }
+        if moved.ended {
+            self.quests_end_dialogue(s, true);
+        } else {
+            self.quests_show_line(s);
+        }
+    }
+
+    pub(super) fn quests_finish_typing(&mut self, s: &mut Session) {
+        if let Some(t) = &mut s.quests.talk {
+            t.ui.finish_typing();
+            let c: Vec<String> = t.choices.iter().map(|(_, c)| c.clone()).collect();
+            t.ui.set_choices(&c, t.sel);
+            t.ui.set_hint(!c.is_empty());
+        }
+    }
+
+    pub(super) fn quests_close_dialogue(&mut self, s: &mut Session) {
+        self.quests_end_dialogue(s, false);
+    }
+
+    /// Queues a quest event from code that doesn't hold the session.
+    pub(super) fn quest_event_now(&mut self, ev: QuestEvent) {
+        if let Some(s) = &mut self.session {
+            s.quests.push(ev);
+        }
+    }
+
+    /// After the local player's tick: tutorial actions.
+    pub(super) fn quests_after_player(
+        &mut self,
+        s: &mut Session,
+        out: &crate::nodes::player::TickOut,
+    ) {
+        let e = &out.events;
+        if e.wall_jumped {
+            s.quests.push(QuestEvent::Action(Action::WallJump));
+        } else if e.air_jumped {
+            s.quests.push(QuestEvent::Action(Action::AirJump));
+        } else if e.jumped {
+            s.quests.push(QuestEvent::Action(Action::Jump));
+        }
+        if e.dashed {
+            s.quests.push(QuestEvent::Action(Action::Dash));
+        }
+        if e.attack.is_some() {
+            s.quests.push(QuestEvent::Action(Action::Slash));
+        }
+        // Running: one "move" per 3 tiles in one direction.
+        let x = s.player.bind().feet().x;
+        let vx = (x - s.quests.last_x) * 60.0;
+        s.quests.last_x = x;
+        if vx.abs() > 20.0 && vx.abs() < 600.0 {
+            let dir = vx.signum();
+            if dir != s.quests.run_dir {
+                s.quests.run_dir = dir;
+                s.quests.run_px = 0.0;
+            }
+            s.quests.run_px += vx.abs() / 60.0;
+            if s.quests.run_px >= 48.0 {
+                s.quests.run_px = -1.0e9;
+                s.quests.push(QuestEvent::Action(Action::Move));
+            }
+        }
+    }
+
+    /// Per tick, before the zone's props: NPCs, the dialogue, quest events and checks.
+    pub(super) fn quests_tick(&mut self, s: &mut Session, dt: f32) {
+        s.quests.hud.tick(dt);
+        s.quests.sound_t = (s.quests.sound_t - dt).max(0.0);
+        self.quest_test_tick(s, dt);
+        self.quests_npcs(s, dt);
+        if s.quests.talk.is_some() {
+            self.quests_dialogue_tick(s, dt);
+        }
+        // Events.
+        let events = std::mem::take(&mut s.quests.events);
+        if !events.is_empty() {
+            let cat = quests();
+            let near = self.quests_near_things(s);
+            let mut notes = Vec::new();
+            for mut ev in events {
+                if let QuestEvent::Emote { near: n, .. } = &mut ev {
+                    *n = near.clone();
+                }
+                notes.extend(self.with_quests(s, |q, w| q.on_event(cat, &ev, w)));
+            }
+            self.quests_notes(s, notes);
+        }
+        s.quests.check_t -= dt;
+        if s.quests.check_t <= 0.0 {
+            s.quests.check_t = CHECK_EVERY;
+            let cat = quests();
+            let notes = self.with_quests(s, |q, w| q.tick(cat, CHECK_EVERY, w));
+            self.quests_notes(s, notes);
+            self.quests_refresh(s);
+        }
+    }
+
+    /// What the player stands next to, for emote objectives.
+    fn quests_near_things(&self, s: &Session) -> Vec<String> {
+        let feet = s.player.bind().feet();
+        let mut v = Vec::new();
+        let zone = s.zone.zone();
+        let close = |p: V2| (p.x - feet.x).abs() < 48.0 && (p.y - feet.y).abs() < 48.0;
+        if zone.waypoint().is_some_and(|w| close(w.feet())) {
+            v.push("waypoint".to_owned());
+        }
+        if zone.shrine().is_some_and(|w| close(w.feet())) {
+            v.push("shrine".to_owned());
+        }
+        for n in &s.quests.npcs {
+            if n.visible && close(n.pos) {
+                v.push(n.id.clone());
+            }
+        }
+        v
+    }
+
+    fn quests_npcs(&mut self, s: &mut Session, dt: f32) {
+        let feet = s.player.bind().feet();
+        let alive = s.player.bind().alive();
+        let speaking = s
+            .quests
+            .talk
+            .as_ref()
+            .filter(|t| !t.ui.typing_done())
+            .map(|t| t.speaker.clone());
+        let in_talk = s.quests.talk.as_ref().map(|t| t.run.npc.clone());
+        let mut best: Option<(usize, f32)> = None;
+        let cat = quests();
+        for (i, n) in s.quests.npcs.iter_mut().enumerate() {
+            if let Some(sp) = &mut n.sprite {
+                let want = if speaking.as_deref() == Some(n.id.as_str()) {
+                    "talk"
+                } else {
+                    "idle"
+                };
+                if sp.anim() != want {
+                    sp.play(want);
+                }
+                sp.advance(dt);
+                // Face the player.
+                sp.sprite.set_flip_h(feet.x < n.pos.x - 2.0);
+            }
+            if let Some(m) = &mut n.mark {
+                m.advance(dt);
+            }
+            if let Some((l, t)) = &mut n.bark {
+                *t -= dt;
+                l.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, t.clamp(0.0, 1.0)));
+                if *t <= 0.0 {
+                    l.queue_free();
+                    n.bark = None;
+                }
+            }
+            if !n.visible {
+                continue;
+            }
+            let dx = (n.pos.x - feet.x).abs();
+            let dy = (n.pos.y - feet.y).abs();
+            // Barks when walking by.
+            n.bark_cd -= dt;
+            if n.bark_cd <= 0.0 && dx < BARK_RANGE && dy < 40.0 && in_talk.is_none() {
+                n.bark_cd = BARK_COOLDOWN;
+                if let Some(def) = cat.npc(&n.id)
+                    && !def.barks.is_empty()
+                {
+                    let k = (s.time * 7.0) as usize % def.barks.len();
+                    let mut l = Label::new_alloc();
+                    l.set_text(&def.barks[k]);
+                    l.set_theme_type_variation("DimLabel");
+                    l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+                    l.add_theme_color_override("font_color", theme::COL_TEXT);
+                    l.add_theme_color_override(
+                        "font_outline_color",
+                        Color::from_rgba(0.0, 0.0, 0.0, 1.0),
+                    );
+                    l.add_theme_constant_override("outline_size", 3);
+                    theme::apply(&mut l);
+                    l.set_material(&crate::nodes::lighting::unshaded_material());
+                    l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+                    l.set_size(Vector2::new(160.0, 10.0));
+                    let h = n.sprite.as_ref().map_or(48.0, |s| s.def.cell[1] as f32);
+                    l.set_position(Vector2::new(-80.0, -h - 6.0));
+                    l.set_z_index(5);
+                    n.node.add_child(&l);
+                    n.bark = Some((l, BARK_SECS));
+                }
+            }
+            if n.interactive
+                && alive
+                && dx <= TALK_REACH
+                && dy < 24.0
+                && best.is_none_or(|(_, d)| dx < d)
+            {
+                best = Some((i, dx));
+            }
+        }
+        s.quests.near = best.map(|(i, _)| i);
+        s.quests.prompt = s.quests.near.and_then(|i| {
+            cat.npc(&s.quests.npcs[i].id)
+                .map(|d| format!("Up: talk to {}", d.name))
+        });
+        if s.quests.talk.is_some() {
+            s.quests.prompt = None;
+            return;
+        }
+        let up = !self.opts.bot
+            && !self.menu_is_open()
+            && !s.zone.overlay_open()
+            && !s.social.captures_input()
+            && Input::singleton().is_action_just_pressed("move_up");
+        if up && let Some(i) = s.quests.near {
+            let id = s.quests.npcs[i].id.clone();
+            self.quests_talk_to(s, &id);
+        }
+    }
+
+    /// Opens `npc`'s current dialogue. Returns false if they have nothing to say.
+    pub(super) fn quests_talk_to(&mut self, s: &mut Session, npc: &str) -> bool {
+        if s.quests.talk.is_some() {
+            return false;
+        }
+        let cat = quests();
+        let Some(id) = self.with_quests(s, |q, w| dialogue::pick(cat, q, npc, w)) else {
+            return false;
+        };
+        let Some((run, fx)) = Run::start(cat, &id) else {
+            return false;
+        };
+        godot_print!("[dialogue] {npc}: {id}");
+        let ui = DialogueBox::new(&mut s.quests.layer);
+        let voice = cat.npc(npc).map_or("mid".to_owned(), |d| d.voice.clone());
+        s.quests.talk = Some(Talk {
+            run,
+            ui,
+            choices: Vec::new(),
+            sel: 0,
+            speaker: npc.to_owned(),
+            open: None,
+            age: 0.0,
+            voice,
+            bot_t: 0.0,
+        });
+        s.send(ClientMsg::Event(GameEvent::Talking { active: true }));
+        audio::play("dialogue_open");
+        for e in fx {
+            self.quests_effect(s, &e);
+        }
+        self.quests_show_line(s);
+        true
+    }
+
+    /// A hub station was used: its keeper's dialogue (the station opens from a choice).
+    pub(super) fn quests_station(&mut self, s: &mut Session, screen: OpenScreen) {
+        let keeper = quests()
+            .npcs
+            .values()
+            .find(|n| n.station == Some(screen))
+            .map(|n| n.id.clone());
+        if let Some(k) = keeper
+            && self.quests_talk_to(s, &k)
+        {
+            return;
+        }
+        self.open_station(s, screen_of(screen));
+    }
+
+    fn quests_show_line(&mut self, s: &mut Session) {
+        let cat = quests();
+        let Some(run) = s.quests.talk.as_ref().map(|t| t.run.clone()) else {
+            return;
+        };
+        let Some(view) = self.with_quests(s, |q, w| run.view(cat, q, w)) else {
+            self.quests_end_dialogue(s, true);
+            return;
+        };
+        let (name, role, color, portrait) = if view.speaker == "player" {
+            (
+                self.character.name.clone(),
+                String::new(),
+                theme::COL_TEXT,
+                String::new(),
+            )
+        } else {
+            let d = cat.npc(&view.speaker);
+            (
+                d.map_or(view.speaker.clone(), |d| d.name.clone()),
+                d.map_or(String::new(), |d| d.role.clone()),
+                d.map_or(theme::COL_ACCENT, |d| npc_color(d.color)),
+                d.map_or(String::new(), |d| d.portrait.clone()),
+            )
+        };
+        let Some(t) = &mut s.quests.talk else { return };
+        t.speaker = view.speaker.clone();
+        t.voice = if view.speaker == "player" {
+            "player".into()
+        } else {
+            cat.npc(&view.speaker)
+                .map_or("mid".to_owned(), |d| d.voice.clone())
+        };
+        let text = fill_keys(&view.text, &key_label);
+        t.ui.show_line(&name, &role, color, &portrait, &text);
+        t.choices = view.choices;
+        t.sel = 0;
+        t.ui.set_hint(false);
+        godot_print!("[dialogue] {}: {}", view.speaker, view.text);
+    }
+
+    fn quests_dialogue_tick(&mut self, s: &mut Session, dt: f32) {
+        let bot = self.opts.bot || s.quests.test.as_ref().is_some_and(|t| t.autopilot());
+        let Some(t) = &mut s.quests.talk else { return };
+        t.age += dt;
+        let typed = t.ui.type_on(dt);
+        if typed > 0 && t.ui.typing_done() {
+            let c: Vec<String> = t.choices.iter().map(|(_, c)| c.clone()).collect();
+            t.ui.set_choices(&c, t.sel);
+            t.ui.set_hint(!c.is_empty());
+        }
+        // Blips: one per few letters, pitched per voice group.
+        if typed > 0 {
+            t.bot_t += typed as f32;
+            if t.bot_t >= 3.0 {
+                t.bot_t = 0.0;
+                audio::play(&format!("dialogue_blip_{}", t.voice));
+            }
+        }
+        if t.age < 0.05 {
+            return;
+        }
+        let i = Input::singleton();
+        let just = |a: &str| !bot && i.is_action_just_pressed(a);
+        let (confirm, cancel, up, down) = if bot {
+            // Scripted: next / first choice every 0.2 s.
+            let go = (t.age * 5.0) as u32 != ((t.age - dt) * 5.0) as u32;
+            (go, false, false, false)
+        } else {
+            (
+                just("jump") || just("attack") || just("ui_accept"),
+                just("dash") || just("menu") || just("ui_cancel"),
+                just("move_up") || just("ui_up"),
+                just("move_down") || just("ui_down"),
+            )
+        };
+        if cancel {
+            self.quests_end_dialogue(s, false);
+            return;
+        }
+        let Some(t) = &mut s.quests.talk else { return };
+        if !t.ui.typing_done() {
+            if confirm {
+                t.ui.finish_typing();
+                let c: Vec<String> = t.choices.iter().map(|(_, c)| c.clone()).collect();
+                t.ui.set_choices(&c, t.sel);
+                t.ui.set_hint(!c.is_empty());
+            }
+            return;
+        }
+        let n = t.choices.len();
+        if n > 0 && (up || down) {
+            t.sel = if up {
+                (t.sel + n - 1) % n
+            } else {
+                (t.sel + 1) % n
+            };
+            let c: Vec<String> = t.choices.iter().map(|(_, c)| c.clone()).collect();
+            t.ui.set_choices(&c, t.sel);
+            audio::play(crate::logic::audio::ev::UI_MOVE);
+        }
+        if !confirm {
+            return;
+        }
+        let cat = quests();
+        let moved = if n > 0 {
+            let pick = if bot {
+                s.quests.test.as_ref().map_or(0, |q| q.choice).min(n - 1)
+            } else {
+                t.sel
+            };
+            let idx = t.choices[pick].0;
+            godot_print!("[dialogue] chose: {}", t.choices[pick].1);
+            audio::play(crate::logic::audio::ev::UI_CONFIRM);
+            t.run.choose(cat, idx)
+        } else {
+            t.run.advance(cat)
+        };
+        for e in &moved.effects {
+            self.quests_effect(s, e);
+        }
+        if moved.ended {
+            self.quests_end_dialogue(s, true);
+        } else {
+            self.quests_show_line(s);
+        }
+    }
+
+    /// Closes the dialogue. A dialogue that ran to its end counts as talking to the NPC.
+    fn quests_end_dialogue(&mut self, s: &mut Session, finished: bool) {
+        let Some(mut t) = s.quests.talk.take() else {
+            return;
+        };
+        t.ui.free();
+        s.send(ClientMsg::Event(GameEvent::Talking { active: false }));
+        let npc = t.run.npc.clone();
+        godot_print!(
+            "[dialogue] end {} ({})",
+            t.run.id,
+            if finished { "finished" } else { "left" }
+        );
+        if finished {
+            s.quests.push(QuestEvent::Talk {
+                npc: npc.clone(),
+                dialogue: t.run.id.clone(),
+            });
+            let first = self.character.quests.record_talk(&npc, unix_now());
+            if first {
+                let x = &quests().xp;
+                let skill = x.met_skill.clone();
+                self.quests_xp(s, &skill, x.rate("met"));
+            }
+        }
+        self.save_character();
+        if let Some(screen) = t.open {
+            self.open_station(s, screen_of(screen));
+        }
+    }
+
+    fn quests_xp(&mut self, s: &mut Session, skill: &str, base: f32) {
+        if base <= 0.0 || skills().skill(skill).is_none() {
+            return;
+        }
+        let lvl = self.character.skill_level(skill);
+        let xp = crate::logic::skills::xp::scaled(skills(), base, lvl).round() as u32;
+        godot_print!("[quest] xp {skill}+{xp}");
+        self.skills_grant(s, skill, xp);
+    }
+
+    /// Applies one dialogue / step effect.
+    pub(super) fn quests_effect(&mut self, s: &mut Session, e: &Effect) {
+        let cat = quests();
+        match e {
+            Effect::Start(q) => {
+                let notes = self.with_quests(s, |qs, w| qs.start(cat, q, w));
+                self.quests_notes(s, notes);
+            }
+            Effect::Retry(q) => {
+                self.character.quests.retry(cat, q);
+                godot_print!("[quest] retry {q}");
+            }
+            Effect::Flag(f) => {
+                self.character.quests.flags.insert(f.clone());
+                godot_print!("[quest] flag {f}");
+            }
+            Effect::Unflag(f) => {
+                self.character.quests.flags.remove(f);
+            }
+            Effect::Give { item, n } => self.quests_give(s, *item, *n),
+            Effect::Take { item, n } => {
+                self.character.remove_items(*item, *n);
+            }
+            Effect::Coins(c) => {
+                self.character.coins += c;
+                s.rpg.hud.push(&format!("+{c} coins"), theme::COL_COIN);
+                audio::play("coin_pickup");
+            }
+            Effect::Pay(c) => {
+                self.character.coins = self.character.coins.saturating_sub(*c);
+            }
+            Effect::Open(screen) => {
+                if let Some(t) = &mut s.quests.talk {
+                    t.open = Some(*screen);
+                }
+            }
+            Effect::Waypoint(z) => {
+                if s.zone.progress.unlock_waypoint(z) {
+                    s.zone.save_progress();
+                    let name = s.zone.world.zone(z).map_or(z.clone(), |d| d.name.clone());
+                    s.toast(format!("Waypoint lit: {name}"));
+                }
+            }
+            Effect::Xp { skill, rate, mul } => {
+                let base = cat.xp.rate(rate) * mul;
+                self.quests_xp(s, skill, base);
+            }
+            Effect::Title(t) => {
+                if self.account().titles.insert(t.clone()) {
+                    let name = crate::logic::compendium::title_name(t).unwrap_or(t);
+                    s.toast(format!("Title unlocked: {name}"));
+                    self.econ_mark_dirty();
+                }
+            }
+            Effect::Dye(d) => {
+                if self.account().dyes.insert(d.clone()) {
+                    let name = crate::logic::cosmetics::DYE_CATALOG
+                        .iter()
+                        .find(|x| x.id == d)
+                        .map_or(d.as_str(), |x| x.name);
+                    s.toast(format!("Dye unlocked: {name}"));
+                    self.econ_mark_dirty();
+                }
+            }
+            Effect::SkipOnboarding => {
+                let notes = self.with_quests(s, |q, w| q.skip_onboarding(cat, w));
+                godot_print!("[quest] tutorial skipped");
+                self.quests_notes(s, notes);
+            }
+        }
+    }
+
+    fn quests_give(&mut self, s: &mut Session, item: u16, n: u16) {
+        let it = Item::new(item, n.max(1));
+        let name = it.display_name();
+        match self.character.add_item(it) {
+            Ok(()) => s.rpg.hud.push(&format!("Received {name}"), theme::COL_GOOD),
+            Err(it) => {
+                let feet = s.player.bind().feet();
+                self.spawn_drops(s, feet, vec![crate::logic::loot::Drop::Item(it)], 0.1);
+                s.rpg
+                    .hud
+                    .push("Bag full - dropped at your feet", theme::COL_BAD);
+            }
+        }
+    }
+
+    /// Shows / applies what the quest engine reported.
+    fn quests_notes(&mut self, s: &mut Session, notes: Vec<Note>) {
+        let cat = quests();
+        let mut queue: std::collections::VecDeque<Note> = notes.into();
+        let mut any = false;
+        while let Some(n) = queue.pop_front() {
+            any = true;
+            match n {
+                Note::Started(q) => {
+                    let name = cat.quest(&q).map_or(q.clone(), |d| d.name.clone());
+                    godot_print!("[quest] started {q}");
+                    s.quests.hud.banner("New quest", &name, 3.0);
+                    s.rpg
+                        .hud
+                        .push(&format!("New quest: {name}"), theme::COL_ACCENT);
+                    audio::play("quest_accepted");
+                }
+                Note::Progress {
+                    quest,
+                    step,
+                    obj,
+                    now,
+                    of,
+                } => {
+                    godot_print!("[quest] progress {quest} #{obj} {now}/{of}");
+                    let Some(q) = cat.quest(&quest) else { continue };
+                    if now >= of
+                        && let Some(o) = q.steps.get(step).and_then(|st| st.objectives.get(obj))
+                    {
+                        if s.quests.sound_t <= 0.0 {
+                            audio::play("quest_updated");
+                            s.quests.sound_t = 0.4;
+                        }
+                        let key = objective_skill_key(o);
+                        if s.quests.paid.insert((quest.clone(), step, obj))
+                            && let Some(skill) = cat.xp.objective_skill.get(key).cloned()
+                        {
+                            self.quests_xp(s, &skill, cat.xp.rate("objective"));
+                        }
+                    }
+                }
+                Note::StepDone { quest, step } => {
+                    godot_print!("[quest] step done {quest} #{step}");
+                    let effects = cat
+                        .quest(&quest)
+                        .and_then(|q| q.steps.get(step))
+                        .map(|st| st.effects.clone())
+                        .unwrap_or_default();
+                    for e in effects {
+                        if !matches!(e, Effect::Flag(_) | Effect::Unflag(_)) {
+                            self.quests_effect(s, &e);
+                        }
+                    }
+                }
+                Note::Completed(q) => {
+                    let Some(def) = cat.quest(&q) else { continue };
+                    godot_print!("[quest] complete {q}");
+                    s.quests.hud.banner("Quest complete", &def.name, 3.5);
+                    audio::play("quest_complete");
+                    let r = def.rewards.clone();
+                    let lines = reward_lines(
+                        &r,
+                        &|i| item_def(i).map_or(format!("#{i}"), |d| d.name.to_owned()),
+                        &|sk| skills().skill(sk).map_or(sk.to_owned(), |d| d.name.clone()),
+                        &|_, v| v.to_owned(),
+                    );
+                    s.rpg.hud.push(
+                        &format!("Quest complete: {}  ({})", def.name, lines.join(", ")),
+                        theme::COL_ACCENT,
+                    );
+                    if r.coins > 0 {
+                        self.character.coins += r.coins;
+                    }
+                    for (item, n) in &r.items {
+                        self.quests_give(s, *item, *n);
+                    }
+                    for x in &r.xp {
+                        let base = cat.xp.rate(&x.rate) * x.mul;
+                        self.quests_xp(s, &x.skill, base);
+                    }
+                    if let Some(t) = &r.title {
+                        self.quests_effect(s, &Effect::Title(t.clone()));
+                    }
+                    if let Some(d) = &r.dye {
+                        self.quests_effect(s, &Effect::Dye(d.clone()));
+                    }
+                    if let Some(z) = &r.waypoint {
+                        self.quests_effect(s, &Effect::Waypoint(z.clone()));
+                    }
+                    if def.is_main() && def.next.is_none() {
+                        godot_print!("[quest] main chain complete");
+                    }
+                }
+                Note::RaceFailed(q) => {
+                    godot_print!("[quest] race failed {q}");
+                    let giver = cat
+                        .quest(&q)
+                        .and_then(|d| cat.npc(&d.giver))
+                        .map_or("the quest giver", |n| n.name.as_str());
+                    s.toast(format!("Out of time! Talk to {giver} to try again."));
+                }
+                Note::Delivered { item, n, npc } => {
+                    let name = item_def(item).map_or("items", |d| d.name);
+                    godot_print!("[quest] delivered {item}x{n} to {npc}");
+                    s.rpg
+                        .hud
+                        .push(&format!("Handed over {name} x{n}"), theme::COL_DIM);
+                }
+            }
+        }
+        if any {
+            self.save_character();
+            self.quests_refresh(s);
+        }
+    }
+
+    /// Another player started / stopped talking to someone: a small bubble over them.
+    pub(super) fn quests_on_remote_talking(
+        &mut self,
+        s: &mut Session,
+        from: PlayerId,
+        active: bool,
+    ) {
+        if let Some(mut b) = s.quests.talking.remove(&from) {
+            b.queue_free();
+        }
+        if !active {
+            return;
+        }
+        let Some(r) = s.remotes.get_mut(&from) else {
+            return;
+        };
+        godot_print!("[quest] #{} is talking", from.0);
+        let Some(sp) = SheetSprite::new(NPCS_MANIFEST, "marks", "talking") else {
+            return;
+        };
+        let mut sp = sp;
+        sp.sprite
+            .set_material(&crate::nodes::lighting::unshaded_material());
+        let mut n = Node2D::new_alloc();
+        n.set_position(Vector2::new(10.0, -40.0));
+        n.set_z_index(6);
+        n.add_child(&sp.sprite);
+        r.add_child(&n);
+        s.quests.talking.insert(from, n);
+    }
+
+    /// Quest zones on the world map: a gold diamond with the quest name in the legend.
+    pub(super) fn quests_map_marks(&self, s: &Session, root: &mut Gd<godot::classes::Control>) {
+        let marks = self.character.quests.zone_marks(quests());
+        crate::nodes::world_map::add_quest_marks(root, &s.zone.world, &marks);
+    }
+}
+
+fn screen_of(o: OpenScreen) -> super::station::Screen {
+    use super::station::Screen;
+    match o {
+        OpenScreen::Shop => Screen::Shop,
+        OpenScreen::Forge => Screen::Forge,
+        OpenScreen::Stash => Screen::Stash,
+        OpenScreen::Board => Screen::Board,
+    }
+}
+
+/// The tracker's content for the tracked quest.
+fn tracked_view(cat: &QuestCatalog, q: &QuestSave) -> Option<Tracked> {
+    let id = q.tracked.clone().or_else(|| q.pick_tracked(cat))?;
+    let def = cat.quest(&id)?;
+    let p = q.active.get(&id)?;
+    let step = def.steps.get(p.step)?;
+    let mut lines: Vec<(String, bool, bool)> = step_lines(def, p)
+        .into_iter()
+        .map(|(t, d, o)| (fill_keys(&t, &key_label), d, o))
+        .collect();
+    if p.failed {
+        lines.push(("Out of time - talk to the giver".into(), false, false));
+    }
+    Some(Tracked {
+        quest: def.name.clone(),
+        main: def.is_main(),
+        step: step.text.clone(),
+        lines,
+    })
+}

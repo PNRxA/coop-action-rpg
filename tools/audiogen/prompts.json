@@ -617,6 +617,96 @@
    "duration": 0.9,
    "influence": 0.55,
    "text": "Mighty charged weapon strike, heavy whoosh into a crunching shockwave, action game sfx, dry"
+  },
+  "dialogue/blip_low_01": {
+   "event": "dialogue_blip_low",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Single very short low-pitched soft wooden 'bop' text blip for a character speaking in a retro video game dialogue box, one syllable, warm and muffled, dry, no voice"
+  },
+  "dialogue/blip_low_02": {
+   "event": "dialogue_blip_low",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One very short deep soft 'bup' speech blip, low muted marimba tick, retro game dialogue text sound, single hit, dry, no voice"
+  },
+  "dialogue/blip_mid_01": {
+   "event": "dialogue_blip_mid",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Single very short mid-pitched soft 'bip' text blip for retro video game dialogue, gentle rounded synth pluck, one syllable, dry, no voice"
+  },
+  "dialogue/blip_mid_02": {
+   "event": "dialogue_blip_mid",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One very short medium soft 'pip' speech blip, small kalimba tick, retro game dialogue text sound, single hit, dry, no voice"
+  },
+  "dialogue/blip_high_01": {
+   "event": "dialogue_blip_high",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Single very short high-pitched bright 'tik' text blip for retro video game dialogue, tiny glassy bell pluck, one syllable, dry, no voice"
+  },
+  "dialogue/blip_high_02": {
+   "event": "dialogue_blip_high",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One very short high soft 'pik' speech blip, tiny music box tick, retro game dialogue text sound, single hit, dry, no voice"
+  },
+  "dialogue/blip_chirp_01": {
+   "event": "dialogue_blip_chirp",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Single very short chirpy fluttery text blip, tiny bird-like 'chirr', insect-wing flutter, retro video game dialogue sound, one hit, dry, no voice"
+  },
+  "dialogue/blip_chirp_02": {
+   "event": "dialogue_blip_chirp",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One very short squeaky fluttering 'trrip' blip, small moth wing flutter with a tiny chirp, retro game dialogue text sound, dry, no voice"
+  },
+  "dialogue/blip_player_01": {
+   "event": "dialogue_blip_player",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Single very short neutral soft 'tup' text blip, plain clean synth click-pluck, retro video game dialogue sound, one hit, dry, no voice"
+  },
+  "dialogue/dialogue_open": {
+   "event": "dialogue_open",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Soft paper-like whoosh with a gentle wooden tap, a dialogue box sliding open in a cosy retro fantasy game, short, dry"
+  },
+  "ui/quest_accepted": {
+   "event": "quest_accepted",
+   "duration": 1.5,
+   "influence": 0.6,
+   "text": "Quest accepted stinger: short hopeful rising three-note motif on plucked harp and soft bell, warm and adventurous, retro fantasy game sfx, dry"
+  },
+  "ui/quest_updated": {
+   "event": "quest_updated",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Quest objective updated: short soft two-note bright chime tick, gentle and positive, retro fantasy game UI sfx, dry"
+  },
+  "ui/quest_complete": {
+   "event": "quest_complete",
+   "duration": 2.5,
+   "influence": 0.6,
+   "text": "Quest complete fanfare stinger: short triumphant warm melody on bells, harp and soft brass, ends on a bright resolved chord, retro fantasy game sfx, dry"
+  },
+  "ui/skill_level_up": {
+   "event": "skill_level_up",
+   "duration": 2.0,
+   "influence": 0.6,
+   "text": "Skill level up jingle: quick bright ascending arpeggio on marimba and glockenspiel ending in a sparkling chord, cheerful, retro fantasy rpg sfx, dry"
+  },
+  "ui/skill_node_learned": {
+   "event": "skill_node_learned",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Learning a new skill: soft magical rune click followed by a short shimmering ember whoosh and a warm low chime, fantasy rpg UI sfx, dry"
   }
  }
 }

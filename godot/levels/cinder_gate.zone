@@ -26,6 +26,8 @@ place 76 23 node ashmoss_bed
 place 40 13 node seized_engine
 place 49 23 node slag_pool
 place 72 23 station campfire
+// NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
+place 64 26 npc jory
 grid
 ####################################################################################
 ####################################################################################
