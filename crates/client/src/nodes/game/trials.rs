@@ -968,7 +968,31 @@ impl Game {
         let first = !s.trials.synced;
         s.trials.synced = true;
         let before = run.phase;
+        let was = run.clone();
         run.merge(&heard);
+        // The authority plays these where it applies them; everyone else hears them from the
+        // state (bell, lantern taken / delivered, a tether felled).
+        if !first {
+            use crate::logic::audio::ev;
+            let bell = tr::bell(s.zone.zone()).unwrap_or(run.item);
+            if was.phase == Phase::Lobby && run.phase == Phase::Countdown {
+                audio::play_at(ev::TRIAL_BELL, bell);
+            }
+            if was.carrier.is_none() && run.carrier.is_some()
+                || run.open & 1 != 0 && was.open & 1 == 0 && run.kind == TrialKind::Lantern
+            {
+                audio::play_at(ev::TRIAL_LANTERN, run.item);
+            }
+            let cleared = if run.stage == was.stage {
+                run.open & !was.open & !tr::SUMMONED != 0
+            } else {
+                // (The wave's last tether: the next wave started at once.)
+                was.stage > 0
+            };
+            if run.kind == TrialKind::Linked && cleared {
+                audio::play(ev::TRIAL_TETHER_SNAP);
+            }
+        }
         if first {
             godot_print!(
                 "[trial] state from #{}: phase {:?} t={:.1} carrier={:?} open={:#x} falls={}",
