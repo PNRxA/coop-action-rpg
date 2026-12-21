@@ -45,17 +45,17 @@
        "text": "Slash ({attack})",
        "action": "slash",
        "count": 3
+      },
+      {
+       "type": "break",
+       "text": "Slash a pot or crate to bits"
       }
      ]
     },
     {
-     "text": "Break something",
+     "text": "Show Wick",
      "objectives": [
-      {
-       "type": "break",
-       "text": "Slash a pot or crate to bits"
-      },
-      {
+            {
        "type": "talk",
        "text": "Show Wick what you can do",
        "npc": "wick"

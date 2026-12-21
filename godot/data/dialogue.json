@@ -51,18 +51,7 @@
    "npc": "wick",
    "lines": [
     {
-     "say": "Go on, stretch those legs. The lamps won't judge you. Much.",
-     "alt": [
-      {
-       "when": {
-        "step": [
-         "first_light",
-         2
-        ]
-       },
-       "say": "Now break something. There are crates right by the shrine. Satisfying, isn't it?"
-      }
-     ]
+     "say": "Go on, stretch those legs, and break something: there are crates right by the shrine. The lamps won't judge you. Much."
     }
    ]
   },
