@@ -713,7 +713,7 @@
           "stagger_damage_mul": 1.5,
           "reset_after": 3.0,
           "cooldown_per_player": 0.08,
-          "arena_half": 232.0,
+          "arena_half": 320.0,
           "dash_windup": 0.6,
           "dash_speed": 330.0,
           "dash_time": 1.3,

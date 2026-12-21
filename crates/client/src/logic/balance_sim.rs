@@ -219,7 +219,9 @@ fn balance_curves_stay_sane() {
     // Every act-3 kind is farmed somewhere in the simulated range.
     for k in ["anvilback", "slagworm", "cinderpot", "sparkmite"] {
         assert!(
-            farms().iter().any(|f| f.level < SIM_MAX && f.kinds.iter().any(|x| x == k)),
+            farms()
+                .iter()
+                .any(|f| f.level < SIM_MAX && f.kinds.iter().any(|x| x == k)),
             "{k} is not in any simulated farm"
         );
     }

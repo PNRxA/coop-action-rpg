@@ -188,6 +188,17 @@ pub(super) struct ZoneFlow {
     join_ally: Option<PlayerId>,
     /// `--waypoint-tour=a,b`: zones to fast-travel to in order (test hook).
     waypoint_tour: Option<(Vec<String>, f32)>,
+    rest_after: Option<f32>,
+    /// `--exit-tour`: (zone, exit) pairs still to walk through, the one in progress, links ok.
+    exit_tour: Option<ExitTour>,
+}
+
+/// Every exit of every zone, walked through for real (test hook `--exit-tour`).
+struct ExitTour {
+    todo: Vec<(String, char)>,
+    current: Option<(String, char, String, f32)>,
+    ok: usize,
+    zones: BTreeMap<String, bool>,
 }
 
 /// Extra launch flags this module reads (kept out of `LaunchOptions` to stay self-contained).
@@ -206,6 +217,10 @@ struct ZoneArgs {
     respawn: Option<f32>,
     /// Test hook: light this zone's waypoint, then fast-travel to these zones in order.
     waypoint_tour: Option<Vec<String>>,
+    /// Test hook: rest (as at a shrine) after this many seconds.
+    rest_after: Option<f32>,
+    /// Test hook: walk through every exit of every zone and check where it leads.
+    exit_tour: bool,
 }
 
 fn zone_args() -> ZoneArgs {
@@ -226,6 +241,10 @@ fn zone_args() -> ZoneArgs {
             a.levers_after = v.parse().ok();
         } else if let Some(v) = arg.strip_prefix("--respawn=") {
             a.respawn = v.parse().ok();
+        } else if let Some(v) = arg.strip_prefix("--rest-after=") {
+            a.rest_after = v.parse().ok();
+        } else if arg == "--exit-tour" {
+            a.exit_tour = true;
         } else if let Some(v) = arg.strip_prefix("--waypoint-tour=") {
             a.waypoint_tour = Some(
                 v.split(',')
@@ -347,6 +366,17 @@ impl ZoneFlow {
             memory: BTreeMap::new(),
             join_ally: None,
             waypoint_tour: args.waypoint_tour.map(|z| (z, 2.0)),
+            rest_after: args.rest_after,
+            exit_tour: args.exit_tour.then(|| ExitTour {
+                todo: world_def()
+                    .zones
+                    .values()
+                    .flat_map(|z| z.exits.iter().map(|e| (z.id.clone(), e.digit)))
+                    .collect(),
+                current: None,
+                ok: 0,
+                zones: BTreeMap::new(),
+            }),
         }
     }
 
@@ -1023,6 +1053,75 @@ impl Game {
         }
     }
 
+    /// `--exit-tour` (smoke tests): for every exit of every zone, enter the zone, step into the
+    /// exit, and check that we arrive in the zone the exit names (and that it loaded).
+    fn exit_tour_hook(&mut self, s: &mut Session, dt: f32) {
+        let Some(mut t) = s.zone.exit_tour.take() else {
+            return;
+        };
+        if s.zone.fade.is_some() {
+            s.zone.exit_tour = Some(t);
+            return;
+        }
+        if let Some((from, d, to, mut wait)) = t.current.take() {
+            wait -= dt;
+            if s.zone.zone_id == to {
+                // Arrived: the zone built and we stand on its floor (not inside rock).
+                t.zones.insert(to.clone(), true);
+                let feet = s.player.bind().feet();
+                let (cx, cy) = (
+                    (feet.x / 16.0).floor() as i32,
+                    ((feet.y - 1.0) / 16.0).floor() as i32,
+                );
+                if s.zone.zone().solid(cx, cy) {
+                    godot_error!("[tour] {from} exit {d} -> {to}: arrived inside rock at {feet:?}");
+                } else {
+                    t.ok += 1;
+                    godot_print!("[tour] {from} exit {d} -> {to} ok");
+                }
+            } else if wait <= 0.0 {
+                godot_error!(
+                    "[tour] {from} exit {d} -> {to}: never arrived (in {})",
+                    s.zone.zone_id
+                );
+            } else {
+                t.current = Some((from, d, to, wait));
+            }
+            s.zone.exit_tour = Some(t);
+            return;
+        }
+        let Some((zone, d)) = t.todo.pop() else {
+            godot_print!(
+                "[tour] exits ok: {} links walked, {} zones reached, {} zones in the world",
+                t.ok,
+                t.zones.len(),
+                s.zone.world.zones.len()
+            );
+            self.base().get_tree().quit();
+            return;
+        };
+        if s.zone.zone_id != zone {
+            self.enter_zone(s, &zone, Arrival::Spawn, true);
+        }
+        t.zones.insert(zone.clone(), true);
+        let Some(exit) = s.zone.zone().exit(d).cloned() else {
+            godot_error!("[tour] {zone}: exit {d} missing");
+            s.zone.exit_tour = Some(t);
+            return;
+        };
+        if s.zone.world.zone(&exit.target_zone).is_none() {
+            godot_error!("[tour] {zone} exit {d}: no zone `{}`", exit.target_zone);
+            s.zone.exit_tour = Some(t);
+            return;
+        }
+        // Step into the middle of the exit (body centre inside an exit cell).
+        let (cx, cy) = exit.cells[exit.cells.len() / 2];
+        let at = V2::new((cx as f32 + 0.5) * 16.0, (cy as f32 + 1.0) * 16.0 - 2.0);
+        s.player.bind_mut().teleport(at);
+        t.current = Some((zone, d, exit.target_zone.clone(), 4.0));
+        s.zone.exit_tour = Some(t);
+    }
+
     /// `--waypoint-tour=a,b` (smoke tests): walk onto this zone's waypoint (lighting it), then
     /// fast-travel to each listed zone's waypoint in turn, through the real menu choice.
     fn waypoint_tour_hook(&mut self, s: &mut Session, dt: f32) {
@@ -1135,6 +1234,12 @@ impl Game {
         self.bot_travel_to_ally(s);
         self.zone_test_hooks(s);
         self.waypoint_tour_hook(s, dt);
+        self.exit_tour_hook(s, dt);
+        if s.zone.rest_after.is_some_and(|t| s.time >= t) {
+            s.zone.rest_after = None;
+            godot_print!("[zone] test hook: resting in {}", s.zone.zone_id);
+            self.world_rest(s);
+        }
         if s.zone.tour.is_some() {
             self.tick_tour(s, dt);
         }
