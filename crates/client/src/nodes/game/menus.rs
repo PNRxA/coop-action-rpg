@@ -1140,7 +1140,7 @@ impl Game {
             } else if p.broken {
                 format!("{mark}{} (unreadable save)", p.name)
             } else {
-                format!("{mark}{}  Lv {}", p.name, p.level)
+                format!("{mark}{}  Combat {}", p.name, p.level)
             };
             let mut pick = button(&text);
             pick.set_custom_minimum_size(Vector2::new(180.0, 0.0));

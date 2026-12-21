@@ -654,10 +654,7 @@
       "name": "Kilnwraith",
       "archetype": "boss",
       "sprite": "kilnwraith",
-      "size": [
-        26,
-        40
-      ],
+      "size": [36, 64],
       "sprite_feet": [
         48,
         95

@@ -626,7 +626,7 @@ impl Game {
         col.set_custom_minimum_size(Vector2::new(300.0, 0.0));
         col.add_child(&outlined(
             &format!(
-                "Play as {} (Lv {})",
+                "Play as {} (Combat {})",
                 self.character.name,
                 crate::logic::social::shown_level(&self.character)
             ),

@@ -85,6 +85,14 @@ impl RemotePlayer {
         bar_root.add_child(&back);
         bar_root.add_child(&fill);
 
+        // The nameplate, title and health bar are UI over the world: the lighting's ambient
+        // darkening must not dim them (children of the bar inherit the material).
+        let ui = super::lighting::unshaded_material();
+        label.set_material(&ui);
+        title.set_material(&ui);
+        bar_root.set_material(&ui);
+        back.set_use_parent_material(true);
+        fill.set_use_parent_material(true);
         // Hidden until the first snapshot places the puppet.
         self.base_mut().set_visible(false);
         self.base_mut().add_child(&rig);
