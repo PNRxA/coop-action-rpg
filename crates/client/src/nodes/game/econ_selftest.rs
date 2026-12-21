@@ -224,7 +224,12 @@ impl Game {
                 self.eshot(t, "forge_craft");
                 let idx = |id: &str| recipes().iter().position(|r| r.id == id).unwrap_or(0);
                 let tonics = self.character.bag.count_of(RED_TONIC);
-                let ok = self.station_run(Key::Recipe(idx("red_tonic")), Act::Craft);
+                // Tonics are brewed at the still (Stillwork) since the professions.
+                self.close_station();
+                self.open_station_here(Screen::Still);
+                let ok = self.station_run(Key::Recipe(idx("red_tonic")), Act::Make(1));
+                self.close_station();
+                self.open_station_here(Screen::Forge);
                 Self::echeck(
                     t,
                     ok && self.character.bag.count_of(RED_TONIC) == tonics + 2,
