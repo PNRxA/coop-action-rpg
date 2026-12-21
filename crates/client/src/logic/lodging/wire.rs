@@ -60,7 +60,11 @@ pub fn to_wire(
             })
             .take(LODGING_MAX_ITEMS)
             .collect(),
-        trophies: trophies.iter().copied().take(LODGING_MAX_TROPHIES).collect(),
+        trophies: trophies
+            .iter()
+            .copied()
+            .take(LODGING_MAX_TROPHIES)
+            .collect(),
     }
 }
 
@@ -125,7 +129,10 @@ pub fn from_wire(l: &LodgingLayout, cat: &Catalog) -> Shown {
     trophies.sort_unstable();
     trophies.dedup();
     let companion = if crate::logic::cosmetic_catalog::catalog()
-        .extra(crate::logic::cosmetic_catalog::Extra::Companion, l.companion)
+        .extra(
+            crate::logic::cosmetic_catalog::Extra::Companion,
+            l.companion,
+        )
         .is_some()
     {
         l.companion
@@ -261,7 +268,13 @@ mod tests {
             trophies: (0..5000u32).map(|t| (t % 70_000) as u16).collect(),
         };
         let s = from_wire(&l, cat);
-        let rack_shown = &s.room.items.iter().find(|p| p.key == "weapon_rack").unwrap().shown;
+        let rack_shown = &s
+            .room
+            .items
+            .iter()
+            .find(|p| p.key == "weapon_rack")
+            .unwrap()
+            .shown;
         assert_eq!(rack_shown, &vec![101, 102, 103, 104]);
         let t = s.room.items.iter().find(|p| p.key == "oak_table").unwrap();
         assert!(t.shown.is_empty() && t.text.is_empty() && t.flags == 1);
@@ -273,7 +286,11 @@ mod tests {
         assert_eq!(usize::from(s.room.music), MUSIC.len() - 1);
         assert_eq!(s.companion, 0);
         assert!(s.trophies.len() <= LODGING_MAX_TROPHIES);
-        assert!(s.trophies.iter().all(|&t| super::super::trophies::info(t).is_some()));
+        assert!(
+            s.trophies
+                .iter()
+                .all(|&t| super::super::trophies::info(t).is_some())
+        );
         // Whatever arrives, the result follows the rules (re-checking finds nothing to drop).
         let mut again = s.room.clone();
         assert_eq!(again.sanitize(cat, |_| 99), 0);

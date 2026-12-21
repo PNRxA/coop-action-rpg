@@ -71,7 +71,9 @@ pub const REFUSED_AWAY: u8 = 2;
 pub fn refusal_text(reason: u8) -> &'static str {
     match reason {
         REFUSED_CLOSED => "The door is closed",
-        REFUSED_PARTY => "The door is open to party members only (players who have shared a zone with them this session)",
+        REFUSED_PARTY => {
+            "The door is open to party members only (players who have shared a zone with them this session)"
+        }
         _ => "Nobody answers the door",
     }
 }
@@ -325,7 +327,13 @@ mod tests {
             assert_eq!(owner_of(&zone_id(id)), Some(id));
         }
         for bad in [
-            "lodge-", "lodge-x", "lodge-01", "lodge-123456789", "lodge-+1", "lodgex-1", "hub",
+            "lodge-",
+            "lodge-x",
+            "lodge-01",
+            "lodge-123456789",
+            "lodge-+1",
+            "lodgex-1",
+            "hub",
             "lodge--1",
         ] {
             assert_eq!(owner_of(bad), None, "{bad}");
@@ -342,15 +350,25 @@ mod tests {
         let z = ZoneDef::parse(&std::fs::read_to_string(&p).unwrap()).unwrap();
         assert_eq!(z.id, BASE_ZONE);
         // Inside: columns 2.. (x = 32 px), floor at row 19 (y = 304 px), ceiling row 2.
-        let inside_w = (2..z.width).take_while(|&x| z.cell(x, 18) != Cell::Solid).count();
-        assert_eq!(inside_w * 2, usize::from(layout::GRID_W), "inside width in cells");
+        let inside_w = (2..z.width)
+            .take_while(|&x| z.cell(x, 18) != Cell::Solid)
+            .count();
+        assert_eq!(
+            inside_w * 2,
+            usize::from(layout::GRID_W),
+            "inside width in cells"
+        );
         assert_eq!(z.cell(2, 19), Cell::Solid);
         assert_eq!(z.cell(2, 18), Cell::Air);
         assert_eq!(z.cell(2, 2), Cell::Solid);
         assert_eq!(z.cell(2, 3), Cell::Air);
         assert_eq!((19 - 3) * 2, usize::from(layout::GRID_H));
         for want in [LodgeObj::Exit, LodgeObj::Ledger] {
-            let o = z.objects.iter().find(|o| o.kind == ObjKind::Lodge(want)).unwrap();
+            let o = z
+                .objects
+                .iter()
+                .find(|o| o.kind == ObjKind::Lodge(want))
+                .unwrap();
             // In the door's corner (kept clear of furnishings).
             assert!(o.cell.0 * 2 - 4 >= i32::from(layout::DOOR_X0), "{want:?}");
         }
@@ -407,7 +425,12 @@ mod tests {
         let got = claim_earned(&mut c, &kinds);
         assert_eq!(
             got,
-            vec!["colossus_core", "hunt_trophy", "well_bucket", "deep_lantern"]
+            vec![
+                "colossus_core",
+                "hunt_trophy",
+                "well_bucket",
+                "deep_lantern"
+            ]
         );
         assert!(claim_earned(&mut c, &kinds).is_empty());
         let cat = catalog::catalog();

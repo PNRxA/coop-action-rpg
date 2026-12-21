@@ -1244,7 +1244,10 @@ async fn lodging_messages_go_to_their_player_or_stay_in_the_room() {
             msg: LodgingMsg::Knock,
         }))
         .await;
-    match owner.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+    match owner
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await
+    {
         ServerMsg::Event { from, event } => {
             assert_eq!(from, wg.your_id);
             assert!(matches!(
@@ -1267,7 +1270,10 @@ async fn lodging_messages_go_to_their_player_or_stay_in_the_room() {
         msg: LodgingMsg::Layout(layout.clone()),
     };
     owner.send(ClientMsg::Event(answer.clone())).await;
-    match guest.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+    match guest
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await
+    {
         ServerMsg::Event { event, .. } => assert_eq!(event, answer),
         _ => unreachable!(),
     }
@@ -1281,7 +1287,10 @@ async fn lodging_messages_go_to_their_player_or_stay_in_the_room() {
         }),
     };
     owner.send(ClientMsg::Event(live.clone())).await;
-    match inside.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+    match inside
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await
+    {
         ServerMsg::Event { event, .. } => {
             // The knock's answer went to the guest alone, so the first event here is the live one.
             assert_eq!(event, live)
@@ -1292,7 +1301,10 @@ async fn lodging_messages_go_to_their_player_or_stay_in_the_room() {
         text: "after".into(),
     };
     owner.send(ClientMsg::Event(marker.clone())).await;
-    match other.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+    match other
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await
+    {
         ServerMsg::Event { event, .. } => assert_eq!(event, marker),
         _ => unreachable!(),
     }

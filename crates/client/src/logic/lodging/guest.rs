@@ -38,7 +38,10 @@ pub fn sanitize_note(raw: &str) -> Option<String> {
             '\n' | '\r' | '\t' => ' ',
             c if c.is_control() => continue,
             // Zero-width and direction marks, byte-order mark, soft hyphen: invisible.
-            '\u{00ad}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}'
+            '\u{00ad}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{2069}'
             | '\u{feff}' => continue,
             c if c.is_ascii_graphic() || c == ' ' => c,
             _ => '?',
@@ -152,10 +155,22 @@ mod tests {
 
     #[test]
     fn notes_are_cleaned_and_bounded() {
-        assert_eq!(sanitize_note("  hello\tthere \n friend  ").as_deref(), Some("hello there friend"));
-        assert_eq!(sanitize_note("a\u{0}b\u{7}c\u{1b}[31m").as_deref(), Some("abc[31m"));
-        assert_eq!(sanitize_note("x\u{202e}y\u{200b}z\u{feff}").as_deref(), Some("xyz"));
-        assert_eq!(sanitize_note("caf\u{e9} \u{1f600}").as_deref(), Some("caf? ?"));
+        assert_eq!(
+            sanitize_note("  hello\tthere \n friend  ").as_deref(),
+            Some("hello there friend")
+        );
+        assert_eq!(
+            sanitize_note("a\u{0}b\u{7}c\u{1b}[31m").as_deref(),
+            Some("abc[31m")
+        );
+        assert_eq!(
+            sanitize_note("x\u{202e}y\u{200b}z\u{feff}").as_deref(),
+            Some("xyz")
+        );
+        assert_eq!(
+            sanitize_note("caf\u{e9} \u{1f600}").as_deref(),
+            Some("caf? ?")
+        );
         assert_eq!(sanitize_note("   \n\t "), None);
         assert_eq!(sanitize_note("\u{200b}\u{200b}"), None);
         let long = "w".repeat(500);

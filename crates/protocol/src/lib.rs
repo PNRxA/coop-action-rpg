@@ -17,11 +17,10 @@ pub use appearance::{
 pub use codec::{CodecError, decode, encode};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
-    AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo,
-    LODGING_MAX_ITEMS, LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT,
-    LODGING_MAX_TROPHIES, LodgingItem, LodgingLayout, LodgingMsg, PartyMember, PlayerId,
-    PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, TradeStep, TrialSnap,
-    Welcome, ZoneWelcome,
+    AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo, LODGING_MAX_ITEMS,
+    LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingItem,
+    LodgingLayout, LodgingMsg, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState,
+    RejectReason, ServerMsg, TradeStep, TrialSnap, Welcome, ZoneWelcome,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.

@@ -287,6 +287,15 @@ pub(super) fn build_zone(zone: &str) -> Option<crate::logic::zone::ZoneDef> {
     Some(z)
 }
 
+/// A player's name (the world roster knows players in other zones too).
+fn name_of(s: &Session, id: PlayerId) -> String {
+    s.zone
+        .party
+        .get(&id)
+        .map(|m| m.name.clone())
+        .unwrap_or_else(|| s.remote_name(id))
+}
+
 /// A stable hash of what a room shows (the smoke tests compare owner and visitors).
 pub(super) fn room_hash(r: &crate::logic::lodging::layout::Room) -> u64 {
     use std::hash::{Hash, Hasher};
@@ -342,10 +351,9 @@ impl Game {
                 self.character.lodging.visited = true;
                 self.save_character_soon();
             }
-            s.quests
-                .push(crate::logic::quests::QuestEvent::Action(
-                    crate::logic::quests::data::Action::EnterLodging,
-                ));
+            s.quests.push(crate::logic::quests::QuestEvent::Action(
+                crate::logic::quests::data::Action::EnterLodging,
+            ));
         } else {
             s.lodging.shown = s
                 .lodging
@@ -536,7 +544,11 @@ impl Game {
                         let mut sp = Sprite2D::new_alloc();
                         sp.set_texture(&icon);
                         let x = w * (k as f32 + 0.5) / n;
-                        let y = if d.is(Func::WeaponRack) { h * 0.5 } else { h - 12.0 };
+                        let y = if d.is(Func::WeaponRack) {
+                            h * 0.5
+                        } else {
+                            h - 12.0
+                        };
                         sp.set_position(Vector2::new(x, y));
                         if d.is(Func::WeaponRack) {
                             sp.set_rotation(-0.6);
@@ -567,9 +579,13 @@ impl Game {
                 node.add_child(&sp);
             }
             root.add_child(&node);
-            if d.func.is_some_and(|f| !matches!(f, Func::Surface | Func::CompanionBed)) {
+            if d.func
+                .is_some_and(|f| !matches!(f, Func::Surface | Func::CompanionBed))
+            {
                 let feet = V2::new(bl.x + w * 0.5, FLOOR_Y);
-                s.lodging.spots.push((Spot::Piece(i), feet, (w * 0.5).max(14.0) + 6.0));
+                s.lodging
+                    .spots
+                    .push((Spot::Piece(i), feet, (w * 0.5).max(14.0) + 6.0));
             }
         }
         s.lodging.hash = room_hash(&sh.room);
@@ -1209,8 +1225,7 @@ impl Game {
             z.objects
                 .iter()
                 .find(|o| {
-                    o.kind
-                        == crate::logic::zone::ObjKind::Lodge(crate::logic::zone::LodgeObj::Door)
+                    o.kind == crate::logic::zone::ObjKind::Lodge(crate::logic::zone::LodgeObj::Door)
                 })
                 .map(|o| o.feet())
         });
@@ -1259,7 +1274,10 @@ impl Game {
                 }));
             }
             Err(reason) => {
-                godot_print!("[lodge] #{} walked in but the door says no ({reason})", id.0);
+                godot_print!(
+                    "[lodge] #{} walked in but the door says no ({reason})",
+                    id.0
+                );
                 s.send(ClientMsg::Event(GameEvent::Lodging {
                     to: Some(id),
                     msg: LodgingMsg::Refused { reason },
@@ -1282,13 +1300,13 @@ impl Game {
             LodgingMsg::Knock => {
                 let door = self.character.lodging.door;
                 let met = s.lodging.met.contains(&from);
-                let name = s.remote_name(from);
+                let name = name_of(s, from);
                 match lg::door_admits(door, met) {
                     Ok(()) => {
                         s.lodging.admitted.insert(from);
                         let l = self.lodging_layout();
                         godot_print!(
-                            "[lodge] knock from {name}#{}: admitted (rev {})",
+                            "[lodge] knock from {name} (#{}): admitted (rev {})",
                             from.0,
                             l.rev
                         );
@@ -1299,7 +1317,7 @@ impl Game {
                     }
                     Err(reason) => {
                         godot_print!(
-                            "[lodge] knock from {name}#{}: refused ({reason})",
+                            "[lodge] knock from {name} (#{}): refused ({reason})",
                             from.0
                         );
                         s.send(ClientMsg::Event(GameEvent::Lodging {
@@ -1334,7 +1352,7 @@ impl Game {
                 s.lodging.pending = Some((from, l));
             }
             LodgingMsg::Refused { reason } => {
-                let name = s.remote_name(from);
+                let name = name_of(s, from);
                 godot_print!("[lodge] refused by {name}: {}", lg::refusal_text(reason));
                 s.toast(format!("{name}: {}", lg::refusal_text(reason)));
                 s.lodging.knock = None;
@@ -1343,11 +1361,17 @@ impl Game {
                 }
             }
             LodgingMsg::Note { text } => {
-                let name = s.remote_name(from);
+                let name = name_of(s, from);
                 let day = super::econ::now_day();
                 match guest::sign(&mut self.character.lodging.book, &name, &text, day) {
                     Ok(()) => {
-                        let n = self.character.lodging.book.last().cloned().unwrap_or_default();
+                        let n = self
+                            .character
+                            .lodging
+                            .book
+                            .last()
+                            .cloned()
+                            .unwrap_or_default();
                         godot_print!("[lodge] note from {}: {}", n.from, n.text);
                         s.toast(format!("{} signed your guest book", n.from));
                         self.save_character_soon();
@@ -1356,13 +1380,17 @@ impl Game {
                 }
             }
             LodgingMsg::Admire { day: _ } => {
-                let name = s.remote_name(from);
+                let name = name_of(s, from);
                 let day = super::econ::now_day();
                 let me = self.character.name.clone();
                 let ok = self.character.lodging.admire.receive(&me, &name, day);
                 godot_print!(
                     "[lodge] admired by {name}{}",
-                    if ok { " (counted)" } else { " (not again today)" }
+                    if ok {
+                        " (counted)"
+                    } else {
+                        " (not again today)"
+                    }
                 );
                 if ok {
                     s.toast(format!("{name} admired your lodging"));
@@ -1376,7 +1404,7 @@ impl Game {
                 }));
             }
             LodgingMsg::Admired { ok } => {
-                let name = s.remote_name(from);
+                let name = name_of(s, from);
                 godot_print!("[lodge] admire answered by {name}: ok={ok}");
                 if ok {
                     self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, guest::ADMIRE_XP);
@@ -1395,13 +1423,8 @@ impl Game {
         if here.mine || here.owner != from.0 {
             return;
         }
+        // (One sender's reliable messages arrive in order: the latest is the owner's newest.)
         let shown = wire::from_wire(&l, catalog());
-        if let Some(old) = &s.lodging.shown
-            && old.rev > shown.rev
-            && old.rev - shown.rev < u32::MAX / 2
-        {
-            return;
-        }
         let (rev, n, dropped) = (shown.rev, shown.room.items.len(), shown.dropped);
         s.lodging.shown = Some(shown);
         self.lodging_redraw(s);
@@ -1421,6 +1444,7 @@ impl Game {
         let day = super::econ::now_day();
         let me = self.character.name.clone();
         if !self.character.lodging.admire.give(&me, &owner, day) {
+            godot_print!("[lodge] already admired {owner}'s room today");
             s.toast("You already admired this room today");
             return;
         }
@@ -1731,7 +1755,11 @@ impl Game {
                     d.h,
                     d.cost,
                     if d.cost == 1 { "" } else { "s" },
-                    if d.light.is_some() { ", gives light" } else { "" },
+                    if d.light.is_some() {
+                        ", gives light"
+                    } else {
+                        ""
+                    },
                     d.blurb
                 ),
             ));
@@ -1778,9 +1806,17 @@ impl Game {
             })
             .collect();
         if rows.is_empty() {
-            rows.push(("Nobody has signed it yet".into(), WinAct::Info, String::new()));
+            rows.push((
+                "Nobody has signed it yet".into(),
+                WinAct::Info,
+                String::new(),
+            ));
         } else {
-            rows.push(("Clear the guest book".into(), WinAct::ClearBook, String::new()));
+            rows.push((
+                "Clear the guest book".into(),
+                WinAct::ClearBook,
+                String::new(),
+            ));
         }
         rows.push(("Close".into(), WinAct::Close, String::new()));
         self.lodging_window_open(s, WinKind::Book, "Your guest book", rows, false);
@@ -1797,11 +1833,7 @@ impl Game {
         .iter()
         .map(|t| ((*t).to_owned(), WinAct::Say((*t).to_owned()), String::new()))
         .collect();
-        rows.push((
-            "Send what I typed".into(),
-            WinAct::SendTyped,
-            String::new(),
-        ));
+        rows.push(("Send what I typed".into(), WinAct::SendTyped, String::new()));
         rows.push(("Close".into(), WinAct::Close, String::new()));
         let owner = self.lodging_owner_name(s);
         self.lodging_window_open(

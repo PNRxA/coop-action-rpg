@@ -169,7 +169,9 @@ mod tests {
                     text: "x".repeat(crate::LODGING_MAX_TEXT),
                 })
                 .collect(),
-            trophies: (0..crate::LODGING_MAX_TROPHIES as u16).map(|t| t * 600).collect(),
+            trophies: (0..crate::LODGING_MAX_TROPHIES as u16)
+                .map(|t| t * 600)
+                .collect(),
         }
     }
 

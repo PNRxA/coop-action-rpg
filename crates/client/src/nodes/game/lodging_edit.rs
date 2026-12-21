@@ -331,11 +331,7 @@ impl Game {
         let input = Input::singleton();
         // Done / cancel.
         if just("menu") || just("ui_cancel") {
-            let holding = s
-                .lodging
-                .edit
-                .as_ref()
-                .is_some_and(|e| e.held.is_some());
+            let holding = s.lodging.edit.as_ref().is_some_and(|e| e.held.is_some());
             if holding {
                 self.lodging_edit_drop_held(s);
             } else {
@@ -506,7 +502,10 @@ impl Game {
         let (cx, cy) = (e.cx as u8, e.cy as u8);
         if let Some(i) = self.character.lodging.room.at(cat, cx, cy) {
             self.character.lodging.room.flip(i);
-            godot_print!("[lodge] flipped {}", self.character.lodging.room.items[i].key);
+            godot_print!(
+                "[lodge] flipped {}",
+                self.character.lodging.room.items[i].key
+            );
             audio::play(crate::logic::audio::ev::UI_MOVE);
             self.lodging_changed(s);
         }

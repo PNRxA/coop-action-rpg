@@ -1,6 +1,7 @@
 //! Lodging test hooks (smoke stages `lodge-*`, docs/LODGINGS.md#tests):
 //!
-//! - `--lodge-home`: go into your own lodging once the session starts.
+//! - `--lodge-home`: go into your own lodging once the session starts;
+//!   `--lodge-home-wait=N`: only once N players share our zone (so they have met us).
 //! - `--lodge-decorate=sparse|themed|full`: buy (or, for earned pieces, grant) a plan's pieces
 //!   and place them through the room rules, set styles; `--lodge-quit` saves and quits after.
 //! - `--lodge-check`: log the room (pieces, hash) on entering it, then quit.
@@ -46,6 +47,7 @@ fn has_arg(flag: &str) -> bool {
 pub(super) struct LodgeBot {
     pub on: bool,
     home: bool,
+    home_wait: usize,
     decorate: Option<String>,
     quit: bool,
     check: bool,
@@ -88,6 +90,9 @@ impl LodgeBot {
         };
         let b = Self {
             home: has_arg("--lodge-home"),
+            home_wait: arg_value("--lodge-home-wait=")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1),
             decorate: arg_value("--lodge-decorate="),
             quit: has_arg("--lodge-quit"),
             check: has_arg("--lodge-check"),
@@ -208,6 +213,18 @@ impl Game {
         if s.zone.fade_active() || s.lodging.bot.t < 1.0 {
             return;
         }
+        // The door setting first (before anyone knocks).
+        if let Some(d) = s.lodging.bot.door
+            && !s.lodging.bot.door_set
+        {
+            s.lodging.bot.door_set = true;
+            self.character.lodging.door = d;
+            self.lodging_changed(s);
+            godot_print!(
+                "[lodge] door set to {}",
+                crate::logic::lodging::DOORS[usize::from(d)]
+            );
+        }
         let in_own = s.lodging.in_own();
         let visiting = s.lodging.here.is_some_and(|h| !h.mine);
         // The hub door picture.
@@ -241,6 +258,7 @@ impl Game {
         if (s.lodging.bot.home || s.lodging.bot.decorate.is_some() || s.lodging.bot.check)
             && !s.lodging.bot.went_home
             && !in_own
+            && s.remotes.len() + 1 >= s.lodging.bot.home_wait
         {
             s.lodging.bot.went_home = true;
             self.lodging_menu_pick(s, LodgeAct::EnterMine);
@@ -285,25 +303,18 @@ impl Game {
     }
 
     fn lodging_owner_bot(&mut self, s: &mut Session) {
-        if let Some(d) = s.lodging.bot.door
-            && !s.lodging.bot.door_set
-        {
-            s.lodging.bot.door_set = true;
-            self.character.lodging.door = d;
-            self.lodging_changed(s);
-            godot_print!("[lodge] door set to {}", crate::logic::lodging::DOORS[usize::from(d)]);
-        }
         if s.lodging.bot.check {
             s.lodging.bot.check = false;
             let sh = s.lodging.shown.clone().unwrap_or_default();
             godot_print!(
-                "[lodge] room check: items={} wall={} floor={} mood={} music={} door={} hash={:08x}",
+                "[lodge] room check: items={} wall={} floor={} mood={} music={} door={} book={} hash={:08x}",
                 sh.room.items.len(),
                 sh.room.wall,
                 sh.room.floor,
                 sh.room.mood,
                 sh.room.music,
                 sh.door,
+                self.character.lodging.book.len(),
                 s.lodging.hash
             );
             self.lodging_shot("room_check");
@@ -350,6 +361,17 @@ impl Game {
                     s.lodging.hash
                 );
             }
+            return;
+        }
+        // `--lodge-hostile`, last: one layout over the relay's message limit (the relay drops
+        // the sender; everyone else carries on).
+        if s.lodging.bot.hostile
+            && s.lodging.bot.hostile_sent == 3
+            && s.lodging.bot.edits_done == s.lodging.bot.edits
+            && s.lodging.bot.step_t > 1.5
+        {
+            s.lodging.bot.hostile_sent = 4;
+            self.lodging_send_hostile(s, 4);
             return;
         }
         if let (Some(after), Some(end)) = (s.lodging.bot.leave_after, s.lodging.bot.edits_end_t)
@@ -419,8 +441,11 @@ impl Game {
         l.room.music = mu;
         // Show what can be shown: a weapon on racks, a relic on shelves, an outfit.
         let acct = self.account().clone();
-        let weapons =
-            crate::logic::lodging::displayable(&self.character, &acct, crate::logic::lodging::catalog::Func::WeaponRack);
+        let weapons = crate::logic::lodging::displayable(
+            &self.character,
+            &acct,
+            crate::logic::lodging::catalog::Func::WeaponRack,
+        );
         let code = crate::logic::outfit::encode(&self.character.effective_appearance());
         for p in &mut self.character.lodging.room.items {
             match p.key.as_str() {
@@ -485,14 +510,17 @@ impl Game {
 
     /// `--lodge-hostile`: layouts no honest client sends (they must be clamped, never crash).
     fn lodging_send_hostile(&mut self, s: &mut Session, k: u32) {
-        let mut items: Vec<LodgingItem> = (0..3000u32)
-            .map(|i| LodgingItem {
+        // Within the relay's message limit (k 1-3: the receivers must clamp it), or far over it
+        // (k 4: the relay drops the sender).
+        let (n, shown, text) = if k < 4 { (3000, 8, 2) } else { (6000, 40, 30) };
+        let mut items: Vec<LodgingItem> = (0..n)
+            .map(|i: u32| LodgingItem {
                 id: (i * 7919 % 70_000) as u16,
                 x: (i * 31 % 256) as u8,
                 y: (i * 17 % 256) as u8,
                 flags: 0xff,
-                shown: vec![u16::MAX; 40],
-                text: "\u{202e}\u{0}junk".repeat(50),
+                shown: vec![u16::MAX; shown],
+                text: "\u{202e}\u{0}junk".repeat(text),
             })
             .collect();
         items.insert(
@@ -520,11 +548,17 @@ impl Game {
             msg: LodgingMsg::Layout(l.clone()),
         }))
         .map_or(0, |b| b.len());
-        godot_print!("[lodge] hostile layout {k} sent ({bytes} bytes)");
+        godot_print!(
+            "[lodge] hostile layout {k} sent ({bytes} bytes, relay limit {})",
+            if k < 4 { "under" } else { "over" }
+        );
         s.send(ClientMsg::Event(GameEvent::Lodging {
             to: None,
             msg: LodgingMsg::Layout(l),
         }));
+        if k == 4 {
+            return;
+        }
         // And an oversized guest-book note to each visitor (cleaned, cut, bounded).
         for id in s.remotes.keys().copied().collect::<Vec<PlayerId>>() {
             s.send(ClientMsg::Event(GameEvent::Lodging {

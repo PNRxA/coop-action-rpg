@@ -89,6 +89,7 @@ fn close_all(g: &mut Game) {
         fake(|f| f.trial = false);
         g.trials_tour_clear(s);
         s.social.close_chat_now();
+        s.lodging.close_window();
     });
 }
 
@@ -330,6 +331,51 @@ fn steps() -> Vec<Step> {
         }),
         ("social_inspect_done", 10, |g| {
             with_session(g, |g, s| g.ui_tour_inspect(s, true));
+        }),
+        // Lodgings (last: it travels into the room): the hub door, Bram's cart, the room, its
+        // ledger, edit mode, the trophies, the guest book and signing it.
+        ("lodge_door", 30, |g| {
+            close_all(g);
+            fake(|f| *f = Fake::default());
+            with_session(g, |g, s| g.lodging_door_menu(s));
+        }),
+        ("lodge_vendor", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.lodging_vendor_window(s));
+        }),
+        ("lodge_room", 200, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                s.lodging.close_window();
+                g.lodging_menu_pick(s, super::lodging::LodgeAct::EnterMine);
+            });
+        }),
+        ("lodge_ledger", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.lodging_ledger_menu(s, 0));
+        }),
+        ("lodge_edit", 40, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.lodging_open_edit(s));
+        }),
+        ("lodge_trophies", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                g.lodging_close_edit(s, false);
+                g.lodging_trophies_window(s);
+            });
+        }),
+        ("lodge_book", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                g.lodging_menu_pick(s, super::lodging::LodgeAct::Book)
+            });
+        }),
+        ("lodge_sign", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                g.lodging_menu_pick(s, super::lodging::LodgeAct::Sign)
+            });
         }),
     ]
 }

@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::catalog::{Catalog, FurnDef, Func, Mount};
+use super::catalog::{Catalog, Func, FurnDef, Mount};
 
 /// Room grid size (cells of 8 px): 88 x 32 = 704 x 256 px inside the walls.
 pub const GRID_W: u8 = 88;
@@ -414,7 +414,14 @@ impl Room {
     /// Where `d` would rest if dropped with its left edge at `x` and its bottom near `y`: floor
     /// pieces on the floor, small ones on the highest surface under them (or the floor), ceiling
     /// pieces from the ceiling, wall pieces where asked (clamped between floor and ceiling).
-    pub fn snap(&self, cat: &Catalog, d: &FurnDef, x: u8, y: u8, ignore: Option<usize>) -> (u8, u8) {
+    pub fn snap(
+        &self,
+        cat: &Catalog,
+        d: &FurnDef,
+        x: u8,
+        y: u8,
+        ignore: Option<usize>,
+    ) -> (u8, u8) {
         let x = x.min(GRID_W.saturating_sub(d.w));
         let y = match d.mount {
             Mount::Floor | Mount::Rug => 0,
@@ -429,7 +436,10 @@ impl Room {
                     .filter_map(|(_, p)| {
                         let o = cat.get(&p.key)?;
                         let s = Rect::of(o, p.x, p.y);
-                        (o.is(Func::Surface) && s.x0 <= r.x0 && r.x1 <= s.x1 && s.y1 <= y.max(1) + 2)
+                        (o.is(Func::Surface)
+                            && s.x0 <= r.x0
+                            && r.x1 <= s.x1
+                            && s.y1 <= y.max(1) + 2)
                             .then_some(s.y1)
                     })
                     .max()
@@ -515,7 +525,10 @@ mod tests {
         // A rug lies under the table: different planes don't collide.
         r.place(cat, "patchwork_rug", 19, 0, 0, LOTS).unwrap();
         // A map behind the table's legs is fine too (wall plane vs floor plane).
-        assert!(r.check(cat, cat.get("old_map").unwrap(), 20, 3, None).is_ok());
+        assert!(
+            r.check(cat, cat.get("old_map").unwrap(), 20, 3, None)
+                .is_ok()
+        );
     }
 
     #[test]
@@ -649,7 +662,10 @@ mod tests {
             }
         }
         assert!(
-            matches!(err, Some(PlaceError::OverBudget | PlaceError::TooManyPieces)),
+            matches!(
+                err,
+                Some(PlaceError::OverBudget | PlaceError::TooManyPieces)
+            ),
             "{err:?}"
         );
         assert!(r.budget_used(cat) <= BUDGET);
