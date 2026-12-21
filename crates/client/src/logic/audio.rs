@@ -1,0 +1,733 @@
+//! Engine-free audio logic: the event table (built from `assets/audio/sfx/manifest.json`),
+//! per-event mix rules, variation picking, polyphony/cooldown limiting, distance culling, the
+//! music state machine and persisted volume settings. The Godot side (`nodes::audio`) only owns
+//! players and buses.
+
+use std::collections::{BTreeMap, HashMap};
+
+use serde::{Deserialize, Serialize};
+
+use super::loot::Rng;
+
+pub const SFX_MANIFEST: &str = "res://assets/audio/sfx/manifest.json";
+pub const MUSIC_MANIFEST: &str = "res://assets/audio/music/manifest.json";
+
+/// Audio buses (see `godot/default_bus_layout.tres`). Every bus except Master sends to Master.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum Bus {
+    Master,
+    Music,
+    Sfx,
+    Ui,
+    Ambience,
+}
+
+impl Bus {
+    pub const ALL: [Bus; 5] = [Bus::Master, Bus::Music, Bus::Sfx, Bus::Ui, Bus::Ambience];
+
+    pub const fn name(self) -> &'static str {
+        match self {
+            Bus::Master => "Master",
+            Bus::Music => "Music",
+            Bus::Sfx => "SFX",
+            Bus::Ui => "UI",
+            Bus::Ambience => "Ambience",
+        }
+    }
+}
+
+/// Well-known event names (as written in the SFX manifest's `event` field).
+pub mod ev {
+    pub const SWING: &str = "player_attack_swing";
+    pub const HIT: &str = "player_attack_hit_enemy";
+    pub const CLANK: &str = "player_attack_hit_wall";
+    pub const POGO: &str = "player_down_slash_bounce";
+    pub const JUMP: &str = "player_jump";
+    pub const LAND: &str = "player_land";
+    pub const DASH: &str = "player_dash";
+    pub const FOOTSTEP: &str = "player_footstep";
+    pub const HURT: &str = "player_damaged";
+    pub const DIED: &str = "player_died";
+    pub const HEAL: &str = "player_heal";
+    pub const LOW_HEALTH: &str = "player_low_health";
+    pub const WALL_SLIDE: &str = "player_wall_slide";
+    pub const ENEMY_HURT: &str = "enemy_damaged";
+    pub const ENEMY_DIED: &str = "crawler_died";
+    pub const ENEMY_IDLE: &str = "crawler_idle";
+    pub const ENEMY_SPAWNED: &str = "enemy_spawned";
+    pub const ENEMY_ATTACK: &str = "flyer_dive_attack";
+    pub const BOSS_ROAR: &str = "boss_roar";
+    pub const COIN: &str = "coin_picked_up";
+    pub const ITEM: &str = "item_picked_up";
+    pub const RARE_ITEM: &str = "rare_item_dropped";
+    pub const EQUIP: &str = "item_equipped";
+    pub const LEVEL_UP: &str = "player_level_up";
+    pub const UI_MOVE: &str = "ui_focus_changed";
+    pub const UI_CONFIRM: &str = "ui_accept";
+    pub const UI_CANCEL: &str = "ui_cancel";
+    pub const JOINED: &str = "coop_player_joined";
+    pub const LEFT: &str = "coop_player_left";
+    pub const AMBIENCE_CAVE: &str = "ambience_cave";
+    pub const CHECKPOINT: &str = "checkpoint_activated";
+    pub const CHEST: &str = "chest_opened";
+    pub const INVENTORY_OPEN: &str = "inventory_opened";
+    pub const INVENTORY_CLOSE: &str = "inventory_closed";
+}
+
+/// How one event is mixed and limited.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EventMix {
+    pub bus: Bus,
+    pub volume_db: f32,
+    /// Random volume offset in ±dB.
+    pub volume_jitter_db: f32,
+    /// Random pitch scale offset (±, e.g. 0.06 = ±6%).
+    pub pitch_jitter: f32,
+    /// Max simultaneous voices of this event; the oldest voice is stolen beyond that.
+    pub max_voices: usize,
+    /// Minimum seconds between two starts of this event (protects against stacking).
+    pub cooldown: f64,
+    /// World sounds from other sources are attenuated/culled beyond this distance (px).
+    pub max_distance: f32,
+}
+
+impl EventMix {
+    const fn sfx(volume_db: f32, max_voices: usize, cooldown: f64) -> Self {
+        Self {
+            bus: Bus::Sfx,
+            volume_db,
+            volume_jitter_db: 1.5,
+            pitch_jitter: 0.06,
+            max_voices,
+            cooldown,
+            max_distance: 420.0,
+        }
+    }
+
+    const fn ui(volume_db: f32, cooldown: f64) -> Self {
+        Self {
+            bus: Bus::Ui,
+            volume_db,
+            volume_jitter_db: 0.0,
+            pitch_jitter: 0.0,
+            max_voices: 2,
+            cooldown,
+            max_distance: f32::INFINITY,
+        }
+    }
+}
+
+/// Mix rules per event; unknown events get [`default_mix`] for their manifest category.
+pub fn event_mix(event: &str, category: &str) -> EventMix {
+    use ev::*;
+    match event {
+        SWING => EventMix::sfx(-4.0, 4, 0.03),
+        HIT => EventMix::sfx(-1.0, 4, 0.03),
+        CLANK => EventMix::sfx(-5.0, 2, 0.08),
+        POGO => EventMix::sfx(-3.0, 2, 0.05),
+        JUMP => EventMix::sfx(-8.0, 2, 0.05),
+        LAND => EventMix::sfx(-7.0, 2, 0.08),
+        DASH => EventMix::sfx(-5.0, 2, 0.1),
+        FOOTSTEP => EventMix {
+            volume_jitter_db: 2.5,
+            pitch_jitter: 0.1,
+            ..EventMix::sfx(-15.0, 3, 0.06)
+        },
+        HURT => EventMix::sfx(-2.0, 2, 0.1),
+        DIED => EventMix::sfx(-2.0, 1, 0.5),
+        HEAL => EventMix::sfx(-4.0, 1, 0.2),
+        LOW_HEALTH => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-9.0, 1, 0.6)
+        },
+        WALL_SLIDE => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-10.0, 4, 0.0)
+        },
+        ENEMY_HURT => EventMix::sfx(-5.0, 3, 0.05),
+        ENEMY_DIED => EventMix::sfx(-3.0, 3, 0.05),
+        ENEMY_IDLE => EventMix {
+            max_distance: 260.0,
+            ..EventMix::sfx(-12.0, 2, 1.5)
+        },
+        ENEMY_SPAWNED => EventMix {
+            max_distance: 300.0,
+            ..EventMix::sfx(-10.0, 2, 0.3)
+        },
+        ENEMY_ATTACK => EventMix {
+            pitch_jitter: 0.12,
+            ..EventMix::sfx(-11.0, 2, 0.25)
+        },
+        UI_MOVE => EventMix::ui(-10.0, 0.04),
+        UI_CONFIRM => EventMix::ui(-6.0, 0.05),
+        UI_CANCEL => EventMix::ui(-6.0, 0.05),
+        JOINED | LEFT => EventMix::ui(-4.0, 0.3),
+        LEVEL_UP => EventMix::ui(-3.0, 0.5),
+        COIN | ITEM | EQUIP => EventMix {
+            pitch_jitter: 0.05,
+            ..EventMix::ui(-6.0, 0.04)
+        },
+        RARE_ITEM => EventMix::ui(-3.0, 0.3),
+        AMBIENCE_CAVE => EventMix {
+            bus: Bus::Ambience,
+            ..EventMix::ui(-8.0, 0.0)
+        },
+        _ => default_mix(category),
+    }
+}
+
+pub fn default_mix(category: &str) -> EventMix {
+    match category {
+        "ui" => EventMix::ui(-6.0, 0.05),
+        "world" => EventMix::sfx(-6.0, 2, 0.1),
+        _ => EventMix::sfx(-6.0, 3, 0.05),
+    }
+}
+
+/// One manifest entry (only the fields we use).
+#[derive(Debug, Clone, Deserialize)]
+struct ManifestSound {
+    path: String,
+    #[serde(default)]
+    category: String,
+    event: String,
+    #[serde(default, rename = "loop")]
+    looping: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct SfxManifest {
+    sounds: Vec<ManifestSound>,
+}
+
+/// One named event: its variations and mix.
+#[derive(Debug, Clone, PartialEq)]
+pub struct EventEntry {
+    pub paths: Vec<String>,
+    pub mix: EventMix,
+    pub looping: bool,
+}
+
+/// All SFX events by name.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AudioBank {
+    pub events: BTreeMap<String, EventEntry>,
+}
+
+impl AudioBank {
+    /// Builds the event table from the SFX manifest. Variants (`_01/_02/_03`) share an event.
+    pub fn from_manifest(json: &str) -> Result<Self, serde_json::Error> {
+        let m: SfxManifest = serde_json::from_str(json)?;
+        let mut bank = AudioBank::default();
+        for s in m.sounds {
+            let entry = bank
+                .events
+                .entry(s.event.clone())
+                .or_insert_with(|| EventEntry {
+                    paths: Vec::new(),
+                    mix: event_mix(&s.event, &s.category),
+                    looping: s.looping,
+                });
+            entry.paths.push(s.path);
+            entry.looping |= s.looping;
+        }
+        for e in bank.events.values_mut() {
+            e.paths.sort();
+        }
+        Ok(bank)
+    }
+
+    pub fn get(&self, event: &str) -> Option<&EventEntry> {
+        self.events.get(event)
+    }
+}
+
+/// Picks a variation index in `0..n`, never repeating `last` when there is a choice.
+pub fn pick_variation(rng: &mut Rng, n: usize, last: Option<usize>) -> usize {
+    if n <= 1 {
+        return 0;
+    }
+    match last {
+        Some(l) if l < n => {
+            let i = rng.below(n as u32 - 1) as usize;
+            if i >= l { i + 1 } else { i }
+        }
+        _ => rng.below(n as u32) as usize,
+    }
+}
+
+/// Uniform random value in `[-amount, amount]`.
+pub fn jitter(rng: &mut Rng, amount: f32) -> f32 {
+    if amount <= 0.0 {
+        return 0.0;
+    }
+    let u = rng.below(10_001) as f32 / 10_000.0;
+    (u * 2.0 - 1.0) * amount
+}
+
+/// Linear gain for a world sound `dist` pixels from the listener (1 at 0, 0 at `max`).
+/// Matches Godot's `AudioStreamPlayer2D` attenuation curve with exponent 1.
+pub fn distance_gain(dist: f32, max: f32) -> f32 {
+    if !max.is_finite() {
+        return 1.0;
+    }
+    if max <= 0.0 {
+        return 0.0;
+    }
+    (1.0 - dist / max).clamp(0.0, 1.0)
+}
+
+/// What to do with a request to play an event.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayDecision {
+    Play,
+    /// Play, but stop the oldest voice of this event first (polyphony limit).
+    StealOldest,
+    /// Dropped (cooldown).
+    Skip,
+}
+
+/// Cooldown + polyphony bookkeeping, and the last variation per event (no immediate repeats).
+#[derive(Debug, Clone, Default)]
+pub struct VoiceLimiter {
+    last_start: HashMap<String, f64>,
+    last_variation: HashMap<String, usize>,
+}
+
+impl VoiceLimiter {
+    /// Decides whether `event` may start at `now` with `active` voices already playing.
+    pub fn decide(&mut self, event: &str, mix: &EventMix, now: f64, active: usize) -> PlayDecision {
+        if let Some(t) = self.last_start.get(event)
+            && now - t < mix.cooldown
+        {
+            return PlayDecision::Skip;
+        }
+        self.last_start.insert(event.to_owned(), now);
+        if active >= mix.max_voices.max(1) {
+            PlayDecision::StealOldest
+        } else {
+            PlayDecision::Play
+        }
+    }
+
+    /// Picks the variation for `event` and remembers it.
+    pub fn variation(&mut self, rng: &mut Rng, event: &str, n: usize) -> usize {
+        let i = pick_variation(rng, n, self.last_variation.get(event).copied());
+        self.last_variation.insert(event.to_owned(), i);
+        i
+    }
+}
+
+/// Music tracks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Track {
+    Title,
+    Explore,
+    Combat,
+}
+
+impl Track {
+    pub const fn manifest_name(self) -> &'static str {
+        match self {
+            Track::Title => "title_menu",
+            Track::Explore => "exploration_ruins",
+            Track::Combat => "combat_boss",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct ManifestTrack {
+    name: String,
+    path: String,
+    #[serde(default)]
+    suggested_loop_end_s: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct MusicManifest {
+    tracks: Vec<ManifestTrack>,
+}
+
+/// A music track's file and loop end (seconds; `None` = loop the whole file).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TrackInfo {
+    pub path: String,
+    pub loop_end: Option<f64>,
+}
+
+pub fn parse_music_manifest(json: &str) -> Result<HashMap<String, TrackInfo>, serde_json::Error> {
+    let m: MusicManifest = serde_json::from_str(json)?;
+    Ok(m.tracks
+        .into_iter()
+        .map(|t| {
+            (
+                t.name,
+                TrackInfo {
+                    path: t.path,
+                    loop_end: t.suggested_loop_end_s,
+                },
+            )
+        })
+        .collect())
+}
+
+/// Chooses exploration vs combat music with hysteresis so it doesn't flap.
+#[derive(Debug, Clone)]
+pub struct MusicDirector {
+    pub current: Track,
+    threat_t: f32,
+    calm_t: f32,
+}
+
+impl Default for MusicDirector {
+    fn default() -> Self {
+        Self {
+            current: Track::Explore,
+            threat_t: 0.0,
+            calm_t: 0.0,
+        }
+    }
+}
+
+impl MusicDirector {
+    /// Advances by `dt` with the current threat flag; returns the new track when it changes.
+    pub fn update(
+        &mut self,
+        dt: f32,
+        threat: bool,
+        enter_delay: f32,
+        exit_delay: f32,
+    ) -> Option<Track> {
+        if threat {
+            self.threat_t += dt;
+            self.calm_t = 0.0;
+        } else {
+            self.calm_t += dt;
+            self.threat_t = 0.0;
+        }
+        let next = match self.current {
+            Track::Combat if self.calm_t >= exit_delay => Track::Explore,
+            Track::Explore | Track::Title if self.threat_t >= enter_delay => Track::Combat,
+            t => t,
+        };
+        (next != self.current).then(|| {
+            self.current = next;
+            next
+        })
+    }
+}
+
+/// Fires once per footfall of a looping run cycle, in sync with the displayed animation:
+/// the run row has `frames` frames at `fps`, and a foot lands on each frame in `step_frames`.
+#[derive(Debug, Clone, Default)]
+pub struct StepTracker {
+    running_t: Option<f32>,
+}
+
+impl StepTracker {
+    pub fn update(
+        &mut self,
+        running: bool,
+        dt: f32,
+        fps: f32,
+        frames: u32,
+        step_frames: &[u32],
+    ) -> bool {
+        if !running || fps <= 0.0 || frames == 0 {
+            self.running_t = None;
+            return false;
+        }
+        let Some(t) = self.running_t else {
+            // Entering the run cycle: frame 0 shows now (the animation restarts on change).
+            self.running_t = Some(0.0);
+            return step_frames.contains(&0);
+        };
+        let nt = t + dt;
+        self.running_t = Some(nt);
+        let before = (t * fps).floor() as u64;
+        let after = (nt * fps).floor() as u64;
+        (before + 1..=after).any(|f| step_frames.contains(&((f % u64::from(frames)) as u32)))
+    }
+}
+
+/// Per-bus linear volumes, persisted under the `audio` key of `user://settings.json`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VolumeSettings {
+    pub master: f32,
+    pub music: f32,
+    pub sfx: f32,
+    pub ui: f32,
+    pub ambience: f32,
+}
+
+impl Default for VolumeSettings {
+    fn default() -> Self {
+        Self {
+            master: 0.9,
+            music: 0.7,
+            sfx: 0.9,
+            ui: 0.8,
+            ambience: 0.7,
+        }
+    }
+}
+
+impl VolumeSettings {
+    pub fn get(&self, bus: Bus) -> f32 {
+        match bus {
+            Bus::Master => self.master,
+            Bus::Music => self.music,
+            Bus::Sfx => self.sfx,
+            Bus::Ui => self.ui,
+            Bus::Ambience => self.ambience,
+        }
+    }
+
+    pub fn set(&mut self, bus: Bus, v: f32) {
+        let v = if v.is_finite() {
+            v.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        match bus {
+            Bus::Master => self.master = v,
+            Bus::Music => self.music = v,
+            Bus::Sfx => self.sfx = v,
+            Bus::Ui => self.ui = v,
+            Bus::Ambience => self.ambience = v,
+        }
+    }
+
+    /// Reads the `audio` section of a settings file; anything missing/invalid → defaults.
+    pub fn from_settings_json(src: &str) -> Self {
+        serde_json::from_str::<serde_json::Value>(src)
+            .ok()
+            .and_then(|v| v.get("audio").cloned())
+            .and_then(|a| serde_json::from_value::<VolumeSettings>(a).ok())
+            .map(|mut s| {
+                for bus in Bus::ALL {
+                    s.set(bus, s.get(bus));
+                }
+                s
+            })
+            .unwrap_or_default()
+    }
+
+    /// Writes the `audio` section into an existing settings file, keeping its other keys.
+    pub fn merge_into_settings_json(&self, existing: &str) -> String {
+        let mut root = serde_json::from_str::<serde_json::Value>(existing)
+            .ok()
+            .filter(serde_json::Value::is_object)
+            .unwrap_or_else(|| serde_json::json!({}));
+        if let (Some(obj), Ok(v)) = (root.as_object_mut(), serde_json::to_value(self)) {
+            obj.insert("audio".to_owned(), v);
+        }
+        serde_json::to_string_pretty(&root).unwrap_or_default()
+    }
+}
+
+/// Linear gain → decibels (silence clamps to -80 dB).
+pub fn linear_to_db(v: f32) -> f32 {
+    if v <= 0.0001 { -80.0 } else { 20.0 * v.log10() }
+}
+
+/// Linear gain for a crossfade at progress `t` in `0..=1` (equal-power).
+pub fn crossfade_gains(t: f32) -> (f32, f32) {
+    let t = t.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2;
+    (t.cos(), t.sin())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MANIFEST: &str = r#"{ "sounds": [
+        { "path": "res://a/slash_02.wav", "category": "player", "event": "player_attack_swing" },
+        { "path": "res://a/slash_01.wav", "category": "player", "event": "player_attack_swing" },
+        { "path": "res://a/slide.wav", "category": "player", "event": "player_wall_slide", "loop": true },
+        { "path": "res://a/new.wav", "category": "ui", "event": "something_new" }
+    ] }"#;
+
+    #[test]
+    fn manifest_groups_variations_by_event() {
+        let bank = AudioBank::from_manifest(MANIFEST).unwrap();
+        let swing = bank.get(ev::SWING).unwrap();
+        assert_eq!(
+            swing.paths,
+            vec!["res://a/slash_01.wav", "res://a/slash_02.wav"]
+        );
+        assert_eq!(swing.mix.bus, Bus::Sfx);
+        assert!(bank.get(ev::WALL_SLIDE).unwrap().looping);
+        assert_eq!(bank.get("something_new").unwrap().mix.bus, Bus::Ui);
+    }
+
+    #[test]
+    fn real_manifest_has_every_hooked_event() {
+        let src = include_str!("../../../../godot/assets/audio/sfx/manifest.json");
+        let bank = AudioBank::from_manifest(src).unwrap();
+        for e in [
+            ev::SWING,
+            ev::HIT,
+            ev::CLANK,
+            ev::POGO,
+            ev::JUMP,
+            ev::LAND,
+            ev::DASH,
+            ev::FOOTSTEP,
+            ev::HURT,
+            ev::DIED,
+            ev::HEAL,
+            ev::LOW_HEALTH,
+            ev::WALL_SLIDE,
+            ev::ENEMY_HURT,
+            ev::ENEMY_DIED,
+            ev::ENEMY_IDLE,
+            ev::ENEMY_SPAWNED,
+            ev::ENEMY_ATTACK,
+            ev::ITEM,
+            ev::RARE_ITEM,
+            ev::LEVEL_UP,
+            ev::UI_MOVE,
+            ev::UI_CONFIRM,
+            ev::UI_CANCEL,
+            ev::JOINED,
+            ev::LEFT,
+            ev::AMBIENCE_CAVE,
+        ] {
+            assert!(bank.get(e).is_some(), "manifest lacks event {e}");
+        }
+        assert_eq!(bank.get(ev::SWING).unwrap().paths.len(), 3);
+        assert!(bank.get(ev::AMBIENCE_CAVE).unwrap().looping);
+        assert_eq!(bank.get(ev::AMBIENCE_CAVE).unwrap().mix.bus, Bus::Ambience);
+        let music = include_str!("../../../../godot/assets/audio/music/manifest.json");
+        let tracks = parse_music_manifest(music).unwrap();
+        for t in [Track::Title, Track::Explore, Track::Combat] {
+            assert!(tracks.contains_key(t.manifest_name()), "{t:?}");
+        }
+        assert_eq!(tracks["exploration_ruins"].loop_end, Some(72.0));
+        assert_eq!(tracks["title_menu"].loop_end, None);
+    }
+
+    #[test]
+    fn variations_never_repeat_back_to_back() {
+        let mut rng = Rng::new(7);
+        let mut lim = VoiceLimiter::default();
+        let mut prev = None;
+        let mut seen = [0; 3];
+        for _ in 0..300 {
+            let i = lim.variation(&mut rng, "e", 3);
+            assert!(i < 3);
+            assert_ne!(Some(i), prev);
+            seen[i] += 1;
+            prev = Some(i);
+        }
+        assert!(seen.iter().all(|&n| n > 50), "roughly uniform: {seen:?}");
+        assert_eq!(pick_variation(&mut rng, 1, Some(0)), 0);
+        assert_eq!(pick_variation(&mut rng, 0, None), 0);
+    }
+
+    #[test]
+    fn cooldown_and_polyphony() {
+        let mix = EventMix::sfx(0.0, 2, 0.05);
+        let mut lim = VoiceLimiter::default();
+        assert_eq!(lim.decide("hit", &mix, 1.0, 0), PlayDecision::Play);
+        assert_eq!(lim.decide("hit", &mix, 1.01, 1), PlayDecision::Skip);
+        assert_eq!(lim.decide("hit", &mix, 1.06, 1), PlayDecision::Play);
+        assert_eq!(lim.decide("hit", &mix, 1.2, 2), PlayDecision::StealOldest);
+        // Events are independent.
+        assert_eq!(lim.decide("other", &mix, 1.2, 0), PlayDecision::Play);
+    }
+
+    #[test]
+    fn jitter_stays_in_range() {
+        let mut rng = Rng::new(3);
+        for _ in 0..1000 {
+            let j = jitter(&mut rng, 0.1);
+            assert!((-0.1..=0.1).contains(&j));
+        }
+        assert_eq!(jitter(&mut rng, 0.0), 0.0);
+    }
+
+    #[test]
+    fn distance_attenuation() {
+        assert_eq!(distance_gain(0.0, 400.0), 1.0);
+        assert!((distance_gain(200.0, 400.0) - 0.5).abs() < 1e-6);
+        assert_eq!(distance_gain(500.0, 400.0), 0.0);
+        assert_eq!(distance_gain(1e6, f32::INFINITY), 1.0);
+    }
+
+    #[test]
+    fn music_has_hysteresis() {
+        let mut m = MusicDirector::default();
+        assert_eq!(m.update(0.1, true, 0.4, 5.0), None);
+        assert_eq!(m.update(0.1, false, 0.4, 5.0), None, "threat must persist");
+        for _ in 0..3 {
+            assert_eq!(m.update(0.1, true, 0.4, 5.0), None);
+        }
+        assert_eq!(m.update(0.1, true, 0.4, 5.0), Some(Track::Combat));
+        // Brief calm doesn't drop out of combat.
+        for _ in 0..40 {
+            assert_eq!(m.update(0.1, false, 0.4, 5.0), None);
+        }
+        m.update(0.1, true, 0.4, 5.0);
+        let mut changed = None;
+        for _ in 0..60 {
+            changed = changed.or(m.update(0.1, false, 0.4, 5.0));
+        }
+        assert_eq!(changed, Some(Track::Explore));
+    }
+
+    #[test]
+    fn footsteps_follow_run_cycle() {
+        // 6 frames at 12 fps, feet down on frames 0 and 3 → a step every 0.25 s.
+        let mut s = StepTracker::default();
+        let dt = 1.0 / 60.0;
+        let mut steps = 0;
+        assert!(
+            s.update(true, dt, 12.0, 6, &[0, 3]),
+            "first contact on entering the run"
+        );
+        for _ in 0..59 {
+            steps += i32::from(s.update(true, dt, 12.0, 6, &[0, 3]));
+        }
+        assert_eq!(steps, 3, "1 s of running = 4 steps including the first");
+        assert!(!s.update(false, dt, 12.0, 6, &[0, 3]));
+        assert!(
+            s.update(true, dt, 12.0, 6, &[0, 3]),
+            "restarts on re-entering"
+        );
+    }
+
+    #[test]
+    fn volume_settings_persist_and_keep_other_keys() {
+        let mut v = VolumeSettings::default();
+        v.set(Bus::Music, 0.25);
+        v.set(Bus::Sfx, 7.0);
+        assert_eq!(v.sfx, 1.0);
+        let json = v.merge_into_settings_json(r#"{ "graphics": { "vsync": true } }"#);
+        assert!(json.contains("vsync"));
+        assert_eq!(VolumeSettings::from_settings_json(&json), v);
+        assert_eq!(
+            VolumeSettings::from_settings_json("garbage"),
+            VolumeSettings::default()
+        );
+        assert_eq!(
+            VolumeSettings::from_settings_json(r#"{"audio":{"music":0.5}}"#).music,
+            0.5
+        );
+    }
+
+    #[test]
+    fn db_and_crossfade_math() {
+        assert_eq!(linear_to_db(1.0), 0.0);
+        assert_eq!(linear_to_db(0.0), -80.0);
+        assert!((linear_to_db(0.5) + 6.02).abs() < 0.01);
+        let (a, b) = crossfade_gains(0.5);
+        assert!((a * a + b * b - 1.0).abs() < 1e-5, "equal power");
+        assert_eq!(crossfade_gains(0.0), (1.0, 0.0));
+    }
+}

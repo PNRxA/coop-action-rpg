@@ -124,6 +124,8 @@ struct Prop {
 
 pub struct ZoneProps {
     props: Vec<Prop>,
+    /// Lever chars pulled by someone else (shared state); their gates open next tick.
+    pending_pulls: Vec<char>,
 }
 
 fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
@@ -175,7 +177,38 @@ impl ZoneProps {
                 Self::show_done(p);
             }
         }
-        Self { props }
+        Self {
+            props,
+            pending_pulls: Vec::new(),
+        }
+    }
+
+    /// Applies shared state from another player (`GameEvent::PropChanged`): a lever pulled or a
+    /// gate opened in this zone. Returns true if it changed anything. Chests are never shared.
+    pub fn set_shared(&mut self, id: &str, used: &mut HashSet<String>) -> bool {
+        for p in &mut self.props {
+            if p.id != id || p.done {
+                continue;
+            }
+            match &p.kind {
+                Kind::Lever { ch } => {
+                    p.done = true;
+                    used.insert(p.id.clone());
+                    self.pending_pulls.push(*ch);
+                    if let Some(s) = &mut p.sprite {
+                        s.play("pull");
+                    }
+                    return true;
+                }
+                Kind::Gate { .. } => {
+                    // The gate loop in `tick` animates it open (and reports `GateOpened`).
+                    p.done = true;
+                    return true;
+                }
+                _ => return false,
+            }
+        }
+        false
     }
 
     fn make(o: &ZoneObject, parent: &mut Gd<Node2D>, used: &HashSet<String>) -> Option<Prop> {
@@ -303,6 +336,14 @@ impl ZoneProps {
         }
     }
 
+    /// Ids of every lever in the zone.
+    pub fn lever_ids(&self) -> impl Iterator<Item = &str> {
+        self.props
+            .iter()
+            .filter(|p| matches!(p.kind, Kind::Lever { .. }))
+            .map(|p| p.id.as_str())
+    }
+
     /// Feet position of every chest (id, pos, opened).
     pub fn chests(&self) -> impl Iterator<Item = (&str, V2, bool)> {
         self.props
@@ -335,7 +376,7 @@ impl ZoneProps {
             (pos.x - feet.x).abs() <= REACH && feet.y > pos.y - h && feet.y < pos.y + 8.0
         };
         let mut prompt: Option<&'static str> = None;
-        let mut pulled: Vec<char> = Vec::new();
+        let mut pulled: Vec<char> = std::mem::take(&mut self.pending_pulls);
         let alive = ctx.player_alive;
 
         for p in &mut self.props {

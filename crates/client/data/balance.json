@@ -2,6 +2,7 @@
   "_doc": "Economy + progression tunables (compiled into the client; see logic/balance.rs). The balance simulation test (logic/balance_sim.rs) asserts the curves stay sane - run `cargo test -p coop-client balance` after editing.",
   "xp_curve": { "base": 30, "linear": 0, "quad": 12 },
   "kill_xp_per_zone_level_pct": 25,
+  "elite_xp_pct": 250,
   "zone_levels": {
     "hub": 1,
     "mossgate_walk": 3,

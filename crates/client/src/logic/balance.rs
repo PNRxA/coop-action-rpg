@@ -123,6 +123,8 @@ pub struct SimCfg {
 pub struct Balance {
     pub xp_curve: XpCurve,
     pub kill_xp_per_zone_level_pct: u32,
+    /// XP multiplier (percent) for elite enemies.
+    pub elite_xp_pct: u32,
     pub zone_levels: BTreeMap<String, u16>,
     pub prices: Prices,
     pub shop: ShopCfg,
@@ -183,6 +185,16 @@ impl Balance {
     pub fn kill_xp(&self, base: u32, zone_level: u16) -> u32 {
         let l = u32::from(zone_level.max(1)) - 1;
         base * (100 + self.kill_xp_per_zone_level_pct * l) / 100
+    }
+
+    /// [`Self::kill_xp`], multiplied for elite enemies.
+    pub fn kill_xp_for(&self, base: u32, zone_level: u16, elite: bool) -> u32 {
+        let xp = self.kill_xp(base, zone_level);
+        if elite {
+            xp * self.elite_xp_pct / 100
+        } else {
+            xp
+        }
     }
 
     /// Worth of one piece of gear (before shop markup / sell share).

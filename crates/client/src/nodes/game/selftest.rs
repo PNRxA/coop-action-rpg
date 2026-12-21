@@ -354,7 +354,7 @@ impl Game {
                         if dead {
                             g.on_player_died(s);
                         }
-                        hit && dead
+                        hit.is_some() && dead
                     })
                     .unwrap_or(false);
                 Self::check(

@@ -4,7 +4,6 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 
-use coop_protocol::{MAX_WORLD_LEN, normalize_world_code};
 use serde::{Deserialize, Serialize};
 
 use super::zone::ZoneDef;
@@ -198,35 +197,13 @@ pub fn map_rect(z: &ZoneDef) -> MapRect {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Relay worlds
+// Zones on the wire
 // ---------------------------------------------------------------------------------------------
 
-/// Separator between the world code and the zone id in relay world keys. The server normalises
-/// world codes to `[a-z0-9_-]`, so `/` can't be used; `__` survives normalisation.
-pub const ZONE_SEP: &str = "__";
-/// Pseudo-zone used for the party presence channel (who is in which zone).
-pub const PARTY_ZONE: &str = "party";
-
-/// Relay world key for `zone` in the world `code`: `<code>__<zone>`, truncated on the code side
-/// so it fits the server's world-code length limit.
-pub fn relay_world(code: &str, zone: &str) -> String {
-    let code = normalize_world_code(code);
-    let room = MAX_WORLD_LEN.saturating_sub(zone.len() + ZONE_SEP.len());
-    let code: String = code.chars().take(room.max(1)).collect();
-    normalize_world_code(&format!("{code}{ZONE_SEP}{zone}"))
-}
-
-/// Party presence messages ride on the existing `GameEvent::Chat` inside the party relay world.
-/// The control-char prefix keeps them distinguishable from anything a person could type.
-const PRESENCE_PREFIX: &str = "\u{1}zone:";
-
-pub fn presence_text(zone: &str) -> String {
-    format!("{PRESENCE_PREFIX}{zone}")
-}
-
-pub fn parse_presence(text: &str) -> Option<&str> {
-    text.strip_prefix(PRESENCE_PREFIX)
-        .filter(|z| !z.is_empty() && z.len() <= 64)
+/// Zone id as the server sees it (protocol v3 `SetZone`): zone ids are already `[a-z0-9_]`, so
+/// this is the identity for valid zones; the round trip is checked in the tests.
+pub fn wire_zone(zone: &str) -> String {
+    coop_protocol::normalize_zone(zone)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -325,24 +302,6 @@ mod tests {
     }
 
     #[test]
-    fn relay_world_keys() {
-        assert_eq!(relay_world("My World!", "hub"), "my-world__hub");
-        assert_eq!(relay_world("", "hub"), "public__hub");
-        let long = relay_world(&"x".repeat(40), "glimmer_hall");
-        assert!(long.len() <= MAX_WORLD_LEN, "{long}");
-        assert!(long.ends_with("__glimmer_hall"));
-        // Normalisation by the server must be a no-op on our keys.
-        assert_eq!(normalize_world_code(&long), long);
-    }
-
-    #[test]
-    fn presence_roundtrip() {
-        assert_eq!(parse_presence(&presence_text("hub")), Some("hub"));
-        assert_eq!(parse_presence("hello"), None);
-        assert_eq!(parse_presence("\u{1}zone:"), None);
-    }
-
-    #[test]
     fn progress_roundtrip_and_entry() {
         let mut p = WorldProgress::default();
         p.discovered.insert("hub".into());
@@ -385,8 +344,12 @@ mod tests {
                 assert_eq!(kind, "shellgrub", "{}: only the crawler is wired up", z.id);
             }
         }
-        // Relay keys stay distinct per zone.
-        let keys: BTreeSet<String> = w.zones.keys().map(|z| relay_world("code", z)).collect();
+        // Zone ids survive the server's normalisation unchanged (and stay distinct).
+        let keys: BTreeSet<String> = w.zones.keys().map(|z| wire_zone(z)).collect();
         assert_eq!(keys.len(), w.zones.len());
+        for z in w.zones.keys() {
+            assert_eq!(&wire_zone(z), z);
+            assert!(z.len() <= coop_protocol::MAX_ZONE_LEN);
+        }
     }
 }

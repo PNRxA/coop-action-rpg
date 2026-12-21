@@ -153,12 +153,19 @@ fall back to the table above. Names must match the table.
   3×3 minimal set): solid ground, one-way platform (top 4 px collide), background wall, decoration.
 - One or two parallax background layers per biome at 640×360 (or wider, tileable horizontally).
 
-## VFX (suggested)
+## VFX
 
-- `vfx/slash_side.png`, `slash_up.png`, `slash_down.png`: 4-frame arcs (~48×32 / 32×48), white,
-  tinted in-game.
-- `vfx/hit_spark.png` (3–4 frames, 16×16), `vfx/dust_jump.png`, `vfx/dust_land.png`,
-  `vfx/dash_trail.png`, `vfx/loot_glow.png` (per-rarity tint), `vfx/level_up.png`.
+`vfx/vfx.json` maps an effect name to its sheet (`<name>.png` unless `path` is given): `cell`
+size, `anchor` (pivot in a cell; default centre), `frames`, `fps`, `loop`, optional named `rows`,
+and for glyph sheets `glyphs` + `advance` (parsed by `crates/client/src/logic/vfx.rs`; a bad entry
+is skipped with a warning). Combat uses: `slash_arc` (rows `side`/`up`/`down`, anchored at the
+chest, mirrored for left), `hit_spark`, `land_dust` (land + jump), `dash_puff`, `death_poof`,
+`heal_aura` (revive/respawn/tonic), `level_up`, `damage_digits` (rows `damage`/`crit`/
+`player_hurt`). Any missing sheet falls back to a generated placeholder (polygons /
+`CPUParticles2D`). Sheets are white/neutral and tinted in-game where needed.
+
+Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
+material per object with children inheriting it) and `low_health_vignette.gdshader`.
 
 ## UI (suggested)
 
@@ -178,16 +185,21 @@ when present (missing ones fall back to flat colours):
 - Later: HP/XP bar textures (currently flat `HpBar`/`XpBar`/`CdBar` theme styles).
 - Rarity colours: common light grey, uncommon green, rare blue, epic purple.
 
-## Audio (suggested)
+## Audio
 
-Formats: SFX `.wav` (16-bit, 44.1 kHz, mono) or `.ogg`; music `.ogg` loops with clean loop points.
+Generated audio lives in `audio/sfx/` (52 files) and `audio/music/` (3 loops), each with a
+`manifest.json` (`tools/audiogen/`). The `Audio` autoload reads the SFX manifest at startup and
+groups files by their `event` name, so variants (`_01/_02/_03`) are picked at random (never the
+same twice in a row). Per-event volume, jitter, polyphony, cooldown and audible distance live in
+`event_mix` (`crates/client/src/logic/audio.rs`); new events get category defaults. Music loop
+ends come from the manifest's `suggested_loop_end_s` (the director crossfades back to the start
+before the fade-out). Import settings that matter, committed in the `.import` files: music and
+`cave_ambience_loop.ogg` have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
+(forward). Buses: `godot/default_bus_layout.tres` (Master, Music, SFX, UI, Ambience).
 
-SFX list (`audio/sfx/`): `jump`, `land`, `dash`, `wall_slide_loop`, `slash_swing_1..3`
-(variations), `slash_hit_flesh`, `slash_hit_solid`, `pogo_bounce`, `player_hurt`, `player_death`,
-`respawn`, `enemy_hurt`, `enemy_death`, `loot_drop_common`, `loot_drop_rare`, `pickup`,
-`level_up`, `equip`, `ui_move`, `ui_confirm`, `ui_back`, `player_join`, `player_leave`.
-
-Music (`audio/music/`): `title`, `explore_1`, `combat_1` (loops, 1–3 min).
+Headless runs use Godot's dummy driver: the director then routes and counts every playback
+request (logged as `[audio] ... played: event=count`) and decodes every stream once at startup,
+but starts no playback (a stream still playing when the engine quits is reported as a leak).
 
 ## Licensing
 

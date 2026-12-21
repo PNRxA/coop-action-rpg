@@ -3,7 +3,7 @@
 //! loot context. The screens themselves are in `game/station.rs`.
 //!
 //! Audio/feedback: every economy action calls [`ui_event`] with a stable name (`shop_buy`,
-//! `forge_upgrade`, `milestone`...). It only logs today; wire sounds there.
+//! `forge_upgrade`, `milestone`...), which plays the matching audio event.
 
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -26,9 +26,23 @@ use crate::nodes::theme;
 /// Single hook for economy feedback (sounds, particles...). Names are stable: `shop_buy`,
 /// `shop_sell`, `shop_buyback`, `shop_unlock`, `forge_craft`, `forge_upgrade`, `forge_reroll`,
 /// `forge_salvage`, `stash_deposit`, `stash_withdraw`, `bounty_accept`, `bounty_complete`,
-/// `milestone`, `title_set`, `station_open`, `station_close`, `ui_error`.
+/// `milestone`, `title_set`, `station_open`, `station_close`, `ui_error`, `ui_move`. Mapped to
+/// the audio director's named events here.
 pub(crate) fn ui_event(name: &'static str) {
-    godot_print!("[ui_event] {name}");
+    use crate::logic::audio::ev;
+    let sound = match name {
+        "shop_buy" | "shop_sell" | "shop_buyback" | "stash_deposit" | "stash_withdraw" => ev::COIN,
+        "shop_unlock" | "title_set" => ev::EQUIP,
+        "forge_craft" | "forge_salvage" | "forge_upgrade" => ev::ITEM,
+        "forge_reroll" | "milestone" => ev::RARE_ITEM,
+        "bounty_complete" => ev::LEVEL_UP,
+        "station_open" => ev::INVENTORY_OPEN,
+        "station_close" => ev::INVENTORY_CLOSE,
+        "ui_error" | "bounty_abandon" => ev::UI_CANCEL,
+        "ui_move" => ev::UI_MOVE,
+        _ => ev::UI_CONFIRM,
+    };
+    crate::nodes::audio::play(sound);
 }
 
 /// Economy state that lives on `Game` (outside a session).
@@ -178,8 +192,8 @@ impl Game {
     }
 
     /// Kill XP scaled by the zone's level (`balance.json` `zone_levels`).
-    pub(super) fn scaled_kill_xp(&self, s: &Session, xp: u32) -> u32 {
-        balance().kill_xp(xp, balance().zone_level(&s.zone.zone_id))
+    pub(super) fn scaled_kill_xp(&self, s: &Session, xp: u32, elite: bool) -> u32 {
+        balance().kill_xp_for(xp, balance().zone_level(&s.zone.zone_id), elite)
     }
 
     /// Enemy kind id (`enemies.json` key) of the enemy closest to `pos` (the one that just died).
@@ -197,8 +211,9 @@ impl Game {
     }
 
     /// Loot context of a kill at `pos` in the current zone.
-    pub(super) fn kill_ctx(s: &Session, pos: V2) -> KillCtx<'static> {
+    pub(super) fn kill_ctx<'a>(s: &Session, pos: V2) -> KillCtx<'a> {
         KillCtx {
+            elite: false,
             kind: Self::kind_near(s, pos),
             biome: Some(s.zone.zone().biome.id()),
             zone_level: balance().zone_level(&s.zone.zone_id),

@@ -21,7 +21,21 @@ pub fn button(text: &str) -> Gd<Button> {
     let mut b = Button::new_alloc();
     b.set_text(text);
     b.add_theme_font_size_override("font_size", FONT);
+    add_sounds(&b);
     b
+}
+
+/// UI sounds for a button: confirm on press, a tick when hovered/focused.
+pub fn add_sounds(b: &Gd<Button>) {
+    b.signals()
+        .pressed()
+        .connect(|| super::audio::play(crate::logic::audio::ev::UI_CONFIRM));
+    b.signals()
+        .mouse_entered()
+        .connect(|| super::audio::play(crate::logic::audio::ev::UI_MOVE));
+    b.signals()
+        .focus_entered()
+        .connect(|| super::audio::play(crate::logic::audio::ev::UI_MOVE));
 }
 
 pub fn line_edit(text: &str, placeholder: &str) -> Gd<LineEdit> {

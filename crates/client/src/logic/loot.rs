@@ -145,6 +145,8 @@ pub struct KillCtx<'a> {
     pub biome: Option<&'a str>,
     /// Zone level (`balance::zone_level`); also raises the loot level.
     pub zone_level: u16,
+    /// Elite enemy: loot two levels higher, better rarity odds, materials roll twice.
+    pub elite: bool,
 }
 
 fn roll_table(rng: &mut Rng, t: &super::balance::DropTable, out: &mut Vec<Drop>) {
@@ -182,10 +184,21 @@ pub fn roll_kill_in(
     ctx: &KillCtx,
 ) -> Vec<Drop> {
     let b = super::balance::balance();
-    let level = enemy_level.max(ctx.zone_level);
+    let level = enemy_level.max(ctx.zone_level) + if ctx.elite { 2 } else { 0 };
     let mut out = roll_kill_common(rng, level, player_level);
-    if let Some(t) = ctx.kind.and_then(|k| b.loot.kinds.get(k)) {
-        roll_table(rng, t, &mut out);
+    if ctx.elite {
+        out.push(Drop::Item(roll_equipment(
+            rng,
+            level,
+            Rarity::Uncommon,
+            200,
+        )));
+    }
+    let tables = if ctx.elite { 2 } else { 1 };
+    for _ in 0..tables {
+        if let Some(t) = ctx.kind.and_then(|k| b.loot.kinds.get(k)) {
+            roll_table(rng, t, &mut out);
+        }
     }
     if let Some(t) = ctx.biome.and_then(|k| b.loot.biomes.get(k)) {
         roll_table(rng, t, &mut out);
@@ -273,6 +286,7 @@ mod tests {
                 kind: Some(kind),
                 biome: Some(biome),
                 zone_level: zl,
+                elite: false,
             };
             (0..4_000)
                 .flat_map(|_| roll_kill_in(&mut rng, 1, 1, &ctx))
@@ -290,6 +304,17 @@ mod tests {
             zone_level: 20,
             ..Default::default()
         };
+        let elite = KillCtx {
+            kind: Some("shellgrub"),
+            elite: true,
+            ..Default::default()
+        };
+        assert!(
+            roll_kill_in(&mut Rng::new(4), 1, 1, &elite)
+                .iter()
+                .any(|d| matches!(d, Drop::Item(it) if it.rarity >= Rarity::Uncommon)),
+            "elites always drop uncommon+ gear"
+        );
         let max_ilvl = (0..500)
             .flat_map(|_| roll_kill_in(&mut rng, 1, 1, &ctx))
             .filter_map(|d| match d {

@@ -71,6 +71,7 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
             kind: Some(kind),
             biome: Some(farm.biome),
             zone_level: farm.level,
+            elite: false,
         };
         for d in roll_kill_in(rng, enemy_level, level, &ctx) {
             total += u64::from(match d {

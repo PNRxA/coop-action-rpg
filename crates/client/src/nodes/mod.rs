@@ -2,7 +2,11 @@
 //! Game rules live in [`crate::logic`].
 
 pub mod appearance_rig;
+pub mod audio;
+pub mod camera;
+pub mod combat_hud;
 pub mod enemy;
+pub mod fx;
 pub mod game;
 pub mod hud;
 pub mod loot_visuals;

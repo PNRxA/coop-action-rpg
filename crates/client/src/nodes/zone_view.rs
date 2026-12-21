@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use godot::classes::tile_set::{CellNeighbor, TerrainMode};
 use godot::classes::{
-    Camera2D, FileAccess, Node, Node2D, Sprite2D, TileMapLayer, TileSet, TileSetAtlasSource,
+    FileAccess, Node2D, Sprite2D, TileMapLayer, TileSet, TileSetAtlasSource,
     canvas_item::TextureRepeat,
 };
 use godot::prelude::*;
@@ -265,34 +265,4 @@ impl Backdrop {
             s.set_region_rect(Rect2::new(Vector2::new(off, 0.0), self.size));
         }
     }
-}
-
-/// The local player's camera (a child of the avatar).
-pub fn find_camera(node: &Gd<Node>) -> Option<Gd<Camera2D>> {
-    node.get_children()
-        .iter_shared()
-        .find_map(|c| c.try_cast::<Camera2D>().ok())
-}
-
-/// Per-zone camera limits (smoothing/shake belong to the camera owner). Zones smaller than the
-/// view are centred (the drawn rock margin fills the rest).
-pub fn set_camera_limits(cam: &mut Gd<Camera2D>, w: f32, h: f32) {
-    use godot::builtin::Side;
-    let (vw, vh) = (640.0, 360.0);
-    let (l, r) = if w < vw {
-        let l = ((w - vw) / 2.0).floor();
-        (l, l + vw)
-    } else {
-        (0.0, w)
-    };
-    let (t, b) = if h < vh {
-        let t = ((h - vh) / 2.0).floor();
-        (t, t + vh)
-    } else {
-        (0.0, h)
-    };
-    cam.set_limit(Side::LEFT, l as i32);
-    cam.set_limit(Side::TOP, t as i32);
-    cam.set_limit(Side::RIGHT, r as i32);
-    cam.set_limit(Side::BOTTOM, b as i32);
 }

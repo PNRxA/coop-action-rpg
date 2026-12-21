@@ -66,7 +66,8 @@ through it). The validator fails if no floor is found.
 | `L` | lever (Up or a slash pulls it; opens gates bound to its char) | `lever` |
 | `o` / `x` | breakable pot / crate (slash it) | `pot` / `crate` |
 | `^` | floor spikes (damage + knockback) | `spikes` / `spikes down` (ceiling) |
-| `$` | merchant NPC (Up = talk; shop hook) | `merchant` |
+| `$` | merchant NPC (Up = talk; opens the shop) | `merchant` |
+| `&` / `%` / `!` | forge / stash chest / bounty board (Up = open the station screen) | `forge` / `stash` / `board` |
 | — | moving platform: travels `dx`,`dy` tiles and back | `platform <dx> <dy> [speed px/s]` |
 | — | signpost with text (`\n` = new line) | `sign <text>` |
 | `"` `,` `v` `l` `m` `*` `r` `k` | decorations: grass, rocks, vine, lantern, mushrooms, crystal, roots, skull | `deco <name>` |
@@ -109,21 +110,29 @@ jump (wall slide only), so climbs use one-way platforms and ledges.
 
 ## Co-op
 
-- Each zone is its own relay world `<world code>__<zone id>` (the server strips `/`, so `__` is
-  the separator; long codes are truncated to fit the 32-char limit). Changing zone closes the
-  socket and joins the next relay world (the protocol has no in-place leave/join). The server
-  picks an enemy authority per relay world, so enemies in each zone are simulated by one of the
-  players in it.
-- **Party presence**: each online client also joins `<code>__party` and announces its zone
-  with a `GameEvent::Chat` whose text starts with `\u{1}zone:`; everyone re-announces when
-  someone joins. This feeds the world map (allies per zone) and the shrine's *travel to ally*.
-  A protocol-level replacement would be a reliable `ClientMsg::SetZone(String)` plus the zone
-  in `PlayerInfo`/`Welcome` (server-side world groups), which would also save one connection.
-- **Prop state is local per player** (opened chests, pulled levers, opened gates, broken pots,
-  activated shrines). Ids are stable, so replicating would need: a reliable
-  `PropChanged { id, state }` event relayed in the zone's relay world, the zone's current prop
-  states in `Welcome` (or re-sent by the authority on `PlayerJoined`), and a decision on which
-  props are shared (gates/levers) versus instanced (chests, like loot).
+- **One connection, zones inside the world** (protocol v3). The client joins the world with
+  `Hello` and immediately sends `ClientMsg::SetZone { zone }`; walking through an exit sends
+  another `SetZone` (fade only, no reconnect). The server tracks every member's zone and answers
+  with `ServerMsg::ZoneWelcome { zone, authority, players, entities, props }`. Player/entity
+  snapshots, gameplay events, joins/leaves and appearance changes only reach players in the
+  same zone. Until the `ZoneWelcome` arrives the client drops zone-scoped messages still in
+  flight from the zone it left (entity ids repeat across zones).
+- **Per-zone enemy authority.** The first player to enter a zone simulates its enemies; when
+  they leave the zone (another zone, or the world) the oldest remaining player in it takes over
+  with `AuthorityChanged`, exactly like the world-level migration (their last messages are
+  delivered first, un-acknowledged hits are replayed). A zone nobody is in forgets its enemy
+  snapshot (enemies reset); enemy HP/damage scale with the number of players *in the zone*.
+- **Party roster**: `ServerMsg::Party { members: [{ id, name, zone }] }` goes to the whole world
+  whenever someone joins, leaves or changes zone. It feeds the party panel (members elsewhere
+  are listed with their zone), the world map and the shrine's *travel to ally*. Chat is
+  world-wide.
+- **Shared prop state**: levers and gates (including "zone cleared" gates) are shared per zone:
+  when one opens locally the client sends `GameEvent::PropChanged { id, state: 1 }`; the server
+  relays it in the zone and remembers it for the world's lifetime, and newcomers get the zone's
+  states in their `ZoneWelcome`. Chests (and loot) stay per player; pots/crates, shrines and
+  signs are local.
+- Hazards (spikes) use the same victim-authoritative damage path as enemy hits (defence,
+  `PlayerHurt`, downed/death). A downed player can't use exits or shrines.
 - Moving platforms run on the wall clock, so they line up across clients without traffic.
 
 ## Hooks for other systems

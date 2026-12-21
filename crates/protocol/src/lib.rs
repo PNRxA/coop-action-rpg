@@ -15,12 +15,12 @@ pub use appearance::{Appearance, PartRef, Rgba8, Slot};
 pub use codec::{CodecError, decode, encode};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
-    AnimState, ClientMsg, EntityId, EntityState, GameEvent, PlayerId, PlayerInfo, PlayerState,
-    RejectReason, ServerMsg, Welcome,
+    AnimState, ClientMsg, EntityId, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo,
+    PlayerState, RejectReason, ServerMsg, Welcome, ZoneWelcome,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
-pub const PROTOCOL_VERSION: u16 = 1;
+pub const PROTOCOL_VERSION: u16 = 3;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;
@@ -30,6 +30,20 @@ pub const MAX_NAME_LEN: usize = 24;
 
 /// Maximum length of a world code, in characters.
 pub const MAX_WORLD_LEN: usize = 32;
+
+/// Maximum length of a zone id, in characters.
+pub const MAX_ZONE_LEN: usize = 32;
+
+/// Normalises a zone id like a world code (`[a-z0-9_-]`, truncated), but an empty id stays
+/// empty (the default zone a client is in before its first `SetZone`).
+pub fn normalize_zone(raw: &str) -> String {
+    if raw.trim().is_empty() {
+        return String::new();
+    }
+    let mut z = normalize_world_code(raw);
+    z.truncate(MAX_ZONE_LEN);
+    z
+}
 
 /// World joined when the client leaves the world code empty.
 pub const DEFAULT_WORLD: &str = "public";
@@ -85,6 +99,14 @@ mod tests {
         assert_eq!(normalize_world_code(""), DEFAULT_WORLD);
         assert_eq!(normalize_world_code("!!!"), DEFAULT_WORLD);
         assert_eq!(normalize_world_code(&"a".repeat(100)).len(), MAX_WORLD_LEN);
+    }
+
+    #[test]
+    fn zones_are_normalised() {
+        assert_eq!(normalize_zone(""), "");
+        assert_eq!(normalize_zone("  "), "");
+        assert_eq!(normalize_zone("Glimmer Hall"), "glimmer-hall");
+        assert_eq!(normalize_zone("mossgate_walk"), "mossgate_walk");
     }
 
     #[test]

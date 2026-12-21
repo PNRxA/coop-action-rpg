@@ -1,0 +1,98 @@
+//! `GameCamera`: follows the local player with look-ahead, a vertical dead zone and smoothing,
+//! and shakes with a trauma model ([`crate::logic::feel`]). Each client shakes only its own
+//! camera, so effects never touch other players.
+
+use godot::classes::{Camera2D, ICamera2D};
+use godot::prelude::*;
+
+use super::gv;
+use crate::logic::feel::{CameraFollow, Trauma, clamp_view, zone_view_limits};
+use crate::logic::math::V2;
+use crate::logic::tuning::{CameraTuning, ShakeTuning};
+
+#[derive(GodotClass)]
+#[class(base = Camera2D, init)]
+pub struct GameCamera {
+    base: Base<Camera2D>,
+    follow: Option<CameraFollow>,
+    /// Zone bounds (left, top, right, bottom) the view is kept inside.
+    limits: Option<[f32; 4]>,
+    trauma: Trauma,
+    cam: CameraTuning,
+    shake: ShakeTuning,
+}
+
+#[godot_api]
+impl ICamera2D for GameCamera {
+    fn ready(&mut self) {
+        let mut b = self.base_mut();
+        b.set_position_smoothing_enabled(false);
+        b.set_ignore_rotation(false);
+        b.make_current();
+    }
+}
+
+#[godot_api]
+impl GameCamera {
+    /// Current trauma (0..1), for tests/debug.
+    #[func]
+    pub fn get_trauma(&self) -> f32 {
+        self.trauma.value
+    }
+}
+
+impl GameCamera {
+    pub fn configure(&mut self, cam: CameraTuning, shake: ShakeTuning, limits: V2) {
+        self.cam = cam;
+        self.shake = shake;
+        self.set_zone_limits(limits.x, limits.y);
+    }
+
+    /// Per-zone bounds (zones smaller than the view are centred). The camera clamps its own
+    /// position instead of using `Camera2D` limits, so shake is applied after clamping and
+    /// still reads at the edges of a zone.
+    pub fn set_zone_limits(&mut self, w: f32, h: f32) {
+        self.limits = Some(zone_view_limits(w, h));
+    }
+
+    pub fn add_trauma(&mut self, amount: f32) {
+        self.trauma.add(amount);
+    }
+
+    pub fn snap(&mut self, target: V2) {
+        match &mut self.follow {
+            Some(f) => f.snap(target, &self.cam),
+            None => self.follow = Some(CameraFollow::new(target, &self.cam)),
+        }
+        if let Some(f) = self.follow {
+            let pos = match self.limits {
+                Some(l) => clamp_view(f.pos, l),
+                None => f.pos,
+            };
+            self.base_mut().set_global_position(gv(pos));
+            self.base_mut().reset_smoothing();
+        }
+    }
+
+    /// Advances follow + shake. Returns the camera centre (the audio listener position).
+    pub fn update(&mut self, dt: f32, target: V2, vel: V2, facing: i8, on_floor: bool) -> V2 {
+        let cam = self.cam.clone();
+        let follow = self
+            .follow
+            .get_or_insert_with(|| CameraFollow::new(target, &cam));
+        let pos = follow.update(dt, target, vel, facing, on_floor, &cam);
+        let pos = match self.limits {
+            Some(l) => clamp_view(pos, l),
+            None => pos,
+        };
+        self.trauma.tick(dt, self.shake.decay);
+        let (offset, roll) = self.trauma.offset(&self.shake);
+        let mut b = self.base_mut();
+        b.set_limit_enabled(false);
+        b.set_zoom(Vector2::ONE);
+        b.set_global_position(gv(pos));
+        b.set_offset(Vector2::new(offset.x.round(), offset.y.round()));
+        b.set_rotation(roll);
+        pos
+    }
+}

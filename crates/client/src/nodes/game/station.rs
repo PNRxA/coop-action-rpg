@@ -413,6 +413,9 @@ impl Game {
         if st.sel.is_some() {
             return;
         }
+        if st.focus != f {
+            ui_event("ui_move");
+        }
         st.focus = f;
         let key = match f {
             SFocus::Entry(i) => st.entries.get(i).map(|e| e.key.clone()),

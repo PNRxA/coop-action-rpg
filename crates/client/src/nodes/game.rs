@@ -3,6 +3,11 @@
 //!
 //! The play loop is deliberately single-threaded: network events are drained from a channel at
 //! the start of each tick, so no Godot object is touched off the main thread.
+//!
+//! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
+
+mod combat;
+mod settings;
 
 mod characters;
 mod econ;
@@ -30,16 +35,17 @@ use super::enemy::EnemyNode;
 use super::player::PlayerAvatar;
 use super::remote_player::RemotePlayer;
 use super::{now_secs, ui};
+use crate::logic::audio::{Track, ev};
 use crate::logic::character::Character;
-use crate::logic::enemy_ai::HitResult;
 use crate::logic::items::{Item, equip_slot_name};
 use crate::logic::level::Level;
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
-use crate::logic::movement::{AttackDir, MoveInput};
+use crate::logic::movement::MoveInput;
 use crate::logic::options::LaunchOptions;
 use crate::logic::paperdoll::{DYES, SKIN_TONES};
 use crate::net::{NetClient, NetEvent};
+use crate::nodes::audio;
 
 const STATE_RATE: f32 = 1.0 / 20.0;
 const ENTITY_RATE: f32 = 1.0 / 15.0;
@@ -65,6 +71,7 @@ struct Session {
     log_timer: f32,
     time: f32,
     rng: Rng,
+    combat: combat::Combat,
     rpg: rpg::RpgSession,
     /// Current zone, exits, props, world map, party presence (see `game/travel.rs`).
     zone: travel::ZoneFlow,
@@ -276,14 +283,6 @@ fn bot_input(t: f32, prev_t: f32) -> MoveInput {
     }
 }
 
-fn attack_dir_vec(dir: AttackDir, facing: i8) -> [i8; 2] {
-    match dir {
-        AttackDir::Side => [facing, 0],
-        AttackDir::Up => [0, -1],
-        AttackDir::Down => [0, 1],
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
 // Screens
 // ---------------------------------------------------------------------------------------------
@@ -311,6 +310,9 @@ impl Game {
     }
 
     fn show_menu(&mut self) {
+        audio::music(Some(Track::Title));
+        audio::ambience(false);
+        audio::stop_loops();
         let gd = self.to_gd();
         let (root, mut col) = ui::centered_panel();
         col.add_child(&ui::label("coop-action-rpg", ui::FONT_TITLE));
@@ -332,6 +334,11 @@ impl Game {
         let join = ui::button("Join world");
         let solo = ui::button("Play solo");
         let custom = ui::button("Customise");
+        let settings = ui::button("Settings");
+        settings
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| g.show_settings());
         join.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.on_join_pressed());
@@ -350,6 +357,7 @@ impl Game {
         buttons.add_child(&join);
         buttons.add_child(&solo);
         buttons.add_child(&custom);
+        buttons.add_child(&settings);
         buttons.add_child(&chars);
         col.add_child(&buttons);
 
@@ -598,6 +606,7 @@ impl Game {
             p.hp = p.max_hp;
         }
 
+        let combat = combat::Combat::new(&mut world_root, &mut player, level.pixel_size());
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
 
@@ -620,15 +629,17 @@ impl Game {
         };
 
         let world_code = normalize_world_code(&world);
-        let relay = zone.relay_key();
         let net = url.as_ref().map(|u| {
-            godot_print!("[net] connecting to {u} world '{world_code}' (zone relay '{relay}')");
+            godot_print!(
+                "[net] connecting to {u} world '{world_code}' (zone '{}')",
+                zone.zone_id
+            );
             NetClient::connect(
                 u.clone(),
                 ClientMsg::Hello {
                     version: PROTOCOL_VERSION,
                     name: self.character.name.clone(),
-                    world: relay.clone(),
+                    world: world_code.clone(),
                     appearance: look.clone(),
                 },
             )
@@ -654,6 +665,7 @@ impl Game {
             log_timer: 0.0,
             time: 0.0,
             rng: Rng::new(seed),
+            combat,
             rpg,
             zone,
         };
@@ -666,7 +678,8 @@ impl Game {
         self.session = Some(s);
     }
 
-    fn end_session(&mut self, s: Session) {
+    fn end_session(&mut self, mut s: Session) {
+        self.combat_end(&mut s);
         self.close_menu();
         let Session {
             mut world_root,
@@ -708,6 +721,7 @@ impl Game {
         } else {
             read_input()
         };
+        let input = self.combat_input(s, input, dt);
 
         // 3. Local player.
         let boxes: Vec<_> = s
@@ -717,80 +731,27 @@ impl Game {
             .map(|(id, e)| (*id, e.bind().hurtbox()))
             .collect();
         let out = s.player.bind_mut().tick(dt, &input, &boxes);
-        let facing = s.player.bind().state().facing;
-        if let Some(dir) = out.events.attack {
-            s.send(ClientMsg::Event(GameEvent::Attack {
-                dir: attack_dir_vec(dir, facing),
-            }));
-        }
-        let combat = self.character.combat();
-        for (eid, dir) in out.hits {
-            let (damage, kmul) = self.roll_hit(s);
-            let knock = match dir {
-                AttackDir::Side => V2::new(f32::from(facing) * 140.0 * kmul, -80.0),
-                AttackDir::Up => V2::new(0.0, -180.0 * kmul.sqrt()),
-                AttackDir::Down => V2::new(0.0, 120.0),
-            };
-            if s.is_authority() {
-                self.damage_enemy(s, eid, damage, knock);
-            } else {
-                if let Some(e) = s.enemies.get_mut(&eid) {
-                    e.bind_mut().flash();
-                }
-                s.send(ClientMsg::Event(GameEvent::HitEntity {
-                    entity: eid,
-                    damage,
-                    knockback: knock.arr(),
-                }));
-            }
-        }
+        // Swing/hit/move feedback, combat events and hits (authority applies, others send).
+        self.combat_after_player(s, &out, dt);
         // 3b. Zone: exits, props, hazards, checkpoints.
         self.tick_zone(s, dt);
-        if out.respawned {
-            s.toast("Respawned");
-        }
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {
             let spawn = s.level.spawn;
             s.player.bind_mut().teleport(spawn);
         }
 
-        // 4. Contact damage (each client handles its own character).
-        if s.player.bind().alive() && !self.rpg.peaceful {
-            let hb = s.player.bind().hurtbox();
-            let hit = s.enemies.values().find_map(|e| {
-                let e = e.bind();
-                (e.alive() && e.hurtbox().intersects(&hb)).then(|| (e.contact_damage(), e.feet().x))
-            });
-            if let Some((dmg, from_x)) = hit {
-                let mut p = s.player.bind_mut();
-                if p.take_damage(combat.damage_taken(dmg), 0, from_x) && !p.alive() {
-                    drop(p);
-                    s.toast("You fell!");
-                    self.on_player_died(s);
-                }
-            }
-        }
+        // 4. Contact damage (each client handles its own character; victim-authoritative).
+        self.combat_contact_damage(s);
 
-        // 5. Enemies.
-        if s.is_authority() {
-            let mut targets = vec![s.player.bind().feet()];
-            targets.extend(s.remotes.values().filter_map(|r| {
-                let r = r.bind();
-                r.last_state().filter(|st| st.hp > 0).map(|_| r.feet())
-            }));
-            for e in s.enemies.values_mut() {
-                e.bind_mut().simulate(dt, &targets);
-            }
-        } else {
-            for e in s.enemies.values_mut() {
-                e.bind_mut().puppet(now, dt);
-            }
-        }
+        // 5. Enemies (simulated + scaled by the authority, puppets elsewhere).
+        self.combat_enemies(s, dt, now);
 
         // 6. Remote puppets.
         for r in s.remotes.values_mut() {
             r.bind_mut().update(now, dt);
         }
+        // Remote audio, downed/revive, camera, music, combat HUD.
+        self.combat_post(s, dt);
 
         // 6b. Loot, chests, checkpoints, potions, HUD.
         let accept = !self.menu_is_open();
@@ -847,36 +808,33 @@ impl Game {
         true
     }
 
-    fn damage_enemy(&mut self, s: &mut Session, eid: EntityId, damage: i32, knock: V2) {
-        let Some(e) = s.enemies.get_mut(&eid) else {
-            return;
-        };
-        let result = e.bind_mut().take_hit(damage, knock);
-        if result == HitResult::Killed {
-            let (pos, xp, level) = {
-                let e = e.bind();
-                (e.feet(), e.xp(), e.kind_level())
-            };
-            let seed = s.rng.next_u32();
-            s.send(ClientMsg::Event(GameEvent::EntityDied {
-                entity: eid,
-                pos: pos.arr(),
-                xp,
-                seed,
-            }));
-            self.grant_kill_rewards(s, xp, level, pos);
-        }
-    }
-
     /// Everyone in the world gets XP and their own loot roll for each kill.
     /// Everyone in the world gets XP; each player rolls their own loot, popping out at `pos`.
     fn grant_kill_rewards(&mut self, s: &mut Session, xp: u32, enemy_level: u16, pos: V2) {
-        let xp = self.scaled_kill_xp(s, xp);
+        self.grant_kill_rewards_for(s, xp, None, enemy_level, false, pos);
+    }
+
+    /// [`Self::grant_kill_rewards`] with the enemy kind id (`enemies.json` key; `None` = the
+    /// enemy nearest `pos`), its level and elite flag: XP scales with the zone level (and elite),
+    /// loot tables follow kind + biome, and the kill counts for bounties and the compendium.
+    fn grant_kill_rewards_for(
+        &mut self,
+        s: &mut Session,
+        xp: u32,
+        kind: Option<&str>,
+        enemy_level: u16,
+        elite: bool,
+        pos: V2,
+    ) {
+        let xp = self.scaled_kill_xp(s, xp, elite);
         if xp > 0 {
             godot_print!("[game] +{xp} XP from a kill");
         }
         let gained = self.character.add_xp(xp);
         if gained > 0 {
+            audio::play(ev::LEVEL_UP);
+            let feet = s.player.bind().feet();
+            s.combat.fx.bind_mut().level_up(feet);
             s.toast(format!(
                 "Level up! Now Lv{} (+{} stat points)",
                 self.character.level,
@@ -886,7 +844,7 @@ impl Game {
             p.hp = p.max_hp;
         }
         if pos != V2::ZERO {
-            self.on_kill_loot(s, pos, enemy_level);
+            self.on_kill_loot(s, pos, kind, enemy_level, elite);
         }
         self.sync_character(s);
         self.save_character();
@@ -925,10 +883,28 @@ impl Game {
                 for e in s.enemies.values_mut() {
                     e.bind_mut().take_over();
                 }
+                self.combat_on_authority(s);
+                s.zone.awaiting_welcome = false;
+                s.zone.party.clear();
                 s.toast(format!("Offline ({reason}); continuing solo"));
                 return;
             }
         };
+        // After `SetZone`, zone-scoped messages still in flight from the zone we left are
+        // dropped until our `ZoneWelcome` arrives (entity ids repeat across zones).
+        let zone_scoped = match &msg {
+            ServerMsg::PlayerJoined(_)
+            | ServerMsg::PlayerLeft { .. }
+            | ServerMsg::PlayerState { .. }
+            | ServerMsg::AppearanceChanged { .. }
+            | ServerMsg::EntityStates { .. }
+            | ServerMsg::AuthorityChanged { .. } => true,
+            ServerMsg::Event { event, .. } => !matches!(event, GameEvent::Chat { .. }),
+            _ => false,
+        };
+        if zone_scoped && s.zone.awaiting_welcome {
+            return;
+        }
         match msg {
             ServerMsg::Welcome(w) => {
                 let names: Vec<String> = w
@@ -945,22 +921,10 @@ impl Game {
                     w.entities.len()
                 );
                 s.my_id = Some(w.your_id);
-                s.authority = Some(w.authority);
                 s.world_code = w.world.clone();
-                let others = w.players.len();
-                for p in w.players {
-                    self.spawn_remote(s, p, now);
-                }
-                for st in &w.entities {
-                    if let Some(e) = s.enemies.get_mut(&st.id) {
-                        e.bind_mut().apply_state(now, st);
-                    }
-                }
-                s.toast(format!(
-                    "Joined world '{}' ({others} other{} here)",
-                    w.world,
-                    if others == 1 { "" } else { "s" }
-                ));
+                // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer
+                // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
+                s.toast(format!("Joined world '{}'", w.world));
             }
             ServerMsg::Rejected(reason) => {
                 s.toast(format!("Server rejected us: {reason:?}"));
@@ -969,15 +933,25 @@ impl Game {
                 godot_print!("[net] player joined: {}#{}", info.name, info.id.0);
                 let name = info.name.clone();
                 self.spawn_remote(s, info, now);
+                self.combat_on_player_joined();
                 s.toast(format!("{name} dropped in"));
             }
             ServerMsg::PlayerLeft { id } => {
                 let name = s.remote_name(id);
-                godot_print!("[net] player left: {name}#{}", id.0);
+                // The party roster arrives first, so it already says where they went.
+                let elsewhere = Self::party_elsewhere(s, id);
+                match &elsewhere {
+                    Some(z) => godot_print!("[net] player left the zone: {name}#{} -> {z}", id.0),
+                    None => godot_print!("[net] player left: {name}#{}", id.0),
+                }
                 if let Some(mut r) = s.remotes.remove(&id) {
                     r.queue_free();
                 }
-                s.toast(format!("{name} left"));
+                self.combat_on_player_left(s, id, elsewhere.is_none());
+                s.toast(match elsewhere {
+                    Some(z) => format!("{name} went to {z}"),
+                    None => format!("{name} left"),
+                });
             }
             ServerMsg::PlayerState { id, state } => {
                 if let Some(r) = s.remotes.get_mut(&id) {
@@ -1002,14 +976,12 @@ impl Game {
             }
             ServerMsg::EntityStates { states, .. } => {
                 if !s.is_authority() {
-                    for st in &states {
-                        if let Some(e) = s.enemies.get_mut(&st.id) {
-                            e.bind_mut().apply_state(now, st);
-                        }
-                    }
+                    self.combat_apply_entity_states(s, &states, now);
                 }
             }
             ServerMsg::Event { from, event } => self.handle_event(s, from, event),
+            ServerMsg::ZoneWelcome(zw) => self.on_zone_welcome(s, zw, now),
+            ServerMsg::Party { members } => self.on_party(s, members),
             ServerMsg::AuthorityChanged { authority } => {
                 s.authority = Some(authority);
                 godot_print!("[net] authority -> #{}", authority.0);
@@ -1017,6 +989,7 @@ impl Game {
                     for e in s.enemies.values_mut() {
                         e.bind_mut().take_over();
                     }
+                    self.combat_on_authority(s);
                     s.toast("You are now hosting the world simulation");
                 }
             }
@@ -1033,8 +1006,17 @@ impl Game {
                 damage,
                 knockback,
             } => {
+                // Protocol v1 hit (no sequence number); v2 clients send `EntityHit`.
                 if s.is_authority() {
-                    self.damage_enemy(s, entity, damage, V2::from_arr(knockback));
+                    self.apply_hit(
+                        s,
+                        from,
+                        None,
+                        entity,
+                        damage,
+                        false,
+                        V2::from_arr(knockback),
+                    );
                 }
             }
             GameEvent::EntityDied {
@@ -1051,6 +1033,7 @@ impl Game {
                 let who = s.remote_name(from);
                 s.toast(format!("{who}: {text}"));
             }
+            other => self.handle_combat_event(s, from, other),
         }
     }
 

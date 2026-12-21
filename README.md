@@ -68,6 +68,8 @@ Open `godot/` in the Godot editor to work on scenes (`just editor`). Release bui
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
 | Interact: open chest, read sign, rest at shrine, pull lever, talk | stand at it, Up | Up |
 | World map | M | Right stick press |
+| Revive a downed teammate (co-op) | hold E next to them | B / Circle |
+| Ping ("look here"; "help" while downed) | G | LB / L1 |
 
 Down-slash only works in the air; landing it on an enemy bounces you up (pogo).
 
@@ -81,6 +83,11 @@ godot --path godot -- --profile=alt                # separate save file (charact
 godot --path godot -- --solo --bot                 # scripted input, for headless tests
 godot --path godot -- --solo --rpg-selftest        # scripted RPG-layer end-to-end check
 godot --path godot -- --solo --rpg-selftest --shots=/tmp/shots   # + PNG of every screen (not headless)
+godot --path godot -- --solo --econ-selftest --zone=hub [--shots=/tmp/shots]   # economy end-to-end check
+godot --path godot -- --solo --bot --fight         # bot seeks/fights enemies, revives allies
+godot --path godot -- --solo --bot --fight --shots=/tmp/s  # + periodic combat screenshots
+godot --path godot -- ... --down-after=14          # test hook: drop to 0 HP once, 14 s in (co-op)
+godot --path godot -- ... --max-hp=6               # test hook: cap max HP
 godot --path godot -- --solo --zone=glimmer_hall   # start in a given zone
 godot --path godot -- --solo --world-shots=/tmp/w  # PNG of every zone + the map, then quit
 godot --path godot -- --solo --bot --route=2,1     # bot walks to exit 2, then exit 1 (tests)
@@ -107,6 +114,55 @@ wardrobe) travels with the player to any world.
   you wear, and hair/face/skin/dyes can be changed any time. Other players see changes live.
 - Menus pause the game only in solo; in co-op the world keeps running.
 
+### Economy and long-term goals
+
+The hub (Lanternrest) has four stations; walk up to one and press Up. All screens are list +
+details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only in solo.
+
+- **Pell's Wares** (merchant): staples (tonics, basic materials) always in stock; 8 rotating
+  pieces of gear rolled from the **world code + UTC day**, so friends in the same world see the
+  same stock without any network traffic (base item and item level adapt to each viewer's
+  level); sell anything (a share of its value, by rarity and item level); buy back the last 6
+  things you sold at the price you got; **Cosmetics**: 28 merchant dyes and every gear look as an
+  appearance-only unlock, shared by all your characters (52 dyes in total — the rest come from
+  forge recipes and compendium milestones).
+- **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
+  gear made at your level, gem dyes); **upgrade** gear +1…+10 (each +1 raises the item level;
+  coins + tier ore, rising cost); **reroll** one affix into a different stat; **salvage** gear
+  into scrap, ore and resonant embers (rare+ asks to confirm).
+- **Stash**: storage chest + coin vault shared by all characters of a profile directory
+  (`user://characters.account.json`); grows by 8 slots with some milestones.
+- **Bounty board**: three daily notices (defeat N of a kind — party kills count —, bring N of a
+  material, open N chests), seeded like the shop; up to 3 active; rewards coins, XP, a material.
+- **Compendium** (character menu → Collection): items found, gear looks and dyes, foes defeated,
+  zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and **titles**
+  (pick one on the character sheet; `Character::title_text()` for nameplates).
+- **Materials** drop by enemy kind (`enemies.json` ids, tables for every kind incl. those not yet
+  in the game), by zone biome, plus rare gems; zone levels scale kill XP and loot level.
+- **Balance** lives in one file, `crates/client/data/balance.json` (prices, sell share, upgrade /
+  reroll / salvage costs, XP curve, zone levels, drop tables, bounty rewards).
+  `cargo test -p coop-client balance_sim -- --nocapture` plays out income and XP per zone for
+  levels 1–30 and fails if a curve leaves the bounds in its `sim` block.
+
+### Combat feel, audio and shared co-op combat
+
+- **Feel**: hit-stop (attacker + victim only, never a global pause), trauma-model camera shake,
+  camera look-ahead with a vertical dead zone, hit-flash shader, slash arcs / hit sparks / dust /
+  death poofs / heal and level-up bursts from `assets/vfx/` (generated placeholders if missing),
+  sprite-digit damage numbers (crits bigger, gold, "!"), low-health vignette + heartbeat, attack
+  buffering and dash i-frames. Every tunable lives in `godot/data/tuning.json`.
+- **Audio**: the `Audio` autoload (`AudioDirector`) plays named events from
+  `assets/audio/sfx/manifest.json` with variation, pitch/volume jitter, polyphony limits and
+  cooldowns; other players' and enemies' sounds are positional. Buses Master/Music/SFX/UI/Ambience
+  (`default_bus_layout.tres`), volumes in **Settings** (saved to `user://settings.json`). Music
+  crossfades between exploration and combat (enemies near / recent fighting), title theme in the
+  menu, looped cave ambience, wall-slide loop, footsteps synced to the run cycle.
+- **Shared combat**: everyone sees and hears every swing, hit, number and kill; enemy HP/damage
+  scale with the number of players present; in co-op, 0 HP means **downed** (15 s bleed-out,
+  teammates revive by holding E nearby) — a full death (bleed-out, or solo) applies the death
+  penalty and respawns you at the last shrine. Party list (top right), nameplates with health bars
+  over other players, join/leave chimes, pings.
+
 ## Checks
 
 ```sh
@@ -114,18 +170,21 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace          # includes a real server + WebSocket clients integration test
 cargo run -p coop-client --bin validate-levels   # zone files + exit graph (`just levels`)
-GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, RPG, zone travel, co-op
+GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, RPG, zone travel, co-op,
+                                          # shared combat, zone change mid-fight, shared gates
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of these on Linux, including the Godot smoke test.
 
 ## Architecture in one paragraph
 
-The server is a **relay**: it groups connections into worlds by join code, sends each newcomer a
-snapshot of who is there (and the last enemy snapshot), relays player snapshots latest-wins and
-gameplay events reliably, and never validates gameplay. Each client simulates its own character.
-One client per world is the **entity authority** (runs enemy AI/physics and broadcasts enemy
-snapshots); when it leaves, the server hands the role to the oldest remaining player. Hits on
+The server is a **relay**: it groups connections into worlds by join code and worlds into zones
+(one connection per player; `SetZone` moves you in place), sends each newcomer a snapshot of who
+is in their zone (and the last enemy snapshot and shared gate states), relays player snapshots
+latest-wins and gameplay events reliably within a zone, broadcasts the party roster to the whole
+world, and never validates gameplay. Each client simulates its own character. One client per
+zone is the **entity authority** (runs enemy AI/physics and broadcasts enemy snapshots); when it
+leaves the zone, the server hands the role to the oldest remaining player there. Hits on
 enemies are sent to the authority as events; kills are broadcast, and every player rolls their own
 loot. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Art/audio spec:
 [docs/ASSETS.md](docs/ASSETS.md).

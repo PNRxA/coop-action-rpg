@@ -1,0 +1,1515 @@
+//! Shared co-op combat and game feel for a play session. A child module of `game`, so it can
+//! work on the private `Session`; `game.rs` only calls the `combat_*` hooks.
+//!
+//! Message flow (details in docs/ARCHITECTURE.md, "Shared combat"):
+//! - swings: `AttackStarted` (everyone shows the arc and plays the swing);
+//! - hits on enemies: attacker → `EntityHit` → authority applies → `HitResolved` (HP, kill,
+//!   acknowledgement) → everyone; un-acked hits are replayed by a new authority;
+//! - hits on players: victim-authoritative (`PlayerHurt`, `PlayerDowned`, `PlayerDied`...);
+//! - revive: reviver channels locally → `ReviveRequest` → the downed player's client applies it.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use coop_protocol::{AnimState, EntityId, EntityState, GameEvent, PlayerId};
+use godot::classes::{FileAccess, Input, InputEventJoypadButton, InputEventKey, InputMap, Node2D};
+use godot::global::{JoyButton, Key};
+use godot::prelude::*;
+
+use super::{Game, Session};
+use crate::logic::audio::{MusicDirector, StepTracker, Track, ev};
+use crate::logic::coop::{
+    HitLedger, KillBook, LifeEvent, PendingHit, ReviveChannel, ReviveUpdate, Vitals,
+    revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby, weapon_class,
+};
+use crate::logic::enemy_ai::{EnemyAttackParams, HitResult};
+use crate::logic::feel::HitStop;
+use crate::logic::math::{Rect, V2};
+use crate::logic::movement::{AttackDir, MoveInput};
+use crate::logic::tuning::{TUNING_PATH, Tuning};
+use crate::nodes::audio;
+use crate::nodes::camera::GameCamera;
+use crate::nodes::combat_hud::{CombatHud, PartyEntry};
+use crate::nodes::enemy::EnemyTick;
+use crate::nodes::fx::{Dust, FxLayer};
+use crate::nodes::player::{PlayerAvatar, TickOut};
+
+/// Reads `res://data/tuning.json` (defaults for anything missing).
+pub(super) fn load_tuning() -> Tuning {
+    if !FileAccess::file_exists(TUNING_PATH) {
+        return Tuning::default();
+    }
+    let text = FileAccess::get_file_as_string(TUNING_PATH).to_string();
+    Tuning::from_json(&text).unwrap_or_else(|e| {
+        godot_warn!("{TUNING_PATH}: {e}; using defaults");
+        Tuning::default()
+    })
+}
+
+/// Adds the combat input actions (interact, ping) if `project.godot` doesn't define them.
+pub(super) fn ensure_combat_actions() {
+    let mut map = InputMap::singleton();
+    for (action, key, joy) in [
+        ("interact", Key::E, JoyButton::B),
+        ("ping", Key::G, JoyButton::LEFT_SHOULDER),
+    ] {
+        if map.has_action(action) {
+            continue;
+        }
+        map.add_action(action);
+        let mut k = InputEventKey::new_gd();
+        k.set_physical_keycode(key);
+        map.action_add_event(action, &k);
+        let mut j = InputEventJoypadButton::new_gd();
+        j.set_button_index(joy);
+        map.action_add_event(action, &j);
+    }
+}
+
+/// Per-session combat state.
+pub(super) struct Combat {
+    pub tuning: Tuning,
+    pub(super) fx: Gd<FxLayer>,
+    pub(super) camera: Gd<GameCamera>,
+    hud: CombatHud,
+    vitals: Vitals,
+    revive: ReviveChannel,
+    ledger: HitLedger,
+    kills: KillBook,
+    hit_seq: u32,
+    /// Player count enemies are scaled for (as announced by the authority).
+    scale_players: u32,
+    music: MusicDirector,
+    last_fight_t: f32,
+    player_stop: HitStop,
+    steps: StepTracker,
+    remote_steps: BTreeMap<PlayerId, StepTracker>,
+    remote_anim: BTreeMap<PlayerId, AnimState>,
+    remote_sliding: BTreeSet<PlayerId>,
+    reviving_me: BTreeSet<PlayerId>,
+    heartbeat_t: f32,
+    wall_dust_t: f32,
+    clank_swing: u32,
+    interact_held: bool,
+    forced_down: bool,
+    shot_t: f32,
+    shots_taken: u32,
+    status_t: f32,
+    bot_attack_t: f32,
+    bot_jump_t: f32,
+    run_fps: f32,
+    run_frames: u32,
+}
+
+impl Combat {
+    pub(super) fn new(
+        world_root: &mut Gd<Node2D>,
+        player: &mut Gd<PlayerAvatar>,
+        limits: V2,
+    ) -> Self {
+        ensure_combat_actions();
+        let tuning = load_tuning();
+        let mut fx = FxLayer::new_alloc();
+        fx.set_name("Fx");
+        world_root.add_child(&fx);
+        let mut camera = GameCamera::new_alloc();
+        camera.set_name("Camera");
+        world_root.add_child(&camera);
+        let feet = player.bind().feet();
+        {
+            let mut c = camera.bind_mut();
+            c.configure(tuning.camera.clone(), tuning.shake.clone(), limits);
+            c.snap(feet);
+        }
+        player
+            .bind_mut()
+            .set_combat_params(tuning.combat.attack_buffer, tuning.combat.dash_iframes);
+        let hud = CombatHud::new(world_root);
+        audio::set_music_tuning(tuning.music.clone());
+        audio::music(Some(Track::Explore));
+        audio::ambience(true);
+        let sheet = crate::nodes::appearance_rig::anim_sheet();
+        let (run_fps, run_frames) = sheet.get("run").map_or((12.0, 6), |a| (a.fps, a.frames));
+        Self {
+            tuning,
+            fx,
+            camera,
+            hud,
+            vitals: Vitals::default(),
+            revive: ReviveChannel::default(),
+            ledger: HitLedger::default(),
+            kills: KillBook::default(),
+            hit_seq: 0,
+            scale_players: 1,
+            music: MusicDirector::default(),
+            last_fight_t: -100.0,
+            player_stop: HitStop::default(),
+            steps: StepTracker::default(),
+            remote_steps: BTreeMap::new(),
+            remote_anim: BTreeMap::new(),
+            remote_sliding: BTreeSet::new(),
+            reviving_me: BTreeSet::new(),
+            heartbeat_t: 0.0,
+            wall_dust_t: 0.0,
+            clank_swing: u32::MAX,
+            interact_held: false,
+            forced_down: false,
+            shot_t: 0.0,
+            shots_taken: 0,
+            status_t: 0.0,
+            bot_attack_t: 0.0,
+            bot_jump_t: 0.0,
+            run_fps,
+            run_frames,
+        }
+    }
+
+    pub(super) fn enemy_attack_params(&self) -> EnemyAttackParams {
+        let c = &self.tuning.combat;
+        EnemyAttackParams {
+            windup: c.enemy_windup,
+            lunge_time: c.enemy_lunge_time,
+            lunge_speed: c.enemy_lunge_speed,
+            cooldown: c.enemy_attack_cooldown,
+            range: c.enemy_attack_range,
+        }
+    }
+
+    /// Knockback for a hit; `weapon_mul` is the equipped weapon class's knockback multiplier.
+    fn knockback(&self, dir: AttackDir, facing: i8, crit: bool, weapon_mul: f32) -> V2 {
+        let c = &self.tuning.combat;
+        let k = match dir {
+            AttackDir::Side => {
+                V2::new(c.knockback_side[0] * f32::from(facing), c.knockback_side[1])
+            }
+            AttackDir::Up => V2::from_arr(c.knockback_up),
+            AttackDir::Down => V2::from_arr(c.knockback_down),
+        };
+        let k = k * weapon_mul.clamp(0.3, 3.0);
+        if crit { k * c.crit_knockback_mul } else { k }
+    }
+}
+
+fn key_for(id: PlayerId) -> String {
+    format!("wall_slide_{}", id.0)
+}
+
+fn dir_vec(dir: AttackDir, facing: i8) -> [i8; 2] {
+    match dir {
+        AttackDir::Side => [facing, 0],
+        AttackDir::Up => [0, -1],
+        AttackDir::Down => [0, 1],
+    }
+}
+
+impl Session {
+    /// Players currently in the world (1 offline).
+    fn player_count(&self) -> u32 {
+        if self.net.is_some() && self.my_id.is_some() {
+            self.remotes.len() as u32 + 1
+        } else {
+            1
+        }
+    }
+
+    fn me(&self) -> PlayerId {
+        self.my_id.unwrap_or(PlayerId(0))
+    }
+
+    fn allies_present(&self) -> bool {
+        self.net.is_some() && !self.remotes.is_empty()
+    }
+
+    fn auth_label(&self) -> String {
+        match (self.net.is_some(), self.authority) {
+            (true, Some(a)) => format!("#{}", a.0),
+            _ => "solo".to_owned(),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hooks called from the session tick
+// ---------------------------------------------------------------------------------------------
+
+impl Game {
+    /// Before the local player's tick: fight bot, downed lock-out, interact/ping, hit-stop.
+    pub(super) fn combat_input(
+        &mut self,
+        s: &mut Session,
+        mut input: MoveInput,
+        dt: f32,
+    ) -> MoveInput {
+        let frozen = s.combat.player_stop.tick(dt);
+        s.player.bind_mut().frozen = frozen;
+        if let Some(at) = self.opts.down_after
+            && s.time >= at
+            && !s.combat.forced_down
+            && s.allies_present()
+            && s.combat.vitals.is_alive()
+        {
+            s.combat.forced_down = true;
+            godot_print!("[combat] test hook: dropping to 0 HP");
+            s.player.bind_mut().kill_now();
+        }
+        if let Some(cap) = self.opts.max_hp {
+            let mut p = s.player.bind_mut();
+            p.max_hp = p.max_hp.min(cap);
+            p.hp = p.hp.min(p.max_hp);
+        }
+        let mut interact = false;
+        if self.opts.bot && self.opts.fight {
+            let (bot, hold) = self.fight_bot(s, dt);
+            input = bot;
+            interact = hold;
+        } else if !self.opts.bot {
+            let i = Input::singleton();
+            interact = i.is_action_pressed("interact");
+            if i.is_action_just_pressed("ping") {
+                let kind = if s.combat.vitals.is_downed() { 1 } else { 0 };
+                let feet = s.player.bind().feet();
+                let facing = f32::from(s.player.bind().facing());
+                let pos = feet + V2::new(facing * 36.0, -30.0);
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::Ping {
+                    pos: pos.arr(),
+                    kind,
+                }));
+                let name = self.character.name.clone();
+                s.combat.fx.bind_mut().ping(pos, &name, kind);
+                audio::play(ev::UI_MOVE);
+            }
+        }
+        s.combat.interact_held = interact;
+        if !s.combat.vitals.is_alive() {
+            return MoveInput::default();
+        }
+        input
+    }
+
+    /// Right after the local player's tick: swing/move sounds + VFX, and the hits it landed.
+    pub(super) fn combat_after_player(&mut self, s: &mut Session, out: &TickOut, dt: f32) {
+        let (feet, facing, vel, on_floor) = {
+            let p = s.player.bind();
+            (p.feet(), p.facing(), p.velocity(), p.on_floor())
+        };
+        let fb = s.combat.tuning.feedback.clone();
+
+        if let Some(dir) = out.events.attack {
+            let weapon = weapon_class(
+                self.character
+                    .equipment
+                    .get(&coop_protocol::EquipSlot::Weapon)
+                    .and_then(|w| w.def())
+                    .and_then(|d| d.weapon_class()),
+            );
+            let d = dir_vec(dir, facing);
+            s.send(coop_protocol::ClientMsg::Event(GameEvent::AttackStarted {
+                dir: d,
+                weapon,
+            }));
+            audio::play(ev::SWING);
+            s.combat
+                .fx
+                .bind_mut()
+                .slash(feet, d, Color::from_rgba8(255, 255, 255, 230));
+        }
+        if out.events.jumped {
+            audio::play(ev::JUMP);
+            s.combat.fx.bind_mut().dust(feet, Dust::Jump, facing);
+        }
+        if out.events.dashed {
+            audio::play(ev::DASH);
+            s.combat.fx.bind_mut().dust(feet, Dust::Dash, facing);
+        }
+        if let Some(speed) = out.landed
+            && speed >= fb.land_min_speed
+        {
+            audio::play(ev::LAND);
+            s.combat.fx.bind_mut().dust(feet, Dust::Land, facing);
+            if speed >= fb.hard_land_speed {
+                let t = s.combat.tuning.shake.hard_land;
+                s.combat.camera.bind_mut().add_trauma(t);
+            }
+        }
+        let running = out.anim == AnimState::Run && on_floor;
+        let (fps, frames) = (s.combat.run_fps, s.combat.run_frames);
+        if s.combat.steps.update(running, dt, fps, frames, &[0, 3]) {
+            audio::play(ev::FOOTSTEP);
+        }
+        if out.wall_sliding {
+            audio::set_loop("wall_slide_me", ev::WALL_SLIDE, Some(feet), true);
+            s.combat.wall_dust_t -= dt;
+            if s.combat.wall_dust_t <= 0.0 {
+                s.combat.wall_dust_t = fb.wall_dust_interval;
+                s.combat.fx.bind_mut().dust(feet, Dust::Wall, facing);
+            }
+        } else {
+            audio::set_loop("wall_slide_me", ev::WALL_SLIDE, None, true);
+        }
+
+        // Hits this tick.
+        let mut landed_any = false;
+        for (eid, dir) in out.hits.iter().copied() {
+            let Some((center, alive)) = s.enemies.get(&eid).map(|e| {
+                let e = e.bind();
+                (e.center(), e.alive())
+            }) else {
+                continue;
+            };
+            if !alive {
+                continue;
+            }
+            landed_any = true;
+            // RPG stats: Attack x weapon class, crit chance, fury buff (`Game::roll_hit`).
+            let (damage, weapon_knock, crit) = self.roll_hit(s);
+            let knock = s.combat.knockback(dir, facing, crit, weapon_knock);
+            s.combat.hit_seq = s.combat.hit_seq.wrapping_add(1);
+            let seq = s.combat.hit_seq;
+
+            // Instant local feedback (the HP change itself waits for the authority).
+            let hs = &s.combat.tuning.hitstop;
+            let stop = if crit { hs.crit } else { hs.hit };
+            s.combat.player_stop.add(stop);
+            if let Some(e) = s.enemies.get_mut(&eid) {
+                let mut e = e.bind_mut();
+                e.flash();
+                e.freeze(stop);
+            }
+            audio::play(ev::HIT);
+            if dir == AttackDir::Down {
+                audio::play(ev::POGO);
+            }
+            let sh = &s.combat.tuning.shake;
+            let trauma = if crit { sh.crit } else { sh.hit };
+            s.combat.camera.bind_mut().add_trauma(trauma);
+            {
+                let mut fx = s.combat.fx.bind_mut();
+                fx.hit_spark(center, knock, crit);
+                fx.damage_number(
+                    center - V2::new(0.0, 10.0),
+                    damage,
+                    crit,
+                    false,
+                    fb.damage_number_life,
+                    fb.damage_number_rise,
+                );
+            }
+            s.combat.last_fight_t = s.time;
+
+            let me = s.me();
+            if s.is_authority() {
+                self.apply_hit(s, me, Some(seq), eid, damage, crit, knock);
+            } else {
+                s.combat.ledger.record(PendingHit {
+                    attacker: me,
+                    seq,
+                    entity: eid,
+                    damage,
+                    crit,
+                    knockback: knock.arr(),
+                    t: super::now_secs(),
+                });
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::EntityHit {
+                    seq,
+                    entity: eid,
+                    damage,
+                    crit,
+                    knockback: knock.arr(),
+                }));
+            }
+        }
+
+        // Clank: a swing that meets solid level geometry without hitting an enemy.
+        let hb = s.player.bind().attack_hitbox();
+        if let Some((rect, _dir, swing)) = hb
+            && !landed_any
+            && swing != s.combat.clank_swing
+            && let Some(at) = solid_contact(&s.level.solids, rect, feet)
+        {
+            s.combat.clank_swing = swing;
+            audio::play(ev::CLANK);
+            s.combat
+                .fx
+                .bind_mut()
+                .hit_spark(at, (at - feet) * -1.0, false);
+        } else if landed_any && let Some((_, _, swing)) = hb {
+            s.combat.clank_swing = swing;
+        }
+        let _ = vel;
+    }
+
+    /// Enemy contact/lunge damage to the local player (victim-authoritative).
+    pub(super) fn combat_contact_damage(&mut self, s: &mut Session) {
+        if !s.combat.vitals.is_alive() || !s.player.bind().alive() || self.rpg.peaceful {
+            return;
+        }
+        let hb = s.player.bind().hurtbox();
+        let hit = s.enemies.iter().find_map(|(id, e)| {
+            let e = e.bind();
+            (e.alive() && e.hurtbox().intersects(&hb))
+                .then(|| (*id, e.contact_damage(), e.feet().x))
+        });
+        let Some((source, base, from_x)) = hit else {
+            return;
+        };
+        let players = s.combat.scale_players.max(1);
+        let amount = scaled_damage(base, players, &s.combat.tuning.coop);
+        self.combat_damage_player(s, amount, from_x, Some(source));
+    }
+
+    /// Damage to the local player from an enemy (`source`) or a hazard (spikes): defence, hit
+    /// feedback, `PlayerHurt` for everyone else, and the downed/death flow at 0 HP.
+    pub(super) fn combat_damage_player(
+        &mut self,
+        s: &mut Session,
+        raw: i32,
+        from_x: f32,
+        source: Option<EntityId>,
+    ) {
+        if !s.combat.vitals.is_alive() || !s.player.bind().alive() || self.rpg.peaceful {
+            return;
+        }
+        // Defence from the RPG stats (CombatProfile::damage_taken).
+        let amount = self.character.combat().damage_taken(raw);
+        let dealt = s.player.bind_mut().take_damage(amount, 0, from_x);
+        let Some(dealt) = dealt else {
+            return;
+        };
+        let (feet, hp, max_hp) = {
+            let p = s.player.bind();
+            (p.feet(), p.hp, p.max_hp)
+        };
+        let fb = s.combat.tuning.feedback.clone();
+        audio::play(ev::HURT);
+        s.combat.player_stop.add(s.combat.tuning.hitstop.hurt);
+        let t = s.combat.tuning.shake.hurt;
+        s.combat.camera.bind_mut().add_trauma(t);
+        s.combat.fx.bind_mut().damage_number(
+            feet - V2::new(0.0, 34.0),
+            dealt,
+            false,
+            true,
+            fb.damage_number_life,
+            fb.damage_number_rise,
+        );
+        s.combat.last_fight_t = s.time;
+        s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerHurt {
+            amount: dealt,
+            hp,
+            source,
+        }));
+        let by = source.map_or_else(|| "hazard".to_owned(), |e| format!("e={}", e.0));
+        godot_print!("[combat] hurt by {by} dmg={dealt} hp={hp}/{max_hp}");
+        if hp <= 0 {
+            self.combat_on_lethal(s, true);
+        }
+    }
+
+    /// HP hit zero: down (co-op) or dead (solo / nobody to revive). `penalty` applies the RPG
+    /// death penalty on a full death (false when the caller already did).
+    fn combat_on_lethal(&mut self, s: &mut Session, penalty: bool) {
+        let allies = s.allies_present();
+        match s.combat.vitals.on_lethal(allies, &s.combat.tuning.coop) {
+            Some(LifeEvent::Downed) => {
+                s.player.bind_mut().downed = true;
+                let bleed = s.combat.tuning.coop.bleed_out;
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerDowned {
+                    bleed_out: bleed,
+                }));
+                audio::play(ev::DIED);
+                s.toast("You're down! A teammate can revive you (hold E near you)");
+                godot_print!("[combat] downed");
+            }
+            Some(LifeEvent::Died) => {
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerDied));
+                audio::play(ev::DIED);
+                s.toast("You fell!");
+                godot_print!("[combat] died");
+                if penalty {
+                    // Full death: the RPG death penalty (coins dropped where you fell).
+                    self.on_player_died(s);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Enemies: simulate (authority, with player-count scaling) or follow snapshots.
+    pub(super) fn combat_enemies(&mut self, s: &mut Session, dt: f32, now: f64) {
+        if s.is_authority() {
+            let n = s.player_count();
+            if n != s.combat.scale_players {
+                let old = s.combat.scale_players;
+                s.combat.scale_players = n;
+                for e in s.enemies.values_mut() {
+                    let base = e.bind().base_max_hp();
+                    let max = scaled_max_hp(base, n, &s.combat.tuning.coop);
+                    e.bind_mut().rescale(max);
+                }
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::EnemyScale {
+                    players: n.min(255) as u8,
+                }));
+                godot_print!("[combat] enemies scaled for {n} players (was {old})");
+            }
+            let mut targets = Vec::new();
+            if s.combat.vitals.is_alive() && s.player.bind().alive() {
+                targets.push(s.player.bind().feet());
+            }
+            targets.extend(s.remotes.values().filter_map(|r| {
+                let r = r.bind();
+                r.last_state()
+                    .filter(|st| st.hp > 0 && st.anim != AnimState::Downed)
+                    .map(|_| r.feet())
+            }));
+            let mut ticks = Vec::new();
+            for (id, e) in s.enemies.iter_mut() {
+                let t = e.bind_mut().simulate(dt, &targets);
+                if t != EnemyTick::default() {
+                    ticks.push((*id, t, e.bind().feet(), e.bind().state().facing));
+                }
+            }
+            for (id, t, feet, facing) in ticks {
+                if t.attack_started {
+                    s.send(coop_protocol::ClientMsg::Event(GameEvent::EnemyAttack {
+                        entity: id,
+                        facing,
+                    }));
+                    audio::play_at(ev::ENEMY_ATTACK, feet);
+                }
+                if t.respawned {
+                    audio::play_at(ev::ENEMY_SPAWNED, feet);
+                    s.combat.fx.bind_mut().sparkle(feet);
+                }
+            }
+        } else {
+            for e in s.enemies.values_mut() {
+                e.bind_mut().puppet(now, dt);
+            }
+        }
+    }
+
+    /// Applies an entity snapshot from the authority (puppets only).
+    pub(super) fn combat_apply_entity_states(
+        &mut self,
+        s: &mut Session,
+        states: &[EntityState],
+        now: f64,
+    ) {
+        for st in states {
+            let Some(e) = s.enemies.get_mut(&st.id) else {
+                continue;
+            };
+            let t = e.bind_mut().apply_state(now, st);
+            let feet = e.bind().feet();
+            if t.respawned {
+                audio::play_at(ev::ENEMY_SPAWNED, feet);
+                s.combat.fx.bind_mut().sparkle(feet);
+            }
+        }
+    }
+
+    /// After remote puppets: remote audio, life cycle, revive, camera, music, HUD, logging.
+    pub(super) fn combat_post(&mut self, s: &mut Session, dt: f32) {
+        self.combat_remote_audio(s, dt);
+        self.combat_life(s, dt);
+        self.combat_revive(s, dt);
+
+        // Camera + listener.
+        let (feet, vel, facing, on_floor, hp, max_hp) = {
+            let p = s.player.bind();
+            (
+                p.feet(),
+                p.velocity(),
+                p.facing(),
+                p.on_floor(),
+                p.hp,
+                p.max_hp,
+            )
+        };
+        // (The screenshot tour drives the camera itself.)
+        if !s.zone.tour_active() {
+            let listener = s
+                .combat
+                .camera
+                .bind_mut()
+                .update(dt, feet, vel, facing, on_floor);
+            audio::set_listener(listener);
+        }
+
+        // Music: combat when enemies are close or we've just been fighting.
+        let mt = s.combat.tuning.music.clone();
+        let threat = threat_nearby(
+            feet,
+            s.enemies
+                .values()
+                .filter(|e| e.bind().alive())
+                .map(|e| e.bind().feet()),
+            mt.threat_radius,
+        ) || s.time - s.combat.last_fight_t < mt.combat_memory;
+        if let Some(track) = s
+            .combat
+            .music
+            .update(dt, threat, mt.enter_delay, mt.exit_delay)
+        {
+            audio::music(Some(track));
+        }
+
+        // Low health: vignette + heartbeat.
+        let fb = s.combat.tuning.feedback.clone();
+        let frac = hp as f32 / max_hp.max(1) as f32;
+        let low = s.combat.vitals.is_alive() && hp > 0 && frac <= fb.low_health;
+        let vignette = if s.combat.vitals.is_downed() {
+            0.6
+        } else if low {
+            s.combat.heartbeat_t -= dt;
+            if s.combat.heartbeat_t <= 0.0 {
+                s.combat.heartbeat_t = fb.heartbeat_interval;
+                audio::play(ev::LOW_HEALTH);
+            }
+            let pulse = (s.time * std::f32::consts::TAU / fb.heartbeat_interval).sin() * 0.5 + 0.5;
+            0.35 + 0.35 * pulse * (1.0 - frac / fb.low_health.max(0.01))
+        } else {
+            s.combat.heartbeat_t = 0.0;
+            0.0
+        };
+        s.combat.hud.set_vignette(vignette);
+        self.combat_hud(s);
+
+        // `--fight --shots=DIR` (windowed): periodic combat screenshots for reviewing feel.
+        if self.opts.fight
+            && let Some(dir) = self.opts.shots.clone()
+        {
+            s.combat.shot_t -= dt;
+            if s.combat.shot_t <= 0.0 && s.combat.shots_taken < 40 && s.time > 2.0 {
+                s.combat.shot_t = 0.45;
+                s.combat.shots_taken += 1;
+                self.combat_screenshot(&dir, &format!("combat_{:02}", s.combat.shots_taken));
+            }
+        }
+
+        // Ledger housekeeping + periodic status log.
+        let ttl = f64::from(s.combat.tuning.coop.hit_ledger_ttl);
+        s.combat.ledger.expire(super::now_secs(), ttl);
+        s.combat.status_t += dt;
+        if s.combat.status_t >= 2.0 {
+            s.combat.status_t = 0.0;
+            let hp: Vec<String> = s
+                .enemies
+                .iter()
+                .map(|(id, e)| {
+                    let e = e.bind();
+                    format!("e{}:{}/{}", id.0, e.hp(), e.max_hp())
+                })
+                .collect();
+            godot_print!(
+                "[combat-status] t={:.1} auth={} scale={} kills={} ledger={} me={}/{} life={:?} enemies=[{}]",
+                s.time,
+                s.auth_label(),
+                s.combat.scale_players,
+                s.combat.kills.total,
+                s.combat.ledger.pending_len(),
+                s.player.bind().hp,
+                s.player.bind().max_hp,
+                s.combat.vitals.life,
+                hp.join(" ")
+            );
+            if (s.time as i32) % 10 < 2 {
+                godot_print!("[audio] {}", audio::stats_line());
+                godot_print!("[fx] {}", s.combat.fx.bind().spawned_summary());
+            }
+        }
+    }
+
+    fn combat_screenshot(&self, dir: &str, name: &str) {
+        if godot::classes::DisplayServer::singleton().get_name() == "headless" {
+            return;
+        }
+        let Some(img) = self
+            .base()
+            .get_viewport()
+            .and_then(|v| v.get_texture())
+            .and_then(|t| t.get_image())
+        else {
+            return;
+        };
+        std::fs::create_dir_all(dir).ok();
+        let path = format!("{dir}/{name}.png");
+        img.save_png(&path);
+        godot_print!("[combat] screenshot {path}");
+    }
+
+    fn combat_hud(&mut self, s: &mut Session) {
+        let me = s.me();
+        let mut entries = vec![{
+            let p = s.player.bind();
+            PartyEntry {
+                key: me.0,
+                name: self.character.name.clone(),
+                level: self.character.level,
+                hp: p.hp,
+                max_hp: p.max_hp,
+                downed: s.combat.vitals.is_downed(),
+                dead: matches!(s.combat.vitals.life, crate::logic::coop::Life::Dead { .. }),
+                is_me: true,
+                authority: s.net.is_some() && s.is_authority(),
+                elsewhere: None,
+            }
+        }];
+        for (id, r) in &s.remotes {
+            let r = r.bind();
+            let st = r.last_state().unwrap_or_default();
+            entries.push(PartyEntry {
+                key: id.0,
+                name: r.player_name.clone(),
+                level: st.level,
+                hp: st.hp,
+                max_hp: st.max_hp,
+                downed: st.anim == AnimState::Downed,
+                dead: st.anim == AnimState::Dead,
+                is_me: false,
+                authority: s.authority == Some(*id),
+                elsewhere: None,
+            });
+        }
+        // Party members in other zones of the world (from the server's roster).
+        for (id, m) in &s.zone.party {
+            if Some(*id) == s.my_id || s.remotes.contains_key(id) {
+                continue;
+            }
+            if let Some(z) = Self::party_elsewhere(s, *id) {
+                entries.push(PartyEntry {
+                    key: id.0,
+                    name: m.name.clone(),
+                    level: 0,
+                    hp: 0,
+                    max_hp: 0,
+                    downed: false,
+                    dead: false,
+                    is_me: false,
+                    authority: false,
+                    elsewhere: Some(z),
+                });
+            }
+        }
+        s.combat.hud.set_party(&entries);
+
+        let rt = s.combat.tuning.coop.revive_time;
+        let (text, progress) = match s.combat.vitals.life {
+            crate::logic::coop::Life::Downed { remaining } => {
+                let who: Vec<String> = s
+                    .combat
+                    .reviving_me
+                    .iter()
+                    .map(|id| s.remote_name(*id))
+                    .collect();
+                let text = if who.is_empty() {
+                    format!("DOWN - {:.0}s until you bleed out", remaining.max(0.0))
+                } else {
+                    format!("{} is reviving you...", who.join(", "))
+                };
+                (
+                    text,
+                    Some(remaining / s.combat.tuning.coop.bleed_out.max(0.1)),
+                )
+            }
+            crate::logic::coop::Life::Dead { respawn_in } => (
+                format!("Respawning in {:.0}s", respawn_in.max(0.0).ceil()),
+                None,
+            ),
+            crate::logic::coop::Life::Alive => match s.combat.revive.target {
+                Some(t) => (
+                    format!("Reviving {}...", s.remote_name(t)),
+                    Some(s.combat.revive.fraction(rt)),
+                ),
+                None => {
+                    let downed_near = revive_candidate(
+                        s.player.bind().feet(),
+                        s.remotes
+                            .iter()
+                            .filter(|(_, r)| r.bind().is_downed())
+                            .map(|(id, r)| (*id, r.bind().feet())),
+                        s.combat.tuning.coop.revive_radius,
+                    );
+                    match downed_near {
+                        Some(t) => (format!("Hold E to revive {}", s.remote_name(t)), None),
+                        None => (String::new(), None),
+                    }
+                }
+            },
+        };
+        s.combat.hud.set_status(&text, progress);
+    }
+
+    /// Footsteps, jumps, landings, dashes and wall slides of remote players, positional.
+    fn combat_remote_audio(&mut self, s: &mut Session, dt: f32) {
+        let (fps, frames) = (s.combat.run_fps, s.combat.run_frames);
+        let ids: Vec<PlayerId> = s.remotes.keys().copied().collect();
+        for id in ids {
+            let (anim, feet, facing) = {
+                let r = s.remotes[&id].bind();
+                let Some(st) = r.last_state() else { continue };
+                (st.anim, r.feet(), st.facing)
+            };
+            let prev = s.combat.remote_anim.insert(id, anim).unwrap_or(anim);
+            if prev != anim {
+                match anim {
+                    AnimState::Jump => {
+                        audio::play_at(ev::JUMP, feet);
+                        s.combat.fx.bind_mut().dust(feet, Dust::Jump, facing);
+                    }
+                    AnimState::Dash => {
+                        audio::play_at(ev::DASH, feet);
+                        s.combat.fx.bind_mut().dust(feet, Dust::Dash, facing);
+                    }
+                    AnimState::Idle | AnimState::Run
+                        if matches!(prev, AnimState::Fall | AnimState::WallSlide) =>
+                    {
+                        audio::play_at(ev::LAND, feet);
+                        s.combat.fx.bind_mut().dust(feet, Dust::Land, facing);
+                    }
+                    _ => {}
+                }
+            }
+            let steps = s.combat.remote_steps.entry(id).or_default();
+            if steps.update(anim == AnimState::Run, dt, fps, frames, &[0, 3]) {
+                audio::play_at(ev::FOOTSTEP, feet);
+            }
+            if anim == AnimState::WallSlide {
+                s.combat.remote_sliding.insert(id);
+                audio::set_loop(&key_for(id), ev::WALL_SLIDE, Some(feet), false);
+            } else if s.combat.remote_sliding.remove(&id) {
+                audio::set_loop(&key_for(id), ev::WALL_SLIDE, None, false);
+            }
+        }
+    }
+
+    /// Bleed-out and respawn timers of the local player.
+    fn combat_life(&mut self, s: &mut Session, dt: f32) {
+        // Killed by something other than enemy contact (self-test, future hazards).
+        let externally_dead = {
+            let p = s.player.bind();
+            !p.alive() && p.hp <= 0
+        };
+        if externally_dead && s.combat.vitals.is_alive() {
+            self.combat_on_lethal(s, false);
+        }
+        let allies = s.allies_present();
+        let event = s.combat.vitals.tick(dt, allies, &s.combat.tuning.coop);
+        match event {
+            Some(LifeEvent::Died) => {
+                s.player.bind_mut().downed = false;
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerDied));
+                s.toast(if allies {
+                    "You bled out"
+                } else {
+                    "Nobody left to revive you"
+                });
+                godot_print!("[combat] died (bled out)");
+                self.on_player_died(s);
+            }
+            Some(LifeEvent::Respawned) => {
+                s.player.bind_mut().respawn_at_spawn();
+                let feet = s.player.bind().feet();
+                s.combat.camera.bind_mut().snap(feet);
+                s.combat.fx.bind_mut().sparkle(feet);
+                audio::play(ev::HEAL);
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerRespawned));
+                s.toast("Respawned");
+                godot_print!("[combat] respawned");
+            }
+            _ => {}
+        }
+    }
+
+    /// The reviver's side: hold interact next to a downed teammate.
+    fn combat_revive(&mut self, s: &mut Session, dt: f32) {
+        let candidate = if s.combat.vitals.is_alive() {
+            revive_candidate(
+                s.player.bind().feet(),
+                s.remotes
+                    .iter()
+                    .filter(|(_, r)| r.bind().is_downed())
+                    .map(|(id, r)| (*id, r.bind().feet())),
+                s.combat.tuning.coop.revive_radius,
+            )
+        } else {
+            None
+        };
+        let holding = s.combat.interact_held;
+        let rt = s.combat.tuning.coop.revive_time;
+        let Some(update) = s.combat.revive.update(dt, holding, candidate, rt) else {
+            return;
+        };
+        match update {
+            ReviveUpdate::Started(target) => {
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
+                    target,
+                    active: true,
+                }));
+                godot_print!("[combat] reviving #{}", target.0);
+            }
+            ReviveUpdate::Cancelled(target) => {
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
+                    target,
+                    active: false,
+                }));
+            }
+            ReviveUpdate::Completed(target) => {
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
+                    target,
+                    active: false,
+                }));
+                s.send(coop_protocol::ClientMsg::Event(GameEvent::ReviveRequest {
+                    target,
+                }));
+                godot_print!("[combat] revive request -> #{}", target.0);
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Authority-side hit application and network handlers
+// ---------------------------------------------------------------------------------------------
+
+impl Game {
+    /// Authority-local hit with no attacker swing (debug/self-test kills).
+    pub(super) fn damage_enemy(&mut self, s: &mut Session, eid: EntityId, damage: i32, knock: V2) {
+        s.combat.hit_seq = s.combat.hit_seq.wrapping_add(1);
+        let (me, seq) = (s.me(), s.combat.hit_seq);
+        self.apply_hit(s, me, Some(seq), eid, damage, false, knock);
+    }
+
+    /// Authority: applies one hit (own or relayed), broadcasts the outcome, grants kill rewards.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn apply_hit(
+        &mut self,
+        s: &mut Session,
+        attacker: PlayerId,
+        seq: Option<u32>,
+        eid: EntityId,
+        damage: i32,
+        crit: bool,
+        knock: V2,
+    ) {
+        if let Some(seq) = seq
+            && !s.combat.ledger.begin_apply((attacker, seq))
+        {
+            return;
+        }
+        let Some(e) = s.enemies.get_mut(&eid) else {
+            return;
+        };
+        let result = e.bind_mut().take_hit(damage, knock);
+        let (hp, max_hp, feet, center, color, xp, level) = {
+            let e = e.bind();
+            (
+                e.hp(),
+                e.max_hp(),
+                e.feet(),
+                e.center(),
+                e.body_color(),
+                e.xp(),
+                e.kind_level(),
+            )
+        };
+        let applied = result != HitResult::Ignored;
+        let killed = result == HitResult::Killed;
+        let kill_no = if killed { s.combat.kills.next(eid) } else { 0 };
+        let me = s.me();
+        if let Some(seq) = seq {
+            s.send(coop_protocol::ClientMsg::Event(GameEvent::HitResolved {
+                attacker,
+                seq,
+                entity: eid,
+                applied,
+                damage,
+                crit,
+                knockback: knock.arr(),
+                hp,
+                max_hp,
+                killed,
+                kill_no,
+            }));
+        }
+        if !applied {
+            return;
+        }
+        godot_print!(
+            "[combat] hit e={} by=#{}:{} dmg={damage} hp={hp}/{max_hp} auth={}",
+            eid.0,
+            attacker.0,
+            seq.unwrap_or(0),
+            s.auth_label()
+        );
+        if attacker != me {
+            self.remote_hit_feedback(s, attacker, eid, damage, crit, knock);
+        }
+        if killed {
+            godot_print!(
+                "[combat] kill e={} n={kill_no} by=#{} max={max_hp} auth={}",
+                eid.0,
+                attacker.0,
+                s.auth_label()
+            );
+            self.enemy_death_feedback(s, feet, center, color, attacker == me);
+            let seed = s.rng.next_u32();
+            s.send(coop_protocol::ClientMsg::Event(GameEvent::EntityDied {
+                entity: eid,
+                pos: feet.arr(),
+                xp,
+                seed,
+            }));
+            self.grant_kill_rewards(s, xp, level, feet);
+        }
+    }
+
+    fn enemy_death_feedback(
+        &mut self,
+        s: &mut Session,
+        feet: V2,
+        center: V2,
+        color: Color,
+        mine: bool,
+    ) {
+        audio::play_at(ev::ENEMY_DIED, feet);
+        s.combat.fx.bind_mut().death_burst(center, color);
+        let sh = &s.combat.tuning.shake;
+        let t = if mine {
+            sh.kill
+        } else {
+            sh.kill * sh.remote_scale
+        };
+        s.combat.camera.bind_mut().add_trauma(t);
+        if mine {
+            let k = s.combat.tuning.hitstop.kill;
+            s.combat.player_stop.add(k);
+        }
+    }
+
+    /// Cosmetic feedback for someone else's hit on an enemy (sparks, number, sound, freeze).
+    fn remote_hit_feedback(
+        &mut self,
+        s: &mut Session,
+        attacker: PlayerId,
+        eid: EntityId,
+        damage: i32,
+        crit: bool,
+        knock: V2,
+    ) {
+        let hs = s.combat.tuning.hitstop.clone();
+        let stop = if crit { hs.crit } else { hs.hit };
+        let Some(e) = s.enemies.get_mut(&eid) else {
+            return;
+        };
+        let center = {
+            let mut e = e.bind_mut();
+            e.flash();
+            e.freeze(stop);
+            e.center()
+        };
+        if let Some(r) = s.remotes.get_mut(&attacker) {
+            r.bind_mut().freeze(stop);
+        }
+        audio::play_at(ev::HIT, center);
+        let fb = s.combat.tuning.feedback.clone();
+        let mut fx = s.combat.fx.bind_mut();
+        fx.hit_spark(center, knock, crit);
+        fx.damage_number(
+            center - V2::new(0.0, 10.0),
+            damage,
+            crit,
+            false,
+            fb.damage_number_life,
+            fb.damage_number_rise,
+        );
+    }
+
+    /// We just became the authority (migration or lost connection): replay un-acked hits.
+    pub(super) fn combat_on_authority(&mut self, s: &mut Session) {
+        let replay = s.combat.ledger.take_for_replay();
+        godot_print!(
+            "[combat] took over authority: replaying {} pending hit(s); scaled for {}",
+            replay.len(),
+            s.combat.scale_players
+        );
+        for h in replay {
+            self.apply_hit(
+                s,
+                h.attacker,
+                Some(h.seq),
+                h.entity,
+                h.damage,
+                h.crit,
+                V2::from_arr(h.knockback),
+            );
+        }
+    }
+
+    /// We changed zone: hits, kill numbers, scaling and revive state belonged to the old one.
+    pub(super) fn combat_zone_reset(&mut self, s: &mut Session) {
+        s.combat.ledger = HitLedger::default();
+        s.combat.kills = KillBook::default();
+        s.combat.scale_players = 1;
+        if let Some(t) = s.combat.revive.target.take() {
+            s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
+                target: t,
+                active: false,
+            }));
+        }
+        s.combat.revive = ReviveChannel::default();
+        s.combat.reviving_me.clear();
+        s.combat.remote_steps.clear();
+        s.combat.remote_anim.clear();
+        for id in std::mem::take(&mut s.combat.remote_sliding) {
+            audio::set_loop(&key_for(id), ev::WALL_SLIDE, None, false);
+        }
+    }
+
+    /// A player left: drop their audio/revive bookkeeping.
+    /// `left_world`: false when they only walked into another zone.
+    pub(super) fn combat_on_player_left(
+        &mut self,
+        s: &mut Session,
+        id: PlayerId,
+        left_world: bool,
+    ) {
+        s.combat.remote_steps.remove(&id);
+        s.combat.remote_anim.remove(&id);
+        if s.combat.remote_sliding.remove(&id) {
+            audio::set_loop(&key_for(id), ev::WALL_SLIDE, None, false);
+        }
+        s.combat.reviving_me.remove(&id);
+        if left_world {
+            audio::play(ev::LEFT);
+        }
+    }
+
+    pub(super) fn combat_on_player_joined(&mut self) {
+        audio::play(ev::JOINED);
+    }
+
+    pub(super) fn combat_end(&mut self, s: &mut Session) {
+        godot_print!("[audio] {}", audio::stats_line());
+        godot_print!("[fx] {}", s.combat.fx.bind().spawned_summary());
+        audio::stop_loops();
+        s.combat.hud.free();
+    }
+
+    /// New combat events from other players.
+    pub(super) fn handle_combat_event(
+        &mut self,
+        s: &mut Session,
+        from: PlayerId,
+        event: GameEvent,
+    ) {
+        let fb = s.combat.tuning.feedback.clone();
+        match event {
+            GameEvent::AttackStarted { dir, .. } => {
+                if let Some(r) = s.remotes.get(&from) {
+                    let feet = r.bind().feet();
+                    audio::play_at(ev::SWING, feet);
+                    s.combat
+                        .fx
+                        .bind_mut()
+                        .slash(feet, dir, Color::from_rgba8(190, 225, 255, 200));
+                }
+            }
+            GameEvent::EntityHit {
+                seq,
+                entity,
+                damage,
+                crit,
+                knockback,
+            } => {
+                if s.is_authority() {
+                    self.apply_hit(
+                        s,
+                        from,
+                        Some(seq),
+                        entity,
+                        damage,
+                        crit,
+                        V2::from_arr(knockback),
+                    );
+                } else {
+                    s.combat.ledger.record(PendingHit {
+                        attacker: from,
+                        seq,
+                        entity,
+                        damage,
+                        crit,
+                        knockback,
+                        t: super::now_secs(),
+                    });
+                }
+            }
+            GameEvent::HitResolved {
+                attacker,
+                seq,
+                entity,
+                applied,
+                damage,
+                crit,
+                knockback,
+                hp,
+                max_hp,
+                killed,
+                kill_no,
+            } => {
+                s.combat.ledger.ack((attacker, seq));
+                if !applied || s.is_authority() {
+                    return;
+                }
+                let me = s.me();
+                godot_print!(
+                    "[combat] hit e={} by=#{}:{seq} dmg={damage} hp={hp}/{max_hp} auth=#{}",
+                    entity.0,
+                    attacker.0,
+                    from.0
+                );
+                let now = super::now_secs();
+                let Some(e) = s.enemies.get_mut(&entity) else {
+                    return;
+                };
+                e.bind_mut().apply_resolved(now, hp, max_hp, killed);
+                let (feet, center, color) = {
+                    let e = e.bind();
+                    (e.feet(), e.center(), e.body_color())
+                };
+                if attacker != me {
+                    self.remote_hit_feedback(
+                        s,
+                        attacker,
+                        entity,
+                        damage,
+                        crit,
+                        V2::from_arr(knockback),
+                    );
+                } else {
+                    s.combat.last_fight_t = s.time;
+                }
+                if killed && s.combat.kills.observe(entity, kill_no) {
+                    godot_print!(
+                        "[combat] kill e={} n={kill_no} by=#{} max={max_hp} auth=#{}",
+                        entity.0,
+                        attacker.0,
+                        from.0
+                    );
+                    self.enemy_death_feedback(s, feet, center, color, attacker == me);
+                }
+            }
+            GameEvent::EnemyScale { players } => {
+                if s.is_authority() {
+                    return;
+                }
+                s.combat.scale_players = u32::from(players).max(1);
+                let n = s.combat.scale_players;
+                for e in s.enemies.values_mut() {
+                    let base = e.bind().base_max_hp();
+                    let max = scaled_max_hp(base, n, &s.combat.tuning.coop);
+                    e.bind_mut().set_display_max(max);
+                }
+                godot_print!("[combat] authority scaled enemies for {n} players");
+            }
+            GameEvent::EnemyAttack { entity, .. } => {
+                let windup = s.combat.tuning.combat.enemy_windup;
+                if let Some(e) = s.enemies.get_mut(&entity) {
+                    e.bind_mut().telegraph(windup);
+                    let feet = e.bind().feet();
+                    audio::play_at(ev::ENEMY_ATTACK, feet);
+                }
+            }
+            GameEvent::PlayerHurt { amount, .. } => {
+                if let Some(r) = s.remotes.get_mut(&from) {
+                    r.bind_mut().flash(fb.flash_time);
+                    let feet = r.bind().feet();
+                    audio::play_at(ev::HURT, feet);
+                    s.combat.fx.bind_mut().damage_number(
+                        feet - V2::new(0.0, 34.0),
+                        amount,
+                        false,
+                        true,
+                        fb.damage_number_life,
+                        fb.damage_number_rise,
+                    );
+                }
+            }
+            GameEvent::PlayerDowned { .. } => {
+                let name = s.remote_name(from);
+                if let Some(r) = s.remotes.get(&from) {
+                    audio::play_at(ev::DIED, r.bind().feet());
+                }
+                s.toast(format!("{name} is down! Hold E next to them to revive"));
+            }
+            GameEvent::PlayerDied => {
+                let name = s.remote_name(from);
+                if let Some(r) = s.remotes.get_mut(&from) {
+                    r.bind_mut().being_revived = false;
+                }
+                s.toast(format!("{name} fell"));
+            }
+            GameEvent::PlayerRespawned => {
+                let name = s.remote_name(from);
+                s.toast(format!("{name} is back"));
+            }
+            GameEvent::Reviving { target, active } => {
+                if Some(target) == s.my_id {
+                    if active {
+                        s.combat.reviving_me.insert(from);
+                    } else {
+                        s.combat.reviving_me.remove(&from);
+                    }
+                } else if let Some(r) = s.remotes.get_mut(&target) {
+                    r.bind_mut().being_revived = active;
+                }
+            }
+            GameEvent::ReviveRequest { target } => {
+                if Some(target) != s.my_id {
+                    return;
+                }
+                if s.combat.vitals.revive().is_some() {
+                    let max = s.player.bind().max_hp;
+                    let hp = revive_hp(max, &s.combat.tuning.coop);
+                    s.player.bind_mut().revive_in_place(hp);
+                    s.combat.reviving_me.clear();
+                    let feet = s.player.bind().feet();
+                    s.combat.fx.bind_mut().sparkle(feet);
+                    audio::play(ev::HEAL);
+                    s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerRevived {
+                        by: from,
+                        hp,
+                    }));
+                    let name = s.remote_name(from);
+                    s.toast(format!("Revived by {name}"));
+                    godot_print!("[combat] revived by #{} hp={hp}", from.0);
+                }
+            }
+            GameEvent::PlayerRevived { by, .. } => {
+                let (who, by_name) = (
+                    s.remote_name(from),
+                    if Some(by) == s.my_id {
+                        "you".to_owned()
+                    } else {
+                        s.remote_name(by)
+                    },
+                );
+                if let Some(r) = s.remotes.get_mut(&from) {
+                    r.bind_mut().being_revived = false;
+                    let feet = r.bind().feet();
+                    audio::play_at(ev::HEAL, feet);
+                    s.combat.fx.bind_mut().sparkle(feet);
+                }
+                s.toast(format!("{by_name} revived {who}"));
+                godot_print!("[combat] #{} revived by #{}", from.0, by.0);
+            }
+            GameEvent::Ping { pos, kind } => {
+                let name = s.remote_name(from);
+                s.combat.fx.bind_mut().ping(V2::from_arr(pos), &name, kind);
+                audio::play(ev::UI_MOVE);
+            }
+            GameEvent::PropChanged { id, state } => {
+                self.apply_shared_prop(s, &id, state);
+            }
+            // Pre-existing variants are handled by `Game::handle_event`.
+            _ => {}
+        }
+    }
+
+    /// Scripted fighter for headless tests: seek the nearest enemy, slash it, revive allies.
+    fn fight_bot(&mut self, s: &mut Session, dt: f32) -> (MoveInput, bool) {
+        let me = s.player.bind().feet();
+        let on_floor = s.player.bind().on_floor();
+        s.combat.bot_attack_t -= dt;
+        s.combat.bot_jump_t -= dt;
+        let mut input = MoveInput::default();
+
+        // Revive a downed teammate first.
+        let downed = s
+            .remotes
+            .values()
+            .filter(|r| r.bind().is_downed())
+            .map(|r| r.bind().feet())
+            .min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()));
+        // ...unless an enemy is right on top of us: clear it first (getting hit knocks the
+        // reviver out of range and resets the channel).
+        let threatened = s.enemies.values().any(|e| {
+            let e = e.bind();
+            e.alive() && (e.feet() - me).length() < 56.0
+        });
+        if let Some(d) = downed
+            && (d - me).length() < 400.0
+            && !threatened
+        {
+            let dx = d.x - me.x;
+            let reach = s.combat.tuning.coop.revive_radius * 0.6;
+            if dx.abs() > reach {
+                input.x = dx.signum();
+            }
+            if d.y < me.y - 24.0 && on_floor && s.combat.bot_jump_t <= 0.0 {
+                s.combat.bot_jump_t = 0.6;
+                input.jump_pressed = true;
+            }
+            input.jump_held = d.y < me.y - 8.0;
+            let close = (d - me).length() < s.combat.tuning.coop.revive_radius * 0.8;
+            return (input, close);
+        }
+
+        let target = s
+            .enemies
+            .values()
+            .filter(|e| e.bind().alive())
+            .map(|e| e.bind().feet())
+            .min_by(|a, b| {
+                let da = (a.x - me.x).abs() + (a.y - me.y).abs() * 2.0;
+                let db = (b.x - me.x).abs() + (b.y - me.y).abs() * 2.0;
+                da.total_cmp(&db)
+            });
+        let Some(t) = target else {
+            return (super::bot_input(s.time, s.time - dt), false);
+        };
+        let dx = t.x - me.x;
+        let dy = t.y - me.y;
+        if dx.abs() > 14.0 {
+            input.x = dx.signum();
+        } else if dx.abs() > 2.0 {
+            // Face it without walking into it.
+            input.x = dx.signum() * 0.3;
+        }
+        if dy < -20.0 && on_floor && s.combat.bot_jump_t <= 0.0 {
+            s.combat.bot_jump_t = 0.8;
+            input.jump_pressed = true;
+        }
+        // Unstick: hop now and then while chasing.
+        if dx.abs() > 40.0 && on_floor && s.combat.bot_jump_t <= -1.5 {
+            s.combat.bot_jump_t = 0.8;
+            input.jump_pressed = true;
+        }
+        input.jump_held = s.combat.bot_jump_t > 0.4;
+        if dx.abs() < 36.0 && dy.abs() < 40.0 && s.combat.bot_attack_t <= 0.0 {
+            s.combat.bot_attack_t = 0.36;
+            input.attack_pressed = true;
+            input.up = dy < -22.0;
+            input.down = dy > 12.0 && !on_floor;
+        }
+        (input, false)
+    }
+}
+
+/// Where a swing hitbox first touches solid level geometry (if it does), for the clank.
+fn solid_contact(solids: &[Rect], hitbox: Rect, feet: V2) -> Option<V2> {
+    // Ignore the floor under the player's own feet (down-slashes onto the ground are fine).
+    let probe = Rect::new(
+        hitbox.pos.x,
+        hitbox.pos.y,
+        hitbox.size.x,
+        (feet.y - 1.0 - hitbox.pos.y).max(0.0),
+    );
+    if probe.size.y <= 0.0 {
+        return None;
+    }
+    solids.iter().find(|r| r.intersects(&probe)).map(|r| {
+        let x = (hitbox.center().x).clamp(r.pos.x, r.pos.x + r.size.x);
+        let y = (hitbox.center().y).clamp(r.pos.y, r.pos.y + r.size.y);
+        V2::new(x, y)
+    })
+}

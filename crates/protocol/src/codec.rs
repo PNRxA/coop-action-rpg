@@ -107,6 +107,105 @@ mod tests {
     }
 
     #[test]
+    fn combat_events_roundtrip() {
+        let events = [
+            GameEvent::AttackStarted {
+                dir: [-1, 0],
+                weapon: 2,
+            },
+            GameEvent::EntityHit {
+                seq: 7,
+                entity: EntityId(3),
+                damage: 12,
+                crit: true,
+                knockback: [140.0, -80.0],
+            },
+            GameEvent::HitResolved {
+                attacker: PlayerId(4),
+                seq: 7,
+                entity: EntityId(3),
+                applied: true,
+                damage: 12,
+                crit: true,
+                knockback: [140.0, -80.0],
+                hp: 0,
+                max_hp: 38,
+                killed: true,
+                kill_no: 2,
+            },
+            GameEvent::EnemyScale { players: 3 },
+            GameEvent::EnemyAttack {
+                entity: EntityId(1),
+                facing: -1,
+            },
+            GameEvent::PlayerHurt {
+                amount: 4,
+                hp: 6,
+                source: Some(EntityId(1)),
+            },
+            GameEvent::PlayerDowned { bleed_out: 15.0 },
+            GameEvent::PlayerDied,
+            GameEvent::PlayerRespawned,
+            GameEvent::Reviving {
+                target: PlayerId(2),
+                active: true,
+            },
+            GameEvent::ReviveRequest {
+                target: PlayerId(2),
+            },
+            GameEvent::PlayerRevived {
+                by: PlayerId(5),
+                hp: 4,
+            },
+            GameEvent::Ping {
+                pos: [10.0, 20.0],
+                kind: 1,
+            },
+            GameEvent::PropChanged {
+                id: "hub/gate0".into(),
+                state: 1,
+            },
+        ];
+        for event in events {
+            roundtrip(ClientMsg::Event(event.clone()));
+            roundtrip(ServerMsg::Event {
+                from: PlayerId(9),
+                event,
+            });
+        }
+        roundtrip(ClientMsg::SetZone { zone: "hub".into() });
+        roundtrip(ServerMsg::ZoneWelcome(ZoneWelcome {
+            zone: "hub".into(),
+            authority: PlayerId(3),
+            players: vec![],
+            entities: vec![EntityState::default()],
+            props: vec![("hub/gate0".into(), 1)],
+        }));
+        roundtrip(ServerMsg::Party {
+            members: vec![PartyMember {
+                id: PlayerId(1),
+                name: "Ada".into(),
+                zone: "hub".into(),
+            }],
+        });
+        let mut st = sample_state();
+        st.anim = AnimState::Downed;
+        roundtrip(ClientMsg::State(st));
+    }
+
+    #[test]
+    fn hit_events_are_small() {
+        let hit = ClientMsg::Event(GameEvent::EntityHit {
+            seq: 100_000,
+            entity: EntityId(12),
+            damage: 30,
+            crit: false,
+            knockback: [140.0, -80.0],
+        });
+        assert!(encode(&hit).unwrap().len() < 24);
+    }
+
+    #[test]
     fn state_messages_are_compact() {
         let bytes = encode(&ClientMsg::State(sample_state())).unwrap();
         assert!(bytes.len() < 40, "state message is {} bytes", bytes.len());

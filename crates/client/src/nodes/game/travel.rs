@@ -1,29 +1,25 @@
 //! Zones in a play session: building the current zone (tiles, backdrop, props, enemies), walking
-//! through exits (fade, new relay world), checkpoints, the world map, the shrine menu with
+//! through exits (fade, `SetZone`), checkpoints, the world map, the shrine menu with
 //! "travel to ally", party presence, and the scripted route bot / screenshot tour used by tests.
 //!
-//! Co-op: every zone is its own relay world keyed `<world code>__<zone id>` (see
-//! `logic::world::relay_world`). The protocol has no leave/join on one socket (the server ends
-//! the connection on `Leave` and ignores a second `Hello`), so changing zone reconnects. The
-//! server creates the relay world on first join and picks its enemy authority, so per-zone
-//! authority needs nothing extra.
-//!
-//! Party presence ("who is in which zone") uses one extra connection per player to the relay
-//! world `<code>__party`, where clients announce their zone with a `GameEvent::Chat` carrying a
-//! control-character prefix (`logic::world::presence_text`). A dedicated protocol message
-//! (e.g. `ClientMsg::SetZone(String)` + zone in `PlayerInfo`) would be cleaner; this avoids a
-//! protocol change for now.
+//! Co-op (protocol v3): one connection per player. Walking into another zone sends
+//! `ClientMsg::SetZone`; the server moves us inside the world (zone-scoped traffic, per-zone
+//! enemy authority) and answers with `ServerMsg::ZoneWelcome` (who is there, the authority's
+//! last enemy snapshot, shared prop states). Until that welcome arrives, zone-scoped messages
+//! still in flight from the old zone are dropped. The world-wide `ServerMsg::Party` roster
+//! (everyone's zone) feeds the party list, the world map and the shrine's "travel to ally".
+//! Gates and levers are shared per zone (`GameEvent::PropChanged`); chests stay per player.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 
-use coop_protocol::{ClientMsg, EntityId, GameEvent, PROTOCOL_VERSION, PlayerId, ServerMsg};
+use coop_protocol::{ClientMsg, EntityId, GameEvent, PartyMember, PlayerId, ZoneWelcome};
 use godot::classes::control::LayoutPreset;
 use godot::classes::{
     CanvasLayer, CharacterBody2D, ColorRect, Control, DirAccess, DisplayServer, FileAccess, Input,
-    Label, Node, Node2D, Os, PanelContainer, ProjectSettings, Time, VBoxContainer,
+    Label, Node2D, Os, PanelContainer, ProjectSettings, Time, VBoxContainer,
 };
 use godot::prelude::*;
 
@@ -31,16 +27,13 @@ use super::{Game, Session};
 use crate::logic::level::Level;
 use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
-use crate::logic::world::{
-    PARTY_ZONE, WorldDef, WorldProgress, ZONE_EXT, parse_presence, presence_text, relay_world,
-};
+use crate::logic::world::{WorldDef, WorldProgress, ZONE_EXT, wire_zone};
 use crate::logic::zone::{ObjKind, Side, ZoneDef};
-use crate::net::{NetClient, NetEvent};
 use crate::nodes::enemy::EnemyNode;
 use crate::nodes::props::{PropCtx, PropEvent, ZoneProps};
 use crate::nodes::sheet_sprite::enemy_kind_id;
 use crate::nodes::zone_events::ZoneEvents;
-use crate::nodes::zone_view::{Backdrop, build_zone_tiles, find_camera, set_camera_limits};
+use crate::nodes::zone_view::{Backdrop, build_zone_tiles};
 use crate::nodes::{gv, theme, world_map};
 
 const LEVELS_DIR: &str = "res://levels";
@@ -104,13 +97,6 @@ struct Fade {
     swapped: bool,
 }
 
-/// Party presence over the `<code>__party` relay world.
-struct Party {
-    net: NetClient,
-    my_id: Option<PlayerId>,
-    members: BTreeMap<PlayerId, (String, Option<String>)>,
-}
-
 enum Overlay {
     Map(Gd<Control>),
     Sign(Gd<Control>, V2),
@@ -144,7 +130,7 @@ struct Tour {
 /// Zone state of one play session (a field of `Session`).
 pub(super) struct ZoneFlow {
     pub world: Rc<WorldDef>,
-    /// The world code the player picked (online); relay worlds are derived from it.
+    /// The world code the player picked (online).
     pub code: String,
     pub zone_id: String,
     root: Option<Gd<Node2D>>,
@@ -163,12 +149,19 @@ pub(super) struct ZoneFlow {
     banner_t: f32,
     fade: Option<Fade>,
     overlay: Option<Overlay>,
-    party: Option<Party>,
+    /// Everyone in the world and their zone (`ServerMsg::Party`), including us.
+    pub party: BTreeMap<PlayerId, PartyMember>,
+    /// Sent `SetZone`, waiting for its `ZoneWelcome` (zone-scoped messages are dropped).
+    pub awaiting_welcome: bool,
+    /// Shared prop ids already announced/applied in this zone (no echo loops).
+    shared: HashSet<String>,
     route: Option<RouteBot>,
     tour: Option<Tour>,
     was_alive: bool,
     log_t: f32,
     travel_to_ally: bool,
+    hop_after: Option<f32>,
+    levers_after: Option<f32>,
 }
 
 /// Extra launch flags this module reads (kept out of `LaunchOptions` to stay self-contained).
@@ -179,6 +172,10 @@ struct ZoneArgs {
     shots: Option<PathBuf>,
     detail: bool,
     travel_to_ally: bool,
+    /// Test hook: after this many seconds, walk out through the zone's first exit (once).
+    hop_after: Option<f32>,
+    /// Test hook: after this many seconds, pull every lever in the zone (once).
+    levers_after: Option<f32>,
 }
 
 fn zone_args() -> ZoneArgs {
@@ -193,6 +190,10 @@ fn zone_args() -> ZoneArgs {
                     .filter_map(|d| d.trim().chars().next())
                     .collect(),
             );
+        } else if let Some(v) = arg.strip_prefix("--zone-hop-after=") {
+            a.hop_after = v.parse().ok();
+        } else if let Some(v) = arg.strip_prefix("--pull-levers-after=") {
+            a.levers_after = v.parse().ok();
         } else if arg == "--travel-to-ally" {
             a.travel_to_ally = true;
         } else if arg == "--world-shots-detail" {
@@ -250,8 +251,8 @@ impl ZoneFlow {
         fade_rect.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.0));
         fade_rect.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut banner = Label::new_alloc();
-        banner.set_anchors_preset(LayoutPreset::CENTER_TOP);
-        banner.set_position(Vector2::new(170.0, 40.0));
+        // Absolute position in the 640x360 base viewport (a CENTER_TOP anchor shifted it right).
+        banner.set_position(Vector2::new(170.0, 60.0));
         banner.set_size(Vector2::new(300.0, 20.0));
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         banner.add_theme_font_size_override("font_size", 16);
@@ -289,7 +290,9 @@ impl ZoneFlow {
             banner_t: 0.0,
             fade: None,
             overlay: None,
-            party: None,
+            party: BTreeMap::new(),
+            awaiting_welcome: false,
+            shared: HashSet::new(),
             route: args.route.map(|exits| RouteBot {
                 exits,
                 ..Default::default()
@@ -298,6 +301,8 @@ impl ZoneFlow {
             was_alive: true,
             log_t: 0.0,
             travel_to_ally: args.travel_to_ally,
+            hop_after: args.hop_after,
+            levers_after: args.levers_after,
         }
     }
 
@@ -313,8 +318,13 @@ impl ZoneFlow {
     }
 
     /// Relay world for the current zone.
-    pub fn relay_key(&self) -> String {
-        relay_world(&self.code, &self.zone_id)
+    /// `<world>/<zone>` for logs.
+    pub fn presence_key(&self) -> String {
+        format!("{}/{}", self.code, self.zone_id)
+    }
+
+    pub fn tour_active(&self) -> bool {
+        self.tour.is_some()
     }
 
     pub fn overlay_open(&self) -> bool {
@@ -402,23 +412,8 @@ impl Game {
             Some((z, p)) if *z == id => Arrival::Pos(V2::from_arr(*p)),
             _ => Arrival::Spawn,
         };
-        self.enter_zone(s, &id, arrival, false);
-        if let Some(url) = &s.server_url {
-            let world = relay_world(&s.zone.code, PARTY_ZONE);
-            s.zone.party = Some(Party {
-                net: NetClient::connect(
-                    url.clone(),
-                    ClientMsg::Hello {
-                        version: PROTOCOL_VERSION,
-                        name: self.character.name.clone(),
-                        world,
-                        appearance: self.character.effective_appearance(),
-                    },
-                ),
-                my_id: None,
-                members: BTreeMap::new(),
-            });
-        }
+        // Online, this also sends the first `SetZone` (queued right behind the `Hello`).
+        self.enter_zone(s, &id, arrival, true);
         if s.zone.tour.is_some() {
             // Show everything for the screenshot tour.
             let all: Vec<String> = s.zone.world.zones.keys().cloned().collect();
@@ -426,13 +421,13 @@ impl Game {
         }
     }
 
-    /// Builds zone `id` and moves the player there. `reconnect` switches relay worlds.
+    /// Builds zone `id` and moves the player there. `announce` tells the server (`SetZone`).
     pub(super) fn enter_zone(
         &mut self,
         s: &mut Session,
         id: &str,
         arrival: Arrival,
-        reconnect: bool,
+        announce: bool,
     ) {
         let world = s.zone.world.clone();
         let Some(zone) = world.zone(id) else {
@@ -458,6 +453,9 @@ impl Game {
             r.queue_free();
         }
         s.rpg.clear_pickups();
+        s.zone.shared.clear();
+        // Ledger, kill numbers, scaling, revive state belong to the zone we left.
+        self.combat_zone_reset(s);
 
         let mut root = Node2D::new_alloc();
         root.set_name(&format!("Zone_{id}"));
@@ -475,6 +473,8 @@ impl Game {
             root.add_child(&e);
             let eid = EntityId(i as u32);
             e.bind_mut().setup(eid, kind_id, home);
+            e.bind_mut()
+                .set_attack_params(s.combat.enemy_attack_params());
             s.enemies.insert(eid, e);
         }
         s.zone.root = Some(root);
@@ -496,24 +496,18 @@ impl Game {
             p.spawn = respawn;
         }
         let size = zone.pixel_size();
-        if let Some(mut cam) = find_camera(&s.player.clone().upcast::<Node>()) {
-            set_camera_limits(&mut cam, size.x, size.y);
-            cam.reset_smoothing();
+        {
+            let mut cam = s.combat.camera.bind_mut();
+            cam.set_zone_limits(size.x, size.y);
+            cam.snap(feet);
         }
 
-        if reconnect && let Some(url) = s.server_url.clone() {
-            let key = relay_world(&s.zone.code, id);
-            godot_print!("[net] switching relay world -> '{key}'");
-            s.net = Some(NetClient::connect(
-                url,
-                ClientMsg::Hello {
-                    version: PROTOCOL_VERSION,
-                    name: self.character.name.clone(),
-                    world: key,
-                    appearance: self.character.effective_appearance(),
-                },
-            ));
-            s.my_id = None;
+        if announce && s.net.is_some() {
+            godot_print!("[net] SetZone -> '{id}'");
+            s.send(ClientMsg::SetZone {
+                zone: wire_zone(id),
+            });
+            s.zone.awaiting_welcome = true;
             s.authority = None;
             s.state_timer = 0.0;
             s.entity_timer = 0.0;
@@ -522,19 +516,111 @@ impl Game {
         s.zone.progress.last_zone = Some(id.to_owned());
         s.zone.progress.discovered.insert(id.to_owned());
         s.zone.save_progress();
-        s.zone.announce();
         s.zone.banner.set_text(&zone.name);
         s.zone.banner.set_visible(true);
         s.zone.banner_t = 2.5;
         godot_print!(
-            "[zone] entered {id} from {from} (relay world '{}')",
-            s.zone.relay_key()
+            "[zone] entered {id} from {from} ({})",
+            s.zone.presence_key()
         );
         s.zone
             .events
             .signals()
             .zone_entered()
             .emit(&GString::from(id));
+    }
+
+    /// Our `ZoneWelcome`: who is in the zone, its authority, enemies and shared props.
+    pub(super) fn on_zone_welcome(&mut self, s: &mut Session, zw: ZoneWelcome, now: f64) {
+        if zw.zone != wire_zone(&s.zone.zone_id) {
+            // An answer to an earlier SetZone (we moved on again); the right one follows.
+            return;
+        }
+        s.zone.awaiting_welcome = false;
+        let names: Vec<String> = zw
+            .players
+            .iter()
+            .map(|p| format!("{}#{}", p.name, p.id.0))
+            .collect();
+        godot_print!(
+            "[net] zone welcome: zone={} authority={} present=[{}] entities={} props={}",
+            zw.zone,
+            zw.authority.0,
+            names.join(", "),
+            zw.entities.len(),
+            zw.props.len()
+        );
+        s.authority = Some(zw.authority);
+        for p in zw.players {
+            self.spawn_remote(s, p, now);
+        }
+        if Some(zw.authority) == s.my_id {
+            // We simulate this zone: enemies start from what the last authority left (if any).
+            for st in &zw.entities {
+                if let Some(e) = s.enemies.get_mut(&st.id) {
+                    e.bind_mut().apply_state(now, st);
+                }
+            }
+            for e in s.enemies.values_mut() {
+                e.bind_mut().take_over();
+            }
+            self.combat_on_authority(s);
+        } else {
+            self.combat_apply_entity_states(s, &zw.entities, now);
+        }
+        for (id, state) in zw.props {
+            self.apply_shared_prop(s, &id, state);
+        }
+    }
+
+    /// The world roster changed (`ServerMsg::Party`).
+    pub(super) fn on_party(&mut self, s: &mut Session, members: Vec<PartyMember>) {
+        let mut next = BTreeMap::new();
+        for m in members {
+            if Some(m.id) != s.my_id {
+                let old = s.zone.party.get(&m.id).map(|o| o.zone.clone());
+                if old.as_deref() != Some(m.zone.as_str()) && !m.zone.is_empty() {
+                    godot_print!("[party] {} is in {}", m.name, m.zone);
+                }
+            }
+            next.insert(m.id, m);
+        }
+        s.zone.party = next;
+    }
+
+    /// Zone name of a party member, if they are in another zone of the world.
+    pub(super) fn party_elsewhere(s: &Session, id: PlayerId) -> Option<String> {
+        let m = s.zone.party.get(&id)?;
+        (!m.zone.is_empty() && m.zone != s.zone.zone_id).then(|| {
+            s.zone
+                .world
+                .zone(&m.zone)
+                .map_or_else(|| m.zone.clone(), |z| z.name.clone())
+        })
+    }
+
+    /// A shared prop (gate/lever) changed locally: tell the zone once.
+    fn share_prop(&mut self, s: &mut Session, id: String) {
+        if s.net.is_some() && s.zone.shared.insert(id.clone()) {
+            s.send(ClientMsg::Event(GameEvent::PropChanged { id, state: 1 }));
+        }
+    }
+
+    /// Someone in our zone opened a gate / pulled a lever (or it was already so on arrival).
+    pub(super) fn apply_shared_prop(&mut self, s: &mut Session, id: &str, state: u8) {
+        if state == 0 || !s.zone.shared.insert(id.to_owned()) {
+            return;
+        }
+        let mut used = std::mem::take(&mut s.zone.used);
+        let changed = s
+            .zone
+            .props
+            .as_mut()
+            .is_some_and(|p| p.set_shared(id, &mut used));
+        s.zone.used = used;
+        if changed {
+            godot_print!("[zone] shared prop {id} opened by the party");
+        }
     }
 
     /// Input override while fading / an overlay is open / a script drives the player.
@@ -566,19 +652,13 @@ impl Game {
                 pos: Some(r.feet()),
             });
         }
-        if let Some(p) = &s.zone.party {
-            for (id, (name, zone)) in &p.members {
-                if Some(*id) == p.my_id {
-                    continue;
-                }
-                match zone {
-                    Some(z) if *z != s.zone.zone_id => party.push(world_map::MapMember {
-                        name: name.clone(),
-                        zone: z.clone(),
-                        pos: None,
-                    }),
-                    _ => {}
-                }
+        for (id, m) in &s.zone.party {
+            if Some(*id) != s.my_id && !m.zone.is_empty() && m.zone != s.zone.zone_id {
+                party.push(world_map::MapMember {
+                    name: m.name.clone(),
+                    zone: m.zone.clone(),
+                    pos: None,
+                });
             }
         }
         let feet = s.player.bind().feet();
@@ -645,7 +725,7 @@ impl Game {
         }
         if options.len() == 1 {
             options.push((
-                if s.zone.party.is_some() {
+                if s.net.is_some() {
                     "No allies in other zones right now".to_owned()
                 } else {
                     "Play online to travel to allies".to_owned()
@@ -687,6 +767,52 @@ impl Game {
         }
     }
 
+    /// `--zone-hop-after` / `--pull-levers-after` (smoke tests): change zone mid-fight through
+    /// the first exit, and pull every lever (shared with the zone like a real pull).
+    fn zone_test_hooks(&mut self, s: &mut Session) {
+        if s.zone.hop_after.is_some_and(|t| s.time >= t)
+            && s.player.bind().alive()
+            && s.zone.fade.is_none()
+        {
+            s.zone.hop_after = None;
+            let exit = s
+                .zone
+                .zone()
+                .exits
+                .first()
+                .map(|e| (e.target_zone.clone(), e.target_exit));
+            if let Some((to, d)) = exit {
+                godot_print!(
+                    "[zone] test hook: leaving {} for {to} mid-fight",
+                    s.zone.zone_id
+                );
+                self.start_travel(s, &to, Arrival::Exit(d));
+            }
+        }
+        if s.zone.levers_after.is_some_and(|t| s.time >= t) {
+            s.zone.levers_after = None;
+            let ids: Vec<String> = s
+                .zone
+                .props
+                .as_ref()
+                .map(|p| p.lever_ids().map(str::to_owned).collect())
+                .unwrap_or_default();
+            for id in ids {
+                let mut used = std::mem::take(&mut s.zone.used);
+                let pulled = s
+                    .zone
+                    .props
+                    .as_mut()
+                    .is_some_and(|p| p.set_shared(&id, &mut used));
+                s.zone.used = used;
+                if pulled {
+                    godot_print!("[zone] test hook: pulled {id}");
+                    self.share_prop(s, id);
+                }
+            }
+        }
+    }
+
     /// Starts the fade to another zone.
     pub(super) fn start_travel(&mut self, s: &mut Session, zone: &str, arrival: Arrival) {
         if s.zone.fade.is_some() || s.zone.world.zone(zone).is_none() {
@@ -703,8 +829,8 @@ impl Game {
 
     /// Per-tick zone update, right after the local player moved.
     pub(super) fn tick_zone(&mut self, s: &mut Session, dt: f32) {
-        self.tick_party(s);
         self.bot_travel_to_ally(s);
+        self.zone_test_hooks(s);
         if s.zone.tour.is_some() {
             self.tick_tour(s, dt);
         }
@@ -745,10 +871,8 @@ impl Game {
         }
 
         // Camera-following backdrop.
-        if let Some(cam) = find_camera(&s.player.clone().upcast::<Node>())
-            && let Some(b) = &mut s.zone.backdrop
-        {
-            b.follow(cam.get_screen_center_position());
+        if let Some(b) = &mut s.zone.backdrop {
+            b.follow(s.combat.camera.get_screen_center_position());
         }
 
         let (feet, alive, hurtbox, attack) = {
@@ -766,7 +890,7 @@ impl Game {
         }
         s.zone.was_alive = alive;
 
-        // Exits.
+        // Exits (a downed player can't leave: `alive` is false while down).
         if s.zone.fade.is_none() && alive && s.zone.tour.is_none() {
             let hit = s
                 .zone
@@ -828,9 +952,9 @@ impl Game {
                 .map(|r| r.bind().player_name.clone())
                 .collect();
             godot_print!(
-                "[zone] in={} relay='{}' remotes=[{}]",
+                "[zone] in={} world='{}' remotes=[{}]",
                 s.zone.zone_id,
-                s.zone.relay_key(),
+                s.zone.code,
                 names.join(", ")
             );
         }
@@ -884,20 +1008,18 @@ impl Game {
                 let root = s.zone.show_overlay(panel_box(&lines, 320.0, true));
                 s.zone.overlay = Some(Overlay::Sign(root, feet));
             }
-            PropEvent::GateOpened { id } => godot_print!("[zone] gate opened: {id}"),
-            PropEvent::LeverPulled { id } => godot_print!("[zone] lever pulled: {id}"),
+            PropEvent::GateOpened { id } => {
+                godot_print!("[zone] gate opened: {id}");
+                self.share_prop(s, id);
+            }
+            PropEvent::LeverPulled { id } => {
+                godot_print!("[zone] lever pulled: {id}");
+                self.share_prop(s, id);
+            }
             PropEvent::Broken { .. } => {}
             PropEvent::Hazard { damage, from_x } => {
-                if self.rpg.peaceful {
-                    return;
-                }
-                let dmg = self.character.combat().damage_taken(damage);
-                let mut p = s.player.bind_mut();
-                if p.take_damage(dmg, 0, from_x) && !p.alive() {
-                    drop(p);
-                    s.toast("You fell!");
-                    self.on_player_died(s);
-                }
+                // Same victim-authoritative path as enemy hits (defence, downed/death, events).
+                self.combat_damage_player(s, damage, from_x, None);
             }
         }
     }
@@ -932,61 +1054,6 @@ impl Game {
         })
     }
 
-    fn tick_party(&mut self, s: &mut Session) {
-        let Some(party) = &mut s.zone.party else {
-            return;
-        };
-        let zone = s.zone.zone_id.clone();
-        let mut gone = false;
-        for ev in party.net.poll() {
-            match ev {
-                NetEvent::Disconnected(r) => {
-                    godot_print!("[party] disconnected: {r}");
-                    gone = true;
-                }
-                NetEvent::Message(m) => match m {
-                    ServerMsg::Welcome(w) => {
-                        party.my_id = Some(w.your_id);
-                        for p in w.players {
-                            party.members.insert(p.id, (p.name, None));
-                        }
-                        party.net.send(ClientMsg::Event(GameEvent::Chat {
-                            text: presence_text(&zone),
-                        }));
-                        godot_print!("[party] joined ({} others)", party.members.len());
-                    }
-                    ServerMsg::PlayerJoined(p) => {
-                        party.members.insert(p.id, (p.name, None));
-                        // Tell the newcomer where we are.
-                        party.net.send(ClientMsg::Event(GameEvent::Chat {
-                            text: presence_text(&zone),
-                        }));
-                    }
-                    ServerMsg::PlayerLeft { id } => {
-                        party.members.remove(&id);
-                    }
-                    ServerMsg::Event {
-                        from,
-                        event: GameEvent::Chat { text },
-                    } => {
-                        if let Some(z) = parse_presence(&text)
-                            && let Some(m) = party.members.get_mut(&from)
-                        {
-                            if m.1.as_deref() != Some(z) {
-                                godot_print!("[party] {} is in {z}", m.0);
-                            }
-                            m.1 = Some(z.to_owned());
-                        }
-                    }
-                    _ => {}
-                },
-            }
-        }
-        if gone {
-            s.zone.party = None;
-        }
-    }
-
     fn tick_tour(&mut self, s: &mut Session, dt: f32) {
         let Some(mut t) = s.zone.tour.take() else {
             return;
@@ -1014,7 +1081,7 @@ impl Game {
             img.save_png(path.to_string_lossy().as_ref());
             godot_print!("[zone] screenshot {}", path.display());
         };
-        let mut cam = find_camera(&s.player.clone().upcast::<Node>());
+        let mut cam = Some(s.combat.camera.clone().upcast::<godot::classes::Camera2D>());
         if t.i < t.zones.len() {
             let id = t.zones[t.i].clone();
             match t.step {
@@ -1130,34 +1197,20 @@ impl Game {
     }
 }
 
-impl ZoneFlow {
-    /// Tells the party channel which zone we're in.
-    fn announce(&self) {
-        if let Some(p) = &self.party {
-            p.net.send(ClientMsg::Event(GameEvent::Chat {
-                text: presence_text(&self.zone_id),
-            }));
-        }
-    }
-}
-
 /// "Travel to <ally> (<zone name>)" entries: party members currently in other zones.
 fn ally_targets(s: &Session) -> Vec<(String, String)> {
     let mut out = Vec::new();
-    let Some(p) = &s.zone.party else {
-        return out;
-    };
     let mut seen = HashSet::new();
-    for (id, (name, zone)) in &p.members {
-        if Some(*id) == p.my_id {
+    for (id, m) in &s.zone.party {
+        if Some(*id) == s.my_id {
             continue;
         }
-        if let Some(z) = zone
-            && *z != s.zone.zone_id
+        let z = &m.zone;
+        if *z != s.zone.zone_id
             && let Some(def) = s.zone.world.zone(z)
-            && seen.insert((name.clone(), z.clone()))
+            && seen.insert((m.name.clone(), z.clone()))
         {
-            out.push((format!("Travel to {name} ({})", def.name), z.clone()));
+            out.push((format!("Travel to {} ({})", m.name, def.name), z.clone()));
         }
     }
     out

@@ -65,15 +65,16 @@ impl RpgSession {
 }
 
 impl Game {
-    /// Damage and knockback multiplier for one landed hit (rolls crit, applies buffs).
-    pub(super) fn roll_hit(&self, s: &mut Session) -> (i32, f32) {
+    /// Damage, knockback multiplier and crit flag for one landed hit (rolls crit, applies
+    /// buffs).
+    pub(super) fn roll_hit(&self, s: &mut Session) -> (i32, f32, bool) {
         let p = self.character.combat();
         let crit = s.rng.chance(p.crit_pct);
         let mut dmg = p.hit_damage(crit);
         if s.rpg.fury > 0.0 {
             dmg = dmg * (100 + s.rpg.fury_pct) / 100;
         }
-        (dmg, p.weapon.knockback)
+        (dmg, p.weapon.knockback, crit)
     }
 
     /// Pushes derived stats (HP, speed, weapon timing/reach, dash) and the look to the avatar,
@@ -110,8 +111,19 @@ impl Game {
     /// Each player's own loot roll for a kill at `pos`.
     /// Materials depend on the enemy kind and the zone's biome (`data/balance.json`); the kill
     /// also counts for bounties and the compendium.
-    pub(super) fn on_kill_loot(&mut self, s: &mut Session, pos: V2, enemy_level: u16) {
-        let ctx = Self::kill_ctx(s, pos);
+    pub(super) fn on_kill_loot(
+        &mut self,
+        s: &mut Session,
+        pos: V2,
+        kind: Option<&str>,
+        enemy_level: u16,
+        elite: bool,
+    ) {
+        let mut ctx = Self::kill_ctx(s, pos);
+        if kind.is_some() {
+            ctx.kind = kind;
+        }
+        ctx.elite = elite;
         let drops = roll_kill_in(&mut s.rng, enemy_level, self.character.level, &ctx);
         self.spawn_drops(s, pos, drops, POP_DELAY);
         self.econ_kill(ctx.kind);
@@ -136,6 +148,7 @@ impl Game {
     pub(super) fn chest_loot(&mut self, s: &mut Session, pos: V2) {
         let drops = roll_chest(&mut s.rng, self.character.level);
         self.spawn_drops(s, pos, drops, POP_DELAY);
+        crate::nodes::audio::play_at(crate::logic::audio::ev::CHEST, pos);
         s.toast("Opened a treasure chest!");
         self.econ_chest();
     }
@@ -172,7 +185,10 @@ impl Game {
                 let mut p = s.player.bind_mut();
                 let amount = (p.max_hp * pct / 100).max(1);
                 p.hp = (p.hp + amount).min(p.max_hp);
+                let feet = p.feet();
                 drop(p);
+                crate::nodes::audio::play(crate::logic::audio::ev::HEAL);
+                s.combat.fx.bind_mut().sparkle(feet);
                 s.rpg
                     .hud
                     .push(&format!("{name}: +{amount} HP"), theme::COL_GOOD);
@@ -207,6 +223,7 @@ impl Game {
         match drop {
             Drop::Coins(n) => {
                 self.character.coins = self.character.coins.saturating_add(*n);
+                crate::nodes::audio::play(crate::logic::audio::ev::COIN);
                 s.rpg.hud.push(&format!("+{n} coins"), theme::COL_COIN);
                 true
             }
@@ -216,6 +233,11 @@ impl Game {
                 match self.character.add_item(item.clone()) {
                     Ok(()) => {
                         self.account().compendium.see_item(item.def);
+                        crate::nodes::audio::play(if rarity >= Rarity::Rare {
+                            crate::logic::audio::ev::RARE_ITEM
+                        } else {
+                            crate::logic::audio::ev::ITEM
+                        });
                         s.rpg.hud.push(&label, theme::rarity_color(rarity));
                         godot_print!("[loot] picked up {label} ({rarity:?})");
                         if rarity >= Rarity::Rare {

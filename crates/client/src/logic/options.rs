@@ -3,6 +3,7 @@
 //! ```text
 //! godot --path godot -- --connect=ws://127.0.0.1:7777 --world=test --name=Ada --bot
 //! godot --path godot -- --solo
+//! godot --path godot -- --solo --bot --fight
 //! godot --path godot -- --customise
 //! godot --path godot -- --solo --rpg-selftest --shots=/tmp/shots
 //! ```
@@ -17,6 +18,13 @@ pub struct LaunchOptions {
     pub solo: bool,
     /// Drive the local player with a scripted input pattern (for headless smoke tests).
     pub bot: bool,
+    /// With `--bot`: seek and fight enemies (and revive downed teammates) instead of wandering.
+    pub fight: bool,
+    /// Debug/testing: cap the character's max HP (e.g. to exercise downed/revive in tests).
+    pub max_hp: Option<i32>,
+    /// Testing: drop to 0 HP this many seconds into an online session (once, with others
+    /// present), to exercise the downed/revive flow deterministically.
+    pub down_after: Option<f32>,
     /// Open the character creator directly.
     pub customise: bool,
     /// Save-profile suffix, so several local instances don't share a save file.
@@ -47,6 +55,9 @@ impl LaunchOptions {
                 "--profile" => o.profile = val.filter(|v| !v.is_empty()),
                 "--solo" => o.solo = true,
                 "--bot" => o.bot = true,
+                "--fight" => o.fight = true,
+                "--down-after" => o.down_after = val.and_then(|v| v.parse().ok()),
+                "--max-hp" => o.max_hp = val.and_then(|v| v.parse().ok()).filter(|v| *v > 0),
                 "--customise" => o.customise = true,
                 "--rpg-selftest" => o.rpg_selftest = true,
                 "--shots" => o.shots = val.filter(|v| !v.is_empty()),
@@ -85,9 +96,18 @@ mod tests {
             "--bot",
             "--profile=a/../b",
             "--unknown",
+            "--fight",
+            "--max-hp=6",
             "--rpg-selftest",
             "--shots=/tmp/x",
         ]);
+        assert!(o.fight);
+        assert_eq!(o.max_hp, Some(6));
+        assert_eq!(
+            LaunchOptions::parse(["--down-after=12.5"]).down_after,
+            Some(12.5)
+        );
+        assert_eq!(LaunchOptions::parse(["--max-hp=x"]).max_hp, None);
         assert!(o.rpg_selftest);
         assert_eq!(o.shots.as_deref(), Some("/tmp/x"));
         assert_eq!(o.connect.as_deref(), Some("ws://h:1"));

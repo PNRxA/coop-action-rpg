@@ -115,8 +115,11 @@ async fn drop_in_relay_and_authority_migration() {
     assert_eq!(wb.entities.len(), 1);
     assert_eq!(wb.entities[0].hp, 9);
 
-    // A is told about B.
-    match a.recv().await {
+    // A is told about B (after its own party roster from joining).
+    match a
+        .recv_until(|m| !matches!(m, ServerMsg::Party { .. }))
+        .await
+    {
         ServerMsg::PlayerJoined(info) => assert_eq!(info.id, wb.your_id),
         other => panic!("expected PlayerJoined, got {other:?}"),
     }
@@ -125,6 +128,17 @@ async fn drop_in_relay_and_authority_migration() {
     let (mut c_other, wc_other) = TestClient::join(&addr, "Cleo", "elsewhere").await;
     assert!(wc_other.players.is_empty());
     assert_eq!(wc_other.authority, wc_other.your_id);
+    // Its party roster lists only itself.
+    match c_other
+        .recv_until(|m| matches!(m, ServerMsg::Party { .. }))
+        .await
+    {
+        ServerMsg::Party { members } => {
+            assert_eq!(members.len(), 1);
+            assert_eq!(members[0].id, wc_other.your_id);
+        }
+        _ => unreachable!(),
+    }
 
     // D joins the same world as A and B.
     let (mut d, wd) = TestClient::join(&addr, "Dan", "test-world").await;
@@ -272,4 +286,327 @@ async fn appearance_changes_are_broadcast_and_in_snapshots() {
     let (_c, wc) = TestClient::join(&addr, "C", "looks").await;
     let b_info = wc.players.iter().find(|p| p.id == wb.your_id).unwrap();
     assert_eq!(b_info.appearance, look);
+}
+
+/// Shared-combat traffic (protocol v2): hits reach every client (the authority applies them),
+/// the authority's verdicts reach everyone, and — what lossless migration relies on — a leaving
+/// authority's last verdicts are delivered before `PlayerLeft`/`AuthorityChanged`.
+#[tokio::test]
+async fn combat_events_and_migration_ordering() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "A", "arena").await;
+    let (mut b, wb) = TestClient::join(&addr, "B", "arena").await;
+    let (mut c, wc) = TestClient::join(&addr, "C", "arena").await;
+    assert_eq!(wc.authority, wa.your_id);
+    a.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wc.your_id))
+        .await;
+    b.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wc.your_id))
+        .await;
+
+    // C swings and hits entity 2: both A (authority) and B see it, from C.
+    c.send(ClientMsg::Event(GameEvent::AttackStarted {
+        dir: [1, 0],
+        weapon: 2,
+    }))
+    .await;
+    let hit = GameEvent::EntityHit {
+        seq: 1,
+        entity: EntityId(2),
+        damage: 7,
+        crit: false,
+        knockback: [150.0, -90.0],
+    };
+    c.send(ClientMsg::Event(hit.clone())).await;
+    for client in [&mut a, &mut b] {
+        let m = client
+            .recv_until(|m| {
+                matches!(
+                    m,
+                    ServerMsg::Event {
+                        event: GameEvent::EntityHit { .. },
+                        ..
+                    }
+                )
+            })
+            .await;
+        assert_eq!(
+            m,
+            ServerMsg::Event {
+                from: wc.your_id,
+                event: hit.clone()
+            }
+        );
+    }
+
+    // The authority resolves it, announces scaling, then leaves immediately.
+    let resolved = GameEvent::HitResolved {
+        attacker: wc.your_id,
+        seq: 1,
+        entity: EntityId(2),
+        applied: true,
+        damage: 7,
+        crit: false,
+        knockback: [150.0, -90.0],
+        hp: 0,
+        max_hp: 53,
+        killed: true,
+        kill_no: 1,
+    };
+    a.send(ClientMsg::Event(GameEvent::EnemyScale { players: 3 }))
+        .await;
+    a.send(ClientMsg::Event(resolved.clone())).await;
+    a.send(ClientMsg::Leave).await;
+
+    for client in [&mut b, &mut c] {
+        // Order: scale, verdict, PlayerLeft, AuthorityChanged (to B, the oldest remaining).
+        let m = client
+            .recv_until(|m| {
+                matches!(
+                    m,
+                    ServerMsg::Event {
+                        event: GameEvent::EnemyScale { .. },
+                        ..
+                    }
+                )
+            })
+            .await;
+        assert_eq!(
+            m,
+            ServerMsg::Event {
+                from: wa.your_id,
+                event: GameEvent::EnemyScale { players: 3 }
+            }
+        );
+        let mut seen_verdict = false;
+        loop {
+            match client.recv().await {
+                ServerMsg::Event { event, .. } if event == resolved => seen_verdict = true,
+                ServerMsg::PlayerLeft { id } => {
+                    assert_eq!(id, wa.your_id);
+                    assert!(
+                        seen_verdict,
+                        "verdict must arrive before the authority leaves"
+                    );
+                }
+                ServerMsg::AuthorityChanged { authority } => {
+                    assert!(seen_verdict);
+                    assert_eq!(authority, wb.your_id);
+                    break;
+                }
+                _ => {}
+            }
+        }
+    }
+
+    // Victim-authoritative player events and revive requests are relayed as-is.
+    c.send(ClientMsg::Event(GameEvent::PlayerDowned {
+        bleed_out: 15.0,
+    }))
+    .await;
+    b.send(ClientMsg::Event(GameEvent::ReviveRequest {
+        target: wc.your_id,
+    }))
+    .await;
+    let m = b
+        .recv_until(|m| {
+            matches!(
+                m,
+                ServerMsg::Event {
+                    event: GameEvent::PlayerDowned { .. },
+                    ..
+                }
+            )
+        })
+        .await;
+    assert!(matches!(m, ServerMsg::Event { from, .. } if from == wc.your_id));
+    let m = c
+        .recv_until(|m| {
+            matches!(
+                m,
+                ServerMsg::Event {
+                    event: GameEvent::ReviveRequest { .. },
+                    ..
+                }
+            )
+        })
+        .await;
+    assert_eq!(
+        m,
+        ServerMsg::Event {
+            from: wb.your_id,
+            event: GameEvent::ReviveRequest { target: wc.your_id }
+        }
+    );
+}
+
+fn ping(kind: u8) -> GameEvent {
+    GameEvent::Ping {
+        pos: [0.0, 0.0],
+        kind,
+    }
+}
+
+async fn set_zone(c: &mut TestClient, zone: &str) -> ZoneWelcome {
+    c.send(ClientMsg::SetZone { zone: zone.into() }).await;
+    match c
+        .recv_until(|m| matches!(m, ServerMsg::ZoneWelcome(_)))
+        .await
+    {
+        ServerMsg::ZoneWelcome(z) => z,
+        _ => unreachable!(),
+    }
+}
+
+/// Waits for a party roster that contains `who` in `zone`.
+async fn party_zones(c: &mut TestClient, who: PlayerId, zone: &str) -> Vec<(PlayerId, String)> {
+    loop {
+        if let ServerMsg::Party { members } =
+            c.recv_until(|m| matches!(m, ServerMsg::Party { .. })).await
+            && members.iter().any(|m| m.id == who && m.zone == zone)
+        {
+            return members.into_iter().map(|m| (m.id, m.zone)).collect();
+        }
+    }
+}
+
+/// Protocol v3 zones: in-place zone changes on one connection, per-zone traffic and authority,
+/// world-wide party roster, shared prop state for newcomers, and a clean authority hand-over
+/// when the authority walks into another zone mid-fight.
+#[tokio::test]
+async fn zones_in_one_world() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "A", "realm").await;
+    let za = set_zone(&mut a, "Hub").await;
+    assert_eq!(za.zone, "hub", "zone ids are normalised");
+    assert_eq!(za.authority, wa.your_id);
+    assert!(za.players.is_empty());
+
+    let (mut b, wb) = TestClient::join(&addr, "B", "realm").await;
+    let zb = set_zone(&mut b, "hub").await;
+    assert_eq!(zb.authority, wa.your_id);
+    assert_eq!(zb.players.len(), 1);
+    assert_eq!(zb.players[0].id, wa.your_id);
+    a.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wb.your_id))
+        .await;
+
+    // C goes to the cave: everyone's roster shows it, but A/B get no zone traffic from C.
+    let (mut c, wc) = TestClient::join(&addr, "C", "realm").await;
+    let zc = set_zone(&mut c, "cave").await;
+    assert_eq!(zc.authority, wc.your_id, "each zone has its own authority");
+    assert!(zc.players.is_empty());
+    let roster = party_zones(&mut a, wc.your_id, "cave").await;
+    assert_eq!(roster.len(), 3);
+    assert!(roster.contains(&(wb.your_id, "hub".into())));
+
+    // Shared prop state in the hub, remembered for later arrivals.
+    a.send(ClientMsg::Event(GameEvent::PropChanged {
+        id: "hub/gate0".into(),
+        state: 1,
+    }))
+    .await;
+    match b
+        .recv_until(|m| {
+            matches!(
+                m,
+                ServerMsg::Event {
+                    event: GameEvent::PropChanged { .. },
+                    ..
+                }
+            )
+        })
+        .await
+    {
+        ServerMsg::Event { from, .. } => assert_eq!(from, wa.your_id),
+        _ => unreachable!(),
+    }
+
+    // Mid-fight: A (hub authority) resolves a hit, then walks into the cave.
+    let resolved = GameEvent::HitResolved {
+        attacker: wb.your_id,
+        seq: 4,
+        entity: EntityId(1),
+        applied: true,
+        damage: 5,
+        crit: false,
+        knockback: [0.0, 0.0],
+        hp: 10,
+        max_hp: 38,
+        killed: false,
+        kill_no: 0,
+    };
+    a.send(ClientMsg::Event(resolved.clone())).await;
+    a.send(ClientMsg::EntityStates(vec![EntityState {
+        id: EntityId(1),
+        hp: 10,
+        ..Default::default()
+    }]))
+    .await;
+    let za2 = set_zone(&mut a, "cave").await;
+    assert_eq!(za2.authority, wc.your_id, "the cave keeps its authority");
+    assert_eq!(za2.players.len(), 1);
+    // B: the verdict, then A leaves the hub, then B becomes the hub's authority.
+    let mut seen_verdict = false;
+    loop {
+        match b.recv().await {
+            ServerMsg::Event { event, .. } if event == resolved => seen_verdict = true,
+            ServerMsg::PlayerLeft { id } => {
+                assert_eq!(id, wa.your_id);
+                assert!(seen_verdict);
+            }
+            ServerMsg::AuthorityChanged { authority } => {
+                assert!(seen_verdict);
+                assert_eq!(authority, wb.your_id);
+                break;
+            }
+            _ => {}
+        }
+    }
+    // C sees A arrive in the cave.
+    c.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(p) if p.id == wa.your_id))
+        .await;
+
+    // A's stale hub snapshots are no longer relayed (A is not the hub's authority any more),
+    // and zone events stay in their zone: A only hears the cave.
+    a.send(ClientMsg::EntityStates(vec![EntityState::default()]))
+        .await;
+    b.send(ClientMsg::Event(ping(2))).await;
+    c.send(ClientMsg::Event(ping(1))).await;
+    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { from, event } => {
+            assert_eq!(from, wc.your_id, "A must not hear the hub any more");
+            assert_eq!(event, ping(1));
+        }
+        _ => unreachable!(),
+    }
+    b.send(ClientMsg::EntityStates(vec![EntityState {
+        id: EntityId(9),
+        ..Default::default()
+    }]))
+    .await;
+
+    // A newcomer to the hub gets the shared gate state and B's (new authority) snapshot.
+    let (mut d, _wd) = TestClient::join(&addr, "D", "realm").await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    let zd = set_zone(&mut d, "hub").await;
+    assert_eq!(zd.authority, wb.your_id);
+    assert_eq!(zd.props, vec![("hub/gate0".to_owned(), 1)]);
+    assert_eq!(zd.entities.len(), 1);
+    assert_eq!(zd.entities[0].id, EntityId(9));
+
+    // Chat is party-wide (all zones).
+    d.send(ClientMsg::Event(GameEvent::Chat { text: "hi".into() }))
+        .await;
+    for client in [&mut a, &mut c] {
+        client
+            .recv_until(|m| {
+                matches!(
+                    m,
+                    ServerMsg::Event {
+                        event: GameEvent::Chat { .. },
+                        ..
+                    }
+                )
+            })
+            .await;
+    }
 }

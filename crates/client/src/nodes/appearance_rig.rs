@@ -183,7 +183,7 @@ impl AppearanceRig {
             AnimState::AttackDown => 1.4,
             _ => 0.3,
         };
-        let dead_rot = if self.anim == AnimState::Dead {
+        let dead_rot = if matches!(self.anim, AnimState::Dead | AnimState::Downed) {
             std::f32::consts::FRAC_PI_2
         } else {
             0.0

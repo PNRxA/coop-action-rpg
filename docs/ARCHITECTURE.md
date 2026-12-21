@@ -57,38 +57,102 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
   them is purged from other outboxes, and `PlayerLeft` is broadcast.
 - The client's character (look, level, bag, equipment) is **saved locally** and sent on join, so
   a character moves freely between worlds and servers.
-- **Zones are relay worlds.** The game world is split into zones (`godot/levels/*.zone`); the
-  client joins the relay world `<world code>__<zone id>` for the zone it is in and reconnects
-  when it walks through an exit (the protocol has no in-place leave/join). So drop-in, the
-  `Welcome` snapshot and enemy authority all work per zone with no server changes. A second
-  connection to `<world code>__party` carries zone presence for the world map and "travel to
-  ally". Details and what a protocol-level version would look like:
-  [LEVELS.md](LEVELS.md#co-op).
+- **Zones inside a world** (protocol v3). The game world is split into zones
+  (`godot/levels/*.zone`). One connection per player: after `Hello` the client sends
+  `SetZone { zone }` (and again on every exit). The server keeps each member's zone, relays
+  zone-scoped traffic (snapshots, events, joins/leaves, appearance) only inside the zone, keeps
+  an enemy authority, the last entity snapshot and shared prop states **per zone**, answers
+  `SetZone` with `ZoneWelcome`, and broadcasts the world roster (`Party`) to every zone. A
+  client starts in zone `""`, so a v3 client that never sends `SetZone` sees the world as one
+  zone. Details: [LEVELS.md](LEVELS.md#co-op).
 
 ## Authority model
 
 | Thing | Simulated by | Replicated how |
 | --- | --- | --- |
-| Your character (movement, HP, i-frames, death/respawn) | you | `State` (latest-wins) |
+| Your character (movement, HP, i-frames, downed/death/respawn) | you | `State` (latest-wins; `AnimState::Downed`) + events below |
 | Your appearance / equipment visuals | you | `SetAppearance` (reliable) |
-| Enemies / world entities | the world's **authority** client | `EntityStates` (latest-wins) |
-| Damage to enemies | attacker detects the hit, authority applies it | `Event::HitEntity` → authority |
-| Enemy deaths | authority | `Event::EntityDied` (reliable) |
-| Damage to players | each victim, locally, from what they see | — |
+| Enemies / world entities | the zone's **authority** client | `EntityStates` (latest-wins) |
+| Swings | attacker | `Event::AttackStarted` (dir, weapon class) |
+| Damage to enemies | attacker detects the hit, authority applies it | `Event::EntityHit` → authority → `Event::HitResolved` |
+| Enemy deaths | authority | `HitResolved { killed, kill_no }` + `Event::EntityDied` (rewards) |
+| Enemy HP/damage scaling | authority | `Event::EnemyScale { players }` |
+| Enemy attacks (telegraph) | authority | `Event::EnemyAttack` |
+| Damage to players | each victim, locally, from what they see | `Event::PlayerHurt` (cosmetic for others) |
+| Downed / death / respawn / revive | the victim | `PlayerDowned`, `PlayerDied`, `PlayerRespawned`, `PlayerRevived`; reviver sends `Reviving`, `ReviveRequest` |
+| Pings | anyone | `Event::Ping` |
 | Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
 | XP | every player grants itself the kill's XP on `EntityDied` (shared) | — |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
+| Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
+| Zone presence | the server (from `SetZone`) | `ServerMsg::Party` to the whole world |
 
-- The server makes the **first player in a world the authority**. When the authority leaves, the
-  **oldest remaining player** (lowest id) becomes authority and everyone gets `AuthorityChanged`.
-  The new authority simply starts simulating enemies from the state it was displaying, so the
-  hand-over is seamless.
+- The server makes the **first player in a zone its authority**. When the authority leaves the
+  zone (walks into another zone or leaves the world), the **oldest remaining player in the
+  zone** (lowest id) becomes authority and the zone gets `AuthorityChanged`. The new authority
+  simply starts simulating enemies from the state it was displaying, so the hand-over is
+  seamless.
 - The server only relays `EntityStates` from the current authority. That is routing, not
   validation: it stops a client that just lost authority from fighting the new one.
 - Offline/solo play, and a client that loses its connection, act as their own authority, so the
   game keeps running when the connection drops ("drop-out" is seamless locally too).
 - Instant feedback: a non-authority client flashes an enemy locally on hit and recoils/pogos
   immediately; only the HP change waits for the authority (~1 RTT).
+
+## Shared combat (protocol v2)
+
+All combat events are ordinary reliable `GameEvent`s (appended in v2), relayed inside the
+sender's zone; the server does not interpret them — `crates/server/tests/relay.rs` checks the
+delivery order this design relies on, including an authority walking into another zone). Client side: `nodes/game/combat.rs` (glue) and `logic/coop.rs` (pure, unit-tested).
+
+**Swings and hits.** A swing sends `AttackStarted { dir, weapon }`; every client draws the arc
+and plays the swing positionally. When a swing overlaps an enemy, the attacker computes damage
+from its own RPG stats (Attack × weapon class, crit, buffs) and knockback (tuning × weapon
+class), shows the hit at once (flash, hit-stop, sparks, number, sound, shake), and:
+
+- if it is the authority: applies it directly;
+- otherwise: sends `EntityHit { seq, entity, damage, crit, knockback }` (`seq` is per attacker)
+  and records it in its **hit ledger**.
+
+The authority applies each `(attacker, seq)` at most once and broadcasts
+`HitResolved { attacker, seq, entity, applied, damage, crit, knockback, hp, max_hp, killed,
+kill_no }` for every hit it processes (also ignored ones, `applied: false`). That message is the
+HP update (applied immediately on puppets; snapshot HP is ignored for 0.4 s after it so a stale
+latest-wins snapshot can't roll the bar back), the cosmetic trigger on other clients, the kill
+announcement, and the **acknowledgement**: every client removes `(attacker, seq)` from its ledger.
+
+**Kills** are numbered per entity by the authority (`kill_no` 1, 2, ...); every client records the
+numbers it has seen (`KillBook`), so a kill is counted once everywhere, and a new authority
+continues the sequence. `EntityDied` is still sent for the RPG layer's shared XP and loot.
+
+**Migration hand-over.** Every non-authority client keeps the hits it sent or saw until they are
+acknowledged. Reliable messages from one sender are delivered in order, and the server queues a
+leaving authority's last messages before `PlayerLeft`/`AuthorityChanged` (it processes the
+socket's frames before the disconnect). So when a client becomes authority, its ledger holds
+exactly the hits the old authority never processed: it replays them (oldest first) — nothing
+lost, nothing applied twice (the applied-set guards duplicates). Enemies keep their displayed
+position, replicated velocity, HP and the respawn countdown (puppets run the countdown locally from
+the death they observed), so nothing teleports, resets or respawns early. A client that loses its
+connection does the same and continues solo.
+
+**Scaling.** Enemy max HP and contact damage scale with the number of players in the zone
+(`scaled_max_hp` / `scaled_damage`, +60% HP and +20% damage per extra player by default, capped at
+8 players). The authority re-evaluates whenever someone enters/leaves the zone (and after taking over), rescales each
+enemy keeping its HP fraction, and announces `EnemyScale { players }`; other clients use it for
+health bars and for the damage they apply to themselves.
+
+**Players are victim-authoritative.** Each client checks its own character against the enemies it
+displays, applies damage (after its Defence) and tells others with `PlayerHurt` (number, flash,
+sound). At 0 HP with teammates present it is **downed** (`PlayerDowned`, `AnimState::Downed`,
+enemies ignore it) for a 15 s bleed-out; alone, or when the bleed-out ends or the last teammate
+leaves, it **dies** (`PlayerDied`): the RPG death penalty applies and it respawns at the last
+shrine (`PlayerRespawned`). A teammate standing within 30 px and holding interact channels for
+1.5 s (`Reviving { active }` shows progress to everyone), then sends `ReviveRequest`; only the
+downed player's own client applies it (if still downed) and broadcasts `PlayerRevived { by, hp }`.
+
+**Hit-stop** never pauses the game: it freezes the local attacker's avatar and the struck enemy
+(on the authority that delays its simulation; elsewhere only the display) for 55–110 ms, and other
+clients freeze the remote attacker's puppet cosmetically.
 
 ## Threading (client)
 
@@ -111,6 +175,11 @@ Pure logic lives in `crates/client/src/logic/` (movement state machine, combat r
 stats/items/inventory/save + migration, profiles, loot RNG, pickup physics, interpolation, level
 parsing, paper-doll layout) and is covered by `cargo test` without Godot.
 
+Game feel and shared combat follow the same pattern: `game/combat.rs` (hooks called from the
+tick), `game/settings.rs` (volume screen), `nodes/audio.rs` (the `Audio` autoload),
+`nodes/fx.rs` (VFX + hit-flash material), `nodes/camera.rs`, `nodes/combat_hud.rs` (party list,
+vignette, revive status); pure logic in `logic/{audio,feel,coop,tuning,vfx}.rs`.
+
 The RPG layer's Godot side is split out of `game.rs` into child modules of `game`
 (`game/rpg.rs` session loot/chests/potions/death, `game/menus.rs` character menu + character
 select, `game/characters.rs` profiles, `game/selftest.rs`), plus `nodes/hud.rs`,
@@ -120,10 +189,28 @@ because `focus_entered` handlers need `&mut Game`, which is bound while a screen
 
 ### Character save
 
-`{"version": 2, "character": {...}}`, written atomically. Loading is tolerant: missing fields
-take defaults, unknown fields are ignored, unknown item ids are dropped, and version-1 saves
-(the pre-RPG format) are migrated. A save from a newer game version is refused rather than
-truncated.
+`{"version": 3, "character": {...}}`, written atomically. Loading is tolerant: missing fields
+take defaults, unknown fields are ignored, unknown item ids are dropped, version-1 saves (the
+pre-RPG format) are migrated and version-2 saves load as-is (v3 only added `econ` — title,
+bounties, buy-back, today's shop purchases — and item `upgrades`). A save from a newer game
+version is refused rather than truncated.
+
+### Account save and economy
+
+`<profile dir>.account.json` (`{"version": 1, "account": {...}}`, same tolerance rules; an
+unreadable file is renamed `.broken` instead of overwritten) holds what all characters of a
+player share: stash items + coin vault, compendium, unlocked dyes / looks / titles and claimed
+milestones (`logic/account.rs`). The economy rules are plain Rust in `logic/` (`balance`,
+`shop`, `crafting`, `bounties`, `compendium`, `cosmetics`, `econ`); data in
+`crates/client/data/{balance,recipes}.json` (compiled in). Shop stock and bounty notices are
+seeded from the world code + UTC day, so co-op friends agree without any protocol message. The
+Godot side is `game/econ.rs` (account, kill/chest/zone hooks, milestones, audio via
+`ui_event`) and `game/station.rs` (all station screens, on their own canvas layer).
+
+Kill rewards: `Game::grant_kill_rewards_for(s, xp, kind, enemy_level, elite, pos)` (kind =
+`enemies.json` id or `None` for "the enemy nearest `pos`") scales XP by zone level and elite,
+rolls `loot::roll_kill_in(rng, enemy_level, player_level, &KillCtx { kind, biome, zone_level,
+elite })` and counts the kill for bounties and the compendium.
 
 ## Scaling notes / future work
 

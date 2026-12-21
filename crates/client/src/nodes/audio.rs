@@ -1,0 +1,743 @@
+//! `AudioDirector`: the audio manager, registered as the `Audio` autoload
+//! (`res://scenes/audio.tscn`, see `project.godot`).
+//!
+//! - Named SFX events from `assets/audio/sfx/manifest.json` → random variation, pitch/volume
+//!   jitter, per-event polyphony + cooldown ([`crate::logic::audio`]).
+//! - Positional playback (`AudioStreamPlayer2D`) for sounds made by other players and enemies;
+//!   the local player's own sounds and UI are non-positional.
+//! - Buses Master/Music/SFX/UI/Ambience (`default_bus_layout.tres`; created at runtime if the
+//!   layout is missing) with volumes persisted in `user://settings.json`.
+//! - Music with equal-power crossfades (title / exploration / combat) and manifest loop points,
+//!   looped ambience, and keyed looping SFX (wall slide).
+//!
+//! Gameplay code calls the free functions ([`play`], [`play_at`], [`set_loop`], [`music`]...),
+//! which are silent no-ops if the autoload is missing.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
+
+use godot::classes::notify::NodeNotification;
+use godot::classes::{
+    AudioServer, AudioStream, AudioStreamPlayer, AudioStreamPlayer2D, DisplayServer, FileAccess,
+    INode, ProjectSettings,
+};
+use godot::prelude::*;
+
+use super::{gv, now_secs};
+use crate::logic::audio::{
+    AudioBank, Bus, MUSIC_MANIFEST, PlayDecision, SFX_MANIFEST, Track, TrackInfo, VoiceLimiter,
+    VolumeSettings, crossfade_gains, distance_gain, jitter, linear_to_db, parse_music_manifest,
+};
+use crate::logic::loot::Rng;
+use crate::logic::math::V2;
+use crate::logic::tuning::MusicTuning;
+
+pub const SETTINGS_PATH: &str = "user://settings.json";
+const POOL_2D: usize = 32;
+const POOL_FLAT: usize = 24;
+
+thread_local! {
+    static DIRECTOR: RefCell<Option<Gd<AudioDirector>>> = const { RefCell::new(None) };
+}
+
+fn with<R>(f: impl FnOnce(&mut AudioDirector) -> R) -> Option<R> {
+    let gd = DIRECTOR.with(|d| d.borrow().clone())?;
+    if !gd.is_instance_valid() {
+        return None;
+    }
+    let mut gd = gd;
+    let mut b = gd.bind_mut();
+    Some(f(&mut b))
+}
+
+/// Plays a non-positional event (local player, UI).
+pub fn play(event: &str) {
+    with(|d| d.play_event(event, None, 0.0));
+}
+
+/// Plays a non-positional event with an extra volume offset (dB).
+pub fn play_db(event: &str, volume_db: f32) {
+    with(|d| d.play_event(event, None, volume_db));
+}
+
+/// Plays a world event at `pos` (other players, enemies): attenuated by distance to the camera.
+pub fn play_at(event: &str, pos: V2) {
+    with(|d| d.play_event(event, Some(pos), 0.0));
+}
+
+/// Starts/updates (`Some(pos)`) or stops (`None`) a keyed looping event, e.g. a wall slide.
+/// `pos` is ignored for `local` loops (the local player's own).
+pub fn set_loop(key: &str, event: &str, pos: Option<V2>, local: bool) {
+    with(|d| d.set_loop(key, event, pos, local));
+}
+
+/// Stops every keyed loop (session end).
+pub fn stop_loops() {
+    with(|d| d.stop_loops());
+}
+
+/// Switches music (crossfading). `None` fades out.
+pub fn music(track: Option<Track>) {
+    with(|d| d.set_music(track));
+}
+
+pub fn ambience(on: bool) {
+    with(|d| d.set_ambience(on));
+}
+
+/// Where the listener (camera centre) is, for culling far-away world sounds.
+pub fn set_listener(pos: V2) {
+    with(|d| d.listener = pos);
+}
+
+pub fn set_music_tuning(t: MusicTuning) {
+    with(|d| d.music_tuning = t);
+}
+
+pub fn volumes() -> VolumeSettings {
+    with(|d| d.volumes.clone()).unwrap_or_default()
+}
+
+/// Sets a bus volume (linear 0..1), applies it and persists the settings.
+pub fn set_volume(bus: Bus, v: f32) {
+    with(|d| {
+        d.volumes.set(bus, v);
+        d.apply_volumes();
+        d.save_settings();
+    });
+}
+
+/// One-line summary of events played so far (headless verification).
+pub fn stats_line() -> String {
+    with(|d| d.stats_line()).unwrap_or_else(|| "audio director missing".to_owned())
+}
+
+struct Voice<T: GodotClass> {
+    player: Gd<T>,
+    event: String,
+    started: f64,
+}
+
+struct LoopVoice {
+    player: Gd<AudioStreamPlayer2D>,
+    flat: Gd<AudioStreamPlayer>,
+    event: String,
+    local: bool,
+}
+
+struct MusicFade {
+    from: usize,
+    progress: f32,
+    duration: f32,
+}
+
+#[derive(GodotClass)]
+#[class(base = Node, init)]
+pub struct AudioDirector {
+    base: Base<Node>,
+    bank: AudioBank,
+    streams: HashMap<String, Gd<AudioStream>>,
+    limiter: VoiceLimiter,
+    #[init(val = Rng::new(0x5eed_a0d1))]
+    rng: Rng,
+    flat: Vec<Voice<AudioStreamPlayer>>,
+    world: Vec<Voice<AudioStreamPlayer2D>>,
+    loops: BTreeMap<String, LoopVoice>,
+    tracks: HashMap<String, TrackInfo>,
+    music_players: Vec<Gd<AudioStreamPlayer>>,
+    music_active: usize,
+    music_track: Option<Track>,
+    music_fade: Option<MusicFade>,
+    music_tuning: MusicTuning,
+    ambience_player: Option<Gd<AudioStreamPlayer>>,
+    listener: V2,
+    volumes: VolumeSettings,
+    played: BTreeMap<String, u32>,
+    culled: u32,
+    /// Headless: count/route playback requests without starting streams.
+    dry_run: bool,
+    /// Frames left before quitting after a window close request (audio already stopped).
+    quit_countdown: Option<u32>,
+    /// Silenced for shutdown: nothing new starts.
+    shut_down: bool,
+}
+
+#[godot_api]
+impl INode for AudioDirector {
+    fn ready(&mut self) {
+        DIRECTOR.with(|d| *d.borrow_mut() = Some(self.to_gd()));
+        // Keep running while the tree is paused (menus).
+        self.base_mut()
+            .set_process_mode(godot::classes::node::ProcessMode::ALWAYS);
+        // Headless / no audio device (dummy driver): nothing is audible, and a stream still playing when the
+        // engine quits (e.g. `--quit-after`) is reported as a leaked resource. So in headless
+        // runs every playback request goes through selection/limiting/voice allocation and is
+        // counted, but not started; the self-test instead decodes each stream once.
+        self.dry_run = DisplayServer::singleton().get_name() == "headless"
+            || AudioServer::singleton().get_driver_name() == "Dummy";
+        ensure_buses();
+        self.load_settings();
+        self.apply_volumes();
+        self.load_bank();
+        for _ in 0..2 {
+            let mut p = AudioStreamPlayer::new_alloc();
+            p.set_bus(Bus::Music.name());
+            self.base_mut().add_child(&p);
+            self.music_players.push(p);
+        }
+        // Streams still playing when the engine quits are reported as leaks: on a window close
+        // request, stop all audio and quit a few frames later.
+        self.base().get_tree().set_auto_accept_quit(false);
+    }
+
+    fn on_notification(&mut self, what: NodeNotification) {
+        if what == NodeNotification::WM_CLOSE_REQUEST && self.quit_countdown.is_none() {
+            self.shutdown_audio();
+            self.quit_countdown = Some(10);
+        }
+    }
+
+    fn exit_tree(&mut self) {
+        DIRECTOR.with(|d| *d.borrow_mut() = None);
+        self.shutdown_audio();
+    }
+
+    fn process(&mut self, delta: f64) {
+        if let Some(n) = &mut self.quit_countdown {
+            if *n == 0 {
+                self.base().get_tree().quit();
+            } else {
+                *n -= 1;
+            }
+            return;
+        }
+        self.update_music(delta as f32);
+    }
+}
+
+#[godot_api]
+impl AudioDirector {
+    /// Number of SFX events with at least one loaded stream (tests / debug).
+    #[func]
+    pub fn event_count(&self) -> i32 {
+        self.bank.events.len() as i32
+    }
+
+    /// GDScript-facing: play a named event (non-positional).
+    #[func]
+    pub fn play_named(&mut self, event: GString) {
+        self.play_event(&event.to_string(), None, 0.0);
+    }
+}
+
+/// Makes sure every bus exists and sends to Master (in case `default_bus_layout.tres` is
+/// missing or was edited).
+fn ensure_buses() {
+    let mut server = AudioServer::singleton();
+    for bus in Bus::ALL {
+        if server.get_bus_index(bus.name()) < 0 {
+            let idx = server.get_bus_count();
+            server.add_bus();
+            server.set_bus_name(idx, bus.name());
+            server.set_bus_send(idx, Bus::Master.name());
+            godot_print!("[audio] created missing bus {}", bus.name());
+        }
+    }
+}
+
+fn read_text(path: &str) -> Option<String> {
+    FileAccess::file_exists(path).then(|| FileAccess::get_file_as_string(path).to_string())
+}
+
+fn load_stream(path: &str) -> Option<Gd<AudioStream>> {
+    match godot::tools::try_load::<AudioStream>(path) {
+        Ok(s) => Some(s),
+        Err(e) => {
+            godot_warn!("[audio] failed to load {path}: {e}");
+            None
+        }
+    }
+}
+
+impl AudioDirector {
+    /// Stops every voice, loop and track; nothing new plays afterwards.
+    fn shutdown_audio(&mut self) {
+        if self.shut_down {
+            return;
+        }
+        self.shut_down = true;
+        godot_print!(
+            "[audio] shutting down audio before quit; {}",
+            self.stats_line()
+        );
+        self.stop_loops();
+        self.set_ambience(false);
+        self.music_fade = None;
+        for p in &mut self.music_players {
+            p.stop();
+        }
+        for v in &mut self.flat {
+            v.player.stop();
+        }
+        for v in &mut self.world {
+            v.player.stop();
+        }
+    }
+
+    fn load_bank(&mut self) {
+        let Some(src) = read_text(SFX_MANIFEST) else {
+            godot_warn!("[audio] {SFX_MANIFEST} missing; no SFX");
+            return;
+        };
+        match AudioBank::from_manifest(&src) {
+            Ok(bank) => self.bank = bank,
+            Err(e) => {
+                godot_warn!("[audio] bad SFX manifest: {e}");
+                return;
+            }
+        }
+        let paths: Vec<String> = self
+            .bank
+            .events
+            .values()
+            .flat_map(|e| e.paths.iter().cloned())
+            .collect();
+        for path in paths {
+            if let Some(s) = load_stream(&path) {
+                self.streams.insert(path, s);
+            }
+        }
+        if let Some(src) = read_text(MUSIC_MANIFEST) {
+            match parse_music_manifest(&src) {
+                Ok(t) => self.tracks = t,
+                Err(e) => godot_warn!("[audio] bad music manifest: {e}"),
+            }
+        }
+        let music_ok = self
+            .tracks
+            .values()
+            .filter(|t| load_stream(&t.path).is_some())
+            .count();
+        let missing: Vec<&String> = self
+            .bank
+            .events
+            .iter()
+            .filter(|(_, e)| !e.paths.iter().any(|p| self.streams.contains_key(p)))
+            .map(|(name, _)| name)
+            .collect();
+        let server = AudioServer::singleton();
+        let buses: Vec<String> = (0..server.get_bus_count())
+            .map(|i| server.get_bus_name(i).to_string())
+            .collect();
+        // Every stream must decode (instantiate a playback without starting it).
+        let decodable = self
+            .streams
+            .values()
+            .filter(|s| {
+                let mut s = (*s).clone();
+                s.instantiate_playback().is_some()
+            })
+            .count();
+        if missing.is_empty() && decodable == self.streams.len() {
+            godot_print!(
+                "[audio] self-test ok: {} events, {} streams ({} decodable), {} music tracks, buses [{}]{}",
+                self.bank.events.len(),
+                self.streams.len(),
+                decodable,
+                music_ok,
+                buses.join(", "),
+                if self.dry_run {
+                    "; headless: playback requests are counted, not started"
+                } else {
+                    ""
+                }
+            );
+        } else {
+            godot_warn!("[audio] events without a loadable stream: {missing:?}");
+        }
+    }
+
+    fn load_settings(&mut self) {
+        self.volumes = read_text(SETTINGS_PATH)
+            .map(|s| VolumeSettings::from_settings_json(&s))
+            .unwrap_or_default();
+    }
+
+    fn save_settings(&self) {
+        let existing = read_text(SETTINGS_PATH).unwrap_or_default();
+        let json = self.volumes.merge_into_settings_json(&existing);
+        let path = ProjectSettings::singleton()
+            .globalize_path(SETTINGS_PATH)
+            .to_string();
+        if let Err(e) = std::fs::write(&path, json) {
+            godot_warn!("[audio] failed to save {path}: {e}");
+        }
+    }
+
+    fn apply_volumes(&mut self) {
+        let mut server = AudioServer::singleton();
+        for bus in Bus::ALL {
+            let idx = server.get_bus_index(bus.name());
+            if idx >= 0 {
+                server.set_bus_volume_db(idx, linear_to_db(self.volumes.get(bus)));
+            }
+        }
+    }
+
+    fn stats_line(&self) -> String {
+        let parts: Vec<String> = self
+            .played
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect();
+        format!(
+            "music={:?} culled={} played: {}",
+            self.music_track,
+            self.culled,
+            parts.join(" ")
+        )
+    }
+
+    fn pick_stream(
+        &mut self,
+        event: &str,
+    ) -> Option<(Gd<AudioStream>, crate::logic::audio::EventMix)> {
+        let entry = self.bank.get(event)?;
+        let mix = entry.mix;
+        let paths = entry.paths.clone();
+        let i = self.limiter.variation(&mut self.rng, event, paths.len());
+        let stream = self.streams.get(&paths[i]).cloned()?;
+        Some((stream, mix))
+    }
+
+    pub fn play_event(&mut self, event: &str, pos: Option<V2>, extra_db: f32) {
+        if self.shut_down {
+            return;
+        }
+        let Some(entry) = self.bank.get(event) else {
+            return;
+        };
+        let mix = entry.mix;
+        if let Some(p) = pos
+            && distance_gain((p - self.listener).length(), mix.max_distance) <= 0.0
+        {
+            self.culled += 1;
+            return;
+        }
+        let now = now_secs();
+        let active = match pos {
+            Some(_) => count_active(&self.world, event),
+            None => count_active(&self.flat, event),
+        };
+        let decision = self.limiter.decide(event, &mix, now, active);
+        if decision == PlayDecision::Skip {
+            return;
+        }
+        let Some((stream, mix)) = self.pick_stream(event) else {
+            return;
+        };
+        let volume = mix.volume_db + extra_db + jitter(&mut self.rng, mix.volume_jitter_db);
+        let pitch = 1.0 + jitter(&mut self.rng, mix.pitch_jitter);
+        let steal = decision == PlayDecision::StealOldest;
+        match pos {
+            Some(p) => {
+                let mut player = self.take_world_voice(event, steal, now);
+                player.set_stream(&stream);
+                player.set_bus(mix.bus.name());
+                player.set_volume_db(volume);
+                player.set_pitch_scale(pitch);
+                player.set_max_distance(mix.max_distance.min(10_000.0));
+                player.set_attenuation(1.0);
+                player.set_global_position(gv(p));
+                if !self.dry_run {
+                    player.play();
+                }
+            }
+            None => {
+                let mut player = self.take_flat_voice(event, steal, now);
+                player.set_stream(&stream);
+                player.set_bus(mix.bus.name());
+                player.set_volume_db(volume);
+                player.set_pitch_scale(pitch);
+                if !self.dry_run {
+                    player.play();
+                }
+            }
+        }
+        *self.played.entry(event.to_owned()).or_default() += 1;
+    }
+
+    fn take_flat_voice(&mut self, event: &str, steal: bool, now: f64) -> Gd<AudioStreamPlayer> {
+        let idx = pick_voice(&self.flat, event, steal, POOL_FLAT);
+        let idx = match idx {
+            Some(i) => i,
+            None => {
+                let p = AudioStreamPlayer::new_alloc();
+                self.base_mut().add_child(&p);
+                self.flat.push(Voice {
+                    player: p,
+                    event: String::new(),
+                    started: 0.0,
+                });
+                self.flat.len() - 1
+            }
+        };
+        let v = &mut self.flat[idx];
+        v.player.stop();
+        v.event = event.to_owned();
+        v.started = now;
+        v.player.clone()
+    }
+
+    fn take_world_voice(&mut self, event: &str, steal: bool, now: f64) -> Gd<AudioStreamPlayer2D> {
+        let idx = pick_voice(&self.world, event, steal, POOL_2D);
+        let idx = match idx {
+            Some(i) => i,
+            None => {
+                let p = AudioStreamPlayer2D::new_alloc();
+                self.base_mut().add_child(&p);
+                self.world.push(Voice {
+                    player: p,
+                    event: String::new(),
+                    started: 0.0,
+                });
+                self.world.len() - 1
+            }
+        };
+        let v = &mut self.world[idx];
+        v.player.stop();
+        v.event = event.to_owned();
+        v.started = now;
+        v.player.clone()
+    }
+
+    fn set_loop(&mut self, key: &str, event: &str, pos: Option<V2>, local: bool) {
+        let pos = pos.filter(|_| !self.shut_down);
+        let Some(pos) = pos else {
+            if let Some(mut l) = self.loops.remove(key) {
+                l.player.queue_free();
+                l.flat.queue_free();
+            }
+            return;
+        };
+        if let Some(l) = self.loops.get_mut(key) {
+            if l.event == event && l.local == local {
+                if !local {
+                    l.player.set_global_position(gv(pos));
+                }
+                return;
+            }
+            let mut l = self.loops.remove(key).expect("present");
+            l.player.queue_free();
+            l.flat.queue_free();
+        }
+        let Some((stream, mix)) = self.pick_stream(event) else {
+            return;
+        };
+        let mut player = AudioStreamPlayer2D::new_alloc();
+        let mut flat = AudioStreamPlayer::new_alloc();
+        self.base_mut().add_child(&player);
+        self.base_mut().add_child(&flat);
+        if local {
+            flat.set_stream(&stream);
+            flat.set_bus(mix.bus.name());
+            flat.set_volume_db(mix.volume_db);
+            if !self.dry_run {
+                flat.play();
+            }
+        } else {
+            player.set_stream(&stream);
+            player.set_bus(mix.bus.name());
+            player.set_volume_db(mix.volume_db);
+            player.set_max_distance(mix.max_distance.min(10_000.0));
+            player.set_global_position(gv(pos));
+            if !self.dry_run {
+                player.play();
+            }
+        }
+        *self.played.entry(event.to_owned()).or_default() += 1;
+        self.loops.insert(
+            key.to_owned(),
+            LoopVoice {
+                player,
+                flat,
+                event: event.to_owned(),
+                local,
+            },
+        );
+    }
+
+    fn stop_loops(&mut self) {
+        for (_, mut l) in std::mem::take(&mut self.loops) {
+            l.player.queue_free();
+            l.flat.queue_free();
+        }
+    }
+
+    fn set_ambience(&mut self, on: bool) {
+        if !on {
+            if let Some(mut p) = self.ambience_player.take() {
+                p.queue_free();
+            }
+            return;
+        }
+        if self.ambience_player.is_some() || self.shut_down {
+            return;
+        }
+        let Some((stream, mix)) = self.pick_stream(crate::logic::audio::ev::AMBIENCE_CAVE) else {
+            return;
+        };
+        let mut p = AudioStreamPlayer::new_alloc();
+        p.set_stream(&stream);
+        p.set_bus(mix.bus.name());
+        p.set_volume_db(mix.volume_db);
+        self.base_mut().add_child(&p);
+        if !self.dry_run {
+            p.play();
+        }
+        *self
+            .played
+            .entry(crate::logic::audio::ev::AMBIENCE_CAVE.to_owned())
+            .or_default() += 1;
+        self.ambience_player = Some(p);
+    }
+
+    fn set_music(&mut self, track: Option<Track>) {
+        if track == self.music_track || self.shut_down {
+            return;
+        }
+        self.music_track = track;
+        let stream = track
+            .and_then(|t| self.tracks.get(t.manifest_name()))
+            .and_then(|info| load_stream(&info.path));
+        godot_print!("[audio] music -> {track:?}");
+        let duration = self.music_tuning.crossfade;
+        self.start_crossfade(stream, duration);
+    }
+
+    /// Starts `stream` (or silence) on the idle player and crossfades to it.
+    fn start_crossfade(&mut self, stream: Option<Gd<AudioStream>>, duration: f32) {
+        if self.music_players.len() < 2 {
+            return;
+        }
+        // A fade already in progress: cut its outgoing player now.
+        if let Some(f) = self.music_fade.take() {
+            self.music_players[f.from].stop();
+        }
+        let from = self.music_active;
+        let to = 1 - from;
+        let mut p = self.music_players[to].clone();
+        match stream {
+            Some(s) => {
+                p.set_stream(&s);
+                p.set_volume_db(linear_to_db(0.0));
+                if !self.dry_run {
+                    p.play();
+                }
+            }
+            None => p.stop(),
+        }
+        self.music_active = to;
+        self.music_fade = Some(MusicFade {
+            from,
+            progress: 0.0,
+            duration: duration.max(0.01),
+        });
+    }
+
+    fn update_music(&mut self, dt: f32) {
+        if let Some(f) = &mut self.music_fade {
+            f.progress += dt / f.duration;
+            let (out_g, in_g) = crossfade_gains(f.progress);
+            let from = f.from;
+            let done = f.progress >= 1.0;
+            let active = self.music_active;
+            self.music_players[from].set_volume_db(linear_to_db(out_g));
+            self.music_players[active].set_volume_db(linear_to_db(in_g));
+            if done {
+                self.music_players[from].stop();
+                self.music_fade = None;
+            }
+        }
+        // Manifest loop points: before the fade-out at the end, crossfade into the top again.
+        let Some(track) = self.music_track else {
+            return;
+        };
+        if self.music_fade.is_some() || self.music_players.len() < 2 {
+            return;
+        }
+        let Some(loop_end) = self
+            .tracks
+            .get(track.manifest_name())
+            .and_then(|t| t.loop_end)
+        else {
+            return;
+        };
+        let p = &self.music_players[self.music_active];
+        if p.is_playing() && f64::from(p.get_playback_position()) >= loop_end - 0.05 {
+            let stream = p.get_stream();
+            let d = self.music_tuning.loop_crossfade;
+            self.start_crossfade(stream, d);
+        }
+    }
+}
+
+fn count_active<T: GodotClass>(voices: &[Voice<T>], event: &str) -> usize
+where
+    Gd<T>: PlayingQuery,
+{
+    voices
+        .iter()
+        .filter(|v| v.event == event && v.player.playing())
+        .count()
+}
+
+/// Index of the voice to reuse: the oldest voice of `event` when stealing, else any idle voice,
+/// else (pool full) the oldest voice overall. `None` = grow the pool.
+fn pick_voice<T: GodotClass>(
+    voices: &[Voice<T>],
+    event: &str,
+    steal: bool,
+    cap: usize,
+) -> Option<usize>
+where
+    Gd<T>: PlayingQuery,
+{
+    if steal
+        && let Some((i, _)) = voices
+            .iter()
+            .enumerate()
+            .filter(|(_, v)| v.event == event && v.player.playing())
+            .min_by(|a, b| a.1.started.total_cmp(&b.1.started))
+    {
+        return Some(i);
+    }
+    if let Some(i) = voices.iter().position(|v| !v.player.playing()) {
+        return Some(i);
+    }
+    if voices.len() < cap {
+        return None;
+    }
+    voices
+        .iter()
+        .enumerate()
+        .min_by(|a, b| a.1.started.total_cmp(&b.1.started))
+        .map(|(i, _)| i)
+}
+
+/// `is_playing` across the two player classes.
+pub trait PlayingQuery {
+    fn playing(&self) -> bool;
+}
+
+impl PlayingQuery for Gd<AudioStreamPlayer> {
+    fn playing(&self) -> bool {
+        self.is_playing()
+    }
+}
+
+impl PlayingQuery for Gd<AudioStreamPlayer2D> {
+    fn playing(&self) -> bool {
+        self.is_playing()
+    }
+}

@@ -171,7 +171,8 @@ pub const fn anim_name(state: AnimState) -> &'static str {
         AnimState::AttackUp => "slash_up",
         AnimState::AttackDown => "slash_down",
         AnimState::Hurt => "hurt",
-        AnimState::Dead => "death",
+        // Downed reuses the death row (it holds its last frame) until a dedicated row exists.
+        AnimState::Dead | AnimState::Downed => "death",
         AnimState::WallSlide => "wall_slide",
     }
 }
