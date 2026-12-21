@@ -1658,7 +1658,7 @@ fn randomise(d: &mut Dressing, acct: &crate::logic::account::Account) {
         // Optional extras are left off half the time.
         if s.optional()
             && matches!(s, Slot::FaceAcc | Slot::Hip | Slot::Cape | Slot::Headgear)
-            && next_rng(&mut rng) % 2 == 0
+            && next_rng(&mut rng).is_multiple_of(2)
         {
             if GEAR_LOOK_SLOTS.contains(&s) {
                 c.set_look(s, Some(Look::Hidden));
@@ -1677,8 +1677,8 @@ fn randomise(d: &mut Dressing, acct: &crate::logic::account::Account) {
         if !matches!(s, Slot::Body | Slot::Face | Slot::Mouth) {
             c.set_tint(s, tint);
         }
-        let d2 =
-            (next_rng(&mut rng) % 2 == 0).then(|| dyes[(next_rng(&mut rng) as usize) % dyes.len()]);
+        let d2 = (next_rng(&mut rng).is_multiple_of(2))
+            .then(|| dyes[(next_rng(&mut rng) as usize) % dyes.len()]);
         c.set_dye_ext(
             s,
             DyeExt {

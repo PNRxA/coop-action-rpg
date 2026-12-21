@@ -22,8 +22,8 @@ pub fn pattern_on(kind: u8, code: u8) -> bool {
     let v = (code >> 3) & 7;
     match kind {
         1 => v % 4 < 2,                                      // stripes
-        2 => ((u / 2) + (v / 2)) % 2 == 0,                   // checks
-        3 => u % 4 == 0,                                     // pinstripes
+        2 => ((u / 2) + (v / 2)).is_multiple_of(2),          // checks
+        3 => u.is_multiple_of(4),                            // pinstripes
         4 => u % 4 == 1 && v % 4 == 1,                       // dots
         5 => (u % 4).abs_diff(2) + (v % 4).abs_diff(2) == 2, // diamonds
         6 => v == 5 || v == 6,                               // hem band

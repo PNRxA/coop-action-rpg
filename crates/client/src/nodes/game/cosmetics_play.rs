@@ -273,11 +273,7 @@ impl Game {
             .replace([':', 'T'], "-");
         self.cos.photos += 1;
         let path = format!("{dir}/photo_{stamp}_{}.png", self.cos.photos);
-        if godot::classes::DisplayServer::singleton()
-            .get_name()
-            .to_string()
-            == "headless"
-        {
+        if godot::classes::DisplayServer::singleton().get_name() == "headless" {
             godot_print!("[photo] no frame to save (headless) {path}");
             return;
         }

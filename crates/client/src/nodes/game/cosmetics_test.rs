@@ -325,7 +325,7 @@ impl Game {
     // -- crowd ----------------------------------------------------------------------------------
 
     fn crowd_spawn(&mut self, s: &mut Session, n: usize) {
-        let feet = s.player.bind().feet();
+        let t0 = godot::classes::Time::singleton().get_ticks_usec();
         for i in 0..n {
             let mut r = RemotePlayer::new_alloc();
             r.set_name(&format!("Crowd_{i}"));
@@ -334,10 +334,10 @@ impl Game {
             r.bind_mut().setup(NAMES[i % NAMES.len()], &look);
             self.cos.test.crowd.push(r);
         }
-        let _ = feet;
+        let ms = (godot::classes::Time::singleton().get_ticks_usec() - t0) as f64 / 1000.0;
         let (composed, hits) = crate::nodes::appearance_rig::compose_stats();
         godot_print!(
-            "[perf-cos] crowd of {n} spawned (layered={}) composed={composed} cache_hits={hits}",
+            "[perf-cos] crowd of {n} spawned (layered={}) composed={composed} cache_hits={hits} spawn_ms={ms:.1}",
             self.opts.layered_rig
         );
         self.cos.test.t = 0.0;
@@ -386,7 +386,7 @@ impl Game {
                 * 1000.0;
             let fps = Engine::singleton().get_frames_per_second();
             self.cos.test.samples.push((draws as f64, frame_ms));
-            if self.cos.test.samples.len() % 60 == 0 {
+            if self.cos.test.samples.len().is_multiple_of(60) {
                 let k = self.cos.test.samples.len() as f64;
                 let (sd, sf) = self
                     .cos

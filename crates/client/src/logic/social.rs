@@ -41,7 +41,7 @@ pub fn emote_pose(id: u8) -> Option<(coop_protocol::AnimState, Option<f32>)> {
     use coop_protocol::AnimState as A;
     Some(match id {
         0 => (A::Wave, Some(2.0)),
-        2 | 3 | 4 => (A::Cheer, Some(1.6)),
+        2..=4 => (A::Cheer, Some(1.6)),
         9 | 10 => (A::Sit, None),
         11 => (A::Lean, None),
         12 => (A::Dance, None),

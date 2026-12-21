@@ -67,13 +67,13 @@ impl Follow {
             // walkers snap to the owner's floor height
             self.pos.y += (target.y - self.pos.y) * (dt * 10.0).min(1.0);
         }
-        self.vel = self.vel + acc * dt;
+        self.vel += acc * dt;
         let max = 260.0;
         let sp = self.vel.length();
         if sp > max {
             self.vel = self.vel * (max / sp);
         }
-        self.pos = self.pos + self.vel * dt;
+        self.pos += self.vel * dt;
         if self.vel.x.abs() > 6.0 {
             self.facing = if self.vel.x > 0.0 { 1 } else { -1 };
         } else {

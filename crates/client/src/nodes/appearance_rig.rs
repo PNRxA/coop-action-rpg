@@ -80,12 +80,15 @@ pub struct ComposedLook {
     pub art_layers: usize,
 }
 
+/// Decoded RGBA8 bytes, width, height and the tick it was last used.
+type CachedImage = (Rc<Vec<u8>>, u32, u32, u64);
+
 thread_local! {
     static SHEET: RefCell<Option<AnimSheet>> = const { RefCell::new(None) };
     static EXISTS: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
     static LOGGED: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
     /// path -> (RGBA8 bytes, width, height), with a use counter for eviction.
-    static IMAGES: RefCell<HashMap<String, (Rc<Vec<u8>>, u32, u32, u64)>> = RefCell::new(HashMap::new());
+    static IMAGES: RefCell<HashMap<String, CachedImage>> = RefCell::new(HashMap::new());
     static COMPOSED: RefCell<HashMap<u64, (ComposedLook, u64)>> = RefCell::new(HashMap::new());
     static TICK: RefCell<u64> = const { RefCell::new(0) };
     static STATS: RefCell<(u64, u64)> = const { RefCell::new((0, 0)) };
