@@ -163,6 +163,8 @@ pub(super) struct TrialSession {
     escort_t: f32,
     /// Plates I stood on lately (lock -> seconds ago) and tethers we hit, for Kinship.
     my_plates: BTreeMap<u8, f32>,
+    /// The plate I stand on now (its click plays when I step on).
+    standing_plate: Option<usize>,
     /// The room's mechanic data.
     pub(super) plates: Vec<Plate>,
     pub(super) slots: Vec<Vec<u32>>,
@@ -266,6 +268,7 @@ impl TrialSession {
             gloom_tick: 0.0,
             escort_t: 0.0,
             my_plates: BTreeMap::new(),
+            standing_plate: None,
             plates: Vec::new(),
             slots: Vec::new(),
             altar: V2::ZERO,
@@ -1584,11 +1587,19 @@ impl Game {
                 for v in s.trials.my_plates.values_mut() {
                     *v += dt;
                 }
-                for p in &s.trials.plates {
+                let mut on = None;
+                for (i, p) in s.trials.plates.iter().enumerate() {
                     if tr::on_plate(p.pos, feet) && run.open & (1 << p.lock) == 0 {
                         s.trials.my_plates.insert(p.lock, 0.0);
+                        on = Some(i);
                     }
                 }
+                // Stepping onto a plate: its click (each client for its own feet).
+                if on.is_some() && on != s.trials.standing_plate {
+                    let at = s.trials.plates[on.unwrap_or(0)].pos;
+                    audio::play_at(crate::logic::audio::ev::TRIAL_PLATE, at);
+                }
+                s.trials.standing_plate = on;
                 let opened: Vec<u8> = s
                     .trials
                     .my_plates

@@ -22,6 +22,9 @@ Code: rules `crates/client/src/logic/trials.rs` (pure, unit-tested), play
 - **The bell** (Up) begins the run: a 4 s countdown, then the start gate opens. Anyone can ring
   it; there is no ready check (a late friend simply joins mid-run). The bell also offers
   *Leave the trial* (back to the Trial Gate) and, after a clear, the results again.
+- **Inside a running trial** Up is the lantern and the bell; trading waits for the antechamber
+  or the end (no "Up: trade", the Party window's trade says "Trade after the trial"). Reviving,
+  pings, emotes and chat work as anywhere.
 - **Dying** respawns you in the antechamber (not at your last shrine); the start gate stays
   open, so you run back in. Falls cost score.
 - A run ends when its goal is met; the **results panel** (the world events' presentation)
@@ -34,9 +37,9 @@ Code: rules `crates/client/src/logic/trials.rs` (pure, unit-tested), play
 
 | Trial | Mechanic | Scaling with the party | Solo |
 | --- | --- | --- | --- |
-| **Gloam Crossing** (ruins) | Carry a lantern from the gate to the altar at the far end of a dark crossing. The bearer can't attack, dash or cast; outside its light the gloom drains 3 % of Max HP a second (after 2 s). Each hit the bearer takes dims the flame (-6, -20 for going down, never below 10); the flame is the bonus and sets the light's radius. | Usual enemy HP / damage scaling; the bearer needs guarding, the light keeps the party together. | Set the lantern down (Up), fight in its light, pick it up again. |
-| **Twinlock Vault** (foundry) | Two paths, upper and lower. Each of three locks has a plate on each path and opens only while both are held; a plate keeps holding for a moment after you step off (the latch). The last hall has four plates. A plate whose latch runs out without its lock opening is a miss. | Latch: 8 s alone, 2.5 s for two, 2 s for three or more (stand on both at once). | Latch 8 s: hold one plate, climb or drop through the shaft beside it to the twin. |
-| **Tethered Hall** (crystal) | Four waves of foes bound in tethers (a glowing line). Fell every foe of a tether within the window that starts when the first falls, or the fallen rise again at full HP (a miss). | Tether size 2 (1-2 players), 3 (3-5), 4 (6+); tethers per wave 1 / 2 / 2-3 / 3-4; window 8 s alone, 4.5 s for two, 3.5 s for more. Tether members start in different quarters of the hall. | Tethers of two with an 8 s window. |
+| **Gloam Crossing** (ruins) | Carry a lantern from the gate to the altar at the far end of a dark crossing. The bearer can't attack, dash or cast; outside its light the gloom drains 2 % of Max HP a second (after 3 s). Each hit the bearer takes dims the flame (-6, -20 for going down, never below 10); the flame is the bonus and sets the light's radius. | Usual enemy HP / damage scaling; the bearer needs guarding, the light keeps the party together. | Set the lantern down (Up), fight in its light, pick it up again. |
+| **Twinlock Vault** (foundry) | Two paths, upper and lower. Each of three locks has a plate on each path and opens only while both are held; a plate keeps holding for a moment after you step off (the latch). The last hall has four plates. A plate whose latch runs out without its lock opening is a miss. | Latch: 12 s alone (16 s at the last hall's four plates), 2.5 s for two, 2 s for three or more (stand on both at once); 6 s when there are fewer players than the lock's plates (two at the last hall). | Latch 12 s: climb to the upper plate first, then drop through the shaft beside it to the twin. |
+| **Tethered Hall** (crystal) | Four waves of foes bound in tethers (a glowing line). Fell every foe of a tether within the window that starts when the first falls, or the fallen rise again at full HP (a miss). | Tether size 2 (1-2 players), 3 (3-5), 4 (6+); tethers per wave 1 / 2 / 2-3 / 3-4; window 12 s alone, 4.5 s for two, 3.5 s for more. Tether members start in different quarters of the hall. | Tethers of two with a 12 s window: wear both down, then fell them. |
 
 The run's level (enemies, loot, rewards) is the opener's Combat level (1-50), carried in the
 run id, so a friend at any level can join.
@@ -46,7 +49,8 @@ run id, so a friend at any level can join.
 One trial a week, with one of the Sounding's modifiers (Thick Hide, Sharp Teeth, Swift Foes,
 Elite Tide, Glass Lantern, Thin Air, Volatile Deep; not the room-only ones), picked from the
 same week number as the Sounding (`logic::trials::featured`). Its first clear each week pays
-12 extra seals.
+12 extra seals. The week that counts is the one the run began in (`WeekLock`: locked when the
+run leaves the lobby), so a run that crosses the week's end keeps its bonus.
 
 ## Score, ranks, records
 
@@ -121,6 +125,11 @@ Gloamwalker Coat (45), together the Seal-Bearer set. They can't be earned any ot
   every phase change, when the world roster changes (someone joins the world or moves) and
   every 15 s while open; the relay passes it to the whole world, like chat. The board lists
   runs from the roster (players in trial zones) and the notices.
+- **Abandoned runs**: run ids are never reused, so a trial zone the relay remembers as left
+  empty (its gates opened or foes felled) with nobody in it is a run everyone left mid-way. Its
+  state left with the last player: whoever comes in by that id (a stale link, a reconnect
+  after everyone left) is sent back to the Trial Gate with "That trial run was abandoned", not
+  shown a lobby with the old gates and foes (`Game::trials_on_welcome`).
 - **Late joiners** get the state from the authority on arrival; a joiner mid-run plays on
   (more plate holders, tether size from the next wave, a defender for the bearer).
 - Rewards and records are each client's own, from the same final state (`Run::outcome`).
@@ -150,6 +159,12 @@ Every room has its spawn and bell left of a one-tile doorway with the start gate
   `trials-lantern-coop`, `trials-plates-coop`, `trials-linked-coop` (two players, joined from
   the board), `trials-latejoin` (a third joins a running hall), `trials-handover` (the bearer's
   client dies mid-carry, then the authority's while carrying), `trials-eight` (eight players).
+- `trials-week` (the week turns mid-run, the featured bonus is still paid), `trials-abandon`
+  (an abandoned run's id entered again), `trials-pilot-lantern` (two human-like pilots without
+  teamwork: gloom damage and hits on the bearer dimming the flame, seen on both clients, no
+  trade prompt mid-run), `trials-input` (the board, shop, wearing the badge, bell and Help with
+  real keys and a gamepad).
+- Measurements: `scripts/trial_measure.sh` with the pilot (see "Measured" below).
 - Test hooks: `--trial-bot` (plays the trial it is in by short teleports: rings the bell once
   `--trial-wait=N` players are in; `--trial-bearer` takes the lantern), `--trial-open=l,p,k`
   (`f` = the featured trial; one after another with `--trial-leave`), `--trial-join`,
