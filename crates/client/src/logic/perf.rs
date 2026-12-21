@@ -105,6 +105,9 @@ impl Sys {
 thread_local! {
     static ON: Cell<bool> = const { Cell::new(false) };
     static ACC: RefCell<[u64; SYS_COUNT]> = const { RefCell::new([0; SYS_COUNT]) };
+    /// Rust allocations made inside each system's spans (any thread meanwhile, but the
+    /// network thread allocates little).
+    static ALLOC_ACC: RefCell<[u64; SYS_COUNT]> = const { RefCell::new([0; SYS_COUNT]) };
 }
 
 /// Turns span timing on or off for this thread (the game thread).
@@ -120,22 +123,29 @@ pub fn enabled() -> bool {
 #[must_use = "a span measures until it is dropped"]
 pub struct Span {
     sys: Sys,
-    start: Option<Instant>,
+    start: Option<(Instant, u64)>,
 }
 
 pub fn span(sys: Sys) -> Span {
     Span {
         sys,
-        start: enabled().then(Instant::now),
+        start: enabled().then(|| (Instant::now(), allocs().0)),
     }
 }
 
 impl Drop for Span {
     fn drop(&mut self) {
-        if let Some(t) = self.start {
+        if let Some((t, a)) = self.start {
             add(self.sys, t.elapsed().as_nanos() as u64);
+            let n = allocs().0 - a;
+            ALLOC_ACC.with(|acc| acc.borrow_mut()[self.sys.index()] += n);
         }
     }
+}
+
+/// Allocations per system since the last call (and resets them).
+pub fn take_allocs() -> [u64; SYS_COUNT] {
+    ALLOC_ACC.with(|a| std::mem::replace(&mut *a.borrow_mut(), [0; SYS_COUNT]))
 }
 
 /// Adds `ns` to `sys` (when enabled).

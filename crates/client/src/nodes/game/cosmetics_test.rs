@@ -32,6 +32,13 @@ pub(super) struct CosTest {
     samples: Vec<(f64, f64)>,
 }
 
+impl CosTest {
+    /// Puppets of `--cosmetics-test=crowd=N` (perf harness scene stats).
+    pub(super) fn crowd_len(&self) -> usize {
+        self.crowd.len()
+    }
+}
+
 fn random_look(seed: u64) -> Appearance {
     let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
     let mut next = || {

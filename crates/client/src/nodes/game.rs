@@ -1126,7 +1126,7 @@ impl Game {
         // 7. Outgoing snapshots.
         let _span = perf::span(Sys::Send);
         perf::update_scene(|sc| {
-            sc.remotes = s.remotes.len() as u32;
+            sc.remotes = (s.remotes.len() + self.cos.test.crowd_len()) as u32;
             sc.enemies = s.enemies.len() as u32;
         });
         if s.net.is_some() && s.my_id.is_some() {

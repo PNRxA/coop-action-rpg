@@ -81,6 +81,7 @@ struct Record {
     objects: Vec<f64>,
     primitives: Vec<f64>,
     sys: Vec<Vec<f64>>,
+    sys_allocs: Vec<u64>,
     nodes_max: f64,
     lights_max: u32,
     remotes_max: u32,
@@ -162,8 +163,9 @@ impl INode for PerfProbe {
             self.update_overlay(dt_ms, da);
         }
         let spans = perf::take();
+        let span_allocs = perf::take_allocs();
         if self.cfg.harness.is_some() && !self.done {
-            self.harness_frame(dt_ms, da, db, &spans);
+            self.harness_frame(dt_ms, da, db, &spans, &span_allocs);
         }
         if let Some(every) = self.cfg.soak {
             let due = self
@@ -186,7 +188,14 @@ fn render_info(i: RenderingInfo) -> f64 {
 }
 
 impl PerfProbe {
-    fn harness_frame(&mut self, dt_ms: f64, da: u64, db: u64, spans: &[u64; SYS_COUNT]) {
+    fn harness_frame(
+        &mut self,
+        dt_ms: f64,
+        da: u64,
+        db: u64,
+        spans: &[u64; SYS_COUNT],
+        span_allocs: &[u64; SYS_COUNT],
+    ) {
         if self.frame <= u64::from(self.cfg.warmup) {
             return;
         }
@@ -194,6 +203,7 @@ impl PerfProbe {
             let t = crate::net::traffic::totals();
             Record {
                 sys: vec![Vec::new(); SYS_COUNT],
+                sys_allocs: vec![0; SYS_COUNT],
                 rss_start: perf::rss_bytes(),
                 bytes_in: t.0,
                 bytes_out: t.1,
@@ -212,6 +222,7 @@ impl PerfProbe {
             .push(render_info(RenderingInfo::TOTAL_PRIMITIVES_IN_FRAME));
         for (i, ns) in spans.iter().enumerate() {
             rec.sys[i].push(*ns as f64 / 1e6);
+            rec.sys_allocs[i] += span_allocs[i];
         }
         rec.nodes_max = rec.nodes_max.max(monitor(Monitor::OBJECT_NODE_COUNT));
         let sc = perf::scene();
@@ -259,6 +270,17 @@ impl PerfProbe {
                 if i > 0 { "," } else { "" },
                 s.name(),
                 Summary::of(&rec.sys[i]).json()
+            );
+        }
+        j.push_str("},\"sys_allocs_per_frame\":{");
+        let frames = rec.frame_ms.len().max(1) as f64;
+        for (i, s) in Sys::ALL.iter().enumerate() {
+            let _ = write!(
+                j,
+                "{}\"{}\":{:.1}",
+                if i > 0 { "," } else { "" },
+                s.name(),
+                rec.sys_allocs[i] as f64 / frames
             );
         }
         j.push_str("},\"events_ms\":{");
