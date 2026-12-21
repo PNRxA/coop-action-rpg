@@ -778,7 +778,6 @@ fn lobber_backs_off_then_lobs_a_spread() {
         .collect();
     assert_eq!(shots.len(), usize::from(b.def.ai.shots), "a full volley");
     // Every bomb lands near the locked spot, and not all on it.
-    let g = projectile_def(projectile_id("cinder")).unwrap().gravity;
     let mut landing = Vec::new();
     for (pos, vel) in shots {
         let mut p = Projectile::new(
@@ -793,7 +792,6 @@ fn lobber_backs_off_then_lobs_a_spread() {
                 break;
             }
         }
-        let _ = g;
         landing.push(p.pos.x);
     }
     assert!(

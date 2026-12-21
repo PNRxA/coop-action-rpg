@@ -53,13 +53,15 @@ fn biome_color(b: Biome) -> Color {
     }
 }
 
-/// Builds the full-screen map control.
+/// Builds the full-screen map control. `waypoints`: lit waypoints to mark (zone id, selected
+/// as the fast-travel destination).
 pub fn build(
     world: &WorldDef,
     discovered: &BTreeSet<String>,
     current: &str,
     me: V2,
     party: &[MapMember],
+    waypoints: &[(String, bool)],
 ) -> Gd<Control> {
     let mut root = Control::new_alloc();
     root.set_anchors_preset(LayoutPreset::FULL_RECT);
@@ -176,6 +178,27 @@ pub fn build(
             Color::from_rgb(0.4, 0.9, 1.0),
         ));
         legend_y += 9.0;
+    }
+    // Lit waypoints (amber), the selected destination larger with a white rim.
+    for (zone, selected) in waypoints {
+        let Some(wp) = world.zone(zone).and_then(|z| z.waypoint()) else {
+            continue;
+        };
+        if let Some(at) = zone_px(zone, wp.feet()) {
+            let r = if *selected { 4.0 } else { 2.5 };
+            if *selected {
+                root.add_child(&rect(
+                    at - Vector2::ONE * (r + 1.0),
+                    Vector2::ONE * (2.0 * r + 2.0),
+                    Color::WHITE,
+                ));
+            }
+            root.add_child(&rect(
+                at - Vector2::ONE * r,
+                Vector2::ONE * 2.0 * r,
+                Color::from_rgb(0.96, 0.77, 0.35),
+            ));
+        }
     }
     if let Some(at) = zone_px(current, me) {
         root.add_child(&rect(

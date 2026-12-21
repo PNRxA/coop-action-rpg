@@ -283,21 +283,20 @@ grep -q "entered cinder_gate from hub" "$LOGS/wp2.log" || fail "second-session f
 for l in wp1 wp2; do no_errors "$LOGS/$l.log" || fail "errors in $l"; done
 
 echo "== zone memory (two clients: kills persist across leave/re-enter, a rest revives)"
-# Alpha clears part of rootwound, leaves for the hub (the zone is now empty), rests later.
-"$GODOT" --headless --path godot --quit-after 6000 -- --connect="$URL" --world=memory --zone=rootwound --name=Alpha --bot --fight --hit-mul=8 --invulnerable --zone-hop-after=25 --rest-after=70 --profile=mem-a >"$LOGS/mema.log" 2>&1 &
-A=$!
-sleep 40
-# Bravo walks into the empty rootwound: it simulates the zone from Alpha's last snapshot.
-"$GODOT" --headless --path godot --quit-after 3600 -- --connect="$URL" --world=memory --zone=rootwound --name=Bravo --bot --route= --invulnerable --profile=mem-b >"$LOGS/memb.log" 2>&1 &
+# Bravo waits in the hub (keeping the world alive). Alpha clears part of rootwound and leaves
+# the world; rootwound is now empty. Bravo walks in: it simulates the zone from Alpha's last
+# snapshot (the dead stay dead), then rests: the fallen come back.
+"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=memory --zone=hub --name=Bravo --bot --route= --invulnerable --enter-zone-after=40:rootwound --rest-after=55 --profile=mem-b >"$LOGS/memb.log" 2>&1 &
 B=$!
+sleep 2
+"$GODOT" --headless --path godot --quit-after 4000 -- --connect="$URL" --world=memory --zone=rootwound --name=Alpha --bot --fight --hit-mul=8 --invulnerable --profile=mem-a >"$LOGS/mema.log" 2>&1 &
+A=$!
 wait "$A" "$B"
 BID=$(wid "$LOGS/memb.log")
 grep -q "\[combat\] kill e=" "$LOGS/mema.log" || fail "Alpha killed nothing in rootwound"
-grep -q "test hook: leaving rootwound for hub" "$LOGS/mema.log" || fail "Alpha never left rootwound"
-grep -q "zone welcome: zone=rootwound authority=$BID" "$LOGS/memb.log" || fail "Bravo is not the authority of the empty zone"
+grep -q "zone welcome: zone=rootwound authority=$BID present=\[\]" "$LOGS/memb.log" || fail "Bravo is not the authority of the empty zone"
 grep -qE "\[zone\] memory: [0-9]+ enemies, [1-9][0-9]* still down" "$LOGS/memb.log" || fail "the dead did not stay dead for the next authority"
-grep -q "\[zone\] rested: the world's enemies return" "$LOGS/mema.log" || fail "Alpha did not rest"
-grep -q "Alpha rested: foes stir again" "$LOGS/memb.log" || fail "Bravo did not hear the rest"
+grep -q "\[zone\] rested: the world's enemies return" "$LOGS/memb.log" || fail "Bravo did not rest"
 grep -qE "\[zone\] [1-9][0-9]* fallen enemies return in rootwound" "$LOGS/memb.log" || fail "the rest did not bring rootwound's dead back"
 for l in mema memb; do no_errors "$LOGS/$l.log" || fail "errors in $l"; done
 echo "   $(grep -oE "memory: [0-9]+ enemies, [0-9]+ still down \(empty [0-9]+s\)" "$LOGS/memb.log" | head -1)"

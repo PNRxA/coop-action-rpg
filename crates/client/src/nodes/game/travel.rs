@@ -189,6 +189,7 @@ pub(super) struct ZoneFlow {
     /// `--waypoint-tour=a,b`: zones to fast-travel to in order (test hook).
     waypoint_tour: Option<(Vec<String>, f32)>,
     rest_after: Option<f32>,
+    enter_after: Option<(f32, String)>,
     /// `--exit-tour`: (zone, exit) pairs still to walk through, the one in progress, links ok.
     exit_tour: Option<ExitTour>,
 }
@@ -221,6 +222,8 @@ struct ZoneArgs {
     rest_after: Option<f32>,
     /// Test hook: walk through every exit of every zone and check where it leads.
     exit_tour: bool,
+    /// Test hook: travel to this zone (its spawn) after this many seconds.
+    enter_after: Option<(f32, String)>,
 }
 
 fn zone_args() -> ZoneArgs {
@@ -245,6 +248,10 @@ fn zone_args() -> ZoneArgs {
             a.rest_after = v.parse().ok();
         } else if arg == "--exit-tour" {
             a.exit_tour = true;
+        } else if let Some(v) = arg.strip_prefix("--enter-zone-after=") {
+            a.enter_after = v
+                .split_once(':')
+                .and_then(|(t, z)| Some((t.parse().ok()?, z.to_owned())));
         } else if let Some(v) = arg.strip_prefix("--waypoint-tour=") {
             a.waypoint_tour = Some(
                 v.split(',')
@@ -367,6 +374,7 @@ impl ZoneFlow {
             join_ally: None,
             waypoint_tour: args.waypoint_tour.map(|z| (z, 2.0)),
             rest_after: args.rest_after,
+            enter_after: args.enter_after,
             exit_tour: args.exit_tour.then(|| ExitTour {
                 todo: world_def()
                     .zones
@@ -444,6 +452,11 @@ impl ZoneFlow {
 }
 
 fn panel_box(lines: &[(String, bool)], width: f32, at_bottom: bool) -> Gd<Control> {
+    let y = if at_bottom { 270.0 } else { 110.0 };
+    panel_box_at(lines, width, Vector2::new((640.0 - width) / 2.0, y))
+}
+
+fn panel_box_at(lines: &[(String, bool)], width: f32, pos: Vector2) -> Gd<Control> {
     let mut root = Control::new_alloc();
     root.set_anchors_preset(LayoutPreset::FULL_RECT);
     root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
@@ -468,8 +481,7 @@ fn panel_box(lines: &[(String, bool)], width: f32, at_bottom: bool) -> Gd<Contro
     }
     panel.add_child(&col);
     panel.set_custom_minimum_size(Vector2::new(width, 0.0));
-    let y = if at_bottom { 270.0 } else { 110.0 };
-    panel.set_position(Vector2::new((640.0 - width) / 2.0, y));
+    panel.set_position(pos);
     root.add_child(&panel);
     root
 }
@@ -814,12 +826,21 @@ impl Game {
             }
         }
         let feet = s.player.bind().feet();
+        let lit: Vec<(String, bool)> = s
+            .zone
+            .world
+            .zones
+            .values()
+            .filter(|z| z.start || s.zone.progress.waypoints.contains(&z.id))
+            .map(|z| (z.id.clone(), false))
+            .collect();
         let c = world_map::build(
             &s.zone.world,
             &s.zone.progress.discovered,
             &s.zone.zone_id,
             feet,
             &party,
+            &lit,
         );
         let c = s.zone.show_overlay(c);
         s.zone.overlay = Some(Overlay::Map(c));
@@ -926,20 +947,34 @@ impl Game {
             ));
         }
         lines.push(("Up/Down choose, Jump confirm, Dash close".to_owned(), false));
-        let panel = panel_box(&lines, 300.0, false);
+        // At a waypoint the list sits on the right, over the world map.
+        let panel = if waypoint {
+            panel_box_at(&lines, 230.0, Vector2::new(400.0, 36.0))
+        } else {
+            panel_box(&lines, 300.0, false)
+        };
         let root = if waypoint {
-            // The world map behind the list, with the highlighted destination's zone current.
+            // The world map behind the list: lit waypoints marked, the selection highlighted.
             let focus = match &options[sel].1 {
-                MenuOpt::Waypoint(z) | MenuOpt::Ally(z, _) => z.clone(),
-                _ => s.zone.zone_id.clone(),
+                MenuOpt::Waypoint(z) | MenuOpt::Ally(z, _) => Some(z.clone()),
+                _ => None,
             };
+            let lit: Vec<(String, bool)> = s
+                .zone
+                .world
+                .zones
+                .values()
+                .filter(|z| z.start || s.zone.progress.waypoints.contains(&z.id))
+                .map(|z| (z.id.clone(), focus.as_deref() == Some(z.id.as_str())))
+                .collect();
             let feet = s.player.bind().feet();
             let mut map = world_map::build(
                 &s.zone.world,
                 &s.zone.progress.discovered,
-                &focus,
+                &s.zone.zone_id,
                 feet,
                 &[],
+                &lit,
             );
             map.add_child(&panel);
             map
@@ -1235,6 +1270,15 @@ impl Game {
         self.zone_test_hooks(s);
         self.waypoint_tour_hook(s, dt);
         self.exit_tour_hook(s, dt);
+        if s.zone
+            .enter_after
+            .as_ref()
+            .is_some_and(|(t, _)| s.time >= *t)
+            && let Some((_, zone)) = s.zone.enter_after.take()
+        {
+            godot_print!("[zone] test hook: travelling to {zone}");
+            self.start_travel(s, &zone, Arrival::Spawn);
+        }
         if s.zone.rest_after.is_some_and(|t| s.time >= t) {
             s.zone.rest_after = None;
             godot_print!("[zone] test hook: resting in {}", s.zone.zone_id);
