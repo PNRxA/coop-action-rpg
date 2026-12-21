@@ -430,7 +430,7 @@ impl PerfProbe {
         let mut o = PerfOverlay::new_alloc();
         o.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         o.set_position(Vector2::new(4.0, 4.0));
-        o.set_size(Vector2::new(300.0, 132.0));
+        o.set_size(Vector2::new(216.0, 92.0));
         layer.add_child(&o);
         self.base_mut().add_child(&layer);
         self.text_t = 0.0;
@@ -521,7 +521,7 @@ pub struct PerfOverlay {
 impl IControl for PerfOverlay {
     fn draw(&mut self) {
         let size = self.base().get_size();
-        let gh = 40.0;
+        let gh = 26.0;
         let graph = std::mem::take(&mut self.graph);
         let text = self.text.clone();
         let mut b = self.base_mut();
@@ -555,8 +555,8 @@ impl IControl for PerfOverlay {
         }
         if let Some(font) = ThemeDb::singleton().get_fallback_font() {
             for (i, line) in text.lines().enumerate() {
-                b.draw_string_ex(&font, Vector2::new(4.0, gh + 16.0 + i as f32 * 15.0), line)
-                    .font_size(12)
+                b.draw_string_ex(&font, Vector2::new(3.0, gh + 13.0 + i as f32 * 12.0), line)
+                    .font_size(10)
                     .done();
             }
         }
