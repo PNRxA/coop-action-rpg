@@ -73,6 +73,10 @@ pub struct LaunchOptions {
     /// Testing (windowed): screenshots of the Skills screen, two trees, a level-up toast in
     /// play and the HUD, saved here (`game/skills_menu.rs`).
     pub skills_shot: Option<String>,
+    /// Testing (authority hand-over): from this many seconds in, the authority holds other
+    /// players' hits without resolving them, then leaves the world 0.6 s after the first, so their
+    /// in-flight hits must be replayed by the next authority (exactly once).
+    pub hold_hits_after: Option<f32>,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -137,6 +141,7 @@ impl LaunchOptions {
                 "--bar" => o.bar = list(val),
                 "--relics" => o.relics = list(val),
                 "--hurt-self" => o.hurt_self = val.and_then(|v| v.parse().ok()),
+                "--hold-hits-after" => o.hold_hits_after = val.and_then(|v| v.parse().ok()),
                 "--shot-every" => {
                     o.shot_every = val.and_then(|v| v.parse().ok()).filter(|v: &f32| *v > 0.05)
                 }

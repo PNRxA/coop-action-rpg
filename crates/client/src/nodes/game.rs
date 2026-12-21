@@ -815,6 +815,7 @@ impl Game {
         self.kit_after_player(s, &out);
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
         self.combat_after_player(s, &out, dt);
+        self.combat_hold_hits_tick(s);
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
         // 3b. Zone: exits, props, hazards, checkpoints.

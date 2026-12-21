@@ -227,6 +227,13 @@ impl Session {
 // Hooks called from the session tick
 // ---------------------------------------------------------------------------------------------
 
+thread_local! {
+    /// Hits held by the `--hold-hits-after` test hook.
+    static HELD_HITS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// Session time of the first held hit (-1: none yet).
+    static HELD_FIRST: std::cell::Cell<f32> = const { std::cell::Cell::new(-1.0) };
+}
+
 impl Game {
     /// Before the local player's tick: fight bot, downed lock-out, interact/ping, hit-stop.
     pub(super) fn combat_input(
@@ -1343,6 +1350,39 @@ impl Game {
         );
     }
 
+    /// Test hook `--hold-hits-after=T`: the authority sits on other players' hits (never
+    /// resolving them) from T, and leaves the world 0.6 s after the first.
+    fn combat_holding_hits(&mut self, s: &mut Session, from: PlayerId, seq: u32) -> bool {
+        let Some(t) = self.opts.hold_hits_after else {
+            return false;
+        };
+        if !s.is_authority() || s.time < t {
+            return false;
+        }
+        godot_print!("[combat] test hook: holding hit #{}:{seq}", from.0);
+        HELD_HITS.with(|h| h.set(h.get() + 1));
+        HELD_FIRST.with(|h| {
+            if h.get() < 0.0 {
+                h.set(s.time);
+            }
+        });
+        true
+    }
+
+    /// Test hook: leave the world soon after the first held hit (well inside the ledger's
+    /// time-to-live, as when an authority quits or crashes between a hit and its ack).
+    pub(super) fn combat_hold_hits_tick(&mut self, s: &mut Session) {
+        let first = HELD_FIRST.with(std::cell::Cell::get);
+        if let Some(t) = self.opts.hold_hits_after
+            && ((first >= 0.0 && s.time >= first + 0.6) || s.time >= t + 30.0)
+            && s.net.is_some()
+        {
+            godot_print!("[combat] test hook: leaving with held hits");
+            self.opts.hold_hits_after = None;
+            self.rpg.quit_requested = true;
+        }
+    }
+
     /// We just became the authority (migration or lost connection): replay un-acked hits.
     pub(super) fn combat_on_authority(&mut self, s: &mut Session) {
         let replay = s.combat.ledger.take_for_replay();
@@ -1446,6 +1486,9 @@ impl Game {
                 crit,
                 knockback,
             } => {
+                if self.combat_holding_hits(s, from, seq) {
+                    return;
+                }
                 if s.is_authority() {
                     self.apply_hit(
                         s,
@@ -1486,6 +1529,9 @@ impl Game {
                     power,
                     stacks,
                 };
+                if self.combat_holding_hits(s, from, seq) {
+                    return;
+                }
                 if s.is_authority() {
                     self.apply_hit_ex(
                         s,
