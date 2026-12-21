@@ -485,7 +485,9 @@ def thumbnails(out_root, cat, dyes):
             d = [dyes["tanbark"], dyes["straw"], dyes["straw"]]
         if layer == "brows":
             d = [dyes["loam"]] * 3
-        look = {"body": (1, (95, 88, 110))}
+        # A light stone mannequin: the old dark one (95, 88, 110) merged with dark pieces and the
+        # dark grid cells at 640x360.
+        look = {"body": (1, (178, 170, 190))}
         if layer not in ("body",):
             look[layer] = (num, d[0], d[1], d[2], 0)
         else:

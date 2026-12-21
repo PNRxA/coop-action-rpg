@@ -314,7 +314,9 @@ impl INode for Game {
             // show through on top of them).
             let covered = s.zone.overlay_open()
                 || self.pause.as_ref().is_some_and(|p| p.in_settings)
-                || menu_cover;
+                || menu_cover
+                // (The HUD's potion count, name and ability slots drew over its footer.)
+                || self.dress.is_some();
             s.rpg.hud.set_visible(!covered);
             s.skills.toasts.set_visible(!covered);
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
