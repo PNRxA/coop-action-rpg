@@ -726,7 +726,10 @@ fn sanitize_drops_unknown_quests() {
     assert!(!q.active.contains_key("gone"));
     let p = &q.active["first_light"];
     assert_eq!(p.step, 2);
-    assert_eq!(p.counts.len(), 2);
+    assert_eq!(
+        p.counts.len(),
+        cat.quest("first_light").unwrap().steps[2].objectives.len()
+    );
     assert_eq!(q.tracked.as_deref(), Some("first_light"));
 }
 

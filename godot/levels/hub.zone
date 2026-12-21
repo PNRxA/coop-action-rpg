@@ -13,14 +13,19 @@ exit 4 cinder_lift 2
 legend a sign West: Mossgate Walk, and the old belfry beyond.
 legend b sign East: Rootwound Terrace.\nMind the thorn pits.
 legend c sign Lanternrest. Rest at the shrine, trade with Pell,\nwork the forge, keep your things in the stash.\nThe hole west of here drops into the Hollow.
-legend d sign Below: the Hollow Drop, to the glimmering caves.\nSlide down the walls to slow your fall.
+legend d sign Below: the Hollow Drop, to the glimmering caves.\nStep off the ledge by the east wall to go down.
 legend e sign The old lift shaft: west, down to the Cinderworks.\nIts gate below only opens from the far side.
 // Professions: resource nodes (every player harvests their own copy) and stations: the hearth
 // kitchen, the still and a camp-fire on the east floor, practice nodes by the spawn and on
-// the platforms.
+// the platforms. East floor spacing: every Up target (stations, Tamsin, Fen, the sign) keeps
+// its own reach zone, no overlaps (kitchen 53, Tamsin 56 + map table, still 60, camp-fire 64,
+// Fen 67 + cot, sign 70). The crates sit by the spawn: the tutorial's 'break something'
+// shouldn't send a new player west across the Hollow Drop hole. A ledge one tile down the
+// hole (cols 14-15) catches anyone running west over it; the way down is the gap beside it
+// (step east off the ledge).
 place 53 24 station kitchen
-place 59 24 station still
-place 63 24 station campfire
+place 60 24 station still
+place 64 24 station campfire
 place 11 24 node mud_pool
 place 5 21 node root_tangle
 place 40 13 node copper_vein
@@ -29,12 +34,12 @@ place 16 11 node hearthleaf_tuft
 // The dressing mirror (cosmetics: opens the dressing room).
 place 32 22 mirror
 // NPCs (quests; who is there depends on the character's story, see docs/QUESTS.md).
-place 24 24 npc wick
+place 23 24 npc wick
 place 38 22 npc hask
 place 43 22 npc odile
 place 46 22 npc bran
-place 55 24 npc tamsin
-place 65 24 npc fen
+place 56 24 npc tamsin
+place 67 24 npc fen
 place 7 24 npc nell
 place 20 24 npc mott
 grid
@@ -62,9 +67,9 @@ grid
 1......................................................................2
 1...====..........................c..!...$..%..&.W.....................2
 1..............................####################....................2
-1...a....o........d...P...S..########################....xx........b...2
+1...a....o........d...P...Sxx########################.................b2
 ##############...#######################################################
-##############...#######################################################
+##############==.#######################################################
 ##############...#######################################################
 ##############...#######################################################
 ##############333#######################################################

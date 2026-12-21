@@ -188,6 +188,29 @@ pub fn prompt_bind(action: &str) -> Option<Bind> {
     with(|s| s.controls.prompt(action, dev))
 }
 
+/// Footer hint for menus and station screens, for the device used last: confirm, back,
+/// switch tabs (shoulder buttons / Page Up-Down) when `tabs`, close.
+pub fn menu_hint(tabs: bool) -> String {
+    match prompt_device() {
+        Device::Keyboard => {
+            let t = if tabs { "  PgUp/PgDn tabs" } else { "" };
+            format!("Enter select  Esc back{t}  Tab/I close")
+        }
+        Device::Gamepad => {
+            let t = if tabs { "  (LB)/(RB) tabs" } else { "" };
+            format!("(A) select  (B) back{t}  (Select) close")
+        }
+    }
+}
+
+/// The prompt binding of `action` as text: `[E]`, `[B]` (for text-only prompts and toasts).
+pub fn key_label(action: &str) -> String {
+    match prompt_bind(action) {
+        Some(b) => format!("[{}]", b.label()),
+        None => format!("[{action}]"),
+    }
+}
+
 fn set_device(d: Device) {
     if DEVICE.with(|c| c.replace(d)) != d {
         bump();

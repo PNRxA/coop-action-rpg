@@ -258,6 +258,9 @@ impl Game {
     }
 
     pub(super) fn quit_game(&mut self) {
+        if self.monkey_quit_instead() {
+            return;
+        }
         self.save_character();
         godot_print!("[frontend] quit");
         self.base().get_tree().quit();

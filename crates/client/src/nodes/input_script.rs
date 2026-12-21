@@ -6,10 +6,10 @@
 //! Every step is logged as `[input] ...`; the end is logged as `[input] script done`.
 
 use godot::classes::{
-    DisplayServer, INode, Input, InputEventJoypadButton, InputEventJoypadMotion, InputEventKey,
-    Node, Os,
+    Control, DisplayServer, INode, Input, InputEventJoypadButton, InputEventJoypadMotion,
+    InputEventKey, InputEventMouseButton, InputEventMouseMotion, Node, Os,
 };
-use godot::global::{JoyAxis, JoyButton, Key};
+use godot::global::{JoyAxis, JoyButton, Key, MouseButton, MouseButtonMask};
 use godot::prelude::*;
 
 use crate::logic::input_script::{Step, TAP_SECS, parse, shot_file};
@@ -28,6 +28,8 @@ pub struct InputScript {
     shot_no: usize,
     /// Characters left of a `type` step.
     typing: Vec<char>,
+    /// Where the scripted mouse is (view coordinates).
+    mouse_at: Vector2,
 }
 
 #[derive(Clone)]
@@ -35,6 +37,8 @@ enum Release {
     Key(Key),
     Pad(JoyButton),
     Axis(JoyAxis),
+    /// A mouse button up at a window position.
+    Mouse(Vector2, MouseButton),
 }
 
 /// Reads `--input-script=` / `--input-shots=` from the user args.
@@ -230,11 +234,104 @@ impl InputScript {
                 self.log_window(&format!("video {mode} {scale}"));
             }
             Step::Window => self.log_window("window"),
+            Step::Mouse(x, y) => {
+                godot_print!("[input] mouse {x} {y}");
+                self.mouse_move(Vector2::new(x, y));
+            }
+            Step::Click(x, y, b) => {
+                godot_print!("[input] click {x} {y} {b}");
+                self.click(Vector2::new(x, y), b);
+            }
+            Step::ClickOn(text) => match self.find_control(&text) {
+                Some((path, at)) => {
+                    godot_print!("[input] clickon '{text}': {path} at {at:?}");
+                    self.click(at, 1);
+                }
+                None => godot_print!("[input] clickon '{text}': nothing visible shows that text"),
+            },
+            Step::Wheel(n) => {
+                godot_print!("[input] wheel {n}");
+                let b = if n < 0 {
+                    MouseButton::WHEEL_UP
+                } else {
+                    MouseButton::WHEEL_DOWN
+                };
+                for _ in 0..n.unsigned_abs() {
+                    self.mouse_button(self.mouse_at, b, true);
+                    self.mouse_button(self.mouse_at, b, false);
+                }
+            }
             Step::Quit => {
                 godot_print!("[input] quit");
                 self.base().get_tree().quit();
             }
         }
+    }
+
+    /// View (640x360) point -> window point (the root viewport's stretch transform).
+    fn to_window(&self, p: Vector2) -> Vector2 {
+        match self.base().get_viewport() {
+            Some(v) => v.get_final_transform() * p,
+            None => p,
+        }
+    }
+
+    fn mouse_move(&mut self, p: Vector2) {
+        let w = self.to_window(p);
+        let mut ev = InputEventMouseMotion::new_gd();
+        ev.set_position(w);
+        ev.set_global_position(w);
+        ev.set_relative(w - self.to_window(self.mouse_at));
+        self.mouse_at = p;
+        Input::singleton().parse_input_event(&ev);
+    }
+
+    fn mouse_button(&self, p: Vector2, b: MouseButton, pressed: bool) {
+        let w = self.to_window(p);
+        let mut ev = InputEventMouseButton::new_gd();
+        ev.set_position(w);
+        ev.set_global_position(w);
+        ev.set_button_index(b);
+        ev.set_pressed(pressed);
+        if pressed && b == MouseButton::LEFT {
+            ev.set_button_mask(MouseButtonMask::LEFT);
+        }
+        Input::singleton().parse_input_event(&ev);
+    }
+
+    fn click(&mut self, p: Vector2, button: i32) {
+        self.mouse_move(p);
+        let b = if button == 2 {
+            MouseButton::RIGHT
+        } else {
+            MouseButton::LEFT
+        };
+        self.mouse_button(p, b, true);
+        self.pending
+            .push((f64::from(TAP_SECS), Release::Mouse(self.to_window(p), b)));
+    }
+
+    /// The middle (view coordinates) of the first visible control whose `text` is `text`.
+    fn find_control(&self, text: &str) -> Option<(String, Vector2)> {
+        let root = self.base().get_tree().get_root();
+        let mut stack: Vec<Gd<Node>> = vec![root.upcast()];
+        while let Some(n) = stack.pop() {
+            for c in n.get_children().iter_shared() {
+                stack.push(c);
+            }
+            let Ok(c) = n.try_cast::<Control>() else {
+                continue;
+            };
+            if !c.is_visible_in_tree() {
+                continue;
+            }
+            let t = c.get("text").try_to::<GString>().map(|s| s.to_string());
+            if t.is_ok_and(|t| t.trim() == text) {
+                let r = c.get_global_rect();
+                return Some((c.get_path().to_string(), r.center()));
+            }
+        }
+        None
     }
 
     fn log_window(&self, what: &str) {
@@ -330,5 +427,13 @@ fn release(r: Release) {
         Release::Key(k) => key_event(k, false),
         Release::Pad(b) => pad_event(b, false),
         Release::Axis(a) => axis_event(a, 0.0),
+        Release::Mouse(w, b) => {
+            let mut ev = InputEventMouseButton::new_gd();
+            ev.set_position(w);
+            ev.set_global_position(w);
+            ev.set_button_index(b);
+            ev.set_pressed(false);
+            Input::singleton().parse_input_event(&ev);
+        }
     }
 }

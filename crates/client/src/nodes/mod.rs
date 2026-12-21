@@ -18,6 +18,7 @@ pub mod input_script;
 pub mod kit_fx;
 pub mod lighting;
 pub mod loot_visuals;
+pub mod monkey;
 pub mod nameplate;
 pub mod player;
 pub mod prefs;

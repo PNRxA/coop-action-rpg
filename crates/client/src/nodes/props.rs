@@ -15,6 +15,7 @@ use godot::prelude::*;
 use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use super::zone_view::z;
 use super::{gv, layers};
+use crate::logic::interact::{Candidate, Source};
 use crate::logic::math::{Rect, V2};
 use crate::logic::zone::{GateTrigger, ObjKind, Station, TILE, ZoneDef, ZoneObject};
 
@@ -103,6 +104,8 @@ pub struct PropCtx<'a> {
     pub attack: Option<Rect>,
     /// Interact (up) pressed this tick.
     pub interact: bool,
+    /// The prop the interaction arbiter chose (`logic::interact`), if any.
+    pub target: Option<usize>,
     /// Scripted bots open chests just by standing next to them.
     pub auto_open: bool,
     /// Zone has enemies and all of them are currently down.
@@ -660,6 +663,23 @@ impl ZoneProps {
         false
     }
 
+    /// Every prop the player at `feet` could use with Up, for the interaction arbiter.
+    pub fn interact_candidates(&self, feet: V2, out: &mut Vec<Candidate>) {
+        for (i, p) in self.props.iter().enumerate() {
+            let h = match &p.kind {
+                Kind::Shrine | Kind::Waypoint | Kind::Merchant | Kind::Station(_) => 40.0,
+                Kind::Chest if !p.done => 24.0,
+                Kind::Lever { .. } if !p.done => 24.0,
+                Kind::Sign(_) => 24.0,
+                _ => continue,
+            };
+            let c = Candidate::new(Source::Prop, i, p.pos, REACH).vertical(h, 8.0);
+            if c.in_reach(feet) {
+                out.push(c);
+            }
+        }
+    }
+
     /// Advances every prop. Returns the events plus the interaction hint to show, if any.
     pub fn tick(&mut self, ctx: &mut PropCtx) -> (Vec<PropEvent>, Option<&'static str>) {
         let mut ev = Vec::new();
@@ -671,28 +691,13 @@ impl ZoneProps {
         let mut prompt: Option<&'static str> = None;
         let mut pulled: Vec<char> = std::mem::take(&mut self.pending_pulls);
         let alive = ctx.player_alive;
-        // Only the nearest interactable prop answers Up and shows its prompt (with the wider
-        // reach, two hub props could otherwise both react to one press).
-        let target = self
-            .props
-            .iter()
-            .enumerate()
-            .filter_map(|(i, p)| {
-                let h = match &p.kind {
-                    Kind::Shrine | Kind::Waypoint | Kind::Merchant | Kind::Station(_) => 40.0,
-                    Kind::Chest if !p.done => 24.0,
-                    Kind::Lever { .. } | Kind::Sign(_) => 24.0,
-                    _ => return None,
-                };
-                near(p.pos, h).then(|| (i, (p.pos.x - feet.x).abs()))
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(i, _)| i);
+        // Only the prop the interaction arbiter picked answers Up and shows its prompt.
+        let target = ctx.target;
         let any_interact = ctx.interact;
 
         for (idx, p) in self.props.iter_mut().enumerate() {
             let interact = any_interact && target == Some(idx);
-            let focused = target.is_none_or(|t| t == idx);
+            let focused = target == Some(idx);
             let mut my_prompt: Option<&'static str> = None;
             if let Some(s) = &mut p.sprite {
                 s.advance(ctx.dt);
@@ -964,7 +969,7 @@ impl ZoneProps {
                 }
                 Kind::Merchant => {
                     if alive && near(p.pos, 40.0) {
-                        my_prompt = Some("Up: talk");
+                        my_prompt = Some("Up: trade at the stall");
                         if interact {
                             ev.push(PropEvent::MerchantTalk { pos: p.pos });
                         }

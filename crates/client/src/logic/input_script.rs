@@ -20,6 +20,11 @@
 //! video windowed 2        # settings: window mode (windowed|fullscreen|exclusive|maximized)
 //!                         # and windowed scale, then log the window / viewport sizes
 //! window                  # log the window / viewport sizes
+//! mouse 320 180           # move the mouse to a point of the 640x360 view
+//! click 320 180           # left click there (`click 320 180 2`: right button)
+//! clickon Resume          # left click the middle of the visible button / control with
+//!                         # that text (logs what it hit, or that nothing matched)
+//! wheel -1                # mouse wheel at the cursor (negative = up)
 //! quit                  # end the game
 //! ```
 
@@ -42,6 +47,14 @@ pub enum Step {
     Video(String, u8),
     /// Log the window state.
     Window,
+    /// Mouse motion to a point of the 640x360 view.
+    Mouse(f32, f32),
+    /// Click at a point (button 1 = left, 2 = right).
+    Click(f32, f32, i32),
+    /// Click the visible control showing this text.
+    ClickOn(String),
+    /// Mouse wheel steps at the cursor (negative = up).
+    Wheel(i32),
     Quit,
 }
 
@@ -88,6 +101,10 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "log" => Step::Log(rest.to_owned()),
             "video" => Step::Video(first()?, num(1, Some(0.0))? as u8),
             "window" => Step::Window,
+            "mouse" => Step::Mouse(num(0, None)?, num(1, None)?),
+            "click" => Step::Click(num(0, None)?, num(1, None)?, num(2, Some(1.0))? as i32),
+            "clickon" => Step::ClickOn(rest.to_owned()),
+            "wheel" => Step::Wheel(num(0, None)? as i32),
             "quit" => Step::Quit,
             other => return Err(format!("line {}: unknown command '{other}'", n + 1)),
         };
@@ -120,7 +137,8 @@ mod tests {
         let s = parse(
             "# hi\nwait 1.5\nkey Enter\nkey D 1.2 # hold\ndown Space\nup Space\npad 0\npad 1 0.5\n\
              paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\ntype Hello there\nshot title screen\n\
-             focus\nlog hi there\nquit\n",
+             focus\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nclickon Play now\n\
+             wheel -2\nquit\n",
         )
         .unwrap();
         assert_eq!(
@@ -141,6 +159,11 @@ mod tests {
                 Step::Shot("title".into()),
                 Step::Focus,
                 Step::Log("hi there".into()),
+                Step::Mouse(10.0, 20.0),
+                Step::Click(1.0, 2.0, 1),
+                Step::Click(3.0, 4.0, 2),
+                Step::ClickOn("Play now".into()),
+                Step::Wheel(-2),
                 Step::Quit,
             ]
         );

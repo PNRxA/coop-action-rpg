@@ -390,6 +390,19 @@ impl Game {
                 }
             } else if i.is_action_just_pressed("inventory") {
                 self.close_menu();
+            } else if i.is_action_just_pressed("ui_tab_prev")
+                || i.is_action_just_pressed("ui_tab_next")
+            {
+                // Shoulder buttons / Page Up-Down cycle the tabs.
+                let step = if i.is_action_just_pressed("ui_tab_next") {
+                    1
+                } else {
+                    Tab::ALL.len() - 1
+                };
+                let at = Tab::ALL.iter().position(|t| *t == m.tab).unwrap_or(0);
+                let tab = Tab::ALL[(at + step) % Tab::ALL.len()];
+                crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
+                self.menu_set_tab(tab);
             }
         } else if i.is_action_just_pressed("inventory") {
             self.open_menu(Tab::Inventory);
@@ -777,7 +790,7 @@ impl Game {
             Focus::Quest(k) => self.quest_details(k),
             Focus::Tab(Tab::Quests) => self.quest_details(0),
             _ => vec![(
-                "Select an item: Enter / (A)\nBack: Esc / (B)".to_owned(),
+                format!("Select an item.\n{}", crate::nodes::prefs::menu_hint(false)),
                 theme::COL_DIM,
             )],
         }
@@ -840,7 +853,7 @@ impl Game {
             .connect_other(&gd, |g: &mut Self| g.close_menu());
         header.add_child(&resume);
         m.widgets.insert(Focus::Resume, resume.upcast());
-        let book = button("Collection");
+        let book = button("Compendium");
         book.signals().pressed().connect_other(&gd, |g: &mut Self| {
             g.open_station_here(super::station::Screen::Compendium);
         });
@@ -867,9 +880,12 @@ impl Game {
         col.add_child(&body);
 
         let hint = if paused {
-            "Game paused.  Enter/(A) select  Esc/(B) back  Tab/I close"
+            format!("Game paused.  {}", crate::nodes::prefs::menu_hint(true))
         } else {
-            "Co-op: the world keeps running!  Enter/(A) select  Esc/(B) back"
+            format!(
+                "Co-op: the world keeps running!  {}",
+                crate::nodes::prefs::menu_hint(true)
+            )
         };
         let msg = if m.message.is_empty() {
             hint.to_owned()

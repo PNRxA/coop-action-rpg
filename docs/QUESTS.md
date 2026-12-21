@@ -30,15 +30,15 @@ the lamps of Lanternrest relight — and Mott, listening at the cold kiln, hears
 the floor: the kiln was a lid. (Room for act 4.)
 
 **NPCs**: Wick Amberly (lamplighter, guide), Pell (merchant, moth-folk), Bran Ironsides (smith),
-Odile Fairweather (strongbox), Warden Hask (bounty board), Tamsin Quell (cartographer, rescued),
-Sister Fen (healer, rescued), Jory Pocketts (wandering trader: Rootwound, later the Cinder
+Odile Fairweather (stash), Warden Hask (bounty board), Tamsin Quell (cartographer, rescued),
+Sister Fen (healer, rescued), Jory Pocketts (wandering trader: Rootwound, later the Cinderworks
 Gate), Mott the Jarkeeper (the odd recurring figure), Nell Tinder (foundry apprentice, rescued).
 Rescued NPCs move into the hub with their furniture (map table, cot and herbs, workbench); after
 the ending Mott moves in too.
 
 **Main chain** (14): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
 The Dimming, Lost Lines, Down the Hollow, Glimmer and Grief, The Lamp-Bearer (Colossus), What It
-Carried, Through the Cinder Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
+Carried, Through the Cinderworks Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
 Home. **Side quests** (25), at least one per non-combat skill: Proof of the Hammer, Small
 Repairs (Anvilwork), Odile's Ledger (Gleaning), A Coin Well Spent, Jory's Dropped Pack, Jory's
 Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder, Signal Fires
@@ -56,12 +56,16 @@ the Colossus' light (trusted or refused: Wick's line), blaming or forgiving Mott
 ## Playing it
 
 - **Up** next to an NPC talks ("Up: talk to Wick"); at the merchant, forge, stash and board
-  Up starts the keeper's dialogue, whose first choice opens the station. Jump / A advances (and
+  Up starts the keeper's dialogue, whose first choice opens the station. Once you've met the
+  keeper, Up opens the station straight away unless they show a quest marker. One Up press
+  acts on one thing: the nearest NPC, station, prop or node in reach (the one you face wins a
+  near tie; `logic/interact.rs`), and only its prompt shows. Jump / A advances (and
   skips the typewriter), Up / Down pick a choice, Dash / Esc / B leaves. The box sits in the
   upper middle so the speakers stay in view. The world never pauses for a dialogue (in co-op
   or solo); others see a small "..." bubble over you.
-- Markers over NPCs: gold `!` a quest to offer, gold `?` a turn-in, grey `?` someone a quest
-  needs you to talk to later.
+- Markers over NPCs (shape, not only colour, tells them apart): gold `!` a quest to offer, a
+  `?` in a round gold badge a turn-in, a grey hourglass someone a quest needs you to talk to
+  later.
 - HUD tracker (top left, under the status row): the tracked quest, its step and objectives with
   progress; `{action}` tokens in objective text show the bound key (`[Space]`), so the tutorial
   prompts follow rebinding and the device.

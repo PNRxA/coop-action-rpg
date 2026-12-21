@@ -9,7 +9,7 @@ wait 0.8
 focus
 pad 0
 wait 3.0
-axis 0 1.0 0.4
+axis 0 1.0 0.1
 pad 11
 wait 0.8
 focus

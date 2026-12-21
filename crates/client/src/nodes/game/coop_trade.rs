@@ -42,6 +42,8 @@ pub(super) struct TradeUi {
     slots: Vec<usize>,
     coins: u32,
     dirty: bool,
+    /// Partners that already paid trade XP this session.
+    xp: trade::XpLedger,
     test: bool,
     test_t: f32,
     test_step: u8,
@@ -64,6 +66,7 @@ impl TradeUi {
             slots: Vec::new(),
             coins: 0,
             dirty: true,
+            xp: Default::default(),
             test,
             test_t: 0.0,
             test_step: 0,
@@ -338,7 +341,12 @@ impl Game {
                 s.toast(format!("Traded with {name}"));
                 audio::play(crate::logic::audio::ev::COIN);
                 s.quests.push(crate::logic::quests::QuestEvent::Trade);
-                self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, 15.0);
+                // Kinship once per partner (no farming by passing an item back and forth).
+                let moved = !gave.is_empty() || !got.is_empty() || gc > 0 || tc > 0;
+                let xp = s.coop.trade.xp.xp_for(&name, moved);
+                if xp > 0.0 {
+                    self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, xp);
+                }
                 s.coop.trade.close();
             }
             Err(e) => {

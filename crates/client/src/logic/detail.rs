@@ -44,6 +44,62 @@ pub struct DetailInput<'a> {
     pub inlay_area: [i32; 4],
 }
 
+/// Rock pieces with at most this many cells that touch neither the area's edge nor other rock
+/// count as free-floating ledges (no back-wall ring around them).
+const ISLAND_MAX: usize = 40;
+
+/// Cells of small rock pieces floating in open air (4-connected, not touching the edge of the
+/// area, at most [`ISLAND_MAX`] cells).
+pub fn floating_islands(inp: &DetailInput) -> HashSet<(i32, i32)> {
+    let mut seen: HashSet<(i32, i32)> = HashSet::new();
+    let mut out = HashSet::new();
+    for y in inp.y0..inp.y1 {
+        for x in inp.x0..inp.x1 {
+            if seen.contains(&(x, y)) || !(inp.rock)(x, y) {
+                continue;
+            }
+            let mut comp = Vec::new();
+            let mut edge = false;
+            let mut q = VecDeque::from([(x, y)]);
+            seen.insert((x, y));
+            while let Some((cx, cy)) = q.pop_front() {
+                comp.push((cx, cy));
+                for (nx, ny) in [(cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)] {
+                    if nx < inp.x0 || ny < inp.y0 || nx >= inp.x1 || ny >= inp.y1 {
+                        edge = true;
+                        continue;
+                    }
+                    if (inp.rock)(nx, ny) && seen.insert((nx, ny)) {
+                        q.push_back((nx, ny));
+                    }
+                }
+                if comp.len() > ISLAND_MAX && edge {
+                    break;
+                }
+            }
+            // (A big piece may have been cut short above; drain it so it's never revisited
+            // as a fresh piece.)
+            while let Some((cx, cy)) = q.pop_front() {
+                for (nx, ny) in [(cx + 1, cy), (cx - 1, cy), (cx, cy + 1), (cx, cy - 1)] {
+                    if nx >= inp.x0
+                        && ny >= inp.y0
+                        && nx < inp.x1
+                        && ny < inp.y1
+                        && (inp.rock)(nx, ny)
+                        && seen.insert((nx, ny))
+                    {
+                        q.push_back((nx, ny));
+                    }
+                }
+            }
+            if !edge && comp.len() <= ISLAND_MAX {
+                out.extend(comp);
+            }
+        }
+    }
+    out
+}
+
 /// Per-mille chance that a rock cell starts an inlay (if it fits).
 const INLAY_PER_MILLE: u32 = 28;
 /// Percent chance of a foreground accent on a free floor cell.
@@ -134,6 +190,10 @@ pub fn plan(inp: &DetailInput, tiles: &[DetailTile]) -> DetailPlan {
     }
     let groups: Vec<Vec<&DetailTile>> = groups.into_values().collect();
 
+    let islands = floating_islands(inp);
+    // Back walls hug walls, floors and ceilings, not free-floating ledges: a 2-cell ring of
+    // dark wall around a small block in mid-air read as a box (most visible under lighting).
+    let wall = |x: i32, y: i32| (inp.rock)(x, y) && !islands.contains(&(x, y));
     let mut reserved: HashSet<(i32, i32)> = HashSet::new();
     for y in inp.y0..inp.y1 {
         for x in inp.x0..inp.x1 {
@@ -172,9 +232,7 @@ pub fn plan(inp: &DetailInput, tiles: &[DetailTile]) -> DetailPlan {
                 // Distance to rock: 1 if any neighbour is rock, 2 if any cell 2 away is.
                 let near = |r: i32| {
                     (-r..=r).any(|dy| {
-                        (-r..=r).any(|dx| {
-                            (dx.abs() == r || dy.abs() == r) && (inp.rock)(x + dx, y + dy)
-                        })
+                        (-r..=r).any(|dx| (dx.abs() == r || dy.abs() == r) && wall(x + dx, y + dy))
                     })
                 };
                 let level = if near(1) {
@@ -286,6 +344,32 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn floating_ledges_get_no_back_wall_box() {
+        // A 3x1 ledge in the middle of a room: no back wall around it; the room's walls keep
+        // theirs.
+        let rows = [
+            "##########",
+            "#........#",
+            "#........#",
+            "#........#",
+            "#...###..#",
+            "#........#",
+            "#........#",
+            "#........#",
+            "##########",
+        ];
+        let p = run(&rows, &tiles());
+        let backs: HashSet<(i32, i32)> = p.backwall.iter().map(|(c, _)| *c).collect();
+        for c in [(4, 3), (5, 3), (6, 3), (3, 4), (3, 5), (5, 5), (6, 5)] {
+            assert!(!backs.contains(&c), "box cell around the ledge: {c:?}");
+        }
+        assert!(
+            backs.contains(&(1, 1)) && backs.contains(&(8, 7)),
+            "walls keep back walls"
+        );
     }
 
     #[test]

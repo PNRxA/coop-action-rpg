@@ -23,6 +23,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::character::Character;
+use crate::logic::interact::{Candidate, Source};
 use crate::logic::items::{Item, item_def};
 use crate::logic::math::V2;
 use crate::logic::quests::data::{Action, DiscoverWhat, Effect, OpenScreen, QuestCatalog};
@@ -35,10 +36,10 @@ use crate::nodes::dialogue_box::{DialogueBox, NPCS_MANIFEST};
 use crate::nodes::quest_hud::{QuestHud, Tracked};
 use crate::nodes::sheet_sprite::SheetSprite;
 use crate::nodes::zone_view::z;
-use crate::nodes::{audio, gv, prefs, theme};
+use crate::nodes::{audio, gv, theme};
 
 /// How close (px, horizontally) the player must be to talk.
-const TALK_REACH: f32 = 18.0;
+const TALK_REACH: f32 = 22.0;
 const CHECK_EVERY: f32 = 0.25;
 const BARK_RANGE: f32 = 72.0;
 const BARK_SECS: f32 = 3.0;
@@ -270,14 +271,6 @@ impl QuestWorld for CharWorld<'_> {
     }
     fn discovered(&self, _: DiscoverWhat, _: Option<&str>) -> u32 {
         0
-    }
-}
-
-/// Key label for `{action}` tokens: `[Space]`.
-fn key_label(action: &str) -> String {
-    match prefs::prompt_bind(action) {
-        Some(b) => format!("[{}]", b.label()),
-        None => format!("[{action}]"),
     }
 }
 
@@ -651,7 +644,6 @@ impl Game {
 
     fn quests_npcs(&mut self, s: &mut Session, dt: f32) {
         let feet = s.player.bind().feet();
-        let alive = s.player.bind().alive();
         let speaking = s
             .quests
             .talk
@@ -659,9 +651,10 @@ impl Game {
             .filter(|t| !t.ui.typing_done())
             .map(|t| t.speaker.clone());
         let in_talk = s.quests.talk.as_ref().map(|t| t.run.npc.clone());
-        let mut best: Option<(usize, f32)> = None;
         let cat = quests();
-        for (i, n) in s.quests.npcs.iter_mut().enumerate() {
+        // One bark at a time: two NPCs a few tiles apart would print over each other.
+        let mut barking = s.quests.npcs.iter().any(|n| n.bark.is_some());
+        for n in s.quests.npcs.iter_mut() {
             if let Some(sp) = &mut n.sprite {
                 let want = if speaking.as_deref() == Some(n.id.as_str()) {
                     "talk"
@@ -693,7 +686,7 @@ impl Game {
             let dy = (n.pos.y - feet.y).abs();
             // Barks when walking by.
             n.bark_cd -= dt;
-            if n.bark_cd <= 0.0 && dx < BARK_RANGE && dy < 40.0 && in_talk.is_none() {
+            if n.bark_cd <= 0.0 && dx < BARK_RANGE && dy < 40.0 && in_talk.is_none() && !barking {
                 n.bark_cd = BARK_COOLDOWN;
                 if let Some(def) = cat.npc(&n.id)
                     && !def.barks.is_empty()
@@ -718,18 +711,11 @@ impl Game {
                     l.set_z_index(5);
                     n.node.add_child(&l);
                     n.bark = Some((l, BARK_SECS));
+                    barking = true;
                 }
             }
-            if n.interactive
-                && alive
-                && dx <= TALK_REACH
-                && dy < 24.0
-                && best.is_none_or(|(_, d)| dx < d)
-            {
-                best = Some((i, dx));
-            }
         }
-        s.quests.near = best.map(|(i, _)| i);
+        s.quests.near = s.interact.of(Source::Npc);
         s.quests.prompt = s.quests.near.and_then(|i| {
             cat.npc(&s.quests.npcs[i].id)
                 .map(|d| format!("Up: talk to {}", d.name))
@@ -738,14 +724,20 @@ impl Game {
             s.quests.prompt = None;
             return;
         }
-        let up = !self.opts.bot
-            && !self.menu_is_open()
-            && !s.zone.overlay_open()
-            && !s.social.captures_input()
-            && Input::singleton().is_action_just_pressed("move_up");
-        if up && let Some(i) = s.quests.near {
+        if let Some(i) = s.quests.near
+            && s.interact.pressed_on(Source::Npc, i)
+        {
             let id = s.quests.npcs[i].id.clone();
             self.quests_talk_to(s, &id);
+        }
+    }
+
+    /// NPCs the player could talk to, for the interaction arbiter.
+    pub(super) fn quests_candidates(&self, s: &Session, _feet: V2, out: &mut Vec<Candidate>) {
+        for (i, n) in s.quests.npcs.iter().enumerate() {
+            if n.visible && n.interactive {
+                out.push(Candidate::new(Source::Npc, i, n.pos, TALK_REACH).vertical(24.0, 24.0));
+            }
         }
     }
 
@@ -791,7 +783,18 @@ impl Game {
             .values()
             .find(|n| n.station == Some(screen))
             .map(|n| n.id.clone());
+        // Repeat visitors go straight to the station: once you've met the keeper, their
+        // dialogue only opens when they have something for you (a quest marker over them).
+        let straight = keeper.as_ref().is_some_and(|k| {
+            self.character.quests.talked.contains_key(k)
+                && s.quests
+                    .npcs
+                    .iter()
+                    .find(|n| &n.id == k)
+                    .is_none_or(|n| n.mark_kind.is_empty())
+        });
         if let Some(k) = keeper
+            && !straight
             && self.quests_talk_to(s, &k)
         {
             return;
@@ -832,7 +835,7 @@ impl Game {
             cat.npc(&view.speaker)
                 .map_or("mid".to_owned(), |d| d.voice.clone())
         };
-        let text = fill_keys(&view.text, &key_label);
+        let text = fill_keys(&view.text, &crate::nodes::prefs::key_label);
         t.ui.show_line(&name, &role, color, &portrait, &text);
         t.choices = view.choices;
         t.sel = 0;
@@ -1227,7 +1230,7 @@ fn tracked_view(cat: &QuestCatalog, q: &QuestSave) -> Option<Tracked> {
     let step = def.steps.get(p.step)?;
     let mut lines: Vec<(String, bool, bool)> = step_lines(def, p)
         .into_iter()
-        .map(|(t, d, o)| (fill_keys(&t, &key_label), d, o))
+        .map(|(t, d, o)| (fill_keys(&t, &crate::nodes::prefs::key_label), d, o))
         .collect();
     if p.failed {
         lines.push(("Out of time - talk to the giver".into(), false, false));

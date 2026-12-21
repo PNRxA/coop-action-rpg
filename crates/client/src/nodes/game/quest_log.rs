@@ -23,13 +23,6 @@ enum Row {
     Quest(String),
 }
 
-fn key_label(action: &str) -> String {
-    match crate::nodes::prefs::prompt_bind(action) {
-        Some(b) => format!("[{}]", b.label()),
-        None => format!("[{action}]"),
-    }
-}
-
 impl Game {
     /// The list rows: active main, active side, offered (with the NPC to ask), done.
     fn quest_rows(&self) -> Vec<Row> {
@@ -181,7 +174,7 @@ impl Game {
                 theme::COL_ACCENT,
             ));
             for (text, done, opt) in step_lines(d, p) {
-                let text = fill_keys(&text, &key_label);
+                let text = fill_keys(&text, &crate::nodes::prefs::key_label);
                 let c = if done {
                     theme::COL_GOOD
                 } else if opt {

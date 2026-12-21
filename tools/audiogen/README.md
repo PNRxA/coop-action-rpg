@@ -4,6 +4,7 @@
 - `generate.py <category/name> ...` (or `--all`) — regenerate SFX to `raw/<category>/<name>.mp3`.
 - `process.sh [names...]` — trim silence, peak-normalise (-1 dBFS; world ambience -12 dBFS), write WAV (mono 16-bit 44.1 kHz) / OGG into `godot/assets/audio/sfx/`.
 - `music_prompts.json`, `music.py <name>`, `process_music.sh` — same for music (`/v1/music`, music_v1, instrumental) into `godot/assets/audio/music/` (-16 LUFS OGG).
+- `measure.py` — objective checks against per-category targets: duration, peak, loudness (LUFS / RMS), leading silence, loop seams (sample jump and level change at the loop point; music at its manifest loop point). `--fix` trims leading silence, crossfades bad loop seams and pulls over-full-scale peaks to -1 dBFS (keeping the format and bit rate). `python3 -m unittest tools/audiogen/test_measure.py` fails on any outlier not listed in `ACCEPTED`.
 - `check.py` — mechanical sanity stats (format, duration, peak/RMS, active fraction, spectral centroid). Not a substitute for listening.
 
 Auth: the scripts send no API key. In the Claude Code cloud environment the network proxy injects it.

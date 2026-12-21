@@ -267,6 +267,36 @@ impl Trade {
     }
 }
 
+/// Kinship XP for a finished trade.
+pub const TRADE_KINSHIP_XP: f32 = 15.0;
+
+/// Which partners already paid trade XP this session: passing an item back and forth must not
+/// farm Kinship (only the first trade with each partner that moved something pays).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct XpLedger {
+    paid: std::collections::BTreeSet<String>,
+}
+
+impl XpLedger {
+    /// Kinship XP for a finished trade with `partner` (0 if nothing moved or already paid).
+    pub fn xp_for(&mut self, partner: &str, moved: bool) -> f32 {
+        if !moved || !self.paid.insert(partner.to_owned()) {
+            return 0.0;
+        }
+        TRADE_KINSHIP_XP
+    }
+}
+
+impl Trade {
+    /// Whether anything changes hands.
+    pub fn moves_anything(&self) -> bool {
+        !self.mine.is_empty()
+            || !self.theirs.is_empty()
+            || self.my_coins > 0
+            || self.their_coins > 0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

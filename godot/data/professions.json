@@ -8,7 +8,8 @@
   "camp_radius": 150,
   "quality_xp_min_pct": 60,
   "tuning": {
-    "strike": {"period": 1.25, "speedup_pct": 8, "zone": 0.16, "zone_per_tier": -0.015, "perfect_frac": 0.35, "swings_extra": 3},
+    "strike": {"period": 1.25, "speedup_pct": 8, "zone": 0.16, "zone_per_tier": -0.015, "perfect_frac": 0.35, "swings_extra": 3,
+               "min_period_pct": 70, "min_good_ms": 110, "min_perfect_ms": 45},
     "cut": {"period": 1.6, "window": 0.26, "window_per_tier": -0.025, "bruise_pct": 25},
     "reel": {"reel_rate": 0.9, "slack_rate": 0.55, "give_line": 0.15, "slack_limit": 2.2, "reel_speed": 0.32, "pull_every": 1.3, "pull_secs": 0.55},
     "pry": {"step_secs": 1.4, "step_per_tier": -0.08, "jam_pct": 20},

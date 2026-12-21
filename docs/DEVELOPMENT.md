@@ -73,6 +73,7 @@ menus.
 | `--cosmetics-test=coop-a\|coop-b\|codes\|migrate\|crowd=N` `--layered-rig` | Cosmetics checks and the crowd benchmark ([COSMETICS.md](COSMETICS.md#tests)). |
 | `--prof-test` / `--prof-test=coop [--prof-feast]` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
 | `--prof-bot` | The bot plays any professions skill check that's started. |
+| `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
 
 ### Test hooks
 
@@ -128,6 +129,7 @@ clients, against a real relay server where a stage needs one):
 ```sh
 scripts/smoke.sh --list                 # every stage, its group(s), timeout and what it covers
 scripts/smoke.sh core                   # the per-push subset (~2 min on 4 cores)
+scripts/smoke.sh nightly                # the soak stages (monkey solo + four clients)
 scripts/smoke.sh                        # everything ("full")
 scripts/smoke.sh boss-coop exits -j2    # chosen stages, two at a time
 scripts/smoke.sh --exported=dist/.../coop-action-rpg.x86_64 export   # a packaged build
@@ -146,14 +148,17 @@ or a busy machine. Stages with a server stay real time and wait on log events, n
 sleeps.
 
 Play-testing with real input: `--input-script=<file>` (`logic/input_script.rs`) feeds key,
-gamepad-button, axis and text events through Godot's input pipeline and can take screenshots,
+gamepad-button, axis, mouse (move, click, click a control by its text, wheel) and text events
+through Godot's input pipeline and can take screenshots,
 log the focused control, switch window modes and log window sizes. `scripts/input/*.txt` are
 the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
 --rendering-driver opengl3 --path godot -- --input-script=... --input-shots=/tmp/shots`.
 
 Other checks: `cargo test -p coop-client --lib reach` walks every zone with the real movement
 controller (no double jump, no wall jump) and fails if an exit, chest, shrine, waypoint, lever,
-station or resource node can't be reached (`REACH_ZONE=<id> cargo test -p coop-client --lib
+station, resource node or NPC can't be reached; `quest_objectives_npcs_and_node_tiers_are_reachable`
+also checks every quest objective's place, every NPC placement and that each gathering skill
+has a reachable node of every tier (`REACH_ZONE=<id> cargo test -p coop-client --lib
 dbg_map -- --ignored --nocapture` prints a zone with its reachable spots).
 `cargo run --release -p coop-server --example soak -- ws://127.0.0.1:<port> 100 4 30 <pid>`
 runs 100 fake clients against a server and reports its CPU and peak memory.

@@ -23,7 +23,9 @@ mod econ;
 mod econ_selftest;
 mod frontend;
 mod frontend_selftest;
+mod interact;
 mod menus;
+mod monkey;
 mod pause;
 mod prof_station;
 mod prof_test;
@@ -108,6 +110,8 @@ struct Session {
     prof: professions::ProfSession,
     /// Party markers, pings, travel to player, trading, world events (see `game/coop.rs`).
     coop: coop::CoopSession,
+    /// The one thing Up acts on this tick (`game/interact.rs`, `logic::interact`).
+    interact: crate::logic::interact::Verdict,
 }
 
 impl Session {
@@ -170,6 +174,8 @@ pub struct Game {
     fe_test: Option<frontend_selftest::FrontTest>,
     /// Pause menu "Reconnect": (server URL, world) to join again once the session ended.
     reconnect: Option<(String, String)>,
+    /// Soak test driver (`--monkey`, see `game/monkey.rs`).
+    monkey: Option<monkey::MonkeyRun>,
     /// The dressing room (see `game/dressing.rs`).
     dress: Option<dressing::Dressing>,
     /// Group photo, cosmetic unlocks in play (see `game/cosmetics_play.rs`).
@@ -223,6 +229,8 @@ impl INode for Game {
         self.base_mut().add_child(&watcher);
         // Play-testing: `--input-script=<file>` feeds real input events (smoke tooling).
         super::input_script::install(&mut self.base_mut().clone().upcast());
+        // Soak testing: `--monkey=SECS` presses random inputs, then saves and quits.
+        self.monkey_install();
         // Play menu values remembered from last time (launch flags win).
         let play = super::prefs::get().play;
         if self.opts.connect.is_none() && !play.address.is_empty() {
@@ -272,6 +280,7 @@ impl INode for Game {
     }
 
     fn physics_process(&mut self, delta: f64) {
+        self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
         self.frontend_test_tick(delta as f32);
         self.settings_poll();
@@ -285,6 +294,9 @@ impl INode for Game {
             return;
         };
         let quit = std::mem::take(&mut self.rpg.quit_requested);
+        if paused || self.pause_is_open() {
+            s.social.note_ui_had_keys();
+        }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
         perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
@@ -307,7 +319,9 @@ impl INode for Game {
             // show through on top of them).
             let covered = s.zone.overlay_open()
                 || self.pause.as_ref().is_some_and(|p| p.in_settings)
-                || menu_cover;
+                || menu_cover
+                // (The HUD's potion count, name and ability slots drew over its footer.)
+                || self.dress.is_some();
             s.rpg.hud.set_visible(!covered);
             s.skills.toasts.set_visible(!covered);
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
@@ -540,9 +554,26 @@ fn install_quest_data() {
 /// through every menu (the D-pad is in `ui_up`/`ui_down`) but never press a button or back
 /// out. Bottom face button = accept, right face button = back (on every device).
 fn ensure_pad_ui_actions() {
-    use godot::classes::InputEventJoypadButton;
-    use godot::global::JoyButton;
+    use godot::classes::{InputEventJoypadButton, InputEventKey};
+    use godot::global::{JoyButton, Key};
     let mut map = godot::classes::InputMap::singleton();
+    // Menu / station tab switching: shoulder buttons, Page Up / Page Down.
+    for (action, button, key) in [
+        ("ui_tab_prev", JoyButton::LEFT_SHOULDER, Key::PAGEUP),
+        ("ui_tab_next", JoyButton::RIGHT_SHOULDER, Key::PAGEDOWN),
+    ] {
+        if map.has_action(action) {
+            continue;
+        }
+        map.add_action(action);
+        let mut ev = InputEventJoypadButton::new_gd();
+        ev.set_device(-1);
+        ev.set_button_index(button);
+        map.action_add_event(action, &ev);
+        let mut k = InputEventKey::new_gd();
+        k.set_keycode(key);
+        map.action_add_event(action, &k);
+    }
     for (action, button) in [("ui_accept", JoyButton::A), ("ui_cancel", JoyButton::B)] {
         if !map.has_action(action) {
             continue;
@@ -659,7 +690,7 @@ impl Game {
         let c = &self.character;
         let p = c.combat();
         let mut text = format!(
-            "{}  Lv{}\nHP {}  ATK {}  DEF {}\nCRIT {}%  SPD x{:.2}\n\nEquipped:\n",
+            "{}  Combat {}\nHP {}  ATK {}  DEF {}\nCRIT {}%  SPD x{:.2}\n\nEquipped:\n",
             c.name,
             c.combat_level(),
             p.max_hp,
@@ -853,6 +884,7 @@ impl Game {
             quests,
             prof,
             coop,
+            interact: Default::default(),
         };
         self.kit_refresh(&mut s);
         self.prof_test_start(&mut s);
@@ -950,7 +982,9 @@ impl Game {
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
         self.quests_after_player(s, &out);
-        // NPCs, dialogue, quest events (before the props: Up next to an NPC talks).
+        // One target for Up among NPCs, stations, props and resource nodes.
+        self.interact_tick(s);
+        // NPCs, dialogue, quest events.
         self.quests_tick(s, dt);
         // 3b. Zone: exits, props, hazards, checkpoints.
         self.tick_zone(s, dt);

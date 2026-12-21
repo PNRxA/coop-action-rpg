@@ -496,7 +496,7 @@ impl Game {
                             > 0,
                     "compendium records zones and foes",
                 );
-                self.station_set_tab(4);
+                self.station_set_tab(5);
             }
             17 => {
                 self.eshot(t, "compendium_titles");

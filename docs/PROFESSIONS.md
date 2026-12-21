@@ -68,9 +68,12 @@ balance sim). Prompts use the input-glyph system.
 
 - **Strike** (Delving): a marker sweeps a bar; press attack in the sweet spot (gold), the bright
   centre is a perfect (2 points). Each strike moves the spot and quickens the rhythm; get enough
-  points before the swings run out. Higher tiers: narrower spots, more points.
+  points before the swings run out. Higher tiers: narrower spots, more points. Fairness floors
+  (`tuning.strike`): the rhythm stops quickening at `min_period_pct` of its start, and the spot
+  / its centre stay open at least `min_good_ms` / `min_perfect_ms` per pass however quick the
+  marker (scaled by the tree's wider windows).
 - **Cut** (Foraging): the plant opens and closes; cut (attack) while it's open, near the peak for
-  a clean cut. Cutting it shut bruises it (three bruises and it wilts). Several stems per plant.
+  a clean cut (judged by time from the peak, not by how open it looks). Cutting it shut bruises it (three bruises and it wilts). Several stems per plant.
 - **Reel** (Angling), two buttons: hold attack to reel (tension rises), tap jump to give line
   (tension drops, the fish gains a little). The fish pulls in bursts. Keep the tension in the
   band to bring it in; over the top snaps the line, too slack for too long and it gets away.
@@ -118,7 +121,12 @@ the account's compendium (`Compendium::recipes`).
 ## Economy
 
 - The merchant buys raw and refined goods (materials) at `goods_sell_pct` (60%) of their value
-  (gear and consumables keep 20%); Haggling's sell bonus applies as before. Staples now include
+  (gear and consumables keep 20%); Haggling's sell bonus applies as before, but he never pays
+  more than `resale_cap_pct` (50%) of the cheapest way the seller could get the item from him:
+  his own price, or making it from his goods at the best yield (`shop::resale_cap`). Selling
+  him his own stock trains no Haggling, and buying something back takes back the XP its sale
+  paid. `logic/exploits.rs` fails on any buy / sell / craft / salvage loop that mints coins
+  or XP. Staples now include
   rootwood, mudskips, copper bars, herb paste and two recipe notes.
 - Daily bounties gained **Gather** ("Mine 9 ore or crystal") and **Craft** ("Make 4 meals")
   notices; their XP goes to that skill.
@@ -143,7 +151,9 @@ per finished harvest / catch / batch (bounties count there); quests can listen t
 
 ## Tests and test hooks
 
-Unit tests: mini-game scoring and bots (every tier wins, mashing loses), node respawn / rich /
+Unit tests: mini-game scoring and bots (every tier wins, mashing loses, a human-like player
+with 40 ms timing error / 0.3 s reactions wins at every tier while a sloppy one scores worse:
+`checks_are_fair_and_skill_expressive`), node respawn / rich /
 gates / yields / XP, catches by level, buffs and caps, batch / fine / discovery / legacy
 recipes, data lint (every material has a source and a sink, every recipe reachable, every item
 made somewhere, zone placement), Total-level entitlements, pre-professions save migration.
@@ -152,8 +162,10 @@ Launch flags: `--prof-test` (solo: every node of the zone, then kitchen, still, 
 hit, eat / coat / learn / throw; logs `[prof] self-test ok`), `--prof-test=coop [--prof-feast]`,
 `--prof-bot` (the bot plays any check), `--prof-shots=<dir>` (windowed screenshots).
 
-## Wanted sounds
+## Sounds
 
-Pick strike on ore (and a ringing perfect), crystal chime, leaf cut / snip, plant snap-shut,
-reel click loop, line snap, fish splash, pry creak / jam clunk, sizzling pan, bubbling still,
-camp-fire crackle loop, bomb throw / pop. Existing SFX stand in for all of them today.
+`sfx/professions/` (ElevenLabs, prompts in `tools/audiogen/prompts.json`): pick strike on ore
+and a ringing perfect, a crystal chime (seams), leaf snip (cuts), plant snapping shut (fragile
+plants when hit), a reel click loop while reeling, line snap, splash (a catch), pry creak / jam
+clunk, sizzle (kitchen and camp-fire batches), bubbling still, a positional camp-fire crackle
+loop, bomb throw / pop.

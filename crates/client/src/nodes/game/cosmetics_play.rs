@@ -105,6 +105,9 @@ impl Game {
     }
 
     fn cosmetics_toast(s: &mut Session, lines: &[String]) {
+        if !lines.is_empty() {
+            crate::nodes::audio::play(crate::logic::audio::ev::COSMETIC_UNLOCK);
+        }
         for l in lines {
             s.rpg.hud.push(l, theme::COL_ACCENT);
         }
@@ -265,6 +268,7 @@ impl Game {
             return;
         }
         self.cos.photo_in = None;
+        crate::nodes::audio::play(crate::logic::audio::ev::CAMERA_SHUTTER);
         let dir = "user://screenshots";
         let _ = godot::classes::DirAccess::make_dir_recursive_absolute(dir);
         let stamp = godot::classes::Time::singleton()

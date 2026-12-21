@@ -14,7 +14,7 @@ use super::balance::balance;
 use super::character::Character;
 use super::cosmetics::{self, DyeSource};
 use super::econ::SoldItem;
-use super::items::{ITEM_DB, Item, ItemDef, roll_affixes};
+use super::items::{DefId, ITEM_DB, Item, ItemDef, item_def, roll_affixes};
 use super::loot::{Rng, roll_rarity};
 
 /// Seconds per shop day.
@@ -161,10 +161,63 @@ pub fn price_for(c: &Character, item: &Item) -> u32 {
     (p * (100 - d) / 100).max(1)
 }
 
-/// What the merchant pays `c` for `item` (Haggling bonus; always below the buy price).
+/// What the merchant pays `c` for `item` (Haggling bonus; always below the buy price, and at
+/// most [`resale_cap`] per unit for things he sells or that are made from what he sells).
 pub fn sell_price_for(c: &Character, item: &Item) -> u32 {
     let p = balance().sell_price(item);
-    p * (100 + c.bonuses().sell_bonus_pct.clamp(0, 100) as u32) / 100
+    let p = p * (100 + c.bonuses().sell_bonus_pct.clamp(0, 100) as u32) / 100;
+    match resale_cap(c, item.def) {
+        Some(cap) => p.min(cap * u32::from(item.count.max(1))),
+        None => p,
+    }
+}
+
+/// Is `def` something the merchant sells (staples and the kit stock at `level`)?
+pub fn stocked(def: DefId, level: u16) -> bool {
+    balance().shop.staples.contains(&def)
+        || crate::logic::kit::drops::shop_stock(level).contains(&def)
+}
+
+/// The most the merchant pays `c` for one `def` he sells, or that can be made only from what
+/// he sells: `resale_cap_pct` of the cheapest way for `c` to get one from him (his price, or
+/// a recipe's inputs + coins over its best yield: a fine craft and the tree's extra). `None`
+/// for everything else (loot, gathered goods he doesn't stock...).
+pub fn resale_cap(c: &Character, def: DefId) -> Option<u32> {
+    let level = c.combat_level();
+    let unit = |d: DefId| stocked(d, level).then(|| price_for(c, &Item::new(d, 1)));
+    let mut best = unit(def);
+    for r in crate::logic::crafting::recipes() {
+        if r.out.item != Some(def) {
+            continue;
+        }
+        let cost = crate::logic::crafting::craft_cost(c, r);
+        let mut coins = cost.coins;
+        let mut all_bought = true;
+        for (d, n) in &cost.items {
+            match unit(*d) {
+                Some(p) => coins += p * u32::from(*n),
+                None => all_bought = false,
+            }
+        }
+        if !all_bought {
+            continue;
+        }
+        // Best case: one more from the tree, and for materials one more for a fine craft.
+        let fine = item_def(def).is_some_and(|d| d.kind == super::items::ItemKind::Material);
+        let yield_ = u32::from(r.out.count.unwrap_or(1).max(1)) + 1 + u32::from(fine);
+        let per = coins / yield_;
+        best = Some(best.map_or(per, |b| b.min(per)));
+    }
+    best.map(|b| b * balance().prices.resale_cap_pct.min(99) / 100)
+}
+
+/// Haggling XP for selling `item` for `earned` coins: nothing for what the merchant stocks
+/// himself (flipping his own goods trains nothing), otherwise by the coins earned.
+pub fn sale_xp(c: &Character, item: &Item, earned: u32, coins_per_xp: f32) -> u32 {
+    if stocked(item.def, c.combat_level()) {
+        return 0;
+    }
+    (earned as f32 / coins_per_xp.max(1.0)).round() as u32
 }
 
 /// Staples with their unit price for `c`.
@@ -251,10 +304,15 @@ pub fn buy_staple(c: &mut Character, def: u16, count: u16) -> Result<Item, ShopE
 
 /// Sells the whole stack in bag slot `i`; it goes to the front of the buy-back list.
 pub fn sell(c: &mut Character, i: usize) -> Result<u32, ShopError> {
+    sell_ex(c, i, 0)
+}
+
+/// [`sell`], remembering `xp` (the Haggling XP the sale paid) with the buy-back entry.
+pub fn sell_ex(c: &mut Character, i: usize, xp: u32) -> Result<u32, ShopError> {
     let price = sell_price_for(c, c.bag.get(i).ok_or(ShopError::NoItem)?);
     let item = c.bag.take(i).ok_or(ShopError::NoItem)?;
     c.coins = c.coins.saturating_add(price);
-    c.econ.buyback.insert(0, SoldItem { item, price });
+    c.econ.buyback.insert(0, SoldItem { item, price, xp });
     c.econ.buyback.truncate(balance().prices.buyback_slots);
     Ok(price)
 }
@@ -270,6 +328,8 @@ pub fn buy_back(c: &mut Character, i: usize) -> Result<Item, ShopError> {
     }
     let e = c.econ.buyback.remove(i);
     c.coins -= e.price;
+    // Undoing a sale takes back the Haggling XP it paid (owed until earned again).
+    c.econ.haggle_debt = c.econ.haggle_debt.saturating_add(e.xp);
     c.add_item(e.item.clone()).map_err(|_| ShopError::BagFull)?;
     Ok(e.item)
 }
@@ -458,7 +518,9 @@ mod tests {
         let mut c = Character::new("H");
         let it = Item::new(RED_TONIC, 1);
         let full = price_for(&c, &it);
-        let mut tonics = Item::new(RED_TONIC, 10);
+        // (Loot the merchant doesn't stock and can't be made from his goods: tonics are capped
+        // by what brewing them from his stock costs.)
+        let mut tonics = Item::new(951, 10);
         tonics.ilvl = 1;
         let sell = sell_price_for(&c, &tonics);
         let base = gear_stock_for(&c, "w", 3);

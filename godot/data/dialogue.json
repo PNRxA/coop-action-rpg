@@ -51,18 +51,7 @@
    "npc": "wick",
    "lines": [
     {
-     "say": "Go on, stretch those legs. The lamps won't judge you. Much.",
-     "alt": [
-      {
-       "when": {
-        "step": [
-         "first_light",
-         2
-        ]
-       },
-       "say": "Now break something. Pots by the west wall, crates by the east. Satisfying, isn't it?"
-      }
-     ]
+     "say": "Go on, stretch those legs, and break something: there are crates right by the shrine. The lamps won't judge you. Much."
     }
    ]
   },
@@ -223,7 +212,7 @@
      ]
     },
     {
-     "say": "Past Shardcrown is the Cinder Gate. The heat's coming from there, and so is the pull. Go and see."
+     "say": "Past Shardcrown is the Cinderworks Gate. The heat's coming from there, and so is the pull. Go and see."
     }
    ]
   },
@@ -731,12 +720,12 @@
          "met": "odile"
         }
        },
-       "say": "Odile Fairweather, Keeper of the Strongbox. Everything you put in, every character of yours can take out."
+       "say": "Odile Fairweather, Keeper of the Stash. Everything you put in, every character of yours can take out."
       }
      ],
      "choices": [
       {
-       "say": "Open the strongbox.",
+       "say": "Open the stash.",
        "do": [
         {
          "open": "stash"

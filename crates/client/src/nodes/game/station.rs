@@ -84,7 +84,14 @@ impl Screen {
             Screen::Forge => &["Craft", "Upgrade", "Reroll", "Salvage"],
             Screen::Stash => &["Deposit", "Withdraw"],
             Screen::Board => &["Bounties"],
-            Screen::Compendium => &["Milestones", "Items", "Looks", "Foes & zones", "Titles"],
+            Screen::Compendium => &[
+                "Milestones",
+                "Items",
+                "Looks",
+                "Foes & zones",
+                "Recipes",
+                "Titles",
+            ],
             Screen::Kitchen => &["Cook", "Experiment"],
             Screen::Still => &["Brew", "Experiment"],
             Screen::Camp => &["Cook", "Feasts"],
@@ -437,6 +444,20 @@ impl Game {
             }
         } else if i.is_action_just_pressed("inventory") {
             self.close_station();
+        } else if !has_sel
+            && (i.is_action_just_pressed("ui_tab_prev") || i.is_action_just_pressed("ui_tab_next"))
+        {
+            // Shoulder buttons / Page Up-Down cycle the tabs.
+            let n = st.screen.tabs().len();
+            let tab = if i.is_action_just_pressed("ui_tab_next") {
+                (st.tab + 1) % n
+            } else {
+                (st.tab + n - 1) % n
+            };
+            if n > 1 {
+                crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
+                self.station_set_tab(tab);
+            }
         }
         true
     }
@@ -733,7 +754,13 @@ impl Game {
                     .get(*i)
                     .map(Item::label)
                     .unwrap_or_default();
-                shop::sell(&mut self.character, *i)
+                let rate = crate::logic::skills::skills().xp.coins_earned_per_xp;
+                let xp = self.character.bag.get(*i).map_or(0, |it| {
+                    let earned = shop::sell_price_for(&self.character, it);
+                    shop::sale_xp(&self.character, it, earned, rate)
+                });
+                self.rpg.econ.sale_xp = xp;
+                shop::sell_ex(&mut self.character, *i, xp)
                     .map(|p| ("shop_sell", format!("Sold {name} for {p} coins")))
                     .map_err(|x| e(&x))
             }
@@ -1275,6 +1302,43 @@ impl Game {
                     );
                 }
             }
+            (Screen::Compendium, 4) => {
+                // Recipes found by notes or experiments (known-from-the-start ones aren't
+                // discoveries), grouped by the skill that makes them.
+                let found: Vec<_> = recipes()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| r.discover != crafting::Discover::Known)
+                    .collect();
+                let n = found
+                    .iter()
+                    .filter(|(_, r)| acct.compendium.recipes.contains(&r.id))
+                    .count();
+                out.push(Entry::header(format!(
+                    "Recipes discovered {n}/{}",
+                    found.len()
+                )));
+                let mut skill = "";
+                for (i, r) in found {
+                    if r.skill != skill {
+                        skill = &r.skill;
+                        let name = crate::logic::skills::skills()
+                            .skill(skill)
+                            .map_or(skill.to_owned(), |d| d.name.clone());
+                        out.push(Entry::header(name));
+                    }
+                    let seen = acct.compendium.recipes.contains(&r.id);
+                    let how = match r.discover {
+                        crafting::Discover::Note => "note",
+                        _ => "experiment",
+                    };
+                    out.push(if seen {
+                        Entry::new(Key::Recipe(i), r.name(), format!("Lv{}", r.level))
+                    } else {
+                        Entry::new(Key::Recipe(i), "???", how).color(theme::COL_DIM)
+                    });
+                }
+            }
             (Screen::Compendium, _) => {
                 out.push(Entry::header("Titles - shown on your character sheet"));
                 for (id, text) in TITLES {
@@ -1325,10 +1389,7 @@ impl Game {
         vec![
             (text.to_owned(), theme::COL_DIM),
             (String::new(), theme::COL_DIM),
-            (
-                "Select: Enter / (A)   Back: Esc / (B)".to_owned(),
-                theme::COL_DIM,
-            ),
+            (crate::nodes::prefs::menu_hint(false), theme::COL_DIM),
         ]
     }
 
@@ -1495,6 +1556,26 @@ impl Game {
                         )));
                     } else {
                         out.push(("Unlocked".into(), theme::COL_GOOD));
+                    }
+                }
+            }
+            Key::Recipe(i) if st.screen == Screen::Compendium => {
+                if let Some(r) = recipes().get(*i) {
+                    if acct.compendium.recipes.contains(&r.id) {
+                        out.push((r.name(), theme::COL_ACCENT));
+                        out.push(dim(crate::nodes::game::prof_station::requirement_text(r)));
+                        out.push(("Discovered".into(), theme::COL_GOOD));
+                    } else {
+                        out.push(dim("Not yet discovered".into()));
+                        out.push(dim(crate::nodes::game::prof_station::requirement_text(r)));
+                        out.push(dim(match r.discover {
+                            crafting::Discover::Note => {
+                                "Taught by a recipe note (enemy drops, the merchant).".into()
+                            }
+                            _ => "Found by experimenting at its station with one of each \
+                                  ingredient in your bag."
+                                .into(),
+                        }));
                     }
                 }
             }
@@ -1697,14 +1778,17 @@ impl Game {
         let x = skills().xp.clone();
         let spent = coins_before.saturating_sub(self.character.coins) as f32;
         let earned = self.character.coins.saturating_sub(coins_before) as f32;
+        let _ = earned;
         match event {
-            "shop_buy" | "shop_buyback" | "shop_unlock" => {
+            "shop_buy" | "shop_unlock" => {
                 let xp = (spent / x.coins_spent_per_xp.max(1.0)).round() as u32;
-                self.skills_grant_now(ids::HAGGLING, xp.max(1));
+                self.haggle_xp(xp.max(1));
             }
+            // Buying back undoes a sale: no XP (the sale's XP is owed back, `haggle_debt`).
+            "shop_buyback" => {}
             "shop_sell" => {
-                let xp = (earned / x.coins_earned_per_xp.max(1.0)).round() as u32;
-                self.skills_grant_now(ids::HAGGLING, xp.max(1));
+                let xp = std::mem::take(&mut self.rpg.econ.sale_xp);
+                self.haggle_xp(xp);
             }
             "forge_craft" => self.skills_flat_now(ids::ANVILWORK, x.craft),
             "forge_upgrade" => self.skills_flat_now(
@@ -1714,6 +1798,16 @@ impl Game {
             "forge_reroll" => self.skills_flat_now(ids::ANVILWORK, x.reroll),
             "forge_salvage" => self.skills_flat_now(ids::ANVILWORK, x.salvage),
             _ => {}
+        }
+    }
+
+    /// Haggling XP from trading, after paying back what bought-back sales owe.
+    fn haggle_xp(&mut self, xp: u32) {
+        let debt = &mut self.character.econ.haggle_debt;
+        let paid = xp.min(*debt);
+        *debt -= paid;
+        if xp > paid {
+            self.skills_grant_now(crate::logic::skills::xp::ids::HAGGLING, xp - paid);
         }
     }
 
@@ -1834,8 +1928,10 @@ impl Game {
             if e.key == Key::Header {
                 let mut l = label(&e.label, "DimLabel");
                 l.add_theme_color_override("font_color", e.color);
-                l.set_custom_minimum_size(Vector2::new(0.0, 13.0));
-                l.set_vertical_alignment(godot::global::VerticalAlignment::BOTTOM);
+                // (Bottom-aligned in 13 px, the next row's button frame covered the bottom of
+                // the letters: section names read cut off.)
+                l.set_custom_minimum_size(Vector2::new(0.0, 15.0));
+                l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
                 list.add_child(&l);
                 continue;
             }
@@ -1910,12 +2006,14 @@ impl Game {
         body.add_child(&side);
         col.add_child(&body);
 
+        let tabs = screen.tabs().len() > 1;
         let hint = match screen {
-            Screen::Shop | Screen::Board => format!(
-                "World '{}', stock and notices refresh daily.  Esc/(B) back",
-                st.world
+            Screen::Shop => format!("New stock daily.  {}", crate::nodes::prefs::menu_hint(tabs)),
+            Screen::Board => format!(
+                "New notices daily.  {}",
+                crate::nodes::prefs::menu_hint(tabs)
             ),
-            _ => "Enter/(A) select  Esc/(B) back  Tab/I close".to_owned(),
+            _ => crate::nodes::prefs::menu_hint(tabs),
         };
         let msg = if st.message.is_empty() {
             hint

@@ -29,6 +29,15 @@ pub struct Prices {
     pub materials: BTreeMap<String, u32>,
     pub material_default: u32,
     pub consumable_per_level_pct: u32,
+    /// The merchant never pays more for something than this share of the cheapest way the
+    /// seller could get one from him (buying it, or making it from his goods at the best
+    /// yield): no buy-and-sell or craft-and-sell loop mints coins, however good the Haggling.
+    #[serde(default = "default_resale_cap_pct")]
+    pub resale_cap_pct: u32,
+}
+
+fn default_resale_cap_pct() -> u32 {
+    50
 }
 
 #[derive(Debug, Clone, Deserialize)]

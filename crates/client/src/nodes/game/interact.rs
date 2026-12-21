@@ -1,0 +1,43 @@
+//! Game glue for the interaction arbiter (`logic::interact`): once per tick, before the NPC,
+//! zone and professions ticks, every system lists what the player is in reach of, one target
+//! is chosen, and the Up press (if gameplay input is free) is routed to it alone.
+
+use godot::classes::Input;
+use godot::prelude::*;
+
+use super::{Game, Session};
+use crate::logic::interact::{self, Candidate, Verdict};
+
+impl Game {
+    pub(super) fn interact_tick(&mut self, s: &mut Session) {
+        let (feet, facing, alive) = {
+            let p = s.player.bind();
+            (p.feet(), f32::from(p.facing()), p.alive())
+        };
+        let free = alive
+            && !self.menu_is_open()
+            && !s.zone.overlay_open()
+            && !s.zone.fade_active()
+            && !s.quests.dialogue_open()
+            && !s.social.captures_input()
+            && !self.prof_busy(s);
+        if !free {
+            s.interact = Verdict::default();
+            return;
+        }
+        let mut cands: Vec<Candidate> = Vec::new();
+        self.quests_candidates(s, feet, &mut cands);
+        self.prof_candidates(s, feet, &mut cands);
+        if let Some(props) = &s.zone.props {
+            props.interact_candidates(feet, &mut cands);
+        }
+        let target = interact::pick(feet, facing, &cands);
+        let pressed = target.is_some()
+            && !self.opts.bot
+            && Input::singleton().is_action_just_pressed("move_up");
+        if pressed && let Some(t) = target {
+            godot_print!("[interact] {:?} #{}", t.source, t.index);
+        }
+        s.interact = Verdict { target, pressed };
+    }
+}

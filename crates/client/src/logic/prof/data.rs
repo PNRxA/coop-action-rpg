@@ -274,6 +274,25 @@ pub struct StrikeTuning {
     pub zone_per_tier: f32,
     pub perfect_frac: f32,
     pub swings_extra: u8,
+    /// The rhythm never gets quicker than this share of the starting period (%).
+    #[serde(default = "default_min_period_pct")]
+    pub min_period_pct: f32,
+    /// The sweet spot / its bright centre always stay open at least this long per pass (ms),
+    /// however quick the marker (scaled up by the tree's wider windows).
+    #[serde(default = "default_min_good_ms")]
+    pub min_good_ms: f32,
+    #[serde(default = "default_min_perfect_ms")]
+    pub min_perfect_ms: f32,
+}
+
+fn default_min_period_pct() -> f32 {
+    70.0
+}
+fn default_min_good_ms() -> f32 {
+    110.0
+}
+fn default_min_perfect_ms() -> f32 {
+    45.0
 }
 
 #[derive(Debug, Clone, Deserialize)]

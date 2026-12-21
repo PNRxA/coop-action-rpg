@@ -323,7 +323,7 @@ impl Game {
             rng: (crate::nodes::now_secs() * 1000.0) as u64 ^ 0x5eed,
         });
         self.dressing_rebuild();
-        crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        crate::nodes::audio::play(crate::logic::audio::ev::DRESSING_OPEN);
         godot_print!("[wardrobe] dressing room opened (creator={creator})");
     }
 
@@ -342,7 +342,7 @@ impl Game {
         } else {
             godot_print!("[wardrobe] dressing room closed: changes dropped");
         }
-        crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
+        crate::nodes::audio::play(crate::logic::audio::ev::DRESSING_CLOSE);
         if d.creator {
             self.preview = None;
             self.on_creator_done();
@@ -505,7 +505,7 @@ impl Game {
         let mut left = vbox(2);
         left.set_custom_minimum_size(Vector2::new(150.0, 0.0));
         let mut stage = Control::new_alloc();
-        stage.set_custom_minimum_size(Vector2::new(150.0, 168.0));
+        stage.set_custom_minimum_size(Vector2::new(150.0, 160.0));
         let mut floor = ColorRect::new_alloc();
         floor.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.25));
         floor.set_position(Vector2::new(6.0, 150.0));
@@ -641,6 +641,10 @@ impl Game {
             d.widgets.insert(f, b.upcast());
         }
         col.add_child(&foot);
+        // (The footer's text sat on the panel's bottom border.)
+        let mut pad = Control::new_alloc();
+        pad.set_custom_minimum_size(Vector2::new(0.0, 3.0));
+        col.add_child(&pad);
 
         panel.add_child(&col);
         root.add_child(&panel);
@@ -652,6 +656,26 @@ impl Game {
         }
         if let Some(layer) = &mut self.ui_layer {
             layer.add_child(&root);
+        }
+        // Gamepad: Up from the grid's top row goes to the current tab (by geometry it could
+        // land on a neighbouring tab and switch to it).
+        if let Some(tab) = d.widgets.get(&DFocus::Tab(d.tab)).cloned()
+            && tab.is_inside_tree()
+        {
+            let tab_path = tab.get_path();
+            for (f, w) in &d.widgets {
+                if !matches!(f, DFocus::Item(..)) {
+                    continue;
+                }
+                let mut w = w.clone();
+                let top_row = w
+                    .get_parent()
+                    .and_then(|p| p.try_cast::<godot::classes::GridContainer>().ok())
+                    .is_some_and(|g| w.get_index() < g.get_columns());
+                if top_row {
+                    w.set_focus_neighbor(godot::builtin::Side::TOP, &tab_path);
+                }
+            }
         }
         d.root = root;
         let target = d
@@ -775,6 +799,13 @@ impl Game {
             crate::nodes::ui::add_sounds(&b);
             b.set_theme_type_variation("SlotButton");
             b.set_custom_minimum_size(Vector2::new(34.0, 34.0));
+            // A lighter cell than the bag's: dark pieces on the dark slot frame were hard to
+            // tell apart at 640x360.
+            let mut cell = godot::classes::StyleBoxFlat::new_gd();
+            cell.set_bg_color(Color::from_rgb(0.33, 0.30, 0.40));
+            cell.set_border_color(Color::from_rgb(0.12, 0.10, 0.17));
+            cell.set_border_width_all(1);
+            b.add_theme_stylebox_override("normal", &cell);
             if let Some(t) = thumb(it) {
                 b.set_button_icon(&t);
                 b.set_icon_alignment(godot::global::HorizontalAlignment::CENTER);
@@ -883,7 +914,7 @@ impl Game {
                 }
                 let mut r = hbox(2);
                 let mut l = small(name);
-                l.set_custom_minimum_size(Vector2::new(34.0, 0.0));
+                l.set_custom_minimum_size(Vector2::new(28.0, 0.0));
                 r.add_child(&l);
                 for dir in [-1i8, 1] {
                     let b = button(if dir < 0 { "<" } else { ">" });
@@ -896,9 +927,13 @@ impl Game {
                 match val {
                     Some(c) => {
                         r.add_child(&swatch(c));
+                        // (A fixed 50 px name pushed the row past the panel: "Glacier",
+                        // "Slate" were cut at the right edge.)
                         let mut n = small(dye_name(c).unwrap_or("custom"));
-                        n.set_clip_text(true);
-                        n.set_custom_minimum_size(Vector2::new(50.0, 0.0));
+                        n.set_h_size_flags(SizeFlags::EXPAND_FILL);
+                        n.set_text_overrun_behavior(
+                            godot::classes::text_server::OverrunBehavior::TRIM_ELLIPSIS,
+                        );
                         r.add_child(&n);
                     }
                     None => r.add_child(&small("default")),
@@ -1024,7 +1059,8 @@ impl Game {
             if !locked.is_empty() {
                 let mut h = small(&format!("  locked: {}", locked.join(", ")));
                 h.add_theme_color_override("font_color", theme::COL_DIM);
-                h.set_clip_text(true);
+                // (Clipped, the list was cut off mid-name at the right edge.)
+                h.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
                 h.set_custom_minimum_size(Vector2::new(420.0, 0.0));
                 mid.add_child(&h);
             }
@@ -1186,6 +1222,7 @@ impl Game {
 
     /// Picks variant `v` for `slot` (0 = none / hidden, `u16::MAX` = show gear).
     pub(super) fn dressing_pick(&mut self, slot: Slot, v: u16) {
+        crate::nodes::audio::play(crate::logic::audio::ev::CLOTH_RUSTLE);
         let acct = self.acct().clone();
         let Some(d) = &mut self.dress else { return };
         d.preview_look = None;
@@ -1234,6 +1271,7 @@ impl Game {
     }
 
     fn dressing_dye(&mut self, ch: u8, dir: i8) {
+        crate::nodes::audio::play(crate::logic::audio::ev::DYE_TICK);
         let dyes = usable_dye_colours(&self.acct().dyes);
         let Some(d) = &mut self.dress else { return };
         let Some(slot) = d.slot() else { return };
@@ -1266,6 +1304,7 @@ impl Game {
     }
 
     fn dressing_pattern(&mut self, dir: i8) {
+        crate::nodes::audio::play(crate::logic::audio::ev::DYE_TICK);
         let acct = self.acct().clone();
         let Some(d) = &mut self.dress else { return };
         let Some(slot) = d.slot() else { return };
