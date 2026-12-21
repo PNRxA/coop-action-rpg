@@ -412,19 +412,28 @@ impl Game {
         false
     }
 
+    /// The rules of the room we are in: a Sounding fathom's, a Lantern Trial's modifiers, or
+    /// none.
+    pub(super) fn room_scaling(s: &Session) -> Scaling {
+        match s.trials.scaling() {
+            Some(t) if s.sounding.room.is_none() => t,
+            _ => s.sounding.scaling(),
+        }
+    }
+
     /// Damage we deal, in percent (Glass Lantern).
     pub(super) fn sounding_dealt_pct(s: &Session) -> i32 {
-        s.sounding.scaling().player_dmg_pct
+        Self::room_scaling(s).player_dmg_pct
     }
 
     /// Damage we take, in percent (Glass Lantern).
     pub(super) fn sounding_taken_pct(s: &Session) -> i32 {
-        s.sounding.scaling().player_taken_pct
+        Self::room_scaling(s).player_taken_pct
     }
 
     /// Healing we receive, in percent (Thin Air).
     pub(super) fn sounding_heal_pct(s: &Session) -> i32 {
-        s.sounding.scaling().heal_pct
+        Self::room_scaling(s).heal_pct
     }
 
     /// Test hook `--sounding-bot=<depth>`: start a dive at once, and go deeper as soon as a

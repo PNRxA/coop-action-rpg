@@ -49,6 +49,8 @@ pub enum SourceKind {
     Secret,
     /// The Sounding (endgame): the deepest fathom cleared (`level`).
     Sounding,
+    /// The Lantern Trials' shop: bought with trial seals (`price`).
+    Trial,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -422,6 +424,66 @@ pub fn roll_drop(acct: &mut Account, biome: &str, roll: u32) -> Option<Earned> {
 }
 
 /// Grants an unlock key directly (shop purchase, crafting, quest scripting). True if new.
+/// One piece of the trial shop (source `trial`): its unlock key, name, what it is, price in
+/// seals.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrialPiece {
+    pub key: String,
+    pub name: String,
+    pub what: &'static str,
+    pub price: u32,
+}
+
+/// The Lantern Trials' shop: every catalogue piece with source `trial`, cheapest first.
+pub fn trial_stock() -> Vec<TrialPiece> {
+    let cat = catalog();
+    let mut out: Vec<TrialPiece> = cat
+        .items
+        .iter()
+        .filter(|i| i.source.kind == SourceKind::Trial)
+        .map(|i| TrialPiece {
+            key: key_item(&i.id),
+            name: i.name.clone(),
+            what: match i.slot {
+                Some(Slot::Headgear) => "head",
+                Some(Slot::Cape) => "back",
+                Some(Slot::Top) => "top",
+                Some(Slot::Bottom) => "legs",
+                Some(Slot::Hip) => "hip",
+                Some(Slot::FaceAcc) => "face",
+                _ => "look",
+            },
+            price: i.source.price.unwrap_or(0),
+        })
+        .collect();
+    for kind in [
+        Extra::Pattern,
+        Extra::Companion,
+        Extra::Badge,
+        Extra::Plate,
+        Extra::Stance,
+    ] {
+        for e in cat.extras(kind) {
+            if e.source.kind == SourceKind::Trial {
+                out.push(TrialPiece {
+                    key: key_extra(kind, &e.id),
+                    name: e.name.clone(),
+                    what: match kind {
+                        Extra::Pattern => "dye pattern",
+                        Extra::Companion => "companion",
+                        Extra::Badge => "badge",
+                        Extra::Plate => "title style",
+                        Extra::Stance => "stance",
+                    },
+                    price: e.source.price.unwrap_or(0),
+                });
+            }
+        }
+    }
+    out.sort_by(|a, b| a.price.cmp(&b.price).then(a.name.cmp(&b.name)));
+    out
+}
+
 pub fn grant_key(acct: &mut Account, key: &str) -> bool {
     acct.cosmetics.insert(key.to_owned())
 }

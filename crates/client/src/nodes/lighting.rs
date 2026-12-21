@@ -150,6 +150,8 @@ pub enum Mood {
     Calm,
     /// A boss fight: `phase` from 1, `wraith` picks the fire palette over the lantern one.
     Boss { phase: u8, wraith: bool },
+    /// A Lantern Trial's gloom: the room is dark but for the lantern (`game/trials.rs`).
+    Gloam,
 }
 
 thread_local! {
@@ -219,6 +221,7 @@ pub fn biome_ambient(biome: Biome, hub: bool) -> Color {
 fn mood_tint(m: Mood, t: f32) -> Color {
     match m {
         Mood::Calm => Color::WHITE,
+        Mood::Gloam => Color::from_rgba(0.5, 0.5, 0.62, 1.0),
         Mood::Boss { phase, wraith } => {
             let p = f32::from(phase.clamp(1, 3) - 1);
             // A slow pulse in the last phase.

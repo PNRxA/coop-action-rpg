@@ -1095,6 +1095,7 @@ impl Game {
             s.send(ClientMsg::Event(GameEvent::Talking { active: true }));
         }
         self.wev_on_player_joined(s);
+        self.trials_on_player_joined(s);
     }
 
     pub(super) fn coop_on_player_left(&mut self, s: &mut Session, id: PlayerId) {

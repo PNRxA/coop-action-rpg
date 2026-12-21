@@ -42,6 +42,7 @@ mod social;
 mod sounding;
 mod station;
 mod travel;
+mod trials;
 mod ui_tour;
 
 use std::collections::BTreeMap;
@@ -119,6 +120,8 @@ struct Session {
     interact: crate::logic::interact::Verdict,
     /// The Sounding, the endgame (see `game/sounding.rs`).
     sounding: sounding::SoundingSession,
+    /// Lantern Trials, the co-op challenge rooms (see `game/trials.rs`).
+    trials: trials::TrialSession,
 }
 
 impl Session {
@@ -338,6 +341,7 @@ impl INode for Game {
                 || self.dress.is_some();
             s.rpg.hud.set_visible(!covered);
             s.coop.wev.set_covered(covered);
+            s.trials.set_covered(covered);
             s.rpg.hud.set_feed_lift(s.social.chat_height());
             // The toast column sits under the event tracker as it is laid out now (its
             // wrapped lines settle a frame after the text changes).
@@ -345,6 +349,7 @@ impl INode for Game {
                 .coop
                 .wev
                 .tracker_bottom()
+                .or(s.trials.tracker_bottom())
                 .map_or(30.0, |b| (b + 2.0).max(30.0));
             s.skills.toasts.set_top(top);
             let y = if s.rpg.hud.res_shown() { 38.0 } else { 30.0 };
@@ -358,6 +363,7 @@ impl INode for Game {
             let busy = s.enc.boss_active
                 || ui_tour::fake(|f| f.boss.is_some())
                 || s.coop.wev.running_here()
+                || s.trials.running()
                 || s.coop.window_on_screen()
                 || s.social.captures_input();
             s.quests.hud.set_suppressed(busy);
@@ -924,6 +930,7 @@ impl Game {
         let prof = professions::ProfSession::new(&mut layer);
 
         let coop = coop::CoopSession::new(&mut world_root);
+        let trials = trials::TrialSession::new(&mut world_root);
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
             godot_print!(
@@ -979,6 +986,7 @@ impl Game {
                     .iter()
                     .find_map(|a| a.to_string().strip_prefix("--sounding-bot=")?.parse().ok()),
             ),
+            trials,
         };
         self.kit_refresh(&mut s);
         self.prof_test_start(&mut s);
@@ -1059,6 +1067,8 @@ impl Game {
         let input = self.combat_input(s, input, dt);
         let input = self.kit_input(s, input, dt);
         let input = self.quest_input(s, input);
+        // Lantern Trials: the lantern's bearer can't attack or dash.
+        let input = self.trials_input(s, input);
 
         // 3. Local player.
         let boxes: Vec<_> = s
@@ -1084,6 +1094,7 @@ impl Game {
         // 3b. Zone: exits, props, hazards, checkpoints.
         self.tick_zone(s, dt);
         self.sounding_tick(s, dt);
+        self.trials_tick(s, dt);
         // 3c. Resource nodes, gathering checks, buffs (`game/professions.rs`).
         self.prof_tick(s, dt);
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {
@@ -1270,7 +1281,10 @@ impl Game {
             | ServerMsg::AppearanceChanged { .. }
             | ServerMsg::EntityStates { .. }
             | ServerMsg::AuthorityChanged { .. } => true,
-            ServerMsg::Event { event, .. } => !matches!(event, GameEvent::Chat { .. }),
+            ServerMsg::Event { event, .. } => !matches!(
+                event,
+                GameEvent::Chat { .. } | GameEvent::TrialNotice { .. }
+            ),
             _ => false,
         };
         if zone_scoped && s.zone.awaiting_welcome {
@@ -1379,7 +1393,10 @@ impl Game {
                 self.on_zone_welcome(s, zw, now);
                 s.social.resend_profile();
             }
-            ServerMsg::Party { members } => self.on_party(s, members),
+            ServerMsg::Party { members } => {
+                self.on_party(s, members);
+                self.trials_on_party(s);
+            }
             // Unpacked by the network thread (`net.rs`).
             ServerMsg::Bundle { .. } => {}
             ServerMsg::AuthorityChanged { authority } => {
@@ -1398,6 +1415,7 @@ impl Game {
 
     fn handle_event(&mut self, s: &mut Session, from: PlayerId, event: GameEvent) {
         self.coop_observe(s, from, &event);
+        self.trials_observe(s, from, &event);
         match event {
             GameEvent::Attack { .. } => {
                 // Remote slash VFX hook; the puppet's anim state already shows the swing.
@@ -1446,6 +1464,9 @@ impl Game {
             | GameEvent::Trade { .. }
             | GameEvent::WorldEventState { .. }
             | GameEvent::WorldEventPoints { .. }) => self.coop_handle_event(s, from, ev),
+            ev @ (GameEvent::TrialState(_)
+            | GameEvent::TrialAct { .. }
+            | GameEvent::TrialNotice { .. }) => self.trials_handle_event(s, from, ev),
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }
             | GameEvent::CampFeast { .. }) => self.prof_on_event(s, from, ev),

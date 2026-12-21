@@ -266,6 +266,7 @@ impl Game {
         let players = s.combat.scale_players.max(1);
         let all = self.opts.all_elite;
         let coop = s.combat.tuning.coop.clone();
+        let tide_rule = Self::room_scaling(s).elite_third;
         let Some(e) = s.enemies.get_mut(&id) else {
             return;
         };
@@ -284,7 +285,7 @@ impl Game {
             let roll_seed =
                 mix(seed ^ id.0.wrapping_mul(0x9e37_79b9) ^ lives.wrapping_mul(0x85eb_ca6b));
             // The Sounding's Elite Tide: every third spawner is an elite.
-            let tide = s.sounding.scaling().elite_third && id.0.is_multiple_of(3);
+            let tide = tide_rule && id.0.is_multiple_of(3);
             tuning.roll(roll_seed, players, forced || all || tide)
         };
         e.bind_mut().set_elite(elite);
@@ -321,7 +322,7 @@ impl Game {
             (e.elite(), e.center(), e.is_boss())
         };
         // Volatile elites, and every foe under the Sounding's Volatile Deep.
-        if elite == Elite::Volatile || (s.sounding.scaling().volatile && !boss) {
+        if elite == Elite::Volatile || (Self::room_scaling(s).volatile && !boss) {
             let kind = crate::logic::enemy_ai::projectile_id("blast");
             let fuse = catalog().elite.blast_delay;
             self.enc_fire(s, eid, kind, center, V2::ZERO, fuse);
@@ -741,6 +742,7 @@ impl Game {
         }
         // World events: our contribution (before the kill's XP split forgets who hit it).
         self.wev_on_kill(s, eid);
+        self.trials_on_kill(s, eid);
         let info = s.enemies.get(&eid).map(|e| {
             let e = e.bind();
             (

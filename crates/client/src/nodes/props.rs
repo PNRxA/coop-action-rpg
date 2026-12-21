@@ -95,6 +95,14 @@ pub enum PropEvent {
     SoundingUsed {
         pos: V2,
     },
+    /// Interact pressed at the Trial Gate (the trial board, `game/trials.rs`).
+    TrialGateUsed {
+        pos: V2,
+    },
+    /// Interact pressed at a trial room's bell (begin / leave).
+    TrialBellUsed {
+        pos: V2,
+    },
 }
 
 /// Per-tick inputs from the game.
@@ -177,6 +185,9 @@ enum Kind {
     },
     /// The Sounding well (endgame entrance).
     Sounding,
+    /// The Trial Gate (Lantern Trials' entrance) and a trial room's bell.
+    TrialGate,
+    TrialBell,
 }
 
 /// Light-giving prop kinds (see [`ZoneProps::lights`]).
@@ -259,6 +270,8 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
         ObjKind::Gust { .. } => ("gust_vane", "idle"),
         ObjKind::Updraft { .. } => ("updraft_grate", "idle"),
         ObjKind::Sounding => ("sounding_well", "idle"),
+        ObjKind::TrialGate => ("trial_gate", "idle"),
+        ObjKind::TrialBell => ("trial_bell", "idle"),
         _ => return None,
     })
 }
@@ -515,6 +528,8 @@ impl ZoneProps {
                 }
             }
             ObjKind::Sounding => Kind::Sounding,
+            ObjKind::TrialGate => Kind::TrialGate,
+            ObjKind::TrialBell => Kind::TrialBell,
             ObjKind::Crumble => {
                 let shape = rect_shape(
                     collision.unwrap_or([0.0, 0.0, 16.0, 6.0]),
@@ -641,6 +656,39 @@ impl ZoneProps {
         changed
     }
 
+    /// Lantern Trials: opens every `gate trial=<n>` whose bit `n` is set in `mask` (the run's
+    /// shared state; the gate loop in `tick` animates it). Returns true if one started opening.
+    pub fn set_trial_gates(&mut self, mask: u32) -> bool {
+        let mut changed = false;
+        for p in &mut self.props {
+            if let Kind::Gate {
+                trigger: GateTrigger::Trial(n),
+                ..
+            } = &p.kind
+                && !p.done
+                && mask & (1 << u32::from(*n).min(31)) != 0
+            {
+                p.done = true;
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Feet of the Trial Gate / a trial bell, if the zone has one.
+    pub fn trial_spot(&self, bell: bool) -> Option<V2> {
+        self.props
+            .iter()
+            .find(|p| {
+                if bell {
+                    matches!(p.kind, Kind::TrialBell)
+                } else {
+                    matches!(p.kind, Kind::TrialGate)
+                }
+            })
+            .map(|p| p.pos)
+    }
+
     /// Applies a hazard someone else in the zone set off (`GameEvent::HazardTriggered`).
     pub fn trigger_shared_hazard(&mut self, id: &str) -> bool {
         for p in &mut self.props {
@@ -669,7 +717,7 @@ impl ZoneProps {
                     Kind::Shrine => PropLight::Shrine,
                     Kind::Waypoint => PropLight::Waypoint,
                     Kind::Station(Station::Forge) => PropLight::Forge,
-                    Kind::Merchant => PropLight::Merchant,
+                    Kind::Merchant | Kind::TrialGate => PropLight::Merchant,
                     Kind::Vent { .. } => PropLight::Vent,
                     Kind::Decor(name) if name == "furnace" => PropLight::Furnace,
                     Kind::Decor(name) if name == "crucible" => PropLight::Crucible,
@@ -766,7 +814,9 @@ impl ZoneProps {
                 | Kind::Waypoint
                 | Kind::Merchant
                 | Kind::Station(_)
-                | Kind::Sounding => 40.0,
+                | Kind::Sounding
+                | Kind::TrialGate
+                | Kind::TrialBell => 40.0,
                 Kind::Chest if !p.done => 24.0,
                 Kind::Lever { .. } if !p.done => 24.0,
                 Kind::Sign(_) => 24.0,
@@ -1073,6 +1123,22 @@ impl ZoneProps {
                         my_prompt = Some("Up: the Sounding (descend)");
                         if interact {
                             ev.push(PropEvent::SoundingUsed { pos: p.pos });
+                        }
+                    }
+                }
+                Kind::TrialGate => {
+                    if alive && near(p.pos, 40.0) {
+                        my_prompt = Some("Up: the Trial Gate (Lantern Trials)");
+                        if interact {
+                            ev.push(PropEvent::TrialGateUsed { pos: p.pos });
+                        }
+                    }
+                }
+                Kind::TrialBell => {
+                    if alive && near(p.pos, 40.0) {
+                        my_prompt = Some("Up: ring the trial bell");
+                        if interact {
+                            ev.push(PropEvent::TrialBellUsed { pos: p.pos });
                         }
                     }
                 }

@@ -547,6 +547,12 @@ impl Game {
             }),
             _ => None,
         };
+        // In a Lantern Trial its own tracker has this spot (the event is elsewhere anyway).
+        let view = if crate::logic::trials::is_trial(&s.zone.zone_id) {
+            None
+        } else {
+            view
+        };
         Self::wev_draw_tracker(s, view);
         self.wev_beacon_tick(s, dt);
         self.wev_results_tick(s, dt);
