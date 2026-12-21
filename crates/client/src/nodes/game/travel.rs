@@ -449,16 +449,6 @@ impl ZoneFlow {
         format!("{}/{}", self.code, self.zone_id)
     }
 
-    /// A menu, sign or the map is open over the world.
-    pub fn overlay_open(&self) -> bool {
-        self.overlay.is_some()
-    }
-
-    /// A zone change is fading in or out.
-    pub fn travelling(&self) -> bool {
-        self.fade.is_some()
-    }
-
     pub fn tour_active(&self) -> bool {
         self.tour.is_some()
     }
@@ -490,7 +480,7 @@ impl ZoneFlow {
         }
     }
 
-    fn close_overlay(&mut self) {
+    pub(super) fn close_overlay(&mut self) {
         match self.overlay.take() {
             Some(
                 Overlay::Map(mut c) | Overlay::Sign(mut c, _) | Overlay::Shrine { root: mut c, .. },

@@ -433,7 +433,7 @@ impl Game {
         let Some(to) = s.sounding.bot_to else {
             return;
         };
-        if s.zone.travelling() || s.zone.awaiting_welcome {
+        if s.zone.fade_active() || s.zone.awaiting_welcome {
             return;
         }
         let Some(r) = s.sounding.room else {
