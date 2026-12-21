@@ -161,6 +161,24 @@
           "name": "Snail-Shell Pack",
           "path": "res://assets/characters/cape/cape_22.png",
           "slot": "back"
+        },
+        {
+          "id": "cape_23",
+          "name": "Prayer-Cloth Streamer",
+          "path": "res://assets/characters/cape/cape_23.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_24",
+          "name": "Ray-Wing Cloak",
+          "path": "res://assets/characters/cape/cape_24.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_25",
+          "name": "Fathom Cloak",
+          "path": "res://assets/characters/cape/cape_25.png",
+          "slot": "back"
         }
       ]
     },
@@ -555,6 +573,18 @@
           "name": "Acrobat's Tights",
           "path": "res://assets/characters/bottom/bottom_28.png",
           "slot": "legs"
+        },
+        {
+          "id": "bottom_29",
+          "name": "Windwarden Leggings",
+          "path": "res://assets/characters/bottom/bottom_29.png",
+          "slot": "legs"
+        },
+        {
+          "id": "bottom_30",
+          "name": "Undertow Tatters",
+          "path": "res://assets/characters/bottom/bottom_30.png",
+          "slot": "legs"
         }
       ]
     },
@@ -851,6 +881,24 @@
           "id": "top_40",
           "name": "Festival Shirt",
           "path": "res://assets/characters/top/top_40.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_41",
+          "name": "Windwarden Wrap",
+          "path": "res://assets/characters/top/top_41.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_42",
+          "name": "Gill-Light Mantle",
+          "path": "res://assets/characters/top/top_42.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_43",
+          "name": "Deep-Sounded Coat",
+          "path": "res://assets/characters/top/top_43.png",
           "slot": "chest"
         }
       ]
@@ -1920,6 +1968,24 @@
           "id": "headgear_40",
           "name": "Fox-Eared Hood",
           "path": "res://assets/characters/headgear/headgear_40.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_41",
+          "name": "Windwarden Hood",
+          "path": "res://assets/characters/headgear/headgear_41.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_42",
+          "name": "Sough Cowl",
+          "path": "res://assets/characters/headgear/headgear_42.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_43",
+          "name": "Line-Walker's Lamp Hood",
+          "path": "res://assets/characters/headgear/headgear_43.png",
           "slot": "head"
         }
       ]

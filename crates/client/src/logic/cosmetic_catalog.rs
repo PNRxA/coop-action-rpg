@@ -47,6 +47,8 @@ pub enum SourceKind {
     /// A rare drop in a biome.
     Drop,
     Secret,
+    /// The Sounding (endgame): the deepest fathom cleared (`level`).
+    Sounding,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -318,6 +320,7 @@ pub fn source_met(acct: &Account, c: &Character, s: &Source) -> bool {
             .as_ref()
             .is_some_and(|b| c.bosses_defeated.contains(b)),
         SourceKind::Quest => s.quest.as_ref().is_some_and(|q| c.quests.done.contains(q)),
+        SourceKind::Sounding => s.level.is_some_and(|l| c.sounding.best >= l),
         SourceKind::Bounty => acct.compendium.bounties >= s.count.unwrap_or(u32::MAX),
         SourceKind::Compendium => {
             let m = match s.metric.as_deref() {

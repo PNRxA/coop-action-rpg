@@ -128,6 +128,17 @@ SETS = [
      [("headgear", "Wayfinder's Folded Hat"), ("top", "Cartographer's Coat"), ("hip", "Map Case"),
       ("cape", "Map Tube"), ("face_acc", "Monocle")],
      ["teal", "sand", "straw"]),
+    ("windwarden", "Windwarden", "biome:gale",
+     [("headgear", "Windwarden Hood"), ("top", "Windwarden Wrap"), ("bottom", "Windwarden Leggings"),
+      ("cape", "Prayer-Cloth Streamer")],
+     ["glacier", "rose", "galeglass"]),
+    ("soughmother", "Soughmother", "boss:soughmother",
+     [("headgear", "Sough Cowl"), ("top", "Gill-Light Mantle"), ("bottom", "Undertow Tatters"),
+      ("cape", "Ray-Wing Cloak")],
+     ["slate", "pewter", "sough_breath"]),
+    ("sounding", "Sounding", "endgame:sounding",
+     [("cape", "Fathom Cloak"), ("headgear", "Line-Walker's Lamp Hood"), ("top", "Deep-Sounded Coat")],
+     ["navy", "chalk", "galeglass"]),
     ("foundry_hand", "Foundry Hand", "faction:foundry",
      [("headgear", "Foundry Soot Cap"), ("top", "Foundry Overalls"), ("face_acc", "Neck Scarf")],
      ["cornflower", "rust", "charcoal"]),
@@ -189,6 +200,12 @@ BOSS_REWARDS = {
                  ("badge", "lantern"), ("pattern", "diamonds")],
     "kilnwraith": [("headgear", "Wraith Hood"), ("top", "Ashen Wraith Robe"), ("face_acc", "Kiln Mask"),
                    ("cape", "Ember-Hem Cloak"), ("badge", "flame"), ("companion", "ember_newt")],
+    "soughmother": [("headgear", "Sough Cowl"), ("top", "Gill-Light Mantle"), ("bottom", "Undertow Tatters"),
+                    ("cape", "Ray-Wing Cloak"), ("badge", "gale"), ("companion", "breath_wisp")],
+}
+SOUNDING_REWARDS = {   # deepest fathom of the Sounding ever cleared (character)
+    5: [("cape", "Fathom Cloak")], 10: [("headgear", "Line-Walker's Lamp Hood")],
+    15: [("companion", "fathom_ray")], 20: [("top", "Deep-Sounded Coat"), ("badge", "fathom")],
 }
 QUEST_REWARDS = {
     "kindred_flames": [("headgear", "Lamplighter's Peaked Hat")],
@@ -236,6 +253,8 @@ DROP_SETS = {   # rare drops in a biome: per mille per kill
     "crystal": [("headgear", "Geode Circlet"), ("top", "Geode Vest"), ("bottom", "Geode Greaves"),
                 ("cape", "Geode Shards"), ("face_acc", "Geode Face-Gems"), ("hair", "Crystal Crest")],
     "foundry": [("cape", "Gloam Wings")],
+    "gale": [("headgear", "Windwarden Hood"), ("top", "Windwarden Wrap"), ("bottom", "Windwarden Leggings"),
+             ("cape", "Prayer-Cloth Streamer")],
 }
 SECRETS = {
     "mirror_dance": [("face", "Glow-eyed"), ("body", "Glowing Antennae")],
@@ -272,17 +291,19 @@ PLATES = [   # nameplate / title styles: id, num, name, rgb, outline glow
 STANCES = [("steady", 0, "Steady", "idle"), ("relaxed", 1, "Hand on Hip", "idle_b"),
            ("proud", 2, "Arms Folded", "idle_c")]
 BADGES = ["lantern", "blade", "hammer", "staff", "boot", "shield", "heart", "anvil", "key", "coin", "compass",
-          "star", "crown", "flame", "moth", "camera", "leaf"]
+          "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom"]
 BADGE_NAMES = {"lantern": "Lantern", "blade": "Crossed Blades", "hammer": "Hammer", "staff": "Staff",
                "boot": "Winged Boot", "shield": "Bark Shield", "heart": "Heart", "anvil": "Anvil", "key": "Key",
                "coin": "Coin", "compass": "Compass", "star": "Star", "crown": "Crown", "flame": "Flame",
-               "moth": "Moth", "camera": "Snapshot", "leaf": "Leaf"}
+               "moth": "Moth", "camera": "Snapshot", "leaf": "Leaf", "gale": "Gale Plume",
+               "fathom": "Fathom Line"}
 
 COMPANIONS = [   # id, num, name, light rgb or None
     ("glow_moth", 1, "Glow-moth", (255, 220, 140)), ("potlid_crab", 2, "Pot-lid Crab", None),
     ("spark", 3, "Spark", (255, 170, 80)), ("moss_sprite", 4, "Moss Sprite", (150, 240, 160)),
     ("lantern_jelly", 5, "Lantern Jelly", (140, 220, 255)), ("pebble_snail", 6, "Pebble Snail", None),
     ("ember_newt", 7, "Ember Newt", (255, 120, 60)), ("ink_bat", 8, "Ink Bat", None),
+    ("breath_wisp", 9, "Breath Wisp", (150, 240, 225)), ("fathom_ray", 10, "Fathom Ray", (150, 200, 255)),
 ]
 
 
@@ -330,6 +351,9 @@ def sources():
     for biome, refs in DROP_SETS.items():
         for ref in refs:
             put(ref, src("drop", biome=biome, per_mille=6))
+    for depth, refs in SOUNDING_REWARDS.items():
+        for ref in refs:
+            put(ref, src("sounding", level=depth))
     for sid, refs in SECRETS.items():
         for ref in refs:
             put(ref, src("secret", secret=sid))
@@ -349,7 +373,8 @@ def hint(s):
         return f"Reach {s['skill'].capitalize()} {s['level']}"
     if k == "boss":
         return {"colossus": "First victory over the Lantern Colossus",
-                "kilnwraith": "First victory over the Kilnwraith"}[s["boss"]]
+                "kilnwraith": "First victory over the Kilnwraith",
+                "soughmother": "First victory over the Soughmother"}[s["boss"]]
     if k == "quest":
         return "Quest reward"
     if k == "bounty":
@@ -361,7 +386,9 @@ def hint(s):
         return f"Craft it ({s['skill'].capitalize()} {s['level']})"
     if k == "drop":
         return {"ruins": "Rare find in the Mossy Ruins", "crystal": "Rare find in the Crystal Caverns",
-                "foundry": "Rare find in the Cinderworks"}[s["biome"]]
+                "foundry": "Rare find in the Cinderworks", "gale": "Rare find in the Galewell"}[s["biome"]]
+    if k == "sounding":
+        return f"The Sounding: clear fathom {s['level']}"
     if k == "secret":
         return "A secret"
     if k == "shop":
@@ -593,6 +620,14 @@ def _badge(name):
     elif name == "camera":
         m = R.rect(W_, H_, 1, 3, 9, 8) | R.rect(W_, H_, 3, 2, 5, 3)
         outline(m); put(m, steel); put(R.ellipse(W_, H_, 5, 5.5, 1.6, 1.6), teal)
+    elif name == "gale":
+        m = R.polygon(W_, H_, [(2, 8.5), (3, 4), (6, 1.2), (8.6, 2), (6.5, 5.5), (4, 8.8)])
+        outline(m); put(m, hx("a8c4d0")); put(R.line(W_, H_, (2.5, 8.5), (7.5, 2.2)), hx("f2f4ee"))
+        put(R.rect(W_, H_, 6, 6, 7, 7), teal)
+    elif name == "fathom":
+        m = R.rect(W_, H_, 4, 0, 5, 5) | R.rect(W_, H_, 3, 5, 6, 8)
+        outline(m); put(R.rect(W_, H_, 4, 0, 5, 5), hx("e8a0ae")); put(R.rect(W_, H_, 3, 5, 6, 8), hx("cfd0d0"))
+        put(R.rect(W_, H_, 4, 6, 5, 7), hx("8ff0e0"))
     elif name == "leaf":
         m = R.ellipse(W_, H_, 5, 5, 2.4, 4.2, 0.7)
         outline(m); put(m, green); put(R.line(W_, H_, (2.5, 7.5), (7.5, 2.5)), hx("2f5a3f"))
