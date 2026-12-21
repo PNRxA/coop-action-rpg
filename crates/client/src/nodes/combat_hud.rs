@@ -18,6 +18,7 @@ const PANEL_W: f32 = 132.0;
 const BAR_W: f32 = 120.0;
 
 /// One party-list row.
+#[derive(Clone)]
 pub struct PartyEntry {
     pub key: u32,
     pub name: String,

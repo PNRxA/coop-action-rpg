@@ -93,6 +93,13 @@ impl Game {
         godot_print!("[ui] settings opened ({})", prefs::path());
     }
 
+    /// Opens the settings screen on `tab` (UI tour).
+    pub(super) fn settings_open_tab(&mut self, tab: SettingsTab) {
+        self.settings.tab = tab;
+        self.settings.focus = format!("tab:{tab:?}");
+        self.show_settings();
+    }
+
     fn settings_focus(&mut self, key: impl Into<String>) {
         self.settings.focus = key.into();
     }

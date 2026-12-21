@@ -1032,6 +1032,7 @@ impl Game {
                 });
             }
         }
+        super::ui_tour::fake(|f| entries.extend(f.party.iter().cloned()));
         s.combat.hud.set_party(&entries);
 
         let rt = s.combat.tuning.coop.revive_time;

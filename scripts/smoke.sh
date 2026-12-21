@@ -43,6 +43,7 @@ solo|120|core export|solo fight bot in a tiled zone: extension loads, audio self
 creator|60|core|character creator cycles every part and colour
 frontend|240|core|title -> new character -> solo -> pause -> settings (rebind) -> title -> delete
 play|180|core|real input events (input script): title -> character -> solo -> move/jump/slash/dash -> menus
+ui-audit|180|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts: no text clipped, offscreen or overlapping (layout check)
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
@@ -282,6 +283,24 @@ stage_pad() {
   grep -q "\[ui\] pause menu opened" "$L" && grep -q "\[ui\] pause menu closed" "$L" || fail "Start / B did not open and close the pause menu"
   grep -q "\[ui\] menu opened" "$L" && grep -q "\[ui\] menu closed" "$L" || fail "LB / B did not open and close the character menu"
   no_errors "$L" || fail "errors in the gamepad run"
+}
+
+stage_ui-audit() {
+  # The UI tour opens every screen it can reach solo and runs the layout check on each
+  # (nodes/ui_check.rs); once with keyboard prompts and once with gamepad prompts.
+  local ev="--world-event=rush@ivy_cistern:60:59"
+  gd --quit-after 20000 -- --ui-tour "$ev" --profile=ui-kb >"$D/kb.log" 2>&1 &
+  local K=$!
+  gd --quit-after 20000 -- --ui-tour --ui-tour-pad "$ev" --profile=ui-pad >"$D/pad.log" 2>&1
+  wait "$K"
+  for v in kb pad; do
+    grep -q "\[ui-tour\] total" "$D/$v.log" || fail "$v: the UI tour did not finish"
+    if ! grep -q "\[ui-tour\] total 0 issue" "$D/$v.log"; then
+      grep "\[ui-check\]" "$D/$v.log" | grep -v " 0 issue" | head -20
+      fail "$v: layout issues: $(grep "\[ui-tour\] total" "$D/$v.log")"
+    fi
+    no_errors "$D/$v.log" || fail "errors in the $v UI tour"
+  done
 }
 
 stage_rpg() {

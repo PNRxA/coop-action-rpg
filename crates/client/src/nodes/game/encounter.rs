@@ -621,7 +621,12 @@ impl Game {
             .find(|(_, e)| e.bind().is_boss())
             .map(|(id, e)| (*id, e.clone()));
         let Some((bid, boss)) = boss else {
-            s.enc.hud.set(None, dt);
+            let fake = super::ui_tour::fake(|f| f.boss.clone());
+            s.enc.hud.set(
+                fake.as_ref()
+                    .map(|(n, hp, max, ph, phs)| (n.as_str(), *hp, *max, *ph, *phs)),
+                dt,
+            );
             return;
         };
         let (active, hp, max_hp, phase, name, phases, track) = {

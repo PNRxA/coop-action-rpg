@@ -41,6 +41,7 @@ mod social;
 mod sounding;
 mod station;
 mod travel;
+mod ui_tour;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -185,6 +186,8 @@ pub struct Game {
     dress: Option<dressing::Dressing>,
     /// Group photo, cosmetic unlocks in play (see `game/cosmetics_play.rs`).
     cos: cosmetics_play::CosPlay,
+    /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
+    tour: Option<ui_tour::UiTour>,
 }
 
 #[godot_api]
@@ -258,6 +261,7 @@ impl INode for Game {
             self.save_path.display()
         );
         check_input_map();
+        self.ui_tour_install();
 
         if self.opts.frontend_test {
             self.fe_test = Some(frontend_selftest::FrontTest::new());
@@ -285,6 +289,7 @@ impl INode for Game {
     }
 
     fn physics_process(&mut self, delta: f64) {
+        self.ui_tour_tick();
         self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
         self.frontend_test_tick(delta as f32);

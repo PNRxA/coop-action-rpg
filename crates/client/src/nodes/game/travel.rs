@@ -918,7 +918,7 @@ impl Game {
         None
     }
 
-    fn open_map(&mut self, s: &mut Session) {
+    pub(super) fn open_map(&mut self, s: &mut Session) {
         let mut party = Vec::new();
         for r in s.remotes.values() {
             let r = r.bind();
@@ -1028,7 +1028,7 @@ impl Game {
 
     /// Shrine / waypoint menu: rest, fast travel to lit waypoints (waypoints only), travel to
     /// party members in other zones.
-    fn open_shrine_menu(&mut self, s: &mut Session, waypoint: bool) {
+    pub(super) fn open_shrine_menu(&mut self, s: &mut Session, waypoint: bool) {
         let mut options = vec![(
             "Rest (healed, respawn point set, foes return)".to_owned(),
             MenuOpt::Rest,

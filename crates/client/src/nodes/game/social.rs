@@ -187,6 +187,11 @@ impl SocialSession {
         }
     }
 
+    /// Test hook (UI tour).
+    pub fn close_chat_now(&mut self) {
+        self.close_chat();
+    }
+
     fn close_chat(&mut self) {
         if let Some(mut c) = self.chat.take() {
             c.queue_free();
@@ -476,7 +481,7 @@ impl Game {
         Self::open_wheel(s, false);
     }
 
-    fn open_wheel(s: &mut Session, held: bool) {
+    pub(super) fn open_wheel(s: &mut Session, held: bool) {
         let mut root = Control::new_alloc();
         root.set_name("EmoteWheel");
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
@@ -630,7 +635,7 @@ impl Game {
 
     // -- chat ---------------------------------------------------------------------------------
 
-    fn open_chat(s: &mut Session) {
+    pub(super) fn open_chat(s: &mut Session) {
         let mut e = LineEdit::new_alloc();
         e.set_name("ChatInput");
         theme::apply(&mut e);
