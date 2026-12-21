@@ -594,7 +594,12 @@ impl Game {
             if Some(*id) == s.my_id {
                 continue;
             }
-            rows.push((*id, m.name.clone(), m.zone.clone(), s.remotes.contains_key(id)));
+            rows.push((
+                *id,
+                m.name.clone(),
+                m.zone.clone(),
+                s.remotes.contains_key(id),
+            ));
         }
         let mut root = Control::new_alloc();
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
@@ -862,7 +867,12 @@ impl Game {
             godot_print!("[party] travel channel broken: {why}");
             s.toast(format!("Travel interrupted: {why}"));
             s.coop.channel = None;
-            audio::set_loop("travel_hum", crate::logic::audio::ev::TRAVEL_HUM, None, true);
+            audio::set_loop(
+                "travel_hum",
+                crate::logic::audio::ev::TRAVEL_HUM,
+                None,
+                true,
+            );
             s.combat.hud.set_status("", None);
             return;
         }
@@ -881,7 +891,12 @@ impl Game {
                 return;
             };
             s.combat.hud.set_status("", None);
-            audio::set_loop("travel_hum", crate::logic::audio::ev::TRAVEL_HUM, None, true);
+            audio::set_loop(
+                "travel_hum",
+                crate::logic::audio::ev::TRAVEL_HUM,
+                None,
+                true,
+            );
             // Where they are now (they may have moved on during the channel).
             let zone = s
                 .zone
@@ -1017,7 +1032,12 @@ impl Game {
         });
         if !near || !s.combat.vitals.is_alive() {
             if s.coop.hearth_on {
-                audio::set_loop("shared_hearth", crate::logic::audio::ev::SHARED_HEARTH, None, true);
+                audio::set_loop(
+                    "shared_hearth",
+                    crate::logic::audio::ev::SHARED_HEARTH,
+                    None,
+                    true,
+                );
             }
             s.coop.hearth_on = false;
             return;

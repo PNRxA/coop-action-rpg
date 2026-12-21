@@ -919,7 +919,10 @@ impl Game {
         if s.net.is_some() {
             // The Party window is one press away (the gamepad has no free button of its own).
             let mut l = godot::classes::Label::new_alloc();
-            l.set_text(&super::coop::hint_line(&[("use_potion", "party: travel, trade")]));
+            l.set_text(&super::coop::hint_line(&[(
+                "use_potion",
+                "party: travel, trade",
+            )]));
             l.add_theme_font_size_override("font_size", 8);
             l.add_theme_color_override("font_color", theme::COL_DIM);
             l.set_position(Vector2::new(330.0, 344.0));

@@ -7,7 +7,8 @@ co-op rules in [QUESTS.md](QUESTS.md#co-op-rules).
 Code: `crates/client/src/nodes/game/coop.rs` (party HUD extras, pings, Party window, travel,
 synergies), `coop_trade.rs` (trade window), `coop_event.rs` (world events); pure rules with unit
 tests in `logic/party.rs`, `logic/trade.rs`, `logic/world_events.rs`; relay side in
-`crates/server/src/interest.rs`. Protocol v13.
+`crates/server/src/interest.rs`. Protocol v14 (v13 added the co-op layer; v14 hardened it:
+journaled trades, trades routed to their partner in any zone).
 
 ## What was there before
 
@@ -25,7 +26,12 @@ extend them.
   8-way arrow and distance in tiles; nothing when they are right next to you). Downed / dead
   players are red.
 - **Edge markers**: a party member in your zone who is off screen gets an arrow and their name
-  at the screen edge (red with `DOWN` when downed). Live pings off screen do the same.
+  at the screen edge (red with `DOWN` when downed). Live pings off screen do the same, and so
+  does a running world event's objective (beacon, quarry or nearest glowing node, with its
+  distance). Markers sit on a dark plate edged in their colour, are measured with the font's
+  metrics (always fully on screen) and stack instead of overlapping.
+- Long names are cut to fit (`~`): party rows show `Name C12` (Combat level) and the bearing;
+  the top-right line cuts the world code to 12 characters.
 
 ## Pings
 
@@ -33,58 +39,108 @@ Tap **Ping** (G / LB) for "here" ("help" while downed); hold it for the **ping w
 (up), help (right), loot (down), danger (left) by direction or 1-4, release to send. Pings are
 `GameEvent::Ping { pos, kind }` (kinds 3 / 4 are new; unknown kinds show as "here"), relayed in
 the zone: a coloured marker with the sender's name for 6 s, an edge marker when off screen, and
-a sound per kind. One ping per 0.6 s per player.
+its own sound per kind (`ping_here` / `ping_help` / `ping_loot` / `ping_danger`). One ping per
+0.6 s per player.
 
 ## Party window and travel to player
 
-**P** (or Pause menu -> Party online) opens the Party window over the world map: every party
-member, where they are, and what you can do:
+**P** (keyboard), **(R3) world map then (Y)** (gamepad: every button is taken, so the world map
+offers it), or Pause menu -> Party opens the Party window: the world map on the left (the
+selected member's zone lit) and every party member on the right as a button with what you can
+do. Keyboard / gamepad move the focus (Up/Down, D-pad) and confirm (Enter, Jump, (A)); the mouse
+hovers and clicks; Esc / (B) / Dash / P close it (without also opening the pause menu). It
+lives on its own canvas layer above the HUD, so the quest tracker and player frame never print
+over it and mouse clicks reach it. Its hint line follows the device you used last.
 
 - **Travel to** a member in another zone: a 3 s channel (stand still; moving, being hurt or
-  going down breaks it), then you arrive next to them like the waypoint menu's "travel to ally".
-  Rules (`logic::party::can_travel`): online only, not while down, not within 5 s of fighting,
-  not out of a sealed boss arena, a 20 s cooldown. Travelling *into* a boss fight is allowed
-  (late join is supported). The existing shrine / waypoint "travel to ally" stays.
-- **Trade** with a member standing next to you (within 72 px).
+  going down breaks it; a soft hum plays meanwhile), then you arrive next to them like the
+  waypoint menu's "travel to ally". Rules (`logic::party::can_travel`): online only, not while
+  down, not within 5 s of fighting, not out of a sealed boss arena, a 20 s cooldown. Travelling
+  *into* a boss fight is allowed (late join is supported). The existing shrine / waypoint
+  "travel to ally" stays.
+- **Trade** with a member standing next to you (within 72 px). You can also walk up to a
+  player and press **Up** ("Up: trade with ..."): players are candidates of the interaction
+  arbiter, but only win when no NPC, station, prop or node is in reach.
 
 ## Trading
 
-Ask from the Party window; the other player gets an invitation (Jump accept, Dash decline;
-20 s). Each side builds an offer (up to 8 bag stacks and coins), then presses **Ready**, which
-locks that offer. When both sides are ready on exactly the same pair of offers (`rev` numbers),
-each client **commits its own half** at once: takes what it gave out of the bag, puts what it got
-in, adjusts coins, saves. Any change of the other side's offer withdraws your readiness.
+Ask from the Party window or with Up next to them; the other player gets an invitation (a chime;
+Jump accept, Dash decline; 20 s). Each side builds an offer (up to 8 bag stacks and coins:
+Up/Down and Jump, Left/Right for coins, by 100 with Ctrl / LT; or click rows and the
+`[-10]` / `[+10]` buttons), then presses **Ready**, which locks that offer. Any change of the
+other side's offer withdraws your readiness.
 
-- From each player's point of view a trade happens completely or not at all (one in-memory
-  change, then one atomic save). Readiness is checked against the bag (still holding what you
-  offered, room for what you get); anything that still doesn't fit pops out at your feet.
-- Cheating is out of scope (a modified client can always give itself items). If a connection
-  drops between the two commits, one side may have traded and the other not; nobody loses
-  anything they didn't agree to give.
+**Crash-safe commit (journal, v14).** When both sides are ready on exactly the same pair of
+offers (`rev` numbers), each side first **prepares**: it moves what it gives out of the bag into
+a `PendingTrade` saved with the character (`Character::coop.trades`, escrow) and sends
+`TradeStep::Prepared { nonce }`. A side **commits** (takes what it gets, saves, a "trade done"
+sound) only once it is prepared itself and has heard the other side is prepared or committed,
+and then sends `Sync { state: committed }`. Entries are deleted once both sides are known to be
+done. A dropped connection or a crash between the halves leaves the journal entries in the
+saves; the next time both characters are online in the same world (any zone: since v14 the
+relay delivers `GameEvent::Trade` to its `to` alone, wherever they are) each side tells the
+other what its entry says (`Sync`), every 5 s until resolved:
+
+| me \ the peer says | none (never prepared / aborted / finished) | prepared | committed |
+| --- | --- | --- | --- |
+| prepared | abort: escrow back to the bag | commit | commit, forget |
+| committed | forget (the peer finished) | keep, tell them | forget |
+
+A side commits only after hearing the peer's nonce from a prepared or committed peer, so both
+end up committed or both aborted, never one of each: nothing is duplicated and nothing lost
+(`logic/trade.rs` kills a client after every delivered message, both sides, both orders, and
+checks this; smoke stage `trade-crash` kills a real client after saving its escrow and after
+committing). Escrowed items are out of the bag while a trade is pending (they can't be sold or
+used), and come back if it aborts. Readiness is checked against the bag (still holding what you
+offered, room for what you get); anything that still doesn't fit pops out at your feet.
+
+- Cheating is out of scope (a modified client can always give itself items).
 - Kinship XP for the first trade with each partner per session only (no back-and-forth farming;
   `logic/exploits.rs` test). Coins and items are conserved.
+- A peer who never comes back leaves your escrow pending (shown in the log, resolved when they
+  return); there is deliberately no time-out, since giving up unilaterally could duplicate.
 
 ## World events
 
 One event every **15 minutes** on the server's clock (`Welcome::server_time`; the local clock
 solo): kind, zone and start offset (0-4 min into the slot) are a pure function of the slot
 number (`logic::world_events::event_of_slot`), so every client on the server agrees without any
-message. Every client announces it a minute ahead and when it begins ("Anyone can join"), and
-shows a tracker line (top centre) with what, where and how long.
+message. Every client announces it a minute ahead (a distant horn) and when it begins ("Anyone
+can join", a drum-and-brass sting).
 
 | Event | Zones | Goal (1 player, +each extra up to 8) | Lasts |
 | --- | --- | --- | --- |
-| Lantern Vigil: waves of the zone's own creatures | combat zones | 10 kills, +5 | 3 min |
-| Elite Hunt: a shielded elite (x5 HP) with an escort | combat zones | bring it down | 4 min |
+| Lantern Vigil: waves of the zone's own creatures converge on a beacon | combat zones | 10 kills, +5 | 3 min |
+| Elite Hunt: a shielded elite quarry (x3 HP) roams the event ground with an escort | combat zones | bring it down | 4 min |
 | Glowfall: every node of the zone grows back and is rich | gathering zones | 8 items, +4 | 2.5 min |
 
+- **The event ground** (`logic::world_events::site`, the same on every client): a beacon on the
+  longest open floor next to a landmark players know (shrine, then waypoint, spawn, arrivals,
+  then the zone's own creature homes), away from gates and exits. Every host zone has one that
+  a fresh character can reach (unit test with the movement simulation). Event creatures appear
+  at the ends of that floor (flyers above it) and **converge on the beacon** (the authority sets
+  their home every tick: homes are not replicated, so a new authority continues the same way).
+- **The hunt's quarry** is a walking creature of the zone (crawler / brute / guard / lobber),
+  made a shielded elite with x3 HP on top of the usual player scaling. It **roams the event
+  ground** between its ends and the beacon, a new point every 18 s on the server clock (the
+  same for any authority), its escort following it. It stays within its zone: zones have
+  separate authorities, and carrying its HP across a zone change would need state the relay
+  doesn't keep, so it doesn't change zones.
+- **Readable**: a lantern beacon (lit while it runs, bright when won), a tracker panel (top,
+  right of the player frame): name and time left, the goal and progress (the hunt shows the
+  quarry's health), a bar, and your own part; from another zone it says where and how to get
+  there (waypoint, or travel to a friend there). The objective has an off-screen edge marker
+  with its distance. At the end a **results panel** (with a fanfare when completed) shows the
+  result, your part, share and rewards; any confirm / back closes it, or it fades after 9 s.
 - **Running it**: only while someone is in the zone. Combat zones get 12 dormant extra copies of
   their own creatures (ids 900-911, built identically on every client like boss minions); the
   zone's authority wakes them, makes the hunt's quarry, counts kills and sends
   `WorldEventState` every 2 s and on every change. Gatherers send `WorldEventPoints` for the
   items they gather from their own node copies. A late joiner gets the state within a second
   (the authority sends it when someone enters the zone); a new authority continues from the last
-  state it heard (progress only goes up, `Progress::merge`).
+  state it heard (progress only goes up, `Progress::merge`). When the goal is reached, pay-out
+  waits 0.75 s so the kill that ended it (its `EntityDied` may arrive after the state) still
+  counts for whoever landed it.
 - **Scaling**: the goal and the number of creatures awake at once grow with the most players
   seen in the zone (capped at 8 for scaling, any number can join); the goal never shrinks when
   someone leaves. Enemy HP / damage also scale as usual.
@@ -96,14 +152,22 @@ shows a tracker line (top centre) with what, where and how long.
   joiner who pulls their weight gets a full share and a healer who mostly revives still gets a
   real one (0.35-1.3). Coins and XP scale with the zone level, success, share and party size;
   a completed event adds loot rolls. With other players: Kinship XP. You need points or 15 s
-  there to be paid; an event pays once per session.
+  there to be paid.
+- **Paid once per event per character** (v14, saved in `Character::coop.events`: the last 32
+  events by schedule period and slot). Your contribution is saved every 5 s while it changes,
+  so a reconnect or a restart mid-event resumes it (`[event] joined ... resumed points=N`), and
+  a character already paid isn't paid again by reconnecting (`[event] slot=N already paid`).
+  Leaving the zone keeps what you did: if the event ends while you are away you are paid from
+  it with the last progress you saw.
 
 ## Co-op synergies (Kinship)
 
 - **Kindred Strike**: hitting an enemy that carries a harmful status (burn, chill, poison,
-  stagger) someone else put on it does +15 % damage; Kinship XP at most every 3 s per enemy.
+  stagger) someone else put on it does +15 % damage; Kinship XP at most every 3 s per enemy,
+  with its own chime. The damage number you see is the boosted one on every client (it used to
+  show the un-boosted number unless you were the zone's authority).
 - **Shared Hearth**: standing within 48 px of an ally channelling Hearthmend heals you 4 % of
-  Max HP per second and trains Kinship.
+  Max HP per second and trains Kinship; a warm loop plays while it does.
 - Eating a camp-fire feast someone else cooked trains Kinship; finishing a world event with
   others too; reviving already did.
 - Side quests: Hask's **Many Lanterns** (complete a world event with a friend) and **Kindred
@@ -139,6 +203,21 @@ in per client): 2 players 9.9 -> 4.2 KB/s, 4 players 15.6 -> 6.7 KB/s, 8 players
 (after). The bots crowd around the same enemies, so here the gain is the enemy snapshot
 (dead / dormant enemies only once a second), not distance.
 
+**Interest management, made safe (v14).** Partial snapshots had three gaps, now closed in the
+relay (routing only): a **new authority** first gets the whole remembered zone (reliable, before
+`AuthorityChanged`), so far enemies don't come back with stale HP or dead ones alive; an enemy
+that **comes into a recipient's range** (it walked there, the enemy moved, or it teleported to a
+checkpoint) gets its remembered state at once, dead / dormant ones included; and a **late
+joiner** gets the merged zone memory. On the client, **remote players** use an adaptive
+interpolation delay (the longest of the last few gaps between moving samples +10 % + 30 ms,
+0.1-0.4 s, changing at most 0.4 s per second), samples are spaced at the sender's 20 Hz even when
+they arrive together, and hit-stop pauses the puppet's clock instead of making it catch up.
+Measured: a runner at 5 Hz with 30 ms jitter showed 24 visible jumps in 18 s with the old fixed
+0.1 s delay (worst 27 px in a frame) and none with the new one (`logic::interp` tests); smoke
+`net-interest` (a far client watching a fighter cross the near / far boundary in Slag
+Galleries): 0 jumps, worst 607 px/s on screen, 0.31 s delay while far; `coop-eight` (8 real
+clients fighting): at most 2 frames faster than real movement per run (pogo bounces).
+
 What changed: the relay's interest management and bundling (`crates/server/src/interest.rs`,
 see [ARCHITECTURE.md](ARCHITECTURE.md#co-op-layer-and-interest-management-protocol-v13)) and the
 lighter enemy snapshots. The smoke stage `coop-crowd` runs 30 fake players plus 2 game clients
@@ -146,10 +225,22 @@ in one zone.
 
 ## Tests
 
-- Unit tests: `logic::world_events` (schedule, scaling, contribution and reward maths),
-  `logic::trade` (state machine, commit, no loss), `logic::party` (markers, travel rules,
-  combos), `logic::exploits` (trading mints nothing), `interest` and `hub` in the relay.
+- Unit tests: `logic::world_events` (schedule, scaling, contribution and reward maths, every host
+  zone has reachable event ground, paid once and contribution saved), `logic::trade` (state
+  machine, commit, no loss, a client killed at every step of the journal, save round trip),
+  `logic::party` (markers, travel rules, combos), `logic::interp` (5 Hz smoothness, bursts,
+  hit-stop), `logic::interact` (players only when nothing else is in reach), `logic::exploits`
+  (trading mints nothing), `interest` and `hub` in the relay, relay tests for the hand-over
+  snapshot, range entry and trades routed across zones.
 - Smoke stages: `coop-party` (pings, mid-dialogue late join, a saved trade), `coop-travel`,
-  `world-event` (a vigil with two late joiners), `coop-crowd`; plus the existing `boss-coop`.
+  `world-event` (a vigil to its goal with late joiners; a client killed mid-event resumes and is
+  paid once; a paid client that restarts isn't paid again), `world-event-hunt` (the quarry
+  roams; the authority quits mid-hunt), `world-event-rush` (Glowfall with three gatherers),
+  `world-event-solo` (each kind completed alone), `trade-crash`, `net-interest`, `coop-eight`,
+  `coop-input` (real keyboard, mouse and gamepad on the co-op screens), `coop-crowd`; plus the
+  existing `boss-coop`.
 - `--world-event=<kind>[@zone][:period[:duration]]` replaces the schedule (every client of a test
-  passes the same value): e.g. `vigil@mossgate_walk:60:50`.
+  passes the same value): e.g. `vigil@mossgate_walk:60:50`. `--prof-test=gather` is a gatherer
+  bot; `--trade-crash=prepared|committed` exits right after saving that trade step;
+  `--interp-log` logs on-screen smoothness of remote players; `--walk-to=SECS:X` sends the fight
+  bot somewhere.

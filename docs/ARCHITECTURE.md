@@ -112,10 +112,10 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Party heals / buffs | each receiving player applies them to itself | `Event::SupportPulse` → `Event::PlayerHealed` (v5) |
 | Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 | Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
-| Trades | each side moves only its own items, commits when both are ready on the same offers | `Event::Trade { to, step }` (v13) |
+| Trades | each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14) |
 | World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
 | World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |
-| World event contribution and rewards | each player, locally | — |
+| World event contribution and rewards | each player, locally (paid once per event, saved) | — |
 | Kindle (party list) | each player | `PlayerState::kindle` (v13) |
 
 - The server makes the **first player in a zone its authority**. When the authority leaves the
@@ -399,6 +399,14 @@ keep-alive; vitals at once), each recipient gets only the enemies near it, and t
 one flush go out as one `ServerMsg::Bundle`. The authority sends dead / dormant enemies only in
 every 15th enemy snapshot, so the relay merges snapshots by id into its zone memory.
 `--plain-relay` turns the first three off for measurements.
+
+Protocol v14 closes the gaps partial snapshots opened (still routing only): a zone's new
+authority first gets the whole remembered zone as a reliable `EntityStates` (before
+`AuthorityChanged`), a recipient gets the remembered state of any enemy that comes into its
+range (dead / dormant ones between full snapshots included), and `GameEvent::Trade` goes to its
+`to` alone in any zone of the world (journaled trades are resolved wherever the two meet).
+Remote players interpolate with an adaptive delay that follows the 5 / 20 Hz rates
+([COOP.md](COOP.md#scale)).
 
 ## Scaling notes / future work
 

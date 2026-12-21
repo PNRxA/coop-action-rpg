@@ -194,7 +194,10 @@ impl CombatHud {
             // Short enough for the panel: long names are cut, "C12" is the Combat level.
             let name = short(&e.name, 12);
             let text = if let Some(z) = &e.elsewhere {
-                format!("{name} - {}", short(z, 20usize.saturating_sub(name.len() + 3)))
+                format!(
+                    "{name} - {}",
+                    short(z, 20usize.saturating_sub(name.len() + 3))
+                )
             } else if e.dead {
                 format!("{mark}{name} C{} x {}", e.level, e.bearing)
             } else if e.downed {

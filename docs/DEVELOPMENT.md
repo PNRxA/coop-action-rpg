@@ -60,6 +60,9 @@ menus.
 | `--travel-to-ally` | After its route, bot uses the shrine menu to travel to an ally in another zone. |
 | `--travel-to-player=N` | After N s, travel to a party member in another zone through the Party window's channel. |
 | `--ping-test` / `--trade-test` | Send every ping kind / trade with the nearest player (both bots pass it). |
+| `--trade-crash=prepared\|committed` | Exit right after saving that step of a trade (journal tests, [COOP.md](COOP.md#trading)). |
+| `--interp-log` | Every 5 s, how smoothly each remote player moved on screen (`[interp]`: jumps, stalls, delay). |
+| `--walk-to=SECS:X` | The fight bot stops fighting after SECS and walks to x = X. |
 | `--world-event=vigil@mossgate_walk:60:50` | Test schedule for world events: kind, zone, period, duration ([COOP.md](COOP.md#tests)). |
 | `--party-shots=DIR` | Screenshots of the party HUD, pings, Party window, trade window, travel channel. |
 | `--perf-log` | Session tick times every 5 s. Online sessions also log `[net] traffic` every 10 s. |
@@ -76,7 +79,7 @@ menus.
 | `--frontend-test --profile=t` | Scripted menu flow test. |
 | `--social-test` | Emote, chat and inspect test (with `--connect=`, `--bot`). |
 | `--cosmetics-test=coop-a\|coop-b\|codes\|migrate\|crowd=N` `--layered-rig` | Cosmetics checks and the crowd benchmark ([COSMETICS.md](COSMETICS.md#tests)). |
-| `--prof-test` / `--prof-test=coop [--prof-feast]` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
+| `--prof-test` / `--prof-test=coop [--prof-feast]` / `--prof-test=gather` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
 | `--prof-bot` | The bot plays any professions skill check that's started. |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
 

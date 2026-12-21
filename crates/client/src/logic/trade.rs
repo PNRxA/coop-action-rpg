@@ -665,7 +665,6 @@ mod tests {
 
     #[derive(Clone)]
     struct Side {
-        name: &'static str,
         c: Character,
         j: Journal,
         t: Option<Trade>,
@@ -790,8 +789,7 @@ mod tests {
     /// back online and resolve. Returns (A, B) characters.
     fn play(kill_at: usize, victim: usize, a_first: bool) -> (Side, Side) {
         let (a, b, ta, tb) = pair();
-        let mk = |name, c: Character, t| Side {
-            name,
+        let mk = |name: &str, c: Character, t| Side {
             saved: (c.clone(), Vec::new()),
             c,
             j: Vec::new(),
@@ -823,10 +821,8 @@ mod tests {
             let s = &mut sides[0];
             let t = s.t.as_mut().unwrap();
             // A agrees to B's offer: deliver B's offer first.
-            if let Some(Msg::Out(o)) = q[0].pop_front() {
-                if let Out::Offer { rev, items, coins } = o {
-                    t.on_offer(rev, items, coins);
-                }
+            if let Some(Msg::Out(Out::Offer { rev, items, coins })) = q[0].pop_front() {
+                t.on_offer(rev, items, coins);
             }
             t.ready(&s.c).unwrap()
         };
@@ -946,5 +942,46 @@ mod tests {
         v.as_object_mut().unwrap().remove("coop");
         let old: Character = serde_json::from_value(v).unwrap();
         assert!(old.coop.trades.is_empty() && old.coop.events_paid().is_empty());
+    }
+
+    #[test]
+    fn a_peer_that_cannot_hold_its_side_cancels_and_the_escrow_comes_back() {
+        let (a0, b0, ta, tb) = pair();
+        let mut a = Side {
+            saved: (a0.clone(), Vec::new()),
+            c: a0.clone(),
+            j: Vec::new(),
+            t: Some(ta),
+            live: 0,
+            next_nonce: 100,
+        };
+        let mut b = b0;
+        let mut tb = tb;
+        let slot_a = a.c.bag.find(base_def(901).unwrap().id).unwrap();
+        let oa =
+            a.t.as_mut()
+                .unwrap()
+                .set_offer(&a.c, &[slot_a], 50)
+                .unwrap();
+        let mut out = Vec::new();
+        if let Out::Offer { rev, items, coins } = oa {
+            tb.on_offer(rev, items, coins);
+        }
+        let rb = tb.ready(&b).unwrap();
+        a.on(Msg::Out(rb), "Bea", &mut out);
+        let ra = a.t.as_mut().unwrap().ready(&a.c).unwrap();
+        if let Out::Ready { rev, peer_rev } = ra {
+            tb.on_ready(rev, peer_rev);
+        }
+        a.try_prepare(&mut out, "Bea");
+        assert_eq!(a.j.len(), 1, "A prepared");
+        assert_eq!(worth(&a.c).0, 450, "coins in escrow");
+        // B's bag changed meanwhile (here: it gave its coins away), so it can't prepare and
+        // says so with Cancel; A never heard B's Prepared, so it is safe to give A's back.
+        assert!(tb.agreed());
+        b.coins = 0;
+        a.on(Msg::Cancel, "Bea", &mut out);
+        assert!(a.j.is_empty());
+        assert_eq!(worth(&a.c), worth(&a0), "escrow back");
     }
 }

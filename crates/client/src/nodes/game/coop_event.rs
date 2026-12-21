@@ -495,7 +495,10 @@ impl Game {
                 mine: if s.coop.wev.active.as_ref().is_some_and(|a| a.away) {
                     "You left: what you did still counts".to_owned()
                 } else {
-                    format!("Waypoint, or {} to a friend", super::coop::hint_line(&[("party", "travel")]))
+                    format!(
+                        "Waypoint, or {} to a friend",
+                        super::coop::hint_line(&[("party", "travel")])
+                    )
                 },
             }),
             (_, When::Soon(secs)) => Some(TrackerView {

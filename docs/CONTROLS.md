@@ -16,7 +16,8 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Interact: open chest, read sign, rest at shrine / waypoint, pull lever, talk | stand at it, Up | Up |
 | Revive a downed teammate (co-op) | hold E next to them | B / Circle |
 | Ping: tap = "here" ("help" while downed); hold = ping wheel (here / help / loot / danger) | G | LB / L1 |
-| Party window (travel to a player, trade) | P | Pause menu -> Party |
+| Party window (travel to a player, trade) | P | R3 (world map), then Y; or Pause menu -> Party |
+| Trade with the player next to you | Up (when nothing else is in reach) | D-Up |
 | Inventory | Tab or I | Back / Select |
 | World map | M | Right stick press |
 | Pause / system menu | Esc | Start |
