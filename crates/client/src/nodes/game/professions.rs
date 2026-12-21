@@ -928,7 +928,10 @@ impl Game {
         }
         a.hp = hp;
         let bot = self.opts.prof_bot || self.prof_test_active(s);
-        let input = if bot {
+        let input = if bot && self.opts.prof_shots.is_some() && a.t < 0.9 {
+            // (Screenshots: let the check run a moment before the bot plays it.)
+            GameInput::default()
+        } else if bot {
             a.game.bot()
         } else if self.menu_is_open() {
             GameInput::default()

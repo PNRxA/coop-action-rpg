@@ -120,7 +120,7 @@ echo "== skills (solo)"
 # -> vaulting, hits/kills -> the wielded short blade's skill, damage taken -> barkhide), a kill's
 # XP is split, a skill levels up, and the skill bot buys a Stride node that changes run speed.
 "$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=3 --respawn=12 --skill-bot --skill-xp=stride:470 --profile=smoke-skills >"$LOGS/skills.log" 2>&1
-grep -q "\[skills\] data: 18 skills" "$LOGS/skills.log" || fail "skills data not loaded"
+grep -q "\[skills\] data: 24 skills" "$LOGS/skills.log" || fail "skills data not loaded"
 for k in stride vaulting thornblade; do
   [ "$(grep -cE "\[skills\] xp .*$k\+[0-9]+" "$LOGS/skills.log")" -ge 2 ] || fail "no $k XP in play"
 done
