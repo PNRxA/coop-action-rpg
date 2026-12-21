@@ -84,7 +84,8 @@ pub(super) struct EventSession {
 }
 
 impl EventSession {
-    pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
+    /// `layer`: the tracker (under the HUD); `windows`: the results panel (above it).
+    pub fn new(layer: &mut Gd<CanvasLayer>, windows: &Gd<CanvasLayer>) -> Self {
         let cfg = Os::singleton()
             .get_cmdline_user_args()
             .as_slice()
@@ -145,7 +146,7 @@ impl EventSession {
             tracker_bar,
             tracker_bar_back,
             tracker_mine,
-            layer: layer.clone(),
+            layer: windows.clone(),
             site: None,
             beacon: None,
             quarry: None,
@@ -156,6 +157,13 @@ impl EventSession {
             pool_zone: None,
             log_t: 0.0,
         }
+    }
+}
+
+impl EventSession {
+    /// The results panel is up (it takes confirm / back to close).
+    pub fn results_open(&self) -> bool {
+        self.results.is_some()
     }
 }
 

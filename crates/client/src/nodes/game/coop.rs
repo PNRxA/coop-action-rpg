@@ -137,7 +137,7 @@ impl CoopSession {
         parent.add_child(&layer);
         let mut window_layer = CanvasLayer::new_alloc();
         window_layer.set_layer(11);
-        window_layer.set_name("PartyWindowLayer");
+        window_layer.set_name("CoopWindowLayer");
         parent.add_child(&window_layer);
         let test = CoopTest {
             travel_after: arg_value("--travel-to-player=").and_then(|v| v.parse().ok()),
@@ -145,8 +145,9 @@ impl CoopSession {
             shots: arg_value("--party-shots="),
             ..Default::default()
         };
-        let wev = super::coop_event::EventSession::new(&mut layer);
-        let trade = super::coop_trade::TradeUi::new(&mut layer);
+        let wev = super::coop_event::EventSession::new(&mut layer, &window_layer);
+        // Above the HUD: its full-screen controls would swallow the window's mouse clicks.
+        let trade = super::coop_trade::TradeUi::new(&mut window_layer);
         Self {
             layer,
             window_layer,

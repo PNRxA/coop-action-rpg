@@ -370,6 +370,15 @@ impl Game {
         {
             return;
         }
+        // So do the co-op windows (Party, trade, ping wheel, an event's results): their Esc
+        // must not also open the pause menu.
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|s| s.coop.captures_input() || s.coop.wev.results_open())
+        {
+            return;
+        }
         // The world map / shrine menu / sign handle their own keys.
         if self.session.as_ref().is_some_and(|s| s.zone.overlay_open()) {
             return;

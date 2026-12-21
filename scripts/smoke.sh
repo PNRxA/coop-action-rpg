@@ -98,6 +98,7 @@ world-event-rush|300||glowfall to its goal: gatherers on 2 clients + a late join
 world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), paid once
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
 coop-eight|240||eight real clients fighting in one zone: everyone sees everyone, kills agree, smooth motion, traffic per client
+coop-input|150||real keyboard, mouse and gamepad events on the co-op screens: Party window (P, R3+Y, click), trade by mouse, ping wheel, Up on a player
 trade-crash|240||a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
@@ -1255,6 +1256,29 @@ stage_coop-eight() {
     kills_consistent "$D/p$i.log" || fail "kill numbering in P$i"
     no_errors "$D/p$i.log" || fail "errors in P$i"
   done
+}
+
+stage_coop-input() {
+  start_server
+  local C=(--connect="$URL" --world=ci --zone=hub --invulnerable)
+  gd --quit-after 9000 -- "${C[@]}" --name=Pat --input-script="$ROOT/scripts/input/coop.txt" --profile=ci-a >"$D/ia.log" 2>&1 &
+  local A=$!
+  wait_log "$D/ia.log" "zone welcome: zone=hub" || fail "Pat did not get in"
+  gd --quit-after 9000 -- "${C[@]}" --name=Bravo --bot --route= --trade-test --profile=ci-b >"$D/ib.log" 2>&1 &
+  local B=$!
+  wait_log "$D/ia.log" "\\[input\\] done" 600 || fail "the input script did not finish"
+  wait "$A"
+  stop_client "$B"
+  local L="$D/ia.log"
+  [ "$(grep -c "\[party\] window opened" "$L")" -ge 3 ] || fail "the Party window did not open from P, the gamepad and P again"
+  grep -q "\[input\] focus: .*Bravo" "$L" || fail "the Party window's member button never had focus"
+  grep -q "\[zone\] world map opened" "$L" || fail "R3 did not open the world map"
+  grep -q "\[trade\] asking Bravo" "$L" || fail "clicking Bravo did not ask to trade"
+  grep -q "\[trade\] done with" "$L" || fail "the trade by mouse did not complete"
+  grep -q "gave=\[Red Tonic x3\]+0c" "$L" || fail "the mouse offer (the tonics; no coins to give) is not what was traded"
+  grep -q "\[party\] ping sent kind=Loot" "$L" || fail "the ping wheel did not send Loot"
+  no_errors "$L" || fail "errors in the scripted client"
+  no_errors "$D/ib.log" || fail "errors in Bravo"
 }
 
 stage_trade-crash() {

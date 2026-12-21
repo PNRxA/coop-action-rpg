@@ -142,6 +142,9 @@ fn row_button(text: &str, color: Color, row: usize, gd: &Gd<Game>) -> Gd<godot::
     b.set_text(text);
     b.set_flat(true);
     b.set_focus_mode(godot::classes::control::FocusMode::NONE);
+    // On press, not release: hovering redraws the window (the `>` marker follows the mouse),
+    // and a release would land on the redrawn button.
+    b.set_action_mode(godot::classes::base_button::ActionMode::PRESS);
     b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
     b.set_clip_text(true);
     b.add_theme_font_size_override("font_size", theme::FONT);
