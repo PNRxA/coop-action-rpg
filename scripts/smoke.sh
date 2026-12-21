@@ -156,10 +156,10 @@ done
 echo "== shared combat (rootwound)"
 # Alpha is invulnerable so it is always up to revive Bravo (rootwound's stonehorn knocks
 # bots into the thorn pit); hits on players are covered by Bravo and the kind stages.
-"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=3 --invulnerable --respawn=12 --profile=fight-a >"$LOGS/fa.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=3 --invulnerable --respawn=6 --profile=fight-a >"$LOGS/fa.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=3 --down-after=14 --respawn=12 --profile=fight-b >"$LOGS/fb.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=3 --down-after=14 --respawn=6 --profile=fight-b >"$LOGS/fb.log" 2>&1 &
 B=$!
 wait "$A" "$B"
 AID=$(wid "$LOGS/fa.log"); BID=$(wid "$LOGS/fb.log")
