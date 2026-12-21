@@ -150,6 +150,9 @@ godot --path godot -- ... --hit-mul=6 --invulnerable --all-elite  # test hooks (
 godot --path godot -- --solo --bot --fight --zone=shardcrown_arena --shots=/tmp/b --shot-every=1  # boss shots
 godot --path godot -- --solo --bot --fight --kit-bot --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound   # ability bot
 godot --path godot -- ... --hurt-self=6            # test hook: drop to 40% HP 6 s in (heals, Hearthmend)
+#   --kit-bot (bot casts its bar / Hearthmend / charged heavies), --learn-all (every ability + both
+#   movement unlocks), --bar=a,b,c and --relics=x,y (set them up), --kindle-full (meter never empties)
+godot --path godot -- --solo --learn-all --menu-shot=/tmp/m   # PNG of the Skills tab (not headless)
 ```
 
 Characters are saved client-side in Godot's `user://characters/` directory (one versioned JSON

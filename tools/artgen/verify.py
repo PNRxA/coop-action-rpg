@@ -133,8 +133,13 @@ for k, v in en.items():
     check_cells(f"enemies/{k}.png", v["cell"], used_from(v["animations"]), edge_ok=edge_ok,
                 cols=v["columns"], rows=len(v["animations"]))
     for fk, fv in v.get("fx", {}).items():
+        # Soft glows (e.g. the Driplurk rim glow) fade out across their whole cell by design.
+        if fk.endswith("_glow"):
+            edge = ("top", "bottom", "left", "right")
+        else:
+            edge = ("bottom",) if fv["anchor"][1] == fv["cell"][1] - 1 else ()
         check_cells(f"enemies/{fk}.png", fv["cell"], used_from(fv["animations"]), allow_alpha=True,
-                    edge_ok=("bottom",) if fv["anchor"][1] == fv["cell"][1] - 1 else ())
+                    edge_ok=edge)
 info.append(f"enemies: {len(en)}")
 
 # --- vfx ---------------------------------------------------------------------

@@ -72,7 +72,7 @@ grep -q "economy self-test ok" "$LOGS/econ.log" || fail "economy self-test"
 no_errors "$LOGS/econ.log" || fail "errors in economy run"
 
 echo "== abilities (solo)"
-"$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --kit-bot --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound --hit-mul=2 --hurt-self=6 --profile=smoke-kit >"$LOGS/kit.log" 2>&1
+"$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --kit-bot --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound --hurt-self=6 --profile=smoke-kit >"$LOGS/kit.log" 2>&1
 grep -q "\[ability\] kit: bar=\[Cinder Bolt, Rootquake, Spore Veil\]" "$LOGS/kit.log" || fail "ability bar not set up"
 grep -q "\[ability\] cast " "$LOGS/kit.log" || fail "no ability was cast"
 grep -q "\[ability\] hit e=" "$LOGS/kit.log" || fail "no ability hit an enemy"

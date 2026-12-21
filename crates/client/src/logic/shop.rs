@@ -186,7 +186,9 @@ pub fn buy_staple(c: &mut Character, def: u16, count: u16) -> Result<Item, ShopE
     {
         return Err(ShopError::NotForSale);
     }
-    let item = Item::new(def, count.max(1));
+    // Relics and unlocks don't stack: one at a time.
+    let max = super::items::item_def(def).map_or(1, |d| d.max_stack.max(1));
+    let item = Item::new(def, count.clamp(1, max));
     let price = balance().buy_price(&Item::new(def, 1), c.level) * u32::from(item.count);
     if c.coins < price {
         return Err(ShopError::NotEnoughCoins(price));
@@ -315,6 +317,28 @@ mod tests {
             3 * balance().buy_price(&Item::new(RED_TONIC, 1), 1)
         );
         assert_eq!(buy_staple(&mut c, 101, 1), Err(ShopError::NotForSale));
+        // Kit stock: relics come one at a time, at their data price.
+        let mut k = Character::new("K");
+        k.level = 5;
+        k.coins = 10_000;
+        let wick = crate::logic::kit::RELIC_ITEM_BASE
+            + crate::logic::kit::kit()
+                .relic_by_id("ember_wick")
+                .unwrap()
+                .num;
+        let got = buy_staple(&mut k, wick, 5).unwrap();
+        assert_eq!(got.count, 1);
+        assert_eq!(
+            10_000 - k.coins,
+            crate::logic::balance::kit_shop_price(wick).unwrap()
+        );
+        // A relic not sold by the merchant can't be bought.
+        let plume = crate::logic::kit::RELIC_ITEM_BASE
+            + crate::logic::kit::kit()
+                .relic_by_id("gale_plume")
+                .unwrap()
+                .num;
+        assert_eq!(buy_staple(&mut k, plume, 1), Err(ShopError::NotForSale));
 
         c.add_item(Item::new(CRAWLER_SHELL, 4)).unwrap();
         let i = c.bag.find(CRAWLER_SHELL).unwrap();

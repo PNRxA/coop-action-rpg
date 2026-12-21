@@ -204,7 +204,7 @@ impl KitSession {
             bot_t: 1.0,
             bot_slot: 0,
             bot_charge: 0.0,
-            bot_charge_cd: 3.0,
+            bot_charge_cd: 1.0,
             casts: 0,
             time: 0.0,
         }
@@ -409,7 +409,7 @@ impl Game {
                     let me = s.player.bind().feet();
                     let near = s.enemies.values().any(|e| {
                         let e = e.bind();
-                        e.alive() && (e.feet() - me).length() < 60.0
+                        e.alive() && (e.feet() - me).length() < 80.0
                     });
                     s.kit.bot_charge_cd -= dt;
                     if s.kit.bot_charge > 0.0 {
@@ -423,7 +423,7 @@ impl Game {
                         }
                     } else if s.kit.bot_charge_cd <= 0.0 && near {
                         s.kit.bot_charge = 2.0;
-                        s.kit.bot_charge_cd = 4.0;
+                        s.kit.bot_charge_cd = 2.5;
                         input.attack_held = true;
                         input.attack_pressed = false;
                     }
