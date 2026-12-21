@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://cyhhgyytmf1nt"
+path="res://.godot/imported/weapon_16.png-0b9d6f6892aeee41c52d4a3c7396678c.image"
+
+[deps]
+
+source_file="res://assets/characters/weapon/weapon_16.png"
+dest_files=["res://.godot/imported/weapon_16.png-0b9d6f6892aeee41c52d4a3c7396678c.image"]
+
+[params]
+

@@ -17,6 +17,8 @@ register it in the VARIANTS table at the bottom.
 """
 from __future__ import annotations
 
+import contextlib
+import dataclasses
 import math
 
 import numpy as np
@@ -27,28 +29,76 @@ from palette import (GREY, STEEL_RAMP, GOLD_RAMP, WOOD_RAMP, LEATHER_RAMP,
 from rig import CELL
 
 W = H = CELL
-LAYERS = ["cape", "hair_back", "body", "bottom", "top", "face", "hair", "headgear", "weapon"]
+# Back to front. Round 3 added `hip` (belt / held accessories), `mouth` and `brows` (the face
+# split into eyes, mouth and brows) and `face_acc` (masks, glasses, scarves, face paint).
+LAYERS = ["cape", "hair_back", "body", "bottom", "top", "hip", "face", "mouth", "brows",
+          "face_acc", "hair", "headgear", "weapon"]
 TINTED = {"cape": "cloth", "hair_back": "hair", "body": "skin", "bottom": "cloth",
-          "top": "cloth", "face": None, "hair": "hair", "headgear": "cloth", "weapon": None}
+          "top": "cloth", "hip": "cloth", "face": None, "mouth": None, "brows": "hair",
+          "face_acc": "cloth", "hair": "hair", "headgear": "cloth", "weapon": None}
+
+# Dye channels of the `_dye.png` mask that goes with a sheet (see characters.py):
+PRIMARY, SECONDARY, TRIM = 0, 1, 2
 
 
 class Canvas:
+    """One 48x48 frame of one layer. Besides the colour it records, per pixel, the dye channel
+    (primary / secondary / trim, or a secondary *weight* for gradients such as hair tips),
+    whether the pixel glows (stays lit in the dark) and whether a pattern overlay may print on
+    it. Drawing calls take the current defaults (`ch`, `glow`), see `channel()`."""
+
     def __init__(self):
         self.rgba = np.zeros((H, W, 4), dtype=np.uint8)
         self.slot = np.full((H, W), -99, dtype=np.int16)
+        self.dye = np.zeros((H, W, 3), dtype=np.uint8)   # R secondary w, G trim w, B glow
+        self.pat = np.zeros((H, W), dtype=bool)
+        self.ch = PRIMARY
+        self.glow = False
+        self.patternable = True
 
-    def put(self, mask, color, slot):
+    @contextlib.contextmanager
+    def channel(self, ch=None, glow=None, pattern=None):
+        old = (self.ch, self.glow, self.patternable)
+        if ch is not None:
+            self.ch = ch
+        if glow is not None:
+            self.glow = glow
+        if pattern is not None:
+            self.patternable = pattern
+        try:
+            yield self
+        finally:
+            self.ch, self.glow, self.patternable = old
+
+    def _tag(self, mask, ch, glow, pattern=True):
+        self.dye[mask] = (255 if ch == SECONDARY else 0, 255 if ch == TRIM else 0,
+                          255 if glow else 0)
+        self.pat[mask] = pattern and self.patternable and ch == PRIMARY and not glow
+
+    def put(self, mask, color, slot, ch=None, glow=None):
         self.rgba[mask] = color
         self.slot[mask] = slot
+        self._tag(mask, self.ch if ch is None else ch, self.glow if glow is None else glow)
+
+    def paint(self, mask, ch=None, glow=None):
+        """Re-tags already drawn pixels (e.g. a belt drawn as a detail becomes trim)."""
+        m = mask & (self.rgba[..., 3] > 0)
+        self._tag(m, self.ch if ch is None else ch, self.glow if glow is None else glow)
 
     def seg(self, mask, slot, ramp=GREY, top=1, bottom=1, back=1, front=0,
-            outline=True, base=None, details=(), diag=False):
+            outline=True, base=None, details=(), diag=False, ch=None, glow=None):
         """Draw a shaded, outlined segment. details: list of (mask, ramp_index)."""
         if not mask.any():
             return
+        ch = self.ch if ch is None else ch
+        glow = self.glow if glow is None else glow
         if outline:
             ring = R.dilate(mask, diag=diag) & ~mask
-            self.put(ring, ramp[1], slot)
+            self.rgba[ring] = ramp[1]
+            self.slot[ring] = slot
+            # Outlines keep their channel (a dyed trim gets a dyed edge) but never glow or
+            # carry a pattern.
+            self._tag(ring, ch, False, pattern=False)
         idx = R.shade_index(mask, top=top, bottom=bottom, back=back, front=front)
         if base is not None:
             idx[mask] = np.clip(idx[mask] + (base - 4), 1, 6)
@@ -57,11 +107,13 @@ class Canvas:
         for k in range(1, 7):
             m = mask & (idx == k)
             if m.any():
-                self.put(m, ramp[k], slot)
+                self.put(m, ramp[k], slot, ch=ch, glow=glow)
 
     def erase(self, mask):
         self.rgba[mask] = 0
         self.slot[mask] = -99
+        self.dye[mask] = 0
+        self.pat[mask] = False
 
 
 # ---------------------------------------------------------------------------
@@ -82,9 +134,9 @@ class Frame:
     def poly(self, pts):
         return R.polygon(W, H, [self.p(*q) for q in pts])
 
-    def ell(self, x, y, rx, ry):
+    def ell(self, x, y, rx, ry, rot=0.0):
         c = self.p(x, y)
-        return R.ellipse(W, H, c[0], c[1], rx, ry, self.r)
+        return R.ellipse(W, H, c[0], c[1], rx, ry, self.r + rot)
 
     def cap(self, a, b, r):
         return R.capsule(W, H, self.p(*a), self.p(*b), r)
@@ -641,12 +693,81 @@ def ground_clip(cv):
         cv.slot[47:] = -99
 
 
+def _sheathed(sk):
+    """The skeleton a weapon is drawn on when it rests on the back: the grip just behind and
+    above the back shoulder, the blade pointing down and back."""
+    sh = sk.sh_b
+    return dataclasses.replace(sk, hand_f=(sh[0] - 2.6, sh[1] - 3.4), weapon_dir=-14.0)
+
+
+def _tool(sk, cv, kind):
+    """Profession tools, the same for every weapon skin (own colours)."""
+    d = R.angdir(sk.pose.tool_dir if sk.pose.tool_dir is not None else sk.weapon_dir)
+    n = (-d[1], d[0])
+    h = sk.hand_f
+    Pt = lambda a, b=0.0: (h[0] + d[0] * a + n[0] * b, h[1] + d[1] * a + n[1] * b)
+    if kind == "pick":
+        cv.seg(R.capsule(W, H, Pt(-2.5), Pt(9.0), 0.75), 6, ramp=WOOD_RAMP, top=0, bottom=0, back=0)
+        head = R.polygon(W, H, [Pt(7.6, -4.6), Pt(9.4, -1.0), Pt(9.4, 1.0), Pt(7.6, 4.6),
+                                Pt(8.8, 1.2), Pt(8.8, -1.2)])
+        head |= R.capsule(W, H, Pt(8.6, -1.2), Pt(8.6, 1.2), 1.1)
+        cv.seg(R.clean(head), 6, ramp=STEEL_RAMP, top=1, bottom=1, back=0)
+    elif kind == "rod":
+        cv.seg(R.capsule(W, H, Pt(-2.5), Pt(3.0), 0.8), 6, ramp=LEATHER_RAMP, top=0, bottom=0, back=0)
+        rod = R.line(W, H, Pt(3.0), Pt(15.0))
+        cv.put(rod, WOOD_RAMP[4], 6)
+        tip = Pt(15.0)
+        line_end = (tip[0], min(45.0, h[1] + 9.0))
+        cv.put(R.line(W, H, tip, line_end) & ~rod, (230, 230, 240, 255), 6)
+        cv.put(R.ellipse(W, H, line_end[0], line_end[1], 0.8, 0.8), (210, 70, 60, 255), 6)
+    else:  # mallet
+        cv.seg(R.capsule(W, H, Pt(-2.0), Pt(6.0), 0.7), 6, ramp=WOOD_RAMP, top=0, bottom=0, back=0)
+        head = R.polygon(W, H, [Pt(5.4, -2.6), Pt(8.4, -2.6), Pt(8.4, 2.6), Pt(5.4, 2.6)])
+        cv.seg(head, 6, ramp=STEEL_RAMP, top=1, bottom=1, back=1, base=4)
+
+
+def hair_tips(cv, sk, back):
+    """Hair tips / gradient: pixels far from the head centre blend towards the SECONDARY dye
+    (three steps). Pixels a style already put on another channel keep it."""
+    a = cv.rgba[..., 3] > 0
+    if not a.any():
+        return
+    X, Y = R.grid(W, H)
+    d = np.hypot(X - sk.head[0], Y - sk.head[1])
+    r0, r1 = (6.0, 12.0) if back else (5.2, 8.6)
+    q = np.round(np.clip((d - r0) / (r1 - r0), 0.0, 1.0) * 2.0) / 2.0
+    free = a & (cv.dye[..., 0] == 0) & (cv.dye[..., 1] == 0)
+    cv.dye[..., 0][free] = (q[free] * 255).astype(np.uint8)
+    cv.pat[:] = False
+
+
 def render_part(layer, vidx, sk, body_cv=None):
     entry = VARIANTS[layer][vidx]
     fn = entry[1]
     cv = Canvas()
+    if layer == "weapon" and sk.pose.tool is not None:
+        if body_cv is None:
+            body_cv = body_slot_map(sk)
+        if sk.pose.tool == "sheathed":
+            fn(_sheathed(sk), cv, vidx + 1)
+            ground_clip(cv)
+            # behind the body (the layer is drawn last, so cut the body out of it)
+            cv.erase(R.dilate(body_cv.slot >= 0, diag=True))
+        else:
+            _tool(sk, cv, sk.pose.tool)
+            ground_clip(cv)
+            hd = sk.hand_f
+            cv.erase(R.ellipse(W, H, hd[0], hd[1], 1.35, 1.35) & (body_cv.slot == 5))
+        return cv
     fn(sk, cv, vidx + 1)
     ground_clip(cv)
+    if layer in ("body", "cape", "hair", "hair_back", "headgear", "hip", "face_acc"):
+        # nothing may touch a cell edge (round-3 parts are big; the legacy ones never did)
+        edge = np.zeros((H, W), dtype=bool)
+        edge[0, :] = edge[:, 0] = edge[:, -1] = True
+        cv.erase(edge)
+    if layer in ("hair", "hair_back"):
+        hair_tips(cv, sk, layer == "hair_back")
     if layer in ("body", "cape", "hair_back"):
         return cv
     if body_cv is None:
@@ -663,3 +784,17 @@ def render_part(layer, vidx, sk, body_cv=None):
 
 import parts_extra  # noqa: E402  (registers round-2 variants)
 parts_extra.register(VARIANTS)
+VARIANTS.setdefault("hip", [])
+VARIANTS.setdefault("face_acc", [])
+import cos_face  # noqa: E402  (round 3: eyes / mouths / brows / body variants)
+cos_face.register(VARIANTS)
+import cos_wear  # noqa: E402  (round 3: tops and bottoms)
+cos_wear.register(VARIANTS)
+import cos_head  # noqa: E402  (round 3: headgear)
+cos_head.register(VARIANTS)
+import cos_back  # noqa: E402  (round 3: back items, hip and face accessories)
+cos_back.register(VARIANTS)
+import cos_hair  # noqa: E402  (round 3: hairstyles)
+cos_hair.register(VARIANTS)
+import cos_weapons  # noqa: E402  (round 3: weapon skins)
+cos_weapons.register(VARIANTS)

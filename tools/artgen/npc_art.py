@@ -96,6 +96,12 @@ def _compose(look, sk):
     hair = layers.get("hair")
     if hair and hair[0] in PAIR_BACK:
         layers["hair_back"] = (PAIR_BACK[hair[0]], hair[1])
+    # faces were split into eyes / mouth / brows (round 3): old face N = eyes N + mouth N
+    face = layers.get("face")
+    if face and "mouth" not in layers:
+        layers["mouth"] = (face[0], None)
+        if face[0] == 2 and "brows" not in layers:
+            layers["brows"] = (1, (40, 40, 48))
     for layer in P.LAYERS:
         if layer not in layers:
             continue

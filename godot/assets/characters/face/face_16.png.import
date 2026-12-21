@@ -1,0 +1,14 @@
+[remap]
+
+importer="image"
+type="Image"
+uid="uid://bp7vam4jfg04r"
+path="res://.godot/imported/face_16.png-75fd2e053ab29b9cf11c2dd65b6161bb.image"
+
+[deps]
+
+source_file="res://assets/characters/face/face_16.png"
+dest_files=["res://.godot/imported/face_16.png-75fd2e053ab29b9cf11c2dd65b6161bb.image"]
+
+[params]
+
