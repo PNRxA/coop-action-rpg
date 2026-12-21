@@ -19,6 +19,7 @@ pub mod econ;
 pub mod enemy_ai;
 pub mod feel;
 pub mod input_script;
+pub mod interact;
 pub mod interp;
 pub mod inventory;
 pub mod items;

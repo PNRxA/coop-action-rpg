@@ -1513,13 +1513,12 @@ impl Game {
                 (e.brain().home, e.alive())
             })
             .collect();
-        let interact = !self.opts.bot
-            && s.zone.overlay.is_none()
-            && s.zone.fade.is_none()
-            && !self.menu_is_open()
-            && !s.quests.dialogue_open()
-            && s.quests.prompt.is_none()
-            && just("move_up");
+        // The interaction arbiter (`game/interact.rs`) picked at most one prop for Up.
+        let target = s.interact.of(crate::logic::interact::Source::Prop);
+        let interact = target.is_some_and(|i| {
+            s.interact
+                .pressed_on(crate::logic::interact::Source::Prop, i)
+        });
         let mut used = std::mem::take(&mut s.zone.used);
         let (events, prompt) = match &mut s.zone.props {
             Some(props) => props.tick(&mut PropCtx {
@@ -1530,6 +1529,7 @@ impl Game {
                 player_alive: alive,
                 attack,
                 interact,
+                target,
                 auto_open: self.opts.bot,
                 enemies_cleared,
                 enemies: &enemy_homes,

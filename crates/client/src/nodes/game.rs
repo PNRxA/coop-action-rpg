@@ -17,6 +17,7 @@ mod econ;
 mod econ_selftest;
 mod frontend;
 mod frontend_selftest;
+mod interact;
 mod menus;
 mod pause;
 mod prof_station;
@@ -100,6 +101,8 @@ struct Session {
     quests: quests::QuestSession,
     /// Resource nodes, gathering checks, meal / coating buffs (see `game/professions.rs`).
     prof: professions::ProfSession,
+    /// The one thing Up acts on this tick (`game/interact.rs`, `logic::interact`).
+    interact: crate::logic::interact::Verdict,
 }
 
 impl Session {
@@ -866,6 +869,7 @@ impl Game {
             skills,
             quests,
             prof,
+            interact: Default::default(),
         };
         self.kit_refresh(&mut s);
         self.prof_test_start(&mut s);
@@ -956,7 +960,9 @@ impl Game {
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
         self.quests_after_player(s, &out);
-        // NPCs, dialogue, quest events (before the props: Up next to an NPC talks).
+        // One target for Up among NPCs, stations, props and resource nodes.
+        self.interact_tick(s);
+        // NPCs, dialogue, quest events.
         self.quests_tick(s, dt);
         // 3b. Zone: exits, props, hazards, checkpoints.
         self.tick_zone(s, dt);

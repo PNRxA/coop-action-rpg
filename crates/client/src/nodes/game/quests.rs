@@ -23,6 +23,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::character::Character;
+use crate::logic::interact::{Candidate, Source};
 use crate::logic::items::{Item, item_def};
 use crate::logic::math::V2;
 use crate::logic::quests::data::{Action, DiscoverWhat, Effect, OpenScreen, QuestCatalog};
@@ -38,7 +39,7 @@ use crate::nodes::zone_view::z;
 use crate::nodes::{audio, gv, prefs, theme};
 
 /// How close (px, horizontally) the player must be to talk.
-const TALK_REACH: f32 = 18.0;
+const TALK_REACH: f32 = 22.0;
 const CHECK_EVERY: f32 = 0.25;
 const BARK_RANGE: f32 = 72.0;
 const BARK_SECS: f32 = 3.0;
@@ -648,7 +649,6 @@ impl Game {
 
     fn quests_npcs(&mut self, s: &mut Session, dt: f32) {
         let feet = s.player.bind().feet();
-        let alive = s.player.bind().alive();
         let speaking = s
             .quests
             .talk
@@ -656,9 +656,10 @@ impl Game {
             .filter(|t| !t.ui.typing_done())
             .map(|t| t.speaker.clone());
         let in_talk = s.quests.talk.as_ref().map(|t| t.run.npc.clone());
-        let mut best: Option<(usize, f32)> = None;
         let cat = quests();
-        for (i, n) in s.quests.npcs.iter_mut().enumerate() {
+        // One bark at a time: two NPCs a few tiles apart would print over each other.
+        let mut barking = s.quests.npcs.iter().any(|n| n.bark.is_some());
+        for n in s.quests.npcs.iter_mut() {
             if let Some(sp) = &mut n.sprite {
                 let want = if speaking.as_deref() == Some(n.id.as_str()) {
                     "talk"
@@ -690,7 +691,7 @@ impl Game {
             let dy = (n.pos.y - feet.y).abs();
             // Barks when walking by.
             n.bark_cd -= dt;
-            if n.bark_cd <= 0.0 && dx < BARK_RANGE && dy < 40.0 && in_talk.is_none() {
+            if n.bark_cd <= 0.0 && dx < BARK_RANGE && dy < 40.0 && in_talk.is_none() && !barking {
                 n.bark_cd = BARK_COOLDOWN;
                 if let Some(def) = cat.npc(&n.id)
                     && !def.barks.is_empty()
@@ -715,18 +716,11 @@ impl Game {
                     l.set_z_index(5);
                     n.node.add_child(&l);
                     n.bark = Some((l, BARK_SECS));
+                    barking = true;
                 }
             }
-            if n.interactive
-                && alive
-                && dx <= TALK_REACH
-                && dy < 24.0
-                && best.is_none_or(|(_, d)| dx < d)
-            {
-                best = Some((i, dx));
-            }
         }
-        s.quests.near = best.map(|(i, _)| i);
+        s.quests.near = s.interact.of(Source::Npc);
         s.quests.prompt = s.quests.near.and_then(|i| {
             cat.npc(&s.quests.npcs[i].id)
                 .map(|d| format!("Up: talk to {}", d.name))
@@ -735,14 +729,20 @@ impl Game {
             s.quests.prompt = None;
             return;
         }
-        let up = !self.opts.bot
-            && !self.menu_is_open()
-            && !s.zone.overlay_open()
-            && !s.social.captures_input()
-            && Input::singleton().is_action_just_pressed("move_up");
-        if up && let Some(i) = s.quests.near {
+        if let Some(i) = s.quests.near
+            && s.interact.pressed_on(Source::Npc, i)
+        {
             let id = s.quests.npcs[i].id.clone();
             self.quests_talk_to(s, &id);
+        }
+    }
+
+    /// NPCs the player could talk to, for the interaction arbiter.
+    pub(super) fn quests_candidates(&self, s: &Session, _feet: V2, out: &mut Vec<Candidate>) {
+        for (i, n) in s.quests.npcs.iter().enumerate() {
+            if n.visible && n.interactive {
+                out.push(Candidate::new(Source::Npc, i, n.pos, TALK_REACH).vertical(24.0, 24.0));
+            }
         }
     }
 

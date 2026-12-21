@@ -18,6 +18,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::interact::{Candidate, Source};
 use crate::logic::items::{DefId, Item, item_def};
 use crate::logic::loot::Drop;
 use crate::logic::math::V2;
@@ -33,7 +34,7 @@ use crate::nodes::{audio, glyphs, gv, theme};
 
 /// How close (px, feet to node) you must stand to work a node / use a station.
 const REACH: f32 = 26.0;
-const STATION_REACH: f32 = 36.0;
+const STATION_REACH: f32 = 24.0;
 
 /// Pools are wide: fish from the bank.
 fn reach_of(kind: &str) -> f32 {
@@ -743,52 +744,57 @@ impl Game {
         });
     }
 
-    /// Near a node or station: the prompt and Up to start.
+    /// A check or a focus hit is being played (Up belongs to it).
+    pub(super) fn prof_busy(&self, s: &Session) -> bool {
+        s.prof.active.is_some() || s.prof.focus.is_some()
+    }
+
+    /// Stations and resource nodes the player could use, for the interaction arbiter.
+    pub(super) fn prof_candidates(&self, s: &Session, _feet: V2, out: &mut Vec<Candidate>) {
+        for (i, st) in s.prof.stations.iter().enumerate() {
+            out.push(
+                Candidate::new(Source::Station, i, st.pos, STATION_REACH).vertical(20.0, 20.0),
+            );
+        }
+        let now = Self::unix_now();
+        for (i, n) in s.prof.nodes.iter().enumerate() {
+            let usable = prof().node(&n.kind).is_some_and(|def| {
+                let level = self.character.skill_level(&def.skill);
+                let b = self.character.bonuses().prof_of(&def.skill);
+                nodes::gate(&self.character.prof, &n.id, def, level, now, &b).is_none()
+            });
+            out.push(
+                Candidate::new(Source::Node, i, n.pos, reach_of(&n.kind))
+                    .vertical(20.0, 20.0)
+                    .usable(usable),
+            );
+        }
+    }
+
+    /// The arbiter's station or node: the prompt, and Up to start.
     fn prof_idle_tick(&mut self, s: &mut Session) {
-        let (feet, alive) = {
-            let p = s.player.bind();
-            (p.feet(), p.alive())
-        };
+        let alive = s.player.bind().alive();
         if !alive || s.zone.overlay_open() || s.zone.fade_active() {
             return;
         }
-        let interact = !self.opts.bot && !self.menu_is_open() && just("move_up");
-        let near = |pos: V2, r: f32| (pos.x - feet.x).abs() <= r && (pos.y - feet.y).abs() <= 20.0;
-        // Stations first (they're big).
-        if let Some(st) = s
-            .prof
-            .stations
-            .iter()
-            .find(|st| near(st.pos, STATION_REACH))
-            .map(|st| st.station.clone())
-        {
+        if let Some(si) = s.interact.of(Source::Station) {
+            let st = s.prof.stations[si].station.clone();
             let verb = match st.as_str() {
                 "still" => "Up: brew at the still",
                 "campfire" => "Up: cook at the camp-fire",
                 _ => "Up: cook in the kitchen",
             };
             s.zone.prompt = Some(verb);
-            if interact {
+            if s.interact.pressed_on(Source::Station, si) {
                 self.prof_open_station(s, &st);
             }
             return;
         }
-        let now = Self::unix_now();
-        let found = s
-            .prof
-            .nodes
-            .iter()
-            .enumerate()
-            .filter(|(_, n)| near(n.pos, reach_of(&n.kind)))
-            .min_by(|a, b| {
-                (a.1.pos.x - feet.x)
-                    .abs()
-                    .total_cmp(&(b.1.pos.x - feet.x).abs())
-            })
-            .map(|(i, n)| (i, n.id.clone(), n.kind.clone()));
-        let Some((i, id, kind)) = found else {
+        let Some(i) = s.interact.of(Source::Node) else {
             return;
         };
+        let (id, kind) = (s.prof.nodes[i].id.clone(), s.prof.nodes[i].kind.clone());
+        let now = Self::unix_now();
         let Some(def) = prof().node(&kind) else {
             return;
         };
@@ -803,7 +809,7 @@ impl Game {
             None => format!("Up: {} the {}", def.game.verb(), def.name),
         };
         s.zone.prompt = Some(s.prof.prompt(text));
-        if interact {
+        if s.interact.pressed_on(Source::Node, i) {
             self.prof_start(s, i);
         }
     }
