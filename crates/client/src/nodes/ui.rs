@@ -6,9 +6,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-pub const FONT_SMALL: i32 = 8;
 pub const FONT: i32 = 10;
-pub const FONT_TITLE: i32 = 16;
 
 pub fn label(text: &str, size: i32) -> Gd<Label> {
     let mut l = Label::new_alloc();

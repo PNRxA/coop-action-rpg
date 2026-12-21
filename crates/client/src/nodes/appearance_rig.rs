@@ -18,7 +18,9 @@ use std::rc::Rc;
 
 use coop_protocol::{AnimState, Appearance, Slot};
 use godot::classes::image::Format;
-use godot::classes::{FileAccess, Image, ImageTexture, Node2D, Polygon2D, ResourceLoader, Sprite2D};
+use godot::classes::{
+    FileAccess, Image, ImageTexture, Node2D, Polygon2D, ResourceLoader, Sprite2D,
+};
 use godot::prelude::*;
 
 use super::{color, rect_points};

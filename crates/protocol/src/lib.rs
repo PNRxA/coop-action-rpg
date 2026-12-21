@@ -11,7 +11,9 @@ pub mod codec;
 pub mod items;
 pub mod messages;
 
-pub use appearance::{APPEARANCE_FORMAT, Appearance, MAX_COMPANION_NAME, PartRef, Rgba8, Slot, Style};
+pub use appearance::{
+    APPEARANCE_FORMAT, Appearance, MAX_COMPANION_NAME, PartRef, Rgba8, Slot, Style,
+};
 pub use codec::{CodecError, decode, encode};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{

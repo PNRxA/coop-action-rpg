@@ -1748,14 +1748,15 @@ impl Game {
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
         }
         // Glowing companions (cosmetic) carry a small light of their own colour.
-        let pets = s
-            .player
-            .bind()
-            .companion_light()
-            .into_iter()
-            .chain(s.remotes.values().filter_map(|r| r.bind().companion_light()));
+        let pets = s.player.bind().companion_light().into_iter().chain(
+            s.remotes
+                .values()
+                .filter_map(|r| r.bind().companion_light()),
+        );
         for (pos, color) in pets {
-            l.push(lighting::Source::new(gv(pos), color, 0.4, lighting::LightSize::Small).halo(0.2));
+            l.push(
+                lighting::Source::new(gv(pos), color, 0.4, lighting::LightSize::Small).halo(0.2),
+            );
         }
         // NPCs carry a small warm lamp, so the people you talk to read in the dark.
         for p in s.quests.light_spots() {

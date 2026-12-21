@@ -1,7 +1,7 @@
 //! Nameplate cosmetics: title styles (colours) and the small badge icon left of a player's
 //! name (`Appearance::style::{plate, badge}`, catalogue `plates` / `badges`).
 
-use godot::classes::{AtlasTexture, Node2D, TextureRect, Texture2D};
+use godot::classes::{AtlasTexture, Node2D, Texture2D, TextureRect};
 use godot::prelude::*;
 
 use crate::logic::cosmetic_catalog::{BADGE_PX, BADGES_PATH, Extra, catalog};

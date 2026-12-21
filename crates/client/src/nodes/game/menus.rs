@@ -290,7 +290,10 @@ impl Game {
     // -- open / close / hotkeys -----------------------------------------------------------------
 
     pub(super) fn menu_is_open(&self) -> bool {
-        self.rpg.menu.is_some() || self.station_is_open() || self.pause_is_open()
+        self.rpg.menu.is_some()
+            || self.station_is_open()
+            || self.pause_is_open()
+            || self.dressing_is_open()
     }
 
     /// Solo play pauses the simulation while a menu is open; co-op never does.
@@ -342,6 +345,10 @@ impl Game {
             return;
         }
         if self.session.is_none() || self.opts.bot {
+            return;
+        }
+        // The dressing room handles its own keys (`game/dressing.rs`).
+        if self.dressing_is_open() {
             return;
         }
         if self.pause_hotkeys() {
@@ -1094,6 +1101,12 @@ impl Game {
         body.add_child(&preview(c, Vector2::new(150.0, 240.0), 4.0));
 
         let mut rows = vbox(2);
+        let open = button("Open the dressing room");
+        open.signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| g.open_dressing(false));
+        rows.add_child(&open);
+        m.widgets.insert(Focus::Look(99, 0), open.upcast());
         rows.add_child(&label(
             "Wardrobe - looks never cost stats. Gear slots show any part you own.",
             "DimLabel",

@@ -55,9 +55,7 @@ impl Companion {
         if num != self.num {
             self.num = num;
             self.id = d.id.clone();
-            self.light = d
-                .light
-                .map(|[r, g, b]| Color::from_rgba8(r, g, b, 255));
+            self.light = d.light.map(|[r, g, b]| Color::from_rgba8(r, g, b, 255));
             for n in [self.sprite.take(), self.glow.take()].into_iter().flatten() {
                 let mut n = n;
                 n.queue_free();

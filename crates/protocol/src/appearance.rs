@@ -250,7 +250,10 @@ impl Appearance {
         if self.v == 0 {
             let face = self.get(Slot::Face).map_or(1, |p| p.id);
             if self.get(Slot::Mouth).is_none() {
-                self.set(Slot::Mouth, Some(PartRef::new(face.clamp(1, 8), Rgba8::WHITE)));
+                self.set(
+                    Slot::Mouth,
+                    Some(PartRef::new(face.clamp(1, 8), Rgba8::WHITE)),
+                );
             }
             if face == 2 && self.get(Slot::Brows).is_none() {
                 self.set(Slot::Brows, Some(PartRef::new(1, Rgba8::rgb(40, 40, 48))));

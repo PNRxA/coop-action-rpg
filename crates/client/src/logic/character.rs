@@ -935,9 +935,11 @@ mod tests {
         c.owned_looks.insert((Slot::Weapon, 10));
         let w = c.look_options(Slot::Weapon, 8);
         let class = c.wielded().unwrap();
-        assert!(w.iter().all(|v| {
-            crate::logic::cosmetic_catalog::weapon_variant_class(*v) == Some(class)
-        }));
+        assert!(
+            w.iter().all(|v| {
+                crate::logic::cosmetic_catalog::weapon_variant_class(*v) == Some(class)
+            })
+        );
     }
 
     #[test]

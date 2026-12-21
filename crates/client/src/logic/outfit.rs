@@ -135,7 +135,11 @@ pub fn encode(look: &Appearance) -> String {
     let six = b.finish();
     let sum = checksum(&six);
     let mut s = String::from(CODE_PREFIX);
-    for v in six.iter().copied().chain([(sum >> 6) as u8, (sum & 63) as u8]) {
+    for v in six
+        .iter()
+        .copied()
+        .chain([(sum >> 6) as u8, (sum & 63) as u8])
+    {
         s.push(ALPHABET[usize::from(v)] as char);
     }
     s
@@ -171,7 +175,9 @@ pub fn decode(code: &str) -> Result<Appearance, CodeError> {
     let mut look = Appearance::default();
     let skin = r.get(5).ok_or(CodeError::Format)? as usize;
     look.skin = SKIN_TONES[skin.min(SKIN_TONES.len() - 1)];
-    let mask = r.get(Slot::DRAW_ORDER.len() as u32).ok_or(CodeError::Format)?;
+    let mask = r
+        .get(Slot::DRAW_ORDER.len() as u32)
+        .ok_or(CodeError::Format)?;
     let dye = |i: u32| DYE_CATALOG.get(i as usize).map_or(Rgba8::WHITE, |d| d.rgb);
     for (i, s) in Slot::DRAW_ORDER.iter().enumerate() {
         if mask & (1 << i) == 0 {
@@ -241,7 +247,11 @@ mod tests {
         assert_eq!(decode(&code).unwrap(), a);
         // a default look is very short
         assert!(encode(&Appearance::default()).len() < 40);
-        assert_eq!(decode(&format!("  {code}\n")).unwrap(), a, "whitespace is fine");
+        assert_eq!(
+            decode(&format!("  {code}\n")).unwrap(),
+            a,
+            "whitespace is fine"
+        );
     }
 
     #[test]

@@ -21,12 +21,12 @@ pub fn pattern_on(kind: u8, code: u8) -> bool {
     let u = code & 7;
     let v = (code >> 3) & 7;
     match kind {
-        1 => v % 4 < 2,                                // stripes
-        2 => ((u / 2) + (v / 2)) % 2 == 0,             // checks
-        3 => u % 4 == 0,                               // pinstripes
-        4 => u % 4 == 1 && v % 4 == 1,                 // dots
+        1 => v % 4 < 2,                                      // stripes
+        2 => ((u / 2) + (v / 2)) % 2 == 0,                   // checks
+        3 => u % 4 == 0,                                     // pinstripes
+        4 => u % 4 == 1 && v % 4 == 1,                       // dots
         5 => (u % 4).abs_diff(2) + (v % 4).abs_diff(2) == 2, // diamonds
-        6 => v == 5 || v == 6,                         // hem band
+        6 => v == 5 || v == 6,                               // hem band
         _ => false,
     }
 }
@@ -91,10 +91,18 @@ pub fn compose(layers: &[LayerIn<'_>], len: usize) -> Composed {
                     c = pat;
                 }
                 if wr > 0 {
-                    c = [lerp(c[0], s.r, wr), lerp(c[1], s.g, wr), lerp(c[2], s.b, wr)];
+                    c = [
+                        lerp(c[0], s.r, wr),
+                        lerp(c[1], s.g, wr),
+                        lerp(c[2], s.b, wr),
+                    ];
                 }
                 if wg > 0 {
-                    c = [lerp(c[0], t.r, wg), lerp(c[1], t.g, wg), lerp(c[2], t.b, wg)];
+                    c = [
+                        lerp(c[0], t.r, wg),
+                        lerp(c[1], t.g, wg),
+                        lerp(c[2], t.b, wg),
+                    ];
                 }
                 lit = wb > 0;
             }
@@ -178,7 +186,11 @@ mod tests {
             8,
         );
         assert_eq!(&out.rgba[0..4], &[0, 0, 128, 255], "front pixel, tinted");
-        assert_eq!(&out.rgba[4..8], &[200, 0, 0, 255], "back shows through the hole");
+        assert_eq!(
+            &out.rgba[4..8],
+            &[200, 0, 0, 255],
+            "back shows through the hole"
+        );
         assert!(!out.has_glow);
     }
 
@@ -187,7 +199,13 @@ mod tests {
         let sheet = [px(255, 255), px(255, 255), px(255, 255), px(255, 255)].concat();
         // pixel 0 primary + pattern code (u=0,v=0), 1 full secondary, 2 full trim + glow, 3 half
         // secondary
-        let mask = [[0, 0, 0, 128], [255, 0, 0, 0], [0, 255, 255, 0], [128, 0, 0, 0]].concat();
+        let mask = [
+            [0, 0, 0, 128],
+            [255, 0, 0, 0],
+            [0, 255, 255, 0],
+            [128, 0, 0, 0],
+        ]
+        .concat();
         let p = Rgba8::rgb(100, 100, 100);
         let s = Rgba8::rgb(0, 200, 0);
         let t = Rgba8::rgb(0, 0, 250);

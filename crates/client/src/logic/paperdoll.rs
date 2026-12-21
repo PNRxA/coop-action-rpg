@@ -566,13 +566,22 @@ mod tests {
         hair.dye2 = Some(Rgba8::rgb(1, 2, 3));
         a.set(Slot::Hair, Some(hair));
         let layers = render_layers(&a);
-        let h = layers.iter().find(|l| l.layer == RenderLayer::Hair).unwrap();
+        let h = layers
+            .iter()
+            .find(|l| l.layer == RenderLayer::Hair)
+            .unwrap();
         assert_eq!(h.dyes[1], Rgba8::rgb(1, 2, 3));
         assert_eq!(h.dyes[2], Rgba8::rgb(1, 2, 3), "trim follows the secondary");
         // facial hair follows the hair colour, eyes get a default iris
-        let m = layers.iter().find(|l| l.layer == RenderLayer::Mouth).unwrap();
+        let m = layers
+            .iter()
+            .find(|l| l.layer == RenderLayer::Mouth)
+            .unwrap();
         assert_eq!(m.dyes[1], hair.tint);
-        let e = layers.iter().find(|l| l.layer == RenderLayer::Face).unwrap();
+        let e = layers
+            .iter()
+            .find(|l| l.layer == RenderLayer::Face)
+            .unwrap();
         assert_eq!(e.dyes[1], DEFAULT_IRIS);
         // a set piece brings its catalogue dyes
         let it = crate::logic::cosmetic_catalog::catalog()
@@ -585,7 +594,9 @@ mod tests {
             .into_iter()
             .find(|l| l.layer == RenderLayer::Top)
             .unwrap();
-        let want = crate::logic::cosmetics::dye(&it.dyes.as_ref().unwrap()[1]).unwrap().rgb;
+        let want = crate::logic::cosmetics::dye(&it.dyes.as_ref().unwrap()[1])
+            .unwrap()
+            .rgb;
         assert_eq!(t.dyes[1], want);
     }
 

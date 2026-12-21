@@ -208,9 +208,7 @@ impl Catalog {
         for (i, it) in c.items.iter_mut().enumerate() {
             let slot = match it.slot_name.as_str() {
                 "FaceAcc" => Some(Slot::FaceAcc),
-                n => Slot::DRAW_ORDER
-                    .into_iter()
-                    .find(|s| format!("{s:?}") == n),
+                n => Slot::DRAW_ORDER.into_iter().find(|s| format!("{s:?}") == n),
             };
             let Some(slot) = slot else {
                 return Err(format!("{}: unknown slot {}", it.id, it.slot_name));
@@ -268,7 +266,8 @@ pub fn install(text: &str) -> Result<(), String> {
 }
 
 pub fn catalog() -> &'static Catalog {
-    CATALOG.get_or_init(|| Catalog::parse(COSMETICS_EMBEDDED).expect("embedded cosmetics.json parses"))
+    CATALOG
+        .get_or_init(|| Catalog::parse(COSMETICS_EMBEDDED).expect("embedded cosmetics.json parses"))
 }
 
 /// Weapon class of a weapon variant (skins of a class share `(variant - 1) % 8`).
@@ -278,8 +277,9 @@ pub fn weapon_variant_class(variant: u16) -> Option<WeaponClass> {
         return None;
     }
     Some(
-        [ShortBlade, LongBlade, Hammer, Spear, Dagger, Axe, Staff, Scythe]
-            [usize::from((variant - 1) % 8)],
+        [
+            ShortBlade, LongBlade, Hammer, Spear, Dagger, Axe, Staff, Scythe,
+        ][usize::from((variant - 1) % 8)],
     )
 }
 
@@ -313,7 +313,10 @@ pub fn source_met(acct: &Account, c: &Character, s: &Source) -> bool {
             (Some(k), Some(l)) => c.skills.level(k) >= l,
             _ => false,
         },
-        SourceKind::Boss => s.boss.as_ref().is_some_and(|b| c.bosses_defeated.contains(b)),
+        SourceKind::Boss => s
+            .boss
+            .as_ref()
+            .is_some_and(|b| c.bosses_defeated.contains(b)),
         SourceKind::Quest => s.quest.as_ref().is_some_and(|q| c.quests.done.contains(q)),
         SourceKind::Bounty => acct.compendium.bounties >= s.count.unwrap_or(u32::MAX),
         SourceKind::Compendium => {
@@ -343,7 +346,9 @@ pub fn claim_earned(acct: &mut Account, c: &Character) -> Vec<Earned> {
     let mut out = Vec::new();
     for it in &cat.items {
         let key = key_item(&it.id);
-        if matches!(it.source.kind, SourceKind::Free | SourceKind::Gear) || acct.cosmetics.contains(&key) {
+        if matches!(it.source.kind, SourceKind::Free | SourceKind::Gear)
+            || acct.cosmetics.contains(&key)
+        {
             continue;
         }
         if source_met(acct, c, &it.source) {
@@ -354,7 +359,13 @@ pub fn claim_earned(acct: &mut Account, c: &Character) -> Vec<Earned> {
             });
         }
     }
-    for kind in [Extra::Pattern, Extra::Companion, Extra::Badge, Extra::Plate, Extra::Stance] {
+    for kind in [
+        Extra::Pattern,
+        Extra::Companion,
+        Extra::Badge,
+        Extra::Plate,
+        Extra::Stance,
+    ] {
         for e in cat.extras(kind) {
             let key = key_extra(kind, &e.id);
             if e.source.kind == SourceKind::Free || acct.cosmetics.contains(&key) {
@@ -374,7 +385,9 @@ pub fn claim_earned(acct: &mut Account, c: &Character) -> Vec<Earned> {
 
 /// Grants everything a secret unlocks (e.g. `mirror_dance`). Returns what was new.
 pub fn grant_secret(acct: &mut Account, secret: &str) -> Vec<Earned> {
-    grant_where(acct, |s| s.kind == SourceKind::Secret && s.secret.as_deref() == Some(secret))
+    grant_where(acct, |s| {
+        s.kind == SourceKind::Secret && s.secret.as_deref() == Some(secret)
+    })
 }
 
 /// A biome's rare drops still locked for this account.
@@ -421,7 +434,13 @@ fn grant_where(acct: &mut Account, f: impl Fn(&Source) -> bool) -> Vec<Earned> {
             });
         }
     }
-    for kind in [Extra::Pattern, Extra::Companion, Extra::Badge, Extra::Plate, Extra::Stance] {
+    for kind in [
+        Extra::Pattern,
+        Extra::Companion,
+        Extra::Badge,
+        Extra::Plate,
+        Extra::Stance,
+    ] {
         for e in cat.extras(kind) {
             if f(&e.source) && acct.cosmetics.insert(key_extra(kind, &e.id)) {
                 out.push(Earned {
@@ -441,10 +460,19 @@ pub fn key_name(key: &str) -> Option<String> {
     if kind == "item" {
         return cat.item_by_id(id).map(|i| i.name.clone());
     }
-    let kind = [Extra::Pattern, Extra::Companion, Extra::Badge, Extra::Plate, Extra::Stance]
-        .into_iter()
-        .find(|k| k.key() == kind)?;
-    cat.extras(kind).iter().find(|e| e.id == id).map(|e| e.name.clone())
+    let kind = [
+        Extra::Pattern,
+        Extra::Companion,
+        Extra::Badge,
+        Extra::Plate,
+        Extra::Stance,
+    ]
+    .into_iter()
+    .find(|k| k.key() == kind)?;
+    cat.extras(kind)
+        .iter()
+        .find(|e| e.id == id)
+        .map(|e| e.name.clone())
 }
 
 /// Every valid unlock key (account sanitising).
@@ -463,7 +491,9 @@ pub fn shop_stock(seed: u64, n: usize) -> Vec<&'static CosItem> {
     let mut s = seed ^ 0x9E37_79B9_7F4A_7C15;
     let mut out = Vec::new();
     while out.len() < n && !pool.is_empty() {
-        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        s = s
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         let i = ((s >> 33) as usize) % pool.len();
         out.push(pool.swap_remove(i));
     }
@@ -496,7 +526,11 @@ mod tests {
             }
             if let Some(d) = &it.dyes {
                 for x in d {
-                    assert!(super::super::cosmetics::dye(x).is_some(), "{}: dye {x}", it.id);
+                    assert!(
+                        super::super::cosmetics::dye(x).is_some(),
+                        "{}: dye {x}",
+                        it.id
+                    );
                 }
             }
             match it.source.kind {
@@ -510,7 +544,9 @@ mod tests {
                 }
                 SourceKind::Shop => assert!(it.source.price.unwrap_or(0) > 0),
                 SourceKind::Craft => assert!(
-                    c.recipes.iter().any(|r| Some(&r.id) == it.source.recipe.as_ref()),
+                    c.recipes
+                        .iter()
+                        .any(|r| Some(&r.id) == it.source.recipe.as_ref()),
                     "{}",
                     it.id
                 ),
@@ -518,7 +554,12 @@ mod tests {
             }
         }
         for s in &c.sets {
-            assert!(s.pieces.len() >= 3, "set {} has {} pieces", s.id, s.pieces.len());
+            assert!(
+                s.pieces.len() >= 3,
+                "set {} has {} pieces",
+                s.id,
+                s.pieces.len()
+            );
             for p in &s.pieces {
                 assert!(c.item_by_id(p).is_some(), "set {}: {p}", s.id);
             }
@@ -531,12 +572,23 @@ mod tests {
                 assert!(c.item(slot, v).is_some(), "{slot:?} {v}");
             }
         }
-        for kind in [Extra::Pattern, Extra::Companion, Extra::Badge, Extra::Plate, Extra::Stance] {
+        for kind in [
+            Extra::Pattern,
+            Extra::Companion,
+            Extra::Badge,
+            Extra::Plate,
+            Extra::Stance,
+        ] {
             let nums: BTreeSet<_> = c.extras(kind).iter().map(|e| e.num).collect();
             assert_eq!(nums.len(), c.extras(kind).len(), "{kind:?} numbers unique");
         }
         for r in &c.recipes {
-            assert!(key_is_valid(&r.unlock), "recipe {} unlocks {}", r.id, r.unlock);
+            assert!(
+                key_is_valid(&r.unlock),
+                "recipe {} unlocks {}",
+                r.id,
+                r.unlock
+            );
         }
     }
 
@@ -575,7 +627,11 @@ mod tests {
         let mut acct = Account::default();
         let mut c = Character::new("T");
         let cat = catalog();
-        let free = cat.items.iter().find(|i| i.source.kind == SourceKind::Free).unwrap();
+        let free = cat
+            .items
+            .iter()
+            .find(|i| i.source.kind == SourceKind::Free)
+            .unwrap();
         assert!(item_unlocked(&acct, Some(&c), free));
         let skilled = cat
             .items
