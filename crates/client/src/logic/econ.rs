@@ -13,6 +13,9 @@ use super::items::{DefId, Item};
 pub struct SoldItem {
     pub item: Item,
     pub price: u32,
+    /// Haggling XP the sale paid (taken back if it's bought back).
+    #[serde(default)]
+    pub xp: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -31,6 +34,9 @@ pub struct CharEcon {
     pub bounty_day: u32,
     /// Offer indices accepted (and so used up) today.
     pub bounties_taken: Vec<u8>,
+    /// Haggling XP owed back (sales that were bought back): paid off by the next Haggling XP
+    /// from trading, so selling and buying back trains nothing.
+    pub haggle_debt: u32,
 }
 
 impl Character {

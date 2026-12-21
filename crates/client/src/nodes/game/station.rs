@@ -752,7 +752,13 @@ impl Game {
                     .get(*i)
                     .map(Item::label)
                     .unwrap_or_default();
-                shop::sell(&mut self.character, *i)
+                let rate = crate::logic::skills::skills().xp.coins_earned_per_xp;
+                let xp = self.character.bag.get(*i).map_or(0, |it| {
+                    let earned = shop::sell_price_for(&self.character, it);
+                    shop::sale_xp(&self.character, it, earned, rate)
+                });
+                self.rpg.econ.sale_xp = xp;
+                shop::sell_ex(&mut self.character, *i, xp)
                     .map(|p| ("shop_sell", format!("Sold {name} for {p} coins")))
                     .map_err(|x| e(&x))
             }
@@ -1770,14 +1776,17 @@ impl Game {
         let x = skills().xp.clone();
         let spent = coins_before.saturating_sub(self.character.coins) as f32;
         let earned = self.character.coins.saturating_sub(coins_before) as f32;
+        let _ = earned;
         match event {
-            "shop_buy" | "shop_buyback" | "shop_unlock" => {
+            "shop_buy" | "shop_unlock" => {
                 let xp = (spent / x.coins_spent_per_xp.max(1.0)).round() as u32;
-                self.skills_grant_now(ids::HAGGLING, xp.max(1));
+                self.haggle_xp(xp.max(1));
             }
+            // Buying back undoes a sale: no XP (the sale's XP is owed back, `haggle_debt`).
+            "shop_buyback" => {}
             "shop_sell" => {
-                let xp = (earned / x.coins_earned_per_xp.max(1.0)).round() as u32;
-                self.skills_grant_now(ids::HAGGLING, xp.max(1));
+                let xp = std::mem::take(&mut self.rpg.econ.sale_xp);
+                self.haggle_xp(xp);
             }
             "forge_craft" => self.skills_flat_now(ids::ANVILWORK, x.craft),
             "forge_upgrade" => self.skills_flat_now(
@@ -1787,6 +1796,16 @@ impl Game {
             "forge_reroll" => self.skills_flat_now(ids::ANVILWORK, x.reroll),
             "forge_salvage" => self.skills_flat_now(ids::ANVILWORK, x.salvage),
             _ => {}
+        }
+    }
+
+    /// Haggling XP from trading, after paying back what bought-back sales owe.
+    fn haggle_xp(&mut self, xp: u32) {
+        let debt = &mut self.character.econ.haggle_debt;
+        let paid = xp.min(*debt);
+        *debt -= paid;
+        if xp > paid {
+            self.skills_grant_now(crate::logic::skills::xp::ids::HAGGLING, xp - paid);
         }
     }
 

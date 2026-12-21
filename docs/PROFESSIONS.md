@@ -121,7 +121,12 @@ the account's compendium (`Compendium::recipes`).
 ## Economy
 
 - The merchant buys raw and refined goods (materials) at `goods_sell_pct` (60%) of their value
-  (gear and consumables keep 20%); Haggling's sell bonus applies as before. Staples now include
+  (gear and consumables keep 20%); Haggling's sell bonus applies as before, but he never pays
+  more than `resale_cap_pct` (50%) of the cheapest way the seller could get the item from him:
+  his own price, or making it from his goods at the best yield (`shop::resale_cap`). Selling
+  him his own stock trains no Haggling, and buying something back takes back the XP its sale
+  paid. `logic/exploits.rs` fails on any buy / sell / craft / salvage loop that mints coins
+  or XP. Staples now include
   rootwood, mudskips, copper bars, herb paste and two recipe notes.
 - Daily bounties gained **Gather** ("Mine 9 ore or crystal") and **Craft** ("Make 4 meals")
   notices; their XP goes to that skill.

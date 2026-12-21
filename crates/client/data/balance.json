@@ -37,7 +37,8 @@
       "967": 45, "968": 45, "969": 4, "970": 30, "851": 140, "852": 700
     },
     "material_default": 2,
-    "consumable_per_level_pct": 8
+    "consumable_per_level_pct": 8,
+    "resale_cap_pct": 50
   },
   "shop": {
     "gear_slots": 8,

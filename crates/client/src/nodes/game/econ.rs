@@ -62,6 +62,8 @@ pub(super) struct EconState {
     pub layer: Option<Gd<godot::classes::CanvasLayer>>,
     pub selftest: Option<super::econ_selftest::EconSelfTest>,
     pub selftest_checked: bool,
+    /// Haggling XP of the sale just made (`shop::sale_xp`), granted by `skills_station`.
+    pub sale_xp: u32,
 }
 
 fn empty_account() -> &'static Account {

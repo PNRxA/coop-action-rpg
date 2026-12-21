@@ -17,6 +17,7 @@ pub mod crafting;
 pub mod detail;
 pub mod econ;
 pub mod enemy_ai;
+pub mod exploits;
 pub mod feel;
 pub mod input_script;
 pub mod interact;
