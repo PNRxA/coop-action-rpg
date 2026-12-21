@@ -36,7 +36,7 @@ BIOMES = {
         cover=(hx("4fb8d8"), hx("aef2ff"), hx("2a6f9a")), outline=hx("0c0f20"), rim=(hx("141a33"), hx("3a4a80")),
         relic=ramp(hx("6a4aa8"), hx("8a5ac8"), hx("c47ae8"), hx("f0b8ff"), WHITE), glow=hx("ff7ad8"),
         brick=ramp(hx("1e2648"), hx("33427a"), hx("4f63a0"), hx("7f98c8"), hx("b5cdea")),
-        plank=ramp(hx("1e2648"), hx("3a4a80"), hx("6a80b8"), hx("a8c0e8"), WHITE), plank_moss=hx("aef2ff"),
+        plank=ramp(hx("223064"), hx("5070b0"), hx("88a8e0"), hx("c4dcff"), WHITE), plank_moss=hx("aef2ff"),
         fleck=(hx("2a6f9a"), hx("4fb8d8"))),
     # Cinderworks: an abandoned foundry - soot-black iron, brass edging, ember glints.
     "foundry": dict(
@@ -47,7 +47,8 @@ BIOMES = {
         lip="plate", rivet=hx("fff2c0"), slag=hx("c4502a"),
         relic=ramp(EMBER_D, RUST, RED, ORANGE, AMBER), glow=ORANGE,
         brick=ramp(hx("241c24"), STEEL_D, hx("59607a"), STEEL, STEEL_L),
-        plank=ramp(hx("241c24"), STEEL_D, STEEL, STEEL_L, WHITE), plank_moss=ORANGE,
+        # brass grating: warm and bright against the cool backdrop
+        plank=ramp(hx("2a1c18"), GOLD_D, hx("b08a48"), GOLD_L, CREAM), plank_moss=ORANGE,
         fleck=(RUST, ORANGE)),
 }
 

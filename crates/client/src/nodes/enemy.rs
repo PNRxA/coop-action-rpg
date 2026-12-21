@@ -203,7 +203,10 @@ impl EnemyNode {
             visual.add_child(&eye);
         }
         // One flash material for the whole visual (sprite or placeholder parts).
-        let mat = flash_material();
+        let mut mat = flash_material();
+        // Enemies take less of the readability lift than players: lanterns light them too, and
+        // big bright bodies would wash out (see `hit_flash.gdshader`).
+        mat.set_shader_parameter("self_lit", &0.3f32.to_variant());
         visual.set_material(&mat);
         inherit_material(&visual.clone().upcast());
         // Glow overlays (eyes, cores, rims) are emissive: they stay bright in the dark.

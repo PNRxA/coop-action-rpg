@@ -1687,9 +1687,9 @@ impl Game {
                     };
                 }
                 let (color, energy) = if wraith {
-                    (Color::from_rgba(1.0, 0.5, 0.2, 1.0), 1.05)
+                    (Color::from_rgba(1.0, 0.5, 0.2, 1.0), 0.75)
                 } else {
-                    (Color::from_rgba(1.0, 0.85, 0.55, 1.0), 0.8)
+                    (Color::from_rgba(1.0, 0.85, 0.55, 1.0), 0.5)
                 };
                 l.push(
                     lighting::Source::new(
