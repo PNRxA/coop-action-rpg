@@ -367,6 +367,7 @@ impl Game {
             .prompt
             .clone()
             .or_else(|| s.zone.prompt.map(str::to_owned))
+            .or_else(|| s.lodging.prompt.clone())
             .or_else(|| s.coop.prompt.clone());
 
         // Pickups.

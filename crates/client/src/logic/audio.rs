@@ -466,6 +466,13 @@ impl Track {
 
 /// Exploration theme per biome (`zone.biome` ids).
 pub fn explore_track(biome: &str) -> &'static str {
+    // A lodging (`lodge<n>`): its music box's tune (`logic::lodging::catalog::MUSIC`).
+    if let Some(n) = biome.strip_prefix("lodge") {
+        let i: usize = n.parse().unwrap_or(0);
+        return super::lodging::catalog::MUSIC
+            .get(i)
+            .map_or("exploration_hub", |m| m.1);
+    }
     match biome {
         "crystal" => "exploration_caverns",
         "foundry" => "exploration_foundry",

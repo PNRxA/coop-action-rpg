@@ -115,7 +115,7 @@ pub fn build_in(
 
     let mut names = Vec::new();
     for z in world.zones.values() {
-        if crate::logic::sounding::is_room(&z.id) {
+        if crate::logic::sounding::is_room(&z.id) || crate::logic::lodging::is_lodge(&z.id) {
             continue;
         }
         if !discovered.contains(&z.id) && z.id != current {

@@ -108,6 +108,12 @@ impl Game {
         if s.interact.of(Source::Trial).is_some() {
             due.push("trial_lantern");
         }
+        if prompt.contains("lodging door") || prompt.contains("furnishing cart") {
+            due.push("lodging");
+        }
+        if s.lodging.in_own() {
+            due.push("decorating");
+        }
         due
     }
 

@@ -152,6 +152,8 @@ pub enum Mood {
     Boss { phase: u8, wraith: bool },
     /// A Lantern Trial's gloom: the room is dark but for the lantern (`game/trials.rs`).
     Gloam,
+    /// A lodging's lighting mood (`logic::lodging::catalog::MOODS`).
+    Lodge(u8),
 }
 
 thread_local! {
@@ -222,6 +224,11 @@ fn mood_tint(m: Mood, t: f32) -> Color {
     match m {
         Mood::Calm => Color::WHITE,
         Mood::Gloam => Color::from_rgba(0.5, 0.5, 0.62, 1.0),
+        // Lanternlight, Moonlit, Bright Morning, Candle Dusk.
+        Mood::Lodge(0) => Color::from_rgba(1.25, 1.12, 0.95, 1.0),
+        Mood::Lodge(1) => Color::from_rgba(0.85, 0.95, 1.25, 1.0),
+        Mood::Lodge(2) => Color::from_rgba(1.5, 1.45, 1.35, 1.0),
+        Mood::Lodge(_) => Color::from_rgba(0.95, 0.78, 0.68, 1.0),
         Mood::Boss { phase, wraith } => {
             let p = f32::from(phase.clamp(1, 3) - 1);
             // A slow pulse in the last phase.
@@ -496,7 +503,7 @@ impl Lighting {
     }
 
     pub fn set_mood(&mut self, mood: Mood) {
-        if self.mood == Mood::Calm && mood != Mood::Calm {
+        if self.mood == Mood::Calm && matches!(mood, Mood::Boss { .. } | Mood::Gloam) {
             // The fight begins: the lights gutter for a moment.
             self.dip = 1.0;
         }

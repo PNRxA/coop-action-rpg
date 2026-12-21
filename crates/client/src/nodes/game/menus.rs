@@ -403,6 +403,14 @@ impl Game {
         {
             return;
         }
+        // And lodging windows / edit mode (Esc leaves them, not into the pause menu).
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|s| s.lodging.captures_input())
+        {
+            return;
+        }
         // The world map / shrine menu / sign handle their own keys.
         if self.session.as_ref().is_some_and(|s| s.zone.overlay_open()) {
             return;

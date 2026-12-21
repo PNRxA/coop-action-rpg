@@ -2588,6 +2588,46 @@
      }
     ]
    }
+  },
+  "a_place_of_your_own": {
+   "name": "A Place of Your Own",
+   "kind": "side",
+   "giver": "odile",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Odile keeps a ledger of rooms as well as things. 'Everyone who keeps the lamps lit gets a door. Yours is on the ledge above the Trial Gate.'",
+   "steps": [
+    {
+     "text": "Visit your lodging",
+     "objectives": [
+      {
+       "type": "action",
+       "action": "enter_lodging",
+       "text": "Go through the lodging door ({move_up}) on the ledge above the Trial Gate"
+      },
+      {
+       "type": "action",
+       "action": "place_furnishing",
+       "text": "Decorate: the ledger by the door, then place a furnishing"
+      },
+      {
+       "type": "talk",
+       "npc": "odile",
+       "text": "Tell Odile how it looks"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 60,
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "small"
+     }
+    ]
+   }
   }
  }
 }

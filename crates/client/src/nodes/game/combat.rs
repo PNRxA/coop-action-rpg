@@ -870,7 +870,13 @@ impl Game {
                 .combat
                 .camera
                 .bind_mut()
-                .update(dt, feet, vel, facing, on_floor);
+                .update(
+                    dt,
+                    s.lodging.camera_focus().unwrap_or(feet),
+                    vel,
+                    facing,
+                    on_floor,
+                );
             audio::set_listener(listener);
         }
 

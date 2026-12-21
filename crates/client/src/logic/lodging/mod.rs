@@ -333,6 +333,31 @@ mod tests {
         assert!(zone_id(0xffff_ffff).len() <= coop_protocol::MAX_ZONE_LEN);
     }
 
+    /// The hand-made room matches the grid the rules use, and everything in it can be reached.
+    #[test]
+    fn the_base_room_fits_the_grid_and_is_walkable() {
+        use crate::logic::zone::{Cell, LodgeObj, ObjKind, ZoneDef};
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../godot/levels/lodgings/lodge.zone");
+        let z = ZoneDef::parse(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        assert_eq!(z.id, BASE_ZONE);
+        // Inside: columns 2.. (x = 32 px), floor at row 19 (y = 304 px), ceiling row 2.
+        let inside_w = (2..z.width).take_while(|&x| z.cell(x, 18) != Cell::Solid).count();
+        assert_eq!(inside_w * 2, usize::from(layout::GRID_W), "inside width in cells");
+        assert_eq!(z.cell(2, 19), Cell::Solid);
+        assert_eq!(z.cell(2, 18), Cell::Air);
+        assert_eq!(z.cell(2, 2), Cell::Solid);
+        assert_eq!(z.cell(2, 3), Cell::Air);
+        assert_eq!((19 - 3) * 2, usize::from(layout::GRID_H));
+        for want in [LodgeObj::Exit, LodgeObj::Ledger] {
+            let o = z.objects.iter().find(|o| o.kind == ObjKind::Lodge(want)).unwrap();
+            // In the door's corner (kept clear of furnishings).
+            assert!(o.cell.0 * 2 - 4 >= i32::from(layout::DOOR_X0), "{want:?}");
+        }
+        assert!(crate::logic::reach::unreachable(&z).is_empty());
+        assert!(owner_of(BASE_ZONE).is_none());
+    }
+
     #[test]
     fn doors_admit_by_setting() {
         assert_eq!(door_admits(DOOR_OPEN, false), Ok(()));

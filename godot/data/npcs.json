@@ -251,6 +251,12 @@
      "start": "odile_ledger_done"
     },
     {
+     "start": "odile_place_done",
+     "when": {
+      "ready": "a_place_of_your_own"
+     }
+    },
+    {
      "start": "odile_greet"
     }
    ]

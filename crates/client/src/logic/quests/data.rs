@@ -290,6 +290,10 @@ pub enum Action {
     Map,
     /// Rested at a shrine or waypoint.
     Rest,
+    /// Went into your own lodging.
+    EnterLodging,
+    /// Placed a furnishing in your lodging.
+    PlaceFurnishing,
 }
 
 /// One objective's kind and parameters (`"type": "kill"` ...).
