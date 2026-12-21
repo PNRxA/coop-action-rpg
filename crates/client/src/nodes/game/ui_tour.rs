@@ -194,6 +194,25 @@ fn steps() -> Vec<Step> {
             close_all(g);
             with_session(g, |g, s| g.open_shrine_menu(s, true));
         }),
+        ("map_sounding_well", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.sounding_open(s, crate::logic::math::V2::ZERO));
+        }),
+        ("map_sounding_landing", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                // A landing room's vote menu (the room is set only while it is built).
+                let old = s.sounding.room;
+                s.sounding.room = Some(crate::logic::sounding::RoomId {
+                    week: 1,
+                    run: 1,
+                    depth: crate::logic::sounding::LANDING_EVERY,
+                    mods: 0,
+                });
+                g.sounding_open(s, crate::logic::math::V2::ZERO);
+                s.sounding.room = old;
+            });
+        }),
         ("pause_menu", 30, |g| {
             close_all(g);
             g.open_pause();
@@ -225,6 +244,10 @@ fn steps() -> Vec<Step> {
         ("social_chat", 20, |g| {
             close_all(g);
             with_session(g, |_, s| Game::open_chat(s));
+        }),
+        ("hud_event_results", 40, |g| {
+            close_all(g);
+            with_session(g, |_, s| Game::wev_results_sample(s));
         }),
         ("hud_busy", 150, |g| {
             close_all(g);

@@ -675,6 +675,37 @@ impl Game {
 
     /// The results panel: what happened and what you earned.
     #[allow(clippy::too_many_arguments)]
+    /// Test hook (UI tour): the results panel of a finished glowfall.
+    pub(super) fn wev_results_sample(s: &mut Session) {
+        let progress = crate::logic::world_events::Progress {
+            progress: 40,
+            goal: 40,
+            participants: 3,
+            done: true,
+        };
+        let mine = crate::logic::world_events::Contribution {
+            points: 14.0,
+            present: 120.0,
+            kills: 0,
+            gathered: 14,
+            revives: 1,
+        };
+        let r = crate::logic::world_events::Reward {
+            coins: 85,
+            xp: 240,
+            loot_rolls: 1,
+            share: 1.1,
+        };
+        Self::wev_results_show(
+            s,
+            EventKind::Rush,
+            progress,
+            mine,
+            Some(r),
+            "+240 Foraging XP",
+        );
+    }
+
     fn wev_results_show(
         s: &mut Session,
         kind: EventKind,

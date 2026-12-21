@@ -978,7 +978,7 @@ impl Game {
             .get_cmdline_user_args()
             .as_slice()
             .iter()
-            .any(|a| a.to_string() == "--ui-check")
+            .any(|a| *a == "--ui-check")
         {
             let root = self.base().get_tree().get_root().upcast::<Node>();
             crate::nodes::ui_check::check_and_log(root, name);

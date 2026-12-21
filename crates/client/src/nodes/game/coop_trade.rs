@@ -954,13 +954,13 @@ impl Game {
             ROW_CANCEL,
             &gd,
         ));
+        // Two deliberate lines (one wrapped line left "cancel" alone on the second).
         let mut hint = line(
-            &super::coop::hint_line(&[
-                ("updown", "choose"),
-                ("jump", "pick"),
-                ("leftright", "coins"),
-                ("dash", "cancel"),
-            ]),
+            &format!(
+                "{}\n{}",
+                super::coop::hint_line(&[("updown", "choose"), ("jump", "pick")]),
+                super::coop::hint_line(&[("leftright", "coins"), ("dash", "cancel")])
+            ),
             theme::COL_DIM,
         );
         hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
