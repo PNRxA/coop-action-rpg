@@ -767,7 +767,10 @@ mod tests {
     #[test]
     fn skills_level_and_trees_take_effect() {
         let mut c = Character::new("Ada");
-        assert_eq!((c.combat_level(), c.total_level()), (1, skills().min_total()));
+        assert_eq!(
+            (c.combat_level(), c.total_level()),
+            (1, skills().min_total())
+        );
         assert!(c.add_skill_xp("barkhide", 5).is_none());
         let up = c
             .add_skill_xp("barkhide", skills().xp_for_level(6))
@@ -1015,7 +1018,12 @@ mod tests {
     fn pre_professions_v5_saves_keep_their_entitlements() {
         let sk = skills();
         let mut old = Character::new("Old");
-        for (id, lvl) in [("thornblade", 30), ("barkhide", 25), ("stride", 20), ("anvilwork", 14)] {
+        for (id, lvl) in [
+            ("thornblade", 30),
+            ("barkhide", 25),
+            ("stride", 20),
+            ("anvilwork", 14),
+        ] {
             old.skills.xp.insert(id.into(), sk.xp_for_level(lvl));
         }
         old.coins = 321;
@@ -1024,7 +1032,14 @@ mod tests {
         let text = json.to_string();
         assert!(!text.contains("\"prof\""));
         let c = Character::from_json(&text).unwrap();
-        for p in ["delving", "foraging", "angling", "scrounging", "hearthcraft", "stillwork"] {
+        for p in [
+            "delving",
+            "foraging",
+            "angling",
+            "scrounging",
+            "hearthcraft",
+            "stillwork",
+        ] {
             assert_eq!(c.skill_level(p), 1, "{p}");
         }
         assert_eq!(c.coins, 321);

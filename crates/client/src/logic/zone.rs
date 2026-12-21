@@ -172,7 +172,10 @@ pub enum ObjKind {
     Prop(String),
     /// Resource node by id in `data/professions.json` (`node copper_vein [rich]`): every player
     /// harvests their own copy. `rich`: always rich (otherwise rich by chance per respawn).
-    Node { kind: String, rich: bool },
+    Node {
+        kind: String,
+        rich: bool,
+    },
     /// Production station by id in `data/professions.json` (`station kitchen|still|campfire`).
     Craft(String),
 }

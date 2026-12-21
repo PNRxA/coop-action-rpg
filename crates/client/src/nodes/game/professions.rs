@@ -112,7 +112,7 @@ fn rect(parent: &mut Gd<Node2D>, pos: Vector2, size: Vector2, c: Color) -> Gd<Co
 }
 
 impl GameView {
-    fn new(world: &mut Gd<Node2D>, at: V2) -> Self {
+    fn new(world: &mut Gd<CanvasLayer>, at: V2) -> Self {
         let mut root = Node2D::new_alloc();
         root.set_name("ProfCheck");
         root.set_z_index(40);
@@ -226,16 +226,18 @@ impl GameView {
                 need,
                 left,
             } => {
-                self.zone.set_position(Vector2::new(at(zone_c - zone_w), 0.0));
-                self.zone.set_size(Vector2::new(zone_w * 2.0 * BAR_W, BAR_H));
+                self.zone
+                    .set_position(Vector2::new(at(zone_c - zone_w), 0.0));
+                self.zone
+                    .set_size(Vector2::new(zone_w * 2.0 * BAR_W, BAR_H));
                 self.perfect
                     .set_position(Vector2::new(at(zone_c - perfect_w), 0.0));
                 self.perfect
                     .set_size(Vector2::new(perfect_w * 2.0 * BAR_W, BAR_H));
-                self.marker.set_position(Vector2::new(at(marker) - 1.0, -2.0));
+                self.marker
+                    .set_position(Vector2::new(at(marker) - 1.0, -2.0));
                 hide(&mut self.fill);
-                self.info
-                    .set_text(&format!("{got}/{need}  swings {left}"));
+                self.info.set_text(&format!("{got}/{need}  swings {left}"));
             }
             View::Pulse {
                 ripe,
@@ -280,7 +282,8 @@ impl GameView {
                     .set_size(Vector2::new((1.0 - dist.min(1.0)) * BAR_W, 2.0));
                 self.fill.set_position(Vector2::new(x0, BAR_H + 1.0));
                 self.fill.set_color(Color::from_rgba8(110, 200, 140, 255));
-                self.marker.set_position(Vector2::new(at(tension) - 1.0, -2.0));
+                self.marker
+                    .set_position(Vector2::new(at(tension) - 1.0, -2.0));
                 self.marker.set_color(if tension > hi {
                     Color::from_rgba8(255, 90, 70, 255)
                 } else {
@@ -331,6 +334,9 @@ impl GameView {
 /// Per-session professions state (everything here is this player's own).
 pub(super) struct ProfSession {
     pub buffs: ActiveBuffs,
+    /// World-space UI above the darkened world (mini-game bars, loot pops, fishing lines): a
+    /// canvas layer that follows the camera, so `CanvasModulate` doesn't touch it.
+    world_ui: Gd<CanvasLayer>,
     nodes: Vec<NodeInst>,
     stations: Vec<StationInst>,
     active: Option<Active>,
@@ -355,8 +361,16 @@ impl ProfSession {
         hud.set_position(Vector2::new(8.0, 62.0));
         hud.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         layer.add_child(&hud);
+        let mut world_ui = CanvasLayer::new_alloc();
+        world_ui.set_name("ProfWorldUi");
+        world_ui.set_layer(4);
+        world_ui.set_follow_viewport(true);
+        if let Some(mut parent) = layer.get_parent() {
+            parent.add_child(&world_ui);
+        }
         Self {
             buffs: ActiveBuffs::default(),
+            world_ui,
             nodes: Vec::new(),
             stations: Vec::new(),
             active: None,
@@ -375,6 +389,7 @@ impl ProfSession {
 
     pub fn free(&mut self) {
         self.hud.queue_free();
+        self.world_ui.queue_free();
         for mut p in self.pops.drain(..) {
             p.node.queue_free();
         }
@@ -395,6 +410,68 @@ impl ProfSession {
         let leaked: &'static str = Box::leak(text.clone().into_boxed_str());
         self.prompts.insert(text, leaked);
         leaked
+    }
+
+    /// Light sources for this frame (nodes glint so they can be found in the dark, rich ones
+    /// brighter; crystal seams, glow / slag pools, embers and the stations light their
+    /// surroundings).
+    pub fn push_lights(&self, l: &mut crate::nodes::lighting::Lighting) {
+        use crate::nodes::lighting::{LightSize, Source};
+        for n in &self.nodes {
+            let Some((ready, rich)) = n.shown else {
+                continue;
+            };
+            if !ready {
+                continue;
+            }
+            let Some(def) = prof().node(&n.kind) else {
+                continue;
+            };
+            let (color, glow) = match def.sprite.1.as_str() {
+                "prism" | "glow" => (Color::from_rgba(0.45, 1.0, 0.95, 1.0), 0.55),
+                "glowquartz" | "starsteel" | "prismbloom" => {
+                    (Color::from_rgba(0.75, 0.85, 1.0, 1.0), 0.5)
+                }
+                "cinderite" | "slag" | "emberroot" | "boiler" => {
+                    (Color::from_rgba(1.0, 0.55, 0.25, 1.0), 0.55)
+                }
+                "glimmercap" => (Color::from_rgba(0.5, 1.0, 0.9, 1.0), 0.45),
+                _ => (Color::from_rgba(1.0, 0.9, 0.7, 1.0), 0.3),
+            };
+            let (energy, size) = if rich {
+                (glow + 0.35, LightSize::Small)
+            } else {
+                (glow, LightSize::Glint)
+            };
+            let at = gv(n.pos) + Vector2::new(0.0, -8.0);
+            l.push(Source::new(at, color, energy, size).halo(if rich { 0.3 } else { 0.12 }));
+        }
+        for st in &self.stations {
+            let at = gv(st.pos);
+            let s = match st.station.as_str() {
+                "still" => Source::new(
+                    at + Vector2::new(0.0, -14.0),
+                    Color::from_rgba(0.6, 1.0, 0.55, 1.0),
+                    0.5,
+                    LightSize::Small,
+                ),
+                "campfire" => Source::new(
+                    at + Vector2::new(0.0, -8.0),
+                    Color::from_rgba(1.0, 0.6, 0.3, 1.0),
+                    0.9,
+                    LightSize::Medium,
+                )
+                .flicker(0.09),
+                _ => Source::new(
+                    at + Vector2::new(0.0, -10.0),
+                    Color::from_rgba(1.0, 0.62, 0.32, 1.0),
+                    0.8,
+                    LightSize::Medium,
+                )
+                .flicker(0.07),
+            };
+            l.push(s);
+        }
     }
 
     /// Node positions of the zone (tests, the smoke bots).
@@ -432,7 +509,9 @@ fn just(action: &str) -> bool {
 /// Real input for a check.
 fn read_game_input() -> GameInput {
     let i = Input::singleton();
-    let dir = Dir::ALL.into_iter().find(|d| i.is_action_just_pressed(d.action()));
+    let dir = Dir::ALL
+        .into_iter()
+        .find(|d| i.is_action_just_pressed(d.action()));
     GameInput {
         primary: i.is_action_just_pressed("attack"),
         primary_held: i.is_action_pressed("attack"),
@@ -536,11 +615,10 @@ impl Game {
     }
 
     fn node_rich(&self, n: &NodeInst) -> bool {
-        let b = self.character.bonuses().prof_of(
-            prof()
-                .node(&n.kind)
-                .map_or("", |d| d.skill.as_str()),
-        );
+        let b = self
+            .character
+            .bonuses()
+            .prof_of(prof().node(&n.kind).map_or("", |d| d.skill.as_str()));
         n.forced_rich
             || nodes::is_rich(
                 prof(),
@@ -744,10 +822,13 @@ impl Game {
         let now = Self::unix_now();
         if let Some(g) = nodes::gate(&self.character.prof, &id, def, level, now, &b) {
             godot_print!("[prof] can't work {id}: {g:?}");
-            ui_bad(s, match g {
-                Gate::Level(_) => "Your skill is too low for this one",
-                Gate::Respawning(_) => "Nothing left here yet",
-            });
+            ui_bad(
+                s,
+                match g {
+                    Gate::Level(_) => "Your skill is too low for this one",
+                    Gate::Respawning(_) => "Nothing left here yet",
+                },
+            );
             return false;
         }
         let rich = self.node_rich(&s.prof.nodes[i]);
@@ -773,14 +854,14 @@ impl Game {
             MiniGame::Reel(r) => Some(r.catch),
             _ => catch,
         };
-        let mut view = GameView::new(&mut s.world_root, pos - V2::new(0.0, 52.0));
+        let mut view = GameView::new(&mut s.prof.world_ui, pos - V2::new(0.0, 52.0));
         view.set_prompts(&game.prompts());
         let line = (def.game == GameKind::Reel).then(|| {
             let mut l = Line2D::new_alloc();
             l.set_width(1.0);
             l.set_default_color(Color::from_rgba8(236, 236, 244, 230));
             l.set_z_index(20);
-            s.world_root.add_child(&l);
+            s.prof.world_ui.add_child(&l);
             l
         });
         let hp = s.player.bind().hp;
@@ -872,7 +953,8 @@ impl Game {
         // Plants open and close with the check.
         if let (MiniGame::Cut(c), Some(sp)) = (&a.game, &mut s.prof.nodes[a.node].sprite) {
             let r = c.ripe();
-            sp.sprite.set_scale(Vector2::new(1.0 + 0.12 * r, 0.9 + 0.2 * r));
+            sp.sprite
+                .set_scale(Vector2::new(1.0 + 0.12 * r, 0.9 + 0.2 * r));
         }
         match st {
             Status::Running => s.prof.active = Some(a),
@@ -894,14 +976,20 @@ impl Game {
         match hit {
             Hit::Perfect => {
                 audio::play(crate::logic::audio::ev::POGO);
-                s.combat.fx.bind_mut().hit_spark(at, V2::new(0.0, -1.0), true);
+                s.combat
+                    .fx
+                    .bind_mut()
+                    .hit_spark(at, V2::new(0.0, -1.0), true);
             }
             Hit::Good => {
                 audio::play(match game {
                     GameKind::Strike | GameKind::Pry => crate::logic::audio::ev::CLANK,
                     _ => crate::logic::audio::ev::HIT,
                 });
-                s.combat.fx.bind_mut().hit_spark(at, V2::new(0.0, -1.0), false);
+                s.combat
+                    .fx
+                    .bind_mut()
+                    .hit_spark(at, V2::new(0.0, -1.0), false);
             }
             Hit::Miss => audio::play(crate::logic::audio::ev::UI_CANCEL),
         }
@@ -936,9 +1024,15 @@ impl Game {
     /// Cancels a running check (zone change, menus).
     pub(super) fn prof_cancel(&mut self, s: &mut Session, reason: Option<&'static str>) {
         if let Some(a) = s.prof.active.take() {
-            let n = s.prof.nodes.get(a.node).map(|n| (n.id.clone(), n.kind.clone()));
+            let n = s
+                .prof
+                .nodes
+                .get(a.node)
+                .map(|n| (n.id.clone(), n.kind.clone()));
             let (id, kind) = n.unwrap_or_default();
-            let skill = prof().node(&kind).map_or(String::new(), |d| d.skill.clone());
+            let skill = prof()
+                .node(&kind)
+                .map_or(String::new(), |d| d.skill.clone());
             self.prof_end(s, a, &id, skill, reason);
         }
     }
@@ -1005,7 +1099,12 @@ impl Game {
             .iter()
             .map(|(d, n)| Drop::Item(Item::new(*d, *n)))
             .collect();
-        self.spawn_drops(s, pos - V2::new(0.0, 4.0), drops, crate::logic::pickups::POP_DELAY);
+        self.spawn_drops(
+            s,
+            pos - V2::new(0.0, 4.0),
+            drops,
+            crate::logic::pickups::POP_DELAY,
+        );
         if rich {
             s.rpg.hud.push("A rich find!", theme::COL_ACCENT);
         }
@@ -1050,7 +1149,13 @@ impl Game {
 
     /// Hook: this player crafted `count` of recipe `recipe` (skill `skill`; `item` = what it
     /// made, `None` for dyes and feasts). Called once per batch.
-    pub(super) fn on_crafted(&mut self, recipe: &str, skill: &str, item: Option<DefId>, count: u32) {
+    pub(super) fn on_crafted(
+        &mut self,
+        recipe: &str,
+        skill: &str,
+        item: Option<DefId>,
+        count: u32,
+    ) {
         crate::logic::bounties::on_craft(&mut self.character, skill, count);
         godot_print!("[prof] hook crafted {recipe} ({skill}) item={item:?} x{count}");
     }
@@ -1290,7 +1395,7 @@ impl Game {
                         l.set_width(1.0);
                         l.set_default_color(Color::from_rgba8(220, 220, 230, 170));
                         l.set_z_index(20);
-                        s.world_root.add_child(&l);
+                        s.prof.world_ui.add_child(&l);
                         l
                     });
                     s.prof.remotes.insert(
@@ -1373,7 +1478,7 @@ impl Game {
         l.add_theme_constant_override("outline_size", 2);
         theme::use_outline_font(&mut l);
         root.add_child(&l);
-        s.world_root.add_child(&root);
+        s.prof.world_ui.add_child(&root);
         s.prof.pops.push(Pop { node: root, t: 0.0 });
     }
 
@@ -1410,7 +1515,10 @@ impl Game {
                 match skill.as_str() {
                     crate::logic::prof::data::ids::DELVING
                     | crate::logic::prof::data::ids::SCROUNGING => {
-                        s.combat.fx.bind_mut().hit_spark(at, V2::new(0.0, -1.0), false);
+                        s.combat
+                            .fx
+                            .bind_mut()
+                            .hit_spark(at, V2::new(0.0, -1.0), false);
                         audio::play_at(crate::logic::audio::ev::CLANK, at);
                     }
                     crate::logic::prof::data::ids::FORAGING => {
@@ -1428,7 +1536,12 @@ impl Game {
         let lines = s.prof.buffs.hud();
         let key: String = lines
             .iter()
-            .map(|(k, t)| format!("{k}:{}", (t / 60.0).ceil() as i32 + (*t < 60.0) as i32 * 1000))
+            .map(|(k, t)| {
+                format!(
+                    "{k}:{}",
+                    (t / 60.0).ceil() as i32 + (*t < 60.0) as i32 * 1000
+                )
+            })
             .collect();
         if key == s.prof.hud_key {
             return;

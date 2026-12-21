@@ -838,7 +838,12 @@ mod tests {
 
     #[test]
     fn the_bot_wins_every_check_with_high_quality() {
-        for kind in [GameKind::Strike, GameKind::Cut, GameKind::Reel, GameKind::Pry] {
+        for kind in [
+            GameKind::Strike,
+            GameKind::Cut,
+            GameKind::Reel,
+            GameKind::Pry,
+        ] {
             for tier in 1..=6 {
                 for seed in 1..20 {
                     let mut g = game(kind, tier, seed);
@@ -859,7 +864,12 @@ mod tests {
     fn mashing_does_worse_than_timing() {
         let mut worse = 0;
         let mut total = 0;
-        for kind in [GameKind::Strike, GameKind::Cut, GameKind::Pry, GameKind::Reel] {
+        for kind in [
+            GameKind::Strike,
+            GameKind::Cut,
+            GameKind::Pry,
+            GameKind::Reel,
+        ] {
             for seed in 1..30 {
                 let mut a = game(kind, 3, seed);
                 let mut b = game(kind, 3, seed);

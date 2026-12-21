@@ -68,7 +68,11 @@ pub fn respawn_secs(def: &NodeDef, b: &ProfBonus) -> f32 {
 /// FNV-1a over the node id, the cycle and the player's seed: whether this copy is rich.
 pub fn is_rich(cat: &ProfCatalog, id: &str, cycle: u32, who: u32, b: &ProfBonus) -> bool {
     let mut h: u32 = 0x811c_9dc5;
-    for byte in id.bytes().chain(cycle.to_le_bytes()).chain(who.to_le_bytes()) {
+    for byte in id
+        .bytes()
+        .chain(cycle.to_le_bytes())
+        .chain(who.to_le_bytes())
+    {
         h ^= u32::from(byte);
         h = h.wrapping_mul(0x0100_0193);
     }
@@ -94,7 +98,14 @@ pub enum Gate {
     Respawning(f32),
 }
 
-pub fn gate(save: &ProfSave, id: &str, def: &NodeDef, level: u16, now: f64, b: &ProfBonus) -> Option<Gate> {
+pub fn gate(
+    save: &ProfSave,
+    id: &str,
+    def: &NodeDef,
+    level: u16,
+    now: f64,
+    b: &ProfBonus,
+) -> Option<Gate> {
     if level < def.level {
         return Some(Gate::Level(def.level));
     }
@@ -254,7 +265,12 @@ mod tests {
             respawn_pct: 50,
             ..Default::default()
         };
-        assert!(s.ready("hub/node0", def, 1000.0 + f64::from(def.respawn) * 0.5, &fast));
+        assert!(s.ready(
+            "hub/node0",
+            def,
+            1000.0 + f64::from(def.respawn) * 0.5,
+            &fast
+        ));
         // Level gate.
         let iron = p.node("iron_lode").unwrap();
         assert_eq!(gate(&s, "x", iron, 9, 0.0, &b), Some(Gate::Level(10)));
@@ -278,9 +294,7 @@ mod tests {
         assert!(pct.abs_diff(p.rich_pct) <= 3, "{pct}%");
         // Two players see different rich cycles (independent copies).
         let other = player_seed("Bo");
-        assert!(
-            (0..200).any(|c| is_rich(p, "a", c, who, &b) != is_rich(p, "a", c, other, &b))
-        );
+        assert!((0..200).any(|c| is_rich(p, "a", c, who, &b) != is_rich(p, "a", c, other, &b)));
     }
 
     #[test]
@@ -294,16 +308,29 @@ mod tests {
         let mut high = 0u32;
         for _ in 0..400 {
             let h = harvest(p, s, def, outcome(0), 1, false, None, &b, 0, &mut rng);
-            low += h.items.iter().filter(|i| i.0 == 955).map(|i| u32::from(i.1)).sum::<u32>();
+            low += h
+                .items
+                .iter()
+                .filter(|i| i.0 == 955)
+                .map(|i| u32::from(i.1))
+                .sum::<u32>();
             let h = harvest(p, s, def, outcome(100), 1, false, None, &b, 0, &mut rng);
-            high += h.items.iter().filter(|i| i.0 == 955).map(|i| u32::from(i.1)).sum::<u32>();
+            high += h
+                .items
+                .iter()
+                .filter(|i| i.0 == 955)
+                .map(|i| u32::from(i.1))
+                .sum::<u32>();
         }
         assert!(high > low, "quality raises the yield ({low} vs {high})");
         let plain = harvest(p, s, def, outcome(100), 1, false, None, &b, 0, &mut rng);
         let rich = harvest(p, s, def, outcome(100), 1, true, None, &b, 0, &mut rng);
         assert!(rich.xp > plain.xp && rich.rich);
         let ore = |h: &Harvest| h.items.iter().find(|i| i.0 == 955).map_or(0, |i| i.1);
-        assert!(ore(&rich) >= 2 * def.r#yield.unwrap().1, "rich yield doubles");
+        assert!(
+            ore(&rich) >= 2 * def.r#yield.unwrap().1,
+            "rich yield doubles"
+        );
         // XP grows with level; bad quality gives less.
         let l1 = harvest(p, s, def, outcome(100), 1, false, None, &b, 0, &mut rng).xp;
         let l20 = harvest(p, s, def, outcome(100), 20, false, None, &b, 0, &mut rng).xp;
@@ -321,7 +348,10 @@ mod tests {
         let mut rng = Rng::new(3);
         for _ in 0..200 {
             let c = pick_catch(pool, 1, 0, &mut rng).unwrap();
-            assert!(c == 1021 || c == 969, "level 1 only gets mudskips and junk: {c}");
+            assert!(
+                c == 1021 || c == 969,
+                "level 1 only gets mudskips and junk: {c}"
+            );
         }
         let mut seen = std::collections::BTreeSet::new();
         for _ in 0..400 {

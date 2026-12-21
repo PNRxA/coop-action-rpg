@@ -744,9 +744,7 @@ impl Game {
                 })
                 .map_err(|x| e(&x))
             }
-            (Act::Make(_) | Act::MakeFocus | Act::Experiment, k) => {
-                return self.prof_station_apply(act, k);
-            }
+            (Act::Make(_) | Act::MakeFocus | Act::Experiment, k) => self.prof_station_apply(act, k),
             (Act::Craft, Key::Recipe(i)) => {
                 let r = recipes().get(*i).ok_or("Can't: no recipe")?;
                 let mut c = std::mem::take(&mut self.character);
@@ -1481,7 +1479,12 @@ impl Game {
                     }
                 }
             }
-            Key::Recipe(i) if st.screen.is_prof() && recipes().get(*i).is_some_and(|r| !crafting::is_known(acct, r)) => {
+            Key::Recipe(i)
+                if st.screen.is_prof()
+                    && recipes()
+                        .get(*i)
+                        .is_some_and(|r| !crafting::is_known(acct, r)) =>
+            {
                 if let Some(r) = recipes().get(*i) {
                     out.push(("Undiscovered recipe".into(), theme::COL_ACCENT));
                     out.push((
@@ -1558,8 +1561,15 @@ impl Game {
             Key::Milestone(i) => {
                 if let Some(m) = MILESTONES.get(*i) {
                     let have = acct.compendium.value(m.metric);
-                    out.push((format!("{} {}", m.metric.name(), m.target()), theme::COL_ACCENT));
-                    out.push(norm(format!("Progress {}/{}", have.min(m.target()), m.target())));
+                    out.push((
+                        format!("{} {}", m.metric.name(), m.target()),
+                        theme::COL_ACCENT,
+                    ));
+                    out.push(norm(format!(
+                        "Progress {}/{}",
+                        have.min(m.target()),
+                        m.target()
+                    )));
                     out.push(norm(format!("Reward: {}", m.reward.describe())));
                     out.push(if acct.milestones.contains(m.id) {
                         ("Claimed".into(), theme::COL_GOOD)

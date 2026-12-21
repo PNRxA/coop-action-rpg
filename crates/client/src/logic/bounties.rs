@@ -156,8 +156,7 @@ pub fn offers(world: &str, day: u32) -> Vec<Offer> {
                     count: span(&mut rng, b.gather_count),
                 },
                 4 if !b.craft_skills.is_empty() => Goal::Craft {
-                    skill: b.craft_skills[rng.below(b.craft_skills.len() as u32) as usize]
-                        .clone(),
+                    skill: b.craft_skills[rng.below(b.craft_skills.len() as u32) as usize].clone(),
                     count: span(&mut rng, b.craft_count),
                 },
                 0 if !b.kill_kinds.is_empty() => Goal::Defeat {

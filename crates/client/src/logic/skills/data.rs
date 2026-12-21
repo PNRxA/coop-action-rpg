@@ -507,7 +507,11 @@ mod tests {
     #[test]
     fn embedded_data_is_complete() {
         let c = SkillCatalog::parse(SKILLS_EMBEDDED).unwrap();
-        assert_eq!(c.skills.len(), 24, "8 weapon skills + 10 others + 6 professions");
+        assert_eq!(
+            c.skills.len(),
+            24,
+            "8 weapon skills + 10 others + 6 professions"
+        );
         for s in &c.skills {
             assert!(
                 (10..=16).contains(&s.tree.len()),
@@ -546,7 +550,11 @@ mod tests {
         assert!(has("vaulting", EffectKind::DoubleJump));
         assert!(has("emberlore", EffectKind::Ability));
         assert_eq!(c.min_total(), 24);
-        assert_eq!(c.total_shift(), 6, "the professions were added after 18 skills");
+        assert_eq!(
+            c.total_shift(),
+            6,
+            "the professions were added after 18 skills"
+        );
     }
 
     #[test]
@@ -610,7 +618,11 @@ mod tests {
                 .map(|(_, n)| usize::from(*n))
                 .max()
                 .unwrap_or(1);
-            assert_eq!(c.relic_slots(old_total + added), authored, "old total {old_total}");
+            assert_eq!(
+                c.relic_slots(old_total + added),
+                authored,
+                "old total {old_total}"
+            );
         }
     }
 }

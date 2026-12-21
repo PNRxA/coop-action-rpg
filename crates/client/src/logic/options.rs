@@ -131,7 +131,10 @@ impl LaunchOptions {
                 "--prof-bot" => o.prof_bot = true,
                 "--prof-feast" => o.prof_feast = true,
                 "--prof-test" => {
-                    o.prof_test = Some(val.filter(|v| !v.is_empty()).unwrap_or_else(|| "solo".into()))
+                    o.prof_test = Some(
+                        val.filter(|v| !v.is_empty())
+                            .unwrap_or_else(|| "solo".into()),
+                    )
                 }
                 "--prof-shots" => o.prof_shots = val.filter(|v| !v.is_empty()),
                 "--skill-auto" => o.skill_auto = true,

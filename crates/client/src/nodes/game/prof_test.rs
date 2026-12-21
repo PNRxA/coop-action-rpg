@@ -360,7 +360,10 @@ impl Game {
                 self.set_test_step(step);
             }
             Step::Focus(el) => {
-                let running = self.session.as_ref().is_some_and(|s| s.prof.focus.is_some());
+                let running = self
+                    .session
+                    .as_ref()
+                    .is_some_and(|s| s.prof.focus.is_some());
                 if el > 0.4 && el - dt <= 0.4 {
                     self.shot_here("focus");
                 }

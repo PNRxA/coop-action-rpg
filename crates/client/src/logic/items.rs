@@ -789,7 +789,10 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(
             }
         }
         ItemKind::Potion(PotionEffect::Prof(id)) => {
-            out.extend(super::prof::data::consumable_tooltip(id, item.rarity > Rarity::Common));
+            out.extend(super::prof::data::consumable_tooltip(
+                id,
+                item.rarity > Rarity::Common,
+            ));
             out.push((def.blurb.to_owned(), Tone::Normal));
         }
         ItemKind::Potion(_) => {

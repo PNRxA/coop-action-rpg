@@ -3,7 +3,9 @@
 //! crafting, the optional focus hit for a fine batch, experiments, feasts. Rules live in
 //! `logic/prof/craft.rs` and `logic/crafting.rs`.
 
-use godot::classes::{CanvasLayer, ColorRect, Control, Input, Label, PanelContainer, VBoxContainer};
+use godot::classes::{
+    CanvasLayer, ColorRect, Control, Input, Label, PanelContainer, VBoxContainer,
+};
 use godot::prelude::*;
 
 use super::Game;
@@ -132,8 +134,10 @@ impl FocusRun {
             self.zone.set_size(Vector2::new(zone_w * 2.0 * FW, FH));
             self.perfect
                 .set_position(Vector2::new((zone_c - perfect_w) * FW, 3.0));
-            self.perfect.set_size(Vector2::new(perfect_w * 2.0 * FW, FH));
-            self.marker.set_position(Vector2::new(marker * FW - 1.0, 0.0));
+            self.perfect
+                .set_size(Vector2::new(perfect_w * 2.0 * FW, FH));
+            self.marker
+                .set_position(Vector2::new(marker * FW - 1.0, 0.0));
         }
     }
 
@@ -189,8 +193,12 @@ impl Game {
                     _ => "found by experimenting",
                 };
                 out.push(
-                    Entry::new(Key::Recipe(i), format!("??? ({how})"), format!("Lv{}", r.level))
-                        .color(theme::COL_DIM),
+                    Entry::new(
+                        Key::Recipe(i),
+                        format!("??? ({how})"),
+                        format!("Lv{}", r.level),
+                    )
+                    .color(theme::COL_DIM),
                 );
                 continue;
             }
@@ -205,7 +213,9 @@ impl Game {
         let acct = self.acct();
         let n = pcraft::max_batch(c, acct, r);
         let icon = match (&r.out.dye, r.out.item.or(r.out.gear).or(r.out.feast)) {
-            (Some(d), _) => crate::logic::cosmetics::dye(d).map_or(Icon::None, |d| Icon::Swatch(d.rgb)),
+            (Some(d), _) => {
+                crate::logic::cosmetics::dye(d).map_or(Icon::None, |d| Icon::Swatch(d.rgb))
+            }
             (None, Some(def)) => Icon::Item(def),
             _ => Icon::None,
         };
@@ -218,7 +228,11 @@ impl Game {
         };
         Entry::new(Key::Recipe(i), r.name(), right)
             .icon(icon)
-            .color(if n > 0 { theme::COL_TEXT } else { theme::COL_DIM })
+            .color(if n > 0 {
+                theme::COL_TEXT
+            } else {
+                theme::COL_DIM
+            })
     }
 
     pub(super) fn prof_station_actions(&self, key: &Key) -> Vec<(String, Act)> {
@@ -315,12 +329,7 @@ impl Game {
         focus: Option<Hit>,
     ) -> Result<(&'static str, String), String> {
         let r = recipes().get(i).ok_or("Can't: no recipe")?;
-        if r.out.feast.is_some()
-            && !self
-                .session
-                .as_ref()
-                .is_some_and(Self::prof_at_campfire)
-        {
+        if r.out.feast.is_some() && !self.session.as_ref().is_some_and(Self::prof_at_campfire) {
             return Err("Feasts are cooked at a camp-fire".to_owned());
         }
         let mut c = std::mem::take(&mut self.character);
@@ -332,11 +341,10 @@ impl Game {
         let count = batch.made.len() as u32;
         // XP per craft (recipe level), a little more for fine ones.
         let x = crate::logic::skills::skills().xp.clone();
-        let base = r
-            .xp
-            .map_or(x.prof_craft_base + x.prof_craft_per_level * f32::from(r.level), |v| {
-                v as f32
-            });
+        let base = r.xp.map_or(
+            x.prof_craft_base + x.prof_craft_per_level * f32::from(r.level),
+            |v| v as f32,
+        );
         let lvl = self.character.skill_level(&r.skill);
         let each = crate::logic::skills::xp::scaled(crate::logic::skills::skills(), base, lvl);
         let total = each * count as f32 + each * 0.2 * batch.fine as f32;
@@ -450,7 +458,11 @@ impl Game {
         let n = pcraft::max_batch(c, acct, r);
         out.push((
             format!("You can make {n} now"),
-            if n > 0 { theme::COL_GOOD } else { theme::COL_DIM },
+            if n > 0 {
+                theme::COL_GOOD
+            } else {
+                theme::COL_DIM
+            },
         ));
         let b = pcraft::bonus_for(c, r);
         if b.yield_pct > 0 || b.input_save_pct > 0 || b.quality_pct > 0 {

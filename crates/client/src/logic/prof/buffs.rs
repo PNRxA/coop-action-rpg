@@ -140,7 +140,10 @@ pub fn attack_pct(fury_pct: i32, meal_pct: i32) -> i32 {
 pub fn is_usable(kind: ConsumableKind) -> bool {
     matches!(
         kind,
-        ConsumableKind::Meal | ConsumableKind::Coating | ConsumableKind::Bomb | ConsumableKind::Note
+        ConsumableKind::Meal
+            | ConsumableKind::Coating
+            | ConsumableKind::Bomb
+            | ConsumableKind::Note
     )
 }
 

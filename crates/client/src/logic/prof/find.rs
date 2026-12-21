@@ -16,9 +16,10 @@ fn enemy_name(kind: &str) -> String {
 fn station_name(id: &str) -> String {
     match id {
         "forge" => "the forge".to_owned(),
-        other => prof()
-            .station(other)
-            .map_or_else(|| other.to_owned(), |s| format!("the {}", s.name.to_lowercase())),
+        other => prof().station(other).map_or_else(
+            || other.to_owned(),
+            |s| format!("the {}", s.name.to_lowercase()),
+        ),
     }
 }
 

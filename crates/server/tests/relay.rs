@@ -896,19 +896,19 @@ async fn abilities_and_statuses_are_relayed() {
             ..
         }
     ));
-    let m = c
-        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
-        .await;
+    let m = c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await;
     assert!(matches!(
         m,
         ServerMsg::Event {
-            event: GameEvent::Gathered { count: 2, rich: true, .. },
+            event: GameEvent::Gathered {
+                count: 2,
+                rich: true,
+                ..
+            },
             ..
         }
     ));
-    let m = c
-        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
-        .await;
+    let m = c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await;
     assert!(matches!(
         m,
         ServerMsg::Event {

@@ -729,11 +729,17 @@ mod tests {
         let bad = PROFESSIONS_EMBEDDED.replacen("\"id\": 1002,", "\"id\": 1001,", 1);
         assert!(ProfCatalog::parse(&bad).is_err(), "repeated id");
         let bad = PROFESSIONS_EMBEDDED.replacen("\"game\": \"strike\"", "\"game\": \"cut\"", 1);
-        assert!(ProfCatalog::parse(&bad).is_err(), "wrong game for the skill");
+        assert!(
+            ProfCatalog::parse(&bad).is_err(),
+            "wrong game for the skill"
+        );
         let bad = PROFESSIONS_EMBEDDED.replacen("[955, 1, 2]", "[4242, 1, 2]", 1);
         assert!(ProfCatalog::parse(&bad).is_err(), "unknown yield item");
         let bad = PROFESSIONS_EMBEDDED.replacen("\"id\": 1001,", "\"id\": 955,", 1);
-        assert!(ProfCatalog::parse(&bad).is_err(), "id clash with the base catalogue");
+        assert!(
+            ProfCatalog::parse(&bad).is_err(),
+            "id clash with the base catalogue"
+        );
     }
 
     #[test]

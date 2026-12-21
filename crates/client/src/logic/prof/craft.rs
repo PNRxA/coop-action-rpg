@@ -86,11 +86,7 @@ pub fn max_batch(c: &Character, acct: &Account, r: &Recipe) -> u32 {
         return 0;
     }
     let cost = crafting::craft_cost(c, r);
-    let mut n = if cost.coins == 0 {
-        99
-    } else {
-        c.coins / cost.coins
-    };
+    let mut n = c.coins.checked_div(cost.coins).unwrap_or(99);
     for (d, k) in &cost.items {
         n = n.min(c.bag.count_of(*d) / u32::from((*k).max(1)));
     }
@@ -180,11 +176,7 @@ mod tests {
         c.add_item(Item::new(1031, 2)).unwrap();
         let b = craft_batch(&mut c, &mut acct, r, 2, Some(Hit::Perfect), &mut rng).unwrap();
         assert_eq!(b.fine, 2);
-        let (_, fine) = c
-            .bag
-            .iter()
-            .find(|(_, it)| it.def == 1201)
-            .expect("made");
+        let (_, fine) = c.bag.iter().find(|(_, it)| it.def == 1201).expect("made");
         assert!(fine.rarity > coop_protocol::Rarity::Common);
         assert!(fine.display_name().starts_with("Fine "));
     }
@@ -205,12 +197,17 @@ mod tests {
         // An experiment recipe: carry one of each ingredient and try.
         let x = crate::logic::crafting::recipes()
             .iter()
-            .find(|r| r.discover == Discover::Experiment && r.stations.iter().any(|s| s == "kitchen"))
+            .find(|r| {
+                r.discover == Discover::Experiment && r.stations.iter().any(|s| s == "kitchen")
+            })
             .expect("a kitchen experiment");
         c.skills
             .xp
             .insert(x.skill.clone(), skills().xp_for_level(x.level));
-        assert_eq!(experiment(&mut c, &mut acct, "kitchen").err(), Some(ForgeError::NoExperiment));
+        assert_eq!(
+            experiment(&mut c, &mut acct, "kitchen").err(),
+            Some(ForgeError::NoExperiment)
+        );
         assert!(experiment_hint(&c, &acct, "kitchen").is_some());
         for (d, _) in &x.inputs {
             c.add_item(Item::new(*d, 2)).unwrap();

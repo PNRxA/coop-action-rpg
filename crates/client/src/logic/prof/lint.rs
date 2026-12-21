@@ -105,17 +105,28 @@ fn every_recipe_is_reachable() {
             );
         }
         if r.discover == Discover::Note {
-            assert!(notes.contains(r.id.as_str()), "{}: no recipe note teaches it", r.id);
+            assert!(
+                notes.contains(r.id.as_str()),
+                "{}: no recipe note teaches it",
+                r.id
+            );
         }
         if let Some(f) = r.out.feast {
             let c = prof().consumable(f).expect("feast consumable");
             assert_eq!(c.kind, ConsumableKind::Feast, "{}", r.id);
-            assert!(r.stations.iter().all(|s| s == "campfire"), "{}: feasts only at camp-fires", r.id);
+            assert!(
+                r.stations.iter().all(|s| s == "campfire"),
+                "{}: feasts only at camp-fires",
+                r.id
+            );
         }
     }
     for n in notes {
         let r = recipes().iter().find(|r| r.id == n);
-        assert!(r.is_some_and(|r| r.discover == Discover::Note), "note for {n}");
+        assert!(
+            r.is_some_and(|r| r.discover == Discover::Note),
+            "note for {n}"
+        );
     }
 }
 
@@ -184,7 +195,9 @@ fn zones_place_nodes_well() {
         for o in &z.objects {
             let (near, min) = match &o.kind {
                 ObjKind::Node { kind, .. } => {
-                    let def = p.node(kind).unwrap_or_else(|| panic!("{}: unknown node {kind}", o.id));
+                    let def = p
+                        .node(kind)
+                        .unwrap_or_else(|| panic!("{}: unknown node {kind}", o.id));
                     *by_biome
                         .entry((z.biome.id().to_owned(), def.skill.clone()))
                         .or_default() += 1;
@@ -223,7 +236,11 @@ fn zones_place_nodes_well() {
     for biome in ["ruins", "crystal", "foundry"] {
         for skill in super::data::ids::GATHERING {
             assert!(
-                by_biome.get(&(biome.to_owned(), skill.to_owned())).copied().unwrap_or(0) >= 2,
+                by_biome
+                    .get(&(biome.to_owned(), skill.to_owned()))
+                    .copied()
+                    .unwrap_or(0)
+                    >= 2,
                 "{biome}: no {skill} nodes"
             );
         }

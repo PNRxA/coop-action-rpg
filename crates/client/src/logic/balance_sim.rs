@@ -793,7 +793,12 @@ fn profession_pacing_and_income() {
                 }
             }
         }
-        let h = |m: u16| marks.iter().find(|(k, _)| *k == m).map_or(f64::NAN, |x| x.1 / 3600.0);
+        let h = |m: u16| {
+            marks
+                .iter()
+                .find(|(k, _)| *k == m)
+                .map_or(f64::NAN, |x| x.1 / 3600.0)
+        };
         let first = first.unwrap_or(f64::MAX);
         eprintln!(
             "{skill:<11} {first:>7.0} s {:>6.2}h {:>6.2}h {:>6.2}h {:>6.2}h {harvests:>9}",
@@ -803,7 +808,12 @@ fn profession_pacing_and_income() {
             h(50)
         );
         assert!(first < 150.0, "{skill}: first level after {first:.0} s");
-        within(h(50), s.gather_50_hours, &format!("hours to {skill} 50"), 50);
+        within(
+            h(50),
+            s.gather_50_hours,
+            &format!("hours to {skill} 50"),
+            50,
+        );
         assert!(h(10) < 1.2, "{skill}: {:.2} h to level 10", h(10));
     }
 
@@ -861,7 +871,12 @@ fn profession_pacing_and_income() {
             per_skill[3],
             gather / fight
         );
-        within(gather / fight, s.gather_gold_ratio, "gathering vs fighting coins/h", level);
+        within(
+            gather / fight,
+            s.gather_gold_ratio,
+            "gathering vs fighting coins/h",
+            level,
+        );
     }
 }
 

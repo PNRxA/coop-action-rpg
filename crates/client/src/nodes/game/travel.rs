@@ -1723,6 +1723,8 @@ impl Game {
                 );
             }
         }
+        // Resource nodes and stations (`game/professions.rs`).
+        s.prof.push_lights(l);
         l.set_mood(mood);
         let props = s.zone.props.as_ref();
         l.update(view, dt, |i| props.is_some_and(|p| p.lit(i)));
