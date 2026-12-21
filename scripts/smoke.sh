@@ -898,12 +898,24 @@ stage_quest-ff() {
 stage_quest-coop() {
   start_server
   local QC=(--connect="$URL" --world=quests --zone=rootwound --enemies=shellgrub --respawn=10 --invulnerable --quest-start=grub_cull,jorys_pack)
-  gd --quit-after 4000 -- "${QC[@]}" --name=Ann --profile=smoke-qa --bot --fight --hit-mul=3 --quest-give=961:2 --quest-talk=jory@20 >"$D/quest-a.log" 2>&1 &
+  # Under load a fixed run length left Ann too few kills (scale-2 shellgrubs at hit-mul 3): hit
+  # harder, and run until both conditions are seen (or the stage times out), not a frame count.
+  gd --quit-after 60000 -- "${QC[@]}" --name=Ann --profile=smoke-qa --bot --fight --hit-mul=9 --quest-give=961:2 --quest-talk=jory@20 >"$D/quest-a.log" 2>&1 &
   local A=$!
   sleep 2
-  gd --quit-after 3800 -- "${QC[@]}" --name=Bea --profile=smoke-qb >"$D/quest-b.log" 2>&1 &
+  gd --quit-after 60000 -- "${QC[@]}" --name=Bea --profile=smoke-qb >"$D/quest-b.log" 2>&1 &
   local B=$!
-  wait "$A" "$B"
+  local t
+  for t in $(seq 120); do
+    grep -qE "\[quest\] progress grub_cull #0 [2-8]/8" "$D/quest-b.log" &&
+      grep -q "\[quest\] complete jorys_pack" "$D/quest-a.log" &&
+      grep -q "\[quest\] #[0-9]* is talking" "$D/quest-b.log" && break
+    sleep 1
+  done
+  sleep 1
+  # (`gd &` is a subshell running Godot: stop the Godot processes it started.)
+  pkill -P "$A" 2>/dev/null; pkill -P "$B" 2>/dev/null
+  wait "$A" "$B" 2>/dev/null
   grep -qE "\[quest\] progress grub_cull #0 [2-8]/8" "$D/quest-b.log" || fail "Bea's kill objective did not count Ann's kills"
   ! grep -q "\[combat\] kill e=.* by=#$(wid "$D/quest-b.log") " "$D/quest-b.log" || fail "Bea was not supposed to fight"
   grep -q "\[quest\] delivered 961x2 to jory" "$D/quest-a.log" || fail "Ann's hand-in to Jory"
