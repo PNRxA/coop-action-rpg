@@ -273,6 +273,9 @@ impl INode for Game {
             return;
         };
         let quit = std::mem::take(&mut self.rpg.quit_requested);
+        if paused || self.pause_is_open() {
+            s.social.note_ui_had_keys();
+        }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
         perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);

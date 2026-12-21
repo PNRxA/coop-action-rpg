@@ -91,6 +91,9 @@ pub(in crate::nodes::game) struct SocialSession {
     chat: Option<Gd<LineEdit>>,
     /// Ignore the chat key until it is released (the Enter that sent a line).
     chat_cooldown: bool,
+    /// A menu, dialogue, station, overlay or skill check had the keys last tick: an Enter that
+    /// closed it must not also open the chat line.
+    ui_had_keys: bool,
     /// Enter was down when the chat line opened: only a fresh press sends.
     chat_enter_held: bool,
     profiles: BTreeMap<PlayerId, PlayerProfile>,
@@ -126,6 +129,7 @@ impl SocialSession {
             wheel: None,
             chat: None,
             chat_cooldown: false,
+            ui_had_keys: false,
             chat_enter_held: false,
             profiles: BTreeMap::new(),
             sent_profile: None,
@@ -137,6 +141,11 @@ impl SocialSession {
     }
 
     /// Wheel or chat input open: gameplay input is suppressed (the world keeps running).
+    /// A paused menu had the keys this frame (the session didn't tick).
+    pub fn note_ui_had_keys(&mut self) {
+        self.ui_had_keys = true;
+    }
+
     pub fn captures_input(&self) -> bool {
         self.wheel.is_some() || self.chat.is_some()
     }
@@ -854,8 +863,17 @@ impl Game {
             }
         }
         self.social_test_tick(s, dt);
+        let ui_now = self.menu_is_open()
+            || s.quests.dialogue_open()
+            || s.zone.overlay_open()
+            || self.prof_busy(s);
+        let ui_had_keys = std::mem::replace(&mut s.social.ui_had_keys, ui_now);
         if self.menu_is_open() || self.opts.bot {
             s.social.close_wheel();
+            return;
+        }
+        if s.social.ui_had_keys || ui_had_keys {
+            // Enter / T / V belong to the dialogue, overlay or check (or just closed one).
             return;
         }
         let input = Input::singleton();
