@@ -43,6 +43,7 @@ solo|120|core export|solo fight bot in a tiled zone: extension loads, audio self
 creator|60|core|character creator cycles every part and colour
 frontend|240|core|title -> new character -> solo -> pause -> settings (rebind) -> title -> delete
 play|180|core|real input events (input script): title -> character -> solo -> move/jump/slash/dash -> menus
+pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
 kit|150|core|abilities solo: bar, casts, ability hits, statuses, Hearthmend, class special
@@ -240,6 +241,19 @@ stage_play() {
   grep -qE "\[skills\] xp .*vaulting\+" "$D/play.log" || fail "jumping with real input trained nothing"
   grep -q "\[input\] focus: .*'Resume'" "$D/play.log" || fail "the pause menu did not take focus"
   no_errors "$D/play.log" || fail "errors in the input-script run"
+}
+
+stage_pad() {
+  # Godot's ui_accept / ui_cancel have no gamepad buttons by default: menus could be navigated
+  # but nothing pressed. Everything here is gamepad events only.
+  local L="$D/pad.log"
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/pad.txt" >"$L" 2>&1
+  grep -q "\[input\] script done\|\[input\] quit" "$L" || fail "input script did not finish"
+  grep -q "Session started (solo)" "$L" || fail "gamepad A did not get through the title / character / play menus"
+  grep -q "\[dialogue\] end wick_intro (left)" "$L" || fail "gamepad could not advance / leave Wick's dialogue"
+  grep -q "\[ui\] pause menu opened" "$L" && grep -q "\[ui\] pause menu closed" "$L" || fail "Start / B did not open and close the pause menu"
+  grep -q "\[ui\] menu opened" "$L" && grep -q "\[ui\] menu closed" "$L" || fail "LB / B did not open and close the character menu"
+  no_errors "$L" || fail "errors in the gamepad run"
 }
 
 stage_rpg() {

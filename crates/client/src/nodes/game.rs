@@ -468,7 +468,32 @@ fn install_quest_data() {
     }
 }
 
+/// Godot's built-in `ui_accept` / `ui_cancel` have no gamepad buttons, so a gamepad could move
+/// through every menu (the D-pad is in `ui_up`/`ui_down`) but never press a button or back
+/// out. Bottom face button = accept, right face button = back (on every device).
+fn ensure_pad_ui_actions() {
+    use godot::classes::InputEventJoypadButton;
+    use godot::global::JoyButton;
+    let mut map = godot::classes::InputMap::singleton();
+    for (action, button) in [("ui_accept", JoyButton::A), ("ui_cancel", JoyButton::B)] {
+        if !map.has_action(action) {
+            continue;
+        }
+        let has = map.action_get_events(action).iter_shared().any(|e| {
+            e.try_cast::<InputEventJoypadButton>()
+                .is_ok_and(|j| j.get_button_index() == button)
+        });
+        if !has {
+            let mut ev = InputEventJoypadButton::new_gd();
+            ev.set_device(-1);
+            ev.set_button_index(button);
+            map.action_add_event(action, &ev);
+        }
+    }
+}
+
 fn check_input_map() {
+    ensure_pad_ui_actions();
     let map = godot::classes::InputMap::singleton();
     for action in [
         "move_left",
