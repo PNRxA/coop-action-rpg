@@ -896,7 +896,11 @@ mod tests {
         // Tracks with a quiet intro come back in past it (no dip at the loop point).
         for (name, t) in &tracks {
             if let Some(end) = t.loop_end {
-                assert!(t.loop_start < end - 10.0, "{name}: loop start {}", t.loop_start);
+                assert!(
+                    t.loop_start < end - 10.0,
+                    "{name}: loop start {}",
+                    t.loop_start
+                );
             }
         }
         assert!(tracks["combat_boss"].loop_start > 0.0);
