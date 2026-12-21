@@ -486,6 +486,12 @@ impl PerfProbe {
             );
         }
         drop(ov);
+        // Bottom left, clear of the HUD's portrait and quick bar.
+        let h = o
+            .get_viewport()
+            .map_or(360.0, |v| v.get_visible_rect().size.y);
+        let size = o.get_size();
+        o.set_position(Vector2::new(4.0, h - size.y - 4.0));
         o.queue_redraw();
     }
 }
