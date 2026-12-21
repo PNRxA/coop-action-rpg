@@ -65,7 +65,7 @@ impl Monkey {
     }
 
     /// The next press (the caller waits `after`, presses, releases after `hold`).
-    pub fn next(&mut self) -> Press {
+    pub fn next_press(&mut self) -> Press {
         let mut k = self.rng.below(self.total);
         let mut pick = ACTIONS[0];
         for a in ACTIONS {
@@ -157,8 +157,8 @@ mod tests {
         let mut b = Monkey::new(7);
         let mut seen = std::collections::BTreeSet::new();
         for _ in 0..4000 {
-            let p = a.next();
-            assert_eq!(p, b.next());
+            let p = a.next_press();
+            assert_eq!(p, b.next_press());
             assert!(p.hold > 0.0 && p.after >= 0.0);
             seen.insert(p.action);
         }

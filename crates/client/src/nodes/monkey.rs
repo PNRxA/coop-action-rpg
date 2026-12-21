@@ -107,7 +107,7 @@ impl INode for MonkeyInput {
             self.held.push(("ui_accept", 0.06));
             return;
         }
-        let p = self.monkey.next();
+        let p = self.monkey.next_press();
         self.wait = p.after;
         if self.held.iter().any(|(a, _)| *a == p.action) {
             return;
