@@ -1,0 +1,226 @@
+# Gameplay
+
+A player-facing overview of the game's systems, with pointers to the data files that define
+them. Networking details are in [ARCHITECTURE.md](ARCHITECTURE.md), zones in
+[LEVELS.md](LEVELS.md), skills in [SKILLS.md](SKILLS.md).
+
+## World
+
+A world of nineteen tile-based zones across three biomes: mossy ruins, crystal caverns and the
+Cinderworks foundry. There is a hub town (Lanternrest) with a merchant and signposts, branching
+paths, vertical shafts, secret walls and nooks, two boss arenas and a shortcut lift, plus
+checkpoint shrines, waypoints, chests, gates and levers, spikes, steam vents, crumbling ledges,
+conveyors, breakables and moving platforms.
+
+- **Cinderworks** (act 3, past the Lantern Colossus; its arena's west door opens once it is
+  down): an abandoned ember-lit foundry of seven zones: the Gate, the Slag Galleries, the
+  Bellows Shaft, the secret Ember Vault, the Crucible Hall, the Great Kiln (boss) and the Cinder
+  Lift, a rest stop whose old lift is a shortcut back up to Lanternrest (its gate works from
+  below only).
+- **Hazards**: steam vents (hiss, then a scalding column; on the wall clock, so every player
+  sees the same cycle), crumbling ledges (give way under whoever stands on them, for everyone
+  in the zone; re-form a few seconds later) and conveyor belts.
+- **Side areas**: Ivy Cistern (ruins) off the Sunken Belfry and Geode Hollow (crystal) under
+  the Echoing Pools. Secret walls: walk into the rock and it turns see-through.
+- **Waypoints**: brass beacons. Touching one lights it for your character (saved) and makes it
+  a checkpoint. Press Up at a waypoint to rest, fast-travel to any lit waypoint (world map
+  behind the list), or travel straight to a party member in another zone (you land next to
+  them). Lanternrest's beacon is always lit.
+- **Zone memory**: an empty zone is remembered (the server keeps its last enemy snapshot), so
+  the next player in continues from it: the dead stay dead for their respawn countdown (2.5
+  minutes for regular enemies, counted while the zone is empty too), gates and levers stay
+  open. Resting at a shrine or waypoint brings every fallen enemy in the world back.
+
+## RPG layer
+
+- **Skills**: everything you do trains one of 18 skills, each levelling 1-50 with its own tree.
+  **Combat level** (weapon, Barkhide, Emberlore) drives enemy and loot scaling and what others
+  see; **Total level** (the sum) unlocks relic slots. Character menu -> Skills. Full details in
+  [SKILLS.md](SKILLS.md).
+- **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown, from gear and
+  skill trees (no automatic growth).
+- **Weapons** come in 8 classes (short blade, long blade, hammer, spear, dagger, axe, staff,
+  scythe) that change hitbox reach, swing speed, damage and knockback.
+- **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
+  tonics and materials that are pulled in by a magnet. Rarity (common to epic) decides how many
+  rolled affixes an item gets and how strong they are. Nothing is auto-equipped. The item
+  catalogue is `crates/client/src/logic/items.rs`.
+- **Kill XP** goes to the skills you used in that fight (weapon by damage dealt, Emberlore for
+  ability damage, Barkhide if you were hurt, Kinship for assists); allies in the zone get a
+  share in the skills they used recently.
+- **Death** drops 10% of carried coins where you fell (go back for them); you respawn at the
+  last checkpoint shrine.
+- **Looks never cost stats**: the wardrobe can show any part you own (or hide a slot) whatever
+  you wear, and hair, face, skin and dyes can be changed any time. Other players see changes
+  live.
+
+Professions (gathering nodes, skill checks, kitchen / still / camp-fire, recipes): see
+[PROFESSIONS.md](PROFESSIONS.md).
+
+## Economy and long-term goals
+
+The hub has four stations; walk up to one and press Up. All screens are list + details,
+keyboard and gamepad navigable (Esc / B backs out), and pause the game only in solo.
+
+- **Pell's Wares** (merchant): staples (tonics, basic materials) always in stock; 8 rotating
+  pieces of gear rolled from the world code + UTC day, so friends in the same world see the same
+  stock without any network traffic (base item and item level adapt to each viewer's level);
+  sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
+  sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
+  appearance-only unlock, shared by all your characters (52 dyes in total; the rest come from
+  forge recipes and compendium milestones).
+- **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
+  gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
+  coins + tier ore, rising cost); **reroll** one affix into a different stat; **salvage** gear
+  into scrap, ore and resonant embers (rare and above asks to confirm).
+- **Stash**: storage chest + coin vault shared by all characters of a profile directory
+  (`user://characters.account.json`); grows by 8 slots with some milestones.
+- **Bounty board**: three daily notices (defeat N of a kind, party kills count; bring N of a
+  material; open N chests), seeded like the shop; up to 3 active; rewards coins, XP and a
+  material.
+- **Compendium** (character menu -> Collection): items found, gear looks and dyes, foes
+  defeated, zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
+  **titles** (pick one on the character sheet; they show under your nameplate).
+- **Materials** drop by enemy kind (`enemies.json` ids, with tables for every kind including
+  those not yet in the game), by zone biome, plus rare gems; zone levels scale kill XP and loot
+  level.
+- **Balance** lives in `crates/client/data/balance.json` (prices, sell share, upgrade / reroll /
+  salvage costs, zone levels, drop tables, bounty rewards); skill curves and XP rates are in
+  `godot/data/skills.json`. The balance simulation is described in
+  [DEVELOPMENT.md](DEVELOPMENT.md#tests).
+
+## Abilities, relics and statuses
+
+- **Kindle** (the second resource, a warm orange meter) fills when your hits land (more for
+  charged heavies, crits and pogos) and is spent on abilities and **Hearthmend**: kneel for
+  1.1 s and draw warmth from it (heals a third of your Max HP; it roots you, and taking damage
+  or being staggered breaks it).
+- **Abilities** (`godot/data/abilities.json`, 11): Cinder Bolt (burning bolt), Rootquake
+  (staggering ground burst; plunges first in the air), Wisp Step (blink with i-frames), Gyre Cut
+  (spinning cut, hangs in the air), Barkward (a shell that blunts the next hit), Lantern Pulse
+  (heals you and nearby allies), Moonhook (returning blade), Glare Lure (a decoy lantern enemies
+  chase, bursts at the end), Quickening Chime (party haste), Rime Thistle (chilling burst),
+  Spore Veil (poison cloud). Each has a kindle cost, a cooldown, a telegraph and scales with
+  your stats (damage with Attack, heals with Max HP, shells with Defence, cooldowns with the
+  Dash stat). Three go on the **ability bar** (character menu -> Kit). They come from skill trees
+  (Emberlore: Cinder Bolt, Barkward, Wisp Step, Rootquake, Glare Lure; Tending: Lantern Pulse;
+  Kinship: Quickening Chime) and from **Lorestones** (elites, bosses, chests, Pell's Wares, the
+  forge).
+- **Weapon classes** each have their own swing feel (reach, speed, knockback, combo length 1-4
+  with a stronger finisher) and a **class special** on the charged heavy swing: Riposte Flurry
+  (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
+  Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
+  (scythe).
+- **Relics** (`godot/data/relics.json`, 25): passive equippables in relic slots that grow with
+  Total level (1 at the start, 5 at Total 240): more kindle per hit, a second air dash,
+  full-health waves, thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster
+  revives, on-hit burn / chill / poison, shells, a lethal-blow save and more. Copies stack per
+  the relic's rule (unique / add / diminishing); some pairs exclude each other. They drop from
+  elites, bosses and chests; some are sold by Pell or forged.
+- **Statuses** (`godot/data/statuses.json`): burn, chill (slow), poison (stacks), stagger,
+  shielded, haste, on players and enemies, with icons over heads and on the HUD. Some enemy
+  attacks inflict them (spitter globs poison, colossus orbs burn, shockwaves stagger).
+- **Movement unlocks**: wall jump and double jump (Vaulting tree, or Mossgrip Claws / Updraft
+  Plume from bosses), saved per character.
+
+## Enemies and bosses
+
+- **Roster** (`godot/data/enemies.json`, AI in `crates/client/src/logic/enemy_ai/`):
+  - Shellgrub: crawler; patrols, chases, telegraphed lunge.
+  - Gloam Moth: hovers, locks on and dives, rises back slowly.
+  - Bloomspitter: rooted, lobs a glob onto where you stood (jump it, step out or slash it down).
+  - Stonehorn: winds up and charges with heavy knockback; into a wall it stuns itself and takes
+    extra damage.
+  - Driplurk: hides on ceilings with a faint rim glow, drops when you pass below, pounces,
+    climbs back.
+  - Anvilback (Cinderworks): a slow shield-bearer whose slab turns aside side hits from the
+    front; get behind it or strike from above or below. Telegraphed bash, guard down while it
+    recovers.
+  - Slagworm (Cinderworks): swims under the floor where it can't be hit, surfaces under you
+    after a rumbling telegraph, then lies exposed.
+  - Cinderpot (Cinderworks): a walking kiln that keeps its distance and lobs a spread of ember
+    bombs.
+  - Sparkmites (Cinderworks): tiny swarms that circle you and dart in one by one.
+- Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
+  down-slash pogo works on all of them.
+- **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
+  volatile: a fused blast where it dies), appear more often with more players, guard chests and
+  drop better loot. Enemy level = the zone's level (HP, damage, XP, loot).
+- **Lantern Colossus** (Shardcrown Arena): wakes when you cross the arena gate (roar, boss
+  music, the gate seals, boss bar); three phases (slam + shockwaves you must jump, orb volleys,
+  summoned moths, falling shards); staggers after enough hits; HP and patterns scale with the
+  party. While it fights, downed players can only be revived by allies; if everyone falls it
+  resets. Victory opens the gate, bursts loot for everyone, marks the boss defeated in each
+  participant's save and gives a first-kill reward. It can be fought again.
+- **Kilnwraith** (The Great Kiln, Cinderworks): an agile fire spirit. It dashes across the kiln
+  leaving flames on the floor, leaps above you and dives onto a marked spot (fire waves both
+  ways), fans ember bolts, springs onto the walls to shoot down; phase 3 dashes back and forth.
+  Same framework as the Colossus (boss bar, intro, sealed gate, co-op scaling, late join,
+  authority hand-over, first-kill reward, rematch) and its own theme.
+
+## Shared co-op combat
+
+- Everyone sees and hears every swing, hit, number and kill; enemy HP and damage scale with the
+  number of players present.
+- In co-op, 0 HP means **downed** (15 s bleed-out; teammates revive by holding E nearby). A
+  full death (bleed-out, or solo) applies the death penalty and respawns you at the last shrine.
+- Party list (top right), nameplates with health bars over other players, join / leave chimes,
+  pings.
+
+## HUD and social
+
+- **HUD**: top left the player frame (live portrait, Combat level, HP bar, the Kindle meter, the
+  most recently trained skill's XP bar and name), coins, unspent skill-tree points with their key
+  glyph, small skill XP / level-up toasts under the top edge, buffs and status marks; top right
+  the connection / party state, zone name and the party list; bottom right the quick bar (the
+  three ability slots and Hearthmend, then the tonic: icons, cooldown sweeps, counts, key /
+  button glyphs); bottom centre the interaction prompt; bottom left messages, pickups and chat.
+- **Emotes**: ten pixel bubbles (wave, heart, laugh, cheer, nice, huh?, look out!, sad, grr,
+  sleepy) from the emote wheel, shown over your head on every screen in the zone.
+- **Chat**: lines go to the whole world (feed) and show as bubbles over the speaker's head.
+- **Titles** chosen on the character sheet show under your nameplate; **inspect** (V near a
+  player) shows their look, Combat / Total level, HP, equipped gear and best skills.
+
+## Feel and audio
+
+- **Feel**: hit-stop (attacker + victim only, never a global pause), trauma-model camera shake,
+  camera look-ahead with a vertical dead zone, hit-flash shader, slash arcs / hit sparks / dust /
+  death poofs / heal and level-up bursts from `assets/vfx/` (generated placeholders if missing),
+  sprite-digit damage numbers (crits bigger, gold, "!"), low-health vignette + heartbeat,
+  attack buffering and dash i-frames. Every tunable lives in `godot/data/tuning.json`.
+- **Audio**: the `Audio` autoload (`AudioDirector`) plays named events from
+  `assets/audio/sfx/manifest.json` with variation, pitch / volume jitter, polyphony limits and
+  cooldowns; other players' and enemies' sounds are positional. Buses Master / Music / SFX / UI /
+  Ambience (`default_bus_layout.tres`), volumes in Settings.
+- **Music**: exploration themes per biome (ruins, caverns, Cinderworks) crossfading to combat
+  music (enemies near / recent fighting), boss themes for the Colossus and the Kilnwraith, and a
+  title theme.
+- **Ambience and effects**: ambience beds per biome (crossfaded when you change biome), a
+  wall-slide loop, per-surface footsteps (stone, moss, crystal, iron) synced to the run cycle,
+  and sounds for every enemy, hazard, boss move and the waypoints.
+
+## Lighting and atmosphere
+
+The world is lit like a lantern-carrier's descent (`crates/client/src/nodes/lighting.rs`):
+
+- **Ambient**: a `CanvasModulate` darkens the world canvas to a per-biome colour (the town a
+  little brighter); HUD, toasts and menus are on canvas layers and never darkened. Boss fights
+  shift it by phase (the Colossus' arena cools and dims, the Great Kiln heats up and pulses in
+  the last phase) and the lights gutter for a moment when a fight begins.
+- **Lights**: a fixed pool of `PointLight2D` (20 on High, 8 on Low; additive, no shadows) is
+  handed out every frame: every player's lantern first (each remote player is a moving light
+  too), then bosses and short light pops from hits, kills and heals, then the zone's own
+  sources (lanterns, crystals, glowing mushrooms, furnaces, crucibles, the forge, the merchant,
+  shrines and waypoints, which brighten once activated) by distance to the view, plus glowing
+  projectiles. Sources are plain structs in reused vectors (no per-frame allocation), each
+  light has an additive halo so it also reads in open air, and fire flickers subtly (High).
+- **Readability**: VFX, projectiles, telegraphs, shields, loot and enemy glow overlays (eyes,
+  cores, flames) are unshaded; characters and enemies partly undo the ambient through the
+  hit-flash shader (`lantern_lift`), so nothing that matters goes dark. Parallax layers are
+  unlit and authored for a far > mid > playfield value order, with a fog band and light shafts.
+- **Ambient particles** per biome: spores and dust (ruins), crystal motes (caverns), rising
+  embers and falling ash (Cinderworks). Off turns all of it off (flat, fully lit world).
+
+Cost (debug build, software GL under xvfb, 640x360): about 3 ms per frame on top of Off, and
+about the same on Low and High; on a GPU it is negligible.
+

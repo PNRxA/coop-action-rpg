@@ -1,0 +1,77 @@
+# Playing
+
+## Download and start
+
+Get the game from the [Releases page](https://github.com/PNRxA/coop-action-rpg/releases)
+(tagged versions) or from the artifacts of the latest run of the
+[Build workflow](https://github.com/PNRxA/coop-action-rpg/actions/workflows/build.yml), which
+builds every push to `main`:
+
+- `coop-action-rpg-windows-x86_64.zip`, `coop-action-rpg-linux-x86_64.zip`,
+  `coop-action-rpg-macos-universal.zip`: the game.
+- `coop-server-<platform>.zip`: the relay server (see [HOSTING.md](HOSTING.md)).
+
+Unzip it anywhere and keep the files together (the `.pck` and the `coop_client` library are the
+game). The builds are not code-signed or notarised:
+
+- **Windows**: run `coop-action-rpg.exe`. If SmartScreen shows "Windows protected your PC",
+  click **More info**, then **Run anyway**.
+- **macOS** (Apple Silicon and Intel): move `coop-action-rpg.app` to Applications, then
+  right-click it, **Open**, **Open**. If macOS says the app "is damaged", run
+  `xattr -cr /Applications/coop-action-rpg.app` once in Terminal and open it again.
+- **Linux**: run `./coop-action-rpg.x86_64` (needs glibc 2.35+; `chmod +x` it if your unzip
+  tool lost the flag).
+
+## Play with friends
+
+1. One person runs the relay server (`coop-server`, port 7777; forward TCP 7777 on the router,
+   or use a VPS, Docker or a TLS proxy; see [HOSTING.md](HOSTING.md)), or everyone uses a server
+   someone already hosts.
+2. Everyone goes to title screen, **Play**, picks or creates a character, **Play**, then types
+   the same server address and world code and presses **Join world**. **Host new world** makes
+   up a code to share. Addresses look like `ws://203.0.113.7:7777` (a plain server) or
+   `wss://relay.example.com` (behind TLS); a bare `host:port` means `ws://host:port`.
+3. Players can join and leave at any time; the world code is just a name you agree on. The last
+   address and code are remembered. **Solo** needs no server.
+
+## Menus
+
+- **Title screen** -> **character select**: up to 8 save slots showing Combat / Total level,
+  title and a live paper-doll preview. Create -> name -> customise the look; delete asks to
+  confirm.
+- **Play menu**: Solo; Host a new world (picks a shareable code); Join a world by code and
+  server address.
+- **Pause menu** (Esc / Start in game): resume, character, settings, return to title, quit.
+  Menus pause the game only in solo; in co-op the world keeps running.
+
+Launch flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip
+the menus; see [DEVELOPMENT.md](DEVELOPMENT.md#launch-flags).
+
+## Settings
+
+Open from the title screen or the pause menu: volume per bus, window mode, window size (integer
+multiples of 640x360), integer scaling, lighting quality (Off / Low / High), screen shake and hit-stop intensity, damage numbers,
+chat bubbles, button prompt style and key / gamepad bindings ([CONTROLS.md](CONTROLS.md)).
+
+## Saves
+
+Characters and settings are stored per user, not next to the game, so updating to a new build
+keeps them:
+
+| System | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\Godot\app_userdata\coop-action-rpg` |
+| macOS | `~/Library/Application Support/Godot/app_userdata/coop-action-rpg` |
+| Linux | `~/.local/share/godot/app_userdata/coop-action-rpg` |
+
+Inside it (Godot's `user://`):
+
+- `characters/`: one versioned JSON file per character. A character (look, skills, coins, bag,
+  equipment, wardrobe) travels with the player to any world or server. Old saves (one level plus
+  attributes) are converted to skills on load ([SKILLS.md](SKILLS.md#old-saves)).
+- `characters.account.json`: what all characters share (stash, coin vault, compendium,
+  unlocked dyes, looks and titles).
+- `settings.json`: settings and bindings.
+- `logs/`: log files.
+
+`--profile=x` uses `characters_x/`, `characters_x.account.json` and `settings_x.json` instead.
