@@ -478,10 +478,21 @@ impl Game {
         let grants = self.opts.skill_xp.clone();
         for (id, xp) in grants {
             if skills().skill(&id).is_some() {
-                godot_print!("[skills] test grant {id} +{xp}");
-                self.skills_grant(s, &id, xp);
+                // Quietly (no toasts / flourish): a test set-up, not play.
+                let up = self.character.add_skill_xp(&id, xp);
+                godot_print!(
+                    "[skills] test grant {id} +{xp} -> level {}",
+                    up.map_or(self.character.skill_level(&id), |u| u.to)
+                );
             }
         }
+        if self.opts.skill_auto {
+            for d in &skills().skills {
+                self.character.skills.auto_spend(&d.id);
+            }
+        }
+        self.character.sync_kit();
+        self.apply_character(s);
         self.econ_skills_milestones();
         godot_print!(
             "[skills] session: combat {} total {} unspent {}",

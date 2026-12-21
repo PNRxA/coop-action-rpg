@@ -172,7 +172,19 @@ impl Game {
                 // Level up: skill XP for the wielded weapon's skill (kill XP is skill XP).
                 let skill = self.weapon_skill_id().unwrap_or_default();
                 let level = self.character.skill_level(&skill);
-                self.with_session(|g, s| g.skills_grant(s, &skill, 2_000));
+                // Enough for Combat level 4+ (the hat and long blade need 3).
+                let cat = crate::logic::skills::skills();
+                let (w, o) = (cat.xp_for_level(6), cat.xp_for_level(4));
+                self.with_session(|g, s| {
+                    g.skills_grant(s, &skill, w);
+                    g.skills_grant(s, "barkhide", o);
+                    g.skills_grant(s, "emberlore", o);
+                });
+                Self::check(
+                    t,
+                    self.character.combat_level() >= 4,
+                    "combat level from skills",
+                );
                 Self::check(
                     t,
                     self.character.skill_level(&skill) > level,
@@ -287,7 +299,8 @@ impl Game {
                 // Skills tab: train the wielded weapon's skill, open its tree, buy the root.
                 self.open_menu(Tab::Skills);
                 let skill = self.weapon_skill_id().unwrap_or_default();
-                self.with_session(|g, s| g.skills_grant(s, &skill, 400));
+                let xp = crate::logic::skills::skills().xp_for_level(3);
+                self.with_session(|g, s| g.skills_grant(s, &skill, xp));
                 let atk_before = self.character.combat().attack;
                 let ok = self.act_open_tree(&skill) && self.act_buy_first_node();
                 Self::check(

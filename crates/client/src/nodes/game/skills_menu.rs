@@ -272,25 +272,27 @@ impl Game {
         t.add_theme_color_override("font_color", theme::COL_ACCENT);
         head.add_child(&t);
         let (cur, need) = c.skills.progress(&def.id);
-        let mut xpcol = vbox(0);
-        xpcol.add_child(&small(
-            &if need == 0 {
-                "max level".to_owned()
-            } else {
-                format!("{cur}/{need} XP")
-            },
-            theme::COL_DIM,
-        ));
-        xpcol.add_child(&xp_bar(
+        let mut bar_box = godot::classes::CenterContainer::new_alloc();
+        bar_box.add_child(&xp_bar(
             if need == 0 {
                 1.0
             } else {
                 f64::from(cur) / f64::from(need)
             },
-            80.0,
-            3.0,
+            60.0,
+            4.0,
         ));
-        head.add_child(&xpcol);
+        head.add_child(&bar_box);
+        let mut xpl = small(
+            &if need == 0 {
+                "max".to_owned()
+            } else {
+                format!("{}%", cur * 100 / need.max(1))
+            },
+            theme::COL_DIM,
+        );
+        xpl.set_tooltip_text(&format!("{cur}/{need} XP"));
+        head.add_child(&xpl);
         let unspent = c.skills.unspent(&def.id);
         let mut pts = label(&format!("Points {unspent}"), "");
         pts.add_theme_color_override(
@@ -370,9 +372,9 @@ impl Game {
                 let col = if pr && nr {
                     theme::COL_ACCENT
                 } else if pr {
-                    Color::from_rgb(0.62, 0.64, 0.70)
+                    Color::from_rgb(0.70, 0.72, 0.78)
                 } else {
-                    Color::from_rgb(0.25, 0.26, 0.32)
+                    Color::from_rgb(0.36, 0.37, 0.46)
                 };
                 let mut line = Line2D::new_alloc();
                 line.add_point(a + Vector2::new(0.0, NODE / 2.0));
@@ -426,7 +428,7 @@ impl Game {
                 b.set_icon_alignment(godot::global::HorizontalAlignment::CENTER);
             }
             b.set_modulate(match st {
-                NodeState::Locked => Color::from_rgba(0.55, 0.55, 0.6, 1.0),
+                NodeState::Locked => Color::from_rgba(0.68, 0.68, 0.74, 1.0),
                 NodeState::Excluded => Color::from_rgba(0.7, 0.4, 0.4, 0.8),
                 NodeState::NoPoints => Color::from_rgba(0.85, 0.85, 0.85, 1.0),
                 _ => Color::WHITE,
@@ -444,7 +446,8 @@ impl Game {
                 );
                 crate::nodes::theme::use_outline_font(&mut r);
                 r.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-                r.set_position(Vector2::new(NODE - 6.0, NODE - 9.0));
+                // Beside the node (names sit under it).
+                r.set_position(Vector2::new(NODE + 2.0, 6.0));
                 b.add_child(&r);
             }
             let skill = def.id.clone();
@@ -466,9 +469,12 @@ impl Game {
                     _ => theme::COL_DIM,
                 },
             );
+            // Nodes in a row are at least two columns apart: names may spill into the gap.
+            let w = (CELL_W * 1.8).round();
+            let x = (ctr.x - w / 2.0).clamp(10.0, TREE_W - w);
             nl.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            nl.set_position(Vector2::new(ctr.x - CELL_W / 2.0 + 1.0, ctr.y + NODE / 2.0));
-            nl.set_size(Vector2::new(CELL_W - 2.0, 9.0));
+            nl.set_position(Vector2::new(x, ctr.y + NODE / 2.0));
+            nl.set_size(Vector2::new(w, 9.0));
             nl.set_clip_text(true);
             canvas.add_child(&nl);
         }

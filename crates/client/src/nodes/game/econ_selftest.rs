@@ -123,9 +123,10 @@ impl Game {
                 t.a = self.create_profile("Econ A").unwrap_or_default();
                 Self::echeck(t, !t.a.is_empty(), "create test character");
                 let c = &mut self.character;
-                // Combat level ~7 (shop level) and Anvilwork 7 (recipes).
+                // Combat level 8 (shop level) and Anvilwork 8 (recipes), like the old level 8.
+                let xp = crate::logic::skills::skills().xp_for_level(8);
                 for id in ["thornblade", "barkhide", "emberlore", "anvilwork"] {
-                    c.skills.xp.insert(id.to_owned(), 2_000);
+                    c.skills.xp.insert(id.to_owned(), xp);
                 }
                 c.coins = 20_000;
                 for (d, n) in [

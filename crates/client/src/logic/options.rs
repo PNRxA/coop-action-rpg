@@ -68,6 +68,8 @@ pub struct LaunchOptions {
     pub skill_bot: bool,
     /// Testing: grant skill XP at session start (`id:xp,id:xp`).
     pub skill_xp: Vec<(String, u32)>,
+    /// Testing: spend every tree's points in its default order at session start.
+    pub skill_auto: bool,
     /// Testing (windowed): screenshots of the Skills screen, two trees, a level-up toast in
     /// play and the HUD, saved here (`game/skills_menu.rs`).
     pub skills_shot: Option<String>,
@@ -118,6 +120,7 @@ impl LaunchOptions {
                 "--social-test" => o.social_test = true,
                 "--kit-bot" => o.kit_bot = true,
                 "--skill-bot" => o.skill_bot = true,
+                "--skill-auto" => o.skill_auto = true,
                 "--skills-shot" => o.skills_shot = val.filter(|v| !v.is_empty()),
                 "--skill-xp" => {
                     o.skill_xp = list(val)
