@@ -37,6 +37,20 @@ pub enum AnimState {
     WallSlide,
     /// Down but revivable (co-op only): on the ground, waiting for a teammate.
     Downed,
+    // ---- Protocol v12 (cosmetics): emote poses and profession poses. Append only. ----
+    Sit,
+    Lean,
+    Cheer,
+    Wave,
+    Dance,
+    /// Swinging a pick at a node.
+    Mine,
+    /// Crouched, picking plants / rummaging.
+    Forage,
+    /// Holding a rod out.
+    Fish,
+    /// Hammering / stirring at a station.
+    Craft,
 }
 
 /// A player's self-reported character state. Each client is authoritative over its own.
@@ -383,6 +397,14 @@ pub enum GameEvent {
     /// "talking" bubble over them (the world never pauses for it).
     Talking {
         active: bool,
+    },
+    // ---- Cosmetics (protocol v12). Append new variants below; never reorder. ----
+    /// The sender calls a group photo at `pos`: everyone within `radius` (as their own client
+    /// sees it) strikes a pose for `secs`; the caller's client saves a screenshot.
+    GroupPhoto {
+        pos: [f32; 2],
+        radius: f32,
+        secs: f32,
     },
 }
 

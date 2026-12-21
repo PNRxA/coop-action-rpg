@@ -2,7 +2,9 @@
 //! placeholder shapes. Engine-independent; the Godot `AppearanceRig` node consumes this.
 //!
 //! Art spec (see docs/ASSETS.md): each layer variant is one PNG sheet of 48x48 cells, 6 columns x
-//! 11 rows, rows = animations in a fixed order, feet anchor at (24, 46), facing right.
+//! 22 rows (11 action rows + 11 cosmetic rows: stances, emotes, profession poses), rows =
+//! animations in a fixed order, feet anchor at (24, 46), facing right. Parts with dye channels,
+//! glow or pattern support have a `<stem>_dye.png` mask next to the sheet (`logic/compose.rs`).
 
 use coop_protocol::{AnimState, Appearance, Rgba8, Slot};
 use serde_json::Value;
@@ -10,7 +12,7 @@ use serde_json::Value;
 pub const CELL: u32 = 48;
 pub const ANCHOR: [f32; 2] = [24.0, 46.0];
 pub const COLUMNS: u32 = 6;
-pub const ROWS: u32 = 11;
+pub const ROWS: u32 = 22;
 
 /// Drawn layers, back to front. `Hair` slot expands into `HairBack` + `Hair`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -20,20 +22,28 @@ pub enum RenderLayer {
     Body,
     Bottom,
     Top,
+    Hip,
     Face,
+    Mouth,
+    Brows,
+    FaceAcc,
     Hair,
     Headgear,
     Weapon,
 }
 
 impl RenderLayer {
-    pub const ALL: [RenderLayer; 9] = [
+    pub const ALL: [RenderLayer; 13] = [
         RenderLayer::Cape,
         RenderLayer::HairBack,
         RenderLayer::Body,
         RenderLayer::Bottom,
         RenderLayer::Top,
+        RenderLayer::Hip,
         RenderLayer::Face,
+        RenderLayer::Mouth,
+        RenderLayer::Brows,
+        RenderLayer::FaceAcc,
         RenderLayer::Hair,
         RenderLayer::Headgear,
         RenderLayer::Weapon,
@@ -51,6 +61,10 @@ impl RenderLayer {
             RenderLayer::Hair => "hair",
             RenderLayer::Headgear => "headgear",
             RenderLayer::Weapon => "weapon",
+            RenderLayer::Hip => "hip",
+            RenderLayer::Mouth => "mouth",
+            RenderLayer::Brows => "brows",
+            RenderLayer::FaceAcc => "face_acc",
         }
     }
 
@@ -65,7 +79,20 @@ impl RenderLayer {
             RenderLayer::Face => Slot::Face,
             RenderLayer::Headgear => Slot::Headgear,
             RenderLayer::Weapon => Slot::Weapon,
+            RenderLayer::Hip => Slot::Hip,
+            RenderLayer::Mouth => Slot::Mouth,
+            RenderLayer::Brows => Slot::Brows,
+            RenderLayer::FaceAcc => Slot::FaceAcc,
         }
+    }
+
+    /// `res://` path of a variant's dye mask (may not exist).
+    pub fn mask_path(self, variant: u16) -> String {
+        format!(
+            "res://assets/characters/{0}/{0}_{1:02}_dye.png",
+            self.dir(),
+            variant
+        )
     }
 
     /// `res://` path of a variant's sprite sheet, e.g. `res://assets/characters/hair/hair_01.png`.
@@ -78,25 +105,55 @@ impl RenderLayer {
     }
 }
 
-/// One layer to draw: which sheet variant and which multiply tint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// One layer to draw: which sheet variant, its primary tint and the resolved dye channels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct LayerSpec {
     pub layer: RenderLayer,
     pub variant: u16,
     pub tint: Rgba8,
+    /// Primary, secondary, trim (defaults resolved).
+    pub dyes: [Rgba8; 3],
+    pub pattern: u8,
 }
 
-/// Resolves an appearance into drawable layers, back to front.
+/// Eye colour when the player picked none.
+pub const DEFAULT_IRIS: Rgba8 = Rgba8::rgb(70, 120, 160);
+/// Horn / antenna colour of body features when none is picked.
+pub const DEFAULT_FEATURE: Rgba8 = Rgba8::rgb(232, 224, 205);
+
+fn item_default(slot: Slot, variant: u16, channel: usize) -> Option<Rgba8> {
+    let it = super::cosmetic_catalog::catalog().item(slot, variant)?;
+    let id = it.dyes.as_ref()?.get(channel)?;
+    super::cosmetics::dye(id).map(|d| d.rgb)
+}
+
+/// Resolves an appearance into drawable layers, back to front. Unpicked secondary / trim dyes
+/// fall back to the part's catalogue defaults; facial hair and brows follow the hair colour.
 pub fn render_layers(app: &Appearance) -> Vec<LayerSpec> {
+    let hair = app.get(Slot::Hair).map(|p| p.tint);
     RenderLayer::ALL
         .iter()
         .filter_map(|&layer| {
             let slot = layer.slot();
             let part = app.get(slot)?;
+            let tint = app.tint_of(slot, part);
+            let second = part.dye2.unwrap_or_else(|| match slot {
+                Slot::Face => item_default(slot, part.id, 1).unwrap_or(DEFAULT_IRIS),
+                Slot::Body => DEFAULT_FEATURE,
+                Slot::Mouth => hair.unwrap_or(Rgba8::rgb(70, 45, 30)),
+                Slot::Hair => tint,
+                _ => item_default(slot, part.id, 1).unwrap_or(tint),
+            });
+            let trim = part
+                .dye3
+                .or_else(|| item_default(slot, part.id, 2))
+                .unwrap_or(second);
             Some(LayerSpec {
                 layer,
                 variant: part.id,
-                tint: app.tint_of(slot, part),
+                tint,
+                dyes: [tint, second, trim],
+                pattern: part.pattern,
             })
         })
         .collect()
@@ -123,7 +180,7 @@ pub struct AnimSheet {
     pub anims: Vec<AnimDef>,
 }
 
-const DEFAULT_ANIMS: [(&str, u32, f32, bool); 11] = [
+const DEFAULT_ANIMS: [(&str, u32, f32, bool); 22] = [
     ("idle", 4, 6.0, true),
     ("run", 6, 12.0, true),
     ("jump", 2, 10.0, false),
@@ -135,6 +192,17 @@ const DEFAULT_ANIMS: [(&str, u32, f32, bool); 11] = [
     ("hurt", 1, 1.0, false),
     ("death", 4, 8.0, false),
     ("wall_slide", 1, 1.0, true),
+    ("idle_b", 4, 5.0, true),
+    ("idle_c", 4, 5.0, true),
+    ("sit", 4, 3.0, true),
+    ("lean", 4, 3.0, true),
+    ("cheer", 4, 8.0, true),
+    ("wave", 4, 8.0, true),
+    ("dance", 6, 10.0, true),
+    ("mine", 4, 8.0, true),
+    ("forage", 4, 6.0, true),
+    ("fish", 4, 4.0, true),
+    ("craft", 4, 8.0, true),
 ];
 
 impl Default for AnimSheet {
@@ -174,6 +242,24 @@ pub const fn anim_name(state: AnimState) -> &'static str {
         // Downed reuses the death row (it holds its last frame) until a dedicated row exists.
         AnimState::Dead | AnimState::Downed => "death",
         AnimState::WallSlide => "wall_slide",
+        AnimState::Sit => "sit",
+        AnimState::Lean => "lean",
+        AnimState::Cheer => "cheer",
+        AnimState::Wave => "wave",
+        AnimState::Dance => "dance",
+        AnimState::Mine => "mine",
+        AnimState::Forage => "forage",
+        AnimState::Fish => "fish",
+        AnimState::Craft => "craft",
+    }
+}
+
+/// Idle row for an idle stance (`Style::stance`): 0 steady, 1 hand on hip, 2 arms folded.
+pub const fn stance_row(stance: u8) -> &'static str {
+    match stance {
+        1 => "idle_b",
+        2 => "idle_c",
+        _ => "idle",
     }
 }
 
@@ -253,7 +339,12 @@ impl AnimSheet {
 
     /// Sheet frame index (row * columns + col) for `state` after `t` seconds in it.
     pub fn frame_index(&self, state: AnimState, t: f32) -> u32 {
-        let Some(a) = self.get(anim_name(state)).or_else(|| self.anims.first()) else {
+        self.frame_index_named(anim_name(state), t)
+    }
+
+    /// Sheet frame index for the row called `name` (the first row if unknown).
+    pub fn frame_index_named(&self, name: &str, t: f32) -> u32 {
+        let Some(a) = self.get(name).or_else(|| self.anims.first()) else {
             return 0;
         };
         let n = ((t.max(0.0) * a.fps) as u32).min(u32::MAX - 1);
@@ -277,11 +368,13 @@ pub const fn placeholder_variants(slot: Slot) -> u16 {
         Slot::Hair => 4,
         Slot::Headgear => 3,
         Slot::Weapon => 3,
+        Slot::Brows | Slot::Mouth | Slot::FaceAcc | Slot::Hip => 0,
     }
 }
 
-/// Skin tones offered by the creator.
-pub const SKIN_TONES: [Rgba8; 8] = [
+/// Skin tones offered by the creator: the first eight are the original set (old saves cycle
+/// the same way), then more human tones, then non-human tints.
+pub const SKIN_TONES: [Rgba8; 22] = [
     Rgba8::rgb(255, 224, 196),
     Rgba8::rgb(241, 194, 160),
     Rgba8::rgb(224, 172, 130),
@@ -290,6 +383,21 @@ pub const SKIN_TONES: [Rgba8; 8] = [
     Rgba8::rgb(118, 74, 48),
     Rgba8::rgb(84, 52, 36),
     Rgba8::rgb(150, 200, 170),
+    Rgba8::rgb(250, 232, 220),
+    Rgba8::rgb(234, 200, 170),
+    Rgba8::rgb(214, 160, 120),
+    Rgba8::rgb(184, 120, 86),
+    Rgba8::rgb(140, 90, 62),
+    Rgba8::rgb(100, 62, 44),
+    // non-human
+    Rgba8::rgb(120, 160, 110),
+    Rgba8::rgb(110, 140, 190),
+    Rgba8::rgb(150, 150, 160),
+    Rgba8::rgb(190, 110, 100),
+    Rgba8::rgb(180, 160, 220),
+    Rgba8::rgb(90, 150, 150),
+    Rgba8::rgb(230, 225, 205),
+    Rgba8::rgb(70, 70, 90),
 ];
 
 /// Dye colours offered for hair / clothing / gear.
@@ -357,6 +465,9 @@ pub fn placeholder_rects(layer: RenderLayer, variant: u16) -> Vec<[f32; 4]> {
             let len = [14.0, 20.0, 10.0][usize::from((v - 1) % 3)];
             vec![[5.0, -26.0, len, 3.0], [4.0, -28.0, 2.0, 7.0]]
         }
+        RenderLayer::Hip | RenderLayer::Mouth | RenderLayer::Brows | RenderLayer::FaceAcc => {
+            Vec::new()
+        }
     }
 }
 
@@ -372,6 +483,7 @@ mod tests {
         assert!(s.anims.iter().all(|a| a.frames <= COLUMNS));
         assert_eq!(s.get("slash_down").unwrap().row, 7);
         assert_eq!(s.get("wall_slide").unwrap().row, 10);
+        assert_eq!(s.get("craft").unwrap().row, 21);
         // Every replicated state has a row.
         for st in [
             AnimState::Idle,
@@ -385,6 +497,15 @@ mod tests {
             AnimState::Hurt,
             AnimState::Dead,
             AnimState::WallSlide,
+            AnimState::Sit,
+            AnimState::Lean,
+            AnimState::Cheer,
+            AnimState::Wave,
+            AnimState::Dance,
+            AnimState::Mine,
+            AnimState::Forage,
+            AnimState::Fish,
+            AnimState::Craft,
         ] {
             assert!(s.get(anim_name(st)).is_some(), "{st:?}");
         }
@@ -436,6 +557,44 @@ mod tests {
             .find(|l| l.layer == RenderLayer::Body)
             .unwrap();
         assert_eq!(body.tint, a.skin);
+    }
+
+    #[test]
+    fn dyes_resolve_with_defaults() {
+        let mut a = Appearance::default();
+        let mut hair = a.get(Slot::Hair).unwrap();
+        hair.dye2 = Some(Rgba8::rgb(1, 2, 3));
+        a.set(Slot::Hair, Some(hair));
+        let layers = render_layers(&a);
+        let h = layers.iter().find(|l| l.layer == RenderLayer::Hair).unwrap();
+        assert_eq!(h.dyes[1], Rgba8::rgb(1, 2, 3));
+        assert_eq!(h.dyes[2], Rgba8::rgb(1, 2, 3), "trim follows the secondary");
+        // facial hair follows the hair colour, eyes get a default iris
+        let m = layers.iter().find(|l| l.layer == RenderLayer::Mouth).unwrap();
+        assert_eq!(m.dyes[1], hair.tint);
+        let e = layers.iter().find(|l| l.layer == RenderLayer::Face).unwrap();
+        assert_eq!(e.dyes[1], DEFAULT_IRIS);
+        // a set piece brings its catalogue dyes
+        let it = crate::logic::cosmetic_catalog::catalog()
+            .items
+            .iter()
+            .find(|i| i.dyes.is_some() && i.slot == Some(Slot::Top))
+            .unwrap();
+        a.set(Slot::Top, Some(PartRef::new(it.variant, Rgba8::WHITE)));
+        let t = render_layers(&a)
+            .into_iter()
+            .find(|l| l.layer == RenderLayer::Top)
+            .unwrap();
+        let want = crate::logic::cosmetics::dye(&it.dyes.as_ref().unwrap()[1]).unwrap().rgb;
+        assert_eq!(t.dyes[1], want);
+    }
+
+    #[test]
+    fn stances_pick_rows() {
+        let s = AnimSheet::default();
+        assert_eq!(s.frame_index_named(stance_row(2), 0.0), 12 * COLUMNS);
+        assert_eq!(s.frame_index_named(stance_row(0), 0.0), 0);
+        assert_eq!(s.frame_index_named("nope", 0.0), 0);
     }
 
     #[test]

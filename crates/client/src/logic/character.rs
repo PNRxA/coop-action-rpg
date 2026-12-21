@@ -45,6 +45,15 @@ pub const GEAR_LOOK_SLOTS: [Slot; 5] = [
     Slot::Weapon,
 ];
 
+/// Secondary / trim dyes and pattern of a slot (see `PartRef`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DyeExt {
+    pub dye2: Option<Rgba8>,
+    pub dye3: Option<Rgba8>,
+    pub pattern: u8,
+}
+
 /// Wardrobe override for one gear appearance slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Look {
@@ -91,6 +100,9 @@ pub struct Character {
     pub owned_looks: BTreeSet<(Slot, u16)>,
     /// Per-slot dye that also applies to gear/wardrobe parts.
     pub dyes: BTreeMap<Slot, Rgba8>,
+    /// Per-slot secondary / trim dyes and pattern, applied like `dyes` (cosmetics update, a
+    /// defaulted field within save v5).
+    pub dye_ext: BTreeMap<Slot, DyeExt>,
     /// Economy state: title, bounties, buy-back list, today's shop purchases (save v3).
     pub econ: CharEcon,
     /// Bosses this character has defeated (`enemies.json` kind keys). Added within save v3:
@@ -136,6 +148,7 @@ impl Character {
             bag: Inventory::default(),
             equipment: BTreeMap::new(),
             wardrobe: BTreeMap::new(),
+            dye_ext: BTreeMap::new(),
             owned_looks: BTreeSet::new(),
             dyes: BTreeMap::new(),
             econ: CharEcon::default(),
@@ -424,14 +437,33 @@ impl Character {
 
     // -- appearance -----------------------------------------------------------------------------
 
+    /// Whether the character may show `variant` in `slot`: free catalogue parts always, gear
+    /// looks once owned, earned / bought cosmetics once unlocked (shared by the account through
+    /// `Account::sync_character`).
     pub fn owns_look(&self, slot: Slot, variant: u16) -> bool {
-        !GEAR_LOOK_SLOTS.contains(&slot) || self.owned_looks.contains(&(slot, variant))
+        if self.owned_looks.contains(&(slot, variant)) {
+            return true;
+        }
+        let cat = super::cosmetic_catalog::catalog();
+        match cat.item(slot, variant) {
+            Some(it) => it.source.kind == super::cosmetic_catalog::SourceKind::Free,
+            // Not in the catalogue (old data / placeholders): non-gear slots stay free.
+            None => !GEAR_LOOK_SLOTS.contains(&slot),
+        }
     }
 
-    /// Variants the wardrobe/creator may pick for `slot` (gear slots: owned only).
+    /// Variants the wardrobe/creator may pick for `slot` (owned only). Weapon looks are limited
+    /// to skins of the wielded weapon's class, so a look never lies about the reach.
     pub fn look_options(&self, slot: Slot, available: u16) -> Vec<u16> {
-        let n = available.max(part_variants(slot));
-        (1..=n).filter(|v| self.owns_look(slot, *v)).collect()
+        let cat_n = super::cosmetic_catalog::catalog().variants(slot);
+        let n = available.max(part_variants(slot)).max(cat_n);
+        let class = (slot == Slot::Weapon).then(|| self.wielded()).flatten();
+        (1..=n)
+            .filter(|v| self.owns_look(slot, *v))
+            .filter(|v| {
+                class.is_none_or(|c| super::cosmetic_catalog::weapon_variant_class(*v) == Some(c))
+            })
+            .collect()
     }
 
     pub fn set_look(&mut self, slot: Slot, look: Option<Look>) -> bool {
@@ -463,7 +495,28 @@ impl Character {
                 Look::Part(v) => a.set(slot, Some(PartRef::new(v, self.tint(slot)))),
             }
         }
+        for (&slot, ext) in &self.dye_ext {
+            if let Some(mut p) = a.get(slot) {
+                p.dye2 = ext.dye2;
+                p.dye3 = ext.dye3;
+                p.pattern = ext.pattern;
+                a.set(slot, Some(p));
+            }
+        }
         a
+    }
+
+    /// Sets the secondary / trim dyes and pattern of `slot` (whatever part is shown there).
+    pub fn set_dye_ext(&mut self, slot: Slot, ext: DyeExt) {
+        if ext == DyeExt::default() {
+            self.dye_ext.remove(&slot);
+        } else {
+            self.dye_ext.insert(slot, ext);
+        }
+    }
+
+    pub fn dye_ext(&self, slot: Slot) -> DyeExt {
+        self.dye_ext.get(&slot).copied().unwrap_or_default()
     }
 
     /// Dye of `slot` (explicit dye, else the base part's tint).
@@ -868,8 +921,23 @@ mod tests {
         c.add_item(Item::new(501, 1)).unwrap();
         c.set_look(Slot::Cape, Some(Look::Part(1)));
         assert_eq!(c.effective_appearance().get(Slot::Cape).unwrap().tint, tint);
-        assert_eq!(c.look_options(Slot::Headgear, 3), vec![3]);
-        assert_eq!(c.look_options(Slot::Hair, 4).len(), 10);
+        // Gear looks: owned ones plus the catalogue's free looks; no locked ones.
+        let opts = c.look_options(Slot::Headgear, 3);
+        assert!(opts.contains(&3) && !opts.contains(&2));
+        let free = crate::logic::cosmetic_catalog::catalog()
+            .slot_items(Slot::Headgear)
+            .filter(|i| i.source.kind == crate::logic::cosmetic_catalog::SourceKind::Free)
+            .count();
+        assert_eq!(opts.len(), 1 + free);
+        assert!(c.look_options(Slot::Hair, 4).len() >= 30);
+        // Weapon looks stay within the wielded class.
+        c.owned_looks.insert((Slot::Weapon, 9));
+        c.owned_looks.insert((Slot::Weapon, 10));
+        let w = c.look_options(Slot::Weapon, 8);
+        let class = c.wielded().unwrap();
+        assert!(w.iter().all(|v| {
+            crate::logic::cosmetic_catalog::weapon_variant_class(*v) == Some(class)
+        }));
     }
 
     #[test]

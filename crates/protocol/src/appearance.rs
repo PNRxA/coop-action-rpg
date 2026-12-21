@@ -2,7 +2,14 @@
 //!
 //! An [`Appearance`] is a skin tone plus one optional [`PartRef`] per [`Slot`]. Each part is a
 //! numeric id into that slot's catalogue (resolved client-side to a sprite layer, or to a
-//! placeholder shape when no art exists yet) and a colour tint applied as a modulate.
+//! placeholder shape when no art exists yet) and up to three dye colours (primary, secondary,
+//! trim) plus an optional pattern overlay. [`Style`] carries the rest of the look: idle stance,
+//! companion, nameplate badge and title style.
+//!
+//! Format history ([`Appearance::v`], also the save format): 0 = before the cosmetics update
+//! (faces were one layer: eyes + mouth); 1 = faces split into `Face` (eyes), `Mouth` and
+//! `Brows`, dye channels, patterns and [`Style`] (protocol v12). [`Appearance::sanitize`]
+//! upgrades old data.
 
 use serde::{Deserialize, Serialize};
 
@@ -43,16 +50,30 @@ pub enum Slot {
     Hair,
     Headgear,
     Weapon,
+    // ---- Protocol v12 (cosmetics). Append only. ----
+    /// Eyebrows (hair-tinted).
+    Brows,
+    /// Mouth and facial hair. Always present (like `Face`, which is now the eyes).
+    Mouth,
+    /// Face accessory: glasses, masks, scarves, face paint.
+    FaceAcc,
+    /// Hip / held accessory: pouches, a belt lantern, a tome.
+    Hip,
 }
 
 impl Slot {
-    /// Back-to-front order in which layers are drawn.
-    pub const DRAW_ORDER: [Slot; 8] = [
+    /// Back-to-front order in which layers are drawn (no longer the `Ord` order: slots added
+    /// later sit between the old ones).
+    pub const DRAW_ORDER: [Slot; 12] = [
         Slot::Cape,
         Slot::Body,
         Slot::Bottom,
         Slot::Top,
+        Slot::Hip,
         Slot::Face,
+        Slot::Mouth,
+        Slot::Brows,
+        Slot::FaceAcc,
         Slot::Hair,
         Slot::Headgear,
         Slot::Weapon,
@@ -69,12 +90,22 @@ impl Slot {
             Slot::Hair => "hair",
             Slot::Headgear => "headgear",
             Slot::Weapon => "weapon",
+            Slot::Brows => "brows",
+            Slot::Mouth => "mouth",
+            Slot::FaceAcc => "face_acc",
+            Slot::Hip => "hip",
         }
     }
 
-    /// Whether the slot may be left empty (e.g. no hat). Body and face are always present.
+    /// Slot from its [`Slot::as_str`] name.
+    pub fn from_name(s: &str) -> Option<Slot> {
+        Slot::DRAW_ORDER.into_iter().find(|x| x.as_str() == s)
+    }
+
+    /// Whether the slot may be left empty (e.g. no hat). Body, eyes and mouth are always
+    /// present.
     pub const fn optional(self) -> bool {
-        !matches!(self, Slot::Body | Slot::Face)
+        !matches!(self, Slot::Body | Slot::Face | Slot::Mouth)
     }
 
     /// Whether the slot's tint follows the skin tone instead of its own colour.
@@ -83,18 +114,57 @@ impl Slot {
     }
 }
 
-/// One equipped/cosmetic layer: a catalogue id plus a tint.
+/// One equipped/cosmetic layer: a catalogue id plus its dyes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PartRef {
     pub id: u16,
+    /// Primary dye.
     pub tint: Rgba8,
+    /// Secondary dye (second cloth, hair tips, eye colour, facial hair); `None` = the part's
+    /// default. Protocol v12 / appearance format 1.
+    #[serde(default)]
+    pub dye2: Option<Rgba8>,
+    /// Trim dye (belts, edges, gems, glow accents); `None` = the part's default.
+    #[serde(default)]
+    pub dye3: Option<Rgba8>,
+    /// Pattern overlay on the primary cloth (0 = none; client-side pattern number).
+    #[serde(default)]
+    pub pattern: u8,
 }
 
 impl PartRef {
     pub const fn new(id: u16, tint: Rgba8) -> Self {
-        Self { id, tint }
+        Self {
+            id,
+            tint,
+            dye2: None,
+            dye3: None,
+            pattern: 0,
+        }
     }
 }
+
+/// Maximum length of a companion's name, in characters.
+pub const MAX_COMPANION_NAME: usize = 14;
+
+/// The look beyond the paper-doll layers (appearance format 1). Numbers index client-side
+/// catalogues (`data/cosmetics.json`); unknown numbers are ignored by the receiver.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct Style {
+    /// Idle stance (0 = the default idle row).
+    pub stance: u8,
+    /// Cosmetic companion following the player (0 = none).
+    pub companion: u8,
+    /// The companion's name (empty = its species name).
+    pub companion_name: String,
+    /// Nameplate badge (0 = none).
+    pub badge: u8,
+    /// Title / nameplate style (0 = plain).
+    pub plate: u8,
+}
+
+/// Current appearance format (see the module docs).
+pub const APPEARANCE_FORMAT: u8 = 1;
 
 /// Full visual description of a character, as seen by every player.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -102,6 +172,11 @@ pub struct Appearance {
     pub skin: Rgba8,
     /// Sorted by slot, at most one entry per slot.
     parts: Vec<(Slot, PartRef)>,
+    /// Format version (0 when loaded from data that predates the field).
+    #[serde(default)]
+    pub v: u8,
+    #[serde(default)]
+    pub style: Style,
 }
 
 impl Default for Appearance {
@@ -109,9 +184,12 @@ impl Default for Appearance {
         let mut a = Self {
             skin: Rgba8::rgb(224, 172, 130),
             parts: Vec::new(),
+            v: APPEARANCE_FORMAT,
+            style: Style::default(),
         };
         a.set(Slot::Body, Some(PartRef::new(1, Rgba8::WHITE)));
         a.set(Slot::Face, Some(PartRef::new(1, Rgba8::WHITE)));
+        a.set(Slot::Mouth, Some(PartRef::new(1, Rgba8::WHITE)));
         a.set(Slot::Hair, Some(PartRef::new(1, Rgba8::rgb(70, 45, 30))));
         a.set(Slot::Top, Some(PartRef::new(1, Rgba8::rgb(60, 110, 170))));
         a.set(Slot::Bottom, Some(PartRef::new(1, Rgba8::rgb(60, 60, 70))));
@@ -147,8 +225,9 @@ impl Appearance {
 
     /// Layers in back-to-front draw order.
     pub fn layers(&self) -> impl Iterator<Item = (Slot, PartRef)> + '_ {
-        // `parts` is kept sorted by `Slot`, whose `Ord` follows draw order.
-        self.parts.iter().copied()
+        Slot::DRAW_ORDER
+            .into_iter()
+            .filter_map(|s| self.get(s).map(|p| (s, p)))
     }
 
     /// Effective tint of a layer (body follows skin tone).
@@ -162,13 +241,34 @@ impl Appearance {
 
     /// Restores invariants after deserialising untrusted data (sorted, unique slots,
     /// mandatory slots present). Cheap; call on anything received from the network.
+    ///
+    /// Also upgrades format-0 data: the old combined face N becomes eyes N + mouth N (+ the
+    /// stern brows that old face 2 had), so an old character looks the same.
     pub fn sanitize(&mut self) {
         self.parts.sort_by_key(|(s, _)| *s);
         self.parts.dedup_by_key(|(s, _)| *s);
-        for slot in [Slot::Body, Slot::Face] {
+        if self.v == 0 {
+            let face = self.get(Slot::Face).map_or(1, |p| p.id);
+            if self.get(Slot::Mouth).is_none() {
+                self.set(Slot::Mouth, Some(PartRef::new(face.clamp(1, 8), Rgba8::WHITE)));
+            }
+            if face == 2 && self.get(Slot::Brows).is_none() {
+                self.set(Slot::Brows, Some(PartRef::new(1, Rgba8::rgb(40, 40, 48))));
+            }
+            self.v = APPEARANCE_FORMAT;
+        }
+        for slot in [Slot::Body, Slot::Face, Slot::Mouth] {
             if self.get(slot).is_none() {
                 self.set(slot, Some(PartRef::new(1, Rgba8::WHITE)));
             }
+        }
+        if self.style.companion_name.chars().count() > MAX_COMPANION_NAME {
+            self.style.companion_name = self
+                .style
+                .companion_name
+                .chars()
+                .take(MAX_COMPANION_NAME)
+                .collect();
         }
     }
 }
@@ -178,10 +278,35 @@ mod tests {
     use super::*;
 
     #[test]
-    fn draw_order_matches_ord() {
-        let mut sorted = Slot::DRAW_ORDER;
+    fn draw_order_has_every_slot_once() {
+        let mut sorted = Slot::DRAW_ORDER.to_vec();
         sorted.sort();
-        assert_eq!(sorted, Slot::DRAW_ORDER);
+        sorted.dedup();
+        assert_eq!(sorted.len(), Slot::DRAW_ORDER.len());
+        for s in Slot::DRAW_ORDER {
+            assert_eq!(Slot::from_name(s.as_str()), Some(s));
+        }
+    }
+
+    #[test]
+    fn old_faces_are_split() {
+        // A format-0 appearance as an old save stores it (no mouth, no `v`).
+        let json = r#"{"skin":{"r":1,"g":2,"b":3,"a":255},"parts":[["Body",{"id":1,"tint":{"r":255,"g":255,"b":255,"a":255}}],["Face",{"id":2,"tint":{"r":255,"g":255,"b":255,"a":255}}]]}"#;
+        let mut a: Appearance = serde_json::from_str(json).unwrap();
+        assert_eq!(a.v, 0);
+        a.sanitize();
+        assert_eq!(a.v, APPEARANCE_FORMAT);
+        assert_eq!(a.get(Slot::Mouth).map(|p| p.id), Some(2));
+        assert_eq!(a.get(Slot::Brows).map(|p| p.id), Some(1));
+        assert_eq!(a.get(Slot::Face).unwrap().dye2, None);
+        // Upgrading twice changes nothing; a new appearance is not touched.
+        let b = a.clone();
+        a.sanitize();
+        assert_eq!(a, b);
+        let mut n = Appearance::default();
+        n.set(Slot::Brows, None);
+        n.sanitize();
+        assert!(n.get(Slot::Brows).is_none());
     }
 
     #[test]
@@ -203,16 +328,49 @@ mod tests {
         let mut a = Appearance::default();
         a.set(Slot::Cape, Some(PartRef::new(1, Rgba8::WHITE)));
         let order: Vec<Slot> = a.layers().map(|(s, _)| s).collect();
-        let mut sorted = order.clone();
-        sorted.sort();
-        assert_eq!(order, sorted);
+        let pos = |s: &Slot| Slot::DRAW_ORDER.iter().position(|x| x == s).unwrap();
+        assert!(order.windows(2).all(|w| pos(&w[0]) < pos(&w[1])));
         assert_eq!(order.first(), Some(&Slot::Cape));
+        let mut b = Appearance::default();
+        b.set(Slot::Hip, Some(PartRef::new(1, Rgba8::WHITE)));
+        let order: Vec<Slot> = b.layers().map(|(s, _)| s).collect();
+        let hip = order.iter().position(|s| *s == Slot::Hip).unwrap();
+        let face = order.iter().position(|s| *s == Slot::Face).unwrap();
+        assert!(hip < face, "hip accessories draw under the head");
+    }
+
+    #[test]
+    fn wire_size_stays_small() {
+        // A fully dressed look: every slot, every dye channel, a pattern, a named companion.
+        let mut a = Appearance::default();
+        for s in Slot::DRAW_ORDER {
+            let mut p = PartRef::new(30, Rgba8::rgb(10, 20, 30));
+            p.dye2 = Some(Rgba8::rgb(1, 2, 3));
+            p.dye3 = Some(Rgba8::rgb(4, 5, 6));
+            p.pattern = 2;
+            a.set(s, Some(p));
+        }
+        a.style = Style {
+            stance: 2,
+            companion: 3,
+            companion_name: "Sir Glimmer".into(),
+            badge: 4,
+            plate: 1,
+        };
+        let full = crate::encode(&a).unwrap().len();
+        let plain = crate::encode(&Appearance::default()).unwrap().len();
+        assert!(full <= 240, "{full} bytes");
+        assert!(plain <= 40, "{plain} bytes");
+        let back: Appearance = crate::decode(&crate::encode(&a).unwrap()).unwrap();
+        assert_eq!(back, a);
     }
 
     #[test]
     fn sanitize_fixes_bad_input() {
         let mut a = Appearance {
             skin: Rgba8::WHITE,
+            v: APPEARANCE_FORMAT,
+            style: Style::default(),
             parts: vec![
                 (Slot::Top, PartRef::new(1, Rgba8::WHITE)),
                 (Slot::Cape, PartRef::new(2, Rgba8::WHITE)),
@@ -222,5 +380,6 @@ mod tests {
         a.sanitize();
         assert_eq!(a.layers().filter(|(s, _)| *s == Slot::Top).count(), 1);
         assert!(a.get(Slot::Body).is_some() && a.get(Slot::Face).is_some());
+        assert!(a.get(Slot::Mouth).is_some());
     }
 }

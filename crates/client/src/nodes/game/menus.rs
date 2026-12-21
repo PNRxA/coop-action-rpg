@@ -181,6 +181,10 @@ fn slot_title(slot: Slot) -> &'static str {
         Slot::Hair => "Hair",
         Slot::Headgear => "Headgear",
         Slot::Weapon => "Weapon",
+        Slot::Brows => "Brows",
+        Slot::Mouth => "Mouth",
+        Slot::FaceAcc => "Face",
+        Slot::Hip => "Hip",
     }
 }
 

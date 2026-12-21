@@ -538,6 +538,8 @@ pub const fn part_variants(slot: Slot) -> u16 {
         Slot::Face | Slot::Bottom | Slot::Weapon => 8,
         Slot::Cape => 5,
         Slot::Body => 2,
+        // Cosmetic-only slots have no gear (see `cosmetic_catalog`).
+        Slot::Brows | Slot::Mouth | Slot::FaceAcc | Slot::Hip => 0,
     }
 }
 

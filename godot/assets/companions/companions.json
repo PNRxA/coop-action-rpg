@@ -1,0 +1,24 @@
+{
+  "cell": [
+    16,
+    16
+  ],
+  "anchor": [
+    8,
+    15
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "move": {
+      "row": 1,
+      "frames": 4,
+      "fps": 10,
+      "loop": true
+    }
+  }
+}
