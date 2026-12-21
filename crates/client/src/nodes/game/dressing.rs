@@ -483,6 +483,10 @@ impl Game {
         // Header: title, tabs, done / cancel.
         let mut header = hbox(2);
         header.add_child(&label("Dressing Room", "HeaderLabel"));
+        // A gap between the title and the first tab (they touched).
+        let mut gap = Control::new_alloc();
+        gap.set_custom_minimum_size(Vector2::new(theme::SP_L as f32, 0.0));
+        header.add_child(&gap);
         for tab in DTab::ALL {
             let mut b = button(tab.title());
             theme::set_tab(&mut b, tab == d.tab);
@@ -625,6 +629,7 @@ impl Game {
         });
         msg.set_h_size_flags(SizeFlags::EXPAND_FILL);
         msg.set_clip_text(true);
+        msg.set_custom_minimum_size(Vector2::new(0.0, 10.0));
         if !d.message.is_empty() {
             msg.add_theme_color_override("font_color", theme::COL_ACCENT);
         }
@@ -810,13 +815,29 @@ impl Game {
                 b.set_text(&it.variant.to_string());
             }
             if !owned {
-                b.set_self_modulate(Color::from_rgba(0.45, 0.45, 0.5, 1.0));
-                let mut lock = ColorRect::new_alloc();
-                lock.set_color(theme::COL_BAD);
-                lock.set_position(Vector2::new(27.0, 27.0));
-                lock.set_size(Vector2::new(5.0, 5.0));
-                lock.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
-                b.add_child(&lock);
+                // Locked: a little dimmer (at 0.45 the pieces read as dark thumbnails) and a
+                // padlock badge (a shape, not a red dot alone).
+                b.set_self_modulate(Color::from_rgba(0.72, 0.72, 0.76, 1.0));
+                for (x, y, w, h, c) in [
+                    (
+                        24.0,
+                        23.0,
+                        9.0,
+                        10.0,
+                        Color::from_rgba(0.06, 0.04, 0.1, 0.9),
+                    ),
+                    (26.0, 24.0, 1.0, 3.0, theme::COL_DIM),
+                    (30.0, 24.0, 1.0, 3.0, theme::COL_DIM),
+                    (26.0, 24.0, 5.0, 1.0, theme::COL_DIM),
+                    (25.0, 27.0, 7.0, 5.0, theme::bad()),
+                ] {
+                    let mut r = ColorRect::new_alloc();
+                    r.set_color(c);
+                    r.set_position(Vector2::new(x, y));
+                    r.set_size(Vector2::new(w, h));
+                    r.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+                    b.add_child(&r);
+                }
             }
             if acct.favourites.contains(&it.id) {
                 let mut star = ColorRect::new_alloc();
@@ -931,6 +952,7 @@ impl Game {
                         n.set_text_overrun_behavior(
                             godot::classes::text_server::OverrunBehavior::TRIM_ELLIPSIS,
                         );
+                        n.set_custom_minimum_size(Vector2::new(0.0, 10.0));
                         r.add_child(&n);
                     }
                     None => r.add_child(&small("default")),
@@ -1106,7 +1128,8 @@ impl Game {
                 || format!("{}: empty", i + 1),
                 |o| format!("{}: {}", i + 1, o.name),
             ));
-            n.set_custom_minimum_size(Vector2::new(76.0, 0.0));
+            // (Clipping labels need two pixels over the font size or the glyph tops are cut.)
+            n.set_custom_minimum_size(Vector2::new(76.0, 10.0));
             n.set_clip_text(true);
             r.add_child(&n);
             for (f, text) in [
@@ -1147,7 +1170,7 @@ impl Game {
             outfit::encode(&d.draft.effective_appearance())
         ));
         code.set_clip_text(true);
-        code.set_custom_minimum_size(Vector2::new(420.0, 0.0));
+        code.set_custom_minimum_size(Vector2::new(420.0, 10.0));
         mid.add_child(&code);
         mid.add_child(&label("Wishlist", "HeaderLabel"));
         if acct.wishlist.is_empty() {

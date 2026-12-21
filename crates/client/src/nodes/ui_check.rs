@@ -318,6 +318,26 @@ impl Walker {
             let cuts = l.is_clipping_text()
                 || l.get_text_overrun_behavior() != OverrunBehavior::NO_TRIMMING;
             if cuts && !wraps {
+                // A clipping label does not grow to its text: too short cuts the glyphs'
+                // bottoms (seen on the wardrobe rows).
+                let tt = l.get_theme_type_variation().to_string();
+                let font = c.get_theme_font_ex("font").theme_type(tt.as_str()).done();
+                let size = c
+                    .get_theme_font_size_ex("font_size")
+                    .theme_type(tt.as_str())
+                    .done();
+                // Measured on captures: a clipping label exactly as tall as the bitmap
+                // font's line cuts the tops of its glyphs; it needs the font size plus two
+                // pixels (the dressing room footer, the wardrobe rows).
+                let need = size.max(l.get_line_height()) as f32 + 2.0;
+                if font.is_some() && need > rect.size.y + EPS {
+                    self.issue(
+                        "clipped",
+                        c,
+                        &text,
+                        format!("needs {need:.0}px, has {:.0}px", rect.size.y),
+                    );
+                }
                 let w = text_width(c, &text, &l.get_theme_type_variation().to_string());
                 if w > rect.size.x + EPS {
                     self.issue(

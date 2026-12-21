@@ -1191,8 +1191,13 @@ impl Game {
                 },
             };
             let mut v = label(&value, "");
-            v.set_custom_minimum_size(Vector2::new(150.0, 0.0));
+            // (A clipped label measures one pixel row short: the glyph bottoms were cut.)
+            v.set_custom_minimum_size(Vector2::new(150.0, 12.0));
             v.set_clip_text(true);
+            v.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+            v.set_text_overrun_behavior(
+                godot::classes::text_server::OverrunBehavior::TRIM_ELLIPSIS,
+            );
             row.add_child(&v);
             let next = button(">");
             next.signals()

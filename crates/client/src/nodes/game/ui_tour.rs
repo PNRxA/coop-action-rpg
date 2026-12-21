@@ -154,6 +154,12 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_dressing(false);
         }),
+        ("dressing_top", 30, |g| {
+            g.dressing_set_tab(super::dressing::DTab::Top, 0)
+        }),
+        ("dressing_outfits", 30, |g| {
+            g.dressing_set_tab(super::dressing::DTab::Outfits, 0)
+        }),
         ("station_shop", 30, |g| {
             close_all(g);
             g.open_station_here(Screen::Shop);
