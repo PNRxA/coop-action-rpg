@@ -47,14 +47,15 @@ SEAM_JUMP_MAX = 0.25
 SEAM_DB_MAX = 6.0
 # Music crossfades at its loop point; a level jump bigger than this still reads as a cut.
 MUSIC_SEAM_DB_MAX = 9.0
+# The game's music loop crossfade (`godot/data/tuning.json` music.loop_crossfade, equal power)
+# and the deepest dip (dB, short-term loudness through the simulated seam, against the level
+# just before it) that may not be heard as the music dropping out.
+LOOP_XFADE = 0.6
+SEAM_DIP_DB_MAX = 4.0
 
 
 # Reported but accepted (with the reason); the test fails on any other outlier.
-ACCEPTED = {
-    "music/combat_boss.ogg": "quiet intro after a loud loop end: a musical dip under the 1 s "
-                             "crossfade, not a click (no loop-start support to skip the intro)",
-    "music/exploration_foundry.ogg": "same: quiet intro bars",
-}
+ACCEPTED = {}
 
 
 def decode(path, channels=1):
@@ -107,6 +108,48 @@ def music_loop_ends():
     return {t["name"]: t.get("suggested_loop_end_s") for t in m.get("tracks", [])}
 
 
+def music_loop_starts():
+    """Where each track comes back in after its loop point (`loop_start_s`, default the top)."""
+    m = json.load(open(os.path.join(AUDIO, "music", "manifest.json")))
+    return {t["name"]: t.get("loop_start_s", 0.0) for t in m.get("tracks", [])}
+
+
+def _dip(seq, ref):
+    """How far (dB) the quietest 100 ms of `seq` falls below `ref`."""
+    w = int(0.1 * SR)
+    rms = lambda v: np.sqrt((v ** 2).mean()) + 1e-9  # noqa: E731
+    return ref - min(db(rms(seq[i:i + w])) for i in range(0, len(seq) - w, w))
+
+
+def seam_dip(x, end, start=0.0, xfade=LOOP_XFADE):
+    """Simulates the game's loop: an equal-power crossfade of `xfade` s from `end` into
+    `start`. Returns how far (dB) the short-term loudness (100 ms windows) through the seam
+    and the following second falls below the level of the 3 s before the loop point."""
+    sr = SR
+    e, s0, n = int(end * sr), int(start * sr), int(xfade * sr)
+    if e - n - sr < 0 or s0 + n + sr > len(x):
+        return 0.0
+    if n:
+        t = np.linspace(0, np.pi / 2, n, dtype=np.float32)
+        mixed = x[e - n:e] * np.cos(t) + x[s0:s0 + n] * np.sin(t)
+    else:
+        mixed = x[e:e]
+    seq = np.concatenate([mixed, x[s0 + n:s0 + n + sr]])
+    rms = lambda v: np.sqrt((v ** 2).mean()) + 1e-9  # noqa: E731
+    ref = db(rms(x[max(0, e - n - 3 * sr):e - n]))
+    return max(0.0, _dip(seq, ref))
+
+
+def dip_baseline(x, end, xfade=LOOP_XFADE):
+    """The same measure taken every 2 s inside the track (no seam): how deep the music dips
+    on its own. A seam is judged by how much deeper than this it goes."""
+    n = int(xfade * SR)
+    rms = lambda v: np.sqrt((v ** 2).mean()) + 1e-9  # noqa: E731
+    out = [_dip(x[int(p * SR):int(p * SR) + n + SR], db(rms(x[int(p * SR) - 3 * SR:int(p * SR)])))
+           for p in np.arange(5.0, end - 3.0, 2.0)]
+    return float(np.median(out)) if out else 0.0
+
+
 def seam(x, end=None):
     """(jump as a share of the peak, loudness change in dB) across the loop point: the end of
     the file, or `end` seconds for music with a manifest loop point."""
@@ -121,14 +164,14 @@ def seam(x, end=None):
     return jump, abs(db(rms(tail)) - db(rms(head)))
 
 
-def music_seam(x, end):
+def music_seam(x, end, start=0.0):
     """Music: the loudness change (dB) between the 0.5 s before the loop point and the first
-    0.5 s (the crossfade hides clicks, not a big level jump)."""
+    0.5 s after the loop start (the crossfade hides clicks, not a big level jump)."""
     if end is None:
         end = len(x) / SR
     n = int(0.5 * SR)
     a = x[max(0, int(end * SR) - n): int(end * SR)]
-    b = x[:n]
+    b = x[int(start * SR):int(start * SR) + n]
     rms = lambda v: np.sqrt((v ** 2).mean()) + 1e-9
     return 0.0, abs(db(rms(a)) - db(rms(b)))
 
@@ -157,9 +200,21 @@ def measure(path):
             end = music_loop_ends().get(os.path.basename(rel).rsplit(".", 1)[0])
             r["loop_end"] = end
             # The game crossfades ~1 s at the loop point: compare 0.5 s windows there.
-        j, d = seam(x, end) if cat != "music" else music_seam(x, end)
+        start = 0.0
+        if cat == "music":
+            start = music_loop_starts().get(os.path.basename(rel).rsplit(".", 1)[0], 0.0)
+            r["loop_start"] = start
+        j, d = seam(x, end) if cat != "music" else music_seam(x, end, start)
         r["seam_jump"] = round(float(j), 3)
         r["seam_db"] = round(float(d), 1)
+        # Music as the game loops it (its crossfade from the loop end into the loop start):
+        # how much deeper than the music's own dips the level falls through the seam (a drum
+        # gap is not a seam). Short sfx loops and sparse ambience are judged by the seam
+        # jump / level change above instead (too short for a baseline).
+        r["seam_dip"] = 0.0
+        if cat == "music":
+            e_ = end if end is not None else len(x) / SR
+            r["seam_dip"] = round(max(0.0, seam_dip(x, e_, start) - dip_baseline(x, e_)), 1)
     t = TARGETS.get(cat, TARGETS["world"])
     out = []
     if not t[0][0] <= dur <= t[0][1]:
@@ -175,6 +230,8 @@ def measure(path):
         out.append("no loop point in the music manifest")
     if looping and (r["seam_jump"] > SEAM_JUMP_MAX or r["seam_db"] > lim):
         out.append(f"loop seam: jump {r['seam_jump']:.2f} of peak, {r['seam_db']:.1f} dB")
+    if looping and r["seam_dip"] > SEAM_DIP_DB_MAX:
+        out.append(f"loop seam dips {r['seam_dip']:.1f} dB below the track's own dips")
     r["outliers"] = out
     return r
 

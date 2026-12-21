@@ -311,8 +311,9 @@ paving in the hub, planks/grating on one-way platforms, else the biome's ground)
 groups files by their `event` name, so variants (`_01/_02/_03`) are picked at random (never the
 same twice in a row). Per-event volume, jitter, polyphony, cooldown and audible distance live in
 `event_mix` (`crates/client/src/logic/audio.rs`); new events get category defaults. Music loop
-ends come from the manifest's `suggested_loop_end_s` (the director crossfades back to the start
-before the fade-out). Import settings that matter, committed in the `.import` files: music and
+ends come from the manifest's `suggested_loop_end_s` (the director crossfades back to the start,
+or to `loop_start_s` past a quiet intro, before the fade-out; `measure.py` simulates that seam
+and fails on a dip). Import settings that matter, committed in the `.import` files: music and
 `cave_ambience_loop.ogg` have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
 (forward). Buses: `godot/default_bus_layout.tres` (Master, Music, SFX, UI, Ambience).
 

@@ -486,6 +486,8 @@ struct ManifestTrack {
     path: String,
     #[serde(default)]
     suggested_loop_end_s: Option<f64>,
+    #[serde(default)]
+    loop_start_s: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -498,6 +500,8 @@ struct MusicManifest {
 pub struct TrackInfo {
     pub path: String,
     pub loop_end: Option<f64>,
+    /// Where the loop comes back in (seconds; past a quiet intro). 0 = the top.
+    pub loop_start: f64,
 }
 
 pub fn parse_music_manifest(json: &str) -> Result<HashMap<String, TrackInfo>, serde_json::Error> {
@@ -510,6 +514,7 @@ pub fn parse_music_manifest(json: &str) -> Result<HashMap<String, TrackInfo>, se
                 TrackInfo {
                     path: t.path,
                     loop_end: t.suggested_loop_end_s,
+                    loop_start: t.loop_start_s.unwrap_or(0.0).max(0.0),
                 },
             )
         })
@@ -871,6 +876,14 @@ mod tests {
         }
         assert_eq!(tracks["exploration_ruins"].loop_end, Some(72.0));
         assert_eq!(tracks["title_menu"].loop_end, Some(58.5));
+        // Tracks with a quiet intro come back in past it (no dip at the loop point).
+        for (name, t) in &tracks {
+            if let Some(end) = t.loop_end {
+                assert!(t.loop_start < end - 10.0, "{name}: loop start {}", t.loop_start);
+            }
+        }
+        assert!(tracks["combat_boss"].loop_start > 0.0);
+        assert!(tracks["exploration_foundry"].loop_start > 0.0);
     }
 
     #[test]

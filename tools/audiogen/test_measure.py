@@ -26,6 +26,26 @@ class Detectors(unittest.TestCase):
         j, d = M.seam(broken)
         self.assertTrue(j > M.SEAM_JUMP_MAX or d > M.SEAM_DB_MAX)
 
+    def test_seam_dip_of_a_quiet_intro_and_a_loop_start_past_it(self):
+        # 20 s of steady "music" with a 1.5 s fade-in: looping back to the top dips the
+        # level under the game's crossfade; looping back to 2 s does not.
+        n = 20 * M.SR
+        t = np.arange(n) / M.SR
+        x = (0.4 * np.sin(2 * np.pi * 220 * t) * (1 + 0.1 * np.sin(2 * np.pi * 2 * t))).astype(np.float32)
+        x[:int(1.5 * M.SR)] *= np.linspace(0.0, 1.0, int(1.5 * M.SR))
+        end = 18.0
+        base = M.dip_baseline(x, end)
+        self.assertGreater(M.seam_dip(x, end, 0.0) - base, M.SEAM_DIP_DB_MAX)
+        self.assertLess(M.seam_dip(x, end, 2.0) - base, 1.0)
+
+    def test_every_looping_track_is_checked_for_dips(self):
+        # Every music track is measured at its manifest loop points (start and end).
+        ends, starts = M.music_loop_ends(), M.music_loop_starts()
+        self.assertTrue(ends)
+        for name, end in ends.items():
+            self.assertIsNotNone(end, name)
+            self.assertLess(starts.get(name, 0.0), end - 10.0, name)
+
     def test_fix_trims_silence_and_crossfades(self):
         d = tempfile.mkdtemp()
         try:

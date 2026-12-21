@@ -24,7 +24,9 @@
    "model": "music_v1",
    "force_instrumental": true,
    "suggested_loop_end_s": 70.0,
-   "loop_note": "Track ends with a ~4 s fade-out; set loop_offset 0 and loop end before the fade (not beat-checked)."
+   "loop_note": "Track ends with a ~4 s fade-out; set loop_offset 0 and loop end before the fade (not beat-checked).",
+   "loop_start_s": 3.0,
+   "loop_start_note": "Loops back to here, past the quiet intro (the fade-in dipped the level at the loop point); chosen by tools/audiogen/measure.py seam_dip, not listened to."
   },
   {
    "name": "title_menu",
@@ -36,7 +38,9 @@
    "model": "music_v1",
    "force_instrumental": true,
    "suggested_loop_end_s": 58.5,
-   "loop_note": "The last second dips ~10 dB below the opening; tools/audiogen/measure.py: crossfading at 58.5 s matches the opening level (0.1 dB)."
+   "loop_note": "The last second dips ~10 dB below the opening; tools/audiogen/measure.py: crossfading at 58.5 s matches the opening level (0.1 dB).",
+   "loop_start_s": 2.0,
+   "loop_start_note": "Loops back to here, past the quiet intro (the fade-in dipped the level at the loop point); chosen by tools/audiogen/measure.py seam_dip, not listened to."
   },
   {
    "name": "exploration_caverns",
@@ -60,7 +64,9 @@
    "model": "music_v1",
    "force_instrumental": true,
    "suggested_loop_end_s": 74.5,
-   "loop_note": "Track ends with a short fade-out; loop end set before the fade from per-second RMS (not beat-checked, not listened to)."
+   "loop_note": "Track ends with a short fade-out; loop end set before the fade from per-second RMS (not beat-checked, not listened to).",
+   "loop_start_s": 1.5,
+   "loop_start_note": "Loops back to here, past the quiet intro (the fade-in dipped the level at the loop point); chosen by tools/audiogen/measure.py seam_dip, not listened to."
   },
   {
    "name": "boss_kilnwraith",
@@ -95,8 +101,10 @@
    "prompt": "Original instrumental video game exploration theme for a vast wind-scoured chasm far underground, pale stone spires, rope bridges and prayer flags. Airy, lonely and wondrous; breathy wooden flute melody, soft plucked strings, shimmering wind chimes, slow swelling pads that rise and fall like breathing, sparse soft frame drum, light retro synth undertone. Slow tempo around 76 BPM, steady mood throughout with no big ending so it can loop. No vocals.",
    "model": "music_v1",
    "force_instrumental": true,
-   "suggested_loop_end_s": 70.7,
-   "loop_note": "Loop end chosen where the level matches the opening (tools/audiogen/measure.py music seam 0.2 dB)."
+   "suggested_loop_end_s": 65.0,
+   "loop_note": "Loop end chosen where the level matches the opening (tools/audiogen/measure.py music seam 0.2 dB).",
+   "loop_start_s": 3.0,
+   "loop_start_note": "Loop end moved before the fade-out (it sat inside it) and back in at 3 s, past the quiet intro; chosen by tools/audiogen/measure.py seam_dip, not listened to."
   },
   {
    "name": "boss_soughmother",
@@ -107,8 +115,10 @@
    "prompt": "Original instrumental video game boss battle theme against a colossal wind-ray soaring in a deep chasm. Epic, sweeping and tense but melodic; driving toms and low taiko, soaring string ostinatos, breathy flute and whistle lead, huge airy choir-like pads without words, gusting synth swells, light chiptune flavour. Fast tempo around 150 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals.",
    "model": "music_v1",
    "force_instrumental": true,
-   "suggested_loop_end_s": 72.0,
-   "loop_note": "Loop end chosen where the level matches the opening (tools/audiogen/measure.py music seam 1.7 dB)."
+   "suggested_loop_end_s": 69.5,
+   "loop_note": "Loop end chosen where the level matches the opening (tools/audiogen/measure.py music seam 1.7 dB).",
+   "loop_start_s": 5.5,
+   "loop_start_note": "Loops back to here, past the quiet intro (the fade-in dipped the level at the loop point); chosen by tools/audiogen/measure.py seam_dip, not listened to."
   }
  ],
  "generated_round2": "2026-12-21"
