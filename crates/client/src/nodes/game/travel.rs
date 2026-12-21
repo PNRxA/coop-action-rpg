@@ -1695,6 +1695,18 @@ impl Game {
             let r = r.bind();
             l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
         }
+        // NPCs carry a small warm lamp, so the people you talk to read in the dark.
+        for p in s.quests.light_spots() {
+            l.push(
+                lighting::Source::new(
+                    gv(p + V2::new(0.0, -16.0)),
+                    Color::from_rgba(1.0, 0.85, 0.6, 1.0),
+                    0.45,
+                    lighting::LightSize::Small,
+                )
+                .halo(0.1),
+            );
+        }
         // Light pops from combat effects (hits, kills, heals).
         for f in s.combat.fx.bind().light_pops() {
             l.push(

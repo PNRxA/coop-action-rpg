@@ -7,7 +7,8 @@
 //! - `--quest-ff`: fast-forwards the whole main chain: every objective is done through the
 //!   game's own hooks or a stand-in (kill / craft events, boss flags, items), zones are walked
 //!   into by real travel, and every talk is a real dialogue with the NPC where they stand.
-//! - `--quest-start=a,b`, `--quest-give=item:n,...`, `--quest-flags=a,b`, `--quest-talk=npc@secs`,
+//! - `--quest-start=a,b`, `--quest-done=a,b`, `--quest-give=item:n,...`, `--quest-flags=a,b`,
+//!   `--quest-talk=npc@secs`,
 //!   `--quest-choice=N` (the choice scripted dialogues pick): set-up for the co-op stage and
 //!   screenshots.
 //! - `--quest-shots=DIR` (windowed): PNGs of the dialogue box with choices, the quest log, the
@@ -42,6 +43,8 @@ pub(super) struct QuestTest {
     start: Vec<String>,
     give: Vec<(u16, u16)>,
     flags: Vec<String>,
+    done: Vec<String>,
+    at: Option<(f32, f32)>,
     talk: Option<(String, f32)>,
     shots: Option<PathBuf>,
     shot_step: u32,
@@ -69,6 +72,11 @@ fn args() -> Vec<String> {
 }
 
 impl QuestTest {
+    /// Scripted dialogues advance by themselves.
+    pub fn autopilot(&self) -> bool {
+        self.mode != Mode::None
+    }
+
     pub fn from_opts(opts: &LaunchOptions) -> Option<Self> {
         let mut t = QuestTest {
             mode: Mode::None,
@@ -76,6 +84,8 @@ impl QuestTest {
             start: Vec::new(),
             give: Vec::new(),
             flags: Vec::new(),
+            done: Vec::new(),
+            at: None,
             talk: None,
             shots: None,
             shot_step: 0,
@@ -103,6 +113,11 @@ impl QuestTest {
                 t.mode = Mode::FastForward;
             } else if let Some(v) = a.strip_prefix("--quest-start=") {
                 t.start = list(v);
+            } else if let Some(v) = a.strip_prefix("--quest-at=") {
+                let (x, y) = v.split_once(',').unwrap_or((v, "0"));
+                t.at = Some((x.parse().unwrap_or(0.0), y.parse().unwrap_or(0.0)));
+            } else if let Some(v) = a.strip_prefix("--quest-done=") {
+                t.done = list(v);
             } else if let Some(v) = a.strip_prefix("--quest-flags=") {
                 t.flags = list(v);
             } else if let Some(v) = a.strip_prefix("--quest-give=") {
@@ -155,6 +170,14 @@ impl Game {
             t.setup_done = true;
             for f in &t.flags {
                 self.character.quests.flags.insert(f.clone());
+            }
+            if let Some((x, y)) = t.at {
+                s.player
+                    .bind_mut()
+                    .teleport(V2::new((x + 0.5) * TILE, (y + 1.0) * TILE));
+            }
+            for q in &t.done {
+                self.character.quests.mark_done(quests(), q);
             }
             for (i, n) in &t.give {
                 let it = crate::logic::items::Item::new(*i, *n);

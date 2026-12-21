@@ -1,4 +1,4 @@
-//! The dialogue box: a pixel panel along the bottom of the screen with the speaker's portrait,
+//! The dialogue box: a pixel panel across the upper middle of the screen with the speaker's portrait,
 //! name and role, typewriter text, the choices (keyboard / gamepad), and an input-glyph prompt.
 //! Pure presentation: `game/quests.rs` owns the dialogue state and feeds this.
 
@@ -73,7 +73,8 @@ impl DialogueBox {
         theme::apply(&mut root);
 
         let mut panel = PanelContainer::new_alloc();
-        panel.set_position(Vector2::new((640.0 - BOX_W) / 2.0, 360.0 - BOX_H - 8.0));
+        // Upper middle: the camera keeps characters in the lower half, and the speakers stay in view.
+        panel.set_position(Vector2::new((640.0 - BOX_W) / 2.0, 62.0));
         panel.set_size(Vector2::new(BOX_W, BOX_H));
         panel.set_custom_minimum_size(Vector2::new(BOX_W, BOX_H));
         panel.set_mouse_filter(MouseFilter::IGNORE);

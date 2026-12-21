@@ -137,6 +137,11 @@ impl QuestSession {
         self.hud.set_visible(v);
     }
 
+    /// Where NPCs stand (each carries a small warm light, see `travel.rs` `tick_lighting`).
+    pub fn light_spots(&self) -> impl Iterator<Item = V2> + '_ {
+        self.npcs.iter().filter(|n| n.visible).map(|n| n.pos)
+    }
+
     pub fn dialogue_typing(&self) -> bool {
         self.talk.as_ref().is_some_and(|t| !t.ui.typing_done())
     }
@@ -394,8 +399,10 @@ impl Game {
             node.set_z_index(z::PROPS);
             let pos = o.feet();
             node.set_position(gv(pos));
-            let sprite = SheetSprite::new(NPCS_MANIFEST, &def.sprite, "idle");
-            if let Some(sp) = &sprite {
+            let mut sprite = SheetSprite::new(NPCS_MANIFEST, &def.sprite, "idle");
+            if let Some(sp) = &mut sprite {
+                // Like players: the hit-flash shader lifts them out of the biome's darkness.
+                sp.sprite.set_material(&crate::nodes::fx::flash_material());
                 node.add_child(&sp.sprite);
             } else {
                 godot_warn!("[quest] npc sheet `{}` missing", def.sprite);
@@ -405,6 +412,8 @@ impl Game {
                 let h = sprite.as_ref().map_or(48.0, |s| s.def.cell[1] as f32);
                 m.sprite.set_position(Vector2::new(0.0, -h + 8.0));
                 m.sprite.set_visible(false);
+                m.sprite
+                    .set_material(&crate::nodes::lighting::unshaded_material());
                 node.add_child(&m.sprite);
             }
             let stall = def
@@ -694,6 +703,7 @@ impl Game {
                     );
                     l.add_theme_constant_override("outline_size", 3);
                     theme::apply(&mut l);
+                    l.set_material(&crate::nodes::lighting::unshaded_material());
                     l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
                     l.set_size(Vector2::new(160.0, 10.0));
                     let h = n.sprite.as_ref().map_or(48.0, |s| s.def.cell[1] as f32);
@@ -712,7 +722,7 @@ impl Game {
         s.quests.near = best.map(|(i, _)| i);
         s.quests.prompt = s.quests.near.and_then(|i| {
             cat.npc(&s.quests.npcs[i].id)
-                .map(|d| format!("Up: talk to {}", d.name.split(' ').next().unwrap_or("")))
+                .map(|d| format!("Up: talk to {}", d.name))
         });
         if s.quests.talk.is_some() {
             s.quests.prompt = None;
@@ -821,7 +831,7 @@ impl Game {
     }
 
     fn quests_dialogue_tick(&mut self, s: &mut Session, dt: f32) {
-        let bot = self.opts.bot;
+        let bot = self.opts.bot || s.quests.test.as_ref().is_some_and(|t| t.autopilot());
         let Some(t) = &mut s.quests.talk else { return };
         t.age += dt;
         let typed = t.ui.type_on(dt);
@@ -1171,6 +1181,9 @@ impl Game {
         let Some(sp) = SheetSprite::new(NPCS_MANIFEST, "marks", "talking") else {
             return;
         };
+        let mut sp = sp;
+        sp.sprite
+            .set_material(&crate::nodes::lighting::unshaded_material());
         let mut n = Node2D::new_alloc();
         n.set_position(Vector2::new(10.0, -40.0));
         n.set_z_index(6);

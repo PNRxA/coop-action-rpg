@@ -273,7 +273,8 @@ impl INode for Game {
                 s.zone.overlay_open() || self.pause.as_ref().is_some_and(|p| p.in_settings);
             s.rpg.hud.set_visible(!covered);
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
-            s.quests.set_hud_visible(!covered && !menu);
+            s.quests
+                .set_hud_visible(!covered && !menu && !s.quests.dialogue_open());
         }
     }
 

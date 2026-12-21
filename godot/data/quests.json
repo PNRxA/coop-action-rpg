@@ -346,7 +346,8 @@
       {
        "type": "enter",
        "text": "Drop through the Hollow (below Lanternrest)",
-       "zone": "hollow_drop"
+       "zone": "hollow_drop",
+       "optional": true
       },
       {
        "type": "enter",

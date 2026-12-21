@@ -37,6 +37,9 @@
 #  17. skills: a version-4 save (one level + attributes) loads converted into skills
 #  18. skills (co-op): shared kill XP lands in each player's own weapon skill, each sees the
 #      other's combat / total level
+#  19. quests: a bot plays the opening quests through dialogue; the main chain is fast-forwarded
+#      to its end (real travel and dialogue); two clients: a shared kill objective advances for
+#      both, a hand-in only for the one who hands in
 #
 # Since the skills rebalance enemies have 3x the HP and the bosses ~13x: the --hit-mul values of
 # the fight stages were scaled by the same factors to keep their fight lengths.
@@ -460,5 +463,43 @@ for l in boss2a boss2b boss2c; do
   kills_consistent "$LOGS/$l.log" || fail "kill numbering in $l"
   no_errors "$LOGS/$l.log" || fail "errors in $l"
 done
+
+echo "== quests: opening (tutorial through dialogue)"
+# A new character: Wick's dialogue, the tutorial's jumps / dashes / slashes (the fight bot's),
+# breaking a pot, the Mossgate shellgrubs, the Skills tab, meeting the station keepers through
+# their stations, resting, until the main story starts.
+"$GODOT" --headless --path godot --quit-after 40000 -- --solo --bot --fight --quest-bot --zone=hub --enemies=shellgrub --hit-mul=3 --respawn=8 --profile=smoke-qbot >"$LOGS/quest-open.log" 2>&1
+for want in "\[quest\] bootstrap: new character -> active=\[first_light\]" "\[dialogue\] end wick_intro (finished)" \
+    "\[quest\] complete first_light" "\[quest\] complete moss_and_teeth" "\[quest\] complete kindred_flames" \
+    "\[ui\] station opened: Pell's Wares" "\[quest\] started the_dimming" "\[quest-test\] opening done"; do
+  grep -q -- "$want" "$LOGS/quest-open.log" || { grep -E "quest" "$LOGS/quest-open.log" | tail -15; fail "quest opening: missing '$want'"; }
+done
+no_errors "$LOGS/quest-open.log" || fail "errors in the quest opening"
+
+echo "== quests: main chain (fast-forwarded objectives, real travel and dialogue)"
+"$GODOT" --headless --path godot --quit-after 200000 -- --solo --quest-ff --zone=hub --invulnerable --profile=smoke-qff >"$LOGS/quest-ff.log" 2>&1
+grep -q "\[quest-test\] main chain done" "$LOGS/quest-ff.log" || { grep -E "quest-test" "$LOGS/quest-ff.log" | tail -10; fail "main chain did not finish"; }
+[ "$(grep -c "\[quest\] complete " "$LOGS/quest-ff.log")" -ge 14 ] || fail "main chain: too few quests completed"
+grep -q "\[quest\] main chain complete" "$LOGS/quest-ff.log" || fail "the last main quest did not report the end"
+no_errors "$LOGS/quest-ff.log" || fail "errors in the main chain run"
+echo "   $(grep -c "\[dialogue\] end" "$LOGS/quest-ff.log") dialogues"
+
+echo "== quests: co-op (shared kills count for both, hand-ins are individual)"
+QC="--connect=$URL --world=quests --zone=rootwound --enemies=shellgrub --respawn=10 --invulnerable --quest-start=grub_cull,jorys_pack"
+# shellcheck disable=SC2086
+"$GODOT" --headless --path godot --quit-after 4000 -- $QC --name=Ann --profile=smoke-qa --bot --fight --hit-mul=3 --quest-give=961:2 --quest-talk=jory@20 >"$LOGS/quest-a.log" 2>&1 &
+A=$!
+sleep 2
+# shellcheck disable=SC2086
+"$GODOT" --headless --path godot --quit-after 3800 -- $QC --name=Bea --profile=smoke-qb >"$LOGS/quest-b.log" 2>&1 &
+B=$!
+wait "$A" "$B"
+grep -qE "\[quest\] progress grub_cull #0 [2-8]/8" "$LOGS/quest-b.log" || fail "Bea's kill objective did not count Ann's kills"
+grep -q "\[combat\] kill e=.* by=#$(wid "$LOGS/quest-b.log") " "$LOGS/quest-b.log" && fail "Bea was not supposed to fight"
+grep -q "\[quest\] delivered 961x2 to jory" "$LOGS/quest-a.log" || fail "Ann's hand-in to Jory"
+grep -q "\[quest\] complete jorys_pack" "$LOGS/quest-a.log" || fail "Ann's hand-in quest did not complete"
+grep -qE "\[quest\] (progress|complete) jorys_pack" "$LOGS/quest-b.log" && fail "Ann's hand-in advanced Bea's quest"
+grep -q "\[quest\] #[0-9]* is talking" "$LOGS/quest-b.log" || fail "Bea did not see Ann talking"
+for l in quest-a quest-b; do no_errors "$LOGS/$l.log" || fail "errors in $l"; done
 
 echo "OK (logs in $LOGS)"

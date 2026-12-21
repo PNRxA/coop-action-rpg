@@ -272,9 +272,16 @@
    "dialogue": [
     {
      "when": {
-      "step": [
-       "lost_lines",
-       0
+      "all": [
+       {
+        "step": [
+         "lost_lines",
+         0
+        ]
+       },
+       {
+        "ready": "lost_lines"
+       }
       ]
      },
      "start": "tamsin_found"
@@ -340,9 +347,16 @@
    "dialogue": [
     {
      "when": {
-      "step": [
-       "down_the_hollow",
-       0
+      "all": [
+       {
+        "step": [
+         "down_the_hollow",
+         0
+        ]
+       },
+       {
+        "ready": "down_the_hollow"
+       }
       ]
      },
      "start": "fen_found"
@@ -508,18 +522,32 @@
    "dialogue": [
     {
      "when": {
-      "step": [
-       "the_dimming",
-       0
+      "all": [
+       {
+        "step": [
+         "the_dimming",
+         0
+        ]
+       },
+       {
+        "ready": "the_dimming"
+       }
       ]
      },
      "start": "mott_first"
     },
     {
      "when": {
-      "step": [
-       "what_it_carried",
-       0
+      "all": [
+       {
+        "step": [
+         "what_it_carried",
+         0
+        ]
+       },
+       {
+        "ready": "what_it_carried"
+       }
       ]
      },
      "start": "mott_core"
@@ -580,9 +608,16 @@
    "dialogue": [
     {
      "when": {
-      "step": [
-       "smoke_child",
-       0
+      "all": [
+       {
+        "step": [
+         "smoke_child",
+         0
+        ]
+       },
+       {
+        "ready": "smoke_child"
+       }
       ]
      },
      "start": "nell_found"
