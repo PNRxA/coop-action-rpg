@@ -1,0 +1,258 @@
+//! Collections: what a player has discovered across all their characters (items, looks, enemy
+//! kinds, zones, chests, crafts, bounties), milestones with small permanent rewards, and the
+//! title catalogue. The data lives in the account file (`account.rs`).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use coop_protocol::Slot;
+use serde::{Deserialize, Serialize};
+
+use super::cosmetics::{DYE_CATALOG, all_looks};
+use super::items::{DefId, ITEM_DB};
+
+/// Everything discovered, account-wide.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Compendium {
+    pub items: BTreeSet<DefId>,
+    pub looks: BTreeSet<(Slot, u16)>,
+    /// Kills per enemy kind id (`enemies.json` keys).
+    pub kills: BTreeMap<String, u32>,
+    pub zones: BTreeSet<String>,
+    pub chests: u32,
+    pub crafts: u32,
+    pub bounties: u32,
+}
+
+/// Enemy kinds tracked by the compendium: (kind id, display name).
+pub const ENEMY_KINDS: [(&str, &str); 6] = [
+    ("shellgrub", "Shellgrub"),
+    ("gloam_moth", "Gloam Moth"),
+    ("bloomspitter", "Bloomspitter"),
+    ("stonehorn", "Stonehorn"),
+    ("driplurk", "Driplurk"),
+    ("colossus", "Lantern Colossus"),
+];
+
+/// Number of zones in the world (for "x / N" display; the game passes the real count).
+pub const ZONE_COUNT_HINT: usize = 10;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Metric {
+    Items,
+    Looks,
+    EnemyKinds,
+    Kills,
+    Zones,
+    Chests,
+    Crafts,
+    Bounties,
+}
+
+impl Metric {
+    pub fn name(self) -> &'static str {
+        match self {
+            Metric::Items => "Items found",
+            Metric::Looks => "Looks unlocked",
+            Metric::EnemyKinds => "Enemy kinds defeated",
+            Metric::Kills => "Enemies defeated",
+            Metric::Zones => "Zones found",
+            Metric::Chests => "Chests opened",
+            Metric::Crafts => "Items crafted",
+            Metric::Bounties => "Bounties completed",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reward {
+    Dye(&'static str),
+    Title(&'static str),
+    /// +8 stash slots.
+    StashRow,
+    Coins(u32),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Milestone {
+    pub id: &'static str,
+    pub metric: Metric,
+    pub need: u32,
+    pub reward: Reward,
+}
+
+const fn ms(id: &'static str, metric: Metric, need: u32, reward: Reward) -> Milestone {
+    Milestone {
+        id,
+        metric,
+        need,
+        reward,
+    }
+}
+
+use Metric::*;
+use Reward::{Coins, Dye, StashRow, Title};
+
+/// All milestones, in display order. Ids are saved: never rename.
+pub const MILESTONES: &[Milestone] = &[
+    ms("items_10", Items, 10, StashRow),
+    ms("items_20", Items, 20, Title("curio_seeker")),
+    ms("items_35", Items, 35, Dye("lantern_gold")),
+    ms("items_55", Items, 55, Title("hoarder")),
+    ms("looks_12", Looks, 12, Title("dapper")),
+    ms("looks_20", Looks, 20, Dye("gloam")),
+    ms("looks_32", Looks, 32, Title("trendsetter")),
+    ms("looks_41", Looks, 41, Dye("void")),
+    ms("kinds_1", EnemyKinds, 1, Coins(25)),
+    ms("kinds_3", EnemyKinds, 3, Title("beastwise")),
+    ms("kinds_6", EnemyKinds, 6, Title("lantern_warden")),
+    ms("kills_25", Kills, 25, Title("grub_squasher")),
+    ms("kills_150", Kills, 150, Dye("rootheart")),
+    ms("kills_600", Kills, 600, Title("relentless")),
+    ms("zones_3", Zones, 3, StashRow),
+    ms("zones_6", Zones, 6, Title("wayfinder")),
+    ms("zones_8", Zones, 8, Dye("prism")),
+    ms("zones_10", Zones, 10, Title("cartographer")),
+    ms("chests_3", Chests, 3, Coins(60)),
+    ms("chests_8", Chests, 8, Title("treasure_nose")),
+    ms("chests_15", Chests, 15, StashRow),
+    ms("crafts_3", Crafts, 3, Title("forgehand")),
+    ms("crafts_12", Crafts, 12, Dye("starsteel")),
+    ms("bounties_3", Bounties, 3, Title("notice_regular")),
+    ms("bounties_12", Bounties, 12, StashRow),
+];
+
+/// Title catalogue: (id, text).
+pub const TITLES: &[(&str, &str)] = &[
+    ("newcomer", "Newcomer"),
+    ("curio_seeker", "Curio Seeker"),
+    ("hoarder", "Hoarder of Lanternrest"),
+    ("dapper", "the Dapper"),
+    ("trendsetter", "Trendsetter"),
+    ("beastwise", "Beastwise"),
+    ("lantern_warden", "Lantern Warden"),
+    ("grub_squasher", "Grub Squasher"),
+    ("relentless", "the Relentless"),
+    ("wayfinder", "Wayfinder"),
+    ("cartographer", "Cartographer"),
+    ("treasure_nose", "Treasure Nose"),
+    ("forgehand", "Forgehand"),
+    ("notice_regular", "Board Regular"),
+];
+
+/// Title everyone starts with.
+pub const DEFAULT_TITLE: &str = "newcomer";
+
+pub fn title_name(id: &str) -> Option<&'static str> {
+    TITLES.iter().find(|(i, _)| *i == id).map(|(_, t)| *t)
+}
+
+impl Reward {
+    pub fn describe(self) -> String {
+        match self {
+            Reward::Dye(id) => format!("Dye: {}", super::cosmetics::dye(id).map_or(id, |d| d.name)),
+            Reward::Title(id) => format!("Title: {}", title_name(id).unwrap_or(id)),
+            Reward::StashRow => "+8 stash slots".to_owned(),
+            Reward::Coins(n) => format!("{n} coins"),
+        }
+    }
+}
+
+impl Compendium {
+    pub fn value(&self, m: Metric) -> u32 {
+        match m {
+            Metric::Items => self.items.len() as u32,
+            Metric::Looks => self.looks.len() as u32,
+            Metric::EnemyKinds => self.kills.values().filter(|n| **n > 0).count() as u32,
+            Metric::Kills => self.kills.values().sum(),
+            Metric::Zones => self.zones.len() as u32,
+            Metric::Chests => self.chests,
+            Metric::Crafts => self.crafts,
+            Metric::Bounties => self.bounties,
+        }
+    }
+
+    /// Records an item; returns true if it's new.
+    pub fn see_item(&mut self, def: DefId) -> bool {
+        self.items.insert(def)
+    }
+
+    pub fn see_look(&mut self, slot: Slot, variant: u16) -> bool {
+        self.looks.insert((slot, variant))
+    }
+
+    pub fn see_zone(&mut self, zone: &str) -> bool {
+        self.zones.insert(zone.to_owned())
+    }
+
+    pub fn add_kill(&mut self, kind: &str) {
+        *self.kills.entry(kind.to_owned()).or_default() += 1;
+    }
+}
+
+/// Totals for "found / total" display.
+pub fn total(m: Metric, zones: usize) -> Option<u32> {
+    match m {
+        Metric::Items => Some(ITEM_DB.len() as u32),
+        Metric::Looks => Some(all_looks().len() as u32),
+        Metric::EnemyKinds => Some(ENEMY_KINDS.len() as u32),
+        Metric::Zones => Some(zones as u32),
+        _ => None,
+    }
+}
+
+/// Number of dyes in the game (for the looks section).
+pub fn dye_total() -> usize {
+    DYE_CATALOG.len()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn milestones_are_valid() {
+        let ids: BTreeSet<_> = MILESTONES.iter().map(|m| m.id).collect();
+        assert_eq!(ids.len(), MILESTONES.len());
+        for m in MILESTONES {
+            match m.reward {
+                Reward::Dye(d) => assert!(
+                    super::super::cosmetics::dye(d)
+                        .is_some_and(|d| d.source == super::super::cosmetics::DyeSource::Reward),
+                    "{}",
+                    m.id
+                ),
+                Reward::Title(t) => assert!(title_name(t).is_some(), "{}", m.id),
+                _ => {}
+            }
+            if let Some(t) = total(m.metric, ZONE_COUNT_HINT) {
+                assert!(m.need <= t, "{} is unreachable", m.id);
+            }
+        }
+        // Every reward dye is granted by some milestone.
+        for d in DYE_CATALOG
+            .iter()
+            .filter(|d| d.source == super::super::cosmetics::DyeSource::Reward)
+        {
+            assert!(
+                MILESTONES.iter().any(|m| m.reward == Reward::Dye(d.id)),
+                "{}",
+                d.id
+            );
+        }
+    }
+
+    #[test]
+    fn counts() {
+        let mut c = Compendium::default();
+        assert!(c.see_item(101));
+        assert!(!c.see_item(101));
+        c.add_kill("shellgrub");
+        c.add_kill("shellgrub");
+        c.add_kill("stonehorn");
+        assert_eq!(c.value(Metric::Kills), 3);
+        assert_eq!(c.value(Metric::EnemyKinds), 2);
+        assert!(c.see_zone("hub"));
+        assert_eq!(c.value(Metric::Zones), 1);
+    }
+}

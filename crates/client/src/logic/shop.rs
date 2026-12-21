@@ -1,0 +1,364 @@
+//! The hub merchant: staples, rotating gear, selling, buy-back and cosmetics.
+//!
+//! Rotating stock is rolled from a seed of the **world code and the UTC day**, so friends in the
+//! same world see the same stock without any network message. Each stock slot rolls an
+//! equipment slot, a rank within that slot's item list, a rarity, a level offset and its affix
+//! rolls; the concrete base item and item level then adapt to the viewer's level (players of the
+//! same level see identical items; others see the same slots, rarities and rolls at their own
+//! level). Every character can buy each rotating item once per day.
+
+use coop_protocol::{EquipSlot, Rarity, Slot};
+
+use super::account::Account;
+use super::balance::balance;
+use super::character::Character;
+use super::cosmetics::{self, DyeSource};
+use super::econ::SoldItem;
+use super::items::{ITEM_DB, Item, ItemDef, roll_affixes};
+use super::loot::{Rng, roll_rarity};
+
+/// Seconds per shop day.
+pub const DAY_SECS: u64 = 86_400;
+
+pub fn day_number(unix_secs: u64) -> u32 {
+    (unix_secs / DAY_SECS) as u32
+}
+
+/// FNV-1a over the world code, mixed with the day and a salt.
+pub fn world_seed(world: &str, day: u32, salt: u32) -> u32 {
+    let mut h: u32 = 0x811c_9dc5;
+    for b in world
+        .bytes()
+        .chain(day.to_le_bytes())
+        .chain(salt.to_le_bytes())
+    {
+        h ^= u32::from(b);
+        h = h.wrapping_mul(0x0100_0193);
+    }
+    h.max(1)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ShopError {
+    NotEnoughCoins(u32),
+    BagFull,
+    SoldOut,
+    NoItem,
+    AlreadyOwned,
+    NotForSale,
+}
+
+impl std::fmt::Display for ShopError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ShopError::NotEnoughCoins(n) => write!(f, "need {n} coins"),
+            ShopError::BagFull => write!(f, "bag is full"),
+            ShopError::SoldOut => write!(f, "sold out today"),
+            ShopError::NoItem => write!(f, "nothing there"),
+            ShopError::AlreadyOwned => write!(f, "already unlocked"),
+            ShopError::NotForSale => write!(f, "not for sale"),
+        }
+    }
+}
+
+/// One rotating-stock slot: the viewer-independent rolls.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StockRoll {
+    pub slot: EquipSlot,
+    pub rank_per_mille: u32,
+    pub rarity: Rarity,
+    pub level_offset: i32,
+    pub seed: u32,
+}
+
+/// The day's rotating rolls for `world` (identical for everyone in that world).
+pub fn stock_rolls(world: &str, day: u32) -> Vec<StockRoll> {
+    let b = balance();
+    let mut rng = Rng::new(world_seed(world, day, 0x5409));
+    (0..b.shop.gear_slots)
+        .map(|_| {
+            let slot = EquipSlot::ALL[rng.below(EquipSlot::ALL.len() as u32) as usize];
+            let rank_per_mille = rng.below(1000);
+            let rarity = roll_rarity(&mut rng, b.shop.rarity_bonus_per_mille);
+            let offs = &b.shop.level_offsets;
+            let level_offset = offs[rng.below(offs.len().max(1) as u32) as usize % offs.len()];
+            StockRoll {
+                slot,
+                rank_per_mille,
+                rarity,
+                level_offset,
+                seed: rng.next_u32(),
+            }
+        })
+        .collect()
+}
+
+/// Turns a roll into an item for a viewer of `level`.
+pub fn materialise(roll: &StockRoll, level: u16) -> Item {
+    let mut pool: Vec<&ItemDef> = ITEM_DB
+        .iter()
+        .filter(|d| d.equip_slot() == Some(roll.slot) && d.level_req <= level + 1)
+        .collect();
+    if pool.is_empty() {
+        pool = ITEM_DB
+            .iter()
+            .filter(|d| d.equip_slot() == Some(roll.slot))
+            .collect();
+    }
+    pool.sort_by_key(|d| (d.level_req, d.id));
+    let def = pool[(roll.rank_per_mille as usize * pool.len() / 1000).min(pool.len() - 1)];
+    let ilvl = (i32::from(level) + roll.level_offset)
+        .max(i32::from(def.level_req))
+        .clamp(1, 60) as u16;
+    let mut rng = Rng::new(roll.seed);
+    let affixes = roll_affixes(roll.rarity, ilvl, |n| rng.below(n));
+    Item {
+        def: def.id,
+        rarity: roll.rarity,
+        ilvl,
+        affixes,
+        count: 1,
+        upgrades: 0,
+    }
+}
+
+/// The day's rotating gear for a viewer of `level`.
+pub fn gear_stock(world: &str, day: u32, level: u16) -> Vec<Item> {
+    stock_rolls(world, day)
+        .iter()
+        .map(|r| materialise(r, level))
+        .collect()
+}
+
+/// Always-available staples with their unit price for a buyer of `level`.
+pub fn staples(level: u16) -> Vec<(Item, u32)> {
+    balance()
+        .shop
+        .staples
+        .iter()
+        .map(|&d| {
+            let it = Item::new(d, 1);
+            let p = balance().buy_price(&it, level);
+            (it, p)
+        })
+        .collect()
+}
+
+fn roll_day(c: &mut Character, day: u32) {
+    if c.econ.shop_day != day {
+        c.econ.shop_day = day;
+        c.econ.shop_bought.clear();
+    }
+}
+
+pub fn is_sold_out(c: &Character, day: u32, index: usize) -> bool {
+    c.econ.shop_day == day && c.econ.shop_bought.contains(&(index as u8))
+}
+
+/// Buys rotating item `index`.
+pub fn buy_gear(c: &mut Character, world: &str, day: u32, index: usize) -> Result<Item, ShopError> {
+    let stock = gear_stock(world, day, c.level);
+    let item = stock.get(index).cloned().ok_or(ShopError::NoItem)?;
+    if is_sold_out(c, day, index) {
+        return Err(ShopError::SoldOut);
+    }
+    let price = balance().buy_price(&item, c.level);
+    if c.coins < price {
+        return Err(ShopError::NotEnoughCoins(price));
+    }
+    if !c.bag.can_fit(&item) {
+        return Err(ShopError::BagFull);
+    }
+    c.add_item(item.clone()).map_err(|_| ShopError::BagFull)?;
+    c.coins -= price;
+    roll_day(c, day);
+    c.econ.shop_bought.push(index as u8);
+    Ok(item)
+}
+
+/// Buys `count` of a staple.
+pub fn buy_staple(c: &mut Character, def: u16, count: u16) -> Result<Item, ShopError> {
+    if !balance().shop.staples.contains(&def) {
+        return Err(ShopError::NotForSale);
+    }
+    let item = Item::new(def, count.max(1));
+    let price = balance().buy_price(&Item::new(def, 1), c.level) * u32::from(item.count);
+    if c.coins < price {
+        return Err(ShopError::NotEnoughCoins(price));
+    }
+    if !c.bag.can_fit(&item) {
+        return Err(ShopError::BagFull);
+    }
+    c.add_item(item.clone()).map_err(|_| ShopError::BagFull)?;
+    c.coins -= price;
+    Ok(item)
+}
+
+/// Sells the whole stack in bag slot `i`; it goes to the front of the buy-back list.
+pub fn sell(c: &mut Character, i: usize) -> Result<u32, ShopError> {
+    let item = c.bag.take(i).ok_or(ShopError::NoItem)?;
+    let price = balance().sell_price(&item);
+    c.coins = c.coins.saturating_add(price);
+    c.econ.buyback.insert(0, SoldItem { item, price });
+    c.econ.buyback.truncate(balance().prices.buyback_slots);
+    Ok(price)
+}
+
+/// Buys back buy-back entry `i` for what the merchant paid.
+pub fn buy_back(c: &mut Character, i: usize) -> Result<Item, ShopError> {
+    let e = c.econ.buyback.get(i).ok_or(ShopError::NoItem)?;
+    if c.coins < e.price {
+        return Err(ShopError::NotEnoughCoins(e.price));
+    }
+    if !c.bag.can_fit(&e.item) {
+        return Err(ShopError::BagFull);
+    }
+    let e = c.econ.buyback.remove(i);
+    c.coins -= e.price;
+    c.add_item(e.item.clone()).map_err(|_| ShopError::BagFull)?;
+    Ok(e.item)
+}
+
+/// Unlocks a shop dye for the whole account.
+pub fn buy_dye(c: &mut Character, acct: &mut Account, id: &str) -> Result<u32, ShopError> {
+    let d = cosmetics::dye(id).ok_or(ShopError::NoItem)?;
+    let DyeSource::Shop(price) = d.source else {
+        return Err(ShopError::NotForSale);
+    };
+    if acct.dyes.contains(d.id) {
+        return Err(ShopError::AlreadyOwned);
+    }
+    if c.coins < price {
+        return Err(ShopError::NotEnoughCoins(price));
+    }
+    c.coins -= price;
+    acct.dyes.insert(d.id.to_owned());
+    Ok(price)
+}
+
+/// Unlocks a gear look (appearance only) for the whole account.
+pub fn buy_look(
+    c: &mut Character,
+    acct: &mut Account,
+    slot: Slot,
+    variant: u16,
+) -> Result<u32, ShopError> {
+    if !cosmetics::all_looks().contains(&(slot, variant)) {
+        return Err(ShopError::NotForSale);
+    }
+    if c.owned_looks.contains(&(slot, variant)) || acct.looks.contains(&(slot, variant)) {
+        return Err(ShopError::AlreadyOwned);
+    }
+    let price = cosmetics::look_price(slot, variant);
+    if c.coins < price {
+        return Err(ShopError::NotEnoughCoins(price));
+    }
+    c.coins -= price;
+    acct.looks.insert((slot, variant));
+    c.owned_looks.insert((slot, variant));
+    acct.compendium.see_look(slot, variant);
+    Ok(price)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::items::{CRAWLER_SHELL, RED_TONIC};
+
+    #[test]
+    fn same_world_and_day_same_stock() {
+        let a = gear_stock("friends", 20_000, 7);
+        let b = gear_stock("friends", 20_000, 7);
+        assert_eq!(a, b);
+        assert_eq!(a.len(), balance().shop.gear_slots);
+        assert_ne!(a, gear_stock("friends", 20_001, 7), "rotates daily");
+        assert_ne!(a, gear_stock("strangers", 20_000, 7), "per world");
+        // A friend of another level sees the same slots and rarities, at their level.
+        let low = gear_stock("friends", 20_000, 2);
+        for (x, y) in a.iter().zip(&low) {
+            assert_eq!(x.rarity, y.rarity);
+            assert_eq!(x.def().unwrap().equip_slot(), y.def().unwrap().equip_slot());
+            assert!(y.level_req() <= 3);
+        }
+        assert_eq!(day_number(86_400 * 3 + 5), 3);
+    }
+
+    #[test]
+    fn stock_is_level_appropriate() {
+        for day in 0..30 {
+            for lvl in [1u16, 5, 12, 25] {
+                for it in gear_stock("w", day, lvl) {
+                    assert!(it.level_req() <= lvl + 1, "{it:?} for {lvl}");
+                    assert!(it.ilvl + 1 >= lvl, "ilvl near the viewer's level");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn buy_sell_buyback() {
+        let mut c = Character::new("Ada");
+        c.coins = 10_000;
+        let it = buy_gear(&mut c, "w", 5, 0).unwrap();
+        assert!(c.bag.iter().any(|(_, i)| *i == it));
+        assert_eq!(buy_gear(&mut c, "w", 5, 0), Err(ShopError::SoldOut));
+        assert!(buy_gear(&mut c, "w", 6, 0).is_ok(), "new day, new stock");
+        let before = c.coins;
+        buy_staple(&mut c, RED_TONIC, 3).unwrap();
+        assert_eq!(
+            before - c.coins,
+            3 * balance().buy_price(&Item::new(RED_TONIC, 1), 1)
+        );
+        assert_eq!(buy_staple(&mut c, 101, 1), Err(ShopError::NotForSale));
+
+        c.add_item(Item::new(CRAWLER_SHELL, 4)).unwrap();
+        let i = c.bag.find(CRAWLER_SHELL).unwrap();
+        let coins = c.coins;
+        let got = sell(&mut c, i).unwrap();
+        assert_eq!(c.coins, coins + got);
+        assert_eq!(c.bag.count_of(CRAWLER_SHELL), 0);
+        assert_eq!(c.econ.buyback[0].item.count, 4);
+        buy_back(&mut c, 0).unwrap();
+        assert_eq!(c.bag.count_of(CRAWLER_SHELL), 4);
+        assert_eq!(c.coins, coins, "buy-back costs what was paid");
+        // Buy-back list is bounded.
+        for _ in 0..10 {
+            c.add_item(Item::new(101, 1)).unwrap();
+            let i = c.bag.find(101).unwrap();
+            sell(&mut c, i).unwrap();
+        }
+        assert_eq!(c.econ.buyback.len(), balance().prices.buyback_slots);
+        c.coins = 0;
+        assert!(matches!(
+            buy_back(&mut c, 0),
+            Err(ShopError::NotEnoughCoins(_))
+        ));
+    }
+
+    #[test]
+    fn cosmetics_unlock_account_wide() {
+        let mut acct = Account::default();
+        let mut c = Character::new("Ada");
+        c.coins = 1_000;
+        assert!(buy_dye(&mut c, &mut acct, "crimson").is_ok());
+        assert_eq!(
+            buy_dye(&mut c, &mut acct, "crimson"),
+            Err(ShopError::AlreadyOwned)
+        );
+        assert_eq!(
+            buy_dye(&mut c, &mut acct, "lantern_gold"),
+            Err(ShopError::NotForSale)
+        );
+        assert!(!c.owns_look(Slot::Cape, 5));
+        buy_look(&mut c, &mut acct, Slot::Cape, 5).unwrap();
+        assert!(c.owns_look(Slot::Cape, 5));
+        let mut other = Character::new("Bo");
+        acct.sync_character(&mut other);
+        assert!(other.owns_look(Slot::Cape, 5), "shared with alts");
+        c.coins = 0;
+        assert!(matches!(
+            buy_look(&mut c, &mut acct, Slot::Weapon, 8),
+            Err(ShopError::NotEnoughCoins(_))
+        ));
+    }
+}

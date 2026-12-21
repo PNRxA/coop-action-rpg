@@ -13,6 +13,7 @@ use coop_protocol::{Appearance, EquipSlot, PartRef, Rarity, Rgba8, Slot};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::econ::CharEcon;
 use super::inventory::Inventory;
 use super::items::{
     DefId, Item, ItemKind, PotionEffect, RED_TONIC, def_for_part, item_def, part_variants,
@@ -21,7 +22,8 @@ use super::stats::{
     Attribute, Attributes, CombatProfile, MAX_LEVEL, POINTS_PER_LEVEL, StatBlock, base_stats,
 };
 
-pub const SAVE_VERSION: u32 = 2;
+/// 3: economy update (`econ`: title, bounties, buy-back, shop purchases; item `upgrades`).
+pub const SAVE_VERSION: u32 = 3;
 /// Share of carried coins dropped on death, percent.
 pub const DEATH_COIN_PCT: u32 = 10;
 
@@ -82,6 +84,8 @@ pub struct Character {
     pub owned_looks: BTreeSet<(Slot, u16)>,
     /// Per-slot dye that also applies to gear/wardrobe parts.
     pub dyes: BTreeMap<Slot, Rgba8>,
+    /// Economy state: title, bounties, buy-back list, today's shop purchases (save v3).
+    pub econ: CharEcon,
 }
 
 impl Default for Character {
@@ -105,6 +109,7 @@ impl Character {
             wardrobe: BTreeMap::new(),
             owned_looks: BTreeSet::new(),
             dyes: BTreeMap::new(),
+            econ: CharEcon::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -145,8 +150,7 @@ impl Character {
     // -- progression ----------------------------------------------------------------------------
 
     pub fn xp_to_next(level: u16) -> u32 {
-        let l = u32::from(level);
-        30 + l * l * 12
+        super::balance::balance().xp_to_next(level)
     }
 
     /// Adds XP; returns the number of levels gained. Each level grants attribute points.
@@ -372,10 +376,10 @@ impl Character {
             return Err(SaveError::TooNew(version));
         }
         let ch = v.get("character").cloned().unwrap_or(Value::Null);
-        let mut c = if version < 2 {
-            migrate_v1(ch)?
-        } else {
-            serde_json::from_value(ch)?
+        let mut c = match version {
+            0 | 1 => migrate_v1(ch)?,
+            // v2 -> v3 only added fields (`econ`, item `upgrades`), which default.
+            _ => serde_json::from_value(ch)?,
         };
         c.sanitize();
         Ok(c)
@@ -625,7 +629,7 @@ mod tests {
     fn rejects_future_saves() {
         let json = Character::new("x")
             .to_json()
-            .replace("\"version\": 2", "\"version\": 999");
+            .replace("\"version\": 3", "\"version\": 999");
         assert!(matches!(
             Character::from_json(&json),
             Err(SaveError::TooNew(999))
@@ -655,6 +659,25 @@ mod tests {
         assert_eq!(c.bag.get(helm).unwrap().rarity, Rarity::Epic);
         assert!(c.appearance.get(Slot::Face).is_some(), "sanitised");
         assert!(c.owns_look(Slot::Headgear, 4));
+    }
+
+    #[test]
+    fn migrates_v2_saves() {
+        // A save written by the pre-economy game (version 2).
+        let v2 = r#"{"version": 2, "character": {"name": "Veteran", "level": 7, "xp": 5,
+            "coins": 321, "bag": [{"def": 951, "count": 4}, null, {"def": 102, "rarity": "Rare",
+            "ilvl": 6, "affixes": [{"stat": "Crit", "value": 3}]}],
+            "equipment": {"Weapon": {"def": 101}}, "owned_looks": [["Headgear", 2]]}}"#;
+        let c = Character::from_json(v2).unwrap();
+        assert_eq!((c.name.as_str(), c.level, c.coins), ("Veteran", 7, 321));
+        assert_eq!(c.bag.count_of(951), 4);
+        assert_eq!(c.bag.get(2).unwrap().upgrades, 0);
+        assert!(c.econ.title.is_none() && c.econ.bounties.is_empty());
+        assert!(c.owns_look(Slot::Headgear, 2));
+        // Saving writes the current version, which loads back identically.
+        let json = c.to_json();
+        assert!(json.contains("\"version\": 3"));
+        assert_eq!(Character::from_json(&json).unwrap(), c);
     }
 
     #[test]

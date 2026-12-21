@@ -114,6 +114,8 @@ pub enum ObjKind {
     },
     Sign(String),
     Merchant,
+    /// Hub service station: forge, stash chest or bounty board (`forge` / `stash` / `board`).
+    Station(Station),
     /// A decoration tile by name, or a group (`grass`, `rocks`, `vine`) picked per cell.
     Deco(String),
 }
@@ -178,9 +180,30 @@ impl ObjKind {
                 ObjKind::Sign(rest.replace("\\n", "\n"))
             }
             "merchant" => ObjKind::Merchant,
+            "forge" => ObjKind::Station(Station::Forge),
+            "stash" => ObjKind::Station(Station::Stash),
+            "board" => ObjKind::Station(Station::Board),
             "deco" => ObjKind::Deco(args.first().ok_or("deco: missing name")?.to_string()),
             other => return Err(format!("unknown object kind `{other}`")),
         })
+    }
+}
+
+/// Hub service stations (economy).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Station {
+    Forge,
+    Stash,
+    Board,
+}
+
+impl Station {
+    pub fn id(self) -> &'static str {
+        match self {
+            Station::Forge => "forge",
+            Station::Stash => "stash",
+            Station::Board => "board",
+        }
     }
 }
 
@@ -197,6 +220,9 @@ pub fn default_legend() -> BTreeMap<char, ObjKind> {
     m.insert('x', ObjKind::Crate);
     m.insert('^', ObjKind::Spikes { ceiling: false });
     m.insert('$', ObjKind::Merchant);
+    m.insert('&', ObjKind::Station(Station::Forge));
+    m.insert('%', ObjKind::Station(Station::Stash));
+    m.insert('!', ObjKind::Station(Station::Board));
     m.insert('"', ObjKind::Deco("grass".into()));
     m.insert(',', ObjKind::Deco("rocks".into()));
     m.insert('v', ObjKind::Deco("vine".into()));
@@ -523,6 +549,7 @@ impl ZoneDef {
                             ObjKind::Pot | ObjKind::Crate => "breakable",
                             ObjKind::Platform { .. } => "platform",
                             ObjKind::Enemy(_) => "enemy",
+                            ObjKind::Station(st) => st.id(),
                             _ => "obj",
                         };
                         let n = counters.entry(tag).or_default();

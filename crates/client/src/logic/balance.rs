@@ -1,0 +1,432 @@
+//! Economy and progression tunables, loaded from `crates/client/data/balance.json` (compiled
+//! in, so tests, the game and exported builds all use the same numbers). Everything that
+//! decides a price, a cost, a drop rate or the XP curve reads from here; the balance simulation
+//! (`logic/balance_sim.rs`) asserts the resulting curves stay within sane bounds.
+
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+use coop_protocol::Rarity;
+use serde::Deserialize;
+
+use super::items::{DefId, GLIMMER_DUST, Item, ItemKind, RESONANT_EMBER, SCRAP_BUNDLE};
+
+const BALANCE_JSON: &str = include_str!("../../data/balance.json");
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct XpCurve {
+    pub base: u32,
+    pub linear: u32,
+    pub quad: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Prices {
+    pub gear_base: u32,
+    pub gear_per_level: u32,
+    pub rarity_pct: [u32; 5],
+    pub upgrade_value_pct: u32,
+    pub sell_pct: u32,
+    pub buyback_slots: usize,
+    pub consumables: BTreeMap<String, u32>,
+    pub materials: BTreeMap<String, u32>,
+    pub material_default: u32,
+    pub consumable_per_level_pct: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ShopCfg {
+    pub gear_slots: usize,
+    pub rarity_bonus_per_mille: u32,
+    pub level_offsets: Vec<i32>,
+    pub staples: Vec<DefId>,
+    pub markup_pct: u32,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UpgradeCfg {
+    pub max: u8,
+    pub coins_base: u32,
+    pub coins_per_ilvl: u32,
+    pub step_pct: u32,
+    /// `[min ilvl, ore def]`, ascending.
+    pub ore_tiers: Vec<(u16, DefId)>,
+    pub ore_base: u16,
+    pub ore_every: u8,
+    pub dust_from: u8,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct RerollCfg {
+    pub coins_base: u32,
+    pub coins_per_ilvl: u32,
+    pub embers_by_rarity: [u16; 5],
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct SalvageCfg {
+    pub scrap_base: u16,
+    pub scrap_per_levels: u16,
+    pub embers_by_rarity: [u16; 5],
+    pub ore_by_rarity: [u16; 5],
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct BountyCfg {
+    pub offers_per_day: usize,
+    pub max_active: usize,
+    pub kill_kinds: Vec<String>,
+    pub kill_count: (u32, u32),
+    pub collect: Vec<DefId>,
+    pub collect_count: (u32, u32),
+    pub chest_count: (u32, u32),
+    pub reward_coins_base: u32,
+    pub reward_coins_per_level: u32,
+    pub reward_xp_pct: u32,
+    pub reward_material_count: (u16, u16),
+}
+
+/// One weighted material table.
+#[derive(Debug, Clone, Deserialize)]
+pub struct DropTable {
+    pub chance_pct: u32,
+    pub count: (u16, u16),
+    /// `[def, weight]`.
+    pub table: Vec<(DefId, u32)>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LootCfg {
+    /// Keyed by enemy kind id from `godot/assets/enemies/enemies.json`.
+    pub kinds: BTreeMap<String, DropTable>,
+    /// Keyed by zone biome (`ruins`, `crystal`).
+    pub biomes: BTreeMap<String, DropTable>,
+    pub gems: Vec<DefId>,
+    pub gem_per_mille_base: u32,
+    pub gem_per_mille_per_level: u32,
+}
+
+/// Targets the balance simulation checks against (see `balance_sim.rs`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct SimCfg {
+    pub kill_seconds: f64,
+    pub min_kills_per_level: f64,
+    pub max_kills_per_level: f64,
+    pub uncommon_price_clears: (f64, f64),
+    pub tonic_price_kills: (f64, f64),
+    pub full_upgrade_clears: (f64, f64),
+    pub bounty_reward_clears: (f64, f64),
+    pub max_hours_to_30: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Balance {
+    pub xp_curve: XpCurve,
+    pub kill_xp_per_zone_level_pct: u32,
+    pub zone_levels: BTreeMap<String, u16>,
+    pub prices: Prices,
+    pub shop: ShopCfg,
+    pub upgrade: UpgradeCfg,
+    pub reroll: RerollCfg,
+    pub salvage: SalvageCfg,
+    pub bounties: BountyCfg,
+    pub loot: LootCfg,
+    pub sim: SimCfg,
+}
+
+/// Coins plus items (`def`, count) to pay for something.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Cost {
+    pub coins: u32,
+    pub items: Vec<(DefId, u16)>,
+}
+
+impl Cost {
+    pub fn coins(coins: u32) -> Self {
+        Self {
+            coins,
+            items: Vec::new(),
+        }
+    }
+}
+
+/// The compiled-in balance data (parsed once).
+pub fn balance() -> &'static Balance {
+    static B: OnceLock<Balance> = OnceLock::new();
+    B.get_or_init(|| serde_json::from_str(BALANCE_JSON).expect("data/balance.json is valid"))
+}
+
+pub(crate) fn rarity_index(r: Rarity) -> usize {
+    match r {
+        Rarity::Common => 0,
+        Rarity::Uncommon => 1,
+        Rarity::Rare => 2,
+        Rarity::Epic => 3,
+        Rarity::Legendary => 4,
+    }
+}
+
+impl Balance {
+    /// XP needed to go from `level` to `level + 1`.
+    pub fn xp_to_next(&self, level: u16) -> u32 {
+        let l = u32::from(level.max(1));
+        let c = &self.xp_curve;
+        c.base + c.linear * l + c.quad * l * l
+    }
+
+    /// Level of a zone (drives kill XP and loot level). Unknown zones are level 1.
+    pub fn zone_level(&self, zone: &str) -> u16 {
+        self.zone_levels.get(zone).copied().unwrap_or(1).max(1)
+    }
+
+    /// Kill XP for an enemy worth `base` XP, killed in a zone of `zone_level`.
+    pub fn kill_xp(&self, base: u32, zone_level: u16) -> u32 {
+        let l = u32::from(zone_level.max(1)) - 1;
+        base * (100 + self.kill_xp_per_zone_level_pct * l) / 100
+    }
+
+    /// Worth of one piece of gear (before shop markup / sell share).
+    pub fn gear_value(&self, ilvl: u16, rarity: Rarity) -> u32 {
+        let p = &self.prices;
+        (p.gear_base + p.gear_per_level * u32::from(ilvl.max(1)))
+            * p.rarity_pct[rarity_index(rarity)]
+            / 100
+    }
+
+    /// Price of a consumable bought by a character of `level`.
+    pub fn consumable_price(&self, def: DefId, level: u16) -> u32 {
+        let base = self
+            .prices
+            .consumables
+            .get(&def.to_string())
+            .copied()
+            .unwrap_or(10);
+        base * (100 + self.prices.consumable_per_level_pct * u32::from(level.max(1) - 1)) / 100
+    }
+
+    pub fn material_value(&self, def: DefId) -> u32 {
+        self.prices
+            .materials
+            .get(&def.to_string())
+            .copied()
+            .unwrap_or(self.prices.material_default)
+    }
+
+    /// Worth of one unit of `item` (sell prices are a share of this).
+    pub fn unit_value(&self, item: &Item) -> u32 {
+        let Some(def) = item.def() else {
+            return 0;
+        };
+        match def.kind {
+            ItemKind::Equip { .. } => {
+                self.gear_value(item.ilvl, item.rarity)
+                    * (100 + self.prices.upgrade_value_pct * u32::from(item.upgrades))
+                    / 100
+            }
+            ItemKind::Potion(_) => self.consumable_price(def.id, 1),
+            ItemKind::Material => self.material_value(def.id),
+        }
+    }
+
+    /// Coins the merchant pays for the whole stack.
+    pub fn sell_price(&self, item: &Item) -> u32 {
+        let each = (self.unit_value(item) * self.prices.sell_pct / 100).max(1);
+        each * u32::from(item.count.max(1))
+    }
+
+    /// Shop price of one unit of `item` for a buyer of `level`.
+    pub fn buy_price(&self, item: &Item, level: u16) -> u32 {
+        let Some(def) = item.def() else {
+            return 0;
+        };
+        match def.kind {
+            ItemKind::Potion(_) => self.consumable_price(def.id, level),
+            _ => (self.unit_value(item) * self.shop.markup_pct / 100).max(1),
+        }
+    }
+
+    /// Ore used to upgrade an item of `ilvl`.
+    pub fn tier_ore(&self, ilvl: u16) -> DefId {
+        self.upgrade
+            .ore_tiers
+            .iter()
+            .rev()
+            .find(|(min, _)| ilvl >= *min)
+            .or(self.upgrade.ore_tiers.first())
+            .map_or(super::items::COPPER_ORE, |(_, d)| *d)
+    }
+
+    /// Cost of the next forge upgrade (+1), or `None` if `item` can't be upgraded further.
+    pub fn upgrade_cost(&self, item: &Item) -> Option<Cost> {
+        let u = &self.upgrade;
+        item.def()?.equip_slot()?;
+        if item.upgrades >= u.max {
+            return None;
+        }
+        let n = u32::from(item.upgrades);
+        let mut coins = u.coins_base + u.coins_per_ilvl * u32::from(item.ilvl);
+        for _ in 0..n {
+            coins = coins * u.step_pct / 100;
+        }
+        let mut items = vec![(
+            self.tier_ore(item.ilvl),
+            u.ore_base + u16::from(item.upgrades / u.ore_every.max(1)),
+        )];
+        if item.upgrades >= u.dust_from {
+            items.push((GLIMMER_DUST, u16::from(item.upgrades - u.dust_from) + 1));
+        }
+        Some(Cost { coins, items })
+    }
+
+    /// Cost to reroll one affix, or `None` if the item has no affixes.
+    pub fn reroll_cost(&self, item: &Item) -> Option<Cost> {
+        item.def()?.equip_slot()?;
+        if item.affixes.is_empty() {
+            return None;
+        }
+        let r = &self.reroll;
+        let embers = r.embers_by_rarity[rarity_index(item.rarity)];
+        let mut cost = Cost::coins(r.coins_base + r.coins_per_ilvl * u32::from(item.ilvl));
+        if embers > 0 {
+            cost.items.push((RESONANT_EMBER, embers));
+        }
+        Some(cost)
+    }
+
+    /// Materials returned for salvaging a piece of gear (`None` for non-gear).
+    pub fn salvage_yield(&self, item: &Item) -> Option<Vec<(DefId, u16)>> {
+        item.def()?.equip_slot()?;
+        let s = &self.salvage;
+        let ri = rarity_index(item.rarity);
+        let mut out = vec![(
+            SCRAP_BUNDLE,
+            s.scrap_base + item.ilvl / s.scrap_per_levels.max(1) + u16::from(item.upgrades / 2),
+        )];
+        if s.ore_by_rarity[ri] > 0 {
+            out.push((self.tier_ore(item.ilvl), s.ore_by_rarity[ri]));
+        }
+        if s.embers_by_rarity[ri] > 0 {
+            out.push((RESONANT_EMBER, s.embers_by_rarity[ri]));
+        }
+        Some(out)
+    }
+
+    /// Bounty reward for a character of `level`: (coins, xp).
+    pub fn bounty_reward(&self, level: u16) -> (u32, u32) {
+        let b = &self.bounties;
+        (
+            b.reward_coins_base + b.reward_coins_per_level * u32::from(level),
+            self.xp_to_next(level) * b.reward_xp_pct / 100,
+        )
+    }
+
+    /// Gem chance per kill (per mille) in a zone of `zone_level`.
+    pub fn gem_per_mille(&self, zone_level: u16) -> u32 {
+        self.loot.gem_per_mille_base + self.loot.gem_per_mille_per_level * u32::from(zone_level)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::enemy_ai::CRAWLER;
+    use crate::logic::items::{ITEM_DB, RED_TONIC, item_def};
+
+    #[test]
+    fn data_file_parses_and_references_real_items() {
+        let b = balance();
+        let check =
+            |d: DefId, what: &str| assert!(item_def(d).is_some(), "{what}: unknown item {d}");
+        for d in &b.shop.staples {
+            check(*d, "shop staple");
+        }
+        for k in b.prices.consumables.keys().chain(b.prices.materials.keys()) {
+            check(k.parse().unwrap(), "price table");
+        }
+        for t in b.loot.kinds.values().chain(b.loot.biomes.values()) {
+            assert!(!t.table.is_empty() && t.count.0 <= t.count.1);
+            for (d, w) in &t.table {
+                check(*d, "loot table");
+                assert!(*w > 0);
+            }
+        }
+        for (_, d) in &b.upgrade.ore_tiers {
+            check(*d, "ore tier");
+        }
+        for d in b.bounties.collect.iter().chain(&b.loot.gems) {
+            check(*d, "bounty/gem");
+        }
+        // Every material has an explicit value.
+        for d in ITEM_DB.iter().filter(|d| d.kind == ItemKind::Material) {
+            assert!(
+                b.prices.materials.contains_key(&d.id.to_string()),
+                "{}",
+                d.name
+            );
+        }
+    }
+
+    #[test]
+    fn loot_tables_cover_every_enemy_kind() {
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../godot/assets/enemies/enemies.json"
+        ))
+        .unwrap();
+        let kinds: serde_json::Value = serde_json::from_str(&text).unwrap();
+        for k in kinds.as_object().unwrap().keys() {
+            assert!(
+                balance().loot.kinds.contains_key(k),
+                "no loot table for {k}"
+            );
+        }
+        for k in &balance().bounties.kill_kinds {
+            assert!(kinds.get(k).is_some(), "bounty kind {k}");
+        }
+    }
+
+    #[test]
+    fn prices_scale_with_level_and_rarity() {
+        let b = balance();
+        assert!(b.gear_value(10, Rarity::Common) > b.gear_value(1, Rarity::Common));
+        assert!(b.gear_value(5, Rarity::Rare) > b.gear_value(5, Rarity::Uncommon));
+        let mut it = Item::new(104, 1);
+        it.ilvl = 6;
+        assert!(b.buy_price(&it, 6) > b.sell_price(&it), "no free money");
+        let tonics = Item::new(RED_TONIC, 3);
+        assert_eq!(
+            b.sell_price(&tonics),
+            3 * (b.consumable_price(RED_TONIC, 1) * b.prices.sell_pct / 100).max(1)
+        );
+        assert!(b.consumable_price(RED_TONIC, 20) > b.consumable_price(RED_TONIC, 1));
+    }
+
+    #[test]
+    fn upgrade_costs_rise_and_cap() {
+        let b = balance();
+        let mut it = Item::new(101, 1);
+        it.ilvl = 5;
+        let mut last = 0;
+        for n in 0..b.upgrade.max {
+            it.upgrades = n;
+            let c = b.upgrade_cost(&it).expect("upgradeable");
+            assert!(c.coins > last, "+{n} must cost more");
+            last = c.coins;
+        }
+        it.upgrades = b.upgrade.max;
+        assert!(b.upgrade_cost(&it).is_none());
+        assert!(b.upgrade_cost(&Item::new(RED_TONIC, 1)).is_none());
+        assert_ne!(b.tier_ore(1), b.tier_ore(25));
+    }
+
+    #[test]
+    fn xp_and_zone_levels() {
+        let b = balance();
+        assert_eq!(b.xp_to_next(1), 42, "unchanged from the pre-economy curve");
+        assert_eq!(b.zone_level("hub"), 1);
+        assert_eq!(b.zone_level("nowhere"), 1);
+        assert!(b.zone_level("glimmer_hall") > b.zone_level("rootwound"));
+        assert_eq!(b.kill_xp(CRAWLER.xp, 1), CRAWLER.xp);
+        assert!(b.kill_xp(CRAWLER.xp, 20) > 4 * CRAWLER.xp);
+    }
+}

@@ -1,0 +1,34 @@
+[
+  { "id": "red_tonic", "cat": "Brews", "level": 1, "coins": 4, "in": [[953, 2]], "out": { "item": 901, "count": 2 } },
+  { "id": "hearty_draught", "cat": "Brews", "level": 3, "coins": 12, "in": [[901, 1], [952, 2], [954, 1]], "out": { "item": 902 } },
+  { "id": "ember_elixir", "cat": "Brews", "level": 4, "coins": 15, "in": [[958, 2], [951, 2]], "out": { "item": 903 } },
+  { "id": "brimming_flask", "cat": "Brews", "level": 10, "coins": 40, "in": [[902, 1], [957, 3], [953, 2]], "out": { "item": 904 } },
+  { "id": "wrath_tincture", "cat": "Brews", "level": 14, "coins": 45, "in": [[903, 1], [958, 2], [965, 1]], "out": { "item": 905 } },
+
+  { "id": "smelt_iron", "cat": "Materials", "level": 1, "coins": 4, "in": [[969, 3], [955, 1]], "out": { "item": 956 } },
+  { "id": "refine_starsteel", "cat": "Materials", "level": 12, "coins": 20, "in": [[956, 3], [952, 2]], "out": { "item": 964 } },
+  { "id": "bind_fibre", "cat": "Materials", "level": 1, "coins": 2, "in": [[953, 3]], "out": { "item": 954 } },
+  { "id": "kindle_ember", "cat": "Materials", "level": 8, "coins": 30, "in": [[969, 6], [958, 2], [952, 2]], "out": { "item": 970 } },
+
+  { "id": "forge_shortblade", "cat": "Weapons", "level": 1, "coins": 20, "coins_per_level": 4, "in": [[955, 3], [951, 3]], "out": { "gear": 101, "rarity": "Uncommon" } },
+  { "id": "forge_dagger", "cat": "Weapons", "level": 2, "coins": 24, "coins_per_level": 4, "in": [[955, 3], [958, 2]], "out": { "gear": 105, "rarity": "Uncommon" } },
+  { "id": "forge_longblade", "cat": "Weapons", "level": 3, "coins": 30, "coins_per_level": 5, "in": [[956, 3], [954, 2]], "out": { "gear": 102, "rarity": "Uncommon" } },
+  { "id": "forge_hatchet", "cat": "Weapons", "level": 3, "coins": 30, "coins_per_level": 5, "in": [[956, 3], [951, 4]], "out": { "gear": 106, "rarity": "Uncommon" } },
+  { "id": "forge_pike", "cat": "Weapons", "level": 4, "coins": 32, "coins_per_level": 5, "in": [[956, 3], [954, 3]], "out": { "gear": 104, "rarity": "Uncommon" } },
+  { "id": "forge_maul", "cat": "Weapons", "level": 5, "coins": 36, "coins_per_level": 6, "in": [[956, 5], [951, 4]], "out": { "gear": 103, "rarity": "Uncommon" } },
+  { "id": "forge_staff", "cat": "Weapons", "level": 6, "coins": 40, "coins_per_level": 6, "in": [[957, 4], [954, 2]], "out": { "gear": 107, "rarity": "Uncommon" } },
+  { "id": "forge_scythe", "cat": "Weapons", "level": 9, "coins": 60, "coins_per_level": 8, "in": [[964, 3], [957, 3], [970, 1]], "out": { "gear": 108, "rarity": "Rare" } },
+
+  { "id": "forge_helm", "cat": "Armour", "level": 4, "coins": 28, "coins_per_level": 4, "in": [[956, 4], [969, 2]], "out": { "gear": 204, "rarity": "Uncommon" } },
+  { "id": "sew_waders", "cat": "Armour", "level": 6, "coins": 28, "coins_per_level": 4, "in": [[954, 4], [953, 3]], "out": { "gear": 405, "rarity": "Uncommon" } },
+  { "id": "sew_cloak", "cat": "Armour", "level": 4, "coins": 26, "coins_per_level": 4, "in": [[954, 3], [953, 4]], "out": { "gear": 502, "rarity": "Uncommon" } },
+  { "id": "forge_cuirass", "cat": "Armour", "level": 10, "coins": 50, "coins_per_level": 6, "in": [[956, 6], [969, 3], [970, 1]], "out": { "gear": 308, "rarity": "Rare" } },
+  { "id": "cut_glint_ring", "cat": "Armour", "level": 6, "coins": 45, "coins_per_level": 5, "in": [[964, 2], [966, 1], [970, 1]], "out": { "gear": 603, "rarity": "Rare" } },
+
+  { "id": "dye_ember_red", "cat": "Dyes", "level": 1, "coins": 30, "in": [[965, 1], [953, 2]], "out": { "dye": "ember_red" } },
+  { "id": "dye_tide_blue", "cat": "Dyes", "level": 1, "coins": 30, "in": [[966, 1], [953, 2]], "out": { "dye": "tide_blue" } },
+  { "id": "dye_verdant", "cat": "Dyes", "level": 1, "coins": 30, "in": [[967, 1], [953, 2]], "out": { "dye": "verdant" } },
+  { "id": "dye_dusk_violet", "cat": "Dyes", "level": 1, "coins": 30, "in": [[968, 1], [953, 2]], "out": { "dye": "dusk_violet" } },
+  { "id": "dye_amber_glow", "cat": "Dyes", "level": 1, "coins": 25, "in": [[958, 4], [952, 1]], "out": { "dye": "amber_glow" } },
+  { "id": "dye_shell_bone", "cat": "Dyes", "level": 1, "coins": 20, "in": [[951, 8]], "out": { "dye": "shell_bone" } }
+]
