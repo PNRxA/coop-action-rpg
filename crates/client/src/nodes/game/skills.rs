@@ -447,11 +447,11 @@ impl Game {
             }
         }
         sk.toasts.tick(dt);
-        let (label, cur, need) = crate::logic::social::shown_progress(&self.character);
+        // The bar itself shows the progress; the name has to fit the player frame.
+        let (label, _, _) = crate::logic::social::shown_progress(&self.character);
         let last = self.character.skills.last.clone().unwrap_or_default();
         let lvl = self.character.skill_level(&last);
-        let pct = (cur * 100).checked_div(need).unwrap_or(100);
-        sk.toasts.set_current(&format!("{label} {lvl}  {pct}%"));
+        sk.toasts.set_current(&format!("{label} {lvl}"));
         sk.log_t += dt;
         if sk.log_t >= LOG_EVERY && !sk.log.is_empty() {
             sk.log_t = 0.0;
