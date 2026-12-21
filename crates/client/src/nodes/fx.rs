@@ -501,6 +501,10 @@ impl FxLayer {
         life: f32,
         rise: f32,
     ) {
+        // Player setting: damage numbers can be turned off.
+        if !super::prefs::damage_numbers() {
+            return;
+        }
         // Small horizontal scatter so simultaneous numbers don't overlap.
         let scatter = ((amount * 37) % 9 - 4) as f32;
         let at = gv(pos) + Vector2::new(scatter, 0.0);

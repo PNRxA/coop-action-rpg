@@ -144,6 +144,19 @@ mod tests {
             cue: 2,
             arg: 3,
         }));
+        // Protocol v6: social.
+        roundtrip(ClientMsg::Event(GameEvent::Emote { id: 3 }));
+        roundtrip(ClientMsg::Event(GameEvent::Profile(crate::PlayerProfile {
+            level: 12,
+            title: "Forgehand".into(),
+            gear: vec![crate::GearInfo {
+                slot: crate::EquipSlot::Weapon,
+                def: 103,
+                rarity: crate::Rarity::Rare,
+                level: 9,
+                name: "Keen Hammer +2".into(),
+            }],
+        })));
         roundtrip(ClientMsg::SetAppearance(Appearance::default()));
         roundtrip(ClientMsg::Leave);
     }

@@ -86,6 +86,9 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Damage to players | each victim, locally, from what they see | `Event::PlayerHurt` (cosmetic for others) |
 | Downed / death / respawn / revive | the victim | `PlayerDowned`, `PlayerDied`, `PlayerRespawned`, `PlayerRevived`; reviver sends `Reviving`, `ReviveRequest` |
 | Pings | anyone | `Event::Ping` |
+| Emotes | anyone | `Event::Emote { id }` (v6, zone) |
+| Chat | anyone | `Event::Chat` (world-wide; bubbles over heads in the zone) |
+| Level, title, equipped gear (nameplates, inspect) | each player | `Event::Profile(PlayerProfile)` (v6, zone; re-sent on change, on zone entry and when someone joins the zone) |
 | Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
 | XP | every player grants itself the kill's XP on `EntityDied` (shared) | — |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
@@ -237,6 +240,48 @@ drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
   enemies (enemies within its radius target it instead of players).
 - **Relics** are items (`700 + num`, Lorestones `800 + num`, movement unlocks `851/852`) and
   only change the wearer's own numbers (damage, kindle, cooldowns, shells, revive speed...).
+
+## Social (protocol v6)
+
+Two `GameEvent` variants were appended: `Emote { id }` (client-side catalogue
+`logic/social.rs::EMOTES`, index into `assets/ui/emotes.png`) and `Profile(PlayerProfile {
+level, title, gear: Vec<GearInfo> })`. Both are cosmetic and relayed in the sender's zone like
+every event; the server does not look at them. A profile is sent when it changes (checked once a
+second), when the sender enters a zone (`ZoneWelcome`) and when someone joins its zone
+(`PlayerJoined`), so newcomers learn titles and gear without any server-side state. Chat stays
+world-wide (`GameEvent::Chat`). Client side: `nodes/game/social.rs` (wheel, bubbles, chat input,
+inspect panel, `--social-test`).
+
+## Front end, settings, HUD (client)
+
+- `nodes/game/frontend.rs`: title -> character select (save slots on top of
+  `logic/profiles.rs`) -> play menu; `nodes/game/pause.rs`: the in-game system menu (pauses only
+  solo, like every menu: `Game::sim_paused`); `nodes/game/settings.rs`: the settings screen;
+  `nodes/game/frontend_selftest.rs`: `--frontend-test`.
+- Settings are `logic/prefs.rs::Settings` (pure, unit-tested, tolerant JSON) owned at runtime by
+  `nodes/prefs.rs` (thread-local like the audio director): applies bindings to the `InputMap`,
+  the window mode/size/scaling, and exposes shake / hit-stop / damage-number switches to the
+  camera, `load_tuning` and the FX layer. `settings.json` is shared with the audio director (it
+  owns the `audio` key; each side merges only its own keys).
+- Bindings are `logic/bindings.rs`: the table of rebindable actions (`ACTIONS`, defaults mirror
+  `project.godot`), slot rules (conflicts swap, required actions keep a binding, Esc is reserved
+  for the pause menu), tolerant loading. **New actions** (e.g. ability slots) are added to
+  `ACTIONS`; saved settings without them get the defaults.
+- `nodes/prefs.rs::InputWatcher` sees every input event first: it tracks the last used device
+  (prompts follow it via `prefs::epoch()`) and performs the rebinding capture.
+- `nodes/glyphs.rs` draws prompts: key caps (with the key name in the 5x7 font) or gamepad button
+  glyphs from `assets/ui/pad_glyphs.png`.
+- `nodes/hud.rs` is the in-game HUD (layout in its module docs). It reserves three named host
+  containers — `HudResourceHost` (under the HP bar), `HudAbilityHost` (quick bar) and
+  `HudStatusHost` (status row) — that the kit's `nodes/ability_hud.rs` (`set_resource`,
+  `set_ability`, `set_statuses`, driven by `game/kit.rs`) mounts its Kindle meter, ability /
+  Hearthmend slots (`hud::QuickSlot`: frame, icon, radial cooldown sweep, seconds badge, glyph of
+  `ability_<n>` / `mend`) and status marks into on first use.
+- Ability inputs (`ability_1..3`, `mend`, the pad modifier `ability_mod` = LT) are in the
+  bindings table, so they are rebindable; while the chat line or the emote wheel is open no
+  gameplay input (abilities included) is read.
+- Canvas layers: zone banner / fades / world map 5, combat HUD (party list, revive status) 5,
+  boss bar 6, HUD + menus + pause + settings 10, hub stations 20.
 
 ## Threading (client)
 

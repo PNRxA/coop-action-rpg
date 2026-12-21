@@ -15,13 +15,17 @@ mod settings;
 mod characters;
 mod econ;
 mod econ_selftest;
+mod frontend;
+mod frontend_selftest;
 mod menus;
+mod pause;
 mod rpg;
 mod selftest;
+mod social;
 mod station;
 mod travel;
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use coop_protocol::{
@@ -31,6 +35,8 @@ use coop_protocol::{
 use godot::classes::{
     CanvasLayer, Control, INode, Input, Label, LineEdit, Node2D, Os, ProjectSettings,
 };
+
+use super::hud::NetLine;
 use godot::prelude::*;
 
 use super::appearance_rig::{AppearanceRig, variant_count};
@@ -38,9 +44,9 @@ use super::enemy::EnemyNode;
 use super::player::PlayerAvatar;
 use super::remote_player::RemotePlayer;
 use super::{now_secs, ui};
-use crate::logic::audio::{Track, ev};
+use crate::logic::audio::ev;
 use crate::logic::character::Character;
-use crate::logic::items::{Item, equip_slot_name};
+use crate::logic::items::equip_slot_name;
 use crate::logic::level::Level;
 use crate::logic::loot::Rng;
 use crate::logic::math::V2;
@@ -66,8 +72,8 @@ struct Session {
     world_code: String,
     my_id: Option<PlayerId>,
     authority: Option<PlayerId>,
-    hud: Gd<Label>,
-    toasts: VecDeque<(String, f32)>,
+    /// Emote wheel, bubbles, chat, profiles, inspect (see `game/social.rs`).
+    social: social::SocialSession,
     sent_appearance: Appearance,
     state_timer: f32,
     entity_timer: f32,
@@ -96,10 +102,7 @@ impl Session {
     fn toast(&mut self, msg: impl Into<String>) {
         let msg = msg.into();
         godot_print!("[game] {msg}");
-        self.toasts.push_back((msg, 4.0));
-        while self.toasts.len() > 5 {
-            self.toasts.pop_front();
-        }
+        self.rpg.hud.message(&msg);
     }
 
     fn send(&self, msg: ClientMsg) {
@@ -137,6 +140,14 @@ pub struct Game {
     last_world: String,
     /// Profiles, character menu, self-test (see `game/menus.rs`).
     rpg: menus::RpgState,
+    /// Title / character select / play menu (see `game/frontend.rs`).
+    fe: frontend::FrontState,
+    /// Pause / system menu (see `game/pause.rs`).
+    pause: Option<pause::PauseMenu>,
+    /// Settings screen (see `game/settings.rs`).
+    settings: settings::SettingsState,
+    /// Scripted front-end flow test (`--frontend-test`, see `game/frontend_selftest.rs`).
+    fe_test: Option<frontend_selftest::FrontTest>,
 }
 
 #[godot_api]
@@ -176,7 +187,24 @@ impl INode for Game {
             .clone()
             .unwrap_or_else(|| coop_protocol::DEFAULT_WORLD.to_owned());
 
-        let layer = CanvasLayer::new_alloc();
+        super::prefs::load();
+        let mut watcher = super::prefs::InputWatcher::new_alloc();
+        watcher.set_name("InputWatcher");
+        self.base_mut().add_child(&watcher);
+        // Play menu values remembered from last time (launch flags win).
+        let play = super::prefs::get().play;
+        if self.opts.connect.is_none() && !play.address.is_empty() {
+            self.last_address = play.address;
+        }
+        if self.opts.world.is_none() && !play.world.is_empty() {
+            self.last_world = play.world;
+        }
+
+        // Menus and the HUD draw above the zone banner / combat HUD layers (5, 6); hub
+        // station screens use 20.
+        let mut layer = CanvasLayer::new_alloc();
+        layer.set_layer(10);
+        layer.set_name("UiLayer");
         self.base_mut().add_child(&layer);
         self.ui_layer = Some(layer);
 
@@ -186,7 +214,10 @@ impl INode for Game {
         );
         check_input_map();
 
-        if let Some(url) = self.opts.connect.clone() {
+        if self.opts.frontend_test {
+            self.fe_test = Some(frontend_selftest::FrontTest::new());
+            self.show_menu();
+        } else if let Some(url) = self.opts.connect.clone() {
             let world = self.last_world.clone();
             self.start_session(Some(url), world);
         } else if self.opts.solo {
@@ -210,6 +241,9 @@ impl INode for Game {
 
     fn physics_process(&mut self, delta: f64) {
         self.selftest_tick(delta as f32);
+        self.frontend_test_tick(delta as f32);
+        self.settings_poll();
+        self.frontend_tick(delta as f32);
         self.menu_hotkeys();
         let paused = self.sim_paused();
         let Some(mut s) = self.session.take() else {
@@ -222,6 +256,13 @@ impl INode for Game {
         } else {
             self.end_session(s);
             self.show_menu();
+        }
+        if let Some(s) = &mut self.session {
+            // The HUD (layer 10) would cover the world map / shrine overlays (layer 5) and
+            // the settings screen.
+            let covered =
+                s.zone.overlay_open() || self.pause.as_ref().is_some_and(|p| p.in_settings);
+            s.rpg.hud.set_visible(!covered);
         }
     }
 
@@ -371,112 +412,24 @@ impl Game {
         self.creator_info = None;
     }
 
+    /// The front end's root: the title screen (see `game/frontend.rs`).
     fn show_menu(&mut self) {
-        audio::music(Some(Track::Title));
-        audio::ambience(false);
-        audio::stop_loops();
-        let gd = self.to_gd();
-        let (root, mut col) = ui::centered_panel();
-        col.add_child(&ui::label("coop-action-rpg", ui::FONT_TITLE));
-        col.add_child(&ui::label(
-            &format!(
-                "Character: {} (Lv {})",
-                self.character.name, self.character.level
-            ),
-            ui::FONT,
-        ));
-        let address = ui::line_edit(&self.last_address, DEFAULT_SERVER);
-        let world = ui::line_edit(&self.last_world, "world code");
-        let name = ui::line_edit(&self.character.name, "your name");
-        col.add_child(&ui::row("Server", &address));
-        col.add_child(&ui::row("World", &world));
-        col.add_child(&ui::row("Name", &name));
-
-        let mut buttons = ui::hbox();
-        let join = ui::button("Join world");
-        let solo = ui::button("Play solo");
-        let custom = ui::button("Customise");
-        let settings = ui::button("Settings");
-        settings
-            .signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.show_settings());
-        join.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.on_join_pressed());
-        solo.signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.on_solo_pressed());
-        custom
-            .signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.on_customise_pressed());
-        let chars = ui::button("Characters");
-        chars
-            .signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| g.show_profiles());
-        buttons.add_child(&join);
-        buttons.add_child(&solo);
-        buttons.add_child(&custom);
-        buttons.add_child(&settings);
-        buttons.add_child(&chars);
-        col.add_child(&buttons);
-
-        let status = ui::label(
-            "Arrows/WASD move, Space jump, J/X slash (up/down aims), K/C dash, Q tonic, Tab bag, Esc menu",
-            ui::FONT_SMALL,
-        );
-        col.add_child(&status);
-
-        self.set_ui(root);
-        self.address_edit = Some(address);
-        self.world_edit = Some(world);
-        self.name_edit = Some(name);
-        self.status_label = Some(status);
-    }
-
-    fn read_menu_fields(&mut self) {
-        if let Some(e) = &self.address_edit {
-            self.last_address = e.get_text().to_string().trim().to_owned();
-        }
-        if let Some(e) = &self.world_edit {
-            self.last_world = e.get_text().to_string();
-        }
-        if let Some(e) = &self.name_edit {
-            self.character.name = normalize_player_name(&e.get_text().to_string());
-        }
-    }
-
-    fn on_join_pressed(&mut self) {
-        self.read_menu_fields();
-        self.save_character();
-        let url = if self.last_address.is_empty() {
-            DEFAULT_SERVER.to_owned()
-        } else if self.last_address.contains("://") {
-            self.last_address.clone()
-        } else {
-            format!("ws://{}", self.last_address)
-        };
-        let world = self.last_world.clone();
-        self.start_session(Some(url), world);
-    }
-
-    fn on_solo_pressed(&mut self) {
-        self.read_menu_fields();
-        self.save_character();
-        self.start_session(None, String::new());
-    }
-
-    fn on_customise_pressed(&mut self) {
-        self.read_menu_fields();
-        self.show_creator();
+        self.show_title();
     }
 
     fn show_creator(&mut self) {
         let gd = self.to_gd();
-        let (root, mut col) = ui::centered_panel();
-        col.add_child(&ui::label("Character", ui::FONT_TITLE));
+        let (mut root, mut col) = ui::centered_panel();
+        if let Some(t) = super::theme::texture(super::theme::UI_MENU_BACKGROUND) {
+            let mut bg = godot::classes::TextureRect::new_alloc();
+            bg.set_texture(&t);
+            bg.set_modulate(Color::from_rgb(0.45, 0.42, 0.5));
+            root.add_child(&bg);
+            root.move_child(&bg, 0);
+        }
+        let mut title = ui::label("Customise your look", ui::FONT_TITLE);
+        title.set_theme_type_variation("TitleLabel");
+        col.add_child(&title);
 
         let mut top = ui::hbox();
         let mut preview_box = Control::new_alloc();
@@ -548,6 +501,7 @@ impl Game {
         col.add_child(&buttons);
 
         self.set_ui(root);
+        self.fe.rigs = vec![rig.clone()];
         self.preview = Some(rig);
         self.creator_info = Some(info);
         self.refresh_creator();
@@ -631,7 +585,7 @@ impl Game {
 
     fn on_creator_done(&mut self) {
         self.save_character();
-        self.show_menu();
+        self.show_character_select();
     }
 
     fn save_character(&self) {
@@ -684,23 +638,19 @@ impl Game {
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
 
-        let mut hud = ui::label("", ui::FONT_SMALL);
-        hud.set_position(Vector2::new(6.0, 52.0));
-        super::theme::apply(&mut hud);
-        let rpg = match &mut self.ui_layer {
-            Some(layer) => {
-                layer.add_child(&hud);
-                rpg::RpgSession::new(layer)
-            }
+        let mut layer = match &self.ui_layer {
+            Some(layer) => layer.clone(),
             None => {
                 let mut layer = CanvasLayer::new_alloc();
+                layer.set_layer(10);
                 self.base_mut().add_child(&layer);
-                layer.add_child(&hud);
-                let r = rpg::RpgSession::new(&mut layer);
-                self.ui_layer = Some(layer);
-                r
+                self.ui_layer = Some(layer.clone());
+                layer
             }
         };
+        let mut rpg = rpg::RpgSession::new(&mut layer);
+        rpg.hud.set_portrait(&look);
+        let social = social::SocialSession::new(&mut layer);
 
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
@@ -731,8 +681,7 @@ impl Game {
             world_code,
             my_id: None,
             authority: None,
-            hud,
-            toasts: VecDeque::new(),
+            social,
             sent_appearance: look,
             state_timer: 0.0,
             entity_timer: 0.0,
@@ -758,21 +707,22 @@ impl Game {
     fn end_session(&mut self, mut s: Session) {
         self.combat_end(&mut s);
         self.close_menu();
+        self.close_pause();
         let Session {
             mut world_root,
-            mut hud,
             net,
             mut rpg,
             mut zone,
+            mut social,
             mut kit,
             ..
         } = s;
         kit.free();
         rpg.free();
         zone.free();
+        social.free();
         drop(net); // sends Leave
         world_root.queue_free();
-        hud.queue_free();
         self.save_character();
         godot_print!("[game] session ended");
     }
@@ -791,7 +741,7 @@ impl Game {
 
         // 2. Input.
         let zone_input = self.zone_input(s, dt);
-        let input = if self.menu_is_open() {
+        let input = if self.menu_is_open() || s.social.captures_input() {
             MoveInput::default()
         } else if let Some(i) = zone_input {
             i
@@ -841,7 +791,7 @@ impl Game {
         self.combat_post(s, dt);
 
         // 6b. Loot, chests, checkpoints, potions, HUD.
-        let accept = !self.menu_is_open();
+        let accept = !self.menu_is_open() && !s.social.captures_input();
         self.rpg_tick(s, dt, accept);
 
         // 7. Outgoing snapshots.
@@ -866,8 +816,8 @@ impl Game {
             }
         }
 
-        // 8. HUD + periodic log.
-        self.update_hud(s, dt);
+        // 8. Social (emotes, bubbles, chat, profiles) + periodic log.
+        self.social_tick(s, dt);
         s.log_timer += dt;
         if s.log_timer >= 2.0 {
             s.log_timer = 0.0;
@@ -1034,6 +984,7 @@ impl Game {
                 let name = info.name.clone();
                 self.spawn_remote(s, info, now);
                 self.combat_on_player_joined();
+                s.social.resend_profile();
                 s.toast(format!("{name} dropped in"));
             }
             ServerMsg::PlayerLeft { id } => {
@@ -1081,7 +1032,10 @@ impl Game {
                 }
             }
             ServerMsg::Event { from, event } => self.handle_event(s, from, event),
-            ServerMsg::ZoneWelcome(zw) => self.on_zone_welcome(s, zw, now),
+            ServerMsg::ZoneWelcome(zw) => {
+                self.on_zone_welcome(s, zw, now);
+                s.social.resend_profile();
+            }
             ServerMsg::Party { members } => self.on_party(s, members),
             ServerMsg::AuthorityChanged { authority } => {
                 s.authority = Some(authority);
@@ -1129,44 +1083,30 @@ impl Game {
                 let who = s.remote_name(from);
                 s.toast(format!("{who} found {name}"));
             }
-            GameEvent::Chat { text } => {
-                let who = s.remote_name(from);
-                s.toast(format!("{who}: {text}"));
-            }
+            GameEvent::Chat { text } => self.social_on_chat(s, from, &text),
+            GameEvent::Emote { id } => self.social_on_emote(s, from, id),
+            GameEvent::Profile(p) => self.social_on_profile(s, from, p),
             other => self.handle_combat_event(s, from, other),
         }
     }
 
-    fn update_hud(&self, s: &mut Session, dt: f32) {
-        for t in &mut s.toasts {
-            t.1 -= dt;
-        }
-        while s.toasts.front().is_some_and(|t| t.1 <= 0.0) {
-            s.toasts.pop_front();
-        }
-        let net = match (&s.net, s.my_id) {
-            (None, _) => "Solo (offline)".to_owned(),
-            (Some(_), None) => format!(
-                "Connecting to {}...",
-                s.server_url.as_deref().unwrap_or("?")
+    /// Connection line for the HUD.
+    fn net_line(s: &Session) -> NetLine {
+        match (&s.net, s.my_id) {
+            (None, _) if s.server_url.is_some() => NetLine::Offline,
+            (None, _) => NetLine::Solo,
+            (Some(_), None) => NetLine::Connecting(
+                s.server_url
+                    .as_deref()
+                    .unwrap_or("?")
+                    .trim_start_matches("ws://")
+                    .to_owned(),
             ),
-            (Some(_), Some(_)) => format!(
-                "World '{}'  players {}{}",
-                s.world_code,
-                s.remotes.len() + 1,
-                if s.is_authority() { "  [sim host]" } else { "" }
-            ),
-        };
-        let weapon = self
-            .character
-            .equipment
-            .get(&EquipSlot::Weapon)
-            .map_or_else(|| "fists".to_owned(), Item::display_name);
-        let mut text = format!("{}  ({weapon})\n{net}", self.character.name);
-        for (msg, _) in &s.toasts {
-            text.push('\n');
-            text.push_str(msg);
+            (Some(_), Some(_)) => NetLine::Online {
+                world: s.world_code.clone(),
+                players: s.zone.party.len().max(s.remotes.len() + 1),
+                host: s.is_authority(),
+            },
         }
-        s.hud.set_text(&text);
     }
 }

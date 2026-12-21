@@ -429,7 +429,8 @@ impl Game {
                     }
                 }
             }
-        } else if !self.menu_is_open() {
+        } else if !self.menu_is_open() && !s.social.captures_input() {
+            // (Not while typing a chat line or picking an emote with the number row.)
             let i = Input::singleton();
             for (n, a) in ABILITY_ACTIONS.iter().enumerate() {
                 casts[n] = i.is_action_just_pressed(*a);

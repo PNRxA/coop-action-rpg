@@ -25,10 +25,12 @@ Built with **Godot 4.7** and **Rust** through [gdext](https://github.com/godot-r
    `coop-server` (port 7777; forward TCP 7777 on your router, or use a VPS / Docker / a TLS
    proxy; see [docs/HOSTING.md](docs/HOSTING.md)) — or everyone uses a server someone already
    hosts.
-3. **Everyone enters the same server address and world code** in the main menu and presses
-   **Join world**: `ws://203.0.113.7:7777` for a plain server, `wss://relay.example.com` behind
-   TLS (`host:port` alone means `ws://`). Pick any world code; players can join and leave at any
-   time. **Play solo** needs no server.
+3. **Everyone enters the same server address and world code**: title screen → **Play** → pick
+   or create a character → **Play** → type the server address and world code → **Join world**
+   (or **Host new world**, which makes up a code to share): `ws://203.0.113.7:7777` for a plain
+   server, `wss://relay.example.com` behind TLS (`host:port` alone means `ws://`). Players can
+   join and leave at any time; the last address and code are remembered. **Solo** needs no
+   server.
 
 Characters and settings are saved per user (`%APPDATA%\Godot\app_userdata\coop-action-rpg`,
 `~/Library/Application Support/Godot/app_userdata/coop-action-rpg`,
@@ -71,7 +73,7 @@ cargo build -p coop-client
 # 2. First time only: let Godot import the project
 godot --headless --path godot --import
 
-# 3a. Play (menu: server address, world code, name; or Play solo / Customise)
+# 3a. Play: title screen -> character select -> Solo, or Host / Join a world by code
 godot --path godot
 
 # 3b. Run a relay server (defaults: 0.0.0.0:7777; env COOP_BIND / COOP_PORT also work)
@@ -116,12 +118,20 @@ them to a GitHub Release for `v*` tags. The relay server image: `docker compose 
 | Hearthmend (channelled self-heal, costs kindle) | R | hold LT + A |
 | Charged class special | hold Slash, release | hold X, release |
 | Inventory | Tab or I | Back / Select |
-| Character menu (inventory, sheet, wardrobe, quit) | Esc | Start |
+| Pause / system menu (resume, character, settings, return to title, quit) | Esc | Start |
+| Emote wheel (aim + confirm, or 1-0) | T | Left stick press |
+| Chat (Enter sends, Esc cancels) | Enter | - |
+| Inspect the nearest player | V | - |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
 | Interact: open chest, read sign, rest at shrine, pull lever, talk | stand at it, Up | Up |
 | World map | M | Right stick press |
 | Revive a downed teammate (co-op) | hold E next to them | B / Circle |
 | Ping ("look here"; "help" while downed) | G | LB / L1 |
+
+Every binding can be changed in **Settings -> Controls** (keyboard: three slots per action,
+gamepad: two; binding an input that another action uses swaps the two; Backspace clears a
+slot; reset per action or all). Button prompts show keyboard keys or gamepad buttons for the
+device used last (or a fixed one, in Settings -> Gameplay).
 
 Down-slash only works in the air; landing it on an enemy or a projectile bounces you up (pogo).
 Slashing an enemy projectile strikes it down; catching it right at the start of a swing
@@ -144,6 +154,8 @@ godot --path godot -- ... --down-after=14          # test hook: drop to 0 HP onc
 godot --path godot -- ... --max-hp=6               # test hook: cap max HP
 godot --path godot -- --solo --zone=glimmer_hall   # start in a given zone
 godot --path godot -- --solo --world-shots=/tmp/w  # PNG of every zone + the map, then quit
+godot --path godot -- --frontend-test --profile=t [--shots=/tmp/fe]  # scripted menu flow test
+godot --path godot -- --connect=ws://h:7777 --world=w --name=A --bot --social-test  # emote/chat/inspect test
 godot --path godot -- --solo --bot --route=2,1     # bot walks to exit 2, then exit 1 (tests)
 godot --path godot -- --solo --bot --fight --zone=rootwound --enemies=stonehorn  # every spawner = that kind
 godot --path godot -- ... --hit-mul=6 --invulnerable --all-elite  # test hooks (damage x6, no damage taken, elites)
@@ -155,10 +167,35 @@ godot --path godot -- ... --hurt-self=6            # test hook: drop to 40% HP 6
 godot --path godot -- --solo --learn-all --menu-shot=/tmp/m   # PNG of the Skills tab (not headless)
 ```
 
+Launch flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip
+the menus. Without them the game opens on the **title screen** -> **character select** (up to 8
+save slots with level, title and a live paper-doll preview; create -> name -> customise the
+look; delete asks to confirm) -> **play menu** (Solo; Host a new world, which picks a shareable
+code; Join a world by code and server address — both remembered). Esc / Start in game opens the
+**pause menu** (resume, character, settings, return to title, quit); it pauses only solo play.
+
 Characters are saved client-side in Godot's `user://characters/` directory (one versioned JSON
-file per character; `--profile=x` uses `characters_x/`). The main menu's **Characters** screen
-creates, selects and deletes them. A character (look, level, attributes, coins, bag, equipment,
-wardrobe) travels with the player to any world.
+file per character; `--profile=x` uses `characters_x/`). A character (look, level, attributes,
+coins, bag, equipment, wardrobe) travels with the player to any world.
+
+**Settings** (title screen or pause menu) are saved to `user://settings.json`
+(`--profile=x` uses `settings_x.json`): volumes per bus, window mode / window size (integer
+multiples of 640x360) / integer scaling, screen shake and hit-stop intensity, damage numbers,
+chat bubbles, button prompt style, and the key / gamepad bindings.
+
+### HUD and social
+
+- **HUD**: top left the player frame (live portrait, level, HP bar, the Kindle meter, XP bar),
+  coins, unspent attribute points with their key glyph, buffs and status marks; top right the
+  connection / party state, zone name and the party list; bottom right the quick bar (the three
+  ability slots and Hearthmend, then the tonic: icons, cooldown sweeps, counts, key / button
+  glyphs); bottom centre the interaction prompt; bottom left messages, pickups and chat. The kit's
+  widgets (`nodes/ability_hud.rs`) mount into host containers the HUD reserves (`nodes/hud.rs`).
+- **Emotes**: ten pixel bubbles (wave, heart, laugh, cheer, nice, huh?, look out!, sad, grr,
+  sleepy) from the emote wheel, shown over your head on every screen in the zone.
+- **Chat**: lines go to the whole world (feed) and show as bubbles over the speaker's head.
+- **Titles** chosen on the character sheet show under other players' nameplates; **inspect**
+  (V near a player) shows their look, level, HP and equipped gear.
 
 ### RPG layer
 
@@ -284,7 +321,8 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace          # includes a real server + WebSocket clients integration test
 cargo run -p coop-client --bin validate-levels   # zone files + exit graph (`just levels`)
-GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, RPG, zone travel, co-op,
+GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, menu flow, RPG, zone travel,
+                                          # co-op, emotes/chat/inspect,
                                           # shared combat, zone change mid-fight, shared gates,
                                           # every enemy kind, elites, boss solo + co-op,
                                           # abilities solo + co-op (party heal, statuses)

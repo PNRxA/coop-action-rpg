@@ -251,6 +251,34 @@ mb = load("ui/menu_background.png")
 if mb.shape[:2] != (360, 640) or (mb[..., 3] < 255).any():
     errs.append("menu_background must be opaque 640x360")
 
+# --- front-end / HUD art (frontend_art.py) ------------------------------------
+fe = jload("ui/frontend.json")
+for k, v in fe["nine_slice"].items():
+    a = load(v["path"].replace("res://assets/", ""))
+    m = v["margins"]
+    if a.shape[1] <= m[0] + m[2] or a.shape[0] <= m[1] + m[3]:
+        errs.append(f"{k}: 9-slice margins too big")
+for k, v in fe["singles"].items():
+    a = load(v["path"].replace("res://assets/", ""))
+    if [a.shape[1], a.shape[0]] != v["size"] or not a[..., 3].any():
+        errs.append(f"{k}: size/empty")
+for sheet in ("pad_glyphs", "hud_icons", "emotes"):
+    v = fe[sheet]
+    a = load(v["path"].replace("res://assets/", ""))
+    cw, ch = v["cell"]
+    if a.shape[:2] != (ch, cw * len(v["order"])):
+        errs.append(f"{sheet}: size {a.shape[1]}x{a.shape[0]} for {len(v['order'])} cells")
+    for i, name in enumerate(v["order"]):
+        if not a[:, i * cw:(i + 1) * cw, 3].any():
+            errs.append(f"{sheet}: empty cell {name}")
+# emote ids index the atlas: keep in sync with crates/client/src/logic/social.rs
+rs = open(os.path.join(HERE, "..", "..", "crates", "client", "src", "logic", "social.rs")).read()
+keys = [line.split('"')[1] for line in rs.splitlines() if line.strip().startswith("e(") and '"' in line]
+if keys != fe["emotes"]["order"]:
+    errs.append(f"emotes.png order {fe['emotes']['order']} != social.rs EMOTES {keys}")
+info.append(f"front-end art: {len(fe['singles'])} singles, {len(fe['emotes']['order'])} emotes, "
+            f"{len(fe['pad_glyphs']['order'])} pad glyphs")
+
 print("\n".join(info))
 print("\n".join(errs) if errs else "ALL CHECKS PASSED")
 sys.exit(1 if errs else 0)

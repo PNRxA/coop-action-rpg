@@ -59,6 +59,11 @@ pub struct LaunchOptions {
     /// Testing (windowed): open the Abilities tab a few seconds in, save a PNG of it here,
     /// close it again.
     pub menu_shot: Option<String>,
+    /// Scripted front-end flow test: title -> new character -> solo -> pause -> settings
+    /// (rebinding) -> return to title -> delete (see `nodes/game/frontend_selftest.rs`).
+    pub frontend_test: bool,
+    /// Co-op social test: emote + chat to another player, inspect them (`game/social.rs`).
+    pub social_test: bool,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -102,6 +107,8 @@ impl LaunchOptions {
                 "--hit-mul" => o.hit_mul = val.and_then(|v| v.parse().ok()).filter(|v| *v > 0.0),
                 "--invulnerable" => o.invulnerable = true,
                 "--all-elite" => o.all_elite = true,
+                "--frontend-test" => o.frontend_test = true,
+                "--social-test" => o.social_test = true,
                 "--kit-bot" => o.kit_bot = true,
                 "--learn-all" => o.learn_all = true,
                 "--kindle-full" => o.kindle_full = true,
@@ -175,6 +182,8 @@ mod tests {
         assert_eq!(t.enemies.as_deref(), Some("stonehorn"));
         assert_eq!(t.hit_mul, Some(8.0));
         assert!(t.invulnerable && !t.all_elite);
+        let f = LaunchOptions::parse(["--frontend-test", "--social-test"]);
+        assert!(f.frontend_test && f.social_test && !f.solo);
         assert_eq!(o.shots.as_deref(), Some("/tmp/x"));
         assert_eq!(o.connect.as_deref(), Some("ws://h:1"));
         assert_eq!(o.world.as_deref(), Some("w"));

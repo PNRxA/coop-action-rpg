@@ -15,6 +15,10 @@ pub struct ProfileInfo {
     pub level: u16,
     /// Save could not be read (shown, but can only be deleted).
     pub broken: bool,
+    /// Look with gear and wardrobe applied (for the select screen preview).
+    pub appearance: Option<coop_protocol::Appearance>,
+    pub title: Option<&'static str>,
+    pub coins: u32,
 }
 
 #[derive(Debug, Clone)]
@@ -71,8 +75,11 @@ impl ProfileStore {
                 Some(match Character::load_from(&p) {
                     Ok(c) => ProfileInfo {
                         id,
-                        name: c.name,
-                        level: c.level,
+                        appearance: Some(c.effective_appearance()),
+                        title: c.title_text(),
+                        coins: c.coins,
+                        name: c.name.clone(),
+                        level: super::social::shown_level(&c),
                         broken: false,
                     },
                     Err(_) => ProfileInfo {
@@ -80,6 +87,9 @@ impl ProfileStore {
                         id,
                         level: 0,
                         broken: true,
+                        appearance: None,
+                        title: None,
+                        coins: 0,
                     },
                 })
             })

@@ -87,6 +87,7 @@ impl Game {
         let look = self.character.effective_appearance();
         if look != s.sent_appearance {
             s.player.bind_mut().set_appearance(&look);
+            s.rpg.hud.set_portrait(&look);
             s.send(ClientMsg::SetAppearance(look.clone()));
             s.sent_appearance = look;
         }
@@ -361,11 +362,14 @@ impl Game {
         let c: &Character = &self.character;
         let p = s.player.bind();
         HudData {
+            name: c.name.clone(),
+            title: c.title_text().map(str::to_owned),
+            zone: s.zone.zone().name.clone(),
+            net: Self::net_line(s),
             hp: p.hp,
             max_hp: p.max_hp,
-            level: c.level,
-            xp: c.xp,
-            xp_next: Character::xp_to_next(c.level),
+            level: crate::logic::social::shown_level(c),
+            progress: crate::logic::social::shown_progress(c),
             coins: c.coins,
             potions: c.healing_potions(),
             potion_cd: s.rpg.potion_cd / POTION_COOLDOWN,

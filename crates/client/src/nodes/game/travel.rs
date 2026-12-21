@@ -666,7 +666,8 @@ impl Game {
             self.overlay_keys(s);
             return Some(MoveInput::default());
         }
-        if !self.opts.bot && just("world_map") {
+        // (Not while typing a chat line / using the emote wheel.)
+        if !self.opts.bot && !s.social.captures_input() && just("world_map") {
             self.open_map(s);
             return Some(MoveInput::default());
         }
