@@ -207,6 +207,8 @@ chat bubbles, button prompt style, and the key / gamepad bindings.
 
 ### RPG layer
 
+- **NPCs and quests**: ten named NPCs with dialogue, a 14-quest story across both bosses, 18 side
+  quests, a quest log and HUD tracker, a skippable tutorial ([docs/QUESTS.md](docs/QUESTS.md)).
 - **Skills** (`docs/SKILLS.md`, `godot/data/skills.json`): everything you do trains a skill —
   each weapon class, Stride (running), Vaulting (jumps, dashes, wall kicks, pogos), Barkhide
   (taking hits), Emberlore (abilities, kindle), Tending (healing, revives), Anvilwork (the

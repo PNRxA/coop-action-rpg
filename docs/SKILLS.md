@@ -31,6 +31,11 @@ same file as the fallback).
 | Wayfaring | everything through `Game::on_discovery` (new zones a lot, secrets, waypoints lit, levers), known zones a little, shrines, gates | zone haste, a map that shows undiscovered zones, hazard (spike) ward, a bonus to its own XP |
 | Kinship | assists, fighting near allies, healing allies, reviving | **auras** for allies near you (damage, damage taken, regen; empowered), revive speed / HP, more XP from allies' kills, **Quickening Chime** |
 
+Quests and talking feed skills too, through `skills.json` `quest_xp` (rates for quest
+rewards and dialogue choices, a small payment per finished objective to the skill its type
+maps to, and one for meeting someone new): see [QUESTS.md](QUESTS.md#skill-xp-skillsjson-quest_xp).
+The level-up jingle is `skill_level_up`, a learned tree rank plays `skill_node_learned`.
+
 ## XP sources and anti-grind
 
 All rates are in `skills.json` `xp` / `kill`:

@@ -1,0 +1,253 @@
+# NPCs, dialogue and quests
+
+Lanternrest has people now: ten named NPCs, a dialogue box, a quest log and a short story in
+three acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
+embeds the same files as the fallback):
+
+| File | What |
+| --- | --- |
+| `npcs.json` | who they are, where they stand (`appear`), which dialogue starts (`dialogue` rules) |
+| `dialogue.json` | every conversation: lines, conditional text, choices, effects |
+| `quests.json` | quests: steps, objectives, rewards, chains |
+| `skills.json` `quest_xp` | the skill XP quests and talking pay (no numbers in code) |
+
+Code: `crates/client/src/logic/quests/` (engine-free, unit-tested: `data` the formats, `state`
+the per-character save and the quest engine, `dialogue` the dialogue runner, `text` log /
+tracker text), session glue `nodes/game/quests.rs`, the quest log tab `nodes/game/quest_log.rs`,
+the dialogue box `nodes/dialogue_box.rs`, the HUD tracker `nodes/quest_hud.rs`, test drivers
+`nodes/game/quest_selftest.rs`. Art: `tools/artgen/npc_art.py` (`assets/npcs/`).
+
+## The story (spoilers)
+
+You are a *spark*: you woke at Lanternrest's shrine with an ember in your chest that won't go
+out, just as the lamps of the Underways began guttering one by one — all their light running
+downhill. Act 1 (the ruins) finds Mott the Jarkeeper "rescuing" lights into jars and brings the
+cartographer Tamsin home; act 2 (the caverns) brings back Sister Fen and puts down the Lantern
+Colossus, the lamp-bearer that once carried fire up from the kiln and now hoards it; act 3 (the
+Cinderworks) rescues Nell, a foundry apprentice, and learns that Mott cracked the old kiln seal
+for "one jar" and woke the Kilnwraith, which has been drinking every lamp since. Quench it and
+the lamps of Lanternrest relight — and Mott, listening at the cold kiln, hears a draught below
+the floor: the kiln was a lid. (Room for act 4.)
+
+**NPCs**: Wick Amberly (lamplighter, guide), Pell (merchant, moth-folk), Bran Ironsides (smith),
+Odile Fairweather (strongbox), Warden Hask (bounty board), Tamsin Quell (cartographer, rescued),
+Sister Fen (healer, rescued), Jory Pocketts (wandering trader: Rootwound, later the Cinder
+Gate), Mott the Jarkeeper (the odd recurring figure), Nell Tinder (foundry apprentice, rescued).
+Rescued NPCs move into the hub with their furniture (map table, cot and herbs, workbench); after
+the ending Mott moves in too.
+
+**Main chain** (14): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
+The Dimming, Lost Lines, Down the Hollow, Glimmer and Grief, The Lamp-Bearer (Colossus), What It
+Carried, Through the Cinder Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
+Home. **Side quests** (18), at least one per non-combat skill: Proof of the Hammer, Small
+Repairs (Anvilwork), Odile's Ledger (Gleaning), A Coin Well Spent, Jory's Dropped Pack, Jory's
+Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder, Signal Fires
+(Kinship), Warm Hands (Tending), The Lamplighter's Dash (Stride, a timed run), Up the Flue
+(Vaulting, reach a ledge), Practice Makes Steady (tree nodes), Bottled Sparks (Emberlore), Grub
+Cull, Horns Down, Marked Foes (combat). Choices that matter later: Pell's cut (Haggling 5 gets
+more), Jory paid or befriended (changes his line and the later reward: coins or a dye), Fen's
+lesson (Tending or Barkhide XP), Mott's spark (a Lorestone or a relic; changes his lines),
+the Colossus' light (trusted or refused: Wick's line), blaming or forgiving Mott (his coda).
+
+## Playing it
+
+- **Up** next to an NPC talks ("Up: talk to Wick"); at the merchant, forge, stash and board
+  Up starts the keeper's dialogue, whose first choice opens the station. Jump / A advances (and
+  skips the typewriter), Up / Down pick a choice, Dash / Esc / B leaves. The box sits in the
+  upper middle so the speakers stay in view. The world never pauses for a dialogue (in co-op
+  or solo); others see a small "..." bubble over you.
+- Markers over NPCs: gold `!` a quest to offer, gold `?` a turn-in, grey `?` someone a quest
+  needs you to talk to later.
+- HUD tracker (top left, under the status row): the tracked quest, its step and objectives with
+  progress; `{action}` tokens in objective text show the bound key (`[Space]`), so the tutorial
+  prompts follow rebinding and the device.
+- Character menu → **Quests**: active, offered around town, finished; details with objectives
+  and rewards; select a quest to track it.
+- World map (M): a gold diamond on every zone an active objective points at, with a legend.
+
+## Onboarding
+
+A new character starts *A Light in Lanternrest*: Wick by the shrine (right next to the spawn).
+The first three quests teach moving, jumping, dashing, slashing, breaking things, the pogo
+(optional), healing (optional), the Skills tab, the stations, resting, abilities (optional) and
+co-op (optional: "Host or Join a world"). Wick's first dialogue has *"I know the way (skip the
+tutorial)"*: it finishes the tutorial quests without rewards and starts the story. Nothing in
+the tutorial blocks movement or zones, so a friend who drops in is never held up, and their own
+tutorial runs in their own save.
+
+**Returning players**: a save without quests (any v5 save from before) is placed in the story
+on its first session (`QuestSave::bootstrap`): no tutorial; the main chain starts at *The
+Dimming*, or at *What It Carried* if the Colossus is already down, or at *Embers Home* after the
+Kilnwraith; earlier quests count as done and their story flags apply (Tamsin / Fen / Nell are
+home). "Returning" = more skill levels than a new character or any boss defeated.
+
+## Co-op rules
+
+- Quest state is **per character** and saved with it (`character.quests`).
+- **Kills** by anyone in the zone count for everyone present with that objective (every client
+  sees the kill through `EntityDied`). Bosses count for every participant (their defeated flag).
+- **Levers** an ally pulls count as discovered for everyone in the zone (shared prop state).
+  Zones, waypoints and secrets count for whoever walks there.
+- **Hand-ins** are individual: only the items of the player who talks are taken, and only their
+  quest advances.
+- World events caused by quests are **per character**: rescued NPCs, Mott's whereabouts and the
+  relit lamps follow your own story, so two friends can see different hubs. No quest locks a
+  zone or a door, so a friend can always follow the host anywhere.
+- The only network addition is `GameEvent::Talking { active }` (protocol v9), cosmetic.
+- Co-op objectives exist (kills with an ally in the zone, revive an ally, play together) and are
+  optional or side quests, so solo players are never stuck.
+
+## Formats
+
+### Conditions
+
+Externally tagged JSON, used by NPC `appear` / `dialogue` rules, dialogue `alt` texts and
+choice `when`s, and quest `available`:
+
+| Condition | True when |
+| --- | --- |
+| `{"all": [...]}`, `{"any": [...]}`, `{"not": c}`, `"always"` | logic |
+| `{"flag": "f"}` | a character flag is set |
+| `{"active": "q"}`, `{"done": "q"}`, `{"new": "q"}` | quest state |
+| `{"step": ["q", 1]}` | active at that step (0-based) |
+| `{"ready": "q"}` | every required non-talk objective of the step is done; in an NPC's rules and dialogue it also needs an open talk / hand-in for *that* NPC (and the items) — use it for turn-ins |
+| `{"failed": "q"}` | its race ran out of time |
+| `{"skill": {"id": "tending", "level": 5}}` | skill level |
+| `{"item": {"item": 953, "n": 4}}`, `{"coins": 100}` | carried |
+| `{"boss": "colossus"}` | boss defeated by this character |
+| `{"met": "wick"}`, `{"since": {"npc": "wick", "secs": 3600}}` | talked before / not for a while |
+| `"onboarding"` | a tutorial quest is active |
+
+### Effects
+
+On dialogue lines (`do`, when shown), choices (`do`, when picked) and quest steps (`do`, when
+the step completes): `{"start": "q"}`, `{"retry": "q"}` (re-arm a failed race), `{"flag": "f"}`,
+`{"unflag": "f"}`, `{"give": {"item": 901, "n": 2}}`, `{"take": {...}}`, `{"coins": 50}`,
+`{"pay": 20}`, `{"open": "shop|forge|stash|board"}` (after the dialogue ends),
+`{"waypoint": "zone"}`, `{"xp": {"skill": "stride", "rate": "medium", "mul": 1.5}}`,
+`{"title": "id"}`, `{"dye": "id"}`, `"skip_onboarding"`.
+
+### npcs.json
+
+```json
+{"id": "tamsin", "name": "Tamsin Quell", "role": "Cartographer",
+ "sprite": "tamsin", "portrait": "tamsin", "stall": "tamsin_stall",
+ "voice": "high", "color": [130, 210, 255],
+ "appear": {"whisper_nook": {"not": {"flag": "tamsin_rescued"}}, "hub": {"flag": "tamsin_rescued"}},
+ "barks": ["North is wherever I say it is."],
+ "dialogue": [
+   {"when": {"all": [{"step": ["lost_lines", 0]}, {"ready": "lost_lines"}]}, "start": "tamsin_found"},
+   {"start": "tamsin_greet"}]}
+```
+
+`sprite` / `portrait` / `stall` are keys in `assets/npcs/npcs.json`; `voice` picks the dialogue
+blip (`low`, `mid`, `high`, `chirp`); `station` (`shop` / `forge` / `stash` / `board`) makes the
+NPC the keeper of that hub station (their sprite isn't itself interactive). An NPC stands where
+a zone places it (`legend N npc tamsin`, see [LEVELS.md](LEVELS.md)); `appear` lists, per zone,
+when it is there (zones not listed: always).
+
+### dialogue.json
+
+```json
+"wick_greet": {"npc": "wick", "lines": [
+  {"say": "Ah, spark.", "alt": [{"when": {"flag": "lanterns_relit"}, "say": "Every lamp lit."}],
+   "choices": [
+     {"say": "Any work?", "when": {"new": "lamplighters_dash"}, "goto": "offer"},
+     {"say": "Goodbye."}]},
+  {"id": "offer", "say": "Race the match?", "choices": [
+     {"say": "Strike it!", "do": [{"start": "lamplighters_dash"}]}, {"say": "Later."}]}
+]}
+```
+
+Lines run in order; `goto` jumps to a line `id` (`"end"` stops); `end: true` ends after the
+line; a choice without `goto` ends the dialogue. `who` sets the speaker (an NPC id or
+`player`; default the dialogue's `npc`). A dialogue that runs to its end counts as talking to
+the NPC (`talk` objectives, `met`); leaving with Dash / Esc doesn't.
+
+### quests.json
+
+```json
+"lost_lines": {"name": "Lost Lines", "kind": "main", "act": 1, "order": 5, "giver": "wick",
+  "summary": "...",
+  "steps": [
+    {"text": "Find the missing cartographer", "objectives": [
+       {"type": "enter", "zone": "whisper_nook", "text": "Reach the Whisper Nook"},
+       {"type": "talk", "npc": "tamsin", "text": "Find Tamsin"}],
+     "do": [{"flag": "tamsin_rescued"}]},
+    {"text": "...", "objectives": [...]}],
+  "rewards": {"coins": 80, "waypoint": "ivy_cistern", "items": [[901, 2]], "title": "...",
+              "dye": "...", "xp": [{"skill": "wayfaring", "rate": "medium"}]},
+  "next": "down_the_hollow"}
+```
+
+Side quests have `"kind": "side"` and `"available"` (a condition: the giver shows `!` and
+offers it — the offer is a choice in their dialogue with a `start` effect). `next` starts the
+next quest when this one completes (the main chain). `onboarding: true` marks tutorial quests.
+
+Objectives (`count` default 1, `optional` doesn't block the step, `text` may use `{action}`
+key tokens):
+
+| `type` | Fields | Counts |
+| --- | --- | --- |
+| `kill` | `kind`, `elite`, `boss`, `zone`, `with_ally` | kills in your zone (anyone's); a boss with `kind` counts if already defeated |
+| `enter` | `zone` | being there (once reached, stays done) |
+| `discover` | `what` (`zone`/`waypoint`/`secret`/`lever`), `id` | zones / waypoints from your saved progress (count = total, or that one); secrets and levers as they happen |
+| `reach` | `zone`, `x`, `y`, `r` | standing near a tile (a ledge) |
+| `race` | `zone`, `secs` | reaching a zone before the timer (from the step's start or a `retry`) runs out |
+| `collect` | `item` | holding the items (can go back) |
+| `deliver` | `item`, `npc` | talking to the NPC with the items (they are taken) |
+| `craft`, `upgrade`, `salvage`, `buy`, `sell` | | forge / merchant actions |
+| `skill_level` | `skill`, `level` | |
+| `buy_node` | `skill` | tree ranks learned |
+| `ability` | `ability` (`mend`, `special`, an id; any ability if absent) | casts |
+| `revive` | | reviving a downed ally |
+| `emote` | `emote`, `zone`, `near` (`waypoint`, `shrine`, an NPC id) | |
+| `talk` | `npc`, `dialogue` | finishing a dialogue with them, once the rest of the step is done |
+| `chest` | `zone` | chests opened |
+| `break` | | pots / crates |
+| `action` | `action`: `move`, `jump`, `air_jump`, `wall_jump`, `dash`, `slash`, `pogo`, `heal`, `skills_menu`, `kit_menu`, `quest_log`, `map`, `rest` | tutorial / challenges |
+| `flag` | `flag` | a flag set (by a dialogue) |
+| `party` | | another player in your zone |
+
+### Skill XP (`skills.json` `quest_xp`)
+
+`rates` names flat bases (`small`, `medium`, `large`, `objective`, `met`; scaled with the
+skill's level like other flat sources) used by quest `rewards.xp` and dialogue `xp` effects.
+Every finished objective pays `objective` to the skill `objective_skill` maps its type to
+(discoveries → Wayfaring, trading and hand-ins → Haggling, chests → Gleaning, forge work →
+Anvilwork, abilities → Emberlore, revives / emotes / co-op kills / talks → Kinship, races →
+Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `met_skill`.
+
+## Adding an NPC
+
+1. Add the entry to `npcs.json` and its dialogues to `dialogue.json` (a greeting with no
+   `when` last in its `dialogue` rules).
+2. Art: a look in `tools/artgen/npc_art.py` (`LOOKS` + an accessory, or a freehand function
+   like Mott's) and its `PORTRAIT_BG`; `python tools/artgen/generate.py npc_art`, then
+   `python tools/artgen/verify.py` (checks every NPC has its sprite, portrait and stall).
+3. Place it: `legend X npc <id>` in a zone file and the char on a floor cell; list the zone in
+   `appear` if it should only be there sometimes.
+4. `cargo test -p coop-client quests` lints the content (below).
+
+## Adding a quest
+
+1. Add it to `quests.json`; give its giver a dialogue rule for the turn-in
+   (`{"ready": "<id>"}`) and, for a side quest, an offer choice in their greeting.
+2. `cargo test -p coop-client quests`: every reference must exist (zones, enemy kinds, items,
+   NPCs, skills, abilities, emotes, dyes, titles, waypoints, xp rates, flags read are set
+   somewhere, key tokens), NPCs named in `appear` must be placed there, reach targets must be
+   floor cells; the content tests then **play everything**: the main chain from a new
+   character through dialogue (whoever you must talk to must be reachable at that moment),
+   every side quest from its giver's offer to its turn-in, the tutorial skip and the choice
+   branches. A dead end fails the test.
+
+## Tests
+
+- `cargo test -p coop-client quests`: every objective type, conditions, dialogue flow, chains,
+  the save round trip, old-save bootstrap, the tutorial skip, the content lint and play-throughs.
+- Smoke (`scripts/smoke.sh`, stage 19): `--quest-bot` plays the opening quests through the real
+  dialogue box; `--quest-ff` fast-forwards the whole main chain (real travel, real dialogues,
+  stand-ins for kills and bosses); two clients check that a shared kill objective advances for
+  both and a hand-in only for the one who hands in.
+- `--quest-shots=DIR` (windowed) with `--quest-talk=npc@secs`, `--quest-flags`, `--quest-done`,
+  `--quest-start`, `--quest-at=x,y`: screenshots of the dialogue, the log and the tracker.

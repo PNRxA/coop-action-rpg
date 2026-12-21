@@ -76,6 +76,7 @@ through it). The validator fails if no floor is found.
 | `&` / `%` / `!` | forge / stash chest / bounty board (Up = open the station screen) | `forge` / `stash` / `board` |
 | — | moving platform: travels `dx`,`dy` tiles and back | `platform <dx> <dy> [speed px/s]` |
 | — | signpost with text (`\n` = new line) | `sign <text>` |
+| — | named NPC (`data/npcs.json` id), standing on the bottom of its cell; shown when its `appear` condition for this zone holds for the character (rescued NPCs move into the hub); Up = talk ([QUESTS.md](QUESTS.md)) | `npc <id>` |
 | `"` `,` `v` `l` `m` `*` `r` `k` | decorations: grass, rocks, vine, lantern, mushrooms, crystal, roots, skull | `deco <name>` |
 
 Objects sit in an air cell; floor props stand on the bottom of their cell. Moving platforms put
@@ -125,6 +126,11 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   cinderpots and sparkmites up the flue; Ember Vault (38) an elite cinderpot; Crucible Hall (38)
   a room gate east (anvilbacks, slagworm, cinderpots, sparkmites); The Great Kiln (42) the
   Kilnwraith; Cinder Lift (40) a rest stop (waypoint, shrine), no enemies.
+
+NPC placements (`npc`): Lanternrest has Wick by the shrine, Hask / Odile / Bran beside their
+stations, and spots for Tamsin, Fen, Nell and Mott that fill as the story goes; Tamsin waits in
+the Whisper Nook, Fen in the Echoing Pools, Nell in the Bellows Shaft, Jory in Rootwound (later
+the Cinderworks Gate), Mott in the Sunken Belfry, the Shardcrown Arena and the Crucible Hall.
 
 Object ids are stable strings `<zone>/<kind><n>` (n = row-major index per kind), e.g.
 `hub/chest0`; `chest <id>` sets an explicit id.

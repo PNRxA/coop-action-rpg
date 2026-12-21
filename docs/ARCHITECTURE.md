@@ -99,6 +99,9 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Steam vents, moving platforms, conveyors | nobody (wall clock / static) | — |
 | Rest (world's dead enemies return) | the player resting | `Event::WorldRested` (v7, world-wide; the server forgets empty zones' snapshots) |
 | Waypoints lit, world progress | each player, locally (world progress file) | — |
+| Quests, story flags, rescued NPCs, dialogue choices | each player, locally (character save `quests`) | — |
+| Quest kill objectives | every client counts the kills it sees in its zone | `EntityDied` (existing) |
+| Talking to an NPC | the talker (the world never pauses) | `Event::Talking { active }` (v9, cosmetic bubble) |
 | Zone presence | the server (from `SetZone`) | `ServerMsg::Party` to the whole world |
 | Ability casts (telegraph + effect visuals) | caster | `Event::AbilityCast` (v5); everyone replays it cosmetically |
 | Ability / special hits on enemies | caster detects, authority applies | `EntityHit`, or `EntityHitStatus` with a status (v5) → `HitResolved` |
@@ -341,6 +344,12 @@ select, `game/characters.rs` profiles, `game/selftest.rs`), plus `nodes/hud.rs`,
 `assets/ui/` art automatically). Menus are rebuilt on every change and grab focus *deferred*,
 because `focus_entered` handlers need `&mut Game`, which is bound while a screen is built.
 
+### Quests (protocol v9)
+
+`GameEvent::Talking { active }` was appended (cosmetic: a "..." bubble over a player in a
+dialogue). Everything else about quests is client-side and per character: see
+[QUESTS.md](QUESTS.md) for the co-op rules.
+
 ### Character save
 
 `{"version": 4, "character": {...}}`, written atomically. Loading is tolerant: missing fields
@@ -348,7 +357,10 @@ take defaults, unknown fields are ignored, unknown item ids are dropped, version
 pre-RPG format) are migrated and version-2/3 saves load as-is (v3 only added `econ` — title,
 bounties, buy-back, today's shop purchases — and item `upgrades`; v4 only added `kit` —
 learned abilities, the ability bar, worn relics, movement unlocks — and level unlocks are
-applied on load). A save from a newer game version is refused rather than truncated.
+applied on load). Within v5, `quests` (active quests and progress, finished quests, story
+flags, the tracked quest, last talk per NPC) was added with a default: a save without it is
+placed in the story on its first session (`QuestSave::bootstrap`). A save from a newer game
+version is refused rather than truncated.
 
 ### Account save and economy
 
