@@ -24,6 +24,16 @@ client:
 client-release:
     cargo build -p coop-client --release
 
+# Package the game for PLATFORM (linux-x86_64 | windows-x86_64 | macos-universal) into dist/.
+# Needs Godot export templates and that platform's release library in target/release.
+package PLATFORM="linux-x86_64":
+    cargo build --release -p coop-client -p coop-server
+    GODOT={{godot}} ./scripts/export.sh {{PLATFORM}}
+
+# Build the relay server Docker image.
+docker:
+    docker build -t coop-action-rpg-server .
+
 # Run the relay server.
 server *ARGS:
     cargo run -p coop-server -- --port {{port}} {{ARGS}}

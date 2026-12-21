@@ -22,7 +22,10 @@ use coop_protocol::{
     normalize_world_code,
 };
 use futures_util::{SinkExt, StreamExt};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
+use tokio::task::JoinSet;
 use tokio_tungstenite::tungstenite::Message;
 use tracing::{debug, info, warn};
 
@@ -32,20 +35,28 @@ use outbox::Outbox;
 /// How long a fresh connection may take to send its `Hello`.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Accepts connections on `listener` until `shutdown` resolves.
+/// How long shutdown waits for open connections to close cleanly before giving up on them.
+const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
+
+/// Accepts connections on `listener` until `shutdown` resolves, then closes every open
+/// connection (WebSocket close frame, so clients see "server closed the connection") and waits
+/// up to [`SHUTDOWN_GRACE`] for them to finish.
+///
+/// Besides WebSocket upgrades, a plain `GET /health` (or `/healthz`) answers `200 ok` for
+/// load balancers and container health checks; any other plain HTTP request gets a short
+/// `426 Upgrade Required` text explaining what this port is.
 pub async fn serve(
     listener: TcpListener,
     shutdown: impl Future<Output = ()>,
 ) -> anyhow::Result<()> {
     let hub = Arc::new(Hub::default());
+    let (stop_tx, stop_rx) = watch::channel(false);
+    let mut tasks = JoinSet::new();
     info!(addr = %listener.local_addr()?, "relay listening");
     tokio::pin!(shutdown);
     loop {
         tokio::select! {
-            _ = &mut shutdown => {
-                info!("shutting down");
-                return Ok(());
-            }
+            _ = &mut shutdown => break,
             accepted = listener.accept() => {
                 let (stream, peer) = match accepted {
                     Ok(v) => v,
@@ -55,14 +66,102 @@ pub async fn serve(
                     }
                 };
                 let hub = hub.clone();
-                tokio::spawn(async move {
-                    if let Err(e) = handle_connection(hub, stream, peer).await {
+                let stop = stop_rx.clone();
+                tasks.spawn(async move {
+                    if let Err(e) = handle_connection(hub, stream, peer, stop).await {
                         debug!(%peer, "connection ended with error: {e:#}");
                     }
                 });
             }
+            // Reap finished connection tasks so the set does not grow forever.
+            Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
         }
     }
+    drop(listener);
+    let open = tasks.len();
+    info!(open, players = hub.player_count(), "shutting down");
+    stop_tx.send(true).ok();
+    let drained = tokio::time::timeout(SHUTDOWN_GRACE, async {
+        while tasks.join_next().await.is_some() {}
+    })
+    .await;
+    if drained.is_err() {
+        warn!(
+            left = tasks.len(),
+            "connections still open after the grace period; dropping them"
+        );
+        tasks.shutdown().await;
+    }
+    info!("shut down");
+    Ok(())
+}
+
+/// What a fresh TCP connection turned out to be, from a peek at its request head.
+#[derive(Debug, PartialEq, Eq)]
+enum Probe {
+    /// A WebSocket upgrade (or something we let tungstenite judge).
+    WebSocket,
+    /// A plain HTTP request for the health check path.
+    Health,
+    /// Some other plain HTTP request (a browser, a scanner...).
+    OtherHttp,
+}
+
+/// Classifies a request head (bytes up to the blank line, possibly truncated).
+fn classify_request(head: &[u8]) -> Probe {
+    let text = String::from_utf8_lossy(head).to_ascii_lowercase();
+    let mut lines = text.split("\r\n");
+    let request_line = lines.next().unwrap_or_default();
+    let mut parts = request_line.split_whitespace();
+    let (Some(method), Some(path)) = (parts.next(), parts.next()) else {
+        return Probe::WebSocket;
+    };
+    let upgrade = lines.any(|l| {
+        l.split_once(':')
+            .is_some_and(|(k, v)| k.trim() == "upgrade" && v.contains("websocket"))
+    });
+    if upgrade || !matches!(method, "get" | "head") {
+        return Probe::WebSocket;
+    }
+    let path = path.split('?').next().unwrap_or_default();
+    if path == "/health" || path == "/healthz" {
+        Probe::Health
+    } else {
+        Probe::OtherHttp
+    }
+}
+
+/// Peeks (without consuming) at the start of the stream until the HTTP request head is
+/// complete, the buffer is full or the peer stops sending.
+async fn peek_head(stream: &TcpStream) -> std::io::Result<Vec<u8>> {
+    let mut buf = vec![0u8; 2048];
+    let mut last = 0;
+    loop {
+        let n = stream.peek(&mut buf).await?;
+        let complete = buf[..n].windows(4).any(|w| w == b"\r\n\r\n");
+        if n == 0 || complete || n == buf.len() {
+            buf.truncate(n);
+            return Ok(buf);
+        }
+        if n == last {
+            // `peek` returns at once while data is buffered; wait a little for the rest.
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        last = n;
+    }
+}
+
+async fn answer_http(mut stream: TcpStream, status: &str, body: &str) -> anyhow::Result<()> {
+    // Read (and discard) the request so closing does not reset the connection under the reply.
+    let mut scratch = [0u8; 2048];
+    let _ = tokio::time::timeout(Duration::from_millis(50), stream.read(&mut scratch)).await;
+    let reply = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(reply.as_bytes()).await?;
+    stream.shutdown().await.ok();
+    Ok(())
 }
 
 fn encode_server(msg: &ServerMsg) -> Option<Vec<u8>> {
@@ -79,8 +178,22 @@ async fn handle_connection(
     hub: Arc<Hub>,
     stream: TcpStream,
     peer: SocketAddr,
+    mut stop: watch::Receiver<bool>,
 ) -> anyhow::Result<()> {
     stream.set_nodelay(true)?;
+    let head = tokio::time::timeout(HELLO_TIMEOUT, peek_head(&stream)).await??;
+    match classify_request(&head) {
+        Probe::WebSocket => {}
+        Probe::Health => {
+            let body = format!("ok\nplayers {}\n", hub.player_count());
+            return answer_http(stream, "200 OK", &body).await;
+        }
+        Probe::OtherHttp => {
+            let body = "This is a coop-action-rpg relay server. Enter this address in the game \
+                        (ws://host:port, or wss://host behind a TLS proxy) to play.\n";
+            return answer_http(stream, "426 Upgrade Required", body).await;
+        }
+    }
     let ws = tokio_tungstenite::accept_async(stream).await?;
     let (mut sink, mut source) = ws.split();
 
@@ -155,7 +268,12 @@ async fn handle_connection(
 
     // --- Reader loop -----------------------------------------------------------------------
     let result: anyhow::Result<()> = async {
-        while let Some(frame) = source.next().await {
+        loop {
+            let frame = tokio::select! {
+                frame = source.next() => frame,
+                _ = stop.wait_for(|s| *s) => break,
+            };
+            let Some(frame) = frame else { break };
             let bytes = match frame? {
                 Message::Binary(b) => b,
                 Message::Close(_) => break,
@@ -187,4 +305,36 @@ async fn handle_connection(
     writer.await.ok();
     info!(player = id.0, %world, "left");
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Probe, classify_request};
+
+    #[test]
+    fn classifies_request_heads() {
+        let ws = b"GET / HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n";
+        assert_eq!(classify_request(ws), Probe::WebSocket);
+        let ws_health = b"GET /health HTTP/1.1\r\nUPGRADE: WebSocket\r\n\r\n";
+        assert_eq!(classify_request(ws_health), Probe::WebSocket);
+        assert_eq!(
+            classify_request(b"GET /health HTTP/1.1\r\nHost: a\r\n\r\n"),
+            Probe::Health
+        );
+        assert_eq!(
+            classify_request(b"HEAD /healthz?x=1 HTTP/1.1\r\n\r\n"),
+            Probe::Health
+        );
+        assert_eq!(
+            classify_request(b"GET /index.html HTTP/1.1\r\n\r\n"),
+            Probe::OtherHttp
+        );
+        // Garbage or non-GET requests are left to the WebSocket handshake to reject.
+        assert_eq!(classify_request(b""), Probe::WebSocket);
+        assert_eq!(classify_request(b"\x16\x03\x01"), Probe::WebSocket);
+        assert_eq!(
+            classify_request(b"POST / HTTP/1.1\r\n\r\n"),
+            Probe::WebSocket
+        );
+    }
 }

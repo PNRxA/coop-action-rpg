@@ -8,6 +8,33 @@ other's worlds at any time, with no lobby and no player cap.
 Built with **Godot 4.7** and **Rust** through [gdext](https://github.com/godot-rust/gdext)
 (`godot` crate 0.5).
 
+## Play with friends
+
+1. **Download the game** for your system from the
+   [Releases page](https://github.com/PNRxA/coop-action-rpg/releases) (tagged versions), or from
+   the latest run of the [Build workflow](https://github.com/PNRxA/coop-action-rpg/actions/workflows/build.yml) (Artifacts):
+   `coop-action-rpg-windows-x86_64.zip`, `coop-action-rpg-linux-x86_64.zip` or
+   `coop-action-rpg-macos-universal.zip`. Unzip it anywhere; keep the files together.
+   - **Windows**: run `coop-action-rpg.exe`. The build is not code-signed, so SmartScreen may
+     show "Windows protected your PC": click **More info → Run anyway**.
+   - **macOS** (Apple Silicon and Intel): move `coop-action-rpg.app` to Applications, then
+     right-click it → **Open** → **Open** (it is not notarised). If macOS says the app "is
+     damaged", run `xattr -cr /Applications/coop-action-rpg.app` once in Terminal.
+   - **Linux**: run `./coop-action-rpg.x86_64` (glibc 2.35+; `chmod +x` it if needed).
+2. **One person runs the relay server** — download `coop-server-<platform>.zip` and run
+   `coop-server` (port 7777; forward TCP 7777 on your router, or use a VPS / Docker / a TLS
+   proxy; see [docs/HOSTING.md](docs/HOSTING.md)) — or everyone uses a server someone already
+   hosts.
+3. **Everyone enters the same server address and world code** in the main menu and presses
+   **Join world**: `ws://203.0.113.7:7777` for a plain server, `wss://relay.example.com` behind
+   TLS (`host:port` alone means `ws://`). Pick any world code; players can join and leave at any
+   time. **Play solo** needs no server.
+
+Characters and settings are saved per user (`%APPDATA%\Godot\app_userdata\coop-action-rpg`,
+`~/Library/Application Support/Godot/app_userdata/coop-action-rpg`,
+`~/.local/share/godot/app_userdata/coop-action-rpg`), not next to the game, so updating to a new
+build keeps them.
+
 ## Repository layout
 
 ```
@@ -23,7 +50,9 @@ crates/
 godot/        the Godot project (project.godot, .gdextension, scenes, assets, levels/*.zone)
 docs/         ARCHITECTURE.md (networking/authority), ASSETS.md (art & audio spec),
               LEVELS.md (zone file format, world graph, props, how to add a zone)
-scripts/      smoke.sh: headless end-to-end test
+scripts/      smoke.sh: headless end-to-end test; export.sh: package the game for a platform
+deploy/       Caddyfile (TLS reverse proxy example); Dockerfile + docker-compose.yml at the root
+tools/        artgen (procedural pixel art + app icon), audiogen
 ```
 
 ## Prerequisites
@@ -52,6 +81,26 @@ cargo run -p coop-server -- --port 7777
 Open `godot/` in the Godot editor to work on scenes (`just editor`). Release builds:
 `cargo build -p coop-client --release` (the `.gdextension` file maps release export templates to
 `target/release`).
+
+### Packaged builds
+
+`godot/export_presets.cfg` has Linux, Windows and macOS (universal) presets. With Godot 4.7.2
+export templates installed (editor: *Editor → Manage Export Templates*):
+
+```sh
+cargo build --release -p coop-client -p coop-server
+GODOT=/path/to/godot scripts/export.sh linux-x86_64     # -> dist/coop-action-rpg-linux-x86_64.zip
+```
+
+Exporting copies the extension library for the target platform from `target/release`, so build
+that platform's library first (Windows: `coop_client.dll`, macOS: a universal
+`libcoop_client.dylib` made with `lipo`). Data files read at runtime (`*.json`, `levels/*.zone`)
+are in the presets' include filter. The [Build workflow](.github/workflows/build.yml) does all of
+this on GitHub: native libraries and `coop-server` on Linux/Windows (every push to `main`) and
+macOS (tags and manual runs), exports every platform from Linux, smoke-tests the exported Linux
+build, uploads `coop-action-rpg-<platform>.zip` / `coop-server-<platform>.zip`, and attaches
+them to a GitHub Release for `v*` tags. The relay server image: `docker compose up -d`
+([docs/HOSTING.md](docs/HOSTING.md)).
 
 ### Controls
 
@@ -239,6 +288,7 @@ GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, RPG, zone t
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of these on Linux, including the Godot smoke test.
+`.github/workflows/build.yml` builds the downloadable packages (see *Packaged builds*).
 
 ## Architecture in one paragraph
 

@@ -1,0 +1,39 @@
+# Example deployment of the relay server. See docs/HOSTING.md.
+#
+#   docker compose up -d                  # plain ws:// on port 7777
+#   docker compose --profile tls up -d    # + Caddy in front: wss://$COOP_DOMAIN (ports 80/443)
+#
+# For the TLS profile, point a DNS record for your domain at this machine first and set
+# COOP_DOMAIN (e.g. in a .env file next to this one: COOP_DOMAIN=relay.example.com).
+services:
+  relay:
+    build: .
+    image: coop-action-rpg-server:latest
+    restart: unless-stopped
+    environment:
+      COOP_BIND: 0.0.0.0
+      COOP_PORT: "7777"
+      RUST_LOG: info
+    ports:
+      - "7777:7777"
+    # The server shuts down cleanly on SIGTERM within ~5 s.
+    stop_grace_period: 10s
+
+  caddy:
+    profiles: ["tls"]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [relay]
+    environment:
+      COOP_DOMAIN: ${COOP_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
