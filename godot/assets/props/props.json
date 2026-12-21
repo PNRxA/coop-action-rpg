@@ -1236,8 +1236,30 @@
       }
     }
   },
-  "dressing_mirror": {
-    "sheet": "res://assets/props/dressing_mirror.png",
+  "trial_gate": {
+    "sheet": "res://assets/props/trial_gate.png",
+    "cell": [
+      48,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      24,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 6,
+        "fps": 6,
+        "loop": true
+      }
+    },
+    "note": "the Trial Gate (Lanternrest): Up = the trial board"
+  },
+  "trial_bell": {
+    "sheet": "res://assets/props/trial_bell.png",
     "cell": [
       32,
       48
@@ -1245,17 +1267,113 @@
     "columns": 4,
     "anchor": [
       16,
-      46
+      47
     ],
     "collision": null,
     "animations": {
       "idle": {
         "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "ring": {
+        "row": 1,
         "frames": 4,
-        "fps": 4,
+        "fps": 10,
         "loop": true
       }
     },
-    "note": "hub dressing mirror: opens the dressing room (tools/artgen/cos_catalog.py)"
+    "note": "a trial room's bell: Up = begin / leave"
+  },
+  "trial_plate": {
+    "sheet": "res://assets/props/trial_plate.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      15
+    ],
+    "collision": null,
+    "animations": {
+      "off": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "held": {
+        "row": 1,
+        "frames": 4,
+        "fps": 10,
+        "loop": true
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "Twinlock Vault pressure plate (off / held / its lock open)"
+  },
+  "trial_lantern": {
+    "sheet": "res://assets/props/trial_lantern.png",
+    "cell": [
+      16,
+      24
+    ],
+    "columns": 6,
+    "anchor": [
+      8,
+      23
+    ],
+    "collision": null,
+    "animations": {
+      "lit": {
+        "row": 0,
+        "frames": 6,
+        "fps": 9,
+        "loop": true
+      },
+      "held": {
+        "row": 1,
+        "frames": 6,
+        "fps": 9,
+        "loop": true
+      }
+    },
+    "note": "Gloam Crossing's lantern (on the ground / carried)"
+  },
+  "trial_altar": {
+    "sheet": "res://assets/props/trial_altar.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "lit": {
+        "row": 1,
+        "frames": 6,
+        "fps": 9,
+        "loop": true
+      }
+    },
+    "note": "Gloam Crossing's altar (the lantern's goal)"
   }
 }
