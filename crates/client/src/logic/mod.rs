@@ -11,6 +11,7 @@ pub mod bindings;
 pub mod bounties;
 pub mod character;
 pub mod compendium;
+pub mod companion;
 pub mod compose;
 pub mod coop;
 pub mod cosmetic_catalog;

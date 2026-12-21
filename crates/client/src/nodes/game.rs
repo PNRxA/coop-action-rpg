@@ -307,6 +307,7 @@ impl INode for Game {
         super::zone_view::release();
         super::sheet_sprite::release();
         super::lighting::release();
+        super::appearance_rig::release();
     }
 }
 

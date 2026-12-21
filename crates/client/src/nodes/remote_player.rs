@@ -33,6 +33,9 @@ pub struct RemotePlayer {
     /// Title under the name (`GameEvent::Profile`).
     title: Option<Gd<Label>>,
     has_title: bool,
+    /// Cosmetic companion and nameplate badge (`Appearance::style`).
+    companion: Option<Gd<super::companion::Companion>>,
+    badge: Option<Gd<godot::classes::TextureRect>>,
 }
 
 #[godot_api]
@@ -105,6 +108,37 @@ impl RemotePlayer {
         self.bar_fill = Some(fill);
         self.bar_root = Some(bar_root);
         self.flash_mat = Some(mat);
+        self.apply_style();
+    }
+
+    /// Companion and nameplate cosmetics from the current look.
+    fn apply_style(&mut self) {
+        let style = self.appearance.style.clone();
+        let mut owner = self.to_gd().upcast::<godot::classes::Node>();
+        super::companion::sync(
+            &mut owner,
+            &mut self.companion,
+            style.companion,
+            &style.companion_name,
+        );
+        let plate = super::nameplate::plate_color(style.plate);
+        if let Some(t) = &mut self.title {
+            t.add_theme_color_override("font_color", plate);
+        }
+        let mut node = self.to_gd().upcast::<Node2D>();
+        super::nameplate::sync_badge(&mut node, &mut self.badge, style.badge, -62.0);
+    }
+
+    /// The companion's light, for the lighting pass.
+    pub fn companion_light(&self) -> Option<(crate::logic::math::V2, Color)> {
+        self.companion.as_ref().and_then(|c| c.bind().light())
+    }
+
+    /// Species of the companion following this player (0 = none).
+    pub fn companion_species(&self) -> u8 {
+        self.companion
+            .as_ref()
+            .map_or(0, |c| c.bind().species() as u8)
     }
 
     /// Shows `title` under the name (`""` hides it); the name moves up to make room.
@@ -120,6 +154,11 @@ impl RemotePlayer {
                 if self.has_title { -71.0 } else { -62.0 },
             ));
         }
+        let y = if self.has_title { -71.0 } else { -62.0 };
+        if let Some(b) = &mut self.badge {
+            let x = b.get_position().x;
+            b.set_position(Vector2::new(x, y));
+        }
     }
 
     /// Local y (above the feet) where bubbles sit: just above the nameplate.
@@ -133,6 +172,7 @@ impl RemotePlayer {
             rig.bind_mut().set_appearance(appearance);
             inherit_material(&rig.clone().upcast());
         }
+        self.apply_style();
     }
 
     pub fn flash(&mut self, secs: f32) {
@@ -182,6 +222,10 @@ impl RemotePlayer {
         if let Some(l) = &mut self.label {
             if l.get_text() != text.as_str() {
                 l.set_text(&text);
+                if let Some(b) = &mut self.badge {
+                    let y = b.get_position().y;
+                    b.set_position(Vector2::new(super::nameplate::badge_x(text.len()), y));
+                }
             }
             l.set_modulate(if downed {
                 Color::from_rgba8(255, 120, 120, 255)
@@ -236,6 +280,11 @@ impl RemotePlayer {
             r.set_anim(s.anim);
             r.set_facing(s.facing);
             r.advance(dt);
+        }
+        let p = self.base().get_global_position();
+        if let Some(c) = &mut self.companion {
+            c.bind_mut()
+                .update(crate::logic::math::V2::new(p.x, p.y), s.facing, dt);
         }
     }
 }
