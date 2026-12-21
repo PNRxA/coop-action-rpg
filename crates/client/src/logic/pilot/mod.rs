@@ -170,6 +170,8 @@ pub struct Order {
     pub menu: Option<&'static str>,
     /// The pilot may not swing or dash (the lantern's bearer).
     pub no_attack: bool,
+    /// Don't chase a foe out of this circle (the lantern's light): wait for it at the edge.
+    pub leash: Option<(V2, f32)>,
 }
 
 /// Keys to hold this frame (the node turns changes into press / release events).
@@ -484,7 +486,22 @@ impl Pilot {
         if let Some(t) = target
             && !self.ignored.iter().any(|(id, _)| *id == t.id)
         {
-            let fk = self.engage(v, nav, &t);
+            let mut fk = self.engage(v, nav, &t);
+            if let Some((c, r)) = o.leash {
+                let step = if fk.left {
+                    -8.0
+                } else if fk.right {
+                    8.0
+                } else {
+                    0.0
+                };
+                let out = (v.feet.x + step - c.x).abs() > r * 0.85;
+                if step != 0.0 && out && (v.feet.x + step - c.x).abs() > (v.feet.x - c.x).abs() {
+                    // At the edge of the light: let it come (face it, keep swinging).
+                    fk.left = false;
+                    fk.right = false;
+                }
+            }
             return self.finish(Self::merge_move(k, fk));
         }
         // Somewhere to be.
@@ -844,7 +861,9 @@ impl Pilot {
         if landed || walked_off || h.t > 2.8 {
             self.mover.hop = None;
             let now = nav.spot_at(v.feet);
-            if now != Some(h.edge.to) {
+            // (A landing a cell or two off along the same floor is fine: walk the rest.)
+            let close = now.is_some_and(|n| n.1 == h.edge.to.1 && (n.0 - h.edge.to.0).abs() <= 3);
+            if now != Some(h.edge.to) && !close {
                 self.note(format!(
                     "slip {:?} -> {:?}: landed {:?} at ({:.0},{:.0}) after {:.2}s, from x {:.1} (planned {:.1}) {:?}",
                     h.edge.from, h.edge.to, now, v.feet.x, v.feet.y, h.t, h.x0, h.edge.x, h.edge.pat

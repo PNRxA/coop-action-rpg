@@ -143,18 +143,21 @@ fn lantern(v: &TrialView, m: &mut Memory) -> Order {
             (f.feet - v.item).length() < r && (f.aggro || (f.feet - v.item).length() < r * 0.7)
         });
         let fight = Fight::Near(v.item, r);
+        let leash = (solo || v.coordinated).then_some((v.item, v.light_r));
         if (solo || bearer_role) && !busy {
             m.set_down = false;
             return Order {
                 go: Some((v.item, 8.0)),
                 tap_up: Some(TAP_TAKE),
                 fight,
+                leash,
                 ..Default::default()
             };
         }
         return Order {
             go: Some((v.item + V2::new(dir * 24.0, 0.0), 16.0)),
             fight,
+            leash,
             ..Default::default()
         };
     }
@@ -164,6 +167,7 @@ fn lantern(v: &TrialView, m: &mut Memory) -> Order {
         Order {
             go: Some((b + V2::new(dir * (26.0 + 12.0 * v.role as f32), 0.0), 14.0)),
             fight: Fight::Near(b, v.light_r + 50.0),
+            leash: Some((b, v.light_r + 10.0)),
             ..Default::default()
         }
     } else {
