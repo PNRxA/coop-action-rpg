@@ -742,10 +742,18 @@ impl Game {
         let e = |x: &dyn std::fmt::Display| format!("Can't: {x}");
         match (act, key) {
             (Act::Buy(n), Key::Staple(d)) => shop::buy_staple(&mut self.character, *d, n)
-                .map(|it| ("shop_buy", format!("Bought {}", it.label())))
+                .map(|it| {
+                    let msg = format!("Bought {}", it.label());
+                    self.rpg.econ.bought = Some(it);
+                    ("shop_buy", msg)
+                })
                 .map_err(|x| e(&x)),
             (Act::Buy(_), Key::Gear(i)) => shop::buy_gear(&mut self.character, world, day, *i)
-                .map(|it| ("shop_buy", format!("Bought {}", it.display_name())))
+                .map(|it| {
+                    let msg = format!("Bought {}", it.display_name());
+                    self.rpg.econ.bought = Some(it);
+                    ("shop_buy", msg)
+                })
                 .map_err(|x| e(&x)),
             (Act::Sell, Key::Bag(i)) => {
                 let name = self
@@ -1781,8 +1789,12 @@ impl Game {
         let _ = earned;
         match event {
             "shop_buy" | "shop_unlock" => {
-                let xp = (spent / x.coins_spent_per_xp.max(1.0)).round() as u32;
-                self.haggle_xp(xp.max(1));
+                let xp = shop::buy_xp(spent as u32, x.coins_spent_per_xp);
+                // Remembered with the purchase: selling it back owes this XP back.
+                if let Some(it) = self.rpg.econ.bought.take() {
+                    shop::record_purchase(&mut self.character, it, xp);
+                }
+                self.haggle_xp(xp);
             }
             // Buying back undoes a sale: no XP (the sale's XP is owed back, `haggle_debt`).
             "shop_buyback" => {}

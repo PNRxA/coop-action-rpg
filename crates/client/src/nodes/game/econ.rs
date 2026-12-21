@@ -64,6 +64,8 @@ pub(super) struct EconState {
     pub selftest_checked: bool,
     /// Haggling XP of the sale just made (`shop::sale_xp`), granted by `skills_station`.
     pub sale_xp: u32,
+    /// What the purchase just made bought (`skills_station` remembers it with its XP).
+    pub bought: Option<crate::logic::items::Item>,
 }
 
 fn empty_account() -> &'static Account {
