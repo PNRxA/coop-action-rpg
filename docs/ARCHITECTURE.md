@@ -91,6 +91,12 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 | Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
 | Zone presence | the server (from `SetZone`) | `ServerMsg::Party` to the whole world |
+| Ability casts (telegraph + effect visuals) | caster | `Event::AbilityCast` (v5); everyone replays it cosmetically |
+| Ability / special hits on enemies | caster detects, authority applies | `EntityHit`, or `EntityHitStatus` with a status (v5) → `HitResolved` |
+| Statuses on enemies (DoT, chill, stagger) | the zone's authority | `EntityState::status` mask (v5); DoT ticks are the authority's own hits |
+| Statuses on players, Kindle, Hearthmend | each player, locally | `PlayerState::status` mask (v5); `AbilityCast`/`AbilityCancelled` for the channel |
+| Party heals / buffs | each receiving player applies them to itself | `Event::SupportPulse` → `Event::PlayerHealed` (v5) |
+| Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 
 - The server makes the **first player in a zone its authority**. When the authority leaves the
   zone (walks into another zone or leaves the world), the **oldest remaining player in the
@@ -197,6 +203,41 @@ continues it — a hand-over mid-windup, mid-charge or mid-boss-phase doesn't re
   (`bosses_defeated`) and, the first time, a guaranteed epic + coins. The boss respawns
   dormant (`respawn` seconds) and can be fought again.
 
+## Abilities, relics and statuses (protocol v5)
+
+Data: `godot/data/{abilities,relics,statuses}.json` (loaded at startup from `res://data/`, the
+build embeds the same files as fallback; `logic/kit/data.rs`). Pure logic in `logic/kit/`
+(`kindle` resource + Hearthmend channel, `ability` cast rules / effect maths / projectile and
+area simulations, `relic` stacking + bonuses, `status` sets, `drops`, `progress` = the saved
+kit); the session glue is `nodes/game/kit.rs`, the Abilities tab `nodes/game/kit_menu.rs`,
+drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
+
+- **Casts** are announced with `AbilityCast { ability, pos, dir, windup }` when the telegraph
+  starts. The caster simulates the effect (projectiles, areas, blink, decoy) and detects hits
+  against the enemies it displays; each hit goes through the normal ledger path, as
+  `EntityHitStatus` when it carries a status (`PendingHit::status` is replayed with it after
+  an authority migration). Everyone else replays the effect cosmetically from the event.
+  Weapon specials (charged heavies) and the full-HP relic wave use the same event (ids 200+
+  and 199). Hearthmend is `AbilityCast { ability: 0, windup: channel }`, broken by
+  `AbilityCancelled`.
+- **Statuses on enemies** live on the zone's authority (`EnemyNode::statuses`): it applies the
+  status from the hit, slows chilled enemies' simulation, freezes staggered ones (bosses are
+  immune to stagger and resist durations), and applies damage over time as its own hits
+  (`HitResolved` like any hit, so HP stays consistent everywhere). Others see the
+  `EntityState::status` mask. A new authority restarts the active statuses as short tails
+  (durations/power aren't replicated).
+- **Statuses on players**, Kindle and Hearthmend are victim-local like HP; the mask rides on
+  `PlayerState::status`. Enemy attacks listed in `statuses.json` `enemy_sources` inflict
+  statuses on the player they hit (checked by the victim).
+- **Support** (Lantern Pulse, Quickening Chime) is victim-authoritative: the caster heals /
+  buffs itself and sends `SupportPulse { pos, radius, heal_pct, status… }`; every client whose
+  own character is within `radius` applies it to itself and announces `PlayerHealed { amount,
+  hp, by }` (green number on every screen).
+- **Lures**: the decoy from an `AbilityCast` is honoured by whichever client simulates the
+  enemies (enemies within its radius target it instead of players).
+- **Relics** are items (`700 + num`, Lorestones `800 + num`, movement unlocks `851/852`) and
+  only change the wearer's own numbers (damage, kindle, cooldowns, shells, revive speed...).
+
 ## Threading (client)
 
 Godot objects are only touched on the main thread. `NetClient::connect` spawns a dedicated
@@ -232,11 +273,12 @@ because `focus_entered` handlers need `&mut Game`, which is bound while a screen
 
 ### Character save
 
-`{"version": 3, "character": {...}}`, written atomically. Loading is tolerant: missing fields
+`{"version": 4, "character": {...}}`, written atomically. Loading is tolerant: missing fields
 take defaults, unknown fields are ignored, unknown item ids are dropped, version-1 saves (the
-pre-RPG format) are migrated and version-2 saves load as-is (v3 only added `econ` — title,
-bounties, buy-back, today's shop purchases — and item `upgrades`). A save from a newer game
-version is refused rather than truncated.
+pre-RPG format) are migrated and version-2/3 saves load as-is (v3 only added `econ` — title,
+bounties, buy-back, today's shop purchases — and item `upgrades`; v4 only added `kit` —
+learned abilities, the ability bar, worn relics, movement unlocks — and level unlocks are
+applied on load). A save from a newer game version is refused rather than truncated.
 
 ### Account save and economy
 

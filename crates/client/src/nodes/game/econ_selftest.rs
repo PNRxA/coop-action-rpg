@@ -518,13 +518,17 @@ impl Game {
                 Self::echeck(
                     t,
                     back.as_ref().is_ok_and(|c| *c == self.character),
-                    "character save/reload round-trips (v3)",
+                    "character save/reload round-trips",
                 );
                 let text = std::fs::read_to_string(&self.save_path).unwrap_or_default();
                 Self::echeck(
                     t,
-                    text.contains("\"version\": 3") && text.contains("\"econ\""),
-                    "save written as version 3",
+                    text.contains(&format!(
+                        "\"version\": {}",
+                        crate::logic::character::SAVE_VERSION
+                    )) && text.contains("\"econ\"")
+                        && text.contains("\"kit\""),
+                    "save written as the current version",
                 );
                 let mem = self.acct().clone();
                 self.reload_account();

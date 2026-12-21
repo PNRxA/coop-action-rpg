@@ -87,7 +87,7 @@ impl AbilityHud {
         root.add_child(&bar);
 
         let mut text = small_label("Kindle 0");
-        text.set_position(Vector2::new(x0, y0 - 19.0));
+        text.set_position(Vector2::new(x0, y0 - 21.0));
         root.add_child(&text);
 
         let mut channel = ProgressBar::new_alloc();
@@ -145,7 +145,7 @@ impl AbilityHud {
 
         let mut status = godot::classes::HBoxContainer::new_alloc();
         status.add_theme_constant_override("separation", 2);
-        status.set_position(Vector2::new(x0, y0 - 32.0));
+        status.set_position(Vector2::new(x0 - 2.0, y0 - 36.0));
         status.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&status);
 

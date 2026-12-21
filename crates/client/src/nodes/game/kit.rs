@@ -157,6 +157,9 @@ pub(super) struct KitSession {
     hurt_self_done: bool,
     bot_t: f32,
     bot_slot: usize,
+    /// Kit bot: holding attack to charge a heavy swing (seconds left) and its cooldown.
+    bot_charge: f32,
+    bot_charge_cd: f32,
     pub casts: u32,
     time: f32,
 }
@@ -200,6 +203,8 @@ impl KitSession {
             hurt_self_done: false,
             bot_t: 1.0,
             bot_slot: 0,
+            bot_charge: 0.0,
+            bot_charge_cd: 3.0,
             casts: 0,
             time: 0.0,
         }
@@ -399,6 +404,29 @@ impl Game {
                 mend = m;
                 if idle {
                     input = MoveInput::default();
+                } else {
+                    // Now and then hold the swing to release a charged heavy (class special).
+                    let me = s.player.bind().feet();
+                    let near = s.enemies.values().any(|e| {
+                        let e = e.bind();
+                        e.alive() && (e.feet() - me).length() < 60.0
+                    });
+                    s.kit.bot_charge_cd -= dt;
+                    if s.kit.bot_charge > 0.0 {
+                        // Hold until the charge is complete, then let go (release = heavy).
+                        s.kit.bot_charge -= dt;
+                        input.attack_pressed = false;
+                        if s.player.bind().controller().charged() {
+                            s.kit.bot_charge = 0.0;
+                        } else {
+                            input.attack_held = true;
+                        }
+                    } else if s.kit.bot_charge_cd <= 0.0 && near {
+                        s.kit.bot_charge = 2.0;
+                        s.kit.bot_charge_cd = 4.0;
+                        input.attack_held = true;
+                        input.attack_pressed = false;
+                    }
                 }
             }
         } else if !self.menu_is_open() {

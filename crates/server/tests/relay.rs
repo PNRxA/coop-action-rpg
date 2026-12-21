@@ -687,3 +687,94 @@ async fn boss_fight_state_reaches_late_joiners() {
     let zd = set_zone(&mut d, "arena").await;
     assert_eq!(zd.props, vec![("arena/gate0".to_owned(), 1)]);
 }
+
+/// Protocol v5: ability casts, support pulses, heals and status hits are relayed in order
+/// within the zone, and player/entity status masks survive the snapshot path (late joiner).
+#[tokio::test]
+async fn abilities_and_statuses_are_relayed() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "kit").await;
+    set_zone(&mut a, "rootwound").await;
+    let (mut b, _wb) = TestClient::join(&addr, "Bob", "kit").await;
+    set_zone(&mut b, "rootwound").await;
+    a.recv_until(|m| matches!(m, ServerMsg::PlayerJoined(_)))
+        .await;
+
+    // A casts a party heal; B heals itself and reports it.
+    let cast = GameEvent::AbilityCast {
+        ability: 6,
+        pos: [10.0, 20.0],
+        dir: [1.0, 0.0],
+        windup: 0.35,
+    };
+    let pulse = GameEvent::SupportPulse {
+        ability: 6,
+        pos: [10.0, 20.0],
+        radius: 112.0,
+        heal_pct: 22,
+        heal_bonus_pct: 5,
+        status: 255,
+        secs: 0.0,
+        power: 0,
+    };
+    a.send(ClientMsg::Event(cast.clone())).await;
+    a.send(ClientMsg::Event(pulse.clone())).await;
+    for want in [cast, pulse] {
+        let got = b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await;
+        assert_eq!(
+            got,
+            ServerMsg::Event {
+                from: wa.your_id,
+                event: want
+            }
+        );
+    }
+    let healed = GameEvent::PlayerHealed {
+        amount: 7,
+        hp: 21,
+        by: Some(wa.your_id),
+    };
+    b.send(ClientMsg::Event(healed.clone())).await;
+    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { event, .. } => assert_eq!(event, healed),
+        other => panic!("{other:?}"),
+    }
+
+    // B hits an enemy with a status; A (the authority) gets the whole hit.
+    let hit = GameEvent::EntityHitStatus {
+        seq: 1,
+        entity: EntityId(3),
+        damage: 9,
+        crit: false,
+        knockback: [1.0, 0.0],
+        status: 2,
+        secs: 5.0,
+        power: 3,
+        stacks: 2,
+    };
+    b.send(ClientMsg::Event(hit.clone())).await;
+    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { event, .. } => assert_eq!(event, hit),
+        other => panic!("{other:?}"),
+    }
+
+    // Status masks ride on the snapshots and reach a late joiner.
+    a.send(ClientMsg::State(PlayerState {
+        status: 0b10_0000,
+        ..state_at(3.0)
+    }))
+    .await;
+    a.send(ClientMsg::EntityStates(vec![EntityState {
+        id: EntityId(3),
+        hp: 4,
+        status: 0b100,
+        ..Default::default()
+    }]))
+    .await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let (mut c, _) = TestClient::join(&addr, "Cid", "kit").await;
+    let zw = set_zone(&mut c, "rootwound").await;
+    let alice = zw.players.iter().find(|p| p.id == wa.your_id).unwrap();
+    assert_eq!(alice.state.unwrap().status, 0b10_0000);
+    assert_eq!(zw.entities[0].status, 0b100);
+}

@@ -63,6 +63,9 @@ Open `godot/` in the Godot editor to work on scenes (`just editor`). Release bui
 | Slash | J or X | X / Square |
 | Dash | K, C or Shift | RB / RT |
 | Drink a tonic (quick-use, 4 s cooldown) | Q | Y / Triangle |
+| Abilities on the bar (slots 1-3) | 1 / 2 / 3 (or U / I / O) | hold LT + X / Y / B |
+| Hearthmend (channelled self-heal, costs kindle) | R | hold LT + A |
+| Charged class special | hold Slash, release | hold X, release |
 | Inventory | Tab or I | Back / Select |
 | Character menu (inventory, sheet, wardrobe, quit) | Esc | Start |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
@@ -96,6 +99,8 @@ godot --path godot -- --solo --bot --route=2,1     # bot walks to exit 2, then e
 godot --path godot -- --solo --bot --fight --zone=rootwound --enemies=stonehorn  # every spawner = that kind
 godot --path godot -- ... --hit-mul=6 --invulnerable --all-elite  # test hooks (damage x6, no damage taken, elites)
 godot --path godot -- --solo --bot --fight --zone=shardcrown_arena --shots=/tmp/b --shot-every=1  # boss shots
+godot --path godot -- --solo --bot --fight --kit-bot --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound   # ability bot
+godot --path godot -- ... --hurt-self=6            # test hook: drop to 40% HP 6 s in (heals, Hearthmend)
 ```
 
 Characters are saved client-side in Godot's `user://characters/` directory (one versioned JSON
@@ -149,6 +154,39 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
   `cargo test -p coop-client balance_sim -- --nocapture` plays out income and XP per zone for
   levels 1–30 and fails if a curve leaves the bounds in its `sim` block.
 
+### Abilities, relics and statuses
+
+- **Kindle** (the second resource, a warm orange meter bottom right) fills when your hits land
+  (more for charged heavies, crits and pogos) and is spent on abilities and **Hearthmend**: kneel
+  for 1.1 s and draw warmth from it (heals a third of your Max HP; it roots you, and taking
+  damage or being staggered breaks it).
+- **Abilities** (`godot/data/abilities.json`, 11 to start): Cinder Bolt (burning bolt),
+  Rootquake (staggering ground burst; plunges first in the air), Wisp Step (blink with
+  i-frames), Gyre Cut (spinning cut, hangs in the air), Barkward (a shell that blunts the next
+  hit), Lantern Pulse (heals you and nearby allies), Moonhook (returning blade), Glare Lure
+  (a decoy lantern enemies chase, bursts at the end), Quickening Chime (party haste), Rime
+  Thistle (chilling burst), Spore Veil (poison cloud). Each has a kindle cost, a cooldown, a
+  telegraph and scales with your stats (damage with Attack, heals with Max HP, shells with
+  Defence, cooldowns with Agility). Three go on the **ability bar** (character menu → Abilities).
+  They are learned by level (Cinder Bolt 2, Barkward 3, Wisp Step 4, Rootquake 6, Glare Lure
+  10), from **Lorestones** (elites, bosses, chests, Pell's Wares, the forge).
+- **Weapon classes** each have their own swing feel (reach, speed, knockback, combo length 1-4
+  with a stronger finisher) and a **class special** on the charged heavy swing: Riposte Flurry
+  (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
+  Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
+  (scythe).
+- **Relics** (`godot/data/relics.json`, 25): passive equippables in relic slots that grow with
+  level (1 at Lv 1 → 5 at Lv 30): more kindle per hit, a second air dash, full-health waves,
+  thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster revives, on-hit
+  burn/chill/poison, shells, a lethal-blow save and more. Copies stack per the relic's rule
+  (unique / add / diminishing), some pairs exclude each other. They drop from elites, bosses
+  and chests; some are sold by Pell or forged (Relics recipes).
+- **Statuses** (`godot/data/statuses.json`): burn, chill (slow), poison (stacks), stagger,
+  shielded, haste — on players and enemies, with icons over heads and on the HUD. Some enemy
+  attacks inflict them (spitter globs poison, colossus orbs burn, shockwaves stagger).
+- **Movement unlocks**: wall jump (Lv 4 or Mossgrip Claws) and double jump (Lv 14 or Updraft
+  Plume, from bosses), saved per character.
+
 ### Enemies and the boss
 
 - **Roster** (`godot/data/enemies.json`, AI in `crates/client/src/logic/enemy_ai/`): Shellgrub
@@ -196,7 +234,8 @@ cargo test --workspace          # includes a real server + WebSocket clients int
 cargo run -p coop-client --bin validate-levels   # zone files + exit graph (`just levels`)
 GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, RPG, zone travel, co-op,
                                           # shared combat, zone change mid-fight, shared gates,
-                                          # every enemy kind, elites, boss solo + co-op
+                                          # every enemy kind, elites, boss solo + co-op,
+                                          # abilities solo + co-op (party heal, statuses)
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of these on Linux, including the Godot smoke test.
