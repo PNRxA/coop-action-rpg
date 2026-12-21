@@ -19,6 +19,9 @@ mod frontend;
 mod frontend_selftest;
 mod menus;
 mod pause;
+mod quest_log;
+mod quest_selftest;
+mod quests;
 mod rpg;
 mod selftest;
 mod skills;
@@ -90,6 +93,8 @@ struct Session {
     kit: kit::KitSession,
     /// Skill XP, toasts, sprint / zone haste, auras (see `game/skills.rs`).
     skills: skills::SkillSession,
+    /// NPCs, dialogue, quests, the quest tracker (see `game/quests.rs`).
+    quests: quests::QuestSession,
 }
 
 impl Session {
@@ -158,6 +163,7 @@ impl INode for Game {
         install_enemy_roster();
         install_kit_data();
         install_skill_data();
+        install_quest_data();
         let args: Vec<String> = Os::singleton()
             .get_cmdline_user_args()
             .as_slice()
@@ -266,6 +272,8 @@ impl INode for Game {
             let covered =
                 s.zone.overlay_open() || self.pause.as_ref().is_some_and(|p| p.in_settings);
             s.rpg.hud.set_visible(!covered);
+            let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
+            s.quests.set_hud_visible(!covered && !menu);
         }
     }
 
@@ -353,6 +361,42 @@ fn install_skill_data() {
             crate::logic::skills::skills().skills.len()
         ),
         Err(e) => godot_warn!("skills data: {e}; using the built-in copy"),
+    }
+}
+
+/// Loads `res://data/{npcs,dialogue,quests}.json` (+ `skills.json` `quest_xp`) into the quest
+/// catalogue (the build's copies if any is missing or broken).
+fn install_quest_data() {
+    use crate::logic::quests::data::{
+        DIALOGUE_EMBEDDED, DIALOGUE_PATH, NPCS_EMBEDDED, NPCS_PATH, QUESTS_EMBEDDED, QUESTS_PATH,
+        install,
+    };
+    use crate::logic::skills::data::{SKILLS_EMBEDDED, SKILLS_PATH};
+    let read = |path: &str, fallback: &'static str| -> String {
+        if godot::classes::FileAccess::file_exists(path) {
+            godot::classes::FileAccess::get_file_as_string(path).to_string()
+        } else {
+            godot_warn!("{path} missing; using the built-in copy");
+            fallback.to_owned()
+        }
+    };
+    let (n, d, q, s) = (
+        read(NPCS_PATH, NPCS_EMBEDDED),
+        read(DIALOGUE_PATH, DIALOGUE_EMBEDDED),
+        read(QUESTS_PATH, QUESTS_EMBEDDED),
+        read(SKILLS_PATH, SKILLS_EMBEDDED),
+    );
+    match install(&n, &d, &q, &s) {
+        Ok(()) => {
+            let c = crate::logic::quests::quests();
+            godot_print!(
+                "[quest] data: {} npcs, {} dialogues, {} quests",
+                c.npcs.len(),
+                c.dialogues.len(),
+                c.quests.len()
+            );
+        }
+        Err(e) => godot_warn!("quest data: {e}; using the built-in copies"),
     }
 }
 
@@ -680,6 +724,7 @@ impl Game {
         rpg.hud.set_portrait(&look);
         let social = social::SocialSession::new(&mut layer);
         let skills = skills::SkillSession::new(&mut layer);
+        let quests = quests::QuestSession::new(&mut layer);
 
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
@@ -723,8 +768,10 @@ impl Game {
             zone,
             kit,
             skills,
+            quests,
         };
         self.kit_refresh(&mut s);
+        self.quests_session_started(&mut s);
         self.zone_session_started(&mut s);
         let mode = if s.net.is_some() { "online" } else { "solo" };
         s.toast(format!(
@@ -746,8 +793,10 @@ impl Game {
             mut social,
             mut kit,
             mut skills,
+            mut quests,
             ..
         } = s;
+        quests.free();
         skills.free();
         kit.free();
         rpg.free();
@@ -773,7 +822,8 @@ impl Game {
 
         // 2. Input.
         let zone_input = self.zone_input(s, dt);
-        let input = if self.menu_is_open() || s.social.captures_input() {
+        let input = if self.menu_is_open() || s.social.captures_input() || s.quests.captures_input()
+        {
             MoveInput::default()
         } else if let Some(i) = zone_input {
             i
@@ -784,6 +834,7 @@ impl Game {
         };
         let input = self.combat_input(s, input, dt);
         let input = self.kit_input(s, input, dt);
+        let input = self.quest_input(s, input);
 
         // 3. Local player.
         let boxes: Vec<_> = s
@@ -800,6 +851,9 @@ impl Game {
         self.combat_after_player(s, &out, dt);
         // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
         self.skills_after_player(s, &out, dt);
+        self.quests_after_player(s, &out);
+        // NPCs, dialogue, quest events (before the props: Up next to an NPC talks).
+        self.quests_tick(s, dt);
         // 3b. Zone: exits, props, hazards, checkpoints.
         self.tick_zone(s, dt);
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {
@@ -825,7 +879,8 @@ impl Game {
         self.combat_post(s, dt);
 
         // 6b. Loot, chests, checkpoints, potions, HUD.
-        let accept = !self.menu_is_open() && !s.social.captures_input();
+        let accept =
+            !self.menu_is_open() && !s.social.captures_input() && !s.quests.captures_input();
         self.rpg_tick(s, dt, accept);
 
         // 7. Outgoing snapshots.
@@ -1104,6 +1159,7 @@ impl Game {
                 combat,
                 ..
             } => self.skills_on_remote_level_up(s, from, skill, level, combat),
+            GameEvent::Talking { active } => self.quests_on_remote_talking(s, from, active),
             other => self.handle_combat_event(s, from, other),
         }
     }

@@ -657,8 +657,11 @@ impl Game {
             .map_or(node.to_owned(), |n| n.name.clone());
         let ok = match self.character.buy_node(skill, node) {
             Ok(r) => {
-                crate::nodes::audio::play(crate::logic::audio::ev::EQUIP);
+                crate::nodes::audio::play("skill_node_learned");
                 godot_print!("[skills] bought {skill}/{node} rank {r}");
+                self.quest_event_now(crate::logic::quests::QuestEvent::BuyNode {
+                    skill: skill.to_owned(),
+                });
                 self.menu_message(format!("Learned {name} (rank {r})"));
                 true
             }

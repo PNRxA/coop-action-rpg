@@ -36,12 +36,15 @@ pub(super) enum Tab {
     /// Ability bar, relics, movement unlocks (`game/kit_menu.rs`).
     Abilities,
     Wardrobe,
+    /// The quest log (`game/quest_log.rs`).
+    Quests,
 }
 
 impl Tab {
-    const ALL: [Tab; 5] = [
+    const ALL: [Tab; 6] = [
         Tab::Inventory,
         Tab::Character,
+        Tab::Quests,
         Tab::Skills,
         Tab::Abilities,
         Tab::Wardrobe,
@@ -53,6 +56,7 @@ impl Tab {
             Tab::Skills => "Skills",
             Tab::Abilities => "Kit",
             Tab::Wardrobe => "Wardrobe",
+            Tab::Quests => "Quests",
         }
     }
 }
@@ -82,6 +86,8 @@ pub(super) enum Focus {
     KitLearned(usize),
     KitWorn(usize),
     KitBag(usize),
+    /// Quest log: a quest in the list.
+    Quest(usize),
 }
 
 /// What an action list refers to.
@@ -301,6 +307,7 @@ impl Game {
             confirm_respec: false,
         });
         self.menu_rebuild();
+        self.quest_menu_event(tab);
         crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
         godot_print!("[ui] menu opened: {}", tab.title());
     }
@@ -316,6 +323,14 @@ impl Game {
 
     /// Menu hotkeys, run every physics frame before the session tick (also while paused).
     pub(super) fn menu_hotkeys(&mut self) {
+        if let Some(tab) = self.session.as_mut().and_then(|s| s.quests.open_tab.take()) {
+            self.open_menu(tab);
+            return;
+        }
+        // Quest tests peek at menus (the solo simulation is paused meanwhile).
+        if self.quest_test_menu_frame() {
+            return;
+        }
         if self.session.is_none() || self.opts.bot {
             return;
         }
@@ -327,6 +342,14 @@ impl Game {
             .session
             .as_ref()
             .is_some_and(|s| s.social.blocks_hotkeys())
+        {
+            return;
+        }
+        // The dialogue box handles its own keys.
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|s| s.quests.dialogue_open())
         {
             return;
         }
@@ -413,6 +436,20 @@ impl Game {
             m.focus = Focus::Tab(tab);
         }
         self.menu_rebuild();
+        self.quest_menu_event(tab);
+    }
+
+    /// Opening a tab counts for the tutorial ("open your Skills").
+    fn quest_menu_event(&mut self, tab: Tab) {
+        use crate::logic::quests::QuestEvent;
+        use crate::logic::quests::data::Action;
+        let a = match tab {
+            Tab::Skills => Action::SkillsMenu,
+            Tab::Abilities => Action::KitMenu,
+            Tab::Quests => Action::QuestLog,
+            _ => return,
+        };
+        self.quest_event_now(QuestEvent::Action(a));
     }
 
     pub(super) fn menu_select(&mut self, sel: Sel) {
@@ -720,6 +757,8 @@ impl Game {
                 self.kit_details(f)
             }
             Focus::Skill(_) | Focus::Node(_) | Focus::SkillButton(_) => self.skills_details(f),
+            Focus::Quest(k) => self.quest_details(k),
+            Focus::Tab(Tab::Quests) => self.quest_details(0),
             _ => vec![(
                 "Select an item: Enter / (A)\nBack: Esc / (B)".to_owned(),
                 theme::COL_DIM,
@@ -806,6 +845,7 @@ impl Game {
             Tab::Skills => self.build_skills_tab(&mut m, &mut body),
             Tab::Abilities => self.build_kit_tab(&mut m, &mut body),
             Tab::Wardrobe => self.build_wardrobe(&mut m, &mut body),
+            Tab::Quests => self.build_quest_tab(&mut m, &mut body),
         }
         col.add_child(&body);
 
@@ -847,6 +887,10 @@ impl Game {
             write_lines(rt, &lines);
         }
         self.rpg.menu = Some(m);
+    }
+
+    pub(super) fn connect_focus_pub(&self, b: &Gd<Button>, f: Focus) {
+        self.connect_focus(b, f);
     }
 
     fn connect_focus(&self, b: &Gd<Button>, f: Focus) {

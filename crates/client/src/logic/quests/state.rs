@@ -112,6 +112,7 @@ pub enum Note {
     /// An objective advanced (`quest`, step, objective index, now, of).
     Progress {
         quest: String,
+        step: usize,
         obj: usize,
         now: u32,
         of: u32,
@@ -311,8 +312,10 @@ impl QuestSave {
                     let p = self.active.get_mut(&id).expect("active");
                     let c = &mut p.counts[i];
                     *c = (*c + add).min(o.count);
+                    let step = p.step;
                     notes.push(Note::Progress {
                         quest: id.clone(),
+                        step,
                         obj: i,
                         now: *c,
                         of: o.count,
@@ -369,6 +372,7 @@ impl QuestSave {
                         changed = true;
                         notes.push(Note::Progress {
                             quest: id.clone(),
+                            step: p.step,
                             obj: i,
                             now,
                             of: o.count,

@@ -220,3 +220,57 @@ pub fn build(
     ));
     root
 }
+
+/// Quest markers on a map built by [`build`]: a gold diamond on each zone an active quest
+/// points at, and a legend line per zone (bottom right).
+pub fn add_quest_marks(
+    root: &mut Gd<Control>,
+    world: &WorldDef,
+    marks: &std::collections::BTreeMap<String, Vec<String>>,
+) {
+    let (x0, y0, x1, y1) = world.bounds();
+    let (w, h) = ((x1 - x0).max(1) as f32, (y1 - y0).max(1) as f32);
+    let scale = (AREA.size.x / w).min(AREA.size.y / h);
+    let origin = AREA.position
+        + Vector2::new(
+            (AREA.size.x - w * scale) / 2.0,
+            (AREA.size.y - h * scale) / 2.0,
+        );
+    let mut legend_y = AREA.position.y + AREA.size.y + 4.0;
+    for (zone, names) in marks {
+        let Some(z) = world.zone(zone) else { continue };
+        let r = map_rect(z);
+        let c = origin
+            + Vector2::new(
+                ((r.x0 + r.x1) as f32 / 2.0 - x0 as f32) * scale,
+                ((r.y0 + r.y1) as f32 / 2.0 - y0 as f32) * scale,
+            );
+        // A diamond: three stacked bars.
+        for (dy, half) in [
+            (-3.0, 1.0),
+            (-2.0, 2.0),
+            (-1.0, 3.0),
+            (0.0, 3.0),
+            (1.0, 2.0),
+            (2.0, 1.0),
+        ] {
+            let mut bar = rect(
+                c + Vector2::new(-half, dy - 6.0),
+                Vector2::new(half * 2.0, 1.0),
+                theme::COL_ACCENT,
+            );
+            bar.set_z_index(2);
+            root.add_child(&bar);
+        }
+        let mut l = label(
+            &format!("! {}: {}", z.name, names.join(", ")),
+            Vector2::new(330.0, legend_y),
+            8,
+            theme::COL_ACCENT,
+        );
+        l.set_size(Vector2::new(300.0, 9.0));
+        l.set_clip_text(true);
+        root.add_child(&l);
+        legend_y += 9.0;
+    }
+}

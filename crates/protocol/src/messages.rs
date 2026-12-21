@@ -344,6 +344,12 @@ pub enum GameEvent {
         combat: u16,
         total: u16,
     },
+    // ---- Quests (protocol v9). Append new variants below; never reorder. ----
+    /// The sender opened (`true`) or closed a dialogue with an NPC. Cosmetic: a small
+    /// "talking" bubble over them (the world never pauses for it).
+    Talking {
+        active: bool,
+    },
 }
 
 /// Public profile of a player (`GameEvent::Profile`, protocol v6). Cosmetic only.
