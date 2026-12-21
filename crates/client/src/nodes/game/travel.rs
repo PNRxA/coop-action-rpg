@@ -983,7 +983,11 @@ impl Game {
             return Some(MoveInput::default());
         }
         // (Not while typing a chat line / using the emote wheel.)
-        if !self.opts.bot && !s.social.captures_input() && just("world_map") {
+        if !self.opts.bot
+            && !s.social.captures_input()
+            && !s.lodging.captures_input()
+            && just("world_map")
+        {
             self.open_map(s);
             return Some(MoveInput::default());
         }

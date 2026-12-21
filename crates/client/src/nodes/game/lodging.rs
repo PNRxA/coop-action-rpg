@@ -402,15 +402,16 @@ impl Game {
         if dropped > 0 {
             godot_print!("[lodge] {dropped} piece(s) no longer fit the room: back in storage");
         }
-        let acct = self.acct().clone();
+        // (The account is loaded first: a stashed weapon on a rack must still count as owned.)
+        let acct = self.account().clone();
         lg::prune_displays(&mut self.character, &acct);
         let layout = self.lodging_layout();
         s.lodging.shown = Some(wire::from_wire(&layout, cat));
     }
 
     /// The owner's layout for the wire.
-    pub(super) fn lodging_layout(&self) -> LodgingLayout {
-        let comp = self.acct().compendium.clone();
+    pub(super) fn lodging_layout(&mut self) -> LodgingLayout {
+        let comp = self.account().compendium.clone();
         let t = trophies::earned(&self.character, &comp);
         let companion = self.character.effective_appearance().style.companion;
         wire::to_wire(&self.character.lodging, catalog(), &t, companion)

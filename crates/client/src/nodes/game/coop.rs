@@ -331,7 +331,10 @@ impl Game {
             self.party_window_keys(s);
             return Some(MoveInput::default());
         }
-        let blocked = self.menu_is_open() || s.social.captures_input() || s.quests.captures_input();
+        let blocked = self.menu_is_open()
+            || s.social.captures_input()
+            || s.quests.captures_input()
+            || s.lodging.captures_input();
         if !blocked && just("party") && !s.zone.overlay_open() {
             self.party_window_open(s);
             return Some(MoveInput::default());

@@ -966,6 +966,7 @@ impl Game {
         self.social_test_tick(s, dt);
         let ui_now = self.menu_is_open()
             || s.quests.dialogue_open()
+            || s.lodging.captures_input()
             || s.zone.overlay_open()
             || self.prof_busy(s);
         let ui_had_keys = std::mem::replace(&mut s.social.ui_had_keys, ui_now);
