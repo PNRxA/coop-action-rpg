@@ -100,7 +100,7 @@ pub(super) enum Arrival {
 pub(super) enum Discovery {
     /// A zone entered for the first time by this character.
     Zone,
-    /// A secret wall walked through for the first time this session.
+    /// A secret wall walked through for the first time by this character.
     Secret,
     /// A waypoint lit for the first time by this character.
     Waypoint,
@@ -571,6 +571,13 @@ impl Game {
         s.world_root.add_child(&root);
         s.world_root.move_child(&root, 0);
         s.zone.secrets = build_zone_tiles(zone, &mut root);
+        // Secrets this character found before start translucent (and give no XP again).
+        let prefix = format!("{}#", zone.id);
+        for key in &s.zone.progress.secrets {
+            if let Some(i) = key.strip_prefix(&prefix).and_then(|g| g.parse().ok()) {
+                s.zone.secrets.mark_found(i);
+            }
+        }
         s.zone.backdrop = Some(Backdrop::new(zone.biome, &mut root));
         crate::nodes::audio::biome(zone.biome.id());
         // Waypoints this character lit before start lit.
@@ -1371,11 +1378,15 @@ impl Game {
             (p.feet(), p.alive(), p.hurtbox(), p.attack_box())
         };
 
-        if s.zone.secrets.update(feet, dt) {
-            godot_print!("[zone] secret passage found in {}", s.zone.zone_id);
-            let zone = s.zone.zone_id.clone();
-            self.on_discovery(s, Discovery::Secret, &zone);
-            s.toast("A hidden passage!");
+        if let Some(group) = s.zone.secrets.update(feet, dt) {
+            // Once per character (saved in the world progress), not once per zone visit.
+            let key = format!("{}#{group}", s.zone.zone_id);
+            if s.zone.progress.secrets.insert(key.clone()) {
+                godot_print!("[zone] secret passage found: {key}");
+                s.zone.save_progress();
+                self.on_discovery(s, Discovery::Secret, &key);
+                s.toast("A hidden passage!");
+            }
         }
 
         // Death -> respawn at the checkpoint, which may be in another zone.

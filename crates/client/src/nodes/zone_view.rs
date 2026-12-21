@@ -341,21 +341,30 @@ pub struct SecretWalls {
 }
 
 impl SecretWalls {
+    /// Marks group `index` as found before (a previous visit): it starts translucent.
+    pub fn mark_found(&mut self, index: usize) {
+        if let Some((layer, _, found, alpha)) = self.groups.get_mut(index) {
+            *found = true;
+            *alpha = 0.75;
+            layer.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.75));
+        }
+    }
+
     /// Fades groups by whether the player's body (cells at the feet and chest) is inside.
-    /// Returns true the first time a group is entered.
-    pub fn update(&mut self, feet: crate::logic::math::V2, dt: f32) -> bool {
+    /// Returns the index of a group entered for the first time since the zone was built.
+    pub fn update(&mut self, feet: crate::logic::math::V2, dt: f32) -> Option<usize> {
         let tile = crate::logic::zone::TILE;
         let cx = (feet.x / tile).floor() as i32;
         let body = [
             (cx, ((feet.y - 4.0) / tile).floor() as i32),
             (cx, ((feet.y - 20.0) / tile).floor() as i32),
         ];
-        let mut first = false;
-        for (layer, cells, found, alpha) in &mut self.groups {
+        let mut first = None;
+        for (i, (layer, cells, found, alpha)) in self.groups.iter_mut().enumerate() {
             let inside = cells.iter().any(|c| body.contains(c));
             if inside && !*found {
                 *found = true;
-                first = true;
+                first = Some(i);
             }
             let target = if inside {
                 0.3

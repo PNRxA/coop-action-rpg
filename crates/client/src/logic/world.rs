@@ -232,6 +232,9 @@ pub struct WorldProgress {
     /// Zones whose fast-travel waypoint this character has lit (touched).
     #[serde(default)]
     pub waypoints: BTreeSet<String>,
+    /// Secret-wall groups this character has found (`zone#group`): exploration XP once each.
+    #[serde(default)]
+    pub secrets: BTreeSet<String>,
 }
 
 impl WorldProgress {
@@ -319,6 +322,25 @@ mod tests {
         assert!(old.waypoints.is_empty() && old.last_zone.as_deref() == Some("a"));
         let back = WorldProgress::from_json(&p.to_json());
         assert_eq!(back, p);
+    }
+
+    #[test]
+    fn found_secrets_are_remembered_across_sessions() {
+        // Regression: secret-wall exploration XP used to repeat on every zone visit / session.
+        let mut p = WorldProgress::default();
+        assert!(p.secrets.insert("a#0".into()));
+        let back = WorldProgress::from_json(&p.to_json());
+        assert!(back.secrets.contains("a#0"));
+        let mut back = back;
+        assert!(
+            !back.secrets.insert("a#0".into()),
+            "found once per character"
+        );
+        assert!(
+            WorldProgress::from_json(r#"{"discovered":["a"]}"#)
+                .secrets
+                .is_empty()
+        );
     }
 
     #[test]
