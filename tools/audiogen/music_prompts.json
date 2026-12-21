@@ -1,5 +1,32 @@
 {
- "exploration_ruins": {"use": "Exploration BGM for the overgrown underground ruins biome (loop)", "length_ms": 80000, "prompt": "Original instrumental video game exploration theme for overgrown underground ancient ruins. Calm, moody yet warm and melodic; soft plucked harp-like arpeggios, mellow warm pads, gentle hand percussion, light retro synth lead with subtle chiptune flavour, sense of wonder and quiet melancholy. Slow tempo around 80 BPM, steady mood throughout with no big ending so it can loop. No vocals."},
- "combat_boss": {"use": "Tense combat / boss fight BGM (loop)", "length_ms": 75000, "prompt": "Original instrumental video game boss battle theme set deep underground. Tense, driving and dark but melodic; pounding low drums and taiko-like hits, urgent pulsing bass, staccato strings, gritty retro synth lead with light chiptune flavour, ominous choir-like pad without words. Fast tempo around 150 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals."},
- "title_menu": {"use": "Title screen / main menu theme (loop)", "length_ms": 60000, "prompt": "Original instrumental title screen theme for a fantasy adventure game about exploring ancient ruins. Atmospheric and inviting, a memorable gentle melody on a soft retro synth bell over warm evolving pads and a slow heartbeat-like pulse, hints of mystery and hope. Slow tempo around 70 BPM, consistent mood with no final ending so it can loop. No vocals."}
+ "exploration_ruins": {
+  "use": "Exploration BGM for the overgrown underground ruins biome (loop)",
+  "length_ms": 80000,
+  "prompt": "Original instrumental video game exploration theme for overgrown underground ancient ruins. Calm, moody yet warm and melodic; soft plucked harp-like arpeggios, mellow warm pads, gentle hand percussion, light retro synth lead with subtle chiptune flavour, sense of wonder and quiet melancholy. Slow tempo around 80 BPM, steady mood throughout with no big ending so it can loop. No vocals."
+ },
+ "combat_boss": {
+  "use": "Tense combat / boss fight BGM (loop)",
+  "length_ms": 75000,
+  "prompt": "Original instrumental video game boss battle theme set deep underground. Tense, driving and dark but melodic; pounding low drums and taiko-like hits, urgent pulsing bass, staccato strings, gritty retro synth lead with light chiptune flavour, ominous choir-like pad without words. Fast tempo around 150 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals."
+ },
+ "title_menu": {
+  "use": "Title screen / main menu theme (loop)",
+  "length_ms": 60000,
+  "prompt": "Original instrumental title screen theme for a fantasy adventure game about exploring ancient ruins. Atmospheric and inviting, a memorable gentle melody on a soft retro synth bell over warm evolving pads and a slow heartbeat-like pulse, hints of mystery and hope. Slow tempo around 70 BPM, consistent mood with no final ending so it can loop. No vocals."
+ },
+ "exploration_caverns": {
+  "use": "Exploration BGM for the crystal caverns biome (loop)",
+  "length_ms": 80000,
+  "prompt": "Original instrumental video game exploration theme for vast glowing crystal caverns deep underground. Ethereal, glassy and spacious; shimmering glass-bell and celesta-like arpeggios, slow airy pads, soft sub bass swells, gentle sparse percussion, light retro synth lead with subtle chiptune flavour, a feeling of cold beauty and quiet awe. Slow tempo around 76 BPM, steady mood throughout with no big ending so it can loop. No vocals."
+ },
+ "exploration_foundry": {
+  "use": "Exploration BGM for the Cinderworks (abandoned ember-lit foundry) biome (loop)",
+  "length_ms": 80000,
+  "prompt": "Original instrumental video game exploration theme for an abandoned ember-lit underground foundry. Dark, warm and rhythmic; slow mechanical percussion of distant hammers and metal clinks, deep brass-like drones, plucked low strings, smoky warm synth pads, a melancholic retro synth lead with subtle chiptune flavour, sense of heat, rust and forgotten industry. Moderate tempo around 90 BPM, steady mood throughout with no big ending so it can loop. No vocals."
+ },
+ "boss_kilnwraith": {
+  "use": "Second boss fight BGM (Kilnwraith, Cinderworks) (loop)",
+  "length_ms": 75000,
+  "prompt": "Original instrumental video game boss battle theme against a fast, agile fire spirit in a burning foundry. Frantic and fiery but melodic; rapid driving percussion with metallic anvil hits, fast staccato strings and spiraling runs, aggressive distorted retro synth lead with light chiptune flavour, roaring low brass stabs. Fast tempo around 165 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals."
+ }
 }
