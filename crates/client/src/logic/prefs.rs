@@ -49,7 +49,11 @@ pub enum PromptStyle {
 }
 
 impl PromptStyle {
-    pub const ALL: [PromptStyle; 3] = [PromptStyle::Auto, PromptStyle::Keyboard, PromptStyle::Gamepad];
+    pub const ALL: [PromptStyle; 3] = [
+        PromptStyle::Auto,
+        PromptStyle::Keyboard,
+        PromptStyle::Gamepad,
+    ];
     pub fn label(self) -> &'static str {
         match self {
             PromptStyle::Auto => "Last used device",
@@ -129,7 +133,11 @@ fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key
 }
 
 fn clamp_mul(v: f32, max: f32) -> f32 {
-    if v.is_finite() { v.clamp(0.0, max) } else { 1.0 }
+    if v.is_finite() {
+        v.clamp(0.0, max)
+    } else {
+        1.0
+    }
 }
 
 impl Settings {
@@ -196,8 +204,8 @@ pub fn random_world_code(seed: u64) -> String {
         "sunken", "crystal", "gentle", "wild", "rusty", "velvet", "drowsy",
     ];
     const B: [&str; 16] = [
-        "lantern", "grotto", "moth", "spire", "brook", "shell", "hollow", "bell", "root",
-        "shard", "glade", "cairn", "ember", "pool", "nook", "gate",
+        "lantern", "grotto", "moth", "spire", "brook", "shell", "hollow", "bell", "root", "shard",
+        "glade", "cairn", "ember", "pool", "nook", "gate",
     ];
     let mut x = seed ^ 0x9E37_79B9_7F4A_7C15;
     x ^= x >> 33;

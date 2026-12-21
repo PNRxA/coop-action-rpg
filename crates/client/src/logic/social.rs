@@ -96,7 +96,11 @@ pub fn wrap(text: &str, cols: usize, lines: usize) -> Vec<String> {
             words.push_front(a.to_owned());
             continue;
         }
-        let need = if cur.is_empty() { w.len() } else { cur.len() + 1 + w.len() };
+        let need = if cur.is_empty() {
+            w.len()
+        } else {
+            cur.len() + 1 + w.len()
+        };
         if need <= cols {
             if !cur.is_empty() {
                 cur.push(' ');
@@ -174,7 +178,10 @@ mod tests {
 
     #[test]
     fn wrapping() {
-        assert_eq!(wrap("hello there friend", 11, 3), vec!["hello there", "friend"]);
+        assert_eq!(
+            wrap("hello there friend", 11, 3),
+            vec!["hello there", "friend"]
+        );
         assert_eq!(wrap("abcdefghij", 4, 5), vec!["abcd", "efgh", "ij"]);
         let w = wrap("one two three four five six seven", 9, 2);
         assert_eq!(w.len(), 2);

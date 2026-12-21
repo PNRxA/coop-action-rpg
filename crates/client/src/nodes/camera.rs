@@ -87,6 +87,9 @@ impl GameCamera {
         };
         self.trauma.tick(dt, self.shake.decay);
         let (offset, roll) = self.trauma.offset(&self.shake);
+        // Player setting: screen shake intensity (0 = off).
+        let k = super::prefs::shake_scale();
+        let (offset, roll) = (offset * k, roll * k);
         let mut b = self.base_mut();
         b.set_limit_enabled(false);
         b.set_zoom(Vector2::ONE);

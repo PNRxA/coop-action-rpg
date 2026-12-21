@@ -32,16 +32,24 @@ use crate::nodes::combat_hud::{CombatHud, PartyEntry};
 use crate::nodes::fx::{Dust, FxLayer};
 use crate::nodes::player::{PlayerAvatar, TickOut};
 
-/// Reads `res://data/tuning.json` (defaults for anything missing).
+/// Reads `res://data/tuning.json` (defaults for anything missing), with the player's
+/// hit-stop setting applied.
 pub(super) fn load_tuning() -> Tuning {
-    if !FileAccess::file_exists(TUNING_PATH) {
-        return Tuning::default();
-    }
-    let text = FileAccess::get_file_as_string(TUNING_PATH).to_string();
-    Tuning::from_json(&text).unwrap_or_else(|e| {
-        godot_warn!("{TUNING_PATH}: {e}; using defaults");
+    let mut t = if FileAccess::file_exists(TUNING_PATH) {
+        let text = FileAccess::get_file_as_string(TUNING_PATH).to_string();
+        Tuning::from_json(&text).unwrap_or_else(|e| {
+            godot_warn!("{TUNING_PATH}: {e}; using defaults");
+            Tuning::default()
+        })
+    } else {
         Tuning::default()
-    })
+    };
+    let k = crate::nodes::prefs::hitstop_scale();
+    let h = &mut t.hitstop;
+    for v in [&mut h.hit, &mut h.crit, &mut h.kill, &mut h.hurt] {
+        *v *= k;
+    }
+    t
 }
 
 /// Adds the combat input actions (interact, ping) if `project.godot` doesn't define them.

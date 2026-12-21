@@ -244,7 +244,7 @@ impl Game {
     // -- open / close / hotkeys -----------------------------------------------------------------
 
     pub(super) fn menu_is_open(&self) -> bool {
-        self.rpg.menu.is_some() || self.station_is_open()
+        self.rpg.menu.is_some() || self.station_is_open() || self.pause_is_open()
     }
 
     /// Solo play pauses the simulation while a menu is open; co-op never does.
@@ -286,6 +286,17 @@ impl Game {
         if self.session.is_none() || self.opts.bot {
             return;
         }
+        if self.pause_hotkeys() {
+            return;
+        }
+        // Chat line / emote wheel / inspect panel handle their own keys.
+        if self
+            .session
+            .as_ref()
+            .is_some_and(|s| s.social.blocks_hotkeys())
+        {
+            return;
+        }
         // The world map / shrine menu / sign handle their own keys.
         if self.session.as_ref().is_some_and(|s| s.zone.overlay_open()) {
             return;
@@ -307,7 +318,7 @@ impl Game {
         } else if i.is_action_just_pressed("inventory") {
             self.open_menu(Tab::Inventory);
         } else if i.is_action_just_pressed("menu") {
-            self.open_menu(Tab::Character);
+            self.open_pause();
         }
     }
 

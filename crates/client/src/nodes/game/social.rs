@@ -1,0 +1,868 @@
+//! Social layer of a play session: the emote wheel, emote and chat bubbles over heads, the
+//! chat input, profile exchange (level / title / gear for nameplates and inspect) and the
+//! inspect panel. Rules live in `logic/social.rs`; network: `GameEvent::{Emote, Chat,
+//! Profile}` (protocol v5; chat is world-wide, the rest zone-scoped).
+//!
+//! Test hook `--social-test`: once another player is in the zone, send an emote and a chat
+//! line (repeated a few times), then inspect them once their profile arrived; with `--shots`
+//! a screenshot is taken while bubbles are up.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use coop_protocol::{ClientMsg, EquipSlot, GameEvent, GearInfo, PlayerId, PlayerProfile};
+use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::classes::{
+    CanvasLayer, ColorRect, Control, DisplayServer, HBoxContainer, Input, Label, LineEdit, Node2D,
+    PanelContainer, Sprite2D, TextureRect, VBoxContainer,
+};
+use godot::global::Key;
+use godot::prelude::*;
+
+use super::{Game, Session};
+use crate::logic::items::equip_slot_name;
+use crate::logic::social::{
+    BUBBLE_COLS, BUBBLE_LINES, EMOTE_SECS, EMOTES, chat_secs, clean_chat, emote, wheel_offset,
+    wheel_slot, wrap,
+};
+use crate::nodes::appearance_rig::AppearanceRig;
+use crate::nodes::{glyphs, theme};
+
+const WHEEL_R: f32 = 48.0;
+const WHEEL_CENTER: Vector2 = Vector2::new(320.0, 170.0);
+const INSPECT_RANGE: f32 = 120.0;
+const PROFILE_EVERY: f32 = 1.0;
+
+/// Who a bubble belongs to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Owner {
+    Me,
+    Remote(PlayerId),
+}
+
+struct Bubble {
+    owner: Owner,
+    node: Gd<Node2D>,
+    /// Emote sprite (pop animation) or chat panel.
+    sprite: Option<Gd<Sprite2D>>,
+    t: f32,
+    life: f32,
+}
+
+struct Wheel {
+    root: Gd<Control>,
+    slots: Vec<(Gd<TextureRect>, Gd<TextureRect>)>,
+    caption: Gd<Label>,
+    hover: Option<usize>,
+    /// Opened by holding the emote input; releasing it with a slot highlighted sends.
+    held: bool,
+    keys_down: [bool; 10],
+}
+
+struct Inspect {
+    root: Gd<Control>,
+    rig: Gd<AppearanceRig>,
+    target: PlayerId,
+}
+
+#[derive(Default)]
+struct SocialTest {
+    shots: Option<PathBuf>,
+    t: f32,
+    sent: u32,
+    next_send: f32,
+    inspected: bool,
+    shot_taken: bool,
+    emotes_seen: u32,
+    chats_seen: u32,
+    moved: bool,
+    /// Time the screenshot is due (bubbles had time to pop in).
+    shot_at: Option<f32>,
+}
+
+/// Per-session social state (a field of `Session`).
+pub(in crate::nodes::game) struct SocialSession {
+    layer: Gd<CanvasLayer>,
+    bubbles: Vec<Bubble>,
+    wheel: Option<Wheel>,
+    chat: Option<Gd<LineEdit>>,
+    /// Ignore the chat key until it is released (the Enter that sent a line).
+    chat_cooldown: bool,
+    profiles: BTreeMap<PlayerId, PlayerProfile>,
+    sent_profile: Option<PlayerProfile>,
+    profile_t: f32,
+    inspect: Option<Inspect>,
+    test: Option<SocialTest>,
+}
+
+impl SocialSession {
+    pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
+        let args: Vec<String> = godot::classes::Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let test = args
+            .iter()
+            .any(|a| a == "--social-test")
+            .then(|| SocialTest {
+                shots: args
+                    .iter()
+                    .find_map(|a| a.strip_prefix("--shots=").map(PathBuf::from)),
+                next_send: 1.5,
+                ..Default::default()
+            });
+        Self {
+            layer: layer.clone(),
+            bubbles: Vec::new(),
+            wheel: None,
+            chat: None,
+            chat_cooldown: false,
+            profiles: BTreeMap::new(),
+            sent_profile: None,
+            profile_t: 0.0,
+            inspect: None,
+            test,
+        }
+    }
+
+    /// Wheel or chat input open: gameplay input is suppressed (the world keeps running).
+    pub fn captures_input(&self) -> bool {
+        self.wheel.is_some() || self.chat.is_some()
+    }
+
+    /// Chat line or inspect panel open: other hotkeys (menus) stay off.
+    pub fn blocks_hotkeys(&self) -> bool {
+        self.captures_input() || self.inspect.is_some()
+    }
+
+    /// Next profile tick re-sends (someone joined the zone / we entered one).
+    pub fn resend_profile(&mut self) {
+        self.sent_profile = None;
+        self.profile_t = PROFILE_EVERY;
+    }
+
+    fn close_wheel(&mut self) {
+        if let Some(mut w) = self.wheel.take() {
+            w.root.queue_free();
+        }
+    }
+
+    fn close_chat(&mut self) {
+        if let Some(mut c) = self.chat.take() {
+            c.queue_free();
+        }
+    }
+
+    fn close_inspect(&mut self) {
+        if let Some(mut i) = self.inspect.take() {
+            i.root.queue_free();
+        }
+    }
+
+    pub fn free(&mut self) {
+        self.close_wheel();
+        self.close_chat();
+        self.close_inspect();
+        for mut b in self.bubbles.drain(..) {
+            if b.node.is_instance_valid() {
+                b.node.queue_free();
+            }
+        }
+    }
+}
+
+fn outlined(text: &str, color: Color) -> Gd<Label> {
+    let mut l = Label::new_alloc();
+    l.set_text(text);
+    l.set_theme_type_variation("DimLabel");
+    l.add_theme_color_override("font_color", color);
+    l.add_theme_color_override("font_outline_color", theme::COL_INK);
+    l.add_theme_constant_override("outline_size", 2);
+    l
+}
+
+fn emote_bubble(id: u8) -> (Gd<Node2D>, Option<Gd<Sprite2D>>) {
+    let mut node = Node2D::new_alloc();
+    node.set_name("EmoteBubble");
+    let mut sp = Sprite2D::new_alloc();
+    if let Some(t) = theme::emote_icon(id) {
+        sp.set_texture(&t);
+    }
+    sp.set_offset(Vector2::new(0.0, -9.0));
+    sp.set_scale(Vector2::new(0.3, 0.3));
+    node.add_child(&sp);
+    (node, Some(sp))
+}
+
+fn chat_bubble(text: &str) -> Gd<Node2D> {
+    let lines = wrap(text, BUBBLE_COLS, BUBBLE_LINES);
+    let cols = lines.iter().map(String::len).max().unwrap_or(1) as f32;
+    let w = (cols * 6.0 + 8.0).max(18.0).round();
+    let h = (lines.len() as f32 * 9.0 + 6.0).round();
+    let mut node = Node2D::new_alloc();
+    node.set_name("ChatBubble");
+    let mut panel = PanelContainer::new_alloc();
+    theme::apply(&mut panel);
+    let mut sb = theme::piece_style("bubble");
+    sb.set_content_margin_all(3.0);
+    panel.add_theme_stylebox_override("panel", &sb);
+    let mut l = Label::new_alloc();
+    l.set_text(&lines.join("\n"));
+    l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+    l.add_theme_color_override("font_color", theme::COL_INK);
+    l.add_theme_constant_override("line_spacing", 1);
+    panel.add_child(&l);
+    panel.set_position(Vector2::new(-(w / 2.0).floor(), -h - 4.0));
+    panel.set_size(Vector2::new(w, h));
+    panel.set_mouse_filter(MouseFilter::IGNORE);
+    node.add_child(&panel);
+    let mut tail = TextureRect::new_alloc();
+    if let Some(t) = theme::texture(theme::UI_CHAT_TAIL) {
+        tail.set_texture(&t);
+    }
+    tail.set_position(Vector2::new(-3.0, -5.0));
+    node.add_child(&tail);
+    node
+}
+
+impl Game {
+    // -- network ------------------------------------------------------------------------------
+
+    pub(super) fn social_on_emote(&mut self, s: &mut Session, from: PlayerId, id: u8) {
+        let Some(e) = emote(id) else { return };
+        let who = s.remote_name(from);
+        godot_print!("[social] emote from {who}: {}", e.key);
+        if let Some(t) = &mut s.social.test {
+            t.emotes_seen += 1;
+        }
+        Self::show_emote(s, Owner::Remote(from), id);
+    }
+
+    pub(super) fn social_on_chat(&mut self, s: &mut Session, from: PlayerId, text: &str) {
+        let Some(text) = clean_chat(text) else { return };
+        let who = s
+            .zone
+            .party
+            .get(&from)
+            .map_or_else(|| s.remote_name(from), |m| m.name.clone());
+        s.rpg.hud.chat(&who, &text);
+        let here = s.remotes.contains_key(&from);
+        godot_print!(
+            "[social] chat {} {who}: {text}",
+            if here { "bubble" } else { "line" }
+        );
+        if let Some(t) = &mut s.social.test {
+            t.chats_seen += 1;
+        }
+        if here && crate::nodes::prefs::chat_bubbles() {
+            Self::show_chat(s, Owner::Remote(from), &text);
+        }
+    }
+
+    pub(super) fn social_on_profile(&mut self, s: &mut Session, from: PlayerId, p: PlayerProfile) {
+        godot_print!(
+            "[social] profile {}: Lv{} title='{}' gear={}",
+            s.remote_name(from),
+            p.level,
+            p.title,
+            p.gear.len()
+        );
+        if let Some(r) = s.remotes.get_mut(&from) {
+            r.bind_mut().set_title(&p.title);
+        }
+        s.social.profiles.insert(from, p);
+        if s.social.inspect.as_ref().is_some_and(|i| i.target == from) {
+            self.open_inspect(s, from);
+        }
+    }
+
+    fn my_profile(&self) -> PlayerProfile {
+        let c = &self.character;
+        PlayerProfile {
+            level: c.level,
+            title: c.title_text().unwrap_or_default().to_owned(),
+            gear: EquipSlot::ALL
+                .iter()
+                .filter_map(|slot| {
+                    let it = c.equipment.get(slot)?;
+                    Some(GearInfo {
+                        slot: *slot,
+                        def: it.def,
+                        rarity: it.rarity,
+                        level: it.ilvl,
+                        name: it.display_name(),
+                    })
+                })
+                .collect(),
+        }
+    }
+
+    // -- bubbles -----------------------------------------------------------------------------
+
+    fn attach_bubble(
+        s: &mut Session,
+        owner: Owner,
+        node: Gd<Node2D>,
+        sprite: Option<Gd<Sprite2D>>,
+        life: f32,
+    ) {
+        // One bubble per player: the newest replaces the previous one.
+        s.social.bubbles.retain_mut(|b| {
+            if b.owner == owner {
+                if b.node.is_instance_valid() {
+                    b.node.queue_free();
+                }
+                false
+            } else {
+                true
+            }
+        });
+        let mut node = node;
+        node.set_z_index(30);
+        match owner {
+            Owner::Me => {
+                node.set_position(Vector2::new(0.0, -40.0));
+                s.player.add_child(&node);
+            }
+            Owner::Remote(id) => {
+                let Some(r) = s.remotes.get_mut(&id) else {
+                    node.queue_free();
+                    return;
+                };
+                let y = r.bind().bubble_y();
+                node.set_position(Vector2::new(0.0, y));
+                r.add_child(&node);
+            }
+        }
+        s.social.bubbles.push(Bubble {
+            owner,
+            node,
+            sprite,
+            t: 0.0,
+            life,
+        });
+    }
+
+    fn show_emote(s: &mut Session, owner: Owner, id: u8) {
+        let (node, sprite) = emote_bubble(id);
+        Self::attach_bubble(s, owner, node, sprite, EMOTE_SECS);
+        crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
+    }
+
+    fn show_chat(s: &mut Session, owner: Owner, text: &str) {
+        let node = chat_bubble(text);
+        Self::attach_bubble(s, owner, node, None, chat_secs(text));
+    }
+
+    /// Plays emote `id` locally and sends it.
+    pub(super) fn send_emote(&mut self, s: &mut Session, id: u8) {
+        let Some(e) = emote(id) else { return };
+        godot_print!("[social] sent emote {}", e.key);
+        Self::show_emote(s, Owner::Me, id);
+        s.send(ClientMsg::Event(GameEvent::Emote { id }));
+    }
+
+    /// Sends a chat line (world-wide) and shows it over our head.
+    pub(super) fn send_chat(&mut self, s: &mut Session, text: &str) {
+        let Some(text) = clean_chat(text) else { return };
+        godot_print!("[social] sent chat: {text}");
+        let me = self.character.name.clone();
+        s.rpg.hud.chat(&me, &text);
+        if crate::nodes::prefs::chat_bubbles() {
+            Self::show_chat(s, Owner::Me, &text);
+        }
+        s.send(ClientMsg::Event(GameEvent::Chat { text }));
+    }
+
+    fn tick_bubbles(s: &mut Session, dt: f32) {
+        s.social.bubbles.retain_mut(|b| {
+            if !b.node.is_instance_valid() {
+                return false;
+            }
+            b.t += dt;
+            if b.t >= b.life {
+                b.node.queue_free();
+                return false;
+            }
+            // Pop in, gentle bob, fade out.
+            let pop = (b.t / 0.18).min(1.0);
+            let k = if pop < 1.0 {
+                0.3 + pop * 0.9
+            } else {
+                1.0 + (1.0 - ((b.t - 0.18) / 0.12).min(1.0)) * 0.2
+            };
+            if let Some(sp) = &mut b.sprite {
+                sp.set_scale(Vector2::new(k.min(1.2), k.min(1.2)));
+                sp.set_position(Vector2::new(0.0, ((b.t * 3.0).sin() * 1.2).round()));
+            }
+            let fade = ((b.life - b.t) / 0.3).clamp(0.0, 1.0);
+            b.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, fade));
+            true
+        });
+    }
+
+    // -- wheel --------------------------------------------------------------------------------
+
+    fn open_wheel(s: &mut Session, held: bool) {
+        let mut root = Control::new_alloc();
+        root.set_name("EmoteWheel");
+        root.set_anchors_preset(LayoutPreset::FULL_RECT);
+        root.set_mouse_filter(MouseFilter::IGNORE);
+        theme::apply(&mut root);
+        let mut slots = Vec::new();
+        for (i, e) in EMOTES.iter().enumerate() {
+            let (dx, dy) = wheel_offset(i, WHEEL_R);
+            let c = WHEEL_CENTER + Vector2::new(dx, dy);
+            let mut socket = TextureRect::new_alloc();
+            if let Some(t) = theme::texture(theme::UI_WHEEL_SLOT) {
+                socket.set_texture(&t);
+            }
+            socket.set_position(c - Vector2::new(12.0, 12.0));
+            root.add_child(&socket);
+            let mut icon = TextureRect::new_alloc();
+            if let Some(t) = theme::emote_icon(e.id) {
+                icon.set_texture(&t);
+            }
+            icon.set_position(c - Vector2::new(9.0, 10.0));
+            root.add_child(&icon);
+            let mut n = outlined(&((i + 1) % 10).to_string(), theme::COL_DIM);
+            n.set_position(c + Vector2::new(6.0, 3.0));
+            root.add_child(&n);
+            slots.push((socket, icon));
+        }
+        let mut caption = outlined("Emote", theme::COL_ACCENT);
+        caption.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        caption.set_position(WHEEL_CENTER - Vector2::new(40.0, 6.0));
+        caption.set_size(Vector2::new(80.0, 10.0));
+        root.add_child(&caption);
+        let mut hint = outlined("aim + confirm, or 1-0", theme::COL_DIM);
+        hint.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        hint.set_position(WHEEL_CENTER + Vector2::new(-70.0, WHEEL_R + 18.0));
+        hint.set_size(Vector2::new(140.0, 10.0));
+        root.add_child(&hint);
+        s.social.layer.add_child(&root);
+        let mut keys_down = [false; 10];
+        let input = Input::singleton();
+        for (i, k) in keys_down.iter_mut().enumerate() {
+            *k = input.is_physical_key_pressed(number_key(i));
+        }
+        s.social.wheel = Some(Wheel {
+            root,
+            slots,
+            caption,
+            hover: None,
+            held,
+            keys_down,
+        });
+    }
+
+    fn wheel_highlight(w: &mut Wheel, hover: Option<usize>) {
+        if w.hover == hover {
+            return;
+        }
+        w.hover = hover;
+        for (i, (socket, icon)) in w.slots.iter_mut().enumerate() {
+            let on = Some(i) == hover;
+            if let Some(t) = theme::texture(if on {
+                theme::UI_WHEEL_SLOT_ACTIVE
+            } else {
+                theme::UI_WHEEL_SLOT
+            }) {
+                socket.set_texture(&t);
+            }
+            icon.set_modulate(if on || hover.is_none() {
+                Color::WHITE
+            } else {
+                Color::from_rgba(1.0, 1.0, 1.0, 0.55)
+            });
+        }
+        w.caption
+            .set_text(hover.map_or("Emote", |i| EMOTES[i].name));
+        if hover.is_some() {
+            crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
+        }
+    }
+
+    /// Wheel input; returns the emote to send, if one was picked.
+    fn tick_wheel(&mut self, s: &mut Session) -> Option<u8> {
+        let input = Input::singleton();
+        let w = s.social.wheel.as_mut()?;
+        // Number row: direct pick.
+        let mut picked = None;
+        for i in 0..10 {
+            let down = input.is_physical_key_pressed(number_key(i));
+            if down && !w.keys_down[i] {
+                picked = Some(i);
+            }
+            w.keys_down[i] = down;
+        }
+        // Direction: stick / arrows, or the mouse when it is away from the centre.
+        let v = input.get_vector("move_left", "move_right", "move_up", "move_down");
+        let mut hover = wheel_slot(v.x, v.y, 0.5);
+        if hover.is_none()
+            && let Some(vp) = s.social.layer.get_viewport()
+        {
+            let m = vp.get_mouse_position() - WHEEL_CENTER;
+            if m.length() > 18.0 && m.length() < WHEEL_R + 30.0 {
+                hover = wheel_slot(m.x, m.y, 18.0);
+            }
+        }
+        let hover = hover.or(if v.length() < 0.2 { w.hover } else { None });
+        Self::wheel_highlight(w, hover);
+        let confirm = input.is_action_just_pressed("jump")
+            || input.is_action_just_pressed("attack")
+            || input.is_action_just_pressed("ui_accept")
+            || input.is_mouse_button_pressed(godot::global::MouseButton::LEFT);
+        let released = w.held && !input.is_action_pressed("emote");
+        if released {
+            w.held = false;
+        }
+        let toggled = !w.held && input.is_action_just_pressed("emote");
+        if input.is_action_just_pressed("ui_cancel") || input.is_action_just_pressed("menu") {
+            s.social.close_wheel();
+            return None;
+        }
+        let pick = picked
+            .or_else(|| {
+                (confirm || released || toggled)
+                    .then_some(w.hover)
+                    .flatten()
+            })
+            .map(|i| EMOTES[i].id);
+        if pick.is_some() || toggled {
+            s.social.close_wheel();
+        }
+        pick
+    }
+
+    // -- chat ---------------------------------------------------------------------------------
+
+    fn open_chat(s: &mut Session) {
+        let mut e = LineEdit::new_alloc();
+        e.set_name("ChatInput");
+        theme::apply(&mut e);
+        e.set_placeholder("Say something (Enter to send, Esc to cancel)");
+        e.set_max_length(crate::logic::social::CHAT_MAX as i32);
+        e.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        e.set_position(Vector2::new(4.0, 360.0 - 4.0 - 16.0 - 38.0));
+        e.set_size(Vector2::new(240.0, 14.0));
+        s.social.layer.add_child(&e);
+        e.call_deferred("grab_focus", &[]);
+        s.social.chat = Some(e);
+    }
+
+    fn tick_chat(&mut self, s: &mut Session) {
+        let input = Input::singleton();
+        let Some(e) = &s.social.chat else { return };
+        if input.is_action_just_pressed("ui_cancel") {
+            s.social.close_chat();
+            return;
+        }
+        if input.is_key_pressed(Key::ENTER) || input.is_key_pressed(Key::KP_ENTER) {
+            let text = e.get_text().to_string();
+            s.social.close_chat();
+            s.social.chat_cooldown = true;
+            self.send_chat(s, &text);
+        }
+    }
+
+    // -- inspect ------------------------------------------------------------------------------
+
+    fn nearest_remote(s: &Session) -> Option<PlayerId> {
+        let me = s.player.bind().feet();
+        s.remotes
+            .iter()
+            .filter(|(_, r)| r.bind().has_state())
+            .map(|(id, r)| (*id, (r.bind().feet() - me).length()))
+            .filter(|(_, d)| *d <= INSPECT_RANGE)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(id, _)| id)
+    }
+
+    /// Opens (or refreshes) the inspect panel for `id`.
+    pub(super) fn open_inspect(&mut self, s: &mut Session, id: PlayerId) {
+        s.social.close_inspect();
+        let Some(r) = s.remotes.get(&id) else { return };
+        let r = r.bind();
+        let name = r.player_name.clone();
+        let look = r.appearance.clone();
+        let state = r.last_state();
+        drop(r);
+        let profile = s.social.profiles.get(&id).cloned();
+
+        let mut root = Control::new_alloc();
+        root.set_name("InspectPanel");
+        root.set_anchors_preset(LayoutPreset::FULL_RECT);
+        root.set_mouse_filter(MouseFilter::IGNORE);
+        theme::apply(&mut root);
+        let mut panel = PanelContainer::new_alloc();
+        panel.set_position(Vector2::new(400.0, 70.0));
+        panel.set_custom_minimum_size(Vector2::new(220.0, 0.0));
+        let mut col = VBoxContainer::new_alloc();
+        col.add_theme_constant_override("separation", 3);
+        let mut head = HBoxContainer::new_alloc();
+        let mut n = Label::new_alloc();
+        n.set_text(&name);
+        n.set_theme_type_variation("HeaderLabel");
+        head.add_child(&n);
+        let level = profile
+            .as_ref()
+            .map(|p| p.level)
+            .or(state.map(|s| s.level))
+            .unwrap_or(1);
+        let mut lv = Label::new_alloc();
+        lv.set_text(&format!("Lv {level}"));
+        lv.set_theme_type_variation("DimLabel");
+        lv.add_theme_color_override("font_color", theme::COL_TEXT);
+        head.add_child(&lv);
+        col.add_child(&head);
+        if let Some(t) = profile
+            .as_ref()
+            .map(|p| p.title.clone())
+            .filter(|t| !t.is_empty())
+        {
+            let mut l = Label::new_alloc();
+            l.set_text(&format!("\"{t}\""));
+            l.set_theme_type_variation("DimLabel");
+            l.add_theme_color_override("font_color", theme::COL_ACCENT);
+            col.add_child(&l);
+        }
+        let mut body = HBoxContainer::new_alloc();
+        body.add_theme_constant_override("separation", 6);
+        let mut holder = Control::new_alloc();
+        holder.set_custom_minimum_size(Vector2::new(64.0, 96.0));
+        let mut back = ColorRect::new_alloc();
+        back.set_color(Color::from_rgba(0.05, 0.04, 0.09, 0.9));
+        back.set_size(Vector2::new(64.0, 96.0));
+        holder.add_child(&back);
+        let mut rig = AppearanceRig::new_alloc();
+        rig.set_position(Vector2::new(32.0, 92.0));
+        rig.set_scale(Vector2::new(2.0, 2.0));
+        rig.bind_mut().set_appearance(&look);
+        holder.add_child(&rig);
+        body.add_child(&holder);
+        let mut gear = VBoxContainer::new_alloc();
+        gear.add_theme_constant_override("separation", 1);
+        if let Some(st) = state {
+            let mut hp = Label::new_alloc();
+            hp.set_text(&format!("HP {}/{}", st.hp.max(0), st.max_hp));
+            hp.set_theme_type_variation("DimLabel");
+            gear.add_child(&hp);
+        }
+        let zone = s.zone.zone().name.clone();
+        let mut z = Label::new_alloc();
+        z.set_text(&zone);
+        z.set_theme_type_variation("DimLabel");
+        gear.add_child(&z);
+        let mut gh = Label::new_alloc();
+        gh.set_text("Equipped");
+        gh.set_theme_type_variation("HeaderLabel");
+        gear.add_child(&gh);
+        match &profile {
+            Some(p) if !p.gear.is_empty() => {
+                for g in &p.gear {
+                    let mut row = HBoxContainer::new_alloc();
+                    row.add_theme_constant_override("separation", 3);
+                    if let Some(icon) = theme::item_icon(g.def) {
+                        let mut t = TextureRect::new_alloc();
+                        t.set_texture(&icon);
+                        row.add_child(&t);
+                    }
+                    let mut l = Label::new_alloc();
+                    l.set_text(&g.name);
+                    l.set_theme_type_variation("DimLabel");
+                    l.add_theme_color_override("font_color", theme::rarity_color(g.rarity));
+                    l.set_tooltip_text(&format!(
+                        "{} - item level {}",
+                        equip_slot_name(g.slot),
+                        g.level
+                    ));
+                    row.add_child(&l);
+                    gear.add_child(&row);
+                }
+            }
+            Some(_) => {
+                let mut l = Label::new_alloc();
+                l.set_text("(nothing)");
+                l.set_theme_type_variation("DimLabel");
+                gear.add_child(&l);
+            }
+            None => {
+                let mut l = Label::new_alloc();
+                l.set_text("(waiting for their profile)");
+                l.set_theme_type_variation("DimLabel");
+                gear.add_child(&l);
+            }
+        }
+        body.add_child(&gear);
+        col.add_child(&body);
+        col.add_child(&glyphs::prompt_row("inspect", "close", theme::COL_DIM));
+        panel.add_child(&col);
+        root.add_child(&panel);
+        s.social.layer.add_child(&root);
+        godot_print!(
+            "[social] inspect {name} Lv{level} gear={}",
+            profile.as_ref().map_or(0, |p| p.gear.len())
+        );
+        s.social.inspect = Some(Inspect {
+            root,
+            rig,
+            target: id,
+        });
+    }
+
+    // -- per tick -----------------------------------------------------------------------------
+
+    pub(super) fn social_tick(&mut self, s: &mut Session, dt: f32) {
+        Self::tick_bubbles(s, dt);
+        // Profile: re-sent on change, when someone joins and when we enter a zone.
+        s.social.profile_t += dt;
+        if s.social.profile_t >= PROFILE_EVERY && s.my_id.is_some() {
+            s.social.profile_t = 0.0;
+            let p = self.my_profile();
+            if s.social.sent_profile.as_ref() != Some(&p) {
+                s.send(ClientMsg::Event(GameEvent::Profile(p.clone())));
+                s.social.sent_profile = Some(p);
+            }
+        }
+        if let Some(i) = &mut s.social.inspect {
+            i.rig.bind_mut().advance(dt);
+            if !s.remotes.contains_key(&i.target) {
+                s.social.close_inspect();
+            }
+        }
+        self.social_test_tick(s, dt);
+        if self.menu_is_open() || self.opts.bot {
+            s.social.close_wheel();
+            return;
+        }
+        let input = Input::singleton();
+        if s.social.chat.is_some() {
+            self.tick_chat(s);
+            return;
+        }
+        if s.social.chat_cooldown {
+            s.social.chat_cooldown = input.is_action_pressed("chat");
+            return;
+        }
+        if s.social.wheel.is_some() {
+            if let Some(id) = self.tick_wheel(s) {
+                self.send_emote(s, id);
+            }
+            return;
+        }
+        if s.social.inspect.is_some()
+            && (input.is_action_just_pressed("inspect")
+                || input.is_action_just_pressed("ui_cancel")
+                || input.is_action_just_pressed("menu"))
+        {
+            s.social.close_inspect();
+            return;
+        }
+        if input.is_action_just_pressed("emote") {
+            Self::open_wheel(s, true);
+        } else if input.is_action_just_pressed("chat") {
+            Self::open_chat(s);
+        } else if input.is_action_just_pressed("inspect") {
+            match Self::nearest_remote(s) {
+                Some(id) => self.open_inspect(s, id),
+                None => s.rpg.hud.message("Nobody close enough to inspect"),
+            }
+        }
+    }
+
+    fn social_test_tick(&mut self, s: &mut Session, dt: f32) {
+        let Some(mut t) = s.social.test.take() else {
+            return;
+        };
+        t.t += dt;
+        let other = s
+            .remotes
+            .iter()
+            .find(|(_, r)| r.bind().has_state())
+            .map(|(id, _)| *id);
+        if let Some(other) = other {
+            // Step aside so the two characters (and bubbles) don't overlap.
+            if !t.moved && s.my_id.is_some_and(|me| me > other) {
+                t.moved = true;
+                let f = s.player.bind().feet();
+                s.player
+                    .bind_mut()
+                    .teleport(crate::logic::math::V2::new(f.x + 72.0, f.y - 2.0));
+            }
+            // Alternate emotes and chat lines (the two players out of phase, so one shows an
+            // emote while the other shows a chat bubble).
+            if t.sent < 6 && t.t >= t.next_send {
+                t.sent += 1;
+                t.next_send = t.t + 2.8;
+                let higher = s.my_id.is_some_and(|me| me > other);
+                if (t.sent + u32::from(higher)) % 2 == 0 {
+                    let id = EMOTES[(t.sent as usize * 3 + usize::from(higher)) % EMOTES.len()].id;
+                    self.send_emote(s, id);
+                } else {
+                    let me = self.character.name.clone();
+                    self.send_chat(s, &format!("hi! {me} here"));
+                }
+            }
+            if !t.inspected && s.social.profiles.contains_key(&other) {
+                t.inspected = true;
+                self.open_inspect(s, other);
+            }
+            if !t.shot_taken && t.inspected && t.emotes_seen > 0 && t.chats_seen > 0 {
+                // Both kinds on screen: an emote over one head, a chat bubble over the other.
+                let kind = |remote: bool| {
+                    s.social
+                        .bubbles
+                        .iter()
+                        .find(|b| matches!(b.owner, Owner::Remote(_)) == remote)
+                        .map(|b| b.sprite.is_some())
+                };
+                let remote_bubble =
+                    matches!((kind(true), kind(false)), (Some(a), Some(b)) if a != b) || t.t > 30.0;
+                if remote_bubble && t.shot_at.is_none() {
+                    s.social.close_inspect();
+                    t.shot_at = Some(t.t + 0.5);
+                }
+                if remote_bubble && t.shot_at.is_some_and(|at| t.t >= at) {
+                    t.shot_taken = true;
+                    if let Some(dir) = &t.shots {
+                        self.social_shot(dir, "social_bubbles");
+                    }
+                    godot_print!(
+                        "[social] self-test ok: emotes={} chats={} profiles={}",
+                        t.emotes_seen,
+                        t.chats_seen,
+                        s.social.profiles.len()
+                    );
+                }
+            }
+        }
+        s.social.test = Some(t);
+    }
+
+    fn social_shot(&self, dir: &std::path::Path, name: &str) {
+        if DisplayServer::singleton().get_name() == "headless" {
+            return;
+        }
+        let Some(img) = self
+            .base()
+            .get_viewport()
+            .and_then(|v| v.get_texture())
+            .and_then(|tex| tex.get_image())
+        else {
+            return;
+        };
+        std::fs::create_dir_all(dir).ok();
+        let path = dir.join(format!("{name}.png"));
+        img.save_png(path.to_string_lossy().as_ref());
+        godot_print!("[social] screenshot {}", path.display());
+    }
+}
+
+fn number_key(i: usize) -> Key {
+    // 1..9 then 0.
+    let c = if i == 9 { b'0' } else { b'1' + i as u8 };
+    Key::from_ord(i32::from(c))
+}

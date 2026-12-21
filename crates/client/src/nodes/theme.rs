@@ -37,6 +37,29 @@ const UI_ICONS: &str = "res://assets/ui/icons.png";
 const UI_MANIFEST: &str = "res://assets/ui/ui.json";
 const BUTTON_MARGIN: f32 = 5.0;
 const UI_SLOT: &str = "res://assets/ui/slot.png";
+/// Front-end / HUD pieces (`tools/artgen/frontend_art.py`, described in `ui/frontend.json`).
+const UI_HUD_ICONS: &str = "res://assets/ui/hud_icons.png";
+const UI_EMOTES: &str = "res://assets/ui/emotes.png";
+const UI_CARD: &str = "res://assets/ui/card.png";
+const UI_CARD_SELECTED: &str = "res://assets/ui/card_selected.png";
+const UI_BUBBLE: &str = "res://assets/ui/chat_bubble.png";
+const UI_LEVEL_BADGE: &str = "res://assets/ui/level_badge.png";
+const UI_HUD_PLATE: &str = "res://assets/ui/hud_plate.png";
+const UI_BAR_FRAME: &str = "res://assets/ui/bar_frame.png";
+pub const UI_PORTRAIT: &str = "res://assets/ui/hud_portrait.png";
+pub const UI_PORTRAIT_BACK: &str = "res://assets/ui/hud_portrait_back.png";
+pub const UI_ABILITY_SLOT: &str = "res://assets/ui/ability_slot.png";
+pub const UI_COOLDOWN: &str = "res://assets/ui/cooldown_mask.png";
+pub const UI_STATUS_FRAME: &str = "res://assets/ui/status_frame.png";
+pub const UI_CHAT_TAIL: &str = "res://assets/ui/chat_tail.png";
+pub const UI_WHEEL_SLOT: &str = "res://assets/ui/wheel_slot.png";
+pub const UI_WHEEL_SLOT_ACTIVE: &str = "res://assets/ui/wheel_slot_active.png";
+pub const UI_TITLE_EMBLEM: &str = "res://assets/ui/title_emblem.png";
+pub const UI_TITLE_DIVIDER: &str = "res://assets/ui/title_divider.png";
+pub const UI_MENU_BACKGROUND: &str = "res://assets/ui/menu_background.png";
+/// Bold and outlined variants of the bitmap font (titles, HUD numbers over art).
+pub const FONT_BOLD: &str = "res://assets/fonts/pixel_font_bold.png";
+pub const FONT_OUTLINE: &str = "res://assets/fonts/pixel_font_outline.png";
 const NINE_SLICE_MARGIN: f32 = 6.0;
 
 pub const FONT_SMALL: i32 = 8;
@@ -60,6 +83,8 @@ const COL_PANEL_BORDER: Color = Color::from_rgb(0.36, 0.38, 0.48);
 const COL_BUTTON: Color = Color::from_rgb(0.18, 0.20, 0.27);
 const COL_BUTTON_HOVER: Color = Color::from_rgb(0.25, 0.28, 0.37);
 const COL_SLOT: Color = Color::from_rgb(0.13, 0.14, 0.19);
+pub const COL_INK: Color = Color::from_rgb(0.10, 0.08, 0.15);
+pub const COL_RES: Color = Color::from_rgb(0.32, 0.55, 0.95);
 
 thread_local! {
     static THEME: RefCell<Option<Gd<Theme>>> = const { RefCell::new(None) };
@@ -103,6 +128,82 @@ fn flat(bg: Color, border: Color, border_w: i32, margin: f32) -> Gd<StyleBoxFlat
     s.set_content_margin_all(margin);
     s.set_anti_aliased(false);
     s
+}
+
+/// A texture from `res://assets/...` if it exists (Godot caches loaded resources).
+pub fn texture(path: &str) -> Option<Gd<Texture2D>> {
+    try_load::<Texture2D>(path)
+}
+
+/// Cell `index` of a one-row atlas with `cell`-sized cells.
+pub fn atlas_cell(path: &str, cell: Vector2, index: i32) -> Option<Gd<Texture2D>> {
+    let tex = texture(path)?;
+    let mut t = AtlasTexture::new_gd();
+    t.set_atlas(&tex);
+    t.set_region(Rect2::new(Vector2::new(index as f32 * cell.x, 0.0), cell));
+    Some(t.upcast())
+}
+
+/// HUD status/connection icon from `assets/ui/hud_icons.png` (10x10 cells; order in
+/// `ui/frontend.json`).
+pub fn hud_icon(name: &str) -> Option<Gd<Texture2D>> {
+    const ORDER: [&str; 11] = [
+        "coin",
+        "points",
+        "fury",
+        "solo",
+        "online",
+        "connecting",
+        "host",
+        "zone",
+        "offline",
+        "chat",
+        "potion",
+    ];
+    let i = ORDER.iter().position(|n| *n == name)? as i32;
+    atlas_cell(UI_HUD_ICONS, Vector2::new(10.0, 10.0), i)
+}
+
+/// Emote bubble `id` from `assets/ui/emotes.png` (18x18 cells, index = emote id).
+pub fn emote_icon(id: u8) -> Option<Gd<Texture2D>> {
+    atlas_cell(UI_EMOTES, Vector2::new(18.0, 18.0), i32::from(id))
+}
+
+/// 9-slice style box from a texture with per-side margins `[left, top, right, bottom]`.
+pub fn nine_slice_margins(path: &str, m: [f32; 4]) -> Option<Gd<StyleBox>> {
+    let tex = try_load::<Texture2D>(path)?;
+    let mut s = StyleBoxTexture::new_gd();
+    s.set_texture(&tex);
+    for (side, v) in [
+        godot::builtin::Side::LEFT,
+        godot::builtin::Side::TOP,
+        godot::builtin::Side::RIGHT,
+        godot::builtin::Side::BOTTOM,
+    ]
+    .into_iter()
+    .zip(m)
+    {
+        s.set_texture_margin(side, v);
+        s.set_content_margin(side, (v - 2.0).max(2.0));
+    }
+    Some(s.upcast())
+}
+
+/// Style box for a named piece of the front-end art (flat fallback when missing).
+pub fn piece_style(name: &str) -> Gd<StyleBox> {
+    let (path, m, fallback): (&str, f32, (Color, Color)) = match name {
+        "card" => (UI_CARD, 6.0, (COL_PANEL, COL_PANEL_BORDER)),
+        "card_selected" => (UI_CARD_SELECTED, 6.0, (COL_BUTTON_HOVER, COL_ACCENT)),
+        "bubble" => (UI_BUBBLE, 4.0, (Color::from_rgb(0.94, 0.90, 0.86), COL_INK)),
+        "level_badge" => (
+            UI_LEVEL_BADGE,
+            4.0,
+            (Color::from_rgb(0.35, 0.15, 0.2), COL_INK),
+        ),
+        _ => (UI_HUD_PLATE, 6.0, (COL_PANEL, COL_PANEL_BORDER)),
+    };
+    nine_slice_m(path, Color::WHITE, m)
+        .unwrap_or_else(|| flat(fallback.0, fallback.1, 1, 3.0).upcast())
 }
 
 fn nine_slice(path: &str, modulate: Color) -> Option<Gd<StyleBox>> {
@@ -214,6 +315,40 @@ fn build_theme() -> Gd<Theme> {
         1,
         0.0,
     );
+    // HUD bars: the generated frame + tiled fills (`bar_frame.png`, `bar_fill_*.png`).
+    let frame = nine_slice_m(UI_BAR_FRAME, Color::WHITE, 3.0);
+    for (name, fill_path, fill_col) in [
+        ("HudHpBar", "res://assets/ui/bar_fill_hp.png", COL_HP),
+        ("HudXpBar", "res://assets/ui/bar_fill_xp.png", COL_XP),
+        ("HudResBar", "res://assets/ui/bar_fill_mana.png", COL_RES),
+    ] {
+        t.set_type_variation(name, "ProgressBar");
+        let bg = frame.clone().map_or_else(
+            || bar_bg.clone().upcast(),
+            |mut f| {
+                f.set_content_margin_all(0.0);
+                f
+            },
+        );
+        t.set_stylebox("background", name, &bg);
+        let fill = try_load::<Texture2D>(fill_path).map_or_else(
+            || flat(fill_col, Color::TRANSPARENT_BLACK, 0, 0.0).upcast::<StyleBox>(),
+            |tex| {
+                let mut s = StyleBoxTexture::new_gd();
+                s.set_texture(&tex);
+                s.set_h_axis_stretch_mode(godot::classes::style_box_texture::AxisStretchMode::TILE);
+                s.set_v_axis_stretch_mode(
+                    godot::classes::style_box_texture::AxisStretchMode::STRETCH,
+                );
+                s.set_expand_margin(godot::builtin::Side::TOP, -2.0);
+                s.set_expand_margin(godot::builtin::Side::BOTTOM, -2.0);
+                s.set_expand_margin(godot::builtin::Side::LEFT, -2.0);
+                s.set_expand_margin(godot::builtin::Side::RIGHT, -2.0);
+                s.upcast()
+            },
+        );
+        t.set_stylebox("fill", name, &fill);
+    }
     for (name, fill) in [("HpBar", COL_HP), ("XpBar", COL_XP), ("CdBar", COL_ACCENT)] {
         t.set_type_variation(name, "ProgressBar");
         t.set_stylebox("background", name, &bar_bg);

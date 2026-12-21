@@ -318,7 +318,13 @@ pub const ACTIONS: &[ActionDef] = &[
         &[Bind::axis(pad::LT, true)],
     ),
     act("chat", "Chat", false, &[Bind::key(keys::ENTER)], &[]),
-    act("inspect", "Inspect player", false, &[Bind::key(ch('V'))], &[]),
+    act(
+        "inspect",
+        "Inspect player",
+        false,
+        &[Bind::key(ch('V'))],
+        &[],
+    ),
     act(
         "inventory",
         "Inventory",
@@ -484,12 +490,7 @@ impl Bindings {
     /// Binds `bind` to `action`'s `slot` (of the bind's device). If another action had this
     /// input, it gets this slot's previous binding instead (a swap), unless that would leave a
     /// required action without any binding for the device.
-    pub fn assign(
-        &mut self,
-        action: &str,
-        slot: usize,
-        bind: Bind,
-    ) -> Result<Assigned, BindError> {
+    pub fn assign(&mut self, action: &str, slot: usize, bind: Bind) -> Result<Assigned, BindError> {
         let def = action_def(action).ok_or(BindError::UnknownAction)?;
         let dev = bind.device();
         if slot >= dev.slots() {
@@ -554,7 +555,10 @@ impl Bindings {
                 if let Some((other, j)) = self.owner(bind)
                     && other != d.id
                 {
-                    self.map.get_mut(other).expect("action").slots_mut(bind.device())[j] = None;
+                    self.map
+                        .get_mut(other)
+                        .expect("action")
+                        .slots_mut(bind.device())[j] = None;
                 }
             }
             self.map.insert(d.id, fresh);
@@ -613,7 +617,8 @@ impl Bindings {
             let mut clean = ActionBinds::default();
             read("keys", Device::Keyboard, &mut clean.keys);
             read("pad", Device::Gamepad, &mut clean.pad);
-            if d.required && (clean.count(Device::Keyboard) == 0 || clean.count(Device::Gamepad) == 0)
+            if d.required
+                && (clean.count(Device::Keyboard) == 0 || clean.count(Device::Gamepad) == 0)
             {
                 continue;
             }
@@ -660,7 +665,10 @@ mod tests {
             b.prompt("use_potion", Device::Keyboard).unwrap().label(),
             "Q"
         );
-        assert_eq!(b.prompt("use_potion", Device::Gamepad).unwrap().label(), "Y");
+        assert_eq!(
+            b.prompt("use_potion", Device::Gamepad).unwrap().label(),
+            "Y"
+        );
         // No gamepad binding: falls back to the keyboard one.
         assert_eq!(b.prompt("chat", Device::Gamepad).unwrap().label(), "Enter");
     }
@@ -677,7 +685,10 @@ mod tests {
                 gave: Some(Bind::key(ch('Q')))
             }
         );
-        assert_eq!(b.get("use_potion").unwrap().keys[0], Some(Bind::key(ch('G'))));
+        assert_eq!(
+            b.get("use_potion").unwrap().keys[0],
+            Some(Bind::key(ch('G')))
+        );
         assert_eq!(b.get("ping").unwrap().keys[0], Some(Bind::key(ch('Q'))));
         assert!(b.duplicates().is_empty());
     }
@@ -717,10 +728,7 @@ mod tests {
         );
         // ...but swapping it for another binding is fine.
         assert!(b.assign("ping", 0, Bind::button(pad::START)).is_ok());
-        assert_eq!(
-            b.get("menu").unwrap().pad[0],
-            Some(Bind::button(pad::LB))
-        );
+        assert_eq!(b.get("menu").unwrap().pad[0], Some(Bind::button(pad::LB)));
         // Clearing a secondary binding of a required action is fine.
         assert!(b.clear("jump", Device::Keyboard, 1).is_ok());
         assert_eq!(
@@ -745,7 +753,10 @@ mod tests {
             Err(BindError::UnknownAction)
         );
         // Same action, other slot: the slots swap.
-        assert_eq!(b.assign("jump", 1, Bind::key(keys::SPACE)), Ok(Assigned::Moved));
+        assert_eq!(
+            b.assign("jump", 1, Bind::key(keys::SPACE)),
+            Ok(Assigned::Moved)
+        );
         assert_eq!(b.get("jump").unwrap().keys[0], Some(Bind::key(ch('Z'))));
     }
 
@@ -754,7 +765,10 @@ mod tests {
         let mut b = Bindings::default();
         b.assign("ping", 0, Bind::key(ch('Q'))).unwrap(); // tonic now has G
         b.reset_action("use_potion"); // takes Q back from ping
-        assert_eq!(b.get("use_potion").unwrap().keys[0], Some(Bind::key(ch('Q'))));
+        assert_eq!(
+            b.get("use_potion").unwrap().keys[0],
+            Some(Bind::key(ch('Q')))
+        );
         assert_eq!(b.get("ping").unwrap().first(Device::Keyboard), None);
         assert!(b.duplicates().is_empty());
         b.reset_all();
@@ -769,7 +783,10 @@ mod tests {
         let v = b.to_json();
         assert_eq!(Bindings::from_json(&v), b);
         // Garbage, unknown actions, wrong devices, duplicates, unbound required actions.
-        assert_eq!(Bindings::from_json(&serde_json::json!(3)), Bindings::default());
+        assert_eq!(
+            Bindings::from_json(&serde_json::json!(3)),
+            Bindings::default()
+        );
         let v = serde_json::json!({
             "nonsense": { "keys": [] },
             "ping": { "keys": [{"t": "button", "index": 2}, null, null], "pad": [] },
