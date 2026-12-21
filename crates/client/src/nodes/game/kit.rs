@@ -84,6 +84,8 @@ struct LiveShot {
     mine: bool,
     color: Color,
     blade: bool,
+    /// The ability's own effect sheet (`assets/vfx/`), if it has one.
+    art: Option<&'static str>,
 }
 
 struct LiveArea {
@@ -91,6 +93,7 @@ struct LiveArea {
     mine: bool,
     color: Color,
     cloud: bool,
+    art: Option<&'static str>,
 }
 
 struct LiveDecoy {
@@ -267,12 +270,16 @@ fn weapon_class_of(i: u8) -> Option<WeaponClass> {
 fn add_effects(k: &mut KitSession, e: CastEffects, mine: bool, num: u8) {
     let color = ability_color(num);
     let kind = kit().ability_by_num(num).map(|a| a.kind);
+    let art = kit()
+        .ability_by_num(num)
+        .and_then(|a| crate::nodes::kit_fx::ability_art(&a.id));
     for shot in e.shots {
         k.shots.push(LiveShot {
             shot,
             mine,
             color,
             blade: kind == Some(AbilityKind::Boomerang),
+            art,
         });
     }
     for area in e.areas {
@@ -281,6 +288,7 @@ fn add_effects(k: &mut KitSession, e: CastEffects, mine: bool, num: u8) {
             mine,
             color,
             cloud: kind == Some(AbilityKind::Cloud),
+            art,
         });
     }
 }
@@ -682,6 +690,7 @@ impl Game {
                 mine: true,
                 color: ability_color(num),
                 cloud: false,
+                art: None,
             });
             let t = s.combat.tuning.shake.hit * 2.0;
             s.combat.camera.bind_mut().add_trauma(t);
@@ -703,6 +712,7 @@ impl Game {
                 mine: true,
                 color: ability_color(WAVE_NUM),
                 blade: false,
+                art: None,
             });
             s.send(ClientMsg::Event(GameEvent::AbilityCast {
                 ability: WAVE_NUM,
@@ -1064,6 +1074,7 @@ impl Game {
                 mine: false,
                 color: ability_color(WAVE_NUM),
                 blade: false,
+                art: None,
             });
             return;
         }
@@ -1243,6 +1254,7 @@ impl Game {
                     mine: true,
                     color: ability_color(num),
                     cloud: false,
+                    art: None,
                 });
                 audio::play_at(ev::LAND, pos);
             }
@@ -1772,10 +1784,12 @@ impl Game {
         for ls in &s.kit.shots {
             f.shots.push(FxShot {
                 pos: ls.shot.pos,
+                dir: ls.shot.vel,
                 radius: ls.shot.radius,
                 color: ls.color,
                 blade: ls.blade,
                 age: ls.shot.age,
+                art: ls.art,
             });
         }
         for la in &s.kit.areas {
@@ -1786,6 +1800,8 @@ impl Game {
                 frac: la.area.age / la.area.life.max(0.01),
                 color: la.color,
                 cloud: la.cloud,
+                age: la.area.age,
+                art: la.art,
             });
         }
         for d in &s.kit.decoys {

@@ -1926,6 +1926,102 @@
           7,
           29
         ]
+      },
+      {
+        "id": "gear_galeborn_shortblade",
+        "name": "Galeborn Shortblade",
+        "atlas": [
+          0,
+          30
+        ]
+      },
+      {
+        "id": "gear_galeborn_longblade",
+        "name": "Galeborn Longblade",
+        "atlas": [
+          1,
+          30
+        ]
+      },
+      {
+        "id": "gear_galeborn_maul",
+        "name": "Galeborn Maul",
+        "atlas": [
+          2,
+          30
+        ]
+      },
+      {
+        "id": "gear_galeborn_pike",
+        "name": "Galeborn Pike",
+        "atlas": [
+          3,
+          30
+        ]
+      },
+      {
+        "id": "gear_galeborn_dagger",
+        "name": "Galeborn Dagger",
+        "atlas": [
+          4,
+          30
+        ]
+      },
+      {
+        "id": "gear_galeborn_hatchet",
+        "name": "Galeborn Hatchet",
+        "atlas": [
+          5,
+          30
+        ]
+      },
+      {
+        "id": "gear_galeborn_staff",
+        "name": "Galeborn Staff",
+        "atlas": [
+          6,
+          30
+        ]
+      },
+      {
+        "id": "gear_galeborn_scythe",
+        "name": "Galeborn Scythe",
+        "atlas": [
+          7,
+          30
+        ]
+      },
+      {
+        "id": "gear_galeborn_hood",
+        "name": "Galeborn Hood",
+        "atlas": [
+          0,
+          31
+        ]
+      },
+      {
+        "id": "gear_galeborn_coat",
+        "name": "Galeborn Coat",
+        "atlas": [
+          1,
+          31
+        ]
+      },
+      {
+        "id": "gear_galeborn_leggings",
+        "name": "Galeborn Leggings",
+        "atlas": [
+          2,
+          31
+        ]
+      },
+      {
+        "id": "gear_galeborn_streamer",
+        "name": "Galeborn Streamer",
+        "atlas": [
+          3,
+          31
+        ]
       }
     ]
   },

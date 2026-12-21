@@ -181,6 +181,7 @@ def build(out_root):
         Image.fromarray(_sheet(frames), "RGBA").save(os.path.join(d, name + ".png"))
         meta[name] = {"cell": cell, "anchor": anchor, "frames": 4, "fps": fps, "loop": name == "pickup_sparkle"}
     build_round2(d, meta)
+    build_gale_abilities(d, meta)
     with open(os.path.join(d, "vfx.json"), "w") as f:
         json.dump(meta, f, indent=2)
 
@@ -340,3 +341,88 @@ def build_round2(d, meta):
     meta["damage_digits"] = {"cell": [9, 10], "glyphs": DIGIT_CHARS, "frames": len(DIGIT_CHARS),
                              "rows": {n: i for i, (n, _) in enumerate(DIGIT_STYLES)}, "advance": 7,
                              "note": "one glyph per cell; draw glyphs 7px apart (outline overlaps). 'MISS' = M,I,S,S"}
+
+
+# ---------------------------------------------------------------------------
+# Galewell abilities: their own effect art (the kit draws these instead of the generic shapes)
+# ---------------------------------------------------------------------------
+
+_G_TEAL = (143, 240, 224, 255)
+_G_PALE = (224, 248, 250, 255)
+_G_ROSE = (232, 160, 174, 255)
+_G_ROSE_D = (192, 100, 120, 255)
+
+
+def gale_lance_fx(f):
+    """32x16, facing right: a spear of compressed wind, a rose cloth tail snapping behind."""
+    p = Painter(32, 16)
+    head = p.poly([(31, 8), (22, 4.5), (24, 8), (22, 11.5)])
+    p.put(head, _G_PALE)
+    p.put(p.line((23, 8), (30, 8)), WHITE)
+    shaft = p.line((6, 8), (23, 8)) | p.line((8, 7), (22, 7))
+    p.put(shaft, _G_TEAL)
+    for k in range(3):           # wind wrapping the shaft
+        x = 8 + ((f * 3 + k * 5) % 14)
+        p.put(p.px(x, 6) | p.px(x + 1, 9), WHITE)
+    for i in range(7):           # cloth tail
+        y = 8 + math.sin(i * 0.9 + f * 1.6) * (1 + i * 0.35)
+        p.put(p.px(7 - i, y) | p.px(7 - i, y + 1), _G_ROSE if i % 2 else _G_ROSE_D)
+    for k in range(2):           # trailing streaks
+        y = 4 + k * 8
+        p.put(p.line((2 + (f % 2) * 2, y), (8 + (f % 2) * 2, y)), (200, 240, 240, 200))
+    return p.rgba
+
+
+def sough_vortex_fx(f):
+    """48x48, centred: a funnel of wind narrowing to the ground, a wind-ray riding its rim."""
+    p = Painter(48, 48)
+    for k in range(6):
+        y = 8 + k * 6.5
+        rx = 19 - k * 2.8
+        ph = f * 0.9 + k * 0.7
+        ring = p.ell(24 + math.sin(ph) * 1.5, y, rx, 2.6) & ~p.ell(24 + math.sin(ph) * 1.5, y - 0.8, rx - 2, 1.6)
+        # only the front half of each ring is drawn bright
+        front = p.rect(0, y, 48, 48)
+        p.put(ring & front, _G_TEAL if k % 2 == 0 else _G_PALE)
+        p.put(ring & ~front, (120, 200, 200, 170))
+    a = f / 6 * 2 * math.pi
+    rx, ry = 24 + math.cos(a) * 17, 9 + math.sin(a) * 2.5
+    ray = p.poly([(rx - 4, ry), (rx, ry - 2.5), (rx + 4, ry), (rx, ry + 1.5)])
+    p.put(ray, _G_ROSE)
+    for k in range(5):           # motes drawn into the eye
+        b = a * 1.7 + k * 1.25
+        r = 14 - ((f + k) % 6) * 2
+        p.put(p.px(24 + math.cos(b) * r, 26 + math.sin(b) * r * 0.5), WHITE)
+    p.put(p.ell(24, 44, 5, 1.5), (120, 200, 200, 150))
+    return p.rgba
+
+
+def updraft_whirl_fx(f):
+    """48x48, centred on the caster's chest: a spiral of wind climbing around them, feathers riding up."""
+    p = Painter(48, 48)
+    for i in range(40):
+        t = i / 40
+        a = t * 4 * math.pi + f * 1.05
+        y = 44 - t * 40
+        r = 10 + 8 * t
+        x = 24 + math.cos(a) * r
+        front = math.sin(a) > 0
+        c = (_G_PALE if front else (130, 210, 210, 170)) if i % 3 else _G_TEAL
+        p.put(p.px(x, y) | p.px(x + 1, y), c)
+    for k in range(3):
+        y = 40 - ((f * 6 + k * 14) % 38)
+        x = 24 + math.cos(k * 2.1 + f) * 12
+        p.put(p.line((x, y), (x + 2, y - 3)), _G_ROSE if k != 1 else WHITE)
+    return p.rgba
+
+
+def build_gale_abilities(d, meta):
+    items = [("ability_gale_lance", [gale_lance_fx(f) for f in range(4)], [32, 16], [16, 8], 14, True,
+              "projectile facing right (rotate to its flight); the shot's centre is the anchor"),
+             ("ability_sough_vortex", [sough_vortex_fx(f) for f in range(6)], [48, 48], [24, 24], 10, True,
+              "lingering cloud: scaled to the area's diameter"),
+             ("ability_updraft_whirl", [updraft_whirl_fx(f) for f in range(6)], [48, 48], [24, 24], 14, True,
+              "spin around the caster: scaled to the area's diameter")]
+    for name, frames, cell, anchor, fps, loop, note in items:
+        Image.fromarray(_sheet(frames), "RGBA").save(os.path.join(d, name + ".png"))
+        meta[name] = {"cell": cell, "anchor": anchor, "frames": len(frames), "fps": fps, "loop": loop, "note": note}

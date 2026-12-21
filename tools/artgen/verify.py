@@ -165,6 +165,9 @@ _pf = json.load(open(os.path.join(_data, "professions.json")))
 for it in _pf["materials"] + _pf["consumables"]:
     if it["icon"] not in icon_ids:
         errs.append(f"no icon for professions item {it['id']} ({it['icon']})")
+for it in _pf["gear"]:
+    if "icon" in it and it["icon"] not in icon_ids:
+        errs.append(f"no icon for professions gear {it['id']} ({it['icon']})")
 _pm = jload("props/props.json")
 for n in _pf["nodes"]:
     sheet, anim = n["sprite"]

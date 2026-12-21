@@ -158,5 +158,47 @@
     },
     "advance": 7,
     "note": "one glyph per cell; draw glyphs 7px apart (outline overlaps). 'MISS' = M,I,S,S"
+  },
+  "ability_gale_lance": {
+    "cell": [
+      32,
+      16
+    ],
+    "anchor": [
+      16,
+      8
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": true,
+    "note": "projectile facing right (rotate to its flight); the shot's centre is the anchor"
+  },
+  "ability_sough_vortex": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      24
+    ],
+    "frames": 6,
+    "fps": 10,
+    "loop": true,
+    "note": "lingering cloud: scaled to the area's diameter"
+  },
+  "ability_updraft_whirl": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      24
+    ],
+    "frames": 6,
+    "fps": 14,
+    "loop": true,
+    "note": "spin around the caster: scaled to the area's diameter"
   }
 }
