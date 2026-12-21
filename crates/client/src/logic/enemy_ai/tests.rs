@@ -503,7 +503,7 @@ fn boss_wakes_up_and_goes_through_every_phase() {
     assert_eq!(b.phase, 0);
     assert!(b.contact_damage().is_none() && !b.fight_active());
     let targets = [V2::new(120.0, 0.0)];
-    let (cues, fired, summons) = run_boss(&mut b, &mut sim, &targets, 1, 60 * 400, 40, 6);
+    let (cues, fired, summons) = run_boss(&mut b, &mut sim, &targets, 1, 60 * 400, 40, 78);
     assert_eq!(cues.first(), Some(&(Cue::Intro, 1)));
     let phases: Vec<u8> = cues
         .iter()

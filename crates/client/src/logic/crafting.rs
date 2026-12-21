@@ -402,9 +402,10 @@ mod tests {
             Err(ForgeError::LevelTooLow(9))
         );
         // Recipes follow Anvilwork, not combat.
-        c.skills
-            .xp
-            .insert(FORGE_SKILL.into(), crate::logic::skills::skills().xp_for_level(9));
+        c.skills.xp.insert(
+            FORGE_SKILL.into(),
+            crate::logic::skills::skills().xp_for_level(9),
+        );
         assert!(!matches!(
             can_craft(&c, &acct, scythe),
             Err(ForgeError::LevelTooLow(_))
@@ -423,9 +424,10 @@ mod tests {
             .iter()
             .map(|(_, n)| u32::from(*n))
             .sum();
-        c.skills
-            .xp
-            .insert(FORGE_SKILL.into(), crate::logic::skills::skills().xp_for_level(45));
+        c.skills.xp.insert(
+            FORGE_SKILL.into(),
+            crate::logic::skills::skills().xp_for_level(45),
+        );
         c.skills.auto_spend(FORGE_SKILL);
         assert!(upgrade_cost_for(&c, &it).unwrap().coins < up);
         let more: u32 = salvage_yield_for(&c, &it)

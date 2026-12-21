@@ -210,6 +210,57 @@ pub fn roll_kill_in(
     out
 }
 
+/// Skill-tree finds on top of a kill's drops (`bonuses`: Gleaning and friends):
+/// `material_find_pct` chance of one more material from the kind's table, `gear_find_pct`
+/// tenths-of-a-percent chance of an extra piece of gear, `gem_find_pct` more gem chance.
+pub fn find_bonus(
+    rng: &mut Rng,
+    out: &mut Vec<Drop>,
+    bonuses: &super::kit::relic::Bonuses,
+    ctx: &KillCtx,
+    enemy_level: u16,
+) {
+    let b = super::balance::balance();
+    if bonuses.material_find_pct > 0
+        && rng.chance(bonuses.material_find_pct.clamp(0, 100) as u32)
+        && let Some(t) = ctx.kind.and_then(|k| b.loot.kinds.get(k))
+    {
+        let mut forced = t.clone();
+        forced.chance_pct = 100;
+        roll_table(rng, &forced, out);
+    }
+    if bonuses.gear_find_pct > 0 && rng.below(1000) < bonuses.gear_find_pct.clamp(0, 500) as u32 {
+        let level = enemy_level.max(ctx.zone_level).max(1);
+        out.push(Drop::Item(roll_equipment(rng, level, Rarity::Common, 80)));
+    }
+    if bonuses.gem_find_pct > 0 && !b.loot.gems.is_empty() {
+        let per_mille = b.gem_per_mille(ctx.zone_level.max(1))
+            * bonuses.gem_find_pct.clamp(0, 300) as u32
+            / 100;
+        if rng.below(1000) < per_mille {
+            let g = b.loot.gems[rng.below(b.loot.gems.len() as u32) as usize];
+            out.push(Drop::Item(Item::new(g, 1)));
+        }
+    }
+}
+
+/// Skill-tree finds in a chest: more coins (`coin_pct`) and a chance of extra gear.
+pub fn chest_bonus(
+    rng: &mut Rng,
+    out: &mut Vec<Drop>,
+    bonuses: &super::kit::relic::Bonuses,
+    level: u16,
+) {
+    if bonuses.gear_find_pct > 0 && rng.chance(bonuses.gear_find_pct.clamp(0, 100) as u32) {
+        out.push(Drop::Item(roll_equipment(
+            rng,
+            level.max(1),
+            Rarity::Uncommon,
+            150,
+        )));
+    }
+}
+
 /// Treasure chest contents: a pile of coins, guaranteed uncommon+ gear, and a potion.
 pub fn roll_chest(rng: &mut Rng, level: u16) -> Vec<Drop> {
     let level = level.max(1);
@@ -238,6 +289,35 @@ pub fn roll_chest(rng: &mut Rng, level: u16) -> Vec<Drop> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tree_finds_add_drops() {
+        let none = super::super::kit::relic::Bonuses::default();
+        let rich = super::super::kit::relic::Bonuses {
+            material_find_pct: 100,
+            gear_find_pct: 500,
+            gem_find_pct: 300,
+            ..Default::default()
+        };
+        let ctx = KillCtx {
+            kind: Some("shellgrub"),
+            biome: Some("ruins"),
+            zone_level: 10,
+            elite: false,
+        };
+        let (mut a, mut b) = (0, 0);
+        let mut rng = Rng::new(9);
+        for _ in 0..400 {
+            let mut v = Vec::new();
+            find_bonus(&mut rng, &mut v, &none, &ctx, 10);
+            a += v.len();
+            let mut v = Vec::new();
+            find_bonus(&mut rng, &mut v, &rich, &ctx, 10);
+            b += v.len();
+        }
+        assert_eq!(a, 0);
+        assert!(b > 400, "{b}");
+    }
 
     #[test]
     fn deterministic_for_seed() {

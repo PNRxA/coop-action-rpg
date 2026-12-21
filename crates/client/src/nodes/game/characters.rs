@@ -52,12 +52,39 @@ impl Game {
         if self.rpg.profile_id.as_deref() != Some(id) && self.rpg.profile_id.is_some() {
             self.save_character();
         }
+        let old_version = std::fs::read_to_string(store.path_of(id))
+            .ok()
+            .and_then(|t| Character::save_version_of(&t))
+            .filter(|v| *v < crate::logic::character::SAVE_VERSION);
         match store.load(id) {
             Ok(c) => {
+                if let Some(v) = old_version {
+                    let top: Vec<String> = c
+                        .skills
+                        .top(5)
+                        .iter()
+                        .filter_map(|(n, l)| {
+                            crate::logic::skills::skills()
+                                .skill_by_num(*n)
+                                .map(|d| format!("{} {l}", d.id))
+                        })
+                        .collect();
+                    godot_print!(
+                        "[save] migrated v{v} save '{}': combat {} total {} unspent {} wall_jump={} double_jump={} skills=[{}]",
+                        c.name,
+                        c.combat_level(),
+                        c.total_level(),
+                        c.skills.unspent_total(),
+                        c.has_wall_jump(),
+                        c.has_double_jump(),
+                        top.join(", ")
+                    );
+                }
                 godot_print!(
-                    "[game] character '{}' (Lv{}) from profile '{id}'",
+                    "[game] character '{}' (combat {} total {}) from profile '{id}'",
                     c.name,
-                    c.level
+                    c.combat_level(),
+                    c.total_level()
                 );
                 self.character = c;
                 self.save_path = store.path_of(id);

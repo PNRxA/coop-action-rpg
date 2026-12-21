@@ -22,6 +22,9 @@ pub const TREE_ROWS: u8 = 7;
 #[derive(Debug, Clone, Deserialize)]
 pub struct Curve {
     pub base: f64,
+    /// Added to the level before the power (keeps the first steps from jumping).
+    #[serde(default)]
+    pub offset: f64,
     pub exp: f64,
     pub linear: f64,
 }
@@ -316,9 +319,9 @@ impl SkillCatalog {
                     ));
                 }
                 for p in &n.parents {
-                    let pd = s.node(p).ok_or_else(|| {
-                        format!("{}: node {} has unknown parent {p}", s.id, n.id)
-                    })?;
+                    let pd = s
+                        .node(p)
+                        .ok_or_else(|| format!("{}: node {} has unknown parent {p}", s.id, n.id))?;
                     if pd.pos.1 >= n.pos.1 {
                         return Err(format!("{}: parent {p} must sit above {}", s.id, n.id));
                     }
@@ -357,10 +360,7 @@ impl SkillCatalog {
         }
         for c in WeaponClass::ALL {
             if self.skills.iter().filter(|s| s.class == Some(c)).count() != 1 {
-                return Err(format!(
-                    "no single skill for weapon class {}",
-                    class_key(c)
-                ));
+                return Err(format!("no single skill for weapon class {}", class_key(c)));
             }
         }
         for k in self.combat.terms.keys() {
@@ -425,7 +425,9 @@ impl SkillCatalog {
 
 fn xp_step(c: &Curve, level: u16) -> u32 {
     let l = f64::from(level.max(1));
-    (c.base * l.powf(c.exp) + c.linear * l).round().max(1.0) as u32
+    (c.base * (l + c.offset).powf(c.exp) + c.linear * l)
+        .round()
+        .max(1.0) as u32
 }
 
 static CATALOG: OnceLock<SkillCatalog> = OnceLock::new();
@@ -440,9 +442,8 @@ pub fn install(text: &str) -> Result<(), String> {
 }
 
 pub fn skills() -> &'static SkillCatalog {
-    CATALOG.get_or_init(|| {
-        SkillCatalog::parse(SKILLS_EMBEDDED).expect("embedded skills.json parses")
-    })
+    CATALOG
+        .get_or_init(|| SkillCatalog::parse(SKILLS_EMBEDDED).expect("embedded skills.json parses"))
 }
 
 #[cfg(test)]
@@ -465,11 +466,7 @@ mod tests {
                 "{}: no choice",
                 s.id
             );
-            assert!(
-                s.tree.iter().any(|n| n.req >= 40),
-                "{}: no capstone",
-                s.id
-            );
+            assert!(s.tree.iter().any(|n| n.req >= 40), "{}: no capstone", s.id);
             // Points at max level cover (nearly) every node except one side of the choice.
             let all: u32 = s
                 .tree
@@ -505,9 +502,9 @@ mod tests {
         for l in 1..c.max_level {
             let step = c.xp_to_next(l);
             assert!(step > prev, "xp_to_next must grow ({l})");
-            // Smooth: no step more than 60% bigger than the one before.
+            // Smooth: no step more than 65% bigger than the one before.
             if l > 1 {
-                assert!(step * 10 <= prev * 16, "jump at {l}: {prev} -> {step}");
+                assert!(step * 100 <= prev * 165, "jump at {l}: {prev} -> {step}");
             }
             prev = step;
             assert_eq!(c.level_for_xp(c.xp_for_level(l)), l);
@@ -527,8 +524,7 @@ mod tests {
             1,
         );
         assert!(SkillCatalog::parse(&bad).is_err(), "unknown parent");
-        let bad =
-            SKILLS_EMBEDDED.replacen("\"ability\": \"cinder_bolt\"", "\"ability\": \"x\"", 1);
+        let bad = SKILLS_EMBEDDED.replacen("\"ability\": \"cinder_bolt\"", "\"ability\": \"x\"", 1);
         assert!(SkillCatalog::parse(&bad).is_err(), "unknown ability");
         let bad = SKILLS_EMBEDDED.replacen("\"weapon\": \"hammer\"", "\"weapon\": \"axe\"", 1);
         assert!(

@@ -416,13 +416,14 @@ mod tests {
         let sell = sell_price_for(&c, &tonics);
         let base = gear_stock_for(&c, "w", 3);
         assert_eq!(base, gear_stock("w", 3, 1));
-        c.skills
-            .xp
-            .insert("haggling".into(), crate::logic::skills::skills().xp_for_level(40));
+        c.skills.xp.insert(
+            "haggling".into(),
+            crate::logic::skills::skills().xp_for_level(40),
+        );
         c.skills.auto_spend("haggling");
         assert!(price_for(&c, &it) < full);
         assert!(sell_price_for(&c, &tonics) > sell);
-        assert!(sell_price_for(&c, &tonics) < price_for(&c, &tonics));
+        assert!(sell_price_for(&c, &it) < price_for(&c, &it));
         let more = gear_stock_for(&c, "w", 3);
         assert!(more.len() > base.len());
         assert_eq!(&more[..base.len()], &base[..], "shared slots stay the same");

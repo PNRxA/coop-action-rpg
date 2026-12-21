@@ -137,6 +137,20 @@ impl SkillSave {
             .sum()
     }
 
+    /// The `n` highest skills above level 1 as (wire `num`, level), best first (ties: data
+    /// order).
+    pub fn top(&self, n: usize) -> Vec<(u8, u16)> {
+        let mut v: Vec<(u8, u16)> = skills()
+            .skills
+            .iter()
+            .map(|s| (s.num, self.level(&s.id)))
+            .filter(|(_, l)| *l > 1)
+            .collect();
+        v.sort_by_key(|x| std::cmp::Reverse(x.1));
+        v.truncate(n);
+        v
+    }
+
     /// Highest weapon skill level.
     pub fn best_weapon_level(&self) -> u16 {
         skills()
@@ -176,10 +190,9 @@ impl SkillSave {
                 return Err(BuyError::NeedsParent(names.join(" or ")));
             }
             if let Some(g) = &n.group
-                && let Some(o) = def
-                    .tree
-                    .iter()
-                    .find(|o| o.id != n.id && o.group.as_ref() == Some(g) && self.rank(skill, &o.id) > 0)
+                && let Some(o) = def.tree.iter().find(|o| {
+                    o.id != n.id && o.group.as_ref() == Some(g) && self.rank(skill, &o.id) > 0
+                })
             {
                 return Err(BuyError::Excluded(o.name.clone()));
             }
@@ -290,8 +303,7 @@ impl SkillSave {
 pub fn combat_level_with(c: &SkillCatalog, level_of: impl Fn(&str) -> u16, best: u16) -> u16 {
     let f = &c.combat;
     let sum: u32 = f.best_weapon * u32::from(best)
-        + f
-            .terms
+        + f.terms
             .iter()
             .map(|(k, w)| w * u32::from(level_of(k)))
             .sum::<u32>();

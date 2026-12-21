@@ -418,6 +418,8 @@ impl Game {
                 );
             }
             s.combat.last_fight_t = s.time;
+            // The wielded weapon's skill (`game/skills.rs`).
+            self.skills_weapon_hit(s, eid, damage);
             self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, status);
         }
 
@@ -572,9 +574,21 @@ impl Game {
         {
             return false;
         }
+        // Skill trees: hazard ward (Wayfaring) and an ally's shield aura (Kinship).
+        let raw = if source.is_none() {
+            raw * (100 - s.kit.relics.hazard_ward_pct.clamp(0, 80)) / 100
+        } else {
+            raw
+        };
+        let raw = (raw * (100 - s.skills.aura_in.defence_pct.clamp(0, 50)) / 100).max(1);
         // Defence from the RPG stats (CombatProfile::damage_taken), then shells / the locket.
         let amount = self.character.combat().damage_taken(raw);
+        let before_shell = amount;
         let amount = self.kit_before_damage(s, amount);
+        if amount < before_shell {
+            // Barkhide: a shell took (some of) the blow.
+            s.skills.trainer.guarded();
+        }
         let dealt = s
             .player
             .bind_mut()
@@ -607,6 +621,10 @@ impl Game {
         }));
         let by = source.map_or_else(|| "hazard".to_owned(), |e| format!("e={}", e.0));
         godot_print!("[combat] hurt by {by} dmg={dealt} hp={hp}/{max_hp}");
+        // Barkhide: damage taken (and survived, or not).
+        s.skills
+            .trainer
+            .hurt(dealt as f32 * 100.0 / max_hp.max(1) as f32);
         self.kit_after_damage(s, dealt, source);
         if hp <= 0 {
             self.combat_on_lethal(s, true);
@@ -878,7 +896,7 @@ impl Game {
             PartyEntry {
                 key: me.0,
                 name: self.character.name.clone(),
-                level: self.character.level,
+                level: self.character.combat_level(),
                 hp: p.hp,
                 max_hp: p.max_hp,
                 downed: s.combat.vitals.is_downed(),
@@ -1151,6 +1169,10 @@ impl Game {
             && !s.combat.ledger.begin_apply((attacker, seq))
         {
             return;
+        }
+        if attacker != s.me() {
+            // Someone else hit it too (Kinship assists).
+            s.skills.trainer.other_hit(eid.0);
         }
         let Some(e) = s.enemies.get_mut(&eid) else {
             return;
@@ -1478,6 +1500,9 @@ impl Game {
                     return;
                 }
                 let me = s.me();
+                if attacker != me {
+                    s.skills.trainer.other_hit(entity.0);
+                }
                 godot_print!(
                     "[combat] hit e={} by=#{}:{seq} dmg={damage} hp={hp}/{max_hp} auth=#{}",
                     entity.0,
@@ -1623,6 +1648,12 @@ impl Game {
                 }
                 s.toast(format!("{by_name} revived {who}"));
                 godot_print!("[combat] #{} revived by #{}", from.0, by.0);
+                if Some(by) == s.my_id {
+                    // Tending + Kinship: we got an ally back up.
+                    let base = crate::logic::skills::skills().xp.revive;
+                    self.skills_flat(s, crate::logic::skills::xp::ids::TENDING, base);
+                    self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, base);
+                }
             }
             GameEvent::Ping { pos, kind } => {
                 let name = s.remote_name(from);

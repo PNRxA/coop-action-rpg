@@ -92,7 +92,11 @@ pub struct KillInput {
 
 /// Splits a kill's XP into skill XP (see `skills.json` `kill`). `level_of` gives a skill's
 /// current level (diminishing returns against weak enemies).
-pub fn split_kill(c: &SkillCatalog, k: &KillInput, level_of: impl Fn(&str) -> u16) -> Vec<(String, u32)> {
+pub fn split_kill(
+    c: &SkillCatalog,
+    k: &KillInput,
+    level_of: impl Fn(&str) -> u16,
+) -> Vec<(String, u32)> {
     let kc = &c.kill;
     let xp = k.xp as f32;
     let mut out: BTreeMap<String, f32> = BTreeMap::new();
@@ -118,16 +122,15 @@ pub fn split_kill(c: &SkillCatalog, k: &KillInput, level_of: impl Fn(&str) -> u1
             *out.entry(ids::KINSHIP.to_owned()).or_default() += xp * kc.assist_pct as f32 / 100.0;
         }
     } else if !k.recent.is_empty() {
-        let pool = xp * kc.shared_pct as f32 / 100.0 * (100 + k.shared_bonus_pct.max(0)) as f32
-            / 100.0;
+        let pool =
+            xp * kc.shared_pct as f32 / 100.0 * (100 + k.shared_bonus_pct.max(0)) as f32 / 100.0;
         let each = pool / k.recent.len() as f32;
         for s in &k.recent {
             *out.entry(s.clone()).or_default() += each;
         }
     }
     if k.hurt && (total > 0.0 || !k.recent.is_empty()) {
-        *out.entry(ids::BARKHIDE.to_owned()).or_default() +=
-            xp * kc.toughness_pct as f32 / 100.0;
+        *out.entry(ids::BARKHIDE.to_owned()).or_default() += xp * kc.toughness_pct as f32 / 100.0;
     }
     if k.ally_near {
         *out.entry(ids::KINSHIP.to_owned()).or_default() += xp * kc.near_ally_pct as f32 / 100.0;
@@ -199,7 +202,12 @@ impl Trainer {
 
     pub fn tick(&mut self, dt: f32) {
         self.time += dt;
-        for c in [&mut self.run, &mut self.acro, &mut self.hits, &mut self.glean] {
+        for c in [
+            &mut self.run,
+            &mut self.acro,
+            &mut self.hits,
+            &mut self.glean,
+        ] {
             c.tick(dt);
         }
         let t = self.time;
@@ -420,7 +428,10 @@ mod tests {
         }
         let got = total(&t.drain(), "stride") as f32 + t.pending("stride");
         let want = 1200.0 / c.xp.run_px_per_xp;
-        assert!((got - want.min(c.xp.run_cap_per_sec * 12.0)).abs() < 1.0, "{got}");
+        assert!(
+            (got - want.min(c.xp.run_cap_per_sec * 12.0)).abs() < 1.0,
+            "{got}"
+        );
     }
 
     #[test]

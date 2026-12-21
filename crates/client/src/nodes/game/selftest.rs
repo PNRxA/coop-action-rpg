@@ -21,7 +21,6 @@ use crate::logic::items::{CRAWLER_SHELL, Item, RED_TONIC};
 use crate::logic::loot::Drop;
 use crate::logic::math::V2;
 use crate::logic::pickups::POP_DELAY;
-use crate::logic::stats::Attribute;
 
 pub(super) struct SelfTest {
     step: usize,
@@ -69,6 +68,7 @@ impl Game {
     pub(super) fn selftest_tick(&mut self, dt: f32) {
         self.econ_selftest_tick(dt);
         self.kit_menu_shot_tick();
+        self.skills_shot_tick();
         let Some(mut t) = self.rpg.selftest.take() else {
             return;
         };
@@ -169,11 +169,20 @@ impl Game {
                         .is_some_and(|i| i.def == HAT),
                     "no auto-equip",
                 );
-                // Level up from shared kill XP.
-                let level = self.character.level;
-                self.with_session(|g, s| g.grant_kill_rewards(s, 2_000, 1, V2::ZERO));
-                Self::check(t, self.character.level > level, "level up");
-                Self::check(t, self.character.points > 0, "attribute points granted");
+                // Level up: skill XP for the wielded weapon's skill (kill XP is skill XP).
+                let skill = self.weapon_skill_id().unwrap_or_default();
+                let level = self.character.skill_level(&skill);
+                self.with_session(|g, s| g.skills_grant(s, &skill, 2_000));
+                Self::check(
+                    t,
+                    self.character.skill_level(&skill) > level,
+                    "weapon skill level up",
+                );
+                Self::check(
+                    t,
+                    self.character.skills.unspent(&skill) > 0,
+                    "tree points granted",
+                );
             }
             2 => {
                 self.open_menu(Tab::Inventory);
@@ -216,7 +225,7 @@ impl Game {
                 );
                 let blade = self.character.bag.find(BLADE).unwrap_or(0);
                 let need = self.character.bag.get(blade).map_or(1, Item::level_req);
-                let ok = self.character.level >= need && self.act_equip(blade);
+                let ok = self.character.combat_level() >= need && self.act_equip(blade);
                 Self::check(t, ok, "equip long blade");
                 let reach = self.character.combat().weapon.reach;
                 Self::check(t, reach > 1.2, "weapon class changes reach");
@@ -275,13 +284,21 @@ impl Game {
                     self.character.bag.find(HAT).is_some(),
                     "dropped item picked up again",
                 );
-                self.open_menu(Tab::Character);
-                let might = self.character.attributes.might;
-                self.act_spend(Attribute::Might);
+                // Skills tab: train the wielded weapon's skill, open its tree, buy the root.
+                self.open_menu(Tab::Skills);
+                let skill = self.weapon_skill_id().unwrap_or_default();
+                self.with_session(|g, s| g.skills_grant(s, &skill, 400));
+                let atk_before = self.character.combat().attack;
+                let ok = self.act_open_tree(&skill) && self.act_buy_first_node();
                 Self::check(
                     t,
-                    self.character.attributes.might == might + 1,
-                    "spend attribute point",
+                    ok && self.character.skills.points_spent(&skill) > 0,
+                    "buy a skill-tree node",
+                );
+                Self::check(
+                    t,
+                    self.character.combat().attack > atk_before,
+                    "tree node takes effect",
                 );
             }
             7 => {
@@ -420,7 +437,11 @@ impl Game {
                 self.select_profile(&me);
                 let n = self.rpg.store.as_ref().map_or(0, |s| s.list().len());
                 Self::check(t, n == t.profiles, "delete character");
-                Self::check(t, self.character.level > 1, "original character restored");
+                Self::check(
+                    t,
+                    self.character.total_level() > 18,
+                    "original character restored",
+                );
                 // Clean up this run's character so repeated runs don't pile up.
                 self.delete_profile(&me);
                 self.show_menu();

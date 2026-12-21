@@ -42,7 +42,11 @@ pub struct PlayerAvatar {
     swing_hits: HashSet<(u32, EntityId)>,
     pub hp: i32,
     pub max_hp: i32,
+    /// Combat level (replicated in `PlayerState::level`).
     pub level: u16,
+    /// Total level and aura bits (replicated, set by `game/skills.rs`).
+    pub total_level: u16,
+    pub aura: u8,
     pub spawn: V2,
     blink_t: f32,
     /// Hit-stop: while set, the avatar holds its pose and velocity (the caller times it).
@@ -394,6 +398,8 @@ impl PlayerAvatar {
             max_hp: self.max_hp,
             level: self.level,
             status: self.status_mask,
+            total_level: self.total_level,
+            aura: self.aura,
         }
     }
 }

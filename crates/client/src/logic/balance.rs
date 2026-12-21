@@ -14,13 +14,6 @@ use super::items::{DefId, GLIMMER_DUST, Item, ItemKind, RESONANT_EMBER, SCRAP_BU
 const BALANCE_JSON: &str = include_str!("../../data/balance.json");
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct XpCurve {
-    pub base: u32,
-    pub linear: u32,
-    pub quad: u32,
-}
-
-#[derive(Debug, Clone, Deserialize)]
 pub struct Prices {
     pub gear_base: u32,
     pub gear_per_level: u32,
@@ -109,40 +102,30 @@ pub struct LootCfg {
 /// Targets the balance simulation checks against (see `balance_sim.rs`).
 #[derive(Debug, Clone, Deserialize)]
 pub struct SimCfg {
-    pub kill_seconds: f64,
-    pub min_kills_per_level: f64,
-    pub max_kills_per_level: f64,
     pub uncommon_price_clears: (f64, f64),
     pub tonic_price_kills: (f64, f64),
     pub full_upgrade_clears: (f64, f64),
     pub bounty_reward_clears: (f64, f64),
-    pub max_hours_to_30: f64,
-    /// Seconds to kill an average enemy of the farm zone with basic swings only, and with
-    /// abilities + relics (`balance_sim` models both).
-    #[serde(default = "ttk_default")]
+    /// Seconds to kill an average enemy of the zone at matched Combat level with typical trees,
+    /// abilities and relics; with basic swings only; an elite; the boss solo.
     pub ttk_seconds: (f64, f64),
+    pub ttk_basic_seconds: (f64, f64),
+    pub elite_ttk_seconds: (f64, f64),
+    pub boss_seconds: (f64, f64),
     /// How much abilities + relics may multiply basic-swing DPS (min, max).
-    #[serde(default = "kit_mult_default")]
     pub kit_dps_mult: (f64, f64),
-    /// Seconds between kills that aren't fighting (walking, looting) for the TTK-based levelling
-    /// estimate.
-    #[serde(default = "overhead_default")]
+    /// Seconds between kills that aren't fighting (walking, looting).
     pub kill_overhead_seconds: f64,
-}
-
-fn ttk_default() -> (f64, f64) {
-    (0.5, 12.0)
-}
-fn kit_mult_default() -> (f64, f64) {
-    (1.05, 2.5)
-}
-fn overhead_default() -> f64 {
-    4.0
+    /// Hours of steady play to a weapon skill at the max level.
+    pub weapon_50_hours: (f64, f64),
+    pub max_hours_to_combat_10: f64,
+    /// Capped sources (running, acrobatics, near allies) alone take at least this long to max a
+    /// skill.
+    pub min_idle_hours: f64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct Balance {
-    pub xp_curve: XpCurve,
     pub kill_xp_per_zone_level_pct: u32,
     /// XP multiplier (percent) for elite enemies.
     pub elite_xp_pct: u32,
@@ -190,13 +173,6 @@ pub(crate) fn rarity_index(r: Rarity) -> usize {
 }
 
 impl Balance {
-    /// XP needed to go from `level` to `level + 1`.
-    pub fn xp_to_next(&self, level: u16) -> u32 {
-        let l = u32::from(level.max(1));
-        let c = &self.xp_curve;
-        c.base + c.linear * l + c.quad * l * l
-    }
-
     /// Level of a zone (drives kill XP and loot level). Unknown zones are level 1.
     pub fn zone_level(&self, zone: &str) -> u16 {
         self.zone_levels.get(zone).copied().unwrap_or(1).max(1)
@@ -352,12 +328,13 @@ impl Balance {
         Some(out)
     }
 
-    /// Bounty reward for a character of `level`: (coins, xp).
+    /// Bounty reward for a character of Combat level `level`: (coins, skill xp: a share of
+    /// the skill curve's step at that level).
     pub fn bounty_reward(&self, level: u16) -> (u32, u32) {
         let b = &self.bounties;
         (
             b.reward_coins_base + b.reward_coins_per_level * u32::from(level),
-            self.xp_to_next(level) * b.reward_xp_pct / 100,
+            super::skills::skills().xp_to_next(level) * b.reward_xp_pct / 100,
         )
     }
 
@@ -473,7 +450,6 @@ mod tests {
     #[test]
     fn xp_and_zone_levels() {
         let b = balance();
-        assert_eq!(b.xp_to_next(1), 42, "unchanged from the pre-economy curve");
         assert_eq!(b.zone_level("hub"), 1);
         assert_eq!(b.zone_level("nowhere"), 1);
         assert!(b.zone_level("glimmer_hall") > b.zone_level("rootwound"));

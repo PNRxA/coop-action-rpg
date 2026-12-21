@@ -556,7 +556,6 @@ impl KitCatalog {
     pub fn special(&self, class: WeaponClass) -> &SpecialDef {
         &self.specials[&class]
     }
-
 }
 
 static CATALOG: OnceLock<KitCatalog> = OnceLock::new();
@@ -600,11 +599,9 @@ mod tests {
         // Every ability can be obtained somehow (drops, the shop or a skill tree).
         let from_tree = |id: &str| {
             crate::logic::skills::skills().skills.iter().any(|s| {
-                s.tree.iter().any(|n| {
-                    n.effects
-                        .iter()
-                        .any(|e| e.ability.as_deref() == Some(id))
-                })
+                s.tree
+                    .iter()
+                    .any(|n| n.effects.iter().any(|e| e.ability.as_deref() == Some(id)))
             })
         };
         for a in &c.abilities {

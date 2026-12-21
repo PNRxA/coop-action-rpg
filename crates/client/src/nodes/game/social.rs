@@ -336,6 +336,8 @@ impl Game {
                     })
                 })
                 .collect(),
+            total_level: c.total_level().min(u32::from(u16::MAX)) as u16,
+            top_skills: c.skills.top(4),
         }
     }
 
@@ -679,8 +681,16 @@ impl Game {
             .map(|p| p.level)
             .or(state.map(|s| s.level))
             .unwrap_or(1);
+        let total = profile
+            .as_ref()
+            .map(|p| p.total_level)
+            .filter(|t| *t > 0)
+            .or(state.map(|s| s.total_level).filter(|t| *t > 0));
         let mut lv = Label::new_alloc();
-        lv.set_text(&format!("Lv {level}"));
+        lv.set_text(&match total {
+            Some(t) => format!("Combat {level}  Total {t}"),
+            None => format!("Combat {level}"),
+        });
         lv.set_theme_type_variation("DimLabel");
         lv.add_theme_color_override("font_color", theme::COL_TEXT);
         head.add_child(&lv);
@@ -763,6 +773,31 @@ impl Game {
                 gear.add_child(&l);
             }
         }
+        // Their best skills (protocol v7 profiles).
+        if let Some(p) = profile.as_ref().filter(|p| !p.top_skills.is_empty()) {
+            let mut sh = Label::new_alloc();
+            sh.set_text("Best skills");
+            sh.set_theme_type_variation("HeaderLabel");
+            gear.add_child(&sh);
+            let cat = crate::logic::skills::skills();
+            for (num, lvl) in &p.top_skills {
+                let Some(def) = cat.skill_by_num(*num) else {
+                    continue;
+                };
+                let mut row = HBoxContainer::new_alloc();
+                row.add_theme_constant_override("separation", 3);
+                if let Some(icon) = theme::icon_by_key(&def.icon_key()) {
+                    let mut t = TextureRect::new_alloc();
+                    t.set_texture(&icon);
+                    row.add_child(&t);
+                }
+                let mut l = Label::new_alloc();
+                l.set_text(&format!("{} {lvl}", def.name));
+                l.set_theme_type_variation("DimLabel");
+                row.add_child(&l);
+                gear.add_child(&row);
+            }
+        }
         body.add_child(&gear);
         col.add_child(&body);
         col.add_child(&glyphs::prompt_row("inspect", "close", theme::COL_DIM));
@@ -770,7 +805,7 @@ impl Game {
         root.add_child(&panel);
         s.social.layer.add_child(&root);
         godot_print!(
-            "[social] inspect {name} Lv{level} gear={}",
+            "[social] inspect {name} combat={level} gear={}",
             profile.as_ref().map_or(0, |p| p.gear.len())
         );
         s.social.inspect = Some(Inspect {

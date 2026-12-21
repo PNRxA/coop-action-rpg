@@ -12,7 +12,10 @@ pub struct ProfileInfo {
     /// File stem; stable id of the profile.
     pub id: String,
     pub name: String,
+    /// Combat level.
     pub level: u16,
+    /// Total level (sum of every skill).
+    pub total: u32,
     /// Save could not be read (shown, but can only be deleted).
     pub broken: bool,
     /// Look with gear and wardrobe applied (for the select screen preview).
@@ -80,12 +83,14 @@ impl ProfileStore {
                         coins: c.coins,
                         name: c.name.clone(),
                         level: super::social::shown_level(&c),
+                        total: c.total_level(),
                         broken: false,
                     },
                     Err(_) => ProfileInfo {
                         name: id.clone(),
                         id,
                         level: 0,
+                        total: 0,
                         broken: true,
                         appearance: None,
                         title: None,

@@ -123,7 +123,10 @@ impl Game {
                 t.a = self.create_profile("Econ A").unwrap_or_default();
                 Self::echeck(t, !t.a.is_empty(), "create test character");
                 let c = &mut self.character;
-                c.add_xp(2_000);
+                // Combat level ~7 (shop level) and Anvilwork 7 (recipes).
+                for id in ["thornblade", "barkhide", "emberlore", "anvilwork"] {
+                    c.skills.xp.insert(id.to_owned(), 2_000);
+                }
                 c.coins = 20_000;
                 for (d, n) in [
                     (MOSS_TUFT, 12),
@@ -151,7 +154,7 @@ impl Game {
             }
             1 => {
                 self.eshot(t, "shop_buy");
-                let lvl = self.character.level;
+                let lvl = self.character.combat_level();
                 let before = (self.character.coins, self.character.bag.count_of(RED_TONIC));
                 let ok = self.station_run(Key::Staple(RED_TONIC), Act::Buy(5));
                 let unit = price(&Item::new(RED_TONIC, 1), lvl);
@@ -417,11 +420,8 @@ impl Game {
             }
             12 => {
                 self.eshot(t, "board_ready");
-                let (coins, level, xp) = (
-                    self.character.coins,
-                    self.character.level,
-                    self.character.xp,
-                );
+                let (coins, skills_before) =
+                    (self.character.coins, self.character.skills.xp.clone());
                 let mut done = 0;
                 while !self.character.econ.bounties.is_empty() && done < 5 {
                     if !self.station_run(Key::Active(0), Act::TurnIn) {
@@ -433,7 +433,7 @@ impl Game {
                     t,
                     done == 3
                         && self.character.coins > coins
-                        && (self.character.level, self.character.xp) != (level, xp)
+                        && self.character.skills.xp != skills_before
                         && self.acct().compendium.bounties == 3,
                     "complete bounties (coins + XP)",
                 );

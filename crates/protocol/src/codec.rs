@@ -41,6 +41,8 @@ mod tests {
             max_hp: 10,
             level: 3,
             status: 0b10_0001,
+            total_level: 40,
+            aura: 0b101,
         }
     }
 
@@ -156,7 +158,16 @@ mod tests {
                 level: 9,
                 name: "Keen Hammer +2".into(),
             }],
+            total_level: 210,
+            top_skills: vec![(3, 31), (11, 22)],
         })));
+        // Protocol v7: skills.
+        roundtrip(ClientMsg::Event(GameEvent::SkillLevelUp {
+            skill: 9,
+            level: 17,
+            combat: 12,
+            total: 99,
+        }));
         roundtrip(ClientMsg::SetAppearance(Appearance::default()));
         roundtrip(ClientMsg::Leave);
     }

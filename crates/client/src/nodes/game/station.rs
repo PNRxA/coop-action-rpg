@@ -572,7 +572,16 @@ impl Game {
             self.station_rebuild();
             return false;
         }
+        let coins_before = self.character.coins;
+        let ilvl = match &key {
+            Key::Bag(i) => self.character.bag.get(*i).map_or(1, |it| it.ilvl),
+            Key::Equipped(s) => self.character.equipment.get(s).map_or(1, |it| it.ilvl),
+            _ => 1,
+        };
         let result = self.station_apply(act, &key, &world, day);
+        if let Ok((event, _)) = &result {
+            self.skills_station(event, coins_before, ilvl);
+        }
         let ok = result.is_ok();
         let msg = match result {
             Ok((event, msg)) => {
@@ -774,14 +783,18 @@ impl Game {
             (Act::TurnIn, Key::Active(i)) => match bounties::complete(&mut self.character, *i) {
                 Ok(p) => {
                     self.account().compendium.bounties += 1;
+                    let skill = crate::logic::skills::skills()
+                        .skill(&p.skill)
+                        .map_or(p.skill.as_str(), |d| d.name.as_str());
                     let mut msg = format!(
-                        "Bounty done! +{} coins, +{} XP, {}",
+                        "Bounty done! +{} coins, +{} {skill} XP, {}",
                         p.coins,
                         p.xp,
                         p.material.label()
                     );
-                    if p.levels > 0 {
-                        msg.push_str(&format!("  Level up! Lv{}", self.character.level));
+                    if let Some(up) = &p.level_up {
+                        msg.push_str(&format!("  {skill} {}!", up.to));
+                        godot_print!("[skills] level up {} {} -> {}", up.skill, up.from, up.to);
                     }
                     Ok(("bounty_complete", msg))
                 }
@@ -820,11 +833,11 @@ impl Game {
         match (st.screen, st.tab) {
             (Screen::Shop, 0) => {
                 out.push(Entry::header("Staples - always in stock"));
-                for (it, price) in shop::staples(c.level) {
+                for (it, price) in shop::staples_for(c) {
                     out.push(item_row(Key::Staple(it.def), &it, format!("{price}c")));
                 }
                 out.push(Entry::header("Today's gear - one each"));
-                for (i, it) in shop::gear_stock(&st.world, st.day, c.level)
+                for (i, it) in shop::gear_stock_for(c, &st.world, st.day)
                     .iter()
                     .enumerate()
                 {
@@ -832,7 +845,7 @@ impl Game {
                     let right = if sold {
                         "sold".to_owned()
                     } else {
-                        format!("{}c", b.buy_price(it, c.level))
+                        format!("{}c", shop::price_for(c, it))
                     };
                     let mut row = item_row(Key::Gear(i), it, right);
                     if sold {
@@ -862,7 +875,7 @@ impl Game {
                         continue;
                     }
                     let right = match st.screen {
-                        Screen::Shop => format!("{}c", b.sell_price(it)),
+                        Screen::Shop => format!("{}c", shop::sell_price_for(c, it)),
                         Screen::Forge => "salvage".to_owned(),
                         _ => String::new(),
                     };
@@ -936,10 +949,10 @@ impl Game {
                         (None, Some(def)) => Icon::Item(def),
                         _ => Icon::None,
                     };
-                    let right = if c.level < r.level {
+                    let right = if c.skill_level(crafting::FORGE_SKILL) < r.level {
                         format!("Lv{}", r.level)
                     } else {
-                        format!("{}c", r.cost(c.level).coins)
+                        format!("{}c", crafting::craft_cost(c, r).coins)
                     };
                     out.push(
                         Entry::new(Key::Recipe(i), r.name(), right)
@@ -1227,7 +1240,7 @@ impl Game {
             .and_then(|d| d.equip_slot())
             .and_then(|s| c.equipment.get(&s))
             .filter(|w| *w != it);
-        tooltip(it, worn, c.level)
+        tooltip(it, worn, c.combat_level())
             .into_iter()
             .map(|(t, tone)| (t, theme::tone_color(tone)))
             .collect()
@@ -1274,14 +1287,14 @@ impl Game {
                 out = self.item_lines(&it);
                 out.push(norm(format!(
                     "Price {} coins each",
-                    b.buy_price(&it, c.level)
+                    shop::price_for(c, &it)
                 )));
                 out.push(dim(format!("You have {}", c.bag.count_of(*d))));
             }
             Key::Gear(i) => {
-                if let Some(it) = shop::gear_stock(&st.world, st.day, c.level).get(*i) {
+                if let Some(it) = shop::gear_stock_for(c, &st.world, st.day).get(*i) {
                     out = self.item_lines(it);
-                    out.push(norm(format!("Price {} coins", b.buy_price(it, c.level))));
+                    out.push(norm(format!("Price {} coins", shop::price_for(c, it))));
                     if shop::is_sold_out(c, st.day, *i) {
                         out.push(("Sold out until tomorrow".into(), theme::COL_BAD));
                     }
@@ -1295,14 +1308,15 @@ impl Game {
                 if let Some(it) = it {
                     out = self.item_lines(it);
                     match (st.screen, st.tab) {
-                        (Screen::Shop, _) => {
-                            out.push(norm(format!("Sells for {} coins", b.sell_price(it))))
-                        }
+                        (Screen::Shop, _) => out.push(norm(format!(
+                            "Sells for {} coins",
+                            shop::sell_price_for(c, it)
+                        ))),
                         (Screen::Forge, 1) => out.extend(self.upgrade_lines(it)),
                         (Screen::Forge, 2) => out.extend(self.reroll_lines(it)),
                         (Screen::Forge, 3) => {
                             out.push(norm("Salvage yields:".into()));
-                            for (d, n) in b.salvage_yield(it).unwrap_or_default() {
+                            for (d, n) in crafting::salvage_yield_for(c, it).unwrap_or_default() {
                                 out.push(norm(format!("  {} x{n}", item_name(d))));
                             }
                         }
@@ -1381,7 +1395,7 @@ impl Game {
                     out.push((r.name(), theme::COL_ACCENT));
                     if let Some(g) = r.out.gear {
                         let mut it = Item::new(g, 1);
-                        it.ilvl = c.level.max(item_def(g).map_or(1, |d| d.level_req));
+                        it.ilvl = c.combat_level().max(item_def(g).map_or(1, |d| d.level_req));
                         it.rarity = r.out.rarity.unwrap_or(Rarity::Common);
                         let lines = self.item_lines(&it);
                         out.extend(lines.into_iter().skip(1));
@@ -1392,15 +1406,15 @@ impl Game {
                         out.push(dim("Unlocks a dye for all your characters.".into()));
                     }
                     out.push((
-                        format!("Requires level {}", r.level),
-                        if c.level >= r.level {
+                        format!("Requires Anvilwork {}", r.level),
+                        if c.skill_level(crafting::FORGE_SKILL) >= r.level {
                             theme::COL_DIM
                         } else {
                             theme::COL_BAD
                         },
                     ));
                     out.push(norm("Needs:".into()));
-                    out.extend(self.cost_lines(&r.cost(c.level)));
+                    out.extend(self.cost_lines(&crafting::craft_cost(c, r)));
                     if let Err(crafting::ForgeError::AlreadyOwned) = crafting::can_craft(c, acct, r)
                     {
                         out.push(("Already unlocked".into(), theme::COL_GOOD));
@@ -1511,8 +1525,7 @@ impl Game {
     }
 
     fn upgrade_lines(&self, it: &Item) -> Vec<(String, Color)> {
-        let b = balance();
-        match b.upgrade_cost(it) {
+        match crafting::upgrade_cost_for(&self.character, it) {
             Some(cost) => {
                 let mut v = vec![(
                     format!(
@@ -1531,7 +1544,7 @@ impl Game {
     }
 
     fn reroll_lines(&self, it: &Item) -> Vec<(String, Color)> {
-        match balance().reroll_cost(it) {
+        match crafting::reroll_cost_for(&self.character, it) {
             Some(cost) => {
                 let mut v = vec![(
                     "Reroll one affix into a new stat:".to_owned(),
@@ -1544,12 +1557,38 @@ impl Game {
         }
     }
 
+    /// Skill XP for a finished station action (`event` = its UI event).
+    fn skills_station(&mut self, event: &str, coins_before: u32, ilvl: u16) {
+        use crate::logic::skills::{skills, xp::ids};
+        let x = skills().xp.clone();
+        let spent = coins_before.saturating_sub(self.character.coins) as f32;
+        let earned = self.character.coins.saturating_sub(coins_before) as f32;
+        match event {
+            "shop_buy" | "shop_buyback" | "shop_unlock" => {
+                let xp = (spent / x.coins_spent_per_xp.max(1.0)).round() as u32;
+                self.skills_grant_now(ids::HAGGLING, xp.max(1));
+            }
+            "shop_sell" => {
+                let xp = (earned / x.coins_earned_per_xp.max(1.0)).round() as u32;
+                self.skills_grant_now(ids::HAGGLING, xp.max(1));
+            }
+            "forge_craft" => self.skills_flat_now(ids::ANVILWORK, x.craft),
+            "forge_upgrade" => self.skills_flat_now(
+                ids::ANVILWORK,
+                x.upgrade_base + x.upgrade_per_ilvl * f32::from(ilvl),
+            ),
+            "forge_reroll" => self.skills_flat_now(ids::ANVILWORK, x.reroll),
+            "forge_salvage" => self.skills_flat_now(ids::ANVILWORK, x.salvage),
+            _ => {}
+        }
+    }
+
     fn bounty_reward_lines(&self, mat: (DefId, u16)) -> Vec<(String, Color)> {
-        let (coins, xp) = balance().bounty_reward(self.character.level);
+        let (coins, xp) = balance().bounty_reward(self.character.combat_level());
         vec![
             ("Reward:".to_owned(), theme::COL_TEXT),
             (format!("  {coins} coins"), theme::COL_COIN),
-            (format!("  {xp} XP"), theme::COL_XP),
+            (format!("  {xp} skill XP"), theme::COL_XP),
             (
                 format!("  {} x{}", item_name(mat.0), mat.1),
                 theme::COL_TEXT,

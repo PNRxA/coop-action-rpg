@@ -1,6 +1,5 @@
 {
   "_doc": "Economy + progression tunables (compiled into the client; see logic/balance.rs). The balance simulation test (logic/balance_sim.rs) asserts the curves stay sane - run `cargo test -p coop-client balance` after editing.",
-  "xp_curve": { "base": 30, "linear": 0, "quad": 12 },
   "kill_xp_per_zone_level_pct": 25,
   "elite_xp_pct": 250,
   "zone_levels": {
@@ -90,16 +89,18 @@
     "gem_per_mille_per_level": 1
   },
   "sim": {
-    "kill_seconds": 6.0,
-    "min_kills_per_level": 2.0,
-    "max_kills_per_level": 160.0,
     "uncommon_price_clears": [1.0, 8.0],
     "tonic_price_kills": [0.3, 3.0],
     "full_upgrade_clears": [8.0, 80.0],
     "bounty_reward_clears": [0.5, 6.0],
-    "max_hours_to_30": 6.0,
-    "ttk_seconds": [0.15, 12.0],
+    "ttk_seconds": [1.8, 5.5],
+    "ttk_basic_seconds": [2.5, 11.0],
+    "elite_ttk_seconds": [8.0, 22.0],
+    "boss_seconds": [100.0, 300.0],
     "kit_dps_mult": [1.05, 2.5],
-    "kill_overhead_seconds": 4.0
+    "kill_overhead_seconds": 4.0,
+    "weapon_50_hours": [15.0, 25.0],
+    "max_hours_to_combat_10": 1.5,
+    "min_idle_hours": 12.0
   }
 }

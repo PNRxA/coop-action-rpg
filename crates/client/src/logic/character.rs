@@ -917,7 +917,10 @@ mod tests {
             "ilvl": 6, "affixes": [{"stat": "Crit", "value": 3}]}],
             "equipment": {"Weapon": {"def": 101}}, "owned_looks": [["Headgear", 2]]}}"#;
         let c = Character::from_json(v2).unwrap();
-        assert_eq!((c.name.as_str(), c.combat_level(), c.coins), ("Veteran", 7, 321));
+        assert_eq!(
+            (c.name.as_str(), c.combat_level(), c.coins),
+            ("Veteran", 7, 321)
+        );
         assert_eq!(c.bag.count_of(951), 4);
         assert_eq!(c.bag.get(2).unwrap().upgrades, 0);
         assert!(c.econ.title.is_none() && c.econ.bounties.is_empty());

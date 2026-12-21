@@ -142,7 +142,11 @@ mod tests {
         assert!(invested.xp("hewing") > skills().xp_for_level(25));
         assert!(invested.combat_level() >= base.combat_level());
         // Points are spent: nothing (or almost nothing) is left idle.
-        assert!(invested.unspent_total() <= 18 * 3, "{}", invested.unspent_total());
+        assert!(
+            invested.unspent_total() <= 18 * 3,
+            "{}",
+            invested.unspent_total()
+        );
         assert_eq!(invested.last.as_deref(), Some("hewing"));
     }
 }

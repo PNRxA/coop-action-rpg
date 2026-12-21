@@ -463,6 +463,8 @@ impl Game {
             audio::play(ev::CLANK);
             s.combat.camera.bind_mut().add_trauma(0.2);
             godot_print!("[combat] deflected a projectile");
+            let x = crate::logic::skills::skills().xp.deflect;
+            s.skills.trainer.acrobatics(x);
         }
         true
     }
@@ -652,16 +654,16 @@ impl Game {
             )
         });
         let Some((kind, level, elite, rolls, boss, name)) = info else {
-            self.grant_kill_rewards_for(s, xp, None, 1, false, pos);
+            self.grant_kill_rewards_for(s, Some(eid), xp, None, 1, false, pos);
             return;
         };
-        self.grant_kill_rewards_for(s, xp, Some(kind), level, elite, pos);
+        self.grant_kill_rewards_for(s, Some(eid), xp, Some(kind), level, elite, pos);
         // Extra loot rolls (bosses, heavy kinds): same tables, no extra bounty/compendium count.
         for i in 1..rolls {
             let mut ctx = Self::kill_ctx(s, pos);
             ctx.kind = Some(kind);
             ctx.elite = elite;
-            let drops = roll_kill_in(&mut s.rng, level, self.character.level, &ctx);
+            let drops = roll_kill_in(&mut s.rng, level, self.character.combat_level(), &ctx);
             let at = pos + V2::new(((i % 5) as f32 - 2.0) * 6.0, -4.0);
             self.spawn_drops(s, at, drops, 0.15 + 0.08 * i as f32);
         }

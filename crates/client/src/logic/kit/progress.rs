@@ -189,7 +189,10 @@ mod tests {
         assert_eq!(got.len(), 2);
         assert!(k.knows("cinder_bolt") && !k.learned.contains("cinder_bolt"));
         assert_eq!(k.bar[0].as_deref(), Some("cinder_bolt"));
-        assert!(k.set_granted(&["cinder_bolt".into(), "barkward".into()]).is_empty());
+        assert!(
+            k.set_granted(&["cinder_bolt".into(), "barkward".into()])
+                .is_empty()
+        );
         // Respec: gone from the bar; a learned one stays.
         k.learn("moonhook");
         k.set_granted(&[]);

@@ -214,7 +214,10 @@ pub fn bounty_skill(c: &Character, goal: &Goal) -> String {
     use crate::logic::skills::{skills, xp::ids};
     match goal {
         Goal::Defeat { .. } => skills()
-            .weapon_skill(c.wielded().unwrap_or(crate::logic::stats::WeaponClass::ShortBlade))
+            .weapon_skill(
+                c.wielded()
+                    .unwrap_or(crate::logic::stats::WeaponClass::ShortBlade),
+            )
             .id
             .clone(),
         _ => ids::GLEANING.to_owned(),

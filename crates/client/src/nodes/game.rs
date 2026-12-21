@@ -21,6 +21,8 @@ mod menus;
 mod pause;
 mod rpg;
 mod selftest;
+mod skills;
+mod skills_menu;
 mod social;
 mod station;
 mod travel;
@@ -44,7 +46,6 @@ use super::enemy::EnemyNode;
 use super::player::PlayerAvatar;
 use super::remote_player::RemotePlayer;
 use super::{now_secs, ui};
-use crate::logic::audio::ev;
 use crate::logic::character::Character;
 use crate::logic::items::equip_slot_name;
 use crate::logic::level::Level;
@@ -54,7 +55,6 @@ use crate::logic::movement::MoveInput;
 use crate::logic::options::LaunchOptions;
 use crate::logic::paperdoll::{DYES, SKIN_TONES};
 use crate::net::{NetClient, NetEvent};
-use crate::nodes::audio;
 
 const STATE_RATE: f32 = 1.0 / 20.0;
 const ENTITY_RATE: f32 = 1.0 / 15.0;
@@ -88,6 +88,8 @@ struct Session {
     zone: travel::ZoneFlow,
     /// Kindle, abilities, relics, statuses (see `game/kit.rs`).
     kit: kit::KitSession,
+    /// Skill XP, toasts, sprint / zone haste, auras (see `game/skills.rs`).
+    skills: skills::SkillSession,
 }
 
 impl Session {
@@ -155,6 +157,7 @@ impl INode for Game {
     fn ready(&mut self) {
         install_enemy_roster();
         install_kit_data();
+        install_skill_data();
         let args: Vec<String> = Os::singleton()
             .get_cmdline_user_args()
             .as_slice()
@@ -331,6 +334,25 @@ fn install_kit_data() {
             );
         }
         Err(e) => godot_warn!("kit data: {e}; using the built-in copies"),
+    }
+}
+
+/// Loads `res://data/skills.json` into the skill catalogue (the build's copy if missing/bad).
+/// After the kit data: trees grant abilities.
+fn install_skill_data() {
+    use crate::logic::skills::data::{SKILLS_EMBEDDED, SKILLS_PATH, install};
+    let text = if godot::classes::FileAccess::file_exists(SKILLS_PATH) {
+        godot::classes::FileAccess::get_file_as_string(SKILLS_PATH).to_string()
+    } else {
+        godot_warn!("{SKILLS_PATH} missing; using the built-in copy");
+        SKILLS_EMBEDDED.to_owned()
+    };
+    match install(&text) {
+        Ok(()) => godot_print!(
+            "[skills] data: {} skills",
+            crate::logic::skills::skills().skills.len()
+        ),
+        Err(e) => godot_warn!("skills data: {e}; using the built-in copy"),
     }
 }
 
@@ -516,7 +538,13 @@ impl Game {
         let p = c.combat();
         let mut text = format!(
             "{}  Lv{}\nHP {}  ATK {}  DEF {}\nCRIT {}%  SPD x{:.2}\n\nEquipped:\n",
-            c.name, c.level, p.max_hp, p.attack, p.defence, p.crit_pct, p.speed_mul
+            c.name,
+            c.combat_level(),
+            p.max_hp,
+            p.attack,
+            p.defence,
+            p.crit_pct,
+            p.speed_mul
         );
         for slot in EquipSlot::ALL {
             if let Some(it) = c.equipment.get(&slot) {
@@ -618,7 +646,7 @@ impl Game {
         {
             let mut p = player.bind_mut();
             p.setup(level.spawn, &look, level.pixel_size());
-            p.apply_combat(&self.character.combat(), self.character.level);
+            p.apply_combat(&self.character.combat(), self.character.combat_level());
             p.hp = p.max_hp;
         }
 
@@ -651,6 +679,7 @@ impl Game {
         let mut rpg = rpg::RpgSession::new(&mut layer);
         rpg.hud.set_portrait(&look);
         let social = social::SocialSession::new(&mut layer);
+        let skills = skills::SkillSession::new(&mut layer);
 
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
@@ -693,6 +722,7 @@ impl Game {
             rpg,
             zone,
             kit,
+            skills,
         };
         self.kit_refresh(&mut s);
         self.zone_session_started(&mut s);
@@ -715,8 +745,10 @@ impl Game {
             mut zone,
             mut social,
             mut kit,
+            mut skills,
             ..
         } = s;
+        skills.free();
         kit.free();
         rpg.free();
         zone.free();
@@ -766,6 +798,8 @@ impl Game {
         self.kit_after_player(s, &out);
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
         self.combat_after_player(s, &out, dt);
+        // Skill XP from moving/fighting, sprint, auras, toasts (`game/skills.rs`).
+        self.skills_after_player(s, &out, dt);
         // 3b. Zone: exits, props, hazards, checkpoints.
         self.tick_zone(s, dt);
         if s.player.bind().feet().y > s.level.pixel_size().y + 64.0 {
@@ -848,15 +882,17 @@ impl Game {
     /// Everyone in the world gets XP and their own loot roll for each kill.
     /// Everyone in the world gets XP; each player rolls their own loot, popping out at `pos`.
     fn grant_kill_rewards(&mut self, s: &mut Session, xp: u32, enemy_level: u16, pos: V2) {
-        self.grant_kill_rewards_for(s, xp, None, enemy_level, false, pos);
+        self.grant_kill_rewards_for(s, None, xp, None, enemy_level, false, pos);
     }
 
     /// [`Self::grant_kill_rewards`] with the enemy kind id (`enemies.json` key; `None` = the
     /// enemy nearest `pos`), its level and elite flag: XP scales with the zone level (and elite),
     /// loot tables follow kind + biome, and the kill counts for bounties and the compendium.
+    #[allow(clippy::too_many_arguments)]
     fn grant_kill_rewards_for(
         &mut self,
         s: &mut Session,
+        eid: Option<EntityId>,
         xp: u32,
         kind: Option<&str>,
         enemy_level: u16,
@@ -867,32 +903,8 @@ impl Game {
         if xp > 0 {
             godot_print!("[game] +{xp} XP from a kill");
         }
-        let known = self.character.kit.learned.len();
-        let gained = self.character.add_xp(xp);
-        if self.character.kit.learned.len() > known {
-            let names: Vec<String> = crate::logic::kit::kit()
-                .abilities
-                .iter()
-                .filter(|a| a.unlock.level == Some(self.character.level))
-                .map(|a| a.name.clone())
-                .collect();
-            s.toast(format!(
-                "New ability: {} (character menu > Skills)",
-                names.join(", ")
-            ));
-        }
-        if gained > 0 {
-            audio::play(ev::LEVEL_UP);
-            let feet = s.player.bind().feet();
-            s.combat.fx.bind_mut().level_up(feet);
-            s.toast(format!(
-                "Level up! Now Lv{} (+{} stat points)",
-                self.character.level,
-                gained * crate::logic::stats::POINTS_PER_LEVEL
-            ));
-            let mut p = s.player.bind_mut();
-            p.hp = p.max_hp;
-        }
+        // Kill XP is skill XP: split over the skills used in the fight (`game/skills.rs`).
+        self.skills_kill(s, eid, xp, enemy_level);
         if pos != V2::ZERO {
             self.on_kill_loot(s, pos, kind, enemy_level, elite);
         }
@@ -1086,6 +1098,12 @@ impl Game {
             GameEvent::Chat { text } => self.social_on_chat(s, from, &text),
             GameEvent::Emote { id } => self.social_on_emote(s, from, id),
             GameEvent::Profile(p) => self.social_on_profile(s, from, p),
+            GameEvent::SkillLevelUp {
+                skill,
+                level,
+                combat,
+                ..
+            } => self.skills_on_remote_level_up(s, from, skill, level, combat),
             other => self.handle_combat_event(s, from, other),
         }
     }

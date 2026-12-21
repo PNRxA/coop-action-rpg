@@ -539,7 +539,12 @@ impl Game {
         }
 
         s.zone.progress.last_zone = Some(id.to_owned());
-        s.zone.progress.discovered.insert(id.to_owned());
+        let new = s.zone.progress.discovered.insert(id.to_owned());
+        // Wayfaring: a new zone is worth a lot, a known one a little; Stride trees: haste.
+        let xp = crate::logic::skills::skills().xp.clone();
+        let wayfaring = crate::logic::skills::xp::ids::WAYFARING;
+        self.skills_flat(s, wayfaring, if new { xp.zone_new } else { xp.zone_enter });
+        s.skills.on_zone_entered();
         s.zone.save_progress();
         s.zone.banner.set_text(&zone.name);
         s.zone.banner.set_visible(true);
@@ -697,13 +702,13 @@ impl Game {
             }
         }
         let feet = s.player.bind().feet();
-        let c = world_map::build(
-            &s.zone.world,
-            &s.zone.progress.discovered,
-            &s.zone.zone_id,
-            feet,
-            &party,
-        );
+        // Wayfaring's map node shows every zone.
+        let shown = if self.character.bonuses().map_reveal > 0 {
+            s.zone.world.zones.keys().cloned().collect()
+        } else {
+            s.zone.progress.discovered.clone()
+        };
+        let c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party);
         let c = s.zone.show_overlay(c);
         s.zone.overlay = Some(Overlay::Map(c));
         godot_print!("[zone] world map opened");
@@ -1017,6 +1022,8 @@ impl Game {
                     p.hp = p.max_hp;
                 }
                 s.toast("Checkpoint reached");
+                let x = crate::logic::skills::skills().xp.shrine;
+                self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
                 s.zone
                     .events
                     .signals()
@@ -1059,13 +1066,20 @@ impl Game {
                     // Driven by the boss fight (`game/encounter.rs`), not a one-off.
                     return;
                 }
+                let x = crate::logic::skills::skills().xp.gate;
+                self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
                 self.share_prop(s, id);
             }
             PropEvent::LeverPulled { id } => {
                 godot_print!("[zone] lever pulled: {id}");
+                let x = crate::logic::skills::skills().xp.lever;
+                self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
                 self.share_prop(s, id);
             }
-            PropEvent::Broken { .. } => {}
+            PropEvent::Broken { .. } => {
+                let x = crate::logic::skills::skills().xp.breakable;
+                s.skills.trainer.gleaned(x);
+            }
             PropEvent::Hazard { damage, from_x } => {
                 // Same victim-authoritative path as enemy hits (defence, downed/death, events).
                 self.combat_damage_player(s, damage, from_x, None);

@@ -1,4 +1,4 @@
-//! Character menu tab "Abilities": the 3-slot ability bar, learned abilities, relic slots (worn
+//! Character menu tab "Kit": the 3-slot ability bar, learned abilities, relic slots (worn
 //! relics and relics in the bag), Hearthmend and movement unlocks. Kept apart from `menus.rs`,
 //! which only routes the tab, its focus targets and their details here.
 
@@ -53,7 +53,7 @@ fn entry(icon: Option<Gd<godot::classes::Texture2D>>, text: &str, w: f32) -> Gd<
 /// Ability description lines (also the Lorestone tooltip's long form).
 pub(super) fn ability_lines(d: &AbilityDef, g: &Game) -> Vec<(String, Color)> {
     let p = g.character.combat();
-    let relics = g.character.kit.bonuses();
+    let relics = g.character.bonuses();
     let stats = g.character.stats();
     let c = crate::logic::kit::ability::Caster {
         attack: p.attack,
@@ -158,16 +158,12 @@ impl Game {
         left.add_child(&label(
             &format!(
                 "Learned ({}) - press to put on slot {}",
-                k.learned.len(),
+                k.known().len(),
                 m.kit_slot + 1
             ),
             "DimLabel",
         ));
-        let learned: Vec<&AbilityDef> = kit()
-            .abilities
-            .iter()
-            .filter(|a| k.learned.contains(&a.id))
-            .collect();
+        let learned: Vec<&AbilityDef> = kit().abilities.iter().filter(|a| k.knows(&a.id)).collect();
         let mut grid = godot::classes::GridContainer::new_alloc();
         grid.set_columns(2);
         grid.add_theme_constant_override("h_separation", 2);
@@ -186,7 +182,7 @@ impl Game {
         left.add_child(&grid);
         if learned.is_empty() {
             left.add_child(&label(
-                "Abilities come with levels, Lorestones\n(drops, Pell's Wares) and the forge.",
+                "Abilities come from skill trees (Emberlore),\nLorestones (drops, Pell's Wares), the forge.",
                 "DimLabel",
             ));
         }
@@ -217,12 +213,12 @@ impl Game {
             mid.add_child(&b);
             m.widgets.insert(Focus::KitWorn(i), b.upcast());
         }
-        let next = kit()
-            .relic_slots
+        let next = crate::logic::skills::skills()
+            .relic_slots_by_total
             .iter()
-            .find(|(l, n)| *l > c.level && usize::from(*n) > slots);
-        if let Some((l, _)) = next {
-            mid.add_child(&note(&format!("Next relic slot at Lv {l}")));
+            .find(|(t, n)| *t > c.total_level() && usize::from(*n) > slots);
+        if let Some((t, _)) = next {
+            mid.add_child(&note(&format!("Next relic slot at Total {t}")));
         }
         mid.add_child(&note("In your bag - press to wear"));
         let mut any = false;
@@ -287,24 +283,23 @@ impl Game {
             Focus::KitLearned(n) => kit()
                 .abilities
                 .iter()
-                .filter(|a| c.kit.learned.contains(&a.id))
+                .filter(|a| c.kit.knows(&a.id))
                 .nth(n)
                 .map(|d| ability_lines(d, self))
                 .unwrap_or_default(),
             Focus::KitWorn(i) => match c.kit.relics.get(i) {
-                Some(it) => item_lines(it, c.level),
+                Some(it) => item_lines(it, c.combat_level()),
                 None => vec![("An empty relic slot".to_owned(), theme::COL_DIM)],
             },
             Focus::KitBag(i) => c
                 .bag
                 .get(i)
-                .map(|it| item_lines(it, c.level))
+                .map(|it| item_lines(it, c.combat_level()))
                 .unwrap_or_default(),
             _ => Vec::new(),
         };
         // Always: the kit summary.
         let mend = &kit().mend;
-        let mv = &kit().movement;
         out.push((String::new(), theme::COL_DIM));
         out.push((
             format!(
@@ -313,15 +308,15 @@ impl Game {
             ),
             theme::COL_DIM,
         ));
-        let wall = if c.kit.has_wall_jump(c.level) {
+        let wall = if c.has_wall_jump() {
             "Wall jump: yes".to_owned()
         } else {
-            format!("Wall jump: Lv {} or Mossgrip Claws", mv.wall_jump_level)
+            "Wall jump: Vaulting tree or Mossgrip Claws".to_owned()
         };
-        let dbl = if c.kit.has_double_jump(c.level) {
+        let dbl = if c.has_double_jump() {
             "Double jump: yes".to_owned()
         } else {
-            format!("Double jump: Lv {} or Updraft Plume", mv.double_jump_level)
+            "Double jump: Vaulting tree or Updraft Plume".to_owned()
         };
         out.push((wall, theme::COL_DIM));
         out.push((dbl, theme::COL_DIM));

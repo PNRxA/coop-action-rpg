@@ -23,7 +23,7 @@ use crate::logic::inventory::BAG_COLUMNS;
 use crate::logic::items::{Item, ItemKind, equip_slot_name, equip_slot_tag, tooltip};
 use crate::logic::paperdoll::SKIN_TONES;
 use crate::logic::profiles::ProfileStore;
-use crate::logic::stats::{Attribute, MAX_CRIT, Stat};
+use crate::logic::stats::{MAX_CRIT, Stat};
 use crate::nodes::appearance_rig::{AppearanceRig, variant_count};
 use crate::nodes::theme::{self, SLOT_SIZE};
 
@@ -31,15 +31,18 @@ use crate::nodes::theme::{self, SLOT_SIZE};
 pub(super) enum Tab {
     Inventory,
     Character,
+    /// Every skill, its XP and its tree (`game/skills_menu.rs`).
+    Skills,
     /// Ability bar, relics, movement unlocks (`game/kit_menu.rs`).
     Abilities,
     Wardrobe,
 }
 
 impl Tab {
-    const ALL: [Tab; 4] = [
+    const ALL: [Tab; 5] = [
         Tab::Inventory,
         Tab::Character,
+        Tab::Skills,
         Tab::Abilities,
         Tab::Wardrobe,
     ];
@@ -47,7 +50,8 @@ impl Tab {
         match self {
             Tab::Inventory => "Inventory",
             Tab::Character => "Character",
-            Tab::Abilities => "Skills",
+            Tab::Skills => "Skills",
+            Tab::Abilities => "Kit",
             Tab::Wardrobe => "Wardrobe",
         }
     }
@@ -64,8 +68,11 @@ pub(super) enum Focus {
     Equip(EquipSlot),
     Action(usize),
     Sort,
-    Attr(usize),
-    Reset,
+    /// Skills tab: a skill in the list, a node of the open tree, the tree's buttons
+    /// (0 = back to the list, 1 = respec).
+    Skill(usize),
+    Node(usize),
+    SkillButton(u8),
     /// Title picker on the character sheet (0 = previous, 1 = next).
     Title(u8),
     /// Wardrobe row, column (0 = prev, 1 = next, 2 = dye).
@@ -119,6 +126,10 @@ pub(super) struct Menu {
     message: String,
     /// Abilities tab: the bar slot learned abilities go to.
     pub(super) kit_slot: usize,
+    /// Skills tab: the skill whose tree is open (index into the catalogue).
+    pub(super) skill_open: Option<usize>,
+    /// Skills tab: respec asks once more.
+    pub(super) confirm_respec: bool,
 }
 
 /// RPG-layer state that lives on `Game` (outside a session).
@@ -137,6 +148,8 @@ pub(super) struct RpgState {
     pub econ: super::econ::EconState,
     /// `--menu-shot`: physics frames counted (see `game/kit_menu.rs`).
     pub kit_shot_frames: u32,
+    /// `--skills-shot`: physics frames counted (see `game/skills_menu.rs`).
+    pub skills_shot_frames: u32,
 }
 
 /// Wardrobe rows: `None` = skin tone.
@@ -284,6 +297,8 @@ impl Game {
             details: None,
             message: String::new(),
             kit_slot: 0,
+            skill_open: None,
+            confirm_respec: false,
         });
         self.menu_rebuild();
         crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
@@ -327,6 +342,9 @@ impl Game {
             if i.is_action_just_pressed("ui_cancel") || i.is_action_just_pressed("menu") {
                 if m.sel.is_some() {
                     self.menu_cancel_selection();
+                } else if m.tab == Tab::Skills && m.skill_open.is_some() {
+                    // Back from a tree to the skill list.
+                    self.act_close_tree();
                 } else {
                     self.close_menu();
                 }
@@ -575,15 +593,6 @@ impl Game {
         self.after_change();
     }
 
-    pub(super) fn act_spend(&mut self, a: Attribute) -> bool {
-        let ok = self.character.spend_point(a);
-        if ok {
-            self.menu_message(format!("+1 {}", a.name()));
-        }
-        self.after_change();
-        ok
-    }
-
     /// Cycles the active title through the account's unlocked titles (and none).
     pub(super) fn act_cycle_title(&mut self, delta: i32) {
         let mut opts: Vec<Option<String>> = vec![None];
@@ -606,12 +615,6 @@ impl Game {
         if let Some(m) = &mut self.rpg.menu {
             m.focus = Focus::Title(u8::from(delta > 0));
         }
-        self.after_change();
-    }
-
-    pub(super) fn act_reset_points(&mut self) {
-        self.character.reset_points();
-        self.menu_message("Attribute points refunded");
         self.after_change();
     }
 
@@ -689,7 +692,7 @@ impl Game {
     fn details_lines(&self, f: Focus) -> Vec<(String, Color)> {
         let c = &self.character;
         let item_lines = |item: &Item, cmp: Option<&Item>| -> Vec<(String, Color)> {
-            tooltip(item, cmp, c.level)
+            tooltip(item, cmp, c.combat_level())
                 .into_iter()
                 .map(|(t, tone)| (t, theme::tone_color(tone)))
                 .collect()
@@ -716,6 +719,7 @@ impl Game {
             Focus::KitSlot(_) | Focus::KitLearned(_) | Focus::KitWorn(_) | Focus::KitBag(_) => {
                 self.kit_details(f)
             }
+            Focus::Skill(_) | Focus::Node(_) | Focus::SkillButton(_) => self.skills_details(f),
             _ => vec![(
                 "Select an item: Enter / (A)\nBack: Esc / (B)".to_owned(),
                 theme::COL_DIM,
@@ -753,7 +757,7 @@ impl Game {
         let mut header = hbox(3);
         let c = &self.character;
         header.add_child(&label(
-            &format!("{}  Lv {}", c.name, c.level),
+            &format!("{}  Combat {}", c.name, c.combat_level()),
             "HeaderLabel",
         ));
         header.add_child(&spacer());
@@ -799,6 +803,7 @@ impl Game {
         match m.tab {
             Tab::Inventory => self.build_inventory(&mut m, &mut body),
             Tab::Character => self.build_sheet(&mut m, &mut body),
+            Tab::Skills => self.build_skills_tab(&mut m, &mut body),
             Tab::Abilities => self.build_kit_tab(&mut m, &mut body),
             Tab::Wardrobe => self.build_wardrobe(&mut m, &mut body),
         }
@@ -962,62 +967,13 @@ impl Game {
 
         let mut left = vbox(4);
         left.set_custom_minimum_size(Vector2::new(220.0, 0.0));
-        left.add_child(&label("Attributes", "HeaderLabel"));
-        let mut pts = label(&format!("Unspent points: {}", c.points), "");
-        if c.points > 0 {
-            pts.add_theme_color_override("font_color", theme::COL_ACCENT);
-        }
-        left.add_child(&pts);
-        for (n, a) in Attribute::ALL.into_iter().enumerate() {
-            let mut row = hbox(4);
-            let mut name = label(a.name(), "");
-            name.set_custom_minimum_size(Vector2::new(52.0, 0.0));
-            row.add_child(&name);
-            let mut v = label(&c.attributes.get(a).to_string(), "");
-            v.set_custom_minimum_size(Vector2::new(20.0, 0.0));
-            row.add_child(&v);
-            let mut plus = button("+");
-            plus.set_disabled(c.points == 0);
-            plus.signals()
-                .pressed()
-                .connect_other(&gd, move |g: &mut Self| {
-                    if let Some(m) = &mut g.rpg.menu {
-                        m.focus = Focus::Attr(n);
-                    }
-                    g.act_spend(a);
-                });
-            row.add_child(&plus);
-            row.add_child(&label(a.blurb(), "DimLabel"));
-            left.add_child(&row);
-            m.widgets.insert(Focus::Attr(n), plus.upcast());
-        }
-        let reset = button("Refund points");
-        reset
-            .signals()
-            .pressed()
-            .connect_other(&gd, |g: &mut Self| {
-                if let Some(m) = &mut g.rpg.menu {
-                    m.focus = Focus::Reset;
-                }
-                g.act_reset_points();
-            });
-        left.add_child(&reset);
-        m.widgets.insert(Focus::Reset, reset.upcast());
+        // Skills summary (the full list and trees are on the Skills tab).
+        self.build_sheet_skills(m, &mut left);
         left.add_child(&label(
-            &format!(
-                "Level {}   XP {}/{}\n{} coins   {} tonics",
-                c.level,
-                c.xp,
-                Character::xp_to_next(c.level),
-                c.coins,
-                c.healing_potions()
-            ),
+            &format!("{} coins   {} tonics", c.coins, c.healing_potions()),
             "",
         ));
-        left.add_child(&label(
-            "3 points per level. Refunds are free.\nDeath drops 10% of carried coins.",
-            "DimLabel",
-        ));
+        left.add_child(&label("Death drops 10% of carried coins.", "DimLabel"));
         // Title (unlocked through compendium milestones).
         let mut trow = hbox(3);
         trow.add_child(&label("Title", ""));
