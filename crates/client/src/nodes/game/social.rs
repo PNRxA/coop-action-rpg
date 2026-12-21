@@ -613,11 +613,12 @@ impl Game {
         let mut e = LineEdit::new_alloc();
         e.set_name("ChatInput");
         theme::apply(&mut e);
-        e.set_placeholder("Say something (Enter to send, Esc to cancel)");
+        // Short enough for the 240 px box at the small font (the long hint was cut off).
+        e.set_placeholder("Say something (Enter: send, Esc: cancel)");
         e.set_max_length(crate::logic::social::CHAT_MAX as i32);
         e.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         e.set_position(Vector2::new(4.0, 360.0 - 4.0 - 16.0 - 38.0));
-        e.set_size(Vector2::new(240.0, 14.0));
+        e.set_size(Vector2::new(260.0, 14.0));
         s.social.layer.add_child(&e);
         e.call_deferred("grab_focus", &[]);
         s.social.chat = Some(e);

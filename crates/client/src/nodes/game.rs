@@ -262,12 +262,17 @@ impl INode for Game {
             self.end_session(s);
             self.show_menu();
         }
+        let menu_cover = self.rpg.menu.is_some() || self.station_is_open();
         if let Some(s) = &mut self.session {
             // The HUD (layer 10) would cover the world map / shrine overlays (layer 5) and
             // the settings screen.
-            let covered =
-                s.zone.overlay_open() || self.pause.as_ref().is_some_and(|p| p.in_settings);
+            // Same for the character menu and station screens (HUD digits and icons used to
+            // show through on top of them).
+            let covered = s.zone.overlay_open()
+                || self.pause.as_ref().is_some_and(|p| p.in_settings)
+                || menu_cover;
             s.rpg.hud.set_visible(!covered);
+            s.skills.toasts.set_visible(!covered);
         }
     }
 

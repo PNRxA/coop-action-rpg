@@ -19,8 +19,10 @@ use crate::logic::math::{Rect, V2};
 use crate::logic::zone::{GateTrigger, ObjKind, Station, TILE, ZoneDef, ZoneObject};
 
 const SPIKE_DAMAGE: i32 = 3;
-/// How close (px, horizontally) the player must be to interact with a prop.
-const REACH: f32 = 14.0;
+/// How close (px, horizontally) the player must be to interact with a prop. 14 px meant a
+/// player touching the merchant / a station sprite got no prompt; hub props are 3 tiles apart,
+/// so 20 px never lets two prompts overlap.
+const REACH: f32 = 20.0;
 
 /// What the props did this tick; the game reacts (heal, loot, travel menus, signals...).
 #[derive(Debug, Clone, PartialEq)]

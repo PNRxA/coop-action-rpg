@@ -501,3 +501,18 @@ fn load_icon_cells() -> std::collections::HashMap<String, [i32; 2]> {
     }
     out
 }
+
+/// The details text of a list + details screen (character menu, skills, kit, stations): fills
+/// the space its panel gives it, wraps, and scrolls (mouse wheel) instead of drawing past the
+/// bottom of its box when the text is long.
+pub fn details_text(min_width: f32, line_separation: i32) -> Gd<godot::classes::RichTextLabel> {
+    let mut rt = godot::classes::RichTextLabel::new_alloc();
+    rt.set_fit_content(false);
+    rt.set_custom_minimum_size(Vector2::new(min_width, 24.0));
+    rt.set_v_size_flags(godot::classes::control::SizeFlags::EXPAND_FILL);
+    rt.set_scroll_active(true);
+    rt.set_clip_contents(true);
+    rt.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+    rt.add_theme_constant_override("line_separation", line_separation);
+    rt
+}

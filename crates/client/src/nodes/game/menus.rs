@@ -260,13 +260,19 @@ fn preview(c: &Character, size: Vector2, scale: f32) -> Gd<Control> {
 
 fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
     rt.clear();
-    for (i, (text, col)) in lines.iter().enumerate() {
-        if i > 0 {
-            rt.newline();
+    // One paragraph per line: an embedded '\n' inside add_text was measured as one line,
+    // so the second line was clipped ("Back: Esc / (B)" under "Select an item").
+    let mut first = true;
+    for (text, col) in lines {
+        for part in text.split('\n') {
+            if !first {
+                rt.newline();
+            }
+            first = false;
+            rt.push_color(*col);
+            rt.add_text(part);
+            rt.pop();
         }
-        rt.push_color(*col);
-        rt.add_text(text);
-        rt.pop();
     }
 }
 
@@ -929,11 +935,7 @@ impl Game {
         side.set_theme_type_variation("InsetPanel");
         side.set_h_size_flags(SizeFlags::EXPAND_FILL);
         let mut dcol = vbox(4);
-        let mut rt = RichTextLabel::new_alloc();
-        rt.set_fit_content(true);
-        rt.set_custom_minimum_size(Vector2::new(170.0, 0.0));
-        rt.set_scroll_active(false);
-        rt.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        let rt = theme::details_text(170.0, 1);
         dcol.add_child(&rt);
         if let Some(sel) = m.sel {
             let mut actions = vbox(2);

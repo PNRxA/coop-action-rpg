@@ -7,7 +7,7 @@
 use godot::classes::control::{MouseFilter, SizeFlags};
 use godot::classes::{
     Button, ColorRect, Control, GridContainer, HBoxContainer, Label, Line2D, PanelContainer,
-    ProgressBar, RichTextLabel, TextureRect, VBoxContainer,
+    ProgressBar, TextureRect, VBoxContainer,
 };
 use godot::prelude::*;
 
@@ -184,11 +184,8 @@ impl Game {
         side.set_theme_type_variation("InsetPanel");
         side.set_h_size_flags(SizeFlags::EXPAND_FILL);
         let mut dcol = vbox(4);
-        let mut rt = RichTextLabel::new_alloc();
-        rt.set_fit_content(true);
-        rt.set_custom_minimum_size(Vector2::new(150.0, 0.0));
-        rt.set_scroll_active(false);
-        rt.set_mouse_filter(MouseFilter::IGNORE);
+        // Fills the side panel and scrolls: long node texts used to run past its bottom.
+        let rt = theme::details_text(150.0, 1);
         dcol.add_child(&rt);
         side.add_child(&dcol);
         body.add_child(&side);
