@@ -1,0 +1,30 @@
+// Ember Vault: the foundry masters' strongroom, walled off from the flue. An elite cinderpot
+// still keeps watch over the spoils.
+zone ember_vault
+name Ember Vault
+biome foundry
+map -310 70
+exit 1 bellows_shaft 3
+legend E enemy cinderpot elite
+legend D chest
+legend q prop crucible
+legend f prop furnace
+legend a sign Few remember this vault. Fewer leave it empty-handed.
+grid
+##############################
+##############################
+##############################
+#######................#######
+#######................#######
+#######.....................##
+##..........................##
+##.........E................##
+##.......======.............##
+##..................D........1
+##................#####......1
+##................#####.a.P..1
+##...C..f.....q...############
+##############################
+##############################
+##############################
+end

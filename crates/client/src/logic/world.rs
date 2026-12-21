@@ -303,13 +303,8 @@ mod tests {
             "######\n1.W..#\n1..P.#\n######\n",
             false,
         );
-        let c = zone("c", (20, 0), "", "######\n#....#\n#..P.#\n######\n", false);
-        let w = WorldDef::from_sources([
-            ("a.zone", a.as_str()),
-            ("b.zone", b.as_str()),
-            ("c.zone", c.as_str()),
-        ])
-        .unwrap_or_else(|e| panic!("{e:?}"));
+        let w = WorldDef::from_sources([("a.zone", a.as_str()), ("b.zone", b.as_str())])
+            .unwrap_or_else(|e| panic!("{e:?}"));
         let mut p = WorldProgress::default();
         // The start zone's waypoint is always lit; others once touched.
         assert_eq!(p.travel_targets(&w, "b"), vec!["a"]);
@@ -317,7 +312,7 @@ mod tests {
         assert!(p.unlock_waypoint("b"));
         assert!(!p.unlock_waypoint("b"));
         assert_eq!(p.travel_targets(&w, "a"), vec!["b"]);
-        // Zones without a waypoint are never targets; old saves load without the field.
+        // Zones that don't exist (any more) are never targets; old saves load without the field.
         p.unlock_waypoint("c");
         assert_eq!(p.travel_targets(&w, "a"), vec!["b"]);
         let old = WorldProgress::from_json(r#"{"last_zone":"a","discovered":["a"]}"#);

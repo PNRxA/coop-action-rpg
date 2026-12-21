@@ -195,6 +195,8 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     let mut decor = tile_layer(&bt, "Decor", z::DECOR, false);
     let mut shade = tile_layer(&bt, "Shade", z::TERRAIN_DETAIL, false);
     let mut inlay = tile_layer(&bt, "Inlay", z::TERRAIN_DETAIL, false);
+    // Buried features sit a little back in the rock.
+    inlay.set_modulate(Color::from_rgba(0.82, 0.8, 0.84, 1.0));
     let mut backwall = tile_layer(&bt, "Backwall", z::BACKWALL, false);
     let mut front = tile_layer(&bt, "Foreground", z::FOREGROUND, false);
 
@@ -264,6 +266,7 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
             rock: &looks_solid,
             open: &open,
             floor_free: &floor_free,
+            inlay_area: [0, 0, zone.width, zone.height],
         },
         &cat.details,
     );

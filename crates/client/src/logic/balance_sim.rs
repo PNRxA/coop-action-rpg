@@ -1,5 +1,5 @@
 //! Balance simulation (test only): plays out the expected income and XP of farming the zone
-//! that fits each character level from 1 to 30, using the real loot rolls, prices, XP curve and
+//! that fits each character level from 1 to 44 (through the Cinderworks, act 3), using the real loot rolls, prices, XP curve and
 //! the real zone files, and asserts the curves stay within the bounds in `balance.json`'s `sim`
 //! block. Run with `cargo test -p coop-client balance_sim -- --nocapture` to see the table.
 
@@ -55,7 +55,8 @@ fn farms() -> Vec<Farm> {
                 .map(|(k, _)| k)
                 .filter(|k| kind_id_for_key(k).is_none_or(|id| !enemy_def(id).is_boss()))
                 .collect();
-            (!kinds.is_empty()).then(|| Farm {
+            // A single guard over a treasure nook is not a farm either.
+            (kinds.len() >= 2).then(|| Farm {
                 id: z.id.clone(),
                 level: b.zone_level(&z.id),
                 biome: z.biome.id(),
@@ -90,12 +91,15 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
     total as f64 / f64::from(kills)
 }
 
+/// Highest character level simulated (the act-3 zones go up to level 42).
+const SIM_MAX: u16 = 44;
+
 fn simulate() -> Vec<Row> {
     let b = balance();
     let farms = farms();
     assert!(!farms.is_empty());
     let mut rng = Rng::new(0xBA1A);
-    (1..=30u16)
+    (1..=SIM_MAX)
         .map(|level| {
             let farm = farms
                 .iter()
@@ -175,13 +179,15 @@ fn balance_curves_stay_sane() {
             upgrade,
             bounty
         );
-        if r.level < 30 {
+        if r.level < SIM_MAX {
             within(
                 r.kills_to_level,
                 (s.min_kills_per_level, s.max_kills_per_level),
                 "kills per level",
                 r.level,
             );
+        }
+        if r.level < 30 {
             seconds += r.kills_to_level * s.kill_seconds;
         }
         let clear = r.income_per_clear();
@@ -208,6 +214,13 @@ fn balance_curves_stay_sane() {
             s.bounty_reward_clears,
             "bounty reward in clears",
             r.level,
+        );
+    }
+    // Every act-3 kind is farmed somewhere in the simulated range.
+    for k in ["anvilback", "slagworm", "cinderpot", "sparkmite"] {
+        assert!(
+            farms().iter().any(|f| f.level < SIM_MAX && f.kinds.iter().any(|x| x == k)),
+            "{k} is not in any simulated farm"
         );
     }
     let hours = seconds / 3600.0;

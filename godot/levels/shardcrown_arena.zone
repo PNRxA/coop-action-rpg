@@ -1,15 +1,18 @@
 // Shardcrown Arena: the Lantern Colossus's lair. The floor is kept flat and clear;
 // the boss (X) sleeps mid-floor, its gloam moths (s) wait dormant until summoned.
 // Crossing the arena gate (g) wakes it: the gate seals until the fight is over.
+// The west door (G) to the Cinderworks opens once the arena is quiet (the Colossus is down).
 zone shardcrown_arena
 name Shardcrown Arena
 biome crystal
 map -56 94
+exit 1 cinder_gate 2
 exit 2 glimmer_hall 3
 legend a sign Beyond lies the Shardcrown's rest. Steel yourself.
 legend X enemy colossus
 legend s enemy gloam_moth summon
 legend g gate boss
+legend G gate clear
 grid
 ########################################################
 ########################################################
@@ -30,10 +33,10 @@ grid
 #...........................................##.........#
 #.......======..........................====##.........#
 #...........................................##.........#
-#...........................................##.........2
-#......................................................2
-#......................................................2
-#.....................X.....................g..a..S.P..2
+1...........................................##.........2
+1......................................................2
+1......................................................2
+1...G.................X.....................g..a..S.P..2
 ########################################################
 ########################################################
 ########################################################

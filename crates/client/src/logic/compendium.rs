@@ -25,17 +25,22 @@ pub struct Compendium {
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).
-pub const ENEMY_KINDS: [(&str, &str); 6] = [
+pub const ENEMY_KINDS: [(&str, &str); 11] = [
     ("shellgrub", "Shellgrub"),
     ("gloam_moth", "Gloam Moth"),
     ("bloomspitter", "Bloomspitter"),
     ("stonehorn", "Stonehorn"),
     ("driplurk", "Driplurk"),
     ("colossus", "Lantern Colossus"),
+    ("anvilback", "Anvilback"),
+    ("slagworm", "Slagworm"),
+    ("cinderpot", "Cinderpot"),
+    ("sparkmite", "Sparkmite"),
+    ("kilnwraith", "Kilnwraith"),
 ];
 
 /// Number of zones in the world (for "x / N" display; the game passes the real count).
-pub const ZONE_COUNT_HINT: usize = 10;
+pub const ZONE_COUNT_HINT: usize = 19;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Metric {

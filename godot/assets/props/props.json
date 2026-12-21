@@ -661,7 +661,7 @@
     "columns": 4,
     "anchor": [
       16,
-      0
+      -16
     ],
     "collision": null,
     "animations": {
@@ -672,7 +672,7 @@
         "loop": true
       }
     },
-    "note": "hangs from the ceiling: anchor = top centre (place it under a ceiling)"
+    "note": "hangs from the ceiling: place it in the air cell under the ceiling (anchor 16 px above the cell top = the ceiling)"
   },
   "pipe_valve": {
     "sheet": "res://assets/props/pipe_valve.png",

@@ -250,9 +250,9 @@ PROPS = {
         ("idle", [anvil_stack()], 1, False)]),
     "crucible": dict(cell=(32, 32), anchor=[16, 31], collision=None, rows=lambda: [
         ("idle", [crucible(f) for f in range(4)], 5, True)]),
-    "chain_hoist": dict(cell=(32, 48), anchor=[16, 0], collision=None, rows=lambda: [
+    "chain_hoist": dict(cell=(32, 48), anchor=[16, -16], collision=None, rows=lambda: [
         ("idle", [chain_hoist(f) for f in range(4)], 3, True)],
-        note="hangs from the ceiling: anchor = top centre (place it under a ceiling)"),
+        note="hangs from the ceiling: place it in the air cell under the ceiling (anchor 16 px above the cell top = the ceiling)"),
     "pipe_valve": dict(cell=(32, 32), anchor=[16, 31], collision=None, rows=lambda: [
         ("idle", [pipe_valve(f) for f in range(4)], 4, True)]),
 }

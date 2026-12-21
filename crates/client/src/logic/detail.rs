@@ -39,10 +39,13 @@ pub struct DetailInput<'a> {
     pub open: &'a dyn Fn(i32, i32) -> bool,
     /// Free floor cell (open, rock below, nothing placed there) for foreground accents.
     pub floor_free: &'a dyn Fn(i32, i32) -> bool,
+    /// Inlays only start inside this rectangle `[x0, y0, x1, y1)` (the map itself: the drawn
+    /// margin stays calm).
+    pub inlay_area: [i32; 4],
 }
 
 /// Per-mille chance that a rock cell starts an inlay (if it fits).
-const INLAY_PER_MILLE: u32 = 45;
+const INLAY_PER_MILLE: u32 = 28;
 /// Percent chance of a foreground accent on a free floor cell.
 const FOREGROUND_PCT: u32 = 7;
 const MAX_DEPTH: u8 = 6;
@@ -142,7 +145,9 @@ pub fn plan(inp: &DetailInput, tiles: &[DetailTile]) -> DetailPlan {
                     out.shade.push(((x, y), t.atlas));
                 }
                 // Inlays: this cell is the top-left of a group.
-                if h % 1000 < INLAY_PER_MILLE && !groups.is_empty() {
+                let [ax0, ay0, ax1, ay1] = inp.inlay_area;
+                let inside = x >= ax0 && y >= ay0 && x < ax1 && y < ay1;
+                if inside && h % 1000 < INLAY_PER_MILLE && !groups.is_empty() {
                     let g = &groups[(h >> 10) as usize % groups.len()];
                     let fits = g.iter().all(|p| {
                         let (cx, cy) = (x + p.part[0], y + p.part[1]);
@@ -239,6 +244,7 @@ mod tests {
                 rock: &rock,
                 open: &open,
                 floor_free: &floor,
+                inlay_area: [-4, -4, w + 4, h + 4],
             },
             tiles,
         )
@@ -300,6 +306,7 @@ mod tests {
             rock: &rock,
             open: &no,
             floor_free: &no,
+            inlay_area: [0, 0, w, h],
         });
         let at = |x: i32, y: i32| d[(y * w + x) as usize];
         assert_eq!(at(5, 4), 0, "air");
