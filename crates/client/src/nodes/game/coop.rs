@@ -336,7 +336,11 @@ impl Game {
                 self.coop_send_ping(s, kind);
             } else if *t >= PING_HOLD {
                 s.coop.ping_down = None;
-                Self::open_ping_wheel(s);
+                // Not over a trade or party window (it drew under / into it); a tap still
+                // pings.
+                if !s.coop.trade.window_open() && s.coop.window.is_none() {
+                    Self::open_ping_wheel(s);
+                }
             }
         }
     }
@@ -1172,7 +1176,9 @@ impl Game {
                 self.coop_send_ping_at(s, p.kind, feet + V2::new(dx, dy));
             }
             s.coop.ping_cd = 0.0;
-            Self::open_ping_wheel(s);
+            if !s.coop.trade.window_open() && s.coop.window.is_none() {
+                Self::open_ping_wheel(s);
+            }
         }
         // The test's wheel stays up for the "pings" shot (taken at 9 s), then closes.
         if s.coop.test.ping_test
