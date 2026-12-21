@@ -5,10 +5,11 @@ Everything that makes playing together more than playing side by side. Networkin
 co-op rules in [QUESTS.md](QUESTS.md#co-op-rules).
 
 Code: `crates/client/src/nodes/game/coop.rs` (party HUD extras, pings, Party window, travel,
-synergies), `coop_trade.rs` (trade window), `coop_event.rs` (world events); pure rules with unit
-tests in `logic/party.rs`, `logic/trade.rs`, `logic/world_events.rs`; relay side in
-`crates/server/src/interest.rs`. Protocol v14 (v13 added the co-op layer; v14 hardened it:
-journaled trades, trades routed to their partner in any zone).
+synergies), `coop_trade.rs` (trade window), `coop_event.rs` (world events), `trials.rs` (Lantern
+Trials); pure rules with unit tests in `logic/party.rs`, `logic/trade.rs`,
+`logic/world_events.rs`, `logic/trials.rs`; relay side in `crates/server/src/interest.rs`.
+Protocol v15 (v13 added the co-op layer; v14 hardened it: journaled trades, trades routed to
+their partner in any zone; v15 the trials' state, requests and world-wide notices).
 
 ## What was there before
 
@@ -169,7 +170,8 @@ can join", a drum-and-brass sting).
 - **Shared Hearth**: standing within 48 px of an ally channelling Hearthmend heals you 4 % of
   Max HP per second and trains Kinship; a warm loop plays while it does.
 - Eating a camp-fire feast someone else cooked trains Kinship; finishing a world event with
-  others too; reviving already did.
+  others too; reviving already did. In the Lantern Trials: opening a lock together, felling a
+  tethered foe together, escorting the lantern ([TRIALS.md](TRIALS.md#rewards-no-farm)).
 - Side quests: Hask's **Many Lanterns** (complete a world event with a friend) and **Kindred
   Strikes** (5 combos), Pell's **Fair Exchange** (trade with a friend).
 
@@ -180,6 +182,19 @@ can join", a drum-and-brass sting).
 - **Mid-event**: the authority sends the event state when someone enters (stage `world-event`).
 - **Mid-dialogue**: a player in a dialogue re-sends `Talking` when someone joins their zone, so
   the newcomer sees the bubble (stage `coop-party`).
+- **Mid-trial**: the trial zone's authority sends the run's state when someone enters (stage
+  `trials-latejoin`).
+
+## Lantern Trials (protocol v15)
+
+Challenge rooms designed around cooperation: carry a lantern a friend must guard, hold paired
+plates on split paths at once, fell tethered foes within seconds of each other. Each run is an
+instanced zone (`trial-<kind>-<run>-<level>-<mods>`) whose shared state belongs to the zone's
+authority (`GameEvent::TrialState`); players ask it with `TrialAct`, and the whole world hears
+`TrialNotice` (the hub's trial board lists open runs). Hand-over, late joiners and a bearer who
+disconnects mid-carry (the lantern drops where they were last seen) are covered by the smoke
+stages `trials-handover`, `trials-latejoin` and `trials-eight`. Kinship trains on the trials'
+co-op moments. Everything else: [TRIALS.md](TRIALS.md).
 
 ## The Galewell and the Sounding (act 4)
 

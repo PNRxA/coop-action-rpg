@@ -328,7 +328,7 @@ impl TrialSession {
 thread_local! {
     /// The trial rooms (`res://levels/trials/*.zone`), loaded once.
     static BASES: std::cell::RefCell<BTreeMap<String, ZoneDef>> =
-        std::cell::RefCell::new(BTreeMap::new());
+        const { std::cell::RefCell::new(BTreeMap::new()) };
 }
 
 /// The base room of a trial kind.

@@ -117,6 +117,8 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |
 | World event contribution and rewards | each player, locally (paid once per event, saved) | — |
 | Kindle (party list) | each player | `PlayerState::kindle` (v13) |
+| Lantern Trial run (phase, clocks, the lantern's bearer, plates, tether waves, falls) | the trial zone's authority | `Event::TrialState` (v15); requests `Event::TrialAct`; world-wide `Event::TrialNotice` |
+| Trial score, records, rewards | each player, locally (paid once per run, saved) | — |
 
 - The server makes the **first player in a zone its authority**. When the authority leaves the
   zone (walks into another zone or leaves the world), the **oldest remaining player in the
@@ -407,6 +409,14 @@ range (dead / dormant ones between full snapshots included), and `GameEvent::Tra
 `to` alone in any zone of the world (journaled trades are resolved wherever the two meet).
 Remote players interpolate with an adaptive delay that follows the 5 / 20 Hz rates
 ([COOP.md](COOP.md#scale)).
+
+## Lantern Trials (protocol v15)
+
+Three events were appended: `TrialState(TrialSnap)` (the run's state from the trial zone's
+authority), `TrialAct { act, arg, pos }` (a player's request to it) and `TrialNotice { zone,
+kind, phase, players }`, which the relay passes to the whole world like chat (the only relay
+change: routing). Runs are instanced zones built from their id like the Sounding's rooms; see
+[TRIALS.md](TRIALS.md#co-op-and-the-netcode-protocol-v15).
 
 ## Scaling notes / future work
 
