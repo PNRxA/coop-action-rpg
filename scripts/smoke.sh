@@ -6,7 +6,7 @@
 #   scripts/smoke.sh solo boss-coop   # just these stages (names or groups, any mix)
 #   scripts/smoke.sh --list           # stages, groups and what each covers
 #
-# Options: -j N (parallel stages; default SMOKE_JOBS or 3), --no-build (use the existing
+# Options: -jN or --jobs=N (parallel stages; default SMOKE_JOBS or 3), --no-build (use the existing
 # target/debug build), --exported=<game binary> (run against an exported build instead of
 # `godot --path godot`; implies --no-build; the server is $SMOKE_SERVER or target/*/coop-server),
 # --keep (keep the logs of passing stages), --timeout-mul=F (scale every stage's timeout),
