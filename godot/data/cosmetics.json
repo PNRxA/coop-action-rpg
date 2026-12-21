@@ -226,7 +226,7 @@
    "thumb": 14,
    "set": "kilnwraith",
    "dyes": [
-    "ink",
+    "pewter",
     "charcoal",
     "kiln_glow"
    ]
@@ -745,7 +745,7 @@
    "thumb": 50,
    "set": "kilnwraith",
    "dyes": [
-    "ink",
+    "pewter",
     "charcoal",
     "kiln_glow"
    ]
@@ -1230,7 +1230,7 @@
    "thumb": 82,
    "set": "kilnwraith",
    "dyes": [
-    "ink",
+    "pewter",
     "charcoal",
     "kiln_glow"
    ]
@@ -2516,7 +2516,7 @@
    "thumb": 171,
    "set": "kilnwraith",
    "dyes": [
-    "ink",
+    "pewter",
     "charcoal",
     "kiln_glow"
    ]
@@ -3415,7 +3415,7 @@
    "thumb": 238,
    "set": "kilnwraith",
    "dyes": [
-    "ink",
+    "pewter",
     "charcoal",
     "kiln_glow"
    ]

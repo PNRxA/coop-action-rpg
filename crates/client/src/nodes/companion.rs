@@ -102,8 +102,11 @@ impl Companion {
             self.base_mut().add_child(&l);
             self.label = Some(l);
         }
+        // Only a name its owner gave it is shown (species names would crowd the screen).
+        let named = !name.trim().is_empty();
         if let Some(l) = &mut self.label {
             l.set_text(&shown);
+            l.set_visible(named);
         }
         let name = format!("Companion_{}", self.id);
         self.base_mut().set_name(&name);

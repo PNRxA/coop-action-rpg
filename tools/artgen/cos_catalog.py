@@ -80,7 +80,7 @@ SETS = [
     ("kilnwraith", "Kilnwraith", "boss:kilnwraith",
      [("headgear", "Wraith Hood"), ("top", "Ashen Wraith Robe"), ("bottom", "Wraith Tatters"),
       ("cape", "Ember-Hem Cloak"), ("face_acc", "Kiln Mask")],
-     ["ink", "charcoal", "kiln_glow"]),
+     ["pewter", "charcoal", "kiln_glow"]),
     ("delver", "Delver", "skill:delving",
      [("headgear", "Delver's Lamp Helmet"), ("top", "Delver's Padded Vest"), ("bottom", "Delver's Knee-pads"),
       ("cape", "Ore Pack")],

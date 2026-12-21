@@ -18,6 +18,11 @@ use crate::logic::math::V2;
 use crate::logic::outfit;
 use crate::nodes::remote_player::RemotePlayer;
 
+const NAMES: [&str; 20] = [
+    "Ada", "Bo", "Cy", "Dot", "Eli", "Fen", "Gil", "Hal", "Ivy", "Jo", "Kit", "Lux", "Mo", "Nia",
+    "Oz", "Pip", "Quin", "Rue", "Sol", "Tam",
+];
+
 #[derive(Default)]
 pub(super) struct CosTest {
     t: f32,
@@ -82,7 +87,7 @@ impl Game {
             return;
         };
         if self.cos.test.done {
-            if mode.starts_with("crowd") {
+            if mode.starts_with("crowd") || mode == "companions" {
                 self.crowd_tick(s, dt);
             }
             return;
@@ -117,6 +122,18 @@ impl Game {
                     .unwrap_or(16);
                 if t > 1.0 {
                     self.crowd_spawn(s, n);
+                    self.cos.test.done = true;
+                }
+            }
+            m if m.starts_with("wear:") => {
+                if t > 0.5 {
+                    self.cos_test_wear_set(s, &m["wear:".len()..]);
+                    self.cos.test.done = true;
+                }
+            }
+            "companions" => {
+                if t > 1.0 {
+                    self.crowd_companions(s);
                     self.cos.test.done = true;
                 }
             }
@@ -259,6 +276,52 @@ impl Game {
         self.apply_character(s);
     }
 
+    /// Dresses the player in a whole set (unlocking it for the test), with its set colours.
+    fn cos_test_wear_set(&mut self, s: &mut Session, set: &str) {
+        let Some(def) = catalog().set(set) else {
+            godot_warn!("unknown set {set}");
+            return;
+        };
+        let pieces = def.pieces.clone();
+        for p in &pieces {
+            cosmetic_catalog::grant_key(self.account(), &cosmetic_catalog::key_item(p));
+        }
+        let mut c = std::mem::take(&mut self.character);
+        self.account().sync_character(&mut c);
+        self.character = c;
+        self.open_dressing(false);
+        for p in &pieces {
+            if let Some(it) = catalog().item_by_id(p)
+                && let Some(slot) = it.slot
+            {
+                self.dressing_pick(slot, it.variant);
+            }
+        }
+        self.close_dressing(true);
+        self.apply_character(s);
+        godot_print!(
+            "[cos-test] wearing set {set}: {}",
+            outfit::encode(&self.character.effective_appearance())
+        );
+    }
+
+    /// Every companion, each with a dressed owner, side by side.
+    fn crowd_companions(&mut self, s: &mut Session) {
+        let n = catalog().companions.len();
+        for i in 0..n {
+            let mut r = RemotePlayer::new_alloc();
+            r.set_name(&format!("Crowd_{i}"));
+            s.world_root.add_child(&r);
+            let mut look = random_look(100 + i as u64);
+            look.style.companion = catalog().companions[i].num;
+            look.style.companion_name = String::new();
+            r.bind_mut().setup(NAMES[(i * 3 + 1) % NAMES.len()], &look);
+            self.cos.test.crowd.push(r);
+        }
+        godot_print!("[perf-cos] companions shown: {n}");
+        self.cos.test.t = 0.0;
+    }
+
     // -- crowd ----------------------------------------------------------------------------------
 
     fn crowd_spawn(&mut self, s: &mut Session, n: usize) {
@@ -268,7 +331,7 @@ impl Game {
             r.set_name(&format!("Crowd_{i}"));
             s.world_root.add_child(&r);
             let look = random_look(i as u64 + 1);
-            r.bind_mut().setup(&format!("Guest {}", i + 1), &look);
+            r.bind_mut().setup(NAMES[i % NAMES.len()], &look);
             self.cos.test.crowd.push(r);
         }
         let _ = feet;
@@ -288,17 +351,22 @@ impl Game {
         let n = self.cos.test.crowd.len();
         for (i, r) in self.cos.test.crowd.iter_mut().enumerate() {
             let k = i as f32;
-            let x = feet.x - 150.0 + (k * 300.0 / n.max(1) as f32);
-            let walk = (t * 0.7 + k).sin() * 12.0;
+            let span = (n as f32 * 36.0).min(600.0);
+            let x = feet.x - span / 2.0 + (k * span / n.max(1) as f32);
+            let walk = (t * 0.7 + k).sin() * 6.0;
             let st = coop_protocol::PlayerState {
                 pos: V2::new(x + walk, feet.y).arr(),
                 vel: [0.0, 0.0],
                 facing: if (t * 0.7 + k).cos() > 0.0 { 1 } else { -1 },
-                anim: if i % 3 == 0 {
-                    coop_protocol::AnimState::Run
-                } else {
-                    coop_protocol::AnimState::Idle
-                },
+                anim: [
+                    coop_protocol::AnimState::Idle,
+                    coop_protocol::AnimState::Run,
+                    coop_protocol::AnimState::Idle,
+                    coop_protocol::AnimState::Wave,
+                    coop_protocol::AnimState::Idle,
+                    coop_protocol::AnimState::Dance,
+                    coop_protocol::AnimState::Sit,
+                ][i % 7],
                 hp: 10,
                 max_hp: 10,
                 level: 1 + i as u16,
