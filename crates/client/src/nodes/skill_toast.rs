@@ -66,6 +66,14 @@ fn strip(level_up: bool) -> Gd<PanelContainer> {
 }
 
 impl SkillToasts {
+    /// Moves the toast column down (a world-event tracker sits above it).
+    pub fn set_top(&mut self, y: f32) {
+        let p = self.col.get_position();
+        if (p.y - y).abs() > 0.5 {
+            self.col.set_position(Vector2::new(p.x, y));
+        }
+    }
+
     pub fn new(layer: &mut Gd<CanvasLayer>) -> Self {
         let mut root = Control::new_alloc();
         root.set_name("SkillToasts");

@@ -1840,22 +1840,32 @@ impl Game {
             return (input, close);
         }
 
+        // During a world event here, the event's creatures come first (players go where the
+        // event is), and with none awake the bot heads for the objective.
+        let objective = self.wev_objective(s);
         let target = s
             .enemies
-            .values()
-            .filter(|e| e.bind().alive())
-            .map(|e| {
+            .iter()
+            .filter(|(_, e)| e.bind().alive())
+            .map(|(id, e)| {
                 let e = e.bind();
                 let f = e.feet();
                 // A shield-bearer facing us: our side slash would push it away from us.
                 let push = V2::new((f.x - me.x).signum() * 100.0, 0.0);
-                (f, e.brain().blocks(push))
+                let weight = if objective.is_some() && id.0 >= crate::logic::world_events::POOL_BASE {
+                    0.2
+                } else {
+                    1.0
+                };
+                (f, e.brain().blocks(push), weight)
             })
-            .min_by(|(a, _), (b, _)| {
-                let da = (a.x - me.x).abs() + (a.y - me.y).abs() * 2.0;
-                let db = (b.x - me.x).abs() + (b.y - me.y).abs() * 2.0;
+            .min_by(|(a, _, wa), (b, _, wb)| {
+                let da = ((a.x - me.x).abs() + (a.y - me.y).abs() * 2.0) * wa;
+                let db = ((b.x - me.x).abs() + (b.y - me.y).abs() * 2.0) * wb;
                 da.total_cmp(&db)
-            });
+            })
+            .map(|(f, b, _)| (f, b))
+            .or(objective.map(|(p, _)| (p, false)));
         let Some((t, shielded)) = target else {
             return (super::bot_input(s.time, s.time - dt), false);
         };

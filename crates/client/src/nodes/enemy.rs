@@ -294,6 +294,11 @@ impl EnemyNode {
         self.bounds = Some((min_x, max_x));
     }
 
+    /// Authority: where it patrols / converges (world events steer their creatures).
+    pub fn set_home(&mut self, home: V2) {
+        self.brain.home = home;
+    }
+
     pub fn brain(&self) -> &EnemyBrain {
         &self.brain
     }

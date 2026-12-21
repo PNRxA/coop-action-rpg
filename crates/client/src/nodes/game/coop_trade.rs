@@ -3,8 +3,14 @@
 //! player gets an invitation (Jump accept, Dash decline). In the window: Up/Down choose a
 //! row, Jump toggles a bag item into / out of your offer or presses Ready / Cancel,
 //! Left/Right change the coins (by 10; by 100 with Shift or the ability modifier). Ready
-//! locks your offer; when both are ready on the same offers each side commits its own half
-//! and saves at once.
+//! locks your offer; when both are ready on the same offers each side moves what it gives
+//! into its saved trade journal (escrow) and says so (`Prepared`), and takes what it gets once
+//! it has heard the other side is prepared too (`logic/trade.rs`: a dropped connection or a
+//! crash in between is resolved the next time both are online, never duplicating or losing
+//! anything).
+//!
+//! Test hook `--trade-crash=prepared|committed`: the process exits right after saving that
+//! step (before telling the peer), like a crash or a pulled cable; the next start resolves it.
 //!
 //! Test hook `--trade-test`: two bots next to each other trade (the lower id asks, the other
 //! accepts); each offers its last bag item (the asker also 25 coins), then both get ready.
@@ -47,6 +53,11 @@ pub(super) struct TradeUi {
     test: bool,
     test_t: f32,
     test_step: u8,
+    /// Our journal entry for the live trade (after we prepared).
+    live_nonce: u64,
+    /// Seconds to the next resolution round for unfinished journal entries.
+    sync_t: f32,
+    crash_at: Option<String>,
 }
 
 impl TradeUi {
@@ -70,6 +81,17 @@ impl TradeUi {
             test,
             test_t: 0.0,
             test_step: 0,
+            live_nonce: 0,
+            sync_t: 3.0,
+            crash_at: Os::singleton()
+                .get_cmdline_user_args()
+                .as_slice()
+                .iter()
+                .find_map(|a| {
+                    a.to_string()
+                        .strip_prefix("--trade-crash=")
+                        .map(str::to_owned)
+                }),
         }
     }
 
@@ -128,6 +150,25 @@ fn item_line(it: &Item) -> String {
     } else {
         it.display_name()
     }
+}
+
+/// A party member's name (roster: they may be in another zone).
+fn member_name(s: &Session, id: PlayerId) -> String {
+    s.zone
+        .party
+        .get(&id)
+        .map_or_else(|| s.remote_name(id), |m| m.name.clone())
+}
+
+fn nonce() -> u64 {
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos() as u64);
+    let mut x = t ^ 0x9e37_79b9_7f4a_7c15 ^ (u64::from(std::process::id()) << 32);
+    x ^= x >> 33;
+    x = x.wrapping_mul(0xff51_afd7_ed55_8ccd);
+    x ^= x >> 33;
+    x.max(1)
 }
 
 fn send_step(s: &Session, to: PlayerId, step: TradeStep) {
@@ -250,10 +291,185 @@ impl Game {
                 s.toast(format!("{name} cancelled the trade"));
                 audio::play(crate::logic::audio::ev::UI_CANCEL);
             }
+            TradeStep::Cancel if s.coop.trade.live_nonce != 0 => {
+                // They gave up before preparing (their bag changed): our escrow comes back.
+                let n = s.coop.trade.live_nonce;
+                let mut j = std::mem::take(&mut self.character.coop.trades);
+                let r = trade::abort_unheard(&mut j, &mut self.character, n);
+                self.character.coop.trades = j;
+                if let Some(r) = r {
+                    godot_print!("[trade] cancelled by #{} before they prepared", from.0);
+                    self.trade_resolved(s, from, r);
+                }
+            }
             TradeStep::Done => {
                 godot_print!("[trade] #{} finished their half", from.0);
             }
+            TradeStep::Prepared { nonce } => {
+                let name = member_name(s, from);
+                let live = s.coop.trade.live_nonce;
+                godot_print!("[trade] {name}#{} prepared nonce={nonce}", from.0);
+                let mut j = std::mem::take(&mut self.character.coop.trades);
+                let r = trade::on_peer(
+                    &mut j,
+                    &mut self.character,
+                    &name,
+                    nonce,
+                    live,
+                    Some(trade::JState::Prepared),
+                    false,
+                );
+                self.character.coop.trades = j;
+                self.trade_resolved(s, from, r);
+            }
+            TradeStep::Sync {
+                mine,
+                yours,
+                state,
+                reply,
+            } => {
+                let name = member_name(s, from);
+                godot_print!(
+                    "[trade] sync from {name}#{}: theirs={mine} ours={yours} state={state} reply={reply}",
+                    from.0
+                );
+                let mut j = std::mem::take(&mut self.character.coop.trades);
+                let r = trade::on_peer(
+                    &mut j,
+                    &mut self.character,
+                    &name,
+                    mine,
+                    yours,
+                    trade::JState::from_wire(state),
+                    reply,
+                );
+                self.character.coop.trades = j;
+                self.trade_resolved(s, from, r);
+            }
             _ => {}
+        }
+    }
+
+    /// Applies what the journal did with a peer's message: saves first, then tells the peer.
+    fn trade_resolved(&mut self, s: &mut Session, peer: PlayerId, r: trade::Resolution) {
+        if !r.overflow.is_empty() {
+            // Never lose anything: what didn't fit pops out at our feet.
+            let feet = s.player.bind().feet();
+            let drops = r.overflow.iter().cloned().map(Drop::Item).collect();
+            self.spawn_drops(s, feet, drops, 0.1);
+        }
+        if r.changed {
+            self.save_character();
+            self.sync_character(s);
+        }
+        if let Some(e) = &r.committed {
+            let gave: Vec<String> = e.gave.iter().map(item_line).collect();
+            let got: Vec<String> = e.got.iter().map(item_line).collect();
+            let after = self.character.coins;
+            let before = after + e.gave_coins - e.got_coins;
+            godot_print!(
+                "[trade] done with #{}: gave=[{}]+{}c got=[{}]+{}c coins {before}->{after} nonce={}",
+                peer.0,
+                gave.join(", "),
+                e.gave_coins,
+                got.join(", "),
+                e.got_coins,
+                e.nonce
+            );
+            if s.coop.trade.live_nonce == e.nonce {
+                s.coop.trade.live_nonce = 0;
+            }
+            s.toast(format!("Traded with {}", e.peer_name));
+            audio::play(crate::logic::audio::ev::COIN);
+            s.quests.push(crate::logic::quests::QuestEvent::Trade);
+            // Kinship once per partner (no farming by passing an item back and forth).
+            let xp = s.coop.trade.xp.xp_for(&e.peer_name, e.moves_anything());
+            if xp > 0.0 {
+                self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, xp);
+            }
+            if s.coop.trade.crash_at.as_deref() == Some("committed") {
+                godot_print!("[trade] test: crashing after the commit was saved");
+                std::process::exit(3);
+            }
+        }
+        if let Some(e) = &r.aborted {
+            godot_print!(
+                "[trade] aborted nonce={} with {}: escrow back ({} items, {} coins)",
+                e.nonce,
+                e.peer_name,
+                e.gave.len(),
+                e.gave_coins
+            );
+            if s.coop.trade.live_nonce == e.nonce {
+                s.coop.trade.live_nonce = 0;
+            }
+            s.toast(format!(
+                "The trade with {} didn't go through: your items are back",
+                e.peer_name
+            ));
+        }
+        if r.deleted {
+            godot_print!(
+                "[trade] journal: {} unfinished",
+                self.character.coop.trades.len()
+            );
+        }
+        if let Some((mine, yours, state, reply)) = r.send {
+            send_step(
+                s,
+                peer,
+                TradeStep::Sync {
+                    mine,
+                    yours,
+                    state,
+                    reply,
+                },
+            );
+        }
+    }
+
+    /// Unfinished journal entries (a dropped connection mid-trade): ask the peer whenever they
+    /// are online in this world, until resolved.
+    fn trade_resolve_tick(&mut self, s: &mut Session, dt: f32) {
+        if self.character.coop.trades.is_empty() || s.my_id.is_none() {
+            return;
+        }
+        s.coop.trade.sync_t -= dt;
+        if s.coop.trade.sync_t > 0.0 {
+            return;
+        }
+        s.coop.trade.sync_t = 5.0;
+        let now = super::econ::server_now();
+        let live = s.coop.trade.live_nonce;
+        for e in self.character.coop.trades.clone() {
+            // The live trade's own messages are still on their way.
+            if e.nonce == live && now < e.since + 5 {
+                continue;
+            }
+            let peer = s
+                .zone
+                .party
+                .iter()
+                .find(|(id, m)| Some(**id) != s.my_id && m.name == e.peer_name)
+                .map(|(id, _)| *id);
+            let Some(peer) = peer else { continue };
+            godot_print!(
+                "[trade] resolving nonce={} with {}#{} (we are {:?})",
+                e.nonce,
+                e.peer_name,
+                peer.0,
+                e.state
+            );
+            send_step(
+                s,
+                peer,
+                TradeStep::Sync {
+                    mine: e.nonce,
+                    yours: e.peer_nonce,
+                    state: trade::JState::wire(Some(e.state)),
+                    reply: false,
+                },
+            );
         }
     }
 
@@ -306,7 +522,8 @@ impl Game {
         s.coop.trade.dirty = true;
     }
 
-    /// Both ready on the same offers: commit our half, save, tell them.
+    /// Both ready on the same offers: move what we give into the journal (escrow), save, tell
+    /// them. We take what we get when we hear they are prepared too (`trade_resolved`).
     fn trade_try_commit(&mut self, s: &mut Session) {
         let Some(t) = &mut s.coop.trade.trade else {
             return;
@@ -315,43 +532,41 @@ impl Game {
             return;
         }
         let peer = PlayerId(t.peer);
-        let gave: Vec<String> = t.mine.iter().map(|(_, it)| item_line(it)).collect();
-        let got: Vec<String> = t.theirs.iter().map(item_line).collect();
-        let (gc, tc) = (t.my_coins, t.their_coins);
-        let coins_before = self.character.coins;
-        match t.commit(&mut self.character) {
-            Ok(overflow) => {
-                // Never lose anything: what didn't fit pops out at our feet.
-                if !overflow.is_empty() {
-                    let feet = s.player.bind().feet();
-                    let drops = overflow.into_iter().map(Drop::Item).collect();
-                    self.spawn_drops(s, feet, drops, 0.1);
-                }
+        let name = member_name(s, peer);
+        let Some(t) = &mut s.coop.trade.trade else {
+            return;
+        };
+        let mut j = std::mem::take(&mut self.character.coop.trades);
+        let r = trade::prepare(
+            t,
+            &mut self.character,
+            &mut j,
+            &name,
+            nonce(),
+            super::econ::server_now(),
+        );
+        self.character.coop.trades = j;
+        match r {
+            Ok(n) => {
                 self.save_character();
                 self.sync_character(s);
-                godot_print!(
-                    "[trade] done with #{}: gave=[{}]+{gc}c got=[{}]+{tc}c coins {coins_before}->{}",
-                    peer.0,
-                    gave.join(", "),
-                    got.join(", "),
-                    self.character.coins
-                );
-                send_step(s, peer, TradeStep::Done);
-                let name = s.coop.trade.peer_name.clone();
-                s.toast(format!("Traded with {name}"));
-                audio::play(crate::logic::audio::ev::COIN);
-                s.quests.push(crate::logic::quests::QuestEvent::Trade);
-                // Kinship once per partner (no farming by passing an item back and forth).
-                let moved = !gave.is_empty() || !got.is_empty() || gc > 0 || tc > 0;
-                let xp = s.coop.trade.xp.xp_for(&name, moved);
-                if xp > 0.0 {
-                    self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, xp);
+                godot_print!("[trade] prepared nonce={n} with {name}#{}", peer.0);
+                if s.coop.trade.crash_at.as_deref() == Some("prepared") {
+                    godot_print!("[trade] test: crashing after the escrow was saved");
+                    std::process::exit(3);
                 }
+                s.coop.trade.live_nonce = n;
+                send_step(s, peer, TradeStep::Prepared { nonce: n });
+                s.toast(format!("Trade with {name} agreed..."));
+                // The window closes; the trade finishes when they confirm.
                 s.coop.trade.close();
             }
             Err(e) => {
                 godot_print!("[trade] commit refused: {e}");
                 s.toast(format!("Trade: {e}"));
+                // We can't hold our side: they must not wait for us.
+                send_step(s, peer, TradeStep::Cancel);
+                s.coop.trade.close();
             }
         }
     }
@@ -460,6 +675,7 @@ impl Game {
     }
 
     pub(super) fn trade_tick(&mut self, s: &mut Session, dt: f32) {
+        self.trade_resolve_tick(s, dt);
         let Some(phase) = s.coop.trade.trade.as_ref().map(|t| t.phase) else {
             return;
         };

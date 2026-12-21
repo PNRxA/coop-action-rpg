@@ -93,6 +93,8 @@ pub(super) struct CoopSession {
     layer: Gd<CanvasLayer>,
     markers: Gd<Control>,
     marker_pool: Vec<Gd<Label>>,
+    /// Colour each pooled marker was last styled with.
+    marker_cols: Vec<Option<Color>>,
     pings: Vec<PingMark>,
     ping_down: Option<f32>,
     ping_cd: f32,
@@ -137,6 +139,7 @@ impl CoopSession {
             layer,
             markers,
             marker_pool: Vec::new(),
+            marker_cols: Vec::new(),
             pings: Vec::new(),
             ping_down: None,
             ping_cd: 0.0,
@@ -180,6 +183,34 @@ fn outlined(text: &str, color: Color) -> Gd<Label> {
 
 fn just(action: &str) -> bool {
     Input::singleton().is_action_just_pressed(action)
+}
+
+/// A device-aware hint line for co-op windows: `[(action, text)]`; the virtual actions
+/// `confirm` / `back` / `updown` read Enter / Esc / Up-Down on a keyboard and (A) / (B) /
+/// D-pad on a gamepad; any other action shows its current binding (`[G] ping`).
+pub(super) fn hint_line(parts: &[(&str, &str)]) -> String {
+    use crate::logic::bindings::Device;
+    let pad = crate::nodes::prefs::prompt_device() == Device::Gamepad;
+    parts
+        .iter()
+        .map(|(action, text)| {
+            let key = match (*action, pad) {
+                ("confirm", false) => "[Enter]".to_owned(),
+                ("confirm", true) => "(A)".to_owned(),
+                ("back", false) => "[Esc]".to_owned(),
+                ("back", true) => "(B)".to_owned(),
+                ("updown", false) => "[Up/Down]".to_owned(),
+                ("updown", true) => "(D-pad)".to_owned(),
+                ("leftright", false) => "[Left/Right]".to_owned(),
+                ("leftright", true) => "(D-pad L/R)".to_owned(),
+                (a, true) => crate::nodes::prefs::prompt_bind(a)
+                    .map_or_else(|| format!("[{a}]"), |b| b.label()),
+                (a, false) => crate::nodes::prefs::key_label(a),
+            };
+            format!("{key} {text}")
+        })
+        .collect::<Vec<_>>()
+        .join("  ")
 }
 
 fn ping_color(kind: u8) -> Color {
@@ -373,10 +404,28 @@ impl Game {
         self.trade_tick(s, dt);
     }
 
-    /// Off-screen markers: party members in the zone (downed ones in red) and live pings.
+    /// Off-screen markers: party members in the zone (downed ones in red), live pings, and the
+    /// world event's objective (beacon, quarry, glowing node) with its distance.
     fn coop_markers(&mut self, s: &mut Session) {
-        let mut want: Vec<(Vector2, String, Color)> = Vec::new();
+        // (text, colour, anchor on the screen edge, direction)
+        let mut want: Vec<(String, Color, V2, V2)> = Vec::new();
         let (vmin, vmax) = (V2::new(0.0, 0.0), V2::new(640.0, 360.0));
+        let feet = s.player.bind().feet();
+        if let Some((pos, what)) = self.wev_objective(s) {
+            let sp = to_screen(s, pos - V2::new(0.0, 16.0));
+            if let Some((at, dir)) = party::edge_marker(vmin, vmax, V2::new(sp.x, sp.y), 10.0) {
+                want.push((
+                    format!(
+                        "{} {what} {}m",
+                        party::arrow(V2::ZERO, dir * 100.0),
+                        party::distance_m(feet, pos)
+                    ),
+                    Color::from_rgba8(245, 196, 90, 255),
+                    at,
+                    dir,
+                ));
+            }
+        }
         for r in s.remotes.values() {
             let r = r.bind();
             let sp = to_screen(s, r.feet() - V2::new(0.0, 12.0));
@@ -387,7 +436,7 @@ impl Game {
                 } else {
                     (format!("{arrow} {}", r.player_name), theme::COL_TEXT)
                 };
-                want.push((Vector2::new(at.x, at.y), text, col));
+                want.push((text, col, at, dir));
             }
         }
         for p in &s.coop.pings {
@@ -395,38 +444,73 @@ impl Game {
             if let Some((at, dir)) = party::edge_marker(vmin, vmax, V2::new(sp.x, sp.y), 10.0) {
                 let arrow = party::arrow(V2::ZERO, dir * 100.0);
                 want.push((
-                    Vector2::new(at.x, at.y),
                     format!("{arrow} {} ({})", party::ping_kind(p.kind).name, p.who),
                     ping_color(p.kind),
+                    at,
+                    dir,
                 ));
             }
         }
         while s.coop.marker_pool.len() < want.len() {
             let mut l = outlined("", theme::COL_TEXT);
-            // A dark backing so markers read over sprites and bright tiles.
-            let mut sb = godot::classes::StyleBoxFlat::new_gd();
-            sb.set_bg_color(Color::from_rgba(0.05, 0.03, 0.08, 0.7));
-            sb.set_content_margin_all(1.0);
-            l.add_theme_stylebox_override("normal", &sb);
+            l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             s.coop.markers.add_child(&l);
             s.coop.marker_pool.push(l);
+            s.coop.marker_cols.push(None);
         }
+        let mut placed: Vec<Rect2> = Vec::new();
+        let cols = &mut s.coop.marker_cols;
         for (i, l) in s.coop.marker_pool.iter_mut().enumerate() {
-            match want.get(i) {
-                Some((at, text, col)) => {
-                    if l.get_text() != text.as_str() {
-                        l.set_text(text);
-                    }
-                    l.add_theme_color_override("font_color", *col);
-                    // Keep the whole label on screen (it grows to the right of its anchor).
-                    let w = 6.0 * text.len() as f32;
-                    let x = (at.x - w / 2.0).clamp(2.0, 638.0 - w);
-                    let y = (at.y - 5.0).clamp(30.0, 300.0);
-                    l.set_position(Vector2::new(x, y));
-                    l.set_visible(true);
-                }
-                None => l.set_visible(false),
+            let Some((text, col, at, dir)) = want.get(i) else {
+                l.set_visible(false);
+                continue;
+            };
+            if l.get_text() != text.as_str() {
+                l.set_text(text);
             }
+            // A dark plate edged in the marker's colour, so it reads as UI and not as part of
+            // the scene (NPCs, signs) it may cover at the screen edge.
+            if cols[i] != Some(*col) {
+                cols[i] = Some(*col);
+                let mut sb = godot::classes::StyleBoxFlat::new_gd();
+                sb.set_bg_color(Color::from_rgba(0.05, 0.03, 0.08, 0.82));
+                sb.set_border_color(Color::from_rgba(col.r, col.g, col.b, 0.8));
+                sb.set_border_width_all(1);
+                sb.set_content_margin_all(1.0);
+                sb.set_content_margin(godot::builtin::Side::LEFT, 2.0);
+                sb.set_content_margin(godot::builtin::Side::RIGHT, 2.0);
+                l.add_theme_stylebox_override("normal", &sb);
+                l.add_theme_color_override("font_color", *col);
+            }
+            // The real text width (font metrics), so the whole label stays on screen.
+            l.reset_size();
+            let size = l.get_minimum_size();
+            let w = size.x.max(8.0);
+            let h = size.y.max(9.0);
+            // Hug the edge it points through.
+            let mut x = if dir.x < -0.5 && at.x < 20.0 {
+                2.0
+            } else if dir.x > 0.5 && at.x > 620.0 {
+                638.0 - w
+            } else {
+                at.x - w / 2.0
+            };
+            x = x.clamp(2.0, 638.0 - w);
+            let mut y = (at.y - h / 2.0).clamp(30.0, 300.0);
+            // Never on top of another marker: stack them.
+            for _ in 0..8 {
+                let r = Rect2::new(Vector2::new(x, y), Vector2::new(w, h));
+                if !placed.iter().any(|p| p.intersects(r)) {
+                    break;
+                }
+                y = if y + h + 1.0 > 300.0 { y - h - 1.0 } else { y + h + 1.0 };
+            }
+            x = x.round();
+            y = y.round();
+            placed.push(Rect2::new(Vector2::new(x, y), Vector2::new(w, h)));
+            l.set_position(Vector2::new(x, y));
+            l.set_size(Vector2::new(w, h));
+            l.set_visible(true);
         }
     }
 

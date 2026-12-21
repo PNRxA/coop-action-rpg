@@ -76,9 +76,9 @@ impl EventKind {
     /// One-line goal for the tracker.
     pub fn goal_text(self) -> &'static str {
         match self {
-            EventKind::Vigil => "Hold the beacon: defeat the waves",
-            EventKind::Hunt => "Bring down the hulking elite",
-            EventKind::Rush => "Gather from the glowing nodes",
+            EventKind::Vigil => "Defend the beacon",
+            EventKind::Hunt => "Bring down the quarry",
+            EventKind::Rush => "Gather glowing nodes",
         }
     }
 
@@ -139,7 +139,7 @@ impl EventKind {
     /// The hunt elite's HP multiplier (on top of the usual player-count scaling).
     pub fn elite_hp_mul(self) -> f32 {
         match self {
-            EventKind::Hunt => 5.0,
+            EventKind::Hunt => 3.0,
             _ => 1.0,
         }
     }
@@ -462,6 +462,140 @@ pub fn reward(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Where an event happens in its zone (v14)
+// ---------------------------------------------------------------------------------------------
+
+/// The event's ground in a combat zone: a beacon on a long, open floor near a landmark
+/// players already know (shrine, waypoint, spawn), where event creatures appear (at the ends
+/// of the floor, so they walk in) and converge. The hunt's quarry roams between `roam`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Site {
+    /// Feet position of the beacon.
+    pub beacon: super::math::V2,
+    /// Where creatures appear (feet; flyers spawn a little above).
+    pub spawns: Vec<super::math::V2>,
+    /// The quarry's patrol points (feet), visited in turn.
+    pub roam: Vec<super::math::V2>,
+    /// The open floor (pixels): x range and floor height.
+    pub floor: (f32, f32, f32),
+}
+
+/// Seconds the hunt's quarry heads for each roam point (deterministic on the server clock,
+/// so a new authority sends it the same way).
+pub const ROAM_SECS: u64 = 18;
+
+/// The roam point the quarry heads for at server time `now`.
+pub fn roam_target(site: &Site, now: u64) -> super::math::V2 {
+    if site.roam.is_empty() {
+        return site.beacon;
+    }
+    site.roam[((now / ROAM_SECS) % site.roam.len() as u64) as usize]
+}
+
+/// Computes the event ground of zone `z` (pure, the same on every client). `None` if the
+/// zone has no open floor of at least 8 tiles near a landmark.
+pub fn site(z: &super::zone::ZoneDef) -> Option<Site> {
+    use super::math::V2;
+    use super::zone::{Cell, ObjKind, TILE};
+    let gates: std::collections::BTreeSet<(i32, i32)> = z
+        .objects
+        .iter()
+        .filter(|o| matches!(o.kind, ObjKind::Gate(_)))
+        .flat_map(|o| (0..4).map(move |dy| (o.cell.0, o.cell.1 - dy)))
+        .collect();
+    // Solid for walking (secret walls are air).
+    let floor = |x: i32, y: i32| z.cell(x, y) != Cell::Air && !z.hidden(x, y);
+    let open = |x: i32, y: i32| {
+        (z.cell(x, y) == Cell::Air || z.hidden(x, y))
+            && !gates.contains(&(x, y))
+            && z.exit_at(x, y).is_none()
+    };
+    // A spot where a body stands: floor at row `fy`, two open rows above.
+    let stand = |x: i32, fy: i32| floor(x, fy) && open(x, fy - 1) && open(x, fy - 2);
+    let settle = |p: V2| -> Option<(i32, i32)> {
+        let cx = (p.x / TILE).floor() as i32;
+        let mut y = ((p.y - 1.0) / TILE).floor() as i32;
+        while y < z.height {
+            if floor(cx, y) {
+                return stand(cx, y).then_some((cx, y));
+            }
+            y += 1;
+        }
+        None
+    };
+    let mut landmarks: Vec<V2> = Vec::new();
+    if let Some(o) = z.shrine() {
+        landmarks.push(o.feet());
+    }
+    if let Some(o) = z.waypoint() {
+        landmarks.push(o.feet());
+    }
+    landmarks.push(z.spawn);
+    landmarks.extend(z.exits.iter().map(|e| e.arrival));
+    // Then the zone's own creatures' homes (open ground they already walk).
+    landmarks.extend(
+        z.enemy_spawners()
+            .into_iter()
+            .filter(|(sp, _)| !sp.summon)
+            .map(|(_, home)| home),
+    );
+    const REACH: i32 = 16;
+    let mut best: Option<(i32, i32, i32)> = None;
+    for p in landmarks {
+        let Some((cx, fy)) = settle(p) else { continue };
+        // Not right at an exit (arrivals stand there; creatures would block the way in).
+        let ok = |x: i32| stand(x, fy) && x >= 2 && x < z.width - 2;
+        if !ok(cx) {
+            continue;
+        }
+        let mut l = cx;
+        while l > cx - REACH && ok(l - 1) {
+            l -= 1;
+        }
+        let mut r = cx;
+        while r < cx + REACH && ok(r + 1) {
+            r += 1;
+        }
+        let len = r - l + 1;
+        if best.is_none_or(|(bl, br, _)| len > br - bl + 1) {
+            best = Some((l, r, fy));
+        }
+        // The first landmark with a good floor wins (shrine before waypoint before spawn).
+        if len >= 14 {
+            break;
+        }
+    }
+    let (l, r, fy) = best?;
+    if r - l + 1 < 8 {
+        return None;
+    }
+    let y = fy as f32 * TILE;
+    let x0 = l as f32 * TILE;
+    let x1 = (r + 1) as f32 * TILE;
+    let mid = ((x0 + x1) / 2.0 / TILE).floor() * TILE + TILE / 2.0;
+    let beacon = V2::new(mid, y);
+    let edge = TILE * 1.5;
+    let spawns = vec![
+        V2::new(x0 + edge, y),
+        V2::new(x1 - edge, y),
+        V2::new(x0 + edge + TILE * 2.0, y),
+        V2::new(x1 - edge - TILE * 2.0, y),
+    ];
+    let roam = vec![
+        V2::new(x0 + edge, y),
+        beacon,
+        V2::new(x1 - edge, y),
+        beacon,
+    ];
+    Some(Site {
+        beacon,
+        spawns,
+        roam,
+        floor: (x0, x1, y),
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
 // Persistence (character save, v14): an event pays once per character, and a reconnect or a
 // trip out of the zone keeps what you did so far.
 // ---------------------------------------------------------------------------------------------
@@ -731,5 +865,46 @@ mod tests {
         // An empty object (older games) loads as nothing paid.
         let old: EventSave = serde_json::from_str("{}").unwrap();
         assert!(old.paid.is_empty() && old.current.is_none());
+    }
+
+    #[test]
+    fn every_event_zone_has_reachable_open_ground() {
+        use crate::logic::movement::MoveParams;
+        use crate::logic::reach::explore;
+        use crate::logic::world::WorldDef;
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        let w = WorldDef::load_dir(&dir).unwrap();
+        let mut zones: Vec<&str> = EventKind::Vigil
+            .zones()
+            .iter()
+            .chain(EventKind::Hunt.zones())
+            .copied()
+            .collect();
+        zones.sort_unstable();
+        zones.dedup();
+        let mut bad = Vec::new();
+        for id in zones {
+            let z = w.zone(id).unwrap_or_else(|| panic!("{id}"));
+            let Some(st) = site(z) else {
+                bad.push(format!("{id}: no event ground"));
+                continue;
+            };
+            let (x0, x1, y) = st.floor;
+            // A player can stand at the beacon and at every spawn / roam point (from the
+            // zone's spawn and every arrival).
+            let entries: Vec<_> = std::iter::once(z.spawn)
+                .chain(z.exits.iter().map(|e| e.arrival))
+                .collect();
+            let r = explore(z, &entries, MoveParams::default());
+            for p in std::iter::once(st.beacon).chain(st.spawns.clone()).chain(st.roam.clone()) {
+                let spot = ((p.x / 16.0).floor() as i32, (p.y / 16.0).round() as i32 - 1);
+                if !r.spots.contains(&spot) {
+                    bad.push(format!("{id}: {p:?} ({spot:?}) unreachable"));
+                }
+                assert!(p.x >= x0 && p.x <= x1 && (p.y - y).abs() < 0.1);
+            }
+            println!("{id}: beacon {:?} floor {:.0}..{:.0}", st.beacon, x0, x1);
+        }
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 }

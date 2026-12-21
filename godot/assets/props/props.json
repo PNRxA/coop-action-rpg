@@ -981,6 +981,40 @@
     },
     "note": "camp-fire at rest spots (Hearthcraft, feasts)"
   },
+  "event_beacon": {
+    "sheet": "res://assets/props/event_beacon.png",
+    "cell": [
+      32,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "dormant": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "lit": {
+        "row": 1,
+        "frames": 6,
+        "fps": 9,
+        "loop": true
+      },
+      "triumph": {
+        "row": 2,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      }
+    },
+    "note": "world-event beacon (Lantern Vigil / Elite Hunt ground); creatures converge on it"
+  },
   "dressing_mirror": {
     "sheet": "res://assets/props/dressing_mirror.png",
     "cell": [

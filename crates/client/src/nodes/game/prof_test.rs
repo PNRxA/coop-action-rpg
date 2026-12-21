@@ -11,6 +11,9 @@
 //! `--prof-shots=<dir>` (windowed) saves screenshots of a strike, a reel, a station screen
 //! and the focus hit while the test runs.
 //!
+//! `--prof-test=gather`: works every node of the zone in turn, over and over (no stations):
+//! a gatherer for world-event tests (Glowfall replenishes the nodes).
+//!
 //! `--prof-bot` alone just lets the bot policy play any check that's started.
 
 use godot::classes::DisplayServer;
@@ -43,6 +46,7 @@ enum Step {
 pub(super) struct ProfTest {
     step: Step,
     coop: bool,
+    gather: bool,
     feast: bool,
     harvests: u32,
     shots: Option<String>,
@@ -54,6 +58,7 @@ impl ProfTest {
         Self {
             step: Step::Wait(2.0),
             coop: mode == "coop",
+            gather: mode == "gather",
             feast,
             harvests: 0,
             shots,
@@ -154,7 +159,9 @@ impl Game {
             }
             Step::Node(i) => {
                 if i >= nodes.len() || (t.coop && i >= 1) {
-                    if t.coop {
+                    if t.gather {
+                        Step::Wait(1.0)
+                    } else if t.coop {
                         Step::CoopFire(0.0)
                     } else {
                         Step::Stations(0, 0.0)
