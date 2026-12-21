@@ -14,6 +14,7 @@ mod settings;
 
 mod characters;
 mod cosmetics_play;
+mod cosmetics_test;
 mod dressing;
 mod econ;
 mod econ_selftest;
@@ -184,6 +185,8 @@ impl INode for Game {
             .map(|s| s.to_string())
             .collect();
         self.opts = LaunchOptions::parse(&args);
+        super::appearance_rig::set_layered(self.opts.layered_rig);
+        install_cosmetics_data();
         let user_dir = ProjectSettings::singleton()
             .globalize_path("user://")
             .to_string();
@@ -375,6 +378,24 @@ fn install_kit_data() {
             );
         }
         Err(e) => godot_warn!("kit data: {e}; using the built-in copies"),
+    }
+}
+
+/// Loads `res://data/cosmetics.json` into the cosmetics catalogue (the build's copy if
+/// missing/bad).
+fn install_cosmetics_data() {
+    use crate::logic::cosmetic_catalog::{COSMETICS_PATH, install};
+    if !godot::classes::FileAccess::file_exists(COSMETICS_PATH) {
+        godot_warn!("{COSMETICS_PATH} missing; using the built-in copy");
+        return;
+    }
+    let text = godot::classes::FileAccess::get_file_as_string(COSMETICS_PATH).to_string();
+    match install(&text) {
+        Ok(()) => godot_print!(
+            "[cosmetics] catalogue: {} items",
+            crate::logic::cosmetic_catalog::catalog().items.len()
+        ),
+        Err(e) => godot_warn!("{COSMETICS_PATH}: {e}; using the built-in copy"),
     }
 }
 
@@ -1010,7 +1031,9 @@ impl Game {
         let mut r = RemotePlayer::new_alloc();
         r.set_name(&format!("Remote_{}", info.id.0));
         s.world_root.add_child(&r);
-        r.bind_mut().setup(&info.name, &info.appearance);
+        let mut look = info.appearance.clone();
+        look.sanitize();
+        r.bind_mut().setup(&info.name, &look);
         if let Some(st) = info.state {
             r.bind_mut().push_state(now, st);
         }

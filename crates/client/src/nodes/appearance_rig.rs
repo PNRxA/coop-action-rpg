@@ -38,6 +38,39 @@ const SHEET_CACHE: usize = 48;
 /// Composed looks kept alive for reuse.
 const LOOK_CACHE: usize = 40;
 
+static LAYERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `--layered-rig`: draw one sprite per layer like the old renderer (performance comparisons).
+pub fn set_layered(on: bool) {
+    LAYERED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+fn layered() -> bool {
+    LAYERED.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+thread_local! {
+    static LAYER_TEX: RefCell<HashMap<String, Gd<ImageTexture>>> = RefCell::new(HashMap::new());
+}
+
+/// One texture per layer sheet (the `--layered-rig` comparison path).
+fn layer_texture(path: &str) -> Option<Gd<ImageTexture>> {
+    if let Some(t) = LAYER_TEX.with(|m| m.borrow().get(path).cloned()) {
+        return Some(t);
+    }
+    let (bytes, w, h) = image_bytes(path)?;
+    let img = Image::create_from_data(
+        w as i32,
+        h as i32,
+        false,
+        Format::RGBA8,
+        &PackedByteArray::from(bytes.as_slice()),
+    )?;
+    let tex = ImageTexture::create_from_image(&img)?;
+    LAYER_TEX.with(|m| m.borrow_mut().insert(path.to_owned(), tex.clone()));
+    Some(tex)
+}
+
 /// A composed look: the sheet and (if anything glows) the glow sheet.
 #[derive(Clone)]
 pub struct ComposedLook {
@@ -74,6 +107,7 @@ pub fn compose_stats() -> (u64, u64) {
 pub fn release() {
     IMAGES.with(|m| m.borrow_mut().clear());
     COMPOSED.with(|m| m.borrow_mut().clear());
+    LAYER_TEX.with(|m| m.borrow_mut().clear());
 }
 
 /// Animation manifest, loaded once from `anim.json` if present (spec defaults otherwise).
@@ -281,6 +315,32 @@ impl AppearanceRig {
         for (_, mut n) in self.placeholders.drain(..) {
             n.queue_free();
         }
+        if layered() {
+            // The old way: one tinted sprite per layer (kept for performance comparisons).
+            if let Some(mut s) = self.sprite.take() {
+                s.queue_free();
+            }
+            let anchor = Vector2::new(-self.sheet.anchor[0], -self.sheet.anchor[1]);
+            let (cols, rows) = (self.sheet.columns as i32, self.sheet.rows as i32);
+            self.art_layers = 0;
+            for spec in self.specs.clone() {
+                let Some(tex) = layer_texture(&spec.layer.sheet_path(spec.variant)) else {
+                    continue;
+                };
+                let mut sp = Sprite2D::new_alloc();
+                sp.set_texture(&tex);
+                sp.set_centered(false);
+                sp.set_offset(anchor);
+                sp.set_hframes(cols);
+                sp.set_vframes(rows);
+                sp.set_self_modulate(color(spec.tint));
+                self.base_mut().add_child(&sp);
+                self.art_layers += 1;
+                self.placeholders.push((spec, sp.upcast()));
+            }
+            self.apply_frame();
+            return;
+        }
         match composed(&self.specs) {
             Some(look) => {
                 self.art_layers = look.art_layers;
@@ -389,6 +449,14 @@ impl AppearanceRig {
 
     fn apply_frame(&mut self) {
         let frame = self.sheet.frame_index_named(self.row_name(), self.anim_t) as i32;
+        if layered() && self.art_layers > 0 {
+            for (_, n) in &mut self.placeholders {
+                if let Ok(mut sp) = n.clone().try_cast::<Sprite2D>() {
+                    sp.set_frame(frame);
+                }
+            }
+            return;
+        }
         if let Some(s) = &mut self.sprite {
             s.set_frame(frame);
             if let Some(g) = &mut self.glow {

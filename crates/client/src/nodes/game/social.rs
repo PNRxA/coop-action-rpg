@@ -62,7 +62,7 @@ struct Wheel {
     center: Vector2,
 }
 
-struct Inspect {
+pub(super) struct Inspect {
     root: Gd<Control>,
     rig: Gd<AppearanceRig>,
     target: PlayerId,
@@ -819,14 +819,22 @@ impl Game {
             }
         }
         body.add_child(&gear);
+        // The outfit, piece by piece (`game/cosmetics_play.rs`).
+        body.add_child(&super::cosmetics_play::outfit_column(&look));
         col.add_child(&body);
+        col.add_child(&glyphs::prompt_row(
+            "interact",
+            "save this look to your wishlist",
+            theme::COL_DIM,
+        ));
         col.add_child(&glyphs::prompt_row("inspect", "close", theme::COL_DIM));
         panel.add_child(&col);
         root.add_child(&panel);
         s.social.layer.add_child(&root);
         godot_print!(
-            "[social] inspect {name} combat={level} gear={}",
-            profile.as_ref().map_or(0, |p| p.gear.len())
+            "[social] inspect {name} combat={level} gear={} outfit={}",
+            profile.as_ref().map_or(0, |p| p.gear.len()),
+            crate::logic::outfit::encode(&look)
         );
         s.social.inspect = Some(Inspect {
             root,
@@ -879,6 +887,12 @@ impl Game {
             if let Some(id) = self.tick_wheel(s) {
                 self.send_emote(s, id);
             }
+            return;
+        }
+        if let Some(target) = s.social.inspect.as_ref().map(|i| i.target)
+            && input.is_action_just_pressed("interact")
+        {
+            self.wishlist_save(s, target);
             return;
         }
         if s.social.inspect.is_some()

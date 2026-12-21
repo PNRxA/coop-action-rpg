@@ -85,6 +85,11 @@ boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
 quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
+wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room -> pick looks, tabs, Done keeps them
+outfit-codes|90|core|outfit codes: wear a code in the dressing room, save an outfit slot, reload the account
+cosmetics-migrate|60|core|a pre-cosmetics save's look (old face = eyes + mouth + brows) loads and plays
+cosmetics-coop|150||two clients: a live look change, a companion and a group photo seen by the other; wishlist from inspect
+cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged, no errors
 "
 STAGE_GROUPS="core full export"
 
@@ -448,6 +453,73 @@ stage_social() {
     grep -q "\[social\] self-test ok" "$D/$1.log" || fail "social self-test in $1"
     no_errors "$D/$1.log" || fail "errors in $1"
   done
+}
+
+stage_wardrobe() {
+  local L="$D/wardrobe.log"
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/wardrobe.txt" --profile=smoke-wardrobe >"$L" 2>&1
+  grep -q "\[input\] script done\|\[input\] quit" "$L" || fail "input script did not finish"
+  grep -q "\[input\] focus: .*'Open the dressing room'" "$L" || fail "the Wardrobe tab has no dressing-room button in reach"
+  grep -q "\[wardrobe\] dressing room opened (creator=false)" "$L" || fail "the dressing room did not open from the menu"
+  [ "$(grep -c "\[wardrobe\] picked hair " "$L")" -ge 2 ] || fail "keys did not pick two hairstyles"
+  grep -q "\[wardrobe\] tab " "$L" || fail "could not reach another tab"
+  grep -q "\[wardrobe\] dressing room closed: look kept" "$L" || fail "Esc did not keep the look"
+  no_errors "$L" || fail "errors in the wardrobe run"
+}
+
+stage_outfit-codes() {
+  local L="$D/codes.log"
+  gd --quit-after 900 -- --solo --zone=hub --cosmetics-test=codes --profile=smoke-codes >"$L" 2>&1
+  grep -q "\[cos-test\] codes round trip worn=true saved=true reloaded_same=true" "$L" || { grep "cos-test" "$L"; fail "outfit code did not survive wear / save / reload"; }
+  grep -q "\[cos-test\] codes ok" "$L" || fail "codes self-test"
+  no_errors "$L" || fail "errors in the outfit-codes run"
+}
+
+stage_cosmetics-migrate() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$UD/characters_smoke-cmig"
+  # A save from before the cosmetics update: face 2 was eyes + mouth + brows in one layer.
+  cat >"$UD/characters_smoke-cmig/old-look.json" <<'JSON'
+{"version": 5, "character": {"name": "Old Look", "coins": 5,
+ "appearance": {"skin": {"r": 198, "g": 134, "b": 94, "a": 255}, "parts": [
+   ["Body", {"id": 1, "tint": {"r": 255, "g": 255, "b": 255, "a": 255}}],
+   ["Top", {"id": 2, "tint": {"r": 60, "g": 110, "b": 170, "a": 255}}],
+   ["Face", {"id": 2, "tint": {"r": 255, "g": 255, "b": 255, "a": 255}}],
+   ["Hair", {"id": 3, "tint": {"r": 70, "g": 45, "b": 30, "a": 255}}]]},
+ "dyes": {"Top": {"r": 60, "g": 110, "b": 170, "a": 255}}}}
+JSON
+  local L="$D/cmig.log"
+  gd --quit-after 600 -- --solo --zone=hub --cosmetics-test=migrate --profile=smoke-cmig >"$L" 2>&1
+  grep -q "Session started (solo) as Old Look" "$L" || fail "the old save did not play"
+  grep -q "\[cos-test\] look v=1 face=2 mouth=2 brows=1 hair=3" "$L" || { grep "cos-test" "$L"; fail "old face not split into eyes / mouth / brows"; }
+  no_errors "$L" || fail "errors loading the old look"
+}
+
+stage_cosmetics-coop() {
+  start_server
+  gd --quit-after 4000 -- --connect="$URL" --world=dress --name=Alpha --bot --zone=hub --route= --cosmetics-test=coop-a --profile=cos-a >"$D/ca.log" 2>&1 &
+  local A=$!
+  sleep 1
+  gd --quit-after 4000 -- --connect="$URL" --world=dress --name=Bravo --bot --zone=hub --route= --cosmetics-test=coop-b --profile=cos-b >"$D/cb.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  grep -q "\[cos-test\] look changed hat=[0-9]* companion=1" "$D/ca.log" || fail "Alpha did not dress up"
+  grep -q "\[net\] appearance changed: Alpha code=LB1-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
+  grep -q "\[cos-test\] remote companion seen species=1" "$D/cb.log" || fail "Bravo never saw Alpha's companion"
+  grep -q "\[photo\] Alpha called a photo; posing" "$D/cb.log" || fail "Bravo did not pose for Alpha's group photo"
+  grep -q "\[wardrobe\] wishlist + Alpha" "$D/cb.log" || fail "Bravo could not save Alpha's look to the wishlist"
+  grep -q "\[cos-test\] coop-a ok" "$D/ca.log" || fail "cosmetics co-op test in Alpha"
+  grep -q "\[cos-test\] coop-b ok" "$D/cb.log" || fail "cosmetics co-op test in Bravo"
+  for l in ca cb; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_cosmetics-crowd() {
+  local L="$D/crowd.log"
+  gd --quit-after 900 -- --solo --zone=hub --bot --route= --cosmetics-test=crowd=20 --profile=smoke-crowd >"$L" 2>&1
+  grep -q "\[perf-cos\] crowd of 20 spawned (layered=false)" "$L" || fail "crowd not spawned"
+  grep -q "\[perf-cos\] crowd=20 layered=false draw_calls_avg=" "$L" || fail "no crowd frame stats"
+  no_errors "$L" || fail "errors with a crowd of dressed players"
+  grep "\[perf-cos\] crowd=" "$L" | tail -1 | sed 's/^/   /'
 }
 
 stage_combat() {

@@ -11,6 +11,62 @@ use crate::logic::math::V2;
 use crate::logic::social::{PHOTO_RADIUS, PHOTO_SECS};
 use crate::nodes::theme;
 
+/// The inspect panel's outfit column: every worn piece by name, the companion and badge.
+pub(super) fn outfit_column(look: &coop_protocol::Appearance) -> Gd<godot::classes::VBoxContainer> {
+    use godot::classes::{Label, VBoxContainer};
+    let mut col = VBoxContainer::new_alloc();
+    col.add_theme_constant_override("separation", 0);
+    let mut h = Label::new_alloc();
+    h.set_text("Outfit");
+    h.set_theme_type_variation("HeaderLabel");
+    col.add_child(&h);
+    let cat = cosmetic_catalog::catalog();
+    for (slot, part) in look.layers() {
+        if matches!(
+            slot,
+            coop_protocol::Slot::Body
+                | coop_protocol::Slot::Face
+                | coop_protocol::Slot::Mouth
+                | coop_protocol::Slot::Brows
+        ) {
+            continue;
+        }
+        let Some(it) = cat.item(slot, part.id) else {
+            continue;
+        };
+        let mut l = Label::new_alloc();
+        let set = it
+            .set
+            .as_deref()
+            .and_then(|x| cat.set(x))
+            .map_or(String::new(), |s| format!(" ({})", s.name));
+        l.set_text(&format!("{}{set}", it.name));
+        l.set_theme_type_variation("DimLabel");
+        l.add_theme_color_override(
+            "font_color",
+            crate::nodes::color(part.tint).lerp(theme::COL_TEXT, 0.6),
+        );
+        col.add_child(&l);
+    }
+    let st = &look.style;
+    if let Some(c) = cat
+        .extra(cosmetic_catalog::Extra::Companion, st.companion)
+        .filter(|_| st.companion != 0)
+    {
+        let mut l = Label::new_alloc();
+        let name = if st.companion_name.is_empty() {
+            c.name.clone()
+        } else {
+            format!("{} the {}", st.companion_name, c.name)
+        };
+        l.set_text(&format!("With {name}"));
+        l.set_theme_type_variation("DimLabel");
+        l.add_theme_color_override("font_color", theme::COL_ACCENT);
+        col.add_child(&l);
+    }
+    col
+}
+
 /// Cosmetic play state that lives on `Game`.
 #[derive(Default)]
 pub(super) struct CosPlay {
@@ -18,6 +74,8 @@ pub(super) struct CosPlay {
     photo_in: Option<f32>,
     /// Photos taken this run (file names).
     pub photos: u32,
+    /// `--cosmetics-test` state (`game/cosmetics_test.rs`).
+    pub test: super::cosmetics_test::CosTest,
 }
 
 impl Game {
@@ -119,6 +177,36 @@ impl Game {
         s.player.bind_mut().set_pose(Some(AnimState::Craft), None);
     }
 
+    /// Saves an inspected player's look to the account wishlist (as an outfit code).
+    pub(super) fn wishlist_save(&mut self, s: &mut Session, id: PlayerId) {
+        let Some(r) = s.remotes.get(&id) else { return };
+        let (name, look) = {
+            let r = r.bind();
+            (r.player_name.clone(), r.appearance.clone())
+        };
+        let code = crate::logic::outfit::encode(&look);
+        let acct = self.account();
+        if acct.wishlist.iter().any(|w| w.code == code) {
+            s.rpg.hud.message("Already on your wishlist");
+            return;
+        }
+        acct.wishlist.insert(
+            0,
+            crate::logic::outfit::SavedOutfit {
+                name: format!("{name}'s look"),
+                code: code.clone(),
+            },
+        );
+        acct.wishlist.truncate(40);
+        self.econ_mark_dirty();
+        self.econ_save();
+        godot_print!("[wardrobe] wishlist + {name} {code}");
+        s.rpg.hud.push(
+            &format!("Saved {name}'s look to your wishlist (dressing room > Outfits)"),
+            theme::COL_ACCENT,
+        );
+    }
+
     // -- group photo ----------------------------------------------------------------------------
 
     /// The photo emote: tell everyone nearby to pose, and take the picture shortly.
@@ -168,6 +256,7 @@ impl Game {
 
     /// Takes the pending photo when its time comes.
     pub(super) fn photo_tick(&mut self, s: &mut Session, dt: f32) {
+        self.cosmetics_test_tick(s, dt);
         let Some(t) = self.cos.photo_in.as_mut() else {
             return;
         };
@@ -184,6 +273,14 @@ impl Game {
             .replace([':', 'T'], "-");
         self.cos.photos += 1;
         let path = format!("{dir}/photo_{stamp}_{}.png", self.cos.photos);
+        if godot::classes::DisplayServer::singleton()
+            .get_name()
+            .to_string()
+            == "headless"
+        {
+            godot_print!("[photo] no frame to save (headless) {path}");
+            return;
+        }
         let img = self
             .base()
             .get_viewport()
