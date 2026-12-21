@@ -670,8 +670,29 @@ impl ZoneProps {
         let mut prompt: Option<&'static str> = None;
         let mut pulled: Vec<char> = std::mem::take(&mut self.pending_pulls);
         let alive = ctx.player_alive;
+        // Only the nearest interactable prop answers Up and shows its prompt (with the wider
+        // reach, two hub props could otherwise both react to one press).
+        let target = self
+            .props
+            .iter()
+            .enumerate()
+            .filter_map(|(i, p)| {
+                let h = match &p.kind {
+                    Kind::Shrine | Kind::Waypoint | Kind::Merchant | Kind::Station(_) => 40.0,
+                    Kind::Chest if !p.done => 24.0,
+                    Kind::Lever { .. } | Kind::Sign(_) => 24.0,
+                    _ => return None,
+                };
+                near(p.pos, h).then(|| (i, (p.pos.x - feet.x).abs()))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i);
+        let any_interact = ctx.interact;
 
-        for p in &mut self.props {
+        for (idx, p) in self.props.iter_mut().enumerate() {
+            let interact = any_interact && target == Some(idx);
+            let focused = target.is_none_or(|t| t == idx);
+            let mut my_prompt: Option<&'static str> = None;
             if let Some(s) = &mut p.sprite {
                 s.advance(ctx.dt);
             }
@@ -689,8 +710,8 @@ impl ZoneProps {
                                 pos: p.pos,
                             });
                         }
-                        prompt = Some("Up: rest at shrine");
-                        if ctx.interact {
+                        my_prompt = Some("Up: rest at shrine");
+                        if interact {
                             ev.push(PropEvent::ShrineUsed {
                                 id: p.id.clone(),
                                 pos: p.pos,
@@ -700,8 +721,8 @@ impl ZoneProps {
                 }
                 Kind::Chest => {
                     if alive && !p.done && near(p.pos, 24.0) {
-                        prompt = Some("Up: open chest");
-                        if ctx.interact || ctx.auto_open {
+                        my_prompt = Some("Up: open chest");
+                        if interact || ctx.auto_open {
                             p.done = true;
                             ctx.used.insert(p.id.clone());
                             if let Some(s) = &mut p.sprite {
@@ -726,9 +747,9 @@ impl ZoneProps {
                         .attack
                         .is_some_and(|a| a.intersects(&Rect::from_feet(p.pos, 12.0, 14.0)));
                     if !p.done && close {
-                        prompt = Some("Up: pull lever");
+                        my_prompt = Some("Up: pull lever");
                     }
-                    if !p.done && ((ctx.interact && close) || struck) {
+                    if !p.done && ((interact && close) || struck) {
                         p.done = true;
                         ctx.used.insert(p.id.clone());
                         pulled.push(*ch);
@@ -813,8 +834,8 @@ impl ZoneProps {
                             id: p.id.clone(),
                             pos: p.pos,
                         });
-                        prompt = Some("Up: waypoint (rest / travel)");
-                        if ctx.interact {
+                        my_prompt = Some("Up: waypoint (rest / travel)");
+                        if interact {
                             ev.push(PropEvent::WaypointUsed {
                                 id: p.id.clone(),
                                 pos: p.pos,
@@ -934,16 +955,16 @@ impl ZoneProps {
                 Kind::Conveyor | Kind::Decor(_) => {}
                 Kind::Sign(text) => {
                     if alive && near(p.pos, 24.0) {
-                        prompt = Some("Up: read sign");
-                        if ctx.interact {
+                        my_prompt = Some("Up: read sign");
+                        if interact {
                             ev.push(PropEvent::ReadSign(text.clone()));
                         }
                     }
                 }
                 Kind::Merchant => {
                     if alive && near(p.pos, 40.0) {
-                        prompt = Some("Up: talk");
-                        if ctx.interact {
+                        my_prompt = Some("Up: talk");
+                        if interact {
                             ev.push(PropEvent::MerchantTalk { pos: p.pos });
                         }
                     }
@@ -951,12 +972,12 @@ impl ZoneProps {
                 Kind::Station(st) => {
                     let close = alive && near(p.pos, 40.0);
                     if close {
-                        prompt = Some(match st {
+                        my_prompt = Some(match st {
                             Station::Forge => "Up: use the forge",
                             Station::Stash => "Up: open your stash",
                             Station::Board => "Up: read the bounty board",
                         });
-                        if ctx.interact {
+                        if interact {
                             ev.push(PropEvent::StationUse {
                                 station: *st,
                                 pos: p.pos,
@@ -973,6 +994,9 @@ impl ZoneProps {
                         }
                     }
                 }
+            }
+            if focused && my_prompt.is_some() {
+                prompt = my_prompt;
             }
         }
 
