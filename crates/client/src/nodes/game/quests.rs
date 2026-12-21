@@ -351,6 +351,9 @@ impl Game {
         let notes = self.with_quests(s, |q, w| {
             q.sanitize(cat);
             q.bootstrap(cat, veteran, w);
+            for id in q.continue_chains(cat, w) {
+                godot_print!("[quest] chain continues: {id} (new content)");
+            }
             Vec::<Note>::new()
         });
         if first {

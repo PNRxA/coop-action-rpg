@@ -167,6 +167,8 @@ pub enum Note {
 /// Main-chain quests a returning character is placed past, by bosses defeated.
 pub const AFTER_COLOSSUS: &str = "what_it_carried";
 pub const AFTER_KILNWRAITH: &str = "embers_home";
+/// Where a returning character who already beat the Soughmother picks up the story.
+pub const AFTER_SOUGHMOTHER: &str = "first_breath";
 /// Where an old character without quests starts the story.
 pub const VETERAN_START: &str = "the_dimming";
 /// The first quest of a new character.
@@ -197,7 +199,9 @@ impl QuestSave {
             self.start(cat, FIRST_QUEST, w);
             return;
         }
-        let start = if w.boss_defeated("kilnwraith") {
+        let start = if w.boss_defeated("soughmother") {
+            AFTER_SOUGHMOTHER
+        } else if w.boss_defeated("kilnwraith") {
             AFTER_KILNWRAITH
         } else if w.boss_defeated("colossus") {
             AFTER_COLOSSUS
@@ -215,6 +219,26 @@ impl QuestSave {
             self.mark_done(cat, &id);
         }
         self.start(cat, start, w);
+    }
+
+    /// Content added after a save was made: a finished main quest whose `next` was added later
+    /// (act 4 after Embers Home) starts that quest now. Runs every session; returns the ids
+    /// started.
+    pub fn continue_chains(&mut self, cat: &QuestCatalog, w: &mut dyn QuestWorld) -> Vec<String> {
+        if !self.started {
+            return Vec::new();
+        }
+        let mut started = Vec::new();
+        for q in cat.main_chain() {
+            let Some(next) = &q.next else {
+                continue;
+            };
+            if self.is_done(&q.id) && !self.is_done(next) && !self.is_active(next) {
+                self.start(cat, next, w);
+                started.push(next.clone());
+            }
+        }
+        started
     }
 
     /// Finishes a quest without rewards, applying the flags its steps would have set (rescued

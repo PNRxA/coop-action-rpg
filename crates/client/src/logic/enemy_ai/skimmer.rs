@@ -6,7 +6,7 @@
 //!   cooldown is ready, it locks their altitude and swings out to the side (`Windup`, `n` =
 //!   Rake: a horizontal warning line at that height), then rakes straight across at that
 //!   height (`Attack`). Grounded players only draw a slower, lazier rake at head height every
-//!   few cooldowns (`k` counts the skipped chances).
+//!   few cooldowns (`k` counts the skipped chances: every fourth).
 //! - After a rake it sinks low and labours back up (`Recover`): the window to hit it.
 //! - Hits interrupt it (not poised).
 
@@ -69,7 +69,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             b.t -= dt;
             if b.t <= 0.0 {
                 b.mode = Mode::Idle;
-                b.cd = ap.cooldown / fast;
+                b.cd = ap.cooldown * 0.6 / fast;
             }
             // Labours back up, slowly.
             let to = perch(b, V2::new(s.pos.x, b.home.y));
@@ -114,12 +114,12 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         }
         // Grounded: only every few chances, a slower rake at head height.
         b.k = b.k.saturating_add(1);
-        if b.k >= 3 {
+        if b.k >= 4 {
             b.k = 0;
             b.begin_windup(AttackId::Rake, ap.windup * 1.5, t - V2::new(0.0, 20.0));
             return Drive::fly(V2::ZERO);
         }
-        b.cd = ap.cooldown * 0.5 / fast;
+        b.cd = ap.cooldown / fast;
     }
     // Shadow the target from above.
     let to = perch(b, V2::new(t.x - f32::from(b.facing) * 24.0, b.home.y.max(t.y)));
