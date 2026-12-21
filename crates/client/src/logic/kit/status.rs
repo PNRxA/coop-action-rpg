@@ -185,6 +185,48 @@ impl StatusSet {
         }
         s
     }
+
+    /// Remaining seconds (tenths, saturating) and strength per status `num` (0..8), for
+    /// `EntityState::{status_secs, status_power}` (protocol v9).
+    pub fn wire(&self) -> ([u8; 8], [u16; 8]) {
+        let mut secs = [0u8; 8];
+        let mut power = [0u16; 8];
+        for st in &self.list {
+            let i = usize::from(st.num);
+            if i < 8 {
+                secs[i] = (st.secs * 10.0).ceil().clamp(1.0, 255.0) as u8;
+                let p = st.power.max(0) * i32::from(st.stacks.max(1));
+                power[i] = p.clamp(0, i32::from(u16::MAX)) as u16;
+            }
+        }
+        (secs, power)
+    }
+
+    /// The set a client that takes over an enemy continues with: the replicated durations and
+    /// strengths (stacks folded into the power), or a short tail at `dot_power` for a status
+    /// the snapshot has no duration for.
+    pub fn from_wire(
+        mask: u16,
+        secs: &[u8; 8],
+        power: &[u16; 8],
+        tail_secs: f32,
+        dot_power: i32,
+    ) -> Self {
+        let mut s = Self::default();
+        for def in &kit().statuses {
+            if mask & (1 << (def.num & 15)) == 0 {
+                continue;
+            }
+            let i = usize::from(def.num);
+            let (t, p) = match (secs.get(i), power.get(i)) {
+                (Some(&t), Some(&p)) if t > 0 => (f32::from(t) / 10.0, i32::from(p)),
+                _ => (tail_secs, dot_power),
+            };
+            // Durations are already boss-scaled on the old authority.
+            s.apply(def, t, p, false);
+        }
+        s
+    }
 }
 
 /// Status ids (wire numbers) in a mask, in catalogue order.
@@ -284,5 +326,34 @@ mod tests {
         assert_eq!(r.mask(), m);
         let names: Vec<_> = mask_statuses(m).map(|d| d.id.as_str()).collect();
         assert_eq!(names, vec!["burn", "haste"]);
+    }
+
+    #[test]
+    fn wire_round_trip_keeps_durations_and_power() {
+        // Regression: a new authority used to restart enemy statuses as 1 s tails.
+        let mut s = StatusSet::default();
+        s.apply(def(StatusKind::Burn), 6.0, 3, false);
+        s.apply(def(StatusKind::Poison), 8.0, 2, false);
+        s.apply(def(StatusKind::Poison), 8.0, 2, false); // 2 stacks
+        s.apply(def(StatusKind::Chill), 4.0, 0, false);
+        s.tick(0.5);
+        let (secs, power) = s.wire();
+        let r = StatusSet::from_wire(s.mask(), &secs, &power, 1.0, 1);
+        assert_eq!(r.mask(), s.mask());
+        let burn = r.get(StatusKind::Burn).unwrap();
+        assert!((burn.secs - 5.5).abs() < 0.11, "{}", burn.secs);
+        assert_eq!(burn.power, 3);
+        let poison = r.get(StatusKind::Poison).unwrap();
+        assert_eq!(
+            poison.power * i32::from(poison.stacks),
+            4,
+            "damage per tick kept"
+        );
+        assert!(poison.secs > 7.0);
+        assert!((r.get(StatusKind::Chill).unwrap().secs - 3.5).abs() < 0.11);
+        // No duration on the wire (e.g. a mask from an old snapshot): short tail.
+        let t = StatusSet::from_wire(1, &[0; 8], &[0; 8], 1.0, 9);
+        assert_eq!(t.get(StatusKind::Burn).unwrap().power, 9);
+        assert!((t.get(StatusKind::Burn).unwrap().secs - 1.0).abs() < 1e-4);
     }
 }

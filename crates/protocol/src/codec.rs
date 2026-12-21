@@ -189,7 +189,13 @@ mod tests {
             world: "w".into(),
             authority: PlayerId(2),
             players: vec![info.clone()],
-            entities: vec![EntityState::default()],
+            entities: vec![EntityState {
+                status: 0b101,
+                status_secs: [42, 0, 255, 0, 0, 0, 0, 0],
+                status_power: [7, 0, 30, 0, 0, 0, 0, 0],
+                ..Default::default()
+            }],
+            server_time: 1_766_300_000,
         }));
         roundtrip(ServerMsg::Rejected(RejectReason::VersionMismatch {
             server: 1,

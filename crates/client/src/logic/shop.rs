@@ -24,6 +24,13 @@ pub fn day_number(unix_secs: u64) -> u32 {
     (unix_secs / DAY_SECS) as u32
 }
 
+/// The shop day on the shared clock: local Unix seconds corrected by `offset` (server clock
+/// minus local clock, learned from `Welcome::server_time`; 0 when solo), so everyone in a
+/// world rolls the same stock and bounties even with wrong local clocks.
+pub fn shared_day(local_unix_secs: u64, offset: i64) -> u32 {
+    day_number(local_unix_secs.saturating_add_signed(offset))
+}
+
 /// FNV-1a over the world code, mixed with the day and a salt.
 pub fn world_seed(world: &str, day: u32, salt: u32) -> u32 {
     let mut h: u32 = 0x811c_9dc5;
@@ -327,6 +334,18 @@ mod tests {
             assert!(y.level_req() <= 3);
         }
         assert_eq!(day_number(86_400 * 3 + 5), 3);
+        // Two players either side of midnight by their own clocks agree on the server's day.
+        let server = 86_400 * 10 + 60; // 00:01 on day 10 at the server
+        let a_local = server - 120; // a's clock is 2 minutes slow (day 9)
+        let b_local = server + 30;
+        let (oa, ob) = (
+            server as i64 - a_local as i64,
+            server as i64 - b_local as i64,
+        );
+        assert_eq!(day_number(a_local), 9);
+        assert_eq!(shared_day(a_local, oa), 10);
+        assert_eq!(shared_day(b_local, ob), 10);
+        assert_eq!(shared_day(5, -10), 0, "never underflows");
     }
 
     #[test]

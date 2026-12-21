@@ -85,6 +85,13 @@ pub struct EntityState {
     // ---- Protocol v5: abilities and statuses ----
     /// Active status effects, one bit per client-side status id (`statuses.json` `num`).
     pub status: u16,
+    // ---- Protocol v9: status durations ----
+    /// Seconds left of each active status, in tenths (index = status `num`, saturating at
+    /// 25.5 s), so a client that takes over the enemy continues its statuses instead of
+    /// restarting them as short tails.
+    pub status_secs: [u8; 8],
+    /// Strength of each active status (damage per tick x stacks, or percent).
+    pub status_power: [u16; 8],
 }
 
 /// Replicated AI state of one enemy (client-side meaning per AI archetype). Carries everything
@@ -417,6 +424,10 @@ pub struct Welcome {
     pub players: Vec<PlayerInfo>,
     /// Last entity snapshot the authority sent, so newcomers see enemies immediately.
     pub entities: Vec<EntityState>,
+    /// Protocol v9: the server's clock (Unix seconds) when it sent this. Clients seed daily
+    /// rotations (shop stock, bounties) from it, so a party agrees on "today" whatever their
+    /// own clocks and time zones say.
+    pub server_time: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

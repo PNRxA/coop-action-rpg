@@ -194,6 +194,8 @@ impl INode for Game {
         let mut watcher = super::prefs::InputWatcher::new_alloc();
         watcher.set_name("InputWatcher");
         self.base_mut().add_child(&watcher);
+        // Play-testing: `--input-script=<file>` feeds real input events (smoke tooling).
+        super::input_script::install(&mut self.base_mut().clone().upcast());
         // Play menu values remembered from last time (launch flags win).
         let play = super::prefs::get().play;
         if self.opts.connect.is_none() && !play.address.is_empty() {
@@ -633,6 +635,8 @@ impl Game {
 impl Game {
     fn start_session(&mut self, url: Option<String>, world: String) {
         self.clear_ui();
+        // Local clock until a server's `Welcome` says otherwise.
+        econ::set_server_time(None);
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
@@ -984,6 +988,8 @@ impl Game {
                 );
                 s.my_id = Some(w.your_id);
                 s.world_code = w.world.clone();
+                // Shop stock / bounties roll from the server's day (protocol v9).
+                econ::set_server_time((w.server_time > 0).then_some(w.server_time));
                 // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer
                 // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
                 s.toast(format!("Joined world '{}'", w.world));

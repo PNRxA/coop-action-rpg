@@ -89,6 +89,9 @@ pub struct EnemyNode {
     pub statuses: crate::logic::kit::status::StatusSet,
     /// Replicated status mask (puppets).
     pub shown_status: u16,
+    /// Replicated status durations / strengths (protocol v9), continued on take-over.
+    shown_status_secs: [u8; 8],
+    shown_status_power: [u16; 8],
     knockback: V2,
     stop: HitStop,
     hp_lock_until: f64,
@@ -612,6 +615,8 @@ impl EnemyNode {
         }
         self.brain.shield = s.shield;
         self.shown_status = s.status;
+        self.shown_status_secs = s.status_secs;
+        self.shown_status_power = s.status_power;
         if s.max_hp > 0 {
             self.brain.max_hp = s.max_hp;
         }
@@ -662,6 +667,7 @@ impl EnemyNode {
 
     pub fn state(&self) -> EntityState {
         let vel = lv(self.base().get_velocity());
+        let (status_secs, status_power) = self.statuses.wire();
         EntityState {
             id: self.id,
             kind: self.brain.def.id,
@@ -675,6 +681,8 @@ impl EnemyNode {
             elite: self.brain.elite as u8,
             shield: self.brain.shield,
             status: self.statuses.mask(),
+            status_secs,
+            status_power,
         }
     }
 
@@ -682,11 +690,16 @@ impl EnemyNode {
     /// the displayed position, the last replicated velocity, HP, AI state and respawn countdown.
     pub fn take_over(&mut self) {
         self.interp = InterpBuffer::default();
-        // Statuses continue as short tails at a nominal strength (durations and power aren't
-        // replicated, only which ones are active).
+        // Statuses continue with their replicated durations and strengths (protocol v9);
+        // anything without a duration gets a short tail at a nominal strength.
         let dot = (self.brain.max_hp / 60).max(1);
-        self.statuses =
-            crate::logic::kit::status::StatusSet::from_mask(self.shown_status, 1.0, dot);
+        self.statuses = crate::logic::kit::status::StatusSet::from_wire(
+            self.shown_status,
+            &self.shown_status_secs,
+            &self.shown_status_power,
+            1.0,
+            dot,
+        );
     }
 
     fn refresh_elite_visual(&mut self) {

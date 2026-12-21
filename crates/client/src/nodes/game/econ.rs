@@ -19,7 +19,6 @@ use crate::logic::balance::balance;
 use crate::logic::bounties;
 use crate::logic::loot::{KillCtx, Rng};
 use crate::logic::math::V2;
-use crate::logic::shop::day_number;
 use crate::nodes::sheet_sprite::enemy_sheet_key;
 use crate::nodes::theme;
 
@@ -65,11 +64,27 @@ fn empty_account() -> &'static Account {
     A.get_or_init(Account::default)
 }
 
+/// Server clock minus local clock in seconds (set from `Welcome::server_time`; 0 solo).
+static CLOCK_OFFSET: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+fn local_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Adopts the server's clock for daily rotations (`None`: solo, the local clock).
+pub(super) fn set_server_time(server_unix_secs: Option<u64>) {
+    let offset = server_unix_secs.map_or(0, |t| t as i64 - local_unix_secs() as i64);
+    CLOCK_OFFSET.store(offset, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Today's shop / bounty day. Online it follows the server's clock, so a party near
+/// midnight UTC (or with a wrong local clock) still sees the same stock and notices.
 pub(super) fn now_day() -> u32 {
-    day_number(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs()),
+    crate::logic::shop::shared_day(
+        local_unix_secs(),
+        CLOCK_OFFSET.load(std::sync::atomic::Ordering::Relaxed),
     )
 }
 
