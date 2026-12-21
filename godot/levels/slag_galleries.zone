@@ -24,7 +24,7 @@ place 65 17 node slag_pool
 place 10 28 node slag_pool
 place 95 28 node cinderite_lode
 place 38 9 node ashmoss_bed
-place 49 28 node seized_engine
+place 60 28 node seized_engine
 grid
 ########################################################################################################
 ########################################################################################################

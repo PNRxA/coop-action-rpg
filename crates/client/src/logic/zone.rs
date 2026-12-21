@@ -819,6 +819,9 @@ impl ZoneDef {
             {
                 return Err(format!("place {x} {y}: not a free air cell"));
             }
+            if !z.standable(x, y + 1) {
+                return Err(format!("place {x} {y}: nothing to stand on below"));
+            }
             let tag = if matches!(kind, ObjKind::Node { .. }) {
                 "node"
             } else {
@@ -1156,6 +1159,8 @@ end
         assert!(ZoneDef::parse(&bad).is_err());
         let bad = SMALL.replacen("grid", "place 3 3 station kitchen\ngrid", 1);
         assert!(ZoneDef::parse(&bad).is_err(), "the spawn is there");
+        let bad = SMALL.replacen("grid", "place 2 1 node mud_pool\ngrid", 1);
+        assert!(ZoneDef::parse(&bad).is_err(), "in mid-air");
         let bad = SMALL.replacen("grid", "place 2 3 chest\ngrid", 1);
         assert!(ZoneDef::parse(&bad).is_err(), "only nodes and stations");
         // Older object ids don't move.

@@ -29,7 +29,10 @@ enum Step {
     Node(usize),
     /// Waiting for the check at node `i` to finish.
     Working(usize, f32),
-    Stations,
+    /// Waiting for the harvest's drops, then node `i`.
+    Collect(usize, f32),
+    /// Station stage `k`, seconds in it.
+    Stations(u8, f32),
     Focus(f32),
     Consume,
     Feast,
@@ -70,6 +73,18 @@ impl Game {
     }
 
     pub(super) fn prof_test_start(&mut self, s: &mut Session) {
+        let c = &self.character;
+        let levels: Vec<String> = crate::logic::prof::data::ids::GATHERING
+            .iter()
+            .chain(&["hearthcraft", "stillwork"])
+            .map(|id| format!("{id} {}", c.skill_level(id)))
+            .collect();
+        godot_print!(
+            "[prof] professions: {} total {} relic_slots={}",
+            levels.join(" "),
+            c.total_level(),
+            c.relic_slots()
+        );
         if let Some(mode) = self.opts.prof_test.clone() {
             godot_print!("[prof] self-test start ({mode})");
             s.prof.test = Some(ProfTest::new(
@@ -132,7 +147,7 @@ impl Game {
                     Step::Wait(left - dt)
                 } else if nodes.is_empty() {
                     godot_print!("[prof] test: no nodes in {}", s.zone.zone_id);
-                    Step::Stations
+                    Step::Stations(0, 0.0)
                 } else {
                     Step::Node(0)
                 }
@@ -142,11 +157,12 @@ impl Game {
                     if t.coop {
                         Step::CoopFire(0.0)
                     } else {
-                        Step::Stations
+                        Step::Stations(0, 0.0)
                     }
                 } else {
                     let (id, kind, pos) = nodes[i].clone();
-                    let side = if i % 2 == 0 { -14.0 } else { 14.0 };
+                    let reach = if kind.ends_with("pool") { 28.0 } else { 14.0 };
+                    let side = if i % 2 == 0 { -reach } else { reach };
                     s.player.bind_mut().teleport(pos + V2::new(side, 0.0));
                     let level = self.character.skill_level(
                         crate::logic::prof::prof()
@@ -164,8 +180,15 @@ impl Game {
                     }
                 }
             }
+            Step::Collect(i, left) => {
+                if left - dt > 0.0 {
+                    Step::Collect(i, left - dt)
+                } else {
+                    Step::Node(i)
+                }
+            }
             Step::Working(i, el) => {
-                if el > 1.0 && el < 1.05 {
+                if el < 0.6 && el + dt >= 0.6 {
                     s.prof.test = Some(t);
                     self.prof_shot(s, "check");
                     t = s.prof.test.take().expect("test");
@@ -177,11 +200,12 @@ impl Game {
                     if el >= 30.0 {
                         godot_print!("[prof] test: node {i} took too long");
                     }
-                    Step::Node(i + 1)
+                    // Let the drops fly into the bag before moving on.
+                    Step::Collect(i + 1, 1.4)
                 }
             }
             // Station steps run from `prof_test_frame` (the session must sit in `self`).
-            st @ (Step::Stations | Step::Focus(_) | Step::Consume | Step::Feast) => st,
+            st @ (Step::Stations(..) | Step::Focus(_) | Step::Consume | Step::Feast) => st,
             Step::CoopFire(el) => {
                 let fire = s
                     .prof
@@ -283,33 +307,57 @@ impl Game {
             return;
         };
         match step {
-            Step::Stations => {
-                // Cook, brew and smelt with what we gathered (topped up if a check failed).
-                if self.has_station("kitchen") {
-                    self.prof_test_stock("cook_grilled_mudskip");
-                    self.open_here(Screen::Kitchen);
-                    self.prof_test_run("cook_grilled_mudskip", Act::Make(u32::MAX));
-                    self.shot_here("kitchen");
-                    self.close_station();
-                }
-                if self.has_station("still") {
-                    self.prof_test_stock("grind_herb_paste");
-                    self.open_here(Screen::Still);
-                    self.prof_test_run("grind_herb_paste", Act::Make(1));
-                    self.close_station();
-                }
-                // The forge smelts a copper bar (Anvilwork).
-                self.prof_test_stock("smelt_copper_bar");
-                self.open_here(Screen::Forge);
-                self.prof_test_run("smelt_copper_bar", Act::Craft);
-                self.close_station();
-                // A focus hit at the kitchen for a fine batch.
-                if self.has_station("kitchen") {
-                    self.prof_test_stock("cook_grilled_mudskip");
-                    self.open_here(Screen::Kitchen);
-                    self.prof_test_run("cook_grilled_mudskip", Act::MakeFocus);
-                }
-                self.set_test_step(Step::Focus(0.0));
+            Step::Stations(k, t) => {
+                // Cook, brew and smelt with what we gathered (topped up if a check failed);
+                // each screen stays up a moment (screenshots).
+                let hold = 0.5;
+                let next = |k: u8| Step::Stations(k, 0.0);
+                let step = match (k, t) {
+                    (0, _) if !self.has_station("kitchen") => next(2),
+                    (0, _) => {
+                        self.prof_test_stock("cook_grilled_mudskip");
+                        self.open_here(Screen::Kitchen);
+                        self.prof_test_run("cook_grilled_mudskip", Act::Make(u32::MAX));
+                        next(1)
+                    }
+                    (1, t) if t < hold => Step::Stations(1, t + dt),
+                    (1, _) => {
+                        self.shot_here("kitchen");
+                        self.close_station();
+                        next(2)
+                    }
+                    (2, _) if !self.has_station("still") => next(4),
+                    (2, _) => {
+                        self.prof_test_stock("grind_herb_paste");
+                        self.open_here(Screen::Still);
+                        self.prof_test_run("grind_herb_paste", Act::Make(1));
+                        next(3)
+                    }
+                    (3, t) if t < hold => Step::Stations(3, t + dt),
+                    (3, _) => {
+                        self.shot_here("still");
+                        self.close_station();
+                        next(4)
+                    }
+                    (4, _) => {
+                        // The forge smelts a copper bar (Anvilwork).
+                        self.prof_test_stock("smelt_copper_bar");
+                        self.open_here(Screen::Forge);
+                        self.prof_test_run("smelt_copper_bar", Act::Craft);
+                        self.close_station();
+                        next(5)
+                    }
+                    _ => {
+                        // A focus hit at the kitchen for a fine batch.
+                        if self.has_station("kitchen") {
+                            self.prof_test_stock("cook_grilled_mudskip");
+                            self.open_here(Screen::Kitchen);
+                            self.prof_test_run("cook_grilled_mudskip", Act::MakeFocus);
+                        }
+                        Step::Focus(0.0)
+                    }
+                };
+                self.set_test_step(step);
             }
             Step::Focus(el) => {
                 let running = self.session.as_ref().is_some_and(|s| s.prof.focus.is_some());

@@ -502,7 +502,8 @@ impl Game {
         f.t += dt;
         let bot = self.opts.prof_bot || self.prof_test_running();
         let press = if bot {
-            f.game.bot()
+            // (Screenshots: let the bar sweep a moment first.)
+            f.game.bot() && (f.t > 0.8 || self.opts.prof_shots.is_none())
         } else {
             i.is_action_just_pressed("attack") || i.is_action_just_pressed("jump")
         };

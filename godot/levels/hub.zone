@@ -22,7 +22,7 @@ place 53 24 station kitchen
 place 59 24 station still
 place 63 24 station campfire
 place 11 24 node mud_pool
-place 15 24 node root_tangle
+place 5 21 node root_tangle
 place 40 13 node copper_vein
 place 6 15 node moss_patch
 place 16 11 node hearthleaf_tuft

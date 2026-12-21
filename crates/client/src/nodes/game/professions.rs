@@ -35,6 +35,11 @@ use crate::nodes::{audio, glyphs, gv, theme};
 const REACH: f32 = 26.0;
 const STATION_REACH: f32 = 36.0;
 
+/// Pools are wide: fish from the bank.
+fn reach_of(kind: &str) -> f32 {
+    if kind.ends_with("pool") { 36.0 } else { REACH }
+}
+
 /// One node of the current zone (this player's copy).
 struct NodeInst {
     id: String,
@@ -160,8 +165,8 @@ impl GameView {
         theme::use_outline_font(&mut info);
         root.add_child(&info);
         let mut prompts = VBoxContainer::new_alloc();
-        prompts.set_position(Vector2::new(x0 - 8.0, -26.0));
-        prompts.add_theme_constant_override("separation", 0);
+        prompts.set_position(Vector2::new(x0 - 6.0, -19.0));
+        prompts.add_theme_constant_override("separation", 1);
         root.add_child(&prompts);
         Self {
             root,
@@ -187,11 +192,24 @@ impl GameView {
             c.queue_free();
         }
         for (action, text) in lines {
-            let mut row: Gd<HBoxContainer> =
-                glyphs::prompt_row(action, text, theme::COL_TEXT);
-            row.set_scale(Vector2::new(0.75, 0.75));
+            let mut row = HBoxContainer::new_alloc();
+            row.add_theme_constant_override("separation", 2);
+            let mut g = glyphs::action_glyph(action);
+            g.set_v_size_flags(godot::classes::control::SizeFlags::SHRINK_CENTER);
+            row.add_child(&g);
+            let mut l = Label::new_alloc();
+            l.set_text(*text);
+            l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+            l.add_theme_color_override("font_color", theme::COL_TEXT);
+            l.add_theme_color_override("font_outline_color", Color::BLACK);
+            l.add_theme_constant_override("outline_size", 2);
+            theme::use_outline_font(&mut l);
+            row.add_child(&l);
             self.prompts.add_child(&row);
         }
+        let n = lines.len() as f32;
+        self.prompts
+            .set_position(Vector2::new(-BAR_W / 2.0 - 6.0, -4.0 - 15.0 * n));
     }
 
     fn show(&mut self, v: View) {
@@ -683,7 +701,7 @@ impl Game {
             .nodes
             .iter()
             .enumerate()
-            .filter(|(_, n)| near(n.pos, REACH))
+            .filter(|(_, n)| near(n.pos, reach_of(&n.kind)))
             .min_by(|a, b| {
                 (a.1.pos.x - feet.x)
                     .abs()
@@ -755,12 +773,12 @@ impl Game {
             MiniGame::Reel(r) => Some(r.catch),
             _ => catch,
         };
-        let mut view = GameView::new(&mut s.world_root, pos - V2::new(0.0, 46.0));
+        let mut view = GameView::new(&mut s.world_root, pos - V2::new(0.0, 52.0));
         view.set_prompts(&game.prompts());
         let line = (def.game == GameKind::Reel).then(|| {
             let mut l = Line2D::new_alloc();
             l.set_width(1.0);
-            l.set_default_color(Color::from_rgba8(220, 220, 230, 200));
+            l.set_default_color(Color::from_rgba8(236, 236, 244, 230));
             l.set_z_index(20);
             s.world_root.add_child(&l);
             l
@@ -810,7 +828,7 @@ impl Game {
         };
         // Walking away, dying, or the cancel button ends it.
         let cancel = !self.opts.bot && !self.prof_test_active(s) && just("dash");
-        if !alive || cancel || (feet.x - pos.x).abs() > REACH * 2.5 {
+        if !alive || cancel || (feet.x - pos.x).abs() > reach_of(&kind) * 2.5 {
             self.prof_end(s, a, &node_id, def.skill.clone(), Some("Stopped"));
             return;
         }
