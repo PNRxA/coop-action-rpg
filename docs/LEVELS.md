@@ -1,0 +1,140 @@
+# Levels: zones, the world graph and props
+
+The world is a set of **zones** (rooms a few screens large) in `godot/levels/*.zone`, connected
+by exits. Each zone is a small, readable text file; the game builds tile maps, collision,
+decorations, props and enemy spawners from it at load time. Pure parsing/validation lives in
+`crates/client/src/logic/{zone,world,autotile}.rs` (unit-tested); the Godot side is
+`nodes/zone_view.rs` (tiles + backdrop), `nodes/props.rs` and `nodes/game/travel.rs`.
+
+```sh
+just levels          # or: cargo run -p coop-client --bin validate-levels
+```
+
+checks that every zone parses, every exit leads to an exit that leads back (on the opposite
+edge), the world-map rectangles don't overlap and every zone is reachable from the start zone.
+`cargo test` runs the same check (`game_levels_are_valid`).
+
+## Zone file format
+
+```text
+// Comments start with // (only in the header; `#` is solid rock in the grid).
+zone mossgate_walk           id: [a-z0-9_], must match the file name
+name Mossgate Walk           shown on the zone banner and world map
+biome ruins                  tileset + backdrop: ruins | crystal
+map -80 4                    top-left of the zone in world tiles (world map layout)
+start                        exactly one zone: where new players arrive (the hub)
+seed 7                       optional: decoration randomness (defaults to a hash of the id)
+decor none                   optional: turn off automatic grass/rocks/vines (default auto)
+exit 1 sunken_belfry 2       cells '1' lead to exit '2' of zone sunken_belfry
+exit 2 hub 1
+legend g gate lever=L        bind a grid char to an object (see the table below)
+legend a sign Mossgate Walk.\nThe scaffold climbs to the Sunken Belfry.
+grid
+#####################.....##########
+2..................................#
+2...a......L.......g...........P...#
+####################################
+end
+```
+
+One grid char = one 16x16 tile. All rows must be the same width.
+
+### Terrain and exits
+
+| Char | Meaning |
+| --- | --- |
+| `#` | solid rock (autotiled; the map edge counts as rock) |
+| `=` | one-way platform (jump up through it, stand on it) |
+| `.` | air |
+| `1`-`9` | exit cells (air). An exit's cells must touch exactly one map edge. |
+
+Exits pair up two-way: `exit 1 b 2` in zone `a` needs `exit 2 a 1` in zone `b`, on the opposite
+edge (left <-> right, top <-> bottom). Walking into the exit cells (body centre) fades to the
+other zone. The arrival point is computed: two tiles in from a side exit, standing on the floor;
+just below a top exit (you fall in); on the nearest ledge beside a bottom exit (you jumped up
+through it). The validator fails if no floor is found.
+
+### Objects (built-in chars; `legend` adds or overrides)
+
+| Char | Object | `legend` form |
+| --- | --- | --- |
+| `P` | player spawn (exactly one per zone) | `spawn` |
+| `E` | enemy spawner, Shellgrub crawler | `enemy <kind>` (kind id from `enemies.json`) |
+| `S` | checkpoint shrine (respawn point, heals; Up = rest / travel to ally) | `shrine` |
+| `C` | treasure chest (Up opens; loot via the chest hook) | `chest [id]` |
+| `G` | gate, opens when every enemy in the zone is down | `gate clear` / `gate lever=<char>` |
+| `L` | lever (Up or a slash pulls it; opens gates bound to its char) | `lever` |
+| `o` / `x` | breakable pot / crate (slash it) | `pot` / `crate` |
+| `^` | floor spikes (damage + knockback) | `spikes` / `spikes down` (ceiling) |
+| `$` | merchant NPC (Up = talk; shop hook) | `merchant` |
+| — | moving platform: travels `dx`,`dy` tiles and back | `platform <dx> <dy> [speed px/s]` |
+| — | signpost with text (`\n` = new line) | `sign <text>` |
+| `"` `,` `v` `l` `m` `*` `r` `k` | decorations: grass, rocks, vine, lantern, mushrooms, crystal, roots, skull | `deco <name>` |
+
+Objects sit in an air cell; floor props stand on the bottom of their cell. Moving platforms put
+their top surface on the bottom of their cell. Enemy entity ids are the spawner's index in
+row-major grid order, so keep spawners stable once a zone is live.
+
+Object ids are stable strings `<zone>/<kind><n>` (n = row-major index per kind), e.g.
+`hub/chest0`; `chest <id>` sets an explicit id.
+
+## Adding a zone
+
+1. Write `godot/levels/<id>.zone` (copy a similar zone). Pick a free `map` rectangle.
+2. Add the matching `exit` line on the zone you connect to, and exit cells on both grids.
+3. `just levels`, then `godot --path godot -- --solo --zone=<id>` to walk it.
+4. Screenshots of every zone (needs a display; under CI use `xvfb-run` +
+   `--rendering-driver opengl3`):
+   `godot --path godot -- --solo --world-shots=/tmp/shots [--world-shots-detail]`.
+
+Movement budget for layouts: a full jump clears 3 tiles up, a running jump ~5 tiles across,
+dash + air dash adds ~3 more each; the character needs 2 tiles of headroom. There is no wall
+jump (wall slide only), so climbs use one-way platforms and ledges.
+
+## Tiles and rendering
+
+- `tiles/<biome>_tiles.json` (from `tools/artgen/tiles.py`) lists every atlas cell. The game
+  builds a Godot `TileSet` from it at load time: full-tile collision for terrain, a one-way
+  strip for platforms, no collision for decorations, terrain peering bits (terrain set 0,
+  "Match Corners and Sides") and centre-variant probabilities, so the TileSet also works with
+  the editor's terrain painter.
+- Autotiling is our own resolver (`logic/autotile.rs`): blob-reduced 8-neighbour masks matched
+  against the JSON's `solid_neighbours`, weighted random among centre variants (seeded per
+  cell, deterministic), closest-match fallback for shapes the minimal set doesn't cover.
+- A rock margin is drawn outside the map (open straight out of exits), and zones smaller than
+  the screen are centred, so the void never shows.
+- Backdrop: the biome's far/mid layers behind the world and the near layer in front (55%
+  opacity), scrolling horizontally at the manifest's motion scales, locked to the screen
+  vertically.
+
+## Co-op
+
+- Each zone is its own relay world `<world code>__<zone id>` (the server strips `/`, so `__` is
+  the separator; long codes are truncated to fit the 32-char limit). Changing zone closes the
+  socket and joins the next relay world (the protocol has no in-place leave/join). The server
+  picks an enemy authority per relay world, so enemies in each zone are simulated by one of the
+  players in it.
+- **Party presence**: each online client also joins `<code>__party` and announces its zone
+  with a `GameEvent::Chat` whose text starts with `\u{1}zone:`; everyone re-announces when
+  someone joins. This feeds the world map (allies per zone) and the shrine's *travel to ally*.
+  A protocol-level replacement would be a reliable `ClientMsg::SetZone(String)` plus the zone
+  in `PlayerInfo`/`Welcome` (server-side world groups), which would also save one connection.
+- **Prop state is local per player** (opened chests, pulled levers, opened gates, broken pots,
+  activated shrines). Ids are stable, so replicating would need: a reliable
+  `PropChanged { id, state }` event relayed in the zone's relay world, the zone's current prop
+  states in `Welcome` (or re-sent by the authority on `PlayerJoined`), and a decision on which
+  props are shared (gates/levers) versus instanced (chests, like loot).
+- Moving platforms run on the wall clock, so they line up across clients without traffic.
+
+## Hooks for other systems
+
+`World/ZoneEvents` (class `ZoneEvents`) emits `chest_opened(chest_id, position)`,
+`merchant_interact(position)`, `zone_entered(zone_id)` and
+`checkpoint_activated(zone_id, position)`. Chest loot is already wired to the RPG layer
+(`Game::chest_loot`).
+
+## World progress
+
+`user://world_progress/<profile dir>_<character>.json` keeps the last zone (a rejoining player
+starts there), the last checkpoint (zone + position; death respawns there, travelling back if
+needed) and discovered zones (world map). `--zone=<id>` overrides the entry zone.

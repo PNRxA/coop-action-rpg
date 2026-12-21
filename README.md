@@ -17,9 +17,12 @@ crates/
   client/     the GDExtension (cdylib) loaded by Godot
     src/logic/  engine-free game logic (movement, combat, stats, inventory, loot, interp...)
     src/net.rs  WebSocket client on a background thread, channels to the main thread
-    src/nodes/  thin Godot classes (Game, PlayerAvatar, EnemyNode, RemotePlayer, AppearanceRig)
-godot/        the Godot project (project.godot, .gdextension, scenes, assets)
-docs/         ARCHITECTURE.md (networking/authority), ASSETS.md (art & audio spec)
+    src/nodes/  thin Godot classes (Game, PlayerAvatar, EnemyNode, RemotePlayer, AppearanceRig,
+                zone tiles/backdrop, props, world map)
+    src/bin/    validate-levels: checks every zone file and the exit graph
+godot/        the Godot project (project.godot, .gdextension, scenes, assets, levels/*.zone)
+docs/         ARCHITECTURE.md (networking/authority), ASSETS.md (art & audio spec),
+              LEVELS.md (zone file format, world graph, props, how to add a zone)
 scripts/      smoke.sh: headless end-to-end test
 ```
 
@@ -63,7 +66,8 @@ Open `godot/` in the Godot editor to work on scenes (`just editor`). Release bui
 | Inventory | Tab or I | Back / Select |
 | Character menu (inventory, sheet, wardrobe, quit) | Esc | Start |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
-| Open a chest | stand at it, Up | Up |
+| Interact: open chest, read sign, rest at shrine, pull lever, talk | stand at it, Up | Up |
+| World map | M | Right stick press |
 
 Down-slash only works in the air; landing it on an enemy bounces you up (pogo).
 
@@ -77,6 +81,9 @@ godot --path godot -- --profile=alt                # separate save file (charact
 godot --path godot -- --solo --bot                 # scripted input, for headless tests
 godot --path godot -- --solo --rpg-selftest        # scripted RPG-layer end-to-end check
 godot --path godot -- --solo --rpg-selftest --shots=/tmp/shots   # + PNG of every screen (not headless)
+godot --path godot -- --solo --zone=glimmer_hall   # start in a given zone
+godot --path godot -- --solo --world-shots=/tmp/w  # PNG of every zone + the map, then quit
+godot --path godot -- --solo --bot --route=2,1     # bot walks to exit 2, then exit 1 (tests)
 ```
 
 Characters are saved client-side in Godot's `user://characters/` directory (one versioned JSON
@@ -106,7 +113,8 @@ wardrobe) travels with the player to any world.
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace          # includes a real server + WebSocket clients integration test
-GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, 2-client co-op + migration
+cargo run -p coop-client --bin validate-levels   # zone files + exit graph (`just levels`)
+GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, RPG, zone travel, co-op
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of these on Linux, including the Godot smoke test.
@@ -124,7 +132,10 @@ loot. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Art/audio spec:
 
 ## Status
 
-Early scaffold: one placeholder test level (ASCII map), one enemy type, a full item catalogue
-(`crates/client/src/logic/items.rs`) with placeholder drop/UI visuals, placeholder shapes for
-every paper-doll layer (sprite sheets are picked up automatically when they
-exist under `godot/assets/characters/`).
+Early but playable: a world of ten tile-based zones across two biomes (mossy ruins and crystal
+caverns: a hub town with merchant and signposts, branching paths, vertical shafts, secret nooks,
+an empty boss arena) with checkpoint shrines, chests, gates and levers, spikes, breakables and
+moving platforms; each zone is its own co-op relay world ([docs/LEVELS.md](docs/LEVELS.md)).
+One enemy type (Shellgrub crawler), a full item catalogue
+(`crates/client/src/logic/items.rs`), generated pixel art for characters, enemies, tiles, props
+and UI.

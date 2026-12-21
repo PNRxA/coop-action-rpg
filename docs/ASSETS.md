@@ -135,9 +135,19 @@ fall back to the table above. Names must match the table.
   enemy, rows = `idle`, `move`, `hurt`, `death`, optional `attack`), feet anchor bottom-centre,
   facing right.
 - First kind: **crawler** — small ground walker, physics box 20×14 px, suggested cell 32×32,
-  anchor (16, 30). (Code currently draws a placeholder; hooking the sheet up is a next step.)
+  anchor (16, 30).
+- In game: enemy sprites are driven by `enemies.json` (`nodes/sheet_sprite.rs`): the sheet,
+  cell, anchor and animation rows come from the manifest, so a new kind's visuals are data plus
+  one line mapping its kind id to its manifest key (`enemy_sheet_key`). Animation names used:
+  `idle`, `walk` (or `move`), `hurt`, `death`, `attack`.
 
-## Tiles (suggested)
+## Tiles and props (in use)
+
+- `tiles/<biome>_tiles.json` drives the TileSets, collision and autotiling; `props/props.json`
+  drives every prop (see [LEVELS.md](LEVELS.md)). `props/lever.png` (floor switch: `off`,
+  `pull`, `on`) was added through `tools/artgen/props.py` for lever-operated gates.
+
+## Tiles (original suggestion)
 
 - `tiles/` 16×16 tilesets for Godot `TileMapLayer` with terrain autotiling (47-tile blob or
   3×3 minimal set): solid ground, one-way platform (top 4 px collide), background wall, decoration.
@@ -156,10 +166,15 @@ All UI styling is in `crates/client/src/nodes/theme.rs`; these files are picked 
 when present (missing ones fall back to flat colours):
 
 - `ui/theme.tres` — a complete Godot Theme; if present it replaces the generated one entirely.
-- `ui/font.fnt` / `font.ttf` / `font.otf` — pixel font (OFL licence), used at 8/10/16 px.
-- `ui/panel.png`, `ui/button.png`, `ui/button_focus.png`, `ui/slot.png` — 9-slice textures with
-  6 px margins (slot frames are tinted with the item's rarity colour, so draw them light/grey).
-- `ui/items/item_<id>.png` — 16×16 item icons by item id (e.g. `item_103.png`, `item_901.png`).
+- `ui/font.fnt` / `font.ttf` / `font.otf` — pixel font, used at 8/10/16 px; otherwise the
+  generated `fonts/pixel_font_regular.png` is used (imported as an image font through its
+  `.import` file: importer `font_data_image`, 16x6 cells, chars 32-126, integer scaling).
+- `ui/panel.png` (6 px margins), `ui/button_normal|hover|pressed.png` (5 px), `ui/slot.png` —
+  9-slice textures. Rarity slot frames: `ui/slot_<rarity>.png` when present, else `slot.png`
+  tinted with the rarity colour.
+- `ui/items/item_<id>.png` — 16×16 item icons by item id (e.g. `item_103.png`), else the cell
+  of `ui/icons.png` named in `ui.json` (gear by its look `<slot>_<NN>`, potions/materials by
+  name).
 - Later: HP/XP bar textures (currently flat `HpBar`/`XpBar`/`CdBar` theme styles).
 - Rarity colours: common light grey, uncommon green, rare blue, epic purple.
 

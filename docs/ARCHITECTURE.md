@@ -57,6 +57,13 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
   them is purged from other outboxes, and `PlayerLeft` is broadcast.
 - The client's character (look, level, bag, equipment) is **saved locally** and sent on join, so
   a character moves freely between worlds and servers.
+- **Zones are relay worlds.** The game world is split into zones (`godot/levels/*.zone`); the
+  client joins the relay world `<world code>__<zone id>` for the zone it is in and reconnects
+  when it walks through an exit (the protocol has no in-place leave/join). So drop-in, the
+  `Welcome` snapshot and enemy authority all work per zone with no server changes. A second
+  connection to `<world code>__party` carries zone presence for the world map and "travel to
+  ally". Details and what a protocol-level version would look like:
+  [LEVELS.md](LEVELS.md#co-op).
 
 ## Authority model
 
