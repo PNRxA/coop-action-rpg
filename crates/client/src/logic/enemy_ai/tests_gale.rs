@@ -425,3 +425,37 @@ fn every_gale_kind_keeps_its_telegraphs_readable() {
         assert!(n > 0, "{key} attacked");
     }
 }
+
+#[test]
+fn soughmother_keeps_fighting_players_lifted_to_the_ceiling() {
+    let mut b = sough();
+    let mut w = World::at(V2::ZERO);
+    // Wake her with someone on the floor.
+    let floor = [V2::new(60.0, 0.0)];
+    for _ in 0..(60 * 6) {
+        w.step(&mut b, &floor, &[false], None, 1);
+    }
+    assert!(b.phase >= 1, "fight on");
+    b.take_hit(500);
+    b.events.clear();
+    let hp = b.hp;
+    // The party rides an updraft to the top of the arena (330 px up) for 10 s.
+    let top = [V2::new(60.0, -330.0)];
+    for _ in 0..(60 * 10) {
+        let ev = w.step(&mut b, &top, &[true], None, 1);
+        assert!(
+            !ev.iter().any(|e| matches!(e, BrainEvent::Cue { cue: Cue::Reset, .. })),
+            "she reset with the party at the ceiling"
+        );
+    }
+    assert!(b.hp <= hp);
+    // Gone for real (out of the arena): she resets.
+    let gone = [V2::new(5000.0, 0.0)];
+    let mut reset = false;
+    for _ in 0..(60 * 8) {
+        let ev = w.step(&mut b, &gone, &[false], None, 1);
+        reset |= ev.iter().any(|e| matches!(e, BrainEvent::Cue { cue: Cue::Reset, .. }));
+    }
+    assert!(reset);
+}
+

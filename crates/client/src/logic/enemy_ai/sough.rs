@@ -57,6 +57,19 @@ fn glide_y(b: &EnemyBrain) -> f32 {
     b.home.y - b.def.ai.boss.hover + 6.0 * (b.clock * 1.3).sin()
 }
 
+/// Her arena is tall (updrafts carry players to its ceiling, ~380 px above her home): anyone
+/// up there is still in the fight. (It only counted players within 260 px of her home, so a
+/// party lifted to the top made her reset to full health mid-fight: the doubled phase-2 cue
+/// and the kill-numbering failures of `boss3-coop`.)
+pub(super) fn in_arena(b: &EnemyBrain, t: V2) -> bool {
+    (t.x - b.home.x).abs() < b.def.ai.boss.arena_half + 40.0
+        && t.y > b.home.y - ARENA_HEIGHT
+        && t.y < b.home.y + 60.0
+}
+
+/// How far above her home the arena reaches (with a margin).
+pub(super) const ARENA_HEIGHT: f32 = 440.0;
+
 fn clamp_x(b: &EnemyBrain, x: f32) -> f32 {
     let half = b.def.ai.boss.arena_half - 40.0;
     x.clamp(b.home.x - half, b.home.x + half)
@@ -71,7 +84,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         .targets
         .iter()
         .copied()
-        .filter(|t| (t.x - b.home.x).abs() < bp.arena_half + 40.0 && (t.y - b.home.y).abs() < 260.0)
+        .filter(|t| in_arena(b, *t))
         .min_by(|a, c| (a.x - s.pos.x).abs().total_cmp(&(c.x - s.pos.x).abs()));
     b.aggro = nearest.is_some();
 
