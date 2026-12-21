@@ -19,7 +19,7 @@ import characters  # noqa: E402
 def main():
     only = [a for a in sys.argv[1:] if not a.startswith("--")]
     steps = [("characters", characters.build)]
-    for mod in ("enemies", "tiles", "backgrounds", "vfx", "ui", "frontend_art", "props", "font"):
+    for mod in ("enemies", "tiles", "backgrounds", "vfx", "ui", "frontend_art", "props", "font", "npc_art"):
         try:
             m = __import__(mod)
             steps.append((mod, m.build))
