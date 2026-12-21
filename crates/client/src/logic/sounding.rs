@@ -485,12 +485,17 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
         .collect();
     for (k, (x, y)) in pipers.into_iter().enumerate() {
         for dx in [-1, 1] {
+            // In open air only (a mote spawned inside rock would be stuck).
+            let (mx, my) = (x + dx, (y - 2).max(1));
+            if base.solid(mx, my) || base.solid(mx, my + 1) {
+                continue;
+            }
             let mut s = EnemySpawn::new("hushmote");
             s.summon = true;
             objects.push(ZoneObject {
                 kind: ObjKind::Enemy(s),
                 ch: 'm',
-                cell: (x + dx, (y - 2).max(1)),
+                cell: (mx, my),
                 id: format!("{}/mote{}", z.id, k * 2 + usize::from(dx > 0)),
             });
         }
