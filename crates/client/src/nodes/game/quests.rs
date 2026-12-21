@@ -780,7 +780,18 @@ impl Game {
             .values()
             .find(|n| n.station == Some(screen))
             .map(|n| n.id.clone());
+        // Repeat visitors go straight to the station: once you've met the keeper, their
+        // dialogue only opens when they have something for you (a quest marker over them).
+        let straight = keeper.as_ref().is_some_and(|k| {
+            self.character.quests.talked.contains_key(k)
+                && s.quests
+                    .npcs
+                    .iter()
+                    .find(|n| &n.id == k)
+                    .is_none_or(|n| n.mark_kind.is_empty())
+        });
         if let Some(k) = keeper
+            && !straight
             && self.quests_talk_to(s, &k)
         {
             return;

@@ -56,7 +56,10 @@ the Colossus' light (trusted or refused: Wick's line), blaming or forgiving Mott
 ## Playing it
 
 - **Up** next to an NPC talks ("Up: talk to Wick"); at the merchant, forge, stash and board
-  Up starts the keeper's dialogue, whose first choice opens the station. Jump / A advances (and
+  Up starts the keeper's dialogue, whose first choice opens the station. Once you've met the
+  keeper, Up opens the station straight away unless they show a quest marker. One Up press
+  acts on one thing: the nearest NPC, station, prop or node in reach (the one you face wins a
+  near tie; `logic/interact.rs`), and only its prompt shows. Jump / A advances (and
   skips the typewriter), Up / Down pick a choice, Dash / Esc / B leaves. The box sits in the
   upper middle so the speakers stay in view. The world never pauses for a dialogue (in co-op
   or solo); others see a small "..." bubble over you.
