@@ -125,7 +125,29 @@ impl Game {
             ctx.kind = kind;
         }
         ctx.elite = elite;
-        let drops = roll_kill_in(&mut s.rng, enemy_level, self.character.level, &ctx);
+        let mut drops = roll_kill_in(&mut s.rng, enemy_level, self.character.level, &ctx);
+        // Relics / Lorestones / movement unlocks from elites and bosses.
+        let boss = ctx.kind.is_some_and(|k| {
+            crate::logic::enemy_ai::catalog()
+                .kinds
+                .iter()
+                .any(|d| d.key == k && d.is_boss())
+        });
+        let source = if boss {
+            Some(crate::logic::kit::drops::KitSource::Boss)
+        } else if elite {
+            Some(crate::logic::kit::drops::KitSource::Elite)
+        } else {
+            None
+        };
+        if let Some(src) = source {
+            for it in
+                crate::logic::kit::drops::roll_kit_drops(&mut s.rng, self.character.level, src)
+            {
+                godot_print!("[loot] kit drop {} from {src:?}", it.display_name());
+                drops.push(Drop::Item(it));
+            }
+        }
         self.spawn_drops(s, pos, drops, POP_DELAY);
         self.econ_kill(ctx.kind);
     }
@@ -147,7 +169,15 @@ impl Game {
 
     /// Loot for a chest opened at `pos` (wired to the zone props' `chest_opened` hook).
     pub(super) fn chest_loot(&mut self, s: &mut Session, pos: V2) {
-        let drops = roll_chest(&mut s.rng, self.character.level);
+        let mut drops = roll_chest(&mut s.rng, self.character.level);
+        for it in crate::logic::kit::drops::roll_kit_drops(
+            &mut s.rng,
+            self.character.level,
+            crate::logic::kit::drops::KitSource::Chest,
+        ) {
+            godot_print!("[loot] kit drop {} from a chest", it.display_name());
+            drops.push(Drop::Item(it));
+        }
         self.spawn_drops(s, pos, drops, POP_DELAY);
         crate::nodes::audio::play_at(crate::logic::audio::ev::CHEST, pos);
         s.toast("Opened a treasure chest!");

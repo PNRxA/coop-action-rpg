@@ -1066,7 +1066,9 @@ impl Game {
         };
         let holding = s.combat.interact_held;
         let rt = s.combat.tuning.coop.revive_time;
-        let Some(update) = s.combat.revive.update(dt, holding, candidate, rt) else {
+        // Relic: revive faster.
+        let speed = 1.0 + s.kit.relics.revive_speed_pct.max(0) as f32 / 100.0;
+        let Some(update) = s.combat.revive.update(dt * speed, holding, candidate, rt) else {
             return;
         };
         match update {
@@ -1579,7 +1581,9 @@ impl Game {
                 }
                 if s.combat.vitals.revive().is_some() {
                     let max = s.player.bind().max_hp;
-                    let hp = revive_hp(max, &s.combat.tuning.coop);
+                    // Relic: get up stronger.
+                    let hp = revive_hp(max, &s.combat.tuning.coop)
+                        + max * s.kit.relics.revive_hp_pct.max(0) / 100;
                     s.player.bind_mut().revive_in_place(hp);
                     s.combat.reviving_me.clear();
                     let feet = s.player.bind().feet();

@@ -30,5 +30,14 @@
   { "id": "dye_verdant", "cat": "Dyes", "level": 1, "coins": 30, "in": [[967, 1], [953, 2]], "out": { "dye": "verdant" } },
   { "id": "dye_dusk_violet", "cat": "Dyes", "level": 1, "coins": 30, "in": [[968, 1], [953, 2]], "out": { "dye": "dusk_violet" } },
   { "id": "dye_amber_glow", "cat": "Dyes", "level": 1, "coins": 25, "in": [[958, 4], [952, 1]], "out": { "dye": "amber_glow" } },
-  { "id": "dye_shell_bone", "cat": "Dyes", "level": 1, "coins": 20, "in": [[951, 8]], "out": { "dye": "shell_bone" } }
+  { "id": "dye_shell_bone", "cat": "Dyes", "level": 1, "coins": 20, "in": [[951, 8]], "out": { "dye": "shell_bone" } },
+
+  { "id": "carve_rampart_stone", "cat": "Relics", "level": 2, "coins": 60, "in": [[956, 4], [969, 3]], "out": { "item": 722 } },
+  { "id": "dip_ember_wick", "cat": "Relics", "level": 2, "coins": 70, "in": [[958, 3], [953, 3], [970, 1]], "out": { "item": 701 } },
+  { "id": "bind_kinship_knot", "cat": "Relics", "level": 3, "coins": 70, "in": [[954, 4], [962, 2]], "out": { "item": 709 } },
+  { "id": "grind_gloom_lens", "cat": "Relics", "level": 4, "coins": 90, "in": [[957, 3], [968, 1]], "out": { "item": 719 } },
+  { "id": "weave_moss_mantle", "cat": "Relics", "level": 5, "coins": 110, "in": [[953, 6], [954, 3], [967, 1]], "out": { "item": 720 } },
+  { "id": "temper_pogo_spur", "cat": "Relics", "level": 3, "coins": 80, "in": [[956, 3], [961, 2]], "out": { "item": 718 } },
+  { "id": "inscribe_rime_thistle", "cat": "Relics", "level": 6, "coins": 150, "in": [[966, 1], [957, 2], [970, 2]], "out": { "item": 810 } },
+  { "id": "inscribe_spore_veil", "cat": "Relics", "level": 9, "coins": 180, "in": [[960, 4], [967, 1], [970, 2]], "out": { "item": 811 } }
 ]

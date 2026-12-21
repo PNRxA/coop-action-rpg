@@ -130,13 +130,16 @@ pub fn gear_stock(world: &str, day: u32, level: u16) -> Vec<Item> {
         .collect()
 }
 
-/// Always-available staples with their unit price for a buyer of `level`.
+/// Always-available staples with their unit price for a buyer of `level` (plus the kit items
+/// in stock at that level: relics, Lorestones, movement unlocks).
 pub fn staples(level: u16) -> Vec<(Item, u32)> {
     balance()
         .shop
         .staples
         .iter()
-        .map(|&d| {
+        .copied()
+        .chain(crate::logic::kit::drops::shop_stock(level))
+        .map(|d| {
             let it = Item::new(d, 1);
             let p = balance().buy_price(&it, level);
             (it, p)
@@ -178,7 +181,9 @@ pub fn buy_gear(c: &mut Character, world: &str, day: u32, index: usize) -> Resul
 
 /// Buys `count` of a staple.
 pub fn buy_staple(c: &mut Character, def: u16, count: u16) -> Result<Item, ShopError> {
-    if !balance().shop.staples.contains(&def) {
+    if !balance().shop.staples.contains(&def)
+        && !crate::logic::kit::drops::shop_stock(c.level).contains(&def)
+    {
         return Err(ShopError::NotForSale);
     }
     let item = Item::new(def, count.max(1));

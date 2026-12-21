@@ -9,6 +9,7 @@
 mod combat;
 mod encounter;
 mod kit;
+mod kit_menu;
 mod settings;
 
 mod characters;

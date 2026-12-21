@@ -97,6 +97,9 @@
     "tonic_price_kills": [0.3, 3.0],
     "full_upgrade_clears": [8.0, 80.0],
     "bounty_reward_clears": [0.5, 6.0],
-    "max_hours_to_30": 6.0
+    "max_hours_to_30": 6.0,
+    "ttk_seconds": [0.15, 12.0],
+    "kit_dps_mult": [1.05, 2.5],
+    "kill_overhead_seconds": 4.0
   }
 }

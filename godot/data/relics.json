@@ -29,7 +29,7 @@
       "blurb": "More damage while your feet are off the ground." },
     { "id": "kinship_knot", "num": 9, "name": "Kinship Knot", "rarity": "Uncommon", "stack": "unique",
       "effects": [{ "kind": "revive_speed_pct", "value": 60 }, { "kind": "revive_hp_pct", "value": 15 }], "drop": 8, "min_level": 2, "shop": 140, "value": 70,
-      "blurb": "Revive allies much faster, and they get up stronger." },
+      "blurb": "Revive allies much faster, and get up stronger when they revive you." },
     { "id": "cinder_heart", "num": 10, "name": "Cinder Heart", "rarity": "Rare", "stack": "diminish", "max_copies": 2,
       "effects": [{ "kind": "on_hit_burn", "value": 18 }], "drop": 7, "min_level": 7, "value": 150,
       "blurb": "Hits may set foes burning." },

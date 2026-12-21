@@ -117,6 +117,27 @@ pub struct SimCfg {
     pub full_upgrade_clears: (f64, f64),
     pub bounty_reward_clears: (f64, f64),
     pub max_hours_to_30: f64,
+    /// Seconds to kill an average enemy of the farm zone with basic swings only, and with
+    /// abilities + relics (`balance_sim` models both).
+    #[serde(default = "ttk_default")]
+    pub ttk_seconds: (f64, f64),
+    /// How much abilities + relics may multiply basic-swing DPS (min, max).
+    #[serde(default = "kit_mult_default")]
+    pub kit_dps_mult: (f64, f64),
+    /// Seconds between kills that aren't fighting (walking, looting) for the TTK-based levelling
+    /// estimate.
+    #[serde(default = "overhead_default")]
+    pub kill_overhead_seconds: f64,
+}
+
+fn ttk_default() -> (f64, f64) {
+    (0.5, 12.0)
+}
+fn kit_mult_default() -> (f64, f64) {
+    (1.05, 2.5)
+}
+fn overhead_default() -> f64 {
+    4.0
 }
 
 #[derive(Debug, Clone, Deserialize)]

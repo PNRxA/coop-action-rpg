@@ -237,7 +237,7 @@ pub fn describe(def: &RelicDef) -> Vec<String> {
                 EffectKind::CritHealPct => format!("Crits heal {v}% Max HP"),
                 EffectKind::AirborneDamagePct => format!("+{v}% damage while airborne"),
                 EffectKind::ReviveSpeedPct => format!("Revive allies {v}% faster"),
-                EffectKind::ReviveHpPct => format!("Revived allies get +{v}% HP"),
+                EffectKind::ReviveHpPct => format!("Get up from a revive with +{v}% HP"),
                 EffectKind::OnHitBurn => format!("{v}% chance on hit: Burn"),
                 EffectKind::OnHitChill => format!("{v}% chance on hit: Chill"),
                 EffectKind::OnHitPoison => format!("{v}% chance on hit: Poison"),

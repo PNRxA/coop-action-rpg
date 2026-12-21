@@ -4,6 +4,7 @@
 
 pub mod ability;
 pub mod data;
+pub mod drops;
 pub mod kindle;
 pub mod progress;
 pub mod relic;
