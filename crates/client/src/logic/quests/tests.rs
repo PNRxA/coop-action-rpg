@@ -1312,6 +1312,16 @@ impl<'a> Sim<'a> {
                     allies: usize::from(*with_ally),
                 },
             ),
+            ObjKind::Combo => ev(self, QuestEvent::Combo),
+            ObjKind::Trade => ev(self, QuestEvent::Trade),
+            ObjKind::WorldEvent { kind, with_ally } => ev(
+                self,
+                QuestEvent::WorldEvent {
+                    kind: kind.clone().unwrap_or_else(|| "vigil".into()),
+                    allies: *with_ally,
+                    done: true,
+                },
+            ),
         }
         self.s.tick(self.cat, 0.1, &mut self.w);
         self.w.allies = 0;

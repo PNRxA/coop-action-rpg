@@ -1,0 +1,350 @@
+//! Party quality of life and co-op synergies (pure rules; Godot glue in
+//! `nodes/game/party.rs`): party-list arrows and off-screen markers, the ping wheel's kinds,
+//! "travel to player" rules, and the combo effects that reward playing together.
+
+use super::math::V2;
+
+// ---------------------------------------------------------------------------------------------
+// Pings
+// ---------------------------------------------------------------------------------------------
+
+/// One ping-wheel entry: wire kind (`GameEvent::Ping::kind`), label, colour (RGB).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PingKind {
+    pub kind: u8,
+    pub name: &'static str,
+    pub rgb: [u8; 3],
+}
+
+/// The ping wheel, clockwise from the top (kind 2 "go" is the old quick ping some clients
+/// still send; it shows like "here").
+pub const PINGS: [PingKind; 4] = [
+    PingKind {
+        kind: 0,
+        name: "Here",
+        rgb: [255, 220, 120],
+    },
+    PingKind {
+        kind: 1,
+        name: "Help!",
+        rgb: [255, 110, 90],
+    },
+    PingKind {
+        kind: 3,
+        name: "Loot",
+        rgb: [140, 230, 140],
+    },
+    PingKind {
+        kind: 4,
+        name: "Danger",
+        rgb: [255, 70, 200],
+    },
+];
+
+pub fn ping_kind(kind: u8) -> PingKind {
+    PINGS
+        .iter()
+        .copied()
+        .find(|p| p.kind == kind)
+        .unwrap_or(PINGS[0])
+}
+
+/// Ping-wheel slot under a stick / mouse direction (y down), or `None` inside the dead zone.
+pub fn ping_slot(x: f32, y: f32, dead: f32) -> Option<usize> {
+    if !(x.is_finite() && y.is_finite()) || (x * x + y * y).sqrt() < dead {
+        return None;
+    }
+    // Up, right, down, left.
+    Some(if y.abs() >= x.abs() {
+        if y < 0.0 { 0 } else { 2 }
+    } else if x > 0.0 {
+        1
+    } else {
+        3
+    })
+}
+
+/// How long a ping stays on screen / as an edge marker (seconds).
+pub const PING_SECS: f32 = 6.0;
+/// The same player can ping at most this often (no spam).
+pub const PING_COOLDOWN: f32 = 0.6;
+
+// ---------------------------------------------------------------------------------------------
+// Party list and markers
+// ---------------------------------------------------------------------------------------------
+
+/// Distance to show in the party list ("12m"): tiles of 16 px.
+pub fn distance_m(from: V2, to: V2) -> u32 {
+    ((to - from).length() / 16.0).round() as u32
+}
+
+/// An 8-way arrow glyph pointing from `from` to `to` (y down), for the party list.
+pub fn arrow(from: V2, to: V2) -> &'static str {
+    let d = to - from;
+    if d.length() < 24.0 {
+        return "o";
+    }
+    let a = d.y.atan2(d.x); // 0 = right, pi/2 = down
+    let i = ((a / std::f32::consts::FRAC_PI_4).round() as i32).rem_euclid(8);
+    ["->", "\\v", "v", "v/", "<-", "^\\", "^", "/^"][i as usize]
+}
+
+/// Where an off-screen marker for `target` sits: clamped to the view rectangle (`view_min`
+/// .. `view_max`, world coordinates) inset by `margin`, with the direction it points in.
+/// `None` if the target is on screen.
+pub fn edge_marker(view_min: V2, view_max: V2, target: V2, margin: f32) -> Option<(V2, V2)> {
+    let inside = target.x >= view_min.x
+        && target.x <= view_max.x
+        && target.y >= view_min.y
+        && target.y <= view_max.y;
+    if inside {
+        return None;
+    }
+    let c = (view_min + view_max) * 0.5;
+    let half = (view_max - view_min) * 0.5 - V2::new(margin, margin);
+    let d = target - c;
+    if d.length() < 1e-3 || half.x <= 0.0 || half.y <= 0.0 {
+        return None;
+    }
+    // Scale the direction until it touches the inset rectangle.
+    let sx = if d.x.abs() > 1e-6 {
+        half.x / d.x.abs()
+    } else {
+        f32::INFINITY
+    };
+    let sy = if d.y.abs() > 1e-6 {
+        half.y / d.y.abs()
+    } else {
+        f32::INFINITY
+    };
+    let s = sx.min(sy);
+    Some((c + d * s, d * (1.0 / d.length())))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Travel to a player
+// ---------------------------------------------------------------------------------------------
+
+/// Channel before travelling to a party member (stand still; damage interrupts it).
+pub const TRAVEL_CHANNEL: f32 = 3.0;
+/// Between two travels.
+pub const TRAVEL_COOLDOWN: f32 = 20.0;
+/// No travelling this soon after taking damage or hitting something.
+pub const TRAVEL_COMBAT_LOCK: f32 = 5.0;
+
+/// What the player is doing, for [`can_travel`].
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct TravelCheck {
+    pub online: bool,
+    pub target_zone_known: bool,
+    pub same_zone: bool,
+    pub downed_or_dead: bool,
+    /// Seconds since we last took damage or landed a hit.
+    pub since_combat: f32,
+    pub cooldown_left: f32,
+    /// A boss fight in our zone is on (its gate is sealed).
+    pub boss_fight: bool,
+    /// The target zone is a boss arena whose fight is going on as far as we know.
+    pub target_boss_arena: bool,
+}
+
+/// Why "travel to player" isn't possible right now (a short reason for the toast), or Ok.
+/// Waypoint rules, sensibly: anywhere outside a fight, to wherever a party member is (you land
+/// next to them, like the waypoint menu's "travel to ally"), but not out of a sealed boss
+/// arena, not while down, not straight out of combat, and with a cooldown.
+pub fn can_travel(c: &TravelCheck) -> Result<(), &'static str> {
+    if !c.online {
+        return Err("you are not in a shared world");
+    }
+    if !c.target_zone_known {
+        return Err("they are between zones");
+    }
+    if c.same_zone {
+        return Err("already in their zone");
+    }
+    if c.downed_or_dead {
+        return Err("not while you are down");
+    }
+    if c.boss_fight {
+        return Err("the arena is sealed");
+    }
+    if c.since_combat < TRAVEL_COMBAT_LOCK {
+        return Err("not in the middle of a fight");
+    }
+    if c.cooldown_left > 0.0 {
+        return Err("travel is recovering");
+    }
+    let _ = c.target_boss_arena; // joining a fight is allowed (late join is supported)
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Co-op synergies (all feed the Kinship skill)
+// ---------------------------------------------------------------------------------------------
+
+/// Kindred Strike: hitting an enemy that carries a status somebody *else* put on it.
+pub const KINDRED_BONUS: f32 = 0.15;
+/// Kinship XP per kindred strike (once per enemy per few seconds, see `KINDRED_EVERY`).
+pub const KINDRED_XP: u32 = 6;
+pub const KINDRED_EVERY: f32 = 3.0;
+
+/// Damage multiplier for a hit on an enemy with `enemy_status` (mask) when we applied
+/// `mine` (mask of statuses this player put on it in the last few seconds). Only statuses
+/// from someone else count, and only harmful ones (`harmful` mask).
+pub fn kindred_strike(enemy_status: u16, mine: u16, harmful: u16) -> Option<f32> {
+    let theirs = enemy_status & harmful & !mine;
+    (theirs != 0).then_some(1.0 + KINDRED_BONUS)
+}
+
+/// Shared Hearth: standing within this range of an ally who is channelling Hearthmend.
+pub const HEARTH_RANGE: f32 = 48.0;
+/// Heal per second (percent of max HP) while in a friend's Hearthmend.
+pub const HEARTH_HEAL_PCT_PER_SEC: f32 = 4.0;
+/// Kinship XP per second spent in a friend's Hearthmend.
+pub const HEARTH_XP_PER_SEC: f32 = 2.0;
+
+/// Shared Hearth heal for `dt` seconds (fractional HP carried by the caller).
+pub fn hearth_heal(max_hp: i32, dt: f32) -> f32 {
+    max_hp.max(0) as f32 * HEARTH_HEAL_PCT_PER_SEC / 100.0 * dt
+}
+
+/// Kinship XP for eating a camp-fire feast someone else cooked.
+pub const FEAST_SHARED_XP: u32 = 25;
+/// Kinship XP for finishing a world event with other players there.
+pub const EVENT_WITH_ALLIES_XP: u32 = 60;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ping_wheel_slots_and_kinds() {
+        assert_eq!(ping_slot(0.0, -1.0, 0.3), Some(0));
+        assert_eq!(ping_slot(1.0, 0.1, 0.3), Some(1));
+        assert_eq!(ping_slot(0.0, 1.0, 0.3), Some(2));
+        assert_eq!(ping_slot(-1.0, 0.0, 0.3), Some(3));
+        assert_eq!(ping_slot(0.1, 0.1, 0.3), None);
+        assert_eq!(ping_kind(4).name, "Danger");
+        assert_eq!(
+            ping_kind(2).name,
+            "Here",
+            "the old 'go' ping shows as 'here'"
+        );
+        assert_eq!(ping_kind(77).name, "Here");
+    }
+
+    #[test]
+    fn arrows_and_distances() {
+        let o = V2::new(100.0, 100.0);
+        assert_eq!(arrow(o, V2::new(400.0, 100.0)), "->");
+        assert_eq!(arrow(o, V2::new(-400.0, 100.0)), "<-");
+        assert_eq!(arrow(o, V2::new(100.0, -300.0)), "^");
+        assert_eq!(arrow(o, V2::new(100.0, 500.0)), "v");
+        assert_eq!(arrow(o, V2::new(105.0, 100.0)), "o");
+        assert_eq!(distance_m(o, V2::new(260.0, 100.0)), 10);
+    }
+
+    #[test]
+    fn edge_markers_clamp_to_the_view() {
+        let (a, b) = (V2::new(0.0, 0.0), V2::new(640.0, 360.0));
+        assert_eq!(edge_marker(a, b, V2::new(300.0, 200.0), 8.0), None);
+        let (p, dir) = edge_marker(a, b, V2::new(2000.0, 180.0), 8.0).unwrap();
+        assert!((p.x - 632.0).abs() < 0.01 && (p.y - 180.0).abs() < 0.01);
+        assert!(dir.x > 0.99);
+        let (p, _) = edge_marker(a, b, V2::new(320.0, -900.0), 8.0).unwrap();
+        assert!((p.y - 8.0).abs() < 0.01 && (p.x - 320.0).abs() < 0.01);
+        // Diagonal: lands on the edge it reaches first, inside the inset rect.
+        let (p, _) = edge_marker(a, b, V2::new(-1000.0, 1000.0), 8.0).unwrap();
+        assert!(p.x >= 7.99 && p.x <= 632.01 && p.y >= 7.99 && p.y <= 352.01);
+    }
+
+    #[test]
+    fn travel_rules() {
+        let ok = TravelCheck {
+            online: true,
+            target_zone_known: true,
+            since_combat: 60.0,
+            ..Default::default()
+        };
+        assert_eq!(can_travel(&ok), Ok(()));
+        for (bad, why) in [
+            (
+                TravelCheck {
+                    online: false,
+                    ..ok
+                },
+                "shared",
+            ),
+            (
+                TravelCheck {
+                    same_zone: true,
+                    ..ok
+                },
+                "already",
+            ),
+            (
+                TravelCheck {
+                    downed_or_dead: true,
+                    ..ok
+                },
+                "down",
+            ),
+            (
+                TravelCheck {
+                    boss_fight: true,
+                    ..ok
+                },
+                "sealed",
+            ),
+            (
+                TravelCheck {
+                    since_combat: 1.0,
+                    ..ok
+                },
+                "fight",
+            ),
+            (
+                TravelCheck {
+                    cooldown_left: 3.0,
+                    ..ok
+                },
+                "recovering",
+            ),
+            (
+                TravelCheck {
+                    target_zone_known: false,
+                    ..ok
+                },
+                "between",
+            ),
+        ] {
+            assert!(can_travel(&bad).unwrap_err().contains(why));
+        }
+        // Joining friends who are fighting a boss is fine.
+        assert!(
+            can_travel(&TravelCheck {
+                target_boss_arena: true,
+                ..ok
+            })
+            .is_ok()
+        );
+    }
+
+    #[test]
+    fn kindred_strike_needs_someone_elses_status() {
+        let harmful = 0b0111;
+        assert_eq!(kindred_strike(0, 0, harmful), None);
+        assert_eq!(
+            kindred_strike(0b0001, 0b0001, harmful),
+            None,
+            "our own burn"
+        );
+        assert_eq!(
+            kindred_strike(0b1000, 0, harmful),
+            None,
+            "a buff isn't a combo"
+        );
+        assert_eq!(kindred_strike(0b0011, 0b0001, harmful), Some(1.15));
+        assert!((hearth_heal(100, 0.5) - 2.0).abs() < 1e-4);
+    }
+}

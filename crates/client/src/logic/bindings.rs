@@ -340,6 +340,13 @@ pub const ACTIONS: &[ActionDef] = &[
         &[],
     ),
     act(
+        "party",
+        "Party (travel, trade)",
+        false,
+        &[Bind::key(ch('P'))],
+        &[],
+    ),
+    act(
         "inventory",
         "Inventory",
         true,

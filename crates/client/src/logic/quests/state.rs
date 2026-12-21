@@ -122,6 +122,17 @@ pub enum QuestEvent {
     Feast {
         allies: usize,
     },
+    /// A co-op combo (Kindred Strike: hit an enemy carrying an ally's status).
+    Combo,
+    /// Finished a face-to-face trade.
+    Trade,
+    /// Took part in a world event until its end (`done`: its goal was reached; `allies`:
+    /// other players took part).
+    WorldEvent {
+        kind: String,
+        allies: bool,
+        done: bool,
+    },
 }
 
 /// What changed, for the game to show / apply.
@@ -800,6 +811,15 @@ fn match_event(o: &Objective, ev: &QuestEvent, w: &dyn QuestWorld) -> u32 {
             return if ok { *count } else { 0 };
         }
         (ObjKind::Feast { with_ally }, QuestEvent::Feast { allies }) => !*with_ally || *allies > 0,
+        (ObjKind::Combo, QuestEvent::Combo) | (ObjKind::Trade, QuestEvent::Trade) => true,
+        (
+            ObjKind::WorldEvent { kind, with_ally },
+            QuestEvent::WorldEvent {
+                kind: k,
+                allies,
+                done,
+            },
+        ) => *done && kind.as_ref().is_none_or(|x| x == k) && (!*with_ally || *allies),
         _ => false,
     };
     u32::from(hit)

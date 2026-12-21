@@ -145,6 +145,12 @@
    "dialogue": [
     {
      "when": {
+      "ready": "fair_exchange"
+     },
+     "start": "pell_exchange_done"
+    },
+    {
+     "when": {
       "ready": "coin_well_spent"
      },
      "start": "pell_coin_done"
@@ -225,6 +231,18 @@
    ],
    "station": "board",
    "dialogue": [
+    {
+     "when": {
+      "ready": "many_lanterns"
+     },
+     "start": "hask_lanterns_done"
+    },
+    {
+     "when": {
+      "ready": "kindred_strikes"
+     },
+     "start": "hask_kindred_done"
+    },
     {
      "when": {
       "ready": "shoulder_to_shoulder"

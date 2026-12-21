@@ -82,6 +82,12 @@ pub(super) fn set_server_time(server_unix_secs: Option<u64>) {
     CLOCK_OFFSET.store(offset, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Now on the server's clock (Unix seconds; the local clock solo): world event schedule.
+pub(super) fn server_now() -> u64 {
+    (local_unix_secs() as i64 + CLOCK_OFFSET.load(std::sync::atomic::Ordering::Relaxed)).max(0)
+        as u64
+}
+
 /// Today's shop / bounty day. Online it follows the server's clock, so a party near
 /// midnight UTC (or with a wrong local clock) still sees the same stock and notices.
 pub(super) fn now_day() -> u32 {

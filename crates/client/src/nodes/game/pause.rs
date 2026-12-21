@@ -77,6 +77,15 @@ impl Game {
         if dropped {
             items.push(("Reconnect", |g| g.pause_reconnect()));
         }
+        if !solo {
+            items.push(("Party", |g| {
+                g.close_pause();
+                if let Some(mut s) = g.session.take() {
+                    g.party_window_open(&mut s);
+                    g.session = Some(s);
+                }
+            }));
+        }
         items.extend::<[Item; 4]>([
             ("Character", |g| {
                 g.close_pause();

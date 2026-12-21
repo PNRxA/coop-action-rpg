@@ -126,7 +126,7 @@ impl Outbox {
 
 /// Snapshot frames to send: one as is, several as a single `ServerMsg::Bundle`.
 fn bundle(states: Vec<Bytes>) -> Vec<Bytes> {
-    if states.len() < 2 {
+    if states.len() < 2 || crate::plain_relay() {
         return states;
     }
     let msg = coop_protocol::ServerMsg::Bundle {

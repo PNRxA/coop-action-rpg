@@ -426,6 +426,18 @@ pub enum ObjKind {
         #[serde(default)]
         with_ally: bool,
     },
+    /// Land co-op combos (Kindred Strike: hit an enemy carrying a status an ally put on it).
+    Combo,
+    /// Finish a face-to-face trade with another player.
+    Trade,
+    /// Complete a world event (of a kind: `vigil`, `hunt`, `rush`; any if absent), with
+    /// `with_ally`: together with at least one other player.
+    WorldEvent {
+        #[serde(default)]
+        kind: Option<String>,
+        #[serde(default)]
+        with_ally: bool,
+    },
 }
 
 fn two() -> f32 {

@@ -491,7 +491,7 @@ fn panel_box(lines: &[(String, bool)], width: f32, at_bottom: bool) -> Gd<Contro
     panel_box_at(lines, width, Vector2::new((640.0 - width) / 2.0, y))
 }
 
-fn panel_box_at(lines: &[(String, bool)], width: f32, pos: Vector2) -> Gd<Control> {
+pub(super) fn panel_box_at(lines: &[(String, bool)], width: f32, pos: Vector2) -> Gd<Control> {
     let mut root = Control::new_alloc();
     root.set_anchors_preset(LayoutPreset::FULL_RECT);
     root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
@@ -651,6 +651,8 @@ impl Game {
             e.bind_mut().set_bounds(16.0, w - 16.0);
             s.enemies.insert(eid, e);
         }
+        // World events: the zone's dormant event creatures (`game/coop_event.rs`).
+        self.wev_build_pool(s, &mut root);
         // NPCs (who is there depends on this character's story).
         self.quests_zone_built(s, &mut root);
         s.zone.root = Some(root);

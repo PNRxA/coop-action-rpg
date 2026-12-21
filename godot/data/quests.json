@@ -1716,6 +1716,114 @@
      }
     ]
    }
+  },
+  "many_lanterns": {
+   "name": "Many Lanterns",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Hask says the deep rings like a bell when something big stirs: world events, the wardens call them. Anyone can answer. See one through with a friend.",
+   "steps": [
+    {
+     "text": "Answer a world event",
+     "objectives": [
+      {
+       "type": "world_event",
+       "text": "Complete a world event with a friend (co-op)",
+       "with_ally": true
+      },
+      {
+       "type": "talk",
+       "text": "Report to Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 200,
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "kindred_strikes": {
+   "name": "Kindred Strikes",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "'The best blow is the one that finishes what a friend started,' says Hask. Hit foes an ally has set burning, chilled, poisoned or staggered.",
+   "steps": [
+    {
+     "text": "Finish what a friend started",
+     "objectives": [
+      {
+       "type": "combo",
+       "text": "Kindred Strikes: hit foes an ally put a status on (co-op)",
+       "count": 5
+      },
+      {
+       "type": "talk",
+       "text": "Tell Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 120,
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "fair_exchange": {
+   "name": "Fair Exchange",
+   "kind": "side",
+   "giver": "pell",
+   "available": {
+    "done": "kindred_flames"
+   },
+   "summary": "Pell thinks adventurers hoard. 'Give a friend something, face to face. Trade is a conversation, remember?'",
+   "steps": [
+    {
+     "text": "Trade with a friend",
+     "objectives": [
+      {
+       "type": "trade",
+       "text": "Trade or gift something to another player (co-op, Party window)"
+      },
+      {
+       "type": "talk",
+       "text": "Tell Pell",
+       "npc": "pell"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 80,
+    "xp": [
+     {
+      "skill": "haggling",
+      "rate": "small"
+     },
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
   }
  }
 }

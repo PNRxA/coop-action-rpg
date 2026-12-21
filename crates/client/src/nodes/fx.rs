@@ -629,11 +629,15 @@ impl FxLayer {
 
     /// A ping marker with the pinger's name.
     pub fn ping(&mut self, pos: V2, who: &str, kind: u8) {
-        let (glyph, color) = match kind {
-            1 => ("HELP", Color::from_rgba8(255, 110, 110, 255)),
-            2 => ("GO", Color::from_rgba8(120, 220, 255, 255)),
-            _ => ("!", Color::from_rgba8(255, 230, 90, 255)),
+        // Ping wheel kinds (`logic/party.rs`): here, help, loot, danger.
+        let k = crate::logic::party::ping_kind(kind);
+        let glyph = match kind {
+            1 => "HELP!",
+            3 => "LOOT",
+            4 => "DANGER",
+            _ => "HERE",
         };
+        let color = Color::from_rgba8(k.rgb[0], k.rgb[1], k.rgb[2], 255);
         let mut l = Label::new_alloc();
         l.set_text(&format!("{glyph}\n{who}"));
         l.add_theme_font_size_override("font_size", 8);
@@ -642,12 +646,28 @@ impl FxLayer {
         l.add_theme_constant_override("outline_size", 3);
         l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         l.set_size(Vector2::new(60.0, 22.0));
-        l.set_position(Vector2::new(-30.0, -22.0));
+        l.set_position(Vector2::new(-30.0, -30.0));
+        // A diamond on the spot itself (the label floats above it).
+        let mut mark = Polygon2D::new_alloc();
+        let mut pts = PackedVector2Array::new();
+        for (x, y) in [(0.0, -6.0), (5.0, 0.0), (0.0, 6.0), (-5.0, 0.0)] {
+            pts.push(Vector2::new(x, y));
+        }
+        mark.set_polygon(&pts);
+        mark.set_color(color);
+        mark.set_material(&super::lighting::unshaded_material());
+        l.set_material(&super::lighting::unshaded_material());
         let mut root = Node2D::new_alloc();
+        root.add_child(&mark);
         root.add_child(&l);
         let start = gv(pos);
         root.set_position(start);
-        self.add("ping", root, 3.0, Motion::Bob { start });
+        self.add(
+            "ping",
+            root,
+            crate::logic::party::PING_SECS,
+            Motion::Bob { start },
+        );
     }
 
     pub fn spawned_summary(&self) -> String {

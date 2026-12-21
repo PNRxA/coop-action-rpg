@@ -318,6 +318,9 @@ fn objective_skill_key(o: &crate::logic::quests::data::Objective) -> &'static st
         K::Catch { .. } => "catch",
         K::Produce { .. } => "produce",
         K::Feast { .. } => "feast",
+        K::Combo => "combo",
+        K::Trade => "trade",
+        K::WorldEvent { .. } => "world_event",
     }
 }
 

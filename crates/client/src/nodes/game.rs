@@ -7,6 +7,9 @@
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
 mod combat;
+mod coop;
+mod coop_event;
+mod coop_trade;
 mod encounter;
 mod kit;
 mod kit_menu;
@@ -103,6 +106,8 @@ struct Session {
     quests: quests::QuestSession,
     /// Resource nodes, gathering checks, meal / coating buffs (see `game/professions.rs`).
     prof: professions::ProfSession,
+    /// Party markers, pings, travel to player, trading, world events (see `game/coop.rs`).
+    coop: coop::CoopSession,
 }
 
 impl Session {
@@ -802,6 +807,7 @@ impl Game {
         let quests = quests::QuestSession::new(&mut layer);
         let prof = professions::ProfSession::new(&mut layer);
 
+        let coop = coop::CoopSession::new(&mut world_root);
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
             godot_print!(
@@ -846,6 +852,7 @@ impl Game {
             skills,
             quests,
             prof,
+            coop,
         };
         self.kit_refresh(&mut s);
         self.prof_test_start(&mut s);
@@ -873,8 +880,10 @@ impl Game {
             mut skills,
             mut quests,
             mut prof,
+            mut coop,
             ..
         } = s;
+        coop.free();
         quests.free();
         prof.free();
         skills.free();
@@ -901,9 +910,14 @@ impl Game {
         }
 
         // 2. Input.
+        let coop_input = self.coop_input(s);
         let zone_input = self.zone_input(s, dt);
         let prof_input = self.prof_input(s);
-        let input = if self.menu_is_open() || s.social.captures_input() || s.quests.captures_input()
+        let input = if self.menu_is_open()
+            || s.social.captures_input()
+            || s.quests.captures_input()
+            || s.coop.captures_input()
+            || coop_input.is_some()
         {
             MoveInput::default()
         } else if let Some(i) = prof_input {
@@ -963,10 +977,15 @@ impl Game {
         }
         // Remote audio, downed/revive, camera, music, combat HUD.
         self.combat_post(s, dt);
+        // Party markers, pings, travel channel, synergies, trades, world events.
+        self.coop_tick(s, dt);
+        self.trade_test_start(s);
 
         // 6b. Loot, chests, checkpoints, potions, HUD.
-        let accept =
-            !self.menu_is_open() && !s.social.captures_input() && !s.quests.captures_input();
+        let accept = !self.menu_is_open()
+            && !s.social.captures_input()
+            && !s.quests.captures_input()
+            && !s.coop.captures_input();
         self.rpg_tick(s, dt, accept);
 
         // 7. Outgoing snapshots.
@@ -1156,6 +1175,9 @@ impl Game {
                 self.spawn_remote(s, info, now);
                 self.combat_on_player_joined();
                 s.social.resend_profile();
+                if let Some(id) = s.remotes.keys().next_back().copied() {
+                    self.coop_on_player_joined(s, id);
+                }
                 s.toast(format!("{name} dropped in"));
             }
             ServerMsg::PlayerLeft { id } => {
@@ -1171,6 +1193,7 @@ impl Game {
                 }
                 self.combat_on_player_left(s, id, elsewhere.is_none());
                 self.kit_on_player_left(s, id);
+                self.coop_on_player_left(s, id);
                 s.toast(match elsewhere {
                     Some(z) => format!("{name} went to {z}"),
                     None => format!("{name} left"),
@@ -1231,6 +1254,7 @@ impl Game {
     }
 
     fn handle_event(&mut self, s: &mut Session, from: PlayerId, event: GameEvent) {
+        self.coop_observe(s, from, &event);
         match event {
             GameEvent::Attack { .. } => {
                 // Remote slash VFX hook; the puppet's anim state already shows the swing.
@@ -1275,6 +1299,10 @@ impl Game {
             GameEvent::GroupPhoto { pos, radius, secs } => {
                 self.photo_on_event(s, from, pos, radius, secs)
             }
+            ev @ (GameEvent::Ping { .. }
+            | GameEvent::Trade { .. }
+            | GameEvent::WorldEventState { .. }
+            | GameEvent::WorldEventPoints { .. }) => self.coop_handle_event(s, from, ev),
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }
             | GameEvent::CampFeast { .. }) => self.prof_on_event(s, from, ev),

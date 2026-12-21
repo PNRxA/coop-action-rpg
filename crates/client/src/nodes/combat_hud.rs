@@ -30,12 +30,17 @@ pub struct PartyEntry {
     pub authority: bool,
     /// Zone name when the member is in another zone (no HP shown then).
     pub elsewhere: Option<String>,
+    /// Kindle meter (0..1) when known (same zone).
+    pub kindle: Option<f32>,
+    /// Direction and distance ("->12m") for members in our zone.
+    pub bearing: String,
 }
 
 struct Row {
     key: u32,
     label: Gd<Label>,
     bar: Gd<ProgressBar>,
+    kindle: Gd<ProgressBar>,
 }
 
 pub struct CombatHud {
@@ -168,13 +173,17 @@ impl CombatHud {
                 label.set_custom_minimum_size(Vector2::new(BAR_W, 0.0));
                 label.set_clip_text(true);
                 let b = bar("HpBar", BAR_W, 3.0);
+                let mut k = bar("CdBar", BAR_W, 1.0);
+                k.set_modulate(Color::from_rgba8(255, 170, 70, 255));
                 row.add_child(&label);
                 row.add_child(&b);
+                row.add_child(&k);
                 self.party_box.add_child(&row);
                 self.rows.push(Row {
                     key: e.key,
                     label,
                     bar: b,
+                    kindle: k,
                 });
             }
         }
@@ -183,12 +192,13 @@ impl CombatHud {
             let text = if let Some(z) = &e.elsewhere {
                 format!("{} - {z}", e.name)
             } else if e.dead {
-                format!("{mark}{} Lv{} x", e.name, e.level)
+                format!("{mark}{} Lv{} x {}", e.name, e.level, e.bearing)
             } else if e.downed {
-                format!("{mark}{} DOWN", e.name)
+                format!("{mark}{} DOWN {}", e.name, e.bearing)
             } else {
-                format!("{mark}{} Lv{}", e.name, e.level)
+                format!("{mark}{} Lv{} {}", e.name, e.level, e.bearing)
             };
+            let text = text.trim_end().to_owned();
             if r.label.get_text() != text.as_str() {
                 r.label.set_text(&text);
             }
@@ -211,6 +221,9 @@ impl CombatHud {
                 0.0
             };
             r.bar.set_value(f64::from(frac.clamp(0.0, 1.0)));
+            r.kindle.set_visible(e.kindle.is_some());
+            r.kindle
+                .set_value(f64::from(e.kindle.unwrap_or(0.0).clamp(0.0, 1.0)));
         }
     }
 

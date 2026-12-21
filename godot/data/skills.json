@@ -63,7 +63,7 @@
       "chest": "gleaning", "collect": "gleaning", "break": "gleaning",
       "craft": "anvilwork", "upgrade": "anvilwork", "salvage": "anvilwork",
       "ability": "emberlore", "revive": "kinship", "emote": "kinship", "party": "kinship",
-      "kill_with_ally": "kinship", "talk": "kinship"
+      "kill_with_ally": "kinship", "combo": "kinship", "trade": "kinship", "world_event": "kinship", "talk": "kinship"
     },
     "met_skill": "kinship"
   },

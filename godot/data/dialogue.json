@@ -511,6 +511,20 @@
        "goto": "offer_coin_well_spent"
       },
       {
+       "say": "Gifts between friends?",
+       "when": {
+        "all": [
+         {
+          "new": "fair_exchange"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_fair_exchange"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -524,6 +538,23 @@
        "do": [
         {
          "start": "coin_well_spent"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Give a friend something! Face to face, a fair swap, or just a gift. Then come tell old Pell how it felt.",
+     "id": "offer_fair_exchange",
+     "choices": [
+      {
+       "say": "I'll find a friend.",
+       "do": [
+        {
+         "start": "fair_exchange"
         }
        ]
       },
@@ -853,6 +884,34 @@
        "goto": "offer_feast_for_the_kindled"
       },
       {
+       "say": "I heard the deep ring.",
+       "when": {
+        "all": [
+         {
+          "new": "many_lanterns"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_many_lanterns"
+      },
+      {
+       "say": "Teach me to fight as a pair.",
+       "when": {
+        "all": [
+         {
+          "new": "kindred_strikes"
+         },
+         {
+          "done": "kindred_flames"
+         }
+        ]
+       },
+       "goto": "offer_kindred_strikes"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -934,6 +993,40 @@
        "do": [
         {
          "start": "feast_for_the_kindled"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "When the deep rings, the wardens call it an event: a vigil, a hunt, a glowfall. Answer one with a friend and see it through.",
+     "id": "offer_many_lanterns",
+     "choices": [
+      {
+       "say": "We'll answer it.",
+       "do": [
+        {
+         "start": "many_lanterns"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Your friend sets a foe burning, you finish it. Five times. Then come back and tell me it isn't easier.",
+     "id": "offer_kindred_strikes",
+     "choices": [
+      {
+       "say": "Five it is.",
+       "do": [
+        {
+         "start": "kindred_strikes"
         }
        ]
       },
@@ -2100,6 +2193,30 @@
    "lines": [
     {
      "say": "Fed the party, did you? Good. Nobody runs on a full stomach. Here's yours."
+    }
+   ]
+  },
+  "hask_lanterns_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Heard the bells stop. That was you and yours. Here; lanterns cost money."
+    }
+   ]
+  },
+  "hask_kindred_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Easier, wasn't it? Don't answer. Take this."
+    }
+   ]
+  },
+  "pell_exchange_done": {
+   "npc": "pell",
+   "lines": [
+    {
+     "say": "Warm, isn't it? Giving. Don't make a habit of it near my shop. Here's a little something."
     }
    ]
   }

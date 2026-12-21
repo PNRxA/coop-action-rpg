@@ -301,7 +301,9 @@ impl Hub {
                             continue;
                         }
                         let viewer = m.info.state.map(|s| s.pos);
-                        if interest::relay_player(&state, viewer, m.relayed.get(&from), now) {
+                        if crate::plain_relay()
+                            || interest::relay_player(&state, viewer, m.relayed.get(&from), now)
+                        {
                             m.relayed.insert(from, Relayed { at: now, state });
                             m.outbox.set_player_state(from, b.clone());
                         }
@@ -324,7 +326,12 @@ impl Hub {
                             continue;
                         }
                         let viewer = m.info.state.map(|s| s.pos);
-                        let b = match interest::entities_for(&states, viewer) {
+                        let near = if crate::plain_relay() {
+                            None
+                        } else {
+                            interest::entities_for(&states, viewer)
+                        };
+                        let b = match near {
                             None => full
                                 .get_or_insert_with(|| {
                                     frame(&ServerMsg::EntityStates {

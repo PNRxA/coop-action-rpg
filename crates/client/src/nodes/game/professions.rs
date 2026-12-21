@@ -46,6 +46,8 @@ struct NodeInst {
     kind: String,
     pos: V2,
     forced_rich: bool,
+    /// Rich by the level file (what `forced_rich` returns to after a Glowfall).
+    level_rich: bool,
     root: Gd<Node2D>,
     sprite: Option<SheetSprite>,
     sparkle_t: f32,
@@ -561,6 +563,7 @@ impl Game {
                         kind: kind.clone(),
                         pos: o.feet(),
                         forced_rich: *rich,
+                        level_rich: *rich,
                         root: node,
                         sprite,
                         sparkle_t: 0.0,
@@ -1141,7 +1144,20 @@ impl Game {
     /// Hook: this player gathered `count` of `item` with gathering skill `skill` (every unit of
     /// every finished harvest: the yield, extras and rare finds). Bounties count it here; other
     /// systems (quests) can listen here too.
+    /// World event "Glowfall" (`game/coop_event.rs`): every node of the zone grows back at
+    /// once and is rich (`on`), or goes back to its own rich roll (`!on`).
+    pub(super) fn prof_glowfall(&mut self, s: &mut Session, on: bool) {
+        for n in &mut s.prof.nodes {
+            if on {
+                self.character.prof.harvested.remove(&n.id);
+            }
+            n.forced_rich = on || n.level_rich;
+            n.shown = None;
+        }
+    }
+
     pub(super) fn on_gathered(&mut self, s: &mut Session, skill: &str, item: DefId, count: u16) {
+        self.wev_on_gathered(s, u32::from(count));
         crate::logic::bounties::on_gather(&mut self.character, skill, item, u32::from(count));
         s.quests.push(crate::logic::quests::QuestEvent::Gather {
             skill: skill.to_owned(),

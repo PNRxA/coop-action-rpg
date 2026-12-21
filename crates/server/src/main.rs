@@ -24,6 +24,10 @@ struct Args {
     /// Most connections served at once; more are refused.
     #[arg(long, env = "COOP_MAX_CONNECTIONS", default_value_t = 1024)]
     max_connections: usize,
+    /// Relay every snapshot to everyone in the zone at full rate, unbundled (turns off the
+    /// interest management; for bandwidth comparisons).
+    #[arg(long, env = "COOP_PLAIN_RELAY")]
+    plain_relay: bool,
 }
 
 #[tokio::main]
@@ -42,6 +46,7 @@ async fn main() -> anyhow::Result<()> {
         protocol = coop_protocol::PROTOCOL_VERSION,
         "coop-server starting"
     );
+    coop_server::set_plain_relay(args.plain_relay);
     let listener = tokio::net::TcpListener::bind((args.bind, args.port)).await?;
     let limits = coop_server::Limits {
         max_connections: args.max_connections,

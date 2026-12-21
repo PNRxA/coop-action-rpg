@@ -33,6 +33,18 @@ use tracing::{debug, info, warn};
 pub use hub::Hub;
 use outbox::Outbox;
 
+static PLAIN_RELAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Turns interest management and snapshot bundling off (`--plain-relay`): every snapshot to
+/// everyone in the zone, one message each, as before protocol v13. For measurements.
+pub fn set_plain_relay(on: bool) {
+    PLAIN_RELAY.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn plain_relay() -> bool {
+    PLAIN_RELAY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// How long a fresh connection may take to send its `Hello`.
 const HELLO_TIMEOUT: Duration = Duration::from_secs(10);
 

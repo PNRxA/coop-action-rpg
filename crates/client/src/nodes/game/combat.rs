@@ -77,7 +77,7 @@ pub(super) struct Combat {
     pub tuning: Tuning,
     pub(super) fx: Gd<FxLayer>,
     pub(super) camera: Gd<GameCamera>,
-    hud: CombatHud,
+    pub(super) hud: CombatHud,
     pub(super) vitals: Vitals,
     revive: ReviveChannel,
     ledger: HitLedger,
@@ -267,19 +267,8 @@ impl Game {
         } else if !self.opts.bot && !s.social.captures_input() {
             let i = Input::singleton();
             interact = i.is_action_pressed("interact");
-            if i.is_action_just_pressed("ping") {
-                let kind = if s.combat.vitals.is_downed() { 1 } else { 0 };
-                let feet = s.player.bind().feet();
-                let facing = f32::from(s.player.bind().facing());
-                let pos = feet + V2::new(facing * 36.0, -30.0);
-                s.send(coop_protocol::ClientMsg::Event(GameEvent::Ping {
-                    pos: pos.arr(),
-                    kind,
-                }));
-                let name = self.character.name.clone();
-                s.combat.fx.bind_mut().ping(pos, &name, kind);
-                audio::play(ev::UI_MOVE);
-            }
+            // Tap: "here" ("help" while down); hold: the ping wheel (`game/coop.rs`).
+            self.coop_ping_input(s, dt);
         }
         s.combat.interact_held = interact;
         if !s.combat.vitals.is_alive() {
@@ -513,6 +502,8 @@ impl Game {
         knock: V2,
         status: Option<HitStatus>,
     ) {
+        // Co-op synergies (Kindred Strike) see every hit of ours first.
+        let damage = self.coop_our_hit(s, eid, damage, status.map(|st| st.status));
         let me = s.me();
         if s.is_authority() {
             self.apply_hit_ex(s, me, Some(seq), eid, damage, crit, knock, status);
@@ -948,8 +939,11 @@ impl Game {
                 is_me: true,
                 authority: s.net.is_some() && s.is_authority(),
                 elsewhere: None,
+                kindle: Some(s.kit.kindle.frac()),
+                bearing: String::new(),
             }
         }];
+        let my_feet = s.player.bind().feet();
         for (id, r) in &s.remotes {
             let r = r.bind();
             let st = r.last_state().unwrap_or_default();
@@ -964,6 +958,12 @@ impl Game {
                 is_me: false,
                 authority: s.authority == Some(*id),
                 elsewhere: None,
+                kindle: Some(f32::from(st.kindle) / 100.0),
+                bearing: format!(
+                    "{}{}m",
+                    crate::logic::party::arrow(my_feet, r.feet()),
+                    crate::logic::party::distance_m(my_feet, r.feet())
+                ),
             });
         }
         // Party members in other zones of the world (from the server's roster).
@@ -983,6 +983,8 @@ impl Game {
                     is_me: false,
                     authority: false,
                     elsewhere: Some(z),
+                    kindle: None,
+                    bearing: String::new(),
                 });
             }
         }
@@ -1746,12 +1748,8 @@ impl Game {
                     let base = crate::logic::skills::skills().xp.revive;
                     self.skills_flat(s, crate::logic::skills::xp::ids::TENDING, base);
                     self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, base);
+                    self.wev_on_revive(s);
                 }
-            }
-            GameEvent::Ping { pos, kind } => {
-                let name = s.remote_name(from);
-                s.combat.fx.bind_mut().ping(V2::from_arr(pos), &name, kind);
-                audio::play(ev::UI_MOVE);
             }
             GameEvent::PropChanged { id, state } => {
                 self.apply_shared_prop(s, &id, state);

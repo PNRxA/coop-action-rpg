@@ -35,7 +35,7 @@ const PLAYER_OWNED: EntityId = EntityId(u32::MAX);
 
 pub(super) struct Encounter {
     pub shots: ProjectileLayer,
-    hud: BossHud,
+    pub(super) hud: BossHud,
     shot_seq: u32,
     /// Boss gate state this authority last announced.
     gate_sent: Option<u8>,
@@ -250,6 +250,7 @@ impl Game {
 
     /// An enemy died (authority): volatile blast, boss clean-up.
     pub(super) fn enc_on_kill(&mut self, s: &mut Session, eid: EntityId) {
+        self.wev_authority_kill(s, eid);
         let Some(e) = s.enemies.get(&eid) else {
             return;
         };
@@ -651,6 +652,8 @@ impl Game {
     /// through the economy hooks with the kind, level and elite flag; bosses burst extra loot,
     /// mark the defeat in the character save and give a first-kill reward.
     pub(super) fn enc_kill_rewards(&mut self, s: &mut Session, eid: EntityId, xp: u32, pos: V2) {
+        // World events: our contribution (before the kill's XP split forgets who hit it).
+        self.wev_on_kill(s, eid);
         let info = s.enemies.get(&eid).map(|e| {
             let e = e.bind();
             (
