@@ -56,16 +56,25 @@ pub(super) struct PilotOpts {
 impl PilotOpts {
     pub fn from_args() -> Option<Self> {
         let a = args();
-        let on = a.iter().find(|x| *x == "--pilot" || x.starts_with("--pilot="))?;
-        let name = on.strip_prefix("--pilot=").unwrap_or("competent").to_owned();
+        let on = a
+            .iter()
+            .find(|x| *x == "--pilot" || x.starts_with("--pilot="))?;
+        let name = on
+            .strip_prefix("--pilot=")
+            .unwrap_or("competent")
+            .to_owned();
         let skill = Skill::named(&name).unwrap_or(Skill::COMPETENT);
         Some(Self {
             skill,
             skill_name: name,
-            seed: arg("--pilot-seed=").and_then(|v| v.parse().ok()).unwrap_or(1),
+            seed: arg("--pilot-seed=")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1),
             level: arg("--pilot-level=").and_then(|v| v.parse().ok()),
             coordinated: !a.iter().any(|x| x == "--pilot-solo-minded"),
-            wait: arg("--pilot-wait=").and_then(|v| v.parse().ok()).unwrap_or(1),
+            wait: arg("--pilot-wait=")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1),
             limit: arg("--pilot-limit=").and_then(|v| v.parse().ok()),
             quit: a.iter().any(|x| x == "--pilot-quit"),
         })
@@ -180,10 +189,7 @@ impl Game {
         // Deaths and hits (for the report).
         let (alive, hp) = {
             let p = s.player.bind();
-            (
-                p.alive() && !p.downed && s.combat.vitals.is_alive(),
-                p.hp,
-            )
+            (p.alive() && !p.downed && s.combat.vitals.is_alive(), p.hp)
         };
         if run.was_alive && !alive {
             run.deaths += 1;
@@ -218,7 +224,12 @@ impl Game {
         if let Some((opts, sel)) = Self::list_menu_state(s) {
             run.menu_t -= dt;
             let mut k = Keys::default();
-            if run.menu_t <= 0.0 && !run.held.up && !run.held.down && !run.held.jump && !run.held.dash {
+            if run.menu_t <= 0.0
+                && !run.held.up
+                && !run.held.down
+                && !run.held.jump
+                && !run.held.dash
+            {
                 run.menu_t = 0.18;
                 let want = order
                     .menu
@@ -417,8 +428,8 @@ impl Game {
             godot_print!("[pilot] foes {}", foes.join(" "));
         }
         let running_secs = s.trials.run.as_ref().map_or(0.0, |r| r.running_secs());
-        let gave_up = phase == Some(Phase::Running)
-            && run.opts.limit.is_some_and(|l| running_secs > l);
+        let gave_up =
+            phase == Some(Phase::Running) && run.opts.limit.is_some_and(|l| running_secs > l);
         if phase == Some(Phase::Done) || gave_up {
             run.done_t += dt;
         }

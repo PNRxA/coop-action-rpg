@@ -123,10 +123,7 @@ fn lantern(v: &TrialView, m: &mut Memory) -> Order {
                 };
             }
             // With friends: wait for them to clear the way (step back from anything close).
-            let close = v
-                .foes
-                .iter()
-                .any(|f| (f.feet - v.feet).length() < 40.0);
+            let close = v.foes.iter().any(|f| (f.feet - v.feet).length() < 40.0);
             return Order {
                 go: close.then_some((v.feet - V2::new(dir * 30.0, 0.0), 6.0)),
                 no_attack: true,
@@ -142,10 +139,9 @@ fn lantern(v: &TrialView, m: &mut Memory) -> Order {
     if !v.carried {
         // It lies somewhere: clear around it, then the bearer takes it.
         let r = v.light_r + 30.0;
-        let busy = v
-            .foes
-            .iter()
-            .any(|f| (f.feet - v.item).length() < r && (f.aggro || (f.feet - v.item).length() < r * 0.7));
+        let busy = v.foes.iter().any(|f| {
+            (f.feet - v.item).length() < r && (f.aggro || (f.feet - v.item).length() < r * 0.7)
+        });
         let fight = Fight::Near(v.item, r);
         if (solo || bearer_role) && !busy {
             m.set_down = false;

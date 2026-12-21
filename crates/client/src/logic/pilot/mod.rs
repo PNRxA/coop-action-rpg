@@ -362,9 +362,7 @@ impl Pilot {
     pub fn tick(&mut self, v: &View, nav: &mut Nav, o: &Order) -> Keys {
         let dt = v.dt.max(1e-4);
         self.seen.push_back((v.t, v.foes.clone()));
-        while self.seen.len() > 2
-            && self.seen.get(1).is_some_and(|(t, _)| *t < v.t - 1.0)
-        {
+        while self.seen.len() > 2 && self.seen.get(1).is_some_and(|(t, _)| *t < v.t - 1.0) {
             self.seen.pop_front();
         }
         self.forgive_t += dt;
@@ -540,7 +538,9 @@ impl Pilot {
             Fight::Near(p, r) => foes
                 .iter()
                 .filter(ok)
-                .filter(|f| (f.feet - *p).length() <= *r && (f.aggro || (f.feet - *p).length() < r * 0.6))
+                .filter(|f| {
+                    (f.feet - *p).length() <= *r && (f.aggro || (f.feet - *p).length() < r * 0.6)
+                })
                 .collect(),
             Fight::Around(r) => foes
                 .iter()
@@ -680,7 +680,10 @@ impl Pilot {
         if changed {
             // (A goal next to one just found unreachable: don't search again right away.)
             let near_failed = self.mover.no_route
-                && self.mover.target.is_some_and(|(p, _)| (p - to).length() < 96.0);
+                && self
+                    .mover
+                    .target
+                    .is_some_and(|(p, _)| (p - to).length() < 96.0);
             self.mover.target = Some((to, tol));
             self.mover.plan.clear();
             self.mover.backoff = false;
@@ -964,7 +967,11 @@ mod tests {
     fn the_pilot_climbs_the_vault_shaft_to_the_upper_plate() {
         let z = room(TrialKind::Plates);
         let plates = crate::logic::trials::plates(&z);
-        let lock1: Vec<V2> = plates.iter().filter(|p| p.lock == 1).map(|p| p.pos).collect();
+        let lock1: Vec<V2> = plates
+            .iter()
+            .filter(|p| p.lock == 1)
+            .map(|p| p.pos)
+            .collect();
         let (lo, hi) = if lock1[0].y > lock1[1].y {
             (lock1[0], lock1[1])
         } else {

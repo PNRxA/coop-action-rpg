@@ -308,7 +308,8 @@ mod tests {
         let goal_x = gx + 6;
         let far = V2::new((goal_x as f32 + 0.5) * TILE, z.spawn.y);
         assert!(
-            nav.plan(from, &|s: Spot| s.0 >= goal_x, far, 5_000).is_none(),
+            nav.plan(from, &|s: Spot| s.0 >= goal_x, far, 5_000)
+                .is_none(),
             "walked through a closed gate"
         );
     }

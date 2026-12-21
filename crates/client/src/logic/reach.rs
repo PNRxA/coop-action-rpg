@@ -243,7 +243,11 @@ pub(crate) struct Pattern {
 impl Pattern {
     /// The input of this pattern `t` seconds after it started (`dt`: the frame).
     pub(crate) fn input(&self, t: f32, dt: f32) -> MoveInput {
-        let dir = if t < self.turn_t { self.dir0 } else { self.dir1 };
+        let dir = if t < self.turn_t {
+            self.dir0
+        } else {
+            self.dir1
+        };
         MoveInput {
             x: dir,
             jump_pressed: self.jump
