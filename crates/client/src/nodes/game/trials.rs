@@ -2021,11 +2021,11 @@ impl Game {
                             head,
                             format!(
                                 "Wave {wave}/{}: tethers felled {felled}/{n}",
-                                tr::LINK_WAVES
+                                tr::link_waves(run.size)
                             ),
                             Some(
                                 (f32::from(wave - 1) + felled as f32 / n.max(1) as f32)
-                                    / f32::from(tr::LINK_WAVES),
+                                    / f32::from(tr::link_waves(run.size)),
                             ),
                             if window > 0.0 {
                                 format!("Fell the rest of the tether: {window:.1} s")

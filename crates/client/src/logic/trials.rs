@@ -356,6 +356,12 @@ pub fn link_groups(wave: u8, players: u32) -> usize {
 
 /// Waves of the Tethered Hall.
 pub const LINK_WAVES: u8 = 4;
+
+/// Waves for a wave built for `players` (`Run::size`): alone the hall ends after three
+/// (measured: four solo waves took a competent player 11-18 minutes with 5-9 falls).
+pub fn link_waves(players: u8) -> u8 {
+    if players <= 1 { 3 } else { LINK_WAVES }
+}
 /// Seconds between two waves.
 pub const WAVE_GAP: f32 = 4.0;
 /// Bands the tether spawners are sorted into (by x), slots per band.
@@ -995,7 +1001,7 @@ impl Run {
         if all {
             out.wave_done = true;
             out.changed = true;
-            if self.stage >= LINK_WAVES {
+            if self.stage >= link_waves(self.size) {
                 out.finished = true;
                 self.finish();
             } else {
@@ -1724,7 +1730,7 @@ mod tests {
             }
             r.tick(dt);
         }
-        assert_eq!(waves, LINK_WAVES as usize);
+        assert_eq!(waves, link_waves(2) as usize);
         assert_eq!(r.phase, Phase::Done);
         assert_eq!(r.bonus(), 85);
         // A new authority continues the wave from the snapshot.

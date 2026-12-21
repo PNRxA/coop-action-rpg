@@ -39,7 +39,7 @@ Code: rules `crates/client/src/logic/trials.rs` (pure, unit-tested), play
 | --- | --- | --- | --- |
 | **Gloam Crossing** (ruins) | Carry a lantern from the gate to the altar at the far end of a dark crossing. The bearer can't attack, dash or cast; outside its light the gloom drains 2 % of Max HP a second (after 3 s). Each hit the bearer takes dims the flame (-6, -20 for going down, never below 10); the flame is the bonus and sets the light's radius. | Usual enemy HP / damage scaling; the bearer needs guarding, the light keeps the party together. | Set the lantern down (Up), fight in its light, pick it up again. |
 | **Twinlock Vault** (foundry) | Two paths, upper and lower. Each of three locks has a plate on each path and opens only while both are held; a plate keeps holding for a moment after you step off (the latch). The last hall has four plates. A plate whose latch runs out without its lock opening is a miss. | Latch: 12 s alone (16 s at the last hall's four plates), 2.5 s for two, 2 s for three or more (stand on both at once); 6 s when there are fewer players than the lock's plates (two at the last hall). | Latch 12 s: climb to the upper plate first, then drop through the shaft beside it to the twin. |
-| **Tethered Hall** (crystal) | Four waves of foes bound in tethers (a glowing line). Fell every foe of a tether within the window that starts when the first falls, or the fallen rise again at full HP (a miss). | Tether size 2 (1-2 players), 3 (3-5), 4 (6+); tethers per wave 1 / 2 / 2-3 / 3-4; window 12 s alone, 4.5 s for two, 3.5 s for more. Tether members start in different quarters of the hall. | Tethers of two with a 12 s window: wear both down, then fell them. |
+| **Tethered Hall** (crystal) | Four waves (three alone) of foes bound in tethers (a glowing line). Fell every foe of a tether within the window that starts when the first falls, or the fallen rise again at full HP (a miss). | Tether size 2 (1-2 players), 3 (3-5), 4 (6+); tethers per wave 1 / 2 / 2-3 / 3-4; window 12 s alone, 4.5 s for two, 3.5 s for more. Tether members start in different quarters of the hall. | Tethers of two with a 12 s window: wear both down, then fell them. |
 
 The run's level (enemies, loot, rewards) is the opener's Combat level (1-50), carried in the
 run id, so a friend at any level can join.
@@ -58,7 +58,7 @@ run leaves the lobby), so a run that crosses the week's end keeps its bonus.
   60 per fall. Par: Gloam Crossing 5:30, Twinlock Vault 5:00, Tethered Hall 5:30; solo runs get a
   fifth more. The bonus: the lantern's flame; 100 - 12 per missed plate; 100 - 15 per risen
   tether.
-- **Rank**: Gold from 800, Silver from 550, Bronze for any clear.
+- **Rank**: Gold from 850, Silver from 550, Bronze for any clear.
 - **Records** per character (`Character::trials`, a defaulted save field): best score, rank,
   fastest time, falls and party size of each trial, and its clears.
 

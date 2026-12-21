@@ -930,7 +930,7 @@ stage_trials-solo() {
   done
   [ "$(grep -c "\[trial\] reward seals=[0-9]* coins=[1-9][0-9]* .*first_today=true" "$L")" -eq 3 ] || fail "not three first clears with coins"
   grep -q "\[trial\] lock 4 opened (1 player(s))" "$L" || fail "the vault's last lock (four plates) never opened alone"
-  grep -q "\[trial\] wave 4: [0-9]* tether(s) of 2" "$L" || fail "the Tethered Hall never reached wave 4"
+  grep -q "\[trial\] wave 3: [0-9]* tether(s) of 2" "$L" && ! grep -q "\[trial\] wave 4:" "$L" || fail "the Tethered Hall alone is not three waves"
   grep -q "\[trial\] lantern delivered by me" "$L" || fail "the lantern was never delivered"
   grep -qE "\[trial\] bought badge/seal for 20 seals" "$L" || fail "nothing bought in the trial shop"
   grep -q "\[trial\] bot done" "$L" || fail "the trial bot did not finish"
