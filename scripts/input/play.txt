@@ -1,0 +1,49 @@
+# Smoke stage "play": a fresh profile played with real key events (no bot shortcuts).
+# Run windowed to get screenshots:
+#   xvfb-run -a godot --rendering-driver opengl3 --path godot -- \
+#     --input-script=scripts/input/play.txt --input-shots=/tmp/play
+wait 2.0
+shot title
+focus
+key Enter            # Play
+wait 0.8
+shot characters
+focus
+key Enter            # the character slot -> play menu
+wait 0.8
+shot play_menu
+focus
+key Enter            # Solo
+wait 3.0
+shot hub
+key D 1.2            # run
+key Space            # jump
+wait 0.6
+key J                # slash
+wait 0.4
+key K                # dash
+wait 0.5
+down Space           # jump, aim down, slash (pogo attempt)
+wait 0.15
+down S
+key J
+up S
+up Space
+wait 0.8
+key A 0.8
+shot moved
+key I                # character menu
+wait 0.6
+shot menu
+focus
+key Escape
+wait 0.4
+key Escape           # pause menu
+wait 0.6
+shot pause
+focus
+key Enter            # Resume
+wait 0.5
+focus
+log play script finished
+quit

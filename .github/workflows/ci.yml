@@ -1,45 +1,104 @@
+# Checks.
+#
+# - every push to main / pull request: Rust (fmt, clippy, tests) and, in parallel, the "core"
+#   smoke stages (scripts/smoke.sh core). Docs-only changes skip both.
+# - nightly (and manual runs): the full smoke suite, split over two runners.
+#
+# The Godot binary and the project's import cache (godot/.godot) are cached between runs.
 name: CI
 
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE*"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE*"]
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      stages:
+        description: "Smoke stages or groups (e.g. full, core, boss-coop exits)"
+        default: full
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
   GODOT_VERSION: "4.7.2"
 
 jobs:
   rust:
-    name: fmt / clippy / test / build
+    name: fmt / clippy / test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: checks
       - name: fmt
         run: cargo fmt --all --check
       - name: clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: test
         run: cargo test --workspace
-      - name: build
-        run: cargo build --workspace
 
-  godot-smoke:
-    name: headless Godot smoke test
+  smoke:
+    name: smoke (${{ matrix.shard.name }})
     runs-on: ubuntu-latest
-    needs: rust
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # Per push: the core stages on one runner. Nightly / manual: everything, two shards.
+        shard: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[{"name":"full 1/2","args":"--shard=1/2"},{"name":"full 2/2","args":"--shard=2/2"}]' || '[{"name":"core","args":""}]') }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: smoke
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-editor-v1
       - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
-          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          set -euxo pipefail
+          curl -fsSL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
           unzip -q godot.zip -d "$RUNNER_TEMP/godot"
-          echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
-      - name: Smoke test (solo, creator, 2-client co-op)
-        run: ./scripts/smoke.sh
+          rm godot.zip
+      - name: Locate Godot
+        run: echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Cache the Godot import (godot/.godot)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: godot/.godot
+          key: godot-import-${{ env.GODOT_VERSION }}-${{ hashFiles('godot/**/*.png', 'godot/**/*.wav', 'godot/**/*.ogg', 'godot/**/*.import', 'godot/project.godot') }}
+          restore-keys: godot-import-${{ env.GODOT_VERSION }}-
+
+      - name: Build the extension and the server
+        run: cargo build -p coop-client -p coop-server
+
+      - name: Smoke stages
+        env:
+          STAGES: ${{ github.event_name == 'workflow_dispatch' && inputs.stages || (github.event_name == 'schedule' && 'full' || 'core') }}
+          SHARD: ${{ matrix.shard.args }}
+        run: |
+          read -ra args <<<"$SHARD $STAGES"
+          ./scripts/smoke.sh --no-build -j3 "${args[@]}"

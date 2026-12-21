@@ -23,6 +23,8 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    # Docs-only pushes don't change the packages (tags always build).
+    paths-ignore: ["**.md", "docs/**", "LICENSE*"]
   workflow_dispatch:
 
 permissions:
@@ -213,18 +215,15 @@ jobs:
       - name: Export Linux
         run: scripts/export.sh linux-x86_64
 
-      - name: Smoke-test the exported Linux build (headless solo fight bot)
+      # The same stage as `scripts/smoke.sh solo`, pointed at the exported binary (one copy of
+      # the flags: they drifted when enemy health changed and the copy here was not updated).
+      - name: Smoke-test the exported Linux build (smoke stage "export")
         run: |
           set -euxo pipefail
           dir="$RUNNER_TEMP/play"
           rm -rf "$dir" && mkdir -p "$dir"
           unzip -q dist/coop-action-rpg-linux-x86_64.zip -d "$dir"
-          game="$dir/coop-action-rpg-linux-x86_64/coop-action-rpg.x86_64"
-          log=dist/logs/exported-linux-run.log
-          timeout 300 "$game" --headless --quit-after 1800 -- --solo --bot --fight --zone=rootwound --respawn=12 --hit-mul=3 --profile=ci-export >"$log" 2>&1
-          grep -q "Session started (solo)" "$log"
-          grep -q "\[combat\] kill e=" "$log"
-          if grep -E "ERROR|panicked|SCRIPT ERROR" "$log"; then exit 1; fi
+          SMOKE_LOGS=dist/logs/smoke ./scripts/smoke.sh --keep --exported="$dir/coop-action-rpg-linux-x86_64/coop-action-rpg.x86_64" export
 
       - name: Export Windows
         run: scripts/export.sh windows-x86_64
