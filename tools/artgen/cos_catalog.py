@@ -135,7 +135,7 @@ SETS = [
     ("soughmother", "Soughmother", "boss:soughmother",
      [("headgear", "Sough Cowl"), ("top", "Gill-Light Mantle"), ("bottom", "Undertow Tatters"),
       ("cape", "Ray-Wing Cloak")],
-     ["slate", "pewter", "sough_breath"]),
+     ["ink", "navy", "sough_breath"]),
     ("sounding", "Sounding", "endgame:sounding",
      [("cape", "Fathom Cloak"), ("headgear", "Line-Walker's Lamp Hood"), ("top", "Deep-Sounded Coat")],
      ["navy", "chalk", "galeglass"]),
