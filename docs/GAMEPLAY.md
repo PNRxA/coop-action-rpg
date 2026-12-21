@@ -164,8 +164,11 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   number of players present.
 - In co-op, 0 HP means **downed** (15 s bleed-out; teammates revive by holding E nearby). A
   full death (bleed-out, or solo) applies the death penalty and respawns you at the last shrine.
-- Party list (top right), nameplates with health bars over other players, join / leave chimes,
-  pings.
+- Party list (top right: Combat level, health, Kindle, direction and distance), markers at the
+  screen edge for party members and pings off screen, a ping wheel (here / help / loot /
+  danger), the Party window (P: travel to a player anywhere after a short channel, trade face
+  to face), world events every 15 minutes, and combos that train Kinship. Details:
+  [COOP.md](COOP.md).
 
 ## HUD and social
 

@@ -15,7 +15,8 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Hearthmend (channelled self-heal, costs kindle) | R | hold LT + A |
 | Interact: open chest, read sign, rest at shrine / waypoint, pull lever, talk | stand at it, Up | Up |
 | Revive a downed teammate (co-op) | hold E next to them | B / Circle |
-| Ping ("look here"; "help" while downed) | G | LB / L1 |
+| Ping: tap = "here" ("help" while downed); hold = ping wheel (here / help / loot / danger) | G | LB / L1 |
+| Party window (travel to a player, trade) | P | Pause menu -> Party |
 | Inventory | Tab or I | Back / Select |
 | World map | M | Right stick press |
 | Pause / system menu | Esc | Start |

@@ -19,7 +19,10 @@ One server can hold any number of worlds. Players need its address; there are no
   playing solo) and exits within ~5 s.
 - **Traffic:** while in a zone each player sends its state 20 times a second and the zone's
   authority sends enemy snapshots 15 times a second; the server forwards them to the others in
-  the zone. Small groups fit easily on the smallest VPS plans.
+  the zone, at full rate only between players near each other (far or idle players less often,
+  far enemies not at all) and bundled into one message per flush. About 4-10 KB/s per player
+  for parties of 2-8, ~22 KB/s in a 30-player crowd in one zone ([COOP.md](COOP.md#scale)).
+  `--plain-relay` (`COOP_PLAIN_RELAY`) turns that off for comparisons.
 - **Security:** the server trusts clients (it is a relay, not a referee) and has no passwords:
   anyone who knows the address and a world code can join that world. Use an unusual world code
   if you share a public server.

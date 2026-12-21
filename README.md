@@ -14,6 +14,7 @@ any time, with no lobby and no player cap.
 - Ten NPCs with dialogue, a 14-quest story, side quests, a quest log and a skippable tutorial.
 - Nineteen zones across three biomes, two bosses, waypoints and secrets.
 - Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
+- Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses, companions and shareable outfit codes, earned across the game.
 - Every binding can be remapped; keyboard and gamepad are both supported.
 
@@ -71,6 +72,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [GAMEPLAY.md](docs/GAMEPLAY.md): RPG layer, economy, abilities, enemies, bosses and the world.
 - [SKILLS.md](docs/SKILLS.md): the skill system, trees, XP sources and how to add a skill.
 - [QUESTS.md](docs/QUESTS.md): NPCs, dialogue and quests: story, data formats, co-op rules.
+- [COOP.md](docs/COOP.md): party HUD, pings, travel to player, trading, world events, co-op synergies, scaling.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.
 - [HOSTING.md](docs/HOSTING.md): running the relay server on a PC, VPS, Docker or behind TLS.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, launch flags, tests, CI and packaging.

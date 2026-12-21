@@ -58,6 +58,11 @@ menus.
 | `--bot --route= --exit-tour` | Walk through every exit of every zone. |
 | `--waypoint-tour=hub,cinder_gate` | Light and fast-travel between waypoints. |
 | `--travel-to-ally` | After its route, bot uses the shrine menu to travel to an ally in another zone. |
+| `--travel-to-player=N` | After N s, travel to a party member in another zone through the Party window's channel. |
+| `--ping-test` / `--trade-test` | Send every ping kind / trade with the nearest player (both bots pass it). |
+| `--world-event=vigil@mossgate_walk:60:50` | Test schedule for world events: kind, zone, period, duration ([COOP.md](COOP.md#tests)). |
+| `--party-shots=DIR` | Screenshots of the party HUD, pings, Party window, trade window, travel channel. |
+| `--perf-log` | Session tick times every 5 s. Online sessions also log `[net] traffic` every 10 s. |
 | `--enter-zone-after=40:rootwound` | Bot changes to a zone after N seconds. |
 | `--zone-hop-after=12` | Walk out through the zone's first exit after N seconds (once). |
 | `--pull-levers-after=5` | Pull every lever in the zone after N seconds (once). |
@@ -161,7 +166,9 @@ also checks every quest objective's place, every NPC placement and that each gat
 has a reachable node of every tier (`REACH_ZONE=<id> cargo test -p coop-client --lib
 dbg_map -- --ignored --nocapture` prints a zone with its reachable spots).
 `cargo run --release -p coop-server --example soak -- ws://127.0.0.1:<port> 100 4 30 <pid>`
-runs 100 fake clients against a server and reports its CPU and peak memory.
+runs 100 fake clients against a server and reports its CPU and peak memory;
+`cargo run --release -p coop-server --example crowd -- ws://127.0.0.1:<port> 30 20 <pid>` puts
+N fake players into one zone and reports bandwidth per client ([COOP.md](COOP.md#scale)).
 
 `cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1-44),
 time to kill with typical skill trees (ordinary, elite, boss), the skill progression pace and

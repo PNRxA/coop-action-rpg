@@ -102,8 +102,9 @@ home). "Returning" = more skill levels than a new character or any boss defeated
   relit lamps follow your own story, so two friends can see different hubs. No quest locks a
   zone or a door, so a friend can always follow the host anywhere.
 - The only network addition is `GameEvent::Talking { active }` (protocol v9), cosmetic.
-- Co-op objectives exist (kills with an ally in the zone, revive an ally, play together) and are
-  optional or side quests, so solo players are never stuck.
+- Co-op objectives exist (kills with an ally in the zone, revive an ally, play together, combos,
+  trades, world events with a friend: Hask's *Many Lanterns* and *Kindred Strikes*, Pell's
+  *Fair Exchange*) and are optional or side quests, so solo players are never stuck.
 
 ## Formats
 
@@ -220,6 +221,9 @@ key tokens):
 | `catch` | `item` | fish landed (`Game::on_caught`) |
 | `produce` | `skill`, `recipe` | things made at a production station (`Game::on_crafted`) |
 | `feast` | `with_ally` | a camp-fire feast cooked (someone else ate it too) |
+| `combo` | | Kindred Strikes (hitting a foe an ally put a status on; [COOP.md](COOP.md)) |
+| `trade` | | a finished face-to-face trade |
+| `world_event` | `kind` (`vigil`/`hunt`/`rush`), `with_ally` | world events completed (goal reached; with another player there) |
 
 ### Skill XP (`skills.json` `quest_xp`)
 

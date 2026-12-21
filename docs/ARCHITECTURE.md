@@ -111,6 +111,12 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Statuses on players, Kindle, Hearthmend | each player, locally | `PlayerState::status` mask (v5); `AbilityCast`/`AbilityCancelled` for the channel |
 | Party heals / buffs | each receiving player applies them to itself | `Event::SupportPulse` → `Event::PlayerHealed` (v5) |
 | Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
+| Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
+| Trades | each side moves only its own items, commits when both are ready on the same offers | `Event::Trade { to, step }` (v13) |
+| World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
+| World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |
+| World event contribution and rewards | each player, locally | — |
+| Kindle (party list) | each player | `PlayerState::kindle` (v13) |
 
 - The server makes the **first player in a zone its authority**. When the authority leaves the
   zone (walks into another zone or leaves the world), the **oldest remaining player in the
@@ -383,12 +389,21 @@ Kill rewards: `Game::grant_kill_rewards_for(s, xp, kind, enemy_level, elite, pos
 rolls `loot::roll_kill_in(rng, enemy_level, player_level, &KillCtx { kind, biome, zone_level,
 elite })` and counts the kill for bounties and the compendium.
 
+## Co-op layer and interest management (protocol v13)
+
+Party HUD, pings, travel to player, trading, world events and synergies are client-side
+(`nodes/game/coop*.rs`, rules in `logic/{party,trade,world_events}.rs`); see
+[COOP.md](COOP.md). The relay changed in three routing-only ways (`crates/server/src/interest.rs`):
+player states go at full rate only between players near each other (far: 5 Hz, unchanged: 2 Hz
+keep-alive; vitals at once), each recipient gets only the enemies near it, and the snapshots of
+one flush go out as one `ServerMsg::Bundle`. The authority sends dead / dormant enemies only in
+every 15th enemy snapshot, so the relay merges snapshots by id into its zone memory.
+`--plain-relay` turns the first three off for measurements.
+
 ## Scaling notes / future work
 
 - The hub uses one mutex for all worlds; critical sections are short and I/O-free. Shard by world
   if it ever shows in profiles.
-- Interest management (only relay nearby players) becomes relevant with very large worlds/player
-  counts; `PlayerState` already carries position for that.
 - Zone memory (v7) is the authority's last snapshot kept in memory per zone while it is empty
   (up to an hour), plus the shared prop states; nothing survives the world itself (the last
   player leaving drops it). A server-side store would be needed for that; deliberately out of
