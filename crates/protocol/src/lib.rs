@@ -20,7 +20,8 @@ pub use messages::{
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
-pub const PROTOCOL_VERSION: u16 = 4;
+/// v5: zone memory (`ZoneWelcome::empty_secs`), `HazardTriggered`, `WorldRested`.
+pub const PROTOCOL_VERSION: u16 = 5;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

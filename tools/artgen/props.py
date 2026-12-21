@@ -365,6 +365,8 @@ PROPS = {
 
 import econ_art as _econ  # noqa: E402
 PROPS.update(_econ.PROPS)
+import world2_art as _w2  # noqa: E402
+PROPS.update(_w2.PROPS)
 
 
 def build(out_root):

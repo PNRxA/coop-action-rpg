@@ -167,6 +167,9 @@ pub enum ObjKind {
     },
     /// Secret wall: drawn as rock, but you can walk through it (it turns see-through).
     Hidden,
+    /// Decorative prop by sheet name in `props/props.json` (`prop furnace`), standing on the
+    /// bottom of its cell; animated with its first animation, no collision.
+    Prop(String),
 }
 
 impl ObjKind {
@@ -278,6 +281,7 @@ impl ObjKind {
                 },
             },
             "hidden" => ObjKind::Hidden,
+            "prop" => ObjKind::Prop(args.first().ok_or("prop: missing sheet name")?.to_string()),
             other => return Err(format!("unknown object kind `{other}`")),
         })
     }

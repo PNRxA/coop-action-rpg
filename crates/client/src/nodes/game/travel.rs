@@ -86,9 +86,25 @@ pub(super) fn world_def() -> Rc<WorldDef> {
 pub(super) enum Arrival {
     Exit(char),
     Spawn,
-    /// The zone's first shrine (travel to ally lands there).
-    Shrine,
+    /// The zone's waypoint (fast travel); falls back to the shrine, then the spawn.
+    Waypoint,
+    /// Next to a party member (lands at the waypoint/shrine, then joins them once their
+    /// position arrives in the `ZoneWelcome`).
+    Ally(PlayerId),
     Pos(V2),
+}
+
+/// A choice in the shrine / waypoint menu.
+#[derive(Debug, Clone, PartialEq)]
+enum MenuOpt {
+    /// Heal, set the respawn point, and wake the world's enemies (`WorldRested`).
+    Rest,
+    /// Fast travel to a lit waypoint.
+    Waypoint(String),
+    /// Travel to a party member in another zone.
+    Ally(String, PlayerId),
+    /// Information only.
+    Info,
 }
 
 struct Fade {
@@ -103,8 +119,10 @@ enum Overlay {
     Sign(Gd<Control>, V2),
     Shrine {
         root: Gd<Control>,
-        options: Vec<(String, Option<String>)>,
+        options: Vec<(String, MenuOpt)>,
         sel: usize,
+        /// Opened at a waypoint (fast travel list + map) rather than a shrine.
+        waypoint: bool,
     },
 }
 
@@ -164,6 +182,12 @@ pub(super) struct ZoneFlow {
     travel_to_ally: bool,
     hop_after: Option<f32>,
     levers_after: Option<f32>,
+    /// Solo zone memory: the enemy snapshot each zone was left with, and when (unix seconds).
+    memory: BTreeMap<String, (Vec<coop_protocol::EntityState>, f64)>,
+    /// Waiting to join this party member after arriving in their zone.
+    join_ally: Option<PlayerId>,
+    /// `--waypoint-tour=a,b`: zones to fast-travel to in order (test hook).
+    waypoint_tour: Option<(Vec<String>, f32)>,
 }
 
 /// Extra launch flags this module reads (kept out of `LaunchOptions` to stay self-contained).
@@ -180,6 +204,8 @@ struct ZoneArgs {
     levers_after: Option<f32>,
     /// Test hook: respawn delay of regular enemies (seconds), for fights that need many kills.
     respawn: Option<f32>,
+    /// Test hook: light this zone's waypoint, then fast-travel to these zones in order.
+    waypoint_tour: Option<Vec<String>>,
 }
 
 fn zone_args() -> ZoneArgs {
@@ -200,6 +226,13 @@ fn zone_args() -> ZoneArgs {
             a.levers_after = v.parse().ok();
         } else if let Some(v) = arg.strip_prefix("--respawn=") {
             a.respawn = v.parse().ok();
+        } else if let Some(v) = arg.strip_prefix("--waypoint-tour=") {
+            a.waypoint_tour = Some(
+                v.split(',')
+                    .filter(|z| !z.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+            );
         } else if arg == "--travel-to-ally" {
             a.travel_to_ally = true;
         } else if arg == "--world-shots-detail" {
@@ -311,6 +344,9 @@ impl ZoneFlow {
             travel_to_ally: args.travel_to_ally,
             hop_after: args.hop_after,
             levers_after: args.levers_after,
+            memory: BTreeMap::new(),
+            join_ally: None,
+            waypoint_tour: args.waypoint_tour.map(|z| (z, 2.0)),
         }
     }
 
@@ -442,6 +478,7 @@ impl Game {
             godot_error!("[zone] unknown zone `{id}`");
             return;
         };
+        let prev_for_memory = s.zone.zone_id.clone();
         let prev = std::mem::replace(&mut s.zone.zone_id, id.to_owned());
         let from = if s.zone.root.is_some() {
             prev
@@ -449,6 +486,14 @@ impl Game {
             "(start)".to_owned()
         };
         s.zone.close_overlay();
+        // Solo zone memory: remember what the zone we leave looked like (online, the server
+        // keeps the authority's last snapshot instead).
+        if s.net.is_none() && s.zone.root.is_some() && !s.enemies.is_empty() {
+            let snap: Vec<coop_protocol::EntityState> =
+                s.enemies.values().map(|e| e.bind().state()).collect();
+            let now = Time::singleton().get_unix_time_from_system();
+            s.zone.memory.insert(prev_for_memory.clone(), (snap, now));
+        }
 
         // Tear down the previous zone (its enemies are children of the zone root).
         if let Some(mut r) = s.zone.root.take() {
@@ -471,7 +516,17 @@ impl Game {
         s.world_root.move_child(&root, 0);
         s.zone.secrets = build_zone_tiles(zone, &mut root);
         s.zone.backdrop = Some(Backdrop::new(zone.biome, &mut root));
-        s.zone.props = Some(ZoneProps::new(zone, &mut root, &s.zone.used));
+        crate::nodes::audio::biome(zone.biome.id());
+        // Waypoints this character lit before start lit.
+        let mut used = s.zone.used.clone();
+        if s.zone.progress.waypoints.contains(id) || zone.start {
+            if let Some(w) = zone.waypoint() {
+                used.insert(w.id.clone());
+            }
+        }
+        s.zone.props = Some(ZoneProps::new(zone, &mut root, &used));
+        let belts = s.zone.props.as_ref().and_then(ZoneProps::conveyor_centre);
+        crate::nodes::audio::set_loop("conveyor", "hazard_conveyor", belts, false);
         let level = balance().zone_level(id);
         for (i, (spawn, home)) in zone.enemy_spawners().into_iter().enumerate() {
             // Test hook `--enemies=<kind>`: every (non-minion) spawner spawns that kind.
@@ -508,15 +563,30 @@ impl Game {
         s.zone.root = Some(root);
         s.level = Level::from_zone(zone);
         if s.net.is_none() {
-            // Solo: we simulate this zone from scratch (online: on our `ZoneWelcome`).
-            self.enc_roll_elites(s);
+            // Solo: we simulate this zone, from what we left it as if we were here recently
+            // (online: on our `ZoneWelcome`).
+            let now = Time::singleton().get_unix_time_from_system();
+            match s.zone.memory.remove(id) {
+                Some((snap, left)) => {
+                    let empty = (now - left).max(0.0) as f32;
+                    self.zone_memory_apply(s, &snap, empty);
+                }
+                None => self.enc_roll_elites(s),
+            }
         }
 
+        let shrine_or_spawn = zone.shrine().map_or(zone.spawn, |o| o.feet());
         let feet = match &arrival {
             Arrival::Exit(d) => zone.exit(*d).map_or(zone.spawn, |e| e.arrival),
             Arrival::Spawn => zone.spawn,
-            Arrival::Shrine => zone.shrine().map_or(zone.spawn, |o| o.feet()),
+            Arrival::Waypoint | Arrival::Ally(_) => zone
+                .waypoint()
+                .map_or(shrine_or_spawn, |o| o.feet() + V2::new(18.0, 0.0)),
             Arrival::Pos(p) => *p,
+        };
+        s.zone.join_ally = match &arrival {
+            Arrival::Ally(who) => Some(*who),
+            _ => None,
         };
         let respawn = match &s.zone.progress.checkpoint {
             Some((z, p)) if z == id => V2::from_arr(*p),
@@ -583,19 +653,30 @@ impl Game {
             zw.props.len()
         );
         s.authority = Some(zw.authority);
+        let ally = s
+            .zone
+            .join_ally
+            .take()
+            .and_then(|who| zw.players.iter().find(|p| p.id == who))
+            .and_then(|p| p.state.map(|st| (p.id, st)));
         for p in zw.players {
             self.spawn_remote(s, p, now);
         }
+        // Travel to a party member: stand next to them.
+        if let Some((who, st)) = ally {
+            let to = V2::from_arr(st.pos) + V2::new(-14.0, 0.0);
+            s.player.bind_mut().teleport(to);
+            s.combat.camera.bind_mut().snap(to);
+            godot_print!("[zone] joined ally #{} in {}", who.0, zw.zone);
+        }
         if Some(zw.authority) == s.my_id {
-            // We simulate this zone: enemies start from what the last authority left (if any).
-            for st in &zw.entities {
-                if let Some(e) = s.enemies.get_mut(&st.id) {
-                    e.bind_mut().apply_state(now, st);
-                }
-            }
+            // We simulate this zone: enemies continue from what the last authority left (zone
+            // memory: dead ones stay dead for the rest of their countdown).
             if zw.entities.is_empty() {
                 // A fresh zone: roll its elites.
                 self.enc_roll_elites(s);
+            } else {
+                self.zone_memory_apply(s, &zw.entities, zw.empty_secs);
             }
             for e in s.enemies.values_mut() {
                 e.bind_mut().take_over();
@@ -729,7 +810,12 @@ impl Game {
                     s.zone.close_overlay();
                 }
             }
-            Some(Overlay::Shrine { options, sel, .. }) => {
+            Some(Overlay::Shrine {
+                options,
+                sel,
+                waypoint,
+                ..
+            }) => {
                 let n = options.len();
                 let mut moved = false;
                 if just("move_down") {
@@ -742,48 +828,67 @@ impl Game {
                 if back {
                     s.zone.close_overlay();
                 } else if just("jump") || just("attack") || just("ui_accept") {
-                    let target = options[*sel].1.clone();
+                    let pick = options[*sel].1.clone();
                     s.zone.close_overlay();
-                    if let Some(zone) = target {
-                        godot_print!("[zone] travelling to ally in {zone}");
-                        self.start_travel(s, &zone, Arrival::Shrine);
-                    }
+                    self.menu_pick(s, pick);
                 } else if moved {
-                    let (opts, sel) = (options.clone(), *sel);
+                    let (opts, sel, wp) = (options.clone(), *sel, *waypoint);
                     s.zone.close_overlay();
-                    self.show_shrine_menu(s, opts, sel);
+                    self.show_shrine_menu(s, opts, sel, wp);
                 }
             }
             None => {}
         }
     }
 
-    /// Shrine menu: rest is automatic; lists zones where party members currently are.
-    fn open_shrine_menu(&mut self, s: &mut Session) {
-        let mut options = vec![("Rest (healed, respawn point set)".to_owned(), None)];
-        for (label, zone) in ally_targets(s) {
-            options.push((label, Some(zone)));
+    /// Shrine / waypoint menu: rest, fast travel to lit waypoints (waypoints only), travel to
+    /// party members in other zones.
+    fn open_shrine_menu(&mut self, s: &mut Session, waypoint: bool) {
+        let mut options = vec![(
+            "Rest (healed, respawn point set, foes return)".to_owned(),
+            MenuOpt::Rest,
+        )];
+        if waypoint {
+            for z in s
+                .zone
+                .progress
+                .travel_targets(&s.zone.world, &s.zone.zone_id)
+            {
+                let name = s.zone.world.zone(z).map_or(z, |d| d.name.as_str());
+                options.push((format!("Travel: {name}"), MenuOpt::Waypoint(z.to_owned())));
+            }
+        }
+        for (label, zone, who) in ally_targets(s) {
+            options.push((label, MenuOpt::Ally(zone, who)));
         }
         if options.len() == 1 {
             options.push((
                 if s.net.is_some() {
                     "No allies in other zones right now".to_owned()
+                } else if waypoint {
+                    "Light more waypoints to travel".to_owned()
                 } else {
                     "Play online to travel to allies".to_owned()
                 },
-                None,
+                MenuOpt::Info,
             ));
         }
-        self.show_shrine_menu(s, options, 0);
+        self.show_shrine_menu(s, options, 0, waypoint);
     }
 
     fn show_shrine_menu(
         &mut self,
         s: &mut Session,
-        options: Vec<(String, Option<String>)>,
+        options: Vec<(String, MenuOpt)>,
         sel: usize,
+        waypoint: bool,
     ) {
-        let mut lines = vec![("Checkpoint shrine".to_owned(), true)];
+        let title = if waypoint {
+            "Waypoint"
+        } else {
+            "Checkpoint shrine"
+        };
+        let mut lines = vec![(title.to_owned(), true)];
         for (i, (t, _)) in options.iter().enumerate() {
             lines.push((
                 format!("{} {t}", if i == sel { ">" } else { " " }),
@@ -791,8 +896,118 @@ impl Game {
             ));
         }
         lines.push(("Up/Down choose, Jump confirm, Dash close".to_owned(), false));
-        let root = s.zone.show_overlay(panel_box(&lines, 300.0, false));
-        s.zone.overlay = Some(Overlay::Shrine { root, options, sel });
+        let panel = panel_box(&lines, 300.0, false);
+        let root = if waypoint {
+            // The world map behind the list, with the highlighted destination's zone current.
+            let focus = match &options[sel].1 {
+                MenuOpt::Waypoint(z) | MenuOpt::Ally(z, _) => z.clone(),
+                _ => s.zone.zone_id.clone(),
+            };
+            let feet = s.player.bind().feet();
+            let mut map = world_map::build(
+                &s.zone.world,
+                &s.zone.progress.discovered,
+                &focus,
+                feet,
+                &[],
+            );
+            map.add_child(&panel);
+            map
+        } else {
+            panel
+        };
+        let root = s.zone.show_overlay(root);
+        s.zone.overlay = Some(Overlay::Shrine {
+            root,
+            options,
+            sel,
+            waypoint,
+        });
+    }
+
+    /// A shrine / waypoint menu choice.
+    fn menu_pick(&mut self, s: &mut Session, pick: MenuOpt) {
+        match pick {
+            MenuOpt::Rest => self.world_rest(s),
+            MenuOpt::Waypoint(zone) => {
+                godot_print!("[zone] waypoint travel -> {zone}");
+                crate::nodes::audio::play(crate::logic::audio::ev::WAYPOINT_TRAVEL);
+                self.start_travel(s, &zone, Arrival::Waypoint);
+            }
+            MenuOpt::Ally(zone, who) => {
+                godot_print!("[zone] travelling to ally in {zone}");
+                crate::nodes::audio::play(crate::logic::audio::ev::WAYPOINT_TRAVEL);
+                self.start_travel(s, &zone, Arrival::Ally(who));
+            }
+            MenuOpt::Info => {}
+        }
+    }
+
+    /// Rest: heal, and every dead enemy in the world comes back (online: `WorldRested` to the
+    /// whole world; the server forgets empty zones' snapshots).
+    pub(super) fn world_rest(&mut self, s: &mut Session) {
+        {
+            let mut p = s.player.bind_mut();
+            p.hp = p.max_hp;
+        }
+        s.zone.memory.clear();
+        self.zone_respawn_all(s);
+        s.send(ClientMsg::Event(GameEvent::WorldRested));
+        s.toast("You rest. Foes stir again across the world.");
+        godot_print!("[zone] rested: the world's enemies return");
+    }
+
+    /// Someone rested (or we did): the zone's authority wakes its dead enemies.
+    pub(super) fn zone_respawn_all(&mut self, s: &mut Session) {
+        if !s.is_authority() {
+            return;
+        }
+        let mut n = 0;
+        for e in s.enemies.values_mut() {
+            let mut e = e.bind_mut();
+            if !e.alive() {
+                e.respawn_soon();
+                n += 1;
+            }
+        }
+        godot_print!("[zone] {n} fallen enemies return in {}", s.zone.zone_id);
+    }
+
+    /// Zone memory: start simulating from a snapshot the zone was left with `empty_secs` ago
+    /// (dead enemies' respawn countdowns kept running meanwhile).
+    pub(super) fn zone_memory_apply(
+        &mut self,
+        s: &mut Session,
+        snap: &[coop_protocol::EntityState],
+        empty_secs: f32,
+    ) {
+        let now = Time::singleton().get_ticks_msec() as f64 / 1000.0;
+        let mut dead = 0;
+        for st in snap {
+            if let Some(e) = s.enemies.get_mut(&st.id) {
+                let mut e = e.bind_mut();
+                e.apply_state(now, st);
+                if !e.alive() {
+                    let left = e.brain().respawn_in();
+                    e.set_respawn_in(left - empty_secs);
+                    dead += 1;
+                }
+            }
+        }
+        godot_print!(
+            "[zone] memory: {} enemies, {dead} still down (empty {:.0}s)",
+            snap.len(),
+            empty_secs
+        );
+    }
+
+    /// Another player in our zone set off a hazard (`HazardTriggered`).
+    pub(super) fn zone_remote_hazard(&mut self, s: &mut Session, id: &str) {
+        if let Some(p) = &mut s.zone.props
+            && p.trigger_shared_hazard(id)
+        {
+            godot_print!("[zone] shared hazard {id} set off by the party");
+        }
     }
 
     /// Test hook (`--travel-to-ally`): once the route is done and an ally is in another zone,
@@ -801,11 +1016,58 @@ impl Game {
         if !s.zone.travel_to_ally || !s.zone.route_finished() || s.zone.overlay.is_some() {
             return;
         }
-        if let Some((label, zone)) = ally_targets(s).into_iter().next() {
+        if let Some((label, zone, who)) = ally_targets(s).into_iter().next() {
             s.zone.travel_to_ally = false;
             godot_print!("[zone] bot picks shrine option '{label}'");
-            self.start_travel(s, &zone, Arrival::Shrine);
+            self.start_travel(s, &zone, Arrival::Ally(who));
         }
+    }
+
+    /// `--waypoint-tour=a,b` (smoke tests): walk onto this zone's waypoint (lighting it), then
+    /// fast-travel to each listed zone's waypoint in turn, through the real menu choice.
+    fn waypoint_tour_hook(&mut self, s: &mut Session, dt: f32) {
+        let Some((mut zones, mut wait)) = s.zone.waypoint_tour.take() else {
+            return;
+        };
+        if s.zone.fade.is_some() || s.zone.awaiting_welcome {
+            s.zone.waypoint_tour = Some((zones, wait));
+            return;
+        }
+        wait -= dt;
+        if wait > 0.0 {
+            s.zone.waypoint_tour = Some((zones, wait));
+            return;
+        }
+        let here = s.zone.zone_id.clone();
+        let wp = s
+            .zone
+            .props
+            .as_ref()
+            .and_then(|p| p.waypoint().map(|(_, pos, _)| pos));
+        if let Some(pos) = wp
+            && !s.zone.progress.waypoints.contains(&here)
+            && !s.zone.zone().start
+        {
+            // Step onto it: the prop lights it on the next tick.
+            s.player.bind_mut().teleport(pos);
+            s.zone.waypoint_tour = Some((zones, 0.5));
+            return;
+        }
+        if zones.is_empty() {
+            godot_print!("[zone] waypoint tour done");
+            return;
+        }
+        let to = zones.remove(0);
+        let lit = s
+            .zone
+            .progress
+            .travel_targets(&s.zone.world, &here)
+            .contains(&to.as_str());
+        godot_print!("[zone] test hook: waypoint menu in {here}, travel to {to} (lit={lit})");
+        if lit {
+            self.menu_pick(s, MenuOpt::Waypoint(to));
+        }
+        s.zone.waypoint_tour = Some((zones, 2.0));
     }
 
     /// `--zone-hop-after` / `--pull-levers-after` (smoke tests): change zone mid-fight through
@@ -872,6 +1134,7 @@ impl Game {
     pub(super) fn tick_zone(&mut self, s: &mut Session, dt: f32) {
         self.bot_travel_to_ally(s);
         self.zone_test_hooks(s);
+        self.waypoint_tour_hook(s, dt);
         if s.zone.tour.is_some() {
             self.tick_tour(s, dt);
         }
@@ -1039,7 +1302,48 @@ impl Game {
                 p.hp = p.max_hp;
                 p.spawn = pos;
                 drop(p);
-                self.open_shrine_menu(s);
+                self.open_shrine_menu(s, false);
+            }
+            PropEvent::WaypointTouched { pos, .. } => {
+                let zone = s.zone.zone_id.clone();
+                if s.zone.progress.unlock_waypoint(&zone) {
+                    godot_print!("[zone] waypoint unlocked: {zone}");
+                    crate::nodes::audio::play_at(crate::logic::audio::ev::WAYPOINT, pos);
+                    s.combat.fx.bind_mut().sparkle(pos);
+                    s.toast("Waypoint lit - travel here from any waypoint");
+                }
+                // Also a checkpoint.
+                let here = Some((zone.clone(), pos.arr()));
+                if s.zone.progress.checkpoint != here {
+                    s.zone.progress.checkpoint = here;
+                    s.zone.save_progress();
+                    s.player.bind_mut().spawn = pos;
+                }
+            }
+            PropEvent::WaypointUsed { pos, .. } => {
+                let mut p = s.player.bind_mut();
+                p.hp = p.max_hp;
+                p.spawn = pos;
+                drop(p);
+                self.open_shrine_menu(s, true);
+            }
+            PropEvent::HazardTriggered { id } => {
+                if s.net.is_some() {
+                    s.send(ClientMsg::Event(GameEvent::HazardTriggered { id }));
+                }
+            }
+            PropEvent::HazardSound { event, pos } => {
+                crate::nodes::audio::play_at(event, pos);
+            }
+            PropEvent::Scald { damage, pos } => {
+                // Scalded: knocked up and away from the column's centre.
+                let feet = s.player.bind().feet();
+                let from_x = if (feet.x - pos.x).abs() < 1.0 {
+                    pos.x - 1.0
+                } else {
+                    pos.x
+                };
+                self.combat_damage_player(s, damage, from_x, None);
             }
             PropEvent::ChestOpened { id, pos } => {
                 godot_print!("[zone] chest opened: {id}");
@@ -1244,7 +1548,7 @@ impl Game {
         } else if t.step == 2 {
             shot(self, "sign");
             s.zone.close_overlay();
-            self.open_shrine_menu(s);
+            self.open_shrine_menu(s, true);
             t.step = 3;
             t.wait = 0.3;
             s.zone.tour = Some(t);
@@ -1258,7 +1562,7 @@ impl Game {
 }
 
 /// "Travel to <ally> (<zone name>)" entries: party members currently in other zones.
-fn ally_targets(s: &Session) -> Vec<(String, String)> {
+fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     for (id, m) in &s.zone.party {
@@ -1270,7 +1574,11 @@ fn ally_targets(s: &Session) -> Vec<(String, String)> {
             && let Some(def) = s.zone.world.zone(z)
             && seen.insert((m.name.clone(), z.clone()))
         {
-            out.push((format!("Travel to {} ({})", m.name, def.name), z.clone()));
+            out.push((
+                format!("Travel to {} ({})", m.name, def.name),
+                z.clone(),
+                *id,
+            ));
         }
     }
     out

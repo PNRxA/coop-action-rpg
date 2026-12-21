@@ -229,9 +229,31 @@ pub struct WorldProgress {
     pub checkpoint: Option<(String, [f32; 2])>,
     #[serde(default)]
     pub discovered: BTreeSet<String>,
+    /// Zones whose fast-travel waypoint this character has lit (touched).
+    #[serde(default)]
+    pub waypoints: BTreeSet<String>,
 }
 
 impl WorldProgress {
+    /// Lights the waypoint of `zone`; returns true if it was new.
+    pub fn unlock_waypoint(&mut self, zone: &str) -> bool {
+        self.waypoints.insert(zone.to_owned())
+    }
+
+    /// Waypoints you can travel to from `here`: lit ones (plus any marked always-lit by the
+    /// world, e.g. the start zone's) that still exist and have a waypoint, sorted by map position
+    /// (west to east, then north to south); `here` excluded.
+    pub fn travel_targets<'a>(&'a self, world: &'a WorldDef, here: &str) -> Vec<&'a str> {
+        let mut out: Vec<&ZoneDef> = world
+            .zones
+            .values()
+            .filter(|z| z.id != here && z.waypoint().is_some())
+            .filter(|z| self.waypoints.contains(&z.id) || z.start)
+            .collect();
+        out.sort_by_key(|z| (z.map_pos.1 / 20, z.map_pos.0, z.id.clone()));
+        out.into_iter().map(|z| z.id.as_str()).collect()
+    }
+
     pub fn from_json(s: &str) -> Self {
         serde_json::from_str(s).unwrap_or_default()
     }
@@ -264,6 +286,45 @@ mod tests {
 
     const A_GRID: &str = "######\n#....2\n#.P..2\n######\n";
     const B_GRID: &str = "######\n1....#\n1..P.#\n######\n";
+
+    #[test]
+    fn waypoints_unlock_and_list_travel_targets() {
+        let a = zone(
+            "a",
+            (0, 0),
+            "exit 2 b 1",
+            "######\n#..W.2\n#.P..2\n######\n",
+            true,
+        );
+        let b = zone(
+            "b",
+            (10, 0),
+            "exit 1 a 2",
+            "######\n1.W..#\n1..P.#\n######\n",
+            false,
+        );
+        let c = zone("c", (20, 0), "", "######\n#....#\n#..P.#\n######\n", false);
+        let w = WorldDef::from_sources([
+            ("a.zone", a.as_str()),
+            ("b.zone", b.as_str()),
+            ("c.zone", c.as_str()),
+        ])
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        let mut p = WorldProgress::default();
+        // The start zone's waypoint is always lit; others once touched.
+        assert_eq!(p.travel_targets(&w, "b"), vec!["a"]);
+        assert!(p.travel_targets(&w, "a").is_empty());
+        assert!(p.unlock_waypoint("b"));
+        assert!(!p.unlock_waypoint("b"));
+        assert_eq!(p.travel_targets(&w, "a"), vec!["b"]);
+        // Zones without a waypoint are never targets; old saves load without the field.
+        p.unlock_waypoint("c");
+        assert_eq!(p.travel_targets(&w, "a"), vec!["b"]);
+        let old = WorldProgress::from_json(r#"{"last_zone":"a","discovered":["a"]}"#);
+        assert!(old.waypoints.is_empty() && old.last_zone.as_deref() == Some("a"));
+        let back = WorldProgress::from_json(&p.to_json());
+        assert_eq!(back, p);
+    }
 
     #[test]
     fn valid_two_zone_world() {

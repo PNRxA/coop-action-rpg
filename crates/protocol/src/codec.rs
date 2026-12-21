@@ -109,6 +109,10 @@ mod tests {
             cue: 2,
             arg: 3,
         }));
+        roundtrip(ClientMsg::Event(GameEvent::HazardTriggered {
+            id: "cinder_gate/crumble3".into(),
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::WorldRested));
         roundtrip(ClientMsg::SetAppearance(Appearance::default()));
         roundtrip(ClientMsg::Leave);
     }
@@ -225,6 +229,7 @@ mod tests {
             players: vec![],
             entities: vec![EntityState::default()],
             props: vec![("hub/gate0".into(), 1)],
+            empty_secs: 12.5,
         }));
         roundtrip(ServerMsg::Party {
             members: vec![PartyMember {

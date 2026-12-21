@@ -450,6 +450,16 @@ impl EnemyNode {
         self.telegraph_len = secs.max(0.01);
     }
 
+    /// Zone memory: a dead enemy's remaining respawn countdown.
+    pub fn set_respawn_in(&mut self, secs: f32) {
+        self.brain.set_respawn_in(secs);
+    }
+
+    /// The party rested: a dead regular enemy comes back on the next tick.
+    pub fn respawn_soon(&mut self) {
+        self.brain.respawn_soon();
+    }
+
     /// Authority: silently remove a boss minion.
     pub fn despawn(&mut self) {
         self.brain.despawn();

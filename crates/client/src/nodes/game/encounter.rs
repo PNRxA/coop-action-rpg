@@ -540,7 +540,7 @@ impl Game {
             s.enc.hud.set(None, dt);
             return;
         };
-        let (active, hp, max_hp, phase, name, phases) = {
+        let (active, hp, max_hp, phase, name, phases, track) = {
             let e = boss.bind();
             let b = e.brain();
             (
@@ -550,12 +550,18 @@ impl Game {
                 b.phase,
                 b.def.name.clone(),
                 b.def.ai.boss.phase_thresholds.len() as u8 + 1,
+                // Each boss has its own theme.
+                if b.def.ai.boss.style == "wraith" {
+                    Track::Boss2
+                } else {
+                    Track::Boss
+                },
             )
         };
         if active != s.enc.boss_active {
             s.enc.boss_active = active;
             if active {
-                audio::music(Some(Track::Boss));
+                audio::music(Some(track));
             } else {
                 audio::music(Some(Track::Explore));
                 s.enc.logged_state = false;

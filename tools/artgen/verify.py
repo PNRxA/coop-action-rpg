@@ -226,6 +226,8 @@ edge_ok_props = {"gate": ("top", "bottom", "left", "right"), "moving_platform": 
                  "checkpoint_shrine": ("bottom",), "spikes": ("bottom", "left", "right"),
                  "merchant": ("bottom",), "chest": ("bottom",), "breakables": ("bottom",), "signpost": ("bottom",),
                  "coin_drop": (), "potion_drop": ()}
+import world2_art as W2  # noqa: E402
+edge_ok_props.update(W2.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
                 edge_ok=edge_ok_props.get(k, ()), cols=v["columns"], rows=len(v["animations"]))

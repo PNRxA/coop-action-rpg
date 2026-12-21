@@ -255,6 +255,15 @@ pub enum GameEvent {
         cue: u8,
         arg: u8,
     },
+    // ---- Zone hazards and world memory (protocol v5). Append new variants below. ----
+    /// A shared zone hazard was set off (e.g. a crumbling ledge, by its prop id). Relayed in
+    /// the zone, not remembered (hazards reset on their own).
+    HazardTriggered {
+        id: String,
+    },
+    /// A party member rested at a shrine/waypoint: every zone's dead enemies come back. Relayed
+    /// to the whole world; the server also forgets the snapshots of empty zones.
+    WorldRested,
 }
 
 /// One player's presence in a world: which zone they are in. Sent to everyone in the world
@@ -281,6 +290,12 @@ pub struct ZoneWelcome {
     pub entities: Vec<EntityState>,
     /// Shared prop states of this zone (`GameEvent::PropChanged`), sorted by id.
     pub props: Vec<(String, u8)>,
+    // ---- Protocol v5: zone memory ----
+    /// How long the zone sat empty before this entry (seconds; 0 if someone was there or it
+    /// was never visited). `entities` is then the snapshot it was left with: the new
+    /// authority continues from it (dead enemies stay dead until their respawn countdown,
+    /// which kept running meanwhile, runs out).
+    pub empty_secs: f32,
 }
 
 /// Server's answer to a successful `Hello`.

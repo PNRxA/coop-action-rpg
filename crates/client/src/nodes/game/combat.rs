@@ -335,7 +335,7 @@ impl Game {
         let running = out.anim == AnimState::Run && on_floor;
         let (fps, frames) = (s.combat.run_fps, s.combat.run_frames);
         if s.combat.steps.update(running, dt, fps, frames, &[0, 3]) {
-            audio::play(ev::FOOTSTEP);
+            audio::play(Self::footstep_event(s, feet));
         }
         if out.wall_sliding {
             audio::set_loop("wall_slide_me", ev::WALL_SLIDE, Some(feet), true);
@@ -1523,9 +1523,35 @@ impl Game {
             GameEvent::PropChanged { id, state } => {
                 self.apply_shared_prop(s, &id, state);
             }
+            GameEvent::HazardTriggered { id } => self.zone_remote_hazard(s, &id),
+            GameEvent::WorldRested => {
+                let who = s.remote_name(from);
+                s.toast(format!("{who} rested: foes stir again"));
+                self.zone_respawn_all(s);
+            }
             // Pre-existing variants are handled by `Game::handle_event`.
             _ => {}
         }
+    }
+
+    /// What the floor under `feet` sounds like: town paving in the start zone, planks /
+    /// grating on one-way platforms, else the biome's ground (moss, crystal, iron).
+    fn footstep_event(s: &Session, feet: V2) -> &'static str {
+        use crate::logic::zone::Surface;
+        let zone = s.zone.zone();
+        let probe = crate::logic::math::Rect::new(feet.x - 1.0, feet.y + 1.0, 2.0, 2.0);
+        let on_platform = s.level.platforms.iter().any(|r| r.intersects(&probe));
+        let surface = if zone.start {
+            Surface::Stone
+        } else if on_platform {
+            match zone.biome {
+                crate::logic::zone::Biome::Foundry => Surface::Metal,
+                _ => Surface::Stone,
+            }
+        } else {
+            zone.biome.surface()
+        };
+        crate::logic::audio::footstep_event(surface)
     }
 
     /// Scripted fighter for headless tests: seek the nearest enemy, slash it, revive allies.

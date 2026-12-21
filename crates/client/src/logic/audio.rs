@@ -72,6 +72,13 @@ pub mod ev {
     pub const CHEST: &str = "chest_opened";
     pub const INVENTORY_OPEN: &str = "inventory_opened";
     pub const INVENTORY_CLOSE: &str = "inventory_closed";
+    pub const WAYPOINT: &str = "waypoint_activated";
+    pub const WAYPOINT_TRAVEL: &str = "waypoint_travel";
+    pub const FOOTSTEP_MOSS: &str = "footstep_moss";
+    pub const FOOTSTEP_CRYSTAL: &str = "footstep_crystal";
+    pub const FOOTSTEP_METAL: &str = "footstep_metal";
+    pub const AMBIENCE_CRYSTAL: &str = "ambience_crystal";
+    pub const AMBIENCE_FOUNDRY: &str = "ambience_foundry";
 }
 
 /// How one event is mixed and limited.
@@ -128,7 +135,7 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
         JUMP => EventMix::sfx(-8.0, 2, 0.05),
         LAND => EventMix::sfx(-7.0, 2, 0.08),
         DASH => EventMix::sfx(-5.0, 2, 0.1),
-        FOOTSTEP => EventMix {
+        FOOTSTEP | FOOTSTEP_MOSS | FOOTSTEP_CRYSTAL | FOOTSTEP_METAL => EventMix {
             volume_jitter_db: 2.5,
             pitch_jitter: 0.1,
             ..EventMix::sfx(-15.0, 3, 0.06)
@@ -170,9 +177,21 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::ui(-6.0, 0.04)
         },
         RARE_ITEM => EventMix::ui(-3.0, 0.3),
-        AMBIENCE_CAVE => EventMix {
+        AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY => EventMix {
             bus: Bus::Ambience,
             ..EventMix::ui(-8.0, 0.0)
+        },
+        "hazard_conveyor" => EventMix {
+            max_distance: 300.0,
+            ..EventMix::sfx(-14.0, 1, 0.0)
+        },
+        "hazard_steam_vent" | "hazard_vent_warning" => EventMix {
+            max_distance: 320.0,
+            ..EventMix::sfx(-9.0, 3, 0.1)
+        },
+        "swarm_buzz" | "burrower_dig" => EventMix {
+            max_distance: 240.0,
+            ..EventMix::sfx(-13.0, 2, 1.2)
         },
         _ => default_mix(category),
     }
@@ -324,19 +343,61 @@ impl VoiceLimiter {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Track {
     Title,
+    /// Exploration music of the current biome (see [`explore_track`]).
     Explore,
     Combat,
     /// Boss fight (forced while a boss is engaged in the zone).
     Boss,
+    /// The second boss's own theme (the Kilnwraith).
+    Boss2,
 }
 
 impl Track {
+    /// Manifest name in the ruins (the default biome); [`Track::name_in`] for any biome.
     pub const fn manifest_name(self) -> &'static str {
         match self {
             Track::Title => "title_menu",
             Track::Explore => "exploration_ruins",
             Track::Combat | Track::Boss => "combat_boss",
+            Track::Boss2 => "boss_kilnwraith",
         }
+    }
+
+    /// Manifest name with the biome's own exploration theme.
+    pub fn name_in(self, biome: &str) -> &'static str {
+        match self {
+            Track::Explore => explore_track(biome),
+            t => t.manifest_name(),
+        }
+    }
+}
+
+/// Exploration theme per biome (`zone.biome` ids).
+pub fn explore_track(biome: &str) -> &'static str {
+    match biome {
+        "crystal" => "exploration_caverns",
+        "foundry" => "exploration_foundry",
+        _ => "exploration_ruins",
+    }
+}
+
+/// Ambience bed per biome.
+pub fn ambience_event(biome: &str) -> &'static str {
+    match biome {
+        "crystal" => ev::AMBIENCE_CRYSTAL,
+        "foundry" => ev::AMBIENCE_FOUNDRY,
+        _ => ev::AMBIENCE_CAVE,
+    }
+}
+
+/// Footstep event per surface (`logic::zone::Surface`).
+pub fn footstep_event(surface: super::zone::Surface) -> &'static str {
+    use super::zone::Surface;
+    match surface {
+        Surface::Stone => ev::FOOTSTEP,
+        Surface::Moss => ev::FOOTSTEP_MOSS,
+        Surface::Crystal => ev::FOOTSTEP_CRYSTAL,
+        Surface::Metal => ev::FOOTSTEP_METAL,
     }
 }
 
@@ -599,16 +660,68 @@ mod tests {
             ev::JOINED,
             ev::LEFT,
             ev::AMBIENCE_CAVE,
+            ev::AMBIENCE_CRYSTAL,
+            ev::AMBIENCE_FOUNDRY,
+            ev::FOOTSTEP_MOSS,
+            ev::FOOTSTEP_CRYSTAL,
+            ev::FOOTSTEP_METAL,
+            ev::WAYPOINT,
+            ev::WAYPOINT_TRAVEL,
+            "hazard_steam_vent",
+            "hazard_vent_warning",
+            "hazard_crumble",
+            "hazard_conveyor",
+            "bulwark_bash",
+            "bulwark_block",
+            "burrower_erupt",
+            "lobber_launch",
+            "lobber_burst",
+            "swarm_dart",
+            "kilnwraith_roar",
+            "kilnwraith_dash",
+            "kilnwraith_dive",
+            "kilnwraith_fan",
         ] {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
+        }
+        // Every biome has its music, ambience and footsteps.
+        for biome in ["ruins", "crystal", "foundry"] {
+            assert!(bank.get(ambience_event(biome)).unwrap().looping, "{biome}");
+            assert_eq!(
+                bank.get(ambience_event(biome)).unwrap().mix.bus,
+                Bus::Ambience
+            );
+        }
+        for surface in [
+            crate::logic::zone::Surface::Stone,
+            crate::logic::zone::Surface::Moss,
+            crate::logic::zone::Surface::Crystal,
+            crate::logic::zone::Surface::Metal,
+        ] {
+            assert!(bank.get(footstep_event(surface)).is_some(), "{surface:?}");
+        }
+        // Every enemy sound named in the roster exists.
+        for k in &crate::logic::enemy_ai::catalog().kinds {
+            let s = &k.sounds;
+            for e in [&s.attack, &s.death, &s.idle, &s.roar, &s.block]
+                .into_iter()
+                .flatten()
+                .chain(s.attacks.values())
+            {
+                assert!(bank.get(e).is_some(), "{}: sound {e}", k.key);
+            }
         }
         assert_eq!(bank.get(ev::SWING).unwrap().paths.len(), 3);
         assert!(bank.get(ev::AMBIENCE_CAVE).unwrap().looping);
         assert_eq!(bank.get(ev::AMBIENCE_CAVE).unwrap().mix.bus, Bus::Ambience);
         let music = include_str!("../../../../godot/assets/audio/music/manifest.json");
         let tracks = parse_music_manifest(music).unwrap();
-        for t in [Track::Title, Track::Explore, Track::Combat] {
+        for t in [Track::Title, Track::Explore, Track::Combat, Track::Boss2] {
             assert!(tracks.contains_key(t.manifest_name()), "{t:?}");
+        }
+        for biome in ["ruins", "crystal", "foundry"] {
+            let name = Track::Explore.name_in(biome);
+            assert!(tracks[name].loop_end.is_some(), "{biome}: {name}");
         }
         assert_eq!(tracks["exploration_ruins"].loop_end, Some(72.0));
         assert_eq!(tracks["title_menu"].loop_end, None);
