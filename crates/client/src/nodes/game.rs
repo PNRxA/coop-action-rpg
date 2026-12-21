@@ -264,7 +264,9 @@ impl INode for Game {
             return;
         };
         let quit = std::mem::take(&mut self.rpg.quit_requested);
+        let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
+        perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
         if keep {
             self.session = Some(s);
         } else {
@@ -376,6 +378,49 @@ fn install_skill_data() {
         ),
         Err(e) => godot_warn!("skills data: {e}; using the built-in copy"),
     }
+}
+
+thread_local! {
+    /// `--perf-log`: session tick times (µs) since the last report, and when that was.
+    static PERF: std::cell::RefCell<(Vec<u64>, f64)> = const { std::cell::RefCell::new((Vec::new(), 0.0)) };
+}
+
+/// `--perf-log`: every 5 s, the session tick's average / 99th percentile / worst time and what
+/// was in the scene (profiling busy co-op scenes).
+fn perf_sample(s: &Session, usec: u64) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let on = *ON.get_or_init(|| {
+        Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .any(|a| a.to_string() == "--perf-log")
+    });
+    if !on {
+        return;
+    }
+    PERF.with(|p| {
+        let mut p = p.borrow_mut();
+        p.0.push(usec);
+        if s.time as f64 - p.1 < 5.0 {
+            return;
+        }
+        p.1 = s.time as f64;
+        let mut v = std::mem::take(&mut p.0);
+        v.sort_unstable();
+        let n = v.len().max(1);
+        let avg = v.iter().sum::<u64>() as f64 / n as f64 / 1000.0;
+        let p99 = v[(n * 99 / 100).min(v.len().saturating_sub(1))] as f64 / 1000.0;
+        let max = v.last().copied().unwrap_or(0) as f64 / 1000.0;
+        let nodes = godot::classes::Performance::singleton()
+            .get_monitor(godot::classes::performance::Monitor::OBJECT_NODE_COUNT);
+        godot_print!(
+            "[perf] t={:.0} ticks={n} avg={avg:.2}ms p99={p99:.2}ms max={max:.2}ms enemies={} remotes={} nodes={nodes}",
+            s.time,
+            s.enemies.len(),
+            s.remotes.len()
+        );
+    });
 }
 
 fn check_input_map() {
