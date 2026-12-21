@@ -36,7 +36,11 @@ const MANIFEST_PATH: &str = "res://assets/characters/anim.json";
 /// Decoded layer sheets kept in memory (each ~1.2 MB).
 const SHEET_CACHE: usize = 48;
 /// Composed looks kept alive for reuse.
-const LOOK_CACHE: usize = 40;
+const LOOK_CACHE: usize = 64;
+/// Of those, looks no character wears any more (kept for someone changing back, or the next
+/// player in the same outfit). Each look is 1.2-2.4 MB of texture memory: keeping every look
+/// ever seen made a long session's memory climb by ~2.4 MB per outfit change.
+const UNUSED_LOOKS: usize = 8;
 
 static LAYERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -89,7 +93,10 @@ thread_local! {
     static LOGGED: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
     /// path -> decoded pixels, with a use counter for eviction.
     static IMAGES: RefCell<HashMap<String, CachedImage>> = RefCell::new(HashMap::new());
-    static COMPOSED: RefCell<HashMap<u64, (ComposedLook, u64)>> = RefCell::new(HashMap::new());
+    /// Composed looks: (textures, last use tick, frame it was finished in).
+    static COMPOSED: RefCell<HashMap<u64, (ComposedLook, u64, u64)>> = RefCell::new(HashMap::new());
+    /// Frames seen by `pump` (a just-finished look is kept until its rigs had a frame to take it).
+    static FRAME: RefCell<u64> = const { RefCell::new(0) };
     static TICK: RefCell<u64> = const { RefCell::new(0) };
     static STATS: RefCell<(u64, u64)> = const { RefCell::new((0, 0)) };
     /// Imported file of each sheet (from its `.import` remap; `None` = read it through Godot).
@@ -347,7 +354,21 @@ fn finish(done: Done) -> Option<ComposedLook> {
         {
             m.remove(&old);
         }
-        m.insert(done.key, (look.clone(), now));
+        // Looks only this cache holds (no sprite shows them), oldest first, beyond the few
+        // worth keeping.
+        let frame = FRAME.with(|f| *f.borrow());
+        let mut unused: Vec<(u64, u64)> = m
+            .iter()
+            .filter(|(_, (l, _, born))| *born + 2 < frame && l.sheet.get_reference_count() <= 1)
+            .map(|(k, (_, t, _))| (*t, *k))
+            .collect();
+        if unused.len() > UNUSED_LOOKS {
+            unused.sort_unstable();
+            for (_, k) in &unused[..unused.len() - UNUSED_LOOKS] {
+                m.remove(k);
+            }
+        }
+        m.insert(done.key, (look.clone(), now, frame));
     });
     Some(look)
 }
@@ -427,6 +448,7 @@ fn look_ready(key: u64) -> Ready {
 /// budget; rigs waiting for them pick them up in their next `advance`).
 pub fn pump() {
     let _span = crate::logic::perf::span(crate::logic::perf::Sys::Compose);
+    FRAME.with(|f| *f.borrow_mut() += 1);
     let t0 = std::time::Instant::now();
     let over = || t0.elapsed().as_secs_f64() * 1000.0 >= UPLOAD_BUDGET_MS;
     let mut finished = false;
