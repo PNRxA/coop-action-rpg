@@ -14,6 +14,7 @@ use super::appearance_rig::AppearanceRig;
 use super::{gv, layers, lv};
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, Contacts, Controller, MoveInput, StepEvents};
+use crate::logic::stats::CombatProfile;
 
 pub const HURTBOX: V2 = V2::new(10.0, 26.0);
 const RESPAWN_DELAY: f32 = 2.0;
@@ -100,6 +101,18 @@ impl PlayerAvatar {
         }
         self.level = level;
         self.controller.speed_mul = (1.0 + speed_pct as f32 / 100.0).clamp(0.5, 2.0);
+    }
+
+    /// Applies derived combat stats: HP pool, run speed, dash cooldown and weapon timing/reach.
+    pub fn apply_combat(&mut self, p: &CombatProfile, level: u16) {
+        let speed_pct = ((p.speed_mul - 1.0) * 100.0).round() as i32;
+        self.set_stats(p.max_hp, speed_pct, level);
+        let params = &mut self.controller.params;
+        params.dash_cooldown = p.dash_cooldown;
+        params.attack_cooldown = p.weapon.cooldown;
+        params.attack_time = p.attack_time;
+        params.attack_active = p.attack_time * 0.46;
+        params.attack_reach = p.weapon.reach;
     }
 
     pub fn feet(&self) -> V2 {

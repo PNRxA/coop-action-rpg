@@ -39,6 +39,8 @@ pub struct MoveParams {
     pub hurt_time: f32,
     pub invuln_time: f32,
     pub hurt_knockback: V2,
+    /// Melee hitbox reach multiplier (weapon class).
+    pub attack_reach: f32,
 }
 
 impl Default for MoveParams {
@@ -67,6 +69,7 @@ impl Default for MoveParams {
             hurt_time: 0.25,
             invuln_time: 1.0,
             hurt_knockback: V2::new(150.0, 190.0),
+            attack_reach: 1.0,
         }
     }
 }
@@ -316,15 +319,20 @@ impl Controller {
             return None;
         }
         let f = f32::from(self.facing);
+        let k = p.attack_reach.clamp(0.5, 2.0);
         let rect = match self.attack_dir {
             AttackDir::Side => Rect::new(
-                if f > 0.0 { feet.x + 2.0 } else { feet.x - 32.0 },
+                if f > 0.0 {
+                    feet.x + 2.0
+                } else {
+                    feet.x - 2.0 - 30.0 * k
+                },
                 feet.y - 30.0,
-                30.0,
+                30.0 * k,
                 24.0,
             ),
-            AttackDir::Up => Rect::new(feet.x - 15.0, feet.y - 58.0, 30.0, 30.0),
-            AttackDir::Down => Rect::new(feet.x - 13.0, feet.y - 4.0, 26.0, 28.0),
+            AttackDir::Up => Rect::new(feet.x - 15.0, feet.y - 28.0 - 30.0 * k, 30.0, 30.0 * k),
+            AttackDir::Down => Rect::new(feet.x - 13.0, feet.y - 4.0, 26.0, 28.0 * k),
         };
         Some((rect, self.attack_dir))
     }
@@ -563,6 +571,23 @@ mod tests {
             c.step(DT, &MoveInput::default(), AIR, V2::ZERO);
         }
         assert!(c.attack_hitbox(V2::ZERO).is_none());
+    }
+
+    #[test]
+    fn reach_scales_hitbox() {
+        let atk = MoveInput {
+            attack_pressed: true,
+            ..Default::default()
+        };
+        let mut short = Controller::default();
+        let mut long = Controller::default();
+        long.params.attack_reach = 1.5;
+        short.step(DT, &atk, GROUND, V2::ZERO);
+        long.step(DT, &atk, GROUND, V2::ZERO);
+        let (a, _) = short.attack_hitbox(V2::ZERO).unwrap();
+        let (b, _) = long.attack_hitbox(V2::ZERO).unwrap();
+        assert!(b.size.x > a.size.x);
+        assert_eq!(a.size.x, 30.0, "default reach unchanged");
     }
 
     #[test]

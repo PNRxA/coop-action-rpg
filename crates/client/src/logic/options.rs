@@ -4,6 +4,7 @@
 //! godot --path godot -- --connect=ws://127.0.0.1:7777 --world=test --name=Ada --bot
 //! godot --path godot -- --solo
 //! godot --path godot -- --customise
+//! godot --path godot -- --solo --rpg-selftest --shots=/tmp/shots
 //! ```
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -20,6 +21,10 @@ pub struct LaunchOptions {
     pub customise: bool,
     /// Save-profile suffix, so several local instances don't share a save file.
     pub profile: Option<String>,
+    /// Run the scripted RPG-layer self-test (see `nodes/game/selftest.rs`).
+    pub rpg_selftest: bool,
+    /// Directory to save self-test screenshots into (needs a non-headless renderer).
+    pub shots: Option<String>,
 }
 
 impl LaunchOptions {
@@ -43,6 +48,8 @@ impl LaunchOptions {
                 "--solo" => o.solo = true,
                 "--bot" => o.bot = true,
                 "--customise" => o.customise = true,
+                "--rpg-selftest" => o.rpg_selftest = true,
+                "--shots" => o.shots = val.filter(|v| !v.is_empty()),
                 _ => {}
             }
         }
@@ -78,7 +85,11 @@ mod tests {
             "--bot",
             "--profile=a/../b",
             "--unknown",
+            "--rpg-selftest",
+            "--shots=/tmp/x",
         ]);
+        assert!(o.rpg_selftest);
+        assert_eq!(o.shots.as_deref(), Some("/tmp/x"));
         assert_eq!(o.connect.as_deref(), Some("ws://h:1"));
         assert_eq!(o.world.as_deref(), Some("w"));
         assert_eq!(o.name.as_deref(), Some("Ada"));
