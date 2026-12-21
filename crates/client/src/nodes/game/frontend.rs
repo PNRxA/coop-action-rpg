@@ -182,6 +182,9 @@ impl Game {
         shade.set_size(Vector2::new(278.0, 360.0));
         shade.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&shade);
+        // Lantern glow, light shafts and motes over the backdrop (`nodes/title_fx.rs`).
+        let glow = crate::nodes::title_fx::TitleGlow::new_alloc();
+        root.add_child(&glow);
         let mut col = vbox(6);
         col.set_position(Vector2::new(24.0, 24.0));
         col.set_custom_minimum_size(Vector2::new(230.0, 0.0));

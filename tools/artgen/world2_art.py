@@ -291,74 +291,133 @@ def _wrap_rect(img, x0, y0, x1, y1, col):
             img[max(0, int(y0)):min(BH, int(y1)), a:b] = col
 
 
-def foundry_far():
+def _vgrad(stops):
+    """Vertical gradient image (BH x BW) from (t, colour) stops, 2x2-dithered between bands."""
     img = np.zeros((BH, BW, 4), dtype=np.uint8)
-    stops = [(0.0, hx("120b10")), (0.45, hx("1e1218")), (0.75, hx("3a1a1a")), (1.0, hx("1e1218"))]
     for y in range(BH):
         t = y / (BH - 1)
         for i in range(len(stops) - 1):
             if stops[i][0] <= t <= stops[i + 1][0]:
                 a, b = stops[i], stops[i + 1]
-                f = (t - a[0]) / (b[0] - a[0])
+                f = (t - a[0]) / max(b[0] - a[0], 1e-6)
                 break
         for x in range(BW):
             thr = ((x % 2) * 2 + (y % 2)) / 4.0 + 0.125
             img[y, x] = b[1] if f > thr * 0.9 + 0.05 else a[1]
-    # distant furnace glow band near the horizon
-    for x in range(BW):
-        h = 250 + 10 * _periodic(x, 501)
-        for y in range(int(h) - 30, int(h)):
-            if (x + y) % 2 == 0 or y > h - 12:
-                img[y, x] = hx("3a1a1c")
-    # far smokestacks with ember-lit tops
-    sil = hx("1a1016")
-    for x in range(BW):
-        img[int(262 + 8 * _periodic(x, 503)):, x] = sil
-    for i, (sx, top, w) in enumerate(((40, 110, 18), (130, 150, 12), (250, 90, 22), (360, 140, 14),
-                                      (470, 100, 20), (580, 160, 12))):
-        _wrap_rect(img, sx - w / 2, top, sx + w / 2, 270, sil)
-        _wrap_rect(img, sx - w / 2 - 2, top, sx + w / 2 + 2, top + 4, hx("2a1a1e"))
-        for k in range(3):     # glowing mouth + smoke wisps
-            _wrap_rect(img, sx - w / 2 + 2, top + 1, sx + w / 2 - 2, top + 2, hx("8a3a28"))
-            cy = top - 12 - k * 16
+    return img
+
+
+# Cinderworks backdrop palette: cool slate darks so the hot accents (and the playfield's brass
+# and embers) pop; value steps far (lightest haze) > mid (darker silhouettes) > near (black).
+FW_SKY = (hx("0b0c18"), hx("121428"), hx("1b1d34"), hx("272540"))
+FW_GLOW = (hx("3c2238"), hx("5a2a30"), hx("8a3a2a"))
+FW_FAR_SIL, FW_FAR_RIM = hx("17182c"), hx("23243c")
+FW_MID_SIL, FW_MID_RIM, FW_MID_EDGE = hx("101120"), hx("24263c"), hx("1a1b2e")
+FW_HOT = (hx("7a2a22"), hx("c4502a"), hx("f08a3a"), hx("ffd27a"))
+
+
+def foundry_far():
+    img = _vgrad([(0.0, FW_SKY[0]), (0.3, FW_SKY[1]), (0.55, FW_SKY[2]), (0.7, FW_SKY[3]),
+                  (0.8, FW_GLOW[0]), (0.9, FW_GLOW[1]), (1.0, FW_GLOW[1])])
+    # Rolling smoke clouds high up (cool, low contrast).
+    for i in range(9):
+        cx = (i + R.hash01(i, 551)) * BW / 9
+        cy = 40 + R.hash01(i, 552) * 70
+        for k in range(4):
             for ox in (-BW, 0, BW):
-                m = R.ellipse(BW, BH, sx + ox + k * 6 * (1 if i % 2 else -1), cy, 9 + k * 4, 5 + k * 2)
-                img[m & (img[..., 0] < 40)] = hx("24161c")
+                m = R.ellipse(BW, BH, cx + ox + k * 14 - 20, cy + (k % 2) * 5, 22 + 6 * (k % 3), 7 + 2 * (k % 2))
+                dm = m & (((np.indices((BH, BW))[0] + np.indices((BH, BW))[1]) % 2) == 0)
+                img[dm] = FW_SKY[2]
+    # Distant foundry halls: sawtooth roofs, tall stacks, a few hot windows.
+    base = 268
+    for x in range(BW):
+        img[int(base + 6 * _periodic(x, 561)):, x] = FW_FAR_SIL
+    halls = ((30, 90, 196), (150, 70, 214), (250, 110, 184), (395, 80, 204), (505, 105, 190))
+    for hxp, w, top in halls:
+        _wrap_rect(img, hxp, top, hxp + w, base + 10, FW_FAR_SIL)
+        for k in range(int(w // 14)):          # sawtooth roof
+            x0 = hxp + k * 14
+            _wrap_poly(img, [(x0, top), (x0 + 10, top - 9), (x0 + 11, top - 9), (x0 + 11, top), (x0 + 14, top)],
+                       FW_FAR_SIL)
+            _wrap_rect(img, x0 + 10, top - 9, x0 + 11, top, FW_FAR_RIM)
+        for wy in range(top + 10, base - 6, 14):  # window rows, sparsely lit
+            for k in range(int(w // 9)):
+                wx = hxp + 4 + k * 9
+                hv = R.hash01(hxp, wy, k, 563)
+                if hv < 0.18:
+                    _wrap_rect(img, wx, wy, wx + 3, wy + 5, FW_HOT[2] if hv < 0.06 else FW_HOT[1])
+                elif hv < 0.5:
+                    _wrap_rect(img, wx, wy, wx + 3, wy + 5, FW_FAR_RIM)
+    stacks = ((70, 70, 10), (180, 40, 8), (300, 56, 12), (440, 30, 9), (560, 64, 11), (615, 96, 7))
+    for i, (sx, top, w) in enumerate(stacks):
+        _wrap_rect(img, sx - w / 2, top, sx + w / 2, base, FW_FAR_SIL)
+        _wrap_rect(img, sx - w / 2 - 2, top, sx + w / 2 + 2, top + 3, FW_FAR_RIM)
+        _wrap_rect(img, sx - w / 2, top + 3, sx + w / 2, top + 4, FW_HOT[1])   # ember-lit mouth
+        for k in range(4):                     # smoke plume drifting right
+            cy = top - 10 - k * 13
+            for ox in (-BW, 0, BW):
+                m = R.ellipse(BW, BH, sx + ox + k * 7, cy, 6 + k * 3, 4 + k * 1.5)
+                img[m] = FW_SKY[2] if k < 2 else FW_SKY[1]
+    # Low ground haze over the hall bases: the warm glow band bleeding up.
+    for y in range(base - 16, base + 4):
+        for x in range(BW):
+            if (x + y) % 2 == 0 and R.hash01(x, y, 571) < 0.5 * (y - base + 16) / 20:
+                img[y, x] = FW_GLOW[0]
     img[..., 3] = 255
     return img
 
 
 def foundry_mid():
     img = np.zeros((BH, BW, 4), dtype=np.uint8)
-    dark, edge, glow = hx("24161c"), hx("3a2228"), hx("7a3426")
-    # girder gantries and big pipes
+    sil, rim, edge = FW_MID_SIL, FW_MID_RIM, FW_MID_EDGE
+    # floor of machinery
     for x in range(BW):
-        img[int(300 + 10 * _periodic(x, 511)):, x] = dark
+        img[int(306 + 8 * _periodic(x, 511)):, x] = sil
+    # truss towers with lattice
     for gx in (60, 220, 380, 540):
-        _wrap_rect(img, gx - 5, 120, gx + 5, 310, dark)
-        for y in range(130, 300, 22):     # lattice
-            for k in range(10):
+        _wrap_rect(img, gx - 6, 120, gx + 6, 312, sil)
+        _wrap_rect(img, gx - 6, 120, gx - 5, 312, rim)
+        for y in range(130, 300, 20):
+            for k in range(12):
                 for ox in (-BW, 0, BW):
-                    xx = gx - 5 + k + ox
-                    yy = y + k
+                    xx, yy = gx - 6 + k + ox, y + k
                     if 0 <= xx < BW and 0 <= yy < BH:
                         img[yy, xx] = edge
-    _wrap_rect(img, 0, 140, BW, 150, dark)                       # gantry beam
-    _wrap_rect(img, 0, 140, BW, 141, edge)
-    for py, r in ((200, 9), (232, 6)):                          # horizontal pipes
-        _wrap_rect(img, 0, py - r, BW, py + r, dark)
-        _wrap_rect(img, 0, py - r, BW, py - r + 1, edge)
-        for x in range(0, BW, 80):
-            _wrap_rect(img, x + (py % 40), py - r - 2, x + (py % 40) + 6, py + r + 2, edge)
-    # hanging buckets with molten glow
+    _wrap_rect(img, 0, 136, BW, 146, sil)                       # gantry beam
+    _wrap_rect(img, 0, 136, BW, 137, rim)
+    for x in range(0, BW, 16):                                   # beam rivets
+        _wrap_rect(img, x + 5, 141, x + 6, 142, rim)
+    for py, r in ((206, 8), (236, 5)):                           # horizontal pipes
+        _wrap_rect(img, 0, py - r, BW, py + r, sil)
+        _wrap_rect(img, 0, py - r, BW, py - r + 1, rim)
+        for x in range(0, BW, 80):                               # flanges
+            _wrap_rect(img, x + (py % 40), py - r - 2, x + (py % 40) + 5, py + r + 2, edge)
+            _wrap_rect(img, x + (py % 40), py - r - 2, x + (py % 40) + 5, py - r - 1, rim)
+    # a big idle cog behind the beam
+    for ox in (-BW, 0, BW):
+        cog = R.ellipse(BW, BH, 300 + ox, 120, 26, 26)
+        for a in range(0, 360, 30):
+            c, s_ = math.cos(math.radians(a)), math.sin(math.radians(a))
+            cog |= R.capsule(BW, BH, (300 + ox + 24 * c, 120 + 24 * s_), (300 + ox + 31 * c, 120 + 31 * s_), 3)
+        hole = R.ellipse(BW, BH, 300 + ox, 120, 8, 8)
+        img[cog & ~hole & (img[..., 3] == 0)] = edge
+    # hanging ladles of molten metal: the hot accents
     for i, bx in enumerate((140, 300, 460, 610)):
-        _wrap_rect(img, bx, 150, bx + 1, 175 + (i % 2) * 20, edge)
-        _wrap_poly(img, [(bx - 9, 175 + (i % 2) * 20), (bx + 10, 175 + (i % 2) * 20), (bx + 7, 190 + (i % 2) * 20),
-                         (bx - 6, 190 + (i % 2) * 20)], dark)
-        _wrap_rect(img, bx - 7, 176 + (i % 2) * 20, bx + 8, 178 + (i % 2) * 20, glow)
+        y0 = 160 + (i % 2) * 22
+        _wrap_rect(img, bx, 146, bx + 1, y0, rim)
+        _wrap_poly(img, [(bx - 10, y0), (bx + 11, y0), (bx + 8, y0 + 14), (bx - 7, y0 + 14)], sil)
+        _wrap_rect(img, bx - 8, y0 + 1, bx + 9, y0 + 3, FW_HOT[2])
+        _wrap_rect(img, bx - 6, y0 + 1, bx + 7, y0 + 2, FW_HOT[3])
+        for k in range(3):                                        # dripping glow
+            _wrap_rect(img, bx - 3 + k * 3, y0 + 14 + k * 2, bx - 2 + k * 3, y0 + 16 + k * 2, FW_HOT[1])
+    # furnace mouths in the machinery floor
+    for i, fx in enumerate((100, 330, 500)):
+        _wrap_rect(img, fx - 12, 296, fx + 12, 312, sil)
+        _wrap_rect(img, fx - 12, 296, fx + 12, 297, rim)
+        _wrap_rect(img, fx - 8, 301, fx + 8, 310, FW_HOT[0])
+        _wrap_rect(img, fx - 6, 303, fx + 6, 310, FW_HOT[1])
+        _wrap_rect(img, fx - 3, 306, fx + 3, 310, FW_HOT[2])
     img[..., 3] = np.where(img[..., :3].sum(-1) > 0, 255, 0)
-    # Keep the mid layer low-contrast so enemies read in front of it.
-    img[..., :3] = (img[..., :3].astype(np.float32) * 0.72).astype(np.uint8)
     return img
 
 

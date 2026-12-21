@@ -1,0 +1,26 @@
+{
+  "lights": {
+    "light_s": {
+      "path": "res://assets/lights/light_s.png",
+      "radius": 48
+    },
+    "light_m": {
+      "path": "res://assets/lights/light_m.png",
+      "radius": 80
+    },
+    "light_l": {
+      "path": "res://assets/lights/light_l.png",
+      "radius": 128
+    },
+    "light_glint": {
+      "path": "res://assets/lights/light_glint.png",
+      "radius": 16
+    }
+  },
+  "fog": {
+    "ruins": "res://assets/lights/fog_ruins.png",
+    "crystal": "res://assets/lights/fog_crystal.png",
+    "foundry": "res://assets/lights/fog_foundry.png"
+  },
+  "shaft": "res://assets/lights/shaft.png"
+}

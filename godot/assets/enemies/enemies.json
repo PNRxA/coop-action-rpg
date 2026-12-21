@@ -47,7 +47,48 @@
     ],
     "hp_tier": "low",
     "contact_damage": true,
-    "behaviour": "patrols ground, turns at ledges/walls"
+    "behaviour": "patrols ground, turns at ledges/walls",
+    "fx": {
+      "shellgrub_glow": {
+        "sheet": "res://assets/enemies/shellgrub_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 1,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "hurt": {
+            "row": 2,
+            "frames": 1,
+            "fps": 1,
+            "loop": false
+          },
+          "death": {
+            "row": 3,
+            "frames": 4,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
   },
   "gloam_moth": {
     "name": "Gloam Moth",
@@ -97,7 +138,48 @@
     ],
     "hp_tier": "low",
     "contact_damage": true,
-    "behaviour": "hovers, then dives at player (dive row)"
+    "behaviour": "hovers, then dives at player (dive row)",
+    "fx": {
+      "gloam_moth_glow": {
+        "sheet": "res://assets/enemies/gloam_moth_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          18,
+          17
+        ],
+        "columns": 4,
+        "animations": {
+          "hover": {
+            "row": 0,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          },
+          "dive": {
+            "row": 1,
+            "frames": 4,
+            "fps": 12,
+            "loop": false
+          },
+          "hurt": {
+            "row": 2,
+            "frames": 1,
+            "fps": 1,
+            "loop": false
+          },
+          "death": {
+            "row": 3,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
   },
   "bloomspitter": {
     "name": "Bloomspitter",
@@ -155,6 +237,45 @@
     ],
     "projectile_frame": 2,
     "fx": {
+      "bloomspitter_glow": {
+        "sheet": "res://assets/enemies/bloomspitter_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 6,
+            "loop": true
+          },
+          "attack": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": false
+          },
+          "hurt": {
+            "row": 2,
+            "frames": 1,
+            "fps": 1,
+            "loop": false
+          },
+          "death": {
+            "row": 3,
+            "frames": 4,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      },
       "bloomspitter_glob": {
         "sheet": "res://assets/enemies/bloomspitter_glob.png",
         "cell": [
@@ -250,7 +371,66 @@
     "hp_tier": "high",
     "contact_damage": true,
     "behaviour": "walks; on sight plays windup then charge (loop) until it hits a wall -> stun",
-    "weak_point": "stun state takes extra damage"
+    "weak_point": "stun state takes extra damage",
+    "fx": {
+      "stonehorn_glow": {
+        "sheet": "res://assets/enemies/stonehorn_glow.png",
+        "cell": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          47
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "walk": {
+            "row": 1,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "windup": {
+            "row": 2,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "charge": {
+            "row": 3,
+            "frames": 4,
+            "fps": 14,
+            "loop": true
+          },
+          "stun": {
+            "row": 4,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "hurt": {
+            "row": 5,
+            "frames": 1,
+            "fps": 1,
+            "loop": false
+          },
+          "death": {
+            "row": 6,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
   },
   "driplurk": {
     "name": "Driplurk",
@@ -444,6 +624,51 @@
       47
     ],
     "fx": {
+      "colossus_glow": {
+        "sheet": "res://assets/enemies/colossus_glow.png",
+        "cell": [
+          96,
+          96
+        ],
+        "anchor": [
+          48,
+          95
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 5,
+            "loop": true
+          },
+          "slam": {
+            "row": 1,
+            "frames": 6,
+            "fps": 10,
+            "loop": false
+          },
+          "volley": {
+            "row": 2,
+            "frames": 6,
+            "fps": 10,
+            "loop": false
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 2,
+            "fps": 10,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 6,
+            "fps": 6,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      },
       "colossus_orb": {
         "sheet": "res://assets/enemies/colossus_orb.png",
         "cell": [
@@ -566,7 +791,66 @@
     "hp_tier": "mid",
     "contact_damage": true,
     "behaviour": "walks behind a riveted slab that blocks side hits from the front; turns slowly; windup (slab raised) -> bash (slab thrust) -> recover (slab lowered: guard down)",
-    "weak_point": "its back, or from above/below (pogo / up-slash)"
+    "weak_point": "its back, or from above/below (pogo / up-slash)",
+    "fx": {
+      "anvilback_glow": {
+        "sheet": "res://assets/enemies/anvilback_glow.png",
+        "cell": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          47
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "walk": {
+            "row": 1,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "windup": {
+            "row": 2,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "bash": {
+            "row": 3,
+            "frames": 2,
+            "fps": 10,
+            "loop": false
+          },
+          "recover": {
+            "row": 4,
+            "frames": 3,
+            "fps": 5,
+            "loop": false
+          },
+          "hurt": {
+            "row": 5,
+            "frames": 1,
+            "fps": 1,
+            "loop": false
+          },
+          "death": {
+            "row": 6,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
   },
   "slagworm": {
     "name": "Slagworm",
@@ -634,7 +918,66 @@
     ],
     "hp_tier": "mid",
     "contact_damage": true,
-    "behaviour": "burrow row = ash trail while under the floor (untouchable); rumble = telegraph mound; erupt -> exposed (vulnerable) -> dive"
+    "behaviour": "burrow row = ash trail while under the floor (untouchable); rumble = telegraph mound; erupt -> exposed (vulnerable) -> dive",
+    "fx": {
+      "slagworm_glow": {
+        "sheet": "res://assets/enemies/slagworm_glow.png",
+        "cell": [
+          48,
+          48
+        ],
+        "anchor": [
+          24,
+          47
+        ],
+        "columns": 5,
+        "animations": {
+          "burrow": {
+            "row": 0,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "rumble": {
+            "row": 1,
+            "frames": 4,
+            "fps": 12,
+            "loop": true
+          },
+          "erupt": {
+            "row": 2,
+            "frames": 4,
+            "fps": 12,
+            "loop": false
+          },
+          "exposed": {
+            "row": 3,
+            "frames": 4,
+            "fps": 6,
+            "loop": true
+          },
+          "dive": {
+            "row": 4,
+            "frames": 3,
+            "fps": 8,
+            "loop": false
+          },
+          "hurt": {
+            "row": 5,
+            "frames": 1,
+            "fps": 1,
+            "loop": false
+          },
+          "death": {
+            "row": 6,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
   },
   "cinderpot": {
     "name": "Cinderpot",
@@ -703,6 +1046,57 @@
       11
     ],
     "fx": {
+      "cinderpot_glow": {
+        "sheet": "res://assets/enemies/cinderpot_glow.png",
+        "cell": [
+          32,
+          32
+        ],
+        "anchor": [
+          16,
+          31
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 4,
+            "loop": true
+          },
+          "walk": {
+            "row": 1,
+            "frames": 6,
+            "fps": 8,
+            "loop": true
+          },
+          "windup": {
+            "row": 2,
+            "frames": 3,
+            "fps": 6,
+            "loop": false
+          },
+          "attack": {
+            "row": 3,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "hurt": {
+            "row": 4,
+            "frames": 1,
+            "fps": 1,
+            "loop": false
+          },
+          "death": {
+            "row": 5,
+            "frames": 5,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      },
       "cinderpot_bomb": {
         "sheet": "res://assets/enemies/cinderpot_bomb.png",
         "cell": [
@@ -785,20 +1179,67 @@
     ],
     "hp_tier": "minion",
     "contact_damage": true,
-    "behaviour": "circles its target with its group; windup (flash) then dart"
+    "behaviour": "circles its target with its group; windup (flash) then dart",
+    "fx": {
+      "sparkmite_glow": {
+        "sheet": "res://assets/enemies/sparkmite_glow.png",
+        "cell": [
+          16,
+          16
+        ],
+        "anchor": [
+          8,
+          8
+        ],
+        "columns": 4,
+        "animations": {
+          "fly": {
+            "row": 0,
+            "frames": 4,
+            "fps": 14,
+            "loop": true
+          },
+          "windup": {
+            "row": 1,
+            "frames": 2,
+            "fps": 12,
+            "loop": true
+          },
+          "dart": {
+            "row": 2,
+            "frames": 2,
+            "fps": 14,
+            "loop": true
+          },
+          "hurt": {
+            "row": 3,
+            "frames": 1,
+            "fps": 1,
+            "loop": false
+          },
+          "death": {
+            "row": 4,
+            "frames": 4,
+            "fps": 10,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      }
+    }
   },
   "kilnwraith": {
     "name": "Kilnwraith",
     "kind": "boss (agile)",
     "sheet": "res://assets/enemies/kilnwraith.png",
     "cell": [
-      64,
-      64
+      96,
+      96
     ],
     "columns": 6,
     "anchor": [
-      32,
-      63
+      48,
+      95
     ],
     "facing": "right",
     "animations": {
@@ -870,8 +1311,8 @@
       }
     },
     "hitbox": [
-      19,
-      23,
+      35,
+      55,
       26,
       40
     ],
@@ -880,10 +1321,91 @@
     "behaviour": "agile boss: crouch->dash (leaves kilnwraith_flame), rise->dive (marked spot), cast (kilnwraith_bolt fan), perch (wall, shoots down)",
     "projectile": "kilnwraith_bolt",
     "projectile_spawn": [
-      42,
-      35
+      58,
+      67
     ],
     "fx": {
+      "kilnwraith_glow": {
+        "sheet": "res://assets/enemies/kilnwraith_glow.png",
+        "cell": [
+          96,
+          96
+        ],
+        "anchor": [
+          48,
+          95
+        ],
+        "columns": 6,
+        "animations": {
+          "idle": {
+            "row": 0,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "run": {
+            "row": 1,
+            "frames": 6,
+            "fps": 12,
+            "loop": true
+          },
+          "crouch": {
+            "row": 2,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "dash": {
+            "row": 3,
+            "frames": 4,
+            "fps": 14,
+            "loop": true
+          },
+          "rise": {
+            "row": 4,
+            "frames": 3,
+            "fps": 10,
+            "loop": false
+          },
+          "dive": {
+            "row": 5,
+            "frames": 3,
+            "fps": 12,
+            "loop": true
+          },
+          "perch": {
+            "row": 6,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "cast": {
+            "row": 7,
+            "frames": 4,
+            "fps": 10,
+            "loop": true
+          },
+          "roar": {
+            "row": 8,
+            "frames": 4,
+            "fps": 8,
+            "loop": true
+          },
+          "hurt": {
+            "row": 9,
+            "frames": 2,
+            "fps": 6,
+            "loop": false
+          },
+          "death": {
+            "row": 10,
+            "frames": 6,
+            "fps": 8,
+            "loop": false
+          }
+        },
+        "note": "emissive overlay (eyes, cores, flames)"
+      },
       "kilnwraith_bolt": {
         "sheet": "res://assets/enemies/kilnwraith_bolt.png",
         "cell": [

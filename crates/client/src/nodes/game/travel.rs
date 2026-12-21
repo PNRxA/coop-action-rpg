@@ -31,6 +31,7 @@ use crate::logic::movement::MoveInput;
 use crate::logic::world::{WorldDef, WorldProgress, ZONE_EXT, wire_zone};
 use crate::logic::zone::{ObjKind, Side, ZoneDef};
 use crate::nodes::enemy::{EnemyNode, SpawnInfo};
+use crate::nodes::lighting::{self, Lighting, Mood};
 use crate::nodes::props::{PropCtx, PropEvent, ZoneProps};
 use crate::nodes::sheet_sprite::enemy_kind_id;
 use crate::nodes::zone_events::ZoneEvents;
@@ -169,6 +170,8 @@ pub(super) struct ZoneFlow {
     root: Option<Gd<Node2D>>,
     pub(super) props: Option<ZoneProps>,
     backdrop: Option<Backdrop>,
+    /// Ambient, light pool and ambient particles (see `nodes/lighting.rs`).
+    pub lighting: Lighting,
     secrets: SecretWalls,
     /// Interaction hint for the HUD.
     pub prompt: Option<&'static str>,
@@ -359,6 +362,7 @@ impl ZoneFlow {
             root: None,
             props: None,
             backdrop: None,
+            lighting: Lighting::new(world_root),
             secrets: SecretWalls::default(),
             prompt: None,
             used: HashSet::new(),
@@ -467,6 +471,7 @@ impl ZoneFlow {
     pub fn free(&mut self) {
         self.close_overlay();
         self.save_progress();
+        self.lighting.free();
     }
 }
 
@@ -586,6 +591,13 @@ impl Game {
             used.insert(w.id.clone());
         }
         s.zone.props = Some(ZoneProps::new(zone, &mut root, &used));
+        let prop_lights = s
+            .zone
+            .props
+            .as_ref()
+            .map(ZoneProps::lights)
+            .unwrap_or_default();
+        s.zone.lighting.set_zone(zone, &prop_lights, &mut root);
         let belts = s.zone.props.as_ref().and_then(ZoneProps::conveyor_centre);
         crate::nodes::audio::set_loop("conveyor", "hazard_conveyor", belts, false);
         let level = balance().zone_level(id);
@@ -1393,9 +1405,13 @@ impl Game {
             }
         }
 
-        // Camera-following backdrop.
+        // Camera-following backdrop, lights and ambient particles.
+        let view = s.combat.camera.get_screen_center_position();
+        self.tick_lighting(s, view, dt);
+        let tint = s.zone.lighting.backdrop_tint();
         if let Some(b) = &mut s.zone.backdrop {
-            b.follow(s.combat.camera.get_screen_center_position());
+            b.follow(view);
+            b.set_tint(tint);
         }
 
         let (feet, alive, hurtbox, attack) = {
@@ -1660,6 +1676,89 @@ impl Game {
             let all: Vec<_> = p.chests().collect();
             (all.iter().filter(|c| c.2).count(), all.len())
         })
+    }
+
+    /// Lights for this frame: every player's lantern (local and remote), the boss, and the
+    /// boss-phase mood; then the rig assigns its light pool (see `nodes/lighting.rs`).
+    fn tick_lighting(&mut self, s: &mut Session, view: Vector2, dt: f32) {
+        let l = &mut s.zone.lighting;
+        l.begin();
+        {
+            let p = s.player.bind();
+            let mut lamp = lighting::lantern(gv(p.feet()), 0.0);
+            if !p.alive() {
+                lamp.energy *= 0.45;
+            }
+            l.push(lamp);
+        }
+        for (id, r) in &s.remotes {
+            let r = r.bind();
+            l.push(lighting::lantern(gv(r.feet()), id.0 as f32 * 3.7));
+        }
+        // Light pops from combat effects (hits, kills, heals).
+        for f in s.combat.fx.bind().light_pops() {
+            l.push(
+                lighting::Source::new(f.pos, f.color, f.strength(), lighting::LightSize::Medium)
+                    .tier(1)
+                    .halo(0.25),
+            );
+        }
+        // Projectiles glow (enemy fire warm, deflected shots green).
+        for (pos, friendly) in s.enc.shots.glows() {
+            let color = if friendly {
+                Color::from_rgba(0.6, 1.0, 0.7, 1.0)
+            } else {
+                Color::from_rgba(1.0, 0.55, 0.3, 1.0)
+            };
+            l.push(
+                lighting::Source::new(gv(pos), color, 0.6, lighting::LightSize::Small).halo(0.15),
+            );
+        }
+        let mut mood = Mood::Calm;
+        for e in s.enemies.values() {
+            let e = e.bind();
+            if !e.alive() {
+                continue;
+            }
+            let b = e.brain();
+            if e.is_boss() {
+                let wraith = b.def.ai.boss.style == "wraith";
+                if b.fight_active() {
+                    mood = Mood::Boss {
+                        phase: b.phase,
+                        wraith,
+                    };
+                }
+                let (color, energy) = if wraith {
+                    (Color::from_rgba(1.0, 0.5, 0.2, 1.0), 0.75)
+                } else {
+                    (Color::from_rgba(1.0, 0.85, 0.55, 1.0), 0.5)
+                };
+                l.push(
+                    lighting::Source::new(
+                        gv(e.center()),
+                        color,
+                        energy,
+                        lighting::LightSize::Large,
+                    )
+                    .flicker(if wraith { 0.1 } else { 0.04 })
+                    .tier(1),
+                );
+            } else if e.kind_key() == "cinderpot" {
+                l.push(
+                    lighting::Source::new(
+                        gv(e.center()),
+                        Color::from_rgba(1.0, 0.55, 0.25, 1.0),
+                        0.5,
+                        lighting::LightSize::Small,
+                    )
+                    .flicker(0.08),
+                );
+            }
+        }
+        l.set_mood(mood);
+        let props = s.zone.props.as_ref();
+        l.update(view, dt, |i| props.is_some_and(|p| p.lit(i)));
     }
 
     fn tick_tour(&mut self, s: &mut Session, dt: f32) {

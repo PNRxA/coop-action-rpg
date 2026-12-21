@@ -238,6 +238,20 @@ ENEMIES = {
 }
 
 
+def glow_overlay(sheet):
+    """Emissive overlay for an enemy sheet, frame-for-frame: its hot (amber / orange / cream)
+    and bright eye-cyan pixels. Drawn unshaded over the enemy in game, so eyes, cores and
+    flames stay bright under the lighting model."""
+    rgb = sheet[..., :3].astype(int)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    hot = (r >= 220) & (g >= 120) & (b <= 170) & (r - b >= 90)
+    cyan = (g >= 200) & (b >= 200) & (r <= 170)
+    out = np.zeros_like(sheet)
+    m = (hot | cyan) & (sheet[..., 3] > 0)
+    out[m] = sheet[m]
+    return out
+
+
 def build(out_root):
     import enemies2
     import enemies3
@@ -265,6 +279,13 @@ def build(out_root):
                          "cell": [cell, cell], "columns": cols, "anchor": anchor,
                          "facing": "right", "animations": anims}
         manifest[key].update(extra)
+        if f"{key}_glow" not in fx_all:
+            g = glow_overlay(sheet)
+            if g[..., 3].any():
+                Image.fromarray(g, "RGBA").save(os.path.join(d, f"{key}_glow.png"))
+                manifest[key].setdefault("fx", {})[f"{key}_glow"] = {
+                    "sheet": f"res://assets/enemies/{key}_glow.png", "cell": [cell, cell], "anchor": anchor,
+                    "columns": cols, "animations": anims, "note": "emissive overlay (eyes, cores, flames)"}
     for key, (fn, cell, anchor, anims_meta) in fx_all.items():
         rows = fn()
         cols = max(len(fr) for _, fr in rows)
