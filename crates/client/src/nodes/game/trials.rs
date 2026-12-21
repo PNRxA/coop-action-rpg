@@ -1265,7 +1265,11 @@ impl Game {
                     .iter()
                     .map(|p| feet.iter().any(|f| tr::on_plate(p.pos, *f)))
                     .collect();
-                let t = run.plates_tick(&s.trials.plates, &pressed, tr::plate_latch(players), dt);
+                let plates = &s.trials.plates;
+                let latch_of = |lock: u8| {
+                    tr::plate_latch_for(players, plates.iter().filter(|p| p.lock == lock).count())
+                };
+                let t = run.plates_tick_with(plates, &pressed, &latch_of, dt);
                 for lock in &t.opened {
                     godot_print!("[trial] lock {lock} opened ({players} player(s))");
                     audio::play(crate::logic::audio::ev::TRIAL_LOCK);
@@ -1400,9 +1404,11 @@ impl Game {
             sp.advance(dt);
         }
         // Plates: held / open / off, and the latch running down.
-        let latch_max = tr::plate_latch(s.remotes.len() as u32 + 1).max(0.1);
+        let players = s.remotes.len() as u32 + 1;
         for (i, (_, sp, bar)) in v.plates.iter_mut().enumerate() {
             let lock = s.trials.plates.get(i).map_or(0, |p| p.lock);
+            let n = s.trials.plates.iter().filter(|p| p.lock == lock).count();
+            let latch_max = tr::plate_latch_for(players, n).max(0.1);
             let open = run.open & (1 << lock) != 0;
             let t = run.timers.get(i).copied().unwrap_or(0.0);
             if let Some(sp) = sp {

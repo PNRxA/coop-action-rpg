@@ -1,7 +1,8 @@
 //! `--pilot-level=N`: the character a measurement run plays, the same "typical character of
 //! Combat level N" the balance simulation assumes (`logic/balance_sim.rs`): core skills at N,
 //! the others at half, every skill tree spent in its default order, uncommon gear of item
-//! level N (short blade, helm, coat, boots), and a few healing potions.
+//! level N (short blade, helm, coat, boots), the abilities found by then on its bar, and a
+//! few healing potions.
 
 use coop_protocol::{EquipSlot, Rarity};
 
@@ -35,6 +36,12 @@ pub fn typical(c: &mut Character, level: u16) {
             k % n
         });
         c.equipment.insert(slot, it);
+    }
+    // Abilities a player of that level has found by then (Lorestones along the story).
+    for (from, id) in [(4u16, "cinder_bolt"), (12, "gyre_cut"), (24, "rootquake")] {
+        if level >= from {
+            c.kit.learn(id);
+        }
     }
     let have = c.healing_potions();
     if have < u32::from(POTIONS) {

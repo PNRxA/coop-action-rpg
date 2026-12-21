@@ -298,18 +298,38 @@ pub fn build_run(base: &ZoneDef, id: &RunId) -> ZoneDef {
 
 /// Seconds a pressure plate keeps holding after everyone stepped off: long enough alone to run
 /// to the twin plate, a breath with friends (who should stand on both at once).
+///
+/// Measured with the player bot (docs/TRIALS.md, "Measured"): 8 s alone missed every lock of
+/// the vault (a climb through a shaft takes a person 6-10 s), so alone it is 12 s.
 pub fn plate_latch(players: u32) -> f32 {
     match players {
-        0 | 1 => 8.0,
+        0 | 1 => 12.0,
         2 => 2.5,
         _ => 2.0,
     }
 }
 
+/// The latch of a plate whose lock has `plates` plates: with fewer players than plates
+/// (two players at the last lock's four) somebody has to run from one plate to another, so
+/// the latch is long enough for that run.
+pub fn plate_latch_for(players: u32, plates: usize) -> f32 {
+    if players as usize >= plates {
+        plate_latch(players)
+    } else if players <= 1 {
+        // Alone at the last hall's four plates: two more seconds per extra plate.
+        plate_latch(1) + 2.0 * plates.saturating_sub(2) as f32
+    } else {
+        6.0
+    }
+}
+
 /// Seconds every foe of a tether must fall within once the first one fell.
+///
+/// Alone: 12 s (measured: the two members start in different quarters of the hall, and a
+/// person needs most of 8 s just to cross to the second).
 pub fn link_window(players: u32) -> f32 {
     match players {
-        0 | 1 => 8.0,
+        0 | 1 => 12.0,
         2 => 4.5,
         _ => 3.5,
     }
@@ -405,8 +425,10 @@ pub const FLAME_FALL: u8 = 20;
 pub const FLAME_MIN: u8 = 10;
 /// Seconds outside the light before the gloom starts to hurt; HP lost per second after it
 /// (percent of Max HP).
-pub const GLOOM_GRACE: f32 = 2.0;
-pub const GLOOM_PCT: f32 = 3.0;
+/// (Measured: 3 % after 2 s made the walk back from the antechamber after a fall cost a third
+/// of a level-20 character's HP; the solo crossing took 11-14 minutes.)
+pub const GLOOM_GRACE: f32 = 3.0;
+pub const GLOOM_PCT: f32 = 2.0;
 /// Reach (px) to take the lantern / set it on the altar.
 pub const LANTERN_REACH: f32 = 26.0;
 
@@ -813,6 +835,17 @@ impl Run {
         latch: f32,
         dt: f32,
     ) -> PlatesTick {
+        self.plates_tick_with(plates, pressed, &|_| latch, dt)
+    }
+
+    /// [`Run::plates_tick`] with a latch per lock (`latch_of(lock)`).
+    pub fn plates_tick_with(
+        &mut self,
+        plates: &[Plate],
+        pressed: &[bool],
+        latch_of: &dyn Fn(u8) -> f32,
+        dt: f32,
+    ) -> PlatesTick {
         let mut out = PlatesTick::default();
         if self.kind != TrialKind::Plates || self.phase != Phase::Running {
             return out;
@@ -828,6 +861,7 @@ impl Run {
                 }
                 continue;
             }
+            let latch = latch_of(p.lock);
             if pressed.get(i).copied().unwrap_or(false) {
                 if *t < latch - 0.25 {
                     out.changed = true;
@@ -1355,6 +1389,18 @@ mod tests {
         assert!((s.hp_mul - 1.4).abs() < 1e-6);
         assert_eq!((s.player_dmg_pct, s.player_taken_pct), (125, 125));
         assert_eq!(s.respawn, None);
+    }
+
+    #[test]
+    fn two_players_get_a_running_latch_at_a_lock_with_more_plates_than_them() {
+        assert!(
+            plate_latch_for(2, 4) >= 5.0,
+            "one of two runs between two plates"
+        );
+        assert_eq!(plate_latch_for(2, 2), plate_latch(2));
+        assert_eq!(plate_latch_for(4, 4), plate_latch(4));
+        assert!(plate_latch_for(1, 4) > plate_latch(1), "four plates alone");
+        assert_eq!(plate_latch_for(1, 2), plate_latch(1));
     }
 
     #[test]

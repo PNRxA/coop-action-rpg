@@ -110,6 +110,8 @@ pub struct Foe {
     pub untouchable: bool,
     pub hp: i32,
     pub max_hp: i32,
+    /// Shoots or lobs from afar (its telegraph means "jump", not "dash away").
+    pub ranged: bool,
 }
 
 /// Another player in the zone.
@@ -141,6 +143,8 @@ pub struct View {
     pub allies: Vec<Ally>,
     /// Up (interact) does something here right now (the game's prompt is up).
     pub prompt: bool,
+    /// Abilities on the bar (slots 1..=n).
+    pub abilities: u8,
 }
 
 /// Which foes to fight.
@@ -186,6 +190,8 @@ pub struct Keys {
     pub dash: bool,
     pub interact: bool,
     pub potion: bool,
+    /// Ability bar slots 1-3.
+    pub ability: [bool; 3],
 }
 
 impl Keys {
@@ -206,6 +212,7 @@ pub struct Stats {
     pub revives: u32,
     /// Foes given up on (out of reach for a while).
     pub gave_up: u32,
+    pub casts: u32,
 }
 
 /// A tiny deterministic generator (the pilot's dice).
@@ -268,8 +275,12 @@ pub struct Pilot {
     mover: Mover,
     swing_t: f32,
     potion_t: f32,
+    /// Seconds until the next ability press, and the slot to try.
+    cast_t: f32,
+    cast_slot: usize,
     /// A dodge on its way: (seconds until it fires, direction).
     dodge: Option<(f32, f32)>,
+    dodge_jump: bool,
     /// Foes whose current telegraph was already judged (no second roll for the same one).
     judged: Vec<u32>,
     /// Range factor for the next swing.
@@ -306,7 +317,10 @@ impl Pilot {
             mover: Mover::default(),
             swing_t: 0.0,
             potion_t: 0.0,
+            cast_t: 0.0,
+            cast_slot: 0,
             dodge: None,
+            dodge_jump: false,
             judged: Vec::new(),
             range_k,
             tapped: false,
@@ -380,6 +394,7 @@ impl Pilot {
         }
         self.swing_t -= dt;
         self.potion_t -= dt;
+        self.cast_t -= dt;
         for (_, t) in &mut self.ignored {
             *t -= dt;
         }
@@ -409,10 +424,14 @@ impl Pilot {
             if *t <= 0.0 {
                 let dir = *dir;
                 self.dodge = None;
-                if !o.no_attack {
+                if !o.no_attack || self.dodge_jump {
                     self.stats.dodges += 1;
                     k.x(dir);
-                    k.dash = true;
+                    if self.dodge_jump {
+                        k.jump = v.on_floor && !self.last.jump;
+                    } else {
+                        k.dash = true;
+                    }
                     self.mover.hop = None;
                     return self.finish(k);
                 }
@@ -420,13 +439,19 @@ impl Pilot {
         }
         // Telegraphs in reach: dodge some of them.
         for f in &foes {
-            let near = (f.center.x - v.feet.x).abs() < 56.0 && (f.feet.y - v.feet.y).abs() < 40.0;
+            let near = if f.ranged {
+                (f.center - v.feet).length() < 190.0
+            } else {
+                (f.center.x - v.feet.x).abs() < 56.0 && (f.feet.y - v.feet.y).abs() < 40.0
+            };
             if f.winding && near {
                 if !self.judged.contains(&f.id) {
                     self.judged.push(f.id);
                     if self.dice.next() < self.skill.dodge && self.dodge.is_none() {
                         let away = if f.center.x > v.feet.x { -1.0 } else { 1.0 };
-                        self.dodge = Some((0.0, away));
+                        // A shot: jump it a moment later (0 = sidestep with a dash now).
+                        self.dodge = Some((if f.ranged { 0.25 } else { 0.0 }, away));
+                        self.dodge_jump = f.ranged;
                     }
                 }
             } else if !f.winding {
@@ -534,6 +559,9 @@ impl Pilot {
         k.down |= m.down;
         k.up |= m.up;
         k.attack |= m.attack;
+        for i in 0..3 {
+            k.ability[i] |= m.ability[i];
+        }
         k
     }
 
@@ -597,9 +625,7 @@ impl Pilot {
             }
         };
         let jumpable = f.flyer && dy > -90.0 && dy < 30.0;
-        if !strike(v.feet)
-            && ((dy.abs() > 26.0 && !jumpable) || (dx.abs() > 120.0 && dy.abs() > 10.0))
-        {
+        if !strike(v.feet) && ((dy.abs() > 26.0 && !jumpable) || dx.abs() > 56.0) {
             let key = V2::new((c.x / 24.0).round() * 24.0, (c.y / 24.0).round() * 24.0);
             let (mk, _) = self.go_where(v, nav, key, reach, &strike, &strike);
             if !self.mover.no_route {
@@ -647,6 +673,16 @@ impl Pilot {
             k.jump = true;
         } else if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
             k.jump = true;
+        }
+        // Abilities now and then when close (the game refuses an empty slot, a cooldown or too
+        // little kindle: a player presses anyway).
+        if gap <= want * 2.5 && self.cast_t <= 0.0 && v.abilities > 0 {
+            self.cast_t = self.dice.range(1.8, 3.2);
+            let slot = self.cast_slot % usize::from(v.abilities);
+            self.cast_slot += 1;
+            k.ability[slot] = true;
+            self.stats.casts += 1;
+            return k;
         }
         if gap <= want && self.swing_t <= 0.0 && !v.swinging {
             k.attack = true;

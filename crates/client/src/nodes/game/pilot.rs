@@ -132,6 +132,9 @@ impl PilotRun {
             (self.held.dash, k.dash, "dash"),
             (self.held.interact, k.interact, "interact"),
             (self.held.potion, k.potion, "use_potion"),
+            (self.held.ability[0], k.ability[0], "ability_1"),
+            (self.held.ability[1], k.ability[1], "ability_2"),
+            (self.held.ability[2], k.ability[2], "ability_3"),
         ];
         for (was, now, action) in pairs {
             if was != now {
@@ -151,9 +154,10 @@ impl Game {
         };
         crate::logic::pilot::preset::typical(&mut self.character, l);
         godot_print!(
-            "[pilot] typical character of level {l}: combat {} potions {}",
+            "[pilot] typical character of level {l}: combat {} potions {} bar {:?}",
             self.character.combat_level(),
-            self.character.healing_potions()
+            self.character.healing_potions(),
+            self.character.kit.bar
         );
     }
 
@@ -286,6 +290,11 @@ impl Game {
                     untouchable: b.untouchable(),
                     hp: e.hp(),
                     max_hp: e.max_hp(),
+                    ranged: matches!(
+                        b.def.archetype,
+                        crate::logic::enemy_ai::defs::Archetype::Turret
+                            | crate::logic::enemy_ai::defs::Archetype::Lobber
+                    ),
                 }
             })
             .collect();
@@ -319,6 +328,13 @@ impl Game {
             foes,
             allies,
             prompt: s.interact.target.is_some(),
+            abilities: self
+                .character
+                .kit
+                .bar
+                .iter()
+                .take_while(|b| b.is_some())
+                .count() as u8,
         }
     }
 
@@ -392,12 +408,13 @@ impl Game {
             let st = &run.pilot.stats;
             let p = s.player.bind();
             godot_print!(
-                "[pilot] at ({:.0},{:.0}) hp {}/{} phase {:?} swings {} dodges {} potions {} replans {} slips {} downs {} hits {}",
+                "[pilot] at ({:.0},{:.0}) hp {}/{} phase {:?} casts {} swings {} dodges {} potions {} replans {} slips {} downs {} hits {}",
                 p.feet().x,
                 p.feet().y,
                 p.hp,
                 p.max_hp,
                 phase,
+                st.casts,
                 st.swings,
                 st.dodges,
                 st.potions,

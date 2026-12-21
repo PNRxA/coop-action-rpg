@@ -244,11 +244,22 @@ fn plates(v: &TrialView, m: &mut Memory) -> Order {
         .iter()
         .find(|p| (p.1.x - v.feet.x).abs() <= 12.0 && (p.1.y - v.feet.y).abs() <= 6.0);
     let free: Vec<&&(usize, V2, f32)> = mine.iter().filter(|p| p.2 <= 0.0).collect();
-    if let Some(p) = free
-        .iter()
-        .filter(|p| on.is_none_or(|o| o.0 != p.0))
-        .min_by(|a, b| dist(a.1).total_cmp(&dist(b.1)))
-    {
+    // With none of mine holding yet, start with the highest plate: climbing takes long and
+    // dropping is quick, so the latch then only has to last the way down (a player learns this
+    // after a miss or two). Then the nearest.
+    let none_held = mine.iter().all(|p| p.2 <= 0.0);
+    let pick = if none_held && mine.len() > 1 {
+        free.iter().min_by(|a, b| {
+            a.1.y
+                .total_cmp(&b.1.y)
+                .then(dist(a.1).total_cmp(&dist(b.1)))
+        })
+    } else {
+        free.iter()
+            .filter(|p| on.is_none_or(|o| o.0 != p.0))
+            .min_by(|a, b| dist(a.1).total_cmp(&dist(b.1)))
+    };
+    if let Some(p) = pick {
         // (Held by standing on it: the latch is full while we are there; go on to the next.)
         if on.is_none_or(|o| o.2 > 0.0) {
             return stand(p.1);
