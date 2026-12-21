@@ -344,7 +344,7 @@ pub struct ZoneWelcome {
     pub entities: Vec<EntityState>,
     /// Shared prop states of this zone (`GameEvent::PropChanged`), sorted by id.
     pub props: Vec<(String, u8)>,
-    // ---- Protocol v5: zone memory ----
+    // ---- Protocol v6: zone memory ----
     /// How long the zone sat empty before this entry (seconds; 0 if someone was there or it
     /// was never visited). `entities` is then the snapshot it was left with: the new
     /// authority continues from it (dead enemies stay dead until their respawn countdown,

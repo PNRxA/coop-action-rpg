@@ -90,10 +90,10 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | XP | every player grants itself the kill's XP on `EntityDied` (shared) | — |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 | Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
-| Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v5) |
-| Crumbling ledges | whoever stands on one | `Event::HazardTriggered { id }` (v5, not stored) |
+| Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v6) |
+| Crumbling ledges | whoever stands on one | `Event::HazardTriggered { id }` (v6, not stored) |
 | Steam vents, moving platforms, conveyors | nobody (wall clock / static) | — |
-| Rest (world's dead enemies return) | the player resting | `Event::WorldRested` (v5, world-wide; the server forgets empty zones' snapshots) |
+| Rest (world's dead enemies return) | the player resting | `Event::WorldRested` (v6, world-wide; the server forgets empty zones' snapshots) |
 | Waypoints lit, world progress | each player, locally (world progress file) | — |
 | Zone presence | the server (from `SetZone`) | `ServerMsg::Party` to the whole world |
 | Ability casts (telegraph + effect visuals) | caster | `Event::AbilityCast` (v5); everyone replays it cosmetically |
@@ -242,7 +242,7 @@ drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
   enemies (enemies within its radius target it instead of players).
 - **Relics** are items (`700 + num`, Lorestones `800 + num`, movement unlocks `851/852`) and
   only change the wearer's own numbers (damage, kindle, cooldowns, shells, revive speed...).
-## World round 2 (protocol v5)
+## World round 2 (protocol v6)
 
 - **Zone memory**: `ZoneWelcome` gained `empty_secs` (how long the zone sat empty). The server
   no longer clears a zone's entity snapshot when its last player leaves; it records when it
@@ -327,7 +327,7 @@ elite })` and counts the kill for bounties and the compendium.
   if it ever shows in profiles.
 - Interest management (only relay nearby players) becomes relevant with very large worlds/player
   counts; `PlayerState` already carries position for that.
-- Zone memory (v5) is the authority's last snapshot kept in memory per zone while it is empty
+- Zone memory (v6) is the authority's last snapshot kept in memory per zone while it is empty
   (up to an hour), plus the shared prop states; nothing survives the world itself (the last
   player leaving drops it). A server-side store would be needed for that; deliberately out of
   scope for a relay.

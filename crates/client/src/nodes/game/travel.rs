@@ -94,6 +94,20 @@ pub(super) enum Arrival {
     Pos(V2),
 }
 
+/// Exploration moments (one call site each, see [`Game::on_discovery`]): the hook for
+/// exploration rewards (e.g. a Wayfinding skill's XP).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Discovery {
+    /// A zone entered for the first time by this character.
+    Zone,
+    /// A secret wall walked through for the first time this session.
+    Secret,
+    /// A waypoint lit for the first time by this character.
+    Waypoint,
+    /// A lever pulled by this player.
+    Lever,
+}
+
 /// A choice in the shrine / waypoint menu.
 #[derive(Debug, Clone, PartialEq)]
 enum MenuOpt {
@@ -658,7 +672,9 @@ impl Game {
         }
 
         s.zone.progress.last_zone = Some(id.to_owned());
-        s.zone.progress.discovered.insert(id.to_owned());
+        if s.zone.progress.discovered.insert(id.to_owned()) {
+            self.on_discovery(s, Discovery::Zone, id);
+        }
         s.zone.save_progress();
         s.zone.banner.set_text(&zone.name);
         s.zone.banner.set_visible(true);
@@ -1008,6 +1024,12 @@ impl Game {
         }
     }
 
+    /// Single entry point for exploration moments (first visit, secret, waypoint, lever).
+    /// Rewards for exploring hook in here.
+    pub(super) fn on_discovery(&mut self, _s: &mut Session, what: Discovery, id: &str) {
+        godot_print!("[zone] discovery {what:?}: {id}");
+    }
+
     /// Rest: heal, and every dead enemy in the world comes back (online: `WorldRested` to the
     /// whole world; the server forgets empty zones' snapshots).
     pub(super) fn world_rest(&mut self, s: &mut Session) {
@@ -1335,6 +1357,8 @@ impl Game {
 
         if s.zone.secrets.update(feet, dt) {
             godot_print!("[zone] secret passage found in {}", s.zone.zone_id);
+            let zone = s.zone.zone_id.clone();
+            self.on_discovery(s, Discovery::Secret, &zone);
             s.toast("A hidden passage!");
         }
 
@@ -1457,6 +1481,7 @@ impl Game {
                 let zone = s.zone.zone_id.clone();
                 if s.zone.progress.unlock_waypoint(&zone) {
                     godot_print!("[zone] waypoint unlocked: {zone}");
+                    self.on_discovery(s, Discovery::Waypoint, &zone);
                     crate::nodes::audio::play_at(crate::logic::audio::ev::WAYPOINT, pos);
                     s.combat.fx.bind_mut().sparkle(pos);
                     s.toast("Waypoint lit - travel here from any waypoint");
@@ -1530,6 +1555,7 @@ impl Game {
             }
             PropEvent::LeverPulled { id } => {
                 godot_print!("[zone] lever pulled: {id}");
+                self.on_discovery(s, Discovery::Lever, &id);
                 self.share_prop(s, id);
             }
             PropEvent::Broken { .. } => {}
