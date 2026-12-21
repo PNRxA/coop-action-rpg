@@ -125,6 +125,7 @@ trials-eight|300||eight players start the Tethered Hall together: tethers of fou
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
+critical-path|3000|nightly|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Breathing Hall swept for 4 min, the three bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
@@ -1165,6 +1166,28 @@ stage_trials-pilot-lantern() {
     no_errors "$D/$l.log" || fail "errors in $l"
   done
   echo "   gloom bites: $(cat "$D/a.log" "$D/b.log" | grep -c "gloom bites"), bearer hits: $(grep -c "the bearer was hit" "$D/a.log")"
+}
+
+stage_critical-path() {
+  # zone:level (balance.json zone_levels), the story's order; arenas end at the boss's fall.
+  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50"
+  local zl z lv secs L bad=0
+  echo "   zone level downs hits kills result"
+  for zl in $Z; do
+    z="${zl%%:*}"; lv="${zl##*:}"; L="$D/$z.log"
+    secs=240; case "$z" in *arena) secs=900 ;; esac
+    gd --quit-after 120000 -- --solo --zone="$z" --pilot --pilot-sweep=$secs --pilot-level="$lv" --pilot-seed="$lv" --profile="cp-$z" >"$L" 2>&1
+    local over res
+    over=$(grep -a "\[pilot\] sweep over" "$L" | tail -1)
+    res=ok
+    [ -n "$over" ] || res="no sweep (crash or hang)"
+    [ "$(grep -c "\[combat\] kill" "$L")" -ge 1 ] || res="${res/ok/}no kills"
+    case "$z" in *arena) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
+    no_errors "$L" >/dev/null || res="${res/ok/}errors"
+    echo "   $z $lv $(echo "$over" | grep -o "downs=[0-9]*" | cut -d= -f2) $(echo "$over" | grep -o "hits=[0-9]*" | cut -d= -f2) $(grep -c "\[combat\] kill" "$L") $res"
+    [ "$res" = ok ] || bad=$((bad + 1))
+  done
+  [ $bad = 0 ] || fail "$bad zone(s) of the main path failed (see the table)"
 }
 
 stage_trials-week() {

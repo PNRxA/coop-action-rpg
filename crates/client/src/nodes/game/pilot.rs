@@ -51,6 +51,9 @@ pub(super) struct PilotOpts {
     pub wait: usize,
     pub limit: Option<f32>,
     pub quit: bool,
+    /// `--pilot-sweep=SECS`: outside the trials, hunt every foe of the zone for this long
+    /// (or until a boss falls), then report and quit.
+    pub sweep: Option<f32>,
 }
 
 impl PilotOpts {
@@ -77,6 +80,7 @@ impl PilotOpts {
                 .unwrap_or(1),
             limit: arg("--pilot-limit=").and_then(|v| v.parse().ok()),
             quit: a.iter().any(|x| x == "--pilot-quit"),
+            sweep: arg("--pilot-sweep=").and_then(|v| v.parse().ok()),
         })
     }
 }
@@ -97,6 +101,7 @@ pub(super) struct PilotRun {
     log_t: f32,
     hits_taken: u32,
     last_hp: i32,
+    sweep_t: f32,
 }
 
 impl PilotRun {
@@ -117,6 +122,7 @@ impl PilotRun {
             log_t: 0.0,
             hits_taken: 0,
             last_hp: 0,
+            sweep_t: 0.0,
         }
     }
 
@@ -340,8 +346,14 @@ impl Game {
 
     fn pilot_order(&self, s: &Session, run: &mut PilotRun, view: &View, dt: f32) -> Order {
         let (Some(room), Some(r)) = (s.trials.room, s.trials.run.as_ref()) else {
+            // A sweep hunts the whole zone; otherwise only what comes near.
+            let r = if run.opts.sweep.is_some() {
+                10_000.0
+            } else {
+                AROUND
+            };
             return Order {
-                fight: Fight::Around(AROUND),
+                fight: Fight::Around(r),
                 ..Default::default()
             };
         };
@@ -402,6 +414,37 @@ impl Game {
     /// Progress lines, the end of a trial, `--pilot-quit`.
     fn pilot_report(&mut self, s: &mut Session, run: &mut PilotRun, dt: f32) {
         run.log_t += dt;
+        if let Some(secs) = run.opts.sweep {
+            run.sweep_t += dt;
+            let bosses: Vec<bool> = s
+                .enemies
+                .values()
+                .filter(|e| e.bind().is_boss())
+                .map(|e| e.bind().alive())
+                .collect();
+            let boss_down = !bosses.is_empty() && bosses.iter().all(|a| !a);
+            let left = s.enemies.values().filter(|e| e.bind().alive()).count();
+            if (run.sweep_t >= secs || boss_down || (left == 0 && run.sweep_t > 5.0))
+                && !run.reported
+            {
+                run.reported = true;
+                let st = &run.pilot.stats;
+                godot_print!(
+                    "[pilot] sweep over: zone={} level={} secs={:.0} left={left} boss_down={boss_down} downs={} hits={} swings={} casts={} potions={} slips={}",
+                    s.zone.zone_id,
+                    self.character.combat_level(),
+                    run.sweep_t,
+                    run.deaths,
+                    run.hits_taken,
+                    st.swings,
+                    st.casts,
+                    st.potions,
+                    st.slips
+                );
+                run.apply(Keys::default());
+                self.base().get_tree().quit();
+            }
+        }
         let phase = s.trials.run.as_ref().map(|r| r.phase);
         if run.log_t >= 10.0 {
             run.log_t = 0.0;
