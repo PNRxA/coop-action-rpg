@@ -522,7 +522,10 @@ mod tests {
         assert!(ScheduleCfg::from_flag("rush:600").is_some());
         let short = ScheduleCfg::from_flag("hunt@glimmer_hall:60:45").unwrap();
         let e = current_or_next(7 * 60 + 50, &short);
-        assert_eq!((e.start, e.end, e.zone.as_str()), (8 * 60, 8 * 60 + 45, "glimmer_hall"));
+        assert_eq!(
+            (e.start, e.end, e.zone.as_str()),
+            (8 * 60, 8 * 60 + 45, "glimmer_hall")
+        );
         assert!(
             ScheduleCfg::from_flag("hunt:60").is_none(),
             "period shorter than the event"

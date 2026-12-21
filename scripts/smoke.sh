@@ -90,6 +90,10 @@ outfit-codes|90|core|outfit codes: wear a code in the dressing room, save an out
 cosmetics-migrate|60|core|a pre-cosmetics save's look (old face = eyes + mouth + brows) loads and plays
 cosmetics-coop|150||two clients: a live look change, a companion and a group photo seen by the other; wishlist from inspect
 cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged, no errors
+coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a dialogue in progress, a trade (items + coins, saved)
+coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
+world-event|300||world event: a vigil with a late joiner and a third client; shared progress, contribution, rewards
+coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 "
 STAGE_GROUPS="core full export"
 
@@ -152,6 +156,7 @@ done
 
 if [ "$BUILD" = 1 ]; then
   cargo build -p coop-client -p coop-server || exit 1
+  cargo build -p coop-server --example crowd || exit 1
 fi
 SERVER_BIN="${SMOKE_SERVER:-}"
 if [ -z "$SERVER_BIN" ]; then
@@ -909,6 +914,135 @@ stage_quest-coop() {
   ! grep -qE "\[quest\] (progress|complete) jorys_pack" "$D/quest-b.log" || fail "Ann's hand-in advanced Bea's quest"
   grep -q "\[quest\] #[0-9]* is talking" "$D/quest-b.log" || fail "Bea did not see Ann talking"
   for l in quest-a quest-b; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+# ---------------------------------------------------------------------------------------------
+# Co-op (docs/COOP.md)
+# ---------------------------------------------------------------------------------------------
+wait_log() { # file pattern tries(0.2 s each)
+  for _ in $(seq "${3:-300}"); do grep -q -- "$2" "$1" 2>/dev/null && return 0; sleep 0.2; done
+  return 1
+}
+
+stage_coop-party() {
+  start_server
+  # Alpha opens a dialogue with Wick before Bravo arrives: Bravo must still see the bubble.
+  gd --quit-after 2400 -- --connect="$URL" --world=party --zone=hub --name=Alpha --bot --route= --invulnerable --trade-test --ping-test --quest-talk=wick@1 --profile=party-a >"$D/pa.log" 2>&1 &
+  local A=$!
+  wait_log "$D/pa.log" "\[dialogue\] wick" || fail "Alpha never opened a dialogue"
+  gd --quit-after 2000 -- --connect="$URL" --world=party --zone=hub --name=Bravo --bot --route= --invulnerable --trade-test --ping-test --profile=party-b >"$D/pb.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  local AID BID
+  AID=$(wid "$D/pa.log"); BID=$(wid "$D/pb.log")
+  grep -q "\[quest\] #$AID is talking" "$D/pb.log" || fail "the late joiner did not see Alpha's dialogue in progress"
+  for k in Here "Help!" Loot Danger; do
+    grep -q "\[party\] ping from Alpha kind=$k" "$D/pb.log" || fail "Bravo did not get Alpha's $k ping"
+    grep -q "\[party\] ping from Bravo kind=$k" "$D/pa.log" || fail "Alpha did not get Bravo's $k ping"
+  done
+  grep -q "\[trade\] asking Bravo#$BID" "$D/pa.log" || fail "Alpha did not ask Bravo to trade"
+  grep -q "\[trade\] Alpha#$AID asks to trade" "$D/pb.log" || fail "Bravo did not get the request"
+  local TA TB
+  TA=$(grep -o "\[trade\] done with #$BID: .*" "$D/pa.log" | head -1)
+  TB=$(grep -o "\[trade\] done with #$AID: .*" "$D/pb.log" | head -1)
+  [ -n "$TA" ] && [ -n "$TB" ] || fail "the trade did not complete on both sides"
+  echo "   Alpha: ${TA#*: }"
+  echo "   Bravo: ${TB#*: }"
+  # What one gave, the other got (items and coins).
+  [ "$(echo "$TA" | sed 's/.*gave=\(\[[^]]*\]+[0-9]*c\).*/\1/')" = "$(echo "$TB" | sed 's/.*got=\(\[[^]]*\]+[0-9]*c\).*/\1/')" ] || fail "Alpha's offer is not what Bravo got"
+  echo "$TA" | grep -q "+25c got=" || fail "Alpha's coins were not in the trade"
+  # Saved right away: the characters on disk hold the new coin counts.
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  local CA
+  CA=$(echo "$TA" | grep -o "coins [0-9]*->[0-9]*" | cut -d'>' -f2)
+  grep -rqs "\"coins\": $CA" "$UD/characters_party-a/" || fail "Alpha's save does not hold the traded coins ($CA)"
+  for l in pa pb; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_coop-travel() {
+  start_server
+  gd --quit-after 3000 -- --connect="$URL" --world=trav --zone=hub --name=Alpha --bot --route=2 --invulnerable --profile=trav-a >"$D/ta.log" 2>&1 &
+  local A=$!
+  sleep 1
+  gd --quit-after 2600 -- --connect="$URL" --world=trav --zone=hub --name=Bravo --bot --route= --invulnerable --travel-to-player=10 --profile=trav-b >"$D/tb.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  grep -q "\[party\] window opened" "$D/tb.log" || fail "the party window did not open"
+  grep -q "\[party\] travel channel to Alpha in rootwound" "$D/tb.log" || fail "no travel channel to Alpha"
+  ! grep -q "\[party\] travel channel broken" "$D/tb.log" || fail "the channel broke"
+  grep -q "\[zone\] entered rootwound from hub" "$D/tb.log" || fail "Bravo did not travel"
+  grep -q "\[zone\] joined ally #$(wid "$D/ta.log") in rootwound" "$D/tb.log" || fail "Bravo did not land next to Alpha"
+  for l in ta tb; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_world-event() {
+  start_server
+  # A short test schedule shared by every client: a vigil in Mossgate Walk every 60 s,
+  # lasting 50 s. Alpha is there first, Bravo joins mid-event, Charlie a bit later.
+  local EV=--world-event=vigil@mossgate_walk:60:50
+  local C=(--connect="$URL" --world=event --zone=mossgate_walk --bot --fight --hit-mul=9 --invulnerable "$EV")
+  # Headless frames are not real time: the clients run long and are stopped once everyone
+  # has been paid (or the stage times out).
+  gd --quit-after 60000 -- "${C[@]}" --name=Alpha --profile=ev-a >"$D/ea.log" 2>&1 &
+  local A=$!
+  # An event Alpha is in from its first seconds (not the tail of one already running).
+  wait_log "$D/ea.log" "\\[event\\] joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" 450 || fail "the event never started for Alpha"
+  wait_log "$D/ea.log" "\\[event\\] spawned e=" 100 || fail "Alpha's event spawned nothing"
+  sleep 4
+  gd --quit-after 60000 -- "${C[@]}" --name=Bravo --profile=ev-b >"$D/eb.log" 2>&1 &
+  local B=$!
+  wait_log "$D/eb.log" "\\[event\\] state from" 300 || fail "Bravo never got the event state"
+  gd --quit-after 60000 -- "${C[@]}" --name=Charlie --profile=ev-c >"$D/ec.log" 2>&1 &
+  local CC=$!
+  for l in ea eb ec; do
+    wait_log "$D/$l.log" "\\[event\\] finished slot=" 600 || fail "the event never finished for $l"
+  done
+  sleep 1
+  kill "$A" "$B" "$CC" 2>/dev/null
+  wait "$A" "$B" "$CC" 2>/dev/null
+  local AID
+  AID=$(wid "$D/ea.log")
+  grep -q "\[event\] announce slot=[0-9]* kind=vigil zone=mossgate_walk" "$D/eb.log" || fail "Bravo saw no announcement"
+  for l in eb ec; do
+    grep -qE "\[event\] joined slot=[0-9]+ kind=vigil zone=mossgate_walk players=[2-9] t\+[1-9]" "$D/$l.log" || fail "$l did not join the running event late"
+    grep -qE "\[event\] state from #$AID: [0-9]+/[0-9]+ participants=" "$D/$l.log" || fail "$l got no state from the authority"
+  done
+  # Scaling: the goal grew with the party.
+  grep -qE "\[event\] status slot=[0-9]+ [0-9]+/(1[5-9]|2[0-9]) participants=[2-9]" "$D/ea.log" || fail "the goal did not grow with the party"
+  grep -q "\[event\] kill e=9[0-9][0-9] mine=true" "$D/ea.log" || fail "Alpha killed no event creature"
+  # Everyone who took part is paid for their own contribution.
+  for l in ea eb; do
+    grep -qE "\[event\] finished slot=[0-9]+ kind=vigil why=(goal|time)" "$D/$l.log" || fail "the event never finished for $l"
+    grep -qE "\[event\] reward coins=[1-9][0-9]* xp=[0-9]+ .* allies=true" "$D/$l.log" || fail "$l got no reward"
+  done
+  grep "\[event\] reward" "$D/ea.log" "$D/eb.log" | head -2 | sed 's/^.*\/\(e[ab]\).log:/   \1: /'
+  for l in ea eb ec; do
+    kills_consistent "$D/$l.log" || fail "kill numbering in $l"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+}
+
+stage_coop-crowd() {
+  start_server
+  local SP=$!
+  local CROWD="$ROOT/target/release/examples/crowd"
+  [ -x "$CROWD" ] || CROWD="$ROOT/target/debug/examples/crowd"
+  [ -x "$CROWD" ] || fail "no crowd benchmark binary (cargo build -p coop-server --example crowd)"
+  # Two real game clients in the crowd's zone (Rootwound), the 30 fake players around them.
+  local G=(--connect="$URL" --world=crowd --zone=rootwound --bot --fight --hit-mul=9 --invulnerable --perf-log)
+  gd --quit-after 2400 -- "${G[@]}" --name=Alpha --profile=crowd-a >"$D/ca.log" 2>&1 &
+  local A=$!
+  wait_log "$D/ca.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  gd --quit-after 2200 -- "${G[@]}" --name=Bravo --profile=crowd-b >"$D/cb.log" 2>&1 &
+  local B=$!
+  wait_log "$D/cb.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"
+  "$CROWD" "$URL" 30 25 "$SP" >"$D/crowd.txt" 2>&1 || fail "crowd benchmark failed"
+  wait "$A" "$B"
+  sed 's/^/   /' "$D/crowd.txt"
+  grep -q "failures 0" "$D/crowd.txt" || fail "crowd players failed to connect / send"
+  grep -qE "\[net\] traffic .*remotes=3[0-9]" "$D/ca.log" || fail "Alpha never saw the crowd"
+  grep "\[net\] traffic" "$D/ca.log" | sort -t= -k2 -n | tail -1 | sed 's/^/   Alpha busiest: /'
+  for l in ca cb; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 # ---------------------------------------------------------------------------------------------

@@ -85,6 +85,8 @@ struct CoopTest {
     shots: Option<String>,
     shot_t: f32,
     shots_taken: u32,
+    trade_shot: bool,
+    travel_shot: bool,
 }
 
 pub(super) struct CoopSession {
@@ -315,13 +317,16 @@ impl Game {
 
     /// Sends a ping of `kind` where we look (a little ahead of the character).
     pub(super) fn coop_send_ping(&mut self, s: &mut Session, kind: u8) {
+        let feet = s.player.bind().feet();
+        let facing = f32::from(s.player.bind().facing());
+        self.coop_send_ping_at(s, kind, feet + V2::new(facing * 36.0, -30.0));
+    }
+
+    fn coop_send_ping_at(&mut self, s: &mut Session, kind: u8, pos: V2) {
         if s.coop.ping_cd > 0.0 {
             return;
         }
         s.coop.ping_cd = PING_COOLDOWN;
-        let feet = s.player.bind().feet();
-        let facing = f32::from(s.player.bind().facing());
-        let pos = feet + V2::new(facing * 36.0, -30.0);
         s.send(ClientMsg::Event(GameEvent::Ping {
             pos: pos.arr(),
             kind,
@@ -397,7 +402,12 @@ impl Game {
             }
         }
         while s.coop.marker_pool.len() < want.len() {
-            let l = outlined("", theme::COL_TEXT);
+            let mut l = outlined("", theme::COL_TEXT);
+            // A dark backing so markers read over sprites and bright tiles.
+            let mut sb = godot::classes::StyleBoxFlat::new_gd();
+            sb.set_bg_color(Color::from_rgba(0.05, 0.03, 0.08, 0.7));
+            sb.set_content_margin_all(1.0);
+            l.add_theme_stylebox_override("normal", &sb);
             s.coop.markers.add_child(&l);
             s.coop.marker_pool.push(l);
         }
@@ -869,11 +879,29 @@ impl Game {
                 self.coop_travel_start(s, who);
             }
         }
-        if s.coop.test.ping_test && !s.coop.test.pings_sent && !s.remotes.is_empty() {
+        // (With screenshots, late enough to be on the "pings" shot.)
+        let ping_at = if s.coop.test.shots.is_some() {
+            7.5
+        } else {
+            0.0
+        };
+        if s.coop.test.ping_test
+            && !s.coop.test.pings_sent
+            && !s.remotes.is_empty()
+            && s.coop.test.shot_t >= ping_at
+        {
             s.coop.test.pings_sent = true;
-            for p in PINGS {
+            // Spread out, the last one off screen (an edge marker).
+            let feet = s.player.bind().feet();
+            let offs = [
+                (-90.0, -50.0),
+                (-20.0, -70.0),
+                (60.0, -40.0),
+                (520.0, -30.0),
+            ];
+            for (p, (dx, dy)) in PINGS.iter().zip(offs) {
                 s.coop.ping_cd = 0.0;
-                self.coop_send_ping(s, p.kind);
+                self.coop_send_ping_at(s, p.kind, feet + V2::new(dx, dy));
             }
             s.coop.ping_cd = 0.0;
             Self::open_ping_wheel(s);
@@ -888,6 +916,21 @@ impl Game {
             }
         }
         if let Some(dir) = s.coop.test.shots.clone() {
+            if !s.coop.test.trade_shot
+                && s.coop.trade.window_open()
+                && s.coop
+                    .trade
+                    .trade
+                    .as_ref()
+                    .is_some_and(|t| !t.theirs.is_empty() && !t.mine.is_empty())
+            {
+                s.coop.test.trade_shot = true;
+                self.combat_screenshot(&dir, "trade");
+            }
+            if !s.coop.test.travel_shot && s.coop.channel.as_ref().is_some_and(|c| c.t > 1.2) {
+                s.coop.test.travel_shot = true;
+                self.combat_screenshot(&dir, "travel_channel");
+            }
             s.coop.test.shot_t += dt;
             let n = s.coop.test.shots_taken;
             let due = [6.0, 9.0, 12.0];

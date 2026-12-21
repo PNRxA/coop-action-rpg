@@ -78,6 +78,16 @@ pub fn distance_m(from: V2, to: V2) -> u32 {
     ((to - from).length() / 16.0).round() as u32
 }
 
+/// Party-list bearing: "->12m" (nothing when they are right here).
+pub fn bearing(from: V2, to: V2) -> String {
+    let m = distance_m(from, to);
+    if m < 3 {
+        String::new()
+    } else {
+        format!("{}{m}m", arrow(from, to))
+    }
+}
+
 /// An 8-way arrow glyph pointing from `from` to `to` (y down), for the party list.
 pub fn arrow(from: V2, to: V2) -> &'static str {
     let d = to - from;
@@ -242,6 +252,8 @@ mod tests {
         assert_eq!(arrow(o, V2::new(100.0, 500.0)), "v");
         assert_eq!(arrow(o, V2::new(105.0, 100.0)), "o");
         assert_eq!(distance_m(o, V2::new(260.0, 100.0)), 10);
+        assert_eq!(bearing(o, V2::new(260.0, 100.0)), "->10m");
+        assert_eq!(bearing(o, V2::new(110.0, 100.0)), "");
     }
 
     #[test]

@@ -29,7 +29,7 @@ const ROW_READY: usize = 1;
 const ROW_CANCEL: usize = 2;
 const ROW_BAG: usize = 3;
 /// Bag rows shown at once.
-const BAG_VISIBLE: usize = 9;
+const BAG_VISIBLE: usize = 7;
 
 pub(super) struct TradeUi {
     layer: Gd<CanvasLayer>,
@@ -78,6 +78,11 @@ impl TradeUi {
             && !self.test
     }
 
+    /// The trade window (not just an invitation) is on screen.
+    pub fn window_open(&self) -> bool {
+        self.root.is_some() && self.trade.as_ref().is_some_and(|t| t.phase == Phase::Open)
+    }
+
     fn close(&mut self) {
         if let Some(mut r) = self.root.take() {
             r.queue_free();
@@ -96,10 +101,22 @@ fn just(action: &str) -> bool {
 fn line(text: &str, color: Color) -> Gd<Label> {
     let mut l = Label::new_alloc();
     l.set_text(text);
-    l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+    l.add_theme_font_size_override("font_size", theme::FONT);
     l.add_theme_color_override("font_color", color);
     l.set_clip_text(true);
     l
+}
+
+/// An opaque dark panel (the window must read over a bright zone).
+fn solid_panel() -> Gd<PanelContainer> {
+    let mut panel = PanelContainer::new_alloc();
+    let mut sb = godot::classes::StyleBoxFlat::new_gd();
+    sb.set_bg_color(Color::from_rgba(0.06, 0.04, 0.10, 0.94));
+    sb.set_border_color(Color::from_rgba(0.55, 0.42, 0.66, 1.0));
+    sb.set_border_width_all(1);
+    sb.set_content_margin_all(5.0);
+    panel.add_theme_stylebox_override("panel", &sb);
+    panel
 }
 
 fn item_line(it: &Item) -> String {
@@ -523,9 +540,9 @@ impl Game {
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.set_mouse_filter(MouseFilter::IGNORE);
         theme::apply(&mut root);
-        let mut panel = PanelContainer::new_alloc();
+        let mut panel = solid_panel();
         let mut col = VBoxContainer::new_alloc();
-        col.add_theme_constant_override("separation", 0);
+        col.add_theme_constant_override("separation", 1);
         if t.phase == Phase::Invited {
             col.add_child(&line(&format!("{name} wants to trade"), theme::COL_ACCENT));
             col.add_child(&line(
@@ -540,13 +557,13 @@ impl Game {
             s.coop.trade.root = Some(root);
             return;
         }
-        let w = 300.0;
+        let w = 360.0;
         col.add_child(&line(&format!("Trade with {name}"), theme::COL_ACCENT));
         let mut cols = godot::classes::HBoxContainer::new_alloc();
         let mut mine = VBoxContainer::new_alloc();
         let mut theirs = VBoxContainer::new_alloc();
-        mine.add_theme_constant_override("separation", 0);
-        theirs.add_theme_constant_override("separation", 0);
+        mine.add_theme_constant_override("separation", 1);
+        theirs.add_theme_constant_override("separation", 1);
         mine.set_custom_minimum_size(Vector2::new(w / 2.0 - 6.0, 0.0));
         theirs.set_custom_minimum_size(Vector2::new(w / 2.0 - 6.0, 0.0));
         let my_state = if t.my_ready.is_some() {
@@ -585,7 +602,7 @@ impl Game {
         };
         col.add_child(&line(
             &format!(
-                "{}Coins: {} (Left/Right +-10, Shift 100; you have {})",
+                "{}Coins: < {} >  (of {}; Shift: 100s)",
                 mark(ROW_COINS),
                 s.coop.trade.coins,
                 self.character.coins
@@ -605,7 +622,10 @@ impl Game {
             &format!("{}Cancel trade", mark(ROW_CANCEL)),
             hl(ROW_CANCEL),
         ));
-        col.add_child(&line("Your bag (Jump: add / remove):", theme::COL_DIM));
+        col.add_child(&line(
+            "Your bag (Jump: add / remove)   Dash: cancel",
+            theme::COL_DIM,
+        ));
         let bag: Vec<(usize, Item)> = self
             .character
             .bag
@@ -631,7 +651,7 @@ impl Game {
         }
         panel.add_child(&col);
         panel.set_custom_minimum_size(Vector2::new(w, 0.0));
-        panel.set_position(Vector2::new((640.0 - w) / 2.0, 34.0));
+        panel.set_position(Vector2::new((640.0 - w) / 2.0, 116.0));
         root.add_child(&panel);
         s.coop.trade.layer.add_child(&root);
         s.coop.trade.root = Some(root);

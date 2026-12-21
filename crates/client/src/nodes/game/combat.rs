@@ -959,11 +959,7 @@ impl Game {
                 authority: s.authority == Some(*id),
                 elsewhere: None,
                 kindle: Some(f32::from(st.kindle) / 100.0),
-                bearing: format!(
-                    "{}{}m",
-                    crate::logic::party::arrow(my_feet, r.feet()),
-                    crate::logic::party::distance_m(my_feet, r.feet())
-                ),
+                bearing: crate::logic::party::bearing(my_feet, r.feet()),
             });
         }
         // Party members in other zones of the world (from the server's roster).
