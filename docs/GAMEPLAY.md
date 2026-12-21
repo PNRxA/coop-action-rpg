@@ -63,8 +63,8 @@ The hub has four stations; walk up to one and press Up. All screens are list + d
 keyboard and gamepad navigable (Esc / B backs out), and pause the game only in solo.
 
 - **Pell's Wares** (merchant): staples (tonics, basic materials) always in stock; 8 rotating
-  pieces of gear rolled from the world code + UTC day, so friends in the same world see the same
-  stock without any network traffic (base item and item level adapt to each viewer's level);
+  pieces of gear rolled from the world code + the day (on the server's clock online), so friends
+  in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
   appearance-only unlock, shared by all your characters (52 dyes in total; the rest come from

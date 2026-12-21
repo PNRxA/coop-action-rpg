@@ -150,10 +150,13 @@ Object ids are stable strings `<zone>/<kind><n>` (n = row-major index per kind),
    `godot --path godot -- --solo --world-shots=/tmp/shots [--world-shots-detail]`.
 
 Movement budget for layouts: a full jump clears 3 tiles up, a running jump ~5 tiles across,
-dash + air dash adds ~3 more each; the character needs 2 tiles of headroom. There is no wall
-jump (wall slide only), so climbs use one-way platforms and ledges. Rises of 3 tiles leave
-little margin: keep a free column above the take-off (a ceiling right above the jump start
-cuts it short).
+dash + air dash adds ~3 more each; the character needs 2 tiles of headroom. Wall jump and
+double jump are skill-tree unlocks (Vaulting), so required routes (every exit, chest, shrine,
+waypoint, lever, station and resource node) must not need them: climbs use one-way platforms and
+ledges at most 3 tiles apart. Rises of 3 tiles leave little margin: keep a free column above
+the take-off. A top exit should be 2-3 cells deep, and never put a one-way platform inside a
+shaft under a top exit (arrivals land on it, boxed in by rock). `cargo test -p coop-client
+--lib reach` checks all of this with the real movement controller (see DEVELOPMENT.md).
 
 Walk every exit for real: `godot --path godot -- --solo --bot --route= --exit-tour` enters
 each zone, steps into each exit and checks it arrives in the named zone, standing on air

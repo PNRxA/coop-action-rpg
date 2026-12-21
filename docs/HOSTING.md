@@ -154,3 +154,13 @@ TCP** service, not a request-per-function platform (no AWS Lambda / Cloudflare W
   Railway, Render): deploy the `Dockerfile`, set `COOP_PORT` to the port the platform routes to,
   and give players the `wss://` URL it assigns. Free plans that sleep when idle will drop
   connected players when they sleep.
+
+## Limits
+
+The relay protects itself from broken or hostile clients: at most `--max-connections`
+(`COOP_MAX_CONNECTIONS`, default 1024) connections at once (more are closed immediately), WebSocket
+messages up to 256 KiB, a client that sends more than 64 undecodable messages or falls more than
+8192 messages / 8 MiB behind on reliable traffic is disconnected, and a connection must say
+hello within 10 s. Measured with `cargo run --release -p coop-server --example soak` on a shared
+4-core machine: 100 clients (25 worlds of 4) used about 18% of one core and 8 MiB; 400 clients
+(50 worlds of 8) about 50% of one core and 16 MiB.

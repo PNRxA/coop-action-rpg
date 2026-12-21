@@ -235,8 +235,9 @@ drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
   status from the hit, slows chilled enemies' simulation, freezes staggered ones (bosses are
   immune to stagger and resist durations), and applies damage over time as its own hits
   (`HitResolved` like any hit, so HP stays consistent everywhere). Others see the
-  `EntityState::status` mask. A new authority restarts the active statuses as short tails
-  (durations/power aren't replicated).
+  `EntityState::status` mask; since protocol v10 the snapshot also carries each status's
+  remaining time and strength (`status_secs`, `status_power`), so a new authority continues
+  them where they were.
 - **Statuses on players**, Kindle and Hearthmend are victim-local like HP; the mask rides on
   `PlayerState::status`. Enemy attacks listed in `statuses.json` `enemy_sources` inflict
   statuses on the player they hit (checked by the victim).
@@ -361,7 +362,8 @@ player share: stash items + coin vault, compendium, unlocked dyes / looks / titl
 milestones (`logic/account.rs`). The economy rules are plain Rust in `logic/` (`balance`,
 `shop`, `crafting`, `bounties`, `compendium`, `cosmetics`, `econ`); data in
 `crates/client/data/{balance,recipes}.json` (compiled in). Shop stock and bounty notices are
-seeded from the world code + UTC day, so co-op friends agree without any protocol message. The
+seeded from the world code + the day on the server's clock (`Welcome::server_time`, v10; the
+local clock solo), so co-op friends agree even across midnight or with wrong clocks. The
 Godot side is `game/econ.rs` (account, kill/chest/zone hooks, milestones, audio via
 `ui_event`) and `game/station.rs` (all station screens, on their own canvas layer).
 

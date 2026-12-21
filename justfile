@@ -62,6 +62,6 @@ levels:
 world-shots DIR: client
     {{godot}} --rendering-driver opengl3 --path godot -- --solo --world-shots={{DIR}}
 
-# Headless smoke test: server + two bot clients that must see each other.
-smoke:
-    GODOT={{godot}} ./scripts/smoke.sh
+# Headless end-to-end stages (scripts/smoke.sh --list; e.g. `just smoke core`).
+smoke *STAGES:
+    GODOT={{godot}} ./scripts/smoke.sh {{STAGES}}

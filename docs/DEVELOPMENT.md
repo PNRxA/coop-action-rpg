@@ -118,11 +118,41 @@ just levels    # cargo run -p coop-client --bin validate-levels: zone files + ex
 just smoke     # GODOT=/path/to/godot ./scripts/smoke.sh
 ```
 
-`scripts/smoke.sh` runs headless Godot clients against a real server: solo fight, character
-creator, menu flow, RPG and economy self-tests, abilities, skills, save migration, zone travel,
-co-op, emotes / chat / inspect, shared combat, zone change mid-fight, authority migration,
-shared gates, every enemy kind, elites, both bosses solo and co-op, every exit, waypoints and
-zone memory. Logs go to a temporary directory whose path is printed on failure.
+`scripts/smoke.sh` is a runner of named, independent end-to-end stages (headless Godot
+clients, against a real relay server where a stage needs one):
+
+```sh
+scripts/smoke.sh --list                 # every stage, its group(s), timeout and what it covers
+scripts/smoke.sh core                   # the per-push subset (~2 min on 4 cores)
+scripts/smoke.sh                        # everything ("full")
+scripts/smoke.sh boss-coop exits -j2    # chosen stages, two at a time
+scripts/smoke.sh --exported=dist/.../coop-action-rpg.x86_64 export   # a packaged build
+```
+
+Each stage runs in its own process group with its own user-data directory (`XDG_*`), log
+directory and relay server/port, so stages run in parallel (`-j`, default 3) and never share
+state with each other or with other runs on the machine; cleanup only signals the script's
+own process groups. A stage that overruns its timeout is stopped; a failing stage prints the
+reason and the tail of its logs. `--shard=I/N` splits a suite over runners (CI nightly);
+`SMOKE_LOGS=dir` keeps logs in a chosen place.
+
+Pacing: single-client stages run with Godot's `--fixed-fps 60` (every frame is exactly 1/60 s
+of game time, as fast as the CPU allows), so frame budgets mean the same game time on an idle
+or a busy machine. Stages with a server stay real time and wait on log events, not fixed
+sleeps.
+
+Play-testing with real input: `--input-script=<file>` (`logic/input_script.rs`) feeds key,
+gamepad-button, axis and text events through Godot's input pipeline and can take screenshots,
+log the focused control, switch window modes and log window sizes. `scripts/input/*.txt` are
+the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
+--rendering-driver opengl3 --path godot -- --input-script=... --input-shots=/tmp/shots`.
+
+Other checks: `cargo test -p coop-client --lib reach` walks every zone with the real movement
+controller (no double jump, no wall jump) and fails if an exit, chest, shrine, waypoint, lever,
+station or resource node can't be reached (`REACH_ZONE=<id> cargo test -p coop-client --lib
+dbg_map -- --ignored --nocapture` prints a zone with its reachable spots).
+`cargo run --release -p coop-server --example soak -- ws://127.0.0.1:<port> 100 4 30 <pid>`
+runs 100 fake clients against a server and reports its CPU and peak memory.
 
 `cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1-44),
 time to kill with typical skill trees (ordinary, elite, boss), the skill progression pace and
@@ -131,11 +161,13 @@ the idle caps, and fails if a number leaves the bounds in the `sim` block of
 
 ## CI and downloadable builds
 
-- `.github/workflows/ci.yml` (pushes to `main` and pull requests): fmt, clippy, tests and build
-  on Linux, plus the Godot smoke test.
+- `.github/workflows/ci.yml` (pushes to `main` and pull requests, docs-only changes skipped):
+  fmt, clippy and tests, and in parallel the `core` smoke stages; nightly and on manual runs the
+  full smoke suite in two shards. The Godot binary and import cache are cached.
 - `.github/workflows/build.yml` (every push to `main`, manual runs and `v*` tags): builds the
   release extension and `coop-server` natively on Linux, Windows and macOS (a universal macOS
-  library), exports every platform from Linux, smoke-tests the exported Linux build, and
+  library), exports every platform from Linux, smoke-tests the exported Linux build (smoke
+  stage `export`), and
   uploads `coop-action-rpg-<platform>.zip` and `coop-server-<platform>.zip` as artifacts. For
   `v*` tags it attaches them to a GitHub Release. Platforms: `linux-x86_64`, `windows-x86_64`,
   `macos-universal`. Nothing is signed.
