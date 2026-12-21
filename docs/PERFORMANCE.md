@@ -153,7 +153,7 @@ cached), the relay server (below).
 | solo 60 min, before | 147 / 305 / 305, still climbing | 46 -> 147, climbing | 306-560 | 1 at the end | 1 `HBoxContainer` + 1 RID leaked |
 | solo 60 min, after | 148 / 262 / 247, flat over the second half | 46 -> 85-92, flat | 291-650 | 0 | clean |
 | 4 clients 30 min, before | 148 / 273-289 / 273-289 (+18-29 in the second half) | 46 -> 113-132 | 304-734 | 0-2 | - |
-| 4 clients 30 min, after | COOP2 |
+| 4 clients 30 min, after | 149 / 250-261 / 247-250, flat over the second half | 46 -> 88-90, flat | 312-743 | 0-1 | one client: 1 orphan `CanvasItem` after a fishing check interrupted by a hit just before quitting (not yet tracked down) |
 
 Leaks found and fixed: every composed look stayed cached (see 2 above); the dressing room left
 its sub-tab row orphaned (never added, never freed) each time a single-slot tab was rebuilt,
