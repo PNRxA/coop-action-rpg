@@ -376,8 +376,27 @@ pub fn weapon_from_id(id: u8) -> Option<WeaponClass> {
         .copied()
 }
 
+/// Every this many enemy snapshots (15 Hz) one is complete; the others carry only living
+/// enemies (protocol v13: the relay merges snapshots by id). Dead enemies change nothing
+/// puppets need between deaths (they count respawns down from the death they saw), and
+/// dormant event / boss minions are the bulk of many zones' rosters.
+pub const FULL_EVERY: u32 = 15;
+
+/// Whether an enemy goes into snapshot number `send_no`.
+pub fn in_snapshot(alive: bool, send_no: u32) -> bool {
+    alive || send_no.is_multiple_of(FULL_EVERY)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn dead_enemies_only_in_full_snapshots() {
+        use super::{FULL_EVERY, in_snapshot};
+        assert!(in_snapshot(true, 3));
+        assert!(!in_snapshot(false, 3));
+        assert!(in_snapshot(false, 0) && in_snapshot(false, FULL_EVERY * 4));
+    }
+
     use super::*;
 
     fn t() -> CoopTuning {

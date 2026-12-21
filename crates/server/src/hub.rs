@@ -157,6 +157,20 @@ impl World {
     }
 }
 
+/// Replaces the stored state of every entity in `states` (by id) and appends new ones.
+fn merge_entities(stored: &mut Vec<EntityState>, states: Vec<EntityState>) {
+    if stored.is_empty() {
+        *stored = states;
+        return;
+    }
+    for st in states {
+        match stored.iter_mut().find(|e| e.id == st.id) {
+            Some(e) => *e = st,
+            None => stored.push(st),
+        }
+    }
+}
+
 /// All worlds on this server.
 pub struct Hub {
     worlds: Mutex<HashMap<String, World>>,
@@ -348,7 +362,9 @@ impl Hub {
                         }
                     }
                     if let Some(z) = world.zones.get_mut(&zone) {
-                        z.entities = states;
+                        // Merged by id (v13): snapshots between full ones leave out the
+                        // dead / dormant, whose last state stays remembered.
+                        merge_entities(&mut z.entities, states);
                     }
                 }
                 ClientMsg::Event(event) => {
@@ -431,5 +447,27 @@ impl Hub {
     /// Number of players across all worlds (diagnostics / tests).
     pub fn player_count(&self) -> usize {
         self.with_worlds(|w| w.values().map(|w| w.members.len()).sum())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use coop_protocol::EntityId;
+
+    #[test]
+    fn partial_snapshots_merge_into_the_zone_memory() {
+        let e = |id: u32, hp: i32| EntityState {
+            id: EntityId(id),
+            hp,
+            ..Default::default()
+        };
+        let mut stored = Vec::new();
+        merge_entities(&mut stored, vec![e(0, 5), e(1, 0), e(2, 7)]);
+        // A partial snapshot (only the living) keeps the dead one's last state.
+        merge_entities(&mut stored, vec![e(0, 3), e(2, 7)]);
+        assert_eq!(stored, vec![e(0, 3), e(1, 0), e(2, 7)]);
+        merge_entities(&mut stored, vec![e(9, 1)]);
+        assert_eq!(stored.len(), 4);
     }
 }

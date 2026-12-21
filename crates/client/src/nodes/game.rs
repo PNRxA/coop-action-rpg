@@ -91,6 +91,8 @@ struct Session {
     sent_appearance: Appearance,
     state_timer: f32,
     entity_timer: f32,
+    /// Enemy snapshots sent (every `FULL_EVERY`-th is complete; see `logic::coop`).
+    entity_sends: u32,
     log_timer: f32,
     time: f32,
     rng: Rng,
@@ -872,6 +874,7 @@ impl Game {
             sent_appearance: look,
             state_timer: 0.0,
             entity_timer: 0.0,
+            entity_sends: 0,
             log_timer: 0.0,
             time: 0.0,
             rng: Rng::new(seed),
@@ -1036,7 +1039,16 @@ impl Game {
                 s.entity_timer += dt;
                 if s.entity_timer >= ENTITY_RATE {
                     s.entity_timer = 0.0;
-                    let states = s.enemies.values().map(|e| e.bind().state()).collect();
+                    // Dead and dormant enemies only in every full snapshot (v13: the relay
+                    // merges snapshots by id, so its zone memory stays complete).
+                    let n = s.entity_sends;
+                    s.entity_sends = s.entity_sends.wrapping_add(1);
+                    let states = s
+                        .enemies
+                        .values()
+                        .filter(|e| crate::logic::coop::in_snapshot(e.bind().alive(), n))
+                        .map(|e| e.bind().state())
+                        .collect();
                     if let Some(n) = &s.net {
                         n.send_entities(states);
                     }
