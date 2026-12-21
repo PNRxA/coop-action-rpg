@@ -120,6 +120,10 @@ pub struct Strike {
     zone_c: f32,
     zone_w: f32,
     perfect_frac: f32,
+    /// Floors: the quickest period, and the shortest good / perfect window (seconds).
+    min_period: f32,
+    min_good: f32,
+    min_perfect: f32,
     got: u32,
     need: u32,
     left: u32,
@@ -150,6 +154,9 @@ impl Strike {
             zone_c,
             zone_w,
             perfect_frac: perfect_frac.clamp(0.1, 1.0),
+            min_period: 0.0,
+            min_good: 0.0,
+            min_perfect: 0.0,
             got: 0,
             need: points.max(1),
             left: points.max(1) + u32::from(extra),
@@ -161,15 +168,39 @@ impl Strike {
         }
     }
 
+    /// Fairness floors (data: `min_period_pct`, `min_good_ms`, `min_perfect_ms`): the rhythm
+    /// stops quickening at `min_period`, and however quick the marker the sweet spot stays open
+    /// `min_good` s per pass, its bright centre `min_perfect` s.
+    pub fn with_floors(mut self, min_period: f32, min_good: f32, min_perfect: f32) -> Self {
+        self.min_period = min_period.min(self.period);
+        self.min_good = min_good.max(0.0);
+        self.min_perfect = min_perfect.max(0.0);
+        let w = self.widths().0;
+        self.zone_c = self.zone_c.clamp(w, 1.0 - w);
+        self
+    }
+
     pub fn marker(&self) -> f32 {
         tri(self.t / self.period)
     }
 
+    /// Half-widths (bar units) of the sweet spot and of its perfect centre right now.
+    fn widths(&self) -> (f32, f32) {
+        // The marker crosses 2 bar lengths per period.
+        let speed = 2.0 / self.period;
+        let good = self.zone_w.max(self.min_good * speed / 2.0).min(0.45);
+        let perfect = (self.zone_w * self.perfect_frac)
+            .max(self.min_perfect * speed / 2.0)
+            .min(good);
+        (good, perfect)
+    }
+
     fn judge(&self) -> Hit {
         let d = (self.marker() - self.zone_c).abs();
-        if d <= self.zone_w * self.perfect_frac {
+        let (good, perfect) = self.widths();
+        if d <= perfect {
             Hit::Perfect
-        } else if d <= self.zone_w {
+        } else if d <= good {
             Hit::Good
         } else {
             Hit::Miss
@@ -205,11 +236,12 @@ impl Strike {
             Hit::Miss => self.misses += 1,
         }
         self.left = self.left.saturating_sub(1);
-        // The seam shifts and the rhythm quickens.
-        self.zone_c = self.zone_w + self.rng.range_f(0.0, 1.0 - 2.0 * self.zone_w);
+        // The seam shifts and the rhythm quickens (down to its floor).
         let phase = self.t / self.period;
-        self.period *= 1.0 - self.speedup;
+        self.period = (self.period * (1.0 - self.speedup)).max(self.min_period);
         self.t = phase * self.period;
+        let w = self.widths().0;
+        self.zone_c = w + self.rng.range_f(0.0, 1.0 - 2.0 * w);
         if self.got >= self.need {
             return Status::Done(Outcome {
                 quality: self.quality(),
@@ -226,17 +258,18 @@ impl Strike {
     pub fn bot(&self) -> GameInput {
         let d = (self.marker() - self.zone_c).abs();
         GameInput {
-            primary: d <= self.zone_w * self.perfect_frac * 0.9,
+            primary: d <= self.widths().1 * 0.9,
             ..Default::default()
         }
     }
 
     pub fn view(&self) -> View {
+        let (good, perfect) = self.widths();
         View::Bar {
             marker: self.marker(),
             zone_c: self.zone_c,
-            zone_w: self.zone_w,
-            perfect_w: self.zone_w * self.perfect_frac,
+            zone_w: good,
+            perfect_w: perfect,
             got: self.got.min(self.need),
             need: self.need,
             left: self.left,
@@ -284,6 +317,17 @@ impl Cut {
         1.0 - self.window
     }
 
+    /// 1 at the peak, 0 at the edges of the open window, linear in time (ripeness itself is
+    /// flat near the peak, so judging by it made every cut in the window near-perfect).
+    fn closeness(&self) -> f32 {
+        use std::f32::consts::PI;
+        let theta =
+            (std::f32::consts::TAU * self.t / self.period).rem_euclid(std::f32::consts::TAU);
+        // Open while cos(theta) <= 1 - 2 * threshold, i.e. |theta - PI| <= half.
+        let half = PI - (1.0 - 2.0 * self.threshold()).clamp(-1.0, 1.0).acos();
+        (1.0 - (theta - PI).abs() / half.max(0.01)).clamp(0.0, 1.0)
+    }
+
     pub fn tick(&mut self, dt: f32, input: GameInput) -> Status {
         let r = self.ripe();
         self.t += dt;
@@ -291,7 +335,7 @@ impl Cut {
             return Status::Running;
         }
         if r >= self.threshold() {
-            let closeness = ((r - self.threshold()) / self.window).clamp(0.0, 1.0);
+            let closeness = self.closeness();
             let q = 60 + (40.0 * closeness) as u32;
             if q >= 90 {
                 self.perfects += 1;
@@ -634,13 +678,21 @@ impl MiniGame {
         match kind {
             GameKind::Strike => {
                 let s = &t.strike;
-                MiniGame::Strike(Strike::new(
-                    2 + u32::from(tier.max(1)),
-                    (s.zone + s.zone_per_tier * tier_f) * wide,
-                    s.period * (1.0 - 0.04 * tier_f),
-                    (s.speedup_pct, s.perfect_frac, s.swings_extra),
-                    seed,
-                ))
+                let period = s.period * (1.0 - 0.04 * tier_f);
+                MiniGame::Strike(
+                    Strike::new(
+                        2 + u32::from(tier.max(1)),
+                        (s.zone + s.zone_per_tier * tier_f) * wide,
+                        period,
+                        (s.speedup_pct, s.perfect_frac, s.swings_extra),
+                        seed,
+                    )
+                    .with_floors(
+                        period * s.min_period_pct / 100.0,
+                        s.min_good_ms / 1000.0 * wide,
+                        s.min_perfect_ms / 1000.0 * wide,
+                    ),
+                )
             }
             GameKind::Cut => {
                 let c = &t.cut;
@@ -822,6 +874,87 @@ pub fn simulate(game: &mut MiniGame, sloppy: Option<f32>) -> (Status, f32) {
     (Status::Failed("timeout"), t)
 }
 
+/// A human-like player for fairness tests: aims at the middle of each window but presses up
+/// to `err` seconds early or late (a fixed pseudo-random spread), reacts to new pry arrows
+/// after `reaction` s, and reels on what it saw `reaction` s ago.
+#[cfg(test)]
+pub fn simulate_human(game: &mut MiniGame, err: f32, reaction: f32, seed: u32) -> (Status, f32) {
+    let dt = 1.0 / 60.0;
+    let mut rng = Rng::new(seed);
+    let mut t = 0.0;
+    let mut press_at: Option<f32> = None;
+    let mut reel_seen: std::collections::VecDeque<GameInput> = std::collections::VecDeque::new();
+    let mut last_tap = -1.0;
+    let mut pry_seen: Option<(u32, f32)> = None;
+    // Time from now to the next middle of the window, by looking ahead on a copy.
+    let next_centre = |g: &MiniGame| -> Option<f32> {
+        let mut c = g.clone();
+        let dist = |g: &MiniGame| match g {
+            MiniGame::Strike(s) => (s.marker() - s.zone_c).abs(),
+            MiniGame::Cut(c) => 1.0 - c.ripe(),
+            _ => 0.0,
+        };
+        let mut prev = dist(&c);
+        let mut falling = false;
+        let mut k = 0.0;
+        while k < 4.0 {
+            c.tick(dt, GameInput::default());
+            k += dt;
+            let d = dist(&c);
+            if d < prev {
+                falling = true;
+            } else if falling && d > prev {
+                return Some(k - dt);
+            }
+            prev = d;
+        }
+        None
+    };
+    while t < 60.0 {
+        let mut input = GameInput::default();
+        match game {
+            MiniGame::Strike(_) | MiniGame::Cut(_) => {
+                if press_at.is_none() {
+                    let e = rng.range_f(-err, err);
+                    press_at = next_centre(game).map(|c| t + (c + e).max(0.0));
+                }
+                if press_at.is_some_and(|p| t >= p) {
+                    input.primary = true;
+                    press_at = None;
+                }
+            }
+            MiniGame::Pry(p) => {
+                let i = p.i as u32;
+                let (seen_i, at) = *pry_seen.get_or_insert((i, t));
+                if seen_i != i {
+                    pry_seen = Some((i, t));
+                } else if t - at >= reaction + rng.range_f(0.0, err) {
+                    input.dir = p.current();
+                    pry_seen = Some((u32::MAX, t));
+                }
+            }
+            MiniGame::Reel(r) => {
+                // Acts on what it saw `reaction` s ago; taps at most every 0.15 s.
+                reel_seen.push_back(r.bot());
+                if reel_seen.len() as f32 * dt > reaction {
+                    let seen = reel_seen.pop_front().unwrap_or_default();
+                    input.primary_held = seen.primary_held;
+                    if seen.secondary && t - last_tap >= 0.15 {
+                        input.secondary = true;
+                        last_tap = t;
+                    }
+                }
+            }
+        }
+        let st = game.tick(dt, input);
+        t += dt;
+        if st != Status::Running {
+            return (st, t);
+        }
+    }
+    (Status::Failed("timeout"), t)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -933,6 +1066,51 @@ mod tests {
                 misses: 1
             })
         );
+    }
+
+    /// Fairness: a steady player (within 40 ms of the window's middle, 0.3 s reactions) lands
+    /// nearly every check at every tier with no tree bonus; a sloppy one (+-150 ms) clearly
+    /// does worse at high tiers (skill matters).
+    #[test]
+    fn checks_are_fair_and_skill_expressive() {
+        let rate = |kind: GameKind, tier: u8, err: f32| {
+            let mut won = 0;
+            let mut q = 0;
+            for seed in 1..=40 {
+                let mut g = game(kind, tier, seed);
+                // Reeling is continuous: it acts on what it saw 0.2 s ago.
+                let react = if kind == GameKind::Reel { 0.2 } else { 0.3 };
+                if let (Status::Done(o), _) = simulate_human(&mut g, err, react, seed * 7) {
+                    won += 1;
+                    q += o.quality;
+                }
+            }
+            (won, q / won.max(1))
+        };
+        for kind in [
+            GameKind::Strike,
+            GameKind::Cut,
+            GameKind::Pry,
+            GameKind::Reel,
+        ] {
+            for tier in 1..=6 {
+                let (steady, sq) = rate(kind, tier, 0.04);
+                let (sloppy, lq) = rate(kind, tier, 0.15);
+                println!(
+                    "{kind:?} tier {tier}: steady {steady}/40 q{sq}, sloppy {sloppy}/40 q{lq}"
+                );
+                assert!(
+                    steady >= 36,
+                    "{kind:?} t{tier}: steady player won {steady}/40"
+                );
+                if tier >= 4 && matches!(kind, GameKind::Strike | GameKind::Cut) {
+                    assert!(
+                        sloppy * 100 + lq < steady * 100 + sq,
+                        "{kind:?} t{tier}: timing doesn't matter"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

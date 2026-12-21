@@ -68,9 +68,12 @@ balance sim). Prompts use the input-glyph system.
 
 - **Strike** (Delving): a marker sweeps a bar; press attack in the sweet spot (gold), the bright
   centre is a perfect (2 points). Each strike moves the spot and quickens the rhythm; get enough
-  points before the swings run out. Higher tiers: narrower spots, more points.
+  points before the swings run out. Higher tiers: narrower spots, more points. Fairness floors
+  (`tuning.strike`): the rhythm stops quickening at `min_period_pct` of its start, and the spot
+  / its centre stay open at least `min_good_ms` / `min_perfect_ms` per pass however quick the
+  marker (scaled by the tree's wider windows).
 - **Cut** (Foraging): the plant opens and closes; cut (attack) while it's open, near the peak for
-  a clean cut. Cutting it shut bruises it (three bruises and it wilts). Several stems per plant.
+  a clean cut (judged by time from the peak, not by how open it looks). Cutting it shut bruises it (three bruises and it wilts). Several stems per plant.
 - **Reel** (Angling), two buttons: hold attack to reel (tension rises), tap jump to give line
   (tension drops, the fish gains a little). The fish pulls in bursts. Keep the tension in the
   band to bring it in; over the top snaps the line, too slack for too long and it gets away.
@@ -143,7 +146,9 @@ per finished harvest / catch / batch (bounties count there); quests can listen t
 
 ## Tests and test hooks
 
-Unit tests: mini-game scoring and bots (every tier wins, mashing loses), node respawn / rich /
+Unit tests: mini-game scoring and bots (every tier wins, mashing loses, a human-like player
+with 40 ms timing error / 0.3 s reactions wins at every tier while a sloppy one scores worse:
+`checks_are_fair_and_skill_expressive`), node respawn / rich /
 gates / yields / XP, catches by level, buffs and caps, batch / fine / discovery / legacy
 recipes, data lint (every material has a source and a sink, every recipe reachable, every item
 made somewhere, zone placement), Total-level entitlements, pre-professions save migration.
