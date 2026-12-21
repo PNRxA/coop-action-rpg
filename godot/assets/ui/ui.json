@@ -1278,6 +1278,486 @@
           6,
           19
         ]
+      },
+      {
+        "id": "skill_delving",
+        "name": "Delving",
+        "atlas": [
+          7,
+          19
+        ]
+      },
+      {
+        "id": "skill_foraging",
+        "name": "Foraging",
+        "atlas": [
+          0,
+          20
+        ]
+      },
+      {
+        "id": "skill_angling",
+        "name": "Angling",
+        "atlas": [
+          1,
+          20
+        ]
+      },
+      {
+        "id": "skill_scrounging",
+        "name": "Scrounging",
+        "atlas": [
+          2,
+          20
+        ]
+      },
+      {
+        "id": "skill_hearthcraft",
+        "name": "Hearthcraft",
+        "atlas": [
+          3,
+          20
+        ]
+      },
+      {
+        "id": "skill_stillwork",
+        "name": "Stillwork",
+        "atlas": [
+          4,
+          20
+        ]
+      },
+      {
+        "id": "node_yield",
+        "name": "Node: yield",
+        "atlas": [
+          5,
+          20
+        ]
+      },
+      {
+        "id": "node_timing",
+        "name": "Node: timing",
+        "atlas": [
+          6,
+          20
+        ]
+      },
+      {
+        "id": "node_regrow",
+        "name": "Node: regrow",
+        "atlas": [
+          7,
+          20
+        ]
+      },
+      {
+        "id": "node_brew",
+        "name": "Node: brews",
+        "atlas": [
+          0,
+          21
+        ]
+      },
+      {
+        "id": "mat_glowquartz",
+        "name": "Glowquartz",
+        "atlas": [
+          1,
+          21
+        ]
+      },
+      {
+        "id": "ore_cinderite",
+        "name": "Cinderite Ore",
+        "atlas": [
+          2,
+          21
+        ]
+      },
+      {
+        "id": "herb_hearthleaf",
+        "name": "Hearthleaf",
+        "atlas": [
+          3,
+          21
+        ]
+      },
+      {
+        "id": "herb_bellcap",
+        "name": "Bellcap",
+        "atlas": [
+          4,
+          21
+        ]
+      },
+      {
+        "id": "herb_glimmercap",
+        "name": "Glimmercap",
+        "atlas": [
+          5,
+          21
+        ]
+      },
+      {
+        "id": "herb_prismbloom",
+        "name": "Prismbloom",
+        "atlas": [
+          6,
+          21
+        ]
+      },
+      {
+        "id": "herb_ashmoss",
+        "name": "Ashmoss",
+        "atlas": [
+          7,
+          21
+        ]
+      },
+      {
+        "id": "herb_emberroot",
+        "name": "Emberroot Bulb",
+        "atlas": [
+          0,
+          22
+        ]
+      },
+      {
+        "id": "fish_mudskip",
+        "name": "Mudskip",
+        "atlas": [
+          1,
+          22
+        ]
+      },
+      {
+        "id": "fish_bellfin",
+        "name": "Bellfin",
+        "atlas": [
+          2,
+          22
+        ]
+      },
+      {
+        "id": "fish_glassperch",
+        "name": "Glassperch",
+        "atlas": [
+          3,
+          22
+        ]
+      },
+      {
+        "id": "fish_lanternray",
+        "name": "Lanternray",
+        "atlas": [
+          4,
+          22
+        ]
+      },
+      {
+        "id": "fish_slagkoi",
+        "name": "Slagkoi",
+        "atlas": [
+          5,
+          22
+        ]
+      },
+      {
+        "id": "fish_cindereel",
+        "name": "Cinder Eel",
+        "atlas": [
+          6,
+          22
+        ]
+      },
+      {
+        "id": "mat_trinket",
+        "name": "Sunken Trinket",
+        "atlas": [
+          7,
+          22
+        ]
+      },
+      {
+        "id": "mat_rootwood",
+        "name": "Rootwood",
+        "atlas": [
+          0,
+          23
+        ]
+      },
+      {
+        "id": "mat_resin",
+        "name": "Fossil Resin",
+        "atlas": [
+          1,
+          23
+        ]
+      },
+      {
+        "id": "mat_cog",
+        "name": "Brass Cog",
+        "atlas": [
+          2,
+          23
+        ]
+      },
+      {
+        "id": "mat_spring",
+        "name": "Gearspring",
+        "atlas": [
+          3,
+          23
+        ]
+      },
+      {
+        "id": "bar_copper",
+        "name": "Copper Bar",
+        "atlas": [
+          4,
+          23
+        ]
+      },
+      {
+        "id": "bar_iron",
+        "name": "Iron Bar",
+        "atlas": [
+          5,
+          23
+        ]
+      },
+      {
+        "id": "bar_cinderite",
+        "name": "Cinderite Bar",
+        "atlas": [
+          6,
+          23
+        ]
+      },
+      {
+        "id": "bar_starsteel",
+        "name": "Starsteel Bar",
+        "atlas": [
+          7,
+          23
+        ]
+      },
+      {
+        "id": "mat_haft",
+        "name": "Rootwood Haft",
+        "atlas": [
+          0,
+          24
+        ]
+      },
+      {
+        "id": "mat_lens",
+        "name": "Glowquartz Lens",
+        "atlas": [
+          1,
+          24
+        ]
+      },
+      {
+        "id": "mat_fittings",
+        "name": "Brass Fittings",
+        "atlas": [
+          2,
+          24
+        ]
+      },
+      {
+        "id": "mat_paste",
+        "name": "Herb Paste",
+        "atlas": [
+          3,
+          24
+        ]
+      },
+      {
+        "id": "mat_spores",
+        "name": "Spore Powder",
+        "atlas": [
+          4,
+          24
+        ]
+      },
+      {
+        "id": "mat_oil",
+        "name": "Ember Oil",
+        "atlas": [
+          5,
+          24
+        ]
+      },
+      {
+        "id": "meal_fish",
+        "name": "Grilled Mudskip",
+        "atlas": [
+          6,
+          24
+        ]
+      },
+      {
+        "id": "meal_stew",
+        "name": "Hearthleaf Stew",
+        "atlas": [
+          7,
+          24
+        ]
+      },
+      {
+        "id": "meal_skewer",
+        "name": "Bellfin Skewer",
+        "atlas": [
+          0,
+          25
+        ]
+      },
+      {
+        "id": "meal_pie",
+        "name": "Bellcap Pie",
+        "atlas": [
+          1,
+          25
+        ]
+      },
+      {
+        "id": "meal_broth",
+        "name": "Glassperch Broth",
+        "atlas": [
+          2,
+          25
+        ]
+      },
+      {
+        "id": "meal_fillet",
+        "name": "Lanternray Fillet",
+        "atlas": [
+          3,
+          25
+        ]
+      },
+      {
+        "id": "meal_curry",
+        "name": "Slagkoi Curry",
+        "atlas": [
+          4,
+          25
+        ]
+      },
+      {
+        "id": "meal_eel",
+        "name": "Cinder Eel Supper",
+        "atlas": [
+          5,
+          25
+        ]
+      },
+      {
+        "id": "meal_mix",
+        "name": "Trail Mix",
+        "atlas": [
+          6,
+          25
+        ]
+      },
+      {
+        "id": "feast_stew",
+        "name": "Camp Stew",
+        "atlas": [
+          7,
+          25
+        ]
+      },
+      {
+        "id": "feast_hunter",
+        "name": "Hunter's Feast",
+        "atlas": [
+          0,
+          26
+        ]
+      },
+      {
+        "id": "feast_ember",
+        "name": "Emberfeast",
+        "atlas": [
+          1,
+          26
+        ]
+      },
+      {
+        "id": "tonic_glimmer",
+        "name": "Glimmer Draught",
+        "atlas": [
+          2,
+          26
+        ]
+      },
+      {
+        "id": "tonic_ashen",
+        "name": "Ashen Restorative",
+        "atlas": [
+          3,
+          26
+        ]
+      },
+      {
+        "id": "coat_venom",
+        "name": "Venom Coating",
+        "atlas": [
+          4,
+          26
+        ]
+      },
+      {
+        "id": "coat_rime",
+        "name": "Rime Coating",
+        "atlas": [
+          5,
+          26
+        ]
+      },
+      {
+        "id": "coat_ember",
+        "name": "Ember Coating",
+        "atlas": [
+          6,
+          26
+        ]
+      },
+      {
+        "id": "bomb_spore",
+        "name": "Spore Bomb",
+        "atlas": [
+          7,
+          26
+        ]
+      },
+      {
+        "id": "bomb_flash",
+        "name": "Flash Flask",
+        "atlas": [
+          0,
+          27
+        ]
+      },
+      {
+        "id": "bomb_cinder",
+        "name": "Cinder Bomb",
+        "atlas": [
+          1,
+          27
+        ]
+      },
+      {
+        "id": "recipe_note",
+        "name": "Recipe Note",
+        "atlas": [
+          2,
+          27
+        ]
       }
     ]
   },

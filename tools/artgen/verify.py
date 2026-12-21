@@ -125,10 +125,24 @@ for sk in _sk["skills"]:
     if "skill_" + sk["id"] not in icon_ids:
         errs.append(f"no icon for skill {sk['id']}")
 _cats = ["attack", "hp", "defence", "speed", "crit", "dash", "combo", "reach", "special", "kindle",
-         "heal", "revive", "coin", "find", "forge", "map", "aura", "air", "xp"]
+         "heal", "revive", "coin", "find", "forge", "map", "aura", "air", "xp", "yield", "timing",
+         "regrow", "brew"]
 for c in _cats:
     if "node_" + c not in icon_ids:
         errs.append(f"no icon for skill node category {c}")
+# professions: every material / consumable icon, every node and station sheet + animation
+_pf = json.load(open(os.path.join(_data, "professions.json")))
+for it in _pf["materials"] + _pf["consumables"]:
+    if it["icon"] not in icon_ids:
+        errs.append(f"no icon for professions item {it['id']} ({it['icon']})")
+_pm = jload("props/props.json")
+for n in _pf["nodes"]:
+    sheet, anim = n["sprite"]
+    if sheet not in _pm or anim not in _pm[sheet]["animations"] or "spent" not in _pm[sheet]["animations"]:
+        errs.append(f"node {n['id']}: no props sheet {sheet}/{anim} (+ spent)")
+for st in _pf["stations"]:
+    if st["sprite"] not in _pm:
+        errs.append(f"station {st['id']}: no props sheet {st['sprite']}")
 info.append(f"icons: {len(ui['icons']['items'])}")
 
 # --- enemies -----------------------------------------------------------------
@@ -247,6 +261,8 @@ edge_ok_props = {"gate": ("top", "bottom", "left", "right"), "moving_platform": 
                  "coin_drop": (), "potion_drop": ()}
 import world2_art as W2  # noqa: E402
 edge_ok_props.update(W2.EDGE_OK)
+import prof_art as PA  # noqa: E402
+edge_ok_props.update(PA.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
                 edge_ok=edge_ok_props.get(k, ()), cols=v["columns"], rows=len(v["animations"]))
