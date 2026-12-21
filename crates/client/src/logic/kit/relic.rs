@@ -1,0 +1,362 @@
+//! Relics: passive equippables with build-defining effects (`godot/data/relics.json`).
+//!
+//! Relics are items (id `700 + num`) that live in the bag like any other item and are worn in
+//! a small number of relic slots that grows with level. Copies of the same relic combine by the
+//! relic's [`StackRule`]; some relics exclude each other. Everything a worn set does is folded
+//! into one [`RelicBonuses`] value the game reads.
+
+use std::collections::BTreeMap;
+
+use super::data::{EffectKind, RelicDef, StackRule, kit};
+use crate::logic::stats::StatBlock;
+
+/// Every relic effect, summed over the worn relics.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RelicBonuses {
+    pub kindle_on_hit_pct: i32,
+    pub air_dashes: i32,
+    /// Power (percent of Attack) of the wave slashes throw at full HP; 0 = off.
+    pub full_hp_wave: i32,
+    pub thorns_pct: i32,
+    pub magnet_pct: i32,
+    pub coin_pct: i32,
+    pub iframes_pct: i32,
+    pub crit_heal_pct: i32,
+    pub airborne_damage_pct: i32,
+    pub revive_speed_pct: i32,
+    pub revive_hp_pct: i32,
+    /// Chance per hit, percent.
+    pub on_hit_burn: i32,
+    pub on_hit_chill: i32,
+    pub on_hit_poison: i32,
+    /// Haste after a dash, tenths of a second.
+    pub dash_haste: i32,
+    pub cooldown_pct: i32,
+    pub max_kindle: i32,
+    /// Seconds between free shells (Shielded); 0 = off.
+    pub periodic_shield: i32,
+    pub low_hp_damage_pct: i32,
+    pub pogo_damage_pct: i32,
+    pub pogo_kindle: i32,
+    pub stats: StatBlock,
+    /// Percent of Max HP per second, out of combat.
+    pub regen_pct: i32,
+    pub ability_cost_pct: i32,
+    pub status_secs_pct: i32,
+    /// Recharge of the lethal-blow save, seconds; 0 = off.
+    pub cheat_death: i32,
+    pub mend_heal_pct: i32,
+}
+
+/// Caps so stacking can't break the game.
+const CAP_COOLDOWN: i32 = 45;
+const CAP_COST: i32 = 50;
+const CAP_ON_HIT: i32 = 40;
+
+impl RelicBonuses {
+    fn add(&mut self, kind: EffectKind, v: i32, stat: Option<crate::logic::stats::Stat>) {
+        let f = match kind {
+            EffectKind::KindleOnHitPct => &mut self.kindle_on_hit_pct,
+            EffectKind::AirDashes => &mut self.air_dashes,
+            EffectKind::FullHpWave => &mut self.full_hp_wave,
+            EffectKind::ThornsPct => &mut self.thorns_pct,
+            EffectKind::MagnetPct => &mut self.magnet_pct,
+            EffectKind::CoinPct => &mut self.coin_pct,
+            EffectKind::IframesPct => &mut self.iframes_pct,
+            EffectKind::CritHealPct => &mut self.crit_heal_pct,
+            EffectKind::AirborneDamagePct => &mut self.airborne_damage_pct,
+            EffectKind::ReviveSpeedPct => &mut self.revive_speed_pct,
+            EffectKind::ReviveHpPct => &mut self.revive_hp_pct,
+            EffectKind::OnHitBurn => &mut self.on_hit_burn,
+            EffectKind::OnHitChill => &mut self.on_hit_chill,
+            EffectKind::OnHitPoison => &mut self.on_hit_poison,
+            EffectKind::DashHaste => &mut self.dash_haste,
+            EffectKind::CooldownPct => &mut self.cooldown_pct,
+            EffectKind::MaxKindle => &mut self.max_kindle,
+            EffectKind::PeriodicShield => &mut self.periodic_shield,
+            EffectKind::LowHpDamagePct => &mut self.low_hp_damage_pct,
+            EffectKind::PogoDamagePct => &mut self.pogo_damage_pct,
+            EffectKind::PogoKindle => &mut self.pogo_kindle,
+            EffectKind::RegenPct => &mut self.regen_pct,
+            EffectKind::AbilityCostPct => &mut self.ability_cost_pct,
+            EffectKind::StatusSecsPct => &mut self.status_secs_pct,
+            EffectKind::CheatDeath => &mut self.cheat_death,
+            EffectKind::MendHealPct => &mut self.mend_heal_pct,
+            EffectKind::Stat => {
+                if let Some(s) = stat {
+                    self.stats.add_stat(s, v);
+                }
+                return;
+            }
+        };
+        *f += v;
+    }
+
+    fn clamp(mut self) -> Self {
+        self.cooldown_pct = self.cooldown_pct.clamp(0, CAP_COOLDOWN);
+        self.ability_cost_pct = self.ability_cost_pct.clamp(0, CAP_COST);
+        self.on_hit_burn = self.on_hit_burn.clamp(0, CAP_ON_HIT);
+        self.on_hit_chill = self.on_hit_chill.clamp(0, CAP_ON_HIT);
+        self.on_hit_poison = self.on_hit_poison.clamp(0, CAP_ON_HIT);
+        self.air_dashes = self.air_dashes.clamp(0, 2);
+        self
+    }
+
+    /// Damage multiplier, percent, for a hit in the given situation.
+    pub fn damage_pct(&self, airborne: bool, hp_frac: f32, pogo: bool) -> i32 {
+        let mut pct = 100;
+        if airborne {
+            pct += self.airborne_damage_pct;
+        }
+        if hp_frac <= 1.0 / 3.0 {
+            pct += self.low_hp_damage_pct;
+        }
+        if pogo {
+            pct += self.pogo_damage_pct;
+        }
+        pct
+    }
+
+    /// Ability cooldown after relics (seconds).
+    pub fn cooldown(&self, base: f32) -> f32 {
+        base * (100 - self.cooldown_pct) as f32 / 100.0
+    }
+
+    /// Ability kindle cost after relics.
+    pub fn cost(&self, base: f32) -> f32 {
+        base * (100 - self.ability_cost_pct) as f32 / 100.0
+    }
+
+    /// Status duration after relics (statuses we inflict).
+    pub fn status_secs(&self, base: f32) -> f32 {
+        base * (100 + self.status_secs_pct.max(0)) as f32 / 100.0
+    }
+}
+
+/// How many copies of a relic count, and with which weight each (percent).
+fn copy_weights(def: &RelicDef, copies: usize) -> Vec<i32> {
+    let max = match def.stack {
+        StackRule::Unique => 1,
+        _ => usize::from(def.max_copies.max(1)),
+    };
+    (0..copies.min(max))
+        .map(|i| match def.stack {
+            StackRule::Diminish => 100 >> i.min(6),
+            _ => 100,
+        })
+        .collect()
+}
+
+/// Bonuses of a worn set (relic numbers, duplicates allowed). Unknown numbers are ignored.
+pub fn bonuses(worn: &[u16]) -> RelicBonuses {
+    let mut counts: BTreeMap<u16, usize> = BTreeMap::new();
+    for n in worn {
+        *counts.entry(*n).or_default() += 1;
+    }
+    let mut b = RelicBonuses::default();
+    for (num, copies) in counts {
+        let Some(def) = kit().relic_by_num(num) else {
+            continue;
+        };
+        for w in copy_weights(def, copies) {
+            for e in &def.effects {
+                let v = (e.value * w + 50 * e.value.signum()) / 100;
+                b.add(e.kind, v, e.stat);
+            }
+        }
+    }
+    b.clamp()
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RelicError {
+    NotARelic,
+    NoFreeSlot,
+    /// Only one copy of this relic may be worn.
+    Unique(String),
+    /// No more than this many copies.
+    TooMany(String, u8),
+    /// Can't be worn together.
+    Excludes(String, String),
+    LevelTooLow(u16),
+}
+
+impl std::fmt::Display for RelicError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RelicError::NotARelic => write!(f, "that isn't a relic"),
+            RelicError::NoFreeSlot => write!(f, "no free relic slot (more come with levels)"),
+            RelicError::Unique(n) => write!(f, "only one {n} can be worn"),
+            RelicError::TooMany(n, m) => write!(f, "at most {m} {n} can be worn"),
+            RelicError::Excludes(a, b) => write!(f, "{a} can't be worn with {b}"),
+            RelicError::LevelTooLow(l) => write!(f, "requires level {l}"),
+        }
+    }
+}
+
+/// Whether relic `new` may join the worn set (`slots` = relic slots unlocked).
+pub fn can_wear(worn: &[u16], new: u16, slots: usize, level: u16) -> Result<(), RelicError> {
+    let cat = kit();
+    let def = cat.relic_by_num(new).ok_or(RelicError::NotARelic)?;
+    if level < def.min_level {
+        return Err(RelicError::LevelTooLow(def.min_level));
+    }
+    if worn.len() >= slots {
+        return Err(RelicError::NoFreeSlot);
+    }
+    let copies = worn.iter().filter(|n| **n == new).count();
+    match def.stack {
+        StackRule::Unique if copies >= 1 => return Err(RelicError::Unique(def.name.clone())),
+        StackRule::Add | StackRule::Diminish if copies >= usize::from(def.max_copies.max(1)) => {
+            return Err(RelicError::TooMany(def.name.clone(), def.max_copies.max(1)));
+        }
+        _ => {}
+    }
+    for other in worn.iter().filter_map(|n| cat.relic_by_num(*n)) {
+        if def.excludes.contains(&other.id) || other.excludes.contains(&def.id) {
+            return Err(RelicError::Excludes(def.name.clone(), other.name.clone()));
+        }
+    }
+    Ok(())
+}
+
+/// One line per effect for tooltips.
+pub fn describe(def: &RelicDef) -> Vec<String> {
+    def.effects
+        .iter()
+        .map(|e| {
+            let v = e.value;
+            match e.kind {
+                EffectKind::KindleOnHitPct => format!("+{v}% kindle from hits"),
+                EffectKind::AirDashes => format!("+{v} air dash"),
+                EffectKind::FullHpWave => format!("Full HP: slashes throw a wave ({v}% ATK)"),
+                EffectKind::ThornsPct => format!("Thorns: {v}% of damage taken"),
+                EffectKind::MagnetPct => format!("+{v}% pickup reach"),
+                EffectKind::CoinPct => format!("+{v}% coins"),
+                EffectKind::IframesPct => format!("+{v}% invulnerability after a hit"),
+                EffectKind::CritHealPct => format!("Crits heal {v}% Max HP"),
+                EffectKind::AirborneDamagePct => format!("+{v}% damage while airborne"),
+                EffectKind::ReviveSpeedPct => format!("Revive allies {v}% faster"),
+                EffectKind::ReviveHpPct => format!("Revived allies get +{v}% HP"),
+                EffectKind::OnHitBurn => format!("{v}% chance on hit: Burn"),
+                EffectKind::OnHitChill => format!("{v}% chance on hit: Chill"),
+                EffectKind::OnHitPoison => format!("{v}% chance on hit: Poison"),
+                EffectKind::DashHaste => format!("Dash: Haste for {:.1}s", v as f32 / 10.0),
+                EffectKind::CooldownPct => format!("-{v}% ability cooldowns"),
+                EffectKind::MaxKindle => format!("+{v} max kindle"),
+                EffectKind::PeriodicShield => format!("A free shell every {v}s"),
+                EffectKind::LowHpDamagePct => format!("+{v}% damage below 1/3 HP"),
+                EffectKind::PogoDamagePct => format!("+{v}% down-slash damage"),
+                EffectKind::PogoKindle => format!("+{v} kindle per pogo"),
+                EffectKind::Stat => e.stat.map_or_else(String::new, |s| s.format_mod(v)),
+                EffectKind::RegenPct => format!("Regenerate {v}% Max HP/s out of combat"),
+                EffectKind::AbilityCostPct => format!("-{v}% ability kindle cost"),
+                EffectKind::StatusSecsPct => format!("+{v}% status duration"),
+                EffectKind::CheatDeath => format!("Survive a lethal blow (every {v}s)"),
+                EffectKind::MendHealPct => format!("+{v}% Hearthmend healing"),
+            }
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::stats::Stat;
+
+    fn num(id: &str) -> u16 {
+        kit().relic_by_id(id).unwrap().num
+    }
+
+    #[test]
+    fn effects_sum_and_stack_by_rule() {
+        let wick = num("ember_wick"); // add, 50, max 2
+        let bell = num("hollow_bell"); // diminish, 18, max 2
+        let b = bonuses(&[wick]);
+        assert_eq!(b.kindle_on_hit_pct, 50);
+        assert_eq!(bonuses(&[wick, wick]).kindle_on_hit_pct, 100);
+        // Beyond max copies nothing more.
+        assert_eq!(bonuses(&[wick, wick, wick]).kindle_on_hit_pct, 100);
+        // Diminishing: 18 + 9.
+        assert_eq!(bonuses(&[bell, bell]).cooldown_pct, 27);
+        // Unique: a second copy adds nothing.
+        let plume = num("gale_plume");
+        assert_eq!(bonuses(&[plume, plume]).air_dashes, 1);
+        // Stat relics feed the stat block, negatives included.
+        let rampart = num("rampart_stone");
+        let r = bonuses(&[rampart]);
+        assert_eq!(r.stats.get(Stat::Defence), 6);
+        assert_eq!(r.stats.get(Stat::MoveSpeed), -8);
+        // Multi-effect relic.
+        let magpie = bonuses(&[num("magpie_charm")]);
+        assert!(magpie.magnet_pct > 0 && magpie.coin_pct > 0);
+        assert_eq!(bonuses(&[999]), RelicBonuses::default());
+    }
+
+    #[test]
+    fn wearing_rules() {
+        let wick = num("ember_wick");
+        let plume = num("gale_plume");
+        let lantern = num("brimming_lantern");
+        let last = num("lastlight_ember");
+        let anklet = num("quickstep_anklet");
+        let rampart = num("rampart_stone");
+        assert_eq!(can_wear(&[], wick, 1, 1), Ok(()));
+        assert_eq!(can_wear(&[wick], wick, 1, 1), Err(RelicError::NoFreeSlot));
+        assert_eq!(can_wear(&[wick], wick, 3, 1), Ok(()));
+        assert!(matches!(
+            can_wear(&[wick, wick], wick, 3, 1),
+            Err(RelicError::TooMany(_, 2))
+        ));
+        assert!(matches!(
+            can_wear(&[plume], plume, 3, 30),
+            Err(RelicError::Unique(_))
+        ));
+        // Exclusions both ways.
+        assert!(matches!(
+            can_wear(&[lantern], last, 3, 30),
+            Err(RelicError::Excludes(..))
+        ));
+        assert!(matches!(
+            can_wear(&[last], lantern, 3, 30),
+            Err(RelicError::Excludes(..))
+        ));
+        assert!(matches!(
+            can_wear(&[rampart], anklet, 3, 30),
+            Err(RelicError::Excludes(..))
+        ));
+        assert_eq!(can_wear(&[], plume, 3, 1), Err(RelicError::LevelTooLow(6)));
+        assert_eq!(can_wear(&[], 999, 3, 1), Err(RelicError::NotARelic));
+    }
+
+    #[test]
+    fn damage_cost_and_cooldown_math() {
+        let mut b = RelicBonuses {
+            airborne_damage_pct: 20,
+            low_hp_damage_pct: 35,
+            pogo_damage_pct: 40,
+            cooldown_pct: 20,
+            ability_cost_pct: 25,
+            status_secs_pct: 50,
+            ..Default::default()
+        };
+        assert_eq!(b.damage_pct(false, 1.0, false), 100);
+        assert_eq!(b.damage_pct(true, 1.0, false), 120);
+        assert_eq!(b.damage_pct(true, 0.2, true), 195);
+        assert!((b.cooldown(10.0) - 8.0).abs() < 1e-4);
+        assert!((b.cost(40.0) - 30.0).abs() < 1e-4);
+        assert!((b.status_secs(2.0) - 3.0).abs() < 1e-4);
+        b.cooldown_pct = 500;
+        let b = b.clamp();
+        assert_eq!(b.cooldown_pct, CAP_COOLDOWN);
+    }
+
+    #[test]
+    fn every_relic_describes_itself() {
+        for r in &kit().relics {
+            let d = describe(r);
+            assert_eq!(d.len(), r.effects.len());
+            assert!(d.iter().all(|l| !l.is_empty()), "{}", r.id);
+        }
+    }
+}

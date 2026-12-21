@@ -19,6 +19,7 @@ pub mod feel;
 pub mod interp;
 pub mod inventory;
 pub mod items;
+pub mod kit;
 pub mod level;
 pub mod loot;
 pub mod math;

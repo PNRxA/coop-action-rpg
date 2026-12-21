@@ -236,7 +236,11 @@ impl Balance {
                     / 100
             }
             ItemKind::Potion(_) => self.consumable_price(def.id, 1),
-            ItemKind::Material => self.material_value(def.id),
+            // Movement unlocks are priced like materials (`prices.materials`).
+            ItemKind::Material | ItemKind::Unlock(_) => self.material_value(def.id),
+            ItemKind::Relic(_) | ItemKind::Lorestone(_) => {
+                super::kit::kit_item_value(def.id).unwrap_or(1)
+            }
         }
     }
 
@@ -253,6 +257,10 @@ impl Balance {
         };
         match def.kind {
             ItemKind::Potion(_) => self.consumable_price(def.id, level),
+            // Kit items the merchant stocks carry their own price in data.
+            ItemKind::Relic(_) | ItemKind::Lorestone(_) if kit_shop_price(def.id).is_some() => {
+                kit_shop_price(def.id).unwrap_or(1)
+            }
             _ => (self.unit_value(item) * self.shop.markup_pct / 100).max(1),
         }
     }
@@ -336,6 +344,16 @@ impl Balance {
     pub fn gem_per_mille(&self, zone_level: u16) -> u32 {
         self.loot.gem_per_mille_base + self.loot.gem_per_mille_per_level * u32::from(zone_level)
     }
+}
+
+/// Merchant price of a relic / Lorestone that `relics.json` / `abilities.json` put on sale.
+pub fn kit_shop_price(def: DefId) -> Option<u32> {
+    use super::kit::{LORESTONE_ITEM_BASE, RELIC_ITEM_BASE, kit};
+    if let Some(n) = def.checked_sub(LORESTONE_ITEM_BASE).filter(|n| *n < 100) {
+        return kit().ability_by_num(n as u8)?.unlock.shop;
+    }
+    let n = def.checked_sub(RELIC_ITEM_BASE).filter(|n| *n < 100)?;
+    kit().relic_by_num(n)?.shop
 }
 
 #[cfg(test)]
