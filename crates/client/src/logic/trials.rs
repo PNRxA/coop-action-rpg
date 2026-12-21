@@ -574,22 +574,18 @@ impl Run {
         })
     }
 
-    /// Merges a state heard from the authority into ours (a new authority continues from the
-    /// last state it heard; a stale or older state never undoes progress).
+    /// Merges a state heard from the authority into ours. The authority's state wins (its
+    /// clock is the run's clock, even when ours ran ahead between states), except that the
+    /// phase never goes back (a stale message from an earlier phase is ignored; done stays
+    /// done) and the counts (falls, most players, misses) only go up.
     pub fn merge(&mut self, other: &Run) {
-        if other.kind != self.kind {
+        if other.kind != self.kind || other.phase < self.phase {
             return;
         }
-        let newer = other.phase > self.phase
-            || (other.phase == self.phase && other.secs + 0.5 >= self.secs)
-            || other.phase == Phase::Done;
         let falls = self.falls.max(other.falls);
         let party = self.party.max(other.party);
         let misses = self.misses.max(other.misses);
-        let done = self.phase == Phase::Done;
-        if newer && !(done && other.phase != Phase::Done) {
-            *self = other.clone();
-        }
+        *self = other.clone();
         self.falls = falls;
         self.party = party;
         self.misses = misses;
@@ -1440,7 +1436,7 @@ mod tests {
         assert_eq!(back.timers, vec![0.0, 1.25, 7.0]);
         assert_eq!(back.secs, r.secs);
         assert_eq!(back.open, r.open);
-        // An older state never rolls a newer one back; counts only go up.
+        // The authority's clock wins (ours may have run ahead); counts only go up.
         let mut mine = back.clone();
         mine.secs = 50.0;
         mine.falls = 3;
@@ -1449,7 +1445,12 @@ mod tests {
         stale.falls = 1;
         stale.party = 6;
         mine.merge(&stale);
-        assert_eq!((mine.secs, mine.falls, mine.party), (50.0, 3, 6));
+        assert_eq!((mine.secs, mine.falls, mine.party), (20.0, 3, 6));
+        // A message from an earlier phase never takes the run back.
+        let mut lobby = back.clone();
+        lobby.phase = Phase::Lobby;
+        mine.merge(&lobby);
+        assert_eq!(mine.phase, Phase::Running);
         let mut done = back.clone();
         done.phase = Phase::Done;
         mine.merge(&done);

@@ -95,9 +95,9 @@ Gloamwalker Coat (45), together the Seal-Bearer set. They can't be earned any ot
   countdown, run time, falls, the most players seen, the lantern's bearer / resting place /
   flame, the plate latches and open locks, the tether wave, its windows and cleared tethers,
   the misses. It travels as `GameEvent::TrialState(TrialSnap)` every 2 s, on every change and
-  when someone enters the zone. Other clients extrapolate the clocks between states and merge
-  what they hear forward only (`Run::merge`: a stale state never undoes progress, counts only
-  go up, done stays done).
+  when someone enters the zone. Other clients extrapolate the clocks between states and take
+  what they hear (`Run::merge`: the authority's clock and state win, the phase never goes
+  back, done stays done, counts only go up).
 - **Requests**: ringing the bell, taking, setting down and delivering the lantern, and the
   bearer being hit are `GameEvent::TrialAct { act, arg, pos }` to the authority (the authority
   applies its own directly). A request the state doesn't show after 1.5 s is repeated (the
@@ -139,7 +139,7 @@ Every room has its spawn and bell left of a one-tile doorway with the start gate
 
 - `cargo test -p coop-client trials`: run ids, the featured trial, party scaling, the rooms
   (mechanics, reachable without movement unlocks, deterministic builds), state round trip and
-  forward-only merge, the lantern (take, dim, drop, a vanished bearer, deliver), plates
+  merge, the lantern (take, dim, drop, a vanished bearer, deliver), plates
   (latches, misses, solo timing, the last lock), tethers (rise, clear, every wave, a new
   authority continuing), scores and ranks, rewards paid once and in full once a day, records
   as a defaulted save field; `exploits::trial_rewards_pay_once_and_stay_modest`;
