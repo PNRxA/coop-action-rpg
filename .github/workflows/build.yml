@@ -222,7 +222,7 @@ jobs:
           unzip -q dist/coop-action-rpg-linux-x86_64.zip -d "$dir"
           game="$dir/coop-action-rpg-linux-x86_64/coop-action-rpg.x86_64"
           log=dist/logs/exported-linux-run.log
-          timeout 300 "$game" --headless --quit-after 1800 -- --solo --bot --fight --zone=rootwound --profile=ci-export >"$log" 2>&1
+          timeout 300 "$game" --headless --quit-after 1800 -- --solo --bot --fight --zone=rootwound --respawn=12 --hit-mul=3 --profile=ci-export >"$log" 2>&1
           grep -q "Session started (solo)" "$log"
           grep -q "\[combat\] kill e=" "$log"
           if grep -E "ERROR|panicked|SCRIPT ERROR" "$log"; then exit 1; fi
