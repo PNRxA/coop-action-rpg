@@ -554,12 +554,12 @@ impl Game {
         let w = s.social.wheel.as_mut()?;
         // Number row: direct pick.
         let mut picked = None;
-        for i in 0..10 {
+        for (i, was_down) in w.keys_down.iter_mut().enumerate() {
             let down = input.is_physical_key_pressed(number_key(i));
-            if down && !w.keys_down[i] {
+            if down && !*was_down {
                 picked = Some(i);
             }
-            w.keys_down[i] = down;
+            *was_down = down;
         }
         // Direction: stick / arrows, or the mouse when it is away from the centre.
         let v = input.get_vector("move_left", "move_right", "move_up", "move_down");
