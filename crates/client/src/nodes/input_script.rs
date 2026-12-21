@@ -261,6 +261,10 @@ impl InputScript {
                     self.mouse_button(self.mouse_at, b, false);
                 }
             }
+            Step::Check(name) => {
+                let root = self.base().get_tree().get_root().upcast::<Node>();
+                crate::nodes::ui_check::check_and_log(root, &name);
+            }
             Step::Quit => {
                 godot_print!("[input] quit");
                 self.base().get_tree().quit();

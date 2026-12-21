@@ -67,7 +67,6 @@ pub(super) enum Focus {
     Tab(Tab),
     Resume,
     Collection,
-    Quit,
     Bag(usize),
     Equip(EquipSlot),
     Action(usize),
@@ -250,8 +249,32 @@ fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
             }
         }
         None => {
-            b.set_text(empty);
-            b.add_theme_color_override("font_color", theme::COL_DIM);
+            // Empty equipment slots show the slot's silhouette (the three-letter tags were
+            // cut off in the 24 px slot).
+            let art = match empty {
+                "WPN" => Some("weapon"),
+                "HAT" => Some("headgear"),
+                "TOP" => Some("top"),
+                "LEG" => Some("bottom"),
+                "CPE" => Some("cape"),
+                "TRK" => Some("accessory"),
+                _ => None,
+            }
+            .and_then(|k| theme::texture(&format!("res://assets/ui/slot_placeholder_{k}.png")));
+            match art {
+                Some(t) => {
+                    b.set_button_icon(&t);
+                    b.set_icon_alignment(godot::global::HorizontalAlignment::CENTER);
+                    b.add_theme_color_override(
+                        "icon_normal_color",
+                        Color::from_rgba(1.0, 1.0, 1.0, 0.55),
+                    );
+                }
+                None => {
+                    b.set_text(empty);
+                    b.add_theme_color_override("font_color", theme::COL_DIM);
+                }
+            }
         }
     }
     b
@@ -774,14 +797,10 @@ impl Game {
                 .collect()
         };
         match f {
+            // Same lines as the stations: stats, the difference to what is worn, and (once
+            // discovered) where it comes from.
             Focus::Bag(i) => match c.bag.get(i) {
-                Some(it) => {
-                    let worn = it
-                        .def()
-                        .and_then(|d| d.equip_slot())
-                        .and_then(|s| c.equipment.get(&s));
-                    item_lines(it, worn)
-                }
+                Some(it) => self.item_lines(it),
                 None => vec![("Empty slot".to_owned(), theme::COL_DIM)],
             },
             Focus::Equip(s) => match c.equipment.get(&s) {
@@ -799,7 +818,7 @@ impl Game {
             Focus::Quest(k) => self.quest_details(k),
             Focus::Tab(Tab::Quests) => self.quest_details(0),
             _ => vec![(
-                format!("Select an item.\n{}", crate::nodes::prefs::menu_hint(false)),
+                "Point at an item for its stats and how it compares to what you wear.".to_owned(),
                 theme::COL_DIM,
             )],
         }
@@ -841,12 +860,9 @@ impl Game {
         header.add_child(&spacer());
         for tab in Tab::ALL {
             let mut b = button(tab.title());
-            b.set_theme_type_variation("TabButton");
+            theme::set_tab(&mut b, tab == m.tab);
             // Four tabs + the header buttons: a size smaller so the row fits the panel.
             b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            if tab == m.tab {
-                b.add_theme_color_override("font_color", theme::COL_ACCENT);
-            }
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| g.menu_set_tab(tab));
@@ -862,18 +878,8 @@ impl Game {
             .connect_other(&gd, |g: &mut Self| g.close_menu());
         header.add_child(&resume);
         m.widgets.insert(Focus::Resume, resume.upcast());
-        let book = button("Compendium");
-        book.signals().pressed().connect_other(&gd, |g: &mut Self| {
-            g.open_station_here(super::station::Screen::Compendium);
-        });
-        header.add_child(&book);
-        m.widgets.insert(Focus::Collection, book.upcast());
-        let quit = button("Quit to title");
-        quit.signals().pressed().connect_other(&gd, |g: &mut Self| {
-            g.rpg.quit_requested = true;
-        });
-        header.add_child(&quit);
-        m.widgets.insert(Focus::Quit, quit.upcast());
+        // (Quit to title lives in the pause menu; the Compendium moved to the footer: the tab
+        // row had nine buttons and touched the panel edge.)
         col.add_child(&header);
 
         let mut body = hbox(6);
@@ -901,7 +907,19 @@ impl Game {
         } else {
             format!("{}   |   {hint}", m.message)
         };
-        col.add_child(&label(&msg, "DimLabel"));
+        let mut footer = hbox(4);
+        let mut note = label(&msg, "DimLabel");
+        note.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        note.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        footer.add_child(&note);
+        let mut book = button("Compendium");
+        book.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        book.signals().pressed().connect_other(&gd, |g: &mut Self| {
+            g.open_station_here(super::station::Screen::Compendium);
+        });
+        footer.add_child(&book);
+        m.widgets.insert(Focus::Collection, book.upcast());
+        col.add_child(&footer);
 
         panel.add_child(&col);
         root.add_child(&panel);
@@ -1173,8 +1191,13 @@ impl Game {
                 },
             };
             let mut v = label(&value, "");
-            v.set_custom_minimum_size(Vector2::new(150.0, 0.0));
+            // (A clipped label measures one pixel row short: the glyph bottoms were cut.)
+            v.set_custom_minimum_size(Vector2::new(150.0, 12.0));
             v.set_clip_text(true);
+            v.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+            v.set_text_overrun_behavior(
+                godot::classes::text_server::OverrunBehavior::TRIM_ELLIPSIS,
+            );
             row.add_child(&v);
             let next = button(">");
             next.signals()

@@ -62,6 +62,34 @@ pub const FONT_BOLD: &str = "res://assets/fonts/pixel_font_bold.png";
 pub const FONT_OUTLINE: &str = "res://assets/fonts/pixel_font_outline.png";
 const NINE_SLICE_MARGIN: f32 = 6.0;
 
+/// The UI kit (`tools/artgen/ui_kit.py`, `assets/ui/kit/kit.json`): 9-slice pieces with their
+/// `[left, top, right, bottom]` margins. Rules for using them: `docs/UI.md`.
+const KIT: [(&str, [f32; 4]); 11] = [
+    ("row_normal", [4.0; 4]),
+    ("row_hover", [4.0; 4]),
+    ("row_selected", [4.0; 4]),
+    ("inset", [4.0; 4]),
+    ("hud_strip", [3.0; 4]),
+    ("toast", [5.0; 4]),
+    ("hint", [6.0; 4]),
+    ("scroll_track", [2.0, 3.0, 2.0, 3.0]),
+    ("scroll_grabber", [2.0, 3.0, 2.0, 3.0]),
+    ("scroll_grabber_hover", [2.0, 3.0, 2.0, 3.0]),
+    ("focus", [4.0; 4]),
+];
+const UI_TAB_ACTIVE: &str = "res://assets/ui/tab_active.png";
+const UI_TAB_INACTIVE: &str = "res://assets/ui/tab_inactive.png";
+const UI_TOOLTIP: &str = "res://assets/ui/tooltip.png";
+
+/// Spacing scale (pixels at 640x360): every margin and separation is one of these.
+pub const SP_XS: i32 = 1;
+pub const SP_S: i32 = 2;
+pub const SP_M: i32 = 4;
+pub const SP_L: i32 = 6;
+pub const SP_XL: i32 = 10;
+/// Gap between a screen's panel and the view edge.
+pub const SCREEN_MARGIN: f32 = 8.0;
+
 pub const FONT_SMALL: i32 = 8;
 pub const FONT: i32 = 10;
 pub const FONT_TITLE: i32 = 16;
@@ -77,6 +105,10 @@ pub const COL_ACCENT: Color = Color::from_rgb(1.0, 0.84, 0.40);
 pub const COL_HP: Color = Color::from_rgb(0.85, 0.22, 0.25);
 pub const COL_XP: Color = Color::from_rgb(0.35, 0.65, 1.0);
 pub const COL_COIN: Color = Color::from_rgb(1.0, 0.82, 0.25);
+/// Onboarding hints and "learn this" accents (the lantern teal of the hint card).
+pub const COL_HINT: Color = Color::from_rgb(0.55, 0.94, 0.88);
+/// Key / button names inside running text.
+pub const COL_KEY: Color = Color::from_rgb(0.98, 0.92, 0.65);
 
 const COL_PANEL: Color = Color::from_rgba(0.09, 0.10, 0.14, 0.94);
 const COL_PANEL_BORDER: Color = Color::from_rgb(0.36, 0.38, 0.48);
@@ -226,6 +258,22 @@ pub fn piece_style(name: &str) -> Gd<StyleBox> {
         .unwrap_or_else(|| flat(fallback.0, fallback.1, 1, 3.0).upcast())
 }
 
+/// A UI-kit piece as a 9-slice style box (see [`KIT`]); `None` when the art is missing.
+pub fn kit(name: &str) -> Option<Gd<StyleBox>> {
+    let (_, m) = KIT.iter().find(|(n, _)| *n == name)?;
+    let mut s = nine_slice_margins(&format!("res://assets/ui/kit/{name}.png"), *m)?;
+    if name == "focus" {
+        // Drawn over the control: no content margin of its own.
+        s.set_content_margin_all(0.0);
+    }
+    Some(s)
+}
+
+/// Kit piece with a flat fallback.
+fn kit_or(name: &str, bg: Color, border: Color, margin: f32) -> Gd<StyleBox> {
+    kit(name).unwrap_or_else(|| flat(bg, border, 1, margin).upcast())
+}
+
 fn nine_slice(path: &str, modulate: Color) -> Option<Gd<StyleBox>> {
     nine_slice_m(path, modulate, NINE_SLICE_MARGIN)
 }
@@ -253,19 +301,19 @@ fn build_theme() -> Gd<Theme> {
     t.set_stylebox("panel", "Panel", &panel);
     // Tooltip/detail box: slightly lighter.
     t.set_type_variation("InsetPanel", "PanelContainer");
-    let inset = flat(
+    let inset = kit_or(
+        "inset",
         Color::from_rgba(0.05, 0.06, 0.09, 0.9),
         COL_PANEL_BORDER,
-        1,
         4.0,
     );
     t.set_stylebox("panel", "InsetPanel", &inset);
     // HUD backing: translucent, borderless.
     t.set_type_variation("HudPanel", "PanelContainer");
-    let hud = flat(
+    let hud = kit_or(
+        "hud_strip",
         Color::from_rgba(0.04, 0.05, 0.08, 0.6),
         Color::TRANSPARENT_BLACK,
-        0,
         3.0,
     );
     t.set_stylebox("panel", "HudPanel", &hud);
@@ -277,11 +325,13 @@ fn build_theme() -> Gd<Theme> {
         .unwrap_or_else(|| flat(COL_BUTTON_HOVER, COL_PANEL_BORDER, 1, 3.0).upcast());
     let pressed = nine_slice_m(UI_BUTTON_PRESSED, Color::WHITE, BUTTON_MARGIN)
         .unwrap_or_else(|| flat(COL_SLOT, COL_ACCENT, 1, 3.0).upcast());
-    let focus = nine_slice(UI_BUTTON_FOCUS, Color::WHITE).unwrap_or_else(|| {
-        let mut f = flat(Color::TRANSPARENT_BLACK, COL_ACCENT, 1, 3.0);
-        f.set_draw_center(false);
-        f.upcast()
-    });
+    let focus = kit("focus")
+        .or_else(|| nine_slice(UI_BUTTON_FOCUS, Color::WHITE))
+        .unwrap_or_else(|| {
+            let mut f = flat(Color::TRANSPARENT_BLACK, COL_ACCENT, 1, 3.0);
+            f.set_draw_center(false);
+            f.upcast()
+        });
     let disabled =
         flat(Color::from_rgba(0.12, 0.12, 0.15, 0.8), COL_BUTTON, 1, 3.0).upcast::<StyleBox>();
     for (name, sb) in [
@@ -299,8 +349,127 @@ fn build_theme() -> Gd<Theme> {
     t.set_color("font_disabled_color", "Button", COL_DIM);
     t.set_font_size("font_size", "Button", FONT);
 
-    // Tab buttons: same as buttons, highlighted text when it's the open tab (set per button).
+    // Tab buttons: the tab art (`tab_inactive` / `tab_active`); `TabButtonActive` is the open
+    // tab (gold text). Shape tells them apart too: the open tab is taller and joins the panel.
     t.set_type_variation("TabButton", "Button");
+    t.set_type_variation("TabButtonActive", "Button");
+    let tab_m = [4.0, 4.0, 4.0, 2.0];
+    if let (Some(off), Some(on)) = (
+        nine_slice_margins(UI_TAB_INACTIVE, tab_m),
+        nine_slice_margins(UI_TAB_ACTIVE, tab_m),
+    ) {
+        for (name, sb) in [
+            ("normal", &off),
+            ("hover", &on),
+            ("pressed", &on),
+            ("disabled", &off),
+        ] {
+            t.set_stylebox(name, "TabButton", sb);
+        }
+        for name in ["normal", "hover", "pressed", "disabled"] {
+            t.set_stylebox(name, "TabButtonActive", &on);
+        }
+        t.set_stylebox("focus", "TabButtonActive", &focus);
+        t.set_stylebox("focus", "TabButton", &focus);
+    }
+    t.set_color("font_color", "TabButton", COL_DIM);
+    t.set_color("font_hover_color", "TabButton", COL_TEXT);
+    t.set_color("font_focus_color", "TabButton", COL_ACCENT);
+    t.set_color("font_color", "TabButtonActive", COL_ACCENT);
+    t.set_color("font_hover_color", "TabButtonActive", COL_ACCENT);
+    t.set_color("font_focus_color", "TabButtonActive", COL_ACCENT);
+    t.set_color("font_pressed_color", "TabButtonActive", COL_ACCENT);
+    // List rows (stations, lists): a quiet plate; `RowButtonSelected` is the chosen one.
+    t.set_type_variation("RowButton", "Button");
+    t.set_type_variation("RowButtonSelected", "Button");
+    let row = kit_or("row_normal", COL_SLOT, COL_BUTTON, 3.0);
+    let row_hover = kit_or("row_hover", COL_BUTTON, COL_PANEL_BORDER, 3.0);
+    let row_sel = kit_or("row_selected", COL_BUTTON_HOVER, COL_ACCENT, 3.0);
+    for (name, sb) in [
+        ("normal", &row),
+        ("hover", &row_hover),
+        ("pressed", &row_sel),
+        ("focus", &focus),
+        ("disabled", &row),
+    ] {
+        t.set_stylebox(name, "RowButton", sb);
+    }
+    for (name, sb) in [
+        ("normal", &row_sel),
+        ("hover", &row_sel),
+        ("pressed", &row_sel),
+        ("focus", &focus),
+        ("disabled", &row_sel),
+    ] {
+        t.set_stylebox(name, "RowButtonSelected", sb);
+    }
+    t.set_color("font_color", "RowButtonSelected", COL_ACCENT);
+    // Scrollbars.
+    let track = kit_or(
+        "scroll_track",
+        Color::from_rgba(0.0, 0.0, 0.0, 0.5),
+        COL_BUTTON,
+        0.0,
+    );
+    let grab = kit_or("scroll_grabber", COL_BUTTON_HOVER, COL_PANEL_BORDER, 0.0);
+    let grab_hi = kit_or("scroll_grabber_hover", COL_PANEL_BORDER, COL_TEXT, 0.0);
+    for ty in ["VScrollBar", "HScrollBar"] {
+        t.set_stylebox("scroll", ty, &track);
+        t.set_stylebox("scroll_focus", ty, &track);
+        t.set_stylebox("grabber", ty, &grab);
+        t.set_stylebox("grabber_highlight", ty, &grab_hi);
+        t.set_stylebox("grabber_pressed", ty, &grab_hi);
+    }
+    // Tooltips (mouse hover).
+    let tip = nine_slice_margins(UI_TOOLTIP, [4.0; 4])
+        .unwrap_or_else(|| flat(COL_PANEL, COL_PANEL_BORDER, 1, 4.0).upcast());
+    t.set_stylebox("panel", "TooltipPanel", &tip);
+    t.set_color("font_color", "TooltipLabel", COL_TEXT);
+    t.set_font_size("font_size", "TooltipLabel", FONT_SMALL);
+    // Framed panels of the kit: a toast / tracker (gold), the onboarding hint (teal), a
+    // translucent HUD strip.
+    for (name, piece, bg, border, m) in [
+        (
+            "ToastPanel",
+            "toast",
+            Color::from_rgba(0.1, 0.07, 0.14, 0.92),
+            COL_ACCENT,
+            4.0,
+        ),
+        (
+            "HintPanel",
+            "hint",
+            Color::from_rgba(0.08, 0.08, 0.14, 0.94),
+            COL_HINT,
+            5.0,
+        ),
+        (
+            "HudStrip",
+            "hud_strip",
+            Color::from_rgba(0.03, 0.02, 0.06, 0.55),
+            Color::TRANSPARENT_BLACK,
+            2.0,
+        ),
+    ] {
+        t.set_type_variation(name, "PanelContainer");
+        t.set_stylebox("panel", name, &kit_or(piece, bg, border, m));
+    }
+    // A label on the HUD strip (feed lines).
+    t.set_type_variation("FeedLabel", "Label");
+    t.set_stylebox(
+        "normal",
+        "FeedLabel",
+        &kit_or(
+            "hud_strip",
+            Color::from_rgba(0.03, 0.02, 0.06, 0.55),
+            Color::TRANSPARENT_BLACK,
+            1.0,
+        ),
+    );
+    t.set_font_size("font_size", "FeedLabel", FONT_SMALL);
+    t.set_type_variation("HintLabel", "Label");
+    t.set_color("font_color", "HintLabel", COL_HINT);
+    t.set_font_size("font_size", "HintLabel", FONT);
     // Item slots.
     t.set_type_variation("SlotButton", "Button");
     t.set_stylebox("normal", "SlotButton", &slot_style(None));
@@ -418,8 +587,27 @@ pub fn tone_color(t: Tone) -> Color {
         Tone::Title(r) => rarity_color(r),
         Tone::Normal => COL_TEXT,
         Tone::Dim => COL_DIM,
-        Tone::Good => COL_GOOD,
-        Tone::Bad => COL_BAD,
+        Tone::Good => good(),
+        Tone::Bad => bad(),
+    }
+}
+
+/// "Better / ready" colour: green, or blue with Settings -> Status colours (colour-blind safe).
+/// Text using it always carries a sign or a word too (`+3`, `READY`, `DOWN`).
+pub fn good() -> Color {
+    if super::prefs::colorblind() {
+        Color::from_rgb(0.40, 0.70, 1.0)
+    } else {
+        COL_GOOD
+    }
+}
+
+/// "Worse / danger" colour: red, or orange with the colour-blind setting.
+pub fn bad() -> Color {
+    if super::prefs::colorblind() {
+        Color::from_rgb(1.0, 0.62, 0.15)
+    } else {
+        COL_BAD
     }
 }
 
@@ -500,6 +688,27 @@ fn load_icon_cells() -> std::collections::HashMap<String, [i32; 2]> {
         }
     }
     out
+}
+
+/// Styles a tab button: the open tab (`active`) uses the raised tab art and gold text, the
+/// others the sunken art and dim text (shape and colour both tell them apart).
+pub fn set_tab<T: Inherits<godot::classes::Control>>(b: &mut Gd<T>, active: bool) {
+    b.upcast_mut::<godot::classes::Control>()
+        .set_theme_type_variation(if active {
+            "TabButtonActive"
+        } else {
+            "TabButton"
+        });
+}
+
+/// Styles a list row button: `selected` adds the gold rule and tick.
+pub fn set_row<T: Inherits<godot::classes::Control>>(b: &mut Gd<T>, selected: bool) {
+    b.upcast_mut::<godot::classes::Control>()
+        .set_theme_type_variation(if selected {
+            "RowButtonSelected"
+        } else {
+            "RowButton"
+        });
 }
 
 /// The details text of a list + details screen (character menu, skills, kit, stations): fills

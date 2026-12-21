@@ -17,6 +17,14 @@ pub(super) struct PauseMenu {
     root: Gd<Control>,
     /// Settings opened from here (the panel is hidden meanwhile).
     pub in_settings: bool,
+    /// Help opened from here (`game/hints.rs`).
+    pub in_help: bool,
+}
+
+impl PauseMenu {
+    pub(super) fn hide_panel(&mut self, hidden: bool) {
+        self.root.set_visible(!hidden);
+    }
 }
 
 impl Game {
@@ -86,12 +94,13 @@ impl Game {
                 }
             }));
         }
-        items.extend::<[Item; 4]>([
+        items.extend::<[Item; 5]>([
             ("Character", |g| {
                 g.close_pause();
                 g.open_menu(Tab::Character);
             }),
             ("Settings", |g| g.pause_settings()),
+            ("Help", |g| g.open_help()),
             ("Return to title", |g| g.return_to_title()),
             ("Quit game", |g| g.quit_game()),
         ]);
@@ -123,13 +132,15 @@ impl Game {
         self.pause = Some(PauseMenu {
             root,
             in_settings: false,
+            in_help: false,
         });
     }
 
     pub(super) fn close_pause(&mut self) {
         if let Some(mut p) = self.pause.take() {
             p.root.queue_free();
-            if p.in_settings {
+            if p.in_settings || p.in_help {
+                self.hint.help_open = false;
                 self.clear_ui();
             }
             crate::nodes::audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
@@ -195,7 +206,11 @@ impl Game {
         };
         let i = godot::classes::Input::singleton();
         let back = i.is_action_just_pressed("menu") || i.is_action_just_pressed("ui_cancel");
-        if p.in_settings {
+        if p.in_help {
+            if back {
+                self.help_back();
+            }
+        } else if p.in_settings {
             if back && !crate::nodes::prefs::capture_guard() {
                 self.settings_back();
             }

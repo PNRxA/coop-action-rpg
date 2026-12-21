@@ -107,13 +107,8 @@ pub(crate) fn outlined(text: &str, color: Color) -> Gd<Label> {
 
 /// Feed line: regular font on a translucent dark strip (long lines stay compact).
 fn feed_label(text: &str, color: Color) -> Gd<Label> {
-    let mut l = label(text, "DimLabel");
+    let mut l = label(text, "FeedLabel");
     l.add_theme_color_override("font_color", color);
-    let mut sb = godot::classes::StyleBoxFlat::new_gd();
-    sb.set_bg_color(Color::from_rgba(0.03, 0.02, 0.06, 0.55));
-    sb.set_content_margin_all(1.0);
-    sb.set_content_margin(godot::builtin::Side::LEFT, 2.0);
-    l.add_theme_stylebox_override("normal", &sb);
     l
 }
 
@@ -228,7 +223,7 @@ impl QuickSlot {
         self.count.set_text(text);
         self.count.set_visible(!text.is_empty());
         let w = text.len() as f32 * 9.0;
-        self.count.set_position(Vector2::new(20.0 - w, 11.0));
+        self.count.set_position(Vector2::new(20.0 - w, 9.0));
         self.count.set_size(Vector2::new(w, 10.0));
     }
 
@@ -602,6 +597,19 @@ impl Hud {
             }
         };
         self.prompt_box.add_child(&row);
+    }
+
+    /// Raises the feed by `px` (the chat line takes its bottom while open).
+    pub fn set_feed_lift(&mut self, px: f32) {
+        let y = 360.0 - 4.0 - 120.0 - px;
+        if (self.feed.get_position().y - y).abs() > 0.5 {
+            self.feed.set_position(Vector2::new(4.0, y));
+        }
+    }
+
+    /// Whether the second meter (kindle) is mounted in the player frame.
+    pub fn res_shown(&self) -> bool {
+        self.res_shown
     }
 
     fn layout_meters(&mut self, res: bool) {

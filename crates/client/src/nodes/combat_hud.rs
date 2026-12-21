@@ -18,6 +18,7 @@ const PANEL_W: f32 = 132.0;
 const BAR_W: f32 = 120.0;
 
 /// One party-list row.
+#[derive(Clone)]
 pub struct PartyEntry {
     pub key: u32,
     pub name: String,
@@ -39,6 +40,8 @@ pub struct PartyEntry {
 struct Row {
     key: u32,
     label: Gd<Label>,
+    /// Right-aligned: combat level and bearing, DOWN, or the other zone.
+    status: Gd<Label>,
     bar: Gd<ProgressBar>,
     kindle: Gd<ProgressBar>,
 }
@@ -169,21 +172,31 @@ impl CombatHud {
             for e in entries {
                 let mut row = VBoxContainer::new_alloc();
                 row.add_theme_constant_override("separation", 1);
+                // Name left, status right: a long name never pushes the status off the
+                // panel (it used to run past the screen edge).
+                let mut line = godot::classes::HBoxContainer::new_alloc();
+                line.add_theme_constant_override("separation", theme::SP_M);
+                line.set_custom_minimum_size(Vector2::new(BAR_W, 11.0));
                 let mut label = label("", "DimLabel");
                 // (At 0 px the HP bar was drawn over the bottom of the name's letters.)
-                label.set_custom_minimum_size(Vector2::new(BAR_W, 11.0));
                 label.set_vertical_alignment(godot::global::VerticalAlignment::TOP);
-                label.set_clip_text(true);
+                label.set_h_size_flags(godot::classes::control::SizeFlags::EXPAND_FILL);
+                let mut status = self::label("", "DimLabel");
+                status.set_vertical_alignment(godot::global::VerticalAlignment::TOP);
+                status.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
+                line.add_child(&label);
+                line.add_child(&status);
                 let b = bar("HpBar", BAR_W, 3.0);
                 let mut k = bar("CdBar", BAR_W, 1.0);
                 k.set_modulate(Color::from_rgba8(255, 170, 70, 255));
-                row.add_child(&label);
+                row.add_child(&line);
                 row.add_child(&b);
                 row.add_child(&k);
                 self.party_box.add_child(&row);
                 self.rows.push(Row {
                     key: e.key,
                     label,
+                    status,
                     bar: b,
                     kindle: k,
                 });
@@ -191,34 +204,45 @@ impl CombatHud {
         }
         for (r, e) in self.rows.iter_mut().zip(entries) {
             let mark = if e.authority { "*" } else { "" };
-            // Short enough for the panel: long names are cut, "C12" is the Combat level.
-            let name = short(&e.name, 12);
-            let text = if let Some(z) = &e.elsewhere {
-                format!(
-                    "{name} - {}",
-                    short(z, 20usize.saturating_sub(name.len() + 3))
-                )
+            // 20 characters fit the row at the small font: the status gets what it needs
+            // (at most 11), the name the rest. "C12" is the Combat level; the state is a word,
+            // never colour alone.
+            let status = if let Some(z) = &e.elsewhere {
+                short(z, 11)
             } else if e.dead {
-                format!("{mark}{name} C{} x {}", e.level, e.bearing)
+                format!("dead {}", e.bearing)
             } else if e.downed {
-                format!("{mark}{name} DOWN {}", e.bearing)
+                format!("DOWN {}", e.bearing)
             } else {
-                format!("{mark}{name} C{} {}", e.level, e.bearing)
+                format!("C{} {}", e.level, e.bearing)
             };
-            let text = text.trim_end().to_owned();
-            if r.label.get_text() != text.as_str() {
-                r.label.set_text(&text);
+            let status = short(status.trim_end(), 11);
+            let room = 20usize.saturating_sub(status.chars().count() + 1);
+            let name = short(&format!("{mark}{}", e.name), room.max(5));
+            if r.label.get_text() != name.as_str() {
+                r.label.set_text(&name);
+            }
+            if r.status.get_text() != status.as_str() {
+                r.status.set_text(&status);
             }
             r.label.add_theme_color_override(
                 "font_color",
                 if e.downed || e.dead {
-                    theme::COL_BAD
+                    theme::bad()
                 } else if e.elsewhere.is_some() {
                     theme::COL_DIM
                 } else if e.is_me {
                     theme::COL_ACCENT
                 } else {
                     theme::COL_TEXT
+                },
+            );
+            r.status.add_theme_color_override(
+                "font_color",
+                if e.downed || e.dead {
+                    theme::bad()
+                } else {
+                    theme::COL_DIM
                 },
             );
             r.bar.set_visible(e.elsewhere.is_none());

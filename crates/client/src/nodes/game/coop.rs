@@ -176,6 +176,22 @@ impl CoopSession {
     }
 
     /// Wheel, party window or trade window open: no gameplay input.
+    /// Closes the ping wheel if it is up (no ping sent).
+    pub fn close_ping_wheel(&mut self) {
+        if let Some(mut w) = self.wheel.take() {
+            w.root.queue_free();
+        }
+    }
+
+    /// A co-op window (party window, trade, ping wheel, travel channel) is on screen.
+    pub fn window_on_screen(&self) -> bool {
+        self.window.is_some()
+            || self.trade.window_open()
+            || self.wheel.is_some()
+            || self.channel.is_some()
+            || self.wev.results_open()
+    }
+
     pub fn captures_input(&self) -> bool {
         self.wheel.is_some() || self.window.is_some() || self.trade.captures_input()
     }
@@ -327,7 +343,11 @@ impl Game {
                 self.coop_send_ping(s, kind);
             } else if *t >= PING_HOLD {
                 s.coop.ping_down = None;
-                Self::open_ping_wheel(s);
+                // Not over a trade or party window (it drew under / into it); a tap still
+                // pings.
+                if !s.coop.trade.window_open() && s.coop.window.is_none() {
+                    Self::open_ping_wheel(s);
+                }
             }
         }
     }
@@ -335,13 +355,14 @@ impl Game {
     fn open_ping_wheel(s: &mut Session) {
         let feet = s.player.bind().feet();
         let c = to_screen(s, feet - V2::new(0.0, 20.0));
-        let c = Vector2::new(c.x.clamp(60.0, 580.0), c.y.clamp(40.0, 320.0));
+        let c = Vector2::new(c.x.clamp(84.0, 556.0), c.y.clamp(40.0, 320.0));
         let mut root = Control::new_alloc();
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.set_mouse_filter(MouseFilter::IGNORE);
         theme::apply(&mut root);
         let mut labels = Vec::new();
-        let offs = [(0.0, -26.0), (30.0, 0.0), (0.0, 26.0), (-30.0, 0.0)];
+        // Left / right options far enough out that their words clear the centre caption.
+        let offs = [(0.0, -22.0), (48.0, 0.0), (0.0, 22.0), (-48.0, 0.0)];
         for (n, (p, (dx, dy))) in PINGS.iter().zip(offs).enumerate() {
             let mut l = outlined(&format!("{} {}", n + 1, p.name), ping_color(p.kind));
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
@@ -604,13 +625,8 @@ impl Game {
         let mut root = Control::new_alloc();
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         theme::apply(&mut root);
+        // The kit's window panel (same frame as every other window).
         let mut panel = godot::classes::PanelContainer::new_alloc();
-        let mut sb = godot::classes::StyleBoxFlat::new_gd();
-        sb.set_bg_color(Color::from_rgba(0.07, 0.05, 0.11, 0.98));
-        sb.set_border_color(Color::from_rgba(0.55, 0.42, 0.66, 1.0));
-        sb.set_border_width_all(1);
-        sb.set_content_margin_all(5.0);
-        panel.add_theme_stylebox_override("panel", &sb);
         let mut col = godot::classes::VBoxContainer::new_alloc();
         col.add_theme_constant_override("separation", 3);
         let mut title = Label::new_alloc();
@@ -687,11 +703,11 @@ impl Game {
         hint.add_theme_font_size_override("font_size", theme::FONT_SMALL);
         hint.add_theme_color_override("font_color", theme::COL_DIM);
         hint.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-        hint.set_custom_minimum_size(Vector2::new(240.0, 0.0));
+        hint.set_custom_minimum_size(Vector2::new(254.0, 0.0));
         col.add_child(&hint);
         panel.add_child(&col);
-        panel.set_position(Vector2::new(384.0, 30.0));
-        panel.set_custom_minimum_size(Vector2::new(250.0, 0.0));
+        panel.set_position(Vector2::new(640.0 - 266.0 - theme::SCREEN_MARGIN, 30.0));
+        panel.set_custom_minimum_size(Vector2::new(266.0, 0.0));
         root.add_child(&panel);
         s.coop.window_layer.add_child(&root);
         if let Some(b) = buttons.first() {
@@ -1167,7 +1183,9 @@ impl Game {
                 self.coop_send_ping_at(s, p.kind, feet + V2::new(dx, dy));
             }
             s.coop.ping_cd = 0.0;
-            Self::open_ping_wheel(s);
+            if !s.coop.trade.window_open() && s.coop.window.is_none() {
+                Self::open_ping_wheel(s);
+            }
         }
         // The test's wheel stays up for the "pings" shot (taken at 9 s), then closes.
         if s.coop.test.ping_test

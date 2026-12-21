@@ -17,7 +17,7 @@ use super::Game;
 use super::frontend::FrontScreen;
 use crate::logic::audio::{Bus, ev};
 use crate::logic::bindings::{ACTIONS, Assigned, Device, KEY_SLOTS, PAD_SLOTS};
-use crate::logic::prefs::{LightingQuality, MAX_SCALE, PromptStyle, WindowMode};
+use crate::logic::prefs::{LightingQuality, MAX_SCALE, PromptStyle, TrackerMode, WindowMode};
 use crate::nodes::prefs::{self, CaptureResult};
 use crate::nodes::{audio, glyphs, theme, ui};
 
@@ -93,6 +93,13 @@ impl Game {
         godot_print!("[ui] settings opened ({})", prefs::path());
     }
 
+    /// Opens the settings screen on `tab` (UI tour).
+    pub(super) fn settings_open_tab(&mut self, tab: SettingsTab) {
+        self.settings.tab = tab;
+        self.settings.focus = format!("tab:{tab:?}");
+        self.show_settings();
+    }
+
     fn settings_focus(&mut self, key: impl Into<String>) {
         self.settings.focus = key.into();
     }
@@ -139,10 +146,7 @@ impl Game {
         header.add_child(&sp);
         for tab in SettingsTab::ALL {
             let mut b = ui::button(tab.title());
-            b.set_theme_type_variation("TabButton");
-            if tab == self.settings.tab {
-                b.add_theme_color_override("font_color", theme::COL_ACCENT);
-            }
+            theme::set_tab(&mut b, tab == self.settings.tab);
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| {
@@ -393,6 +397,13 @@ impl Game {
             (0.0, 1.0, 0.25, f64::from(g.hit_stop)),
             |v| prefs::update(|s| s.gameplay.hit_stop = v as f32),
         );
+        self.slider_row(
+            body,
+            "flashes",
+            "Flashes",
+            (0.0, 1.0, 0.25, f64::from(g.flashes)),
+            |v| prefs::update(|s| s.gameplay.flashes = v as f32),
+        );
         self.choice_row(
             body,
             "dmg",
@@ -422,6 +433,52 @@ impl Game {
                     s.gameplay.prompts = PromptStyle::ALL[(i + d).rem_euclid(3) as usize];
                 });
             },
+        );
+        self.choice_row(
+            body,
+            "tracker",
+            "Quest tracker",
+            g.quest_tracker.label(),
+            |_, d| {
+                prefs::update(|s| {
+                    let all = TrackerMode::ALL;
+                    let i = all
+                        .iter()
+                        .position(|m| *m == s.gameplay.quest_tracker)
+                        .unwrap_or(0) as i32;
+                    s.gameplay.quest_tracker = all[(i + d).rem_euclid(3) as usize];
+                });
+            },
+        );
+        self.choice_row(
+            body,
+            "hints",
+            "First-time hints",
+            if g.hints { "On" } else { "Off" },
+            |_, _| prefs::update(|s| s.gameplay.hints = !s.gameplay.hints),
+        );
+        body.add_child(&label("Accessibility", "HeaderLabel"));
+        self.choice_row(
+            body,
+            "colorblind",
+            "Status colours",
+            if g.colorblind {
+                "Blue / orange"
+            } else {
+                "Green / red"
+            },
+            |_, _| prefs::update(|s| s.gameplay.colorblind = !s.gameplay.colorblind),
+        );
+        self.choice_row(
+            body,
+            "revive_toggle",
+            "Revive",
+            if g.revive_toggle {
+                "Tap to toggle"
+            } else {
+                "Hold"
+            },
+            |_, _| prefs::update(|s| s.gameplay.revive_toggle = !s.gameplay.revive_toggle),
         );
         let mut preview = hbox(6);
         preview.add_child(&caption("Prompt preview", 150.0));

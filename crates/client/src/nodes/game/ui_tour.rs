@@ -1,0 +1,400 @@
+//! `--ui-tour[=DIR]`: walks every screen the game can show solo (title, character select,
+//! creator, play menu, settings tabs, the HUD, a dialogue, every character-menu tab and a skill
+//! tree, the dressing room, every station, the world map, a waypoint menu, the pause menu, the
+//! emote wheel, chat and a busy HUD: boss bar + world event + a party of eight + toasts + quest
+//! banner + chat), runs the layout check (`nodes/ui_check.rs`) on each and, with a display,
+//! saves `DIR/<family>_<screen>.png`. Logs `[ui-tour] total N issue(s)` and quits.
+//!
+//! `--ui-tour-pad` shows gamepad prompts instead of keys (the gallery's pad variant);
+//! `--ui-tour-scale=N` captures the whole window (N x 640x360, set by the caller with
+//! `--resolution` and the saved window size) instead of the 640x360 view, through X11's
+//! `import` (the gallery's window-size variants under xvfb).
+//! The busy HUD uses made-up party rows and a made-up boss bar ([`fake`]); nothing else is
+//! faked. Co-op-only windows (trade, party window, inspect) are captured by the co-op stages'
+//! own shot flags (`--party-shots`).
+
+use std::cell::RefCell;
+
+use godot::classes::{DisplayServer, Os};
+use godot::prelude::*;
+
+use super::Game;
+use super::menus::Tab;
+use super::station::Screen;
+use crate::nodes::combat_hud::PartyEntry;
+
+/// Made-up HUD content for the busy-HUD shot (read by the combat HUD and the boss bar).
+#[derive(Default)]
+pub(crate) struct Fake {
+    pub party: Vec<PartyEntry>,
+    pub boss: Option<(String, i32, i32, u8, u8)>,
+}
+
+thread_local! {
+    static FAKE: RefCell<Fake> = RefCell::new(Fake::default());
+}
+
+/// Runs `f` on the made-up HUD content.
+pub(crate) fn fake<R>(f: impl FnOnce(&mut Fake) -> R) -> R {
+    FAKE.with(|x| f(&mut x.borrow_mut()))
+}
+
+type Step = (&'static str, u32, fn(&mut Game));
+
+pub(super) struct UiTour {
+    dir: Option<String>,
+    steps: Vec<Step>,
+    next: usize,
+    /// Frames until the current step's capture.
+    wait: u32,
+    /// Name of the screen waiting for its capture.
+    pending: Option<&'static str>,
+    issues: usize,
+    started: bool,
+}
+
+fn arg(prefix: &str) -> Option<String> {
+    Os::singleton()
+        .get_cmdline_user_args()
+        .as_slice()
+        .iter()
+        .map(|a| a.to_string())
+        .find_map(|a| a.strip_prefix(prefix).map(str::to_owned))
+}
+
+fn with_session(g: &mut Game, f: impl FnOnce(&mut Game, &mut super::Session)) {
+    if let Some(mut s) = g.session.take() {
+        f(g, &mut s);
+        g.session = Some(s);
+    }
+}
+
+fn close_all(g: &mut Game) {
+    g.close_menu();
+    g.close_station();
+    g.close_pause();
+    if g.dressing_is_open() {
+        g.close_dressing(false);
+    }
+    with_session(g, |g, s| {
+        s.zone.close_overlay();
+        if s.quests.dialogue_open() {
+            g.quests_close_dialogue(s);
+        }
+        s.social.close_wheel_now();
+        s.coop.wev.close_results();
+        s.social.close_chat_now();
+    });
+}
+
+fn party_row(i: u32, name: &str, elsewhere: Option<&str>) -> PartyEntry {
+    PartyEntry {
+        key: 1000 + i,
+        name: name.to_owned(),
+        level: 12 + i as u16 * 3,
+        hp: 40 + (i as i32 * 17) % 60,
+        max_hp: 100,
+        downed: i == 3,
+        dead: false,
+        is_me: false,
+        authority: i == 1,
+        elsewhere: elsewhere.map(str::to_owned),
+        kindle: elsewhere.is_none().then_some(0.3 + 0.1 * i as f32),
+        bearing: if elsewhere.is_none() {
+            format!("->{}m", 4 + i * 3)
+        } else {
+            String::new()
+        },
+    }
+}
+
+fn steps() -> Vec<Step> {
+    vec![
+        // -- front end --------------------------------------------------------------------
+        ("front_title", 40, |g| g.show_title()),
+        ("front_characters", 30, |g| g.show_character_select()),
+        ("front_play_menu", 30, |g| g.show_play_menu()),
+        ("front_creator", 40, |g| g.show_creator()),
+        ("settings_audio", 30, |g| {
+            close_all(g);
+            g.show_title();
+            g.settings_open_tab(super::settings::SettingsTab::Audio);
+        }),
+        ("settings_video", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Video)
+        }),
+        ("settings_gameplay", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Gameplay)
+        }),
+        ("settings_controls", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Controls)
+        }),
+        // -- in play ----------------------------------------------------------------------
+        ("hud_hub", 240, |g| {
+            g.clear_ui();
+            g.start_session(None, String::new());
+        }),
+        ("hud_dialogue", 90, |g| {
+            with_session(g, |g, s| {
+                g.quests_talk_to(s, "wick");
+            })
+        }),
+        ("menu_inventory", 30, |g| {
+            close_all(g);
+            g.open_menu(Tab::Inventory);
+        }),
+        ("menu_character", 20, |g| g.menu_set_tab(Tab::Character)),
+        ("menu_quests", 20, |g| g.menu_set_tab(Tab::Quests)),
+        ("menu_skills", 20, |g| g.menu_set_tab(Tab::Skills)),
+        ("menu_skill_tree", 20, |g| {
+            g.act_open_tree("vaulting");
+        }),
+        ("menu_kit", 20, |g| g.menu_set_tab(Tab::Abilities)),
+        ("menu_wardrobe", 20, |g| g.menu_set_tab(Tab::Wardrobe)),
+        ("dressing_room", 40, |g| {
+            close_all(g);
+            g.open_dressing(false);
+        }),
+        ("dressing_top", 30, |g| {
+            g.dressing_set_tab(super::dressing::DTab::Top, 0)
+        }),
+        ("dressing_outfits", 30, |g| {
+            g.dressing_set_tab(super::dressing::DTab::Outfits, 0)
+        }),
+        ("station_shop", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Shop);
+        }),
+        ("station_forge", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Forge);
+        }),
+        ("station_stash", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Stash);
+        }),
+        ("station_board", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Board);
+        }),
+        ("station_compendium", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Compendium);
+        }),
+        ("station_kitchen", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Kitchen);
+        }),
+        ("station_still", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Still);
+        }),
+        ("station_camp", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Camp);
+        }),
+        ("map_world", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.open_map(s));
+        }),
+        ("map_waypoint_menu", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.open_shrine_menu(s, true));
+        }),
+        ("map_sounding_well", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.sounding_open(s, crate::logic::math::V2::ZERO));
+        }),
+        ("map_sounding_landing", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                // A landing room's vote menu (the room is set only while it is built).
+                let old = s.sounding.room;
+                s.sounding.room = Some(crate::logic::sounding::RoomId {
+                    week: 1,
+                    run: 1,
+                    depth: crate::logic::sounding::LANDING_EVERY,
+                    mods: 0,
+                });
+                g.sounding_open(s, crate::logic::math::V2::ZERO);
+                s.sounding.room = old;
+            });
+        }),
+        ("pause_menu", 30, |g| {
+            close_all(g);
+            g.open_pause();
+        }),
+        ("pause_settings", 30, |g| g.pause_settings()),
+        ("pause_help", 30, |g| {
+            close_all(g);
+            g.open_pause();
+            g.open_help();
+        }),
+        ("pause_help_together", 20, |g| {
+            let i = crate::logic::hints::topics()
+                .iter()
+                .position(|t| *t == "Together")
+                .unwrap_or(0);
+            g.help_set_topic(i);
+        }),
+        ("pause_help_controls", 20, |g| {
+            g.help_set_topic(crate::logic::hints::topics().len());
+        }),
+        ("hud_hint", 60, |g| {
+            close_all(g);
+            g.hints_show("player_near");
+        }),
+        ("social_emote_wheel", 20, |g| {
+            close_all(g);
+            with_session(g, |_, s| Game::open_wheel(s, false));
+        }),
+        ("social_chat", 20, |g| {
+            close_all(g);
+            with_session(g, |_, s| Game::open_chat(s));
+        }),
+        ("hud_event_results", 40, |g| {
+            close_all(g);
+            with_session(g, |_, s| Game::wev_results_sample(s));
+        }),
+        ("hud_busy", 150, |g| {
+            close_all(g);
+            fake(|f| {
+                f.party = vec![
+                    party_row(1, "Bramblewick", None),
+                    party_row(2, "Odessa", None),
+                    party_row(3, "Tamsin-the-Bold", None),
+                    party_row(4, "Quill", None),
+                    party_row(5, "Marrow", Some("Cinder Gate")),
+                    party_row(6, "Ysolde", Some("The Sough Arena")),
+                    party_row(7, "Pip", Some("Rootwound Hollows")),
+                ];
+                f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
+            });
+            with_session(g, |g, s| {
+                s.quests
+                    .hud
+                    .banner("New quest", "A Light in Lanternrest", 6.0);
+                s.skills
+                    .toasts
+                    .level_up("stride", "Stride", "stride", 7, "Tree point");
+                s.skills
+                    .toasts
+                    .gain("thornblade", "Thornblade", "thornblade", 14);
+                s.rpg.hud.chat("Odessa", "on my way, hold the left door");
+                s.rpg
+                    .hud
+                    .chat("Bramblewick", "boss at 60%, save your tonics");
+                s.rpg.hud.message("Picked up Ember Shard x3");
+                s.rpg
+                    .hud
+                    .message("World event: Glowfall in Windbreak Gallery");
+                g.ui_tour_hurt(s);
+            });
+        }),
+    ]
+}
+
+impl UiTour {
+    pub(super) fn from_args() -> Option<Self> {
+        let has = Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .any(|a| a.to_string().starts_with("--ui-tour"));
+        if !has {
+            return None;
+        }
+        let dir = arg("--ui-tour=").filter(|d| !d.is_empty());
+        Some(Self {
+            dir,
+            steps: steps(),
+            next: 0,
+            wait: 0,
+            pending: None,
+            issues: 0,
+            started: false,
+        })
+    }
+}
+
+impl Game {
+    pub(super) fn ui_tour_install(&mut self) {
+        self.tour = UiTour::from_args();
+        if self.tour.is_some() {
+            if arg("--ui-tour-pad").is_some() {
+                crate::nodes::prefs::force_device(crate::logic::bindings::Device::Gamepad);
+            }
+            godot_print!("[ui-tour] started");
+        }
+    }
+
+    /// Hurts the player a little so the HP bar and low-health cues show.
+    fn ui_tour_hurt(&mut self, s: &mut super::Session) {
+        let _ = self;
+        let mut p = s.player.bind_mut();
+        p.hp = (p.max_hp / 3).max(1);
+    }
+
+    pub(super) fn ui_tour_tick(&mut self) {
+        let Some(mut t) = self.tour.take() else {
+            return;
+        };
+        if !t.started {
+            t.started = true;
+            t.wait = 60;
+        }
+        if t.wait > 0 {
+            t.wait -= 1;
+            self.tour = Some(t);
+            return;
+        }
+        if let Some(name) = t.pending.take() {
+            let root = self.base().get_tree().get_root().upcast::<Node>();
+            t.issues += crate::nodes::ui_check::check_and_log(root, name);
+            if let Some(dir) = &t.dir {
+                shot(self, dir, name);
+            }
+        }
+        let Some((name, frames, f)) = t.steps.get(t.next).copied() else {
+            godot_print!("[ui-tour] total {} issue(s)", t.issues);
+            fake(|f| *f = Fake::default());
+            self.base().get_tree().quit();
+            return;
+        };
+        t.next += 1;
+        t.pending = Some(name);
+        t.wait = frames;
+        // The step may rebuild screens that read the tour state: keep it out meanwhile.
+        f(self);
+        self.tour = Some(t);
+    }
+}
+
+fn shot(g: &Game, dir: &str, name: &str) {
+    if DisplayServer::singleton().get_name() == "headless" {
+        return;
+    }
+    std::fs::create_dir_all(dir).ok();
+    let path = std::path::Path::new(dir).join(format!("{name}.png"));
+    if arg("--ui-tour-scale=").is_some() {
+        // The whole window as the player sees it (the engine only hands out the 640x360
+        // view): X11's `import`, as the gallery script runs under xvfb.
+        let args: PackedStringArray = ["-window", "root", &path.to_string_lossy()]
+            .iter()
+            .map(|s| GString::from(*s))
+            .collect();
+        Os::singleton().execute("import", &args);
+        godot_print!("[ui-tour] shot {} (screen)", path.display());
+        return;
+    }
+    let Some(img) = g
+        .base()
+        .get_viewport()
+        .and_then(|v| v.get_texture())
+        .and_then(|tex| tex.get_image())
+    else {
+        return;
+    };
+    img.save_png(path.to_string_lossy().as_ref());
+    godot_print!("[ui-tour] shot {}", path.display());
+}

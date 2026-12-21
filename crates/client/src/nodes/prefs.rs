@@ -149,6 +149,27 @@ pub fn hitstop_scale() -> f32 {
     with(|s| s.gameplay.hit_stop)
 }
 
+/// Hit flash / light pop strength (0..1).
+pub fn flash_scale() -> f32 {
+    with(|s| s.gameplay.flashes)
+}
+
+pub fn tracker_mode() -> crate::logic::prefs::TrackerMode {
+    with(|s| s.gameplay.quest_tracker)
+}
+
+pub fn hints_on() -> bool {
+    with(|s| s.gameplay.hints)
+}
+
+pub fn colorblind() -> bool {
+    with(|s| s.gameplay.colorblind)
+}
+
+pub fn revive_toggle() -> bool {
+    with(|s| s.gameplay.revive_toggle)
+}
+
 pub fn damage_numbers() -> bool {
     with(|s| s.gameplay.damage_numbers)
 }

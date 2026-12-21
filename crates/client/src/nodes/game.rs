@@ -23,6 +23,7 @@ mod econ;
 mod econ_selftest;
 mod frontend;
 mod frontend_selftest;
+mod hints;
 mod interact;
 mod menus;
 mod monkey;
@@ -41,6 +42,7 @@ mod social;
 mod sounding;
 mod station;
 mod travel;
+mod ui_tour;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -186,6 +188,10 @@ pub struct Game {
     dress: Option<dressing::Dressing>,
     /// Group photo, cosmetic unlocks in play (see `game/cosmetics_play.rs`).
     cos: cosmetics_play::CosPlay,
+    /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
+    tour: Option<ui_tour::UiTour>,
+    /// Onboarding hint cards and the Help screen (see `game/hints.rs`).
+    hint: hints::HintState,
 }
 
 #[godot_api]
@@ -263,6 +269,7 @@ impl INode for Game {
             self.save_path.display()
         );
         check_input_map();
+        self.ui_tour_install();
 
         if self.opts.frontend_test {
             self.fe_test = Some(frontend_selftest::FrontTest::new());
@@ -659,6 +666,7 @@ impl Game {
         });
         // Looks composed in the background become textures (a small budget per frame).
         super::appearance_rig::pump();
+        self.ui_tour_tick();
         self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
         self.frontend_test_tick(delta as f32);
@@ -691,21 +699,55 @@ impl Game {
             }
         }
         let menu_cover = self.rpg.menu.is_some() || self.station_is_open();
+        let mut hint_busy_out = None;
         if let Some(s) = &mut self.session {
             // The HUD (layer 10) would cover the world map / shrine overlays (layer 5) and
             // the settings screen.
             // Same for the character menu and station screens (HUD digits and icons used to
             // show through on top of them).
             let covered = s.zone.overlay_open()
-                || self.pause.as_ref().is_some_and(|p| p.in_settings)
+                || self.pause.as_ref().is_some_and(|p| p.in_settings || p.in_help)
                 || menu_cover
                 // (The HUD's potion count, name and ability slots drew over its footer.)
                 || self.dress.is_some();
             s.rpg.hud.set_visible(!covered);
+            s.coop.wev.set_covered(covered);
+            s.rpg.hud.set_feed_lift(s.social.chat_height());
+            // The toast column sits under the event tracker as it is laid out now (its
+            // wrapped lines settle a frame after the text changes).
+            let top = s
+                .coop
+                .wev
+                .tracker_bottom()
+                .map_or(30.0, |b| (b + 2.0).max(30.0));
+            s.skills.toasts.set_top(top);
+            let y = if s.rpg.hud.res_shown() { 38.0 } else { 30.0 };
+            s.skills.toasts.set_current_y(y);
             s.skills.toasts.set_visible(!covered);
             let menu = self.rpg.menu.is_some() || self.rpg.econ.station.is_some();
             s.quests
                 .set_hud_visible(!covered && !menu && !s.quests.dialogue_open());
+            // HUD priority (docs/UI.md): the quest tracker steps aside for a boss fight, a
+            // world event here, a co-op window, the emote wheel / chat line.
+            let busy = s.enc.boss_active
+                || ui_tour::fake(|f| f.boss.is_some())
+                || s.coop.wev.running_here()
+                || s.coop.window_on_screen()
+                || s.social.captures_input();
+            s.quests.hud.set_suppressed(busy);
+            let hint_busy = busy
+                || covered
+                || menu
+                || self.pause.is_some()
+                || s.quests.dialogue_open()
+                || !s.combat.vitals.is_alive();
+            hint_busy_out = Some(hint_busy);
+        }
+        if let Some(busy) = hint_busy_out
+            && let Some(mut s) = self.session.take()
+        {
+            self.hints_tick(&mut s, busy, delta as f32);
+            self.session = Some(s);
         }
     }
 
@@ -997,6 +1039,7 @@ impl Game {
         self.combat_end(&mut s);
         self.close_menu();
         self.close_pause();
+        self.hints_clear();
         let Session {
             mut world_root,
             net,

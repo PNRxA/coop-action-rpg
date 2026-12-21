@@ -122,6 +122,9 @@ pub struct Character {
     /// The Sounding (endgame): deepest fathoms, the run rewards were last paid in. A defaulted
     /// field within save v5 (older saves load with none).
     pub sounding: crate::logic::sounding::SoundingSave,
+    /// Onboarding hints already shown (`logic/hints.rs`). A defaulted field within save v5
+    /// (older saves load with none seen).
+    pub hints: crate::logic::hints::HintSave,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -164,6 +167,7 @@ impl Character {
             prof: crate::logic::prof::ProfSave::default(),
             coop: crate::logic::party::CoopSave::default(),
             sounding: crate::logic::sounding::SoundingSave::default(),
+            hints: crate::logic::hints::HintSave::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -975,6 +979,21 @@ mod tests {
         let back = Character::load_from(&path).unwrap();
         assert_eq!(back, c);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn hints_are_a_defaulted_field() {
+        let mut c = Character::new("Ada");
+        c.hints.mark("waypoint");
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert!(back.hints.seen("waypoint"));
+        // A save from before the field: loads with no hint seen, the rest intact.
+        let json = Character::new("Old").to_json();
+        let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        v["character"].as_object_mut().unwrap().remove("hints");
+        let old = Character::from_json(&v.to_string()).unwrap();
+        assert!(old.hints.seen.is_empty());
+        assert_eq!(old.name, "Old");
     }
 
     #[test]

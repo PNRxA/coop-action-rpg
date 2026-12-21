@@ -547,6 +547,19 @@ pub(super) fn panel_box_at(lines: &[(String, bool)], width: f32, pos: Vector2) -
     root
 }
 
+/// Styles the last line of a `panel_box` as the dim, small key hint of a menu.
+fn dim_last_line(root: &Gd<Control>) {
+    let last = root
+        .get_child(0)
+        .and_then(|p| p.get_child(0))
+        .and_then(|col| col.get_child(col.get_child_count() - 1))
+        .and_then(|l| l.try_cast::<Label>().ok());
+    if let Some(mut l) = last {
+        l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        l.add_theme_color_override("font_color", theme::COL_DIM);
+    }
+}
+
 fn just(action: &str) -> bool {
     Input::singleton().is_action_just_pressed(action)
 }
@@ -948,7 +961,7 @@ impl Game {
         None
     }
 
-    fn open_map(&mut self, s: &mut Session) {
+    pub(super) fn open_map(&mut self, s: &mut Session) {
         let mut party = Vec::new();
         for r in s.remotes.values() {
             let r = r.bind();
@@ -1058,7 +1071,7 @@ impl Game {
 
     /// Shrine / waypoint menu: rest, fast travel to lit waypoints (waypoints only), travel to
     /// party members in other zones.
-    fn open_shrine_menu(&mut self, s: &mut Session, waypoint: bool) {
+    pub(super) fn open_shrine_menu(&mut self, s: &mut Session, waypoint: bool) {
         let mut options = vec![(
             "Rest (healed, respawn point set, foes return)".to_owned(),
             MenuOpt::Rest,
@@ -1110,13 +1123,18 @@ impl Game {
                 i == sel,
             ));
         }
-        lines.push(("Up/Down choose, Jump confirm, Dash close".to_owned(), false));
+        // The real keys for the device in use (it used to name the actions).
+        lines.push((
+            super::coop::hint_line(&[("updown", "choose"), ("jump", "confirm"), ("dash", "close")]),
+            false,
+        ));
         // At a waypoint the list sits bottom-left, over an empty corner of the world map.
         let panel = if waypoint {
-            panel_box_at(&lines, 230.0, Vector2::new(12.0, 262.0))
+            panel_box_at(&lines, 280.0, Vector2::new(12.0, 262.0))
         } else {
             panel_box(&lines, 300.0, false)
         };
+        dim_last_line(&panel);
         let root = if waypoint {
             // The world map behind the list: lit waypoints marked, the selection highlighted.
             let focus = match &options[sel].1 {
@@ -1170,8 +1188,13 @@ impl Game {
                 i == sel,
             ));
         }
-        lines.push(("Up/Down choose, Jump confirm, Dash close".to_owned(), false));
+        // The real keys for the device in use (it used to name the actions).
+        lines.push((
+            super::coop::hint_line(&[("updown", "choose"), ("jump", "confirm"), ("dash", "close")]),
+            false,
+        ));
         let panel = panel_box(&lines, 380.0, false);
+        dim_last_line(&panel);
         let root = s.zone.show_overlay(panel);
         s.zone.overlay = Some(Overlay::Shrine {
             root,

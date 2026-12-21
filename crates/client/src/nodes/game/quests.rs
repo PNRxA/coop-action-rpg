@@ -78,7 +78,7 @@ pub(super) struct QuestSession {
     events: Vec<QuestEvent>,
     npcs: Vec<NpcView>,
     talk: Option<Talk>,
-    hud: QuestHud,
+    pub(super) hud: QuestHud,
     layer: Gd<CanvasLayer>,
     /// Interaction hint when next to an NPC.
     pub prompt: Option<String>,

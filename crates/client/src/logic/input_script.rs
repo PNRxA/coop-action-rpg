@@ -25,6 +25,7 @@
 //! clickon Resume          # left click the middle of the visible button / control with
 //!                         # that text (logs what it hit, or that nothing matched)
 //! wheel -1                # mouse wheel at the cursor (negative = up)
+//! check menu              # run the layout check (`nodes/ui_check.rs`) on what is on screen
 //! quit                  # end the game
 //! ```
 
@@ -55,6 +56,8 @@ pub enum Step {
     ClickOn(String),
     /// Mouse wheel steps at the cursor (negative = up).
     Wheel(i32),
+    /// Run the layout check on the current screen (logs `[ui-check] <name>: ...`).
+    Check(String),
     Quit,
 }
 
@@ -105,6 +108,11 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "click" => Step::Click(num(0, None)?, num(1, None)?, num(2, Some(1.0))? as i32),
             "clickon" => Step::ClickOn(rest.to_owned()),
             "wheel" => Step::Wheel(num(0, None)? as i32),
+            "check" => Step::Check(if rest.is_empty() {
+                "screen".into()
+            } else {
+                rest.to_owned()
+            }),
             "quit" => Step::Quit,
             other => return Err(format!("line {}: unknown command '{other}'", n + 1)),
         };
@@ -138,7 +146,7 @@ mod tests {
             "# hi\nwait 1.5\nkey Enter\nkey D 1.2 # hold\ndown Space\nup Space\npad 0\npad 1 0.5\n\
              paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\ntype Hello there\nshot title screen\n\
              focus\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nclickon Play now\n\
-             wheel -2\nquit\n",
+             wheel -2\ncheck pause\nquit\n",
         )
         .unwrap();
         assert_eq!(
@@ -164,6 +172,7 @@ mod tests {
                 Step::Click(3.0, 4.0, 2),
                 Step::ClickOn("Play now".into()),
                 Step::Wheel(-2),
+                Step::Check("pause".into()),
                 Step::Quit,
             ]
         );

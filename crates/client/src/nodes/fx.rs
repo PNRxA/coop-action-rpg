@@ -41,7 +41,9 @@ pub fn flash_material() -> Gd<ShaderMaterial> {
 }
 
 pub fn set_flash(mat: &mut Gd<ShaderMaterial>, amount: f32, color: Color) {
-    mat.set_shader_parameter("flash", &amount.clamp(0.0, 1.0).to_variant());
+    // Settings -> Gameplay -> Flashes scales every hit flash.
+    let amount = amount.clamp(0.0, 1.0) * crate::nodes::prefs::flash_scale();
+    mat.set_shader_parameter("flash", &amount.to_variant());
     mat.set_shader_parameter("flash_color", &color.to_variant());
 }
 
@@ -238,7 +240,7 @@ impl FxLayer {
         self.flashes[self.next_flash] = LightFlash {
             pos: gv(pos),
             color,
-            energy,
+            energy: energy * crate::nodes::prefs::flash_scale(),
             age: 0.0,
             life,
         };

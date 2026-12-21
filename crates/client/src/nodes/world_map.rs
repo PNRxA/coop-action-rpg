@@ -40,8 +40,10 @@ fn label(text: &str, pos: Vector2, size: i32, c: Color) -> Gd<Label> {
     l.set_position(pos);
     l.add_theme_font_size_override("font_size", size);
     l.add_theme_color_override("font_color", c);
-    l.add_theme_color_override("font_outline_color", Color::from_rgba8(8, 8, 14, 255));
-    l.add_theme_constant_override("outline_size", 2);
+    // A dark strip behind the name: bitmap fonts draw no `outline_size` outline, and names
+    // over the light zone boxes measured 2.9:1 (scripts/ui_contrast.py).
+    l.set_theme_type_variation("FeedLabel");
+    l.add_theme_font_size_override("font_size", size);
     l
 }
 

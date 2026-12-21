@@ -90,6 +90,31 @@ impl PromptStyle {
     }
 }
 
+/// How much of the tracked quest the HUD shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TrackerMode {
+    /// Full when something changes, then folds to the quest and its next step; hidden during
+    /// boss fights, world events and windows.
+    #[default]
+    Auto,
+    /// Always the whole step (still hidden during boss fights, events and windows).
+    Full,
+    /// Never shown (quest banners still are).
+    Off,
+}
+
+impl TrackerMode {
+    pub const ALL: [TrackerMode; 3] = [TrackerMode::Auto, TrackerMode::Full, TrackerMode::Off];
+    pub fn label(self) -> &'static str {
+        match self {
+            TrackerMode::Auto => "Auto (folds)",
+            TrackerMode::Full => "Always full",
+            TrackerMode::Off => "Off",
+        }
+    }
+}
+
 pub const MAX_SCALE: u8 = 6;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -126,6 +151,18 @@ pub struct Gameplay {
     pub prompts: PromptStyle,
     /// Chat bubbles over other players' heads.
     pub chat_bubbles: bool,
+    /// Hit flashes and light pops (0 = off, 1 = default).
+    pub flashes: f32,
+    /// The quest tracker on the HUD.
+    pub quest_tracker: TrackerMode,
+    /// First-time hints (onboarding); off hides them (they stay in Help).
+    pub hints: bool,
+    /// Colour-blind-safe status colours: blue / orange instead of green / red for better /
+    /// worse and ready / not (shapes and words are shown either way).
+    pub colorblind: bool,
+    /// Reviving a downed ally: a tap starts it and it keeps going (until you move or tap
+    /// again) instead of holding the key.
+    pub revive_toggle: bool,
 }
 
 impl Default for Gameplay {
@@ -136,6 +173,11 @@ impl Default for Gameplay {
             damage_numbers: true,
             prompts: PromptStyle::Auto,
             chat_bubbles: true,
+            flashes: 1.0,
+            quest_tracker: TrackerMode::Auto,
+            hints: true,
+            colorblind: false,
+            revive_toggle: false,
         }
     }
 }
@@ -190,6 +232,7 @@ impl Settings {
         self.video.scale = self.video.scale.clamp(1, MAX_SCALE);
         self.gameplay.screen_shake = clamp_mul(self.gameplay.screen_shake, 1.5);
         self.gameplay.hit_stop = clamp_mul(self.gameplay.hit_stop, 1.0);
+        self.gameplay.flashes = clamp_mul(self.gameplay.flashes, 1.0);
         self.play.address = self.play.address.trim().chars().take(200).collect();
         self.play.world = self.play.world.trim().chars().take(64).collect();
     }
@@ -292,6 +335,29 @@ mod tests {
         let s = Settings::from_json(r#"{"video": {"scale": 0}}"#);
         assert_eq!(s.video.scale, 1);
         assert!(s.video.pixel_perfect);
+    }
+
+    #[test]
+    fn comfort_settings_default_for_old_files_and_roundtrip() {
+        // A settings file from before the comfort options: they take their defaults.
+        let old = Settings::from_json(
+            r#"{"gameplay": {"screen_shake": 0.5, "hit_stop": 1, "damage_numbers": true, "prompts": "auto", "chat_bubbles": true}}"#,
+        );
+        assert_eq!(old.gameplay.screen_shake, 0.5);
+        assert_eq!(old.gameplay.flashes, 1.0);
+        assert_eq!(old.gameplay.quest_tracker, TrackerMode::Auto);
+        assert!(old.gameplay.hints);
+        assert!(!old.gameplay.colorblind);
+        assert!(!old.gameplay.revive_toggle);
+        let mut s = Settings::default();
+        s.gameplay.flashes = 0.25;
+        s.gameplay.quest_tracker = TrackerMode::Off;
+        s.gameplay.hints = false;
+        s.gameplay.colorblind = true;
+        s.gameplay.revive_toggle = true;
+        assert_eq!(Settings::from_json(&s.merge_into_json("{}")), s);
+        let s = Settings::from_json(r#"{"gameplay": {"flashes": 9}}"#);
+        assert_eq!(s.gameplay.flashes, 1.0);
     }
 
     #[test]

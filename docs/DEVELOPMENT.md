@@ -120,6 +120,8 @@ menus.
 | `--menu-shot=/tmp/m` | PNG of the Kit tab (use with `--learn-all`). |
 | `--skills-shot=/tmp/s` | PNGs of the skills list, trees, level-up toast and HUD. |
 | `--prof-shots=/tmp/p` | With `--prof-test`: PNGs of the skill checks, station screens and the focus hit. |
+| `--ui-tour[=DIR]` | Every screen reachable solo, each run through the layout check, PNGs into DIR; quits with `[ui-tour] total N issue(s)`. `--ui-tour-pad`: gamepad prompts; `--ui-tour-scale=N`: capture the whole window ([UI.md](UI.md#checking-a-layout)). |
+| `--ui-check` | With any shot flag: the layout check on each capture. |
 
 Example ability bot, as the smoke test runs it:
 

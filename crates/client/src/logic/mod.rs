@@ -22,6 +22,7 @@ pub mod econ;
 pub mod enemy_ai;
 pub mod exploits;
 pub mod feel;
+pub mod hints;
 pub mod input_script;
 pub mod interact;
 pub mod interp;
