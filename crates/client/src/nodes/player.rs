@@ -47,6 +47,8 @@ pub struct PlayerAvatar {
     /// Total level and aura bits (replicated, set by `game/skills.rs`).
     pub total_level: u16,
     pub aura: u8,
+    /// Kindle meter in percent (replicated for the party list, set by `game/kit.rs`).
+    pub kindle_pct: u8,
     pub spawn: V2,
     blink_t: f32,
     /// Hit-stop: while set, the avatar holds its pose and velocity (the caller times it).
@@ -449,6 +451,7 @@ impl PlayerAvatar {
             status: self.status_mask,
             total_level: self.total_level,
             aura: self.aura,
+            kindle: self.kindle_pct,
         }
     }
 }

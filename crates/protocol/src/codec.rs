@@ -43,7 +43,56 @@ mod tests {
             status: 0b10_0001,
             total_level: 40,
             aura: 0b101,
+            kindle: 85,
         }
+    }
+
+    #[test]
+    fn coop_v13_messages_roundtrip() {
+        roundtrip(ClientMsg::Event(GameEvent::Trade {
+            to: PlayerId(7),
+            step: TradeStep::Offer {
+                rev: 3,
+                items: vec![r#"{"def":101,"rarity":"Rare","ilvl":12}"#.into()],
+                coins: 250,
+            },
+        }));
+        for step in [
+            TradeStep::Request,
+            TradeStep::Accept,
+            TradeStep::Decline,
+            TradeStep::Ready {
+                rev: 2,
+                peer_rev: 5,
+            },
+            TradeStep::Cancel,
+            TradeStep::Done,
+        ] {
+            roundtrip(GameEvent::Trade {
+                to: PlayerId(1),
+                step,
+            });
+        }
+        roundtrip(GameEvent::WorldEventState {
+            slot: 1_888_888,
+            kind: 1,
+            progress: 7,
+            goal: 20,
+            participants: 3,
+            done: false,
+        });
+        roundtrip(GameEvent::WorldEventPoints {
+            slot: 1_888_888,
+            amount: 2,
+        });
+        let inner = encode(&ServerMsg::PlayerState {
+            id: PlayerId(2),
+            state: sample_state(),
+        })
+        .unwrap();
+        roundtrip(ServerMsg::Bundle {
+            frames: vec![inner.clone(), inner],
+        });
     }
 
     #[test]

@@ -11,6 +11,8 @@ type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 struct TestClient {
     ws: Ws,
+    /// Messages unpacked from a `ServerMsg::Bundle` (v13), not handed out yet.
+    pending: std::collections::VecDeque<ServerMsg>,
 }
 
 impl TestClient {
@@ -18,7 +20,10 @@ impl TestClient {
         let (ws, _) = connect_async(format!("ws://{addr}"))
             .await
             .expect("connect");
-        let mut c = Self { ws };
+        let mut c = Self {
+            ws,
+            pending: Default::default(),
+        };
         c.send(ClientMsg::Hello {
             version: PROTOCOL_VERSION,
             name: name.into(),
@@ -40,6 +45,9 @@ impl TestClient {
     }
 
     async fn recv(&mut self) -> ServerMsg {
+        if let Some(m) = self.pending.pop_front() {
+            return m;
+        }
         loop {
             let frame = tokio::time::timeout(Duration::from_secs(5), self.ws.next())
                 .await
@@ -47,7 +55,16 @@ impl TestClient {
                 .expect("stream ended")
                 .expect("ws error");
             if let Message::Binary(b) = frame {
-                return decode(&b).unwrap();
+                match decode(&b).unwrap() {
+                    ServerMsg::Bundle { frames } => {
+                        self.pending
+                            .extend(frames.iter().map(|f| decode::<ServerMsg>(f).unwrap()));
+                        if let Some(m) = self.pending.pop_front() {
+                            return m;
+                        }
+                    }
+                    m => return m,
+                }
             }
         }
     }
@@ -244,7 +261,10 @@ async fn drop_in_relay_and_authority_migration() {
 async fn version_mismatch_is_rejected() {
     let (addr, _shutdown) = start_server().await;
     let (ws, _) = connect_async(format!("ws://{addr}")).await.unwrap();
-    let mut c = TestClient { ws };
+    let mut c = TestClient {
+        ws,
+        pending: Default::default(),
+    };
     c.send(ClientMsg::Hello {
         version: PROTOCOL_VERSION + 1,
         name: "x".into(),

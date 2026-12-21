@@ -103,15 +103,17 @@ impl Outbox {
     }
 
     /// Waits until something is queued (or the outbox closes), then moves everything pending into
-    /// `out`: reliable frames first, then entity snapshot, then player snapshots.
+    /// `out`: reliable frames first, then entity snapshot, then player snapshots. Two or more
+    /// snapshots go out as one `ServerMsg::Bundle` frame (protocol v13).
     /// Returns `false` once the outbox is closed and fully drained.
     pub async fn drain_into(&self, out: &mut Vec<Bytes>) -> bool {
         loop {
             let (open, got) = self.with(|i| {
                 out.extend(i.reliable.drain(..));
                 i.reliable_bytes = 0;
-                out.extend(i.entity_states.take());
-                out.extend(std::mem::take(&mut i.player_states).into_values());
+                let mut states: Vec<Bytes> = i.entity_states.take().into_iter().collect();
+                states.extend(std::mem::take(&mut i.player_states).into_values());
+                out.extend(bundle(states));
                 (!i.closed, !out.is_empty())
             });
             if got || !open {
@@ -119,6 +121,20 @@ impl Outbox {
             }
             self.notify.notified().await;
         }
+    }
+}
+
+/// Snapshot frames to send: one as is, several as a single `ServerMsg::Bundle`.
+fn bundle(states: Vec<Bytes>) -> Vec<Bytes> {
+    if states.len() < 2 {
+        return states;
+    }
+    let msg = coop_protocol::ServerMsg::Bundle {
+        frames: states.iter().map(|b| b.to_vec()).collect(),
+    };
+    match crate::encode_server(&msg) {
+        Some(b) => vec![Bytes::from(b)],
+        None => states,
     }
 }
 
@@ -136,8 +152,14 @@ mod tests {
         ob.push_reliable(Bytes::from_static(b"r2"));
         let mut out = Vec::new();
         assert!(ob.drain_into(&mut out).await);
-        let out: Vec<&[u8]> = out.iter().map(|b| b.as_ref()).collect();
-        assert_eq!(out, vec![&b"r1"[..], b"r2", b"new", b"p2"]);
+        assert_eq!(&out[0][..], b"r1");
+        assert_eq!(&out[1][..], b"r2");
+        assert_eq!(out.len(), 3, "the two snapshots go out as one bundle");
+        let coop_protocol::ServerMsg::Bundle { frames } = coop_protocol::decode(&out[2]).unwrap()
+        else {
+            panic!("expected a bundle");
+        };
+        assert_eq!(frames, vec![b"new".to_vec(), b"p2".to_vec()]);
     }
 
     #[tokio::test]

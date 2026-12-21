@@ -876,6 +876,9 @@ impl Game {
             audio::play("kindle_full");
         }
         s.kit.kindle_was_full = full;
+        // Party list: others see our Kindle (in 5% steps, so it doesn't defeat idle relay).
+        let pct = ((s.kit.kindle.frac() * 20.0).round() * 5.0).clamp(0.0, 100.0) as u8;
+        s.player.bind_mut().kindle_pct = pct;
     }
 
     fn kit_test_hooks(&mut self, s: &mut Session) {

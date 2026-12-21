@@ -49,4 +49,5 @@ pub mod stats;
 pub mod tuning;
 pub mod vfx;
 pub mod world;
+pub mod world_events;
 pub mod zone;

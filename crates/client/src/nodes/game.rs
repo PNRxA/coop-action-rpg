@@ -461,6 +461,40 @@ fn perf_sample(s: &Session, usec: u64) {
     });
 }
 
+thread_local! {
+    /// `[net] traffic` log: seconds since the last line and the totals then.
+    static TRAFFIC: std::cell::Cell<(f32, (u64, u64, u64, u64))> =
+        const { std::cell::Cell::new((0.0, (0, 0, 0, 0))) };
+}
+
+/// Every 10 s online: bytes / messages per second received and sent over the last window
+/// (bandwidth per client at different party sizes; see docs/COOP.md).
+fn traffic_log(s: &Session, dt: f32) {
+    if s.net.is_none() {
+        return;
+    }
+    TRAFFIC.with(|c| {
+        let (mut t, last) = c.get();
+        t += dt;
+        if t < 10.0 {
+            c.set((t, last));
+            return;
+        }
+        let now = crate::net::traffic::totals();
+        let rate = |a: u64, b: u64| (a - b) as f32 / t;
+        godot_print!(
+            "[net] traffic in={:.0}B/s out={:.0}B/s msgs_in={:.1}/s msgs_out={:.1}/s remotes={} enemies={}",
+            rate(now.0, last.0),
+            rate(now.1, last.1),
+            rate(now.2, last.2),
+            rate(now.3, last.3),
+            s.remotes.len(),
+            s.enemies.len()
+        );
+        c.set((0.0, now));
+    });
+}
+
 /// Loads `res://data/{npcs,dialogue,quests}.json` (+ `skills.json` `quest_xp`) into the quest
 /// catalogue (the build's copies if any is missing or broken).
 fn install_quest_data() {
@@ -959,6 +993,7 @@ impl Game {
 
         // 8. Social (emotes, bubbles, chat, profiles) + periodic log.
         self.social_tick(s, dt);
+        traffic_log(s, dt);
         s.log_timer += dt;
         if s.log_timer >= 2.0 {
             s.log_timer = 0.0;
@@ -1179,6 +1214,8 @@ impl Game {
                 s.social.resend_profile();
             }
             ServerMsg::Party { members } => self.on_party(s, members),
+            // Unpacked by the network thread (`net.rs`).
+            ServerMsg::Bundle { .. } => {}
             ServerMsg::AuthorityChanged { authority } => {
                 s.authority = Some(authority);
                 godot_print!("[net] authority -> #{}", authority.0);

@@ -74,6 +74,9 @@ pub struct PlayerState {
     /// Auras the player projects on allies near them (client-side bits: damage, defence,
     /// regen, empowered); each ally applies them to itself.
     pub aura: u8,
+    // ---- Protocol v13: co-op ----
+    /// Kindle meter, in percent of its maximum (party list).
+    pub kindle: u8,
 }
 
 /// State of one world entity, simulated by the world's authority client.
@@ -243,7 +246,8 @@ pub enum GameEvent {
         by: PlayerId,
         hp: i32,
     },
-    /// Quick ping / emote at a world position (`kind` 0 = "look here", 1 = "help", 2 = "go").
+    /// Quick ping / emote at a world position (`kind` 0 = "look here", 1 = "help", 2 = "go";
+    /// v13 ping wheel: 3 = "loot", 4 = "danger"; unknown kinds show as "look here").
     Ping {
         pos: [f32; 2],
         kind: u8,
@@ -406,6 +410,56 @@ pub enum GameEvent {
         radius: f32,
         secs: f32,
     },
+    // ---- Co-op (protocol v13). Append new variants below; never reorder. ----
+    /// Face-to-face trade between the sender and `to` (both in the zone; everyone else
+    /// ignores it). Each side's own client moves its own items (see `TradeStep`).
+    Trade {
+        to: PlayerId,
+        step: TradeStep,
+    },
+    /// The zone's authority: state of the world event running in this zone (sent every
+    /// couple of seconds and on every change, so late joiners and a new authority continue
+    /// it). `slot` identifies the event (server-clock schedule); `kind` is a client-side id.
+    WorldEventState {
+        slot: u64,
+        kind: u8,
+        progress: u16,
+        goal: u16,
+        participants: u16,
+        done: bool,
+    },
+    /// A participant's progress the authority can't see itself (items gathered from their
+    /// own copies of resource nodes during a gathering rush). The authority adds it.
+    WorldEventPoints {
+        slot: u64,
+        amount: u16,
+    },
+}
+
+/// One step of a face-to-face trade (`GameEvent::Trade`, protocol v13). Append only.
+///
+/// Flow: `Request` -> `Accept` opens both windows; each side sends `Offer` whenever its
+/// offer changes (`rev` counts its changes); `Ready { rev, peer_rev }` locks the sender's
+/// offer and agrees to exactly that pair of offers; a client that holds its own and the
+/// peer's matching `Ready` commits its half at once (removes what it gave, adds what it
+/// got, saves) and sends `Done`. `Cancel` (or leaving the zone) ends it uncommitted.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum TradeStep {
+    Request,
+    Accept,
+    Decline,
+    /// The sender's whole offer: items (client-side item JSON, at most 8) and coins.
+    Offer {
+        rev: u16,
+        items: Vec<String>,
+        coins: u32,
+    },
+    Ready {
+        rev: u16,
+        peer_rev: u16,
+    },
+    Cancel,
+    Done,
 }
 
 /// Public profile of a player (`GameEvent::Profile`, protocol v6). Cosmetic only.
@@ -553,6 +607,13 @@ pub enum ServerMsg {
     /// leaves or changes zone.
     Party {
         members: Vec<PartyMember>,
+    },
+    // ---- Protocol v13 ----
+    /// Several encoded `ServerMsg` frames in one (the server bundles the latest-wins
+    /// snapshots it flushes together: fewer WebSocket messages for big parties). Never
+    /// nested; decode each frame as a `ServerMsg` in order.
+    Bundle {
+        frames: Vec<Vec<u8>>,
     },
 }
 

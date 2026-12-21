@@ -17,6 +17,32 @@ use tokio_tungstenite::tungstenite::Message;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Payload bytes and messages received / sent by this process's connection (all sessions),
+/// for the `[net] traffic` log line (bandwidth measurements; WebSocket framing not counted).
+pub mod traffic {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    pub static BYTES_IN: AtomicU64 = AtomicU64::new(0);
+    pub static BYTES_OUT: AtomicU64 = AtomicU64::new(0);
+    pub static MSGS_IN: AtomicU64 = AtomicU64::new(0);
+    pub static MSGS_OUT: AtomicU64 = AtomicU64::new(0);
+
+    pub(super) fn add(bytes: &AtomicU64, msgs: &AtomicU64, n: usize) {
+        bytes.fetch_add(n as u64, Ordering::Relaxed);
+        msgs.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// (bytes in, bytes out, messages in, messages out) so far.
+    pub fn totals() -> (u64, u64, u64, u64) {
+        (
+            BYTES_IN.load(Ordering::Relaxed),
+            BYTES_OUT.load(Ordering::Relaxed),
+            MSGS_IN.load(Ordering::Relaxed),
+            MSGS_OUT.load(Ordering::Relaxed),
+        )
+    }
+}
+
 /// Something the network thread reports to the game thread.
 #[derive(Debug, Clone, PartialEq)]
 pub enum NetEvent {
@@ -170,6 +196,7 @@ async fn run(
         ($msg:expr) => {
             match encode(&$msg) {
                 Ok(b) => {
+                    traffic::add(&traffic::BYTES_OUT, &traffic::MSGS_OUT, b.len());
                     if let Err(e) = sink.send(Message::Binary(b.into())).await {
                         return format!("send failed: {e}");
                     }
@@ -190,7 +217,22 @@ async fn run(
                     Some(Ok(_)) => continue,
                     Some(Err(e)) => return format!("connection error: {e}"),
                 };
+                traffic::add(&traffic::BYTES_IN, &traffic::MSGS_IN, bytes.len());
                 match decode::<ServerMsg>(&bytes) {
+                    Ok(ServerMsg::Bundle { frames }) => {
+                        // Bundled snapshots (v13): each frame is a message of its own.
+                        for f in frames {
+                            match decode::<ServerMsg>(&f) {
+                                Ok(ServerMsg::Bundle { .. }) => {}
+                                Ok(msg) => {
+                                    if events.send(NetEvent::Message(msg)).is_err() {
+                                        return "client dropped".into();
+                                    }
+                                }
+                                Err(e) => return format!("protocol error: {e}"),
+                            }
+                        }
+                    }
                     Ok(msg) => {
                         if events.send(NetEvent::Message(msg)).is_err() {
                             return "client dropped".into();

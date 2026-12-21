@@ -18,7 +18,7 @@ pub use codec::{CodecError, decode, encode};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
     AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo, PartyMember,
-    PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, Welcome,
+    PlayerId, PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, TradeStep, Welcome,
     ZoneWelcome,
 };
 
@@ -31,7 +31,9 @@ pub use messages::{
 /// durations survive an authority hand-over), `Welcome::server_time` (shared day for shop /
 /// bounties). v12: cosmetics: `Slot::{Brows, Mouth, FaceAcc, Hip}`, `PartRef::{dye2, dye3,
 /// pattern}`, `Appearance::{v, style}`, the cosmetic `AnimState` rows, `GameEvent::GroupPhoto`.
-pub const PROTOCOL_VERSION: u16 = 12;
+/// v13: co-op: `PlayerState::kindle`, `GameEvent::{Trade, WorldEventState, WorldEventPoints}`,
+/// `TradeStep`, `ServerMsg::Bundle` (state frames bundled), ping kinds 3/4.
+pub const PROTOCOL_VERSION: u16 = 13;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

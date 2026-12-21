@@ -10,6 +10,7 @@
 //! It performs no gameplay validation: each client is trusted with its own character.
 
 mod hub;
+mod interest;
 mod outbox;
 
 use std::future::Future;

@@ -25,6 +25,7 @@ use coop_protocol::{
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::info;
 
+use crate::interest::{self, Relayed};
 use crate::outbox::Outbox;
 
 /// Max shared prop states remembered per zone (ids are short level-defined strings).
@@ -37,6 +38,8 @@ struct Member {
     info: PlayerInfo,
     outbox: Arc<Outbox>,
     zone: String,
+    /// Interest management (v13): the last state of each zone mate relayed to this member.
+    relayed: HashMap<PlayerId, Relayed>,
 }
 
 #[derive(Default)]
@@ -95,8 +98,9 @@ impl World {
     /// `id` (already removed from the zone's member set, or moved elsewhere) left `zone`: tell
     /// the zone, purge its pending snapshots, and migrate the zone's authority if it was `id`.
     fn left_zone(&mut self, world_code: &str, zone: &str, id: PlayerId) {
-        for (_, m) in self.in_zone(zone) {
+        for m in self.members.values_mut().filter(|m| m.zone == zone) {
             m.outbox.forget_player(id);
+            m.relayed.remove(&id);
         }
         if let Some(b) = frame(&ServerMsg::PlayerLeft { id }) {
             self.broadcast_zone(zone, None, &b);
@@ -203,6 +207,7 @@ impl Hub {
                     info,
                     outbox: outbox.clone(),
                     zone: String::new(),
+                    relayed: HashMap::new(),
                 },
             );
             let authority = *world
@@ -238,6 +243,7 @@ impl Hub {
         let old = std::mem::replace(&mut m.zone, zone.to_owned());
         // A position from the old zone means nothing in the new one.
         m.info.state = None;
+        m.relayed.clear();
         let outbox = m.outbox.clone();
         // Party first: when the old zone hears `PlayerLeft`, the roster already says where they
         // went (so clients can tell "moved on" from "left the world").
@@ -288,8 +294,15 @@ impl Hub {
                     let Some(b) = frame(&ServerMsg::PlayerState { id: from, state }) else {
                         return;
                     };
-                    for (id, m) in world.in_zone(&zone) {
-                        if *id != from {
+                    // Interest management: full rate nearby, less for far / idle players.
+                    let now = Instant::now();
+                    for (id, m) in world.members.iter_mut() {
+                        if *id == from || m.zone != zone {
+                            continue;
+                        }
+                        let viewer = m.info.state.map(|s| s.pos);
+                        if interest::relay_player(&state, viewer, m.relayed.get(&from), now) {
+                            m.relayed.insert(from, Relayed { at: now, state });
                             m.outbox.set_player_state(from, b.clone());
                         }
                     }
@@ -303,14 +316,32 @@ impl Hub {
                     if z.authority != Some(from) {
                         return;
                     }
-                    z.entities = states.clone();
-                    let Some(b) = frame(&ServerMsg::EntityStates { from, states }) else {
-                        return;
-                    };
+                    // Each recipient gets the enemies near it (v13); the stored snapshot (zone
+                    // memory, newcomers) stays complete.
+                    let mut full = None;
                     for (id, m) in world.in_zone(&zone) {
-                        if *id != from {
-                            m.outbox.set_entity_states(b.clone());
+                        if *id == from {
+                            continue;
                         }
+                        let viewer = m.info.state.map(|s| s.pos);
+                        let b = match interest::entities_for(&states, viewer) {
+                            None => full
+                                .get_or_insert_with(|| {
+                                    frame(&ServerMsg::EntityStates {
+                                        from,
+                                        states: states.clone(),
+                                    })
+                                })
+                                .clone(),
+                            Some(near) if near.is_empty() => continue,
+                            Some(near) => frame(&ServerMsg::EntityStates { from, states: near }),
+                        };
+                        if let Some(b) = b {
+                            m.outbox.set_entity_states(b);
+                        }
+                    }
+                    if let Some(z) = world.zones.get_mut(&zone) {
+                        z.entities = states;
                     }
                 }
                 ClientMsg::Event(event) => {
