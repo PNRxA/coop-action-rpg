@@ -78,7 +78,9 @@ crowd columns include the arrival frame. Hub idle's allocations were mostly the 
 copying the zone every frame. The ~10 extra allocations a frame in most "after" scenes came
 with the merged UI work (the world-event tracker in `coop`): its schedule is now reused between
 slot boundaries and its text rebuilt only when what it shows changes (whole seconds, counts,
-whole percents), so a running event allocates nothing per frame there.)
+whole percents), so a running event allocates nothing per frame there. Allocations per frame (p50, release,
+`smoke perf` after that change): hub idle 42 -> 29, 30 players 103 -> 90, combat 50 -> 34,
+boss 1 44 -> 31, event 46 -> 42, the Sounding 44 -> 31, zone hop 43 -> 32.)
 
 One-off costs (ms, median of the per-run maximum / median):
 
