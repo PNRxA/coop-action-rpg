@@ -296,6 +296,66 @@ pub enum EffectKind {
     StatusSecsPct,
     CheatDeath,
     MendHealPct,
+    // ---- Skill-tree effects (`skills.json`; relics may use them too) ----
+    /// Wall jump unlocked.
+    WallJump,
+    /// Double jump unlocked.
+    DoubleJump,
+    /// Grants the ability named by the effect's `ability` while the node is bought.
+    Ability,
+    WeaponDamagePct,
+    /// Extra swings in the weapon's combo.
+    ComboExtra,
+    ReachPct,
+    /// Shorter swing cooldown, percent.
+    SwingSpeedPct,
+    KnockbackPct,
+    /// Damage of the charged class special, percent.
+    SpecialPowerPct,
+    /// Extra crit damage on top of the x2, percent.
+    CritDamagePct,
+    /// Extra move speed after running for a moment (`skills.json` `sprint`).
+    SprintPct,
+    /// Extra move speed for a few seconds after entering a zone.
+    ZoneHastePct,
+    AbilityDamagePct,
+    /// Hearthmend kindle cost reduction, percent.
+    MendCostPct,
+    /// Hearthmend channel time reduction, percent.
+    MendChannelPct,
+    /// Party heals cast by you heal more, percent.
+    HealPowerPct,
+    /// Tonics heal more, percent.
+    PotionHealPct,
+    UpgradeCostPct,
+    RerollCostPct,
+    CraftCostPct,
+    /// Chance per salvage yield entry of one extra, percent.
+    SalvageBonusPct,
+    /// Chance of one extra material from a kill, percent.
+    MaterialFindPct,
+    /// Chance of one extra piece of gear from a kill or chest, percent (tenths for kills).
+    GearFindPct,
+    /// Gem chance bonus, percent.
+    GemFindPct,
+    BuyDiscountPct,
+    SellBonusPct,
+    /// Extra pieces of gear in the merchant's rotating stock.
+    ShopSlots,
+    /// The world map shows undiscovered zones.
+    MapReveal,
+    /// Hazard (spikes, thorns) damage reduction, percent.
+    HazardWardPct,
+    /// Auras for allies near you (`skills.json` `aura`).
+    AuraDamage,
+    AuraDefence,
+    AuraRegen,
+    /// Stronger auras.
+    AuraPower,
+    /// Bonus to kill XP shared from allies' kills, percent.
+    SharedXpPct,
+    /// Bonus XP for the skill whose tree holds the node, percent.
+    SkillXpPct,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -305,6 +365,9 @@ pub struct RelicEffect {
     /// For `stat` effects.
     #[serde(default)]
     pub stat: Option<Stat>,
+    /// For `ability` effects (skill trees): the ability id it grants.
+    #[serde(default)]
+    pub ability: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
