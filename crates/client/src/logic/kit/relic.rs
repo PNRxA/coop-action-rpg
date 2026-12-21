@@ -317,11 +317,11 @@ impl std::fmt::Display for RelicError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RelicError::NotARelic => write!(f, "that isn't a relic"),
-            RelicError::NoFreeSlot => write!(f, "no free relic slot (more come with levels)"),
+            RelicError::NoFreeSlot => write!(f, "no free relic slot (more come with Total level)"),
             RelicError::Unique(n) => write!(f, "only one {n} can be worn"),
             RelicError::TooMany(n, m) => write!(f, "at most {m} {n} can be worn"),
             RelicError::Excludes(a, b) => write!(f, "{a} can't be worn with {b}"),
-            RelicError::LevelTooLow(l) => write!(f, "requires level {l}"),
+            RelicError::LevelTooLow(l) => write!(f, "requires Combat level {l}"),
         }
     }
 }
@@ -386,6 +386,8 @@ pub fn describe(def: &RelicDef) -> Vec<String> {
                 EffectKind::StatusSecsPct => format!("+{v}% status duration"),
                 EffectKind::CheatDeath => format!("Survive a lethal blow (every {v}s)"),
                 EffectKind::MendHealPct => format!("+{v}% Hearthmend healing"),
+                // Skill-tree kinds: the shared wording.
+                _ => crate::logic::skills::effects::describe(e, 1),
             }
         })
         .collect()

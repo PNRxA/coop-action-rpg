@@ -177,7 +177,7 @@ mod tests {
         let b = store.create(&Character::new("Ada")).unwrap();
         assert_ne!(a, b);
         let mut c = Character::new("Bea");
-        c.add_xp(500);
+        c.add_skill_xp("thornblade", 5_000);
         let cid = store.create(&c).unwrap();
         let list = store.list();
         assert_eq!(list.len(), 3);

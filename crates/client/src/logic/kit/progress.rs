@@ -1,5 +1,7 @@
 //! The character's kit (saved with the character, save v4): learned abilities and the 3-slot
-//! ability bar, worn relics, and movement unlocks (wall jump, double jump).
+//! ability bar, worn relics, and movement unlocks from items (wall jump, double jump). Skill
+//! trees grant abilities and movement too (`logic::skills`); those are `granted` here, not
+//! saved, and leave again with a respec.
 
 use std::collections::BTreeSet;
 
@@ -10,7 +12,8 @@ use super::data::{AbilityDef, RELIC_ITEM_BASE, kit};
 use super::relic::{RelicBonuses, bonuses};
 use crate::logic::items::Item;
 
-/// Movement unlocked by items (levels unlock them too, see `abilities.json` `movement`).
+/// Movement unlocked by items (or kept from an old save's level; the Vaulting tree unlocks
+/// them too).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Moves {
@@ -28,28 +31,61 @@ pub struct KitSave {
     /// Worn relics (items, so they go back to the bag unchanged).
     pub relics: Vec<Item>,
     pub moves: Moves,
+    /// Abilities granted by bought skill-tree nodes (derived, see `Character::sync_kit`).
+    #[serde(skip)]
+    pub granted: BTreeSet<String>,
 }
 
 impl KitSave {
-    /// Learns `id`; puts it on the first empty bar slot. False if unknown or already known.
-    pub fn learn(&mut self, id: &str) -> bool {
-        if kit().ability(id).is_none() || !self.learned.insert(id.to_owned()) {
-            return false;
-        }
+    /// Learned (Lorestone, old save) or granted by a skill tree.
+    pub fn knows(&self, id: &str) -> bool {
+        self.learned.contains(id) || self.granted.contains(id)
+    }
+
+    /// Every ability usable now, learned or granted.
+    pub fn known(&self) -> BTreeSet<String> {
+        self.learned.union(&self.granted).cloned().collect()
+    }
+
+    fn put_on_bar(&mut self, id: &str) {
         if !self.bar.iter().any(|s| s.as_deref() == Some(id))
             && let Some(slot) = self.bar.iter_mut().find(|s| s.is_none())
         {
             *slot = Some(id.to_owned());
         }
+    }
+
+    /// Learns `id` for good; puts it on the first empty bar slot. False if unknown or already
+    /// learned.
+    pub fn learn(&mut self, id: &str) -> bool {
+        if kit().ability(id).is_none() || !self.learned.insert(id.to_owned()) {
+            return false;
+        }
+        self.put_on_bar(id);
         true
     }
 
-    /// Learns everything unlocked by reaching `level`; returns the new ability names.
-    pub fn sync_level(&mut self, level: u16) -> Vec<String> {
+    /// Sets the tree-granted abilities: new ones go on an empty bar slot, ones no longer known
+    /// leave the bar. Returns the names of abilities that became known.
+    pub fn set_granted(&mut self, granted: &[String]) -> Vec<String> {
         let mut out = Vec::new();
-        for a in &kit().abilities {
-            if a.unlock.level.is_some_and(|l| l <= level) && self.learn(&a.id) {
-                out.push(a.name.clone());
+        let new: BTreeSet<String> = granted
+            .iter()
+            .filter(|id| kit().ability(id).is_some())
+            .cloned()
+            .collect();
+        let old = std::mem::replace(&mut self.granted, new);
+        for id in granted {
+            if !old.contains(id) && !self.learned.contains(id) && self.granted.contains(id) {
+                self.put_on_bar(id);
+                if let Some(a) = kit().ability(id) {
+                    out.push(a.name.clone());
+                }
+            }
+        }
+        for i in 0..SLOTS {
+            if self.bar[i].as_ref().is_some_and(|id| !self.knows(id)) {
+                self.bar[i] = None;
             }
         }
         out
@@ -61,7 +97,7 @@ impl KitSave {
             return false;
         }
         match id {
-            Some(id) if !self.learned.contains(id) => false,
+            Some(id) if !self.knows(id) => false,
             Some(id) => {
                 let prev = self.bar[slot].take();
                 if let Some(other) = self.bar.iter_mut().find(|s| s.as_deref() == Some(id)) {
@@ -95,22 +131,20 @@ impl KitSave {
         bonuses(&self.relic_nums())
     }
 
-    pub fn has_wall_jump(&self, level: u16) -> bool {
-        self.moves.wall_jump || level >= kit().movement.wall_jump_level
-    }
-
-    pub fn has_double_jump(&self, level: u16) -> bool {
-        self.moves.double_jump || level >= kit().movement.double_jump_level
-    }
-
-    /// After loading / levelling: unknown abilities dropped, bar entries must be learned,
-    /// level unlocks applied. Returns relics that no longer fit (to go back to the bag).
-    pub fn sanitize(&mut self, level: u16) -> Vec<Item> {
+    /// After loading: unknown abilities dropped, bar entries must be known (`granted` = the
+    /// tree's abilities), relics beyond `slots` come off. Returns relics that no longer fit
+    /// (to go back to the bag).
+    pub fn sanitize(&mut self, granted: &[String], slots: usize) -> Vec<Item> {
         let cat = kit();
         self.learned.retain(|id| cat.ability(id).is_some());
-        for s in &mut self.bar {
-            if s.as_ref().is_some_and(|id| !self.learned.contains(id)) {
-                *s = None;
+        self.granted = granted
+            .iter()
+            .filter(|id| cat.ability(id).is_some())
+            .cloned()
+            .collect();
+        for i in 0..SLOTS {
+            if self.bar[i].as_ref().is_some_and(|id| !self.knows(id)) {
+                self.bar[i] = None;
             }
         }
         // A bar can't hold the same ability twice.
@@ -119,7 +153,11 @@ impl KitSave {
                 self.bar[i] = None;
             }
         }
-        self.sync_level(level);
+        for id in granted {
+            if self.granted.contains(id) {
+                self.put_on_bar(id);
+            }
+        }
         let mut spill = Vec::new();
         self.relics.retain(|it| {
             let ok = it
@@ -132,8 +170,7 @@ impl KitSave {
             }
             ok
         });
-        let slots = cat.relic_slots_at(level);
-        while self.relics.len() > slots {
+        while self.relics.len() > slots.max(1) {
             spill.extend(self.relics.pop());
         }
         spill.retain(|it| it.def().is_some());
@@ -146,15 +183,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn levels_teach_abilities_and_fill_the_bar() {
+    fn granted_abilities_fill_and_leave_the_bar() {
         let mut k = KitSave::default();
-        assert!(k.sync_level(1).is_empty());
-        let got = k.sync_level(6);
-        assert!(got.len() >= 3, "{got:?}");
-        assert!(k.bar.iter().all(Option::is_some), "bar filled: {:?}", k.bar);
-        // Re-syncing teaches nothing new.
-        assert!(k.sync_level(6).is_empty());
-        assert!(!k.learn("cinder_bolt"));
+        let got = k.set_granted(&["cinder_bolt".into(), "barkward".into()]);
+        assert_eq!(got.len(), 2);
+        assert!(k.knows("cinder_bolt") && !k.learned.contains("cinder_bolt"));
+        assert_eq!(k.bar[0].as_deref(), Some("cinder_bolt"));
+        assert!(k.set_granted(&["cinder_bolt".into(), "barkward".into()]).is_empty());
+        // Respec: gone from the bar; a learned one stays.
+        k.learn("moonhook");
+        k.set_granted(&[]);
+        assert!(!k.knows("cinder_bolt"));
+        assert_eq!(k.bar.iter().flatten().count(), 1);
+        assert!(k.knows("moonhook"));
+        assert!(!k.learn("moonhook"));
         assert!(!k.learn("no_such_ability"));
     }
 
@@ -190,7 +232,7 @@ mod tests {
             Item::new(RELIC_ITEM_BASE + 5, 1),
             Item::new(RELIC_ITEM_BASE + 98, 1),
         ];
-        let spill = k.sanitize(1);
+        let spill = k.sanitize(&[], 1);
         assert!(!k.learned.contains("gone_ability"));
         assert_eq!(k.bar[0], None);
         assert_eq!(k.bar[1].as_deref(), Some("cinder_bolt"));
@@ -199,17 +241,6 @@ mod tests {
         assert_eq!(k.relics.len(), 1);
         assert_eq!(spill.len(), 1);
         assert_eq!(spill[0].def, RELIC_ITEM_BASE + 5);
-    }
-
-    #[test]
-    fn movement_unlocks_by_level_or_item() {
-        let mut k = KitSave::default();
-        let m = &kit().movement;
-        assert!(!k.has_wall_jump(1));
-        assert!(k.has_wall_jump(m.wall_jump_level));
-        assert!(!k.has_double_jump(m.double_jump_level - 1));
-        k.moves.double_jump = true;
-        assert!(k.has_double_jump(1));
     }
 
     #[test]

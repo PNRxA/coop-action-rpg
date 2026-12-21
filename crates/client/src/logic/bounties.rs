@@ -201,9 +201,24 @@ pub fn on_chest(c: &mut Character) {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Payout {
     pub coins: u32,
+    /// Skill XP and the skill it went to (the goal's skill: the wielded weapon's for kills,
+    /// Gleaning for gathering and chests).
     pub xp: u32,
-    pub levels: u16,
+    pub skill: String,
+    pub level_up: Option<crate::logic::skills::LevelUp>,
     pub material: Item,
+}
+
+/// The skill a bounty's XP trains.
+pub fn bounty_skill(c: &Character, goal: &Goal) -> String {
+    use crate::logic::skills::{skills, xp::ids};
+    match goal {
+        Goal::Defeat { .. } => skills()
+            .weapon_skill(c.wielded().unwrap_or(crate::logic::stats::WeaponClass::ShortBlade))
+            .id
+            .clone(),
+        _ => ids::GLEANING.to_owned(),
+    }
 }
 
 /// Turns in active bounty `i` if it's finished.
@@ -221,14 +236,17 @@ pub fn complete(c: &mut Character, i: usize) -> Result<Payout, BountyError> {
     if after.add_item(material.clone()).is_err() {
         return Err(BountyError::BagFull);
     }
-    let (coins, xp) = balance().bounty_reward(after.level);
+    let (coins, xp) = balance().bounty_reward(after.combat_level());
     after.coins = after.coins.saturating_add(coins);
-    let levels = after.add_xp(xp);
+    let skill = bounty_skill(&after, &b.goal);
+    let xp = xp * crate::logic::skills::skills().kill.bounty_skill_pct / 100;
+    let level_up = after.add_skill_xp(&skill, xp);
     *c = after;
     Ok(Payout {
         coins,
         xp,
-        levels,
+        skill,
+        level_up,
         material,
     })
 }

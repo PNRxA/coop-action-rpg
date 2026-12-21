@@ -133,7 +133,7 @@ impl AbilityKind {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Unlock {
-    /// Learned automatically on reaching this level.
+    /// Unused since skills (tree nodes grant abilities); kept so older data files parse.
     pub level: Option<u16>,
     /// Weight in Lorestone drop rolls (0 = never drops).
     pub drop: u32,
@@ -216,8 +216,6 @@ pub struct MendTuning {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct MovementTuning {
-    pub wall_jump_level: u16,
-    pub double_jump_level: u16,
     pub wall_jump_push: f32,
     pub double_jump_pct: f32,
 }
@@ -411,7 +409,6 @@ pub struct RelicDropChance {
 
 #[derive(Debug, Clone, Deserialize)]
 struct RelicFile {
-    slots_by_level: Vec<(u16, u8)>,
     drop_chance_pct: RelicDropChance,
     relics: Vec<RelicDef>,
 }
@@ -429,7 +426,6 @@ pub struct KitCatalog {
     pub specials: BTreeMap<WeaponClass, SpecialDef>,
     pub statuses: Vec<StatusDef>,
     pub enemy_sources: BTreeMap<String, StatusRef>,
-    pub relic_slots: Vec<(u16, u8)>,
     pub relic_drop: RelicDropChance,
     pub relics: Vec<RelicDef>,
 }
@@ -472,7 +468,6 @@ impl KitCatalog {
             specials,
             statuses: s.statuses,
             enemy_sources: s.enemy_sources,
-            relic_slots: r.slots_by_level,
             relic_drop: r.drop_chance_pct,
             relics: r.relics,
         };
@@ -527,9 +522,6 @@ impl KitCatalog {
                 }
             }
         }
-        if self.relic_slots.is_empty() {
-            return Err("relics.json: slots_by_level is empty".into());
-        }
         Ok(())
     }
 
@@ -565,15 +557,6 @@ impl KitCatalog {
         &self.specials[&class]
     }
 
-    /// Relic slots unlocked at `level`.
-    pub fn relic_slots_at(&self, level: u16) -> usize {
-        self.relic_slots
-            .iter()
-            .filter(|(l, _)| *l <= level)
-            .map(|(_, n)| usize::from(*n))
-            .max()
-            .unwrap_or(0)
-    }
 }
 
 static CATALOG: OnceLock<KitCatalog> = OnceLock::new();
@@ -614,13 +597,20 @@ mod tests {
             assert!(c.status_by_kind(k).is_some(), "{k:?}");
         }
         assert_eq!(c.specials.len(), 8);
-        assert_eq!(c.relic_slots_at(1), 1);
-        assert!(c.relic_slots_at(30) > c.relic_slots_at(10));
-        // Every ability can be obtained somehow.
+        // Every ability can be obtained somehow (drops, the shop or a skill tree).
+        let from_tree = |id: &str| {
+            crate::logic::skills::skills().skills.iter().any(|s| {
+                s.tree.iter().any(|n| {
+                    n.effects
+                        .iter()
+                        .any(|e| e.ability.as_deref() == Some(id))
+                })
+            })
+        };
         for a in &c.abilities {
             let u = &a.unlock;
             assert!(
-                u.level.is_some() || u.drop > 0 || u.shop.is_some(),
+                from_tree(&a.id) || u.drop > 0 || u.shop.is_some(),
                 "{} is unobtainable",
                 a.id
             );

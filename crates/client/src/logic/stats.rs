@@ -138,86 +138,13 @@ impl AddAssign for StatBlock {
     }
 }
 
-/// Where level-up points go.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum Attribute {
-    /// +2 Attack per point.
-    Might,
-    /// +6 Max HP per point, +1 Defence per 2 points.
-    Vigor,
-    /// +1% crit, +1% move speed, +2% dash cooldown reduction per point.
-    Agility,
-}
-
-impl Attribute {
-    pub const ALL: [Attribute; 3] = [Attribute::Might, Attribute::Vigor, Attribute::Agility];
-
-    pub const fn name(self) -> &'static str {
-        match self {
-            Attribute::Might => "Might",
-            Attribute::Vigor => "Vigor",
-            Attribute::Agility => "Agility",
-        }
-    }
-
-    pub const fn blurb(self) -> &'static str {
-        match self {
-            Attribute::Might => "+2 Attack",
-            Attribute::Vigor => "+6 Max HP, +1 Defence / 2 pts",
-            Attribute::Agility => "+1% Crit, +1% Speed, +2% Dash",
-        }
-    }
-}
-
-pub const POINTS_PER_LEVEL: u16 = 3;
+/// Highest skill level (see `logic::skills`; the data's `max_level` must not exceed it).
 pub const MAX_LEVEL: u16 = 50;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(default)]
-pub struct Attributes {
-    pub might: u16,
-    pub vigor: u16,
-    pub agility: u16,
-}
-
-impl Attributes {
-    pub fn get(&self, a: Attribute) -> u16 {
-        match a {
-            Attribute::Might => self.might,
-            Attribute::Vigor => self.vigor,
-            Attribute::Agility => self.agility,
-        }
-    }
-
-    pub fn get_mut(&mut self, a: Attribute) -> &mut u16 {
-        match a {
-            Attribute::Might => &mut self.might,
-            Attribute::Vigor => &mut self.vigor,
-            Attribute::Agility => &mut self.agility,
-        }
-    }
-
-    pub fn total(&self) -> u16 {
-        self.might + self.vigor + self.agility
-    }
-}
-
-/// Stats from level and attributes alone (before equipment).
-pub fn base_stats(level: u16, attrs: &Attributes) -> StatBlock {
-    let l = i32::from(level.max(1)) - 1;
-    let (m, v, a) = (
-        i32::from(attrs.might),
-        i32::from(attrs.vigor),
-        i32::from(attrs.agility),
-    );
-    StatBlock::of(&[
-        (Stat::MaxHp, 30 + 3 * l + 6 * v),
-        (Stat::Attack, 5 + l / 2 + 2 * m),
-        (Stat::Defence, v / 2),
-        (Stat::MoveSpeed, a),
-        (Stat::Crit, 5 + a),
-        (Stat::DashCooldown, 2 * a),
-    ])
+/// A character's own stats before equipment and skill trees (there is no automatic growth:
+/// power comes from gear and the skill trees).
+pub fn base_stats() -> StatBlock {
+    StatBlock::of(&[(Stat::MaxHp, 30), (Stat::Attack, 5), (Stat::Crit, 5)])
 }
 
 /// Melee weapon families. The class decides reach, swing speed, damage, knockback, combo
@@ -323,6 +250,10 @@ pub struct CombatProfile {
     pub weapon: WeaponParams,
     /// Total swing duration (the active window is the first ~half).
     pub attack_time: f32,
+    /// Crit damage, percent of a normal hit (200 = double).
+    pub crit_mult_pct: i32,
+    /// Charged-special damage, percent.
+    pub special_pct: i32,
 }
 
 impl CombatProfile {
@@ -339,13 +270,34 @@ impl CombatProfile {
             dash_cooldown: BASE_DASH_COOLDOWN * (1.0 - dash as f32 / 100.0),
             weapon,
             attack_time: (weapon.cooldown * 0.76).clamp(0.16, 0.45),
+            crit_mult_pct: 200,
+            special_pct: 100,
         }
+    }
+
+    /// Applies weapon-tree bonuses (damage, combo, reach, swing speed, knockback, crit damage,
+    /// special power); see `logic::skills::effects`.
+    pub fn with_bonuses(mut self, b: &crate::logic::kit::relic::Bonuses) -> Self {
+        let w = &mut self.weapon;
+        w.damage_pct = w.damage_pct * (100 + b.weapon_damage_pct.max(0)) / 100;
+        w.combo = (i32::from(w.combo) + b.combo_extra.clamp(0, 2)).clamp(1, 6) as u8;
+        w.reach *= 1.0 + b.reach_pct.clamp(0, 60) as f32 / 100.0;
+        w.cooldown *= 1.0 - b.swing_speed_pct.clamp(0, 40) as f32 / 100.0;
+        w.knockback *= 1.0 + b.knockback_pct.clamp(0, 100) as f32 / 100.0;
+        self.attack_time = (w.cooldown * 0.76).clamp(0.16, 0.45);
+        self.crit_mult_pct = 200 + b.crit_damage_pct.clamp(0, 150);
+        self.special_pct = 100 + b.special_power_pct.clamp(0, 200);
+        self
     }
 
     /// Damage of one hit.
     pub fn hit_damage(&self, crit: bool) -> i32 {
         let d = (self.attack * self.weapon.damage_pct / 100).max(1);
-        if crit { d * 2 } else { d }
+        if crit {
+            (d * self.crit_mult_pct / 100).max(d + 1)
+        } else {
+            d
+        }
     }
 
     /// Damage of a basic swing at combo position `step` (0-based): the last swing of the combo
@@ -391,31 +343,30 @@ mod tests {
     }
 
     #[test]
-    fn attributes_feed_stats() {
-        let none = base_stats(1, &Attributes::default());
-        let mighty = base_stats(
-            1,
-            &Attributes {
-                might: 3,
-                ..Default::default()
-            },
-        );
-        assert_eq!(mighty.get(Stat::Attack) - none.get(Stat::Attack), 6);
-        let agile = base_stats(
-            1,
-            &Attributes {
-                agility: 5,
-                ..Default::default()
-            },
-        );
-        assert!(agile.get(Stat::Crit) > none.get(Stat::Crit));
-        assert!(agile.get(Stat::DashCooldown) > 0);
-        assert!(base_stats(10, &Attributes::default()).get(Stat::MaxHp) > none.get(Stat::MaxHp));
+    fn tree_bonuses_shape_the_weapon() {
+        let s = base_stats();
+        let plain = CombatProfile::new(&s, Some(WeaponClass::Hammer));
+        let b = crate::logic::kit::relic::Bonuses {
+            weapon_damage_pct: 50,
+            combo_extra: 1,
+            reach_pct: 10,
+            swing_speed_pct: 10,
+            crit_damage_pct: 50,
+            special_power_pct: 40,
+            ..Default::default()
+        };
+        let p = plain.with_bonuses(&b);
+        assert!(p.hit_damage(false) > plain.hit_damage(false));
+        assert_eq!(p.weapon.combo, 2);
+        assert!(p.weapon.reach > plain.weapon.reach);
+        assert!(p.weapon.cooldown < plain.weapon.cooldown);
+        assert_eq!(p.hit_damage(true), p.hit_damage(false) * 5 / 2);
+        assert_eq!(p.special_pct, 140);
     }
 
     #[test]
     fn weapon_classes_differ() {
-        let s = base_stats(1, &Attributes::default());
+        let s = base_stats();
         let hammer = CombatProfile::new(&s, Some(WeaponClass::Hammer));
         let dagger = CombatProfile::new(&s, Some(WeaponClass::Dagger));
         let spear = CombatProfile::new(&s, Some(WeaponClass::Spear));
@@ -429,7 +380,7 @@ mod tests {
 
     #[test]
     fn every_class_has_its_own_feel() {
-        let s = base_stats(1, &Attributes::default());
+        let s = base_stats();
         let mut seen = std::collections::BTreeSet::new();
         for c in WeaponClass::ALL {
             let p = c.params();

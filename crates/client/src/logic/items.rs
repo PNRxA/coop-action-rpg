@@ -720,7 +720,7 @@ pub enum Tone {
 
 /// Tooltip text for `item`: name, type, requirement, stats, and a comparison against `equipped`
 /// (the item currently worn in the same slot, if any).
-pub fn tooltip(item: &Item, equipped: Option<&Item>, char_level: u16) -> Vec<(String, Tone)> {
+pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(String, Tone)> {
     let mut out = Vec::new();
     let Some(def) = item.def() else {
         out.push(("Unknown item".to_owned(), Tone::Bad));
@@ -747,12 +747,12 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, char_level: u16) -> Vec<(St
                     Tone::Dim,
                 ));
             }
-            let req_tone = if char_level >= def.level_req {
+            let req_tone = if combat_level >= def.level_req {
                 Tone::Dim
             } else {
                 Tone::Bad
             };
-            out.push((format!("Requires level {}", def.level_req), req_tone));
+            out.push((format!("Requires Combat level {}", def.level_req), req_tone));
             let mine = item.stats();
             for (s, v) in mine.nonzero() {
                 out.push((s.format_mod(v), Tone::Normal));
@@ -787,12 +787,12 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, char_level: u16) -> Vec<(St
         ItemKind::Relic(n) => {
             out.push((format!("{} relic", rarity_name(item.rarity)), Tone::Dim));
             if let Some(r) = super::kit::kit().relic_by_num(n) {
-                let req_tone = if char_level >= r.min_level {
+                let req_tone = if combat_level >= r.min_level {
                     Tone::Dim
                 } else {
                     Tone::Bad
                 };
-                out.push((format!("Requires level {}", r.min_level), req_tone));
+                out.push((format!("Requires Combat level {}", r.min_level), req_tone));
                 for line in super::kit::relic::describe(r) {
                     out.push((line, Tone::Good));
                 }
@@ -1010,7 +1010,7 @@ mod tests {
         assert!(
             lines
                 .iter()
-                .any(|(t, tone)| t.contains("Requires level 3") && *tone == Tone::Bad)
+                .any(|(t, tone)| t.contains("Requires Combat level 3") && *tone == Tone::Bad)
         );
         let pot = tooltip(&Item::new(RED_TONIC, 3), None, 1);
         assert!(pot.iter().any(|(t, _)| t.contains("35%")));
