@@ -149,6 +149,8 @@ pub struct FxLayer {
 impl INode2D for FxLayer {
     fn ready(&mut self) {
         self.base_mut().set_z_index(50);
+        self.base_mut()
+            .set_material(&super::lighting::unshaded_material());
     }
 
     fn process(&mut self, delta: f64) {
@@ -201,7 +203,10 @@ impl INode2D for FxLayer {
 }
 
 impl FxLayer {
-    fn add(&mut self, name: &'static str, node: Gd<Node2D>, life: f32, motion: Motion) {
+    fn add(&mut self, name: &'static str, mut node: Gd<Node2D>, life: f32, motion: Motion) {
+        // Combat VFX are emissive (the layer's unshaded material): bright under the lighting.
+        node.set_use_parent_material(true);
+        inherit_material(&node.clone().upcast());
         self.base_mut().add_child(&node);
         *self.spawned.entry(name).or_default() += 1;
         self.items.push(Transient {

@@ -381,6 +381,7 @@ impl SecretWalls {
 /// Three-layer parallax backdrop (far/mid behind the world, near in front), following the
 /// camera horizontally at the manifest's motion scales and locked to the screen vertically.
 pub struct Backdrop {
+    tint: Color,
     root: Gd<Node2D>,
     layers: Vec<(Gd<Sprite2D>, f32)>,
     size: Vector2,
@@ -412,11 +413,29 @@ impl Backdrop {
             s.set_z_index(zi);
             s.set_z_as_relative(false);
             s.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, alpha));
+            // Parallax layers are not lit (lanterns light the playfield, not the distant
+            // scenery) and skip the ambient darkening: their values are authored, and
+            // `Backdrop::set_tint` applies the scene mood instead.
+            s.set_light_mask(0);
+            s.set_material(&super::lighting::unshaded_material());
             root.add_child(&s);
             layers.push((s, scale));
         }
         parent.add_child(&root);
-        Self { root, layers, size }
+        Self {
+            tint: Color::WHITE,
+            root,
+            layers,
+            size,
+        }
+    }
+
+    /// Mood / quality tint of every layer (see `Lighting::backdrop_tint`).
+    pub fn set_tint(&mut self, c: Color) {
+        if c != self.tint {
+            self.tint = c;
+            self.root.set_modulate(c);
+        }
     }
 
     /// Re-centres on the camera's view centre.

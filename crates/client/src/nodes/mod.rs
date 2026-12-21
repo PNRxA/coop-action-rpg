@@ -13,6 +13,7 @@ pub mod game;
 pub mod glyphs;
 pub mod hud;
 pub mod kit_fx;
+pub mod lighting;
 pub mod loot_visuals;
 pub mod player;
 pub mod prefs;
