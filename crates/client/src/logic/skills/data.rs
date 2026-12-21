@@ -80,6 +80,9 @@ pub struct XpRates {
     pub zone_enter: f32,
     pub secret: f32,
     pub shrine: f32,
+    /// A waypoint lit for the first time.
+    #[serde(default)]
+    pub waypoint: f32,
     pub lever: f32,
     pub gate: f32,
     pub near_ally_per_sec: f32,

@@ -123,7 +123,7 @@ them to a GitHub Release for `v*` tags. The relay server image: `docker compose 
 | Chat (Enter sends, Esc cancels) | Enter | - |
 | Inspect the nearest player | V | - |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
-| Interact: open chest, read sign, rest at shrine, pull lever, talk | stand at it, Up | Up |
+| Interact: open chest, read sign, rest at shrine / waypoint (fast travel), pull lever, talk | stand at it, Up | Up |
 | World map | M | Right stick press |
 | Revive a downed teammate (co-op) | hold E next to them | B / Circle |
 | Ping ("look here"; "help" while downed) | G | LB / L1 |
@@ -160,6 +160,10 @@ godot --path godot -- --solo --bot --route=2,1     # bot walks to exit 2, then e
 godot --path godot -- --solo --bot --fight --zone=rootwound --enemies=stonehorn  # every spawner = that kind
 godot --path godot -- ... --hit-mul=6 --invulnerable --all-elite  # test hooks (damage x6, no damage taken, elites)
 godot --path godot -- --solo --bot --fight --zone=shardcrown_arena --shots=/tmp/b --shot-every=1  # boss shots
+godot --path godot -- ... --respawn=12              # test hook: regular enemies respawn after 12 s
+godot --path godot -- --solo --bot --zone=cinder_gate --waypoint-tour=hub,cinder_gate  # light + fast travel
+godot --path godot -- ... --rest-after=30           # test hook: rest (revive the world's enemies) at 30 s
+godot --path godot -- --solo --bot --route= --exit-tour   # walk through every exit of every zone
 godot --path godot -- --solo --bot --fight --kit-bot --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound   # ability bot
 godot --path godot -- ... --hurt-self=6            # test hook: drop to 40% HP 6 s in (heals, Hearthmend)
 #   --kit-bot (bot casts its bar / Hearthmend / charged heavies), --learn-all (every ability + both
@@ -256,7 +260,7 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
 - **Balance** lives in one file, `crates/client/data/balance.json` (prices, sell share, upgrade /
   reroll / salvage costs, zone levels, drop tables, bounty rewards; skill curves and XP rates
   are in `godot/data/skills.json`).
-  `cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone, time to
+  `cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1–44, through the Cinderworks), time to
   kill with typical skill trees (ordinary, elite, boss), the skill progression pace and the
   idle caps, and fails if a number leaves the bounds in its `sim` block.
 
@@ -301,8 +305,13 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
   back slowly), Bloomspitter (rooted, lobs a glob onto where you stood — jump it, step out or
   slash it down), Stonehorn (winds up and charges with heavy knockback; into a wall it stuns
   itself and takes extra damage), Driplurk (hides on ceilings with a faint rim glow, drops when
-  you pass below, pounces, climbs back). Every attack is telegraphed (red pulse + warning
-  mark) with fixed timings; down-slash pogo works on all of them.
+  you pass below, pounces, climbs back). In the Cinderworks (act 3): Anvilback (a slow
+  shield-bearer: its slab turns aside side hits from the front — get behind it or strike from
+  above/below; telegraphed bash, guard down while it recovers), Slagworm (swims under the floor
+  where it can't be hit, surfaces under you after a rumbling telegraph, then lies exposed),
+  Cinderpot (a walking kiln that keeps its distance and lobs a spread of ember bombs) and
+  Sparkmites (tiny swarms that circle you and dart in one by one). Every attack is telegraphed
+  (red pulse + warning mark, >= 0.35 s) with fixed timings; down-slash pogo works on all of them.
 - **Elites** (tinted, larger, tougher) carry one modifier — shielded (absorbs hits), swift, or
   volatile (a fused blast where it dies) — appear more often with more players, guard chests,
   and drop better loot. Enemy level = the zone's level (HP, damage, XP, loot).
@@ -312,6 +321,35 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
   party. While it fights, downed players can only be revived by allies; if everyone falls it
   resets. Victory opens the gate, bursts loot for everyone, marks the boss defeated in each
   participant's save and gives a first-kill reward. It can be fought again.
+- **Kilnwraith** (The Great Kiln, Cinderworks): an agile fire spirit instead of a slow slammer —
+  dashes across the kiln leaving flames on the floor, leaps above you and dives onto a marked
+  spot (fire waves both ways), fans ember bolts, springs onto the walls to shoot down; phase 3
+  dashes back and forth. Same framework as the Colossus (boss bar, intro, sealed gate, co-op
+  scaling, late join, authority hand-over, first-kill reward, rematch) and its own theme.
+
+### World round 2: the Cinderworks, waypoints, zone memory
+
+- **Cinderworks** (act 3, past the Lantern Colossus — its arena's west door opens once it is
+  down): an abandoned ember-lit foundry of seven zones — the Gate, the Slag Galleries, the
+  Bellows Shaft, the secret Ember Vault, the Crucible Hall, the Great Kiln (boss) and the Cinder
+  Lift, a rest stop whose old lift is a shortcut back up to Lanternrest (its gate works from
+  below only). Hazards: **steam vents** (hiss, then a scalding column; on the wall clock, so
+  every player sees the same cycle), **crumbling ledges** (give way under whoever stands on them,
+  for everyone in the zone; re-form a few seconds later) and **conveyor belts**. Also new:
+  **Ivy Cistern** (ruins) off the Sunken Belfry and **Geode Hollow** (crystal) under the Echoing
+  Pools, plus **secret walls** (walk into the rock; it turns see-through) and an interior-detail
+  pass on every zone (rock darkens with depth, buried features, back walls, foreground accents).
+- **Waypoints**: brass beacons; touching one lights it for your character (saved) and makes it a
+  checkpoint. Up at a waypoint: rest, fast-travel to any lit waypoint (world map behind the
+  list), or travel straight to a party member in another zone (you land next to them).
+  Lanternrest's beacon is always lit.
+- **Zone memory**: an empty zone is remembered (the server keeps its last enemy snapshot), so the
+  next player in continues from it: the dead stay dead for their respawn countdown (2.5 minutes
+  for regular enemies, counted while the zone is empty too), gates/levers stay open. Resting at a
+  shrine or waypoint brings every fallen enemy in the world back (`WorldRested`).
+- **Audio**: exploration themes per biome (ruins, caverns, Cinderworks) and the Kilnwraith's own
+  boss theme, ambience beds per biome (crossfaded when you change biome), per-surface footsteps
+  (stone, moss, crystal, iron), SFX for every new enemy, hazard, boss move and the waypoints.
 
 ### Combat feel, audio and shared co-op combat
 
@@ -343,7 +381,8 @@ GODOT=/path/to/godot ./scripts/smoke.sh   # headless: solo, creator, menu flow, 
                                           # co-op, emotes/chat/inspect,
                                           # shared combat, zone change mid-fight, shared gates,
                                           # every enemy kind, elites, boss solo + co-op,
-                                          # abilities solo + co-op (party heal, statuses)
+                                          # abilities solo + co-op (party heal, statuses),
+                                          # second boss, every exit, waypoints, zone memory
 ```
 
 CI (`.github/workflows/ci.yml`) runs all of these on Linux, including the Godot smoke test.
@@ -364,10 +403,12 @@ loot. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Art/audio spec:
 
 ## Status
 
-Early but playable: a world of ten tile-based zones across two biomes (mossy ruins and crystal
-caverns: a hub town with merchant and signposts, branching paths, vertical shafts, secret nooks,
-a boss arena) with checkpoint shrines, chests, gates and levers, spikes, breakables and
-moving platforms; each zone is its own co-op relay world ([docs/LEVELS.md](docs/LEVELS.md)).
-Five enemy kinds plus elites and the Lantern Colossus boss, a full item catalogue
+Early but playable: a world of nineteen tile-based zones across three biomes (mossy ruins,
+crystal caverns and the Cinderworks foundry: a hub town with merchant and signposts, branching
+paths, vertical shafts, secret walls and nooks, two boss arenas, a shortcut lift) with
+checkpoint shrines, waypoints (fast travel), chests, gates and levers, spikes, steam vents,
+crumbling ledges, conveyors, breakables and moving platforms; zones share one connection per
+player and remember their state while empty ([docs/LEVELS.md](docs/LEVELS.md)). Nine enemy
+kinds plus elites, the Lantern Colossus and the Kilnwraith, a full item catalogue
 (`crates/client/src/logic/items.rs`), generated pixel art for characters, enemies, tiles, props
 and UI.

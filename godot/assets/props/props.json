@@ -426,5 +426,273 @@
       }
     },
     "note": "bounty notice board"
+  },
+  "waypoint": {
+    "sheet": "res://assets/props/waypoint.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "dormant": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "lit": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "note": "fast-travel beacon: touch to light (per character), Up = rest / travel menu"
+  },
+  "steam_vent": {
+    "sheet": "res://assets/props/steam_vent.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      15
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "warn": {
+        "row": 1,
+        "frames": 4,
+        "fps": 12,
+        "loop": true
+      },
+      "blast": {
+        "row": 2,
+        "frames": 2,
+        "fps": 12,
+        "loop": true
+      }
+    },
+    "note": "floor vent; warn 0.8 s before each blast (wall-clock cycle, shared by every player)"
+  },
+  "steam_column": {
+    "sheet": "res://assets/props/steam_column.png",
+    "cell": [
+      16,
+      64
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "blast": {
+        "row": 0,
+        "frames": 4,
+        "fps": 12,
+        "loop": true
+      }
+    },
+    "note": "scalding steam column (4 tiles), scaled to the vent's height"
+  },
+  "crumble_ledge": {
+    "sheet": "res://assets/props/crumble_ledge.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 3,
+    "anchor": [
+      8,
+      0
+    ],
+    "collision": [
+      0,
+      0,
+      16,
+      6
+    ],
+    "animations": {
+      "solid": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "shake": {
+        "row": 1,
+        "frames": 2,
+        "fps": 16,
+        "loop": true
+      },
+      "fall": {
+        "row": 2,
+        "frames": 3,
+        "fps": 12,
+        "loop": false
+      },
+      "gone": {
+        "row": 3,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "reform": {
+        "row": 4,
+        "frames": 3,
+        "fps": 8,
+        "loop": false
+      }
+    },
+    "note": "one-way ledge (top 6 px); anchor = walk surface centre"
+  },
+  "conveyor": {
+    "sheet": "res://assets/props/conveyor.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      15
+    ],
+    "collision": [
+      0,
+      8,
+      16,
+      8
+    ],
+    "animations": {
+      "run": {
+        "row": 0,
+        "frames": 4,
+        "fps": 12,
+        "loop": true
+      }
+    },
+    "note": "solid belt (bottom half of the cell); flipped for left-running belts"
+  },
+  "furnace": {
+    "sheet": "res://assets/props/furnace.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      }
+    }
+  },
+  "anvil_stack": {
+    "sheet": "res://assets/props/anvil_stack.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "crucible": {
+    "sheet": "res://assets/props/crucible.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      }
+    }
+  },
+  "chain_hoist": {
+    "sheet": "res://assets/props/chain_hoist.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      -16
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      }
+    },
+    "note": "hangs from the ceiling: place it in the air cell under the ceiling (anchor 16 px above the cell top = the ceiling)"
+  },
+  "pipe_valve": {
+    "sheet": "res://assets/props/pipe_valve.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    }
   }
 }

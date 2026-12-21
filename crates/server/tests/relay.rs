@@ -688,6 +688,54 @@ async fn boss_fight_state_reaches_late_joiners() {
     assert_eq!(zd.props, vec![("arena/gate0".to_owned(), 1)]);
 }
 
+/// Protocol v7 zone memory: an empty zone keeps its last snapshot; the next player in becomes
+/// its authority and gets it with how long the zone was empty. A rest anywhere in the world
+/// (`WorldRested`, relayed world-wide) makes empty zones start fresh.
+#[tokio::test]
+async fn zone_memory_survives_an_empty_zone_until_a_rest() {
+    let (addr, _stop) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "A", "memory").await;
+    let za = set_zone(&mut a, "pit").await;
+    assert_eq!(za.authority, wa.your_id);
+    assert_eq!(za.empty_secs, 0.0, "never visited");
+    let dead = EntityState {
+        id: EntityId(4),
+        hp: 0,
+        ai: EnemyAi {
+            t: 140.0,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    a.send(ClientMsg::EntityStates(vec![dead])).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    // A leaves: the pit is empty but remembered.
+    set_zone(&mut a, "hub").await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let (mut b, wb) = TestClient::join(&addr, "B", "memory").await;
+    let zb = set_zone(&mut b, "pit").await;
+    assert_eq!(zb.authority, wb.your_id, "first one back simulates it");
+    assert_eq!(zb.entities, vec![dead], "the dead stay dead");
+    assert!(zb.empty_secs >= 0.25, "empty for {}", zb.empty_secs);
+    // B leaves again; A rests in the hub: every empty zone forgets its snapshot.
+    set_zone(&mut b, "hub").await;
+    a.send(ClientMsg::Event(GameEvent::WorldRested)).await;
+    b.recv_until(|m| {
+        matches!(
+            m,
+            ServerMsg::Event {
+                event: GameEvent::WorldRested,
+                ..
+            }
+        )
+    })
+    .await;
+    let (mut c, _wc) = TestClient::join(&addr, "C", "memory").await;
+    let zc = set_zone(&mut c, "pit").await;
+    assert!(zc.entities.is_empty(), "fresh after a rest");
+    assert_eq!(zc.empty_secs, 0.0);
+}
+
 /// Protocol v5: ability casts, support pulses, heals and status hits are relayed in order
 /// within the zone, and player/entity status masks survive the snapshot path (late joiner).
 #[tokio::test]

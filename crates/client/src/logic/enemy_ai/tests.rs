@@ -94,7 +94,7 @@ fn crawler_dies_and_respawns_at_scaled_max() {
     assert_eq!(b.take_hit(1), HitResult::Ignored);
     let mut sim = Sim::at(V2::new(30.0, 0.0));
     let mut respawned_at = None;
-    for _ in 0..(60 * 11) {
+    for _ in 0..((b.respawn_secs() + 1.0) * 60.0) as usize {
         let ev = sim.step(&mut b, &[], 1);
         if ev.contains(&BrainEvent::Respawned) {
             respawned_at = Some(sim.pos);
@@ -603,9 +603,15 @@ fn summoned_minions_stay_dormant_until_woken() {
 fn every_attack_kind_is_dodgeable_by_a_jump_or_dash() {
     // Telegraphs: every non-boss kind winds up for at least 0.35 s; boss slams/volleys longer.
     for k in &catalog().kinds {
+        let bp = &k.ai.boss;
         let w = match k.archetype {
             Archetype::Dropper => k.ai.drop_windup.min(k.ai.windup),
-            Archetype::Boss => k.ai.boss.slam_windup.min(k.ai.boss.volley_windup),
+            Archetype::Boss if bp.style == "wraith" => bp
+                .dash_windup
+                .min(bp.leap_windup)
+                .min(bp.fan_windup)
+                .min(bp.perch_windup),
+            Archetype::Boss => bp.slam_windup.min(bp.volley_windup),
             _ => k.ai.windup,
         };
         assert!(w >= 0.35, "{}: {w}", k.key);
@@ -613,4 +619,363 @@ fn every_attack_kind_is_dodgeable_by_a_jump_or_dash() {
     // Shockwaves are short enough to jump: a full jump clears ~3 tiles (48 px).
     let wave = projectile_def(projectile_id("shockwave")).unwrap();
     assert!(wave.size[1] <= 20.0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Round 2: guard, burrower, lobber, swarm, the wraith boss, zone memory
+// ---------------------------------------------------------------------------------------------
+
+/// Runs `ticks` with fixed targets, collecting every event.
+fn run(b: &mut EnemyBrain, sim: &mut Sim, targets: &[V2], ticks: usize) -> Vec<BrainEvent> {
+    let mut all = Vec::new();
+    for _ in 0..ticks {
+        all.extend(sim.step(b, targets, 1));
+    }
+    all
+}
+
+fn telegraph_secs(evs: &[BrainEvent]) -> Vec<(AttackId, f32)> {
+    evs.iter()
+        .filter_map(|e| match e {
+            BrainEvent::Telegraph { attack, secs, .. } => Some((*attack, *secs)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn guard_blocks_front_hits_but_not_back_or_pogo() {
+    let mut b = brain("anvilback");
+    b.facing = 1; // faces right: a player on the right is in front.
+    let hp = b.hp;
+    // A side slash from the right pushes it left (-x): blocked.
+    assert!(b.blocks(V2::new(-180.0, -40.0)));
+    assert_eq!(
+        b.take_hit_from(10, V2::new(-180.0, -40.0)),
+        HitResult::Blocked
+    );
+    assert_eq!(b.hp, hp, "no damage through the shield");
+    // From behind (pushed right) it hurts; so do pogo / up-slash hits.
+    assert_eq!(
+        b.take_hit_from(5, V2::new(180.0, -40.0)),
+        HitResult::Damaged
+    );
+    assert_eq!(b.take_hit_from(5, V2::new(0.0, 220.0)), HitResult::Damaged);
+    assert_eq!(b.take_hit_from(5, V2::new(0.0, -220.0)), HitResult::Damaged);
+    assert_eq!(b.hp, hp - 15);
+    // Guard down while it recovers from a bash.
+    b.mode = Mode::Recover;
+    b.t = 0.5;
+    assert_eq!(
+        b.take_hit_from(5, V2::new(-180.0, -40.0)),
+        HitResult::Damaged
+    );
+}
+
+#[test]
+fn guard_turns_slowly_then_bashes_with_a_telegraph() {
+    let mut b = brain("anvilback");
+    b.facing = 1;
+    let mut sim = Sim::at(V2::ZERO);
+    // Player right behind it: it braces, only turning after `turn_time`.
+    let behind = [V2::new(-30.0, 0.0)];
+    let turn = b.def.ai.turn_time;
+    run(&mut b, &mut sim, &behind, ((turn * 0.8) * 60.0) as usize);
+    assert_eq!(
+        b.facing, 1,
+        "still facing away: the window to strike its back"
+    );
+    // Then it turns, telegraphs the bash, bashes hard and drops its guard.
+    let mut ev = Vec::new();
+    let mut saw_attack = false;
+    let mut saw_recover = false;
+    let mut facing_at_windup = None;
+    for _ in 0..180 {
+        let step = sim.step(&mut b, &behind, 1);
+        if !telegraphs(&step).is_empty() {
+            facing_at_windup.get_or_insert(b.facing);
+        }
+        ev.extend(step);
+        if b.mode == Mode::Attack {
+            saw_attack = true;
+            assert_eq!(b.contact_damage().map(|c| c.0), Some(b.def.attack));
+        }
+        if b.mode == Mode::Recover {
+            saw_recover = true;
+            assert!(!b.blocks(V2::new(180.0, 0.0)) && !b.blocks(V2::new(-180.0, 0.0)));
+        }
+    }
+    assert_eq!(facing_at_windup, Some(-1), "turned to face the player");
+    let tele = telegraph_secs(&ev);
+    assert_eq!(tele.first().map(|t| t.0), Some(AttackId::Bash));
+    assert!(tele.iter().all(|t| t.1 >= 0.35));
+    assert!(saw_attack && saw_recover);
+}
+
+#[test]
+fn burrower_is_untouchable_until_it_surfaces_under_you() {
+    let mut b = brain("slagworm");
+    let mut sim = Sim::at(V2::ZERO);
+    assert!(b.untouchable());
+    assert_eq!(b.take_hit(50), HitResult::Ignored);
+    assert!(
+        b.contact_damage().is_none(),
+        "harmless while under the floor"
+    );
+    let target = [V2::new(26.0, 0.0)];
+    let ev = run(&mut b, &mut sim, &target, 2);
+    let tele = telegraph_secs(&ev);
+    assert_eq!(tele.first().map(|t| t.0), Some(AttackId::Erupt));
+    assert!(tele[0].1 >= 0.35);
+    // It tunnels to the locked spot during the rumble, then erupts upward.
+    let mut erupted = false;
+    let mut exposed = false;
+    for _ in 0..(60 * 3) {
+        sim.step(&mut b, &target, 1);
+        if b.mode == Mode::Attack {
+            erupted = true;
+            assert!(
+                (sim.pos.x - 26.0).abs() < 6.0,
+                "surfaces at the marked spot: {:?}",
+                sim.pos
+            );
+            assert!(b.contact_damage().is_some());
+        }
+        if b.mode == Mode::Recover {
+            exposed = true;
+            break;
+        }
+    }
+    assert!(erupted && exposed);
+    assert!(!b.untouchable());
+    assert_eq!(b.take_hit(5), HitResult::Damaged, "exposed: hit it now");
+}
+
+#[test]
+fn lobber_backs_off_then_lobs_a_spread() {
+    let mut b = brain("cinderpot");
+    let mut sim = Sim::at(V2::ZERO);
+    // Too close: scuttles away from the player.
+    let close = [V2::new(30.0, 0.0)];
+    run(&mut b, &mut sim, &close, 30);
+    assert!(sim.pos.x < -5.0, "ran away: {:?}", sim.pos);
+    // At a comfortable range: telegraph, then a spread of bombs around the locked spot.
+    let mut b = brain("cinderpot");
+    let mut sim = Sim::at(V2::ZERO);
+    let far = [V2::new(130.0, 0.0)];
+    let ev = run(&mut b, &mut sim, &far, 60 * 2);
+    let tele = telegraph_secs(&ev);
+    assert_eq!(tele.first().map(|t| t.0), Some(AttackId::Lob));
+    assert!(tele[0].1 >= 0.35);
+    let shots: Vec<(V2, V2)> = ev
+        .iter()
+        .filter_map(|e| match e {
+            BrainEvent::Fire { kind, pos, vel, .. } if *kind == projectile_id("cinder") => {
+                Some((*pos, *vel))
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(shots.len(), usize::from(b.def.ai.shots), "a full volley");
+    // Every bomb lands near the locked spot, and not all on it.
+    let mut landing = Vec::new();
+    for (pos, vel) in shots {
+        let mut p = Projectile::new(
+            projectile_def(projectile_id("cinder")).unwrap(),
+            pos,
+            vel,
+            0.0,
+        );
+        for _ in 0..240 {
+            p.step(DT, &[]);
+            if p.vel.y > 0.0 && p.pos.y >= -4.0 {
+                break;
+            }
+        }
+        landing.push(p.pos.x);
+    }
+    assert!(
+        landing.iter().all(|x| (x - 130.0).abs() < 70.0),
+        "{landing:?}"
+    );
+    let spread = landing.iter().copied().fold(f32::MIN, f32::max)
+        - landing.iter().copied().fold(f32::MAX, f32::min);
+    assert!(spread > 30.0, "spread out: {landing:?}");
+}
+
+#[test]
+fn swarm_circles_and_darts_one_by_one() {
+    let target = [V2::new(0.0, 0.0)];
+    let mut first_dart = Vec::new();
+    for hx in [-60.0f32, -20.0, 30.0, 70.0] {
+        let mut b = EnemyBrain::new(def("sparkmite"), V2::new(hx, -40.0), 1);
+        let mut sim = Sim::at(V2::new(hx, -40.0));
+        sim.on_floor = false;
+        let mut when = None;
+        for i in 0..(60 * 6) {
+            for e in sim.step(&mut b, &target, 1) {
+                if let BrainEvent::Telegraph { attack, secs, .. } = e {
+                    assert_eq!(attack, AttackId::Dart);
+                    assert!(secs >= 0.35);
+                    when.get_or_insert(i);
+                }
+            }
+        }
+        first_dart.push(when.expect("darts"));
+    }
+    first_dart.sort_unstable();
+    first_dart.dedup();
+    assert!(
+        first_dart.len() >= 3,
+        "staggered, not all at once: {first_dart:?}"
+    );
+    // Fragile: one decent hit.
+    let mut b = brain("sparkmite");
+    assert_eq!(b.take_hit(24), HitResult::Killed);
+}
+
+fn wraith() -> EnemyBrain {
+    EnemyBrain::new(def("kilnwraith"), V2::ZERO, 1)
+}
+
+#[test]
+fn wraith_is_an_agile_boss_with_its_own_moves() {
+    let d = def("kilnwraith");
+    assert!(d.is_boss());
+    assert_eq!(d.ai.boss.style, "wraith");
+    let mut b = wraith();
+    let mut sim = Sim::at(V2::ZERO);
+    let targets = [V2::new(120.0, 0.0)];
+    let (cues, fired, _) = run_boss(&mut b, &mut sim, &targets, 1, 60 * 400, 40, 40);
+    assert_eq!(cues.first(), Some(&(Cue::Intro, 1)));
+    let phases: Vec<u8> = cues
+        .iter()
+        .filter(|(c, _)| *c == Cue::Phase)
+        .map(|(_, a)| *a)
+        .collect();
+    assert_eq!(phases, vec![2, 3]);
+    for key in ["ember_trail", "ember_bolt", "slam"] {
+        assert!(fired.contains(&projectile_id(key)), "fires {key}");
+    }
+    assert!(!b.alive(), "beaten");
+}
+
+#[test]
+fn wraith_telegraphs_every_move_and_dives_on_the_marked_spot() {
+    let mut b = wraith();
+    b.phase = 3;
+    b.mode = Mode::Idle;
+    let mut sim = Sim::at(V2::ZERO);
+    let targets = [V2::new(100.0, 0.0)];
+    let mut seen = std::collections::BTreeSet::new();
+    let mut leap_aim = None;
+    let mut slam_at = Vec::new();
+    for _ in 0..(60 * 40) {
+        for e in sim.step(&mut b, &targets, 1) {
+            match e {
+                BrainEvent::Telegraph { attack, secs, aim } => {
+                    assert!(secs >= 0.35, "{attack:?} telegraph {secs}");
+                    seen.insert(attack as u8);
+                    if attack == AttackId::Leap {
+                        leap_aim = Some(aim.x);
+                    }
+                }
+                BrainEvent::Fire { kind, pos, .. } if kind == projectile_id("slam") => {
+                    slam_at.push((pos.x, leap_aim));
+                }
+                _ => {}
+            }
+        }
+        // It never leaves its arena.
+        assert!(
+            sim.pos.x.abs() <= b.def.ai.boss.arena_half + 1.0,
+            "{:?}",
+            sim.pos
+        );
+    }
+    for a in [
+        AttackId::Dash,
+        AttackId::Leap,
+        AttackId::Fan,
+        AttackId::Perch,
+    ] {
+        assert!(seen.contains(&(a as u8)), "uses {a:?}");
+    }
+    assert!(!slam_at.is_empty());
+    for (x, aim) in slam_at {
+        let aim = aim.unwrap();
+        assert!(
+            (x - aim).abs() < 8.0,
+            "dives onto the marked spot: {x} vs {aim}"
+        );
+    }
+}
+
+#[test]
+fn wraith_fan_scales_with_players() {
+    let count = |players: u32| {
+        let mut b = wraith();
+        b.phase = 1;
+        b.players = players;
+        b.aim = V2::new(80.0, 0.0);
+        super::wraith::test_fan(&mut b, V2::ZERO);
+        b.events
+            .iter()
+            .filter(|e| matches!(e, BrainEvent::Fire { kind, .. } if *kind == projectile_id("ember_bolt")))
+            .count()
+    };
+    assert!(count(3) > count(1));
+}
+
+#[test]
+fn every_new_kind_keeps_its_telegraphs_readable() {
+    // Live check: whatever the new kinds do for a while, no telegraph is shorter than 0.35 s.
+    for key in ["anvilback", "slagworm", "cinderpot", "sparkmite"] {
+        let mut b = brain(key);
+        let mut sim = Sim::at(V2::ZERO);
+        if b.def.archetype == Archetype::Swarm {
+            sim.pos.y = -30.0;
+            sim.on_floor = false;
+        }
+        let mut n = 0;
+        for i in 0..(60 * 20) {
+            // A player strafing around it.
+            let t = [V2::new(((i as f32) * 0.02).sin() * 90.0, 0.0)];
+            for (a, secs) in telegraph_secs(&sim.step(&mut b, &t, 1)) {
+                assert!(secs >= 0.35, "{key} {a:?}: {secs}");
+                n += 1;
+            }
+        }
+        assert!(n > 0, "{key} attacked");
+    }
+}
+
+#[test]
+fn dead_enemies_carry_their_respawn_countdown_on_the_wire() {
+    let mut a = brain("anvilback");
+    a.take_hit(10_000);
+    assert!(!a.alive());
+    let left = a.respawn_in();
+    assert!(
+        left > 100.0,
+        "regular enemies stay dead for minutes: {left}"
+    );
+    let w = a.wire();
+    assert!((w.t - left).abs() < 0.01);
+    // A new authority adopting the snapshot keeps it dead with the remaining time.
+    let mut b = brain("anvilback");
+    b.mark_dead();
+    b.set_respawn_in(w.t - 60.0);
+    assert!((b.respawn_in() - (left - 60.0)).abs() < 0.01);
+    // A rest brings it back right away.
+    b.respawn_soon();
+    let mut sim = Sim::at(V2::ZERO);
+    let ev = run(&mut b, &mut sim, &[], 10);
+    assert!(ev.contains(&BrainEvent::Respawned) && b.alive());
+    // Dormant boss minions never wake from a rest or a snapshot.
+    let mut m = brain("gloam_moth");
+    m.make_summon_only();
+    m.set_respawn_in(1.0);
+    m.respawn_soon();
+    assert!(m.respawn_in().is_infinite());
 }

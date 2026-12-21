@@ -114,6 +114,8 @@ pub struct SimCfg {
     pub boss_seconds: (f64, f64),
     /// How much abilities + relics may multiply basic-swing DPS (min, max).
     pub kit_dps_mult: (f64, f64),
+    /// Enemy attacks a typical character of the zone's level survives from full HP.
+    pub hits_to_die: (f64, f64),
     /// Seconds between kills that aren't fighting (walking, looting).
     pub kill_overhead_seconds: f64,
     /// Hours of steady play to a weapon skill at the max level.

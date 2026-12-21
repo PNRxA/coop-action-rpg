@@ -323,7 +323,13 @@ impl Game {
             s.combat.fx.bind_mut().sparkle(feet);
         }
         if out.events.jumped {
-            audio::play(ev::JUMP);
+            audio::play(if out.events.wall_jumped {
+                "wall_jump"
+            } else if out.events.air_jumped {
+                "double_jump"
+            } else {
+                ev::JUMP
+            });
             s.combat.fx.bind_mut().dust(feet, Dust::Jump, facing);
         }
         if out.events.dashed {
@@ -343,7 +349,7 @@ impl Game {
         let running = out.anim == AnimState::Run && on_floor;
         let (fps, frames) = (s.combat.run_fps, s.combat.run_frames);
         if s.combat.steps.update(running, dt, fps, frames, &[0, 3]) {
-            audio::play(ev::FOOTSTEP);
+            audio::play(Self::footstep_event(s, feet));
         }
         if out.wall_sliding {
             audio::set_loop("wall_slide_me", ev::WALL_SLIDE, Some(feet), true);
@@ -388,6 +394,32 @@ impl Game {
                 damage
             };
             let seq = Self::next_hit_seq(s);
+
+            // A guard's shield turns side hits from the front aside: clank, no number (the
+            // authority decides; this is the same rule on the replicated state).
+            let blocked = s.enemies.get(&eid).and_then(|e| {
+                let e = e.bind();
+                e.brain().blocks(knock).then(|| {
+                    e.brain()
+                        .def
+                        .sounds
+                        .block
+                        .clone()
+                        .unwrap_or_else(|| ev::CLANK.to_owned())
+                })
+            });
+            if let Some(sound) = blocked {
+                audio::play(&sound);
+                s.combat
+                    .fx
+                    .bind_mut()
+                    .hit_spark(center, knock * -0.5, false);
+                s.combat.camera.bind_mut().add_trauma(0.08);
+                s.combat.last_fight_t = s.time;
+                godot_print!("[combat] blocked by e={} (shield)", eid.0);
+                self.send_enemy_hit(s, seq, eid, damage, crit, knock);
+                continue;
+            }
 
             // Instant local feedback (the HP change itself waits for the authority).
             let hs = &s.combat.tuning.hitstop;
@@ -1663,9 +1695,35 @@ impl Game {
             GameEvent::PropChanged { id, state } => {
                 self.apply_shared_prop(s, &id, state);
             }
+            GameEvent::HazardTriggered { id } => self.zone_remote_hazard(s, &id),
+            GameEvent::WorldRested => {
+                let who = s.remote_name(from);
+                s.toast(format!("{who} rested: foes stir again"));
+                self.zone_respawn_all(s);
+            }
             // Pre-existing variants are handled by `Game::handle_event`.
             _ => {}
         }
+    }
+
+    /// What the floor under `feet` sounds like: town paving in the start zone, planks /
+    /// grating on one-way platforms, else the biome's ground (moss, crystal, iron).
+    fn footstep_event(s: &Session, feet: V2) -> &'static str {
+        use crate::logic::zone::Surface;
+        let zone = s.zone.zone();
+        let probe = crate::logic::math::Rect::new(feet.x - 1.0, feet.y + 1.0, 2.0, 2.0);
+        let on_platform = s.level.platforms.iter().any(|r| r.intersects(&probe));
+        let surface = if zone.start {
+            Surface::Stone
+        } else if on_platform {
+            match zone.biome {
+                crate::logic::zone::Biome::Foundry => Surface::Metal,
+                _ => Surface::Stone,
+            }
+        } else {
+            zone.biome.surface()
+        };
+        crate::logic::audio::footstep_event(surface)
     }
 
     /// Scripted fighter for headless tests: seek the nearest enemy, slash it, revive allies.
@@ -1711,17 +1769,28 @@ impl Game {
             .enemies
             .values()
             .filter(|e| e.bind().alive())
-            .map(|e| e.bind().feet())
-            .min_by(|a, b| {
+            .map(|e| {
+                let e = e.bind();
+                let f = e.feet();
+                // A shield-bearer facing us: our side slash would push it away from us.
+                let push = V2::new((f.x - me.x).signum() * 100.0, 0.0);
+                (f, e.brain().blocks(push))
+            })
+            .min_by(|(a, _), (b, _)| {
                 let da = (a.x - me.x).abs() + (a.y - me.y).abs() * 2.0;
                 let db = (b.x - me.x).abs() + (b.y - me.y).abs() * 2.0;
                 da.total_cmp(&db)
             });
-        let Some(t) = target else {
+        let Some((t, shielded)) = target else {
             return (super::bot_input(s.time, s.time - dt), false);
         };
         let dx = t.x - me.x;
         let dy = t.y - me.y;
+        // Shielded from this side: hop over it and pogo off its back.
+        if shielded && dx.abs() < 44.0 && on_floor && s.combat.bot_jump_t <= 0.0 {
+            s.combat.bot_jump_t = 0.9;
+            input.jump_pressed = true;
+        }
         if dx.abs() > 14.0 {
             input.x = dx.signum();
         } else if dx.abs() > 2.0 {

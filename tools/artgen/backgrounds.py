@@ -318,6 +318,8 @@ def build(out_root):
                        ("ruins_bg_near", near_layer, 1.25)]),
             ("crystal", [("crystal_bg_far", crystal_far, 0.15), ("crystal_bg_mid", crystal_mid, 0.4),
                          ("crystal_bg_near", crystal_near, 1.25)])]
+    import world2_art
+    sets.append(world2_art.BACKGROUNDS)
     meta = {"size": [BW, BH], "tile_x": True, "layers": []}
     for biome, layers in sets:
         for name, fn, f in layers:

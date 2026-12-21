@@ -20,7 +20,7 @@ edge), the world-map rectangles don't overlap and every zone is reachable from t
 // Comments start with // (only in the header; `#` is solid rock in the grid).
 zone mossgate_walk           id: [a-z0-9_], must match the file name
 name Mossgate Walk           shown on the zone banner and world map
-biome ruins                  tileset + backdrop: ruins | crystal
+biome ruins                  tileset + backdrop: ruins | crystal | foundry
 map -80 4                    top-left of the zone in world tiles (world map layout)
 start                        exactly one zone: where new players arrive (the hub)
 seed 7                       optional: decoration randomness (defaults to a hash of the id)
@@ -67,6 +67,12 @@ through it). The validator fails if no floor is found.
 | `o` / `x` | breakable pot / crate (slash it) | `pot` / `crate` |
 | `^` | floor spikes (damage + knockback) | `spikes` / `spikes down` (ceiling) |
 | `$` | merchant NPC (Up = talk; opens the shop) | `merchant` |
+| `W` | waypoint (lit per character when touched; Up = rest / fast travel / travel to ally) | `waypoint` |
+| `V` | steam vent in the floor: hisses 0.8 s, then a scalding column `height` tiles tall for 1 s, every `period` s (offset `phase`) | `vent [period] [phase] [height]` (defaults 3.2 0 4) |
+| `~` | crumbling ledge (one tile, surface on the cell's top): shakes 0.5 s under whoever stands on it, falls, re-forms 3.5 s later; shared in the zone | `crumble` |
+| `<` / `>` | conveyor belt segment (solid, top half of its cell — put it in the floor row): carries what stands on it left / right at 50 px/s | `conveyor left\|right\|<speed>` |
+| `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
+| — | decorative prop from `props/props.json` (e.g. `furnace`, `anvil_stack`, `crucible`, `pipe_valve`, `chain_hoist` — the hoist hangs from the ceiling above its cell) | `prop <sheet>` |
 | `&` / `%` / `!` | forge / stash chest / bounty board (Up = open the station screen) | `forge` / `stash` / `board` |
 | — | moving platform: travels `dx`,`dy` tiles and back | `platform <dx> <dy> [speed px/s]` |
 | — | signpost with text (`\n` = new line) | `sign <text>` |
@@ -82,7 +88,13 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   in the air where it should hover), `bloomspitter` (rooted turret: on a floor), `stonehorn`
   (charging brute: give it room to charge and a wall to stun itself on), `driplurk` (put the
   spawner right under a ceiling - it hangs there and drops on players below; with no solid
-  ceiling within 6 tiles above it just prowls the ground), `colossus` (the boss).
+  ceiling within 6 tiles above it just prowls the ground), `colossus` (the boss); act 3:
+  `anvilback` (shield-bearer: give it room to be jumped over — 4+ tiles of headroom — since its
+  front is shielded), `slagworm` (burrower: put it on a long floor; it tunnels under players),
+  `cinderpot` (lobber: it backs away, so leave it floor behind it), `sparkmite` (swarm: place 2-4
+  close together in the air), `kilnwraith` (the second boss: a wide flat kiln with walls on both
+  sides; `ai.boss.arena_half` in `enemies.json` must match the arena's half width, the walls it
+  perches on).
 - **Flags**: `elite` always spawns an elite (tinted, bigger, tougher, one modifier, better
   loot) - use it for chest guards; everything else rolls elites by chance (more likely with
   more players). `summon` makes a boss minion: dormant (and not counted anywhere) until the
@@ -102,7 +114,17 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   at the bottom; Prism Chimney (18) moths and a driplurk; Echoing Pools (22) stonehorn,
   spitter, moths, driplurk, elite moth at the chest; Glimmerdeep Hall (26) a room-gated east
   corridor (stonehorn, spitter, moth) and an elite stonehorn on the chest structure;
-  Shardcrown Arena (30) the Lantern Colossus with three dormant moths.
+  Shardcrown Arena (30) the Lantern Colossus with three dormant moths (its west door is a
+  `gate clear`: it opens once the Colossus is down and leads to the Cinderworks).
+  Round 2: Ivy Cistern (10) shellgrubs, moths, a bloomspitter on the walkway, a driplurk under
+  it, a stonehorn by the gauge room; Geode Hollow (24) an elite stonehorn on the floor, moths
+  in the cavity, a driplurk under a rib, spitter and crawlers; Cinderworks Gate (32) cinderpots
+  between the vents and on the gallery, sparkmites over the chest, an anvilback on the floor;
+  Slag Galleries (34) slagworms in the ash beds, an anvilback on the shelf, cinderpots,
+  sparkmites by the loft; Bellows Shaft (36) slagworms at the bottom, an anvilback on a ledge,
+  cinderpots and sparkmites up the flue; Ember Vault (38) an elite cinderpot; Crucible Hall (38)
+  a room gate east (anvilbacks, slagworm, cinderpots, sparkmites); The Great Kiln (42) the
+  Kilnwraith; Cinder Lift (40) a rest stop (waypoint, shrine), no enemies.
 
 Object ids are stable strings `<zone>/<kind><n>` (n = row-major index per kind), e.g.
 `hub/chest0`; `chest <id>` sets an explicit id.
@@ -118,7 +140,13 @@ Object ids are stable strings `<zone>/<kind><n>` (n = row-major index per kind),
 
 Movement budget for layouts: a full jump clears 3 tiles up, a running jump ~5 tiles across,
 dash + air dash adds ~3 more each; the character needs 2 tiles of headroom. There is no wall
-jump (wall slide only), so climbs use one-way platforms and ledges.
+jump (wall slide only), so climbs use one-way platforms and ledges. Rises of 3 tiles leave
+little margin: keep a free column above the take-off (a ceiling right above the jump start
+cuts it short).
+
+Walk every exit for real: `godot --path godot -- --solo --bot --route= --exit-tour` enters
+each zone, steps into each exit and checks it arrives in the named zone, standing on air
+(the smoke test runs it).
 
 ## Tiles and rendering
 
@@ -135,6 +163,15 @@ jump (wall slide only), so climbs use one-way platforms and ledges.
 - Backdrop: the biome's far/mid layers behind the world and the near layer in front (55%
   opacity), scrolling horizontally at the manifest's motion scales, locked to the screen
   vertically.
+- **Interior-detail pass** (every zone, automatic; `logic/detail.rs`, tiles with `kind:
+  "detail"` in the tile JSON): rock is shaded by its distance to open air (dithered, three
+  steps from 2 cells in, so walls keep a lit rim and big masses get a dark core); large features
+  (2x2: fallen columns and arches / geodes and crystal veins / pipe junctions and cogs; 1x1
+  fossils, shards, plates) are buried sparsely in deep rock inside the map; a darker back wall
+  is drawn behind open air within 2 cells of terrain (the second ring dithered); small
+  foreground accents (grass, crystals, scrap) stand on free floor cells in front of characters.
+  Secret walls get their own layers (one per connected group) so each fades on its own.
+- Each biome has extra floor clutter (`debris_1/2`) in the automatic decoration mix.
 
 ## Co-op
 
@@ -148,8 +185,19 @@ jump (wall slide only), so climbs use one-way platforms and ledges.
 - **Per-zone enemy authority.** The first player to enter a zone simulates its enemies; when
   they leave the zone (another zone, or the world) the oldest remaining player in it takes over
   with `AuthorityChanged`, exactly like the world-level migration (their last messages are
-  delivered first, un-acknowledged hits are replayed). A zone nobody is in forgets its enemy
-  snapshot (enemies reset); enemy HP/damage scale with the number of players *in the zone*.
+  delivered first, un-acknowledged hits are replayed). Enemy HP/damage scale with the number of
+  players *in the zone*.
+- **Zone memory** (protocol v7). A zone nobody is in keeps the last enemy snapshot its
+  authority sent, and the server notes when it emptied (kept for up to an hour). The next
+  player in becomes its authority and gets both in `ZoneWelcome { entities, empty_secs }`: it
+  continues from the snapshot — wounded enemies stay wounded, the dead stay dead. A dead
+  enemy's snapshot carries its respawn countdown (`EnemyAi::t` while dead), and the countdown
+  keeps running while the zone is empty (`empty_secs` is subtracted). Regular enemies stay dead
+  for `respawn` = 150 s (`enemies.json`; bosses keep their rematch delay; `--respawn=<s>` test
+  hook). **Resting** at a shrine or waypoint sends `GameEvent::WorldRested` to the whole world:
+  every zone's authority brings its dead back at once, and the server forgets the snapshots of
+  empty zones. Offline, the same memory is kept locally per zone. Gates and levers already
+  persist (shared prop state, below); chests stay per player for the session.
 - **Party roster**: `ServerMsg::Party { members: [{ id, name, zone }] }` goes to the whole world
   whenever someone joins, leaves or changes zone. It feeds the party panel (members elsewhere
   are listed with their zone), the world map and the shrine's *travel to ally*. Chat is
@@ -161,7 +209,11 @@ jump (wall slide only), so climbs use one-way platforms and ledges.
   signs are local.
 - Hazards (spikes) use the same victim-authoritative damage path as enemy hits (defence,
   `PlayerHurt`, downed/death). A downed player can't use exits or shrines.
-- Moving platforms run on the wall clock, so they line up across clients without traffic.
+- Moving platforms and steam vents run on the wall clock, so they line up across clients
+  without traffic. Crumbling ledges are set off by whoever stands on them: that client sends
+  `GameEvent::HazardTriggered { id }` (v7) and every client in the zone starts the same
+  shake / fall / re-form cycle (not stored: they reset on their own). Conveyors are static
+  (`StaticBody2D` constant velocity), the same for everyone.
 
 ## Hooks for other systems
 
@@ -174,4 +226,22 @@ jump (wall slide only), so climbs use one-way platforms and ledges.
 
 `user://world_progress/<profile dir>_<character>.json` keeps the last zone (a rejoining player
 starts there), the last checkpoint (zone + position; death respawns there, travelling back if
-needed) and discovered zones (world map). `--zone=<id>` overrides the entry zone.
+needed), discovered zones (world map) and lit waypoints (`waypoints`, a new field: older files
+load with none lit). `--zone=<id>` overrides the entry zone.
+
+## Waypoints and fast travel
+
+A zone may have one `waypoint` (`W`). Touching it lights it for this character (saved) and
+sets the checkpoint there. Up at a waypoint opens a menu over the world map: **Rest** (heal,
+respawn point, and `WorldRested`: the world's fallen enemies return), **Travel: <zone>** for
+every lit waypoint (the start zone's is always lit), and **Travel to <ally> (<zone>)** for party
+members in other zones — you arrive at that zone's waypoint (or shrine) and, once the
+`ZoneWelcome` tells where they stand, right next to them. Shrines offer Rest and the ally
+travel. Current waypoints: Lanternrest, Glimmerdeep Hall, Ivy Cistern, Geode Hollow,
+Cinderworks Gate, Cinder Lift.
+
+Exploration moments — first visit to a zone, a secret wall found, a waypoint lit, a lever
+pulled — each go through one call site, `Game::on_discovery(Discovery::…, id)` in
+`nodes/game/travel.rs` (it only logs `[zone] discovery …` today): the hook for exploration
+rewards. Nothing in the levels is gated on the player's level; enemies, bosses and loot use the
+zone's level (`balance.json` `zone_levels`).

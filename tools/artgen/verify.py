@@ -169,7 +169,8 @@ for k, v in vx.items():
 info.append(f"vfx sheets: {len(vx)}")
 
 # --- tiles -------------------------------------------------------------------
-for biome in ("ruins", "crystal"):
+import tiles as TL  # noqa: E402
+for biome in TL.BIOMES:
     meta = jload(f"tiles/{biome}_tiles.json")
     t = load(f"tiles/{biome}_tiles.png")
     if t.shape[:2] != (meta["rows"] * 16, meta["columns"] * 16):
@@ -207,6 +208,20 @@ for biome in ("ruins", "crystal"):
         a, b = tile(top), tile(bot)
         if not np.array_equal(a[-1, :, 3] > 0, b[0, :, 3] > 0):
             errs.append(f"{biome}: alpha seam {top}/{bot}")
+    # detail pass: every role present, inlay groups complete (all parts present)
+    det = [x for x in meta["tiles"] if x["kind"] == "detail"]
+    for role in ("shade", "inlay", "backwall", "foreground"):
+        if not any(x["role"] == role for x in det):
+            errs.append(f"{biome}: no detail tiles with role {role}")
+    groups = {}
+    for x in det:
+        if x["role"] == "inlay":
+            groups.setdefault(x["group"], set()).add(tuple(x["part"]))
+    for g, parts in groups.items():
+        w = max(p[0] for p in parts) + 1
+        h = max(p[1] for p in parts) + 1
+        if len(parts) != w * h:
+            errs.append(f"{biome}: inlay {g} is missing parts")
     # base texture is 16-periodic: c's opposite borders continue each other
     c = tile("c")
     d1 = np.abs(c[:, 0] - c[:, -1]).sum()
@@ -230,6 +245,8 @@ edge_ok_props = {"gate": ("top", "bottom", "left", "right"), "moving_platform": 
                  "checkpoint_shrine": ("bottom",), "spikes": ("bottom", "left", "right"),
                  "merchant": ("bottom",), "chest": ("bottom",), "breakables": ("bottom",), "signpost": ("bottom",),
                  "coin_drop": (), "potion_drop": ()}
+import world2_art as W2  # noqa: E402
+edge_ok_props.update(W2.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
                 edge_ok=edge_ok_props.get(k, ()), cols=v["columns"], rows=len(v["animations"]))

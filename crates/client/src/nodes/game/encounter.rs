@@ -122,20 +122,18 @@ impl Game {
             return;
         };
         let e = e.bind();
-        let sound = e
-            .brain()
-            .def
-            .sounds
-            .attack
-            .clone()
+        let sounds = &e.brain().def.sounds;
+        // Per-attack sounds first (bosses with several moves); the big ones only roar for
+        // their charge/slam, volleys and drops are quieter cues.
+        let sound = sounds
+            .attacks
+            .get(attack.name())
+            .cloned()
+            .or_else(|| match attack {
+                AttackId::Volley | AttackId::Summon | AttackId::Shards | AttackId::Drop => None,
+                _ => sounds.attack.clone(),
+            })
             .unwrap_or_else(|| ev::ENEMY_ATTACK.to_owned());
-        // The big ones only roar for their charge/slam; volleys and drops are quieter cues.
-        let sound = match attack {
-            AttackId::Volley | AttackId::Summon | AttackId::Shards | AttackId::Drop => {
-                ev::ENEMY_ATTACK.to_owned()
-            }
-            _ => sound,
-        };
         audio::play_at(&sound, e.feet());
     }
 
@@ -473,12 +471,17 @@ impl Game {
     pub(super) fn enc_tick(&mut self, s: &mut Session, dt: f32) {
         // Flights.
         let level = s.level.clone();
-        for (_, at, step) in s.enc.shots.step(dt, &level.solids) {
+        for (_, at, step, kind) in s.enc.shots.step(dt, &level.solids) {
             if step == crate::logic::projectile::Step::HitSolid {
                 s.combat
                     .fx
                     .bind_mut()
                     .hit_spark(at, V2::new(0.0, -40.0), false);
+                if let Some(sound) = crate::logic::enemy_ai::projectile_def(kind & !FRIENDLY_BIT)
+                    .and_then(|d| d.impact_sound.as_deref())
+                {
+                    audio::play_at(sound, at);
+                }
             }
         }
         // Hostile projectiles vs our character (victim-authoritative).
@@ -548,7 +551,7 @@ impl Game {
             s.enc.hud.set(None, dt);
             return;
         };
-        let (active, hp, max_hp, phase, name, phases) = {
+        let (active, hp, max_hp, phase, name, phases, track) = {
             let e = boss.bind();
             let b = e.brain();
             (
@@ -558,12 +561,18 @@ impl Game {
                 b.phase,
                 b.def.name.clone(),
                 b.def.ai.boss.phase_thresholds.len() as u8 + 1,
+                // Each boss has its own theme.
+                if b.def.ai.boss.style == "wraith" {
+                    Track::Boss2
+                } else {
+                    Track::Boss
+                },
             )
         };
         if active != s.enc.boss_active {
             s.enc.boss_active = active;
             if active {
-                audio::music(Some(Track::Boss));
+                audio::music(Some(track));
             } else {
                 audio::music(Some(Track::Explore));
                 s.enc.logged_state = false;

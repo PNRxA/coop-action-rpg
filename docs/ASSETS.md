@@ -147,12 +147,37 @@ fall back to the table above. Names must match the table.
 - `enemies/driplurk_glow.png` (added through `tools/artgen/enemies2.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.
+- Act 3 (`tools/artgen/enemies3.py`): `anvilback` (48x48: `idle`, `walk`, `windup` slab raised,
+  `bash`, `recover` slab lowered, `hurt`, `death`), `slagworm` (48x48: `burrow` ash trail,
+  `rumble` telegraph mound, `erupt`, `exposed`, `dive`, `hurt`, `death`), `cinderpot` (32x32:
+  `idle`, `walk`, `windup`, `attack`, `hurt`, `death`; fx `cinderpot_bomb`), `sparkmite`
+  (16x16, centred: `fly`, `windup`, `dart`, `hurt`, `death`), `kilnwraith` (64x64 boss: `idle`,
+  `run`, `crouch`, `dash`, `rise`, `dive`, `perch`, `cast`, `roar`, `hurt`, `death`; fx
+  `kilnwraith_bolt`, `kilnwraith_flame` (ground: `shockwave`)). Each has a bright accent
+  (amber eyes, ember cores) to read against dark foundry rock.
 
 ## Tiles and props (in use)
 
 - `tiles/<biome>_tiles.json` drives the TileSets, collision and autotiling; `props/props.json`
   drives every prop (see [LEVELS.md](LEVELS.md)). `props/lever.png` (floor switch: `off`,
   `pull`, `on`) was added through `tools/artgen/props.py` for lever-operated gates.
+- **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
+  soot-black iron with brass edging and ember glints; decorations re-drawn as ash tufts, chains,
+  slag lumps, furnace lamps, slag puddles, ember crystals, drip pipes, broken cogs). All three
+  share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
+  the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
+  `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
+  plus `debris_1/2` floor clutter. `verify.py` checks every biome's sheet, seams, centre
+  variants and that each inlay group is complete.
+- **Backgrounds**: `backgrounds/foundry_bg_{far,mid,near}.png` (smokestacks and a furnace glow;
+  gantries, pipes and hanging buckets; chains and scrap heaps in front), from
+  `tools/artgen/world2_art.py`.
+- **Props (round 2, `tools/artgen/world2_art.py`)**: `waypoint` (32x48: `dormant`, `lit`),
+  `steam_vent` (16x16: `idle`, `warn`, `blast`) + `steam_column` (16x64, stretched to the vent
+  height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,
+  `reform`), `conveyor` (16x16 belt in the top half, `run`; flipped for left), decorative
+  `furnace` (48x48), `anvil_stack`, `crucible`, `pipe_valve` (32x32) and `chain_hoist` (32x48,
+  hangs from the ceiling: anchor 16 px above its cell).
 
 ## Tiles (original suggestion)
 
@@ -213,8 +238,18 @@ when present (missing ones fall back to flat colours):
 
 ## Audio
 
-Generated audio lives in `audio/sfx/` (52 files) and `audio/music/` (3 loops), each with a
-`manifest.json` (`tools/audiogen/`). The `Audio` autoload reads the SFX manifest at startup and
+Generated audio lives in `audio/sfx/` (78 files) and `audio/music/` (6 loops), each with a
+`manifest.json` (`tools/audiogen/`). Round 2 added: music `exploration_caverns`,
+`exploration_foundry` (per-biome exploration themes; ruins keeps `exploration_ruins`) and
+`boss_kilnwraith` (second boss); ambience beds `ambience_crystal_loop`, `ambience_foundry_loop`
+(`world/`, events `ambience_crystal` / `ambience_foundry`; the ruins keep `ambience_cave`);
+footsteps per surface `footstep_moss_*`, `footstep_crystal_*`, `footstep_metal_*` (stone keeps
+`player_footstep`); hazards `steam_vent`, `vent_warning`, `platform_crumble`, `conveyor_loop`;
+`waypoint_activate`, `waypoint_travel`; enemies `bulwark_bash`/`bulwark_block` (Anvilback),
+`burrower_dig`/`burrower_erupt`, `lobber_launch`/`lobber_burst`, `swarm_buzz`/`swarm_dart`,
+`kilnwraith_roar`/`_dash`/`_dive`/`_fan`. The director picks music and ambience by the zone's
+biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
+paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
 groups files by their `event` name, so variants (`_01/_02/_03`) are picked at random (never the
 same twice in a row). Per-event volume, jitter, polyphony, cooldown and audible distance live in
 `event_mix` (`crates/client/src/logic/audio.rs`); new events get category defaults. Music loop
@@ -223,17 +258,14 @@ before the fade-out). Import settings that matter, committed in the `.import` fi
 `cave_ambience_loop.ogg` have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
 (forward). Buses: `godot/default_bus_layout.tres` (Master, Music, SFX, UI, Ambience).
 
-Abilities currently reuse existing events (casts: `player_dash` / `player_land` /
-`player_attack_swing` / `item_equipped` / `checkpoint_activated` / `chest_opened`; heals and
-Hearthmend: `player_heal`; status hits: `player_attack_hit_enemy`). Wanted, as new events:
-`ability_bolt_cast` (ember whoosh), `ability_bolt_impact` (sizzle), `ability_slam` (root crack +
-rumble), `ability_blink` (airy shimmer), `ability_spin` (whirling blade loop), `ability_shell`
-(creaking bark), `ability_pulse` (warm chime swell), `ability_boomerang_loop` (spinning hum),
-`ability_lure_plant` / `ability_lure_burst`, `ability_chime` (bright bell), `ability_frost`
-(crystal crackle), `ability_spores` (soft puff), `mend_channel_loop` (ember crackle) and
-`mend_complete`, `status_burn_tick`, `status_poison_tick`, `status_chill_apply`,
-`status_stagger`, `shell_break`, `kindle_full` (soft spark), `relic_equip`, `class_special_*`
-(one per weapon class), `double_jump`, `wall_jump`.
+Ability and movement sounds (`audio/sfx/abilities/`, generated in world round 2): casts per
+ability kind `ability_bolt_cast`, `ability_blink`, `ability_boomerang`, `ability_slam`,
+`ability_frost`, `ability_spin`, `ability_shell`, `ability_pulse`, `ability_chime`,
+`ability_lure`, `ability_spores`; `class_special` (2 variants, charged heavies),
+`mend_complete`, status applications on enemies `status_burn_tick`, `status_poison_tick`,
+`status_chill_apply`, `status_stagger`, and `double_jump`, `wall_jump` — all wired. Generated but
+not hooked up yet (no clean hook in the kit code): `ability_bolt_impact`, `shell_break`,
+`kindle_full`, `relic_equip`. Heals still use `player_heal`.
 
 Headless runs use Godot's dummy driver: the director then routes and counts every playback
 request (logged as `[audio] ... played: event=count`) and decodes every stream once at startup,

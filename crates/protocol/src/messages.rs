@@ -49,12 +49,12 @@ pub struct PlayerState {
     pub anim: AnimState,
     pub hp: i32,
     pub max_hp: i32,
-    /// Combat level (derived from the player's weapon, toughness and kindle skills; v7).
+    /// Combat level (derived from the player's weapon, toughness and kindle skills; v8).
     pub level: u16,
     // ---- Protocol v5: abilities and statuses ----
     /// Active status effects, one bit per client-side status id (`statuses.json` `num`).
     pub status: u16,
-    // ---- Protocol v7: skills ----
+    // ---- Protocol v8: skills ----
     /// Total level (sum of every skill level).
     pub total_level: u16,
     /// Auras the player projects on allies near them (client-side bits: damage, defence,
@@ -326,7 +326,16 @@ pub enum GameEvent {
     /// (`""` = none) and a summary of the equipped gear. Sent on entering a zone, when someone
     /// joins the zone and whenever it changes.
     Profile(PlayerProfile),
-    // ---- Skills (protocol v7). Append new variants below; never reorder. ----
+    // ---- Zone hazards and world memory (protocol v7). Append new variants below. ----
+    /// A shared zone hazard was set off (e.g. a crumbling ledge, by its prop id). Relayed in
+    /// the zone, not remembered (hazards reset on their own).
+    HazardTriggered {
+        id: String,
+    },
+    /// A party member rested at a shrine/waypoint: every zone's dead enemies come back. Relayed
+    /// to the whole world; the server also forgets the snapshots of empty zones.
+    WorldRested,
+    // ---- Skills (protocol v8). Append new variants below; never reorder. ----
     /// The sender's skill `skill` (client-side skill `num`) reached `level`; their Combat and
     /// Total level after it. Cosmetic: a flourish over the player and a toast.
     SkillLevelUp {
@@ -345,7 +354,7 @@ pub struct PlayerProfile {
     /// Display title under the nameplate (`""` = none).
     pub title: String,
     pub gear: Vec<GearInfo>,
-    // ---- Protocol v7 ----
+    // ---- Protocol v8: skills ----
     /// Total level (sum of every skill level).
     pub total_level: u16,
     /// Highest skills: (client-side skill `num`, level), best first (a few).
@@ -388,6 +397,12 @@ pub struct ZoneWelcome {
     pub entities: Vec<EntityState>,
     /// Shared prop states of this zone (`GameEvent::PropChanged`), sorted by id.
     pub props: Vec<(String, u8)>,
+    // ---- Protocol v7: zone memory ----
+    /// How long the zone sat empty before this entry (seconds; 0 if someone was there or it
+    /// was never visited). `entities` is then the snapshot it was left with: the new
+    /// authority continues from it (dead enemies stay dead until their respawn countdown,
+    /// which kept running meanwhile, runs out).
+    pub empty_secs: f32,
 }
 
 /// Server's answer to a successful `Hello`.

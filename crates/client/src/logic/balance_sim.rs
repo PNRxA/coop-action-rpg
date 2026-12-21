@@ -1,5 +1,5 @@
 //! Balance simulation (test only): plays out the expected income of farming the zone that fits
-//! each Combat level from 1 to 30 (real loot rolls, prices and zone files), time to kill by zone
+//! each Combat level from 1 to 44 (through the Cinderworks) (real loot rolls, prices and zone files), time to kill by zone
 //! with typical skill-tree investment (ordinary enemies, elites, the boss), the skill progression
 //! pace (Combat-level milestones, a weapon skill to 50) and the idle caps, and asserts all of it
 //! stays within the bounds in `balance.json`'s `sim` block. Run with
@@ -56,7 +56,8 @@ fn farms() -> Vec<Farm> {
                 .map(|(k, _)| k)
                 .filter(|k| kind_id_for_key(k).is_none_or(|id| !enemy_def(id).is_boss()))
                 .collect();
-            (!kinds.is_empty()).then(|| Farm {
+            // A single guard over a treasure nook is not a farm either.
+            (kinds.len() >= 2).then(|| Farm {
                 id: z.id.clone(),
                 level: b.zone_level(&z.id),
                 biome: z.biome.id(),
@@ -91,12 +92,15 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
     total as f64 / f64::from(kills)
 }
 
+/// Highest character level simulated (the act-3 zones go up to level 42).
+const SIM_MAX: u16 = 44;
+
 fn simulate() -> Vec<Row> {
     let b = balance();
     let farms = farms();
     assert!(!farms.is_empty());
     let mut rng = Rng::new(0xBA1A);
-    (1..=30u16)
+    (1..=SIM_MAX)
         .map(|level| {
             let farm = farms
                 .iter()
@@ -191,6 +195,15 @@ fn balance_curves_stay_sane() {
             s.bounty_reward_clears,
             "bounty reward in clears",
             r.level,
+        );
+    }
+    // Every act-3 kind is farmed somewhere in the simulated range.
+    for k in ["anvilback", "slagworm", "cinderpot", "sparkmite"] {
+        assert!(
+            farms()
+                .iter()
+                .any(|f| f.level < SIM_MAX && f.kinds.iter().any(|x| x == k)),
+            "{k} is not in any simulated farm"
         );
     }
 }
@@ -410,12 +423,33 @@ mod model {
         worn
     }
 
-    /// Average HP of the kinds at `level`.
+    /// Share of a fight an enemy can actually be hit: an Anvilback blocks frontal side hits
+    /// (only its back, pogos and its recovery are open), a Slagworm is underground most of the
+    /// time (only while it erupts and lies exposed); bosses spend some time in intros, phase
+    /// shifts and out of reach.
+    pub fn uptime(key: &str) -> f64 {
+        let Some(def) = kind_id_for_key(key).map(enemy_def) else {
+            return 1.0;
+        };
+        if def.is_boss() {
+            return 0.85;
+        }
+        match key {
+            "anvilback" => 0.55,
+            "slagworm" => 0.45,
+            _ => 1.0,
+        }
+    }
+
+    /// Average effective HP (HP / uptime) of the kinds at `level`.
     pub fn enemy_hp(kinds: &[String], level: u16) -> f64 {
         let ls = &catalog().level_scaling;
         let total: f64 = kinds
             .iter()
-            .map(|k| f64::from(ls.hp(kind_id_for_key(k).map_or(40, |id| enemy_def(id).hp), level)))
+            .map(|k| {
+                let hp = kind_id_for_key(k).map_or(40, |id| enemy_def(id).hp);
+                f64::from(ls.hp(hp, level)) / uptime(k)
+            })
             .sum();
         total / kinds.len().max(1) as f64
     }
@@ -438,13 +472,44 @@ mod model {
         f64::from(catalog().elite.hp_mul)
     }
 
-    pub fn boss() -> (f64, u16) {
-        let def = catalog()
+    /// Average hits of an enemy's attack (contact / attack damage, the larger) a character
+    /// survives from full HP.
+    pub fn hits_to_die(c: &Character, kinds: &[String], level: u16) -> f64 {
+        let p = c.combat();
+        let ls = &catalog().level_scaling;
+        let dmg: f64 = kinds
+            .iter()
+            .map(|k| {
+                let raw = kind_id_for_key(k)
+                    .map_or(6, |id| enemy_def(id).contact.max(enemy_def(id).attack));
+                f64::from(p.damage_taken(ls.damage(raw, level)))
+            })
+            .sum::<f64>()
+            / kinds.len().max(1) as f64;
+        f64::from(p.max_hp) / dmg.max(1.0)
+    }
+
+    /// Every boss with the level of its arena: (key, HP at that level / uptime, level).
+    pub fn bosses() -> Vec<(String, f64, u16)> {
+        let b = super::super::balance::balance();
+        let arenas = [
+            ("colossus", "shardcrown_arena"),
+            ("kilnwraith", "wraith_arena"),
+        ];
+        catalog()
             .kinds
             .iter()
-            .find(|d| d.is_boss())
-            .expect("a boss");
-        (f64::from(def.hp), 30)
+            .filter(|d| d.is_boss())
+            .map(|d| {
+                let zone = arenas
+                    .iter()
+                    .find(|(k, _)| *k == d.key)
+                    .map_or("shardcrown_arena", |(_, z)| *z);
+                let level = b.zone_level(zone);
+                let hp = f64::from(catalog().level_scaling.hp(d.hp, level)) / uptime(&d.key);
+                (d.key.clone(), hp, level)
+            })
+            .collect()
     }
 }
 
@@ -452,7 +517,7 @@ mod model {
 fn time_to_kill_by_zone_with_typical_trees() {
     let s = &balance().sim;
     let farms = farms();
-    eprintln!("lvl zone              hp   ttk(basic) ttk(kit)  elite  mult  relics");
+    eprintln!("lvl zone              hp   ttk(basic) ttk(kit)  elite  mult hits2die relics");
     let mut checks = Vec::new();
     for farm in &farms {
         let level = farm.level;
@@ -464,13 +529,14 @@ fn time_to_kill_by_zone_with_typical_trees() {
         let hp = model::enemy_hp(&farm.kinds, level);
         let (t0, t1) = (hp / basic, hp / full);
         let elite = hp * model::elite_hp_mul() / full;
+        let survive = model::hits_to_die(&c, &farm.kinds, level);
         let names: Vec<&str> = worn
             .iter()
             .filter_map(|n| crate::logic::kit::kit().relic_by_num(*n))
             .map(|r| r.id.as_str())
             .collect();
         eprintln!(
-            "{level:>3} {:<17} {hp:>4.0} {t0:>10.1} {t1:>8.1} {elite:>6.1} {:>5.2}  {}",
+            "{level:>3} {:<17} {hp:>4.0} {t0:>10.1} {t1:>8.1} {elite:>6.1} {:>5.2} {survive:>8.1} {}",
             farm.id,
             full / basic,
             names.join(",")
@@ -489,22 +555,26 @@ fn time_to_kill_by_zone_with_typical_trees() {
         ));
         checks.push((elite, s.elite_ttk_seconds, "time to kill an elite", level));
         checks.push((full / basic, s.kit_dps_mult, "kit DPS multiplier", level));
+        checks.push((survive, s.hits_to_die, "hits survived from full HP", level));
     }
-    let (hp, level) = model::boss();
-    let c = model::typical(level);
-    let worn = model::best_relics(&c);
-    let (b, a) = model::dps(&c, &worn);
-    let boss_hp = f64::from(
-        crate::logic::enemy_ai::catalog()
-            .level_scaling
-            .hp(hp as i32, level),
-    );
-    let secs = boss_hp / (b + a);
-    eprintln!("boss: {boss_hp:.0} HP at level {level}: {secs:.0} s solo at combat level {level}");
+    let mut bosses = Vec::new();
+    for (key, boss_hp, level) in model::bosses() {
+        let c = model::typical(level);
+        let worn = model::best_relics(&c);
+        let (b, a) = model::dps(&c, &worn);
+        let secs = boss_hp / (b + a);
+        eprintln!(
+            "boss {key}: {boss_hp:.0} effective HP at level {level}: {secs:.0} s solo at combat level {level}"
+        );
+        bosses.push((secs, level));
+    }
+    assert!(bosses.len() >= 2, "both bosses simulated");
     for (v, band, what, level) in checks {
         within(v, band, what, level);
     }
-    within(secs, s.boss_seconds, "solo boss fight", level);
+    for (secs, level) in bosses {
+        within(secs, s.boss_seconds, "solo boss fight", level);
+    }
 }
 
 /// Plays a character fighting in the best zone for its Combat level, splitting kill XP like the

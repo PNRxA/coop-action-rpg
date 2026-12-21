@@ -705,7 +705,7 @@ impl Game {
                 windup: 0.0,
             }));
             if any {
-                audio::play(ev::DASH);
+                audio::play("class_special");
             }
         }
     }
@@ -940,14 +940,17 @@ impl Game {
 
     fn kit_cast_sound(&self, def: &AbilityDef) {
         let e = match def.kind {
-            AbilityKind::Bolt | AbilityKind::Blink | AbilityKind::Boomerang => ev::DASH,
-            AbilityKind::Slam | AbilityKind::Nova => ev::LAND,
-            AbilityKind::Spin => ev::SWING,
-            AbilityKind::Guard => ev::EQUIP,
-            AbilityKind::Pulse => ev::HEAL,
-            AbilityKind::Hymn => ev::CHECKPOINT,
-            AbilityKind::Lure => ev::CHEST,
-            AbilityKind::Cloud => ev::ENEMY_HURT,
+            AbilityKind::Bolt => "ability_bolt_cast",
+            AbilityKind::Blink => "ability_blink",
+            AbilityKind::Boomerang => "ability_boomerang",
+            AbilityKind::Slam => "ability_slam",
+            AbilityKind::Nova => "ability_frost",
+            AbilityKind::Spin => "ability_spin",
+            AbilityKind::Guard => "ability_shell",
+            AbilityKind::Pulse => "ability_pulse",
+            AbilityKind::Hymn => "ability_chime",
+            AbilityKind::Lure => "ability_lure",
+            AbilityKind::Cloud => "ability_spores",
         };
         audio::play(e);
     }
@@ -1064,6 +1067,7 @@ impl Game {
             self.kit_heal_self(s, amount, None);
             let feet = s.player.bind().feet();
             s.combat.fx.bind_mut().sparkle(feet);
+            audio::play("mend_complete");
             godot_print!("[kindle] mend complete +{amount}");
         }
     }
@@ -1429,7 +1433,20 @@ impl Game {
         if stagger && !boss {
             e.freeze(st.secs);
         }
+        let at = e.feet();
         drop(e);
+        if fresh && let Some(d) = kit().status_by_num(st.status) {
+            let sound = match d.kind {
+                StatusKind::Burn => Some("status_burn_tick"),
+                StatusKind::Poison => Some("status_poison_tick"),
+                StatusKind::Chill => Some("status_chill_apply"),
+                StatusKind::Stagger => Some("status_stagger"),
+                _ => None,
+            };
+            if let Some(sound) = sound {
+                audio::play_at(sound, at);
+            }
+        }
         godot_print!(
             "[effect] e={} +{} by #{}{}",
             eid.0,

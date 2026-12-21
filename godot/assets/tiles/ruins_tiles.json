@@ -4,7 +4,7 @@
     16
   ],
   "columns": 8,
-  "rows": 6,
+  "rows": 8,
   "texture": "res://assets/tiles/ruins_tiles.png",
   "biome": "ruins",
   "biome_name": "Mossy Ruins",
@@ -559,6 +559,253 @@
       "desc": "one-way platform (single)"
     },
     {
+      "name": "shade_1",
+      "atlas": [
+        5,
+        5
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "shade",
+      "level": 1
+    },
+    {
+      "name": "shade_2",
+      "atlas": [
+        6,
+        5
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "shade",
+      "level": 2
+    },
+    {
+      "name": "shade_3",
+      "atlas": [
+        7,
+        5
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "shade",
+      "level": 3
+    },
+    {
+      "name": "backwall_1",
+      "atlas": [
+        0,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "backwall",
+      "level": 1
+    },
+    {
+      "name": "backwall_2",
+      "atlas": [
+        1,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "backwall",
+      "level": 2
+    },
+    {
+      "name": "inlay_c",
+      "atlas": [
+        2,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_c",
+      "part": [
+        0,
+        0
+      ],
+      "depth": 2
+    },
+    {
+      "name": "inlay_d",
+      "atlas": [
+        3,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_d",
+      "part": [
+        0,
+        0
+      ],
+      "depth": 2
+    },
+    {
+      "name": "inlay_a_00",
+      "atlas": [
+        4,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_a",
+      "part": [
+        0,
+        0
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_a_10",
+      "atlas": [
+        5,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_a",
+      "part": [
+        1,
+        0
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_a_01",
+      "atlas": [
+        4,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_a",
+      "part": [
+        0,
+        1
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_a_11",
+      "atlas": [
+        5,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_a",
+      "part": [
+        1,
+        1
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_b_00",
+      "atlas": [
+        6,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_b",
+      "part": [
+        0,
+        0
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_b_10",
+      "atlas": [
+        7,
+        6
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_b",
+      "part": [
+        1,
+        0
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_b_01",
+      "atlas": [
+        6,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_b",
+      "part": [
+        0,
+        1
+      ],
+      "depth": 3
+    },
+    {
+      "name": "inlay_b_11",
+      "atlas": [
+        7,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "inlay",
+      "level": 1,
+      "group": "inlay_b",
+      "part": [
+        1,
+        1
+      ],
+      "depth": 3
+    },
+    {
+      "name": "fg_1",
+      "atlas": [
+        0,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "foreground",
+      "level": 1
+    },
+    {
+      "name": "fg_2",
+      "atlas": [
+        1,
+        7
+      ],
+      "kind": "detail",
+      "collision": "none",
+      "role": "foreground",
+      "level": 1
+    },
+    {
       "name": "grass_1",
       "atlas": [
         4,
@@ -695,6 +942,28 @@
       "atlas": [
         6,
         2
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    },
+    {
+      "name": "debris_1",
+      "atlas": [
+        2,
+        7
+      ],
+      "kind": "decoration",
+      "collision": "none",
+      "attach": "floor",
+      "light": false
+    },
+    {
+      "name": "debris_2",
+      "atlas": [
+        3,
+        7
       ],
       "kind": "decoration",
       "collision": "none",

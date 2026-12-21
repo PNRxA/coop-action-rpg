@@ -161,7 +161,11 @@ mod tests {
             total_level: 210,
             top_skills: vec![(3, 31), (11, 22)],
         })));
-        // Protocol v7: skills.
+        roundtrip(ClientMsg::Event(GameEvent::HazardTriggered {
+            id: "cinder_gate/crumble3".into(),
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::WorldRested));
+        // Protocol v8: skills.
         roundtrip(ClientMsg::Event(GameEvent::SkillLevelUp {
             skill: 9,
             level: 17,
@@ -284,6 +288,7 @@ mod tests {
             players: vec![],
             entities: vec![EntityState::default()],
             props: vec![("hub/gate0".into(), 1)],
+            empty_secs: 12.5,
         }));
         roundtrip(ServerMsg::Party {
             members: vec![PartyMember {

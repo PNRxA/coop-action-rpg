@@ -12,7 +12,16 @@
     "prism_chimney": 18,
     "echo_pools": 22,
     "glimmer_hall": 26,
-    "shardcrown_arena": 30
+    "shardcrown_arena": 30,
+    "ivy_cistern": 10,
+    "geode_hollow": 24,
+    "cinder_gate": 32,
+    "slag_galleries": 34,
+    "bellows_shaft": 36,
+    "ember_vault": 38,
+    "crucible_hall": 38,
+    "cinder_lift": 40,
+    "wraith_arena": 42
   },
   "prices": {
     "gear_base": 40,
@@ -61,7 +70,7 @@
   "bounties": {
     "offers_per_day": 3,
     "max_active": 3,
-    "kill_kinds": ["shellgrub", "gloam_moth", "bloomspitter", "stonehorn", "driplurk"],
+    "kill_kinds": ["shellgrub", "gloam_moth", "bloomspitter", "stonehorn", "driplurk", "anvilback", "slagworm", "cinderpot", "sparkmite"],
     "kill_count": [6, 14],
     "collect": [951, 952, 953, 954, 955, 957, 958],
     "collect_count": [3, 8],
@@ -78,11 +87,17 @@
       "bloomspitter": { "chance_pct": 40, "count": [1, 2], "table": [[960, 60], [953, 30], [954, 10]] },
       "stonehorn": { "chance_pct": 45, "count": [1, 2], "table": [[961, 60], [956, 30], [955, 10]] },
       "driplurk": { "chance_pct": 35, "count": [1, 2], "table": [[962, 60], [954, 25], [957, 15]] },
-      "colossus": { "chance_pct": 100, "count": [2, 3], "table": [[963, 50], [964, 35], [970, 15]] }
+      "colossus": { "chance_pct": 100, "count": [2, 3], "table": [[963, 50], [964, 35], [970, 15]] },
+      "anvilback": { "chance_pct": 45, "count": [1, 2], "table": [[956, 50], [955, 30], [969, 20]] },
+      "slagworm": { "chance_pct": 40, "count": [1, 2], "table": [[970, 25], [956, 45], [958, 30]] },
+      "cinderpot": { "chance_pct": 40, "count": [1, 2], "table": [[958, 45], [969, 35], [970, 20]] },
+      "sparkmite": { "chance_pct": 18, "count": [1, 1], "table": [[958, 60], [952, 40]] },
+      "kilnwraith": { "chance_pct": 100, "count": [2, 3], "table": [[970, 50], [964, 35], [963, 15]] }
     },
     "biomes": {
       "ruins": { "chance_pct": 20, "count": [1, 1], "table": [[953, 40], [954, 30], [955, 25], [958, 5]] },
-      "crystal": { "chance_pct": 20, "count": [1, 1], "table": [[957, 40], [956, 30], [952, 20], [964, 10]] }
+      "crystal": { "chance_pct": 20, "count": [1, 1], "table": [[957, 40], [956, 30], [952, 20], [964, 10]] },
+      "foundry": { "chance_pct": 20, "count": [1, 1], "table": [[956, 35], [955, 25], [969, 25], [970, 15]] }
     },
     "gems": [965, 966, 967, 968],
     "gem_per_mille_base": 8,
@@ -94,10 +109,11 @@
     "full_upgrade_clears": [8.0, 80.0],
     "bounty_reward_clears": [0.5, 6.0],
     "ttk_seconds": [1.8, 5.5],
-    "ttk_basic_seconds": [2.5, 11.0],
-    "elite_ttk_seconds": [8.0, 22.0],
+    "ttk_basic_seconds": [2.5, 13.0],
+    "elite_ttk_seconds": [7.5, 23.0],
     "boss_seconds": [100.0, 300.0],
     "kit_dps_mult": [1.05, 2.5],
+    "hits_to_die": [5.0, 20.0],
     "kill_overhead_seconds": 4.0,
     "weapon_50_hours": [15.0, 25.0],
     "max_hours_to_combat_10": 1.5,

@@ -34,6 +34,8 @@ pub const TILE: f32 = 16.0;
 pub enum Biome {
     Ruins,
     Crystal,
+    /// Cinderworks: an abandoned ember-lit foundry (act 3).
+    Foundry,
 }
 
 impl Biome {
@@ -41,6 +43,7 @@ impl Biome {
         match s {
             "ruins" => Some(Biome::Ruins),
             "crystal" => Some(Biome::Crystal),
+            "foundry" => Some(Biome::Foundry),
             _ => None,
         }
     }
@@ -49,8 +52,29 @@ impl Biome {
         match self {
             Biome::Ruins => "ruins",
             Biome::Crystal => "crystal",
+            Biome::Foundry => "foundry",
         }
     }
+
+    pub const ALL: [Biome; 3] = [Biome::Ruins, Biome::Crystal, Biome::Foundry];
+
+    /// Footstep surface of the biome's ground (audio).
+    pub fn surface(self) -> Surface {
+        match self {
+            Biome::Ruins => Surface::Moss,
+            Biome::Crystal => Surface::Crystal,
+            Biome::Foundry => Surface::Metal,
+        }
+    }
+}
+
+/// What a floor sounds like underfoot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Surface {
+    Stone,
+    Moss,
+    Crystal,
+    Metal,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -124,6 +148,28 @@ pub enum ObjKind {
     Station(Station),
     /// A decoration tile by name, or a group (`grass`, `rocks`, `vine`) picked per cell.
     Deco(String),
+    /// Fast-travel waypoint (unlocks per character when touched; Up = rest / travel menu).
+    Waypoint,
+    /// Steam vent in the floor: every `period` s (offset `phase`) it hisses for a moment, then
+    /// blasts a scalding column `height` tiles tall. Runs on the wall clock (shared for free).
+    Vent {
+        period: f32,
+        phase: f32,
+        height: f32,
+    },
+    /// Crumbling ledge (one-way, one tile): gives way shortly after someone stands on it and
+    /// re-forms a few seconds later. Shared in the zone (`GameEvent::HazardTriggered`).
+    Crumble,
+    /// Conveyor belt segment (solid, top half of the cell's floor): carries whatever stands on
+    /// it at `speed` px/s (negative = to the left).
+    Conveyor {
+        speed: f32,
+    },
+    /// Secret wall: drawn as rock, but you can walk through it (it turns see-through).
+    Hidden,
+    /// Decorative prop by sheet name in `props/props.json` (`prop furnace`), standing on the
+    /// bottom of its cell; animated with its first animation, no collision.
+    Prop(String),
 }
 
 impl ObjKind {
@@ -208,6 +254,34 @@ impl ObjKind {
             "stash" => ObjKind::Station(Station::Stash),
             "board" => ObjKind::Station(Station::Board),
             "deco" => ObjKind::Deco(args.first().ok_or("deco: missing name")?.to_string()),
+            "waypoint" => ObjKind::Waypoint,
+            "vent" => ObjKind::Vent {
+                period: if !args.is_empty() {
+                    num(0, "period")?.max(1.5)
+                } else {
+                    3.2
+                },
+                phase: if args.len() > 1 {
+                    num(1, "phase")?
+                } else {
+                    0.0
+                },
+                height: if args.len() > 2 {
+                    num(2, "height")?.clamp(1.0, 12.0)
+                } else {
+                    4.0
+                },
+            },
+            "crumble" => ObjKind::Crumble,
+            "conveyor" => ObjKind::Conveyor {
+                speed: match args.first().copied() {
+                    Some("left") => -50.0,
+                    Some("right") | None => 50.0,
+                    Some(_) => num(0, "speed")?,
+                },
+            },
+            "hidden" => ObjKind::Hidden,
+            "prop" => ObjKind::Prop(args.first().ok_or("prop: missing sheet name")?.to_string()),
             other => return Err(format!("unknown object kind `{other}`")),
         })
     }
@@ -289,6 +363,19 @@ pub fn default_legend() -> BTreeMap<char, ObjKind> {
     m.insert('*', ObjKind::Deco("crystal".into()));
     m.insert('r', ObjKind::Deco("roots".into()));
     m.insert('k', ObjKind::Deco("skull".into()));
+    m.insert('W', ObjKind::Waypoint);
+    m.insert(
+        'V',
+        ObjKind::Vent {
+            period: 3.2,
+            phase: 0.0,
+            height: 4.0,
+        },
+    );
+    m.insert('~', ObjKind::Crumble);
+    m.insert('<', ObjKind::Conveyor { speed: -50.0 });
+    m.insert('>', ObjKind::Conveyor { speed: 50.0 });
+    m.insert('?', ObjKind::Hidden);
     m
 }
 
@@ -338,6 +425,8 @@ pub struct ZoneDef {
     cells: Vec<Cell>,
     /// Exit digit per cell (0 = none).
     exit_cells: Vec<u8>,
+    /// Secret-wall cells (`hidden`): air for collision, drawn as rock.
+    hidden: Vec<bool>,
     pub exits: Vec<ExitDef>,
     pub objects: Vec<ZoneObject>,
     pub spawn: V2,
@@ -369,6 +458,26 @@ impl ZoneDef {
         } else {
             Cell::Solid
         }
+    }
+
+    /// A secret-wall cell (walk-through rock).
+    pub fn hidden(&self, x: i32, y: i32) -> bool {
+        x >= 0
+            && y >= 0
+            && x < self.width
+            && y < self.height
+            && self.hidden[(y * self.width + x) as usize]
+    }
+
+    /// Looks like rock (solid, secret wall, or the drawn margin): autotiling and decorations use
+    /// this so secret walls blend in.
+    pub fn looks_solid(&self, x: i32, y: i32) -> bool {
+        self.view_cell(x, y) == Cell::Solid || self.hidden(x, y)
+    }
+
+    /// The zone's fast-travel waypoint, if it has one.
+    pub fn waypoint(&self) -> Option<&ZoneObject> {
+        self.objects.iter().find(|o| o.kind == ObjKind::Waypoint)
     }
 
     /// Something you can stand on (solid or one-way).
@@ -585,6 +694,7 @@ impl ZoneDef {
             height,
             cells: vec![Cell::Air; (width * height) as usize],
             exit_cells: vec![0; (width * height) as usize],
+            hidden: vec![false; (width * height) as usize],
             exits: Vec::new(),
             objects: Vec::new(),
             spawn: V2::ZERO,
@@ -620,6 +730,11 @@ impl ZoneDef {
                             ObjKind::Platform { .. } => "platform",
                             ObjKind::Enemy(_) => "enemy",
                             ObjKind::Station(st) => st.id(),
+                            ObjKind::Waypoint => "waypoint",
+                            ObjKind::Vent { .. } => "vent",
+                            ObjKind::Crumble => "crumble",
+                            ObjKind::Conveyor { .. } => "conveyor",
+                            ObjKind::Hidden => "hidden",
                             _ => "obj",
                         };
                         let n = counters.entry(tag).or_default();
@@ -631,6 +746,9 @@ impl ZoneDef {
                         if kind == ObjKind::Spawn {
                             spawns += 1;
                             z.spawn = cell_feet(x, y);
+                        }
+                        if kind == ObjKind::Hidden {
+                            z.hidden[i] = true;
                         }
                         z.objects.push(ZoneObject {
                             kind,
@@ -766,7 +884,8 @@ impl ZoneDef {
                 && self.exit_at(x, y).is_none()
                 && !taken[(y * self.width + x) as usize]
         };
-        let crystal = self.biome == Biome::Crystal;
+        let crystal = self.biome != Biome::Ruins;
+        let rock = |x: i32, y: i32| self.solid(x, y) || self.hidden(x, y);
         for y in 0..self.height {
             for x in 0..self.width {
                 if !is_free(x, y) {
@@ -774,17 +893,18 @@ impl ZoneDef {
                 }
                 let h = cell_hash(self.seed, x, y);
                 let roll = h % 100;
-                if self.solid(x, y + 1) && y + 1 < self.height {
+                if rock(x, y + 1) && y + 1 < self.height {
                     // Floor.
                     let name = match roll {
                         0..=17 => "grass",
                         18..=21 => "rocks",
                         22..=23 if crystal => "crystal",
                         24..=25 => "mushrooms",
+                        26..=29 => "debris",
                         _ => continue,
                     };
                     self.place_deco(cat, name, x, y, h >> 8, &mut out);
-                } else if self.solid(x, y - 1) && y > 0 {
+                } else if rock(x, y - 1) && y > 0 {
                     // Ceiling.
                     let name = match roll {
                         0..=9 => "vine",
@@ -824,12 +944,14 @@ impl ZoneDef {
         match name {
             "grass" => out.push(((x, y), pick(&["grass_1", "grass_2", "grass_3"]))),
             "rocks" => out.push(((x, y), pick(&["rocks_1", "rocks_2"]))),
+            "debris" => out.push(((x, y), pick(&["debris_1", "debris_2"]))),
             "vine" => {
                 // Hang down while there's air, 1-3 tiles long.
                 let len = 1 + (h % 3) as i32;
                 let mut n = 0;
                 while n < len
                     && self.cell(x, y + n) == Cell::Air
+                    && !self.hidden(x, y + n)
                     && self.exit_at(x, y + n).is_none()
                 {
                     n += 1;

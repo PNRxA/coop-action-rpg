@@ -85,6 +85,12 @@ pub fn ambience(on: bool) {
     with(|d| d.set_ambience(on));
 }
 
+/// The current zone's biome (`ruins`, `crystal`, `foundry`): picks the exploration theme and
+/// the ambience bed, crossfading when it changes.
+pub fn biome(biome: &str) {
+    with(|d| d.set_biome(biome));
+}
+
 /// Where the listener (camera centre) is, for culling far-away world sounds.
 pub fn set_listener(pos: V2) {
     with(|d| d.listener = pos);
@@ -150,6 +156,14 @@ pub struct AudioDirector {
     music_fade: Option<MusicFade>,
     music_tuning: MusicTuning,
     ambience_player: Option<Gd<AudioStreamPlayer>>,
+    /// Ambience bed fading in (seconds into the fade, target dB).
+    ambience_in: Option<(f32, f32)>,
+    /// Previous bed fading out (player, seconds into the fade, start dB).
+    ambience_out: Option<(Gd<AudioStreamPlayer>, f32, f32)>,
+    /// Current biome (music / ambience choice); empty = ruins.
+    biome: String,
+    /// Manifest name of the music playing (a biome change re-picks `Track::Explore`).
+    music_name: Option<&'static str>,
     listener: V2,
     volumes: VolumeSettings,
     played: BTreeMap<String, u32>,
@@ -212,6 +226,7 @@ impl INode for AudioDirector {
             return;
         }
         self.update_music(delta as f32);
+        self.update_ambience(delta as f32);
     }
 }
 
@@ -579,27 +594,91 @@ impl AudioDirector {
             if let Some(mut p) = self.ambience_player.take() {
                 p.queue_free();
             }
+            if let Some((mut p, _, _)) = self.ambience_out.take() {
+                p.queue_free();
+            }
+            self.ambience_in = None;
             return;
         }
         if self.ambience_player.is_some() || self.shut_down {
             return;
         }
-        let Some((stream, mix)) = self.pick_stream(crate::logic::audio::ev::AMBIENCE_CAVE) else {
+        self.start_ambience(false);
+    }
+
+    /// Starts the biome's ambience bed (fading in if `fade`).
+    fn start_ambience(&mut self, fade: bool) {
+        let event = crate::logic::audio::ambience_event(&self.biome);
+        let Some((stream, mix)) = self.pick_stream(event) else {
             return;
         };
         let mut p = AudioStreamPlayer::new_alloc();
         p.set_stream(&stream);
         p.set_bus(mix.bus.name());
-        p.set_volume_db(mix.volume_db);
+        p.set_volume_db(if fade { -40.0 } else { mix.volume_db });
         self.base_mut().add_child(&p);
         if !self.dry_run {
             p.play();
         }
-        *self
-            .played
-            .entry(crate::logic::audio::ev::AMBIENCE_CAVE.to_owned())
-            .or_default() += 1;
+        *self.played.entry(event.to_owned()).or_default() += 1;
         self.ambience_player = Some(p);
+        self.ambience_in = fade.then_some((0.0, mix.volume_db));
+    }
+
+    fn set_biome(&mut self, biome: &str) {
+        if self.biome == biome || self.shut_down {
+            return;
+        }
+        let old_bed = crate::logic::audio::ambience_event(&self.biome);
+        self.biome = biome.to_owned();
+        godot_print!("[audio] biome -> {biome}");
+        // Exploration music follows the biome.
+        if let Some(t) = self.music_track {
+            let name = t.name_in(&self.biome);
+            if Some(name) != self.music_name {
+                self.music_name = Some(name);
+                let stream = self.tracks.get(name).and_then(|i| load_stream(&i.path));
+                godot_print!("[audio] music -> {name} (biome)");
+                let d = self.music_tuning.crossfade;
+                self.start_crossfade(stream, d);
+            }
+        }
+        // Crossfade the ambience bed.
+        if self.ambience_player.is_some() && crate::logic::audio::ambience_event(biome) != old_bed {
+            if let Some((mut p, _, _)) = self.ambience_out.take() {
+                p.queue_free();
+            }
+            if let Some(p) = self.ambience_player.take() {
+                let db = p.get_volume_db();
+                self.ambience_out = Some((p, 0.0, db));
+            }
+            self.start_ambience(true);
+        }
+    }
+
+    fn update_ambience(&mut self, dt: f32) {
+        const FADE: f32 = 1.5;
+        if let Some((t, target)) = &mut self.ambience_in {
+            *t += dt;
+            let k = (*t / FADE).min(1.0);
+            let db = linear_to_db(k) + *target;
+            if let Some(p) = &mut self.ambience_player {
+                p.set_volume_db(db.max(-60.0));
+            }
+            if k >= 1.0 {
+                self.ambience_in = None;
+            }
+        }
+        if let Some((p, t, from)) = &mut self.ambience_out {
+            *t += dt;
+            let k = 1.0 - (*t / FADE).min(1.0);
+            p.set_volume_db((linear_to_db(k) + *from).max(-60.0));
+            if k <= 0.0
+                && let Some((mut p, _, _)) = self.ambience_out.take()
+            {
+                p.queue_free();
+            }
+        }
     }
 
     fn set_music(&mut self, track: Option<Track>) {
@@ -607,10 +686,12 @@ impl AudioDirector {
             return;
         }
         self.music_track = track;
-        let stream = track
-            .and_then(|t| self.tracks.get(t.manifest_name()))
+        let name = track.map(|t| t.name_in(&self.biome));
+        self.music_name = name;
+        let stream = name
+            .and_then(|n| self.tracks.get(n))
             .and_then(|info| load_stream(&info.path));
-        godot_print!("[audio] music -> {track:?}");
+        godot_print!("[audio] music -> {track:?} ({})", name.unwrap_or("-"));
         let duration = self.music_tuning.crossfade;
         self.start_crossfade(stream, duration);
     }
@@ -668,7 +749,7 @@ impl AudioDirector {
         }
         let Some(loop_end) = self
             .tracks
-            .get(track.manifest_name())
+            .get(track.name_in(&self.biome))
             .and_then(|t| t.loop_end)
         else {
             return;

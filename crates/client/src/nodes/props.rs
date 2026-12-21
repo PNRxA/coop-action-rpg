@@ -63,6 +63,30 @@ pub enum PropEvent {
         damage: i32,
         from_x: f32,
     },
+    /// The player touched a fast-travel waypoint (lit it, if new this session).
+    WaypointTouched {
+        id: String,
+        pos: V2,
+    },
+    /// Interact pressed at a waypoint (rest + travel menu).
+    WaypointUsed {
+        id: String,
+        pos: V2,
+    },
+    /// The local player set off a shared hazard (a crumbling ledge): tell the zone.
+    HazardTriggered {
+        id: String,
+    },
+    /// A one-off sound of a hazard (positional).
+    HazardSound {
+        event: &'static str,
+        pos: V2,
+    },
+    /// A steam vent scalded the player (upward knock).
+    Scald {
+        damage: i32,
+        pos: V2,
+    },
 }
 
 /// Per-tick inputs from the game.
@@ -112,6 +136,52 @@ enum Kind {
     Sign(String),
     Merchant,
     Station(Station),
+    Waypoint,
+    Vent {
+        period: f64,
+        phase: f64,
+        height: f32,
+        column: Option<SheetSprite>,
+        /// Last phase seen: 0 idle, 1 warning, 2 blast (sounds on change).
+        stage: u8,
+    },
+    Crumble {
+        body: Gd<StaticBody2D>,
+        shape: Gd<CollisionShape2D>,
+        stage: CrumbleStage,
+        t: f32,
+    },
+    Conveyor,
+    Decor,
+}
+
+/// Crumbling ledge life cycle.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CrumbleStage {
+    Solid,
+    /// Shaking (the warning), about to give way.
+    Shaking,
+    Gone,
+    Reforming,
+}
+
+const CRUMBLE_SHAKE: f32 = 0.5;
+const CRUMBLE_GONE: f32 = 3.5;
+const CRUMBLE_REFORM: f32 = 0.4;
+const VENT_WARN: f64 = 0.8;
+const VENT_BLAST: f64 = 1.0;
+const VENT_DAMAGE: i32 = 3;
+
+/// Steam vent stage at `clock` (wall-clock seconds): 0 idle, 1 warning, 2 blast.
+pub fn vent_stage(clock: f64, period: f64, phase: f64) -> u8 {
+    let t = (clock + phase).rem_euclid(period.max(1.0));
+    if t < VENT_BLAST {
+        2
+    } else if t >= period - VENT_WARN {
+        1
+    } else {
+        0
+    }
 }
 
 struct Prop {
@@ -145,6 +215,10 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
         ObjKind::Station(Station::Forge) => ("forge", "idle"),
         ObjKind::Station(Station::Stash) => ("stash_chest", "closed"),
         ObjKind::Station(Station::Board) => ("notice_board", "idle"),
+        ObjKind::Waypoint => ("waypoint", "dormant"),
+        ObjKind::Vent { .. } => ("steam_vent", "idle"),
+        ObjKind::Crumble => ("crumble_ledge", "solid"),
+        ObjKind::Conveyor { .. } => ("conveyor", "run"),
         _ => return None,
     })
 }
@@ -214,6 +288,27 @@ impl ZoneProps {
     }
 
     fn make(o: &ZoneObject, parent: &mut Gd<Node2D>, used: &HashSet<String>) -> Option<Prop> {
+        if let ObjKind::Prop(name) = &o.kind {
+            let mut sprite = SheetSprite::new(PROPS_MANIFEST, name, "idle");
+            let Some(sp) = &mut sprite else {
+                godot_warn!("prop sheet `{name}` missing; {} has no visual", o.id);
+                return None;
+            };
+            let mut node = Node2D::new_alloc();
+            node.set_name(&o.id.replace('/', "_"));
+            node.set_z_index(z::DECOR);
+            node.set_position(gv(o.feet()));
+            node.add_child(&sp.sprite);
+            parent.add_child(&node);
+            return Some(Prop {
+                id: o.id.clone(),
+                pos: o.feet(),
+                kind: Kind::Decor,
+                sprite,
+                node,
+                done: false,
+            });
+        }
         let (key, anim) = sheet_for(&o.kind)?;
         let mut node = Node2D::new_alloc();
         node.set_name(&o.id.replace('/', "_"));
@@ -304,6 +399,66 @@ impl ZoneProps {
             ObjKind::Sign(text) => Kind::Sign(text.clone()),
             ObjKind::Merchant => Kind::Merchant,
             ObjKind::Station(st) => Kind::Station(*st),
+            ObjKind::Waypoint => Kind::Waypoint,
+            ObjKind::Vent {
+                period,
+                phase,
+                height,
+            } => {
+                // The steam column: a 4-tile sheet stretched to the vent's height.
+                let mut column = SheetSprite::new(PROPS_MANIFEST, "steam_column", "blast");
+                if let Some(c) = &mut column {
+                    c.sprite.set_scale(Vector2::new(1.0, height / 4.0));
+                    c.sprite.set_visible(false);
+                    c.sprite.set_z_index(1);
+                    node.add_child(&c.sprite);
+                }
+                Kind::Vent {
+                    period: f64::from(*period),
+                    phase: f64::from(*phase),
+                    height: *height,
+                    column,
+                    stage: 0,
+                }
+            }
+            ObjKind::Crumble => {
+                let shape = rect_shape(
+                    collision.unwrap_or([0.0, 0.0, 16.0, 6.0]),
+                    anchor.unwrap_or([8.0, 0.0]),
+                );
+                let mut shape = shape;
+                shape.set_one_way_collision(true);
+                let mut body = StaticBody2D::new_alloc();
+                setup_body(&body);
+                body.add_child(&shape);
+                node.add_child(&body);
+                // A ledge sits on the top of its cell.
+                pos.y -= TILE;
+                Kind::Crumble {
+                    body,
+                    shape,
+                    stage: CrumbleStage::Solid,
+                    t: 0.0,
+                }
+            }
+            ObjKind::Conveyor { speed } => {
+                let shape = rect_shape(
+                    collision.unwrap_or([0.0, 8.0, 16.0, 8.0]),
+                    anchor.unwrap_or([8.0, 15.0]),
+                );
+                let mut body = StaticBody2D::new_alloc();
+                setup_body(&body);
+                // Moves whatever stands on it without moving itself.
+                body.set_constant_linear_velocity(Vector2::new(*speed, 0.0));
+                body.add_child(&shape);
+                node.add_child(&body);
+                if *speed < 0.0
+                    && let Some(sp) = &mut sprite
+                {
+                    sp.sprite.set_flip_h(true);
+                }
+                Kind::Conveyor
+            }
             _ => return None,
         };
         node.set_position(gv(pos));
@@ -313,7 +468,8 @@ impl ZoneProps {
         parent.add_child(&node);
         let boss_gate = matches!(o.kind, ObjKind::Gate(GateTrigger::Boss));
         Some(Prop {
-            // Boss arena gates start open (they seal while the fight runs).
+            // Boss arena gates start open (they seal while the fight runs); waypoints this
+            // character lit before start lit.
             done: used.contains(&o.id) || boss_gate,
             id: o.id.clone(),
             pos,
@@ -327,6 +483,7 @@ impl ZoneProps {
     fn show_done(p: &mut Prop) {
         let end = match &mut p.kind {
             Kind::Shrine => "active",
+            Kind::Waypoint => "lit",
             Kind::Chest => "open",
             Kind::Lever { .. } => "on",
             Kind::Gate { shape, .. } => {
@@ -388,6 +545,46 @@ impl ZoneProps {
             }
         }
         changed
+    }
+
+    /// Applies a hazard someone else in the zone set off (`GameEvent::HazardTriggered`).
+    pub fn trigger_shared_hazard(&mut self, id: &str) -> bool {
+        for p in &mut self.props {
+            if p.id == id
+                && let Kind::Crumble { stage, t, .. } = &mut p.kind
+                && *stage == CrumbleStage::Solid
+            {
+                *stage = CrumbleStage::Shaking;
+                *t = CRUMBLE_SHAKE;
+                if let Some(s) = &mut p.sprite {
+                    s.play("shake");
+                }
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Feet position of the zone's waypoint (id, pos, lit).
+    pub fn waypoint(&self) -> Option<(&str, V2, bool)> {
+        self.props
+            .iter()
+            .find(|p| matches!(p.kind, Kind::Waypoint))
+            .map(|p| (p.id.as_str(), p.pos, p.done))
+    }
+
+    /// Centre of the conveyor belts (for their loop sound), if any.
+    pub fn conveyor_centre(&self) -> Option<V2> {
+        let belts: Vec<V2> = self
+            .props
+            .iter()
+            .filter(|p| matches!(p.kind, Kind::Conveyor))
+            .map(|p| p.pos)
+            .collect();
+        (!belts.is_empty()).then(|| {
+            let sum = belts.iter().fold(V2::ZERO, |a, b| a + *b);
+            sum * (1.0 / belts.len() as f32)
+        })
     }
 
     /// Ids of every lever in the zone.
@@ -562,6 +759,138 @@ impl ZoneProps {
                     body.set_position(gv(pos).round());
                     p.pos = pos;
                 }
+                Kind::Waypoint => {
+                    if alive && near(p.pos, 40.0) {
+                        if !p.done {
+                            p.done = true;
+                            ctx.used.insert(p.id.clone());
+                            if let Some(s) = &mut p.sprite {
+                                s.play("lit");
+                            }
+                        }
+                        ev.push(PropEvent::WaypointTouched {
+                            id: p.id.clone(),
+                            pos: p.pos,
+                        });
+                        prompt = Some("Up: waypoint (rest / travel)");
+                        if ctx.interact {
+                            ev.push(PropEvent::WaypointUsed {
+                                id: p.id.clone(),
+                                pos: p.pos,
+                            });
+                        }
+                    }
+                }
+                Kind::Vent {
+                    period,
+                    phase,
+                    height,
+                    column,
+                    stage,
+                } => {
+                    let now = vent_stage(ctx.clock, *period, *phase);
+                    if now != *stage {
+                        *stage = now;
+                        if let Some(s) = &mut p.sprite {
+                            s.play(match now {
+                                2 => "blast",
+                                1 => "warn",
+                                _ => "idle",
+                            });
+                        }
+                        if let Some(c) = column {
+                            c.sprite.set_visible(now == 2);
+                            c.play("blast");
+                        }
+                        let near_player = (p.pos - feet).length() < 360.0;
+                        if near_player && now > 0 {
+                            ev.push(PropEvent::HazardSound {
+                                event: if now == 2 {
+                                    "hazard_steam_vent"
+                                } else {
+                                    "hazard_vent_warning"
+                                },
+                                pos: p.pos,
+                            });
+                        }
+                    }
+                    if let Some(c) = column {
+                        c.advance(ctx.dt);
+                    }
+                    let col = Rect::new(
+                        p.pos.x - 6.0,
+                        p.pos.y - *height * TILE,
+                        12.0,
+                        *height * TILE,
+                    );
+                    if now == 2 && alive && col.intersects(&pb) {
+                        ev.push(PropEvent::Scald {
+                            damage: VENT_DAMAGE,
+                            pos: p.pos,
+                        });
+                    }
+                }
+                Kind::Crumble {
+                    body,
+                    shape,
+                    stage,
+                    t,
+                } => {
+                    let on_it =
+                        alive && (feet.x - p.pos.x).abs() < 11.0 && (feet.y - p.pos.y).abs() < 2.5;
+                    match stage {
+                        CrumbleStage::Solid => {
+                            if on_it {
+                                *stage = CrumbleStage::Shaking;
+                                *t = CRUMBLE_SHAKE;
+                                if let Some(s) = &mut p.sprite {
+                                    s.play("shake");
+                                }
+                                ev.push(PropEvent::HazardTriggered { id: p.id.clone() });
+                            }
+                        }
+                        CrumbleStage::Shaking => {
+                            *t -= ctx.dt;
+                            let jitter = if (*t * 40.0).sin() > 0.0 { 1.0 } else { -1.0 };
+                            p.node.set_position(gv(V2::new(p.pos.x + jitter, p.pos.y)));
+                            if *t <= 0.0 {
+                                *stage = CrumbleStage::Gone;
+                                *t = CRUMBLE_GONE;
+                                shape.set_deferred("disabled", &true.to_variant());
+                                p.node.set_position(gv(p.pos));
+                                if let Some(s) = &mut p.sprite {
+                                    s.play("fall");
+                                }
+                                ev.push(PropEvent::HazardSound {
+                                    event: "hazard_crumble",
+                                    pos: p.pos,
+                                });
+                            }
+                        }
+                        CrumbleStage::Gone => {
+                            *t -= ctx.dt;
+                            if *t <= 0.0 {
+                                *stage = CrumbleStage::Reforming;
+                                *t = CRUMBLE_REFORM;
+                                if let Some(s) = &mut p.sprite {
+                                    s.play("reform");
+                                }
+                            }
+                        }
+                        CrumbleStage::Reforming => {
+                            *t -= ctx.dt;
+                            if *t <= 0.0 {
+                                *stage = CrumbleStage::Solid;
+                                shape.set_deferred("disabled", &false.to_variant());
+                                if let Some(s) = &mut p.sprite {
+                                    s.play("solid");
+                                }
+                            }
+                        }
+                    }
+                    let _ = body;
+                }
+                Kind::Conveyor | Kind::Decor => {}
                 Kind::Sign(text) => {
                     if alive && near(p.pos, 24.0) {
                         prompt = Some("Up: read sign");

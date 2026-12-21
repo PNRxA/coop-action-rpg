@@ -46,6 +46,27 @@
       "path": "res://assets/backgrounds/crystal_bg_near.png",
       "suggested_motion_scale": 1.25,
       "note": "draw in front of gameplay"
+    },
+    {
+      "name": "foundry_bg_far",
+      "biome": "foundry",
+      "path": "res://assets/backgrounds/foundry_bg_far.png",
+      "suggested_motion_scale": 0.15,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "foundry_bg_mid",
+      "biome": "foundry",
+      "path": "res://assets/backgrounds/foundry_bg_mid.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "foundry_bg_near",
+      "biome": "foundry",
+      "path": "res://assets/backgrounds/foundry_bg_near.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
     }
   ]
 }

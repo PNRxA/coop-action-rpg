@@ -240,11 +240,15 @@ ENEMIES = {
 
 def build(out_root):
     import enemies2
+    import enemies3
     d = os.path.join(out_root, "enemies")
     os.makedirs(d, exist_ok=True)
     manifest = {}
     allen = dict(ENEMIES)
     allen.update(enemies2.ENEMIES)
+    allen.update(enemies3.ENEMIES)
+    meta_all = {**enemies2.META, **enemies3.META}
+    fx_all = {**enemies2.FX, **enemies3.FX}
     for key, (fn, anchor, name, kind) in allen.items():
         rows = fn()
         cell = rows[0][1][0].w
@@ -256,12 +260,12 @@ def build(out_root):
                 sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = pnt.rgba
             anims[an] = {"row": r, "frames": len(frames), "fps": fps, "loop": loop}
         Image.fromarray(sheet, "RGBA").save(os.path.join(d, f"{key}.png"))
-        extra = enemies2.META.get(key, {})
+        extra = meta_all.get(key, {})
         manifest[key] = {"name": name, "kind": kind, "sheet": f"res://assets/enemies/{key}.png",
                          "cell": [cell, cell], "columns": cols, "anchor": anchor,
                          "facing": "right", "animations": anims}
         manifest[key].update(extra)
-    for key, (fn, cell, anchor, anims_meta) in enemies2.FX.items():
+    for key, (fn, cell, anchor, anims_meta) in fx_all.items():
         rows = fn()
         cols = max(len(fr) for _, fr in rows)
         sheet = np.zeros((len(rows) * cell[1], cols * cell[0], 4), dtype=np.uint8)

@@ -13,10 +13,17 @@
 pub mod defs;
 
 mod boss;
+mod burrower;
 mod dropper;
 mod flyer;
 mod ground;
+mod guard;
+mod lobber;
+mod swarm;
 mod turret;
+mod wraith;
+
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use coop_protocol::{AnimState, EnemyAi};
 
@@ -26,6 +33,15 @@ pub use defs::{
 };
 
 use super::math::{V2, approach};
+
+/// Test hook (`--respawn=<secs>`): respawn delay of regular (non-boss) enemies, as f32 bits
+/// (0 = use the roster's value).
+static RESPAWN_OVERRIDE: AtomicU32 = AtomicU32::new(0);
+
+/// Overrides the respawn delay of every regular enemy (smoke tests that need repeated kills).
+pub fn set_respawn_override(secs: Option<f32>) {
+    RESPAWN_OVERRIDE.store(secs.map_or(0, |s| s.max(0.1).to_bits()), Ordering::Relaxed);
+}
 
 /// State machine states (wire value `EnemyAi::mode`). Meanings per archetype are documented in
 /// each archetype's module.
@@ -54,6 +70,8 @@ pub enum Mode {
     Intro = 9,
     /// Boss phase transition.
     PhaseShift = 10,
+    /// Burrower diving back under the floor.
+    Burrow = 11,
 }
 
 impl Mode {
@@ -69,6 +87,7 @@ impl Mode {
             8 => Mode::Climb,
             9 => Mode::Intro,
             10 => Mode::PhaseShift,
+            11 => Mode::Burrow,
             _ => Mode::Idle,
         }
     }
@@ -90,6 +109,22 @@ pub enum AttackId {
     Volley = 8,
     Summon = 9,
     Shards = 10,
+    /// Guard's shield bash.
+    Bash = 11,
+    /// Burrower surfacing under a player.
+    Erupt = 12,
+    /// Lobber's spread of arcing bombs.
+    Lob = 13,
+    /// Swarm mite's dart.
+    Dart = 14,
+    /// Wraith boss: dash across the arena, leaving flames.
+    Dash = 15,
+    /// Wraith boss: leap above a player and dive onto the marked spot.
+    Leap = 16,
+    /// Wraith boss: fan of ember bolts.
+    Fan = 17,
+    /// Wraith boss: cling to a wall high up and shoot down.
+    Perch = 18,
 }
 
 impl AttackId {
@@ -105,6 +140,14 @@ impl AttackId {
             8 => AttackId::Volley,
             9 => AttackId::Summon,
             10 => AttackId::Shards,
+            11 => AttackId::Bash,
+            12 => AttackId::Erupt,
+            13 => AttackId::Lob,
+            14 => AttackId::Dart,
+            15 => AttackId::Dash,
+            16 => AttackId::Leap,
+            17 => AttackId::Fan,
+            18 => AttackId::Perch,
             _ => AttackId::None,
         }
     }
@@ -115,7 +158,36 @@ impl AttackId {
             "volley" => AttackId::Volley,
             "summon" => AttackId::Summon,
             "shards" => AttackId::Shards,
+            "dash" => AttackId::Dash,
+            "leap" => AttackId::Leap,
+            "fan" => AttackId::Fan,
+            "perch" => AttackId::Perch,
             _ => AttackId::None,
+        }
+    }
+
+    /// Name used by `sounds.attacks` in the roster.
+    pub fn name(self) -> &'static str {
+        match self {
+            AttackId::None => "none",
+            AttackId::Lunge => "lunge",
+            AttackId::Dive => "dive",
+            AttackId::Spit => "spit",
+            AttackId::Charge => "charge",
+            AttackId::Drop => "drop",
+            AttackId::Pounce => "pounce",
+            AttackId::Slam => "slam",
+            AttackId::Volley => "volley",
+            AttackId::Summon => "summon",
+            AttackId::Shards => "shards",
+            AttackId::Bash => "bash",
+            AttackId::Erupt => "erupt",
+            AttackId::Lob => "lob",
+            AttackId::Dart => "dart",
+            AttackId::Dash => "dash",
+            AttackId::Leap => "leap",
+            AttackId::Fan => "fan",
+            AttackId::Perch => "perch",
         }
     }
 }
@@ -256,6 +328,8 @@ pub enum HitResult {
     Damaged,
     /// An elite shield absorbed it (applied, no HP lost).
     Shielded,
+    /// A guard's shield turned it aside (applied, no HP lost).
+    Blocked,
     Killed,
 }
 
@@ -538,21 +612,66 @@ impl EnemyBrain {
             Archetype::Boss => {
                 if self.phase == 0 || matches!(self.mode, Mode::Intro) {
                     (0, 1.0)
+                } else if self.mode == Mode::Attack
+                    && matches!(self.n, AttackId::Dash | AttackId::Leap)
+                {
+                    (d.attack, d.knockback)
                 } else {
                     (d.contact, 1.0)
                 }
             }
+            Archetype::Guard | Archetype::Swarm | Archetype::Lobber => {
+                if self.mode == Mode::Attack {
+                    (d.attack, d.knockback)
+                } else {
+                    (d.contact, 1.0)
+                }
+            }
+            Archetype::Burrower => match self.mode {
+                Mode::Attack => (d.attack, d.knockback),
+                Mode::Recover => (d.contact, 1.0),
+                _ => (0, 1.0),
+            },
         };
         let dmg = self.scale_damage(base);
         (dmg > 0).then_some((dmg, knock))
     }
 
-    /// Applies a hit (authority). `players` is the zone's player count (boss stagger scaling).
+    /// Applies a hit (authority) with no direction (see [`Self::take_hit_from`]).
     pub fn take_hit(&mut self, damage: i32) -> HitResult {
-        if !self.alive() {
+        self.take_hit_from(damage, V2::ZERO)
+    }
+
+    /// Under the floor: can't be touched at all (burrowers).
+    pub fn untouchable(&self) -> bool {
+        self.def.archetype == Archetype::Burrower
+            && matches!(
+                self.mode,
+                Mode::Idle | Mode::Chase | Mode::Windup | Mode::Burrow
+            )
+    }
+
+    /// Whether a guard's shield turns aside a hit that pushes it by `knock`: a sideways hit
+    /// from the side it faces, while its guard is up (not recovering from a bash or stunned).
+    /// Up/down slashes (mostly vertical knockback) always get through.
+    pub fn blocks(&self, knock: V2) -> bool {
+        self.def.archetype == Archetype::Guard
+            && self.alive()
+            && !matches!(self.mode, Mode::Recover | Mode::Stunned)
+            && knock.x.abs() > knock.y.abs()
+            && knock.x * f32::from(self.facing) < 0.0
+    }
+
+    /// Applies a hit (authority). `knock` is the knockback the attacker gave it (its direction
+    /// tells which side the hit came from).
+    pub fn take_hit_from(&mut self, damage: i32, knock: V2) -> HitResult {
+        if !self.alive() || self.untouchable() {
             return HitResult::Ignored;
         }
         self.flash();
+        if self.blocks(knock) {
+            return HitResult::Blocked;
+        }
         if self.shield > 0 {
             self.shield -= 1;
             return HitResult::Shielded;
@@ -570,13 +689,16 @@ impl EnemyBrain {
             self.respawn_t = if self.summon_only {
                 f32::INFINITY
             } else {
-                self.def.respawn
+                self.respawn_secs()
             };
             self.reset_state();
             return HitResult::Killed;
         }
         match self.def.archetype {
             Archetype::Boss => boss::on_hit(self),
+            // The burrower stays put while exposed (that's the point); a guard shrugs off
+            // hits from behind without losing its bash.
+            Archetype::Burrower | Archetype::Guard if self.def.poise => {}
             Archetype::Dropper if self.hanging() => {
                 // Knocked off its perch.
                 self.mode = Mode::Fall;
@@ -595,7 +717,7 @@ impl EnemyBrain {
     /// A hit-stun cancels the current attack (rewarding aggression).
     fn interrupt(&mut self) {
         match self.def.archetype {
-            Archetype::Flyer => {
+            Archetype::Flyer | Archetype::Swarm => {
                 if matches!(self.mode, Mode::Windup | Mode::Attack) {
                     self.mode = Mode::Recover;
                     self.t = self.def.ai.recover_time;
@@ -640,11 +762,41 @@ impl EnemyBrain {
             self.respawn_t = if self.summon_only {
                 f32::INFINITY
             } else {
-                self.def.respawn
+                self.respawn_secs()
             };
         }
         self.hp = 0;
         self.reset_state();
+    }
+
+    /// Seconds a dead enemy of this kind stays dead (bosses: their rematch delay).
+    pub fn respawn_secs(&self) -> f32 {
+        let o = RESPAWN_OVERRIDE.load(Ordering::Relaxed);
+        if o != 0 && !self.def.is_boss() {
+            f32::from_bits(o)
+        } else {
+            self.def.respawn
+        }
+    }
+
+    /// Time until a dead enemy comes back (infinite for dormant boss minions).
+    pub fn respawn_in(&self) -> f32 {
+        if self.alive() { 0.0 } else { self.respawn_t }
+    }
+
+    /// Zone memory: a dead enemy's remaining time, from a snapshot (minions keep sleeping).
+    pub fn set_respawn_in(&mut self, secs: f32) {
+        if !self.alive() && !self.summon_only && secs.is_finite() {
+            self.respawn_t = secs.max(0.0);
+        }
+    }
+
+    /// The party rested: dead regular enemies come back on the next tick (not boss minions,
+    /// not a beaten boss).
+    pub fn respawn_soon(&mut self) {
+        if !self.alive() && !self.summon_only && !self.def.is_boss() {
+            self.respawn_t = self.respawn_t.min(0.05);
+        }
     }
 
     /// Authority: kill silently (boss minions when the fight ends). No rewards.
@@ -697,7 +849,7 @@ impl EnemyBrain {
         self.cd = (self.cd - dt).max(0.0);
         if self.stun_t > 0.0 {
             self.stun_t -= dt;
-            let flying = self.def.archetype == Archetype::Flyer;
+            let flying = matches!(self.def.archetype, Archetype::Flyer | Archetype::Swarm);
             return Drive {
                 vx: approach(s.vel.x, 0.0, 600.0 * dt),
                 vy: flying.then(|| approach(s.vel.y, 0.0, 600.0 * dt)),
@@ -711,7 +863,12 @@ impl EnemyBrain {
             Archetype::Flyer => flyer::tick(self, s),
             Archetype::Turret => turret::tick(self, s),
             Archetype::Dropper => dropper::tick(self, s),
+            Archetype::Boss if self.def.ai.boss.style == "wraith" => wraith::tick(self, s),
             Archetype::Boss => boss::tick(self, s),
+            Archetype::Guard => guard::tick(self, s),
+            Archetype::Burrower => burrower::tick(self, s),
+            Archetype::Lobber => lobber::tick(self, s),
+            Archetype::Swarm => swarm::tick(self, s),
         }
     }
 
@@ -740,7 +897,15 @@ impl EnemyBrain {
     pub fn wire(&self) -> EnemyAi {
         EnemyAi {
             mode: self.mode as u8,
-            t: self.t,
+            // A dead enemy has no state machine running: `t` carries its respawn countdown, so
+            // a later authority (or the zone's retained snapshot) keeps it dead on schedule.
+            t: if self.alive() {
+                self.t
+            } else if self.respawn_t.is_finite() {
+                self.respawn_t
+            } else {
+                -1.0
+            },
             cd: self.cd,
             aim: self.aim.arr(),
             n: self.n as u8,
@@ -806,6 +971,9 @@ impl EnemyBrain {
                 Mode::Fall => "drop",
                 _ => "pounce",
             },
+            Archetype::Boss if self.def.ai.boss.style == "wraith" => {
+                wraith::sprite_anim(self, moving)
+            }
             Archetype::Boss => match self.mode {
                 Mode::Attack => match self.n {
                     AttackId::Slam => "slam",
@@ -814,6 +982,31 @@ impl EnemyBrain {
                 Mode::Windup if self.n == AttackId::Volley => "volley",
                 Mode::Stunned | Mode::PhaseShift => "hurt",
                 _ => "idle",
+            },
+            Archetype::Guard => match self.mode {
+                Mode::Windup => "windup",
+                Mode::Attack => "bash",
+                Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Burrower => match self.mode {
+                Mode::Windup => "rumble",
+                Mode::Attack => "erupt",
+                Mode::Recover => "exposed",
+                Mode::Burrow => "dive",
+                _ => "burrow",
+            },
+            Archetype::Lobber => match self.mode {
+                Mode::Windup => "windup",
+                Mode::Attack => "attack",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Swarm => match self.mode {
+                Mode::Windup => "windup",
+                Mode::Attack => "dart",
+                _ => "fly",
             },
         }
     }

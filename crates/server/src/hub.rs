@@ -5,6 +5,9 @@
 //! events, joins/leaves, enemy authority, shared prop state — only flows inside a zone; the
 //! party roster (who is in which zone) goes to the whole world. Each zone has its own enemy
 //! authority (the first player to enter it; on leave, the oldest remaining player in the zone).
+//! **Zone memory** (v7): an empty zone keeps its last enemy snapshot and when it emptied; the
+//! next player in gets both and continues from them. `GameEvent::WorldRested` (world-wide)
+//! makes every empty zone start fresh.
 //!
 //! A single mutex guards all worlds. Critical sections only touch in-memory maps and push
 //! pre-encoded frames into outboxes (no I/O, no awaits), so this is fine for a relay. If it ever
@@ -13,6 +16,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use coop_protocol::{
     Appearance, ClientMsg, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo, ServerMsg,
@@ -26,6 +30,8 @@ use crate::outbox::Outbox;
 /// Max shared prop states remembered per zone (ids are short level-defined strings).
 const MAX_PROPS_PER_ZONE: usize = 1024;
 const MAX_PROP_ID_LEN: usize = 64;
+/// An empty zone's snapshot is kept this long (zone memory); after that it starts fresh.
+const ZONE_MEMORY: Duration = Duration::from_secs(60 * 60);
 
 struct Member {
     info: PlayerInfo,
@@ -37,7 +43,9 @@ struct Member {
 struct Zone {
     authority: Option<PlayerId>,
     /// Last entity snapshot from the zone's authority (handed to newcomers / a new authority).
+    /// Kept while the zone is empty (zone memory), with the time it emptied.
     entities: Vec<EntityState>,
+    emptied_at: Option<Instant>,
     /// Shared prop states (`GameEvent::PropChanged`); kept for the world's lifetime.
     props: BTreeMap<String, u8>,
 }
@@ -99,9 +107,10 @@ impl World {
         };
         match next {
             None => {
-                // Nobody left to simulate it: enemies reset next time, prop state stays.
+                // Nobody left to simulate it: keep its last snapshot (zone memory) and when it
+                // emptied; the next authority continues from it. Prop state stays too.
                 z.authority = None;
-                z.entities.clear();
+                z.emptied_at = Some(Instant::now());
             }
             Some(next) if z.authority == Some(id) || z.authority.is_none() => {
                 z.authority = Some(next);
@@ -231,6 +240,18 @@ impl Hub {
         // went (so clients can tell "moved on" from "left the world").
         world.send_party();
         world.left_zone(world_code, &old, id);
+        let empty_secs = world.zones.get_mut(zone).map_or(0.0, |z| {
+            let secs = z
+                .emptied_at
+                .take()
+                .map_or(0.0, |t| t.elapsed().as_secs_f32());
+            if secs > ZONE_MEMORY.as_secs_f32() {
+                z.entities.clear();
+                0.0
+            } else {
+                secs
+            }
+        });
         let authority = world.entered_zone(zone, id);
         let z = &world.zones[zone];
         let welcome = ServerMsg::ZoneWelcome(ZoneWelcome {
@@ -239,6 +260,7 @@ impl Hub {
             players: world.others_in_zone(zone, id),
             entities: z.entities.clone(),
             props: z.props.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            empty_secs,
         });
         if let Some(b) = frame(&welcome) {
             outbox.reset_states_then_push(b);
@@ -298,8 +320,21 @@ impl Hub {
                             z.props.insert(id.clone(), *state);
                         }
                     }
-                    // Chat is party-wide; everything else stays in the zone.
-                    let world_wide = matches!(event, GameEvent::Chat { .. });
+                    if matches!(event, GameEvent::WorldRested) {
+                        // Every empty zone starts fresh; occupied ones are respawned by their
+                        // authority when it hears this.
+                        let occupied: std::collections::HashSet<String> =
+                            world.members.values().map(|m| m.zone.clone()).collect();
+                        for (name, z) in &mut world.zones {
+                            if !occupied.contains(name) {
+                                z.entities.clear();
+                                z.emptied_at = None;
+                            }
+                        }
+                    }
+                    // Chat and rests are party-wide; everything else stays in the zone.
+                    let world_wide =
+                        matches!(event, GameEvent::Chat { .. } | GameEvent::WorldRested);
                     if let Some(b) = frame(&ServerMsg::Event { from, event }) {
                         if world_wide {
                             for (id, m) in &world.members {

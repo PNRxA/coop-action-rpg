@@ -37,6 +37,43 @@
    "force_instrumental": true,
    "suggested_loop_end_s": null,
    "loop_note": "No fade detected; loops whole file (seam not checked by ear)."
+  },
+  {
+   "name": "exploration_caverns",
+   "path": "res://assets/audio/music/exploration_caverns.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 77.9,
+   "use": "Exploration BGM for the crystal caverns biome (loop)",
+   "prompt": "Original instrumental video game exploration theme for vast glowing crystal caverns deep underground. Ethereal, glassy and spacious; shimmering glass-bell and celesta-like arpeggios, slow airy pads, soft sub bass swells, gentle sparse percussion, light retro synth lead with subtle chiptune flavour, a feeling of cold beauty and quiet awe. Slow tempo around 76 BPM, steady mood throughout with no big ending so it can loop. No vocals.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 73.5,
+   "loop_note": "Track ends with a short fade-out; loop end set before the fade from per-second RMS (not beat-checked, not listened to)."
+  },
+  {
+   "name": "exploration_foundry",
+   "path": "res://assets/audio/music/exploration_foundry.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 79.3,
+   "use": "Exploration BGM for the Cinderworks (abandoned ember-lit foundry) biome (loop)",
+   "prompt": "Original instrumental video game exploration theme for an abandoned ember-lit underground foundry. Dark, warm and rhythmic; slow mechanical percussion of distant hammers and metal clinks, deep brass-like drones, plucked low strings, smoky warm synth pads, a melancholic retro synth lead with subtle chiptune flavour, sense of heat, rust and forgotten industry. Moderate tempo around 90 BPM, steady mood throughout with no big ending so it can loop. No vocals.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 74.5,
+   "loop_note": "Track ends with a short fade-out; loop end set before the fade from per-second RMS (not beat-checked, not listened to)."
+  },
+  {
+   "name": "boss_kilnwraith",
+   "path": "res://assets/audio/music/boss_kilnwraith.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 72.8,
+   "use": "Second boss fight BGM (Kilnwraith, Cinderworks) (loop)",
+   "prompt": "Original instrumental video game boss battle theme against a fast, agile fire spirit in a burning foundry. Frantic and fiery but melodic; rapid driving percussion with metallic anvil hits, fast staccato strings and spiraling runs, aggressive distorted retro synth lead with light chiptune flavour, roaring low brass stabs. Fast tempo around 165 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 69.5,
+   "loop_note": "Track ends with a short fade-out; loop end set before the fade from per-second RMS (not beat-checked, not listened to)."
   }
- ]
+ ],
+ "generated_round2": "2026-12-21"
 }

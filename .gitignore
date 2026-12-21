@@ -26,5 +26,7 @@ Thumbs.db
 # Local agent worktrees
 .claude/worktrees/
 
+# ElevenLabs raw downloads (tools/audiogen)
+/raw/
 # Python
 __pycache__/

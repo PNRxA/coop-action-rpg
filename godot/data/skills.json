@@ -1,7 +1,7 @@
 {
   "_doc": "Use-based skills (logic/skills/). Loaded from res://data/skills.json at startup; the build embeds this file as the fallback. Every skill levels 1..max_level on its own XP (curve: xp to go from level l to l+1 = base * (l + offset)^exp + linear * l). Each level above 1 grants one point for THAT skill's tree. Tree nodes: `pos` [column 0-4, row 0-6], `ranks`, `cost` per rank, `req` = skill level needed, `parents` = any one of them must have a rank, `group` = only one node of a group per tree (exclusive choice), `effects` use the shared effect vocabulary (kit EffectKind, as in relics.json, plus tree-only kinds). Weapon-skill trees (`weapon`) only apply while that class is wielded. `num` is the wire id (SkillLevelUp): never renumber; ids are saved: never rename. `auto` lists the order the old-save migration and the balance sim spend points in (default: tree order). Combat level = (best weapon skill * best_weapon + sum(level * weight of `terms`)) / divisor. Relic slots by total level (sum of every skill). XP sources, caps and the kill-XP split are under `xp` / `kill`; anti-grind: per-second caps on movement XP, `dim` reduces XP from enemies far below the skill's level.",
   "max_level": 50,
-  "curve": {"base": 8.0, "offset": 4.0, "exp": 2.5, "linear": 20.0},
+  "curve": {"base": 1.7, "offset": 5.0, "exp": 3.1, "linear": 20.0},
   "combat_level": {"best_weapon": 2, "terms": {"barkhide": 1, "emberlore": 1}, "divisor": 4},
   "relic_slots_by_total": [[0, 1], [50, 2], [110, 3], [170, 4], [240, 5]],
   "respec_coins_per_point": 0,
@@ -45,6 +45,7 @@
     "zone_enter": 12.0,
     "secret": 180.0,
     "shrine": 60.0,
+    "waypoint": 120.0,
     "lever": 45.0,
     "gate": 30.0,
     "near_ally_per_sec": 1.2,
@@ -62,8 +63,8 @@
     "near_ally_pct": 10,
     "shared_pct": 60,
     "recent_secs": 20.0,
-    "dim_grace": 8,
-    "dim_step_pct": 7,
+    "dim_grace": 5,
+    "dim_step_pct": 10,
     "dim_min_pct": 15,
     "bounty_skill_pct": 100
   },
