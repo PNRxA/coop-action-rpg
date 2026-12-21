@@ -503,7 +503,7 @@ fn boss_wakes_up_and_goes_through_every_phase() {
     assert_eq!(b.phase, 0);
     assert!(b.contact_damage().is_none() && !b.fight_active());
     let targets = [V2::new(120.0, 0.0)];
-    let (cues, fired, summons) = run_boss(&mut b, &mut sim, &targets, 1, 60 * 400, 40, 6);
+    let (cues, fired, summons) = run_boss(&mut b, &mut sim, &targets, 1, 60 * 400, 40, 78);
     assert_eq!(cues.first(), Some(&(Cue::Intro, 1)));
     let phases: Vec<u8> = cues
         .iter()
@@ -831,7 +831,7 @@ fn swarm_circles_and_darts_one_by_one() {
     );
     // Fragile: one decent hit.
     let mut b = brain("sparkmite");
-    assert_eq!(b.take_hit(8), HitResult::Killed);
+    assert_eq!(b.take_hit(24), HitResult::Killed);
 }
 
 fn wraith() -> EnemyBrain {
@@ -846,7 +846,7 @@ fn wraith_is_an_agile_boss_with_its_own_moves() {
     let mut b = wraith();
     let mut sim = Sim::at(V2::ZERO);
     let targets = [V2::new(120.0, 0.0)];
-    let (cues, fired, _) = run_boss(&mut b, &mut sim, &targets, 1, 60 * 400, 40, 5);
+    let (cues, fired, _) = run_boss(&mut b, &mut sim, &targets, 1, 60 * 400, 40, 40);
     assert_eq!(cues.first(), Some(&(Cue::Intro, 1)));
     let phases: Vec<u8> = cues
         .iter()

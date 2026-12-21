@@ -83,7 +83,7 @@ impl Game {
         let profile = self.character.combat();
         s.player
             .bind_mut()
-            .apply_combat(&profile, self.character.level);
+            .apply_combat(&profile, self.character.combat_level());
         let look = self.character.effective_appearance();
         if look != s.sent_appearance {
             s.player.bind_mut().set_appearance(&look);
@@ -126,7 +126,10 @@ impl Game {
             ctx.kind = kind;
         }
         ctx.elite = elite;
-        let mut drops = roll_kill_in(&mut s.rng, enemy_level, self.character.level, &ctx);
+        let level = self.character.combat_level();
+        let mut drops = roll_kill_in(&mut s.rng, enemy_level, level, &ctx);
+        // Gleaning (and other trees): extra materials, gear, gems.
+        crate::logic::loot::find_bonus(&mut s.rng, &mut drops, &s.kit.relics, &ctx, enemy_level);
         // Relics / Lorestones / movement unlocks from elites and bosses.
         let boss = ctx.kind.is_some_and(|k| {
             crate::logic::enemy_ai::catalog()
@@ -142,9 +145,7 @@ impl Game {
             None
         };
         if let Some(src) = source {
-            for it in
-                crate::logic::kit::drops::roll_kit_drops(&mut s.rng, self.character.level, src)
-            {
+            for it in crate::logic::kit::drops::roll_kit_drops(&mut s.rng, level, src) {
                 godot_print!("[loot] kit drop {} from {src:?}", it.display_name());
                 drops.push(Drop::Item(it));
             }
@@ -170,10 +171,14 @@ impl Game {
 
     /// Loot for a chest opened at `pos` (wired to the zone props' `chest_opened` hook).
     pub(super) fn chest_loot(&mut self, s: &mut Session, pos: V2) {
-        let mut drops = roll_chest(&mut s.rng, self.character.level);
+        let level = self.character.combat_level();
+        let mut drops = roll_chest(&mut s.rng, level);
+        crate::logic::loot::chest_bonus(&mut s.rng, &mut drops, &s.kit.relics, level);
+        let chest_xp = crate::logic::skills::skills().xp.chest;
+        self.skills_flat(s, crate::logic::skills::xp::ids::GLEANING, chest_xp);
         for it in crate::logic::kit::drops::roll_kit_drops(
             &mut s.rng,
-            self.character.level,
+            level,
             crate::logic::kit::drops::KitSource::Chest,
         ) {
             godot_print!("[loot] kit drop {} from a chest", it.display_name());
@@ -214,6 +219,8 @@ impl Game {
         };
         match effect {
             PotionEffect::Heal(pct) => {
+                // Tending: tonics heal more.
+                let pct = pct * (100 + s.kit.relics.potion_heal_pct.max(0)) / 100;
                 let mut p = s.player.bind_mut();
                 let amount = (p.max_hp * pct / 100).max(1);
                 p.hp = (p.hp + amount).min(p.max_hp);
@@ -221,6 +228,7 @@ impl Game {
                 drop(p);
                 crate::nodes::audio::play(crate::logic::audio::ev::HEAL);
                 s.combat.fx.bind_mut().sparkle(feet);
+                s.skills.trainer.healed(pct as f32, false);
                 s.rpg
                     .hud
                     .push(&format!("{name}: +{amount} HP"), theme::COL_GOOD);
@@ -257,6 +265,8 @@ impl Game {
                 // Relic: more coins.
                 let n = &(*n * (100 + s.kit.relics.coin_pct.max(0) as u32) / 100);
                 self.character.coins = self.character.coins.saturating_add(*n);
+                let per = crate::logic::skills::skills().xp.coins_per_xp.max(1.0);
+                s.skills.trainer.gleaned(*n as f32 / per);
                 crate::nodes::audio::play(crate::logic::audio::ev::COIN);
                 s.rpg.hud.push(&format!("+{n} coins"), theme::COL_COIN);
                 true
@@ -267,6 +277,13 @@ impl Game {
                 match self.character.add_item(item.clone()) {
                     Ok(()) => {
                         self.account().compendium.see_item(item.def);
+                        if item
+                            .def()
+                            .is_some_and(|d| d.kind == crate::logic::items::ItemKind::Material)
+                        {
+                            let x = crate::logic::skills::skills().xp.material;
+                            s.skills.trainer.gleaned(x * f32::from(item.count));
+                        }
                         crate::nodes::audio::play(if rarity >= Rarity::Rare {
                             crate::logic::audio::ev::RARE_ITEM
                         } else {
@@ -373,7 +390,7 @@ impl Game {
             coins: c.coins,
             potions: c.healing_potions(),
             potion_cd: s.rpg.potion_cd / POTION_COOLDOWN,
-            points: c.points,
+            points: c.skills.unspent_total().min(u32::from(u16::MAX)) as u16,
             fury: s.rpg.fury,
             prompt,
         }

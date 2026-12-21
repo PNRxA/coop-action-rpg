@@ -312,7 +312,7 @@ impl Game {
             let detail = if p.broken {
                 "unreadable save (delete only)".to_owned()
             } else {
-                let mut d = format!("Level {}", p.level);
+                let mut d = format!("Combat {}  Total {}", p.level, p.total);
                 if let Some(t) = p.title {
                     d.push_str(&format!("  -  {t}"));
                 }
@@ -395,8 +395,9 @@ impl Game {
         info.add_child(&outlined(&c.name, theme::COL_ACCENT, 16));
         info.add_child(&outlined(
             &format!(
-                "Level {}{}",
+                "Combat {}  Total {}{}",
                 crate::logic::social::shown_level(c),
+                c.total_level(),
                 c.title_text()
                     .map(|t| format!("  \"{t}\""))
                     .unwrap_or_default()
@@ -553,7 +554,7 @@ impl Game {
         let info = self.profiles().into_iter().find(|p| p.id == id);
         let what = info.map_or_else(
             || id.to_owned(),
-            |p| format!("{} (Level {})", p.name, p.level),
+            |p| format!("{} (Combat {})", p.name, p.level),
         );
         let (shade, mut col) = Self::modal_frame("Delete character?");
         col.add_child(&outlined(&what, theme::COL_TEXT, 10));

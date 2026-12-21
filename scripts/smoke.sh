@@ -32,6 +32,14 @@
 #      waypoints (light, fast-travel, persisted unlocks); zone memory across leave/re-enter with
 #      two clients (the dead stay dead for the next authority; a rest brings them back)
 #
+#  16. skills (solo): running/jumping/fighting train the right skills, a kill's XP lands in the
+#      weapon skill, a skill levels up, a bought Stride node raises run speed
+#  17. skills: a version-4 save (one level + attributes) loads converted into skills
+#  18. skills (co-op): shared kill XP lands in each player's own weapon skill, each sees the
+#      other's combat / total level
+#
+# Since the skills rebalance enemies have 3x the HP and the bosses ~13x: the --hit-mul values of
+# the fight stages were scaled by the same factors to keep their fight lengths.
 # Regular enemies stay dead for minutes now (zone memory); fight stages that need repeated
 # kills pass --respawn=<secs> (test hook).
 #
@@ -61,7 +69,7 @@ kills_consistent() {
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
 
 echo "== solo"
-"$GODOT" --headless --path godot --quit-after 1800 -- --solo --bot --fight --zone=rootwound --respawn=12 --profile=smoke-solo >"$LOGS/solo.log" 2>&1
+"$GODOT" --headless --path godot --quit-after 1800 -- --solo --bot --fight --zone=rootwound --respawn=12 --hit-mul=3 --profile=smoke-solo >"$LOGS/solo.log" 2>&1
 grep -q "Session started (solo)" "$LOGS/solo.log" || fail "solo session did not start"
 grep -q "\[audio\] self-test ok" "$LOGS/solo.log" || fail "audio self-test (events/streams/buses)"
 grep -q "\[combat\] kill e=" "$LOGS/solo.log" || fail "solo fight bot killed nothing"
@@ -90,7 +98,7 @@ grep -q "economy self-test ok" "$LOGS/econ.log" || fail "economy self-test"
 no_errors "$LOGS/econ.log" || fail "errors in economy run"
 
 echo "== abilities (solo)"
-"$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --kit-bot --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound --hurt-self=6 --respawn=12 --profile=smoke-kit >"$LOGS/kit.log" 2>&1
+"$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --kit-bot --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound --hurt-self=6 --respawn=12 --hit-mul=3 --profile=smoke-kit >"$LOGS/kit.log" 2>&1
 grep -q "\[ability\] kit: bar=\[Cinder Bolt, Rootquake, Spore Veil\]" "$LOGS/kit.log" || fail "ability bar not set up"
 grep -q "\[ability\] cast " "$LOGS/kit.log" || fail "no ability was cast"
 grep -q "\[ability\] hit e=" "$LOGS/kit.log" || fail "no ability hit an enemy"
@@ -100,6 +108,41 @@ grep -q "\[kindle\] mend complete" "$LOGS/kit.log" || fail "Hearthmend never com
 grep -q "\[ability\] special " "$LOGS/kit.log" || fail "no charged heavy special"
 no_errors "$LOGS/kit.log" || fail "errors in the ability run"
 echo "   casts: $(grep -c "\[ability\] cast " "$LOGS/kit.log")  ability hits: $(grep -c "\[ability\] hit e=" "$LOGS/kit.log")  statuses: $(grep -cE "\[effect\] e=[0-9]+ \+" "$LOGS/kit.log")"
+
+echo "== skills (solo)"
+# A fight bot runs, jumps and fights: the right skills gain XP (running -> stride, jumps/dashes
+# -> vaulting, hits/kills -> the wielded short blade's skill, damage taken -> barkhide), a kill's
+# XP is split, a skill levels up, and the skill bot buys a Stride node that changes run speed.
+"$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=3 --respawn=12 --skill-bot --skill-xp=stride:470 --profile=smoke-skills >"$LOGS/skills.log" 2>&1
+grep -q "\[skills\] data: 18 skills" "$LOGS/skills.log" || fail "skills data not loaded"
+for k in stride vaulting thornblade; do
+  [ "$(grep -cE "\[skills\] xp .*$k\+[0-9]+" "$LOGS/skills.log")" -ge 2 ] || fail "no $k XP in play"
+done
+grep -qE "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \(own\) -> .*thornblade\+" "$LOGS/skills.log" || fail "kill XP did not go to the weapon skill"
+grep -qE "\[skills\] level up thornblade 1 -> [0-9]+" "$LOGS/skills.log" || fail "weapon skill never levelled up"
+BOUGHT=$(grep -oE "\[skills\] bought stride/light_feet rank 1: speed [0-9.]+ -> [0-9.]+" "$LOGS/skills.log" | head -1)
+[ -n "$BOUGHT" ] || fail "skill bot did not buy the first Stride node"
+echo "$BOUGHT" | awk '{ if (!($(NF) > $(NF-2))) exit 1 }' || fail "Stride node did not raise run speed ($BOUGHT)"
+grep -qE "\[skills\] avatar speed_mul now 1\.0[1-9]" "$LOGS/skills.log" || fail "faster run speed not applied to the avatar"
+no_errors "$LOGS/skills.log" || fail "errors in the skills run"
+echo "   $(grep -c "\[skills\] kill xp=" "$LOGS/skills.log") kill splits, $(grep -c "\[skills\] level up" "$LOGS/skills.log") level-ups, $(grep -c "\[skills\] bought" "$LOGS/skills.log") nodes bought"
+
+echo "== skills: old save migration"
+# A version-4 save (one level 22, Might/Vigor/Agility spent, a hammer) loads as skills.
+UD="${XDG_DATA_HOME:-$HOME/.local/share}/godot/app_userdata/coop-action-rpg"
+rm -rf "$UD/characters_smoke-mig" "$UD/characters_smoke-mig.account.json"
+mkdir -p "$UD/characters_smoke-mig"
+cat >"$UD/characters_smoke-mig/old-hero.json" <<'JSON'
+{"version": 4, "character": {"name": "Old Hero", "level": 22, "xp": 3000,
+ "attributes": {"might": 30, "vigor": 24, "agility": 9}, "points": 0, "coins": 77,
+ "equipment": {"Weapon": {"def": 103, "ilvl": 20}},
+ "kit": {"learned": ["cinder_bolt", "moonhook"], "bar": ["moonhook", null, null]}}}
+JSON
+"$GODOT" --headless --path godot --quit-after 600 -- --solo --zone=hub --profile=smoke-mig >"$LOGS/migrate.log" 2>&1
+grep -qE "\[save\] migrated v4 save 'Old Hero': combat (2[2-9]|3[0-9]) total [0-9]+ unspent [0-9]+ wall_jump=true double_jump=true skills=\[stonebreak 27" "$LOGS/migrate.log" || fail "v4 save not migrated fairly"
+grep -q "Session started (solo) as Old Hero" "$LOGS/migrate.log" || fail "migrated character did not play"
+no_errors "$LOGS/migrate.log" || fail "errors loading a migrated save"
+grep -q '"version": 5' "$UD/characters_smoke-mig/old-hero.json" || fail "migrated save was not written back as v5"
 
 echo "== zones"
 "$GODOT" --headless --path godot --quit-after 4000 -- --solo --bot --zone=hub --route=2,1 --profile=smoke-zones >"$LOGS/zones.log" 2>&1
@@ -148,7 +191,7 @@ for pair in "sa Bravo" "sb Alpha"; do
   grep -q "\[social\] emote from $2: " "$LOGS/$1.log" || fail "$1 never saw an emote from $2"
   grep -q "\[social\] chat bubble $2: hi! $2 here" "$LOGS/$1.log" || fail "$1 never saw $2's chat bubble"
   grep -q "\[social\] profile $2: Lv[0-9]* title='Newcomer' gear=[0-9]" "$LOGS/$1.log" || fail "$1 never got $2's profile (title)"
-  grep -q "\[social\] inspect $2 Lv[0-9]* gear=" "$LOGS/$1.log" || fail "$1 could not inspect $2"
+  grep -q "\[social\] inspect $2 combat=[0-9]* gear=" "$LOGS/$1.log" || fail "$1 could not inspect $2"
   grep -q "\[social\] self-test ok" "$LOGS/$1.log" || fail "social self-test in $1"
   no_errors "$LOGS/$1.log" || fail "errors in $1"
 done
@@ -156,10 +199,10 @@ done
 echo "== shared combat (rootwound)"
 # Alpha is invulnerable so it is always up to revive Bravo (rootwound's stonehorn knocks
 # bots into the thorn pit); hits on players are covered by Bravo and the kind stages.
-"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=3 --invulnerable --respawn=6 --profile=fight-a >"$LOGS/fa.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 --profile=fight-a >"$LOGS/fa.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=3 --down-after=14 --respawn=6 --profile=fight-b >"$LOGS/fb.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 --profile=fight-b >"$LOGS/fb.log" 2>&1 &
 B=$!
 wait "$A" "$B"
 AID=$(wid "$LOGS/fa.log"); BID=$(wid "$LOGS/fb.log")
@@ -188,13 +231,13 @@ no_errors "$LOGS/fa.log" && no_errors "$LOGS/fb.log" || fail "errors in combat l
 echo "== authority quits mid-fight"
 # Rootwound is a level-5 mixed group: level-1 test bots hit harder (--hit-mul) and, where only
 # the authority hand-over is under test, take no damage (bots get knocked into the thorn pit).
-"$GODOT" --headless --path godot --quit-after 2500 -- --connect="$URL" --world=mig --zone=rootwound --name=Alpha --bot --fight --hit-mul=3 --invulnerable --respawn=12 --profile=mig-a >"$LOGS/ma.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 2500 -- --connect="$URL" --world=mig --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-a >"$LOGS/ma.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Bravo --bot --fight --hit-mul=3 --invulnerable --respawn=12 --profile=mig-b >"$LOGS/mb.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-b >"$LOGS/mb.log" 2>&1 &
 B=$!
 sleep 1  # Bravo must be older than Charlie (it inherits the zone)
-"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Charlie --bot --fight --hit-mul=3 --invulnerable --respawn=12 --profile=mig-c >"$LOGS/mc.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 5000 -- --connect="$URL" --world=mig --zone=rootwound --name=Charlie --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=mig-c >"$LOGS/mc.log" 2>&1 &
 C=$!
 wait "$A" "$B" "$C"
 BID=$(wid "$LOGS/mb.log")
@@ -211,13 +254,13 @@ for l in ma mb mc; do
 done
 
 echo "== authority changes zone mid-fight"
-"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Alpha --bot --fight --hit-mul=3 --invulnerable --zone-hop-after=12 --respawn=12 --profile=hop-a >"$LOGS/ha.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --zone-hop-after=12 --respawn=12 --profile=hop-a >"$LOGS/ha.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Bravo --bot --fight --hit-mul=3 --invulnerable --respawn=12 --profile=hop-b >"$LOGS/hb.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-b >"$LOGS/hb.log" 2>&1 &
 B=$!
 sleep 1  # Bravo must be older than Charlie (it inherits the zone)
-"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Charlie --bot --fight --hit-mul=3 --invulnerable --respawn=12 --profile=hop-c >"$LOGS/hc.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 4500 -- --connect="$URL" --world=hop --zone=rootwound --name=Charlie --bot --fight --hit-mul=9 --invulnerable --respawn=12 --profile=hop-c >"$LOGS/hc.log" 2>&1 &
 C=$!
 wait "$A" "$B" "$C"
 AID=$(wid "$LOGS/ha.log"); BID=$(wid "$LOGS/hb.log")
@@ -236,6 +279,25 @@ for l in ha hb hc; do
   kills_consistent "$LOGS/$l.log" || fail "kill numbering in $l"
   no_errors "$LOGS/$l.log" || fail "errors in $l"
 done
+
+echo "== skills (co-op)"
+# Alpha is trained to combat level 9; both fight in mossgate_walk. Bravo must see Alpha's
+# combat level, and kill XP must land in each player's own weapon skill (also for kills the
+# other one made while they were fighting nearby: assist / shared).
+"$GODOT" --headless --path godot --quit-after 3600 -- --connect="$URL" --world=skills --zone=mossgate_walk --name=Alpha --bot --fight --hit-mul=6 --invulnerable --respawn=8 --skill-xp=thornblade:6000,barkhide:6000,emberlore:6000 --profile=skills-a >"$LOGS/ska.log" 2>&1 &
+A=$!
+sleep 1
+"$GODOT" --headless --path godot --quit-after 3600 -- --connect="$URL" --world=skills --zone=mossgate_walk --name=Bravo --bot --fight --hit-mul=6 --invulnerable --respawn=8 --profile=skills-b >"$LOGS/skb.log" 2>&1 &
+B=$!
+wait "$A" "$B"
+ACOMBAT=$(grep -oE "\[skills\] session: combat [0-9]+" "$LOGS/ska.log" | head -1 | grep -oE "[0-9]+$")
+[ "${ACOMBAT:-1}" -ge 5 ] || fail "Alpha's test skills did not raise combat level ($ACOMBAT)"
+grep -qE "\[skills\] ally Alpha combat $ACOMBAT total [0-9]+" "$LOGS/skb.log" || fail "Bravo did not see Alpha's combat level $ACOMBAT"
+grep -qE "\[skills\] ally Bravo combat 1 total 18" "$LOGS/ska.log" || fail "Alpha did not see Bravo's combat/total level"
+grep -qE "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \((assist|shared)\) -> .*thornblade\+" "$LOGS/skb.log" || fail "no shared kill XP in Bravo's weapon skill"
+grep -qE "\[skills\] kill xp=" "$LOGS/ska.log" || fail "Alpha got no kill XP"
+no_errors "$LOGS/ska.log" && no_errors "$LOGS/skb.log" || fail "errors in the co-op skills run"
+echo "   Alpha combat $ACOMBAT; Bravo kill splits: own $(grep -c "(own) ->" "$LOGS/skb.log"), assist $(grep -c "(assist) ->" "$LOGS/skb.log"), shared $(grep -c "(shared) ->" "$LOGS/skb.log")"
 
 echo "== shared gate (mossgate_walk)"
 "$GODOT" --headless --path godot --quit-after 3000 -- --connect="$URL" --world=gate --zone=mossgate_walk --name=Alpha --bot --route= --pull-levers-after=5 --profile=gate-a >"$LOGS/ga.log" 2>&1 &
@@ -257,18 +319,18 @@ for l in ga gb gc; do no_errors "$LOGS/$l.log" || fail "errors in $l"; done
 
 echo "== enemy roster (solo, each kind)"
 for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite; do
-  "$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --zone=rootwound --enemies=$k --hit-mul=3 --respawn=12 --profile=kind-$k >"$LOGS/kind-$k.log" 2>&1
+  "$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --zone=rootwound --enemies=$k --hit-mul=9 --respawn=12 --profile=kind-$k >"$LOGS/kind-$k.log" 2>&1
   grep -q "\[combat\] kill e=.* k=$k " "$LOGS/kind-$k.log" || fail "solo bot killed no $k"
   no_errors "$LOGS/kind-$k.log" || fail "errors fighting $k"
   echo "   $k: $(grep -c "\[combat\] kill e=" "$LOGS/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$LOGS/kind-$k.log")x"
 done
-"$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --zone=rootwound --all-elite --hit-mul=3 --respawn=12 --profile=kind-elite >"$LOGS/elite.log" 2>&1
+"$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --zone=rootwound --all-elite --hit-mul=9 --respawn=12 --profile=kind-elite >"$LOGS/elite.log" 2>&1
 grep -q "\[enemies\] elite e=.* Shielded" "$LOGS/elite.log" || fail "no shielded elite"
 grep -q "\[combat\] kill e=" "$LOGS/elite.log" || fail "no elite kill"
 no_errors "$LOGS/elite.log" || fail "errors with elites"
 
 echo "== boss (solo)"
-"$GODOT" --headless --path godot --quit-after 9000 -- --solo --bot --fight --zone=shardcrown_arena --hit-mul=20 --invulnerable --profile=boss-solo >"$LOGS/boss-solo.log" 2>&1
+"$GODOT" --headless --path godot --quit-after 9000 -- --solo --bot --fight --zone=shardcrown_arena --hit-mul=260 --invulnerable --profile=boss-solo >"$LOGS/boss-solo.log" 2>&1
 for want in "\[boss\] intro 1" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" "\[boss\] victory over colossus e=[0-9]* first=" "\[boss\] arena gate opened"; do
   grep -q -- "$want" "$LOGS/boss-solo.log" || fail "solo boss: missing '$want'"
 done
@@ -276,13 +338,13 @@ no_errors "$LOGS/boss-solo.log" || fail "errors in the solo boss fight"
 
 echo "== boss (co-op: late joiner, authority quits mid-fight)"
 # (Combo finishers made the party hit harder: --hit-mul keeps the fight longer than Alpha stays.)
-"$GODOT" --headless --path godot --quit-after 4400 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Alpha --bot --fight --hit-mul=3.5 --invulnerable --profile=boss-a >"$LOGS/bossa.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 4400 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Alpha --bot --fight --hit-mul=45 --invulnerable --profile=boss-a >"$LOGS/bossa.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Bravo --bot --fight --hit-mul=3.5 --invulnerable --profile=boss-b >"$LOGS/bossb.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Bravo --bot --fight --hit-mul=45 --invulnerable --profile=boss-b >"$LOGS/bossb.log" 2>&1 &
 B=$!
 sleep 12
-"$GODOT" --headless --path godot --quit-after 14000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Charlie --bot --fight --hit-mul=3.5 --invulnerable --profile=boss-c >"$LOGS/bossc.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 14000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Charlie --bot --fight --hit-mul=45 --invulnerable --profile=boss-c >"$LOGS/bossc.log" 2>&1 &
 C=$!
 wait "$A" "$B" "$C"
 AID=$(wid "$LOGS/bossa.log"); BID=$(wid "$LOGS/bossb.log")
@@ -349,7 +411,7 @@ echo "== zone memory (two clients: kills persist across leave/re-enter, a rest r
 "$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=memory --zone=hub --name=Bravo --bot --route= --invulnerable --enter-zone-after=40:rootwound --rest-after=55 --profile=mem-b >"$LOGS/memb.log" 2>&1 &
 B=$!
 sleep 2
-"$GODOT" --headless --path godot --quit-after 4000 -- --connect="$URL" --world=memory --zone=rootwound --name=Alpha --bot --fight --hit-mul=8 --invulnerable --profile=mem-a >"$LOGS/mema.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 4000 -- --connect="$URL" --world=memory --zone=rootwound --name=Alpha --bot --fight --hit-mul=24 --invulnerable --profile=mem-a >"$LOGS/mema.log" 2>&1 &
 A=$!
 wait "$A" "$B"
 BID=$(wid "$LOGS/memb.log")
@@ -362,20 +424,20 @@ for l in mema memb; do no_errors "$LOGS/$l.log" || fail "errors in $l"; done
 echo "   $(grep -oE "memory: [0-9]+ enemies, [0-9]+ still down \(empty [0-9]+s\)" "$LOGS/memb.log" | head -1)"
 
 echo "== second boss (solo)"
-"$GODOT" --headless --path godot --quit-after 12000 -- --solo --bot --fight --zone=wraith_arena --hit-mul=20 --invulnerable --profile=boss2-solo >"$LOGS/boss2-solo.log" 2>&1
+"$GODOT" --headless --path godot --quit-after 12000 -- --solo --bot --fight --zone=wraith_arena --hit-mul=260 --invulnerable --profile=boss2-solo >"$LOGS/boss2-solo.log" 2>&1
 for want in "\[boss\] intro 1 e=[0-9]* (Kilnwraith)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" "\[boss\] victory over kilnwraith e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss2)"; do
   grep -q -- "$want" "$LOGS/boss2-solo.log" || fail "solo Kilnwraith: missing '$want'"
 done
 no_errors "$LOGS/boss2-solo.log" || fail "errors in the solo Kilnwraith fight"
 
 echo "== second boss (co-op: late joiner, authority quits mid-fight)"
-"$GODOT" --headless --path godot --quit-after 4400 -- --connect="$URL" --world=boss2 --zone=wraith_arena --name=Alpha --bot --fight --hit-mul=6 --invulnerable --profile=boss2-a >"$LOGS/boss2a.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 4400 -- --connect="$URL" --world=boss2 --zone=wraith_arena --name=Alpha --bot --fight --hit-mul=78 --invulnerable --profile=boss2-a >"$LOGS/boss2a.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=boss2 --zone=wraith_arena --name=Bravo --bot --fight --hit-mul=6 --invulnerable --profile=boss2-b >"$LOGS/boss2b.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=boss2 --zone=wraith_arena --name=Bravo --bot --fight --hit-mul=78 --invulnerable --profile=boss2-b >"$LOGS/boss2b.log" 2>&1 &
 B=$!
 sleep 12
-"$GODOT" --headless --path godot --quit-after 14000 -- --connect="$URL" --world=boss2 --zone=wraith_arena --name=Charlie --bot --fight --hit-mul=6 --invulnerable --profile=boss2-c >"$LOGS/boss2c.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 14000 -- --connect="$URL" --world=boss2 --zone=wraith_arena --name=Charlie --bot --fight --hit-mul=78 --invulnerable --profile=boss2-c >"$LOGS/boss2c.log" 2>&1 &
 C=$!
 wait "$A" "$B" "$C"
 BID=$(wid "$LOGS/boss2b.log")

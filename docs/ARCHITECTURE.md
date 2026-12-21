@@ -90,7 +90,8 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Chat | anyone | `Event::Chat` (world-wide; bubbles over heads in the zone) |
 | Level, title, equipped gear (nameplates, inspect) | each player | `Event::Profile(PlayerProfile)` (v6, zone; re-sent on change, on zone entry and when someone joins the zone) |
 | Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
-| XP | every player grants itself the kill's XP on `EntityDied` (shared) | — |
+| Skill XP | every player splits the kill's XP on `EntityDied` over the skills it used in that fight (its own hit ledger; allies get a share in skills used recently); all other skill XP is local | `PlayerState::{level (Combat), total_level, aura}` (v8), `SkillLevelUp` (v8) |
+| Skill auras | each player applies allies' aura bits to itself when near them | `PlayerState::aura` |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 | Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
 | Zone memory (an empty zone's enemies) | the last authority's snapshot, kept by the server | `ZoneWelcome { entities, empty_secs }` (v7) |

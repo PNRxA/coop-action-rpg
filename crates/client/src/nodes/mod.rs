@@ -21,6 +21,7 @@ pub mod projectiles;
 pub mod props;
 pub mod remote_player;
 pub mod sheet_sprite;
+pub mod skill_toast;
 pub mod theme;
 mod ui;
 pub mod world_map;

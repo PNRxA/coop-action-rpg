@@ -22,6 +22,10 @@ pub struct Compendium {
     pub chests: u32,
     pub crafts: u32,
     pub bounties: u32,
+    /// Best skill numbers any character of the account reached (skills, save v5).
+    pub best_total: u32,
+    pub best_skill: u32,
+    pub best_combat: u32,
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).
@@ -52,6 +56,12 @@ pub enum Metric {
     Chests,
     Crafts,
     Bounties,
+    /// Highest Total level of any character.
+    TotalLevel,
+    /// Highest level of any single skill.
+    SkillLevel,
+    /// Highest Combat level.
+    CombatLevel,
 }
 
 impl Metric {
@@ -65,6 +75,9 @@ impl Metric {
             Metric::Chests => "Chests opened",
             Metric::Crafts => "Items crafted",
             Metric::Bounties => "Bounties completed",
+            Metric::TotalLevel => "Best Total level",
+            Metric::SkillLevel => "Best skill level",
+            Metric::CombatLevel => "Best Combat level",
         }
     }
 }
@@ -125,6 +138,14 @@ pub const MILESTONES: &[Milestone] = &[
     ms("crafts_12", Crafts, 12, Dye("starsteel")),
     ms("bounties_3", Bounties, 3, Title("notice_regular")),
     ms("bounties_12", Bounties, 12, StashRow),
+    ms("skill_10", SkillLevel, 10, Coins(120)),
+    ms("skill_25", SkillLevel, 25, Title("adept")),
+    ms("skill_50", SkillLevel, 50, Title("lanternmaster")),
+    ms("total_60", TotalLevel, 60, Title("many_hands")),
+    ms("total_150", TotalLevel, 150, StashRow),
+    ms("total_300", TotalLevel, 300, Title("ember_sage")),
+    ms("combat_10", CombatLevel, 10, Coins(150)),
+    ms("combat_25", CombatLevel, 25, Title("hearthguard")),
 ];
 
 /// Title catalogue: (id, text).
@@ -143,6 +164,11 @@ pub const TITLES: &[(&str, &str)] = &[
     ("treasure_nose", "Treasure Nose"),
     ("forgehand", "Forgehand"),
     ("notice_regular", "Board Regular"),
+    ("adept", "the Adept"),
+    ("lanternmaster", "Lanternmaster"),
+    ("many_hands", "of Many Hands"),
+    ("ember_sage", "Ember Sage"),
+    ("hearthguard", "Hearthguard"),
 ];
 
 /// Title everyone starts with.
@@ -174,7 +200,19 @@ impl Compendium {
             Metric::Chests => self.chests,
             Metric::Crafts => self.crafts,
             Metric::Bounties => self.bounties,
+            Metric::TotalLevel => self.best_total,
+            Metric::SkillLevel => self.best_skill,
+            Metric::CombatLevel => self.best_combat,
         }
+    }
+
+    /// Records a character's skill numbers (keeps the best); true if any went up.
+    pub fn see_skills(&mut self, total: u32, best_skill: u32, combat: u32) -> bool {
+        let before = (self.best_total, self.best_skill, self.best_combat);
+        self.best_total = self.best_total.max(total);
+        self.best_skill = self.best_skill.max(best_skill);
+        self.best_combat = self.best_combat.max(combat);
+        before != (self.best_total, self.best_skill, self.best_combat)
     }
 
     /// Records an item; returns true if it's new.
@@ -202,6 +240,8 @@ pub fn total(m: Metric, zones: usize) -> Option<u32> {
         Metric::Looks => Some(all_looks().len() as u32),
         Metric::EnemyKinds => Some(ENEMY_KINDS.len() as u32),
         Metric::Zones => Some(zones as u32),
+        Metric::SkillLevel | Metric::CombatLevel => Some(50),
+        Metric::TotalLevel => Some(900),
         _ => None,
     }
 }
@@ -259,5 +299,9 @@ mod tests {
         assert_eq!(c.value(Metric::EnemyKinds), 2);
         assert!(c.see_zone("hub"));
         assert_eq!(c.value(Metric::Zones), 1);
+        assert!(c.see_skills(40, 12, 9));
+        assert!(!c.see_skills(30, 10, 9), "keeps the best");
+        assert_eq!(c.value(Metric::SkillLevel), 12);
+        assert_eq!(c.value(Metric::TotalLevel), 40);
     }
 }

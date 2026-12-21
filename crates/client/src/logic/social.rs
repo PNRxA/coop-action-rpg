@@ -135,12 +135,25 @@ pub fn chat_secs(text: &str) -> f32 {
 /// nameplates / inspect / party). One place, so it can be re-pointed (e.g. at a derived
 /// combat level) without touching the screens.
 pub fn shown_level(c: &super::character::Character) -> u16 {
-    c.level
+    c.combat_level()
 }
 
-/// The progress bar under the HP bar: `(label, current, max)` (today: XP to the next level).
+/// The progress bar under the HP bar: `(label, current, max)`: the most recently trained
+/// skill's XP into its level (a full bar at max level).
 pub fn shown_progress(c: &super::character::Character) -> (&'static str, u32, u32) {
-    ("XP", c.xp, super::character::Character::xp_to_next(c.level))
+    let cat = super::skills::skills();
+    let def = c
+        .skills
+        .last
+        .as_deref()
+        .and_then(|id| cat.skill(id))
+        .unwrap_or_else(|| {
+            cat.weapon_skill(c.wielded().unwrap_or(super::stats::WeaponClass::ShortBlade))
+        });
+    match c.skills.progress(&def.id) {
+        (_, 0) => (def.name.as_str(), 1, 1),
+        (cur, need) => (def.name.as_str(), cur, need),
+    }
 }
 
 /// Compact counter for the HUD: `999`, `12.3k`, `1.2M`.

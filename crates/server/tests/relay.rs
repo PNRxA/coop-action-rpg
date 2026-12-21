@@ -806,9 +806,11 @@ async fn abilities_and_statuses_are_relayed() {
         other => panic!("{other:?}"),
     }
 
-    // Status masks ride on the snapshots and reach a late joiner.
+    // Status masks (and v7 total level / auras) ride on the snapshots and reach a late joiner.
     a.send(ClientMsg::State(PlayerState {
         status: 0b10_0000,
+        total_level: 77,
+        aura: 0b11,
         ..state_at(3.0)
     }))
     .await;
@@ -824,5 +826,33 @@ async fn abilities_and_statuses_are_relayed() {
     let zw = set_zone(&mut c, "rootwound").await;
     let alice = zw.players.iter().find(|p| p.id == wa.your_id).unwrap();
     assert_eq!(alice.state.unwrap().status, 0b10_0000);
+    assert_eq!(alice.state.unwrap().total_level, 77);
+    assert_eq!(alice.state.unwrap().aura, 0b11);
     assert_eq!(zw.entities[0].status, 0b100);
+    // A skill level-up flourish is relayed like any event.
+    a.send(ClientMsg::Event(GameEvent::SkillLevelUp {
+        skill: 3,
+        level: 12,
+        combat: 9,
+        total: 80,
+    }))
+    .await;
+    let m = c
+        .recv_until(|m| {
+            matches!(
+                m,
+                ServerMsg::Event {
+                    event: GameEvent::SkillLevelUp { .. },
+                    ..
+                }
+            )
+        })
+        .await;
+    assert!(matches!(
+        m,
+        ServerMsg::Event {
+            event: GameEvent::SkillLevelUp { level: 12, .. },
+            ..
+        }
+    ));
 }

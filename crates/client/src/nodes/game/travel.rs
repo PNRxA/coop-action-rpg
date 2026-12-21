@@ -684,9 +684,16 @@ impl Game {
         }
 
         s.zone.progress.last_zone = Some(id.to_owned());
-        if s.zone.progress.discovered.insert(id.to_owned()) {
+        let new = s.zone.progress.discovered.insert(id.to_owned());
+        if new {
             self.on_discovery(s, Discovery::Zone, id);
+        } else {
+            // Wayfaring: a known zone is worth a little (a new one a lot, `on_discovery`).
+            let x = crate::logic::skills::skills().xp.zone_enter;
+            self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
         }
+        // Stride trees: haste for a few seconds after entering a zone.
+        s.skills.on_zone_entered();
         s.zone.save_progress();
         s.zone.banner.set_text(&zone.name);
         s.zone.banner.set_visible(true);
@@ -855,6 +862,12 @@ impl Game {
             }
         }
         let feet = s.player.bind().feet();
+        // Wayfaring's map node shows every zone.
+        let shown = if self.character.bonuses().map_reveal > 0 {
+            s.zone.world.zones.keys().cloned().collect()
+        } else {
+            s.zone.progress.discovered.clone()
+        };
         let lit: Vec<(String, bool)> = s
             .zone
             .world
@@ -863,14 +876,7 @@ impl Game {
             .filter(|z| z.start || s.zone.progress.waypoints.contains(&z.id))
             .map(|z| (z.id.clone(), false))
             .collect();
-        let c = world_map::build(
-            &s.zone.world,
-            &s.zone.progress.discovered,
-            &s.zone.zone_id,
-            feet,
-            &party,
-            &lit,
-        );
+        let c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
         let c = s.zone.show_overlay(c);
         s.zone.overlay = Some(Overlay::Map(c));
         godot_print!("[zone] world map opened");
@@ -1039,8 +1045,17 @@ impl Game {
 
     /// Single entry point for exploration moments (first visit, secret, waypoint, lever).
     /// Rewards for exploring hook in here.
-    pub(super) fn on_discovery(&mut self, _s: &mut Session, what: Discovery, id: &str) {
+    pub(super) fn on_discovery(&mut self, s: &mut Session, what: Discovery, id: &str) {
         godot_print!("[zone] discovery {what:?}: {id}");
+        // Wayfaring (flat XP, scaled with its level; see skills.json `xp`).
+        let x = &crate::logic::skills::skills().xp;
+        let base = match what {
+            Discovery::Zone => x.zone_new,
+            Discovery::Secret => x.secret,
+            Discovery::Waypoint => x.waypoint,
+            Discovery::Lever => x.lever,
+        };
+        self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, base);
     }
 
     /// Rest: heal, and every dead enemy in the world comes back (online: `WorldRested` to the
@@ -1481,6 +1496,8 @@ impl Game {
                     p.hp = p.max_hp;
                 }
                 s.toast("Checkpoint reached");
+                let x = crate::logic::skills::skills().xp.shrine;
+                self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
                 s.zone
                     .events
                     .signals()
@@ -1568,6 +1585,8 @@ impl Game {
                     // Driven by the boss fight (`game/encounter.rs`), not a one-off.
                     return;
                 }
+                let x = crate::logic::skills::skills().xp.gate;
+                self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
                 self.share_prop(s, id);
             }
             PropEvent::LeverPulled { id } => {
@@ -1575,7 +1594,10 @@ impl Game {
                 self.on_discovery(s, Discovery::Lever, &id);
                 self.share_prop(s, id);
             }
-            PropEvent::Broken { .. } => {}
+            PropEvent::Broken { .. } => {
+                let x = crate::logic::skills::skills().xp.breakable;
+                s.skills.trainer.gleaned(x);
+            }
             PropEvent::Hazard { damage, from_x } => {
                 // Same victim-authoritative path as enemy hits (defence, downed/death, events).
                 self.combat_damage_player(s, damage, from_x, None);

@@ -73,9 +73,15 @@ pub struct StockRoll {
 
 /// The day's rotating rolls for `world` (identical for everyone in that world).
 pub fn stock_rolls(world: &str, day: u32) -> Vec<StockRoll> {
+    stock_rolls_n(world, day, 0)
+}
+
+/// [`stock_rolls`] plus `extra` slots (Haggling's back room): the extra slots come after the
+/// shared ones, so everyone still sees the same first slots.
+pub fn stock_rolls_n(world: &str, day: u32, extra: usize) -> Vec<StockRoll> {
     let b = balance();
     let mut rng = Rng::new(world_seed(world, day, 0x5409));
-    (0..b.shop.gear_slots)
+    (0..b.shop.gear_slots + extra)
         .map(|_| {
             let slot = EquipSlot::ALL[rng.below(EquipSlot::ALL.len() as u32) as usize];
             let rank_per_mille = rng.below(1000);
@@ -130,6 +136,39 @@ pub fn gear_stock(world: &str, day: u32, level: u16) -> Vec<Item> {
         .collect()
 }
 
+/// The rotating gear `c` sees: at its Combat level, plus its Haggling extra slots.
+pub fn gear_stock_for(c: &Character, world: &str, day: u32) -> Vec<Item> {
+    let extra = c.bonuses().shop_slots.max(0) as usize;
+    stock_rolls_n(world, day, extra)
+        .iter()
+        .map(|r| materialise(r, c.combat_level()))
+        .collect()
+}
+
+/// What `c` pays for one `item` (Combat-level price, Haggling discount).
+pub fn price_for(c: &Character, item: &Item) -> u32 {
+    let p = balance().buy_price(item, c.combat_level());
+    let d = c.bonuses().buy_discount_pct.clamp(0, 40) as u32;
+    (p * (100 - d) / 100).max(1)
+}
+
+/// What the merchant pays `c` for `item` (Haggling bonus; always below the buy price).
+pub fn sell_price_for(c: &Character, item: &Item) -> u32 {
+    let p = balance().sell_price(item);
+    p * (100 + c.bonuses().sell_bonus_pct.clamp(0, 100) as u32) / 100
+}
+
+/// Staples with their unit price for `c`.
+pub fn staples_for(c: &Character) -> Vec<(Item, u32)> {
+    staples(c.combat_level())
+        .into_iter()
+        .map(|(it, _)| {
+            let p = price_for(c, &it);
+            (it, p)
+        })
+        .collect()
+}
+
 /// Always-available staples with their unit price for a buyer of `level` (plus the kit items
 /// in stock at that level: relics, Lorestones, movement unlocks).
 pub fn staples(level: u16) -> Vec<(Item, u32)> {
@@ -160,12 +199,12 @@ pub fn is_sold_out(c: &Character, day: u32, index: usize) -> bool {
 
 /// Buys rotating item `index`.
 pub fn buy_gear(c: &mut Character, world: &str, day: u32, index: usize) -> Result<Item, ShopError> {
-    let stock = gear_stock(world, day, c.level);
+    let stock = gear_stock_for(c, world, day);
     let item = stock.get(index).cloned().ok_or(ShopError::NoItem)?;
     if is_sold_out(c, day, index) {
         return Err(ShopError::SoldOut);
     }
-    let price = balance().buy_price(&item, c.level);
+    let price = price_for(c, &item);
     if c.coins < price {
         return Err(ShopError::NotEnoughCoins(price));
     }
@@ -182,14 +221,14 @@ pub fn buy_gear(c: &mut Character, world: &str, day: u32, index: usize) -> Resul
 /// Buys `count` of a staple.
 pub fn buy_staple(c: &mut Character, def: u16, count: u16) -> Result<Item, ShopError> {
     if !balance().shop.staples.contains(&def)
-        && !crate::logic::kit::drops::shop_stock(c.level).contains(&def)
+        && !crate::logic::kit::drops::shop_stock(c.combat_level()).contains(&def)
     {
         return Err(ShopError::NotForSale);
     }
     // Relics and unlocks don't stack: one at a time.
     let max = super::items::item_def(def).map_or(1, |d| d.max_stack.max(1));
     let item = Item::new(def, count.clamp(1, max));
-    let price = balance().buy_price(&Item::new(def, 1), c.level) * u32::from(item.count);
+    let price = price_for(c, &Item::new(def, 1)) * u32::from(item.count);
     if c.coins < price {
         return Err(ShopError::NotEnoughCoins(price));
     }
@@ -203,8 +242,8 @@ pub fn buy_staple(c: &mut Character, def: u16, count: u16) -> Result<Item, ShopE
 
 /// Sells the whole stack in bag slot `i`; it goes to the front of the buy-back list.
 pub fn sell(c: &mut Character, i: usize) -> Result<u32, ShopError> {
+    let price = sell_price_for(c, c.bag.get(i).ok_or(ShopError::NoItem)?);
     let item = c.bag.take(i).ok_or(ShopError::NoItem)?;
-    let price = balance().sell_price(&item);
     c.coins = c.coins.saturating_add(price);
     c.econ.buyback.insert(0, SoldItem { item, price });
     c.econ.buyback.truncate(balance().prices.buyback_slots);
@@ -319,7 +358,10 @@ mod tests {
         assert_eq!(buy_staple(&mut c, 101, 1), Err(ShopError::NotForSale));
         // Kit stock: relics come one at a time, at their data price.
         let mut k = Character::new("K");
-        k.level = 5;
+        let xp = crate::logic::skills::skills().xp_for_level(5);
+        for id in ["thornblade", "barkhide", "emberlore"] {
+            k.skills.xp.insert(id.into(), xp);
+        }
         k.coins = 10_000;
         let wick = crate::logic::kit::RELIC_ITEM_BASE
             + crate::logic::kit::kit()
@@ -362,6 +404,29 @@ mod tests {
             buy_back(&mut c, 0),
             Err(ShopError::NotEnoughCoins(_))
         ));
+    }
+
+    #[test]
+    fn haggling_changes_prices_and_stock() {
+        let mut c = Character::new("H");
+        let it = Item::new(RED_TONIC, 1);
+        let full = price_for(&c, &it);
+        let mut tonics = Item::new(RED_TONIC, 10);
+        tonics.ilvl = 1;
+        let sell = sell_price_for(&c, &tonics);
+        let base = gear_stock_for(&c, "w", 3);
+        assert_eq!(base, gear_stock("w", 3, 1));
+        c.skills.xp.insert(
+            "haggling".into(),
+            crate::logic::skills::skills().xp_for_level(40),
+        );
+        c.skills.auto_spend("haggling");
+        assert!(price_for(&c, &it) < full);
+        assert!(sell_price_for(&c, &tonics) > sell);
+        assert!(sell_price_for(&c, &it) < price_for(&c, &it));
+        let more = gear_stock_for(&c, "w", 3);
+        assert!(more.len() > base.len());
+        assert_eq!(&more[..base.len()], &base[..], "shared slots stay the same");
     }
 
     #[test]

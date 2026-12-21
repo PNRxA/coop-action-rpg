@@ -20,15 +20,18 @@ use super::items::{
     part_variants,
 };
 use super::kit::progress::KitSave;
-use super::kit::relic::{RelicError, can_wear};
-use super::stats::{
-    Attribute, Attributes, CombatProfile, MAX_LEVEL, POINTS_PER_LEVEL, StatBlock, base_stats,
-};
+use super::kit::relic::{Bonuses, RelicError, can_wear};
+use super::skills::effects::tree_bonuses;
+use super::skills::migrate::{Legacy, OLD_DOUBLE_JUMP_LEVEL, OLD_WALL_JUMP_LEVEL, migrate};
+use super::skills::{LevelUp, SkillSave, skills};
+use super::stats::{CombatProfile, StatBlock, WeaponClass, base_stats};
 
 /// 3: economy update (`econ`: title, bounties, buy-back, shop purchases; item `upgrades`).
 /// 4: abilities and relics (`kit`: learned abilities, ability bar, worn relics, movement
-/// unlocks). v3 saves load as-is (the kit defaults; level unlocks are applied on load).
-pub const SAVE_VERSION: u32 = 4;
+/// unlocks). v3 saves load as-is (the kit defaults).
+/// 5: use-based skills (`skills`: XP per skill, bought tree nodes) replace the single level,
+/// level XP and attribute points; v1-v4 saves are converted (`skills::migrate`).
+pub const SAVE_VERSION: u32 = 5;
 /// Share of carried coins dropped on death, percent.
 pub const DEATH_COIN_PCT: u32 = 10;
 
@@ -54,7 +57,8 @@ pub enum Look {
 pub enum EquipError {
     NoItem,
     NotEquippable,
-    LevelTooLow(u16),
+    /// Needs a skill (name) at a level (`Combat` for combat level).
+    Requires(String, u16),
     BagFull,
 }
 
@@ -63,7 +67,7 @@ impl std::fmt::Display for EquipError {
         match self {
             EquipError::NoItem => write!(f, "nothing there"),
             EquipError::NotEquippable => write!(f, "can't equip that"),
-            EquipError::LevelTooLow(l) => write!(f, "requires level {l}"),
+            EquipError::Requires(what, l) => write!(f, "requires {what} {l}"),
             EquipError::BagFull => write!(f, "bag is full"),
         }
     }
@@ -75,11 +79,8 @@ pub struct Character {
     pub name: String,
     /// Base look chosen in the creator (also the "under-layer" when a gear slot is empty).
     pub appearance: Appearance,
-    pub level: u16,
-    pub xp: u32,
-    pub attributes: Attributes,
-    /// Unspent attribute points.
-    pub points: u16,
+    /// Use-based skills: XP per skill and bought tree nodes (save v5).
+    pub skills: SkillSave,
     pub coins: u32,
     pub bag: Inventory,
     pub equipment: BTreeMap<EquipSlot, Item>,
@@ -123,10 +124,7 @@ impl Character {
         let mut c = Self {
             name: name.into(),
             appearance: Appearance::default(),
-            level: 1,
-            xp: 0,
-            attributes: Attributes::default(),
-            points: 0,
+            skills: SkillSave::default(),
             coins: 0,
             bag: Inventory::default(),
             equipment: BTreeMap::new(),
@@ -159,21 +157,99 @@ impl Character {
     pub fn stats(&self) -> StatBlock {
         self.equipment
             .values()
-            .fold(base_stats(self.level, &self.attributes), |acc, it| {
-                acc + it.stats()
-            })
-            + self.kit.bonuses().stats
+            .fold(base_stats(), |acc, it| acc + it.stats())
+            + self.bonuses().stats
+    }
+
+    /// Class of the wielded weapon (none = unarmed).
+    pub fn wielded(&self) -> Option<WeaponClass> {
+        self.equipment
+            .get(&EquipSlot::Weapon)
+            .and_then(|w| w.def())
+            .and_then(|d| d.weapon_class())
+    }
+
+    /// Worn relics plus bought skill-tree nodes (weapon trees only for the wielded class):
+    /// everything the kit, stats, loot, shop and forge read.
+    pub fn bonuses(&self) -> Bonuses {
+        self.kit
+            .bonuses()
+            .merged(&tree_bonuses(&self.skills, self.wielded()))
+    }
+
+    /// Skill-tree bonuses alone.
+    pub fn tree_bonuses(&self) -> Bonuses {
+        tree_bonuses(&self.skills, self.wielded())
+    }
+
+    // -- skills ---------------------------------------------------------------------------------
+
+    /// The one number for enemy/loot scaling, the merchant and other players.
+    pub fn combat_level(&self) -> u16 {
+        self.skills.combat_level()
+    }
+
+    /// Sum of every skill's level (relic slots, the summary).
+    pub fn total_level(&self) -> u32 {
+        self.skills.total_level()
+    }
+
+    pub fn skill_level(&self, id: &str) -> u16 {
+        self.skills.level(id)
+    }
+
+    /// Level of the skill that trains the wielded weapon (1 unarmed).
+    pub fn weapon_skill_level(&self) -> u16 {
+        self.wielded()
+            .map_or(1, |c| self.skills.level(&skills().weapon_skill(c).id))
+    }
+
+    /// Adds skill XP (plus the tree's own XP bonus); returns the level-up. Abilities a new
+    /// level can't grant by itself (nodes are bought), so nothing else changes here.
+    pub fn add_skill_xp(&mut self, id: &str, xp: u32) -> Option<LevelUp> {
+        let bonus = self
+            .tree_bonuses()
+            .skill_xp_pct
+            .get(id)
+            .copied()
+            .unwrap_or(0)
+            .max(0) as u32;
+        self.skills.add_xp(id, xp * (100 + bonus) / 100)
+    }
+
+    /// Buys a rank of a tree node; abilities/unlocks follow at once.
+    pub fn buy_node(&mut self, skill: &str, node: &str) -> Result<u8, super::skills::BuyError> {
+        let r = self.skills.buy(skill, node)?;
+        self.sync_kit();
+        Ok(r)
+    }
+
+    /// Free respec of one tree. Relics beyond the slots never change (slots follow total level).
+    pub fn respec(&mut self, skill: &str) -> u32 {
+        let n = self.skills.respec(skill);
+        self.sync_kit();
+        n
     }
 
     // -- kit (abilities, relics, movement) ------------------------------------------------------
 
-    /// Applies level unlocks (abilities); returns the names of newly learned abilities.
+    /// Applies tree-granted abilities to the kit (new ones go on an empty bar slot; ones a
+    /// respec took away leave the bar). Returns the names of newly granted abilities.
     pub fn sync_kit(&mut self) -> Vec<String> {
-        self.kit.sync_level(self.level)
+        let granted = self.tree_bonuses().abilities;
+        self.kit.set_granted(&granted)
     }
 
     pub fn relic_slots(&self) -> usize {
-        super::kit::kit().relic_slots_at(self.level)
+        skills().relic_slots(self.total_level())
+    }
+
+    pub fn has_wall_jump(&self) -> bool {
+        self.kit.moves.wall_jump || self.bonuses().wall_jump > 0
+    }
+
+    pub fn has_double_jump(&self) -> bool {
+        self.kit.moves.double_jump || self.bonuses().double_jump > 0
     }
 
     /// Wears the relic in bag slot `index`.
@@ -182,7 +258,12 @@ impl Character {
         let Some(ItemKind::Relic(num)) = item.def().map(|d| d.kind) else {
             return Err(RelicError::NotARelic);
         };
-        can_wear(&self.kit.relic_nums(), num, self.relic_slots(), self.level)?;
+        can_wear(
+            &self.kit.relic_nums(),
+            num,
+            self.relic_slots(),
+            self.combat_level(),
+        )?;
         let item = self.bag.take(index).ok_or(RelicError::NotARelic)?;
         self.kit.relics.push(item);
         Ok(())
@@ -229,56 +310,7 @@ impl Character {
     }
 
     pub fn combat(&self) -> CombatProfile {
-        let class = self
-            .equipment
-            .get(&EquipSlot::Weapon)
-            .and_then(|w| w.def())
-            .and_then(|d| d.weapon_class());
-        CombatProfile::new(&self.stats(), class)
-    }
-
-    // -- progression ----------------------------------------------------------------------------
-
-    pub fn xp_to_next(level: u16) -> u32 {
-        super::balance::balance().xp_to_next(level)
-    }
-
-    /// Adds XP; returns the number of levels gained. Each level grants attribute points.
-    pub fn add_xp(&mut self, xp: u32) -> u16 {
-        if self.level >= MAX_LEVEL {
-            return 0;
-        }
-        self.xp = self.xp.saturating_add(xp);
-        let mut gained = 0;
-        while self.level < MAX_LEVEL && self.xp >= Self::xp_to_next(self.level) {
-            self.xp -= Self::xp_to_next(self.level);
-            self.level += 1;
-            gained += 1;
-        }
-        if self.level >= MAX_LEVEL {
-            self.xp = 0;
-        }
-        self.points += gained * POINTS_PER_LEVEL;
-        if gained > 0 {
-            // Abilities unlocked by the new level are learned right away.
-            self.kit.sync_level(self.level);
-        }
-        gained
-    }
-
-    pub fn spend_point(&mut self, a: Attribute) -> bool {
-        if self.points == 0 {
-            return false;
-        }
-        self.points -= 1;
-        *self.attributes.get_mut(a) += 1;
-        true
-    }
-
-    /// Free respec: all spent points come back.
-    pub fn reset_points(&mut self) {
-        self.points += self.attributes.total();
-        self.attributes = Attributes::default();
+        CombatProfile::new(&self.stats(), self.wielded()).with_bonuses(&self.bonuses())
     }
 
     /// Coins lost on death (the caller drops them in the world to be picked up again).
@@ -304,11 +336,24 @@ impl Character {
         Ok(())
     }
 
+    /// What an item asks for: `(what, level, met)`, none without a requirement. Gear asks for
+    /// Combat level (with one base item per weapon class, a weapon-skill gate would lock a
+    /// class away before it could be trained; the weapon skill is what makes it strong).
+    pub fn requirement(&self, def: &super::items::ItemDef) -> Option<(String, u16, bool)> {
+        (def.level_req > 1).then(|| {
+            (
+                "Combat level".to_owned(),
+                def.level_req,
+                self.combat_level() >= def.level_req,
+            )
+        })
+    }
+
     pub fn can_equip(&self, item: &Item) -> Result<EquipSlot, EquipError> {
         let def = item.def().ok_or(EquipError::NoItem)?;
         let slot = def.equip_slot().ok_or(EquipError::NotEquippable)?;
-        if self.level < def.level_req {
-            return Err(EquipError::LevelTooLow(def.level_req));
+        if let Some((what, l, false)) = self.requirement(def) {
+            return Err(EquipError::Requires(what, l));
         }
         Ok(slot)
     }
@@ -434,7 +479,7 @@ impl Character {
     /// Restores invariants after loading (unknown items dropped, ranges clamped).
     pub fn sanitize(&mut self) {
         self.appearance.sanitize();
-        self.level = self.level.clamp(1, MAX_LEVEL);
+        self.skills.sanitize();
         self.equipment
             .retain(|slot, it| it.def().and_then(|d| d.equip_slot()) == Some(*slot));
         self.wardrobe
@@ -455,7 +500,9 @@ impl Character {
         }
         // Kit: level unlocks, unknown entries dropped, relics beyond the slots back to the bag
         // (kept worn if the bag is full, so nothing is ever lost).
-        for it in self.kit.sanitize(self.level) {
+        let granted = self.tree_bonuses().abilities;
+        let slots = self.relic_slots();
+        for it in self.kit.sanitize(&granted, slots) {
             if let Err(it) = self.bag.add(it) {
                 self.kit.relics.push(it);
             }
@@ -479,11 +526,19 @@ impl Character {
         let ch = v.get("character").cloned().unwrap_or(Value::Null);
         let mut c = match version {
             0 | 1 => migrate_v1(ch)?,
-            // v2 -> v3 -> v4 only added fields (`econ`, item `upgrades`, `kit`), which default.
+            // v2 -> v3 -> v4 only added fields (`econ`, item `upgrades`, `kit`), which default;
+            // v4 -> v5 replaced the level with skills.
+            2..=4 => migrate_v4(ch)?,
             _ => serde_json::from_value(ch)?,
         };
         c.sanitize();
         Ok(c)
+    }
+
+    /// Save version of a JSON save (1 if missing), for the "migrated" log line.
+    pub fn save_version_of(s: &str) -> Option<u32> {
+        let v: Value = serde_json::from_str(s).ok()?;
+        Some(v.get("version").and_then(Value::as_u64).unwrap_or(1) as u32)
     }
 
     /// Writes atomically (temp file + rename) so a crash can't corrupt the save.
@@ -500,6 +555,59 @@ impl Character {
     pub fn load_from(path: &Path) -> Result<Self, SaveError> {
         Self::from_json(&std::fs::read_to_string(path)?)
     }
+}
+
+/// The pre-skills progression fields of a v1-v4 save.
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(default)]
+struct OldAttributes {
+    might: u16,
+    vigor: u16,
+    agility: u16,
+}
+
+/// XP the old single level needed to go from `level` to `level + 1` (v4 balance data).
+fn old_xp_to_next(level: u16) -> u32 {
+    let l = u32::from(level.max(1));
+    30 + 12 * l * l
+}
+
+/// Converts the old level / XP / attributes into skills (`skills::migrate`) and keeps the
+/// movement unlocks the old level had given.
+fn apply_legacy(c: &mut Character, level: u16, xp: u32, attrs: OldAttributes) {
+    let level = level.clamp(1, skills().max_level);
+    c.skills = migrate(&Legacy {
+        level,
+        xp,
+        xp_to_next: old_xp_to_next(level),
+        might: attrs.might,
+        vigor: attrs.vigor,
+        agility: attrs.agility,
+        weapon: c.wielded(),
+    });
+    if level >= OLD_WALL_JUMP_LEVEL {
+        c.kit.moves.wall_jump = true;
+    }
+    if level >= OLD_DOUBLE_JUMP_LEVEL {
+        c.kit.moves.double_jump = true;
+    }
+}
+
+/// Version 2-4 saves: everything as today except `level`, `xp`, `attributes`, `points`.
+fn migrate_v4(mut v: Value) -> Result<Character, SaveError> {
+    let take = |v: &mut Value, k: &str| v.as_object_mut().and_then(|o| o.remove(k));
+    let level = take(&mut v, "level")
+        .and_then(|x| x.as_u64())
+        .unwrap_or(1)
+        .clamp(1, 50) as u16;
+    let xp = take(&mut v, "xp").and_then(|x| x.as_u64()).unwrap_or(0) as u32;
+    let attrs: OldAttributes = take(&mut v, "attributes")
+        .and_then(|a| serde_json::from_value(a).ok())
+        .unwrap_or_default();
+    take(&mut v, "points");
+    let mut c: Character = serde_json::from_value(v)?;
+    apply_legacy(&mut c, level, xp, attrs);
+    Ok(c)
 }
 
 fn tint_of(base: &Appearance, slot: Slot) -> Rgba8 {
@@ -562,9 +670,7 @@ fn migrate_v1(v: Value) -> Result<Character, SaveError> {
     if let Some(a) = old.appearance {
         c.appearance = a;
     }
-    c.level = old.level.unwrap_or(1).max(1);
-    c.xp = old.xp;
-    c.points = (c.level - 1) * POINTS_PER_LEVEL;
+    let level = old.level.unwrap_or(1).max(1);
     c.equipment.clear();
     for (slot, o) in &old.equipment {
         if let Some(it) =
@@ -578,6 +684,8 @@ fn migrate_v1(v: Value) -> Result<Character, SaveError> {
             let _ = c.bag.add(it);
         }
     }
+    // v1 had no attributes (its points were unspent).
+    apply_legacy(&mut c, level, old.xp, OldAttributes::default());
     Ok(c)
 }
 
@@ -613,14 +721,26 @@ mod tests {
         assert!(c.owns_look(Slot::Hair, 9), "hair is always free");
     }
 
+    /// Raises the combat skills so Combat level is `level`.
+    fn combat_at(c: &mut Character, level: u16) {
+        let xp = skills().xp_for_level(level);
+        for id in ["thornblade", "barkhide", "emberlore"] {
+            c.skills.xp.insert(id.into(), xp);
+        }
+        assert_eq!(c.combat_level(), level);
+    }
+
     #[test]
-    fn equip_swaps_and_respects_level() {
+    fn equip_swaps_and_respects_combat_level() {
         let mut c = Character::new("Ada");
         let before = c.stats();
         c.add_item(Item::new(204, 1)).unwrap(); // Riveted Helm, level 4
         let idx = c.bag.find(204).unwrap();
-        assert_eq!(c.equip(idx), Err(EquipError::LevelTooLow(4)));
-        c.add_xp(10_000);
+        assert_eq!(
+            c.equip(idx),
+            Err(EquipError::Requires("Combat level".into(), 4))
+        );
+        combat_at(&mut c, 6);
         assert_eq!(c.equip(idx), Ok(EquipSlot::Head));
         assert!(c.stats().get(Stat::Defence) > before.get(Stat::Defence));
         assert_eq!(
@@ -641,22 +761,47 @@ mod tests {
     }
 
     #[test]
-    fn levelling_grants_points() {
+    fn skills_level_and_trees_take_effect() {
         let mut c = Character::new("Ada");
-        assert_eq!(c.add_xp(10), 0);
-        let gained = c.add_xp(10_000);
-        assert!(gained >= 3);
-        assert_eq!(c.points, gained * POINTS_PER_LEVEL);
-        assert!(c.xp < Character::xp_to_next(c.level));
-        let atk = c.stats().get(Stat::Attack);
-        assert!(c.spend_point(Attribute::Might));
-        assert_eq!(c.stats().get(Stat::Attack), atk + 2);
-        c.reset_points();
-        assert_eq!(c.points, gained * POINTS_PER_LEVEL);
-        assert_eq!(c.attributes.total(), 0);
-        let mut capped = Character::new("x");
-        capped.add_xp(u32::MAX);
-        assert_eq!(capped.level, MAX_LEVEL);
+        assert_eq!((c.combat_level(), c.total_level()), (1, 18));
+        assert!(c.add_skill_xp("barkhide", 5).is_none());
+        let up = c
+            .add_skill_xp("barkhide", skills().xp_for_level(6))
+            .unwrap();
+        assert_eq!(up.to, 6);
+        let hp = c.stats().get(Stat::MaxHp);
+        c.buy_node("barkhide", "thick_skin").unwrap();
+        assert_eq!(c.stats().get(Stat::MaxHp), hp + 6);
+        assert_eq!(c.respec("barkhide"), 1);
+        assert_eq!(c.stats().get(Stat::MaxHp), hp);
+        // Weapon trees follow the wielded class (the starter blade).
+        c.add_skill_xp("thornblade", skills().xp_for_level(12));
+        let combo = c.combat().weapon.combo;
+        for n in ["thornblade_grip", "thornblade_edge", "thornblade_combo"] {
+            c.buy_node("thornblade", n).unwrap();
+        }
+        assert_eq!(c.combat().weapon.combo, combo + 1);
+        // Tree abilities go on the bar; a respec takes them away again.
+        c.add_skill_xp("emberlore", skills().xp_for_level(5));
+        c.buy_node("emberlore", "cinder_bolt").unwrap();
+        assert!(c.kit.knows("cinder_bolt"));
+        assert_eq!(c.kit.bar[0].as_deref(), Some("cinder_bolt"));
+        c.respec("emberlore");
+        assert!(!c.kit.knows("cinder_bolt"));
+        assert!(c.kit.bar[0].is_none());
+        // Movement unlocks.
+        assert!(!c.has_wall_jump());
+        c.add_skill_xp("vaulting", skills().xp_for_level(2));
+        c.buy_node("vaulting", "mossgrip").unwrap();
+        assert!(c.has_wall_jump() && !c.has_double_jump());
+        // XP bonus nodes boost their own skill.
+        c.add_skill_xp("wayfaring", skills().xp_for_level(45));
+        c.skills.auto_spend("wayfaring");
+        let before = c.skills.xp("wayfaring");
+        c.add_skill_xp("wayfaring", 100);
+        assert!(c.skills.xp("wayfaring") - before > 100);
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!(back, c);
     }
 
     #[test]
@@ -715,7 +860,7 @@ mod tests {
             value: 5,
         });
         c.add_item(it).unwrap();
-        c.add_xp(77);
+        c.add_skill_xp("stride", 77);
         c.coins = 42;
         c.set_look(Slot::Weapon, Some(Look::Hidden));
         let dir = std::env::temp_dir().join(format!("coop-save-test-{}", std::process::id()));
@@ -730,7 +875,7 @@ mod tests {
     fn rejects_future_saves() {
         let json = Character::new("x")
             .to_json()
-            .replace("\"version\": 4", "\"version\": 999");
+            .replace("\"version\": 5", "\"version\": 999");
         assert!(matches!(
             Character::from_json(&json),
             Err(SaveError::TooNew(999))
@@ -752,8 +897,10 @@ mod tests {
         }"#;
         let c = Character::from_json(v1).unwrap();
         assert_eq!(c.name, "Old Timer");
-        assert_eq!(c.level, 4);
-        assert_eq!(c.points, 9);
+        assert_eq!(c.combat_level(), 4);
+        // The long blade's skill carries the level; wall jump came with level 4.
+        assert_eq!(c.skill_level("longedge"), 4);
+        assert!(c.has_wall_jump() && c.kit.moves.wall_jump);
         assert_eq!(c.equipment[&EquipSlot::Weapon].def, 102);
         assert_eq!(c.equipment[&EquipSlot::Weapon].rarity, Rarity::Rare);
         let helm = c.bag.find(204).expect("helm migrated");
@@ -770,14 +917,18 @@ mod tests {
             "ilvl": 6, "affixes": [{"stat": "Crit", "value": 3}]}],
             "equipment": {"Weapon": {"def": 101}}, "owned_looks": [["Headgear", 2]]}}"#;
         let c = Character::from_json(v2).unwrap();
-        assert_eq!((c.name.as_str(), c.level, c.coins), ("Veteran", 7, 321));
+        assert_eq!(
+            (c.name.as_str(), c.combat_level(), c.coins),
+            ("Veteran", 7, 321)
+        );
         assert_eq!(c.bag.count_of(951), 4);
         assert_eq!(c.bag.get(2).unwrap().upgrades, 0);
         assert!(c.econ.title.is_none() && c.econ.bounties.is_empty());
         assert!(c.owns_look(Slot::Headgear, 2));
         // Saving writes the current version, which loads back identically.
         let json = c.to_json();
-        assert!(json.contains("\"version\": 4"));
+        assert!(json.contains("\"version\": 5"));
+        assert!(!json.contains("\"attributes\""));
         assert_eq!(Character::from_json(&json).unwrap(), c);
     }
 
@@ -789,7 +940,7 @@ mod tests {
         assert_eq!(c.name, "Min");
         assert!(c.equipment.is_empty(), "weapon in head slot dropped");
         assert_eq!(c.bag.count_of(951), 5);
-        assert_eq!(c.level, 1);
+        assert_eq!(c.combat_level(), 1);
     }
 
     #[test]
@@ -814,12 +965,43 @@ mod tests {
             "bag":[{"def":951,"count":2}]}}"#;
         let c = Character::from_json(v3).unwrap();
         assert!(c.kit.relics.is_empty());
-        // Abilities unlocked by level 7 are learned on load and fill the bar.
-        assert!(c.kit.learned.contains("cinder_bolt"));
+        // Abilities the old level 7 gave come from the migrated Emberlore tree and fill the bar.
+        assert!(c.kit.knows("cinder_bolt") && c.kit.knows("rootquake"));
         assert!(c.kit.bar.iter().all(Option::is_some));
-        assert!(c.kit.has_wall_jump(c.level));
+        assert!(c.has_wall_jump());
         let back = Character::from_json(&c.to_json()).unwrap();
         assert_eq!(back, c);
+    }
+
+    #[test]
+    fn migrates_v4_saves_fairly() {
+        // A v4 save: level 22, Might/Vigor/Agility spent, a hammer, abilities and relics.
+        let v4 = r#"{"version":4,"character":{"name":"Vet","level":22,"xp":3000,
+            "attributes":{"might":30,"vigor":24,"agility":9},"points":0,"coins":50,
+            "equipment":{"Weapon":{"def":103,"ilvl":20}},
+            "kit":{"learned":["cinder_bolt","moonhook"],"bar":["moonhook",null,null],
+                   "relics":[{"def":701}]}}}"#;
+        let c = Character::from_json(v4).unwrap();
+        assert_eq!(Character::save_version_of(v4), Some(4));
+        assert!(c.combat_level() >= 22, "combat {}", c.combat_level());
+        assert_eq!(c.skill_level("stonebreak"), 27, "level + might / 6");
+        assert_eq!(c.skill_level("barkhide"), 26);
+        // Unlocks earned by level stay; learned abilities and the bar stay.
+        assert!(c.kit.moves.wall_jump && c.kit.moves.double_jump);
+        assert!(c.kit.learned.contains("moonhook"));
+        assert_eq!(c.kit.bar[0].as_deref(), Some("moonhook"));
+        assert_eq!(c.kit.relics.len(), 1);
+        assert!(c.relic_slots() >= 4, "old level 22 had 4 relic slots");
+        // Trees are spent: at least as strong as a fresh character of the same combat level
+        // that spent its points the same way, and much stronger than a level-1 one.
+        let fresh = Character::new("New");
+        assert!(c.stats().get(Stat::MaxHp) > fresh.stats().get(Stat::MaxHp) + 60);
+        assert!(c.combat().hit_damage(false) > fresh.combat().hit_damage(false));
+        assert!(c.skills.unspent_total() <= 18 * 3);
+        // Loads back identically as v5.
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!(back, c);
+        assert_eq!(Character::save_version_of(&c.to_json()), Some(SAVE_VERSION));
     }
 
     #[test]
@@ -876,10 +1058,10 @@ mod tests {
             c.use_kit_item(i),
             Some(KitUse::Unlocked(MoveUnlock::DoubleJump))
         );
-        assert!(c.kit.has_double_jump(1));
+        assert!(c.has_double_jump());
         let i = c.bag.find(MOSSGRIP_CLAWS).unwrap();
         c.use_kit_item(i);
-        assert!(c.kit.has_wall_jump(1));
+        assert!(c.has_wall_jump());
         let back = Character::from_json(&c.to_json()).unwrap();
         assert!(back.kit.moves.double_jump && back.kit.moves.wall_jump);
         assert!(c.use_kit_item(c.bag.find(RED_TONIC).unwrap()).is_none());

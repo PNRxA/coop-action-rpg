@@ -46,7 +46,48 @@ pub struct RelicBonuses {
     /// Recharge of the lethal-blow save, seconds; 0 = off.
     pub cheat_death: i32,
     pub mend_heal_pct: i32,
+    // ---- Skill-tree effects (see `EffectKind`) ----
+    pub wall_jump: i32,
+    pub double_jump: i32,
+    pub weapon_damage_pct: i32,
+    pub combo_extra: i32,
+    pub reach_pct: i32,
+    pub swing_speed_pct: i32,
+    pub knockback_pct: i32,
+    pub special_power_pct: i32,
+    pub crit_damage_pct: i32,
+    pub sprint_pct: i32,
+    pub zone_haste_pct: i32,
+    pub ability_damage_pct: i32,
+    pub mend_cost_pct: i32,
+    pub mend_channel_pct: i32,
+    pub heal_power_pct: i32,
+    pub potion_heal_pct: i32,
+    pub upgrade_cost_pct: i32,
+    pub reroll_cost_pct: i32,
+    pub craft_cost_pct: i32,
+    pub salvage_bonus_pct: i32,
+    pub material_find_pct: i32,
+    pub gear_find_pct: i32,
+    pub gem_find_pct: i32,
+    pub buy_discount_pct: i32,
+    pub sell_bonus_pct: i32,
+    pub shop_slots: i32,
+    pub map_reveal: i32,
+    pub hazard_ward_pct: i32,
+    pub aura_damage: i32,
+    pub aura_defence: i32,
+    pub aura_regen: i32,
+    pub aura_power: i32,
+    pub shared_xp_pct: i32,
+    /// Abilities granted by bought tree nodes (ids).
+    pub abilities: Vec<String>,
+    /// Bonus XP per skill id (`SkillXpPct` nodes count for their own tree's skill).
+    pub skill_xp_pct: BTreeMap<String, i32>,
 }
+
+/// The same aggregate serves relics and skill-tree nodes.
+pub type Bonuses = RelicBonuses;
 
 /// Caps so stacking can't break the game.
 const CAP_COOLDOWN: i32 = 45;
@@ -54,7 +95,13 @@ const CAP_COST: i32 = 50;
 const CAP_ON_HIT: i32 = 40;
 
 impl RelicBonuses {
-    fn add(&mut self, kind: EffectKind, v: i32, stat: Option<crate::logic::stats::Stat>) {
+    /// Adds one effect (`Ability` and `SkillXpPct` need context: see `skills::effects`).
+    pub(crate) fn add(
+        &mut self,
+        kind: EffectKind,
+        v: i32,
+        stat: Option<crate::logic::stats::Stat>,
+    ) {
         let f = match kind {
             EffectKind::KindleOnHitPct => &mut self.kindle_on_hit_pct,
             EffectKind::AirDashes => &mut self.air_dashes,
@@ -82,6 +129,41 @@ impl RelicBonuses {
             EffectKind::StatusSecsPct => &mut self.status_secs_pct,
             EffectKind::CheatDeath => &mut self.cheat_death,
             EffectKind::MendHealPct => &mut self.mend_heal_pct,
+            EffectKind::WallJump => &mut self.wall_jump,
+            EffectKind::DoubleJump => &mut self.double_jump,
+            EffectKind::WeaponDamagePct => &mut self.weapon_damage_pct,
+            EffectKind::ComboExtra => &mut self.combo_extra,
+            EffectKind::ReachPct => &mut self.reach_pct,
+            EffectKind::SwingSpeedPct => &mut self.swing_speed_pct,
+            EffectKind::KnockbackPct => &mut self.knockback_pct,
+            EffectKind::SpecialPowerPct => &mut self.special_power_pct,
+            EffectKind::CritDamagePct => &mut self.crit_damage_pct,
+            EffectKind::SprintPct => &mut self.sprint_pct,
+            EffectKind::ZoneHastePct => &mut self.zone_haste_pct,
+            EffectKind::AbilityDamagePct => &mut self.ability_damage_pct,
+            EffectKind::MendCostPct => &mut self.mend_cost_pct,
+            EffectKind::MendChannelPct => &mut self.mend_channel_pct,
+            EffectKind::HealPowerPct => &mut self.heal_power_pct,
+            EffectKind::PotionHealPct => &mut self.potion_heal_pct,
+            EffectKind::UpgradeCostPct => &mut self.upgrade_cost_pct,
+            EffectKind::RerollCostPct => &mut self.reroll_cost_pct,
+            EffectKind::CraftCostPct => &mut self.craft_cost_pct,
+            EffectKind::SalvageBonusPct => &mut self.salvage_bonus_pct,
+            EffectKind::MaterialFindPct => &mut self.material_find_pct,
+            EffectKind::GearFindPct => &mut self.gear_find_pct,
+            EffectKind::GemFindPct => &mut self.gem_find_pct,
+            EffectKind::BuyDiscountPct => &mut self.buy_discount_pct,
+            EffectKind::SellBonusPct => &mut self.sell_bonus_pct,
+            EffectKind::ShopSlots => &mut self.shop_slots,
+            EffectKind::MapReveal => &mut self.map_reveal,
+            EffectKind::HazardWardPct => &mut self.hazard_ward_pct,
+            EffectKind::AuraDamage => &mut self.aura_damage,
+            EffectKind::AuraDefence => &mut self.aura_defence,
+            EffectKind::AuraRegen => &mut self.aura_regen,
+            EffectKind::AuraPower => &mut self.aura_power,
+            EffectKind::SharedXpPct => &mut self.shared_xp_pct,
+            // Need the node's ability id / skill: handled by `skills::effects`.
+            EffectKind::Ability | EffectKind::SkillXpPct => return,
             EffectKind::Stat => {
                 if let Some(s) = stat {
                     self.stats.add_stat(s, v);
@@ -92,13 +174,113 @@ impl RelicBonuses {
         *f += v;
     }
 
-    fn clamp(mut self) -> Self {
+    /// Adds another set (relics + skill trees), then re-applies the caps.
+    pub fn merged(mut self, o: &RelicBonuses) -> Self {
+        macro_rules! sum {
+            ($($f:ident),*) => { $( self.$f += o.$f; )* };
+        }
+        sum!(
+            kindle_on_hit_pct,
+            air_dashes,
+            full_hp_wave,
+            thorns_pct,
+            magnet_pct,
+            coin_pct,
+            iframes_pct,
+            crit_heal_pct,
+            airborne_damage_pct,
+            revive_speed_pct,
+            revive_hp_pct,
+            on_hit_burn,
+            on_hit_chill,
+            on_hit_poison,
+            dash_haste,
+            cooldown_pct,
+            max_kindle,
+            low_hp_damage_pct,
+            pogo_damage_pct,
+            pogo_kindle,
+            regen_pct,
+            ability_cost_pct,
+            status_secs_pct,
+            mend_heal_pct,
+            wall_jump,
+            double_jump,
+            weapon_damage_pct,
+            combo_extra,
+            reach_pct,
+            swing_speed_pct,
+            knockback_pct,
+            special_power_pct,
+            crit_damage_pct,
+            sprint_pct,
+            zone_haste_pct,
+            ability_damage_pct,
+            mend_cost_pct,
+            mend_channel_pct,
+            heal_power_pct,
+            potion_heal_pct,
+            upgrade_cost_pct,
+            reroll_cost_pct,
+            craft_cost_pct,
+            salvage_bonus_pct,
+            material_find_pct,
+            gear_find_pct,
+            gem_find_pct,
+            buy_discount_pct,
+            sell_bonus_pct,
+            shop_slots,
+            map_reveal,
+            hazard_ward_pct,
+            aura_damage,
+            aura_defence,
+            aura_regen,
+            aura_power,
+            shared_xp_pct
+        );
+        // Timers: the shortest recharge wins (0 = off).
+        for (a, b) in [
+            (&mut self.periodic_shield, o.periodic_shield),
+            (&mut self.cheat_death, o.cheat_death),
+        ] {
+            if b > 0 && (*a == 0 || b < *a) {
+                *a = b;
+            }
+        }
+        self.stats += o.stats;
+        for a in &o.abilities {
+            if !self.abilities.contains(a) {
+                self.abilities.push(a.clone());
+            }
+        }
+        for (k, v) in &o.skill_xp_pct {
+            *self.skill_xp_pct.entry(k.clone()).or_default() += v;
+        }
+        self.clamp()
+    }
+
+    pub(crate) fn clamp(mut self) -> Self {
         self.cooldown_pct = self.cooldown_pct.clamp(0, CAP_COOLDOWN);
         self.ability_cost_pct = self.ability_cost_pct.clamp(0, CAP_COST);
         self.on_hit_burn = self.on_hit_burn.clamp(0, CAP_ON_HIT);
         self.on_hit_chill = self.on_hit_chill.clamp(0, CAP_ON_HIT);
         self.on_hit_poison = self.on_hit_poison.clamp(0, CAP_ON_HIT);
         self.air_dashes = self.air_dashes.clamp(0, 2);
+        self.combo_extra = self.combo_extra.clamp(0, 2);
+        self.mend_cost_pct = self.mend_cost_pct.clamp(0, CAP_COST);
+        self.mend_channel_pct = self.mend_channel_pct.clamp(0, 50);
+        for f in [
+            &mut self.upgrade_cost_pct,
+            &mut self.reroll_cost_pct,
+            &mut self.craft_cost_pct,
+        ] {
+            *f = (*f).clamp(0, CAP_COST);
+        }
+        self.buy_discount_pct = self.buy_discount_pct.clamp(0, 40);
+        self.sell_bonus_pct = self.sell_bonus_pct.clamp(0, 100);
+        self.hazard_ward_pct = self.hazard_ward_pct.clamp(0, 80);
+        self.swing_speed_pct = self.swing_speed_pct.clamp(0, 40);
+        self.shop_slots = self.shop_slots.clamp(0, 6);
         self
     }
 
@@ -185,11 +367,11 @@ impl std::fmt::Display for RelicError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             RelicError::NotARelic => write!(f, "that isn't a relic"),
-            RelicError::NoFreeSlot => write!(f, "no free relic slot (more come with levels)"),
+            RelicError::NoFreeSlot => write!(f, "no free relic slot (more come with Total level)"),
             RelicError::Unique(n) => write!(f, "only one {n} can be worn"),
             RelicError::TooMany(n, m) => write!(f, "at most {m} {n} can be worn"),
             RelicError::Excludes(a, b) => write!(f, "{a} can't be worn with {b}"),
-            RelicError::LevelTooLow(l) => write!(f, "requires level {l}"),
+            RelicError::LevelTooLow(l) => write!(f, "requires Combat level {l}"),
         }
     }
 }
@@ -254,6 +436,8 @@ pub fn describe(def: &RelicDef) -> Vec<String> {
                 EffectKind::StatusSecsPct => format!("+{v}% status duration"),
                 EffectKind::CheatDeath => format!("Survive a lethal blow (every {v}s)"),
                 EffectKind::MendHealPct => format!("+{v}% Hearthmend healing"),
+                // Skill-tree kinds: the shared wording.
+                _ => crate::logic::skills::effects::describe(e, 1),
             }
         })
         .collect()

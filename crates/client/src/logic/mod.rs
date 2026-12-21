@@ -34,6 +34,7 @@ pub mod profiles;
 pub mod projectile;
 pub mod sheet;
 pub mod shop;
+pub mod skills;
 pub mod social;
 pub mod stats;
 pub mod tuning;

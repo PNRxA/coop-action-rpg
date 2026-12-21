@@ -64,6 +64,15 @@ pub struct LaunchOptions {
     pub frontend_test: bool,
     /// Co-op social test: emote + chat to another player, inspect them (`game/social.rs`).
     pub social_test: bool,
+    /// Testing: buy skill-tree nodes as soon as they can be afforded (and log their effect).
+    pub skill_bot: bool,
+    /// Testing: grant skill XP at session start (`id:xp,id:xp`).
+    pub skill_xp: Vec<(String, u32)>,
+    /// Testing: spend every tree's points in its default order at session start.
+    pub skill_auto: bool,
+    /// Testing (windowed): screenshots of the Skills screen, two trees, a level-up toast in
+    /// play and the HUD, saved here (`game/skills_menu.rs`).
+    pub skills_shot: Option<String>,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -110,6 +119,18 @@ impl LaunchOptions {
                 "--frontend-test" => o.frontend_test = true,
                 "--social-test" => o.social_test = true,
                 "--kit-bot" => o.kit_bot = true,
+                "--skill-bot" => o.skill_bot = true,
+                "--skill-auto" => o.skill_auto = true,
+                "--skills-shot" => o.skills_shot = val.filter(|v| !v.is_empty()),
+                "--skill-xp" => {
+                    o.skill_xp = list(val)
+                        .iter()
+                        .filter_map(|e| {
+                            let (k, v) = e.split_once(':')?;
+                            Some((k.to_owned(), v.parse().ok()?))
+                        })
+                        .collect()
+                }
                 "--learn-all" => o.learn_all = true,
                 "--kindle-full" => o.kindle_full = true,
                 "--menu-shot" => o.menu_shot = val.filter(|v| !v.is_empty()),
@@ -175,6 +196,12 @@ mod tests {
             "--hurt-self=9",
         ]);
         assert!(k.kit_bot && k.learn_all);
+        let s = LaunchOptions::parse(["--skill-bot", "--skill-xp=stride:200,bad,hewing:5"]);
+        assert!(s.skill_bot);
+        assert_eq!(
+            s.skill_xp,
+            vec![("stride".to_owned(), 200), ("hewing".to_owned(), 5)]
+        );
         assert_eq!(k.bar, vec!["cinder_bolt", "rootquake"]);
         assert_eq!(k.relics, vec!["ember_wick"]);
         assert_eq!(k.hurt_self, Some(9.0));

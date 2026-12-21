@@ -150,6 +150,18 @@ impl Game {
         self.rpg.econ.dirty = true;
     }
 
+    /// Skill milestones: records the character's Total / best skill / Combat level in the
+    /// compendium (milestones are claimed with the others on the next sync).
+    pub(super) fn econ_skills_milestones(&mut self) {
+        let c = &self.character;
+        let total = c.total_level();
+        let best = c.skills.top(1).first().map_or(1, |(_, l)| u32::from(*l));
+        let combat = u32::from(c.combat_level());
+        if self.account().compendium.see_skills(total, best, combat) {
+            self.econ_mark_dirty();
+        }
+    }
+
     /// Shares unlocks with the active character, records discoveries and grants milestones.
     /// Returns the milestone messages (already logged and saved).
     fn econ_claim(&mut self) -> Vec<String> {

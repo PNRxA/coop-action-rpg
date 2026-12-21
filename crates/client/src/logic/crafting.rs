@@ -77,7 +77,7 @@ pub enum ForgeError {
 impl std::fmt::Display for ForgeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ForgeError::LevelTooLow(l) => write!(f, "requires level {l}"),
+            ForgeError::LevelTooLow(l) => write!(f, "requires Anvilwork {l}"),
             ForgeError::Missing(_) => write!(f, "missing coins or materials"),
             ForgeError::BagFull => write!(f, "bag is full"),
             ForgeError::AlreadyOwned => write!(f, "already unlocked"),
@@ -146,9 +146,50 @@ impl Recipe {
     }
 }
 
+/// Skill id of the forge (recipes need its level).
+pub const FORGE_SKILL: &str = crate::logic::skills::xp::ids::ANVILWORK;
+
+/// Coins after an Anvilwork discount (`pct`, capped).
+fn discounted(coins: u32, pct: i32) -> u32 {
+    coins * (100 - pct.clamp(0, 50) as u32) / 100
+}
+
+/// What crafting `r` costs `c` (Combat-level price, Anvilwork discount).
+pub fn craft_cost(c: &Character, r: &Recipe) -> Cost {
+    let mut cost = r.cost(c.combat_level());
+    cost.coins = discounted(cost.coins, c.bonuses().craft_cost_pct);
+    cost
+}
+
+/// What upgrading `item` costs `c` (Anvilwork discount on the coins).
+pub fn upgrade_cost_for(c: &Character, item: &Item) -> Option<Cost> {
+    let mut cost = balance().upgrade_cost(item)?;
+    cost.coins = discounted(cost.coins, c.bonuses().upgrade_cost_pct);
+    Some(cost)
+}
+
+/// What rerolling an affix of `item` costs `c`.
+pub fn reroll_cost_for(c: &Character, item: &Item) -> Option<Cost> {
+    let mut cost = balance().reroll_cost(item)?;
+    cost.coins = discounted(cost.coins, c.bonuses().reroll_cost_pct);
+    Some(cost)
+}
+
+/// What salvaging `item` gives `c` (Anvilwork: more of each yield).
+pub fn salvage_yield_for(c: &Character, item: &Item) -> Option<Vec<(DefId, u16)>> {
+    let pct = c.bonuses().salvage_bonus_pct.clamp(0, 200) as u32;
+    Some(
+        balance()
+            .salvage_yield(item)?
+            .into_iter()
+            .map(|(d, n)| (d, ((u32::from(n) * (100 + pct) + 50) / 100).max(1) as u16))
+            .collect(),
+    )
+}
+
 /// Checks a recipe without changing anything.
 pub fn can_craft(c: &Character, acct: &Account, r: &Recipe) -> Result<(), ForgeError> {
-    if c.level < r.level {
+    if c.skill_level(FORGE_SKILL) < r.level {
         return Err(ForgeError::LevelTooLow(r.level));
     }
     if let Some(d) = &r.out.dye
@@ -156,7 +197,7 @@ pub fn can_craft(c: &Character, acct: &Account, r: &Recipe) -> Result<(), ForgeE
     {
         return Err(ForgeError::AlreadyOwned);
     }
-    let cost = r.cost(c.level);
+    let cost = craft_cost(c, r);
     if !c.can_afford(cost.coins, &cost.items) {
         return Err(ForgeError::Missing(cost));
     }
@@ -170,8 +211,8 @@ pub fn craft(
     rng: &mut Rng,
 ) -> Result<Crafted, ForgeError> {
     can_craft(c, acct, r)?;
-    let out = r.make(c.level, rng).ok_or(ForgeError::NoItem)?;
-    let cost = r.cost(c.level);
+    let out = r.make(c.combat_level(), rng).ok_or(ForgeError::NoItem)?;
+    let cost = craft_cost(c, r);
     // Inputs are consumed first, so a full bag can still take a brew that frees a stack.
     let before = c.clone();
     c.pay(cost.coins, &cost.items);
@@ -215,9 +256,7 @@ fn target_mut(c: &mut Character, t: Target) -> Option<&mut Item> {
 /// Upgrades an item by +1 (item level +1).
 pub fn upgrade(c: &mut Character, t: Target) -> Result<u8, ForgeError> {
     let item = target_item(c, t).ok_or(ForgeError::NoItem)?;
-    let cost = balance()
-        .upgrade_cost(item)
-        .ok_or(ForgeError::CantUpgrade)?;
+    let cost = upgrade_cost_for(c, item).ok_or(ForgeError::CantUpgrade)?;
     if !c.pay(cost.coins, &cost.items) {
         return Err(ForgeError::Missing(cost));
     }
@@ -233,7 +272,7 @@ pub fn reroll(c: &mut Character, t: Target, which: usize, rng: &mut Rng) -> Resu
     if which >= item.affixes.len() {
         return Err(ForgeError::CantReroll);
     }
-    let cost = balance().reroll_cost(item).ok_or(ForgeError::CantReroll)?;
+    let cost = reroll_cost_for(c, item).ok_or(ForgeError::CantReroll)?;
     let exclude: Vec<_> = item.affixes.iter().map(|a| a.stat).collect();
     // The base ilvl the affixes were rolled at (upgrades don't scale affixes).
     let base_ilvl = item.ilvl.saturating_sub(u16::from(item.upgrades)).max(1);
@@ -250,9 +289,7 @@ pub fn reroll(c: &mut Character, t: Target, which: usize, rng: &mut Rng) -> Resu
 /// Salvages a bag item into materials.
 pub fn salvage(c: &mut Character, acct: &mut Account, i: usize) -> Result<Vec<Item>, ForgeError> {
     let item = c.bag.get(i).ok_or(ForgeError::NoItem)?;
-    let yields = balance()
-        .salvage_yield(item)
-        .ok_or(ForgeError::CantSalvage)?;
+    let yields = salvage_yield_for(c, item).ok_or(ForgeError::CantSalvage)?;
     let out: Vec<Item> = yields.iter().map(|&(d, n)| Item::new(d, n)).collect();
     let before = c.clone();
     c.bag.take(i);
@@ -364,6 +401,43 @@ mod tests {
             can_craft(&c, &acct, scythe),
             Err(ForgeError::LevelTooLow(9))
         );
+        // Recipes follow Anvilwork, not combat.
+        c.skills.xp.insert(
+            FORGE_SKILL.into(),
+            crate::logic::skills::skills().xp_for_level(9),
+        );
+        assert!(!matches!(
+            can_craft(&c, &acct, scythe),
+            Err(ForgeError::LevelTooLow(_))
+        ));
+    }
+
+    #[test]
+    fn anvilwork_makes_the_forge_cheaper() {
+        let mut c = Character::new("Smith");
+        let mut it = Item::new(101, 1);
+        it.ilvl = 10;
+        it.rarity = Rarity::Rare;
+        let up = upgrade_cost_for(&c, &it).unwrap().coins;
+        let salv: u32 = salvage_yield_for(&c, &it)
+            .unwrap()
+            .iter()
+            .map(|(_, n)| u32::from(*n))
+            .sum();
+        c.skills.xp.insert(
+            FORGE_SKILL.into(),
+            crate::logic::skills::skills().xp_for_level(45),
+        );
+        c.skills.auto_spend(FORGE_SKILL);
+        assert!(upgrade_cost_for(&c, &it).unwrap().coins < up);
+        let more: u32 = salvage_yield_for(&c, &it)
+            .unwrap()
+            .iter()
+            .map(|(_, n)| u32::from(*n))
+            .sum();
+        assert!(more > salv);
+        let r = recipe("forge_shortblade").unwrap();
+        assert!(craft_cost(&c, r).coins < r.cost(1).coins);
     }
 
     #[test]

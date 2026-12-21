@@ -168,19 +168,22 @@ godot --path godot -- --solo --bot --fight --kit-bot --learn-all --kindle-full -
 godot --path godot -- ... --hurt-self=6            # test hook: drop to 40% HP 6 s in (heals, Hearthmend)
 #   --kit-bot (bot casts its bar / Hearthmend / charged heavies), --learn-all (every ability + both
 #   movement unlocks), --bar=a,b,c and --relics=x,y (set them up), --kindle-full (meter never empties)
-godot --path godot -- --solo --learn-all --menu-shot=/tmp/m   # PNG of the Skills tab (not headless)
+godot --path godot -- --solo --learn-all --menu-shot=/tmp/m   # PNG of the Kit tab (not headless)
+godot --path godot -- --solo --skills-shot=/tmp/s  # PNGs: skills list, trees, level-up toast, HUD (not headless)
+godot --path godot -- --solo --bot --fight --skill-bot --skill-xp=stride:470   # bot buys tree nodes; test XP grant
 ```
 
 Launch flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip
 the menus. Without them the game opens on the **title screen** -> **character select** (up to 8
-save slots with level, title and a live paper-doll preview; create -> name -> customise the
+save slots with Combat / Total level, title and a live paper-doll preview; create -> name -> customise the
 look; delete asks to confirm) -> **play menu** (Solo; Host a new world, which picks a shareable
 code; Join a world by code and server address — both remembered). Esc / Start in game opens the
 **pause menu** (resume, character, settings, return to title, quit); it pauses only solo play.
 
 Characters are saved client-side in Godot's `user://characters/` directory (one versioned JSON
-file per character; `--profile=x` uses `characters_x/`). A character (look, level, attributes,
-coins, bag, equipment, wardrobe) travels with the player to any world.
+file per character; `--profile=x` uses `characters_x/`). A character (look, skills, coins, bag,
+equipment, wardrobe) travels with the player to any world. Old saves (one level + attributes)
+are converted to skills on load (`docs/SKILLS.md`).
 
 **Settings** (title screen or pause menu) are saved to `user://settings.json`
 (`--profile=x` uses `settings_x.json`): volumes per bus, window mode / window size (integer
@@ -189,8 +192,9 @@ chat bubbles, button prompt style, and the key / gamepad bindings.
 
 ### HUD and social
 
-- **HUD**: top left the player frame (live portrait, level, HP bar, the Kindle meter, XP bar),
-  coins, unspent attribute points with their key glyph, buffs and status marks; top right the
+- **HUD**: top left the player frame (live portrait, Combat level, HP bar, the Kindle meter, the
+  most recently trained skill's XP bar and name), coins, unspent skill-tree points with their key
+  glyph, small skill XP / level-up toasts under the top edge, buffs and status marks; top right the
   connection / party state, zone name and the party list; bottom right the quick bar (the three
   ability slots and Hearthmend, then the tonic: icons, cooldown sweeps, counts, key / button
   glyphs); bottom centre the interaction prompt; bottom left messages, pickups and chat. The kit's
@@ -199,19 +203,30 @@ chat bubbles, button prompt style, and the key / gamepad bindings.
   sleepy) from the emote wheel, shown over your head on every screen in the zone.
 - **Chat**: lines go to the whole world (feed) and show as bubbles over the speaker's head.
 - **Titles** chosen on the character sheet show under other players' nameplates; **inspect**
-  (V near a player) shows their look, level, HP and equipped gear.
+  (V near a player) shows their look, Combat / Total level, HP, equipped gear and best skills.
 
 ### RPG layer
 
-- **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown. Each level gives
-  a little base growth plus **3 attribute points** for Might (+2 Attack), Vigor (+6 HP, +1
-  Defence per 2) or Agility (+1% crit, +1% speed, +2% dash cooldown). Refunds are free.
+- **Skills** (`docs/SKILLS.md`, `godot/data/skills.json`): everything you do trains a skill —
+  each weapon class, Stride (running), Vaulting (jumps, dashes, wall kicks, pogos), Barkhide
+  (taking hits), Emberlore (abilities, kindle), Tending (healing, revives), Anvilwork (the
+  forge), Gleaning (chests, materials, coins), Haggling (trading), Wayfaring (new zones,
+  shrines, levers), Kinship (fighting together). Each levels 1-50 on its own XP, and each level
+  gives a point for **that skill's own tree** (passives and unlocks: wall / double jump in
+  Vaulting, the early abilities in Emberlore, combo swings in the weapon trees, auras in
+  Kinship...; one exclusive choice and a capstone per tree; free respec). **Combat level**
+  (weapon, Barkhide, Emberlore) drives enemy / loot scaling and what others see; **Total
+  level** (the sum) unlocks relic slots. Character menu → Skills.
+- **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown — from gear and
+  skill trees (no automatic growth).
 - **Weapons** come in 8 classes (short blade, long blade, hammer, spear, dagger, axe, staff,
   scythe) that change hitbox reach, swing speed, damage and knockback.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
   tonics and materials that are pulled in by a magnet. Rarity (common → epic) decides how many
   rolled affixes an item gets and how strong they are. Nothing is auto-equipped.
-- **XP** from kills is shared by everyone in the world. **Death** drops 10% of carried coins
+- **Kill XP** goes to the skills you used in that fight (weapon by damage dealt, Emberlore for
+  ability damage, Barkhide if you were hurt, Kinship for assists); allies in the zone get a share
+  in the skills they used recently. **Death** drops 10% of carried coins
   where you fell (go back for them); you respawn at the last checkpoint shrine.
 - **Looks never cost stats**: the wardrobe can show any part you own (or hide a slot) whatever
   you wear, and hair/face/skin/dyes can be changed any time. Other players see changes live.
@@ -243,10 +258,11 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
 - **Materials** drop by enemy kind (`enemies.json` ids, tables for every kind incl. those not yet
   in the game), by zone biome, plus rare gems; zone levels scale kill XP and loot level.
 - **Balance** lives in one file, `crates/client/data/balance.json` (prices, sell share, upgrade /
-  reroll / salvage costs, XP curve, zone levels, drop tables, bounty rewards).
-  `cargo test -p coop-client balance_sim -- --nocapture` plays out income and XP per zone for
-  levels 1–44 (through the Cinderworks) and fails if a curve leaves the bounds in its `sim`
-  block.
+  reroll / salvage costs, zone levels, drop tables, bounty rewards; skill curves and XP rates
+  are in `godot/data/skills.json`).
+  `cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1–44, through the Cinderworks), time to
+  kill with typical skill trees (ordinary, elite, boss), the skill progression pace and the
+  idle caps, and fails if a number leaves the bounds in its `sim` block.
 
 ### Abilities, relics and statuses
 
@@ -261,16 +277,17 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
   (a decoy lantern enemies chase, bursts at the end), Quickening Chime (party haste), Rime
   Thistle (chilling burst), Spore Veil (poison cloud). Each has a kindle cost, a cooldown, a
   telegraph and scales with your stats (damage with Attack, heals with Max HP, shells with
-  Defence, cooldowns with Agility). Three go on the **ability bar** (character menu → Skills).
-  They are learned by level (Cinder Bolt 2, Barkward 3, Wisp Step 4, Rootquake 6, Glare Lure
-  10), from **Lorestones** (elites, bosses, chests, Pell's Wares, the forge).
+  Defence, cooldowns with the Dash stat). Three go on the **ability bar** (character menu → Kit).
+  They come from skill trees (Emberlore: Cinder Bolt, Barkward, Wisp Step, Rootquake, Glare
+  Lure; Tending: Lantern Pulse; Kinship: Quickening Chime) and from **Lorestones** (elites,
+  bosses, chests, Pell's Wares, the forge).
 - **Weapon classes** each have their own swing feel (reach, speed, knockback, combo length 1-4
   with a stronger finisher) and a **class special** on the charged heavy swing: Riposte Flurry
   (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
   Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
   (scythe).
 - **Relics** (`godot/data/relics.json`, 25): passive equippables in relic slots that grow with
-  level (1 at Lv 1 → 5 at Lv 30): more kindle per hit, a second air dash, full-health waves,
+  Total level (1 at the start → 5 at Total 240): more kindle per hit, a second air dash, full-health waves,
   thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster revives, on-hit
   burn/chill/poison, shells, a lethal-blow save and more. Copies stack per the relic's rule
   (unique / add / diminishing), some pairs exclude each other. They drop from elites, bosses
@@ -278,8 +295,8 @@ details, keyboard/gamepad navigable (Esc / B backs out), and pause the game only
 - **Statuses** (`godot/data/statuses.json`): burn, chill (slow), poison (stacks), stagger,
   shielded, haste — on players and enemies, with icons over heads and on the HUD. Some enemy
   attacks inflict them (spitter globs poison, colossus orbs burn, shockwaves stagger).
-- **Movement unlocks**: wall jump (Lv 4 or Mossgrip Claws) and double jump (Lv 14 or Updraft
-  Plume, from bosses), saved per character.
+- **Movement unlocks**: wall jump and double jump (Vaulting tree, or Mossgrip Claws / Updraft
+  Plume from bosses), saved per character.
 
 ### Enemies and the boss
 

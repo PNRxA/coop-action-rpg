@@ -49,10 +49,17 @@ pub struct PlayerState {
     pub anim: AnimState,
     pub hp: i32,
     pub max_hp: i32,
+    /// Combat level (derived from the player's weapon, toughness and kindle skills; v8).
     pub level: u16,
     // ---- Protocol v5: abilities and statuses ----
     /// Active status effects, one bit per client-side status id (`statuses.json` `num`).
     pub status: u16,
+    // ---- Protocol v8: skills ----
+    /// Total level (sum of every skill level).
+    pub total_level: u16,
+    /// Auras the player projects on allies near them (client-side bits: damage, defence,
+    /// regen, empowered); each ally applies them to itself.
+    pub aura: u8,
 }
 
 /// State of one world entity, simulated by the world's authority client.
@@ -328,15 +335,30 @@ pub enum GameEvent {
     /// A party member rested at a shrine/waypoint: every zone's dead enemies come back. Relayed
     /// to the whole world; the server also forgets the snapshots of empty zones.
     WorldRested,
+    // ---- Skills (protocol v8). Append new variants below; never reorder. ----
+    /// The sender's skill `skill` (client-side skill `num`) reached `level`; their Combat and
+    /// Total level after it. Cosmetic: a flourish over the player and a toast.
+    SkillLevelUp {
+        skill: u8,
+        level: u16,
+        combat: u16,
+        total: u16,
+    },
 }
 
 /// Public profile of a player (`GameEvent::Profile`, protocol v6). Cosmetic only.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PlayerProfile {
+    /// Combat level.
     pub level: u16,
     /// Display title under the nameplate (`""` = none).
     pub title: String,
     pub gear: Vec<GearInfo>,
+    // ---- Protocol v8: skills ----
+    /// Total level (sum of every skill level).
+    pub total_level: u16,
+    /// Highest skills: (client-side skill `num`, level), best first (a few).
+    pub top_skills: Vec<(u8, u16)>,
 }
 
 /// One equipped item as shown on the inspect panel.

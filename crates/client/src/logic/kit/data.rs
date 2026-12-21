@@ -133,7 +133,7 @@ impl AbilityKind {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Unlock {
-    /// Learned automatically on reaching this level.
+    /// Unused since skills (tree nodes grant abilities); kept so older data files parse.
     pub level: Option<u16>,
     /// Weight in Lorestone drop rolls (0 = never drops).
     pub drop: u32,
@@ -216,8 +216,6 @@ pub struct MendTuning {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct MovementTuning {
-    pub wall_jump_level: u16,
-    pub double_jump_level: u16,
     pub wall_jump_push: f32,
     pub double_jump_pct: f32,
 }
@@ -296,6 +294,66 @@ pub enum EffectKind {
     StatusSecsPct,
     CheatDeath,
     MendHealPct,
+    // ---- Skill-tree effects (`skills.json`; relics may use them too) ----
+    /// Wall jump unlocked.
+    WallJump,
+    /// Double jump unlocked.
+    DoubleJump,
+    /// Grants the ability named by the effect's `ability` while the node is bought.
+    Ability,
+    WeaponDamagePct,
+    /// Extra swings in the weapon's combo.
+    ComboExtra,
+    ReachPct,
+    /// Shorter swing cooldown, percent.
+    SwingSpeedPct,
+    KnockbackPct,
+    /// Damage of the charged class special, percent.
+    SpecialPowerPct,
+    /// Extra crit damage on top of the x2, percent.
+    CritDamagePct,
+    /// Extra move speed after running for a moment (`skills.json` `sprint`).
+    SprintPct,
+    /// Extra move speed for a few seconds after entering a zone.
+    ZoneHastePct,
+    AbilityDamagePct,
+    /// Hearthmend kindle cost reduction, percent.
+    MendCostPct,
+    /// Hearthmend channel time reduction, percent.
+    MendChannelPct,
+    /// Party heals cast by you heal more, percent.
+    HealPowerPct,
+    /// Tonics heal more, percent.
+    PotionHealPct,
+    UpgradeCostPct,
+    RerollCostPct,
+    CraftCostPct,
+    /// Chance per salvage yield entry of one extra, percent.
+    SalvageBonusPct,
+    /// Chance of one extra material from a kill, percent.
+    MaterialFindPct,
+    /// Chance of one extra piece of gear from a kill or chest, percent (tenths for kills).
+    GearFindPct,
+    /// Gem chance bonus, percent.
+    GemFindPct,
+    BuyDiscountPct,
+    SellBonusPct,
+    /// Extra pieces of gear in the merchant's rotating stock.
+    ShopSlots,
+    /// The world map shows undiscovered zones.
+    MapReveal,
+    /// Hazard (spikes, thorns) damage reduction, percent.
+    HazardWardPct,
+    /// Auras for allies near you (`skills.json` `aura`).
+    AuraDamage,
+    AuraDefence,
+    AuraRegen,
+    /// Stronger auras.
+    AuraPower,
+    /// Bonus to kill XP shared from allies' kills, percent.
+    SharedXpPct,
+    /// Bonus XP for the skill whose tree holds the node, percent.
+    SkillXpPct,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -305,6 +363,9 @@ pub struct RelicEffect {
     /// For `stat` effects.
     #[serde(default)]
     pub stat: Option<Stat>,
+    /// For `ability` effects (skill trees): the ability id it grants.
+    #[serde(default)]
+    pub ability: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -348,7 +409,6 @@ pub struct RelicDropChance {
 
 #[derive(Debug, Clone, Deserialize)]
 struct RelicFile {
-    slots_by_level: Vec<(u16, u8)>,
     drop_chance_pct: RelicDropChance,
     relics: Vec<RelicDef>,
 }
@@ -366,7 +426,6 @@ pub struct KitCatalog {
     pub specials: BTreeMap<WeaponClass, SpecialDef>,
     pub statuses: Vec<StatusDef>,
     pub enemy_sources: BTreeMap<String, StatusRef>,
-    pub relic_slots: Vec<(u16, u8)>,
     pub relic_drop: RelicDropChance,
     pub relics: Vec<RelicDef>,
 }
@@ -409,7 +468,6 @@ impl KitCatalog {
             specials,
             statuses: s.statuses,
             enemy_sources: s.enemy_sources,
-            relic_slots: r.slots_by_level,
             relic_drop: r.drop_chance_pct,
             relics: r.relics,
         };
@@ -464,9 +522,6 @@ impl KitCatalog {
                 }
             }
         }
-        if self.relic_slots.is_empty() {
-            return Err("relics.json: slots_by_level is empty".into());
-        }
         Ok(())
     }
 
@@ -500,16 +555,6 @@ impl KitCatalog {
 
     pub fn special(&self, class: WeaponClass) -> &SpecialDef {
         &self.specials[&class]
-    }
-
-    /// Relic slots unlocked at `level`.
-    pub fn relic_slots_at(&self, level: u16) -> usize {
-        self.relic_slots
-            .iter()
-            .filter(|(l, _)| *l <= level)
-            .map(|(_, n)| usize::from(*n))
-            .max()
-            .unwrap_or(0)
     }
 }
 
@@ -551,13 +596,18 @@ mod tests {
             assert!(c.status_by_kind(k).is_some(), "{k:?}");
         }
         assert_eq!(c.specials.len(), 8);
-        assert_eq!(c.relic_slots_at(1), 1);
-        assert!(c.relic_slots_at(30) > c.relic_slots_at(10));
-        // Every ability can be obtained somehow.
+        // Every ability can be obtained somehow (drops, the shop or a skill tree).
+        let from_tree = |id: &str| {
+            crate::logic::skills::skills().skills.iter().any(|s| {
+                s.tree
+                    .iter()
+                    .any(|n| n.effects.iter().any(|e| e.ability.as_deref() == Some(id)))
+            })
+        };
         for a in &c.abilities {
             let u = &a.unlock;
             assert!(
-                u.level.is_some() || u.drop > 0 || u.shop.is_some(),
+                from_tree(&a.id) || u.drop > 0 || u.shop.is_some(),
                 "{} is unobtainable",
                 a.id
             );

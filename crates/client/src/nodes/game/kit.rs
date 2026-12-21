@@ -292,7 +292,8 @@ impl Game {
     pub(super) fn kit_refresh(&self, s: &mut Session) {
         let c = &self.character;
         let p = c.combat();
-        let relics = c.kit.bonuses();
+        // Relics and bought skill-tree nodes, one aggregate (`Character::bonuses`).
+        let relics = c.bonuses();
         let stats = c.stats();
         s.kit.caster = Caster {
             attack: p.attack,
@@ -304,13 +305,13 @@ impl Game {
             .kindle
             .set_max(kit().kindle.max + relics.max_kindle as f32);
         let mv = &kit().movement;
-        let level = c.level;
         let combo = p.weapon.combo;
+        let (double, wall) = (c.has_double_jump(), c.has_wall_jump());
         let mut pl = s.player.bind_mut();
         let ctl = pl.controller_mut();
-        ctl.params.air_jumps = u8::from(c.kit.has_double_jump(level));
+        ctl.params.air_jumps = u8::from(double);
         ctl.params.air_jump_mul = mv.double_jump_pct / 100.0;
-        ctl.params.wall_jump = c.kit.has_wall_jump(level);
+        ctl.params.wall_jump = wall;
         ctl.params.wall_jump_push = mv.wall_jump_push;
         ctl.params.air_dashes = (1 + relics.air_dashes).clamp(1, 3) as u8;
         ctl.params.invuln_time = 1.0 * (100 + relics.iframes_pct) as f32 / 100.0;
@@ -372,8 +373,8 @@ impl Game {
             "[ability] kit: bar=[{}] relics=[{}] wall_jump={} double_jump={}",
             bar.join(", "),
             relics.join(", "),
-            self.character.kit.has_wall_jump(self.character.level),
-            self.character.kit.has_double_jump(self.character.level)
+            self.character.has_wall_jump(),
+            self.character.has_double_jump()
         );
         self.kit_refresh(s);
         self.save_character();
@@ -485,6 +486,10 @@ impl Game {
             (p.feet(), f32::from(p.facing()))
         };
         s.kit.casts += 1;
+        // Emberlore: casting (by the kindle it cost).
+        s.skills
+            .trainer
+            .ability_cast(ability::cost(def, &s.kit.relics));
         godot_print!(
             "[ability] cast {} (slot {}) kindle={:.0}",
             def.name,
@@ -524,7 +529,11 @@ impl Game {
         if busy || !on_floor || s.kit.mend.active() {
             return;
         }
-        let t = &kit().mend;
+        // Tending: cheaper / quicker Hearthmend.
+        let mut tuned = kit().mend.clone();
+        tuned.cost *= (100 - s.kit.relics.mend_cost_pct.clamp(0, 50)) as f32 / 100.0;
+        tuned.channel *= (100 - s.kit.relics.mend_channel_pct.clamp(0, 50)) as f32 / 100.0;
+        let t = &tuned;
         let k = &mut s.kit;
         match k.mend.start(&mut k.kindle, t) {
             MendStart::Started => {
@@ -739,6 +748,13 @@ impl Game {
         };
         let frac = hp as f32 / max_hp.max(1) as f32;
         damage = (damage * s.kit.relics.damage_pct(airborne, frac, pogo) / 100).max(1);
+        // An ally's battle aura (Kinship).
+        damage = (damage * (100 + s.skills.aura_in.damage_pct) / 100).max(1);
+        if pogo {
+            s.skills
+                .trainer
+                .acrobatics(crate::logic::skills::skills().xp.pogo);
+        }
         // Kindle.
         let gain = hit_gain(
             &kit().kindle,
@@ -942,7 +958,8 @@ impl Game {
     /// Party heal / party buff: applies to us now and asks everyone in range to apply it to
     /// themselves.
     fn kit_support(&mut self, s: &mut Session, def: &AbilityDef, e: &CastEffects, feet: V2) {
-        let heal_bonus = ((s.kit.caster.max_hp - 30).max(0) / 6).min(60);
+        let heal_bonus =
+            ((s.kit.caster.max_hp - 30).max(0) / 6).min(60) + s.kit.relics.heal_power_pct.max(0);
         let (status, secs, power) = e
             .status
             .map_or((NO_STATUS, 0.0, 0), |st| (st.num, st.secs, st.power));
@@ -1065,6 +1082,13 @@ impl Game {
         let healed = s.player.bind_mut().heal(amount);
         if healed <= 0 {
             return 0;
+        }
+        if by.is_none() {
+            // Tending: healing ourselves.
+            let max = s.player.bind().max_hp.max(1);
+            s.skills
+                .trainer
+                .healed(healed as f32 * 100.0 / max as f32, false);
         }
         let (feet, hp) = {
             let p = s.player.bind();
@@ -1191,9 +1215,24 @@ impl Game {
         } else {
             0
         };
+        // Class specials / relic waves train the weapon skill and use its special power;
+        // abilities train Emberlore and use ability power (skill trees).
+        let weapon_hit = info.source >= ability::WAVE_NUM;
+        let tree_pct = if weapon_hit {
+            self.character.combat().special_pct
+        } else {
+            100 + s.kit.relics.ability_damage_pct
+        };
+        damage = damage * tree_pct / 100;
         let frac = hp as f32 / max_hp.max(1) as f32;
         damage = damage * s.kit.relics.damage_pct(airborne, frac, false) / 100;
+        damage = damage * (100 + s.skills.aura_in.damage_pct) / 100;
         let damage = self.test_hit_mul(damage.max(1));
+        if weapon_hit {
+            self.skills_weapon_hit(s, eid, damage);
+        } else {
+            self.skills_ability_hit(s, eid, damage);
+        }
         let dir = push.normalized();
         let k = &s.combat.tuning.combat;
         let knock = V2::new(dir.x * k.knockback_side[0].abs(), k.knockback_side[1])
@@ -1312,7 +1351,8 @@ impl Game {
             }
         }
         let mask = s.kit.status.mask();
-        let speed = s.kit.status.speed_mul();
+        // Statuses (haste, chill) times skill movement (sprint, zone haste: `game/skills.rs`).
+        let speed = s.kit.status.speed_mul() * s.skills.speed_factor;
         let atk = s.kit.status.attack_time_mul();
         let tint = s.kit.status.iter().next().and_then(|st| {
             kit()
@@ -1606,6 +1646,19 @@ impl Game {
                     audio::play_at(ev::HEAL, feet);
                 }
                 s.kit.remote_mend.remove(&from);
+                if by.is_some() && by == s.my_id {
+                    // Tending + Kinship: we healed an ally.
+                    let max = s
+                        .remotes
+                        .get(&from)
+                        .and_then(|r| r.bind().last_state())
+                        .map_or(100, |st| st.max_hp.max(1));
+                    s.skills
+                        .trainer
+                        .healed(amount as f32 * 100.0 / max as f32, true);
+                    let base = crate::logic::skills::skills().xp.ally_heal_xp;
+                    self.skills_flat(s, crate::logic::skills::xp::ids::KINSHIP, base);
+                }
                 let by = match by {
                     Some(b) if Some(b) == s.my_id => " by me".to_owned(),
                     Some(b) => format!(" by #{}", b.0),
