@@ -1,0 +1,134 @@
+# Smoke stage "trials-input": the Lantern Trials' screens with real key events. Starts next to
+# the Trial Gate (--zone=hub --quest-at=54,19 --trial-seals=60): the board, the trial shop (buy
+# the badge), the board again -> open the Gloam Crossing, walk to the bell, ring it (begin),
+# then Up at the bell mid-run -> Leave the trial; the Help screen and its topics.
+wait 2.0
+key Enter            # Play
+wait 0.8
+key Enter            # the character slot -> play menu
+wait 0.8
+key Enter            # Solo
+wait 4.0
+shot gate
+key W                # Up at the Trial Gate: the board
+wait 0.8
+shot board
+check board
+key S
+wait 0.2
+key S
+wait 0.2
+key S
+wait 0.2
+key S                # Trial shop (after three trials and the featured one)
+wait 0.2
+key Space            # confirm
+wait 0.8
+shot shop
+check shop
+key Space            # buy the first piece (the badge)
+wait 0.8
+shot shop_bought
+key K                # close
+wait 0.8
+key W                # the board again
+wait 0.8
+key Space            # Open: Gloam Crossing
+wait 4.0
+shot antechamber
+key D 0.45           # walk to the bell
+wait 0.6
+key W                # Up at the bell
+wait 0.8
+shot bell
+check bell
+key Space            # Begin the trial
+wait 7.0
+shot running
+key W                # Up at the bell mid-run
+wait 0.8
+key S
+wait 0.2
+key Space            # Leave the trial (back to Lanternrest)
+wait 4.0
+shot back_at_gate
+# Wear the badge: character menu -> Wardrobe -> dressing room -> Style -> Name badge.
+key I
+wait 0.6
+key Right
+key Right
+key Right
+key Right
+key Right
+wait 0.2
+key Enter            # Wardrobe tab
+wait 0.5
+key Down
+wait 0.2
+key Enter            # the dressing room
+wait 0.8
+focus
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+key Right
+wait 0.2
+focus
+key Enter            # Style
+wait 0.5
+key Down
+wait 0.2
+focus
+key Down
+wait 0.2
+focus
+key Down
+wait 0.2
+focus
+key Left             # the badge's "<"
+wait 0.2
+focus
+key Enter            # back from none to the last unlocked: the Trial Seal
+wait 0.4
+shot badge
+key Escape           # leave the dressing room, look kept
+wait 0.8
+key Escape           # pause
+wait 0.8
+focus
+key Down
+wait 0.2
+focus
+key Down
+wait 0.2
+focus
+key Down
+wait 0.2
+focus
+key Enter            # Help
+wait 0.8
+shot help
+check help
+key Down
+wait 0.3
+key Down
+wait 0.3
+key Down
+wait 0.3
+focus
+key Enter
+wait 0.3
+shot help_topic
+check help_topic
+key Escape           # back to the pause menu
+wait 0.6
+focus
+key Escape           # resume
+wait 0.6
+log end
+quit

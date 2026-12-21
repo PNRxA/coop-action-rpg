@@ -42,7 +42,12 @@ pub fn flash_material() -> Gd<ShaderMaterial> {
 
 pub fn set_flash(mat: &mut Gd<ShaderMaterial>, amount: f32, color: Color) {
     // Settings -> Gameplay -> Flashes scales every hit flash.
-    let amount = amount.clamp(0.0, 1.0) * crate::nodes::prefs::flash_scale();
+    let asked = amount.clamp(0.0, 1.0);
+    let amount = asked * crate::nodes::prefs::flash_scale();
+    static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if asked > 0.0 && !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        godot_print!("[fx] first hit flash: {asked:.2} asked, {amount:.2} shown");
+    }
     mat.set_shader_parameter("flash", &amount.to_variant());
     mat.set_shader_parameter("flash_color", &color.to_variant());
 }

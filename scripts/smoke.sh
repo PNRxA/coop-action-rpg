@@ -87,6 +87,8 @@ boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
 quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
+trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
+comfort-settings|150||Settings -> Gameplay with real keys (flashes, quest tracker, hints, status colours, revive toggle); after a restart each is in effect and changes what it should
 wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room -> pick looks, tabs, Done keeps them
 outfit-codes|90|core|outfit codes: wear a code in the dressing room, save an outfit slot, reload the account
 cosmetics-migrate|60|core|a pre-cosmetics save's look (old face = eyes + mouth + brows) loads and plays
@@ -1085,6 +1087,55 @@ stage_trials-eight() {
     no_errors "$D/p$i.log" || fail "errors in P$i"
   done
   echo "   $(grep -o "result [^ ]* rank=[A-Za-z]* score=[0-9]* time=[0-9.]*" "$D/p1.log")"
+}
+
+stage_trials-input() {
+  local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
+  local AT=(--zone=hub --quest-at=54,19)
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials.txt" "${AT[@]}" --trial-seals=60 --profile=tin >"$K" 2>&1
+  grep -q "\[input\] end" "$K" || fail "keyboard: the script did not finish"
+  grep -q "\[sounding\] menu 'The Trial Gate - Lantern Trials'" "$K" || fail "keyboard: Up at the gate opened no board"
+  grep -q "\[trial\] bought badge/seal for 20 seals" "$K" || fail "keyboard: nothing bought in the shop"
+  grep -q "\[wardrobe\] style Badge = 20" "$K" || fail "keyboard: the bought badge could not be worn"
+  grep -q "dressing room closed: look kept" "$K" || fail "keyboard: the look was not kept"
+  grep -q "\[trial\] opened trial-l-" "$K" || fail "keyboard: the board did not open the trial"
+  grep -q "\[trial\] bell rung by me" "$K" || fail "keyboard: the bell did not begin the run"
+  grep -q "\[trial\] leaving" "$K" || fail "keyboard: Leave at the bell did nothing"
+  grep -q "\[ui\] help opened" "$K" && grep -q "\[ui\] help topic" "$K" && grep -q "\[ui\] help closed" "$K" || fail "keyboard: Help or its topics"
+  [ "$(grep -c "\[ui\] pause menu opened" "$K")" -eq 1 ] || fail "keyboard: one Esc opened the pause menu twice (dressing room's Esc)"
+  [ "$(grep -c "\[hint\] trials" "$K")" -eq 1 ] || fail "keyboard: the trials hint card did not show exactly once"
+  grep "\[ui-check\]" "$K" | grep -qv " 0 issue" && fail "keyboard: layout issues: $(grep "\[ui-check\]" "$K" | grep -v " 0 issue" | head -3)"
+  # A restart on the same profile: seals kept, no hint card shown again.
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/trials_again.txt" "${AT[@]}" --profile=tin >"$R" 2>&1
+  grep -q "\[input\] end" "$R" || fail "restart: the script did not finish"
+  grep -q "\[trial\] board: seals=40 " "$R" || fail "restart: the seals were not saved"
+  ! grep -q "\[hint\]" "$R" || fail "restart: a hint card showed again: $(grep "\[hint\]" "$R" | head -2)"
+  # Gamepad only.
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials_pad.txt" "${AT[@]}" --trial-seals=60 --profile=tin-pad >"$P" 2>&1
+  grep -q "\[input\] end" "$P" || fail "pad: the script did not finish"
+  for w in "bought badge/seal" "opened trial-l-" "bell rung by me" "leaving"; do
+    grep -q "\[trial\] $w" "$P" || fail "pad: no '$w'"
+  done
+  grep -q "\[ui\] help opened" "$P" && grep -q "\[ui\] help topic" "$P" || fail "pad: Help or its topics"
+  grep "\[ui-check\]" "$P" | grep -qv " 0 issue" && fail "pad: layout issues"
+  for l in "$K" "$R" "$P"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+stage_comfort-settings() {
+  local A="$D/set.log" B="$D/check.log"
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/comfort.txt" --zone=hub --profile=comfort >"$A" 2>&1
+  grep -q "\[input\] end" "$A" || fail "the settings script did not finish"
+  grep -q "\[prefs\] in effect: flashes=1.00 tracker=Auto hints=true colorblind=false .* revive_toggle=false" "$A" || fail "unexpected defaults"
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/comfort_check.txt" --zone=rootwound --profile=comfort >"$B" 2>&1
+  grep -q "\[input\] end" "$B" || fail "the check script did not finish"
+  grep -q "\[prefs\] in effect: flashes=0.50 tracker=Off hints=false colorblind=true (bad #ff9e26) revive_toggle=true" "$B" || fail "settings did not survive the restart: $(grep "\[prefs\]" "$B")"
+  grep -q "\[quest-hud\] tracker visible=false (mode Off)" "$B" && ! grep -q "\[quest-hud\] tracker visible=true" "$B" || fail "the quest tracker still showed"
+  ! grep -q "\[hint\]" "$B" || fail "a hint card showed with hints off"
+  grep -q "\[combat\] revive toggled: true" "$B" && grep -q "\[combat\] revive toggled: false" "$B" || fail "Interact did not toggle reviving"
+  grep -qE "\[fx\] first hit flash: ([0-9.]+) asked, 0\.[0-9]+ shown" "$B" || fail "no hit flash"
+  grep -o "first hit flash: [0-9.]* asked, [0-9.]* shown" "$B" | awk '{ if ($6 > $4 * 0.51 + 0.001) exit 1 }' || fail "flashes not at half strength"
+  for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
 }
 
 stage_trials-pilot-lantern() {

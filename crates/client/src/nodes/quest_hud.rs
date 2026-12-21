@@ -122,6 +122,9 @@ impl QuestHud {
         let on = self.shown.is_some()
             && !self.suppressed
             && self.mode != crate::logic::prefs::TrackerMode::Off;
+        if on != self.panel.is_visible() {
+            godot_print!("[quest-hud] tracker visible={on} (mode {:?})", self.mode);
+        }
         self.panel.set_visible(on);
     }
 

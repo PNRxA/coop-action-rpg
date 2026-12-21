@@ -1,0 +1,65 @@
+# Smoke stage "trials-input" on a gamepad only: the Trial Gate board, the shop (buy), open
+# the Gloam Crossing, ring the bell, leave from the bell mid-run, the Help screen.
+wait 2.0
+pad 0                # Play
+wait 0.8
+pad 0
+wait 0.8
+pad 0                # Solo
+wait 4.0
+pad 11               # D-pad up at the Trial Gate: the board
+wait 0.8
+pad 12
+wait 0.2
+pad 12
+wait 0.2
+pad 12
+wait 0.2
+pad 12               # Trial shop
+wait 0.2
+pad 0                # A: confirm
+wait 0.8
+pad 0                # buy the badge
+wait 0.8
+pad 10               # close
+wait 0.8
+pad 11               # the board again
+wait 0.8
+pad 0                # Open: Gloam Crossing
+wait 4.0
+axis 0 1.0 0.45      # walk to the bell
+wait 0.6
+pad 11               # Up at the bell
+wait 0.8
+pad 0                # Begin the trial
+wait 7.0
+pad 11               # Up at the bell mid-run
+wait 0.8
+pad 12
+wait 0.2
+pad 0                # Leave the trial
+wait 4.0
+pad 6                # Start: pause
+wait 0.8
+pad 12
+wait 0.2
+pad 12
+wait 0.2
+pad 12
+wait 0.2
+focus
+pad 0                # Help
+wait 0.8
+check help_pad
+pad 12
+wait 0.3
+pad 12
+wait 0.3
+focus
+pad 1                # B: back
+wait 0.6
+focus
+pad 1                # B: resume
+wait 0.6
+log end
+quit

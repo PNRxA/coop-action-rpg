@@ -1,0 +1,65 @@
+# Smoke stage "comfort-settings", second launch (Rootwound, where first-time hints are due):
+# the tracker is off; a tap of Interact toggles reviving; a hit flashes at half strength.
+wait 2.0
+key Enter
+wait 0.8
+key Enter
+wait 0.8
+key Enter
+wait 4.0
+key E                # Interact: with tap-to-toggle this flips the revive latch
+wait 0.3
+key E
+down D               # walk into the first foes, slashing (a hit flashes)
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+key J
+wait 0.3
+up D
+wait 10.0            # longer than a hint card: none may show
+log end
+quit

@@ -89,6 +89,8 @@ struct TrialBot {
     week_turns: bool,
     /// `--trial-abandon=SECS`: leave the run this long after it started (abandoned-run test).
     abandon: Option<f32>,
+    /// `--trial-seals=N`: seals to start with.
+    seals: Option<u32>,
     /// Seconds since the run ended; the hub shot (at the gate) was taken.
     done_t: f32,
     gate_shot: bool,
@@ -289,6 +291,7 @@ impl TrialSession {
                 board: has_arg("--trial-board"),
                 week_turns: has_arg("--trial-week-turns"),
                 abandon: arg_value("--trial-abandon=").and_then(|v| v.parse().ok()),
+                seals: arg_value("--trial-seals=").and_then(|v| v.parse().ok()),
                 wait: arg_value("--trial-wait=")
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(1),
@@ -2049,6 +2052,11 @@ impl Game {
             return;
         }
         s.trials.bot.hub_t += dt;
+        // `--trial-seals=N` (test set-up): start with N seals (input-script shop tests).
+        if let Some(n) = s.trials.bot.seals.take() {
+            self.character.trials.seals = n;
+            godot_print!("[trial] test: {n} seals");
+        }
         if let Some((action, name, t)) = &mut s.trials.bot.menu_shot {
             *t += dt;
             if *t < 0.6 {

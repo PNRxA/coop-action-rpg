@@ -225,6 +225,10 @@ impl Game {
     pub(super) fn help_set_topic(&mut self, i: usize) {
         if self.hint.help_topic != i {
             self.hint.help_topic = i;
+            godot_print!(
+                "[ui] help topic {}",
+                Self::help_topics().get(i).copied().unwrap_or("?")
+            );
             self.help_rebuild();
         }
     }

@@ -1,0 +1,15 @@
+# Smoke stage "trials-input", second launch on the same profile: back at the Trial Gate, the
+# board shows the seals left after the purchase; no hint card seen before shows again.
+wait 2.0
+key Enter
+wait 0.8
+key Enter
+wait 0.8
+key Enter
+wait 4.0
+key W                # the board (seals and records survive the restart)
+wait 0.8
+key K
+wait 13.0            # longer than a hint card stays up: none may appear
+log end
+quit

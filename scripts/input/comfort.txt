@@ -1,0 +1,60 @@
+# Smoke stage "comfort-settings": Settings -> Gameplay with real keys: Flashes down to half,
+# Quest tracker to Off, First-time hints off, Status colours blue / orange, Revive tap to
+# toggle. A second launch (comfort_check.txt) checks each is in effect.
+wait 2.0
+key Enter            # Play
+wait 0.8
+key Enter
+wait 0.8
+key Enter            # Solo
+wait 3.0
+key Escape           # pause
+wait 0.6
+key Down
+key Down
+wait 0.2
+key Enter            # Settings
+wait 0.8
+key Right
+key Right
+wait 0.2
+key Enter            # the Gameplay tab
+wait 0.4
+key Down             # Screen shake
+key Down             # Hit-stop
+key Down             # Flashes
+wait 0.2
+focus
+key Left
+wait 0.2
+key Left             # 1.0 -> 0.5
+wait 0.2
+key Down             # Damage numbers
+key Down             # Chat bubbles
+key Down             # Button prompts
+key Down             # Quest tracker
+wait 0.2
+focus
+key Enter            # Auto -> Full
+wait 0.3
+key Enter            # Full -> Off
+wait 0.3
+key Down
+wait 0.2
+focus
+key Enter            # First-time hints: Off
+wait 0.3
+key Down
+wait 0.2
+focus
+key Enter            # Status colours: blue / orange
+wait 0.3
+key Down
+wait 0.2
+focus
+key Enter            # Revive: tap to toggle
+wait 0.3
+shot gameplay
+check gameplay
+log end
+quit

@@ -279,6 +279,7 @@ impl Game {
                 // Toggle: a tap starts reviving, a tap or moving stops it.
                 if i.is_action_just_pressed("interact") {
                     s.combat.revive_latch = !s.combat.revive_latch;
+                    godot_print!("[combat] revive toggled: {}", s.combat.revive_latch);
                 }
                 if i.is_action_pressed("move_left")
                     || i.is_action_pressed("move_right")
