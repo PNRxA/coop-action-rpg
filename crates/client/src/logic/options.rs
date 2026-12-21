@@ -44,11 +44,37 @@ pub struct LaunchOptions {
     /// With `--fight --shots`: seconds between combat screenshots (default 0.45, up to 40 shots;
     /// with this set, up to 150).
     pub shot_every: Option<f32>,
+    /// With `--bot --fight`: the bot also casts its abilities and Hearthmend.
+    pub kit_bot: bool,
+    /// Testing: learn every ability (and both movement unlocks) at session start.
+    pub learn_all: bool,
+    /// Testing: put these abilities (`abilities.json` ids) on the bar.
+    pub bar: Vec<String>,
+    /// Testing: wear these relics (`relics.json` ids; granted if missing).
+    pub relics: Vec<String>,
+    /// Testing: drop to 40% HP this many seconds into the session (to receive heals).
+    pub hurt_self: Option<f32>,
+    /// Testing: the kindle meter stays full.
+    pub kindle_full: bool,
+    /// Testing (windowed): open the Abilities tab a few seconds in, save a PNG of it here,
+    /// close it again.
+    pub menu_shot: Option<String>,
     /// Scripted front-end flow test: title -> new character -> solo -> pause -> settings
     /// (rebinding) -> return to title -> delete (see `nodes/game/frontend_selftest.rs`).
     pub frontend_test: bool,
     /// Co-op social test: emote + chat to another player, inspect them (`game/social.rs`).
     pub social_test: bool,
+}
+
+fn list(val: Option<String>) -> Vec<String> {
+    val.map(|v| {
+        v.split(',')
+            .map(str::trim)
+            .filter(|x| !x.is_empty())
+            .map(str::to_owned)
+            .collect()
+    })
+    .unwrap_or_default()
 }
 
 impl LaunchOptions {
@@ -83,6 +109,13 @@ impl LaunchOptions {
                 "--all-elite" => o.all_elite = true,
                 "--frontend-test" => o.frontend_test = true,
                 "--social-test" => o.social_test = true,
+                "--kit-bot" => o.kit_bot = true,
+                "--learn-all" => o.learn_all = true,
+                "--kindle-full" => o.kindle_full = true,
+                "--menu-shot" => o.menu_shot = val.filter(|v| !v.is_empty()),
+                "--bar" => o.bar = list(val),
+                "--relics" => o.relics = list(val),
+                "--hurt-self" => o.hurt_self = val.and_then(|v| v.parse().ok()),
                 "--shot-every" => {
                     o.shot_every = val.and_then(|v| v.parse().ok()).filter(|v: &f32| *v > 0.05)
                 }
@@ -134,6 +167,17 @@ mod tests {
         );
         assert_eq!(LaunchOptions::parse(["--max-hp=x"]).max_hp, None);
         assert!(o.rpg_selftest);
+        let k = LaunchOptions::parse([
+            "--kit-bot",
+            "--learn-all",
+            "--bar=cinder_bolt, rootquake,",
+            "--relics=ember_wick",
+            "--hurt-self=9",
+        ]);
+        assert!(k.kit_bot && k.learn_all);
+        assert_eq!(k.bar, vec!["cinder_bolt", "rootquake"]);
+        assert_eq!(k.relics, vec!["ember_wick"]);
+        assert_eq!(k.hurt_self, Some(9.0));
         let t = LaunchOptions::parse(["--enemies=stonehorn", "--hit-mul=8", "--invulnerable"]);
         assert_eq!(t.enemies.as_deref(), Some("stonehorn"));
         assert_eq!(t.hit_mul, Some(8.0));

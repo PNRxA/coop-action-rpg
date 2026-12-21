@@ -91,6 +91,7 @@ impl Game {
             s.send(ClientMsg::SetAppearance(look.clone()));
             s.sent_appearance = look;
         }
+        self.kit_refresh(s);
     }
 
     pub(super) fn spawn_drops(&mut self, s: &mut Session, pos: V2, drops: Vec<Drop>, delay: f32) {
@@ -125,7 +126,29 @@ impl Game {
             ctx.kind = kind;
         }
         ctx.elite = elite;
-        let drops = roll_kill_in(&mut s.rng, enemy_level, self.character.level, &ctx);
+        let mut drops = roll_kill_in(&mut s.rng, enemy_level, self.character.level, &ctx);
+        // Relics / Lorestones / movement unlocks from elites and bosses.
+        let boss = ctx.kind.is_some_and(|k| {
+            crate::logic::enemy_ai::catalog()
+                .kinds
+                .iter()
+                .any(|d| d.key == k && d.is_boss())
+        });
+        let source = if boss {
+            Some(crate::logic::kit::drops::KitSource::Boss)
+        } else if elite {
+            Some(crate::logic::kit::drops::KitSource::Elite)
+        } else {
+            None
+        };
+        if let Some(src) = source {
+            for it in
+                crate::logic::kit::drops::roll_kit_drops(&mut s.rng, self.character.level, src)
+            {
+                godot_print!("[loot] kit drop {} from {src:?}", it.display_name());
+                drops.push(Drop::Item(it));
+            }
+        }
         self.spawn_drops(s, pos, drops, POP_DELAY);
         self.econ_kill(ctx.kind);
     }
@@ -147,7 +170,15 @@ impl Game {
 
     /// Loot for a chest opened at `pos` (wired to the zone props' `chest_opened` hook).
     pub(super) fn chest_loot(&mut self, s: &mut Session, pos: V2) {
-        let drops = roll_chest(&mut s.rng, self.character.level);
+        let mut drops = roll_chest(&mut s.rng, self.character.level);
+        for it in crate::logic::kit::drops::roll_kit_drops(
+            &mut s.rng,
+            self.character.level,
+            crate::logic::kit::drops::KitSource::Chest,
+        ) {
+            godot_print!("[loot] kit drop {} from a chest", it.display_name());
+            drops.push(Drop::Item(it));
+        }
         self.spawn_drops(s, pos, drops, POP_DELAY);
         crate::nodes::audio::play_at(crate::logic::audio::ev::CHEST, pos);
         s.toast("Opened a treasure chest!");
@@ -223,6 +254,8 @@ impl Game {
     fn collect(&mut self, s: &mut Session, drop: &Drop) -> bool {
         match drop {
             Drop::Coins(n) => {
+                // Relic: more coins.
+                let n = &(*n * (100 + s.kit.relics.coin_pct.max(0) as u32) / 100);
                 self.character.coins = self.character.coins.saturating_add(*n);
                 crate::nodes::audio::play(crate::logic::audio::ev::COIN);
                 s.rpg.hud.push(&format!("+{n} coins"), theme::COL_COIN);
@@ -274,7 +307,12 @@ impl Game {
         let input = Input::singleton();
         let bot = self.opts.bot;
 
-        if accept_input && !bot && input.is_action_just_pressed("use_potion") {
+        // (Holding the ability modifier turns the potion button into ability slot 2.)
+        if accept_input
+            && !bot
+            && input.is_action_just_pressed("use_potion")
+            && !input.is_action_pressed("ability_mod")
+        {
             self.quick_potion(s);
         }
 
@@ -285,7 +323,11 @@ impl Game {
         let mut pickups = std::mem::take(&mut s.rpg.pickups);
         let mut kept = Vec::with_capacity(pickups.len());
         let mut changed = false;
+        let magnet = crate::logic::pickups::MAGNET_RADIUS
+            * (100 + s.kit.relics.magnet_pct.max(0)) as f32
+            / 100.0;
         for mut p in pickups.drain(..) {
+            p.body.magnet = magnet;
             let hit = p.body.step(dt, &s.level.solids, &s.level.platforms, target);
             if hit && self.collect(s, &p.drop) {
                 p.node.queue_free();

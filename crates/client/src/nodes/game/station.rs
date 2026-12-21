@@ -1822,6 +1822,9 @@ fn kind_tag(k: ItemKind) -> &'static str {
         ItemKind::Equip { .. } => "gear",
         ItemKind::Potion(_) => "brew",
         ItemKind::Material => "material",
+        ItemKind::Relic(_) => "relic",
+        ItemKind::Lorestone(_) => "lorestone",
+        ItemKind::Unlock(_) => "unlock",
     }
 }
 

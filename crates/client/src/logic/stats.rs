@@ -220,8 +220,9 @@ pub fn base_stats(level: u16, attrs: &Attributes) -> StatBlock {
     ])
 }
 
-/// Melee weapon families. The class decides reach, swing speed, damage and knockback.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// Melee weapon families. The class decides reach, swing speed, damage, knockback, combo
+/// length and the charged-heavy special (`abilities.json` `weapon_specials`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum WeaponClass {
     ShortBlade,
     LongBlade,
@@ -243,6 +244,10 @@ pub struct WeaponParams {
     pub cooldown: f32,
     /// Knockback multiplier.
     pub knockback: f32,
+    /// Swings in a combo (chained within the combo window); the last one is the finisher.
+    pub combo: u8,
+    /// Damage of the combo finisher, percent of a normal swing (knockback scales too).
+    pub finisher_pct: i32,
 }
 
 pub const UNARMED: WeaponParams = WeaponParams {
@@ -250,6 +255,8 @@ pub const UNARMED: WeaponParams = WeaponParams {
     reach: 0.75,
     cooldown: 0.30,
     knockback: 0.6,
+    combo: 2,
+    finisher_pct: 120,
 };
 
 impl WeaponClass {
@@ -278,21 +285,23 @@ impl WeaponClass {
     }
 
     pub const fn params(self) -> WeaponParams {
-        let (damage_pct, reach, cooldown, knockback) = match self {
-            WeaponClass::ShortBlade => (100, 1.0, 0.34, 1.0),
-            WeaponClass::LongBlade => (120, 1.25, 0.42, 1.1),
-            WeaponClass::Hammer => (165, 1.0, 0.58, 1.9),
-            WeaponClass::Spear => (105, 1.55, 0.44, 1.2),
-            WeaponClass::Dagger => (70, 0.8, 0.22, 0.7),
-            WeaponClass::Axe => (135, 1.05, 0.46, 1.3),
-            WeaponClass::Staff => (90, 1.35, 0.36, 1.5),
-            WeaponClass::Scythe => (125, 1.45, 0.50, 1.0),
+        let (damage_pct, reach, cooldown, knockback, combo, finisher_pct) = match self {
+            WeaponClass::ShortBlade => (100, 1.0, 0.34, 1.0, 3, 150),
+            WeaponClass::LongBlade => (120, 1.25, 0.42, 1.1, 2, 150),
+            WeaponClass::Hammer => (165, 1.0, 0.58, 1.9, 1, 100),
+            WeaponClass::Spear => (105, 1.55, 0.44, 1.2, 2, 135),
+            WeaponClass::Dagger => (70, 0.8, 0.22, 0.7, 4, 170),
+            WeaponClass::Axe => (135, 1.05, 0.46, 1.3, 3, 145),
+            WeaponClass::Staff => (90, 1.35, 0.36, 1.5, 2, 130),
+            WeaponClass::Scythe => (125, 1.45, 0.50, 1.0, 2, 145),
         };
         WeaponParams {
             damage_pct,
             reach,
             cooldown,
             knockback,
+            combo,
+            finisher_pct,
         }
     }
 }
@@ -337,6 +346,21 @@ impl CombatProfile {
     pub fn hit_damage(&self, crit: bool) -> i32 {
         let d = (self.attack * self.weapon.damage_pct / 100).max(1);
         if crit { d * 2 } else { d }
+    }
+
+    /// Damage of a basic swing at combo position `step` (0-based): the last swing of the combo
+    /// is the finisher.
+    pub fn combo_damage(&self, crit: bool, step: u8) -> i32 {
+        let d = self.hit_damage(crit);
+        if self.is_finisher(step) {
+            (d * self.weapon.finisher_pct / 100).max(1)
+        } else {
+            d
+        }
+    }
+
+    pub fn is_finisher(&self, step: u8) -> bool {
+        self.weapon.combo > 1 && step + 1 == self.weapon.combo
     }
 
     /// Damage actually taken from a raw hit, after defence.
@@ -401,6 +425,36 @@ mod tests {
         assert!(spear.weapon.reach > dagger.weapon.reach);
         assert!(dagger.attack_time < hammer.attack_time);
         assert_eq!(hammer.hit_damage(true), hammer.hit_damage(false) * 2);
+    }
+
+    #[test]
+    fn every_class_has_its_own_feel() {
+        let s = base_stats(1, &Attributes::default());
+        let mut seen = std::collections::BTreeSet::new();
+        for c in WeaponClass::ALL {
+            let p = c.params();
+            assert!((1..=4).contains(&p.combo), "{c:?}");
+            // (reach, speed, combo, knockback) differ for every class.
+            let key = (
+                (p.reach * 100.0) as i32,
+                (p.cooldown * 100.0) as i32,
+                p.combo,
+                (p.knockback * 100.0) as i32,
+            );
+            assert!(seen.insert(key), "{c:?} feels like another class");
+            let prof = CombatProfile::new(&s, Some(c));
+            if p.combo > 1 {
+                assert!(prof.combo_damage(false, p.combo - 1) > prof.combo_damage(false, 0));
+                assert!(!prof.is_finisher(0));
+            } else {
+                assert!(
+                    !prof.is_finisher(0),
+                    "single-swing classes have no finisher"
+                );
+            }
+        }
+        // Daggers chain the longest combos, hammers hit once and hard.
+        assert!(WeaponClass::Dagger.params().combo > WeaponClass::Hammer.params().combo);
     }
 
     #[test]

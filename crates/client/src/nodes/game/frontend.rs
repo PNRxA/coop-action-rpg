@@ -16,7 +16,7 @@ use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
 use super::{DEFAULT_SERVER, Game};
-use crate::logic::prefs::{random_world_code, server_url};
+use crate::logic::prefs::random_world_code;
 use crate::logic::profiles::ProfileInfo;
 use crate::nodes::appearance_rig::AppearanceRig;
 use crate::nodes::{glyphs, prefs, theme, ui};
@@ -715,7 +715,12 @@ impl Game {
     fn fe_join(&mut self) {
         self.read_play_fields();
         self.save_character();
-        let url = server_url(&self.last_address, DEFAULT_SERVER);
+        let url = if self.last_address.trim().is_empty() {
+            DEFAULT_SERVER.to_owned()
+        } else {
+            // host:port -> ws://, https:// -> wss:// (same rules as the connector).
+            crate::net::server_url(&self.last_address)
+        };
         let world = normalize_world_code(&self.last_world);
         self.fe.screen = FrontScreen::None;
         self.start_session(Some(url), world);

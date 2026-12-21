@@ -204,6 +204,11 @@ when present (missing ones fall back to flat colours):
   `title_divider.png`. The title screen and character select reuse `menu_background.png`.
 - Fonts: `pixel_font_bold.png` and `pixel_font_outline.png` are imported as image fonts too
   (`font_data_image`, like the regular one).
+- Kit icons (`tools/artgen/kit_art.py`, appended to the atlas): `ability_<id>` badges (one per
+  `abilities.json` entry, plus `ability_hearthmend`), `status_<id>` marks (also drawn 8×8 over
+  heads in the world, so keep the silhouettes bold), `relic_<id>`, `lorestone`,
+  `unlock_wall_jump`, `unlock_double_jump`. `verify.py` checks that every ability, relic and
+  status in the data has its icon.
 - Rarity colours: common light grey, uncommon green, rare blue, epic purple.
 
 ## Audio
@@ -217,6 +222,18 @@ ends come from the manifest's `suggested_loop_end_s` (the director crossfades ba
 before the fade-out). Import settings that matter, committed in the `.import` files: music and
 `cave_ambience_loop.ogg` have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
 (forward). Buses: `godot/default_bus_layout.tres` (Master, Music, SFX, UI, Ambience).
+
+Abilities currently reuse existing events (casts: `player_dash` / `player_land` /
+`player_attack_swing` / `item_equipped` / `checkpoint_activated` / `chest_opened`; heals and
+Hearthmend: `player_heal`; status hits: `player_attack_hit_enemy`). Wanted, as new events:
+`ability_bolt_cast` (ember whoosh), `ability_bolt_impact` (sizzle), `ability_slam` (root crack +
+rumble), `ability_blink` (airy shimmer), `ability_spin` (whirling blade loop), `ability_shell`
+(creaking bark), `ability_pulse` (warm chime swell), `ability_boomerang_loop` (spinning hum),
+`ability_lure_plant` / `ability_lure_burst`, `ability_chime` (bright bell), `ability_frost`
+(crystal crackle), `ability_spores` (soft puff), `mend_channel_loop` (ember crackle) and
+`mend_complete`, `status_burn_tick`, `status_poison_tick`, `status_chill_apply`,
+`status_stagger`, `shell_break`, `kindle_full` (soft spark), `relic_equip`, `class_special_*`
+(one per weapon class), `double_jump`, `wall_jump`.
 
 Headless runs use Godot's dummy driver: the director then routes and counts every playback
 request (logged as `[audio] ... played: event=count`) and decodes every stream once at startup,

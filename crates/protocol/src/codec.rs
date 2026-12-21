@@ -40,6 +40,7 @@ mod tests {
             hp: 7,
             max_hp: 10,
             level: 3,
+            status: 0b10_0001,
         }
     }
 
@@ -64,6 +65,40 @@ mod tests {
             knockback: [1.0, -0.5],
         }));
         roundtrip(ClientMsg::Event(GameEvent::Chat { text: "hi".into() }));
+        // Protocol v5: abilities and statuses.
+        roundtrip(ClientMsg::Event(GameEvent::AbilityCast {
+            ability: 6,
+            pos: [1.0, 2.0],
+            dir: [1.0, 0.0],
+            windup: 0.35,
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::AbilityCancelled { ability: 0 }));
+        roundtrip(ClientMsg::Event(GameEvent::EntityHitStatus {
+            seq: 3,
+            entity: EntityId(2),
+            damage: 14,
+            crit: true,
+            knockback: [10.0, -5.0],
+            status: 2,
+            secs: 5.0,
+            power: 3,
+            stacks: 2,
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::SupportPulse {
+            ability: 6,
+            pos: [5.0, 5.0],
+            radius: 112.0,
+            heal_pct: 22,
+            heal_bonus_pct: 10,
+            status: 255,
+            secs: 0.0,
+            power: 0,
+        }));
+        roundtrip(ClientMsg::Event(GameEvent::PlayerHealed {
+            amount: 9,
+            hp: 40,
+            by: Some(crate::PlayerId(4)),
+        }));
         // Protocol v4: enemy roster.
         roundtrip(ClientMsg::EntityStates(vec![EntityState {
             id: EntityId(7),
@@ -109,7 +144,7 @@ mod tests {
             cue: 2,
             arg: 3,
         }));
-        // Protocol v5: social.
+        // Protocol v6: social.
         roundtrip(ClientMsg::Event(GameEvent::Emote { id: 3 }));
         roundtrip(ClientMsg::Event(GameEvent::Profile(crate::PlayerProfile {
             level: 12,

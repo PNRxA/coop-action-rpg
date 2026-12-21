@@ -3,7 +3,7 @@
 #   1. solo fight bot in a tiled zone (extension loads, audio self-test, combat + kills)
 #   2. character creator; RPG layer self-test; economy self-test (merchant buy/sell/buy-back/
 #      cosmetics, forge craft/upgrade/reroll/salvage, stash shared by two characters, bounties,
-#      compendium milestones + titles, save/reload of character v3 + account)
+#      compendium milestones + titles, save/reload of the character (current save version) + account)
 #   3. zone travel (route bot walks hub -> rootwound -> hub)
 #   4. two clients in one world: drop-in, state relay, in-place zone changes (SetZone), party
 #      roster, travel to ally, authority migration, shared XP, live equipment changes
@@ -19,9 +19,13 @@
 #  10. boss fight in co-op: two bots fight the boss, a late joiner arrives mid-fight (gets the
 #      current phase/HP and the sealed arena gate), the authority quits mid-fight (hand-over),
 #      the fight runs to the end with every phase change seen identically by everyone
-#  11. front end: title -> new character -> solo -> pause (Esc) -> settings (rebinding with a
+#  11. abilities (solo): a bot casts its ability bar at enemies (hits, statuses on enemies,
+#      kills), releases charged heavies (class special) and channels Hearthmend after a hit
+#  12. abilities (co-op): one player's party buff and shell are seen by the other, a party
+#      heal lands on the hurt ally (victim-authoritative) and both see it
+#  13. front end: title -> new character -> solo -> pause (Esc) -> settings (rebinding with a
 #      conflict, reset, saved settings) -> return to title -> delete the character (confirmed)
-#  12. social: two clients exchange emotes and chat lines (bubbles), profiles (title/gear) and
+#  14. social: two clients exchange emotes and chat lines (bubbles), profiles (title/gear) and
 #      inspect each other
 #
 # Usage: GODOT=/path/to/godot ./scripts/smoke.sh
@@ -77,6 +81,18 @@ echo "== economy"
 "$GODOT" --headless --path godot --quit-after 20000 -- --solo --econ-selftest --zone=hub --profile=smoke-econ >"$LOGS/econ.log" 2>&1
 grep -q "economy self-test ok" "$LOGS/econ.log" || fail "economy self-test"
 no_errors "$LOGS/econ.log" || fail "errors in economy run"
+
+echo "== abilities (solo)"
+"$GODOT" --headless --path godot --quit-after 3600 -- --solo --bot --fight --kit-bot --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --relics=venom_gland --zone=rootwound --hurt-self=6 --profile=smoke-kit >"$LOGS/kit.log" 2>&1
+grep -q "\[ability\] kit: bar=\[Cinder Bolt, Rootquake, Spore Veil\]" "$LOGS/kit.log" || fail "ability bar not set up"
+grep -q "\[ability\] cast " "$LOGS/kit.log" || fail "no ability was cast"
+grep -q "\[ability\] hit e=" "$LOGS/kit.log" || fail "no ability hit an enemy"
+grep -qE "\[effect\] e=[0-9]+ \+(burn|stagger|poison)" "$LOGS/kit.log" || fail "no status landed on an enemy"
+grep -q "\[combat\] kill e=" "$LOGS/kit.log" || fail "ability bot killed nothing"
+grep -q "\[kindle\] mend complete" "$LOGS/kit.log" || fail "Hearthmend never completed"
+grep -q "\[ability\] special " "$LOGS/kit.log" || fail "no charged heavy special"
+no_errors "$LOGS/kit.log" || fail "errors in the ability run"
+echo "   casts: $(grep -c "\[ability\] cast " "$LOGS/kit.log")  ability hits: $(grep -c "\[ability\] hit e=" "$LOGS/kit.log")  statuses: $(grep -cE "\[effect\] e=[0-9]+ \+" "$LOGS/kit.log")"
 
 echo "== zones"
 "$GODOT" --headless --path godot --quit-after 4000 -- --solo --bot --zone=hub --route=2,1 --profile=smoke-zones >"$LOGS/zones.log" 2>&1
@@ -251,13 +267,14 @@ done
 no_errors "$LOGS/boss-solo.log" || fail "errors in the solo boss fight"
 
 echo "== boss (co-op: late joiner, authority quits mid-fight)"
-"$GODOT" --headless --path godot --quit-after 4400 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Alpha --bot --fight --hit-mul=6 --invulnerable --profile=boss-a >"$LOGS/bossa.log" 2>&1 &
+# (Combo finishers made the party hit harder: --hit-mul keeps the fight longer than Alpha stays.)
+"$GODOT" --headless --path godot --quit-after 4400 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Alpha --bot --fight --hit-mul=3.5 --invulnerable --profile=boss-a >"$LOGS/bossa.log" 2>&1 &
 A=$!
 sleep 1
-"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Bravo --bot --fight --hit-mul=6 --invulnerable --profile=boss-b >"$LOGS/bossb.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 16000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Bravo --bot --fight --hit-mul=3.5 --invulnerable --profile=boss-b >"$LOGS/bossb.log" 2>&1 &
 B=$!
 sleep 12
-"$GODOT" --headless --path godot --quit-after 14000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Charlie --bot --fight --hit-mul=6 --invulnerable --profile=boss-c >"$LOGS/bossc.log" 2>&1 &
+"$GODOT" --headless --path godot --quit-after 14000 -- --connect="$URL" --world=boss --zone=shardcrown_arena --name=Charlie --bot --fight --hit-mul=3.5 --invulnerable --profile=boss-c >"$LOGS/bossc.log" 2>&1 &
 C=$!
 wait "$A" "$B" "$C"
 AID=$(wid "$LOGS/bossa.log"); BID=$(wid "$LOGS/bossb.log")
@@ -283,5 +300,21 @@ for l in bossa bossb bossc; do
   kills_consistent "$LOGS/$l.log" || fail "kill numbering in $l"
   no_errors "$LOGS/$l.log" || fail "errors in $l"
 done
+
+echo "== abilities (co-op: party buff, shell, party heal)"
+"$GODOT" --headless --path godot --quit-after 1800 -- --connect="$URL" --world=kit --zone=hub --name=Alpha --bot --kit-bot --kindle-full --bar=lantern_pulse,quickening_chime --profile=kit-a >"$LOGS/ka.log" 2>&1 &
+A=$!
+sleep 1
+"$GODOT" --headless --path godot --quit-after 1500 -- --connect="$URL" --world=kit --zone=hub --name=Bravo --bot --kit-bot --kindle-full --bar=barkward --hurt-self=6 --profile=kit-b >"$LOGS/kb.log" 2>&1 &
+B=$!
+wait "$A" "$B"
+AID=$(wid "$LOGS/ka.log"); BID=$(wid "$LOGS/kb.log")
+grep -q "\[ability\] remote cast by #$AID Alpha: Quickening Chime" "$LOGS/kb.log" || fail "Bravo did not see Alpha's chime"
+grep -q "\[effect\] me +haste from #$AID" "$LOGS/kb.log" || fail "Alpha's party haste did not reach Bravo"
+grep -q "\[effect\] remote Bravo#$BID +shielded" "$LOGS/ka.log" || fail "Alpha did not see Bravo's shell"
+grep -q "\[ability\] remote cast by #$AID Alpha: Lantern Pulse" "$LOGS/kb.log" || fail "Bravo did not see Alpha's pulse"
+grep -qE "\[ability\] healed by #$AID Alpha \+[1-9]" "$LOGS/kb.log" || fail "the party heal did not land on Bravo"
+grep -qE "\[ability\] #$BID healed \+[1-9][0-9]* by me" "$LOGS/ka.log" || fail "Alpha did not see its heal land"
+for l in ka kb; do no_errors "$LOGS/$l.log" || fail "errors in $l"; done
 
 echo "OK (logs in $LOGS)"

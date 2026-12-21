@@ -5,24 +5,22 @@
 //!   its key glyph, buffs);
 //! - **top right**: connection / party state and the zone name (the party panel of
 //!   `combat_hud.rs` sits under it);
-//! - **bottom right**: quick bar — three ability slots (optional, see below) and the tonic
-//!   with count, key glyph and cooldown sweep;
+//! - **bottom right**: quick bar — the ability slots + Hearthmend (hosted, see below) and the
+//!   tonic with count, key glyph and cooldown sweep;
 //! - **bottom centre**: interaction prompt with the key glyph;
 //! - **bottom left**: message feed (pickups, toasts, chat).
 //!
-//! ## Extension slots (resource meter + ability icons)
+//! ## Host slots for the ability system
 //!
-//! The frame has a second meter under the HP bar and the quick bar has three ability slots.
-//! Both stay hidden until something drives them:
+//! The HUD reserves three named, initially empty containers that `nodes/ability_hud.rs` (the
+//! kit's Kindle meter, ability slots and status marks) mounts its widgets into, so the kit code
+//! stays separate while everything reads as one HUD:
 //!
-//! ```ignore
-//! hud.set_resource(cur, max);               // shows the meter (hide: clear_resource)
-//! hud.set_ability(0, Some(icon), cd_frac);  // slot 0..=2; cd_frac 1 = just used, 0 = ready
-//! hud.clear_ability(0);
-//! ```
-//!
-//! Each ability slot shows the glyph of the input action `ability_<slot + 1>` when that action
-//! exists in the `InputMap` (add it to `logic::bindings::ACTIONS` to make it rebindable).
+//! - [`RESOURCE_HOST`]: a 124x7 strip under the HP bar in the player frame (the XP bar and the
+//!   frame make room once something is in it);
+//! - [`ABILITY_HOST`]: the left part of the quick bar (the bar keeps its right edge at the
+//!   screen corner and grows left); [`QuickSlot`] is the slot widget to put there;
+//! - [`STATUS_HOST`]: the end of the status row under the frame.
 
 use std::collections::VecDeque;
 
@@ -45,7 +43,10 @@ const FEED_TIME: f32 = 5.0;
 const CHAT_TIME: f32 = 9.0;
 const BAR_W: f32 = 124.0;
 const FEED_W: f32 = 160.0;
-pub const ABILITY_SLOTS: usize = 3;
+/// Node names of the host containers (see the module docs).
+pub const RESOURCE_HOST: &str = "HudResourceHost";
+pub const ABILITY_HOST: &str = "HudAbilityHost";
+pub const STATUS_HOST: &str = "HudStatusHost";
 
 /// Connection line in the top-right corner.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -97,7 +98,7 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
 }
 
 /// HUD text over the game world: the outlined bitmap font.
-fn outlined(text: &str, color: Color) -> Gd<Label> {
+pub(crate) fn outlined(text: &str, color: Color) -> Gd<Label> {
     let mut l = label(text, "DimLabel");
     l.add_theme_color_override("font_color", color);
     theme::use_outline_font(&mut l);
@@ -128,7 +129,7 @@ fn bar(variation: &str, w: f32, h: f32) -> Gd<ProgressBar> {
     b
 }
 
-fn tex_rect(tex: Option<Gd<Texture2D>>, pos: Vector2) -> Gd<TextureRect> {
+pub(crate) fn tex_rect(tex: Option<Gd<Texture2D>>, pos: Vector2) -> Gd<TextureRect> {
     let mut r = TextureRect::new_alloc();
     if let Some(t) = tex {
         r.set_texture(&t);
@@ -149,10 +150,10 @@ fn icon_label(icon: &str, text: &str, color: Color) -> (Gd<HBoxContainer>, Gd<La
     (h, l)
 }
 
-/// One quick-bar slot: frame, icon, cooldown sweep, count, key glyph.
-struct QuickSlot {
-    root: Gd<Control>,
-    icon: Gd<TextureRect>,
+/// One quick-bar slot: frame, icon, cooldown sweep, count, key glyph (of input `action`).
+pub(crate) struct QuickSlot {
+    pub root: Gd<Control>,
+    pub icon: Gd<TextureRect>,
     sweep: Gd<TextureProgressBar>,
     count: Gd<Label>,
     glyph_box: Gd<CenterContainer>,
@@ -160,7 +161,7 @@ struct QuickSlot {
 }
 
 impl QuickSlot {
-    fn new(action: &str) -> Self {
+    pub fn new(action: &str) -> Self {
         let mut root = Control::new_alloc();
         root.set_custom_minimum_size(Vector2::new(22.0, 30.0));
         root.set_mouse_filter(MouseFilter::IGNORE);
@@ -211,7 +212,7 @@ impl QuickSlot {
         s
     }
 
-    fn refresh_glyph(&mut self) {
+    pub fn refresh_glyph(&mut self) {
         for mut c in self.glyph_box.get_children().iter_shared() {
             c.queue_free();
         }
@@ -223,7 +224,7 @@ impl QuickSlot {
     }
 
     /// Count in the slot's bottom-right corner (empty text hides it).
-    fn set_count(&mut self, text: &str) {
+    pub fn set_count(&mut self, text: &str) {
         self.count.set_text(text);
         self.count.set_visible(!text.is_empty());
         let w = text.len() as f32 * 9.0;
@@ -231,7 +232,7 @@ impl QuickSlot {
         self.count.set_size(Vector2::new(w, 10.0));
     }
 
-    fn set_cd(&mut self, frac: f32) {
+    pub fn set_cd(&mut self, frac: f32) {
         self.sweep.set_value(f64::from(frac.clamp(0.0, 1.0)));
     }
 }
@@ -243,8 +244,9 @@ pub struct Hud {
     level: Gd<Label>,
     hp_bar: Gd<ProgressBar>,
     hp_text: Gd<Label>,
-    res_bar: Gd<ProgressBar>,
-    res_text: Gd<Label>,
+    res_host: Gd<Control>,
+    res_shown: bool,
+    status_row: Gd<HBoxContainer>,
     xp_bar: Gd<ProgressBar>,
     plate: Gd<PanelContainer>,
     coins: Gd<Label>,
@@ -258,13 +260,10 @@ pub struct Hud {
     zone: Gd<Label>,
     potion: QuickSlot,
     quickbar: Gd<HBoxContainer>,
-    abilities: Vec<QuickSlot>,
-    ability_used: [bool; ABILITY_SLOTS],
     prompt_box: Gd<CenterContainer>,
     prompt_text: String,
     feed: Gd<VBoxContainer>,
     feed_items: VecDeque<(Gd<Label>, f32)>,
-    resource: Option<(i32, i32)>,
     last: Option<HudData>,
     epoch: u32,
 }
@@ -333,17 +332,13 @@ impl Hud {
         hp_text.set_size(Vector2::new(BAR_W, 10.0));
         hp_text.set_horizontal_alignment(HorizontalAlignment::CENTER);
         frame.add_child(&hp_text);
-        // Second resource meter (hidden until `set_resource`).
-        let mut res_bar = bar("HudResBar", BAR_W, 7.0);
-        res_bar.set_position(Vector2::new(36.0, 23.0));
-        res_bar.set_visible(false);
-        frame.add_child(&res_bar);
-        let mut res_text = outlined("", Color::WHITE);
-        res_text.set_position(Vector2::new(36.0, 21.0));
-        res_text.set_size(Vector2::new(BAR_W, 10.0));
-        res_text.set_horizontal_alignment(HorizontalAlignment::CENTER);
-        res_text.set_visible(false);
-        frame.add_child(&res_text);
+        // Second resource meter (host; empty until the ability HUD mounts into it).
+        let mut res_host = Control::new_alloc();
+        res_host.set_name(RESOURCE_HOST);
+        res_host.set_position(Vector2::new(36.0, 23.0));
+        res_host.set_size(Vector2::new(BAR_W, 7.0));
+        res_host.set_mouse_filter(MouseFilter::IGNORE);
+        frame.add_child(&res_host);
         let mut xp_bar = bar("HudXpBar", BAR_W, 5.0);
         xp_bar.set_position(Vector2::new(36.0, 24.0));
         frame.add_child(&xp_bar);
@@ -363,6 +358,11 @@ impl Hud {
         let (mut fury_box, fury) = icon_label("fury", "", theme::COL_BAD);
         fury_box.set_visible(false);
         status.add_child(&fury_box);
+        let mut status_host = HBoxContainer::new_alloc();
+        status_host.set_name(STATUS_HOST);
+        status_host.add_theme_constant_override("separation", 2);
+        status_host.set_mouse_filter(MouseFilter::IGNORE);
+        status.add_child(&status_host);
         root.add_child(&status);
 
         // -- top right: connection + zone ------------------------------------------------
@@ -395,13 +395,11 @@ impl Hud {
         let mut qb = HBoxContainer::new_alloc();
         qb.add_theme_constant_override("separation", 4);
         qb.set_mouse_filter(MouseFilter::IGNORE);
-        let mut abilities = Vec::new();
-        for i in 0..ABILITY_SLOTS {
-            let mut s = QuickSlot::new(&format!("ability_{}", i + 1));
-            s.root.set_visible(false);
-            qb.add_child(&s.root);
-            abilities.push(s);
-        }
+        let mut ability_host = HBoxContainer::new_alloc();
+        ability_host.set_name(ABILITY_HOST);
+        ability_host.add_theme_constant_override("separation", 3);
+        ability_host.set_mouse_filter(MouseFilter::IGNORE);
+        qb.add_child(&ability_host);
         let mut potion = QuickSlot::new("use_potion");
         potion.icon.set_texture(
             &theme::item_icon(901) // Red Tonic
@@ -436,8 +434,9 @@ impl Hud {
             level,
             hp_bar,
             hp_text,
-            res_bar,
-            res_text,
+            res_host,
+            res_shown: false,
+            status_row: status.clone(),
             xp_bar,
             plate,
             coins,
@@ -451,13 +450,10 @@ impl Hud {
             zone,
             potion,
             quickbar: qb,
-            abilities,
-            ability_used: [false; ABILITY_SLOTS],
             prompt_box,
             prompt_text: String::new(),
             feed,
             feed_items: VecDeque::new(),
-            resource: None,
             last: None,
             epoch: u32::MAX,
         }
@@ -466,8 +462,7 @@ impl Hud {
 
     /// Keeps the quick bar's right edge at the screen corner (it grows left with abilities).
     fn place_quickbar(&mut self) {
-        let n = 1 + self.ability_used.iter().filter(|u| **u).count();
-        let w = n as f32 * 22.0 + (n as f32 - 1.0) * 4.0;
+        let w = self.quickbar.get_combined_minimum_size().x.max(22.0);
         self.quickbar
             .set_position(Vector2::new(640.0 - 6.0 - w, 360.0 - 4.0 - 30.0));
         self.quickbar.set_size(Vector2::new(w, 30.0));
@@ -485,14 +480,18 @@ impl Hud {
 
     pub fn update(&mut self, d: &HudData, dt: f32) {
         self.tick_feed(dt);
+        // Hosted widgets (ability HUD) may appear at any time.
+        let res = self.res_host.get_child_count() > 0;
+        if res != self.res_shown {
+            self.res_shown = res;
+            self.layout_meters(res);
+        }
+        self.place_quickbar();
         self.portrait_rig.bind_mut().advance(dt);
         let epoch = prefs::epoch();
         if epoch != self.epoch {
             self.epoch = epoch;
             self.potion.refresh_glyph();
-            for a in &mut self.abilities {
-                a.refresh_glyph();
-            }
             self.refresh_points_glyph();
             self.prompt_text.clear();
             self.last = None;
@@ -598,64 +597,13 @@ impl Hud {
         self.prompt_box.add_child(&row);
     }
 
-    // -- extension slots (resource meter, abilities) ------------------------------------------
-
-    /// Shows the second resource meter under the HP bar (e.g. stamina/focus).
-    pub fn set_resource(&mut self, cur: i32, max: i32) {
-        if self.resource == Some((cur, max)) {
-            return;
-        }
-        let first = self.resource.is_none();
-        self.resource = Some((cur, max));
-        self.res_bar
-            .set_value(f64::from(cur.max(0)) / f64::from(max.max(1)));
-        self.res_text.set_text(&format!("{}/{max}", cur.max(0)));
-        if first {
-            self.layout_meters(true);
-        }
-    }
-
-    pub fn clear_resource(&mut self) {
-        if self.resource.take().is_some() {
-            self.layout_meters(false);
-        }
-    }
-
     fn layout_meters(&mut self, res: bool) {
-        self.res_bar.set_visible(res);
-        self.res_text.set_visible(res);
         self.xp_bar
             .set_position(Vector2::new(36.0, if res { 31.0 } else { 24.0 }));
         self.plate
             .set_size(Vector2::new(170.0, if res { 46.0 } else { 40.0 }));
-    }
-
-    /// Ability slot `slot` (0..3): icon and cooldown (1 = just used, 0 = ready).
-    pub fn set_ability(&mut self, slot: usize, icon: Option<Gd<Texture2D>>, cooldown_frac: f32) {
-        if slot >= ABILITY_SLOTS {
-            return;
-        }
-        if !self.ability_used[slot] {
-            self.ability_used[slot] = true;
-            let s = &mut self.abilities[slot];
-            s.root.set_visible(true);
-            s.refresh_glyph();
-            self.place_quickbar();
-        }
-        let s = &mut self.abilities[slot];
-        match icon {
-            Some(t) => s.icon.set_texture(&t),
-            None => s.icon.set_texture(&Texture2D::new_gd()),
-        }
-        s.set_cd(cooldown_frac);
-    }
-
-    pub fn clear_ability(&mut self, slot: usize) {
-        if let Some(s) = self.abilities.get_mut(slot) {
-            s.root.set_visible(false);
-            self.ability_used[slot] = false;
-            self.place_quickbar();
-        }
+        self.status_row
+            .set_position(Vector2::new(6.0, if res { 50.0 } else { 44.0 }));
     }
 
     // -- feed ---------------------------------------------------------------------------------

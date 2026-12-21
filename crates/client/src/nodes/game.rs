@@ -8,6 +8,8 @@
 
 mod combat;
 mod encounter;
+mod kit;
+mod kit_menu;
 mod settings;
 
 mod characters;
@@ -84,6 +86,8 @@ struct Session {
     rpg: rpg::RpgSession,
     /// Current zone, exits, props, world map, party presence (see `game/travel.rs`).
     zone: travel::ZoneFlow,
+    /// Kindle, abilities, relics, statuses (see `game/kit.rs`).
+    kit: kit::KitSession,
 }
 
 impl Session {
@@ -150,6 +154,7 @@ pub struct Game {
 impl INode for Game {
     fn ready(&mut self) {
         install_enemy_roster();
+        install_kit_data();
         let args: Vec<String> = Os::singleton()
             .get_cmdline_user_args()
             .as_slice()
@@ -292,6 +297,40 @@ fn install_enemy_roster() {
             crate::logic::enemy_ai::catalog().kinds.len()
         ),
         Err(e) => godot_warn!("{ENEMIES_PATH}: {e}; using the built-in roster"),
+    }
+}
+
+/// Loads `res://data/{abilities,relics,statuses}.json` into the kit catalogue (the build's
+/// copies if any is missing or broken).
+fn install_kit_data() {
+    use crate::logic::kit::data::{
+        ABILITIES_EMBEDDED, ABILITIES_PATH, RELICS_EMBEDDED, RELICS_PATH, STATUSES_EMBEDDED,
+        STATUSES_PATH, install,
+    };
+    let read = |path: &str, fallback: &'static str| -> String {
+        if godot::classes::FileAccess::file_exists(path) {
+            godot::classes::FileAccess::get_file_as_string(path).to_string()
+        } else {
+            godot_warn!("{path} missing; using the built-in copy");
+            fallback.to_owned()
+        }
+    };
+    let (a, r, s) = (
+        read(ABILITIES_PATH, ABILITIES_EMBEDDED),
+        read(RELICS_PATH, RELICS_EMBEDDED),
+        read(STATUSES_PATH, STATUSES_EMBEDDED),
+    );
+    match install(&a, &r, &s) {
+        Ok(()) => {
+            let k = crate::logic::kit::kit();
+            godot_print!(
+                "[ability] kit data: {} abilities, {} relics, {} statuses",
+                k.abilities.len(),
+                k.relics.len(),
+                k.statuses.len()
+            );
+        }
+        Err(e) => godot_warn!("kit data: {e}; using the built-in copies"),
     }
 }
 
@@ -584,6 +623,17 @@ impl Game {
         }
 
         let combat = combat::Combat::new(&mut world_root, &mut player, level.pixel_size());
+        let kit_layer = match &self.ui_layer {
+            Some(l) => l.clone(),
+            None => {
+                let l = CanvasLayer::new_alloc();
+                self.base_mut().add_child(&l);
+                self.ui_layer = Some(l.clone());
+                l
+            }
+        };
+        let mut kit_layer = kit_layer;
+        let kit = kit::KitSession::new(&mut world_root, &mut kit_layer);
         let enc = encounter::Encounter::new(&mut world_root);
         // Enemies are spawned per zone by `enter_zone`.
         let enemies = BTreeMap::new();
@@ -642,7 +692,9 @@ impl Game {
             enc,
             rpg,
             zone,
+            kit,
         };
+        self.kit_refresh(&mut s);
         self.zone_session_started(&mut s);
         let mode = if s.net.is_some() { "online" } else { "solo" };
         s.toast(format!(
@@ -662,8 +714,10 @@ impl Game {
             mut rpg,
             mut zone,
             mut social,
+            mut kit,
             ..
         } = s;
+        kit.free();
         rpg.free();
         zone.free();
         social.free();
@@ -697,6 +751,7 @@ impl Game {
             read_input()
         };
         let input = self.combat_input(s, input, dt);
+        let input = self.kit_input(s, input, dt);
 
         // 3. Local player.
         let boxes: Vec<_> = s
@@ -707,6 +762,8 @@ impl Game {
             .chain(s.enc.shots.strike_boxes())
             .collect();
         let out = s.player.bind_mut().tick(dt, &input, &boxes);
+        // Relic waves, class specials, plunges.
+        self.kit_after_player(s, &out);
         // Swing/hit/move feedback, combat events and hits (authority applies, others send).
         self.combat_after_player(s, &out, dt);
         // 3b. Zone: exits, props, hazards, checkpoints.
@@ -723,6 +780,8 @@ impl Game {
         self.combat_enemies(s, dt, now);
         // 5b. Projectiles, elites, the boss fight.
         self.enc_tick(s, dt);
+        // 5c. Abilities, statuses, Hearthmend, kit HUD.
+        self.kit_tick(s, dt);
 
         // 6. Remote puppets.
         for r in s.remotes.values_mut() {
@@ -808,7 +867,20 @@ impl Game {
         if xp > 0 {
             godot_print!("[game] +{xp} XP from a kill");
         }
+        let known = self.character.kit.learned.len();
         let gained = self.character.add_xp(xp);
+        if self.character.kit.learned.len() > known {
+            let names: Vec<String> = crate::logic::kit::kit()
+                .abilities
+                .iter()
+                .filter(|a| a.unlock.level == Some(self.character.level))
+                .map(|a| a.name.clone())
+                .collect();
+            s.toast(format!(
+                "New ability: {} (character menu > Skills)",
+                names.join(", ")
+            ));
+        }
         if gained > 0 {
             audio::play(ev::LEVEL_UP);
             let feet = s.player.bind().feet();
@@ -927,6 +999,7 @@ impl Game {
                     r.queue_free();
                 }
                 self.combat_on_player_left(s, id, elsewhere.is_none());
+                self.kit_on_player_left(s, id);
                 s.toast(match elsewhere {
                     Some(z) => format!("{name} went to {z}"),
                     None => format!("{name} left"),

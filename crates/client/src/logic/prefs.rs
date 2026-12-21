@@ -185,18 +185,6 @@ impl Settings {
     }
 }
 
-/// Server address as typed -> WebSocket URL (`host:port` gets `ws://`; empty -> `default`).
-pub fn server_url(typed: &str, default: &str) -> String {
-    let t = typed.trim();
-    if t.is_empty() {
-        default.to_owned()
-    } else if t.contains("://") {
-        t.to_owned()
-    } else {
-        format!("ws://{t}")
-    }
-}
-
 /// A shareable world code for "Host": two words + two digits, from `seed`.
 pub fn random_world_code(seed: u64) -> String {
     const A: [&str; 16] = [
@@ -287,10 +275,7 @@ mod tests {
     }
 
     #[test]
-    fn urls_and_codes() {
-        assert_eq!(server_url("", "ws://d:1"), "ws://d:1");
-        assert_eq!(server_url(" host:7 ", "x"), "ws://host:7");
-        assert_eq!(server_url("wss://h", "x"), "wss://h");
+    fn world_codes() {
         let a = random_world_code(1);
         assert_eq!(a, random_world_code(1));
         assert_ne!(a, random_world_code(2));

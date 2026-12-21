@@ -16,14 +16,19 @@ use serde_json::Value;
 use super::econ::CharEcon;
 use super::inventory::Inventory;
 use super::items::{
-    DefId, Item, ItemKind, PotionEffect, RED_TONIC, def_for_part, item_def, part_variants,
+    DefId, Item, ItemKind, MoveUnlock, PotionEffect, RED_TONIC, def_for_part, item_def,
+    part_variants,
 };
+use super::kit::progress::KitSave;
+use super::kit::relic::{RelicError, can_wear};
 use super::stats::{
     Attribute, Attributes, CombatProfile, MAX_LEVEL, POINTS_PER_LEVEL, StatBlock, base_stats,
 };
 
 /// 3: economy update (`econ`: title, bounties, buy-back, shop purchases; item `upgrades`).
-pub const SAVE_VERSION: u32 = 3;
+/// 4: abilities and relics (`kit`: learned abilities, ability bar, worn relics, movement
+/// unlocks). v3 saves load as-is (the kit defaults; level unlocks are applied on load).
+pub const SAVE_VERSION: u32 = 4;
 /// Share of carried coins dropped on death, percent.
 pub const DEATH_COIN_PCT: u32 = 10;
 
@@ -89,6 +94,17 @@ pub struct Character {
     /// Bosses this character has defeated (`enemies.json` kind keys). Added within save v3:
     /// older saves load with none; older games ignore it.
     pub bosses_defeated: BTreeSet<String>,
+    /// Abilities, ability bar, worn relics, movement unlocks (save v4).
+    pub kit: KitSave,
+}
+
+/// Result of using a kit item (Lorestone, movement unlock) from the bag.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KitUse {
+    Learned(String),
+    AlreadyKnown(String),
+    Unlocked(MoveUnlock),
+    AlreadyUnlocked(MoveUnlock),
 }
 
 impl Default for Character {
@@ -119,6 +135,7 @@ impl Character {
             dyes: BTreeMap::new(),
             econ: CharEcon::default(),
             bosses_defeated: BTreeSet::new(),
+            kit: KitSave::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);
@@ -145,6 +162,70 @@ impl Character {
             .fold(base_stats(self.level, &self.attributes), |acc, it| {
                 acc + it.stats()
             })
+            + self.kit.bonuses().stats
+    }
+
+    // -- kit (abilities, relics, movement) ------------------------------------------------------
+
+    /// Applies level unlocks (abilities); returns the names of newly learned abilities.
+    pub fn sync_kit(&mut self) -> Vec<String> {
+        self.kit.sync_level(self.level)
+    }
+
+    pub fn relic_slots(&self) -> usize {
+        super::kit::kit().relic_slots_at(self.level)
+    }
+
+    /// Wears the relic in bag slot `index`.
+    pub fn wear_relic(&mut self, index: usize) -> Result<(), RelicError> {
+        let item = self.bag.get(index).ok_or(RelicError::NotARelic)?;
+        let Some(ItemKind::Relic(num)) = item.def().map(|d| d.kind) else {
+            return Err(RelicError::NotARelic);
+        };
+        can_wear(&self.kit.relic_nums(), num, self.relic_slots(), self.level)?;
+        let item = self.bag.take(index).ok_or(RelicError::NotARelic)?;
+        self.kit.relics.push(item);
+        Ok(())
+    }
+
+    /// Takes off worn relic `i` (back into the bag).
+    pub fn remove_relic(&mut self, i: usize) -> Result<(), EquipError> {
+        let item = self.kit.relics.get(i).ok_or(EquipError::NoItem)?;
+        if !self.bag.can_fit(item) {
+            return Err(EquipError::BagFull);
+        }
+        let item = self.kit.relics.remove(i);
+        self.bag.add(item).map_err(|_| EquipError::BagFull)
+    }
+
+    /// Uses a Lorestone / movement unlock from bag slot `index` (consumed only if it taught
+    /// something).
+    pub fn use_kit_item(&mut self, index: usize) -> Option<KitUse> {
+        let kind = self.bag.get(index)?.def()?.kind;
+        let out = match kind {
+            ItemKind::Lorestone(n) => {
+                let a = super::kit::kit().ability_by_num(n)?;
+                if self.kit.learn(&a.id) {
+                    KitUse::Learned(a.name.clone())
+                } else {
+                    return Some(KitUse::AlreadyKnown(a.name.clone()));
+                }
+            }
+            ItemKind::Unlock(m) => {
+                let flag = match m {
+                    MoveUnlock::WallJump => &mut self.kit.moves.wall_jump,
+                    MoveUnlock::DoubleJump => &mut self.kit.moves.double_jump,
+                };
+                if *flag {
+                    return Some(KitUse::AlreadyUnlocked(m));
+                }
+                *flag = true;
+                KitUse::Unlocked(m)
+            }
+            _ => return None,
+        };
+        self.bag.take_one(index);
+        Some(out)
     }
 
     pub fn combat(&self) -> CombatProfile {
@@ -178,6 +259,10 @@ impl Character {
             self.xp = 0;
         }
         self.points += gained * POINTS_PER_LEVEL;
+        if gained > 0 {
+            // Abilities unlocked by the new level are learned right away.
+            self.kit.sync_level(self.level);
+        }
         gained
     }
 
@@ -368,6 +453,13 @@ impl Character {
                 self.owned_looks.insert((slot, p.id));
             }
         }
+        // Kit: level unlocks, unknown entries dropped, relics beyond the slots back to the bag
+        // (kept worn if the bag is full, so nothing is ever lost).
+        for it in self.kit.sanitize(self.level) {
+            if let Err(it) = self.bag.add(it) {
+                self.kit.relics.push(it);
+            }
+        }
     }
 
     pub fn to_json(&self) -> String {
@@ -387,7 +479,7 @@ impl Character {
         let ch = v.get("character").cloned().unwrap_or(Value::Null);
         let mut c = match version {
             0 | 1 => migrate_v1(ch)?,
-            // v2 -> v3 only added fields (`econ`, item `upgrades`), which default.
+            // v2 -> v3 -> v4 only added fields (`econ`, item `upgrades`, `kit`), which default.
             _ => serde_json::from_value(ch)?,
         };
         c.sanitize();
@@ -638,7 +730,7 @@ mod tests {
     fn rejects_future_saves() {
         let json = Character::new("x")
             .to_json()
-            .replace("\"version\": 3", "\"version\": 999");
+            .replace("\"version\": 4", "\"version\": 999");
         assert!(matches!(
             Character::from_json(&json),
             Err(SaveError::TooNew(999))
@@ -685,7 +777,7 @@ mod tests {
         assert!(c.owns_look(Slot::Headgear, 2));
         // Saving writes the current version, which loads back identically.
         let json = c.to_json();
-        assert!(json.contains("\"version\": 3"));
+        assert!(json.contains("\"version\": 4"));
         assert_eq!(Character::from_json(&json).unwrap(), c);
     }
 
@@ -714,5 +806,82 @@ mod tests {
                 .bosses_defeated
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn v3_saves_load_with_an_empty_kit_and_level_unlocks() {
+        let v3 = r#"{"version":3,"character":{"name":"Old","level":7,
+            "bag":[{"def":951,"count":2}]}}"#;
+        let c = Character::from_json(v3).unwrap();
+        assert!(c.kit.relics.is_empty());
+        // Abilities unlocked by level 7 are learned on load and fill the bar.
+        assert!(c.kit.learned.contains("cinder_bolt"));
+        assert!(c.kit.bar.iter().all(Option::is_some));
+        assert!(c.kit.has_wall_jump(c.level));
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!(back, c);
+    }
+
+    #[test]
+    fn relics_wear_feed_stats_and_round_trip() {
+        use crate::logic::kit::{RELIC_ITEM_BASE, kit};
+        let mut c = Character::new("R");
+        let rampart = kit().relic_by_id("rampart_stone").unwrap().num;
+        let wick = kit().relic_by_id("ember_wick").unwrap().num;
+        c.bag.add(Item::new(RELIC_ITEM_BASE + rampart, 1)).unwrap();
+        c.bag.add(Item::new(RELIC_ITEM_BASE + wick, 1)).unwrap();
+        let def_before = c.stats().get(crate::logic::stats::Stat::Defence);
+        let i = c.bag.find(RELIC_ITEM_BASE + rampart).unwrap();
+        c.wear_relic(i).unwrap();
+        assert_eq!(
+            c.stats().get(crate::logic::stats::Stat::Defence),
+            def_before + 6
+        );
+        // One slot at level 1.
+        let j = c.bag.find(RELIC_ITEM_BASE + wick).unwrap();
+        assert_eq!(c.wear_relic(j), Err(RelicError::NoFreeSlot));
+        // Not a relic.
+        let k = c.bag.find(RED_TONIC).unwrap();
+        assert_eq!(c.wear_relic(k), Err(RelicError::NotARelic));
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert_eq!(back.kit.relics.len(), 1);
+        c.remove_relic(0).unwrap();
+        assert!(c.kit.relics.is_empty());
+        assert!(c.bag.find(RELIC_ITEM_BASE + rampart).is_some());
+    }
+
+    #[test]
+    fn lorestones_and_unlock_items_teach_once() {
+        use crate::logic::items::{MOSSGRIP_CLAWS, UPDRAFT_PLUME};
+        use crate::logic::kit::{LORESTONE_ITEM_BASE, kit};
+        let mut c = Character::new("L");
+        let hook = kit().ability("moonhook").unwrap().num;
+        c.bag
+            .add(Item::new(LORESTONE_ITEM_BASE + u16::from(hook), 2))
+            .unwrap();
+        let i = c.bag.find(LORESTONE_ITEM_BASE + u16::from(hook)).unwrap();
+        assert_eq!(c.use_kit_item(i), Some(KitUse::Learned("Moonhook".into())));
+        assert!(c.kit.learned.contains("moonhook"));
+        assert_eq!(c.kit.bar[0].as_deref(), Some("moonhook"));
+        let i = c.bag.find(LORESTONE_ITEM_BASE + u16::from(hook)).unwrap();
+        assert_eq!(
+            c.use_kit_item(i),
+            Some(KitUse::AlreadyKnown("Moonhook".into()))
+        );
+        assert_eq!(c.bag.count_of(LORESTONE_ITEM_BASE + u16::from(hook)), 1);
+        c.bag.add(Item::new(MOSSGRIP_CLAWS, 1)).unwrap();
+        c.bag.add(Item::new(UPDRAFT_PLUME, 1)).unwrap();
+        let i = c.bag.find(UPDRAFT_PLUME).unwrap();
+        assert_eq!(
+            c.use_kit_item(i),
+            Some(KitUse::Unlocked(MoveUnlock::DoubleJump))
+        );
+        assert!(c.kit.has_double_jump(1));
+        let i = c.bag.find(MOSSGRIP_CLAWS).unwrap();
+        c.use_kit_item(i);
+        assert!(c.kit.has_wall_jump(1));
+        let back = Character::from_json(&c.to_json()).unwrap();
+        assert!(back.kit.moves.double_jump && back.kit.moves.wall_jump);
+        assert!(c.use_kit_item(c.bag.find(RED_TONIC).unwrap()).is_none());
     }
 }

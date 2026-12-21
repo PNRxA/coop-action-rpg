@@ -85,6 +85,7 @@ const COL_BUTTON_HOVER: Color = Color::from_rgb(0.25, 0.28, 0.37);
 const COL_SLOT: Color = Color::from_rgb(0.13, 0.14, 0.19);
 pub const COL_INK: Color = Color::from_rgb(0.10, 0.08, 0.15);
 pub const COL_RES: Color = Color::from_rgb(0.32, 0.55, 0.95);
+pub const COL_KINDLE: Color = Color::from_rgb(1.0, 0.59, 0.24);
 
 thread_local! {
     static THEME: RefCell<Option<Gd<Theme>>> = const { RefCell::new(None) };
@@ -340,6 +341,12 @@ fn build_theme() -> Gd<Theme> {
         ("HudHpBar", "res://assets/ui/bar_fill_hp.png", COL_HP),
         ("HudXpBar", "res://assets/ui/bar_fill_xp.png", COL_XP),
         ("HudResBar", "res://assets/ui/bar_fill_mana.png", COL_RES),
+        // Kindle (ability resource): flat ember fill unless a texture is added.
+        (
+            "HudKindleBar",
+            "res://assets/ui/bar_fill_kindle.png",
+            COL_KINDLE,
+        ),
     ] {
         t.set_type_variation(name, "ProgressBar");
         let bg = frame.clone().map_or_else(
@@ -351,7 +358,11 @@ fn build_theme() -> Gd<Theme> {
         );
         t.set_stylebox("background", name, &bg);
         let fill = try_load::<Texture2D>(fill_path).map_or_else(
-            || flat(fill_col, Color::TRANSPARENT_BLACK, 0, 0.0).upcast::<StyleBox>(),
+            || {
+                let mut f = flat(fill_col, Color::TRANSPARENT_BLACK, 0, 0.0);
+                f.set_expand_margin_all(-2.0);
+                f.upcast::<StyleBox>()
+            },
             |tex| {
                 let mut s = StyleBoxTexture::new_gd();
                 s.set_texture(&tex);
@@ -419,11 +430,16 @@ pub fn item_icon(def: u16) -> Option<Gd<Texture2D>> {
     if let Some(t) = try_load::<Texture2D>(&format!("res://assets/ui/items/item_{def}.png")) {
         return Some(t);
     }
-    let key = icon_key(def)?;
+    icon_by_key(&icon_key(def)?)
+}
+
+/// A cell of the generated icon atlas by its key in `assets/ui/ui.json` (ability, status,
+/// relic icons, ...).
+pub fn icon_by_key(key: &str) -> Option<Gd<Texture2D>> {
     let cell = ICONS.with(|m| {
         m.borrow_mut()
             .get_or_insert_with(load_icon_cells)
-            .get(&key)
+            .get(key)
             .copied()
     })?;
     let atlas = try_load::<Texture2D>(UI_ICONS)?;
@@ -439,6 +455,9 @@ pub fn item_icon(def: u16) -> Option<Gd<Texture2D>> {
 fn icon_key(def: u16) -> Option<String> {
     if let Some(k) = crate::logic::items::icon_hint(def) {
         return Some(k.to_owned());
+    }
+    if let Some(k) = crate::logic::kit::kit_icon_key(def) {
+        return Some(k);
     }
     let d = item_def(def)?;
     if let Some((slot, v)) = d.visual {

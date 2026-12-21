@@ -18,7 +18,7 @@ use godot::prelude::*;
 use super::{Game, Session};
 use crate::logic::audio::{MusicDirector, StepTracker, Track, ev};
 use crate::logic::coop::{
-    HitLedger, KillBook, LifeEvent, PendingHit, ReviveChannel, ReviveUpdate, Vitals,
+    HitLedger, HitStatus, KillBook, LifeEvent, PendingHit, ReviveChannel, ReviveUpdate, Vitals,
     revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby, weapon_class,
 };
 use crate::logic::enemy_ai::HitResult;
@@ -376,9 +376,12 @@ impl Game {
             landed_any = true;
             // RPG stats: Attack x weapon class, crit chance, fury buff (`Game::roll_hit`).
             let (damage, weapon_knock, crit) = self.roll_hit(s);
+            let heavy = s.player.bind().swing_heavy();
+            // Combo finisher, relic damage, kindle, on-hit statuses (`game/kit.rs`).
+            let (damage, combo_knock, status) = self.kit_melee_hit(s, damage, crit, dir, heavy);
             let damage = self.test_hit_mul(damage);
-            let mut knock = s.combat.knockback(dir, facing, crit, weapon_knock);
-            let damage = if s.player.bind().swing_heavy() {
+            let mut knock = s.combat.knockback(dir, facing, crit, weapon_knock) * combo_knock;
+            let damage = if heavy {
                 knock = knock * s.combat.tuning.combat.heavy_knock_mul;
                 ((damage as f32) * s.combat.tuning.combat.heavy_damage_mul).round() as i32
             } else {
@@ -415,7 +418,7 @@ impl Game {
                 );
             }
             s.combat.last_fight_t = s.time;
-            self.send_enemy_hit(s, seq, eid, damage, crit, knock);
+            self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, status);
         }
 
         // Clank: a swing that meets solid level geometry without hitting an enemy.
@@ -448,9 +451,25 @@ impl Game {
         crit: bool,
         knock: V2,
     ) {
+        self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, None);
+    }
+
+    /// [`Self::send_enemy_hit`] with a status the authority applies to the enemy
+    /// (`EntityHitStatus`).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn send_enemy_hit_ex(
+        &mut self,
+        s: &mut Session,
+        seq: u32,
+        eid: EntityId,
+        damage: i32,
+        crit: bool,
+        knock: V2,
+        status: Option<HitStatus>,
+    ) {
         let me = s.me();
         if s.is_authority() {
-            self.apply_hit(s, me, Some(seq), eid, damage, crit, knock);
+            self.apply_hit_ex(s, me, Some(seq), eid, damage, crit, knock, status);
         } else {
             s.combat.ledger.record(PendingHit {
                 attacker: me,
@@ -459,15 +478,30 @@ impl Game {
                 damage,
                 crit,
                 knockback: knock.arr(),
+                status,
                 t: super::now_secs(),
             });
-            s.send(coop_protocol::ClientMsg::Event(GameEvent::EntityHit {
-                seq,
-                entity: eid,
-                damage,
-                crit,
-                knockback: knock.arr(),
-            }));
+            let event = match status {
+                None => GameEvent::EntityHit {
+                    seq,
+                    entity: eid,
+                    damage,
+                    crit,
+                    knockback: knock.arr(),
+                },
+                Some(st) => GameEvent::EntityHitStatus {
+                    seq,
+                    entity: eid,
+                    damage,
+                    crit,
+                    knockback: knock.arr(),
+                    status: st.status,
+                    secs: st.secs,
+                    power: st.power,
+                    stacks: st.stacks,
+                },
+            };
+            s.send(coop_protocol::ClientMsg::Event(event));
         }
     }
 
@@ -497,14 +531,17 @@ impl Game {
                 return None;
             }
             e.contact_damage()
-                .map(|(dmg, knock)| (*id, dmg, knock, e.feet().x))
+                .map(|(dmg, knock)| (*id, dmg, knock, e.feet().x, e.kind_key()))
         });
-        let Some((source, base, knock, from_x)) = hit else {
+        let Some((source, base, knock, from_x, kind)) = hit else {
             return;
         };
         let players = s.combat.scale_players.max(1);
         let amount = scaled_damage(base, players, &s.combat.tuning.coop);
-        self.combat_damage_player_knock(s, amount, from_x, Some(source), knock);
+        if self.combat_damage_player_knock(s, amount, from_x, Some(source), knock) {
+            // Some kinds inflict a status (`statuses.json` `enemy_sources`).
+            self.kit_hurt_by(s, kind, amount);
+        }
     }
 
     /// Damage to the local player from an enemy (`source`) or a hazard (spikes): defence, hit
@@ -535,8 +572,9 @@ impl Game {
         {
             return false;
         }
-        // Defence from the RPG stats (CombatProfile::damage_taken).
+        // Defence from the RPG stats (CombatProfile::damage_taken), then shells / the locket.
         let amount = self.character.combat().damage_taken(raw);
+        let amount = self.kit_before_damage(s, amount);
         let dealt = s
             .player
             .bind_mut()
@@ -569,6 +607,7 @@ impl Game {
         }));
         let by = source.map_or_else(|| "hazard".to_owned(), |e| format!("e={}", e.0));
         godot_print!("[combat] hurt by {by} dmg={dealt} hp={hp}/{max_hp}");
+        self.kit_after_damage(s, dealt, source);
         if hp <= 0 {
             self.combat_on_lethal(s, true);
         }
@@ -577,7 +616,7 @@ impl Game {
 
     /// HP hit zero: down (co-op) or dead (solo / nobody to revive). `penalty` applies the RPG
     /// death penalty on a full death (false when the caller already did).
-    fn combat_on_lethal(&mut self, s: &mut Session, penalty: bool) {
+    pub(super) fn combat_on_lethal(&mut self, s: &mut Session, penalty: bool) {
         let allies = s.allies_present();
         match s.combat.vitals.on_lethal(allies, &s.combat.tuning.coop) {
             Some(LifeEvent::Downed) => {
@@ -632,8 +671,22 @@ impl Game {
                     .map(|_| r.feet())
             }));
             let mut ticks = Vec::new();
+            // Lures: enemies near a decoy chase it instead of the players.
+            let decoys = s.kit.decoys();
             for (id, e) in s.enemies.iter_mut() {
-                let t = e.bind_mut().simulate(dt, &targets, n);
+                let (feet, speed) = {
+                    let e = e.bind();
+                    (e.feet(), e.statuses.speed_mul())
+                };
+                let lured: Vec<V2> = decoys
+                    .iter()
+                    .filter(|d| d.pulls(feet))
+                    .map(|d| d.pos)
+                    .take(1)
+                    .collect();
+                let aim = if lured.is_empty() { &targets } else { &lured };
+                // Chill slows everything the enemy does (haste quickens it).
+                let t = e.bind_mut().simulate(dt * speed, aim, n);
                 if !t.is_empty() {
                     ticks.push((*id, t));
                 }
@@ -800,7 +853,7 @@ impl Game {
         }
     }
 
-    fn combat_screenshot(&self, dir: &str, name: &str) {
+    pub(super) fn combat_screenshot(&self, dir: &str, name: &str) {
         if godot::classes::DisplayServer::singleton().get_name() == "headless" {
             return;
         }
@@ -980,6 +1033,7 @@ impl Game {
         let event = s.combat.vitals.tick(dt, allies, &s.combat.tuning.coop);
         match event {
             Some(LifeEvent::Died) => {
+                self.kit_on_death(s);
                 s.player.bind_mut().downed = false;
                 s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerDied));
                 s.toast(if allies {
@@ -1020,7 +1074,9 @@ impl Game {
         };
         let holding = s.combat.interact_held;
         let rt = s.combat.tuning.coop.revive_time;
-        let Some(update) = s.combat.revive.update(dt, holding, candidate, rt) else {
+        // Relic: revive faster.
+        let speed = 1.0 + s.kit.relics.revive_speed_pct.max(0) as f32 / 100.0;
+        let Some(update) = s.combat.revive.update(dt * speed, holding, candidate, rt) else {
             return;
         };
         match update {
@@ -1074,6 +1130,22 @@ impl Game {
         damage: i32,
         crit: bool,
         knock: V2,
+    ) {
+        self.apply_hit_ex(s, attacker, seq, eid, damage, crit, knock, None);
+    }
+
+    /// [`Self::apply_hit`] with a status to put on the enemy if the hit lands (not a kill).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn apply_hit_ex(
+        &mut self,
+        s: &mut Session,
+        attacker: PlayerId,
+        seq: Option<u32>,
+        eid: EntityId,
+        damage: i32,
+        crit: bool,
+        knock: V2,
+        status: Option<HitStatus>,
     ) {
         if let Some(seq) = seq
             && !s.combat.ledger.begin_apply((attacker, seq))
@@ -1130,6 +1202,11 @@ impl Game {
         );
         if attacker != me {
             self.remote_hit_feedback(s, attacker, eid, damage, crit, knock);
+        }
+        if let Some(st) = status
+            && !killed
+        {
+            self.kit_apply_enemy_status(s, eid, st, attacker);
         }
         if killed {
             godot_print!(
@@ -1221,7 +1298,7 @@ impl Game {
             s.combat.scale_players
         );
         for h in replay {
-            self.apply_hit(
+            self.apply_hit_ex(
                 s,
                 h.attacker,
                 Some(h.seq),
@@ -1229,6 +1306,7 @@ impl Game {
                 h.damage,
                 h.crit,
                 V2::from_arr(h.knockback),
+                h.status,
             );
         }
     }
@@ -1239,6 +1317,7 @@ impl Game {
         s.combat.kills = KillBook::default();
         s.combat.scale_players = 1;
         self.enc_zone_reset(s);
+        self.kit_zone_reset(s);
         if let Some(t) = s.combat.revive.target.take() {
             s.send(coop_protocol::ClientMsg::Event(GameEvent::Reviving {
                 target: t,
@@ -1331,10 +1410,56 @@ impl Game {
                         damage,
                         crit,
                         knockback,
+                        status: None,
                         t: super::now_secs(),
                     });
                 }
             }
+            GameEvent::EntityHitStatus {
+                seq,
+                entity,
+                damage,
+                crit,
+                knockback,
+                status,
+                secs,
+                power,
+                stacks,
+            } => {
+                let st = HitStatus {
+                    status,
+                    secs,
+                    power,
+                    stacks,
+                };
+                if s.is_authority() {
+                    self.apply_hit_ex(
+                        s,
+                        from,
+                        Some(seq),
+                        entity,
+                        damage,
+                        crit,
+                        V2::from_arr(knockback),
+                        Some(st),
+                    );
+                } else {
+                    s.combat.ledger.record(PendingHit {
+                        attacker: from,
+                        seq,
+                        entity,
+                        damage,
+                        crit,
+                        knockback,
+                        status: Some(st),
+                        t: super::now_secs(),
+                    });
+                }
+            }
+            GameEvent::AbilityCast { .. }
+            | GameEvent::AbilityCancelled { .. }
+            | GameEvent::SupportPulse { .. }
+            | GameEvent::PlayerHealed { .. } => self.kit_handle_event(s, from, event),
             GameEvent::HitResolved {
                 attacker,
                 seq,
@@ -1464,7 +1589,9 @@ impl Game {
                 }
                 if s.combat.vitals.revive().is_some() {
                     let max = s.player.bind().max_hp;
-                    let hp = revive_hp(max, &s.combat.tuning.coop);
+                    // Relic: get up stronger.
+                    let hp = revive_hp(max, &s.combat.tuning.coop)
+                        + max * s.kit.relics.revive_hp_pct.max(0) / 100;
                     s.player.bind_mut().revive_in_place(hp);
                     s.combat.reviving_me.clear();
                     let feet = s.player.bind().feet();

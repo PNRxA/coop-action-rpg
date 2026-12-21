@@ -315,6 +315,20 @@ pub const ACTIONS: &[ActionDef] = &[
         "Emote wheel",
         false,
         &[Bind::key(ch('T'))],
+        // LT is the ability modifier.
+        &[Bind::button(pad::LSTICK)],
+    ),
+    // Ability kit (`nodes/game/kit.rs`). On a gamepad the slots are cast by holding the
+    // ability modifier and pressing X / Y / B (A = Hearthmend), so they have no own pad binding.
+    act("ability_1", "Ability 1", false, &[Bind::key(ch('1'))], &[]),
+    act("ability_2", "Ability 2", false, &[Bind::key(ch('2'))], &[]),
+    act("ability_3", "Ability 3", false, &[Bind::key(ch('3'))], &[]),
+    act("mend", "Hearthmend", false, &[Bind::key(ch('R'))], &[]),
+    act(
+        "ability_mod",
+        "Ability modifier",
+        false,
+        &[],
         &[Bind::axis(pad::LT, true)],
     ),
     act("chat", "Chat", false, &[Bind::key(keys::ENTER)], &[]),

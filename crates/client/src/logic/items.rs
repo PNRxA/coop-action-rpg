@@ -30,6 +30,19 @@ pub enum ItemKind {
     },
     Potion(PotionEffect),
     Material,
+    /// A relic (passive equippable, `logic/kit/relic.rs`): its number in `relics.json`.
+    Relic(u16),
+    /// Using it teaches the ability with this number (`abilities.json`).
+    Lorestone(u8),
+    /// Using it unlocks a movement ability for this character.
+    Unlock(MoveUnlock),
+}
+
+/// Movement abilities unlocked by items (or levels).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MoveUnlock {
+    WallJump,
+    DoubleJump,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -69,7 +82,10 @@ impl ItemDef {
     pub fn category(&self) -> u8 {
         match self.kind {
             ItemKind::Equip { slot, .. } => slot as u8,
+            ItemKind::Relic(_) => 15,
             ItemKind::Potion(_) => 20,
+            ItemKind::Lorestone(_) => 22,
+            ItemKind::Unlock(_) => 24,
             ItemKind::Material => 30,
         }
     }
@@ -144,6 +160,19 @@ const fn potion(n: u16, name: &'static str, effect: PotionEffect, blurb: &'stati
     }
 }
 
+const fn unlock(n: u16, name: &'static str, what: MoveUnlock, blurb: &'static str) -> ItemDef {
+    ItemDef {
+        id: 850 + n,
+        name,
+        kind: ItemKind::Unlock(what),
+        level_req: 1,
+        base: &[],
+        visual: None,
+        max_stack: 1,
+        blurb,
+    }
+}
+
 const fn material(n: u16, name: &'static str, blurb: &'static str) -> ItemDef {
     ItemDef {
         id: 950 + n,
@@ -185,6 +214,8 @@ pub const VERDANT_GEM: DefId = 967;
 pub const DUSKSTONE: DefId = 968;
 pub const SCRAP_BUNDLE: DefId = 969;
 pub const RESONANT_EMBER: DefId = 970;
+pub const MOSSGRIP_CLAWS: DefId = 851;
+pub const UPDRAFT_PLUME: DefId = 852;
 
 /// The item catalogue. Append only; never reuse an id.
 pub const ITEM_DB: &[ItemDef] = &[
@@ -390,10 +421,26 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Resonant Ember",
         "Essence left when fine gear is salvaged.",
     ),
+    // Movement unlocks (850 + n): used from the bag, saved per character.
+    unlock(
+        1,
+        "Mossgrip Claws",
+        MoveUnlock::WallJump,
+        "Hooked climbing claws: jump off walls while sliding down them.",
+    ),
+    unlock(
+        2,
+        "Updraft Plume",
+        MoveUnlock::DoubleJump,
+        "A plume that rides its own wind: jump again in mid-air.",
+    ),
 ];
 
 pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
-    ITEM_DB.iter().find(|d| d.id == id)
+    ITEM_DB
+        .iter()
+        .find(|d| d.id == id)
+        .or_else(|| super::kit::kit_item_def(id))
 }
 
 /// Icon atlas key (`assets/ui/ui.json`) for items whose icon isn't derived from their look or
@@ -419,6 +466,8 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         DUSKSTONE => "gem_amethyst",
         SCRAP_BUNDLE => "mat_scrap",
         RESONANT_EMBER => "mat_ember",
+        MOSSGRIP_CLAWS => "unlock_wall_jump",
+        UPDRAFT_PLUME => "unlock_double_jump",
         601 => "trinket_01",
         602 => "trinket_02",
         603 => "trinket_03",
@@ -516,11 +565,12 @@ fn is_zero(v: &u8) -> bool {
 }
 
 impl Item {
-    /// A plain common item (or a stack of `count`).
+    /// A plain common item (or a stack of `count`). Kit items (relics, Lorestones) get their
+    /// fixed rarity.
     pub fn new(def: DefId, count: u16) -> Self {
         Self {
             def,
-            rarity: Rarity::Common,
+            rarity: super::kit::kit_item_rarity(def).unwrap_or(Rarity::Common),
             ilvl: 1,
             affixes: Vec::new(),
             count: count.max(1),
@@ -617,6 +667,9 @@ impl Item {
             ItemKind::Potion(PotionEffect::Heal(_)) => "POT",
             ItemKind::Potion(_) => "ELX",
             ItemKind::Material => "MAT",
+            ItemKind::Relic(_) => "REL",
+            ItemKind::Lorestone(_) => "LORE",
+            ItemKind::Unlock(_) => "MOV",
         }
     }
 }
@@ -729,6 +782,53 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, char_level: u16) -> Vec<(St
         }
         ItemKind::Material => {
             out.push(("Material".to_owned(), Tone::Dim));
+            out.push((def.blurb.to_owned(), Tone::Normal));
+        }
+        ItemKind::Relic(n) => {
+            out.push((format!("{} relic", rarity_name(item.rarity)), Tone::Dim));
+            if let Some(r) = super::kit::kit().relic_by_num(n) {
+                let req_tone = if char_level >= r.min_level {
+                    Tone::Dim
+                } else {
+                    Tone::Bad
+                };
+                out.push((format!("Requires level {}", r.min_level), req_tone));
+                for line in super::kit::relic::describe(r) {
+                    out.push((line, Tone::Good));
+                }
+                let stack = match r.stack {
+                    super::kit::data::StackRule::Unique => "Only one can be worn".to_owned(),
+                    super::kit::data::StackRule::Add => {
+                        format!("Copies stack (up to {})", r.max_copies)
+                    }
+                    super::kit::data::StackRule::Diminish => {
+                        format!("Copies stack, halving (up to {})", r.max_copies)
+                    }
+                };
+                out.push((stack, Tone::Dim));
+                for x in &r.excludes {
+                    if let Some(o) = super::kit::kit().relic_by_id(x) {
+                        out.push((format!("Not with {}", o.name), Tone::Bad));
+                    }
+                }
+            }
+            out.push((def.blurb.to_owned(), Tone::Normal));
+        }
+        ItemKind::Lorestone(n) => {
+            out.push(("Lorestone - use to learn".to_owned(), Tone::Dim));
+            if let Some(a) = super::kit::kit().ability_by_num(n) {
+                out.push((
+                    format!(
+                        "{}: {:.0} kindle, {:.1}s cooldown",
+                        a.name, a.cost, a.cooldown
+                    ),
+                    Tone::Good,
+                ));
+            }
+            out.push((def.blurb.to_owned(), Tone::Normal));
+        }
+        ItemKind::Unlock(_) => {
+            out.push(("Movement unlock - use to learn".to_owned(), Tone::Dim));
             out.push((def.blurb.to_owned(), Tone::Normal));
         }
     }

@@ -28,7 +28,7 @@ PLAY WITH FRIENDS
 CONTROLS (keyboard / gamepad)
   Move A/D or arrows | Jump Space/Z (A) | Slash J/X (X) | Dash K/C/Shift (RB)
   Tonic Q (Y) | Inventory Tab/I | Pause menu Esc (Start) | Map M | Interact Up | Revive hold E
-  Ping G (LB) | Emote wheel T (LT) | Chat Enter | Inspect player V
+  Ping G (LB) | Emote wheel T (L3) | Chat Enter | Inspect player V
   Every binding can be changed in Settings -> Controls.
 
 SAVES

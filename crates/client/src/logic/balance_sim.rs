@@ -239,3 +239,252 @@ fn curves_are_monotonic() {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Time to kill: basic swings vs. swings + abilities + relics
+// ---------------------------------------------------------------------------------------------
+
+mod ttk {
+    use coop_protocol::{EquipSlot, Rarity};
+
+    use super::super::character::Character;
+    use super::super::enemy_ai::{catalog, enemy_def};
+    use super::super::items::{Item, roll_affixes};
+    use super::super::kit::ability::{Caster, ability_damage, cooldown, cost};
+    use super::super::kit::data::{AbilityKind, StatusKind, kit};
+    use super::super::kit::relic::{RelicBonuses, bonuses, can_wear};
+    use super::super::stats::{Attributes, Stat};
+    use crate::nodes::sheet_sprite::enemy_kind_id as kind_id_for_key;
+
+    /// Share of swings that connect, airborne share of hits, pogo share of hits.
+    const ACCURACY: f64 = 0.65;
+    const AIRBORNE: f64 = 0.3;
+    const POGO: f64 = 0.15;
+
+    /// A typical character of `level`: points split evenly, uncommon gear of its level.
+    pub fn typical(level: u16) -> Character {
+        let mut c = Character::new("Sim");
+        c.level = level;
+        let pts = (level - 1) * 3;
+        c.attributes = Attributes {
+            might: pts / 3 + pts % 3,
+            vigor: pts / 3,
+            agility: pts / 3,
+        };
+        for (slot, def) in [
+            (EquipSlot::Weapon, 101),
+            (EquipSlot::Head, 201),
+            (EquipSlot::Body, 301),
+            (EquipSlot::Legs, 401),
+        ] {
+            let mut it = Item::new(def, 1);
+            it.rarity = Rarity::Uncommon;
+            it.ilvl = level;
+            let mut k = u32::from(level);
+            it.affixes = roll_affixes(Rarity::Uncommon, level, |n| {
+                k = k.wrapping_mul(2_654_435_761).wrapping_add(7);
+                k % n
+            });
+            c.equipment.insert(slot, it);
+        }
+        c
+    }
+
+    /// Basic-swing DPS (expected crits, accuracy, combo finishers) and swings per second.
+    pub fn basic(c: &Character, r: &RelicBonuses) -> (f64, f64) {
+        let p = c.combat();
+        let crit = f64::from(p.crit_pct.min(75)) / 100.0;
+        let combo = f64::from(p.weapon.combo.max(1));
+        let finisher = if p.weapon.combo > 1 {
+            (f64::from(p.weapon.finisher_pct) / 100.0 - 1.0) / combo
+        } else {
+            0.0
+        };
+        let hit = f64::from(p.hit_damage(false)) * (1.0 + crit) * (1.0 + finisher);
+        let rate = ACCURACY / f64::from(p.weapon.cooldown);
+        let relic = 1.0
+            + AIRBORNE * f64::from(r.airborne_damage_pct) / 100.0
+            + POGO * f64::from(r.pogo_damage_pct) / 100.0;
+        // Relic on-hit DoTs (burn 15% Attack x 6 ticks, poison 10% x 5).
+        let attack = f64::from(p.attack);
+        let dot = f64::from(r.on_hit_burn) / 100.0 * attack * 0.15 * 6.0
+            + f64::from(r.on_hit_poison) / 100.0 * attack * 0.10 * 5.0;
+        ((hit * relic + dot) * rate, rate)
+    }
+
+    /// Ability DPS for `c` with relics `r`: kindle income from hits spent on the most
+    /// kindle-efficient damage abilities obtainable at its level (cooldowns respected).
+    pub fn abilities(c: &Character, r: &RelicBonuses, swings_per_sec: f64) -> f64 {
+        let p = c.combat();
+        let caster = Caster {
+            attack: p.attack,
+            max_hp: p.max_hp,
+            defence: p.defence,
+            dash_pct: c.stats().get(Stat::DashCooldown),
+        };
+        let k = &kit().kindle;
+        let mut kindle = swings_per_sec
+            * (f64::from(k.per_hit) + POGO * f64::from(k.per_pogo + r.pogo_kindle as f32))
+            * f64::from(100 + r.kindle_on_hit_pct)
+            / 100.0;
+        let mut options: Vec<(f64, f64, f64)> = kit()
+            .abilities
+            .iter()
+            .filter(|a| a.kind.is_offensive() && a.power > 0)
+            .filter(|a| {
+                a.unlock.level.is_some_and(|l| l <= c.level)
+                    || (a.unlock.drop > 0 && a.unlock.min_level <= c.level)
+                    || (a.unlock.shop.is_some() && a.unlock.shop_level <= c.level)
+            })
+            .map(|a| {
+                let ticks = match a.kind {
+                    AbilityKind::Spin => f64::from(a.ticks),
+                    AbilityKind::Cloud => f64::from(a.secs / a.interval.max(0.05)),
+                    AbilityKind::Boomerang => 2.0,
+                    _ => 1.0,
+                };
+                let mut dmg = f64::from(ability_damage(a.power, p.attack, false)) * ticks;
+                if let Some(st) = &a.status
+                    && let Some(sd) = kit().status_by_id(&st.0)
+                    && matches!(sd.kind, StatusKind::Burn | StatusKind::Poison)
+                {
+                    dmg += f64::from(p.attack * st.2 / 100) * f64::from(st.1 / sd.tick.max(0.1));
+                }
+                // Abilities hit less reliably than they're cast.
+                let dmg = dmg * 0.8;
+                (
+                    dmg,
+                    f64::from(cost(a, r)),
+                    f64::from(cooldown(a, &caster, r)),
+                )
+            })
+            .collect();
+        options.sort_by(|a, b| (b.0 / b.1.max(1.0)).total_cmp(&(a.0 / a.1.max(1.0))));
+        let mut dps = 0.0;
+        for (dmg, cost, cd) in options.into_iter().take(3) {
+            let casts = (1.0 / cd).min(kindle / cost.max(1.0));
+            kindle -= casts * cost;
+            dps += casts * dmg;
+            // Ability hits refill a little.
+            kindle += casts * f64::from(k.per_ability_hit);
+        }
+        dps
+    }
+
+    /// Greedy best damage relic set for `c` (respecting slots, stacking and exclusions).
+    pub fn best_relics(c: &Character) -> Vec<u16> {
+        let slots = kit().relic_slots_at(c.level);
+        let mut worn: Vec<u16> = Vec::new();
+        for _ in 0..slots {
+            let mut best: Option<(f64, u16)> = None;
+            for r in &kit().relics {
+                if can_wear(&worn, r.num, slots, c.level).is_err() {
+                    continue;
+                }
+                let mut set = worn.clone();
+                set.push(r.num);
+                let v = total(c, &bonuses(&set));
+                if best.is_none_or(|(b, _)| v > b) {
+                    best = Some((v, r.num));
+                }
+            }
+            match best {
+                Some((_, n)) => worn.push(n),
+                None => break,
+            }
+        }
+        worn
+    }
+
+    pub fn total(c: &Character, r: &RelicBonuses) -> f64 {
+        let mut c = c.clone();
+        // Stat relics count through the character's stats.
+        c.kit.relics = Vec::new();
+        let (b, rate) = basic_with_stats(&c, r);
+        b + abilities(&c, r, rate)
+    }
+
+    fn basic_with_stats(c: &Character, r: &RelicBonuses) -> (f64, f64) {
+        let mut c = c.clone();
+        // Fold relic stats into the attributes' effect by temporarily wearing nothing and
+        // adding the stat bonus to the crit/attack the profile sees.
+        let crit = r.stats.get(Stat::Crit);
+        if crit > 0 {
+            c.attributes.agility += crit as u16;
+        }
+        basic(&c, r)
+    }
+
+    /// Average base HP of the farm's kinds at the farm level.
+    pub fn enemy_hp(kinds: &[String], level: u16) -> f64 {
+        let ls = &catalog().level_scaling;
+        let total: f64 = kinds
+            .iter()
+            .map(|k| f64::from(ls.hp(kind_id_for_key(k).map_or(40, |id| enemy_def(id).hp), level)))
+            .sum();
+        total / kinds.len().max(1) as f64
+    }
+}
+
+#[test]
+fn time_to_kill_stays_sane_with_abilities_and_relics() {
+    let b = balance();
+    let s = &b.sim;
+    let farms = farms();
+    let mut hours = 0.0;
+    eprintln!("lvl zone              hp   ttk(basic) ttk(kit)  mult  relics");
+    for level in 1..=30u16 {
+        let farm = farms
+            .iter()
+            .rev()
+            .find(|f| f.level <= level)
+            .unwrap_or(&farms[0]);
+        let c = ttk::typical(level);
+        let none = crate::logic::kit::relic::RelicBonuses::default();
+        let (basic, _) = ttk::basic(&c, &none);
+        let worn = ttk::best_relics(&c);
+        let r = crate::logic::kit::relic::bonuses(&worn);
+        let full = ttk::total(&c, &r);
+        let hp = ttk::enemy_hp(&farm.kinds, farm.level);
+        let (t0, t1) = (hp / basic, hp / full);
+        let mult = full / basic;
+        let names: Vec<&str> = worn
+            .iter()
+            .filter_map(|n| crate::logic::kit::kit().relic_by_num(*n))
+            .map(|r| r.id.as_str())
+            .collect();
+        eprintln!(
+            "{level:>3} {:<17} {hp:>4.0} {t0:>10.1} {t1:>8.1} {mult:>5.2}  {}",
+            farm.id,
+            names.join(",")
+        );
+        within(t0, s.ttk_seconds, "time to kill (basic swings)", level);
+        within(
+            t1,
+            s.ttk_seconds,
+            "time to kill (abilities + relics)",
+            level,
+        );
+        within(mult, s.kit_dps_mult, "kit DPS multiplier", level);
+        if level < 30 {
+            let xp = f64::from(
+                b.kill_xp(
+                    (farm
+                        .kinds
+                        .iter()
+                        .map(|k| kind_id_for_key(k).map_or(12, |id| enemy_def(id).xp))
+                        .sum::<u32>() as usize
+                        / farm.kinds.len()) as u32,
+                    farm.level,
+                ),
+            );
+            let kills = f64::from(b.xp_to_next(level)) / xp;
+            hours += kills * (t1 + s.kill_overhead_seconds) / 3600.0;
+        }
+    }
+    eprintln!("time to level 30 at the modelled kill speed: {hours:.1} h");
+    assert!(
+        (0.5..=s.max_hours_to_30).contains(&hours),
+        "{hours:.1} h to level 30 at the modelled kill speed"
+    );
+}

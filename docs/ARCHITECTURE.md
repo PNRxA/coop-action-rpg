@@ -86,14 +86,20 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Damage to players | each victim, locally, from what they see | `Event::PlayerHurt` (cosmetic for others) |
 | Downed / death / respawn / revive | the victim | `PlayerDowned`, `PlayerDied`, `PlayerRespawned`, `PlayerRevived`; reviver sends `Reviving`, `ReviveRequest` |
 | Pings | anyone | `Event::Ping` |
-| Emotes | anyone | `Event::Emote { id }` (v5, zone) |
+| Emotes | anyone | `Event::Emote { id }` (v6, zone) |
 | Chat | anyone | `Event::Chat` (world-wide; bubbles over heads in the zone) |
-| Level, title, equipped gear (nameplates, inspect) | each player | `Event::Profile(PlayerProfile)` (v5, zone; re-sent on change, on zone entry and when someone joins the zone) |
+| Level, title, equipped gear (nameplates, inspect) | each player | `Event::Profile(PlayerProfile)` (v6, zone; re-sent on change, on zone entry and when someone joins the zone) |
 | Loot | each player rolls their own (instanced) on `EntityDied`, spawns local pickups | optional `Event::LootFound` toast |
 | XP | every player grants itself the kill's XP on `EntityDied` (shared) | — |
 | Chests, checkpoints | each player, locally (a chest opens once per player) | — |
 | Gates, levers ("zone cleared") | whoever opens them first | `Event::PropChanged` (stored per zone, in `ZoneWelcome`) |
 | Zone presence | the server (from `SetZone`) | `ServerMsg::Party` to the whole world |
+| Ability casts (telegraph + effect visuals) | caster | `Event::AbilityCast` (v5); everyone replays it cosmetically |
+| Ability / special hits on enemies | caster detects, authority applies | `EntityHit`, or `EntityHitStatus` with a status (v5) → `HitResolved` |
+| Statuses on enemies (DoT, chill, stagger) | the zone's authority | `EntityState::status` mask (v5); DoT ticks are the authority's own hits |
+| Statuses on players, Kindle, Hearthmend | each player, locally | `PlayerState::status` mask (v5); `AbilityCast`/`AbilityCancelled` for the channel |
+| Party heals / buffs | each receiving player applies them to itself | `Event::SupportPulse` → `Event::PlayerHealed` (v5) |
+| Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 
 - The server makes the **first player in a zone its authority**. When the authority leaves the
   zone (walks into another zone or leaves the world), the **oldest remaining player in the
@@ -200,7 +206,42 @@ continues it — a hand-over mid-windup, mid-charge or mid-boss-phase doesn't re
   (`bosses_defeated`) and, the first time, a guaranteed epic + coins. The boss respawns
   dormant (`respawn` seconds) and can be fought again.
 
-## Social (protocol v5)
+## Abilities, relics and statuses (protocol v5)
+
+Data: `godot/data/{abilities,relics,statuses}.json` (loaded at startup from `res://data/`, the
+build embeds the same files as fallback; `logic/kit/data.rs`). Pure logic in `logic/kit/`
+(`kindle` resource + Hearthmend channel, `ability` cast rules / effect maths / projectile and
+area simulations, `relic` stacking + bonuses, `status` sets, `drops`, `progress` = the saved
+kit); the session glue is `nodes/game/kit.rs`, the Skills tab `nodes/game/kit_menu.rs`,
+drawing `nodes/kit_fx.rs`, the small HUD `nodes/ability_hud.rs`.
+
+- **Casts** are announced with `AbilityCast { ability, pos, dir, windup }` when the telegraph
+  starts. The caster simulates the effect (projectiles, areas, blink, decoy) and detects hits
+  against the enemies it displays; each hit goes through the normal ledger path, as
+  `EntityHitStatus` when it carries a status (`PendingHit::status` is replayed with it after
+  an authority migration). Everyone else replays the effect cosmetically from the event.
+  Weapon specials (charged heavies) and the full-HP relic wave use the same event (ids 200+
+  and 199). Hearthmend is `AbilityCast { ability: 0, windup: channel }`, broken by
+  `AbilityCancelled`.
+- **Statuses on enemies** live on the zone's authority (`EnemyNode::statuses`): it applies the
+  status from the hit, slows chilled enemies' simulation, freezes staggered ones (bosses are
+  immune to stagger and resist durations), and applies damage over time as its own hits
+  (`HitResolved` like any hit, so HP stays consistent everywhere). Others see the
+  `EntityState::status` mask. A new authority restarts the active statuses as short tails
+  (durations/power aren't replicated).
+- **Statuses on players**, Kindle and Hearthmend are victim-local like HP; the mask rides on
+  `PlayerState::status`. Enemy attacks listed in `statuses.json` `enemy_sources` inflict
+  statuses on the player they hit (checked by the victim).
+- **Support** (Lantern Pulse, Quickening Chime) is victim-authoritative: the caster heals /
+  buffs itself and sends `SupportPulse { pos, radius, heal_pct, status… }`; every client whose
+  own character is within `radius` applies it to itself and announces `PlayerHealed { amount,
+  hp, by }` (green number on every screen).
+- **Lures**: the decoy from an `AbilityCast` is honoured by whichever client simulates the
+  enemies (enemies within its radius target it instead of players).
+- **Relics** are items (`700 + num`, Lorestones `800 + num`, movement unlocks `851/852`) and
+  only change the wearer's own numbers (damage, kindle, cooldowns, shells, revive speed...).
+
+## Social (protocol v6)
 
 Two `GameEvent` variants were appended: `Emote { id }` (client-side catalogue
 `logic/social.rs::EMOTES`, index into `assets/ui/emotes.png`) and `Profile(PlayerProfile {
@@ -230,11 +271,15 @@ inspect panel, `--social-test`).
   (prompts follow it via `prefs::epoch()`) and performs the rebinding capture.
 - `nodes/glyphs.rs` draws prompts: key caps (with the key name in the 5x7 font) or gamepad button
   glyphs from `assets/ui/pad_glyphs.png`.
-- `nodes/hud.rs` is the in-game HUD (layout in its module docs). Extension points for an ability
-  system: `Hud::set_resource(cur, max)` / `clear_resource()` (meter under the HP bar) and
-  `Hud::set_ability(slot, icon, cooldown_frac)` / `clear_ability(slot)` (three quick-bar slots
-  with a radial cooldown sweep; each shows the glyph of the input action `ability_<n>` if it
-  exists). Both stay hidden until called.
+- `nodes/hud.rs` is the in-game HUD (layout in its module docs). It reserves three named host
+  containers — `HudResourceHost` (under the HP bar), `HudAbilityHost` (quick bar) and
+  `HudStatusHost` (status row) — that the kit's `nodes/ability_hud.rs` (`set_resource`,
+  `set_ability`, `set_statuses`, driven by `game/kit.rs`) mounts its Kindle meter, ability /
+  Hearthmend slots (`hud::QuickSlot`: frame, icon, radial cooldown sweep, seconds badge, glyph of
+  `ability_<n>` / `mend`) and status marks into on first use.
+- Ability inputs (`ability_1..3`, `mend`, the pad modifier `ability_mod` = LT) are in the
+  bindings table, so they are rebindable; while the chat line or the emote wheel is open no
+  gameplay input (abilities included) is read.
 - Canvas layers: zone banner / fades / world map 5, combat HUD (party list, revive status) 5,
   boss bar 6, HUD + menus + pause + settings 10, hub stations 20.
 
@@ -273,11 +318,12 @@ because `focus_entered` handlers need `&mut Game`, which is bound while a screen
 
 ### Character save
 
-`{"version": 3, "character": {...}}`, written atomically. Loading is tolerant: missing fields
+`{"version": 4, "character": {...}}`, written atomically. Loading is tolerant: missing fields
 take defaults, unknown fields are ignored, unknown item ids are dropped, version-1 saves (the
-pre-RPG format) are migrated and version-2 saves load as-is (v3 only added `econ` — title,
-bounties, buy-back, today's shop purchases — and item `upgrades`). A save from a newer game
-version is refused rather than truncated.
+pre-RPG format) are migrated and version-2/3 saves load as-is (v3 only added `econ` — title,
+bounties, buy-back, today's shop purchases — and item `upgrades`; v4 only added `kit` —
+learned abilities, the ability bar, worn relics, movement unlocks — and level unlocks are
+applied on load). A save from a newer game version is refused rather than truncated.
 
 ### Account save and economy
 

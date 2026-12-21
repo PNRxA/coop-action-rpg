@@ -44,6 +44,9 @@ impl Game {
             let args = Os::singleton().get_cmdline_user_args();
             if args.as_slice().iter().any(|a| *a == "--econ-selftest") {
                 godot_print!("[econ-selftest] starting");
+                // Deterministic forge rolls: crafted gear rarity (a 12% bump to Rare, which
+                // makes salvage ask for confirmation) used to depend on the wall clock.
+                self.rpg.econ.rng = Some(crate::logic::loot::Rng::new(0x05EE_DEC0));
                 self.rpg.econ.selftest = Some(EconSelfTest {
                     step: 0,
                     wait: 1.0,
@@ -282,7 +285,15 @@ impl Game {
                 let blade = t.blade.clone();
                 let scrap = self.character.bag.count_of(SCRAP_BUNDLE);
                 let i = self.bag_index(|it| Some(it) == blade.as_ref());
-                let ok = i.is_some_and(|i| self.station_run(Key::Bag(i), Act::Salvage));
+                let mut ok = i.is_some_and(|i| self.station_run(Key::Bag(i), Act::Salvage));
+                // Rare+ (or upgraded) gear asks for confirmation first: confirm it.
+                if !ok
+                    && blade
+                        .as_ref()
+                        .is_some_and(|b| b.rarity >= Rarity::Rare || b.upgrades > 0)
+                {
+                    ok = self.station_act(Act::Salvage);
+                }
                 Self::echeck(
                     t,
                     ok && self.character.bag.count_of(SCRAP_BUNDLE) > scrap
@@ -507,13 +518,17 @@ impl Game {
                 Self::echeck(
                     t,
                     back.as_ref().is_ok_and(|c| *c == self.character),
-                    "character save/reload round-trips (v3)",
+                    "character save/reload round-trips",
                 );
                 let text = std::fs::read_to_string(&self.save_path).unwrap_or_default();
                 Self::echeck(
                     t,
-                    text.contains("\"version\": 3") && text.contains("\"econ\""),
-                    "save written as version 3",
+                    text.contains(&format!(
+                        "\"version\": {}",
+                        crate::logic::character::SAVE_VERSION
+                    )) && text.contains("\"econ\"")
+                        && text.contains("\"kit\""),
+                    "save written as the current version",
                 );
                 let mem = self.acct().clone();
                 self.reload_account();

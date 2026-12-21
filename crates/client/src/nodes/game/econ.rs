@@ -53,7 +53,7 @@ pub(super) struct EconState {
     dirty: bool,
     save_t: f32,
     sync_t: f32,
-    rng: Option<Rng>,
+    pub(super) rng: Option<Rng>,
     pub station: Option<Station>,
     pub layer: Option<Gd<godot::classes::CanvasLayer>>,
     pub selftest: Option<super::econ_selftest::EconSelfTest>,

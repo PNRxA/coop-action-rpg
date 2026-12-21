@@ -21,7 +21,7 @@ pub use messages::{
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
-pub const PROTOCOL_VERSION: u16 = 5;
+pub const PROTOCOL_VERSION: u16 = 6;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;
