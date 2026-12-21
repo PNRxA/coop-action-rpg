@@ -41,8 +41,17 @@ game). The builds are not code-signed or notarised:
   confirm.
 - **Play menu**: Solo; Host a new world (picks a shareable code); Join a world by code and
   server address.
-- **Pause menu** (Esc / Start in game): resume, character, settings, return to title, quit.
-  Menus pause the game only in solo; in co-op the world keeps running.
+- **Pause menu** (Esc / Start in game): resume, party (co-op), character, settings, **Help**,
+  return to title, quit. Menus pause the game only in solo; in co-op the world keeps running.
+- **Help**: how to play, by topic (basics, growing, world, together, style), and the controls
+  for the device you are using, with your current bindings.
+- **Hints**: the first time something new matters (a skill point to spend, a resource node, a
+  relic, a waypoint, the mirror, the Sounding, a world event, another player nearby) a short
+  card shows above the interaction prompt for a few seconds, once per character. They never
+  stop play; turn them off in Settings -> Gameplay.
+- **Character menu**: inventory, character, quests, skills, kit and wardrobe tabs; the
+  Compendium button sits in its footer. Point at (or select) an item for its stats, the
+  difference to what you wear and where to find it.
 
 Launch flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip
 the menus; see [DEVELOPMENT.md](DEVELOPMENT.md#launch-flags).
@@ -50,8 +59,13 @@ the menus; see [DEVELOPMENT.md](DEVELOPMENT.md#launch-flags).
 ## Settings
 
 Open from the title screen or the pause menu: volume per bus, window mode, window size (integer
-multiples of 640x360), integer scaling, lighting quality (Off / Low / High), screen shake and hit-stop intensity, damage numbers,
-chat bubbles, button prompt style and key / gamepad bindings ([CONTROLS.md](CONTROLS.md)).
+multiples of 640x360: the whole interface scales with it), integer scaling, lighting quality
+(Off / Low / High), screen shake, hit-stop and flash intensity, damage numbers, chat bubbles,
+button prompt style, the quest tracker (Auto folds it to the next step after a while and hides
+it during boss fights, world events and windows; Always full; Off), first-time hints, status
+colours (green / red or the colour-blind-safe blue / orange; states always carry a word or a
+sign too), revive by holding or by tapping to toggle, and key / gamepad bindings
+([CONTROLS.md](CONTROLS.md)).
 
 ## Saves
 

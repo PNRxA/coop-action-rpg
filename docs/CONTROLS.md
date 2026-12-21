@@ -14,7 +14,7 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Abilities on the bar (slots 1-3) | 1 / 2 / 3 | hold LT + X / Y / B |
 | Hearthmend (channelled self-heal, costs kindle) | R | hold LT + A |
 | Interact: open chest, read sign, rest at shrine / waypoint, pull lever, talk | stand at it, Up | Up |
-| Revive a downed teammate (co-op) | hold E next to them | B / Circle |
+| Revive a downed teammate (co-op) | hold E next to them (or tap, with Settings -> Revive: Tap to toggle) | B / Circle |
 | Ping: tap = "here" ("help" while downed); hold = ping wheel (here / help / loot / danger) | G | LB / L1 |
 | Party window (travel to a player, trade) | P | R3 (world map), then Y; or Pause menu -> Party |
 | Trade with the player next to you | Up (when nothing else is in reach) | D-Up |
@@ -26,6 +26,9 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Inspect the nearest player | V | - |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
 | Menus and stations: previous / next tab | Page Up / Page Down | LB / RB |
+
+The pause menu's **Help -> Controls** lists every action with its current binding for the
+device you are using.
 
 ## Rebinding
 
