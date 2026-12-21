@@ -1,0 +1,261 @@
+//! Enemy projectiles (globs, orbs, shockwaves, falling shards, blasts): pure flight math.
+//!
+//! The zone's enemy authority fires a projectile (`GameEvent::ProjectileFired`) and every client
+//! simulates it from the same initial conditions, so nothing else needs replicating. Each client
+//! checks its own character against projectiles (victim-authoritative damage) and anyone can
+//! strike a strikable one down with a slash (`GameEvent::ProjectileGone`).
+
+use super::enemy_ai::defs::ProjectileDef;
+use super::math::{Rect, V2};
+
+/// Projectile kind ids with this bit set were deflected by a player (harmless to players,
+/// they hurt enemies instead).
+pub const FRIENDLY_BIT: u8 = 0x80;
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Projectile {
+    pub kind: u8,
+    /// Centre (or bottom-centre for ground waves).
+    pub pos: V2,
+    pub vel: V2,
+    pub gravity: f32,
+    pub size: V2,
+    /// Telegraph time left before it moves / becomes dangerous.
+    pub delay: f32,
+    /// Seconds of flight so far (after the delay).
+    pub age: f32,
+    pub life: f32,
+    pub damage: i32,
+    pub strikable: bool,
+    pub ground: bool,
+    pub pierce: bool,
+    /// Deflected by a player: hurts enemies, not players.
+    pub friendly: bool,
+}
+
+/// What happened during a step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    Flying,
+    /// Hit level geometry (bursts).
+    HitSolid,
+    /// Ran out of life.
+    Expired,
+}
+
+impl Projectile {
+    pub fn new(def: &ProjectileDef, pos: V2, vel: V2, delay: f32) -> Self {
+        Self {
+            kind: def.id,
+            pos,
+            vel,
+            gravity: def.gravity,
+            size: V2::new(def.size[0], def.size[1]),
+            delay: delay.max(0.0),
+            age: 0.0,
+            life: def.life,
+            damage: def.damage,
+            strikable: def.strikable,
+            ground: def.ground,
+            pierce: def.pierce,
+            friendly: false,
+        }
+    }
+
+    /// Dangerous / hittable now (telegraph over).
+    pub fn live(&self) -> bool {
+        self.delay <= 0.0
+    }
+
+    pub fn rect(&self) -> Rect {
+        if self.ground {
+            Rect::from_feet(self.pos, self.size.x, self.size.y)
+        } else {
+            Rect::new(
+                self.pos.x - self.size.x / 2.0,
+                self.pos.y - self.size.y / 2.0,
+                self.size.x,
+                self.size.y,
+            )
+        }
+    }
+
+    /// Advances by `dt` against level geometry (`solids`: walls/floors; one-way platforms are
+    /// not included, projectiles fly through them).
+    pub fn step(&mut self, dt: f32, solids: &[Rect]) -> Step {
+        if self.delay > 0.0 {
+            self.delay -= dt;
+            if self.delay > 0.0 {
+                return Step::Flying;
+            }
+        }
+        self.age += dt;
+        if self.age >= self.life {
+            return Step::Expired;
+        }
+        self.vel.y += self.gravity * dt;
+        self.pos = self.pos + self.vel * dt;
+        // Ground waves only stop at walls: probe their upper part (the floor under them is fine).
+        let probe = if self.ground {
+            let r = self.rect();
+            Rect::new(r.pos.x, r.pos.y, r.size.x, (r.size.y - 3.0).max(1.0))
+        } else {
+            // A smaller core so grazing a corner doesn't pop it.
+            let r = self.rect();
+            Rect::new(
+                r.pos.x + r.size.x * 0.25,
+                r.pos.y + r.size.y * 0.25,
+                r.size.x * 0.5,
+                r.size.y * 0.5,
+            )
+        };
+        if solids.iter().any(|s| s.intersects(&probe)) {
+            Step::HitSolid
+        } else {
+            Step::Flying
+        }
+    }
+
+    /// Reflects it back along where it came from (a well-timed slash): friendly, a bit faster,
+    /// no gravity drift for the first stretch so the return is readable.
+    pub fn deflect(&mut self, toward: Option<V2>) {
+        let speed = self.vel.length().max(160.0) * 1.15;
+        let dir = match toward {
+            Some(t) => (t - self.pos).normalized(),
+            None => (self.vel * -1.0).normalized(),
+        };
+        self.vel = dir * speed;
+        self.gravity *= 0.3;
+        self.friendly = true;
+        self.age = 0.0;
+        self.life = self.life.max(2.0);
+    }
+}
+
+/// Launch velocity that lobs a projectile from `from` onto `to` under gravity `g`, with a flight
+/// time proportional to the horizontal distance (`dx / pace`, clamped to `[t_min, t_max]`).
+/// Always reaches the target point (unlike a fixed-speed solve), so the arc is predictable.
+pub fn lob_velocity(from: V2, to: V2, g: f32, pace: f32, t_min: f32, t_max: f32) -> V2 {
+    let d = to - from;
+    let t = (d.x.abs() / pace.max(1.0)).clamp(t_min.max(0.05), t_max.max(t_min.max(0.05)));
+    V2::new(d.x / t, (d.y - 0.5 * g * t * t) / t)
+}
+
+/// Where a lobbed projectile is after `t` seconds (for tests / previews).
+pub fn ballistic_at(from: V2, vel: V2, g: f32, t: f32) -> V2 {
+    V2::new(from.x + vel.x * t, from.y + vel.y * t + 0.5 * g * t * t)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::enemy_ai::defs::projectile_def;
+
+    fn glob() -> Projectile {
+        Projectile::new(projectile_def(1).unwrap(), V2::new(0.0, 0.0), V2::ZERO, 0.0)
+    }
+
+    #[test]
+    fn lob_lands_on_the_target() {
+        for to in [
+            V2::new(120.0, 0.0),
+            V2::new(-80.0, 30.0),
+            V2::new(40.0, -40.0),
+            V2::new(5.0, 10.0),
+        ] {
+            let from = V2::new(0.0, 0.0);
+            let v = lob_velocity(from, to, 420.0, 150.0, 0.55, 1.25);
+            let t = (to.x.abs() / 150.0).clamp(0.55, 1.25);
+            let at = ballistic_at(from, v, 420.0, t);
+            assert!((at - to).length() < 0.01, "{to:?} -> {at:?}");
+            // Lobs go up first (readable arc).
+            assert!(v.y < 0.0);
+        }
+    }
+
+    #[test]
+    fn simulated_flight_matches_the_formula() {
+        let from = V2::new(10.0, 100.0);
+        let to = V2::new(130.0, 100.0);
+        let mut p = glob();
+        p.pos = from;
+        p.vel = lob_velocity(from, to, p.gravity, 150.0, 0.55, 1.25);
+        let dt = 1.0 / 60.0;
+        let mut t = 0.0;
+        while t < 0.8 - dt / 2.0 {
+            assert_eq!(p.step(dt, &[]), Step::Flying);
+            t += dt;
+        }
+        // Semi-implicit Euler drifts a little; within a few pixels of the target.
+        assert!((p.pos - to).length() < 6.0, "{:?}", p.pos);
+    }
+
+    #[test]
+    fn delay_holds_then_flies_and_solids_burst_it() {
+        let mut p = glob();
+        p.vel = V2::new(100.0, 0.0);
+        p.gravity = 0.0;
+        p.delay = 0.1;
+        assert!(!p.live());
+        p.step(0.05, &[]);
+        assert_eq!(p.pos, V2::ZERO, "held during the telegraph");
+        p.step(0.06, &[]);
+        assert!(p.live());
+        let wall = [Rect::new(20.0, -50.0, 16.0, 100.0)];
+        let mut hit = false;
+        for _ in 0..30 {
+            if p.step(1.0 / 60.0, &wall) == Step::HitSolid {
+                hit = true;
+                break;
+            }
+        }
+        assert!(hit);
+    }
+
+    #[test]
+    fn ground_wave_slides_over_the_floor_and_stops_at_walls() {
+        let def = projectile_def(3).unwrap();
+        assert!(def.ground && !def.strikable);
+        let floor = Rect::new(-500.0, 0.0, 1000.0, 16.0);
+        let wall = Rect::new(100.0, -64.0, 16.0, 64.0);
+        let mut p = Projectile::new(def, V2::ZERO, V2::new(150.0, 0.0), 0.0);
+        let mut steps = 0;
+        let res = loop {
+            steps += 1;
+            let s = p.step(1.0 / 60.0, &[floor, wall]);
+            if s != Step::Flying {
+                break s;
+            }
+        };
+        assert_eq!(res, Step::HitSolid);
+        assert!(p.pos.x > 80.0, "rode the floor to the wall ({steps} steps)");
+        // A wave is low: a jump (feet 20 px up) clears it.
+        let jumping = Rect::from_feet(V2::new(40.0, -20.0), 10.0, 26.0);
+        let mut w = Projectile::new(def, V2::new(40.0, 0.0), V2::ZERO, 0.0);
+        w.step(0.0, &[]);
+        assert!(!w.rect().intersects(&jumping));
+        let standing = Rect::from_feet(V2::new(40.0, 0.0), 10.0, 26.0);
+        assert!(w.rect().intersects(&standing));
+    }
+
+    #[test]
+    fn expires_and_deflects() {
+        let mut p = glob();
+        p.vel = V2::new(-120.0, 0.0);
+        p.gravity = 0.0;
+        p.deflect(None);
+        assert!(p.friendly && p.vel.x > 120.0);
+        p.deflect(Some(V2::new(0.0, -100.0)));
+        assert!(p.vel.y < 0.0 && p.vel.x.abs() < 1.0);
+        let mut q = glob();
+        q.life = 0.1;
+        let mut r = Step::Flying;
+        for _ in 0..10 {
+            r = q.step(0.016, &[]);
+            if r != Step::Flying {
+                break;
+            }
+        }
+        assert_eq!(r, Step::Expired);
+    }
+}

@@ -15,12 +15,12 @@ pub use appearance::{Appearance, PartRef, Rgba8, Slot};
 pub use codec::{CodecError, decode, encode};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
-    AnimState, ClientMsg, EntityId, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo,
+    AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo,
     PlayerState, RejectReason, ServerMsg, Welcome, ZoneWelcome,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
-pub const PROTOCOL_VERSION: u16 = 3;
+pub const PROTOCOL_VERSION: u16 = 4;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

@@ -30,6 +30,16 @@ impl V2 {
     pub fn length(self) -> f32 {
         (self.x * self.x + self.y * self.y).sqrt()
     }
+
+    /// Unit vector in the same direction (zero stays zero).
+    pub fn normalized(self) -> V2 {
+        let l = self.length();
+        if l <= 1e-6 {
+            V2::ZERO
+        } else {
+            self * (1.0 / l)
+        }
+    }
 }
 
 impl Add for V2 {
@@ -77,6 +87,17 @@ impl Rect {
         V2::new(
             self.pos.x + self.size.x / 2.0,
             self.pos.y + self.size.y / 2.0,
+        )
+    }
+
+    /// Shrunk by `d` on every side (never below zero size).
+    pub fn inset(&self, d: f32) -> Rect {
+        let d = d.min(self.size.x / 2.0).min(self.size.y / 2.0).max(0.0);
+        Rect::new(
+            self.pos.x + d,
+            self.pos.y + d,
+            self.size.x - 2.0 * d,
+            self.size.y - 2.0 * d,
         )
     }
 

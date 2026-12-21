@@ -63,6 +63,40 @@ pub struct EntityState {
     pub facing: i8,
     pub hp: i32,
     pub anim: AnimState,
+    // ---- Protocol v4: enemy roster ----
+    /// Current max HP (kind, level, elite and player-count scaling applied by the authority).
+    pub max_hp: i32,
+    /// AI state machine, so other clients animate/telegraph it and a new authority continues it.
+    pub ai: EnemyAi,
+    /// Elite modifier (0 = normal; client-side catalogue).
+    pub elite: u8,
+    /// Remaining elite shield hits.
+    pub shield: u8,
+}
+
+/// Replicated AI state of one enemy (client-side meaning per AI archetype). Carries everything
+/// the state machine needs to continue seamlessly on another client after an authority
+/// hand-over.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct EnemyAi {
+    /// State id (`coop_client::logic::enemy_ai::Mode`).
+    pub mode: u8,
+    /// Time left in the state (seconds).
+    pub t: f32,
+    /// Attack cooldown left (seconds).
+    pub cd: f32,
+    /// Locked aim / direction / anchor point of the current attack.
+    pub aim: [f32; 2],
+    /// Attack id of the current windup/attack.
+    pub n: u8,
+    /// Per-state counter (shots left in a volley, pounces left, slams left...).
+    pub k: u8,
+    /// Pattern position (which attack comes next).
+    pub r: u8,
+    /// Boss phase (0 = not engaged).
+    pub phase: u8,
+    /// Boss stagger meter (hits taken towards the next stagger).
+    pub meter: u8,
 }
 
 /// Public information about a player in a world.
@@ -187,6 +221,39 @@ pub enum GameEvent {
     PropChanged {
         id: String,
         state: u8,
+    },
+    // ---- Enemy roster (protocol v4). Append new variants below; never reorder. ----
+    /// Authority: an enemy started a telegraphed attack (`attack` is a client-side attack id;
+    /// `secs` the telegraph length; `aim` the locked target point, if any).
+    EnemyTelegraph {
+        entity: EntityId,
+        attack: u8,
+        secs: f32,
+        aim: [f32; 2],
+    },
+    /// Authority: an enemy launched a projectile. Every client simulates it from these initial
+    /// conditions; `(sender, seq)` identifies it. `delay` holds it (telegraphed) before it moves.
+    ProjectileFired {
+        seq: u32,
+        owner: EntityId,
+        kind: u8,
+        pos: [f32; 2],
+        vel: [f32; 2],
+        delay: f32,
+    },
+    /// A projectile was destroyed (struck down by a slash, or it hit the sender). `by` is the
+    /// player whose `ProjectileFired` created it.
+    ProjectileGone {
+        by: PlayerId,
+        seq: u32,
+        struck: bool,
+    },
+    /// Authority: a one-off moment of an enemy's fight (boss intro, phase change, stagger,
+    /// summon, reset...). `cue` is a client-side id, `arg` its parameter (e.g. the new phase).
+    EnemyCue {
+        entity: EntityId,
+        cue: u8,
+        arg: u8,
     },
 }
 

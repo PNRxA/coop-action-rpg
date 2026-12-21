@@ -1,0 +1,632 @@
+//! The enemy roster (`godot/data/enemies.json`): kind id -> stats, AI archetype + parameters,
+//! hurtbox, damage, XP, sprite and sounds; projectile kinds; elite and level scaling.
+//!
+//! The catalogue is loaded once: Godot calls [`install`] with the file's text at startup; if it
+//! never does (unit tests, a missing file) the copy embedded at build time is used.
+
+use std::sync::OnceLock;
+
+use serde::Deserialize;
+
+use super::super::math::V2;
+
+/// The data file as it was at build time (fallback + tests).
+pub const EMBEDDED: &str = include_str!("../../../../../godot/data/enemies.json");
+pub const ENEMIES_PATH: &str = "res://data/enemies.json";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Archetype {
+    /// Ground patrol, chase, telegraphed lunge.
+    Crawler,
+    /// Hovers and patrols, telegraphed dive at a player, recovers.
+    Flyer,
+    /// Rooted; telegraphed lobbed projectiles.
+    Turret,
+    /// Patrols, winds up, charges; stuns itself on walls.
+    Brute,
+    /// Hangs from the ceiling, drops on players below, pounces, climbs back.
+    Dropper,
+    /// Multi-phase boss.
+    Boss,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Sounds {
+    pub attack: Option<String>,
+    pub death: Option<String>,
+    pub idle: Option<String>,
+    pub roar: Option<String>,
+}
+
+/// Boss-only parameters (`ai.boss`).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct BossParams {
+    /// A living player within this horizontal distance of the boss's home starts the fight.
+    pub trigger_range: f32,
+    pub intro_time: f32,
+    /// HP fractions at which phase 2, 3... begin (descending).
+    pub phase_thresholds: Vec<f32>,
+    /// Speed multiplier per phase (timings divide by it, movement multiplies).
+    pub phase_speed: Vec<f32>,
+    pub phase_shift_time: f32,
+    pub slam_windup: f32,
+    pub slam_time: f32,
+    pub slam_impact_at: f32,
+    pub wave_speed: f32,
+    pub wave_offset: f32,
+    pub volley_windup: f32,
+    pub volley_gap: f32,
+    /// Orbs per volley by phase (index 0 = phase 1); +1 per extra player.
+    pub volley_orbs: Vec<u8>,
+    pub orb_pace: f32,
+    pub summon_windup: f32,
+    /// Minions per summon by phase.
+    pub summon_count: Vec<u8>,
+    pub shards_windup: f32,
+    pub shard_count: u8,
+    pub shard_delay: f32,
+    pub shard_spread: f32,
+    pub shard_height: f32,
+    pub recover_time: f32,
+    /// Hits that stagger the boss (solo), plus this many per extra player.
+    pub stagger_hits: u8,
+    pub stagger_hits_per_player: u8,
+    pub stagger_time: f32,
+    pub stagger_damage_mul: f32,
+    /// Seconds with no living player around before the fight resets (wipe).
+    pub reset_after: f32,
+    /// Stops walking when this close to its target.
+    pub near: f32,
+    /// Attack cooldown shrinks by this fraction per extra player.
+    pub cooldown_per_player: f32,
+    /// Attack rotation per phase: `slam`, `volley`, `summon`, `shards`.
+    pub patterns: Vec<Vec<String>>,
+}
+
+impl Default for BossParams {
+    fn default() -> Self {
+        Self {
+            trigger_range: 300.0,
+            intro_time: 2.6,
+            phase_thresholds: vec![0.66, 0.33],
+            phase_speed: vec![1.0, 1.2, 1.4],
+            phase_shift_time: 1.6,
+            slam_windup: 0.9,
+            slam_time: 0.6,
+            slam_impact_at: 0.3,
+            wave_speed: 150.0,
+            wave_offset: 30.0,
+            volley_windup: 0.7,
+            volley_gap: 0.28,
+            volley_orbs: vec![3, 4, 5],
+            orb_pace: 140.0,
+            summon_windup: 0.8,
+            summon_count: vec![0, 2, 3],
+            shards_windup: 0.8,
+            shard_count: 5,
+            shard_delay: 1.0,
+            shard_spread: 56.0,
+            shard_height: 150.0,
+            recover_time: 0.6,
+            stagger_hits: 12,
+            stagger_hits_per_player: 4,
+            stagger_time: 2.4,
+            stagger_damage_mul: 1.5,
+            reset_after: 3.0,
+            near: 64.0,
+            cooldown_per_player: 0.08,
+            patterns: vec![
+                vec!["slam".into(), "volley".into()],
+                vec!["slam".into(), "volley".into(), "summon".into()],
+                vec!["slam".into(), "shards".into(), "volley".into(), "summon".into()],
+            ],
+        }
+    }
+}
+
+/// AI tunables. One flat table; each archetype reads the fields it uses.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct AiParams {
+    /// Telegraph length before the main attack.
+    pub windup: f32,
+    pub cooldown: f32,
+    /// Distance to a target that triggers the attack.
+    pub range: f32,
+    // Crawler.
+    pub lunge_time: f32,
+    pub lunge_speed: f32,
+    // Flyer.
+    pub hover_height: f32,
+    pub hover_amp: f32,
+    pub patrol_radius: f32,
+    pub dive_speed: f32,
+    pub dive_time: f32,
+    pub recover_time: f32,
+    pub rise_speed: f32,
+    // Turret.
+    pub attack_time: f32,
+    pub fire_at: f32,
+    pub projectile: u8,
+    /// Horizontal pace of lobbed projectiles (flight time = distance / pace, clamped).
+    pub pace: f32,
+    pub flight_min: f32,
+    pub flight_max: f32,
+    /// Projectile spawn point relative to the feet, facing right.
+    pub muzzle: [f32; 2],
+    // Brute.
+    pub charge_speed: f32,
+    pub charge_time: f32,
+    pub stun_time: f32,
+    pub skid_time: f32,
+    pub stun_damage_mul: f32,
+    // Dropper.
+    pub drop_range_x: f32,
+    pub drop_range_y: f32,
+    pub drop_windup: f32,
+    pub pounce_speed_x: f32,
+    pub pounce_jump: f32,
+    pub pounces: u8,
+    pub climb_speed: f32,
+    pub ceiling_search: f32,
+    pub give_up: f32,
+    pub boss: BossParams,
+}
+
+impl Default for AiParams {
+    fn default() -> Self {
+        Self {
+            windup: 0.38,
+            cooldown: 1.6,
+            range: 44.0,
+            lunge_time: 0.2,
+            lunge_speed: 170.0,
+            hover_height: 46.0,
+            hover_amp: 6.0,
+            patrol_radius: 40.0,
+            dive_speed: 230.0,
+            dive_time: 0.9,
+            recover_time: 1.1,
+            rise_speed: 55.0,
+            attack_time: 0.5,
+            fire_at: 0.17,
+            projectile: 1,
+            pace: 150.0,
+            flight_min: 0.55,
+            flight_max: 1.25,
+            muzzle: [10.0, -17.0],
+            charge_speed: 230.0,
+            charge_time: 1.6,
+            stun_time: 2.0,
+            skid_time: 0.5,
+            stun_damage_mul: 1.5,
+            drop_range_x: 28.0,
+            drop_range_y: 150.0,
+            drop_windup: 0.35,
+            pounce_speed_x: 130.0,
+            pounce_jump: 230.0,
+            pounces: 3,
+            climb_speed: 60.0,
+            ceiling_search: 96.0,
+            give_up: 3.0,
+            boss: BossParams::default(),
+        }
+    }
+}
+
+fn one() -> f32 {
+    1.0
+}
+fn one_u32() -> u32 {
+    1
+}
+fn hit_stun() -> f32 {
+    0.25
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct EnemyDef {
+    pub id: u16,
+    /// Spawner name in zone files (`enemy <key>`).
+    pub key: String,
+    #[serde(default)]
+    pub aliases: Vec<String>,
+    pub name: String,
+    pub archetype: Archetype,
+    /// `enemies.json` sheet key (`assets/enemies/enemies.json`).
+    pub sprite: String,
+    /// Hurtbox / collision box (w, h), standing on the feet.
+    pub size: [f32; 2],
+    /// Pixel of a sheet cell that sits on the feet (bottom-centre of the hurtbox).
+    pub sprite_feet: [f32; 2],
+    /// Same while hanging from a ceiling (droppers).
+    #[serde(default)]
+    pub sprite_feet_hanging: Option<[f32; 2]>,
+    /// Contact box = hurtbox shrunk by this much on each side (big bodies).
+    #[serde(default)]
+    pub contact_inset: f32,
+    pub hp: i32,
+    /// Damage of touching the body (0 = harmless body).
+    pub contact: i32,
+    /// Damage of the kind's attack (lunge, dive, charge, pounce, projectiles use their own).
+    pub attack: i32,
+    /// Knockback multiplier of its attack on players.
+    #[serde(default = "one")]
+    pub knockback: f32,
+    pub xp: u32,
+    pub respawn: f32,
+    #[serde(default)]
+    pub speed: f32,
+    #[serde(default)]
+    pub chase_speed: f32,
+    #[serde(default)]
+    pub aggro: f32,
+    /// Hits don't interrupt its attacks (heavy enemies).
+    #[serde(default)]
+    pub poise: bool,
+    #[serde(default = "hit_stun")]
+    pub hit_stun: f32,
+    /// Loot rolls on a kill (the boss bursts).
+    #[serde(default = "one_u32")]
+    pub loot_rolls: u32,
+    #[serde(default)]
+    pub sounds: Sounds,
+    #[serde(default)]
+    pub ai: AiParams,
+}
+
+impl EnemyDef {
+    pub fn size_v(&self) -> V2 {
+        V2::new(self.size[0], self.size[1])
+    }
+
+    pub fn is_boss(&self) -> bool {
+        self.archetype == Archetype::Boss
+    }
+
+    pub fn matches(&self, name: &str) -> bool {
+        self.key == name || self.aliases.iter().any(|a| a == name)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct ProjectileDef {
+    pub id: u8,
+    pub key: String,
+    #[serde(default)]
+    pub sprite: Option<String>,
+    pub size: [f32; 2],
+    #[serde(default)]
+    pub gravity: f32,
+    pub damage: i32,
+    pub life: f32,
+    /// A slash destroys it (and down-slashes bounce off it).
+    #[serde(default)]
+    pub strikable: bool,
+    /// Travels along the floor (shockwaves); its position is its bottom-centre.
+    #[serde(default)]
+    pub ground: bool,
+    /// Keeps going after hitting a player (each player is hit at most once).
+    #[serde(default)]
+    pub pierce: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct LevelScaling {
+    pub hp_per_level: f32,
+    pub damage_per_level: f32,
+    pub xp_per_level: f32,
+}
+
+impl Default for LevelScaling {
+    fn default() -> Self {
+        Self {
+            hp_per_level: 0.25,
+            damage_per_level: 0.15,
+            xp_per_level: 0.35,
+        }
+    }
+}
+
+impl LevelScaling {
+    fn mul(per: f32, level: u16) -> f32 {
+        1.0 + per * f32::from(level.max(1) - 1)
+    }
+    pub fn hp(&self, base: i32, level: u16) -> i32 {
+        ((base as f32) * Self::mul(self.hp_per_level, level)).round() as i32
+    }
+    pub fn damage(&self, base: i32, level: u16) -> i32 {
+        if base <= 0 {
+            return 0;
+        }
+        ((base as f32) * Self::mul(self.damage_per_level, level))
+            .round()
+            .max(1.0) as i32
+    }
+    pub fn xp(&self, base: u32, level: u16) -> u32 {
+        ((base as f32) * Self::mul(self.xp_per_level, level)).round() as u32
+    }
+}
+
+/// Elite modifiers (replicated as `EntityState::elite`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum Elite {
+    #[default]
+    None = 0,
+    /// Absorbs the first few hits (a visible shield).
+    Shielded = 1,
+    /// Moves and recovers faster (telegraphs keep their length).
+    Fast = 2,
+    /// Bursts on death after a telegraphed fuse.
+    Volatile = 3,
+}
+
+impl Elite {
+    pub const MODIFIERS: [Elite; 3] = [Elite::Shielded, Elite::Fast, Elite::Volatile];
+
+    pub fn from_u8(v: u8) -> Self {
+        match v {
+            1 => Elite::Shielded,
+            2 => Elite::Fast,
+            3 => Elite::Volatile,
+            _ => Elite::None,
+        }
+    }
+
+    pub fn is_elite(self) -> bool {
+        self != Elite::None
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Elite::None => "",
+            Elite::Shielded => "Shielded",
+            Elite::Fast => "Swift",
+            Elite::Volatile => "Volatile",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct EliteTuning {
+    /// Chance per (re)spawn, plus `chance_per_player` per extra player, capped.
+    pub chance: f32,
+    pub chance_per_player: f32,
+    pub max_chance: f32,
+    pub hp_mul: f32,
+    pub damage_mul: f32,
+    pub xp_mul: f32,
+    /// Visual and hurtbox scale.
+    pub scale: f32,
+    pub extra_loot_rolls: u32,
+    pub shield_hits: u8,
+    pub fast_mul: f32,
+    pub blast_delay: f32,
+    pub blast_radius: f32,
+    pub blast_damage: i32,
+}
+
+impl Default for EliteTuning {
+    fn default() -> Self {
+        Self {
+            chance: 0.08,
+            chance_per_player: 0.05,
+            max_chance: 0.4,
+            hp_mul: 2.2,
+            damage_mul: 1.3,
+            xp_mul: 2.5,
+            scale: 1.25,
+            extra_loot_rolls: 2,
+            shield_hits: 4,
+            fast_mul: 1.35,
+            blast_delay: 0.9,
+            blast_radius: 34.0,
+            blast_damage: 7,
+        }
+    }
+}
+
+impl EliteTuning {
+    /// Chance (0..1) that a (re)spawn is elite with `players` in the zone.
+    pub fn chance_for(&self, players: u32) -> f32 {
+        (self.chance + self.chance_per_player * players.saturating_sub(1) as f32)
+            .clamp(0.0, self.max_chance.max(self.chance))
+    }
+
+    /// Deterministic elite roll from a seed (zone, spawner, life count). `forced` spawners are
+    /// always elite. Bosses are never elite.
+    pub fn roll(&self, seed: u32, players: u32, forced: bool) -> Elite {
+        let h = mix(seed);
+        let pick = Elite::MODIFIERS[(mix(h ^ 0x9e37) % 3) as usize];
+        if forced {
+            return pick;
+        }
+        let roll = (h % 10_000) as f32 / 10_000.0;
+        if roll < self.chance_for(players) {
+            pick
+        } else {
+            Elite::None
+        }
+    }
+}
+
+/// Small integer hash (deterministic across clients).
+pub fn mix(mut x: u32) -> u32 {
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7feb_352d);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x846c_a68b);
+    x ^= x >> 16;
+    x
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct EnemyCatalog {
+    #[serde(default)]
+    pub level_scaling: LevelScaling,
+    #[serde(default)]
+    pub elite: EliteTuning,
+    #[serde(default)]
+    pub projectiles: Vec<ProjectileDef>,
+    pub kinds: Vec<EnemyDef>,
+}
+
+impl EnemyCatalog {
+    pub fn parse(json: &str) -> Result<Self, String> {
+        let c: EnemyCatalog = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        c.validate()?;
+        Ok(c)
+    }
+
+    fn validate(&self) -> Result<(), String> {
+        if self.kinds.is_empty() {
+            return Err("no enemy kinds".into());
+        }
+        for (i, k) in self.kinds.iter().enumerate() {
+            if self.kinds[..i].iter().any(|o| o.id == k.id) {
+                return Err(format!("duplicate enemy id {}", k.id));
+            }
+            if k.hp <= 0 || k.size[0] <= 0.0 || k.size[1] <= 0.0 {
+                return Err(format!("{}: hp and size must be positive", k.key));
+            }
+            if k.archetype == Archetype::Turret && self.projectile(k.ai.projectile).is_none() {
+                return Err(format!("{}: unknown projectile {}", k.key, k.ai.projectile));
+            }
+        }
+        Ok(())
+    }
+
+    pub fn kind(&self, id: u16) -> Option<&EnemyDef> {
+        self.kinds.iter().find(|k| k.id == id)
+    }
+
+    pub fn by_name(&self, name: &str) -> Option<&EnemyDef> {
+        self.kinds.iter().find(|k| k.matches(name))
+    }
+
+    pub fn projectile(&self, id: u8) -> Option<&ProjectileDef> {
+        self.projectiles.iter().find(|p| p.id == id)
+    }
+
+    pub fn projectile_by_key(&self, key: &str) -> Option<&ProjectileDef> {
+        self.projectiles.iter().find(|p| p.key == key)
+    }
+}
+
+static CATALOG: OnceLock<EnemyCatalog> = OnceLock::new();
+
+/// Installs the catalogue from the data file's text (once, before first use). Returns an error
+/// if it doesn't parse (the embedded copy is used then) or a catalogue is already in use.
+pub fn install(json: &str) -> Result<(), String> {
+    let c = EnemyCatalog::parse(json)?;
+    CATALOG
+        .set(c)
+        .map_err(|_| "enemy catalogue already initialised".to_owned())
+}
+
+/// The roster (the installed data file, or the embedded copy).
+pub fn catalog() -> &'static EnemyCatalog {
+    CATALOG.get_or_init(|| EnemyCatalog::parse(EMBEDDED).expect("embedded enemies.json is valid"))
+}
+
+/// Enemy kind by id (unknown ids fall back to the first kind).
+pub fn enemy_def(id: u16) -> &'static EnemyDef {
+    let c = catalog();
+    c.kind(id).unwrap_or(&c.kinds[0])
+}
+
+/// Kind id for a spawner name in a zone file (`shellgrub`, `crawler`, ...).
+pub fn kind_id(name: &str) -> Option<u16> {
+    catalog().by_name(name).map(|k| k.id)
+}
+
+pub fn projectile_def(id: u8) -> Option<&'static ProjectileDef> {
+    catalog().projectile(id)
+}
+
+/// Projectile id by key (`glob`, `orb`, `shockwave`, `shard`, `blast`, `slam`).
+pub fn projectile_id(key: &str) -> u8 {
+    catalog().projectile_by_key(key).map_or(0, |p| p.id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn data_file_parses_with_every_kind() {
+        let c = EnemyCatalog::parse(EMBEDDED).unwrap();
+        for (key, arch) in [
+            ("shellgrub", Archetype::Crawler),
+            ("gloam_moth", Archetype::Flyer),
+            ("bloomspitter", Archetype::Turret),
+            ("stonehorn", Archetype::Brute),
+            ("driplurk", Archetype::Dropper),
+            ("colossus", Archetype::Boss),
+        ] {
+            let k = c.by_name(key).unwrap_or_else(|| panic!("{key} missing"));
+            assert_eq!(k.archetype, arch);
+        }
+        assert_eq!(c.by_name("crawler").unwrap().id, 1, "legacy alias");
+        for key in ["glob", "orb", "shockwave", "shard", "blast", "slam"] {
+            assert!(c.projectile_by_key(key).is_some(), "{key}");
+        }
+        // Every attack telegraph is long enough to react to.
+        for k in &c.kinds {
+            if k.archetype != Archetype::Boss {
+                assert!(k.ai.windup >= 0.35, "{}: windup too short", k.key);
+            }
+        }
+        let b = &c.by_name("colossus").unwrap().ai.boss;
+        assert!(b.slam_windup >= 0.6 && b.volley_windup >= 0.5);
+        assert_eq!(b.patterns.len(), 3);
+    }
+
+    #[test]
+    fn sprite_keys_exist_in_the_art_manifest() {
+        let (m, _) = crate::logic::sheet::parse_manifest(include_str!(
+            "../../../../../godot/assets/enemies/enemies.json"
+        ))
+        .unwrap();
+        for k in &catalog().kinds {
+            assert!(m.contains_key(&k.sprite), "{}: sheet {}", k.key, k.sprite);
+        }
+    }
+
+    #[test]
+    fn level_scaling() {
+        let s = LevelScaling::default();
+        assert_eq!(s.hp(100, 1), 100);
+        assert_eq!(s.hp(100, 3), 150);
+        assert_eq!(s.damage(4, 1), 4);
+        assert!(s.damage(4, 5) > 4);
+        assert_eq!(s.damage(0, 9), 0);
+        assert!(s.xp(10, 4) > 10);
+    }
+
+    #[test]
+    fn elite_rolls_are_deterministic_and_scale_with_players() {
+        let t = EliteTuning::default();
+        assert_eq!(t.roll(42, 1, false), t.roll(42, 1, false));
+        assert!(t.roll(7, 1, true).is_elite());
+        let count = |players| {
+            (0..4000u32)
+                .filter(|s| t.roll(*s, players, false).is_elite())
+                .count()
+        };
+        let (solo, four) = (count(1), count(4));
+        assert!(solo > 150 && solo < 500, "{solo}");
+        assert!(four > solo * 2, "{solo} vs {four}");
+        assert!(t.chance_for(100) <= t.max_chance);
+        // All three modifiers show up.
+        for m in Elite::MODIFIERS {
+            assert!((0..200u32).any(|s| t.roll(s, 1, true) == m));
+        }
+    }
+}

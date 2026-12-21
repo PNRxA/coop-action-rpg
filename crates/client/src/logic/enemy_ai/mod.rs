@@ -1,0 +1,842 @@
+//! Enemy brains: one small state machine per AI archetype (crawler, flyer, turret, brute,
+//! dropper, boss), driven by the data-driven roster in [`defs`] (`godot/data/enemies.json`).
+//!
+//! Only the zone's enemy authority runs [`EnemyBrain::tick`]; everyone else restores the
+//! replicated state ([`EnemyBrain::restore`] from `EntityState::ai`) to animate and telegraph.
+//! Because the whole state machine is in that wire state, a client that takes over authority
+//! continues each fight where it was (mid-windup, mid-charge, boss phase and pattern).
+//!
+//! The brain never touches the engine: the Godot node feeds it a [`Sense`] (position, contacts,
+//! targets) and applies the returned [`Drive`] with `move_and_slide`; attacks that spawn things
+//! (projectiles, summons, telegraphs, boss cues) come out as [`BrainEvent`]s.
+
+pub mod defs;
+
+mod boss;
+mod dropper;
+mod flyer;
+mod ground;
+mod turret;
+
+use coop_protocol::{AnimState, EnemyAi};
+
+pub use defs::{
+    Archetype, Elite, EliteTuning, EnemyDef, catalog, enemy_def, kind_id, projectile_def,
+    projectile_id,
+};
+
+use super::math::{V2, approach};
+
+/// State machine states (wire value `EnemyAi::mode`). Meanings per archetype are documented in
+/// each archetype's module.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum Mode {
+    /// Patrol / hover / rooted / cling / boss waiting (dormant when `phase == 0`).
+    #[default]
+    Idle = 0,
+    Chase = 1,
+    /// Telegraph before `n` (an [`AttackId`]); `aim` is the locked target point.
+    Windup = 2,
+    /// The attack `n` is live.
+    Attack = 3,
+    /// After an attack: slow, open to punishment.
+    Recover = 4,
+    /// Wall-stunned brute / staggered boss (takes extra damage).
+    Stunned = 5,
+    /// Dropper falling from its ceiling.
+    Fall = 6,
+    /// Dropper hunting on the ground.
+    Prowl = 7,
+    /// Dropper returning to its ceiling (`k` = 1 while rising).
+    Climb = 8,
+    /// Boss intro (roar; the arena seals).
+    Intro = 9,
+    /// Boss phase transition.
+    PhaseShift = 10,
+}
+
+impl Mode {
+    pub fn from_u8(v: u8) -> Self {
+        match v {
+            1 => Mode::Chase,
+            2 => Mode::Windup,
+            3 => Mode::Attack,
+            4 => Mode::Recover,
+            5 => Mode::Stunned,
+            6 => Mode::Fall,
+            7 => Mode::Prowl,
+            8 => Mode::Climb,
+            9 => Mode::Intro,
+            10 => Mode::PhaseShift,
+            _ => Mode::Idle,
+        }
+    }
+}
+
+/// Attack ids (wire `EnemyAi::n`, `GameEvent::EnemyTelegraph::attack`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[repr(u8)]
+pub enum AttackId {
+    #[default]
+    None = 0,
+    Lunge = 1,
+    Dive = 2,
+    Spit = 3,
+    Charge = 4,
+    Drop = 5,
+    Pounce = 6,
+    Slam = 7,
+    Volley = 8,
+    Summon = 9,
+    Shards = 10,
+}
+
+impl AttackId {
+    pub fn from_u8(v: u8) -> Self {
+        match v {
+            1 => AttackId::Lunge,
+            2 => AttackId::Dive,
+            3 => AttackId::Spit,
+            4 => AttackId::Charge,
+            5 => AttackId::Drop,
+            6 => AttackId::Pounce,
+            7 => AttackId::Slam,
+            8 => AttackId::Volley,
+            9 => AttackId::Summon,
+            10 => AttackId::Shards,
+            _ => AttackId::None,
+        }
+    }
+
+    fn from_name(s: &str) -> Self {
+        match s {
+            "slam" => AttackId::Slam,
+            "volley" => AttackId::Volley,
+            "summon" => AttackId::Summon,
+            "shards" => AttackId::Shards,
+            _ => AttackId::None,
+        }
+    }
+}
+
+/// One-off fight moments (wire `GameEvent::EnemyCue::cue`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Cue {
+    /// Boss fight starts (`arg` = phase 1).
+    Intro = 1,
+    /// Boss entered phase `arg`.
+    Phase = 2,
+    /// Boss staggered.
+    Stagger = 3,
+    /// Boss summons `arg` minions.
+    Summon = 4,
+    /// Nobody left standing: the fight resets.
+    Reset = 5,
+    /// A brute slammed into a wall.
+    WallStun = 6,
+}
+
+impl Cue {
+    pub fn from_u8(v: u8) -> Option<Self> {
+        Some(match v {
+            1 => Cue::Intro,
+            2 => Cue::Phase,
+            3 => Cue::Stagger,
+            4 => Cue::Summon,
+            5 => Cue::Reset,
+            6 => Cue::WallStun,
+            _ => return None,
+        })
+    }
+}
+
+/// What the enemy perceives this tick.
+#[derive(Debug, Clone, Copy)]
+pub struct Sense<'a> {
+    pub dt: f32,
+    /// Feet (bottom-centre of the hurtbox).
+    pub pos: V2,
+    pub vel: V2,
+    pub on_floor: bool,
+    /// -1 wall on the left, 1 on the right, 0 none.
+    pub wall: i8,
+    pub on_ceiling: bool,
+    /// Feet of living, targetable players in the zone.
+    pub targets: &'a [V2],
+    /// Players in the zone (attack pattern scaling).
+    pub players: u32,
+}
+
+impl<'a> Sense<'a> {
+    pub fn new(dt: f32, pos: V2, targets: &'a [V2]) -> Self {
+        Self {
+            dt,
+            pos,
+            vel: V2::ZERO,
+            on_floor: true,
+            wall: 0,
+            on_ceiling: false,
+            targets,
+            players: 1,
+        }
+    }
+}
+
+/// Movement request for the node: horizontal velocity, optional vertical velocity (`None` keeps
+/// the physics one), gravity on/off, and an optional teleport.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Drive {
+    pub vx: f32,
+    pub vy: Option<f32>,
+    pub gravity: bool,
+    pub snap: Option<V2>,
+}
+
+impl Drive {
+    pub fn ground(vx: f32) -> Self {
+        Self {
+            vx,
+            vy: None,
+            gravity: true,
+            snap: None,
+        }
+    }
+
+    pub fn fly(v: V2) -> Self {
+        Self {
+            vx: v.x,
+            vy: Some(v.y),
+            gravity: false,
+            snap: None,
+        }
+    }
+
+    pub fn hold() -> Self {
+        Self::fly(V2::ZERO)
+    }
+}
+
+/// Side effects of a tick or a hit, drained by the owner.
+#[derive(Debug, Clone, PartialEq)]
+pub enum BrainEvent {
+    /// A telegraph started (`aim` = locked target point).
+    Telegraph {
+        attack: AttackId,
+        secs: f32,
+        aim: V2,
+    },
+    /// Launch a projectile (`kind` from the roster's projectile table).
+    Fire {
+        kind: u8,
+        pos: V2,
+        vel: V2,
+        delay: f32,
+    },
+    Cue {
+        cue: Cue,
+        arg: u8,
+    },
+    /// Boss: wake `count` dormant minions.
+    Summon { count: u8 },
+    /// Came back to life at home.
+    Respawned,
+}
+
+/// Outcome of applying damage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HitResult {
+    Ignored,
+    Damaged,
+    /// An elite shield absorbed it (applied, no HP lost).
+    Shielded,
+    Killed,
+}
+
+#[derive(Debug, Clone)]
+pub struct EnemyBrain {
+    pub def: &'static EnemyDef,
+    /// Enemy level (from the zone): scales HP, damage and XP.
+    pub level: u16,
+    pub elite: Elite,
+    /// Elite shield hits left.
+    pub shield: u8,
+    pub hp: i32,
+    /// Current max HP (kind x level x elite, scaled for the number of players).
+    pub max_hp: i32,
+    pub facing: i8,
+    pub home: V2,
+    pub mode: Mode,
+    /// Time left in the current mode.
+    pub t: f32,
+    /// Attack cooldown (boss volley: time to the next orb).
+    pub cd: f32,
+    pub aim: V2,
+    pub n: AttackId,
+    pub k: u8,
+    pub r: u8,
+    /// Boss phase (0 = dormant / not engaged).
+    pub phase: u8,
+    pub meter: u8,
+    /// Whether a target is in aggro range (music, bots).
+    pub aggro: bool,
+    /// Droppers: a ceiling to hang from was found above the spawner.
+    pub has_ceiling: bool,
+    /// Boss minion: stays dormant until summoned, never respawns on its own.
+    pub summon_only: bool,
+    /// Spawner always spawns an elite.
+    pub forced_elite: bool,
+    /// Lives so far (seeds the elite roll of each respawn).
+    pub lives: u32,
+    pub events: Vec<BrainEvent>,
+    players: u32,
+    clock: f32,
+    stun_t: f32,
+    respawn_t: f32,
+    flash_t: f32,
+    lonely_t: f32,
+}
+
+impl EnemyBrain {
+    pub fn new(def: &'static EnemyDef, home: V2, level: u16) -> Self {
+        let mut b = Self {
+            def,
+            level: level.max(1),
+            elite: Elite::None,
+            shield: 0,
+            hp: 1,
+            max_hp: 1,
+            facing: -1,
+            home,
+            mode: Mode::Idle,
+            t: 0.0,
+            cd: 0.0,
+            aim: V2::ZERO,
+            n: AttackId::None,
+            k: 0,
+            r: 0,
+            phase: 0,
+            meter: 0,
+            aggro: false,
+            has_ceiling: false,
+            summon_only: false,
+            forced_elite: false,
+            lives: 0,
+            events: Vec::new(),
+            players: 1,
+            clock: home.x * 0.37,
+            stun_t: 0.0,
+            respawn_t: 0.0,
+            flash_t: 0.0,
+            lonely_t: 0.0,
+        };
+        b.max_hp = b.base_max_hp();
+        b.hp = b.max_hp;
+        if def.archetype == Archetype::Dropper {
+            b.mode = Mode::Prowl;
+        }
+        b
+    }
+
+    /// Dropper: hang from the ceiling at `anchor` (feet while hanging).
+    pub fn set_ceiling(&mut self, anchor: Option<V2>) {
+        if self.def.archetype != Archetype::Dropper {
+            return;
+        }
+        match anchor {
+            Some(a) => {
+                self.has_ceiling = true;
+                self.home = a;
+                self.mode = Mode::Idle;
+            }
+            None => {
+                self.has_ceiling = false;
+                self.mode = Mode::Prowl;
+            }
+        }
+    }
+
+    /// Boss minion: starts dormant (dead, never respawns until [`Self::activate`]).
+    pub fn make_summon_only(&mut self) {
+        self.summon_only = true;
+        self.hp = 0;
+        self.respawn_t = f32::INFINITY;
+    }
+
+    pub fn catalog_elite() -> &'static EliteTuning {
+        &catalog().elite
+    }
+
+    /// Unscaled max HP: kind x level x elite.
+    pub fn base_max_hp(&self) -> i32 {
+        let hp = catalog().level_scaling.hp(self.def.hp, self.level);
+        if self.elite.is_elite() {
+            ((hp as f32) * Self::catalog_elite().hp_mul).round() as i32
+        } else {
+            hp
+        }
+    }
+
+    /// Damage scaled by level and elite (not by player count; the victim does that).
+    pub fn scale_damage(&self, base: i32) -> i32 {
+        let d = catalog().level_scaling.damage(base, self.level);
+        if self.elite.is_elite() && d > 0 {
+            ((d as f32) * Self::catalog_elite().damage_mul).round() as i32
+        } else {
+            d
+        }
+    }
+
+    pub fn xp(&self) -> u32 {
+        let xp = catalog().level_scaling.xp(self.def.xp, self.level);
+        if self.elite.is_elite() {
+            ((xp as f32) * Self::catalog_elite().xp_mul).round() as u32
+        } else {
+            xp
+        }
+    }
+
+    /// Loot rolls a kill grants each player.
+    pub fn loot_rolls(&self) -> u32 {
+        self.def.loot_rolls
+            + if self.elite.is_elite() {
+                Self::catalog_elite().extra_loot_rolls
+            } else {
+                0
+            }
+    }
+
+    /// Sets the elite modifier (authority on spawn, puppets from snapshots). Returns true if it
+    /// changed (the caller re-applies player scaling via [`Self::rescale`]).
+    pub fn set_elite(&mut self, e: Elite) -> bool {
+        if self.def.is_boss() || e == self.elite {
+            return false;
+        }
+        self.elite = e;
+        self.shield = if e == Elite::Shielded {
+            Self::catalog_elite().shield_hits
+        } else {
+            0
+        };
+        true
+    }
+
+    /// Movement/recovery multiplier (fast elites).
+    pub fn speed_mul(&self) -> f32 {
+        if self.elite == Elite::Fast {
+            Self::catalog_elite().fast_mul
+        } else {
+            1.0
+        }
+    }
+
+    /// Hurtbox size (elites are bigger).
+    pub fn size(&self) -> V2 {
+        let s = self.def.size_v();
+        if self.elite.is_elite() {
+            s * (1.0 + (Self::catalog_elite().scale - 1.0) * 0.6)
+        } else {
+            s
+        }
+    }
+
+    /// Visual scale.
+    pub fn visual_scale(&self) -> f32 {
+        if self.elite.is_elite() {
+            Self::catalog_elite().scale
+        } else {
+            1.0
+        }
+    }
+
+    /// Changes max HP (player-count scaling), keeping the HP fraction.
+    pub fn rescale(&mut self, new_max: i32) {
+        self.hp = super::coop::rescale_hp(self.hp, self.max_hp, new_max);
+        self.max_hp = new_max.max(1);
+    }
+
+    pub fn alive(&self) -> bool {
+        self.hp > 0
+    }
+
+    pub fn flashing(&self) -> bool {
+        self.flash_t > 0.0
+    }
+
+    /// Local cosmetic hit flash (also used on non-authority clients for instant feedback).
+    pub fn flash(&mut self) {
+        self.flash_t = 0.12;
+    }
+
+    /// True during a telegraph.
+    pub fn winding_up(&self) -> bool {
+        self.alive() && self.mode == Mode::Windup
+    }
+
+    /// True during the windup + live part of an attack.
+    pub fn attacking(&self) -> bool {
+        self.alive() && matches!(self.mode, Mode::Windup | Mode::Attack)
+    }
+
+    /// Boss fight running (engaged, not dead).
+    pub fn fight_active(&self) -> bool {
+        self.def.is_boss() && self.alive() && self.phase > 0
+    }
+
+    /// Hanging from its ceiling (droppers): drawn upside down, harmless body, hard to spot.
+    pub fn hanging(&self) -> bool {
+        self.has_ceiling
+            && match self.mode {
+                Mode::Idle => true,
+                Mode::Windup => self.n == AttackId::Drop,
+                Mode::Climb => self.k == 1,
+                _ => false,
+            }
+    }
+
+    /// Takes extra damage right now (stunned brute, staggered boss).
+    pub fn vulnerable(&self) -> bool {
+        self.mode == Mode::Stunned
+    }
+
+    /// Body contact damage and knockback multiplier right now (unscaled for players), if the
+    /// body is dangerous.
+    pub fn contact_damage(&self) -> Option<(i32, f32)> {
+        if !self.alive() {
+            return None;
+        }
+        let d = self.def;
+        let (base, knock) = match d.archetype {
+            Archetype::Crawler | Archetype::Flyer => {
+                if self.mode == Mode::Attack {
+                    (d.attack, d.knockback)
+                } else {
+                    (d.contact, 1.0)
+                }
+            }
+            Archetype::Turret => (d.contact, 1.0),
+            Archetype::Brute => match self.mode {
+                Mode::Attack => (d.attack, d.knockback),
+                Mode::Stunned => (0, 1.0),
+                _ => (d.contact, 1.0),
+            },
+            Archetype::Dropper => {
+                if self.hanging() {
+                    (0, 1.0)
+                } else if matches!(self.mode, Mode::Attack | Mode::Fall) {
+                    (d.attack, d.knockback)
+                } else {
+                    (d.contact, 1.0)
+                }
+            }
+            Archetype::Boss => {
+                if self.phase == 0 || matches!(self.mode, Mode::Intro) {
+                    (0, 1.0)
+                } else {
+                    (d.contact, 1.0)
+                }
+            }
+        };
+        let dmg = self.scale_damage(base);
+        (dmg > 0).then_some((dmg, knock))
+    }
+
+    /// Applies a hit (authority). `players` is the zone's player count (boss stagger scaling).
+    pub fn take_hit(&mut self, damage: i32) -> HitResult {
+        if !self.alive() {
+            return HitResult::Ignored;
+        }
+        self.flash();
+        if self.shield > 0 {
+            self.shield -= 1;
+            return HitResult::Shielded;
+        }
+        let mut dmg = damage.max(1) as f32;
+        if self.vulnerable() {
+            dmg *= match self.def.archetype {
+                Archetype::Boss => self.def.ai.boss.stagger_damage_mul,
+                _ => self.def.ai.stun_damage_mul,
+            };
+        }
+        self.hp -= dmg.round() as i32;
+        if self.hp <= 0 {
+            self.hp = 0;
+            self.respawn_t = if self.summon_only {
+                f32::INFINITY
+            } else {
+                self.def.respawn
+            };
+            self.reset_state();
+            return HitResult::Killed;
+        }
+        match self.def.archetype {
+            Archetype::Boss => boss::on_hit(self),
+            Archetype::Dropper if self.hanging() => {
+                // Knocked off its perch.
+                self.mode = Mode::Fall;
+                self.n = AttackId::None;
+            }
+            _ => {
+                if !self.def.poise {
+                    self.stun_t = self.def.hit_stun;
+                    self.interrupt();
+                }
+            }
+        }
+        HitResult::Damaged
+    }
+
+    /// A hit-stun cancels the current attack (rewarding aggression).
+    fn interrupt(&mut self) {
+        match self.def.archetype {
+            Archetype::Flyer => {
+                if matches!(self.mode, Mode::Windup | Mode::Attack) {
+                    self.mode = Mode::Recover;
+                    self.t = self.def.ai.recover_time;
+                }
+            }
+            Archetype::Dropper => {
+                if matches!(self.mode, Mode::Windup) {
+                    self.mode = Mode::Prowl;
+                    self.cd = self.def.ai.cooldown;
+                }
+            }
+            _ => {
+                if matches!(self.mode, Mode::Windup | Mode::Attack) {
+                    self.mode = Mode::Idle;
+                    self.cd = self.def.ai.cooldown * 0.5;
+                }
+            }
+        }
+    }
+
+    fn reset_state(&mut self) {
+        self.mode = if self.def.archetype == Archetype::Dropper && !self.has_ceiling {
+            Mode::Prowl
+        } else {
+            Mode::Idle
+        };
+        self.t = 0.0;
+        self.cd = 0.0;
+        self.n = AttackId::None;
+        self.k = 0;
+        self.r = 0;
+        self.phase = 0;
+        self.meter = 0;
+        self.stun_t = 0.0;
+        self.lonely_t = 0.0;
+    }
+
+    /// Puppet: the authority reported this enemy dead. Starts the local respawn countdown so a
+    /// client that later takes over authority respawns it on schedule (not instantly).
+    pub fn mark_dead(&mut self) {
+        if self.alive() {
+            self.respawn_t = if self.summon_only {
+                f32::INFINITY
+            } else {
+                self.def.respawn
+            };
+        }
+        self.hp = 0;
+        self.reset_state();
+    }
+
+    /// Authority: kill silently (boss minions when the fight ends). No rewards.
+    pub fn despawn(&mut self) {
+        self.mark_dead();
+    }
+
+    /// Authority: wake a dormant minion at `pos`.
+    pub fn activate(&mut self, pos: V2) {
+        self.hp = self.max_hp;
+        self.reset_state();
+        self.home = pos;
+        self.respawn_t = 0.0;
+        self.events.push(BrainEvent::Respawned);
+    }
+
+    /// Puppet: cosmetic timers plus the respawn countdown (never respawns by itself).
+    pub fn tick_puppet(&mut self, dt: f32) {
+        self.tick_cosmetic(dt);
+        if !self.alive() {
+            self.respawn_t = (self.respawn_t - dt).max(0.0);
+        }
+    }
+
+    /// Advances cosmetic timers only.
+    pub fn tick_cosmetic(&mut self, dt: f32) {
+        self.flash_t = (self.flash_t - dt).max(0.0);
+        self.clock += dt;
+    }
+
+    /// Advances the brain (authority). Respawns at home when the timer runs out.
+    pub fn tick(&mut self, s: &Sense) -> Drive {
+        let dt = s.dt;
+        self.players = s.players.max(1);
+        self.tick_cosmetic(dt);
+        if !self.alive() {
+            self.respawn_t -= dt;
+            if self.respawn_t <= 0.0 && !self.summon_only {
+                self.hp = self.max_hp;
+                self.reset_state();
+                self.lives += 1;
+                self.events.push(BrainEvent::Respawned);
+                return Drive {
+                    snap: Some(self.home),
+                    ..Drive::hold()
+                };
+            }
+            return Drive::hold();
+        }
+        self.cd = (self.cd - dt).max(0.0);
+        if self.stun_t > 0.0 {
+            self.stun_t -= dt;
+            let flying = self.def.archetype == Archetype::Flyer;
+            return Drive {
+                vx: approach(s.vel.x, 0.0, 600.0 * dt),
+                vy: flying.then(|| approach(s.vel.y, 0.0, 600.0 * dt)),
+                gravity: !flying,
+                snap: None,
+            };
+        }
+        match self.def.archetype {
+            Archetype::Crawler => ground::tick_crawler(self, s),
+            Archetype::Brute => ground::tick_brute(self, s),
+            Archetype::Flyer => flyer::tick(self, s),
+            Archetype::Turret => turret::tick(self, s),
+            Archetype::Dropper => dropper::tick(self, s),
+            Archetype::Boss => boss::tick(self, s),
+        }
+    }
+
+    /// Starts a telegraphed attack.
+    fn begin_windup(&mut self, attack: AttackId, secs: f32, aim: V2) {
+        self.mode = Mode::Windup;
+        self.n = attack;
+        self.t = secs;
+        self.aim = aim;
+        self.events.push(BrainEvent::Telegraph { attack, secs, aim });
+    }
+
+    fn face_toward(&mut self, x: f32, from: f32) {
+        if (x - from).abs() > 1.0 {
+            self.facing = if x > from { 1 } else { -1 };
+        }
+    }
+
+    /// Wire state for snapshots.
+    pub fn wire(&self) -> EnemyAi {
+        EnemyAi {
+            mode: self.mode as u8,
+            t: self.t,
+            cd: self.cd,
+            aim: self.aim.arr(),
+            n: self.n as u8,
+            k: self.k,
+            r: self.r,
+            phase: self.phase,
+            meter: self.meter,
+        }
+    }
+
+    /// Puppet: adopt the authority's state (also what a new authority continues from).
+    pub fn restore(&mut self, ai: &EnemyAi) {
+        self.mode = Mode::from_u8(ai.mode);
+        self.t = ai.t;
+        self.cd = ai.cd;
+        self.aim = V2::from_arr(ai.aim);
+        self.n = AttackId::from_u8(ai.n);
+        self.k = ai.k;
+        self.r = ai.r;
+        self.phase = ai.phase;
+        self.meter = ai.meter;
+    }
+
+    /// Sheet animation for the current state, and whether it is drawn hanging (droppers).
+    pub fn sprite_anim(&self, vel: V2) -> &'static str {
+        if !self.alive() {
+            return "death";
+        }
+        if self.stun_t > 0.0 && self.def.archetype != Archetype::Boss {
+            return "hurt";
+        }
+        let moving = vel.x.abs() > 4.0;
+        match self.def.archetype {
+            Archetype::Crawler => {
+                if moving || self.mode == Mode::Attack {
+                    "walk"
+                } else {
+                    "idle"
+                }
+            }
+            Archetype::Flyer => match self.mode {
+                Mode::Attack => "dive",
+                _ => "hover",
+            },
+            Archetype::Turret => match self.mode {
+                Mode::Attack => "attack",
+                _ => "idle",
+            },
+            Archetype::Brute => match self.mode {
+                Mode::Windup => "windup",
+                Mode::Attack => "charge",
+                Mode::Stunned => "stun",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Dropper => match self.mode {
+                Mode::Idle if self.has_ceiling => "cling",
+                Mode::Climb if self.k == 1 => "cling",
+                Mode::Climb => "crawl",
+                Mode::Windup if self.n == AttackId::Drop => "drop",
+                Mode::Windup => "pounce",
+                Mode::Attack => "pounce",
+                Mode::Fall => "drop",
+                _ => "pounce",
+            },
+            Archetype::Boss => match self.mode {
+                Mode::Attack => match self.n {
+                    AttackId::Slam => "slam",
+                    _ => "volley",
+                },
+                Mode::Windup if self.n == AttackId::Volley => "volley",
+                Mode::Stunned | Mode::PhaseShift => "hurt",
+                _ => "idle",
+            },
+        }
+    }
+
+    /// Coarse animation for the wire (`EntityState::anim`).
+    pub fn anim(&self, vel_x: f32) -> AnimState {
+        if !self.alive() {
+            AnimState::Dead
+        } else if self.stun_t > 0.0 || self.mode == Mode::Stunned {
+            AnimState::Hurt
+        } else if self.attacking() {
+            AnimState::AttackSide
+        } else if vel_x.abs() > 1.0 {
+            AnimState::Run
+        } else {
+            AnimState::Idle
+        }
+    }
+
+    /// Projectile spawn point (feet-relative muzzle, mirrored by facing).
+    fn muzzle(&self, feet: V2) -> V2 {
+        let m = self.def.ai.muzzle;
+        V2::new(feet.x + m[0] * f32::from(self.facing), feet.y + m[1])
+    }
+
+    /// Nearest target by horizontal distance within `max_dx` / `max_dy`.
+    fn nearest(&self, s: &Sense, max_dx: f32, max_dy: f32) -> Option<V2> {
+        s.targets
+            .iter()
+            .copied()
+            .filter(|t| (t.y - s.pos.y).abs() < max_dy && (t.x - s.pos.x).abs() < max_dx)
+            .min_by(|a, b| (a.x - s.pos.x).abs().total_cmp(&(b.x - s.pos.x).abs()))
+    }
+}
+
+#[cfg(test)]
+mod tests;
