@@ -55,7 +55,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
   3. broadcasts `PlayerJoined` to everyone else.
 - Leaving (clean `Leave` or socket drop): the player is removed, any undelivered snapshot from
   them is purged from other outboxes, and `PlayerLeft` is broadcast.
-- The client's character (look, level, bag, equipment) is **saved locally** and sent on join, so
+- The client's character (look, skills, bag, equipment) is **saved locally** and sent on join, so
   a character moves freely between worlds and servers.
 - **Zones inside a world** (protocol v3). The game world is split into zones
   (`godot/levels/*.zone`). One connection per player: after `Hello` the client sends
@@ -352,14 +352,14 @@ dialogue). Everything else about quests is client-side and per character: see
 
 ### Character save
 
-`{"version": 4, "character": {...}}`, written atomically. Loading is tolerant: missing fields
+`{"version": 5, "character": {...}}`, written atomically. Loading is tolerant: missing fields
 take defaults, unknown fields are ignored, unknown item ids are dropped, version-1 saves (the
-pre-RPG format) are migrated and version-2/3 saves load as-is (v3 only added `econ` — title,
-bounties, buy-back, today's shop purchases — and item `upgrades`; v4 only added `kit` —
-learned abilities, the ability bar, worn relics, movement unlocks — and level unlocks are
-applied on load). Within v5, `quests` (active quests and progress, finished quests, story
-flags, the tracked quest, last talk per NPC) was added with a default: a save without it is
-placed in the story on its first session (`QuestSave::bootstrap`). A save from a newer game
+pre-RPG format) are migrated, v3 added `econ` (title, bounties, buy-back, today's shop
+purchases) and item `upgrades`, v4 added `kit` (learned abilities, the ability bar, worn relics,
+movement unlocks), and v5 replaced the single level, XP and attributes with `skills`; v1-v4
+saves are converted on load ([SKILLS.md](SKILLS.md#old-saves)). Within v5, `quests` (active
+quests, story flags, the tracked quest, last talk per NPC) was added with a default; a save
+without it is placed in the story on its first session ([QUESTS.md](QUESTS.md)). A save from a newer game
 version is refused rather than truncated.
 
 ### Account save and economy
