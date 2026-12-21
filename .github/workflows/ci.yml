@@ -2,7 +2,8 @@
 #
 # - every push to main / pull request: Rust (fmt, clippy, tests) and, in parallel, the "core"
 #   smoke stages (scripts/smoke.sh core). Docs-only changes skip both.
-# - nightly (and manual runs): the full smoke suite, split over two runners.
+# - nightly (and manual runs): the full smoke suite, split over two runners, and the perf
+#   budgets (release build, scripts/perf.sh --check budget) on a runner of their own.
 #
 # The Godot binary and the project's import cache (godot/.godot) are cached between runs.
 name: CI
@@ -102,3 +103,44 @@ jobs:
         run: |
           read -ra args <<<"$SHARD $STAGES"
           ./scripts/smoke.sh --no-build -j3 "${args[@]}"
+
+  perf:
+    name: perf budgets
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: perf
+
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-editor-v1
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euxo pipefail
+          curl -fsSL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot"
+          rm godot.zip
+      - name: Locate Godot
+        run: echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+
+      - name: Cache the Godot import (godot/.godot)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: godot/.godot
+          key: godot-import-${{ env.GODOT_VERSION }}-${{ hashFiles('godot/**/*.png', 'godot/**/*.wav', 'godot/**/*.ogg', 'godot/**/*.import', 'godot/project.godot') }}
+          restore-keys: godot-import-${{ env.GODOT_VERSION }}-
+
+      # The harness builds the release extension itself (scripts/perf.sh).
+      - name: Perf budgets
+        run: ./scripts/smoke.sh --no-build -j1 perf

@@ -1,0 +1,46 @@
+# Performance budgets checked by `scripts/perf.sh --check budget` (smoke stage `perf`).
+# `<scene> <metric> <= | >= <value>`; the metric is a path into the harness summary JSON
+# (see docs/PERFORMANCE.md); the median of the runs is compared. Headless, release library,
+# --fixed-fps 60. CPU-side only, and generous (several times the measured value) so a busy
+# shared machine does not fail them: they catch regressions like a blocking composition, a
+# per-frame allocation storm or a node leak, not a few percent.
+
+# Measured (median, 4-core shared machine) -> budget
+# Game tick (all game logic of a frame), ms.
+hub-idle      sys_ms.tick.avg          <= 1.0    # 0.12
+hub-crowd30   sys_ms.tick.avg          <= 2.5    # 0.35
+combat-solo   sys_ms.tick.avg          <= 2.5    # 0.37
+boss1         sys_ms.tick.avg          <= 2.0    # 0.15
+event         sys_ms.tick.avg          <= 2.0    # 0.26
+sounding      sys_ms.tick.avg          <= 2.0    # 0.28
+
+# Thirty dressed players arriving at once: no frame blocks on composing their looks
+# (was 1300 ms before looks were composed in the background).
+hub-crowd30   frame_ms.max             <= 120    # 16
+hub-crowd8    frame_ms.max             <= 80     # 10
+hub-crowd30   remotes_max              >= 30
+# Main-thread time for one look (gathering layer files, uploading; the local player's first
+# look is still composed at once, ~15 ms).
+hub-crowd30   events_ms.compose.p95    <= 12     # 2
+*             events_ms.compose.max    <= 60     # 15
+
+# Rust allocations per frame (median frame).
+hub-idle      allocs_per_frame.p50     <= 100    # 32 (118 before)
+hub-crowd30   allocs_per_frame.p50     <= 250    # 93
+combat-solo   allocs_per_frame.p50     <= 120    # 37
+sounding      allocs_per_frame.p50     <= 120    # 34
+
+# Node counts (leaks, runaway effects).
+title         nodes_max                <= 120    # 45
+hub-idle      nodes_max                <= 450    # 303
+hub-crowd30   nodes_max                <= 1000   # 711
+combat-solo   nodes_max                <= 800    # 535
+event         nodes_max                <= 750    # 495
+title         orphans                  <= 0
+hub-idle      orphans                  <= 0
+combat-solo   orphans                  <= 0
+sounding      orphans                  <= 0
+
+# Zone builds (tiles, props, enemies), ms.
+zone-hop      events_ms.zone_load.p50  <= 60     # 10
+zone-hop      events_ms.zone_load.max  <= 200    # 26

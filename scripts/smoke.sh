@@ -112,13 +112,18 @@ sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft r
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
+perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
 "
-STAGE_GROUPS="core nightly full export"
+STAGE_GROUPS="core nightly full export perf"
 
 stage_names() { echo "$STAGES" | awk -F'|' 'NF>2{print $1}'; }
 stage_field() { echo "$STAGES" | awk -F'|' -v s="$1" -v f="$2" '$1==s{print $f}'; }
 in_group() { # stage group
-  [ "$2" = full ] && return 0
+  # `full` is every stage except the perf budgets (they want the machine to themselves).
+  if [ "$2" = full ]; then
+    case " $(stage_field "$1" 3) " in *" perf "*) return 1 ;; esac
+    return 0
+  fi
   case " $(stage_field "$1" 3) " in *" $2 "*) return 0 ;; esac
   return 1
 }
@@ -128,7 +133,7 @@ usage() {
   echo
   echo "Stages (timeout s, groups):"
   echo "$STAGES" | awk -F'|' 'NF>2{printf "  %-18s %4ss  %-12s %s\n", $1, $2, $3, $4}'
-  echo "Groups: $STAGE_GROUPS (full = every stage)"
+  echo "Groups: $STAGE_GROUPS (full = every stage but perf)"
 }
 
 for a in "$@"; do
@@ -1462,6 +1467,15 @@ stage_monkey() {
   grep -o "monkey-seed=[0-9]*\|seed [0-9]*" "$D/monkey.log" | head -1
   monkey_ok "$D/monkey.log" || fail "monkey run found problems (see [monkey] lines)"
   save_loads mk "$D/reload.log" || fail "the monkey's save did not load cleanly"
+}
+
+stage_perf() {
+  # Timing budgets want a quiet machine: run this group on its own (`scripts/smoke.sh perf`).
+  [ -n "$EXPORTED" ] && fail "the perf stage measures the project, not an exported build"
+  GODOT="$GODOT" bash "$ROOT/scripts/perf.sh" --check --reps=3 --out="$D/perf" budget >"$D/perf.log" 2>&1
+  local rc=$?
+  grep -E "BUDGET|budgets:" "$D/perf.log" | sed 's/^/   /'
+  [ "$rc" = 0 ] || { tail -60 "$D/perf.log"; fail "perf budgets (see $D/perf.log)"; }
 }
 
 stage_monkey-coop() {
