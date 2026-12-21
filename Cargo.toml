@@ -19,6 +19,9 @@ thiserror = "2"
 anyhow = "1"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "sync", "time", "macros", "signal"] }
 tokio-tungstenite = "0.30"
+# TLS for `wss://` on the client: rustls with the bundled Mozilla roots and the `ring` backend,
+# so builds need no OpenSSL, CMake or NASM on any platform.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 clap = { version = "4", features = ["derive", "env"] }
 tracing = "0.1"
@@ -33,3 +36,14 @@ all = { level = "warn", priority = -1 }
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# Shipping builds (`cargo build --release`): what the packaged game and server use.
+# Panics stay `unwind`: gdext turns a panic in a Godot callback into an error instead of
+# taking the whole game down.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 8
+strip = true
+debug = false
+incremental = false

@@ -1,0 +1,7 @@
+# Only Cargo.toml, Cargo.lock, .cargo/ and crates/ are needed to build the server image.
+*
+!Cargo.toml
+!Cargo.lock
+!.cargo/
+!crates/
+crates/**/target/
