@@ -119,6 +119,8 @@ trials-linked-coop|240||Tethered Hall with two: tethers of two felled together o
 trials-latejoin|300||a third player joins a running Tethered Hall from the hub's trial board: the run's state on arrival, fights the last waves, paid with the others
 trials-handover|300||Gloam Crossing with three: the bearer's client dies (the lantern drops where it was last seen), then the authority's while carrying (the new authority drops it, takes it, delivers)
 trials-eight|300||eight players start the Tethered Hall together: tethers of four, all eight see it start and finish
+trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
+trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
@@ -1073,6 +1075,40 @@ stage_trials-eight() {
     no_errors "$D/p$i.log" || fail "errors in P$i"
   done
   echo "   $(grep -o "result [^ ]* rank=[A-Za-z]* score=[0-9]* time=[0-9.]*" "$D/p1.log")"
+}
+
+stage_trials-week() {
+  local L="$D/w.log"
+  gd --quit-after 16000 -- --solo --zone=hub --trial-open=f --trial-bot --trial-leave --trial-quit --trial-week-turns --bot --fight --invulnerable --hit-mul=20 --profile=trial-week >"$L" 2>&1
+  grep -q "\[trial\] test: the week turns mid-run" "$L" || fail "the week never turned mid-run"
+  grep -qE "\[trial\] counted in week ([0-9]+) \(now ([0-9]+)\)" "$L" || fail "no week on the result"
+  local W N
+  W=$(grep -oE "counted in week [0-9]+" "$L" | grep -oE "[0-9]+$")
+  N=$(grep -oE "\(now [0-9]+\)" "$L" | grep -oE "[0-9]+")
+  [ "$N" -eq $((W + 1)) ] || fail "the run was not counted in the week it began ($W, now $N)"
+  grep -qE "\[trial\] reward .*featured=true" "$L" || { grep "\[trial\] reward" "$L"; fail "the featured bonus was lost across the week's end"; }
+  no_errors "$L" || fail "errors in the week-turn run"
+}
+
+stage_trials-abandon() {
+  start_server
+  local Z=trial-l-a11-5-0
+  local C=(--connect="$URL" --world=trab --bot --fight --invulnerable --hit-mul=20 --trial-bot)
+  # Alpha starts a run, fights in, then leaves mid-run: the zone is empty, the relay keeps its
+  # memory (the open start gate, the felled foes).
+  gd --quit-after 20000 -- "${C[@]}" --zone=$Z --name=Alpha --trial-abandon=12 --profile=trab-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[trial\] started: " 300 || fail "Alpha's run never started"
+  wait_log "$D/a.log" "\[trial\] bot abandons the run" 600 || fail "Alpha never left mid-run"
+  wait_log "$D/a.log" "\[zone\] entered hub" 300 || fail "Alpha did not get back to the hub"
+  # Bravo comes in by the same run id (as a stale link or a reconnect would).
+  gd --quit-after 3000 -- "${C[@]}" --zone=$Z --name=Bravo --profile=trab-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "\[trial\] abandoned run $Z" 300 || { grep "\[trial\]\|zone welcome" "$D/b.log" | tail -5; fail "Bravo was let into the abandoned run"; }
+  wait_log "$D/b.log" "\[zone\] entered hub" 300 || fail "Bravo was not sent back to the Trial Gate"
+  stop_client "$A"; stop_client "$B"
+  ! grep -q "\[trial\] bell rung" "$D/b.log" || fail "Bravo rang the bell of an abandoned run"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_kit-coop() {

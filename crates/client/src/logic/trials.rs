@@ -134,6 +134,21 @@ impl TrialKind {
     }
 }
 
+/// The week a run counts in for the featured bonus: the week it was when the run began (seen
+/// leaving the lobby), so a run that crosses the week's end keeps the bonus it started for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct WeekLock(pub Option<u32>);
+
+impl WeekLock {
+    /// Called every frame with the run's phase and the clock's week; returns the run's week.
+    pub fn see(&mut self, phase: Phase, now: u32) -> u32 {
+        if phase != Phase::Lobby && self.0.is_none() {
+            self.0 = Some(now);
+        }
+        self.0.unwrap_or(now)
+    }
+}
+
 /// Week number of a unix time (the Sounding's weeks: one featured trial per week).
 pub fn week_of(unix_secs: f64) -> u32 {
     super::sounding::week_of(unix_secs)
@@ -1253,6 +1268,32 @@ mod tests {
                 ZoneDef::parse(&text).unwrap_or_else(|e| panic!("{p:?}: {e}"))
             })
             .collect()
+    }
+
+    #[test]
+    fn the_featured_week_is_locked_when_the_run_begins() {
+        let mut w = WeekLock::default();
+        assert_eq!(w.see(Phase::Lobby, 10), 10, "the lobby follows the clock");
+        assert_eq!(w.see(Phase::Lobby, 11), 11);
+        assert_eq!(w.see(Phase::Countdown, 11), 11, "locked at the bell");
+        assert_eq!(w.see(Phase::Running, 12), 11, "the week turned mid-run");
+        assert_eq!(w.see(Phase::Done, 12), 11);
+        // The featured run of week 11 still pays its bonus when it ends in week 12.
+        let (fk, fm) = featured(11);
+        let run = RunId::new(fk, 1, 20, fm.bit());
+        let mut save = TrialSave::default();
+        let o = Outcome {
+            kind: fk,
+            secs: 200.0,
+            falls: 0,
+            bonus: 100,
+            party: 1,
+        };
+        let r = save.record(&run, &o, 80, w.see(Phase::Done, 12)).unwrap();
+        assert!(
+            r.reward.featured,
+            "the bonus was lost across the week boundary"
+        );
     }
 
     #[test]

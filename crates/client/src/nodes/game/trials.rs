@@ -85,6 +85,10 @@ struct TrialBot {
     quit: bool,
     /// `--trial-board`: open the trial board once in the hub, then quit.
     board: bool,
+    /// `--trial-week-turns`: the week moves on once a run is running (featured bonus test).
+    week_turns: bool,
+    /// `--trial-abandon=SECS`: leave the run this long after it started (abandoned-run test).
+    abandon: Option<f32>,
     /// Seconds since the run ended; the hub shot (at the gate) was taken.
     done_t: f32,
     gate_shot: bool,
@@ -138,6 +142,8 @@ pub(super) struct TrialSession {
     opened_runs: u32,
     /// Seconds we were in this run while it ran (paid only with enough of it).
     present: f32,
+    /// The week the run began in (its featured bonus).
+    week: tr::WeekLock,
     /// The run's end was handled (paid, results shown).
     finished: bool,
     /// Falls seen in this run (ours and others'): who is down now, how many falls.
@@ -246,6 +252,7 @@ impl TrialSession {
             notices: BTreeMap::new(),
             opened_runs: 0,
             present: 0.0,
+            week: tr::WeekLock::default(),
             finished: false,
             down: BTreeSet::new(),
             falls: 0,
@@ -280,6 +287,8 @@ impl TrialSession {
                 buy: has_arg("--trial-buy"),
                 quit: has_arg("--trial-quit"),
                 board: has_arg("--trial-board"),
+                week_turns: has_arg("--trial-week-turns"),
+                abandon: arg_value("--trial-abandon=").and_then(|v| v.parse().ok()),
                 wait: arg_value("--trial-wait=")
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(1),
@@ -384,8 +393,12 @@ fn floor_y(z: &ZoneDef, x: f32) -> Option<f32> {
         .map(|y| y as f32 * TILE)
 }
 
+/// Test hook `--trial-week-turns`: the clock's week moves on by one once a run is running.
+static WEEK_SHIFT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
 fn week_now() -> u32 {
     tr::week_of(super::econ::server_now() as f64)
+        + WEEK_SHIFT.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 impl Game {
@@ -418,6 +431,7 @@ impl Game {
             s.trials.run = None;
             s.trials.synced = false;
             s.trials.present = 0.0;
+            s.trials.week = tr::WeekLock::default();
             s.trials.finished = false;
             s.trials.falls = 0;
             s.trials.down.clear();
@@ -456,6 +470,38 @@ impl Game {
             s.trials.plates.len(),
             s.trials.slots.iter().map(Vec::len).sum::<usize>()
         );
+    }
+
+    /// Our `ZoneWelcome` in a trial zone. Run ids are never reused, so a trial zone the relay
+    /// remembers as left empty (`stale`: its gates were opened or foes felled) with nobody in it
+    /// is a run everyone abandoned. Its state left with the last player, so it can't go on: we
+    /// don't show a lobby with its old gates and foes, we go back to the Trial Gate. (A player
+    /// who comes back to a run they still hold the state of, a reconnect, plays on.)
+    pub(super) fn trials_on_welcome(
+        &mut self,
+        s: &mut Session,
+        alone: bool,
+        stale: bool,
+        empty: f32,
+    ) {
+        let Some(room) = s.trials.room else {
+            return;
+        };
+        let ours = s
+            .trials
+            .run
+            .as_ref()
+            .is_some_and(|r| r.phase != Phase::Lobby);
+        if !alone || !stale || ours {
+            return;
+        }
+        godot_print!(
+            "[trial] abandoned run {} (empty for {empty:.0} s): back to the Trial Gate",
+            room.zone_id()
+        );
+        s.toast("That trial run was abandoned. Open a new one at the Trial Gate");
+        s.trials.run = None;
+        self.trials_leave(s);
     }
 
     /// After the zone is built: the run's props in the world (lantern, altar, plates, tethers).
@@ -1078,6 +1124,18 @@ impl Game {
         // Present while it runs (paid only with enough of it).
         if running {
             s.trials.present += dt;
+            if s.trials.bot.week_turns && WEEK_SHIFT.load(std::sync::atomic::Ordering::Relaxed) == 0
+            {
+                WEEK_SHIFT.store(1, std::sync::atomic::Ordering::Relaxed);
+                godot_print!(
+                    "[trial] test: the week turns mid-run (now week {})",
+                    week_now()
+                );
+            }
+        }
+        // The featured bonus counts in the week the run began.
+        if let Some(r) = &s.trials.run {
+            s.trials.week.see(r.phase, week_now());
         }
         // Retry a request the authority never answered (it may have left meanwhile).
         if let Some((act, arg, t)) = &mut s.trials.pending {
@@ -1619,7 +1677,9 @@ impl Game {
             ));
         } else {
             let day = super::econ::now_day();
-            match self.character.trials.record(&room, &o, day, week_now()) {
+            let week = s.trials.week.see(Phase::Done, week_now());
+            godot_print!("[trial] counted in week {week} (now {})", week_now());
+            match self.character.trials.record(&room, &o, day, week) {
                 None => {
                     godot_print!("[trial] run {} already paid", room.zone_id());
                     lines.push((
@@ -2153,6 +2213,14 @@ impl Game {
                 return;
             }
             Phase::Running => {}
+        }
+        if let Some(after) = s.trials.bot.abandon
+            && run.secs >= after
+        {
+            s.trials.bot.abandon = None;
+            godot_print!("[trial] bot abandons the run at {:.1} s", run.secs);
+            self.trials_leave(s);
+            return;
         }
         if !s.player.bind().alive() {
             return;

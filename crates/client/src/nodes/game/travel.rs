@@ -861,6 +861,7 @@ impl Game {
             zw.props.len()
         );
         s.authority = Some(zw.authority);
+        let alone = zw.players.is_empty();
         let ally = s
             .zone
             .join_ally
@@ -893,9 +894,13 @@ impl Game {
         } else {
             self.combat_apply_entity_states(s, &zw.entities, now);
         }
+        let stale =
+            zw.empty_secs > 0.0 && (!zw.props.is_empty() || zw.entities.iter().any(|e| e.hp <= 0));
         for (id, state) in zw.props {
             self.apply_shared_prop(s, &id, state);
         }
+        // A trial run everyone left mid-way is over: not a lobby with its old gates and foes.
+        self.trials_on_welcome(s, alone, stale, zw.empty_secs);
     }
 
     /// The world roster changed (`ServerMsg::Party`).
