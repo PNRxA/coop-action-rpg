@@ -21,6 +21,9 @@ const SOAK_TOUR: &[&str] = &[
     "breathing_hall",
     "sunken_belfry",
     "crucible_hall",
+    // A fresh Lantern Trial run each time (the kind turns with the hop): the monkey's keys ring
+    // its bell, take the lantern, stand on plates, leave from the bell.
+    "trial",
 ];
 
 pub(super) struct MonkeyRun {
@@ -140,8 +143,18 @@ impl Game {
                 godot_print!("[monkey] soak: new outfit #{n}");
             }
             let zone = SOAK_TOUR[n as usize % SOAK_TOUR.len()];
+            let zone = if zone == "trial" {
+                use crate::logic::trials::{RunId, TrialKind};
+                let kind = TrialKind::ALL[(n as usize / SOAK_TOUR.len()) % 3];
+                let run = (n.wrapping_mul(7919) ^ self.opts.monkey_seed.wrapping_mul(31)) as u16;
+                let id = RunId::new(kind, run, self.character.combat_level(), 0).zone_id();
+                self.trials_ensure(&mut s, &id);
+                id
+            } else {
+                zone.to_owned()
+            };
             godot_print!("[monkey] soak: hop #{n} to {zone}");
-            self.start_travel(&mut s, zone, super::travel::Arrival::Spawn);
+            self.start_travel(&mut s, &zone, super::travel::Arrival::Spawn);
         }
         self.session = Some(s);
     }
