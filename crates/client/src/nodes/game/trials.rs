@@ -72,9 +72,23 @@ fn has_arg(flag: &str) -> bool {
 #[derive(Default)]
 struct TrialBot {
     on: bool,
-    open: Option<(TrialKind, bool)>,
+    /// `--trial-open=l,p,k`: trials to open at the gate, one after another (each after
+    /// leaving the last); `+` = with the week's featured modifier.
+    open: Vec<(TrialKind, bool)>,
+    /// Seconds in the hub since the last trial.
+    hub_t: f32,
     join: bool,
     leave: bool,
+    /// `--trial-buy`: once every trial is done, buy the cheapest piece of the trial shop.
+    buy: bool,
+    /// `--trial-quit`: quit once everything is done (back in the hub).
+    quit: bool,
+    /// `--trial-board`: open the trial board once in the hub, then quit.
+    board: bool,
+    /// `--trial-bearer`: this bot takes the lantern at once (others wait a while first).
+    bearer: bool,
+    /// Seconds the lantern has been lying on the ground.
+    lying: f32,
     wait: u32,
     shots: Option<String>,
     /// Seconds in the current trial zone / since the last bot step.
@@ -107,6 +121,8 @@ pub(super) struct TrialSession {
     notice_phase: Option<Phase>,
     /// Open trials heard of (zone -> kind, phase, players inside).
     notices: BTreeMap<String, (TrialKind, Phase, u8)>,
+    /// Runs opened this session (part of the next run's id).
+    opened_runs: u32,
     /// Seconds we were in this run while it ran (paid only with enough of it).
     present: f32,
     /// The run's end was handled (paid, results shown).
@@ -195,10 +211,18 @@ impl TrialSession {
         tracker.add_child(&col);
         tracker.set_visible(false);
         hud.add_child(&tracker);
-        let open = arg_value("--trial-open=").and_then(|v| {
-            let featured = v.ends_with('+');
-            TrialKind::from_letter(v.trim_end_matches('+')).map(|k| (k, featured))
-        });
+        let open = arg_value("--trial-open=")
+            .unwrap_or_default()
+            .split(',')
+            .filter_map(|v| {
+                // `f`: this week's featured trial (kind and modifier).
+                if v == "f" {
+                    return Some((tr::featured(week_now()).0, true));
+                }
+                let featured = v.ends_with('+');
+                TrialKind::from_letter(v.trim_end_matches('+')).map(|k| (k, featured))
+            })
+            .collect();
         Self {
             room: None,
             run: None,
@@ -207,6 +231,7 @@ impl TrialSession {
             notice_t: 0.0,
             notice_phase: None,
             notices: BTreeMap::new(),
+            opened_runs: 0,
             present: 0.0,
             finished: false,
             down: BTreeSet::new(),
@@ -238,6 +263,10 @@ impl TrialSession {
                 open,
                 join: has_arg("--trial-join"),
                 leave: has_arg("--trial-leave"),
+                bearer: has_arg("--trial-bearer"),
+                buy: has_arg("--trial-buy"),
+                quit: has_arg("--trial-quit"),
+                board: has_arg("--trial-board"),
                 wait: arg_value("--trial-wait=")
                     .and_then(|v| v.parse().ok())
                     .unwrap_or(1),
@@ -533,6 +562,22 @@ impl Game {
             format!("Trial shop ({} seals)", rec.seals),
             MenuOpt::TrialShop,
         ));
+        godot_print!(
+            "[trial] board: seals={} featured={} + {} bests=[{}]",
+            rec.seals,
+            fk.name(),
+            fm.name(),
+            TrialKind::ALL
+                .iter()
+                .filter_map(|k| rec.best(*k).map(|b| format!(
+                    "{}:{}/{}",
+                    k.key(),
+                    b.score,
+                    b.clears
+                )))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
         self.show_list_menu(s, "The Trial Gate - Lantern Trials", opts, 0);
     }
 
@@ -573,10 +618,16 @@ impl Game {
         let Some(kind) = TrialKind::from_num(kind) else {
             return;
         };
+        // A fresh id for every run (the second, who opens it, how many this session): a run's
+        // zone is never one an earlier run left behind (the relay remembers zones for an hour).
+        s.trials.opened_runs = s.trials.opened_runs.wrapping_add(1);
         let now = super::econ::server_now();
-        let run = ((now / 60) as u16)
-            ^ (s.my_id.map_or(0, |p| p.0 as u16)).rotate_left(7)
-            ^ u16::from(kind.num()) << 13;
+        let seed = (now as u32)
+            ^ s.my_id.map_or(0, |p| p.0).wrapping_mul(0x9e37_79b9)
+            ^ s.trials.opened_runs.wrapping_mul(0x85eb_ca6b)
+            ^ u32::from(kind.num()) << 28
+            ^ std::process::id().rotate_left(13);
+        let run = (crate::logic::enemy_ai::defs::mix(seed) & 0xffff) as u16;
         let r = RunId::new(kind, run, self.character.combat_level(), mods);
         godot_print!("[trial] opened {} ({})", r.zone_id(), r.title());
         audio::play(crate::logic::audio::ev::WAYPOINT_TRAVEL);
@@ -689,7 +740,8 @@ impl Game {
             audio::play(crate::logic::audio::ev::UI_CANCEL);
         } else {
             crate::logic::cosmetic_catalog::grant_key(self.account(), &e.key);
-            self.econ_mark_dirty();
+            // Seals (character) and the look (account) are saved together at once.
+            self.econ_save();
             self.save_character_now();
             godot_print!("[trial] bought {} for {} seals", e.key, e.price);
             s.toast(format!("Unlocked: {} (see the dressing room)", e.name));
@@ -963,7 +1015,7 @@ impl Game {
         if super::ui_tour::fake(|f| f.trial) {
             return;
         }
-        self.trials_hub_bot(s);
+        self.trials_hub_bot(s, dt);
         let Some(room) = s.trials.room else {
             self.trials_draw_tracker(s, None);
             self.trials_results_tick(s, dt);
@@ -1908,15 +1960,51 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     /// In the hub: open a trial at the gate, or join one a party member is in.
-    fn trials_hub_bot(&mut self, s: &mut Session) {
+    fn trials_hub_bot(&mut self, s: &mut Session, dt: f32) {
         if s.trials.room.is_some() || s.zone.fade_active() || s.zone.awaiting_welcome {
+            s.trials.bot.hub_t = 0.0;
             return;
         }
-        if s.time < 2.0 || s.trials.bot.opened {
+        s.trials.bot.hub_t += dt;
+        if s.trials.bot.hub_t < 2.0 {
             return;
         }
-        if let Some((kind, featured)) = s.trials.bot.open {
-            s.trials.bot.opened = true;
+        // `--trial-board`: show the board (records, seals) and quit.
+        if s.trials.bot.board {
+            s.trials.bot.board = false;
+            self.trials_gate_menu(s);
+            self.save_character_now();
+            self.base().get_tree().quit();
+            return;
+        }
+        if s.trials.bot.buy && s.trials.bot.open.is_empty() && s.trials.bot.opened {
+            s.trials.bot.buy = false;
+            self.trials_shop(s, 0);
+            if let Some(dir) = s.trials.bot.shots.clone() {
+                self.combat_screenshot(&dir, "trial_shop");
+            }
+            s.zone.close_overlay();
+            if let Some(p) = crate::logic::cosmetic_catalog::trial_stock().first() {
+                self.trials_buy(s, &p.key.clone());
+            }
+            s.zone.close_overlay();
+            return;
+        }
+        if s.trials.bot.opened {
+            // `--trial-quit`: everything opened was done (and bought): save and quit.
+            if s.trials.bot.quit && s.trials.bot.open.is_empty() && !s.trials.bot.buy {
+                s.trials.bot.quit = false;
+                godot_print!("[trial] bot done: seals={}", self.character.trials.seals);
+                self.save_character_now();
+                self.base().get_tree().quit();
+            }
+            return;
+        }
+        if !s.trials.bot.open.is_empty() {
+            let (kind, featured) = s.trials.bot.open.remove(0);
+            s.trials.bot.opened = s.trials.bot.open.is_empty();
+            s.trials.bot.left = false;
+            s.trials.bot.shot.clear();
             // As a player would: the board, then the choice.
             self.trials_gate_menu(s);
             if let Some(dir) = s.trials.bot.shots.clone() {
@@ -2001,6 +2089,11 @@ impl Game {
             return;
         }
         let feet = s.player.bind().feet();
+        if run.carrier.is_none() {
+            s.trials.bot.lying += dt;
+        } else {
+            s.trials.bot.lying = 0.0;
+        }
         match room.kind {
             TrialKind::Lantern => {
                 let carrying = s.trials.carrying(s.my_id);
@@ -2020,8 +2113,13 @@ impl Game {
                             self.trials_shot(s, "trial_lantern_escort");
                         }
                     }
-                } else if run.carrier.is_none() && role == 0 && s.trials.pending.is_none() {
-                    // The first of us takes it (on a timer, so a take can't loop on itself).
+                } else if run.carrier.is_none()
+                    && s.trials.pending.is_none()
+                    && (s.trials.bot.bearer
+                        || (role == 0 && (here == 1 || s.trials.bot.lying > 6.0)))
+                {
+                    // The bearer takes it; otherwise the first of us once it has lain a while
+                    // (on a timer, so a take can't loop on itself).
                     if s.trials.bot.step_t >= 0.6 {
                         s.trials.bot.step_t = 0.0;
                         s.player.bind_mut().teleport(run.item + V2::new(-6.0, -2.0));
