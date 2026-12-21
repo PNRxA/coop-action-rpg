@@ -576,6 +576,7 @@ impl Game {
 
     /// Applies a finished capture (called every frame while the screen is up).
     pub(super) fn settings_poll(&mut self) {
+        prefs::settle_window();
         let Some((action, dev, slot)) = self.settings.capture else {
             return;
         };

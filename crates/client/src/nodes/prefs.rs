@@ -56,6 +56,9 @@ thread_local! {
     static DEVICE: Cell<Device> = const { Cell::new(Device::Keyboard) };
     /// Bumped whenever prompts should be redrawn (device or bindings changed).
     static EPOCH: Cell<u32> = const { Cell::new(0) };
+    /// Frames left in which a windowed setting is re-applied if the window manager restores a
+    /// maximised state after fullscreen (it does so asynchronously).
+    static WINDOW_SETTLE: Cell<u32> = const { Cell::new(0) };
     /// Rebinding: waiting for an input of this device; the captured bind lands in `CAPTURED`.
     static CAPTURE: Cell<Option<Device>> = const { Cell::new(None) };
     static CAPTURED: Cell<Option<CaptureResult>> = const { Cell::new(None) };
@@ -262,6 +265,10 @@ pub fn apply_video() {
     match v.mode {
         WindowMode::Windowed => {
             ds.window_set_mode(GdWindowMode::WINDOWED);
+            // Leaving fullscreen restores the window manager's previous state, which may be
+            // maximised (asynchronously): the chosen size was then ignored. `settle_window`
+            // un-maximises for a moment after.
+            WINDOW_SETTLE.with(|c| c.set(90));
             let screen = ds.screen_get_usable_rect().size;
             let mut k = i32::from(v.scale);
             while k > 1 && (BASE.x * k > screen.x || BASE.y * k > screen.y) {
@@ -274,6 +281,23 @@ pub fn apply_video() {
         }
         WindowMode::Fullscreen => ds.window_set_mode(GdWindowMode::FULLSCREEN),
         WindowMode::Exclusive => ds.window_set_mode(GdWindowMode::EXCLUSIVE_FULLSCREEN),
+    }
+}
+
+/// Called every frame: after a switch to windowed, undo a maximise the window manager
+/// restored from before fullscreen, and apply the chosen size again.
+pub fn settle_window() {
+    let left = WINDOW_SETTLE.with(Cell::get);
+    if left == 0 {
+        return;
+    }
+    WINDOW_SETTLE.with(|c| c.set(left - 1));
+    let mut ds = DisplayServer::singleton();
+    if get().video.mode == WindowMode::Windowed && ds.window_get_mode() == GdWindowMode::MAXIMIZED {
+        godot_print!("[settings] window manager restored a maximised window: back to windowed");
+        ds.window_set_mode(GdWindowMode::WINDOWED);
+        apply_video();
+        WINDOW_SETTLE.with(|c| c.set(0));
     }
 }
 
