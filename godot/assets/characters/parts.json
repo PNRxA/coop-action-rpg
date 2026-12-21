@@ -1,0 +1,703 @@
+{
+  "layers": {
+    "cape": {
+      "tintable": true,
+      "tint_channel": "cloth",
+      "optional": true,
+      "variants": [
+        {
+          "id": "cape_01",
+          "name": "Short Mantle",
+          "path": "res://assets/characters/cape/cape_01.png",
+          "slot": "back",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "cape_01"
+          }
+        },
+        {
+          "id": "cape_02",
+          "name": "Tattered Cloak",
+          "path": "res://assets/characters/cape/cape_02.png",
+          "slot": "back",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "cape_02"
+          }
+        },
+        {
+          "id": "cape_03",
+          "name": "Long Scarf",
+          "path": "res://assets/characters/cape/cape_03.png",
+          "slot": "back",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "cape_03"
+          }
+        },
+        {
+          "id": "cape_04",
+          "name": "Feather Cape",
+          "path": "res://assets/characters/cape/cape_04.png",
+          "slot": "back",
+          "rarity": "rare",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "cape_04"
+          }
+        },
+        {
+          "id": "cape_05",
+          "name": "Royal Mantle",
+          "path": "res://assets/characters/cape/cape_05.png",
+          "slot": "back",
+          "rarity": "epic",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "cape_05"
+          }
+        }
+      ]
+    },
+    "hair_back": {
+      "tintable": true,
+      "tint_channel": "hair",
+      "optional": true,
+      "variants": [
+        {
+          "id": "hair_back_01",
+          "name": "Long (back)",
+          "path": "res://assets/characters/hair_back/hair_back_01.png",
+          "pairs_with_hair": "hair_03",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_02",
+          "name": "Ponytail (back)",
+          "path": "res://assets/characters/hair_back/hair_back_02.png",
+          "pairs_with_hair": "hair_04",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_03",
+          "name": "Braid (back)",
+          "path": "res://assets/characters/hair_back/hair_back_03.png",
+          "pairs_with_hair": "hair_07",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_back_04",
+          "name": "Wild Mane (back)",
+          "path": "res://assets/characters/hair_back/hair_back_04.png",
+          "pairs_with_hair": "hair_10",
+          "slot": "appearance"
+        }
+      ]
+    },
+    "body": {
+      "tintable": true,
+      "tint_channel": "skin",
+      "optional": false,
+      "variants": [
+        {
+          "id": "body_01",
+          "name": "Base",
+          "path": "res://assets/characters/body/body_01.png",
+          "slot": "appearance"
+        }
+      ]
+    },
+    "bottom": {
+      "tintable": true,
+      "tint_channel": "cloth",
+      "optional": true,
+      "variants": [
+        {
+          "id": "bottom_01",
+          "name": "Trousers & Boots",
+          "path": "res://assets/characters/bottom/bottom_01.png",
+          "slot": "legs",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "bottom_01"
+          }
+        },
+        {
+          "id": "bottom_02",
+          "name": "Shorts & Tall Boots",
+          "path": "res://assets/characters/bottom/bottom_02.png",
+          "slot": "legs",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "bottom_02"
+          }
+        },
+        {
+          "id": "bottom_03",
+          "name": "Kilt",
+          "path": "res://assets/characters/bottom/bottom_03.png",
+          "slot": "legs",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "bottom_03"
+          }
+        },
+        {
+          "id": "bottom_04",
+          "name": "Wrapped Trousers",
+          "path": "res://assets/characters/bottom/bottom_04.png",
+          "slot": "legs",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "bottom_04"
+          }
+        },
+        {
+          "id": "bottom_05",
+          "name": "Greaves",
+          "path": "res://assets/characters/bottom/bottom_05.png",
+          "slot": "legs",
+          "rarity": "rare",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "bottom_05"
+          }
+        },
+        {
+          "id": "bottom_06",
+          "name": "Long Skirt",
+          "path": "res://assets/characters/bottom/bottom_06.png",
+          "slot": "legs",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "bottom_06"
+          }
+        },
+        {
+          "id": "bottom_07",
+          "name": "Leggings",
+          "path": "res://assets/characters/bottom/bottom_07.png",
+          "slot": "legs",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "bottom_07"
+          }
+        },
+        {
+          "id": "bottom_08",
+          "name": "Sash Pants",
+          "path": "res://assets/characters/bottom/bottom_08.png",
+          "slot": "legs",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "bottom_08"
+          }
+        }
+      ]
+    },
+    "top": {
+      "tintable": true,
+      "tint_channel": "cloth",
+      "optional": true,
+      "variants": [
+        {
+          "id": "top_01",
+          "name": "Tunic",
+          "path": "res://assets/characters/top/top_01.png",
+          "slot": "chest",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_01"
+          }
+        },
+        {
+          "id": "top_02",
+          "name": "Field Jacket",
+          "path": "res://assets/characters/top/top_02.png",
+          "slot": "chest",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_02"
+          }
+        },
+        {
+          "id": "top_03",
+          "name": "Plate Cuirass",
+          "path": "res://assets/characters/top/top_03.png",
+          "slot": "chest",
+          "rarity": "rare",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_03"
+          }
+        },
+        {
+          "id": "top_04",
+          "name": "Mystic Robe",
+          "path": "res://assets/characters/top/top_04.png",
+          "slot": "chest",
+          "rarity": "rare",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_04"
+          }
+        },
+        {
+          "id": "top_05",
+          "name": "Vest",
+          "path": "res://assets/characters/top/top_05.png",
+          "slot": "chest",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_05"
+          }
+        },
+        {
+          "id": "top_06",
+          "name": "Poncho",
+          "path": "res://assets/characters/top/top_06.png",
+          "slot": "chest",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_06"
+          }
+        },
+        {
+          "id": "top_07",
+          "name": "Scale Mail",
+          "path": "res://assets/characters/top/top_07.png",
+          "slot": "chest",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_07"
+          }
+        },
+        {
+          "id": "top_08",
+          "name": "Wrap Tunic",
+          "path": "res://assets/characters/top/top_08.png",
+          "slot": "chest",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_08"
+          }
+        },
+        {
+          "id": "top_09",
+          "name": "Fur-Collar Coat",
+          "path": "res://assets/characters/top/top_09.png",
+          "slot": "chest",
+          "rarity": "epic",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_09"
+          }
+        },
+        {
+          "id": "top_10",
+          "name": "Ragged Shirt",
+          "path": "res://assets/characters/top/top_10.png",
+          "slot": "chest",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "top_10"
+          }
+        }
+      ]
+    },
+    "face": {
+      "tintable": false,
+      "tint_channel": null,
+      "optional": false,
+      "variants": [
+        {
+          "id": "face_01",
+          "name": "Bright",
+          "path": "res://assets/characters/face/face_01.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_02",
+          "name": "Determined",
+          "path": "res://assets/characters/face/face_02.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_03",
+          "name": "Gem-eyed",
+          "path": "res://assets/characters/face/face_03.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_04",
+          "name": "Sleepy",
+          "path": "res://assets/characters/face/face_04.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_05",
+          "name": "Fanged",
+          "path": "res://assets/characters/face/face_05.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_06",
+          "name": "Cheery",
+          "path": "res://assets/characters/face/face_06.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_07",
+          "name": "Eyepatch",
+          "path": "res://assets/characters/face/face_07.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_08",
+          "name": "Freckled",
+          "path": "res://assets/characters/face/face_08.png",
+          "slot": "appearance"
+        }
+      ]
+    },
+    "hair": {
+      "tintable": true,
+      "tint_channel": "hair",
+      "optional": true,
+      "variants": [
+        {
+          "id": "hair_01",
+          "name": "Scruffy",
+          "path": "res://assets/characters/hair/hair_01.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_02",
+          "name": "Bob",
+          "path": "res://assets/characters/hair/hair_02.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_03",
+          "name": "Long",
+          "path": "res://assets/characters/hair/hair_03.png",
+          "hair_back": "hair_back_01",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_04",
+          "name": "Ponytail",
+          "path": "res://assets/characters/hair/hair_04.png",
+          "hair_back": "hair_back_02",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_05",
+          "name": "Mohawk",
+          "path": "res://assets/characters/hair/hair_05.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_06",
+          "name": "Twin Buns",
+          "path": "res://assets/characters/hair/hair_06.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_07",
+          "name": "Braid",
+          "path": "res://assets/characters/hair/hair_07.png",
+          "hair_back": "hair_back_03",
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_08",
+          "name": "Curls",
+          "path": "res://assets/characters/hair/hair_08.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_09",
+          "name": "Swept",
+          "path": "res://assets/characters/hair/hair_09.png",
+          "hair_back": null,
+          "slot": "appearance"
+        },
+        {
+          "id": "hair_10",
+          "name": "Wild Mane",
+          "path": "res://assets/characters/hair/hair_10.png",
+          "hair_back": "hair_back_04",
+          "slot": "appearance"
+        }
+      ]
+    },
+    "headgear": {
+      "tintable": true,
+      "tint_channel": "cloth",
+      "optional": true,
+      "variants": [
+        {
+          "id": "headgear_01",
+          "name": "Wanderer Cap",
+          "path": "res://assets/characters/headgear/headgear_01.png",
+          "slot": "head",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_01"
+          }
+        },
+        {
+          "id": "headgear_02",
+          "name": "Hedge-Witch Hat",
+          "path": "res://assets/characters/headgear/headgear_02.png",
+          "slot": "head",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_02"
+          }
+        },
+        {
+          "id": "headgear_03",
+          "name": "Horned Helm",
+          "path": "res://assets/characters/headgear/headgear_03.png",
+          "slot": "head",
+          "rarity": "rare",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_03"
+          }
+        },
+        {
+          "id": "headgear_04",
+          "name": "Traveller's Hood",
+          "path": "res://assets/characters/headgear/headgear_04.png",
+          "slot": "head",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_04"
+          }
+        },
+        {
+          "id": "headgear_05",
+          "name": "Headband",
+          "path": "res://assets/characters/headgear/headgear_05.png",
+          "slot": "head",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_05"
+          }
+        },
+        {
+          "id": "headgear_06",
+          "name": "Silver Circlet",
+          "path": "res://assets/characters/headgear/headgear_06.png",
+          "slot": "head",
+          "rarity": "rare",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_06"
+          }
+        },
+        {
+          "id": "headgear_07",
+          "name": "Toadstool Cap",
+          "path": "res://assets/characters/headgear/headgear_07.png",
+          "slot": "head",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_07"
+          }
+        },
+        {
+          "id": "headgear_08",
+          "name": "Delver Goggles",
+          "path": "res://assets/characters/headgear/headgear_08.png",
+          "slot": "head",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_08"
+          }
+        },
+        {
+          "id": "headgear_09",
+          "name": "Great Helm",
+          "path": "res://assets/characters/headgear/headgear_09.png",
+          "slot": "head",
+          "rarity": "epic",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_09"
+          }
+        },
+        {
+          "id": "headgear_10",
+          "name": "Leaf Crown",
+          "path": "res://assets/characters/headgear/headgear_10.png",
+          "slot": "head",
+          "rarity": "rare",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "headgear_10"
+          }
+        }
+      ]
+    },
+    "weapon": {
+      "tintable": false,
+      "tint_channel": null,
+      "optional": true,
+      "variants": [
+        {
+          "id": "weapon_01",
+          "name": "Shortblade",
+          "path": "res://assets/characters/weapon/weapon_01.png",
+          "slot": "main_hand",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_01"
+          },
+          "weapon_class": "short_blade",
+          "reach_px": 26,
+          "feel": "fast"
+        },
+        {
+          "id": "weapon_02",
+          "name": "Longblade",
+          "path": "res://assets/characters/weapon/weapon_02.png",
+          "slot": "main_hand",
+          "rarity": "rare",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_02"
+          },
+          "weapon_class": "long_blade",
+          "reach_px": 32,
+          "feel": "balanced"
+        },
+        {
+          "id": "weapon_03",
+          "name": "Maul",
+          "path": "res://assets/characters/weapon/weapon_03.png",
+          "slot": "main_hand",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_03"
+          },
+          "weapon_class": "hammer",
+          "reach_px": 30,
+          "feel": "slow, heavy"
+        },
+        {
+          "id": "weapon_04",
+          "name": "Spear",
+          "path": "res://assets/characters/weapon/weapon_04.png",
+          "slot": "main_hand",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_04"
+          },
+          "weapon_class": "spear",
+          "reach_px": 38,
+          "feel": "long poke"
+        },
+        {
+          "id": "weapon_05",
+          "name": "Dagger",
+          "path": "res://assets/characters/weapon/weapon_05.png",
+          "slot": "main_hand",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_05"
+          },
+          "weapon_class": "dagger",
+          "reach_px": 20,
+          "feel": "very fast"
+        },
+        {
+          "id": "weapon_06",
+          "name": "Hatchet",
+          "path": "res://assets/characters/weapon/weapon_06.png",
+          "slot": "main_hand",
+          "rarity": "uncommon",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_06"
+          },
+          "weapon_class": "axe",
+          "reach_px": 28,
+          "feel": "heavy"
+        },
+        {
+          "id": "weapon_07",
+          "name": "Crystal Staff",
+          "path": "res://assets/characters/weapon/weapon_07.png",
+          "slot": "main_hand",
+          "rarity": "rare",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_07"
+          },
+          "weapon_class": "staff",
+          "reach_px": 30,
+          "feel": "magic focus"
+        },
+        {
+          "id": "weapon_08",
+          "name": "Scythe",
+          "path": "res://assets/characters/weapon/weapon_08.png",
+          "slot": "main_hand",
+          "rarity": "epic",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_08"
+          },
+          "weapon_class": "scythe",
+          "reach_px": 34,
+          "feel": "wide arc"
+        }
+      ]
+    }
+  },
+  "tint_note": "Greyscale layers are multiply-tinted. tint_channel groups layers that normally share a colour: skin (body), hair (hair + hair_back), cloth (each clothing item gets its own dye colour). face and weapon carry their own colours - draw untinted.",
+  "rarity_tiers": [
+    "common",
+    "uncommon",
+    "rare",
+    "epic"
+  ],
+  "slot_note": "slot 'appearance' = character-creator choice (not loot); other slots are equippable gear with a matching 16x16 icon in ui/icons.png (same id)",
+  "hair_back_rule": "Show hair_back_NN only when the paired hair style is equipped."
+}

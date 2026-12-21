@@ -1,0 +1,51 @@
+{
+  "size": [
+    640,
+    360
+  ],
+  "tile_x": true,
+  "layers": [
+    {
+      "name": "ruins_bg_far",
+      "biome": "ruins",
+      "path": "res://assets/backgrounds/ruins_bg_far.png",
+      "suggested_motion_scale": 0.15,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "ruins_bg_mid",
+      "biome": "ruins",
+      "path": "res://assets/backgrounds/ruins_bg_mid.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "ruins_bg_near",
+      "biome": "ruins",
+      "path": "res://assets/backgrounds/ruins_bg_near.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
+    },
+    {
+      "name": "crystal_bg_far",
+      "biome": "crystal",
+      "path": "res://assets/backgrounds/crystal_bg_far.png",
+      "suggested_motion_scale": 0.15,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "crystal_bg_mid",
+      "biome": "crystal",
+      "path": "res://assets/backgrounds/crystal_bg_mid.png",
+      "suggested_motion_scale": 0.4,
+      "note": "behind gameplay"
+    },
+    {
+      "name": "crystal_bg_near",
+      "biome": "crystal",
+      "path": "res://assets/backgrounds/crystal_bg_near.png",
+      "suggested_motion_scale": 1.25,
+      "note": "draw in front of gameplay"
+    }
+  ]
+}

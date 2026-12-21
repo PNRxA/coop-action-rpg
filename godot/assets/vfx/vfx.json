@@ -1,0 +1,162 @@
+{
+  "slash_arc": {
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      32
+    ],
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2
+    },
+    "frames": 4,
+    "note": "anchor = attacker chest (~16px above feet anchor); facing right; outer radius 28px"
+  },
+  "hit_spark": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 20,
+    "loop": false
+  },
+  "dash_puff": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      18,
+      24
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": false
+  },
+  "land_dust": {
+    "cell": [
+      48,
+      16
+    ],
+    "anchor": [
+      24,
+      15
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": false
+  },
+  "pickup_sparkle": {
+    "cell": [
+      16,
+      16
+    ],
+    "anchor": [
+      8,
+      8
+    ],
+    "frames": 4,
+    "fps": 12,
+    "loop": true
+  },
+  "death_poof": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      20
+    ],
+    "frames": 6,
+    "fps": 14,
+    "loop": false
+  },
+  "heal_aura": {
+    "cell": [
+      32,
+      48
+    ],
+    "anchor": [
+      16,
+      45
+    ],
+    "frames": 6,
+    "fps": 10,
+    "loop": true
+  },
+  "level_up": {
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      52
+    ],
+    "frames": 6,
+    "fps": 12,
+    "loop": false
+  },
+  "projectile_impact": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": false
+  },
+  "loot_beam": {
+    "cell": [
+      16,
+      64
+    ],
+    "anchor": [
+      8,
+      63
+    ],
+    "frames": 4,
+    "fps": 8,
+    "loop": true,
+    "rows": {
+      "uncommon": 0,
+      "rare": 1,
+      "epic": 2,
+      "legendary": 3
+    },
+    "note": "stand behind a dropped item of that rarity; common drops get none"
+  },
+  "damage_digits": {
+    "cell": [
+      9,
+      10
+    ],
+    "glyphs": "0123456789+-!xMIS",
+    "frames": 17,
+    "rows": {
+      "damage": 0,
+      "crit": 1,
+      "heal": 2,
+      "player_hurt": 3,
+      "mana": 4
+    },
+    "advance": 7,
+    "note": "one glyph per cell; draw glyphs 7px apart (outline overlaps). 'MISS' = M,I,S,S"
+  }
+}

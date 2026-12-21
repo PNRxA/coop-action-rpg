@@ -1,0 +1,720 @@
+{
+  "icons": {
+    "sheet": "res://assets/ui/icons.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 8,
+    "items": [
+      {
+        "id": "weapon_01",
+        "name": "Shortblade",
+        "atlas": [
+          0,
+          0
+        ]
+      },
+      {
+        "id": "weapon_02",
+        "name": "Longblade",
+        "atlas": [
+          1,
+          0
+        ]
+      },
+      {
+        "id": "weapon_03",
+        "name": "Maul",
+        "atlas": [
+          2,
+          0
+        ]
+      },
+      {
+        "id": "headgear_01",
+        "name": "Wanderer Cap",
+        "atlas": [
+          3,
+          0
+        ]
+      },
+      {
+        "id": "headgear_02",
+        "name": "Hedge-Witch Hat",
+        "atlas": [
+          4,
+          0
+        ]
+      },
+      {
+        "id": "headgear_03",
+        "name": "Horned Helm",
+        "atlas": [
+          5,
+          0
+        ]
+      },
+      {
+        "id": "top_01",
+        "name": "Tunic",
+        "atlas": [
+          6,
+          0
+        ]
+      },
+      {
+        "id": "top_02",
+        "name": "Field Jacket",
+        "atlas": [
+          7,
+          0
+        ]
+      },
+      {
+        "id": "top_03",
+        "name": "Plate Cuirass",
+        "atlas": [
+          0,
+          1
+        ]
+      },
+      {
+        "id": "bottom_01",
+        "name": "Trousers & Boots",
+        "atlas": [
+          1,
+          1
+        ]
+      },
+      {
+        "id": "bottom_02",
+        "name": "Shorts & Tall Boots",
+        "atlas": [
+          2,
+          1
+        ]
+      },
+      {
+        "id": "bottom_03",
+        "name": "Kilt",
+        "atlas": [
+          3,
+          1
+        ]
+      },
+      {
+        "id": "cape_01",
+        "name": "Short Mantle",
+        "atlas": [
+          4,
+          1
+        ]
+      },
+      {
+        "id": "cape_02",
+        "name": "Tattered Cloak",
+        "atlas": [
+          5,
+          1
+        ]
+      },
+      {
+        "id": "coin",
+        "name": "Coin",
+        "atlas": [
+          6,
+          1
+        ]
+      },
+      {
+        "id": "potion_health",
+        "name": "Health Potion",
+        "atlas": [
+          7,
+          1
+        ]
+      },
+      {
+        "id": "mat_moss",
+        "name": "Glowmoss",
+        "atlas": [
+          0,
+          2
+        ]
+      },
+      {
+        "id": "mat_crystal",
+        "name": "Cave Crystal",
+        "atlas": [
+          1,
+          2
+        ]
+      },
+      {
+        "id": "mat_amber",
+        "name": "Lantern Amber",
+        "atlas": [
+          2,
+          2
+        ]
+      },
+      {
+        "id": "mat_shell",
+        "name": "Shellgrub Plate",
+        "atlas": [
+          3,
+          2
+        ]
+      },
+      {
+        "id": "mat_wing",
+        "name": "Gloam Wing",
+        "atlas": [
+          4,
+          2
+        ]
+      },
+      {
+        "id": "headgear_04",
+        "name": "Traveller's Hood",
+        "atlas": [
+          5,
+          2
+        ]
+      },
+      {
+        "id": "headgear_05",
+        "name": "Headband",
+        "atlas": [
+          6,
+          2
+        ]
+      },
+      {
+        "id": "headgear_06",
+        "name": "Silver Circlet",
+        "atlas": [
+          7,
+          2
+        ]
+      },
+      {
+        "id": "headgear_07",
+        "name": "Toadstool Cap",
+        "atlas": [
+          0,
+          3
+        ]
+      },
+      {
+        "id": "headgear_08",
+        "name": "Delver Goggles",
+        "atlas": [
+          1,
+          3
+        ]
+      },
+      {
+        "id": "headgear_09",
+        "name": "Great Helm",
+        "atlas": [
+          2,
+          3
+        ]
+      },
+      {
+        "id": "headgear_10",
+        "name": "Leaf Crown",
+        "atlas": [
+          3,
+          3
+        ]
+      },
+      {
+        "id": "top_04",
+        "name": "Mystic Robe",
+        "atlas": [
+          4,
+          3
+        ]
+      },
+      {
+        "id": "top_05",
+        "name": "Vest",
+        "atlas": [
+          5,
+          3
+        ]
+      },
+      {
+        "id": "top_06",
+        "name": "Poncho",
+        "atlas": [
+          6,
+          3
+        ]
+      },
+      {
+        "id": "top_07",
+        "name": "Scale Mail",
+        "atlas": [
+          7,
+          3
+        ]
+      },
+      {
+        "id": "top_08",
+        "name": "Wrap Tunic",
+        "atlas": [
+          0,
+          4
+        ]
+      },
+      {
+        "id": "top_09",
+        "name": "Fur-Collar Coat",
+        "atlas": [
+          1,
+          4
+        ]
+      },
+      {
+        "id": "top_10",
+        "name": "Ragged Shirt",
+        "atlas": [
+          2,
+          4
+        ]
+      },
+      {
+        "id": "bottom_04",
+        "name": "Wrapped Trousers",
+        "atlas": [
+          3,
+          4
+        ]
+      },
+      {
+        "id": "bottom_05",
+        "name": "Greaves",
+        "atlas": [
+          4,
+          4
+        ]
+      },
+      {
+        "id": "bottom_06",
+        "name": "Long Skirt",
+        "atlas": [
+          5,
+          4
+        ]
+      },
+      {
+        "id": "bottom_07",
+        "name": "Leggings",
+        "atlas": [
+          6,
+          4
+        ]
+      },
+      {
+        "id": "bottom_08",
+        "name": "Sash Pants",
+        "atlas": [
+          7,
+          4
+        ]
+      },
+      {
+        "id": "cape_03",
+        "name": "Long Scarf",
+        "atlas": [
+          0,
+          5
+        ]
+      },
+      {
+        "id": "cape_04",
+        "name": "Feather Cape",
+        "atlas": [
+          1,
+          5
+        ]
+      },
+      {
+        "id": "cape_05",
+        "name": "Royal Mantle",
+        "atlas": [
+          2,
+          5
+        ]
+      },
+      {
+        "id": "weapon_04",
+        "name": "Spear",
+        "atlas": [
+          3,
+          5
+        ]
+      },
+      {
+        "id": "weapon_05",
+        "name": "Dagger",
+        "atlas": [
+          4,
+          5
+        ]
+      },
+      {
+        "id": "weapon_06",
+        "name": "Hatchet",
+        "atlas": [
+          5,
+          5
+        ]
+      },
+      {
+        "id": "weapon_07",
+        "name": "Crystal Staff",
+        "atlas": [
+          6,
+          5
+        ]
+      },
+      {
+        "id": "weapon_08",
+        "name": "Scythe",
+        "atlas": [
+          7,
+          5
+        ]
+      },
+      {
+        "id": "ore_copper",
+        "name": "Copper Ore",
+        "atlas": [
+          0,
+          6
+        ]
+      },
+      {
+        "id": "ore_iron",
+        "name": "Iron Ore",
+        "atlas": [
+          1,
+          6
+        ]
+      },
+      {
+        "id": "ore_mythril",
+        "name": "Mythril Ore",
+        "atlas": [
+          2,
+          6
+        ]
+      },
+      {
+        "id": "gem_ruby",
+        "name": "Ruby",
+        "atlas": [
+          3,
+          6
+        ]
+      },
+      {
+        "id": "gem_sapphire",
+        "name": "Sapphire",
+        "atlas": [
+          4,
+          6
+        ]
+      },
+      {
+        "id": "gem_emerald",
+        "name": "Emerald",
+        "atlas": [
+          5,
+          6
+        ]
+      },
+      {
+        "id": "gem_amethyst",
+        "name": "Amethyst",
+        "atlas": [
+          6,
+          6
+        ]
+      },
+      {
+        "id": "drop_moth_dust",
+        "name": "Gloam Dust",
+        "atlas": [
+          7,
+          6
+        ]
+      },
+      {
+        "id": "drop_spitter_seed",
+        "name": "Bloom Seed",
+        "atlas": [
+          0,
+          7
+        ]
+      },
+      {
+        "id": "drop_horn",
+        "name": "Stonehorn Tusk",
+        "atlas": [
+          1,
+          7
+        ]
+      },
+      {
+        "id": "drop_silk",
+        "name": "Driplurk Silk",
+        "atlas": [
+          2,
+          7
+        ]
+      },
+      {
+        "id": "drop_colossus_core",
+        "name": "Colossus Core",
+        "atlas": [
+          3,
+          7
+        ]
+      },
+      {
+        "id": "key_bronze",
+        "name": "Bronze Key",
+        "atlas": [
+          4,
+          7
+        ]
+      },
+      {
+        "id": "key_silver",
+        "name": "Silver Key",
+        "atlas": [
+          5,
+          7
+        ]
+      },
+      {
+        "id": "key_boss",
+        "name": "Warden's Key",
+        "atlas": [
+          6,
+          7
+        ]
+      },
+      {
+        "id": "scroll_return",
+        "name": "Scroll of Return",
+        "atlas": [
+          7,
+          7
+        ]
+      },
+      {
+        "id": "scroll_ember",
+        "name": "Ember Scroll",
+        "atlas": [
+          0,
+          8
+        ]
+      },
+      {
+        "id": "potion_mana",
+        "name": "Mana Potion",
+        "atlas": [
+          1,
+          8
+        ]
+      },
+      {
+        "id": "potion_swift",
+        "name": "Swiftness Draught",
+        "atlas": [
+          2,
+          8
+        ]
+      }
+    ]
+  },
+  "nine_slice": {
+    "panel": {
+      "path": "res://assets/ui/panel.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ]
+    },
+    "button_normal": {
+      "path": "res://assets/ui/button_normal.png",
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    "button_hover": {
+      "path": "res://assets/ui/button_hover.png",
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    "button_pressed": {
+      "path": "res://assets/ui/button_pressed.png",
+      "margins": [
+        5,
+        5,
+        5,
+        5
+      ],
+      "content_offset": [
+        0,
+        1
+      ]
+    },
+    "bar_frame": {
+      "path": "res://assets/ui/bar_frame.png",
+      "margins": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "note": "fill interior (4px tall) with bar_fill_* tiled horizontally"
+    },
+    "tab_active": {
+      "path": "res://assets/ui/tab_active.png",
+      "margins": [
+        4,
+        4,
+        4,
+        2
+      ]
+    },
+    "tab_inactive": {
+      "path": "res://assets/ui/tab_inactive.png",
+      "margins": [
+        4,
+        5,
+        4,
+        2
+      ]
+    },
+    "tooltip": {
+      "path": "res://assets/ui/tooltip.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "nameplate": {
+      "path": "res://assets/ui/nameplate.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ]
+    }
+  },
+  "misc": {
+    "health_pip_full": "12x12",
+    "health_pip_empty": "12x12",
+    "slot": "20x20 inventory slot",
+    "slot_selected": "20x20",
+    "selector_0/1": "24x24 pulse frames, centre on slot",
+    "pointer": "16x16 mouse cursor, hotspot (1,1)"
+  },
+  "slots": {
+    "placeholders": {
+      "headgear": "res://assets/ui/slot_placeholder_headgear.png",
+      "top": "res://assets/ui/slot_placeholder_top.png",
+      "bottom": "res://assets/ui/slot_placeholder_bottom.png",
+      "cape": "res://assets/ui/slot_placeholder_cape.png",
+      "weapon": "res://assets/ui/slot_placeholder_weapon.png",
+      "accessory": "res://assets/ui/slot_placeholder_accessory.png"
+    },
+    "rarity_frames": {
+      "common": "res://assets/ui/slot_common.png",
+      "uncommon": "res://assets/ui/slot_uncommon.png",
+      "rare": "res://assets/ui/slot_rare.png",
+      "epic": "res://assets/ui/slot_epic.png",
+      "legendary": "res://assets/ui/slot_legendary.png"
+    },
+    "rarity_colours": {
+      "common": "#9a96a6",
+      "uncommon": "#8cc25a",
+      "rare": "#78a6da",
+      "epic": "#b88ae8",
+      "legendary": "#f5c45a"
+    }
+  },
+  "bars": {
+    "frame": "res://assets/ui/bar_frame.png",
+    "fills": {
+      "xp": "res://assets/ui/bar_fill_xp.png",
+      "hp": "res://assets/ui/bar_fill_hp.png",
+      "mana": "res://assets/ui/bar_fill_mana.png"
+    },
+    "fill_tile": [
+      8,
+      4
+    ]
+  },
+  "party_frame": {
+    "path": "res://assets/ui/party_frame.png",
+    "size": [
+      80,
+      24
+    ],
+    "portrait_rect": [
+      3,
+      3,
+      18,
+      18
+    ],
+    "name_rect": [
+      24,
+      4,
+      52,
+      6
+    ],
+    "hp_rect": [
+      24,
+      12,
+      52,
+      4
+    ],
+    "mana_rect": [
+      24,
+      17,
+      52,
+      4
+    ]
+  },
+  "menu_background": {
+    "path": "res://assets/ui/menu_background.png",
+    "size": [
+      640,
+      360
+    ],
+    "note": "left ~260px kept dark for menu buttons; no logo"
+  },
+  "icon_note": "Icons are full colour in a default dye; engine may modulate cloth items to match dye."
+}

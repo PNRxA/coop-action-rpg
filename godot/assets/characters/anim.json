@@ -1,0 +1,92 @@
+{
+  "cell": [
+    48,
+    48
+  ],
+  "anchor": [
+    24,
+    46
+  ],
+  "anchor_note": "feet bottom-centre; lowest opaque pixel row of standing frames is y=46",
+  "facing": "right",
+  "columns": 6,
+  "layer_order": [
+    "cape",
+    "hair_back",
+    "body",
+    "bottom",
+    "top",
+    "face",
+    "hair",
+    "headgear",
+    "weapon"
+  ],
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frames": 4,
+      "fps": 6,
+      "loop": true
+    },
+    "run": {
+      "row": 1,
+      "frames": 6,
+      "fps": 12,
+      "loop": true
+    },
+    "jump": {
+      "row": 2,
+      "frames": 2,
+      "fps": 10,
+      "loop": false
+    },
+    "fall": {
+      "row": 3,
+      "frames": 2,
+      "fps": 8,
+      "loop": true
+    },
+    "dash": {
+      "row": 4,
+      "frames": 2,
+      "fps": 14,
+      "loop": false
+    },
+    "slash_side": {
+      "row": 5,
+      "frames": 4,
+      "fps": 18,
+      "loop": false
+    },
+    "slash_up": {
+      "row": 6,
+      "frames": 4,
+      "fps": 18,
+      "loop": false
+    },
+    "slash_down": {
+      "row": 7,
+      "frames": 4,
+      "fps": 18,
+      "loop": false
+    },
+    "hurt": {
+      "row": 8,
+      "frames": 1,
+      "fps": 1,
+      "loop": false
+    },
+    "death": {
+      "row": 9,
+      "frames": 4,
+      "fps": 8,
+      "loop": false
+    },
+    "wall_slide": {
+      "row": 10,
+      "frames": 1,
+      "fps": 1,
+      "loop": true
+    }
+  }
+}
