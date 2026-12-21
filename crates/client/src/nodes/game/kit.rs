@@ -1128,6 +1128,8 @@ impl Game {
         amount: i32,
         by: Option<PlayerId>,
     ) -> i32 {
+        // The Sounding: Thin Air.
+        let amount = (amount * Self::sounding_heal_pct(s) / 100).max(1);
         let healed = s.player.bind_mut().heal(amount);
         if healed <= 0 {
             return 0;

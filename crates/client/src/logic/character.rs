@@ -116,6 +116,9 @@ pub struct Character {
     /// Professions: node harvest times, lifetime gathered / crafted counts. A defaulted field
     /// within save v5 (older saves load with none; their new skills start at level 1).
     pub prof: crate::logic::prof::ProfSave,
+    /// The Sounding (endgame): deepest fathoms, the run rewards were last paid in. A defaulted
+    /// field within save v5 (older saves load with none).
+    pub sounding: crate::logic::sounding::SoundingSave,
 }
 
 /// Result of using a kit item (Lorestone, movement unlock) from the bag.
@@ -156,6 +159,7 @@ impl Character {
             kit: KitSave::default(),
             quests: QuestSave::default(),
             prof: crate::logic::prof::ProfSave::default(),
+            sounding: crate::logic::sounding::SoundingSave::default(),
         };
         for def in [101, 301, 401] {
             let it = Item::new(def, 1);

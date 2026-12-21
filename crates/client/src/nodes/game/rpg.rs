@@ -77,6 +77,8 @@ impl Game {
         if pct > 0 {
             dmg = dmg * (100 + pct) / 100;
         }
+        // The Sounding: Glass Lantern.
+        dmg = (dmg * Self::sounding_dealt_pct(s) / 100).max(1);
         (dmg, p.weapon.knockback, crit)
     }
 

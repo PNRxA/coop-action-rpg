@@ -565,6 +565,23 @@ impl ZoneDef {
     }
 
     /// The zone's fast-travel waypoint, if it has one.
+    /// A copy of this zone under another id and name with every exit walled up (Sounding
+    /// rooms, `logic/sounding.rs`).
+    pub fn walled_copy(&self, id: &str, name: &str) -> ZoneDef {
+        let mut z = self.clone();
+        for i in 0..z.cells.len() {
+            if z.exit_cells[i] != 0 {
+                z.cells[i] = Cell::Solid;
+                z.exit_cells[i] = 0;
+            }
+        }
+        z.exits.clear();
+        z.id = id.to_owned();
+        z.name = name.to_owned();
+        z.start = false;
+        z
+    }
+
     pub fn waypoint(&self) -> Option<&ZoneObject> {
         self.objects.iter().find(|o| o.kind == ObjKind::Waypoint)
     }

@@ -270,7 +270,9 @@ impl Game {
         } else {
             let roll_seed =
                 mix(seed ^ id.0.wrapping_mul(0x9e37_79b9) ^ lives.wrapping_mul(0x85eb_ca6b));
-            tuning.roll(roll_seed, players, forced || all)
+            // The Sounding's Elite Tide: every third spawner is an elite.
+            let tide = s.sounding.scaling().elite_third && id.0 % 3 == 0;
+            tuning.roll(roll_seed, players, forced || all || tide)
         };
         e.bind_mut().set_elite(elite);
         let base = e.bind().base_max_hp();
@@ -305,7 +307,8 @@ impl Game {
             let e = e.bind();
             (e.elite(), e.center(), e.is_boss())
         };
-        if elite == Elite::Volatile {
+        // Volatile elites, and every foe under the Sounding's Volatile Deep.
+        if elite == Elite::Volatile || (s.sounding.scaling().volatile && !boss) {
             let kind = crate::logic::enemy_ai::projectile_id("blast");
             let fuse = catalog().elite.blast_delay;
             self.enc_fire(s, eid, kind, center, V2::ZERO, fuse);

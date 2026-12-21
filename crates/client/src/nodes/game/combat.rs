@@ -626,6 +626,8 @@ impl Game {
             raw
         };
         let raw = (raw * (100 - s.skills.aura_in.defence_pct.clamp(0, 50)) / 100).max(1);
+        // The Sounding: Glass Lantern.
+        let raw = (raw * Self::sounding_taken_pct(s) / 100).max(1);
         // Defence from the RPG stats (CombatProfile::damage_taken), then shells / the locket.
         let amount = self.character.combat().damage_taken(raw);
         let before_shell = amount;

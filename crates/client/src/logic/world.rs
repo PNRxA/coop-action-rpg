@@ -169,7 +169,8 @@ impl WorldDef {
     /// Bounding box of all zones in world tiles: (min_x, min_y, max_x, max_y).
     pub fn bounds(&self) -> (i32, i32, i32, i32) {
         let mut b = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
-        for z in self.zones.values() {
+        // Sounding rooms (built at runtime) are not places on the map.
+        for z in self.zones.values().filter(|z| !super::sounding::is_room(&z.id)) {
             let r = map_rect(z);
             b.0 = b.0.min(r.x0);
             b.1 = b.1.min(r.y0);

@@ -97,6 +97,9 @@ pub fn build(
 
     let mut names = Vec::new();
     for z in world.zones.values() {
+        if crate::logic::sounding::is_room(&z.id) {
+            continue;
+        }
         if !discovered.contains(&z.id) && z.id != current {
             continue;
         }

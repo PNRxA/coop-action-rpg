@@ -49,6 +49,7 @@ pub mod sheet;
 pub mod shop;
 pub mod skills;
 pub mod social;
+pub mod sounding;
 pub mod stats;
 pub mod text_lint;
 pub mod trade;

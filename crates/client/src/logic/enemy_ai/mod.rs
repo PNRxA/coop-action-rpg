@@ -43,6 +43,38 @@ use super::math::{V2, approach};
 /// (0 = use the roster's value).
 static RESPAWN_OVERRIDE: AtomicU32 = AtomicU32::new(0);
 
+/// The Sounding's room rules (`logic/sounding.rs`): HP, damage and speed multipliers and the
+/// respawn delay (f32 bits; 0 = not in a Sounding room). Every client sets them from the zone
+/// id when it enters a zone, so they agree without messages.
+static ROOM_HP: AtomicU32 = AtomicU32::new(0);
+static ROOM_DMG: AtomicU32 = AtomicU32::new(0);
+static ROOM_SPEED: AtomicU32 = AtomicU32::new(0);
+static ROOM_RESPAWN: AtomicU32 = AtomicU32::new(0);
+
+/// Sets (or clears, with `None`) the current zone's Sounding rules.
+pub fn set_room_rules(s: Option<&super::sounding::Scaling>) {
+    let (hp, dmg, speed, respawn) = match s {
+        Some(s) => (
+            s.hp_mul,
+            s.dmg_mul,
+            s.speed_mul,
+            s.respawn.unwrap_or(f32::INFINITY),
+        ),
+        None => (0.0, 0.0, 0.0, 0.0),
+    };
+    ROOM_HP.store(hp.to_bits(), Ordering::Relaxed);
+    ROOM_DMG.store(dmg.to_bits(), Ordering::Relaxed);
+    ROOM_SPEED.store(speed.to_bits(), Ordering::Relaxed);
+    ROOM_RESPAWN.store(respawn.to_bits(), Ordering::Relaxed);
+}
+
+fn room_mul(a: &AtomicU32) -> f32 {
+    match f32::from_bits(a.load(Ordering::Relaxed)) {
+        v if v > 0.0 => v,
+        _ => 1.0,
+    }
+}
+
 /// Overrides the respawn delay of every regular enemy (smoke tests that need repeated kills).
 pub fn set_respawn_override(secs: Option<f32>) {
     RESPAWN_OVERRIDE.store(secs.map_or(0, |s| s.max(0.1).to_bits()), Ordering::Relaxed);
@@ -506,6 +538,11 @@ impl EnemyBrain {
     /// Unscaled max HP: kind x level x elite.
     pub fn base_max_hp(&self) -> i32 {
         let hp = catalog().level_scaling.hp(self.def.hp, self.level);
+        let hp = if self.def.is_boss() {
+            hp
+        } else {
+            ((hp as f32) * room_mul(&ROOM_HP)).round() as i32
+        };
         if self.elite.is_elite() {
             ((hp as f32) * Self::catalog_elite().hp_mul).round() as i32
         } else {
@@ -516,6 +553,11 @@ impl EnemyBrain {
     /// Damage scaled by level and elite (not by player count; the victim does that).
     pub fn scale_damage(&self, base: i32) -> i32 {
         let d = catalog().level_scaling.damage(base, self.level);
+        let d = if d > 0 {
+            ((d as f32) * room_mul(&ROOM_DMG)).round().max(1.0) as i32
+        } else {
+            d
+        };
         if self.elite.is_elite() && d > 0 {
             ((d as f32) * Self::catalog_elite().damage_mul).round() as i32
         } else {
@@ -559,10 +601,11 @@ impl EnemyBrain {
 
     /// Movement/recovery multiplier (fast elites).
     pub fn speed_mul(&self) -> f32 {
+        let room = room_mul(&ROOM_SPEED);
         if self.elite == Elite::Fast {
-            Self::catalog_elite().fast_mul
+            Self::catalog_elite().fast_mul * room
         } else {
-            1.0
+            room
         }
     }
 
@@ -846,7 +889,11 @@ impl EnemyBrain {
     /// Seconds a dead enemy of this kind stays dead (bosses: their rematch delay).
     pub fn respawn_secs(&self) -> f32 {
         let o = RESPAWN_OVERRIDE.load(Ordering::Relaxed);
-        if o != 0 && !self.def.is_boss() {
+        let room = ROOM_RESPAWN.load(Ordering::Relaxed);
+        if room != 0 && !self.def.is_boss() {
+            // Inside a Sounding run the fallen stay down (Pack Hunters: they rise again).
+            f32::from_bits(room)
+        } else if o != 0 && !self.def.is_boss() {
             f32::from_bits(o)
         } else {
             self.def.respawn
@@ -860,8 +907,9 @@ impl EnemyBrain {
 
     /// Zone memory: a dead enemy's remaining time, from a snapshot (minions keep sleeping).
     pub fn set_respawn_in(&mut self, secs: f32) {
-        if !self.alive() && !self.summon_only && secs.is_finite() {
-            self.respawn_t = secs.max(0.0);
+        // A negative countdown on the wire means "never" (dormant minions, Sounding rooms).
+        if !self.alive() && !self.summon_only && secs.is_finite() && secs >= 0.0 {
+            self.respawn_t = secs;
         }
     }
 
