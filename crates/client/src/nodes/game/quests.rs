@@ -36,7 +36,7 @@ use crate::nodes::dialogue_box::{DialogueBox, NPCS_MANIFEST};
 use crate::nodes::quest_hud::{QuestHud, Tracked};
 use crate::nodes::sheet_sprite::SheetSprite;
 use crate::nodes::zone_view::z;
-use crate::nodes::{audio, gv, prefs, theme};
+use crate::nodes::{audio, gv, theme};
 
 /// How close (px, horizontally) the player must be to talk.
 const TALK_REACH: f32 = 22.0;
@@ -271,14 +271,6 @@ impl QuestWorld for CharWorld<'_> {
     }
     fn discovered(&self, _: DiscoverWhat, _: Option<&str>) -> u32 {
         0
-    }
-}
-
-/// Key label for `{action}` tokens: `[Space]`.
-fn key_label(action: &str) -> String {
-    match prefs::prompt_bind(action) {
-        Some(b) => format!("[{}]", b.label()),
-        None => format!("[{action}]"),
     }
 }
 
@@ -829,7 +821,7 @@ impl Game {
             cat.npc(&view.speaker)
                 .map_or("mid".to_owned(), |d| d.voice.clone())
         };
-        let text = fill_keys(&view.text, &key_label);
+        let text = fill_keys(&view.text, &crate::nodes::prefs::key_label);
         t.ui.show_line(&name, &role, color, &portrait, &text);
         t.choices = view.choices;
         t.sel = 0;
@@ -1224,7 +1216,7 @@ fn tracked_view(cat: &QuestCatalog, q: &QuestSave) -> Option<Tracked> {
     let step = def.steps.get(p.step)?;
     let mut lines: Vec<(String, bool, bool)> = step_lines(def, p)
         .into_iter()
-        .map(|(t, d, o)| (fill_keys(&t, &key_label), d, o))
+        .map(|(t, d, o)| (fill_keys(&t, &crate::nodes::prefs::key_label), d, o))
         .collect();
     if p.failed {
         lines.push(("Out of time - talk to the giver".into(), false, false));

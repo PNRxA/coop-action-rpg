@@ -266,7 +266,13 @@ impl Game {
             interact = hold;
         } else if !self.opts.bot && !s.social.captures_input() {
             let i = Input::singleton();
-            interact = i.is_action_pressed("interact");
+            // Hold Interact revives; not while it means something else: Back in a menu or a
+            // dialogue, ability slot 3 with the modifier, or a skill check in progress.
+            interact = i.is_action_pressed("interact")
+                && !self.menu_is_open()
+                && !s.quests.dialogue_open()
+                && !i.is_action_pressed("ability_mod")
+                && !self.prof_busy(s);
             if i.is_action_just_pressed("ping") {
                 let kind = if s.combat.vitals.is_downed() { 1 } else { 0 };
                 let feet = s.player.bind().feet();
@@ -688,7 +694,7 @@ impl Game {
                     bleed_out: bleed,
                 }));
                 audio::play(ev::DIED);
-                s.toast("You're down! A teammate can revive you (hold E near you)");
+                s.toast("You're down! A teammate can revive you (they hold Interact next to you)");
                 godot_print!("[combat] downed");
             }
             Some(LifeEvent::Died) => {
@@ -1028,7 +1034,14 @@ impl Game {
                         s.combat.tuning.coop.revive_radius,
                     );
                     match downed_near {
-                        Some(t) => (format!("Hold E to revive {}", s.remote_name(t)), None),
+                        Some(t) => (
+                            format!(
+                                "Hold {} to revive {}",
+                                crate::nodes::prefs::key_label("interact"),
+                                s.remote_name(t)
+                            ),
+                            None,
+                        ),
                         None => (String::new(), None),
                     }
                 }
@@ -1677,7 +1690,10 @@ impl Game {
                 if let Some(r) = s.remotes.get(&from) {
                     audio::play_at(ev::DIED, r.bind().feet());
                 }
-                s.toast(format!("{name} is down! Hold E next to them to revive"));
+                s.toast(format!(
+                    "{name} is down! Hold {} next to them to revive",
+                    crate::nodes::prefs::key_label("interact")
+                ));
             }
             GameEvent::PlayerDied => {
                 let name = s.remote_name(from);
