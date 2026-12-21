@@ -250,6 +250,13 @@ chest, mirrored for left), `hit_spark`, `land_dust` (land + jump), `dash_puff`, 
 `player_hurt`). Any missing sheet falls back to a generated placeholder (polygons /
 `CPUParticles2D`). Sheets are white/neutral and tinted in-game where needed.
 
+The three Galewell abilities have their own effect sheets (`tools/artgen/vfx.py`
+`build_gale_abilities`): `ability_gale_lance` (32x16, turned along its flight),
+`ability_sough_vortex` and `ability_updraft_whirl` (48x48, scaled to the area); `KitFx` draws
+them instead of its generic ball / cloud / ring (`nodes/kit_fx.rs` `ABILITY_ART`). The act 4
+relics, Sough Vortex and the Galeborn gear have their own icons (`tools/artgen/gale_icons.py`;
+gear icons through the `icon` field of `professions.json` gear).
+
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
 lighting model through the global uniform `lantern_lift`, declared in `project.godot`
