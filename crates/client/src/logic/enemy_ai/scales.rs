@@ -50,6 +50,10 @@ const TIP_WITHIN: f32 = 0.4;
 /// at this height and speed that much could not be jumped: they are light, the drum is what hits.)
 const WHIRL_HURTS: V2 = V2::new(60.0, 38.0);
 const WHIRL_BODY: V2 = V2::new(88.0, 44.0);
+/// A pan comes down at least this far from the arena's walls (half a pan, and its wave).
+const PAN_ROOM: f32 = 24.0;
+/// It steps back from a wall until the spot is about under the drawn pan.
+const PAN_OFF: f32 = 10.0;
 /// Waves leave the beam's middle this far out.
 const WAVE_AT: f32 = 40.0;
 
@@ -217,29 +221,38 @@ pub(super) fn ringing(b: &EnemyBrain) -> bool {
     is(b) && b.alive() && matches!(b.mode, Mode::PhaseShift | Mode::Intro)
 }
 
-/// Its body doesn't hurt: from the tell of a tip until it is level again.
+/// Its body doesn't hurt: from the tell of a tip until it is level again, also when a stagger or a
+/// phase change ends it (`n` stays Tip only while there is something to level out).
 pub(super) fn harmless(b: &EnemyBrain) -> bool {
-    is(b) && b.n == AttackId::Tip && b.attacking()
+    is(b)
+        && b.n == AttackId::Tip
+        && (b.attacking() || matches!(b.mode, Mode::Stunned | Mode::PhaseShift))
 }
 
-/// The box of the pan or the sweep while it is live.
-pub(super) fn strike_box(b: &EnemyBrain) -> Option<[f32; 4]> {
+/// What the dropped pan hits while it is live: the marked spot (`aim`), wherever that is.
+pub(super) fn pan_rect(b: &EnemyBrain) -> Option<Rect> {
     let bp = &b.def.ai.boss;
-    match b.n {
-        AttackId::Pan => {
-            let since = bp.pan_time - b.t;
-            (bp.pan_impact..bp.pan_impact + bp.pan_live)
-                .contains(&since)
-                .then_some(bp.pan_box)
-        }
-        AttackId::Swing => {
-            let since = bp.swing_time - b.t;
-            (bp.swing_from..bp.swing_from + bp.swing_live)
-                .contains(&since)
-                .then_some(bp.swing_box)
-        }
-        _ => None,
-    }
+    let since = bp.pan_time - b.t;
+    let live = bp.pan_impact..bp.pan_impact + bp.pan_live;
+    (is(b) && b.n == AttackId::Pan && live.contains(&since))
+        .then(|| Rect::from_feet(b.aim, bp.pan_box[2], bp.pan_box[3]))
+}
+
+/// The box of the sweep while it is live.
+pub(super) fn swing_box(b: &EnemyBrain) -> Option<[f32; 4]> {
+    let bp = &b.def.ai.boss;
+    let since = bp.swing_time - b.t;
+    (bp.swing_from..bp.swing_from + bp.swing_live)
+        .contains(&since)
+        .then_some(bp.swing_box)
+}
+
+/// Where a pan would come down, and how far (px) beyond the last place that leaves its waves room.
+fn pan_spot(b: &EnemyBrain, x: f32) -> (f32, f32) {
+    let bp = &b.def.ai.boss;
+    let at = x + f32::from(b.facing) * bp.pan_at - b.home.x;
+    let most = bp.arena_half - PAN_ROOM;
+    (b.home.x + at.clamp(-most, most), (at.abs() - most).max(0.0))
 }
 
 /// The spot under the hauled-up pan (its warning, on every client).
@@ -333,6 +346,11 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                     return Drive::ground(off.signum() * def.speed * sp * 2.0);
                 }
                 b.face_toward(t.x, s.pos.x);
+                if a == AttackId::Pan && pan_spot(b, s.pos.x).1 > PAN_OFF {
+                    // Too close to a wall: a few steps back, still facing him.
+                    let back = (b.home.x - s.pos.x).signum();
+                    return Drive::ground(back * def.speed * sp * 2.0);
+                }
                 b.r = b.r.wrapping_add(1);
                 if a == AttackId::Swing && dx.abs() > bp.swing_range || a == AttackId::None {
                     a = AttackId::Weights;
@@ -369,8 +387,7 @@ fn on_ledge(b: &EnemyBrain, s: &Sense, t: V2) -> bool {
 
 fn start(b: &mut EnemyBrain, s: &Sense, a: AttackId, t: V2) {
     let aim = if a == AttackId::Pan {
-        let at = b.def.ai.boss.pan_at;
-        V2::new(s.pos.x + f32::from(b.facing) * at, b.home.y)
+        V2::new(pan_spot(b, s.pos.x).0, b.home.y)
     } else {
         t
     };

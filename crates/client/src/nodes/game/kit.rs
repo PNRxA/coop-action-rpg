@@ -1234,7 +1234,7 @@ impl Game {
         let boxes: Vec<(EntityId, crate::logic::math::Rect)> = s
             .enemies
             .iter()
-            .filter(|(_, e)| e.bind().alive())
+            .filter(|(_, e)| e.bind().brain().touchable())
             .map(|(id, e)| (*id, e.bind().hurtbox()))
             .collect();
         let solids = s.level.solids.clone();

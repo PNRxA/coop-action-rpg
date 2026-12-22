@@ -879,7 +879,7 @@ impl Game {
         let boxes: Vec<(EntityId, crate::logic::math::Rect)> = s
             .enemies
             .iter()
-            .filter(|(_, e)| e.bind().alive())
+            .filter(|(_, e)| e.bind().brain().touchable())
             .map(|(id, e)| (*id, e.bind().hurtbox()))
             .collect();
         for (key, eid, vel) in s.enc.shots.friendly_hits(&boxes) {

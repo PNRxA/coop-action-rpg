@@ -136,15 +136,13 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     let Some(t) = target else {
         b.mode = Mode::Idle;
         let to = if b.r == 1 { where_is(b, s) } else { None };
-        if b.blocked_ahead(s) {
-            b.facing = -b.facing;
-        } else if let Some(p) = to.filter(|p| (p.x - s.pos.x).abs() > 60.0) {
-            // It keeps up with whoever it is tied to.
-            b.face_toward(p.x, s.pos.x);
-        } else if (s.pos.x - b.home.x).abs() > ap.patrol_radius {
-            b.facing = if s.pos.x > b.home.x { -1 } else { 1 };
+        // It keeps up with whoever it is tied to.
+        if let Some(p) = to.filter(|p| (p.x - s.pos.x).abs() > 60.0)
+            && let Some(d) = b.walk_to(s, p.x)
+        {
+            return d;
         }
-        return Drive::ground(f32::from(b.facing) * def.speed * fast);
+        return b.patrol(s);
     };
     b.mode = Mode::Chase;
     let dx = t.x - s.pos.x;
@@ -173,11 +171,8 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         None if dx.abs() < ap.keep_away => s.pos.x - dx.signum() * 40.0,
         None => s.pos.x,
     };
-    if (to - s.pos.x).abs() > 8.0 {
-        b.facing = if to > s.pos.x { 1 } else { -1 };
-        if !b.blocked_ahead(s) {
-            return Drive::ground(f32::from(b.facing) * b.chase_speed() * fast);
-        }
+    if let Some(d) = b.walk_to(s, to) {
+        return d;
     }
     b.face_toward(t.x, s.pos.x);
     brake

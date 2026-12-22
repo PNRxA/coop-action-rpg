@@ -122,12 +122,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     let blocked = b.blocked_ahead(s);
     let Some(t) = target else {
         b.mode = Mode::Idle;
-        if blocked {
-            b.facing = -b.facing;
-        } else if (s.pos.x - b.home.x).abs() > ap.patrol_radius {
-            b.facing = if s.pos.x > b.home.x { -1 } else { 1 };
-        }
-        return Drive::ground(f32::from(b.facing) * def.speed * fast);
+        return b.patrol(s);
     };
     b.mode = Mode::Chase;
     b.face_toward(t.x, s.pos.x);
