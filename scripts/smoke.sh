@@ -258,9 +258,16 @@ BASE_PORT="${SMOKE_PORT:-$((20000 + RANDOM % 20000))}"
 # other through the wall clock, and --fixed-fps disables real-time sync (--max-fps does not
 # bring it back headless), so their scripts wait on log events instead of fixed sleeps.
 gd() {
-  local pace=()
+  local pace=() ev=()
   [ -z "${URL:-}" ] && pace=(--fixed-fps 60)
-  "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@"
+  # World events follow the wall clock: one starting in a stage's zone toughens or replaces its
+  # enemies and has failed combat, skills and quest-open that way. Every game launch that does not
+  # ask for an event of its own gets them pinned to the hub, far apart.
+  case " $* " in
+    *" --world-event="*) ;;
+    *" -- "*) ev=(--world-event=vigil@hub:100000:60) ;;
+  esac
+  "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@" "${ev[@]}"
 }
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
 no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
