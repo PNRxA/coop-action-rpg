@@ -1123,11 +1123,13 @@ mod tests {
                         }
                     }
                     let r = g.explore(&[entry.arrival]);
-                    let foes = z.objects.iter().filter_map(|o| match &o.kind {
-                        ObjKind::Enemy(EnemySpawn { summon: false, .. }) => Some(o),
-                        _ => None,
-                    });
-                    let foes: Vec<&ZoneObject> = foes.collect();
+                    let foes: Vec<&ZoneObject> = z
+                        .objects
+                        .iter()
+                        .filter(|o| {
+                            matches!(&o.kind, ObjKind::Enemy(EnemySpawn { summon: false, .. }))
+                        })
+                        .collect();
                     let before = left.len();
                     left.retain(|(gate, n)| {
                         let counted = foes.iter().filter(|f| {
