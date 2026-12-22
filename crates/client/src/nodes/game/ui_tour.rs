@@ -22,9 +22,13 @@ use std::cell::RefCell;
 use godot::classes::{DisplayServer, Os};
 use godot::prelude::*;
 
+use coop_protocol::{EquipSlot, Rarity};
+
 use super::Game;
 use super::menus::Tab;
 use super::station::Screen;
+use crate::logic::items::Item;
+use crate::logic::stats::WeaponClass;
 use crate::nodes::combat_hud::PartyEntry;
 
 /// Made-up HUD content for the busy-HUD shots (read by the combat HUD and the boss bar).
@@ -34,6 +38,8 @@ pub(crate) struct Fake {
     pub boss: Option<(String, i32, i32, u8, u8)>,
     /// The real bag while a step shows a made-up one.
     pub bag: Option<crate::logic::inventory::Inventory>,
+    /// The real weapon while the ranged steps wield theirs.
+    pub weapon: Option<Option<crate::logic::items::Item>>,
     /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
     pub trial: bool,
 }
@@ -184,6 +190,62 @@ const FULL_PARTY: [(&str, &str); 11] = [
     ("Thistle", "chime_spires"),
 ];
 
+/// The item of the tour's ranged steps: the longest name of `class`, legendary (three affixes).
+fn ranged_item(g: &mut Game, class: WeaponClass) -> Option<Item> {
+    let def = crate::logic::items::ITEM_DB
+        .iter()
+        .filter(|d| d.weapon_class() == Some(class))
+        .max_by_key(|d| (d.name.len(), d.id))?;
+    let rarity = Some(Rarity::Legendary);
+    let s = g.session.as_mut()?;
+    Some(crate::logic::dev::content::make(
+        def.id, rarity, 50, &mut s.rng,
+    ))
+}
+
+/// Wields a ranged weapon of `class` (the real one comes back with [`unwield`]).
+fn wield(g: &mut Game, class: WeaponClass) {
+    let Some(it) = ranged_item(g, class) else {
+        return;
+    };
+    let was = g.character.equipment.insert(EquipSlot::Weapon, it);
+    fake(|f| {
+        f.weapon.get_or_insert(was);
+    });
+    with_session(g, |g, s| g.apply_character(s));
+}
+
+fn unwield(g: &mut Game) {
+    match fake(|f| f.weapon.take()) {
+        Some(Some(it)) => {
+            g.character.equipment.insert(EquipSlot::Weapon, it);
+        }
+        Some(None) => {
+            g.character.equipment.remove(&EquipSlot::Weapon);
+        }
+        None => return,
+    }
+    if let Some(bag) = fake(|f| f.bag.take()) {
+        g.character.bag = bag;
+    }
+    with_session(g, |g, s| g.apply_character(s));
+}
+
+/// A ranged skill's tree, its longest node text in the details column.
+fn ranged_tree(g: &mut Game, class: WeaponClass) {
+    let id = crate::logic::skills::data::class_key(class);
+    let Some(def) = crate::logic::skills::data::skills()
+        .skills
+        .iter()
+        .find(|s| s.weapon.as_deref() == Some(id))
+    else {
+        return;
+    };
+    g.act_open_tree(&def.id);
+    let longest = (0..def.tree.len()).max_by_key(|i| def.tree[*i].name.len());
+    g.menu_focus(super::menus::Focus::Node(longest.unwrap_or(0)));
+}
+
 /// Earlier steps a step builds on (it only turns a page of their screen).
 fn needs(name: &str) -> &'static [&'static str] {
     match name {
@@ -192,6 +254,19 @@ fn needs(name: &str) -> &'static [&'static str] {
         "hud_dialogue_toast" => &["hud_hub", "hud_dialogue"],
         "menu_kit_full" => &["hud_hub", "menu_inventory", "menu_wardrobe"],
         "menu_skill_tree" => &["hud_hub", "menu_inventory", "menu_skills"],
+        "hud_hint_ranged" => &["hud_hub", "ranged_done"],
+        "menu_ranged_bag" | "hud_hint_ranged_busy" => {
+            &["hud_hub", "hud_hint_ranged", "ranged_done"]
+        }
+        n if n.starts_with("menu_ranged_") => &[
+            "hud_hub",
+            "hud_hint_ranged",
+            "menu_ranged_bag",
+            "ranged_done",
+        ],
+        n if n.contains("_ranged") || n == "ranged_done" => {
+            &["hud_hub", "hud_hint_ranged", "ranged_done"]
+        }
         n if n.starts_with("menu_") => &["hud_hub", "menu_inventory"],
         n if n.starts_with("dressing_") => &["hud_hub", "dressing_room"],
         "pause_settings" => &["hud_hub", "pause_menu"],
@@ -543,6 +618,110 @@ fn steps() -> Vec<Step> {
         }),
         ("social_inspect_done", 10, |g| {
             with_session(g, |g, s| g.ui_tour_inspect(s, true));
+        }),
+        // A character with a ranged weapon: the quiver and its hint, tooltip and comparison, the
+        // skill list and trees, stations, looks.
+        ("hud_hint_ranged", 40, |g| {
+            close_all(g);
+            fake(|f| *f = Fake::default());
+            wield(g, WeaponClass::Bow);
+            g.hints_show("ranged", true);
+        }),
+        // The same beside a full party list, a boss bar and a world event.
+        ("hud_hint_ranged_busy", 60, |g| {
+            fake(|f| {
+                f.party = (1..8).map(|i| party_row(i, "Bramblewick", None)).collect();
+                f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
+            });
+            g.hints_show("ranged", true);
+        }),
+        ("menu_ranged_bag", 30, |g| {
+            fake(|f| {
+                f.party.clear();
+                f.boss = None;
+            });
+            g.hints_clear();
+            let real = g.character.bag.clone();
+            fake(|f| {
+                f.bag.get_or_insert(real);
+            });
+            let mut at = None;
+            for c in [WeaponClass::Arbalest, WeaponClass::Sling, WeaponClass::Bow] {
+                if let Some(it) = ranged_item(g, c) {
+                    let _ = g.character.bag.add(it);
+                }
+                at = at.or_else(|| {
+                    g.character
+                        .bag
+                        .iter()
+                        .find(|(_, it)| {
+                            it.def().and_then(|d| d.weapon_class()) == Some(WeaponClass::Arbalest)
+                        })
+                        .map(|(i, _)| i)
+                });
+            }
+            g.open_menu(Tab::Inventory);
+            g.menu_focus(super::menus::Focus::Bag(at.unwrap_or(0)));
+        }),
+        ("menu_ranged_worn", 20, |g| {
+            g.menu_focus(super::menus::Focus::Equip(EquipSlot::Weapon))
+        }),
+        ("menu_ranged_character", 20, |g| {
+            g.menu_set_tab(Tab::Character)
+        }),
+        ("menu_ranged_skills", 20, |g| {
+            g.menu_set_tab(Tab::Skills);
+            let last = crate::logic::skills::data::skills().skills.len() - 1;
+            g.menu_focus(super::menus::Focus::Skill(last));
+        }),
+        ("menu_ranged_tree_bow", 20, |g| {
+            ranged_tree(g, WeaponClass::Bow)
+        }),
+        ("menu_ranged_tree_arbalest", 20, |g| {
+            ranged_tree(g, WeaponClass::Arbalest)
+        }),
+        ("menu_ranged_tree_sling", 20, |g| {
+            ranged_tree(g, WeaponClass::Sling)
+        }),
+        ("menu_ranged_kit", 20, |g| g.menu_set_tab(Tab::Abilities)),
+        ("station_ranged_craft", 30, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Forge);
+            g.station_tour_focus(0, "Arbalest");
+        }),
+        ("station_ranged_upgrade", 20, |g| {
+            g.station_tour_focus(1, "Arbalest")
+        }),
+        ("station_ranged_reroll", 20, |g| {
+            g.station_tour_focus(2, "Arbalest")
+        }),
+        ("station_ranged_sell", 20, |g| {
+            close_all(g);
+            g.open_station_here(Screen::Shop);
+            g.station_tour_focus(1, "Sling");
+        }),
+        ("station_ranged_items", 20, |g| {
+            close_all(g);
+            for d in crate::logic::items::ITEM_DB {
+                if d.weapon_class().is_some_and(|c| c.is_ranged()) {
+                    g.account().compendium.items.insert(d.id);
+                    g.account().compendium.looks.extend(d.visual);
+                }
+            }
+            g.open_station_here(Screen::Compendium);
+            g.station_tour_focus(1, "Arbalest");
+        }),
+        ("station_ranged_looks", 20, |g| {
+            g.station_tour_focus(2, "Sling")
+        }),
+        ("dressing_ranged", 30, |g| {
+            close_all(g);
+            g.open_dressing(false);
+            g.dressing_set_tab(super::dressing::DTab::Weapon, 0);
+        }),
+        ("ranged_done", 10, |g| {
+            close_all(g);
+            unwield(g);
         }),
         // Lodgings (last: it travels into the room): the hub door, Bram's cart, the room, its
         // ledger, edit mode, the trophies, the guest book and signing it.

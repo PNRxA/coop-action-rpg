@@ -105,7 +105,7 @@ Eight directions from the movement keys / left stick (neutral = the way you face
 and in the air. The shot then bends to the nearest foe with a clear line inside a narrow cone
 (`assist_deg`). Extra: **Aim** (hold: `aim`, L / F on the keyboard) plants your feet so the
 direction keys only aim, and shows the flight line (a sling shows its arc whenever it is wound up).
-Straight down on the ground means down ahead. The aim leads a moving foe, and a lobbed stone is thrown
+Straight down on the ground means down ahead. The aim leads a moving foe (the bracket stays on the foe), and a lobbed stone is thrown
 above its target at the arc its power allows; without a target a level throw leaves `loft_deg` upwards.
 While anything of this is going on, Up is a direction: it opens nothing. On a gamepad the **right stick** aims freely
 at any angle and shoots while it is pushed (for draw weapons: push to draw, let go to loose).
@@ -185,7 +185,8 @@ stone_skip stone_shatter shot_hit_flesh shot_hit_stone shot_hit_shield quiver_em
 network, poses, sounds, the test bot), `nodes/ranged_fx.rs` (all world art in one canvas item),
 `nodes/quiver_hud.rs`. `--weapon=bow|arbalest|sling|<item id>[:item level]` wields one from the start;
 `--bot --fight` then fights with it. Log lines: `[ranged] loosed seq= shot= aim= draw= [full] [at e=]`,
-`hit e= seq= dist= bounces= dmg=`, `ended seq= how= at=`, `remote shot by #`, `remote ended by #`. Smoke
+`hit e= seq= dist= bounces= dmg=`, `ended seq= how= at=`, `remote shot by #`, `remote ended by #`. `--shot-storm=N` keeps N shots of every
+kind in the air (perf scene `ranged-storm`, [PERFORMANCE.md](PERFORMANCE.md#ranged-combat)). Smoke
 stages `ranged-bow`, `-arbalest`, `-sling`, `-gate`, `-coop`. The dev cheat `infinite` keeps the quiver
 full; the debug view's hitbox layer shows shots. For the pilot: `View::ranged` (quiver, draw, ready) and
 `Keys::aim`.

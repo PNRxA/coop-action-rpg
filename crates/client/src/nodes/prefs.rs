@@ -379,9 +379,16 @@ fn bind_text(action: &str) -> String {
     }
 }
 
+/// Prompts are for a gamepad and Aim has no button there: the right stick aims.
+pub fn stick_aims() -> bool {
+    let bound = |b: Option<Bind>| matches!(b, Some(Bind::Button { .. } | Bind::Axis { .. }));
+    prompt_device() == Device::Gamepad && !bound(prompt_bind("aim"))
+}
+
 /// The prompt binding of `action` as text: `[E]`, `[B]` (for text-only prompts and toasts).
 pub fn key_label(action: &str) -> String {
     match prompt_bind(action) {
+        _ if action == "aim" && stick_aims() => "[right stick]".to_owned(),
         Some(b) => format!("[{}]", b.label()),
         None => {
             // On a gamepad the bar and Hearthmend are the ability modifier plus a face button
