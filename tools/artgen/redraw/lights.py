@@ -2,7 +2,7 @@
 
 Pools and shaft are white with the falloff in alpha; the engine tints them. Their reach and mean brightness
 matter for play (how far you see), so the band limits are tuned to them. Haze is drawn as banks of flat tones
-that tile every 640 px; dots only join two tones. The haze of the ruins is in ruins_bg.py.
+that tile every 640 px; dots only join two tones. The haze of the ruins and the caverns is in ruins_bg.py and crystal_bg.py.
 """
 from __future__ import annotations
 
@@ -106,25 +106,6 @@ def heaps(base, puffs):
     return top
 
 
-def fog_crystal():
-    """Cold thin sheets that hang level above a flat floor of mist, with a few glassy splinters."""
-    z = Haze(hx("78aadc"), hx("5c86c4"))
-    for top, alpha, waves, far in ((66, 32, ((2, 5, 0.1), (5, 2, 0.4)), True),
-                                   (89, 64, ((3, 4, 0.6), (4, 2, 0.2)), False),
-                                   (103, 100, ((2, 3, 0.35), (5, 2, 0.8)), False), (113, 134, ((3, 2, 0.9), (7, 1, 0.3)), False)):
-        # the top line moves in level steps of 2 px: a sheet, not a hill
-        z.bank(np.floor((top + turn_wave(X / W, *waves)) / 2) * 2, alpha, soft=4, far=far)
-    for cx, y, back, front, thick, alpha, far in (
-            (90, 44, 110, 70, 7, 32, True), (330, 36, 80, 120, 6, 32, True), (540, 47, 90, 60, 6, 32, True),
-            (200, 62, 100, 130, 7, 64, False), (455, 57, 120, 70, 6, 64, False), (20, 66, 60, 90, 6, 64, False),
-            (330, 79, 130, 90, 7, 100, False), (585, 76, 80, 110, 7, 100, False), (110, 84, 70, 100, 6, 100, False)):
-        z.sheet(cx, y, back, front, thick, alpha, power=0.7, far=far)
-    for cx, y, back, front, alpha in ((150, 53, 60, 16, 134), (394, 47, 18, 70, 134), (606, 63, 54, 14, 134),
-                                      (270, 72, 16, 52, 160), (498, 69, 64, 14, 160)):
-        z.sheet(cx, y, back, front, 4, alpha, lean=0.05, soft=0.6)
-    return z.done()
-
-
 def fog_foundry():
     """Warm sooty smoke that rolls: heads of uneven size, three banks deep, thin loose puffs above."""
     z = Haze(hx("c8785a"), hx("9c5a56"))
@@ -175,7 +156,6 @@ FILES = {
     "lights/light_l.png": lambda: pool(256, 7, 0.32),
     "lights/light_glint.png": lambda: pool(32, 6, 0.28, wobble=0.03, strip=0.5),
     "lights/shaft.png": shaft,
-    "lights/fog_crystal.png": fog_crystal,
     "lights/fog_foundry.png": fog_foundry,
     "lights/fog_gale.png": fog_gale,
 }

@@ -233,9 +233,9 @@ fall back to the table above. Names must match the table.
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
-- **Rock materials** (`tiles._material`, per biome `material`): packed earth in wavy strata
-  (ruins), a toroidal Voronoi of cracked crystal facets (caverns) and soot-brick courses
-  (foundry) — big, flat-valued structure instead of per-pixel speckle. The foundry's top
+- **Rock materials**: the redrawn biomes (`redraw/ruins_tiles.py`, `redraw/crystal_tiles.py`) use one
+  flat fill up to every tile border and put the contrast on the edges (moss lip, frost lip). The others
+  still come from `tiles._material`: soot-brick courses (foundry), wind-carved strata (gale). The foundry's top
   surface is a brass edge plate with rivets and slag drips (`lip: "plate"`); its back wall is
   cool slate so the warm rock and brass read in front of it. `shade_1-3` are flat translucent
   ink (alpha 80/135/185), not dither, so big masses get a dark core and keep their material. `verify.py` checks every biome's sheet, seams, centre
@@ -282,7 +282,7 @@ is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/r
 | `damage_digits` | numbers: rows `damage`, `crit`, `heal`, `player_hurt`, `mana` |
 
 The act 4 relics, Sough Vortex and the Galeborn gear have their own icons
-(`tools/artgen/gale_icons.py`; gear icons through the `icon` field of `professions.json` gear).
+(gear icons through the `icon` field of `professions.json` gear).
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
@@ -306,7 +306,8 @@ when present (missing ones fall back to flat colours):
   tinted with the rarity colour.
 - `ui/items/item_<id>.png` — 16×16 item icons by item id (e.g. `item_103.png`), else the cell
   of `ui/icons.png` named in `ui.json` (gear by its look `<slot>_<NN>`, potions/materials by
-  name).
+  name). The atlas: list of cells `tools/artgen/icon_names.py`, drawings `redraw/icons_*.py`, rules
+  [ART_STYLE.md](ART_STYLE.md) section 13.
 - HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana.png`
   (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`); the older flat `HpBar`/`XpBar`/`CdBar`
   styles remain for the party list and menus.
@@ -322,7 +323,7 @@ when present (missing ones fall back to flat colours):
   `title_divider.png`. The title screen and character select reuse `menu_background.png`.
 - Fonts: `pixel_font_bold.png` and `pixel_font_outline.png` are imported as image fonts too
   (`font_data_image`, like the regular one).
-- Kit icons (`tools/artgen/kit_art.py`, appended to the atlas): `ability_<id>` badges (one per
+- Kit icons in the atlas: `ability_<id>` badges (one per
   `abilities.json` entry, plus `ability_hearthmend`), `status_<id>` marks (also drawn 8×8 over
   heads in the world, so keep the silhouettes bold), `relic_<id>`, `lorestone`,
   `unlock_wall_jump`, `unlock_double_jump`. `verify.py` checks that every ability, relic and

@@ -1,6 +1,6 @@
 """The manifest of the light and atmosphere textures (`assets/lights/lights.json`), read by
-`nodes/lighting.rs` and the backdrop. The textures are drawn in `redraw/lights.py` (and the ruins'
-fog in `redraw/ruins_bg.py`):
+`nodes/lighting.rs` and the backdrop. The textures are drawn in `redraw/lights.py` (the ruins'
+and caverns' fog in `redraw/ruins_bg.py` and `redraw/crystal_bg.py`):
 
 - `light_s.png` / `light_m.png` / `light_l.png`: white radial light falloffs for PointLight2D
   (96 / 160 / 256 px across, drawn at scale 1), the brightness in alpha.
