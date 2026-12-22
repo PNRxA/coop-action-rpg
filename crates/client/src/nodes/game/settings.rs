@@ -765,6 +765,14 @@ impl Game {
             Self::on_off(g.hints),
             |_, _| prefs::update(|s| s.gameplay.hints = !s.gameplay.hints),
         );
+        // Off: F1 and ~ do nothing and the pause menu has no entry (`game/dev/`).
+        self.choice_row(
+            body,
+            "dev_tools",
+            "Developer tools",
+            Self::on_off(prefs::dev_tools()),
+            |_, _| prefs::update(|s| s.dev.tools = !s.dev.tools),
+        );
         let mut preview = hbox(6);
         preview.add_child(&caption("Prompt preview", 150.0));
         preview.add_child(&glyphs::prompt_row("jump", "jump", theme::COL_TEXT));
@@ -906,6 +914,8 @@ impl Game {
 
         let mut scroll = ScrollContainer::new_alloc();
         scroll.set_custom_minimum_size(Vector2::new(0.0, 194.0));
+        // (The lower rows could not be seen from the keyboard, nor after a rebuild.)
+        scroll.set_follow_focus(true);
         scroll.set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::DISABLED);
         let mut rows = VBoxContainer::new_alloc();
         rows.add_theme_constant_override("separation", 1);

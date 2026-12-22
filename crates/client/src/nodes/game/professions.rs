@@ -1383,7 +1383,7 @@ impl Game {
         let b = self.character.bonuses().prof_of(&c.skill);
         let attack = self.character.combat().attack;
         let pct = c.power * (if fine { 120 } else { 100 } + b.buff_power_pct) / 100;
-        let damage = (attack * pct / 100).max(1);
+        let damage = self.test_hit_mul((attack * pct / 100).max(1));
         let targets: Vec<(coop_protocol::EntityId, V2)> = s
             .enemies
             .iter()

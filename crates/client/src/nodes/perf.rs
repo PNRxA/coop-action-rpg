@@ -208,11 +208,11 @@ impl INode for PerfProbe {
     }
 }
 
-fn monitor(m: Monitor) -> f64 {
+pub(crate) fn monitor(m: Monitor) -> f64 {
     Performance::singleton().get_monitor(m)
 }
 
-fn render_info(i: RenderingInfo) -> f64 {
+pub(crate) fn render_info(i: RenderingInfo) -> f64 {
     RenderingServer::singleton().get_rendering_info(i) as f64
 }
 
@@ -420,7 +420,11 @@ impl PerfProbe {
         );
     }
 
-    fn toggle_overlay(&mut self) {
+    pub fn overlay_on(&self) -> bool {
+        self.overlay.is_some()
+    }
+
+    pub fn toggle_overlay(&mut self) {
         if let Some((mut layer, _)) = self.overlay.take() {
             layer.queue_free();
             self.recent.clear();

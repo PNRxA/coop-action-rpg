@@ -451,7 +451,7 @@ impl Game {
     }
 
     /// Recomputes NPC visibility, quest markers and the tracker.
-    fn quests_refresh(&mut self, s: &mut Session) {
+    pub(super) fn quests_refresh(&mut self, s: &mut Session) {
         let cat = quests();
         let zone = s.zone.zone_id.clone();
         let (vis, marks, tracked) = self.with_quests(s, |q, w| {

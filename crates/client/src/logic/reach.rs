@@ -506,6 +506,12 @@ impl<'a> ZoneGraph<'a> {
 
     /// Everything reachable from feet positions `entries`.
     pub fn explore(&mut self, entries: &[V2]) -> Reach {
+        self.explore_while(entries, || true).unwrap_or_default()
+    }
+
+    /// [`Self::explore`], given up (`None`) once `go` says no (the debug view's background
+    /// check when the game quits).
+    pub fn explore_while(&mut self, entries: &[V2], go: impl Fn() -> bool) -> Option<Reach> {
         let mut r = Reach::default();
         let mut queue = VecDeque::new();
         for e in entries {
@@ -529,6 +535,9 @@ impl<'a> ZoneGraph<'a> {
             r.cells.extend(h.cells);
         }
         while let Some(s) = queue.pop_front() {
+            if !go() {
+                return None;
+            }
             let (next, cells) = self.succ(s);
             r.cells.extend(cells);
             for s2 in next {
@@ -537,7 +546,7 @@ impl<'a> ZoneGraph<'a> {
                 }
             }
         }
-        r
+        Some(r)
     }
 
     pub fn zone(&self) -> &ZoneDef {

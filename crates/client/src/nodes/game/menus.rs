@@ -318,7 +318,8 @@ impl Game {
 
     /// Solo play pauses the simulation while a menu is open; co-op never does.
     pub(super) fn sim_paused(&self) -> bool {
-        self.menu_is_open() && self.session.as_ref().is_some_and(|s| s.net.is_none())
+        self.dev_paused()
+            || self.menu_is_open() && self.session.as_ref().is_some_and(|s| s.net.is_none())
     }
 
     pub(super) fn open_menu(&mut self, tab: Tab) {

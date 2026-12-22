@@ -15,6 +15,7 @@ use godot::classes::Label;
 use godot::prelude::*;
 
 use super::travel::{Arrival, MenuOpt};
+use super::trials::week_now;
 use super::{Game, Session};
 use crate::logic::math::V2;
 use crate::logic::sounding::{
@@ -58,10 +59,6 @@ impl SoundingSession {
     pub fn scaling(&self) -> Scaling {
         self.room.map_or(Scaling::NONE, |r| r.scaling())
     }
-}
-
-fn week_now() -> u32 {
-    sd::week_of(super::econ::server_now() as f64)
 }
 
 impl Game {
