@@ -252,6 +252,9 @@ pub enum PropLight {
     /// Slackwater: a lantern on a post (or a moored boat's), a light adrift.
     HarbourLamp,
     DrownedLight,
+    /// Plumbless: a lamp hung head-down, a star in a jar.
+    HungLamp,
+    StarJar,
 }
 
 /// Crumbling ledge life cycle.
@@ -1018,6 +1021,8 @@ impl ZoneProps {
                     Kind::Decor(name) if name == "furnace" => PropLight::Furnace,
                     Kind::Decor(name) if name == "crucible" => PropLight::Crucible,
                     Kind::Decor(name) if name == "harbour_lamp" => PropLight::HarbourLamp,
+                    Kind::Decor(name) if name == "hung_lamp" => PropLight::HungLamp,
+                    Kind::Decor(name) if name == "star_jar" => PropLight::StarJar,
                     Kind::Decor(name) | Kind::Afloat { name, .. } if name == "drowned_light" => {
                         PropLight::DrownedLight
                     }
