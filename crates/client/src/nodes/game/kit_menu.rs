@@ -137,7 +137,11 @@ impl Game {
         // Bar + learned abilities.
         let mut left = vbox(2);
         left.set_custom_minimum_size(Vector2::new(232.0, 0.0));
-        left.add_child(&label("Ability bar  [1] [2] [3]", "HeaderLabel"));
+        let keys = ["ability_1", "ability_2", "ability_3"].map(crate::nodes::prefs::key_label);
+        left.add_child(&label(
+            &format!("Ability bar  {}", keys.join(" ")),
+            "HeaderLabel",
+        ));
         for slot in 0..SLOTS {
             let d = k.slot_def(slot);
             let text = format!(

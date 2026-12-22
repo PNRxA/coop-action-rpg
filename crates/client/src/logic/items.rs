@@ -690,7 +690,7 @@ pub const ITEM_DB: &[ItemDef] = &[
         Bow,
         1,
         &[(ATK, 1), (CRIT, 1)],
-        STARTER_BLURB,
+        "For practice. Every press is an arrow: keep moving.",
     ),
     ranged_weapon(
         135,
@@ -699,7 +699,7 @@ pub const ITEM_DB: &[ItemDef] = &[
         Arbalest,
         1,
         &[(ATK, 3)],
-        STARTER_BLURB,
+        "For practice. Hold to draw: one heavy bolt.",
     ),
     ranged_weapon(
         136,
@@ -708,7 +708,7 @@ pub const ITEM_DB: &[ItemDef] = &[
         Sling,
         1,
         &[(ATK, 2)],
-        STARTER_BLURB,
+        "For practice. Hold to wind up: stones skip off walls.",
     ),
 ];
 
@@ -1112,6 +1112,16 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(
                 for (t, good) in lines {
                     out.push((t, if good { Tone::Good } else { Tone::Bad }));
                 }
+                // (Attack alone says little between classes: each deals its own share of it.)
+                let share = |c: Option<WeaponClass>| c.map(|c| c.params().damage_pct);
+                if let (Some(new), Some(old)) = (
+                    share(class),
+                    share(eq.def().and_then(ItemDef::weapon_class)),
+                ) && new != old
+                {
+                    let t = format!("  Dmg per hit {new}% of Attack (now {old}%)");
+                    out.push((t, Tone::Normal));
+                }
             }
         }
         ItemKind::Potion(PotionEffect::Prof(id)) => {
@@ -1389,6 +1399,10 @@ mod tests {
                 .any(|(t, _)| t.contains("Reach") || t.contains("Swing"))
         );
         assert!(!lines.iter().any(|(t, _)| t.contains("Quiver")));
+        let share = |t: &[(String, Tone)]| t.iter().any(|(l, _)| l.contains("Dmg per hit"));
+        assert!(share(&bow), "{bow:?}");
+        let same = tooltip(&old, Some(&old), 1);
+        assert!(!share(&same), "{same:?}");
         let pot = tooltip(&Item::new(RED_TONIC, 3), None, 1);
         assert!(pot.iter().any(|(t, _)| t.contains("35%")));
     }

@@ -168,7 +168,8 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   `glintwing summon` and `thudkin summon` spawners for its helpers).
 - **Flags**: `elite` always spawns an elite (tinted, bigger, tougher, one modifier, better
   loot) - use it for chest guards; everything else rolls elites by chance (more likely with
-  more players). `summon` makes a boss minion: dormant (and not counted anywhere) until the
+  more players), but in story zones below level 5 (`enemies.json` `elite.min_zone_level`): the roll
+  is seeded by zone and foe, so every new character meets the same ones. `summon` makes a boss minion: dormant (and not counted anywhere) until the
   zone's boss summons it.
 - **Level**: enemies are the zone's level (`crates/client/data/balance.json` `zone_levels`):
   HP, damage, XP and loot scale with it (`level_scaling` in `enemies.json`).

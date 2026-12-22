@@ -72,6 +72,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 
 - [PLAYING.md](docs/PLAYING.md): installing, joining friends, menus, settings and save files.
 - [CONTROLS.md](docs/CONTROLS.md): default keyboard and gamepad bindings, rebinding.
+- [FIRST_HOUR.md](docs/FIRST_HOUR.md): the opening as a new player gets it: what is said when, how it is checked, open decisions.
 - [GAMEPLAY.md](docs/GAMEPLAY.md): RPG layer, economy, abilities, enemies, bosses and the world.
 - [SKILLS.md](docs/SKILLS.md): the skill system, trees, XP sources and how to add a skill.
 - [QUESTS.md](docs/QUESTS.md): NPCs, dialogue and quests: story, data formats, co-op rules.

@@ -36,7 +36,7 @@ game). The builds are not code-signed or notarised:
 
 ## Resting
 
-Foes you beat stay down, whatever you do next, until someone rests at a shrine or waypoint (Up,
+Foes you beat stay down, for as long as you play, until someone rests at a shrine or waypoint (Up,
 **Rest**). Resting fills your health and kindle (not within a few seconds
 of a fight), sets where you return after a fall, and brings the fallen back all
 over the world, for everyone playing in it. Rest when a quest or bounty needs more of them, or to
@@ -61,7 +61,7 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
 - **Pause menu** (Esc / Start in game): resume, party (co-op), character, settings, **Help**,
   **I'm stuck**, return to title, quit. Menus pause the game only in solo; in co-op the world keeps
   running. *I'm stuck* takes you back to your last rest point (home to Lanternrest if you have none
-  or stand at it); it heals and costs nothing, and waits until a fight is over.
+  or stand at it); it costs nothing and heals nothing, and waits until a fight is over.
 - **Help**: how to play, by topic (basics, growing, world, together, style), and the controls
   for the device you are using, with your current bindings.
 - **Hints**: the first time something new matters (a skill point to spend, a resource node, a

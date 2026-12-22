@@ -128,12 +128,7 @@
      "say": "Now. The lamps. Something below is drinking them, and I saw a stranger with jars by the Sunken Belfry."
     },
     {
-     "say": "Through Mossgate and up. Ask him what he's collecting.",
-     "do": [
-      {
-       "start": "the_dimming"
-      }
-     ]
+     "say": "Through Mossgate and up. Ask him what he's collecting."
     }
    ]
   },
@@ -522,7 +517,7 @@
          "met": "pell"
         }
        },
-       "say": "A new face! Pell's the name, wares are the game. Everything's priced fairly. Fair to me, mostly."
+       "say": "A new face! Pell's the name, wares are the game. Blades, bows, slings: a cheap one of each to try. Priced fairly. Fair to me, mostly."
       },
       {
        "when": {
@@ -915,7 +910,7 @@
     },
     {
      "id": "offer_place",
-     "say": "There is! Every lamp-keeper gets a door. Yours is on the ledge above the Trial Gate. Go and see; the ledger by the door lets you arrange things.",
+     "say": "There is! Every lamp-keeper gets a door. Yours is east of the Trial Gate, same ledge. Go and see; the ledger by the door lets you arrange things.",
      "choices": [
       {
        "do": [

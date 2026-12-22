@@ -64,7 +64,10 @@ conveyors, breakables and moving platforms.
   either: move and you are up. Friends nearby see and hear it; everyone else in the world hears a
   distant bell and reads who rested, which is also their warning.
 - When a quest or bounty wants more of a kind and the last one here is down, a message says that
-  resting brings them back.
+  resting brings them back, and the quest tracker's line keeps saying it. (One shut in behind a gate
+  doesn't count as standing.)
+- **Dangerous ground**: arriving where the foes are more than 8 levels above your Combat level (foes past level 50 count as 50: nobody trains further), a red
+  line says so, once a session for each zone; the Party window says it before you travel there.
 - **Zone memory**: an empty zone is remembered (the server keeps its last enemy snapshot for an
   hour, a solo game for the session), so the next player in continues from it: the wounded stay
   wounded, the dead stay dead, gates and levers stay open.

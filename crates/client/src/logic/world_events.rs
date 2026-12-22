@@ -173,6 +173,15 @@ pub struct ScheduleCfg {
 /// mix with the real schedule's.
 pub const DEV_PERIOD: u64 = 1;
 
+/// Who hears of an event, and who is spared one: (told, spared). `own`: a schedule set by a test or
+/// the developer tools, always told. `learning`: in the tutorial. `known`: they can get to its
+/// zone. `here`: they are in it. `solo`: nobody else runs or sees the zone, so sparing them one
+/// changes nothing anyone else has to agree on.
+pub fn news(own: bool, learning: bool, known: bool, here: bool, solo: bool) -> (bool, bool) {
+    let spared = !own && learning && solo;
+    (own || !spared && (here || !learning && known), spared)
+}
+
 impl Default for ScheduleCfg {
     fn default() -> Self {
         Self {
@@ -761,6 +770,18 @@ pub fn part(running: bool, here: bool, paid: bool) -> Part {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn news_is_for_those_who_can_come() {
+        // (own, learning, known, here, solo)
+        assert_eq!(news(false, true, true, true, true), (false, true));
+        assert_eq!(news(false, true, true, false, false), (false, false));
+        // Online the zone's event runs for everyone in it, newcomers too.
+        assert_eq!(news(false, true, false, true, false), (true, false));
+        assert_eq!(news(false, false, false, false, true), (false, false));
+        assert_eq!(news(false, false, true, false, true), (true, false));
+        assert_eq!(news(true, true, false, false, true), (true, false));
+    }
 
     #[test]
     fn a_restart_into_an_event_it_was_paid_for_stays_out_at_once() {

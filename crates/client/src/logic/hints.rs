@@ -47,7 +47,7 @@ pub const HINTS: &[Hint] = &[
         "basics",
         "Basics",
         "Moving and fighting",
-        "{jump} jumps (hold for higher), {attack} slashes, {dash} dashes through danger. Hold {move_down} in the air and slash to bounce off foes.",
+        "{jump} jumps (hold for higher), {attack} slashes, {dash} dashes through danger. In the air, {move_down} and a slash bounce you off foes.",
         false,
     ),
     h(
@@ -68,7 +68,7 @@ pub const HINTS: &[Hint] = &[
         "tonic",
         "Basics",
         "Tonics",
-        "{use_potion} drinks a tonic. Rest at a shrine or waypoint ({move_up}) to refill health and kindle; fallen foes return too.",
+        "{use_potion} drinks a tonic. At a shrine or waypoint, {move_up}, then Rest, refills health and kindle; fallen foes return too.",
         false,
     ),
     h(
@@ -110,14 +110,14 @@ pub const HINTS: &[Hint] = &[
         "waypoint",
         "World",
         "Waypoints",
-        "Press {move_up} to light a waypoint. Lit waypoints rest you and let you travel between them.",
+        "This one is lit now. {move_up}: Rest here, or travel to any other waypoint you have lit.",
         true,
     ),
     h(
         "fallen",
         "World",
         "The fallen stay down",
-        "Foes you beat don't come back by themselves. Rest at a shrine or waypoint ({move_up}) and they return, all over the world.",
+        "Foes you beat don't come back by themselves. At a shrine or waypoint, {move_up}, then Rest: they return, all over the world.",
         true,
     ),
     h(
@@ -173,7 +173,7 @@ pub const HINTS: &[Hint] = &[
         "player_near",
         "Together",
         "Another player",
-        "{move_up} next to them: trade. {inspect}: inspect. {ping}: ping (hold for the wheel). {emote}: emote. {party}: party window and travel.",
+        "{move_up} next to them: trade. {ping}: ping (hold for the wheel). {emote}: emote. {party}: party window and travel.",
         true,
     ),
     h(
@@ -194,7 +194,7 @@ pub const HINTS: &[Hint] = &[
         "lodging",
         "World",
         "Your lodging",
-        "The lodging door ({move_up}) above the Trial Gate leads to your own room, or a friend's. Bram's cart beside it sells furnishings.",
+        "The lodging door ({move_up}) east of the Trial Gate leads to your own room, or a friend's. Bram's cart beside it sells furnishings.",
         true,
     ),
     h(
@@ -306,7 +306,10 @@ impl HintSave {
 }
 
 /// Seconds between two cards.
-pub const CARD_GAP: f32 = 6.0;
+pub const CARD_GAP: f32 = 18.0;
+/// Seconds from one card coming up to the next, however early the first one left: two a minute at
+/// most.
+pub const CARD_EVERY: f32 = 31.0;
 
 /// How long a card with `text` stays (seconds): a moment to notice it, then slow reading speed,
 /// since the player is busy playing.
@@ -443,6 +446,48 @@ mod tests {
         assert!(d.tick(&at(400.0), &card, 0.4));
         assert!(!d.tick(&at(400.0), &card, 0.3));
         assert!(!d.tick(&at(458.0), &card, 0.1));
+    }
+
+    /// Whatever place a hint sends the player to is there, and where it says.
+    #[test]
+    fn hints_name_places_that_exist() {
+        use crate::logic::zone::{LodgeObj, ObjKind as K, Station, ZoneObject};
+        let world = crate::logic::world::WorldDef::load_dir(std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../godot/levels"
+        )))
+        .unwrap();
+        let hub = world.zone(&world.start).unwrap();
+        let at = |f: &dyn Fn(&K) -> bool| -> Option<&ZoneObject> {
+            hub.objects.iter().find(|o| f(&o.kind))
+        };
+        type Is = fn(&K) -> bool;
+        let places: [(&str, Is); 6] = [
+            ("shrine", |k| matches!(k, K::Shrine)),
+            ("waypoint", |k| matches!(k, K::Waypoint)),
+            ("mirror", |k| matches!(k, K::Station(Station::Mirror))),
+            ("Trial Gate", |k| matches!(k, K::TrialGate)),
+            ("lodging door", |k| matches!(k, K::Lodge(LodgeObj::Door))),
+            ("cart", |k| matches!(k, K::Lodge(LodgeObj::Cart))),
+        ];
+        for h in HINTS {
+            for (word, is) in &places {
+                assert!(
+                    !h.text.contains(word) || at(is).is_some(),
+                    "{}: no {word} in the hub",
+                    h.id
+                );
+            }
+        }
+        let x = |f: Is| at(&f).unwrap().cell;
+        let (gate, door) = (x(places[3].1), x(places[4].1));
+        assert!(
+            hint("lodging")
+                .unwrap()
+                .text
+                .contains("east of the Trial Gate")
+        );
+        assert!(door.0 > gate.0 && door.1 == gate.1, "{gate:?} {door:?}");
     }
 
     #[test]

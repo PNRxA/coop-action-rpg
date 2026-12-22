@@ -98,6 +98,7 @@ impl SkillToasts {
         } else {
             format!("{name} {level}!  {extra}")
         };
+        super::notices::log("toast", &text);
         let mut p = PanelContainer::new_alloc();
         p.set_theme_type_variation("ToastPanel");
         p.set_mouse_filter(MouseFilter::IGNORE);

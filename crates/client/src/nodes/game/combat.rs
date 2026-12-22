@@ -1262,7 +1262,10 @@ impl Game {
                 )
             }
             crate::logic::coop::Life::Dead { respawn_in } => (
-                format!("Respawning in {:.0}s", respawn_in.max(0.0).ceil()),
+                format!(
+                    "You fell. Back at your last rest point in {:.0}s",
+                    respawn_in.max(0.0).ceil()
+                ),
                 None,
             ),
             crate::logic::coop::Life::Alive => match s.combat.revive.target {
@@ -1373,7 +1376,7 @@ impl Game {
                 s.combat.fx.bind_mut().sparkle(feet);
                 audio::play(ev::HEAL);
                 s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerRespawned));
-                s.toast("Respawned");
+                godot_print!("[game] Respawned");
                 godot_print!("[combat] respawned");
             }
             _ => {}
