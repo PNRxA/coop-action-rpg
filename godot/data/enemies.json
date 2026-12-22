@@ -2508,7 +2508,7 @@
         159
       ],
       "contact_inset": 14.0,
-      "hp": 4300,
+      "hp": 4400,
       "shot_pct": 45,
       "contact": 1,
       "attack": 2,
@@ -2535,7 +2535,7 @@
         }
       },
       "ai": {
-        "cooldown": 1.5,
+        "cooldown": 1.75,
         "muzzle": [
           10,
           -118
@@ -2565,7 +2565,7 @@
             1.3
           ],
           "phase_shift_time": 4.0,
-          "recover_time": 1.35,
+          "recover_time": 1.5,
           "stagger_hits": 32,
           "stagger_hits_per_player": 4,
           "stagger_time": 2.6,
