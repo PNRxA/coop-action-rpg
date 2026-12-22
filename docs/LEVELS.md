@@ -176,7 +176,7 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   (53) two lock-shafts on different phases, knelljellies and inkcuttles in the shafts, a lever
   gate; Wreckers' Row (54) three hulks in a shallow tidal basin, oarsmen and a brinechoir on the
   middle deck, a secret wall down to the Pearl Cellar (55, the Ferrymaster, two chests); Bell
-  Deeps (56) two room-gated halls around a tide, a cairnwarden pair on the gallery over them, a
+  Deeps (56) two room-gated halls around a tide, a galeshrike in the gallery over them, a
   shrine before the boss; the False Harbour (58) the Falselight, a flood basin over the whole
   arena, five dormant minions.
 
