@@ -8,9 +8,9 @@ built and checked is in [UI.md](../UI.md). Code: `tools/artgen/redraw/ui_*.py` (
 
 ![Every frame](ui_pieces.png)
 
-The five key screens (fight HUD, inventory, dialogue, settings, world map), captured in the game:
+The key screens (HUD in a fight, inventory, dialogue, settings, world map, title), captured in the game:
 
-![Five key screens](ui_screens.png)
+![Key screens](ui_screens.png)
 
 ## Idea
 
