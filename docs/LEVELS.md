@@ -365,20 +365,21 @@ same all the way, also for a new character who travels to a friend in the last a
 | 3: Cinderworks | the same | also Mossgrip Claws and Updraft Plume, by luck of the bosses |
 | 4: Galewell | the same; updrafts are part of the place | the same, Stormcrest Quill (another second air dash) |
 | 5: Slackwater | the same; everyone floats and rides the tide | the same |
+| 6: the Plumbless | the same; a light hollow carries everyone 7 tiles up, a turning one does so by turns, a heavy one makes it 2 | the same |
 | Co-op travel, any zone | the same | nothing: it may be a character minutes old |
 | Trials, lodgings, the Sounding | the same | nothing |
 
 **What the test does.** *Into* a place counts however it happened: every floor in the space the body
 fits in, the same flood as for [Barriers](#barriers), so also by a friend, a blow, a gust, a double
 jump. *Out* counts only by the real movement controller with that sure set (8 % slower, as
-with a Rampart Stone; whoever wears more weight can take it off), over floors, planks, moving platforms, tides and updrafts. There is no dropping
+with a Rampart Stone; whoever wears more weight can take it off), over floors, planks, moving platforms, tides, updrafts and hollows (a turning one can be waited for; a boss's `scale` counts as ordinary weight). There is no dropping
 through a plank. A gate is shut wherever one can be with it shut, and opens only if its lever or its
 foes are reached from in there; a boss is no key. *Out* is an exit, a shrine or a waypoint; in a
 trial its bell, altar or last plates, in a lodging the door, in a Sounding room the line. More tests:
 
 - `every_entrance_leads_home`: following the exits, every arrival, shrine and `P` comes to a waypoint.
 - `every_way_can_be_walked_back`: from every entrance to every other exit of the zone. The only ones
-  that can't are the boss doors of the Shardcrown Arena, the Great Kiln and the Soughing Throat, and
+  that can't are the boss doors of the Shardcrown Arena, the Great Kiln, the Soughing Throat and the False Harbour, and
   the Cinder Lift's gate from the hub's side.
 
 A failure names the zone, a cell of the pocket, how far one gets and the gates that stay shut.

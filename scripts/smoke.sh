@@ -85,7 +85,7 @@ memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
-way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft and Glimmerdeep's east corridor
+way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
 stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
@@ -2079,6 +2079,13 @@ stage_way-out() {
   way_out bellows bellows_shaft 14 3 slag_galleries 2 &
   jobs+=($!)
   way_out glimmer glimmer_hall 72 24 hollow_drop 1 &
+  jobs+=($!)
+  for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
+  jobs=()
+  # (Both in the nets, 28 tiles under the way: up through a turning hollow, and a light one.)
+  way_out nets-turning slack_lines 28 51 upside_row 1 &
+  jobs+=($!)
+  way_out nets-light slack_lines 98 51 long_plumb 2 &
   jobs+=($!)
   for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
 }
