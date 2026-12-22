@@ -46,6 +46,74 @@ const LAYER_WORLD: i32 = -100;
 thread_local! {
     static DISPLAY: RefCell<Option<Gd<Display>>> = const { RefCell::new(None) };
     static LAYOUT: Cell<Option<Layout>> = const { Cell::new(None) };
+    static TIP: RefCell<Tip> = const { RefCell::new(Tip { card: None, others: Vec::new() }) };
+}
+
+/// The hint card (`game/hints.rs`), docked at the right edge apart from the other pieces.
+struct Tip {
+    card: Option<Gd<Control>>,
+    /// Where the other pieces were drawn when it was placed.
+    others: Vec<(Gd<Control>, Rect2)>,
+}
+
+/// The card to dock at the right edge from now on (a direct child of its canvas layer).
+pub fn set_tip(card: Option<Gd<Control>>) {
+    TIP.with(|t| {
+        *t.borrow_mut() = Tip {
+            card,
+            others: Vec::new(),
+        }
+    });
+}
+
+/// The hint card and `body` (a rectangle of the world), both in the UI's 640x360 coordinates.
+pub fn tip_and(body: crate::logic::math::Rect) -> Option<[crate::logic::math::Rect; 2]> {
+    use crate::logic::math::Rect;
+    let card = TIP.with(|t| t.borrow().card.clone())?;
+    let (p, s) = (card.get_position(), card.get_size() * card.get_scale());
+    let view = world_viewport()?.get_canvas_transform();
+    let l = current();
+    let at = view * Vector2::new(body.pos.x, body.pos.y) + Vector2::new(l.origin.0, l.origin.1)
+        - Vector2::new(l.ui_origin.0, l.ui_origin.1);
+    let k = l.ui_layer_scale;
+    let zoom = view.scale();
+    Some([
+        Rect::new(p.x, p.y, s.x, s.y),
+        Rect::new(
+            at.x / k,
+            at.y / k,
+            body.size.x * zoom.x / k,
+            body.size.y * zoom.y / k,
+        ),
+    ])
+}
+
+/// What is wrong with the place of the hint card on screen (the UI tour): it has to be up, in
+/// the view, right of where the player fights and on top of no other piece.
+pub fn tip_issues() -> Vec<String> {
+    const PLAY_RIGHT: f32 = 400.0;
+    TIP.with(|t| {
+        let t = t.borrow();
+        let Some(c) = t.card.as_ref().filter(|c| c.is_visible()) else {
+            return vec!["no hint card on screen".to_owned()];
+        };
+        let r = Rect2::new(c.get_position(), c.get_size() * c.get_scale());
+        godot_print!("[display] hint card at {r:?}, scale {}", c.get_scale().x);
+        let mut out = Vec::new();
+        if r.position.x < PLAY_RIGHT
+            || r.position.y < 0.0
+            || r.end().x > VIEW_W
+            || r.end().y > VIEW_H
+        {
+            out.push(format!("hint card out of its place: {r:?}"));
+        }
+        for (o, or) in t.others.iter().filter(|(o, _)| o.is_instance_valid()) {
+            if r.intersects(*or) {
+                out.push(format!("hint card {r:?} on {} {or:?}", o.get_path()));
+            }
+        }
+        out
+    })
 }
 
 /// The current layout (defaults to 640x360 at 1x before the display is up).
@@ -98,6 +166,7 @@ pub fn install(parent: &mut Gd<Node>) {
 /// Drops the static reference (shutdown).
 pub fn release() {
     DISPLAY.with(|d| d.borrow_mut().take());
+    set_tip(None);
 }
 
 const SHARP_BILINEAR: &str = r#"
@@ -231,14 +300,22 @@ fn r4(r: Rect2) -> (f32, f32, f32, f32) {
 /// everything else (HUD pieces, toasts, prompts, trackers, non-modal panels) is planned
 /// together so no two pieces that were apart at 100 % end up on top of each other
 /// (`logic::display::plan`). Returns (pieces at the asked scale, pieces).
-fn scale_ui(layers: &[Gd<CanvasLayer>], want: f32, whole: f32) -> (usize, usize) {
+///
+/// The hint card is no part of that plan (a list next to it would shrink each time a hint
+/// comes up): it takes the room the others leave at the right edge.
+fn scale_ui(
+    layers: &[Gd<CanvasLayer>],
+    want: f32,
+    whole: f32,
+    mut tip: Option<Gd<Control>>,
+) -> (usize, usize) {
     let mut free: Vec<(Gd<Control>, Rect2)> = Vec::new();
     for layer in layers {
         for child in layer.get_children().iter_shared() {
             let Ok(mut c) = child.try_cast::<Control>() else {
                 continue;
             };
-            if !c.is_visible() {
+            if !c.is_visible() || tip.as_ref() == Some(&c) {
                 continue;
             }
             let size = c.get_size();
@@ -302,7 +379,10 @@ fn scale_ui(layers: &[Gd<CanvasLayer>], want: f32, whole: f32) -> (usize, usize)
         }
     }
     let rects: Vec<(f32, f32, f32, f32)> = free.iter().map(|(_, r)| r4(*r)).collect();
-    let plan = layout::plan(&rects, want, whole);
+    let mut plan = layout::plan(&rects, want, whole);
+    if let Some(tip) = &mut tip {
+        plan = dock_tip(tip, &free, &rects, plan, want, whole);
+    }
     let mut full = 0;
     if std::env::var_os("COOP_UI_PLAN_DEBUG").is_some() {
         for ((c, r), (f, p)) in free.iter().zip(&plan) {
@@ -316,6 +396,77 @@ fn scale_ui(layers: &[Gd<CanvasLayer>], want: f32, whole: f32) -> (usize, usize)
         set_piece_scale(&mut c, f, Vector2::new(p.0, p.1));
     }
     (full, rects.len())
+}
+
+/// Where the text of a one-line label is drawn: a banner's box is much wider than its words.
+fn ink(c: &Gd<Control>, r: Rect2) -> Rect2 {
+    use godot::classes::text_server::AutowrapMode;
+    use godot::global::HorizontalAlignment as H;
+    let Ok(l) = c.clone().try_cast::<godot::classes::Label>() else {
+        return r;
+    };
+    if l.get_autowrap_mode() != AutowrapMode::OFF {
+        return r;
+    }
+    let w = super::theme::text_width(&l, &l.get_text().to_string()).min(r.size.x);
+    let x = match l.get_horizontal_alignment() {
+        H::CENTER => (r.size.x - w) / 2.0,
+        H::RIGHT => r.size.x - w,
+        _ => 0.0,
+    };
+    Rect2::new(r.position + Vector2::new(x, 0.0), Vector2::new(w, r.size.y))
+}
+
+/// Docks the hint card among the `free` pieces as planned. When it has no room even at 100 %,
+/// the grown pieces above it (a long party list) step down until it has.
+fn dock_tip(
+    tip: &mut Gd<Control>,
+    free: &[(Gd<Control>, Rect2)],
+    rects: &[(f32, f32, f32, f32)],
+    mut plan: Vec<(f32, (f32, f32))>,
+    want: f32,
+    whole: f32,
+) -> Vec<(f32, (f32, f32))> {
+    let size = tip.get_combined_minimum_size();
+    let mut wants = vec![want; rects.len()];
+    let place = loop {
+        let others: Vec<Rect2> = free
+            .iter()
+            .zip(&plan)
+            .map(|((c, r), (f, p))| {
+                let r = ink(c, *r);
+                let p = Vector2::new(p.0, p.1);
+                Rect2::new(p + (r.position - p) * *f, r.size * *f)
+            })
+            .collect();
+        let drawn: Vec<_> = others.iter().map(|r| r4(*r)).collect();
+        let place = layout::dock_right((size.x, size.y), &drawn, want, whole);
+        let mut lower = false;
+        if place.is_none() {
+            for (i, r) in drawn.iter().enumerate() {
+                let above =
+                    r.0 + r.2 > VIEW_W - layout::EDGE - size.x && r.1 + r.3 / 2.0 < VIEW_H / 2.0;
+                if above && plan[i].0 > 1.0 + 1e-4 {
+                    wants[i] = layout::step_down(plan[i].0, whole);
+                    lower = true;
+                }
+            }
+        }
+        if !lower {
+            TIP.with(|t| {
+                t.borrow_mut().others = free.iter().map(|(c, _)| c.clone()).zip(others).collect();
+            });
+            break place;
+        }
+        plan = layout::plan_each(rects, &wants, whole);
+    };
+    // (No room at all: under the zone name, the UI tour reports it.)
+    let (f, at) = place.unwrap_or((1.0, (VIEW_W - layout::EDGE - size.x, 30.0)));
+    tip.set_size(size);
+    tip.set_pivot_offset(Vector2::ZERO);
+    tip.set_scale(Vector2::new(f, f));
+    tip.set_position(Vector2::new(at.0, at.1));
+    plan
 }
 
 impl Display {
@@ -561,6 +712,9 @@ impl Display {
         self.layers.retain(|x| x.is_instance_valid());
         let own = [LAYER_BORDER, LAYER_WORLD];
         let grow = (want - 1.0).abs() > 1e-4 || reset_pass;
+        // The hint card is docked at every scale, 100 % too.
+        let tip = TIP.with(|t| t.borrow().card.clone());
+        let tip = tip.filter(|c| c.is_instance_valid() && c.is_visible_in_tree());
         let mut scaled_layers = Vec::new();
         let layers = std::mem::take(&mut self.layers);
         for layer in &layers {
@@ -591,16 +745,16 @@ impl Display {
                 }
             }
             // The debug overlay keeps its size.
-            if grow && layer.is_visible() && layer.get_layer() < 100 {
+            if (grow || tip.is_some()) && layer.is_visible() && layer.get_layer() < 100 {
                 scaled_layers.push(layer);
             }
         }
         self.layers = layers;
-        if grow {
+        if grow || tip.is_some() {
             // Draw order: lower layers first (the plan lets later pieces give way first on a
             // tie).
             scaled_layers.sort_by_key(|l| l.get_layer());
-            let (full, all) = scale_ui(&scaled_layers, want, l.whole);
+            let (full, all) = scale_ui(&scaled_layers, want, l.whole, tip);
             self.scaled = (full, all);
         }
     }

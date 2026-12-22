@@ -47,7 +47,7 @@ pub(super) const COMMANDS: &[Command] = &[
             }
             g.character.hints.seen.remove(id);
             g.save_character_soon();
-            g.hints_show(id);
+            g.hints_show(id, false);
             say(format!("hint {id}"))
         },
     ),

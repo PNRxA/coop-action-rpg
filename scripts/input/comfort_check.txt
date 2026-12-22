@@ -60,6 +60,6 @@ wait 0.3
 key J
 wait 0.3
 up D
-wait 10.0            # longer than a hint card: none may show
+wait 10.0            # longer than the gap before a hint card: none may show
 log end
 quit
