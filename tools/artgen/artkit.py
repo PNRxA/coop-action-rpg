@@ -7,7 +7,8 @@ hand-placed details go on top.
 
 The public API, kept small and stable (add, don't change: every sheet depends on it):
 
-- ramps      INK, STONE ... VIOLET (dark -> light, 6 tones), `ramp()`, `hx()`
+- ramps      INK, STONE ... VIOLET (dark -> light, 6 tones), the interface's BOARD / IRON / BRASS,
+             `ramp()`, `hx()`
 - geometry   `spline`, `xform`, `sin`, `cos`, `polar`
 - canvas     `Spr`: masks (`blob poly ell limb line rect px`), paint (`solid put stamp over`),
              finish (`outline`, `selout`)
@@ -57,6 +58,12 @@ CRIMSON = ramp("2e1230", "5e1c3a", "98303e", "cc5444", "ea8a5c", "f9c48c")
 TEAL = ramp("101f38", "173f56", "1f6e78", "36a79c", "7fdcb8", "dcfbdc")    # crystal, magic
 NAVY = ramp("171433", "232453", "2f4280", "4470ac", "6fa6cc", "b4dcdc")
 VIOLET = ramp("1e1238", "3a2060", "623a90", "8f62b8", "c096d4", "ecccec")
+# The interface (docs/art/UI_STYLE.md): tarred boards bound in brass, lit by a lantern from above.
+BOARD = ramp("120c1a", "1b1324", "261b2e", "33253a", "4a3340", "6b4a4a")   # pit, well, face, lit face, raised, raised edge
+IRON = ramp("1e1a2c", "332d44", "514a62", "787086", "a69db0", "d8cfd2")     # unlit fittings: disabled, idle, scrollbars
+BRASS = GOLD                                                               # lit fittings: frames, chosen, focus
+UI_TEXT = {"text": hx("f4e9d2"), "dim": hx("b8aaa4"), "accent": hx("ffcf6b"), "hint": hx("8fe6d2"), "good": hx("9ade6e"),
+           "bad": hx("ff806a"), "key": hx("ffeeb4"), "xp": hx("86bcff"), "chat": hx("c3dcf5")}   # = theme.rs COL_*
 GREY = [(40, 36, 44, 255), (96, 90, 104, 255), (142, 137, 148, 255), (190, 187, 192, 255),
         (230, 228, 228, 255), (255, 255, 255, 255)]      # multiply-tinted paper-doll parts
 

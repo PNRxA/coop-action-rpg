@@ -49,12 +49,14 @@ def pixels(img):
 
 
 def write_files(out_root, folder=""):
-    """Draws the FILES entries under `folder`. The file must exist and keep its size."""
+    """Draws the FILES entries under `folder`. A file an old step still writes keeps its size."""
     for rel, fn in tables()["FILES"].items():
         if not rel.startswith(folder):
             continue
         path = os.path.join(out_root, rel)
         img = pixels(fn())
-        with Image.open(path) as old:
-            assert old.size == (img.shape[1], img.shape[0]), f"{rel}: size changed from {old.size}"
+        if os.path.exists(path):
+            with Image.open(path) as old:
+                assert old.size == (img.shape[1], img.shape[0]), f"{rel}: size changed from {old.size}"
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         Image.fromarray(img, "RGBA").save(path)

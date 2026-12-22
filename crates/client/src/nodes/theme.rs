@@ -66,8 +66,8 @@ pub const FONT_LARGE_OUTLINE: &str = "res://assets/fonts/pixel_font_large_outlin
 const FONT_REGULAR: &str = "res://assets/fonts/pixel_font_regular.png";
 
 /// High-contrast text colours (Settings -> Access -> High contrast).
-pub const HC_TEXT: Color = Color::from_rgb(1.0, 1.0, 1.0);
-pub const HC_DIM: Color = Color::from_rgb(0.84, 0.86, 0.92);
+pub const HC_TEXT: Color = rgb(0xffffff);
+pub const HC_DIM: Color = rgb(0xdcdce8);
 const NINE_SLICE_MARGIN: f32 = 6.0;
 
 /// The UI kit (`tools/artgen/ui_kit.py`, `assets/ui/kit/kit.json`): 9-slice pieces with their
@@ -105,27 +105,66 @@ pub const FONT_TITLE: i32 = 16;
 /// Size of one inventory/equipment slot.
 pub const SLOT_SIZE: f32 = 24.0;
 
-pub const COL_TEXT: Color = Color::from_rgb(0.92, 0.92, 0.88);
-pub const COL_DIM: Color = Color::from_rgb(0.62, 0.64, 0.70);
-pub const COL_GOOD: Color = Color::from_rgb(0.45, 0.90, 0.45);
-pub const COL_BAD: Color = Color::from_rgb(0.95, 0.40, 0.38);
-pub const COL_ACCENT: Color = Color::from_rgb(1.0, 0.84, 0.40);
-pub const COL_HP: Color = Color::from_rgb(0.85, 0.22, 0.25);
-pub const COL_XP: Color = Color::from_rgb(0.35, 0.65, 1.0);
-pub const COL_COIN: Color = Color::from_rgb(1.0, 0.82, 0.25);
-/// Onboarding hints and "learn this" accents (the lantern teal of the hint card).
-pub const COL_HINT: Color = Color::from_rgb(0.55, 0.94, 0.88);
-/// Key / button names inside running text.
-pub const COL_KEY: Color = Color::from_rgb(0.98, 0.92, 0.65);
+/// `0xRRGGBB` as a colour (the palette below is `BOARD` / `IRON` / `BRASS` / `UI_TEXT` of
+/// `tools/artgen/artkit.py`; `scripts/ui_contrast.py` reads the text colours from here).
+const fn rgb(hex: u32) -> Color {
+    Color::from_rgb(
+        ((hex >> 16) & 0xff) as f32 / 255.0,
+        ((hex >> 8) & 0xff) as f32 / 255.0,
+        (hex & 0xff) as f32 / 255.0,
+    )
+}
 
-const COL_PANEL: Color = Color::from_rgba(0.09, 0.10, 0.14, 0.94);
-const COL_PANEL_BORDER: Color = Color::from_rgb(0.36, 0.38, 0.48);
-const COL_BUTTON: Color = Color::from_rgb(0.18, 0.20, 0.27);
-const COL_BUTTON_HOVER: Color = Color::from_rgb(0.25, 0.28, 0.37);
-const COL_SLOT: Color = Color::from_rgb(0.13, 0.14, 0.19);
-pub const COL_INK: Color = Color::from_rgb(0.10, 0.08, 0.15);
-pub const COL_RES: Color = Color::from_rgb(0.32, 0.55, 0.95);
-pub const COL_KINDLE: Color = Color::from_rgb(1.0, 0.59, 0.24);
+/// `c` at opacity `a`.
+pub const fn alpha(c: Color, a: f32) -> Color {
+    Color::from_rgba(c.r, c.g, c.b, a)
+}
+
+pub const COL_TEXT: Color = rgb(0xf4e9d2);
+pub const COL_DIM: Color = rgb(0xb8aaa4);
+pub const COL_GOOD: Color = rgb(0x9ade6e);
+pub const COL_BAD: Color = rgb(0xff806a);
+pub const COL_ACCENT: Color = rgb(0xffcf6b);
+pub const COL_HP: Color = rgb(0xcf4e30);
+pub const COL_XP: Color = rgb(0x86bcff);
+pub const COL_COIN: Color = rgb(0xf9d96c);
+/// Onboarding hints and "learn this" accents (the lantern teal of the hint card).
+pub const COL_HINT: Color = rgb(0x8fe6d2);
+/// Key / button names inside running text.
+pub const COL_KEY: Color = rgb(0xffeeb4);
+/// Chat lines and other players on the map.
+pub const COL_CHAT: Color = rgb(0xc3dcf5);
+/// Bars and marks that count towards something good (trackers, skill checks, skill XP).
+pub const COL_PROGRESS: Color = rgb(0xe3a83c);
+/// The sweet spot of a skill check, the freshest part of a bar.
+pub const COL_HOT: Color = rgb(0xfff6bc);
+/// Teal of things to aim for or connect (never danger).
+pub const COL_LINK: Color = rgb(0x7fdcb8);
+/// Surfaces: the pit behind bars and text boxes, an unlit well, a window's face, its lit edge.
+pub const COL_PIT: Color = rgb(0x120c1a);
+pub const COL_WELL: Color = rgb(0x1b1324);
+pub const COL_FACE: Color = rgb(0x261b2e);
+pub const COL_RAISED: Color = rgb(0x4a3340);
+/// Unlit fittings: rims, lines between things, empty pips.
+pub const COL_IRON: Color = rgb(0x787086);
+pub const COL_IRON_DARK: Color = rgb(0x514a62);
+/// Lit fittings: the rim of what is chosen.
+pub const COL_BRASS: Color = rgb(0xb3712c);
+/// Darkens the game behind a modal screen (use with [`alpha`]).
+pub const COL_SHADE: Color = rgb(0x0b0713);
+/// Health of another player or a foe: fine, low, nearly gone.
+pub const COL_HP_OK: Color = rgb(0x659a3c);
+pub const COL_HP_LOW: Color = rgb(0xe3a83c);
+pub const COL_HP_CRIT: Color = rgb(0xcf4e30);
+
+const COL_PANEL: Color = rgb(0x261b2e);
+const COL_PANEL_BORDER: Color = rgb(0x787086);
+const COL_BUTTON: Color = rgb(0x4a3340);
+const COL_BUTTON_HOVER: Color = rgb(0x6b4a4a);
+const COL_SLOT: Color = rgb(0x1b1324);
+pub const COL_INK: Color = rgb(0x150f22);
+pub const COL_RES: Color = rgb(0x4470ac);
+pub const COL_KINDLE: Color = rgb(0xf28a34);
 
 thread_local! {
     static THEME: RefCell<Option<Gd<Theme>>> = const { RefCell::new(None) };

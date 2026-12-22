@@ -16,28 +16,28 @@ background is reported so lit spots behind HUD strips show up.
 from __future__ import annotations
 
 import os
+import re
 import sys
 
 import numpy as np
 from PIL import Image
 
-# Theme text colours (nodes/theme.rs), 0..255.
-COLOURS = {
-    "text": (235, 235, 224),
-    "dim": (158, 163, 179),
-    "accent": (255, 214, 102),
-    "hint": (140, 240, 224),
-    "good": (115, 230, 115),
-    "bad": (242, 102, 97),
-    # Key names in running text, the gamepad / XP blue.
-    "key": (250, 235, 166),
-    "xp": (89, 166, 255),
-    # Settings -> Access -> High contrast (theme::HC_TEXT / HC_DIM).
-    "hc_text": (255, 255, 255),
-    "hc_dim": (214, 219, 235),
-}
+THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "crates", "client", "src", "nodes", "theme.rs")
+NAMES = {"text": "COL_TEXT", "dim": "COL_DIM", "accent": "COL_ACCENT", "hint": "COL_HINT", "good": "COL_GOOD",
+         "bad": "COL_BAD", "key": "COL_KEY", "xp": "COL_XP", "chat": "COL_CHAT",
+         "hc_text": "HC_TEXT", "hc_dim": "HC_DIM"}   # hc_*: Settings -> Access -> High contrast
+
+
+def theme_colours():
+    """The text colours, 0..255, read from nodes/theme.rs (`const NAME: Color = rgb(0xRRGGBB);`)."""
+    with open(THEME) as f:
+        consts = dict(re.findall(r"const (\w+): Color = rgb\(0x([0-9a-f]{6})\);", f.read()))
+    return {k: tuple(int(consts[v][i:i + 2], 16) for i in (0, 2, 4)) for k, v in NAMES.items()}
+
+
+COLOURS = theme_colours()
 TARGET = {"text": 4.5, "dim": 3.0, "accent": 4.5, "hint": 4.5, "good": 3.0, "bad": 3.0,
-          "key": 4.5, "xp": 3.0, "hc_text": 7.0, "hc_dim": 4.5}
+          "key": 4.5, "xp": 3.0, "chat": 4.5, "hc_text": 7.0, "hc_dim": 4.5}
 
 
 def lum(rgb):
