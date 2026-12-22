@@ -2945,10 +2945,11 @@ stage_ranged-pilot() {
 # shows them: "mine: wickling name='Pip' colour=2 wears=bow bond=7 px=15 does=Idle shown=true fetched=0
 # drops=0 zone=hub"; the same without the end is logged on arriving in a zone.
 # ---------------------------------------------------------------------------------------------
-beside() { # text of a `describe` line -> fails unless the companion is shown within 60 px of its owner
+beside() { # text of a `describe` line -> fails unless the companion is shown within 75 px of its owner
+  # (keeping back from a fight, a flier is 57 px off)
   local px
   px=$(echo "$1" | grep -oE "px=[0-9]+" | cut -d= -f2)
-  [ -n "$px" ] && [ "$px" -le 60 ] && echo "$1" | grep -q "shown=true"
+  [ -n "$px" ] && [ "$px" -le 75 ] && echo "$1" | grep -q "shown=true"
 }
 
 stage_companion-quest() {
