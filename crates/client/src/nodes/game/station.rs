@@ -134,6 +134,8 @@ pub(crate) enum Key {
     CoinsIn,
     CoinsOut,
     Offer(usize),
+    /// A hunt is due, but there is nowhere yet to send this character.
+    NoHunt,
     Active(usize),
     Milestone(usize),
     ItemDef(DefId),
@@ -252,6 +254,8 @@ pub(crate) struct Station {
     message: String,
     world: String,
     day: u32,
+    /// The hunts the bounty board can post for this character (kind -> visited zones).
+    hunts: bounties::Hunts,
     /// (zone id, display name) of every zone, for the compendium.
     zones: Vec<(String, String)>,
     entries: Vec<Entry>,
@@ -315,6 +319,22 @@ fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
             rt.add_text(part);
             rt.pop();
         }
+    }
+}
+
+/// Where the board's prey lives, as far as this character has been: at most three places, those
+/// with the most of them first.
+fn prey_line(st: &Station, kind: &str) -> String {
+    match st.hunts.get(kind) {
+        Some(at) => {
+            let name = |id: &str| {
+                let z = st.zones.iter().find(|(z, _)| z == id);
+                z.map_or_else(|| id.to_owned(), |(_, n)| n.clone())
+            };
+            let at: Vec<String> = at.iter().take(3).map(|z| name(z)).collect();
+            format!("Found in: {}.", at.join(", "))
+        }
+        None => "They live somewhere you have not been yet.".to_owned(),
     }
 }
 
@@ -407,7 +427,36 @@ impl Game {
             .map(|z| (z.id.clone(), z.name.clone()))
             .collect();
         let world = Self::econ_world(s);
-        self.open_station_with(screen, world, zones);
+        let hunts = bounties::hunts(&s.zone.world, &s.zone.progress.discovered);
+        self.open_station_with(screen, world, zones, hunts);
+        if screen == Screen::Board {
+            self.log_board(s.zone.progress.discovered.len());
+        }
+    }
+
+    /// The board as this character sees it (smoke stage `bounty-board`).
+    fn log_board(&self, zones: usize) {
+        let Some(st) = &self.rpg.econ.station else {
+            return;
+        };
+        let text: Vec<String> = bounties::board(&self.character, &st.world, st.day, &st.hunts)
+            .iter()
+            .map(|n| {
+                n.offer()
+                    .map_or("no hunt yet".to_owned(), |o| o.goal.describe())
+            })
+            .collect();
+        godot_print!(
+            "[bounty] board day={} zones={zones} hunts=[{}]: {}",
+            st.day,
+            st.hunts.keys().cloned().collect::<Vec<_>>().join(" "),
+            text.join(" | ")
+        );
+    }
+
+    /// Today for the station screens (`--shop-day=N` for tests).
+    pub(super) fn station_day(&self) -> u32 {
+        self.opts.shop_day.unwrap_or_else(now_day)
     }
 
     /// Opens a station screen while the session is stored in `self` (menu buttons, tests).
@@ -419,7 +468,13 @@ impl Game {
         self.session = Some(s);
     }
 
-    fn open_station_with(&mut self, screen: Screen, world: String, zones: Vec<(String, String)>) {
+    fn open_station_with(
+        &mut self,
+        screen: Screen,
+        world: String,
+        zones: Vec<(String, String)>,
+        hunts: bounties::Hunts,
+    ) {
         self.close_menu();
         self.account();
         self.econ_sync();
@@ -434,7 +489,8 @@ impl Game {
             root: None,
             message: String::new(),
             world,
-            day: now_day(),
+            day: self.station_day(),
+            hunts,
             zones,
             entries: Vec::new(),
         });
@@ -946,9 +1002,13 @@ impl Game {
                 Ok(("stash_withdraw", format!("Took {moved} coins")))
             }
             (Act::Accept, Key::Offer(i)) => {
-                let o = bounties::offers(world, day)
-                    .into_iter()
-                    .nth(*i)
+                let o = self
+                    .rpg
+                    .econ
+                    .station
+                    .as_ref()
+                    .map(|st| bounties::board(&self.character, world, day, &st.hunts))
+                    .and_then(|b| b.get(*i)?.offer().cloned())
                     .ok_or("Can't: no such notice")?;
                 bounties::accept(&mut self.character, &o)
                     .map(|()| ("bounty_accept", format!("Accepted: {}", o.goal.describe())))
@@ -1206,8 +1266,18 @@ impl Game {
                 }
             }
             (Screen::Board, _) => {
-                out.push(Entry::header("Today's notices"));
-                for (i, o) in bounties::offers(&st.world, st.day).iter().enumerate() {
+                out.push(Entry::header(
+                    "Today's notices (hunts: where you have been)",
+                ));
+                let notices = bounties::board(c, &st.world, st.day, &st.hunts);
+                for (i, n) in notices.iter().enumerate() {
+                    let Some(o) = n.offer() else {
+                        out.push(
+                            Entry::new(Key::NoHunt, "A hunt, once you have been out", "")
+                                .color(theme::COL_DIM),
+                        );
+                        continue;
+                    };
                     let taken = bounties::is_taken(c, o);
                     out.push(
                         Entry::new(
@@ -1726,7 +1796,8 @@ impl Game {
                 out.push(dim("shared by all your characters.".into()));
             }
             Key::Offer(i) => {
-                if let Some(o) = bounties::offers(&st.world, st.day).get(*i) {
+                let notices = bounties::board(c, &st.world, st.day, &st.hunts);
+                if let Some(o) = notices.get(*i).and_then(bounties::Notice::offer) {
                     out.push((o.goal.describe(), theme::COL_ACCENT));
                     out.extend(self.bounty_reward_lines(o.material));
                     if bounties::is_taken(c, o) {
@@ -1735,10 +1806,20 @@ impl Game {
                     if matches!(o.goal, Goal::Collect { .. }) {
                         out.push(dim("The items are taken when you turn it in.".into()));
                     }
-                    if matches!(o.goal, Goal::Defeat { .. }) {
+                    if let Goal::Defeat { kind, .. } = &o.goal {
+                        out.push(dim(prey_line(st, kind)));
                         out.push(dim("Resting brings fallen foes back.".into()));
                     }
                 }
+            }
+            Key::NoHunt => {
+                out.push(("No hunt for you yet".into(), theme::COL_ACCENT));
+                out.push(norm(
+                    "Hunts are posted for the foes of places you have been.".into(),
+                ));
+                out.push(dim(
+                    "Take a road out of town, see what lives there, and look again.".into(),
+                ));
             }
             Key::Active(i) => {
                 if let Some(a) = c.econ.bounties.get(*i) {
@@ -1748,7 +1829,8 @@ impl Game {
                         a.current(c),
                         a.goal.target()
                     )));
-                    if matches!(a.goal, Goal::Defeat { .. }) {
+                    if let Goal::Defeat { kind, .. } = &a.goal {
+                        out.push(dim(prey_line(st, kind)));
                         out.push(dim("Resting brings fallen foes back.".into()));
                     }
                     out.extend(self.bounty_reward_lines(a.material));
