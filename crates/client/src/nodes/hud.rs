@@ -610,6 +610,24 @@ impl Hud {
         self.prompt_box.add_child(&glyphs::prompt_panel(&row));
     }
 
+    /// Where the prompt goes above 100 % UI scale (`logic::display::prompt_spot`). `bodies`: who
+    /// stands near the player, in the UI's coordinates; `low`: the bottom edge is free.
+    pub fn place_prompt(&mut self, bodies: &[(f32, f32, f32, f32)], low: bool) {
+        let want = super::display::ui_scale();
+        let at = self.prompt_box.get_position();
+        let w = self.prompt_box.get_combined_minimum_size().x;
+        let (x, y) = crate::logic::display::prompt_spot(want, w, bodies, low, at.y);
+        let to = Vector2::new(x - self.prompt_box.get_size().x / 2.0, y);
+        if at != to {
+            self.prompt_box.set_position(to);
+        }
+    }
+
+    /// Whether a prompt is shown.
+    pub fn has_prompt(&self) -> bool {
+        !self.prompt_text.is_empty()
+    }
+
     /// Raises the feed by `px` (the chat line takes its bottom while open).
     pub fn set_feed_lift(&mut self, px: f32) {
         let y = 360.0 - 4.0 - 120.0 - px;
@@ -639,7 +657,7 @@ impl Hud {
         l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         l.set_custom_minimum_size(Vector2::new(FEED_W, 0.0));
         self.feed.add_child(&l);
-        self.feed_items.push_back((l, secs));
+        self.feed_items.push_back((l, super::notices::secs(secs)));
         while self.feed_items.len() > FEED_MAX {
             if let Some((mut old, _)) = self.feed_items.pop_front() {
                 old.queue_free();

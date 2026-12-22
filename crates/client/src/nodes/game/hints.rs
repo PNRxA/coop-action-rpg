@@ -359,7 +359,7 @@ impl Game {
             body,
             more,
             shown: 0.0,
-            left: hints::card_secs(hint.text),
+            left: crate::nodes::notices::secs(hints::card_secs(hint.text)),
             level: 0.0,
             duck: Duck::default(),
             ducked: false,

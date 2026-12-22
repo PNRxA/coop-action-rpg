@@ -38,12 +38,15 @@ mod speech {
 
 /// Inside of the settings window, and what the sections and the preview take of it.
 const PAGE_W: f32 = 580.0;
+/// The section names grow with the text; this is the least they take.
 const SECTIONS_W: f32 = 100.0;
 const PREVIEW_W: f32 = 144.0;
 /// Widest a row gets.
 const ROWS_MOST: f32 = 360.0;
 /// Room for the scrollbar beside the rows.
 const BAR_W: f32 = 10.0;
+const RESET: &str = "Reset page";
+const RESET_SURE: &str = "Really reset?";
 /// Seconds a short message stays at 100 % (the "Messages stay" preview).
 const MESSAGE_SECS: f64 = 3.0;
 const SAMPLE: &str = "The lantern is lit. Rest a while.";
@@ -52,7 +55,7 @@ const SAMPLE: &str = "The lantern is lit. Rest a while.";
 #[derive(Default)]
 pub(super) struct AccessState {
     pub section: Group,
-    /// "Reset this page" was pressed once.
+    /// RESET was pressed once.
     pub confirm: bool,
     /// The page was opened from the first-launch step: Back goes there.
     pub from_step: bool,
@@ -208,14 +211,20 @@ impl Game {
                 })
                 .collect()
         };
+        let sections_w = Group::ALL
+            .iter()
+            .map(|g| g.title())
+            .chain([RESET, RESET_SURE])
+            .map(|t| body_width(t) + 14.0)
+            .fold(SECTIONS_W, f32::max);
         let mut cols = hbox(6);
         cols.set_v_size_flags(SizeFlags::EXPAND_FILL);
-        cols.add_child(&self.access_sections(section));
+        cols.add_child(&self.access_sections(section, sections_w));
 
         let mut right = VBoxContainer::new_alloc();
         right.add_theme_constant_override("separation", 4);
         right.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        let right_w = PAGE_W - SECTIONS_W - 6.0;
+        let right_w = PAGE_W - sections_w - 6.0;
 
         // The box under the rows is as high as the longest text of the page needs, so nothing
         // moves when another row has the focus.
@@ -341,16 +350,16 @@ impl Game {
     }
 
     /// The names of the sections, and the button that puts the open one back to its defaults.
-    fn access_sections(&mut self, open: Group) -> Gd<VBoxContainer> {
+    fn access_sections(&mut self, open: Group, w: f32) -> Gd<VBoxContainer> {
         let gd = self.to_gd();
         let mut col = VBoxContainer::new_alloc();
         col.add_theme_constant_override("separation", 2);
-        col.set_custom_minimum_size(Vector2::new(SECTIONS_W, 0.0));
+        col.set_custom_minimum_size(Vector2::new(w, 0.0));
         for g in Group::ALL {
-            let mut b = ui::button(g.title());
+            let mut b = body_button(g.title());
             theme::set_row(&mut b, g == open);
             b.set_text_alignment(HorizontalAlignment::LEFT);
-            b.set_custom_minimum_size(Vector2::new(SECTIONS_W, 18.0));
+            b.set_custom_minimum_size(Vector2::new(w, 18.0));
             // The focus opens a section; Enter goes on to its first row.
             b.signals()
                 .focus_entered()
@@ -366,8 +375,8 @@ impl Game {
         let mut gap = Control::new_alloc();
         gap.set_v_size_flags(SizeFlags::EXPAND_FILL);
         col.add_child(&gap);
-        let mut reset = ui::button(if self.settings.access.confirm {
-            "Really reset?"
+        let mut reset = body_button(if self.settings.access.confirm {
+            RESET_SURE
         } else {
             "Reset this page"
         });

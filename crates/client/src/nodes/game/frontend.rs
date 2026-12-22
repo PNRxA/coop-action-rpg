@@ -451,8 +451,10 @@ impl Game {
         for slot in EquipSlot::ALL {
             if let Some(it) = c.equipment.get(&slot) {
                 any = true;
+                // (The grade in words too, not by its colour alone.)
+                let grade = crate::logic::items::rarity_name(it.rarity);
                 info.add_child(&outlined(
-                    &it.display_name(),
+                    &format!("{} ({grade})", it.display_name()),
                     theme::rarity_color(it.rarity),
                     8,
                 ));

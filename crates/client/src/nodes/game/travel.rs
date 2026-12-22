@@ -951,7 +951,7 @@ impl Game {
             s.rpg.hud.push(&text, theme::bad());
         }
         s.zone.banner.set_visible(true);
-        s.zone.banner_t = 2.5;
+        s.zone.banner_t = crate::nodes::notices::secs(2.5);
         let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;
         crate::logic::perf::event(crate::logic::perf::Sys::ZoneLoad, load_ms);
         if crate::logic::perf::enabled() {

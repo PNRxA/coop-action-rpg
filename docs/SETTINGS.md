@@ -9,7 +9,7 @@ real input and checked after a restart by the smoke stage `options` (`comfort-se
 the older Gameplay options).
 
 Code: `logic/prefs.rs` (the settings, engine-free), `nodes/prefs.rs` (load, apply, save),
-`nodes/game/settings.rs` (the screen), `nodes/display.rs` + `logic/display.rs` (window, world
+`nodes/game/settings.rs` (the screen), `logic/access.rs` + `nodes/game/access_page.rs` (Access), `nodes/display.rs` + `logic/display.rs` (window, world
 view, UI scale), `nodes/theme.rs` (larger text, high contrast), `nodes/captions.rs`.
 
 ## Video (`video`)
@@ -64,27 +64,90 @@ options; presets do not touch it. Costs per preset: [PERFORMANCE.md](PERFORMANCE
 ## Gameplay (`gameplay`)
 
 Screen shake, hit-stop, flashes, damage numbers, chat bubbles, button prompts, quest tracker,
-first-time hints (unchanged; see [UI.md](UI.md)).
+first-time hints (see [UI.md](UI.md)).
 
 **Developer tools** (`dev.tools`, On / Off, default On): the developer menu (F1) and console (~),
 [DEVTOOLS.md](DEVTOOLS.md). Off: their keys do nothing, the pause menu has no entry for them and
 commands are refused. `--no-dev-tools` turns them off for one run whatever this says. Set with
 real input by the smoke stage `dev-ui`.
 
-## Access (`access`; status colours and revive stay in `gameplay` for old files)
+## Access
 
-| Option | Values | Notes |
+"Accessibility" on the title screen and in the pause menu opens this page (Back returns to that
+button). It is drawn from one table, `logic/access.rs`: `OPTIONS` (id, section, words, help line,
+values), `PRESETS` and `Group`; `nodes/game/access_page.rs` draws it. An option added to the table is
+on the page, in the log line `[access] in effect: ...` at session start and in the tests; the stage
+`access-options` lists what it expects of each and has to be told its value.
+
+The sections stand on the left; the focused one is open. The box under the rows says what the
+focused or hovered row does and what its default is. "Reset page" puts the open section back (asks
+once). All of it is body text. Seeing has a small scene (you, a foe, spikes) with the outlines, the
+dimming and the marker, Hearing a caption, Reading a message that stays as long as messages do.
+
+Saved in `access`, but for: text size and UI scale (`video`), status colours, revive, shake, flashes
+and hit-stop (`gameplay`). Options that are on another page too (UI scale on Video; shake, flashes,
+hit-stop on Gameplay; the layouts on Controls) are the same setting shown twice.
+
+### Quick start
+
+| Preset | Turns on |
+| --- | --- |
+| Easier to see | High contrast, text size Large, blue / orange, outlines (you white, foes orange, hazards magenta), background 50 % darker, the marker |
+| Playing without sound | Captions for all, sounds as signs |
+| Easier to read | Text size Large, plain typeface, messages 200 % |
+| Read to me | Read aloud, messages 200 % |
+| Easier on the hands | Hold to keep attacking, keep running, full jumps, tap in place of every hold |
+| More time to react | Damage and hazards 50 %, timing 200 %, wind-ups 150 %, aim help Strong |
+| Calm picture | Calm picture, limit flashing |
+
+A preset reads On when all of its options are as it sets them. Off puts them back to their defaults,
+but for those another preset that is on wants too.
+
+### Every option
+
+| Option | Values (default first) | Notes |
 | --- | --- | --- |
+| **Seeing** | | |
 | High contrast | Off / On | Opaque dark panels, HUD strips, toasts, hints and name plates; white body text, brighter secondary text and status colours; a thick gold focus ring; panel borders a step below the text so they never read as text; the wind-up and stun rims of enemies are wider and steady, with a dark edge. Fixed text colours set in code are swapped as controls are created (`theme::adapt_tree`). |
-| Text size | Normal / Large | The 7x10 pixel font (`tools/artgen/redraw/ui_font.py`, `pixel_font_large*`) for body text: dialogue, the quest tracker, toasts, hints, captions, the feed, tooltips and every description box. Dense rows (inventory slots, the controls table, station lists, the map) keep the 5x7 font; the feed keeps to a lower box. |
-| Status colours | Green / red, Blue / orange | Every good / bad state; also the lodgings edit ghost and cursor. States always carry a word or shape too (`OK` / `NO`, `DOWN`, thicker urgent tethers in the Tethered Hall). |
-| Sound captions | Off / On | Subtitle lines for important cues (`logic/captions.rs`): a boss winding up (`[The Lantern Colossus winds up: slam]`), boss roars, a friend going down or calling for help, the trial bell, tethers snapping, world event horns and results, the low-health heartbeat, players joining / leaving, trade requests; `<` / `>` when the sound is off to one side. Three lines at most, 3 s each, above the interaction prompt. |
-| Revive | Hold / Tap to toggle | Prompts and toasts say "Tap" or "Hold" to match. |
-| Fishing reel | Hold / Tap to toggle | Tap Slash to start reeling, tap again to stop; the prompt says so. |
+| Text size | Normal / Large / Largest | Body text: dialogue, the quest tracker, toasts, hints, captions, the feed, tooltips, every description box, this page. Dense rows (inventory slots, the controls table, station lists, the map) keep the small font; the feed keeps to a lower box. Also under Reading. |
+| UI scale | 100 / 125 / 150 % | As on [Video](#video-video). |
+| Status colours | Green / red, Blue / orange | Every good / bad state, the rims of foes winding up or stunned, the lodgings edit ghost and cursor. States always carry a word or shape too (`OK` / `NO`, `DOWN`). |
+| Outline: you, foes, hazards | Off / White / Yellow / Cyan / Magenta / Orange / Green | A line around each. |
+| Dim the background | 0 / 25 / 50 / 75 % | The scenery behind the ground. |
+| Show where I am | Off / On | An arrow over your character. |
+| **Hearing** | | |
+| Sound captions | Off / Important / All | Lines for important cues (`logic/captions.rs`), with `<` / `>` when the sound is off to one side; All: also what ordinary foes do. |
+| Sounds as signs | Off / On | A sign at the edge of the view for dangers out of sight. |
+| Mono sound | Off / On | The same in both ears. |
+| **Reading** | | |
+| Plain typeface | Off / On | Smooth letters in place of the pixel ones; needs 1280x720. |
+| Messages stay | 100 / 150 / 200 / 300 % | Everything that goes by itself: feed, chat and bubbles, toasts, quest, boss and zone banners, tips, barks, event and trial results, captions, and the time until the quest tracker folds (`notices::secs`). |
+| Read aloud, Reading speed | Off / On, 50 to 300 % (100 %) | The system's voice; *Listen* says one sentence. |
+| **Hands** | | |
+| Layout of the keys, of the pad | Standard / Left hand / Right hand (pad: left half, right half) | Sets every binding of that device ([CONTROLS.md](CONTROLS.md)) and turns on what "Easier on the hands" does. Bindings of your own stay among the choices ("Your own") until the game is closed; "Reset page" leaves them alone. |
+| Hold to keep attacking | Off / On | |
+| Keep running | Off / On | |
+| Jump | Hold for higher / Always full | |
+| Aim, Ability modifier, Ping wheel, Revive, Fishing reel | Hold / Tap to toggle | Prompts and toasts say "Tap" or "Hold" to match. |
+| **Assist** | | Only you; rewards stay the same; nobody is told. |
+| Damage taken | 100 / 75 / 50 / 25 / 10 % | |
+| Hazards and falls | 100 / 50 / 0 % | |
+| Time to react | 100 / 150 / 200 / 300 % | |
+| Foes' wind-ups | 100 / 125 / 150 % | While nobody else is in the zone. |
+| Aim help | Normal / Strong / Off | |
+| **Motion, light** | | |
+| Calm picture | Off / On | |
+| Limit flashing | Off / On | |
+| Screen shake | 100 % (0 to 150 %) | |
+| Flashes, Hit-stop | 100 % (0 to 100 %) | |
 
-Hold-and-mash audit: nothing in the game needs mashing. Held inputs: reviving (toggle above),
-the fishing reel (toggle above), the ping wheel (a tap pings without it), jump height and the
-charged class special (held by design: the hold is the skill). Hearthmend starts with a tap.
+Nothing in the game needs mashing. Hearthmend starts with a tap.
+
+**First launch.** A fresh install (no settings file) shows the presets once before the title, in large
+letters: *Continue* has the focus, so one press (or Esc / B) leaves; *More options* opens this page.
+Then `access.asked` is saved. Files from before the option count as asked. The flags that start a
+session or a test, and `--no-access-step`, skip it; `scripts/smoke.sh` passes that flag to every client
+but those of the stage `first-launch`.
 
 ## Controls (`input`, `controls`)
 

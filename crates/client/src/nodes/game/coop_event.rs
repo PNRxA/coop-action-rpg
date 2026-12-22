@@ -784,10 +784,13 @@ impl Game {
 
     /// Sizes and places the tracker panel; the toast column goes under it.
     fn wev_layout_tracker(s: &mut Session) {
+        let dialogue = s.quests.dialogue_open();
         let w = &mut s.coop.wev;
         // Under the top edge, right of the player frame and clear of the connection / zone
         // lines (which grow to the left from the top-right corner).
-        let width = crate::nodes::display::place_tracker(&mut w.tracker);
+        let (width, short) = crate::nodes::display::place_tracker(&mut w.tracker, dialogue);
+        let mine = !short && !w.tracker_mine.get_text().is_empty();
+        w.tracker_mine.set_visible(mine);
         w.tracker_bar_back.set_size(Vector2::new(width, 4.0));
         w.tracker_bar.set_size(Vector2::new(width * w.frac, 4.0));
         // The bitmap font draws its glyphs a couple of pixels below an 8 px line box, so the
@@ -1050,7 +1053,7 @@ impl Game {
         let size = panel.get_size();
         // Low in the middle: under the player, clear of the skill toasts up top.
         panel.set_position(Vector2::new(((640.0 - size.x) / 2.0).round(), 222.0));
-        s.coop.wev.results = Some((root, RESULTS_SECS));
+        s.coop.wev.results = Some((root, crate::nodes::notices::secs(RESULTS_SECS)));
     }
 
     fn wev_results_tick(&mut self, s: &mut Session, dt: f32) {

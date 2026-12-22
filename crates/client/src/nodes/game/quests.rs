@@ -116,7 +116,7 @@ impl NpcView {
             }
         }
         l.set_position(r.position - gv(self.pos));
-        self.bark = Some((l, BARK_SECS));
+        self.bark = Some((l, crate::nodes::notices::secs(BARK_SECS)));
     }
 }
 
