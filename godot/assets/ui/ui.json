@@ -2822,6 +2822,86 @@
           7,
           43
         ]
+      },
+      {
+        "id": "skill_mothlight",
+        "name": "Mothlight",
+        "atlas": [
+          0,
+          44
+        ]
+      },
+      {
+        "id": "skill_threadwork",
+        "name": "Threadwork",
+        "atlas": [
+          1,
+          44
+        ]
+      },
+      {
+        "id": "skill_smoulder",
+        "name": "Smoulder",
+        "atlas": [
+          2,
+          44
+        ]
+      },
+      {
+        "id": "node_glow",
+        "name": "Node: glow",
+        "atlas": [
+          3,
+          44
+        ]
+      },
+      {
+        "id": "node_light",
+        "name": "Node: lights",
+        "atlas": [
+          4,
+          44
+        ]
+      },
+      {
+        "id": "status_limned",
+        "name": "Limned",
+        "atlas": [
+          5,
+          44
+        ]
+      },
+      {
+        "id": "relic_smoked_glass",
+        "name": "Smoked Glass",
+        "atlas": [
+          6,
+          44
+        ]
+      },
+      {
+        "id": "relic_snuffers_cap",
+        "name": "Snuffer's Cap",
+        "atlas": [
+          7,
+          44
+        ]
+      },
+      {
+        "id": "relic_moth_locket",
+        "name": "Moth Locket",
+        "atlas": [
+          0,
+          45
+        ]
+      },
+      {
+        "id": "relic_wickbinders_cord",
+        "name": "Wickbinder's Cord",
+        "atlas": [
+          1,
+          45
+        ]
       }
     ]
   },
@@ -3180,6 +3260,100 @@
       "last": 2,
       "filling": 3
     }
+  },
+  "hud_glow": {
+    "path": "res://assets/ui/hud_glow.png",
+    "size": [
+      56,
+      10
+    ],
+    "inner": [
+      3,
+      3,
+      50,
+      4
+    ],
+    "gold_band": [
+      0.6,
+      1.0
+    ],
+    "rects": {
+      "frame": [
+        0,
+        0,
+        56,
+        10
+      ],
+      "fill": [
+        0,
+        10,
+        56,
+        10
+      ],
+      "fill_bright": [
+        0,
+        20,
+        56,
+        10
+      ],
+      "fill_out": [
+        0,
+        30,
+        56,
+        10
+      ]
+    },
+    "lights": {
+      "size": [
+        8,
+        8
+      ],
+      "rects": {
+        "wisp": {
+          "on": [
+            0,
+            40,
+            8,
+            8
+          ],
+          "off": [
+            8,
+            40,
+            8,
+            8
+          ]
+        },
+        "knot": {
+          "on": [
+            0,
+            48,
+            8,
+            8
+          ],
+          "off": [
+            8,
+            48,
+            8,
+            8
+          ]
+        },
+        "coal": {
+          "on": [
+            0,
+            56,
+            8,
+            8
+          ],
+          "off": [
+            8,
+            56,
+            8,
+            8
+          ]
+        }
+      }
+    },
+    "note": "draw rects.frame, then of a fill only the part `inner` (offset into its rect) cut to glow/100 of its width"
   },
   "menu_background": {
     "path": "res://assets/ui/menu_background.png",
