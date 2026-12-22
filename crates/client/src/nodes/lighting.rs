@@ -143,13 +143,23 @@ pub fn lantern(feet: Vector2, seed: f32) -> Source {
     s
 }
 
+/// Whose light a boss fight is lit by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BossLight {
+    #[default]
+    Lantern,
+    Kiln,
+    /// The Falselight's lime-gold lamp over black water.
+    Beacon,
+}
+
 /// Mood of the scene on top of the biome ambient (boss phases).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Mood {
     #[default]
     Calm,
-    /// A boss fight: `phase` from 1, `wraith` picks the fire palette over the lantern one.
-    Boss { phase: u8, wraith: bool },
+    /// A boss fight: `phase` from 1, in the boss's own light.
+    Boss { phase: u8, light: BossLight },
     /// A Lantern Trial's gloom: the room is dark but for the lantern (`game/trials.rs`).
     Gloam,
     /// A lodging's lighting mood (`logic::lodging::catalog::MOODS`).
@@ -231,7 +241,7 @@ fn mood_tint(m: Mood, t: f32) -> Color {
         Mood::Lodge(1) => Color::from_rgba(0.85, 0.95, 1.25, 1.0),
         Mood::Lodge(2) => Color::from_rgba(1.5, 1.45, 1.35, 1.0),
         Mood::Lodge(_) => Color::from_rgba(0.95, 0.78, 0.68, 1.0),
-        Mood::Boss { phase, wraith } => {
+        Mood::Boss { phase, light } => {
             let p = f32::from(phase.clamp(1, 3) - 1);
             // A slow pulse in the last phase.
             let pulse = if phase >= 3 {
@@ -239,7 +249,15 @@ fn mood_tint(m: Mood, t: f32) -> Color {
             } else {
                 0.0
             };
-            if wraith {
+            if light == BossLight::Beacon {
+                // The harbour darkens around the false lamp, greener with every crack.
+                Color::from_rgba(
+                    0.95 - 0.07 * p + pulse,
+                    1.0 - 0.02 * p + pulse,
+                    0.92 - 0.07 * p,
+                    1.0,
+                )
+            } else if light == BossLight::Kiln {
                 // The kiln heats up: redder, darker blues.
                 Color::from_rgba(1.0 + 0.04 * p + pulse, 0.93 - 0.07 * p, 0.88 - 0.1 * p, 1.0)
             } else {

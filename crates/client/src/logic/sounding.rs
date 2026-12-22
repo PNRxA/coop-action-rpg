@@ -300,8 +300,18 @@ impl RoomId {
             "reelhook",
             "cairnwarden",
             "hushpiper",
+            "wicklure",
+            "ballastback",
+            "oarsman",
+            "brinechoir",
         ];
-        const AIR: &[&str] = &["gloam_moth", "sparkmite", "galeshrike"];
+        const AIR: &[&str] = &[
+            "gloam_moth",
+            "sparkmite",
+            "galeshrike",
+            "knelljelly",
+            "inkcuttle",
+        ];
         let mut h = mix(self.seed() ^ u32::from(self.depth).wrapping_mul(0x27d4_eb2f));
         let mut pick = |from: &[&'static str], n: usize| {
             let mut pool = from.to_vec();
@@ -458,6 +468,8 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
                                 | super::enemy_ai::Archetype::Swarm
                                 | super::enemy_ai::Archetype::Skimmer
                                 | super::enemy_ai::Archetype::Dropper
+                                | super::enemy_ai::Archetype::Pulser
+                                | super::enemy_ai::Archetype::Jetter
                         )
                     });
                     let kind = if flying {
@@ -893,7 +905,11 @@ mod tests {
                         let def = enemy_def(kind_id(&s.kind).expect("roster kind exists"));
                         if matches!(
                             def.archetype,
-                            Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer
+                            Archetype::Flyer
+                                | Archetype::Swarm
+                                | Archetype::Skimmer
+                                | Archetype::Pulser
+                                | Archetype::Jetter
                         ) {
                             continue;
                         }

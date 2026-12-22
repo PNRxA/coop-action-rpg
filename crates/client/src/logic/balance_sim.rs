@@ -434,7 +434,12 @@ mod model {
         if def.is_boss() {
             // The Soughmother glides above the floor between moves (reach it with a jump and an
             // up-slash, or ride an updraft).
-            return if key == "soughmother" { 0.7 } else { 0.85 };
+            // The Falselight walks the floor, but its surges lift everyone off it.
+            return match key {
+                "soughmother" => 0.7,
+                "falselight" => 0.8,
+                _ => 0.85,
+            };
         }
         match key {
             "anvilback" => 0.55,
@@ -443,6 +448,14 @@ mod model {
             "cairnwarden" => 0.5,
             "galeshrike" => 0.6,
             "hushpiper" => 0.85,
+            // Slackwater: a rolling shell turns hits, a cuttle jets out of reach, a choir hides
+            // behind its allies, an oarsman wants reading; a bell is left alone as it tolls.
+            "ballastback" => 0.6,
+            "inkcuttle" => 0.65,
+            "brinechoir" => 0.75,
+            "oarsman" | "ferrymaster" => 0.85,
+            "knelljelly" => 0.75,
+            "wicklure" => 0.85,
             _ => 1.0,
         }
     }
@@ -502,6 +515,7 @@ mod model {
             ("colossus", "shardcrown_arena"),
             ("kilnwraith", "wraith_arena"),
             ("soughmother", "sough_arena"),
+            ("falselight", "false_harbour"),
         ];
         catalog()
             .kinds
@@ -581,6 +595,46 @@ fn time_to_kill_by_zone_with_typical_trees() {
     }
     for (secs, level) in bosses {
         within(secs, s.boss_seconds, "solo boss fight", level);
+    }
+}
+
+/// Every Slackwater kind on its own over the levels it is met on: time to kill and hits survived
+/// within the same bounds as whole zones (which mix them).
+#[test]
+fn slackwater_kinds_fit_their_levels() {
+    let s = &balance().sim;
+    eprintln!("kind           ttk(basic) ttk(kit)  elite hits2die");
+    for key in [
+        "wicklure",
+        "ballastback",
+        "knelljelly",
+        "inkcuttle",
+        "oarsman",
+        "brinechoir",
+        "ferrymaster",
+    ] {
+        // (Averaged over the levels: a single character's gear rolls swing its defence a lot.)
+        let mut sum = [0.0f64; 4];
+        let levels = 51u16..=56;
+        for level in levels.clone() {
+            let c = model::typical(level);
+            let (basic, _) = model::dps(&c, &[]);
+            let (b, a) = model::dps(&c, &model::best_relics(&c));
+            let kinds = [key.to_owned()];
+            let hp = model::enemy_hp(&kinds, level);
+            sum[0] += hp / basic;
+            sum[1] += hp / (b + a);
+            sum[2] += hp * model::elite_hp_mul() / (b + a);
+            sum[3] += model::hits_to_die(&c, &kinds, level);
+        }
+        let [basic, kit, elite, die] = sum.map(|v| v / levels.len() as f64);
+        eprintln!("{key:<14} {basic:>9.1} {kit:>8.1} {elite:>6.1} {die:>8.1}");
+        if key != "ferrymaster" {
+            within(kit, s.ttk_seconds, key, 56);
+            within(basic, s.ttk_basic_seconds, key, 56);
+        }
+        within(elite, s.elite_ttk_seconds, key, 56);
+        within(die, s.hits_to_die, key, 56);
     }
 }
 

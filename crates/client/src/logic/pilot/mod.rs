@@ -91,8 +91,24 @@ impl Skill {
     }
 }
 
+/// What a foe's telegraph (or running attack) asks of a player who reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Threat {
+    /// Get out of reach: dash away.
+    #[default]
+    Strike,
+    /// Runs low over the floor (an oar's sweep, a snapping neck): jump as it comes.
+    Low,
+    /// Comes down in front: dash away early.
+    High,
+    /// A sweeping beam from a lamp at this x: run in under it.
+    Beam(f32),
+    /// A body bowling along the floor at this speed (px/s, signed): hop it as it comes.
+    Roll(f32),
+}
+
 /// A foe as the pilot sees it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Foe {
     pub id: u32,
     pub feet: V2,
@@ -112,6 +128,12 @@ pub struct Foe {
     pub max_hp: i32,
     /// Shoots or lobs from afar (its telegraph means "jump", not "dash away").
     pub ranged: bool,
+    /// What its telegraph (`winding`) or its running roll / beam means.
+    pub threat: Threat,
+    /// Seconds left of its telegraph.
+    pub wind_left: f32,
+    /// Singing a healing song that a hit breaks.
+    pub chanting: bool,
 }
 
 /// Another player in the zone.
@@ -281,6 +303,8 @@ pub struct Pilot {
     /// A dodge on its way: (seconds until it fires, direction).
     dodge: Option<(f32, f32)>,
     dodge_jump: bool,
+    /// Running in under a beam: (the lamp's x, seconds left of it).
+    under: Option<(f32, f32)>,
     /// Foes whose current telegraph was already judged (no second roll for the same one).
     judged: Vec<u32>,
     /// Range factor for the next swing.
@@ -321,6 +345,7 @@ impl Pilot {
             cast_slot: 0,
             dodge: None,
             dodge_jump: false,
+            under: None,
             judged: Vec::new(),
             range_k,
             tapped: false,
@@ -404,6 +429,7 @@ impl Pilot {
         if !v.alive {
             self.reset_route();
             self.dodge = None;
+            self.under = None;
             self.last = k;
             return k;
         }
@@ -437,24 +463,67 @@ impl Pilot {
                 }
             }
         }
+        // Under the lamp while its beam burns.
+        if let Some((x, t)) = &mut self.under {
+            *t -= dt;
+            let (x, left) = (*x, *t);
+            let beam = foes
+                .iter()
+                .any(|f| matches!(f.threat, Threat::Beam(_)) && f.alive);
+            if left <= 0.0 || (!beam && left < 1.6) {
+                self.under = None;
+            } else if (x - v.feet.x).abs() > 26.0 {
+                k.x((x - v.feet.x).signum());
+                self.mover.hop = None;
+                return self.finish(k);
+            }
+        }
         // Telegraphs in reach: dodge some of them.
         for f in &foes {
-            let near = if f.ranged {
-                (f.center - v.feet).length() < 190.0
-            } else {
-                (f.center.x - v.feet.x).abs() < 56.0 && (f.feet.y - v.feet.y).abs() < 40.0
+            let level = (f.feet.y - v.feet.y).abs() < 40.0;
+            let gap = (f.center.x - v.feet.x).abs();
+            let near = match f.threat {
+                Threat::Beam(_) => true,
+                // Seconds until it is here, less what it moved since we saw it: time to jump?
+                Threat::Roll(sp) if !f.winding => {
+                    let eta = (gap - f.half_w - 5.0) / sp.abs().max(1.0) - self.lag;
+                    (v.feet.x - f.center.x) * sp > 0.0 && level && eta < 0.2
+                }
+                _ if f.ranged => (f.center - v.feet).length() < 190.0,
+                Threat::Low | Threat::High => gap < 80.0 && level,
+                _ => gap < 56.0 && level,
             };
-            if f.winding && near {
+            let act = f.winding || matches!(f.threat, Threat::Roll(_));
+            if act && near {
                 if !self.judged.contains(&f.id) {
                     self.judged.push(f.id);
                     if self.dice.next() < self.skill.dodge && self.dodge.is_none() {
                         let away = if f.center.x > v.feet.x { -1.0 } else { 1.0 };
-                        // A shot: jump it a moment later (0 = sidestep with a dash now).
-                        self.dodge = Some((if f.ranged { 0.25 } else { 0.0 }, away));
-                        self.dodge_jump = f.ranged;
+                        // (What it saw is `lag` old: the blow lands that much sooner.)
+                        let left = (f.wind_left - self.lag).max(0.0);
+                        match f.threat {
+                            Threat::Beam(x) => self.under = Some((x, left + 1.9)),
+                            // Up just before the oar comes round.
+                            Threat::Low => {
+                                self.dodge = Some(((left - 0.1).max(0.0), 0.0));
+                                self.dodge_jump = true;
+                            }
+                            // Over the shell as it comes, down on top of it.
+                            Threat::Roll(sp) if !f.winding => {
+                                self.dodge = Some((0.0, -sp.signum()));
+                                self.dodge_jump = true;
+                            }
+                            // Still tucking in: nothing to dodge yet.
+                            Threat::Roll(_) => {}
+                            _ => {
+                                // A shot: jump it a moment later (0 = sidestep with a dash now).
+                                self.dodge = Some((if f.ranged { 0.25 } else { 0.0 }, away));
+                                self.dodge_jump = f.ranged;
+                            }
+                        }
                     }
                 }
-            } else if !f.winding {
+            } else if !act {
                 self.judged.retain(|id| *id != f.id);
             }
         }
@@ -571,7 +640,11 @@ impl Pilot {
     }
 
     fn pick_target(&self, v: &View, foes: &[Foe], fight: &Fight) -> Option<Foe> {
-        let dist = |f: &Foe| (f.feet.x - v.feet.x).abs() + (f.feet.y - v.feet.y).abs() * 1.5;
+        // A foe singing its friends better comes first (as if it stood that much closer).
+        let dist = |f: &Foe| {
+            (f.feet.x - v.feet.x).abs() + (f.feet.y - v.feet.y).abs() * 1.5
+                - if f.chanting { 120.0 } else { 0.0 }
+        };
         let ok = |f: &&Foe| !f.untouchable && !self.ignored.iter().any(|(id, _)| *id == f.id);
         let pool: Vec<&Foe> = match fight {
             Fight::Avoid => foes

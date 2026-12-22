@@ -47,6 +47,18 @@ pub enum Archetype {
     Warden,
     /// Keeps away and wakes dormant minions placed near it.
     Summoner,
+    /// Disguised as scenery until a player is near, then a long low snap.
+    Ambusher,
+    /// Rolls in its shell, ricocheting off walls; a down-slash stops it.
+    Roller,
+    /// Drifts closer in strokes and tolls a ring around itself.
+    Pulser,
+    /// Shoots from range; jets away in an ink cloud when pressed.
+    Jetter,
+    /// Two posed melee attacks (three for the elite) picked by distance and habit.
+    Duelist,
+    /// Keeps behind its allies and heals them with a chant any hit breaks.
+    Mender,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -149,6 +161,40 @@ pub struct BossParams {
     /// Gust waves per squall by phase.
     pub squall_waves: Vec<u8>,
     pub squall_gap: f32,
+    // Beacon style (the Falselight).
+    /// The lamp's centre by phase, relative to the feet, facing right (sheet: `meta.points`).
+    pub lamp: Vec<[f32; 2]>,
+    pub pincer_windup: f32,
+    pub pincer_time: f32,
+    /// Lunge speed over the first half of the snap.
+    pub pincer_speed: f32,
+    /// Targets further away than this get barnacles instead.
+    pub pincer_range: f32,
+    /// The claw's box while it snaps: `[x, y, w, h]` relative to the feet, facing right.
+    pub pincer_box: [f32; 4],
+    /// Telegraph line (never under 0.9 s) and length of the sweep.
+    pub beam_windup: f32,
+    pub beam_time: f32,
+    /// How far the beam sweeps, by phase (rad, away from the boss).
+    pub beam_arc: Vec<f32>,
+    /// Beams in a row by phase.
+    pub beam_count: Vec<u8>,
+    pub beam_half: f32,
+    pub beam_damage: i32,
+    pub barnacle_windup: f32,
+    /// Barnacles per volley by phase (+1 per extra player).
+    pub barnacle_count: Vec<u8>,
+    pub barnacle_gap: f32,
+    pub surge_windup: f32,
+    /// The flood rises, holds and ebbs over these (s).
+    pub surge_rise: f32,
+    pub surge_hold: f32,
+    pub surge_ebb: f32,
+    pub scuttle_windup: f32,
+    pub scuttle_speed: f32,
+    pub flare_windup: f32,
+    /// Flares per player.
+    pub flare_count: u8,
 }
 
 impl Default for BossParams {
@@ -225,6 +271,29 @@ impl Default for BossParams {
             squall_windup: 0.7,
             squall_waves: vec![1, 2, 3],
             squall_gap: 0.55,
+            lamp: vec![[6.0, -126.0], [6.0, -120.0], [44.0, -78.0]],
+            pincer_windup: 0.65,
+            pincer_time: 0.4,
+            pincer_speed: 220.0,
+            pincer_range: 130.0,
+            pincer_box: [20.0, -54.0, 62.0, 50.0],
+            beam_windup: 1.05,
+            beam_time: 1.2,
+            beam_arc: vec![0.3, 0.36, 0.42],
+            beam_count: vec![1, 1, 2],
+            beam_half: 6.0,
+            beam_damage: 10,
+            barnacle_windup: 0.65,
+            barnacle_count: vec![3, 4, 5],
+            barnacle_gap: 0.26,
+            surge_windup: 1.0,
+            surge_rise: 1.3,
+            surge_hold: 5.0,
+            surge_ebb: 1.3,
+            scuttle_windup: 0.65,
+            scuttle_speed: 270.0,
+            flare_windup: 0.7,
+            flare_count: 3,
         }
     }
 }
@@ -315,6 +384,35 @@ pub struct AiParams {
     // Summoner.
     /// Minions woken per conjure (solo).
     pub summons: u8,
+    // Ambusher, duelist.
+    /// Melee box while the attack is live: `[x, y, w, h]` relative to the feet, facing right
+    /// (the snap, the duelist's sweep).
+    pub strike: [f32; 4],
+    // Roller.
+    /// Walls it ricochets off before it ends up on its back.
+    pub bounces: u8,
+    // Pulser.
+    pub stroke_time: f32,
+    // Jetter (`dart_speed` = the jet, `dash_time` its length, `bite_*` = when it jets).
+    pub bolt_speed: f32,
+    pub dash_time: f32,
+    /// Projectile id of the ink cloud.
+    pub cloud: u8,
+    // Duelist.
+    pub strike_over: [f32; 4],
+    /// Sweeps at targets this close, smashes up to `over_range`, throws up to `range`.
+    pub sweep_range: f32,
+    pub over_range: f32,
+    pub over_windup: f32,
+    pub throw_windup: f32,
+    /// Pause between the two attacks of a series.
+    pub combo_gap: f32,
+    /// Projectile id of the lamp it throws (0 = it has none).
+    pub lamp: u8,
+    // Mender.
+    pub heal_range: f32,
+    /// Percent of Max HP its chord gives back.
+    pub heal_pct: u8,
     pub boss: BossParams,
 }
 
@@ -379,6 +477,21 @@ impl Default for AiParams {
             link_range: 110.0,
             shove_speed: 150.0,
             summons: 2,
+            strike: [8.0, -14.0, 40.0, 14.0],
+            bounces: 2,
+            stroke_time: 1.1,
+            bolt_speed: 200.0,
+            dash_time: 0.45,
+            cloud: 0,
+            strike_over: [6.0, -44.0, 40.0, 44.0],
+            sweep_range: 46.0,
+            over_range: 78.0,
+            over_windup: 0.65,
+            throw_windup: 0.6,
+            combo_gap: 0.35,
+            lamp: 0,
+            heal_range: 110.0,
+            heal_pct: 20,
             boss: BossParams::default(),
         }
     }
@@ -668,9 +781,22 @@ impl EnemyCatalog {
             if k.hp <= 0 || k.size[0] <= 0.0 || k.size[1] <= 0.0 {
                 return Err(format!("{}: hp and size must be positive", k.key));
             }
-            let shoots = matches!(k.archetype, Archetype::Turret | Archetype::Lobber);
+            let shoots = matches!(
+                k.archetype,
+                Archetype::Turret
+                    | Archetype::Lobber
+                    | Archetype::Pulser
+                    | Archetype::Jetter
+                    | Archetype::Duelist
+                    | Archetype::Mender
+            );
             if shoots && self.projectile(k.ai.projectile).is_none() {
                 return Err(format!("{}: unknown projectile {}", k.key, k.ai.projectile));
+            }
+            for extra in [k.ai.cloud, k.ai.lamp] {
+                if extra != 0 && self.projectile(extra).is_none() {
+                    return Err(format!("{}: unknown projectile {extra}", k.key));
+                }
             }
         }
         Ok(())
@@ -748,6 +874,14 @@ mod tests {
             ("cinderpot", Archetype::Lobber),
             ("sparkmite", Archetype::Swarm),
             ("kilnwraith", Archetype::Boss),
+            ("wicklure", Archetype::Ambusher),
+            ("ballastback", Archetype::Roller),
+            ("knelljelly", Archetype::Pulser),
+            ("inkcuttle", Archetype::Jetter),
+            ("oarsman", Archetype::Duelist),
+            ("brinechoir", Archetype::Mender),
+            ("ferrymaster", Archetype::Duelist),
+            ("falselight", Archetype::Boss),
         ] {
             let k = c.by_name(key).unwrap_or_else(|| panic!("{key} missing"));
             assert_eq!(k.archetype, arch);

@@ -130,7 +130,14 @@ impl ProjectileLayer {
         node.set_position(gv(pos));
         let mut sprite = def.sprite.as_deref().and_then(|key| {
             let anim = if def.ground { "shockwave" } else { "fly" };
-            SheetSprite::new(ENEMIES_MANIFEST, key, anim)
+            let mut s = SheetSprite::new(ENEMIES_MANIFEST, key, anim)?;
+            // A one-shot sheet (a ring, a gust) may name its only row anything.
+            if !s.has_anim(anim)
+                && let Some(only) = s.def.animations.keys().next().cloned()
+            {
+                s.play(&only);
+            }
+            Some(s)
         });
         if let Some(s) = &mut sprite {
             if def.ground {
@@ -155,6 +162,16 @@ impl ProjectileLayer {
                 c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
                 c.set_position(Vector2::new(0.0, -def.size[1] / 2.0));
             }
+            node.add_child(&c);
+        } else if matches!(def.key.as_str(), "salt_puff" | "knell_ring" | "ink_cloud") {
+            // Soft areas (the puff has no sheet; the others if theirs is missing).
+            let color = match def.key.as_str() {
+                "salt_puff" => Color::from_rgba8(255, 246, 222, 130),
+                "knell_ring" => Color::from_rgba8(230, 255, 128, 90),
+                _ => Color::from_rgba8(85, 52, 118, 170),
+            };
+            let mut c = circle(def.size[0] / 2.0, color, 20);
+            c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
             node.add_child(&c);
         } else {
             let c = circle(def.size[0] / 2.0, Color::from_rgba8(230, 120, 200, 255), 10);
