@@ -343,7 +343,7 @@ impl WaterBody {
     }
 
     /// Moves the water to the clock; reports a turn of the tide near the player.
-    pub fn tick(&mut self, clock: f64, flood: f32, feet: V2) -> Option<Turn> {
+    pub fn tick(&mut self, clock: f64, flood: f32, feet: V2, wide: bool) -> Option<Turn> {
         let level = self.tide.level(clock, flood);
         let stage = self.tide.stage(clock);
         let (dx, dy) = self.gap(feet);
@@ -360,7 +360,7 @@ impl WaterBody {
         }
         .filter(|_| dx < HEAR && dy < HEAR);
         // --- Views ---
-        if dx > VIEW_X || dy > VIEW_Y {
+        if !wide && (dx > VIEW_X || dy > VIEW_Y) {
             return turn;
         }
         let half = (level * 2.0).round() as i32;

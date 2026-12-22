@@ -137,6 +137,8 @@ pub struct PropCtx<'a> {
     pub enemies_cleared: bool,
     /// Spawn point and alive flag of every enemy (room gates), dormant boss minions excluded.
     pub enemies: &'a [(V2, bool)],
+    /// A screenshot tour shows the whole zone: draw every basin, however far.
+    pub wide_view: bool,
     /// The zone boss's flood, 0..1 (`flood` basins).
     pub flood: f32,
     /// Ids of props this player already used (chests, levers, gates, shrines).
@@ -190,6 +192,12 @@ enum Kind {
     TideBell {
         basin: usize,
     },
+    /// A moored boat or a light adrift inside a basin: rides its surface, `draft` px deep.
+    Afloat {
+        name: String,
+        basin: usize,
+        draft: f32,
+    },
     /// Galewell gust lane (`logic/wind.rs`): streaks over the lane show its stage.
     Gust {
         current: crate::logic::wind::Current,
@@ -221,6 +229,9 @@ pub enum PropLight {
     Vent,
     Furnace,
     Crucible,
+    /// Slackwater: a lantern on a post (or a moored boat's), a light adrift.
+    HarbourLamp,
+    DrownedLight,
 }
 
 /// Crumbling ledge life cycle.
@@ -347,6 +358,34 @@ impl ZoneProps {
                     .filter(|(_, w)| !w.tide.is_still() && !w.tide.flood)
                     .min_by(|(_, a), (_, b)| gap(a).total_cmp(&gap(b)))
                     .map_or(usize::MAX, |(i, _)| i);
+            }
+        }
+        // Boats and drowned lights placed in a basin ride its surface.
+        for p in &mut props {
+            let Kind::Decor(name) = &p.kind else {
+                continue;
+            };
+            let draft = match name.as_str() {
+                "ferry_boat" => 9.0,
+                "drowned_light" => -5.0,
+                _ => continue,
+            };
+            let inside = |w: &WaterBody| {
+                let a = w.tide.area();
+                !w.tide.flood
+                    && p.pos.x >= a.pos.x
+                    && p.pos.x <= a.pos.x + a.size.x
+                    && p.pos.y >= a.pos.y
+                    && p.pos.y <= w.tide.floor_y + 1.0
+            };
+            if let Some(basin) = water.iter().position(inside) {
+                // (In front of the water's fill, like the characters.)
+                p.node.set_z_index(z::PROPS);
+                p.kind = Kind::Afloat {
+                    name: name.clone(),
+                    basin,
+                    draft,
+                };
             }
         }
         Self {
@@ -787,9 +826,21 @@ impl ZoneProps {
                     Kind::Vent { .. } => PropLight::Vent,
                     Kind::Decor(name) if name == "furnace" => PropLight::Furnace,
                     Kind::Decor(name) if name == "crucible" => PropLight::Crucible,
+                    Kind::Decor(name) if name == "harbour_lamp" => PropLight::HarbourLamp,
+                    Kind::Decor(name) | Kind::Afloat { name, .. } if name == "drowned_light" => {
+                        PropLight::DrownedLight
+                    }
                     _ => return None,
                 };
-                Some((i, p.pos, k))
+                // (A floating light's glow is fixed at the mean water line.)
+                let pos = match &p.kind {
+                    Kind::Afloat { basin, .. } => self.water.get(*basin).map_or(p.pos, |w| {
+                        let mean = (w.tide.low + w.tide.high) / 2.0;
+                        V2::new(p.pos.x, w.tide.floor_y - mean)
+                    }),
+                    _ => p.pos,
+                };
+                Some((i, pos, k))
             })
             .collect()
     }
@@ -927,7 +978,7 @@ impl ZoneProps {
         // Tides: the water follows the clock; a turn near the player rings its bell.
         for i in 0..self.water.len() {
             let w = &mut self.water[i];
-            let Some(turn) = w.tick(ctx.clock, ctx.flood, feet) else {
+            let Some(turn) = w.tick(ctx.clock, ctx.flood, feet, ctx.wide_view) else {
                 continue;
             };
             let mut pos = w.voice(feet, ctx.clock, ctx.flood);
@@ -1213,6 +1264,15 @@ impl ZoneProps {
                             Stage::Calm => 0.05,
                         };
                         c.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+                    }
+                }
+                Kind::Afloat { basin, draft, .. } => {
+                    if let Some(w) = self.water.get(*basin) {
+                        let y = (w.tide.surface_y(ctx.clock, ctx.flood) + *draft).round();
+                        if y != p.pos.y {
+                            p.pos.y = y;
+                            p.node.set_position(gv(p.pos));
+                        }
                     }
                 }
                 Kind::TideBell { basin } => {

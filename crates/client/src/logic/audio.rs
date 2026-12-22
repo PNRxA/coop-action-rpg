@@ -245,11 +245,12 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::ui(-6.0, 0.04)
         },
         RARE_ITEM => EventMix::ui(-3.0, 0.3),
-        AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY | AMBIENCE_GALE
-        | AMBIENCE_TIDE => EventMix {
-            bus: Bus::Ambience,
-            ..EventMix::ui(-8.0, 0.0)
-        },
+        AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY | AMBIENCE_GALE | AMBIENCE_TIDE => {
+            EventMix {
+                bus: Bus::Ambience,
+                ..EventMix::ui(-8.0, 0.0)
+            }
+        }
         "hazard_conveyor" => EventMix {
             max_distance: 300.0,
             ..EventMix::sfx(-14.0, 1, 0.0)

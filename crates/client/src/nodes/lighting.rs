@@ -373,6 +373,22 @@ fn prop_light(kind: PropLight, feet: Vector2) -> Source {
         ),
         PropLight::Vent => (-4.0, ember, 0.35, 0.35, LightSize::Small, 0.1),
         PropLight::Furnace => (-14.0, ember, 1.15, 1.15, LightSize::Large, 0.1),
+        PropLight::HarbourLamp => (
+            -34.0,
+            Color::from_rgba(0.88, 1.0, 0.5, 1.0),
+            0.8,
+            0.8,
+            LightSize::Medium,
+            0.05,
+        ),
+        PropLight::DrownedLight => (
+            -4.0,
+            Color::from_rgba(0.9, 1.0, 0.5, 1.0),
+            0.6,
+            0.6,
+            LightSize::Small,
+            0.06,
+        ),
         PropLight::Crucible => (-12.0, ember, 0.9, 0.9, LightSize::Medium, 0.08),
     };
     let mut s = Source::new(feet + Vector2::new(0.0, off), color, energy, size).flicker(flicker);

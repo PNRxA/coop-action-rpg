@@ -1768,6 +1768,7 @@ impl Game {
                 auto_open: self.opts.bot,
                 enemies_cleared,
                 enemies: &enemy_homes,
+                wide_view: s.zone.tour.is_some(),
                 flood,
                 used: &mut used,
             }),
