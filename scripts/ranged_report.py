@@ -63,7 +63,7 @@ def row(place, level, weapon, seed, path):
         r["result"] = "swept" if " left=0 " in over else "time"
     r["secs"] = f"{secs:.0f}"
     r["downs"] = f"{num(r' downs=(\d+)', over):.0f}"
-    r["hurts"] = f"{num(r' hits=(\d+)', over):.0f}"
+    r["hurts"] = len(re.findall(r"^\[combat\] hurt by ", text, re.M))
     r["kills"] = kills
     if secs:
         r["kpm"] = f"{kills * 60 / secs:.1f}"

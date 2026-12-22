@@ -54,7 +54,7 @@ one() {
       P+=(--pilot-quit --pilot-limit="$LIMIT" --pilot-wait=1) ;;
     # An arena's own minions keep their pace.
     *_arena | false_harbour) P+=(--pilot-sweep="$BOSS_SECS") ;;
-    # The Pearl Cellar: until its time is up, the Ferrymaster stays down for as long.
+    # (The Ferrymaster stays down once it is beaten.)
     pearl_cellar) P+=(--pilot-sweep="$SECS" --respawn=600) ;;
     *) P+=(--pilot-sweep="$SECS" --respawn="$RESPAWN") ;;
   esac
