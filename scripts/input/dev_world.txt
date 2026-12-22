@@ -22,6 +22,15 @@ wait 2
 kill
 waitfor clear 5
 
+# A spawned boss outside the arena leaves its gate alone.
+tp shardcrown_arena
+echo outside
+spawn kilnwraith
+waitfor boss
+wait 2
+kill near
+waitfor noboss
+echo inside
 boss colossus
 waitfor boss
 phase 2
@@ -30,8 +39,16 @@ phase 3
 wait 1
 kill
 waitfor noboss
+# (Again, standing beside the beaten one: it gets up at once. A second death within 5 s would
+# pay nothing.)
+wait 5
 boss colossus
-waitfor boss
+waitfor boss 5
+kill
+waitfor noboss
+# (`phase` means the one that stands, not the arena's beaten one.)
+spawn kilnwraith
+phase 2
 kill
 waitfor noboss
 tp hub

@@ -1184,6 +1184,7 @@ stage_dev-ui() {
   grep -q "\[dev\] no aliases yet" "$L" || fail "a row of the dev menu did not run"
   same start menu "keys reached the game under the dev menu"
   has menu-closed "screen=none tool=none blank=false"
+  has inventory "screen=menu tool=none blank=false"
   has console "tool=console"
   same console console-keys "input reached the game under the console"
   has console-keys "tool=console"
@@ -1201,6 +1202,9 @@ stage_dev-ui() {
   has pad-console "tool=console"
   has pad-closed "screen=none tool=none blank=false"
   [ "$(st pad-closed | grep -o "swings=[0-9]*")" = "$(st pad-menu | grep -o "swings=[0-9]*")" ] || fail "gamepad X reached the game"
+  sed -n '/\[lodge\] edit mode on/,/\[input\] console gone/p' "$L" | grep -q "\[lodge\] picked up" && fail "a click on the console picked up furniture"
+  sed -n '/\[input\] console gone/,$p' "$L" | grep -q "\[lodge\] picked up straw_cot" || fail "the lodging took no click after the console"
+  has home-again "screen=none tool=none blank=false"
   has capture "tool=none"
   has old-key "tool=none"
   has new-key "tool=menu"
@@ -1208,6 +1212,10 @@ stage_dev-ui() {
   grep -q "\[input\] focus: .*'Off'" "$L" || fail "Settings -> Gameplay -> Developer tools was not switched off"
   has off-menu "tool=none blank=false"
   has off-console "tool=none blank=false"
+  same held-still still-held "pause / freecam let the player move"
+  grep -q "\[dev\] switched off" "$L" || fail "switching the tools off cleared nothing"
+  has off-moved "screen=none"
+  [ "$(st off-moved | grep -o "pos=[0-9-]*")" != "$(st still-held | grep -o "pos=[0-9-]*")" ] || fail "the tools held the player after they were switched off: $(st off-moved)"
   grep -q "clickon 'Developer tools': nothing visible" "$L" || fail "the pause menu still has the entry with the tools off"
   grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
   no_errors "$L" || fail "errors in the developer-tools run"
@@ -2270,6 +2278,10 @@ stage_dev-world() {
   for c in "intro 1 e=3 " "phase 2 e=3 " "phase 3 e=3 " "victory over colossus e=3 first=true" "victory over colossus e=3 first=false"; do
     grep -qF "[boss] $c" "$L" || fail "boss: no '$c'"
   done
+  sed -n '/^\[dev\] outside/,/^\[dev\] inside/p' "$L" >"$D/outside.log"
+  grep -q "\[boss\] fight state e=50" "$D/outside.log" || fail "the boss spawned outside the arena did not fight"
+  grep -E "arena gate sealed|pulled into" "$D/outside.log" && fail "a spawned boss moved the arena's gate"
+  grep -q "\[dev\] Kilnwraith: phase 2 of" "$L" || fail "phase: the living spawned boss was not found"
   grep -q "victory over kilnwraith" "$L" && fail "beating a spawned boss counted as beating the real one"
   grep -qE "\[event\] finished slot=[0-9]+ kind=vigil why=goal done=true" "$L" || fail "the vigil did not reach its goal"
   grep -qE "\[event\] finished slot=[0-9]+ kind=hunt why=goal done=true" "$L" || fail "the hunt did not reach its goal"
@@ -2283,6 +2295,19 @@ stage_dev-world() {
   # Dev events leave no records behind.
   grep -rqE '"period": *1[,} ]' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/" && fail "a dev event is still in the save"
   no_errors "$L" || fail "errors in the world run"
+  # One line: an alias it defines itself, `title` and `play` in the same frame, a test save from
+  # the title screen; `advance` refuses the event that isn't running.
+  L="$D/line.log"
+  gd --quit-after 30000 -- --solo --invulnerable --zone=rootwound --profile=dev-line \
+    --console="alias shout \"echo heard\"; shout twice; event vigil start; waitfor event 600; event glowfall advance; event vigil advance; title; play; waitfor alive; title; testsave mid; waitfor alive; where; alias shout; echo finished; quit" >"$L" 2>&1
+  grep -q "^\[dev\] finished" "$L" || { grep "^\[dev\]" "$L" | tail; fail "the line did not run to its end"; }
+  grep -q "^\[dev\] heard twice" "$L" || fail "an alias could not be used in the line that defines it"
+  grep -q "^\[dev\] error: event: the one running is vigil" "$L" || fail "another event's name advanced the vigil"
+  grep -qE "^\[dev\] Lantern Vigil: [1-9][0-9]* of" "$L" || fail "the vigil did not advance"
+  [ "$(grep -c "Session started (solo)" "$L")" = 3 ] || fail "title; play or testsave on the title screen started no game"
+  grep -q "Session started (solo) as Dev Mid" "$L" || fail "testsave on the title screen played someone else"
+  [ "$(grep -c "^\[dev\] error" "$L")" = 1 ] || { grep "^\[dev\] error" "$L"; fail "unexpected errors"; }
+  no_errors "$L" || fail "errors in the one-line run"
 }
 
 dev_client() { # name log flags... -> DEV_PID
@@ -2299,7 +2324,7 @@ stage_dev-coop() {
   wait_log "$D/a.log" "^\[dev\] time x2" 300 || fail "Alpha could not change the game speed alone"
   grep -q "^\[dev\] error: pause: only in a solo game" "$D/a.log" || fail "an online game was paused"
   # Bravo does not run the enemies: the spawn goes to Alpha, both see the same.
-  dev_client Bravo "$D/b.log" --console="waitfor welcome; timescale 2; spawn shellgrub 3 elite; spawn anvilback 2; event vigil start"
+  dev_client Bravo "$D/b.log" --console="waitfor welcome; timescale 2; spawn shellgrub 3 elite; spawn anvilback 2; event vigil start; wait 600; echo waited"
   local B=$DEV_PID
   wait_log "$D/a.log" "^\[dev\] time x1: you are not alone" 300 || fail "Alpha's game speed did not go back when Bravo came"
   wait_log "$D/b.log" "^\[dev\] error: timescale: only while nobody else" 300 || fail "the game speed was changed in company"
@@ -2313,13 +2338,14 @@ stage_dev-coop() {
   # The authority goes: Bravo carries on with the same enemies.
   stop_client "$A"
   wait_log "$D/b.log" "took over authority" 300 || fail "Bravo did not take over"
-  # Delta joins under Bravo, spawns, and kills everything there.
+  # Delta joins under Bravo (whose own script still waits: Delta's lines don't), spawns, and kills everything there.
   dev_client Delta "$D/d.log" --console="waitfor welcome; waitfor event 20; spawn gloam_moth 2; wait 2; kill; waitfor clear 5; echo finished"
   local E=$DEV_PID
   wait_log "$D/d.log" "\[event\] joined slot=" 300 || fail "a late joiner was not told about the event"
   wait_log "$D/d.log" "^\[dev\] sent to Bravo" 300 || fail "Delta's spawn did not go to the new authority"
   wait_log "$D/d.log" "^\[dev\] enemy e=5006 gloam_moth seen" 300 || fail "the new authority did not spawn"
   wait_log "$D/d.log" "^\[dev\] finished" 300 || fail "Delta's script did not end"
+  grep -q "^\[dev\] > wait 600" "$D/b.log" || fail "Bravo's own script was not waiting"
   [ "$(grep -oh "\[event\] joined slot=[0-9]*" "$D/a.log" "$D/b.log" "$D/d.log" | sort -u | wc -l)" = 1 ] || fail "the clients are in different events"
   local l e p
   for e in 5000 5001 5002 5003 5004 5005 5006; do
@@ -2467,7 +2493,20 @@ DEV
   for w in "playing Dev Veteran" "playing Dev Fresh, Combat 1" "playing Dev Mid, Combat 20" "Session started (solo) as Dev Mid"; do
     grep -q "$w" "$D/again.log" || { grep "\[dev\]" "$D/again.log"; fail "test save: no '$w'"; }
   done
+  sed '/playing Dev Veteran/q' "$D/again.log" | grep -q "\[dev\] your save is backed up" || fail "no backup of the real character before a test character"
+  grep -l '"slot": "dora"' "$UD"/dev_snapshots/auto-*/meta.json | xargs grep -l '"level": 31' >/dev/null || fail "that backup is not Dora as they are now"
   grep -q '"coins": 4321' "$SAVE" || fail "a test character wrote over a real one"
+  # `reset` keeps the character as it is right before, not only as it was before the first cheat;
+  # without a backup nothing changes.
+  gd --quit-after 600 -- --solo --zone=hub --name=Rhea --profile=devr --console="level 7; level 40; reset confirm; waitfor alive; level 5; snapshot list; echo finished" >"$D/reset.log" 2>&1
+  dev_done "$D/reset.log" || fail "the reset script failed"
+  [ "$(grep -c "\[dev\] your save is backed up" "$D/reset.log")" = 2 ] || fail "reset: not one backup before the first cheat and one before the reset"
+  grep -qE "\[dev\] auto-[0-9-]+: Rhea, level 40, hub" "$D/reset.log" || fail "reset lost what came after the first cheat"
+  mv "$UD/dev_snapshots" "$UD/kept_snapshots"; : >"$UD/dev_snapshots"
+  gd --quit-after 300 -- --solo --zone=hub --profile=devr --console="level 60; reset confirm; testsave mid; echo finished" >"$D/nobackup.log" 2>&1
+  rm "$UD/dev_snapshots"; mv "$UD/kept_snapshots" "$UD/dev_snapshots"
+  [ "$(grep -c "\[dev\] error: nothing done, your save could not be backed up" "$D/nobackup.log")" = 3 ] || { grep "\[dev\]" "$D/nobackup.log"; fail "a command went on without its backup"; }
+  grep -qE "\[dev\] (Combat level|Rhea starts over|playing Dev)" "$D/nobackup.log" && fail "something changed without a backup"
   # 4. A fight without, then with god mode; every hit kills; tonics don't run out.
   gd --quit-after 3600 -- --solo --bot --fight --zone=rootwound --respawn=5 --profile=devf \
     --console="kit 30; wait 25; echo SAFE; god; heal; infinite; onehit; nocooldown; wait 25; cheats off; echo END" >"$D/fight.log" 2>&1
@@ -2480,7 +2519,7 @@ DEV
   gd --quit-after 1200 -- --solo --bot --zone=hub --profile=devn --console="noclip; wait 12; noclip off; wait 1; echo OUT" >"$D/noclip.log" 2>&1
   grep -q "\[dev\] out of the wall at" "$D/noclip.log" || { grep -E "\[dev\]|\[status\]" "$D/noclip.log"; fail "noclip did not go through anything"; }
   grep -q "\[dev\] OUT" "$D/noclip.log" || fail "noclip run did not finish"
-  for l in set load again fight noclip; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  for l in set load again reset nobackup fight noclip; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_dev-character-coop() {

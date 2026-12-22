@@ -42,6 +42,17 @@ key Escape
 wait 0.4
 state menu-closed
 
+# -- the dev menu over the inventory, which gets its focus back
+key I
+wait 0.4
+key F1
+wait 0.3
+key F1
+wait 0.4
+state inventory
+key Escape
+wait 0.4
+
 # -- the console: the world goes on, so anything that leaks shows
 key QuoteLeft
 wait 0.3
@@ -142,6 +153,45 @@ pad 1                # B
 wait 0.4
 state pad-closed
 
+# -- a click on the console doesn't move the furniture under it (nor does the one after `log
+# -- console gone` miss it)
+key F2
+wait 0.3
+type lodge home; goto 648 304
+key Enter
+wait 3.0
+key F2
+wait 0.5
+key W                # the ledger
+wait 0.5
+key Enter            # Decorate
+wait 1.0
+mouse 100 200
+wait 1.0
+mouse 260 290        # the cot
+wait 1.0
+key F2
+wait 0.3
+click 260 290
+wait 0.5
+key F2
+wait 0.5
+log console gone
+click 260 290
+wait 0.5
+key Escape           # puts it back
+wait 0.3
+key Escape           # done
+wait 0.4
+key F2
+wait 0.3
+type tp hub
+key Enter
+wait 3.0
+key F2
+wait 0.5
+state home-again
+
 # -- rebinding (F1 pressed for the slot is only that)
 key Escape
 wait 0.4
@@ -175,7 +225,18 @@ state new-key
 key F6
 wait 0.4
 
-# -- Settings -> Gameplay -> Developer tools: Off
+# -- Settings -> Gameplay -> Developer tools: Off, with the game held by `pause`
+key QuoteLeft
+wait 0.3
+type god; freecam; pause on
+key Enter
+wait 0.3
+key QuoteLeft
+wait 0.4
+state held-still
+key D 0.5
+wait 0.6
+state still-held
 key Escape
 wait 0.4
 clickon Settings
@@ -207,5 +268,8 @@ state off-menu
 key QuoteLeft
 wait 0.3
 state off-console
+key D 0.5
+wait 0.6
+state off-moved
 log end
 quit
