@@ -15,9 +15,37 @@ from redraw import gale_kit as G
 
 CELL = 40
 GROUND = 39         # first row below the feet; the outline lies on it
+Z, PIVOT = 0.86, (19.0, 39.0)
 H = K.ramp("221630", "3c2a40", "5a4050", "7c5c60", "a07c70", "c8a88c")     # dusky hide under the plates
 S, B, L, W = G.SAND, K.BONE, G.ROPE, K.LEATHER
 E = K.EMBER[:5] + [K.hx("fff09e")]      # lightest tone still yellow enough for the glow overlay
+
+
+class Canvas(K.Spr):
+    """Shapes come in pose units and are rasterised `Z` times as big around `PIVOT`; `rect` and `px`
+    stay in cell pixels (eyes keep their size)."""
+
+    def __init__(self):
+        super().__init__(CELL)
+
+    def at(self, x, y):
+        return PIVOT[0] + (x - PIVOT[0]) * Z, PIVOT[1] + (y - PIVOT[1]) * Z
+
+    def blob(self, pts, closed=True):
+        return super().blob([self.at(*q) for q in pts], closed)
+
+    def poly(self, pts):
+        return super().poly([self.at(*q) for q in pts])
+
+    def ell(self, cx, cy, rx, ry, deg=0.0):
+        return super().ell(*self.at(cx, cy), rx * Z, ry * Z, deg)
+
+    def limb(self, pts, r0, r1=None):
+        r1 = r0 if r1 is None else r1
+        return super().limb([self.at(*q) for q in pts], max(r0 * Z, 0.7), max(r1 * Z, 0.55))
+
+    def line(self, *pts):
+        return super().line(*[self.at(*q) for q in pts])
 
 
 class At:
@@ -53,7 +81,7 @@ def hook(s, at, deg):
 def drum(s, at, full=1.0, turn=0, deg=0.0):
     """The reel: a wooden spool on a cross axle, rope wound between two flanges. `full`: how much
     rope is on it, `turn`: pixels the winding has run on."""
-    p = At(*at, deg)
+    p = At(*at, deg, 0.8, 0.74)
     core = s.poly(p((-4.6, -2.6), (4.6, -2.6), (4.6, 2.6), (-4.6, 2.6)))
     h = 2.6 + 3.4 * full
     coil = s.blob(p((-4.8, -h + 1.0), (-2.4, -h), (2.4, -h), (4.8, -h + 1.0), (4.8, h - 1.0), (2.4, h), (-2.4, h),
@@ -64,11 +92,10 @@ def drum(s, at, full=1.0, turn=0, deg=0.0):
     s.put(coil & s.poly(p((-6, h * 0.3), (6, h * 0.3), (6, 9), (-6, 9))), L[2])
     s.put(coil & s.poly(p((-6, -9), (6, -9), (6, -h * 0.55), (-6, -h * 0.55))), L[4])
     for k in range(-3, 4):
-        x = k * 3 + turn % 3
+        x = k * 4.4 + turn * 1.45
         s.put(s.line(*p((x + 0.7, -h - 1), (x - 0.7, h + 1))) & coil, L[1])
-    for x in (-5.8, 5.8):
-        m = s.poly(p((x - 1.6, -5.8), (x - 0.8, -7.4), (x + 0.8, -7.4), (x + 1.6, -5.8), (x + 1.6, 5.8), (x + 0.8, 7.4),
-                     (x - 0.8, 7.4), (x - 1.6, 5.8)))
+    for x in (-6.2, 6.2):
+        m = s.poly(p((x - 1.45, -7.4), (x + 1.45, -7.4), (x + 1.45, 7.4), (x - 1.45, 7.4)))
         G.add(s, m, K.INK)
         s.put(m, W[2])
         s.put(m & s.poly(p((x - 3, -9), (x + 3, -9), (x + 3, -3.4), (x - 3, -3.4))), W[3])
@@ -132,7 +159,7 @@ def head(s, at, deg, gape=0.0, eye="open", bared=False):
     s.put(j, S[2])
     s.put(j & s.poly(lo((-5, 4.8), (4, 5.6), (14, 4.2), (14, 12), (-5, 12))), S[1])
     fangs = ((3.0, 2.0, 2.2), (6.4, 2.0, 2.6), (10.0, 1.8, 3.6))
-    for x, y, h in fangs if wide else fangs[2:]:
+    for x, y, h in fangs if gape > 40 else fangs[2:]:
         t = s.poly(lo((x - 1.4, y + 0.6), (x + 0.2, y - h), (x + 1.4, y + 0.4)))
         s.put(R.dilate(t) & ~t & ~s.alpha, K.INK)
         s.put(t, B[4])
@@ -147,12 +174,12 @@ def head(s, at, deg, gape=0.0, eye="open", bared=False):
         for x, h in ((9.4, 3.8), (6.0, 2.8), (2.8, 2.2)):
             s.put(s.poly(up((x - 1.3, 0.8), (x + 0.4, 1.0 + h), (x + 1.3, 0.6))), B[4])
     if bared:
-        s.put(s.limb(up((3.4, 1.8), (10.6, 1.2)), 1.3), K.INK)
-        for k, x in enumerate((3.6, 5.9, 8.2, 10.5)):
+        s.put(s.limb(up((4.6, 1.8), (10.6, 1.2)), 1.3), K.INK)
+        for k, x in enumerate((5.4, 7.9, 10.4)):
             s.put(s.poly(up((x - 1.2, 0.4 + k % 2 * 2.6), (x + 0.1, 3.0 - k % 2 * 2.6),
                             (x + 1.3, 0.4 + k % 2 * 2.6))), B[4])
-    s.put(s.px(up.one(9.0, -2.0)), S[0])
-    x, y = (int(math.floor(v + 0.5)) for v in up.one(3.4, -2.8))
+    s.put(s.px(s.at(*up.one(9.0, -2.0))), S[0])
+    x, y = (int(math.floor(v + 0.5)) for v in s.at(*up.one(3.4, -2.8)))
     if eye in ("open", "hot"):
         s.put(s.rect(x - 2, y - 1, x + 2, y + 1), K.INK)
         s.put(s.rect(x - 1, y, x + 1, y + 1), E[3])
@@ -190,7 +217,7 @@ def beast(at=(17.6, 29.0), deg=0.0, hd=(6.0, -2.4), hdeg=0.0, gape=0.0, eye="ope
           lift=0.0,
           line=None, claw=None, bared=False):
     """hd, elbow, hand, reel: offsets from the body centre. line: rope points, claw: (point, angle)."""
-    s = K.Spr(CELL)
+    s = Canvas()
     p = At(*at, deg)
     q = lambda v: (at[0] + v[0], at[1] + v[1])
     gy = GROUND - 0.01
@@ -259,7 +286,7 @@ def deaths():
               reel=(-6.4, -19.4), rdeg=-44, lift=2.0, near=(10.0, 26.0), far=(15.0, 29.0), line=[(10, 18), (17, 17),
                                                                                                  (20, 26)])
     # it rolls down behind while plates and jaw drop
-    c = K.Spr(CELL)
+    c = Canvas()
     drum(c, (11.4, 25.4), 0.8, 0, -66)
     mound(c, 11, 6)
     plate(c, (14.0, 30.0), -30)
@@ -267,9 +294,9 @@ def deaths():
     head(c, (24.0, 33.6), 14, 4.0, "x")
     plate(c, (17.0, 35.0), -8, 0.95, 0.9)
     floor_hook(c, 30.0)
-    d = K.Spr(CELL)
+    d = Canvas()
     heap(d, 30.0, -96, 1.0)
-    e = K.Spr(CELL)
+    e = Canvas()
     heap(e, 31.0, -90, 0.0)
     return [a, b, *(clip(s) for s in (c, d, e))]
 
@@ -286,6 +313,24 @@ def heap(s, drum_y, deg, up):
 def clip(s):
     """Nothing below the floor; its row carries the outline."""
     s.put(s.alpha & s.rect(0, GROUND, CELL, GROUND), K.INK)
+    return s
+
+
+def tidy(s):
+    """A lone pixel (no neighbour of its colour) takes the commonest colour around it; ink and the
+    glowing eye stay."""
+    keep = {tuple(K.INK)} | {tuple(c) for c in E}
+    src = s.rgba.copy()
+    for y in range(1, CELL - 1):
+        for x in range(1, CELL - 1):
+            c = tuple(src[y, x])
+            if not c[3] or c in keep:
+                continue
+            near = [tuple(q) for q in src[y - 1:y + 2, x - 1:x + 2].reshape(-1, 4)]
+            if near.count(c) == 1:
+                near = [q for q in near if q[3] and q not in keep and q != c]
+                if near:
+                    s.rgba[y, x] = max(sorted(set(near)), key=near.count)
     return s
 
 
@@ -354,5 +399,5 @@ def flying():
     return {"fly": row}
 
 
-ENEMIES = {"reelhook": frames}
+ENEMIES = {"reelhook": lambda: {row: [tidy(f) for f in fs] for row, fs in frames().items()}}
 ENEMY_FX = {"reelhook_hook": flying}

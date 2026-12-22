@@ -15,6 +15,7 @@ from redraw import gale_kit as G
 
 CELL = 48
 FLOOR = 27          # first row below the feet
+Z, PIVOT = 0.86, (23.5, 21.0)
 P, B, C = G.PLUME, K.BONE, G.ROSE
 E = K.EMBER[:5] + [K.hx("fff09e")]      # lightest tone still yellow enough for the glow overlay
 
@@ -25,7 +26,7 @@ FALL = ((-4.6, -3.4), (-8.0, -5.4), ((-16.4, -10.4), (-19.0, -6.6), (-19.0, -2.4
                                      (-6.8, 3.6)))
 FLAT = ((-4.6, -2.4), (-8.4, -3.4), ((-18.8, -5.0), (-19.6, -1.4), (-18.2, 2.2), (-14.8, 5.0), (-10.4, 6.4),
                                      (-6.0, 5.8)))
-DOWN = ((-3.6, 3.0), (-2.4, 9.0), ((2.8, 23.0), (-1.8, 24.0), (-6.6, 22.0), (-10.4, 18.0), (-11.8, 13.0), (-9.8, 7.6)))
+DOWN = ((-3.6, 2.6), (-2.4, 7.2), ((1.8, 18.6), (-2.6, 19.4), (-7.0, 17.8), (-10.4, 14.4), (-11.4, 10.6), (-9.6, 6.6)))
 FOLD = ((-5.6, -1.0), (0.4, -4.6), ((-14.6, 6.8), (-13.4, 8.6), (-11.0, 9.4), (-8.4, 8.6), (-6.0, 7.0), (-4.0, 5.0)))
 RISE = ((-4.4, -4.4), (-1.2, -8.2), ((-13.8, -7.4), (-16.0, -3.4), (-15.4, 0.6), (-12.4, 3.6), (-8.4, 4.8),
                                      (-5.0, 4.6)))
@@ -34,6 +35,33 @@ BACK = ((-3.4, -4.6), (-6.4, -9.0), ((-11.4, -16.4), (-15.8, -15.0), (-18.4, -11
 DART = ((-3.4, -2.6), (2.0, -3.6), ((-19.4, -2.6), (-17.0, -0.6), (-14.4, 0.8), (-11.2, 1.8), (-8.0, 2.2), (-4.0, 2.4)))
 LIMP = ((-4.4, -1.6), (-7.0, 3.4), ((-10.4, 18.0), (-13.8, 15.4), (-15.4, 11.0), (-14.4, 6.8), (-11.0, 3.8),
                                     (-7.0, 2.4)))
+
+
+class Canvas(K.Spr):
+    """Shapes come in pose units and are rasterised `Z` times as big around `PIVOT`; `rect` and `px`
+    stay in cell pixels (eyes keep their size)."""
+
+    def __init__(self):
+        super().__init__(CELL)
+
+    def at(self, x, y):
+        return PIVOT[0] + (x - PIVOT[0]) * Z, PIVOT[1] + (y - PIVOT[1]) * Z
+
+    def blob(self, pts, closed=True):
+        return super().blob([self.at(*q) for q in pts], closed)
+
+    def poly(self, pts):
+        return super().poly([self.at(*q) for q in pts])
+
+    def ell(self, cx, cy, rx, ry, deg=0.0):
+        return super().ell(*self.at(cx, cy), rx * Z, ry * Z, deg)
+
+    def limb(self, pts, r0, r1=None):
+        r1 = r0 if r1 is None else r1
+        return super().limb([self.at(*q) for q in pts], max(r0 * Z, 0.7), max(r1 * Z, 0.55))
+
+    def line(self, *pts):
+        return super().line(*[self.at(*q) for q in pts])
 
 
 class At:
@@ -83,12 +111,12 @@ def ribbon(s, pts, near=True):
     s.put(m & ~R.shift(m, 0, -1), C[2] if near else C[1])
 
 
-def foot(s, hip, at, deg=0.0, near=True, open_=1.0):
+def foot(s, hip, at, deg=0.0, near=True, open_=1.0, size=0.8):
     """Feathered thigh, bare shank and a claw of three hooked toes, spread by `open_`."""
     thigh = s.limb([hip, lerp(hip, at, 0.62)], 2.6, 1.5)
     G.add(s, thigh, P[0])
     s.put(thigh, P[2] if near else P[1])
-    p = At(*at, deg)
+    p = At(*at, deg, size, size)
     k = open_
     shank = s.limb([lerp(hip, at, 0.55), at], 1.0)
     claws = R.empty(CELL, CELL)
@@ -154,10 +182,10 @@ def head(s, at, deg, eye="open", beak=0.0):
     s.put(m & s.poly(p((-5, 1.4), (5.6, 1.0), (7.0, 0.8), (12, 2.0), (12, 7), (-5, 7))), B[2])
     s.put(m & s.poly(p((-1.4, -7), (3.6, -7), (6.4, -2.6), (3.6, -3.4), (0.0, -3.2))), B[4])
     s.put(m & s.poly(p((5.6, 0.9), (12, 0.9), (12, 7), (5.6, 7))), B[1])
-    x, y = (int(math.floor(v + 0.5)) for v in p.one(2.0, -1.2))
-    sock = s.rect(x - 1, y - 1, x + 2, y + 1)
+    x, y = (int(math.floor(v + 0.5)) for v in s.at(*p.one(2.0, -1.2)))
+    sock = s.rect(x - 1, y - 1, x + 1, y + 1)
     if eye in ("open", "hot"):       # the brow ridge scowls
-        s.put(s.line((x - 2, y - 2), (x, y - 2), (x + 3, y)), K.INK)
+        s.put(s.px((x - 2, y - 2), (x - 1, y - 2), (x + 2, y - 1)), K.INK)
     if eye == "open":
         s.put(sock, K.INK)
         s.stamp(("yy", "oy"), x, y, {"y": E[4], "o": E[3]})
@@ -179,24 +207,24 @@ def tail_ribbons(s, p, pose, stretch=1.0):
         ribbon(s, [(x, y)] + [(x + a, y + b) for a, b in pose[k]], k == 0)
 
 
-def shrike(phase, at=(23.0, 20.0), deg=0.0, hd=(8.6, -4.6), hdeg=0.0, eye="open", beak=0.0, feet=None, ribbons=None,
+def shrike(phase, at=(23.0, 20.0), deg=0.0, hd=(7.6, -3.2), hdeg=0.0, eye="open", beak=0.0, feet=None, ribbons=None,
            wdeg=0.0, fdeg=0.0, stretch=1.0, far=None, root=(1.4, -3.6)):
-    s = K.Spr(CELL)
+    s = Canvas()
     p = At(*at, deg)
     tail_ribbons(s, p, ribbons or TRAIL[0], stretch)
     fx, fy = p.one(root[0] + 5.0, root[1] - 0.8)
-    wing(s, At(fx, fy, -fdeg, -0.62, 0.9), far or phase, False, 0.9)
-    near, back = feet or (((-2.0, 7.6), 150.0, 0.5), ((3.0, 7.8), 150.0, 0.5))
+    wing(s, At(fx, fy, -fdeg, -0.54, 0.8), far or phase, False, 0.9)
+    near, back = feet or (((-2.6, 5.4), 168.0, 0.2), ((2.6, 5.6), 168.0, 0.2))
     foot(s, p.one(4.0, 3.4), p.one(*back[0]), deg + back[1], False, back[2])
     body(s, p, stretch)
     band(s, p, stretch)
     foot(s, p.one(1.0, 3.6), p.one(*near[0]), deg + near[1], True, near[2])
     head(s, p.one(*hd), hdeg, eye, beak)
-    wing(s, At(*p.one(*root), wdeg), phase, True)
+    wing(s, At(*p.one(*root), wdeg, 0.94, 0.94), phase, True)
     return s
 
 
-def course(i, n=6, drop=(4.0, 13.0), reach=(9.6, 7.0), amp=2.2):
+def course(i, n=6, drop=(3.0, 8.6), reach=(8.6, 7.4), amp=1.9):
     """Two ribbon courses at frame i: a wave that runs down the cloth, the second one later."""
     out = []
     for k in (0, 1):
@@ -233,17 +261,17 @@ def glide():
     row = []
     for i, (ph, dy, tilt) in enumerate(((FLAT, 0.0, 0), (RISE, 0.6, 2), (UP, 0.8, 3), (FALL, 0.4, 0), (DOWN, -0.8, -3),
                                         (FOLD, -0.6, -1))):
-        row.append(shrike(ph, at=(23.0, 20.0 + dy), deg=tilt, hd=(8.6, -4.6 - dy * 0.6), ribbons=TRAIL[i]))
+        row.append(shrike(ph, at=(23.0, 20.0 + dy), deg=tilt, hd=(7.6, -3.2 - dy * 0.6), ribbons=TRAIL[i]))
     return row
 
 
 def windups():
     a = shrike(DOWN, at=(23.4, 19.6), deg=-6, ribbons=TRAIL[4], feet=(((3.0, 8.0), 60, 0.6), ((7.0, 7.6), 60, 0.6)))
-    b = shrike(UP, at=(24.0, 21.0), deg=-16, hdeg=4, ribbons=course(1, drop=(8.0, 14.0), reach=(9.0, 4.0)),
-               feet=(((7.0, 9.0), 30, 0.8), ((11.4, 7.0), 30, 0.8)))
+    b = shrike(UP, at=(24.0, 21.0), deg=-16, hdeg=4, ribbons=course(1, drop=(6.0, 9.4), reach=(8.0, 4.4)),
+               feet=(((5.6, 7.4), 30, 0.8), ((9.4, 5.6), 30, 0.8)))
     c = shrike(BACK, at=(24.4, 24.4), deg=-26, hd=(8.4, -4.0), hdeg=6, eye="hot", far=UP, fdeg=-14,
-               ribbons=course(2, drop=(8.0, 13.0), reach=(9.0, 4.0), amp=2.6),
-               feet=(((5.6, 12.4), 38, 1.1), ((11.0, 11.0), 32, 1.1)))
+               ribbons=course(2, drop=(6.0, 9.0), reach=(7.4, 4.0), amp=2.0),
+               feet=(((5.0, 9.6), 34, 1.1), ((9.4, 8.6), 28, 1.1)))
     return [a, b, c]
 
 
@@ -252,8 +280,8 @@ def rakes():
     for i in (0, 1):
         out.append(shrike(DART, at=(22.0, 20.0), deg=3, hd=(9.4, -3.8), hdeg=8, eye="hot", stretch=1.08,
                           wdeg=-3 + 5 * i,
-                          fdeg=4, ribbons=course(i, 2, drop=(2.4, 7.4), reach=(8.4, 8.0), amp=1.6),
-                          feet=(((14.2, 5.0), -8 + 6 * i, 0.9), ((16.0, 1.4), -14 + 6 * i, 0.9))))
+                          fdeg=4, ribbons=course(i, 2, drop=(1.8, 5.6), reach=(7.0, 6.4), amp=1.6),
+                          feet=(((12.0, 4.6), -8 + 6 * i, 0.9), ((13.6, 1.6), -14 + 6 * i, 0.9))))
     return out
 
 
@@ -264,9 +292,9 @@ def recovers():
         lag = K.wave(i, 4, 0.25)
         row.append(shrike(ph, at=(22.6, 20.4 + dy), deg=tilt, wdeg=wd, fdeg=wd, hd=(9.4, -1.6 + lag * 0.6),
                           hdeg=16 + lag * 5,
-                          eye="tired", beak=20 + 6 * lag, ribbons=course(i, 4, drop=(12.0, 16.0), reach=(6.0, 1.0),
+                          eye="tired", beak=20 + 6 * lag, ribbons=course(i, 4, drop=(8.0, 11.0), reach=(5.4, 1.6),
                                                                          amp=1.6),
-                          feet=(((-1.6 + lag, 11.0), 60 - tilt, 0.7), ((4.4 + lag, 11.4), 60 - tilt, 0.7))))
+                          feet=(((-1.6 + lag, 9.0), 60 - tilt, 0.7), ((4.4 + lag, 9.4), 60 - tilt, 0.7))))
     return row
 
 
@@ -276,7 +304,7 @@ def deaths():
                feet=(((8.0, 8.0), 0, 1.2), ((11.0, 4.0), -10, 1.2)))
     feather(a, (6.0, 8.0), 40)
     # it tumbles over backwards, legs in the air
-    b = K.Spr(CELL)
+    b = Canvas()
     p = At(24.0, 20.0, 168)
     ribbon(b, [p.one(-9, 0), (36, 11), (40, 15), (42, 11)], False)
     ribbon(b, [p.one(-9, 0), (38, 18), (42, 21), (44, 26)])
@@ -289,7 +317,7 @@ def deaths():
     wing(b, At(22, 21, 84, 0.8, 0.8), FALL)
     feather(b, (7.0, 9.0), -30)
     # it hits the floor on its breast, the wings follow
-    c = K.Spr(CELL)
+    c = Canvas()
     p = At(23.0, 20.4, 10, 1.0, 0.9)
     ribbon(c, [p.one(-9, 0), (9, 13), (6, 9), (4, 11)], False)
     ribbon(c, [p.one(-9, 0), (10, 19), (5, 17), (2, 20)])
@@ -312,7 +340,7 @@ def deaths():
 
 def heap(up):
     """Body, folded wing, mask and ribbons on the floor; `up`: how far it still has to sink."""
-    s = K.Spr(CELL)
+    s = Canvas()
     p = At(23.0, 23.4 - up * 0.6, 4, 1.05, 0.62 + up * 0.05)
     foot(s, p.one(-6, -2), (12.0, 17.0 - up), -120, False, 0.8)
     body(s, p)
@@ -320,6 +348,24 @@ def heap(up):
     ribbon(s, [(17, 19 - up), (12, 23 - up), (9, 25.4), (4, 25.4 - up * 0.6)])
     ribbon(s, [(18, 20 - up), (20, 24), (25, 25.6), (29, 25.2)], False)
     head(s, (33.0, 22.0 - up * 0.4), 18, "x")
+    return s
+
+
+def tidy(s):
+    """A lone pixel (no neighbour of its colour) takes the commonest colour around it; ink and the
+    glowing eye stay."""
+    keep = {tuple(K.INK)} | {tuple(c) for c in E}
+    src = s.rgba.copy()
+    for y in range(1, CELL - 1):
+        for x in range(1, CELL - 1):
+            c = tuple(src[y, x])
+            if not c[3] or c in keep:
+                continue
+            near = [tuple(q) for q in src[y - 1:y + 2, x - 1:x + 2].reshape(-1, 4)]
+            if near.count(c) == 1:
+                near = [q for q in near if q[3] and q not in keep and q != c]
+                if near:
+                    s.rgba[y, x] = max(sorted(set(near)), key=near.count)
     return s
 
 
@@ -331,4 +377,4 @@ def frames():
             "hurt": [hurt], "death": deaths()}
 
 
-ENEMIES = {"galeshrike": frames}
+ENEMIES = {"galeshrike": lambda: {row: [tidy(f) for f in fs] for row, fs in frames().items()}}
