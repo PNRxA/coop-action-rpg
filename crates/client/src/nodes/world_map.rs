@@ -947,12 +947,7 @@ fn draw_title(sheet: &mut Gd<Control>, text: &str, ty: &Type, centred: bool, are
     {
         sheet.add_child(&p);
     }
-    let mut l = label(
-        text,
-        r,
-        theme::FONT_TITLE,
-        theme::COL_ACCENT,
-    );
+    let mut l = label(text, r, theme::FONT_TITLE, theme::COL_ACCENT);
     l.set_theme_type_variation("TitleLabel");
     l.set_horizontal_alignment(HorizontalAlignment::CENTER);
     sheet.add_child(&l);
