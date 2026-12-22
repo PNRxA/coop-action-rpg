@@ -53,12 +53,12 @@ zone-hop      events_ms.zone_load.max  <= 200    # 26
 
 # Graphics preset Low (Settings -> Graphics; `--graphics=low`): no lights at all (the main GPU
 # cost: every lit sprite is shaded per light), and the CPU side no worse than High.
-# (Windowed, software GL: Low draws 73 / 84 calls against High's 92 / 100 in the hub / a
-# fight, and its frame took 18 against 29 ms; see docs/PERFORMANCE.md.)
+# (Windowed, software GL: Low draws 71 / 77 calls against High's 91 / 97 in the hub / a
+# fight, and its hub frame took 11 against 16 ms; see docs/PERFORMANCE.md.)
 hub-idle-low      lights_max           <= 0
 combat-solo-low   lights_max           <= 0
-hub-idle-low      sys_ms.tick.avg      <= 1.0    # 0.17
-combat-solo-low   sys_ms.tick.avg      <= 2.5    # 0.48
+hub-idle-low      sys_ms.tick.avg      <= 1.0    # 0.11
+combat-solo-low   sys_ms.tick.avg      <= 2.5    # 0.34
 hub-idle-low      nodes_max            <= 450    # 332
 combat-solo-low   nodes_max            <= 800    # 558
 hub-idle-low      orphans              <= 0
