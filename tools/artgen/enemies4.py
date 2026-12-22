@@ -2,7 +2,7 @@
 (paired ward-bearer), Hushpiper (summoner) and its Hushmotes, and the Soughmother boss, plus
 their projectile/effect sheets.
 
-Same conventions as enemies.py - enemies3.py: square cells, facing right, feet on the bottom
+Same conventions as enemies.py: square cells, facing right, feet on the bottom
 row for ground kinds, full colour from the shared palette. The Galewell look: pale wind-worn
 bone and slate, rose prayer-cloth streamers, and cold teal eyes/gills (which the glow overlay
 keeps bright under the lighting), so they read against the pale chasm rock by value and shape
