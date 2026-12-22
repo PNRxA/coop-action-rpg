@@ -7,6 +7,7 @@
 use coop_protocol::AnimState;
 
 use super::math::{Rect, V2, approach};
+use super::tide;
 
 /// Tunables, in pixels and seconds (base viewport is 640x360, tiles are 16px).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -153,6 +154,8 @@ pub struct StepEvents {
     pub air_jumped: bool,
     /// Jumped off a wall.
     pub wall_jumped: bool,
+    /// Kicked upward under water.
+    pub kicked: bool,
     /// A plunge (airborne slam) ended: it reached the ground, or its time ran out in the air
     /// (the slam still bursts where it ended).
     pub plunge_landed: bool,
@@ -211,6 +214,10 @@ pub struct Controller {
     /// Air currents acting on the player this tick (Galewell gusts / updrafts, the
     /// Soughmother's inhale; `logic/wind.rs`). Set by the game every tick.
     pub air: super::wind::AirCurrent,
+    /// Water around the player this tick (`logic/tide.rs`). Set by the game every tick.
+    pub water: super::tide::Water,
+    /// Pause before the next underwater kick.
+    kick_t: f32,
 }
 
 impl Default for Controller {
@@ -258,6 +265,8 @@ impl Controller {
             wall_sliding: false,
             dead: false,
             air: super::wind::AirCurrent::default(),
+            water: super::tide::Water::default(),
+            kick_t: 0.0,
         }
     }
 
@@ -376,6 +385,7 @@ impl Controller {
             &mut self.impulse_t,
             &mut self.hang_t,
             &mut self.ghost_t,
+            &mut self.kick_t,
         ] {
             *t = (*t - dt).max(0.0);
         }
@@ -421,7 +431,7 @@ impl Controller {
                 // Staggered (no knockback): skid to a stop.
                 vel.x = approach(vel.x, 0.0, p.ground_accel * 0.5 * dt);
             }
-            vel.y = (vel.y + p.gravity * dt).min(p.max_fall);
+            vel.y = (vel.y + p.gravity * dt).min(self.fall_cap());
             return (vel, ev);
         }
         // Lunge: forced velocity.
@@ -431,7 +441,7 @@ impl Controller {
         // Rooted (channelling): stand still, no actions.
         if self.rooted {
             vel.x = approach(vel.x, 0.0, p.ground_accel * dt);
-            vel.y = (vel.y + p.gravity * dt).min(p.max_fall);
+            vel.y = (vel.y + p.gravity * dt).min(self.fall_cap());
             self.charge_t = 0.0;
             return (vel, ev);
         }
@@ -439,6 +449,13 @@ impl Controller {
         // Facing follows input, but not mid-swing (so a slash stays where it was aimed).
         if input.x.abs() > 0.2 && self.attack_t <= 0.0 && self.dash_t <= 0.0 {
             self.facing = if input.x > 0.0 { 1 } else { -1 };
+        }
+
+        // Swimming: water deep enough to carry the body. It refreshes air moves like a floor.
+        let swimming = self.swimming(contacts);
+        if swimming {
+            self.air_dashes_left = p.air_dashes;
+            self.air_jumps_left = p.air_jumps;
         }
 
         // Dash.
@@ -496,8 +513,10 @@ impl Controller {
         } else {
             self.air.push
         };
+        let wade = if swimming { tide::SWIM_SPEED } else { 1.0 };
         let target =
-            input.x.clamp(-1.0, 1.0) * p.run_speed * self.speed_mul * self.status_speed + push;
+            input.x.clamp(-1.0, 1.0) * p.run_speed * self.speed_mul * self.status_speed * wade
+                + push;
         let accel = if contacts.on_floor {
             p.ground_accel
         } else {
@@ -517,6 +536,21 @@ impl Controller {
             self.coyote_t = 0.0;
             self.jumping = true;
             ev.jumped = true;
+        } else if swimming && self.buffer_t > 0.0 && self.kick_t <= 0.0 {
+            // From the surface: a full jump out of the water. Below it: a kick upward.
+            self.buffer_t = 0.0;
+            self.kick_t = tide::KICK_GAP;
+            if self.water.depth <= tide::FLOAT_DEPTH + tide::SURFACE_BAND {
+                vel.y = -p.jump_velocity;
+                self.jumping = true;
+                ev.jumped = true;
+            } else {
+                vel.y = -p.jump_velocity * tide::KICK;
+                self.jumping = false;
+                ev.kicked = true;
+            }
+        } else if swimming {
+            // (No wall or air jumps while the water carries you.)
         } else if input.jump_pressed && !contacts.on_floor && p.wall_jump && contacts.wall != 0 {
             let away = -f32::from(contacts.wall);
             vel = V2::new(away * p.wall_jump_push, -p.jump_velocity * 0.95);
@@ -552,6 +586,18 @@ impl Controller {
         if self.hang_t > 0.0 && vel.y > 0.0 {
             vel.y = vel.y.min(30.0);
         }
+        // Water: float up to the surface, sink while holding Down, fall softly.
+        if swimming && !self.jumping {
+            let want = if input.down {
+                tide::SINK
+            } else {
+                ((tide::FLOAT_DEPTH - self.water.depth) * 6.0).clamp(-tide::FLOAT_RISE, tide::SINK)
+            };
+            // (Gravity was just added: take it back, the water carries the weight.)
+            vel.y = approach(vel.y - g * dt, want, 700.0 * dt);
+        } else if !self.water.is_dry() {
+            vel.y = vel.y.min(self.fall_cap());
+        }
         // Updraft: rises (hold Down to sink slowly out of it).
         if self.air.lift > 0.0 {
             if input.down {
@@ -566,12 +612,27 @@ impl Controller {
         self.wall_sliding = !contacts.on_floor
             && contacts.wall != 0
             && vel.y > 0.0
+            && !swimming
             && input.x.signum() as i8 == contacts.wall;
         if self.wall_sliding {
             vel.y = vel.y.min(p.wall_slide_speed);
         }
 
         (vel, ev)
+    }
+
+    /// Carried by deep water (not standing on its bed).
+    pub fn swimming(&self, contacts: Contacts) -> bool {
+        self.water.deep() && !contacts.on_floor
+    }
+
+    /// Fastest fall right now (water breaks a fall).
+    fn fall_cap(&self) -> f32 {
+        if self.water.is_dry() {
+            self.params.max_fall
+        } else {
+            self.params.max_fall.min(tide::SINK * 1.3)
+        }
     }
 
     fn start_swing(&mut self, dir: AttackDir, heavy: bool) {
@@ -818,6 +879,82 @@ mod tests {
         };
         let (d, _) = c.step(DT, &dash, GROUND, g);
         assert!(d.x < -200.0, "dash ignores the wind: {d:?}");
+    }
+
+    #[test]
+    fn water_floats_sinks_kicks_and_launches() {
+        use super::super::tide::{FLOAT_DEPTH, FLOAT_RISE, SINK, Water};
+        // A pool whose surface is at y = 0: feet at `y` are `y` px deep.
+        let run = |start: f32, vy: f32, input: MoveInput, secs: f32| {
+            let mut c = Controller::default();
+            let (mut y, mut v) = (start, V2::new(0.0, vy));
+            for _ in 0..(secs / DT) as i32 {
+                c.water = Water { depth: y.max(0.0) };
+                v = c.step(DT, &input, AIR, v).0;
+                y += v.y * DT;
+            }
+            (y, v)
+        };
+        // Idle: rises to the surface and rests there with the head out.
+        let (y, v) = run(150.0, 0.0, MoveInput::default(), 4.0);
+        assert!((y - FLOAT_DEPTH).abs() < 4.0, "floats at rest: {y}");
+        assert!(v.y.abs() < 15.0, "{v:?}");
+        let (_, v) = run(400.0, 0.0, MoveInput::default(), 1.0);
+        assert!(v.y >= -FLOAT_RISE - 1.0 && v.y < -80.0, "{v:?}");
+        // Down sinks; a long fall is broken by the water.
+        let down = MoveInput {
+            down: true,
+            ..Default::default()
+        };
+        let (_, v) = run(30.0, 0.0, down, 1.0);
+        assert!((v.y - SINK).abs() < 5.0, "{v:?}");
+        let mut c = Controller {
+            water: Water { depth: 6.0 },
+            ..Default::default()
+        };
+        let (v, _) = c.step(DT, &MoveInput::default(), AIR, V2::new(0.0, 380.0));
+        assert!(v.y < 180.0, "{v:?}");
+        // At the surface: a full jump. Deep down: a weaker kick, with a pause between kicks.
+        let mut c = Controller {
+            water: Water { depth: FLOAT_DEPTH },
+            ..Default::default()
+        };
+        let (v, ev) = c.step(DT, &press_jump(), AIR, V2::ZERO);
+        assert!(ev.jumped && v.y < -280.0, "{v:?}");
+        let mut c = Controller {
+            water: Water { depth: 120.0 },
+            ..Default::default()
+        };
+        let (v, ev) = c.step(DT, &press_jump(), AIR, V2::ZERO);
+        assert!(
+            ev.kicked && !ev.jumped && v.y < -150.0 && v.y > -250.0,
+            "{v:?}"
+        );
+        let (_, ev) = c.step(DT, &press_jump(), AIR, v);
+        assert!(!ev.kicked, "not twice at once");
+        // A jump from the surface clears three tiles.
+        let mut c = Controller::default();
+        let (mut y, mut v, mut top) = (FLOAT_DEPTH, V2::ZERO, 0.0f32);
+        for i in 0..60 {
+            c.water = Water { depth: y.max(0.0) };
+            let input = MoveInput {
+                jump_pressed: i == 0,
+                jump_held: true,
+                ..Default::default()
+            };
+            v = c.step(DT, &input, AIR, v).0;
+            y += v.y * DT;
+            top = top.min(y);
+        }
+        assert!(FLOAT_DEPTH - top >= 48.0, "rose {}", FLOAT_DEPTH - top);
+        // Wading (standing on the bed) is ordinary ground movement.
+        let mut c = Controller {
+            water: Water { depth: 60.0 },
+            ..Default::default()
+        };
+        assert!(!c.swimming(GROUND));
+        let (_, ev) = c.step(DT, &press_jump(), GROUND, V2::ZERO);
+        assert!(ev.jumped);
     }
 
     #[test]

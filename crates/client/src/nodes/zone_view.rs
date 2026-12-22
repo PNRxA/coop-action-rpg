@@ -482,6 +482,7 @@ impl Backdrop {
                 Biome::Crystal => Color::from_rgba(0.2, 0.32, 0.42, 1.0),
                 Biome::Foundry => Color::from_rgba(0.34, 0.16, 0.08, 1.0),
                 Biome::Gale => Color::from_rgba(0.26, 0.36, 0.38, 1.0),
+                Biome::Tide => Color::from_rgba(0.2, 0.3, 0.16, 1.0),
             };
             for (k, x) in [40.0f32, 300.0, 520.0].into_iter().enumerate() {
                 let mut s = backdrop_sprite(&tex, z::BACKDROP_MID + 1);

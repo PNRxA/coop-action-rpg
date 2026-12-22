@@ -1209,6 +1209,409 @@
           ]
         }
       }
+    },
+    {
+      "id": 18,
+      "key": "wicklure",
+      "aliases": [
+        "ambusher"
+      ],
+      "name": "Wicklure",
+      "archetype": "crawler",
+      "sprite": "shellgrub",
+      "size": [
+        20,
+        14
+      ],
+      "sprite_feet": [
+        16,
+        31
+      ],
+      "hp": 72,
+      "contact": 4,
+      "attack": 4,
+      "xp": 12,
+      "respawn": 150.0,
+      "speed": 30.0,
+      "chase_speed": 55.0,
+      "aggro": 110.0,
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "crawler_died",
+        "idle": "crawler_idle"
+      },
+      "ai": {
+        "windup": 0.38,
+        "lunge_time": 0.2,
+        "lunge_speed": 170.0,
+        "cooldown": 1.6,
+        "range": 44.0
+      }
+    },
+    {
+      "id": 19,
+      "key": "ballastback",
+      "aliases": [
+        "roller"
+      ],
+      "name": "Ballastback",
+      "archetype": "brute",
+      "sprite": "stonehorn",
+      "size": [
+        34,
+        26
+      ],
+      "sprite_feet": [
+        25,
+        47
+      ],
+      "hp": 210,
+      "contact": 5,
+      "attack": 9,
+      "knockback": 1.9,
+      "xp": 40,
+      "respawn": 150.0,
+      "speed": 24.0,
+      "chase_speed": 24.0,
+      "aggro": 170.0,
+      "poise": true,
+      "loot_rolls": 2,
+      "sounds": {
+        "attack": "boss_roar",
+        "death": "crawler_died"
+      },
+      "ai": {
+        "windup": 0.7,
+        "cooldown": 1.8,
+        "charge_speed": 230.0,
+        "charge_time": 1.6,
+        "stun_time": 2.0,
+        "skid_time": 0.5,
+        "stun_damage_mul": 1.5,
+        "patrol_radius": 70.0
+      }
+    },
+    {
+      "id": 20,
+      "key": "knelljelly",
+      "aliases": [
+        "pulser"
+      ],
+      "name": "Knelljelly",
+      "archetype": "flyer",
+      "sprite": "gloam_moth",
+      "size": [
+        16,
+        16
+      ],
+      "sprite_feet": [
+        18,
+        24
+      ],
+      "hp": 48,
+      "contact": 4,
+      "attack": 5,
+      "xp": 14,
+      "respawn": 150.0,
+      "speed": 26.0,
+      "chase_speed": 40.0,
+      "aggro": 130.0,
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "crawler_died",
+        "idle": "flyer_flap"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 2.2,
+        "hover_height": 46.0,
+        "hover_amp": 6.0,
+        "patrol_radius": 40.0,
+        "dive_speed": 230.0,
+        "dive_time": 0.9,
+        "recover_time": 1.1,
+        "rise_speed": 55.0
+      }
+    },
+    {
+      "id": 21,
+      "key": "inkcuttle",
+      "aliases": [
+        "jetter"
+      ],
+      "name": "Inkcuttle",
+      "archetype": "flyer",
+      "sprite": "gloam_moth",
+      "size": [
+        16,
+        16
+      ],
+      "sprite_feet": [
+        18,
+        24
+      ],
+      "hp": 48,
+      "contact": 4,
+      "attack": 5,
+      "xp": 14,
+      "respawn": 150.0,
+      "speed": 26.0,
+      "chase_speed": 40.0,
+      "aggro": 130.0,
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "crawler_died",
+        "idle": "flyer_flap"
+      },
+      "ai": {
+        "windup": 0.5,
+        "cooldown": 2.2,
+        "hover_height": 46.0,
+        "hover_amp": 6.0,
+        "patrol_radius": 40.0,
+        "dive_speed": 230.0,
+        "dive_time": 0.9,
+        "recover_time": 1.1,
+        "rise_speed": 55.0
+      }
+    },
+    {
+      "id": 22,
+      "key": "oarsman",
+      "aliases": [
+        "duelist"
+      ],
+      "name": "Drowned Oarsman",
+      "archetype": "crawler",
+      "sprite": "shellgrub",
+      "size": [
+        20,
+        14
+      ],
+      "sprite_feet": [
+        16,
+        31
+      ],
+      "hp": 72,
+      "contact": 4,
+      "attack": 4,
+      "xp": 12,
+      "respawn": 150.0,
+      "speed": 30.0,
+      "chase_speed": 55.0,
+      "aggro": 110.0,
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "crawler_died",
+        "idle": "crawler_idle"
+      },
+      "ai": {
+        "windup": 0.38,
+        "lunge_time": 0.2,
+        "lunge_speed": 170.0,
+        "cooldown": 1.6,
+        "range": 44.0
+      }
+    },
+    {
+      "id": 23,
+      "key": "brinechoir",
+      "aliases": [
+        "mender"
+      ],
+      "name": "Brinechoir",
+      "archetype": "lobber",
+      "sprite": "cinderpot",
+      "size": [
+        18,
+        20
+      ],
+      "sprite_feet": [
+        16,
+        31
+      ],
+      "hp": 90,
+      "contact": 3,
+      "attack": 5,
+      "xp": 26,
+      "respawn": 150.0,
+      "speed": 24.0,
+      "chase_speed": 48.0,
+      "aggro": 210.0,
+      "sounds": {
+        "attack": "lobber_launch",
+        "death": "crawler_died"
+      },
+      "ai": {
+        "windup": 0.6,
+        "cooldown": 2.4,
+        "range": 170.0,
+        "keep_away": 80.0,
+        "shots": 3,
+        "shot_gap": 0.18,
+        "spread": 26.0,
+        "projectile": 7,
+        "pace": 140.0,
+        "flight_min": 0.6,
+        "flight_max": 1.3,
+        "muzzle": [
+          4,
+          -20
+        ],
+        "recover_time": 0.6,
+        "patrol_radius": 50.0
+      }
+    },
+    {
+      "id": 24,
+      "key": "ferrymaster",
+      "aliases": [
+        "ferrymaster_elite"
+      ],
+      "name": "The Ferrymaster",
+      "archetype": "crawler",
+      "sprite": "shellgrub",
+      "size": [
+        20,
+        14
+      ],
+      "sprite_feet": [
+        16,
+        31
+      ],
+      "hp": 72,
+      "contact": 4,
+      "attack": 4,
+      "xp": 12,
+      "respawn": 150.0,
+      "speed": 30.0,
+      "chase_speed": 55.0,
+      "aggro": 110.0,
+      "sounds": {
+        "attack": "flyer_dive_attack",
+        "death": "crawler_died",
+        "idle": "crawler_idle"
+      },
+      "ai": {
+        "windup": 0.38,
+        "lunge_time": 0.2,
+        "lunge_speed": 170.0,
+        "cooldown": 1.6,
+        "range": 44.0
+      }
+    },
+    {
+      "id": 25,
+      "key": "falselight",
+      "aliases": [
+        "beacon"
+      ],
+      "name": "The Falselight",
+      "archetype": "boss",
+      "sprite": "kilnwraith",
+      "size": [
+        36,
+        64
+      ],
+      "sprite_feet": [
+        48,
+        95
+      ],
+      "contact_inset": 4.0,
+      "hp": 5000,
+      "contact": 5,
+      "attack": 9,
+      "knockback": 1.6,
+      "xp": 520,
+      "respawn": 30.0,
+      "speed": 70.0,
+      "chase_speed": 70.0,
+      "aggro": 400.0,
+      "poise": true,
+      "loot_rolls": 6,
+      "sounds": {
+        "attack": "kilnwraith_dash",
+        "death": "crawler_died",
+        "roar": "kilnwraith_roar",
+        "attacks": {
+          "dash": "kilnwraith_dash",
+          "leap": "kilnwraith_dive",
+          "fan": "kilnwraith_fan",
+          "perch": "kilnwraith_fan"
+        }
+      },
+      "ai": {
+        "cooldown": 0.9,
+        "muzzle": [
+          10,
+          -28
+        ],
+        "boss": {
+          "style": "wraith",
+          "trigger_range": 260.0,
+          "intro_time": 2.2,
+          "phase_thresholds": [
+            0.66,
+            0.33
+          ],
+          "phase_speed": [
+            1.0,
+            1.15,
+            1.3
+          ],
+          "phase_shift_time": 1.4,
+          "wave_speed": 160.0,
+          "recover_time": 0.75,
+          "stagger_hits": 10,
+          "stagger_hits_per_player": 3,
+          "stagger_time": 2.2,
+          "stagger_damage_mul": 1.5,
+          "reset_after": 3.0,
+          "cooldown_per_player": 0.08,
+          "arena_half": 320.0,
+          "dash_windup": 0.6,
+          "dash_speed": 330.0,
+          "dash_time": 1.3,
+          "trail_gap": 36.0,
+          "leap_windup": 0.75,
+          "leap_height": 110.0,
+          "dive_speed": 430.0,
+          "fan_windup": 0.55,
+          "fan_bolts": [
+            3,
+            4,
+            5
+          ],
+          "fan_spread": 0.55,
+          "bolt_speed": 170.0,
+          "perch_windup": 0.7,
+          "perch_shots": 3,
+          "perch_gap": 0.5,
+          "perch_height": 96.0,
+          "keep_away": 90.0,
+          "patterns": [
+            [
+              "dash",
+              "fan",
+              "leap"
+            ],
+            [
+              "dash",
+              "leap",
+              "fan",
+              "perch"
+            ],
+            [
+              "dash",
+              "perch",
+              "leap",
+              "fan",
+              "dash",
+              "leap"
+            ]
+          ]
+        }
+      }
     }
   ],
   "_doc_respawn": "Regular kinds stay dead for `respawn` seconds (wall clock, also while the zone is empty: the server keeps the zone's last snapshot) or until a party member rests at a shrine/waypoint. Bosses come back dormant after their `respawn` (rematch)."

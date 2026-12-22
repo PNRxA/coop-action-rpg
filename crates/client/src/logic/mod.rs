@@ -57,6 +57,7 @@ pub mod social;
 pub mod sounding;
 pub mod stats;
 pub mod text_lint;
+pub mod tide;
 pub mod trade;
 pub mod trials;
 pub mod tuning;

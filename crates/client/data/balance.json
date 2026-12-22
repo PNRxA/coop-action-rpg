@@ -28,7 +28,14 @@
     "banner_bridges": 47,
     "breathing_hall": 48,
     "hollow_reliquary": 49,
-    "sough_arena": 50
+    "sough_arena": 50,
+    "weeping_steps": 51,
+    "lantern_quay": 52,
+    "tidelocks": 53,
+    "wreckers_row": 54,
+    "pearl_cellar": 55,
+    "bell_deeps": 56,
+    "false_harbour": 58
   },
   "prices": {
     "gear_base": 40,

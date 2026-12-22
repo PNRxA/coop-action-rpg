@@ -211,6 +211,8 @@ pub fn biome_ambient(biome: Biome, hub: bool) -> Color {
         Biome::Foundry => Color::from_rgba(0.52, 0.44, 0.47, 1.0),
         // The Galewell: cold dawn-teal air, pale stone.
         Biome::Gale => Color::from_rgba(0.5, 0.56, 0.62, 1.0),
+        // The Slackwater: sunless green-black air over the drowned lights.
+        Biome::Tide => Color::from_rgba(0.44, 0.52, 0.48, 1.0),
     };
     if hub {
         // The town is kept brighter: lamps everywhere, a safe place.
@@ -284,6 +286,27 @@ fn deco_light(biome: Biome, name: &str, at: Vector2) -> Option<Source> {
             0.45,
             LightSize::Small,
         ),
+        // Slackwater: drowned lights burn a pale lime-gold, salt crystals catch it.
+        (Biome::Tide, "lantern") => Source::new(
+            at,
+            Color::from_rgba(0.88, 1.0, 0.5, 1.0),
+            0.85,
+            LightSize::Medium,
+        )
+        .flicker(0.04),
+        (Biome::Tide, "crystal") => Source::new(
+            at,
+            Color::from_rgba(1.0, 0.92, 0.8, 1.0),
+            0.45,
+            LightSize::Small,
+        ),
+        (Biome::Tide, "mushrooms") => Source::new(
+            at,
+            Color::from_rgba(0.72, 1.0, 0.45, 1.0),
+            0.55,
+            LightSize::Small,
+        )
+        .flicker(0.03),
         (Biome::Crystal, "lantern") => Source::new(
             at,
             Color::from_rgba(0.6, 0.85, 1.0, 1.0),
@@ -814,6 +837,36 @@ fn biome_emitters(biome: Biome) -> Vec<Emitter> {
                 scale: (1.0, 1.0),
                 glow: true,
                 twinkle: true,
+            },
+        ],
+        Biome::Tide => vec![
+            // Drowned lights rising slowly out of the black water.
+            Emitter {
+                amount: 34,
+                lifetime: 9.0,
+                color: Color::from_rgba(0.86, 1.0, 0.5, 0.95),
+                end: Color::from_rgba(0.86, 1.0, 0.5, 0.0),
+                gravity: Vector2::new(0.0, -2.0),
+                velocity: (3.0, 9.0),
+                direction: Vector2::new(0.1, -1.0),
+                spread: 30.0,
+                scale: (1.0, 2.0),
+                glow: true,
+                twinkle: true,
+            },
+            // Fine salt mist drifting low.
+            Emitter {
+                amount: 40,
+                lifetime: 7.0,
+                color: Color::from_rgba(0.95, 0.9, 0.82, 0.45),
+                end: Color::from_rgba(0.95, 0.9, 0.82, 0.0),
+                gravity: Vector2::new(-1.0, 1.0),
+                velocity: (4.0, 12.0),
+                direction: Vector2::new(-1.0, 0.1),
+                spread: 25.0,
+                scale: (1.0, 1.0),
+                glow: false,
+                twinkle: false,
             },
         ],
     }

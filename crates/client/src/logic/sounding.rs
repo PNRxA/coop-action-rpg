@@ -479,6 +479,7 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
             | ObjKind::Conveyor { .. }
             | ObjKind::Gust { .. }
             | ObjKind::Updraft { .. }
+            | ObjKind::Tide { flood: false, .. }
             | ObjKind::Hidden
             | ObjKind::Deco(_)
             | ObjKind::Prop(_)

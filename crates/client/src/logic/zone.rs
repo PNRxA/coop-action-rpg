@@ -38,6 +38,8 @@ pub enum Biome {
     Foundry,
     /// The Galewell: a wind-scoured chasm under the Great Kiln (act 4).
     Gale,
+    /// The Slackwater: a sunless tidal sea below the Galewell (act 5).
+    Tide,
 }
 
 impl Biome {
@@ -47,6 +49,7 @@ impl Biome {
             "crystal" => Some(Biome::Crystal),
             "foundry" => Some(Biome::Foundry),
             "gale" => Some(Biome::Gale),
+            "tide" => Some(Biome::Tide),
             _ => None,
         }
     }
@@ -57,10 +60,17 @@ impl Biome {
             Biome::Crystal => "crystal",
             Biome::Foundry => "foundry",
             Biome::Gale => "gale",
+            Biome::Tide => "tide",
         }
     }
 
-    pub const ALL: [Biome; 4] = [Biome::Ruins, Biome::Crystal, Biome::Foundry, Biome::Gale];
+    pub const ALL: [Biome; 5] = [
+        Biome::Ruins,
+        Biome::Crystal,
+        Biome::Foundry,
+        Biome::Gale,
+        Biome::Tide,
+    ];
 
     /// Footstep surface of the biome's ground (audio).
     pub fn surface(self) -> Surface {
@@ -68,7 +78,7 @@ impl Biome {
             Biome::Ruins => Surface::Moss,
             Biome::Crystal => Surface::Crystal,
             Biome::Foundry => Surface::Metal,
-            Biome::Gale => Surface::Stone,
+            Biome::Gale | Biome::Tide => Surface::Stone,
         }
     }
 }
@@ -232,6 +242,18 @@ pub enum ObjKind {
         phase: f32,
         on: f32,
     },
+    /// Tide (the Slackwater): a basin `w` tiles wide from this cell (its bottom-left) whose
+    /// surface moves between `low` and `high` tiles over its floor every `period` s (offset
+    /// `phase`; 0 = still water at `high`). `flood`: dry until the zone's boss floods it.
+    /// Wall clock, shared for free (`logic/tide.rs`).
+    Tide {
+        w: f32,
+        low: f32,
+        high: f32,
+        period: f32,
+        phase: f32,
+        flood: bool,
+    },
     /// The Sounding well (the endgame's entrance; Up = start or join a run).
     Sounding,
     /// The Trial Gate in the hub (Lantern Trials' entrance; Up = the trial board).
@@ -387,6 +409,28 @@ impl ObjKind {
                     on: opt(3, 3.0, "on")?.max(1.0),
                 }
             }
+            "tide" => {
+                let opt = |i: usize, d: f32, name: &str| -> Result<f32, String> {
+                    if args.len() > i { num(i, name) } else { Ok(d) }
+                };
+                let low = num(1, "low")?.clamp(0.0, 60.0);
+                ObjKind::Tide {
+                    w: num(0, "width")?.clamp(1.0, 200.0),
+                    low,
+                    high: num(2, "high")?.clamp(low, 60.0),
+                    period: opt(3, 24.0, "period")?.max(0.0),
+                    phase: opt(4, 0.0, "phase")?,
+                    flood: false,
+                }
+            }
+            "flood" => ObjKind::Tide {
+                w: num(0, "width")?.clamp(1.0, 200.0),
+                low: 0.0,
+                high: num(1, "high")?.clamp(1.0, 60.0),
+                period: 0.0,
+                phase: 0.0,
+                flood: true,
+            },
             "sounding" => ObjKind::Sounding,
             "trials" => ObjKind::TrialGate,
             "trial_bell" => ObjKind::TrialBell,
@@ -933,6 +977,7 @@ impl ZoneDef {
                             ObjKind::Crumble => "crumble",
                             ObjKind::Gust { .. } => "gust",
                             ObjKind::Updraft { .. } => "updraft",
+                            ObjKind::Tide { .. } => "tide",
                             ObjKind::Sounding => "sounding",
                             ObjKind::TrialGate => "trials",
                             ObjKind::TrialBell => "bell",

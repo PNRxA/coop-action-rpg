@@ -53,6 +53,7 @@ fn biome_color(b: Biome) -> Color {
         Biome::Crystal => Color::from_rgb(0.22, 0.32, 0.58),
         Biome::Foundry => Color::from_rgb(0.55, 0.30, 0.18),
         Biome::Gale => Color::from_rgb(0.42, 0.58, 0.60),
+        Biome::Tide => Color::from_rgb(0.56, 0.24, 0.28),
     }
 }
 
