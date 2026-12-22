@@ -2,10 +2,13 @@
 //!
 //! - **Hint cards**: the first time a system becomes relevant (a skill point to spend, a
 //!   resource node in reach, a relic slot, a waypoint, the mirror, the Sounding well, a world
-//!   event announced, another player nearby) a small card shows above the interaction prompt
-//!   for a few seconds, once per character (saved in `Character::hints`). Never during a boss
-//!   fight, a dialogue, a menu or a window; one at a time with a gap between. Settings ->
-//!   Gameplay -> First-time hints turns them off. No modal: play never stops for a hint.
+//!   event announced, another player nearby) a small "Tip" box shows at the right edge of the
+//!   view, under the zone name or the party list, away from the fight (`nodes::display` docks
+//!   it), and out of the way while the player walks under it. Once per character (saved in `Character::hints`), long enough to read, gone early
+//!   when the player does what it says ([`Game::hint_deeds`]). Never during a boss fight, a
+//!   dialogue, a menu or a window: a card that is up then hides and its time stops. One at a
+//!   time with a gap between. Settings -> Gameplay -> First-time hints turns them off. It
+//!   takes no input and play never stops for it.
 //! - **Help** (pause menu): every hint by topic, plus a controls reference built from the
 //!   current bindings for the device in use.
 
@@ -18,19 +21,42 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::bindings::{ACTIONS, Device};
-use crate::logic::hints::{self, CARD_GAP, CARD_SECS, HINTS, Hint};
-use crate::nodes::{glyphs, prefs, theme, ui};
+use crate::logic::hints::{self, CARD_GAP, Duck, HINTS, Hint};
+use crate::nodes::{display, glyphs, prefs, theme, ui};
 
-/// Card width and where its bottom edge sits (just above the interaction prompt).
-const CARD_W: f32 = 300.0;
-const CARD_BOTTOM: f32 = 292.0;
+/// Card width: room for four or five words a line, and at 150 % still clear of the middle.
+const CARD_W: f32 = 148.0;
+const FADE_IN: f32 = 0.25;
+const FADE_OUT: f32 = 0.6;
+/// A card stays this long even if the player does what it says at once.
+const MIN_SECS: f32 = 1.5;
+
+/// The card on screen.
+struct Card {
+    hint: &'static Hint,
+    root: Gd<PanelContainer>,
+    body: Gd<Label>,
+    /// Seconds shown, and left (neither runs while it is hidden).
+    shown: f32,
+    left: f32,
+    /// 0 (hidden) to 1, for the fade.
+    level: f32,
+    duck: Duck,
+    ducked: bool,
+    /// [`Game::hint_deeds`] last tick; `done` once it rose.
+    deeds: u32,
+    done: bool,
+    /// `prefs::epoch` its key names were written for.
+    epoch: u32,
+    /// UI tour: up whatever else is on screen, until it is cleared.
+    forced: bool,
+}
 
 /// Hint card state on `Game`.
 #[derive(Default)]
 pub(super) struct HintState {
-    card: Option<Gd<Control>>,
-    /// Seconds the card has left; then the gap before the next.
-    left: f32,
+    card: Option<Card>,
+    /// Seconds until the next card may come.
     gap: f32,
     /// The Help screen is open (from the pause menu).
     pub help_open: bool,
@@ -131,23 +157,100 @@ impl Game {
         due
     }
 
+    /// Counts what the player did of the things hint `id` tells about: when it rises, the
+    /// card has done its job. (0 for hints without such a thing: deep water, the tide bell.)
+    fn hint_deeds(&self, s: &Session, id: &str) -> u32 {
+        let any = |on: &[bool]| u32::from(on.iter().any(|b| *b));
+        let pressed = |a: &str| godot::classes::Input::singleton().is_action_pressed(a);
+        match id {
+            // Falls with every point earned, rises with every point spent.
+            "skill_point" => u32::MAX - self.character.skills.unspent_total(),
+            "relic_slot" => self.character.kit.relics.len() as u32,
+            "profession_node" => any(&[s.prof.busy()]),
+            // A quiver or so: long enough to read the card between shots.
+            "ranged" => s.ranged.loosed() / 6,
+            "waypoint" => {
+                s.zone.progress.waypoints.len() as u32 + any(&[s.zone.waypoint_menu_open()])
+            }
+            "mirror" => any(&[self.dressing_is_open()]),
+            "sounding" => any(&[s.zone.titled_menu_open()]),
+            "trials" => any(&[s.zone.titled_menu_open(), s.trials.room.is_some()]),
+            "trial_lantern" => any(&[s.trials.carrying(s.my_id)]),
+            "world_event" => any(&[s.coop.wev.running_here(), s.coop.window.is_some()]),
+            "player_near" => any(&[
+                s.coop.window_on_screen(),
+                s.social.inspect_open(),
+                s.social.wheel_is_open(),
+                pressed("ping"),
+            ]),
+            "lodging" => any(&[s.lodging.here.is_some(), s.lodging.window_kind().is_some()]),
+            "decorating" => any(&[s.lodging.edit.is_some()]),
+            _ => 0,
+        }
+    }
+
     /// Every physics tick of a session (after the HUD visibility is decided).
     pub(super) fn hints_tick(&mut self, s: &mut Session, busy: bool, dt: f32) {
-        let st = &mut self.hint;
-        if let Some(card) = &mut st.card {
-            st.left -= dt;
-            // Fades over its last second; hidden while something more important is up.
-            let a = st.left.clamp(0.0, 1.0);
-            card.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, if busy { 0.0 } else { a }));
-            if st.left <= 0.0 || !prefs::hints_on() {
-                card.queue_free();
-                st.card = None;
-                st.gap = CARD_GAP;
+        if let Some(mut c) = self.hint.card.take() {
+            let deeds = self.hint_deeds(s, c.hint.id);
+            if deeds > c.deeds && !c.done && !c.forced {
+                c.done = true;
+                godot_print!("[hint] done {}", c.hint.id);
+            }
+            c.deeds = deeds;
+            // Hidden, its time standing still, while something more important is up or the
+            // player is where it sits (it stays laid out then, to know when they left).
+            c.root.set_visible(!busy || c.forced);
+            let body = s.player.bind().hurtbox();
+            // (Its place and size are right from the third tick on.)
+            let ducked = c.shown > 0.03
+                && !c.forced
+                && display::tip_and(body).is_some_and(|[card, body]| c.duck.tick(&body, &card, dt));
+            if ducked != c.ducked {
+                c.ducked = ducked;
+                godot_print!(
+                    "[hint] {} the player",
+                    if ducked { "off" } else { "clear of" }
+                );
+            }
+            if busy && !c.forced {
+                c.level = 0.0;
+            } else if ducked {
+                c.level = (c.level - dt / FADE_IN).max(0.0);
+            } else {
+                c.level = (c.level + dt / FADE_IN).min(1.0);
+                c.shown += dt;
+                c.left -= dt;
+                if c.done && c.shown >= MIN_SECS {
+                    c.left = c.left.min(FADE_OUT);
+                }
+            }
+            if c.done && c.level <= 0.0 {
+                c.left = 0.0;
+            }
+            if c.epoch != prefs::epoch() {
+                // A key was changed, or the player took up the gamepad / the keyboard.
+                c.epoch = prefs::epoch();
+                c.body.set_text(&render(c.hint.text));
+            }
+            let a = c.level.min(c.left / FADE_OUT).clamp(0.0, 1.0);
+            c.root.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+            let over = c.left <= 0.0 || !prefs::hints_on();
+            self.hint.card = Some(c);
+            if over {
+                self.hints_clear();
+                self.hint.gap = CARD_GAP;
             }
             return;
         }
-        st.gap -= dt;
-        if busy || st.gap > 0.0 || !prefs::hints_on() || self.opts.bot || self.tour.is_some() {
+        self.hint.gap -= dt;
+        if busy || self.hint.gap > 0.0 || !prefs::hints_on() || self.opts.bot || self.tour.is_some()
+        {
+            return;
+        }
+        // A level-up is announced first: its banner reaches into the card's column at 150 %, and
+        // "a skill point!" comes with every one.
+        if !s.skills.toasts.texts().is_empty() {
             return;
         }
         let due = self.hints_due(s);
@@ -157,65 +260,71 @@ impl Game {
         self.character.hints.mark(h.id);
         self.save_character();
         godot_print!("[hint] {}", h.id);
-        let card = self.hint_card(h);
-        self.hint.card = Some(card);
-        self.hint.left = CARD_SECS;
+        let deeds = self.hint_deeds(s, h.id);
+        self.hint_card(h, deeds, false);
     }
 
-    fn hint_card(&mut self, h: &Hint) -> Gd<Control> {
-        let mut root = Control::new_alloc();
+    fn hint_card(&mut self, hint: &'static Hint, deeds: u32, forced: bool) {
+        self.hints_clear();
+        let mut root = PanelContainer::new_alloc();
         root.set_name("HintCard");
+        root.set_theme_type_variation("HintPanel");
         root.set_mouse_filter(MouseFilter::IGNORE);
         theme::apply(&mut root);
-        let mut panel = PanelContainer::new_alloc();
-        panel.set_theme_type_variation("HintPanel");
-        panel.set_mouse_filter(MouseFilter::IGNORE);
+        // (Faded in by the tick; placed by `nodes::display`.)
+        root.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.0));
+        root.set_custom_minimum_size(Vector2::new(CARD_W, 0.0));
         let mut col = VBoxContainer::new_alloc();
+        col.set_mouse_filter(MouseFilter::IGNORE);
         col.add_theme_constant_override("separation", theme::SP_S);
-        let mut title = label(h.title, "HintLabel");
-        title.set_mouse_filter(MouseFilter::IGNORE);
-        col.add_child(&title);
-        let mut body = label(&render(text(h)), "");
-        body.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        body.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-        body.set_custom_minimum_size(Vector2::new(CARD_W - 12.0, 0.0));
-        body.set_mouse_filter(MouseFilter::IGNORE);
+        let line = |text: &str, variation: &str| {
+            let mut l = label(text, variation);
+            l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+            l.set_mouse_filter(MouseFilter::IGNORE);
+            l
+        };
+        col.add_child(&line(&format!("Tip: {}", hint.title), "HintLabel"));
+        let mut body = line(&render(text(hint)), "");
+        theme::body_text(&mut body);
         col.add_child(&body);
-        let mut more = label("More in Help (pause menu)", "DimLabel");
-        more.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
-        more.set_mouse_filter(MouseFilter::IGNORE);
-        col.add_child(&more);
-        panel.add_child(&col);
-        root.add_child(&panel);
+        col.add_child(&line("More in Help (pause menu)", "DimLabel"));
+        root.add_child(&col);
         if let Some(layer) = &mut self.ui_layer {
             layer.add_child(&root);
         }
-        panel.reset_size();
-        let size = panel.get_combined_minimum_size();
-        panel.set_position(Vector2::new(
-            ((640.0 - CARD_W) / 2.0).round(),
-            (CARD_BOTTOM - size.y).round(),
-        ));
-        panel.set_size(Vector2::new(CARD_W, size.y));
+        display::set_tip(Some(root.clone().upcast()));
         crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
-        root
+        self.hint.card = Some(Card {
+            hint,
+            root,
+            body,
+            shown: 0.0,
+            left: hints::card_secs(hint.text),
+            level: 0.0,
+            duck: Duck::default(),
+            ducked: false,
+            deeds,
+            done: false,
+            epoch: prefs::epoch(),
+            forced,
+        });
     }
 
     /// Drops the card (session ended).
     pub(super) fn hints_clear(&mut self) {
         if let Some(mut c) = self.hint.card.take() {
-            c.queue_free();
+            c.root.queue_free();
+            display::set_tip(None);
         }
-        self.hint.left = 0.0;
     }
 
-    /// Test hook (UI tour): shows the card for `id` now, without marking it seen.
-    pub(super) fn hints_show(&mut self, id: &str) {
-        self.hints_clear();
+    /// Shows the card for `id` now, without marking it seen (the console's `hint`). `forced`
+    /// (UI tour): whatever else is on screen.
+    pub(super) fn hints_show(&mut self, id: &str, forced: bool) {
         if let Some(h) = hints::hint(id) {
-            let card = self.hint_card(h);
-            self.hint.card = Some(card);
-            self.hint.left = CARD_SECS;
+            // (`deeds` is right from the first tick on.)
+            self.hint_card(h, u32::MAX, forced);
         }
     }
 

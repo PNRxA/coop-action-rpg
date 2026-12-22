@@ -133,8 +133,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
   Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
   (scythe).
-- **Ranged weapons** shoot from a small quiver that refills by itself; the last shot in it is the
-  finisher. Bow: light arrows, better in the air or out of a dash, a dash hands one back; full
+- **Ranged weapons** shoot from a small quiver that refills by itself; the last shot of one that
+  was full is the finisher (so: volley, move, volley). Bow: light arrows, better in the air or out of a dash, a dash hands one back; full
   draw **Fantail** (three at once). Arbalest: one heavy bolt, better from afar, cranked faster
   standing still; full draw **Throughbolt** (pierces, staggers). Sling: stones that skip off walls
   and floors, harder each time, and come back if they skipped before they hit; full draw
@@ -345,7 +345,7 @@ strength comes from gear (its drops reach item level 60).
 
 - **HUD**: top left the player frame (live portrait, Combat level, HP bar, the Kindle meter, the
   most recently trained skill's XP bar and name), coins, unspent skill-tree points with their key
-  glyph, small skill XP / level-up toasts under the top edge, buffs and status marks; top right
+  glyph, skill level-up toasts under the top edge (a plain XP gain only moves the bar), buffs and status marks; top right
   the connection / party state, zone name and the party list; bottom right the quick bar (the
   three ability slots and Hearthmend, then the tonic: icons, cooldown sweeps, counts, key /
   button glyphs); bottom centre the interaction prompt; bottom left messages, pickups and chat.

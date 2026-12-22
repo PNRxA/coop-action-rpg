@@ -144,7 +144,7 @@
     {"id": 1459, "name": "Galeborn Sling", "slot": "Weapon", "class": "sling", "req": 44, "visual": 44, "base": [["Attack", 18], ["MoveSpeed", 3]], "blurb": "It hums a note, then the stone finishes the tune."},
     {"id": 1460, "name": "Tidewrought Bow", "slot": "Weapon", "class": "bow", "req": 50, "visual": 45, "base": [["Attack", 14], ["Crit", 8]], "blurb": "Strung with sting thread. Mind your fingers."},
     {"id": 1461, "name": "Tidewrought Arbalest", "slot": "Weapon", "class": "arbalest", "req": 50, "visual": 46, "base": [["Attack", 23], ["Crit", 3]], "blurb": "It used to haul anchors. Now it sends them back."},
-    {"id": 1462, "name": "Tidewrought Sling", "slot": "Weapon", "class": "sling", "req": 50, "visual": 47, "base": [["Attack", 21], ["MaxHp", 8]], "blurb": "For skipping stones across a sea that isn't there."},
+    {"id": 1462, "name": "Tidewrought Sling", "slot": "Weapon", "class": "sling", "req": 50, "visual": 47, "base": [["Attack", 22], ["MaxHp", 8]], "blurb": "For skipping stones across a sea that isn't there."},
     {"id": 1501, "name": "Tempered Helm", "slot": "Head", "req": 14, "visual": 9, "base": [["Defence", 8], ["MaxHp", 12]], "blurb": "Iron bands over a padded cap."},
     {"id": 1502, "name": "Tempered Cuirass", "slot": "Body", "req": 14, "visual": 8, "base": [["MaxHp", 20], ["Defence", 7]], "blurb": "Iron plates on boiled leather."},
     {"id": 1503, "name": "Tempered Greaves", "slot": "Legs", "req": 14, "visual": 7, "base": [["Defence", 6], ["MaxHp", 10]], "blurb": "They clank, but they hold."},

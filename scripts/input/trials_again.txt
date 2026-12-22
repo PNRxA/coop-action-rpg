@@ -15,6 +15,6 @@ log after-slash
 key W                # the board (seals and records survive the restart)
 wait 0.8
 key K
-wait 13.0            # longer than a hint card stays up: none may appear
+wait 13.0            # longer than the gap before a hint card: none may appear
 log end
 quit

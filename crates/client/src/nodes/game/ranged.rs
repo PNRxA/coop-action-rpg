@@ -159,6 +159,11 @@ impl RangedSession {
         }
     }
 
+    /// Shots loosed this session.
+    pub(super) fn loosed(&self) -> u32 {
+        self.seq
+    }
+
     pub(super) fn free(&mut self) {
         self.hud.free();
     }
