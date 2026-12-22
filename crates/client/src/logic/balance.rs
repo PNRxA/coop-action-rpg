@@ -88,6 +88,9 @@ pub struct BountyCfg {
     pub chest_count: (u32, u32),
     pub reward_coins_base: u32,
     pub reward_coins_per_level: u32,
+    /// [from level, coins per level above it]: the last levels before the cap stand for all the
+    /// zones beyond it (51-66), whose kills pay far more.
+    pub reward_coins_late: (u16, u32),
     pub reward_xp_pct: u32,
     pub reward_material_count: (u16, u16),
     /// Professions: gathering / crafting notices (skill ids and counts).
@@ -107,6 +110,20 @@ fn default_gather_count() -> (u32, u32) {
 
 fn default_craft_count() -> (u32, u32) {
     (3, 6)
+}
+
+/// The market between players (`logic/market.rs`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct MarketCfg {
+    /// Suggested price, percent of what the item is worth.
+    pub suggest_pct: u32,
+    /// Highest price: this many times its worth, but at least `max_price_floor` (and at most
+    /// what the server takes, `coop_protocol::market::MAX_PRICE`).
+    pub max_times_worth: u32,
+    pub max_price_floor: u32,
+    /// Items that can't be put up at all.
+    #[serde(default)]
+    pub bound: Vec<DefId>,
 }
 
 /// One weighted material table.
@@ -205,6 +222,7 @@ pub struct Balance {
     pub reroll: RerollCfg,
     pub salvage: SalvageCfg,
     pub bounties: BountyCfg,
+    pub market: MarketCfg,
     pub loot: LootCfg,
     pub sim: SimCfg,
 }
@@ -415,7 +433,9 @@ impl Balance {
     pub fn bounty_reward(&self, level: u16) -> (u32, u32) {
         let b = &self.bounties;
         (
-            b.reward_coins_base + b.reward_coins_per_level * u32::from(level),
+            b.reward_coins_base
+                + b.reward_coins_per_level * u32::from(level)
+                + b.reward_coins_late.1 * u32::from(level.saturating_sub(b.reward_coins_late.0)),
             super::skills::skills().xp_to_next(level) * b.reward_xp_pct / 100,
         )
     }

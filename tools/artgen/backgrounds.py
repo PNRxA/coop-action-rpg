@@ -16,7 +16,7 @@ def build(out_root):
     d = os.path.join(out_root, "backgrounds")
     os.makedirs(d, exist_ok=True)
     meta = {"size": [BW, BH], "tile_x": True, "layers": []}
-    for biome in ("ruins", "crystal", "foundry", "gale", "tide"):
+    for biome in ("ruins", "crystal", "foundry", "gale", "tide", "dusk"):
         for part, f in (("far", 0.15), ("mid", 0.4), ("near", 1.25)):
             name = f"{biome}_bg_{part}"
             fn = redraw.tables()["BACKGROUNDS"][name]

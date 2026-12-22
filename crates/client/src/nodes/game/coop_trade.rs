@@ -22,7 +22,6 @@ use godot::prelude::*;
 use super::trade_window::{Focus, Win};
 use super::{Game, Session};
 use crate::logic::items::Item;
-use crate::logic::loot::Drop;
 use crate::logic::party;
 use crate::logic::trade::{self, Out, Peer, Phase, Trade};
 use crate::nodes::audio;
@@ -181,9 +180,13 @@ fn just(action: &str) -> bool {
     Input::singleton().is_action_just_pressed(action)
 }
 
-/// The id of a player's character (0 = unknown): two players may have the same name.
-fn peer_uid(_s: &Session, _id: PlayerId) -> u64 {
-    0
+/// The id of a player's character (0 = unknown): two players may have the same name, and one
+/// player several characters.
+fn peer_uid(s: &Session, id: PlayerId) -> u64 {
+    s.zone
+        .party
+        .get(&id)
+        .map_or(0, |m| trade::uid(m.who, &m.name))
 }
 
 /// A party member's name (roster: they may be in another zone).
@@ -431,14 +434,15 @@ impl Game {
         }
     }
 
-    /// What didn't fit into the bag: never lost, it pops out at our feet.
+    /// What didn't fit into the bag: kept in the save, and put into the bag when there is room
+    /// (`custody::settle_owed`). The caller saves.
     fn keep_safe(&mut self, s: &mut Session, items: Vec<Item>) {
         if items.is_empty() {
             return;
         }
-        let feet = s.player.bind().feet();
-        let drops = items.into_iter().map(Drop::Item).collect();
-        self.spawn_drops(s, feet, drops, 0.1);
+        godot_print!("[trade] no room for {} stack(s): kept", items.len());
+        self.character.coop.custody.owed.extend(items);
+        s.toast("Your bag is full: the rest is kept for you until there is room");
     }
 
     /// Applies what the journal did with a peer's message: saves first, then tells the peer.

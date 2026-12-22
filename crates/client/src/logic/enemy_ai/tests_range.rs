@@ -50,7 +50,26 @@ impl World {
 
     fn step(&mut self, b: &mut EnemyBrain, targets: &[V2]) -> Vec<BrainEvent> {
         let ahead = self.pos.x + f32::from(b.facing) * (b.size().x / 2.0 + 3.0);
+        // What the kinds that look around are told of it.
+        let ground: Vec<Rect> = match self.pit {
+            Some((a, b)) => vec![
+                Rect::new(-2000.0, 0.0, 2000.0 + a, 64.0),
+                Rect::new(b, 0.0, 2000.0 - b, 64.0),
+            ],
+            None => vec![Rect::new(-2000.0, 0.0, 4000.0, 64.0)],
+        };
+        let ledges: Vec<Rect> = self
+            .ledges
+            .iter()
+            .map(|(a, b, h)| Rect::new(*a, -h, b - a, 16.0))
+            .collect();
         let mut s = Sense::new(DT, self.pos, targets);
+        s.footing = b.def.needs_footing().then_some(Footing {
+            solids: &ground,
+            platforms: &ledges,
+            gates: &[],
+            span: self.walls,
+        });
         s.vel = self.vel;
         s.on_floor = self.on_floor;
         s.wall = self.wall;
@@ -431,7 +450,7 @@ fn no_slash_is_a_far_hit() {
     // Longest side slash the controller allows, charged, from the feet's middle.
     let reach = 2.0 + 30.0 * 2.0 * MoveParams::default().heavy_reach;
     assert!(reach + 5.0 < FAR, "{reach}");
-    assert_eq!(RANGED_LOOKS.count(), 21);
+    assert_eq!(RANGED_LOOKS.count(), 24);
 }
 
 /// Up close `take_shot` is `take_hit_from`, and being roused stays away for good: the same
@@ -501,7 +520,7 @@ fn boss_minute(key: &str, phase: u8, from: V2, walls: (f32, f32), shot: bool) ->
 
 /// The safest ranged spots of the real arenas (zone files), relative to the boss's home:
 /// far corners, side ledges, top ledges.
-const ARENAS: [(&str, (f32, f32), [V2; 4]); 4] = [
+const ARENAS: [(&str, (f32, f32), [V2; 4]); 5] = [
     (
         "colossus",
         (-248.0, 344.0),
@@ -540,6 +559,16 @@ const ARENAS: [(&str, (f32, f32), [V2; 4]); 4] = [
             V2::new(-180.0, -96.0),
             V2::new(180.0, -96.0),
             V2::new(20.0, -144.0),
+        ],
+    ),
+    (
+        "counterpoise",
+        (-344.0, 344.0),
+        [
+            V2::new(330.0, 0.0),
+            V2::new(-260.0, -48.0),
+            V2::new(-310.0, -96.0),
+            V2::new(300.0, -96.0),
         ],
     ),
 ];

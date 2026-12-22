@@ -166,6 +166,22 @@ def fog_tide():
     return z.done()
 
 
+def fog_dusk():
+    """What the evening breathes: broad slow swells that rise from below, long level veils pulled off them."""
+    z = Haze(hx("b48ab0"), hx("8a5f92"))
+    swell = lambda base, *waves: base - turn_wave(X / W, *waves)
+    z.bank(swell(82, (1, 9, .1), (3, 5, .4)), 32, 8, True)
+    z.bank(swell(98, (2, 6, .6), (3, 3, .1)), 66, 7)
+    z.bank(swell(110, (1, 3, .3), (4, 2.5, .8)), 102, 6)
+    z.bank(swell(117, (3, 1.5, .5)), 138, 4)
+    for cx, y, back, front, thick, alpha, far in (
+            (150, 44, 150, 120, 7, 32, True), (450, 34, 160, 130, 6, 32, True), (610, 56, 110, 140, 8, 32, True), (330, 60, 120, 110, 6, 32, True),
+            (240, 74, 140, 130, 7, 66, False), (500, 84, 130, 110, 6, 66, False), (20, 88, 110, 130, 7, 66, False),
+            (400, 100, 120, 130, 6, 102, False), (110, 102, 100, 110, 5, 102, False)):
+        z.sheet(cx, y, back, front, thick, alpha, power=0.6, soft=1.6, far=far)
+    return z.done()
+
+
 FILES = {
     "lights/light_s.png": lambda: pool(96, 7, 0.32),
     "lights/light_m.png": lambda: pool(160, 7, 0.32),
@@ -175,4 +191,5 @@ FILES = {
     "lights/fog_foundry.png": fog_foundry,
     "lights/fog_gale.png": fog_gale,
     "lights/fog_tide.png": fog_tide,
+    "lights/fog_dusk.png": fog_dusk,
 }

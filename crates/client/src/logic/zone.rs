@@ -40,6 +40,8 @@ pub enum Biome {
     Gale,
     /// The Slackwater: a sunless tidal sea below the Galewell (act 5).
     Tide,
+    /// The Plumbless: the dusk under everything, where weight comes loose (act 6).
+    Dusk,
 }
 
 impl Biome {
@@ -50,6 +52,7 @@ impl Biome {
             "foundry" => Some(Biome::Foundry),
             "gale" => Some(Biome::Gale),
             "tide" => Some(Biome::Tide),
+            "dusk" => Some(Biome::Dusk),
             _ => None,
         }
     }
@@ -61,15 +64,17 @@ impl Biome {
             Biome::Foundry => "foundry",
             Biome::Gale => "gale",
             Biome::Tide => "tide",
+            Biome::Dusk => "dusk",
         }
     }
 
-    pub const ALL: [Biome; 5] = [
+    pub const ALL: [Biome; 6] = [
         Biome::Ruins,
         Biome::Crystal,
         Biome::Foundry,
         Biome::Gale,
         Biome::Tide,
+        Biome::Dusk,
     ];
 
     /// Footstep surface of the biome's ground (audio).
@@ -78,7 +83,7 @@ impl Biome {
             Biome::Ruins => Surface::Moss,
             Biome::Crystal => Surface::Crystal,
             Biome::Foundry => Surface::Metal,
-            Biome::Gale | Biome::Tide => Surface::Stone,
+            Biome::Gale | Biome::Tide | Biome::Dusk => Surface::Stone,
         }
     }
 }
@@ -257,6 +262,15 @@ pub enum ObjKind {
         phase: f32,
         flood: bool,
     },
+    /// Hollow (the Plumbless): `w` x `h` tiles from this cell (its bottom-left) in which players
+    /// weigh less, more, or either by turns (`logic/weight.rs`). Wall clock, shared for free.
+    Hollow {
+        w: f32,
+        h: f32,
+        pull: super::weight::Pull,
+        period: f32,
+        phase: f32,
+    },
     /// The Sounding well (the endgame's entrance; Up = start or join a run).
     Sounding,
     /// The Trial Gate in the hub (Lantern Trials' entrance; Up = the trial board).
@@ -370,6 +384,7 @@ impl ObjKind {
             "board" => ObjKind::Station(Station::Board),
             "mirror" => ObjKind::Station(Station::Mirror),
             "market" => ObjKind::Station(Station::Market),
+            "friends_chest" => ObjKind::Station(Station::Chest),
             "deco" => ObjKind::Deco(args.first().ok_or("deco: missing name")?.to_string()),
             "waypoint" => ObjKind::Waypoint,
             "vent" => ObjKind::Vent {
@@ -441,6 +456,29 @@ impl ObjKind {
                 phase: 0.0,
                 flood: true,
             },
+            "hollow" => {
+                use super::weight::Pull;
+                let opt = |i: usize, d: f32, name: &str| -> Result<f32, String> {
+                    if args.len() > i { num(i, name) } else { Ok(d) }
+                };
+                ObjKind::Hollow {
+                    w: num(0, "width")?.clamp(1.0, 200.0),
+                    h: num(1, "height")?.clamp(1.0, 100.0),
+                    pull: match args.get(2).copied() {
+                        Some("light") => Pull::Light,
+                        Some("heavy") => Pull::Heavy,
+                        Some("turn") => Pull::Turn,
+                        Some("scale") => Pull::Scale,
+                        _ => {
+                            return Err(
+                                "hollow: expected `light`, `heavy`, `turn` or `scale`".into()
+                            );
+                        }
+                    },
+                    period: opt(3, 16.0, "period")?.max(super::weight::MIN_PERIOD as f32),
+                    phase: opt(4, 0.0, "phase")?,
+                }
+            }
             "sounding" => ObjKind::Sounding,
             "trials" => ObjKind::TrialGate,
             "trial_bell" => ObjKind::TrialBell,
@@ -498,6 +536,8 @@ pub enum Station {
     Mirror,
     /// The market between players (`nodes/game/market.rs`).
     Market,
+    /// The chest a world's players share (same).
+    Chest,
 }
 
 impl Station {
@@ -508,6 +548,7 @@ impl Station {
             Station::Board => "board",
             Station::Mirror => "mirror",
             Station::Market => "market",
+            Station::Chest => "friends_chest",
         }
     }
 }
@@ -970,13 +1011,13 @@ impl ZoneDef {
                         ObjKind::Node { .. }
                             | ObjKind::Craft(_)
                             | ObjKind::Npc(_)
-                            | ObjKind::Station(Station::Mirror)
+                            | ObjKind::Station(Station::Mirror | Station::Market)
                             | ObjKind::TrialGate
                             | ObjKind::Lodge(_)
                     ) {
                         return Err(err(
-                            "place: only `node`, `station`, `npc`, `mirror`, `trials` and lodging \
-                             objects"
+                            "place: only `node`, `station`, `npc`, `mirror`, `market`, `trials` and \
+                             lodging objects"
                                 .into(),
                         ));
                     }
@@ -1072,6 +1113,7 @@ impl ZoneDef {
                             ObjKind::Gust { .. } => "gust",
                             ObjKind::Updraft { .. } => "updraft",
                             ObjKind::Tide { .. } => "tide",
+                            ObjKind::Hollow { .. } => "hollow",
                             ObjKind::Sounding => "sounding",
                             ObjKind::TrialGate => "trials",
                             ObjKind::TrialBell => "bell",

@@ -20,6 +20,11 @@ an ally from shrine / waypoint menus, emotes, chat, inspect, nameplates, group p
 camp-fire feasts, co-op side quests, shared kill XP. Those are unchanged; the features below
 extend them.
 
+## The world goes on
+
+The server keeps the world: a zone is as it was left when somebody comes back, days later or after a
+restart ([WORLD_STORE.md](WORLD_STORE.md)).
+
 ## Resting together
 
 Fallen enemies return only when someone rests at a shrine or waypoint, and one player's rest
@@ -123,9 +128,10 @@ end up committed or both aborted, never one of each: nothing is duplicated and n
 a third player of the peer's name around, and checks this; smoke stage `trade-crash` kills a real client after saving its escrow and after
 committing). Escrowed items are out of the bag while a trade is pending (they can't be sold or
 used), and come back if it aborts. Readiness is checked against the bag (still holding what you
-offered, room for what you get); anything that still doesn't fit pops out at your feet.
+offered, room for what you get); anything that still doesn't fit is kept in
+your save (`custody.owed`) and goes into the bag when there is room.
 
-- An entry knows its peer by name and by the character's id (`PendingTrade::peer_uid`, 0 =
+- An entry knows its peer by name and by the character's id (`PendingTrade::peer_uid`, from the player's public id and the name; 0 =
   unknown: older saves). With an id only that character is asked and believed; without one the
   name counts, and with two players of that name here nobody is asked until one leaves.
 - Cheating is out of scope (a modified client can always give itself items).
@@ -133,6 +139,11 @@ offered, room for what you get); anything that still doesn't fit pops out at you
   `logic/exploits.rs` test). Coins and items are conserved.
 - A peer who never comes back leaves your escrow pending (a toast says so once a session,
   resolved when they return); there is deliberately no time-out, since giving up unilaterally could duplicate.
+
+## The market and the friends' chest
+
+The players of a world sell to each other at the market stall in the hub, and share a chest beside it.
+The server holds both, so nobody has to be online for them: [MARKET.md](MARKET.md).
 
 ## World events
 

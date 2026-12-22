@@ -9,7 +9,7 @@
 //! the other side's offer withdraws your readiness, so nobody can be surprised by a late swap.
 //! Cheating is not a concern here (a modified client can always give itself items); accidental
 //! loss is: items that don't fit the bag at commit time are handed back to the caller to put
-//! somewhere safe (stash / dropped at the player's feet), never discarded.
+//! somewhere safe (`custody.owed` in the save), never discarded.
 //!
 //! **Crash-safe commit (journal, protocol v14).** Committing each half on its own could
 //! duplicate or lose items when a connection dropped between the two halves (one side
@@ -368,6 +368,21 @@ pub struct PendingTrade {
     pub since: u64,
 }
 
+/// The id of the character `name` of player `who`: FNV-1a over both, 0 if the player is unknown.
+pub fn uid(who: coop_protocol::PublicId, name: &str) -> u64 {
+    if who == coop_protocol::PublicId::NONE {
+        return 0;
+    }
+    let bytes = who.0.to_le_bytes();
+    bytes
+        .iter()
+        .chain(name.as_bytes())
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+            (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
+        })
+        .max(1)
+}
+
 /// Another player as the journal knows them: the character's name, and its id (0 = unknown).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Peer<'a> {
@@ -470,8 +485,7 @@ pub fn prepare(
 fn put_back(c: &mut Character, items: &[Item], coins: u32, overflow: &mut Vec<Item>) {
     c.coins = c.coins.saturating_add(coins);
     for it in items {
-        // (Not `bag.add`: what we get unlocks its look, like everything picked up.)
-        if let Err(back) = c.add_item(it.clone()) {
+        if let Err(back) = c.bag.add(it.clone()) {
             overflow.push(back);
         }
     }
@@ -514,6 +528,7 @@ pub fn on_peer(
         (JState::Prepared, Some(_)) => {
             let e = journal[i].clone();
             put_back(c, &e.got, e.got_coins, &mut r.overflow);
+            super::market::received(c, &e.got, true);
             journal[i].state = JState::Committed;
             r.committed = Some(e);
             r.changed = true;
@@ -1133,11 +1148,7 @@ mod tests {
             since: 1,
         };
         let here = [(1, p("Bea", 33)), (2, p("Bea", 0)), (3, p("Bee", 22))];
-        assert_eq!(
-            e.pick_peer(here),
-            Some(3),
-            "renamed, but the same character"
-        );
+        assert_eq!(e.pick_peer(here), Some(3), "the id counts, not the name");
         assert_eq!(
             e.pick_peer([here[0], here[1]]),
             None,
@@ -1149,6 +1160,19 @@ mod tests {
         assert_eq!(e.pick_peer([here[0], here[2]]), Some(1));
         assert_eq!(e.pick_peer(here), None, "two players of that name");
         assert_eq!(e.pick_peer([here[2]]), None);
+    }
+
+    #[test]
+    fn a_characters_id_tells_players_and_their_characters_apart() {
+        use coop_protocol::PublicId;
+        let ids = [
+            uid(PublicId(1), "Bea"),
+            uid(PublicId(2), "Bea"),
+            uid(PublicId(1), "Ann"),
+        ];
+        assert!(ids[0] != ids[1] && ids[0] != ids[2] && !ids.contains(&0));
+        assert_eq!(ids[0], uid(PublicId(1), "Bea"));
+        assert_eq!(uid(PublicId::NONE, "Bea"), 0);
     }
 
     #[test]
@@ -1191,7 +1215,24 @@ mod tests {
             })
             .expect("gear with a new look");
         let looks = b.owned_looks.len();
-        put_back(&mut b, &[hat], 0, &mut Vec::new());
+        let mut j = vec![PendingTrade {
+            nonce: 7,
+            peer_nonce: 0,
+            peer_name: "Ann".into(),
+            peer_uid: 0,
+            gave: vec![],
+            gave_coins: 0,
+            got: vec![hat],
+            got_coins: 0,
+            state: JState::Prepared,
+            since: 1,
+        }];
+        let ann = Peer {
+            name: "Ann",
+            uid: 0,
+        };
+        let r = on_peer(&mut j, &mut b, ann, 9, 7, Some(JState::Prepared), false);
+        assert!(r.committed.is_some());
         assert_eq!(b.owned_looks.len(), looks + 1);
     }
 

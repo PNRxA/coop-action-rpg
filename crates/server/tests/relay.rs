@@ -29,6 +29,7 @@ impl TestClient {
             name: name.into(),
             world: world.into(),
             appearance: Appearance::default(),
+            who: Default::default(),
         })
         .await;
         match c.recv().await {
@@ -270,6 +271,7 @@ async fn version_mismatch_is_rejected() {
         name: "x".into(),
         world: "w".into(),
         appearance: Appearance::default(),
+        who: Default::default(),
     })
     .await;
     assert_eq!(
@@ -295,6 +297,7 @@ async fn an_older_client_is_told_and_disconnected_not_left_hanging() {
         name: "old".into(),
         world: "w".into(),
         appearance: Appearance::default(),
+        who: Default::default(),
     })
     .await;
     assert_eq!(

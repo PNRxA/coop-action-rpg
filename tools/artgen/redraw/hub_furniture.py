@@ -1,7 +1,9 @@
 """Lanternrest's furniture: dressing mirror, event beacon, Trial Gate, lodging door, furnisher's
-cart and the stalls of the rescued NPCs (npcs/stalls.png). Same town look as hub_stations.py.
+cart, the players' market and the stalls of the rescued NPCs (npcs/stalls.png). Same town look as hub_stations.py.
 """
 from __future__ import annotations
+
+import numpy as np
 
 import artkit as kit
 from artkit import CRIMSON, EMBER, GOLD, INK, MOSS, NAVY, SLATE, STEEL, STONE, TEAL, WOOD, Spr
@@ -304,6 +306,95 @@ def lodge_cart(f=0):
     return s
 
 
+# --- players' market -------------------------------------------------------------------------
+# Tarred boards: darker and cooler than the town's bare wood, still lit enough to stand in the dark.
+TAR = kit.ramp("1b1226", "302138", "4a3247", "6b4753", "95685a", "c4966a")
+TAG = ["QOQ", "OOO", "OOO", "NNN", "PPP"]
+
+
+WARES = {                                       # 7 x 7, by (row, column) of the locker
+    (0, 1): ["...q...", "...W...", "..IJI..", ".HIIJI.", ".HIIII.", ".GHHHI.", "..GGG.."],
+    (1, 0): [".......", ".......", "..ChD..", ".CDhDE.", "ghhihhi", ".CDhDE.", ".BChCD."],
+    (1, 2): ["...f...", "..RRf..", ".TUUV..", "TUUUVV.", "TUnUVV.", "TnnnnV.", "TUn.UV."],
+    (2, 1): [".......", ".......", "...Z...", "..zZY..", ".Xz4zZ.", "xXz34zX", "1xX23Xx"],
+}
+
+
+def market_stall(f=0):
+    """A tarred cabinet of lockers with price tags on strings; a brass scale on the counter beside
+    it, under a lantern on an arm. The tags stir, the scale weighs, the lantern swings."""
+    s = Spr(48)
+    # counter: a plank let into the cabinet, one leg, a money box under it
+    s.put(s.rect(40, 34, 44, 46), INK)
+    post(s, 41, 34, 43, 45)
+    s.put(s.rect(30, 38, 40, 46), INK)
+    slab(s, 31, 39, 39, 45, TAR, 1, 3, 4)
+    s.put(s.rect(31, 42, 39, 42), TAR[1])
+    s.stamp(["hih", "gKg", "fgf"], 34, 41, KEY)
+    s.put(s.rect(28, 30, 45, 35), INK)
+    beam(s, 28, 31, 44, 34)
+    # corner post and lamp arm
+    s.put(s.rect(26, 3, 30, 14), INK)
+    post(s, 27, 4, 29, 14)
+    s.put(s.rect(26, 4, 42, 7) | R.dilate(s.line((30, 11), (34, 7))), INK)
+    s.put(s.line((30, 11), (34, 7)) | s.line((30, 10), (33, 7)), WOOD[3])
+    beam(s, 27, 5, 41, 6)
+    s.stamp(["KKKK", "KhiK", "KghK", "KKKK"], 26, 3, KEY)
+    lantern(s, 39, 7, f, (0, 1, 1, 0, -1, -1))
+    # cabinet
+    s.put(s.rect(1, 13, 31, 46), INK)
+    s.put(s.rect(2, 14, 30, 45), TAR[2])
+    s.put(s.rect(2, 14, 2, 45), TAR[1])
+    s.put(s.rect(30, 14, 30, 45), TAR[4])
+    s.put(s.rect(30, 14, 30, 28), TAR[5])       # the lantern is on this side
+    for r in range(3):
+        for c in range(3):
+            x, y = 4 + c * 9, 16 + r * 9
+            if (r + c) % 2:                     # open: something for sale in the dark
+                s.put(s.rect(x, y, x + 6, y + 6), SOOT)
+                s.put(s.rect(x, y + 7, x + 6, y + 7), TAR[4])
+                s.stamp(WARES[(r, c)], x, y, KEY)
+            else:                               # a locked door with a brass pull
+                slab(s, x, y, x + 6, y + 6, TAR, 1, 3, 4)
+                s.put(s.rect(x, y + 7, x + 6, y + 7), TAR[0])
+                s.stamp(["i", "g"], x + 5, y + 3, KEY)
+    s.put(s.rect(2, 43, 30, 45), TAR[1])
+    s.put(s.rect(2, 43, 30, 43), GOLD[2])
+    # cornice bound in brass
+    s.put(s.rect(0, 10, 32, 14), INK)
+    s.put(s.rect(1, 11, 31, 11), TAR[5])
+    s.put(s.rect(1, 12, 31, 12), TAR[3])
+    s.put(s.rect(1, 13, 31, 13), GOLD[2])
+    # the sign: one great price tag with a coin on it
+    s.stamp([
+        "...KKKKKKKKKKKKK",
+        "..KOOOOOOOOOOOOK",
+        ".KOOOOOOhhhOOOOK",
+        "KNOKKOOhiihgOOOK",
+        "KNNKKNNhihhgNNNK",
+        ".KNNNNNNgggNNNNK",
+        "..KQQQQQQQQQQQQK",
+        "...KKKKKKKKKKKKK"], 7, 3, KEY)
+    s.put(s.px((10, 6), (9, 6), (8, 7), (7, 8), (6, 8), (5, 9), (4, 9)), CRIMSON[3])
+    # price tags on strings: every locked door but one, which is free
+    for k, (x, y) in enumerate(((5, 16), (14, 25), (23, 34), (23, 16))):
+        d = (0, 0, 1, 1, 0, 0)[(f + 2 * k) % 6]
+        s.put(s.px((x + 1, y - 1), (x + 1, y)), CRIMSON[3])
+        s.stamp(TAG, x + d, y + 1, KEY)
+    # scale: a post, a beam that tips, two pans
+    tip = (0, 1, 1, 0, -1, -1)[f]
+    s.stamp(["..KK..", "..hK..", "..gK..", "..gK..", "..gK..", "..gK..", "..gK..", ".KhgK.", "KhhggK"], 36, 22, KEY)
+    for side in (-1, 1):
+        x, y = 38 + side * 4, 23 + side * tip
+        s.put(s.line((38, 23), (x, y)), GOLD[4 if side > 0 else 3])
+        s.stamp([".g.", "g.g", "hih", "KgK"], x - 1, y + 1, KEY)
+    s.stamp(["hi"], 38, 22, KEY)
+    s.stamp([".cd", "bcc", "abb"], 1, 43, KEY)
+    s.stamp(["cd.", "bcd"], 43, 44, KEY)
+    s.rgba = np.roll(s.rgba, 1, axis=1)     # in the middle of its cell, a free column on either side
+    return s
+
+
 # --- stalls of the rescued ------------------------------------------------------------------
 def fen_stall(f=0):
     """Sister Fen's corner: a cot with a moss blanket under a rack of drying herbs that stir."""
@@ -409,5 +500,6 @@ PROPS = {
     "trial_gate": loop(trial_gate, 6),
     "lodge_door": loop(lodge_door, 4),
     "lodge_cart": loop(lodge_cart, 2),
+    "market_stall": loop(market_stall, 6),
 }
 FILES = {"npcs/stalls.png": stalls}

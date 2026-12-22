@@ -157,6 +157,8 @@ pub enum BossLight {
     Kiln,
     /// The Falselight's lime-gold lamp over black water.
     Beacon,
+    /// The Counterpoise's star-white eye over the dusk.
+    Scales,
 }
 
 /// Mood of the scene on top of the biome ambient (boss phases).
@@ -254,6 +256,8 @@ pub fn biome_ambient(biome: Biome, hub: bool) -> Color {
         Biome::Gale => Color::from_rgba(0.5, 0.56, 0.62, 1.0),
         // The Slackwater: sunless green-black air over the drowned lights.
         Biome::Tide => Color::from_rgba(0.44, 0.52, 0.48, 1.0),
+        // The Plumbless: an orchid dusk that comes from below.
+        Biome::Dusk => Color::from_rgba(0.56, 0.47, 0.6, 1.0),
     };
     if hub {
         // The town is kept brighter: lamps everywhere, a safe place.
@@ -286,6 +290,14 @@ fn mood_tint(m: Mood, t: f32) -> Color {
                     0.95 - 0.07 * p + pulse,
                     1.0 - 0.02 * p + pulse,
                     0.92 - 0.07 * p,
+                    1.0,
+                )
+            } else if light == BossLight::Scales {
+                // The dusk deepens to plum around the eye.
+                Color::from_rgba(
+                    0.99 - 0.02 * p + pulse,
+                    0.95 - 0.05 * p + pulse,
+                    1.03 - 0.01 * p + pulse,
                     1.0,
                 )
             } else if light == BossLight::Kiln {
@@ -356,6 +368,26 @@ fn deco_light(biome: Biome, name: &str, at: Vector2) -> Option<Source> {
             LightSize::Small,
         )
         .flicker(0.03),
+        // Plumbless: pale starlight in every lamp, nothing burns.
+        (Biome::Dusk, "lantern") => Source::new(
+            at,
+            Color::from_rgba(1.0, 0.95, 0.76, 1.0),
+            0.8,
+            LightSize::Medium,
+        )
+        .flicker(0.02),
+        (Biome::Dusk, "crystal") => Source::new(
+            at,
+            Color::from_rgba(0.92, 0.84, 1.0, 1.0),
+            0.5,
+            LightSize::Small,
+        ),
+        (Biome::Dusk, "mushrooms") => Source::new(
+            at,
+            Color::from_rgba(1.0, 0.92, 0.72, 1.0),
+            0.45,
+            LightSize::Small,
+        ),
         (Biome::Crystal, "lantern") => Source::new(
             at,
             Color::from_rgba(0.6, 0.85, 1.0, 1.0),
@@ -400,6 +432,7 @@ fn shrine_glow(biome: Biome) -> Color {
         Biome::Foundry => (0.72, 0.82, 0.76),
         Biome::Gale => (0.66, 0.82, 0.76),
         Biome::Tide => (0.72, 1.0, 0.78),
+        Biome::Dusk => (0.82, 0.84, 1.0),
     };
     Color::from_rgb(r, g, b)
 }
@@ -412,12 +445,14 @@ pub fn rest_glow(biome: Biome) -> Color {
         Biome::Foundry => (1.0, 0.7, 0.34),
         Biome::Gale => (1.0, 0.82, 0.62),
         Biome::Tide => (0.95, 0.95, 0.48),
+        Biome::Dusk => (1.0, 0.9, 0.66),
     };
     Color::from_rgb(r, g, b)
 }
 
 fn prop_light(kind: PropLight, biome: Biome, feet: Vector2) -> Source {
     let ember = Color::from_rgba(1.0, 0.52, 0.22, 1.0);
+    let starlight = Color::from_rgba(0.98, 0.95, 0.77, 1.0);
     let (off, color, energy, dim, size, flicker) = match kind {
         PropLight::Shrine => (
             -22.0,
@@ -444,6 +479,14 @@ fn prop_light(kind: PropLight, biome: Biome, feet: Vector2) -> Source {
             LightSize::Medium,
             0.05,
         ),
+        PropLight::Market => (
+            -33.0,
+            Color::from_rgba(1.0, 0.8, 0.5, 1.0),
+            0.45,
+            0.45,
+            LightSize::Small,
+            0.05,
+        ),
         PropLight::Vent => (-4.0, ember, 0.35, 0.35, LightSize::Small, 0.1),
         PropLight::Furnace => (-14.0, ember, 1.15, 1.15, LightSize::Large, 0.1),
         PropLight::HarbourLamp => (
@@ -462,6 +505,9 @@ fn prop_light(kind: PropLight, biome: Biome, feet: Vector2) -> Source {
             LightSize::Small,
             0.06,
         ),
+        // (It hangs: its flame is below the cell it is fixed in.)
+        PropLight::HungLamp => (19.0, starlight, 0.8, 0.8, LightSize::Medium, 0.04),
+        PropLight::StarJar => (-5.0, starlight, 0.5, 0.5, LightSize::Small, 0.05),
         PropLight::Crucible => (-12.0, ember, 0.9, 0.9, LightSize::Medium, 0.08),
     };
     let mut s = Source::new(feet + Vector2::new(0.0, off), color, energy, size).flicker(flicker);
@@ -970,6 +1016,36 @@ fn biome_emitters(biome: Biome) -> Vec<Emitter> {
                 direction: Vector2::new(-1.0, 0.1),
                 spread: 25.0,
                 scale: (1.0, 1.0),
+                glow: false,
+                twinkle: false,
+            },
+        ],
+        Biome::Dusk => vec![
+            // Far lights on their way up, hardly moving.
+            Emitter {
+                amount: 26,
+                lifetime: 10.0,
+                color: Color::from_rgba(1.0, 0.95, 0.78, 0.9),
+                end: Color::from_rgba(1.0, 0.95, 0.78, 0.0),
+                gravity: Vector2::new(0.0, -0.6),
+                velocity: (1.0, 5.0),
+                direction: Vector2::new(0.0, -1.0),
+                spread: 60.0,
+                scale: (1.0, 1.0),
+                glow: true,
+                twinkle: true,
+            },
+            // Stone dust that has forgotten which way to fall.
+            Emitter {
+                amount: 30,
+                lifetime: 8.0,
+                color: Color::from_rgba(0.82, 0.74, 0.9, 0.5),
+                end: Color::from_rgba(0.82, 0.74, 0.9, 0.0),
+                gravity: Vector2::ZERO,
+                velocity: (2.0, 8.0),
+                direction: Vector2::new(1.0, 0.0),
+                spread: 180.0,
+                scale: (1.0, 2.0),
                 glow: false,
                 twinkle: false,
             },

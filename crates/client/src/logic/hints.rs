@@ -149,6 +149,20 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "hollow_light",
+        "World",
+        "A light hollow",
+        "Motes rising, lines hanging slack: you weigh little here. Hold {jump} for a leap of seven tiles, and take your time steering the way down.",
+        true,
+    ),
+    h(
+        "hollow_heavy",
+        "World",
+        "A heavy hollow",
+        "Motes streaming down, lines dead straight: jumps are short, falls are fast. Where they tremble and a chime rings, it is about to turn.",
+        true,
+    ),
+    h(
         "world_event",
         "Together",
         "World event",
@@ -161,6 +175,13 @@ pub const HINTS: &[Hint] = &[
         "Another player",
         "{move_up} next to them: trade. {ping}: ping (hold for the wheel). {emote}: emote. {party}: party window and travel.",
         true,
+    ),
+    h(
+        "market",
+        "Together",
+        "The market",
+        "At the stall in Lanternrest you sell to the players of your world and buy from them. It sells while you are away. The chest there is for all of you.",
+        false,
     ),
     h(
         "trials",

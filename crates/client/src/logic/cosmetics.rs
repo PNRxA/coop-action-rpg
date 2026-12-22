@@ -9,7 +9,7 @@
 use coop_protocol::{Rgba8, Slot};
 
 use super::character::GEAR_LOOK_SLOTS;
-use super::items::{RANGED_GEAR_LOOKS, def_for_part, part_variants};
+use super::items::{def_for_part, part_variants, ranged_gear_looks};
 
 /// How a dye is obtained.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,6 +125,8 @@ pub const DYE_CATALOG: &[Dye] = &[
     // The Slackwater (act 5): the act's quest dye and a still-brewed one.
     mk_dye("drowned_light", "Drowned Light", 230, 255, 128, Quest),
     mk_dye("coral_rust", "Coral Rust", 208, 110, 88, Craft),
+    // The Plumbless (act 6): the act's quest dye.
+    mk_dye("first_dusk", "First Dusk", 186, 132, 206, Quest),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {
@@ -168,7 +170,7 @@ pub fn all_looks() -> Vec<(Slot, u16)> {
     GEAR_LOOK_SLOTS
         .iter()
         .flat_map(|&s| (1..=part_variants(s)).map(move |v| (s, v)))
-        .chain(RANGED_GEAR_LOOKS.map(|v| (Slot::Weapon, v)))
+        .chain(ranged_gear_looks().map(|v| (Slot::Weapon, v)))
         .collect()
 }
 
@@ -209,7 +211,7 @@ mod tests {
     #[test]
     fn looks_have_prices() {
         let all = all_looks();
-        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 15);
+        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 18);
         // A forged look costs by the level of the weapon it belongs to.
         assert!(look_price(Slot::Weapon, 47) > look_price(Slot::Weapon, 35));
         assert!(look_price(Slot::Weapon, 8) > look_price(Slot::Weapon, 1));

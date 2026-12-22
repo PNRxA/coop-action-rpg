@@ -34,8 +34,10 @@ A room is fully described by its zone id, `sounding-<week>-<run>-<depth>-<mods>`
 share rooms), the 1-based fathom, and the bit mask of the run's modifiers. Which zone a fathom is
 remixed from and its roster are a function of the **week** and the depth only, so everyone who
 dives that week sees the same rooms in the same order (never the same room twice in a row) and
-the same landing offers: compare depths with friends. Pool: 21 combat zones from all five biomes
-(`ROOM_POOL`); landings use the Hushed Reliquary.
+the same landing offers: compare depths with friends. Pool: 24 combat zones from all six biomes
+(`ROOM_POOL`); landings use the Hushed Reliquary. Rooms are never sent, only their ids, so a change
+of `ROOM_POOL` or of the rosters (`GROUND`, `AIR`, ...) needs a bump of `PROTOCOL_VERSION`, though no
+message changes: otherwise two builds in one dive stand in different rooms.
 
 ## Modifiers (10)
 

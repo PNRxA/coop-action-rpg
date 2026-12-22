@@ -62,7 +62,8 @@ pub struct ItemDef {
     /// Stats of a common one at item level `base_level`.
     pub base: &'static [(Stat, i32)],
     /// The item level `base` is written for: 1 for the looted catalogue below, the level it is
-    /// worn at for forged gear (`professions.json` `req`). [`level_mul`] scales from here, so
+    /// worn at for forged gear (`professions.json` `req`), or the one it is made at when that is
+    /// higher (`level`: Combat stops at 50, the zones don't). [`level_mul`] scales from here, so
     /// a level counts once.
     pub base_level: u16,
     /// Appearance part variant shown when equipped.
@@ -84,6 +85,11 @@ impl ItemDef {
             ItemKind::Equip { class, .. } => class,
             _ => None,
         }
+    }
+
+    /// The item level a new one has in the hands of a character of `level`.
+    pub fn made_at(&self, level: u16) -> u16 {
+        level.max(self.level_req).max(self.base_level).max(1)
     }
 
     pub fn stackable(&self) -> bool {
@@ -309,6 +315,14 @@ pub const INK_SAC: DefId = 979;
 pub const FERRY_TOLL: DefId = 980;
 pub const CHOIR_SHELL: DefId = 981;
 pub const FALSELIGHT_LENS: DefId = 982;
+pub const THUD_LEAD: DefId = 983;
+pub const GLINT_PINION: DefId = 984;
+pub const LACUNA_SCRAP: DefId = 985;
+pub const KEYSTONE_CHIP: DefId = 986;
+pub const LODE_HEART: DefId = 987;
+pub const OXBLOOD_LINE: DefId = 988;
+pub const ASSAY_WEIGHT: DefId = 989;
+pub const COUNTERPOISE_EYE: DefId = 990;
 pub const MOSSGRIP_CLAWS: DefId = 851;
 pub const UPDRAFT_PLUME: DefId = 852;
 
@@ -578,6 +592,48 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Falselight Lens",
         "A slab of lighthouse glass. It shines a little to one side of the truth.",
     ),
+    // The Plumbless (act 6): one material per new enemy kind, the Assayer's weight and the
+    // Counterpoise's eye.
+    material(
+        33,
+        "Thud Lead",
+        "A thudkin's belly. Put it down and it shuffles until it's level.",
+    ),
+    material(
+        34,
+        "Glint Pinion",
+        "A feather of starlight and spite. It points at whoever is furthest away.",
+    ),
+    material(
+        35,
+        "Lacuna Scrap",
+        "A piece of nobody. Fold it in half and there is less of it than there should be.",
+    ),
+    material(
+        36,
+        "Keystone Chip",
+        "It held a street up once. It would like to be asked again.",
+    ),
+    material(
+        37,
+        "Lode Heart",
+        "The heaviest thing in your bag. The bag has noticed.",
+    ),
+    material(
+        38,
+        "Oxblood Line",
+        "Red waxed cord from a splicer. It ties itself, if you let it.",
+    ),
+    material(
+        39,
+        "Assay Weight",
+        "One of the Assay's own. Stamped 'exactly', with no number.",
+    ),
+    material(
+        40,
+        "Counterpoise Eye",
+        "It looks at you, and then a little to one side, for comparison.",
+    ),
     // Movement unlocks (850 + n): used from the bag, saved per character.
     unlock(
         1,
@@ -699,6 +755,14 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         FERRY_TOLL => "mat_ferry_toll",
         CHOIR_SHELL => "mat_choir_shell",
         FALSELIGHT_LENS => "mat_falselight_lens",
+        THUD_LEAD => "mat_thud_lead",
+        GLINT_PINION => "mat_glint_pinion",
+        LACUNA_SCRAP => "mat_lacuna_scrap",
+        KEYSTONE_CHIP => "mat_keystone_chip",
+        LODE_HEART => "mat_lode_heart",
+        OXBLOOD_LINE => "mat_oxblood_line",
+        ASSAY_WEIGHT => "mat_assay_weight",
+        COUNTERPOISE_EYE => "mat_counterpoise_eye",
         MOSSGRIP_CLAWS => "unlock_wall_jump",
         UPDRAFT_PLUME => "unlock_double_jump",
         601 => "trinket_01",
@@ -717,18 +781,21 @@ pub fn def_for_part(slot: Slot, variant: u16) -> Option<&'static ItemDef> {
         .find(|d| d.visual == Some((slot, variant)))
 }
 
-/// Weapon looks that ranged gear shows (33-47: three families, tiers I to V). Unlike melee's
-/// (every tier shows the look of its family), each tier has its own.
-pub const RANGED_GEAR_LOOKS: std::ops::RangeInclusive<u16> = 33..=47;
+/// Weapon looks that ranged gear shows (33-47: three families, tiers I to V; 54-56: tier VI, the
+/// skins came between). Unlike melee's (every tier shows the look of its family), each tier has
+/// its own.
+pub fn ranged_gear_looks() -> impl Iterator<Item = u16> {
+    (33..=47).chain(54..=56)
+}
 
 /// Whether some gear shows this look (so it can be owned as a gear look).
 pub fn is_gear_look(slot: Slot, variant: u16) -> bool {
     (1..=part_variants(slot)).contains(&variant)
-        || (slot == Slot::Weapon && RANGED_GEAR_LOOKS.contains(&variant))
+        || (slot == Slot::Weapon && ranged_gear_looks().any(|v| v == variant))
 }
 
 /// Number of art variants per appearance slot (the asset spec's target set; ranged weapons'
-/// looks come on top, see [`RANGED_GEAR_LOOKS`]).
+/// looks come on top, see [`ranged_gear_looks`]).
 pub const fn part_variants(slot: Slot) -> u16 {
     match slot {
         Slot::Hair | Slot::Headgear | Slot::Top => 10,
@@ -1244,7 +1311,7 @@ mod tests {
         ] {
             for v in (1..=100).filter(|v| is_gear_look(slot, *v)) {
                 let d = def_for_part(slot, v).unwrap_or_else(|| panic!("{slot:?} {v}"));
-                if RANGED_GEAR_LOOKS.contains(&v) {
+                if ranged_gear_looks().any(|r| r == v) {
                     let look = super::super::cosmetic_catalog::weapon_variant_class(v);
                     assert_eq!(d.weapon_class(), look, "{}", d.name);
                 }

@@ -21,11 +21,12 @@ use crate::logic::coop::{
     HitLedger, HitStatus, KillBook, LifeEvent, PendingHit, ReviveChannel, ReviveUpdate, Vitals,
     revive_candidate, revive_hp, scaled_damage, scaled_max_hp, threat_nearby, weapon_class,
 };
-use crate::logic::enemy_ai::HitResult;
+use crate::logic::enemy_ai::{Archetype, Around, Footing, HitResult, splicer};
 use crate::logic::feel::HitStop;
 use crate::logic::math::{Rect, V2};
 use crate::logic::movement::{AttackDir, MoveInput};
 use crate::logic::tuning::{TUNING_PATH, Tuning};
+use crate::logic::zone::TILE;
 use crate::nodes::audio;
 use crate::nodes::camera::GameCamera;
 use crate::nodes::combat_hud::{CombatHud, PartyEntry};
@@ -455,6 +456,13 @@ impl Game {
             } else {
                 damage
             };
+            // The Counterpoise's open eye: a slash that meets it does more.
+            let damage = self.enc_weak_spot(s, eid, damage, false, |eye| {
+                s.player
+                    .bind()
+                    .attack_hitbox()
+                    .is_some_and(|(r, ..)| r.intersects(eye))
+            });
             let seq = Self::next_hit_seq(s);
 
             // A guard's shield turns side hits from the front aside: clank, no number (the
@@ -498,6 +506,11 @@ impl Game {
             s.combat.camera.bind_mut().add_trauma(trauma);
             // (With Kindred Strike's bonus, as the hit will land.)
             let shown = self.coop_kindred_preview(s, eid, damage);
+            // (Tied to a splicer: the full damage is sent, the authority takes off the same.)
+            let shown = s
+                .enemies
+                .get(&eid)
+                .map_or(shown, |e| e.bind().brain().tied_damage(shown));
             let class = self.weapon_class();
             {
                 let mut fx = s.combat.fx.bind_mut();
@@ -847,6 +860,34 @@ impl Game {
                         .then(|| (e.feet(), e.hp() < e.max_hp()))
                 })
                 .collect();
+            // Splicers: every living foe they can tie, who ties whom already, and the terrain for
+            // the kinds that look along lines or step to places (`Sense::footing`).
+            let tieable: Vec<(u32, V2)> = s
+                .enemies
+                .iter()
+                .filter_map(|(id, e)| {
+                    let e = e.bind();
+                    (e.alive() && splicer::can_tie(e.brain().def)).then(|| (id.0, e.feet()))
+                })
+                .collect();
+            let lines: Vec<(EntityId, u32)> = s
+                .enemies
+                .iter()
+                .filter_map(|(id, e)| Some((*id, splicer::link(e.bind().brain())?)))
+                .collect();
+            let gates = s
+                .zone
+                .props
+                .as_ref()
+                .map(|p| p.closed_gate_rects())
+                .unwrap_or_default();
+            let level = s.level.clone();
+            let footing = Footing {
+                solids: &level.solids,
+                platforms: &level.platforms,
+                gates: &gates,
+                span: (TILE, level.pixel_size().x - TILE),
+            };
             let mut ticks = Vec::new();
             // A sealed boss arena: enemies inside it don't see players outside the gate (a
             // player who fell and respawned at the shrine outside). Otherwise a solo wipe never
@@ -904,10 +945,29 @@ impl Game {
                         .min_by(near);
                     (p, false)
                 };
+                let (ties, looks) = {
+                    let e = e.bind();
+                    let d = e.brain().def;
+                    (d.archetype == Archetype::Splicer, d.needs_footing())
+                };
+                // (One line on a foe is enough: another splicer looks for someone else.)
+                let allies: Vec<(u32, V2)> = if ties {
+                    tieable
+                        .iter()
+                        .copied()
+                        .filter(|(a, _)| !lines.iter().any(|(by, to)| by != id && to == a))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                let around = Around {
+                    partner,
+                    wounded,
+                    allies: &allies,
+                    footing: looks.then_some(footing),
+                };
                 // Chill slows everything the enemy does (haste quickens it).
-                let t = e
-                    .bind_mut()
-                    .simulate(dt * speed, aim, air, partner, wounded, n);
+                let t = e.bind_mut().simulate(dt * speed, aim, air, &around, n);
                 if !t.is_empty() {
                     ticks.push((*id, t));
                 }
@@ -928,6 +988,7 @@ impl Game {
                 e.bind_mut().puppet(now, dt);
             }
         }
+        self.enc_links(s, dt);
         let active = s.enemies.values().filter(|e| e.bind().alive()).count() as u32;
         crate::logic::perf::update_scene(|sc| sc.enemies_active = active);
     }

@@ -106,6 +106,9 @@ pub fn stock_rolls_n(world: &str, day: u32, extra: usize) -> Vec<StockRoll> {
         .collect()
 }
 
+/// Item level of the best drops there are (the Great Balance's).
+const MAX_ITEM_LEVEL: i32 = 68;
+
 /// Turns a roll into an item for a viewer of `level`.
 pub fn materialise(roll: &StockRoll, level: u16) -> Item {
     let mut pool: Vec<&ItemDef> = ITEM_DB
@@ -123,8 +126,8 @@ pub fn materialise(roll: &StockRoll, level: u16) -> Item {
     pool.sort_by_key(|d| (d.level_req, d.id));
     let def = pool[(roll.rank_per_mille as usize * pool.len() / 1000).min(pool.len() - 1)];
     let ilvl = (i32::from(level) + roll.level_offset)
-        .max(i32::from(def.level_req))
-        .clamp(1, 60) as u16;
+        .max(i32::from(def.made_at(1)))
+        .clamp(1, MAX_ITEM_LEVEL) as u16;
     let mut rng = Rng::new(roll.seed);
     let affixes = roll_affixes(roll.rarity, ilvl, |n| rng.below(n));
     Item {
@@ -232,6 +235,14 @@ pub fn buy_xp(spent: u32, coins_per_xp: f32) -> u32 {
 pub fn record_purchase(c: &mut Character, item: Item, xp: u32) {
     c.econ.bought.insert(0, super::econ::Purchase { item, xp });
     c.econ.bought.truncate(PURCHASES_KEPT);
+}
+
+/// Remembers gear that came from another player: whoever got it from the merchant learned from
+/// buying it, so selling it to him teaches nobody a second time.
+pub fn record_from_player(c: &mut Character, item: &Item) {
+    if item.def().is_some_and(|d| !d.stackable()) {
+        record_purchase(c, item.clone(), 0);
+    }
 }
 
 /// Same item as a remembered purchase (stack size aside)?

@@ -85,7 +85,7 @@ memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
-way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft and Glimmerdeep's east corridor
+way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
 stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
@@ -112,6 +112,10 @@ net-interest|240||interest management: a far client measures a fighter's motion 
 coop-eight|240||eight real clients fighting in one zone: everyone sees everyone, kills agree, smooth motion, traffic per client
 coop-input|150||real keyboard, mouse and gamepad events on the co-op screens: Party window (P, R3+Y, click), trade by mouse, ping wheel, Up on a player
 trade-crash|240||a client killed after saving its escrow / after committing: on restart both sides resolve, nothing lost or duplicated
+market|240|core|the market on the server: the seller leaves, the server is killed and started again, two buyers reach for one thing (one gets it), the seller comes back to the news and collects; saves and the world's record add up
+market-crash|300||a client killed right after asking (putting up, buying, collecting) and right after a delivery was saved, and the server killed while they are away: after a restart exactly one owner and the price paid once
+chest|180||the friends' chest: put in, taken by a friend who joins later, a gift for somebody who is away, the log; a server without storage says so and takes nothing
+market-input|180||the market with real keys, a gamepad and the mouse: filters, buy, put up, another price, the chest
 coop-crowd|180||30 simulated players + 2 game clients in one zone: bandwidth per client and relay CPU; no errors
 gale-walk|240||route bot across the Banner Bridges into the Breathing Hall (wind moves it) and down the Cinder Lift's shaft into the Sighing Stair
 kind-galeshrike|120||solo bot fights galeshrikes (anti-air rakes)
@@ -121,6 +125,7 @@ kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
 boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
 tide-walk|300||route bot down the Weeping Steps and through the Tidelocks (it swims, rides the tide up) into Wreckers' Row; the Soughing Throat's west door opens on the kill and leads down
+hollow-walk|300||route bot down the Loose Stair (light, heavy, turning hollows) to Riggers' Rest and on through Upside Row to the Slack Lines, waiting for the turns; the False Harbour's west door opens on the kill and leads down
 kind-wicklure|120||solo bot fights wicklures (disguised lanterns)
 kind-ballastback|120||solo bot fights ballastbacks (ricochet rolls)
 kind-knelljelly|120||solo bot fights knelljellies (toll rings)
@@ -130,6 +135,15 @@ kind-brinechoir|120||solo bot fights brinechoirs
 kind-ferrymaster|120||solo bot fights the Ferrymaster (the elite oarsman)
 boss4|360||the Falselight solo: intro, three phases, beam, flood, summons, victory, gate
 boss4-coop|420||the Falselight co-op: late joiner, authority quits mid-fight, phases agree
+kind-thudkin|120||solo bot fights thudkins (arcs onto a marked spot)
+kind-glintwing|120||solo bot fights glintwings (star-bolts at the farthest)
+kind-lacuna|120||solo bot fights lacunas (steps out beside it, cuts)
+kind-lintelhob|120||solo bot fights lintelhobs (armoured above and behind)
+kind-lodehulk|120||solo bot fights lodehulks (heavy feet, press rings)
+kind-splicer|120||solo bot fights splicers
+kind-assayer|120||solo bot fights the Assayer (the elite lacuna)
+boss5|360||the Counterpoise solo: intro, three phases, the arena tips and levels, summons, victory, gate
+boss5-coop|420||the Counterpoise co-op: late joiner, authority quits mid-fight, phases agree
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
@@ -143,7 +157,7 @@ trials-eight|300||eight players start the Tethered Hall together: tethers of fou
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
-critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Bell Deeps swept for 4 min, the four bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
+critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Long Plumb swept for 4 min, the five bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
 lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors; the owner comes back (a new id): the visitor follows to the new room
@@ -176,6 +190,10 @@ companion-travel|150|core|a companion is beside its owner after walking through 
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
 companion-fetch|150||two clients with a fetcher each and drops of their own lying among the other's, out of the magnet's reach: each gets exactly its own coins, once, and what lies too far for one stays there
 companion-pilot|180||the human-like pilot sweeps Rootwound with a fetcher out as without one: foes fall, it never gets stuck, its companion never takes an Up press or a prompt from the zone, no errors
+kept-world|300|core|the server keeps the world: a lever pulled and foes felled are so after a polite restart, after a kill -9, and after everyone left; a rest while the zone is empty brings the foes back, for good
+kept-boss|240||the server killed in the middle of a boss fight: the next visitor finds the arena open and the boss whole, not a sealed door or a half-fought boss
+kept-off|120||--no-store: a world is gone when its last player leaves, as before
+old-client|60|core|a client of the version before (its Hello ends earlier) is told which side must update, and so is one of a version to come
 "
 STAGE_GROUPS="core nightly full export perf measure"
 
@@ -303,9 +321,10 @@ kills_consistent() {
          END { exit bad }'
 }
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
-start_server() {
+start_server() { # [server flags...]; again after stopping the first: the same worlds
   [ -n "$SERVER_BIN" ] || fail "no coop-server binary (build it or set SMOKE_SERVER)"
-  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" >"$D/server.log" 2>&1 &
+  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --data "$D/worlds" "$@" >>"$D/server.log" 2>&1 &
+  SERVER_PID=$!
   for _ in $(seq 50); do
     (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break
     sleep 0.1
@@ -656,7 +675,7 @@ stage_cosmetics-coop() {
   local B=$!
   wait "$A" "$B"
   grep -q "\[cos-test\] look changed hat=[0-9]* companion=1" "$D/ca.log" || fail "Alpha did not dress up"
-  grep -q "\[net\] appearance changed: Alpha code=LB1-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
+  grep -q "\[net\] appearance changed: Alpha code=LB2-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
   grep -q "\[cos-test\] remote companion seen species=1" "$D/cb.log" || fail "Bravo never saw Alpha's companion"
   grep -q "\[photo\] Alpha called a photo; posing" "$D/cb.log" || fail "Bravo did not pose for Alpha's group photo"
   grep -q "\[wardrobe\] wishlist + Alpha" "$D/cb.log" || fail "Bravo could not save Alpha's look to the wishlist"
@@ -990,7 +1009,8 @@ kind_stage() {
   echo "   $k: $(grep -c "\[combat\] kill e=" "$D/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$D/kind-$k.log")x"
 }
 for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper \
-    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster; do
+    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster \
+    thudkin glintwing lacuna lintelhob lodehulk splicer assayer; do
   eval "stage_kind-$k() { kind_stage $k; }"
 done
 
@@ -1067,6 +1087,7 @@ stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
 stage_boss2-coop() { boss_coop wraith_arena 68 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
+stage_boss5-coop() { boss_coop great_balance 100 counterpoise boss5; }
 
 stage_boss3() {
   # (At --hit-mul=90 she fell in some 35 blows, now and then before her first summon in every fight.)
@@ -1095,6 +1116,16 @@ stage_boss4() {
   no_errors "$D/boss4-in.log" || fail "errors on the way into the False Harbour"
 }
 
+stage_boss5() {
+  gd --quit-after 24000 -- --solo --bot --fight --zone=great_balance --hit-mul=99 --invulnerable --profile=boss5-solo >"$D/boss5-solo.log" 2>&1
+  for want in "\[boss\] intro 1 e=[0-9]* (The Counterpoise)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
+      "\[boss\] summoned [1-9]" "\[boss\] the balance tips: " "\[boss\] the balance is level" "\[boss\] victory over counterpoise e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss5)"; do
+    grep -q -- "$want" "$D/boss5-solo.log" || fail "solo Counterpoise: missing '$want'"
+  done
+  poses_held "$D/boss5-solo.log" || fail "the Counterpoise rests while winding up"
+  no_errors "$D/boss5-solo.log" || fail "errors in the solo Counterpoise fight"
+}
+
 stage_tide-walk() {
   local L="$D/tide-walk"
   # Down the terraces to the quay, through the Tidelocks on the tide, into Wreckers' Row; and
@@ -1111,6 +1142,26 @@ stage_tide-walk() {
   grep -q "\[tide\] turned" "$L.log" || fail "Slackwater walk: no tide turned"
   grep -q "entered weeping_steps from sough_arena" "$L-door.log" || fail "the Soughing Throat's west door does not lead down"
   no_errors "$L.log" && no_errors "$L-door.log" || fail "errors walking the Slackwater"
+}
+
+stage_hollow-walk() {
+  local L="$D/hollow-walk"
+  # Down the Loose Stair to Riggers' Rest and along Upside Row into the Slack Lines, floating and
+  # waiting for hollows to turn; and the way in: the False Harbour's west door opens on the
+  # Falselight's fall.
+  gd --quit-after 24000 -- --solo --bot --route=2,2,2 --invulnerable --zone=loose_stair --profile=smoke-hollow >"$L.log" 2>&1 &
+  local A=$!
+  gd --quit-after 24000 -- --solo --bot --fight --zone=false_harbour --hit-mul=400 --invulnerable --walk-to=90:10 --profile=smoke-hollow2 >"$L-door.log" 2>&1 &
+  wait "$A" $!
+  local want
+  for want in "entered riggers_rest from loose_stair" "entered upside_row from riggers_rest" "entered slack_lines from upside_row"; do
+    grep -q "$want" "$L.log" || fail "Plumbless walk: missing '$want'"
+  done
+  for want in light heavy "turned"; do
+    grep -q "\[hollow\] $want" "$L.log" || fail "Plumbless walk: missing '[hollow] $want'"
+  done
+  grep -q "entered loose_stair from false_harbour" "$L-door.log" || fail "the False Harbour's west door does not lead down"
+  no_errors "$L.log" && no_errors "$L-door.log" || fail "errors walking the Plumbless"
 }
 
 stage_gale-walk() {
@@ -1516,14 +1567,14 @@ stage_trials-pilot-lantern() {
 
 stage_critical-path() {
   # zone:level (balance.json zone_levels), the story's order; arenas end at the boss's fall.
-  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58"
+  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58 loose_stair:59 upside_row:61 slack_lines:62 long_plumb:64 great_balance:66"
   local zl z lv secs L bad=0
   echo "   zone level downs hits kills result"
   for zl in $Z; do
     z="${zl%%:*}"; lv="${zl##*:}"; L="$D/$z.log"
     # A boss gets 25 minutes: about six attempts of 3-4 minutes (the bosses' target: a
     # mediocre player wins within 3-6 attempts; docs/GAMEPLAY.md "Bosses, measured").
-    secs=240; case "$z" in *arena | false_harbour) secs=1500 ;; esac
+    secs=240; case "$z" in *arena | false_harbour | great_balance) secs=1500 ;; esac
     gd --quit-after 120000 -- --solo --zone="$z" --pilot --pilot-sweep=$secs --pilot-level="$lv" --pilot-seed="$lv" --profile="cp-$z" >"$L" 2>&1
     local over res
     over=$(grep -a "\[pilot\] sweep over" "$L" | tail -1)
@@ -1531,7 +1582,7 @@ stage_critical-path() {
     [ -n "$over" ] || res="no sweep (crash or hang)"
     # (A zone without foes, like the Cinder Lift's shaft, reports left=0 at once.)
     [ "$(grep -c "\[combat\] kill" "$L")" -ge 1 ] || echo "$over" | grep -q "left=0 " || res="${res/ok/}no kills"
-    case "$z" in *arena | false_harbour) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
+    case "$z" in *arena | false_harbour | great_balance) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
     no_errors "$L" >/dev/null || res="${res/ok/}errors"
     echo "   $z $lv $(echo "$over" | grep -o "downs=[0-9]*" | cut -d= -f2) $(echo "$over" | grep -o "hits=[0-9]*" | cut -d= -f2) $(grep -c "\[combat\] kill" "$L") $res"
     [ "$res" = ok ] || bad=$((bad + 1))
@@ -1940,6 +1991,127 @@ stage_memory() {
   for l in mema memb; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
+# Foes still down by the last "[zone] memory: N enemies, M still down" line of a log.
+still_down() { grep -oE "\[zone\] memory: [0-9]+ enemies, [0-9]+ still down" "$1" | tail -1 | grep -oE "[0-9]+ still" | grep -oE "[0-9]+" || echo 0; }
+
+stage_kept-world() {
+  local C=(--world=kept --bot --invulnerable) A N Z=mossgate_walk
+  start_server
+  # Alpha pulls the lever and fells some foes; the server is stopped politely and started again.
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Alpha --fight --hit-mul=30 --pull-levers-after=3 --profile=kept-a >"$D/a1.log" 2>&1 &
+  A=$!
+  wait_log "$D/a1.log" "gate opened: $Z/gate" 300 || fail "the gate never opened"
+  wait_log "$D/a1.log" "\[combat\] kill e=[0-9]* n=1" 300 || fail "Alpha felled nothing"
+  sleep 3
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  wait_log "$D/a1.log" "connection to the server was lost" 100 || fail "Alpha did not notice the server going"
+  stop_client "$A"
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Alpha --fight --hit-mul=30 --profile=kept-a >"$D/a2.log" 2>&1 &
+  A=$!
+  wait_log "$D/a2.log" "\[store\] world [0-9a-f]* on server [0-9a-f]*: Kept" 300 || fail "the world isn't kept"
+  wait_log "$D/a2.log" "\[zone\] memory: " 300 || fail "no zone memory after the restart"
+  N=$(still_down "$D/a2.log")
+  [ "$N" -ge 1 ] || fail "the fallen came back with the restart"
+  wait_log "$D/a2.log" "gate opened: $Z/gate" 100 || fail "the gate is shut after the restart"
+  [ "$(grep -o "\[store\] world.*" "$D/a1.log" | head -1)" = "$(grep -o "\[store\] world.*" "$D/a2.log" | head -1)" ] || fail "not the same world and player"
+  # More fall; two seconds later the server dies without a word.
+  wait_log "$D/a2.log" "\[combat\] kill e=[0-9]* n=" 300 || fail "nothing more fell"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  local K
+  K=$(grep -c "\[combat\] kill e=" "$D/a2.log")
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Bravo --route= --profile=kept-b >"$D/b1.log" 2>&1
+  local M
+  M=$(still_down "$D/b1.log")
+  # (Foes felled in the last moment may be missing; Alpha went on fighting offline too.)
+  [ "$M" -gt "$N" ] || fail "after kill -9 $M foes are down, $N were before the last fight ($K kills)"
+  grep -q "gate opened: $Z/gate" "$D/b1.log" || fail "the gate is shut after kill -9"
+  # Nobody is here for a while. Then Charlie rests in the hub and walks over.
+  sleep 4
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Charlie --route= --profile=kept-c >"$D/c1.log" 2>&1
+  [ "$(still_down "$D/c1.log")" = "$M" ] || fail "an empty world changed: $(still_down "$D/c1.log") down, not $M"
+  gd --quit-after 1500 -- --connect="$URL" "${C[@]}" --zone=hub --name=Charlie --route= --rest-after=3 --profile=kept-c >"$D/c2.log" 2>&1
+  grep -q "\[zone\] rested: the world's enemies return" "$D/c2.log" || fail "Charlie did not rest"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Bravo --route= --profile=kept-b >"$D/b2.log" 2>&1
+  grep -q "zone welcome: zone=$Z .*entities=0 props=[1-9]" "$D/b2.log" || fail "the rest did not last, or the lever did not"
+  grep -q "gate opened: $Z/gate" "$D/b2.log" || fail "the rest shut the gate"
+  for l in a1 a2 b1 b2 c1 c2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  ! grep -q " ERROR \|panicked" "$D/server.log" || fail "errors in the server's log"
+  echo "   $N down after the restart, $M after kill -9 and an empty world; a rest brought them back"
+}
+
+stage_kept-boss() {
+  local Z=shardcrown_arena
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" --world=kb --zone=$Z --name=Alpha --bot --fight --hit-mul=20 --invulnerable --profile=kb-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[boss\] arena gate sealed" 300 || fail "the fight never began"
+  wait_log "$D/a.log" "\[boss\] phase 2" 400 || fail "the boss was never wounded"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  sleep 4
+  start_server
+  # Bravo only stands at the door.
+  gd --quit-after 1200 -- --connect="$URL" --world=kb --zone=$Z --name=Bravo --bot --route= --invulnerable --profile=kb-b >"$D/b.log" 2>&1
+  grep -q "zone welcome: zone=$Z .*entities=[1-9][0-9]* props=[1-9]" "$D/b.log" || fail "the arena was not kept"
+  grep -q "\[boss\] the fight nobody was left in is over" "$D/b.log" || fail "the boss is still half-fought"
+  ! grep -q "\[boss\] pulled into the arena" "$D/b.log" || fail "Bravo was pulled into a fight long over"
+  ! grep -q "\[boss\] arena gate sealed" "$D/b.log" || grep -q "\[boss\] intro 1" "$D/b.log" || fail "the arena is sealed without a fight"
+  no_errors "$D/b.log" || fail "errors in b"
+}
+
+stage_kept-off() {
+  start_server --no-store
+  local C=(--world=off --zone=rootwound --bot --invulnerable)
+  gd --quit-after 3000 -- --connect="$URL" "${C[@]}" --name=Alpha --fight --hit-mul=30 --profile=off-a >"$D/a.log" 2>&1
+  grep -q "\[combat\] kill e=" "$D/a.log" || fail "Alpha felled nothing"
+  grep -q "\[store\] world 0* on server 0*: Off" "$D/a.log" || fail "the server claims to keep the world"
+  gd --quit-after 600 -- --connect="$URL" "${C[@]}" --name=Bravo --route= --profile=off-b >"$D/b.log" 2>&1
+  grep -q "zone welcome: zone=rootwound .*entities=0 props=0" "$D/b.log" || fail "something was left of the world"
+  [ ! -e "$D/worlds" ] || fail "--no-store wrote to the disk"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_old-client() {
+  start_server
+  local PV
+  PV=$(grep -oE "PROTOCOL_VERSION: u16 = [0-9]+" "$ROOT/crates/protocol/src/lib.rs" | grep -oE "[0-9]+$")
+  python3 - "$PORT" "$PV" <<'PY' || fail "a client of another version got no answer it understands"
+import os, socket, struct, sys
+port, ours = int(sys.argv[1]), int(sys.argv[2])
+
+def ask(version, rest):
+    s = socket.create_connection(("127.0.0.1", port), 5)
+    s.settimeout(5)
+    s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+              b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+    head = b""
+    while not head.endswith(b"\r\n\r\n"):
+        head += s.recv(1)
+    # Hello { version, name: "Old", world: "w", and as much as that version had after it }
+    body = bytes([0, version]) + b"\x03Old\x01w" + rest
+    mask = os.urandom(4)
+    s.sendall(bytes([0x82, 0x80 | len(body)]) + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(body)))
+    _, n = s.recv(1), s.recv(1)[0]
+    return s.recv(n)
+
+# ServerMsg::Rejected(VersionMismatch { server }): pinned bytes every version reads.
+want = bytes([1, 0, ours])
+for name, got in [("older", ask(ours - 1, b"")), ("much older", ask(14, b"\x00")),
+                  ("newer", ask(ours + 1, b"\xff" * 40))]:
+    print(f"   {name} client: {list(got)}")
+    if got != want:
+        sys.exit(f"{name}: expected {list(want)}")
+PY
+  ! grep -q "joined" "$D/server.log" || fail "somebody got in"
+}
+
 # How many of a zone's enemies the last [combat-status] line before `[dev] MARK` shows standing.
 standing_at() { # log mark
   sed "/^\[dev\] $2\$/q" "$1" | grep "\[combat-status\]" | tail -1 | grep -oE "e[0-9]+:[1-9][0-9]*/" | wc -l
@@ -2001,12 +2173,13 @@ stage_rest-moment() {
   no_errors "$L" || fail "errors in the log"
 }
 
-# From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit).
+# From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit);
+# $7: frames it may take (3000).
 way_out() {
   local n="$1" zone="$2" x=$(($3 * 16 + 8)) y=$((($4 + 1) * 16)) how
   if [[ "$6" == *.txt ]]; then how=(--input-script="$ROOT/scripts/input/$6"); else how=(--bot --route-planned --route="$6"); fi
   # (By way of the hub: a bot that starts in the zone is out before the console puts it there.)
-  gd --quit-after 3000 -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
+  gd --quit-after "${7:-3000}" -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
     --console="god; tp $zone; goto $x $y; kill all; wait 0.5; kill all; goto $x $y" >"$D/$n.log" 2>&1
   no_errors "$D/$n.log" || fail "$n: errors in the log"
   [ "$(grep -c "\[dev\] moved to $x $y" "$D/$n.log")" = 2 ] || fail "$n: never stood at $3,$4 of $zone"
@@ -2038,6 +2211,13 @@ stage_way-out() {
   way_out bellows bellows_shaft 14 3 slag_galleries 2 &
   jobs+=($!)
   way_out glimmer glimmer_hall 72 24 hollow_drop 1 &
+  jobs+=($!)
+  for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
+  jobs=()
+  # (Both in the nets, 28 tiles under the way: up through a turning hollow, and a light one.)
+  way_out nets-turning slack_lines 28 51 upside_row 1 5400 &
+  jobs+=($!)
+  way_out nets-light slack_lines 98 51 long_plumb 2 &
   jobs+=($!)
   for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
 }
@@ -2754,6 +2934,187 @@ stage_trade-crash() {
   # (a1 / a3 end in a hard exit: the engine's shutdown complaints there are expected.)
   for l in a2 a4 b1 b3; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
+
+# Everything there is of an item, and all coins, over the saves of these profiles and the record
+# of world $1 (stop the server first): "coins items" (requests and deliveries still open count
+# once). Fails if anything is still open.
+market_total() { # world item profile...
+  python3 - "$D/worlds" "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" "$@" <<'PY'
+import glob, json, sys
+data, users, world, item, *profiles = sys.argv[1:]
+item, coins, n, open_ = int(item), 0, 0, 0
+def add(i):
+    global n
+    i = json.loads(i) if isinstance(i, str) else i
+    if i and i["def"] == item:
+        n += i.get("count", 1)
+for p in profiles:
+    (f,) = glob.glob(f"{users}/characters_{p}/*.json")
+    c = json.load(open(f))["character"]
+    held = c["coop"]["custody"]
+    coins += c["coins"]
+    open_ += len(held["open"])
+    for i in c["bag"] + held["owed"]:
+        add(i)
+(f,) = glob.glob(f"{data}/worlds/w-{world}*/core.json")
+w = json.load(open(f))["data"]
+coins += sum(t["coins"] for t in w["market"]["tills"].values())
+for l in w["market"]["listings"]:
+    add(l["item"])
+for parcels in w["places"].values():
+    for h in parcels:
+        coins += h["goods"]["coins"]
+        for i in h["goods"]["items"]:
+            add(i)
+for p in w["players"].values():
+    open_ += len(p["deliveries"])
+assert open_ == 0, f"{open_} open"
+print(coins, n)
+PY
+}
+
+stage_market() {
+  start_server
+  local C=(--world=mk --bot --route= --invulnerable) A B E
+  # Alpha puts two things up and leaves; then the server dies without a word.
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=rootwound --name=Alpha --market-sell=963:1:200,964:5:80 --profile=mk-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "on offer 2 (ours 2)" 300 || fail "Alpha put nothing up"
+  stop_client "$A"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  # Two of the same name reach for the cheapest thing at once, with coins for one.
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=hub --name=Bravo --market-coins=100 --market-buy=1 --profile=mk-b >"$D/b.log" 2>&1 &
+  B=$!
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=hub --name=Bravo --market-coins=100 --market-buy=1 --profile=mk-c >"$D/c.log" 2>&1 &
+  E=$!
+  for _ in $(seq 300); do cat "$D/b.log" "$D/c.log" | grep -q "got \`market/bought\`" && break; sleep 0.2; done
+  sleep 3
+  [ "$(cat "$D/b.log" "$D/c.log" | grep -c "got \`market/bought\`: Starsteel Ore x5")" = 1 ] || fail "not exactly one buyer got it"
+  echo "   $(cat "$D/b.log" "$D/c.log" | grep -c "Somebody was faster") buyer(s) came too late"
+  # Alpha is told on coming back, and collects.
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --zone=rootwound --name=Alpha --market-collect --profile=mk-a >"$D/a2.log" 2>&1 &
+  A=$!
+  wait_log "$D/a2.log" "Sold while you were away: 1 thing. 80 coins wait at the market" 300 || fail "Alpha was not told"
+  wait_log "$D/a2.log" "got \`market/coins\`: 80 coins, coins=80" 300 || fail "Alpha did not get the coins"
+  wait_log "$D/a2.log" "on offer 1 (ours 1), 0 coins wait" 100 || fail "the rest is not on offer any more"
+  sleep 1
+  stop_client "$A"; stop_client "$B"; stop_client "$E"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  local T L
+  T=$(market_total mk 964 mk-a mk-b mk-c); L=$(market_total mk 963 mk-a mk-b mk-c)
+  echo "   coins and starsteel: $T; lantern cores: ${L#* }"
+  # (Whoever came too late still filled their purse.)
+  [ "$T" = "200 5" ] && [ "${L#* }" = 1 ] || fail "the saves and the world do not add up"
+  for l in a b c a2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_market-crash() {
+  start_server
+  # who dies where: the seller after asking to put up, the buyer after asking / with the thing
+  # saved, the seller after asking for the coins / with the coins saved. The server dies too,
+  # every other time, while they are away.
+  local n=0 step who at A L T
+  for step in sell:asked buy:asked buy:saved collect:asked collect:saved; do
+    n=$((n + 1)); who=${step%:*}; at=${step#*:}
+    local W="mx$n" S=() B=() K=()
+    case $who in sell) S=(--market-crash="$at") ;; buy) B=(--market-crash="$at") ;; collect) K=(--market-crash="$at") ;; esac
+    local C=(--world="$W" --zone=hub --bot --route= --invulnerable)
+    # One after another: each time alone, each time started again if it died.
+    market_turn "s$n" "$at" "on offer 1 (ours 1)" "${S[*]}" --name=Sela --market-sell=964:5:80 --profile="mx-s$n"
+    market_turn "b$n" "$at" "got \`market/bought\`" "${B[*]}" --name=Bram --market-coins=100 --market-buy=1 --profile="mx-b$n"
+    market_turn "k$n" "$at" "got \`market/coins\`" "${K[*]}" --name=Sela --market-collect --profile="mx-s$n"
+    kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+    T=$(market_total "$W" 964 "mx-s$n" "mx-b$n") || fail "$step: something is still open"
+    echo "   $step: $T (coins, starsteel)"
+    [ "$T" = "100 5" ] || fail "$step: the saves and the world do not add up"
+    grep -q '"coins": 80' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_mx-s$n/"*.json || fail "$step: the seller does not have the 80 coins"
+    start_server
+  done
+}
+
+# One player's turn at the market of stage market-crash ($C, $W): runs until the log says $3; with
+# a crash flag ($4) first until it dies, then the server is killed as well and both come back.
+market_turn() { # log at pattern "crash flag" client flags...
+  local l=$1 at=$2 want=$3 crash=$4 A; shift 4
+  if [ -n "$crash" ]; then
+    gd --quit-after 9000 -- --connect="$URL" "${C[@]}" "$@" "$crash" >"$D/$l-dies.log" 2>&1 &
+    A=$!
+    wait_log "$D/$l-dies.log" "\\[market\\] test: crashing ($at)" 300 || fail "$l: never got to where it dies"
+    wait "$A"
+    kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+    start_server
+    # (Back without wanting anything new: what it asked for is settled by itself.)
+    local again=() a
+    for a in "$@"; do case $a in --market-*) ;; *) again+=("$a") ;; esac; done
+    gd --quit-after 9000 -- --connect="$URL" "${C[@]}" "${again[@]}" >"$D/$l.log" 2>&1 &
+    A=$!
+    wait_log "$D/$l.log" "\\[store\\] world" 300 || fail "$l: not back"
+    sleep 4
+  else
+    gd --quit-after 9000 -- --connect="$URL" "${C[@]}" "$@" >"$D/$l.log" 2>&1 &
+    A=$!
+    wait_log "$D/$l.log" "$want" 300 || fail "$l: never saw '$want'"
+    sleep 1
+  fi
+  stop_client "$A"
+  no_errors "$D/$l.log" || fail "errors in $l"
+}
+
+stage_chest() {
+  start_server
+  local C=(--world=ch --bot --route= --invulnerable --zone=hub) A B
+  # Bravo has been here once and is away. Alpha puts something in and leaves Bravo a gift.
+  gd --quit-after 400 -- --connect="$URL" "${C[@]}" --name=Bravo --profile=ch-b >"$D/b0.log" 2>&1
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --name=Alpha --chest-put=964:5 --chest-gift=Bravo:963:2 --profile=ch-a >"$D/a.log" 2>&1 &
+  A=$!
+  wait_log "$D/a.log" "Left for them" 300 || fail "no gift left"
+  wait_log "$D/a.log" "It is in the chest" 300 || fail "nothing put in"
+  stop_client "$A"
+  gd --quit-after 9000 -- --connect="$URL" "${C[@]}" --name=Bravo --chest-take=1 --profile=ch-b >"$D/b.log" 2>&1 &
+  B=$!
+  wait_log "$D/b.log" "From Alpha: .*" 300 || fail "Bravo did not get the gift"
+  wait_log "$D/b.log" "Took Starsteel Ore x5 from the chest" 300 || fail "Bravo took nothing"
+  sleep 1
+  stop_client "$B"
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  [ "$(market_total ch 964 ch-a ch-b)" = "0 5" ] && [ "$(market_total ch 963 ch-a ch-b)" = "0 2" ] || fail "the saves and the world do not add up"
+  python3 - "$D"/worlds/worlds/w-ch*/core.json <<'PY' || fail "the log is wrong"
+import json, sys
+log = [(l["name"], l["act"], l["to"]) for l in json.load(open(sys.argv[1]))["data"]["chest_log"]]
+assert log == [("Bravo", "Took", ""), ("Alpha", "Gift", "Bravo"), ("Alpha", "Put", "")] or \
+       log == [("Bravo", "Took", ""), ("Alpha", "Put", ""), ("Alpha", "Gift", "Bravo")], log
+PY
+  # Without storage nothing leaves the bag.
+  start_server --no-store
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --name=Alpha --chest-put=964:5 --market-sell=963:1:9 --profile=ch-c >"$D/off.log" 2>&1
+  ! grep -q "\[store\] request" "$D/off.log" || fail "something was handed to a server that keeps nothing"
+  for l in a b off; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_market-input() {
+  start_server
+  local C=(--connect="$URL" --world=mi --invulnerable) B
+  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bea --bot --route= --market-sell=101:1:90,963:1:70,901:4:30 --profile=mi-b >"$D/mb.log" 2>&1 &
+  B=$!
+  wait_log "$D/mb.log" "on offer 3 (ours 3)" 300 || fail "Bea put nothing up"
+  # (She needn't be there.)
+  stop_client "$B"
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at market)" --name=Pat --quest-give=955:9 --market-coins=50 --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
+  local L="$D/ma.log"
+  grep -q "\[input\] done" "$L" || fail "the input script did not finish"
+  grep -q "\[ui\] station opened: Market" "$L" || fail "Up at the stall did not open the market"
+  grep -q "got \`market/bought\`: Red Tonic x4" "$L" || fail "the gamepad did not buy the tonics"
+  grep -q "On offer now for " "$L" || fail "the keyboard put nothing up"
+  grep -q "\[ui\] Market: Now for " "$L" || fail "the mouse did not change the price"
+  grep -q "\[ui\] station closed: Market" "$L" || fail "the gamepad did not close the market"
+  ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
+  no_errors "$L" || fail "errors in the scripted client"
+  no_errors "$D/mb.log" || fail "errors in Bea"
+}
+
+# Where a thing of the hub's `place` lines stands, as --quest-at takes it.
+hub_at() { awk -v k="$1" '$1=="place" && $4==k {print $2","$3; exit}' "$ROOT/godot/levels/hub.zone"; }
 
 stage_coop-crowd() {
   start_server

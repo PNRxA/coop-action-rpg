@@ -531,6 +531,8 @@ impl Game {
         self.coop_test_hooks(s, dt);
         self.wev_tick(s, dt);
         self.trade_tick(s, dt);
+        self.store_tick(s, dt);
+        self.market_tick(s, dt);
     }
 
     /// Off-screen markers: party members in the zone (downed ones in red), live pings, and the
@@ -765,7 +767,7 @@ impl Game {
                 match party::can_travel(&self.travel_check(s, *id)) {
                     Ok(()) => {
                         let foes = crate::logic::balance::balance().zone_level(zone);
-                        let far = foes > self.character.combat_level() + party::FAR_ABOVE;
+                        let far = party::far_above(foes, self.character.combat_level());
                         warn = far;
                         if far {
                             format!("{zone_name}: Travel to (danger: foes level {foes})")

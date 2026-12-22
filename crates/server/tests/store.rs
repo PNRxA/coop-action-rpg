@@ -1,0 +1,627 @@
+//! End to end: a real server that keeps its worlds, real sockets, real files. Servers are
+//! stopped politely, or dropped in the middle of everything as if the machine had lost power.
+
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use coop_protocol::*;
+use coop_server::store::{Config, Store};
+use futures_util::{SinkExt, StreamExt};
+use tokio::net::TcpStream;
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
+
+struct Dir(PathBuf);
+
+impl Dir {
+    fn new(tag: &str) -> Self {
+        let d = std::env::temp_dir().join(format!("coop-world-{tag}-{}", std::process::id()));
+        std::fs::remove_dir_all(&d).ok();
+        Self(d)
+    }
+}
+
+impl Drop for Dir {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+/// A server on a data folder (or none).
+struct Server {
+    addr: String,
+    stop: Option<tokio::sync::oneshot::Sender<()>>,
+    task: tokio::task::JoinHandle<anyhow::Result<()>>,
+}
+
+impl Server {
+    async fn start(dir: Option<&Path>) -> Self {
+        Self::start_with(dir.map(|d| Store::open(Config::new(d)).unwrap())).await
+    }
+
+    async fn start_with(store: Option<Store>) -> Self {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = l.local_addr().unwrap().to_string();
+        let (stop, rx) = tokio::sync::oneshot::channel::<()>();
+        let task = tokio::spawn(coop_server::serve_stored(
+            l,
+            async {
+                rx.await.ok();
+            },
+            Default::default(),
+            store,
+        ));
+        Self {
+            addr,
+            stop: Some(stop),
+            task,
+        }
+    }
+
+    async fn stop(mut self) {
+        self.stop.take().unwrap().send(()).unwrap();
+        self.task.await.unwrap().unwrap();
+    }
+}
+
+struct Client {
+    ws: WebSocketStream<MaybeTlsStream<TcpStream>>,
+    pending: std::collections::VecDeque<ServerMsg>,
+    welcome: Welcome,
+}
+
+fn key(n: u8) -> Option<PlayerKey> {
+    // (A key of the test's own.)
+    Some(PlayerKey([n; 32]).for_world("w"))
+}
+
+fn hello(name: &str, world: &str, who: Identity) -> ClientMsg {
+    ClientMsg::Hello {
+        version: PROTOCOL_VERSION,
+        name: name.into(),
+        world: world.into(),
+        appearance: Appearance::default(),
+        who,
+    }
+}
+
+impl Client {
+    async fn try_join(addr: &str, msg: ClientMsg) -> Result<Self, RejectReason> {
+        let (ws, _) = connect_async(format!("ws://{addr}")).await.unwrap();
+        let mut c = Self {
+            ws,
+            pending: Default::default(),
+            welcome: Welcome {
+                your_id: PlayerId(0),
+                world: String::new(),
+                authority: PlayerId(0),
+                players: vec![],
+                entities: vec![],
+                server_time: 0,
+                store: Default::default(),
+                who: PublicId::NONE,
+            },
+        };
+        c.send(msg).await;
+        match c.recv().await {
+            ServerMsg::Welcome(w) => {
+                c.welcome = w;
+                Ok(c)
+            }
+            ServerMsg::Rejected(r) => Err(r),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    async fn join(s: &Server, n: u8) -> Self {
+        let who = Identity {
+            key: key(n),
+            character: u64::from(n),
+            ..Default::default()
+        };
+        Self::try_join(&s.addr, hello(&format!("P{n}"), "w", who))
+            .await
+            .unwrap()
+    }
+
+    async fn send(&mut self, m: ClientMsg) {
+        self.ws
+            .send(Message::Binary(encode(&m).unwrap().into()))
+            .await
+            .unwrap();
+    }
+
+    async fn recv(&mut self) -> ServerMsg {
+        loop {
+            if let Some(m) = self.pending.pop_front() {
+                return m;
+            }
+            let f = tokio::time::timeout(Duration::from_secs(5), self.ws.next())
+                .await
+                .expect("timed out")
+                .expect("ended")
+                .unwrap();
+            if let Message::Binary(b) = f {
+                match decode(&b).unwrap() {
+                    ServerMsg::Bundle { frames } => self
+                        .pending
+                        .extend(frames.iter().map(|f| decode::<ServerMsg>(f).unwrap())),
+                    m => return m,
+                }
+            }
+        }
+    }
+
+    /// The first message `f` makes something of.
+    async fn until<T>(&mut self, mut f: impl FnMut(ServerMsg) -> Option<T>) -> T {
+        loop {
+            if let Some(v) = f(self.recv().await) {
+                return v;
+            }
+        }
+    }
+
+    async fn enter(&mut self, zone: &str) -> ZoneWelcome {
+        self.send(ClientMsg::SetZone { zone: zone.into() }).await;
+        self.until(|m| match m {
+            ServerMsg::ZoneWelcome(z) if z.zone == zone => Some(z),
+            _ => None,
+        })
+        .await
+    }
+
+    async fn answer(&mut self, id: u64) -> StoreAnswer {
+        self.until(|m| match m {
+            ServerMsg::StoreAnswer { id: i, answer } if i == id => Some(answer),
+            _ => None,
+        })
+        .await
+    }
+
+    async fn delivery(&mut self) -> Delivery {
+        self.until(|m| match m {
+            ServerMsg::Delivery(d) => Some(d),
+            _ => None,
+        })
+        .await
+    }
+
+    /// Everything sent so far has been worked through by the server.
+    async fn settled(&mut self) {
+        self.send(ClientMsg::AskWorld).await;
+        self.until(|m| matches!(m, ServerMsg::WorldPage(_)).then_some(()))
+            .await;
+    }
+
+    async fn page(&mut self) -> WorldPage {
+        self.send(ClientMsg::AskWorld).await;
+        self.until(|m| match m {
+            ServerMsg::WorldPage(p) => Some(p),
+            _ => None,
+        })
+        .await
+    }
+}
+
+fn foe(id: u32, hp: i32) -> EntityState {
+    EntityState {
+        id: EntityId(id),
+        hp,
+        max_hp: 9,
+        elite: u8::from(id == 2),
+        ..Default::default()
+    }
+}
+
+fn prop(id: &str, state: u8) -> ClientMsg {
+    ClientMsg::Event(GameEvent::PropChanged {
+        id: id.into(),
+        state,
+    })
+}
+
+fn put(id: u64, coins: u32, to: Place) -> ClientMsg {
+    ClientMsg::Store(StoreReq {
+        id,
+        give: Goods {
+            items: vec![],
+            coins,
+        },
+        op: StoreOp::Put {
+            to,
+            tag: "gift".into(),
+            note: "hello".into(),
+        },
+    })
+}
+
+#[tokio::test]
+async fn a_world_is_as_it_was_left_after_a_restart() {
+    let dir = Dir::new("restart");
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    assert_eq!(a.welcome.store.state, StoreState::Kept);
+    let z = a.enter("cave").await;
+    assert!(z.entities.is_empty() && z.seed != 0);
+    a.send(ClientMsg::EntityStates(vec![
+        foe(1, 4),
+        foe(2, 9),
+        foe(3, 0),
+    ]))
+    .await;
+    a.send(prop("cave/lever0", 1)).await;
+    a.send(prop("cave/bossgate", 2)).await;
+    a.send(ClientMsg::ZoneMemo(ZoneMemo {
+        key: "rare".into(),
+        value: vec![7],
+        until_rest: true,
+    }))
+    .await;
+    a.settled().await;
+    let world = a.welcome.store;
+    s.stop().await;
+
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 2).await;
+    assert_eq!(a.welcome.store, world);
+    let back = a.enter("cave").await;
+    assert_eq!(back.entities, vec![foe(1, 4), foe(2, 9), foe(3, 0)]);
+    assert_eq!(back.seed, z.seed);
+    assert_eq!(back.memos[0].value, [7]);
+    // The arena nobody is in any more is open again.
+    assert_eq!(
+        back.props,
+        [
+            ("cave/bossgate".to_owned(), 1),
+            ("cave/lever0".to_owned(), 1)
+        ]
+    );
+    // A rest while the zone is empty: its foes are back, for good; the lever stays pulled.
+    a.enter("hub").await;
+    a.send(ClientMsg::Event(GameEvent::WorldRested)).await;
+    a.settled().await;
+    s.stop().await;
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    let fresh = a.enter("cave").await;
+    assert!(fresh.entities.is_empty() && fresh.memos.is_empty());
+    assert!(fresh.seed != z.seed && fresh.props.len() == 2);
+    s.stop().await;
+}
+
+#[tokio::test]
+async fn the_world_outlives_its_players_and_a_cut_of_the_power() {
+    let dir = Dir::new("cut");
+    let copy = Dir::new("cut-copy");
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    a.enter("cave").await;
+    a.send(ClientMsg::EntityStates(vec![foe(1, 0)])).await;
+    a.send(put(5, 40, Place::Shared("chest".into()))).await;
+    assert_eq!(a.answer(5).await, StoreAnswer::Done);
+    // The disk as it is this very moment: what a crash would leave.
+    copy_dir(&dir.0, &copy.0);
+    let s2 = Server::start(Some(&copy.0)).await;
+    let mut b = Client::join(&s2, 2).await;
+    b.send(ClientMsg::StoreLook {
+        place: Place::Shared("chest".into()),
+        watch: false,
+    })
+    .await;
+    let held = b
+        .until(|m| match m {
+            ServerMsg::Shelf {
+                place: Place::Shared(_),
+                held,
+            } => Some(held),
+            _ => None,
+        })
+        .await;
+    assert_eq!(held[0].goods.coins, 40, "answered means on the disk");
+    s2.stop().await;
+
+    // Everybody leaves; somebody comes back later.
+    a.send(ClientMsg::Leave).await;
+    drop(a);
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    let mut b = Client::join(&s, 2).await;
+    let z = b.enter("cave").await;
+    assert_eq!(z.entities, vec![foe(1, 0)], "the dead stay dead");
+    assert!(z.empty_secs >= 1.0);
+    let page = b.page().await;
+    let names: Vec<_> = page
+        .players
+        .iter()
+        .map(|p| (p.name.as_str(), p.online))
+        .collect();
+    assert_eq!(names, [("P2", true), ("P1", false)]);
+    s.stop().await;
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let t = to.join(e.file_name());
+        if e.path().is_dir() {
+            copy_dir(&e.path(), &t);
+        } else {
+            std::fs::copy(e.path(), t).unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn goods_wait_for_an_absent_player_until_they_are_saved() {
+    let dir = Dir::new("goods");
+    let s = Server::start(Some(&dir.0)).await;
+    let b = Client::join(&s, 2).await;
+    let bid = b.welcome.who;
+    drop(b);
+    let mut a = Client::join(&s, 1).await;
+    a.send(put(5, 40, Place::Player(bid))).await;
+    assert_eq!(a.answer(5).await, StoreAnswer::Done);
+    s.stop().await;
+
+    let s = Server::start(Some(&dir.0)).await;
+    let mut b = Client::join(&s, 2).await;
+    let held = b
+        .until(|m| match m {
+            ServerMsg::Shelf { held, .. } => Some(held),
+            _ => None,
+        })
+        .await;
+    b.send(ClientMsg::Store(StoreReq {
+        id: 6,
+        give: Goods::default(),
+        op: StoreOp::Take {
+            from: Place::Player(bid),
+            held: held[0].id,
+        },
+    }))
+    .await;
+    let d = b.delivery().await;
+    assert_eq!(
+        (d.goods.coins, d.from_name.as_str(), d.note.as_str()),
+        (40, "P1", "hello")
+    );
+    // It crashes before saving: the goods come again, also after a restart.
+    drop(b);
+    s.stop().await;
+    let s = Server::start(Some(&dir.0)).await;
+    let mut b = Client::join(&s, 2).await;
+    assert_eq!(b.delivery().await, d);
+    b.send(ClientMsg::StoreConfirm { ids: vec![d.id] }).await;
+    b.until(|m| matches!(m, ServerMsg::DeliveriesDone { .. }).then_some(()))
+        .await;
+    drop(b);
+    s.stop().await;
+    let s = Server::start(Some(&dir.0)).await;
+    let mut b = Client::join(&s, 2).await;
+    b.send(ClientMsg::AskWorld).await;
+    b.until(|m| match m {
+        ServerMsg::Delivery(d) => panic!("again: {d:?}"),
+        ServerMsg::WorldPage(_) => Some(()),
+        _ => None,
+    })
+    .await;
+    s.stop().await;
+}
+
+#[tokio::test]
+async fn a_full_disk_is_told_and_nothing_is_promised() {
+    let dir = Dir::new("full");
+    let store = Store::open(Config::new(&dir.0)).unwrap();
+    let breaker = store.breaker();
+    let s = Server::start_with(Some(store)).await;
+    let mut a = Client::join(&s, 1).await;
+    let mut b = Client::join(&s, 2).await;
+    a.enter("cave").await;
+    b.enter("cave").await;
+    breaker(true);
+    a.send(put(5, 40, Place::Shared("chest".into()))).await;
+    a.until(|m| {
+        matches!(m, ServerMsg::StoreChanged(i) if i.state == StoreState::Trouble).then_some(())
+    })
+    .await;
+    // Playing on works.
+    a.send(ClientMsg::Event(GameEvent::Emote { id: 3 })).await;
+    b.until(|m| {
+        matches!(
+            m,
+            ServerMsg::Event {
+                event: GameEvent::Emote { id: 3 },
+                ..
+            }
+        )
+        .then_some(())
+    })
+    .await;
+    a.send(ClientMsg::AskWorld).await;
+    a.until(|m| match m {
+        ServerMsg::StoreAnswer { .. } => panic!("promised without a disk"),
+        ServerMsg::WorldPage(p) => {
+            assert_eq!(p.store.state, StoreState::Trouble);
+            Some(())
+        }
+        _ => None,
+    })
+    .await;
+    breaker(false);
+    let answer = tokio::time::timeout(Duration::from_secs(12), async {
+        loop {
+            if let Some(Ok(Message::Binary(b))) = a.ws.next().await
+                && let Ok(ServerMsg::StoreAnswer { id: 5, answer }) = decode(&b)
+            {
+                return answer;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(answer, StoreAnswer::Done);
+    s.stop().await;
+}
+
+#[tokio::test]
+async fn a_returning_character_replaces_its_ghost() {
+    let dir = Dir::new("ghost");
+    let s = Server::start(Some(&dir.0)).await;
+    let mut b = Client::join(&s, 2).await;
+    let mut old = Client::join(&s, 1).await;
+    let new = Client::join(&s, 1).await;
+    assert_eq!(new.welcome.who, old.welcome.who);
+    let gone = old.welcome.your_id;
+    b.until(|m| matches!(m, ServerMsg::PlayerLeft { id } if id == gone).then_some(()))
+        .await;
+    // The old connection is closed.
+    let closed = tokio::time::timeout(Duration::from_secs(5), async {
+        while let Some(Ok(f)) = old.ws.next().await {
+            if matches!(f, Message::Close(_)) {
+                break;
+            }
+        }
+    })
+    .await;
+    assert!(closed.is_ok());
+    assert_eq!(b.page().await.players.len(), 2);
+    s.stop().await;
+}
+
+#[tokio::test]
+async fn a_password_keeps_strangers_out() {
+    let dir = Dir::new("password");
+    let s = Server::start(Some(&dir.0)).await;
+    let who = |n: u8, pw: &str| Identity {
+        key: key(n),
+        character: 1,
+        password: WorldPassword(pw.into()),
+    };
+    let join = |n, pw| {
+        let msg = hello("X", "w", who(n, pw));
+        let addr = s.addr.clone();
+        async move { Client::try_join(&addr, msg).await }
+    };
+    // The one who makes the world gives it its password.
+    let mut a = join(1, "sesame").await.ok().unwrap();
+    assert!(a.page().await.locked);
+    let refused = |r: Result<Client, RejectReason>| r.err().unwrap();
+    assert_eq!(
+        refused(join(2, "").await),
+        RejectReason::Password { given: false }
+    );
+    assert_eq!(
+        refused(join(2, "Sesame").await),
+        RejectReason::Password { given: true }
+    );
+    join(2, "sesame").await.ok().unwrap();
+    s.stop().await;
+    let s = Server::start(Some(&dir.0)).await;
+    let r = Client::try_join(&s.addr, hello("X", "w", who(1, ""))).await;
+    assert_eq!(refused(r), RejectReason::Password { given: false });
+    s.stop().await;
+    // Nothing on the disk tells a key or the password.
+    let mut text = String::new();
+    read_all(&dir.0, &mut text);
+    let shown: String = key(1)
+        .unwrap()
+        .0
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert!(text.contains("key_hash") && !text.contains("sesame") && !text.contains(&shown));
+}
+
+fn read_all(dir: &Path, out: &mut String) {
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        if e.path().is_dir() {
+            read_all(&e.path(), out);
+        } else {
+            out.push_str(&String::from_utf8_lossy(&std::fs::read(e.path()).unwrap()));
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_lodging_opens_to_visitors_while_its_owner_is_away() {
+    let dir = Dir::new("lodge");
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    let mut friend = Client::join(&s, 2).await;
+    let aid = a.welcome.who;
+    a.enter("cave").await;
+    friend.enter("cave").await;
+    let room = |door| LodgingLayout {
+        rev: 3,
+        door,
+        ..Default::default()
+    };
+    a.send(ClientMsg::KeepLodging(room(1))).await;
+    a.settled().await;
+    drop(a);
+    friend.settled().await;
+    s.stop().await;
+
+    let s = Server::start(Some(&dir.0)).await;
+    let knock = async |c: &mut Client| {
+        c.send(ClientMsg::KnockStored { owner: aid }).await;
+        c.until(|m| match m {
+            ServerMsg::StoredLodging { layout, reason, .. } => Some((layout, reason)),
+            _ => None,
+        })
+        .await
+    };
+    let mut friend = Client::join(&s, 2).await;
+    let mut stranger = Client::join(&s, 3).await;
+    assert_eq!(knock(&mut friend).await, (Some(room(1)), 0));
+    assert_eq!(knock(&mut stranger).await, (None, 1), "party only");
+    let page = friend.page().await;
+    let ann = page.players.iter().find(|p| p.who == aid).unwrap();
+    assert!(ann.lodging && !ann.online);
+    s.stop().await;
+}
+
+#[tokio::test]
+async fn without_a_store_it_is_the_plain_relay() {
+    let s = Server::start(None).await;
+    let mut a = Client::join(&s, 1).await;
+    assert_eq!(a.welcome.store, StoreInfo::default());
+    a.send(put(5, 1, Place::Shared("chest".into()))).await;
+    a.enter("cave").await;
+    a.send(ClientMsg::EntityStates(vec![foe(1, 0)])).await;
+    a.send(ClientMsg::AskWorld).await;
+    let page = a
+        .until(|m| match m {
+            ServerMsg::StoreAnswer { .. } => panic!("no store, no answer"),
+            ServerMsg::WorldPage(p) => Some(p),
+            _ => None,
+        })
+        .await;
+    assert_eq!(page, WorldPage::default());
+    drop(a);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let mut b = Client::join(&s, 2).await;
+    assert!(b.enter("cave").await.entities.is_empty());
+    s.stop().await;
+}
+
+/// A client of another version may end its `Hello` earlier or later than ours: it is told all
+/// the same.
+#[tokio::test]
+async fn a_hello_of_another_shape_still_gets_an_answer() {
+    let s = Server::start(None).await;
+    let (mut ws, _) = connect_async(format!("ws://{}", s.addr)).await.unwrap();
+    let mut old = encode(&hello("Old", "w", Identity::default())).unwrap();
+    // (Without the v21 fields, and v20 as its version.)
+    old.truncate(old.len() - 3);
+    old[1] = 20;
+    ws.send(Message::Binary(old.into())).await.unwrap();
+    let Some(Ok(Message::Binary(b))) = ws.next().await else {
+        panic!("no answer");
+    };
+    assert_eq!(
+        decode::<ServerMsg>(&b).unwrap(),
+        ServerMsg::Rejected(RejectReason::VersionMismatch {
+            server: PROTOCOL_VERSION
+        })
+    );
+    s.stop().await;
+}

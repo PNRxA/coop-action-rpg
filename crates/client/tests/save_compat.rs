@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use coop_client::logic::account::Account;
 use coop_client::logic::character::Character;
+use coop_client::logic::items::Item;
 use coop_client::logic::prefs::Settings;
 use coop_client::logic::world::WorldProgress;
 use serde_json::Value;
@@ -134,7 +135,6 @@ fn every_golden_character_loads_without_loss() {
 /// one, trained and specced, survives saving and loading, on top of every old save.
 #[test]
 fn ranged_weapons_and_skills_round_trip() {
-    use coop_client::logic::items::Item;
     use coop_client::logic::skills::skills;
     use coop_client::logic::stats::WeaponClass;
     use coop_protocol::{EquipSlot, Slot};
