@@ -218,6 +218,9 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
     l
 }
 
+const CREATOR_WEAPON_NOTE: &str = "Only a look: everyone starts with a short blade. Pell, the \
+    merchant in Lanternrest, sells training weapons of every kind.";
+
 fn small(text: &str) -> Gd<Label> {
     let mut l = label(text, "");
     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
@@ -766,6 +769,13 @@ impl Game {
         } else {
             // Not shown: free it (it leaked once per rebuild of a single-slot tab).
             subs.queue_free();
+        }
+        // A new character picks no weapon here, only what theirs looks like.
+        if d.creator && slot == Slot::Weapon {
+            let mut note = label(CREATOR_WEAPON_NOTE, "DimLabel");
+            note.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+            note.set_custom_minimum_size(Vector2::new(400.0, 0.0));
+            mid.add_child(&note);
         }
 
         let mut split = hbox(4);
