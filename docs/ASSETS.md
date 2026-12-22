@@ -251,8 +251,8 @@ fall back to the table above. Names must match the table.
 - **Signposts, waypoints and shrines** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`),
   `waypoint_<biome>.png` (32x48: `dormant`, `lit`) and `checkpoint_shrine_<biome>.png` (32x48: `inactive`, `active`)
   for `crystal`, `foundry`, `gale` and `tide`, else the plain sheet (ruins, `redraw/ruins_props.py`); same cell,
-  rows, frames and anchor. What must stay in each: the board that ends in an arrow; the cage with the flame in the
-  same place (the light sits there) and the eye rune; the wide bowl of teal fire on two stones, cup rune over eye.
+  rows, frames and anchor. What must stay in each: the notice, square to the reader, with a few lines of writing
+  (no arrow tip, no tail: a sign carries text, not a direction); the cage with the flame in the same place (the light sits there) and the eye rune; the wide bowl of teal fire on two stones, cup rune over eye.
   Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood, rose cloth (limp until the waypoint or shrine is lit); tide: coral, tarred wood, salt, barnacles, weed. The light
   of a shrine and the gold that swells in a rest lean to the biome: `shrine_glow`, `rest_glow` in `nodes/lighting.rs`.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
