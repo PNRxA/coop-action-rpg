@@ -17,6 +17,7 @@
 //! Pure logic: [`Pilot::tick`] turns a [`View`] of the world and an [`Order`] into the [`Keys`]
 //! to hold this frame. Never used in normal play (only with `--pilot`).
 
+pub mod archer;
 pub mod nav;
 pub mod preset;
 pub mod trial;
@@ -27,6 +28,7 @@ use super::enemy_ai::AttackId;
 use super::math::{Rect, V2};
 use super::movement::MoveParams;
 use super::projectile::Projectile;
+pub use archer::Arms;
 use nav::{Edge, Nav};
 
 /// How well the pilot plays.
@@ -147,6 +149,8 @@ pub struct Foe {
     pub wind_left: f32,
     /// Singing a healing song that a hit breaks.
     pub chanting: bool,
+    /// In hiding (up on the ceiling, posing as a lantern): nobody shoots at it yet.
+    pub hidden: bool,
 }
 
 /// Another player in the zone.
@@ -176,6 +180,8 @@ pub struct View {
     pub reach: f32,
     /// The wielded ranged weapon (`None`: it swings): quiver, draw.
     pub ranged: Option<super::ranged::Wielded>,
+    /// What else a shooter sees (with `ranged`).
+    pub arms: Option<Arms>,
     /// Swinging now (a press would only be buffered).
     pub swinging: bool,
     pub foes: Vec<Foe>,
@@ -220,6 +226,8 @@ pub struct Order {
     pub no_attack: bool,
     /// Don't chase a foe out of this circle (the lantern's light): wait for it at the edge.
     pub leash: Option<(V2, f32)>,
+    /// A shooter fights from this very spot (a ledge a boss may not get to).
+    pub perch: Option<V2>,
 }
 
 /// Keys to hold this frame (the node turns changes into press / release events).
@@ -261,6 +269,10 @@ pub struct Stats {
     pub casts: u32,
     /// Shots jumped or stepped out of.
     pub evades: u32,
+    /// With a ranged weapon: shots loosed, full draws among them, dashes of its own.
+    pub shots: u32,
+    pub full: u32,
+    pub dashes: u32,
 }
 
 /// A tiny deterministic generator (the pilot's dice).
@@ -353,6 +365,8 @@ pub struct Pilot {
     fighting: Option<(u32, i32, f32)>,
     /// Foes given up on for now (out of reach): (id, seconds left).
     ignored: Vec<(u32, f32)>,
+    /// With a ranged weapon.
+    archer: archer::Archer,
     pub stats: Stats,
     pub params: MoveParams,
     /// Debug notes (`--pilot-debug` prints them).
@@ -394,6 +408,7 @@ impl Pilot {
             last: Keys::default(),
             fighting: None,
             ignored: Vec::new(),
+            archer: archer::Archer::default(),
             stats: Stats::default(),
             params,
             debug: false,
@@ -486,9 +501,17 @@ impl Pilot {
         }
         // Shots coming at us (a shockwave along the floor, a lob, a marked shard): jump or
         // step out of the way, if we noticed and judged it in time.
+        // (A shooter waiting for one to pass keeps shooting, feet still.)
+        let archer = v.ranged.is_some();
+        let mut rooted = false;
         if let Some(mut ek) = self.evade(v) {
-            ek.potion |= k.potion;
-            return self.finish(ek);
+            if archer && ek == Keys::default() {
+                rooted = true;
+            } else {
+                ek.potion |= k.potion;
+                self.keep_draw(v, &mut ek);
+                return self.finish(ek);
+            }
         }
         // A dodge already decided on.
         if let Some((t, dir)) = &mut self.dodge {
@@ -505,6 +528,7 @@ impl Pilot {
                         k.dash = true;
                     }
                     self.mover.hop = None;
+                    self.keep_draw(v, &mut k);
                     return self.finish(k);
                 }
             }
@@ -512,8 +536,13 @@ impl Pilot {
         // A boss's big moves, read from their telegraphs (if we judged this one in time):
         // jump a charge across the floor, get out from under a dive or a slam.
         if let Some(mut bk) = self.boss_move(v, &foes) {
-            bk.potion |= k.potion;
-            return self.finish(bk);
+            if archer && bk == Keys::default() {
+                rooted = true;
+            } else {
+                bk.potion |= k.potion;
+                self.keep_draw(v, &mut bk);
+                return self.finish(bk);
+            }
         }
         // Under the lamp while its beam burns.
         if let Some((x, t)) = &mut self.under {
@@ -527,6 +556,7 @@ impl Pilot {
             } else if (x - v.feet.x).abs() > 26.0 {
                 k.x((x - v.feet.x).signum());
                 self.mover.hop = None;
+                self.keep_draw(v, &mut k);
                 return self.finish(k);
             }
         }
@@ -628,7 +658,10 @@ impl Pilot {
                 } else {
                     *since += dt;
                     // (Not a foe the order names: those are waited for.)
-                    if *since > 6.0 && !matches!(o.fight, Fight::Only(_)) {
+                    // (A shooter needs time to find a line.)
+                    if *since > if archer { 10.0 } else { 6.0 }
+                        && !matches!(o.fight, Fight::Only(_))
+                    {
                         self.ignored.push((t.id, 12.0));
                         self.fighting = None;
                         self.stats.gave_up += 1;
@@ -641,7 +674,11 @@ impl Pilot {
         if let Some(t) = target
             && !self.ignored.iter().any(|(id, _)| *id == t.id)
         {
-            let mut fk = self.engage(v, nav, &t);
+            let mut fk = if archer {
+                self.shoot_from(v, nav, &t, &foes, rooted, o.perch)
+            } else {
+                self.engage(v, nav, &t)
+            };
             if let Some((c, r)) = o.leash {
                 let step = if fk.left {
                     -8.0
@@ -952,6 +989,7 @@ impl Pilot {
         k.down |= m.down;
         k.up |= m.up;
         k.attack |= m.attack;
+        k.aim |= m.aim;
         for i in 0..3 {
             k.ability[i] |= m.ability[i];
         }
@@ -1734,5 +1772,93 @@ mod tests {
             let (ok, at, _) = walk(&z, V2::new(x, 818.0), exit, 60.0);
             assert!(ok, "from the pool at {x}: stuck at {at:?}");
         }
+    }
+
+    /// The pilot with a blade plays key for key what it played before it learned to shoot (the
+    /// boss measurements in docs/GAMEPLAY.md hold): a hash of every key of a scripted minute.
+    #[test]
+    fn a_blade_is_played_as_ever() {
+        let z = room(TrialKind::ALL[0]);
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for seed in 1..=6u64 {
+            let mut nav = Nav::new(&z, MoveParams::default(), &[]);
+            let mut p = Pilot::new(Skill::COMPETENT, seed, MoveParams::default());
+            let mut x = 200.0f32;
+            for i in 0..3600u32 {
+                let t = i as f32 / 60.0;
+                let wave = (t * 0.7 + seed as f32).sin();
+                let foe = |id: u32, dx: f32, up: f32| {
+                    let feet = V2::new(260.0 + dx, 160.0 - up);
+                    Foe {
+                        id,
+                        feet,
+                        center: feet - V2::new(0.0, 14.0),
+                        half_w: 10.0 + id as f32 * 8.0,
+                        alive: !(t as u32 / 9 + id).is_multiple_of(4),
+                        aggro: true,
+                        facing: if feet.x > x { -1 } else { 1 },
+                        winding: (t * 1.3 + id as f32) % 3.0 < 0.6,
+                        attacking: (t * 1.3 + id as f32) % 3.0 > 2.4,
+                        wind_left: 0.4,
+                        mode_left: 0.3,
+                        flyer: id == 2,
+                        ranged: id == 1,
+                        boss: id == 3 && t > 30.0,
+                        attack: [AttackId::Slam, AttackId::Dash][(t as usize / 5) % 2],
+                        hp: 500 - (t * 4.0) as i32,
+                        max_hp: 500,
+                        ..Default::default()
+                    }
+                };
+                let v = View {
+                    t,
+                    dt: 1.0 / 60.0,
+                    feet: V2::new(x, 160.0),
+                    on_floor: (t * 0.9) % 2.0 < 1.7,
+                    facing: 1,
+                    hp: 100 - (t as i32 % 40) * 2,
+                    max_hp: 100,
+                    potions: 2,
+                    alive: true,
+                    reach: 30.0,
+                    abilities: 3,
+                    foes: vec![
+                        foe(1, wave * 90.0, 0.0),
+                        foe(2, -wave * 70.0, 40.0),
+                        foe(3, wave * 160.0, 0.0),
+                    ],
+                    ..Default::default()
+                };
+                let k = p.tick(
+                    &v,
+                    &mut nav,
+                    &Order {
+                        fight: Fight::Around(400.0),
+                        ..Default::default()
+                    },
+                );
+                x += (f32::from(k.right) - f32::from(k.left)) * 2.0;
+                x = x.clamp(120.0, 420.0);
+                let keys = [
+                    k.left,
+                    k.right,
+                    k.up,
+                    k.down,
+                    k.jump,
+                    k.attack,
+                    k.aim,
+                    k.dash,
+                    k.interact,
+                    k.potion,
+                    k.ability[0],
+                    k.ability[1],
+                    k.ability[2],
+                ];
+                for b in keys {
+                    hash = (hash ^ u64::from(b)).wrapping_mul(0x100_0000_01b3);
+                }
+            }
+        }
+        assert_eq!(hash, 0x0fa6_2b06_5218_cdae, "{hash:#x}");
     }
 }
