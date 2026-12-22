@@ -4404,7 +4404,7 @@
      "who": "player"
     },
     {
-     "say": "It weighed lights since before there were clocks, and nobody ever told it 'that's right, thank you'. So it started keeping them until it came out even."
+     "say": "It weighed lights since before there were clocks, and nobody once told it 'that's right, thank you'. So it began to keep them until it came out even."
     },
     {
      "say": "It never comes out even. That isn't what a scale's for."
@@ -4906,7 +4906,7 @@
        "when": {
         "flag": "farthing_home"
        },
-       "say": "It needs a weight, or it'll go where I went. There's pewter in the fallen counterweights. Four bits? I'd go, but I promised Wick a whole week of floor."
+       "say": "It needs a weight, or it'll go where I went. There's pewter in the fallen counterweights. Four bits? I'd go, but I promised Wick a week of floor."
       }
      ],
      "choices": [
@@ -5044,7 +5044,7 @@
      "say": "Cut clean. Good. I had a partner once who stood behind me and held the line. Never made a fuss about it."
     },
     {
-     "say": "I took the credit for eleven years. Then the line went, and I found out who'd been doing the work. ...Say thank you to whoever's behind you. That's all."
+     "say": "I took the credit for eleven years. Then the line went, and I found out who'd been doing the work. ...Thank whoever's behind you. That's all."
     }
    ]
   }

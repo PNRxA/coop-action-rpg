@@ -221,7 +221,7 @@ fn balance_curves_stay_sane() {
         "the Slackwater is not simulated"
     );
     assert!(
-        rows.iter().filter(|r| r.level > 58).count() >= 3,
+        rows.iter().filter(|r| r.level > 58).count() >= 4,
         "the Plumbless is not simulated"
     );
 }

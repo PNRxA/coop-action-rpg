@@ -6,8 +6,8 @@ them. Networking details are in [ARCHITECTURE.md](ARCHITECTURE.md), zones in
 
 ## World
 
-A world of thirty-three tile-based zones across five biomes: mossy ruins, crystal caverns, the
-Cinderworks foundry, the Galewell and the Slackwater. There is a hub town (Lanternrest) with a merchant and signposts, branching
+A world of forty tile-based zones across six biomes: mossy ruins, crystal caverns, the
+Cinderworks foundry, the Galewell, the Slackwater and the Plumbless. There is a hub town (Lanternrest) with a merchant and signposts, branching
 paths, vertical shafts, secret walls and nooks, two boss arenas and a shortcut lift, plus
 checkpoint shrines, waypoints, chests, gates and levers, spikes, steam vents, crumbling ledges,
 conveyors, breakables and moving platforms.
@@ -35,6 +35,11 @@ conveyors, breakables and moving platforms.
   sink while holding Down and kick up with Jump; a jump from the surface is a full jump, so high
   water is a lift to ledges and low water opens the passages under it. Nobody drowns, water breaks
   a fall and refreshes the air dash, and foes ignore it.
+- **The Plumbless** (act 6, through the False Harbour's west door, which opens once the Falselight is
+  down): streets and stairs hung over an open dusk with no floor, seven zones: the Loose Stair, Riggers' Rest
+  (waypoint, shrine, camp-fire, Edda Trice), Upside Row, the Slack Lines, the secret Assay, the Long Plumb and the Great Balance
+  (boss). Its movement is **weight**: in a light hollow a jump rises 7.9 tiles and you fall slowly, in a heavy one 2
+  tiles; some turn from one to the other on the wall clock, with a chime 1.6 s before ([LEVELS.md](LEVELS.md)).
 - **Hazards**: steam vents (hiss, then a scalding column; on the wall clock, so every player
   sees the same cycle), crumbling ledges (give way under whoever stands on them, for everyone
   in the zone; re-form a few seconds later) and conveyor belts.
@@ -75,7 +80,7 @@ conveyors, breakables and moving platforms.
 - **Weapons** come in 8 melee classes (short blade, long blade, hammer, spear, dagger, axe, staff,
   scythe) that change hitbox reach, swing speed, damage and knockback, and 3 ranged ones (bow,
   arbalest, sling: [RANGED.md](RANGED.md)). Pell sells a training weapon of every class from
-  level 1; all classes drop, are forged in five tiers and train a skill of their own.
+  level 1; all classes drop, are forged in six tiers and train a skill of their own.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
   tonics and materials that are pulled in by a magnet. Rarity (common to epic) decides how many
   rolled affixes an item gets and how strong they are. Nothing is auto-equipped. The item
@@ -102,7 +107,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (58 dyes in total; the rest come from
+  appearance-only unlock, shared by all your characters (65 dyes in total; the rest come from
   forge recipes, compendium milestones and quests).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
@@ -131,7 +136,8 @@ A piece of gear gives **base x rarity x level curve + affixes** (`Item::stats`,
 
 - **Base** is the item's table; `ItemDef::base_level` says which item level it is written for: 1
   for looted gear (`ITEM_DB`), the level it is worn at for forged gear (`req` in
-  `godot/data/professions.json`).
+  `godot/data/professions.json`), or the level it is made at where that is higher (`level`: Starhung,
+  worn at 50, made at 58; `ItemDef::made_at`).
 - **Level curve**: 1 + 6% per item level, *relative to the base level*: `(100 + 6 x (ilvl - 1)) /
   (100 + 6 x (base_level - 1))`. So a level counts once. A forged piece gives exactly its table
   at its own level; new gear (weapons too) should follow the same rule.
@@ -217,7 +223,7 @@ tables to the rule.
   and floors, harder each time, and come back if they skipped before they hit; full draw
   **Shatterstone** (bursts). They kill about as fast as melee weapons; a boss's thick
   hide takes only part of a shot; nothing bounces you off a down-shot.
-- **Relics** (`godot/data/relics.json`, 37; the Galewell's six: Stormcrest Quill (a second air
+- **Relics** (`godot/data/relics.json`, 43; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
   (haste after kills, harder crits), Lantern-Line Knot (a co-op aura of Defence and regen, fast
@@ -225,7 +231,10 @@ tables to the rule.
   Drowned Wick (harder hits when nearly out, crits heal), Barnacle Heart (Defence and shells that
   regrow, a slower dash), Ferryman's Coin (survive a lethal blow, more coins), Choir Pearl
   (stronger healing and a co-op regen aura), Falselight Shard (stronger abilities and more kindle
-  for less Defence)): passive equippables in relic slots that grow with
+  for less Defence); the Plumbless' six: Plumb Bob (far more damage while light in a hollow or falling fast in a heavy one),
+  Loose Thread (hollows and Lodehulks hardly weigh you down), Lead Heart (Defence and shove, slower), Star-Glass
+  Loupe (more gems, materials and gear), Even Scale (a little of everything), Eye of the Counterpoise (harder hits when nearly
+  out, shells, a lethal-blow save)): passive equippables in relic slots that grow with
   Total level (1 at the start, 5 at Total 240): more kindle per hit, a second air dash,
   full-health waves, thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster
   revives, on-hit burn / chill / poison, shells, a lethal-blow save and more. Copies stack per
@@ -472,6 +481,11 @@ windthistle and Galewell trophies), the scythe from a recipe note the Soughmothe
 brass, saltlavender and Slackwater trophies), the scythe from the note the story pays for the
 Falselight. Skills still stop at 50; the Slackwater's zones run to level 58, so from here on
 strength comes from gear (its drops reach item level 60).
+
+**Act 6 gear**: Starhung arms and armour (Combat 50, Anvilwork 50, forge; starlead, plumbwright's pewter, duskbell and
+Plumbless trophies), made at item level 58, the scythe from the note the story pays for the Counterpoise. The
+Plumbless' zones run to level 66, its drops to item level 68, and upgrades from item level 59 take Starlead Bars. The last levels
+before the cap pay far more for a bounty (`reward_coins_late`): they stand for every zone beyond it.
 
 ## Shared co-op combat
 
