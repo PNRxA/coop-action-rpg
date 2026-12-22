@@ -174,7 +174,8 @@ impl ProjectileLayer {
         }
         // Delayed shots from above: a pulsing marker on the floor where they will land.
         let mut marker = None;
-        if delay > 0.0 && !def.ground {
+        // (A blast's own ring is its warning.)
+        if delay > 0.0 && !def.ground && burst.is_none() {
             let ground = level.ground_below(pos).unwrap_or(pos.y + 120.0);
             if let Some(m) = LoopSprite::new("landing_mark", "") {
                 let mut sp = m.sprite.clone();
