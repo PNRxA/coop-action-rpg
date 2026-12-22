@@ -60,8 +60,11 @@ def measure(path):
         m = np.all(np.abs(im - np.array(c)) <= 6, axis=-1)
         masks[name] = m
         all_text |= m
+    # A screen is either in normal or in high-contrast colours; the other set only matches art
+    # (white glints, stars).
+    hc = masks["hc_text"].sum() + masks["hc_dim"].sum() > masks["text"].sum() + masks["dim"].sum()
     for name, m in masks.items():
-        if m.sum() < 40:
+        if m.sum() < 40 or name in (("text", "dim") if hc else ("hc_text", "hc_dim")):
             continue
         ring = np.zeros_like(m)
         for dy in (-2, -1, 0, 1, 2):
@@ -72,8 +75,10 @@ def measure(path):
         if len(bg) == 0:
             continue
         lb = lum(bg)
-        # Outline ink (near-black) belongs to the glyph, not the background.
-        lb = lb[lb > 0.004] if (lb > 0.004).sum() > 20 else lb
+        # Outline ink (near-black) belongs to the glyph, not the background - unless nearly all of
+        # the ring is that dark: then the text stands on a black surface.
+        lit = lb > 0.004
+        lb = lb[lit] if lit.mean() > 0.25 else lb
         lt = float(lum(np.array(COLOURS[name])))
         med = float(np.median(lb))
         worst = float(lb.max()) if lt < 0.5 else float(lb.min())

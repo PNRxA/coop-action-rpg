@@ -292,6 +292,8 @@ fn apply_access(t: &mut Gd<Theme>) {
         t.set_color("font_color", "Button", HC_TEXT);
         t.set_color("font_disabled_color", "Button", HC_DIM);
         t.set_color("font_color", "TabButton", HC_DIM);
+        t.set_color("font_color", "LineEdit", HC_TEXT);
+        t.set_color("font_placeholder_color", "LineEdit", HC_DIM);
         t.set_color("default_color", "RichTextLabel", HC_TEXT);
         let solid = |bg: Color, border: Color, w: i32, m: [f32; 4]| -> Gd<StyleBox> {
             let mut f = flat(bg, border, w, 0.0);
