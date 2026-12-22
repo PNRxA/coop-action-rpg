@@ -43,9 +43,8 @@ const FEED_TIME: f32 = 5.0;
 const CHAT_TIME: f32 = 9.0;
 const BAR_W: f32 = 124.0;
 const FEED_W: f32 = 160.0;
-/// Height of the feed's box, and with Settings -> Access -> Text size: Large.
-const FEED_H: f32 = 120.0;
-const FEED_H_LARGE: f32 = 90.0;
+/// Height the feed's lines may take (the oldest go first; at any text size).
+const FEED_H_TEXT: f32 = 90.0;
 /// Node names of the host containers (see the module docs).
 pub const RESOURCE_HOST: &str = "HudResourceHost";
 pub const ABILITY_HOST: &str = "HudAbilityHost";
@@ -670,12 +669,8 @@ impl Hud {
             }
         }
         // The feed keeps to its box (larger text wraps into more rows): the oldest lines go
-        // first. With larger text the box is lower, clear of the inspect panel.
-        let cap = if super::prefs::large_text() {
-            FEED_H_LARGE
-        } else {
-            FEED_H
-        };
+        // first. The box stays clear of the inspect panel above it.
+        let cap = FEED_H_TEXT;
         let height = |items: &VecDeque<(Gd<Label>, f32)>| -> f32 {
             items
                 .iter()

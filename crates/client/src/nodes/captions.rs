@@ -122,6 +122,13 @@ impl Captions {
             q.iter().map(|l| l.text.clone()).collect()
         });
         self.layer.set_visible(!hidden && !lines.is_empty());
+        // Grow upwards from the fixed bottom (wrapped lines know their height only after a
+        // layout pass, so this runs every frame).
+        let h = self.col.get_combined_minimum_size().y;
+        let want = Vector2::new((640.0 - W) / 2.0, 226.0 - h);
+        if self.col.get_position() != want {
+            self.col.set_position(want);
+        }
         if lines == self.shown {
             return;
         }
