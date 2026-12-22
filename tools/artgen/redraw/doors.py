@@ -169,30 +169,36 @@ def frame_crystal(s, door):
     s.stamp(["...g.", "g.gg.", "ggggg", "ggfgg"], 27, 44, ICE)
 
 
-SOOTY = {"k": hx("170f13"), "p": hx("241a1e"), "q": hx("3a2a2c"), "r": hx("54403a"), "f": hx("5e3a2a"), "g": hx("8a5a2c"),
-         "h": hx("c08a38"), "s": hx("2c2a38"), "u": hx("474553"), "e": EMBER[2]}
+SOOTY = {"k": hx("1c1319"), "p": hx("3b292b"), "q": hx("4c3431"), "r": hx("6a4a3a"), "f": hx("56342e"), "g": hx("885432"),
+         "h": hx("b6803e"), "i": hx("d5ac56"), "s": hx("433c4c"), "u": hx("665c66"), "c": hx("241a20")}
 
 
 def frame_foundry(s, door):
-    """Soot-black brick, corners fallen out, a brass strip worn thin along the opening, ash at the foot."""
+    """Burnt brick ends as in the sides of the terrain, a brass plate folded over the lintel, ash at the foot."""
     o = ~door
-    base = top_edge(s, [9, 9, 4, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 4, 4, 4, 4, 4, 4, 8, 8, 13], 47)
-    base &= ~(s.rect(0, 24, 1, 28) | s.rect(30, 34, 31, 38) | s.rect(31, 19, 31, 23) | s.rect(0, 14, 0, 18))
-    s.put(base & o, SOOTY["q"])
-    for i, y in enumerate(range(3, 48, 5)):
-        s.put(base & o & s.rect(0, y, 31, y), SOOTY["k"])
-        s.put(base & o & s.rect(0, y + 1, 31, y + 1) & (s.rect(0, 0, 3, 47) | s.rect(28, 0, 31, 47) | s.rect(0, 0, 31, 8)),
-              SOOTY["r"] if i % 3 != 1 else SOOTY["q"])
-        for x in ((2, 12, 20, 29) if i % 2 else (7, 16, 25)):
-            if y < 9:
-                s.put(base & o & s.rect(x, y + 1, x, y + 4), SOOTY["k"])
-    for a in ((0, 39, 2, 42), (29, 24, 30, 27), (17, 4, 19, 7)):       # burnt bricks
-        s.put(s.rect(*a) & base & o, SOOTY["p"])
-    trim = R.dilate(door, diag=True) & o & base
-    s.put(trim, SOOTY["g"])
-    s.put(trim & s.rect(10, 0, 18, 7), SOOTY["h"])
-    s.put(trim & (s.rect(0, 26, 5, 47) | s.rect(27, 12, 31, 20) | s.rect(27, 33, 31, 47)), SOOTY["f"])
-    s.stamp(["..uu..", ".usss.", "ussssu", "ssssss"], -1, 44, SOOTY)
+    base = top_edge(s, [10, 9, 8] + [3] * 26 + [7, 8, 12], 13)
+    s.put(base & o, SOOTY["c"])
+    for m, tone in zip(jambs(s, [(11, 16, 1), (17, 23, 0), (24, 28, 2), (29, 35, 0), (36, 41, 1), (42, 47, 0)],
+                             [(10, 17, 31), (18, 22, 30), (23, 30, 31), (31, 35, 29), (36, 42, 31), (43, 47, 30)], 0), "qpqqpqqpqqqp"):
+        stone(s, m & o, SOOTY["k"], SOOTY[tone], SOOTY["r"])
+        s.put(m & o & R.shift(~m, 0, -1), SOOTY["k"])
+    # the arch: bricks on end, one gone
+    for i, (x0, x1, y0) in enumerate(((3, 6, 7), (7, 10, 6), (11, 13, 6), (14, 17, 6), (18, 20, 6), (21, 24, 6), (25, 28, 7))):
+        if i != 4:
+            stone(s, s.rect(x0, y0, x1 - 1, 13) & o, SOOTY["k"], SOOTY["p" if i % 3 == 1 else "q"], SOOTY["r"])
+    # the plate: lit edge, front, dark fold; its left end bent down, the right one torn short
+    for y, tone in ((1, "i"), (2, "h"), (3, "h"), (4, "g"), (5, "k")):
+        s.put(s.rect(3 - (y > 1), y, 27, y), SOOTY[tone])
+    s.stamp(["ih", "hh", "hg", "hg", "gf", "ff", "gf", "kk"], 1, 2, SOOTY)
+    s.stamp(["hi.", "hhi", "ggh", "kkk"], 26, 2, SOOTY)
+    for x in (8, 22):
+        s.put(s.rect(x, 3, x + 1, 3), SOOTY["i"])
+        s.put(s.rect(x, 4, x + 1, 4), SOOTY["f"])
+    # worn strip along the opening, only where hands and iron rub
+    trim = R.dilate(door) & o
+    s.put(trim & s.rect(0, 14, 31, 47), SOOTY["f"])
+    s.put(trim & (s.rect(0, 20, 5, 31) | s.rect(27, 25, 31, 38)), SOOTY["g"])
+    s.stamp(["..uu..", ".uuss.", "ussssu", "ssssss"], -1, 44, SOOTY)
     s.stamp([".uu..", "usssu", "sssss"], 27, 45, SOOTY)
 
 
@@ -342,32 +348,37 @@ def surround_crystal():
     return calm(s)
 
 
-FORGE = {"b": hx("1d1a27"), "s": hx("120f1a"), "l": hx("28222f"), "d": hx("181621"), "o": hx("0b0910"), "v": hx("332a34"),
-         "i": hx("23263a"), "j": hx("2f334a")}
+FORGE = {"b": hx("1b1c2c"), "s": hx("131421"), "l": hx("212336"), "d": hx("171827"), "o": hx("0d0c17"), "v": hx("2a2c40"),
+         "i": hx("232639"), "j": hx("31354c")}
 
 
 def surround_foundry():
+    """The back wall's slate brick, higher round the door, held by two iron braces and a lintel plate."""
     s = Spr(96)
-    masonry(s, [(-28, 30)] * 3 + [(-31, 31)] * 3 + [(-31, 30), (-27, 31), (-27, 31), (-24, 27), (-25, 27), (-20, 27), (-21, 14),
-                (-8, 13)], FORGE, course=6, joints=((1, 0), (7, 0)), period=12)
-    # raking iron braces hold the wall on both sides
-    for a, b in (((25, 42), (5, 79)), ((70, 40), (91, 79))):
+    masonry(s, [(-30, 34), (-38, 40), (-42, 42), (-34, 42), (-38, 32), (-34, 34), (-38, 26), (-30, 32), (-30, 14), (-26, 18), (-22, 0)],
+            FORGE)
+    for a, b in (((25, 44), (9, 79)), ((70, 40), (88, 79))):
         d = 1 if b[0] > a[0] else -1
         m = s.poly([(a[0] - 2, a[1]), (a[0] + 3, a[1]), (b[0] + 3, b[1] + 1), (b[0] - 3, b[1] + 1)])
+        s.put(R.dilate(m) & s.alpha & ~m, FORGE["s"])
         s.put(m, FORGE["i"])
         s.put(s.line((a[0] + (2 if d > 0 else -2), a[1]), (b[0] + (2 if d > 0 else -3), b[1])) & m, FORGE["j"])
-        s.put(s.rect(b[0] - 4, 76, b[0] + 3, 82), FORGE["i"])
-        s.put(s.rect(b[0] - 4, 76, b[0] + 3, 76), FORGE["j"])
-    for y in (58,):                         # a tie across, behind the door
-        s.put(s.rect(16, y, 79, y + 3), FORGE["i"])
-        s.put(s.rect(16, y, 79, y), FORGE["j"])
-    # the iron lintel plate with its rivets
-    plate = s.poly([(26, 33), (30, 29), (66, 29), (70, 33), (70, 38), (26, 38)])
+        s.put(s.rect(b[0] - 5, 76, b[0] + 4, 79), FORGE["i"])
+        s.put(s.rect(b[0] - 5, 76, b[0] + 4, 76), FORGE["j"])
+    # a ring of dressed bricks round the opening
+    for x0, x1, y0, y1 in ((27, 32, 70, 79), (25, 32, 61, 69), (28, 32, 53, 60), (26, 32, 45, 52), (27, 32, 37, 44),
+                           (63, 69, 68, 79), (63, 67, 59, 67), (63, 70, 52, 58), (63, 68, 44, 51), (63, 70, 37, 43)):
+        stone(s, s.rect(x0, y0, x1, y1), FORGE["s"], FORGE["l"], FORGE["v"])
+    plate = s.poly([(24, 32), (27, 28), (69, 28), (73, 33), (73, 37), (24, 37)])
+    s.put(R.dilate(plate) & ~plate & s.rect(0, 30, 95, 95), FORGE["s"])
     s.put(plate, FORGE["i"])
-    s.put(plate & s.rect(0, 29, 95, 29), FORGE["j"])
-    for x in (31, 40, 54, 64):
+    s.put(plate & ~R.shift(plate, 0, 1), FORGE["j"])
+    for x in (30, 41, 56, 66):
         s.put(s.rect(x, 32, x + 1, 33), FORGE["j"])
-    recess(s, FORGE["o"], FORGE["b"])
+        s.put(s.rect(x, 34, x + 1, 34), FORGE["s"])
+    recess(s, FORGE["o"], FORGE["s"])
+    s.put(plate, FORGE["i"])
+    s.put(plate & ~R.shift(plate, 0, 1), FORGE["j"])
     return calm(s)
 
 
