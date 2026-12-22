@@ -11,6 +11,8 @@ pub struct Named {
     pub id: String,
     pub label: String,
     pub group: String,
+    /// Dim text beside it in the dev menu (a level).
+    pub note: String,
 }
 
 impl Named {
@@ -18,11 +20,15 @@ impl Named {
         Self {
             id: id.into(),
             label: label.into(),
-            group: String::new(),
+            ..Self::default()
         }
     }
     pub fn grouped(mut self, group: impl Into<String>) -> Self {
         self.group = group.into();
+        self
+    }
+    pub fn noted(mut self, note: impl Into<String>) -> Self {
+        self.note = note.into();
         self
     }
 }

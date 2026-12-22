@@ -20,6 +20,7 @@ mod menu_travel;
 mod menu_world;
 pub mod names;
 pub mod parse;
+pub mod places;
 pub mod registry;
 pub mod store;
 
