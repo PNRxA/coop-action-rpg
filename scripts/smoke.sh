@@ -95,6 +95,10 @@ first-minutes|420||a fresh install played for ten minutes by the human-like pilo
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
 quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
+challenges-solo|240|core|challenges solo: a fight bot finishes a forced daily, paid once; after a restart progress and glints are kept and it isn't paid again; a second character of the account finishes the same slot and is refused; with an account of a newer game version nothing is paid until that file can be written again
+challenges-rollover|180||challenges: the day turns mid-fight: the begun daily stays, is finished and paid for its own day; the untouched ones go and new ones come
+challenges-coop|180||challenges with two: party kills count for both, each is paid by its own ledger with the friends' bonus; kills with a weapon only count for who hit
+challenges-input|240||challenges with real keys, then a gamepad: character menu -> Challenges -> glint shelf -> buy a dye, the Bounty Board's tabs, the page turning with the day; a restart keeps the dye and the glints
 comfort-settings|150||Settings -> Gameplay with real keys (flashes, quest tracker, hints, status colours, revive toggle); after a restart each is in effect and changes what it should
 wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room -> pick looks, tabs, Done keeps them
 companion-tab|120|core|the Companions tab with real keys, a gamepad and the mouse: focus, send home / take out, typing a name (menu keys are only letters), Esc drops only the edit, a colour not earned yet
@@ -1385,6 +1389,134 @@ stage_trials-input() {
   grep "\[ui-check\]" "$P" | grep -qv " 0 issue" && fail "pad: layout issues"
   for l in "$K" "$R" "$P"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
   return 0
+}
+
+# The account's glints / a character's coins in profile $1's save.
+glints_of() { jq -r '.account.challenges.glints' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1.account.json"; }
+coins_of() { jq -r '.character.coins' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_$1/$2.json"; }
+
+stage_challenges-solo() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" L
+  local RUN=(--solo --bot --fight --zone=rootwound --respawn=12 --hit-mul=3 --invulnerable --challenge-day=20812)
+  local SET=--challenge-set=kind/shellgrub:2,style/thornblade:400,craft/hearthcraft:2
+  gd --quit-after 3600 -- "${RUN[@]}" "$SET" --name=Ada --profile=chs >"$D/ada.log" 2>&1
+  L="$D/ada.log"
+  grep -q "\[challenge\] rolled day=20812 \[kind/shellgrub:2, style/thornblade:400, craft/hearthcraft:2\]" "$L" || fail "the forced set was not there"
+  [ "$(grep -c "\[challenge\] done daily 20812/0 " "$L")" -eq 1 ] || fail "the bot did not finish the first daily once"
+  [ "$(grep -c "\[challenge\] paid daily 20812/0 glints=10 .* friends=false .*purse=10$" "$L")" -eq 1 ] || fail "not paid exactly once"
+  [ "$(grep -c "\[challenge\] paid" "$L")" -eq 1 ] || fail "something else was paid"
+  local n
+  n=$(grep -oE "step daily 20812/1 style/thornblade [0-9]+" "$L" | tail -1 | grep -oE "[0-9]+$")
+  [ "${n:-0}" -ge 3 ] || fail "kills with the blade were not counted (${n:-0})"
+  [ "$(glints_of chs)" = 10 ] || fail "the glints were not saved"
+  # The same character again: it goes on where it was, nothing is paid twice.
+  gd --quit-after 2400 -- "${RUN[@]}" "$SET" --profile=chs >"$D/again.log" 2>&1
+  L="$D/again.log"
+  grep -q "\[challenge\] session: day 20812 glints 10 owed 0 " "$L" || fail "restart: $(grep "\[challenge\] session" "$L")"
+  ! grep -q "\[challenge\] \(rolled\|paid\|done daily 20812/0\)" "$L" || fail "restart: rolled, paid or finished again"
+  grep -q "\[challenge\] step daily 20812/1 style/thornblade $((n + 1))/400" "$L" || fail "restart: progress did not go on from $n"
+  # A second character of the account: its own progress, but the slot has paid.
+  echo '{"version": 5, "character": {"name": "Bea", "equipment": {"Weapon": {"def": 101}}}}' >"$UD/characters_chs/bea.json"
+  printf bea >"$UD/characters_chs/last.txt"
+  gd --quit-after 3600 -- "${RUN[@]}" "$SET" --profile=chs >"$D/bea.log" 2>&1
+  L="$D/bea.log"
+  grep -q "Session started (solo) as Bea" "$L" || fail "the second character did not play"
+  grep -q "\[challenge\] step daily 20812/0 kind/shellgrub 1/2" "$L" || fail "the second character has no progress of its own"
+  grep -q "\[challenge\] refused daily 20812/0: paid to Ada" "$L" || fail "the second character was not refused"
+  ! grep -q "\[challenge\] paid" "$L" || fail "the slot paid twice on one account"
+  [ "$(glints_of chs)" = 10 ] || fail "glints changed: $(glints_of chs)"
+  # An account file of a newer version (it is never written): the challenge waits, however often
+  # one restarts, and pays once when the account can be written again.
+  gd --quit-after 200 -- --solo --zone=hub --name=Cleo --challenge-day=20812 --profile=chn >"$D/new0.log" 2>&1
+  local A="$UD/characters_chn.account.json"
+  mv "$A" "$D/good.json"
+  rm -f "$A.bak"
+  echo '{"version": 99, "account": {}}' >"$A"
+  gd --quit-after 3600 -- "${RUN[@]}" "$SET" --profile=chn >"$D/new1.log" 2>&1
+  gd --quit-after 200 -- --solo --zone=hub --challenge-day=20812 --profile=chn >"$D/new2.log" 2>&1
+  grep -q "\[challenge\] held daily 20812/0" "$D/new1.log" || fail "readonly account: not held"
+  grep -q "\[challenge\] session: .* owed 1 readonly true" "$D/new2.log" || fail "readonly account: not remembered as owed"
+  ! grep -q "\[challenge\] paid" "$D/new1.log" "$D/new2.log" || fail "readonly account: paid (a restart would pay again)"
+  local before
+  before=$(coins_of chn cleo)
+  cp "$D/good.json" "$A"
+  gd --quit-after 200 -- --solo --zone=hub --challenge-day=20812 --profile=chn >"$D/new3.log" 2>&1
+  gd --quit-after 200 -- --solo --zone=hub --challenge-day=20812 --profile=chn >"$D/new4.log" 2>&1
+  [ "$(cat "$D/new3.log" "$D/new4.log" | grep -c "\[challenge\] paid daily 20812/0 .*owed=true")" -eq 1 ] || fail "what was owed was not paid exactly once"
+  [ "$(glints_of chn)" = 10 ] && [ "$(coins_of chn cleo)" -gt "$before" ] || fail "the owed pay is not in the saves"
+  for L in ada again bea new0 new1 new2 new3 new4; do no_errors "$D/$L.log" || fail "errors in $L"; done
+  echo "   blade kills: $n, then on; Bea refused; owed pay came once"
+}
+
+stage_challenges-rollover() {
+  # Every zone known, so that the next day has a set of its own; 25 s in, the day turns.
+  local L="$D/roll.log"
+  gd --quit-after 9000 -- --solo --bot --fight --zone=rootwound --respawn=8 --hit-mul=3 --invulnerable --console="unlock map" \
+    --challenge-day=20812 --challenge-turn=25 --challenge-set=kind/shellgrub:12,craft/hearthcraft:2,craft/stillwork:2 --profile=chr >"$L" 2>&1
+  grep -q "\[challenge\] rolled day=20812 " "$L" || fail "no set on the first day"
+  local day2
+  day2=$(sed -n '/\[challenge\] rolled day=20813 /,$p' "$L")
+  [ -n "$day2" ] || fail "the day did not turn"
+  local begun
+  begun=$(grep "\[challenge\] still open: daily" <<<"$day2")
+  grep -qE "daily 20812/0 [0-9]+/12 " <<<"$begun" || fail "the begun daily did not stay: $begun"
+  [ "$(wc -l <<<"$begun")" -eq 1 ] || fail "untouched dailies stayed: $begun"
+  grep -q "\[challenge\] rolled day=20813 \[..*, ..*, ..*\] week=2973 \[..*, ..*, ..*\]" <<<"$day2" || fail "the new day has no three of its own"
+  ! grep -q "\[challenge\] paid daily 20812/0" <<<"$(sed '/\[challenge\] rolled day=20813 /q' "$L")" || fail "it was done before the day turned: this proves nothing"
+  [ "$(grep -c "\[challenge\] paid daily 20812/0 " <<<"$day2")" -eq 1 ] || fail "the begun daily was not finished and paid for its own day"
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  jq -e '.account.challenges.daily | any(.when == 20812 and .index == 0)' "$UD/characters_chr.account.json" >/dev/null || fail "the ledger has no entry for its day"
+  no_errors "$L" || fail "errors in the run"
+  echo "   $(head -1 <<<"$begun" | sed 's/.*still open/still open/')"
+}
+
+stage_challenges-coop() {
+  start_server
+  # Ada fights; Bea stands by, out of harm's way, and hits nothing.
+  local ALL=(--connect="$URL" --world=chal --zone=rootwound --bot --invulnerable --challenge-day=20812
+    --challenge-set=kind/shellgrub:2,style/thornblade:3,ability:50)
+  gd --quit-after 6600 -- "${ALL[@]}" --name=Bea --route= --profile=chc-b >"$D/b.log" 2>&1 &
+  local B=$!
+  for _ in $(seq 100); do grep -q "zone welcome" "$D/b.log" && break; sleep 0.2; done
+  gd --quit-after 4800 -- "${ALL[@]}" --name=Ada --fight --hit-mul=9 --respawn=6 --wait-for-party=2 --profile=chc-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait "$A" "$B"
+  for l in a b; do
+    [ "$(grep -c "\[challenge\] paid daily 20812/0 glints=15 .*friends=true .*" "$D/$l.log")" -eq 1 ] || fail "$l: the party's kills were not paid once, with the friends' bonus"
+    grep -q "\[challenge\] step daily 20812/0 .* friend=true" "$D/$l.log" || fail "$l: no step in company"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+  grep -q "\[challenge\] done daily 20812/1 style/thornblade" "$D/a.log" || fail "Ada's own kills with the blade did not count"
+  ! grep -q "\[challenge\] step daily 20812/1 " "$D/b.log" || fail "Bea was credited with a hit of Ada's"
+  [ "$(glints_of chc-b)" = 15 ] && [ "$(glints_of chc-a)" -ge 30 ] || fail "purses: Ada $(glints_of chc-a), Bea $(glints_of chc-b)"
+}
+
+stage_challenges-input() {
+  local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
+  local AT=(--zone=hub --challenge-day=20812)
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges.txt" "${AT[@]}" --challenge-glints=130 --challenge-turn=38 --console="unlock map" --profile=chi >"$K" 2>&1
+  grep -q "\[input\] end" "$K" || fail "keys: the script did not finish"
+  grep -q "\[ui\] station opened: Challenges" "$K" || fail "keys: the menu's button did not open the page"
+  grep -qE "\[challenge\] bought dye/[a-z_]+ for (45|60|80) glints" "$K" || fail "keys: no dye bought"
+  [ "$(grep -c "\[challenge\] bought" "$K")" -eq 1 ] || fail "keys: bought more than once"
+  grep -q "\[ui\] station opened: Bounty Board" "$K" || fail "keys: the board did not open"
+  grep -q "\[challenge\] rolled day=20813 " "$K" || fail "keys: the day did not turn"
+  sed -n '/\[challenge\] rolled day=20813 /,$p' "$K" | grep -q "\[challenge\] page: what it shows changed" || fail "keys: the open page did not turn with the day"
+  # A restart keeps the dye and what is left.
+  local dye left
+  dye=$(grep -oE "bought dye/[a-z_]+" "$K" | cut -d/ -f2)
+  left=$(grep -oE "[0-9]+ left" "$K" | head -1 | cut -d' ' -f1)
+  gd --quit-after 600 -- --solo "${AT[@]}" --profile=chi >"$R" 2>&1
+  grep -q "\[challenge\] session: day 20812 glints $left " "$R" || fail "restart: $(grep "\[challenge\] session" "$R")"
+  jq -e --arg d "$dye" '.account.dyes | index($d)' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_chi.account.json" >/dev/null || fail "restart: the dye $dye is gone"
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/challenges_pad.txt" "${AT[@]}" --challenge-glints=130 --console="unlock map" --profile=chi-pad >"$P" 2>&1
+  grep -q "\[input\] end" "$P" || fail "pad: the script did not finish"
+  grep -q "\[ui\] station opened: Challenges" "$P" || fail "pad: the menu's button did not open the page"
+  [ "$(grep -c "\[challenge\] bought dye/" "$P")" -eq 1 ] || fail "pad: no dye bought"
+  for l in "$K" "$P"; do
+    ! grep "\[ui-check\]" "$l" | grep -qv " 0 issue" || fail "layout issues: $(grep "\[ui-check\]" "$l" | grep -v " 0 issue" | head -3)"
+  done
+  for l in "$K" "$R" "$P"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
 }
 
 stage_comfort-settings() {

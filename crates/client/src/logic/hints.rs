@@ -107,6 +107,13 @@ pub const HINTS: &[Hint] = &[
         false,
     ),
     h(
+        "challenges",
+        "Growing",
+        "Challenges",
+        "Three small goals a day and three bigger ones a week: {inventory}, then Challenges. They pay glints, which buy looks. With a friend in your zone they pay more.",
+        false,
+    ),
+    h(
         "waypoint",
         "World",
         "Waypoints",

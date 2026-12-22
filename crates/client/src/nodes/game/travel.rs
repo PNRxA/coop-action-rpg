@@ -864,6 +864,7 @@ impl Game {
         load_marks.push(("prof", load_t0.elapsed()));
         // Entity ids restart per zone: forget recent kills.
         s.combat.rewarded.clear();
+        self.challenges_unmark(None);
         if s.net.is_none() {
             // Solo: we simulate this zone, from what we left it as if we were here recently
             // (online: on our `ZoneWelcome`).
@@ -931,6 +932,9 @@ impl Game {
             // Wayfaring: a known zone is worth a little (a new one a lot, `on_discovery`).
             let x = crate::logic::skills::skills().xp.zone_enter;
             self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, x);
+        }
+        if !room && from != "(start)" {
+            self.challenges_entered(s, id, zone.start);
         }
         // Stride trees: haste for a few seconds after entering a zone.
         s.skills.on_zone_entered();

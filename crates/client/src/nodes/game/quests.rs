@@ -745,6 +745,7 @@ impl Game {
         }
         // Events.
         let events = std::mem::take(&mut s.quests.events);
+        self.challenges_quest_events(s, &events);
         if !events.is_empty() {
             let cat = quests();
             let near = self.quests_near_things(s);

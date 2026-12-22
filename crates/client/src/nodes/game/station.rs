@@ -21,10 +21,12 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use super::challenges::{self, Also};
 use super::econ::{now_day, ui_event};
 use super::{Game, Session};
 use crate::logic::balance::{Cost, balance};
 use crate::logic::bounties::{self, Goal};
+use crate::logic::challenges::{Deed, shop as shelf};
 use crate::logic::character::item_for_look;
 use crate::logic::companion::{Row, bond, view};
 use crate::logic::compendium::{self, ENEMY_KINDS, MILESTONES, TITLES};
@@ -49,6 +51,8 @@ pub(crate) enum Screen {
     Stash,
     Board,
     Compendium,
+    /// Daily and weekly challenges and the glint shelf (`game/challenges.rs`).
+    Challenges,
     /// Professions (`game/prof_station.rs`): the hub kitchen, the still, a camp-fire.
     Kitchen,
     Still,
@@ -75,18 +79,20 @@ impl Screen {
             Screen::Stash => "Stash",
             Screen::Board => "Bounty Board",
             Screen::Compendium => "Compendium",
+            Screen::Challenges => "Challenges",
             Screen::Kitchen => "Hearth Kitchen",
             Screen::Still => "Copper Still",
             Screen::Camp => "Camp-fire",
         }
     }
 
-    fn tabs(self) -> &'static [&'static str] {
+    pub(super) fn tabs(self) -> &'static [&'static str] {
         match self {
             Screen::Shop => &["Buy", "Sell", "Buy back", "Cosmetics"],
             Screen::Forge => &["Craft", "Upgrade", "Reroll", "Salvage"],
             Screen::Stash => &["Deposit", "Withdraw"],
-            Screen::Board => &["Bounties"],
+            Screen::Board => &["Bounties", "Challenges", "Glint shelf"],
+            Screen::Challenges => &["Challenges", "Glint shelf"],
             Screen::Compendium => &[
                 "Milestones",
                 "Items",
@@ -144,6 +150,12 @@ pub(crate) enum Key {
     Companion(u8),
     /// Professions: try something new with what you carry.
     Experiment,
+    /// A challenge: weekly or not, its day or week, its slot.
+    Challenge(bool, u32, u8),
+    /// What else the day has to offer.
+    Also(Also),
+    /// A piece of the glint shelf.
+    Glint(String),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -179,6 +191,7 @@ pub(super) enum Icon {
     Swatch(Rgba8),
     /// A companion in a colour; not met yet: its shape.
     Companion(u8, Option<u8>),
+    Picture(Gd<Texture2D>),
 }
 
 #[derive(Clone)]
@@ -220,7 +233,7 @@ impl Entry {
         self
     }
 
-    fn poor(mut self, poor: bool) -> Self {
+    pub(super) fn poor(mut self, poor: bool) -> Self {
         self.poor = poor;
         self
     }
@@ -255,6 +268,8 @@ pub(crate) struct Station {
     /// (zone id, display name) of every zone, for the compendium.
     zones: Vec<(String, String)>,
     entries: Vec<Entry>,
+    /// The section titles on screen, by row.
+    headers: Vec<(usize, Gd<Label>)>,
 }
 
 fn label(text: &str, variation: &str) -> Gd<Label> {
@@ -329,6 +344,10 @@ fn price_line(price: u32, coins: u32, each: &str) -> (String, Color) {
     }
     let text = format!("Price {price} coins{each} (you have {coins})");
     (text, theme::bad())
+}
+
+fn dim_line(text: String) -> (String, Color) {
+    (text, theme::COL_DIM)
 }
 
 fn is_gear(it: &Item) -> bool {
@@ -407,6 +426,7 @@ impl Game {
             .map(|z| (z.id.clone(), z.name.clone()))
             .collect();
         let world = Self::econ_world(s);
+        self.challenges_page_opens(s);
         self.open_station_with(screen, world, zones);
     }
 
@@ -437,6 +457,7 @@ impl Game {
             day: now_day(),
             zones,
             entries: Vec::new(),
+            headers: Vec::new(),
         });
         ui_event("station_open");
         godot_print!("[ui] station opened: {}", screen.title());
@@ -514,6 +535,13 @@ impl Game {
             }
         }
         self.station_rebuild();
+    }
+
+    /// UI tour: chooses the row in focus (its buttons show).
+    pub(super) fn station_tour_choose(&mut self) {
+        if let Some(SFocus::Entry(i)) = self.rpg.econ.station.as_ref().map(|st| st.focus) {
+            self.station_select(i);
+        }
     }
 
     fn station_cancel(&mut self) {
@@ -676,6 +704,7 @@ impl Game {
             (Screen::Compendium, _, Key::Title(id)) if self.acct().titles.contains(*id) => {
                 vec![("Use this title".into(), Act::UseTitle)]
             }
+            (_, _, Key::Glint(k)) => self.challenges_actions(k),
             (sc, _, k @ (Key::Recipe(_) | Key::Experiment)) if sc.is_prof() => {
                 self.prof_station_actions(k)
             }
@@ -736,6 +765,18 @@ impl Game {
             };
             if let Some(ev) = ev {
                 self.quest_event_now(ev);
+            }
+            // (What the professions' stations make is counted from the quest events.)
+            let deed = match (*event, &key) {
+                ("forge_craft", Key::Recipe(i)) => recipes().get(*i).map(|r| Deed::Craft {
+                    skill: r.skill.clone(),
+                    count: 1,
+                }),
+                ("bounty_complete", _) => Some(Deed::Bounty),
+                _ => None,
+            };
+            if let Some(d) = deed {
+                self.challenges_deed_here(&d);
             }
         }
         let ok = result.is_ok();
@@ -819,6 +860,7 @@ impl Game {
             (Act::BuyBack, Key::Buyback(i)) => shop::buy_back(&mut self.character, *i)
                 .map(|it| ("shop_buyback", format!("Bought back {}", it.label())))
                 .map_err(|x| e(&x)),
+            (Act::Buy(_), Key::Glint(k)) => self.challenges_buy(k),
             (Act::Unlock, Key::Dye(id)) => {
                 let mut c = std::mem::take(&mut self.character);
                 let r = shop::buy_dye(&mut c, self.account(), id);
@@ -1003,6 +1045,9 @@ impl Game {
                 .icon(Icon::Item(it.def))
                 .color(theme::rarity_color(it.rarity))
         };
+        if let Some(p) = challenges::page(st.screen, st.tab) {
+            return self.challenges_entries(p, &st.world);
+        }
         let mut out = Vec::new();
         match (st.screen, st.tab) {
             (Screen::Shop, 0) => {
@@ -1432,6 +1477,7 @@ impl Game {
                     }
                 }
             }
+            (Screen::Challenges, _) => {}
             (Screen::Compendium, _) => {
                 out.push(Entry::header("Titles - shown on your character sheet"));
                 for (id, text) in TITLES {
@@ -1463,6 +1509,15 @@ impl Game {
         let Some(st) = &self.rpg.econ.station else {
             return Vec::new();
         };
+        let keys = [
+            dim_line(String::new()),
+            dim_line(crate::nodes::prefs::menu_hint(false)),
+        ];
+        if let Some(p) = challenges::page(st.screen, st.tab) {
+            let mut out = self.challenges_hint(p);
+            out.extend(keys);
+            return out;
+        }
         let text = match st.screen {
             Screen::Shop => {
                 "Pell's wares change every day.\nFriends in your world see the same stock."
@@ -1475,15 +1530,14 @@ impl Game {
             Screen::Compendium => {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
             }
+            Screen::Challenges => "",
             Screen::Kitchen | Screen::Still | Screen::Camp => {
                 return self.prof_station_hint(st.screen);
             }
         };
-        vec![
-            (text.to_owned(), theme::COL_DIM),
-            (String::new(), theme::COL_DIM),
-            (crate::nodes::prefs::menu_hint(false), theme::COL_DIM),
-        ]
+        let mut out = vec![dim_line(text.to_owned())];
+        out.extend(keys);
+        out
     }
 
     pub(super) fn item_lines(&self, it: &Item) -> Vec<(String, Color)> {
@@ -1719,6 +1773,9 @@ impl Game {
                 }
             }
             Key::Experiment => out = self.prof_experiment_lines(),
+            Key::Challenge(..) | Key::Also(_) | Key::Glint(_) => {
+                out = self.challenges_details(key, &st.world);
+            }
             Key::CoinsIn | Key::CoinsOut => {
                 out.push(norm(format!("Carrying {} coins", c.coins)));
                 out.push(norm(format!("In the vault {} coins", acct.stash_coins)));
@@ -1849,6 +1906,9 @@ impl Game {
                 if let Some(h) = how {
                     out.push(dim(format!("Earned by: {h}")));
                 }
+                if shelf::TITLES.iter().any(|(t, _)| t == id) {
+                    out.push(dim("On the glint shelf (Challenges).".into()));
+                }
             }
         }
         out
@@ -1930,7 +1990,7 @@ impl Game {
         }
     }
 
-    fn bounty_reward_lines(&self, mat: (DefId, u16)) -> Vec<(String, Color)> {
+    pub(super) fn bounty_reward_lines(&self, mat: (DefId, u16)) -> Vec<(String, Color)> {
         let (coins, xp) = balance().bounty_reward(self.character.combat_level());
         vec![
             ("Reward:".to_owned(), theme::COL_TEXT),
@@ -1943,6 +2003,76 @@ impl Game {
         ]
     }
 
+    // -- the challenge pages ----------------------------------------------------------------------
+
+    /// Which of the challenge pages is open, and the world its bounties belong to.
+    pub(super) fn station_page(&self) -> Option<(challenges::Page, String)> {
+        let st = self.rpg.econ.station.as_ref()?;
+        Some((challenges::page(st.screen, st.tab)?, st.world.clone()))
+    }
+
+    /// Shows rows that may have changed since they were built: new section titles are written in
+    /// place; anything else rebuilds the screen with the same row in focus. True if it did.
+    pub(super) fn station_update(&mut self, rows: Vec<Entry>) -> bool {
+        let Some(st) = &mut self.rpg.econ.station else {
+            return false;
+        };
+        let what = |e: &Entry| {
+            let name = (e.key != Key::Header).then(|| (e.label.clone(), e.right.clone()));
+            (e.key.clone(), name, e.poor)
+        };
+        if rows.iter().map(what).eq(st.entries.iter().map(what)) {
+            for (i, l) in &mut st.headers {
+                if let Some(e) = rows.get(*i)
+                    && l.get_text() != GString::from(&e.label)
+                {
+                    l.set_text(&e.label);
+                }
+            }
+            st.entries = rows;
+            return false;
+        }
+        let find = |i: usize| {
+            let key = &st.entries.get(i)?.key;
+            rows.iter().position(|e| e.key == *key)
+        };
+        let sel = st.sel.and_then(find);
+        if let SFocus::Entry(i) = st.focus {
+            st.focus = SFocus::Entry(find(i).unwrap_or(0));
+        }
+        if st.sel.is_some() && sel.is_none() {
+            st.focus = SFocus::Entry(0);
+            st.confirm = false;
+        }
+        st.sel = sel;
+        // (The board's own tab too, when the day has turned.)
+        st.day = now_day();
+        self.station_rebuild();
+        true
+    }
+
+    /// The details of the row that is chosen or in focus.
+    pub(super) fn station_live_details(&self) -> Vec<(String, Color)> {
+        let Some(st) = &self.rpg.econ.station else {
+            return Vec::new();
+        };
+        let at = st.sel.or(match st.focus {
+            SFocus::Entry(i) => Some(i),
+            _ => None,
+        });
+        match at.and_then(|i| st.entries.get(i)) {
+            Some(e) => self.station_details(&e.key),
+            None => self.station_hint(),
+        }
+    }
+
+    pub(super) fn station_write_details(&mut self, lines: &[(String, Color)]) {
+        let st = self.rpg.econ.station.as_mut();
+        if let Some(rt) = st.and_then(|st| st.details.as_mut()) {
+            write_lines(rt, lines);
+        }
+    }
+
     // -- building -------------------------------------------------------------------------------
 
     pub(super) fn station_rebuild(&mut self) {
@@ -1953,6 +2083,7 @@ impl Game {
             r.queue_free();
         }
         st.widgets.clear();
+        st.headers.clear();
         st.details = None;
         st.entries = self.station_entries(&st);
         // The selection may have moved (item sold, list changed).
@@ -2015,7 +2146,11 @@ impl Game {
             }
         }
         header.add_child(&spacer());
-        let mut coins = label(&format!("{} coins", self.character.coins), "");
+        let purse = match challenges::page(screen, tab) {
+            Some(_) => self.challenges_purse(),
+            None => format!("{} coins", self.character.coins),
+        };
+        let mut coins = label(&purse, "");
         coins.add_theme_color_override("font_color", theme::COL_COIN);
         header.add_child(&coins);
         let close = button("Close");
@@ -2049,6 +2184,7 @@ impl Game {
                 l.set_custom_minimum_size(Vector2::new(0.0, 15.0));
                 l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
                 list.add_child(&l);
+                st.headers.push((i, l));
                 continue;
             }
             let mut b = Button::new_alloc();
@@ -2064,6 +2200,7 @@ impl Game {
             let icon = match &e.icon {
                 Icon::Item(d) => theme::item_icon(*d),
                 Icon::Swatch(c) => swatch(*c),
+                Icon::Picture(t) => Some(t.clone()),
                 Icon::Companion(n, c) => {
                     if let Some(c) = c {
                         Companion::frame_icon(*n, *c, Row::Idle, 0).map(|t| t.upcast())

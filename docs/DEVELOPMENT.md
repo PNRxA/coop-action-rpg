@@ -86,6 +86,10 @@ menus.
 | `--trial-bot` `--trial-open=l,p,k` `--trial-join` `--trial-wait=N` `--trial-bearer` `--trial-leave` `--trial-buy` `--trial-quit` `--trial-board` `--trial-shots=DIR` | Lantern Trials test hooks: open trials at the Trial Gate (`f` = the featured one), join a friend's from the board, play any trial (bell once N players are in, the lantern, plates, tethers), leave, buy from the shop, quit, screenshots ([TRIALS.md](TRIALS.md#tests)). `--zone=trial-l-1-5-0` starts inside a run. |
 | `--lodge-give=key:n,...` `--lodge-home` `--lodge-decorate=sparse\|themed\|full` `--lodge-quit` `--lodge-check` `--lodge-door=open\|party\|closed` `--lodge-wait=N` `--lodge-edits=N` `--lodge-leave-after=SECS` `--lodge-hostile` `--lodge-visit[=Name]` `--lodge-sign=TEXT` `--lodge-admire` `--lodge-shots=DIR` | Lodgings test hooks: pieces into storage, go home, decorate a plan, check the saved room, door setting, live edits once N are in, walk out, hostile layouts, knock on a door, sign, admire, screenshots ([LODGINGS.md](LODGINGS.md#tests)). |
 | `--dev-hostile` | Developer tools test hook: on entering a zone with others in it, sends them console lines no honest client sends (smoke stage `dev-coop`, [DEVTOOLS.md](DEVTOOLS.md)). |
+| `--challenge-day=N` | The day (UTC day number) challenges use instead of the clock's; it stays that day. |
+| `--challenge-turn=SECS` | That day (or today) ends SECS after the session began and the next one starts. |
+| `--challenge-set=kind/shellgrub:3,air:20,craft/hearthcraft:2` | The first dailies of the day the session starts on, instead of the picked ones: up to three goals as the log names them, `:N` for how many (`style/thornblade`, `unhurt`, `ability`, `visit`, `reach/<zone>`, `gather/<skill>`, `trials`, `trial/<key>`, `featured`, `fathoms`, `events`, `bounties`, `elites`, `band/<biome>`, `boss/<kind>`). A restart with the same ones goes on with them. |
+| `--challenge-glints=N` | The account's purse holds N glints at session start. |
 | `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--pilot[=competent\|good\|novice]` `--pilot-level=N` `--pilot-gear=forged` `--pilot-seed=N` `--pilot-solo-minded` `--pilot-wait=N` `--pilot-limit=SECS` `--pilot-quit` `--pilot-sweep=SECS` `--pilot-debug` | The human-like player bot (`logic/pilot`): plays through real key events (input map), normal damage and vulnerability, no teleports; plans jumps with the real movement controller, reacts late, misjudges range, dodges some telegraphs, drinks potions, casts its bar, revives friends. `--pilot-level`: the typical character of that Combat level; `--pilot-gear=forged`: in a full set of that level's best forged tier instead of typical gear; in a trial it plays the trial (with or without teamwork); `--pilot-sweep`: hunt the zone's foes for SECS (or until its boss falls), then report and quit. With `--weapon=bow\|arbalest\|sling` it is the typical character who plays that weapon and fights from a distance (`logic/pilot/archer.rs`); `--pilot-afar`: from as far off as its shots carry; `--pilot-perch=X,Y`: it fights a boss from that one standing place. Logs `[pilot] ...` ([TRIALS.md](TRIALS.md#measured)). |
@@ -200,6 +204,11 @@ Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (s
 Boss measurements: `scripts/boss_measure.sh` does the same for the boss fights (attempts to the
 win, length of the winning fight; `GEAR=forged` for forged sets), `scripts/boss_report.py --table
 runs.tsv` makes the tables in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
+
+Challenges log `[challenge] ...`: `session` (day, glints, what is owed), `rolled`, `still open`
+(yesterday's or last week's), `step`, `run over`, `done`, `paid`, `refused` (the slot was paid to
+another character), `held` (the account can't be written), `bought`, `not bought`. Slots read
+`daily <day>/<index>` or `weekly <week>/<index>`. Smoke stages: `challenges-*`.
 
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 six older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).

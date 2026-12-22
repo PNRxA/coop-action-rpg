@@ -1763,6 +1763,11 @@ impl Game {
                     ));
                 }
                 Some(rec) => {
+                    let clear = crate::logic::challenges::Deed::Trial {
+                        trial: room.kind.key().to_owned(),
+                        featured: room.is_featured(week),
+                    };
+                    self.challenges_deed(s, &clear);
                     let r = rec.reward;
                     let best = self.character.trials.best(room.kind).map_or(0, |b| b.score);
                     lines.push((

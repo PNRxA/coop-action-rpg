@@ -1339,6 +1339,7 @@ impl Game {
         let damage = self.test_hit_mul(damage.max(1));
         if weapon_hit {
             self.skills_weapon_hit(s, eid, damage);
+            self.challenges_weapon_landed(s, Self::in_the_air(s));
         } else {
             self.skills_ability_hit(s, eid, damage);
         }

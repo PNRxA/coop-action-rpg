@@ -25,13 +25,14 @@ use crate::nodes::theme;
 /// Single hook for economy feedback (sounds, particles...). Names are stable: `shop_buy`,
 /// `shop_sell`, `shop_buyback`, `shop_unlock`, `forge_craft`, `forge_upgrade`, `forge_reroll`,
 /// `forge_salvage`, `stash_deposit`, `stash_withdraw`, `bounty_accept`, `bounty_complete`,
-/// `milestone`, `title_set`, `station_open`, `station_close`, `ui_error`, `ui_move`. Mapped to
+/// `milestone`, `title_set`, `glint_buy`, `challenge_done`, `station_open`, `station_close`, `ui_error`, `ui_move`. Mapped to
 /// the audio director's named events here.
 pub(crate) fn ui_event(name: &'static str) {
     use crate::logic::audio::ev;
     let sound = match name {
         "shop_buy" | "shop_sell" | "shop_buyback" | "stash_deposit" | "stash_withdraw" => ev::COIN,
-        "shop_unlock" | "title_set" => ev::EQUIP,
+        "shop_unlock" | "title_set" | "glint_buy" => ev::EQUIP,
+        "challenge_done" => ev::COIN,
         "forge_craft" | "forge_salvage" | "forge_upgrade" => ev::ITEM,
         "forge_reroll" | "milestone" => ev::RARE_ITEM,
         "prof_craft_cook" => ev::PROF_SIZZLE,
@@ -66,6 +67,13 @@ pub(super) struct EconState {
     pub sale_xp: u32,
     /// What the purchase just made bought (`skills_station` remembers it with its XP).
     pub bought: Option<crate::logic::items::Item>,
+}
+
+impl EconState {
+    /// Puts back the account as it was before a change that could not be saved.
+    pub(super) fn restore(&mut self, was: Account) {
+        self.account = Some(was);
+    }
 }
 
 fn empty_account() -> &'static Account {
@@ -188,22 +196,26 @@ impl Game {
         })
     }
 
-    pub(super) fn econ_save(&mut self) {
+    /// Writes the account now. False: it is not on disk.
+    pub(super) fn econ_save(&mut self) -> bool {
         // Never the UI tour's made-up companions: later, when the real ones are back.
-        if super::ui_tour::made_up_companions() {
+        if super::ui_tour::made_up() {
             self.rpg.econ.dirty = true;
-            return;
+            return false;
         }
         self.rpg.econ.dirty = false;
         let path = self.rpg.econ.path.clone();
-        if path.as_os_str().is_empty() || self.rpg.econ.readonly {
-            return;
+        if self.rpg.econ.readonly {
+            return false;
         }
-        if let Some(a) = &self.rpg.econ.account
+        if !path.as_os_str().is_empty()
+            && let Some(a) = &self.rpg.econ.account
             && let Err(e) = a.save_to(&path)
         {
             godot_warn!("failed to save account: {e}");
+            return false;
         }
+        true
     }
 
     /// Writes the account if something in it changed since (a session or the game ends).

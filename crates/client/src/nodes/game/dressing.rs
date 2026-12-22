@@ -191,7 +191,7 @@ pub(super) struct Dressing {
     rng: u64,
 }
 
-fn thumb(item: &CosItem) -> Option<Gd<AtlasTexture>> {
+pub(super) fn thumb(item: &CosItem) -> Option<Gd<AtlasTexture>> {
     let tex = theme::texture(THUMBS_PATH)
         .or_else(|| godot::tools::try_load::<Texture2D>(THUMBS_PATH).ok())?;
     let cat = catalog();
