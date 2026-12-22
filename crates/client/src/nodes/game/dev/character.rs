@@ -374,7 +374,7 @@ fn relic(g: &mut Game, s: &mut Session, a: &Args) -> Out {
     let c = &mut g.character;
     let (off, mut out) = match one(a, "relic") {
         None => {
-            let off: Vec<Item> = c.kit.relics.drain(..).collect();
+            let off: Vec<Item> = std::mem::take(&mut c.kit.relics);
             let n = off.len();
             (off, format!("{n} relic(s) off"))
         }
