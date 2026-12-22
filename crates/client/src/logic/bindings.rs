@@ -24,6 +24,8 @@ pub const PAD_SLOTS: usize = 2;
 pub enum Bind {
     /// Godot physical keycode.
     Key { code: u32 },
+    /// Godot `MouseButton` index; goes in the keyboard's slots. Not the left one, which clicks.
+    Mouse { button: u8 },
     /// Godot `JoyButton` index.
     Button { index: u8 },
     /// Godot `JoyAxis` index and direction.
@@ -58,7 +60,7 @@ impl Bind {
 
     pub fn device(self) -> Device {
         match self {
-            Bind::Key { .. } => Device::Keyboard,
+            Bind::Key { .. } | Bind::Mouse { .. } => Device::Keyboard,
             _ => Device::Gamepad,
         }
     }
@@ -67,6 +69,12 @@ impl Bind {
     pub fn label(self) -> String {
         match self {
             Bind::Key { code } => key_name(code),
+            Bind::Mouse { button } => match button {
+                2 => "RMB".to_owned(),
+                3 => "MMB".to_owned(),
+                // (The two at the side are 8 and 9 to the engine, 4 and 5 to people.)
+                n => format!("M{}", n.saturating_sub(4)),
+            },
             Bind::Button { index } => pad_button_name(index).to_owned(),
             Bind::Axis { axis, positive } => pad_axis_name(axis, positive).to_owned(),
         }
@@ -1611,6 +1619,10 @@ mod tests {
         assert_eq!(key_name(keys::QUOTE_LEFT), "~");
         assert_eq!(key_name(keys::KP_0 + 7), "Num7");
         assert_eq!(key_name(keys::KP_ADD), "Num+");
+        assert_eq!(Bind::Mouse { button: 8 }.label(), "M4");
+        let mut b = Bindings::default();
+        b.assign("attack", 1, Bind::Mouse { button: 2 }).unwrap();
+        assert_eq!(Bindings::from_json(&b.to_json()), b);
         let c = Bindings::default();
         assert_eq!(
             c.prompt("dev_console", Device::Keyboard).unwrap().label(),

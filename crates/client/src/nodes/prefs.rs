@@ -597,19 +597,30 @@ pub fn gd_event(b: Bind) -> Gd<InputEvent> {
             k.set_physical_keycode(Key::from_ord(code as i32));
             k.upcast()
         }
+        Bind::Mouse { button } => {
+            let mut m = InputEventMouseButton::new_gd();
+            m.set_device(ANY_DEVICE);
+            m.set_button_index(MouseButton::from_ord(i32::from(button)));
+            m.upcast()
+        }
         Bind::Button { index } => {
             let mut j = InputEventJoypadButton::new_gd();
+            j.set_device(ANY_DEVICE);
             j.set_button_index(JoyButton::from_ord(i32::from(index)));
             j.upcast()
         }
         Bind::Axis { axis, positive } => {
             let mut j = InputEventJoypadMotion::new_gd();
+            j.set_device(ANY_DEVICE);
             j.set_axis(JoyAxis::from_ord(i32::from(axis)));
             j.set_axis_value(if positive { 1.0 } else { -1.0 });
             j.upcast()
         }
     }
 }
+
+/// (Any device: an adaptive controller is often the second gamepad.)
+const ANY_DEVICE: i32 = -1;
 
 /// Rewrites the events of every action in [`ACTIONS`] (creating missing actions).
 pub fn apply_bindings() {
@@ -847,6 +858,14 @@ pub fn path() -> String {
 fn bind_of(ev: &Gd<InputEvent>, device: Device) -> Option<Bind> {
     match device {
         Device::Keyboard => {
+            if let Ok(m) = ev.clone().try_cast::<InputEventMouseButton>() {
+                let button = m.get_button_index().ord();
+                // (Not the left one and not the wheel.)
+                let free = matches!(button, 2 | 3 | 8 | 9);
+                return (free && m.is_pressed()).then_some(Bind::Mouse {
+                    button: button as u8,
+                });
+            }
             let k = ev.clone().try_cast::<InputEventKey>().ok()?;
             if !k.is_pressed() || k.is_echo() {
                 return None;
@@ -911,7 +930,7 @@ impl INode for InputWatcher {
                 || ev
                     .clone()
                     .try_cast::<InputEventMouseButton>()
-                    .is_ok_and(|m| m.is_pressed());
+                    .is_ok_and(|m| m.is_pressed() && bind_of(&ev, want).is_none());
             let clear = ev.clone().try_cast::<InputEventKey>().is_ok_and(|k| {
                 k.is_pressed() && matches!(k.get_physical_keycode(), Key::BACKSPACE | Key::DELETE)
             });

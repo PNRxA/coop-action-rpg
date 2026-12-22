@@ -28,7 +28,7 @@ fn pad_cell(b: Bind) -> Option<i32> {
 
 /// A glyph control for one input.
 pub fn glyph(b: Bind) -> Gd<Control> {
-    if let Bind::Key { .. } = b {
+    if b.device() == crate::logic::bindings::Device::Keyboard {
         return keycap(&b.label());
     }
     if let (Some(cell), Some(tex)) = (pad_cell(b), theme::texture(PAD_GLYPHS)) {

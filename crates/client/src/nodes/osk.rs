@@ -206,10 +206,13 @@ impl OnScreenKeyboard {
         for r in 0..=ROWS {
             let mut row = HBoxContainer::new_alloc();
             row.add_theme_constant_override("separation", 0);
-            let n = if r < ROWS { COLS } else { TOOLS.len() };
+            let widths = if r < ROWS {
+                vec![1; COLS]
+            } else {
+                TOOLS.iter().map(|(_, w)| *w).collect()
+            };
             let mut list = Vec::new();
-            for c in 0..n {
-                let w = if r < ROWS { 1 } else { TOOLS[c].1 };
+            for (c, w) in widths.into_iter().enumerate() {
                 let mut b = ui::button("");
                 b.set_focus_mode(FocusMode::NONE);
                 b.set_custom_minimum_size(Vector2::new(KEY_W * w as f32, KEY_H));

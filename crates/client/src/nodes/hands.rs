@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 
 use godot::classes::{Input, InputEvent, InputMap, LineEdit, TextEdit};
-use godot::global::{JoyAxis, JoyButton, Key as GdKey};
+use godot::global::{JoyAxis, JoyButton, Key as GdKey, MouseButton};
 use godot::prelude::*;
 
 use super::prefs;
@@ -259,6 +259,9 @@ pub fn is_down(b: Bind) -> bool {
     let i = Input::singleton();
     match b {
         Bind::Key { code } => i.is_physical_key_pressed(GdKey::from_ord(code as i32)),
+        Bind::Mouse { button } => {
+            i.is_mouse_button_pressed(MouseButton::from_ord(i32::from(button)))
+        }
         Bind::Button { index } => {
             let b = JoyButton::from_ord(i32::from(index));
             (0..4).any(|d| i.is_joy_button_pressed(d, b))

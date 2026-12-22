@@ -459,7 +459,7 @@ stage_taps() {
   [ "$(st_x "$L" aim-held)" != "$(st_x "$L" aim-off)" ] || fail "the second tap did not end the aim"
   local n f
   n=$(sed -n '/holding Attack/,/one press/p' "$L" | grep -c "\[ranged\] loose")
-  f=$(sed -n '/one press/,/a tap runs/p' "$L" | grep -c "\[ranged\] loose .*full")
+  f=$(sed -n '/one press/,/a tap runs/p' "$L" | grep -c "\[ranged\] loosed .*full")
   [ "$n" -ge 3 ] || fail "holding Attack loosed $n arrows"
   [ "$f" = 3 ] || fail "one press of the charged attack loosed $f arrows, not one volley of 3"
   [ "$(st_x "$L" aim-off)" != "$(st_x "$L" runs)" ] || fail "a tap did not run on"
