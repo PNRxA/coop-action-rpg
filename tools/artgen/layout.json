@@ -5667,8 +5667,8 @@
    "contact_damage": false,
    "behaviour": "Takes toll: a blow of its raised bar (move c, an overhead smash) also knocks coins out of your purse (2 %, at most 4 x zone level). It keeps them in its slot and pays every one back, doubled, when it falls (kept per player, locally).",
    "fx": {
-    "toll_coin": {
-     "sheet": "res://assets/enemies/toll_coin.png",
+    "tollbar_coin": {
+     "sheet": "res://assets/enemies/tollbar_coin.png",
      "cell": [
       16,
       16

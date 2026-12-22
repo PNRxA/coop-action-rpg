@@ -198,7 +198,7 @@ def tollbar_frames():
             ("hurt", hurt), ("death", death)]
 
 
-def toll_coin_fx():
+def tollbar_coin_fx():
     """A heavy square-holed penny turning over; a short trail behind it."""
     out = []
     for f in range(4):
@@ -214,7 +214,7 @@ def toll_coin_fx():
             p.put(i & ~R.erode(i), GOLD[2])
             p.put(p.rect(7 if f == 0 else 7, 7, 8, 8), INK)
         p.put((m & ~R.shift(m, -1, 0) & p.rect(8, 3, 15, 8)) | (m & ~R.shift(m, 0, 1)), GOLD[5])
-        out.append(p.done(False, "toll_coin"))
+        out.append(p.done(False, "tollbar_coin"))
     return [("fly", out)]
 
 
@@ -1226,7 +1226,7 @@ ENEMIES = {
     "wickweaver": rows(wickweaver_frames),
 }
 ENEMY_FX = {
-    "toll_coin": rows(toll_coin_fx),
+    "tollbar_coin": rows(tollbar_coin_fx),
     "tangle_root": rows(tangle_root_fx),
     "clapper_wave": rows(clapper_wave_fx),
     "siphon_glob": rows(siphon_glob_fx),
