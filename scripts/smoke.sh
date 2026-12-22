@@ -120,6 +120,7 @@ kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
 boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
 tide-walk|300||route bot down the Weeping Steps and through the Tidelocks (it swims, rides the tide up) into Wreckers' Row; the Soughing Throat's west door opens on the kill and leads down
+hollow-walk|300||route bot down the Loose Stair (light, heavy, turning hollows) to Riggers' Rest and on through Upside Row to the Slack Lines, waiting for the turns; the False Harbour's west door opens on the kill and leads down
 kind-wicklure|120||solo bot fights wicklures (disguised lanterns)
 kind-ballastback|120||solo bot fights ballastbacks (ricochet rolls)
 kind-knelljelly|120||solo bot fights knelljellies (toll rings)
@@ -151,7 +152,7 @@ trials-eight|300||eight players start the Tethered Hall together: tethers of fou
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
-critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Bell Deeps swept for 4 min, the four bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
+critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Long Plumb swept for 4 min, the five bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
 lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors; the owner comes back (a new id): the visitor follows to the new room
@@ -1133,6 +1134,26 @@ stage_tide-walk() {
   no_errors "$L.log" && no_errors "$L-door.log" || fail "errors walking the Slackwater"
 }
 
+stage_hollow-walk() {
+  local L="$D/hollow-walk"
+  # Down the Loose Stair to Riggers' Rest and along Upside Row into the Slack Lines, floating and
+  # waiting for hollows to turn; and the way in: the False Harbour's west door opens on the
+  # Falselight's fall.
+  gd --quit-after 24000 -- --solo --bot --route=2,2,2 --invulnerable --zone=loose_stair --profile=smoke-hollow >"$L.log" 2>&1 &
+  local A=$!
+  gd --quit-after 24000 -- --solo --bot --fight --zone=false_harbour --hit-mul=400 --invulnerable --walk-to=90:10 --profile=smoke-hollow2 >"$L-door.log" 2>&1 &
+  wait "$A" $!
+  local want
+  for want in "entered riggers_rest from loose_stair" "entered upside_row from riggers_rest" "entered slack_lines from upside_row"; do
+    grep -q "$want" "$L.log" || fail "Plumbless walk: missing '$want'"
+  done
+  for want in light heavy "turned"; do
+    grep -q "\[hollow\] $want" "$L.log" || fail "Plumbless walk: missing '[hollow] $want'"
+  done
+  grep -q "entered loose_stair from false_harbour" "$L-door.log" || fail "the False Harbour's west door does not lead down"
+  no_errors "$L.log" && no_errors "$L-door.log" || fail "errors walking the Plumbless"
+}
+
 stage_gale-walk() {
   local L="$D/gale-walk.log"
   # Across the Banner Bridges (gust lanes, rotten planks, updrafts out of the chasm) into the
@@ -1536,14 +1557,14 @@ stage_trials-pilot-lantern() {
 
 stage_critical-path() {
   # zone:level (balance.json zone_levels), the story's order; arenas end at the boss's fall.
-  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58"
+  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58 loose_stair:59 upside_row:61 slack_lines:62 long_plumb:64 great_balance:66"
   local zl z lv secs L bad=0
   echo "   zone level downs hits kills result"
   for zl in $Z; do
     z="${zl%%:*}"; lv="${zl##*:}"; L="$D/$z.log"
     # A boss gets 25 minutes: about six attempts of 3-4 minutes (the bosses' target: a
     # mediocre player wins within 3-6 attempts; docs/GAMEPLAY.md "Bosses, measured").
-    secs=240; case "$z" in *arena | false_harbour) secs=1500 ;; esac
+    secs=240; case "$z" in *arena | false_harbour | great_balance) secs=1500 ;; esac
     gd --quit-after 120000 -- --solo --zone="$z" --pilot --pilot-sweep=$secs --pilot-level="$lv" --pilot-seed="$lv" --profile="cp-$z" >"$L" 2>&1
     local over res
     over=$(grep -a "\[pilot\] sweep over" "$L" | tail -1)
@@ -1551,7 +1572,7 @@ stage_critical-path() {
     [ -n "$over" ] || res="no sweep (crash or hang)"
     # (A zone without foes, like the Cinder Lift's shaft, reports left=0 at once.)
     [ "$(grep -c "\[combat\] kill" "$L")" -ge 1 ] || echo "$over" | grep -q "left=0 " || res="${res/ok/}no kills"
-    case "$z" in *arena | false_harbour) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
+    case "$z" in *arena | false_harbour | great_balance) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
     no_errors "$L" >/dev/null || res="${res/ok/}errors"
     echo "   $z $lv $(echo "$over" | grep -o "downs=[0-9]*" | cut -d= -f2) $(echo "$over" | grep -o "hits=[0-9]*" | cut -d= -f2) $(grep -c "\[combat\] kill" "$L") $res"
     [ "$res" = ok ] || bad=$((bad + 1))

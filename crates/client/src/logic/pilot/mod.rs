@@ -28,6 +28,7 @@ use super::enemy_ai::AttackId;
 use super::math::{Rect, V2};
 use super::movement::MoveParams;
 use super::projectile::Projectile;
+use super::reach::HOLD;
 pub use archer::Arms;
 use nav::{Edge, Nav};
 
@@ -174,6 +175,8 @@ pub struct Ally {
 pub struct View {
     pub t: f32,
     pub dt: f32,
+    /// The shared clock (tides, turning hollows).
+    pub clock: f64,
     pub feet: V2,
     pub vel: V2,
     pub on_floor: bool,
@@ -1312,6 +1315,7 @@ impl Pilot {
         there: &dyn Fn(V2) -> bool,
     ) -> (Keys, bool) {
         let dt = v.dt.max(1e-4);
+        nav.clock = v.clock;
         let to = key;
         let changed = self
             .mover
@@ -1409,6 +1413,12 @@ impl Pilot {
             return (k, false);
         };
         let e = self.mover.plan[n];
+        if e.from == cur && nav.wait(&e, v.clock) > 0.0 {
+            // A turning hollow: stand and wait for the half this hop is for.
+            self.mover.stuck_t = 0.0;
+            self.mover.replan_t = self.mover.replan_t.max(1.0);
+            return (k, false);
+        }
         let start = e.x + self.mover.slop;
         let dx = start - v.feet.x;
         let speed = v.vel.x.abs();
@@ -1540,13 +1550,13 @@ impl Pilot {
         let mut k = Keys::default();
         let dir = if h.t < p.turn_t { p.dir0 } else { p.dir1 };
         k.x(dir);
-        // Jump: held from the start for half a second (a second press with an air jump, after
-        // a frame released).
+        // Jump: held from the start until past the top (a second press with an air jump, after a
+        // frame released).
         k.jump = p.jump
             && match p.jump2_t {
                 // (Released for the frame before the second press.)
                 Some(j) => h.t < j - dt * 1.5 || (h.t >= j - dt * 0.5 && h.t < j + 0.5),
-                None => h.t < 0.5,
+                None => h.t < HOLD,
             };
         k.dash = p.dash_t.is_some_and(|d| h.t >= d && h.t < d + dt * 1.5);
         if !v.on_floor {
@@ -1555,7 +1565,7 @@ impl Pilot {
         h.t += dt;
         let landed = v.on_floor && (h.airborne || !p.jump) && h.t > 0.1;
         let walked_off = !p.jump && v.on_floor && !h.airborne && h.t > 0.6;
-        if landed || walked_off || h.t > 2.8 {
+        if landed || walked_off || h.t > (h.edge.air + 0.4).max(2.8) {
             self.mover.hop = None;
             let now = nav.spot_at(v.feet);
             if !now.is_some_and(|n| nav::lands_at(n, h.edge.to)) {
@@ -1630,6 +1640,7 @@ mod tests {
             .retain(|o| !matches!(o.kind, crate::logic::zone::ObjKind::Platform { .. }));
         let c = Collider::new(&bare);
         let tides = crate::logic::tide::tides(z);
+        let hollows = crate::logic::weight::hollows(z);
         let mut nav = Nav::new(z, params, &[]);
         let mut pilot = Pilot::new(Skill::COMPETENT, 7, params);
         let mut ctl = Controller::new(params);
@@ -1644,11 +1655,14 @@ mod tests {
         };
         while t < secs {
             let on_floor = c.on_floor(x, feet);
-            ctl.water = crate::logic::tide::water_at(&tides, V2::new(x, feet), f64::from(t), 0.0);
+            let at = V2::new(x, feet);
+            ctl.water = crate::logic::tide::water_at(&tides, at, f64::from(t), 0.0);
+            ctl.weight = crate::logic::weight::weight_at(&hollows, at, f64::from(t), None);
             let v = View {
                 swimming: ctl.water.deep() && !on_floor,
                 t,
                 dt,
+                clock: f64::from(t),
                 feet: V2::new(x, feet),
                 vel,
                 on_floor,
@@ -1833,6 +1847,36 @@ mod tests {
         let bed = V2::new(2.5 * 16.0, 160.0);
         let (ok, at, st) = walk(&z, ledge, bed, 45.0);
         assert!(ok, "down: stuck at {at:?}, {st:?}");
+    }
+
+    /// Up through a light hollow, over a long gap, and up a turning one (waiting for it), then all
+    /// the way back.
+    #[test]
+    fn the_pilot_floats_and_waits_for_the_turn() {
+        let z = ZoneDef::parse(
+            "zone t\nname T\nbiome dusk\nmap 0 0\nlegend l hollow 5 12 light\n\
+             legend t hollow 6 13 turn 12\ngrid\n\
+             ##############################\n\
+             #............................#\n\
+             #............................#\n\
+             #............................#\n\
+             #............................#\n\
+             #............................#\n\
+             #......................#######\n\
+             #.....####.............#######\n\
+             #.....####.............#######\n\
+             #.....####.............#######\n\
+             #.....####.............#######\n\
+             #.....####.............#######\n\
+             #l..P.####.......t.....#######\n\
+             ##############################\nend\n",
+        )
+        .unwrap();
+        let ledge = V2::new(26.5 * 16.0, 96.0);
+        let (ok, at, st) = walk(&z, z.spawn, ledge, 60.0);
+        assert!(ok, "up: stuck at {at:?}, {st:?}");
+        let (ok, at, st) = walk(&z, ledge, z.spawn, 60.0);
+        assert!(!ok, "seven tiles up out of plain weight: {at:?}, {st:?}");
     }
 
     /// The Tidelocks the way the smoke test's route bot goes: up both locks to the lever, back

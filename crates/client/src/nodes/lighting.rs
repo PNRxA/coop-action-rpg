@@ -452,6 +452,7 @@ pub fn rest_glow(biome: Biome) -> Color {
 
 fn prop_light(kind: PropLight, biome: Biome, feet: Vector2) -> Source {
     let ember = Color::from_rgba(1.0, 0.52, 0.22, 1.0);
+    let starlight = Color::from_rgba(0.98, 0.95, 0.77, 1.0);
     let (off, color, energy, dim, size, flicker) = match kind {
         PropLight::Shrine => (
             -22.0,
@@ -496,6 +497,9 @@ fn prop_light(kind: PropLight, biome: Biome, feet: Vector2) -> Source {
             LightSize::Small,
             0.06,
         ),
+        // (It hangs: its flame is below the cell it is fixed in.)
+        PropLight::HungLamp => (19.0, starlight, 0.8, 0.8, LightSize::Medium, 0.04),
+        PropLight::StarJar => (-5.0, starlight, 0.5, 0.5, LightSize::Small, 0.05),
         PropLight::Crucible => (-12.0, ember, 0.9, 0.9, LightSize::Medium, 0.08),
     };
     let mut s = Source::new(feet + Vector2::new(0.0, off), color, energy, size).flicker(flicker);

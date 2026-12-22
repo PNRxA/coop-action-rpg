@@ -64,6 +64,9 @@ pub const ROOM_POOL: &[&str] = &[
     "tidelocks",
     "wreckers_row",
     "bell_deeps",
+    "upside_row",
+    "slack_lines",
+    "long_plumb",
 ];
 /// Kinds that hover: they take a room's air slots, come to you, and need no floor.
 pub(crate) const AIR: &[&str] = &[

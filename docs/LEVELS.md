@@ -20,7 +20,7 @@ edge), the world-map rectangles don't overlap and every zone is reachable from t
 // Comments start with // (only in the header; `#` is solid rock in the grid).
 zone mossgate_walk           id: [a-z0-9_], must match the file name
 name Mossgate Walk           shown on the zone banner and world map
-biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale
+biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale | tide | dusk
 map -250 -164                top-left of the zone in world tiles (world map layout)
 start                        exactly one zone: where new players arrive (the hub)
 seed 7                       optional: decoration randomness (defaults to a hash of the id)
@@ -76,6 +76,8 @@ through it). The validator fails if no floor is found.
 | — | updraft (Galewell): a column two tiles wide rising `h` tiles from this cell that lifts players (Down sinks out); with a `period` it runs `on` s of every period, sputtering before it stops (0 = always on) | `updraft <h> [period] [phase] [on]` |
 | — | tide (Slackwater): a basin of water `w` tiles wide whose floor is the bottom of this cell (its bottom-left), the surface `low`..`high` tiles over it on the wall clock: low, a bell and bubbles for 1.6 s, rise, high, ebb. `period` 0 = still water at `high` | `tide <w> <low> <high> [period] [phase]` (default period 24) |
 | — | flood (boss arenas): a dry basin the zone's boss fills to `high` (`enc_boss_flood`) | `flood <w> <high>` |
+| — | hollow (the Plumbless): `w` x `h` tiles from this cell (its bottom-left) in which players weigh 0.42 times (`light`: a full jump is 7.9 tiles) or 1.6 times (`heavy`: 2 tiles) the usual; `turn` is light for half of `period` and heavy for the other half on the wall clock, with a chime and trembling lines 1.6 s before each change. Foes, shots and loot don't care. Where two overlap, the stronger pull counts | `hollow <w> <h> light\|heavy\|turn [period] [phase]` (default period 16, at least 10) |
+| — | scale (boss arenas): a hollow the zone's boss tips, one side heavy, the other light (`enc_boss_tilt`) | `hollow <w> <h> scale` |
 | — | the Sounding well (the endgame's entrance; Up = start or join a dive, [ENDGAME.md](ENDGAME.md)) | `sounding` |
 | — | Lantern Trials ([TRIALS.md](TRIALS.md)): the Trial Gate (hub; `place` allowed), a trial room's bell, its lantern's start and altar, a pressure plate of lock n | `trials` / `trial_bell` / `trial_lantern` / `trial_altar` / `plate <n>` |
 | `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
@@ -97,6 +99,33 @@ lifts you off the bed unless you hold Down; ceilings with `spikes down` over a d
 make "low water only" without ever locking anyone in. `prop tide_bell` / `prop tide_gauge` follow
 the nearest moving basin; `prop ferry_boat` / `prop drowned_light` placed inside a basin ride its
 surface.
+
+**Designing with weight.** `cargo test -p coop-client --lib reach` plays the real jumps, waiting
+allowed. For routes, plan with less than the limit:
+
+| | rise | flat gap, lip to lip | with the air dash |
+| --- | --- | --- | --- |
+| ordinary | 3 | 5 | 8 |
+| light | 6 (7 at most) | 11 (13 at most) | 13 (15 at most) |
+| heavy | 1 | 2 | 4 |
+
+- Every tile of drop on the way adds about one more tile of float in a light hollow.
+- A light hollow needs its height: seven tiles over the *highest* take-off, or the jump leaves it and
+  the player falls as ever. Hanging blocks may reach into it, not over the middle of a leap.
+- A light shaft is the cheapest way up and down: ledges on alternate sides, up to 6 tiles apart, and a
+  free column between them. Falling in one takes 6 s for 60 tiles, so give the eye something on the way.
+- A heavy hollow never holds the only way on unless steps of 1 tile do it. Use it to keep someone on
+  the ground: under a low ceiling, or with a foe whose blows are jumped elsewhere.
+- In a turning one a player can always wait, so its ledges may be 6 apart too. Periods of 14 to
+  18 s: half of it is enough for three or four leaps. Two in sight of each other get phases half a
+  period apart, never the same one. Put a `prop plumb_line` where the jump is decided and a
+  `prop turn_chime` on the floor there; both follow the nearest hollow (a chime: the nearest that
+  turns).
+- Whoever falls must get back up: let the hollow over a gap reach down to its floor, with ledges in it.
+- The dotted edge is drawn along open cells only: end a hollow at a wall, or a few tiles before one,
+  so its edge can be seen.
+- `plumb_line`, `hung_lamp`, `slab_chain`, `scale_pan` and `inverted_door` hang: their cell is the air
+  cell right under the rock.
 
 **Placing without the grid.** `place <x> <y> <legend spec>` (header line) puts a `node`,
 `station` or `npc` at cell (x, y) without editing the grid (it must be a free air cell with something to
@@ -278,6 +307,9 @@ level's header with `// barrier-ok: <gate id> <reason>`. There are none today.
 | Tidelocks | `h` (12,26) | a lever on either side | Wreckers' Row |
 | Bell Deeps | `f` (72,39), `t` (24,51) | room clear, or from their far side | the second hall; the False Harbour |
 | False Harbour | `Y` (48,29) boss | open but for the fight | seals the Falselight's arena |
+| False Harbour | `D` (4,29) | the Falselight down | the Plumbless (act 6) |
+@@LP@@
+| Great Balance | @@GB@@ boss | open but for the fight | seals the Counterpoise's arena |
 | Trial rooms | `gate trial=<n>` | 0: the run starts; n: lock n | the run's next stretch |
 
 Gates, levers included, shut again in a new session. So each one also opens from its far side (a
@@ -508,7 +540,7 @@ members in other zones — you arrive at that zone's waypoint (or shrine) and, o
 `ZoneWelcome` tells where they stand, right next to them. Shrines offer Rest and the ally
 travel. A zone has one shrine at most: arriving at an ally, quests and the rest itself look for
 *the* shrine of the zone. Current waypoints: Lanternrest, Glimmerdeep Hall, Ivy Cistern, Geode Hollow,
-Cinderworks Gate, Cinder Lift, Windbreak Gallery.
+Cinderworks Gate, Cinder Lift, Windbreak Gallery, Lantern Quay, Riggers' Rest.
 
 Exploration moments — first visit to a zone, a secret wall found, a waypoint lit, a lever
 pulled — each go through one call site, `Game::on_discovery(Discovery::…, id)` in
