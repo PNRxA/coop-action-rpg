@@ -58,6 +58,13 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "hides",
+        "Basics",
+        "Thick hides",
+        "Bosses shrug off part of every arrow, bolt and stone. The number you see is what it lost. Abilities and blades do their full harm.",
+        false,
+    ),
+    h(
         "tonic",
         "Basics",
         "Tonics",

@@ -195,7 +195,7 @@ impl Pilot {
         let (arms, w) = (v.arms.as_ref()?, v.ranged.as_ref()?);
         let def = ranged::ranged(w.class)?;
         let dx = t.center.x - feet.x;
-        let far = style(w.class).far * arms.reach * self.range_k.clamp(0.85, 1.05);
+        let far = self.style(w.class).far * arms.reach * self.range_k.clamp(0.85, 1.05);
         if (t.center - feet).length() - t.half_w > far {
             return None;
         }
@@ -268,6 +268,20 @@ impl Pilot {
         best
     }
 
+    /// The family's [`style`]; with [`Pilot::afar`], from as far off as its shots carry.
+    fn style(&self, c: WeaponClass) -> Style {
+        let st = style(c);
+        if !self.afar {
+            return st;
+        }
+        Style {
+            crowd: st.crowd * 1.5,
+            lo: st.far * 0.8,
+            hi: st.far * 0.95,
+            far: st.far,
+        }
+    }
+
     /// Is there floor to walk on for `px` in direction `dir`?
     fn room(nav: &Nav, feet: V2, dir: f32, px: f32) -> bool {
         let chest = feet - V2::new(0.0, 13.0);
@@ -320,7 +334,7 @@ impl Pilot {
             return k;
         };
         let dt = v.dt.max(1e-4);
-        let st = style(w.class);
+        let st = self.style(w.class);
         if self.archer.foe != Some(t.id) {
             self.archer.foe = Some(t.id);
             self.archer.line = None;
@@ -510,7 +524,7 @@ impl Pilot {
     fn bow(&mut self, v: &View, nav: &mut Nav, t: &Foe, mut k: Keys, rooted: bool) -> Keys {
         let Some(w) = v.ranged else { return k };
         let dt = v.dt.max(1e-4);
-        let st = style(w.class);
+        let st = self.style(w.class);
         let dx = t.center.x - v.feet.x;
         let side = if dx < 0.0 { -1.0 } else { 1.0 };
         let gap = dx.abs() - t.half_w;
@@ -640,7 +654,7 @@ impl Pilot {
         rooted: bool,
     ) -> Keys {
         let Some(w) = v.ranged else { return k };
-        let st = style(w.class);
+        let st = self.style(w.class);
         let dx = t.center.x - v.feet.x;
         let side = if dx < 0.0 { -1.0 } else { 1.0 };
         let gap = dx.abs() - t.half_w;
@@ -803,7 +817,7 @@ impl Pilot {
             let near = move |p: V2| (p.x - c.x).abs() <= 44.0 && (p.y - c.y).abs() <= 40.0;
             return self.go_where(v, nav, t.feet, 40.0, &near, &near).0;
         }
-        let st = style(w.class);
+        let st = self.style(w.class);
         let reach = v.arms.as_ref().map_or(1.0, |a| a.reach);
         let bad: Vec<V2> = self.archer.bad.iter().map(|b| b.0).collect();
         let deg = def.assist_deg * 0.8;

@@ -59,8 +59,12 @@ pub struct ItemDef {
     pub name: &'static str,
     pub kind: ItemKind,
     pub level_req: u16,
-    /// Stats at item level 1, common rarity.
+    /// Stats of a common one at item level `base_level`.
     pub base: &'static [(Stat, i32)],
+    /// The item level `base` is written for: 1 for the looted catalogue below, the level it is
+    /// worn at for forged gear (`professions.json` `req`). [`level_mul`] scales from here, so
+    /// a level counts once.
+    pub base_level: u16,
     /// Appearance part variant shown when equipped.
     pub visual: Option<(Slot, u16)>,
     pub max_stack: u16,
@@ -119,6 +123,7 @@ const fn weapon(
         },
         level_req: req,
         base,
+        base_level: 1,
         visual: Some((Slot::Weapon, v)),
         max_stack: 1,
         blurb,
@@ -143,6 +148,7 @@ const fn starter_weapon(
         },
         level_req: 1,
         base,
+        base_level: 1,
         visual: Some((Slot::Weapon, v)),
         max_stack: 1,
         blurb: STARTER_BLURB,
@@ -171,6 +177,7 @@ const fn ranged_weapon(
         },
         level_req: req,
         base,
+        base_level: 1,
         visual: Some((Slot::Weapon, v)),
         max_stack: 1,
         blurb,
@@ -210,6 +217,7 @@ const fn gear(
         kind: ItemKind::Equip { slot, class: None },
         level_req: req,
         base,
+        base_level: 1,
         visual: match vis {
             Some(s) => Some((s, v)),
             None => None,
@@ -226,6 +234,7 @@ const fn potion(n: u16, name: &'static str, effect: PotionEffect, blurb: &'stati
         kind: ItemKind::Potion(effect),
         level_req: 1,
         base: &[],
+        base_level: 1,
         visual: None,
         max_stack: 20,
         blurb,
@@ -239,6 +248,7 @@ const fn unlock(n: u16, name: &'static str, what: MoveUnlock, blurb: &'static st
         kind: ItemKind::Unlock(what),
         level_req: 1,
         base: &[],
+        base_level: 1,
         visual: None,
         max_stack: 1,
         blurb,
@@ -252,6 +262,7 @@ const fn material(n: u16, name: &'static str, blurb: &'static str) -> ItemDef {
         kind: ItemKind::Material,
         level_req: 1,
         base: &[],
+        base_level: 1,
         visual: None,
         max_stack: 99,
         blurb,
@@ -750,6 +761,11 @@ pub const fn rarity_name(r: Rarity) -> &'static str {
     }
 }
 
+/// The level curve of base stats, percent of item level 1: +6 points per level.
+pub const fn level_pct(ilvl: u16) -> i32 {
+    100 + 6 * (if ilvl > 1 { ilvl as i32 - 1 } else { 0 })
+}
+
 /// Base stat multiplier for rarity, percent.
 pub const fn rarity_base_pct(r: Rarity) -> i32 {
     match r {
@@ -838,15 +854,16 @@ impl Item {
         self.def().map_or(1, |d| d.level_req)
     }
 
-    /// Total stat modifiers this item grants when equipped.
+    /// Total stat modifiers this item grants when equipped: its base stats, times its rarity,
+    /// times the level curve from the level the base stats are written for
+    /// ([`ItemDef::base_level`]) to its item level, plus its affixes as rolled.
     pub fn stats(&self) -> StatBlock {
         let Some(def) = self.def() else {
             return StatBlock::default();
         };
-        let level_pct = 100 + 6 * i32::from(self.ilvl.saturating_sub(1));
         let mut s = StatBlock::of(def.base)
             .scaled(rarity_base_pct(self.rarity))
-            .scaled(level_pct);
+            .scaled_ratio(level_pct(self.ilvl), level_pct(def.base_level));
         for a in &self.affixes {
             s.add_stat(a.stat, a.value);
         }

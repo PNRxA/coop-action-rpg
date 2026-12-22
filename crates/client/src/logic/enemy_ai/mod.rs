@@ -546,6 +546,11 @@ pub struct EnemyBrain {
     rouse_t: f32,
     /// Seconds in the current rouse stage without getting anywhere (bosses: with nobody close).
     rouse_wait: f32,
+    /// What the next hit counts towards a boss's stagger, percent of a blow (a bow's arrows are
+    /// light: `ranged.json` `stagger_pct`); back to 100 after it.
+    pub blow_pct: u8,
+    /// Percent of a hit in the stagger meter beyond its whole ones (authority only).
+    meter_part: u16,
     /// Chasing speed multiplier this tick (1 unless roused by someone far).
     haste: f32,
     /// Whether a target is in aggro range (music, bots).
@@ -589,6 +594,8 @@ impl EnemyBrain {
             meter: 0,
             rouse_t: 0.0,
             rouse_wait: 0.0,
+            blow_pct: 100,
+            meter_part: 0,
             haste: 1.0,
             aggro: false,
             has_ceiling: false,
@@ -888,6 +895,7 @@ impl EnemyBrain {
                             | AttackId::Inhale
                             | AttackId::Scuttle
                     )
+                    || sough::dropping(self)
                 {
                     (d.attack, d.knockback)
                 } else {
@@ -992,6 +1000,7 @@ impl EnemyBrain {
             }
             return HitResult::Shielded;
         }
+        let blow = std::mem::replace(&mut self.blow_pct, 100);
         let mut dmg = damage.max(1) as f32;
         if self.vulnerable() {
             dmg *= match self.def.archetype {
@@ -1015,8 +1024,8 @@ impl EnemyBrain {
             return HitResult::Killed;
         }
         match self.def.archetype {
-            Archetype::Boss if beacon::is(self) => beacon::on_hit(self),
-            Archetype::Boss => boss::on_hit(self),
+            Archetype::Boss if beacon::is(self) => beacon::on_hit(self, blow),
+            Archetype::Boss => boss::on_hit(self, blow),
             Archetype::Roller => roller::on_hit(self, knock),
             Archetype::Jetter => {
                 if !jetter::on_hit(self) {

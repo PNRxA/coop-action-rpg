@@ -83,9 +83,11 @@ pub fn heal_amount(def: &AbilityDef, c: &Caster, target_max_hp: i32) -> i32 {
     (target_max_hp * def.heal_pct * (100 + bonus) / 10_000).max(1)
 }
 
-/// Shield strength (absorb percent) of a guard: the status magnitude plus Defence, capped.
+/// Shield strength (absorb percent) of a guard: the status magnitude plus Defence, a point each
+/// up to 10, less and less after that (never more than 20 in all), capped.
 pub fn shield_power(base_pct: i32, c: &Caster) -> i32 {
-    (base_pct + c.defence).clamp(10, 90)
+    let over = (c.defence - 10).max(0);
+    (base_pct + c.defence.min(10) + 10 * over / (over + 10)).clamp(10, 90)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -723,7 +725,8 @@ mod tests {
                     ..caster()
                 }
             ),
-            90
+            78,
+            "a lot of Defence is not a lot of shield"
         );
     }
 

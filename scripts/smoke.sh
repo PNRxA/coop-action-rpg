@@ -1009,9 +1009,9 @@ boss_coop() { # zone hit-mul boss-id label
 
 # (Combo finishers made the party hit harder: --hit-mul keeps the fight longer than Alpha stays.)
 stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
-stage_boss2-coop() { boss_coop wraith_arena 78 kilnwraith boss2; }
+stage_boss2-coop() { boss_coop wraith_arena 98 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
-stage_boss4-coop() { boss_coop false_harbour 52 falselight boss4; }
+stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
 
 stage_boss3() {
   gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=90 --invulnerable --profile=boss3-solo >"$D/boss3-solo.log" 2>&1
@@ -1023,7 +1023,7 @@ stage_boss3() {
 }
 
 stage_boss4() {
-  gd --quit-after 24000 -- --solo --bot --fight --zone=false_harbour --hit-mul=55 --invulnerable --profile=boss4-solo >"$D/boss4-solo.log" 2>&1
+  gd --quit-after 24000 -- --solo --bot --fight --zone=false_harbour --hit-mul=99 --invulnerable --profile=boss4-solo >"$D/boss4-solo.log" 2>&1
   for want in "\[boss\] intro 1 e=[0-9]* (The Falselight)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
       "\[boss\] summoned [1-9]" "\[boss\] beam burns e=" "\[boss\] the harbour floods" "\[boss\] the harbour drains" "\[boss\] victory over falselight e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss4)"; do
     grep -q -- "$want" "$D/boss4-solo.log" || fail "solo Falselight: missing '$want'"
@@ -1034,7 +1034,7 @@ stage_boss4() {
   # zone just left once pushed it 48 px into it).
   gd --quit-after 1200 -- --solo --bot --fight --zone=bell_deeps --enter-zone-after=4:false_harbour --invulnerable --profile=boss4-in >"$D/boss4-in.log" 2>&1
   local at
-  at=$(sed -n '/entered false_harbour from bell_deeps/,$p' "$D/boss4-in.log" | grep -o "/50880:[A-Za-z]*@[0-9]*,[0-9]*" | sed 's/.*,//' | sort -u | paste -sd' ')
+  at=$(sed -n '/entered false_harbour from bell_deeps/,$p' "$D/boss4-in.log" | grep -o "/91584:[A-Za-z]*@[0-9]*,[0-9]*" | sed 's/.*,//' | sort -u | paste -sd' ')
   [ "$at" = 480 ] || fail "the Falselight does not stand on its floor (feet at y: $at)"
   no_errors "$D/boss4-in.log" || fail "errors on the way into the False Harbour"
 }
@@ -1885,7 +1885,7 @@ stage_memory() {
 }
 
 stage_boss2() {
-  gd --quit-after 12000 -- --solo --bot --fight --zone=wraith_arena --hit-mul=260 --invulnerable --profile=boss2-solo >"$D/boss2-solo.log" 2>&1
+  gd --quit-after 12000 -- --solo --bot --fight --zone=wraith_arena --hit-mul=327 --invulnerable --profile=boss2-solo >"$D/boss2-solo.log" 2>&1
   for want in "\[boss\] intro 1 e=[0-9]* (Kilnwraith)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" "\[boss\] victory over kilnwraith e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss2)"; do
     grep -q -- "$want" "$D/boss2-solo.log" || fail "solo Kilnwraith: missing '$want'"
   done

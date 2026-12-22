@@ -56,7 +56,7 @@ conveyors, breakables and moving platforms.
   see; **Total level** (the sum) unlocks relic slots. Character menu -> Skills. Full details in
   [SKILLS.md](SKILLS.md).
 - **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown, from gear and
-  skill trees (no automatic growth).
+  skill trees (no automatic growth). How gear adds up: [Gear stats](#gear-stats).
 - **Weapons** come in 8 melee classes (short blade, long blade, hammer, spear, dagger, axe, staff,
   scythe) that change hitbox reach, swing speed, damage and knockback, and 3 ranged ones (bow,
   arbalest, sling: [RANGED.md](RANGED.md)). Pell sells a training weapon of every class from
@@ -109,6 +109,68 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   `godot/data/skills.json`. The balance simulation is described in
   [DEVELOPMENT.md](DEVELOPMENT.md#tests).
 
+## Gear stats
+
+A piece of gear gives **base x rarity x level curve + affixes** (`Item::stats`,
+`logic/items.rs`):
+
+- **Base** is the item's table; `ItemDef::base_level` says which item level it is written for: 1
+  for looted gear (`ITEM_DB`), the level it is worn at for forged gear (`req` in
+  `godot/data/professions.json`).
+- **Level curve**: 1 + 6% per item level, *relative to the base level*: `(100 + 6 x (ilvl - 1)) /
+  (100 + 6 x (base_level - 1))`. So a level counts once. A forged piece gives exactly its table
+  at its own level; new gear (weapons too) should follow the same rule.
+- **Rarity**: x1, 1.1, 1.2, 1.35, 1.5 (common to legendary). **Affixes** are stored as rolled
+  (+25% of the level-1 roll per item level; upgrades don't change them). An **upgrade** (+1 to
+  +10) is one item level.
+- **Defence** takes `def / (def + 20)` off a hit up to 10 Defence (a third); beyond that each
+  point is worth less, towards a ceiling of 60% (20: 45%, 40: 52%, 70: 56%, 120: 57%)
+  (`stats::mitigation`). A guard's shell gains a point of absorption per point of Defence up to
+  10, then at most 10 more.
+
+**Forged gear against typical gear** (`balance_model::TYPICAL_SET`: uncommon, short blade, helm,
+coat, boots; a forged set adds its cape). Short blade, average of 24 affix rolls, the zone of
+that level; "best loot" is the strongest looted uncommon piece of every slot, "best" is every forged piece Epic, +10, with a trinket. Before = item levels counted twice
+and Defence without a ceiling.
+
+| Level | Set | Kill (s) before | after | Hits to die before | after | Damage x typical before | after | Hits x typical before | after |
+|---|---|---|---|---|---|---|---|---|---|
+| 5 | typical | 3.3 | 3.3 | 8.6 | 8.6 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 15 | typical | 3.0 | 3.0 | 10.2 | 10.2 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 15 | best loot | 1.7 | 1.7 | 35.1 | 22.5 | 1.71 | 1.71 | 3.44 | 2.20 |
+| 15 | Tempered | 2.0 | 2.0 | 50.2 | 24.2 | 1.47 | 1.47 | 4.91 | 2.37 |
+| 15 | Tempered, best | 0.8 | 1.0 | 124.0 | 38.4 | 3.52 | 2.99 | 12.15 | 3.76 |
+| 30 | typical | 2.8 | 2.8 | 10.6 | 10.3 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 30 | best loot | 1.8 | 1.8 | 39.2 | 21.0 | 1.54 | 1.54 | 3.71 | 2.04 |
+| 30 | Tempered | 2.0 | 1.8 | 55.7 | 22.6 | 1.42 | 1.58 | 5.27 | 2.19 |
+| 30 | Tempered, best | 0.9 | 1.0 | 134.6 | 31.7 | 3.19 | 2.90 | 12.74 | 3.08 |
+| 30 | Cinderforged | 1.1 | 1.7 | 96.3 | 23.5 | 2.63 | 1.66 | 9.11 | 2.29 |
+| 30 | Cinderforged, best | 0.6 | 0.9 | 187.2 | 32.2 | 4.46 | 3.14 | 17.71 | 3.13 |
+| 45 | typical | 2.7 | 2.7 | 8.6 | 7.8 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 45 | best loot | 1.7 | 1.7 | 34.0 | 14.8 | 1.59 | 1.59 | 3.97 | 1.90 |
+| 45 | Tempered | 1.9 | 1.7 | 49.5 | 16.4 | 1.42 | 1.56 | 5.77 | 2.11 |
+| 45 | Tempered, best | 0.8 | 0.9 | 127.6 | 23.4 | 3.22 | 2.92 | 14.88 | 2.99 |
+| 45 | Cinderforged | 1.0 | 1.6 | 91.8 | 17.0 | 2.71 | 1.68 | 10.71 | 2.17 |
+| 45 | Cinderforged, best | 0.6 | 0.8 | 176.5 | 23.8 | 4.43 | 3.18 | 20.59 | 3.04 |
+| 45 | Galeborn | 0.9 | 1.5 | 130.2 | 17.7 | 3.03 | 1.78 | 15.19 | 2.27 |
+| 45 | Galeborn, best | 0.6 | 0.8 | 256.5 | 24.8 | 4.66 | 3.26 | 29.92 | 3.17 |
+| 55 | typical | 3.5 | 3.5 | 7.2 | 6.4 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 55 | best loot | 2.2 | 2.2 | 32.7 | 12.8 | 1.62 | 1.62 | 4.57 | 1.99 |
+| 55 | Tempered | 2.4 | 2.2 | 47.8 | 14.4 | 1.46 | 1.63 | 6.68 | 2.25 |
+| 55 | Tempered, best | 1.1 | 1.2 | 127.9 | 20.6 | 3.30 | 3.03 | 17.89 | 3.22 |
+| 55 | Cinderforged | 1.2 | 2.0 | 91.6 | 14.8 | 2.88 | 1.74 | 12.80 | 2.31 |
+| 55 | Cinderforged, best | 0.8 | 1.1 | 174.4 | 21.0 | 4.57 | 3.22 | 24.39 | 3.28 |
+| 55 | Galeborn | 1.1 | 1.9 | 130.8 | 15.5 | 3.16 | 1.88 | 18.29 | 2.42 |
+| 55 | Galeborn, best | 0.7 | 1.1 | 245.3 | 21.9 | 4.80 | 3.35 | 34.30 | 3.41 |
+| 55 | Tidewrought | 1.0 | 1.8 | 158.5 | 16.1 | 3.58 | 1.94 | 22.17 | 2.51 |
+| 55 | Tidewrought, best | 0.7 | 1.0 | 291.7 | 22.8 | 5.39 | 3.46 | 40.79 | 3.56 |
+
+`forged_gear_is_strong_not_invincible` (`logic/balance_sim.rs`) holds every tier, weapon class
+and level to it: a current tier kills 1.35-2 times as fast as typical gear of the level and
+class and takes 1.8-2.6 times as many hits, each tier beats the last, and the best a forge can
+make stays under 4.3 and 4.8 times; `forged_tables_hold_the_stats_of_their_level` holds the
+tables to the rule.
+
 ## Abilities, relics and statuses
 
 - **Kindle** (the second resource, a warm orange meter) fills when your hits land (more for
@@ -138,8 +200,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   draw **Fantail** (three at once). Arbalest: one heavy bolt, better from afar, cranked faster
   standing still; full draw **Throughbolt** (pierces, staggers). Sling: stones that skip off walls
   and floors, harder each time, and come back if they skipped before they hit; full draw
-  **Shatterstone** (bursts). They kill as fast as melee weapons in ordinary fights and take a
-  little longer on bosses played from safety; nothing bounces you off a down-shot.
+  **Shatterstone** (bursts). They kill about as fast as melee weapons; a boss's thick
+  hide takes only part of a shot; nothing bounces you off a down-shot.
 - **Relics** (`godot/data/relics.json`, 37; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
@@ -216,13 +278,18 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   Details and numbers: [RANGED.md](RANGED.md), "Foes at range".
 - **The Soughmother** (the Soughing Throat, the Galewell): a vast wind-ray that glides above
   the floor, just in reach of a jump and an up-slash (the throat's two updrafts carry you up to
-  her). Swoop (a dipping sweep marked by a line), Lances (a wind-lance marked on every player,
-  more per phase), Inhale (she sinks low and pulls every player toward her mouth, each client
-  pulling its own player from her replicated state; her gills open and she takes extra damage
-  while she inhales; it ends with a gust wave both ways), Squall (she lands and beats gust waves
-  along the floor: jump them; the longest opening), from phase 2 Summon (galeshrikes and
-  hushmotes sleeping in the arena), in phase 3 Shards (the roof gives: debris on marked spots
-  around everyone). Same boss framework as the others (intro, sealed gate, stagger, co-op
+  her). Swoop (a dipping sweep marked by a line; from phase 2 she comes round for a second pass
+  with its own line), Lances (a wind-lance marked on every player, more per phase; from phase 2 a
+  second volley marked where you are by then), Inhale (she sinks low and pulls every player
+  toward her mouth, each client pulling its own player from her replicated state; her gills open
+  and she takes extra damage while she inhales; from phase 2 the draught also drags a marked gust
+  wave in along the floor from each side; it ends with a gust wave both ways), Squall (she rears
+  up over you, marks the floor beneath her in red and drops on it, then beats gust waves along the
+  floor, both ways from phase 2: jump them; the longest opening), from phase 2 Summon (galeshrikes
+  and hushmotes sleeping in the arena; she goes straight on to her next move), in phase 3 Shards
+  (the roof gives: debris on marked spots around everyone, still falling as her next move winds
+  up). Standing under her is not safe. Same boss framework as the others (intro, sealed gate,
+  stagger, co-op
   scaling, late join, hand-over, first-kill reward, rematch); her own theme.
 - **The Falselight** (the False Harbour, the Slackwater): a hermit leviathan wearing a drowned
   lighthouse. Pincer (a raised claw, then a lunging snap), Beam (a thin line to a locked point,
@@ -282,7 +349,7 @@ fire, keep to the boss rather than chase its minions); the arena fixes above; th
 
 (HP before level scaling; at the arenas' levels the Colossus has 63,840, the Kilnwraith 33,696,
 the Soughmother 38,272 solo.) The balance model's hittable share of a fight is now 0.65 for the
-Kilnwraith and 0.6 for the Soughmother (0.85 for the Colossus): its 200 s estimates assumed both
+Kilnwraith and 0.5 for the Soughmother (0.85 for the Colossus): its 200 s estimates assumed both
 stood still far more than they do.
 
 Again after the art pass (first biome and the Colossus redrawn, every boss holding its wind-up
@@ -299,7 +366,7 @@ attempt without a fall (Colossus 2:50, Kilnwraith 2:13, Soughmother 4:32), as in
 before it (2:23-3:24): a pair is clearly stronger than one, as the HP scaling intends.
 
 With 25 minutes (as the `critical-path` stage now allows; measured just before the art pass), the
-Colossus run of seed 30, which had not won in 15, did so on its fifth attempt (17:49). The Soughmother is now easier than aimed for (won
+Colossus run of seed 30, which had not won in 15, did so on its fifth attempt (17:49). The Soughmother was then easier than aimed for ([since changed](#the-soughmother-made-harder); won
 at the first attempt every time); its contact damage 3 -> 4 changed nothing measurable (5 of 5
 first attempts, 5:00-6:01), so it was left at 3: what would make it harder is a designer's call
 (more of its gale lance and squall waves rather than HP, which would stretch the fight past 5
@@ -309,6 +376,68 @@ Read with care: the pilot never learns between attempts and dodges by dice, so a
 boss faster than these attempt counts say; it also takes potions at 35 % HP and never retreats to
 heal. Wins in one or two attempts at the Colossus and the Soughmother may be easier than the
 3-6 attempts aimed for; fights of 3.5-5.5 minutes are in the 2-5 minute target.
+
+#### The Soughmother made harder
+
+Measured again before the change, on main with the Slackwater's relics in the pilot's kit
+(`scripts/boss_measure.sh`), she already took 1-3 attempts where she was won (5 of 7 runs in 15
+minutes). The logs said why she was easy: 12 hits staggered her, five times a minute, so she spent
+24 % of the fight stunned and 42 % recovering or idle; about one swoop in five and one lance volley
+in five hit; and the pilot could stand on the floor right under her. An old fault also made her squall harsher
+than written: its waves left 0.3 s apart instead of 0.6 s (its timer ran twice as fast).
+
+| | Before | After |
+|---|---|---|
+| Swoop | one pass | two passes from phase 2, the second with its own line and 0.7 s wind-up |
+| Lances | one volley, damage 8 | a second volley 0.9 s later from phase 2, marked anew; damage 6 |
+| Inhale | gust waves only as it ends | from phase 2 a gust wave from either side as well, marked 0.7 s before it moves |
+| Squall | settles on the floor (wind-up 0.7 s); 1 / 2 / 3 waves, to one side until phase 3 | drops on a marked spot (0.95 s, a hard hit); 2 / 2 / 3 waves 0.75 s apart, both ways from phase 2; wave damage 5 (was 7) |
+| Summon, Shards | a pause after | straight into the next move (from phase 2; phase 3) |
+| Stagger, pauses | 12 hits; recover 0.9 s, cooldown 1.1 s | 18 hits; 0.7 s, 0.8 s |
+| HP, contact, attack | 2600, 3, 9 | 2050, 2, 7 |
+
+`BOSSES=soughmother RUNS=8 SECS=1500 scripts/boss_measure.sh` (25 minutes each, so that a run is not
+cut off mid-streak), and parties in real time over a relay (measured at HP 2150):
+
+| Players | Runs | Won | Attempts to the win (per run) | Winning fight |
+|---|---|---|---|---|
+| 1 | 8 | 8 | 5, 1, 4, 3, 1, 5, 1, 3 (6 of them within 15 minutes) | 3:42-4:54 |
+| 2 | 3 | 3 | 1, 1, 1 (3 falls in all, revived) | 2:56-3:26 |
+| 4 | 3 | 3 | 1, 1, 1 (no falls) | 2:11-2:39 |
+
+The luck of a run is wide: at HP 2150 ten 15-minute runs gave 7 wins (1-3 attempts, 4:18-5:41), but
+two 25-minute ones gave none in 7 and 8 attempts, which is why it went down to 2050.
+
+#### All four, after the gear stats change
+
+`scripts/boss_measure.sh`, solo, runs of up to 25 minutes; "Attempts a win" is all attempts of all
+runs over the wins, so runs cut off without a win count.
+
+| Boss (level) | Typical: won | Attempts (per run) | Attempts a win | Winning fight | Forged: winning fight (5 of 5, first attempt) |
+|---|---|---|---|---|---|
+| Lantern Colossus (30) | 5 of 5 | 1, 3, 4, 1, 3 | 2.4 | 3:40-3:58 | 2:49-4:46, mean 3:47 |
+| Kilnwraith (42) | 4 of 5 | 2, 3, 1, - (7, best 1 % left), 1 | 3.5 | 3:50-4:10 | 1:49-2:47, mean 2:15 |
+| Soughmother (50) | 7 of 10 | - (7, best 0 % left), 2, - (7, best 13 % left), 3, 1, 1, 2, - (8, best 9 % left), 3, 1 | 5.0 | 3:50-4:54 | 1:45-2:56, mean 2:10 |
+| Falselight (58) | 5 of 5 | 4, 4, 4, 3, 1 | 3.2 | 4:57-5:31 | 1:35-2:56, mean 2:19 |
+
+What changed for the Kilnwraith and the Falselight: a longer health bar and lighter blows, so that
+a forged set still meets a fight (with the new gear stats but their old numbers, one beat the Falselight in 0:52-0:54 and the Kilnwraith
+in 1:19-1:29) while a typical character's odds stay the same or better. On main the typical character
+beat the Falselight in 3 of 10 fifteen-minute runs (59 attempts, 20 a win) and the Kilnwraith in 7 of
+10; the Colossus is untouched and measures the same (10 of 10 before and after).
+
+| | Before | After |
+|---|---|---|
+| Kilnwraith | HP 2700, contact 4, attack 9, ember bolt 7, trail flames 3 | HP 3400, contact 3, attack 7, ember bolt 6, trail flames 2 |
+| Falselight | HP 3000, contact 2, attack 7, beam 7, barnacle 6, flare 8, wave 8; cooldown and recover 0.9 s; helpers 2 / 3 (phase 2 / 3) | HP 5400, contact 1, attack 2, beam 2, barnacle 2, flare 3, wave 2; cooldown 1.35 s, recover 1.2 s; helpers 1 / 2 |
+
+Parties (one run each, real time over a relay) won at the first attempt: two players the Kilnwraith in
+3:00, the Soughmother in 3:18, the Falselight in 3:56; four the Soughmother in 2:15.
+
+In forged gear (`GEAR=forged`: the level's best tier as forged, no upgrades) every run is won at the
+first attempt; fully upgraded Epic sets are about
+1.8 times as fast again in the balance model. (The typical character of level 30 happens to roll
+Attack on its gear and hits about half again as hard as the average roll, which is why Cinderforged gear hardly shortens the Colossus.)
 
 
 ## The Sounding (endgame)

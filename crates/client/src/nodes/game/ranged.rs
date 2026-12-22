@@ -999,7 +999,13 @@ impl Game {
         if f.shard {
             pct = pct * ranged::SHARD_PCT / 100;
         }
-        let damage = self.test_hit_mul((damage * pct.max(1) / 100).max(1));
+        // (A boss's hide: taken off here, so the number shown is what it costs it.)
+        let hide = s
+            .enemies
+            .get(&eid)
+            .map_or(100, |e| e.bind().brain().def.shot_pct);
+        let damage = damage * pct.max(1) / 100 * hide / 100;
+        let damage = self.test_hit_mul(damage.max(1));
         // Pushed along the flight: a guard's side decides like a slash from there.
         let c = &s.combat.tuning.combat;
         let mut force = c.knockback_side[0].abs() * weapon_knock.clamp(0.3, 3.0) * more_knock;

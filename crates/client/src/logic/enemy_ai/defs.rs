@@ -147,11 +147,17 @@ pub struct BossParams {
     pub hover: f32,
     pub swoop_windup: f32,
     pub swoop_speed: f32,
+    /// Passes per swoop by phase, and the wind-up of the ones after the first.
+    pub swoop_passes: Vec<u8>,
+    pub swoop_return: f32,
     pub lance_windup: f32,
     /// Lances per player by phase.
     pub lance_count: Vec<u8>,
     pub lance_delay: f32,
     pub lance_spread: f32,
+    /// Volleys per lances move by phase, and the seconds between them.
+    pub lance_volleys: Vec<u8>,
+    pub lance_gap: f32,
     pub inhale_windup: f32,
     pub inhale_time: f32,
     /// Inhale pull on players (px/s added to their target speed, near the mouth).
@@ -264,10 +270,14 @@ impl Default for BossParams {
             hover: 60.0,
             swoop_windup: 0.8,
             swoop_speed: 300.0,
+            swoop_passes: vec![1],
+            swoop_return: 0.7,
             lance_windup: 0.6,
             lance_count: vec![1, 2, 3],
             lance_delay: 1.0,
             lance_spread: 44.0,
+            lance_volleys: vec![1],
+            lance_gap: 0.9,
             inhale_windup: 0.9,
             inhale_time: 2.2,
             inhale_pull: 110.0,
@@ -549,6 +559,9 @@ impl Default for AiParams {
     }
 }
 
+fn hundred() -> i32 {
+    100
+}
 fn one() -> f32 {
     1.0
 }
@@ -599,6 +612,10 @@ pub struct EnemyDef {
     /// Hits don't interrupt its attacks (heavy enemies).
     #[serde(default)]
     pub poise: bool,
+    /// What a ranged weapon's shot does to it, percent: the hides of bosses are thick, and
+    /// something that large is never missed (docs/RANGED.md, "Thick hides").
+    #[serde(default = "hundred")]
+    pub shot_pct: i32,
     #[serde(default = "hit_stun")]
     pub hit_stun: f32,
     /// Loot rolls on a kill (the boss bursts).

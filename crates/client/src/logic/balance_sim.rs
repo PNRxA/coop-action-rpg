@@ -15,6 +15,7 @@ use super::bounties;
 use super::enemy_ai::enemy_def;
 use super::items::{Item, RED_TONIC};
 use super::loot::{Drop, KillCtx, Rng, roll_kill_in};
+use super::stats::WeaponClass;
 use super::world::WorldDef;
 use crate::nodes::sheet_sprite::enemy_kind_id as kind_id_for_key;
 
@@ -95,7 +96,7 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
 
 /// Highest character level simulated: the skill cap. Zones above it (the Slackwater, 51-58) are
 /// simulated for a character at the cap in gear of the zone's item level ([`model::typical`]);
-/// what forged tier IV and V sets do there is `forged_sets_at_the_cap`.
+/// what forged sets do is `forged_gear_is_strong_not_invincible`.
 const SIM_MAX: u16 = 50;
 
 fn simulate() -> Vec<Row> {
@@ -725,78 +726,200 @@ fn consumables_dont_trivialise_fights() {
     }
 }
 
-/// What a full forged set (Rare, item level 50) does to a fight at the level cap, against the
-/// zone's typical uncommon gear: tier V is one modest step over tier IV, for every weapon
-/// class. (Forged sets are far above the typical gear the `sim` bounds are tuned for: item
-/// level multiplies their larger base stats. The printed table shows how far.)
-#[test]
-fn forged_sets_at_the_cap() {
-    use coop_protocol::EquipSlot;
-    let set = |level: u16, weapon: u16, armour: u16| {
-        let mut c = model::typical(level);
-        for (slot, def) in [
-            (EquipSlot::Weapon, weapon),
-            (EquipSlot::Head, armour),
-            (EquipSlot::Body, armour + 1),
-            (EquipSlot::Legs, armour + 2),
-        ] {
-            model::wear(&mut c, slot, def, Rarity::Rare, SIM_MAX);
+/// Damage per second, hits survived, Max HP and Defence of a character in `set` at
+/// `level`, averaged over many affix rolls (one roll swings a lot).
+fn gear_power(
+    set: &model::GearSet,
+    class: WeaponClass,
+    level: u16,
+    upgrades: u16,
+    kinds: &[String],
+) -> [f64; 4] {
+    const ROLLS: u32 = 24;
+    let mut sum = [0.0f64; 4];
+    // (The relic choice hardly depends on the rolls and is the slow part.)
+    let mut worn = None;
+    for seed in 0..ROLLS {
+        let c = model::geared(set, class, level, upgrades, seed);
+        let worn = worn.get_or_insert_with(|| model::best_relics(&c));
+        let (b, a) = model::dps(&c, worn);
+        let p = c.combat();
+        for (s, v) in sum.iter_mut().zip([
+            b + a,
+            model::hits_to_die(&c, kinds, level),
+            f64::from(p.max_hp),
+            f64::from(p.defence),
+        ]) {
+            *s += v / f64::from(ROLLS);
         }
-        c
+    }
+    sum
+}
+
+/// Forged gear against the typical gear of the same level and weapon class, at every tier: a
+/// clear reward (kills 1.35-2 times as fast, takes 1.8-2.6 times as many hits), never
+/// invincible, each tier a step over the last, and the best a forge can make (every piece fine,
+/// +10, a trinket) still mortal.
+#[test]
+fn forged_gear_is_strong_not_invincible() {
+    let farms = farms();
+    // The level each tier is met at, the levels of the printed table, the skill cap's zones.
+    let levels = [5u16, 15, 20, 30, 38, 45, 50, 55];
+    let print = [5u16, 15, 30, 45, 55];
+    let check = |level: u16| -> String {
+        let farm = farms.iter().rev().find(|f| f.level <= level).expect("farm");
+        let hp = model::enemy_hp(&farm.kinds, level);
+        let mut out = String::new();
+        for class in WeaponClass::ALL {
+            let power = |set: &model::GearSet, up| gear_power(set, class, level, up, &farm.kinds);
+            let mut line = |name: &str, p: [f64; 4], base: [f64; 4]| {
+                if class == WeaponClass::ShortBlade && print.contains(&level) {
+                    out += &format!(
+                        "{level:>3} {name:<16} {:>5.1} {:>8.1} {:>6.0} {:>4.0}   x{:<5.2} x{:.2}\n",
+                        hp / p[0],
+                        p[1],
+                        p[2],
+                        p[3],
+                        p[0] / base[0],
+                        p[1] / base[1]
+                    );
+                }
+            };
+            let typical = power(&model::TYPICAL_SET, 0);
+            line("typical", typical, typical);
+            let loot = (level >= model::LOOT_SET.level).then(|| power(&model::LOOT_SET, 0));
+            if let Some(p) = loot {
+                line("best loot", p, typical);
+            }
+            let mut last: Option<[f64; 4]> = None;
+            let tiers = model::FORGED_SETS.iter().filter(|s| s.level <= level);
+            for set in tiers {
+                let at = format!("level {level} {class:?} {}", set.name);
+                let p = power(set, 0);
+                line(set.name, p, typical);
+                let (kill, live) = (p[0] / typical[0], p[1] / typical[1]);
+                // (A tier the character has outgrown may fall back a little.)
+                let current = model::forged_for(level).is_some_and(|s| s.level == set.level);
+                let least = if current { 1.35 } else { 1.3 };
+                assert!((least..=2.0).contains(&kill), "{at}: kills x{kill:.2}");
+                assert!((1.8..=2.6).contains(&live), "{at}: hits x{live:.2}");
+                if let Some(l) = last {
+                    let (kill, live) = (p[0] / l[0], p[1] / l[1]);
+                    assert!(kill >= 1.03, "{at}: kills x{kill:.2} of the last tier");
+                    assert!(live >= 1.02, "{at}: hits x{live:.2} of the last tier");
+                }
+                last = Some(p);
+                // The best a forge can make of it.
+                let best = model::GearSet {
+                    rarity: Rarity::Epic,
+                    trinket: Some(603),
+                    ..*set
+                };
+                let p = power(&best, 10);
+                line("  epic, +10", p, typical);
+                let (kill, live) = (p[0] / typical[0], p[1] / typical[1]);
+                assert!(kill <= 4.3, "{at} at its best: kills x{kill:.2}");
+                assert!(live <= 4.8, "{at} at its best: hits x{live:.2}");
+            }
+        }
+        out
     };
-    let total = |c: &super::character::Character| {
-        let (b, a) = model::dps(c, &model::best_relics(c));
-        b + a
+    let tables: Vec<String> = std::thread::scope(|s| {
+        let runs: Vec<_> = levels
+            .map(|l| {
+                s.spawn({
+                    let check = &check;
+                    move || check(l)
+                })
+            })
+            .into();
+        runs.into_iter()
+            .map(|r| r.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
+    });
+    eprintln!("lvl set                ttk hits2die max hp  def   kills  hits (x typical)");
+    for t in tables {
+        eprint!("{t}");
+    }
+    for (key, boss_hp, level) in model::bosses() {
+        let set = model::forged_for(level).expect("every boss is past tier II");
+        let secs = |set, up| {
+            boss_hp
+                / gear_power(
+                    set,
+                    WeaponClass::ShortBlade,
+                    level,
+                    up,
+                    std::slice::from_ref(&key),
+                )[0]
+        };
+        let (typical, forged) = (secs(&model::TYPICAL_SET, 0), secs(set, 0));
+        eprintln!(
+            "boss {key}: typical {typical:.0} s, {} {forged:.0} s",
+            set.name
+        );
+    }
+}
+
+/// The rule the forged tables follow: a level counts once, so what a forged piece gives at the
+/// level it is worn at is its table, and per level of the curve every tier is a step over the
+/// last and over the best looted piece of its slot.
+#[test]
+fn forged_tables_hold_the_stats_of_their_level() {
+    use super::items::{item_def, level_pct};
+    use super::stats::Stat;
+    // A stat of an item per 100 % of the level curve.
+    let per = |id: u16, s: Stat| {
+        let d = item_def(id).expect("item");
+        let v: i32 = d.base.iter().filter(|b| b.0 == s).map(|b| b.1).sum();
+        f64::from(v) * 100.0 / f64::from(level_pct(d.base_level))
     };
-    eprintln!("lvl zone              set          ttk hits2die");
-    for farm in farms().iter().filter(|f| f.level >= SIM_MAX - 2) {
-        let hp = model::enemy_hp(&farm.kinds, farm.level);
-        for (name, c) in [
-            ("typical", model::typical(farm.level)),
-            ("galeborn", set(farm.level, 1421, 1521)),
-            ("tidewrought", set(farm.level, 1431, 1531)),
-        ] {
-            eprintln!(
-                "{:>3} {:<17} {name:<11} {:>4.1} {:>8.1}",
-                farm.level,
-                farm.id,
-                hp / total(&c),
-                model::hits_to_die(&c, &farm.kinds, farm.level)
+    let plain = |id: u16, ilvl: u16| {
+        let mut it = Item::new(id, 1);
+        it.ilvl = ilvl;
+        it.stats()
+    };
+    for (i, set) in model::FORGED_SETS.iter().enumerate() {
+        let armour = [set.head, set.body, set.legs];
+        for id in WeaponClass::ALL
+            .into_iter()
+            .map(|c| set.weapon_of(c))
+            .chain(armour)
+        {
+            let d = item_def(id).expect("forged item");
+            assert_eq!(d.base_level, d.level_req, "{}", d.name);
+            for (s, v) in d.base {
+                assert_eq!(plain(id, d.level_req).get(*s), *v, "{}", d.name);
+            }
+            // Ten levels up is a step, not another tier's worth of stats twice over.
+            let (at, up) = (plain(id, d.level_req), plain(id, d.level_req + 10));
+            let main = d.base[0].0;
+            assert!(up.get(main) > at.get(main), "{}", d.name);
+            assert!(up.get(main) * 10 <= at.get(main) * 15, "{}", d.name);
+        }
+        for class in WeaponClass::ALL {
+            let (forged, looted) = (
+                per(set.weapon_of(class), Stat::Attack),
+                per(model::TYPICAL_SET.weapon_of(class), Stat::Attack),
+            );
+            assert!(
+                (1.1..=1.85).contains(&(forged / looted)),
+                "{} {class:?}: x{:.2} of the looted one",
+                set.name,
+                forged / looted
             );
         }
-    }
-    let (_, boss_hp, level) = model::bosses()
-        .into_iter()
-        .find(|(k, ..)| k == "falselight")
-        .expect("the Falselight is simulated");
-    for (name, w, a) in [("galeborn", 1421, 1521), ("tidewrought", 1431, 1531)] {
-        let secs = boss_hp / total(&set(level, w, a));
-        eprintln!("falselight in {name}: {secs:.0} s");
-    }
-    for class in super::stats::WeaponClass::ALL {
-        let (w4, w5) = (weapon_of(class, 4), weapon_of(class, 5));
-        let armed = |weapon, armour| {
-            let mut c = model::typical_with(SIM_MAX, class);
-            for (slot, def) in [
-                (EquipSlot::Weapon, weapon),
-                (EquipSlot::Head, armour),
-                (EquipSlot::Body, armour + 1),
-                (EquipSlot::Legs, armour + 2),
-            ] {
-                model::wear(&mut c, slot, def, Rarity::Rare, SIM_MAX);
+        if let Some(last) = i.checked_sub(1).map(|i| &model::FORGED_SETS[i]) {
+            for s in [Stat::MaxHp, Stat::Defence] {
+                let sum = |set: &model::GearSet| -> f64 {
+                    [set.head, set.body, set.legs]
+                        .iter()
+                        .map(|id| per(*id, s))
+                        .sum()
+                };
+                assert!(sum(set) >= sum(last) * 0.98, "{} {s:?}", set.name);
             }
-            c
-        };
-        let (four, five) = (armed(w4, 1521), armed(w5, 1531));
-        let dps = total(&five) / total(&four);
-        let (p4, p5) = (four.combat(), five.combat());
-        let hp = f64::from(p5.max_hp) / f64::from(p4.max_hp);
-        eprintln!(
-            "{:<24} dps x{dps:.2}, max hp x{hp:.2}",
-            Item::new(w5, 1).display_name()
-        );
-        assert!((1.05..=1.35).contains(&dps), "weapon {w5}: x{dps:.2}");
-        assert!((1.02..=1.25).contains(&hp), "max hp x{hp:.2}");
+        }
     }
 }
 
@@ -835,13 +958,13 @@ fn armed(level: u16, tier: usize, class: super::stats::WeaponClass) -> super::ch
     c
 }
 
-/// DPS of every class at a level and tier: (short blade, mean of the melee classes, ranged).
-fn class_dps(level: u16, tier: usize, stance: model::Stance) -> (f64, f64, [f64; 3]) {
+/// Zone DPS as played of every class at a level and tier: (short blade, mean of the melee
+/// classes, ranged).
+fn class_dps(level: u16, tier: usize) -> (f64, f64, [f64; 3]) {
     use super::stats::WeaponClass as W;
     let dps = |class| {
         let c = armed(level, tier, class);
-        let (b, a) = model::dps_in(&c, &model::best_relics(&c), stance);
-        b + a
+        model::played(&c, &model::best_relics(&c), None, model::Stance::Ordinary)
     };
     let melee: Vec<f64> = W::ALL
         .into_iter()
@@ -852,19 +975,19 @@ fn class_dps(level: u16, tier: usize, stance: model::Stance) -> (f64, f64, [f64;
     let mean = melee.len() as f64 / melee.iter().map(|d| 1.0 / d).sum::<f64>();
     (melee[0], mean, W::RANGED.map(dps))
 }
-/// Ranged weapons kill as fast as melee ones, give or take: within 15% of the short blade the
-/// model plays and of the mean of the eight melee classes, at every tier; bosses played from
-/// the greatest distance take 5-20% longer than the melee average. Ratios only: the bounds hold
-/// whatever a point of Attack is worth.
+
+/// Ranged weapons kill about as fast as melee ones, as played ([`model::played`], calibrated on
+/// the pilot): in zones within 15% of the short blade the model plays and of the mean of the
+/// eight melee classes, at every tier. Ratios only: the bounds hold whatever a point of Attack
+/// is worth.
 #[test]
 fn ranged_keeps_pace_with_melee() {
-    use model::Stance;
     let pct = |r: f64| (r * 100.0).round();
-    eprintln!("time to kill, melee = 100       vs short blade           vs melee mean");
+    eprintln!("zones: time to kill, melee = 100     vs short blade        vs melee mean");
     eprintln!("lvl tier                     bow arbalest sling      bow arbalest sling");
     let mut out = Vec::new();
     for (level, tier) in [(5, 1), (15, 2), (30, 3), (42, 3), (44, 4), (50, 5), (56, 5)] {
-        let (blade, mean, ranged) = class_dps(level, tier, Stance::Ordinary);
+        let (blade, mean, ranged) = class_dps(level, tier);
         let vs = |m: f64| ranged.map(|d| m / d);
         let (a, b) = (vs(blade), vs(mean));
         eprintln!(
@@ -884,33 +1007,92 @@ fn ranged_keeps_pace_with_melee() {
             }
         }
     }
-    eprintln!("bosses, from safety          bow arbalest sling");
-    for (key, _, level) in model::bosses() {
-        let tier = match level {
-            0..=13 => 1,
-            14..=29 => 2,
-            30..=43 => 3,
-            44..=49 => 4,
-            _ => 5,
-        };
-        let (blade, mean, ranged) = class_dps(level, tier, Stance::Safe);
-        // The reference is halfway between the two (in seconds). Their hittable share of the
-        // fight is taken as the melee one: what a shooter gains on a gliding boss goes into
-        // keeping away.
-        let r = ranged.map(|d| d.recip() / ((blade.recip() + mean.recip()) / 2.0));
-        eprintln!(
-            "{key:<12} {level:>3} {:>15} {:>6} {:>6}",
-            pct(r[0]),
-            pct(r[1]),
-            pct(r[2])
-        );
-        for (i, r) in r.into_iter().enumerate() {
-            if !(1.05..=1.20).contains(&r) {
-                out.push(format!("{key}: ranged {i} x{r:.2} from safety"));
+    assert!(out.is_empty(), "{}", out.join("\n"));
+}
+
+/// DPS on each boss as a share of the short blade's: (from the liked distance, from afar), by
+/// ranged class, for the character the pilot plays (`pilot/preset.rs`).
+fn boss_shares() -> Vec<(String, [[f64; 3]; 2])> {
+    use super::stats::WeaponClass as W;
+    use model::Stance;
+    model::bosses()
+        .into_iter()
+        .map(|(key, _, level)| {
+            let dps = |class, stance| {
+                let c = model::typical_with(level, class);
+                model::played(&c, &model::best_relics(&c), Some(&key), stance)
+            };
+            let blade = dps(W::ShortBlade, Stance::Boss);
+            let of = |stance| W::RANGED.map(|c| dps(c, stance) / blade);
+            let shares = [of(Stance::Boss), of(Stance::Safe)];
+            (key, shares)
+        })
+        .collect()
+}
+
+/// Bosses, as played: from the distance a family likes it does 85-100% of the melee DPS on
+/// average over the three, from the greatest distance 80-95%; no family is far off on any boss,
+/// and over the four bosses they are within 12% of each other.
+#[test]
+fn shooting_a_boss_is_no_shortcut() {
+    let shares = boss_shares();
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let mut out = Vec::new();
+    eprintln!("DPS, melee = 1      bow arbalest sling   from afar: bow arbalest sling");
+    for (key, [liked, afar]) in &shares {
+        eprintln!("{key:<12} {liked:>8.2?} {afar:>8.2?}");
+        for (what, r, lo, hi) in [("liked", liked, 0.85, 1.0), ("afar", afar, 0.8, 0.95)] {
+            let m = mean(r);
+            if !(lo..=hi).contains(&m) {
+                out.push(format!("{key} {what}: x{m:.2} on average"));
+            }
+            for v in r {
+                if !(lo - 0.15..=hi + 0.15).contains(v) {
+                    out.push(format!("{key} {what}: a family at x{v:.2}"));
+                }
             }
         }
     }
+    let families: Vec<f64> = (0..3)
+        .map(|i| mean(&shares.iter().map(|s| s.1[0][i]).collect::<Vec<_>>()))
+        .collect();
+    eprintln!("families {families:.2?}");
+    let (lo, hi) = families
+        .iter()
+        .fold((f64::MAX, 0.0f64), |(a, b), v| (a.min(*v), b.max(*v)));
+    if hi / lo > 1.12 {
+        out.push(format!("families {families:.2?}"));
+    }
     assert!(out.is_empty(), "{}", out.join("\n"));
+}
+
+/// The model against the pilot: the boss DPS shares it measured (docs/RANGED.md) are what
+/// [`model::played`] says, within 15% per family over the four bosses and per boss over the
+/// three families. Fails after a change to gear, trees or bosses that moves melee and ranged
+/// apart: measure again (docs/RANGED.md, "Measuring again").
+#[test]
+fn the_model_says_what_the_pilot_measured() {
+    const MEASURED: [(&str, [f64; 3]); 4] = [
+        ("colossus", [1.10, 0.89, 0.86]),
+        ("kilnwraith", [0.76, 1.05, 0.86]),
+        ("soughmother", [0.83, 1.11, 0.87]),
+        ("falselight", [0.72, 0.99, 0.85]),
+    ];
+    let shares = boss_shares();
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let near = |a: f64, b: f64, what: &str| {
+        eprintln!("{what}: model {a:.2}, pilot {b:.2}");
+        assert!((0.85..=1.15).contains(&(a / b)), "{what}: {a:.2} / {b:.2}");
+    };
+    for (key, m) in MEASURED {
+        let s = &shares.iter().find(|s| s.0 == key).expect("simulated").1;
+        near(mean(&s[0]), mean(&m), key);
+    }
+    for i in 0..3 {
+        let model = mean(&shares.iter().map(|s| s.1[0][i]).collect::<Vec<_>>());
+        let pilot = mean(&MEASURED.map(|m| m.1[i]));
+        near(model, pilot, ["bow", "arbalest", "sling"][i]);
+    }
 }
 
 /// The rhythm a quiver is for: empty it, move while it fills, come back. For every family, at
@@ -922,7 +1104,7 @@ fn volleys_beat_trickling() {
     let mut out = Vec::new();
     for class in super::stats::WeaponClass::RANGED {
         for (level, tier) in [(5, 1), (30, 3), (50, 5)] {
-            for stance in [Stance::Ordinary, Stance::Safe] {
+            for stance in [Stance::Ordinary, Stance::Boss, Stance::Safe] {
                 let c = armed(level, tier, class);
                 let ways = model::ways(&c, &c.bonuses(), stance);
                 let best = |w| {
@@ -953,4 +1135,28 @@ fn volleys_beat_trickling() {
         }
     }
     assert!(out.is_empty(), "{}", out.join("\n"));
+}
+#[test]
+fn boss_print() {
+    use super::stats::WeaponClass as W;
+    for (key, _, level) in model::bosses() {
+        for class in [W::ShortBlade, W::Bow, W::Arbalest, W::Sling] {
+            let c = model::typical_with(level, class);
+            let worn = model::best_relics(&c);
+            let mut k = c.clone();
+            k.kit.relics = worn.iter().map(|n| Item::new(700 + n, 1)).collect();
+            let b = k.bonuses();
+            for st in [model::Stance::Boss, model::Stance::Safe] {
+                let o = model::basic_in(&k, &b, st);
+                let a = model::abilities(&k, &b, &o);
+                eprintln!(
+                    "B {key:<11} {class:?} {st:?} weapon {:.0} kit {:.0} hits {:.2} played {:.0}",
+                    o.dps - o.dot,
+                    a + o.dot,
+                    o.hits,
+                    model::played(&c, &worn, Some(&key), st)
+                );
+            }
+        }
+    }
 }

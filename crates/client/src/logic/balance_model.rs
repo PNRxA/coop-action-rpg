@@ -15,6 +15,7 @@ use super::kit::RELIC_ITEM_BASE;
 use super::kit::ability::{Caster, ability_damage, cooldown, cost};
 use super::kit::data::{AbilityKind, StatusKind, kit};
 use super::kit::relic::{Bonuses, can_wear};
+use super::loot::Rng;
 use super::skills::SkillSave;
 use super::skills::migrate::{Legacy, migrate};
 use super::stats::{Stat, WeaponClass};
@@ -59,6 +60,141 @@ pub fn wear(c: &mut Character, slot: EquipSlot, def: u16, rarity: Rarity, ilvl: 
         k % n
     });
     c.equipment.insert(slot, it);
+}
+
+/// A whole set of equipment: item ids (`weapon` is the short blade's; the other classes':
+/// [`GearSet::weapon_of`]) and what it comes as.
+#[derive(Debug, Clone, Copy)]
+pub struct GearSet {
+    pub name: &'static str,
+    /// The level it can be worn from.
+    pub level: u16,
+    pub rarity: Rarity,
+    pub weapon: u16,
+    pub head: u16,
+    pub body: u16,
+    pub legs: u16,
+    pub back: Option<u16>,
+    pub trinket: Option<u16>,
+}
+
+impl GearSet {
+    /// The set's weapon for a class: melee follow the short blade's id, ranged have their own
+    /// (plain weapons 131-133, forged 1451-1462, three to a tier).
+    pub fn weapon_of(&self, class: WeaponClass) -> u16 {
+        if let Some(n) = WeaponClass::RANGED.iter().position(|c| *c == class) {
+            return match self.weapon.checked_sub(1401) {
+                Some(tier) => 1451 + tier / 10 * 3,
+                None => 131,
+            } + n as u16;
+        }
+        let n = WeaponClass::ALL.iter().position(|c| *c == class);
+        self.weapon + n.unwrap_or(0) as u16
+    }
+}
+
+/// What [`gear`] wears.
+pub const TYPICAL_SET: GearSet = GearSet {
+    name: "typical",
+    level: 1,
+    rarity: Rarity::Uncommon,
+    weapon: 101,
+    head: 201,
+    body: 301,
+    legs: 401,
+    back: None,
+    trinket: None,
+};
+
+/// The strongest looted piece of every slot.
+pub const LOOT_SET: GearSet = GearSet {
+    name: "best loot",
+    level: 12,
+    rarity: Rarity::Uncommon,
+    weapon: 101,
+    head: 207,
+    body: 310,
+    legs: 407,
+    back: Some(505),
+    trinket: Some(603),
+};
+
+const fn forged(name: &'static str, level: u16, rarity: Rarity, tier: u16) -> GearSet {
+    GearSet {
+        name,
+        level,
+        rarity,
+        weapon: 1401 + tier * 10,
+        head: 1501 + tier * 10,
+        body: 1502 + tier * 10,
+        legs: 1503 + tier * 10,
+        back: Some(1504 + tier * 10),
+        trinket: None,
+    }
+}
+
+/// Every forged tier as its recipes make it.
+pub const FORGED_SETS: [GearSet; 4] = [
+    forged("Tempered", 14, Rarity::Rare, 0),
+    forged("Cinderforged", 30, Rarity::Rare, 1),
+    forged("Galeborn", 44, Rarity::Rare, 2),
+    forged("Tidewrought", 50, Rarity::Rare, 3),
+];
+
+/// The best forged tier a character of `level` can wear.
+pub fn forged_for(level: u16) -> Option<&'static GearSet> {
+    FORGED_SETS.iter().rev().find(|s| s.level <= level)
+}
+
+/// Puts `set` on: made at item level `ilvl` with affixes from `roll`, then upgraded.
+pub fn wear_set(
+    c: &mut Character,
+    set: &GearSet,
+    class: WeaponClass,
+    ilvl: u16,
+    upgrades: u16,
+    mut roll: impl FnMut(u32) -> u32,
+) {
+    let weapon = set.weapon_of(class);
+    for (slot, def) in [
+        (EquipSlot::Weapon, Some(weapon)),
+        (EquipSlot::Head, Some(set.head)),
+        (EquipSlot::Body, Some(set.body)),
+        (EquipSlot::Legs, Some(set.legs)),
+        (EquipSlot::Back, set.back),
+        (EquipSlot::Trinket, set.trinket),
+    ] {
+        let Some(def) = def else {
+            c.equipment.remove(&slot);
+            continue;
+        };
+        let mut it = Item::new(def, 1);
+        it.rarity = set.rarity;
+        it.affixes = roll_affixes(set.rarity, ilvl, &mut roll);
+        it.ilvl = ilvl + upgrades;
+        it.upgrades = upgrades as u8;
+        c.equipment.insert(slot, it);
+    }
+}
+
+/// [`typical`] with weapon class `class` and gear `set` (affix rolls from `seed`).
+pub fn geared(
+    set: &GearSet,
+    class: WeaponClass,
+    level: u16,
+    upgrades: u16,
+    seed: u32,
+) -> Character {
+    let mut c = Character::new("Sim");
+    c.skills = migrate(&Legacy {
+        level: level.min(LEVEL_CAP),
+        weapon: Some(class),
+        ..Default::default()
+    });
+    let mut rng = Rng::new(seed * 77 + 5);
+    wear_set(&mut c, set, class, level, upgrades, |n| rng.below(n));
+    c.sync_kit();
+    c
 }
 
 /// A typical character for a zone of `level`: its core skills at that level (at most the
@@ -107,6 +243,8 @@ pub struct Output {
     /// Hits that land per second, and how many of them count as heavy (kindle).
     pub hits: f64,
     pub heavy: f64,
+    /// How much of `dps` is on-hit burn and poison.
+    pub dot: f64,
 }
 
 /// [`basic`] for a way of fighting (melee knows only one).
@@ -119,10 +257,12 @@ pub fn basic_in(c: &Character, r: &Bonuses, stance: Stance) -> Output {
             f64::from(p.hit_damage(false)) * (1.0 - crit) + f64::from(p.hit_damage(true)) * crit;
         let play = Play::of(class, stance);
         let relic = 1.0 + play.airborne * f64::from(r.airborne_damage_pct) / 100.0;
+        let dot = on_hit_dot(f64::from(p.attack), r) * v.hits;
         return Output {
-            dps: one * v.damage * relic + on_hit_dot(f64::from(p.attack), r) * v.hits,
+            dps: one * v.damage * relic + dot,
             hits: v.hits,
             heavy: v.heavy,
+            dot,
         };
     }
     let combo = f64::from(p.weapon.combo.max(1));
@@ -137,10 +277,12 @@ pub fn basic_in(c: &Character, r: &Bonuses, stance: Stance) -> Output {
     let relic = 1.0
         + AIRBORNE * f64::from(r.airborne_damage_pct) / 100.0
         + POGO * f64::from(r.pogo_damage_pct) / 100.0;
+    let dot = on_hit_dot(f64::from(p.attack), r) * rate;
     Output {
-        dps: (hit * relic + on_hit_dot(f64::from(p.attack), r)) * rate,
+        dps: hit * relic * rate + dot,
         hits: rate,
         heavy: 0.0,
+        dot,
     }
 }
 
@@ -153,145 +295,248 @@ fn on_hit_dot(attack: f64, r: &Bonuses) -> f64 {
 /// How a fight is fought with a ranged weapon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stance {
-    /// Foes at every distance, some of them on top of you.
+    /// Zones: foes at every distance, some of them on top of you.
     Ordinary,
-    /// Always as far away as the weapon carries (a boss played for safety).
+    /// A boss, from the distance the family likes.
+    Boss,
+    /// A boss, always from as far away as the weapon carries.
     Safe,
 }
 
-/// Assumptions about the person shooting: estimates with a reason each, made before and apart
-/// from the balance bounds, to be replaced by measurements (`PLAY` is the only place). One
-/// target at a time: what an arrow pierces, a fan's outer arrows or splinters add on others
-/// is not counted.
+/// What a person with a ranged weapon does, measured with the pilot (`scripts/
+/// ranged_measure.sh`; the columns of its report have the same names). How to measure again:
+/// docs/RANGED.md, "Balance". One target at a time: what an arrow pierces, a fan's outer
+/// arrows or splinters add on others is not counted.
 #[derive(Debug, Clone, Copy)]
 struct Play {
-    /// Share of loosed shots that land. Melee is taken at 0.65, which has the walk up to the
-    /// foe in it; a shot needs only a clear line, but is dodged, blocked and led wrongly.
+    /// Share of loosed shots that land (`hit_pct`).
     accuracy: f64,
-    /// Where the targets are: (share of shots, distance flown in px).
+    /// Where the targets are: (share of shots, distance flown in px; `d25`, `d50`, `d75`).
     distances: &'static [(f64, f32)],
-    /// Share of shots loosed in the air (melee: 0.3).
+    /// Share of shots loosed in the air (`air`).
     airborne: f64,
-    /// Seconds between dashes, there to get out of the way: an ordinary foe asks for one
-    /// about every four, a boss's next move about every three. The bow gets an arrow each.
+    /// Seconds between dashes (`dash_every`).
     dash_every: f64,
-    /// Share of the time spent standing still (the arbalest's faster crank).
+    /// Share of the time spent standing still (`still`).
     still: f64,
-    /// Arrows of a full Fantail that find the same target.
+    /// Hits per second on a boss over those of shooting without a pause (`hits_s`): a bow keeps
+    /// getting away and picking its line, a drawn weapon is drawn meanwhile.
+    pace: f64,
+    /// Arrows of a full Fantail that hit (`fan_lands`; bosses are large enough for all three).
     fan_lands: f64,
-    /// Share of landed stones that skipped (once) on the way.
+    /// Share of landed stones that skipped on the way (`skipped`).
     skipped: f64,
-    /// Share of missed Shatterstones whose burst still catches the target.
+    /// Share of missed Shatterstones whose burst still catches the target (a guess: 26 px
+    /// around the spot, on the near side only).
     burst_catches: f64,
 }
 
-/// The assumptions, by class: ordinary fights, then bosses from safety.
-const PLAY: [(WeaponClass, Play, Play); 3] = [
+/// The measured habits, by class: zones, bosses, bosses from afar.
+const PLAY: [(WeaponClass, [Play; 3]); 3] = [
     (
         WeaponClass::Bow,
-        Play {
-            // Quick arrow (0.2 s to the target), wide assist, shot on the move.
-            accuracy: 0.70,
-            // Between the foe's lunge (some 60 px) and the end of the arrow's reach (230); most
-            // rooms put you at the near end.
-            distances: &[(0.6, 80.0), (0.25, 140.0), (0.15, 180.0)],
-            // As in melee: it is the family that wants to be off the ground, not by more.
-            airborne: 0.3,
-            dash_every: 4.0,
-            // (No use to it.)
-            still: 0.2,
-            // 11 degrees apart, all three find a foe 22 px tall within 70 px and one does
-            // beyond: a third of them loosed that close.
-            fan_lands: 1.7,
-            skipped: 0.0,
-            burst_catches: 0.0,
-        },
-        Play {
-            // 0.45 s of flight to something that dashes, but is three times as large.
-            accuracy: 0.65,
-            // 85% of its range: any further and a step back loses the shot.
-            distances: &[(1.0, 195.0)],
-            airborne: 0.3,
-            dash_every: 3.0,
-            still: 0.2,
-            // Arrows 38 px apart by then: the outer ones pass over all but the tallest.
-            fan_lands: 1.2,
-            skipped: 0.0,
-            burst_catches: 0.0,
-        },
+        [
+            Play {
+                accuracy: 0.65,
+                distances: &[(0.25, 55.0), (0.5, 95.0), (0.25, 130.0)],
+                airborne: 0.5,
+                dash_every: 3.7,
+                still: 0.1,
+                pace: 0.72,
+                fan_lands: 1.0,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+            Play {
+                accuracy: 0.88,
+                distances: &[(0.25, 62.0), (0.5, 92.0), (0.25, 125.0)],
+                airborne: 0.5,
+                dash_every: 2.6,
+                still: 0.05,
+                pace: 0.72,
+                fan_lands: 2.6,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+            Play {
+                accuracy: 0.85,
+                distances: &[(0.25, 140.0), (0.5, 165.0), (0.25, 185.0)],
+                airborne: 0.5,
+                dash_every: 2.6,
+                still: 0.05,
+                pace: 0.72,
+                fan_lands: 1.3,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+        ],
     ),
     (
         WeaponClass::Arbalest,
-        Play {
-            // The fastest shot and an aimed one, but the narrowest assist.
-            accuracy: 0.75,
-            // Its player stands further back than an archer; a fifth of the bolts are for
-            // what got too close, a third find a room long enough for the far mark (150).
-            distances: &[(0.2, 45.0), (0.45, 110.0), (0.35, 190.0)],
-            // Slow feet while drawing: jumps are for dodging.
-            airborne: 0.15,
-            dash_every: 4.0,
-            // It pays to stand; foes allow it less than half the time.
-            still: 0.4,
-            fan_lands: 1.0,
-            skipped: 0.0,
-            burst_catches: 0.0,
-        },
-        Play {
-            // 0.4 s of flight to a large, moving target.
-            accuracy: 0.70,
-            // Just inside the screen's edge (320 px from the middle), now and then closer.
-            distances: &[(0.15, 120.0), (0.85, 270.0)],
-            airborne: 0.15,
-            dash_every: 3.0,
-            // Bosses reach across the arena: less of it.
-            still: 0.25,
-            fan_lands: 1.0,
-            skipped: 0.0,
-            burst_catches: 0.0,
-        },
+        [
+            Play {
+                accuracy: 0.62,
+                distances: &[(0.25, 55.0), (0.5, 120.0), (0.25, 200.0)],
+                airborne: 0.35,
+                dash_every: 5.0,
+                still: 0.35,
+                pace: 1.06,
+                fan_lands: 1.0,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+            Play {
+                accuracy: 0.9,
+                distances: &[(0.25, 88.0), (0.5, 122.0), (0.25, 160.0)],
+                airborne: 0.15,
+                dash_every: 7.0,
+                still: 0.6,
+                pace: 1.06,
+                fan_lands: 1.0,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+            Play {
+                accuracy: 0.88,
+                distances: &[(0.25, 180.0), (0.5, 215.0), (0.25, 250.0)],
+                airborne: 0.15,
+                dash_every: 7.0,
+                still: 0.5,
+                pace: 1.06,
+                fan_lands: 1.0,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+        ],
     ),
     (
         WeaponClass::Sling,
-        Play {
-            // A slow stone on an arc is the hardest to land.
-            accuracy: 0.60,
-            // (Distance costs a stone nothing.)
-            distances: &[(1.0, 120.0)],
-            airborne: 0.2,
-            dash_every: 4.0,
-            still: 0.2,
-            fan_lands: 1.0,
-            // The skip is meant every other time and works out two times in three.
-            skipped: 0.35,
-            // The burst (26 px) reaches a foe the stone fell just short of or behind; it does
-            // nothing for one that flew past.
-            burst_catches: 0.25,
-        },
-        Play {
-            accuracy: 0.55,
-            distances: &[(1.0, 170.0)],
-            airborne: 0.2,
-            dash_every: 3.0,
-            still: 0.2,
-            fan_lands: 1.0,
-            // Arenas have flat floors but few walls at hand.
-            skipped: 0.30,
-            burst_catches: 0.25,
-        },
+        [
+            Play {
+                accuracy: 0.68,
+                distances: &[(0.25, 50.0), (0.5, 85.0), (0.25, 140.0)],
+                airborne: 0.3,
+                dash_every: 6.0,
+                still: 0.22,
+                pace: 0.92,
+                fan_lands: 1.0,
+                skipped: 0.17,
+                burst_catches: 0.25,
+            },
+            Play {
+                accuracy: 0.9,
+                distances: &[(0.25, 79.0), (0.5, 115.0), (0.25, 155.0)],
+                airborne: 0.12,
+                dash_every: 9.0,
+                still: 0.34,
+                pace: 0.92,
+                fan_lands: 1.0,
+                skipped: 0.4,
+                burst_catches: 0.25,
+            },
+            Play {
+                accuracy: 0.85,
+                distances: &[(0.25, 160.0), (0.5, 190.0), (0.25, 215.0)],
+                airborne: 0.12,
+                dash_every: 9.0,
+                still: 0.3,
+                pace: 0.92,
+                fan_lands: 1.0,
+                skipped: 0.35,
+                burst_catches: 0.25,
+            },
+        ],
     ),
 ];
 
+/// What the pilot got out of a boss fight, as shares of what the sheets promise: how much of
+/// the time there is something to hit, openings (extra damage) included. The one place where
+/// melee and ranged really differ: a blade has to get there first.
+#[derive(Debug, Clone, Copy)]
+pub struct BossFight {
+    pub key: &'static str,
+    /// Weapon damage: melee against swinging and hitting without a pause, ranged against
+    /// shooting without one at [`PLAY`]'s accuracy, before the hide (`shot_pct`).
+    pub swings: f64,
+    pub shots: f64,
+    /// Abilities, burns and poisons against [`abilities`]' perfect bar.
+    pub swing_kit: f64,
+    pub shot_kit: f64,
+}
+
+pub const BOSS_FIGHTS: [BossFight; 4] = [
+    BossFight {
+        key: "colossus",
+        swings: 0.48,
+        shots: 1.03,
+        swing_kit: 0.32,
+        shot_kit: 0.32,
+    },
+    BossFight {
+        key: "kilnwraith",
+        swings: 0.41,
+        shots: 0.86,
+        swing_kit: 0.25,
+        shot_kit: 0.3,
+    },
+    BossFight {
+        key: "soughmother",
+        swings: 0.225,
+        shots: 0.69,
+        swing_kit: 0.18,
+        shot_kit: 0.12,
+    },
+    BossFight {
+        key: "falselight",
+        swings: 0.46,
+        shots: 0.83,
+        swing_kit: 0.28,
+        shot_kit: 0.27,
+    },
+];
+
+/// The same for zones: a shooter fights that much more of the time than someone who has to
+/// walk up to every foe (kills per minute, ranged over melee, for the same DPS on paper).
+const ZONE_SHOTS: f64 = 1.35;
+/// Abilities and statuses in zones against the perfect bar (as on bosses; not measured apart).
+const ZONE_KIT: f64 = 0.33;
+
+/// DPS as a person gets it out of `c` in a boss fight (`key`) or, `None`, in a zone: the
+/// model's numbers times the measured shares. Judge melee against ranged with this;
+/// [`dps`] is the same character on paper.
+pub fn played(c: &Character, worn: &[u16], key: Option<&str>, stance: Stance) -> f64 {
+    let mut c = c.clone();
+    c.kit.relics = worn
+        .iter()
+        .map(|n| Item::new(RELIC_ITEM_BASE + n, 1))
+        .collect();
+    let b = c.bonuses();
+    let o = basic_in(&c, &b, stance);
+    let ranged = c.wielded().is_some_and(WeaponClass::is_ranged);
+    let weapon = o.dps - o.dot;
+    let kit = abilities(&c, &b, &o) + o.dot;
+    let Some(key) = key else {
+        return weapon * if ranged { ZONE_SHOTS } else { 1.0 } + kit * ZONE_KIT;
+    };
+    let f = BOSS_FIGHTS
+        .iter()
+        .find(|f| f.key == key)
+        .unwrap_or(&BOSS_FIGHTS[0]);
+    if ranged {
+        let hide = kind_id_for_key(key).map_or(100, |id| enemy_def(id).shot_pct);
+        weapon * f.shots * f64::from(hide) / 100.0 + kit * f.shot_kit
+    } else {
+        weapon / ACCURACY * f.swings + kit * f.swing_kit
+    }
+}
+
 impl Play {
     fn of(class: WeaponClass, stance: Stance) -> Self {
-        let (_, ordinary, safe) = PLAY
+        let (_, p) = PLAY
             .iter()
-            .find(|(c, ..)| *c == class)
+            .find(|(c, _)| *c == class)
             .expect("a ranged class");
-        match stance {
-            Stance::Ordinary => *ordinary,
-            Stance::Safe => *safe,
-        }
+        p[stance as usize]
     }
 
     /// Share of shots loosed fleet: in the air, or just out of a dash.
@@ -460,9 +705,9 @@ fn habit(
     }
     let secs = f64::from(TICKS) / 60.0;
     Volley {
-        damage: out.damage / secs,
-        hits: out.hits / secs,
-        heavy: out.heavy / secs,
+        damage: play.pace * out.damage / secs,
+        hits: play.pace * out.hits / secs,
+        heavy: play.pace * out.heavy / secs,
     }
 }
 
@@ -609,7 +854,7 @@ pub fn uptime(key: &str) -> f64 {
         // keeps its distance). Measured with the pilot (docs/GAMEPLAY.md, "Bosses, measured"):
         // both take hits a good deal less of the time than the Colossus.
         return match key {
-            "soughmother" => 0.6,
+            "soughmother" => 0.5,
             "kilnwraith" => 0.65,
             // It walks the floor, but its surges lift everyone off it.
             "falselight" => 0.8,

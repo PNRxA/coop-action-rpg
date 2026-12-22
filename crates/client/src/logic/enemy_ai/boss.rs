@@ -89,8 +89,9 @@ pub(super) fn before_phase(b: &mut EnemyBrain, n: u8) {
     }
 }
 
-/// After damage was applied (alive): wake up, stagger meter, phase changes.
-pub(super) fn on_hit(b: &mut EnemyBrain) {
+/// After damage was applied (alive): wake up, stagger meter, phase changes. `blow`: what the
+/// hit counts towards the stagger, percent.
+pub(super) fn on_hit(b: &mut EnemyBrain, blow: u8) {
     let def = b.def;
     let bp = &def.ai.boss;
     if b.phase == 0 {
@@ -114,7 +115,9 @@ pub(super) fn on_hit(b: &mut EnemyBrain) {
     if matches!(b.mode, Mode::Stunned | Mode::PhaseShift | Mode::Intro) {
         return;
     }
-    b.meter = b.meter.saturating_add(1);
+    b.meter_part += u16::from(blow);
+    b.meter = b.meter.saturating_add((b.meter_part / 100) as u8);
+    b.meter_part %= 100;
     if b.meter >= stagger_hits(bp, b.players) {
         b.meter = 0;
         b.mode = Mode::Stunned;
