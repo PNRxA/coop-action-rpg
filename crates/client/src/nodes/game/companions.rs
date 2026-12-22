@@ -50,6 +50,8 @@ pub(super) struct CompanionSession {
     ask_way: bool,
     /// Seconds after arriving somewhere until it greets its owner.
     greet_t: f32,
+    /// It was asleep last tick (logged when that changes).
+    asleep: bool,
     /// Pettings so far.
     pub pets: u32,
     /// Counters for tests (`[companion] ...` lines carry them).
@@ -72,6 +74,16 @@ impl Game {
 
     /// Takes companion `num` out (0: sends it home). Only one the account has met.
     pub(super) fn companion_take_out(&mut self, num: u8) -> bool {
+        let known = self.companion_put_out(num);
+        if known {
+            self.companion_changed();
+        }
+        known
+    }
+
+    /// The character's look has companion `num` out from now on, the way the account keeps it
+    /// (the caller shows and sends the new look). False if the account hasn't met it.
+    pub(super) fn companion_put_out(&mut self, num: u8) -> bool {
         if num != 0 && bond::owned(self.acct(), num).is_none() {
             return false;
         }
@@ -85,7 +97,6 @@ impl Game {
             style.companion_bond
         );
         self.character.appearance.style = style;
-        self.companion_changed();
         true
     }
 
@@ -126,6 +137,56 @@ impl Game {
         self.character = c;
         if new {
             self.econ_mark_dirty();
+        }
+    }
+
+    /// Test hook `--companion=...`: met and out before the session starts, so everyone sees it from
+    /// the first moment.
+    pub(super) fn companion_launch(&mut self) {
+        let Some(want) = self.opts.companion.clone() else {
+            return;
+        };
+        match want.apply(self.account()) {
+            Ok(num) => {
+                self.econ_save();
+                self.companion_put_out(num);
+            }
+            Err(e) => godot_warn!("--companion: {e}"),
+        }
+    }
+
+    /// One line about the companions here, for the console and tests: ours (how far from us, what
+    /// it does), then everyone else's, as this client shows them.
+    pub(super) fn companion_where(s: &Session) -> Vec<String> {
+        let line = |who: &str, c: Option<Gd<Companion>>, feet: V2| match c {
+            Some(c) => format!("{who}: {}", c.bind().describe(feet)),
+            None => format!("{who}: nobody"),
+        };
+        let p = s.player.bind();
+        let mut out = vec![format!(
+            "{} fetched={} drops={} zone={}",
+            line("mine", p.companion(), p.feet()),
+            s.companions.fetched,
+            s.rpg.pickups.len(),
+            s.zone.zone_id
+        )];
+        out.extend(s.remotes.iter().map(|(id, r)| {
+            let r = r.bind();
+            line(&s.remote_name(*id), r.companion(), r.feet())
+        }));
+        out
+    }
+
+    /// Another player came, or changed their look: who follows them, as this client shows it.
+    pub(super) fn companion_seen(s: &Session, id: PlayerId) {
+        if let Some(r) = s.remotes.get(&id)
+            && let Some(c) = r.bind().companion()
+        {
+            godot_print!(
+                "[companion] {} has out: {}",
+                s.remote_name(id),
+                c.bind().looks()
+            );
         }
     }
 
@@ -230,6 +291,14 @@ impl Game {
         godot_print!("[companion] called");
     }
 
+    /// Its owner pets it.
+    pub(super) fn companion_pet(&mut self, s: &mut Session) {
+        self.companion_act(s, Act::Petted);
+        s.companions.pets += 1;
+        godot_print!("[companion] petted");
+        self.companion_deed(s, Deed::Pet);
+    }
+
     /// Our companion as something Up can act on: only when we stand still, out of a fight.
     /// (`logic::interact`: it only wins when nothing else is in reach.)
     pub(super) fn companion_candidates(&self, s: &Session, cands: &mut Vec<Candidate>) {
@@ -267,22 +336,31 @@ impl Game {
         };
         if s.interact.of(Source::Companion).is_some() {
             if s.interact.pressed {
-                self.companion_act(s, Act::Petted);
-                s.companions.pets += 1;
-                godot_print!("[companion] petted");
-                self.companion_deed(s, Deed::Pet);
+                self.companion_pet(s);
             }
             if c.bind().owner_still() < PROMPT_UNTIL && c.bind().row() != Row::Happy {
                 let who = self.companion_called(self.character.appearance.style.companion);
                 s.companions.prompt = Some(format!("Up: pet {who}"));
             }
         }
+        let asleep = c.bind().row() == Row::Sleep;
+        if std::mem::replace(&mut s.companions.asleep, asleep) != asleep {
+            let what = if asleep { "lies down" } else { "wakes" };
+            let feet = s.player.bind().feet();
+            godot_print!("[companion] {what}: {}", c.bind().describe(feet));
+        }
         // It greets its owner after a journey.
         if s.companions.greet_t > 0.0 {
             s.companions.greet_t -= dt;
-            if s.companions.greet_t <= 0.0
-                && self.character.appearance.style.companion_bond >= bond::GREET_LEVEL
-            {
+            let there = s.companions.greet_t <= 0.0;
+            if there {
+                godot_print!(
+                    "[companion] in {}: {}",
+                    s.zone.zone_id,
+                    c.bind().describe(s.player.bind().feet())
+                );
+            }
+            if there && self.character.appearance.style.companion_bond >= bond::GREET_LEVEL {
                 c.bind_mut().act(Act::Called);
             }
         }
@@ -329,6 +407,12 @@ impl Game {
         s.companions.ask_way = false;
     }
 
+    /// Announces what the account just met now instead of at the next look (the console's `grant`).
+    pub(super) fn companion_news_now(&mut self, s: &mut Session) {
+        s.companions.known_t = 0.0;
+        self.companion_news(s, 0.0);
+    }
+
     /// Announces companions the account has met since the last look, however they came (a quest, a
     /// boss, a drop, the forge, a friend's dev menu...).
     fn companion_news(&mut self, s: &mut Session, dt: f32) {
@@ -346,7 +430,6 @@ impl Game {
         let Some(before) = s.companions.known.replace(now.clone()) else {
             return;
         };
-        let first = before.is_empty();
         let mut new = now.difference(&before).peekable();
         if new.peek().is_none() {
             return;
@@ -366,10 +449,8 @@ impl Game {
         audio::play(ev::COMPANION_FOUND);
         self.econ_save();
         // It comes along at once unless someone else already does.
-        if first || self.character.appearance.style.companion == 0 {
-            let mut style = std::mem::take(&mut self.character.appearance.style);
-            bond::dress(self.account(), &mut style, last);
-            self.character.appearance.style = style;
+        let out = self.character.appearance.style.companion;
+        if bond::owned(self.acct(), out).is_none() && self.companion_put_out(last) {
             self.save_character_soon();
             self.sync_character(s);
             self.companion_act(s, Act::Cheer);

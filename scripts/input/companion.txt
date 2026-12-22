@@ -1,0 +1,12 @@
+# Smoke stage "companion-travel": real keys at the hub's shrine (--quest-at=26,24), beside
+# companion.dev, which watches the companion. A rest: it sleeps; up and away from everything: Up pets it.
+wait 3.0
+key W                # Up at the shrine: the menu
+wait 0.5
+key Space            # Rest
+wait 7.5
+key D 0.1            # and up again
+wait 4.0             # (companion.dev moves us to an empty stretch of the floor)
+key W                # Up: nothing else in reach
+wait 3.0
+state petted

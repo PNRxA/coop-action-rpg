@@ -1,4 +1,4 @@
-//! Golden saves: the character, account, world-progress and settings files written by five
+//! Golden saves: the character, account, world-progress and settings files written by
 //! older builds (`tests/fixtures/saves/<commit>/`, produced by running each commit's own save
 //! code: `fixtures/saves/README.md`) must load in this build without losing anything. A field
 //! the old file had must come back with the same value after loading and saving again, except
@@ -14,7 +14,12 @@ use serde_json::Value;
 
 /// The builds the fixtures come from, oldest first (074fdc8: the first build that writes
 /// character save v5 and runs).
-const COMMITS: [&str; 5] = ["074fdc8", "b1f64e6", "2ceb930", "0190feb", "a836e30"];
+const COMMITS: [&str; 6] = [
+    "074fdc8", "b1f64e6", "2ceb930", "0190feb", "a836e30", "4d460b1",
+];
+
+/// The first of them that keeps companions' bonds, names and looks.
+const BONDS: &str = "4d460b1";
 
 /// Paths (prefixes) that newer builds rewrite on purpose: the look (old single "Face" part
 /// became eyes + mouth + brows, `logic/cosmetics.rs`), and the key bindings' table (new
@@ -209,6 +214,61 @@ fn every_golden_account_loads_without_loss() {
             "{c}: account lost data:\n{}",
             out.join("\n")
         );
+    }
+}
+
+/// Companions: bond, name, colour and accessory are the account's, who is out is the character's.
+/// Files from before have nobody, and nothing is made up for them.
+#[test]
+fn companions_keep_their_bond_name_and_look() {
+    use coop_client::logic::companion::bond;
+    use coop_client::logic::cosmetic_catalog::{Extra, catalog};
+    for c in COMMITS {
+        let mut a = Account::from_json(&read(c, "account.json")).unwrap();
+        let mut ch = Character::from_json(&read(c, "character.json")).unwrap();
+        if c != BONDS {
+            assert!(a.companions.is_empty(), "{c}: {:?}", a.companions);
+            assert_eq!(ch.appearance.style.companion, 0, "{c}");
+            bond::reconcile(&mut a, &mut ch.appearance);
+            assert!(a.companions.is_empty(), "{c}: playing it made one up");
+            continue;
+        }
+        let num = |id: &str| {
+            let e = catalog().companions.iter().find(|e| e.id == id);
+            e.unwrap_or_else(|| panic!("{id} is gone")).num
+        };
+        let bow = catalog().accessory_by_id("bow").unwrap().num;
+        assert_eq!(a.companions.len(), 2);
+        let w = bond::record(&a, num("wickling"));
+        assert_eq!((w.xp, w.level(), w.name.as_str()), (500, 7, "Pip"));
+        assert_eq!((w.colour, w.wears), (2, bow));
+        let crab = bond::record(&a, num("potlid_crab"));
+        assert_eq!((crab.xp, crab.level(), crab.name.as_str()), (7, 1, ""));
+        assert!(bond::owned(&a, num("wickling")).is_some());
+        assert!(bond::owned(&a, num("potlid_crab")).is_some());
+        assert_eq!(bond::met(&a), 2);
+        // The character shows it as the file says, and playing it (which brings the two together)
+        // or saving both again changes nothing.
+        let st = ch.appearance.style.clone();
+        assert_eq!((st.companion, st.companion_name.as_str()), (13, "Pip"));
+        assert_eq!(
+            (st.companion_colour, st.companion_wears, st.companion_bond),
+            (2, bow, 7)
+        );
+        assert_eq!(
+            catalog().extra(Extra::Companion, 13).unwrap().id,
+            "wickling"
+        );
+        let before = a.clone();
+        bond::reconcile(&mut a, &mut ch.appearance);
+        assert_eq!(
+            (&a.companions, &ch.appearance.style),
+            (&before.companions, &st)
+        );
+        let again = Account::from_json(&a.to_json()).unwrap();
+        assert_eq!(again.companions, before.companions);
+        let again = Character::from_json(&ch.to_json()).unwrap();
+        assert_eq!(again.appearance.style, st);
     }
 }
 

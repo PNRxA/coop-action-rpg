@@ -501,6 +501,32 @@ impl Companion {
         self.follow.pos
     }
 
+    /// Who it is and how it looks, as it is shown here (logs, the `companion` command).
+    pub fn looks(&self) -> String {
+        let l = &self.look;
+        format!(
+            "{} name='{}' colour={} wears={} bond={}",
+            self.def.map_or("?", |d| d.id.as_str()),
+            l.companion_name,
+            self.colour(),
+            catalog()
+                .accessory(l.companion_wears)
+                .map_or("none", |a| a.id.as_str()),
+            l.companion_bond
+        )
+    }
+
+    /// [`Self::looks`], how far it is from its owner at `feet`, and what it does.
+    pub fn describe(&self, feet: V2) -> String {
+        format!(
+            "{} px={:.0} does={:?} shown={}",
+            self.looks(),
+            (self.follow.pos - feet).length(),
+            self.follow.row,
+            self.base().is_visible()
+        )
+    }
+
     /// A frame of the species' sheet, for menus (dressing room, inspect).
     pub fn icon(num: u8) -> Option<Gd<AtlasTexture>> {
         Self::frame_icon(num, 0, Row::Idle, 0)
