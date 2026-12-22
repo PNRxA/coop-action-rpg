@@ -22,6 +22,8 @@ const SLACK: f32 = 24.0;
 /// Tangled for this long, the first moment of it jerked back.
 const TANGLED: f32 = 3.0;
 const JERK: f32 = 0.25;
+/// What hangs from it below its feet.
+const TAIL: f32 = 17.0;
 /// Its feet at the bottom of a sweep are this far over the floor: low enough to hit, and to jump.
 const SWEEP_LOW: f32 = 5.0;
 const SWEEP_HIGH: f32 = 80.0;
@@ -80,6 +82,17 @@ impl Hooks for Tether {
             Mode::Stunned if b.t > TANGLED - JERK => {
                 b.t -= s.dt;
                 Some(Drive::fly(from.normalized() * -260.0))
+            }
+            // Spent: in reach, its tail just over the floor.
+            Mode::Recover | Mode::Stunned if b.t > s.dt => {
+                b.t -= s.dt;
+                let floor = match &s.footing {
+                    Some(f) => f.floor_below(s.pos - V2::new(0.0, 1.0), 300.0),
+                    None => champion::nearest(s.pos, foes).map(|t| t.y),
+                }
+                .unwrap_or(s.pos.y + TAIL);
+                let vy = ((floor - TAIL - s.pos.y) * 7.0).clamp(-150.0, 150.0);
+                Some(Drive::fly(V2::new(0.0, vy)))
             }
             _ => None,
         }

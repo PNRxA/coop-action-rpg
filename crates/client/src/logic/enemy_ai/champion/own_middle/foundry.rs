@@ -68,7 +68,7 @@ const POOLS: usize = 4;
 pub const POOL_LIFE: f32 = 7.0;
 /// The nearest pool lies this far in front of her, the next one this much further.
 const POOL_AT: f32 = 40.0;
-const POOL_STEP: f32 = 46.0;
+const POOL_STEP: f32 = 60.0;
 const POUR_GAP: f32 = 0.25;
 /// Poured, it takes this long to light up.
 const POUR_DELAY: f32 = 0.3;
@@ -287,6 +287,10 @@ const RAIL_LOW: f32 = 92.0;
 const RAIL_HIGH: f32 = 150.0;
 /// Px/s sideways between its moves.
 const TROLLEY: f32 = 90.0;
+/// ... and back from where a run has taken it.
+const TROLLEY_FAR: f32 = 210.0;
+/// It starts its run this far to one side of whom it is after, so it passes right over them.
+const RUN_UP: f32 = 200.0;
 /// An ingot's mark shows this long before it lands.
 const INGOT_MARK: f32 = 0.75;
 
@@ -328,13 +332,20 @@ impl Hooks for Rail {
                 if up && b.cd <= 0.0 && champion::pick(b, s, t).is_some() {
                     return None;
                 }
-                Some(Self::ride(rail, s, t.x, TROLLEY, 0.4))
+                let far = (t.x - s.pos.x).abs() > 90.0;
+                let top = if far { TROLLEY_FAR } else { TROLLEY };
+                Some(Self::ride(rail, s, t.x, top, 0.4))
             }
             // The claw goes straight down: it rolls over its mark first.
             Mode::Windup if b.k == 0 && b.t > s.dt => {
                 b.t -= s.dt;
                 let secs = (b.t - 0.2).max(0.08);
                 Some(Self::ride(rail, s, b.aim.x, 420.0, secs))
+            }
+            Mode::Windup if b.k == 2 && b.t > s.dt => {
+                b.t -= s.dt;
+                let x = b.aim.x - f32::from(b.facing) * RUN_UP;
+                Some(Self::ride(rail, s, x, 340.0, 0.15))
             }
             _ => None,
         }
@@ -365,16 +376,14 @@ impl Hooks for Rail {
         let end = s.wall == b.facing || (s.pos.x - b.home.x) * dir > champion::params(b).leash;
         Drive::fly(V2::new(if end { 0.0 } else { dir * m.speed }, 0.0))
     }
-    fn danger(&self, b: &EnemyBrain, feet: V2, m: &MoveDef) -> Vec<Danger> {
+    fn danger(&self, b: &EnemyBrain, _feet: V2, m: &MoveDef) -> Vec<Danger> {
         if b.mode != Mode::Windup {
             return Vec::new();
         }
         let dir = f32::from(b.facing);
-        let (y, l) = (b.aim.y - 2.0, m.speed * INGOT_MARK);
-        vec![Danger::Line(
-            V2::new(feet.x + dir * l * 0.8, y),
-            V2::new(feet.x + dir * m.speed * m.time, y),
-        )]
+        let (x, y) = (b.aim.x - dir * RUN_UP, b.aim.y - 2.0);
+        let reach = |secs: f32| V2::new(x + dir * m.speed * secs, y);
+        vec![Danger::Line(reach(INGOT_MARK * 0.9), reach(m.time - 0.2))]
     }
     fn clip(&self, b: &EnemyBrain) -> Option<Clip> {
         own_live(b).then_some(Clip::Loop(0, 3))
