@@ -2855,6 +2855,26 @@ stage_market-crash() {
   done
 }
 
+stage_market-input() {
+  start_server
+  local C=(--connect="$URL" --world=mi --invulnerable)
+  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bea --bot --route= --market-sell=901:4:30,963:1:70,101:1:90 --profile=mi-b >"$D/mb.log" 2>&1 &
+  local B=$!
+  wait_log "$D/mb.log" "\\[market\\] test: put up 101" 300 || fail "Bea put nothing up"
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at=44,17 --name=Pat --market-coins=50 --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
+  stop_client "$B"
+  local L="$D/ma.log"
+  grep -q "\[input\] done" "$L" || fail "the input script did not finish"
+  grep -q "\[ui\] station opened: Market" "$L" || fail "Up at the stall did not open the market"
+  grep -q "\[market\] bought Red Tonic x4 from Bea for 30" "$L" || fail "the gamepad did not buy the tonics"
+  grep -q "\[market\] listed " "$L" || fail "the keyboard put nothing up"
+  grep -q "\[market\] another price: " "$L" || fail "the mouse did not change the price"
+  grep -q "\[ui\] station closed: Market" "$L" || fail "the gamepad did not close the market"
+  ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
+  no_errors "$L" || fail "errors in the scripted client"
+  no_errors "$D/mb.log" || fail "errors in Bea"
+}
+
 stage_coop-crowd() {
   start_server
   local SP=$!
