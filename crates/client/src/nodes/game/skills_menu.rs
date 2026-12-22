@@ -467,7 +467,7 @@ impl Game {
             // (Clear of the row level marks on the left edge.)
             let x = (ctr.x - w / 2.0).clamp(18.0, TREE_W - w);
             nl.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            nl.set_position(Vector2::new(x, ctr.y + NODE / 2.0));
+            nl.set_position(Vector2::new(x, ctr.y + NODE / 2.0 + 3.0));
             nl.set_size(Vector2::new(w, 9.0));
             nl.set_clip_text(true);
             canvas.add_child(&nl);

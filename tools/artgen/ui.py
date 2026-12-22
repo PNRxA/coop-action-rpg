@@ -175,7 +175,6 @@ def build(out_root):
         sheet[r * 16:(r + 1) * 16, c * 16:(c + 1) * 16] = redraw.pixels(new[key]()) if key in new else icon(key)
         meta["icons"]["items"].append({"id": key, "name": name, "atlas": [c, r]})
     Image.fromarray(sheet, "RGBA").save(os.path.join(d, "icons.png"))
-    Image.fromarray(_ui2.menu_background(out_root), "RGBA").save(os.path.join(d, "menu_background.png"))
     meta["nine_slice"] = ui_frames.nine_slice(kit=False)
     meta["misc"] = {"health_pip_full": "12x12", "health_pip_empty": "12x12", "slot": "20x20 inventory slot",
                     "slot_selected": "20x20", "selector_0/1": "24x24 pulse frames, centre on slot",
@@ -189,7 +188,7 @@ def build(out_root):
     meta["party_frame"] = {"path": "res://assets/ui/party_frame.png", "size": [80, 24], "portrait_rect": [3, 3, 18, 18],
                            "name_rect": [24, 4, 52, 6], "hp_rect": [24, 12, 52, 4], "mana_rect": [24, 17, 52, 4]}
     meta["menu_background"] = {"path": "res://assets/ui/menu_background.png", "size": [640, 360],
-                               "note": "left ~260px kept dark for menu buttons; no logo"}
+                               "note": "left ~260px kept dark for the menu; both side edges end in the same dark, so it tiles; no logo"}
     meta["icon_note"] = "Icons are full colour in a default dye; engine may modulate cloth items to match dye."
     with open(os.path.join(d, "ui.json"), "w") as f:
         json.dump(meta, f, indent=2)

@@ -66,10 +66,10 @@ at every hat with every hair style.
 | Props | 32 | 54 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
-| UI kit | 0 | 10 |
+| UI kit | 0 | 11 |
 | Paper doll | 0 | 14 |
 | Icons | 0 | 32 |
-| Title screen | 0 | 1 |
+| Title screen | 1 | 1 |
 | Effects | 0 | 15 |
 | Companions | 0 | 10 |
 | Lodgings | 0 | 5 |
@@ -222,6 +222,7 @@ at every hat with every hair style.
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
 | npcs/marks (quest marks) | 16 frames | todo | ui |
+| save slots: card, card_selected | 2 files | todo | ui |
 | HUD: bar_fill_hp, bar_fill_mana, bar_fill_xp, bar_frame, health_pip_empty, health_pip_full, hud_plate, hud_portrait, hud_portrait_back, hud_icons, level_badge, ability_slot, cooldown_mask, status_frame, party_frame, nameplate | 16 files | todo | ui |
 | glyphs: keycap, pad_glyphs, pointer, selector_0, selector_1 | 5 files | todo | ui |
 | chat and emotes: chat_bubble, chat_tail, emotes, wheel_slot, wheel_slot_active | 5 files | todo | ui |
@@ -292,7 +293,7 @@ at every hat with every hair style.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| title: menu_background, title_emblem, title_divider, card, card_selected | 5 files | todo | ui |
+| title: menu_background, title_logo | 2 files | **done** | ui |
 
 ### Effects
 

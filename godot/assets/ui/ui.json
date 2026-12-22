@@ -2349,7 +2349,7 @@
       640,
       360
     ],
-    "note": "left ~260px kept dark for menu buttons; no logo"
+    "note": "left ~260px kept dark for the menu; both side edges end in the same dark, so it tiles; no logo"
   },
   "icon_note": "Icons are full colour in a default dye; engine may modulate cloth items to match dye."
 }
