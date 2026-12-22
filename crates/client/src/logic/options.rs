@@ -106,6 +106,11 @@ pub struct LaunchOptions {
     pub interp_log: bool,
     /// Testing: after `.0` seconds the fight bot stops fighting and walks to x = `.1` (px).
     pub walk_to: Option<(f32, f32)>,
+    /// Developer tools: commands to run at start (`--console="god; tp hub"`), a script file
+    /// (`--exec=FILE`), the tools off whatever the settings say (`--no-dev-tools`).
+    pub console: Option<String>,
+    pub exec: Option<String>,
+    pub no_dev_tools: bool,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -140,6 +145,9 @@ impl LaunchOptions {
                 "--solo" => o.solo = true,
                 "--bot" => o.bot = true,
                 "--fight" => o.fight = true,
+                "--console" => o.console = val.filter(|v| !v.is_empty()),
+                "--exec" => o.exec = val.filter(|v| !v.is_empty()),
+                "--no-dev-tools" => o.no_dev_tools = true,
                 "--interp-log" => o.interp_log = true,
                 "--walk-to" => {
                     o.walk_to = val.and_then(|v| {

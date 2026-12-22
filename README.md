@@ -79,6 +79,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [LODGINGS.md](docs/LODGINGS.md): every character's own decoratable room, furnishings, trophies and visiting friends.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.
 - [HOSTING.md](docs/HOSTING.md): running the relay server on a PC, VPS, Docker or behind TLS.
+- [DEVTOOLS.md](docs/DEVTOOLS.md): the dev menu (F1) and console (~): travel anywhere, spawn, set levels, snapshots; every command.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, launch flags, tests, CI and packaging.
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): networking, authority model and client structure.
 - [LEVELS.md](docs/LEVELS.md): zone file format, world graph, props and adding a zone.

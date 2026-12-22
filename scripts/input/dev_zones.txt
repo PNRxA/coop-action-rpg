@@ -1,0 +1,34 @@
+# Smoke stage `dev-zones`: every area loads (docs/DEVTOOLS.md). Zone changes finish before the
+# next line runs.
+tpall
+tp hub forge
+tp hub waypoint
+trial gloam_crossing
+trial_begin
+wait 5
+trialtime 100
+trial_leave
+trial twinlock_vault party thick_hide
+trial_begin
+wait 5
+trial tethered_hall solo
+trial_begin
+wait 10
+trial featured
+trial_leave
+sounding 1 2900:1
+wait 1
+sounding 5 2900:1
+wait 1
+sounding 21 2900:1
+wait 1
+lodge
+wait 1
+lodge cosy
+wait 1
+lodge sparse
+lodge themed
+wait 1
+shrine hub
+echo finished
+quit

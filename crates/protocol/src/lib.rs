@@ -38,8 +38,8 @@ pub use messages::{
 /// delivered to its `to` only, world-wide. v15: Lantern Trials: `GameEvent::{TrialState,
 /// TrialAct, TrialNotice}` (`TrialNotice` relayed world-wide), `TrialSnap`. v16: Lodgings:
 /// `GameEvent::Lodging` (`LodgingMsg`, `LodgingLayout`; delivered to its `to` alone in any
-/// zone, else in the sender's zone).
-pub const PROTOCOL_VERSION: u16 = 16;
+/// zone, else in the sender's zone). v17: `GameEvent::Dev` (developer console lines, zone).
+pub const PROTOCOL_VERSION: u16 = 17;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

@@ -419,6 +419,19 @@ pub struct PlayPrefs {
     pub world: String,
 }
 
+/// Developer tools: the dev menu (F1) and the console (~).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct DevPrefs {
+    pub tools: bool,
+}
+
+impl Default for DevPrefs {
+    fn default() -> Self {
+        Self { tools: true }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Settings {
     pub video: Video,
@@ -428,6 +441,7 @@ pub struct Settings {
     pub input: InputOpts,
     pub controls: Bindings,
     pub play: PlayPrefs,
+    pub dev: DevPrefs,
 }
 
 fn section<T: for<'de> Deserialize<'de> + Default>(root: &serde_json::Value, key: &str) -> T {
@@ -458,6 +472,7 @@ impl Settings {
                 .map(Bindings::from_json)
                 .unwrap_or_default(),
             play: section(&root, "play"),
+            dev: section(&root, "dev"),
         };
         s.sanitize();
         s
@@ -510,6 +525,7 @@ impl Settings {
             put("input", serde_json::to_value(&self.input));
             put("controls", Ok(self.controls.to_json()));
             put("play", serde_json::to_value(&self.play));
+            put("dev", serde_json::to_value(&self.dev));
         }
         serde_json::to_string_pretty(&root).unwrap_or_default()
     }

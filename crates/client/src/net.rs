@@ -6,14 +6,18 @@
 //! - Own player state and entity snapshots go through `watch` channels: latest-wins, so a slow
 //!   link never builds a backlog of stale positions.
 
+use std::cell::RefCell;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use coop_protocol::{ClientMsg, EntityState, PlayerState, ServerMsg, decode, encode};
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::{mpsc as tmpsc, watch};
 use tokio_tungstenite::tungstenite::Message;
+
+use crate::logic::dev::netsim::{Class, Conditions, Link};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -43,6 +47,83 @@ pub mod traffic {
     }
 }
 
+/// Round trip to the server, measured with WebSocket pings only while something asks
+/// (the debug view's `net` layer).
+pub mod ping {
+    use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+    static WANTED: AtomicBool = AtomicBool::new(false);
+    /// Microseconds (0 = not measured yet).
+    static RTT: AtomicU32 = AtomicU32::new(0);
+
+    /// Measures once more, along with the next state sent.
+    pub fn ask() {
+        WANTED.store(true, Ordering::Relaxed);
+    }
+    pub(super) fn wanted() -> bool {
+        WANTED.load(Ordering::Relaxed) && WANTED.swap(false, Ordering::Relaxed)
+    }
+    pub(super) fn answered(at: std::time::Instant) {
+        let us = at.elapsed().as_micros().clamp(1, u128::from(u32::MAX));
+        RTT.store(us as u32, Ordering::Relaxed);
+    }
+    /// The last round trip (ms).
+    pub fn rtt_ms() -> Option<f32> {
+        match RTT.load(Ordering::Relaxed) {
+            0 => None,
+            us => Some(us as f32 / 1000.0),
+        }
+    }
+}
+
+/// `netsim`: simulated conditions of every connection of this process (packed; 0 = off).
+static CONDITIONS: AtomicU64 = AtomicU64::new(0);
+
+/// Sets the simulated network conditions (applies at once, and to later connections).
+pub fn set_conditions(c: Conditions) {
+    CONDITIONS.store(c.pack(), Ordering::Relaxed);
+}
+
+pub fn conditions() -> Conditions {
+    Conditions::unpack(CONDITIONS.load(Ordering::Relaxed))
+}
+
+/// A message on its way out, held back by the simulation.
+enum Outgoing {
+    Msg(ClientMsg),
+    State(PlayerState),
+    Entities(Vec<EntityState>),
+}
+
+/// Both directions of a connection under simulated conditions (game thread).
+struct Sim {
+    start: Instant,
+    inbound: Link<NetEvent>,
+    outbound: Link<Outgoing>,
+}
+
+impl Sim {
+    fn new() -> Self {
+        Self {
+            start: Instant::now(),
+            inbound: Link::new(1),
+            outbound: Link::new(2),
+        }
+    }
+    fn now(&self) -> f64 {
+        self.start.elapsed().as_secs_f64()
+    }
+}
+
+/// Which messages from the server a newer one replaces.
+fn class_of(ev: &NetEvent) -> Class {
+    match ev {
+        NetEvent::Message(ServerMsg::PlayerState { id, .. }) => Class::Latest(id.0),
+        NetEvent::Message(ServerMsg::EntityStates { .. }) => Class::Latest(u32::MAX),
+        _ => Class::Reliable,
+    }
+}
+
 /// Something the network thread reports to the game thread.
 #[derive(Debug, Clone, PartialEq)]
 pub enum NetEvent {
@@ -56,6 +137,8 @@ pub struct NetClient {
     state: watch::Sender<Option<PlayerState>>,
     entities: watch::Sender<Option<Vec<EntityState>>>,
     events: mpsc::Receiver<NetEvent>,
+    /// Only while `netsim` is on (or its last messages are still on the way).
+    sim: RefCell<Option<Box<Sim>>>,
 }
 
 impl NetClient {
@@ -101,6 +184,7 @@ impl NetClient {
                 state: state_tx,
                 entities: entities_tx,
                 events: rx,
+                sim: RefCell::default(),
             };
         }
 
@@ -109,27 +193,77 @@ impl NetClient {
             state: state_tx,
             entities: entities_tx,
             events: event_rx,
+            sim: RefCell::default(),
         }
     }
 
     /// Queues a reliable message.
     pub fn send(&self, msg: ClientMsg) {
-        let _ = self.reliable.send(msg);
+        self.outgoing(Class::Reliable, Outgoing::Msg(msg));
     }
 
     /// Publishes own state (latest-wins).
     pub fn send_state(&self, state: PlayerState) {
-        let _ = self.state.send(Some(state));
+        self.outgoing(Class::Latest(0), Outgoing::State(state));
     }
 
     /// Publishes entity snapshot (latest-wins). Only relayed if we are the authority.
     pub fn send_entities(&self, states: Vec<EntityState>) {
-        let _ = self.entities.send(Some(states));
+        self.outgoing(Class::Latest(1), Outgoing::Entities(states));
+    }
+
+    fn outgoing(&self, class: Class, out: Outgoing) {
+        let c = conditions();
+        if c.off() && self.sim.borrow().is_none() {
+            return self.hand_over(out);
+        }
+        let mut sim = self.sim.borrow_mut();
+        let sim = sim.get_or_insert_with(|| Box::new(Sim::new()));
+        sim.outbound.push(sim.now(), &c, class, out);
+    }
+
+    /// To the network thread.
+    fn hand_over(&self, out: Outgoing) {
+        match out {
+            Outgoing::Msg(m) => {
+                let _ = self.reliable.send(m);
+            }
+            Outgoing::State(s) => {
+                let _ = self.state.send(Some(s));
+            }
+            Outgoing::Entities(e) => {
+                let _ = self.entities.send(Some(e));
+            }
+        }
     }
 
     /// Drains pending events without blocking.
     pub fn poll(&self) -> Vec<NetEvent> {
-        self.events.try_iter().collect()
+        let c = conditions();
+        if c.off() && self.sim.borrow().is_none() {
+            return self.events.try_iter().collect();
+        }
+        let mut slot = self.sim.borrow_mut();
+        let sim = slot.get_or_insert_with(|| Box::new(Sim::new()));
+        if c.off() {
+            // Switched off: what is still on the way arrives now, in order.
+            sim.outbound
+                .drain()
+                .into_iter()
+                .for_each(|o| self.hand_over(o));
+            let mut events = sim.inbound.drain();
+            events.extend(self.events.try_iter());
+            *slot = None;
+            return events;
+        }
+        let now = sim.now();
+        while let Some(o) = sim.outbound.pop(now) {
+            self.hand_over(o);
+        }
+        for ev in self.events.try_iter() {
+            sim.inbound.push(now, &c, class_of(&ev), ev);
+        }
+        std::iter::from_fn(|| sim.inbound.pop(now)).collect()
     }
 
     /// Blocks up to `timeout` for the next event (tests / tools only; never on the game thread).
@@ -140,6 +274,12 @@ impl NetClient {
 
 impl Drop for NetClient {
     fn drop(&mut self) {
+        if let Some(mut sim) = self.sim.take() {
+            sim.outbound
+                .drain()
+                .into_iter()
+                .for_each(|o| self.hand_over(o));
+        }
         // Best-effort polite leave; dropping the senders then ends the network task.
         let _ = self.reliable.send(ClientMsg::Leave);
     }
@@ -207,6 +347,7 @@ async fn run(
     }
 
     send!(hello);
+    let mut pinged: Option<Instant> = None;
 
     loop {
         tokio::select! {
@@ -214,6 +355,12 @@ async fn run(
                 let bytes = match frame {
                     Some(Ok(Message::Binary(b))) => b,
                     Some(Ok(Message::Close(_))) | None => return "server closed the connection".into(),
+                    Some(Ok(Message::Pong(_))) => {
+                        if let Some(at) = pinged.take() {
+                            ping::answered(at);
+                        }
+                        continue;
+                    }
                     Some(Ok(_)) => continue,
                     Some(Err(e)) => return format!("connection error: {e}"),
                 };
@@ -253,6 +400,13 @@ async fn run(
             }
             changed = state.changed() => {
                 if changed.is_err() { return "client dropped".into(); }
+                // (Before the state: a small packet behind another waits for its answer.)
+                if ping::wanted() {
+                    pinged = Some(Instant::now());
+                    if let Err(e) = sink.send(Message::Ping(Vec::new().into())).await {
+                        return format!("send failed: {e}");
+                    }
+                }
                 let s = *state.borrow_and_update();
                 if let Some(s) = s { send!(ClientMsg::State(s)); }
             }
@@ -435,6 +589,22 @@ mod tests {
                 authority: PlayerId(wb.your_id.0)
             }
         );
+    }
+
+    #[test]
+    fn a_ping_is_measured_when_asked() {
+        let c = NetClient::connect(start_server(), hello("A"));
+        welcome(&c);
+        ping::ask();
+        c.send_state(PlayerState::default());
+        for _ in 0..500 {
+            if let Some(ms) = ping::rtt_ms() {
+                eprintln!("round trip {ms} ms");
+                return;
+            }
+            thread::sleep(Duration::from_millis(10));
+        }
+        panic!("no answer to the ping");
     }
 
     #[test]
