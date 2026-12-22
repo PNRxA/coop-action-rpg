@@ -79,6 +79,7 @@ fn close_all(g: &mut Game) {
         crate::nodes::prefs::update(|s| s.access.captions = false);
         crate::nodes::captions::clear();
     }
+    g.dev_close();
     g.close_menu();
     g.close_station();
     g.close_pause();
@@ -275,6 +276,45 @@ fn steps() -> Vec<Step> {
         ("pause_help_controls", 20, |g| {
             g.help_set_topic(crate::logic::hints::topics().len());
         }),
+        // Developer tools (`game/dev/ui.rs`).
+        ("dev_menu_travel", 20, |g| {
+            close_all(g);
+            g.dev_tour_menu(0, "");
+        }),
+        ("dev_menu_character", 20, |g| g.dev_tour_menu(1, "")),
+        ("dev_menu_items", 20, |g| g.dev_tour_menu(2, "")),
+        ("dev_menu_world", 20, |g| g.dev_tour_menu(3, "")),
+        ("dev_menu_quests", 20, |g| g.dev_tour_menu(4, "")),
+        ("dev_menu_debug", 20, |g| g.dev_tour_menu(5, "")),
+        ("dev_menu_save", 20, |g| g.dev_tour_menu(6, "")),
+        ("dev_menu_network", 20, |g| g.dev_tour_menu(7, "")),
+        ("dev_menu_search", 20, |g| g.dev_tour_menu(0, "hall")),
+        ("dev_menu_search_command", 20, |g| {
+            g.dev_tour_menu(5, "line")
+        }),
+        ("dev_menu_no_match", 20, |g| {
+            g.dev_tour_menu(
+                1,
+                "nothing is called this, however long one looks for it in here",
+            )
+        }),
+        ("dev_console_help", 20, |g| {
+            // (The search is remembered: leave the menu as it was.)
+            g.dev_tour_menu(1, "");
+            g.dev_tour_menu(0, "");
+            g.dev_tour_console("help; help waitfor", "");
+        }),
+        ("dev_console_complete", 20, |g| {
+            g.dev_tour_console("no_such_command; echo a line", "e")
+        }),
+        ("dev_console_options", 20, |g| {
+            g.dev_tour_console("help help", "help ")
+        }),
+        ("hud_dev_marker", 30, |g| {
+            close_all(g);
+            g.dev_tour_marker(true);
+        }),
+        ("hud_dev_marker_off", 10, |g| g.dev_tour_marker(false)),
         ("hud_hint", 60, |g| {
             close_all(g);
             g.hints_show("player_near");

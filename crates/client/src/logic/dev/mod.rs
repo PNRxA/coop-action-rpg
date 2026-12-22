@@ -2,10 +2,12 @@
 //!
 //! Engine-free: what commands look like ([`registry`]), splitting and checking what was typed
 //! ([`parse`]), tab completion ([`complete`]), the names commands accept ([`names`]), the dev
-//! menu's rows (each one is a command line, [`menu`]), the cheats in effect ([`cheats`]), what
-//! the console remembers ([`store`]) and the generated command list of docs/DEVTOOLS.md
-//! ([`docs`]). What the commands do to the game is in `nodes/game/dev/`, next to each spec.
+//! menu's rows (each one is a command line, [`menu`]) and moving about in them ([`browse`]),
+//! the cheats in effect ([`cheats`]), what the console remembers ([`store`]) and the generated
+//! command list of docs/DEVTOOLS.md ([`docs`]). What the commands do to the game is in
+//! `nodes/game/dev/`, next to each spec.
 
+pub mod browse;
 pub mod cheats;
 pub mod complete;
 pub mod docs;

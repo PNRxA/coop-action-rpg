@@ -65,6 +65,11 @@ options; presets do not touch it. Costs per preset: [PERFORMANCE.md](PERFORMANCE
 Screen shake, hit-stop, flashes, damage numbers, chat bubbles, button prompts, quest tracker,
 first-time hints (unchanged; see [UI.md](UI.md)).
 
+**Developer tools** (`dev.tools`, On / Off, default On): the developer menu (F1) and console (~),
+[DEVTOOLS.md](DEVTOOLS.md). Off: their keys do nothing, the pause menu has no entry for them and
+commands are refused. `--no-dev-tools` turns them off for one run whatever this says. Set with
+real input by the smoke stage `dev-ui`.
+
 ## Access (`access`; status colours and revive stay in `gameplay` for old files)
 
 | Option | Values | Notes |

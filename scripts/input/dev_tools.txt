@@ -1,0 +1,211 @@
+# Smoke stage "dev-ui": the developer tools with real keys, mouse and gamepad. Every `state`
+# line is compared by the stage: what is pressed while they are open must not reach the game.
+wait 2.0
+key QuoteLeft        # the console on the title screen
+wait 0.3
+type echo title works
+key Enter
+wait 0.2
+shot title_console
+key QuoteLeft
+wait 0.4
+key Enter            # Play (the title menu has its focus back)
+wait 0.8
+key Enter
+wait 0.8
+key Enter            # Solo
+wait 3.0
+
+# -- the dev menu
+state start
+key F1
+wait 0.3
+key J                # the game's own keys
+key Space
+key K
+key D 0.4
+type alias
+wait 0.2
+check dev menu search
+shot menu
+key Enter            # the first match: `alias` lists the aliases
+wait 0.3
+state menu
+key Tab              # next section
+key PageDown
+key End
+key Down
+key Up
+wait 0.2
+check dev menu
+key Escape
+wait 0.4
+state menu-closed
+
+# -- the console: the world goes on, so anything that leaks shows
+key QuoteLeft
+wait 0.3
+state console
+key J
+key Space
+key K
+key D 0.4
+key E
+key I
+key M
+key P
+key G 0.5
+key T
+key 1
+axis 0 1.0 0.4
+pad 9
+pad 14 0.3
+click 320 300
+key Enter
+wait 0.3
+state console-keys
+type ech
+key Tab              # -> "echo "
+type one two
+wait 0.1
+key Enter
+wait 0.2
+key Up               # the same line again
+wait 0.1
+key Enter
+wait 0.2
+type help w
+key Tab              # wa -> wait
+key Tab              # the first option
+wait 0.1
+check console
+shot console
+key Escape           # lets the option go
+wait 0.1
+key Escape           # closes
+wait 0.4
+state console-closed
+
+# -- a key pressed in the console and held on past its end
+key QuoteLeft
+wait 0.2
+down D
+wait 0.1
+key Escape
+wait 0.6
+state held
+up D
+wait 0.1
+key D 0.5
+key J
+wait 0.5
+state moved
+
+# -- running into the console: the player stops, and stays stopped
+down A
+wait 0.2
+key F2
+wait 0.6
+state run-stopped
+wait 0.4
+state run-open
+key Enter            # the line left from before (`help wait`)
+type bind F7 "echo bound ran"
+key Enter
+wait 0.2
+key F2
+wait 0.5
+state run-closed
+up A
+key F7
+wait 0.3
+
+# -- gamepad: through the pause menu
+pad 6
+wait 0.4
+pad 12
+pad 12
+pad 12
+pad 12
+wait 0.1
+focus
+pad 0
+wait 0.4
+state pad-menu
+pad 10               # RB: the next section
+axis 1 1.0 0.8       # the stick walks the list
+pad 2
+pad 3                # Y: over to the console
+wait 0.3
+state pad-console
+pad 1                # B
+wait 0.4
+state pad-closed
+
+# -- rebinding (F1 pressed for the slot is only that)
+key Escape
+wait 0.4
+clickon Settings
+wait 0.4
+clickon Controls
+wait 0.4
+mouse 300 250
+wheel 60
+wait 0.4
+clickon F1
+wait 0.3
+key F1
+wait 0.3
+state capture
+clickon F1
+wait 0.3
+key F6
+wait 0.4
+shot controls
+key Escape
+wait 0.3
+key Escape
+wait 0.4
+key F1
+wait 0.3
+state old-key
+key F6
+wait 0.3
+state new-key
+key F6
+wait 0.4
+
+# -- Settings -> Gameplay -> Developer tools: Off
+key Escape
+wait 0.4
+clickon Settings
+wait 0.4
+clickon Gameplay
+wait 0.4
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Enter
+wait 0.3
+focus
+check settings gameplay
+shot settings
+key Escape
+wait 0.4
+clickon Developer tools
+key Escape
+wait 0.4
+key F6
+wait 0.3
+state off-menu
+key QuoteLeft
+wait 0.3
+state off-console
+log end
+quit

@@ -99,6 +99,9 @@ pub mod keys {
     pub const F1: u32 = S | 0x1C;
     pub const F12: u32 = S | 0x27;
     pub const SPACE: u32 = 32;
+    /// The key left of 1 (US layout), and on ISO Mac keyboards.
+    pub const QUOTE_LEFT: u32 = 96;
+    pub const SECTION: u32 = 167;
     pub const fn ch(c: char) -> u32 {
         c as u32
     }
@@ -151,6 +154,10 @@ pub fn key_name(code: u32) -> String {
         ALT => "Alt",
         CAPS => "Caps",
         SPACE => "Space",
+        // The key left of 1, as people call it. (ISO Macs have the section sign there, which
+        // the pixel font has no glyph for.)
+        QUOTE_LEFT => "~",
+        SECTION => "Sect",
         _ => "",
     };
     if !named.is_empty() {
@@ -366,6 +373,26 @@ pub const ACTIONS: &[ActionDef] = &[
         true,
         &[Bind::key(keys::ESCAPE)],
         &[Bind::button(pad::START)],
+    ),
+    // Developer tools (`nodes/dev_input.rs`). Every pad button is taken: a gamepad opens them
+    // from the pause menu.
+    act(
+        "dev_menu",
+        "Developer menu",
+        false,
+        &[Bind::key(keys::F1)],
+        &[],
+    ),
+    act(
+        "dev_console",
+        "Developer console",
+        false,
+        &[
+            Bind::key(keys::QUOTE_LEFT),
+            Bind::key(keys::F1 + 1),
+            Bind::key(keys::SECTION),
+        ],
+        &[],
     ),
 ];
 
@@ -828,6 +855,12 @@ mod tests {
         assert_eq!(key_name(keys::ESCAPE), "Esc");
         assert_eq!(key_name(ch('j')), "J");
         assert_eq!(key_name(keys::F1 + 4), "F5");
+        assert_eq!(key_name(keys::QUOTE_LEFT), "~");
+        let c = Bindings::default();
+        assert_eq!(
+            c.prompt("dev_console", Device::Gamepad).unwrap().label(),
+            "~"
+        );
         assert_eq!(Bind::axis(pad::LT, true).label(), "LT");
         assert_eq!(Bind::button(pad::START).label(), "Start");
     }
