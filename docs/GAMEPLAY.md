@@ -51,14 +51,16 @@ conveyors, breakables and moving platforms.
 
 ## RPG layer
 
-- **Skills**: everything you do trains one of 18 skills, each levelling 1-50 with its own tree.
+- **Skills**: everything you do trains one of 27 skills, each levelling 1-50 with its own tree.
   **Combat level** (weapon, Barkhide, Emberlore) drives enemy and loot scaling and what others
   see; **Total level** (the sum) unlocks relic slots. Character menu -> Skills. Full details in
   [SKILLS.md](SKILLS.md).
 - **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown, from gear and
   skill trees (no automatic growth).
-- **Weapons** come in 8 classes (short blade, long blade, hammer, spear, dagger, axe, staff,
-  scythe) that change hitbox reach, swing speed, damage and knockback.
+- **Weapons** come in 8 melee classes (short blade, long blade, hammer, spear, dagger, axe, staff,
+  scythe) that change hitbox reach, swing speed, damage and knockback, and 3 ranged ones (bow,
+  arbalest, sling: [RANGED.md](RANGED.md)). Pell sells a training weapon of every class from
+  level 1; all classes drop, are forged in five tiers and train a skill of their own.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
   tonics and materials that are pulled in by a magnet. Rarity (common to epic) decides how many
   rolled affixes an item gets and how strong they are. Nothing is auto-equipped. The item
@@ -131,6 +133,13 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
   Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
   (scythe).
+- **Ranged weapons** shoot from a small quiver that refills by itself; the last shot in it is the
+  finisher. Bow: light arrows, better in the air or out of a dash, a dash hands one back; full
+  draw **Fantail** (three at once). Arbalest: one heavy bolt, better from afar, cranked faster
+  standing still; full draw **Throughbolt** (pierces, staggers). Sling: stones that skip off walls
+  and floors, harder each time, and come back if they skipped before they hit; full draw
+  **Shatterstone** (bursts). They kill as fast as melee weapons in ordinary fights and take a
+  little longer on bosses played from safety; nothing bounces you off a down-shot.
 - **Relics** (`godot/data/relics.json`, 37; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon

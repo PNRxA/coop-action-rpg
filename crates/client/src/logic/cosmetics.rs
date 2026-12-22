@@ -9,7 +9,7 @@
 use coop_protocol::{Rgba8, Slot};
 
 use super::character::GEAR_LOOK_SLOTS;
-use super::items::{def_for_part, part_variants};
+use super::items::{RANGED_GEAR_LOOKS, def_for_part, part_variants};
 
 /// How a dye is obtained.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -168,6 +168,7 @@ pub fn all_looks() -> Vec<(Slot, u16)> {
     GEAR_LOOK_SLOTS
         .iter()
         .flat_map(|&s| (1..=part_variants(s)).map(move |v| (s, v)))
+        .chain(RANGED_GEAR_LOOKS.map(|v| (Slot::Weapon, v)))
         .collect()
 }
 
@@ -208,7 +209,9 @@ mod tests {
     #[test]
     fn looks_have_prices() {
         let all = all_looks();
-        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8);
+        assert_eq!(all.len(), 10 + 10 + 8 + 5 + 8 + 15);
+        // A forged look costs by the level of the weapon it belongs to.
+        assert!(look_price(Slot::Weapon, 47) > look_price(Slot::Weapon, 35));
         assert!(look_price(Slot::Weapon, 8) > look_price(Slot::Weapon, 1));
     }
 }

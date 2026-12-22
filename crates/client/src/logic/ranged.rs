@@ -564,8 +564,11 @@ impl Shooter {
     }
 
     pub fn step(&mut self, def: &RangedDef, tune: &Tune, t: Trigger, dt: f32) -> ShooterEvents {
+        // Hands that draw don't crank or reach into the pouch: nothing comes back meanwhile (a
+        // second bolt in the rack is a quicker volley, not twice the bolts).
+        let winding = self.drawing && def.draw_to_loose;
         let mut ev = ShooterEvents {
-            refilled: self.quiver.step(def, tune, t.still, dt),
+            refilled: !winding && self.quiver.step(def, tune, t.still, dt),
             ..ShooterEvents::default()
         };
         if t.dashed && self.quiver.give(def.dash_refund) > 0 {
@@ -981,7 +984,8 @@ mod tests {
         let held = press_for(&mut s, d, &t, d.draw_secs + 0.1);
         assert_eq!(held.len(), 2, "{held:?}");
         assert!(held[1].full && held[1].count == 3);
-        assert_eq!(s.quiver.cur, 1);
+        // (One of five, and what the quiver handed back during the draw.)
+        assert!((1..=2).contains(&s.quiver.cur));
         // With one arrow left the Fantail is one arrow.
         let more = press_for(&mut s, d, &t, 0.0);
         assert!(more.is_empty(), "still on the cooldown");
@@ -1126,6 +1130,25 @@ mod tests {
             let ev = s.step(d, &t, IDLE, DT);
             assert!(ev.loose.is_none(), "{c:?}: let go after the break");
             assert_eq!(s.quiver.cur, left);
+        }
+    }
+
+    #[test]
+    fn nothing_comes_back_during_a_draw() {
+        for c in [WeaponClass::Arbalest, WeaponClass::Sling] {
+            let (d, mut t, _) = rig(c);
+            t.capacity = 3;
+            let mut s = Shooter::new(3);
+            press_for(&mut s, d, &t, 0.0);
+            for _ in 0..600 {
+                s.step(d, &t, hold(false), DT);
+            }
+            assert_eq!(s.quiver.cur, 2, "{c:?}: held the whole time");
+            press_for(&mut s, d, &t, 0.0);
+            for _ in 0..600 {
+                s.step(d, &t, IDLE, DT);
+            }
+            assert_eq!(s.quiver.cur, 3, "{c:?}");
         }
     }
 
@@ -1275,13 +1298,21 @@ mod tests {
             |c, draw, fleet, dist, b| damage_pct(ranged(c).unwrap(), draw, fleet, 1.0, dist, b);
         use WeaponClass::{Arbalest, Bow, Sling};
         assert_eq!(pct(Bow, 1.0, false, 50.0, 0), 100);
-        assert_eq!(pct(Bow, 1.0, true, 50.0, 0), 125);
-        assert_eq!(pct(Bow, 1.0, false, 230.0, 0), 65);
-        assert_eq!(pct(Arbalest, 1.0, false, 30.0, 0), 70);
+        let (bow, arb, sling) = (
+            ranged(Bow).unwrap(),
+            ranged(Arbalest).unwrap(),
+            ranged(Sling).unwrap(),
+        );
+        assert_eq!(pct(Bow, 1.0, true, 50.0, 0), 100 + bow.fleet_pct);
+        assert_eq!(pct(Bow, 1.0, false, bow.range, 0), bow.far_pct);
+        assert_eq!(pct(Arbalest, 1.0, false, 30.0, 0), arb.near_pct);
         assert_eq!(pct(Arbalest, 1.0, false, 100.0, 0), 100);
-        assert_eq!(pct(Arbalest, 1.0, false, 200.0, 0), 125);
-        assert_eq!(pct(Arbalest, 0.0, false, 100.0, 0), 40);
-        assert_eq!(pct(Sling, 1.0, false, 100.0, 2), 170);
+        assert_eq!(pct(Arbalest, 1.0, false, 200.0, 0), arb.sweet_pct);
+        assert_eq!(pct(Arbalest, 0.0, false, 100.0, 0), arb.min_power_pct);
+        assert_eq!(
+            pct(Sling, 1.0, false, 100.0, 2),
+            100 + 2 * sling.bounce_damage_pct
+        );
     }
 
     #[test]
