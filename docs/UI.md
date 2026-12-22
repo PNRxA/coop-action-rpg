@@ -129,7 +129,7 @@ details, never the cells, so the focus stays where it is.
 and `nodes/game/hints.rs` shows a card the first time each becomes relevant (a skill point, a
 resource node in reach, a relic in the bag, a waypoint, the mirror, the Sounding well, deep
 water, a tide bell, a world event announced, another player nearby): once per character (`Character::hints`, a defaulted
-save field), one at a time, after a level-up's banner, never during a boss fight, dialogue, menu or window (a card that is up
+save field), one at a time, after a level-up's banner, never within 3 s of a blow or during a boss fight, dialogue, menu or window (a card that is up
 hides then, and its time stops). It stays 6 s plus 0.06 s per character (`hints::card_secs`, 11 to
 16 s), or goes as soon as the player does what it says (`Game::hint_deeds`: the point is spent, the
 waypoint lit, the check started...). The key names follow the device in use while it is up. The
@@ -146,8 +146,21 @@ off.
 3. Optional: what counts as done, an arm in `Game::hint_deeds` that returns a count or 0 / 1; when it
    rises while the card is up, the card goes. Without one the card stays for its time.
 
-The rest is the card's own doing: once per character, one at a time with 6 s between, the time it
+The rest is the card's own doing: once per character, one at a time with 18 s between and 31 s from one to the next (two a minute at most), the time it
 stays, the fade, waiting and stepping aside, its place and size, the keys of the device in use.
+
+**What is said when.** New players read one thing at a time:
+
+- a hint about a place (a waypoint, a node, the mirror...) waits until the player stands still there;
+- `skill_point` waits until the first two quests, which lead to the Skills page themselves, are done,
+  and never comes to somebody who has spent a point; `world_event` waits with the news of events
+  ([COOP.md](COOP.md#world-events));
+- quest banners queue ("Quest complete", then "New quest"), stand still behind a dialogue, and go under
+  a zone's name or a level-up;
+- what one line says no other repeats (a reward in the "Quest complete" line is not "received" again).
+
+`scripts/first_hour_report.py LOG` lists what a run said minute by minute (`--notice-log`), and the
+smoke stage `first-minutes` holds the first ten minutes to it ([FIRST_HOUR.md](FIRST_HOUR.md)).
 
 **Where the card sits.** A 148 px "Tip" box docked to the right edge, right under whatever stands in
 the top right corner: the zone name, or the party list when there is one. Alone in play that corner
@@ -206,7 +219,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (121 screens each).
+  issue. Result: 0 issues in each of the six runs (122 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst

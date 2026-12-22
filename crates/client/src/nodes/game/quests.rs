@@ -138,6 +138,11 @@ pub(super) struct QuestSession {
     events: Vec<QuestEvent>,
     /// Kinds of the zone's own regular foes felled since the last tick.
     pub(super) fallen: std::collections::BTreeSet<&'static str>,
+    /// Kinds a quest or bounty wants more of, none of which stand in this zone any more.
+    pub(super) dry: std::collections::BTreeSet<String>,
+    /// Kinds with fallen ones in the zone we just came (back) to, to be looked at once we stand
+    /// in it.
+    pub(super) arrived: Vec<&'static str>,
     npcs: Vec<NpcView>,
     talk: Option<Talk>,
     pub(super) hud: QuestHud,
@@ -166,6 +171,8 @@ impl QuestSession {
         Self {
             events: Vec::new(),
             fallen: Default::default(),
+            dry: Default::default(),
+            arrived: Vec::new(),
             npcs: Vec::new(),
             talk: None,
             hud: QuestHud::new(layer),
@@ -259,6 +266,25 @@ impl QuestSession {
 
     pub fn dialogue_typing(&self) -> bool {
         self.talk.as_ref().is_some_and(|t| !t.ui.typing_done())
+    }
+
+    /// The story pilot's look at the open box: its text, the choice in focus, how many there are
+    /// (0: none, or still typing), and the one that leads to one of `want`'s quests.
+    pub(super) fn dialogue_view(
+        &self,
+        want: &[String],
+    ) -> Option<(String, usize, usize, Option<usize>)> {
+        let t = self.talk.as_ref()?;
+        let offer = t
+            .choices
+            .iter()
+            .position(|(i, _)| want.iter().any(|q| t.run.offers(quests(), *i, q)));
+        let n = if t.ui.typing_done() {
+            t.choices.len()
+        } else {
+            0
+        };
+        Some((t.ui.text(), t.sel, n, offer))
     }
 
     pub fn dialogue_has_choices(&self) -> bool {
@@ -497,6 +523,8 @@ impl Game {
     /// The zone was (re)built: spawn its NPCs.
     pub(super) fn quests_zone_built(&mut self, s: &mut Session, root: &mut Gd<Node2D>) {
         s.quests.clear_npcs();
+        s.quests.dry.clear();
+        s.quests.arrived.clear();
         for (_, mut b) in std::mem::take(&mut s.quests.talking) {
             b.queue_free();
         }
@@ -594,7 +622,7 @@ impl Game {
                 };
                 marks.push(mark);
             }
-            (vis, marks, tracked_view(cat, q))
+            (vis, marks, tracked_view(cat, q, &s.quests.dry))
         });
         for (i, n) in s.quests.npcs.iter_mut().enumerate() {
             if n.visible != vis[i] {
@@ -728,13 +756,20 @@ impl Game {
                 notes.extend(self.with_quests(s, |q, w| q.on_event(cat, &ev, w)));
             }
             self.quests_notes(s, notes);
-            for kind in std::mem::take(&mut s.quests.fallen) {
-                self.quests_none_left(s, kind);
-            }
+            let fallen: Vec<_> = std::mem::take(&mut s.quests.fallen).into_iter().collect();
+            self.quests_none_left(s, &fallen);
         }
         s.quests.check_t -= dt;
         if s.quests.check_t <= 0.0 {
             s.quests.check_t = CHECK_EVERY;
+            // Somebody rested, or they are back on their own: no longer empty.
+            if !s.quests.dry.is_empty() {
+                let up = Self::quests_standing(s).0;
+                let rested = s.zone.resting.is_some();
+                s.quests.dry.retain(|k| !rested && !up.contains(k.as_str()));
+            }
+            let arrived = std::mem::take(&mut s.quests.arrived);
+            self.quests_none_left(s, &arrived);
             let cat = quests();
             let notes = self.with_quests(s, |q, w| q.tick(cat, CHECK_EVERY, w));
             self.quests_notes(s, notes);
@@ -742,41 +777,73 @@ impl Game {
         }
     }
 
-    /// Every foe of `kind` here is down (the last just fell, or we came back to a cleared zone)
-    /// while a quest or bounty wants more of them: say that a rest brings them back, for they
-    /// don't return by themselves. True if it said so.
-    pub(super) fn quests_none_left(&mut self, s: &mut Session, kind: &str) -> bool {
-        // (Dives and trials have their own rules: a rest changes nothing there.)
-        if s.sounding.room.is_some() || s.trials.room.is_some() {
-            return false;
-        }
-        let (mut standing, mut down) = (false, false);
+    /// Which kinds of the zone's own foes still stand where one can get at them, and which have
+    /// fallen. One behind a shut gate doesn't stand: nobody looking for more can see a way to it.
+    fn quests_standing(
+        s: &Session,
+    ) -> (
+        std::collections::BTreeSet<&'static str>,
+        std::collections::BTreeSet<&'static str>,
+    ) {
+        let shut = s.zone.props.as_ref().map(|p| p.closed_gate_cells());
+        let near = shut
+            .filter(|g| !g.is_empty())
+            .map(|g| s.zone.zone().open_from(s.player.bind().feet(), &g))
+            .filter(|n| !n.is_empty());
+        let mut standing = std::collections::BTreeSet::new();
+        let mut down = std::collections::BTreeSet::new();
         for e in s.enemies.values() {
             let e = e.bind();
-            if e.brain().summon_only || e.kind_key() != kind {
+            if e.brain().summon_only || e.is_boss() {
                 continue;
             }
-            standing |= e.alive() || e.brain().rest_pending();
-            down |= !e.alive();
+            if !e.alive() {
+                down.insert(e.kind_key());
+            }
+            let shut_in = near.as_ref().is_some_and(|n| {
+                let c = e.center();
+                !n.contains(&((c.x / TILE).floor() as i32, (c.y / TILE).floor() as i32))
+            });
+            if (e.alive() || e.brain().rest_pending()) && !shut_in {
+                standing.insert(e.kind_key());
+            }
         }
-        if standing || !down {
-            return false;
+        (standing, down)
+    }
+
+    /// Every foe of one of `kinds` here is down (the last just fell, or we came back to a cleared
+    /// zone) while a quest or bounty wants more of them: say that a rest brings them back, for they
+    /// don't return by themselves (once, for the first), and keep it in the tracker.
+    fn quests_none_left(&mut self, s: &mut Session, kinds: &[&'static str]) {
+        // (Dives and trials have their own rules: a rest changes nothing there.)
+        if kinds.is_empty() || s.sounding.room.is_some() || s.trials.room.is_some() {
+            return;
         }
-        let ev = QuestEvent::Kill {
-            kind: kind.to_owned(),
-            elite: false,
-            boss: false,
-        };
-        let wanted = crate::logic::bounties::wants_kill(&self.character, kind)
-            || self.with_quests(s, |q, w| q.wants_kill(quests(), &ev, w));
-        if wanted {
+        let (standing, down) = Self::quests_standing(s);
+        let mut said = false;
+        for kind in kinds {
+            if standing.contains(kind) || !down.contains(kind) {
+                continue;
+            }
+            let ev = QuestEvent::Kill {
+                kind: (*kind).to_owned(),
+                elite: false,
+                boss: false,
+            };
+            let wanted = crate::logic::bounties::wants_kill(&self.character, kind)
+                || self.with_quests(s, |q, w| q.wants_kill(quests(), &ev, w));
+            if !wanted || !s.quests.dry.insert((*kind).to_owned()) {
+                continue;
+            }
             godot_print!("[quest] none left here: {kind}");
-            s.toast(format!(
-                "No {} left standing here. Rest at a shrine or waypoint to bring them back.",
-                crate::logic::bounties::kind_plural(kind)
-            ));
+            if !said {
+                said = true;
+                s.toast(format!(
+                    "No {} left standing here. Rest at a shrine or waypoint to bring them back.",
+                    crate::logic::bounties::kind_plural(kind)
+                ));
+            }
         }
-        wanted
     }
 
     /// What the player stands next to, for emote objectives.
@@ -1143,7 +1210,7 @@ impl Game {
             Effect::Unflag(f) => {
                 self.character.quests.flags.remove(f);
             }
-            Effect::Give { item, n } => self.quests_give(s, *item, *n),
+            Effect::Give { item, n } => self.quests_give(s, *item, *n, false),
             Effect::Take { item, n } => {
                 self.character.remove_items(*item, *n);
             }
@@ -1204,10 +1271,12 @@ impl Game {
         }
     }
 
-    fn quests_give(&mut self, s: &mut Session, item: u16, n: u16) {
+    /// Into the bag, or at the feet if it is full; `named`: something on screen said what it is.
+    fn quests_give(&mut self, s: &mut Session, item: u16, n: u16, named: bool) {
         let it = Item::new(item, n.max(1));
         let name = it.display_name();
         match self.character.add_item(it) {
+            Ok(()) if named => {}
             Ok(()) => s.rpg.hud.push(&format!("Received {name}"), theme::good()),
             Err(it) => {
                 let feet = s.player.bind().feet();
@@ -1231,9 +1300,6 @@ impl Game {
                     let name = cat.quest(&q).map_or(q.clone(), |d| d.name.clone());
                     godot_print!("[quest] started {q}");
                     s.quests.hud.banner("New quest", &name, 3.0);
-                    s.rpg
-                        .hud
-                        .push(&format!("New quest: {name}"), theme::COL_ACCENT);
                     audio::play("quest_accepted");
                 }
                 Note::Progress {
@@ -1280,11 +1346,17 @@ impl Game {
                     s.quests.hud.banner("Quest complete", &def.name, 3.5);
                     audio::play("quest_complete");
                     let r = def.rewards.clone();
+                    // (A title or dye is announced as it is unlocked.)
+                    let told = crate::logic::quests::data::Rewards {
+                        title: None,
+                        dye: None,
+                        ..r.clone()
+                    };
                     let lines = reward_lines(
-                        &r,
+                        &told,
                         &|i| item_def(i).map_or(format!("#{i}"), |d| d.name.to_owned()),
                         &|sk| skills().skill(sk).map_or(sk.to_owned(), |d| d.name.clone()),
-                        &|_, v| v.to_owned(),
+                        &|_, v| super::travel::zone_label(s, v),
                     );
                     s.rpg.hud.push(
                         &format!("Quest complete: {}  ({})", def.name, lines.join(", ")),
@@ -1293,8 +1365,9 @@ impl Game {
                     if r.coins > 0 {
                         self.character.coins += r.coins;
                     }
+                    // (The line above names them.)
                     for (item, n) in &r.items {
-                        self.quests_give(s, *item, *n);
+                        self.quests_give(s, *item, *n, true);
                     }
                     for x in &r.xp {
                         let base = cat.xp.rate(&x.rate) * x.mul;
@@ -1385,7 +1458,12 @@ fn screen_of(o: OpenScreen) -> super::station::Screen {
 }
 
 /// The tracker's content for the tracked quest.
-fn tracked_view(cat: &QuestCatalog, q: &QuestSave) -> Option<Tracked> {
+/// `dry`: the kinds none of which stand in this zone any more ([`Game::quests_none_left`]).
+fn tracked_view(
+    cat: &QuestCatalog,
+    q: &QuestSave,
+    dry: &std::collections::BTreeSet<String>,
+) -> Option<Tracked> {
     let id = q.tracked.clone().or_else(|| q.pick_tracked(cat))?;
     let def = cat.quest(&id)?;
     let p = q.active.get(&id)?;
@@ -1394,6 +1472,15 @@ fn tracked_view(cat: &QuestCatalog, q: &QuestSave) -> Option<Tracked> {
         .into_iter()
         .map(|(t, d, o)| (fill_keys(&t, &crate::nodes::prefs::key_label), d, o))
         .collect();
+    // (The message that says so is gone after a few seconds; the empty zone isn't.)
+    for ((line, done, _), o) in lines.iter_mut().zip(&step.objectives) {
+        if let crate::logic::quests::data::ObjKind::Kill { kind: Some(k), .. } = &o.kind
+            && !*done
+            && dry.contains(k)
+        {
+            line.push_str(" (none left here: rest)");
+        }
+    }
     if p.failed {
         lines.push(("Out of time - talk to the giver".into(), false, false));
     }

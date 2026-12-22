@@ -36,6 +36,7 @@ mod monkey;
 mod pause;
 mod pilot;
 mod pilot_ranged;
+mod pilot_story;
 mod prof_station;
 mod prof_test;
 mod professions;
@@ -778,6 +779,12 @@ impl Game {
                 .tracker_bottom()
                 .or(s.trials.tracker_bottom())
                 .map_or(30.0, |b| (b + 2.0).max(30.0));
+            // (And over "You fell", "DOWN", "Reviving ...".)
+            let top = s
+                .combat
+                .hud
+                .status_bottom()
+                .map_or(top, |b| top.max(b + 2.0));
             // (A level-up from a quest's reward used to lie over the speaker's lines.)
             let top = s.quests.dialogue_bottom().map_or(top, |b| top.max(b + 2.0));
             s.skills.toasts.set_top(top);
@@ -807,7 +814,10 @@ impl Game {
                 || s.social.captures_input()
                 || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
-            s.quests.hud.make_room(s.skills.toasts.bottom());
+            let title = (s.zone.banner.is_visible() && !s.zone.banner.get_text().is_empty())
+                .then(|| s.zone.banner.get_position().y + 18.0);
+            let over = [s.skills.toasts.bottom(), title].into_iter().flatten();
+            s.quests.hud.make_room(over.reduce(f32::max));
             let hint_busy = busy
                 || s.trials.results_up()
                 || covered
@@ -1057,7 +1067,13 @@ impl Game {
             )
         });
 
-        let seed = (now_secs() * 1000.0) as u32 ^ std::process::id();
+        // (`--seed=N`: the same loot and dice every time, for tests.)
+        let seed = godot::classes::Os::singleton()
+            .get_cmdline_user_args()
+            .as_slice()
+            .iter()
+            .find_map(|a| a.to_string().strip_prefix("--seed=")?.parse().ok())
+            .unwrap_or_else(|| (now_secs() * 1000.0) as u32 ^ std::process::id());
         let mut s = Session {
             world_root,
             level,
@@ -1494,7 +1510,8 @@ impl Game {
                 s.zone.party.clear();
                 let friendly = crate::net::friendly_reason(&reason);
                 s.toast(format!(
-                    "{friendly}. Playing offline; Esc -> Reconnect to retry"
+                    "{friendly}. Playing offline; {} -> Reconnect to retry",
+                    crate::nodes::prefs::key_label("menu")
                 ));
                 return;
             }
@@ -1642,7 +1659,6 @@ impl Game {
                         e.bind_mut().take_over();
                     }
                     self.combat_on_authority(s);
-                    s.toast("You are now hosting the world simulation");
                 }
             }
         }

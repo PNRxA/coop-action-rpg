@@ -101,11 +101,12 @@ pub(super) struct PilotOpts {
 impl PilotOpts {
     pub fn from_args() -> Option<Self> {
         let a = args();
-        let on = a
-            .iter()
-            .find(|x| *x == "--pilot" || x.starts_with("--pilot="))?;
+        let on = a.iter().find(|x| {
+            *x == "--pilot" || x.starts_with("--pilot=") || x.starts_with("--pilot-story")
+        })?;
         let name = on
             .strip_prefix("--pilot=")
+            .or_else(|| a.iter().find_map(|x| x.strip_prefix("--pilot=")))
             .unwrap_or("competent")
             .to_owned();
         let skill = Skill::named(&name).unwrap_or(Skill::COMPETENT);
@@ -159,6 +160,8 @@ pub(super) struct PilotRun {
     by_side_exit: bool,
     /// How it fights with a ranged weapon.
     habits: super::pilot_ranged::Habits,
+    /// `--pilot-story`: plays the main quests like a new player.
+    pub(super) story: Option<super::pilot_story::Story>,
 }
 
 /// Walks back into a sweep's zone after being knocked out of its side exits, at most (a foe
@@ -190,6 +193,7 @@ impl PilotRun {
             backs: 0,
             by_side_exit: false,
             habits: Default::default(),
+            story: super::pilot_story::Story::from_args(),
         }
     }
 
@@ -356,7 +360,19 @@ impl Game {
             run.pilot.reset_route();
         }
         let view = self.pilot_view(s, dt, alive);
-        let order = self.pilot_order(s, run, &view, dt);
+        let mut order = self.pilot_order(s, run, &view, dt);
+        if let Some(mut story) = run.story.take() {
+            let act = self.story_step(s, &mut story, &view, run.deaths, dt);
+            run.story = Some(story);
+            match act {
+                super::pilot_story::Act::Keys(k) => {
+                    run.apply(k);
+                    return;
+                }
+                super::pilot_story::Act::Order(o) => order = o,
+                super::pilot_story::Act::Fight => {}
+            }
+        }
         // A talk opened by accident (Up aims a bow, and talks beside a townsperson): leave it.
         // (Never by jump, which chooses: "Let's trade" opens a shop. `station_hotkeys` leaves those.)
         if s.quests.dialogue_open() {

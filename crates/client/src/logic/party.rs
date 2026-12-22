@@ -194,6 +194,16 @@ pub fn trade_wait(trial_running: bool, in_fight: bool) -> Option<&'static str> {
     }
 }
 
+/// Foes this many levels above one's Combat level are worth a warning (going there, arriving).
+pub const FAR_ABOVE: u16 = 8;
+
+/// Whether foes of level `foes` are far above someone of Combat level `mine`. Combat stops at
+/// [`MAX_LEVEL`](super::stats::MAX_LEVEL) while the last zones go on past it: who can't train any
+/// further isn't told to.
+pub fn far_above(foes: u16, mine: u16) -> bool {
+    foes.min(super::stats::MAX_LEVEL) > mine + FAR_ABOVE
+}
+
 /// Why "travel to player" isn't possible right now (a short reason for the toast), or Ok.
 /// Waypoint rules, sensibly: anywhere outside a fight, to wherever a party member is (you land
 /// next to them, like the waypoint menu's "travel to ally"), but not out of a sealed boss
@@ -262,6 +272,14 @@ pub const EVENT_WITH_ALLIES_XP: u32 = 60;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn nobody_at_the_cap_is_told_to_train() {
+        assert!(far_above(14, 5) && !far_above(13, 5));
+        // (The Great Balance is level 66: Combat 20 is warned, the cap never is.)
+        assert!(far_above(66, 20) && far_above(66, 40) && !far_above(66, 42));
+        assert!(!far_above(66, 50) && !far_above(60, 50));
+    }
 
     #[test]
     fn ping_wheel_slots_and_kinds() {

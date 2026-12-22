@@ -18,6 +18,8 @@ const POS: Vector2 = Vector2::new(6.0, 76.0);
 const WIDTH: f32 = 168.0;
 /// Top of the quest banner, or lower under a tall stack of toasts.
 const BANNER_Y: f32 = 116.0;
+/// A banner with another one waiting goes after this long.
+const BANNER_SHORT: f32 = 2.2;
 /// Seconds without a change before the tracker folds (Auto mode).
 pub const FOLD_SECS: f32 = 12.0;
 
@@ -38,6 +40,10 @@ pub struct QuestHud {
     banner: Gd<Label>,
     sub: Gd<Label>,
     banner_t: f32,
+    /// Ticks left in which the box is fitted to its new rows.
+    settling: u8,
+    /// Banners still to be shown.
+    waiting: std::collections::VecDeque<(String, String, f32)>,
     shown: Option<Tracked>,
     visible: bool,
     /// Seconds since the tracked quest last changed.
@@ -107,6 +113,8 @@ impl QuestHud {
             banner,
             sub,
             banner_t: 0.0,
+            settling: 0,
+            waiting: Default::default(),
             shown: None,
             visible: true,
             idle: 0.0,
@@ -125,7 +133,7 @@ impl QuestHud {
         }
     }
 
-    /// Keeps the banner under the toasts (their bottom edge at `toasts`).
+    /// Keeps the banner under the toasts or the zone's name (their bottom edge at `toasts`).
     pub fn make_room(&mut self, toasts: Option<f32>) {
         let y = toasts.map_or(BANNER_Y, |b| BANNER_Y.max(b + 2.0));
         if self.banner_t > 0.0 && self.banner.get_position().y != y {
@@ -155,6 +163,10 @@ impl QuestHud {
             return;
         }
         self.shown = t;
+        if let Some(t) = &self.shown {
+            let lines: Vec<&str> = t.lines.iter().map(|(l, _, _)| l.as_str()).collect();
+            super::notices::log("tracker", &format!("{}: {}", t.quest, lines.join("; ")));
+        }
         self.idle = 0.0;
         self.folded = false;
         self.rebuild();
@@ -162,11 +174,14 @@ impl QuestHud {
 
     fn rebuild(&mut self) {
         for mut c in self.list.get_children().iter_shared() {
+            // Out of the box at once: rows still in it would keep it as tall as they were.
+            self.list.remove_child(&c);
             c.queue_free();
         }
         self.update_panel_visibility();
         // Shrink back to the content.
         self.panel.set_size(Vector2::ZERO);
+        self.settling = 8;
         let folded = self.folded;
         if let Some(t) = &self.shown {
             let tag = if t.main { "" } else { "(side) " };
@@ -206,7 +221,15 @@ impl QuestHud {
     }
 
     /// A centred two-line banner for a few seconds.
+    /// One at a time: "Quest complete" is read before "New quest" takes its place.
     pub fn banner(&mut self, title: &str, sub: &str, secs: f32) {
+        if self.banner_t > 0.0 {
+            self.waiting
+                .push_back((title.to_owned(), sub.to_owned(), secs));
+            self.banner_t = self.banner_t.min(BANNER_SHORT);
+            return;
+        }
+        super::notices::log("banner", &format!("{title}: {sub}"));
         self.banner.set_text(title);
         self.sub.set_text(sub);
         self.banner.set_visible(true);
@@ -226,6 +249,15 @@ impl QuestHud {
             self.good = theme::good();
             self.rebuild();
         }
+        // Wrapped rows know their height a frame or two after they are added; the box, made small
+        // for them, doesn't always hear of it.
+        if self.settling > 0 {
+            self.settling -= 1;
+            let want = self.panel.get_combined_minimum_size();
+            if (self.panel.get_size() - want).length() > 0.5 {
+                self.panel.set_size(want);
+            }
+        }
         // (What changed is still to be read once it is back.)
         if self.panel.get_modulate().a > 0.5 {
             self.idle += dt;
@@ -235,7 +267,8 @@ impl QuestHud {
             self.folded = fold;
             self.rebuild();
         }
-        if self.banner_t > 0.0 {
+        // (Behind a dialogue or a menu its time stands still.)
+        if self.banner_t > 0.0 && self.visible {
             self.banner_t -= dt;
             let a = self.banner_t.clamp(0.0, 1.0);
             let c = Color::from_rgba(1.0, 1.0, 1.0, a);
@@ -244,6 +277,9 @@ impl QuestHud {
             if self.banner_t <= 0.0 {
                 self.banner.set_visible(false);
                 self.sub.set_visible(false);
+                if let Some((title, sub, secs)) = self.waiting.pop_front() {
+                    self.banner(&title, &sub, secs);
+                }
             }
         }
     }

@@ -198,10 +198,10 @@ impl Game {
         let mut left = vbox(3);
         left.add_child(&label(
             &format!(
-                "Combat {}   Total {}   Unspent points {}",
+                "Combat {}   Total {}   {}",
                 c.combat_level(),
                 c.total_level(),
-                c.skills.unspent_total()
+                c.skills.to_spend_line()
             ),
             "HeaderLabel",
         ));
@@ -592,7 +592,9 @@ impl Game {
                 match c.skills.can_buy(&d.id, &n.id) {
                     Ok(()) => out.push(("Enter / (A): learn".into(), theme::good())),
                     Err(BuyError::MaxRank) => out.push(("Fully learned".into(), theme::good())),
-                    Err(e) => out.push((format!("Can't yet: {e}"), theme::bad())),
+                    Err(e) => {
+                        out.push((format!("Can't yet: {}", e.in_tree(&d.name)), theme::bad()))
+                    }
                 }
                 if d.class.is_some_and(|cl| c.wielded() != Some(cl)) {
                     out.push(dim("(applies while wielding this weapon)".into()));
@@ -650,8 +652,8 @@ impl Game {
 
     /// Buys a rank of `node` in `skill`'s tree.
     pub(super) fn act_buy_node(&mut self, skill: &str, node: &str, k: usize) -> bool {
-        let name = skills()
-            .skill(skill)
+        let def = skills().skill(skill);
+        let name = def
             .and_then(|d| d.node(node))
             .map_or(node.to_owned(), |n| n.name.clone());
         let ok = match self.character.buy_node(skill, node) {
@@ -666,7 +668,8 @@ impl Game {
             }
             Err(e) => {
                 crate::nodes::audio::play(crate::logic::audio::ev::UI_CANCEL);
-                self.menu_message(format!("Can't learn {name}: {e}"));
+                let why = e.in_tree(def.map_or(skill, |d| &d.name));
+                self.menu_message(format!("Can't learn {name}: {why}"));
                 false
             }
         };

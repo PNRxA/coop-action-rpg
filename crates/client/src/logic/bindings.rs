@@ -499,6 +499,45 @@ impl std::fmt::Display for BindError {
     }
 }
 
+/// The face button that casts a bar slot or Hearthmend while the ability modifier is held
+/// (fixed: `PAD_CASTS` in `nodes/game/kit.rs`).
+fn pad_cast(action: &str) -> Option<u8> {
+    Some(match action {
+        "ability_1" => pad::X,
+        "ability_2" => pad::Y,
+        "ability_3" => pad::B,
+        "mend" => pad::A,
+        _ => return None,
+    })
+}
+
+/// What a prompt for an action shows ([`Bindings::how`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Prompt {
+    Press(Bind),
+    /// Hold the first, press the second.
+    Hold(Bind, Bind),
+    /// The first opens the world map, the second does it there.
+    ViaMap(Bind, Bind),
+    /// The right stick aims by itself (`nodes/game/ranged.rs`).
+    RightStick,
+    /// Nothing does it on this device.
+    None,
+}
+
+impl Prompt {
+    /// As text: `[E]`, `[LT+X]`, `[R3 map, then Y]`, `-`.
+    pub fn text(self) -> String {
+        match self {
+            Prompt::Press(b) => format!("[{}]", b.label()),
+            Prompt::Hold(a, b) => format!("[{}+{}]", a.label(), b.label()),
+            Prompt::ViaMap(a, b) => format!("[{} map, then {}]", a.label(), b.label()),
+            Prompt::RightStick => "[right stick]".to_owned(),
+            Prompt::None => "-".to_owned(),
+        }
+    }
+}
+
 /// The player's bindings for every action in [`ACTIONS`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bindings {
@@ -521,15 +560,33 @@ impl Bindings {
         self.map.get(action)
     }
 
-    /// Label of the first binding of `action` for `device` (falls back to the other device).
+    /// The first binding of `action` on `device` (never the other device's).
     pub fn prompt(&self, action: &str, device: Device) -> Option<Bind> {
-        let b = self.get(action)?;
-        b.first(device).or_else(|| {
-            b.first(match device {
-                Device::Keyboard => Device::Gamepad,
-                Device::Gamepad => Device::Keyboard,
-            })
-        })
+        self.get(action)?.first(device)
+    }
+
+    /// How `action` is done on `device`: its own binding, or on a gamepad one that takes two.
+    pub fn how(&self, action: &str, device: Device) -> Prompt {
+        if let Some(b) = self.prompt(action, device) {
+            return Prompt::Press(b);
+        }
+        if device == Device::Keyboard {
+            return Prompt::None;
+        }
+        if let (Some(f), Some(hold)) = (pad_cast(action), self.prompt("ability_mod", device)) {
+            return Prompt::Hold(hold, Bind::button(f));
+        }
+        // The world map opens the Party window with the tonic's button (`game/travel.rs`).
+        if action == "party"
+            && let Some(map) = self.prompt("world_map", device)
+            && let Some(then) = self.prompt("use_potion", device)
+        {
+            return Prompt::ViaMap(map, then);
+        }
+        if action == "aim" {
+            return Prompt::RightStick;
+        }
+        Prompt::None
     }
 
     /// Which action (and slot) currently has `bind`.
@@ -728,8 +785,81 @@ mod tests {
             b.prompt("use_potion", Device::Gamepad).unwrap().label(),
             "Y"
         );
-        // No gamepad binding: falls back to the keyboard one.
-        assert_eq!(b.prompt("chat", Device::Gamepad).unwrap().label(), "Enter");
+        // No gamepad binding: never the keyboard's.
+        assert_eq!(b.prompt("chat", Device::Gamepad), None);
+    }
+
+    fn inputs(p: Prompt) -> Vec<Bind> {
+        match p {
+            Prompt::Press(b) => vec![b],
+            Prompt::Hold(a, b) | Prompt::ViaMap(a, b) => vec![a, b],
+            Prompt::RightStick | Prompt::None => Vec::new(),
+        }
+    }
+
+    #[test]
+    fn prompts_name_only_inputs_of_their_device() {
+        let mut few = Bindings::default();
+        // As much unbound as the settings allow.
+        for d in ACTIONS {
+            for dev in [Device::Keyboard, Device::Gamepad] {
+                for slot in 0..dev.slots() {
+                    let _ = few.clear(d.id, dev, slot);
+                }
+            }
+        }
+        for b in [Bindings::default(), few] {
+            for d in ACTIONS {
+                for dev in [Device::Keyboard, Device::Gamepad] {
+                    let p = b.how(d.id, dev);
+                    let text = p.text();
+                    assert!(
+                        inputs(p).iter().all(|i| i.device() == dev),
+                        "{}: {text}",
+                        d.id
+                    );
+                    assert!(!text.contains(d.id), "{}: {text}", d.id);
+                    assert!(!text.is_empty() && !text.contains('_'), "{}: {text}", d.id);
+                    if dev == Device::Keyboard {
+                        assert_ne!(p, Prompt::RightStick, "{}", d.id);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn gamepad_prompts_for_actions_without_a_button_of_their_own() {
+        let mut b = Bindings::default();
+        let text = |b: &Bindings, a: &str| b.how(a, Device::Gamepad).text();
+        for (a, t) in [
+            ("ability_1", "[LT+X]"),
+            ("ability_2", "[LT+Y]"),
+            ("ability_3", "[LT+B]"),
+            ("mend", "[LT+A]"),
+            ("party", "[R3 map, then Y]"),
+            ("aim", "[right stick]"),
+            ("inspect", "-"),
+            ("chat", "-"),
+            ("dev_menu", "-"),
+        ] {
+            assert_eq!(text(&b, a), t, "{a}");
+        }
+        assert_eq!(b.how("mend", Device::Keyboard).text(), "[R]");
+        assert_eq!(b.how("ability_mod", Device::Keyboard).text(), "-");
+        // Rebinding: another modifier, another map button, a button of its own.
+        b.assign("ability_mod", 0, Bind::button(pad::LB)).unwrap();
+        b.assign("world_map", 0, Bind::button(pad::DLEFT)).unwrap();
+        b.assign("inspect", 0, Bind::button(pad::GUIDE)).unwrap();
+        b.assign("ability_2", 0, Bind::button(pad::RSTICK)).unwrap();
+        assert_eq!(text(&b, "ability_1"), "[LB+X]");
+        assert_eq!(text(&b, "ability_2"), "[R3]");
+        assert_eq!(text(&b, "party"), "[D-Left map, then Y]");
+        assert_eq!(text(&b, "inspect"), "[Home]");
+        b.clear("ability_mod", Device::Gamepad, 0).unwrap();
+        b.clear("world_map", Device::Gamepad, 0).unwrap();
+        assert_eq!(text(&b, "mend"), "-");
+        assert_eq!(text(&b, "party"), "-");
     }
 
     #[test]
@@ -885,7 +1015,7 @@ mod tests {
         assert_eq!(key_name(keys::QUOTE_LEFT), "~");
         let c = Bindings::default();
         assert_eq!(
-            c.prompt("dev_console", Device::Gamepad).unwrap().label(),
+            c.prompt("dev_console", Device::Keyboard).unwrap().label(),
             "~"
         );
         assert_eq!(Bind::axis(pad::LT, true).label(), "LT");

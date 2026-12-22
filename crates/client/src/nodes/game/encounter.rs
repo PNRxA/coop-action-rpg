@@ -508,6 +508,10 @@ impl Game {
         let all = self.opts.all_elite;
         let coop = s.combat.tuning.coop.clone();
         let tide_rule = Self::room_scaling(s).elite_third;
+        // (The first zone of the story rolls none; a trial goes by its own level.)
+        let calm = s.trials.room.is_none()
+            && crate::logic::balance::balance().zone_level(&s.zone.zone_id)
+                < catalog().elite.min_zone_level;
         let Some(e) = s.enemies.get_mut(&id) else {
             return;
         };
@@ -521,7 +525,7 @@ impl Game {
             return;
         }
         let tuning: &EliteTuning = &catalog().elite;
-        let elite = if summon && !forced {
+        let elite = if (summon || calm && !all) && !forced {
             Elite::None
         } else {
             let roll_seed =

@@ -433,6 +433,18 @@ impl Game {
         if !any {
             info.add_child(&outlined("(nothing)", theme::COL_DIM, 8));
         }
+        // The one a fresh install comes with: a new player shouldn't take it for the only choice.
+        if !c.quests.started && c.name == "Wanderer" {
+            let mut l = outlined(
+                "Ready to play as they are. To pick a name and a look, make your own with \
+                 + New character.",
+                theme::COL_HINT,
+                8,
+            );
+            l.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+            l.set_custom_minimum_size(Vector2::new(200.0, 0.0));
+            info.add_child(&l);
+        }
         let mut spacer = Control::new_alloc();
         spacer.set_v_size_flags(SizeFlags::EXPAND_FILL);
         info.add_child(&spacer);

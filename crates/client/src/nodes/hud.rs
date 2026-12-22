@@ -649,11 +649,13 @@ impl Hud {
 
     /// Adds a line to the pickup feed.
     pub fn push(&mut self, text: &str, color: Color) {
+        super::notices::log("feed", text);
         self.feed_line(text, color, FEED_TIME);
     }
 
     /// A game message (zone, party, system).
     pub fn message(&mut self, text: &str) {
+        super::notices::log("msg", text);
         self.feed_line(text, theme::COL_DIM.lightened(0.25), FEED_TIME);
     }
 

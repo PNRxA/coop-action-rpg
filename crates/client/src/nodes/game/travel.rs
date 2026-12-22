@@ -257,6 +257,8 @@ pub(super) struct ZoneFlow {
     fade: Option<Fade>,
     /// "I'm stuck" brought us here, to this place: arriving earns and heals nothing.
     returned_to: Option<V2>,
+    /// Zones whose far stronger foes were pointed out this session.
+    warned: HashSet<String>,
     overlay: Option<Overlay>,
     /// Everyone in the world and their zone (`ServerMsg::Party`), including us.
     pub party: BTreeMap<PlayerId, PartyMember>,
@@ -500,6 +502,7 @@ impl ZoneFlow {
             banner_t: 0.0,
             fade: None,
             returned_to: None,
+            warned: HashSet::new(),
             overlay: None,
             party: BTreeMap::new(),
             awaiting_welcome: false,
@@ -950,6 +953,20 @@ impl Game {
         s.skills.on_zone_entered();
         s.zone.save_progress();
         s.zone.banner.set_text(&zone.name);
+        crate::nodes::notices::log("zone", &zone.name);
+        // Nothing else tells how strong the foes of a place are; the story leads into places far
+        // above a new character. (Said once a session for each.)
+        let (foes, mine) = (balance().zone_level(id), self.character.combat_level());
+        if !room
+            && crate::logic::party::far_above(foes, mine)
+            && s.zone.warned.insert(id.to_owned())
+        {
+            let text = format!(
+                "Dangerous: foes here are level {foes}, you are Combat {mine}. Train first, or bring friends."
+            );
+            godot_print!("[game] {text}");
+            s.rpg.hud.push(&text, theme::bad());
+        }
         s.zone.banner.set_visible(true);
         s.zone.banner_t = 2.5;
         let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;
@@ -1731,11 +1748,8 @@ impl Game {
             .filter(|e| !e.bind().alive() && !e.bind().is_boss())
             .map(|e| e.bind().kind_key())
             .collect();
-        for k in kinds {
-            if self.quests_none_left(s, k) {
-                break;
-            }
-        }
+        // (At the next look: this runs before the player stands in the zone.)
+        s.quests.arrived = kinds.into_iter().collect();
     }
 
     /// Another player in our zone set off a hazard (`HazardTriggered`).
@@ -2050,6 +2064,10 @@ impl Game {
         }
 
         // Banner.
+        if s.quests.dialogue_open() {
+            // (The box covers it.)
+            s.zone.banner_t = s.zone.banner_t.min(dt);
+        }
         if s.zone.banner_t > 0.0 {
             s.zone.banner_t -= dt;
             let a = s.zone.banner_t.clamp(0.0, 1.0);

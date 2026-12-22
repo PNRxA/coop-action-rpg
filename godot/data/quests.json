@@ -105,11 +105,11 @@
        "type": "kill",
        "text": "Defeat Shellgrubs",
        "kind": "shellgrub",
-       "count": 3
+       "count": 2
       },
       {
        "type": "action",
-       "text": "Down-slash a foe in the air to bounce ({move_down} + {attack})",
+       "text": "With a blade: down-slash a foe in the air to bounce ({move_down} + {attack})",
        "action": "pogo",
        "optional": true
       },
@@ -207,7 +207,7 @@
      "objectives": [
       {
        "type": "action",
-       "text": "Rest at the shrine or the waypoint ({move_up})",
+       "text": "Rest at the shrine or the waypoint ({move_up}, then Rest)",
        "action": "rest"
       },
       {
@@ -413,7 +413,7 @@
       },
       {
        "type": "kill",
-       "text": "Defeat a marked foe (an elite)",
+       "text": "Defeat a marked foe (an elite; resting brings them back)",
        "elite": true
       },
       {
@@ -1344,7 +1344,7 @@
      "objectives": [
       {
        "type": "kill",
-       "text": "Defeat elite foes",
+       "text": "Defeat elite foes (resting brings them back)",
        "elite": true,
        "count": 3
       },
@@ -2644,7 +2644,7 @@
    "available": {
     "done": "kindred_flames"
    },
-   "summary": "Odile keeps a ledger of rooms as well as things. 'Everyone who keeps the lamps lit gets a door. Yours is on the ledge above the Trial Gate.'",
+   "summary": "Odile keeps a ledger of rooms as well as things. 'Everyone who keeps the lamps lit gets a door. Yours is on the Trial Gate's ledge, at its east end.'",
    "steps": [
     {
      "text": "Visit your lodging",
@@ -2652,7 +2652,7 @@
       {
        "type": "action",
        "action": "enter_lodging",
-       "text": "Go through the lodging door ({move_up}) on the ledge above the Trial Gate"
+       "text": "Go through the lodging door ({move_up}) on the Trial Gate's ledge, at its east end"
       },
       {
        "type": "action",
