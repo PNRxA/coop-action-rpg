@@ -56,6 +56,8 @@ pub mod projectile;
 pub mod quests;
 pub mod reach;
 pub mod rest;
+#[cfg(test)]
+mod rest_walk;
 pub mod savefile;
 pub mod sheet;
 pub mod shop;

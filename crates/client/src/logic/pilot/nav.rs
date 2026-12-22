@@ -61,6 +61,10 @@ pub struct Nav {
     failed: BTreeMap<(Spot, Spot), u32>,
     /// Standing spots on floor spikes.
     spikes: BTreeSet<Spot>,
+    /// Also stand on floors that lie inside a row (water, belts, moving platforms).
+    part_rows: bool,
+    /// Swimmers may sink a row (Down held). The pilot doesn't: it waits for the ebb.
+    sinks: bool,
     pub width: f32,
 }
 
@@ -87,6 +91,8 @@ impl Nav {
             })
             .collect();
         Self {
+            part_rows: dry.is_some(),
+            sinks: false,
             c,
             dry,
             basins: tide::tides(z),
@@ -97,6 +103,15 @@ impl Nav {
             spikes,
             width: z.width as f32 * TILE,
         }
+    }
+
+    /// Plans the way of a player who knows the place: over belts and moving platforms too (as if
+    /// they stood still wherever they pass), and down through water.
+    #[cfg(test)]
+    pub fn thorough(mut self) -> Self {
+        self.part_rows = true;
+        self.sinks = true;
+        self
     }
 
     /// The spot a body standing at `feet` is on (None in the air).
@@ -184,11 +199,13 @@ impl Nav {
         let cx = s.0 as f32 * TILE;
         let mut f = (s.1 + 1) as f32 * TILE;
         // (A swimmer's resting height lies somewhere inside its row.)
-        if self.dry.is_some()
-            && !self.c.on_floor(cx + TILE / 2.0, f)
-            && let Some(y) = (1..16)
-                .map(|d| f - d as f32)
-                .find(|y| self.c.on_floor(cx + TILE / 2.0, *y))
+        let stands = |y: f32| {
+            let x = cx + TILE / 2.0;
+            self.c.on_floor(x, y) && !self.c.hits_solid(Collider::body(x, y))
+        };
+        if self.part_rows
+            && !stands(f)
+            && let Some(y) = (1..16).map(|d| f - d as f32).find(|y| stands(*y))
         {
             f = y;
         }
@@ -260,6 +277,23 @@ impl Nav {
                     }
                 }
             }
+        }
+        let under = (s.0, s.1 + 1);
+        if self.sinks
+            && self.afloat(s)
+            && self.dry.as_ref().is_some_and(|d| {
+                let x = cx + TILE / 2.0;
+                !d.on_floor(x, f) && !d.hits_solid(Collider::body(x, f + TILE / 2.0))
+            })
+        {
+            best.entry(under).or_insert(Edge {
+                from: s,
+                to: under,
+                x: cx + TILE / 2.0,
+                feet: f,
+                pat: self.pats[0],
+                secs: 0.25,
+            });
         }
         best.into_values().collect()
     }
