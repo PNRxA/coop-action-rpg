@@ -103,10 +103,10 @@ So bond is ten plain levels per companion, no tree, no points, nothing it adds t
 
 Everything follows from what its owner does, which every client sees anyway:
 
-- trails 15 px behind its owner (walkers at their feet, fliers beside the head), runs along at their
+- trails 22 px behind its owner (walkers at their feet, fliers beside the head), runs along at their
   pace, waits on the floor through a hop, doesn't stand over a pit, and is simply there again beyond
   220 px (zone changes, fast travel, a respawn). No collision, so it can't get stuck;
-- **in a fight** (2.5 s after its owner's last blow) it keeps 34 px back and turns 60 % solid, so it
+- **in a fight** (2.5 s after its owner's last blow) it keeps 40 px back and turns 60 % solid, so it
   never covers a wind-up. It has no hurtbox and foes don't know it exists;
 - **lies down** when its owner rests or sits, and after 30 s of standing about; **cowers** when they
   are down; **cheers** at a level-up and a new bond level;

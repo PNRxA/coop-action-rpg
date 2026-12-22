@@ -123,6 +123,10 @@ pub struct Companion {
     chirp_t: f32,
     /// Seconds of keeping back left after the owner's last blow.
     fight_t: f32,
+    name_w: f32,
+    /// Where the label is under it (its name stands on the floor line, below a flier too, so it
+    /// never runs into a nameplate).
+    label_y: f32,
     napping: bool,
     unwanted: bool,
     reached: bool,
@@ -226,8 +230,8 @@ impl Companion {
             l.add_theme_font_size_override("font_size", 8);
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             l.set_size(Vector2::new(90.0, 10.0));
-            l.set_position(Vector2::new(-45.0, -CELL - 14.0));
-            l.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.75));
+            l.set_position(Vector2::new(-45.0, 1.0));
+            l.set_modulate(Color::from_rgba(0.86, 0.9, 1.0, 0.75));
             super::theme::apply(&mut l);
             super::theme::use_outline_font(&mut l);
             l.set_material(&super::lighting::unshaded_material());
@@ -235,7 +239,9 @@ impl Companion {
             self.label = Some(l);
         }
         if let Some(l) = &mut self.label {
-            l.set_text(look.companion_name.trim());
+            let name = look.companion_name.trim();
+            l.set_text(name);
+            self.name_w = super::theme::text_width(l, name);
         }
         self.show_label();
         true
@@ -257,6 +263,14 @@ impl Companion {
             self.named = on;
             self.show_label();
         }
+    }
+
+    /// Where its name is (middle x, y, width), if it has one and is on screen at all.
+    pub fn name_spot(&self) -> Option<(f32, f32, f32)> {
+        if self.unwanted || self.napping || self.name_w <= 0.0 {
+            return None;
+        }
+        Some((self.follow.pos.x, self.follow.floor_y(), self.name_w))
     }
 
     /// Off when the player wants no companions of others on screen.
@@ -343,6 +357,13 @@ impl Companion {
             base.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, next));
         }
         drop(base);
+        let y = (self.follow.floor_y() - pos.y).round() + 1.0;
+        if (y - self.label_y).abs() >= 1.0 && self.named {
+            self.label_y = y;
+            if let Some(l) = &mut self.label {
+                l.set_position(Vector2::new(-45.0, y));
+            }
+        }
         if !changed {
             return;
         }
