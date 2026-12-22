@@ -298,6 +298,17 @@ reward's waypoint (each is granted in the act it stands in or later), the develo
 and lodgings start and end in the hub, a Sounding dive at the Windbreak Gallery's well; world
 events have no travel of their own. No exit is locked by level or quest.
 
+## Getting unstuck
+
+Pause menu, **I'm stuck** (`logic/stuck.rs`, `nodes/game/stuck.rs`) takes the player back to their
+last rest point, in whatever zone it is, alone or online. Without one, or within three tiles of it
+(it may lie in the dead end itself), it takes them home to Lanternrest's spawn. It is no rest and no
+death: no healing, no XP, nothing lost, and the fallen stay down. A trial and a Sounding dive are
+left the way their bell or line does it, because a player may be unable to get back to that. The
+line under the row says where it leads, or why not now: within 6 s of a blow dealt or taken, while
+down, during a boss fight, a trade, a travel or a quest's race, and in a lodging (its door leads
+out). Smoke stages `stuck` and `stuck-coop`.
+
 ## Adding a zone
 
 1. Write `godot/levels/<id>.zone` (copy a similar zone). Pick a free `map` rectangle

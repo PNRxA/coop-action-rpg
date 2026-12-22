@@ -84,6 +84,8 @@ reconnect|90|core|server unreachable -> clear message, solo; server drops mid-se
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
+stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
+stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
@@ -1974,6 +1976,59 @@ stage_rest-moment() {
   grep -qE "\[fx\].* rest=1" "$L" || fail "no light"
   grep -E "\[ui-check\]" "$L"
   no_errors "$L" || fail "errors in the log"
+}
+
+stage_stuck() {
+  local L="$D/stuck.log" hp xp
+  # (The hub's shrine is at x 424, its spawn at x 360.)
+  gd --quit-after 3000 -- --solo --zone=hub --quest-at=22,24 \
+    --console="wait 1; goto 440 400; wait 1; tp rootwound; wait 1; spawn shellgrub 2 normal here 110 368; wait 2.5; kill all" \
+    --input-script="$ROOT/scripts/input/stuck.txt" --input-shots="$D/shots" --profile=stuck >"$L" 2>&1
+  [ "$(grep -c "focus: .*'I'm stuck'" "$L")" = 2 ] || fail "the row is not where the script looks"
+  grep -q "\[stuck\] row: Err(\"Too soon after a fight\")" "$L" || fail "not refused right after a blow"
+  grep "\[input\] state refused" "$L" | grep -q "screen=pause" || fail "a refused row did something"
+  grep -q "\[stuck\] row: Ok(\"Back to your last rest point: Lanternrest\")" "$L" || fail "no way back when calm"
+  grep "\[input\] state back" "$L" | grep -q "pos=424,400 .*screen=none" || fail "not back at the shrine"
+  grep -q "\[zone\] entered hub from rootwound" "$L" || fail "not through the zone change"
+  grep "\[input\] state home" "$L" | grep -q "pos=360,400" || fail "from the rest point: not home"
+  grep "\[input\] state again" "$L" | grep -q "pos=360,400" || fail "by mouse: not home"
+  hp=$(grep -oE "me=[0-9]+/[0-9]+" "$L" | tail -1)
+  [ "${hp%/*}" != "me=${hp#*/}" ] || fail "it healed ($hp)"
+  xp=$(sed -n '/\[stuck\] RestPoint/,/\[input\] state back/p' "$L" | grep "\[skills\] xp")
+  [ -z "$xp" ] || fail "it paid XP: $xp"
+  ! grep -E "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
+  no_errors "$L" || fail "errors in the log"
+  L="$D/boss.log"
+  gd --quit-after 2400 -- --solo --zone=shardcrown_arena --profile=stuck-boss \
+    --console="god; wait 1; boss colossus; waitfor boss; freeze on; goto 640 368" \
+    --input-script="$ROOT/scripts/input/stuck_boss.txt" --input-shots="$D/shots" >"$L" 2>&1
+  grep -q "arena gate sealed" "$L" || fail "the arena never sealed"
+  grep -q "focus: .*'I'm stuck'" "$L" || fail "boss: the row is not where the script looks"
+  grep -q "\[stuck\] row: Err(\"Not during a boss fight\")" "$L" || fail "not refused in the arena"
+  grep "\[input\] state sealed" "$L" | grep -q "screen=pause" || fail "the refused row did something in the arena"
+  no_errors "$L" || fail "errors in the arena"
+}
+
+stage_stuck-coop() {
+  start_server
+  local L="$D/a.log" C=(--connect="$URL" --world=stuckc)
+  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bravo --bot --route= --invulnerable --profile=stuck-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "zone welcome: zone=rootwound" || fail "Bravo did not get in"
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at=22,24 --name=Pat --profile=stuck-a \
+    --console="waitfor welcome; goto 440 400; wait 1; tp rootwound; wait 1; goto 240 368; spawn shellgrub 2 normal here 246 368; wait 2.5; kill all" \
+    --input-script="$ROOT/scripts/input/stuck_coop.txt" >"$L" 2>&1
+  stop_client "$B"
+  grep -q "\[input\] done" "$L" || fail "the script did not finish"
+  grep -qE "zone welcome: zone=rootwound .*present=\[Bravo" "$L" || fail "Pat never met Bravo"
+  sed -n '/Err("Too soon after a fight")/,$p' "$L" | grep -q "row: Ok(\"Back to your last rest point: Lanternrest\")" || fail "refused after a blow, then free: not seen"
+  grep "\[input\] state back" "$L" | grep -q "pos=424,400" || fail "not back at the shrine"
+  [ "$(grep -c "zone welcome: zone=hub" "$L")" = 2 ] || fail "the server should have moved Pat to the hub once"
+  grep "\[input\] state home" "$L" | grep -q "pos=360,400" || fail "from the rest point: not home"
+  grep -q "\[party\] Pat is in hub" "$D/b.log" || fail "Bravo did not hear of it"
+  ! grep -E "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
+  no_errors "$L" || fail "errors in Pat's log"
+  no_errors "$D/b.log" || fail "errors in Bravo's log"
 }
 
 stage_rest-coop() {

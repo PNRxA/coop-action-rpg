@@ -48,6 +48,7 @@ mod skills_menu;
 mod social;
 mod sounding;
 mod station;
+mod stuck;
 mod travel;
 mod trials;
 mod ui_tour;

@@ -242,6 +242,11 @@ impl CoopSession {
             || self.wev.results_open()
     }
 
+    /// Channelling a travel to a player.
+    pub fn travelling(&self) -> bool {
+        self.channel.is_some()
+    }
+
     /// Developer tools: nothing of ours may hold up a jump to another zone.
     pub fn close_for_travel(&mut self) {
         self.close_ping_wheel();
