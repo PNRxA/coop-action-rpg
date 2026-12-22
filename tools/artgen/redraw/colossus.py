@@ -41,8 +41,11 @@ class Rig:
         self.light, self.power = light, power
 
     # -- masonry ------------------------------------------------------------------------------
-    def block(self, pts, ramp=STONE, base=3, bevel=2.0, ring=None, crest=True, warm=1.0):
-        """One dressed stone: flat face, bevelled edges, a dark gap all round."""
+    def block(self, pts, ramp=STONE, base=3, bevel=2.0, ring=None, crest=True, warm=None):
+        """One dressed stone: flat face, bevelled edges, a dark gap all round. Only the stones that
+        frame the window are lit by it (`warm`) until it blazes: then all of them are."""
+        if warm is None:
+            warm = 1.0 if self.power >= 1.6 else 0
         s = self.s
         m = s.poly(pts)
         if not m.any():
@@ -117,15 +120,14 @@ class Rig:
         X, Y = R.grid(s.w, s.h)
         t = np.clip(((X - a[0]) * ux + (Y - a[1]) * uy) / ll, 0, 1)
         u = ((X - a[0]) * px + (Y - a[1]) * py) / (r0 + (r1 - r0) * t)
-        # Six flutes: a lit rib and a dark groove, darker towards the back and the underside.
+        # A lit rib, a groove, darker towards the back and the underside.
         lift = (0.34 * px - 0.88 * py)
         lift = 0.34 if abs(lift) < 0.34 else lift
         v = u * (1 if lift > 0 else -1)
         idx = np.digitize(v, (-0.55, 0.0, 0.62, 2)) + base - 2
         idx[(v > 0.62)] = base
         idx[(v > 0.08) & (v <= 0.62)] = base + 1
-        for g in (-0.42, 0.14):
-            idx[np.abs(u - g) < 0.5 / max(r0, 1)] = base - 2
+        idx[np.abs(u + 0.2) < 0.5 / max(r0, 1)] = base - 2                  # one flute, not a comb
         s_idx = np.clip(idx, 1, 5)
         for k in range(1, 6):
             s.put(m & (s_idx == k), ramp[k])
@@ -134,11 +136,10 @@ class Rig:
         cx, cy = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
         side = (lx - cx) * px + (ly - cy) * py
         far = math.hypot(lx - cx, ly - cy)
-        if self.power > 0.3 and far < 24 + 13 * self.power and abs(side) > far * 0.35:
+        if self.power >= 1.6 and far < 24 + 13 * self.power and abs(side) > far * 0.35:
             uu = u * (1 if side > 0 else -1)
-            width = 1.2 if self.power < 1.4 else 2.2
-            s.put(m & (uu > 1 - (width + 1) / r0), WARM[2])
-            s.put(m & (uu > 1 - width / r0), WARM[3 if self.power < 1.4 else 4])
+            s.put(m & (uu > 1 - 3.2 / r0), WARM[2])
+            s.put(m & (uu > 1 - 2.2 / r0), WARM[4])
         return m
 
     # -- moss ---------------------------------------------------------------------------------
@@ -191,12 +192,15 @@ class Rig:
         if not door:
             c = IRON[1] if level < 3 else IRON[2]
             s.put((s.rect(x - 1, y - 7, x, y + 7) | s.rect(x - 7, y - 1, x + 7, y)) & glass, c)
-        else:                                                           # door swung open
-            d = s.poly([(x - 9, y - 7), (x - 14, y - 9), (x - 14, y + 8), (x - 9, y + 7)])
-            s.put(R.dilate(d) & ~d & ~outer, STONE[0])
-            s.put(d, IRON[2])
-            s.put(d & ~R.shift(d, -1, 0), IRON[4])
-            s.put(s.rect(x - 14, y - 1, x - 9, y) & d, IRON[4])
+        else:                                                           # both shutters thrown open
+            for sd, w in ((-1, 7), (1, 6)):
+                q = lambda pts: [(x + sd * u - (sd < 0), y + v) for u, v in pts]
+                d = s.poly(q([(9, -8), (9 + w, -11), (9 + w, 11), (9, 8)]))
+                s.put(R.dilate(d) & ~d & ~outer, STONE[0])
+                s.put(d, IRON[3])
+                s.put(d & s.rect(0, 0, S, y - 1), IRON[4])
+                s.put(d & s.poly(q([(9, -9), (10.6, -9), (10.6, 9), (9, 9)])), IRON[5])
+                s.put(d & s.rect(0, y - 1, S, y), IRON[2])
         if broken:
             s.put((s.line((x + 2, y - 6), (x + 3, y - 3)) | s.line((x + 3, y - 3), (x + 6, y - 2))
                    | s.line((x - 5, y + 2), (x - 2, y + 6))) & glass, IRON[1])
@@ -214,19 +218,17 @@ class Rig:
 
 
 # --- the blocks -----------------------------------------------------------------------------------
-# name: (outline in torso coordinates, ramp, base tone, bevel). The torso origin is the hip.
+# name: (outline in torso coordinates, ramp, base tone, bevel, light from the window). The torso
+# origin is the hip.
 TORSO = {
-    "belly": ([(-10, -10), (9, -10), (10, -5), (-11, -5)], STONE, 3, 2.0),
-    "collar": ([(-11, -46), (13, -46), (11, -36), (-11, -36)], STONE, 3, 2.0),
-    "far_pec": ([(10, -44), (19, -42), (22, -30), (8, -29)], STONE, 3, 2.0),
-    "far_rib": ([(8, -28), (21.5, -29), (17, -17), (7, -16)], STONE, 2, 2.0),
-    "near_pec": ([(-22, -42), (-12, -44), (-12, -28), (-24, -28)], STONE, 2, 2.0),
-    "near_rib": ([(-23.5, -27), (-12, -27), (-11, -16), (-18, -16)], STONE, 2, 2.0),
-    "sill": ([(-17, -15), (16, -15), (11, -10.5), (-12, -10.5)], STONE, 3, 1.8),
+    "belly": ([(-14, -15), (13, -15), (10, -4), (-11, -4)], STONE, 3, 2.2, 0.8),
+    "collar": ([(-11, -46), (12, -46), (10, -36), (-11, -36)], STONE, 3, 2.0, 0),
+    "far_slab": ([(8, -44), (16, -42), (19, -30), (14, -16), (7, -17)], STONE, 3, 2.4, 0),
+    "near_slab": ([(-19, -42), (-11, -44), (-11, -17), (-16, -16), (-20, -29)], STONE, 2, 2.4, 0),
 }
-PELVIS = [(-13, -4), (12, -4), (12, 2), (5, 7), (-5, 7), (-13, 3)]
+PELVIS = [(-12, -3), (11, -3), (11, 2), (5, 7), (-5, 7), (-12, 3)]
 UPPER, FORE = 11.0, 21.0
-NEAR, FAR = 1.22, 1.08                       # arm scale
+NEAR, FAR = 1.1, 1.02                       # arm scale
 VISOR = {"idle": (EMBER[4], EMBER[5], EMBER[3]), "hot": (EMBER[3], K.hx("ffffff"), EMBER[2]),
          "dim": (EMBER[2], EMBER[2], EMBER[1]), "out": (INK, INK, STONE[1])}
 
@@ -242,22 +244,21 @@ def drum(r, at, deg, near, squash=1.0):
     a, b = P([(0, 0), (0, 16 * q)])
     r.shaft(a, b, 6.3 * k, 7.2 * k, ramp, base)
     r.block(P([(-7, -5), (6, -5), (8, -2), (7.5, 2), (-7.5, 2), (-8, -2)]), ramp, base, 2.0)
-    band = r.block(P([(-8.5, 11.5 * q), (8.5, 11.5 * q), (8.5, 15.5 * q), (-8.5, 15.5 * q)]), ramp, base, 1.2)
-    for i in (-5, 0, 5):                                                # carved pegs on the band
-        x, y = P([(i, 13.6 * q)])[0]
-        r.s.put(r.s.rect(x - 1, y - 0.5, x, y + 0.5) & band, ramp[1])
+    r.block(P([(-8.5, 11.5 * q), (8.5, 11.5 * q), (8.5, 15.5 * q), (-8.5, 15.5 * q)]), ramp, base, 1.2)
 
 
 def fist(r, at, deg, near):
-    """Palm block and three finger blocks; the origin is the wrist."""
+    """One block, cut into three fingers; the origin is the wrist."""
     ramp, base, k = (STONE, 3, NEAR) if near else (SLATE, 2, FAR)
 
     def P(pts):
         return K.xform([(x * k, y * k) for x, y in pts], at, deg)
 
-    r.block(P([(-8, -1), (7.5, -2), (9.5, 2), (9, 9), (6, 12), (-7, 12), (-9.5, 8), (-9.5, 2)]), ramp, base, 2.2)
-    for x0, x1, y1 in ((-8.5, -3.6, 12.5), (-2.6, 2.8, 13.2), (3.8, 8.8, 12.0)):
-        r.block(P([(x0, 5.2), (x1, 5.0), (x1, y1 - 1), (x1 - 1, y1), (x0 + 1, y1), (x0, y1 - 1)]), ramp, base, 1.3)
+    m = r.block(P([(-8, -1), (7.5, -2), (9.5, 2), (9.2, 11), (7.4, 13), (-7.6, 13), (-9.5, 11), (-9.5, 2)]), ramp, base, 2.4,
+                warm=0)
+    for x in (-3.2, 3.2):                                               # three fingers
+        r.cut(m, P([(x, 5.4), (x, 13)]), ramp, 0)
+    r.cut(m, P([(-8.4, 5.2), (8.4, 5.0)]), ramp, base - 1, base + 1)
 
 
 def arm(r, sh, up, fo, near, squash=1.0):
@@ -266,7 +267,7 @@ def arm(r, sh, up, fo, near, squash=1.0):
     d = down(up, UPPER)
     el = (sh[0] + d[0], sh[1] + d[1])
     d = down(fo, FORE * squash)
-    r.block(K.xform([(-6, -4), (5, -4), (6, 12), (-5, 13)], sh, -up), ramp, base, 1.8)
+    r.block(K.xform([(-6, -4), (5, -4), (6, 12), (-5, 13)], sh, -up), ramp, base, 1.8, warm=0)
     drum(r, el, -fo, near, squash)
     fist(r, (el[0] + d[0], el[1] + d[1]), -fo, near)
 
@@ -274,17 +275,15 @@ def arm(r, sh, up, fo, near, squash=1.0):
 def foot(r, x, y, deg, near):
     ramp, base = (STONE, 3) if near else (SLATE, 2)
     P = lambda pts: K.xform(pts, (x, y), deg)
-    m = r.block(P([(-7, -14), (6, -14), (7.5, -7), (11, -4.5), (11.5, 0), (-9.5, 0), (-9, -7)]), ramp, base, 2.2)
+    m = r.block(P([(-7, -14), (6, -14), (7.5, -7), (11, -4.5), (11.5, 0), (-9.5, 0), (-9, -7)]), ramp, base, 2.2, warm=0)
     r.cut(m, P([(-9, -6), (8, -6)]), ramp, 1, base + 1)
-    r.cut(m, P([(5, -5), (5, 0)]), ramp, 1)
-    r.cut(m, P([(-2, -14), (-2, -7)]), ramp, base - 1)
 
 
 def leg(r, hip, x, near):
     ramp, base = (STONE, 2) if near else (SLATE, 2)
     kx, ky = hip[0] * 0.45 + x * 0.55, (hip[1] + 95) / 2 - 1
     d = math.degrees(math.atan2(hip[0] - kx, max(ky - hip[1], 1)))
-    r.block(K.xform([(-7, -3), (6, -3), (7, 10), (-7, 10)], hip, d * 0.6), ramp, base, 2.0)
+    r.block(K.xform([(-7, -3), (6, -3), (7, 10), (-7, 10)], hip, d * 0.6), ramp, base, 2.0, warm=0)
     foot(r, x, 95, 0, near)
 
 
@@ -311,10 +310,9 @@ def head(r, at, deg, eye):
 
 
 def near_shoulder(r, at, deg, sway=0.0, lower=True):
-    q = lambda pts: K.xform(pts, at, deg)
+    q = lambda pts: K.xform(pts, at, deg, 0.86, 0.92)
     if lower:
-        r.block(q([(-13, 0), (1, 0), (1, 9), (-9, 10), (-14, 6)]), STONE, 2, 2.0)
-        r.block(q([(2, 0), (13, -1), (12, 7), (2, 9)]), STONE, 2, 2.0)
+        r.block(q([(-13, 0), (11, -1), (9, 9), (-9, 10), (-14, 6)]), STONE, 2, 2.0)
     m = r.block(q([(-11, -13), (-4, -18), (6, -18), (13, -12), (15, -2), (-15, -1), (-14, -8)]), STONE, 3, 3.0)
     r.cut(m, q([(5, -17), (6, -11), (4, -7), (5, -2)]), STONE, 1)
     r.moss(m, q([(-16, -5), (-12, -15), (-3, -20), (7, -19), (13, -12), (11, -11), (6, -14), (3, -11),
@@ -325,7 +323,7 @@ def near_shoulder(r, at, deg, sway=0.0, lower=True):
 
 
 def far_shoulder(r, at, deg, sway=0.0):
-    q = lambda pts: K.xform(pts, at, deg)
+    q = lambda pts: K.xform(pts, at, deg, 0.9, 0.95)
     m = r.block(q([(-9, -9), (3, -11), (10, -6), (12, 1), (9, 8), (-6, 8), (-10, 2)]), SLATE, 3, 2.4)
     r.cut(m, q([(-9, 2), (1, 1), (11, 2)]), SLATE, 1, 4)
     p = q([(0, -11), (4, -13), (10, -8), (13, -1), (10, -1), (8, -5), (6, -3), (4, -7)])
@@ -371,8 +369,8 @@ def chunk(r, x, y, z, deg, base=3):
             1.3, crest=z > 2.5)
 
 
-def colossus(hip=(48, 71), lean=0.0, near=(-14, 6), far=(20, 4), sh_near=(0, 0), sh_far=(0, 0),
-             nod=(0, 0, 0), eye="idle", lamp=1, power=1.0, door=False, sway=0.0, feet=(33, 63), crack=0,
+def colossus(hip=(48, 71), lean=0.0, near=(-12, 6), far=(14, 2), sh_near=(0, 0), sh_far=(0, 0),
+             nod=(0, 0, 0), eye="idle", lamp=1, power=1.0, door=False, sway=0.0, feet=(35, 62), crack=0,
              squash=1.0, swell=0.0, before=None, after=None, raised=False):
     c, sn = cos_sin(lean)
     ox, oy = hip
@@ -385,19 +383,19 @@ def colossus(hip=(48, 71), lean=0.0, near=(-14, 6), far=(20, 4), sh_near=(0, 0),
     s = r.s
     if before:
         before(r, core)
-    fs, ns = T(19, -36), T(-22, -36)
+    fs, ns = T(17, -36), T(-19, -36)
     fs = (fs[0] + sh_far[0], fs[1] + sh_far[1])
     ns = (ns[0] + sh_near[0], ns[1] + sh_near[1])
     arm(r, fs, far[0], far[1], False, squash)
     leg(r, (ox + 9, oy + 3), feet[1], False)
     leg(r, (ox - 9, oy + 3), feet[0], True)
-    r.block(K.xform(PELVIS, hip, lean * 0.4), STONE, 2, 2.0, warm=0.75)
+    r.block(K.xform(PELVIS, hip, lean * 0.4), STONE, 2, 2.0, warm=0)
     # torso: a dark core, then the dressed blocks round the window
-    s.put(s.poly([T(*p) for p in ((-20, -44), (20, -44), (22, -26), (13, -11), (-13, -11), (-23, -26))]), STONE[0])
-    for name, (pts, ramp, base, bevel) in TORSO.items():
-        if swell and name not in ("belly", "sill"):
-            pts = [(x + math.copysign(swell, x) * (abs(x) > 15), y - swell * (y < -40)) for x, y in pts]
-        r.block([T(*p) for p in pts], ramp, base, bevel)
+    s.put(s.poly([T(*p) for p in ((-17, -43), (15, -43), (17, -28), (12, -11), (-13, -11), (-18, -28))]), STONE[0])
+    for name, (pts, ramp, base, bevel, warm) in TORSO.items():
+        if swell and name != "belly":
+            pts = [(x + math.copysign(swell, x) * (abs(x) > 13), y - swell * (y < -40)) for x, y in pts]
+        r.block([T(*p) for p in pts], ramp, base, bevel, warm=warm or None)
     if crack:
         leak(r, [T(6, -31), T(12, -35), T(14, -41), T(17, -43)], [T(-8, -18), T(-11, -13), T(-7, -9), T(-8, -4)])
     if crack > 1:
@@ -424,21 +422,14 @@ def idle():
     """Breathing: shoulders and lantern swell on frame 2, the fists follow a frame later."""
     return [colossus(),
             colossus(hip=(48, 71), sh_near=(0, -1), sh_far=(0, -1), nod=(0, -1, 0), swell=0.5, power=1.15, sway=-1,
-                     near=(-14, 6), far=(20, 4)),
+                     near=(-12, 6), far=(14, 2)),
             colossus(hip=(48, 71), sh_near=(-1, -2), sh_far=(1, -2), nod=(0, -1, 0), swell=1, lamp=2, power=1.4,
-                     near=(-17, 7), far=(24, 3), sway=0),
+                     near=(-14, 7), far=(17, 1), sway=0),
             colossus(hip=(48, 71), sh_near=(0, 0), sh_far=(0, 0), nod=(0, 0, 0), swell=0.5, power=1.15,
-                     near=(-17, 8), far=(24, 2), sway=2)]
+                     near=(-14, 8), far=(17, 0), sway=2)]
 
 
 def slam():
-    def smear(r, core):                                                 # the path of the falling fists
-        for pts, c in (([(5, 58), (6, 34), (13, 14), (24, 4), (18, 18), (17, 30), (24, 58)], STONE[1]),
-                       ([(8, 58), (9, 38), (15, 20), (13, 36), (15, 58)], STONE[2]),
-                       ([(91, 58), (89, 34), (82, 16), (71, 5), (77, 18), (79, 30), (72, 58)], SLATE[1]),
-                       ([(87, 58), (86, 38), (80, 20), (82, 36), (80, 58)], SLATE[2])):
-            r.s.put(r.s.blob(pts), c)
-
     def boom(r, core):
         for a in ((7, 72, 4.2, 20), (9, 54, 3.0, 50), (90, 49, 3.2, 60),
                   (83, 32, 2.8, 15), (38, 22, 2.8, 0)):
@@ -450,10 +441,11 @@ def slam():
 
     return [colossus(hip=(47, 75), lean=-3, near=(-50, 60), far=(40, -30), sh_near=(0, -2), sh_far=(0, -2),
                      nod=(0, 2, 0), eye="idle", lamp=1, sway=-1, squash=0.8),
-            colossus(hip=(48, 78), lean=-9, near=(-150, 158), far=(136, -163), sh_near=(4, -4), sh_far=(1, -2),
-                     nod=(-1, 2, -10), eye="hot", lamp=3, power=1.6, sway=3, squash=0.6, raised=True),
-            colossus(hip=(50, 68), lean=5, near=(-66, -2), far=(66, 2), nod=(2, 0, 6), eye="hot", lamp=2, power=1.4,
-                     sh_near=(2, -2), sway=-6, before=smear),
+            # held through the whole wind-up: a crouch, both fists one hammer above the head
+            colossus(hip=(47, 80), lean=-4, near=(-162, 134), far=(160, -136), sh_near=(1, -5), sh_far=(0, -5),
+                     nod=(-1, 4, -6), eye="hot", lamp=3, power=1.6, sway=2, squash=0.68, raised=True, feet=(32, 66)),
+            colossus(hip=(48, 68), lean=5, near=(-58, -24), far=(50, 14), nod=(2, 0, 6), eye="hot", lamp=2, power=1.4,
+                     sh_near=(2, -2), sway=-6, squash=0.72),
             colossus(hip=(50, 84), lean=10, near=(-20, 4), far=(30, -4), sh_near=(-6, 5), sh_far=(1, -1),
                      nod=(3, 7, 8), eye="hot", lamp=4, power=2, sway=-3, squash=0.88, after=boom),
             colossus(hip=(50, 82), lean=8, near=(-14, 2), far=(24, -2), sh_near=(-7, 5), sh_far=(1, -1),
@@ -465,19 +457,21 @@ def volley():
     def flare(k):                                                       # mostly forwards, where the orb goes
         return lambda r, core: rays(r, core, [(-4, 6, 24 * k, 4.6), (-48, 6, 10 * k, 2.8), (44, 6, 11 * k, 2.8)])
 
+    wide = dict(eye="hot", door=True, feet=(32, 66))
     return [colossus(hip=(48, 74), lean=3, near=(-30, 50), far=(30, -40), nod=(0, 2, 4), eye="hot", lamp=1, squash=0.8,
                      sway=1),
-            colossus(hip=(50, 71), lean=-6, near=(-45, -2), far=(45, 8), nod=(0, 0, -6), eye="hot", lamp=3, power=1.7,
-                     door=True, sway=2, squash=0.9),
-            colossus(hip=(48, 72), lean=-10, near=(-45, 6), far=(52, 14), nod=(0, 0, -8), eye="hot", lamp=4, power=2,
-                     door=True, sway=4, squash=0.88, after=flare(1)),
-            colossus(hip=(49, 71), lean=-7, near=(-45, 2), far=(48, 10), nod=(0, 0, -6), eye="hot", lamp=4, power=2,
-                     door=True, sway=1, squash=0.9, after=flare(0.75)),
-            colossus(hip=(48, 72), lean=-4, near=(-32, 2), far=(38, 8), nod=(0, 1, -3), eye="hot", lamp=3, power=1.6,
-                     door=True, sway=-1),
+            # held through the wind-up: arms thrown wide, both shutters open, no orb yet
+            colossus(hip=(48, 73), lean=-5, near=(-84, -5), far=(84, 12), sh_near=(1, -2), sh_far=(1, -1), nod=(0, -1, -8),
+                     lamp=3, power=1.7, sway=3, squash=0.76, **wide),
+            colossus(hip=(47, 74), lean=-9, near=(-80, -3), far=(88, 16), sh_near=(3, -2), sh_far=(0, -1), nod=(0, 0, -8),
+                     lamp=4, power=2, sway=4, squash=0.76, after=flare(1), **wide),
+            colossus(hip=(48, 73), lean=-7, near=(-82, -3), far=(86, 14), sh_near=(2, -2), sh_far=(0, -1), nod=(0, 0, -6),
+                     lamp=4, power=2, sway=1, squash=0.76, after=flare(0.75), **wide),
+            colossus(hip=(48, 73), lean=-5, near=(-82, -4), far=(84, 12), sh_near=(1, -1), sh_far=(1, 0), nod=(0, 0, -5),
+                     lamp=3, power=1.7, sway=-1, squash=0.78, **wide),
             # the game holds this frame while the later orbs leave, so the window stays open and bright
-            colossus(hip=(48, 72), lean=-3, near=(-28, 3), far=(33, 7), nod=(0, 1, -2), eye="hot", lamp=3, power=1.5,
-                     door=True)]
+            colossus(hip=(48, 72), lean=-4, near=(-76, -2), far=(76, 8), sh_near=(0, 0), nod=(0, 0, -3),
+                     lamp=3, power=1.7, squash=0.82, **wide)]
 
 
 def hurt():
@@ -499,7 +493,7 @@ def pieces(light, power, items, under=None, over=None, lamp=2):
     for name, x, y, deg in items:
         near = name.startswith("near")
         if name in TORSO or name == "pelvis":
-            pts, ramp, base, bevel = TORSO.get(name) or (PELVIS, STONE, 2, 2.0)
+            pts, ramp, base, bevel, _ = TORSO.get(name) or (PELVIS, STONE, 2, 2.0, 0)
             mx = (min(p[0] for p in pts) + max(p[0] for p in pts)) / 2
             my = (min(p[1] for p in pts) + max(p[1] for p in pts)) / 2
             r.block(K.xform(pts, (x, y), deg, pivot=(mx, my)), ramp, base, bevel)
@@ -546,23 +540,21 @@ def death():
 
     f2 = pieces((47, 62), 2, [
         ("far_drum", 80, 66, -14), ("far_fist", 83, 84, -8), ("far_foot", 64, 88, 0), ("near_foot", 32, 88, 0),
-        ("pelvis", 49, 85, 8), ("belly", 53, 77, -14), ("far_rib", 70, 66, 14), ("near_rib", 27, 67, -12),
-        ("near_pec", 29, 52, -12), ("far_pec", 66, 50, 14), ("collar", 49, 45, 7), ("sill", 40, 78, 12),
-        ("lantern", 46, 61, 0), ("far_cap", 77, 48, 22), ("head", 57, 36, 16), ("near_drum", 15, 66, 14),
+        ("pelvis", 49, 85, 8), ("belly", 53, 77, -14), ("near_slab", 29, 52, -12), ("far_slab", 66, 50, 14), ("collar", 49, 45, 7), ("lantern", 46, 61, 0), ("far_cap", 77, 48, 22), ("head", 57, 36, 16), ("near_drum", 15, 66, 14),
         ("near_fist", 14, 84, 10), ("near_cap", 19, 46, -16)], under=burst, lamp=3)
     f3 = pieces((46, 74), 1.6, [
         ("far_drum", 82, 78, -52), ("far_foot", 68, 87, 12), ("near_foot", 28, 87, -8), ("pelvis", 48, 89, 0),
-        ("collar", 38, 58, -38), ("far_pec", 62, 62, 40), ("near_rib", 32, 74, -30), ("belly", 58, 80, -24),
+        ("collar", 38, 58, -38), ("far_slab", 62, 62, 40), ("belly", 58, 80, -24),
         ("lantern", 46, 74, 0), ("far_cap", 80, 60, 50), ("near_drum", 17, 77, 50), ("near_fist", 17, 83, 72),
         ("head", 62, 50, 52), ("near_cap", 20, 62, -34)], over=flying, lamp=2)
     f4 = pieces((48, 80), 1.3, [
         ("far_drum", 64, 78, -70), ("near_foot", 25, 85, -90), ("collar", 40, 71, -16), ("far_foot", 79, 84, 90),
-        ("near_cap", 25, 74, -14), ("far_cap", 68, 81, 16), ("near_fist", 15, 83, 86), ("far_rib", 60, 86, 10),
+        ("near_cap", 25, 74, -14), ("far_cap", 68, 81, 16), ("near_fist", 15, 83, 86), 
         ("lantern", 47, 80, 0), ("pelvis", 34, 88, 5), ("belly", 51, 91, -2), ("head", 79, 82, 10)],
         over=ember, lamp=1)
     f5 = pieces((48, 82), 0.8, [
         ("far_drum", 64, 80, -74), ("near_foot", 25, 85, -90), ("collar", 40, 74, -9), ("far_foot", 79, 84, 90),
-        ("near_cap", 25, 77, -9), ("far_cap", 68, 84, 20), ("near_fist", 15, 83, 90), ("far_rib", 60, 87, 12),
+        ("near_cap", 25, 77, -9), ("far_cap", 68, 84, 20), ("near_fist", 15, 83, 90), 
         ("lantern", 47, 82, 0), ("pelvis", 34, 89, 3), ("belly", 51, 91, 0), ("head", 79, 84, 14)], over=last, lamp=0)
     return [colossus(hip=(46, 73), lean=-9, near=(-34, 14), far=(44, 20), nod=(-1, 1, -12), eye="hot", lamp=4, power=2,
                      crack=2, sway=3, squash=0.9, after=beams),
@@ -613,47 +605,76 @@ def orb():
 
 
 def slam_fx():
-    """Ground effects, 96x32, ground on the bottom row: the warning and the two shock waves."""
+    """Ground effects, 96x32, ground on the bottom row. The game stretches both when it draws them
+    (nodes/enemy.rs, nodes/projectiles.rs), so the danger measures here:
+    warning 96x22 px / (1.25, 1.1) = columns 10-86, 20 rows; wave 26x14 / (0.6, 0.85) = columns
+    27-69, 16 rows. One wave per shot, running right (the game mirrors it), last frame held."""
     tele, wave = [], []
     for f in range(4):
         s = K.Spr(96, 32)
-        a = (90, 160, 110, 200)[f]
-        s.put(s.ell(48, 31, 44, 5) & s.rect(0, 0, 95, 31), (*EMBER[2][:3], a // 2))
-        s.put(s.ell(48, 31, 38, 3) & s.rect(0, 0, 95, 31), (*EMBER[3][:3], a))
-        crack = s.poly([(14, 31), (24, 29), (30, 30), (38, 28), (47, 30), (56, 28), (66, 30), (73, 29), (82, 31),
-                        (70, 32), (26, 32)])
-        s.put(crack, (*EMBER[5][:3], min(255, a + 40)))
-        for k in range(-3, 4):                                          # warning marks, every other one raised
-            y = 21 - (2 if (k + f) % 2 == 0 else 0)
-            art = (("...##...", "..####..", ".##..##.", "##....##") if abs(k) < 3 else ("..##..", ".####.", "##..##"))
-            s.stamp(art, 48 + k * 13 - len(art[0]) // 2, y, {"#": (*EMBER[4][:3], min(255, a + 30))})
+        up, a = (0, 1, 0, 2)[f], (190, 225, 205, 255)[f]
+        tone = lambda c, k=1.0: (*c[:3], int(a * k))
+        s.put(s.rect(10, 27, 86, 31), tone(EMBER[0]))
+        for sd in (-1, 1):
+            P = lambda pts: [(48.5 + sd * x, y) for x, y in pts]
+            spikes = s.poly(P([(38.4, 32), (38.4, 13 - up), (35.4, 19 - up), (33, 27), (30, 23 - up), (27, 28), (22.5, 25 - up),
+                               (19, 28.4), (13, 27.4), (8, 28.6), (-2, 28.2), (-2, 32)]))
+            s.put(R.dilate(spikes) & s.rect(10, 0, 86, 31) & ~spikes, tone(EMBER[0]))
+            s.put(spikes, tone(EMBER[3]))
+            s.put(s.poly(P([(38.4, 32), (38.4, 18 - up), (36, 23 - up), (33, 30), (22, 29.4), (12, 32)])), tone(EMBER[4]))
+            s.put(s.poly(P([(38.4, 32), (38.4, 24 - up), (35, 29), (28, 31), (28, 32)])), tone(EMBER[5]))
+        s.put(s.rect(43, 28, 53, 31), tone(EMBER[3]))
+        for x in (23, 64):                                              # it comes down here
+            art = ("##.....##", "###...###", ".###.###.", "..#####..", "...###...")
+            y = (9, 11, 13, 15)[f]
+            m = R.empty(96, 32)
+            for j, row in enumerate(art):
+                for i, ch in enumerate(row):
+                    if ch == "#":
+                        m |= s.px((x + i, y + j))
+            s.put(R.dilate(m) & ~m, tone(EMBER[0]))
+            s.put(m, tone(EMBER[4]))
         tele.append(s)
     for f in range(4):
-        out = K.Spr(96, 32)
-        spread, h = (12, 22, 31, 37)[f], (12, 17, 12, 7)[f]
-        ground = out.rect(0, 0, 95, 31)
-        # dust: overlapping puffs in the wake, thinner with every frame
-        puff = R.empty(96, 32)
-        for k in range(5):
-            u = (k + 0.5) / 5
-            for sd in (-1, 1):
-                puff |= out.ell(48 + sd * spread * u, 31, 5.5, 2.5 + 3.5 * u - f * 0.4)
-        out.put(puff & ground, (165, 156, 159, 140 - f * 30))
-        out.put(puff & ground & ~R.shift(puff, 0, 1), (214, 205, 184, 170 - f * 35))
-        r = Rig((48, 34), 1.2 if f < 3 else 0.4, 96, 32)
-        for sd in (-1, 1):
-            P = lambda pts: [(48 + sd * (spread + x), 32 + y) for x, y in pts]
-            r.block(P([(-10, 0), (-7, -h * 0.55), (-1, 0)]), STONE, 2, 1.6)
-            r.block(P([(1, 0), (8, -h * 0.62), (8.5, 0)]), STONE, 3, 1.6)
-            r.block(P([(-6, 0), (-2, -h * 0.6), (4, -h), (4.5, -h * 0.45), (4, 0)]), STONE, 3, 2.2)
-            for x, y, z in ((-6, -h - 1 - f, 2.4), (9, -h * 0.8 - 3 + f, 2.0)):
-                (cx, cy), = P([(x + (f if x > 0 and f < 3 else 0) * 0.5, y)])
-                if abs(cx - 48) < 43:
-                    chunk(r, cx, cy, z, sd * (20 + 40 * f + x * 9))
-        out.over(r.finish())
-        wave.append(out)
+        s = K.Spr(96, 32)
+        s.put(s.poly([(27, 32), (28, 27), (40, 25), (62, 24), (69, 29), (69.6, 32)]), EMBER[2])
+        # a breaking crest of floor slabs, every one leaning the way it runs
+        for n, (back, tip, front, foot) in enumerate((((27.6, 31), (39, 22), (38, 27), (41, 31)),
+                                                      ((36, 31), (53, 18.4), (51, 25), (55, 31)),
+                                                      ((48, 31), (68.6, 16), (65, 24), (69, 31)))):
+            k = ((0.8, 0.9, 1), (1, 0.85, 0.95), (0.85, 1, 0.9), (0.95, 0.95, 1))[f][n]
+            up = lambda q: (q[0], 32 - (32 - q[1]) * k)
+            mid = (back[0] * 0.4 + tip[0] * 0.6, 32 - (32 - (back[1] * 0.4 + tip[1] * 0.6) + 2.4) * k)
+            m = s.poly([back, mid, up(tip), up(front), foot])
+            s.put(R.dilate(m) & ~m & s.rect(27, 0, 69, 31), STONE[0])
+            s.put(m, STONE[2])
+            s.put(m & s.poly([(mid[0] - 3, mid[1] - 3), (tip[0], up(tip)[1] - 3), up(front), foot, (foot[0] - 6, 32),
+                              (mid[0], mid[1] + 5)]), STONE[3])
+            s.put(m & s.poly([(back[0], back[1] - 3), (mid[0], mid[1] - 3), (tip[0] + 2, up(tip)[1] - 3), up(tip),
+                              (mid[0], mid[1] + 3), (back[0] + 2, back[1])]), STONE[5])
+        ground = s.rect(27, 30, 69, 31)                                 # the floor splits under it
+        s.put(ground, EMBER[3])
+        s.put(s.rect(27, 30, 69, 30), EMBER[2])
+        s.put(s.rect(46 + 2 * (f % 2), 30, 65 + f, 31), EMBER[4])
+        for x, y in (((44, 12), (66, 11)), ((40, 8), (68, 7)), ((36, 11), (52, 10)), ((34, 15), (50, 12)))[f]:
+            m = s.rect(x, y, x + 3, y + 2)
+            s.put(R.dilate(m) & ~m & ~s.alpha, STONE[0])
+            s.put(m & ~s.rect(0, y + 2, 95, y + 2), STONE[4])
+            s.put(m & s.rect(0, y + 2, 95, y + 2), STONE[2])
+        wave.append(s)
     return [tele, wave]
 
 
+def glow(sheet):
+    """The lantern's own colours, whole: the general rule drops the pale heart behind the window's
+    bars and the dying red of the visor."""
+    m = np.zeros(sheet.shape[:2], bool)
+    for c in (*EMBER[2:], K.hx("ffffff")):
+        m |= np.all(sheet == np.array(c, np.uint8), axis=-1)
+    return np.where(m[..., None], sheet, 0).astype(np.uint8)
+
+
 ENEMIES = {"colossus": lambda: dict(zip(("idle", "slam", "volley", "hurt", "death"), frames()))}
-ENEMY_FX = {"colossus_orb": lambda: dict(zip(("fly", "burst"), orb())), "colossus_slam_fx": lambda: dict(zip(("telegraph", "shockwave"), slam_fx()))}
+ENEMY_GLOW = {"colossus": glow}
+ENEMY_FX = {"colossus_orb": lambda: dict(zip(("fly", "burst"), orb())),
+            "colossus_slam_fx": lambda: dict(zip(("telegraph", "shockwave"), slam_fx()))}

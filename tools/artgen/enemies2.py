@@ -1,5 +1,10 @@
+<<<<<<< ours
 """Round-2 enemies: Stonehorn (48px charging brute),
 and the 96px boss, the Lantern Colossus.
+=======
+"""Round-2 enemies: Bloomspitter (ranged turret) and Driplurk (ceiling clinger). The Stonehorn and
+the Lantern Colossus are in redraw/.
+>>>>>>> theirs
 All original designs, full colour, facing right."""
 from __future__ import annotations
 
@@ -43,6 +48,7 @@ def _shift(p, dx, dy=0):
 
 
 # ---------------------------------------------------------------------------
+<<<<<<< ours
 # Stonehorn (48x48 charging brute)
 # ---------------------------------------------------------------------------
 
@@ -309,10 +315,103 @@ def colossus_orb_fx():
         p.put(ring, [WHITE, CREAM, AMBER, (239, 141, 60, 160)][f])
         if f < 2:
             p.put(p.ell(8, 8, 2.5 - f, 2.5 - f), WHITE)
+=======
+# Bloomspitter (32x32, rooted turret)
+# ---------------------------------------------------------------------------
+
+def bloomspitter(opn=0.0, puff=0.0, sway=0.0, recoil=0.0, wilt=0.0, eye="open", fade=0.0):
+    p = Painter(32, 32)
+    # root mound
+    mound = p.ell(15, 30.5, 9.5, 3.4) & p.rect(0, 0, 31, 30)
+    p.seg(mound, MOSS_R, top=1, bottom=0, back=1,
+          details=[(p.px(10, 28) | p.px(19, 28) | p.px(14, 29), 5)])
+    for rx, ry, ex in ((7, 30, 3), (23, 30, 28)):
+        p.put(p.line((rx, ry), (ex, 30)), MOSS_D)
+    hx_, hy = 15.5 + sway - recoil + wilt * 5, 14.0 + puff * 0.5 + wilt * 9
+    stem_top = (hx_ - 1.0, hy + 4.0)
+    stem = p.taper((15, 29), ((15 + stem_top[0]) / 2 - 1.5 * (1 - wilt), 22 + wilt * 2), 2.2, 1.8) | \
+        p.taper(((15 + stem_top[0]) / 2 - 1.5 * (1 - wilt), 22 + wilt * 2), stem_top, 1.8, 1.6)
+    p.seg(stem, STEM_R, top=0, bottom=0, back=1, front=1)
+    for lx, ly, rot in ((11.5, 24.5, 0.5), (19.5, 23.0, -0.5)):
+        leaf = p.ell(lx + (lx - 15) * wilt * 0.3, ly + wilt * 3, 3.0, 1.3, rot + wilt * (1 if lx > 15 else -1))
+        p.seg(leaf, STEM_R, top=1, bottom=1, back=1, details=[(p.line((lx - 2, ly), (lx + 2, ly)), 3)])
+    # bulb
+    rx, ry = 6.2 + puff * 1.2, 5.8 + puff * 0.8 - wilt * 0.8
+    bulb = p.ell(hx_, hy, rx, ry)
+    a = 0.55 * opn
+    mouth = p.poly([(hx_ + 1.0, hy), (hx_ + rx + 3, hy - 2 - 7 * a), (hx_ + rx + 3, hy + 2 + 7 * a)])
+    spots = p.ell(hx_ - 3, hy - 2.5, 1.2, 0.9) | p.ell(hx_ - 1, hy + 3, 1.0, 0.8) | p.ell(hx_ - 4.5, hy + 1.5, 0.8, 0.8)
+    body = bulb & ~mouth
+    p.seg(body, BULB_R, top=1, bottom=2, back=1, details=[(spots, 5)])
+    if opn > 0.1:
+        inner = bulb & mouth & R.erode(bulb)
+        p.put(inner, MOSS_D)
+        glow = inner & p.ell(hx_ + rx * 0.4, hy, 2.4, 1.6 + 2 * a)
+        p.put(glow, LIME)
+        p.put(glow & p.ell(hx_ + rx * 0.4, hy, 1.2, 0.9), SPRING)
+    # petals (lips)
+    for s in (-1, 1):
+        tip = (hx_ + rx + 2.2, hy + s * (1.0 + 7 * a))
+        petal = p.taper((hx_ + rx - 2.5, hy + s * (1.6 + 2 * a)), tip, 1.4, 0.5)
+        p.seg(petal, BULB_R, top=1, bottom=1, back=0)
+    # eye
+    ex, ey = hx_ - 1.5, hy - 3.2
+    if eye == "open":
+        p.seg(p.ell(ex, ey, 1.6, 1.6), AMBER_R, top=1, bottom=1, back=0, outline=True)
+        p.put(p.px(ex + 0.5, ey), INK)
+    elif eye == "x":
+        p.put(p.line((ex - 1, ey - 1), (ex + 1, ey + 1)) | p.line((ex - 1, ey + 1), (ex + 1, ey - 1)), INK)
+    else:
+        p.put(p.line((ex - 1.4, ey), (ex + 1.4, ey + 0.5)), INK)
+    _fade(p, fade, 5, LIME)
+    return p
+
+
+def spitter_frames():
+    idle = [bloomspitter(sway=s, puff=pf) for s, pf in ((0, 0), (0.6, 0.2), (1.0, 0.3), (0.5, 0.1))]
+    attack = [bloomspitter(puff=1.0, sway=-1.0, eye="squint"),
+              bloomspitter(puff=1.4, sway=-1.5, eye="squint"),
+              bloomspitter(opn=1.0, puff=0.2, recoil=1.5),
+              bloomspitter(opn=0.7, recoil=1.0),
+              bloomspitter(opn=0.3, recoil=0.4),
+              bloomspitter(opn=0.0)]
+    hurt = [bloomspitter(sway=-2.0, recoil=1.0, eye="squint", puff=-0.3)]
+    death = [bloomspitter(wilt=0.25, eye="x", opn=0.4), bloomspitter(wilt=0.55, eye="x", opn=0.6),
+             bloomspitter(wilt=0.9, eye="x", opn=0.3, fade=0.3), bloomspitter(wilt=1.0, eye="x", fade=0.75)]
+    return [("idle", idle, 6, True), ("attack", attack, 12, False), ("hurt", hurt, 1, False),
+            ("death", death, 8, False)]
+
+
+def spit_glob_fx():
+    fly, burst = [], []
+    for f in range(4):
+        p = Painter(16, 16)
+        sq = [0.0, 0.6, 0.0, -0.6][f]
+        m = p.ell(9, 8, 3.4 + sq, 3.0 - sq)
+        p.put(R.dilate(m) & ~m, (143, 240, 120, 110))
+        p.seg(m, ACID_R, top=1, bottom=1, back=1, outline=False)
+        p.put(p.px(9.5, 7) | p.px(10, 6.5), WHITE)
+        for k in range(2):
+            p.put(p.px(4 - k * 2 - f % 2, 8 + (k * 2 - 1) * (1 if f % 2 else -1)), LIME)
+        fly.append(p.rgba)
+    for f in range(4):
+        p = Painter(16, 16)
+        r = [2.5, 4.5, 6.0, 7.0][f]
+        for k in range(8):
+            a = k / 8 * 2 * math.pi + f * 0.2
+            x, y = 8 + r * math.cos(a), 8 + r * math.sin(a) * 0.8
+            if f < 3:
+                p.seg(p.ell(x, y, 1.3 - f * 0.3, 1.3 - f * 0.3), ACID_R, top=1, bottom=0, back=0, outline=False)
+            else:
+                p.put(p.px(x, y), LIME)
+        if f == 0:
+            p.seg(p.ell(8, 8, 2.5, 2.5), ACID_R, outline=False)
+>>>>>>> theirs
         burst.append(p.rgba)
     return [("fly", fly), ("burst", burst)]
 
 
+<<<<<<< ours
 def colossus_slam_fx():
     tele, wave = [], []
     for f in range(4):
@@ -357,6 +456,102 @@ FX = {
                          {"telegraph": {"fps": 8, "loop": True,
                                         "note": "ground warning under the boss before slam lands"},
                           "shockwave": {"fps": 12, "loop": False}}),
+=======
+# ---------------------------------------------------------------------------
+# Driplurk (32x32 ceiling clinger). Drawn ground-up then flipped for ceiling rows.
+# ---------------------------------------------------------------------------
+
+def driplurk(phase=0.0, crouch=0.0, splay=0.0, legs_up=0.0, eye="open", thread=0, fade=0.0, lean=0.0,
+             ceiling=False):
+    p = Painter(32, 32)
+    cx, cy = 16.0, 22.0 + crouch * 2 - legs_up * 3
+    body = p.ell(cx - 1.5 + lean, cy - 1.5, 6.4, 5.0)
+    head = p.ell(cx + 5.0 + lean, cy, 3.6, 3.2)
+    # legs (3 visible per side, far side darker)
+    for side in (0, 1):
+        for i in range(3):
+            base = (cx - 3 + i * 3 + lean, cy + 1)
+            ph = phase + i * 0.33 + side * 0.5
+            step = 2.0 * math.cos(2 * math.pi * ph)
+            lift = max(0.0, math.sin(2 * math.pi * ph)) * 2.0
+            sx = (-8.5 + i * 7.0 + side * 1.2) * (1 + splay * 0.15)
+            knee = (base[0] + sx * 0.55 + step * 0.5, cy - 6.5 - crouch * 1.5 + legs_up * 9)
+            foot = (base[0] + sx + step, 31.0 - lift - splay * 3 - legs_up * 22)
+            m = p.cap(base, knee, 0.8) | p.cap(knee, foot, 0.7)
+            p.seg(m, CHITIN_R if side else ramp(NIGHT, NIGHT, DUSK, hx("3b3a5c"), LILAC),
+                  top=0, bottom=0, back=0)
+    p.seg(body, CHITIN_R, top=1, bottom=2, back=1,
+          details=[(p.ell(cx - 3 + lean, cy - 3, 2.0, 1.4), 5), (p.line((cx - 6, cy), (cx + 2, cy - 1)), 3)])
+    # glowing sac (lantern-like)
+    sac = p.ell(cx - 6.5 + lean, cy + 1.5, 2.4, 2.2)
+    p.seg(sac, ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE), top=1, bottom=1, back=1)
+    p.seg(head, CHITIN_R, top=1, bottom=1, back=1)
+    ex, ey = cx + 6.5 + lean, cy - 0.8
+    if eye == "open":
+        p.put(p.px(ex, ey) | p.px(ex - 1.6, ey - 0.4), AQUA)
+        p.put(p.px(ex, ey + 1), CYAN)
+    elif eye == "x":
+        p.put(p.line((ex - 1, ey - 1), (ex + 1, ey + 1)) | p.line((ex - 1, ey + 1), (ex + 1, ey - 1)), AQUA)
+    else:
+        p.put(p.line((ex - 2, ey), (ex, ey)), AQUA)
+    p.put(p.taper((cx + 8 + lean, cy + 1.5), (cx + 9.5 + lean, cy + 3.5), 0.8, 0.3), BONE)
+    if thread:
+        rows = p.rgba
+        p.put(p.line((cx - 1, 0), (cx - 1, cy - 6)), MIST)
+    _fade(p, fade, 7, AQUA)
+    if ceiling:
+        p.rgba = p.rgba[::-1].copy()
+    return p
+
+
+def driplurk_frames():
+    cling = [driplurk(phase=0, crouch=c, ceiling=True) for c in (0, 0.3, 0.5, 0.3)]
+    crawl = [driplurk(phase=i / 4, ceiling=True) for i in range(4)]
+    drop = [driplurk(splay=1.0, crouch=-0.5, ceiling=True, eye="open", thread=0),
+            driplurk(splay=0.6, legs_up=0.6, eye="open")]
+    pounce = [driplurk(crouch=1.2, eye="squint"), driplurk(splay=1.0, crouch=-1.0, lean=2, legs_up=0.3),
+              driplurk(crouch=0.6, splay=0.4, lean=1)]
+    hurt = [driplurk(crouch=0.4, splay=0.3, lean=-1, eye="squint")]
+    death = [driplurk(legs_up=0.3, eye="x", splay=0.5), driplurk(legs_up=0.7, eye="x", crouch=1),
+             driplurk(legs_up=0.8, eye="x", crouch=1.5, fade=0.4), driplurk(legs_up=0.8, eye="x", crouch=1.5, fade=0.8)]
+    return [("cling", cling, 4, True), ("crawl", crawl, 8, True), ("drop", drop, 8, False),
+            ("pounce", pounce, 10, False), ("hurt", hurt, 1, False), ("death", death, 8, False)]
+
+
+def driplurk_glow_fx():
+    """Readability overlay for the Driplurk (dark chitin on dark caves): a soft cyan rim around
+    the silhouette plus brightened eyes/sac, frame-for-frame with the main sheet's rows. Drawn
+    on top of the body by the game (it pulses while the Driplurk hangs in hiding)."""
+    rows = []
+    for an, frames, _fps, _loop in driplurk_frames():
+        out = []
+        for pnt in frames:
+            src = pnt.rgba
+            body = src[..., 3] > 0
+            rim = R.dilate(body) & ~body
+            g = np.zeros_like(src)
+            g[rim] = (110, 235, 225, 150)
+            # Eyes and the glowing sac: anything already bright cyan in the body.
+            bright = body & (src[..., 1] > 170) & (src[..., 2] > 170)
+            g[bright] = (200, 255, 250, 255)
+            out.append(g)
+        rows.append((an, out))
+    return rows
+
+
+ENEMIES = {
+    "bloomspitter": (spitter_frames, [16, 31], "Bloomspitter", "ranged turret (rooted)"),
+    "driplurk": (driplurk_frames, [16, 16], "Driplurk", "ceiling clinger / dropper"),
+}
+
+FX = {
+    "bloomspitter_glob": (spit_glob_fx, (16, 16), [8, 8],
+                          {"fly": {"fps": 12, "loop": True}, "burst": {"fps": 14, "loop": False}}),
+    "driplurk_glow": (driplurk_glow_fx, (32, 32), [16, 16],
+                      {"cling": {"fps": 4, "loop": True}, "crawl": {"fps": 8, "loop": True},
+                       "drop": {"fps": 8, "loop": False}, "pounce": {"fps": 10, "loop": False},
+                       "hurt": {"fps": 1, "loop": False}, "death": {"fps": 8, "loop": False}}),
+>>>>>>> theirs
 }
 
 META = {
@@ -364,6 +559,7 @@ META = {
                   "behaviour": "patrols ground, turns at ledges/walls"},
     "gloam_moth": {"hitbox": [10, 8, 16, 16], "hp_tier": "low", "contact_damage": True,
                    "behaviour": "hovers, then dives at player (dive row)"},
+<<<<<<< ours
     "stonehorn": {"hitbox": [8, 20, 34, 27], "hp_tier": "high", "contact_damage": True,
                   "behaviour": "walks; on sight plays windup then charge (loop) until it hits a wall -> stun",
                   "weak_point": "stun state takes extra damage"},
@@ -372,4 +568,14 @@ META = {
                  "behaviour": "alternates slam (impact on frame 3; spawn colossus_slam_fx shockwave at feet, "
                               "telegraph shown before) and volley (fires colossus_orb from core on frames 2-3)",
                  "projectile": "colossus_orb", "projectile_spawn": [45, 47]},
+=======
+    "bloomspitter": {"hitbox": [9, 8, 15, 23], "hp_tier": "mid", "contact_damage": False,
+                     "behaviour": "stationary; attack row fires bloomspitter_glob on frame 2",
+                     "projectile": "bloomspitter_glob", "projectile_spawn": [26, 14], "projectile_frame": 2},
+    "driplurk": {"hitbox": [8, 14, 18, 12], "hp_tier": "low", "contact_damage": True,
+                 "behaviour": "cling/crawl rows are drawn upside-down hanging from a ceiling (surface at y=0); "
+                              "drop when player passes below, then pounce on the ground (ground rows: feet at y=31)",
+                 "surface": {"cling": "ceiling", "crawl": "ceiling", "drop": "ceiling->air",
+                             "pounce": "ground", "hurt": "ground", "death": "ground"}},
+>>>>>>> theirs
 }
