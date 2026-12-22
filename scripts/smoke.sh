@@ -247,10 +247,14 @@ gd() {
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
 no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
 # Kill lines "[combat] kill e=E n=N by=#P max=M auth=#A" -> fails on duplicated or skipped kill
-# numbers for any entity (lost/duplicated kills).
+# numbers for any entity (lost/duplicated kills). Entity ids restart in every zone, so a client
+# that walks into another one ("entered B from A") starts a new count.
 kills_consistent() {
-  { grep -o "\[combat\] kill e=[0-9]* n=[0-9]*" "$1" || true; } | sed 's/.*e=\([0-9]*\) n=\([0-9]*\)/\1 \2/' |
-    awk '{ if (($1 in last) && $2 != last[$1] + 1) { print "kill numbering broken: e=" $1 " " last[$1] " -> " $2; bad=1 } last[$1]=$2 } END { exit bad }'
+  { grep -oE "\[combat\] kill e=[0-9]+ n=[0-9]+|entered [^ ]+ from [^ ]+" "$1" || true; } |
+    awk '/^entered/ { split("", last); next }
+         { e=$3; n=$4; sub("e=", "", e); sub("n=", "", n);
+           if ((e in last) && n != last[e] + 1) { print "kill numbering broken: e=" e " " last[e] " -> " n; bad=1 } last[e]=n }
+         END { exit bad }'
 }
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
 start_server() {
