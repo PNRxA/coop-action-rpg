@@ -348,7 +348,7 @@ impl Game {
         };
         col.add_child(&line(&format!("Tip: {}", hint.title), "HintLabel"));
         let mut body = line(&render(text(hint)), "");
-        theme::body_text(&mut body);
+        theme::tip_text(&mut body);
         col.add_child(&body);
         let more = line("More in Help (pause menu)", "DimLabel");
         col.add_child(&more);

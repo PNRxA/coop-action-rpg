@@ -208,7 +208,7 @@ impl Game {
         for i in 0..slots.max(k.relics.len()) {
             let it = k.relics.get(i);
             let icon = it.and_then(|it| theme::item_icon(it.def));
-            let text = it.map_or_else(|| "(empty relic slot)".to_owned(), Item::display_name);
+            let text = it.map_or_else(|| "(empty relic slot)".to_owned(), Item::label_with_letter);
             let mut b = entry(icon, &text, 136.0);
             if let Some(it) = it {
                 b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
@@ -241,7 +241,7 @@ impl Game {
                 continue;
             }
             any = true;
-            let mut b = entry(theme::item_icon(it.def), &it.display_name(), 136.0);
+            let mut b = entry(theme::item_icon(it.def), &it.label_with_letter(), 136.0);
             b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
             b.signals()
                 .pressed()

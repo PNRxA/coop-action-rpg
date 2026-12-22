@@ -598,6 +598,9 @@ pub struct AppearanceRig {
     /// A look being composed in the background (`set_appearance_async`): its key and layers.
     pending: Option<(u64, Vec<LayerSpec>)>,
     clothes_only: bool,
+    /// Settings -> Access -> Outline: you (set by the local player's own character only).
+    pub outline: crate::logic::access::Outline,
+    line: super::outline::SpriteOutline,
 }
 
 #[godot_api]
@@ -909,6 +912,7 @@ impl AppearanceRig {
         }
         if let Some(s) = &mut self.sprite {
             s.set_frame(frame);
+            self.line.follow(s, self.outline);
             if let Some(g) = &mut self.glow {
                 g.set_frame(frame);
             }

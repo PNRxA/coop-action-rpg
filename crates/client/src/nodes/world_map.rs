@@ -489,6 +489,7 @@ impl Type {
     }
 
     fn size(&self, text: &str, font_size: i32) -> Vector2 {
+        let font_size = theme::font_px(font_size);
         let Some(f) = &self.0 else {
             // No font (missing assets): the fallback is about this wide.
             return Vector2::new(

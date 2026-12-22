@@ -28,6 +28,7 @@ pub mod monkey;
 pub mod nameplate;
 pub mod notices;
 pub mod osk;
+pub mod outline;
 pub mod perf;
 pub mod player;
 pub mod prefs;

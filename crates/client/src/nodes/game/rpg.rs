@@ -337,7 +337,10 @@ impl Game {
                         } else {
                             crate::logic::audio::ev::ITEM
                         });
-                        s.rpg.hud.push(&label, theme::rarity_color(rarity));
+                        s.rpg.hud.push(
+                            &crate::logic::items::in_words(label.clone(), rarity),
+                            theme::rarity_color(rarity),
+                        );
                         godot_print!("[loot] picked up {label} ({rarity:?})");
                         if rarity >= Rarity::Rare {
                             s.send(ClientMsg::Event(GameEvent::LootFound {

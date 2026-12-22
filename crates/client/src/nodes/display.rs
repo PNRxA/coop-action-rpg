@@ -283,6 +283,9 @@ pub struct Display {
     world: Option<Gd<Node2D>>,
     world_on: bool,
     layers: Vec<Gd<CanvasLayer>>,
+    /// Controls that joined the tree this frame, with the plain typeface: many are given their
+    /// size and type right after, so they are looked at once more.
+    fresh: Vec<Gd<Control>>,
     /// Window size and settings the layout was made for.
     made_for: Option<(Vector2i, bool, u16, bool)>,
     dirty: bool,
@@ -725,12 +728,15 @@ impl Display {
                 match n.try_cast::<CanvasLayer>() {
                     Ok(l) => d.layers.push(l),
                     Err(n) => {
-                        // High contrast / larger text on controls built with fixed colours or
-                        // the outlined font.
-                        if (super::prefs::high_contrast() || super::prefs::large_text())
+                        // High contrast and the plain typeface on controls built with fixed
+                        // colours, sizes or the outlined font.
+                        if (super::prefs::high_contrast() || super::theme::plain())
                             && let Ok(c) = n.try_cast::<Control>()
                         {
-                            super::theme::adapt_one(c);
+                            super::theme::adapt_one(c.clone());
+                            if super::theme::plain() {
+                                d.fresh.push(c);
+                            }
                         }
                     }
                 }
@@ -761,6 +767,7 @@ impl Display {
         };
         let base = layout::compute(w, integer, 1.0);
         let ui = crate::logic::prefs::effective_ui_scale(percent, base.whole);
+        super::theme::set_window(w.0, w.1, ui);
         let l = layout::compute(w, integer, ui);
         LAYOUT.with(|c| c.set(Some(l)));
         if headless {
@@ -953,6 +960,11 @@ impl INode for Display {
     }
 
     fn process(&mut self, _dt: f64) {
+        for c in self.fresh.drain(..) {
+            if c.is_instance_valid() && c.is_inside_tree() {
+                super::theme::adapt_one(c);
+            }
+        }
         self.relayout();
         self.sync_world();
         self.place_layers();

@@ -244,6 +244,17 @@ pub fn calm() -> bool {
     with(|s| s.access.calm)
 }
 
+/// A pulse, blink or flicker drawn to catch the eye: `now` as it is, or the steady `rest` with the
+/// calm picture or Flashes at 0 (what it says stays on screen, it just stops blinking).
+pub fn steady(now: f32, rest: f32) -> f32 {
+    if flash_scale() <= 0.0 { rest } else { now }
+}
+
+/// The same for a shiver or a bob, with the calm picture or Screen shake at 0.
+pub fn still(now: f32, rest: f32) -> f32 {
+    if shake_scale() <= 0.0 { rest } else { now }
+}
+
 /// At most two flashes a second.
 pub fn flash_limit() -> bool {
     with(|s| s.access.flash_limit)
@@ -334,20 +345,20 @@ pub fn text_size() -> u8 {
 }
 
 pub fn outline_me() -> Outline {
-    with(|s| s.access.outline_me)
+    with(|s| crate::logic::access::outlines(&s.access)[0])
 }
 
 pub fn outline_foes() -> Outline {
-    with(|s| s.access.outline_foes)
+    with(|s| crate::logic::access::outlines(&s.access)[1])
 }
 
 pub fn outline_hazards() -> Outline {
-    with(|s| s.access.outline_hazards)
+    with(|s| crate::logic::access::outlines(&s.access)[2])
 }
 
 /// Darkening of the scenery, 0..1.
 pub fn dim_background() -> f32 {
-    with(|s| f32::from(s.access.dim_background) / 100.0)
+    with(|s| crate::logic::access::dimming(&s.access))
 }
 
 pub fn marker() -> bool {
@@ -492,6 +503,11 @@ pub fn prompt_device() -> Device {
 /// Changes whenever prompts need redrawing.
 pub fn epoch() -> u32 {
     EPOCH.with(Cell::get)
+}
+
+/// Prompts and measured text are to be built anew (the font changed under them).
+pub fn redraw_prompts() {
+    bump();
 }
 
 fn bump() {

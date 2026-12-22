@@ -43,7 +43,7 @@ solo|120|core export|solo fight bot in a tiled zone: extension loads, audio self
 creator|60|core|character creator cycles every part and colour
 frontend|240|core|title -> new character -> solo -> pause -> settings (rebind) -> title -> delete
 play|180|core|real input events (input script): title -> character -> solo -> move/jump/slash/dash -> menus
-ui-audit|240|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts, at UI scale 125 % and 150 %, with larger text and high contrast: no text clipped, offscreen or overlapping (layout check)
+ui-audit|300|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts, at UI scale 125 % and 150 %, with larger and largest text, the plain typeface and high contrast: no text clipped, offscreen or overlapping (layout check)
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
@@ -179,6 +179,8 @@ osk|120|core|the on-screen keyboard by gamepad: names a character, types a world
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
 access-options|150|core|the Access page with real keys: every preset turned on, one option on its own, one page reset, Back to where one came from; a restart has them all in effect; then the pause menu's entry with a gamepad
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
+look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
+look-flashes|420|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
 dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
 ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills, quiver runs dry and refills
@@ -520,7 +522,16 @@ stage_ui-audit() {
   K=$!
   gd --quit-after 20000 -- --ui-tour --ui-tour-large-text --ui-tour-ui=150 --ui-tour-contrast "$ev" --profile=ui-lc >"$D/large150.log" 2>&1
   wait "$K"
-  for v in kb pad ui125 ui150 large large150; do
+  gd --quit-after 20000 -- --ui-tour --ui-tour-largest-text "$ev" --profile=ui-largest >"$D/largest.log" 2>&1 &
+  K=$!
+  gd --quit-after 20000 -- --ui-tour --ui-tour-plain-font "$ev" --profile=ui-plain >"$D/plain.log" 2>&1
+  wait "$K"
+  gd --quit-after 20000 -- --ui-tour --ui-tour-plain-font --ui-tour-large-text "$ev" --profile=ui-pl >"$D/plainlarge.log" 2>&1 &
+  K=$!
+  gd --quit-after 20000 -- --ui-tour --ui-tour-plain-font --ui-tour-largest-text --ui-tour-ui=150 --ui-tour-contrast "$ev" --profile=ui-plc >"$D/plain150.log" 2>&1
+  wait "$K"
+  grep -q "started .*largest true, plain font true, high contrast true" "$D/plain150.log" || fail "the tour did not turn the plain typeface on"
+  for v in kb pad ui125 ui150 large large150 largest plain plainlarge plain150; do
     grep -q "\[ui-tour\] total" "$D/$v.log" || fail "$v: the UI tour did not finish"
     if ! grep -q "\[ui-tour\] total 0 issue" "$D/$v.log"; then
       grep "\[ui-check\]" "$D/$v.log" | grep -v " 0 issue" | head -20
@@ -1626,6 +1637,57 @@ stage_dev-ui() {
   grep -q "clickon 'Developer tools': nothing visible" "$L" || fail "the pause menu still has the entry with the tools off"
   grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
   no_errors "$L" || fail "errors in the developer-tools run"
+}
+
+# Settings for one run: `look_settings <profile> <json>`.
+look_settings() {
+  local U="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$U" && echo "$2" >"$U/settings_$1.json"
+}
+
+stage_look() {
+  command -v python3 >/dev/null && python3 -c "import numpy, PIL" 2>/dev/null &&
+    { python3 "$ROOT/scripts/test_checks.py" >"$D/checks.log" 2>&1 || fail "the picture checks' own tests"; }
+  look_settings look-no '{}'
+  look_settings look-own '{"access": {"outline_me": "cyan", "outline_foes": "yellow", "outline_hazards": "green", "marker": true, "dim_background": 75, "flash_limit": true}}'
+  look_settings look-hc '{"access": {"high_contrast": true, "calm": true}}'
+  local F=(--solo --bot --fight --kit-bot --learn-all --kindle-full --invulnerable --zone=rootwound --seed=7) p
+  for p in no own hc; do
+    gd --quit-after 1800 -- "${F[@]}" --profile=look-$p >"$D/$p.log" 2>&1 || true
+    grep -q "\[fx\] first hit flash" "$D/$p.log" || fail "$p: nothing was hit"
+    no_errors "$D/$p.log" || fail "errors in the $p run"
+  done
+  grep "\[look\]" "$D/no.log" && fail "the defaults changed the picture"
+  grep -q "first hit flash: 1.00 asked, 1.00 shown" "$D/no.log" || fail "the default hit flash changed"
+  local want
+  for want in "outline 00e5ff around .*/LocalPlayer" "outline ffe000 around .*EnemyNode" "outline 5cff5c around .*_obj" "marker on" "background dimmed by 75 %"; do
+    grep -qE "\[look\] $want" "$D/own.log" || fail "chosen colours: no '$want'"
+  done
+  grep -q "\[fx\] flash limit: first flash held back" "$D/own.log" || fail "the flash limit held nothing back"
+  for want in "outline ffffff around" "outline ff9500 around" "outline ff4dff around" "background dimmed by 50 %"; do
+    grep -qE "\[look\] $want" "$D/hc.log" || fail "high contrast: no '$want'"
+  done
+  grep -q "first hit flash: 1.00 asked, 0.00 shown" "$D/hc.log" || fail "the calm picture still flashes"
+}
+
+stage_look-flashes() {
+  if ! command -v xvfb-run >/dev/null || ! python3 -c "import numpy, PIL" 2>/dev/null || [ -n "$EXPORTED" ]; then
+    echo "look-flashes: skipped (needs xvfb, numpy, Pillow and the project)"
+    return 0
+  fi
+  look_settings fl-no '{}'
+  look_settings fl-limit '{"access": {"flash_limit": true}}'
+  look_settings fl-calm '{"access": {"calm": true}}'
+  local p limit
+  for p in no:3 limit:2 calm:1; do
+    limit=${p#*:} p=${p%:*}
+    xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --rendering-driver opengl3 --path "$ROOT/godot" --resolution 640x360 \
+      --fixed-fps 30 --quit-after 1500 --write-movie "$D/$p.avi" -- --solo --bot --fight --kit-bot --learn-all --kindle-full \
+      --invulnerable --zone=wraith_arena --seed=7 --profile=fl-$p >"$D/$p.log" 2>&1
+    python3 "$ROOT/scripts/flash_check.py" "$D/$p.avi" --limit=$limit >"$D/$p.txt" 2>&1 || { cat "$D/$p.txt"; fail "$p: more than $limit flashes in a second"; }
+    cat "$D/$p.txt"
+    rm -f "$D/$p.avi"
+  done
 }
 
 stage_options() {

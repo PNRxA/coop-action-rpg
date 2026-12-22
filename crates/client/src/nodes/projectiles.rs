@@ -13,7 +13,9 @@ use godot::prelude::*;
 
 use super::fx::LoopSprite;
 use super::gv;
+use super::outline::SpriteOutline;
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
+use crate::logic::access::Outline;
 use crate::logic::enemy_ai::defs::ProjectileDef;
 use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::enemy_ai::projectile_def;
@@ -42,6 +44,7 @@ pub struct Shot {
     sprite: Option<SheetSprite>,
     /// Blasts and slams: their warning, then the burst (`vfx/hostile_*`).
     burst: Option<LoopSprite>,
+    outline: SpriteOutline,
     /// Where a falling one will land.
     marker: Option<LoopSprite>,
 }
@@ -242,6 +245,7 @@ impl ProjectileLayer {
                 sprite,
                 burst,
                 marker,
+                outline: SpriteOutline::default(),
             },
         );
         true
@@ -275,6 +279,11 @@ impl ProjectileLayer {
             }
             s.node.set_position(gv(s.p.pos));
             let live = s.p.live();
+            let want = if s.p.friendly {
+                Outline::Off
+            } else {
+                super::prefs::outline_foes()
+            };
             if let Some(sp) = &mut s.sprite {
                 sp.advance(dt);
                 // Shots lean into their flight; what drops straight down stays upright, as its hit
@@ -282,18 +291,20 @@ impl ProjectileLayer {
                 if !s.p.ground && s.p.vel.x.abs() > 1.0 {
                     sp.sprite.set_rotation(s.p.vel.y.atan2(s.p.vel.x) * 0.3);
                 }
+                s.outline.follow(&sp.sprite, want);
             }
             if let Some(b) = &mut s.burst {
                 if live {
                     b.set_row("burst");
                 }
                 b.advance(dt);
+                s.outline.follow(&b.sprite, want);
             } else {
                 // Telegraph: delayed shots blink until they go (below 3 Hz, and never fully out).
                 let a = if live {
                     1.0
                 } else {
-                    0.7 + 0.3 * (s.p.delay * 18.0).sin()
+                    super::prefs::steady(0.7 + 0.3 * (s.p.delay * 18.0).sin(), 0.7)
                 };
                 s.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
             }

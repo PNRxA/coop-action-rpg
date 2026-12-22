@@ -896,7 +896,7 @@ impl Game {
                         row.add_child(&t);
                     }
                     let mut l = Label::new_alloc();
-                    l.set_text(&g.name);
+                    l.set_text(&crate::logic::items::in_words(g.name.clone(), g.rarity));
                     l.set_theme_type_variation("DimLabel");
                     l.add_theme_color_override("font_color", theme::rarity_color(g.rarity));
                     l.set_tooltip_text(&format!(
