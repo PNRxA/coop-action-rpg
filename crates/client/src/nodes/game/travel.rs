@@ -1998,9 +1998,10 @@ impl Game {
         let (trial_lights, gloam) = Self::trials_lights(s);
         let lodge_lights = Self::lodging_lights(s);
         let lodge_mood = s.lodging.mood();
+        let beacon = Self::wev_light(s);
         let l = &mut s.zone.lighting;
         l.begin();
-        for t in trial_lights.into_iter().chain(lodge_lights) {
+        for t in trial_lights.into_iter().chain(lodge_lights).chain(beacon) {
             l.push(t);
         }
         {

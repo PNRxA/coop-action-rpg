@@ -8,6 +8,12 @@ Generated art is produced by a script under `tools/artgen/` (Python + Pillow) an
 `godot/assets/`. Audio is generated with the scripts under `tools/audiogen/` and exported to the
 paths below.
 
+**Art pass.** The game is being redrawn in one style: the rules are in [ART_STYLE.md](ART_STYLE.md),
+the state of every sheet in [ART_PASS.md](ART_PASS.md). Redrawn sheets live in
+`tools/artgen/redraw/` and keep the sizes, rows and frame counts described here
+(`tools/artgen/layout.json`). Done so far: hub, Mossy Ruins, their six enemies and the Lantern
+Colossus.
+
 ## Global rendering setup (in `godot/project.godot`)
 
 - Base viewport **640×360**, stretch mode `viewport`, scale mode `integer` (window 1280×720 by
@@ -152,7 +158,7 @@ fall back to the table above. Names must match the table.
   brute `idle`/`walk`/`windup`/`charge`/`stun`; dropper `cling`/`crawl`/`drop`/`pounce`; boss
   `idle`/`slam`/`volley`/`hurt`/`death`. Effect sheets nested under an entry's `fx` (globs, orbs,
   the slam telegraph/shockwave) are addressable by their own key.
-- `enemies/driplurk_glow.png` (added through `tools/artgen/enemies2.py`, `driplurk_glow` under
+- `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.
 - Act 3 (`tools/artgen/enemies3.py`): `anvilback` (48x48: `idle`, `walk`, `windup` slab raised,
@@ -181,7 +187,8 @@ fall back to the table above. Names must match the table.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox is unchanged, 26x40).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
-  hand-made one (its hot amber/orange/cream and bright cyan pixels, frame-for-frame, listed
+  hand-made one (its hot amber/orange and bright cyan pixels, plus cream and white hearts
+  surrounded by them, frame-for-frame, listed
   under the kind's `fx`). The game draws it unshaded over the enemy, so eyes, cores and flames
   stay bright under the lighting model. Frames with nothing hot in them may be empty.
 
@@ -194,12 +201,25 @@ fall back to the table above. Names must match the table.
 - `fog_<biome>.png` (640x120, tiles horizontally): the low haze band of the backdrop.
 - `shaft.png` (64x240): a slanted god ray, additive, in the backdrop and on the title screen.
 - How the game uses them: `crates/client/src/nodes/lighting.rs` (see README, *Lighting*).
+- **Soft light**: lit art has a material with a `light()` function
+  (`godot/shaders/soft_light.gdshaderinc`) and the lights use the MIX blend: a light takes a pixel
+  towards a ceiling below white, with a shoulder for bright tones, however many lights overlap.
+  So draw the full ramp; don't darken art to survive a lantern. The Low graphics preset has no
+  lights and shows the sheet's own colours.
+- **Rule for new lit sprites in the world**: they need `lighting::soft_material()`
+  (`SheetSprite` and the tile layers set it; `lighting::soften(root)` gives it to a whole
+  subtree) or the hit-flash shader. With Godot's default material a weak light can darken what a
+  stronger one lit. Emissive things use `unshaded_material()` / `additive_material()`.
 
 ## Tiles and props (in use)
 
 - `tiles/<biome>_tiles.json` drives the TileSets, collision and autotiling; `props/props.json`
   drives every prop (see [LEVELS.md](LEVELS.md)). `props/lever.png` (floor switch: `off`,
-  `pull`, `on`) was added through `tools/artgen/props.py` for lever-operated gates.
+  `pull`, `on`) is the switch of lever-operated gates.
+- **Doors** (`redraw/doors.py`): a gate uses `gate_<biome>.png` if props.json has it, else `gate.png`
+  (ruins); same cell, rows and collision. `door_surround.png` is the piece of wall behind a door, one
+  row per biome (gates) plus `trial` and `lodge` (the hub's doors): scenery without collision, behind
+  the terrain, in back wall values. A biome without a row gets none.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black iron with brass edging and ember glints; decorations re-drawn as ash tufts, chains,
   slag lumps, furnace lamps, slag puddles, ember crystals, drip pipes, broken cogs), `gale` (the
@@ -260,7 +280,9 @@ gear icons through the `icon` field of `professions.json` gear).
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
 lighting model through the global uniform `lantern_lift`, declared in `project.godot`
-`[shader_globals]`) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
+`[shader_globals]`), `enemy_rim.gdshader` (the telegraph / stun outline, a copy of the enemy's
+frame above its glow; parameters from `logic/telegraph_look.rs`), `soft_light.gdshader` (lit tiles
+and props, see *Lighting*) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
 (emissive) under the lighting; `slash_arc` frames 1-2 carry a translucent motion smear.
 
 ## UI (suggested)

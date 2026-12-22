@@ -5,28 +5,42 @@ whole set is regenerable and consistent. Original designs only.
 
 ```
 pip install -r tools/artgen/requirements.txt
-python tools/artgen/generate.py              # rebuild all assets (deterministic)
+python tools/artgen/generate.py              # rebuild all assets (deterministic, one process per core)
 python tools/artgen/generate.py characters   # one module (characters|enemies|tiles|backgrounds|vfx|ui|frontend_art|props|font)
 python tools/artgen/generate.py --preview    # + contact sheets / GIFs / mock scene in preview/
 python tools/artgen/verify.py                # mechanical checks (sizes, cell bounds, alpha, seams)
+python tools/artgen/verify.py --reproduce    # + a full generate must give the committed bytes (CI runs this)
+python tools/artgen/compare.py enemies:stonehorn props:chest   # "current | redrawn" sheets and GIFs against a git ref
+python tools/artgen/scene.py hub out.png --view 20,6           # a zone as a picture, without the game
+python tools/artgen/inventory.py             # refresh the tables of docs/ART_PASS.md
 python tools/artgen/icon.py                  # app icon -> godot/icon.png (project + exports)
 ```
+
+The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is left in
+[docs/ART_PASS.md](../../docs/ART_PASS.md). New and redrawn art goes into `redraw/`, drawn with
+`artkit.py`; the older modules below keep the assets nobody has redrawn yet.
 
 ## Modules
 | file | what |
 |---|---|
+| `artkit.py`, `backdrop_kit.py` | **the shared kit**: ramps, form shading, clusters, outline, dither, animation helpers; 640-periodic backdrop canvas |
+| `redraw/` | redrawn sheets, one module per subject, found by themselves (tables in `redraw/__init__.py`) |
+| `layout.py`, `layout.json` | the frozen cells / rows / frame counts of every enemy and prop sheet |
+| `poses.py`, `poses_current.py`, `poses_redrawn.py` | the pose tables of the paper doll and which one is active |
+| `compare.py`, `scene.py`, `style_refs.py`, `inventory.py` | comparison sheets, zone stills, the images of ART_STYLE.md, the tracker |
+| `reproduce.py`, `test_artkit.py` | byte-for-byte check, unit tests (both through `verify.py`) |
 | `palette.py` | master palette + greyscale ramp for tintable parts + suggested tints |
 | `raster.py` | mask primitives (ellipse/capsule/polygon/line), outline, auto-shading |
-| `rig.py` | character skeleton (FK arms, IK legs) and every animation pose; `ANIMS` = row order |
+| `rig.py` | character skeleton (FK arms, IK legs); `ANIMS` = row order |
 | `parts.py` | paper-doll layer drawing; `VARIANTS` registry |
 | `characters.py` | writes `characters/<layer>/<layer>_NN.png`, `anim.json`, `parts.json` |
 | `parts_extra.py` | round-2 variants (hair 5-10, faces 4-8, headgear 4-10, tops 4-10, bottoms 4-8, capes 3-5, weapons 4-8) + rarity/weapon metadata |
 | `cos_face.py`, `cos_hair.py`, `cos_wear.py`, `cos_head.py`, `cos_back.py`, `cos_weapons.py` | round-3 cosmetics: eyes / mouths / brows / body features, hairstyles, parametric tops / bottoms / headgear, back / hip / face accessories, weapon skins (dye channels, glow, patterns; see docs/COSMETICS.md) |
 | `companions_art.py`, `cos_catalog.py`, `cos_preview.py` | companion sheets; the cosmetics catalogue `godot/data/cosmetics.json` (sets, sources), thumbnails, badges, the hub mirror; contact sheets composed like the game |
-| `enemies.py`, `enemies2.py` | enemies (Shellgrub, Gloam Moth / Bloomspitter, Stonehorn, Driplurk, Lantern Colossus boss + projectile/telegraph fx) |
+| `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; `enemies2.py` holds the helpers the old act 3 / 4 kinds share, `enemies3.py` / `enemies4.py` those kinds |
 | `tiles.py` | biome tilesets (`BIOMES`: ruins, crystal) - same atlas layout + JSON schema; add a biome = add a palette dict |
-| `backgrounds.py` | 3 parallax layers per biome, 640-periodic |
-| `props.py` | chest, shrine, gate, breakables, spikes, moving platform, drops, merchant NPC, signpost |
+| `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (ruins: `redraw/ruins_bg.py`) |
+| `props.py` | builds the prop sheets and `props.json`; still draws the merchant. Hub and ruins props are in `redraw/` |
 | `vfx.py` | slashes, sparks, dust, poof, heal, level-up, loot beams, impacts, damage digits |
 | `font.py` | 5x7 ASCII bitmap font (regular / bold / outline) for Godot image-font import |
 | `ui.py`, `ui2.py` | icons, 9-slice panels, slots, rarity frames, bars, tabs, tooltip, party frame, menu bg |
@@ -54,7 +68,7 @@ front forearm show over a jacket while the engine just stacks PNGs in a fixed or
 Write `def top_robe(sk, cv): ...` in `parts.py` using `cv.seg(mask, slot, ...)` and the
 skeleton points (`sk.hip`, `sk.neck`, `sk.sh_f`, `sk.hand_f`, `torso_frame(sk)`, `head_frame(sk)`),
 append `("Robe", _wrap(top_robe))` to `VARIANTS["top"]`, regenerate. Add a matching icon in `ui.py`.
-New animation: add to `rig.ANIMS` + a pose function in `POSES` (max 6 frames per row).
+New animation: add to `rig.ANIMS` + its poses in both pose tables (max 6 frames per row).
 
 ### Death / hats / ground
 `Pose.hat` can knock headgear off (`(x, y, rot, 'air'|'ground')`); `ground_clip` keeps every layer above row 47.

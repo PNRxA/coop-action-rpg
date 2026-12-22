@@ -24,6 +24,8 @@ pub mod z {
     pub const BACKDROP_MID: i32 = -35;
     /// Back rock face behind open air (interior-detail pass).
     pub const BACKWALL: i32 = -30;
+    /// The piece of wall a door stands in (`door_surround.png`): scenery, behind the terrain.
+    pub const DOOR_SURROUND: i32 = -20;
     pub const DECOR: i32 = -5;
     pub const TERRAIN: i32 = -2;
     /// Shading and buried features over the rock (no collision).
@@ -186,6 +188,7 @@ fn tile_layer(bt: &BiomeTiles, name: &str, z_index: i32, collision: bool) -> Gd<
     l.set_tile_set(&bt.tileset);
     l.set_collision_enabled(collision);
     l.set_z_index(z_index);
+    l.set_material(&super::lighting::soft_material());
     l
 }
 

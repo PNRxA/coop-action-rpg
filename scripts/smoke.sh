@@ -255,10 +255,14 @@ gd() {
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
 no_errors() { ! grep -E "ERROR|panicked|SCRIPT ERROR" "$1"; }
 # Kill lines "[combat] kill e=E n=N by=#P max=M auth=#A" -> fails on duplicated or skipped kill
-# numbers for any entity (lost/duplicated kills).
+# numbers for any entity (lost/duplicated kills). Entity ids restart in every zone, so a client
+# that walks into another one ("entered B from A") starts a new count.
 kills_consistent() {
-  { grep -o "\[combat\] kill e=[0-9]* n=[0-9]*" "$1" || true; } | sed 's/.*e=\([0-9]*\) n=\([0-9]*\)/\1 \2/' |
-    awk '{ if (($1 in last) && $2 != last[$1] + 1) { print "kill numbering broken: e=" $1 " " last[$1] " -> " $2; bad=1 } last[$1]=$2 } END { exit bad }'
+  { grep -oE "\[combat\] kill e=[0-9]+ n=[0-9]+|entered [^ ]+ from [^ ]+" "$1" || true; } |
+    awk '/^entered/ { split("", last); next }
+         { e=$3; n=$4; sub("e=", "", e); sub("n=", "", n);
+           if ((e in last) && n != last[e] + 1) { print "kill numbering broken: e=" e " " last[e] " -> " n; bad=1 } last[e]=n }
+         END { exit bad }'
 }
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
 start_server() {
@@ -797,10 +801,17 @@ stage_gate() {
   for l in ga gb gc; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
+# No wind-up may rest: every one shows its drawn anticipation row ([pose] lines, nodes/enemy.rs).
+# (The Shellgrub has none in its sheet: it squashes.)
+poses_held() { # log
+  ! grep "\[pose\]" "$1" | grep -v "k=shellgrub" | grep -qE ": row (idle|walk|run|hover|glide|fly|cling|crawl) "
+}
+
 kind_stage() {
   local k="$1"
   gd --quit-after 3600 -- --solo --bot --fight --zone=rootwound --enemies="$k" --hit-mul=9 --respawn=12 --profile=kind-"$k" >"$D/kind-$k.log" 2>&1
   grep -q "\[combat\] kill e=.* k=$k " "$D/kind-$k.log" || fail "solo bot killed no $k"
+  poses_held "$D/kind-$k.log" || fail "$k rests while winding up: $(grep -m1 "\[pose\]" "$D/kind-$k.log")"
   no_errors "$D/kind-$k.log" || fail "errors fighting $k"
   echo "   $k: $(grep -c "\[combat\] kill e=" "$D/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$D/kind-$k.log")x"
 }
@@ -820,6 +831,8 @@ stage_boss() {
   for want in "\[boss\] intro 1" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" "\[boss\] victory over colossus e=[0-9]* first=" "\[boss\] arena gate opened"; do
     grep -q -- "$want" "$D/boss-solo.log" || fail "solo boss: missing '$want'"
   done
+  grep -q "\[pose\] .* k=colossus authority slam: row slam UpTo(1)" "$D/boss-solo.log" || fail "the slam wind-up did not hold its pose"
+  poses_held "$D/boss-solo.log" || fail "the boss rests while winding up"
   no_errors "$D/boss-solo.log" || fail "errors in the solo boss fight"
 }
 
@@ -855,6 +868,9 @@ boss_coop() { # zone hit-mul boss-id label
     grep -q "\[boss\] arena gate opened" "$D/$l.log" || fail "gate stayed sealed in $l"
   done
   grep -q "\[combat\] kill e=[0-9]* n=1 .*k=$boss auth=#$BID" "$D/${p}c.log" || fail "the boss kill was not made by the new authority"
+  # The late joiner's puppet boss holds its wind-up poses too.
+  grep -q "\[pose\] .* k=$boss puppet " "$D/${p}c.log" || fail "no wind-up pose on the late joiner's puppet boss"
+  for l in "${p}a" "${p}b" "${p}c"; do poses_held "$D/$l.log" || fail "the boss rests while winding up in $l"; done
   # Phase changes up to the first victory: Charlie's (after joining) are the last of Bravo's.
   first_fight() { awk '/\[boss\] victory over/{exit} /\[boss\] phase [0-9]/{match($0, /\[boss\] phase [0-9]/); print substr($0, RSTART, RLENGTH)}' "$1"; }
   first_fight "$D/${p}b.log" >"$D/${p}b.phases"

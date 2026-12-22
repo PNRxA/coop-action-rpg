@@ -772,6 +772,19 @@ impl Game {
         s.skills.toasts.set_top(bottom);
     }
 
+    /// Light of the burning beacon (`tick_lighting`).
+    pub(super) fn wev_light(s: &Session) -> Option<crate::nodes::lighting::Source> {
+        use crate::nodes::lighting::{LightSize, Source};
+        let (node, sp) = s.coop.wev.beacon.as_ref()?;
+        if !node.is_instance_valid() || !node.is_visible() {
+            return None;
+        }
+        let energy = if sp.anim() == "triumph" { 1.0 } else { 0.8 };
+        let at = node.get_position() + Vector2::new(0.0, 8.0 - sp.def.anchor[1]);
+        let warm = Color::from_rgba(1.0, 0.72, 0.4, 1.0);
+        Some(Source::new(at, warm, energy, LightSize::Medium).flicker(0.08))
+    }
+
     /// The beacon is lit while an event runs here (vigil / hunt ground), bright when won.
     fn wev_beacon_tick(&mut self, s: &mut Session, dt: f32) {
         let state = s.coop.wev.active.as_ref().and_then(|a| {

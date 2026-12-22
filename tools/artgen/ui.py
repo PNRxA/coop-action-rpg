@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image
 
 import raster as R
+import redraw
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
 
@@ -253,9 +254,10 @@ def build(out_root):
     rows = math.ceil(len(ICONS) / cols)
     sheet = np.zeros((rows * 16, cols * 16, 4), dtype=np.uint8)
     meta = {"icons": {"sheet": "res://assets/ui/icons.png", "cell": [16, 16], "columns": cols, "items": []}}
+    new = redraw.tables()["ICONS"]
     for i, (key, name) in enumerate(ICONS):
         r, c = divmod(i, cols)
-        sheet[r * 16:(r + 1) * 16, c * 16:(c + 1) * 16] = icon(key)
+        sheet[r * 16:(r + 1) * 16, c * 16:(c + 1) * 16] = redraw.pixels(new[key]()) if key in new else icon(key)
         meta["icons"]["items"].append({"id": key, "name": name, "atlas": [c, r]})
     Image.fromarray(sheet, "RGBA").save(os.path.join(d, "icons.png"))
     singles = {

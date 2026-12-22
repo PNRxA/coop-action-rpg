@@ -1,2 +1,3 @@
-Pillow>=10.0
-numpy>=1.24
+# Pinned: every committed sheet is reproduced byte for byte with these (verify.py --reproduce).
+Pillow==13.0.0
+numpy==2.5.3

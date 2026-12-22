@@ -13,7 +13,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
+use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite, manifest};
 use super::zone_view::z;
 use super::{gv, layers};
 use crate::logic::interact::{Candidate, Source};
@@ -290,6 +290,23 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
     })
 }
 
+/// Sheet of a gate: the biome's own `gate_<biome>` if the manifest has it, else `gate` (ruins).
+fn gate_sheet(biome: &str, has: impl Fn(&str) -> bool) -> String {
+    let own = format!("gate_{biome}");
+    if has(&own) { own } else { "gate".into() }
+}
+
+/// Row of `door_surround` (the piece of wall a door stands in) for a prop; a biome without a row
+/// gets none.
+fn surround_row(kind: &ObjKind, biome: &'static str) -> Option<&'static str> {
+    match kind {
+        ObjKind::Gate(_) => Some(biome),
+        ObjKind::TrialGate => Some("trial"),
+        ObjKind::Lodge(crate::logic::zone::LodgeObj::Door) => Some("lodge"),
+        _ => None,
+    }
+}
+
 fn rect_shape(r: [f32; 4], anchor: [f32; 2]) -> Gd<CollisionShape2D> {
     // Manifest rects are in cell pixels; convert to node-local (anchor at origin).
     let local = Rect::new(r[0] - anchor[0], r[1] - anchor[1], r[2], r[3]);
@@ -312,7 +329,7 @@ impl ZoneProps {
         let mut props: Vec<Prop> = zone
             .objects
             .iter()
-            .filter_map(|o| Self::make(o, parent, used))
+            .filter_map(|o| Self::make(o, zone.biome.id(), parent, used))
             .collect();
         // Things used earlier this session start in their end state.
         for p in &mut props {
@@ -354,7 +371,12 @@ impl ZoneProps {
         false
     }
 
-    fn make(o: &ZoneObject, parent: &mut Gd<Node2D>, used: &HashSet<String>) -> Option<Prop> {
+    fn make(
+        o: &ZoneObject,
+        biome: &'static str,
+        parent: &mut Gd<Node2D>,
+        used: &HashSet<String>,
+    ) -> Option<Prop> {
         if let ObjKind::Prop(name) = &o.kind {
             let mut sprite = SheetSprite::new(PROPS_MANIFEST, name, "idle");
             let Some(sp) = &mut sprite else {
@@ -377,13 +399,26 @@ impl ZoneProps {
             });
         }
         let (key, anim) = sheet_for(&o.kind)?;
+        let sheets = manifest(PROPS_MANIFEST);
+        let key = match &o.kind {
+            ObjKind::Gate(_) => gate_sheet(biome, |k| sheets.contains_key(k)),
+            _ => key.to_owned(),
+        };
         let mut node = Node2D::new_alloc();
         node.set_name(&o.id.replace('/', "_"));
         node.set_z_index(z::PROPS);
         let mut pos = o.feet();
-        let mut sprite = SheetSprite::new(PROPS_MANIFEST, key, anim);
+        let mut sprite = SheetSprite::new(PROPS_MANIFEST, &key, anim);
         if sprite.is_none() {
             godot_warn!("prop sheet `{key}` missing; {} has no visual", o.id);
+        }
+        if let Some(row) = surround_row(&o.kind, biome)
+            && let Some(def) = sheets.get("door_surround")
+            && def.animations.contains_key(row)
+            && let Some(mut wall) = SheetSprite::new(PROPS_MANIFEST, "door_surround", row)
+        {
+            wall.sprite.set_z_index(z::DOOR_SURROUND - z::PROPS);
+            node.add_child(&wall.sprite);
         }
         let def = sprite.as_ref().map(|s| s.def.clone());
         let anchor = def.as_ref().map(|d| d.anchor);
@@ -1386,5 +1421,40 @@ impl ZoneProps {
             }
         }
         (ev, prompt)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logic::sheet::parse_manifest;
+    use crate::logic::zone::{Biome, LodgeObj};
+
+    #[test]
+    fn a_gate_takes_its_biomes_sheet_or_the_plain_one() {
+        let has = |k: &str| ["gate", "gate_crystal"].contains(&k);
+        assert_eq!(gate_sheet("crystal", has), "gate_crystal");
+        assert_eq!(gate_sheet("ruins", has), "gate");
+        assert_eq!(gate_sheet("a_new_biome", has), "gate");
+    }
+
+    #[test]
+    fn shipped_gates_share_one_layout_and_doors_have_a_wall() {
+        let text = include_str!("../../../../godot/assets/props/props.json");
+        let (sheets, _) = parse_manifest(text).unwrap();
+        let plain = &sheets["gate"];
+        for biome in Biome::ALL {
+            let g = &sheets[gate_sheet(biome.id(), |k| sheets.contains_key(k)).as_str()];
+            assert_eq!((g.cell, g.anchor), (plain.cell, plain.anchor));
+            assert_eq!(g.rect("collision"), plain.rect("collision"));
+        }
+        let rows = &sheets["door_surround"].animations;
+        for kind in [ObjKind::TrialGate, ObjKind::Lodge(LodgeObj::Door)] {
+            assert!(rows.contains_key(surround_row(&kind, "ruins").unwrap()));
+        }
+        let gate = ObjKind::Gate(GateTrigger::Clear);
+        assert!(rows.contains_key(surround_row(&gate, "ruins").unwrap()));
+        assert_eq!(surround_row(&ObjKind::Lodge(LodgeObj::Exit), "ruins"), None);
+        assert_eq!(surround_row(&ObjKind::Lever, "ruins"), None);
     }
 }

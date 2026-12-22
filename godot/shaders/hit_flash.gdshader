@@ -5,16 +5,26 @@
 // per channel (1 when lighting is off), and `self_lit` undoes that share of the ambient
 // darkening, so characters and enemies always read against the darkened world while lanterns
 // still add light on top. The flash is mostly lifted too (70%), so it pops without clipping
-// into a solid glare during long fights.
+// into a solid glare during long fights. Lights work on the drawn colours (not the lifted ones)
+// and brighten towards a ceiling (`soft_light.gdshaderinc`), so ramps survive next to a lantern.
 shader_type canvas_item;
+
+#include "res://shaders/soft_light.gdshaderinc"
 
 global uniform vec3 lantern_lift;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 uniform float flash : hint_range(0.0, 1.0) = 0.0;
 uniform float self_lit : hint_range(0.0, 1.0) = 0.45;
 
+varying vec3 albedo;
+
 void fragment() {
+	albedo = mix(COLOR.rgb, flash_color.rgb, flash);
 	vec3 base = COLOR.rgb * mix(vec3(1.0), lantern_lift, self_lit);
 	vec3 hot = flash_color.rgb * mix(vec3(1.0), lantern_lift, 0.7);
 	COLOR = vec4(mix(base, hot, flash), COLOR.a);
+}
+
+void light() {
+	LIGHT = soft_light(COLOR.rgb / lantern_lift, albedo, LIGHT_COLOR.rgb, LIGHT_COLOR.a * LIGHT_ENERGY);
 }
