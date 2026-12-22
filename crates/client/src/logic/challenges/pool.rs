@@ -78,8 +78,8 @@ pub struct Known {
 }
 
 impl Known {
-    /// Reads it off the save and the level files (well under a millisecond, but not for every
-    /// frame: see [`super::stale`]).
+    /// Reads it off the save and the level files. It walks every known zone's objects: not for
+    /// every frame (see [`super::stale`]).
     pub fn of(c: &Character, p: &WorldProgress, w: &WorldDef) -> Self {
         let level = c.combat_level();
         let hops = hops(w);
@@ -454,11 +454,10 @@ const TEMPLATES: &[Template] = &[
         })
     }),
     t("events", Category::Together, WEEK, |a| {
-        // One an hour or better in places they know, on every day that is left.
-        let (left, n) = (a.days_left(), events_in(a.known, a.day));
-        let per_day = n.checked_div(left).unwrap_or(0);
-        one(per_day >= 24, || Goal::Events {
-            count: if per_day >= 48 { 3 } else { 2 },
+        // Enough for someone who plays an hour a day (one in 24 of them) to see twice as many.
+        let seen = events_in(a.known, a.day) / 24;
+        one(seen >= 4, || Goal::Events {
+            count: if seen >= 6 { 3 } else { 2 },
         })
     }),
     t("bounties", Category::Together, WEEK, |a| {
@@ -490,6 +489,13 @@ fn events_in(k: &Known, day: u32) -> u32 {
         .map(|s| event_of_slot(s, &cfg).zone)
         .filter(|z| k.zones.iter().any(|x| x.id == *z))
         .count() as u32
+}
+
+/// Ids of the templates a day's or a week's set is picked from.
+#[cfg(test)]
+pub(super) fn templates(weekly: bool) -> Vec<&'static str> {
+    let of = |t: &&Template| if weekly { t.weekly } else { t.daily };
+    TEMPLATES.iter().filter(of).map(|t| t.id).collect()
 }
 
 /// Which categories a slot may hold: a fight, something that isn't, anything else.
