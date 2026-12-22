@@ -106,6 +106,11 @@ pub mod ev {
     pub const COSMETIC_UNLOCK: &str = "cosmetic_unlock";
     pub const CAMERA_SHUTTER: &str = "camera_shutter";
     pub const COMPANION_IDLE: &str = "companion_idle";
+    pub const COMPANION_CHIRP_SMALL: &str = "companion_chirp_small";
+    pub const COMPANION_CHIRP_MID: &str = "companion_chirp_mid";
+    pub const COMPANION_PET: &str = "companion_pet";
+    pub const COMPANION_NOSE: &str = "companion_nose";
+    pub const COMPANION_FOUND: &str = "companion_found";
     pub const MIRROR_SHIMMER: &str = "mirror_shimmer";
     pub const AMBIENCE_FOUNDRY: &str = "ambience_foundry";
     // Co-op (`game/coop*.rs`).
@@ -325,10 +330,22 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
         ev::BOMB_POP => EventMix::sfx(-4.0, 3, 0.05),
         ev::DYE_TICK => EventMix::ui(-10.0, 0.04),
         ev::CLOTH_RUSTLE => EventMix::ui(-8.0, 0.08),
-        ev::COMPANION_IDLE => EventMix {
+        // One cooldown per event keeps a crowd of companions from chattering.
+        ev::COMPANION_IDLE | ev::COMPANION_CHIRP_SMALL | ev::COMPANION_CHIRP_MID => EventMix {
             max_distance: 200.0,
             ..EventMix::sfx(-14.0, 2, 1.0)
         },
+        ev::COMPANION_PET => EventMix {
+            max_distance: 200.0,
+            ..EventMix::sfx(-8.0, 2, 0.5)
+        },
+        // A cue to act on: always the same pitch and level.
+        ev::COMPANION_NOSE => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-8.0, 1, 1.0)
+        },
+        ev::COMPANION_FOUND => EventMix::ui(-4.0, 0.5),
         "skill_node_learned" => EventMix::ui(-6.0, 0.1),
         // Ranged combat: looses and impacts come several times a second, so they sit under the
         // melee swings and hits; the cooldowns make one sound of a three-arrow fan.
@@ -871,6 +888,11 @@ mod tests {
             ev::COSMETIC_UNLOCK,
             ev::CAMERA_SHUTTER,
             ev::COMPANION_IDLE,
+            ev::COMPANION_CHIRP_SMALL,
+            ev::COMPANION_CHIRP_MID,
+            ev::COMPANION_PET,
+            ev::COMPANION_NOSE,
+            ev::COMPANION_FOUND,
             ev::MIRROR_SHIMMER,
             ev::AMBIENCE_CRYSTAL,
             ev::AMBIENCE_FOUNDRY,
@@ -990,6 +1012,9 @@ mod tests {
         ] {
             assert_eq!(bank.get(e).unwrap().paths.len(), 3, "{e}");
             assert!(!bank.get(e).unwrap().looping, "{e}");
+        }
+        for e in [ev::COMPANION_CHIRP_SMALL, ev::COMPANION_CHIRP_MID] {
+            assert_eq!(bank.get(e).unwrap().paths.len(), 2, "{e}");
         }
         assert!(bank.get(ev::SLING_WHIRL).unwrap().looping);
         assert!(bank.get(ev::AMBIENCE_CAVE).unwrap().looping);

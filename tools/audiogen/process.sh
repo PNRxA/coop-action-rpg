@@ -21,7 +21,8 @@ for f in "${files[@]}"; do
     ffmpeg -y -loglevel error -i "$f" -af "volume=${g}dB" -ac 1 -ar 44100 -c:a pcm_s16le "$OUT/$name.wav"
   else
     tmp="$(mktemp --suffix=.wav)"
-    ffmpeg -y -loglevel error -i "$f" -af "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse" -ac 1 -ar 44100 -c:a pcm_s16le "$tmp"
+    # -6 dB first: a loud MP3 decodes past full scale and would clip in the 16-bit temp file.
+    ffmpeg -y -loglevel error -i "$f" -af "silenceremove=start_periods=1:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse,volume=-6dB" -ac 1 -ar 44100 -c:a pcm_s16le "$tmp"
     g=$(python3 -c "print(-1 - ($(peak "$tmp")))")
     ffmpeg -y -loglevel error -i "$tmp" -af "volume=${g}dB" -ac 1 -ar 44100 -c:a pcm_s16le "$OUT/$name.wav"
     rm -f "$tmp"

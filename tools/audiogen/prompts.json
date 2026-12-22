@@ -854,6 +854,48 @@
    "influence": 0.5,
    "text": "Tiny cute creature chirp, soft friendly squeak of a small pet, short, dry game sfx"
   },
+  "world/companion_chirp_small_01": {
+   "event": "companion_chirp_small",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One tiny light chirp of a very small friendly creature, single high soft peep, very short, dry game sfx"
+  },
+  "world/companion_chirp_small_02": {
+   "event": "companion_chirp_small",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "Tiny quick double peep of a very small friendly creature, light and airy, rising at the end, very short, dry game sfx"
+  },
+  "world/companion_chirp_mid_01": {
+   "event": "companion_chirp_mid",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Quiet soft rolling trill of a cat-sized friendly creature, low, round and warm, short questioning burble, gentle volume, dry game sfx"
+  },
+  "world/companion_chirp_mid_02": {
+   "event": "companion_chirp_mid",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Quiet low burbling coo of a cat-sized friendly creature, rounded and mellow, fluttering, gentle volume, dry game sfx"
+  },
+  "world/companion_pet": {
+   "event": "companion_pet",
+   "duration": 1.2,
+   "influence": 0.55,
+   "text": "Contented purring warble of a small friendly creature being petted, quiet, warm and happy, steady flutter for a whole second, gentle volume, dry game sfx"
+  },
+  "world/companion_nose": {
+   "event": "companion_nose",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small soft glassy chime playing two different notes, a low one and then a higher one, gentle and curious, short, dry game sfx"
+  },
+  "ui/companion_found": {
+   "event": "companion_found",
+   "duration": 2.8,
+   "influence": 0.5,
+   "text": "Warm short jingle, a plucked string plays a rising four-note melody with small bells on top, friendly and tender, a new companion found, last note rings out, no voice, dry game UI sfx"
+  },
   "world/mirror_shimmer": {
    "event": "mirror_shimmer",
    "duration": 1.0,
