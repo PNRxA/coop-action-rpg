@@ -698,6 +698,10 @@ impl Game {
                     && !self.prof_busy(s)
             });
         super::hands::tick(free, dt);
+        // (A menu alone stops the clock: the session's own tick, which rests them too, doesn't run.)
+        if !free && let Some(s) = &mut self.session {
+            s.hands.rest();
+        }
     }
 
     /// The player's own input, through the options for taps in place of holds.
