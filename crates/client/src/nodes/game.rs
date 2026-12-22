@@ -36,6 +36,7 @@ mod minis;
 mod monkey;
 mod pause;
 mod pilot;
+mod pilot_mini;
 mod pilot_ranged;
 mod pilot_story;
 mod prof_station;

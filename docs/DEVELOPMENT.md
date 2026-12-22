@@ -89,6 +89,7 @@ menus.
 | `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--pilot[=competent\|good\|novice]` `--pilot-level=N` `--pilot-gear=forged` `--pilot-seed=N` `--pilot-solo-minded` `--pilot-wait=N` `--pilot-limit=SECS` `--pilot-quit` `--pilot-sweep=SECS` `--pilot-debug` | The human-like player bot (`logic/pilot`): plays through real key events (input map), normal damage and vulnerability, no teleports; plans jumps with the real movement controller, reacts late, misjudges range, dodges some telegraphs, drinks potions, casts its bar, revives friends. `--pilot-level`: the typical character of that Combat level; `--pilot-gear=forged`: in a full set of that level's best forged tier instead of typical gear; in a trial it plays the trial (with or without teamwork); `--pilot-sweep`: hunt the zone's foes for SECS (or until its boss falls), then report and quit. With `--weapon=bow\|arbalest\|sling` it is the typical character who plays that weapon and fights from a distance (`logic/pilot/archer.rs`); `--pilot-afar`: from as far off as its shots carry; `--pilot-perch=X,Y`: it fights a boss from that one standing place. Logs `[pilot] ...` ([TRIALS.md](TRIALS.md#measured)). |
+| `--pilot-mini[=SECS]` | With `--pilot`: goes to the zone's mini-boss, wakes it with a blow and fights it until it falls or SECS (300) are over, then quits. It answers the marks every player sees on the ground (`logic/pilot/mini.rs`) and knows nothing else about any of them; after a fall it walks back from the shrine. Logs `[mini] engaged\|reset\|beaten key= secs= falls=`. |
 | `--pilot-story[=SECS]` `--pilot-until=<quest>` `--story-side=a,b` `--story-shots=DIR` | The pilot plays the main quests like a new player: reads dialogue, follows the tracker on foot, fights, rests, looks into the menu; logs `[story]`, `[notice]` and `[story-ui]` (layout findings). It is helped on where it can't climb (`helped on to`). With `--weapon=` for a ranged start ([FIRST_HOUR.md](FIRST_HOUR.md)). |
 | `--seed=N` | The same dice (loot, crits, drops) in every session, instead of the clock's. |
 | `--notice-log` | Log every message on screen with its game time (`[notice] 40.8 tip \| ...`). |
@@ -201,6 +202,12 @@ Boss measurements: `scripts/boss_measure.sh` does the same for the boss fights (
 win, length of the winning fight; `GEAR=forged` for forged sets), `scripts/boss_report.py --table
 runs.tsv` makes the tables in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
+Mini-boss measurements: `scripts/mini_measure.sh` sends the pilot to the named mini-bosses
+([MINIBOSSES.md](MINIBOSSES.md)): `MINIS=tollbar,clapper RUNS=3 WEAPON=bow`, `PLAYERS=2` for a party
+over its own relay, `GEAR=forged`, `JOBS=2` runs at a time; levels are the zones', 50 at most.
+`scripts/mini_report.py --table runs.tsv` makes a table of the runs, `--places` lists who lives where,
+`--hurts LOG...` what hurt the pilot.
+
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 six older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
 
@@ -215,6 +222,8 @@ has a reachable node of every tier (`REACH_ZONE=<id> cargo test -p coop-client -
 dbg_map -- --ignored --nocapture` prints a zone with its reachable spots). `--lib rest_walk --
 --nocapture` prints how far it is between rest points along the main quests, and fails when a
 stretch gets too long ([LEVELS.md](LEVELS.md#rest-points)).
+`--lib mini_places` checks where the mini-bosses live: off every way, with room to fight, reached and
+left with starting movement ([LEVELS.md](LEVELS.md#mini-bosses-places)).
 `--lib way_out` checks that a new character gets out of every place anyone can get into
 ([LEVELS.md](LEVELS.md#ways-out)).
 `cargo run --release -p coop-server --example soak -- ws://127.0.0.1:<port> 100 4 30 <pid>`

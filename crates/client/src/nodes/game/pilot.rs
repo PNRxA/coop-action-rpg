@@ -14,11 +14,13 @@ use godot::classes::Os;
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::enemy_ai::champion::danger;
 use crate::logic::enemy_ai::{
     Archetype, AttackId, EnemyBrain, Mode, SNIPER_LOCK, beacon, leaper, projectile_def, roller,
     scales, splicer,
 };
 use crate::logic::math::V2;
+use crate::logic::pilot::mini::marks;
 use crate::logic::pilot::nav::Nav;
 use crate::logic::pilot::trial::{self, TrialView};
 use crate::logic::pilot::{AROUND, Ally, Fight, Foe, Keys, Order, Pilot, Skill, Threat, View};
@@ -54,6 +56,8 @@ fn threat(b: &EnemyBrain, feet: V2) -> Threat {
         AttackId::Scuttle if b.attacking() => {
             Threat::Roll(f32::from(b.facing) * b.def.ai.boss.scuttle_speed)
         }
+        // (A mini-boss's marks are read as they are drawn: `logic/pilot/mini.rs`.)
+        _ if b.def.is_mini() => Threat::Wait,
         _ => Threat::Strike,
     }
 }
@@ -93,6 +97,9 @@ pub(super) struct PilotOpts {
     /// `--pilot-sweep=SECS`: outside the trials, hunt every foe of the zone for this long
     /// (or until a boss falls), then report and quit.
     pub sweep: Option<f32>,
+    /// `--pilot-mini=SECS`: a sweep that seeks out the zone's mini-boss and fights it, and nothing
+    /// that keeps out of the way.
+    pub mini: bool,
     /// `--pilot-perch=X,Y`: fight bosses with a ranged weapon from this standing place.
     pub perch: Option<V2>,
     pub reversed: bool,
@@ -124,7 +131,11 @@ impl PilotOpts {
                 .unwrap_or(1),
             limit: arg("--pilot-limit=").and_then(|v| v.parse().ok()),
             quit: a.iter().any(|x| x == "--pilot-quit"),
-            sweep: arg("--pilot-sweep=").and_then(|v| v.parse().ok()),
+            sweep: arg("--pilot-sweep=")
+                .or_else(|| arg("--pilot-mini="))
+                .and_then(|v| v.parse().ok())
+                .or_else(|| has_flag("--pilot-mini").then_some(300.0)),
+            mini: a.iter().any(|x| x.starts_with("--pilot-mini")),
             perch: super::pilot_ranged::perch(arg("--pilot-perch=")),
             reversed: a.iter().any(|x| x == "--pilot-roles-reversed"),
         })
@@ -160,6 +171,8 @@ pub(super) struct PilotRun {
     by_side_exit: bool,
     /// How it fights with a ranged weapon.
     habits: super::pilot_ranged::Habits,
+    /// The fight with the zone's mini-boss, for the log.
+    mini: super::pilot_mini::Bout,
     /// `--pilot-story`: plays the main quests like a new player.
     pub(super) story: Option<super::pilot_story::Story>,
 }
@@ -173,6 +186,10 @@ impl PilotRun {
         let mut pilot = Pilot::new(opts.skill, opts.seed, Default::default());
         pilot.debug = has_flag("--pilot-debug");
         pilot.afar = has_flag("--pilot-afar");
+        if opts.mini {
+            // (It walks to a place it has never seen, right across the zone.)
+            pilot.search = 40_000;
+        }
         Self {
             opts,
             pilot,
@@ -193,6 +210,7 @@ impl PilotRun {
             backs: 0,
             by_side_exit: false,
             habits: Default::default(),
+            mini: Default::default(),
             story: super::pilot_story::Story::from_args(),
         }
     }
@@ -489,6 +507,8 @@ impl Game {
                     hp: e.hp(),
                     max_hp: e.max_hp(),
                     boss: e.is_boss(),
+                    mini: b.def.is_mini(),
+                    danger: marks(&danger(b, e.feet())),
                     attack: b.n,
                     mode_left: b.t,
                     aim: b.aim,
@@ -580,6 +600,11 @@ impl Game {
             } else {
                 AROUND
             };
+            if run.opts.mini
+                && let Some(o) = super::pilot_mini::order(s, view, run.opts.perch)
+            {
+                return o;
+            }
             // In a boss fight a player keeps to the boss: minions only when they are on us
             // (chasing a summoned flyer up an updraft left the fight, which then reset).
             if let Some(boss) = view.foes.iter().find(|f| f.boss && f.aggro) {
@@ -678,7 +703,8 @@ impl Game {
                 .collect();
             let boss_down = !bosses.is_empty() && bosses.iter().all(|a| !a);
             let left = s.enemies.values().filter(|e| e.bind().alive()).count();
-            if (run.sweep_t >= secs || boss_down || (left == 0 && run.sweep_t > 5.0))
+            let mini_down = run.opts.mini && run.mini.watch(s, run.sweep_t, run.deaths);
+            if (run.sweep_t >= secs || boss_down || mini_down || (left == 0 && run.sweep_t > 5.0))
                 && !run.reported
             {
                 run.reported = true;

@@ -18,6 +18,7 @@
 //! to hold this frame. Never used in normal play (only with `--pilot`).
 
 pub mod archer;
+pub mod mini;
 pub mod nav;
 pub mod preset;
 pub mod trial;
@@ -25,6 +26,7 @@ pub mod trial;
 use std::collections::VecDeque;
 
 use super::enemy_ai::AttackId;
+use super::enemy_ai::champion::Danger;
 use super::math::{Rect, V2};
 use super::movement::MoveParams;
 use super::projectile::Projectile;
@@ -158,6 +160,10 @@ pub struct Foe {
     pub chanting: bool,
     /// Its open weak spot (the Counterpoise's eye while the arena is tipped).
     pub eye: Option<V2>,
+    /// A named mini-boss (docs/MINIBOSSES.md): asleep until struck; `danger` marks where its blow
+    /// will fall, as everybody sees them drawn.
+    pub mini: bool,
+    pub danger: [Option<Danger>; mini::MARKS],
     /// In hiding (up on the ceiling, posing as a lantern): nobody shoots at it yet.
     pub hidden: bool,
 }
@@ -368,6 +374,9 @@ pub struct Pilot {
     evade_jump: bool,
     /// The boss move we judged: (foe, attack, answer it).
     boss_judged: Option<(u32, AttackId, bool)>,
+    mini_judged: Option<(u32, AttackId, bool)>,
+    /// The marks of the mini-boss's move, as last drawn (they go out as the blow falls).
+    marks: Vec<Danger>,
     /// Range factor for the next swing.
     range_k: f32,
     tapped: bool,
@@ -382,6 +391,8 @@ pub struct Pilot {
     archer: archer::Archer,
     pub stats: Stats,
     pub params: MoveParams,
+    /// Spots a route may be searched over (a far goal across a big zone needs more).
+    pub search: usize,
     /// Debug notes (`--pilot-debug` prints them).
     /// With a ranged weapon: plays it safe, from the greatest distance (`--pilot-afar`).
     pub afar: bool,
@@ -417,6 +428,8 @@ impl Pilot {
             sidestep: None,
             evade_jump: false,
             boss_judged: None,
+            mini_judged: None,
+            marks: Vec::new(),
             range_k,
             tapped: false,
             tap_key: None,
@@ -427,6 +440,7 @@ impl Pilot {
             archer: archer::Archer::default(),
             stats: Stats::default(),
             params,
+            search: 4_000,
             afar: false,
             debug: false,
             notes: Vec::new(),
@@ -560,6 +574,16 @@ impl Pilot {
                 bk.potion |= k.potion;
                 self.keep_draw(v, &mut bk);
                 return self.finish(bk);
+            }
+        }
+        // A mini-boss's moves, from the marks on the ground.
+        if let Some(mut mk) = self.mini_move(v, nav, &foes) {
+            if archer && mk == Keys::default() {
+                rooted = true;
+            } else {
+                mk.potion |= k.potion;
+                self.keep_draw(v, &mut mk);
+                return self.finish(mk);
             }
         }
         // Under the lamp while its beam burns.
@@ -1206,8 +1230,9 @@ impl Pilot {
         // A foe on a ledge above is fought from the ledge (jump-slashes from below rarely
         // land); flyers come down to a jump.
         let high = if f.flyer { 95.0 } else { 40.0 };
-        // A flyer that hasn't noticed us: get close enough for it to (it then dives).
-        let lure = f.flyer && !f.aggro;
+        // A flyer that hasn't noticed us: get close enough for it to (it then dives). (A sleeping
+        // mini-boss never does: it is struck.)
+        let lure = f.flyer && !f.aggro && !f.mini;
         let strike = move |p: V2| {
             if lure {
                 (p.x - c.x).abs() <= 48.0 && (p - V2::new(0.0, 13.0) - c).length() <= 122.0
@@ -1251,7 +1276,7 @@ impl Pilot {
         }
         if gap > want {
             k.x(dx.signum());
-        } else if gap < if f.boss { 7.0 } else { 2.0 } {
+        } else if gap < if f.boss || f.mini { 7.0 } else { 2.0 } {
             // Too close: step back (contact hurts; a boss walks into you).
             k.x(-dx.signum());
         } else if f32::from(v.facing) * dx < 0.0 {
@@ -1374,7 +1399,7 @@ impl Pilot {
             || self.mover.replan_t <= 0.0
         {
             let g = |s: (i32, i32)| goal(nav::spot_feet(s));
-            match nav.plan(cur, &g, to, 4_000) {
+            match nav.plan(cur, &g, to, self.search) {
                 Some(p) => {
                     self.mover.plan = p;
                     self.mover.replan_t = 3.0;
