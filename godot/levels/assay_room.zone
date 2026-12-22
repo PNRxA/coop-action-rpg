@@ -16,6 +16,7 @@ legend N prop plumb_line
 legend J prop hung_lamp
 legend I prop lead_stack
 legend U hollow 11 34 light
+place 37 33 node starlead_seam
 grid
 ############11111###########################################################
 ############11111###########################################################

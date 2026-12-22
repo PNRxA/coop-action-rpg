@@ -30,6 +30,9 @@ legend M hollow 13 9 heavy
 legend R hollow 14 14 turn 14
 legend V hollow 5 18 light
 legend X hollow 18 16 light
+place 62 13 node duskbell
+place 16 34 node starlead_seam
+place 34 48 node fallen_counterweight
 grid
 ##################################################################################################################
 ##################################################################################################################

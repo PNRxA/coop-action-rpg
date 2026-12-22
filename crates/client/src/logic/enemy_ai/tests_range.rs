@@ -450,7 +450,7 @@ fn no_slash_is_a_far_hit() {
     // Longest side slash the controller allows, charged, from the feet's middle.
     let reach = 2.0 + 30.0 * 2.0 * MoveParams::default().heavy_reach;
     assert!(reach + 5.0 < FAR, "{reach}");
-    assert_eq!(RANGED_LOOKS.count(), 21);
+    assert_eq!(RANGED_LOOKS.count(), 24);
 }
 
 /// Up close `take_shot` is `take_hit_from`, and being roused stays away for good: the same

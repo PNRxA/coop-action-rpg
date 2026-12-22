@@ -3182,7 +3182,8 @@
       "rate": "large"
      }
     ]
-   }
+   },
+   "next": "loose_ends"
   },
   "dregs_salvage": {
    "name": "Finders, Keepers",
@@ -3469,6 +3470,838 @@
      {
       "skill": "kinship",
       "rate": "medium"
+     }
+    ]
+   }
+  },
+  "loose_ends": {
+   "name": "Loose Ends",
+   "kind": "main",
+   "act": 6,
+   "order": 30,
+   "giver": "wick",
+   "summary": "The kettle won't stay on its hook. Neither will the new spark, who went out to break a crate, rose over the lamps, and was last seen falling off the world.",
+   "steps": [
+    {
+     "text": "The kettle",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to Wick about the kettle",
+       "npc": "wick",
+       "dialogue": "wick_kettle"
+      }
+     ],
+     "do": [
+      {
+       "flag": "kettle_up"
+      }
+     ]
+    },
+    {
+     "text": "Who saw them go",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Ask Marl if a small spark went over (Lantern Quay)",
+       "npc": "marl",
+       "dialogue": "marl_drifted"
+      }
+     ]
+    },
+    {
+     "text": "Out the back",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Take the west door of the False Harbour to the Loose Stair",
+       "zone": "loose_stair"
+      },
+      {
+       "type": "kill",
+       "text": "Flatten thudkins (step off the mark, jump the wave)",
+       "kind": "thudkin",
+       "count": 2
+      },
+      {
+       "type": "enter",
+       "text": "Follow the stair down to where somebody has a lamp lit",
+       "zone": "riggers_rest"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1350,
+    "items": [
+     [
+      983,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "riggers_rest"
+  },
+  "riggers_rest": {
+   "name": "Riggers' Rest",
+   "kind": "main",
+   "act": 6,
+   "order": 31,
+   "giver": "edda",
+   "summary": "Past the last sea there is no down left, and one woman with a winch who minds the lines. She has opinions about your weight.",
+   "steps": [
+    {
+     "text": "Somebody's home",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to the woman with the winch",
+       "npc": "edda",
+       "dialogue": "edda_meet"
+      }
+     ],
+     "do": [
+      {
+       "flag": "edda_met"
+      }
+     ]
+    },
+    {
+     "text": "Four hundred candles",
+     "objectives": [
+      {
+       "type": "discover",
+       "text": "Light the beacon in Riggers' Rest",
+       "what": "waypoint",
+       "id": "riggers_rest"
+      },
+      {
+       "type": "kill",
+       "text": "Discourage a glintwing (it shoots whoever is furthest away)",
+       "kind": "glintwing"
+      }
+     ]
+    },
+    {
+     "text": "Back to Edda",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Edda the beacon is lit",
+       "npc": "edda",
+       "dialogue": "edda_beacon_done"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1400,
+    "items": [
+     [
+      984,
+      2
+     ]
+    ],
+    "waypoint": "riggers_rest",
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "half_a_farthing"
+  },
+  "half_a_farthing": {
+   "name": "Half a Farthing",
+   "kind": "main",
+   "act": 6,
+   "order": 32,
+   "giver": "edda",
+   "summary": "Farthing is somewhere in Upside Row, weighing two pounds four ounces. Everything light ends up there, and not everything there is a person.",
+   "steps": [
+    {
+     "text": "Three foot one, waving",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go down into Upside Row",
+       "zone": "upside_row"
+      },
+      {
+       "type": "kill",
+       "text": "Fold up lacunas (watch the ring: they step out beside you)",
+       "kind": "lacuna",
+       "count": 2
+      },
+      {
+       "type": "talk",
+       "text": "Find Farthing",
+       "npc": "farthing",
+       "dialogue": "farthing_meet"
+      }
+     ],
+     "do": [
+      {
+       "flag": "farthing_met"
+      }
+     ]
+    },
+    {
+     "text": "Down again",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Ask Edda about Farthing (Riggers' Rest)",
+       "npc": "edda",
+       "dialogue": "edda_ballast"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1450,
+    "items": [
+     [
+      985,
+      2
+     ],
+     [
+      1304,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "vaulting",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "dead_weight"
+  },
+  "dead_weight": {
+   "name": "Dead Weight",
+   "kind": "main",
+   "act": 6,
+   "order": 33,
+   "giver": "edda",
+   "summary": "Edda needs lead that remembers which way is down, and the thudkins are full of it. Rest at a shrine if you run out of thudkins; they always bounce back.",
+   "steps": [
+    {
+     "text": "Honest lead",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Flatten thudkins (the Loose Stair, Upside Row)",
+       "kind": "thudkin",
+       "count": 4
+      },
+      {
+       "type": "enter",
+       "text": "See how far the lines have gone slack (the Slack Lines)",
+       "zone": "slack_lines"
+      },
+      {
+       "type": "kill",
+       "text": "Topple a lodehulk in the Long Plumb (optional)",
+       "kind": "lodehulk",
+       "optional": true
+      },
+      {
+       "type": "deliver",
+       "text": "Bring Edda thud lead (thudkins carry it)",
+       "item": 983,
+       "npc": "edda",
+       "count": 3
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1500,
+    "items": [
+     [
+      987,
+      1
+     ],
+     [
+      1304,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "what_holds_it_up"
+  },
+  "what_holds_it_up": {
+   "name": "What Holds It Up",
+   "kind": "main",
+   "act": 6,
+   "order": 34,
+   "giver": "edda",
+   "summary": "Edda's plumb line leans, and she wants somebody else to say why. Ask at home: the oldest map, and the biggest piece of iron.",
+   "steps": [
+    {
+     "text": "Ask at home",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Ask Tamsin for her oldest map (Lanternrest)",
+       "npc": "tamsin",
+       "dialogue": "tamsin_upside"
+      },
+      {
+       "type": "talk",
+       "text": "Ask Bran what holds the anvil up (Lanternrest)",
+       "npc": "bran",
+       "dialogue": "bran_anchor"
+      }
+     ]
+    },
+    {
+     "text": "Say it out loud",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Edda what holds it up",
+       "npc": "edda",
+       "dialogue": "edda_truth"
+      }
+     ],
+     "do": [
+      {
+       "flag": "knows_hung"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1450,
+    "items": [
+     [
+      1304,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_long_plumb"
+  },
+  "the_long_plumb": {
+   "name": "The Long Plumb",
+   "kind": "main",
+   "act": 6,
+   "order": 35,
+   "giver": "edda",
+   "summary": "The greatest of the lines runs straight down the Long Plumb to the balance that keeps the world level. It has not been straight for a while.",
+   "steps": [
+    {
+     "text": "Down the long line",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go down into the Long Plumb",
+       "zone": "long_plumb"
+      },
+      {
+       "type": "kill",
+       "text": "Topple lodehulks (they make you heavy: hit, then step out)",
+       "kind": "lodehulk",
+       "count": 2
+      },
+      {
+       "type": "kill",
+       "text": "Cut off splicers (they hide behind their friends)",
+       "kind": "splicer",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "text": "The bottom of everything",
+     "objectives": [
+      {
+       "type": "action",
+       "text": "Rest at the last shrine (optional)",
+       "action": "rest",
+       "optional": true
+      },
+      {
+       "type": "enter",
+       "text": "Reach the Great Balance",
+       "zone": "great_balance"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1600,
+    "items": [
+     [
+      988,
+      2
+     ],
+     [
+      1304,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "stride",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_counterpoise"
+  },
+  "the_counterpoise": {
+   "name": "The Counterpoise",
+   "kind": "main",
+   "act": 6,
+   "order": 36,
+   "giver": "edda",
+   "summary": "The Great Balance weighed every light that ever crossed. Now it has them all in its pans, and it will not let go until they come out even.",
+   "steps": [
+    {
+     "text": "Tip the scales",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat the Counterpoise (the Great Balance)",
+       "kind": "counterpoise",
+       "boss": true
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 2000,
+    "items": [
+     [
+      1360,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "emberlore",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "even_keel"
+  },
+  "even_keel": {
+   "name": "Even Keel",
+   "kind": "main",
+   "act": 6,
+   "order": 37,
+   "giver": "edda",
+   "summary": "The Counterpoise has let go, and the lights still want weighing. Edda has the beam back on its pin. Somebody has to take Farthing home.",
+   "steps": [
+    {
+     "text": "One at a time",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to Edda in Riggers' Rest",
+       "npc": "edda",
+       "dialogue": "edda_after"
+      }
+     ],
+     "do": [
+      {
+       "flag": "balance_level"
+      }
+     ]
+    },
+    {
+     "text": "The right weight for stairs",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Fetch Farthing",
+       "npc": "farthing",
+       "dialogue": "farthing_ready"
+      }
+     ],
+     "do": [
+      {
+       "flag": "farthing_home"
+      }
+     ]
+    },
+    {
+     "text": "Nine o'clock",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go home to Lanternrest",
+       "zone": "hub"
+      },
+      {
+       "type": "talk",
+       "text": "Give Bran Edda's message",
+       "npc": "bran",
+       "dialogue": "bran_knock"
+      }
+     ]
+    },
+    {
+     "text": "On the hook",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "See about the kettle",
+       "npc": "wick",
+       "dialogue": "wick_kettle_down"
+      }
+     ],
+     "do": [
+      {
+       "flag": "keel_even"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 2500,
+    "items": [
+     [
+      743,
+      1
+     ]
+    ],
+    "title": "plumbwright",
+    "dye": "first_dusk",
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "true_vertical": {
+   "name": "True Vertical",
+   "kind": "side",
+   "giver": "edda",
+   "available": {
+    "done": "riggers_rest"
+   },
+   "summary": "Lintelhobs have walked off with the keystones of Edda's arches. She would like them back, and the hobs to reflect on it.",
+   "steps": [
+    {
+     "text": "Straight up and down",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Unseat lintelhobs (soft in front, hard everywhere else)",
+       "kind": "lintelhob",
+       "count": 3
+      },
+      {
+       "type": "deliver",
+       "text": "Bring Edda keystone chips (lintelhobs carry them)",
+       "item": 986,
+       "npc": "edda",
+       "count": 2
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 700,
+    "items": [
+     [
+      1304,
+      1
+     ],
+     [
+      1361,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "loose_change": {
+   "name": "Loose Change",
+   "kind": "side",
+   "giver": "farthing",
+   "available": {
+    "flag": "farthing_met"
+   },
+   "summary": "Farthing has folded a kite out of one of Edda's dockets. It hasn't flown away. It hasn't come down, either.",
+   "steps": [
+    {
+     "text": "A weight for a kite",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Pry pewter out of fallen counterweights (Scrounging)",
+       "skill": "scrounging",
+       "item": 1037,
+       "count": 4
+      },
+      {
+       "type": "catch",
+       "text": "...and land a glass loach to show Farthing (optional)",
+       "item": 1041,
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Bring Farthing the pewter",
+       "npc": "farthing"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 620,
+    "items": [
+     [
+      1037,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "scrounging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "night_bells": {
+   "name": "Night Bells",
+   "kind": "side",
+   "giver": "fen",
+   "available": {
+    "flag": "edda_met"
+   },
+   "summary": "Half of Lanternrest sleeps two inches above the mattress. Sister Fen knows of a flower so heavy it hangs its own head.",
+   "steps": [
+    {
+     "text": "Something heavy for the pillow",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Pick duskbells in the Plumbless (Foraging)",
+       "skill": "foraging",
+       "item": 1019,
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Bring Fen the duskbells",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 600,
+    "items": [
+     [
+      1304,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "foraging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "line_and_sinker": {
+   "name": "Line and Sinker",
+   "kind": "side",
+   "giver": "nell",
+   "available": {
+    "flag": "edda_met"
+   },
+   "summary": "Nell's hammer fell up. She is making boots that won't, and she needs lead from a place where nothing falls.",
+   "steps": [
+    {
+     "text": "Lead that tries harder",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Mine starlead in the Plumbless (Delving)",
+       "skill": "delving",
+       "item": 1005,
+       "count": 4
+      },
+      {
+       "type": "talk",
+       "text": "Bring Nell the starlead",
+       "npc": "nell"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 620,
+    "items": [
+     [
+      1005,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "delving",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "cut_the_cord": {
+   "name": "Cut the Cord",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "half_a_farthing"
+   },
+   "summary": "Splicers tie a red line to whatever you are fighting, and it stops falling over. Hask wants the string cut. Bring a friend, if you have one. They will.",
+   "steps": [
+    {
+     "text": "Hit the one with the string",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Cut off splicers (resting brings them back)",
+       "kind": "splicer",
+       "count": 3
+      },
+      {
+       "type": "kill",
+       "text": "...with an ally in the zone (optional)",
+       "kind": "splicer",
+       "with_ally": true,
+       "optional": true
+      },
+      {
+       "type": "combo",
+       "text": "...and land Kindred Strikes together (optional)",
+       "count": 3,
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Collect from Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 680,
+    "items": [
+     [
+      988,
+      3
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "the_assay": {
+   "name": "The Assay",
+   "kind": "side",
+   "giver": "edda",
+   "available": {
+    "all": [
+     {
+      "done": "true_vertical"
+     },
+     {
+      "done": "loose_change"
+     },
+     {
+      "done": "night_bells"
+     },
+     {
+      "done": "line_and_sinker"
+     },
+     {
+      "done": "cut_the_cord"
+     }
+    ]
+   },
+   "summary": "Under the Slack Lines is the room where the plumbwrights weighed whatever crossed. Something in there is still counting.",
+   "steps": [
+    {
+     "text": "Still on shift",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Find the way under the Slack Lines (one stone is too tidy)",
+       "zone": "assay_room"
+      },
+      {
+       "type": "kill",
+       "text": "Relieve the Assayer",
+       "kind": "assayer"
+      }
+     ]
+    },
+    {
+     "text": "Four million and something",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Edda it can stop",
+       "npc": "edda"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 900,
+    "items": [
+     [
+      742,
+      1
+     ]
+    ],
+    "title": "levelheaded",
+    "xp": [
+     {
+      "skill": "emberlore",
+      "rate": "large"
      }
     ]
    }
