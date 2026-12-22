@@ -393,11 +393,9 @@ impl Game {
         {
             self.companion_pet(s);
         }
-        if mine {
-            if c.bind().owner_still() < PROMPT_UNTIL && c.bind().row() != Row::Happy {
-                let who = self.companion_called(self.character.appearance.style.companion);
-                s.companions.prompt = Some(format!("Up: pet {who}"));
-            }
+        if mine && c.bind().owner_still() < PROMPT_UNTIL && c.bind().row() != Row::Happy {
+            let who = self.companion_called(self.character.appearance.style.companion);
+            s.companions.prompt = Some(format!("Up: pet {who}"));
         }
         let asleep = c.bind().row() == Row::Sleep;
         if std::mem::replace(&mut s.companions.asleep, asleep) != asleep {
