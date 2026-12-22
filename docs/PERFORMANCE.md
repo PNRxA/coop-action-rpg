@@ -96,7 +96,7 @@ One-off costs (ms, median of the per-run maximum / median):
 What the measurements showed, in order of impact:
 
 1. **Look composition blocked the frame** (`nodes/appearance_rig.rs`). A new look decodes a
-   dozen 288x1056 layer sheets and their dye masks (PNG, through Godot's loader: ~2 ms each)
+   dozen 288x1584 layer sheets and their dye masks (PNG, through Godot's loader: ~2 ms each)
    and dyes them on the CPU: 30-35 ms per look in a release build, so 30 players arriving at
    once froze the game for 1.3 s (8: 0.4 s), and every outfit change was a 30 ms hitch. Now
    other players' looks (and any change of a look already shown) are composed on two worker
@@ -223,7 +223,7 @@ an integrated GPU, at 1x and fullscreen:
 - **Draw calls** (exact here): ~90-100 in normal scenes, 320 with 30 dressed players (each
   player: look + glow sprites, nameplate, title, health bar, badge, companion).
 - **Texture memory** (exact here): 11-23 MB in normal scenes; every distinct look on screen
-  adds 1.2 MB (sheet) + 1.2 MB if it glows, so 30 distinct players add ~90 MB (101 MB total);
+  adds 1.2 MB (sheet; 1.8 MB since the 11 ranged rows) + as much again if it glows, so 30 distinct players add ~90 MB (101 MB total);
   at most 40 looks are cached.
 - **Overdraw**: ambient particles (`CpuParticles2D`, 1-2 emitters per biome), the parallax
   backdrop and light halos are additive full-screen-ish layers; worth a look on fill-rate

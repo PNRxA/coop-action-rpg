@@ -31,9 +31,10 @@ CATEGORY = {"hair": "hair", "face": "face", "mouth": "face", "brows": "face", "b
 LEGACY = {"cape": 5, "body": 1, "bottom": 8, "top": 10, "face": 8, "hair": 10, "headgear": 10,
           "weapon": 8, "brows": 0, "mouth": 8, "face_acc": 0, "hip": 0}
 GEAR = ("headgear", "top", "bottom", "cape", "weapon")
-WEAPON_CLASSES = ["short_blade", "long_blade", "hammer", "spear", "dagger", "axe", "staff", "scythe"]
 WEAPON_SKILLS = ["thornblade", "longedge", "stonebreak", "reedlance", "fangwork", "hewing", "rootstaff",
                  "reaping"]
+RANGED_SKILLS = ["quickstring", "windlass", "skipstone"]        # bow, arbalest, sling (docs/RANGED.md)
+RANGED_GEAR = range(33, 48)                                     # tiers I to V: looks of items
 
 
 def dye_table():
@@ -213,6 +214,9 @@ SKILL_REWARDS = {
 for ci, sk_id in enumerate(WEAPON_SKILLS):
     SKILL_REWARDS[sk_id] = {10: ("badge", "blade" if ci in (0, 1, 4) else "hammer" if ci in (2, 5) else "staff"),
                             25: ("weapon", 9 + ci), 40: ("weapon", 17 + ci), 50: ("weapon", 25 + ci)}
+# ranged skills: the two skins of their family (their Cinderforged look is tier III gear)
+for ci, sk_id in enumerate(RANGED_SKILLS):
+    SKILL_REWARDS[sk_id] = {25: ("weapon", 48 + ci), 40: ("weapon", 51 + ci)}
 
 BOSS_REWARDS = {
     "colossus": [("headgear", "Lantern-Cage Helm"), ("top", "Colossus Plate"), ("cape", "Lantern on a Pole"),
@@ -465,7 +469,7 @@ def catalogue():
         for i, entry in enumerate(P.VARIANTS[layer]):
             num = i + 1
             iid = f"{layer}_{num:02d}"
-            if layer in GEAR and num <= LEGACY[layer]:
+            if layer in GEAR and num <= LEGACY[layer] or layer == "weapon" and num in RANGED_GEAR:
                 s = src("gear")
             elif ("item", iid) in srcs:
                 s = srcs[("item", iid)]
@@ -484,7 +488,7 @@ def catalogue():
             if iid in set_dyes:
                 it["dyes"] = set_dyes[iid]
             if layer == "weapon":
-                it["weapon_class"] = WEAPON_CLASSES[(num - 1) % 8]
+                it["weapon_class"] = P.weapon_class(num)
             items.append(it)
     sets = [{"id": sid, "name": name, "theme": theme,
              "pieces": [by_name(l, n) for l, n in pieces]} for sid, name, theme, pieces, _ in SETS]
@@ -585,7 +589,7 @@ def thumbnails(out_root, cat, dyes):
             small = frame[14:30, 17:33]
             crop = np.repeat(np.repeat(small, 2, axis=0), 2, axis=1)
         else:
-            ox, oy = THUMB_ORIGIN[layer]
+            ox, oy = (14, 15) if it.get("weapon_class") == "sling" else THUMB_ORIGIN[layer]     # it hangs low
             crop = frame[oy:oy + THUMB, ox:ox + THUMB]
         if crop.shape[:2] != (THUMB, THUMB):
             pad = np.zeros((THUMB, THUMB, 4), dtype=np.uint8)

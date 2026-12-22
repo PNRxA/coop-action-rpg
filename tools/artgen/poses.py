@@ -1,4 +1,4 @@
-"""The pose table of the paper doll: 80 frames, one `Pose` each, in the rows of `rig.ANIMS`.
+"""The pose table of the paper doll: 128 frames, one `Pose` each, in the rows of `rig.ANIMS`.
 
 `rig.all_frames()` reads it and everything uses that: `parts.py`, `characters.py`, previews and
 `verify.py`. After a change here every variant has to be regenerated together
@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 
 import rig
+from raster import add
 from rig import Pose
 
 
@@ -326,13 +327,108 @@ def _craft():
     ]
 
 
+# --- ranged rows (docs/RANGED.md) ---------------------------------------------------------------
+# The archer stands open to the viewer: the far arm is stretched out in front and holds the bow, the
+# near one draws in front of the chest, its elbow behind. Both hands lie on pixel centres of one line
+# in the aim direction, so bow, string and arrow keep their pixels.
+AIMS = {"side": 90, "up": 135, "high": 180, "down": 45, "low": 0}
+# From the neck (whole pixels) to the anchor of the drawing hand at full draw.
+CHEEK = {"side": (3, 2), "up": (5, 1), "high": (9, 3), "down": (3, 4), "low": (8, 4)}
+SPAN = {"side": 10, "up": 8, "high": 10, "down": 7, "low": 8}       # steps between the hands at full draw
+
+
+# The near elbow, from its shoulder, in the four frames ...
+ELBOW = {"side": ((-1.5, 4.2), (-4.8, 1.2), (-4.4, 1.0), (-3.4, 3.0)),
+         "up": ((-1.0, 4.4), (-4.4, 2.6), (-4.2, 2.4), (-3.4, 3.0)),
+         "high": ((1.6, 4.2), (1.2, 4.6), (-3.6, 2.6), (-3.2, 3.2)),
+         "down": ((-1.8, 4.0), (-5.3, -0.7), (-4.6, -0.2), (-3.4, 3.0)),
+         "low": ((-1.6, 3.8), (-3.6, 1.0), (-4.4, 0.4), (-3.4, 3.0))}
+# ... and the string hand once it has let go: flung open behind the shoulder, then sinking.
+FLUNG = {"side": (-7.8, -2.4), "up": (-7.8, 0.4), "high": (-7.2, 1.6), "down": (-7.8, -3.4), "low": (-7.8, -2.6)}
+SUNK = (-2.6, 7.4)
+
+
+def _limb(sh, el, to):
+    """(upper, forearm, length factor, forearm factor) of an arm with a given elbow."""
+    a, b = math.dist(sh, el), math.dist(el, to)
+    k = a / rig.UPPER_ARM
+    return (round(math.degrees(math.atan2(el[0] - sh[0], el[1] - sh[1])), 4),
+            round(math.degrees(math.atan2(to[0] - el[0], to[1] - el[1])), 4),
+            round(k, 6), round(b / rig.FOREARM / k, 6))
+
+
+def _aim(way, i, span=None, shift=(0, 0), elbow=None, **body):
+    """Frame i of an aim: 0 raising with the arrow on the string, 1 full draw, 2 loose, 3 follow-through."""
+    deg = AIMS[way]
+    d = (round(math.sin(math.radians(deg))), round(math.cos(math.radians(deg))))
+    sk = rig.build(Pose(**body))
+    n = span or SPAN[way]
+    # the anchor at the cheek and the grip ahead of it, both on pixel centres
+    x = math.floor(sk.neck[0]) + 0.5 + CHEEK[way][0] + shift[0]
+    y = math.floor(sk.neck[1]) + 0.5 + CHEEK[way][1] + shift[1]
+    grip = (x + d[0] * n, y + d[1] * n)
+    pull = n // 2 if i == 0 else 0
+    near, far = sk.sh_f, sk.sh_b
+    hand = add(near, FLUNG[way]) if i == 2 else add(near, SUNK) if i == 3 else (x + d[0] * pull, y + d[1] * pull)
+    f = _limb(near, add(near, elbow or ELBOW[way][i]), hand)
+    mid = add(((far[0] + grip[0]) / 2, (far[1] + grip[1]) / 2), (0.0, 0.6))
+    b = _limb(far, mid, grip)
+    return pose(**body, arm_f=f[:2], arm_b=b[:2], reach=(f[2], b[2]), fore=(f[3], b[3]), weapon=deg,
+                draw=(0.45, 1.0, 0.0, 0.0)[i], nocked=i < 2)
+
+
+# Per frame: (hip x, hip y, lean) of the braced stances.
+STANCE = {"side": ((0, 1, 2), (-0.5, 2, -5), (-1.5, 2, -11), (-0.5, 1, -4)),
+          "up": ((-0.5, 1, -4), (-1, 2, -12), (-2, 2, -17), (-1, 1, -9)),
+          "high": ((-1, 1, -8), (-1.5, 2, -16), (-1.5, 3, -18), (-1, 1, -11)),
+          "down": ((-0.5, 1, 8), (-1, 2, 12), (-2, 2, 5), (-1, 1, 9))}
+
+
+def _aim_row(way):
+    out = []
+    for i, (hx, hy, lean) in enumerate(STANCE[way]):
+        out.append(_aim(way, i, shift=((0, 0), (0, 0), (1, 0), (0, 0))[i], hip=(hx, hy), lean=lean, foot_f=(6.0, 0),
+                        foot_b=(-6.0, 0), hair=((0, 0), (0, 0), (-0.8, 0.4), (0.4, 0.6))[i],
+                        cape=(0.16, 0.12, 0.06, 0.24)[i], cape_lift=(0, 0, -0.05, 0.08)[i]))
+    return out
+
+
+def _air_row(way):
+    """The same arms on the legs of the jump's rise."""
+    leans = {**{w: tuple(s[2] for s in v) for w, v in STANCE.items()}, "low": (12, 14, 6, 10)}[way]
+    out = []
+    for i, lean in enumerate(leans):
+        out.append(_aim(way, i, shift=((0, 0), (0, 0), (1, 0), (0, 0))[i], hip=(0.5, -4), lean=lean,
+                        foot_f=(2.8, -6.6), foot_b=(-3.4, -2.2), toe_f=66, toe_b=14,
+                        hair=((0.4, 0), (0.4, 0.6), (-0.4, 1.0), (0.6, 1.6))[i], cape=(0.26, 0.28, 0.22, 0.34)[i],
+                        cape_lift=(0.0, 0.12, 0.2, 0.34)[i]))
+    return out
+
+
+def _run_aim(way, elbow=None):
+    """The run's legs, hips and lean, frame by frame, under a held full draw."""
+    out = []
+    for r in _run():
+        out.append(_aim(way, 1, span={"side": 8, "up": 7}[way],
+                        elbow=elbow or {"side": (-5.3, 1.2)}.get(way), hip=r.hip, lean=r.lean, foot_f=r.foot_f,
+                        foot_b=r.foot_b, toe_f=r.toe_f, toe_b=r.toe_b, hair=r.hair, cape=r.cape, cape_lift=r.cape_lift))
+    return out
+
+
+for _row in (SLASHES := (_slash_side(), _slash_up(), _slash_down())):
+    for _i, _p in enumerate(_row):
+        _p.throw = _i
+
 POSES = {
     "idle": _idle(), "run": _run(), "jump": _jump(), "fall": _fall(), "dash": _dash(),
-    "slash_side": _slash_side(), "slash_up": _slash_up(), "slash_down": _slash_down(),
+    "slash_side": SLASHES[0], "slash_up": SLASHES[1], "slash_down": SLASHES[2],
     "hurt": _hurt(), "death": _death(), "wall_slide": _wall_slide(),
     "idle_b": _idle_b(), "idle_c": _idle_c(), "sit": _sit(), "lean": _lean(), "cheer": _cheer(),
     "wave": _wave(), "dance": _dance(), "mine": _mine(), "forage": _forage(), "fish": _fish(),
     "craft": _craft(),
+    **{f"aim_{w}": _aim_row(w) for w in ("side", "up", "high", "down")},
+    **{f"air_{w}": _air_row(w) for w in ("side", "up", "high", "down", "low")},
+    "run_aim": _run_aim("side"), "run_aim_up": _run_aim("up"),
 }
 
 

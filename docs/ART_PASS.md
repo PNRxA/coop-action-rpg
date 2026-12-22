@@ -266,19 +266,19 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| cape | 28 variants x 80 frames | **done** | doll |
-| hair_back | 15 variants x 80 frames | **done** | doll |
-| body | 10 variants x 80 frames | **done** | doll |
-| bottom | 31 variants x 80 frames | **done** | doll |
-| top | 47 variants x 80 frames | **done** | doll |
-| hip | 16 variants x 80 frames | **done** | doll |
-| face | 21 variants x 80 frames | **done** | doll |
-| mouth | 20 variants x 80 frames | **done** | doll |
-| brows | 10 variants x 80 frames | **done** | doll |
-| face_acc | 18 variants x 80 frames | **done** | doll |
-| hair | 34 variants x 80 frames | **done** | doll |
-| headgear | 47 variants x 80 frames | **done** | doll |
-| weapon | 32 variants x 80 frames | **done** | doll |
+| cape | 28 variants x 128 frames | **done** | doll |
+| hair_back | 15 variants x 128 frames | **done** | doll |
+| body | 10 variants x 128 frames | **done** | doll |
+| bottom | 31 variants x 128 frames | **done** | doll |
+| top | 47 variants x 128 frames | **done** | doll |
+| hip | 16 variants x 128 frames | **done** | doll |
+| face | 21 variants x 128 frames | **done** | doll |
+| mouth | 20 variants x 128 frames | **done** | doll |
+| brows | 10 variants x 128 frames | **done** | doll |
+| face_acc | 18 variants x 128 frames | **done** | doll |
+| hair | 34 variants x 128 frames | **done** | doll |
+| headgear | 47 variants x 128 frames | **done** | doll |
+| weapon | 53 variants x 128 frames | **done** | doll |
 | ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
 
 ### Icons

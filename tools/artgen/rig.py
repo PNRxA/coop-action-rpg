@@ -49,6 +49,18 @@ ANIMS = [
     ("forage", 4, 6, True),
     ("fish", 4, 4, True),
     ("craft", 4, 8, True),
+    # Ranged rows (docs/RANGED.md): frame = 0 raising, 1 full draw, 2 loose, 3 follow-through.
+    ("aim_side", 4, 10, False),
+    ("aim_up", 4, 10, False),
+    ("aim_high", 4, 10, False),
+    ("aim_down", 4, 10, False),
+    ("air_side", 4, 10, False),
+    ("air_up", 4, 10, False),
+    ("air_high", 4, 10, False),
+    ("air_down", 4, 10, False),
+    ("air_low", 4, 10, False),
+    ("run_aim", 6, 12, True),
+    ("run_aim_up", 6, 12, True),
 ]
 # Rows where the weapon is sheathed on the back (or replaced by a profession tool).
 EMOTE_ROWS = ("idle_b", "idle_c", "sit", "lean", "cheer", "wave", "dance", "forage")
@@ -78,6 +90,12 @@ class Pose:
     tool: str | None = None          # None = weapon in hand; 'sheathed' | 'pick' | 'rod' | 'mallet'
     tool_dir: float | None = None    # tool direction angle (from the front hand)
     reach: tuple = (1.0, 1.0)        # arm length factors (front, back): a raised arm clears the hat
+    fore: tuple = (1.0, 1.0)         # forearm length factors on top of `reach`: an elbow set by hand
+    # Ranged rows only (else None): how far the string is drawn, 0..1. There the far arm (`arm_b`)
+    # is stretched out along the aim and holds the bow; the near one draws in front of the chest.
+    draw: float | None = None
+    nocked: bool = False             # an arrow / bolt lies on the string
+    throw: int | None = None         # slash rows: what a sling does, 0 winding up, 1-3 thrown
 
 
 @dataclass
@@ -139,9 +157,9 @@ def build(p: Pose) -> Skeleton:
     sh_b = add(sh, fwd, -1.2)
     kf, kb = p.reach
     el_f = add(sh_f, angdir(p.arm_f[0]), UPPER_ARM * kf)
-    hand_f = add(el_f, angdir(p.arm_f[1]), FOREARM * kf)
+    hand_f = add(el_f, angdir(p.arm_f[1]), FOREARM * kf * p.fore[0])
     el_b = add(sh_b, angdir(p.arm_b[0]), UPPER_ARM * kb)
-    hand_b = add(el_b, angdir(p.arm_b[1]), FOREARM * kb)
+    hand_b = add(el_b, angdir(p.arm_b[1]), FOREARM * kb * p.fore[1])
     hip_f = add(hip, fwd, 1.1)
     hip_b = add(hip, fwd, -1.2)
     tf = (24.0 + p.foot_f[0], GROUND_Y + p.foot_f[1])

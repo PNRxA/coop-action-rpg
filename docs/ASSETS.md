@@ -51,9 +51,9 @@ godot/assets/
 
 ### Sheet layout
 
-- One PNG **per layer variant**. Each sheet is a grid of **48×48** cells, **6 columns × 22 rows =
-  288×1056 px** (the 11 rows below plus 11 cosmetic rows: stances, emotes, profession poses; see
-  [COSMETICS.md](COSMETICS.md)). Unused cells are fully transparent. Character sheets (and their
+- One PNG **per layer variant**. Each sheet is a grid of **48×48** cells, **6 columns × 33 rows =
+  288×1584 px** (the 11 rows below, 11 cosmetic rows: stances, emotes, profession poses, see
+  [COSMETICS.md](COSMETICS.md), and 11 ranged rows, see [RANGED.md](RANGED.md)). Unused cells are fully transparent. Character sheets (and their
   `_dye.png` masks) are imported as `Image` resources: the game composes looks on the CPU.
 - **Feet anchor** (the character's ground contact point) is pixel **(24, 46)** of every cell.
   Every layer of the same frame must align to that anchor.
@@ -74,6 +74,12 @@ godot/assets/
 | 9 | `death` | 4 | 8 | no (holds last frame) |
 | 10 | `wall_slide` | 1 | – | yes |
 | 11-21 | `idle_b`, `idle_c`, `sit`, `lean`, `cheer`, `wave`, `dance` (6), `mine`, `forage`, `fish`, `craft` | 4 | 3-10 | yes |
+| 22-25 | `aim_side`, `aim_up`, `aim_high`, `aim_down` | 4 | by phase | no |
+| 26-30 | `air_side`, `air_up`, `air_high`, `air_down`, `air_low` | 4 | by phase | no |
+| 31-32 | `run_aim`, `run_aim_up` | 6 | 12 | yes |
+
+In rows 22-30 the frame is the phase of the shot: 0 raising, 1 full draw (held), 2 loose,
+3 follow-through. The far hand holds the bow out along the aim, the near one draws.
 
 The slash rows draw only the character's pose (arm/weapon); the slash arc itself is a separate
 VFX sprite. The attack is active for ~0.12 s of a 0.26 s swing, so the impact pose should be
@@ -111,7 +117,8 @@ current format and counts.
   `crates/client/src/logic/items.rs`; item id = slot base + variant, e.g. weapon variant 3 is item
   103). There is one item per planned variant: headgear 1–10, top 1–10, bottom 1–8, cape 1–5,
   weapon 1–8. Weapon variants map to classes: 1 short blade, 2 long blade, 3 hammer, 4 spear,
-  5 dagger, 6 axe, 7 staff, 8 scythe — draw them to read as that class. Keep variant numbers
+  5 dagger, 6 axe, 7 staff, 8 scythe, over and over up to 32; from 33 on bow, arbalest, sling — draw
+  them to read as that class. Keep variant numbers
   stable once used.
 - **Hitbox reference:** the physics body is 10×26 px standing on the anchor; the side slash
   hitbox reaches ~30 px in front, up-slash ~30 px above the head, down-slash ~28 px below the feet.
