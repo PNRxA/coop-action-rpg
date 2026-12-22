@@ -158,8 +158,42 @@ enum Overlay {
     },
 }
 
+/// Vertical speed (px/s) at the surface that throws up a splash, and the change of depth in one
+/// tick that counts as one for a remote player.
+const SPLASH_SPEED: f32 = 70.0;
+const SPLASH_STEP: f32 = 1.2;
+
+/// Water bookkeeping of a zone visit.
+#[derive(Default)]
+pub(super) struct Wet {
+    /// Our feet's depth last tick (px).
+    depth: f32,
+    pub swimming: bool,
+    /// Session time a tide bell last rang near us (hint card).
+    pub bell_at: Option<f32>,
+    /// Depth of every other player's feet last tick.
+    others: BTreeMap<PlayerId, f32>,
+    logged_swim: bool,
+    logged_turns: u8,
+}
+
+/// The route bot's plan for a zone with water.
+struct PlannedRoute {
+    zone: String,
+    closed: Vec<(i32, i32)>,
+    nav: crate::logic::pilot::nav::Nav,
+    pilot: crate::logic::pilot::Pilot,
+    /// A lever to slash first (its gate bars the way).
+    lever: Option<V2>,
+    looked: bool,
+    held: crate::logic::pilot::Keys,
+}
+
 #[derive(Default)]
 struct RouteBot {
+    /// Zones with water: planned with the player bot's navigation (`logic/pilot`), because
+    /// walking straight at an exit ends in a lock's bed.
+    planned: Option<Box<PlannedRoute>>,
     exits: Vec<char>,
     next: usize,
     stuck_t: f32,
@@ -211,6 +245,8 @@ pub(super) struct ZoneFlow {
     shared: HashSet<String>,
     /// Wind already logged in this zone visit (bit 0 gust, bit 1 updraft).
     wind_logged: u8,
+    /// Water around our player last tick, and who among the others was wet (splashes).
+    pub(super) wet: Wet,
     route: Option<RouteBot>,
     tour: Option<Tour>,
     pub(super) was_alive: bool,
@@ -439,6 +475,7 @@ impl ZoneFlow {
             awaiting_welcome: false,
             shared: HashSet::new(),
             wind_logged: 0,
+            wet: Wet::default(),
             route: args.route.map(|exits| RouteBot {
                 exits,
                 ..Default::default()
@@ -663,6 +700,7 @@ impl Game {
         s.rpg.clear_pickups();
         s.zone.shared.clear();
         s.zone.wind_logged = 0;
+        s.zone.wet = Wet::default();
         // Ledger, kill numbers, scaling, revive state belong to the zone we left.
         self.combat_zone_reset(s);
 
@@ -688,6 +726,20 @@ impl Game {
             && let Some(w) = zone.waypoint()
         {
             used.insert(w.id.clone());
+        }
+        // The way on past a boss this character has already beaten stays open.
+        let beaten = zone.enemy_spawns().iter().any(|(k, _)| {
+            crate::nodes::sheet_sprite::enemy_kind_id(k).is_some_and(|k| {
+                let d = crate::logic::enemy_ai::enemy_def(k);
+                d.is_boss() && self.character.bosses_defeated.contains(&d.key)
+            })
+        });
+        if beaten {
+            for o in &zone.objects {
+                if o.kind == ObjKind::Gate(crate::logic::zone::GateTrigger::Clear) {
+                    used.insert(o.id.clone());
+                }
+            }
         }
         s.zone.props = Some(ZoneProps::new(zone, &mut root, &used));
         load_marks.push(("props", load_t0.elapsed()));
@@ -998,7 +1050,10 @@ impl Game {
             return Some(MoveInput::default());
         }
         if s.zone.route.is_some() {
-            return Some(route_input(s, dt));
+            return Some(match planned_route_input(s, dt) {
+                Some(i) => i,
+                None => route_input(s, dt),
+            });
         }
         None
     }
@@ -1745,10 +1800,19 @@ impl Game {
                 .pressed_on(crate::logic::interact::Source::Prop, i)
         });
         let mut used = std::mem::take(&mut s.zone.used);
+        let flood = self.enc_boss_flood(s);
+        // The shared clock everything that cycles runs on. A bot playing alone uses the
+        // session's own time instead: under `--fixed-fps` a frame budget then means the same
+        // tides, platforms and gusts on any machine.
+        let clock = if self.opts.bot && s.net.is_none() {
+            f64::from(s.time)
+        } else {
+            super::econ::cycle_clock()
+        };
         let (events, prompt) = match &mut s.zone.props {
             Some(props) => props.tick(&mut PropCtx {
                 dt,
-                clock: Time::singleton().get_unix_time_from_system(),
+                clock,
                 player_box: hurtbox,
                 player_feet: feet,
                 player_alive: alive,
@@ -1758,6 +1822,8 @@ impl Game {
                 auto_open: self.opts.bot,
                 enemies_cleared,
                 enemies: &enemy_homes,
+                wide_view: s.zone.tour.is_some(),
+                flood,
                 used: &mut used,
             }),
             None => (Vec::new(), None),
@@ -1765,7 +1831,6 @@ impl Game {
         s.zone.used = used;
         s.zone.prompt = prompt;
         // Galewell air currents (and a boss's inhale) move the player next tick.
-        let clock = Time::singleton().get_unix_time_from_system();
         let mut air = s
             .zone
             .props
@@ -1785,6 +1850,7 @@ impl Game {
             godot_print!("[wind] updraft lift in {}", s.zone.zone_id);
         }
         s.player.bind_mut().set_air(air);
+        self.tick_water(s, feet, clock, flood);
         for ev in events {
             self.on_prop_event(s, ev);
         }
@@ -1810,6 +1876,46 @@ impl Game {
                 s.zone.code,
                 names.join(", ")
             );
+        }
+    }
+
+    /// Tides: the water around our player for the next tick, splashes (ours and the others') and
+    /// the `[tide]` log lines.
+    fn tick_water(&mut self, s: &mut Session, feet: V2, clock: f64, flood: f32) {
+        use crate::logic::audio::ev;
+        let Some(props) = s.zone.props.as_ref().filter(|p| p.has_water()) else {
+            s.player.bind_mut().set_water(Default::default());
+            return;
+        };
+        let water = props.water_at(feet, clock, flood);
+        // (A remote player's wetness from where it is shown; its animation is replicated.)
+        for (id, r) in &s.remotes {
+            let at = r.bind().feet();
+            let deep = props.water_at(at, clock, flood).depth;
+            let before = s.zone.wet.others.insert(*id, deep).unwrap_or(deep);
+            if (before <= 0.0) != (deep <= 0.0) && (deep - before).abs() > SPLASH_STEP {
+                let top = V2::new(at.x, at.y - deep.max(0.0));
+                s.combat.fx.bind_mut().splash(top, 0.6);
+                crate::nodes::audio::play_at(ev::WATER_SPLASH, top);
+            }
+        }
+        let (vy, swimming) = {
+            let mut p = s.player.bind_mut();
+            p.set_water(water);
+            (p.velocity().y, p.swimming())
+        };
+        let was = std::mem::replace(&mut s.zone.wet.depth, water.depth);
+        if (was <= 0.0) != water.is_dry() && vy.abs() > SPLASH_SPEED {
+            let top = V2::new(feet.x, feet.y - water.depth);
+            let k = (vy.abs() / 360.0).min(1.0);
+            s.combat.fx.bind_mut().splash(top, k);
+            crate::nodes::audio::play_at(ev::WATER_SPLASH, top);
+        }
+        s.zone.wet.swimming = swimming;
+        // Logged once per zone visit (smoke tests watch for it).
+        if swimming && !s.zone.wet.logged_swim {
+            s.zone.wet.logged_swim = true;
+            godot_print!("[tide] swimming in {}", s.zone.zone_id);
         }
     }
 
@@ -1871,6 +1977,26 @@ impl Game {
             }
             PropEvent::HazardSound { event, pos } => {
                 crate::nodes::audio::play_at(event, pos);
+            }
+            PropEvent::Tide { turn, pos } => {
+                use crate::logic::audio::ev;
+                use crate::nodes::water::Turn;
+                let (bit, word) = match turn {
+                    Turn::Bell => {
+                        crate::nodes::audio::play_at(ev::TIDE_BELL, pos);
+                        s.zone.wet.bell_at = Some(s.time);
+                        (1, "bell")
+                    }
+                    Turn::Rise => {
+                        crate::nodes::audio::play_at(ev::TIDE_RISE, pos);
+                        (2, "rising")
+                    }
+                    Turn::Ebb => (4, "ebbing"),
+                };
+                if s.zone.wet.logged_turns & bit == 0 {
+                    s.zone.wet.logged_turns |= bit;
+                    godot_print!("[tide] turned ({word}) in {}", s.zone.zone_id);
+                }
             }
             PropEvent::SoundingUsed { pos } => {
                 self.sounding_open(s, pos);
@@ -2066,27 +2192,60 @@ impl Game {
             }
             let b = e.brain();
             if e.is_boss() {
-                let wraith = b.def.ai.boss.style == "wraith";
+                use crate::logic::enemy_ai::beacon;
+                use lighting::BossLight;
+                let light = match b.def.ai.boss.style.as_str() {
+                    "wraith" => BossLight::Kiln,
+                    "beacon" => BossLight::Beacon,
+                    _ => BossLight::Lantern,
+                };
                 if b.fight_active() {
                     mood = Mood::Boss {
                         phase: b.phase,
-                        wraith,
+                        light,
                     };
                 }
-                let (color, energy) = if wraith {
-                    (Color::from_rgba(1.0, 0.5, 0.2, 1.0), 0.75)
-                } else {
-                    (Color::from_rgba(1.0, 0.85, 0.55, 1.0), 0.5)
+                let lime = Color::from_rgba(0.88, 1.0, 0.5, 1.0);
+                let (color, energy) = match light {
+                    BossLight::Kiln => (Color::from_rgba(1.0, 0.5, 0.2, 1.0), 0.75),
+                    BossLight::Lantern => (Color::from_rgba(1.0, 0.85, 0.55, 1.0), 0.5),
+                    // Dormant it still burns: that is the lure.
+                    BossLight::Beacon if beacon::lamp_open(b) => (lime, 1.15),
+                    BossLight::Beacon => (lime, 0.7 + 0.08 * f32::from(b.phase)),
                 };
+                // The Falselight's light is its lamp, not its body.
+                let at = if light == BossLight::Beacon {
+                    beacon::lamp(b, e.feet())
+                } else {
+                    e.center()
+                };
+                l.push(
+                    lighting::Source::new(gv(at), color, energy, lighting::LightSize::Large)
+                        .flicker(if light == BossLight::Kiln { 0.1 } else { 0.04 })
+                        .tier(1),
+                );
+                // Its beam lights what it sweeps over.
+                if let Some(beam) = e.beam().filter(|b| b.live) {
+                    let mid = beam.origin.lerp(beam.end, 0.55);
+                    for (p, k) in [(beam.end, 1.1), (mid, 0.7)] {
+                        l.push(
+                            lighting::Source::new(gv(p), lime, k, lighting::LightSize::Medium)
+                                .tier(1)
+                                .halo(0.3),
+                        );
+                    }
+                }
+            } else if matches!(e.kind_key(), "wicklure" | "knelljelly") {
+                // Drowned lights: the lure on its post, the bell as it swells.
+                let k = if b.winding_up() { 0.9 } else { 0.5 };
                 l.push(
                     lighting::Source::new(
                         gv(e.center()),
-                        color,
-                        energy,
-                        lighting::LightSize::Large,
+                        Color::from_rgba(0.88, 1.0, 0.5, 1.0),
+                        k,
+                        lighting::LightSize::Small,
                     )
-                    .flicker(if wraith { 0.1 } else { 0.04 })
-                    .tier(1),
+                    .flicker(0.05),
                 );
             } else if e.kind_key() == "cinderpot" {
                 l.push(
@@ -2299,6 +2458,94 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
         }
     }
     out
+}
+
+/// The route bot in a zone with water: to the exit's arrival point (over a lever, if a gate it
+/// opens bars the way) as the pilot would go, riding the tides. `None`: not such a zone, or
+/// already at the exit (the simple walk does the last steps).
+fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
+    use crate::logic::pilot::{Keys, Order, Pilot, Skill, View, nav::Nav};
+    let world = s.zone.world.clone();
+    let zone = world.zone(&s.zone.zone_id)?;
+    let props = s.zone.props.as_ref().filter(|p| p.has_water())?;
+    let closed = props.closed_gate_cells();
+    let (feet, vel, on_floor, swimming, facing, params) = {
+        let p = s.player.bind();
+        let mut params = p.controller().params;
+        params.air_jumps = 0;
+        params.wall_jump = false;
+        (
+            p.feet(),
+            p.velocity(),
+            p.on_floor(),
+            p.swimming(),
+            p.facing(),
+            params,
+        )
+    };
+    let time = s.time;
+    let r = s.zone.route.as_mut()?;
+    let exit = r.exits.get(r.next).and_then(|d| zone.exit(*d))?;
+    if (feet - exit.arrival).length() < 20.0 {
+        return None;
+    }
+    if r.planned
+        .as_ref()
+        .is_none_or(|p| p.zone != zone.id || p.closed != closed)
+    {
+        r.planned = Some(Box::new(PlannedRoute {
+            zone: zone.id.clone(),
+            nav: Nav::new(zone, params, &closed),
+            closed,
+            pilot: Pilot::new(Skill::GOOD, 5, params),
+            lever: None,
+            looked: false,
+            held: Keys::default(),
+        }));
+    }
+    let p = r.planned.as_mut()?;
+    if !p.looked && on_floor {
+        p.looked = true;
+        if !p.nav.reaches(feet, exit.arrival) {
+            p.lever = props.levers_left().find(|l| p.nav.reaches(feet, *l));
+            godot_print!(
+                "[zone] route bot: {} needs a lever first: {:?}",
+                zone.id,
+                p.lever
+            );
+        }
+    }
+    let view = View {
+        t: time,
+        dt,
+        feet,
+        vel,
+        on_floor,
+        swimming,
+        facing,
+        hp: 1,
+        max_hp: 1,
+        alive: true,
+        reach: 30.0,
+        ..Default::default()
+    };
+    let order = Order {
+        go: Some((p.lever.unwrap_or(exit.arrival), 8.0)),
+        ..Default::default()
+    };
+    let k = p.pilot.tick(&view, &mut p.nav, &order);
+    let was = std::mem::replace(&mut p.held, k);
+    r.t += dt;
+    Some(MoveInput {
+        x: f32::from(i8::from(k.right) - i8::from(k.left)),
+        up: false,
+        down: k.down,
+        jump_pressed: k.jump && !was.jump,
+        jump_held: k.jump,
+        dash_pressed: k.dash && !was.dash,
+        attack_pressed: (r.t % 0.5) < dt,
+        attack_held: false,
+    })
 }
 
 /// Route bot: walks to the listed exits in order (`--route=2,1`), jumping over steps and

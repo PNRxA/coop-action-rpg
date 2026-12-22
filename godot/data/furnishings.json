@@ -2209,6 +2209,122 @@
     40,
     40
    ]
+  },
+  {
+   "id": 81,
+   "key": "falselight_lamp",
+   "name": "Falselight Lamp",
+   "cat": "Trophies",
+   "w": 3,
+   "h": 4,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    230,
+    255,
+    128,
+    2
+   ],
+   "source": {
+    "kind": "boss",
+    "boss": "falselight"
+   },
+   "price": 0,
+   "blurb": "It only tells the truth now. Mostly it says: here is the floor.",
+   "atlas": [
+    326,
+    181,
+    24,
+    32
+   ]
+  },
+  {
+   "id": 82,
+   "key": "ferry_lantern",
+   "name": "Ferry Lantern",
+   "cat": "Lights",
+   "w": 2,
+   "h": 3,
+   "mount": "ceiling",
+   "cost": 2,
+   "func": null,
+   "light": [
+    230,
+    255,
+    128,
+    2
+   ],
+   "source": {
+    "kind": "craft",
+    "skill": "anvilwork",
+    "station": "forge",
+    "level": 48,
+    "in": [
+     [
+      1112,
+      1
+     ],
+     [
+      1036,
+      3
+     ],
+     [
+      1004,
+      1
+     ]
+    ],
+    "coins": 160
+   },
+   "price": 0,
+   "blurb": "Lit for the crossing. Doubles as a night light.",
+   "atlas": [
+    351,
+    181,
+    16,
+    24
+   ]
+  },
+  {
+   "id": 83,
+   "key": "tide_clock",
+   "name": "Tide Clock",
+   "cat": "Wall",
+   "w": 3,
+   "h": 3,
+   "mount": "wall",
+   "cost": 1,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "craft",
+    "skill": "anvilwork",
+    "station": "forge",
+    "level": 48,
+    "in": [
+     [
+      1112,
+      1
+     ],
+     [
+      1036,
+      2
+     ],
+     [
+      1004,
+      2
+     ]
+    ],
+    "coins": 160
+   },
+   "price": 0,
+   "blurb": "Two times on it: in and out.",
+   "atlas": [
+    368,
+    181,
+    24,
+    24
+   ]
   }
  ]
 }

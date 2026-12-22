@@ -319,6 +319,8 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.hints_show("player_near");
         }),
+        ("hud_hint_tide", 30, |g| g.hints_show("tide")),
+        ("hud_hint_tide_bell", 30, |g| g.hints_show("tide_bell")),
         ("social_emote_wheel", 20, |g| {
             close_all(g);
             with_session(g, |_, s| Game::open_wheel(s, false));

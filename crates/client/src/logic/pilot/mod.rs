@@ -93,8 +93,24 @@ impl Skill {
     }
 }
 
+/// What a foe's telegraph (or running attack) asks of a player who reads it.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Threat {
+    /// Get out of reach: dash away.
+    #[default]
+    Strike,
+    /// Runs low over the floor (an oar's sweep, a snapping neck): jump as it comes.
+    Low,
+    /// Comes down in front: dash away early.
+    High,
+    /// A sweeping beam from a lamp at this x: run in under it.
+    Beam(f32),
+    /// A body bowling along the floor at this speed (px/s, signed): hop it as it comes.
+    Roll(f32),
+}
+
 /// A foe as the pilot sees it.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Foe {
     pub id: u32,
     pub feet: V2,
@@ -125,6 +141,12 @@ pub struct Foe {
     pub mode_left: f32,
     /// Where its attack is aimed (a leap's marked spot).
     pub aim: V2,
+    /// What its telegraph (`winding`) or its running roll / beam means.
+    pub threat: Threat,
+    /// Seconds left of its telegraph.
+    pub wind_left: f32,
+    /// Singing a healing song that a hit breaks.
+    pub chanting: bool,
 }
 
 /// Another player in the zone.
@@ -143,6 +165,8 @@ pub struct View {
     pub feet: V2,
     pub vel: V2,
     pub on_floor: bool,
+    /// Carried by deep water (the Slackwater's tides).
+    pub swimming: bool,
     pub facing: i8,
     pub hp: i32,
     pub max_hp: i32,
@@ -281,6 +305,8 @@ struct Mover {
     backoff: bool,
     /// The last search found no route.
     no_route: bool,
+    /// Jumping out of water: seconds jump stays held, and the way to steer.
+    leap: Option<(f32, f32)>,
 }
 
 pub struct Pilot {
@@ -301,6 +327,8 @@ pub struct Pilot {
     /// A dodge on its way: (seconds until it fires, direction).
     dodge: Option<(f32, f32)>,
     dodge_jump: bool,
+    /// Running in under a beam: (the lamp's x, seconds left of it).
+    under: Option<(f32, f32)>,
     /// Foes whose current telegraph was already judged (no second roll for the same one).
     judged: Vec<u32>,
     /// Shots noticed: (key, first seen, dodge decided: `None` until it threatens us).
@@ -349,6 +377,7 @@ impl Pilot {
             cast_slot: 0,
             dodge: None,
             dodge_jump: false,
+            under: None,
             judged: Vec::new(),
             shots_seen: Vec::new(),
             sidestep: None,
@@ -436,6 +465,7 @@ impl Pilot {
         if !v.alive {
             self.reset_route();
             self.dodge = None;
+            self.under = None;
             self.last = k;
             return k;
         }
@@ -481,16 +511,42 @@ impl Pilot {
             bk.potion |= k.potion;
             return self.finish(bk);
         }
+        // Under the lamp while its beam burns.
+        if let Some((x, t)) = &mut self.under {
+            *t -= dt;
+            let (x, left) = (*x, *t);
+            let beam = foes
+                .iter()
+                .any(|f| matches!(f.threat, Threat::Beam(_)) && f.alive);
+            if left <= 0.0 || (!beam && left < 1.6) {
+                self.under = None;
+            } else if (x - v.feet.x).abs() > 26.0 {
+                k.x((x - v.feet.x).signum());
+                self.mover.hop = None;
+                return self.finish(k);
+            }
+        }
         // Telegraphs in reach: dodge some of them.
         for f in &foes {
-            let near = if f.ranged {
-                (f.center - v.feet).length() < 190.0
-            } else {
+            let level = (f.feet.y - v.feet.y).abs() < 40.0;
+            let gap = (f.center.x - v.feet.x).abs();
+            let near = match f.threat {
+                Threat::Beam(_) => true,
+                // Seconds until it is here, less what it moved since we saw it: time to jump?
+                Threat::Roll(sp) if !f.winding => {
+                    let eta = (gap - f.half_w - 5.0) / sp.abs().max(1.0) - self.lag;
+                    (v.feet.x - f.center.x) * sp > 0.0 && level && eta < 0.2
+                }
+                _ if f.ranged => (f.center - v.feet).length() < 190.0,
+                Threat::Low | Threat::High => gap < 80.0 && level,
                 // (Measured from its body's edge: a boss is wide.)
-                (f.center.x - v.feet.x).abs() < 56.0 + (f.half_w - 12.0).max(0.0)
-                    && (f.feet.y - v.feet.y).abs() < 40.0 + (f.center.y - f.feet.y).abs() * 0.5
+                _ => {
+                    gap < 56.0 + (f.half_w - 12.0).max(0.0)
+                        && (f.feet.y - v.feet.y).abs() < 40.0 + (f.center.y - f.feet.y).abs() * 0.5
+                }
             };
-            if f.winding && near {
+            let act = f.winding || matches!(f.threat, Threat::Roll(_));
+            if act && near {
                 if !self.judged.contains(&f.id) {
                     self.judged.push(f.id);
                     let chance = if f.boss {
@@ -500,12 +556,31 @@ impl Pilot {
                     };
                     if self.dice.next() < chance && self.dodge.is_none() {
                         let away = if f.center.x > v.feet.x { -1.0 } else { 1.0 };
-                        // A shot: jump it a moment later (0 = sidestep with a dash now).
-                        self.dodge = Some((if f.ranged { 0.25 } else { 0.0 }, away));
-                        self.dodge_jump = f.ranged;
+                        // (What it saw is `lag` old: the blow lands that much sooner.)
+                        let left = (f.wind_left - self.lag).max(0.0);
+                        match f.threat {
+                            Threat::Beam(x) => self.under = Some((x, left + 1.9)),
+                            // Up just before the oar comes round.
+                            Threat::Low => {
+                                self.dodge = Some(((left - 0.1).max(0.0), 0.0));
+                                self.dodge_jump = true;
+                            }
+                            // Over the shell as it comes, down on top of it.
+                            Threat::Roll(sp) if !f.winding => {
+                                self.dodge = Some((0.0, -sp.signum()));
+                                self.dodge_jump = true;
+                            }
+                            // Still tucking in: nothing to dodge yet.
+                            Threat::Roll(_) => {}
+                            _ => {
+                                // A shot: jump it a moment later (0 = sidestep with a dash now).
+                                self.dodge = Some((if f.ranged { 0.25 } else { 0.0 }, away));
+                                self.dodge_jump = f.ranged;
+                            }
+                        }
                     }
                 }
-            } else if !f.winding {
+            } else if !act {
                 self.judged.retain(|id| *id != f.id);
             }
         }
@@ -885,7 +960,11 @@ impl Pilot {
     }
 
     fn pick_target(&self, v: &View, foes: &[Foe], fight: &Fight) -> Option<Foe> {
-        let dist = |f: &Foe| (f.feet.x - v.feet.x).abs() + (f.feet.y - v.feet.y).abs() * 1.5;
+        // A foe singing its friends better comes first (as if it stood that much closer).
+        let dist = |f: &Foe| {
+            (f.feet.x - v.feet.x).abs() + (f.feet.y - v.feet.y).abs() * 1.5
+                - if f.chanting { 120.0 } else { 0.0 }
+        };
         let ok = |f: &&Foe| !f.untouchable && !self.ignored.iter().any(|(id, _)| *id == f.id);
         let pool: Vec<&Foe> = match fight {
             Fight::Avoid => foes
@@ -1061,6 +1140,16 @@ impl Pilot {
                 self.mover.no_route = false;
             }
         }
+        if let Some((left, dir)) = self.mover.leap {
+            self.mover.leap = (left > dt && !v.on_floor).then_some((left - dt, dir));
+            let mut k = Keys::default();
+            k.x(dir);
+            k.jump = true;
+            return (k, false);
+        }
+        if v.swimming {
+            return self.swim(v, nav, to, tol, goal);
+        }
         if self.mover.hop.is_some() {
             return self.go_continue(v, nav);
         }
@@ -1185,6 +1274,70 @@ impl Pilot {
         (k, false)
     }
 
+    /// In deep water: make for the route's next real floor. The surface carries us, so the only
+    /// decisions are which way to paddle, when to jump out (the floor within a jump of the
+    /// surface; until then the tide is left to do the lifting) and when to hold Down for
+    /// something below.
+    fn swim(
+        &mut self,
+        v: &View,
+        nav: &mut Nav,
+        to: V2,
+        tol: f32,
+        goal: &dyn Fn(V2) -> bool,
+    ) -> (Keys, bool) {
+        /// What a jump from the surface climbs (px), with a little to spare.
+        const LEAP: f32 = 50.0;
+        let dt = v.dt.max(1e-4);
+        self.mover.hop = None;
+        self.mover.backoff = false;
+        self.mover.replan_t -= dt;
+        if self.mover.replan_t <= 0.0 {
+            self.mover.replan_t = 1.5;
+            if let Some(cur) = nav.swim_spot(v.feet) {
+                let g = |s: (i32, i32)| goal(nav::spot_feet(s));
+                self.mover.plan = nav.plan(cur, &g, to, 4_000).unwrap_or_default();
+                self.mover.no_route = self.mover.plan.is_empty();
+            }
+        }
+        // The first floor out of this water on the way (or the next basin over a sill), and
+        // where the route leaves for it.
+        let ashore = self
+            .mover
+            .plan
+            .iter()
+            .find(|e| !nav.afloat(e.to) || !nav.same_water(e.from, e.to))
+            .copied();
+        let aim = ashore.map_or(to, |e| nav::spot_feet(e.to));
+        let (dx, up) = (aim.x - v.feet.x, v.feet.y - aim.y);
+        let mut k = Keys::default();
+        if self.mover.plan.is_empty() {
+            // No route yet: float (the next plan is made on the surface), don't leap at walls.
+            return (k, false);
+        }
+        if up > LEAP {
+            // Too high yet: wait under the take-off for the tide (keep clear of ledges above).
+            let wait_x = ashore.map_or(aim.x, |e| e.x);
+            if (wait_x - v.feet.x).abs() > 4.0 {
+                k.x((wait_x - v.feet.x).signum());
+            }
+            return (k, false);
+        }
+        if dx.abs() > tol.clamp(2.0, 5.0) {
+            k.x(dx.signum());
+        }
+        if up < -20.0 && dx.abs() < 24.0 {
+            k.down = true;
+        } else if up > -6.0 && dx.abs() < 84.0 || dx.abs() > 6.0 && v.vel.x.abs() < 8.0 {
+            // Out onto it; or a wall is in the way: hop at it (jump let go of first).
+            if !self.last.jump {
+                self.mover.leap = Some((0.45, dx.signum()));
+                k.jump = true;
+            }
+        }
+        (k, false)
+    }
+
     /// Runs the hop in progress.
     fn go_continue(&mut self, v: &View, nav: &mut Nav) -> (Keys, bool) {
         let dt = v.dt.max(1e-4);
@@ -1278,6 +1431,7 @@ mod tests {
     /// frame of input lag, like key events), until it stands at `to` or time runs out.
     fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
         let c = Collider::new(z);
+        let tides = crate::logic::tide::tides(z);
         let params = MoveParams::default();
         let mut nav = Nav::new(z, params, &[]);
         let mut pilot = Pilot::new(Skill::COMPETENT, 7, params);
@@ -1293,7 +1447,9 @@ mod tests {
         };
         while t < secs {
             let on_floor = c.on_floor(x, feet);
+            ctl.water = crate::logic::tide::water_at(&tides, V2::new(x, feet), f64::from(t), 0.0);
             let v = View {
+                swimming: ctl.water.deep() && !on_floor,
                 t,
                 dt,
                 feet: V2::new(x, feet),
@@ -1313,6 +1469,7 @@ mod tests {
                 jump_pressed: held.jump && !prev.jump,
                 jump_held: held.jump,
                 dash_pressed: held.dash && !prev.dash,
+                down: held.down,
                 ..Default::default()
             };
             prev = held;
@@ -1355,6 +1512,60 @@ mod tests {
     }
 
     #[test]
+    fn the_pilot_rides_a_tide_up_to_a_ledge_and_never_sticks_in_the_water() {
+        let z = ZoneDef::parse(
+            "zone t\nname T\nbiome tide\nmap 0 0\nlegend t tide 8 1 6 14\ngrid\n\
+             ################\n\
+             #..............#\n\
+             #..............#\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #t.P.....#######\n\
+             ################\nend\n",
+        )
+        .unwrap();
+        let ledge = V2::new(12.5 * 16.0, 48.0);
+        let (ok, at, st) = walk(&z, z.spawn, ledge, 45.0);
+        assert!(ok, "up: stuck at {at:?}, {st:?}");
+        let bed = V2::new(2.5 * 16.0, 160.0);
+        let (ok, at, st) = walk(&z, ledge, bed, 45.0);
+        assert!(ok, "down: stuck at {at:?}, {st:?}");
+    }
+
+    /// The Tidelocks the way the smoke test's route bot goes: up both locks to the lever, back
+    /// to the lock gate's side.
+    #[test]
+    fn the_pilot_rides_the_tidelocks() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../godot/levels/tidelocks.zone"
+        );
+        let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let lever = z
+            .objects
+            .iter()
+            .filter(|o| o.kind == crate::logic::zone::ObjKind::Lever)
+            .map(|o| o.feet())
+            .max_by(|a, b| a.x.total_cmp(&b.x))
+            .unwrap();
+        let (ok, at, st) = walk(&z, z.exit('1').unwrap().arrival, lever, 120.0);
+        assert!(
+            ok,
+            "to the lever: stuck at {at:?} (wanted {lever:?}), {st:?}"
+        );
+        let out = z.exit('2').unwrap().arrival;
+        let (ok, at, st) = walk(&z, lever, out, 120.0);
+        assert!(
+            ok,
+            "to the way out: stuck at {at:?} (wanted {out:?}), {st:?}"
+        );
+    }
+
+    #[test]
     fn the_pilot_walks_every_trial_room_end_to_end_with_real_keys() {
         for k in TrialKind::ALL {
             let z = room(k);
@@ -1363,6 +1574,161 @@ mod tests {
             let to = V2::new(far_x, z.spawn.y);
             let (ok, at, st) = walk(&z, z.spawn, to, 90.0);
             assert!(ok, "{k:?}: stuck at {at:?} (wanted {to:?}), {st:?}");
+        }
+    }
+
+    /// A pilot that always dodges what it reads, on an open floor at x = 200, facing one foe.
+    fn reads(foe: Foe, secs: f32) -> Vec<(f32, Keys)> {
+        let z = room(TrialKind::ALL[0]);
+        let mut nav = Nav::new(&z, MoveParams::default(), &[]);
+        let skill = Skill {
+            dodge: 1.0,
+            ..Skill::COMPETENT
+        };
+        let mut p = Pilot::new(skill, 3, MoveParams::default());
+        let mut out = Vec::new();
+        let calm = Foe {
+            winding: false,
+            threat: Threat::Strike,
+            ..foe
+        };
+        for i in 0..((secs + 0.5) * 60.0) as u32 {
+            let t = i as f32 / 60.0;
+            // The telegraph starts half a second in.
+            let seen = if t < 0.5 {
+                calm
+            } else {
+                Foe {
+                    wind_left: (foe.wind_left - (t - 0.5)).max(0.0),
+                    ..foe
+                }
+            };
+            let v = View {
+                t,
+                dt: 1.0 / 60.0,
+                feet: V2::new(200.0, 160.0),
+                on_floor: true,
+                facing: 1,
+                hp: 100,
+                max_hp: 100,
+                alive: true,
+                reach: 30.0,
+                foes: vec![seen],
+                ..Default::default()
+            };
+            let k = p.tick(&v, &mut nav, &Order::default());
+            if t >= 0.5 {
+                out.push((t - 0.5, k));
+            }
+        }
+        out
+    }
+
+    fn foe_at(dx: f32) -> Foe {
+        let feet = V2::new(200.0 + dx, 160.0);
+        Foe {
+            id: 1,
+            feet,
+            center: feet - V2::new(0.0, 14.0),
+            half_w: 10.0,
+            alive: true,
+            aggro: true,
+            winding: true,
+            wind_left: 0.55,
+            hp: 50,
+            max_hp: 50,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn it_jumps_a_sweep_late_and_dashes_from_an_overhead_early() {
+        let low = reads(
+            Foe {
+                threat: Threat::Low,
+                ..foe_at(34.0)
+            },
+            0.6,
+        );
+        let (at, k) = low.iter().find(|(_, k)| k.jump).expect("jumps the sweep");
+        assert!((0.35..0.56).contains(at) && !k.dash, "as it comes: {at}");
+        let high = reads(
+            Foe {
+                threat: Threat::High,
+                ..foe_at(34.0)
+            },
+            0.6,
+        );
+        let (at, k) = high.iter().find(|(_, k)| k.dash).expect("dashes away");
+        assert!(k.left && !k.right, "away from it");
+        // Never sooner than it can see it.
+        assert!((0.15..0.4).contains(at), "{at}");
+    }
+
+    #[test]
+    fn it_runs_in_under_a_beam() {
+        let foe = Foe {
+            threat: Threat::Beam(320.0),
+            wind_left: 1.0,
+            half_w: 42.0,
+            ..foe_at(130.0)
+        };
+        let keys = reads(foe, 1.0);
+        let (at, _) = keys.iter().find(|(_, k)| k.right).expect("runs in");
+        assert!((0.15..0.4).contains(at), "after a reaction: {at}");
+        assert!(keys.iter().all(|(_, k)| !k.left));
+        assert!(keys.last().unwrap().1.right, "and keeps going");
+    }
+
+    #[test]
+    fn it_hops_a_rolling_shell_only_as_it_arrives() {
+        let shell = |dx: f32, sp: f32| Foe {
+            winding: false,
+            shielded: true,
+            aggro: false,
+            threat: Threat::Roll(sp),
+            ..foe_at(dx)
+        };
+        let jumps = |f| reads(f, 0.6).iter().any(|(_, k)| k.jump);
+        assert!(jumps(shell(90.0, -205.0)), "coming");
+        assert!(!jumps(shell(90.0, 205.0)), "rolling away");
+        assert!(!jumps(shell(190.0, -205.0)), "still far off");
+    }
+
+    #[test]
+    fn a_singing_choir_is_fought_first() {
+        let p = Pilot::new(Skill::COMPETENT, 1, MoveParams::default());
+        let v = View {
+            feet: V2::new(200.0, 160.0),
+            ..Default::default()
+        };
+        let calm = |id, dx| Foe {
+            id,
+            winding: false,
+            ..foe_at(dx)
+        };
+        let far = calm(2, 110.0);
+        let pick = |foes: &[Foe]| p.pick_target(&v, foes, &Fight::Around(150.0)).unwrap().id;
+        assert_eq!(pick(&[calm(1, 30.0), far]), 1, "the nearest");
+        let sings = Foe {
+            chanting: true,
+            ..far
+        };
+        assert_eq!(pick(&[calm(1, 30.0), sings]), 2);
+    }
+
+    /// The Weeping Steps' still pools: out over the planks, pillar by pillar, to the quay.
+    #[test]
+    fn the_pilot_gets_out_of_still_pools() {
+        let path = format!(
+            "{}/../../godot/levels/weeping_steps.zone",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let exit = z.exit('2').unwrap().arrival;
+        for x in [560.0, 677.0, 725.0, 830.0] {
+            let (ok, at, _) = walk(&z, V2::new(x, 818.0), exit, 60.0);
+            assert!(ok, "from the pool at {x}: stuck at {at:?}");
         }
     }
 }

@@ -20,6 +20,9 @@ use super::skills::migrate::{Legacy, migrate};
 use super::stats::{Stat, WeaponClass};
 use crate::nodes::sheet_sprite::enemy_kind_id as kind_id_for_key;
 
+/// The skill cap: zones above it are met by a character at the cap in gear of the zone's level.
+const LEVEL_CAP: u16 = 50;
+
 /// Share of swings that connect, airborne share of hits, pogo share of hits.
 const ACCURACY: f64 = 0.65;
 const AIRBORNE: f64 = 0.3;
@@ -33,25 +36,29 @@ pub fn gear(c: &mut Character, ilvl: u16) {
         (EquipSlot::Body, 301),
         (EquipSlot::Legs, 401),
     ] {
-        let mut it = Item::new(def, 1);
-        it.rarity = Rarity::Uncommon;
-        it.ilvl = ilvl;
-        let mut k = u32::from(ilvl);
-        it.affixes = roll_affixes(Rarity::Uncommon, ilvl, |n| {
-            k = k.wrapping_mul(2_654_435_761).wrapping_add(7);
-            k % n
-        });
-        c.equipment.insert(slot, it);
+        wear(c, slot, def, Rarity::Uncommon, ilvl);
     }
 }
 
-/// A typical character of Combat level `level`: its core skills at that level, the others
-/// at half, every tree spent in its default order (the same shape the old-save migration
-/// produces), uncommon gear of its level.
+pub fn wear(c: &mut Character, slot: EquipSlot, def: u16, rarity: Rarity, ilvl: u16) {
+    let mut it = Item::new(def, 1);
+    it.rarity = rarity;
+    it.ilvl = ilvl;
+    let mut k = u32::from(ilvl);
+    it.affixes = roll_affixes(rarity, ilvl, |n| {
+        k = k.wrapping_mul(2_654_435_761).wrapping_add(7);
+        k % n
+    });
+    c.equipment.insert(slot, it);
+}
+
+/// A typical character for a zone of `level`: its core skills at that level (at most the
+/// cap), the others at half, every tree spent in its default order (the same shape the
+/// old-save migration produces), uncommon gear of the zone's level.
 pub fn typical(level: u16) -> Character {
     let mut c = Character::new("Sim");
     c.skills = migrate(&Legacy {
-        level,
+        level: level.min(LEVEL_CAP),
         weapon: Some(WeaponClass::ShortBlade),
         ..Default::default()
     });
@@ -230,6 +237,8 @@ pub fn uptime(key: &str) -> f64 {
         return match key {
             "soughmother" => 0.6,
             "kilnwraith" => 0.65,
+            // It walks the floor, but its surges lift everyone off it.
+            "falselight" => 0.8,
             _ => 0.85,
         };
     }
@@ -240,6 +249,14 @@ pub fn uptime(key: &str) -> f64 {
         "cairnwarden" => 0.5,
         "galeshrike" => 0.6,
         "hushpiper" => 0.85,
+        // Slackwater: a rolling shell turns hits, a cuttle jets out of reach, a choir hides
+        // behind its allies, an oarsman wants reading; a bell is left alone as it tolls.
+        "ballastback" => 0.6,
+        "inkcuttle" => 0.65,
+        "brinechoir" => 0.75,
+        "oarsman" | "ferrymaster" => 0.85,
+        "knelljelly" => 0.75,
+        "wicklure" => 0.85,
         _ => 1.0,
     }
 }
@@ -299,6 +316,7 @@ pub fn bosses() -> Vec<(String, f64, u16)> {
         ("colossus", "shardcrown_arena"),
         ("kilnwraith", "wraith_arena"),
         ("soughmother", "sough_arena"),
+        ("falselight", "false_harbour"),
     ];
     catalog()
         .kinds

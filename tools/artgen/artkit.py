@@ -8,7 +8,7 @@ hand-placed details go on top.
 The public API, kept small and stable (add, don't change: every sheet depends on it):
 
 - ramps      INK, STONE ... VIOLET (dark -> light, 6 tones), `ramp()`, `hx()`
-- geometry   `spline`, `xform`, `sin`, `cos`, `polar`
+- geometry   `spline`, `xform`, `sin`, `cos`, `polar`, for arrays `nsin`, `ncos`
 - canvas     `Spr`: masks (`blob poly ell limb line rect px`), paint (`solid put stamp over`),
              finish (`outline`, `selout`)
 - shading    `form` (brightness of an inflated shape), `merge_specks`, `dither` (backdrops only)
@@ -72,6 +72,15 @@ def sin(rad):
 
 def cos(rad):
     return round(math.cos(rad), 9)
+
+
+def nsin(rad):
+    """`sin` for whole arrays (np.sin differs in the last bits between processors)."""
+    return np.round(np.sin(rad), 9)
+
+
+def ncos(rad):
+    return np.round(np.cos(rad), 9)
 
 
 def polar(cx, cy, r, deg):

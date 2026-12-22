@@ -958,12 +958,17 @@ pub fn simulate_human(game: &mut MiniGame, err: f32, reaction: f32, seed: u32) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::logic::prof::data::prof;
+    use crate::logic::prof::data::{MAX_TIER, prof};
 
     fn game(kind: GameKind, tier: u8, seed: u32) -> MiniGame {
         let p = prof();
         let fish = match kind {
-            GameKind::Reel => p.fish(1021 + u16::from(tier.min(6) - 1)),
+            // (The hardest fish of each tier's pools.)
+            GameKind::Reel => p.fish(match tier {
+                1..=6 => 1020 + u16::from(tier),
+                7 => 1028,
+                _ => 1030,
+            }),
             _ => None,
         };
         MiniGame::new(&p.tuning, kind, tier, 0, fish, seed)
@@ -977,7 +982,7 @@ mod tests {
             GameKind::Reel,
             GameKind::Pry,
         ] {
-            for tier in 1..=7 {
+            for tier in 1..=MAX_TIER {
                 for seed in 1..20 {
                     let mut g = game(kind, tier, seed);
                     let (st, secs) = simulate(&mut g, None);
@@ -1093,7 +1098,7 @@ mod tests {
             GameKind::Pry,
             GameKind::Reel,
         ] {
-            for tier in 1..=7 {
+            for tier in 1..=MAX_TIER {
                 let (steady, sq) = rate(kind, tier, 0.04);
                 let (sloppy, lq) = rate(kind, tier, 0.15);
                 println!(

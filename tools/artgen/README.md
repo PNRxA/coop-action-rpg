@@ -70,7 +70,8 @@ front forearm show over a jacket while the engine just stacks PNGs in a fixed or
 ### Adding a variant
 Write `def robe(sk, cv): ...` in the part's `redraw/doll_*.py` (garments: `doll_garment.py`, cloth:
 `doll_cloth.py`, head pieces: an `Art` grid in the head frame, rules in `doll_kit.py`) and append a row
-to the module's table: numbers are saved, so append only. Look at it with `doll_look.py`, run
+to the module's table: numbers are saved, so append only. In the layers `redraw/doll_tide.py` adds to
+(cape, bottom, top, hip, face_acc, headgear) its `ROWS` come last: new rows go there. Look at it with `doll_look.py`, run
 `doll_check.py <layer>`, regenerate. Add a matching icon if it is an item: its id at the end of
 `icon_names.py`, its stamp in `redraw/icons_*.py`.
 New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).

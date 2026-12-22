@@ -93,6 +93,11 @@ impl Projectile {
         if self.age >= self.life {
             return Step::Expired;
         }
+        // A standing area (a toll's ring, an ink cloud, a puff of salt) only ends by its life:
+        // the floor and walls it overlaps don't burst it.
+        if !self.ground && self.vel == V2::ZERO && self.gravity == 0.0 {
+            return Step::Flying;
+        }
         self.vel.y += self.gravity * dt;
         self.pos += self.vel * dt;
         // Ground waves only stop at walls: probe their upper part (the floor under them is fine).
@@ -257,5 +262,33 @@ mod tests {
             }
         }
         assert_eq!(r, Step::Expired);
+    }
+
+    #[test]
+    fn a_standing_area_is_not_burst_by_the_floor_it_overlaps() {
+        use crate::logic::enemy_ai::{projectile_def, projectile_id};
+        // A toll rung 14 px over the floor, next to a wall.
+        let solids = [
+            Rect::new(-200.0, 14.0, 400.0, 32.0),
+            Rect::new(12.0, -100.0, 32.0, 200.0),
+        ];
+        for key in ["knell_ring", "ink_cloud", "salt_puff"] {
+            let mut p = {
+                let def = projectile_def(projectile_id(key)).unwrap();
+                Projectile::new(def, V2::ZERO, V2::ZERO, 0.0)
+            };
+            let mut n = 0;
+            let end = loop {
+                n += 1;
+                match p.step(1.0 / 60.0, &solids) {
+                    Step::Flying => {}
+                    s => break s,
+                }
+            };
+            assert!(
+                matches!(end, Step::Expired) && n > 3,
+                "{key}: {end:?} after {n}"
+            );
+        }
     }
 }

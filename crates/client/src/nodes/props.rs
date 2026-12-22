@@ -14,6 +14,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite, manifest};
+use super::water::{Turn, WaterBody};
 use super::zone_view::z;
 use super::{gv, layers};
 use crate::logic::interact::{Candidate, Source};
@@ -91,6 +92,12 @@ pub enum PropEvent {
         damage: i32,
         pos: V2,
     },
+    /// A tide near the player turned (`nodes/water.rs`): its bell, its rise, its ebb. `pos`:
+    /// where it sounds from (the basin's bell if it has one, else its surface).
+    Tide {
+        turn: super::water::Turn,
+        pos: V2,
+    },
     /// Interact pressed at the Sounding well (the endgame).
     SoundingUsed {
         pos: V2,
@@ -130,6 +137,10 @@ pub struct PropCtx<'a> {
     pub enemies_cleared: bool,
     /// Spawn point and alive flag of every enemy (room gates), dormant boss minions excluded.
     pub enemies: &'a [(V2, bool)],
+    /// A screenshot tour shows the whole zone: draw every basin, however far.
+    pub wide_view: bool,
+    /// The zone boss's flood, 0..1 (`flood` basins).
+    pub flood: f32,
     /// Ids of props this player already used (chests, levers, gates, shrines).
     pub used: &'a mut HashSet<String>,
 }
@@ -176,6 +187,17 @@ enum Kind {
     },
     Conveyor,
     Decor(String),
+    /// A tide bell or gauge (`prop tide_bell` / `prop tide_gauge`): rings when the nearest tide
+    /// is about to turn (its index in `ZoneProps::water`).
+    TideBell {
+        basin: usize,
+    },
+    /// A moored boat or a light adrift inside a basin: rides its surface, `draft` px deep.
+    Afloat {
+        name: String,
+        basin: usize,
+        draft: f32,
+    },
     /// Galewell gust lane (`logic/wind.rs`): streaks over the lane show its stage.
     Gust {
         current: crate::logic::wind::Current,
@@ -207,6 +229,9 @@ pub enum PropLight {
     Vent,
     Furnace,
     Crucible,
+    /// Slackwater: a lantern on a post (or a moored boat's), a light adrift.
+    HarbourLamp,
+    DrownedLight,
 }
 
 /// Crumbling ledge life cycle.
@@ -250,6 +275,8 @@ struct Prop {
 
 pub struct ZoneProps {
     props: Vec<Prop>,
+    /// The zone's tides and floods (Slackwater).
+    water: Vec<WaterBody>,
     /// Lever chars pulled by someone else (shared state); their gates open next tick.
     pending_pulls: Vec<char>,
 }
@@ -337,8 +364,50 @@ impl ZoneProps {
                 Self::show_done(p);
             }
         }
+        let water = WaterBody::all(zone, parent);
+        // Each tide bell belongs to the nearest basin that moves.
+        for p in &mut props {
+            if let Kind::TideBell { basin } = &mut p.kind {
+                let gap = |w: &WaterBody| (w.tide.area().center().x - p.pos.x).abs();
+                *basin = water
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, w)| !w.tide.is_still() && !w.tide.flood)
+                    .min_by(|(_, a), (_, b)| gap(a).total_cmp(&gap(b)))
+                    .map_or(usize::MAX, |(i, _)| i);
+            }
+        }
+        // Boats and drowned lights placed in a basin ride its surface.
+        for p in &mut props {
+            let Kind::Decor(name) = &p.kind else {
+                continue;
+            };
+            let draft = match name.as_str() {
+                "ferry_boat" => 9.0,
+                "drowned_light" => -5.0,
+                _ => continue,
+            };
+            let inside = |w: &WaterBody| {
+                let a = w.tide.area();
+                !w.tide.flood
+                    && p.pos.x >= a.pos.x
+                    && p.pos.x <= a.pos.x + a.size.x
+                    && p.pos.y >= a.pos.y
+                    && p.pos.y <= w.tide.floor_y + 1.0
+            };
+            if let Some(basin) = water.iter().position(inside) {
+                // (In front of the water's fill, like the characters.)
+                p.node.set_z_index(z::PROPS);
+                p.kind = Kind::Afloat {
+                    name: name.clone(),
+                    basin,
+                    draft,
+                };
+            }
+        }
         Self {
             props,
+            water,
             pending_pulls: Vec::new(),
         }
     }
@@ -392,7 +461,11 @@ impl ZoneProps {
             return Some(Prop {
                 id: o.id.clone(),
                 pos: o.feet(),
-                kind: Kind::Decor(name.clone()),
+                kind: if matches!(name.as_str(), "tide_bell" | "tide_gauge") {
+                    Kind::TideBell { basin: usize::MAX }
+                } else {
+                    Kind::Decor(name.clone())
+                },
                 sprite,
                 node,
                 done: false,
@@ -877,9 +950,21 @@ impl ZoneProps {
                     Kind::Vent { .. } => PropLight::Vent,
                     Kind::Decor(name) if name == "furnace" => PropLight::Furnace,
                     Kind::Decor(name) if name == "crucible" => PropLight::Crucible,
+                    Kind::Decor(name) if name == "harbour_lamp" => PropLight::HarbourLamp,
+                    Kind::Decor(name) | Kind::Afloat { name, .. } if name == "drowned_light" => {
+                        PropLight::DrownedLight
+                    }
                     _ => return None,
                 };
-                Some((i, p.pos, k))
+                // (A floating light's glow is fixed at the mean water line.)
+                let pos = match &p.kind {
+                    Kind::Afloat { basin, .. } => self.water.get(*basin).map_or(p.pos, |w| {
+                        let mean = (w.tide.low + w.tide.high) / 2.0;
+                        V2::new(p.pos.x, w.tide.floor_y - mean)
+                    }),
+                    _ => p.pos,
+                };
+                Some((i, pos, k))
             })
             .collect()
     }
@@ -923,11 +1008,32 @@ impl ZoneProps {
         a
     }
 
+    /// The water around `feet` (tides and the boss's flood) for the player's movement.
+    pub fn water_at(&self, feet: V2, clock: f64, flood: f32) -> crate::logic::tide::Water {
+        self.water
+            .iter()
+            .map(|w| w.water_at(feet, clock, flood))
+            .fold(crate::logic::tide::Water::default(), |a, b| a.max(b))
+    }
+
+    /// Does this zone have any water? (Nothing to look up otherwise.)
+    pub fn has_water(&self) -> bool {
+        !self.water.is_empty()
+    }
+
     /// Feet position of the Sounding well, if the zone has one.
     pub fn sounding(&self) -> Option<V2> {
         self.props
             .iter()
             .find(|p| matches!(p.kind, Kind::Sounding))
+            .map(|p| p.pos)
+    }
+
+    /// Feet of the levers nobody pulled yet.
+    pub fn levers_left(&self) -> impl Iterator<Item = V2> {
+        self.props
+            .iter()
+            .filter(|p| matches!(p.kind, Kind::Lever { .. }) && !p.done)
             .map(|p| p.pos)
     }
 
@@ -1014,6 +1120,23 @@ impl ZoneProps {
         let target = ctx.target;
         let any_interact = ctx.interact;
 
+        // Tides: the water follows the clock; a turn near the player rings its bell.
+        for i in 0..self.water.len() {
+            let w = &mut self.water[i];
+            let Some(turn) = w.tick(ctx.clock, ctx.flood, feet, ctx.wide_view) else {
+                continue;
+            };
+            let mut pos = w.voice(feet, ctx.clock, ctx.flood);
+            if turn == Turn::Bell {
+                for p in &self.props {
+                    if matches!(p.kind, Kind::TideBell { basin } if basin == i) {
+                        pos = p.pos + V2::new(0.0, -24.0);
+                    }
+                }
+            }
+            ev.push(PropEvent::Tide { turn, pos });
+        }
+
         for (idx, p) in self.props.iter_mut().enumerate() {
             let interact = any_interact && target == Some(idx);
             let focused = target == Some(idx);
@@ -1094,9 +1217,18 @@ impl ZoneProps {
                     if !p.done && *trigger == GateTrigger::Clear && ctx.enemies_cleared {
                         p.done = true;
                     }
-                    if let GateTrigger::Room(tiles) = trigger
+                    let latch = matches!(trigger, GateTrigger::RoomLatch(_));
+                    if let GateTrigger::Room(tiles) | GateTrigger::RoomLatch(tiles) = trigger
                         && !p.done
-                        && crate::logic::zone::room_cleared(p.pos, *tiles, ctx.enemies)
+                        && (crate::logic::zone::room_cleared(p.pos, *tiles, ctx.enemies)
+                            || (latch
+                                && ctx.player_alive
+                                && crate::logic::zone::latch_opens(
+                                    p.pos,
+                                    ctx.player_feet,
+                                    *tiles,
+                                    ctx.enemies,
+                                )))
                     {
                         p.done = true;
                     }
@@ -1286,6 +1418,34 @@ impl ZoneProps {
                             Stage::Calm => 0.05,
                         };
                         c.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+                    }
+                }
+                Kind::Afloat { basin, draft, .. } => {
+                    if let Some(w) = self.water.get(*basin) {
+                        let y = (w.tide.surface_y(ctx.clock, ctx.flood) + *draft).round();
+                        if y != p.pos.y {
+                            p.pos.y = y;
+                            p.node.set_position(gv(p.pos));
+                        }
+                    }
+                }
+                Kind::TideBell { basin } => {
+                    // The bell rings from the turn until the water has risen; a gauge's lamp
+                    // stands low, climbs and stands high with it.
+                    use crate::logic::tide::Stage;
+                    let stage = self
+                        .water
+                        .get(*basin)
+                        .map_or(Stage::Still, |w| w.tide.stage(ctx.clock));
+                    let want = match stage {
+                        Stage::Turning | Stage::Rising => ["ring", "turning"],
+                        Stage::High => ["idle", "high"],
+                        _ => ["idle", "low"],
+                    };
+                    if let Some(s) = &mut p.sprite
+                        && let Some(a) = want.into_iter().find(|a| s.has_anim(a))
+                    {
+                        s.play(a);
                     }
                 }
                 Kind::Sounding => {
@@ -1490,6 +1650,7 @@ mod tests {
             assert_eq!(g.rect("collision"), plain.rect("collision"));
         }
         let rows = &sheets["door_surround"].animations;
+        assert!(sheets.contains_key("gate_tide") && rows.contains_key("tide"));
         for kind in [ObjKind::TrialGate, ObjKind::Lodge(LodgeObj::Door)] {
             assert!(rows.contains_key(surround_row(&kind, "ruins").unwrap()));
         }

@@ -118,6 +118,12 @@ pub mod ev {
     pub const KINDRED_STRIKE: &str = "kindred_strike";
     pub const SHARED_HEARTH: &str = "shared_hearth_loop";
     pub const AMBIENCE_GALE: &str = "ambience_gale";
+    // The Slackwater's tides (`nodes/water.rs`).
+    pub const TIDE_BELL: &str = "tide_bell";
+    pub const TIDE_RISE: &str = "tide_rise";
+    pub const WATER_SPLASH: &str = "water_splash";
+    pub const WATER_KICK: &str = "water_kick";
+    pub const AMBIENCE_TIDE: &str = "ambience_tide";
     // Polish round: cues that had no sound or borrowed an unrelated one.
     pub const TRADE_OPEN: &str = "trade_open";
     pub const TRADE_READY: &str = "trade_ready";
@@ -239,10 +245,12 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::ui(-6.0, 0.04)
         },
         RARE_ITEM => EventMix::ui(-3.0, 0.3),
-        AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY | AMBIENCE_GALE => EventMix {
-            bus: Bus::Ambience,
-            ..EventMix::ui(-8.0, 0.0)
-        },
+        AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY | AMBIENCE_GALE | AMBIENCE_TIDE => {
+            EventMix {
+                bus: Bus::Ambience,
+                ..EventMix::ui(-8.0, 0.0)
+            }
+        }
         "hazard_conveyor" => EventMix {
             max_distance: 300.0,
             ..EventMix::sfx(-14.0, 1, 0.0)
@@ -251,6 +259,12 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             max_distance: 320.0,
             ..EventMix::sfx(-9.0, 3, 0.1)
         },
+        ev::TIDE_BELL | ev::TIDE_RISE => EventMix {
+            max_distance: 420.0,
+            ..EventMix::sfx(-8.0, 2, 0.4)
+        },
+        ev::WATER_SPLASH => EventMix::sfx(-8.0, 3, 0.12),
+        ev::WATER_KICK => EventMix::sfx(-11.0, 2, 0.1),
         "swarm_buzz" | "burrower_dig" => EventMix {
             max_distance: 240.0,
             ..EventMix::sfx(-13.0, 2, 1.2)
@@ -447,6 +461,8 @@ pub enum Track {
     Boss2,
     /// The third boss's own theme (the Soughmother).
     Boss3,
+    /// The fourth boss's own theme (the Falselight).
+    Boss4,
 }
 
 impl Track {
@@ -458,6 +474,7 @@ impl Track {
             Track::Combat | Track::Boss => "combat_boss",
             Track::Boss2 => "boss_kilnwraith",
             Track::Boss3 => "boss_soughmother",
+            Track::Boss4 => "boss_falselight",
         }
     }
 
@@ -483,6 +500,7 @@ pub fn explore_track(biome: &str) -> &'static str {
         "crystal" => "exploration_caverns",
         "foundry" => "exploration_foundry",
         "gale" => "exploration_gale",
+        "tide" => "exploration_tide",
         // Lanternrest (the start zone) has its own theme.
         "hub" => "exploration_hub",
         _ => "exploration_ruins",
@@ -495,6 +513,7 @@ pub fn ambience_event(biome: &str) -> &'static str {
         "crystal" => ev::AMBIENCE_CRYSTAL,
         "foundry" => ev::AMBIENCE_FOUNDRY,
         "gale" => ev::AMBIENCE_GALE,
+        "tide" => ev::AMBIENCE_TIDE,
         _ => ev::AMBIENCE_CAVE,
     }
 }
@@ -860,7 +879,7 @@ mod tests {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }
         // Every biome has its music, ambience and footsteps.
-        for biome in ["ruins", "crystal", "foundry", "gale"] {
+        for biome in ["ruins", "crystal", "foundry", "gale", "tide"] {
             assert!(bank.get(ambience_event(biome)).unwrap().looping, "{biome}");
             assert_eq!(
                 bank.get(ambience_event(biome)).unwrap().mix.bus,
@@ -897,10 +916,11 @@ mod tests {
             Track::Combat,
             Track::Boss2,
             Track::Boss3,
+            Track::Boss4,
         ] {
             assert!(tracks.contains_key(t.manifest_name()), "{t:?}");
         }
-        for biome in ["ruins", "crystal", "foundry", "gale"] {
+        for biome in ["ruins", "crystal", "foundry", "gale", "tide"] {
             let name = Track::Explore.name_in(biome);
             assert!(tracks[name].loop_end.is_some(), "{biome}: {name}");
         }

@@ -236,7 +236,7 @@ fn apply_access(t: &mut Gd<Theme>) {
             1.0,
         );
         t.set_stylebox("normal", "FeedLabel", &feed);
-        t.set_stylebox("normal", "MapLabel", &feed);
+        t.set_stylebox("normal", "MapLabel", &map_strip());
         let toast = solid(Color::from_rgb(0.04, 0.03, 0.06), COL_ACCENT, 1, 4.0);
         t.set_stylebox("panel", "ToastPanel", &toast);
         let hint = solid(Color::from_rgb(0.02, 0.04, 0.05), COL_HINT, 1, 5.0);
@@ -718,16 +718,7 @@ fn build_theme() -> Gd<Theme> {
     t.set_font_size("font_size", "FeedLabel", FONT_SMALL);
     // The same strip for the world map's names (dense: keeps the small font with Larger text).
     t.set_type_variation("MapLabel", "Label");
-    t.set_stylebox(
-        "normal",
-        "MapLabel",
-        &kit_or(
-            "hud_strip",
-            Color::from_rgba(0.03, 0.02, 0.06, 0.55),
-            Color::TRANSPARENT_BLACK,
-            1.0,
-        ),
-    );
+    t.set_stylebox("normal", "MapLabel", &map_strip());
     t.set_font_size("font_size", "MapLabel", FONT_SMALL);
     t.set_type_variation("HintLabel", "Label");
     t.set_color("font_color", "HintLabel", COL_HINT);
@@ -1007,4 +998,14 @@ pub fn details_text(min_width: f32, line_separation: i32) -> Gd<godot::classes::
     rt.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
     rt.add_theme_constant_override("line_separation", line_separation);
     rt
+}
+
+/// The tight dark strip behind a world map name: the map is dense, so it hugs the text.
+fn map_strip() -> Gd<StyleBoxFlat> {
+    let mut b = StyleBoxFlat::new_gd();
+    b.set_bg_color(Color::from_rgba(0.03, 0.02, 0.06, 0.72));
+    b.set_content_margin_all(0.0);
+    b.set_content_margin(godot::builtin::Side::LEFT, 2.0);
+    b.set_content_margin(godot::builtin::Side::RIGHT, 1.0);
+    b
 }

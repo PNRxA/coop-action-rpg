@@ -92,6 +92,12 @@ impl Game {
         {
             due.push("relic_slot");
         }
+        if s.zone.wet.swimming {
+            due.push("tide");
+        }
+        if s.zone.wet.bell_at.is_some_and(|t| s.time - t < 4.0) {
+            due.push("tide_bell");
+        }
         let prompt = s.zone.prompt.unwrap_or_default();
         if prompt.contains("waypoint") {
             due.push("waypoint");

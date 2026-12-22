@@ -63,3 +63,14 @@ hub-idle-low      nodes_max            <= 450    # 332
 combat-solo-low   nodes_max            <= 800    # 558
 hub-idle-low      orphans              <= 0
 combat-solo-low   orphans              <= 0
+
+# The Slackwater: its busiest zone (two tidal basins, 20 foes respawning) and the Falselight's
+# flooding harbour.
+combat-tide   sys_ms.tick.avg          <= 2.5    # 0.61
+combat-tide   allocs_per_frame.p50     <= 120    # 33
+combat-tide   nodes_max                <= 800    # 536
+combat-tide   orphans                  <= 0
+boss4         sys_ms.tick.avg          <= 2.0    # 0.25
+boss4         allocs_per_frame.p50     <= 120    # 31
+boss4         nodes_max                <= 600    # 354
+boss4         orphans                  <= 0

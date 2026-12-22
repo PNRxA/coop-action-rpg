@@ -32,7 +32,7 @@ tree. New effect kinds (per skill: they act on the tree's own skill): `yield_pct
 
 Placed in zone files (`node <id> [rich]` in a legend, or `place <x> <y> node <id>`; see
 [LEVELS.md](LEVELS.md)). Node kinds are data (`professions.json` `nodes`): skill, check,
-tier 1-6, level needed, base XP, respawn seconds, yield / extras / rare finds (per mille), pool
+tier 1-8, level needed, base XP, respawn seconds, yield / extras / rare finds (per mille), pool
 catch tables.
 
 - **Per-player copies.** Every player harvests their own copy: the harvest time is saved per
@@ -56,6 +56,8 @@ catch tables.
 | Ruins (hub ... Ivy Cistern) | Copper Vein 1, Iron Lode 10 | Moss Patch 1, Hearthleaf Tuft 5, Bellcap Cluster 12 (ledges) | Mud Pool 1, Deep Pool 8 | Root Tangle 1, Rotted Wagon 10 |
 | Crystal (Hollow Drop ... Glimmerdeep) | Prism Seam 18, Glowquartz Seam 26 | Glimmercap Ring 18 (ledges), Prismbloom 28 (fragile) | Glow Pool 20 | Fossil Husk 20 |
 | Foundry (Cinderworks) | Cinderite Lode 32, Starsteel Vein 40 | Ashmoss Bed 32, Emberroot 42 (fragile, ledges) | Slag Pool 35 (heat-proof catches) | Seized Engine 30, Boiler Wreck 40 |
+| Gale (the Galewell) | Galeglass Seam 44 | Windthistle 44 (fragile) | Sky Pool 44 | Chime Cache 44 |
+| Tide (the Slackwater) | Pearlstone Reef 48 | Saltlavender 48 | Black Pool 48 | Sunken Hull 48 |
 
 The hub (Lanternrest) has practice nodes of every gathering skill, the **Hearth Kitchen**, the
 **Copper Still** and a **camp-fire**; every rest waypoint (Ivy Cistern, Geode Hollow,
@@ -110,11 +112,18 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
 - **Dyes**: four new still-brewed dyes (account unlocks).
 - **Anvilwork**: smelting (copper / iron / cinderite / starsteel bars, rootwood hafts,
   glowquartz lenses, brass fittings, galeglass bars), Tempered (tier II), Cinderforged (tier III)
-  and Galeborn (tier IV, Anvilwork 44-46, act 4) arms for every weapon class and armour, seven
+  and Galeborn (tier IV, Anvilwork 44-46, act 4) arms for every weapon class and armour, ten
   relic recipes. **Tier 7 nodes** (level 44, the Galewell): Galeglass Seam (Delving), Windthistle
   (Foraging, fragile), Sky Pool (Angling: skyskates), Chime Cache (Scrounging); with them a
   Skyskate Fillet (Hearthcraft), the Gust Flask bomb and the Galeglass dye (Stillwork). Upgrades from item level 30 take
-  Cinderite Bars.
+  Cinderite Bars, from item level 51 Pearlsteel Bars.
+- **Tier V, Tidewrought** (Anvilwork 48-50, act 5): eight weapons and four armour pieces, 15-20%
+  over Galeborn's base stats, worn at Combat 50. Pearlsteel Bars (pearlstone + ferry brass) and
+  the trophies of the Slackwater's foes; the scythe comes from a note and needs the Falselight's
+  lens. **Tier 8 nodes** (level 48) feed them and the rest of the act's goods: Lampsole Chowder,
+  Moonfin Supper (by experiment) and the Ferryfolk's Table feast (note) in Hearthcraft; the
+  Slackwater Cordial (full heal), the Brine Bomb (chills) and the Coral Rust dye in Stillwork;
+  three relics (Tide Gauge, Drowned Wick, Choir Pearl) at the forge.
 
 **Furnishings** (category *Furnishings*, `furn_<key>`): 17 lodging furnishings from existing
 materials, 6 at the forge (Anvilwork), 6 at the kitchen (Hearthcraft), 5 at the still
@@ -147,7 +156,7 @@ the account's compendium (`Compendium::recipes`).
 `balance.json` `sim`: `gather_50_hours` (15-25), `gather_travel_seconds`, `gather_gold_ratio`
 (0.4-1.6), `buffed_ttk_min_seconds`, `buff_dps_mult_max`. Current numbers: a gathering skill
 alone reaches 10 in ~0.6-0.9 h and 50 in 17-22 h (first level after 80-110 s); gathering and
-selling earns 0.45-0.70x the coins per hour of fighting at the same level; the best meal +
+selling earns 0.48-0.87x the coins per hour of fighting at the same level; the best meal +
 coating multiply DPS by at most ~1.32 (ordinary fights stay >= 1.6 s, bosses ~170 s solo).
 
 ## Hooks for other systems

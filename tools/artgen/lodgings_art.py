@@ -724,6 +724,91 @@ def wall_shelf(w, h):
     return shelf(w, h, OAK, rows=1, things="books", back=False)
 
 
+# --- the Slackwater (act 5) ---------------------------------------------------------------------
+CORAL = ramp(hx("3a1822"), hx("6e2c38"), hx("a84c4a"), hx("d07a62"), hx("f0b090"))
+SALT = ramp(hx("7a5c50"), hx("b89c7a"), hx("dcc8a0"), hx("efe2c4"), hx("fff6de"))
+VERDIGRIS = ramp(hx("16362f"), hx("2f6a5a"), hx("5aa78a"), hx("9ad4b0"), hx("e0f6d8"))
+DROWNED = (230, 255, 128)
+
+
+def _drowned_flame(p, cx, cy, rx, ry):
+    """A drowned light behind glass: lime at the edge, lime-gold inside, a pale heart."""
+    p.put(p.ell(cx, cy, rx, ry), hx("b8e04a"))
+    p.put(p.ell(cx, cy, rx - 0.9, ry - 0.9), hx("e6ff80"))
+    p.put(p.ell(cx, cy, max(0.8, rx - 2.2), max(0.8, ry - 2.0)), hx("fbffe0"))
+
+
+def falselight_lamp(w, h):
+    """The top of the lighthouse the Falselight wore, set down on its lump of reef and still lit."""
+    p = _p(w, h)
+    W, H = p.w, p.h
+    cx = W / 2
+    p.seg(p.poly([(1.5, H - 1), (3, H - 5), (7, H - 8), (17, H - 8), (20, H - 6), (22.5, H - 1)]), CORAL,
+          top=2, outline_color=OUT)
+    for x, y in ((4, H - 4), (18, H - 5), (20, H - 3)):   # barnacles
+        p.put(p.ell(x + 0.5, y + 0.5, 1.5, 1.5), SALT[5])
+        p.put(p.px(x, y), CORAL[2])
+    tower = p.poly([(7, H - 6), (17, H - 6), (16, H - 16), (8, H - 16)])
+    p.seg(tower, SALT, outline_color=OUT, details=[(p.line((14, H - 14), (13, H - 9)), 2)])
+    p.put(p.rect(0, H - 11, W, H - 9) & tower, CORAL[4])
+    p.put(p.rect(0, H - 9, W, H - 9) & tower, CORAL[3])
+    box(p, 5, H - 18, 18, H - 17, VERDIGRIS, bottom=0, back=0)   # the gallery
+    box(p, 8, H - 26, 15, H - 19, VERDIGRIS, top=0, bottom=0, back=0)
+    p.put(p.rect(8, H - 26, 15, H - 19), hx("6c9a2c"))
+    _drowned_flame(p, cx, H - 22, 3.6, 3.6)
+    p.put(p.rect(8, H - 26, 8, H - 19) | p.rect(15, H - 26, 15, H - 19), VERDIGRIS[3])
+    p.seg(p.poly([(6, H - 26), (18, H - 26), (14, H - 30), (10, H - 30)]), CORAL, outline_color=OUT)
+    p.put(p.rect(11, H - 31, 12, H - 31), VERDIGRIS[5])
+    halo(p, cx, H - 22, 10, DROWNED, 45)
+    return p.rgba
+
+
+def ferry_lantern(w, h):
+    """A ferry's prow lamp on its chain: green brass, a drowned light, a glass float for a weight."""
+    p = _p(w, h)
+    W, H = p.w, p.h
+    cx = W // 2
+    p.put(p.rect(cx, 0, cx, 4), BRASS[4])
+    p.put(p.px(cx, 1) | p.px(cx, 3), BRASS[2])
+    p.seg(p.poly([(cx - 5, 10), (cx + 5.6, 10), (cx + 2.4, 5.4), (cx - 1.6, 5.4)]), VERDIGRIS, outline_color=OUT)
+    glass = p.rect(cx - 4, 10, cx + 4, 17)
+    p.seg(glass, VERDIGRIS, top=0, bottom=0, back=0, outline_color=OUT)
+    p.put(p.rect(cx - 3, 10, cx + 3, 17), hx("6c9a2c"))
+    _drowned_flame(p, cx + 0.5, 14, 3.0, 3.4)
+    box(p, cx - 5, 18, cx + 5, 18, VERDIGRIS, bottom=0, back=0)
+    p.put(p.rect(cx, 19, cx, 20), BRASS[4])
+    p.seg(p.ell(cx + 0.5, 21, 1.5, 1.5), CORAL, outline_color=OUT)
+    halo(p, cx + 0.5, 14, 7.4, DROWNED, 45)
+    return p.rgba
+
+
+def tide_clock(w, h):
+    """A brass dial with one hand and no hours: the water in it stands as high as the Slackwater."""
+    p = _p(w, h)
+    W, H = p.w, p.h
+    c = W / 2
+    p.seg(p.ell(c, c, 9.8, 9.8), BRASS, outline_color=OUT)
+    face = p.ell(c, c, 7.8, 7.8)
+    p.put(face, hx("14352e"))
+    p.put(p.ell(c, c, 7.8, 7.8) & ~p.ell(c, c + 0.8, 7.8, 7.8), hx("0a201d"))
+    p.put(p.ell(c - 3.2, c - 3.4, 1.8, 1.8), SALT[6])             # a pearl of a moon
+    sea = face & p.rect(0, int(c) + 1, W, H)
+    p.put(sea, hx("2f6e5c"))
+    p.put(face & p.rect(0, int(c) + 5, W, H), hx("1c4a40"))
+    for x in range(4, W - 4):
+        p.put(p.px(x, int(c) + (0 if (x // 2) % 2 else 1)) & face, hx("dff5d8"))
+    p.put(p.line((c, c), (c + 4, c - 5)), SALT[6])                # the one hand
+    p.put(p.line((c + 1, c), (c + 5, c - 5)) & face, SALT[4])
+    p.put(p.ell(c + 0.5, c + 0.5, 1.3, 1.3), BRASS[5])
+    for a in range(8):                                            # marks, not hours
+        x, y = c + 8.8 * math.cos(a * math.pi / 4), c + 8.8 * math.sin(a * math.pi / 4)
+        p.put(p.px(x, y), OUT)
+    p.put(p.px(c + 5, c + 4) | p.px(c - 5, c + 3), hx("e6ff80"))
+    p.seg(p.poly([(c - 5, H - 2), (c - 3, H - 6), (c + 3, H - 6), (c + 5, H - 2)]), CORAL, outline_color=OUT,
+          details=[(p.line((c - 1, H - 6), (c - 2, H - 2)) | p.line((c + 1, H - 6), (c + 2, H - 2)), 5)])
+    return p.rgba
+
+
 def stash_chest(w, h):
     return chest(w, h, DARKWOOD, BRASS, glow=True)
 
@@ -944,6 +1029,16 @@ FURNISHINGS = [
      "Locked. The key is lost. It's fine.", lambda: chest(3, 2)),
     ("plum_curtains", "Plum Curtains", "Wall", 5, 5, "wall", 2, None, None, V, 300,
      "Heavy plum velvet and a painted moon.", lambda: curtains(5, 5, "plum")),
+    # The Slackwater (act 5).
+    ("falselight_lamp", "Falselight Lamp", "Trophies", 3, 4, "floor", 2, None, (230, 255, 128, 2),
+     "boss:falselight", 0, "It only tells the truth now. Mostly it says: here is the floor.",
+     lambda: falselight_lamp(3, 4)),
+    ("ferry_lantern", "Ferry Lantern", "Lights", 2, 3, "ceiling", 2, None, (230, 255, 128, 2),
+     C("anvilwork", "forge", 48, [[1112, 1], [1036, 3], [1004, 1]], 160), 0,
+     "Lit for the crossing. Doubles as a night light.", lambda: ferry_lantern(2, 3)),
+    ("tide_clock", "Tide Clock", "Wall", 3, 3, "wall", 1, None, None,
+     C("anvilwork", "forge", 48, [[1112, 1], [1036, 2], [1004, 2]], 160), 0,
+     "Two times on it: in and out.", lambda: tide_clock(3, 3)),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]

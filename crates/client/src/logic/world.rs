@@ -279,6 +279,82 @@ impl WorldProgress {
     }
 }
 
+/// The world map's projection into a screen area: world tiles -> pixels. The world is much
+/// wider than tall, so heights may be stretched (up to [`MAP_STRETCH`]) to use the space.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MapProjection {
+    origin: (f32, f32),
+    scale: (f32, f32),
+}
+
+/// Most a map's height is stretched relative to its width.
+pub const MAP_STRETCH: f32 = 1.7;
+
+impl MapProjection {
+    /// Fits `bounds` (x0, y0, x1, y1 in tiles) into the area at `pos` of `size` px, centred.
+    pub fn fit(bounds: (i32, i32, i32, i32), pos: (f32, f32), size: (f32, f32)) -> Self {
+        let (x0, y0, x1, y1) = bounds;
+        let (w, h) = ((x1 - x0).max(1) as f32, (y1 - y0).max(1) as f32);
+        let sx = (size.0 / w).min(size.1 / h);
+        let sy = (size.1 / h).min(sx * MAP_STRETCH);
+        Self {
+            origin: (
+                pos.0 + (size.0 - w * sx) / 2.0 - x0 as f32 * sx,
+                pos.1 + (size.1 - h * sy) / 2.0 - y0 as f32 * sy,
+            ),
+            scale: (sx, sy),
+        }
+    }
+
+    pub fn at(&self, tx: f32, ty: f32) -> (f32, f32) {
+        (
+            self.origin.0 + tx * self.scale.0,
+            self.origin.1 + ty * self.scale.1,
+        )
+    }
+}
+
+/// Places map labels (w, h) near their zone rectangles (x, y, w, h) so that none covers
+/// another and none leaves `area` (x, y, w, h). Labels are placed in order (put the important
+/// ones first), each at the free spot closest to its rectangle's centre. Returns the top-left
+/// corner of each.
+pub fn place_labels(rects: &[[f32; 4]], labels: &[(f32, f32)], area: [f32; 4]) -> Vec<(f32, f32)> {
+    const STEP_X: f32 = 6.0;
+    let mut placed: Vec<[f32; 4]> = Vec::with_capacity(rects.len());
+    for (r, &(w, h)) in rects.iter().zip(labels) {
+        let max_x = (area[0] + area[2] - w).max(area[0]);
+        let max_y = (area[1] + area[3] - h).max(area[1]);
+        let want = (
+            (r[0] + (r[2] - w) / 2.0).clamp(area[0], max_x),
+            (r[1] + (r[3] - h) / 2.0).clamp(area[1], max_y),
+        );
+        let step_y = h + 1.0;
+        let mut best: Option<(f32, (f32, f32))> = None;
+        for iy in -30i32..=30 {
+            for ix in -40i32..=40 {
+                let p = (
+                    (want.0 + ix as f32 * STEP_X).clamp(area[0], max_x),
+                    (want.1 + iy as f32 * step_y / 2.0).clamp(area[1], max_y),
+                );
+                let d = (p.0 - want.0).abs() * 0.8 + (p.1 - want.1).abs();
+                if best.is_some_and(|(b, _)| d >= b) {
+                    continue;
+                }
+                let free = placed.iter().all(|q| {
+                    p.0 >= q[0] + q[2] || p.0 + w <= q[0] || p.1 >= q[1] + q[3] || p.1 + h <= q[1]
+                });
+                if free {
+                    best = Some((d, p));
+                }
+            }
+        }
+        // (No room at all: over its zone, as before.)
+        let p = best.map_or(want, |(_, p)| p);
+        placed.push([p.0, p.1, w, h]);
+    }
+    placed.into_iter().map(|p| (p[0], p[1])).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -446,6 +522,42 @@ mod tests {
         for z in w.zones.keys() {
             assert_eq!(&wire_zone(z), z);
             assert!(z.len() <= coop_protocol::MAX_ZONE_LEN);
+        }
+    }
+
+    /// Every zone of the real world discovered: no label on the map covers another or leaves
+    /// the screen, at the normal and the large text size.
+    #[test]
+    fn map_labels_never_overlap() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+        let w = WorldDef::load_dir(&dir).unwrap();
+        let area = [20.0, 34.0, 600.0, 280.0];
+        let p = MapProjection::fit(w.bounds(), (area[0], area[1]), (area[2], area[3]));
+        for (char_w, h) in [(6.0f32, 10.0f32), (8.0, 13.0)] {
+            let mut rects = Vec::new();
+            let mut labels = Vec::new();
+            for z in w.zones.values() {
+                let r = map_rect(z);
+                let a = p.at(r.x0 as f32, r.y0 as f32);
+                let b = p.at(r.x1 as f32, r.y1 as f32);
+                assert!(a.0 >= area[0] - 0.1 && b.0 <= area[0] + area[2] + 0.1);
+                assert!(a.1 >= area[1] - 0.1 && b.1 <= area[1] + area[3] + 0.1);
+                rects.push([a.0, a.1, b.0 - a.0, b.1 - a.1]);
+                labels.push((z.name.len() as f32 * char_w + 6.0, h));
+            }
+            let at = place_labels(&rects, &labels, area);
+            for i in 0..at.len() {
+                let (x, y, (lw, lh)) = (at[i].0, at[i].1, labels[i]);
+                assert!(x >= area[0] && x + lw <= area[0] + area[2] + 0.1);
+                assert!(y >= area[1] && y + lh <= area[1] + area[3] + 0.1);
+                for j in 0..i {
+                    let (a, b, (mw, mh)) = (at[j].0, at[j].1, labels[j]);
+                    assert!(
+                        x >= a + mw || x + lw <= a || y >= b + mh || y + lh <= b,
+                        "labels {i} and {j} overlap at {char_w} px per letter"
+                    );
+                }
+            }
         }
     }
 }

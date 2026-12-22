@@ -9,7 +9,7 @@ use godot::prelude::*;
 
 use super::theme;
 use crate::logic::math::V2;
-use crate::logic::world::{WorldDef, map_rect};
+use crate::logic::world::{MapProjection, WorldDef, map_rect};
 use crate::logic::zone::{Biome, TILE};
 
 /// A party member as the map shows them.
@@ -53,7 +53,16 @@ fn biome_color(b: Biome) -> Color {
         Biome::Crystal => Color::from_rgb(0.22, 0.32, 0.58),
         Biome::Foundry => Color::from_rgb(0.55, 0.30, 0.18),
         Biome::Gale => Color::from_rgb(0.42, 0.58, 0.60),
+        Biome::Tide => Color::from_rgb(0.56, 0.24, 0.28),
     }
+}
+
+fn projection(world: &WorldDef, area: Rect2) -> MapProjection {
+    MapProjection::fit(
+        world.bounds(),
+        (area.position.x, area.position.y),
+        (area.size.x, area.size.y),
+    )
 }
 
 /// Builds the full-screen map control. `waypoints`: lit waypoints to mark (zone id, selected
@@ -101,16 +110,10 @@ pub fn build_in(
         theme::COL_ACCENT,
     ));
 
-    let (x0, y0, x1, y1) = world.bounds();
-    let (w, h) = ((x1 - x0).max(1) as f32, (y1 - y0).max(1) as f32);
-    let scale = (area.size.x / w).min(area.size.y / h);
-    let origin = area.position
-        + Vector2::new(
-            (area.size.x - w * scale) / 2.0,
-            (area.size.y - h * scale) / 2.0,
-        );
+    let proj = projection(world, area);
     let to_screen = |tx: f32, ty: f32| {
-        origin + Vector2::new((tx - x0 as f32) * scale, (ty - y0 as f32) * scale)
+        let (x, y) = proj.at(tx, ty);
+        Vector2::new(x, y)
     };
 
     let mut names = Vec::new();
@@ -123,7 +126,7 @@ pub fn build_in(
         }
         let r = map_rect(z);
         let p = to_screen(r.x0 as f32, r.y0 as f32);
-        let size = Vector2::new((r.x1 - r.x0) as f32 * scale, (r.y1 - r.y0) as f32 * scale);
+        let size = to_screen(r.x1 as f32, r.y1 as f32) - p;
         let here = z.id == current;
         let border = if here {
             theme::COL_ACCENT
@@ -146,18 +149,69 @@ pub fn build_in(
                 Color::from_rgb(0.95, 0.92, 0.75),
             ));
         }
-        names.push((z.name.clone(), p, size));
+        names.push((z.name.clone(), p, size, here));
     }
-    // Names on top of all rectangles.
-    for (name, p, size) in names {
-        let mut l = label(&name, p, 8, theme::COL_TEXT);
-        l.set_size(Vector2::new(size.x.max(60.0), 10.0));
-        l.set_position(p + Vector2::new(0.0, (size.y / 2.0 - 5.0).max(0.0)));
-        if size.x < 60.0 {
-            l.set_position(p + Vector2::new(size.x / 2.0 - 30.0, (size.y / 2.0 - 5.0).max(0.0)));
-        }
-        l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-        root.add_child(&l);
+    // Names on top of all rectangles, kept off each other: the current zone first, then the
+    // others from the widest box down. A name pushed off its zone gets a line back to it.
+    names.sort_by(|a, b| b.3.cmp(&a.3).then(b.2.x.total_cmp(&a.2.x)));
+    let mut labels: Vec<Gd<Label>> = names
+        .iter()
+        .map(|(name, _, _, here)| {
+            let c = if *here {
+                theme::COL_ACCENT
+            } else {
+                theme::COL_TEXT
+            };
+            label(name, Vector2::ZERO, 8, c)
+        })
+        .collect();
+    // (The map's names keep the 6 px font at every text size; a label's own minimum size is
+    // only right once it is in the tree.)
+    let sizes: Vec<(f32, f32)> = names
+        .iter()
+        .map(|n| (n.0.len() as f32 * 6.0 + 4.0, 10.0))
+        .collect();
+    let rects: Vec<[f32; 4]> = names
+        .iter()
+        .map(|(_, p, s, _)| [p.x, p.y, s.x, s.y])
+        .collect();
+    let at = crate::logic::world::place_labels(
+        &rects,
+        &sizes,
+        [area.position.x, area.position.y, area.size.x, area.size.y],
+    );
+    // Strips under every name first, so none hides a neighbour's text.
+    for (&(x, y), &(w, h)) in at.iter().zip(&sizes) {
+        root.add_child(&rect(
+            Vector2::new(x, y),
+            Vector2::new(w, h),
+            Color::from_rgba(0.03, 0.02, 0.06, 0.74),
+        ));
+    }
+    let no_box = godot::classes::StyleBoxEmpty::new_gd();
+    for (i, l) in labels.iter_mut().enumerate() {
+        let (x, y) = at[i];
+        let (w, h) = sizes[i];
+        l.add_theme_stylebox_override("normal", &no_box);
+        l.set_position(Vector2::new(x + 2.0, y));
+        root.add_child(&*l);
+        // The gap between the name and its box (0 when they touch), bridged by a thin line.
+        let [rx, ry, rw, rh] = rects[i];
+        let cx = (rx + rw / 2.0).clamp(x + 3.0, (x + w - 3.0).max(x + 3.0));
+        let (top, bottom) = if y >= ry + rh {
+            (ry + rh, y)
+        } else if y + h <= ry {
+            (y + h, ry)
+        } else {
+            continue;
+        };
+        let line_x = cx.clamp(rx.min(cx), (rx + rw).max(cx));
+        let line = rect(
+            Vector2::new(line_x, top),
+            Vector2::new(1.0, bottom - top),
+            Color::from_rgba(0.75, 0.78, 0.86, 0.7),
+        );
+        root.add_child(&line);
     }
 
     let zone_px = |zone: &str, pos: V2| -> Option<Vector2> {
@@ -256,23 +310,13 @@ pub fn add_quest_marks(
     world: &WorldDef,
     marks: &std::collections::BTreeMap<String, Vec<String>>,
 ) {
-    let (x0, y0, x1, y1) = world.bounds();
-    let (w, h) = ((x1 - x0).max(1) as f32, (y1 - y0).max(1) as f32);
-    let scale = (AREA.size.x / w).min(AREA.size.y / h);
-    let origin = AREA.position
-        + Vector2::new(
-            (AREA.size.x - w * scale) / 2.0,
-            (AREA.size.y - h * scale) / 2.0,
-        );
+    let proj = projection(world, AREA);
     let mut legend_y = AREA.position.y + AREA.size.y + 4.0;
     for (zone, names) in marks {
         let Some(z) = world.zone(zone) else { continue };
         let r = map_rect(z);
-        let c = origin
-            + Vector2::new(
-                ((r.x0 + r.x1) as f32 / 2.0 - x0 as f32) * scale,
-                ((r.y0 + r.y1) as f32 / 2.0 - y0 as f32) * scale,
-            );
+        let (cx, cy) = proj.at((r.x0 + r.x1) as f32 / 2.0, (r.y0 + r.y1) as f32 / 2.0);
+        let c = Vector2::new(cx, cy);
         // A diamond: three stacked bars.
         for (dy, half) in [
             (-3.0, 1.0),

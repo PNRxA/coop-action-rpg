@@ -46,6 +46,9 @@ impl Clip {
     }
 }
 
+/// An ambusher starts folding back up (its last `recover` frame) this long before it is done.
+const NECK_FOLD: f32 = 0.33;
+
 /// Row and clip of a wind-up. `None`: this kind has no drawn anticipation for it (the
 /// Shellgrub: it squashes, see `nodes/enemy.rs`).
 pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static str, Clip)> {
@@ -70,12 +73,26 @@ pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static s
                 _ => ("cast", Clip::Row),
             },
             "sough" => (super::sough::windup_row(attack, phase), Clip::Row),
+            "beacon" => (super::beacon::windup_row(attack, phase), Clip::Row),
             // Fists overhead.
             _ if attack == A::Slam => ("slam", Clip::UpTo(1)),
             // The core blazes, no orb yet (summons and shards are cast from it too).
             _ => ("volley", Clip::UpTo(1)),
         },
-        Archetype::Brute
+        // Shell drawn in, bell swollen: rows named after what the body does.
+        Archetype::Roller => ("tuck", Clip::Row),
+        Archetype::Pulser => ("charge", Clip::Row),
+        Archetype::Jetter if attack == A::Jet => ("jet", Clip::Row),
+        Archetype::Jetter => ("aim", Clip::Row),
+        Archetype::Duelist => match attack {
+            A::Overhead => ("over_windup", Clip::Row),
+            A::Throw => ("throw_windup", Clip::Row),
+            _ => ("sweep_windup", Clip::Row),
+        },
+        Archetype::Mender if attack == A::Puff => ("puff", Clip::Hold(0)),
+        Archetype::Mender => ("chant", Clip::Row),
+        Archetype::Ambusher
+        | Archetype::Brute
         | Archetype::Guard
         | Archetype::Lobber
         | Archetype::Swarm
@@ -113,8 +130,12 @@ pub fn clip(b: &EnemyBrain) -> Clip {
             (Archetype::Turret, _) => Clip::NotBefore(1),
             // In the air until it lands.
             (Archetype::Dropper, _) => Clip::Hold(1),
-            (Archetype::Summoner, AttackId::Hush) => Clip::From(1),
-            (Archetype::Boss, n) if !matches!(b.def.ai.boss.style.as_str(), "wraith" | "sough") => {
+            (Archetype::Summoner, AttackId::Hush) | (Archetype::Mender, AttackId::Puff) => {
+                Clip::From(1)
+            }
+            (Archetype::Boss, n)
+                if !matches!(b.def.ai.boss.style.as_str(), "wraith" | "sough" | "beacon") =>
+            {
                 match n {
                     // Fists stay up, then come down on frame 3: the impact (`slam_impact_at`).
                     AttackId::Slam => Clip::NotBefore(1),
@@ -131,6 +152,9 @@ pub fn clip(b: &EnemyBrain) -> Clip {
         Mode::Prowl => Clip::Hold(2),
         Mode::Climb if b.k == 0 => Clip::Hold(2),
         Mode::Fall => Clip::Hold(1),
+        // Stretched out over the floor: the neck stays down through the whole opening.
+        Mode::Recover if b.def.archetype == Archetype::Ambusher && b.t > NECK_FOLD => Clip::UpTo(1),
+        Mode::Recover if b.def.archetype == Archetype::Ambusher => Clip::Hold(2),
         _ => Clip::Row,
     }
 }
@@ -165,6 +189,13 @@ mod tests {
             Archetype::Grappler => vec![A::Hook, A::Bite],
             Archetype::Warden => vec![A::Shove],
             Archetype::Summoner => vec![A::Conjure, A::Hush],
+            Archetype::Ambusher => vec![A::Snap],
+            Archetype::Roller => vec![A::Roll],
+            Archetype::Pulser => vec![A::Toll],
+            Archetype::Jetter => vec![A::InkSpit, A::Jet],
+            Archetype::Duelist if def.ai.lamp != 0 => vec![A::Sweep, A::Overhead, A::Throw],
+            Archetype::Duelist => vec![A::Sweep, A::Overhead],
+            Archetype::Mender => vec![A::Chant, A::Puff],
             Archetype::Boss => {
                 let mut v: Vec<A> = Vec::new();
                 for n in def.ai.boss.patterns.iter().flatten() {
@@ -186,8 +217,9 @@ mod tests {
         b
     }
 
-    const RESTING: [&str; 10] = [
-        "idle", "walk", "run", "hover", "glide", "glide_2", "glide_3", "fly", "cling", "crawl",
+    const RESTING: [&str; 17] = [
+        "drift", "swim", "disguise", "idle_2", "idle_3", "walk_2", "walk_3", "idle", "walk", "run",
+        "hover", "glide", "glide_2", "glide_3", "fly", "cling", "crawl",
     ];
 
     /// Every kind and attack: the wind-up shows a drawn anticipation row that exists, holds its
@@ -197,13 +229,20 @@ mod tests {
     fn every_windup_holds_a_drawn_pose() {
         let sheets = sheets();
         let kinds = &catalog().kinds;
-        assert_eq!(kinds.len(), 17);
+        assert_eq!(kinds.len(), 25);
         for k in kinds {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];
             for n in attacks(def) {
                 let phases = if def.is_boss() { 1..=3 } else { 0..=0 };
                 for phase in phases {
+                    // (An attack only the later phases know has no row for the earlier ones.)
+                    let known = def.ai.boss.patterns.get(usize::from(phase).wrapping_sub(1));
+                    if def.ai.boss.style == "beacon"
+                        && !known.is_some_and(|p| p.iter().any(|a| a == n.name()))
+                    {
+                        continue;
+                    }
                     let who = format!("{} {} p{phase}", def.key, n.name());
                     // Still or braking: never the walk row.
                     for vel in [V2::ZERO, V2::new(60.0, 0.0)] {

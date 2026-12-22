@@ -104,6 +104,8 @@ impl EventKind {
                 "cinder_gate",
                 "banner_bridges",
                 "breathing_hall",
+                "wreckers_row",
+                "bell_deeps",
             ],
             EventKind::Rush => &[
                 "rootwound",
@@ -116,6 +118,10 @@ impl EventKind {
                 "crucible_hall",
                 "windbreak_gallery",
                 "banner_bridges",
+                "weeping_steps",
+                "tidelocks",
+                "wreckers_row",
+                "bell_deeps",
             ],
         }
     }
@@ -558,6 +564,14 @@ pub fn site(z: &super::zone::ZoneDef) -> Option<Site> {
                 .filter(|o| matches!(o.kind, ObjKind::Updraft { .. }))
                 .flat_map(|o| (0..2).map(move |dx| (o.cell.0 + dx, o.cell.1))),
         )
+        // Basins deep enough to float in (at high water) would carry the fighters off.
+        .chain(super::tide::tides(z).into_iter().flat_map(|t| {
+            let top = t.floor_y - t.high + super::tide::SWIM_DEPTH;
+            let cell = |v: f32| (v / TILE).floor() as i32;
+            let xs = cell(t.x)..cell(t.x + t.w - 1.0) + 1;
+            (cell(top)..cell(t.floor_y - 1.0) + 1)
+                .flat_map(move |y| xs.clone().map(move |x| (x, y)))
+        }))
         .collect();
     // Solid for walking (secret walls are air).
     let floor = |x: i32, y: i32| z.cell(x, y) != Cell::Air && !z.hidden(x, y);
@@ -1029,12 +1043,12 @@ mod tests {
             .collect();
         zones.sort_unstable();
         zones.dedup();
-        let mut bad = Vec::new();
-        for id in zones {
+        let bad = crate::logic::reach::par_map(&zones, |id| {
+            let mut bad = Vec::new();
             let z = w.zone(id).unwrap_or_else(|| panic!("{id}"));
             let Some(st) = site(z) else {
                 bad.push(format!("{id}: no event ground"));
-                continue;
+                return bad;
             };
             let (x0, x1, y) = st.floor;
             // A player can stand at the beacon and at every spawn / roam point (from the
@@ -1054,7 +1068,9 @@ mod tests {
                 assert!(p.x >= x0 && p.x <= x1 && (p.y - y).abs() < 0.1);
             }
             println!("{id}: beacon {:?} floor {:.0}..{:.0}", st.beacon, x0, x1);
-        }
+            bad
+        })
+        .concat();
         assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 }

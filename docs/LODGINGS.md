@@ -69,16 +69,16 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (80)
+## Furnishings (83)
 
 | Source | Count | How |
 | --- | --- | --- |
 | Starter | 4 | every lodging starts with a cot, a stool, a crate and a tallow lamp |
 | Odile's quest *A Place of Your Own* | 5 | a table, a chair, a rug, a hanging lantern, a book nook |
 | Bram's cart (coins) | 41 | 50-640 coins; includes every functional piece |
-| Crafted | 17 | `furn_<key>` recipes, category *Furnishings*: 6 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
+| Crafted | 19 | `furn_<key>` recipes, category *Furnishings*: 8 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
-| Bosses | 3 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother |
+| Bosses | 4 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |
 
@@ -106,10 +106,10 @@ characters show what they already did. Up at the board lists them with their pla
 
 | Trophies | For |
 | --- | --- |
-| 3 | the first victory over each boss (`bosses_defeated`) |
+| 4 | the first victory over each boss (`bosses_defeated`) |
 | 3 | a Gold rank in each Lantern Trial (`trials.bests`) |
 | 4 | the Sounding: fathoms 5, 10, 15, 20 (`sounding.best`) |
-| 4 | compendium: every creature kind, 30 zones, 100 items, 25 recipes (the account's compendium) |
+| 5 | compendium: every creature kind of acts 1-3, every kind of acts 4-5, 30 zones, 100 items, 25 recipes (the account's compendium) |
 | 3 | Total level 250, 500, 800 |
 | 4 | professions: 25 and 250 crafts, 100 and 1000 materials gathered (`prof`) |
 | 5 | co-op: a world event, ten world events, a trial cleared together, Kinship 25, a trial with four or more |
