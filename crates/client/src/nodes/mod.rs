@@ -9,6 +9,7 @@ pub mod camera;
 pub mod combat_hud;
 pub mod companion;
 pub mod dialogue_box;
+pub mod display;
 pub mod enemy;
 pub mod fx;
 pub mod game;

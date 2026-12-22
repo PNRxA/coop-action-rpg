@@ -28,6 +28,10 @@ impl ICamera2D for GameCamera {
         let mut b = self.base_mut();
         b.set_position_smoothing_enabled(false);
         b.set_ignore_rotation(false);
+        // The world is drawn by the display's 640x360 world view (`nodes/display.rs`).
+        if let Some(sv) = super::display::world_viewport() {
+            b.set_custom_viewport(&sv);
+        }
         b.make_current();
     }
 }

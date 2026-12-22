@@ -251,6 +251,8 @@ impl INode for Game {
             .unwrap_or_else(|| coop_protocol::DEFAULT_WORLD.to_owned());
 
         super::prefs::load();
+        // The world view, letterbox and UI scaling (`nodes/display.rs`).
+        super::display::install(&mut self.base_mut().clone().upcast());
         let mut watcher = super::prefs::InputWatcher::new_alloc();
         watcher.set_name("InputWatcher");
         self.base_mut().add_child(&watcher);
@@ -325,6 +327,7 @@ impl INode for Game {
         // Every background save is on disk before the game goes.
         crate::logic::savefile::flush();
         super::theme::release();
+        super::display::release();
         super::zone_view::release();
         super::sheet_sprite::release();
         super::lighting::release();
@@ -944,6 +947,7 @@ impl Game {
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
+        super::display::adopt_world(&mut world_root);
         let zone = travel::ZoneFlow::new(&mut world_root, &world, &self.save_path);
         let level = zone.level();
 

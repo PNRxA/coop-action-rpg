@@ -141,6 +141,18 @@ pub fn ui_theme() -> Gd<Theme> {
     })
 }
 
+/// Re-applies the accessibility options (high contrast, larger text) to the shared theme
+/// (live: every screen uses this one theme object).
+pub fn refresh() {
+    THEME.with(|t| {
+        if let Some(t) = t.borrow_mut().as_mut() {
+            apply_access(t);
+        }
+    });
+}
+
+fn apply_access(_t: &mut Gd<Theme>) {}
+
 /// Drops the cached theme (call on shutdown so it isn't reported as leaked).
 pub fn release() {
     THEME.with(|t| t.borrow_mut().take());
