@@ -20,6 +20,8 @@ use serde::{Deserialize, Serialize};
 use super::character::Character;
 use super::items::Item;
 
+/// What the server calls the goods of a trade (`Delivery::tag`).
+pub const TRADE_TAG: &str = "trade";
 /// Requests open at once. (Far fewer than the answers a server remembers.)
 pub const MAX_OPEN: usize = 16;
 /// Delivery ids remembered in case the server repeats one. It normally tells when it won't.

@@ -123,6 +123,11 @@ mod tests {
                 state: 2,
                 reply: true,
             },
+            TradeStep::ReadyByServer {
+                rev: u16::MAX,
+                peer_rev: 0,
+                nonce: u64::MAX,
+            },
         ] {
             roundtrip(GameEvent::Trade {
                 to: PlayerId(1),
