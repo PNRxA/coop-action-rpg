@@ -2532,11 +2532,12 @@ impl Game {
             }
             let b = e.brain();
             if e.is_boss() {
-                use crate::logic::enemy_ai::beacon;
+                use crate::logic::enemy_ai::{beacon, scales};
                 use lighting::BossLight;
                 let light = match b.def.ai.boss.style.as_str() {
                     "wraith" => BossLight::Kiln,
                     "beacon" => BossLight::Beacon,
+                    "scales" => BossLight::Scales,
                     _ => BossLight::Lantern,
                 };
                 if b.fight_active() {
@@ -2552,12 +2553,21 @@ impl Game {
                     // Dormant it still burns: that is the lure.
                     BossLight::Beacon if beacon::lamp_open(b) => (lime, 1.15),
                     BossLight::Beacon => (lime, 0.7 + 0.08 * f32::from(b.phase)),
+                    // Its eye: shut asleep, wide open while the arena is tipped.
+                    BossLight::Scales => {
+                        let k = match b.phase {
+                            0 => 0.25,
+                            _ if scales::eye_open(b) => 1.1,
+                            p => 0.6 + 0.06 * f32::from(p),
+                        };
+                        (Color::from_rgba(1.0, 0.97, 0.86, 1.0), k)
+                    }
                 };
                 // The Falselight's light is its lamp, not its body.
-                let at = if light == BossLight::Beacon {
-                    beacon::lamp(b, e.feet())
-                } else {
-                    e.center()
+                let at = match light {
+                    BossLight::Beacon => beacon::lamp(b, e.feet()),
+                    BossLight::Scales => scales::eye(b, e.feet()),
+                    _ => e.center(),
                 };
                 l.push(
                     lighting::Source::new(gv(at), color, energy, lighting::LightSize::Large)

@@ -72,6 +72,7 @@ pub(crate) const AIR: &[&str] = &[
     "galeshrike",
     "knelljelly",
     "inkcuttle",
+    "glintwing",
 ];
 /// The landing every fifth fathom (a small, quiet room).
 pub const LANDING_BASE: &str = "hollow_reliquary";
@@ -316,6 +317,11 @@ impl RoomId {
             "ballastback",
             "oarsman",
             "brinechoir",
+            "thudkin",
+            "lacuna",
+            "lintelhob",
+            "lodehulk",
+            "splicer",
         ];
         let mut h = mix(self.seed() ^ u32::from(self.depth).wrapping_mul(0x27d4_eb2f));
         let mut pick = |from: &[&'static str], n: usize| {
