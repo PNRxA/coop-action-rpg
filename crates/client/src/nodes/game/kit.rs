@@ -377,6 +377,7 @@ impl Game {
         ctl.params.combo_len = combo;
         ctl.refresh_air();
         drop(pl);
+        s.ranged.retune(c.wielded(), &relics);
         s.kit.relics = relics;
     }
 

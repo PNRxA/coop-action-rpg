@@ -22,8 +22,9 @@ tree, gear tiers I-V, looks, special), built on the same stat system. All number
 
 No arrows are bought or carried. Every ranged weapon has a small quiver that refills by itself
 (`refill_secs` per shot after `refill_delay` without shooting) and faster by the family's own
-habit above. The **last shot in the quiver** is the finisher (melee's combo finisher rule:
-`finisher_pct`). Empty: the button clicks, nothing flies.
+habit above. The **last shot of a quiver that has been
+full** since it was last empty is the finisher (melee's combo finisher rule: `finisher_pct`; its pip
+turns gold). Shooting every arrow as it comes back never earns one, and a rack of one bolt has none. Empty: the button clicks, nothing flies.
 
 The bow shoots on the press like a slash swings on it, and holding on charges its special like a
 heavy swing: tap to shoot, hold for the Fantail. Holding never repeats (the right stick does: it
@@ -35,7 +36,8 @@ starts over. Putting the weapon away ends the shots in the air.
 
 Damage of a hit = a melee hit's own numbers (`roll_hit`, `kit_blow`: relics, auras, crit heal,
 kindle, statuses, coatings, the finisher) times `ranged::damage_pct`: draw x distance x bounces x
-fleet. The special multiplies that by its `power` (`abilities.json` `weapon_specials`, percent of
+fleet. A special pays its kindle once, however many arrows land (the others pay as ordinary hits).
+The special multiplies that by its `power` (`abilities.json` `weapon_specials`, percent of
 **such a hit**, not of Attack) and `special_power_pct`. A Shatterstone hits a foe once: the stone,
 its 26 px burst or one of its splinters (half damage, 62 px further). It bounces like any stone and
 breaks on a foe or where its last bounce ends.
@@ -122,7 +124,8 @@ do, and water doesn't slow them. They break what they fly through that breaks (a
 - A flight is flown in fixed steps of 1/240 s whatever the frame rate (under 3 px at top speed), so it is
   the same everywhere and can't skip a thin wall.
 - Receivers refuse NaN, absurd positions and speeds over 1200 px/s and keep at most 24 shots per friend,
-  160 in all.
+  160 in all. A friend's stone may skip up to three times more than the plain sling
+  (`bounce_extra`); `ShotEnded` says when it really stopped.
 - `PlayerState::aim` (u8, 0 = not aiming): bits 0-2 direction (1 side, 2 up-diagonal, 3 up,
   4 down-diagonal, 5 down), bits 3-4 phase (0 raising, 1 full draw, 2 loose, 3 follow-through),
   bit 5 = throwing (sling: the slash rows). `AnimState` stays what the legs do.
