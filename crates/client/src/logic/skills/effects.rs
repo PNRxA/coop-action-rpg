@@ -94,6 +94,7 @@ pub fn describe(e: &RelicEffect, ranks: u8) -> String {
         EffectKind::MendHealPct => pct("Hearthmend healing"),
         EffectKind::WindWardPct => format!("-{v}% push from gusts and great breaths"),
         EffectKind::AirborneKindle => format!("{v:+} kindle per second in the air"),
+        EffectKind::WaterDamagePct => pct("damage in deep water"),
         EffectKind::KillHaste => format!("Haste for {:.1} s after a kill", v as f32 / 10.0),
         EffectKind::WeaponDamagePct => pct("weapon damage"),
         EffectKind::ComboExtra => format!("{v:+} swing per combo"),
@@ -215,6 +216,7 @@ pub fn node_icon(n: &NodeDef) -> String {
         | EffectKind::PogoDamagePct
         | EffectKind::WindWardPct
         | EffectKind::AirborneKindle => "air",
+        EffectKind::WaterDamagePct => "attack",
         EffectKind::KillHaste => return "status_haste".into(),
         EffectKind::SkillXpPct => "xp",
         EffectKind::YieldPct | EffectKind::RichChancePct => "yield",
@@ -230,7 +232,7 @@ pub fn node_icon(n: &NodeDef) -> String {
 }
 
 /// Every node-category icon key (tools/artgen draws one per key).
-/// (Keep in step with tools/artgen/skill_art.py `NODES` and verify.py.)
+/// (Keep in step with tools/artgen/icon_names.py.)
 pub const NODE_ICON_CATEGORIES: [&str; 23] = [
     "attack", "hp", "defence", "speed", "crit", "dash", "combo", "reach", "special", "kindle",
     "heal", "revive", "coin", "find", "forge", "map", "aura", "air", "xp", "yield", "timing",

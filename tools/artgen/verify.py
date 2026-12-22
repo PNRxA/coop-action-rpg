@@ -1,5 +1,6 @@
 """Mechanical checks on generated assets. Run: python tools/artgen/verify.py
-Exits non-zero if anything fails."""
+Exits non-zero if anything fails. `--reproduce` also regenerates everything into a temporary
+folder and compares it with the committed files byte for byte (reproduce.py, about a minute)."""
 import json
 import os
 import sys
@@ -12,8 +13,6 @@ sys.path.insert(0, HERE)
 ROOT = os.path.join(HERE, "..", "..", "godot", "assets")
 import rig  # noqa: E402
 import parts as P  # noqa: E402
-import parts_extra as PX  # noqa: E402
-from raster import erode  # noqa: E402
 
 errs = []
 info = []
@@ -110,28 +109,21 @@ for layer in P.LAYERS:
             ys = np.where(a[0:48, 0:48, 3] > 0)[0]
             if ys.max() != 46:
                 errs.append(f"body idle lowest row {ys.max()} != 46")
-        if layer in ("headgear", "top", "bottom", "cape", "weapon") and i < len(PX.RARITY.get(layer, [])):
+        if layer in ("headgear", "top", "bottom", "cape", "weapon") and i < len(P.RARITY.get(layer, [])):
             for k in ("rarity", "slot", "icon"):
                 if k not in v:
                     errs.append(f"parts.json {v['id']}: missing {k}")
         if layer == "weapon" and i < 8 and ("weapon_class" not in v or "reach_px" not in v):
             errs.append(f"parts.json {v['id']}: missing weapon_class/reach_px")
 info.append(f"character variants: " + ", ".join(f"{l}={len(P.VARIANTS[l])}" for l in P.LAYERS))
-# registration: body torso never shows through any top
-_torso = [(row, col, erode(erode(P.body_slot_map(sk).slot == 3))) for row, col, name, fi, sk in rig.all_frames()]
-for ti in range(len(P.VARIANTS["top"])):
-    leaks = 0
-    ts = load(f"characters/top/top_{ti + 1:02d}.png")
-    for row, col, inner in _torso:
-        cell = ts[row * 48:(row + 1) * 48, col * 48:(col + 1) * 48, 3]
-        leaks += int((inner & (cell == 0)).sum())
-    if leaks:
-        errs.append(f"top_{ti + 1:02d}: {leaks} uncovered interior torso px over all frames")
+# registration: garments cover the skin, hats fit every hair style, nothing has a raw edge
+import doll_check  # noqa: E402
+errs += [f"doll: {what}: {n} px ({where})" for what, n, where in doll_check.findings(files=True)]
 # icons cover every equippable variant
 ui = jload("ui/ui.json")
 icon_ids = {i["id"] for i in ui["icons"]["items"]}
 for layer in ("headgear", "top", "bottom", "cape", "weapon"):
-    for v in parts["layers"][layer]["variants"][:len(PX.RARITY[layer])]:
+    for v in parts["layers"][layer]["variants"][:len(P.RARITY[layer])]:
         if v["id"] not in icon_ids:
             errs.append(f"no icon for {v['id']}")
 ic = load("ui/icons.png")
@@ -177,6 +169,8 @@ for st in _pf["stations"]:
     if st["sprite"] not in _pm:
         errs.append(f"station {st['id']}: no props sheet {st['sprite']}")
 info.append(f"icons: {len(ui['icons']['items'])}")
+import icon_check  # noqa: E402
+errs += icon_check.failures()
 
 # --- enemies -----------------------------------------------------------------
 en = jload("enemies/enemies.json")
@@ -206,6 +200,7 @@ for k, v in en.items():
 info.append(f"enemies: {len(en)}")
 
 # --- vfx ---------------------------------------------------------------------
+from redraw import fx_kit as FX  # noqa: E402
 vx = jload("vfx/vfx.json")
 for k, v in vx.items():
     nrows = len(v.get("rows", {"a": 0}))
@@ -215,10 +210,18 @@ for k, v in vx.items():
         if a.shape[1] != 9 * len(v["glyphs"]) or a.shape[0] != 10 * nrows:
             errs.append("damage_digits size mismatch")
         continue
-    ok = ("bottom",) if v["anchor"][1] >= v["cell"][1] - 1 else ()
+    ok = ("bottom",) if v["anchor"][1] >= v["cell"][1] - 1 or k in ("special_earthsplitter", "loot_drop") else ()
     if k == "loot_beam":
         ok = ("top", "bottom")
-    check_cells(f"vfx/{k}.png", v["cell"], used, allow_alpha=True, edge_ok=ok)
+    if k in ("status_marks", "tether_bead"):    # tiny marks that use their whole cell
+        ok = ("top", "bottom", "left", "right")
+    a = check_cells(f"vfx/{k}.png", v["cell"], used, allow_alpha=True, edge_ok=ok)
+    # No sheet can flash the screen, whatever the Flashes setting: few near-white pixels a frame.
+    cw, ch = v["cell"]
+    for r, f in sorted(used):
+        n = FX.near_white(a[r * ch:(r + 1) * ch, f * cw:(f + 1) * cw])
+        if n > FX.WHITE_MAX:
+            errs.append(f"vfx/{k}.png: {n} near-white pixels in cell {r},{f} (at most {FX.WHITE_MAX})")
 info.append(f"vfx sheets: {len(vx)}")
 
 # --- tiles -------------------------------------------------------------------
@@ -294,31 +297,35 @@ info.append(f"background layers: {len(bgm['layers'])}")
 
 # --- props -------------------------------------------------------------------
 pm = jload("props/props.json")
-edge_ok_props = {"gate": ("top", "bottom", "left", "right"), "moving_platform": ("left", "right"),
+edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_gale", "gate_tide"), ("top", "bottom", "left", "right")),
+                 "moving_platform": ("left", "right"),
                  "checkpoint_shrine": ("bottom",), "spikes": ("bottom", "left", "right"),
                  "merchant": ("bottom",), "chest": ("bottom",), "breakables": ("bottom",), "signpost": ("bottom",),
-                 "coin_drop": (), "potion_drop": ()}
-import world2_art as W2  # noqa: E402
-edge_ok_props.update(W2.EDGE_OK)
-import prof_art as PA  # noqa: E402
-edge_ok_props.update(PA.EDGE_OK)
-import coop_art as CA  # noqa: E402
-edge_ok_props.update(CA.EDGE_OK)
-import gale_art as GA  # noqa: E402
-edge_ok_props.update(GA.EDGE_OK)
+                 "coin_drop": (), "potion_drop": (), "waypoint": ("bottom",), "crumble_ledge": ("top", "left", "right")}
+import redraw.foundry_props as FP  # noqa: E402
+edge_ok_props.update(FP.EDGE_OK)
+import redraw.gale_props as GP  # noqa: E402
+edge_ok_props.update(GP.EDGE_OK)
 import trials_art as TA  # noqa: E402
 edge_ok_props.update(TA.EDGE_OK)
 import lodgings_art as LA  # noqa: E402
-edge_ok_props.update(LA.EDGE_OK)
+from redraw import tide_props as TI  # noqa: E402
+edge_ok_props.update(TI.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
-                edge_ok=edge_ok_props.get(k, ()), cols=v["columns"], rows=len(v["animations"]))
+                edge_ok=edge_ok_props.get(k, ("bottom",) if v["anchor"][1] == v["cell"][1] - 1 else ()),
+                cols=v["columns"], rows=len(v["animations"]))
 info.append(f"props: {len(pm)}")
 
 # --- fonts -------------------------------------------------------------------
+import font as FO  # noqa: E402
+import redraw  # noqa: E402
+from redraw import ui_frames  # noqa: E402
+FULL = {k: FO.STYLES[k][0] for k in FO.STYLES}  # the old fixed advance: layouts are sized for it
 fm = jload("fonts/fonts.json")
 for k, v in fm.items():
     a = load(f"fonts/{k}.png")
+    style = k.removeprefix("pixel_font_")
     cw, ch = v["cell"]
     if a.shape[:2] != (v["rows"] * ch, v["columns"] * cw):
         errs.append(f"{k}: size")
@@ -329,6 +336,21 @@ for k, v in fm.items():
         has = a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, 3].any()
         if (chh != " ") != has:
             errs.append(f"{k}: glyph {chh!r} empty={not has}")
+        ink = (a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, :3] == 255).all(-1) & \
+            (a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, 3] == 255)
+        if chh in "gjpqy" and not ink[v["ascent"]:].any():
+            errs.append(f"{k}: {chh!r} has no descender")
+        if (chh.isdigit() or chh.isupper()) and ink[v["ascent"]:].any():
+            errs.append(f"{k}: {chh!r} goes below the baseline")
+        pen = v["advances"][i]
+        if not 0 < pen <= FULL[style] or ink[:, pen + ("outline" in style):].any():
+            errs.append(f"{k}: advance {pen} of {chh!r}: wider than the cell or narrower than the ink")
+    if len({v["advances"][v["char_order"].index(d)] for d in "0123456789"}) != 1:
+        errs.append(f"{k}: digits differ in width")
+    with open(os.path.join(ROOT, "fonts", k + ".png.import")) as f:
+        text = f.read()
+    if FO.import_text(style, text) != text:
+        errs.append(f"{k}: spacing in the .import file is stale (run generate.py font)")
 info.append(f"fonts: {len(fm)}")
 
 # --- ui singles ----------------------------------------------------------------
@@ -340,6 +362,20 @@ for k, v in ui["nine_slice"].items():
 mb = load("ui/menu_background.png")
 if mb.shape[:2] != (360, 640) or (mb[..., 3] < 255).any():
     errs.append("menu_background must be opaque 640x360")
+
+# --- every piece of the interface is drawn: the right size, not empty ----------
+FIXED = {"hud_portrait": (30, 30), "hud_portrait_back": (22, 22), "ability_slot": (22, 22), "status_frame": (14, 14),
+         "cooldown_mask": (16, 16)}
+for rel in sorted(k for k in redraw.tables()["FILES"] if k.startswith("ui/")):
+    name = rel[3:-4]
+    a = load(rel)
+    if not a[..., 3].any():
+        errs.append(f"{rel}: empty")
+    if name in FIXED and (a.shape[1], a.shape[0]) != FIXED[name]:
+        errs.append(f"{rel}: size {a.shape[1]}x{a.shape[0]}, the engine expects {FIXED[name]}")
+    margins = ui_frames.PIECES.get(name, (None, None))[1]
+    if margins and (a.shape[1] <= margins[0] + margins[2] or a.shape[0] <= margins[1] + margins[3]):
+        errs.append(f"{rel}: 9-slice margins too big")
 
 # --- front-end / HUD art (frontend_art.py) ------------------------------------
 fe = jload("ui/frontend.json")
@@ -428,7 +464,27 @@ for name, n, cw, ch in (("walls", len(fd["walls"]), 32, 32), ("floors", len(fd["
     for k in range(n):
         if not a[:, k * cw:(k + 1) * cw, 3].any():
             errs.append(f"lodgings/{name}.png: empty cell {k}")
+co = [c["num"] for c in json.load(open(os.path.join(HERE, "..", "..", "godot", "data", "cosmetics.json")))["companions"]]
+for name, w, h in (("shell", 768, 368), ("trim", 768, 368), ("trophy_board", 128, 184), ("edit", 96, 24),
+                   ("edit_badges", 36, 12), ("naps", 32, 16 * len(co))):
+    a = load(f"lodgings/{name}.png")
+    if a.shape[:2] != (h, w):
+        errs.append(f"lodgings/{name}.png: {a.shape[1]}x{a.shape[0]}, not {w}x{h}")
 info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])} walls, {len(fd['floors'])} floors")
+
+# --- layouts, shared code, reproducibility -------------------------------------
+import layout  # noqa: E402
+errs += layout.differences()
+import test_artkit  # noqa: E402
+errs += test_artkit.failures()
+for base, _, files in os.walk(ROOT):
+    for f in files:
+        if f.endswith(".png") and f + ".import" not in files:
+            errs.append(f"{os.path.relpath(os.path.join(base, f), ROOT)}: no .import file (run godot --import)")
+if "--reproduce" in sys.argv:
+    import reproduce
+    errs += reproduce.differences()
+    info.append("reproduce: compared a full generate with the committed files")
 
 print("\n".join(info))
 print("\n".join(errs) if errs else "ALL CHECKS PASSED")

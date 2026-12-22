@@ -5,35 +5,55 @@ whole set is regenerable and consistent. Original designs only.
 
 ```
 pip install -r tools/artgen/requirements.txt
-python tools/artgen/generate.py              # rebuild all assets (deterministic)
+python tools/artgen/generate.py              # rebuild all assets (deterministic, one process per core)
 python tools/artgen/generate.py characters   # one module (characters|enemies|tiles|backgrounds|vfx|ui|frontend_art|props|font)
 python tools/artgen/generate.py --preview    # + contact sheets / GIFs / mock scene in preview/
 python tools/artgen/verify.py                # mechanical checks (sizes, cell bounds, alpha, seams)
+python tools/artgen/verify.py --reproduce    # + a full generate must give the committed bytes (CI runs this)
+python tools/artgen/compare.py enemies:stonehorn props:chest   # "current | redrawn" sheets and GIFs against a git ref
+python tools/artgen/icon_sheet.py out.png potion_ tonic_       # icons old and new on every slot frame, in grey, colour-blind
+python tools/artgen/icon_check.py            # near-duplicate icons and icons that get lost on a slot (verify.py runs it)
+python tools/artgen/scene.py hub out.png --view 20,6           # a zone as a picture, without the game
+python tools/artgen/inventory.py             # refresh the tables of docs/ART_PASS.md
 python tools/artgen/icon.py                  # app icon -> godot/icon.png (project + exports)
 ```
+
+The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is left in
+[docs/ART_PASS.md](../../docs/ART_PASS.md). New and redrawn art goes into `redraw/`, drawn with
+`artkit.py`; the older modules below keep the assets nobody has redrawn yet.
 
 ## Modules
 | file | what |
 |---|---|
+| `artkit.py`, `backdrop_kit.py` | **the shared kit**: ramps, form shading, clusters, outline, dither, animation helpers; 640-periodic backdrop canvas |
+| `redraw/` | redrawn sheets, one module per subject, found by themselves (tables in `redraw/__init__.py`) |
+| `icon_kit.py`, `icon_names.py`, `icon_check.py`, `icon_sheet.py` | the icon atlas: stamps and plates, the list of cells, the checks, the look-at-it sheet; the drawings are `redraw/icons_*.py` |
+| `layout.py`, `layout.json` | the frozen cells / rows / frame counts of every enemy and prop sheet |
+| `poses.py` | the pose table of the paper doll: 80 frames |
+| `compare.py`, `scene.py`, `style_refs.py`, `inventory.py` | comparison sheets, zone stills, the images of ART_STYLE.md, the tracker |
+| `boxes.py` | how much of an enemy sheet lies outside its hurtbox, how much of the box is drawn |
+| `reproduce.py`, `test_artkit.py` | byte-for-byte check, unit tests (both through `verify.py`) |
 | `palette.py` | master palette + greyscale ramp for tintable parts + suggested tints |
+| `painter.py` | the painter under the Slackwater's foes and props (`redraw/tide_*.py`) |
 | `raster.py` | mask primitives (ellipse/capsule/polygon/line), outline, auto-shading |
-| `rig.py` | character skeleton (FK arms, IK legs) and every animation pose; `ANIMS` = row order |
-| `parts.py` | paper-doll layer drawing; `VARIANTS` registry |
+| `rig.py` | character skeleton (FK arms, IK legs); `ANIMS` = row order |
+| `parts.py` | paper-doll layers: the `VARIANTS` registry, occlusion, item data (rarity, weapon class) |
 | `characters.py` | writes `characters/<layer>/<layer>_NN.png`, `anim.json`, `parts.json` |
-| `parts_extra.py` | round-2 variants (hair 5-10, faces 4-8, headgear 4-10, tops 4-10, bottoms 4-8, capes 3-5, weapons 4-8) + rarity/weapon metadata |
-| `cos_face.py`, `cos_hair.py`, `cos_wear.py`, `cos_head.py`, `cos_back.py`, `cos_weapons.py` | round-3 cosmetics: eyes / mouths / brows / body features, hairstyles, parametric tops / bottoms / headgear, back / hip / face accessories, weapon skins (dye channels, glow, patterns; see docs/COSMETICS.md) |
-| `companions_art.py`, `cos_catalog.py`, `cos_preview.py` | companion sheets; the cosmetics catalogue `godot/data/cosmetics.json` (sets, sources), thumbnails, badges, the hub mirror; contact sheets composed like the game |
-| `enemies.py`, `enemies2.py` | enemies (Shellgrub, Gloam Moth / Bloomspitter, Stonehorn, Driplurk, Lantern Colossus boss + projectile/telegraph fx) |
-| `tiles.py` | biome tilesets (`BIOMES`: ruins, crystal) - same atlas layout + JSON schema; add a biome = add a palette dict |
-| `backgrounds.py` | 3 parallax layers per biome, 640-periodic |
-| `props.py` | chest, shrine, gate, breakables, spikes, moving platform, drops, merchant NPC, signpost |
-| `vfx.py` | slashes, sparks, dust, poof, heal, level-up, loot beams, impacts, damage digits |
-| `font.py` | 5x7 ASCII bitmap font (regular / bold / outline) for Godot image-font import |
-| `ui.py`, `ui2.py` | icons, 9-slice panels, slots, rarity frames, bars, tabs, tooltip, party frame, menu bg |
-| `ui_kit.py` | the UI kit: list rows, inset panel, HUD strip, toast, hint card, scrollbar, focus ring (`ui/kit/`, see docs/UI.md) |
-| `frontend_art.py` | input glyphs (key cap, gamepad buttons), HUD frame/portrait/badge, ability slot + cooldown mask, HUD icons, emote bubbles, chat bubble, save-slot cards, title emblem (`ui/frontend.json`) |
-| `npc_art.py` | NPCs (composed paper-doll looks + accessories; Mott freehand), dialogue portraits, hub stalls, quest marks (`npcs/npcs.json`) |
-| `icon.py` | application icon (lantern + crossed blades, 32x32 scaled 8x to 256x256); standalone |
+| `redraw/doll_kit.py`, `redraw/doll_*.py` | the paper doll: canvas, depth slots, hand-placed `Art` grids; then one module per kind of part (body, face, hair, hats, tops, bottoms, capes, hip, face accessories, weapons), each with its table of variants |
+| `doll_look.py`, `doll_check.py` | outfits straight from the part functions as a picture; the alignment check (every hat x every hair style, garments, a sample of outfits; also run by `verify.py`) |
+| `companions_art.py` (manifest; drawings: `redraw/companions_*.py`), `cos_catalog.py`, `cos_preview.py` | companion sheets; the cosmetics catalogue `godot/data/cosmetics.json` (sets, sources), thumbnails, badges, the hub mirror; contact sheets composed like the game |
+| `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; the kinds are in `redraw/` |
+| `tiles.py` | biome tilesets (`BIOMES`): one atlas layout + JSON schema; the tiles are in `redraw/<biome>_tiles.py` |
+| `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (drawn in `redraw/<biome>_bg.py`) |
+| `props.py` | builds the prop sheets and `props.json`; the drawings are in `redraw/` |
+| `vfx.py` | lays out the effect sheets and `vfx.json`; drawings: `redraw/fx_*.py` (tables `VFX`) |
+| `font.py`, `redraw/ui_font.py` | ASCII pixel fonts (5x7 regular / bold / outline, 7x10 large): the letters as text, and their spacing and kerning, written into the sheets' `.import` files |
+| `ui.py` | packs the item icon atlas (`redraw/icons_*.py`) and writes `ui/ui.json` |
+| `ui_kit.py`, `frontend_art.py` | the manifests `ui/kit/kit.json` and `ui/frontend.json` |
+| `redraw/ui_*.py` | the interface (docs/art/UI_STYLE.md): `ui_frames` every nine-slice, bar and fitting, `ui_font` the letters, `ui_glyphs` gamepad buttons, `ui_icons` HUD icons and emotes, `ui_marks` quest marks and badges, `ui_small` cursor, bubbles and slot silhouettes, `ui_title` title screen and logo, `ui_map` the world map |
+| `ui_sheet.py` | all frames at a realistic size on one sheet (`docs/art/ui_pieces.png`) |
+| `npc_art.py` | manifest of the named people (`npcs/npcs.json`) with the stalls and quest marks; the people themselves: `redraw/people_kit.py`, `redraw/portraits.py` and one module per person |
+| `icon.py` | application icon (hanging lantern in an arch, 32x32 scaled 8x to 256x256); standalone |
 | `compose.py`, `preview.py`, `preview_all.py` | tinting/stacking helpers + preview output |
 
 ## Character format
@@ -51,10 +71,13 @@ drawn, its pixels are erased wherever the body has a higher slot — that is wha
 front forearm show over a jacket while the engine just stacks PNGs in a fixed order.
 
 ### Adding a variant
-Write `def top_robe(sk, cv): ...` in `parts.py` using `cv.seg(mask, slot, ...)` and the
-skeleton points (`sk.hip`, `sk.neck`, `sk.sh_f`, `sk.hand_f`, `torso_frame(sk)`, `head_frame(sk)`),
-append `("Robe", _wrap(top_robe))` to `VARIANTS["top"]`, regenerate. Add a matching icon in `ui.py`.
-New animation: add to `rig.ANIMS` + a pose function in `POSES` (max 6 frames per row).
+Write `def robe(sk, cv): ...` in the part's `redraw/doll_*.py` (garments: `doll_garment.py`, cloth:
+`doll_cloth.py`, head pieces: an `Art` grid in the head frame, rules in `doll_kit.py`) and append a row
+to the module's table: numbers are saved, so append only. In the layers `redraw/doll_tide.py` adds to
+(cape, bottom, top, hip, face_acc, headgear) its `ROWS` come last: new rows go there. Look at it with `doll_look.py`, run
+`doll_check.py <layer>`, regenerate. Add a matching icon if it is an item: its id at the end of
+`icon_names.py`, its stamp in `redraw/icons_*.py`.
+New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).
 
 ### Death / hats / ground
-`Pose.hat` can knock headgear off (`(x, y, rot, 'air'|'ground')`); `ground_clip` keeps every layer above row 47.
+`Pose.hat` can knock headgear off (`(x, y, rot, 'air'|'ground')`); `parts.trim_cell` keeps every layer above row 47.

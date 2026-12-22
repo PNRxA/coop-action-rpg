@@ -6,6 +6,9 @@
 //! saves `DIR/<family>_<screen>.png`. Logs `[ui-tour] total N issue(s)` and quits.
 //!
 //! `--ui-tour-pad` shows gamepad prompts instead of keys (the gallery's pad variant);
+//! `--ui-tour-ui=125|150` runs it at that UI scale, `--ui-tour-large-text` with the larger
+//! font and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
+//! `--ui-tour-only=a,b` runs only the named steps (and the ones they build on, [`needs`]);
 //! `--ui-tour-scale=N` captures the whole window (N x 640x360, set by the caller with
 //! `--resolution` and the saved window size) instead of the 640x360 view, through X11's
 //! `import` (the gallery's window-size variants under xvfb).
@@ -29,6 +32,8 @@ use crate::nodes::combat_hud::PartyEntry;
 pub(crate) struct Fake {
     pub party: Vec<PartyEntry>,
     pub boss: Option<(String, i32, i32, u8, u8)>,
+    /// The real bag while a step shows a made-up one.
+    pub bag: Option<crate::logic::inventory::Inventory>,
     /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
     pub trial: bool,
 }
@@ -73,6 +78,11 @@ fn with_session(g: &mut Game, f: impl FnOnce(&mut Game, &mut super::Session)) {
 }
 
 fn close_all(g: &mut Game) {
+    if crate::nodes::prefs::captions() {
+        crate::nodes::prefs::update(|s| s.access.captions = false);
+        crate::nodes::captions::clear();
+    }
+    g.dev_close();
     g.close_menu();
     g.close_station();
     g.close_pause();
@@ -86,6 +96,9 @@ fn close_all(g: &mut Game) {
         }
         s.social.close_wheel_now();
         s.coop.wev.close_results();
+        if let Some(mut w) = s.coop.window.take() {
+            w.root.queue_free();
+        }
         fake(|f| f.trial = false);
         g.trials_tour_clear(s);
         s.social.close_chat_now();
@@ -114,6 +127,79 @@ fn party_row(i: u32, name: &str, elsewhere: Option<&str>) -> PartyEntry {
     }
 }
 
+/// Runs `f` with every zone discovered, every waypoint lit and a made-up party in other zones,
+/// then puts the real progress back (nothing is saved in between).
+fn with_full_world(s: &mut super::Session, f: impl FnOnce(&mut super::Session)) {
+    let progress = s.zone.progress.clone();
+    let party = s.zone.party.clone();
+    let zones: Vec<String> = s.zone.world.zones.keys().cloned().collect();
+    s.zone.progress.discovered.extend(zones.iter().cloned());
+    s.zone.progress.waypoints.extend(zones);
+    for (i, (name, zone)) in FULL_PARTY.iter().take(7).enumerate() {
+        let id = coop_protocol::PlayerId(9000 + i as u32);
+        s.zone.party.insert(
+            id,
+            coop_protocol::PartyMember {
+                id,
+                name: (*name).to_owned(),
+                zone: (*zone).to_owned(),
+            },
+        );
+    }
+    f(s);
+    s.zone.progress = progress;
+    s.zone.party = party;
+}
+
+/// Made-up party members of the full map (more than fit its list).
+const FULL_PARTY: [(&str, &str); 11] = [
+    ("Bramblewick", "hub"),
+    ("Odessa", "hub"),
+    ("Tamsin-the-Bold-of-Hollow", "hollow_reliquary"),
+    ("Quill", "cinder_gate"),
+    ("Marrow", "cinder_gate"),
+    ("Ysolde", "sough_arena"),
+    ("Pip", "rootwound"),
+    ("Fenwick", "geode_hollow"),
+    ("Isolde", "ember_vault"),
+    ("Corrin", "whisper_nook"),
+    ("Thistle", "chime_spires"),
+];
+
+/// Earlier steps a step builds on (it only turns a page of their screen).
+fn needs(name: &str) -> &'static [&'static str] {
+    match name {
+        n if n.starts_with("front_") || n == "settings_audio" => &[],
+        n if n.starts_with("settings_") => &["settings_audio"],
+        "hud_dialogue_toast" => &["hud_hub", "hud_dialogue"],
+        "menu_kit_full" => &["hud_hub", "menu_inventory", "menu_wardrobe"],
+        "menu_skill_tree" => &["hud_hub", "menu_inventory", "menu_skills"],
+        n if n.starts_with("menu_") => &["hud_hub", "menu_inventory"],
+        n if n.starts_with("dressing_") => &["hud_hub", "dressing_room"],
+        "pause_settings" => &["hud_hub", "pause_menu"],
+        n if n.starts_with("pause_help_") => &["hud_hub", "pause_help"],
+        // (The second one also closes it.)
+        "social_inspect" => &["hud_hub", "social_inspect_done"],
+        "social_inspect_done" => &["hud_hub", "social_inspect"],
+        "lodge_trophies" => &["hud_hub", "lodge_room", "lodge_edit"],
+        "lodge_ledger" | "lodge_edit" | "lodge_book" | "lodge_sign" => &["hud_hub", "lodge_room"],
+        _ => &["hud_hub"],
+    }
+}
+
+/// `--ui-tour-only=a,b`: the named steps and what they need, in tour order.
+fn only(steps: Vec<Step>, names: &str) -> Vec<Step> {
+    let mut keep: Vec<&str> = Vec::new();
+    for n in names.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+        if !steps.iter().any(|s| s.0 == n) {
+            godot_error!("[ui-tour] no step `{n}`");
+        }
+        keep.push(n);
+        keep.extend(needs(n));
+    }
+    steps.into_iter().filter(|s| keep.contains(&s.0)).collect()
+}
+
 fn steps() -> Vec<Step> {
     vec![
         // -- front end --------------------------------------------------------------------
@@ -135,6 +221,16 @@ fn steps() -> Vec<Step> {
         ("settings_controls", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Controls)
         }),
+        ("settings_graphics", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Graphics)
+        }),
+        ("settings_access", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Access)
+        }),
+        ("settings_video_keep", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Video);
+            g.settings_tour_pending_change();
+        }),
         // -- in play ----------------------------------------------------------------------
         ("hud_hub", 240, |g| {
             g.clear_ui();
@@ -144,6 +240,14 @@ fn steps() -> Vec<Step> {
             with_session(g, |g, s| {
                 g.quests_talk_to(s, "wick");
             })
+        }),
+        // A quest's reward levels a skill up while its giver still talks.
+        ("hud_dialogue_toast", 20, |g| {
+            with_session(g, |_, s| {
+                s.skills
+                    .toasts
+                    .level_up("stride", "Stride", "stride", 7, "Tree point");
+            });
         }),
         ("menu_inventory", 30, |g| {
             close_all(g);
@@ -156,7 +260,28 @@ fn steps() -> Vec<Step> {
             g.act_open_tree("vaulting");
         }),
         ("menu_kit", 20, |g| g.menu_set_tab(Tab::Abilities)),
-        ("menu_wardrobe", 20, |g| g.menu_set_tab(Tab::Wardrobe)),
+        // A bag full of relics (made up; the real bag comes back with the next step).
+        ("menu_kit_full", 20, |g| {
+            let real = g.character.bag.clone();
+            for r in &crate::logic::kit::kit().relics {
+                let def = crate::logic::kit::data::RELIC_ITEM_BASE + r.num;
+                if g.character
+                    .bag
+                    .add(crate::logic::items::Item::new(def, 1))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+            fake(|f| f.bag = Some(real));
+            g.menu_set_tab(Tab::Abilities);
+        }),
+        ("menu_wardrobe", 20, |g| {
+            if let Some(bag) = fake(|f| f.bag.take()) {
+                g.character.bag = bag;
+            }
+            g.menu_set_tab(Tab::Wardrobe);
+        }),
         ("dressing_room", 40, |g| {
             close_all(g);
             g.open_dressing(false);
@@ -206,6 +331,23 @@ fn steps() -> Vec<Step> {
         ("map_waypoint_menu", 30, |g| {
             close_all(g);
             with_session(g, |g, s| g.open_shrine_menu(s, true));
+        }),
+        // The dense case: every zone known, every waypoint lit, a full party, many quests.
+        ("map_world_full", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.tour_map_full(s));
+        }),
+        ("map_waypoint_full", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                with_full_world(s, |s| g.open_shrine_menu(s, true));
+            });
+        }),
+        ("map_party_full", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                with_full_world(s, |s| g.party_window_open(s));
+            });
         }),
         ("map_sounding_well", 30, |g| {
             close_all(g);
@@ -259,10 +401,51 @@ fn steps() -> Vec<Step> {
         ("pause_help_controls", 20, |g| {
             g.help_set_topic(crate::logic::hints::topics().len());
         }),
+        // Developer tools (`game/dev/ui.rs`).
+        ("dev_menu_travel", 20, |g| {
+            close_all(g);
+            g.dev_tour_menu(0, "");
+        }),
+        ("dev_menu_character", 20, |g| g.dev_tour_menu(1, "")),
+        ("dev_menu_items", 20, |g| g.dev_tour_menu(2, "")),
+        ("dev_menu_world", 20, |g| g.dev_tour_menu(3, "")),
+        ("dev_menu_quests", 20, |g| g.dev_tour_menu(4, "")),
+        ("dev_menu_debug", 20, |g| g.dev_tour_menu(5, "")),
+        ("dev_menu_save", 20, |g| g.dev_tour_menu(6, "")),
+        ("dev_menu_network", 20, |g| g.dev_tour_menu(7, "")),
+        ("dev_menu_search", 20, |g| g.dev_tour_menu(0, "hall")),
+        ("dev_menu_search_command", 20, |g| {
+            g.dev_tour_menu(5, "line")
+        }),
+        ("dev_menu_no_match", 20, |g| {
+            g.dev_tour_menu(
+                1,
+                "nothing is called this, however long one looks for it in here",
+            )
+        }),
+        ("dev_console_help", 20, |g| {
+            // (The search is remembered: leave the menu as it was.)
+            g.dev_tour_menu(1, "");
+            g.dev_tour_menu(0, "");
+            g.dev_tour_console("help; help waitfor", "");
+        }),
+        ("dev_console_complete", 20, |g| {
+            g.dev_tour_console("no_such_command; echo a line", "e")
+        }),
+        ("dev_console_options", 20, |g| {
+            g.dev_tour_console("help help", "help ")
+        }),
+        ("hud_dev_marker", 30, |g| {
+            close_all(g);
+            g.dev_tour_marker(true);
+        }),
+        ("hud_dev_marker_off", 10, |g| g.dev_tour_marker(false)),
         ("hud_hint", 60, |g| {
             close_all(g);
             g.hints_show("player_near");
         }),
+        ("hud_hint_tide", 30, |g| g.hints_show("tide")),
+        ("hud_hint_tide_bell", 30, |g| g.hints_show("tide_bell")),
         ("social_emote_wheel", 20, |g| {
             close_all(g);
             with_session(g, |_, s| Game::open_wheel(s, false));
@@ -287,6 +470,14 @@ fn steps() -> Vec<Step> {
         ("hud_event_results", 40, |g| {
             close_all(g);
             with_session(g, |_, s| Game::wev_results_sample(s));
+        }),
+        ("hud_captions", 20, |g| {
+            close_all(g);
+            // Settings -> Access -> Sound captions, three cues at once.
+            crate::nodes::prefs::update(|s| s.access.captions = true);
+            crate::nodes::captions::boss_telegraph("The Lantern Colossus", "slam");
+            crate::nodes::captions::ally_down("Odessa");
+            crate::nodes::captions::cue(crate::logic::audio::ev::TRIAL_BELL, None);
         }),
         ("hud_busy", 150, |g| {
             close_all(g);
@@ -393,7 +584,10 @@ impl UiTour {
         let dir = arg("--ui-tour=").filter(|d| !d.is_empty());
         Some(Self {
             dir,
-            steps: steps(),
+            steps: match arg("--ui-tour-only=") {
+                Some(names) => only(steps(), &names),
+                None => steps(),
+            },
             next: 0,
             wait: 0,
             pending: None,
@@ -410,8 +604,72 @@ impl Game {
             if arg("--ui-tour-pad").is_some() {
                 crate::nodes::prefs::force_device(crate::logic::bindings::Device::Gamepad);
             }
-            godot_print!("[ui-tour] started");
+            // The audit at each UI scale / text size / contrast (smoke stage `ui-audit`).
+            let ui = arg("--ui-tour-ui=").and_then(|v| v.parse::<u16>().ok());
+            let large = arg("--ui-tour-large-text").is_some();
+            let contrast = arg("--ui-tour-contrast").is_some();
+            crate::nodes::prefs::update(|s| {
+                if let Some(ui) = ui {
+                    s.video.ui_scale = ui;
+                }
+                s.video.large_text = large;
+                s.access.high_contrast = contrast;
+            });
+            let v = crate::nodes::prefs::get();
+            godot_print!(
+                "[ui-tour] started (UI {}%, large text {}, high contrast {})",
+                v.video.ui_scale,
+                v.video.large_text,
+                v.access.high_contrast
+            );
         }
+    }
+
+    /// The world map with everything known, more party members and quests than its lists hold.
+    /// Built from made-up arguments: the session and the save stay as they are.
+    fn tour_map_full(&mut self, s: &mut super::Session) {
+        use crate::nodes::world_map;
+        let world = &s.zone.world;
+        let zones: std::collections::BTreeSet<String> = world.zones.keys().cloned().collect();
+        let feet = s.player.bind().feet();
+        let party: Vec<world_map::MapMember> = FULL_PARTY
+            .iter()
+            .enumerate()
+            .map(|(i, (name, zone))| world_map::MapMember {
+                name: (*name).to_owned(),
+                zone: (*zone).to_owned(),
+                pos: (*zone == s.zone.zone_id)
+                    .then(|| feet + crate::logic::math::V2::new(40.0 * i as f32 + 24.0, 0.0)),
+            })
+            .collect();
+        let lit: Vec<(String, bool)> = zones
+            .iter()
+            .map(|z| (z.clone(), z == "glimmer_hall"))
+            .collect();
+        let quests = [
+            ("chime_spires", "The Bell That Rang Itself"),
+            ("cinder_gate", "Cold Iron"),
+            ("crucible_hall", "Cold Iron"),
+            ("hollow_drop", "A Light in Lanternrest"),
+            ("hub", "Wick's Errand"),
+            ("ivy_cistern", "Moss for the Still"),
+        ];
+        let marks = quests
+            .iter()
+            .map(|(z, q)| {
+                let mut names = vec![(*q).to_owned()];
+                if *z == "cinder_gate" {
+                    names.push("Letters to the Foundry Below".to_owned());
+                    names.push("Ember Tithe".to_owned());
+                }
+                ((*z).to_owned(), names)
+            })
+            .collect();
+        let mut c = world_map::build(world, &zones, &s.zone.zone_id, feet, &party, &lit);
+        world_map::add_close_hint(&mut c);
+        world_map::add_quest_marks(&mut c, world, &marks);
+        world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
+        s.zone.show_map(c);
     }
 
     /// Hurts the player a little so the HP bar and low-health cues show.
@@ -437,6 +695,15 @@ impl Game {
         if let Some(name) = t.pending.take() {
             let root = self.base().get_tree().get_root().upcast::<Node>();
             t.issues += crate::nodes::ui_check::check_and_log(root, name);
+            if name.starts_with("hud_") {
+                let root = self.base().get_tree().get_root().upcast::<Node>();
+                let c = crate::nodes::ui_check::coverage(root) * 100.0;
+                godot_print!("[ui-tour] {name}: the HUD covers {c:.2}% of the view");
+            }
+            let (full, all) = crate::nodes::display::scaled_counts();
+            if crate::nodes::display::ui_scale() > 1.0 {
+                godot_print!("[ui-tour] {name}: {full} of {all} pieces at the asked UI scale");
+            }
             if let Some(dir) = &t.dir {
                 shot(self, dir, name);
             }

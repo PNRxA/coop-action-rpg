@@ -8,6 +8,11 @@
 //!   furnaces, shrines, waypoints...) by distance to the view centre. Sources are plain structs in
 //!   reused vectors, so the per-frame work allocates nothing and costs O(sources); the number of
 //!   real lights never exceeds the pool (quality setting: 8 or 20).
+//! - **No overexposure**: lit art uses a material with a `light()` function
+//!   (`shaders/soft_light.gdshaderinc`: tiles, props and furniture through [`soft_material`],
+//!   characters and enemies in the hit-flash shader) and the pool's lights use the MIX blend: a
+//!   light takes a pixel towards a ceiling below white, with a shoulder for bright colours, so
+//!   painted ramps survive next to a lantern and overlapping lanterns don't add up past it.
 //! - **Emissives**: things that must stay readable (VFX, projectiles, telegraphs, glow overlays)
 //!   use [`unshaded_material`] (ignores the ambient darkening). Characters and enemies use the
 //!   hit-flash shader, which partially undoes the ambient through the global shader uniform
@@ -15,16 +20,17 @@
 //! - **Ambient particles** per biome (spores and dust, crystal motes, embers and ash) follow the
 //!   view; see [`Ambience`].
 //!
-//! Light textures come from `tools/artgen/lighting_art.py` (`assets/lights/`): banded,
+//! Light textures come from `tools/artgen/redraw/lights.py` (`assets/lights/`): banded,
 //! dithered falloffs drawn at scale 1 so light pools look like pixel art.
 
 use std::cell::RefCell;
 
 use godot::classes::canvas_item_material::{BlendMode, LightMode};
 use godot::classes::cpu_particles_2d::{EmissionShape, Parameter};
+use godot::classes::light_2d::BlendMode as LightBlend;
 use godot::classes::{
-    CanvasItemMaterial, CanvasModulate, CpuParticles2D, Gradient, Node2D, PointLight2D,
-    RenderingServer, Sprite2D, Texture2D,
+    CanvasItem, CanvasItemMaterial, CanvasModulate, CpuParticles2D, Gradient, Node, Node2D,
+    PointLight2D, RenderingServer, ShaderMaterial, Sprite2D, Texture2D,
 };
 use godot::prelude::*;
 
@@ -143,13 +149,23 @@ pub fn lantern(feet: Vector2, seed: f32) -> Source {
     s
 }
 
+/// Whose light a boss fight is lit by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum BossLight {
+    #[default]
+    Lantern,
+    Kiln,
+    /// The Falselight's lime-gold lamp over black water.
+    Beacon,
+}
+
 /// Mood of the scene on top of the biome ambient (boss phases).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub enum Mood {
     #[default]
     Calm,
-    /// A boss fight: `phase` from 1, `wraith` picks the fire palette over the lantern one.
-    Boss { phase: u8, wraith: bool },
+    /// A boss fight: `phase` from 1, in the boss's own light.
+    Boss { phase: u8, light: BossLight },
     /// A Lantern Trial's gloom: the room is dark but for the lantern (`game/trials.rs`).
     Gloam,
     /// A lodging's lighting mood (`logic::lodging::catalog::MOODS`).
@@ -159,6 +175,30 @@ pub enum Mood {
 thread_local! {
     static UNSHADED: RefCell<Option<Gd<CanvasItemMaterial>>> = const { RefCell::new(None) };
     static ADDITIVE: RefCell<Option<Gd<CanvasItemMaterial>>> = const { RefCell::new(None) };
+    static SOFT: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
+}
+
+/// Shared material of lit world art (tiles, props, furniture): lights brighten it without
+/// clipping. Everything lit needs it (or the hit-flash shader).
+pub fn soft_material() -> Gd<ShaderMaterial> {
+    SOFT.with(|m| {
+        m.borrow_mut()
+            .get_or_insert_with(|| super::fx::shader_material("res://shaders/soft_light.gdshader"))
+            .clone()
+    })
+}
+
+/// Gives [`soft_material`] to every descendant of `node` that has no look of its own.
+pub fn soften(node: &Gd<Node>) {
+    for child in node.get_children().iter_shared() {
+        if let Ok(mut ci) = child.clone().try_cast::<CanvasItem>()
+            && ci.get_material().is_none()
+            && !ci.get_use_parent_material()
+        {
+            ci.set_material(&soft_material());
+        }
+        soften(&child);
+    }
 }
 
 /// Shared material for emissive things: ignores the ambient darkening and lights.
@@ -192,6 +232,7 @@ pub fn additive_material() -> Gd<CanvasItemMaterial> {
 pub fn release() {
     UNSHADED.with(|m| *m.borrow_mut() = None);
     ADDITIVE.with(|m| *m.borrow_mut() = None);
+    SOFT.with(|m| *m.borrow_mut() = None);
     set_lift(Color::WHITE);
 }
 
@@ -211,6 +252,8 @@ pub fn biome_ambient(biome: Biome, hub: bool) -> Color {
         Biome::Foundry => Color::from_rgba(0.52, 0.44, 0.47, 1.0),
         // The Galewell: cold dawn-teal air, pale stone.
         Biome::Gale => Color::from_rgba(0.5, 0.56, 0.62, 1.0),
+        // The Slackwater: sunless green-black air over the drowned lights.
+        Biome::Tide => Color::from_rgba(0.44, 0.52, 0.48, 1.0),
     };
     if hub {
         // The town is kept brighter: lamps everywhere, a safe place.
@@ -229,7 +272,7 @@ fn mood_tint(m: Mood, t: f32) -> Color {
         Mood::Lodge(1) => Color::from_rgba(0.85, 0.95, 1.25, 1.0),
         Mood::Lodge(2) => Color::from_rgba(1.5, 1.45, 1.35, 1.0),
         Mood::Lodge(_) => Color::from_rgba(0.95, 0.78, 0.68, 1.0),
-        Mood::Boss { phase, wraith } => {
+        Mood::Boss { phase, light } => {
             let p = f32::from(phase.clamp(1, 3) - 1);
             // A slow pulse in the last phase.
             let pulse = if phase >= 3 {
@@ -237,7 +280,15 @@ fn mood_tint(m: Mood, t: f32) -> Color {
             } else {
                 0.0
             };
-            if wraith {
+            if light == BossLight::Beacon {
+                // The harbour darkens around the false lamp, greener with every crack.
+                Color::from_rgba(
+                    0.95 - 0.07 * p + pulse,
+                    1.0 - 0.02 * p + pulse,
+                    0.92 - 0.07 * p,
+                    1.0,
+                )
+            } else if light == BossLight::Kiln {
                 // The kiln heats up: redder, darker blues.
                 Color::from_rgba(1.0 + 0.04 * p + pulse, 0.93 - 0.07 * p, 0.88 - 0.1 * p, 1.0)
             } else {
@@ -284,6 +335,27 @@ fn deco_light(biome: Biome, name: &str, at: Vector2) -> Option<Source> {
             0.45,
             LightSize::Small,
         ),
+        // Slackwater: drowned lights burn a pale lime-gold, salt crystals catch it.
+        (Biome::Tide, "lantern") => Source::new(
+            at,
+            Color::from_rgba(0.88, 1.0, 0.5, 1.0),
+            0.85,
+            LightSize::Medium,
+        )
+        .flicker(0.04),
+        (Biome::Tide, "crystal") => Source::new(
+            at,
+            Color::from_rgba(1.0, 0.92, 0.8, 1.0),
+            0.45,
+            LightSize::Small,
+        ),
+        (Biome::Tide, "mushrooms") => Source::new(
+            at,
+            Color::from_rgba(0.72, 1.0, 0.45, 1.0),
+            0.55,
+            LightSize::Small,
+        )
+        .flicker(0.03),
         (Biome::Crystal, "lantern") => Source::new(
             at,
             Color::from_rgba(0.6, 0.85, 1.0, 1.0),
@@ -350,6 +422,22 @@ fn prop_light(kind: PropLight, feet: Vector2) -> Source {
         ),
         PropLight::Vent => (-4.0, ember, 0.35, 0.35, LightSize::Small, 0.1),
         PropLight::Furnace => (-14.0, ember, 1.15, 1.15, LightSize::Large, 0.1),
+        PropLight::HarbourLamp => (
+            -34.0,
+            Color::from_rgba(0.88, 1.0, 0.5, 1.0),
+            0.8,
+            0.8,
+            LightSize::Medium,
+            0.05,
+        ),
+        PropLight::DrownedLight => (
+            -4.0,
+            Color::from_rgba(0.9, 1.0, 0.5, 1.0),
+            0.6,
+            0.6,
+            LightSize::Small,
+            0.06,
+        ),
         PropLight::Crucible => (-12.0, ember, 0.9, 0.9, LightSize::Medium, 0.08),
     };
     let mut s = Source::new(feet + Vector2::new(0.0, off), color, energy, size).flicker(flicker);
@@ -376,6 +464,8 @@ pub struct Lighting {
     mood: Mood,
     time: f32,
     quality: LightingQuality,
+    /// Settings -> Graphics -> Ambient effects (particles and flicker).
+    ambient_on: bool,
     ambience: Option<Ambience>,
     /// Ambient brightness dip (boss intro), 0 = none.
     dip: f32,
@@ -402,6 +492,7 @@ impl Lighting {
             l.set_visible(false);
             l.set_shadow_enabled(false);
             l.set_texture_scale(1.0);
+            l.set_blend_mode(LightBlend::MIX);
             lights_root.add_child(&l);
             pool.push(l);
             let mut h = Sprite2D::new_alloc();
@@ -426,6 +517,7 @@ impl Lighting {
             mood: Mood::Calm,
             time: 0.0,
             quality: LightingQuality::High,
+            ambient_on: true,
             ambience: None,
             dip: 0.0,
         }
@@ -471,7 +563,12 @@ impl Lighting {
         }
         self.base_ambient = biome_ambient(zone.biome, zone.start);
         self.ambient = self.target_ambient();
-        self.ambience = Some(Ambience::new(zone.biome, zone_root, self.quality));
+        let q = if super::prefs::ambient() {
+            self.quality
+        } else {
+            LightingQuality::Off
+        };
+        self.ambience = Some(Ambience::new(zone.biome, zone_root, q));
         self.apply_quality(true);
         godot_print!(
             "[light] zone {}: {} static lights, quality {:?}",
@@ -523,11 +620,13 @@ impl Lighting {
 
     fn apply_quality(&mut self, force: bool) {
         let q = super::prefs::lighting();
-        if q == self.quality && !force {
+        let ambient = super::prefs::ambient();
+        if q == self.quality && ambient == self.ambient_on && !force {
             return;
         }
-        let changed = q != self.quality;
+        let changed = q != self.quality || ambient != self.ambient_on;
         self.quality = q;
+        self.ambient_on = ambient;
         if q == LightingQuality::Off {
             self.canvas.set_color(Color::WHITE);
             set_lift(Color::WHITE);
@@ -535,9 +634,13 @@ impl Lighting {
                 l.set_visible(false);
                 *shown = None;
             }
+            // Their glow in the air too: nothing dark is left for it to light.
+            for h in &mut self.halos {
+                h.set_visible(false);
+            }
         }
         if changed && let Some(a) = &mut self.ambience {
-            a.set_quality(q);
+            a.set_quality(if ambient { q } else { LightingQuality::Off });
         }
     }
 
@@ -603,7 +706,8 @@ impl Lighting {
         } else {
             POOL_LOW
         };
-        let flicker_on = self.quality == LightingQuality::High;
+        // Settings -> Graphics -> Ambient effects also turns the waver off.
+        let flicker_on = self.quality == LightingQuality::High && super::prefs::ambient();
         let t = self.time;
         for slot in 0..self.pool.len() {
             let src = (slot < cap)
@@ -814,6 +918,36 @@ fn biome_emitters(biome: Biome) -> Vec<Emitter> {
                 scale: (1.0, 1.0),
                 glow: true,
                 twinkle: true,
+            },
+        ],
+        Biome::Tide => vec![
+            // Drowned lights rising slowly out of the black water.
+            Emitter {
+                amount: 34,
+                lifetime: 9.0,
+                color: Color::from_rgba(0.86, 1.0, 0.5, 0.95),
+                end: Color::from_rgba(0.86, 1.0, 0.5, 0.0),
+                gravity: Vector2::new(0.0, -2.0),
+                velocity: (3.0, 9.0),
+                direction: Vector2::new(0.1, -1.0),
+                spread: 30.0,
+                scale: (1.0, 2.0),
+                glow: true,
+                twinkle: true,
+            },
+            // Fine salt mist drifting low.
+            Emitter {
+                amount: 40,
+                lifetime: 7.0,
+                color: Color::from_rgba(0.95, 0.9, 0.82, 0.45),
+                end: Color::from_rgba(0.95, 0.9, 0.82, 0.0),
+                gravity: Vector2::new(-1.0, 1.0),
+                velocity: (4.0, 12.0),
+                direction: Vector2::new(-1.0, 0.1),
+                spread: 25.0,
+                scale: (1.0, 1.0),
+                glow: false,
+                twinkle: false,
             },
         ],
     }

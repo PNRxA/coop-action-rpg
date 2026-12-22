@@ -387,8 +387,81 @@ pub fn in_snapshot(alive: bool, send_no: u32) -> bool {
     alive || send_no.is_multiple_of(FULL_EVERY)
 }
 
+/// A boss arena behind its sealed gate: which side of the gate is inside (where the boss
+/// lives). Enemies inside it only see players inside (`Game::combat_enemies`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Arena {
+    pub gate_x: f32,
+    /// -1: the arena is west of the gate, 1: east.
+    pub side: f32,
+}
+
+impl Arena {
+    pub fn new(gate_x: f32, boss_home_x: f32) -> Self {
+        Self {
+            gate_x,
+            side: if boss_home_x < gate_x { -1.0 } else { 1.0 },
+        }
+    }
+
+    /// On the arena's side of the gate (standing on the gate's own column counts as inside:
+    /// the rock over a gate is part of the arena's wall).
+    pub fn inside(&self, p: V2) -> bool {
+        (p.x - self.gate_x) * self.side > -12.0
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    /// Every boss arena is shut while its gate is (nothing gets over it), with the boss on one
+    /// side and the way in on the other.
+    #[test]
+    fn boss_gates_leave_no_gap() {
+        use crate::logic::world::WorldDef;
+        use crate::logic::zone::{GateTrigger, ObjKind, TILE};
+        let mut arenas = 0;
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/levels");
+        let world = WorldDef::load_dir(std::path::Path::new(dir)).unwrap();
+        for z in world.zones.values() {
+            for g in &z.objects {
+                if !matches!(g.kind, ObjKind::Gate(GateTrigger::Boss)) {
+                    continue;
+                }
+                arenas += 1;
+                let (x, y) = g.cell;
+                let is_boss = |k: &str| {
+                    crate::nodes::sheet_sprite::enemy_kind_id(k)
+                        .is_some_and(|id| crate::logic::enemy_ai::enemy_def(id).is_boss())
+                };
+                let (_, boss) = z
+                    .enemy_spawners()
+                    .into_iter()
+                    .find(|(e, _)| is_boss(&e.kind))
+                    .expect("a boss behind the gate");
+                let a = super::Arena::new(g.feet().x, boss.x);
+                assert!(a.inside(boss) && !a.inside(z.spawn), "{}", z.id);
+                // Every cell open to the boss with the gate's three cells shut.
+                let cell = |p: V2| ((p.x / TILE) as i32, ((p.y - 1.0) / TILE) as i32);
+                let mut open = vec![cell(boss)];
+                let mut seen: std::collections::BTreeSet<_> = open.iter().copied().collect();
+                while let Some((cx, cy)) = open.pop() {
+                    for n in [(cx - 1, cy), (cx + 1, cy), (cx, cy - 1), (cx, cy + 1)] {
+                        let gate = n.0 == x && (y - 2..=y).contains(&n.1);
+                        if !gate && !z.solid(n.0, n.1) && seen.insert(n) {
+                            open.push(n);
+                        }
+                    }
+                }
+                assert!(
+                    !seen.contains(&cell(z.spawn)),
+                    "{}: a way round the gate",
+                    z.id
+                );
+            }
+        }
+        assert_eq!(arenas, 4);
+    }
+
     #[test]
     fn dead_enemies_only_in_full_snapshots() {
         use super::{FULL_EVERY, in_snapshot};

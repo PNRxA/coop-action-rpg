@@ -13,8 +13,12 @@ use super::Game;
 use super::menus::Tab;
 use crate::nodes::{glyphs, theme, ui};
 
+const DEV_ENTRY: &str = "Developer tools";
+
 pub(super) struct PauseMenu {
     root: Gd<Control>,
+    /// "Developer tools" (hidden while they are off).
+    dev: Option<Gd<Button>>,
     /// Settings opened from here (the panel is hidden meanwhile).
     pub in_settings: bool,
     /// Help opened from here (`game/hints.rs`).
@@ -46,10 +50,8 @@ impl Game {
         root.set_size(Vector2::new(640.0, 360.0));
         theme::apply(&mut root);
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(
-            0.02,
-            0.01,
-            0.05,
+        dim.set_color(theme::alpha(
+            theme::COL_SHADE,
             if solo { 0.6 } else { 0.35 },
         ));
         dim.set_size(Vector2::new(640.0, 360.0));
@@ -70,7 +72,7 @@ impl Game {
             let mut note = Label::new_alloc();
             note.set_text("The world keeps running!");
             note.set_theme_type_variation("DimLabel");
-            note.add_theme_color_override("font_color", theme::COL_BAD);
+            note.add_theme_color_override("font_color", theme::bad());
             note.set_horizontal_alignment(HorizontalAlignment::CENTER);
             col.add_child(&note);
         }
@@ -94,16 +96,21 @@ impl Game {
                 }
             }));
         }
-        items.extend::<[Item; 5]>([
+        items.extend::<[Item; 6]>([
             ("Character", |g| {
                 g.close_pause();
                 g.open_menu(Tab::Character);
             }),
             ("Settings", |g| g.pause_settings()),
             ("Help", |g| g.open_help()),
+            (DEV_ENTRY, |g| {
+                g.close_pause();
+                g.dev_open(crate::nodes::dev_input::Tool::Menu);
+            }),
             ("Return to title", |g| g.return_to_title()),
             ("Quit game", |g| g.quit_game()),
         ]);
+        let mut dev = None;
         for (text, f) in items {
             let mut b = ui::button(text);
             b.set_custom_minimum_size(Vector2::new(150.0, 18.0));
@@ -111,6 +118,10 @@ impl Game {
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| f(g));
             col.add_child(&b);
+            if text == DEV_ENTRY {
+                b.set_visible(self.dev_enabled());
+                dev = Some(b.clone());
+            }
             if first.is_none() {
                 first = Some(b);
             }
@@ -131,6 +142,7 @@ impl Game {
         godot_print!("[ui] pause menu opened (solo={solo})");
         self.pause = Some(PauseMenu {
             root,
+            dev,
             in_settings: false,
             in_help: false,
         });
@@ -159,7 +171,11 @@ impl Game {
     /// Back from the settings screen opened in the pause menu.
     pub(super) fn pause_settings_closed(&mut self) {
         self.clear_ui();
+        let dev = self.dev_enabled();
         if let Some(p) = &mut self.pause {
+            if let Some(b) = &mut p.dev {
+                b.set_visible(dev);
+            }
             p.in_settings = false;
             p.root.set_visible(true);
             // Focus the first button again.

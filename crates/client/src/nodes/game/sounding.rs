@@ -15,6 +15,7 @@ use godot::classes::Label;
 use godot::prelude::*;
 
 use super::travel::{Arrival, MenuOpt};
+use super::trials::week_now;
 use super::{Game, Session};
 use crate::logic::math::V2;
 use crate::logic::sounding::{
@@ -58,10 +59,6 @@ impl SoundingSession {
     pub fn scaling(&self) -> Scaling {
         self.room.map_or(Scaling::NONE, |r| r.scaling())
     }
-}
-
-fn week_now() -> u32 {
-    sd::week_of(super::econ::server_now() as f64)
 }
 
 impl Game {
@@ -131,8 +128,8 @@ impl Game {
             l.set_size(Vector2::new(300.0, 14.0));
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             l.add_theme_font_size_override("font_size", 8);
-            l.add_theme_color_override("font_color", Color::from_rgba8(160, 240, 225, 255));
-            l.add_theme_color_override("font_outline_color", Color::from_rgba8(8, 8, 14, 255));
+            l.add_theme_color_override("font_color", crate::nodes::theme::COL_LINK);
+            l.add_theme_color_override("font_outline_color", crate::nodes::theme::COL_INK);
             l.add_theme_constant_override("outline_size", 3);
             crate::nodes::theme::text_shadow(&mut l);
             crate::nodes::theme::apply(&mut l);

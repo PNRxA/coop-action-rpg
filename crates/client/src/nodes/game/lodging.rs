@@ -105,6 +105,8 @@ enum Spot {
 struct Visuals {
     root: Gd<Node2D>,
     rigs: Vec<Gd<AppearanceRig>>,
+    /// The companion asleep on its bed: the sprite and its species' row.
+    nap: Option<(Gd<Sprite2D>, i32)>,
 }
 
 /// One of the lodging windows (vendor, trophies, guest book): rows of buttons, a detail line.
@@ -147,7 +149,7 @@ pub(super) struct LodgingSession {
     pub dirty: bool,
     send_t: f32,
     /// The last layout heard from each owner (a knock's answer), by player id.
-    heard: BTreeMap<u32, LodgingLayout>,
+    pub(super) heard: BTreeMap<u32, LodgingLayout>,
     knock: Option<Knock>,
     /// Players who shared a zone with us this session ("party only" doors).
     pub met: BTreeSet<PlayerId>,
@@ -157,6 +159,11 @@ pub(super) struct LodgingSession {
     pending: Option<(PlayerId, LodgingLayout)>,
     /// The owner of the room we visit was seen gone (logged once).
     owner_gone: bool,
+    /// The name of the owner of the room we visit (to know them again after a reconnect,
+    /// which gives them a new player id and so a new room id).
+    owner_name: Option<String>,
+    /// A returned owner (new id) we already knocked on to follow them to their room.
+    followed: Option<PlayerId>,
     pub edit: Option<super::lodging_edit::Edit>,
     pub window: Option<Window>,
     pub layer: Gd<CanvasLayer>,
@@ -190,6 +197,8 @@ impl LodgingSession {
             admitted: BTreeSet::new(),
             pending: None,
             owner_gone: false,
+            owner_name: None,
+            followed: None,
             edit: None,
             window: None,
             layer,
@@ -347,6 +356,10 @@ impl Game {
         s.lodging.spots.clear();
         s.lodging.owner_gone = false;
         s.lodging.away_t = 0.0;
+        s.lodging.followed = None;
+        s.lodging.owner_name = lg::owner_of(zone)
+            .and_then(|o| s.zone.party.get(&PlayerId(o)))
+            .map(|m| m.name.clone());
         let Some(owner) = lg::owner_of(zone) else {
             if s.lodging.here.take().is_some() {
                 s.player.bind_mut().set_companion_hidden(false);
@@ -428,6 +441,7 @@ impl Game {
         s.lodging.visuals = Some(Visuals {
             root,
             rigs: Vec::new(),
+            nap: None,
         });
         self.lodging_redraw(s);
     }
@@ -441,6 +455,7 @@ impl Game {
             c.queue_free();
         }
         v.rigs.clear();
+        v.nap = None;
         s.lodging.spots.clear();
         let Some(sh) = s.lodging.shown.clone() else {
             return;
@@ -519,6 +534,26 @@ impl Game {
                 }
             }
         }
+        // The house around the room (ceiling beams, walls and foundation over the zone's rock),
+        // and the skirting, cornice and posts on the wallpaper.
+        for (path, z) in [
+            (
+                "res://assets/lodgings/trim.png",
+                crate::nodes::zone_view::z::BACKWALL + 2,
+            ),
+            (
+                "res://assets/lodgings/shell.png",
+                crate::nodes::zone_view::z::TERRAIN + 1,
+            ),
+        ] {
+            if let Some(t) = tex(path) {
+                let mut sp = Sprite2D::new_alloc();
+                sp.set_texture(&t);
+                sp.set_centered(false);
+                sp.set_z_index(z);
+                root.add_child(&sp);
+            }
+        }
         // The trophy board and its plaques.
         if let Some(t) = tex("res://assets/lodgings/trophy_board.png") {
             let mut b = Sprite2D::new_alloc();
@@ -583,7 +618,8 @@ impl Game {
             }
             // What it displays.
             if d.func.is_some_and(Func::displays) {
-                let n = p.shown.len().max(1) as f32;
+                // One place per peg or pad, filled from the left.
+                let n = coop_protocol::LODGING_MAX_SHOWN as f32;
                 for (k, def) in p.shown.iter().enumerate() {
                     if let Some(icon) = theme::item_icon(*def) {
                         let mut sp = Sprite2D::new_alloc();
@@ -608,20 +644,28 @@ impl Game {
             {
                 let mut rig = AppearanceRig::new_alloc();
                 rig.set_position(Vector2::new(w * 0.5, h - 2.0));
-                rig.set_modulate(Color::from_rgba(0.92, 0.88, 0.84, 1.0));
                 node.add_child(&rig);
+                rig.bind_mut().show_clothes_only();
                 rig.bind_mut().set_appearance_async(&look);
                 rig.bind_mut().set_facing(if p.flipped() { -1 } else { 1 });
                 v.rigs.push(rig);
             }
             if d.is(Func::CompanionBed)
-                && owner_companion != 0
-                && let Some(icon) = crate::nodes::companion::Companion::icon(owner_companion)
+                && let Some(row) = crate::logic::cosmetic_catalog::catalog()
+                    .companions
+                    .iter()
+                    .position(|c| c.num == owner_companion)
+                && let Some(t) = tex("res://assets/lodgings/naps.png")
             {
+                let row = row as i32;
                 let mut sp = Sprite2D::new_alloc();
-                sp.set_texture(&icon);
+                sp.set_texture(&t);
+                sp.set_hframes(2);
+                sp.set_vframes((t.get_height() / 16).max(row + 1));
+                sp.set_frame(row * 2);
                 sp.set_position(Vector2::new(w * 0.5, h - 9.0));
                 node.add_child(&sp);
+                v.nap = Some((sp, row));
             }
             root.add_child(&node);
             if d.func
@@ -633,6 +677,7 @@ impl Game {
                     .push((Spot::Piece(i), feet, (w * 0.5).max(14.0) + 6.0));
             }
         }
+        crate::nodes::lighting::soften(&root.clone().upcast());
         s.lodging.hash = room_hash(&sh.room);
         self.lodging_apply_music(s);
     }
@@ -761,10 +806,50 @@ impl Game {
             } else if present && s.lodging.owner_gone {
                 s.lodging.owner_gone = false;
             }
+            if present && s.lodging.owner_name.is_none() {
+                s.lodging.owner_name = s
+                    .zone
+                    .party
+                    .get(&PlayerId(here.owner))
+                    .map(|m| m.name.clone());
+            }
+            // The owner dropped and came back: a reconnect is a new player id, and so a new
+            // room id. Knock on the returned owner (known by name) and follow them to it,
+            // instead of staying in a stale copy nobody can update.
+            if s.lodging.owner_gone
+                && !s.zone.party.contains_key(&PlayerId(here.owner))
+                && let Some(name) = s.lodging.owner_name.clone()
+                && let Some(new_id) = s
+                    .zone
+                    .party
+                    .iter()
+                    .find(|(id, m)| Some(**id) != s.my_id && id.0 != here.owner && m.name == name)
+                    .map(|(id, _)| *id)
+                && s.lodging.followed != Some(new_id)
+                && s.lodging.knock.is_none()
+            {
+                s.lodging.followed = Some(new_id);
+                godot_print!(
+                    "[lodge] the owner {name} is back as #{} (was #{}): following them to {}",
+                    new_id.0,
+                    here.owner,
+                    lg::zone_id(new_id.0)
+                );
+                self.lodging_knock(s, new_id, &name);
+            }
         }
         if let Some(v) = &mut s.lodging.visuals {
             for r in &mut v.rigs {
-                r.bind_mut().advance(dt);
+                // A dress form stands still: only a look still being composed is polled.
+                let pending = r.bind().look_pending();
+                if pending {
+                    r.bind_mut().advance(0.0);
+                }
+            }
+            if let Some((sp, row)) = &mut v.nap {
+                // Breathing: in and out every 2.4 s.
+                let out = i32::from((s.time * 2.0 / 2.4) as i64 % 2 == 1);
+                sp.set_frame(*row * 2 + out);
             }
         }
         // The owner's companion naps on the companion bed while they are home.
@@ -1573,6 +1658,7 @@ impl Game {
         let mut buttons = Vec::new();
         for (i, (text, _, _)) in rows.iter().enumerate() {
             let mut b = crate::nodes::ui::button(text);
+            theme::set_row(&mut b, false);
             b.set_text_alignment(godot::global::HorizontalAlignment::LEFT);
             b.set_custom_minimum_size(Vector2::new(300.0, 14.0));
             b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
@@ -1596,13 +1682,16 @@ impl Game {
         col.add_child(&scroll);
         let mut detail = None;
         if rows.iter().any(|r| !r.2.is_empty()) {
+            // (The frame is its own box: a label has no "panel" style, so it drew none.)
+            let mut inset = PanelContainer::new_alloc();
+            inset.set_theme_type_variation("InsetPanel");
             let mut d = Label::new_alloc();
-            d.set_theme_type_variation("InsetPanel");
             d.add_theme_font_size_override("font_size", theme::FONT_SMALL);
             d.add_theme_color_override("font_color", theme::COL_DIM);
             d.set_autowrap_mode(AutowrapMode::WORD_SMART);
-            d.set_custom_minimum_size(Vector2::new(312.0, 40.0));
-            col.add_child(&d);
+            d.set_custom_minimum_size(Vector2::new(304.0, 40.0));
+            inset.add_child(&d);
+            col.add_child(&inset);
             detail = Some(d);
         }
         let mut hint = Label::new_alloc();
@@ -1774,7 +1863,11 @@ impl Game {
             return;
         }
         if typing {
-            if i.is_action_just_pressed("ui_accept") {
+            // Enter sends; Space is also "accept" in the input map, but it is a space in a
+            // note (typing "Lovely lanterns" sent "Lovely").
+            let enter = i.is_key_pressed(godot::global::Key::ENTER)
+                || i.is_key_pressed(godot::global::Key::KP_ENTER);
+            if i.is_action_just_pressed("ui_accept") && enter {
                 self.lodging_window_act(s, WinAct::SendTyped);
             }
             return;

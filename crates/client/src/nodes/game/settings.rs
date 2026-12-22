@@ -1,8 +1,11 @@
 //! Settings screen (title screen and pause menu): Audio (bus volumes, saved by the audio
-//! director), Video (window mode, window scale, pixel-perfect scaling), Gameplay (screen shake,
-//! hit-stop, damage numbers, chat bubbles, button prompts) and Controls (keyboard + gamepad
-//! rebinding with conflict swapping and reset to defaults). Everything but audio is saved by
-//! `nodes::prefs` (`logic::prefs::Settings`).
+//! director), Video (window mode, screen, size, scaling and its filter, vsync, frame cap, UI
+//! scale; window changes ask "keep these settings?" and revert after 10 s), Graphics (preset,
+//! lighting, particles, parallax, ambient effects, rock detail), Gameplay (feel, interface),
+//! Access (high contrast, larger text, captions, status colours, hold or toggle) and Controls
+//! (gamepad dead zone and vibration; keyboard + gamepad rebinding with conflict swapping and
+//! reset to defaults). Everything but audio is saved by `nodes::prefs`
+//! (`logic::prefs::Settings`); `docs/SETTINGS.md` lists every option.
 
 use std::collections::HashMap;
 
@@ -17,7 +20,10 @@ use super::Game;
 use super::frontend::FrontScreen;
 use crate::logic::audio::{Bus, ev};
 use crate::logic::bindings::{ACTIONS, Assigned, Device, KEY_SLOTS, PAD_SLOTS};
-use crate::logic::prefs::{LightingQuality, MAX_SCALE, PromptStyle, TrackerMode, WindowMode};
+use crate::logic::prefs::{
+    FRAME_CAPS, FitFilter, Graphics, GraphicsPreset, LightingQuality, MAX_SCALE, ParallaxMode,
+    PromptStyle, TrackerMode, UI_SCALES, Video, WindowMode,
+};
 use crate::nodes::prefs::{self, CaptureResult};
 use crate::nodes::{audio, glyphs, theme, ui};
 
@@ -26,25 +32,39 @@ pub(super) enum SettingsTab {
     #[default]
     Audio,
     Video,
+    Graphics,
     Gameplay,
+    Access,
     Controls,
 }
 
 impl SettingsTab {
-    const ALL: [SettingsTab; 4] = [
+    pub(super) const ALL: [SettingsTab; 6] = [
         SettingsTab::Audio,
         SettingsTab::Video,
+        SettingsTab::Graphics,
         SettingsTab::Gameplay,
+        SettingsTab::Access,
         SettingsTab::Controls,
     ];
     fn title(self) -> &'static str {
         match self {
             SettingsTab::Audio => "Audio",
             SettingsTab::Video => "Video",
+            SettingsTab::Graphics => "Graphics",
             SettingsTab::Gameplay => "Gameplay",
+            SettingsTab::Access => "Access",
             SettingsTab::Controls => "Controls",
         }
     }
+}
+
+/// Seconds a window change waits for "Keep" before it is undone.
+const REVERT_SECS: f64 = 10.0;
+
+/// Game seconds (physics frames at 60 / s: the same under `--fixed-fps` tests).
+fn game_secs() -> f64 {
+    godot::classes::Engine::singleton().get_physics_frames() as f64 / 60.0
 }
 
 /// Settings screen state on `Game`.
@@ -59,6 +79,13 @@ pub(super) struct SettingsState {
     widgets: HashMap<String, Gd<Control>>,
     /// Where "Back" goes.
     from_title: bool,
+    /// A window change waiting for "Keep": the video settings before it and when it reverts
+    /// (engine seconds).
+    revert: Option<(Video, f64)>,
+    /// Whole seconds left shown last (the bar is rebuilt when it changes).
+    revert_shown: i64,
+    /// The first row's control (Down from a tab goes there).
+    first_row: Option<String>,
 }
 
 fn label(text: &str, variation: &str) -> Gd<Label> {
@@ -110,12 +137,16 @@ impl Game {
         w.signals()
             .focus_entered()
             .connect_other(&gd, move |g: &mut Self| g.settings.focus = k.clone());
+        if self.settings.first_row.is_none() && !key.starts_with("tab:") && key != "back" {
+            self.settings.first_row = Some(key.clone());
+        }
         self.settings.widgets.insert(key, w);
     }
 
     pub(super) fn settings_rebuild(&mut self) {
         let gd = self.to_gd();
         self.settings.widgets.clear();
+        self.settings.first_row = None;
         let from_title = self.settings.from_title;
         let mut root = Control::new_alloc();
         root.set_name("Settings");
@@ -127,7 +158,7 @@ impl Game {
             root.add_child(&bg);
         }
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(0.02, 0.01, 0.05, 0.6));
+        dim.set_color(theme::alpha(theme::COL_SHADE, 0.6));
         dim.set_size(Vector2::new(640.0, 360.0));
         dim.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&dim);
@@ -166,13 +197,27 @@ impl Game {
         let mut body = VBoxContainer::new_alloc();
         body.add_theme_constant_override("separation", 4);
         body.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        body.set_h_size_flags(SizeFlags::EXPAND_FILL);
         match self.settings.tab {
             SettingsTab::Audio => self.settings_audio(&mut body),
             SettingsTab::Video => self.settings_video(&mut body),
+            SettingsTab::Graphics => self.settings_graphics(&mut body),
             SettingsTab::Gameplay => self.settings_gameplay(&mut body),
+            SettingsTab::Access => self.settings_access(&mut body),
             SettingsTab::Controls => self.settings_controls(&mut body),
         }
-        col.add_child(&body);
+        if self.settings.tab == SettingsTab::Controls {
+            col.add_child(&body);
+        } else {
+            // Long tabs scroll; keyboard / gamepad focus scrolls the row into view.
+            let mut scroll = ScrollContainer::new_alloc();
+            scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+            scroll.set_follow_focus(true);
+            scroll
+                .set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::DISABLED);
+            scroll.add_child(&body);
+            col.add_child(&scroll);
+        }
 
         let mut footer = hbox(8);
         let back = ui::button("Back");
@@ -202,6 +247,21 @@ impl Game {
         panel.add_child(&col);
         root.add_child(&panel);
         self.set_ui(root);
+        // Down from any tab goes to the first row (not whatever control is nearest below).
+        if let Some(first) = self
+            .settings
+            .first_row
+            .as_ref()
+            .and_then(|k| self.settings.widgets.get(k))
+            .cloned()
+        {
+            for tab in SettingsTab::ALL {
+                if let Some(mut t) = self.settings.widgets.get(&format!("tab:{tab:?}")).cloned() {
+                    let path = t.get_path_to(&first);
+                    t.set_focus_neighbor(godot::builtin::Side::BOTTOM, &path);
+                }
+            }
+        }
         if self.settings.from_title {
             self.fe.screen = FrontScreen::Settings;
         }
@@ -222,6 +282,11 @@ impl Game {
     }
 
     pub(super) fn settings_back(&mut self) {
+        // Leaving with a window change pending keeps it (the player could see to press Back).
+        if self.settings.revert.take().is_some() {
+            prefs::save_now();
+            godot_print!("[settings] display change kept (left the screen)");
+        }
         prefs::cancel_capture();
         self.settings.capture = None;
         self.settings.confirm_reset = false;
@@ -261,6 +326,7 @@ impl Game {
             pct2.set_text(&format!("{:.0}%", v * 100.0));
             on_change(v);
         });
+        theme::show_focus(&slider);
         row.add_child(&slider);
         row.add_child(&pct);
         body.add_child(&row);
@@ -290,8 +356,15 @@ impl Game {
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| {
+                    let pending = g.settings.revert.as_ref().map(|r| r.1);
                     f(g, d);
-                    g.settings_focus(key2.clone());
+                    // A new window change asks "keep?": focus goes to Keep.
+                    let asked = g.settings.revert.as_ref().map(|r| r.1);
+                    if asked.is_some() && asked != pending {
+                        g.settings_focus("keep");
+                    } else {
+                        g.settings_focus(key2.clone());
+                    }
                     g.settings_rebuild();
                 });
         }
@@ -299,8 +372,8 @@ impl Game {
         row.add_child(&val);
         row.add_child(&next);
         body.add_child(&row);
-        self.settings_widget(format!("{key}:prev"), prev.upcast());
         self.settings_widget(format!("{key}:val"), val.upcast());
+        self.settings_widget(format!("{key}:prev"), prev.upcast());
         self.settings_widget(format!("{key}:next"), next.upcast());
     }
 
@@ -325,18 +398,118 @@ impl Game {
         }
     }
 
-    fn settings_video(&mut self, body: &mut Gd<VBoxContainer>) {
-        let v = prefs::get().video;
-        body.add_child(&label("Display", "HeaderLabel"));
-        self.choice_row(body, "mode", "Window mode", v.mode.label(), |_, d| {
+    fn on_off(on: bool) -> &'static str {
+        if on { "On" } else { "Off" }
+    }
+
+    /// A change to the window itself (mode, screen, size, scaling): applied now, saved only
+    /// once kept; reverts after [`REVERT_SECS`] without an answer.
+    fn settings_window_change(&mut self, f: impl FnOnce(&mut Video)) {
+        let before = prefs::get().video;
+        let mut v = before.clone();
+        f(&mut v);
+        if v.window_part() == before.window_part() {
+            return;
+        }
+        let keep_from = self.settings.revert.take().map_or(before, |(old, _)| old);
+        prefs::update_unsaved(|s| s.video = v);
+        let now = game_secs();
+        self.settings.revert = Some((keep_from, now + REVERT_SECS));
+        self.settings.revert_shown = -1;
+        godot_print!("[settings] display change: keep or revert within {REVERT_SECS:.0} s");
+        self.settings_focus("keep");
+    }
+
+    /// UI tour: the "keep these settings?" bar, for a change that changes nothing.
+    pub(super) fn settings_tour_pending_change(&mut self) {
+        let now = game_secs();
+        self.settings.revert = Some((prefs::get().video, now + REVERT_SECS));
+        self.settings_focus("keep");
+        self.settings_rebuild();
+    }
+
+    fn settings_keep(&mut self, keep: bool) {
+        self.settings_keep_quiet(keep, true);
+    }
+
+    /// Keep or revert a pending window change; `rebuild`: the settings screen is up.
+    fn settings_keep_quiet(&mut self, keep: bool, rebuild: bool) {
+        let Some((old, _)) = self.settings.revert.take() else {
+            return;
+        };
+        if keep {
+            prefs::save_now();
+            self.settings.message = "Display settings kept".into();
+        } else {
             prefs::update(|s| {
+                s.video.mode = old.mode;
+                s.video.scale = old.scale;
+                s.video.pixel_perfect = old.pixel_perfect;
+                s.video.monitor = old.monitor;
+            });
+            self.settings.message = "Display settings reverted".into();
+        }
+        godot_print!("[settings] {}", self.settings.message);
+        if rebuild {
+            self.settings_focus("mode:val");
+            self.settings_rebuild();
+        }
+    }
+
+    fn settings_video(&mut self, body: &mut Gd<VBoxContainer>) {
+        let gd = self.to_gd();
+        let v = prefs::get().video;
+        if let Some((_, at)) = self.settings.revert {
+            let now = game_secs();
+            let left = (at - now).ceil().max(0.0) as i64;
+            self.settings.revert_shown = left;
+            let mut bar = hbox(6);
+            let mut q = label(
+                &format!("Keep these display settings? Reverting in {left} s"),
+                "HeaderLabel",
+            );
+            q.set_h_size_flags(SizeFlags::EXPAND_FILL);
+            bar.add_child(&q);
+            let keep = ui::button("Keep");
+            keep.signals()
+                .pressed()
+                .connect_other(&gd, |g: &mut Self| g.settings_keep(true));
+            bar.add_child(&keep);
+            self.settings_widget("keep".into(), keep.upcast());
+            let revert = ui::button("Revert");
+            revert
+                .signals()
+                .pressed()
+                .connect_other(&gd, |g: &mut Self| g.settings_keep(false));
+            bar.add_child(&revert);
+            self.settings_widget("revert".into(), revert.upcast());
+            body.add_child(&bar);
+        }
+        body.add_child(&label("Display", "HeaderLabel"));
+        self.choice_row(body, "mode", "Window mode", v.mode.label(), |g, d| {
+            g.settings_window_change(|v| {
                 let i = WindowMode::ALL
                     .iter()
-                    .position(|m| *m == s.video.mode)
+                    .position(|m| *m == v.mode)
                     .unwrap_or(0) as i32;
-                s.video.mode = WindowMode::ALL[(i + d).rem_euclid(3) as usize];
+                v.mode = WindowMode::ALL[(i + d).rem_euclid(3) as usize];
             });
         });
+        let screens = prefs::screen_count();
+        if screens > 1 {
+            let name = if v.monitor < 0 {
+                "Where the window is".to_owned()
+            } else {
+                format!("Screen {}", v.monitor + 1)
+            };
+            self.choice_row(body, "monitor", "Screen", &name, move |g, d| {
+                g.settings_window_change(|v| {
+                    // -1 (where the window is), then each screen.
+                    let n = screens + 1;
+                    v.monitor = (v.monitor + 1 + d).rem_euclid(n) - 1;
+                });
+            });
+        }
         self.choice_row(
             body,
             "scale",
@@ -347,36 +520,171 @@ impl Game {
                 640 * u32::from(v.scale),
                 360 * u32::from(v.scale)
             ),
-            |_, d| {
-                prefs::update(|s| {
-                    let n = i32::from(s.video.scale) - 1 + d;
-                    s.video.scale = (n.rem_euclid(i32::from(MAX_SCALE)) + 1) as u8;
+            |g, d| {
+                g.settings_window_change(|v| {
+                    let n = i32::from(v.scale) - 1 + d;
+                    v.scale = (n.rem_euclid(i32::from(MAX_SCALE)) + 1) as u8;
                 });
             },
         );
         self.choice_row(
             body,
             "pixel",
-            "Integer scaling",
+            "Scaling",
             if v.pixel_perfect {
-                "On (crisp)"
+                "Whole pixels"
             } else {
-                "Off (fill)"
+                "Fit the screen"
             },
-            |_, _| prefs::update(|s| s.video.pixel_perfect = !s.video.pixel_perfect),
+            |g, _| g.settings_window_change(|v| v.pixel_perfect = !v.pixel_perfect),
         );
-        self.choice_row(body, "lighting", "Lighting", v.lighting.label(), |_, d| {
+        self.choice_row(
+            body,
+            "filter",
+            "Fit filter",
+            v.fit_filter.label(),
+            |_, _| {
+                prefs::update(|s| {
+                    s.video.fit_filter = match s.video.fit_filter {
+                        FitFilter::Nearest => FitFilter::SharpBilinear,
+                        FitFilter::SharpBilinear => FitFilter::Nearest,
+                    };
+                });
+            },
+        );
+        self.choice_row(body, "vsync", "Vsync", Self::on_off(v.vsync), |_, _| {
+            prefs::update(|s| s.video.vsync = !s.video.vsync);
+        });
+        let cap = if v.frame_cap == 0 {
+            "Uncapped".to_owned()
+        } else {
+            format!("{} fps", v.frame_cap)
+        };
+        self.choice_row(body, "cap", "Frame cap", &cap, |_, d| {
             prefs::update(|s| {
-                let all = LightingQuality::ALL;
-                let i = all.iter().position(|q| *q == s.video.lighting).unwrap_or(2) as i32;
-                s.video.lighting = all[(i + d).rem_euclid(all.len() as i32) as usize];
+                let i = FRAME_CAPS
+                    .iter()
+                    .position(|c| *c == s.video.frame_cap)
+                    .unwrap_or(4) as i32;
+                s.video.frame_cap =
+                    FRAME_CAPS[(i + d).rem_euclid(FRAME_CAPS.len() as i32) as usize];
+            });
+        });
+        body.add_child(&label("Interface", "HeaderLabel"));
+        let l = crate::nodes::display::current();
+        let ui = if v.ui_scale > 100 && l.ui_scale <= 1.0 {
+            format!("{}% (needs 1280x720)", v.ui_scale)
+        } else {
+            format!("{}%", v.ui_scale)
+        };
+        self.choice_row(body, "ui_scale", "UI scale", &ui, |_, d| {
+            prefs::update(|s| {
+                let i = UI_SCALES
+                    .iter()
+                    .position(|c| *c == s.video.ui_scale)
+                    .unwrap_or(0) as i32;
+                s.video.ui_scale = UI_SCALES[(i + d).rem_euclid(UI_SCALES.len() as i32) as usize];
             });
         });
         let mut note = label(
-            "Window size applies in windowed mode (limited to your screen).",
+            "Window size applies in windowed mode (limited to your screen). Fit fills the \
+             screen at any size (the filter decides how pixels are smoothed); whole pixels \
+             keep them crisp and frame the rest. The UI scale grows the HUD, prompts and \
+             dialogs as far as the screen allows; full-screen windows keep their size.",
             "DimLabel",
         );
         note.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        note.set_custom_minimum_size(Vector2::new(540.0, 0.0));
+        body.add_child(&note);
+    }
+
+    fn settings_graphics(&mut self, body: &mut Gd<VBoxContainer>) {
+        let s = prefs::get();
+        let g = s.graphics.clone();
+        body.add_child(&label("Quality", "HeaderLabel"));
+        self.choice_row(body, "preset", "Preset", g.preset.label(), |_, d| {
+            prefs::update(|s| {
+                let all = GraphicsPreset::PICK;
+                let i = all
+                    .iter()
+                    .position(|p| *p == s.graphics.preset)
+                    .unwrap_or(2) as i32;
+                let p = all[(i + d).rem_euclid(all.len() as i32) as usize];
+                s.graphics = Graphics::preset(p);
+                s.video.lighting = Graphics::preset_lighting(p);
+            });
+        });
+        // Changing one option makes the preset Custom.
+        fn custom(s: &mut crate::logic::prefs::Settings) {
+            s.graphics.preset = GraphicsPreset::Custom;
+        }
+        self.choice_row(
+            body,
+            "lighting",
+            "Lighting",
+            s.video.lighting.label(),
+            |_, d| {
+                prefs::update(|s| {
+                    let all = LightingQuality::ALL;
+                    let i = all.iter().position(|q| *q == s.video.lighting).unwrap_or(2) as i32;
+                    s.video.lighting = all[(i + d).rem_euclid(all.len() as i32) as usize];
+                    custom(s);
+                });
+            },
+        );
+        self.slider_row(
+            body,
+            "particles",
+            "Particles",
+            (0.0, 1.0, 0.25, f64::from(g.particles)),
+            |v| {
+                prefs::update(|s| {
+                    s.graphics.particles = v as f32;
+                    custom(s);
+                });
+            },
+        );
+        self.choice_row(body, "parallax", "Parallax", g.parallax.label(), |_, _| {
+            prefs::update(|s| {
+                s.graphics.parallax = match s.graphics.parallax {
+                    ParallaxMode::Full => ParallaxMode::Simple,
+                    ParallaxMode::Simple => ParallaxMode::Full,
+                };
+                custom(s);
+            });
+        });
+        self.choice_row(
+            body,
+            "ambient",
+            "Ambient effects",
+            Self::on_off(g.ambient),
+            |_, _| {
+                prefs::update(|s| {
+                    s.graphics.ambient = !s.graphics.ambient;
+                    custom(s);
+                });
+            },
+        );
+        self.choice_row(
+            body,
+            "detail",
+            "Rock detail",
+            Self::on_off(g.detail),
+            |_, _| {
+                prefs::update(|s| {
+                    s.graphics.detail = !s.graphics.detail;
+                    custom(s);
+                });
+            },
+        );
+        let mut note = label(
+            "Low: no lights or darkening, a quarter of the particles, the far backdrop only, \
+             no ambient motes or flicker, plain rock. Lights cast no shadows and there are no \
+             post effects in this game. Screen shake is on the Gameplay tab.",
+            "DimLabel",
+        );
+        note.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        note.set_custom_minimum_size(Vector2::new(540.0, 0.0));
         body.add_child(&note);
     }
 
@@ -408,7 +716,7 @@ impl Game {
             body,
             "dmg",
             "Damage numbers",
-            if g.damage_numbers { "On" } else { "Off" },
+            Self::on_off(g.damage_numbers),
             |_, _| prefs::update(|s| s.gameplay.damage_numbers = !s.gameplay.damage_numbers),
         );
         body.add_child(&label("Interface", "HeaderLabel"));
@@ -416,7 +724,7 @@ impl Game {
             body,
             "bubbles",
             "Chat bubbles",
-            if g.chat_bubbles { "On" } else { "Off" },
+            Self::on_off(g.chat_bubbles),
             |_, _| prefs::update(|s| s.gameplay.chat_bubbles = !s.gameplay.chat_bubbles),
         );
         self.choice_row(
@@ -454,10 +762,47 @@ impl Game {
             body,
             "hints",
             "First-time hints",
-            if g.hints { "On" } else { "Off" },
+            Self::on_off(g.hints),
             |_, _| prefs::update(|s| s.gameplay.hints = !s.gameplay.hints),
         );
-        body.add_child(&label("Accessibility", "HeaderLabel"));
+        // Off: F1 and ~ do nothing and the pause menu has no entry (`game/dev/`).
+        self.choice_row(
+            body,
+            "dev_tools",
+            "Developer tools",
+            Self::on_off(prefs::dev_tools()),
+            |_, _| prefs::update(|s| s.dev.tools = !s.dev.tools),
+        );
+        let mut preview = hbox(6);
+        preview.add_child(&caption("Prompt preview", 150.0));
+        preview.add_child(&glyphs::prompt_row("jump", "jump", theme::COL_TEXT));
+        preview.add_child(&glyphs::prompt_row("attack", "slash", theme::COL_TEXT));
+        preview.add_child(&glyphs::prompt_row("use_potion", "tonic", theme::COL_TEXT));
+        body.add_child(&preview);
+    }
+
+    fn settings_access(&mut self, body: &mut Gd<VBoxContainer>) {
+        let s = prefs::get();
+        let (g, a) = (s.gameplay, s.access);
+        body.add_child(&label("Seeing", "HeaderLabel"));
+        self.choice_row(
+            body,
+            "contrast",
+            "High contrast",
+            Self::on_off(a.high_contrast),
+            |_, _| prefs::update(|s| s.access.high_contrast = !s.access.high_contrast),
+        );
+        self.choice_row(
+            body,
+            "large_text",
+            "Text size",
+            if s.video.large_text {
+                "Large"
+            } else {
+                "Normal"
+            },
+            |_, _| prefs::update(|s| s.video.large_text = !s.video.large_text),
+        );
         self.choice_row(
             body,
             "colorblind",
@@ -469,6 +814,15 @@ impl Game {
             },
             |_, _| prefs::update(|s| s.gameplay.colorblind = !s.gameplay.colorblind),
         );
+        body.add_child(&label("Hearing", "HeaderLabel"));
+        self.choice_row(
+            body,
+            "captions",
+            "Sound captions",
+            Self::on_off(a.captions),
+            |_, _| prefs::update(|s| s.access.captions = !s.access.captions),
+        );
+        body.add_child(&label("Holding buttons", "HeaderLabel"));
         self.choice_row(
             body,
             "revive_toggle",
@@ -480,17 +834,65 @@ impl Game {
             },
             |_, _| prefs::update(|s| s.gameplay.revive_toggle = !s.gameplay.revive_toggle),
         );
-        let mut preview = hbox(6);
-        preview.add_child(&caption("Prompt preview", 150.0));
-        preview.add_child(&glyphs::prompt_row("jump", "jump", theme::COL_TEXT));
-        preview.add_child(&glyphs::prompt_row("attack", "slash", theme::COL_TEXT));
-        preview.add_child(&glyphs::prompt_row("use_potion", "tonic", theme::COL_TEXT));
-        body.add_child(&preview);
+        self.choice_row(body, "reel", "Fishing reel", a.reel.label(), |_, _| {
+            prefs::update(|s| s.access.reel = s.access.reel.toggle());
+        });
+        let mut note = label(
+            "Large text uses a bigger pixel font for the HUD, dialogue, hints, captions, chat \
+             and description boxes. Captions name important sounds (a boss winding up, a call \
+             for help, the trial bell). Nothing needs mashing; Hearthmend starts with a tap; \
+             charged slashes and higher jumps are held by design.",
+            "DimLabel",
+        );
+        note.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
+        note.set_custom_minimum_size(Vector2::new(540.0, 0.0));
+        body.add_child(&note);
     }
 
     fn settings_controls(&mut self, body: &mut Gd<VBoxContainer>) {
         let gd = self.to_gd();
-        let binds = prefs::get().controls;
+        let all = prefs::get();
+        let binds = all.controls;
+        let mut pad = hbox(6);
+        pad.add_child(&caption("Stick dead zone", 90.0));
+        let mut dz = HSlider::new_alloc();
+        dz.set_min(0.05);
+        dz.set_max(0.6);
+        dz.set_step(0.05);
+        dz.set_value(f64::from(all.input.deadzone));
+        dz.set_custom_minimum_size(Vector2::new(110.0, 12.0));
+        let mut dz_pct = caption(&format!("{:.0}%", all.input.deadzone * 100.0), 32.0);
+        dz_pct.add_theme_color_override("font_color", theme::COL_DIM);
+        let mut dz_pct2 = dz_pct.clone();
+        dz.signals().value_changed().connect(move |v: f64| {
+            dz_pct2.set_text(&format!("{:.0}%", v * 100.0));
+            prefs::update(|s| s.input.deadzone = v as f32);
+        });
+        theme::show_focus(&dz);
+        pad.add_child(&dz);
+        pad.add_child(&dz_pct);
+        self.settings_widget("deadzone".into(), dz.upcast());
+        pad.add_child(&caption("Vibration", 56.0));
+        let mut vib = HSlider::new_alloc();
+        vib.set_min(0.0);
+        vib.set_max(1.0);
+        vib.set_step(0.1);
+        vib.set_value(f64::from(all.input.vibration));
+        vib.set_custom_minimum_size(Vector2::new(110.0, 12.0));
+        let mut vib_pct = caption(&format!("{:.0}%", all.input.vibration * 100.0), 32.0);
+        vib_pct.add_theme_color_override("font_color", theme::COL_DIM);
+        let mut vib_pct2 = vib_pct.clone();
+        vib.signals().value_changed().connect(move |v: f64| {
+            vib_pct2.set_text(&format!("{:.0}%", v * 100.0));
+            prefs::update(|s| s.input.vibration = v as f32);
+            // A short buzz so the strength can be felt.
+            prefs::rumble(0.5, 0.5, 0.2);
+        });
+        theme::show_focus(&vib);
+        pad.add_child(&vib);
+        pad.add_child(&vib_pct);
+        self.settings_widget("vibration".into(), vib.upcast());
+        body.add_child(&pad);
         let mut head = hbox(4);
         head.add_child(&caption("Action", 112.0));
         for (i, t) in ["Key", "Alt key", "Alt key", "Gamepad", "Alt pad"]
@@ -511,7 +913,9 @@ impl Game {
         body.add_child(&head);
 
         let mut scroll = ScrollContainer::new_alloc();
-        scroll.set_custom_minimum_size(Vector2::new(0.0, 214.0));
+        scroll.set_custom_minimum_size(Vector2::new(0.0, 194.0));
+        // (The lower rows could not be seen from the keyboard, nor after a rebuild.)
+        scroll.set_follow_focus(true);
         scroll.set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::DISABLED);
         let mut rows = VBoxContainer::new_alloc();
         rows.add_theme_constant_override("separation", 1);
@@ -529,6 +933,7 @@ impl Game {
                     let bind = b.slots(dev)[slot];
                     let capturing = self.settings.capture == Some((d.id, dev, slot));
                     let mut btn = Button::new_alloc();
+                    btn.set_theme_type_variation("GridButton");
                     ui::add_sounds(&btn);
                     btn.set_custom_minimum_size(Vector2::new(56.0, 16.0));
                     btn.set_clip_text(true);
@@ -557,7 +962,8 @@ impl Game {
                     self.settings_widget(format!("bind:{}:{dev:?}:{slot}", d.id), btn.upcast());
                 }
             }
-            let reset = ui::button("Reset");
+            let mut reset = ui::button("Reset");
+            reset.set_theme_type_variation("GridButton");
             let id = d.id;
             reset
                 .signals()
@@ -585,7 +991,7 @@ impl Game {
             "Reset all to defaults"
         });
         if self.settings.confirm_reset {
-            all.add_theme_color_override("font_color", theme::COL_BAD);
+            all.add_theme_color_override("font_color", theme::bad());
         }
         all.signals().pressed().connect_other(&gd, |g: &mut Self| {
             if g.settings.confirm_reset {
@@ -634,6 +1040,22 @@ impl Game {
     /// Applies a finished capture (called every frame while the screen is up).
     pub(super) fn settings_poll(&mut self) {
         prefs::settle_window();
+        if let Some((_, at)) = self.settings.revert {
+            let open = self
+                .ui_root
+                .as_ref()
+                .is_some_and(|r| r.is_instance_valid() && r.get_name() == "Settings");
+            let now = game_secs();
+            if now >= at {
+                godot_print!("[settings] no answer: reverting the display change");
+                self.settings_keep_quiet(false, open);
+            } else if open
+                && (at - now).ceil() as i64 != self.settings.revert_shown
+                && self.settings.tab == SettingsTab::Video
+            {
+                self.settings_rebuild();
+            }
+        }
         let Some((action, dev, slot)) = self.settings.capture else {
             return;
         };

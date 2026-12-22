@@ -20,8 +20,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use coop_protocol::{
-    Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo,
-    ServerMsg, Welcome, ZoneWelcome, normalize_zone,
+    Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, PartyMember, PlayerId,
+    PlayerInfo, ServerMsg, Welcome, ZoneWelcome, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
 use tracing::info;

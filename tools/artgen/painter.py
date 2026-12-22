@@ -1,4 +1,4 @@
-"""Generic full-colour painter for enemies / vfx / ui / tiles."""
+"""Full-colour painter with segment shading: the base of the Slackwater foes and props (redraw/tide_*.py)."""
 from __future__ import annotations
 
 import numpy as np

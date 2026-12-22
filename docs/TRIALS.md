@@ -7,7 +7,7 @@ pays seals for a shop of trial-only looks.
 
 Code: rules `crates/client/src/logic/trials.rs` (pure, unit-tested), play
 `crates/client/src/nodes/game/trials.rs`, rooms `godot/levels/trials/*.zone`, art
-`tools/artgen/trials_art.py`, shop pieces in `tools/artgen/cos_catalog.py` (`TRIAL_SHOP`).
+`tools/artgen/redraw/trial_props.py`, shop pieces in `tools/artgen/cos_catalog.py` (`TRIAL_SHOP`).
 
 ## Playing
 
@@ -38,8 +38,8 @@ Code: rules `crates/client/src/logic/trials.rs` (pure, unit-tested), play
 | Trial | Mechanic | Scaling with the party | Solo |
 | --- | --- | --- | --- |
 | **Gloam Crossing** (ruins) | Carry a lantern from the gate to the altar at the far end of a dark crossing. The bearer can't attack, dash or cast; outside its light the gloom drains 2 % of Max HP a second (after 3 s). Each hit the bearer takes dims the flame (-6, -20 for going down, never below 10); the flame is the bonus and sets the light's radius. | Usual enemy HP / damage scaling; the bearer needs guarding, the light keeps the party together. | Set the lantern down (Up), fight in its light, pick it up again. |
-| **Twinlock Vault** (foundry) | Two paths, upper and lower. Each of three locks has a plate on each path and opens only while both are held; a plate keeps holding for a moment after you step off (the latch). The last hall has four plates. A plate whose latch runs out without its lock opening is a miss. | Latch: 12 s alone (16 s at the last hall's four plates), 2.5 s for two, 2 s for three or more (stand on both at once); 6 s when there are fewer players than the lock's plates (two at the last hall). | Latch 12 s: climb to the upper plate first, then drop through the shaft beside it to the twin. |
-| **Tethered Hall** (crystal) | Four waves (three alone) of foes bound in tethers (a glowing line). Fell every foe of a tether within the window that starts when the first falls, or the fallen rise again at full HP (a miss). | Tether size 2 (1-2 players), 3 (3-5), 4 (6+); tethers per wave 1 / 2 / 2-3 / 3-4; window 12 s alone, 4.5 s for two, 3.5 s for more. Tether members start in different quarters of the hall. | Tethers of two with a 12 s window: wear both down, then fell them. |
+| **Twinlock Vault** (foundry) | Two paths, upper and lower, in two sections. Each of three locks has a plate on each path and opens only while both are held; a plate keeps holding for a moment after you step off (the latch). A hall of four plates ends each section (the first hall's lock opens the way into the second section, the last one ends the run): eight locks in all. A plate whose latch runs out without its lock opening is a miss. | Latch: 12 s alone (16 s at the last hall's four plates), 2.5 s for two, 2 s for three or more (stand on both at once); 6 s when there are fewer players than the lock's plates (two at the last hall). | Latch 12 s: climb to the upper plate first, then drop through the shaft beside it to the twin. |
+| **Tethered Hall** (crystal) | Four waves (three alone) of foes bound in tethers (a glowing line). Fell every foe of a tether within the window that starts when the first falls, or the fallen rise again at full HP (a miss). | Tether size 2 (1-2 players), 3 (3-5), 4 (6+); tethers per wave 1 / 2 / 2-3 / 3-4; window 12 s alone, 4.5 s for two, 3.5 s for more. Tether members start in different quarters of the hall (alone: the two middle quarters); each wave's tethers start on the floor, later waves climb to the perches. | Tethers of two with a 12 s window: wear both down, then fell them. |
 
 The run's level (enemies, loot, rewards) is the opener's Combat level (1-50), carried in the
 run id, so a friend at any level can join.
@@ -57,7 +57,7 @@ run leaves the lobby), so a run that crosses the week's end keeps its bonus.
 - **Score** = 5 x bonus (0-100) + time score (500 at or under par, falling to 0 at 2.5 x par)
   weighted by the bonus (x0.4 with no bonus, x1 at 100: rushing past the mechanic doesn't pay) -
   60 per fall. Par: Gloam Crossing 5:30, Twinlock Vault 5:00, Tethered Hall 5:30; solo runs get a
-  fifth more. The bonus: the lantern's flame; 100 - 12 per missed plate; 100 - 15 per risen
+  fifth more. The bonus: the lantern's flame; 100 - 6 per missed plate (eight locks); 100 - 15 per risen
   tether.
 - **Rank**: Gold from 850, Silver from 550, Bronze for any clear.
 - **Records** per character (`Character::trials`, a defaulted save field): best score, rank,
@@ -149,9 +149,11 @@ not cleared). `scripts/trial_measure.sh` + `scripts/trial_report.py`; raw runs i
 `coop-action-rpg-previews/qa3/runs/`.
 
 What the pilot does not do (so the numbers lean hard): no double or wall jumps in its routes
-(they slipped too often when executed as key events), no learning between runs, it doesn't dodge
-projectiles it can't see wound up, and its tether play (wear every member down, then fell them)
-loses a lot of time to members on ledges and to flyers. Changes to the pilot between rounds are
+(they slipped too often when executed as key events: the planner takes off from the exact middle
+of a cell and many of its two-jump hops miss from 4 px beside it), no riding of moving platforms, no
+learning between runs, and its tether play (wear every member down, then fell them) loses
+time to members on ledges and to flyers. Since round 4 it sees projectiles in flight and jumps
+or steps out of their way (half the time, like telegraphs). Changes to the pilot between rounds are
 named: the tables of one round all use one pilot.
 
 ### Before: the trials as they were (c34a630), pilot round 2
@@ -231,6 +233,41 @@ teamwork are 2 per trial.
 | Tethered Hall | 2 | 20 | yes | 2 | 0 | - | 4.0 | 28 | 0/0/0 | 0 |
 | Tethered Hall | 4 | 20 | yes | 2 | 0 | - | 6.5 | 0 | 0/0/0 | 0 |
 
+### After the fix round (vault in two sections, hall waves on the floor, one flame dim per blow); pilot round 4
+
+Pilot round 4: the balance model's kit for its level (relics and ability bar,
+`logic/balance_model.rs`), sees shots in flight, steps around floor spikes. Solo, 3 runs per
+row (5 at Tethered Hall level 20), `final_trials.tsv`; the vault runs of level 5 and 20 were
+played under the earlier 12-per-miss bonus and are rescored from their logs (6 per miss).
+
+| Trial | Players | Level | Teamwork | Runs | Cleared | Clear time median (range) | Falls (mean) | Bonus (mean) | Ranks G/S/B | Score (mean) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gloam Crossing | 1 | 5 | yes | 3 | 2 | 10:55 (6:04-15:47) | 1.7 | 100 | 1/0/1 | 618 |
+| Gloam Crossing | 1 | 20 | yes | 3 | 3 | 6:15 (5:47-7:34) | 2.0 | 98 | 2/1/0 | 847 |
+| Gloam Crossing | 1 | 40 | yes | 3 | 3 | 4:50 (4:35-5:15) | 1.0 | 98 | 3/0/0 | 923 |
+| Twinlock Vault | 1 | 5 | yes | 3 | 3 | 5:49 (5:36-5:58) | 0.0 | 46 | 0/1/2 | 567 |
+| Twinlock Vault | 1 | 20 | yes | 3 | 3 | 6:12 (6:00-6:52) | 0.7 | 48 | 0/1/2 | 529 |
+| Twinlock Vault | 1 | 40 | yes | 3 | 3 | 5:19 (4:23-16:54) | 0.0 | 47 | 1/1/1 | 505 |
+| Tethered Hall | 1 | 5 | yes | 3 | 3 | 3:44 (3:25-4:23) | 1.3 | 75 | 0/3/0 | 720 |
+| Tethered Hall | 1 | 20 | yes | 5 | 4 | 6:29 (6:21-6:56) | 2.4 | 56 | 0/3/1 | 607 |
+| Tethered Hall | 1 | 40 | yes | 3 | 3 | 3:58 (3:03-4:22) | 0.7 | 100 | 3/0/0 | 960 |
+
+Before the hall change, the same pilot at level 20 cleared 0 of 5 in 20 minutes (stuck on the
+first wave's perches); the vault before its second section took 2:30-3:10.
+
+Gloam Crossing with two guarding pilots, level 20, 2 runs per row, run limit 15 minutes
+(real-time clients):
+
+| Version | Runs | Cleared | Clear time median (range) | Falls (mean) | Flame at the end | Ranks G/S/B |
+|---|---|---|---|---|---|---|
+| one dim per blow (was: per HP loss, poison ticks included); bearer only waits for the guard | 2 | 2 | 9:50 (8:45-10:56) | 2.5 | 10, 10 | 0/0/2 |
+| and the bearer sets the lantern down when a foe is on them, as alone (pilot change) | 2 | 2 | 5:22 (5:05-5:39) | 2.0 | 94, 88 | 0/2/0 |
+
+So the flame ending at 10 in co-op (defect 18) came from two things: poison ticks counted as
+hits (a game bug, fixed), and a bearer who held the lantern while foes hit them (how the pilot
+played, not a rule: a player can set it down in co-op too). Four-player crossings were not
+re-measured.
+
 ### What this says (measured vs inferred)
 
 Measured:
@@ -240,11 +277,14 @@ Measured:
 - Alone, the **Twinlock Vault** was the trial nobody could do cleanly: the 8 s latch ran out on
   every run (bonus about 6) and at level 40 it was never finished in 20 minutes. With a 12 s
   latch (16 s at four plates) a competent player is Silver every time at levels 5-20 and Gold
-  needs a near-clean run. It is short: 2:30-3:10 (open: defect 12).
+  needs a near-clean run. It was short (2:30-3:10); with the second section it takes 5:20-6:50
+  (defect 12, fix round).
 - Alone, the **Tethered Hall** could not be finished before the room changes (0 of 15 runs at
   any level with pilot round 1; 0 of 10 at levels 5-20 with round 2). After them it is
   finishable but long and punishing: round 2 pilot 3/5 at level 20 (15:30), 5/5 at 40 (11
-  min); final rules 1/2 at level 5 (14 min), 0/2 at 20, 2/2 at 40 (8-13 min). Still open
+  min); final rules 1/2 at level 5 (14 min), 0/2 at 20, 2/2 at 40 (8-13 min). After the fix
+  round (waves start on the floor; alone, tethers in the two middle quarters) pilot round 4
+  clears it 4 of 5 at level 20 in 6:21-6:56 and 3 of 3 at levels 5 and 40 in 3-4.5 minutes
   (defect 11).
 - Parties: in the vault two players who each hold a plate clear in under 1:40 with Gold; two
   who don't coordinate take 3-10 minutes and end Bronze (teamwork visibly pays). In the

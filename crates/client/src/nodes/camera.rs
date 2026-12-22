@@ -17,6 +17,8 @@ pub struct GameCamera {
     follow: Option<CameraFollow>,
     /// Zone bounds (left, top, right, bottom) the view is kept inside.
     limits: Option<[f32; 4]>,
+    /// The developer tools' free camera (`freecam`): centre and zoom; the player is not followed.
+    free: Option<(V2, f32)>,
     trauma: Trauma,
     cam: CameraTuning,
     shake: ShakeTuning,
@@ -28,6 +30,10 @@ impl ICamera2D for GameCamera {
         let mut b = self.base_mut();
         b.set_position_smoothing_enabled(false);
         b.set_ignore_rotation(false);
+        // The world is drawn by the display's 640x360 world view (`nodes/display.rs`).
+        if let Some(sv) = super::display::world_viewport() {
+            b.set_custom_viewport(&sv);
+        }
         b.make_current();
     }
 }
@@ -56,7 +62,33 @@ impl GameCamera {
     }
 
     pub fn add_trauma(&mut self, amount: f32) {
+        // Gamepad rumble follows every camera kick (Settings -> Controls -> Vibration).
+        super::prefs::rumble(
+            amount.clamp(0.0, 1.0),
+            (amount * 0.8).clamp(0.0, 1.0),
+            0.08 + 0.25 * amount.clamp(0.0, 1.0),
+        );
         self.trauma.add(amount);
+    }
+
+    /// Zoom and shake back to normal (the free camera went off).
+    pub fn reset_view(&mut self) {
+        let mut b = self.base_mut();
+        b.set_zoom(Vector2::ONE);
+        b.set_offset(Vector2::ZERO);
+    }
+
+    /// Free camera on (moved right away, also while the game is paused) or off.
+    pub fn set_free(&mut self, at: Option<(V2, f32)>) {
+        self.free = at;
+        if let Some((pos, zoom)) = at {
+            let mut b = self.base_mut();
+            b.set_limit_enabled(false);
+            b.set_zoom(Vector2::new(zoom, zoom));
+            b.set_offset(Vector2::ZERO);
+            b.set_rotation(0.0);
+            b.set_global_position(gv(pos));
+        }
     }
 
     pub fn snap(&mut self, target: V2) {
@@ -76,6 +108,9 @@ impl GameCamera {
 
     /// Advances follow + shake. Returns the camera centre (the audio listener position).
     pub fn update(&mut self, dt: f32, target: V2, vel: V2, facing: i8, on_floor: bool) -> V2 {
+        if let Some((at, _)) = self.free {
+            return at;
+        }
         let cam = self.cam.clone();
         let follow = self
             .follow

@@ -381,6 +381,9 @@ pub struct ProfCatalog {
     defs: Vec<ItemDef>,
 }
 
+/// Highest node tier (8: the Slackwater).
+pub const MAX_TIER: u8 = 8;
+
 fn leak(s: &str) -> &'static str {
     Box::leak(s.to_owned().into_boxed_str())
 }
@@ -550,7 +553,7 @@ impl ProfCatalog {
                 ids::SCROUNGING => GameKind::Pry,
                 s => return Err(format!("node {}: unknown skill {s}", n.id)),
             };
-            if n.game != expected || !(1..=7).contains(&n.tier) || n.xp <= 0.0 {
+            if n.game != expected || !(1..=MAX_TIER).contains(&n.tier) || n.xp <= 0.0 {
                 return Err(format!("node {}: game / tier / xp", n.id));
             }
             if (n.game == GameKind::Reel) != !n.catches.is_empty()
@@ -627,7 +630,7 @@ impl ProfCatalog {
             .or_else(|| self.consumable(id).map(|c| c.value))
     }
 
-    /// Icon atlas key (`assets/ui/ui.json`, tools/artgen `prof_art.py`).
+    /// Icon atlas key (`assets/ui/ui.json`, tools/artgen `icon_names.py`).
     pub fn icon(&self, id: DefId) -> Option<&str> {
         self.material(id)
             .map(|m| m.icon.as_str())
@@ -740,14 +743,14 @@ mod tests {
             assert_eq!(c.nodes_of(skill)[0].level, 1, "{skill}: a level-1 node");
         }
         assert!(c.station("campfire").is_some() && c.station("kitchen").is_some());
-        // Every crafted weapon class has a tier II and a tier III.
+        // Every crafted weapon class has tiers II to V (tempered .. tidewrought).
         for cls in WeaponClass::ALL {
             let n = c
                 .gear
                 .iter()
                 .filter(|g| g.class.as_deref() == Some(class_key(cls)))
                 .count();
-            assert_eq!(n, 3, "{cls:?}");
+            assert_eq!(n, 4, "{cls:?}");
         }
         assert!(prof_item_def(1001).is_some() && prof_item_def(955).is_none());
     }

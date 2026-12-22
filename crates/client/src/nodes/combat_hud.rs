@@ -48,6 +48,7 @@ struct Row {
 
 pub struct CombatHud {
     layer: Gd<CanvasLayer>,
+    vignette: Gd<ColorRect>,
     vignette_mat: Gd<ShaderMaterial>,
     panel: Gd<PanelContainer>,
     party_box: Gd<VBoxContainer>,
@@ -60,9 +61,9 @@ fn label(text: &str, variation: &str) -> Gd<Label> {
     let mut l = Label::new_alloc();
     l.set_text(text);
     l.set_theme_type_variation(variation);
-    l.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
+    l.add_theme_color_override("font_outline_color", theme::COL_PIT);
     l.add_theme_constant_override("outline_size", 2);
-    crate::nodes::theme::text_shadow(&mut l);
+    theme::text_shadow(&mut l);
     l
 }
 
@@ -91,6 +92,8 @@ impl CombatHud {
         vignette.set_anchors_preset(LayoutPreset::FULL_RECT);
         vignette.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         vignette.set_material(&mat);
+        // Hidden until it shows something: a full-view shader is not free at screen resolution.
+        vignette.set_visible(false);
         layer.add_child(&vignette);
 
         let mut root = Control::new_alloc();
@@ -127,6 +130,7 @@ impl CombatHud {
         parent.add_child(&layer);
         Self {
             layer,
+            vignette,
             vignette_mat: mat,
             panel,
             party_box,
@@ -138,8 +142,14 @@ impl CombatHud {
 
     /// 0 = no vignette, 1 = full.
     pub fn set_vignette(&mut self, intensity: f32) {
-        self.vignette_mat
-            .set_shader_parameter("intensity", &intensity.clamp(0.0, 1.0).to_variant());
+        let on = intensity > 0.001;
+        if self.vignette.is_visible() != on {
+            self.vignette.set_visible(on);
+        }
+        if on {
+            self.vignette_mat
+                .set_shader_parameter("intensity", &intensity.clamp(0.0, 1.0).to_variant());
+        }
     }
 
     /// Centre status line and optional progress (0..1).
@@ -177,9 +187,8 @@ impl CombatHud {
                 // panel (it used to run past the screen edge).
                 let mut line = godot::classes::HBoxContainer::new_alloc();
                 line.add_theme_constant_override("separation", theme::SP_M);
-                line.set_custom_minimum_size(Vector2::new(BAR_W, 11.0));
+                line.set_custom_minimum_size(Vector2::new(BAR_W, 9.0));
                 let mut label = label("", "DimLabel");
-                // (At 0 px the HP bar was drawn over the bottom of the name's letters.)
                 label.set_vertical_alignment(godot::global::VerticalAlignment::TOP);
                 label.set_h_size_flags(godot::classes::control::SizeFlags::EXPAND_FILL);
                 let mut status = self::label("", "DimLabel");
@@ -188,8 +197,7 @@ impl CombatHud {
                 line.add_child(&label);
                 line.add_child(&status);
                 let b = bar("HpBar", BAR_W, 3.0);
-                let mut k = bar("CdBar", BAR_W, 1.0);
-                k.set_modulate(Color::from_rgba8(255, 170, 70, 255));
+                let k = bar("KindleBar", BAR_W, 1.0);
                 row.add_child(&line);
                 row.add_child(&b);
                 row.add_child(&k);
@@ -205,9 +213,8 @@ impl CombatHud {
         }
         for (r, e) in self.rows.iter_mut().zip(entries) {
             let mark = if e.authority { "*" } else { "" };
-            // 20 characters fit the row at the small font: the status gets what it needs
-            // (at most 11), the name the rest. "C12" is the Combat level; the state is a word,
-            // never colour alone.
+            // The status gets what it needs (at most 11 characters), the name the rest of the
+            // row. "C12" is the Combat level; the state is a word, never colour alone.
             let status = if let Some(z) = &e.elsewhere {
                 short(z, 11)
             } else if e.dead {
@@ -218,8 +225,8 @@ impl CombatHud {
                 format!("C{} {}", e.level, e.bearing)
             };
             let status = short(status.trim_end(), 11);
-            let room = 20usize.saturating_sub(status.chars().count() + 1);
-            let name = short(&format!("{mark}{}", e.name), room.max(5));
+            let room = BAR_W - theme::text_width(&r.status, &status) - theme::SP_M as f32;
+            let name = fit(&r.label, &format!("{mark}{}", e.name), room);
             if r.label.get_text() != name.as_str() {
                 r.label.set_text(&name);
             }
@@ -231,11 +238,11 @@ impl CombatHud {
                 if e.downed || e.dead {
                     theme::bad()
                 } else if e.elsewhere.is_some() {
-                    theme::COL_DIM
+                    theme::dim()
                 } else if e.is_me {
                     theme::COL_ACCENT
                 } else {
-                    theme::COL_TEXT
+                    theme::text()
                 },
             );
             r.status.add_theme_color_override(
@@ -243,7 +250,7 @@ impl CombatHud {
                 if e.downed || e.dead {
                     theme::bad()
                 } else {
-                    theme::COL_DIM
+                    theme::dim()
                 },
             );
             r.bar.set_visible(e.elsewhere.is_none());
@@ -272,4 +279,15 @@ fn short(text: &str, max: usize) -> String {
         let head: String = text.chars().take(max.saturating_sub(1)).collect();
         format!("{head}~")
     }
+}
+
+/// `text` cut to `width` pixels in the font of `l`.
+fn fit(l: &Gd<Label>, text: &str, width: f32) -> String {
+    let mut n = text.chars().count();
+    let mut out = text.to_owned();
+    while n > 5 && theme::text_width(l, &out) > width {
+        n -= 1;
+        out = short(text, n);
+    }
+    out
 }

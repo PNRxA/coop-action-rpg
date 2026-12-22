@@ -10,6 +10,7 @@ mod combat;
 mod coop;
 mod coop_event;
 mod coop_trade;
+mod dev;
 mod encounter;
 mod kit;
 mod kit_menu;
@@ -205,8 +206,12 @@ pub struct Game {
     cos: cosmetics_play::CosPlay,
     /// `--ui-tour`: every screen, checked and captured (see `game/ui_tour.rs`).
     tour: Option<ui_tour::UiTour>,
+    /// Sound captions of the session (Settings -> Access).
+    captions: Option<super::captions::Captions>,
     /// Onboarding hint cards and the Help screen (see `game/hints.rs`).
     hint: hints::HintState,
+    /// Developer tools: the dev menu, the console, cheats (see `game/dev/`).
+    dev: dev::DevState,
 }
 
 #[godot_api]
@@ -228,7 +233,7 @@ impl INode for Game {
         let user_dir = ProjectSettings::singleton()
             .globalize_path("user://")
             .to_string();
-        self.init_profiles(PathBuf::from(user_dir));
+        self.init_profiles(PathBuf::from(user_dir.clone()));
         if self.opts.rpg_selftest {
             if self.opts.connect.is_none() {
                 self.create_profile("Selftest");
@@ -251,6 +256,8 @@ impl INode for Game {
             .unwrap_or_else(|| coop_protocol::DEFAULT_WORLD.to_owned());
 
         super::prefs::load();
+        // The world view, letterbox and UI scaling (`nodes/display.rs`).
+        super::display::install(&mut self.base_mut().clone().upcast());
         let mut watcher = super::prefs::InputWatcher::new_alloc();
         watcher.set_name("InputWatcher");
         self.base_mut().add_child(&watcher);
@@ -286,6 +293,7 @@ impl INode for Game {
             self.save_path.display()
         );
         check_input_map();
+        self.dev_install(PathBuf::from(user_dir));
         self.ui_tour_install();
 
         if self.opts.frontend_test {
@@ -325,6 +333,7 @@ impl INode for Game {
         // Every background save is on disk before the game goes.
         crate::logic::savefile::flush();
         super::theme::release();
+        super::display::release();
         super::zone_view::release();
         super::sheet_sprite::release();
         super::lighting::release();
@@ -683,6 +692,7 @@ impl Game {
         });
         // Looks composed in the background become textures (a small budget per frame).
         super::appearance_rig::pump();
+        self.dev_tick(delta as f32);
         self.ui_tour_tick();
         self.monkey_tick(delta as f32);
         self.selftest_tick(delta as f32);
@@ -703,6 +713,10 @@ impl Game {
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
+        let covered = self.menu_is_open() || self.pause_is_open() || self.dev_hud_hidden();
+        if let Some(c) = &mut self.captions {
+            c.tick(delta as f32, covered);
+        }
         perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
         if keep {
             self.session = Some(s);
@@ -745,8 +759,10 @@ impl Game {
                 .tracker_bottom()
                 .or(s.trials.tracker_bottom())
                 .map_or(30.0, |b| (b + 2.0).max(30.0));
+            // (A level-up from a quest's reward used to lie over the speaker's lines.)
+            let top = s.quests.dialogue_bottom().map_or(top, |b| top.max(b + 2.0));
             s.skills.toasts.set_top(top);
-            let y = if s.rpg.hud.res_shown() { 38.0 } else { 30.0 };
+            let y = if s.rpg.hud.res_shown() { 36.0 } else { 30.0 };
             s.skills.toasts.set_current_y(y);
             // (The inspect panel sits over the toast column: a skill toast under it read as
             // overlapping text, `ui-audit`.)
@@ -944,6 +960,9 @@ impl Game {
         let mut world_root = Node2D::new_alloc();
         world_root.set_name("World");
         self.base_mut().add_child(&world_root);
+        super::display::adopt_world(&mut world_root);
+        let mut host = self.base().clone().upcast::<Node>();
+        self.captions = Some(super::captions::Captions::new(&mut host));
         let zone = travel::ZoneFlow::new(&mut world_root, &world, &self.save_path);
         let level = zone.level();
 
@@ -1078,6 +1097,36 @@ impl Game {
                 super::theme::bad().to_html_without_alpha(),
                 p::revive_toggle()
             );
+            // The display, graphics, accessibility and gamepad options as the engine has them
+            // (smoke stage `options` checks they survive a restart).
+            let all = p::get();
+            let l = super::display::current();
+            let t = super::theme::ui_theme();
+            let large_font = t
+                .get_font("font", "BodyLabel")
+                .is_some_and(|f| f.get_path().to_string().contains("large"));
+            let hc = t.get_color("font_color", "DimLabel") == super::theme::HC_DIM;
+            let dz = godot::classes::InputMap::singleton().action_get_deadzone("move_left");
+            godot_print!(
+                "[options] in effect: max_fps={} ui_scale={:.2} integer={} filter={} vsync={} large_font={} high_contrast={} captions={} reel={:?} deadzone={:.2} vibration={:.2} preset={:?} lighting={:?} particles={:.2} parallax={:?} ambient={} detail={}",
+                godot::classes::Engine::singleton().get_max_fps(),
+                l.ui_scale,
+                all.video.pixel_perfect,
+                all.video.fit_filter.label(),
+                all.video.vsync,
+                large_font,
+                hc,
+                p::captions(),
+                all.access.reel,
+                dz,
+                p::vibration(),
+                all.graphics.preset,
+                p::lighting(),
+                p::particles(),
+                p::parallax(),
+                p::ambient(),
+                p::detail()
+            );
         }
         s.toast(format!(
             "Session started ({mode}) as {}",
@@ -1087,7 +1136,11 @@ impl Game {
     }
 
     fn end_session(&mut self, mut s: Session) {
+        if let Some(mut c) = self.captions.take() {
+            c.free();
+        }
         self.combat_end(&mut s);
+        self.dev_session_ended();
         self.close_menu();
         self.close_pause();
         self.hints_clear();
@@ -1195,6 +1248,7 @@ impl Game {
         self.sounding_tick(s, dt);
         self.trials_tick(s, dt);
         self.lodging_tick(s, dt);
+        self.dev_session_tick(s, dt);
         drop(span);
         // `--pilot`: the keys for the next frame (`game/pilot.rs`).
         self.pilot_tick(s, dt);
@@ -1288,6 +1342,9 @@ impl Game {
                 }
             }
         }
+
+        // (The debug view shows where everything ended up this tick.)
+        self.dev_debug_session(s);
 
         // 8. Social (emotes, bubbles, chat, profiles) + periodic log.
         self.social_tick(s, dt);
@@ -1469,6 +1526,7 @@ impl Game {
                     self.coop_on_player_joined(s, id);
                     self.lodging_on_player_joined(s, id);
                 }
+                self.dev_on_player_joined(s);
                 s.toast(format!("{name} dropped in"));
             }
             ServerMsg::PlayerLeft { id } => {
@@ -1602,6 +1660,7 @@ impl Game {
             | GameEvent::TrialAct { .. }
             | GameEvent::TrialNotice { .. }) => self.trials_handle_event(s, from, ev),
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
+            GameEvent::Dev { line } => self.dev_on_net(s, from, &line),
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }
             | GameEvent::CampFeast { .. }) => self.prof_on_event(s, from, ev),

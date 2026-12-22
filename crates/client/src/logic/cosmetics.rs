@@ -122,6 +122,9 @@ pub const DYE_CATALOG: &[Dye] = &[
     // The Galewell (act 4): a still-brewed dye and the act's quest dye.
     mk_dye("galeglass", "Galeglass", 170, 230, 235, Craft),
     mk_dye("sough_breath", "Sough Breath", 110, 215, 200, Quest),
+    // The Slackwater (act 5): the act's quest dye and a still-brewed one.
+    mk_dye("drowned_light", "Drowned Light", 230, 255, 128, Quest),
+    mk_dye("coral_rust", "Coral Rust", 208, 110, 88, Craft),
 ];
 
 pub fn dye(id: &str) -> Option<&'static Dye> {

@@ -794,6 +794,52 @@ async fn zone_memory_survives_an_empty_zone_until_a_rest() {
     assert_eq!(zc.empty_secs, 0.0);
 }
 
+/// A rest while a zone is occupied marks its remembered fallen as called back
+/// (`EnemyAi::RESTED`): if its authority drops out before acting on the rest, the next one
+/// still knows. The living and the snapshot itself stay.
+#[tokio::test]
+async fn a_rest_is_remembered_for_an_occupied_zone() {
+    let (addr, _stop) = start_server().await;
+    let (mut a, _wa) = TestClient::join(&addr, "A", "resting").await;
+    set_zone(&mut a, "pit").await;
+    let e = |id, hp, t, k| EntityState {
+        id: EntityId(id),
+        hp,
+        ai: EnemyAi {
+            t,
+            k,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    a.send(ClientMsg::EntityStates(vec![
+        e(1, 0, -1.0, 0),
+        e(2, 30, 0.5, 2),
+    ]))
+    .await;
+    let (mut b, _wb) = TestClient::join(&addr, "B", "resting").await;
+    set_zone(&mut b, "hub").await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    b.send(ClientMsg::Event(GameEvent::WorldRested)).await;
+    a.recv_until(|m| {
+        matches!(
+            m,
+            ServerMsg::Event {
+                event: GameEvent::WorldRested,
+                ..
+            }
+        )
+    })
+    .await;
+    // A leaves without another snapshot; B walks in.
+    set_zone(&mut a, "hub").await;
+    let zb = set_zone(&mut b, "pit").await;
+    assert_eq!(
+        zb.entities,
+        vec![e(1, 0, -1.0, EnemyAi::RESTED), e(2, 30, 0.5, 2)]
+    );
+}
+
 /// Protocol v5: ability casts, support pulses, heals and status hits are relayed in order
 /// within the zone, and player/entity status masks survive the snapshot path (late joiner).
 #[tokio::test]
@@ -1343,6 +1389,45 @@ async fn lodging_messages_go_to_their_player_or_stay_in_the_room() {
         .await
     {
         ServerMsg::Event { event, .. } => assert_eq!(event, marker),
+        _ => unreachable!(),
+    }
+}
+
+/// A developer console's line (`GameEvent::Dev`, v17) reaches the sender's zone and nobody else:
+/// not other zones, not the sender. (What a client does with one: `nodes/game/dev/mod.rs`.)
+#[tokio::test]
+async fn dev_lines_stay_in_the_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "dev").await;
+    set_zone(&mut a, "cave").await;
+    let (mut b, _) = TestClient::join(&addr, "Bob", "dev").await;
+    set_zone(&mut b, "cave").await;
+    let (mut far, wf) = TestClient::join(&addr, "Far", "dev").await;
+    set_zone(&mut far, "hub").await;
+    let dev = |line: &str| GameEvent::Dev { line: line.into() };
+    a.send(ClientMsg::Event(dev("spawn shellgrub 3"))).await;
+    match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { from, event } => {
+            assert_eq!(from, wa.your_id);
+            assert_eq!(event, dev("spawn shellgrub 3"));
+        }
+        _ => unreachable!(),
+    }
+    // Once Far is in the cave, the next line is the first one it gets; the one it sends comes
+    // to Alice, who never heard her own.
+    set_zone(&mut far, "cave").await;
+    b.send(ClientMsg::Event(dev("freeze"))).await;
+    far.send(ClientMsg::Event(dev("respawn"))).await;
+    for (c, first) in [(&mut far, "freeze"), (&mut a, "freeze")] {
+        match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+            ServerMsg::Event { event, .. } => assert_eq!(event, dev(first)),
+            _ => unreachable!(),
+        }
+    }
+    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { from, event } => {
+            assert_eq!((from, event), (wf.your_id, dev("respawn")));
+        }
         _ => unreachable!(),
     }
 }

@@ -52,7 +52,7 @@ pub const HINTS: &[Hint] = &[
         "tonic",
         "Basics",
         "Tonics",
-        "{use_potion} drinks a tonic. Rest at a shrine or waypoint ({move_up}) to heal and refill.",
+        "{use_potion} drinks a tonic. Rest at a shrine or waypoint ({move_up}) to heal and refill; fallen foes return too.",
         false,
     ),
     h(
@@ -98,6 +98,13 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "fallen",
+        "World",
+        "The fallen stay down",
+        "Foes you beat don't come back by themselves. Rest at a shrine or waypoint ({move_up}) and they return, all over the world.",
+        true,
+    ),
+    h(
         "mirror",
         "World",
         "The mirror",
@@ -109,6 +116,20 @@ pub const HINTS: &[Hint] = &[
         "World",
         "The Sounding",
         "A weekly dive through remixed rooms. At each landing everyone votes on a modifier; deeper fathoms pay more.",
+        true,
+    ),
+    h(
+        "tide",
+        "World",
+        "Deep water",
+        "Water floats you up. Hold {move_down} to sink, {jump} to kick; from the surface a jump is a full jump. The tide is a lift.",
+        true,
+    ),
+    h(
+        "tide_bell",
+        "World",
+        "The tide bell",
+        "A bell and rising bubbles mean the tide is about to come in. Be on the water, or above it. High water always ebbs again.",
         true,
     ),
     h(

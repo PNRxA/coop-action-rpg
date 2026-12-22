@@ -33,6 +33,14 @@ pub enum RenderLayer {
 }
 
 impl RenderLayer {
+    /// Something put on (not the body, the face or the hair).
+    pub fn worn(self) -> bool {
+        matches!(
+            self,
+            Self::Cape | Self::Bottom | Self::Top | Self::Hip | Self::Headgear | Self::Weapon
+        )
+    }
+
     pub const ALL: [RenderLayer; 13] = [
         RenderLayer::Cape,
         RenderLayer::HairBack,

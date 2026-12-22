@@ -2022,6 +2022,294 @@
           3,
           31
         ]
+      },
+      {
+        "id": "mat_lure_filament",
+        "name": "Lure Filament",
+        "atlas": [
+          4,
+          31
+        ]
+      },
+      {
+        "id": "mat_ballast_plate",
+        "name": "Ballast Plate",
+        "atlas": [
+          5,
+          31
+        ]
+      },
+      {
+        "id": "mat_sting_thread",
+        "name": "Sting Thread",
+        "atlas": [
+          6,
+          31
+        ]
+      },
+      {
+        "id": "mat_ink_sac",
+        "name": "Ink Sac",
+        "atlas": [
+          7,
+          31
+        ]
+      },
+      {
+        "id": "mat_ferry_toll",
+        "name": "Ferry Toll",
+        "atlas": [
+          0,
+          32
+        ]
+      },
+      {
+        "id": "mat_choir_shell",
+        "name": "Choir Shell",
+        "atlas": [
+          1,
+          32
+        ]
+      },
+      {
+        "id": "mat_falselight_lens",
+        "name": "Falselight Lens",
+        "atlas": [
+          2,
+          32
+        ]
+      },
+      {
+        "id": "ore_pearlstone",
+        "name": "Pearlstone",
+        "atlas": [
+          3,
+          32
+        ]
+      },
+      {
+        "id": "herb_saltlavender",
+        "name": "Saltlavender",
+        "atlas": [
+          4,
+          32
+        ]
+      },
+      {
+        "id": "fish_lampsole",
+        "name": "Lampsole",
+        "atlas": [
+          5,
+          32
+        ]
+      },
+      {
+        "id": "fish_moonfin",
+        "name": "Drowned Moonfin",
+        "atlas": [
+          6,
+          32
+        ]
+      },
+      {
+        "id": "mat_ferry_brass",
+        "name": "Ferry Brass",
+        "atlas": [
+          7,
+          32
+        ]
+      },
+      {
+        "id": "bar_pearlsteel",
+        "name": "Pearlsteel Bar",
+        "atlas": [
+          0,
+          33
+        ]
+      },
+      {
+        "id": "meal_lampsole_chowder",
+        "name": "Lampsole Chowder",
+        "atlas": [
+          1,
+          33
+        ]
+      },
+      {
+        "id": "meal_moonfin_supper",
+        "name": "Moonfin Supper",
+        "atlas": [
+          2,
+          33
+        ]
+      },
+      {
+        "id": "feast_ferryfolk",
+        "name": "Ferryfolk's Table",
+        "atlas": [
+          3,
+          33
+        ]
+      },
+      {
+        "id": "tonic_slackwater",
+        "name": "Slackwater Cordial",
+        "atlas": [
+          4,
+          33
+        ]
+      },
+      {
+        "id": "bomb_brine",
+        "name": "Brine Bomb",
+        "atlas": [
+          5,
+          33
+        ]
+      },
+      {
+        "id": "gear_tidewrought_shortblade",
+        "name": "Tidewrought Shortblade",
+        "atlas": [
+          6,
+          33
+        ]
+      },
+      {
+        "id": "gear_tidewrought_longblade",
+        "name": "Tidewrought Longblade",
+        "atlas": [
+          7,
+          33
+        ]
+      },
+      {
+        "id": "gear_tidewrought_maul",
+        "name": "Tidewrought Maul",
+        "atlas": [
+          0,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_pike",
+        "name": "Tidewrought Pike",
+        "atlas": [
+          1,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_dagger",
+        "name": "Tidewrought Dagger",
+        "atlas": [
+          2,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_hatchet",
+        "name": "Tidewrought Hatchet",
+        "atlas": [
+          3,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_staff",
+        "name": "Tidewrought Staff",
+        "atlas": [
+          4,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_scythe",
+        "name": "Tidewrought Scythe",
+        "atlas": [
+          5,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_hood",
+        "name": "Tidewrought Hood",
+        "atlas": [
+          6,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_coat",
+        "name": "Tidewrought Coat",
+        "atlas": [
+          7,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_leggings",
+        "name": "Tidewrought Leggings",
+        "atlas": [
+          0,
+          35
+        ]
+      },
+      {
+        "id": "gear_tidewrought_cloak",
+        "name": "Tidewrought Cloak",
+        "atlas": [
+          1,
+          35
+        ]
+      },
+      {
+        "id": "relic_tide_gauge",
+        "name": "Tide Gauge",
+        "atlas": [
+          2,
+          35
+        ]
+      },
+      {
+        "id": "relic_drowned_wick",
+        "name": "Drowned Wick",
+        "atlas": [
+          3,
+          35
+        ]
+      },
+      {
+        "id": "relic_barnacle_heart",
+        "name": "Barnacle Heart",
+        "atlas": [
+          4,
+          35
+        ]
+      },
+      {
+        "id": "relic_ferrymans_coin",
+        "name": "Ferryman's Coin",
+        "atlas": [
+          5,
+          35
+        ]
+      },
+      {
+        "id": "relic_choir_pearl",
+        "name": "Choir Pearl",
+        "atlas": [
+          6,
+          35
+        ]
+      },
+      {
+        "id": "relic_falselight_shard",
+        "name": "Falselight Shard",
+        "atlas": [
+          7,
+          35
+        ]
       }
     ]
   },
@@ -2029,11 +2317,12 @@
     "panel": {
       "path": "res://assets/ui/panel.png",
       "margins": [
-        6,
-        6,
-        6,
-        6
-      ]
+        8,
+        8,
+        8,
+        8
+      ],
+      "note": "windows"
     },
     "button_normal": {
       "path": "res://assets/ui/button_normal.png",
@@ -2041,8 +2330,9 @@
         5,
         5,
         5,
-        5
-      ]
+        6
+      ],
+      "note": "button"
     },
     "button_hover": {
       "path": "res://assets/ui/button_hover.png",
@@ -2050,8 +2340,9 @@
         5,
         5,
         5,
-        5
-      ]
+        6
+      ],
+      "note": "under the mouse"
     },
     "button_pressed": {
       "path": "res://assets/ui/button_pressed.png",
@@ -2059,12 +2350,209 @@
         5,
         5,
         5,
-        5
+        6
       ],
-      "content_offset": [
-        0,
-        1
-      ]
+      "note": "label 1 px lower"
+    },
+    "button_disabled": {
+      "path": "res://assets/ui/button_disabled.png",
+      "margins": [
+        5,
+        5,
+        5,
+        6
+      ],
+      "note": "flat iron"
+    },
+    "tab_active": {
+      "path": "res://assets/ui/tab_active.png",
+      "margins": [
+        5,
+        5,
+        5,
+        2
+      ],
+      "note": "the open tab"
+    },
+    "tab_inactive": {
+      "path": "res://assets/ui/tab_inactive.png",
+      "margins": [
+        5,
+        5,
+        5,
+        2
+      ],
+      "note": "a closed tab"
+    },
+    "tab_hover": {
+      "path": "res://assets/ui/tab_hover.png",
+      "margins": [
+        5,
+        5,
+        5,
+        2
+      ],
+      "note": "a closed tab under the mouse"
+    },
+    "tooltip": {
+      "path": "res://assets/ui/tooltip.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "note": "mouse tooltips"
+    },
+    "nameplate": {
+      "path": "res://assets/ui/nameplate.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "note": "name tag"
+    },
+    "card": {
+      "path": "res://assets/ui/card.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "save slot"
+    },
+    "card_selected": {
+      "path": "res://assets/ui/card_selected.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "the chosen save slot"
+    },
+    "hud_plate": {
+      "path": "res://assets/ui/hud_plate.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "behind the player frame"
+    },
+    "level_badge": {
+      "path": "res://assets/ui/level_badge.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "note": "level under the portrait"
+    },
+    "slot": {
+      "path": "res://assets/ui/slot.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "empty slot"
+    },
+    "slot_hover": {
+      "path": "res://assets/ui/slot_hover.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "slot under the mouse"
+    },
+    "slot_selected": {
+      "path": "res://assets/ui/slot_selected.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "chosen slot"
+    },
+    "cell": {
+      "path": "res://assets/ui/cell.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "a pale well for dark things (wardrobe)"
+    },
+    "cell_hover": {
+      "path": "res://assets/ui/cell_hover.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "the same under the mouse"
+    },
+    "slot_common": {
+      "path": "res://assets/ui/slot_common.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "common: 0 studs"
+    },
+    "slot_uncommon": {
+      "path": "res://assets/ui/slot_uncommon.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "uncommon: 1 studs"
+    },
+    "slot_rare": {
+      "path": "res://assets/ui/slot_rare.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "rare: 2 studs"
+    },
+    "slot_epic": {
+      "path": "res://assets/ui/slot_epic.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "epic: 3 studs"
+    },
+    "slot_legendary": {
+      "path": "res://assets/ui/slot_legendary.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "legendary: 4 studs"
     },
     "bar_frame": {
       "path": "res://assets/ui/bar_frame.png",
@@ -2074,43 +2562,17 @@
         3,
         3
       ],
-      "note": "fill interior (4px tall) with bar_fill_* tiled horizontally"
+      "note": "fill 2 px inside, tiled"
     },
-    "tab_active": {
-      "path": "res://assets/ui/tab_active.png",
+    "keycap": {
+      "path": "res://assets/ui/keycap.png",
       "margins": [
         4,
         4,
         4,
-        2
-      ]
-    },
-    "tab_inactive": {
-      "path": "res://assets/ui/tab_inactive.png",
-      "margins": [
-        4,
-        5,
-        4,
-        2
-      ]
-    },
-    "tooltip": {
-      "path": "res://assets/ui/tooltip.png",
-      "margins": [
-        4,
-        4,
-        4,
-        4
-      ]
-    },
-    "nameplate": {
-      "path": "res://assets/ui/nameplate.png",
-      "margins": [
-        4,
-        4,
-        4,
-        4
-      ]
+        5
+      ],
+      "note": "dark ink on it"
     }
   },
   "misc": {
@@ -2138,19 +2600,20 @@
       "legendary": "res://assets/ui/slot_legendary.png"
     },
     "rarity_colours": {
-      "common": "#9a96a6",
-      "uncommon": "#8cc25a",
-      "rare": "#78a6da",
-      "epic": "#b88ae8",
-      "legendary": "#f5c45a"
+      "common": "#787086",
+      "uncommon": "#a3c84a",
+      "rare": "#b4dcdc",
+      "epic": "#ecccec",
+      "legendary": "#f9d96c"
     }
   },
   "bars": {
     "frame": "res://assets/ui/bar_frame.png",
     "fills": {
-      "xp": "res://assets/ui/bar_fill_xp.png",
       "hp": "res://assets/ui/bar_fill_hp.png",
-      "mana": "res://assets/ui/bar_fill_mana.png"
+      "xp": "res://assets/ui/bar_fill_xp.png",
+      "mana": "res://assets/ui/bar_fill_mana.png",
+      "kindle": "res://assets/ui/bar_fill_kindle.png"
     },
     "fill_tile": [
       8,
@@ -2194,7 +2657,7 @@
       640,
       360
     ],
-    "note": "left ~260px kept dark for menu buttons; no logo"
+    "note": "left ~260px kept dark for the menu; both side edges end in the same dark, so it tiles; no logo"
   },
   "icon_note": "Icons are full colour in a default dye; engine may modulate cloth items to match dye."
 }

@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use coop_protocol::{ClientMsg, GameEvent, PlayerId, TrialSnap};
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, Label, Line2D, Node2D, Os, PanelContainer, VBoxContainer,
+    CanvasLayer, ColorRect, Control, Label, Node2D, Os, PanelContainer, VBoxContainer,
 };
 use godot::prelude::*;
 
@@ -35,6 +35,8 @@ use crate::logic::trials::{
 };
 use crate::logic::zone::{Cell, TILE, ZoneDef};
 use crate::nodes::audio;
+use crate::nodes::bead_line::BeadLine;
+use crate::nodes::fx::LoopSprite;
 use crate::nodes::gv;
 use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use crate::nodes::theme;
@@ -125,8 +127,9 @@ struct Visuals {
     root: Gd<Node2D>,
     lantern: Option<(Gd<Node2D>, SheetSprite)>,
     altar: Option<(Gd<Node2D>, SheetSprite)>,
-    plates: Vec<(Gd<Node2D>, Option<SheetSprite>, Gd<ColorRect>)>,
-    tethers: Vec<Gd<Line2D>>,
+    /// The node, the plate, and its latch: runes that go out one after another.
+    plates: Vec<(Gd<Node2D>, Option<SheetSprite>, Option<LoopSprite>)>,
+    tethers: Vec<Gd<BeadLine>>,
 }
 
 pub(super) struct TrialSession {
@@ -153,6 +156,8 @@ pub(super) struct TrialSession {
     falls: u16,
     was_up: bool,
     last_hp: i32,
+    /// `Combat::blows` when last looked at (the bearer's hits dim the flame once each).
+    last_blows: u32,
     /// Where each player in the zone was last seen (a bearer who vanishes drops it there).
     last_seen: BTreeMap<PlayerId, V2>,
     /// A request waiting for the authority's state: (act, arg, seconds until a retry).
@@ -183,6 +188,10 @@ pub(super) struct TrialSession {
     last_results: Option<Vec<(String, Color)>>,
     log_t: f32,
     bot: TrialBot,
+    /// Developer tools: the next run opened / this run goes by the rules for so many players,
+    /// however many are there (on its authority).
+    pub(super) dev_next_rules: Option<u32>,
+    pub(super) dev_rules: Option<u32>,
 }
 
 impl TrialSession {
@@ -213,17 +222,17 @@ impl TrialSession {
             l.set_custom_minimum_size(Vector2::new(188.0, 0.0));
             l
         };
-        let title = mk(Color::from_rgba8(255, 214, 140, 255));
+        let title = mk(theme::COL_ACCENT);
         let goal = mk(theme::COL_TEXT);
         let mine = mk(theme::COL_DIM);
         let mut bar_root = Control::new_alloc();
         bar_root.set_custom_minimum_size(Vector2::new(188.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut back = ColorRect::new_alloc();
-        back.set_color(Color::from_rgba8(40, 30, 50, 255));
+        back.set_color(theme::COL_WELL);
         back.set_size(Vector2::new(188.0, 4.0));
         let mut bar = ColorRect::new_alloc();
-        bar.set_color(Color::from_rgba8(245, 196, 90, 255));
+        bar.set_color(theme::COL_PROGRESS);
         bar.set_size(Vector2::new(0.0, 4.0));
         bar_root.add_child(&back);
         bar_root.add_child(&bar);
@@ -262,6 +271,7 @@ impl TrialSession {
             falls: 0,
             was_up: true,
             last_hp: 0,
+            last_blows: 0,
             last_seen: BTreeMap::new(),
             pending: None,
             gloom_t: 0.0,
@@ -283,6 +293,8 @@ impl TrialSession {
             results: None,
             last_results: None,
             log_t: 0.0,
+            dev_next_rules: None,
+            dev_rules: None,
             bot: TrialBot {
                 on: has_arg("--trial-bot"),
                 open,
@@ -402,9 +414,14 @@ fn floor_y(z: &ZoneDef, x: f32) -> Option<f32> {
 /// Test hook `--trial-week-turns`: the clock's week moves on by one once a run is running.
 static WEEK_SHIFT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
-fn week_now() -> u32 {
+pub(super) fn week_now() -> u32 {
     tr::week_of(super::econ::server_now() as f64)
-        + WEEK_SHIFT.load(std::sync::atomic::Ordering::Relaxed)
+        .wrapping_add(WEEK_SHIFT.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// Developer tools (`week`): the clock's week is `shift` weeks on (wrapping; 0: the real one).
+pub(super) fn set_week_shift(shift: u32) {
+    WEEK_SHIFT.store(shift, std::sync::atomic::Ordering::Relaxed);
 }
 
 impl Game {
@@ -444,6 +461,7 @@ impl Game {
             s.trials.my_plates.clear();
             s.trials.notice_phase = None;
             s.trials.close_results();
+            s.trials.dev_rules = s.trials.dev_next_rules.take().filter(|_| room.is_some());
         }
         s.trials.room = room;
         s.trials.pending = None;
@@ -550,23 +568,20 @@ impl Game {
                     if let Some(sp) = &sp {
                         node.add_child(&sp.sprite);
                     }
-                    // The latch: a thin bar over the plate that runs down.
-                    let mut latch = ColorRect::new_alloc();
-                    latch.set_color(Color::from_rgba8(150, 255, 235, 255));
-                    latch.set_position(Vector2::new(-8.0, -11.0));
-                    latch.set_size(Vector2::new(0.0, 3.0));
-                    latch.set_material(&crate::nodes::lighting::unshaded_material());
-                    node.add_child(&latch);
+                    let latch = LoopSprite::new("plate_latch", "");
+                    if let Some(l) = &latch {
+                        let mut sp = l.sprite.clone();
+                        sp.set_position(Vector2::new(0.0, -10.0));
+                        sp.set_material(&crate::nodes::lighting::unshaded_material());
+                        node.add_child(&sp);
+                    }
                     root.add_child(&node);
                     v.plates.push((node, sp, latch));
                 }
             }
             TrialKind::Linked => {
                 for _ in 0..4 {
-                    let mut line = Line2D::new_alloc();
-                    line.set_width(1.5);
-                    line.set_default_color(Color::from_rgba8(150, 235, 255, 200));
-                    line.set_material(&crate::nodes::lighting::additive_material());
+                    let mut line = BeadLine::new_alloc();
                     line.set_z_index(4);
                     line.set_visible(false);
                     root.add_child(&line);
@@ -821,7 +836,7 @@ impl Game {
     // -----------------------------------------------------------------------------------------
 
     /// Asks the authority (or does it, as the authority).
-    fn trials_request(&mut self, s: &mut Session, act: Act, arg: u32) {
+    pub(super) fn trials_request(&mut self, s: &mut Session, act: Act, arg: u32) {
         let pos = s.player.bind().feet();
         let me = s.me();
         if s.is_authority() {
@@ -1146,9 +1161,14 @@ impl Game {
                 self.trials_request(s, Act::Drop, 1);
             }
         }
-        if alive && s.trials.carrying(s.my_id) && hp < s.trials.last_hp && s.trials.was_up {
+        // One dim per blow: a burn's or poison's ticks and the gloom are not blows (counting
+        // every HP loss dimmed the flame four or five times per burning hit, so a carried
+        // lantern ended at its floor of 10 in every co-op run: defect 18).
+        let blows = s.combat.blows;
+        if alive && s.trials.carrying(s.my_id) && blows > s.trials.last_blows && s.trials.was_up {
             self.trials_request(s, Act::BearerHit, 0);
         }
+        s.trials.last_blows = blows;
         s.trials.was_up = alive;
         s.trials.last_hp = hp;
         if let Some(run) = &mut s.trials.run {
@@ -1244,7 +1264,7 @@ impl Game {
 
     /// The zone's authority runs the trial.
     fn trials_authority(&mut self, s: &mut Session, room: RunId, dt: f32) {
-        let players = s.remotes.len() as u32 + 1;
+        let players = s.trials.dev_rules.unwrap_or(s.remotes.len() as u32 + 1);
         let me = s.me();
         let Some(mut run) = s.trials.run.take() else {
             return;
@@ -1327,7 +1347,7 @@ impl Game {
                     if let Some(n) = s.enemies.get_mut(&coop_protocol::EntityId(*e)) {
                         let home = n.bind().brain().home;
                         n.bind_mut().activate(home);
-                        s.combat.fx.bind_mut().sparkle(home);
+                        s.combat.fx.bind_mut().enemy_spawn(home);
                     }
                 }
                 if !t.summon.is_empty() {
@@ -1337,7 +1357,7 @@ impl Game {
                     if let Some(n) = s.enemies.get_mut(&coop_protocol::EntityId(*e)) {
                         let at = n.bind().feet();
                         n.bind_mut().activate(at);
-                        s.combat.fx.bind_mut().sparkle(at);
+                        s.combat.fx.bind_mut().enemy_spawn(at);
                     }
                 }
                 if !t.rise.is_empty() {
@@ -1394,10 +1414,15 @@ impl Game {
         }
         if mask != s.trials.gates
             && let Some(p) = &mut s.zone.props
-            && p.set_trial_gates(mask)
         {
-            godot_print!("[trial] gates open {mask:#x}");
-            audio::play(crate::logic::audio::ev::TRIAL_LOCK);
+            // (A gate may have opened a moment ago already, from the shared prop state.)
+            if p.set_trial_gates(mask) {
+                audio::play(crate::logic::audio::ev::TRIAL_LOCK);
+            }
+            godot_print!(
+                "[trial] gates open {mask:#x}, {} shut",
+                p.trial_gates_shut()
+            );
         }
         s.trials.gates = mask;
         // Where the bearer is, if anyone carries it.
@@ -1432,7 +1457,7 @@ impl Game {
         }
         // Plates: held / open / off, and the latch running down.
         let players = s.remotes.len() as u32 + 1;
-        for (i, (_, sp, bar)) in v.plates.iter_mut().enumerate() {
+        for (i, (_, sp, latch)) in v.plates.iter_mut().enumerate() {
             let lock = s.trials.plates.get(i).map_or(0, |p| p.lock);
             let n = s.trials.plates.iter().filter(|p| p.lock == lock).count();
             let latch_max = tr::plate_latch_for(players, n).max(0.1);
@@ -1448,7 +1473,10 @@ impl Game {
                 });
                 sp.advance(dt);
             }
-            bar.set_size(Vector2::new(16.0 * (t / latch_max).clamp(0.0, 1.0), 3.0));
+            if let Some(l) = latch {
+                l.sprite.set_visible(t > 0.0);
+                l.set_step((8.0 * t / latch_max).ceil() as u32);
+            }
         }
         // Tethers: a line through the standing members of each tether not yet felled.
         if run.kind == TrialKind::Linked {
@@ -1469,14 +1497,8 @@ impl Game {
                             .collect()
                     })
                     .unwrap_or_default();
-                line.set_visible(pts.len() >= 2);
                 let urgent = run.timers.get(g).copied().unwrap_or(0.0) > 0.0;
-                line.set_default_color(if urgent {
-                    Color::from_rgba8(255, 150, 110, 230)
-                } else {
-                    Color::from_rgba8(150, 235, 255, 200)
-                });
-                line.set_points(&PackedVector2Array::from(pts.as_slice()));
+                line.bind_mut().set_line(pts, urgent, dt);
             }
         }
     }
@@ -1691,7 +1713,7 @@ impl Game {
         let need = tr::MIN_PRESENT.min(run.secs * 0.5);
         let mut lines: Vec<(String, Color)> = vec![(
             format!("{} cleared!  {}", room.title(), o.rank().name()),
-            Color::from_rgba8(255, 214, 140, 255),
+            theme::COL_ACCENT,
         )];
         lines.push((
             format!(
@@ -1901,7 +1923,7 @@ impl Game {
         let lines = vec![
             (
                 "Twinlock Vault - Sharp Teeth cleared!  Gold".to_owned(),
-                Color::from_rgba8(255, 214, 140, 255),
+                theme::COL_ACCENT,
             ),
             (
                 "Time 4:38   Falls 1   Locks in step 88%   4 players".to_owned(),

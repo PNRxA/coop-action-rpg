@@ -15,7 +15,7 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Hearthmend (channelled self-heal, costs kindle) | R | hold LT + A |
 | Interact: open chest, read sign, rest at shrine / waypoint, pull lever, talk | stand at it, Up | Up |
 | Lantern Trials: the Trial Gate / a trial's bell; take, set down or deliver the lantern | Up | Up |
-| Revive a downed teammate (co-op) | hold E next to them (or tap, with Settings -> Revive: Tap to toggle) | B / Circle |
+| Revive a downed teammate (co-op) | hold E next to them (or tap, with Settings -> Access -> Revive: Tap to toggle) | B / Circle |
 | Ping: tap = "here" ("help" while downed); hold = ping wheel (here / help / loot / danger) | G | LB / L1 |
 | Party window (travel to a player, trade) | P | R3 (world map), then Y; or Pause menu -> Party |
 | Trade with the player next to you | Up (when nothing else is in reach) | D-Up |
@@ -25,6 +25,8 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Emote wheel (aim + confirm, or 1-0) | T | Left stick press |
 | Chat (Enter sends, Esc cancels) | Enter | - |
 | Inspect the nearest player | V | - |
+| Developer menu ([DEVTOOLS.md](DEVTOOLS.md)) | F1 | Pause menu -> Developer tools |
+| Developer console | ~ (the key left of 1) or F2 | Y in the developer menu |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
 | Menus and stations: previous / next tab | Page Up / Page Down | LB / RB |
 
@@ -33,13 +35,20 @@ device you are using.
 
 ## Rebinding
 
+- Every gameplay action is rebindable; menu navigation (arrows / Enter / Esc, D-pad / A / B,
+  Page Up / Down, LB / RB) is fixed, and so are the face buttons that, with the ability
+  modifier held, cast the bar (X / Y / B) and Hearthmend (A).
 - Keyboard has three slots per action, gamepad two.
 - Binding an input that another action already uses swaps the two.
 - Backspace clears a slot; reset one action or all of them.
 - Esc is reserved for the pause menu.
 - Button prompts show keys or gamepad buttons for the device used last, or a fixed style chosen
   in **Settings -> Gameplay**.
-- While the chat line or the emote wheel is open, no gameplay input is read.
+- While the chat line or the emote wheel is open, no gameplay input is read. While the
+  developer menu or console is open, no input of any kind reaches the game.
+- Settings -> Controls also has the stick dead zone (5-60 %) and vibration strength (0-100 %);
+  Settings -> Access makes reviving and the fishing reel tap-to-toggle
+  ([SETTINGS.md](SETTINGS.md#controls-input-controls)).
 
 Implementation: `crates/client/src/logic/bindings.rs` (the action table; defaults mirror
 `godot/project.godot`) and `nodes/prefs.rs` ([ARCHITECTURE.md](ARCHITECTURE.md#front-end-settings-hud-client)).

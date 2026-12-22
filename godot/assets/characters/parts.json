@@ -185,6 +185,18 @@
           "name": "Twinlock Mantle",
           "path": "res://assets/characters/cape/cape_26.png",
           "slot": "back"
+        },
+        {
+          "id": "cape_27",
+          "name": "Lighthouse Pack",
+          "path": "res://assets/characters/cape/cape_27.png",
+          "slot": "back"
+        },
+        {
+          "id": "cape_28",
+          "name": "Tide-Net Cape",
+          "path": "res://assets/characters/cape/cape_28.png",
+          "slot": "back"
         }
       ]
     },
@@ -591,6 +603,12 @@
           "name": "Undertow Tatters",
           "path": "res://assets/characters/bottom/bottom_30.png",
           "slot": "legs"
+        },
+        {
+          "id": "bottom_31",
+          "name": "Saltworn Breeches",
+          "path": "res://assets/characters/bottom/bottom_31.png",
+          "slot": "legs"
         }
       ]
     },
@@ -912,6 +930,24 @@
           "name": "Gloamwalker Coat",
           "path": "res://assets/characters/top/top_44.png",
           "slot": "chest"
+        },
+        {
+          "id": "top_45",
+          "name": "Lampkeeper's Shell Coat",
+          "path": "res://assets/characters/top/top_45.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_46",
+          "name": "Saltworn Oilcoat",
+          "path": "res://assets/characters/top/top_46.png",
+          "slot": "chest"
+        },
+        {
+          "id": "top_47",
+          "name": "Ferrykeeper's Coat",
+          "path": "res://assets/characters/top/top_47.png",
+          "slot": "chest"
         }
       ]
     },
@@ -1002,6 +1038,18 @@
           "id": "hip_14",
           "name": "Glowmoss Sprig",
           "path": "res://assets/characters/hip/hip_14.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_15",
+          "name": "Glass Float",
+          "path": "res://assets/characters/hip/hip_15.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_16",
+          "name": "Pearl String",
+          "path": "res://assets/characters/hip/hip_16.png",
           "slot": "appearance"
         }
       ]
@@ -1438,6 +1486,12 @@
           "id": "face_acc_17",
           "name": "Glowing Goggles",
           "path": "res://assets/characters/face_acc/face_acc_17.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "face_acc_18",
+          "name": "Barnacle Half-Mask",
+          "path": "res://assets/characters/face_acc/face_acc_18.png",
           "slot": "appearance"
         }
       ]
@@ -2004,6 +2058,24 @@
           "id": "headgear_44",
           "name": "Seal-Bearer's Circlet",
           "path": "res://assets/characters/headgear/headgear_44.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_45",
+          "name": "Beacon Crown",
+          "path": "res://assets/characters/headgear/headgear_45.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_46",
+          "name": "Saltworn Tricorn",
+          "path": "res://assets/characters/headgear/headgear_46.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_47",
+          "name": "Ferrykeeper's Souwester",
+          "path": "res://assets/characters/headgear/headgear_47.png",
           "slot": "head"
         }
       ]

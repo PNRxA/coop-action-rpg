@@ -1,81 +1,72 @@
-"""Pixel bitmap fonts drawn from code (ASCII 32-126).
+"""Pixel fonts for the engine (ASCII 32-126): metrics, `fonts.json` and the importer's settings.
 
-regular : 5x7 glyphs in 6x8 cells
-bold    : 6x7 glyphs (horizontal 1px thicken) in 7x8 cells
-outline : bold glyph + 1px dark outline in 9x10 cells (for text over busy art / damage numbers)
-White glyphs so the engine can modulate the colour. 16 columns x 6 rows, char order = ASCII 32..126.
+The letters and the sheets are drawn in `redraw/ui_font.py`. Godot reads each sheet as an image
+font (importer `font_data_image`): white glyphs in a 16 x 6 grid that the engine can tint, with
+the spacing and kerning in the sheet's `.import` file. This step writes those two lines there and
+leaves the rest of the file alone.
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 
 import numpy as np
-from PIL import Image
 
-from palette import INK
+from redraw import ui_font
+from redraw.ui_font import CHARS, COLUMNS, STYLES
 
-CHARS = "".join(chr(c) for c in range(32, 127))
-_HEX = """
-00 00 00 00 00 00 00|04 04 04 04 04 00 04|0A 0A 00 00 00 00 00|0A 0A 1F 0A 1F 0A 0A|04 0F 14 0E 05 1E 04
-18 19 02 04 08 13 03|0C 12 14 08 15 12 0D|04 04 00 00 00 00 00|02 04 08 08 08 04 02|08 04 02 02 02 04 08
-00 04 15 0E 15 04 00|00 04 04 1F 04 04 00|00 00 00 00 0C 04 08|00 00 00 1F 00 00 00|00 00 00 00 00 0C 0C
-00 01 02 04 08 10 00|0E 11 13 15 19 11 0E|04 0C 04 04 04 04 0E|0E 11 01 02 04 08 1F|1F 02 04 02 01 11 0E
-02 06 0A 12 1F 02 02|1F 10 1E 01 01 11 0E|06 08 10 1E 11 11 0E|1F 01 02 04 08 08 08|0E 11 11 0E 11 11 0E
-0E 11 11 0F 01 02 0C|00 0C 0C 00 0C 0C 00|00 0C 0C 00 0C 04 08|02 04 08 10 08 04 02|00 00 1F 00 1F 00 00
-08 04 02 01 02 04 08|0E 11 01 02 04 00 04|0E 11 01 0D 15 15 0E|0E 11 11 11 1F 11 11|1E 11 11 1E 11 11 1E
-0E 11 10 10 10 11 0E|1C 12 11 11 11 12 1C|1F 10 10 1E 10 10 1F|1F 10 10 1E 10 10 10|0E 11 10 17 11 11 0F
-11 11 11 1F 11 11 11|0E 04 04 04 04 04 0E|07 02 02 02 02 12 0C|11 12 14 18 14 12 11|10 10 10 10 10 10 1F
-11 1B 15 15 11 11 11|11 11 19 15 13 11 11|0E 11 11 11 11 11 0E|1E 11 11 1E 10 10 10|0E 11 11 11 15 12 0D
-1E 11 11 1E 14 12 11|0F 10 10 0E 01 01 1E|1F 04 04 04 04 04 04|11 11 11 11 11 11 0E|11 11 11 11 11 0A 04
-11 11 11 15 15 15 0A|11 11 0A 04 0A 11 11|11 11 11 0A 04 04 04|1F 01 02 04 08 10 1F|0E 08 08 08 08 08 0E
-00 10 08 04 02 01 00|0E 02 02 02 02 02 0E|04 0A 11 00 00 00 00|00 00 00 00 00 00 1F|08 04 02 00 00 00 00
-00 00 0E 01 0F 11 0F|10 10 16 19 11 11 1E|00 00 0E 10 10 11 0E|01 01 0D 13 11 11 0F|00 00 0E 11 1F 10 0E
-06 09 08 1C 08 08 08|00 0F 11 11 0F 01 0E|10 10 16 19 11 11 11|04 00 0C 04 04 04 0E|02 00 06 02 02 12 0C
-10 10 12 14 18 14 12|0C 04 04 04 04 04 0E|00 00 1A 15 15 11 11|00 00 16 19 11 11 11|00 00 0E 11 11 11 0E
-00 00 1E 11 1E 10 10|00 00 0D 13 0F 01 01|00 00 16 19 10 10 10|00 00 0E 10 0E 01 1E|08 08 1C 08 08 09 06
-00 00 11 11 11 13 0D|00 00 11 11 11 0A 04|00 00 11 11 15 15 0A|00 00 11 0A 04 0A 11|00 00 11 11 0F 01 0E
-00 00 1F 02 04 08 1F|02 04 04 08 04 04 02|04 04 04 04 04 04 04|08 04 04 02 04 04 08|00 00 08 15 02 00 00
-"""
-GLYPHS = {}
-_rows = [g for line in _HEX.strip().splitlines() for g in line.split("|")]
-assert len(_rows) == 95, len(_rows)
-for ch, g in zip(CHARS, _rows):
-    bits = [int(b, 16) for b in g.split()]
-    GLYPHS[ch] = np.array([[(v >> (4 - x)) & 1 for x in range(5)] for v in bits], dtype=bool)
+# (ascent, descent) per style.
+METRICS = {"regular": (7, 1), "bold": (7, 1), "outline": (8, 2), "large": (10, 2),
+           "large_outline": (11, 2)}
+ROWS = -(-len(CHARS) // COLUMNS)
 
 
 def glyph(ch, style="regular"):
-    g = GLYPHS[ch]
-    if style == "regular":
-        return g
-    b = np.zeros((7, 6), dtype=bool)
-    b[:, :5] |= g
-    b[:, 1:] |= g
-    return b
+    """Ink mask of a character in the middle of the full letter width (5, bold 6), for art with
+    lettering in it. 7 rows, 8 with a descender."""
+    g = ui_font.table(style)[ch]
+    room = max(0, STYLES[style][0] - 1 - g.shape[1])
+    g = np.pad(g, ((0, 0), (room // 2, room - room // 2)))
+    return g if g[7:].any() else g[:7]
 
 
-def render_glyph(ch, style, color=(255, 255, 255, 255), outline=INK):
-    if style == "outline":
-        g = glyph(ch, "bold")
-        cell = np.zeros((10, 9, 4), dtype=np.uint8)
-        m = np.zeros((10, 9), dtype=bool)
-        m[1:8, 1:7] = g
-        o = np.zeros_like(m)
-        for dy in (-1, 0, 1):
-            for dx in (-1, 0, 1):
-                o |= np.roll(np.roll(m, dy, 0), dx, 1)
-        cell[o & ~m] = outline
-        cell[m] = color
-        return cell
-    g = glyph(ch, style)
-    h, w = (8, 6) if style == "regular" else (8, 7)
-    cell = np.zeros((h, w, 4), dtype=np.uint8)
-    cell[:7, :g.shape[1]][g] = color
-    return cell
+def lift(style):
+    """Godot hangs an image glyph half its height above the baseline instead of its ascent, which drew
+    all text 3 or 4 px too low (into the lip of a button, out of a tight box). This puts it back."""
+    return STYLES[style][1] // 2 - METRICS[style][0]
 
 
-STYLES = {"regular": (6, 8), "bold": (7, 8), "outline": (9, 10)}
+def character_ranges(style):
+    """Neighbours in the sheet with the same advance share an entry: "first-last extra x y"."""
+    adv, runs = ui_font.advances(style), []
+    for ch in CHARS:
+        extra = adv[ch] - STYLES[style][0]
+        if runs and runs[-1][2] == extra:
+            runs[-1][1] = ord(ch)
+        else:
+            runs.append([ord(ch), ord(ch), extra])
+    # Always with both ends: Godot 4.7 misreads the short form "33 -4 0 0".
+    return [f"{a}-{b} {extra} 0 {lift(style)}" for a, b, extra in runs]
+
+
+def kerning_pairs(style):
+    """"left characters, right characters, offset", grouped by left character."""
+    groups = {}
+    for (a, b), n in sorted(ui_font.kerning(style).items()):
+        groups.setdefault((a, n), []).append(b)
+    return [f"{a} {''.join(bs)} {n}" for (a, n), bs in groups.items()]
+
+
+def import_text(style, text):
+    """The `.import` file `text` with this font's spacing in it."""
+    for key, values in (("character_ranges", character_ranges(style)), ("kerning_pairs", kerning_pairs(style))):
+        # Backslash and both quotes are escaped as Godot writes them, so an import changes nothing.
+        quoted = ", ".join('"' + re.sub(r"""([\\"'])""", r"\\\1", v) + '"' for v in values)
+        line = f"{key}=PackedStringArray({quoted})"
+        text, n = re.subn(rf"^{key}=.*$", lambda _: line, text, flags=re.M)
+        assert n == 1, f"{key}: {n} lines"
+    return text
 
 
 def build(out_root):
@@ -83,18 +74,25 @@ def build(out_root):
     os.makedirs(d, exist_ok=True)
     meta = {}
     for style, (cw, ch) in STYLES.items():
-        cols, rows = 16, 6
-        sheet = np.zeros((rows * ch, cols * cw, 4), dtype=np.uint8)
-        for i, c in enumerate(CHARS):
-            r, k = divmod(i, cols)
-            sheet[r * ch:(r + 1) * ch, k * cw:(k + 1) * cw] = render_glyph(c, style)
         name = f"pixel_font_{style}"
-        Image.fromarray(sheet, "RGBA").save(os.path.join(d, name + ".png"))
-        meta[name] = {"path": f"res://assets/fonts/{name}.png", "cell": [cw, ch], "columns": cols, "rows": rows,
+        path = os.path.join(d, name + ".png.import")
+        # A clean output folder (reproduce.py) has no import files.
+        if os.path.exists(path):
+            with open(path) as f:
+                old = f.read()
+            new = import_text(style, old)
+            if new != old:
+                with open(path, "w") as f:
+                    f.write(new)
+        adv = ui_font.advances(style)
+        meta[name] = {"path": f"res://assets/fonts/{name}.png", "cell": [cw, ch], "columns": COLUMNS, "rows": ROWS,
                       "first_char": 32, "last_char": 126, "char_order": CHARS,
-                      "godot_import": {"importer": "font_data_image", "columns": cols, "rows": rows,
-                                       "character_ranges": ["32-126"], "character_margin": [0, 0, 0, 0]},
-                      "ascent": 7 if style != "outline" else 8, "descent": 1 if style != "outline" else 2,
-                      "colour": "white (modulate in engine)" + ("; dark outline baked in" if style == "outline" else "")}
+                      "advances": [adv[c] for c in CHARS],
+                      "godot_import": {"importer": "font_data_image", "columns": COLUMNS, "rows": ROWS,
+                                       "character_ranges": character_ranges(style),
+                                       "kerning_pairs": kerning_pairs(style),
+                                       "character_margin": [0, 0, 0, 0]},
+                      "ascent": METRICS[style][0], "descent": METRICS[style][1],
+                      "colour": "white (modulate in engine)" + ("; dark outline baked in" if "outline" in style else "")}
     with open(os.path.join(d, "fonts.json"), "w") as f:
         json.dump(meta, f, indent=2)

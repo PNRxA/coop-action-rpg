@@ -6,7 +6,10 @@ use super::math::V2;
 
 /// Companions that fly (hover beside the head) rather than walk.
 pub fn flies(id: &str) -> bool {
-    matches!(id, "glow_moth" | "spark" | "lantern_jelly" | "ink_bat")
+    matches!(
+        id,
+        "glow_moth" | "spark" | "lantern_jelly" | "ink_bat" | "breath_wisp" | "fathom_ray"
+    )
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

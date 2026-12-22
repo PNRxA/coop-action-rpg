@@ -12,14 +12,22 @@
 
 pub mod defs;
 
+pub mod ambusher;
+pub mod beacon;
 mod boss;
 mod burrower;
 mod dropper;
+mod duelist;
 mod flyer;
 mod grappler;
 mod ground;
 mod guard;
+mod jetter;
 mod lobber;
+pub mod mender;
+pub mod pose;
+mod pulser;
+pub mod roller;
 mod skimmer;
 pub mod sough;
 pub mod summoner;
@@ -37,7 +45,7 @@ pub use defs::{
     projectile_id,
 };
 
-use super::math::{V2, approach};
+use super::math::{Rect, V2, approach};
 
 /// Test hook (`--respawn=<secs>`): timed respawn of regular (non-boss) enemies, as f32 bits
 /// (0 = off: they stay dead until someone rests).
@@ -182,6 +190,38 @@ pub enum AttackId {
     Inhale = 27,
     /// Gale boss: lands and sends gust waves along the floor.
     Squall = 28,
+    /// Ambusher: the neck whips forward, low and long.
+    Snap = 29,
+    /// Roller: bowls along the floor in its shell.
+    Roll = 30,
+    /// Pulser: a ring burst around it.
+    Toll = 31,
+    /// Jetter: a burst of straight ink bolts.
+    InkSpit = 32,
+    /// Jetter: jets away backward, leaving an ink cloud.
+    Jet = 33,
+    /// Duelist: a low cut over the floor (jump it).
+    Sweep = 34,
+    /// Duelist: a smash in front and a short ground wave.
+    Overhead = 35,
+    /// Ferrymaster: slings his lamp in an arc.
+    Throw = 36,
+    /// Mender: a long phrase that ends in a healing chord.
+    Chant = 37,
+    /// Mender: a weak puff of salt when cornered.
+    Puff = 38,
+    /// Beacon boss: a lunging snap of the claw.
+    Pincer = 39,
+    /// Beacon boss: the lamp's sweeping beam.
+    Beam = 40,
+    /// Beacon boss: lobs lit barnacles.
+    Barnacles = 41,
+    /// Beacon boss: floods the harbour, lamp open.
+    Surge = 42,
+    /// Beacon boss: a sideways dash across the arena.
+    Scuttle = 43,
+    /// Beacon boss: falling lights on marked spots.
+    Flares = 44,
 }
 
 impl AttackId {
@@ -215,6 +255,22 @@ impl AttackId {
             26 => AttackId::Lances,
             27 => AttackId::Inhale,
             28 => AttackId::Squall,
+            29 => AttackId::Snap,
+            30 => AttackId::Roll,
+            31 => AttackId::Toll,
+            32 => AttackId::InkSpit,
+            33 => AttackId::Jet,
+            34 => AttackId::Sweep,
+            35 => AttackId::Overhead,
+            36 => AttackId::Throw,
+            37 => AttackId::Chant,
+            38 => AttackId::Puff,
+            39 => AttackId::Pincer,
+            40 => AttackId::Beam,
+            41 => AttackId::Barnacles,
+            42 => AttackId::Surge,
+            43 => AttackId::Scuttle,
+            44 => AttackId::Flares,
             _ => AttackId::None,
         }
     }
@@ -233,6 +289,12 @@ impl AttackId {
             "lances" => AttackId::Lances,
             "inhale" => AttackId::Inhale,
             "squall" => AttackId::Squall,
+            "pincer" => AttackId::Pincer,
+            "beam" => AttackId::Beam,
+            "barnacles" => AttackId::Barnacles,
+            "surge" => AttackId::Surge,
+            "scuttle" => AttackId::Scuttle,
+            "flares" => AttackId::Flares,
             _ => AttackId::None,
         }
     }
@@ -269,6 +331,22 @@ impl AttackId {
             AttackId::Lances => "lances",
             AttackId::Inhale => "inhale",
             AttackId::Squall => "squall",
+            AttackId::Snap => "snap",
+            AttackId::Roll => "roll",
+            AttackId::Toll => "toll",
+            AttackId::InkSpit => "ink_spit",
+            AttackId::Jet => "jet",
+            AttackId::Sweep => "sweep",
+            AttackId::Overhead => "overhead",
+            AttackId::Throw => "throw",
+            AttackId::Chant => "chant",
+            AttackId::Puff => "puff",
+            AttackId::Pincer => "pincer",
+            AttackId::Beam => "beam",
+            AttackId::Barnacles => "barnacles",
+            AttackId::Surge => "surge",
+            AttackId::Scuttle => "scuttle",
+            AttackId::Flares => "flares",
         }
     }
 }
@@ -326,7 +404,10 @@ pub struct Sense<'a> {
     /// Empty = unknown (all grounded).
     pub airborne: &'a [bool],
     /// Wardens: the feet of the nearest other living warden in the zone, if any.
+    /// Menders: the feet of the nearest living foe they can heal.
     pub partner: Option<V2>,
+    /// Menders: a foe they can heal within their range is hurt.
+    pub wounded: bool,
 }
 
 impl<'a> Sense<'a> {
@@ -343,6 +424,7 @@ impl<'a> Sense<'a> {
             players: 1,
             airborne: &[],
             partner: None,
+            wounded: false,
         }
     }
 }
@@ -405,6 +487,11 @@ pub enum BrainEvent {
     Summon {
         count: u8,
     },
+    /// Mender: every other foe it can heal within `range` px gets `pct` % of its Max HP back.
+    Heal {
+        range: f32,
+        pct: u8,
+    },
     /// Came back to life at home.
     Respawned,
 }
@@ -419,6 +506,13 @@ pub enum HitResult {
     /// A guard's shield turned it aside (applied, no HP lost).
     Blocked,
     Killed,
+}
+
+fn union(a: &Rect, b: &Rect) -> Rect {
+    let (x0, y0) = (a.pos.x.min(b.pos.x), a.pos.y.min(b.pos.y));
+    let x1 = (a.pos.x + a.size.x).max(b.pos.x + b.size.x);
+    let y1 = (a.pos.y + a.size.y).max(b.pos.y + b.size.y);
+    Rect::new(x0, y0, x1 - x0, y1 - y0)
 }
 
 #[derive(Debug, Clone)]
@@ -642,6 +736,17 @@ impl EnemyBrain {
         self.hp > 0
     }
 
+    /// Gives back `pct` % of Max HP (a mender's chord). Returns the HP gained.
+    pub fn heal(&mut self, pct: u8) -> i32 {
+        if !self.alive() {
+            return 0;
+        }
+        let before = self.hp;
+        let gain = (self.max_hp as f32 * f32::from(pct) / 100.0).ceil() as i32;
+        self.hp = (self.hp + gain).min(self.max_hp);
+        self.hp - before
+    }
+
     pub fn flashing(&self) -> bool {
         self.flash_t > 0.0
     }
@@ -679,7 +784,59 @@ impl EnemyBrain {
 
     /// Takes extra damage right now (stunned brute, staggered boss).
     pub fn vulnerable(&self) -> bool {
-        self.mode == Mode::Stunned || (self.def.ai.boss.style == "sough" && sough::inhaling(self))
+        self.mode == Mode::Stunned
+            || (self.def.ai.boss.style == "sough" && sough::inhaling(self))
+            || beacon::lamp_open(self)
+            || (self.def.archetype == Archetype::Ambusher && self.mode == Mode::Recover)
+    }
+
+    /// The boxes players' hits land on for a body standing at `feet`: the hurtbox, plus what an
+    /// attack stretches out of it (an ambusher's neck, the beacon boss's open lamp).
+    pub fn hurt_rect(&self, feet: V2) -> Rect {
+        let s = self.size();
+        let body = Rect::from_feet(feet, s.x, s.y);
+        if self.def.archetype == Archetype::Ambusher
+            && matches!(self.mode, Mode::Attack | Mode::Recover)
+        {
+            return union(&body, &self.front_box(self.def.ai.strike, feet));
+        }
+        if beacon::lamp_open(self) {
+            let l = beacon::lamp(self, feet);
+            return union(&body, &Rect::new(l.x - 16.0, l.y - 16.0, 32.0, 32.0));
+        }
+        body
+    }
+
+    /// The part of the body that hurts on touch.
+    pub fn contact_rect(&self, feet: V2) -> Rect {
+        let s = self.size();
+        beacon::contact_rect(self, feet)
+            .unwrap_or_else(|| Rect::from_feet(feet, s.x, s.y).inset(self.def.contact_inset))
+    }
+
+    /// A `[x, y, w, h]` box from the roster (relative to the feet, facing right) in the world.
+    fn front_box(&self, b: [f32; 4], feet: V2) -> Rect {
+        let k = self.visual_scale();
+        let (x, y, w, h) = (b[0] * k, b[1] * k, b[2] * k, b[3] * k);
+        let left = if self.facing >= 0 { x } else { -x - w };
+        Rect::new(feet.x + left, feet.y + y, w, h)
+    }
+
+    /// The live melee strike right now, if any (every client checks its own player against it,
+    /// like the body): its box, damage (level and elite applied) and knockback multiplier.
+    pub fn strike(&self, feet: V2) -> Option<(Rect, i32, f32)> {
+        if !self.alive() || self.mode != Mode::Attack {
+            return None;
+        }
+        let ap = &self.def.ai;
+        let b = match self.n {
+            AttackId::Snap | AttackId::Sweep => ap.strike,
+            AttackId::Overhead => ap.strike_over,
+            AttackId::Pincer => ap.boss.pincer_box,
+            _ => return None,
+        };
+        let dmg = self.scale_damage(self.def.attack);
+        Some((self.front_box(b, feet), dmg, self.def.knockback))
     }
 
     /// Body contact damage and knockback multiplier right now (unscaled for players), if the
@@ -718,7 +875,11 @@ impl EnemyBrain {
                 } else if self.mode == Mode::Attack
                     && matches!(
                         self.n,
-                        AttackId::Dash | AttackId::Leap | AttackId::Swoop | AttackId::Inhale
+                        AttackId::Dash
+                            | AttackId::Leap
+                            | AttackId::Swoop
+                            | AttackId::Inhale
+                            | AttackId::Scuttle
                     )
                 {
                     (d.attack, d.knockback)
@@ -744,6 +905,18 @@ impl EnemyBrain {
                 Mode::Recover => (d.contact, 1.0),
                 _ => (0, 1.0),
             },
+            // A lantern is a lantern until it snaps; stretched out it is harmless.
+            Archetype::Ambusher => (0, 1.0),
+            Archetype::Roller => match self.mode {
+                Mode::Attack => (d.attack, d.knockback),
+                Mode::Stunned => (0, 1.0),
+                _ => (d.contact, 1.0),
+            },
+            // Limp after a toll.
+            Archetype::Pulser if self.mode == Mode::Recover => (0, 1.0),
+            Archetype::Pulser | Archetype::Jetter | Archetype::Duelist | Archetype::Mender => {
+                (d.contact, 1.0)
+            }
         };
         let dmg = self.scale_damage(base);
         (dmg > 0).then_some((dmg, knock))
@@ -776,6 +949,11 @@ impl EnemyBrain {
             Archetype::Warden => {
                 guard_up && (self.r == 1 || knock.x * f32::from(self.facing) < 0.0)
             }
+            // A rolling shell: everything but a down-slash (damage over time has no direction
+            // and gets through).
+            Archetype::Roller => {
+                roller::rolling(self) && knock != V2::ZERO && !roller::from_above(knock)
+            }
             _ => false,
         }
     }
@@ -797,6 +975,9 @@ impl EnemyBrain {
         }
         if self.shield > 0 {
             self.shield -= 1;
+            if self.def.archetype == Archetype::Mender {
+                mender::on_hit(self);
+            }
             return HitResult::Shielded;
         }
         let mut dmg = damage.max(1) as f32;
@@ -806,7 +987,11 @@ impl EnemyBrain {
                 _ => self.def.ai.stun_damage_mul,
             };
         }
-        self.hp -= dmg.round() as i32;
+        let dmg = dmg.round() as i32;
+        if self.hp <= dmg {
+            beacon::on_death(self);
+        }
+        self.hp -= dmg;
         if self.hp <= 0 {
             self.hp = 0;
             self.start_dead();
@@ -814,7 +999,15 @@ impl EnemyBrain {
             return HitResult::Killed;
         }
         match self.def.archetype {
+            Archetype::Boss if beacon::is(self) => beacon::on_hit(self),
             Archetype::Boss => boss::on_hit(self),
+            Archetype::Roller => roller::on_hit(self, knock),
+            Archetype::Jetter => {
+                if !jetter::on_hit(self) {
+                    self.stun_t = self.def.hit_stun;
+                    self.interrupt();
+                }
+            }
             // The burrower stays put while exposed (that's the point); a guard shrugs off
             // hits from behind without losing its bash.
             Archetype::Burrower | Archetype::Guard | Archetype::Warden if self.def.poise => {}
@@ -848,6 +1041,7 @@ impl EnemyBrain {
                     self.cd = self.def.ai.cooldown;
                 }
             }
+            Archetype::Mender => mender::on_hit(self),
             _ => {
                 if matches!(self.mode, Mode::Windup | Mode::Attack) {
                     self.mode = Mode::Idle;
@@ -888,6 +1082,7 @@ impl EnemyBrain {
     /// has one) so a client that later takes over authority keeps to the same schedule.
     pub fn mark_dead(&mut self) {
         if self.alive() {
+            beacon::on_death(self);
             self.start_dead();
         }
         self.hp = 0;
@@ -942,11 +1137,14 @@ impl EnemyBrain {
         !self.alive() && self.rested
     }
 
-    /// Authority: a called-back enemy whose home nobody can see returns on the next tick.
-    pub fn return_now(&mut self) {
-        if self.rest_pending() {
+    /// Authority: a dead regular enemy returns on the next tick, whoever is looking (a
+    /// called-back one whose moment has come; the dev command `respawn`). True if it does.
+    pub fn return_now(&mut self) -> bool {
+        let back = !self.alive() && !self.summon_only && !self.def.is_boss();
+        if back {
             self.respawn_t = 0.0;
         }
+        back
     }
 
     /// Puppet / zone memory: whether a rest already called this dead enemy back.
@@ -972,11 +1170,39 @@ impl EnemyBrain {
         self.events.push(BrainEvent::Respawned);
     }
 
+    /// Developer tools: the next hit lands (no elite shield, not under the floor).
+    pub fn expose(&mut self) {
+        self.shield = 0;
+        if self.untouchable() {
+            self.mode = Mode::Recover;
+            self.t = 1.0;
+        }
+    }
+
+    /// Phases of a boss (0: not a boss).
+    pub fn phases(&self) -> u8 {
+        if self.def.is_boss() {
+            self.def.ai.boss.phase_thresholds.len() as u8 + 1
+        } else {
+            0
+        }
+    }
+
+    /// Developer tools: a boss just before phase `n` (see [`boss::before_phase`]).
+    pub fn before_phase(&mut self, n: u8) {
+        if (1..=self.phases()).contains(&n) {
+            boss::before_phase(self, n);
+        }
+    }
+
     /// Puppet: cosmetic timers plus the respawn countdown (never respawns by itself).
     pub fn tick_puppet(&mut self, dt: f32) {
         self.tick_cosmetic(dt);
         if !self.alive() {
             self.respawn_t = (self.respawn_t - dt).max(0.0);
+        } else if beacon::is(self) {
+            // The beam and the flood are functions of `t`: keep it running between snapshots.
+            self.t = (self.t - dt).max(0.0);
         }
     }
 
@@ -1011,7 +1237,11 @@ impl EnemyBrain {
             self.stun_t -= dt;
             let flying = matches!(
                 self.def.archetype,
-                Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer
+                Archetype::Flyer
+                    | Archetype::Swarm
+                    | Archetype::Skimmer
+                    | Archetype::Pulser
+                    | Archetype::Jetter
             );
             return Drive {
                 vx: approach(s.vel.x, 0.0, 600.0 * dt),
@@ -1028,6 +1258,7 @@ impl EnemyBrain {
             Archetype::Dropper => dropper::tick(self, s),
             Archetype::Boss if self.def.ai.boss.style == "wraith" => wraith::tick(self, s),
             Archetype::Boss if self.def.ai.boss.style == "sough" => sough::tick(self, s),
+            Archetype::Boss if beacon::is(self) => beacon::tick(self, s),
             Archetype::Boss => boss::tick(self, s),
             Archetype::Guard => guard::tick(self, s),
             Archetype::Burrower => burrower::tick(self, s),
@@ -1037,6 +1268,12 @@ impl EnemyBrain {
             Archetype::Grappler => grappler::tick(self, s),
             Archetype::Warden => warden::tick(self, s),
             Archetype::Summoner => summoner::tick(self, s),
+            Archetype::Ambusher => ambusher::tick(self, s),
+            Archetype::Roller => roller::tick(self, s),
+            Archetype::Pulser => pulser::tick(self, s),
+            Archetype::Jetter => jetter::tick(self, s),
+            Archetype::Duelist => duelist::tick(self, s),
+            Archetype::Mender => mender::tick(self, s),
         }
     }
 
@@ -1111,6 +1348,11 @@ impl EnemyBrain {
             return "hurt";
         }
         let moving = vel.x.abs() > 4.0;
+        // A wind-up holds its drawn anticipation (`pose.rs`); kinds without one ask for a
+        // `windup` row all the same, so a sheet that gains one is used (else: the idle row).
+        if self.mode == Mode::Windup {
+            return pose::windup(self.def, self.n, self.phase).map_or("windup", |(row, _)| row);
+        }
         match self.def.archetype {
             Archetype::Crawler => {
                 if moving || self.mode == Mode::Attack {
@@ -1128,7 +1370,6 @@ impl EnemyBrain {
                 _ => "idle",
             },
             Archetype::Brute => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "charge",
                 Mode::Stunned => "stun",
                 _ if moving => "walk",
@@ -1137,10 +1378,7 @@ impl EnemyBrain {
             Archetype::Dropper => match self.mode {
                 Mode::Idle if self.has_ceiling => "cling",
                 Mode::Climb if self.k == 1 => "cling",
-                Mode::Climb => "crawl",
-                Mode::Windup if self.n == AttackId::Drop => "drop",
-                Mode::Windup => "pounce",
-                Mode::Attack => "pounce",
+                // Walking back below its spot: on the floor (the `crawl` row hangs).
                 Mode::Fall => "drop",
                 _ => "pounce",
             },
@@ -1148,66 +1386,94 @@ impl EnemyBrain {
                 wraith::sprite_anim(self, moving)
             }
             Archetype::Boss if self.def.ai.boss.style == "sough" => sough::sprite_anim(self),
+            Archetype::Boss if beacon::is(self) => beacon::sprite_anim(self, moving),
             Archetype::Boss => match self.mode {
                 Mode::Attack => match self.n {
                     AttackId::Slam => "slam",
                     _ => "volley",
                 },
-                Mode::Windup if self.n == AttackId::Volley => "volley",
                 Mode::Stunned | Mode::PhaseShift => "hurt",
                 _ => "idle",
             },
             Archetype::Guard => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "bash",
                 Mode::Recover => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Burrower => match self.mode {
-                Mode::Windup => "rumble",
                 Mode::Attack => "erupt",
                 Mode::Recover => "exposed",
                 Mode::Burrow => "dive",
                 _ => "burrow",
             },
             Archetype::Lobber => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "attack",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Swarm => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "dart",
                 _ => "fly",
             },
             Archetype::Skimmer => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "rake",
                 Mode::Recover => "recover",
                 _ => "glide",
             },
             Archetype::Grappler => match (self.mode, self.n) {
-                (Mode::Windup, AttackId::Hook) => "windup",
                 (Mode::Attack, AttackId::Hook) => "reel",
-                (Mode::Windup, _) => "snap_windup",
                 (Mode::Attack, _) => "bite",
                 (Mode::Recover, _) => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Warden => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "shove",
                 Mode::Recover => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Summoner => match self.mode {
-                Mode::Windup if self.n == AttackId::Hush => "hush",
-                Mode::Windup | Mode::Attack => "play",
+                Mode::Attack if self.n == AttackId::Hush => "hush",
+                Mode::Attack => "play",
                 Mode::Recover => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Ambusher => match self.mode {
+                Mode::Attack => "snap",
+                Mode::Recover => "recover",
+                _ => "disguise",
+            },
+            Archetype::Roller => match self.mode {
+                Mode::Attack => "roll",
+                Mode::Stunned => "dizzy",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Pulser => match self.mode {
+                Mode::Attack => "toll",
+                Mode::Recover => "recover",
+                _ => "drift",
+            },
+            Archetype::Jetter => match (self.mode, self.n) {
+                (Mode::Attack, AttackId::Jet) => "jet",
+                (Mode::Attack, _) => "spit",
+                _ => "swim",
+            },
+            Archetype::Duelist => match (self.mode, self.n) {
+                (Mode::Attack, AttackId::Overhead) => "overhead",
+                (Mode::Attack, AttackId::Throw) => "throw",
+                (Mode::Attack, _) => "sweep",
+                (Mode::Recover, _) => "recover",
+                _ if moving => "walk",
+                _ => "idle",
+            },
+            Archetype::Mender => match (self.mode, self.n) {
+                (Mode::Attack, AttackId::Puff) => "puff",
+                (Mode::Attack, _) => "sing",
+                (Mode::Recover, _) => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
@@ -1250,3 +1516,6 @@ mod tests;
 
 #[cfg(test)]
 mod tests_gale;
+
+#[cfg(test)]
+mod tests_tide;

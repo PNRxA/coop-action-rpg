@@ -20,6 +20,14 @@ an ally from shrine / waypoint menus, emotes, chat, inspect, nameplates, group p
 camp-fire feasts, co-op side quests, shared kill XP. Those are unchanged; the features below
 extend them.
 
+## Resting together
+
+Fallen enemies return only when someone rests at a shrine or waypoint, and one player's rest
+counts for the whole world (everyone sees who rested). It never drops foes on top of anyone: in
+a zone with other players in it, only the fallen off everyone's screen come back at once; the
+others return once nobody can see the spot, or when the zone has emptied. Details:
+[LEVELS.md](LEVELS.md). Smoke stages: `rest-rule`, `rest-coop`, `memory`.
+
 ## Party HUD
 
 - Party list rows (top right) also show the **Kindle** meter (thin orange bar; replicated in
@@ -61,7 +69,10 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
   "travel to ally" stays.
 - **Trade** with a member standing next to you (within 72 px). You can also walk up to a
   player and press **Up** ("Up: trade with ..."): players are candidates of the interaction
-  arbiter, but only win when no NPC, station, prop or node is in reach.
+  arbiter, but only win when no NPC, station, prop or node is in reach. Not during a running
+  Lantern Trial, a boss encounter or within 5 s of a blow given or taken
+  (`logic::party::trade_wait`): no prompt, Up does nothing to them, and the Party window's
+  Trade says "Trade after the trial" / "Trade after the fight".
 
 ## Trading
 
@@ -219,6 +230,16 @@ open, party only (players who shared a zone with them this session) or closed. D
 - **The Sounding** needs no protocol change: a room's zone id carries its week, run, depth and
   modifiers, so drop-in mid-run is travel-to-ally into that zone; landing votes are shared prop
   state. Details: [ENDGAME.md](ENDGAME.md).
+
+## The Slackwater (act 5)
+
+- Tides run on the wall clock: every client sees the same water without a message and floats its
+  own player. The Falselight's flood and its beam are functions of its replicated state, so late
+  joiners and a new authority see the same water and the same light; each client checks the beam
+  against its own player.
+- A Brinechoir's chord is applied by the zone's authority; the HP reaches the others in the
+  snapshots. The Falselight throws more barnacles and flares and calls more helpers with more
+  players, and its stagger meter grows (smoke `boss4-coop`).
 
 ## Scale
 

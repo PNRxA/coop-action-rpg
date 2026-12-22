@@ -12,10 +12,13 @@
 //! | previous / next piece | G / Shift | LB / RB | click the palette |
 //! | done | Esc | (B) / Start | the Done button |
 
+use godot::builtin::Side;
 use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::classes::nine_patch_rect::AxisStretchMode;
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
-    Button, Control, HBoxContainer, Input, Label, Line2D, PanelContainer, Sprite2D, VBoxContainer,
+    Button, Control, HBoxContainer, Input, Label, NinePatchRect, Node2D, PanelContainer, Sprite2D,
+    VBoxContainer,
 };
 use godot::global::MouseButton;
 use godot::prelude::*;
@@ -51,10 +54,12 @@ pub(super) struct Edit {
     budget: Gd<Label>,
     info: Gd<Label>,
     pal_row: Gd<HBoxContainer>,
-    cursor: Gd<Line2D>,
+    cursor: Cursor,
     ghost: Gd<Sprite2D>,
     repeat: f32,
     mouse: Vector2,
+    /// Frames in edit mode (the screen is logged once it has settled).
+    frames: u32,
     buttons_prev: (bool, bool),
     msg: Option<(String, f32)>,
 }
@@ -62,6 +67,72 @@ pub(super) struct Edit {
 impl Edit {
     pub fn focus(&self) -> V2 {
         cell_px(self.cx as f32 + 0.5, self.cy as f32 + 2.0)
+    }
+}
+
+/// What the cursor says, by shape first: open brackets, a closed frame with a tick, a toothed
+/// frame with a cross. Status colours follow Settings -> Access.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    Free,
+    Fits,
+    Refused,
+}
+
+/// The frame around a cell or piece (`lodgings/edit.png`, a nine-patch) and its badge.
+struct Cursor {
+    root: Gd<Node2D>,
+    frame: Gd<NinePatchRect>,
+    badge: Gd<Sprite2D>,
+}
+
+/// The frame stands this far outside the piece, so it never covers it.
+const FRAME_OUT: f32 = 4.0;
+
+impl Cursor {
+    fn new() -> Self {
+        let mut root = Node2D::new_alloc();
+        root.set_z_index(40);
+        root.set_material(&crate::nodes::lighting::unshaded_material());
+        let mut frame = NinePatchRect::new_alloc();
+        if let Some(t) = tex("res://assets/lodgings/edit.png") {
+            frame.set_texture(&t);
+        }
+        for side in [Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM] {
+            frame.set_patch_margin(side, 8);
+        }
+        frame.set_h_axis_stretch_mode(AxisStretchMode::TILE);
+        frame.set_v_axis_stretch_mode(AxisStretchMode::TILE);
+        frame.set_mouse_filter(MouseFilter::IGNORE);
+        let mut badge = Sprite2D::new_alloc();
+        if let Some(t) = tex("res://assets/lodgings/edit_badges.png") {
+            badge.set_texture(&t);
+        }
+        badge.set_hframes(3);
+        root.add_child(&frame);
+        root.add_child(&badge);
+        crate::nodes::fx::inherit_material(&root.clone().upcast());
+        Self { root, frame, badge }
+    }
+
+    fn put(&mut self, area: Rect2, mark: Mark) {
+        let (cell, tint) = match mark {
+            Mark::Free => (0, Color::WHITE),
+            Mark::Fits => (1, theme::good()),
+            Mark::Refused => (2, theme::bad()),
+        };
+        self.frame.set_region_rect(Rect2::new(
+            Vector2::new(24.0 * cell as f32, 0.0),
+            Vector2::new(24.0, 24.0),
+        ));
+        let out = Vector2::new(FRAME_OUT, FRAME_OUT);
+        self.frame.set_position(area.position - out);
+        self.frame.set_size(area.size + out * 2.0);
+        self.frame.set_modulate(tint);
+        self.badge.set_frame(cell);
+        self.badge.set_modulate(tint);
+        self.badge
+            .set_position(area.position + Vector2::new(area.size.x + 4.0, -4.0));
     }
 }
 
@@ -131,11 +202,7 @@ impl Game {
         frame.set_custom_minimum_size(Vector2::new(640.0 - 2.0 * theme::SCREEN_MARGIN, 0.0));
         panel.add_child(&frame);
         s.lodging.layer.add_child(&panel);
-        let mut cursor = Line2D::new_alloc();
-        cursor.set_width(1.0);
-        cursor.set_default_color(Color::from_rgba8(255, 230, 150, 230));
-        cursor.set_z_index(40);
-        cursor.set_material(&crate::nodes::lighting::unshaded_material());
+        let cursor = Cursor::new();
         let mut ghost = Sprite2D::new_alloc();
         ghost.set_centered(false);
         ghost.set_z_index(39);
@@ -146,7 +213,7 @@ impl Game {
         ghost.set_region_enabled(true);
         ghost.set_visible(false);
         if let Some(r) = &mut s.zone.root {
-            r.add_child(&cursor);
+            r.add_child(&cursor.root);
             r.add_child(&ghost);
         }
         let feet = s.player.bind().feet();
@@ -163,11 +230,20 @@ impl Game {
             cursor,
             ghost,
             repeat: 0.0,
-            mouse: Vector2::ZERO,
+            // (Where the mouse rests now: the cursor starts at the player, not under it.)
+            mouse: s
+                .zone
+                .root
+                .as_ref()
+                .and_then(|r| r.get_viewport())
+                .map_or(Vector2::ZERO, |v| v.get_mouse_position()),
             buttons_prev: (true, true),
+            frames: 0,
             msg: None,
         });
         audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        // (Wheel steps from before edit mode don't turn the palette.)
+        let _ = crate::nodes::prefs::take_wheel();
         godot_print!("[lodge] edit mode on");
         self.lodging_edit_refresh(s);
     }
@@ -190,7 +266,7 @@ impl Game {
             }
         }
         e.panel.queue_free();
-        e.cursor.queue_free();
+        e.cursor.root.queue_free();
         e.ghost.queue_free();
         if sound {
             audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
@@ -332,6 +408,35 @@ impl Game {
             self.lodging_close_edit(s, false);
             return;
         }
+        if let Some(e) = &mut s.lodging.edit {
+            e.frames += 1;
+            if e.frames == 3 {
+                // What covers the room while decorating (nothing should: docs/LODGINGS.md).
+                godot_print!(
+                    "[lodge] edit view: hud={} quest_tracker={} skill_toasts={}",
+                    s.rpg.hud.is_visible(),
+                    s.quests.hud.tracker_on_screen(),
+                    s.skills.toasts.is_visible()
+                );
+            }
+        }
+        // The developer tools have the input. The mouse is read directly, so blanking the input
+        // map doesn't cover it: no click, and no jump of the cursor when they close.
+        if crate::nodes::prefs::input_blanked() {
+            if let (Some(e), Some(r)) = (&mut s.lodging.edit, &s.zone.root) {
+                e.buttons_prev = (true, true);
+                e.mouse = r
+                    .get_viewport()
+                    .map_or(Vector2::ZERO, |v| v.get_mouse_position());
+            }
+            self.lodging_edit_draw(s, dt);
+            return;
+        }
+        // (The press that chose Decorate in the ledger's menu is still "just pressed" on the
+        // first frame: it must not also take a piece or leave at once.)
+        if s.lodging.edit.as_ref().is_some_and(|e| e.frames <= 1) {
+            return;
+        }
         let input = Input::singleton();
         // Done / cancel.
         if just("menu") || just("ui_cancel") {
@@ -382,12 +487,15 @@ impl Game {
                     .get_child(0)
                     .and_then(|c| c.try_cast::<Control>().ok())
                     .is_some_and(|f| f.get_global_rect().contains_point(screen));
-                if (m - e.mouse).length() > 0.5 && !over_panel {
+                // (Only when the mouse itself moved: the camera follows the cursor, so the
+                // world point under a resting mouse changes as the room scrolls, and the
+                // keyboard / pad cursor used to jump back to it.)
+                if (screen - e.mouse).length() > 0.5 && !over_panel {
                     let (cx, cy) = px_cell(V2::new(m.x, m.y));
                     e.cx = cx;
                     e.cy = cy;
                 }
-                e.mouse = m;
+                e.mouse = screen;
             }
             e.cx = e.cx.clamp(0, i32::from(GRID_W) - 1);
             e.cy = e.cy.clamp(0, i32::from(GRID_H) - 1);
@@ -431,14 +539,20 @@ impl Game {
             e.buttons_prev = (left, right);
             c
         };
-        if just("ping") || just("dash") {
+        // The mouse wheel turns the palette too (down / right: next).
+        let wheel = crate::nodes::prefs::take_wheel();
+        if just("ping") || just("dash") || wheel != 0 {
             let n = self.lodging_stored().len().max(1);
+            let step = if just("ping") {
+                -1
+            } else if just("dash") {
+                1
+            } else {
+                wheel
+            };
             if let Some(e) = &mut s.lodging.edit {
-                e.pal = if just("ping") {
-                    (e.pal + n - 1) % n
-                } else {
-                    (e.pal + 1) % n
-                };
+                e.pal = (e.pal as i64 + i64::from(step)).rem_euclid(n as i64) as usize;
+                godot_print!("[lodge] palette {} of {n} ({step:+})", e.pal + 1);
                 if e.held.as_ref().is_some_and(|h| h.from.is_none()) {
                     e.held = None;
                 }
@@ -612,14 +726,8 @@ impl Game {
         };
         let bl = cell_px(x0, y0);
         let (pw, ph) = (w * CELL, h * CELL);
-        let pts = PackedVector2Array::from(&[
-            Vector2::new(bl.x, bl.y),
-            Vector2::new(bl.x + pw, bl.y),
-            Vector2::new(bl.x + pw, bl.y - ph),
-            Vector2::new(bl.x, bl.y - ph),
-            Vector2::new(bl.x, bl.y),
-        ]);
-        e.cursor.set_points(&pts);
+        let area = Rect2::new(Vector2::new(bl.x, bl.y - ph), Vector2::new(pw, ph));
+        e.cursor.put(area, Mark::Free);
         let mut text = String::new();
         match (&e.held, target) {
             (Some(hd), Some((_, _, ok))) => {
@@ -633,16 +741,20 @@ impl Game {
                     e.ghost.set_position(Vector2::new(bl.x, bl.y - ph));
                     e.ghost.set_visible(true);
                     let good = ok.is_ok();
+                    // Status colours follow Settings -> Access (colour-blind: blue / orange);
+                    // the line under the cursor says OK / NO either way.
+                    let tint = if good {
+                        crate::nodes::theme::good()
+                    } else {
+                        crate::nodes::theme::bad()
+                    };
                     e.ghost.set_modulate(if good {
-                        Color::from_rgba(0.8, 1.0, 0.8, 0.85)
+                        tint.lerp(Color::WHITE, 0.55).with_alpha(0.85)
                     } else {
-                        Color::from_rgba(1.0, 0.5, 0.5, 0.7)
+                        tint.lerp(Color::WHITE, 0.25).with_alpha(0.7)
                     });
-                    e.cursor.set_default_color(if good {
-                        Color::from_rgba8(150, 240, 150, 230)
-                    } else {
-                        Color::from_rgba8(255, 110, 110, 230)
-                    });
+                    let mark = if good { Mark::Fits } else { Mark::Refused };
+                    e.cursor.put(area, mark);
                     text = match ok {
                         Ok(()) => format!("{}: OK to place here", d.name),
                         Err(err) => format!("{}: NO, {err}", d.name),
@@ -651,8 +763,6 @@ impl Game {
             }
             _ => {
                 e.ghost.set_visible(false);
-                e.cursor
-                    .set_default_color(Color::from_rgba8(255, 230, 150, 230));
                 text = match room.at(cat, e.cx as u8, e.cy as u8) {
                     Some(i) => {
                         let k = &room.items[i].key;

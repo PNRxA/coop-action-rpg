@@ -169,6 +169,8 @@ pub const AFTER_COLOSSUS: &str = "what_it_carried";
 pub const AFTER_KILNWRAITH: &str = "embers_home";
 /// Where a returning character who already beat the Soughmother picks up the story.
 pub const AFTER_SOUGHMOTHER: &str = "first_breath";
+/// Where a returning character who already beat the Falselight picks up the story.
+pub const AFTER_FALSELIGHT: &str = "the_last_crossing";
 /// Where an old character without quests starts the story.
 pub const VETERAN_START: &str = "the_dimming";
 /// The first quest of a new character.
@@ -199,7 +201,9 @@ impl QuestSave {
             self.start(cat, FIRST_QUEST, w);
             return;
         }
-        let start = if w.boss_defeated("soughmother") {
+        let start = if w.boss_defeated("falselight") {
+            AFTER_FALSELIGHT
+        } else if w.boss_defeated("soughmother") {
             AFTER_SOUGHMOTHER
         } else if w.boss_defeated("kilnwraith") {
             AFTER_KILNWRAITH
@@ -222,7 +226,7 @@ impl QuestSave {
     }
 
     /// Content added after a save was made: a finished main quest whose `next` was added later
-    /// (act 4 after Embers Home) starts that quest now. Runs every session; returns the ids
+    /// (act 4 after Embers Home, act 5 after First Breath) starts that quest now. Runs every session; returns the ids
     /// started.
     pub fn continue_chains(&mut self, cat: &QuestCatalog, w: &mut dyn QuestWorld) -> Vec<String> {
         if !self.started {
@@ -382,6 +386,23 @@ impl QuestSave {
             }
         }
         notes
+    }
+
+    /// Whether another kill like `ev` would still count for an active quest that names its kind
+    /// ("any foe" and "any elite" are found elsewhere too).
+    pub fn wants_kill(&self, cat: &QuestCatalog, ev: &QuestEvent, w: &dyn QuestWorld) -> bool {
+        self.active.iter().any(|(id, p)| {
+            cat.quest(id)
+                .and_then(|q| q.steps.get(p.step))
+                .is_some_and(|step| {
+                    step.objectives.iter().enumerate().any(|(i, o)| {
+                        p.counts.get(i).copied().unwrap_or(0) < o.count
+                            && matches!(o.kind, ObjKind::Kill { kind: Some(_), .. })
+                            && !o.is_state()
+                            && match_event(o, ev, w) > 0
+                    })
+                })
+        })
     }
 
     /// Periodic check: state objectives (zone, place, items, skill levels, flags, party) and

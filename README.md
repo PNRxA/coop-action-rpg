@@ -11,14 +11,14 @@ any time, with no lobby and no player cap.
 - Professions: mine, forage, fish and scrounge resource nodes with quick skill checks; cook, brew and smith at stations.
 - Instanced loot, eight weapon classes, abilities, relics and status effects.
 - A hub town with a merchant, forge, shared stash, daily bounties and a compendium.
-- Eleven NPCs with dialogue, a 21-quest story in four acts, side quests, a quest log and a skippable tutorial.
-- Twenty-six zones across four biomes, three bosses, waypoints, secrets, gusts and updrafts.
+- Thirteen NPCs with dialogue, a 29-quest story in five acts, side quests, a quest log and a skippable tutorial.
+- Thirty-three zones across five biomes, four bosses, waypoints, secrets, gusts, updrafts and tides.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
 - Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).
 - Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses, companions and shareable outfit codes, earned across the game.
-- Every binding can be remapped; keyboard and gamepad are both supported.
+- Every binding can be remapped; keyboard and gamepad are both supported. Display, graphics and accessibility options: [docs/SETTINGS.md](docs/SETTINGS.md).
 
 ## Play
 
@@ -79,6 +79,7 @@ deploy/           Caddyfile for TLS; Dockerfile and docker-compose.yml are at th
 - [LODGINGS.md](docs/LODGINGS.md): every character's own decoratable room, furnishings, trophies and visiting friends.
 - [PROFESSIONS.md](docs/PROFESSIONS.md): gathering nodes, skill checks, stations, recipes and the economy loop.
 - [HOSTING.md](docs/HOSTING.md): running the relay server on a PC, VPS, Docker or behind TLS.
+- [DEVTOOLS.md](docs/DEVTOOLS.md): the dev menu (F1) and console (~): travel anywhere, spawn, set levels, snapshots; every command.
 - [DEVELOPMENT.md](docs/DEVELOPMENT.md): building, launch flags, tests, CI and packaging.
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md): networking, authority model and client structure.
 - [LEVELS.md](docs/LEVELS.md): zone file format, world graph, props and adding a zone.

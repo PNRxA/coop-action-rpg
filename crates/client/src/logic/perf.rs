@@ -223,7 +223,8 @@ pub struct Scene {
     pub enemies: u32,
     /// Pooled lights switched on this frame.
     pub lights: u32,
-    /// Enemies whose AI / puppet actually ran this tick.
+    /// Living enemies simulated or puppeted this tick (`enemies` also counts the dead ones
+    /// waiting to come back and dormant boss minions).
     pub enemies_active: u32,
 }
 

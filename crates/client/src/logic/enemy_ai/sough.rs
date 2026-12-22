@@ -377,7 +377,7 @@ fn wave(b: &mut EnemyBrain, at: V2, dir: f32, sp: f32) {
 }
 
 /// Sheet rows per pose, by phase (1..3): her sheet draws each fighting pose three times, whole,
-/// torn and burning (`tools/artgen/enemies4.py`).
+/// torn and burning (`tools/artgen/redraw/soughmother.py`).
 pub const PHASE_ROWS: [[&str; 3]; 10] = [
     ["glide", "glide_2", "glide_3"],
     ["bank", "bank_2", "bank_3"],
@@ -391,20 +391,27 @@ pub const PHASE_ROWS: [[&str; 3]; 10] = [
     ["hurt", "hurt_2", "hurt_3"],
 ];
 
-/// Sheet animation for its state: every attack's windup has its own telegraph row (bank for
-/// the swoop, draw for the inhale, rear for the squall, gather for lances / summon / shards).
+/// Every attack's windup has its own telegraph row: bank for the swoop, draw for the inhale,
+/// rear for the squall, gather for lances / summon / shards.
+pub(super) fn windup_row(attack: AttackId, phase: u8) -> &'static str {
+    let row = match attack {
+        AttackId::Swoop => 1,
+        AttackId::Inhale => 3,
+        AttackId::Squall => 5,
+        _ => 7,
+    };
+    PHASE_ROWS[row][usize::from(phase.clamp(1, 3) - 1)]
+}
+
+/// Sheet animation for its state (wind-ups: [`windup_row`]).
 pub(super) fn sprite_anim(b: &EnemyBrain) -> &'static str {
     let row = match (b.mode, b.n) {
         (Mode::Stunned | Mode::PhaseShift, _) => 9,
         (Mode::Intro, _) => return "roar",
         (Mode::Idle, _) if b.phase == 0 => return "rest",
-        (Mode::Windup, AttackId::Swoop) => 1,
         (Mode::Attack, AttackId::Swoop) => 2,
-        (Mode::Windup, AttackId::Inhale) => 3,
         (Mode::Attack, AttackId::Inhale) => 4,
-        (Mode::Windup, AttackId::Squall) => 5,
         (Mode::Attack, AttackId::Squall) => 6,
-        (Mode::Windup, _) => 7,
         (Mode::Attack, _) => 8,
         _ => 0,
     };

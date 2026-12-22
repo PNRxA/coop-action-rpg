@@ -229,7 +229,6 @@ fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
     b.set_clip_text(true);
     let sb = theme::slot_style(item.map(|i| i.rarity));
     b.add_theme_stylebox_override("normal", &sb);
-    b.add_theme_stylebox_override("hover", &sb);
     match item {
         Some(it) => {
             if let Some(icon) = theme::item_icon(it.def) {
@@ -240,12 +239,11 @@ fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
             }
             b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
             if it.count > 1 {
-                let mut n = label(&it.count.to_string(), "DimLabel");
-                n.add_theme_color_override("font_color", theme::COL_TEXT);
-                n.add_theme_color_override("font_outline_color", Color::BLACK);
-                n.add_theme_constant_override("outline_size", 2);
-                crate::nodes::theme::text_shadow(&mut n);
-                n.set_position(Vector2::new(SLOT_SIZE - 10.0, SLOT_SIZE - 12.0));
+                // Bottom right, as on the quick bar.
+                let text = it.count.to_string();
+                let mut n = crate::nodes::hud::outlined(&text, theme::COL_TEXT);
+                let w = theme::text_width(&n, &text);
+                n.set_position(Vector2::new(SLOT_SIZE - 1.0 - w, SLOT_SIZE - 12.0));
                 b.add_child(&n);
             }
         }
@@ -266,10 +264,7 @@ fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
                 Some(t) => {
                     b.set_button_icon(&t);
                     b.set_icon_alignment(godot::global::HorizontalAlignment::CENTER);
-                    b.add_theme_color_override(
-                        "icon_normal_color",
-                        Color::from_rgba(1.0, 1.0, 1.0, 0.55),
-                    );
+                    b.add_theme_color_override("icon_normal_color", theme::FADED);
                 }
                 None => {
                     b.set_text(empty);
@@ -322,7 +317,8 @@ impl Game {
 
     /// Solo play pauses the simulation while a menu is open; co-op never does.
     pub(super) fn sim_paused(&self) -> bool {
-        self.menu_is_open() && self.session.as_ref().is_some_and(|s| s.net.is_none())
+        self.dev_paused()
+            || self.menu_is_open() && self.session.as_ref().is_some_and(|s| s.net.is_none())
     }
 
     pub(super) fn open_menu(&mut self, tab: Tab) {
@@ -857,7 +853,7 @@ impl Game {
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         theme::apply(&mut root);
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.45));
+        dim.set_color(theme::alpha(theme::COL_SHADE, 0.45));
         dim.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.add_child(&dim);
 
@@ -1057,7 +1053,7 @@ impl Game {
             for (n, a) in self.actions_for(sel).into_iter().enumerate() {
                 let mut b = button(a.label(m.confirm_destroy && a == Action::Destroy));
                 if a == Action::Destroy && m.confirm_destroy {
-                    b.add_theme_color_override("font_color", theme::COL_BAD);
+                    b.add_theme_color_override("font_color", theme::bad());
                 }
                 b.signals()
                     .pressed()
@@ -1286,7 +1282,7 @@ impl Game {
                 "Delete"
             });
             if confirming {
-                del.add_theme_color_override("font_color", theme::COL_BAD);
+                del.add_theme_color_override("font_color", theme::bad());
             }
             let id = p.id.clone();
             del.signals()

@@ -82,11 +82,35 @@ pub(super) struct EventSession {
     active: Option<Active>,
     /// Zone the pool was built for.
     pool_zone: Option<String>,
+    /// The event slot we last said was already paid (logged once).
+    paid_noted: Option<u64>,
     log_t: f32,
     /// The schedule's current or next event (recomputed when it can change, not per frame).
     sched: Option<std::rc::Rc<we::Scheduled>>,
     /// What the tracker shows now: its text is rebuilt only when this changes.
     tracker_key: Option<TrackerKey>,
+    /// Developer tools: an event started by hand runs instead of the schedule.
+    pub(super) dev: DevEvent,
+}
+
+/// What a dev event replaced.
+struct Replaced {
+    cfg: ScheduleCfg,
+    announced: (u64, u8),
+    /// Our part in the scheduled event.
+    mine: Option<(we::EventKey, Contribution)>,
+}
+
+/// An event started with the `event` command.
+#[derive(Default)]
+pub(super) struct DevEvent {
+    saved: Option<Replaced>,
+    /// Start of the last one that ran here (its line, heard again, does not start it again).
+    last: u64,
+    /// Seconds since it was finished.
+    done_t: f32,
+    /// The start second last written into a line for the other clients (ours must match).
+    pub line_at: std::cell::Cell<u64>,
 }
 
 impl EventSession {
@@ -120,17 +144,17 @@ impl EventSession {
             l.set_custom_minimum_size(Vector2::new(188.0, 0.0));
             l
         };
-        let tracker_title = mk(Color::from_rgba8(255, 214, 140, 255));
+        let tracker_title = mk(theme::COL_ACCENT);
         let tracker_goal = mk(theme::COL_TEXT);
         let tracker_mine = mk(theme::COL_DIM);
         let mut bar_root = Control::new_alloc();
         bar_root.set_custom_minimum_size(Vector2::new(188.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut tracker_bar_back = ColorRect::new_alloc();
-        tracker_bar_back.set_color(Color::from_rgba8(40, 30, 50, 255));
+        tracker_bar_back.set_color(theme::COL_WELL);
         tracker_bar_back.set_size(Vector2::new(188.0, 4.0));
         let mut tracker_bar = ColorRect::new_alloc();
-        tracker_bar.set_color(Color::from_rgba8(245, 196, 90, 255));
+        tracker_bar.set_color(theme::COL_PROGRESS);
         tracker_bar.set_size(Vector2::new(0.0, 4.0));
         bar_root.add_child(&tracker_bar_back);
         bar_root.add_child(&tracker_bar);
@@ -158,9 +182,11 @@ impl EventSession {
             announced: (u64::MAX, 0),
             active: None,
             pool_zone: None,
+            paid_noted: None,
             log_t: 0.0,
             sched: None,
             tracker_key: None,
+            dev: DevEvent::default(),
         }
     }
 }
@@ -199,6 +225,12 @@ impl EventSession {
     /// A world event is running in this zone (the HUD's quest tracker steps aside).
     pub fn running_here(&self) -> bool {
         self.active.as_ref().is_some_and(|a| !a.away && !a.finished)
+    }
+
+    /// The event running in this zone.
+    pub fn kind_here(&self) -> Option<EventKind> {
+        let a = self.active.as_ref().filter(|a| !a.away && !a.finished)?;
+        Some(a.kind)
     }
 
     pub fn results_open(&self) -> bool {
@@ -248,9 +280,10 @@ fn is_pool(eid: EntityId) -> bool {
     (POOL_BASE..POOL_BASE + POOL_SIZE).contains(&eid.0)
 }
 
-/// A world event's dormant pool creature (summoners must never wake these).
+/// A world event's dormant pool creature, or one the developer tools spawned (summoners must
+/// never wake these).
 pub(super) fn is_pool_id(eid: EntityId) -> bool {
-    is_pool(eid)
+    is_pool(eid) || super::dev::is_dev_enemy(eid)
 }
 
 fn zone_name(s: &Session, id: &str) -> String {
@@ -306,7 +339,12 @@ impl Game {
                 (!def.is_boss()
                     && !matches!(
                         def.archetype,
-                        Archetype::Dropper | Archetype::Burrower | Archetype::Summoner
+                        Archetype::Dropper
+                            | Archetype::Burrower
+                            | Archetype::Summoner
+                            // (A lantern doesn't walk to the beacon; a choir alone is no foe.)
+                            | Archetype::Ambusher
+                            | Archetype::Mender
                     ))
                 .then_some((id, home))
             })
@@ -319,7 +357,12 @@ impl Game {
         if let Some(i) = homes.iter().position(|(id, _)| {
             matches!(
                 crate::logic::enemy_ai::enemy_def(*id).archetype,
-                Archetype::Crawler | Archetype::Brute | Archetype::Guard | Archetype::Lobber
+                Archetype::Crawler
+                    | Archetype::Brute
+                    | Archetype::Guard
+                    | Archetype::Lobber
+                    | Archetype::Roller
+                    | Archetype::Duelist
             )
         }) {
             homes.swap(0, i);
@@ -354,12 +397,11 @@ impl Game {
         let now = super::econ::server_now();
         // The schedule only changes at slot boundaries and an event's end: reuse it between.
         let base = now / s.coop.wev.cfg.period.max(1);
-        let valid = s
-            .coop
-            .wev
-            .sched
-            .as_ref()
-            .is_some_and(|e| e.slot == base && now < e.end || e.slot == base + 1);
+        let valid = s.coop.wev.sched.as_ref().is_some_and(|e| {
+            e.slot == base && now < e.end
+                || e.slot == base + 1
+                || s.coop.wev.cfg.once == Some(e.slot)
+        });
         if !valid {
             s.coop.wev.sched = Some(std::rc::Rc::new(we::current_or_next(now, &s.coop.wev.cfg)));
         }
@@ -404,8 +446,18 @@ impl Game {
         let running = matches!(when, When::Running(_));
         let k = key(&s.coop.wev.cfg, ev.slot);
         let paid = self.character.coop.events.is_paid(k);
+        let part = we::part(running, here, paid);
+        // Paid already (a restart or reconnect after the finish): said once, on the first
+        // tick it is true (a player who walks out at once must still know).
+        if part == we::Part::AlreadyPaid
+            && s.coop.wev.active.is_none()
+            && s.coop.wev.paid_noted != Some(ev.slot)
+        {
+            s.coop.wev.paid_noted = Some(ev.slot);
+            godot_print!("[event] slot={} already paid", ev.slot);
+        }
         // Start / continue / end our part.
-        if running && here && !paid {
+        if part == we::Part::TakePart {
             let players = s.remotes.len() as u32 + 1;
             let fresh = s.coop.wev.active.as_ref().is_none_or(|a| a.slot != ev.slot);
             if fresh {
@@ -593,9 +645,6 @@ impl Game {
                     self.save_character();
                 }
             }
-            if running && here && paid && s.coop.wev.active.is_none() {
-                godot_print!("[event] slot={} already paid", ev.slot);
-            }
             if let Some(a) = s
                 .coop
                 .wev
@@ -743,6 +792,19 @@ impl Game {
         s.skills.toasts.set_top(bottom);
     }
 
+    /// Light of the burning beacon (`tick_lighting`).
+    pub(super) fn wev_light(s: &Session) -> Option<crate::nodes::lighting::Source> {
+        use crate::nodes::lighting::{LightSize, Source};
+        let (node, sp) = s.coop.wev.beacon.as_ref()?;
+        if !node.is_instance_valid() || !node.is_visible() {
+            return None;
+        }
+        let energy = if sp.anim() == "triumph" { 1.0 } else { 0.8 };
+        let at = node.get_position() + Vector2::new(0.0, 8.0 - sp.def.anchor[1]);
+        let warm = Color::from_rgba(1.0, 0.72, 0.4, 1.0);
+        Some(Source::new(at, warm, energy, LightSize::Medium).flicker(0.08))
+    }
+
     /// The beacon is lit while an event runs here (vigil / hunt ground), bright when won.
     fn wev_beacon_tick(&mut self, s: &mut Session, dt: f32) {
         let state = s.coop.wev.active.as_ref().and_then(|a| {
@@ -763,6 +825,17 @@ impl Game {
                 sp.advance(dt);
             }
         }
+    }
+
+    /// Above the head of a running hunt's quarry (its mark).
+    pub(super) fn wev_quarry(&self, s: &Session) -> Option<V2> {
+        let a = s.coop.wev.active.as_ref()?;
+        if a.finished || a.away || a.kind != EventKind::Hunt {
+            return None;
+        }
+        let e = s.enemies.get(&s.coop.wev.quarry?)?.bind();
+        let hb = e.hurtbox();
+        e.alive().then(|| V2::new(hb.center().x, hb.pos.y - 36.0))
     }
 
     /// Where the event wants you (off-screen arrow): the beacon, the quarry, or the nearest
@@ -867,7 +940,7 @@ impl Game {
                 kind.name(),
                 if done { "complete!" } else { "is over" }
             ),
-            Color::from_rgba8(255, 214, 140, 255),
+            theme::COL_ACCENT,
         ));
         col.add_child(&line(
             &format!(
@@ -1014,7 +1087,7 @@ impl Game {
                 if let Some(e) = s.enemies.get_mut(&id) {
                     let flyer = matches!(
                         e.bind().brain().def.archetype,
-                        Archetype::Flyer | Archetype::Swarm
+                        Archetype::Flyer | Archetype::Swarm | Archetype::Pulser | Archetype::Jetter
                     );
                     let home = e.bind().brain().home;
                     let pos = at.map_or(home, |p| {
@@ -1026,7 +1099,7 @@ impl Game {
                     });
                     e.bind_mut().activate(pos);
                     let feet = e.bind().feet();
-                    s.combat.fx.bind_mut().sparkle(feet);
+                    s.combat.fx.bind_mut().enemy_spawn(feet);
                     audio::play_at(crate::logic::audio::ev::ENEMY_SPAWNED, feet);
                 }
                 godot_print!("[event] spawned e={}", id.0);
@@ -1059,7 +1132,7 @@ impl Game {
                 }
                 let flyer = matches!(
                     e.bind().brain().def.archetype,
-                    Archetype::Flyer | Archetype::Swarm
+                    Archetype::Flyer | Archetype::Swarm | Archetype::Pulser | Archetype::Jetter
                 );
                 let target = match kind {
                     EventKind::Hunt if Some(*id) == quarry => we::roam_target(&site, now),
@@ -1272,6 +1345,145 @@ impl Game {
             return;
         }
         self.wev_finish_now(s, why);
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Developer tools (`event`)
+    // -----------------------------------------------------------------------------------------
+
+    /// The event started by hand that runs now: kind, zone, start second.
+    pub(super) fn wev_dev_running(s: &Session) -> Option<(EventKind, String, u64)> {
+        s.coop.wev.dev.saved.as_ref()?;
+        let c = &s.coop.wev.cfg;
+        Some((c.forced_kind?, c.forced_zone.clone()?, c.once?))
+    }
+
+    /// It is won or its time is up, and only the schedule isn't back yet.
+    pub(super) fn wev_dev_over(s: &Session) -> bool {
+        let w = &s.coop.wev;
+        let won = |a: &Active| a.finished || a.progress.done;
+        let end = (w.cfg.once.zip(w.cfg.forced_kind)).map(|(at, k)| at + w.cfg.duration(k));
+        w.active.as_ref().is_some_and(won) || end.is_some_and(|t| super::econ::server_now() >= t)
+    }
+
+    /// When an event started by hand now begins (never the second an earlier one did: that is
+    /// its id).
+    pub(super) fn wev_dev_next(s: &Session) -> u64 {
+        super::econ::server_now().max(s.coop.wev.dev.last + 1)
+    }
+
+    /// Runs one event from `start` instead of the schedule (every client of the zone gets the
+    /// same three values, so they all see the same event). False: it already runs or ran.
+    pub(super) fn wev_dev_start(
+        &mut self,
+        s: &mut Session,
+        kind: EventKind,
+        zone: &str,
+        start: u64,
+    ) -> bool {
+        if start <= s.coop.wev.dev.last {
+            return false;
+        }
+        self.wev_dev_stop(s);
+        s.coop.wev.dev.last = start;
+        s.coop.wev.dev.done_t = 0.0;
+        // Our part in the scheduled event waits until this one is over.
+        if let Some(a) = s.coop.wev.active.take() {
+            if !a.finished {
+                let k = key(&s.coop.wev.cfg, a.slot);
+                self.character.coop.events.remember(k, a.mine);
+            }
+            if a.glowfall {
+                self.prof_glowfall(s, false);
+            }
+        }
+        let events = &mut self.character.coop.events;
+        events.forget(we::DEV_PERIOD, Some(start));
+        let mine = events.current.filter(|(k, _)| k.period != we::DEV_PERIOD);
+        let old = std::mem::replace(&mut s.coop.wev.cfg, ScheduleCfg::dev(kind, zone, start));
+        s.coop.wev.dev.saved = Some(Replaced {
+            cfg: old,
+            announced: s.coop.wev.announced,
+            mine,
+        });
+        s.coop.wev.sched = None;
+        godot_print!(
+            "[event] dev event slot={start} kind={} zone={zone}",
+            kind.id()
+        );
+        true
+    }
+
+    /// Ends the running dev event's time now: everyone is paid by its progress.
+    pub(super) fn wev_dev_end(s: &mut Session) {
+        if let Some(start) = s.coop.wev.cfg.once {
+            let ran = super::econ::server_now().saturating_sub(start).max(1);
+            s.coop.wev.cfg.duration = Some(ran);
+            s.coop.wev.sched = None;
+        }
+    }
+
+    /// A quarter of the goal, as if everyone here had done it. `None`: no event runs here.
+    pub(super) fn wev_dev_advance(&mut self, s: &mut Session) -> Option<Progress> {
+        let auth = s.is_authority();
+        let a = s.coop.wev.active.as_mut()?;
+        if a.finished || a.away {
+            return None;
+        }
+        let n = a.progress.goal.div_ceil(4).max(1);
+        match a.kind {
+            EventKind::Rush => a.mine.gather(n),
+            _ => (0..n).for_each(|_| a.mine.kill()),
+        }
+        if auth {
+            let done = a.progress.add(n);
+            Self::wev_send_state(s);
+            if done {
+                self.wev_finish(s, "goal");
+            }
+        }
+        s.coop.wev.active.as_ref().map(|a| a.progress)
+    }
+
+    /// Per tick: once the dev event is over (or its results were up a while), the schedule
+    /// comes back.
+    pub(super) fn wev_dev_tick(&mut self, s: &mut Session, dt: f32) {
+        let Some(start) = s.coop.wev.dev.saved.as_ref().and(s.coop.wev.cfg.once) else {
+            return;
+        };
+        let cfg = &s.coop.wev.cfg;
+        let dur = cfg.forced_kind.map_or(0, |k| cfg.duration(k));
+        let over = super::econ::server_now() >= start + dur;
+        let done = match &s.coop.wev.active {
+            Some(a) => a.finished,
+            None => over,
+        };
+        if done || over {
+            s.coop.wev.dev.done_t += dt;
+        }
+        if s.coop.wev.dev.done_t >= 3.0 {
+            self.wev_dev_stop(s);
+        }
+    }
+
+    /// Back to the schedule, with our part in its event as it was.
+    fn wev_dev_stop(&mut self, s: &mut Session) {
+        let Some(old) = s.coop.wev.dev.saved.take() else {
+            return;
+        };
+        if s.coop.wev.active.take().is_some_and(|a| a.glowfall) {
+            self.prof_glowfall(s, false);
+        }
+        s.coop.wev.cfg = old.cfg;
+        s.coop.wev.announced = old.announced;
+        s.coop.wev.sched = None;
+        let events = &mut self.character.coop.events;
+        events.forget(we::DEV_PERIOD, None);
+        if events.current.is_none() {
+            events.current = old.mine;
+        }
+        self.save_character();
+        godot_print!("[event] dev event over: the schedule is back");
     }
 
     /// Pays ourselves from our contribution (once per event per character).

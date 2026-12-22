@@ -24,6 +24,57 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+/// Pixels of the 640x360 view under anything the UI layers draw (frames, strips, bars, pictures,
+/// text; not full-view overlays), as a share of the view. The UI tour logs it for the HUD screens:
+/// a restyle must not cover more of the play area.
+pub fn coverage(root: Gd<Node>) -> f32 {
+    fn walk(n: &Gd<Node>, on: bool, grid: &mut [bool]) {
+        let mut on = on;
+        if let Ok(l) = n.clone().try_cast::<CanvasLayer>() {
+            // Layers under the UI show the world itself, those above are debug overlays.
+            on = l.is_visible() && (0..100).contains(&l.get_layer()) && !l.is_following_viewport();
+        }
+        if let Ok(c) = n.clone().try_cast::<Control>() {
+            if !c.is_visible() || c.get_modulate().a < 0.05 {
+                return;
+            }
+            let frame = c.clone().try_cast::<PanelContainer>().is_ok()
+                || c.clone().try_cast::<Panel>().is_ok()
+                || c.clone().try_cast::<TextureRect>().is_ok()
+                || c.clone().try_cast::<godot::classes::Range>().is_ok()
+                || c.clone()
+                    .try_cast::<ColorRect>()
+                    .is_ok_and(|r| r.get_color().a > 0.05);
+            let text = text_of(&c).map(|t| ink_rect(&c, &t));
+            let strip = c.clone().try_cast::<Label>().is_ok()
+                && c.get_theme_stylebox("normal")
+                    .is_some_and(|s| s.get_class() != "StyleBoxEmpty");
+            let r = match text {
+                Some(_) if strip => Some(c.get_global_rect()),
+                Some(t) => Some(t),
+                None if frame => Some(c.get_global_rect()),
+                None => None,
+            };
+            if on
+                && let Some(r) = r.and_then(|r| intersect(r, VIEW))
+                && r.size.x * r.size.y < VIEW.size.x * VIEW.size.y * 0.6
+            {
+                for y in r.position.y as usize..(r.end().y.ceil() as usize).min(360) {
+                    for x in r.position.x as usize..(r.end().x.ceil() as usize).min(640) {
+                        grid[y * 640 + x] = true;
+                    }
+                }
+            }
+        }
+        for ch in n.get_children().iter_shared() {
+            walk(&ch, on, grid);
+        }
+    }
+    let mut grid = vec![false; 640 * 360];
+    walk(&root, false, &mut grid);
+    grid.iter().filter(|b| **b).count() as f32 / grid.len() as f32
+}
+
 /// One finding.
 #[derive(Debug, Clone)]
 pub struct Issue {
@@ -125,6 +176,8 @@ fn text_width(c: &Gd<Control>, text: &str, theme_type: &str) -> f32 {
 fn ink_rect(c: &Gd<Control>, text: &str) -> Rect2 {
     use godot::global::{HorizontalAlignment as H, VerticalAlignment as V};
     let rect = c.get_global_rect();
+    // Measured in the control's own units; the rect is scaled (UI scale, `nodes/display.rs`).
+    let sc = c.get_global_transform().scale();
     let (theme_type, h, v, wrapped_lines, style) = if let Ok(l) = c.clone().try_cast::<Label>() {
         let tt = l.get_theme_type_variation().to_string();
         let wraps = l.get_autowrap_mode() != godot::classes::text_server::AutowrapMode::OFF;
@@ -166,9 +219,12 @@ fn ink_rect(c: &Gd<Control>, text: &str) -> Rect2 {
         text.lines().count().max(1) as i32
     };
     let (w, hgt) = if wrapped_lines > 1 {
-        (rect.size.x, line_h * n_lines as f32)
+        (rect.size.x, line_h * n_lines as f32 * sc.y)
     } else {
-        (text_width(c, text, &tt), line_h * n_lines as f32)
+        (
+            text_width(c, text, &tt) * sc.x,
+            line_h * n_lines as f32 * sc.y,
+        )
     };
     let (ml, mt, mr, mb) = c
         .get_theme_stylebox_ex(style)
@@ -177,10 +233,10 @@ fn ink_rect(c: &Gd<Control>, text: &str) -> Rect2 {
         .map_or((0.0, 0.0, 0.0, 0.0), |sb| {
             use godot::builtin::Side;
             (
-                sb.get_content_margin(Side::LEFT).max(0.0),
-                sb.get_content_margin(Side::TOP).max(0.0),
-                sb.get_content_margin(Side::RIGHT).max(0.0),
-                sb.get_content_margin(Side::BOTTOM).max(0.0),
+                sb.get_content_margin(Side::LEFT).max(0.0) * sc.x,
+                sb.get_content_margin(Side::TOP).max(0.0) * sc.y,
+                sb.get_content_margin(Side::RIGHT).max(0.0) * sc.x,
+                sb.get_content_margin(Side::BOTTOM).max(0.0) * sc.y,
             )
         });
     let inner_w = (rect.size.x - ml - mr).max(0.0);
@@ -333,6 +389,12 @@ impl Walker {
             return;
         };
         let rect = c.get_global_rect();
+        // Compared in the control's own units (it may be scaled by the UI scale).
+        let sc = c.get_global_transform().scale();
+        let local = Rect2::new(
+            rect.position,
+            Vector2::new(rect.size.x / sc.x.max(1e-3), rect.size.y / sc.y.max(1e-3)),
+        );
         // Self-clipping text.
         if let Ok(l) = c.clone().try_cast::<Label>() {
             let wraps = l.get_autowrap_mode() != godot::classes::text_server::AutowrapMode::OFF;
@@ -351,21 +413,21 @@ impl Walker {
                 // font's line cuts the tops of its glyphs; it needs the font size plus two
                 // pixels (the dressing room footer, the wardrobe rows).
                 let need = size.max(l.get_line_height()) as f32 + 2.0;
-                if font.is_some() && need > rect.size.y + EPS {
+                if font.is_some() && need > local.size.y + EPS {
                     self.issue(
                         "clipped",
                         c,
                         &text,
-                        format!("needs {need:.0}px, has {:.0}px", rect.size.y),
+                        format!("needs {need:.0}px, has {:.0}px", local.size.y),
                     );
                 }
                 let w = text_width(c, &text, &l.get_theme_type_variation().to_string());
-                if w > rect.size.x + EPS {
+                if w > local.size.x + EPS {
                     self.issue(
                         "clipped",
                         c,
                         &text,
-                        format!("text {w:.0}px in {:.0}px", rect.size.x),
+                        format!("text {w:.0}px in {:.0}px", local.size.x),
                     );
                 }
             }
@@ -384,12 +446,12 @@ impl Walker {
         } else if let Ok(b) = c.clone().try_cast::<Button>() {
             if b.get_clip_text() || b.get_text_overrun_behavior() != OverrunBehavior::NO_TRIMMING {
                 let w = text_width(c, &text, "Button") + 8.0;
-                if w > rect.size.x + EPS {
+                if w > local.size.x + EPS {
                     self.issue(
                         "clipped",
                         c,
                         &text,
-                        format!("text {w:.0}px in {:.0}px", rect.size.x),
+                        format!("text {w:.0}px in {:.0}px", local.size.x),
                     );
                 }
             }
@@ -398,12 +460,12 @@ impl Walker {
             && !r.is_fit_content_enabled()
         {
             let h = r.get_content_height() as f32;
-            if h > rect.size.y + 1.0 {
+            if h > local.size.y + 1.0 {
                 self.issue(
                     "clipped",
                     c,
                     &text,
-                    format!("rich text {h:.0}px tall in {:.0}px", rect.size.y),
+                    format!("rich text {h:.0}px tall in {:.0}px", local.size.y),
                 );
             }
         }

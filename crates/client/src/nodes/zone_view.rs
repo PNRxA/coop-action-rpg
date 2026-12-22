@@ -24,6 +24,8 @@ pub mod z {
     pub const BACKDROP_MID: i32 = -35;
     /// Back rock face behind open air (interior-detail pass).
     pub const BACKWALL: i32 = -30;
+    /// The piece of wall a door stands in (`door_surround.png`): scenery, behind the terrain.
+    pub const DOOR_SURROUND: i32 = -20;
     pub const DECOR: i32 = -5;
     pub const TERRAIN: i32 = -2;
     /// Shading and buried features over the rock (no collision).
@@ -186,6 +188,7 @@ fn tile_layer(bt: &BiomeTiles, name: &str, z_index: i32, collision: bool) -> Gd<
     l.set_tile_set(&bt.tileset);
     l.set_collision_enabled(collision);
     l.set_z_index(z_index);
+    l.set_material(&super::lighting::soft_material());
     l
 }
 
@@ -347,6 +350,8 @@ pub fn build_zone_tiles(zone: &ZoneDef, parent: &mut Gd<Node2D>) -> SecretWalls 
     parent.add_child(&shade);
     parent.add_child(&inlay);
     parent.add_child(&front);
+    secrets.detail = vec![shade, inlay, backwall, front];
+    secrets.apply_detail();
     secrets
 }
 
@@ -358,6 +363,10 @@ type SecretGroup = (Gd<TileMapLayer>, Vec<(i32, i32)>, bool, f32);
 #[derive(Default)]
 pub struct SecretWalls {
     groups: Vec<SecretGroup>,
+    /// The interior-detail layers (Settings -> Graphics -> Rock detail hides them) and
+    /// whether they are shown.
+    detail: Vec<Gd<TileMapLayer>>,
+    detail_on: Option<bool>,
 }
 
 impl SecretWalls {
@@ -372,7 +381,20 @@ impl SecretWalls {
 
     /// Fades groups by whether the player's body (cells at the feet and chest) is inside.
     /// Returns the index of a group entered for the first time since the zone was built.
+    /// Shows or hides the interior-detail layers (Settings -> Graphics -> Rock detail).
+    fn apply_detail(&mut self) {
+        let on = super::prefs::detail();
+        if self.detail_on == Some(on) {
+            return;
+        }
+        self.detail_on = Some(on);
+        for l in &mut self.detail {
+            l.set_visible(on);
+        }
+    }
+
     pub fn update(&mut self, feet: crate::logic::math::V2, dt: f32) -> Option<usize> {
+        self.apply_detail();
         let tile = crate::logic::zone::TILE;
         let cx = (feet.x / tile).floor() as i32;
         let body = [
@@ -412,6 +434,8 @@ impl SecretWalls {
 pub struct Backdrop {
     tint: Color,
     root: Gd<Node2D>,
+    /// Settings -> Graphics -> Parallax applied last.
+    mode: Option<crate::logic::prefs::ParallaxMode>,
     /// (sprite, motion scale, drift px/s): tiled layers scrolled through their region.
     layers: Vec<(Gd<Sprite2D>, f32, f32)>,
     /// Light shafts (god rays): (sprite, x in the 700 px period).
@@ -482,6 +506,7 @@ impl Backdrop {
                 Biome::Crystal => Color::from_rgba(0.2, 0.32, 0.42, 1.0),
                 Biome::Foundry => Color::from_rgba(0.34, 0.16, 0.08, 1.0),
                 Biome::Gale => Color::from_rgba(0.26, 0.36, 0.38, 1.0),
+                Biome::Tide => Color::from_rgba(0.2, 0.3, 0.16, 1.0),
             };
             for (k, x) in [40.0f32, 300.0, 520.0].into_iter().enumerate() {
                 let mut s = backdrop_sprite(&tex, z::BACKDROP_MID + 1);
@@ -496,10 +521,23 @@ impl Backdrop {
         Self {
             tint: Color::WHITE,
             root,
+            mode: None,
             layers,
             shafts,
             size,
         }
+    }
+
+    /// Takes away the near layer (roots and grass in front of the camera): a room indoors has
+    /// none.
+    pub fn drop_near(&mut self) {
+        self.layers.retain_mut(|(s, scale, _)| {
+            let near = *scale > 1.0;
+            if near {
+                s.queue_free();
+            }
+            !near
+        });
     }
 
     /// Mood / quality tint of every layer (see `Lighting::backdrop_tint`).
@@ -512,6 +550,19 @@ impl Backdrop {
 
     /// Re-centres on the camera's view centre.
     pub fn follow(&mut self, view_centre: Vector2) {
+        // Settings -> Graphics -> Parallax: "far layer only" hides the mid and near layers,
+        // the fog band and the light shafts.
+        let mode = super::prefs::parallax();
+        if self.mode != Some(mode) {
+            self.mode = Some(mode);
+            let full = mode == crate::logic::prefs::ParallaxMode::Full;
+            for (i, (s, _, _)) in self.layers.iter_mut().enumerate() {
+                s.set_visible(i == 0 || full);
+            }
+            for (s, _) in &mut self.shafts {
+                s.set_visible(full);
+            }
+        }
         let half = self.size / 2.0;
         self.root.set_position((view_centre - half).round());
         let t = godot::classes::Time::singleton().get_ticks_msec() as f32 / 1000.0;

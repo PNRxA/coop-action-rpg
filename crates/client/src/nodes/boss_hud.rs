@@ -3,9 +3,12 @@
 //! `CanvasLayer`, styled by `theme.rs`.
 
 use godot::classes::control::LayoutPreset;
-use godot::classes::{CanvasLayer, ColorRect, Control, Label, Node2D, PanelContainer};
+use godot::classes::{
+    CanvasLayer, ColorRect, Control, Label, Node2D, Panel, PanelContainer, Texture2D, TextureRect,
+};
 use godot::prelude::*;
 
+use super::hud::tex_rect;
 use super::theme;
 
 const W: f32 = 300.0;
@@ -17,7 +20,9 @@ pub struct BossHud {
     name: Gd<Label>,
     fill: Gd<ColorRect>,
     trail: Gd<ColorRect>,
-    pips: Vec<Gd<ColorRect>>,
+    pips: Vec<Gd<TextureRect>>,
+    /// Phase marks: still to come, reached.
+    pip_art: [Option<Gd<Texture2D>>; 2],
     banner: Gd<Label>,
     banner_t: f32,
     shown_frac: f32,
@@ -28,9 +33,9 @@ pub struct BossHud {
 fn label(text: &str) -> Gd<Label> {
     let mut l = Label::new_alloc();
     l.set_text(text);
-    l.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
+    l.add_theme_color_override("font_outline_color", theme::COL_PIT);
     l.add_theme_constant_override("outline_size", 3);
-    crate::nodes::theme::text_shadow(&mut l);
+    theme::text_shadow(&mut l);
     l
 }
 
@@ -64,22 +69,31 @@ impl BossHud {
         name.set_position(Vector2::new(0.0, -2.0));
         name.add_theme_color_override("font_color", theme::COL_ACCENT);
         inner.add_child(&name);
+        // The trough reaches 4 px past the bar at the sides, 3 px above and below it.
         let y = 14.0;
-        inner.add_child(&rect(
-            Color::from_rgba8(15, 10, 20, 255),
-            -1.0,
-            y - 1.0,
-            W + 2.0,
-            BAR_H + 2.0,
-        ));
-        let trail = rect(Color::from_rgba8(255, 230, 170, 255), 0.0, y, W, BAR_H);
-        let fill = rect(Color::from_rgba8(220, 70, 60, 255), 0.0, y, W, BAR_H);
+        let mut trough = Panel::new_alloc();
+        trough.add_theme_stylebox_override("panel", &theme::piece_style("kit/boss_frame"));
+        trough.set_position(Vector2::new(-4.0, y - 3.0));
+        trough.set_size(Vector2::new(W + 8.0, BAR_H + 6.0));
+        trough.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+        inner.add_child(&trough);
+        let trail = rect(theme::COL_HOT, 0.0, y, W, BAR_H);
+        let mut fill = rect(theme::COL_HP, 0.0, y, W, BAR_H);
+        // Lit along the top, dark along the foot, like the player's bar.
+        for (color, top, h) in [
+            (theme::COL_HP.lightened(0.35), 0.0, 1.0),
+            (theme::COL_HP.darkened(0.35), BAR_H - 2.0, 2.0),
+        ] {
+            let mut band = rect(color, 0.0, top, 0.0, h);
+            band.set_anchor(godot::builtin::Side::RIGHT, 1.0);
+            fill.add_child(&band);
+        }
         inner.add_child(&trail);
         inner.add_child(&fill);
         // Phase pips (right of the name).
         let mut pips = Vec::new();
         for i in 0..3 {
-            let p = rect(theme::COL_DIM, W - 30.0 + i as f32 * 10.0, 3.0, 7.0, 7.0);
+            let p = tex_rect(None, Vector2::new(W - 28.0 + i as f32 * 10.0, 1.0));
             inner.add_child(&p);
             pips.push(p);
         }
@@ -105,6 +119,8 @@ impl BossHud {
             fill,
             trail,
             pips,
+            pip_art: ["pip_off", "pip_on"]
+                .map(|n| theme::texture(&format!("res://assets/ui/kit/{n}.png"))),
             banner,
             banner_t: 0.0,
             shown_frac: 1.0,
@@ -140,11 +156,9 @@ impl BossHud {
                 for (i, p) in self.pips.iter_mut().enumerate() {
                     let i = i as u8;
                     p.set_visible(i < phases);
-                    p.set_color(if i < phase {
-                        theme::COL_BAD
-                    } else {
-                        theme::COL_DIM
-                    });
+                    if let Some(t) = &self.pip_art[usize::from(i < phase)] {
+                        p.set_texture(t);
+                    }
                 }
             }
             None => {

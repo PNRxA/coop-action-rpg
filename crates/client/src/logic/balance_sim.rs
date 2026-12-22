@@ -1,5 +1,6 @@
 //! Balance simulation (test only): plays out the expected income of farming the zone that fits
-//! each Combat level from 1 to 50 (through the Galewell) (real loot rolls, prices and zone files), time to kill by zone
+//! each Combat level from 1 to 50 (through the Galewell), then the Slackwater's zones (51-58) for
+//! a character at the level cap (real loot rolls, prices and zone files), time to kill by zone
 //! with typical skill-tree investment (ordinary enemies, elites, the boss), the skill progression
 //! pace (Combat-level milestones, a weapon skill to 50) and the idle caps, and asserts all of it
 //! stays within the bounds in `balance.json`'s `sim` block. Run with
@@ -92,7 +93,9 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
     total as f64 / f64::from(kills)
 }
 
-/// Highest character level simulated (the act-3 zones go up to level 42).
+/// Highest character level simulated: the skill cap. Zones above it (the Slackwater, 51-58) are
+/// simulated for a character at the cap in gear of the zone's item level ([`model::typical`]);
+/// what forged tier IV and V sets do there is `forged_sets_at_the_cap`.
 const SIM_MAX: u16 = 50;
 
 fn simulate() -> Vec<Row> {
@@ -100,19 +103,24 @@ fn simulate() -> Vec<Row> {
     let farms = farms();
     assert!(!farms.is_empty());
     let mut rng = Rng::new(0xBA1A);
-    (1..=SIM_MAX)
-        .map(|level| {
-            let farm = farms
-                .iter()
-                .rev()
-                .find(|f| f.level <= level)
-                .unwrap_or(&farms[0]);
+    // The best zone for every character level, then every zone above the cap.
+    let up_to_cap = (1..=SIM_MAX).map(|level| {
+        let farm = farms.iter().rev().find(|f| f.level <= level);
+        (level, farm.unwrap_or(&farms[0]))
+    });
+    let above = farms
+        .iter()
+        .filter(|f| f.level > SIM_MAX)
+        .map(|f| (f.level, f));
+    up_to_cap
+        .chain(above)
+        .map(|(level, farm)| {
             let xp_per_kill = model::kill_xp(&farm.kinds, farm.level);
             Row {
                 level,
                 zone: farm.id.clone(),
                 xp_per_kill,
-                coins_per_kill: coins_per_kill(b, &mut rng, farm, level, 3_000),
+                coins_per_kill: coins_per_kill(b, &mut rng, farm, level.min(SIM_MAX), 3_000),
                 kills_per_clear: farm.kinds.len() as f64,
             }
         })
@@ -155,11 +163,11 @@ fn balance_curves_stay_sane() {
             let mut it = Item::new(101, 1);
             it.ilvl = r.level;
             it.rarity = Rarity::Uncommon;
-            f64::from(b.buy_price(&it, r.level))
+            f64::from(b.buy_price(&it, r.level.min(SIM_MAX)))
         };
         let upgrade = f64::from(full_upgrade_coins(b, r.level));
-        let bounty = f64::from(b.bounty_reward(r.level).0);
-        let tonic = f64::from(b.buy_price(&Item::new(RED_TONIC, 1), r.level));
+        let bounty = f64::from(b.bounty_reward(r.level.min(SIM_MAX)).0);
+        let tonic = f64::from(b.buy_price(&Item::new(RED_TONIC, 1), r.level.min(SIM_MAX)));
         eprintln!(
             "{:>3} {:<17} {:>7.1} {:>10.1} {:>6.0} {:>5.0} {:>5.0} {:>7.0}",
             r.level,
@@ -206,6 +214,11 @@ fn balance_curves_stay_sane() {
             "{k} is not in any simulated farm"
         );
     }
+    // The zones above the cap are simulated too.
+    assert!(
+        rows.iter().filter(|r| r.level > SIM_MAX).count() >= 4,
+        "the Slackwater is not simulated"
+    );
 }
 
 #[test]
@@ -235,290 +248,7 @@ fn curves_are_monotonic() {
 // Skills: time to kill, progression pace, idle caps
 // ---------------------------------------------------------------------------------------------
 
-mod model {
-    use coop_protocol::{EquipSlot, Rarity};
-
-    use super::super::character::Character;
-    use super::super::enemy_ai::{catalog, enemy_def};
-    use super::super::items::{Item, roll_affixes};
-    use super::super::kit::RELIC_ITEM_BASE;
-    use super::super::kit::ability::{Caster, ability_damage, cooldown, cost};
-    use super::super::kit::data::{AbilityKind, StatusKind, kit};
-    use super::super::kit::relic::{Bonuses, can_wear};
-    use super::super::skills::SkillSave;
-    use super::super::skills::migrate::{Legacy, migrate};
-    use super::super::stats::{Stat, WeaponClass};
-    use crate::nodes::sheet_sprite::enemy_kind_id as kind_id_for_key;
-
-    /// Share of swings that connect, airborne share of hits, pogo share of hits.
-    const ACCURACY: f64 = 0.65;
-    const AIRBORNE: f64 = 0.3;
-    const POGO: f64 = 0.15;
-
-    /// Uncommon gear of item level `ilvl` (short blade, helm, coat, boots).
-    pub fn gear(c: &mut Character, ilvl: u16) {
-        for (slot, def) in [
-            (EquipSlot::Weapon, 101),
-            (EquipSlot::Head, 201),
-            (EquipSlot::Body, 301),
-            (EquipSlot::Legs, 401),
-        ] {
-            let mut it = Item::new(def, 1);
-            it.rarity = Rarity::Uncommon;
-            it.ilvl = ilvl;
-            let mut k = u32::from(ilvl);
-            it.affixes = roll_affixes(Rarity::Uncommon, ilvl, |n| {
-                k = k.wrapping_mul(2_654_435_761).wrapping_add(7);
-                k % n
-            });
-            c.equipment.insert(slot, it);
-        }
-    }
-
-    /// A typical character of Combat level `level`: its core skills at that level, the others
-    /// at half, every tree spent in its default order (the same shape the old-save migration
-    /// produces), uncommon gear of its level.
-    pub fn typical(level: u16) -> Character {
-        let mut c = Character::new("Sim");
-        c.skills = migrate(&Legacy {
-            level,
-            weapon: Some(WeaponClass::ShortBlade),
-            ..Default::default()
-        });
-        gear(&mut c, level);
-        c.sync_kit();
-        c
-    }
-
-    /// A character with these skills, gear of its Combat level and trees spent.
-    pub fn with_skills(s: &SkillSave) -> Character {
-        let mut c = Character::new("Sim");
-        c.skills = s.clone();
-        for d in &super::super::skills::skills().skills {
-            c.skills.auto_spend(&d.id);
-        }
-        let l = c.combat_level();
-        gear(&mut c, l);
-        c.sync_kit();
-        c
-    }
-
-    /// Basic-swing DPS (expected crits, accuracy, combo finishers) and swings per second.
-    pub fn basic(c: &Character, r: &Bonuses) -> (f64, f64) {
-        let p = c.combat();
-        let crit = f64::from(p.crit_pct.min(75)) / 100.0;
-        let combo = f64::from(p.weapon.combo.max(1));
-        let finisher = if p.weapon.combo > 1 {
-            (f64::from(p.weapon.finisher_pct) / 100.0 - 1.0) / combo
-        } else {
-            0.0
-        };
-        let hit =
-            f64::from(p.hit_damage(false)) * (1.0 - crit) + f64::from(p.hit_damage(true)) * crit;
-        let hit = hit * (1.0 + finisher);
-        let rate = ACCURACY / f64::from(p.weapon.cooldown);
-        let relic = 1.0
-            + AIRBORNE * f64::from(r.airborne_damage_pct) / 100.0
-            + POGO * f64::from(r.pogo_damage_pct) / 100.0;
-        // On-hit DoTs (burn 15% Attack x 6 ticks, poison 10% x 5).
-        let attack = f64::from(p.attack);
-        let dot = f64::from(r.on_hit_burn) / 100.0 * attack * 0.15 * 6.0
-            + f64::from(r.on_hit_poison) / 100.0 * attack * 0.10 * 5.0;
-        ((hit * relic + dot) * rate, rate)
-    }
-
-    /// Ability DPS: kindle income from hits spent on the most kindle-efficient damage
-    /// abilities the character knows or can get at its Combat level (cooldowns respected).
-    pub fn abilities(c: &Character, r: &Bonuses, swings_per_sec: f64) -> f64 {
-        let p = c.combat();
-        let level = c.combat_level();
-        let caster = Caster {
-            attack: p.attack,
-            max_hp: p.max_hp,
-            defence: p.defence,
-            dash_pct: c.stats().get(Stat::DashCooldown),
-        };
-        let k = &kit().kindle;
-        let mut kindle = swings_per_sec
-            * (f64::from(k.per_hit) + POGO * f64::from(k.per_pogo + r.pogo_kindle as f32))
-            * f64::from(100 + r.kindle_on_hit_pct)
-            / 100.0;
-        let mut options: Vec<(f64, f64, f64)> = kit()
-            .abilities
-            .iter()
-            .filter(|a| a.kind.is_offensive() && a.power > 0)
-            .filter(|a| {
-                c.kit.knows(&a.id)
-                    || (a.unlock.drop > 0 && a.unlock.min_level <= level)
-                    || (a.unlock.shop.is_some() && a.unlock.shop_level <= level)
-            })
-            .map(|a| {
-                let ticks = match a.kind {
-                    AbilityKind::Spin => f64::from(a.ticks),
-                    AbilityKind::Cloud => f64::from(a.secs / a.interval.max(0.05)),
-                    AbilityKind::Boomerang => 2.0,
-                    _ => 1.0,
-                };
-                let mut dmg = f64::from(ability_damage(a.power, p.attack, false)) * ticks;
-                if let Some(st) = &a.status
-                    && let Some(sd) = kit().status_by_id(&st.0)
-                    && matches!(sd.kind, StatusKind::Burn | StatusKind::Poison)
-                {
-                    dmg += f64::from(p.attack * st.2 / 100) * f64::from(st.1 / sd.tick.max(0.1));
-                }
-                // Tree power; abilities hit less reliably than they're cast.
-                let dmg = dmg * f64::from(100 + r.ability_damage_pct) / 100.0 * 0.8;
-                (
-                    dmg,
-                    f64::from(cost(a, r)),
-                    f64::from(cooldown(a, &caster, r)),
-                )
-            })
-            .collect();
-        options.sort_by(|a, b| (b.0 / b.1.max(1.0)).total_cmp(&(a.0 / a.1.max(1.0))));
-        let mut dps = 0.0;
-        for (dmg, cost, cd) in options.into_iter().take(3) {
-            let casts = (1.0 / cd).min(kindle / cost.max(1.0));
-            kindle -= casts * cost;
-            dps += casts * dmg;
-            kindle += casts * f64::from(k.per_ability_hit);
-        }
-        dps
-    }
-
-    /// Total DPS of `c` wearing relic set `worn`: (basic, abilities).
-    pub fn dps(c: &Character, worn: &[u16]) -> (f64, f64) {
-        let mut c = c.clone();
-        c.kit.relics = worn
-            .iter()
-            .map(|n| Item::new(RELIC_ITEM_BASE + n, 1))
-            .collect();
-        let b = c.bonuses();
-        let (basic, rate) = basic(&c, &b);
-        (basic, abilities(&c, &b, rate))
-    }
-
-    /// Greedy best damage relic set (slots from Total level, stacking and exclusions).
-    pub fn best_relics(c: &Character) -> Vec<u16> {
-        let slots = c.relic_slots();
-        let mut worn: Vec<u16> = Vec::new();
-        for _ in 0..slots {
-            let mut best: Option<(f64, u16)> = None;
-            for r in &kit().relics {
-                if can_wear(&worn, r.num, slots, c.combat_level()).is_err() {
-                    continue;
-                }
-                let mut set = worn.clone();
-                set.push(r.num);
-                let (a, b) = dps(c, &set);
-                if best.is_none_or(|(v, _)| a + b > v) {
-                    best = Some((a + b, r.num));
-                }
-            }
-            match best {
-                Some((_, n)) => worn.push(n),
-                None => break,
-            }
-        }
-        worn
-    }
-
-    /// Share of a fight an enemy can actually be hit: an Anvilback blocks frontal side hits
-    /// (only its back, pogos and its recovery are open), a Slagworm is underground most of the
-    /// time (only while it erupts and lies exposed); bosses spend some time in intros, phase
-    /// shifts and out of reach.
-    pub fn uptime(key: &str) -> f64 {
-        let Some(def) = kind_id_for_key(key).map(enemy_def) else {
-            return 1.0;
-        };
-        if def.is_boss() {
-            // The Soughmother glides above the floor between moves (reach it with a jump and an
-            // up-slash, or ride an updraft).
-            return if key == "soughmother" { 0.7 } else { 0.85 };
-        }
-        match key {
-            "anvilback" => 0.55,
-            "slagworm" => 0.45,
-            // Linked wardens block both sides; skimmers hang high between rakes.
-            "cairnwarden" => 0.5,
-            "galeshrike" => 0.6,
-            "hushpiper" => 0.85,
-            _ => 1.0,
-        }
-    }
-
-    /// Average effective HP (HP / uptime) of the kinds at `level`.
-    pub fn enemy_hp(kinds: &[String], level: u16) -> f64 {
-        let ls = &catalog().level_scaling;
-        let total: f64 = kinds
-            .iter()
-            .map(|k| {
-                let hp = kind_id_for_key(k).map_or(40, |id| enemy_def(id).hp);
-                f64::from(ls.hp(hp, level)) / uptime(k)
-            })
-            .sum();
-        total / kinds.len().max(1) as f64
-    }
-
-    /// Average kill XP of the kinds in a zone of level `level` (as the game grants it: the
-    /// kind's XP scaled by the zone level, `Game::scaled_kill_xp`).
-    pub fn kill_xp(kinds: &[String], level: u16) -> f64 {
-        let b = super::super::balance::balance();
-        let total: f64 = kinds
-            .iter()
-            .map(|k| {
-                let base = kind_id_for_key(k).map_or(12, |id| enemy_def(id).xp);
-                f64::from(b.kill_xp(base, level))
-            })
-            .sum();
-        total / kinds.len().max(1) as f64
-    }
-
-    pub fn elite_hp_mul() -> f64 {
-        f64::from(catalog().elite.hp_mul)
-    }
-
-    /// Average hits of an enemy's attack (contact / attack damage, the larger) a character
-    /// survives from full HP.
-    pub fn hits_to_die(c: &Character, kinds: &[String], level: u16) -> f64 {
-        let p = c.combat();
-        let ls = &catalog().level_scaling;
-        let dmg: f64 = kinds
-            .iter()
-            .map(|k| {
-                let raw = kind_id_for_key(k)
-                    .map_or(6, |id| enemy_def(id).contact.max(enemy_def(id).attack));
-                f64::from(p.damage_taken(ls.damage(raw, level)))
-            })
-            .sum::<f64>()
-            / kinds.len().max(1) as f64;
-        f64::from(p.max_hp) / dmg.max(1.0)
-    }
-
-    /// Every boss with the level of its arena: (key, HP at that level / uptime, level).
-    pub fn bosses() -> Vec<(String, f64, u16)> {
-        let b = super::super::balance::balance();
-        let arenas = [
-            ("colossus", "shardcrown_arena"),
-            ("kilnwraith", "wraith_arena"),
-            ("soughmother", "sough_arena"),
-        ];
-        catalog()
-            .kinds
-            .iter()
-            .filter(|d| d.is_boss())
-            .map(|d| {
-                let zone = arenas
-                    .iter()
-                    .find(|(k, _)| *k == d.key)
-                    .map_or("shardcrown_arena", |(_, z)| *z);
-                let level = b.zone_level(zone);
-                let hp = f64::from(catalog().level_scaling.hp(d.hp, level)) / uptime(&d.key);
-                (d.key.clone(), hp, level)
-            })
-            .collect()
-    }
-}
+use super::balance_model as model;
 
 #[test]
 fn time_to_kill_by_zone_with_typical_trees() {
@@ -571,7 +301,8 @@ fn time_to_kill_by_zone_with_typical_trees() {
         let (b, a) = model::dps(&c, &worn);
         let secs = boss_hp / (b + a);
         eprintln!(
-            "boss {key}: {boss_hp:.0} effective HP at level {level}: {secs:.0} s solo at combat level {level}"
+            "boss {key}: {boss_hp:.0} effective HP at level {level}: {secs:.0} s solo at combat level {}",
+            level.min(SIM_MAX)
         );
         bosses.push((secs, level));
     }
@@ -581,6 +312,46 @@ fn time_to_kill_by_zone_with_typical_trees() {
     }
     for (secs, level) in bosses {
         within(secs, s.boss_seconds, "solo boss fight", level);
+    }
+}
+
+/// Every Slackwater kind on its own over the levels it is met on: time to kill and hits survived
+/// within the same bounds as whole zones (which mix them).
+#[test]
+fn slackwater_kinds_fit_their_levels() {
+    let s = &balance().sim;
+    eprintln!("kind           ttk(basic) ttk(kit)  elite hits2die");
+    for key in [
+        "wicklure",
+        "ballastback",
+        "knelljelly",
+        "inkcuttle",
+        "oarsman",
+        "brinechoir",
+        "ferrymaster",
+    ] {
+        // (Averaged over the levels: a single character's gear rolls swing its defence a lot.)
+        let mut sum = [0.0f64; 4];
+        let levels = 51u16..=56;
+        for level in levels.clone() {
+            let c = model::typical(level);
+            let (basic, _) = model::dps(&c, &[]);
+            let (b, a) = model::dps(&c, &model::best_relics(&c));
+            let kinds = [key.to_owned()];
+            let hp = model::enemy_hp(&kinds, level);
+            sum[0] += hp / basic;
+            sum[1] += hp / (b + a);
+            sum[2] += hp * model::elite_hp_mul() / (b + a);
+            sum[3] += model::hits_to_die(&c, &kinds, level);
+        }
+        let [basic, kit, elite, die] = sum.map(|v| v / levels.len() as f64);
+        eprintln!("{key:<14} {basic:>9.1} {kit:>8.1} {elite:>6.1} {die:>8.1}");
+        if key != "ferrymaster" {
+            within(kit, s.ttk_seconds, key, 56);
+            within(basic, s.ttk_basic_seconds, key, 56);
+        }
+        within(elite, s.elite_ttk_seconds, key, 56);
+        within(die, s.hits_to_die, key, 56);
     }
 }
 
@@ -827,7 +598,7 @@ fn profession_pacing_and_income() {
     // Coins per hour: selling raw gathered goods vs fighting at the same level.
     let farms = farms();
     eprintln!("lvl  fight c/h  gather c/h (delving foraging angling scrounging)  ratio");
-    for level in [3u16, 12, 22, 32, 42] {
+    for level in [3u16, 12, 22, 32, 42, 48, 50] {
         let farm = farms
             .iter()
             .rev()
@@ -951,5 +722,71 @@ fn consumables_dont_trivialise_fights() {
         let secs = boss_hp / with;
         eprintln!("boss {key} with consumables: {secs:.0} s");
         within(secs, s.boss_seconds, "buffed solo boss fight", level);
+    }
+}
+
+/// What a full forged set (Rare, item level 50) does to a fight at the level cap, against the
+/// zone's typical uncommon gear: tier V is one modest step over tier IV, for every weapon
+/// class. (Forged sets are far above the typical gear the `sim` bounds are tuned for: item
+/// level multiplies their larger base stats. The printed table shows how far.)
+#[test]
+fn forged_sets_at_the_cap() {
+    use coop_protocol::EquipSlot;
+    let set = |level: u16, weapon: u16, armour: u16| {
+        let mut c = model::typical(level);
+        for (slot, def) in [
+            (EquipSlot::Weapon, weapon),
+            (EquipSlot::Head, armour),
+            (EquipSlot::Body, armour + 1),
+            (EquipSlot::Legs, armour + 2),
+        ] {
+            model::wear(&mut c, slot, def, Rarity::Rare, SIM_MAX);
+        }
+        c
+    };
+    let total = |c: &super::character::Character| {
+        let (b, a) = model::dps(c, &model::best_relics(c));
+        b + a
+    };
+    eprintln!("lvl zone              set          ttk hits2die");
+    for farm in farms().iter().filter(|f| f.level >= SIM_MAX - 2) {
+        let hp = model::enemy_hp(&farm.kinds, farm.level);
+        for (name, c) in [
+            ("typical", model::typical(farm.level)),
+            ("galeborn", set(farm.level, 1421, 1521)),
+            ("tidewrought", set(farm.level, 1431, 1531)),
+        ] {
+            eprintln!(
+                "{:>3} {:<17} {name:<11} {:>4.1} {:>8.1}",
+                farm.level,
+                farm.id,
+                hp / total(&c),
+                model::hits_to_die(&c, &farm.kinds, farm.level)
+            );
+        }
+    }
+    let (_, boss_hp, level) = model::bosses()
+        .into_iter()
+        .find(|(k, ..)| k == "falselight")
+        .expect("the Falselight is simulated");
+    for (name, w, a) in [("galeborn", 1421, 1521), ("tidewrought", 1431, 1531)] {
+        let secs = boss_hp / total(&set(level, w, a));
+        eprintln!("falselight in {name}: {secs:.0} s");
+    }
+    for i in 0..8u16 {
+        let (four, five) = (set(SIM_MAX, 1421 + i, 1521), set(SIM_MAX, 1431 + i, 1531));
+        let dps = total(&five) / total(&four);
+        let (p4, p5) = (four.combat(), five.combat());
+        let hp = f64::from(p5.max_hp) / f64::from(p4.max_hp);
+        eprintln!(
+            "{:<24} dps x{dps:.2}, max hp x{hp:.2}",
+            Item::new(1431 + i, 1).display_name()
+        );
+        assert!(
+            (1.05..=1.35).contains(&dps),
+            "weapon {}: x{dps:.2}",
+            1431 + i
+        );
+        assert!((1.02..=1.25).contains(&hp), "max hp x{hp:.2}");
     }
 }

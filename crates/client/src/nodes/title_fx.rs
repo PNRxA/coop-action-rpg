@@ -1,7 +1,8 @@
-//! `TitleGlow`: light and atmosphere over the title screen backdrop — the emblem lantern's warm
-//! glow, the beacon on the hill, slanted light shafts and drifting motes. Purely visual: additive
-//! sprites (the same banded light textures as the in-game lights) with a subtle flicker, and one
-//! particle emitter. Lives inside the title screen's UI root and goes with it.
+//! `TitleGlow`: light and atmosphere over the title screen backdrop: the lanterns' warm glow, the
+//! light at the bottom of the shaft, daylight from above and drifting motes. Purely visual:
+//! additive sprites (the same banded light textures as the in-game lights) with a subtle flicker,
+//! and one particle emitter. Lives inside the title screen's UI root and goes with it. The
+//! positions belong to the painted lanterns (`tools/artgen/redraw/ui_title.py`).
 
 use godot::classes::cpu_particles_2d::{EmissionShape, Parameter};
 use godot::classes::{CpuParticles2D, Gradient, INode2D, Node2D, Sprite2D};
@@ -13,15 +14,18 @@ use super::sheet_sprite::texture;
 /// (texture, position, colour, base strength, flicker)
 type Glow = (&'static str, [f32; 2], [f32; 3], f32, f32);
 
-const GLOWS: [Glow; 5] = [
-    // the emblem lantern (top of the menu column)
-    ("light_m", [139.0, 62.0], [1.0, 0.75, 0.4], 0.3, 0.08),
-    ("light_s", [139.0, 62.0], [1.0, 0.85, 0.55], 0.45, 0.1),
-    // the beacon on the hill
-    ("light_l", [536.0, 182.0], [0.55, 0.9, 1.0], 0.22, 0.03),
-    ("light_s", [536.0, 178.0], [0.7, 1.0, 1.0], 0.5, 0.05),
-    // warm spill low on the left, under the menu
-    ("light_l", [90.0, 330.0], [0.9, 0.5, 0.3], 0.18, 0.04),
+const GLOWS: [Glow; 7] = [
+    // the lantern in the logo's O
+    ("light_m", [152.0, 97.0], [1.0, 0.7, 0.38], 0.2, 0.08),
+    // the chain down the middle of the shaft, near to far
+    ("light_m", [424.0, 131.0], [1.0, 0.72, 0.4], 0.22, 0.08),
+    ("light_glint", [424.0, 131.0], [1.0, 0.85, 0.55], 0.4, 0.1),
+    ("light_s", [424.0, 199.0], [1.0, 0.7, 0.4], 0.16, 0.08),
+    // the lamplighter on the gangway
+    ("light_s", [509.0, 224.0], [1.0, 0.72, 0.4], 0.3, 0.12),
+    // the lanterns below
+    ("light_m", [424.0, 296.0], [1.0, 0.55, 0.32], 0.11, 0.04),
+    ("light_glint", [424.0, 294.0], [1.0, 0.8, 0.5], 0.35, 0.06),
 ];
 
 #[derive(GodotClass)]
@@ -49,7 +53,7 @@ impl INode2D for TitleGlow {
             self.glows.push((s, c, strength, flicker, i as f32 * 2.3));
         }
         if let Some(t) = texture("res://assets/lights/shaft.png") {
-            for (k, x) in [330.0f32, 420.0, 505.0].into_iter().enumerate() {
+            for (k, x) in [400.0f32, 455.0, 515.0].into_iter().enumerate() {
                 let mut s = Sprite2D::new_alloc();
                 s.set_texture(&t);
                 s.set_centered(false);
@@ -62,12 +66,15 @@ impl INode2D for TitleGlow {
         }
         // Motes drifting up through the light.
         let mut p = CpuParticles2D::new_alloc();
-        p.set_amount(40);
+        // Settings -> Graphics -> Particles.
+        let n = (40.0 * super::prefs::particles()).round() as i32;
+        p.set_visible(n > 0);
+        p.set_amount(n.max(1));
         p.set_lifetime(9.0);
         p.set_pre_process_time(9.0);
         p.set_emission_shape(EmissionShape::RECTANGLE);
-        p.set_emission_rect_extents(Vector2::new(330.0, 190.0));
-        p.set_position(Vector2::new(320.0, 180.0));
+        p.set_emission_rect_extents(Vector2::new(190.0, 190.0));
+        p.set_position(Vector2::new(430.0, 180.0));
         p.set_direction(Vector2::new(0.2, -1.0));
         p.set_spread(60.0);
         p.set_gravity(Vector2::new(0.0, -2.0));

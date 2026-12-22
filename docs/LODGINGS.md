@@ -9,7 +9,8 @@ Code: rules `crates/client/src/logic/lodging/` (pure, unit-tested: `catalog.rs`,
 `trophies.rs`, `guest.rs`, `wire.rs`, the save and sources in `mod.rs`), play
 `crates/client/src/nodes/game/lodging.rs`, edit mode `lodging_edit.rs`, test hooks
 `lodging_test.rs`; the room `godot/levels/lodgings/lodge.zone`; art and the catalogue
-`tools/artgen/lodgings_art.py` (`godot/data/furnishings.json`, `godot/assets/lodgings/`).
+`tools/artgen/lodgings_art.py` (`godot/data/furnishings.json`), drawings in
+`tools/artgen/redraw/furnish_*.py` and `lodge_*.py` (`godot/assets/lodgings/`).
 
 ## Playing
 
@@ -46,11 +47,13 @@ words). The panel moves to the top of the screen while you work near the floor.
 | place what you hold, or pick up what is under the cursor | Space / Enter | (A) | left click |
 | flip (mirror) | J / X | (X) | right click |
 | put back into storage | Q | (Y) | - |
-| previous / next piece | G / Shift | LB / RB | click the palette |
+| previous / next piece | G / Shift | LB / RB | click the palette, or the wheel |
 | done (drops what you hold back where it was) | Esc | (B) / Start | the Done button |
 
 Rotation isn't offered: in a side view a piece can only face left or right, so flipping is the
-one turn that makes sense.
+one turn that makes sense. While you decorate, the HUD (with its message feed), the quest tracker
+and the skill toasts step aside, so nothing covers the room. The cursor follows the mouse only
+when the mouse moves (the camera follows the cursor, so a resting mouse never pulls it back).
 
 ### Placement rules and the budget (`logic/lodging/layout.rs`)
 
@@ -67,16 +70,16 @@ one turn that makes sense.
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (80)
+## Furnishings (83)
 
 | Source | Count | How |
 | --- | --- | --- |
 | Starter | 4 | every lodging starts with a cot, a stool, a crate and a tallow lamp |
 | Odile's quest *A Place of Your Own* | 5 | a table, a chair, a rug, a hanging lantern, a book nook |
 | Bram's cart (coins) | 41 | 50-640 coins; includes every functional piece |
-| Crafted | 17 | `furn_<key>` recipes, category *Furnishings*: 6 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
+| Crafted | 19 | `furn_<key>` recipes, category *Furnishings*: 8 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
-| Bosses | 3 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother |
+| Bosses | 4 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |
 
@@ -104,10 +107,10 @@ characters show what they already did. Up at the board lists them with their pla
 
 | Trophies | For |
 | --- | --- |
-| 3 | the first victory over each boss (`bosses_defeated`) |
+| 4 | the first victory over each boss (`bosses_defeated`) |
 | 3 | a Gold rank in each Lantern Trial (`trials.bests`) |
 | 4 | the Sounding: fathoms 5, 10, 15, 20 (`sounding.best`) |
-| 4 | compendium: every creature kind, 30 zones, 100 items, 25 recipes (the account's compendium) |
+| 5 | compendium: every creature kind of acts 1-3, every kind of acts 4-5, 30 zones, 100 items, 25 recipes (the account's compendium) |
 | 3 | Total level 250, 500, 800 |
 | 4 | professions: 25 and 250 crafts, 100 and 1000 materials gathered (`prof`) |
 | 5 | co-op: a world event, ten world events, a trial cleared together, Kinship 25, a trial with four or more |
@@ -150,8 +153,11 @@ characters show what they already did. Up at the board lists them with their pla
 - **The owner leaves or drops** while visitors are inside: visitors keep the last layout they
   had, read-only (nobody can edit it), and stay until they walk out. If the owner comes back,
   their client sends the room again. A room's zone id carries the owner's player id, so after a
-  reconnect (a new id) the owner's door leads to a new room id; visitors still in the old one
-  keep their copy.
+  reconnect (a new id) the owner's door leads to a new room id. A visitor still in the old room
+  knows the owner by name: once the owner is gone from the world and a player of that name is
+  back, it knocks on the new id and, let in, travels to the new room (`[lodge] the owner Ann is
+  back as #7 ...`). Keeping the room id itself would need the id in the knock's answer (a
+  protocol change), so it isn't done.
 - **Saves**: `Character::lodging` (`LodgingSave`: pieces owned, earned sources claimed, the room,
   the door, the guest book, the day's admires, a revision), a defaulted field inside save v5;
   older saves load with the starter room (`trophies::tests::an_old_save_gets_what_it_earned`).
@@ -188,8 +194,11 @@ furnishing, tell her; it pays 60 coins, Kinship XP and the five quest furnishing
   `lodging_layouts_stay_small`; the relay test
   `lodging_messages_go_to_their_player_or_stay_in_the_room`.
 - Smoke stages: `lodge-solo` (core: decorate, restart, same room), `lodge-visit` (a visitor
-  follows six live edits to the owner's hash), `lodge-owner-leaves` (the owner walks out, then
-  drops: the visitor keeps the layout), `lodge-door` (party only admits a player who met the
+  follows six live edits to the owner's hash), `lodge-owner-leaves` (the owner walks out, then drops: the visitor keeps the layout; the owner
+  comes back with a new id: the visitor follows to the new room), `lodge-input` (edit mode
+  through real key, mouse-wheel and gamepad events: palette, place, flip, move, store, done,
+  nothing covering the room; the guest book signed by typing on a keyboard and with a
+  ready-made note on a gamepad; `scripts/input/lodge_*.txt`), `lodge-door` (party only admits a player who met the
   owner and refuses one who didn't; closed refuses), `lodge-guestbook` (a note, an admire paid to
   both once, the note saved, a second admire refused), `lodge-eight` (eight in one room on the
   owner's layout after edits), `lodge-hostile` (hostile layouts clamped, an oversized note cut,
@@ -197,7 +206,7 @@ furnishing, tell her; it pays 60 coins, Kinship XP and the five quest furnishing
 - `--ui-tour` shows the door menu, the cart, the empty room, the ledger, edit mode, the trophies,
   the guest book and signing it; perf scene `lodge-full` (a room at the budget) has budgets in
   `scripts/perf-budgets.txt`.
-- Test hooks: `--lodge-home`, `--lodge-home-wait=N`, `--lodge-decorate=sparse|themed|full`,
+- Test hooks: `--lodge-give=key:n,...` (pieces into storage), `--lodge-home`, `--lodge-home-wait=N`, `--lodge-decorate=sparse|themed|full`,
   `--lodge-quit`, `--lodge-check`, `--lodge-door=open|party|closed`, `--lodge-wait=N`,
   `--lodge-edits=N`, `--lodge-leave-after=SECS`, `--lodge-hostile`, `--lodge-visit[=Name]`,
   `--lodge-sign=TEXT`, `--lodge-admire`, `--lodge-shots=DIR`, `--lodge-veteran` (pictures: a

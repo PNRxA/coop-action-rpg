@@ -1,5 +1,265 @@
 {
-  "slash_arc": {
+  "ability_cinder_bolt": {
+    "cell": [
+      32,
+      16
+    ],
+    "anchor": [
+      23,
+      8
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": true,
+    "note": "shot, turned along its flight; hit radius 6"
+  },
+  "ability_gale_lance": {
+    "cell": [
+      32,
+      16
+    ],
+    "anchor": [
+      16,
+      8
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": true,
+    "note": "shot, turned along its flight; hit radius 7"
+  },
+  "ability_glare_burst": {
+    "cell": [
+      96,
+      96
+    ],
+    "anchor": [
+      48,
+      48
+    ],
+    "frames": 6,
+    "fps": 20,
+    "loop": false,
+    "note": "the lure bursts, radius 40"
+  },
+  "ability_glare_lure": {
+    "cell": [
+      32,
+      48
+    ],
+    "anchor": [
+      16,
+      46
+    ],
+    "frames": 4,
+    "fps": 8,
+    "loop": true,
+    "rows": {
+      "burn": 0,
+      "gutter": 1
+    },
+    "note": "planted lantern, anchor = foot; gutter = last second"
+  },
+  "ability_gyre_cut": {
+    "cell": [
+      88,
+      88
+    ],
+    "anchor": [
+      44,
+      44
+    ],
+    "frames": 6,
+    "fps": 20,
+    "loop": true,
+    "note": "whirl round the player, radius 36"
+  },
+  "ability_lantern_pulse": {
+    "cell": [
+      240,
+      240
+    ],
+    "anchor": [
+      120,
+      120
+    ],
+    "frames": 6,
+    "fps": 10,
+    "loop": false,
+    "note": "healing wave, radius 112"
+  },
+  "ability_moonhook": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 4,
+    "fps": 20,
+    "loop": true,
+    "note": "spinning shot; hit radius 8"
+  },
+  "ability_quickening_chime": {
+    "cell": [
+      240,
+      240
+    ],
+    "anchor": [
+      120,
+      120
+    ],
+    "frames": 6,
+    "fps": 10,
+    "loop": false,
+    "note": "speed wave, radius 112"
+  },
+  "ability_rime_thistle": {
+    "cell": [
+      112,
+      112
+    ],
+    "anchor": [
+      56,
+      56
+    ],
+    "frames": 6,
+    "fps": 18,
+    "loop": false,
+    "note": "area, radius 48"
+  },
+  "ability_rootquake": {
+    "cell": [
+      128,
+      80
+    ],
+    "anchor": [
+      64,
+      64
+    ],
+    "frames": 6,
+    "fps": 18,
+    "loop": false,
+    "note": "area, radius 54; the floor is row 72"
+  },
+  "ability_sough_rim": {
+    "cell": [
+      112,
+      112
+    ],
+    "anchor": [
+      56,
+      56
+    ],
+    "frames": 6,
+    "fps": 10,
+    "loop": true,
+    "note": "edge of the whirlwind, radius 46"
+  },
+  "ability_sough_vortex": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      24
+    ],
+    "frames": 6,
+    "fps": 10,
+    "loop": true,
+    "note": "core of the whirlwind, never scaled"
+  },
+  "ability_spore_veil": {
+    "cell": [
+      96,
+      96
+    ],
+    "anchor": [
+      48,
+      48
+    ],
+    "frames": 6,
+    "fps": 8,
+    "loop": true,
+    "note": "lingering cloud, radius 40"
+  },
+  "ability_updraft_rim": {
+    "cell": [
+      104,
+      104
+    ],
+    "anchor": [
+      52,
+      52
+    ],
+    "frames": 6,
+    "fps": 14,
+    "loop": true,
+    "note": "edge of the updraft, radius 44"
+  },
+  "ability_updraft_whirl": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      24
+    ],
+    "frames": 6,
+    "fps": 14,
+    "loop": true,
+    "note": "core of the updraft, never scaled"
+  },
+  "ability_wisp_step": {
+    "cell": [
+      32,
+      40
+    ],
+    "anchor": [
+      16,
+      37
+    ],
+    "frames": 5,
+    "fps": 16,
+    "loop": false,
+    "rows": {
+      "leave": 0,
+      "arrive": 1
+    },
+    "note": "anchor = feet; the body leaves / arrives as light"
+  },
+  "barkward_shell": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      24
+    ],
+    "frames": 4,
+    "fps": 6,
+    "loop": true,
+    "note": "round the chest of a shielded player"
+  },
+  "brim_wave": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": true,
+    "note": "relic crescent at full health, turned along its flight; hit radius 8"
+  },
+  "cast_gather": {
     "cell": [
       64,
       64
@@ -8,28 +268,47 @@
       32,
       32
     ],
-    "fps": 18,
-    "loop": false,
-    "rows": {
-      "side": 0,
-      "up": 1,
-      "down": 2
-    },
     "frames": 4,
-    "note": "anchor = attacker chest (~16px above feet anchor); facing right; outer radius 28px"
+    "fps": 16,
+    "loop": false,
+    "note": "wind-up of a cast; grey, tinted by the game"
   },
-  "hit_spark": {
+  "charge_ready": {
     "cell": [
-      32,
-      32
+      48,
+      48
     ],
     "anchor": [
-      16,
-      16
+      24,
+      40
     ],
     "frames": 4,
-    "fps": 20,
-    "loop": false
+    "fps": 14,
+    "loop": false,
+    "note": "Heavy swing charged; at the feet, facing right."
+  },
+  "damage_digits": {
+    "cell": [
+      9,
+      10
+    ],
+    "anchor": [
+      4.5,
+      5
+    ],
+    "frames": 17,
+    "fps": 1,
+    "loop": false,
+    "rows": {
+      "damage": 0,
+      "crit": 1,
+      "heal": 2,
+      "player_hurt": 3,
+      "mana": 4
+    },
+    "glyphs": "0123456789+-!xMIS",
+    "advance": 7,
+    "note": "one glyph per cell; draw glyphs 7 px apart (outlines overlap). 'MISS' = M,I,S,S"
   },
   "dash_puff": {
     "cell": [
@@ -42,33 +321,8 @@
     ],
     "frames": 4,
     "fps": 14,
-    "loop": false
-  },
-  "land_dust": {
-    "cell": [
-      48,
-      16
-    ],
-    "anchor": [
-      24,
-      15
-    ],
-    "frames": 4,
-    "fps": 14,
-    "loop": false
-  },
-  "pickup_sparkle": {
-    "cell": [
-      16,
-      16
-    ],
-    "anchor": [
-      8,
-      8
-    ],
-    "frames": 4,
-    "fps": 12,
-    "loop": true
+    "loop": false,
+    "note": "behind a dash to the right"
   },
   "death_poof": {
     "cell": [
@@ -81,7 +335,50 @@
     ],
     "frames": 6,
     "fps": 14,
-    "loop": false
+    "loop": false,
+    "note": "smoke of a fallen enemy; the engine adds its chunks"
+  },
+  "discovery": {
+    "cell": [
+      48,
+      64
+    ],
+    "anchor": [
+      24,
+      60
+    ],
+    "frames": 6,
+    "fps": 12,
+    "loop": false,
+    "note": "A waypoint or shrine wakes."
+  },
+  "enemy_spawn": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      44
+    ],
+    "frames": 6,
+    "fps": 14,
+    "loop": false,
+    "note": "an enemy arrives; anchor = feet"
+  },
+  "glint_rich": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      20
+    ],
+    "frames": 6,
+    "fps": 10,
+    "loop": false,
+    "note": "Over a glowfall-rich node."
   },
   "heal_aura": {
     "cell": [
@@ -94,7 +391,163 @@
     ],
     "frames": 6,
     "fps": 10,
-    "loop": true
+    "loop": true,
+    "note": "Healing at the feet; one round or looped."
+  },
+  "hit_spark": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 20,
+    "loop": false,
+    "note": "generic friendly hit; leans to the right"
+  },
+  "hit_sparks": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      24
+    ],
+    "frames": 4,
+    "fps": 20,
+    "loop": false,
+    "rows": {
+      "blade": 0,
+      "blunt": 1,
+      "pierce": 2,
+      "clank": 3,
+      "crit": 4
+    },
+    "note": "a hit by kind of weapon; clank = blocked"
+  },
+  "hostile_blast": {
+    "cell": [
+      80,
+      80
+    ],
+    "anchor": [
+      40,
+      40
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "rows": {
+      "fuse": 0,
+      "burst": 1
+    },
+    "note": "explosion, radius 34: fuse = warning, burst = blast"
+  },
+  "hostile_impact": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": false,
+    "note": "a hostile shot bursts"
+  },
+  "hostile_slam": {
+    "cell": [
+      112,
+      32
+    ],
+    "anchor": [
+      56,
+      31
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "rows": {
+      "fuse": 0,
+      "burst": 1
+    },
+    "note": "ground blow, 96x22: fuse = warning, burst = eruption"
+  },
+  "hunt_mark": {
+    "cell": [
+      16,
+      20
+    ],
+    "anchor": [
+      8,
+      18
+    ],
+    "frames": 4,
+    "fps": 6,
+    "loop": true,
+    "note": "Floats over the hunted elite."
+  },
+  "jump_dust": {
+    "cell": [
+      32,
+      16
+    ],
+    "anchor": [
+      16,
+      15
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": false,
+    "note": "anchor = feet at take-off"
+  },
+  "kindred_strike": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      24
+    ],
+    "frames": 5,
+    "fps": 16,
+    "loop": false,
+    "note": "Two players' hits join, centred on the foe."
+  },
+  "land_dust": {
+    "cell": [
+      48,
+      16
+    ],
+    "anchor": [
+      24,
+      15
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": false,
+    "note": "anchor = feet"
+  },
+  "landing_mark": {
+    "cell": [
+      32,
+      12
+    ],
+    "anchor": [
+      16,
+      11
+    ],
+    "frames": 4,
+    "fps": 10,
+    "loop": true,
+    "note": "floor warning under a falling rock"
   },
   "level_up": {
     "cell": [
@@ -107,20 +560,8 @@
     ],
     "frames": 6,
     "fps": 12,
-    "loop": false
-  },
-  "projectile_impact": {
-    "cell": [
-      32,
-      32
-    ],
-    "anchor": [
-      16,
-      16
-    ],
-    "frames": 4,
-    "fps": 16,
-    "loop": false
+    "loop": false,
+    "note": "Level gained, at the feet."
   },
   "loot_beam": {
     "cell": [
@@ -140,65 +581,483 @@
       "epic": 2,
       "legendary": 3
     },
-    "note": "stand behind a dropped item of that rarity; common drops get none"
+    "note": "Behind a dropped item, by rarity."
   },
-  "damage_digits": {
+  "loot_drop": {
     "cell": [
-      9,
-      10
-    ],
-    "glyphs": "0123456789+-!xMIS",
-    "frames": 17,
-    "rows": {
-      "damage": 0,
-      "crit": 1,
-      "heal": 2,
-      "player_hurt": 3,
-      "mana": 4
-    },
-    "advance": 7,
-    "note": "one glyph per cell; draw glyphs 7px apart (outline overlaps). 'MISS' = M,I,S,S"
-  },
-  "ability_gale_lance": {
-    "cell": [
-      32,
+      16,
       16
     ],
     "anchor": [
+      8,
+      15
+    ],
+    "frames": 4,
+    "fps": 6,
+    "loop": true,
+    "rows": {
+      "common": 0,
+      "uncommon": 1,
+      "rare": 2,
+      "epic": 3,
+      "legendary": 4,
+      "material": 5
+    },
+    "note": "The item on the ground, by rarity."
+  },
+  "mend_channel": {
+    "cell": [
+      48,
+      48
+    ],
+    "anchor": [
+      24,
+      45
+    ],
+    "frames": 8,
+    "fps": 1,
+    "loop": false,
+    "rows": {
+      "a": 0,
+      "b": 1
+    },
+    "note": "frame = progress in eighths; rows = two flicker states"
+  },
+  "pickup_sparkle": {
+    "cell": [
       16,
+      16
+    ],
+    "anchor": [
+      8,
       8
+    ],
+    "frames": 4,
+    "fps": 12,
+    "loop": true,
+    "note": "over a pickup"
+  },
+  "ping_marks": {
+    "cell": [
+      24,
+      28
+    ],
+    "anchor": [
+      12,
+      26
+    ],
+    "frames": 4,
+    "fps": 8,
+    "loop": true,
+    "rows": {
+      "here": 0,
+      "help": 1,
+      "loot": 2,
+      "danger": 3
+    },
+    "note": "Party pings; the tip points at the spot."
+  },
+  "plate_latch": {
+    "cell": [
+      28,
+      12
+    ],
+    "anchor": [
+      14,
+      11
+    ],
+    "frames": 9,
+    "fps": 1,
+    "loop": false,
+    "note": "Frame n = n runes lit."
+  },
+  "projectile_impact": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": false,
+    "note": "a friendly shot ends"
+  },
+  "revive": {
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      58
+    ],
+    "frames": 8,
+    "fps": 12,
+    "loop": false,
+    "note": "An ally gets up, at the feet."
+  },
+  "skill_up": {
+    "cell": [
+      48,
+      56
+    ],
+    "anchor": [
+      24,
+      50
+    ],
+    "frames": 6,
+    "fps": 12,
+    "loop": false,
+    "note": "Skill level gained, at the feet."
+  },
+  "slash_arc": {
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      32
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2
+    },
+    "note": "unarmed swipe; anchor = attacker's chest"
+  },
+  "slash_axe": {
+    "cell": [
+      116,
+      116
+    ],
+    "anchor": [
+      58,
+      58
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2,
+      "side_heavy": 3,
+      "up_heavy": 4,
+      "down_heavy": 5
+    },
+    "note": "anchor = attacker's chest"
+  },
+  "slash_dagger": {
+    "cell": [
+      96,
+      96
+    ],
+    "anchor": [
+      48,
+      48
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2,
+      "side_heavy": 3,
+      "up_heavy": 4,
+      "down_heavy": 5
+    },
+    "note": "anchor = attacker's chest"
+  },
+  "slash_hammer": {
+    "cell": [
+      112,
+      112
+    ],
+    "anchor": [
+      56,
+      56
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2,
+      "side_heavy": 3,
+      "up_heavy": 4,
+      "down_heavy": 5
+    },
+    "note": "anchor = attacker's chest"
+  },
+  "slash_long_blade": {
+    "cell": [
+      132,
+      132
+    ],
+    "anchor": [
+      66,
+      66
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2,
+      "side_heavy": 3,
+      "up_heavy": 4,
+      "down_heavy": 5
+    },
+    "note": "anchor = attacker's chest"
+  },
+  "slash_scythe": {
+    "cell": [
+      148,
+      148
+    ],
+    "anchor": [
+      74,
+      74
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2,
+      "side_heavy": 3,
+      "up_heavy": 4,
+      "down_heavy": 5
+    },
+    "note": "anchor = attacker's chest"
+  },
+  "slash_short_blade": {
+    "cell": [
+      112,
+      112
+    ],
+    "anchor": [
+      56,
+      56
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2,
+      "side_heavy": 3,
+      "up_heavy": 4,
+      "down_heavy": 5
+    },
+    "note": "anchor = attacker's chest"
+  },
+  "slash_spear": {
+    "cell": [
+      156,
+      156
+    ],
+    "anchor": [
+      78,
+      78
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2,
+      "side_heavy": 3,
+      "up_heavy": 4,
+      "down_heavy": 5
+    },
+    "note": "anchor = attacker's chest"
+  },
+  "slash_staff": {
+    "cell": [
+      140,
+      140
+    ],
+    "anchor": [
+      70,
+      70
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "side": 0,
+      "up": 1,
+      "down": 2,
+      "side_heavy": 3,
+      "up_heavy": 4,
+      "down_heavy": 5
+    },
+    "note": "anchor = attacker's chest"
+  },
+  "special_cleaving_whirl": {
+    "cell": [
+      96,
+      96
+    ],
+    "anchor": [
+      48,
+      48
+    ],
+    "frames": 6,
+    "fps": 24,
+    "loop": false,
+    "note": "axe: one full circle, radius 40"
+  },
+  "special_crescent_wave": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
     ],
     "frames": 4,
     "fps": 14,
     "loop": true,
-    "note": "projectile facing right (rotate to its flight); the shot's centre is the anchor"
+    "note": "long blade: flying crescent, hit radius 10"
   },
-  "ability_sough_vortex": {
+  "special_earthsplitter": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      25
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "note": "hammer: slabs run along the floor (row 30), hit radius 9"
+  },
+  "special_ember_burst": {
+    "cell": [
+      112,
+      112
+    ],
+    "anchor": [
+      56,
+      56
+    ],
+    "frames": 6,
+    "fps": 20,
+    "loop": false,
+    "note": "staff: ring of flames, radius 46"
+  },
+  "special_lunge": {
+    "cell": [
+      72,
+      32
+    ],
+    "anchor": [
+      36,
+      16
+    ],
+    "frames": 4,
+    "fps": 20,
+    "loop": false,
+    "note": "spear charge, box 36x20"
+  },
+  "special_riposte_flurry": {
     "cell": [
       48,
-      48
+      32
     ],
     "anchor": [
       24,
-      24
+      16
     ],
     "frames": 6,
+    "fps": 20,
+    "loop": true,
+    "note": "rapier: three thrusts, box 36x24"
+  },
+  "status_marks": {
+    "cell": [
+      12,
+      12
+    ],
+    "anchor": [
+      6,
+      6
+    ],
+    "frames": 4,
+    "fps": 6,
+    "loop": true,
+    "rows": {
+      "burn": 0,
+      "chill": 1,
+      "poison": 2,
+      "stagger": 3,
+      "shielded": 4,
+      "haste": 5
+    },
+    "note": "tiny marks over heads"
+  },
+  "tether_bead": {
+    "cell": [
+      10,
+      10
+    ],
+    "anchor": [
+      5,
+      5
+    ],
+    "frames": 4,
     "fps": 10,
     "loop": true,
-    "note": "lingering cloud: scaled to the area's diameter"
+    "rows": {
+      "calm": 0,
+      "urgent": 1
+    },
+    "note": "Every 8 px along the thread."
   },
-  "ability_updraft_whirl": {
+  "wall_dust": {
     "cell": [
-      48,
-      48
+      16,
+      16
     ],
     "anchor": [
-      24,
-      24
+      8,
+      8
     ],
-    "frames": 6,
+    "frames": 4,
     "fps": 14,
+    "loop": false,
+    "note": "sliding down a wall on the right"
+  },
+  "warn_mark": {
+    "cell": [
+      16,
+      16
+    ],
+    "anchor": [
+      8,
+      12
+    ],
+    "frames": 4,
+    "fps": 12,
     "loop": true,
-    "note": "spin around the caster: scaled to the area's diameter"
+    "note": "over a winding-up enemy; grey, multiplied with the warning colour"
   }
 }

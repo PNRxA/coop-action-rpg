@@ -64,6 +64,8 @@ pub(super) struct LodgeBot {
     admire: bool,
     shots: Option<String>,
     veteran: bool,
+    /// `--lodge-give=key:n,...`: pieces put in storage at the start (input-script stages).
+    give: Vec<(String, u8)>,
     // progress
     t: f32,
     step_t: f32,
@@ -114,6 +116,16 @@ impl LodgeBot {
             admire: has_arg("--lodge-admire"),
             shots: arg_value("--lodge-shots="),
             veteran: has_arg("--lodge-veteran"),
+            give: arg_value("--lodge-give=")
+                .map(|v| {
+                    v.split(',')
+                        .filter_map(|e| {
+                            let (k, n) = e.split_once(':').unwrap_or((e, "1"));
+                            Some((k.to_owned(), n.parse().ok()?))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
             ..Default::default()
         };
         Self {
@@ -124,14 +136,15 @@ impl LodgeBot {
                 || b.door.is_some()
                 || b.edits > 0
                 || b.hostile
-                || b.shots.is_some(),
+                || b.shots.is_some()
+                || !b.give.is_empty(),
             ..b
         }
     }
 }
 
 /// A decoration plan: (key, x, y, flipped). Pieces not bought at the cart are granted (test).
-fn plan(name: &str) -> Vec<(&'static str, u8, u8, bool)> {
+pub(super) fn plan(name: &str) -> Vec<(&'static str, u8, u8, bool)> {
     match name {
         "sparse" => vec![
             ("pine_bed", 22, 0, false),
@@ -221,6 +234,13 @@ impl Game {
     pub(super) fn lodging_test_tick(&mut self, s: &mut Session, dt: f32) {
         if !s.lodging.bot.on {
             return;
+        }
+        for (key, n) in std::mem::take(&mut s.lodging.bot.give) {
+            let mut got = 0;
+            for _ in 0..n {
+                got += u8::from(self.character.lodging.grant(catalog(), &key));
+            }
+            godot_print!("[lodge] test hook: {got} x {key} into storage");
         }
         if s.lodging.bot.veteran {
             s.lodging.bot.veteran = false;

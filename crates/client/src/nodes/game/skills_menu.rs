@@ -67,7 +67,7 @@ fn xp_bar(frac: f64, w: f32, h: f32) -> Gd<ProgressBar> {
     let mut b = ProgressBar::new_alloc();
     // Plain flat styles: the HUD's textured bar needs more height than these thin bars have.
     let mut bg = godot::classes::StyleBoxFlat::new_gd();
-    bg.set_bg_color(Color::from_rgba(0.05, 0.05, 0.08, 0.9));
+    bg.set_bg_color(theme::alpha(theme::COL_PIT, 0.9));
     let mut fill = godot::classes::StyleBoxFlat::new_gd();
     fill.set_bg_color(theme::COL_XP);
     b.add_theme_stylebox_override("background", &bg);
@@ -222,14 +222,14 @@ impl Game {
             b.set_custom_minimum_size(Vector2::new(136.0, 27.0));
             b.add_child(&icon(&def.icon_key(), Vector2::new(4.0, 5.0)));
             let mut name = label(&def.name, "");
-            name.set_position(Vector2::new(23.0, 1.0));
+            name.set_position(Vector2::new(23.0, 5.0));
             name.set_size(Vector2::new(80.0, 12.0));
             name.set_clip_text(true);
             b.add_child(&name);
             let mut lv = label(&lvl.to_string(), "");
             lv.add_theme_color_override("font_color", theme::COL_ACCENT);
             lv.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
-            lv.set_position(Vector2::new(100.0, 1.0));
+            lv.set_position(Vector2::new(100.0, 5.0));
             lv.set_size(Vector2::new(32.0, 12.0));
             b.add_child(&lv);
             let mut bar = xp_bar(frac, 108.0, 3.0);
@@ -237,9 +237,10 @@ impl Game {
             b.add_child(&bar);
             let unspent = c.skills.unspent(&def.id);
             if unspent > 0 {
-                let mut u = small(&format!("+{unspent}"), theme::COL_GOOD);
-                u.set_position(Vector2::new(104.0, 10.0));
-                u.set_size(Vector2::new(28.0, 8.0));
+                let mut u = small(&format!("+{unspent}"), theme::good());
+                // Left of the level, on the same line.
+                u.set_position(Vector2::new(80.0, 5.0));
+                u.set_size(Vector2::new(34.0, 8.0));
                 u.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
                 b.add_child(&u);
             }
@@ -301,7 +302,7 @@ impl Game {
         pts.add_theme_color_override(
             "font_color",
             if unspent > 0 {
-                theme::COL_GOOD
+                theme::good()
             } else {
                 theme::COL_DIM
             },
@@ -323,7 +324,7 @@ impl Game {
             "Respec"
         });
         if m.confirm_respec {
-            respec.add_theme_color_override("font_color", theme::COL_BAD);
+            respec.add_theme_color_override("font_color", theme::bad());
         }
         respec.set_disabled(c.skills.points_spent(&def.id) == 0);
         respec
@@ -343,7 +344,7 @@ impl Game {
         canvas.set_custom_minimum_size(Vector2::new(TREE_W, TREE_H));
         canvas.set_clip_contents(true);
         let mut back_rect = ColorRect::new_alloc();
-        back_rect.set_color(Color::from_rgba(0.03, 0.03, 0.06, 0.55));
+        back_rect.set_color(theme::alpha(theme::COL_PIT, 0.55));
         back_rect.set_size(Vector2::new(TREE_W, TREE_H));
         back_rect.set_mouse_filter(MouseFilter::IGNORE);
         canvas.add_child(&back_rect);
@@ -359,7 +360,7 @@ impl Game {
                 if lvl >= req {
                     theme::COL_DIM
                 } else {
-                    Color::from_rgb(0.4, 0.4, 0.45)
+                    theme::COL_IRON
                 },
             );
             l.set_position(Vector2::new(2.0, f32::from(row) * CELL_H + 1.0));
@@ -375,9 +376,9 @@ impl Game {
                 let col = if pr && nr {
                     theme::COL_ACCENT
                 } else if pr {
-                    Color::from_rgb(0.70, 0.72, 0.78)
+                    theme::COL_IRON
                 } else {
-                    Color::from_rgb(0.36, 0.37, 0.46)
+                    theme::COL_IRON_DARK
                 };
                 let mut line = Line2D::new_alloc();
                 line.add_point(a + Vector2::new(0.0, NODE / 2.0));
@@ -398,7 +399,7 @@ impl Game {
             for w in members.windows(2) {
                 let (a, b) = (cell_center(w[0]), cell_center(w[1]));
                 let mid = (a + b) / 2.0;
-                let mut l = small("or", theme::COL_BAD);
+                let mut l = small("or", theme::bad());
                 l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
                 l.set_position(mid - Vector2::new(10.0, 5.0));
                 l.set_size(Vector2::new(20.0, 10.0));
@@ -431,7 +432,7 @@ impl Game {
                 b.set_icon_alignment(godot::global::HorizontalAlignment::CENTER);
             }
             b.set_modulate(match st {
-                NodeState::Locked => Color::from_rgba(0.68, 0.68, 0.74, 1.0),
+                NodeState::Locked => theme::TINT_LOCKED,
                 NodeState::Excluded => Color::from_rgba(0.7, 0.4, 0.4, 0.8),
                 NodeState::NoPoints => Color::from_rgba(0.85, 0.85, 0.85, 1.0),
                 _ => Color::WHITE,
@@ -467,7 +468,7 @@ impl Game {
             // (Clear of the row level marks on the left edge.)
             let x = (ctr.x - w / 2.0).clamp(18.0, TREE_W - w);
             nl.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            nl.set_position(Vector2::new(x, ctr.y + NODE / 2.0));
+            nl.set_position(Vector2::new(x, ctr.y + NODE / 2.0 + 3.0));
             nl.set_size(Vector2::new(w, 9.0));
             nl.set_clip_text(true);
             canvas.add_child(&nl);
@@ -507,7 +508,7 @@ impl Game {
                 if need > 0 {
                     out.push(txt(format!("XP {cur}/{need} to level {}", lvl + 1)));
                 } else {
-                    out.push(("Mastered (max level)".to_owned(), theme::COL_GOOD));
+                    out.push(("Mastered (max level)".to_owned(), theme::good()));
                 }
                 out.push(txt(format!(
                     "Tree: {} spent, {} unspent",
@@ -523,7 +524,7 @@ impl Game {
                             format!("Tree applies while wielding a {}", cl.name().to_lowercase())
                         },
                         if wielding {
-                            theme::COL_GOOD
+                            theme::good()
                         } else {
                             theme::COL_DIM
                         },
@@ -552,7 +553,7 @@ impl Game {
                 if rank > 0 {
                     out.push(dim("Now:".into()));
                     for l in describe_node(n, rank) {
-                        out.push((format!("  {l}"), theme::COL_GOOD));
+                        out.push((format!("  {l}"), theme::good()));
                     }
                 }
                 if rank < n.ranks {
@@ -575,13 +576,13 @@ impl Game {
                         .collect();
                     out.push((
                         format!("Choice: not with {}", others.join(", ")),
-                        theme::COL_BAD,
+                        theme::bad(),
                     ));
                 }
                 match c.skills.can_buy(&d.id, &n.id) {
-                    Ok(()) => out.push(("Enter / (A): learn".into(), theme::COL_GOOD)),
-                    Err(BuyError::MaxRank) => out.push(("Fully learned".into(), theme::COL_GOOD)),
-                    Err(e) => out.push((format!("Can't yet: {e}"), theme::COL_BAD)),
+                    Ok(()) => out.push(("Enter / (A): learn".into(), theme::good())),
+                    Err(BuyError::MaxRank) => out.push(("Fully learned".into(), theme::good())),
+                    Err(e) => out.push((format!("Can't yet: {e}"), theme::bad())),
                 }
                 if d.class.is_some_and(|cl| c.wielded() != Some(cl)) {
                     out.push(dim("(applies while wielding this weapon)".into()));

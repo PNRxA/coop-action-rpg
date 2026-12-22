@@ -60,8 +60,8 @@ All rates are in `skills.json` `xp` / `kill`:
   dashing in place gives nothing); a teleport doesn't count.
 - **Flat sources** (chests, discoveries, forge work, revives) grow with the skill's level
   (`level_scale_pct`) so they stay meaningful.
-- **Respawn loop** (resting revives every enemy): farming the same enemies is ordinary play at
-  matched level; once a skill outgrows the zone, diminishing returns cut kill and hit XP to
+- **Respawn loop** (resting, and only resting, revives fallen enemies): rest, clear, rest is
+  ordinary play at matched level; once a skill outgrows the zone, diminishing returns cut kill and hit XP to
   `dim_min_pct`, so resting next to a low zone is not an XP engine.
 - The balance simulation (below) asserts that the capped trickles alone need many hours
   (`min_idle_hours`) to max a skill.
@@ -135,7 +135,7 @@ other screens.
 2. Feed it XP: a rate in `xp` and a call in the session glue (`self.skills_flat(...)`,
    `s.skills.trainer...` or `skills_grant_now` for menus/stations), or put it in
    `combat_level.terms` if it should count for Combat level.
-3. Draw `skill_<id>` in `tools/artgen/skill_art.py` (`SKILLS`), run
+3. Draw `skill_<id>` in `tools/artgen/redraw/icons_skills.py` and list it at the end of `icon_names.py`, run
    `python tools/artgen/generate.py ui` and `python tools/artgen/verify.py`.
 4. If its tree needs a new effect, add an `EffectKind` (kit/data.rs), a field + `add` arm in
    `kit/relic.rs` `RelicBonuses` (and `merged`), its text and icon category in
@@ -144,7 +144,7 @@ other screens.
 ## Balance
 
 `cargo test -p coop-client balance_sim -- --nocapture` prints: time to kill per zone (levels
-1-44) at matched Combat level with typical trees (basic swings, with abilities + relics,
+1-50 at matched Combat level, 51-58 at the level cap) with typical trees (basic swings, with abilities + relics,
 elites; Anvilbacks and Slagworms count with their hittable uptime), hits survived from full
-HP, both bosses solo, the progression pace (Combat-level milestones and a weapon skill to 50) and the idle
+HP, every boss solo, what forged tier IV and V sets do at the cap, the progression pace (Combat-level milestones and a weapon skill to 50) and the idle
 caps, with bounds in `crates/client/data/balance.json` `sim`.

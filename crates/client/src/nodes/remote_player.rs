@@ -108,10 +108,10 @@ impl RemotePlayer {
         bar_root.set_position(Vector2::new(-12.0, -50.0));
         let mut back = Polygon2D::new_alloc();
         back.set_polygon(&rect_points([-1.0, -1.0, 26.0, 5.0]));
-        back.set_color(Color::from_rgba8(15, 10, 20, 220));
+        back.set_color(super::theme::alpha(super::theme::COL_PIT, 0.86));
         let mut fill = Polygon2D::new_alloc();
         fill.set_polygon(&rect_points([0.0, 0.0, 24.0, 3.0]));
-        fill.set_color(Color::from_rgba8(90, 220, 110, 255));
+        fill.set_color(super::theme::COL_HP_OK);
         bar_root.add_child(&back);
         bar_root.add_child(&fill);
 
@@ -298,11 +298,11 @@ impl RemotePlayer {
         if let Some(fill) = &mut self.bar_fill {
             fill.set_scale(Vector2::new(frac.max(0.001), 1.0));
             fill.set_color(if frac > 0.5 {
-                Color::from_rgba8(90, 220, 110, 255)
+                super::theme::COL_HP_OK
             } else if frac > 0.25 {
-                Color::from_rgba8(240, 200, 70, 255)
+                super::theme::COL_HP_LOW
             } else {
-                Color::from_rgba8(235, 70, 70, 255)
+                super::theme::COL_HP_CRIT
             });
         }
         let text = if downed && self.being_revived {
@@ -321,7 +321,7 @@ impl RemotePlayer {
                 changed = true;
             }
             l.set_modulate(if downed {
-                Color::from_rgba8(255, 120, 120, 255)
+                super::theme::bad()
             } else {
                 Color::WHITE
             });

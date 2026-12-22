@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 
 use coop_protocol::{ClientMsg, GameEvent, PlayerId};
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, HBoxContainer, Input, Label, Line2D, Node2D, Sprite2D,
-    TextureRect, VBoxContainer,
+    CanvasLayer, ColorRect, Control, HBoxContainer, Input, Label, Line2D, Node2D, PanelContainer,
+    Sprite2D, TextureRect, VBoxContainer,
 };
 use godot::prelude::*;
 
@@ -100,6 +100,8 @@ struct GameView {
     fill: Gd<ColorRect>,
     info: Gd<Label>,
     prompts: Gd<VBoxContainer>,
+    /// The backing around `prompts`.
+    prompt_panel: Gd<PanelContainer>,
     prompt_key: String,
 }
 
@@ -128,52 +130,54 @@ impl GameView {
             &mut root,
             Vector2::new(x0 - 2.0, -2.0),
             Vector2::new(BAR_W + 4.0, BAR_H + 4.0),
-            Color::from_rgba8(12, 10, 20, 230),
+            theme::alpha(theme::COL_PIT, 0.9),
         );
         let bar = rect(
             &mut root,
             Vector2::new(x0, 0.0),
             Vector2::new(BAR_W, BAR_H),
-            Color::from_rgba8(52, 46, 66, 255),
+            theme::COL_WELL,
         );
         let fill = rect(
             &mut root,
             Vector2::new(x0, 0.0),
             Vector2::new(0.0, BAR_H),
-            Color::from_rgba8(110, 200, 140, 255),
+            theme::good(),
         );
         let zone = rect(
             &mut root,
             Vector2::new(x0, 0.0),
             Vector2::new(1.0, BAR_H),
-            Color::from_rgba8(230, 170, 60, 255),
+            theme::COL_PROGRESS,
         );
         let perfect = rect(
             &mut root,
             Vector2::new(x0, 0.0),
             Vector2::new(1.0, BAR_H),
-            Color::from_rgba8(255, 240, 160, 255),
+            theme::COL_HOT,
         );
         let marker = rect(
             &mut root,
             Vector2::new(x0, -2.0),
             Vector2::new(2.0, BAR_H + 4.0),
-            Color::from_rgba8(250, 250, 255, 255),
+            theme::COL_TEXT,
         );
         let mut info = Label::new_alloc();
         info.set_position(Vector2::new(x0 - 8.0, BAR_H + 2.0));
         info.set_size(Vector2::new(BAR_W + 16.0, 10.0));
         info.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         info.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        info.add_theme_color_override("font_outline_color", Color::BLACK);
+        info.add_theme_color_override("font_outline_color", theme::COL_INK);
         info.add_theme_constant_override("outline_size", 2);
         crate::nodes::theme::text_shadow(&mut info);
         theme::use_outline_font(&mut info);
         root.add_child(&info);
         let mut prompts = VBoxContainer::new_alloc();
-        prompts.set_position(Vector2::new(x0 - 6.0, -19.0));
         prompts.add_theme_constant_override("separation", 1);
-        root.add_child(&prompts);
+        let mut prompt_panel = glyphs::prompt_panel(&prompts);
+        theme::apply(&mut prompt_panel);
+        prompt_panel.set_visible(false);
+        root.add_child(&prompt_panel);
         Self {
             root,
             bar,
@@ -183,6 +187,7 @@ impl GameView {
             fill,
             info,
             prompts,
+            prompt_panel,
             prompt_key: String::new(),
         }
     }
@@ -195,6 +200,8 @@ impl GameView {
         }
         self.prompt_key = key;
         for mut c in self.prompts.get_children().iter_shared() {
+            // Out of the box at once, so the backing below is sized for the new lines only.
+            self.prompts.remove_child(&c);
             c.queue_free();
         }
         for (action, text) in lines {
@@ -207,7 +214,7 @@ impl GameView {
             l.set_text(*text);
             l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
             l.add_theme_color_override("font_color", theme::COL_TEXT);
-            l.add_theme_color_override("font_outline_color", Color::BLACK);
+            l.add_theme_color_override("font_outline_color", theme::COL_INK);
             l.add_theme_constant_override("outline_size", 2);
             crate::nodes::theme::text_shadow(&mut l);
             theme::use_outline_font(&mut l);
@@ -215,8 +222,10 @@ impl GameView {
             self.prompts.add_child(&row);
         }
         let n = lines.len() as f32;
-        self.prompts
-            .set_position(Vector2::new(-BAR_W / 2.0 - 6.0, -4.0 - 15.0 * n));
+        self.prompt_panel.set_visible(!lines.is_empty());
+        self.prompt_panel
+            .set_position(Vector2::new(-BAR_W / 2.0 - 10.0, -6.0 - 15.0 * n));
+        self.prompt_panel.reset_size();
     }
 
     fn show(&mut self, v: View) {
@@ -256,14 +265,14 @@ impl GameView {
                 self.fill.set_size(Vector2::new(ripe * BAR_W, BAR_H));
                 let open = ripe >= threshold;
                 self.fill.set_color(if open {
-                    Color::from_rgba8(150, 240, 120, 255)
+                    theme::good()
                 } else {
-                    Color::from_rgba8(80, 140, 90, 255)
+                    theme::good().darkened(0.4)
                 });
                 self.zone.set_position(Vector2::new(at(threshold), 0.0));
                 self.zone
                     .set_size(Vector2::new((1.0 - threshold) * BAR_W, BAR_H));
-                self.zone.set_color(Color::from_rgba8(230, 170, 60, 120));
+                self.zone.set_color(theme::alpha(theme::COL_PROGRESS, 0.47));
                 hide(&mut self.perfect);
                 self.marker.set_position(Vector2::new(at(ripe) - 1.0, -2.0));
                 let b = if bruises > 0 {
@@ -283,18 +292,18 @@ impl GameView {
             } => {
                 self.zone.set_position(Vector2::new(at(lo), 0.0));
                 self.zone.set_size(Vector2::new((hi - lo) * BAR_W, BAR_H));
-                self.zone.set_color(Color::from_rgba8(90, 200, 230, 200));
+                self.zone.set_color(theme::alpha(theme::COL_LINK, 0.8));
                 hide(&mut self.perfect);
                 self.fill
                     .set_size(Vector2::new((1.0 - dist.min(1.0)) * BAR_W, 2.0));
                 self.fill.set_position(Vector2::new(x0, BAR_H + 1.0));
-                self.fill.set_color(Color::from_rgba8(110, 200, 140, 255));
+                self.fill.set_color(theme::good());
                 self.marker
                     .set_position(Vector2::new(at(tension) - 1.0, -2.0));
                 self.marker.set_color(if tension > hi {
-                    Color::from_rgba8(255, 90, 70, 255)
+                    theme::bad()
                 } else {
-                    Color::from_rgba8(250, 250, 255, 255)
+                    theme::COL_TEXT
                 });
                 let mut t = if pulling {
                     "It pulls!".to_owned()
@@ -314,9 +323,9 @@ impl GameView {
             } => {
                 self.fill.set_size(Vector2::new(left * BAR_W, BAR_H));
                 self.fill.set_color(if left < 0.3 {
-                    Color::from_rgba8(240, 120, 80, 255)
+                    theme::bad()
                 } else {
-                    Color::from_rgba8(110, 200, 140, 255)
+                    theme::good()
                 });
                 hide(&mut self.zone);
                 hide(&mut self.perfect);
@@ -517,15 +526,45 @@ fn just(action: &str) -> bool {
     Input::singleton().is_action_just_pressed(action)
 }
 
+thread_local! {
+    /// Settings -> Access -> Fishing reel: Tap to toggle keeps reeling between taps.
+    static REEL_LATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The reel's prompt follows Settings -> Access -> Fishing reel.
+fn reel_prompts(mut p: Vec<(&'static str, &'static str)>) -> Vec<(&'static str, &'static str)> {
+    if crate::nodes::prefs::access().reel == crate::logic::prefs::HoldMode::Toggle {
+        for (_, what) in &mut p {
+            if *what == "hold: reel" {
+                *what = "tap: reel on / off";
+            }
+        }
+    }
+    p
+}
+
 /// Real input for a check.
 fn read_game_input() -> GameInput {
     let i = Input::singleton();
     let dir = Dir::ALL
         .into_iter()
         .find(|d| i.is_action_just_pressed(d.action()));
+    let primary = i.is_action_just_pressed("attack");
+    let primary_held =
+        if crate::nodes::prefs::access().reel == crate::logic::prefs::HoldMode::Toggle {
+            REEL_LATCH.with(|l| {
+                if primary {
+                    l.set(!l.get());
+                    godot_print!("[prof] reel toggled: {}", l.get());
+                }
+                l.get()
+            })
+        } else {
+            i.is_action_pressed("attack")
+        };
     GameInput {
-        primary: i.is_action_just_pressed("attack"),
-        primary_held: i.is_action_pressed("attack"),
+        primary,
+        primary_held,
         secondary: i.is_action_just_pressed("jump"),
         dir,
     }
@@ -746,7 +785,7 @@ impl Game {
                 if n.sparkle_t <= 0.0 {
                     n.sparkle_t = 1.6;
                     let at = n.pos;
-                    s.combat.fx.bind_mut().sparkle(at);
+                    s.combat.fx.bind_mut().play("glint_rich", "", at, 1.0);
                 }
             }
         }
@@ -889,7 +928,7 @@ impl Game {
             _ => catch,
         };
         let mut view = GameView::new(&mut s.prof.world_ui, pos - V2::new(0.0, 52.0));
-        view.set_prompts(&game.prompts());
+        view.set_prompts(&reel_prompts(game.prompts()));
         let line = (def.game == GameKind::Reel).then(|| {
             let mut l = Line2D::new_alloc();
             l.set_width(1.0);
@@ -974,6 +1013,9 @@ impl Game {
             read_game_input()
         };
         let st = a.game.tick(dt, input);
+        if st != Status::Running {
+            REEL_LATCH.with(|l| l.set(false));
+        }
         if let Some(hit) = a.game.take_hit() {
             let crystal = kind.ends_with("_seam");
             self.prof_hit_fx(s, def.game, pos, hit, crystal);
@@ -988,7 +1030,7 @@ impl Game {
             true,
         );
         a.view.show(a.game.view());
-        a.view.set_prompts(&a.game.prompts());
+        a.view.set_prompts(&reel_prompts(a.game.prompts()));
         // Fishing line from the player to the pool, bobbing.
         if let Some(l) = &mut a.line {
             let hand = feet - V2::new(-6.0 * f32::from(s.player.bind().facing()), 18.0);
@@ -1279,7 +1321,7 @@ impl Game {
                 godot_print!("[prof] ate {} for {secs:.0} s: {:?}", c.name, e.describe());
                 s.rpg.hud.push(
                     &format!("{}: {}", c.name, e.describe().join(", ")),
-                    theme::COL_GOOD,
+                    theme::good(),
                 );
                 audio::play(crate::logic::audio::ev::HEAL);
                 self.apply_character(s);
@@ -1341,7 +1383,7 @@ impl Game {
         let b = self.character.bonuses().prof_of(&c.skill);
         let attack = self.character.combat().attack;
         let pct = c.power * (if fine { 120 } else { 100 } + b.buff_power_pct) / 100;
-        let damage = (attack * pct / 100).max(1);
+        let damage = self.test_hit_mul((attack * pct / 100).max(1));
         let targets: Vec<(coop_protocol::EntityId, V2)> = s
             .enemies
             .iter()
@@ -1451,7 +1493,7 @@ impl Game {
         );
         s.rpg.hud.push(
             &format!("{} served - everyone nearby eats", c.name),
-            theme::COL_GOOD,
+            theme::good(),
         );
         s.combat.fx.bind_mut().sparkle(pos);
         audio::play(crate::logic::audio::ev::HEAL);
@@ -1559,7 +1601,7 @@ impl Game {
                 );
                 s.rpg
                     .hud
-                    .push(&format!("{who} shared a {}", c.name), theme::COL_GOOD);
+                    .push(&format!("{who} shared a {}", c.name), theme::good());
                 s.combat.fx.bind_mut().sparkle(feet);
             }
             _ => {}
@@ -1580,7 +1622,7 @@ impl Game {
         l.set_text(&format!("+{count}"));
         l.set_position(Vector2::new(3.0, -7.0));
         l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        l.add_theme_color_override("font_outline_color", Color::BLACK);
+        l.add_theme_color_override("font_outline_color", theme::COL_INK);
         l.add_theme_constant_override("outline_size", 2);
         crate::nodes::theme::text_shadow(&mut l);
         theme::use_outline_font(&mut l);
@@ -1672,7 +1714,7 @@ impl Game {
                 format!("{:.0}s", left.ceil())
             });
             l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            l.add_theme_color_override("font_outline_color", Color::BLACK);
+            l.add_theme_color_override("font_outline_color", theme::COL_INK);
             l.add_theme_constant_override("outline_size", 2);
             crate::nodes::theme::text_shadow(&mut l);
             row.add_child(&l);
@@ -1703,6 +1745,6 @@ impl Game {
 }
 
 fn ui_bad(s: &mut Session, text: &str) {
-    s.rpg.hud.push(text, theme::COL_BAD);
+    s.rpg.hud.push(text, theme::bad());
     audio::play(crate::logic::audio::ev::UI_CANCEL);
 }

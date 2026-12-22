@@ -1,6 +1,6 @@
 """The cosmetics catalogue (`godot/data/cosmetics.json`) plus its art that is not a paper-doll
-layer: wardrobe thumbnails (`ui/cosmetics/thumbs.png`), companion sheets (`companions/`),
-nameplate badges (`ui/cosmetics/badges.png`).
+layer: wardrobe thumbnails (`ui/cosmetics/thumbs.png`) and companion sheets (`companions/`). The
+nameplate badges (`ui/cosmetics/badges.png`) are drawn in redraw/ui_marks.py.
 
 Every paper-doll variant is one catalogue item (`<layer>_NN`, the same id as in
 `characters/parts.json`) with a display name, a wardrobe category, its set, default dyes and how
@@ -10,7 +10,6 @@ it is earned (`source`). The game embeds the same JSON as its fallback
 from __future__ import annotations
 
 import json
-import math
 import os
 import re
 
@@ -18,13 +17,10 @@ import numpy as np
 from PIL import Image
 
 import parts as P
-import raster as R
 import rig
-from palette import hx
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
-DATA = os.path.join(REPO, "godot", "data", "cosmetics.json")
 
 SLOT = {"cape": "Cape", "body": "Body", "bottom": "Bottom", "top": "Top", "face": "Face",
         "hair": "Hair", "headgear": "Headgear", "weapon": "Weapon", "brows": "Brows",
@@ -46,6 +42,9 @@ def dye_table():
     out = {}
     for m in re.finditer(r'mk_dye\("([a-z_]+)", "[^"]*", (\d+), (\d+), (\d+)', src):
         out[m.group(1)] = (int(m.group(2)), int(m.group(3)), int(m.group(4)))
+    # the Slackwater's dyes, in case the art is built before the game's list has them
+    out.setdefault("drowned_light", (230, 255, 128))
+    out.setdefault("coral_rust", (208, 110, 88))
     return out
 
 
@@ -142,10 +141,27 @@ SETS = [
     ("seal_bearer", "Seal-Bearer", "endgame:trials",
      [("headgear", "Seal-Bearer's Circlet"), ("cape", "Twinlock Mantle"), ("top", "Gloamwalker Coat")],
      ["teal", "charcoal", "lantern_gold"]),
+    ("falselight", "Falselight", "boss:falselight",
+     [("headgear", "Beacon Crown"), ("top", "Lampkeeper's Shell Coat"), ("cape", "Lighthouse Pack")],
+     ["shell_bone", "coral_rust", "drowned_light"]),
+    ("saltworn", "Saltworn", "biome:tide",
+     [("headgear", "Saltworn Tricorn"), ("top", "Saltworn Oilcoat"), ("bottom", "Saltworn Breeches"),
+      ("hip", "Glass Float"), ("face_acc", "Barnacle Half-Mask")],
+     ["wine", "shell_bone", "seafoam"]),
+    ("ferryfolk", "Ferryfolk", "faction:ferryfolk",
+     [("headgear", "Ferrykeeper's Souwester"), ("top", "Ferrykeeper's Coat"), ("cape", "Tide-Net Cape"),
+      ("hip", "Pearl String")],
+     ["slate", "straw", "lantern_gold"]),
     ("foundry_hand", "Foundry Hand", "faction:foundry",
      [("headgear", "Foundry Soot Cap"), ("top", "Foundry Overalls"), ("face_acc", "Neck Scarf")],
      ["cornflower", "rust", "charcoal"]),
 ]
+
+# Pieces that wear their own dyes rather than their set's.
+ITEM_DYES = {
+    ("cape", "Tide-Net Cape"): ["seafoam", "straw", "drowned_light"],
+    ("hip", "Pearl String"): ["chalk", "drowned_light", "lantern_gold"],
+}
 
 # ---------------------------------------------------------------------------
 # Sources
@@ -205,6 +221,8 @@ BOSS_REWARDS = {
                    ("cape", "Ember-Hem Cloak"), ("badge", "flame"), ("companion", "ember_newt")],
     "soughmother": [("headgear", "Sough Cowl"), ("top", "Gill-Light Mantle"), ("bottom", "Undertow Tatters"),
                     ("cape", "Ray-Wing Cloak"), ("badge", "gale"), ("companion", "breath_wisp")],
+    "falselight": [("headgear", "Beacon Crown"), ("top", "Lampkeeper's Shell Coat"), ("cape", "Lighthouse Pack"),
+                   ("badge", "beacon"), ("companion", "drowned_wisp")],
 }
 SOUNDING_REWARDS = {   # deepest fathom of the Sounding ever cleared (character)
     5: [("cape", "Fathom Cloak")], 10: [("headgear", "Line-Walker's Lamp Hood")],
@@ -233,6 +251,11 @@ QUEST_REWARDS = {
     "shoulder_to_shoulder": [("plate", "warden")],
     "jorys_pack": [("hip", "Coin Purse")],
     "bottled_sparks": [("companion", "glow_moth")],
+    # the Slackwater (act 5)
+    "lantern_quay": [("headgear", "Ferrykeeper's Souwester")],
+    "dregs_salvage": [("cape", "Tide-Net Cape")],
+    "bell_ringer": [("companion", "ferry_crab")],
+    "the_last_crossing": [("top", "Ferrykeeper's Coat")],
 }
 BOUNTY_REWARDS = {   # bounties completed (account compendium)
     3: [("headgear", "Warden Kettle Helm")], 8: [("top", "Warden Brigandine")],
@@ -253,6 +276,7 @@ CRAFT_REWARDS = [   # (recipe id, station skill, level, inputs, (kind, id))
     ("tailor_moth_hat", "stillwork", 10, [[954, 3], [957, 2]], ("headgear", "Moth-Feather Hat")),
     ("tailor_soot_smudges", "stillwork", 1, [[955, 2]], ("face_acc", "Soot Smudges")),
     ("tailor_pattern_checks", "hearthcraft", 8, [[954, 4]], ("pattern", "checks")),
+    ("tailor_pearl_string", "anvilwork", 48, [[1004, 4], [978, 2], [1036, 1]], ("hip", "Pearl String")),
 ]
 DROP_SETS = {   # rare drops in a biome: per mille per kill
     "ruins": [("headgear", "Mossbound Hood"), ("top", "Mossbound Tunic"), ("bottom", "Mossbound Leggings"),
@@ -262,6 +286,8 @@ DROP_SETS = {   # rare drops in a biome: per mille per kill
     "foundry": [("cape", "Gloam Wings")],
     "gale": [("headgear", "Windwarden Hood"), ("top", "Windwarden Wrap"), ("bottom", "Windwarden Leggings"),
              ("cape", "Prayer-Cloth Streamer")],
+    "tide": [("headgear", "Saltworn Tricorn"), ("top", "Saltworn Oilcoat"), ("bottom", "Saltworn Breeches"),
+             ("hip", "Glass Float"), ("face_acc", "Barnacle Half-Mask")],
 }
 SECRETS = {
     "mirror_dance": [("face", "Glow-eyed"), ("body", "Glowing Antennae")],
@@ -299,12 +325,12 @@ PLATES = [   # nameplate / title styles: id, num, name, rgb, outline glow
 STANCES = [("steady", 0, "Steady", "idle"), ("relaxed", 1, "Hand on Hip", "idle_b"),
            ("proud", 2, "Arms Folded", "idle_c")]
 BADGES = ["lantern", "blade", "hammer", "staff", "boot", "shield", "heart", "anvil", "key", "coin", "compass",
-          "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom", "seal"]
+          "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom", "seal", "beacon"]
 BADGE_NAMES = {"lantern": "Lantern", "blade": "Crossed Blades", "hammer": "Hammer", "staff": "Staff",
                "boot": "Winged Boot", "shield": "Bark Shield", "heart": "Heart", "anvil": "Anvil", "key": "Key",
                "coin": "Coin", "compass": "Compass", "star": "Star", "crown": "Crown", "flame": "Flame",
                "moth": "Moth", "camera": "Snapshot", "leaf": "Leaf", "gale": "Gale Plume",
-               "fathom": "Fathom Line", "seal": "Trial Seal"}
+               "fathom": "Fathom Line", "seal": "Trial Seal", "beacon": "Falselight Beam"}
 
 COMPANIONS = [   # id, num, name, light rgb or None
     ("glow_moth", 1, "Glow-moth", (255, 220, 140)), ("potlid_crab", 2, "Pot-lid Crab", None),
@@ -312,6 +338,7 @@ COMPANIONS = [   # id, num, name, light rgb or None
     ("lantern_jelly", 5, "Lantern Jelly", (140, 220, 255)), ("pebble_snail", 6, "Pebble Snail", None),
     ("ember_newt", 7, "Ember Newt", (255, 120, 60)), ("ink_bat", 8, "Ink Bat", None),
     ("breath_wisp", 9, "Breath Wisp", (150, 240, 225)), ("fathom_ray", 10, "Fathom Ray", (150, 200, 255)),
+    ("drowned_wisp", 11, "Drowned Light", (230, 255, 128)), ("ferry_crab", 12, "Ferry Crab", (200, 240, 130)),
 ]
 
 
@@ -384,7 +411,8 @@ def hint(s):
     if k == "boss":
         return {"colossus": "First victory over the Lantern Colossus",
                 "kilnwraith": "First victory over the Kilnwraith",
-                "soughmother": "First victory over the Soughmother"}[s["boss"]]
+                "soughmother": "First victory over the Soughmother",
+                "falselight": "First victory over the Falselight"}[s["boss"]]
     if k == "quest":
         return "Quest reward"
     if k == "bounty":
@@ -396,7 +424,8 @@ def hint(s):
         return f"Craft it ({s['skill'].capitalize()} {s['level']})"
     if k == "drop":
         return {"ruins": "Rare find in the Mossy Ruins", "crystal": "Rare find in the Crystal Caverns",
-                "foundry": "Rare find in the Cinderworks", "gale": "Rare find in the Galewell"}[s["biome"]]
+                "foundry": "Rare find in the Cinderworks", "gale": "Rare find in the Galewell",
+                "tide": "Rare find in the Slackwater"}[s["biome"]]
     if k == "sounding":
         return f"The Sounding: clear fathom {s['level']}"
     if k == "trial":
@@ -412,6 +441,12 @@ def hint(s):
 # Catalogue
 # ---------------------------------------------------------------------------
 
+# Pieces per layer when act 5 began: later ones take their thumbnail cells after all of these, so
+# existing cells of thumbs.png keep their place.
+THUMB_BASE = {"cape": 26, "body": 10, "bottom": 30, "top": 44, "hip": 14, "face": 21, "mouth": 20, "brows": 10,
+              "face_acc": 17, "hair": 34, "headgear": 44, "weapon": 32}
+
+
 def catalogue():
     srcs = sources()
     set_of = {}
@@ -420,9 +455,10 @@ def catalogue():
         for layer, name in pieces:
             set_of.setdefault(by_name(layer, name), sid)
             set_dyes.setdefault(by_name(layer, name), dyes)
+    set_dyes.update({by_name(l, n): d for (l, n), d in ITEM_DYES.items()})
     free_ids = {by_name(l, n) for l, ns in FREE.items() for n in ns if any(e[0] == n for e in P.VARIANTS[l])}
     items = []
-    thumb = 0
+    thumb, late = 0, sum(THUMB_BASE.values())
     for layer in P.LAYERS:
         if layer == "hair_back":
             continue
@@ -438,8 +474,11 @@ def catalogue():
             else:
                 s = src("shop", price=200)
             it = {"id": iid, "slot": SLOT[layer], "variant": num, "name": entry[0],
-                  "category": CATEGORY[layer], "source": s, "hint": hint(s), "thumb": thumb}
-            thumb += 1
+                  "category": CATEGORY[layer], "source": s, "hint": hint(s), "thumb": thumb if i < THUMB_BASE[layer] else late}
+            if i < THUMB_BASE[layer]:
+                thumb += 1
+            else:
+                late += 1
             if iid in set_of:
                 it["set"] = set_of[iid]
             if iid in set_dyes:
@@ -499,7 +538,7 @@ def catalogue():
 
 THUMB = 32
 THUMB_ORIGIN = {"hair": (8, 2), "face": (12, 6), "mouth": (12, 6), "brows": (12, 6), "face_acc": (10, 4),
-                "headgear": (8, 0), "body": (8, 6), "top": (8, 12), "bottom": (8, 16), "cape": (0, 8),
+                "headgear": (8, 0), "body": (8, 6), "top": (8, 12), "bottom": (8, 16), "cape": (0, 6),
                 "hip": (8, 14), "weapon": (14, 10)}
 
 
@@ -541,11 +580,9 @@ def thumbnails(out_root, cat, dyes):
             look[layer] = (num, (255, 255, 255), dyes["tanbark"], d[2], 0)
         if layer == "weapon":
             look[layer] = (num, (255, 255, 255))
-        sheet, glow = C.compose(look)
-        r0, c0 = (1, 1) if layer == "cape" else (0, 0)
-        frame = C.over(C.cell(sheet, r0, c0), C.cell(glow, r0, c0))
+        frame = C.over(*C.compose(look, (1, 1) if layer == "cape" else (0, 0)))
         if layer in ("face", "mouth", "brows"):
-            small = frame[9:25, 18:34]
+            small = frame[14:30, 17:33]
             crop = np.repeat(np.repeat(small, 2, axis=0), 2, axis=1)
         else:
             ox, oy = THUMB_ORIGIN[layer]
@@ -562,167 +599,12 @@ def thumbnails(out_root, cat, dyes):
     Image.fromarray(atlas, "RGBA").save(os.path.join(d, "thumbs.png"))
 
 
-# ---------------------------------------------------------------------------
-# Badges (10x10)
-# ---------------------------------------------------------------------------
-
-BADGE = 10
-
-
-def _badge(name):
-    a = np.zeros((BADGE, BADGE, 4), dtype=np.uint8)
-    W_ = H_ = BADGE
-    ink = hx("1a1426")
-    gold, cream, red, teal, green, steel = hx("f5c45a"), hx("fbeaa6"), hx("d2533e"), hx("3fb3b8"), hx("8cc25a"), hx("b9c2cf")
-
-    def put(m, c):
-        a[m] = c
-
-    def outline(m):
-        ring = R.dilate(m, diag=True) & ~m
-        put(ring, ink)
-
-    if name == "lantern":
-        m = R.rect(W_, H_, 3, 3, 7, 8)
-        outline(m); put(m, gold); put(R.rect(W_, H_, 4, 4, 6, 7), cream); put(R.rect(W_, H_, 4, 1, 6, 2), ink)
-    elif name in ("blade", "staff", "hammer"):
-        m = R.line(W_, H_, (1.5, 8.5), (8.5, 1.5))
-        if name == "blade":
-            m |= R.line(W_, H_, (1.5, 1.5), (8.5, 8.5))
-        outline(m); put(m, steel)
-        if name == "hammer":
-            h = R.rect(W_, H_, 5, 1, 9, 4)
-            outline(h); put(h, steel)
-        if name == "staff":
-            put(R.ellipse(W_, H_, 7.5, 2.5, 1.6, 1.6), teal)
-    elif name == "boot":
-        m = R.rect(W_, H_, 3, 2, 6, 8) | R.rect(W_, H_, 3, 6, 9, 8)
-        outline(m); put(m, red); put(R.line(W_, H_, (1.5, 3.5), (2.5, 5.5)), cream)
-    elif name == "shield":
-        m = R.polygon(W_, H_, [(2, 1.5), (8, 1.5), (8, 5), (5, 9), (2, 5)])
-        outline(m); put(m, hx("7a4c36")); put(R.line(W_, H_, (5, 2), (5, 8)), green)
-    elif name == "heart":
-        m = R.ellipse(W_, H_, 3.5, 3.8, 2, 2) | R.ellipse(W_, H_, 6.5, 3.8, 2, 2) | R.polygon(W_, H_, [(1.6, 4.4), (8.4, 4.4), (5, 8.8)])
-        outline(m); put(m, red); put(R.rect(W_, H_, 3, 3, 4, 4), cream)
-    elif name == "anvil":
-        m = R.rect(W_, H_, 1, 3, 9, 5) | R.rect(W_, H_, 3, 5, 7, 7) | R.rect(W_, H_, 2, 7, 8, 9)
-        outline(m); put(m, steel)
-    elif name == "key":
-        m = R.ellipse(W_, H_, 3, 3.5, 2, 2) | R.rect(W_, H_, 4, 3, 9, 5) | R.rect(W_, H_, 7, 5, 9, 7)
-        outline(m); put(m, gold); put(R.rect(W_, H_, 2, 3, 4, 4), ink)
-    elif name == "coin":
-        m = R.ellipse(W_, H_, 5, 5, 3.6, 3.6)
-        outline(m); put(m, gold); put(R.rect(W_, H_, 4, 3, 6, 7), cream)
-    elif name == "compass":
-        m = R.ellipse(W_, H_, 5, 5, 3.6, 3.6)
-        outline(m); put(m, cream); put(R.polygon(W_, H_, [(5, 1.8), (6, 5), (5, 8.2), (4, 5)]), red)
-    elif name == "star":
-        m = R.polygon(W_, H_, [(5, 0.8), (6.2, 3.8), (9.2, 4), (6.8, 6), (7.6, 9), (5, 7.4), (2.4, 9), (3.2, 6),
-                                (0.8, 4), (3.8, 3.8)])
-        outline(m); put(m, gold)
-    elif name == "crown":
-        m = R.polygon(W_, H_, [(1, 8), (1, 3), (3, 5), (5, 2), (7, 5), (9, 3), (9, 8)])
-        outline(m); put(m, gold); put(R.rect(W_, H_, 4, 6, 6, 7), red)
-    elif name == "flame":
-        m = R.polygon(W_, H_, [(5, 0.8), (8, 5), (7, 8.8), (3, 8.8), (2, 5), (4, 4)])
-        outline(m); put(m, hx("ef8d3c")); put(R.ellipse(W_, H_, 5, 6.6, 1.2, 1.6), cream)
-    elif name == "moth":
-        m = R.ellipse(W_, H_, 3, 4, 2.2, 2.6) | R.ellipse(W_, H_, 7, 4, 2.2, 2.6) | R.rect(W_, H_, 4, 3, 6, 9)
-        outline(m); put(m, hx("9a86a8")); put(R.rect(W_, H_, 4, 3, 6, 9), ink); put(R.rect(W_, H_, 2, 3, 3, 4), cream)
-        put(R.rect(W_, H_, 7, 3, 8, 4), cream)
-    elif name == "camera":
-        m = R.rect(W_, H_, 1, 3, 9, 8) | R.rect(W_, H_, 3, 2, 5, 3)
-        outline(m); put(m, steel); put(R.ellipse(W_, H_, 5, 5.5, 1.6, 1.6), teal)
-    elif name == "gale":
-        m = R.polygon(W_, H_, [(2, 8.5), (3, 4), (6, 1.2), (8.6, 2), (6.5, 5.5), (4, 8.8)])
-        outline(m); put(m, hx("a8c4d0")); put(R.line(W_, H_, (2.5, 8.5), (7.5, 2.2)), hx("f2f4ee"))
-        put(R.rect(W_, H_, 6, 6, 7, 7), teal)
-    elif name == "fathom":
-        m = R.rect(W_, H_, 4, 0, 5, 5) | R.rect(W_, H_, 3, 5, 6, 8)
-        outline(m); put(R.rect(W_, H_, 4, 0, 5, 5), hx("e8a0ae")); put(R.rect(W_, H_, 3, 5, 6, 8), hx("cfd0d0"))
-        put(R.rect(W_, H_, 4, 6, 5, 7), hx("8ff0e0"))
-    elif name == "seal":
-        m = R.ellipse(W_, H_, 5, 5, 3.6, 3.6)
-        outline(m); put(m, hx("8a5a2a")); put(R.ellipse(W_, H_, 5, 5, 2.6, 2.6), gold)
-        put(R.ellipse(W_, H_, 5, 5, 1.2, 1.2), teal); put(R.rect(W_, H_, 5, 2, 5, 3), cream)
-    elif name == "leaf":
-        m = R.ellipse(W_, H_, 5, 5, 2.4, 4.2, 0.7)
-        outline(m); put(m, green); put(R.line(W_, H_, (2.5, 7.5), (7.5, 2.5)), hx("2f5a3f"))
-    return a
-
-
-def badges(out_root):
-    atlas = np.zeros((BADGE, BADGE * len(BADGES), 4), dtype=np.uint8)
-    for k, b in enumerate(BADGES):
-        atlas[:, k * BADGE:(k + 1) * BADGE] = _badge(b)
-    d = os.path.join(out_root, "ui", "cosmetics")
-    os.makedirs(d, exist_ok=True)
-    Image.fromarray(atlas, "RGBA").save(os.path.join(d, "badges.png"))
-
-
-# ---------------------------------------------------------------------------
-# The dressing mirror prop (hub): 32x48, anchor (16, 46), 4-frame shimmer
-# ---------------------------------------------------------------------------
-
-def mirror_sheet():
-    from palette import INK, WOOD_D, WOOD, WOOD_L, GOLD, GOLD_L, CREAM, TEAL_D, TEAL, CYAN, AQUA, WHITE, MIST
-    W_, H_ = 32, 48
-    out = np.zeros((H_, W_ * 4, 4), dtype=np.uint8)
-    for f in range(4):
-        a = np.zeros((H_, W_, 4), dtype=np.uint8)
-
-        def put(m, c):
-            a[m] = c
-        frame = R.ellipse(W_, H_, 16, 19, 10.5, 15.5)
-        glass = R.ellipse(W_, H_, 16, 19, 8.0, 13.0)
-        legs = R.line(W_, H_, (9, 33), (6, 46)) | R.line(W_, H_, (23, 33), (26, 46)) | R.line(W_, H_, (16, 34), (16, 46))
-        legs = R.dilate(legs)
-        put(R.dilate(legs) & ~legs, INK)
-        put(legs, WOOD)
-        put(R.dilate(frame, diag=True) & ~frame, INK)
-        put(frame, WOOD)
-        put(frame & ~R.shift(frame, 0, 1), WOOD_L)
-        put(frame & ~R.shift(frame, 0, -1), WOOD_D)
-        # brass ornaments
-        for (x, y) in ((16, 3), (16, 35), (5, 19), (27, 19)):
-            put(R.ellipse(W_, H_, x, y, 1.6, 1.6), GOLD)
-            put(R.ellipse(W_, H_, x - 0.4, y - 0.4, 0.6, 0.6), GOLD_L)
-        put(glass, TEAL_D)
-        put(glass & R.ellipse(W_, H_, 15, 17, 6.5, 11.0), TEAL)
-        # a moving highlight band
-        band = R.polygon(W_, H_, [(6 + f * 5, 30), (10 + f * 5, 30), (16 + f * 5, 6), (12 + f * 5, 6)]) & glass
-        put(band, CYAN)
-        put(band & R.shift(band, 1, 0) & ~R.shift(band, -1, 0), AQUA)
-        put(R.ellipse(W_, H_, 12, 11, 1.2, 2.0) & glass, WHITE)
-        put(R.ellipse(W_, H_, 19, 27, 0.8, 0.8) & glass, MIST)
-        a[0, :] = 0
-        a[47, :] = 0
-        out[:, f * W_:(f + 1) * W_] = a
-    return out
-
-
-def mirror(out_root):
-    d = os.path.join(out_root, "props")
-    Image.fromarray(mirror_sheet(), "RGBA").save(os.path.join(d, "dressing_mirror.png"))
-    pj = os.path.join(d, "props.json")
-    props = json.load(open(pj))
-    props["dressing_mirror"] = {
-        "sheet": "res://assets/props/dressing_mirror.png", "cell": [32, 48], "columns": 4,
-        "anchor": [16, 46], "collision": None,
-        "animations": {"idle": {"row": 0, "frames": 4, "fps": 4, "loop": True}},
-        "note": "hub dressing mirror: opens the dressing room (tools/artgen/cos_catalog.py)"}
-    with open(pj, "w") as f:
-        json.dump(props, f, indent=2)
-
-
 def build(out_root):
     import companions_art
-    mirror(out_root)
     cat = catalogue()
-    with open(DATA, "w") as f:
+    with open(os.path.join(out_root, "..", "data", "cosmetics.json"), "w") as f:
         json.dump(cat, f, indent=1)
         f.write("\n")
     thumbnails(out_root, cat, dye_table())
-    badges(out_root)
     companions_art.build(out_root)
     return cat

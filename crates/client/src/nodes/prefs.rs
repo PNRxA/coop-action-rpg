@@ -9,12 +9,11 @@
 use std::cell::{Cell, RefCell};
 
 use godot::classes::display_server::WindowMode as GdWindowMode;
-use godot::classes::window::ContentScaleStretch;
 use godot::classes::{
     DisplayServer, INode, InputEvent, InputEventJoypadButton, InputEventJoypadMotion,
     InputEventKey, InputEventMouseButton, InputEventMouseMotion, InputMap, ProjectSettings,
 };
-use godot::global::{JoyAxis, JoyButton, Key};
+use godot::global::{JoyAxis, JoyButton, Key, MouseButton};
 use godot::prelude::*;
 
 use crate::logic::bindings::{ACTIONS, Bind, Device};
@@ -24,6 +23,14 @@ pub const SETTINGS_PATH: &str = "user://settings.json";
 
 thread_local! {
     static PATH: RefCell<String> = RefCell::new(SETTINGS_PATH.to_owned());
+    /// Mouse wheel steps seen since the last [`take_wheel`] (down positive).
+    static WHEEL: Cell<i32> = const { Cell::new(0) };
+}
+
+/// Mouse wheel steps since the last call (down / right positive, up / left negative).
+/// The wheel comes as momentary button events, so it is counted as they pass, not polled.
+pub fn take_wheel() -> i32 {
+    WHEEL.with(|w| w.replace(0))
 }
 
 /// `user://settings.json`, or `user://settings_<profile>.json` with `--profile=<name>` (so
@@ -49,6 +56,9 @@ fn pick_path() {
         }
     }
 }
+/// Actions and the events that trigger them.
+type TakenEvents = Vec<(StringName, Vec<Gd<InputEvent>>)>;
+
 const BASE: Vector2i = Vector2i::new(640, 360);
 
 thread_local! {
@@ -62,6 +72,9 @@ thread_local! {
     /// Rebinding: waiting for an input of this device; the captured bind lands in `CAPTURED`.
     static CAPTURE: Cell<Option<Device>> = const { Cell::new(None) };
     static CAPTURED: Cell<Option<CaptureResult>> = const { Cell::new(None) };
+    /// The developer tools have the input: every action's events, taken out of the input map.
+    static BLANKED: RefCell<Option<TakenEvents>> =
+        const { RefCell::new(None) };
     /// Frame the last capture ended (its key press must not also act as "back").
     static CAPTURE_END: Cell<u64> = const { Cell::new(0) };
 }
@@ -91,7 +104,27 @@ pub fn load() {
         return;
     }
     pick_path();
-    let s = Settings::from_json(&read_settings_text());
+    let mut s = Settings::from_json(&read_settings_text());
+    // `--graphics=low|medium|high`: a preset for this run only (perf harness scenes).
+    let args = godot::classes::Os::singleton().get_cmdline_user_args();
+    if let Some(p) = args
+        .as_slice()
+        .iter()
+        .find_map(|a| a.to_string().strip_prefix("--graphics=").map(str::to_owned))
+    {
+        use crate::logic::prefs::{Graphics, GraphicsPreset};
+        let preset = match p.as_str() {
+            "low" => Some(GraphicsPreset::Low),
+            "medium" => Some(GraphicsPreset::Medium),
+            "high" => Some(GraphicsPreset::High),
+            _ => None,
+        };
+        if let Some(preset) = preset {
+            s.graphics = Graphics::preset(preset);
+            s.video.lighting = Graphics::preset_lighting(preset);
+            godot_print!("[settings] graphics preset {preset:?} for this run (--graphics)");
+        }
+    }
     SETTINGS.with(|c| *c.borrow_mut() = Some(s));
     apply_bindings();
     apply_video();
@@ -111,12 +144,33 @@ fn with<R>(f: impl FnOnce(&Settings) -> R) -> R {
 
 /// Changes settings, saves them and re-applies what changed.
 pub fn update(f: impl FnOnce(&mut Settings)) {
+    if change(f) {
+        save(&get());
+    }
+}
+
+/// Changes and applies settings without saving them (a window change waiting for "Keep").
+pub fn update_unsaved(f: impl FnOnce(&mut Settings)) {
+    change(f);
+}
+
+/// Saves the current settings (after "Keep").
+pub fn save_now() {
+    save(&get());
+}
+
+/// Screens the display server knows (1 headless).
+pub fn screen_count() -> i32 {
+    DisplayServer::singleton().get_screen_count().max(1)
+}
+
+fn change(f: impl FnOnce(&mut Settings)) -> bool {
     let before = get();
     let mut s = before.clone();
     f(&mut s);
     s.sanitize();
     if s == before {
-        return;
+        return false;
     }
     SETTINGS.with(|c| *c.borrow_mut() = Some(s.clone()));
     if s.controls != before.controls {
@@ -125,10 +179,19 @@ pub fn update(f: impl FnOnce(&mut Settings)) {
     if s.video != before.video {
         apply_video();
     }
+    if s.video.large_text != before.video.large_text
+        || s.access.high_contrast != before.access.high_contrast
+    {
+        super::theme::refresh();
+        bump();
+    }
+    if s.input.deadzone != before.input.deadzone {
+        apply_bindings();
+    }
     if s.gameplay.prompts != before.gameplay.prompts {
         bump();
     }
-    save(&s);
+    true
 }
 
 fn save(s: &Settings) {
@@ -179,6 +242,73 @@ pub fn lighting() -> crate::logic::prefs::LightingQuality {
     with(|s| s.video.lighting)
 }
 
+/// Graphics quality options (read every frame by lighting, effects and the backdrop; no
+/// allocation).
+pub fn particles() -> f32 {
+    with(|s| s.graphics.particles)
+}
+
+pub fn parallax() -> crate::logic::prefs::ParallaxMode {
+    with(|s| s.graphics.parallax)
+}
+
+pub fn ambient() -> bool {
+    with(|s| s.graphics.ambient)
+}
+
+pub fn detail() -> bool {
+    with(|s| s.graphics.detail)
+}
+
+/// What the display layout depends on (read every frame by `nodes::display`; no allocation):
+/// whole-pixel scaling, UI scale percent, nearest filter.
+pub fn display_key() -> (bool, u16, bool) {
+    with(|s| {
+        (
+            s.video.pixel_perfect,
+            s.video.ui_scale,
+            s.video.fit_filter == crate::logic::prefs::FitFilter::Nearest,
+        )
+    })
+}
+
+pub fn high_contrast() -> bool {
+    with(|s| s.access.high_contrast)
+}
+
+pub fn large_text() -> bool {
+    with(|s| s.video.large_text)
+}
+
+pub fn captions() -> bool {
+    with(|s| s.access.captions)
+}
+
+pub fn access() -> crate::logic::prefs::Access {
+    with(|s| s.access.clone())
+}
+
+/// Rumble strength (0 = off).
+pub fn vibration() -> f32 {
+    with(|s| s.input.vibration)
+}
+
+/// Shakes every connected gamepad: `weak` / `strong` motors (0..1) for `secs`, scaled by the
+/// Vibration setting.
+pub fn rumble(weak: f32, strong: f32, secs: f32) {
+    let k = vibration();
+    if k <= 0.0 {
+        return;
+    }
+    let mut input = godot::classes::Input::singleton();
+    for pad in input.get_connected_joypads().iter_shared() {
+        input
+            .start_joy_vibration_ex(pad as i32, (weak * k).min(1.0), (strong * k).min(1.0))
+            .duration(secs)
+            .done();
+    }
+}
+
 pub fn chat_bubbles() -> bool {
     with(|s| s.gameplay.chat_bubbles)
 }
@@ -215,12 +345,37 @@ pub fn menu_hint(tabs: bool) -> String {
     match prompt_device() {
         Device::Keyboard => {
             let t = if tabs { "  PgUp/PgDn tabs" } else { "" };
-            format!("Enter select  Esc back{t}  Tab/I close")
+            format!(
+                "Enter select  Esc back{t}  {} close",
+                bind_text("inventory")
+            )
         }
         Device::Gamepad => {
             let t = if tabs { "  (LB)/(RB) tabs" } else { "" };
-            format!("(A) select  (B) back{t}  (Select) close")
+            format!("(A) select  (B) back{t}  {} close", bind_text("inventory"))
         }
+    }
+}
+
+/// Every binding of `action` for the prompt device, plain: `Tab/I`, `(Select)`.
+fn bind_text(action: &str) -> String {
+    let dev = prompt_device();
+    let all: Vec<String> = with(|s| {
+        s.controls.get(action).map_or(Vec::new(), |b| {
+            b.slots(dev)
+                .iter()
+                .flatten()
+                .map(|b| match dev {
+                    Device::Keyboard => b.label(),
+                    Device::Gamepad => format!("({})", b.label()),
+                })
+                .collect()
+        })
+    });
+    if all.is_empty() {
+        "-".to_owned()
+    } else {
+        all.join("/")
     }
 }
 
@@ -228,7 +383,21 @@ pub fn menu_hint(tabs: bool) -> String {
 pub fn key_label(action: &str) -> String {
     match prompt_bind(action) {
         Some(b) => format!("[{}]", b.label()),
-        None => format!("[{action}]"),
+        None => {
+            // On a gamepad the bar and Hearthmend are the ability modifier plus a face button
+            // (`game/kit.rs`, `PAD_CASTS`).
+            let face = match action {
+                "ability_1" => Some("X"),
+                "ability_2" => Some("Y"),
+                "ability_3" => Some("B"),
+                "mend" => Some("A"),
+                _ => None,
+            };
+            match (face, prompt_device(), prompt_bind("ability_mod")) {
+                (Some(f), Device::Gamepad, Some(m)) => format!("[{}+{f}]", m.label()),
+                _ => format!("[{action}]"),
+            }
+        }
     }
 }
 
@@ -268,13 +437,17 @@ fn gd_event(b: Bind) -> Gd<InputEvent> {
 
 /// Rewrites the events of every action in [`ACTIONS`] (creating missing actions).
 pub fn apply_bindings() {
+    // Under the developer tools: the new bindings count once the map comes back.
+    let blanked = input_blanked();
+    restore_input();
     let mut map = InputMap::singleton();
     let s = get();
     for d in ACTIONS {
         let name = StringName::from(d.id);
         if !map.has_action(&name) {
-            map.add_action_ex(&name).deadzone(0.3).done();
+            map.add_action_ex(&name).deadzone(s.input.deadzone).done();
         }
+        map.action_set_deadzone(&name, s.input.deadzone);
         map.action_erase_events(&name);
         if let Some(b) = s.controls.get(d.id) {
             for bind in b.all() {
@@ -282,30 +455,119 @@ pub fn apply_bindings() {
             }
         }
     }
+    if blanked {
+        blank_input();
+    }
     bump();
+}
+
+/// Actions text fields work with (`LineEdit` asks the input map); the game polls none of them.
+fn is_text_action(name: &str) -> bool {
+    name.starts_with("ui_text_")
+        || matches!(
+            name,
+            "ui_cut" | "ui_copy" | "ui_paste" | "ui_undo" | "ui_redo" | "ui_swap_input_direction"
+        )
+}
+
+/// Takes the input away from the game and its menus: they poll actions
+/// (`Input.is_action_just_pressed`), which marking an event as handled does not stop, so every
+/// action loses its events until [`restore_input`]. What is held is let go.
+pub fn blank_input() {
+    if input_blanked() {
+        return;
+    }
+    let mut map = InputMap::singleton();
+    let mut input = godot::classes::Input::singleton();
+    let mut kept = Vec::new();
+    for name in map.get_actions().iter_shared() {
+        if is_text_action(&name.to_string()) {
+            continue;
+        }
+        let events: Vec<Gd<InputEvent>> = map.action_get_events(&name).iter_shared().collect();
+        map.action_erase_events(&name);
+        if input.is_action_pressed(&name) {
+            input.action_release(&name);
+        }
+        kept.push((name, events));
+    }
+    BLANKED.with(|b| *b.borrow_mut() = Some(kept));
+}
+
+pub fn restore_input() {
+    let Some(kept) = BLANKED.with(|b| b.borrow_mut().take()) else {
+        return;
+    };
+    let mut map = InputMap::singleton();
+    for (name, events) in kept {
+        for ev in events {
+            map.action_add_event(&name, &ev);
+        }
+    }
+}
+
+/// The developer tools have the input. For the few places that read keys without an action.
+pub fn input_blanked() -> bool {
+    BLANKED.with(|b| b.borrow().is_some())
+}
+
+/// Is `ev` (a press) one of the inputs bound to `action`? Reads the settings, so it works
+/// while the input map is blank.
+pub fn is_bound(action: &str, ev: &Gd<InputEvent>) -> bool {
+    let Some(got) = bind_of(ev, Device::Keyboard).or_else(|| bind_of(ev, Device::Gamepad)) else {
+        return false;
+    };
+    with(|s| {
+        s.controls
+            .get(action)
+            .is_some_and(|b| b.all().any(|x| x == got))
+    })
+}
+
+/// Settings -> Gameplay -> Developer tools.
+pub fn dev_tools() -> bool {
+    with(|s| s.dev.tools)
 }
 
 // -- window ---------------------------------------------------------------------------------
 
 pub fn apply_video() {
+    let v = get().video;
+    super::display::refresh();
+    // Frame cap (works headless too: tests and servers read it back).
+    let mut engine = godot::classes::Engine::singleton();
+    engine.set_max_fps(i32::from(v.frame_cap));
     let ds = DisplayServer::singleton();
     if ds.get_name() == "headless" {
+        godot_print!(
+            "[settings] video (headless, window not touched): mode={} scale={} integer={} filter={} vsync={} cap={} monitor={} ui={}% large_text={}",
+            v.mode.label(),
+            v.scale,
+            v.pixel_perfect,
+            v.fit_filter.label(),
+            v.vsync,
+            v.frame_cap,
+            v.monitor,
+            v.ui_scale,
+            v.large_text
+        );
         return;
     }
-    let v = get().video;
-    let Some(tree) = godot::classes::Engine::singleton()
-        .get_main_loop()
-        .and_then(|l| l.try_cast::<godot::classes::SceneTree>().ok())
-    else {
-        return;
-    };
-    let mut root = tree.get_root();
-    root.set_content_scale_stretch(if v.pixel_perfect {
-        ContentScaleStretch::INTEGER
-    } else {
-        ContentScaleStretch::FRACTIONAL
-    });
     let mut ds = DisplayServer::singleton();
+    // Screen: only one that exists (a monitor unplugged since keeps the current one).
+    let screens = ds.get_screen_count();
+    if v.monitor >= 0 && v.monitor < screens && ds.window_get_current_screen() != v.monitor {
+        // Fullscreen windows move only when windowed first.
+        if ds.window_get_mode() != GdWindowMode::WINDOWED {
+            ds.window_set_mode(GdWindowMode::WINDOWED);
+        }
+        ds.window_set_current_screen(v.monitor);
+    }
+    ds.window_set_vsync_mode(if v.vsync {
+        godot::classes::display_server::VSyncMode::ENABLED
+    } else {
+        godot::classes::display_server::VSyncMode::DISABLED
+    });
     match v.mode {
         WindowMode::Windowed => {
             ds.window_set_mode(GdWindowMode::WINDOWED);
@@ -313,19 +575,37 @@ pub fn apply_video() {
             // maximised (asynchronously): the chosen size was then ignored. `settle_window`
             // un-maximises for a moment after.
             WINDOW_SETTLE.with(|c| c.set(90));
-            let screen = ds.screen_get_usable_rect().size;
+            let screen = ds
+                .screen_get_usable_rect_ex()
+                .screen(ds.window_get_current_screen())
+                .done();
             let mut k = i32::from(v.scale);
-            while k > 1 && (BASE.x * k > screen.x || BASE.y * k > screen.y) {
+            while k > 1 && (BASE.x * k > screen.size.x || BASE.y * k > screen.size.y) {
                 k -= 1;
             }
             let size = BASE * k;
             ds.window_set_size(size);
-            let origin = ds.screen_get_usable_rect().position;
-            ds.window_set_position(origin + (screen - size) / 2);
+            ds.window_set_position(screen.position + (screen.size - size) / 2);
         }
         WindowMode::Fullscreen => ds.window_set_mode(GdWindowMode::FULLSCREEN),
         WindowMode::Exclusive => ds.window_set_mode(GdWindowMode::EXCLUSIVE_FULLSCREEN),
     }
+    // What the display server actually did (drivers may refuse vsync or exclusive mode).
+    godot_print!(
+        "[settings] video applied: mode={} (now {:?}) screen {}/{} window {}x{} vsync={} (now {:?}) cap={} filter={} ui={}% large_text={}",
+        v.mode.label(),
+        ds.window_get_mode(),
+        ds.window_get_current_screen(),
+        screens,
+        ds.window_get_size().x,
+        ds.window_get_size().y,
+        v.vsync,
+        ds.window_get_vsync_mode(),
+        v.frame_cap,
+        v.fit_filter.label(),
+        v.ui_scale,
+        v.large_text
+    );
 }
 
 /// Called every frame: after a switch to windowed, undo a maximise the window manager
@@ -409,6 +689,31 @@ fn bind_of(ev: &Gd<InputEvent>, device: Device) -> Option<Bind> {
     }
 }
 
+/// The device an event comes from (`None`: mouse motion, a stick at rest).
+fn device_of(ev: &Gd<InputEvent>) -> Option<Device> {
+    if ev.clone().try_cast::<InputEventKey>().is_ok()
+        || ev.clone().try_cast::<InputEventMouseButton>().is_ok()
+    {
+        Some(Device::Keyboard)
+    } else if ev.clone().try_cast::<InputEventMouseMotion>().is_ok() {
+        None
+    } else if let Ok(m) = ev.clone().try_cast::<InputEventJoypadMotion>() {
+        (m.get_axis_value().abs() > 0.5).then_some(Device::Gamepad)
+    } else if ev.clone().try_cast::<InputEventJoypadButton>().is_ok() {
+        Some(Device::Gamepad)
+    } else {
+        None
+    }
+}
+
+/// Notes the device `ev` came from (the [`InputWatcher`] doesn't see what the developer tools
+/// keep to themselves).
+pub fn note_device(ev: &Gd<InputEvent>) {
+    if let Some(d) = device_of(ev) {
+        set_device(d);
+    }
+}
+
 /// Watches every input event: last used device, rebinding capture. Added once by `Game`.
 #[derive(GodotClass)]
 #[class(base = Node, init)]
@@ -419,19 +724,7 @@ pub struct InputWatcher {
 #[godot_api]
 impl INode for InputWatcher {
     fn input(&mut self, ev: Gd<InputEvent>) {
-        let device = if ev.clone().try_cast::<InputEventKey>().is_ok()
-            || ev.clone().try_cast::<InputEventMouseButton>().is_ok()
-        {
-            Some(Device::Keyboard)
-        } else if ev.clone().try_cast::<InputEventMouseMotion>().is_ok() {
-            None
-        } else if let Ok(m) = ev.clone().try_cast::<InputEventJoypadMotion>() {
-            (m.get_axis_value().abs() > 0.5).then_some(Device::Gamepad)
-        } else if ev.clone().try_cast::<InputEventJoypadButton>().is_ok() {
-            Some(Device::Gamepad)
-        } else {
-            None
-        };
+        let device = device_of(&ev);
         if let Some(want) = capturing() {
             let cancel = ev
                 .clone()
@@ -459,6 +752,18 @@ impl INode for InputWatcher {
             // Nothing else sees input while capturing (no button presses, no menu actions).
             if let Some(mut vp) = self.base().get_viewport() {
                 vp.set_input_as_handled();
+            }
+        }
+        if let Ok(m) = ev.clone().try_cast::<InputEventMouseButton>()
+            && m.is_pressed()
+        {
+            let step = match m.get_button_index() {
+                MouseButton::WHEEL_UP | MouseButton::WHEEL_LEFT => -1,
+                MouseButton::WHEEL_DOWN | MouseButton::WHEEL_RIGHT => 1,
+                _ => 0,
+            };
+            if step != 0 {
+                WHEEL.with(|w| w.set((w.get() + step).clamp(-16, 16)));
             }
         }
         if let Some(d) = device {

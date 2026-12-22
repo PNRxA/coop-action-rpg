@@ -169,12 +169,7 @@ impl WorldDef {
     /// Bounding box of all zones in world tiles: (min_x, min_y, max_x, max_y).
     pub fn bounds(&self) -> (i32, i32, i32, i32) {
         let mut b = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
-        // Sounding rooms (built at runtime) are not places on the map.
-        for z in self
-            .zones
-            .values()
-            .filter(|z| !super::sounding::is_room(&z.id) && !super::lodging::is_lodge(&z.id))
-        {
+        for z in self.zones.values().filter(|z| on_map(&z.id)) {
             let r = map_rect(z);
             b.0 = b.0.min(r.x0);
             b.1 = b.1.min(r.y0);
@@ -183,6 +178,12 @@ impl WorldDef {
         }
         b
     }
+}
+
+/// Whether a zone is a place on the world map: the rooms built at runtime (Sounding dives,
+/// lodgings, Lantern Trials) lie far off and would shrink everything else to dots.
+pub fn on_map(id: &str) -> bool {
+    !super::sounding::is_room(id) && !super::lodging::is_lodge(id) && !super::trials::is_trial(id)
 }
 
 /// A zone's rectangle on the world map, in world tiles.
@@ -346,6 +347,21 @@ mod tests {
                 .secrets
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn rooms_built_at_runtime_stay_off_the_world_map() {
+        let a = zone("a", (0, 0), "exit 2 b 1", A_GRID, true);
+        let b = zone("b", (10, 0), "exit 1 a 2", B_GRID, false);
+        let mut w =
+            WorldDef::from_sources([("a.zone", a.as_str()), ("b.zone", b.as_str())]).unwrap();
+        let before = w.bounds();
+        // As `trials::build_run` puts a trial into the world: far away, for the whole session.
+        let mut room = w.zones["a"].clone();
+        room.id = format!("{}l-1-5-0", crate::logic::trials::PREFIX);
+        room.map_pos = (-6000, 6000);
+        w.zones.insert(room.id.clone(), room);
+        assert_eq!(w.bounds(), before);
     }
 
     #[test]

@@ -10,15 +10,21 @@
   ],
   "enemy_sources": {
     "glob": ["poison", 4.0, 12],
-    "orb": ["burn", 2.5, 15],
+    "orb": ["burn", 2.5, 10],
     "shockwave": ["stagger", 0.3, 0],
     "stonehorn": ["stagger", 0.3, 0],
     "anvilback": ["stagger", 0.3, 0],
     "slagworm": ["burn", 2.0, 12],
     "cinder": ["burn", 2.0, 15],
-    "ember_bolt": ["burn", 2.5, 15],
-    "ember_trail": ["burn", 2.0, 15],
-    "kilnwraith": ["burn", 2.0, 12],
+    "ember_bolt": ["burn", 2.5, 6],
+    "kilnwraith": ["burn", 2.0, 5],
+    "ink_bolt": ["chill", 1.2, 20],
+    "ink_cloud": ["chill", 2.5, 35],
+    "knell_ring": ["stagger", 0.25, 0],
+    "ballastback": ["stagger", 0.3, 0],
+    "ferry_lamp": ["burn", 2.0, 12],
+    "barnacle": ["burn", 1.5, 10],
+    "falselight_beam": ["burn", 1.5, 10],
     "steam_vent": ["burn", 1.5, 20]
   }
 }

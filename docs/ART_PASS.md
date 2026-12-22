@@ -1,0 +1,425 @@
+# Art pass tracker
+
+The whole game has been redrawn in the style of [ART_STYLE.md](ART_STYLE.md). This page lists
+every art asset and which session owns it. The tables are written by
+`python3 tools/artgen/inventory.py` from the shipped manifests and the `redraw/` modules: don't
+edit them by hand, and after a merge run it again.
+
+## Sessions
+
+| Session | Owns | State |
+| --- | --- | --- |
+| foundation | style guide, art kit, tooling; hub, Mossy Ruins, doors and gates of every biome, the Lantern Colossus | done |
+| caverns | Crystal Caverns tiles and parallax; Lantern Trials room props | done |
+| cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | done |
+| galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | done |
+| people | 13 portraits, 12 NPC sprites, the merchant (Pell) | done |
+| slackwater | the Slackwater: tiles, parallax, props, enemies, the Falselight, its icons and cosmetics; companions, furnishings, fog, badge and map plate follow the sets above (`companions_tide.py`, `furnish_tide.py`, `lights.py`, `ui_marks.py`, `ui_map.py`) | done |
+| doll | all paper-doll variants on the redrawn poses, thumbnails | done |
+| icons | the 252-cell icon atlas | done |
+| ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | done |
+| effects | effect sheets, lights and fog, companions, lodgings | done |
+
+A biome added on another branch is owned by the session that adds it.
+
+## Rules for every session
+
+- Ship complete sets. A half-redrawn set looks worse than an old one.
+- One new module per subject in `tools/artgen/redraw/`. Don't edit `artkit.py` ramps or the
+  layouts in `layout.json`; new helpers in the kit are fine.
+- Delete the old drawing code of what you replaced (not of shared helpers others still call).
+- Report with `compare.py` sheets, and look at the result in the real game.
+- Starting points from the bake-off that this pass has not used yet are on the branch
+  `claude/art-bakeoff` under `tools/artgen/bakeoff/`:
+  `icons_ui_frames.py` (brass UI set). Its report names their weak points.
+
+## Notes for single sessions
+
+**ui**: done; the style is in [art/UI_STYLE.md](art/UI_STYLE.md), the pieces in [UI.md](UI.md#the-kit).
+Art that lies on the interface (item icons, portraits, thumbnails) sits on dark wells: `#1b1324` in
+slots, `#514a62` in the wardrobe. The feed box in `hud.rs` is 90 px high; captions (`captions.rs`) end at
+y = 226 and are 260 px wide.
+
+**caverns, cinderworks, galewell**: enemies' wind-up poses are held by the engine
+(`logic/enemy_ai/pose.rs` lists which row and frames), so draw those frames as the strongest poses
+of the sheet. The Shellgrub, Gloam Moth, Bloomspitter, Driplurk and Stonehorn also appear in the
+caverns: they are done. The resource node sheets are done for every biome.
+
+**people**: done, on `redraw/people_kit.py`. A new NPC gets a module of its own on that kit
+([ART_STYLE.md](ART_STYLE.md), "People") and a row at the end of `PORTRAIT_ROWS`.
+
+**doll**: done. A piece added later (another biome's cosmetics) is a row in a `redraw/doll_*.py` table; run
+`doll_check.py` on it.
+
+**open**: the shared signpost and waypoint (`redraw/ruins_props.py`) carry green moss in every biome. A version
+per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like the gates have.
+
+## Inventory
+
+<!-- inventory:begin -->
+| Group | Done | Of |
+| --- | --- | --- |
+| Tilesets | 5 | 5 |
+| Parallax | 15 | 15 |
+| Enemies | 21 | 21 |
+| Bosses | 4 | 4 |
+| Props | 67 | 67 |
+| NPC sprites | 12 | 12 |
+| Portraits | 13 | 13 |
+| UI kit | 11 | 11 |
+| Paper doll | 14 | 14 |
+| Icons | 32 | 32 |
+| Title screen | 1 | 1 |
+| Effects | 67 | 67 |
+| Companions | 12 | 12 |
+| Lodgings | 5 | 5 |
+
+### Tilesets
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| crystal_tiles | 64 tiles | **done** | caverns |
+| foundry_tiles | 64 tiles | **done** | cinderworks |
+| gale_tiles | 64 tiles | **done** | galewell |
+| ruins_tiles | 64 tiles | **done** | foundation |
+| tide_tiles | 64 tiles | **done** | slackwater |
+
+### Parallax
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| ruins_bg_far | 640x360 | **done** | foundation |
+| ruins_bg_mid | 640x360 | **done** | foundation |
+| ruins_bg_near | 640x360 | **done** | foundation |
+| crystal_bg_far | 640x360 | **done** | caverns |
+| crystal_bg_mid | 640x360 | **done** | caverns |
+| crystal_bg_near | 640x360 | **done** | caverns |
+| foundry_bg_far | 640x360 | **done** | cinderworks |
+| foundry_bg_mid | 640x360 | **done** | cinderworks |
+| foundry_bg_near | 640x360 | **done** | cinderworks |
+| gale_bg_far | 640x360 | **done** | galewell |
+| gale_bg_mid | 640x360 | **done** | galewell |
+| gale_bg_near | 640x360 | **done** | galewell |
+| tide_bg_far | 640x360 | **done** | slackwater |
+| tide_bg_mid | 640x360 | **done** | slackwater |
+| tide_bg_near | 640x360 | **done** | slackwater |
+
+### Enemies
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| shellgrub | 15 frames | **done** | foundation |
+| gloam_moth | 13 frames | **done** | foundation |
+| bloomspitter, bloomspitter_glob | 15 frames + 8 fx | **done** | foundation |
+| stonehorn | 27 frames | **done** | foundation |
+| driplurk | 18 frames | **done** | foundation |
+| anvilback | 24 frames | **done** | cinderworks |
+| slagworm | 25 frames | **done** | cinderworks |
+| cinderpot, cinderpot_bomb | 22 frames + 8 fx | **done** | cinderworks |
+| sparkmite | 13 frames | **done** | cinderworks |
+| galeshrike | 21 frames | **done** | galewell |
+| reelhook, reelhook_hook | 29 frames + 4 fx | **done** | galewell |
+| cairnwarden, cairnwarden_gust | 24 frames + 4 fx | **done** | galewell |
+| hushpiper | 25 frames | **done** | galewell |
+| hushmote | 13 frames | **done** | galewell |
+| wicklure | 19 frames | **done** | slackwater |
+| ballastback | 27 frames | **done** | slackwater |
+| knelljelly, knelljelly_ring | 22 frames + 5 fx | **done** | slackwater |
+| inkcuttle, inkcuttle_bolt, inkcuttle_cloud | 19 frames + 6 fx | **done** | slackwater |
+| oarsman, oarsman_wave | 31 frames + 4 fx | **done** | slackwater |
+| brinechoir, brinechoir_note, brinechoir_puff | 28 frames + 8 fx | **done** | slackwater |
+| ferrymaster, ferrymaster_lamp | 36 frames + 4 fx | **done** | slackwater |
+
+### Bosses
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| colossus, colossus_orb, colossus_slam_fx | 24 frames + 16 fx | **done** | foundation |
+| kilnwraith, kilnwraith_bolt, kilnwraith_flame | 43 frames + 12 fx | **done** | cinderworks |
+| soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | **done** | galewell |
+| falselight, falselight_barnacle, falselight_flare, falselight_wave, falselight_beam_flash | 144 frames + 19 fx | **done** | slackwater |
+
+### Props
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| chest | 6 frames | **done** | foundation |
+| checkpoint_shrine | 7 frames | **done** | foundation |
+| gate | 7 frames | **done** | foundation |
+| breakables | 12 frames | **done** | foundation |
+| spikes | 7 frames | **done** | foundation |
+| moving_platform | 2 frames | **done** | foundation |
+| coin_drop | 6 frames | **done** | foundation |
+| potion_drop | 12 frames | **done** | foundation |
+| merchant | 4 frames | **done** | people |
+| signpost | 1 frames | **done** | foundation |
+| lever | 5 frames | **done** | foundation |
+| forge | 4 frames | **done** | foundation |
+| stash_chest | 2 frames | **done** | foundation |
+| notice_board | 4 frames | **done** | foundation |
+| waypoint | 7 frames | **done** | foundation |
+| steam_vent | 7 frames | **done** | cinderworks |
+| steam_column | 4 frames | **done** | cinderworks |
+| crumble_ledge | 10 frames | **done** | foundation |
+| conveyor | 4 frames | **done** | cinderworks |
+| furnace | 4 frames | **done** | cinderworks |
+| anvil_stack | 1 frames | **done** | cinderworks |
+| crucible | 4 frames | **done** | cinderworks |
+| chain_hoist | 4 frames | **done** | cinderworks |
+| pipe_valve | 4 frames | **done** | cinderworks |
+| node_vein | 33 frames | **done** | foundation |
+| node_plant | 37 frames | **done** | foundation |
+| node_pool | 25 frames | **done** | foundation |
+| node_scrap | 15 frames | **done** | foundation |
+| kitchen_hearth | 4 frames | **done** | foundation |
+| copper_still | 4 frames | **done** | foundation |
+| campfire | 4 frames | **done** | foundation |
+| event_beacon | 13 frames | **done** | foundation |
+| gust_vane | 9 frames | **done** | galewell |
+| gust_streak | 1 frames | **done** | galewell |
+| updraft_grate | 5 frames | **done** | galewell |
+| updraft_column | 6 frames | **done** | galewell |
+| sounding_well | 8 frames | **done** | galewell |
+| windbanner | 6 frames | **done** | galewell |
+| chime_post | 4 frames | **done** | galewell |
+| rope_post | 1 frames | **done** | galewell |
+| trial_gate | 6 frames | **done** | foundation |
+| trial_bell | 5 frames | **done** | caverns |
+| trial_plate | 6 frames | **done** | caverns |
+| trial_lantern | 12 frames | **done** | caverns |
+| trial_altar | 7 frames | **done** | caverns |
+| lodge_door | 4 frames | **done** | foundation |
+| lodge_cart | 2 frames | **done** | foundation |
+| lodge_ledger | 2 frames | **done** | effects |
+| dressing_mirror | 4 frames | **done** | foundation |
+| gate_crystal | 7 frames | **done** | foundation |
+| gate_foundry | 7 frames | **done** | foundation |
+| gate_gale | 7 frames | **done** | foundation |
+| gate_tide | 7 frames | **done** | slackwater |
+| door_surround | 7 frames | **done** | foundation |
+| water_surface | 6 frames | **done** | slackwater |
+| water_bubble | 4 frames | **done** | slackwater |
+| tide_gauge | 10 frames | **done** | slackwater |
+| tide_bell | 7 frames | **done** | slackwater |
+| drowned_light | 6 frames | **done** | slackwater |
+| ferry_boat | 4 frames | **done** | slackwater |
+| harbour_lamp | 4 frames | **done** | slackwater |
+| wreck_rib | 1 frames | **done** | slackwater |
+| mooring_post | 1 frames | **done** | slackwater |
+| diving_bell | 4 frames | **done** | slackwater |
+| net_rack | 4 frames | **done** | slackwater |
+| lock_gate_wheel | 13 frames | **done** | slackwater |
+| stalls | 6 frames | **done** | foundation |
+
+### NPC sprites
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| wick | 8 frames | **done** | people |
+| bran | 8 frames | **done** | people |
+| odile | 8 frames | **done** | people |
+| hask | 8 frames | **done** | people |
+| tamsin | 8 frames | **done** | people |
+| fen | 8 frames | **done** | people |
+| jory | 8 frames | **done** | people |
+| nell | 8 frames | **done** | people |
+| corra | 8 frames | **done** | people |
+| marl | 8 frames | **done** | people |
+| dregs | 8 frames | **done** | people |
+| mott | 8 frames | **done** | people |
+
+### Portraits
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| bran | 2 cells | **done** | people |
+| corra | 2 cells | **done** | people |
+| fen | 2 cells | **done** | people |
+| hask | 2 cells | **done** | people |
+| jory | 2 cells | **done** | people |
+| mott | 2 cells | **done** | people |
+| nell | 2 cells | **done** | people |
+| odile | 2 cells | **done** | people |
+| pell | 2 cells | **done** | people |
+| tamsin | 2 cells | **done** | people |
+| wick | 2 cells | **done** | people |
+| marl | 2 cells | **done** | people |
+| dregs | 2 cells | **done** | people |
+
+### UI kit
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| npcs/marks (quest marks) | 16 frames | **done** | ui |
+| save slots: card, card_selected | 2 files | **done** | ui |
+| HUD: bar_fill_hp, bar_fill_mana, bar_fill_xp, bar_frame, health_pip_empty, health_pip_full, hud_plate, hud_portrait, hud_portrait_back, hud_icons, level_badge, ability_slot, cooldown_mask, status_frame, party_frame, nameplate | 16 files | **done** | ui |
+| glyphs: keycap, pad_glyphs, pointer, selector_0, selector_1 | 5 files | **done** | ui |
+| chat and emotes: chat_bubble, chat_tail, emotes, wheel_slot, wheel_slot_active | 5 files | **done** | ui |
+| panels, buttons, slots, tabs: bar_fill_kindle, button_disabled, button_hover, button_normal, button_pressed, cell, cell_hover, panel, slot, slot_common, slot_epic, slot_hover, slot_legendary, slot_placeholder_accessory, slot_placeholder_bottom, slot_placeholder_cape, slot_placeholder_headgear, slot_placeholder_top, slot_placeholder_weapon, slot_rare, slot_selected, slot_uncommon, tab_active, tab_hover, tab_inactive, tooltip | 26 files | **done** | ui |
+| ui/kit: arrow, boss_frame, check_off, check_on, edit, edit_focus, focus, hint, hud_strip, inset, pip_off, pip_on, prompt, row_hover, row_normal, row_selected, scroll_grabber, scroll_grabber_hover, scroll_track, separator, slider, slider_fill, slider_grabber, slider_grabber_hover, toast | 25 files | **done** | ui |
+| ui/cosmetics badges | 20 cells | **done** | ui |
+| fonts: pixel_font_bold, pixel_font_large, pixel_font_large_outline, pixel_font_outline, pixel_font_regular | 5 x 95 glyphs | **done** | ui |
+| world map (ui/map, nodes/world_map.rs) | 14 files | **done** | ui |
+| app icon (godot/icon.png, icon.py) | 1 file | **done** | ui |
+
+### Paper doll
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| cape | 28 variants x 80 frames | **done** | doll |
+| hair_back | 15 variants x 80 frames | **done** | doll |
+| body | 10 variants x 80 frames | **done** | doll |
+| bottom | 31 variants x 80 frames | **done** | doll |
+| top | 47 variants x 80 frames | **done** | doll |
+| hip | 16 variants x 80 frames | **done** | doll |
+| face | 21 variants x 80 frames | **done** | doll |
+| mouth | 20 variants x 80 frames | **done** | doll |
+| brows | 10 variants x 80 frames | **done** | doll |
+| face_acc | 18 variants x 80 frames | **done** | doll |
+| hair | 34 variants x 80 frames | **done** | doll |
+| headgear | 47 variants x 80 frames | **done** | doll |
+| weapon | 32 variants x 80 frames | **done** | doll |
+| ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
+
+### Icons
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| weapon_* | 8 cells | **done** | icons |
+| headgear_* | 10 cells | **done** | icons |
+| top_* | 10 cells | **done** | icons |
+| bottom_* | 8 cells | **done** | icons |
+| cape_* | 5 cells | **done** | icons |
+| coin | 1 cells | **done** | icons |
+| potion_* | 5 cells | **done** | icons |
+| mat_* | 35 cells | **done** | icons |
+| ore_* | 5 cells | **done** | icons |
+| gem_* | 4 cells | **done** | icons |
+| drop_* | 5 cells | **done** | icons |
+| key_* | 3 cells | **done** | icons |
+| scroll_* | 2 cells | **done** | icons |
+| trinket_* | 3 cells | **done** | icons |
+| dye_vial | 1 cells | **done** | icons |
+| ability_* | 15 cells | **done** | icons |
+| status_* | 6 cells | **done** | icons |
+| relic_* | 37 cells | **done** | icons |
+| lorestone | 1 cells | **done** | icons |
+| unlock_* | 2 cells | **done** | icons |
+| skill_* | 24 cells | **done** | icons |
+| node_* | 23 cells | **done** | icons |
+| herb_* | 8 cells | **done** | icons |
+| fish_* | 9 cells | **done** | icons |
+| bar_* | 6 cells | **done** | icons |
+| meal_* | 12 cells | **done** | icons |
+| feast_* | 4 cells | **done** | icons |
+| tonic_* | 3 cells | **done** | icons |
+| coat_* | 3 cells | **done** | icons |
+| bomb_* | 5 cells | **done** | icons |
+| recipe_note | 1 cells | **done** | icons |
+| gear_* | 24 cells | **done** | icons |
+
+### Title screen
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| title: menu_background, title_logo | 2 files | **done** | ui |
+
+### Effects
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| ability_cinder_bolt | 4 frames | **done** | effects |
+| ability_gale_lance | 4 frames | **done** | effects |
+| ability_glare_burst | 6 frames | **done** | effects |
+| ability_glare_lure | 8 frames | **done** | effects |
+| ability_gyre_cut | 6 frames | **done** | effects |
+| ability_lantern_pulse | 6 frames | **done** | effects |
+| ability_moonhook | 4 frames | **done** | effects |
+| ability_quickening_chime | 6 frames | **done** | effects |
+| ability_rime_thistle | 6 frames | **done** | effects |
+| ability_rootquake | 6 frames | **done** | effects |
+| ability_sough_rim | 6 frames | **done** | effects |
+| ability_sough_vortex | 6 frames | **done** | effects |
+| ability_spore_veil | 6 frames | **done** | effects |
+| ability_updraft_rim | 6 frames | **done** | effects |
+| ability_updraft_whirl | 6 frames | **done** | effects |
+| ability_wisp_step | 10 frames | **done** | effects |
+| barkward_shell | 4 frames | **done** | effects |
+| brim_wave | 4 frames | **done** | effects |
+| cast_gather | 4 frames | **done** | effects |
+| charge_ready | 4 frames | **done** | effects |
+| damage_digits | 85 frames | **done** | effects |
+| dash_puff | 4 frames | **done** | effects |
+| death_poof | 6 frames | **done** | effects |
+| discovery | 6 frames | **done** | effects |
+| enemy_spawn | 6 frames | **done** | effects |
+| glint_rich | 6 frames | **done** | effects |
+| heal_aura | 6 frames | **done** | effects |
+| hit_spark | 4 frames | **done** | effects |
+| hit_sparks | 20 frames | **done** | effects |
+| hostile_blast | 8 frames | **done** | effects |
+| hostile_impact | 4 frames | **done** | effects |
+| hostile_slam | 8 frames | **done** | effects |
+| hunt_mark | 4 frames | **done** | effects |
+| jump_dust | 4 frames | **done** | effects |
+| kindred_strike | 5 frames | **done** | effects |
+| land_dust | 4 frames | **done** | effects |
+| landing_mark | 4 frames | **done** | effects |
+| level_up | 6 frames | **done** | effects |
+| loot_beam | 16 frames | **done** | effects |
+| loot_drop | 24 frames | **done** | effects |
+| mend_channel | 16 frames | **done** | effects |
+| pickup_sparkle | 4 frames | **done** | effects |
+| ping_marks | 16 frames | **done** | effects |
+| plate_latch | 9 frames | **done** | effects |
+| projectile_impact | 4 frames | **done** | effects |
+| revive | 8 frames | **done** | effects |
+| skill_up | 6 frames | **done** | effects |
+| slash_arc | 12 frames | **done** | effects |
+| slash_axe | 24 frames | **done** | effects |
+| slash_dagger | 24 frames | **done** | effects |
+| slash_hammer | 24 frames | **done** | effects |
+| slash_long_blade | 24 frames | **done** | effects |
+| slash_scythe | 24 frames | **done** | effects |
+| slash_short_blade | 24 frames | **done** | effects |
+| slash_spear | 24 frames | **done** | effects |
+| slash_staff | 24 frames | **done** | effects |
+| special_cleaving_whirl | 6 frames | **done** | effects |
+| special_crescent_wave | 4 frames | **done** | effects |
+| special_earthsplitter | 4 frames | **done** | effects |
+| special_ember_burst | 6 frames | **done** | effects |
+| special_lunge | 4 frames | **done** | effects |
+| special_riposte_flurry | 6 frames | **done** | effects |
+| status_marks | 24 frames | **done** | effects |
+| tether_bead | 8 frames | **done** | effects |
+| wall_dust | 4 frames | **done** | effects |
+| warn_mark | 4 frames | **done** | effects |
+| lights and fog: fog_crystal, fog_foundry, fog_gale, fog_ruins, fog_tide, light_glint, light_l, light_m, light_s, shaft | 10 files | **done** | effects |
+
+### Companions
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| breath_wisp | 8 frames + glow | **done** | effects |
+| drowned_wisp | 8 frames + glow | **done** | effects |
+| ember_newt | 8 frames + glow | **done** | effects |
+| fathom_ray | 8 frames + glow | **done** | effects |
+| ferry_crab | 8 frames + glow | **done** | effects |
+| glow_moth | 8 frames + glow | **done** | effects |
+| ink_bat | 8 frames + glow | **done** | effects |
+| lantern_jelly | 8 frames + glow | **done** | effects |
+| moss_sprite | 8 frames + glow | **done** | effects |
+| pebble_snail | 8 frames + glow | **done** | effects |
+| potlid_crab | 8 frames + glow | **done** | effects |
+| spark | 8 frames + glow | **done** | effects |
+
+### Lodgings
+
+| Asset | Amount | Status | Session |
+| --- | --- | --- | --- |
+| furnishings | 83 drawings | **done** | effects |
+| walls | 6 drawings | **done** | effects |
+| floors | 6 drawings | **done** | effects |
+| trophies | 8 drawings | **done** | effects |
+| trophy_board | 1 drawings | **done** | effects |
+<!-- inventory:end -->

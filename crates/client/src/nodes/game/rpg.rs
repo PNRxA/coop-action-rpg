@@ -21,6 +21,7 @@ struct Pickup {
     body: PickupBody,
     drop: Drop,
     node: Gd<Node2D>,
+    look: vis::PickupLook,
 }
 
 /// Per-session RPG state (instanced: everything here is local to this player).
@@ -105,13 +106,14 @@ impl Game {
         for (i, drop) in drops.into_iter().enumerate() {
             let vel = PickupBody::pop_velocity(&mut s.rng, i, n);
             let start = V2::new(pos.x, pos.y - 6.0);
-            let mut node = vis::pickup_visual(&drop);
+            let (mut node, look) = vis::pickup_visual(&drop);
             node.set_position(gv(start));
             s.world_root.add_child(&node);
             s.rpg.pickups.push(Pickup {
                 body: PickupBody::new(start, vel, delay),
                 drop,
                 node,
+                look,
             });
         }
     }
@@ -175,7 +177,7 @@ impl Game {
     pub(super) fn drop_in_world(&mut self, s: &mut Session, item: Item) {
         let feet = s.player.bind().feet();
         let facing = f32::from(s.player.bind().state().facing);
-        let mut node = vis::pickup_visual(&Drop::Item(item.clone()));
+        let (mut node, look) = vis::pickup_visual(&Drop::Item(item.clone()));
         let start = V2::new(feet.x + facing * 6.0, feet.y - 8.0);
         node.set_position(gv(start));
         s.world_root.add_child(&node);
@@ -183,6 +185,7 @@ impl Game {
             body: PickupBody::new(start, V2::new(facing * 60.0, -120.0), DROPPED_DELAY),
             drop: Drop::Item(item),
             node,
+            look,
         });
     }
 
@@ -213,7 +216,7 @@ impl Game {
             return false;
         }
         let Some(slot) = self.character.quick_potion_slot() else {
-            s.rpg.hud.push("No tonics left", theme::COL_BAD);
+            s.rpg.hud.push("No tonics left", theme::bad());
             return false;
         };
         self.use_bag_item(s, slot)
@@ -236,9 +239,11 @@ impl Game {
             .bag
             .get(slot)
             .is_some_and(|it| it.rarity > Rarity::Common);
+        let used = self.character.bag.get(slot).cloned();
         let Some(effect) = self.character.use_item(slot) else {
             return false;
         };
+        self.dev_put_back(slot, used);
         match effect {
             PotionEffect::Heal(pct) => {
                 // Tending: tonics heal more.
@@ -256,7 +261,7 @@ impl Game {
                 ));
                 s.rpg
                     .hud
-                    .push(&format!("{name}: +{amount} HP"), theme::COL_GOOD);
+                    .push(&format!("{name}: +{amount} HP"), theme::good());
             }
             PotionEffect::Fury { pct, secs } => {
                 s.rpg.fury = secs;
@@ -282,7 +287,7 @@ impl Game {
             self.spawn_drops(s, pos, vec![Drop::Coins(lost)], DROPPED_DELAY);
             s.rpg.hud.push(
                 &format!("Dropped {lost} coins where you fell"),
-                theme::COL_BAD,
+                theme::bad(),
             );
         }
         self.save_character();
@@ -330,7 +335,7 @@ impl Game {
                     }
                     Err(_) => {
                         if s.rpg.bag_full_cd <= 0.0 {
-                            s.rpg.hud.push("Bag full!", theme::COL_BAD);
+                            s.rpg.hud.push("Bag full!", theme::bad());
                             s.rpg.bag_full_cd = 3.0;
                         }
                         false
@@ -382,6 +387,9 @@ impl Game {
             p.body.magnet = magnet;
             let hit = p.body.step(dt, &s.level.solids, &s.level.platforms, target);
             if hit && self.collect(s, &p.drop) {
+                let mut fx = s.combat.fx.bind_mut();
+                fx.play("pickup_sparkle", "", p.body.pos - V2::new(0.0, 6.0), 1.0);
+                drop(fx);
                 p.node.queue_free();
                 changed = true;
                 continue;
@@ -396,8 +404,8 @@ impl Game {
                 p.node.queue_free();
                 continue;
             }
-            p.node.set_position(gv(p.body.pos));
-            vis::animate_pickup(&mut p.node, p.body.age, p.body.grounded);
+            p.node.set_position(gv(p.body.pos).round());
+            p.look.advance(dt, p.body.age, p.body.grounded);
             kept.push(p);
         }
         s.rpg.pickups = kept;

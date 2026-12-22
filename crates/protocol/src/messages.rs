@@ -473,6 +473,14 @@ pub enum GameEvent {
         to: Option<PlayerId>,
         msg: LodgingMsg,
     },
+    // ---- Developer tools (protocol v17). Append new variants below; never reorder. ----
+    /// A console command for the zone's authority or everyone in the zone (spawn an enemy, start
+    /// a world event; docs/DEVTOOLS.md). Relayed in the sender's zone; the relay does not look
+    /// inside. Receivers accept one short line of the few commands about the zone, and none if
+    /// their developer tools are off.
+    Dev {
+        line: String,
+    },
 }
 
 /// Most furnishings a layout carries (`LodgingLayout::items`); receivers drop the rest.

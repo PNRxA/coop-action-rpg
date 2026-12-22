@@ -11,8 +11,11 @@ use coop_protocol::{EntityId, PlayerId};
 use godot::classes::{Node2D, Polygon2D};
 use godot::prelude::*;
 
+use super::fx::LoopSprite;
 use super::gv;
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
+use crate::logic::enemy_ai::defs::ProjectileDef;
+use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::enemy_ai::projectile_def;
 use crate::logic::level::Level;
 use crate::logic::math::{Rect, V2};
@@ -37,13 +40,26 @@ pub struct Shot {
     pub mine: bool,
     node: Gd<Node2D>,
     sprite: Option<SheetSprite>,
-    marker: Option<Gd<Polygon2D>>,
+    /// Blasts and slams: their warning, then the burst (`vfx/hostile_*`).
+    burst: Option<LoopSprite>,
+    /// Where a falling one will land.
+    marker: Option<LoopSprite>,
 }
 
 pub struct ProjectileLayer {
     root: Gd<Node2D>,
     shots: BTreeMap<ShotKey, Shot>,
     next_handle: u32,
+}
+
+/// Shots that run along the floor: their sheet row and the scale it is drawn at, so that the
+/// picture is as wide as the hit area. `None`: it flies.
+fn ground_look(def: &ProjectileDef) -> Option<(&'static str, [f32; 2])> {
+    def.ground.then_some(match def.key.as_str() {
+        "gust_shove" => ("roll", [1.0, 1.0]),
+        "squall_wave" => ("shockwave", [0.8, 0.85]),
+        _ => ("shockwave", [0.6, 0.85]),
+    })
 }
 
 fn circle(r: f32, color: Color, n: usize) -> Gd<Polygon2D> {
@@ -80,6 +96,10 @@ impl ProjectileLayer {
             .values()
             .filter(|s| s.p.delay <= 0.0)
             .map(|s| (s.p.pos, s.p.friendly))
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Shot> {
+        self.shots.values()
     }
 
     pub fn len(&self) -> usize {
@@ -128,15 +148,34 @@ impl ProjectileLayer {
         p.friendly = friendly;
         let mut node = Node2D::new_alloc();
         node.set_position(gv(pos));
+        // Area hits: a warning ring while the fuse burns, then the burst.
+        let burst = match def.key.as_str() {
+            "blast" => LoopSprite::new("hostile_blast", "fuse"),
+            "slam" => LoopSprite::new("hostile_slam", "fuse"),
+            _ => None,
+        };
+        if let Some(b) = &burst {
+            node.add_child(&b.sprite);
+        }
         let mut sprite = def.sprite.as_deref().and_then(|key| {
-            let anim = if def.ground { "shockwave" } else { "fly" };
-            SheetSprite::new(ENEMIES_MANIFEST, key, anim)
+            let anim = ground_look(def).map_or("fly", |(row, _)| row);
+            let mut s = SheetSprite::new(ENEMIES_MANIFEST, key, anim)?;
+            // A one-shot sheet (a ring, a gust) may name its only row anything.
+            if !s.has_anim(anim)
+                && let Some(only) = s.def.animations.keys().next().cloned()
+            {
+                s.play(&only);
+            }
+            Some(s)
         });
         if let Some(s) = &mut sprite {
-            if def.ground {
+            if let Some((row, [w, h])) = ground_look(def) {
+                // It travels longer than its row: keep it moving.
+                let last = s.def.animations.get(row).map_or(0, |a| a.frames.max(1) - 1);
+                s.play_clip(row, Clip::Loop(0, last));
                 // Bottom-centre on the floor; face the travel direction.
                 s.sprite
-                    .set_scale(Vector2::new(if vel.x < 0.0 { -0.6 } else { 0.6 }, 0.85));
+                    .set_scale(Vector2::new(if vel.x < 0.0 { -w } else { w }, h));
                 s.sprite.set_modulate(Color::from_rgba(1.5, 1.2, 1.0, 1.0));
             }
             if def.key == "shard" {
@@ -147,40 +186,37 @@ impl ProjectileLayer {
                 s.sprite.set_modulate(Color::from_rgba8(170, 255, 200, 255));
             }
             node.add_child(&s.sprite);
-        } else if def.key == "blast" || def.key == "slam" {
-            // Area hits: a ring (the fuse is the telegraph).
-            let r = def.size[0] / 2.0;
-            let mut c = circle(r, Color::from_rgba8(255, 120, 70, 70), 24);
-            if def.ground {
-                c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
-                c.set_position(Vector2::new(0.0, -def.size[1] / 2.0));
-            }
+        } else if def.key == "hush_pulse" {
+            // The Hushpiper's burst: a flat ring, as wide and as high as it hits.
+            let mut c = circle(def.size[0] / 2.0, Color::from_rgba8(255, 120, 70, 70), 24);
+            c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
             node.add_child(&c);
-        } else {
+        } else if matches!(def.key.as_str(), "salt_puff" | "knell_ring" | "ink_cloud") {
+            // Soft areas (the puff has no sheet; the others if theirs is missing).
+            let color = match def.key.as_str() {
+                "salt_puff" => Color::from_rgba8(255, 246, 222, 130),
+                "knell_ring" => Color::from_rgba8(230, 255, 128, 90),
+                _ => Color::from_rgba8(85, 52, 118, 170),
+            };
+            let mut c = circle(def.size[0] / 2.0, color, 20);
+            c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
+            node.add_child(&c);
+        } else if burst.is_none() {
             let c = circle(def.size[0] / 2.0, Color::from_rgba8(230, 120, 200, 255), 10);
             node.add_child(&c);
         }
         // Delayed shots from above: a pulsing marker on the floor where they will land.
         let mut marker = None;
-        if delay > 0.0 && !def.ground {
+        // (A blast's own ring is its warning.)
+        if delay > 0.0 && !def.ground && burst.is_none() {
             let ground = level.ground_below(pos).unwrap_or(pos.y + 120.0);
-            let mut m = Polygon2D::new_alloc();
-            let w = def.size[0].max(14.0);
-            m.set_polygon(
-                &[
-                    Vector2::new(-w, 0.0),
-                    Vector2::new(w, 0.0),
-                    Vector2::new(w * 0.6, -4.0),
-                    Vector2::new(-w * 0.6, -4.0),
-                ]
-                .into_iter()
-                .collect::<PackedVector2Array>(),
-            );
-            m.set_color(Color::from_rgba8(255, 80, 60, 200));
-            m.set_use_parent_material(true);
-            m.set_position(Vector2::new(pos.x, ground));
-            self.root.add_child(&m);
-            marker = Some(m);
+            if let Some(m) = LoopSprite::new("landing_mark", "") {
+                let mut sp = m.sprite.clone();
+                sp.set_use_parent_material(true);
+                sp.set_position(Vector2::new(pos.x, ground).round());
+                self.root.add_child(&sp);
+                marker = Some(m);
+            }
         }
         node.set_use_parent_material(true);
         super::fx::inherit_material(&node.clone().upcast());
@@ -198,6 +234,7 @@ impl ProjectileLayer {
                 mine: false,
                 node,
                 sprite,
+                burst,
                 marker,
             },
         );
@@ -209,7 +246,7 @@ impl ProjectileLayer {
         let mut s = self.shots.remove(key)?;
         s.node.queue_free();
         if let Some(mut m) = s.marker.take() {
-            m.queue_free();
+            m.sprite.queue_free();
         }
         Some(s.p.pos)
     }
@@ -234,24 +271,29 @@ impl ProjectileLayer {
             let live = s.p.live();
             if let Some(sp) = &mut s.sprite {
                 sp.advance(dt);
-                if !s.p.ground && s.p.vel.length() > 1.0 {
+                // Shots lean into their flight; what drops straight down stays upright, as its hit
+                // area does.
+                if !s.p.ground && s.p.vel.x.abs() > 1.0 {
                     sp.sprite.set_rotation(s.p.vel.y.atan2(s.p.vel.x) * 0.3);
                 }
             }
-            // Telegraph: delayed shots blink until they go.
-            let a = if live {
-                1.0
-            } else {
-                0.45 + 0.4 * (s.p.delay * 18.0).sin().abs()
-            };
-            s.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
-            if let Some(m) = &mut s.marker {
+            if let Some(b) = &mut s.burst {
                 if live {
-                    m.set_visible(false);
-                } else {
-                    let pulse = 0.5 + 0.5 * (s.p.delay * 14.0).sin().abs();
-                    m.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, pulse));
+                    b.set_row("burst");
                 }
+                b.advance(dt);
+            } else {
+                // Telegraph: delayed shots blink until they go (below 3 Hz, and never fully out).
+                let a = if live {
+                    1.0
+                } else {
+                    0.7 + 0.3 * (s.p.delay * 18.0).sin()
+                };
+                s.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+            }
+            if let Some(m) = &mut s.marker {
+                m.sprite.set_visible(!live);
+                m.advance(dt);
             }
         }
         for (k, _, _, _) in &ended {

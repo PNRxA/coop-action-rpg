@@ -92,9 +92,23 @@ impl Game {
         {
             due.push("relic_slot");
         }
+        if s.zone.wet.swimming {
+            due.push("tide");
+        }
+        if s.zone.wet.bell_at.is_some_and(|t| s.time - t < 4.0) {
+            due.push("tide_bell");
+        }
         let prompt = s.zone.prompt.unwrap_or_default();
         if prompt.contains("waypoint") {
             due.push("waypoint");
+        }
+        // Several foes down here: what brings them back (and what doesn't).
+        let fallen = s.enemies.values().filter(|e| {
+            let e = e.bind();
+            !e.alive() && !e.brain().summon_only && !e.is_boss()
+        });
+        if s.sounding.room.is_none() && s.trials.room.is_none() && fallen.count() >= 4 {
+            due.push("fallen");
         }
         if prompt.contains("mirror") {
             due.push("mirror");
@@ -288,7 +302,7 @@ impl Game {
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.set_size(Vector2::new(640.0, 360.0));
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(0.02, 0.01, 0.05, 0.6));
+        dim.set_color(theme::alpha(theme::COL_SHADE, 0.6));
         dim.set_size(Vector2::new(640.0, 360.0));
         dim.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&dim);

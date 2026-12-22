@@ -595,6 +595,7 @@ pub struct AppearanceRig {
     facing: i8,
     /// A look being composed in the background (`set_appearance_async`): its key and layers.
     pending: Option<(u64, Vec<LayerSpec>)>,
+    clothes_only: bool,
 }
 
 #[godot_api]
@@ -626,7 +627,7 @@ impl AppearanceRig {
         }
         self.sheet = anim_sheet();
         self.stance = appearance.style.stance;
-        let specs = render_layers(appearance);
+        let specs = self.layers_of(appearance);
         if self.pending.is_none()
             && specs == self.specs
             && (self.sprite.is_some() || !self.placeholders.is_empty())
@@ -665,11 +666,26 @@ impl AppearanceRig {
         self.pending.is_some()
     }
 
+    /// Shows only what an outfit is made of (no body, face or hair), standing still in the
+    /// first pose: a dress form wears it.
+    pub fn show_clothes_only(&mut self) {
+        self.clothes_only = true;
+        self.force_row(Some("idle"));
+    }
+
+    fn layers_of(&self, appearance: &Appearance) -> Vec<LayerSpec> {
+        let mut specs = render_layers(appearance);
+        if self.clothes_only {
+            specs.retain(|s| s.layer.worn());
+        }
+        specs
+    }
+
     /// The layers of `appearance`, or `None` if they are what is shown (or on the way).
     fn begin_look(&mut self, appearance: &Appearance) -> Option<Vec<LayerSpec>> {
         self.sheet = anim_sheet();
         self.stance = appearance.style.stance;
-        let specs = render_layers(appearance);
+        let specs = self.layers_of(appearance);
         if let Some((_, want)) = &self.pending {
             if *want == specs {
                 return None;

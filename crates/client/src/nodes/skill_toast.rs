@@ -112,6 +112,7 @@ impl SkillToasts {
             },
         );
         l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+        theme::body_text(&mut l);
         h.add_child(&l);
         p.add_child(&h);
         self.col.add_child(&p);
@@ -192,7 +193,7 @@ impl SkillToasts {
             0.0
         };
         self.current
-            .add_theme_color_override("font_color", mix(theme::COL_DIM, theme::COL_ACCENT, pulse));
+            .add_theme_color_override("font_color", mix(theme::dim(), theme::COL_ACCENT, pulse));
         for r in &mut self.rows {
             r.t -= dt;
             let a = (r.t / 0.5).clamp(0.0, 1.0);
@@ -225,6 +226,10 @@ impl SkillToasts {
 
     pub fn set_visible(&mut self, v: bool) {
         self.root.set_visible(v);
+    }
+
+    pub fn is_visible(&self) -> bool {
+        self.root.is_visible()
     }
 
     pub fn free(&mut self) {

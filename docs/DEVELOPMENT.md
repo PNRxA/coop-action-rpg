@@ -82,8 +82,9 @@ menus.
 | `--prof-test` / `--prof-test=coop [--prof-feast]` / `--prof-test=gather` | Professions check: work every node of the zone, cook / brew / smelt, eat, coat, throw (see [PROFESSIONS.md](PROFESSIONS.md)). |
 | `--prof-bot` | The bot plays any professions skill check that's started. |
 | `--trial-bot` `--trial-open=l,p,k` `--trial-join` `--trial-wait=N` `--trial-bearer` `--trial-leave` `--trial-buy` `--trial-quit` `--trial-board` `--trial-shots=DIR` | Lantern Trials test hooks: open trials at the Trial Gate (`f` = the featured one), join a friend's from the board, play any trial (bell once N players are in, the lantern, plates, tethers), leave, buy from the shop, quit, screenshots ([TRIALS.md](TRIALS.md#tests)). `--zone=trial-l-1-5-0` starts inside a run. |
-| `--lodge-home` `--lodge-decorate=sparse\|themed\|full` `--lodge-quit` `--lodge-check` `--lodge-door=open\|party\|closed` `--lodge-wait=N` `--lodge-edits=N` `--lodge-leave-after=SECS` `--lodge-hostile` `--lodge-visit[=Name]` `--lodge-sign=TEXT` `--lodge-admire` `--lodge-shots=DIR` | Lodgings test hooks: go home, decorate a plan, check the saved room, door setting, live edits once N are in, walk out, hostile layouts, knock on a door, sign, admire, screenshots ([LODGINGS.md](LODGINGS.md#tests)). |
-| `--sounding-seed=2973:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
+| `--lodge-give=key:n,...` `--lodge-home` `--lodge-decorate=sparse\|themed\|full` `--lodge-quit` `--lodge-check` `--lodge-door=open\|party\|closed` `--lodge-wait=N` `--lodge-edits=N` `--lodge-leave-after=SECS` `--lodge-hostile` `--lodge-visit[=Name]` `--lodge-sign=TEXT` `--lodge-admire` `--lodge-shots=DIR` | Lodgings test hooks: pieces into storage, go home, decorate a plan, check the saved room, door setting, live edits once N are in, walk out, hostile layouts, knock on a door, sign, admire, screenshots ([LODGINGS.md](LODGINGS.md#tests)). |
+| `--dev-hostile` | Developer tools test hook: on entering a zone with others in it, sends them console lines no honest client sends (smoke stage `dev-coop`, [DEVTOOLS.md](DEVTOOLS.md)). |
+| `--sounding-seed=2963:1` | The Sounding dive's week and run instead of the clock's (reproducible rooms). |
 | `--sounding-bot=6` | Start a Sounding dive at the well and go deeper whenever a fathom is clear (landings: vote the first offer) until that fathom ([ENDGAME.md](ENDGAME.md)); steps next to the nearest standing foe every 4 s. |
 | `--pilot[=competent\|good\|novice]` `--pilot-level=N` `--pilot-seed=N` `--pilot-solo-minded` `--pilot-wait=N` `--pilot-limit=SECS` `--pilot-quit` `--pilot-sweep=SECS` `--pilot-debug` | The human-like player bot (`logic/pilot`): plays through real key events (input map), normal damage and vulnerability, no teleports; plans jumps with the real movement controller, reacts late, misjudges range, dodges some telegraphs, drinks potions, casts its bar, revives friends. `--pilot-level`: the typical character of that Combat level; in a trial it plays the trial (with or without teamwork); `--pilot-sweep`: hunt the zone's foes for SECS (or until its boss falls), then report and quit. Logs `[pilot] ...` ([TRIALS.md](TRIALS.md#measured)). |
 | `--monkey=SECS` `--monkey-seed=N` | Soak test: random keys, menus, dialogue and stations through the real input map for SECS of game time, then save and quit; logs `[monkey] BAD ...` for a stuck player or a bad number (`logic/monkey.rs`). |
@@ -99,12 +100,12 @@ menus.
 | `--hit-mul=6` | Multiply your damage. |
 | `--invulnerable` | Take no damage. |
 | `--max-hp=6` | Cap max HP. |
-| `--down-after=14` | Drop to 0 HP once, N seconds in (co-op). |
+| `--down-after=14` | Drop to 0 HP once (co-op): after N seconds the fight bot walks to an ally and drops once the two stand on the same floor a few steps apart, 10 s later at the latest. |
 | `--hurt-self=6` | Drop to 40% HP N seconds in (tests heals, Hearthmend). |
 | `--enemies=stonehorn` | Every spawner spawns that kind. |
 | `--all-elite` | Every enemy is an elite. |
-| `--respawn=12` | Regular enemies respawn after N seconds. |
-| `--rest-after=30` | Rest (revive the world's enemies) after N seconds. |
+| `--respawn=12` | Regular enemies respawn after N seconds (without it: only when someone rests). |
+| `--rest-after=30` | Rest (the world's fallen enemies return) after N seconds. |
 | `--learn-all` | Every ability and both movement unlocks. |
 | `--bar=cinder_bolt,rootquake,spore_veil` | Set the ability bar. |
 | `--relics=venom_gland` | Wear these relics. |
@@ -126,6 +127,9 @@ menus.
 | `--prof-shots=/tmp/p` | With `--prof-test`: PNGs of the skill checks, station screens and the focus hit. |
 | `--ui-tour[=DIR]` | Every screen reachable solo, each run through the layout check, PNGs into DIR; quits with `[ui-tour] total N issue(s)`. `--ui-tour-pad`: gamepad prompts; `--ui-tour-scale=N`: capture the whole window ([UI.md](UI.md#checking-a-layout)). |
 | `--ui-check` | With any shot flag: the layout check on each capture. |
+| `--ui-tour-ui=125\|150` `--ui-tour-large-text` `--ui-tour-contrast` | With `--ui-tour`: the tour at that UI scale, with larger text, with high contrast ([SETTINGS.md](SETTINGS.md)). |
+| `--ui-tour-only=a,b` | With `--ui-tour`: only these screens (names as in `game/ui_tour.rs`, e.g. `map_world_full`), plus the steps they need. |
+| `--graphics=low\|medium\|high` | A graphics preset for this run, not saved (perf scenes). |
 
 Example ability bot, as the smoke test runs it:
 
@@ -171,7 +175,8 @@ sleeps.
 Play-testing with real input: `--input-script=<file>` (`logic/input_script.rs`) feeds key,
 gamepad-button, axis, mouse (move, click, click a control by its text, wheel) and text events
 through Godot's input pipeline and can take screenshots,
-log the focused control, switch window modes and log window sizes. `scripts/input/*.txt` are
+log the focused control or the game's state (`state`: player, swings, open screen and developer
+tool), switch window modes and log window sizes. `scripts/input/*.txt` are
 the scripts the smoke stages use; run one windowed under `xvfb-run -a godot
 --rendering-driver opengl3 --path godot -- --input-script=... --input-shots=/tmp/shots`.
 
@@ -181,6 +186,9 @@ Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (s
 
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 five older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
+
+Wind-ups: every client logs `[pose] e=<id> k=<kind> authority|puppet <attack>: row <row> <clip>`
+once per wind-up; the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.
 
 Other checks: `cargo test -p coop-client --lib reach` walks every zone with the real movement
 controller (no double jump, no wall jump) and fails if an exit, chest, shrine, waypoint, lever,
@@ -193,7 +201,7 @@ runs 100 fake clients against a server and reports its CPU and peak memory;
 `cargo run --release -p coop-server --example crowd -- ws://127.0.0.1:<port> 30 20 <pid>` puts
 N fake players into one zone and reports bandwidth per client ([COOP.md](COOP.md#scale)).
 
-`cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1-44),
+`cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1-58),
 time to kill with typical skill trees (ordinary, elite, boss), the skill progression pace and
 the idle caps, and fails if a number leaves the bounds in the `sim` block of
 `crates/client/data/balance.json` ([SKILLS.md](SKILLS.md#balance)).
@@ -234,7 +242,10 @@ The relay server Docker image: `just docker`, or `docker compose up -d` ([HOSTIN
 ## Art and audio
 
 - `tools/artgen/`: procedural pixel art for every sprite, tile and UI element, plus the app
-  icon ([its README](../tools/artgen/README.md)).
+  icon ([its README](../tools/artgen/README.md)). Style rules: [ART_STYLE.md](ART_STYLE.md); what
+  the art pass has done and what is left: [ART_PASS.md](ART_PASS.md). `python3
+  tools/artgen/verify.py --reproduce` checks the sheets and that a full generate gives the
+  committed files byte for byte (CI runs it; Pillow and numpy are pinned in `requirements.txt`).
 - `tools/audiogen/`: regenerates sound effects and music from prompts
   ([its README](../tools/audiogen/README.md)).
 - The asset specification is [ASSETS.md](ASSETS.md).

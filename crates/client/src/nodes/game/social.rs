@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use coop_protocol::{ClientMsg, EquipSlot, GameEvent, GearInfo, PlayerId, PlayerProfile};
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, DisplayServer, HBoxContainer, Input, Label, LineEdit,
-    NinePatchRect, Node2D, PanelContainer, Sprite2D, TextureRect, VBoxContainer,
+    CanvasLayer, Control, DisplayServer, HBoxContainer, Input, Label, LineEdit, NinePatchRect,
+    Node2D, PanelContainer, Sprite2D, TextureRect, VBoxContainer,
 };
 use godot::global::Key;
 use godot::prelude::*;
@@ -101,6 +101,8 @@ pub(in crate::nodes::game) struct SocialSession {
     profile_t: f32,
     inspect: Option<Inspect>,
     test: Option<SocialTest>,
+    /// The developer tools' free camera has the keys: the character stands still.
+    pub dev_hold: bool,
     /// Last emote this player sent (tests).
     pub last_emote: Option<u8>,
 }
@@ -136,6 +138,7 @@ impl SocialSession {
             profile_t: 0.0,
             inspect: None,
             test,
+            dev_hold: false,
             last_emote: None,
         }
     }
@@ -152,7 +155,7 @@ impl SocialSession {
     }
 
     pub fn captures_input(&self) -> bool {
-        self.wheel.is_some() || self.chat.is_some()
+        self.wheel.is_some() || self.chat.is_some() || self.dev_hold
     }
 
     /// The inspect panel is open (the quest tracker and hint cards step aside for it).
@@ -162,7 +165,7 @@ impl SocialSession {
 
     /// Chat line or inspect panel open: other hotkeys (menus) stay off.
     pub fn blocks_hotkeys(&self) -> bool {
-        self.captures_input() || self.inspect.is_some()
+        self.wheel.is_some() || self.chat.is_some() || self.inspect.is_some()
     }
 
     /// Next profile tick re-sends (someone joined the zone / we entered one).
@@ -252,9 +255,15 @@ fn emote_bubble(id: u8) -> (Gd<Node2D>, Option<Gd<Sprite2D>>) {
 
 fn chat_bubble(text: &str) -> Gd<Node2D> {
     let lines = wrap(text, BUBBLE_COLS, BUBBLE_LINES);
-    let cols = lines.iter().map(String::len).max().unwrap_or(1) as f32;
-    // 5x7 font in 6x8 cells; 3 px padding, 1 px between lines.
-    let w = (cols * 6.0 + 7.0).max(18.0).round();
+    let mut l = Label::new_alloc();
+    theme::apply(&mut l);
+    l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+    // As wide as its longest line; 4 px padding, 1 px between lines.
+    let text_w = lines
+        .iter()
+        .map(|t| theme::text_width(&l, t))
+        .fold(0.0, f32::max);
+    let w = (text_w + 8.0).max(18.0).round();
     let h = lines.len() as f32 * 9.0 + 7.0;
     let mut node = Node2D::new_alloc();
     node.set_name("ChatBubble");
@@ -275,10 +284,7 @@ fn chat_bubble(text: &str) -> Gd<Node2D> {
     bg.set_size(Vector2::new(w, h));
     bg.set_mouse_filter(MouseFilter::IGNORE);
     node.add_child(&bg);
-    let mut l = Label::new_alloc();
-    theme::apply(&mut l);
     l.set_text(&lines.join("\n"));
-    l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     l.add_theme_color_override("font_color", theme::COL_INK);
     l.add_theme_constant_override("line_spacing", 1);
     l.set_position(Vector2::new(x0 + 4.0, -h - 4.0 + 3.0));
@@ -506,8 +512,8 @@ impl Game {
         // Backing disc so the wheel reads over any background.
         let mut disc = godot::classes::Panel::new_alloc();
         let mut sb = godot::classes::StyleBoxFlat::new_gd();
-        sb.set_bg_color(Color::from_rgba(0.06, 0.04, 0.10, 0.72));
-        sb.set_border_color(Color::from_rgba(0.42, 0.33, 0.52, 0.9));
+        sb.set_bg_color(theme::alpha(theme::COL_PIT, 0.72));
+        sb.set_border_color(theme::alpha(theme::COL_IRON, 0.9));
         sb.set_border_width_all(1);
         sb.set_corner_radius_all(r as i32);
         sb.set_corner_detail(12);
@@ -583,7 +589,7 @@ impl Game {
             icon.set_modulate(if on || hover.is_none() {
                 Color::WHITE
             } else {
-                Color::from_rgba(1.0, 1.0, 1.0, 0.55)
+                theme::FADED
             });
         }
         w.caption
@@ -595,6 +601,9 @@ impl Game {
 
     /// Wheel input; returns the emote to send, if one was picked.
     fn tick_wheel(&mut self, s: &mut Session) -> Option<u8> {
+        if crate::nodes::prefs::input_blanked() {
+            return None;
+        }
         let input = Input::singleton();
         let w = s.social.wheel.as_mut()?;
         // Number row: direct pick.
@@ -669,6 +678,11 @@ impl Game {
     fn tick_chat(&mut self, s: &mut Session) {
         let input = Input::singleton();
         let Some(e) = &s.social.chat else { return };
+        if crate::nodes::prefs::input_blanked() {
+            // The console's Enter must not send the line (nor the one that closes the tools).
+            s.social.chat_enter_held = true;
+            return;
+        }
         if input.is_action_just_pressed("ui_cancel") {
             s.social.close_chat();
             return;
@@ -820,8 +834,8 @@ impl Game {
         body.add_theme_constant_override("separation", 6);
         let mut holder = Control::new_alloc();
         holder.set_custom_minimum_size(Vector2::new(64.0, 96.0));
-        let mut back = ColorRect::new_alloc();
-        back.set_color(Color::from_rgba(0.05, 0.04, 0.09, 0.9));
+        let mut back = PanelContainer::new_alloc();
+        back.set_theme_type_variation("InsetPanel");
         back.set_size(Vector2::new(64.0, 96.0));
         holder.add_child(&back);
         let mut rig = AppearanceRig::new_alloc();

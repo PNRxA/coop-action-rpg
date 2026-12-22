@@ -129,6 +129,11 @@ impl QuestSession {
         self.talk.is_some()
     }
 
+    /// The y below the dialogue box while one is open (toasts go there).
+    pub fn dialogue_bottom(&self) -> Option<f32> {
+        self.talk.as_ref().map(|t| t.ui.bottom())
+    }
+
     /// Player input goes to the dialogue box.
     pub fn captures_input(&self) -> bool {
         self.talk.is_some()
@@ -405,7 +410,7 @@ impl Game {
             let mut sprite = SheetSprite::new(NPCS_MANIFEST, &def.sprite, "idle");
             if let Some(sp) = &mut sprite {
                 // Like players: the hit-flash shader lifts them out of the biome's darkness.
-                sp.sprite.set_material(&crate::nodes::fx::flash_material());
+                sp.sprite.set_material(&crate::nodes::fx::person_material());
                 node.add_child(&sp.sprite);
             } else {
                 godot_warn!("[quest] npc sheet `{}` missing", def.sprite);
@@ -451,7 +456,7 @@ impl Game {
     }
 
     /// Recomputes NPC visibility, quest markers and the tracker.
-    fn quests_refresh(&mut self, s: &mut Session) {
+    pub(super) fn quests_refresh(&mut self, s: &mut Session) {
         let cat = quests();
         let zone = s.zone.zone_id.clone();
         let (vis, marks, tracked) = self.with_quests(s, |q, w| {
@@ -607,6 +612,11 @@ impl Game {
             let cat = quests();
             let near = self.quests_near_things(s);
             let mut notes = Vec::new();
+            let fallen: Vec<QuestEvent> = events
+                .iter()
+                .filter(|e| matches!(e, QuestEvent::Kill { boss: false, .. }))
+                .cloned()
+                .collect();
             for mut ev in events {
                 if let QuestEvent::Emote { near: n, .. } = &mut ev {
                     *n = near.clone();
@@ -614,6 +624,11 @@ impl Game {
                 notes.extend(self.with_quests(s, |q, w| q.on_event(cat, &ev, w)));
             }
             self.quests_notes(s, notes);
+            for ev in &fallen {
+                if let QuestEvent::Kill { kind, .. } = ev {
+                    self.quests_none_left(s, kind);
+                }
+            }
         }
         s.quests.check_t -= dt;
         if s.quests.check_t <= 0.0 {
@@ -623,6 +638,43 @@ impl Game {
             self.quests_notes(s, notes);
             self.quests_refresh(s);
         }
+    }
+
+    /// Every foe of `kind` here is down (the last just fell, or we came back to a cleared zone)
+    /// while a quest or bounty wants more of them: say that a rest brings them back, for they
+    /// don't return by themselves. True if it said so.
+    pub(super) fn quests_none_left(&mut self, s: &mut Session, kind: &str) -> bool {
+        // (Dives and trials have their own rules: a rest changes nothing there.)
+        if s.sounding.room.is_some() || s.trials.room.is_some() {
+            return false;
+        }
+        let (mut standing, mut down) = (false, false);
+        for e in s.enemies.values() {
+            let e = e.bind();
+            if e.brain().summon_only || e.kind_key() != kind {
+                continue;
+            }
+            standing |= e.alive() || e.brain().rest_pending();
+            down |= !e.alive();
+        }
+        if standing || !down {
+            return false;
+        }
+        let ev = QuestEvent::Kill {
+            kind: kind.to_owned(),
+            elite: false,
+            boss: false,
+        };
+        let wanted = crate::logic::bounties::wants_kill(&self.character, kind)
+            || self.with_quests(s, |q, w| q.wants_kill(quests(), &ev, w));
+        if wanted {
+            godot_print!("[quest] none left here: {kind}");
+            s.toast(format!(
+                "No {} left standing here. Rest at a shrine or waypoint to bring them back.",
+                crate::logic::bounties::kind_plural(kind)
+            ));
+        }
+        wanted
     }
 
     /// What the player stands next to, for emote objectives.
@@ -700,10 +752,7 @@ impl Game {
                     l.set_theme_type_variation("DimLabel");
                     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
                     l.add_theme_color_override("font_color", theme::COL_TEXT);
-                    l.add_theme_color_override(
-                        "font_outline_color",
-                        Color::from_rgba(0.0, 0.0, 0.0, 1.0),
-                    );
+                    l.add_theme_color_override("font_outline_color", theme::COL_INK);
                     l.add_theme_constant_override("outline_size", 3);
                     crate::nodes::theme::text_shadow(&mut l);
                     theme::apply(&mut l);
@@ -1051,13 +1100,13 @@ impl Game {
         let it = Item::new(item, n.max(1));
         let name = it.display_name();
         match self.character.add_item(it) {
-            Ok(()) => s.rpg.hud.push(&format!("Received {name}"), theme::COL_GOOD),
+            Ok(()) => s.rpg.hud.push(&format!("Received {name}"), theme::good()),
             Err(it) => {
                 let feet = s.player.bind().feet();
                 self.spawn_drops(s, feet, vec![crate::logic::loot::Drop::Item(it)], 0.1);
                 s.rpg
                     .hud
-                    .push("Bag full - dropped at your feet", theme::COL_BAD);
+                    .push("Bag full - dropped at your feet", theme::bad());
             }
         }
     }

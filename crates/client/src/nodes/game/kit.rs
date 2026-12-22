@@ -36,7 +36,7 @@ use crate::logic::movement::{AttackDir, MoveInput};
 use crate::logic::stats::{Stat, WeaponClass};
 use crate::nodes::ability_hud::{AbilityHud, AbilityView};
 use crate::nodes::audio;
-use crate::nodes::kit_fx::{FxArea, FxRing, FxShot, KitFrame, KitFx};
+use crate::nodes::kit_fx::{self, FxArea, FxRing, FxShot, KitFrame, KitFx};
 use crate::nodes::player::TickOut;
 
 const ABILITY_ACTIONS: [&str; SLOTS] = ["ability_1", "ability_2", "ability_3"];
@@ -82,18 +82,32 @@ const PAD_CASTS: [JoyButton; 4] = [JoyButton::X, JoyButton::Y, JoyButton::B, Joy
 struct LiveShot {
     shot: Shot,
     mine: bool,
-    color: Color,
+    /// A returning blade (it doesn't ring like a bolt).
     blade: bool,
-    /// The ability's own effect sheet (`assets/vfx/`), if it has one.
-    art: Option<&'static str>,
+    /// Its effect sheet (`nodes/kit_fx.rs`).
+    art: &'static str,
 }
 
 struct LiveArea {
     area: Area,
     mine: bool,
-    color: Color,
-    cloud: bool,
-    art: Option<&'static str>,
+    facing: f32,
+    /// Its effect sheets, and how long they play at least.
+    art: &'static [&'static str],
+    art_secs: f32,
+}
+
+impl LiveArea {
+    fn new(area: Area, mine: bool, facing: f32, id: &str) -> Self {
+        let art = kit_fx::art_of(id);
+        Self {
+            area,
+            mine,
+            facing,
+            art,
+            art_secs: kit_fx::art_secs(art),
+        }
+    }
 }
 
 struct LiveDecoy {
@@ -112,11 +126,34 @@ enum Anchor {
 
 struct Ring {
     at: Anchor,
-    radius: f32,
     t: f32,
     total: f32,
     color: Color,
-    inward: bool,
+    art: &'static str,
+}
+
+impl Ring {
+    /// Light drawn in around the caster during a wind-up, in the ability's colour.
+    fn cast(at: Anchor, secs: f32, num: u8) -> Self {
+        Self {
+            at,
+            t: 0.0,
+            total: secs,
+            color: ability_color(num),
+            art: "cast_gather",
+        }
+    }
+
+    /// The wave of a pulse or a chime going out from the caster's feet.
+    fn wave(feet: V2, id: &str) -> Option<Self> {
+        Some(Self {
+            at: Anchor::At(feet + V2::new(0.0, -12.0)),
+            t: 0.0,
+            total: 0.6,
+            color: Color::WHITE,
+            art: kit_fx::art_of(id).first()?,
+        })
+    }
 }
 
 /// A cast between its telegraph and its effect.
@@ -148,6 +185,8 @@ pub(super) struct KitSession {
     /// The kindle meter was full last tick (for the "full" chime).
     kindle_was_full: bool,
     fx: Gd<KitFx>,
+    /// Areas, rings and channels: behind the characters.
+    fx_back: Gd<KitFx>,
     hud: AbilityHud,
     shield_t: f32,
     cheat_cd: f32,
@@ -175,6 +214,10 @@ impl KitSession {
         let mut fx = KitFx::new_alloc();
         fx.set_name("KitFx");
         world_root.add_child(&fx);
+        let mut fx_back = KitFx::new_alloc();
+        fx_back.set_name("KitFxBack");
+        fx_back.bind_mut().back = true;
+        world_root.add_child(&fx_back);
         let cat = kit();
         Self {
             kindle: Kindle::new(cat.kindle.max),
@@ -196,6 +239,7 @@ impl KitSession {
             plunge_area: None,
             kindle_was_full: false,
             fx,
+            fx_back,
             hud: AbilityHud::new(layer),
             shield_t: 0.0,
             cheat_cd: 0.0,
@@ -219,6 +263,7 @@ impl KitSession {
     pub(super) fn free(&mut self) {
         self.hud.free();
         self.fx.queue_free();
+        self.fx_back.queue_free();
     }
 
     /// Decoys that pull enemies (any player's), for the enemy simulation.
@@ -227,7 +272,7 @@ impl KitSession {
     }
 }
 
-/// Colour of an ability's visuals.
+/// Colour of an ability's wind-up.
 fn ability_color(num: u8) -> Color {
     let rgb = match kit().ability_by_num(num).map(|a| a.kind) {
         Some(AbilityKind::Bolt) => (255, 140, 60),
@@ -267,29 +312,32 @@ fn weapon_class_of(i: u8) -> Option<WeaponClass> {
     WeaponClass::ALL.get(usize::from(i)).copied()
 }
 
-fn add_effects(k: &mut KitSession, e: CastEffects, mine: bool, num: u8) {
-    let color = ability_color(num);
+/// The name an ability, class special or relic wave has in the effect tables.
+fn art_id(num: u8) -> &'static str {
+    if num == WAVE_NUM {
+        return "wave";
+    }
+    if num >= SPECIAL_NUM_BASE {
+        return weapon_class_of(num - SPECIAL_NUM_BASE).map_or("", WeaponClass::name);
+    }
+    kit().ability_by_num(num).map_or("", |a| a.id.as_str())
+}
+
+fn add_effects(k: &mut KitSession, e: CastEffects, mine: bool, num: u8, facing: f32) {
     let kind = kit().ability_by_num(num).map(|a| a.kind);
-    let art = kit()
-        .ability_by_num(num)
-        .and_then(|a| crate::nodes::kit_fx::ability_art(&a.id));
-    for shot in e.shots {
-        k.shots.push(LiveShot {
-            shot,
-            mine,
-            color,
-            blade: kind == Some(AbilityKind::Boomerang),
-            art,
-        });
+    let id = art_id(num);
+    if let Some(art) = kit_fx::art_of(id).first() {
+        for shot in e.shots {
+            k.shots.push(LiveShot {
+                shot,
+                mine,
+                blade: kind == Some(AbilityKind::Boomerang),
+                art,
+            });
+        }
     }
     for area in e.areas {
-        k.areas.push(LiveArea {
-            area,
-            mine,
-            color,
-            cloud: kind == Some(AbilityKind::Cloud),
-            art,
-        });
+        k.areas.push(LiveArea::new(area, mine, facing, id));
     }
 }
 
@@ -539,14 +587,9 @@ impl Game {
             dir: [facing, 0.0],
             windup: def.windup,
         }));
-        s.kit.rings.push(Ring {
-            at: Anchor::Me,
-            radius: def.radius.clamp(18.0, 60.0),
-            t: 0.0,
-            total: def.windup.max(0.08),
-            color: ability_color(def.num),
-            inward: true,
-        });
+        s.kit
+            .rings
+            .push(Ring::cast(Anchor::Me, def.windup.max(0.08), def.num));
         audio::play(ev::UI_CONFIRM);
         s.kit.pending.push(Pending {
             who: None,
@@ -674,7 +717,10 @@ impl Game {
             (p.feet(), p.facing(), p.hp, p.max_hp)
         };
         // Soughing Gill: kindle while airborne.
-        if s.kit.relics.airborne_kindle > 0 && s.player.bind().airborne() && s.player.bind().alive()
+        if s.kit.relics.airborne_kindle > 0
+            && s.player.bind().airborne()
+            && !s.player.bind().swimming()
+            && s.player.bind().alive()
         {
             let dt = 1.0 / 60.0;
             s.kit.kindle.gain(s.kit.relics.airborne_kindle as f32 * dt);
@@ -690,13 +736,8 @@ impl Game {
         {
             a.center = feet + V2::new(0.0, -8.0);
             let num = a.hit.source;
-            s.kit.areas.push(LiveArea {
-                area: a,
-                mine: true,
-                color: ability_color(num),
-                cloud: false,
-                art: None,
-            });
+            let area = LiveArea::new(a, true, f32::from(facing), art_id(num));
+            s.kit.areas.push(area);
             let t = s.combat.tuning.shake.hit * 2.0;
             s.combat.camera.bind_mut().add_trauma(t);
             audio::play(ev::LAND);
@@ -715,9 +756,8 @@ impl Game {
             s.kit.shots.push(LiveShot {
                 shot,
                 mine: true,
-                color: ability_color(WAVE_NUM),
                 blade: false,
-                art: None,
+                art: "brim_wave",
             });
             s.send(ClientMsg::Event(GameEvent::AbilityCast {
                 ability: WAVE_NUM,
@@ -741,7 +781,7 @@ impl Game {
                     .impulse(V2::new(f32::from(facing) * sp.speed, 0.0), sp.secs);
             }
             let any = !e.shots.is_empty() || !e.areas.is_empty();
-            add_effects(&mut s.kit, e, true, num);
+            add_effects(&mut s.kit, e, true, num, f32::from(facing));
             godot_print!("[ability] special {}", sp.name);
             s.quests.push(crate::logic::quests::QuestEvent::Ability {
                 id: "special".into(),
@@ -758,7 +798,7 @@ impl Game {
         }
     }
 
-    fn weapon_class(&self) -> Option<WeaponClass> {
+    pub(super) fn weapon_class(&self) -> Option<WeaponClass> {
         self.character
             .equipment
             .get(&EquipSlot::Weapon)
@@ -778,13 +818,14 @@ impl Game {
         heavy: bool,
     ) -> (i32, f32, Option<HitStatus>) {
         let p = self.character.combat();
-        let (step, airborne, hp, max_hp) = {
+        let (step, airborne, hp, max_hp, water) = {
             let pl = s.player.bind();
             (
                 pl.controller().combo_step(),
                 !pl.on_floor(),
                 pl.hp,
                 pl.max_hp,
+                pl.controller().water,
             )
         };
         let pogo = dir == AttackDir::Down;
@@ -795,7 +836,7 @@ impl Game {
             damage
         };
         let frac = hp as f32 / max_hp.max(1) as f32;
-        damage = (damage * s.kit.relics.damage_pct(airborne, frac, pogo) / 100).max(1);
+        damage = (damage * s.kit.relics.damage_pct_in(airborne, frac, pogo, water) / 100).max(1);
         // An ally's battle aura (Kinship).
         damage = (damage * (100 + s.skills.aura_in.damage_pct) / 100).max(1);
         if pogo {
@@ -969,11 +1010,10 @@ impl Game {
             let moved = s.player.bind_mut().blink(off);
             s.player.bind_mut().controller_mut().ghost(e.iframes);
             let to = s.player.bind().feet();
-            s.combat
-                .fx
-                .bind_mut()
-                .dust(feet, crate::nodes::fx::Dust::Dash, facing as i8);
-            s.combat.fx.bind_mut().sparkle(to);
+            let mut fx = s.combat.fx.bind_mut();
+            fx.play("ability_wisp_step", "leave", feet, facing);
+            fx.play("ability_wisp_step", "arrive", to, facing);
+            drop(fx);
             godot_print!("[ability] blink {moved:.0}px");
         }
         if let Some(d) = e.decoy.take() {
@@ -995,7 +1035,7 @@ impl Game {
             AbilityKind::Pulse | AbilityKind::Hymn => self.kit_support(s, def, &e, feet),
             _ => {}
         }
-        add_effects(&mut s.kit, e, true, def.num);
+        add_effects(&mut s.kit, e, true, def.num, facing);
     }
 
     fn kit_cast_sound(&self, def: &AbilityDef) {
@@ -1033,14 +1073,7 @@ impl Game {
             secs,
             power,
         }));
-        s.kit.rings.push(Ring {
-            at: Anchor::At(feet + V2::new(0.0, -12.0)),
-            radius: e.radius,
-            t: 0.0,
-            total: 0.6,
-            color: ability_color(def.num),
-            inward: false,
-        });
+        s.kit.rings.extend(Ring::wave(feet, &def.id));
         // Ourselves.
         if e.heal {
             let max = s.player.bind().max_hp;
@@ -1067,7 +1100,7 @@ impl Game {
             if let Some(c) = weapon_class_of(num - SPECIAL_NUM_BASE) {
                 let e =
                     ability::special_effects(c, kit().special(c), &cosmetic, &relics, feet, dir);
-                add_effects(&mut s.kit, e, false, num);
+                add_effects(&mut s.kit, e, false, num, dir);
             }
             return;
         }
@@ -1077,9 +1110,8 @@ impl Game {
             s.kit.shots.push(LiveShot {
                 shot,
                 mine: false,
-                color: ability_color(WAVE_NUM),
                 blade: false,
-                art: None,
+                art: "brim_wave",
             });
             return;
         }
@@ -1097,20 +1129,14 @@ impl Game {
             });
         }
         if e.blink.is_some() {
-            s.combat.fx.bind_mut().sparkle(feet);
+            let mut fx = s.combat.fx.bind_mut();
+            fx.play("ability_wisp_step", "arrive", feet, dir);
         }
         if def.kind.is_support() {
-            s.kit.rings.push(Ring {
-                at: Anchor::At(feet + V2::new(0.0, -12.0)),
-                radius: def.radius,
-                t: 0.0,
-                total: 0.6,
-                color: ability_color(def.num),
-                inward: false,
-            });
+            s.kit.rings.extend(Ring::wave(feet, &def.id));
         }
         e.plunge = false;
-        add_effects(&mut s.kit, e, false, def.num);
+        add_effects(&mut s.kit, e, false, def.num, dir);
     }
 
     fn kit_mend_tick(&mut self, s: &mut Session, dt: f32) {
@@ -1198,10 +1224,7 @@ impl Game {
                 return false;
             }
             if ls.shot.solid && solids.iter().any(|r| r.intersects(&ls.shot.rect())) {
-                s.combat
-                    .fx
-                    .bind_mut()
-                    .hit_spark(ls.shot.pos, ls.shot.vel * -0.2, false);
+                s.combat.fx.bind_mut().shot_end(ls.shot.pos, true);
                 if !ls.blade {
                     audio::play_at("ability_bolt_impact", ls.shot.pos);
                 }
@@ -1237,7 +1260,8 @@ impl Game {
                     }
                 }
             }
-            alive
+            // (A burst that has done its damage still plays its last frames.)
+            alive || la.area.age < la.art_secs
         });
         s.kit.areas = areas;
         // Decoys: when one gutters out, ours bursts.
@@ -1254,13 +1278,7 @@ impl Game {
         for (num, pos) in bursts {
             if let Some(def) = kit().ability_by_num(num) {
                 let a = ability::lure_burst(def, &s.kit.caster, &s.kit.relics, pos);
-                s.kit.areas.push(LiveArea {
-                    area: a,
-                    mine: true,
-                    color: ability_color(num),
-                    cloud: false,
-                    art: None,
-                });
+                s.kit.areas.push(LiveArea::new(a, true, 1.0, art_id(num)));
                 audio::play_at(ev::LAND, pos);
             }
         }
@@ -1281,9 +1299,9 @@ impl Game {
         };
         let crit_pct = self.character.combat().crit_pct;
         let crit = s.rng.chance(crit_pct);
-        let (hp, max_hp, airborne) = {
+        let (hp, max_hp, airborne, water) = {
             let p = s.player.bind();
-            (p.hp, p.max_hp, !p.on_floor())
+            (p.hp, p.max_hp, !p.on_floor(), p.controller().water)
         };
         let mut damage = if info.power > 0 {
             ability::ability_damage(info.power, s.kit.caster.attack, crit)
@@ -1300,7 +1318,7 @@ impl Game {
         };
         damage = damage * tree_pct / 100;
         let frac = hp as f32 / max_hp.max(1) as f32;
-        damage = damage * s.kit.relics.damage_pct(airborne, frac, false) / 100;
+        damage = damage * s.kit.relics.damage_pct_in(airborne, frac, false, water) / 100;
         damage = damage * (100 + s.skills.aura_in.damage_pct) / 100;
         let damage = self.test_hit_mul(damage.max(1));
         if weapon_hit {
@@ -1372,7 +1390,8 @@ impl Game {
         for num in &t.expired {
             godot_print!("[effect] me -{}", status_id(*num));
         }
-        if t.dot > 0 && alive && !self.opts.invulnerable && !self.rpg.peaceful {
+        let safe = self.opts.invulnerable || self.dev.cheats.untouchable();
+        if t.dot > 0 && alive && !safe && !self.rpg.peaceful {
             let dealt = s.player.bind_mut().take_dot(t.dot);
             if dealt > 0 {
                 let (feet, hp) = {
@@ -1428,7 +1447,7 @@ impl Game {
         }
         let mask = s.kit.status.mask();
         // Statuses (haste, chill) times skill movement (sprint, zone haste: `game/skills.rs`).
-        let speed = s.kit.status.speed_mul() * s.skills.speed_factor;
+        let speed = s.kit.status.speed_mul() * s.skills.speed_factor * self.dev.cheats.speed;
         let atk = s.kit.status.attack_time_mul();
         let tint = s.kit.status.iter().next().and_then(|st| {
             kit()
@@ -1656,14 +1675,8 @@ impl Game {
                     return;
                 }
                 if windup > 0.0 {
-                    s.kit.rings.push(Ring {
-                        at: Anchor::Remote(from),
-                        radius: 24.0,
-                        t: 0.0,
-                        total: windup,
-                        color: ability_color(ability),
-                        inward: true,
-                    });
+                    let ring = Ring::cast(Anchor::Remote(from), windup, ability);
+                    s.kit.rings.push(ring);
                 }
                 s.kit.pending.push(Pending {
                     who: Some(from),
@@ -1790,9 +1803,6 @@ impl Game {
             f.shots.push(FxShot {
                 pos: ls.shot.pos,
                 dir: ls.shot.vel,
-                radius: ls.shot.radius,
-                color: ls.color,
-                blade: ls.blade,
                 age: ls.shot.age,
                 art: ls.art,
             });
@@ -1800,13 +1810,11 @@ impl Game {
         for la in &s.kit.areas {
             f.areas.push(FxArea {
                 center: la.area.center,
-                radius: la.area.radius,
-                half: la.area.half,
+                facing: la.facing,
                 frac: la.area.age / la.area.life.max(0.01),
-                color: la.color,
-                cloud: la.cloud,
                 age: la.area.age,
                 art: la.art,
+                mine: la.mine,
             });
         }
         for d in &s.kit.decoys {
@@ -1827,10 +1835,9 @@ impl Game {
             };
             f.rings.push(FxRing {
                 pos,
-                radius: r.radius,
                 frac: (r.t / r.total).clamp(0.0, 1.0),
                 color: r.color,
-                inward: r.inward,
+                art: r.art,
             });
         }
         // Channels.
@@ -1850,7 +1857,7 @@ impl Game {
             f.statuses.push((me + V2::new(0.0, -40.0), my_mask));
         }
         if s.kit.status.has(StatusKind::Shielded) {
-            f.shells.push(me + V2::new(0.0, -14.0));
+            f.shells.push(me + V2::new(0.0, -18.0));
         }
         let shield_bit = kit()
             .status_by_kind(StatusKind::Shielded)
@@ -1862,7 +1869,7 @@ impl Game {
                 f.statuses.push((r.feet() + V2::new(0.0, -48.0), mask));
             }
             if mask & shield_bit != 0 {
-                f.shells.push(r.feet() + V2::new(0.0, -14.0));
+                f.shells.push(r.feet() + V2::new(0.0, -18.0));
             }
         }
         for e in s.enemies.values() {
@@ -1871,9 +1878,12 @@ impl Game {
             if mask != 0 && e.alive() {
                 let hb = e.hurtbox();
                 f.statuses
-                    .push((V2::new(hb.center().x, hb.pos.y - 16.0), mask));
+                    .push((V2::new(hb.center().x, hb.pos.y - 29.0), mask));
             }
         }
+        f.quarry = self.wev_quarry(s);
+        let f = std::rc::Rc::new(f);
+        s.kit.fx_back.bind_mut().set_frame(f.clone());
         s.kit.fx.bind_mut().set_frame(f);
     }
 

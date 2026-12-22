@@ -71,7 +71,12 @@ mod tests {
         // Just past the edge of the screen is still too close; past the margin is not.
         let edge = VIEW.x / 2.0 + c.look_ahead;
         let at = |d: f32| Some(V2::new(2000.0 - d, 600.0));
-        assert!(!out_of_sight(home, [at(edge + VIEW_MARGIN - 1.0)], ZONE, &c));
+        assert!(!out_of_sight(
+            home,
+            [at(edge + VIEW_MARGIN - 1.0)],
+            ZONE,
+            &c
+        ));
         assert!(out_of_sight(home, [at(edge + VIEW_MARGIN + 1.0)], ZONE, &c));
     }
 

@@ -473,7 +473,22 @@ impl Game {
                 let have = self.character.skills.xp(skill);
                 self.skills_grant(s, skill, need.saturating_sub(have));
             }
+            // Emotes count by what stands near: go there first.
+            ObjKind::Emote { zone: Some(z), .. } if *z != here => {
+                self.start_travel(s, z, Arrival::Spawn);
+            }
             other => {
+                if let ObjKind::Emote { near: Some(n), .. } = other {
+                    let zone = s.zone.zone();
+                    let at = match n.as_str() {
+                        "shrine" => zone.shrine().map(|o| o.feet()),
+                        "waypoint" => zone.waypoint().map(|o| o.feet()),
+                        _ => None,
+                    };
+                    if let Some(at) = at {
+                        s.player.bind_mut().teleport(at + V2::new(8.0, 0.0));
+                    }
+                }
                 let ev = match other {
                     ObjKind::Craft => QuestEvent::Craft,
                     ObjKind::Upgrade => QuestEvent::Upgrade,

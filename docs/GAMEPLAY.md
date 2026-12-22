@@ -6,8 +6,8 @@ them. Networking details are in [ARCHITECTURE.md](ARCHITECTURE.md), zones in
 
 ## World
 
-A world of twenty-six tile-based zones across four biomes: mossy ruins, crystal caverns, the
-Cinderworks foundry and the Galewell. There is a hub town (Lanternrest) with a merchant and signposts, branching
+A world of thirty-three tile-based zones across five biomes: mossy ruins, crystal caverns, the
+Cinderworks foundry, the Galewell and the Slackwater. There is a hub town (Lanternrest) with a merchant and signposts, branching
 paths, vertical shafts, secret walls and nooks, two boss arenas and a shortcut lift, plus
 checkpoint shrines, waypoints, chests, gates and levers, spikes, steam vents, crumbling ledges,
 conveyors, breakables and moving platforms.
@@ -26,6 +26,15 @@ conveyors, breakables and moving platforms.
   sideways for a moment; on the wall clock, like the vents; a dash cuts straight through) and
   **updrafts** (columns that lift you while you're in them; hold Down to sink out; some breathe on
   and off). Falling off a bridge is not death: the chasm floor has ledges and updrafts back up.
+- **The Slackwater** (act 5, through the Soughing Throat's west door, which opens once the
+  Soughmother is down): a sunless tidal sea of coral rock, salt crust and drowned lights, seven
+  zones: the Weeping Steps, Lantern Quay (waypoint, shrine, camp-fire, Hesper Marl), the Tidelocks
+  (a lock-shaft you ride up on the tide), Wreckers' Row, the secret Pearl Cellar, the Bell Deeps
+  and the False Harbour (boss). Its movement is **water**: basins rise and fall on the wall clock
+  (a harbour bell rings 1.6 s before the tide turns). In deep water you float up to the surface,
+  sink while holding Down and kick up with Jump; a jump from the surface is a full jump, so high
+  water is a lift to ledges and low water opens the passages under it. Nobody drowns, water breaks
+  a fall and refreshes the air dash, and foes ignore it.
 - **Hazards**: steam vents (hiss, then a scalding column; on the wall clock, so every player
   sees the same cycle), crumbling ledges (give way under whoever stands on them, for everyone
   in the zone; re-form a few seconds later) and conveyor belts.
@@ -35,10 +44,18 @@ conveyors, breakables and moving platforms.
   a checkpoint. Press Up at a waypoint to rest, fast-travel to any lit waypoint (world map
   behind the list), or travel straight to a party member in another zone (you land next to
   them). Lanternrest's beacon is always lit.
-- **Zone memory**: an empty zone is remembered (the server keeps its last enemy snapshot), so
-  the next player in continues from it: the dead stay dead for their respawn countdown (2.5
-  minutes for regular enemies, counted while the zone is empty too), gates and levers stay
-  open. Resting at a shrine or waypoint brings every fallen enemy in the world back.
+- **The fallen stay down until someone rests.** A cleared room stays cleared while you explore,
+  backtrack, change zones, leave the zone empty or die. Choosing **Rest** at a shrine or
+  waypoint brings every fallen regular enemy in the world back, for everyone. Alone in a zone
+  you get them all at once; where other players are, only those off everyone's screen return
+  right away, the others once nobody can see the spot (or when the zone has emptied). Beaten
+  bosses follow their own rule: 30 s later they wait in their arena again, asleep until someone
+  walks in. A new session (solo, or a world everyone had left) starts with everyone standing.
+- When a quest or bounty wants more of a kind and the last one here is down, a message says that
+  resting brings them back.
+- **Zone memory**: an empty zone is remembered (the server keeps its last enemy snapshot for an
+  hour, a solo game for the session), so the next player in continues from it: the wounded stay
+  wounded, the dead stay dead, gates and levers stay open.
 
 ## RPG layer
 
@@ -76,7 +93,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (56 dyes in total; the rest come from
+  appearance-only unlock, shared by all your characters (58 dyes in total; the rest come from
   forge recipes, compendium milestones and quests).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
@@ -122,11 +139,15 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
   Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
   (scythe).
-- **Relics** (`godot/data/relics.json`, 31; the Galewell's six: Stormcrest Quill (a second air
+- **Relics** (`godot/data/relics.json`, 37; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
   (haste after kills, harder crits), Lantern-Line Knot (a co-op aura of Defence and regen, fast
-  revives)): passive equippables in relic slots that grow with
+  revives); the Slackwater's six: Tide Gauge (far more damage in deep water, haste after a dash),
+  Drowned Wick (harder hits when nearly out, crits heal), Barnacle Heart (Defence and shells that
+  regrow, a slower dash), Ferryman's Coin (survive a lethal blow, more coins), Choir Pearl
+  (stronger healing and a co-op regen aura), Falselight Shard (stronger abilities and more kindle
+  for less Defence)): passive equippables in relic slots that grow with
   Total level (1 at the start, 5 at Total 240): more kindle per hit, a second air dash,
   full-health waves, thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster
   revives, on-hit burn / chill / poison, shells, a lethal-blow save and more. Copies stack per
@@ -168,6 +189,21 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   - Hushpiper (Galewell): keeps its distance and plays to call hushmotes out of the dark
     (dormant minions placed beside it; one more per two extra players); cornered, it hushes (a
     burst around it). Silence the piper first.
+  - Wicklure (Slackwater): looks like a harbour lantern until you are near; its flame gutters
+    white, then the neck snaps forward low and long. It lies stretched out afterwards: hit it then.
+  - Ballastback (Slackwater): tucks into its shell and rolls, ricocheting off walls; blades glance
+    off the rolling shell, but a down-slash stops it. It ends dizzy on its back (extra damage).
+  - Knelljelly (Slackwater): drifts after you, swells and brightens, then tolls: a ring bursts
+    around it. Step out of reach, then hit it while it hangs limp.
+  - Inkcuttle (Slackwater): spits a burst of three ink bolts from range; come close or hit it and
+    it jets away, leaving a chilling ink cloud where it was.
+  - Drowned Oarsman (Slackwater): a duellist with two clearly posed swings: a low sweep (jump it)
+    and an overhead smash with a short ground wave (step back or dash through). After two it leans
+    on the oar.
+  - Brinechoir (Slackwater): keeps behind its allies and chants; any hit breaks the chant, an
+    unbroken one mends every other foe nearby. Kill it first.
+  - The Ferrymaster (Slackwater): the elite oarsman of the Pearl Cellar; also throws his ferry
+    lamp (strike it down or deflect it).
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
 - **The Soughmother** (the Soughing Throat, the Galewell): a vast wind-ray that glides above
@@ -180,6 +216,13 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   hushmotes sleeping in the arena), in phase 3 Shards (the roof gives: debris on marked spots
   around everyone). Same boss framework as the others (intro, sealed gate, stagger, co-op
   scaling, late join, hand-over, first-kill reward, rematch); her own theme.
+- **The Falselight** (the False Harbour, the Slackwater): a hermit leviathan wearing a drowned
+  lighthouse. Pincer (a raised claw, then a lunging snap), Beam (a thin line to a locked point,
+  then a bright beam that sweeps away from the boss: run in under it or dash through), Barnacles
+  (lobbed, can be struck down), Surge (it bellows and the harbour floods: float up to its open
+  lamp, which takes extra damage; waves leave both ways as the water drops), from phase 2 Summon
+  (knelljellies and inkcuttles), and in phase 3, out of its shell, Scuttle (a dash across the
+  arena) and Flares (falling lights on marked spots). Same boss framework, its own theme.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
   drop better loot. Enemy level = the zone's level (HP, damage, XP, loot).
@@ -194,6 +237,71 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   ways), fans ember bolts, springs onto the walls to shoot down; phase 3 dashes back and forth.
   Same framework as the Colossus (boss bar, intro, sealed gate, co-op scaling, late join,
   authority hand-over, first-kill reward, rematch) and its own theme.
+- A fall in a solo boss fight respawns you at the shrine outside the sealed gate; enemies in a
+  sealed arena don't see players outside it, so the fight resets and the gate opens (it used to
+  stay sealed, the boss keeping its HP and hitting you through the gate). Enemy shots stop at
+  closed gates, and the rock over each arena's gate reaches the ceiling (the Kiln's could be
+  jumped and the Throat's floated over on an updraft).
+
+### Bosses, measured
+
+The human-like pilot (`--pilot`, `logic/pilot`: real key events, normal damage, a quarter-second
+reaction, misjudged range) as the typical character of the arena's level (`--pilot-level`: the
+balance model's character with the relics and ability bar the model assumes for it, 4 potions,
+topped up after each fall as a player restocks), solo, `--pilot-sweep=900`: 15 minutes of game
+time. An attempt runs from the boss's intro to its reset (a fall) or its defeat; "%" is the
+boss's HP left when the attempt ended (read from the `[boss]` cues and `[combat-status]` lines of
+each run's log; the logs themselves are not kept in the repository). Command per run:
+`godot --headless --fixed-fps 60 --path godot -- --solo --zone=<arena> --pilot --pilot-sweep=900
+--pilot-level=<level> --pilot-seed=<1-5>`.
+
+| Boss (arena level) | Runs | Won | Attempts to the win (per run) | Winning fight | Earlier |
+|---|---|---|---|---|---|
+| Lantern Colossus (30) | 5 | 5 | 2, 1, 4, 2, 3 | 3:34-3:58 | QA: not beaten in 15 min (36 downs). Kitted pilot, old stats: 0 of 6 runs; HP 7800: 0 of 5 (best: 4 % left) |
+| Kilnwraith (42) | 5 | 4 | 4, 1, - (6 attempts, best 15 % left), 2, 3 | 3:26-3:44 | QA: beaten after 21 downs. Kitted pilot, old stats: 0 of 6; HP 3200: 1 of 5 |
+| Soughmother (50) | 5 | 5 | 2, 1, 2, 1, 1 | 4:22-5:29 | QA: not beaten (13 downs). Kitted pilot, old stats: 0 of 6 (it floated out over the gate); HP 3200: 4 of 5 (5:16-7:22 fights) |
+
+What changed (from the pilot's measurements, in order): the pilot got the balance model's kit
+(the relics and bar it had lacked), learned to answer a boss's moves (dash through a charge,
+back out of a slam or a dive's marked spot, jump waves to full height, step out of lingering
+fire, keep to the boss rather than chase its minions); the arena fixes above; then the bosses:
+
+| | Before | After |
+|---|---|---|
+| Lantern Colossus | HP 9000, contact 5, shockwave 8, orb burn 15 | HP 7000, contact 4, shockwave 6, orb burn 10 |
+| Kilnwraith | HP 5000, contact 5, its burn 12, ember bolt burn 15, trail flames 5 + burn 15 | HP 2700, contact 4, burn 5, bolt burn 6, trail flames 3, no burn |
+| Soughmother | HP 4500, contact 5 | HP 2600, contact 3 |
+
+(HP before level scaling; at the arenas' levels the Colossus has 63,840, the Kilnwraith 33,696,
+the Soughmother 38,272 solo.) The balance model's hittable share of a fight is now 0.65 for the
+Kilnwraith and 0.6 for the Soughmother (0.85 for the Colossus): its 200 s estimates assumed both
+stood still far more than they do.
+
+Again after the art pass (first biome and the Colossus redrawn, every boss holding its wind-up
+row; no timing, hitbox or damage values changed there), same pilot and stats, 5 runs each:
+
+| Boss (arena level) | Runs | Won | Attempts to the win (per run) | Winning fight |
+|---|---|---|---|---|
+| Lantern Colossus (30) | 5 | 4 | 2, - (5 attempts, best 10 % left), 2, 4, 2 | 3:44-3:56 |
+| Kilnwraith (42) | 5 | 5 | 4, 3, 2, 4, 4 | 3:12-3:40 |
+| Soughmother (50) | 5 | 5 | 1, 1, 1, 1, 1 (no falls) | 4:10-5:29 |
+
+Two pilots over a relay (real time), one run per boss after the art pass: all won at the first
+attempt without a fall (Colossus 2:50, Kilnwraith 2:13, Soughmother 4:32), as in the 3 runs each
+before it (2:23-3:24): a pair is clearly stronger than one, as the HP scaling intends.
+
+With 25 minutes (as the `critical-path` stage now allows; measured just before the art pass), the
+Colossus run of seed 30, which had not won in 15, did so on its fifth attempt (17:49). The Soughmother is now easier than aimed for (won
+at the first attempt every time); its contact damage 3 -> 4 changed nothing measurable (5 of 5
+first attempts, 5:00-6:01), so it was left at 3: what would make it harder is a designer's call
+(more of its gale lance and squall waves rather than HP, which would stretch the fight past 5
+minutes).
+
+Read with care: the pilot never learns between attempts and dodges by dice, so a person learns a
+boss faster than these attempt counts say; it also takes potions at 35 % HP and never retreats to
+heal. Wins in one or two attempts at the Colossus and the Soughmother may be easier than the
+3-6 attempts aimed for; fights of 3.5-5.5 minutes are in the 2-5 minute target.
+
 
 ## The Sounding (endgame)
 
@@ -207,6 +315,11 @@ Details: [ENDGAME.md](ENDGAME.md).
 
 **Act 4 gear**: Galeborn arms and armour (Anvilwork 44-46, forge; galeglass bars, chime brass,
 windthistle and Galewell trophies), the scythe from a recipe note the Soughmother drops.
+
+**Act 5 gear**: Tidewrought arms and armour (Combat 50, Anvilwork 48-50, forge; pearlsteel, ferry
+brass, saltlavender and Slackwater trophies), the scythe from the note the story pays for the
+Falselight. Skills still stop at 50; the Slackwater's zones run to level 58, so from here on
+strength comes from gear (its drops reach item level 60).
 
 ## Shared co-op combat
 
@@ -246,7 +359,7 @@ windthistle and Galewell trophies), the scythe from a recipe note the Soughmothe
   cooldowns; other players' and enemies' sounds are positional. Buses Master / Music / SFX / UI /
   Ambience (`default_bus_layout.tres`), volumes in Settings.
 - **Music**: exploration themes per biome (ruins, caverns, Cinderworks) crossfading to combat
-  music (enemies near / recent fighting), boss themes for the Colossus and the Kilnwraith, and a
+  music (enemies near / recent fighting), boss themes for all four bosses, and a
   title theme.
 - **Ambience and effects**: ambience beds per biome (crossfaded when you change biome), a
   wall-slide loop, per-surface footsteps (stone, moss, crystal, iron) synced to the run cycle,
@@ -272,7 +385,8 @@ The world is lit like a lantern-carrier's descent (`crates/client/src/nodes/ligh
   hit-flash shader (`lantern_lift`), so nothing that matters goes dark. Parallax layers are
   unlit and authored for a far > mid > playfield value order, with a fog band and light shafts.
 - **Ambient particles** per biome: spores and dust (ruins), crystal motes (caverns), rising
-  embers and falling ash (Cinderworks). Off turns all of it off (flat, fully lit world).
+  embers and falling ash (Cinderworks), grit and teal motes (Galewell), rising drowned lights and
+  salt mist (Slackwater). Off turns all of it off (flat, fully lit world).
 
 Cost (debug build, software GL under xvfb, 640x360): about 3 ms per frame on top of Off, and
 about the same on Low and High; on a GPU it is negligible.

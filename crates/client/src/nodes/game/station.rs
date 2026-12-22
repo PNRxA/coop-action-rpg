@@ -275,7 +275,7 @@ fn spacer() -> Gd<Control> {
 
 fn swatch(c: Rgba8) -> Option<Gd<Texture2D>> {
     let mut img = Image::create_empty(12, 12, false, Format::RGBA8)?;
-    img.fill(Color::from_rgba8(20, 16, 30, 255));
+    img.fill(theme::COL_PIT);
     img.fill_rect(
         Rect2i::new(Vector2i::new(1, 1), Vector2i::new(10, 10)),
         crate::nodes::color(c),
@@ -1186,7 +1186,7 @@ impl Game {
                             },
                         )
                         .color(if done {
-                            theme::COL_GOOD
+                            theme::good()
                         } else {
                             theme::COL_TEXT
                         }),
@@ -1208,7 +1208,7 @@ impl Game {
                             },
                         )
                         .color(if done {
-                            theme::COL_GOOD
+                            theme::good()
                         } else {
                             theme::COL_TEXT
                         }),
@@ -1430,9 +1430,9 @@ impl Game {
         let mut out = vec![(
             format!("Coins {} (you have {})", cost.coins, c.coins),
             if c.coins >= cost.coins {
-                theme::COL_GOOD
+                theme::good()
             } else {
-                theme::COL_BAD
+                theme::bad()
             },
         )];
         for (d, n) in &cost.items {
@@ -1440,9 +1440,9 @@ impl Game {
             out.push((
                 format!("{} {}/{}", item_name(*d), have, n),
                 if have >= u32::from(*n) {
-                    theme::COL_GOOD
+                    theme::good()
                 } else {
-                    theme::COL_BAD
+                    theme::bad()
                 },
             ));
         }
@@ -1475,7 +1475,7 @@ impl Game {
                     out = self.item_lines(it);
                     out.push(norm(format!("Price {} coins", shop::price_for(c, it))));
                     if shop::is_sold_out(c, st.day, *i) {
-                        out.push(("Sold out until tomorrow".into(), theme::COL_BAD));
+                        out.push(("Sold out until tomorrow".into(), theme::bad()));
                     }
                 }
             }
@@ -1541,9 +1541,9 @@ impl Game {
                         out.push(norm(format!("Price {p} coins (you have {})", c.coins)));
                     }
                     out.push(if owned {
-                        ("Unlocked".into(), theme::COL_GOOD)
+                        ("Unlocked".into(), theme::good())
                     } else {
-                        ("Locked".into(), theme::COL_BAD)
+                        ("Locked".into(), theme::bad())
                     });
                 }
             }
@@ -1565,7 +1565,7 @@ impl Game {
                             c.coins
                         )));
                     } else {
-                        out.push(("Unlocked".into(), theme::COL_GOOD));
+                        out.push(("Unlocked".into(), theme::good()));
                     }
                 }
             }
@@ -1574,7 +1574,7 @@ impl Game {
                     if acct.compendium.recipes.contains(&r.id) {
                         out.push((r.name(), theme::COL_ACCENT));
                         out.push(dim(crate::nodes::game::prof_station::requirement_text(r)));
-                        out.push(("Discovered".into(), theme::COL_GOOD));
+                        out.push(("Discovered".into(), theme::good()));
                     } else {
                         out.push(dim("Not yet discovered".into()));
                         out.push(dim(crate::nodes::game::prof_station::requirement_text(r)));
@@ -1624,14 +1624,14 @@ impl Game {
                         if crafting::skill_ok(c, r) {
                             theme::COL_DIM
                         } else {
-                            theme::COL_BAD
+                            theme::bad()
                         },
                     ));
                     out.push(norm("Needs:".into()));
                     out.extend(self.cost_lines(&crafting::craft_cost(c, r)));
                     if let Err(crafting::ForgeError::AlreadyOwned) = crafting::can_craft(c, acct, r)
                     {
-                        out.push(("Already unlocked".into(), theme::COL_GOOD));
+                        out.push(("Already unlocked".into(), theme::good()));
                     }
                     if st.screen.is_prof() {
                         out.extend(self.prof_recipe_extra(r));
@@ -1655,6 +1655,9 @@ impl Game {
                     if matches!(o.goal, Goal::Collect { .. }) {
                         out.push(dim("The items are taken when you turn it in.".into()));
                     }
+                    if matches!(o.goal, Goal::Defeat { .. }) {
+                        out.push(dim("Resting brings fallen foes back.".into()));
+                    }
                 }
             }
             Key::Active(i) => {
@@ -1665,6 +1668,9 @@ impl Game {
                         a.current(c),
                         a.goal.target()
                     )));
+                    if matches!(a.goal, Goal::Defeat { .. }) {
+                        out.push(dim("Resting brings fallen foes back.".into()));
+                    }
                     out.extend(self.bounty_reward_lines(a.material));
                 }
             }
@@ -1682,7 +1688,7 @@ impl Game {
                     )));
                     out.push(norm(format!("Reward: {}", m.reward.describe())));
                     out.push(if acct.milestones.contains(m.id) {
-                        ("Claimed".into(), theme::COL_GOOD)
+                        ("Claimed".into(), theme::good())
                     } else {
                         dim("Claimed automatically when reached.".into())
                     });
@@ -1764,7 +1770,7 @@ impl Game {
                 v.extend(self.cost_lines(&cost));
                 v
             }
-            None => vec![("Fully upgraded".into(), theme::COL_GOOD)],
+            None => vec![("Fully upgraded".into(), theme::good())],
         }
     }
 
@@ -1883,7 +1889,7 @@ impl Game {
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         theme::apply(&mut root);
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.45));
+        dim.set_color(theme::alpha(theme::COL_SHADE, 0.45));
         dim.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.add_child(&dim);
 
@@ -2000,7 +2006,7 @@ impl Game {
             for (n, (text, act)) in actions.iter().enumerate() {
                 let mut b = button(text);
                 if text.starts_with("Really") {
-                    b.add_theme_color_override("font_color", theme::COL_BAD);
+                    b.add_theme_color_override("font_color", theme::bad());
                 }
                 let act = *act;
                 b.signals()

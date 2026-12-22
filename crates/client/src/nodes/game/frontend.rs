@@ -21,7 +21,7 @@ use crate::logic::profiles::ProfileInfo;
 use crate::nodes::appearance_rig::AppearanceRig;
 use crate::nodes::{glyphs, prefs, theme, ui};
 
-/// Working title shown on the title screen.
+/// The title in plain text: shown when the drawn logo is missing.
 pub const GAME_TITLE: &str = "LANTERNS BELOW";
 const MAX_SLOTS: usize = 8;
 
@@ -103,13 +103,13 @@ fn backdrop(dim: f32) -> Gd<Control> {
         root.add_child(&bg);
     } else {
         let mut bg = ColorRect::new_alloc();
-        bg.set_color(Color::from_rgb(0.08, 0.06, 0.12));
+        bg.set_color(theme::COL_SHADE);
         bg.set_size(Vector2::new(640.0, 360.0));
         root.add_child(&bg);
     }
     if dim > 0.0 {
         let mut d = ColorRect::new_alloc();
-        d.set_color(Color::from_rgba(0.03, 0.02, 0.06, dim));
+        d.set_color(theme::alpha(theme::COL_SHADE, dim));
         d.set_size(Vector2::new(640.0, 360.0));
         d.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&d);
@@ -176,37 +176,23 @@ impl Game {
         crate::nodes::audio::stop_loops();
         let gd = self.to_gd();
         let mut root = backdrop(0.0);
-        // The left ~260 px of the backdrop are kept dark for the menu.
-        // Darken the left of the backdrop behind the menu column.
-        let mut shade = ColorRect::new_alloc();
-        shade.set_color(Color::from_rgba(0.03, 0.02, 0.06, 0.45));
-        shade.set_size(Vector2::new(278.0, 360.0));
-        shade.set_mouse_filter(MouseFilter::IGNORE);
-        root.add_child(&shade);
-        // Lantern glow, light shafts and motes over the backdrop (`nodes/title_fx.rs`).
+        // The backdrop is painted dark behind the menu column. Over it: lantern glow, daylight
+        // and motes (`nodes/title_fx.rs`).
         let glow = crate::nodes::title_fx::TitleGlow::new_alloc();
         root.add_child(&glow);
         let mut col = vbox(6);
-        col.set_position(Vector2::new(24.0, 24.0));
-        col.set_custom_minimum_size(Vector2::new(230.0, 0.0));
+        col.set_position(Vector2::new(21.0, 34.0));
+        col.set_custom_minimum_size(Vector2::new(236.0, 0.0));
         col.set_alignment(godot::classes::box_container::AlignmentMode::BEGIN);
-        if let Some(t) = theme::texture(theme::UI_TITLE_EMBLEM) {
-            let mut e = TextureRect::new_alloc();
-            e.set_texture(&t);
-            e.set_expand_mode(godot::classes::texture_rect::ExpandMode::IGNORE_SIZE);
-            e.set_stretch_mode(godot::classes::texture_rect::StretchMode::KEEP_ASPECT_CENTERED);
-            e.set_custom_minimum_size(Vector2::new(230.0, 80.0));
-            col.add_child(&e);
-        }
-        let mut title = outlined(GAME_TITLE, theme::COL_ACCENT, 16);
-        title.set_horizontal_alignment(HorizontalAlignment::CENTER);
-        col.add_child(&title);
-        if let Some(t) = theme::texture(theme::UI_TITLE_DIVIDER) {
+        if let Some(t) = theme::texture(theme::UI_TITLE_LOGO) {
             let mut e = TextureRect::new_alloc();
             e.set_texture(&t);
             e.set_stretch_mode(godot::classes::texture_rect::StretchMode::KEEP_CENTERED);
-            e.set_custom_minimum_size(Vector2::new(230.0, 6.0));
             col.add_child(&e);
+        } else {
+            let mut title = outlined(GAME_TITLE, theme::COL_ACCENT, 16);
+            title.set_horizontal_alignment(HorizontalAlignment::CENTER);
+            col.add_child(&title);
         }
         let mut sub = outlined("a co-op descent", theme::COL_DIM, 8);
         sub.set_horizontal_alignment(HorizontalAlignment::CENTER);
@@ -215,7 +201,7 @@ impl Game {
         let mut buttons = vbox(4);
         buttons.set_alignment(godot::classes::box_container::AlignmentMode::CENTER);
         let mut spacer = Control::new_alloc();
-        spacer.set_custom_minimum_size(Vector2::new(0.0, 14.0));
+        spacer.set_custom_minimum_size(Vector2::new(0.0, 22.0));
         buttons.add_child(&spacer);
         let play = wide_button("Play", 120.0);
         play.signals()
@@ -286,7 +272,13 @@ impl Game {
         head.set_horizontal_alignment(HorizontalAlignment::CENTER);
         root.add_child(&head);
 
-        let profiles = self.profiles();
+        // Test characters (`testsave`) only get the rows the player's own leave free.
+        let (mut profiles, tests): (Vec<_>, Vec<_>) = self
+            .profiles()
+            .into_iter()
+            .partition(|p| !crate::logic::dev::test_saves::is_test_slot(&p.id));
+        let own = profiles.len();
+        profiles.extend(tests);
         let current = self.rpg.profile_id.clone();
         let mut list = vbox(3);
         list.set_position(Vector2::new(20.0, 44.0));
@@ -365,7 +357,7 @@ impl Game {
             }
         }
         let mut new_b = wide_button("+ New character", 200.0);
-        new_b.set_disabled(profiles.len() >= MAX_SLOTS);
+        new_b.set_disabled(own >= MAX_SLOTS);
         new_b
             .signals()
             .pressed()
@@ -375,7 +367,7 @@ impl Game {
             });
         list.add_child(&new_b);
         let mut slots = outlined(
-            &format!("{}/{MAX_SLOTS} slots", profiles.len().min(MAX_SLOTS)),
+            &format!("{}/{MAX_SLOTS} slots", own.min(MAX_SLOTS)),
             theme::COL_DIM,
             8,
         );
@@ -708,7 +700,7 @@ impl Game {
         s.call_deferred("grab_focus", &[]);
     }
 
-    fn read_play_fields(&mut self) {
+    pub(super) fn read_play_fields(&mut self) {
         if let Some(e) = &self.address_edit {
             self.last_address = e.get_text().to_string().trim().to_owned();
         }

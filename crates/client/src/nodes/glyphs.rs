@@ -3,8 +3,7 @@
 //! [`super::prefs::prompt_device`]; callers redraw when [`super::prefs::epoch`] changes.
 
 use godot::classes::{
-    AtlasTexture, Control, HBoxContainer, Label, PanelContainer, StyleBoxFlat, Texture2D,
-    TextureRect,
+    AtlasTexture, Control, HBoxContainer, Label, PanelContainer, Texture2D, TextureRect,
 };
 use godot::prelude::*;
 
@@ -12,7 +11,6 @@ use super::prefs;
 use super::theme;
 use crate::logic::bindings::{Bind, pad};
 
-const KEYCAP: &str = "res://assets/ui/keycap.png";
 const PAD_GLYPHS: &str = "res://assets/ui/pad_glyphs.png";
 const PAD_CELL: f32 = 14.0;
 
@@ -26,18 +24,6 @@ fn pad_cell(b: Bind) -> Option<i32> {
         Bind::Axis { axis: 2 | 3, .. } => 18,
         _ => return None,
     })
-}
-
-fn keycap_style() -> Gd<godot::classes::StyleBox> {
-    if let Some(s) = theme::nine_slice_margins(KEYCAP, [4.0, 4.0, 4.0, 5.0]) {
-        return s;
-    }
-    let mut f = StyleBoxFlat::new_gd();
-    f.set_bg_color(Color::from_rgb(0.52, 0.48, 0.57));
-    f.set_border_color(Color::from_rgb(0.1, 0.08, 0.15));
-    f.set_border_width_all(1);
-    f.set_content_margin_all(2.0);
-    f.upcast()
 }
 
 /// A glyph control for one input.
@@ -64,16 +50,12 @@ pub fn glyph(b: Bind) -> Gd<Control> {
 /// A key cap with `text` on it.
 pub fn keycap(text: &str) -> Gd<Control> {
     let mut p = PanelContainer::new_alloc();
-    let mut sb = keycap_style();
-    sb.set_content_margin(godot::builtin::Side::LEFT, 3.0);
-    sb.set_content_margin(godot::builtin::Side::RIGHT, 3.0);
-    sb.set_content_margin(godot::builtin::Side::TOP, 2.0);
-    sb.set_content_margin(godot::builtin::Side::BOTTOM, 3.0);
+    let sb = theme::piece_style("keycap");
     p.add_theme_stylebox_override("panel", &sb);
     let mut l = Label::new_alloc();
     l.set_text(text);
     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-    l.add_theme_color_override("font_color", Color::from_rgb(0.10, 0.08, 0.15));
+    l.add_theme_color_override("font_color", theme::COL_INK);
     l.add_theme_constant_override("line_spacing", 0);
     l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
     p.add_child(&l);
@@ -104,6 +86,17 @@ pub fn prompt_row(action: &str, text: &str, color: Color) -> Gd<HBoxContainer> {
     crate::nodes::theme::text_shadow(&mut l);
     h.add_child(&l);
     h
+}
+
+/// The backing of a prompt shown over the game world (theme type `PromptPanel`) around
+/// `content`, so the ground line never runs through its text. Prompts inside a window don't
+/// need it.
+pub fn prompt_panel<T: Inherits<Control> + Inherits<Node>>(content: &Gd<T>) -> Gd<PanelContainer> {
+    let mut p = PanelContainer::new_alloc();
+    p.set_theme_type_variation("PromptPanel");
+    p.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+    p.add_child(content);
+    p
 }
 
 /// Menu prompt: confirm (Enter / A) or back (Esc / B) for the current device.

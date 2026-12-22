@@ -233,6 +233,58 @@
       }
     }
   },
+  "marl": {
+    "sheet": "res://assets/npcs/marl.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
+  "dregs": {
+    "sheet": "res://assets/npcs/dregs.png",
+    "cell": [
+      48,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      46
+    ],
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 5,
+        "loop": true
+      },
+      "talk": {
+        "row": 1,
+        "frames": 4,
+        "fps": 8,
+        "loop": true
+      }
+    }
+  },
   "mott": {
     "sheet": "res://assets/npcs/mott.png",
     "cell": [
@@ -334,6 +386,18 @@
       },
       "wick": {
         "row": 10,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "marl": {
+        "row": 11,
+        "frames": 2,
+        "fps": 6,
+        "loop": true
+      },
+      "dregs": {
+        "row": 12,
         "frames": 2,
         "fps": 6,
         "loop": true

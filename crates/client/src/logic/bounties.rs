@@ -74,12 +74,19 @@ impl Goal {
     }
 }
 
-fn kind_plural(kind: &str) -> String {
+/// "Shellgrubs", "Gloam Moths": an enemy kind's name for more than one.
+pub fn kind_plural(kind: &str) -> String {
     let name = super::compendium::ENEMY_KINDS
         .iter()
         .find(|(k, _)| *k == kind)
         .map_or(kind, |(_, n)| *n);
-    format!("{name}s")
+    if let Some(stem) = name.strip_suffix("man") {
+        format!("{stem}men")
+    } else if let Some(stem) = name.strip_suffix('y') {
+        format!("{stem}ies")
+    } else {
+        format!("{name}s")
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -217,6 +224,13 @@ pub fn accept(c: &mut Character, o: &Offer) -> Result<(), BountyError> {
         material: o.material,
     });
     Ok(())
+}
+
+/// Whether an unfinished bounty still asks for enemies of `kind`.
+pub fn wants_kill(c: &Character, kind: &str) -> bool {
+    c.econ.bounties.iter().any(
+        |b| matches!(&b.goal, Goal::Defeat { kind: k, count } if k == kind && b.progress < *count),
+    )
 }
 
 /// Counts a defeated enemy of `kind` toward matching bounties.

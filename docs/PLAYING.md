@@ -34,6 +34,13 @@ game). The builds are not code-signed or notarised:
 3. Players can join and leave at any time; the world code is just a name you agree on. The last
    address and code are remembered. **Solo** needs no server.
 
+## Resting
+
+Foes you beat stay down, whatever you do next, until someone rests at a shrine or waypoint (Up,
+**Rest**). Resting heals you, sets where you return after a fall, and brings the fallen back all
+over the world, for everyone playing in it. Rest when a quest or bounty needs more of them, or to
+train. Bosses wait in their arenas again by themselves.
+
 ## Menus
 
 - **Title screen** -> **character select**: up to 8 save slots showing Combat / Total level,
@@ -46,7 +53,7 @@ game). The builds are not code-signed or notarised:
 - **Help**: how to play, by topic (basics, growing, world, together, style), and the controls
   for the device you are using, with your current bindings.
 - **Hints**: the first time something new matters (a skill point to spend, a resource node, a
-  relic, a waypoint, the mirror, the Sounding, the Trial Gate, a trial's lantern, a world
+  relic, a waypoint, foes that stay down, the mirror, the Sounding, the Trial Gate, a trial's lantern, a world
   event, another player nearby) a short
   card shows above the interaction prompt for a few seconds, once per character. They never
   stop play; turn them off in Settings -> Gameplay.
@@ -67,14 +74,18 @@ the menus; see [DEVELOPMENT.md](DEVELOPMENT.md#launch-flags).
 
 ## Settings
 
-Open from the title screen or the pause menu: volume per bus, window mode, window size (integer
-multiples of 640x360: the whole interface scales with it), integer scaling, lighting quality
-(Off / Low / High), screen shake, hit-stop and flash intensity, damage numbers, chat bubbles,
-button prompt style, the quest tracker (Auto folds it to the next step after a while and hides
-it during boss fights, world events and windows; Always full; Off), first-time hints, status
-colours (green / red or the colour-blind-safe blue / orange; states always carry a word or a
-sign too), revive by holding or by tapping to toggle, and key / gamepad bindings
-([CONTROLS.md](CONTROLS.md)).
+Open from the title screen or the pause menu. **Audio**: volume per bus. **Video**: window mode
+(windowed, borderless fullscreen, exclusive), screen, window size (multiples of 640x360),
+whole-pixel or fit scaling and its filter, vsync, frame cap, UI scale (window changes ask to be
+kept and revert after 10 s). **Graphics**: Low / Medium / High presets, lighting, particles,
+parallax, ambient effects, rock detail. **Gameplay**: screen shake, hit-stop and flash
+intensity, damage numbers, chat bubbles, button prompt style, the quest tracker (Auto folds it
+to the next step after a while and hides it during boss fights, world events and windows;
+Always full; Off), first-time hints. **Access**: high contrast, larger text, status colours
+(green / red or the colour-blind-safe blue / orange; states always carry a word or a sign too),
+sound captions, revive and fishing reel by holding or by tapping to toggle. **Controls**: stick
+dead zone, vibration and key / gamepad bindings ([CONTROLS.md](CONTROLS.md)). Every option:
+[SETTINGS.md](SETTINGS.md).
 
 ## Saves
 

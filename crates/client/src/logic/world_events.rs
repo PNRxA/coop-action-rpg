@@ -104,6 +104,8 @@ impl EventKind {
                 "cinder_gate",
                 "banner_bridges",
                 "breathing_hall",
+                "wreckers_row",
+                "bell_deeps",
             ],
             EventKind::Rush => &[
                 "rootwound",
@@ -116,6 +118,10 @@ impl EventKind {
                 "crucible_hall",
                 "windbreak_gallery",
                 "banner_bridges",
+                "weeping_steps",
+                "tidelocks",
+                "wreckers_row",
+                "bell_deeps",
             ],
         }
     }
@@ -159,7 +165,13 @@ pub struct ScheduleCfg {
     pub forced_zone: Option<String>,
     /// Tests: every event lasts this long instead of its kind's duration.
     pub duration: Option<u64>,
+    /// Developer tools: just one event, starting at this unix second (its slot number too).
+    pub once: Option<u64>,
 }
+
+/// [`ScheduleCfg::period`] of events started by the developer tools: their save records never
+/// mix with the real schedule's.
+pub const DEV_PERIOD: u64 = 1;
 
 impl Default for ScheduleCfg {
     fn default() -> Self {
@@ -170,6 +182,7 @@ impl Default for ScheduleCfg {
             forced_kind: None,
             forced_zone: None,
             duration: None,
+            once: None,
         }
     }
 }
@@ -205,7 +218,21 @@ impl ScheduleCfg {
             forced_kind: Some(kind),
             forced_zone: zone,
             duration,
+            once: None,
         })
+    }
+
+    /// One event of `kind` in `zone`, starting at unix second `start` (developer tools).
+    pub fn dev(kind: EventKind, zone: &str, start: u64) -> Self {
+        Self {
+            period: DEV_PERIOD,
+            lead: 0,
+            max_offset: 0,
+            forced_kind: Some(kind),
+            forced_zone: Some(zone.to_owned()),
+            duration: None,
+            once: Some(start),
+        }
     }
 
     /// How long events of `kind` run under this schedule.
@@ -293,6 +320,9 @@ pub fn event_of_slot(slot: u64, cfg: &ScheduleCfg) -> Scheduled {
 
 /// The event that matters at `now`: the running one, or else the next one.
 pub fn current_or_next(now: u64, cfg: &ScheduleCfg) -> Scheduled {
+    if let Some(start) = cfg.once {
+        return event_of_slot(start, cfg);
+    }
     let slot = now / cfg.period.max(1);
     let e = event_of_slot(slot, cfg);
     if now < e.end {
@@ -534,6 +564,14 @@ pub fn site(z: &super::zone::ZoneDef) -> Option<Site> {
                 .filter(|o| matches!(o.kind, ObjKind::Updraft { .. }))
                 .flat_map(|o| (0..2).map(move |dx| (o.cell.0 + dx, o.cell.1))),
         )
+        // Basins deep enough to float in (at high water) would carry the fighters off.
+        .chain(super::tide::tides(z).into_iter().flat_map(|t| {
+            let top = t.floor_y - t.high + super::tide::SWIM_DEPTH;
+            let cell = |v: f32| (v / TILE).floor() as i32;
+            let xs = cell(t.x)..cell(t.x + t.w - 1.0) + 1;
+            (cell(top)..cell(t.floor_y - 1.0) + 1)
+                .flat_map(move |y| xs.clone().map(move |x| (x, y)))
+        }))
         .collect();
     // Solid for walking (secret walls are air).
     let floor = |x: i32, y: i32| z.cell(x, y) != Cell::Air && !z.hidden(x, y);
@@ -677,14 +715,79 @@ impl EventSave {
         }
     }
 
+    /// A developer event never takes the place of a real one: there is only this one, and the
+    /// session may end before the real one goes on.
     pub fn remember(&mut self, k: EventKey, m: Contribution) {
+        let real = |k: &EventKey| k.period != DEV_PERIOD;
+        if !real(&k) && self.current.is_some_and(|(c, _)| real(&c)) {
+            return;
+        }
         self.current = Some((k, m));
+    }
+
+    /// Drops the records of schedule `period`, except of slot `keep` (developer tools: their
+    /// events must not push real ones out of the list).
+    pub fn forget(&mut self, period: u64, keep: Option<u64>) {
+        let stale = |k: &EventKey| k.period == period && Some(k.slot) != keep;
+        self.paid.retain(|k| !stale(k));
+        if self.current.is_some_and(|(k, _)| stale(&k)) {
+            self.current = None;
+        }
+    }
+}
+
+/// What a client does about the schedule's event on a tick (`Game::wev_tick`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// Running here and not paid yet: take part (or keep going).
+    TakePart,
+    /// Running here, but this character was already paid for it (a restart or a reconnect
+    /// after the finish): stay out of it, and say so the first time.
+    AlreadyPaid,
+    /// Not running, or not in this zone.
+    Outside,
+}
+
+/// `running`: the event's window is open; `here`: it is in our zone (and the zone can host it);
+/// `paid`: this character's save has it paid.
+pub fn part(running: bool, here: bool, paid: bool) -> Part {
+    match (running && here, paid) {
+        (true, false) => Part::TakePart,
+        (true, true) => Part::AlreadyPaid,
+        (false, _) => Part::Outside,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_restart_into_an_event_it_was_paid_for_stays_out_at_once() {
+        let cfg = ScheduleCfg::from_flag("vigil@mossgate_walk:130:120").expect("flag");
+        let ev = event_of_slot(1000, &cfg);
+        let now = ev.start + 60;
+        let running = matches!(ev.when(now, &cfg), When::Running(_));
+        assert!(running);
+        let k = EventKey {
+            period: cfg.period,
+            slot: ev.slot,
+        };
+        // Paid at the finish, then the game restarts inside the same event's window: the
+        // save alone decides, on the first tick in the zone (nothing waits for a log cadence
+        // or the bot to stay in the zone).
+        let mut save = EventSave::default();
+        save.remember(k, Contribution::default());
+        assert_eq!(part(running, true, save.is_paid(k)), Part::TakePart);
+        assert!(save.mark_paid(k));
+        let restored: EventSave =
+            serde_json::from_str(&serde_json::to_string(&save).expect("ser")).expect("de");
+        assert_eq!(part(running, true, restored.is_paid(k)), Part::AlreadyPaid);
+        assert_eq!(restored.contribution(k), Contribution::default());
+        // Elsewhere, or after the window: nothing.
+        assert_eq!(part(running, false, true), Part::Outside);
+        assert_eq!(part(false, true, true), Part::Outside);
+    }
 
     #[test]
     fn schedule_is_a_pure_function_of_time() {
@@ -753,6 +856,37 @@ mod tests {
             "period shorter than the event"
         );
         assert!(ScheduleCfg::from_flag("party").is_none());
+    }
+
+    #[test]
+    fn a_dev_event_runs_once_and_leaves_no_records() {
+        let cfg = ScheduleCfg::dev(EventKind::Hunt, "rootwound", 1_800_000_000);
+        for now in [1_800_000_000, 1_800_000_100, 1_800_009_999] {
+            let e = current_or_next(now, &cfg);
+            assert_eq!((e.slot, e.start), (1_800_000_000, 1_800_000_000));
+            assert_eq!((e.kind, e.zone.as_str()), (EventKind::Hunt, "rootwound"));
+        }
+        let e = current_or_next(0, &cfg);
+        assert_eq!(e.when(e.start + 1, &cfg), When::Running(239));
+        assert_eq!(e.when(e.end, &cfg), When::Over);
+        let key = |period, slot| EventKey { period, slot };
+        let mut save = EventSave::default();
+        assert!(save.mark_paid(key(PERIOD, 7)));
+        assert!(save.mark_paid(key(DEV_PERIOD, 1)));
+        assert!(save.mark_paid(key(DEV_PERIOD, 2)));
+        assert!(!save.mark_paid(key(DEV_PERIOD, 2)));
+        save.remember(key(DEV_PERIOD, 1), Contribution::default());
+        save.forget(DEV_PERIOD, Some(2));
+        assert_eq!(save.paid, [key(PERIOD, 7), key(DEV_PERIOD, 2)]);
+        assert!(save.current.is_none());
+        // What we did in the scheduled event is still there after a dev event.
+        let mut did = Contribution::default();
+        did.kill();
+        save.remember(key(PERIOD, 8), did);
+        save.remember(key(DEV_PERIOD, 3), Contribution::default());
+        assert_eq!(save.contribution(key(PERIOD, 8)), did);
+        save.remember(key(PERIOD, 9), Contribution::default());
+        assert_eq!(save.current.unwrap().0, key(PERIOD, 9));
     }
 
     #[test]
@@ -909,12 +1043,12 @@ mod tests {
             .collect();
         zones.sort_unstable();
         zones.dedup();
-        let mut bad = Vec::new();
-        for id in zones {
+        let bad = crate::logic::reach::par_map(&zones, |id| {
+            let mut bad = Vec::new();
             let z = w.zone(id).unwrap_or_else(|| panic!("{id}"));
             let Some(st) = site(z) else {
                 bad.push(format!("{id}: no event ground"));
-                continue;
+                return bad;
             };
             let (x0, x1, y) = st.floor;
             // A player can stand at the beacon and at every spawn / roam point (from the
@@ -934,7 +1068,9 @@ mod tests {
                 assert!(p.x >= x0 && p.x <= x1 && (p.y - y).abs() < 0.1);
             }
             println!("{id}: beacon {:?} floor {:.0}..{:.0}", st.beacon, x0, x1);
-        }
+            bad
+        })
+        .concat();
         assert!(bad.is_empty(), "{}", bad.join("\n"));
     }
 }

@@ -40,6 +40,7 @@ pub fn portrait(key: &str, frame: u32) -> Option<Gd<Texture2D>> {
 
 pub struct DialogueBox {
     root: Gd<Control>,
+    panel: Gd<PanelContainer>,
     portrait: Gd<TextureRect>,
     name: Gd<Label>,
     role: Gd<Label>,
@@ -101,6 +102,8 @@ impl DialogueBox {
         head.add_child(&role);
         col.add_child(&head);
         let mut text = label("", theme::FONT_SMALL, theme::COL_TEXT);
+        // Settings -> Access -> Text size.
+        theme::body_text(&mut text);
         text.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         text.set_custom_minimum_size(Vector2::new(BOX_W - PORTRAIT - 28.0, 0.0));
         text.add_theme_constant_override("line_spacing", 1);
@@ -121,6 +124,7 @@ impl DialogueBox {
         layer.add_child(&root);
         Self {
             root,
+            panel,
             portrait,
             name,
             role,
@@ -236,6 +240,11 @@ impl DialogueBox {
         self.hint.add_child(&row);
         let row = glyphs::prompt_row("dash", "Leave", theme::COL_DIM);
         self.hint.add_child(&row);
+    }
+
+    /// The y below the box (it grows with its choices).
+    pub fn bottom(&self) -> f32 {
+        self.panel.get_position().y + self.panel.get_size().y
     }
 
     pub fn text(&self) -> String {

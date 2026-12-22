@@ -661,7 +661,7 @@
     "columns": 4,
     "anchor": [
       16,
-      -16
+      16
     ],
     "collision": null,
     "animations": {
@@ -672,7 +672,7 @@
         "loop": true
       }
     },
-    "note": "hangs from the ceiling: place it in the air cell under the ceiling (anchor 16 px above the cell top = the ceiling)"
+    "note": "hangs from the ceiling: place it in the air cell under the ceiling (the sheet's top is the cell's top)"
   },
   "pipe_valve": {
     "sheet": "res://assets/props/pipe_valve.png",
@@ -755,6 +755,12 @@
         "frames": 1,
         "fps": 1,
         "loop": false
+      },
+      "pearlstone": {
+        "row": 8,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
       }
     },
     "note": "ore vein / crystal seam (Delving); one row per kind, `spent` while it regrows"
@@ -825,6 +831,12 @@
         "frames": 1,
         "fps": 1,
         "loop": false
+      },
+      "saltlavender": {
+        "row": 9,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
       }
     },
     "note": "herbs, fungi and mosses (Foraging)"
@@ -877,6 +889,12 @@
         "frames": 1,
         "fps": 1,
         "loop": false
+      },
+      "black": {
+        "row": 6,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
       }
     },
     "note": "fishing pool (Angling): a basin on the floor, 3 tiles wide"
@@ -935,6 +953,12 @@
         "frames": 1,
         "fps": 1,
         "loop": false
+      },
+      "hull": {
+        "row": 7,
+        "frames": 2,
+        "fps": 3,
+        "loop": true
       }
     },
     "note": "roots, wrecks and machinery (Scrounging)"
@@ -1463,5 +1487,500 @@
       }
     },
     "note": "hub dressing mirror: opens the dressing room (tools/artgen/cos_catalog.py)"
+  },
+  "gate_crystal": {
+    "sheet": "res://assets/props/gate_crystal.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "gate_foundry": {
+    "sheet": "res://assets/props/gate_foundry.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "gate_gale": {
+    "sheet": "res://assets/props/gate_gale.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "gate_tide": {
+    "sheet": "res://assets/props/gate_tide.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "door_surround": {
+    "sheet": "res://assets/props/door_surround.png",
+    "cell": [
+      96,
+      96
+    ],
+    "columns": 1,
+    "anchor": [
+      48,
+      79
+    ],
+    "collision": null,
+    "animations": {
+      "ruins": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "crystal": {
+        "row": 1,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "foundry": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "gale": {
+        "row": 3,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "trial": {
+        "row": 4,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "lodge": {
+        "row": 5,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "tide": {
+        "row": 6,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "Background wall behind a door: a row per biome (gates), the Trial Gate and the lodging door"
+  },
+  "water_surface": {
+    "sheet": "res://assets/props/water_surface.png",
+    "cell": [
+      16,
+      8
+    ],
+    "columns": 6,
+    "anchor": [
+      0,
+      2
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      }
+    },
+    "note": "one tile of the Slackwater's water line, seamless in x and looping: put row 2 of the cell on the surface height, repeat it across the basin, and fill below the cell with body colour (31,82,70,140) fading to (14,47,42,180) over the first 60 px"
+  },
+  "water_bubble": {
+    "sheet": "res://assets/props/water_bubble.png",
+    "cell": [
+      8,
+      8
+    ],
+    "columns": 4,
+    "anchor": [
+      4,
+      4
+    ],
+    "collision": null,
+    "animations": {
+      "rise": {
+        "row": 0,
+        "frames": 4,
+        "fps": 6,
+        "loop": false
+      }
+    },
+    "note": "rising bubble before the tide turns: grows for 3 frames, pops on the last"
+  },
+  "tide_gauge": {
+    "sheet": "res://assets/props/tide_gauge.png",
+    "cell": [
+      16,
+      64
+    ],
+    "columns": 6,
+    "anchor": [
+      8,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "low": {
+        "row": 0,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
+      },
+      "turning": {
+        "row": 1,
+        "frames": 6,
+        "fps": 8,
+        "loop": true
+      },
+      "high": {
+        "row": 2,
+        "frames": 2,
+        "fps": 2,
+        "loop": true
+      }
+    },
+    "note": "tide post: its light stands at the foot (low), climbs with a blinking lamp (turning), or stands at the top with the lamp lit (high)"
+  },
+  "tide_bell": {
+    "sheet": "res://assets/props/tide_bell.png",
+    "cell": [
+      16,
+      32
+    ],
+    "columns": 6,
+    "anchor": [
+      2,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "ring": {
+        "row": 1,
+        "frames": 6,
+        "fps": 12,
+        "loop": true
+      }
+    },
+    "note": "bell on a bracket post (post at the left); rings while the tide turns"
+  },
+  "drowned_light": {
+    "sheet": "res://assets/props/drowned_light.png",
+    "cell": [
+      16,
+      16
+    ],
+    "columns": 6,
+    "anchor": [
+      8,
+      8
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 6,
+        "fps": 7,
+        "loop": true
+      }
+    },
+    "note": "a spent light adrift (float it over water; light colour e6ff80)"
+  },
+  "ferry_boat": {
+    "sheet": "res://assets/props/ferry_boat.png",
+    "cell": [
+      96,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      48,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    },
+    "note": "moored lantern-boat, prow to the right; lamp at (78, 17)"
+  },
+  "harbour_lamp": {
+    "sheet": "res://assets/props/harbour_lamp.png",
+    "cell": [
+      16,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      8,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 6,
+        "loop": true
+      }
+    },
+    "note": "salt-crusted lantern on a post (what the Wicklure imitates); lamp at (7, 13)"
+  },
+  "wreck_rib": {
+    "sheet": "res://assets/props/wreck_rib.png",
+    "cell": [
+      48,
+      64
+    ],
+    "columns": 1,
+    "anchor": [
+      24,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "mooring_post": {
+    "sheet": "res://assets/props/mooring_post.png",
+    "cell": [
+      16,
+      32
+    ],
+    "columns": 1,
+    "anchor": [
+      8,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "diving_bell": {
+    "sheet": "res://assets/props/diving_bell.png",
+    "cell": [
+      48,
+      64
+    ],
+    "columns": 4,
+    "anchor": [
+      24,
+      63
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      }
+    },
+    "note": "lit porthole at (24, 34)"
+  },
+  "net_rack": {
+    "sheet": "res://assets/props/net_rack.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 3,
+        "loop": true
+      }
+    }
+  },
+  "lock_gate_wheel": {
+    "sheet": "res://assets/props/lock_gate_wheel.png",
+    "cell": [
+      32,
+      32
+    ],
+    "columns": 12,
+    "anchor": [
+      16,
+      31
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "turn": {
+        "row": 1,
+        "frames": 12,
+        "fps": 12,
+        "loop": true
+      }
+    },
+    "note": "hand-wheel of a lock gate"
   }
 }
