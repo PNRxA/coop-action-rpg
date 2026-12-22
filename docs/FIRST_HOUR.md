@@ -80,14 +80,16 @@ Whoever takes a bow does so before the first fight, about six seconds longer at 
 
 ## Measured
 
-Before and after, ten minutes from a fresh install:
+Ten minutes from a fresh install: before the review, after its fixes, and now with the five decisions
+built (the blade run declines Wick's weapon, the bow run takes his bow):
 
-| | Before, blade | Before, bow | After, blade | After, bow |
-| --- | --- | --- | --- | --- |
-| Quests done | 1 | 1 | 5 | 5 |
-| Falls | 4 | 6 | 2 | 0 |
-| First kill quest | not done | not done | 28 s | 43 s |
-| Most tips in a minute | 2 | 3 | 1 | 1 |
+| | Before, blade | Before, bow | After, blade | After, bow | Now, blade | Now, bow |
+| --- | --- | --- | --- | --- | --- | --- |
+| Quests done | 1 | 1 | 5 | 5 | 5 | 5 |
+| Falls | 4 | 6 | 2 | 0 | 2 | 0 |
+| First kill quest | not done | not done | 28 s | 43 s | 27 s | 43 s |
+| Most tips in a minute | 2 | 3 | 1 | 1 | 1 | 1 |
+| Most notices in a minute | | | | | 8 | 8 |
 
 Difficulty: a four-minute sweep (`--pilot-sweep=240 --respawn=20`) as the typical character of the
 level the story brings one there with, and of the zone's own; blade, two runs each:
