@@ -518,6 +518,15 @@ async fn a_password_keeps_strangers_out() {
     let r = Client::try_join(&s.addr, hello("X", "w", who(1, ""))).await;
     assert_eq!(refused(r), RejectReason::Password { given: false });
     s.stop().await;
+    // The world of those who name none can't be locked.
+    let s = Server::start(Some(&dir.0)).await;
+    let public = |pw| hello("X", "", who(1, pw));
+    Client::try_join(&s.addr, public("mine"))
+        .await
+        .ok()
+        .unwrap();
+    Client::try_join(&s.addr, public("")).await.ok().unwrap();
+    s.stop().await;
     // Nothing on the disk tells a key or the password.
     let mut text = String::new();
     read_all(&dir.0, &mut text);

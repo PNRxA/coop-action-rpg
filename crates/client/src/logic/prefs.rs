@@ -506,7 +506,9 @@ impl Settings {
         self.gameplay.hit_stop = clamp_mul(self.gameplay.hit_stop, 1.0);
         self.gameplay.flashes = clamp_mul(self.gameplay.flashes, 1.0);
         self.play.address = self.play.address.trim().chars().take(200).collect();
-        self.play.world = self.play.world.trim().chars().take(64).collect();
+        // (With its password, `code#password`.)
+        let max = super::world_page::MAX_WORLD_FIELD;
+        self.play.world = self.play.world.trim().chars().take(max).collect();
     }
 
     /// Writes this module's sections into an existing settings file, keeping its other keys.

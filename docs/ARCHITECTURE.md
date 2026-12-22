@@ -4,7 +4,10 @@
 
 - **Seamless drop-in/drop-out co-op**, no lobby, no player cap: join a running world at any time.
 - **Cheating is not a concern**: the server is a relay, not a referee. This keeps it tiny, cheap to
-  host, and game-logic-free (gameplay changes never require server changes).
+  host, and free of game logic (gameplay changes hardly ever require server changes).
+- **The world stays while nobody is there**: the server keeps each world's shared state on its
+  disk ([WORLD_STORE.md](WORLD_STORE.md)). Fights are still simulated by the players' machines, and
+  characters stay in the players' own saves.
 - **Combat feel first**: your own character must never wait on the network. Every client simulates
   its own character locally with zero input latency.
 
@@ -20,8 +23,8 @@
 
 - WebSocket (binary frames) over TCP; one message per frame, encoded with **postcard** (a player
   snapshot is ~30 bytes). WebSocket keeps the door open for a browser build later.
-- First client message must be `Hello { version, name, world, appearance }`. A version mismatch
-  gets `Rejected(VersionMismatch)` and the socket is closed. Bump `PROTOCOL_VERSION` on any
+- First client message must be `Hello { version, name, world, appearance, who }`. A version mismatch
+  (read before the rest, which another version may shape differently) gets `Rejected(VersionMismatch)` and the socket is closed. Bump `PROTOCOL_VERSION` on any
   incompatible wire change, and on a change of what every client works out for itself from an id
   (the Sounding's rooms: v20 was the sixth act's, with no message changed).
 
@@ -46,7 +49,8 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 ## Worlds and drop-in
 
 - A **world** is keyed by a normalised join code (`"My World!"` → `my-world`; empty → `public`).
-  It is created on first join and dropped when the last player leaves.
+  It is created on first join and kept on the server's disk ([WORLD_STORE.md](WORLD_STORE.md));
+  with `--no-store` it is dropped when the last player leaves.
 - On join the server, under one lock:
   1. assigns a fresh `PlayerId` (monotonic, never reused while the server runs);
   2. sends the newcomer `Welcome { your_id, world, authority, players, entities }`, where `players`
@@ -58,6 +62,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
   them is purged from other outboxes, and `PlayerLeft` is broadcast.
 - The client's character (look, skills, bag, equipment) is **saved locally** and sent on join, so
   a character moves freely between worlds and servers.
+- With their key the server knows a returning player ([WORLD_STORE.md](WORLD_STORE.md#who-is-who)).
 - **Zones inside a world** (protocol v3). The game world is split into zones
   (`godot/levels/*.zone`). One connection per player: after `Hello` the client sends
   `SetZone { zone }` (and again on every exit). The server keeps each member's zone, relays
@@ -114,7 +119,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Party heals / buffs | each receiving player applies them to itself | `Event::SupportPulse` → `Event::PlayerHealed` (v5) |
 | Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 | Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
-| Trades | each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14) |
+| Trades | in a world the server keeps: the server swaps both halves (v21, [COOP.md](COOP.md#trading)). Else each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14; `ReadyByServer`, `StoreOp::Trade`, v21) |
 | World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
 | World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |
 | World event contribution and rewards | each player, locally (paid once per event, saved) | — |
@@ -475,8 +480,5 @@ own. What a companion does otherwise follows from its owner's replicated animati
 
 - The hub uses one mutex for all worlds; critical sections are short and I/O-free. Shard by world
   if it ever shows in profiles.
-- Zone memory (v7) is the authority's last snapshot kept in memory per zone while it is empty
-  (up to an hour), plus the shared prop states; nothing survives the world itself (the last
-  player leaving drops it). A server-side store would be needed for that; deliberately out of
-  scope for a relay.
-- No auth/accounts; names are free text. Add a lightweight token if public servers appear.
+- No accounts; names are free text. A player is known by the key their machine made, a world can
+  have a password.

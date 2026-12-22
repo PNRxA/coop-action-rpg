@@ -54,7 +54,7 @@ pub use store::{
 /// `ZoneWelcome::{seed, memos}`, `PartyMember::who`, `RejectReason::Password`,
 /// `ClientMsg::{Store, StoreConfirm, StoreLook, ZoneMemo, KeepLodging, KnockStored, AskWorld}`,
 /// `ServerMsg::{StoreAnswer, Delivery, DeliveriesDone, Shelf, StoreChanged, ZoneMemo,
-/// StoredLodging, WorldPage}`.
+/// StoredLodging, WorldPage}`, `TradeStep::ReadyByServer`.
 pub const PROTOCOL_VERSION: u16 = 21;
 
 /// Default TCP port the relay server listens on.

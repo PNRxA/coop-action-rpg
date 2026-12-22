@@ -1,13 +1,18 @@
-# Hosting the relay server
+# Hosting a server
 
-The relay (`coop-server`) is a single small binary with no state on disk: it groups players
-into worlds by world code and forwards their traffic (see [ARCHITECTURE.md](ARCHITECTURE.md)).
-One server can hold any number of worlds. Players need its address; there are no accounts.
+The server (`coop-server`) is a single small binary: it groups players into worlds by world code,
+forwards their traffic ([ARCHITECTURE.md](ARCHITECTURE.md)) and keeps the worlds in a folder on
+its disk, so they go on when nobody is online ([WORLD_STORE.md](WORLD_STORE.md)). Players need its
+address; there are no accounts.
 
 | Setting | Flag | Environment | Default |
 | --- | --- | --- | --- |
 | Bind address | `--bind` | `COOP_BIND` | `0.0.0.0` (all IPv4; use `::` for IPv4 + IPv6) |
 | Port (TCP) | `--port` / `-p` | `COOP_PORT` | `7777` |
+| Worlds' folder | `--data` | `COOP_DATA` | see [Worlds on disk](#worlds-on-disk) |
+| Keep nothing | `--no-store` | `COOP_NO_STORE=true` | worlds are kept |
+| Most worlds kept | `--max-worlds` | `COOP_MAX_WORLDS` | `1000` (more are played, not kept) |
+| Delete unvisited worlds | `--expire-days` | `COOP_EXPIRE_DAYS` | never |
 | Log level | | `RUST_LOG` | `info` (`debug` for per-connection detail) |
 
 - **Health check:** `GET http://HOST:PORT/health` answers `200` with `ok` and the number of
@@ -16,16 +21,68 @@ One server can hold any number of worlds. Players need its address; there are no
   and exits 0/1 (used by the Docker image, which has no shell or curl).
 - **Shutdown:** Ctrl+C or SIGTERM (`docker stop`, systemd) stops accepting, closes every open
   connection with a WebSocket close frame (players see "server closed the connection" and keep
-  playing solo) and exits within ~5 s.
+  playing solo), writes what is still open to the disk and exits within ~5 s. After a crash or
+  a power cut at most the last second or two of a fight is missing; items never are.
 - **Traffic:** while in a zone each player sends its state 20 times a second and the zone's
   authority sends enemy snapshots 15 times a second; the server forwards them to the others in
   the zone, at full rate only between players near each other (far or idle players less often,
   far enemies not at all) and bundled into one message per flush. About 4-10 KB/s per player
   for parties of 2-8, ~22 KB/s in a 30-player crowd in one zone ([COOP.md](COOP.md#scale)).
   `--plain-relay` (`COOP_PLAIN_RELAY`) turns that off for comparisons.
-- **Security:** the server trusts clients (it is a relay, not a referee) and has no passwords:
-  anyone who knows the address and a world code can join that world. Use an unusual world code
-  if you share a public server.
+- **Security:** the server trusts clients (it is a relay, not a referee). Anyone who knows the
+  address and a world code can join that world, unless it has a password: whoever makes a world
+  sets one by joining as `code#password`, the first time or later (not for `public`, the world of
+  those who name none). Players are recognised
+  by a private key their game sends, so use `wss://` (section 3) on the internet.
+
+## Worlds on disk
+
+Without `--data` the folder is, in this order: systemd's `StateDirectory`; `/data` in the Docker
+image; else the user's own data folder:
+
+| | |
+| --- | --- |
+| Linux | `~/.local/share/coop-server` (or `$XDG_DATA_HOME/coop-server`) |
+| Windows | `%LOCALAPPDATA%\coop-server` |
+| macOS | `~/Library/Application Support/coop-server` |
+
+The first lines of the log name it. If you named a folder and the server can't write there, it
+doesn't start. If the default one doesn't work, it starts all the same, keeps nothing, and logs
+`WORLDS ARE NOT KEPT` with the reason. One server at a time per folder: give a second one on the same
+machine its own `--data`.
+
+Each world is a folder `worlds/w-<code>/` of plain JSON files (a few hundred KB at most, unless its
+players store a lot):
+
+- **Back up**: copy the data folder, at any time (every file is always whole). To have all files
+  of the same moment, stop the server first.
+- **Restore or move** a world: stop the server, copy its `w-<code>` folder into the other data
+  folder's `worlds/`, start. Its code must stay the same: players' keys are made for it, under another
+  code nobody would be recognised.
+- **Going back** to an older copy also takes back what players put into or took out of the world
+  since: something may exist twice or be gone.
+- **Delete**: stop the server, delete the folder. Nothing is ever deleted by itself unless you
+  set `--expire-days`.
+- **Remove a password**: stop the server, set `"password":null` in its `core.json`.
+
+The server keeps the version before the current one (`.prev`) and up to three older ones
+(`.1` to `.3`, at least an hour apart) of every file, and uses them by itself if a file can't be
+read; the bad one is renamed `.broken-...` and kept. If no version of a world's `core.json` can be read,
+that world is played but not kept until you put a good copy there or move the folder away. Files from a
+newer server are left alone in the same way, so don't go back to an older version.
+
+**When the disk is full** everybody plays on. Players are told that the world isn't saved at the
+moment, trades and chests wait, and the server writes everything as soon as there is room.
+
+### Upgrading a server from before worlds were kept
+
+Nothing has to be changed: it starts with its old settings. To keep worlds:
+
+- **Binary run by hand**: nothing to do.
+- **docker compose**: take the new `docker-compose.yml` (it adds the volume `worlds`).
+- **docker run**: add `-v coop-worlds:/data`. Without it the worlds go when the container is removed.
+- **systemd**: add `StateDirectory=coop-server` (below). Without it a `DynamicUser` service has no
+  folder and keeps nothing.
 
 ## 1. On your own PC (LAN or friends over the internet)
 
@@ -62,7 +119,11 @@ curl http://localhost:7777/health
 
 The image is distroless (just the binary, ~40 MB), runs as a non-root user and has a Docker
 `HEALTHCHECK`. Configure it with the environment variables above in `docker-compose.yml`.
-Without compose: `docker build -t coop-server . && docker run -d --restart unless-stopped -p 7777:7777 coop-server`.
+Without compose: `docker build -t coop-server . && docker run -d --restart unless-stopped -p 7777:7777 -v coop-worlds:/data coop-server`.
+The worlds are in the volume `worlds` (`/data`). If you mount a folder of the host instead, it must
+belong to the image's user: `sudo chown 65532:65532 /srv/worlds`. Back up a volume with
+`docker run --rm -v coop-action-rpg_worlds:/data -v "$PWD":/out alpine tar czf /out/worlds.tgz -C /data .`
+(`docker volume ls` shows its exact name).
 
 ### Without Docker (systemd)
 
@@ -80,13 +141,15 @@ Wants=network-online.target
 ExecStart=/usr/local/bin/coop-server --port 7777
 Restart=on-failure
 DynamicUser=yes
+StateDirectory=coop-server
 Environment=RUST_LOG=info
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-`sudo systemctl enable --now coop-server`, logs with `journalctl -u coop-server -f`.
+`sudo systemctl enable --now coop-server`, logs with `journalctl -u coop-server -f`. The worlds
+are in `/var/lib/coop-server`.
 
 ## 3. Behind a reverse proxy with TLS (`wss://`)
 
@@ -164,6 +227,12 @@ The relay protects itself from broken or hostile clients: at most `--max-connect
 (`COOP_MAX_CONNECTIONS`, default 1024) connections at once (more are closed immediately), WebSocket
 messages up to 256 KiB, a client that sends more than 64 undecodable messages or falls more than
 8192 messages / 8 MiB behind on reliable traffic is disconnected, and a connection must say
-hello within 10 s. Measured with `cargo run --release -p coop-server --example soak` on a shared
+hello within 10 s.
+
+What a stranger can make it store is limited too: per world 256 known players, 256 zones (8 MB), 2 MB of
+items, 200 parcels in a chest, 100 waiting for one player (20 of them from the same sender), and
+`--max-worlds` worlds. World codes become folder names of `a-z 0-9 _ -` only.
+
+Measured with `cargo run --release -p coop-server --example soak` on a shared
 4-core machine: 100 clients (25 worlds of 4) used about 18% of one core and 8 MiB; 400 clients
 (50 worlds of 8) about 50% of one core and 16 MiB.

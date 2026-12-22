@@ -16,6 +16,9 @@ services:
       RUST_LOG: info
     ports:
       - "7777:7777"
+    volumes:
+      # The worlds (docs/HOSTING.md: backing up, moving, deleting).
+      - worlds:/data
     # The server shuts down cleanly on SIGTERM within ~5 s.
     stop_grace_period: 10s
 
@@ -35,5 +38,6 @@ services:
       - caddy_config:/config
 
 volumes:
+  worlds:
   caddy_data:
   caddy_config:

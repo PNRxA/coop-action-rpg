@@ -627,6 +627,8 @@ pub struct TrialSnap {
 /// offer and agrees to exactly that pair of offers; a client that holds its own and the
 /// peer's matching `Ready` commits its half at once (removes what it gave, adds what it
 /// got, saves) and sends `Done`. `Cancel` (or leaving the zone) ends it uncommitted.
+/// (Since v14 the commit goes through `Prepared` / `Sync`, or, in a world the server keeps,
+/// through the server: `ReadyByServer`.)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum TradeStep {
     Request,
@@ -661,6 +663,15 @@ pub enum TradeStep {
         yours: u64,
         state: u8,
         reply: bool,
+    },
+    // ---- Protocol v21: trades settled by a server that keeps the world. Append below. ----
+    /// `Ready`, and more: the sender can hand its half to the server (`StoreOp::Trade`). When
+    /// both sides' last word for the agreed offers is this one, both do, and the two `nonce`s
+    /// (new with every message) make the trade's number. Otherwise `Prepared` / `Sync` it is.
+    ReadyByServer {
+        rev: u16,
+        peer_rev: u16,
+        nonce: u64,
     },
 }
 
