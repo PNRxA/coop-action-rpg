@@ -17,6 +17,7 @@
 //! Pure logic: [`Pilot::tick`] turns a [`View`] of the world and an [`Order`] into the [`Keys`]
 //! to hold this frame. Never used in normal play (only with `--pilot`).
 
+mod archer;
 pub mod nav;
 pub mod preset;
 pub mod trial;
@@ -27,6 +28,7 @@ use super::enemy_ai::AttackId;
 use super::math::{Rect, V2};
 use super::movement::MoveParams;
 use super::projectile::Projectile;
+pub use archer::Arms;
 use nav::{Edge, Nav};
 
 /// How well the pilot plays.
@@ -147,6 +149,8 @@ pub struct Foe {
     pub wind_left: f32,
     /// Singing a healing song that a hit breaks.
     pub chanting: bool,
+    /// In hiding (up on the ceiling, posing as a lantern): nobody shoots at it yet.
+    pub hidden: bool,
 }
 
 /// Another player in the zone.
@@ -176,6 +180,8 @@ pub struct View {
     pub reach: f32,
     /// The wielded ranged weapon (`None`: it swings): quiver, draw.
     pub ranged: Option<super::ranged::Wielded>,
+    /// What else a shooter sees (with `ranged`).
+    pub arms: Option<Arms>,
     /// Swinging now (a press would only be buffered).
     pub swinging: bool,
     pub foes: Vec<Foe>,
@@ -261,6 +267,10 @@ pub struct Stats {
     pub casts: u32,
     /// Shots jumped or stepped out of.
     pub evades: u32,
+    /// With a ranged weapon: shots loosed, full draws among them, dashes of its own.
+    pub shots: u32,
+    pub full: u32,
+    pub dashes: u32,
 }
 
 /// A tiny deterministic generator (the pilot's dice).
@@ -353,6 +363,8 @@ pub struct Pilot {
     fighting: Option<(u32, i32, f32)>,
     /// Foes given up on for now (out of reach): (id, seconds left).
     ignored: Vec<(u32, f32)>,
+    /// With a ranged weapon.
+    archer: archer::Archer,
     pub stats: Stats,
     pub params: MoveParams,
     /// Debug notes (`--pilot-debug` prints them).
@@ -394,6 +406,7 @@ impl Pilot {
             last: Keys::default(),
             fighting: None,
             ignored: Vec::new(),
+            archer: archer::Archer::default(),
             stats: Stats::default(),
             params,
             debug: false,
@@ -486,9 +499,17 @@ impl Pilot {
         }
         // Shots coming at us (a shockwave along the floor, a lob, a marked shard): jump or
         // step out of the way, if we noticed and judged it in time.
+        // (A shooter waiting for one to pass keeps shooting, feet still.)
+        let archer = v.ranged.is_some();
+        let mut rooted = false;
         if let Some(mut ek) = self.evade(v) {
-            ek.potion |= k.potion;
-            return self.finish(ek);
+            if archer && ek == Keys::default() {
+                rooted = true;
+            } else {
+                ek.potion |= k.potion;
+                self.keep_draw(v, &mut ek);
+                return self.finish(ek);
+            }
         }
         // A dodge already decided on.
         if let Some((t, dir)) = &mut self.dodge {
@@ -505,6 +526,7 @@ impl Pilot {
                         k.dash = true;
                     }
                     self.mover.hop = None;
+                    self.keep_draw(v, &mut k);
                     return self.finish(k);
                 }
             }
@@ -512,8 +534,13 @@ impl Pilot {
         // A boss's big moves, read from their telegraphs (if we judged this one in time):
         // jump a charge across the floor, get out from under a dive or a slam.
         if let Some(mut bk) = self.boss_move(v, &foes) {
-            bk.potion |= k.potion;
-            return self.finish(bk);
+            if archer && bk == Keys::default() {
+                rooted = true;
+            } else {
+                bk.potion |= k.potion;
+                self.keep_draw(v, &mut bk);
+                return self.finish(bk);
+            }
         }
         // Under the lamp while its beam burns.
         if let Some((x, t)) = &mut self.under {
@@ -527,6 +554,7 @@ impl Pilot {
             } else if (x - v.feet.x).abs() > 26.0 {
                 k.x((x - v.feet.x).signum());
                 self.mover.hop = None;
+                self.keep_draw(v, &mut k);
                 return self.finish(k);
             }
         }
@@ -628,7 +656,10 @@ impl Pilot {
                 } else {
                     *since += dt;
                     // (Not a foe the order names: those are waited for.)
-                    if *since > 6.0 && !matches!(o.fight, Fight::Only(_)) {
+                    // (A shooter needs time to find a line.)
+                    if *since > if archer { 10.0 } else { 6.0 }
+                        && !matches!(o.fight, Fight::Only(_))
+                    {
                         self.ignored.push((t.id, 12.0));
                         self.fighting = None;
                         self.stats.gave_up += 1;
@@ -641,7 +672,11 @@ impl Pilot {
         if let Some(t) = target
             && !self.ignored.iter().any(|(id, _)| *id == t.id)
         {
-            let mut fk = self.engage(v, nav, &t);
+            let mut fk = if archer {
+                self.shoot(v, nav, &t, &foes, rooted)
+            } else {
+                self.engage(v, nav, &t)
+            };
             if let Some((c, r)) = o.leash {
                 let step = if fk.left {
                     -8.0
@@ -952,6 +987,7 @@ impl Pilot {
         k.down |= m.down;
         k.up |= m.up;
         k.attack |= m.attack;
+        k.aim |= m.aim;
         for i in 0..3 {
             k.ability[i] |= m.ability[i];
         }

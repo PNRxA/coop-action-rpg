@@ -15,10 +15,15 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::enemy_ai::{Archetype, AttackId, EnemyBrain, Mode, beacon, roller};
-use crate::logic::math::V2;
+use crate::logic::kit::data::{AbilityKind, kit};
+use crate::logic::math::{Rect, V2};
 use crate::logic::pilot::nav::Nav;
 use crate::logic::pilot::trial::{self, TrialView};
-use crate::logic::pilot::{AROUND, Ally, Fight, Foe, Keys, Order, Pilot, Skill, Threat, View};
+use crate::logic::pilot::{
+    AROUND, Ally, Arms, Fight, Foe, Keys, Order, Pilot, Skill, Threat, View,
+};
+use crate::logic::ranged::{self, Tune};
+use crate::logic::stats::WeaponClass;
 use crate::logic::trials::{self as tr, Phase, TrialKind};
 use crate::nodes::monkey::MonkeyInput;
 
@@ -196,7 +201,13 @@ impl Game {
         let Some(l) = self.pilot.as_ref().and_then(|p| p.opts.level) else {
             return;
         };
-        crate::logic::pilot::preset::typical(&mut self.character, l);
+        // (`--weapon`: the typical character who plays that weapon.)
+        match self.weapon_class().filter(|_| self.opts.weapon.is_some()) {
+            Some(class) => {
+                crate::logic::pilot::preset::typical_with(&mut self.character, l, class);
+            }
+            None => crate::logic::pilot::preset::typical(&mut self.character, l),
+        }
         godot_print!(
             "[pilot] typical character of level {l}: combat {} potions {} bar {:?} relics {:?}",
             self.character.combat_level(),
@@ -433,6 +444,7 @@ impl Game {
                     threat: threat(b, e.feet()),
                     wind_left: if b.winding_up() { b.t } else { 0.0 },
                     chanting: b.winding_up() && b.n == AttackId::Chant,
+                    hidden: !b.untouchable() && !b.shows_itself(),
                 }
             })
             .collect();
@@ -475,6 +487,7 @@ impl Game {
             potions: self.character.healing_potions(),
             reach: 30.0 * params.attack_reach.clamp(0.5, 2.0),
             ranged: s.ranged.state(),
+            arms: s.ranged.state().map(|w| self.pilot_arms(s, w.class, me)),
             swinging: p.swing_age().is_some(),
             foes,
             allies,
@@ -488,6 +501,45 @@ impl Game {
                 .count() as u8,
             body: p.hurtbox().size,
             shots,
+        }
+    }
+
+    /// What a shooter sees around it: the walls in range, how far its abilities get.
+    fn pilot_arms(&self, s: &Session, class: WeaponClass, me: V2) -> Arms {
+        let p = self.character.combat();
+        let reach = Tune::new(class, &p, 1.0, 0.0).reach;
+        let r = ranged::ranged(class)
+            .map_or(0.0, |d| d.range * reach)
+            .min(480.0)
+            + 20.0;
+        let area = Rect::new(me.x - r, me.y - r, r * 2.0, r * 2.0);
+        let gates = s
+            .zone
+            .props
+            .as_ref()
+            .map(|p| p.closed_gate_rects())
+            .unwrap_or_default();
+        let mut casts = [0.0; 3];
+        for (to, id) in casts.iter_mut().zip(&self.character.kit.bar) {
+            let def = id.as_ref().and_then(|id| kit().ability(id));
+            *to = def
+                .filter(|a| a.kind.is_offensive())
+                .map_or(0.0, |a| match a.kind {
+                    AbilityKind::Bolt | AbilityKind::Boomerang => a.range,
+                    _ => a.radius,
+                });
+        }
+        Arms {
+            reach,
+            walls: s
+                .level
+                .solids
+                .iter()
+                .chain(&gates)
+                .filter(|b| b.intersects(&area))
+                .copied()
+                .collect(),
+            casts,
         }
     }
 
@@ -613,6 +665,17 @@ impl Game {
                     st.potions,
                     st.slips
                 );
+                if let Some(w) = s.ranged.state() {
+                    godot_print!(
+                        "[pilot] ranged: weapon={:?} shots={} full={} dashes={} evades={} gave_up={}",
+                        w.class,
+                        st.shots,
+                        st.full,
+                        st.dashes,
+                        st.evades,
+                        st.gave_up
+                    );
+                }
                 run.apply(Keys::default());
                 self.base().get_tree().quit();
             }

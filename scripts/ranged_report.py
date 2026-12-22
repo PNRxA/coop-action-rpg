@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Reads the logs of scripts/ranged_measure.sh.
+
+  ranged_report.py header                          the TSV's column names
+  ranged_report.py row PLACE LEVEL WEAPON SEED LOG  one run as a TSV line
+  ranged_report.py table RUNS.TSV                   Markdown tables, runs of a kind averaged
+"""
+
+import re
+import statistics
+import sys
+from collections import defaultdict
+
+COLS = (
+    "place level weapon seed result secs downs hurts kills kpm ttk shots hit_pct shield_pct dist"
+    " boss_tries boss_secs boss_left_pct boss_dps staggers gave_up errors"
+).split()
+
+
+def num(pattern, text, default=0.0):
+    m = re.search(pattern, text)
+    return float(m.group(1)) if m else default
+
+
+def read(path):
+    with open(path, errors="replace") as f:
+        lines = f.read().splitlines()
+    # Only the status lines (every 2 s) carry a time: the lines between are spread evenly.
+    marks = [
+        (i, float(m.group(1)))
+        for i, l in enumerate(lines)
+        if (m := re.match(r"\[combat-status\] t=([\d.]+)", l))
+    ]
+    times, k = [], 0
+    for i in range(len(lines)):
+        while k + 1 < len(marks) and marks[k + 1][0] <= i:
+            k += 1
+        if not marks:
+            times.append(0.0)
+        elif i < marks[k][0] or k + 1 == len(marks):
+            times.append(marks[k][1])
+        else:
+            (a, ta), (b, tb) = marks[k], marks[k + 1]
+            times.append(ta + (tb - ta) * (i - a) / (b - a))
+    return list(zip(times, lines))
+
+
+def row(place, level, weapon, seed, path):
+    log = read(path)
+    text = "\n".join(l for _, l in log)
+    over = next((l for _, l in reversed(log) if "sweep over:" in l or "trial over:" in l), "")
+    r = dict.fromkeys(COLS, "-")
+    r.update(place=place, level=level, weapon=weapon, seed=seed)
+    secs = num(r"(?:secs|time)=([\d.]+)", over)
+    kills = len(re.findall(r"^\[combat\] kill e=", text, re.M))
+    if not over:
+        r["result"] = "crash"
+    elif "trial over" in over:
+        r["result"] = "cleared" if "cleared=true" in over else "gave_up"
+    elif "boss_down=true" in over:
+        r["result"] = "won"
+    else:
+        r["result"] = "swept" if " left=0 " in over else "time"
+    r["secs"] = f"{secs:.0f}"
+    r["downs"] = f"{num(r' downs=(\d+)', over):.0f}"
+    r["hurts"] = f"{num(r' hits=(\d+)', over):.0f}"
+    r["kills"] = kills
+    if secs:
+        r["kpm"] = f"{kills * 60 / secs:.1f}"
+    # First hit to kill, per foe.
+    first, took = {}, []
+    for t, l in log:
+        if m := re.match(r"\[combat\] hit e=(\d+) ", l):
+            first.setdefault(m.group(1), t)
+        elif (m := re.match(r"\[combat\] kill e=(\d+) ", l)) and m.group(1) in first:
+            took.append(t - first.pop(m.group(1)))
+    if took:
+        r["ttk"] = f"{statistics.median(took):.1f}"
+    loosed = len(re.findall(r"^\[ranged\] loosed", text, re.M))
+    if loosed:
+        ends = re.findall(r"^\[ranged\] ended .*how=([a-z]+)", text, re.M)
+        hits = re.findall(r"^\[ranged\] hit e=\d+ seq=(\d+) dist=(\d+)(.*)", text, re.M)
+        hits = [h for h in hits if "shard" not in h[2]]
+        r["shots"] = loosed
+        r["hit_pct"] = f"{100 * len({h[0] for h in hits}) / loosed:.0f}"
+        r["shield_pct"] = f"{100 * ends.count('shield') / loosed:.0f}"
+        if hits:
+            r["dist"] = f"{statistics.mean(int(h[1]) for h in hits):.0f}"
+        r["gave_up"] = f"{num(r'pilot. ranged:.* gave_up=(\d+)', text):.0f}"
+    # A boss (or the Ferrymaster): every try from its first lost HP to its fall or its reset.
+    boss = None
+    if m := re.search(r"^\[boss\] (?:fight state|intro \d) ?.*?e=(\d+)", text, re.M):
+        boss = m.group(1)
+    elif m := re.search(r"(\d+):ferrymaster@", text):
+        boss = m.group(1)
+    if boss:
+        tries, cur = [], None
+        for t, l in log:
+            if l.startswith("[combat-status]") and (
+                m := re.search(rf"[\[ ]e{boss}:(-?\d+)/(\d+):", l)
+            ):
+                hp, top = int(m.group(1)), int(m.group(2))
+                if cur and (hp == top or hp <= 0):
+                    tries.append(cur | {"end": t, "hp": min(cur["hp"], hp) if hp <= 0 else cur["hp"]})
+                    cur = None
+                elif 0 < hp < top:
+                    cur = cur or {"from": t, "top": top}
+                    cur["hp"], cur["end"] = hp, t
+            elif cur and re.match(rf"\[combat\] kill e={boss} ", l):
+                tries.append(cur | {"end": t, "hp": 0})
+                cur = None
+        if cur:
+            tries.append(cur)
+        if tries:
+            last = tries[-1]
+            took = max(last["end"] - last["from"], 1.0)
+            r["boss_tries"] = len(tries)
+            r["boss_secs"] = f"{took:.0f}"
+            r["boss_left_pct"] = f"{min(100 * t['hp'] / t['top'] for t in tries):.0f}"
+            r["boss_dps"] = f"{(last['top'] - last['hp']) / took:.0f}"
+        r["staggers"] = len(re.findall(rf"^\[boss\] stagger \d+ e={boss} ", text, re.M))
+    r["errors"] = len(re.findall(r"ERROR|panicked", text))
+    return "\t".join(str(r[c]) for c in COLS)
+
+
+def table(path):
+    with open(path) as f:
+        rows = [dict(zip(COLS, l.rstrip("\n").split("\t"))) for l in f if not l.startswith("place\t")]
+    groups = defaultdict(list)
+    for r in rows:
+        groups[r["place"], r["level"], r["weapon"]].append(r)
+    show = [c for c in COLS if c not in ("place", "level", "weapon", "seed", "result")]
+    print("| place (level) | weapon | runs | won | " + " | ".join(show) + " |")
+    print("|" + "---|" * (len(show) + 4))
+    for (place, level, weapon), g in groups.items():
+        cells = []
+        for c in show:
+            v = [float(r[c]) for r in g if r[c] != "-"]
+            mean = statistics.mean(v) if v else None
+            cells.append("-" if mean is None else f"{mean:.0f}" if mean >= 20 else f"{mean:.1f}")
+        won = sum(r["result"] in ("won", "cleared") for r in g)
+        print(f"| {place} ({level}) | {weapon} | {len(g)} | {won} | " + " | ".join(cells) + " |")
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if a[:1] == ["header"]:
+        print("\t".join(COLS))
+    elif a[:1] == ["row"] and len(a) == 6:
+        print(row(*a[1:]))
+    elif a[:1] == ["table"] and len(a) == 2:
+        table(a[1])
+    else:
+        sys.exit(__doc__)
