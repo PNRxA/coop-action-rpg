@@ -487,13 +487,15 @@ impl Game {
                 continue;
             };
             // A flat drop with a brighter top, wider or narrower.
-            let w = 3.0 + (i % 3) as f32;
+            let w = 5.0 + (i % 3) as f32;
             for (dy, h, w, c) in [
                 (0.0, 1.0, w + 2.0, Color::from_rgb(0.80, 0.68, 0.48)),
-                (-1.0, 1.0, w, Color::from_rgb(0.98, 0.91, 0.72)),
+                (-2.0, 2.0, w, Color::from_rgb(0.98, 0.91, 0.72)),
             ] {
                 let mut r = godot::classes::ColorRect::new_alloc();
                 r.set_color(c);
+                // (Pale enough to follow in the dark.)
+                r.set_material(&crate::nodes::lighting::unshaded_material());
                 r.set_size(Vector2::new(w, h));
                 r.set_position(Vector2::new((at.x - w / 2.0).round(), floor + dy));
                 trail.add_child(&r);
