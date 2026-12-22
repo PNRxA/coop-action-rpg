@@ -249,7 +249,7 @@ pub(super) struct ZoneFlow {
     pub(super) wet: Wet,
     route: Option<RouteBot>,
     tour: Option<Tour>,
-    was_alive: bool,
+    pub(super) was_alive: bool,
     log_t: f32,
     travel_to_ally: bool,
     hop_after: Option<f32>,
@@ -353,7 +353,7 @@ fn zone_args() -> ZoneArgs {
     a
 }
 
-fn progress_path(character_save: &std::path::Path) -> PathBuf {
+pub(super) fn progress_path(character_save: &std::path::Path) -> PathBuf {
     let user = ProjectSettings::singleton()
         .globalize_path("user://")
         .to_string();
@@ -1413,6 +1413,7 @@ impl Game {
         let now = Time::singleton().get_ticks_msec() as f64 / 1000.0;
         let mut dead = 0;
         for st in snap {
+            self.dev_adopt_enemy(s, st);
             if let Some(e) = s.enemies.get_mut(&st.id) {
                 let mut e = e.bind_mut();
                 e.apply_state(now, st);
@@ -1598,20 +1599,29 @@ impl Game {
                 .as_ref()
                 .map(|p| p.lever_ids().map(str::to_owned).collect())
                 .unwrap_or_default();
-            for id in ids {
-                let mut used = std::mem::take(&mut s.zone.used);
-                let pulled = s
-                    .zone
-                    .props
-                    .as_mut()
-                    .is_some_and(|p| p.set_shared(&id, &mut used));
-                s.zone.used = used;
-                if pulled {
-                    godot_print!("[zone] test hook: pulled {id}");
-                    self.share_prop(s, id);
-                }
+            self.zone_open_props(s, ids);
+        }
+    }
+
+    /// Pulls these levers / opens these gates for everyone in the zone (test hook, `open`).
+    /// Returns how many changed.
+    pub(super) fn zone_open_props(&mut self, s: &mut Session, ids: Vec<String>) -> usize {
+        let mut n = 0;
+        for id in ids {
+            let mut used = std::mem::take(&mut s.zone.used);
+            let pulled = s
+                .zone
+                .props
+                .as_mut()
+                .is_some_and(|p| p.set_shared(&id, &mut used));
+            s.zone.used = used;
+            if pulled {
+                godot_print!("[zone] test hook: pulled {id}");
+                self.share_prop(s, id);
+                n += 1;
             }
         }
+        n
     }
 
     /// Starts the fade to another zone.

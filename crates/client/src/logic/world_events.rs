@@ -165,7 +165,13 @@ pub struct ScheduleCfg {
     pub forced_zone: Option<String>,
     /// Tests: every event lasts this long instead of its kind's duration.
     pub duration: Option<u64>,
+    /// Developer tools: just one event, starting at this unix second (its slot number too).
+    pub once: Option<u64>,
 }
+
+/// [`ScheduleCfg::period`] of events started by the developer tools: their save records never
+/// mix with the real schedule's.
+pub const DEV_PERIOD: u64 = 1;
 
 impl Default for ScheduleCfg {
     fn default() -> Self {
@@ -176,6 +182,7 @@ impl Default for ScheduleCfg {
             forced_kind: None,
             forced_zone: None,
             duration: None,
+            once: None,
         }
     }
 }
@@ -211,7 +218,21 @@ impl ScheduleCfg {
             forced_kind: Some(kind),
             forced_zone: zone,
             duration,
+            once: None,
         })
+    }
+
+    /// One event of `kind` in `zone`, starting at unix second `start` (developer tools).
+    pub fn dev(kind: EventKind, zone: &str, start: u64) -> Self {
+        Self {
+            period: DEV_PERIOD,
+            lead: 0,
+            max_offset: 0,
+            forced_kind: Some(kind),
+            forced_zone: Some(zone.to_owned()),
+            duration: None,
+            once: Some(start),
+        }
     }
 
     /// How long events of `kind` run under this schedule.
@@ -299,6 +320,9 @@ pub fn event_of_slot(slot: u64, cfg: &ScheduleCfg) -> Scheduled {
 
 /// The event that matters at `now`: the running one, or else the next one.
 pub fn current_or_next(now: u64, cfg: &ScheduleCfg) -> Scheduled {
+    if let Some(start) = cfg.once {
+        return event_of_slot(start, cfg);
+    }
     let slot = now / cfg.period.max(1);
     let e = event_of_slot(slot, cfg);
     if now < e.end {
@@ -691,8 +715,24 @@ impl EventSave {
         }
     }
 
+    /// A developer event never takes the place of a real one: there is only this one, and the
+    /// session may end before the real one goes on.
     pub fn remember(&mut self, k: EventKey, m: Contribution) {
+        let real = |k: &EventKey| k.period != DEV_PERIOD;
+        if !real(&k) && self.current.is_some_and(|(c, _)| real(&c)) {
+            return;
+        }
         self.current = Some((k, m));
+    }
+
+    /// Drops the records of schedule `period`, except of slot `keep` (developer tools: their
+    /// events must not push real ones out of the list).
+    pub fn forget(&mut self, period: u64, keep: Option<u64>) {
+        let stale = |k: &EventKey| k.period == period && Some(k.slot) != keep;
+        self.paid.retain(|k| !stale(k));
+        if self.current.is_some_and(|(k, _)| stale(&k)) {
+            self.current = None;
+        }
     }
 }
 
@@ -767,6 +807,37 @@ mod tests {
             "period shorter than the event"
         );
         assert!(ScheduleCfg::from_flag("party").is_none());
+    }
+
+    #[test]
+    fn a_dev_event_runs_once_and_leaves_no_records() {
+        let cfg = ScheduleCfg::dev(EventKind::Hunt, "rootwound", 1_800_000_000);
+        for now in [1_800_000_000, 1_800_000_100, 1_800_009_999] {
+            let e = current_or_next(now, &cfg);
+            assert_eq!((e.slot, e.start), (1_800_000_000, 1_800_000_000));
+            assert_eq!((e.kind, e.zone.as_str()), (EventKind::Hunt, "rootwound"));
+        }
+        let e = current_or_next(0, &cfg);
+        assert_eq!(e.when(e.start + 1, &cfg), When::Running(239));
+        assert_eq!(e.when(e.end, &cfg), When::Over);
+        let key = |period, slot| EventKey { period, slot };
+        let mut save = EventSave::default();
+        assert!(save.mark_paid(key(PERIOD, 7)));
+        assert!(save.mark_paid(key(DEV_PERIOD, 1)));
+        assert!(save.mark_paid(key(DEV_PERIOD, 2)));
+        assert!(!save.mark_paid(key(DEV_PERIOD, 2)));
+        save.remember(key(DEV_PERIOD, 1), Contribution::default());
+        save.forget(DEV_PERIOD, Some(2));
+        assert_eq!(save.paid, [key(PERIOD, 7), key(DEV_PERIOD, 2)]);
+        assert!(save.current.is_none());
+        // What we did in the scheduled event is still there after a dev event.
+        let mut did = Contribution::default();
+        did.kill();
+        save.remember(key(PERIOD, 8), did);
+        save.remember(key(DEV_PERIOD, 3), Contribution::default());
+        assert_eq!(save.contribution(key(PERIOD, 8)), did);
+        save.remember(key(PERIOD, 9), Contribution::default());
+        assert_eq!(save.current.unwrap().0, key(PERIOD, 9));
     }
 
     #[test]

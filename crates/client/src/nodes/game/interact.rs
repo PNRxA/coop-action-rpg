@@ -16,6 +16,8 @@ impl Game {
         };
         let free = alive
             && !self.menu_is_open()
+            // (Flying, Up is a direction.)
+            && !self.dev.cheats.noclip
             && !s.zone.overlay_open()
             && !s.zone.fade_active()
             && !s.quests.dialogue_open()

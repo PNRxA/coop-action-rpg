@@ -101,6 +101,8 @@ pub(in crate::nodes::game) struct SocialSession {
     profile_t: f32,
     inspect: Option<Inspect>,
     test: Option<SocialTest>,
+    /// The developer tools' free camera has the keys: the character stands still.
+    pub dev_hold: bool,
     /// Last emote this player sent (tests).
     pub last_emote: Option<u8>,
 }
@@ -136,6 +138,7 @@ impl SocialSession {
             profile_t: 0.0,
             inspect: None,
             test,
+            dev_hold: false,
             last_emote: None,
         }
     }
@@ -152,7 +155,7 @@ impl SocialSession {
     }
 
     pub fn captures_input(&self) -> bool {
-        self.wheel.is_some() || self.chat.is_some()
+        self.wheel.is_some() || self.chat.is_some() || self.dev_hold
     }
 
     /// The inspect panel is open (the quest tracker and hint cards step aside for it).
@@ -162,7 +165,7 @@ impl SocialSession {
 
     /// Chat line or inspect panel open: other hotkeys (menus) stay off.
     pub fn blocks_hotkeys(&self) -> bool {
-        self.captures_input() || self.inspect.is_some()
+        self.wheel.is_some() || self.chat.is_some() || self.inspect.is_some()
     }
 
     /// Next profile tick re-sends (someone joined the zone / we entered one).
@@ -595,6 +598,9 @@ impl Game {
 
     /// Wheel input; returns the emote to send, if one was picked.
     fn tick_wheel(&mut self, s: &mut Session) -> Option<u8> {
+        if crate::nodes::prefs::input_blanked() {
+            return None;
+        }
         let input = Input::singleton();
         let w = s.social.wheel.as_mut()?;
         // Number row: direct pick.
@@ -669,6 +675,11 @@ impl Game {
     fn tick_chat(&mut self, s: &mut Session) {
         let input = Input::singleton();
         let Some(e) = &s.social.chat else { return };
+        if crate::nodes::prefs::input_blanked() {
+            // The console's Enter must not send the line (nor the one that closes the tools).
+            s.social.chat_enter_held = true;
+            return;
+        }
         if input.is_action_just_pressed("ui_cancel") {
             s.social.close_chat();
             return;

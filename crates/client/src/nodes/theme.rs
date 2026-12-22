@@ -123,6 +123,8 @@ const COL_PANEL_BORDER: Color = Color::from_rgb(0.36, 0.38, 0.48);
 const COL_BUTTON: Color = Color::from_rgb(0.18, 0.20, 0.27);
 const COL_BUTTON_HOVER: Color = Color::from_rgb(0.25, 0.28, 0.37);
 const COL_SLOT: Color = Color::from_rgb(0.13, 0.14, 0.19);
+/// What a window puts over the view behind it (`with_alpha`: how dark).
+pub const COL_SHADE: Color = Color::from_rgb(0.02, 0.01, 0.05);
 pub const COL_INK: Color = Color::from_rgb(0.10, 0.08, 0.15);
 pub const COL_RES: Color = Color::from_rgb(0.32, 0.55, 0.95);
 pub const COL_KINDLE: Color = Color::from_rgb(1.0, 0.59, 0.24);

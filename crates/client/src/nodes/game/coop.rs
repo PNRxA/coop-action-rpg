@@ -242,6 +242,19 @@ impl CoopSession {
             || self.wev.results_open()
     }
 
+    /// Developer tools: nothing of ours may hold up a jump to another zone.
+    pub fn close_for_travel(&mut self) {
+        self.close_ping_wheel();
+        if let Some(mut w) = self.window.take() {
+            w.root.queue_free();
+        }
+        if self.channel.take().is_some() {
+            let hum = crate::logic::audio::ev::TRAVEL_HUM;
+            audio::set_loop("travel_hum", hum, None, true);
+        }
+        self.wev.close_results();
+    }
+
     pub fn captures_input(&self) -> bool {
         self.wheel.is_some() || self.window.is_some() || self.trade.captures_input()
     }

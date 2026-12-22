@@ -1132,6 +1132,31 @@ impl EnemyBrain {
         self.events.push(BrainEvent::Respawned);
     }
 
+    /// Developer tools: the next hit lands (no elite shield, not under the floor).
+    pub fn expose(&mut self) {
+        self.shield = 0;
+        if self.untouchable() {
+            self.mode = Mode::Recover;
+            self.t = 1.0;
+        }
+    }
+
+    /// Phases of a boss (0: not a boss).
+    pub fn phases(&self) -> u8 {
+        if self.def.is_boss() {
+            self.def.ai.boss.phase_thresholds.len() as u8 + 1
+        } else {
+            0
+        }
+    }
+
+    /// Developer tools: a boss just before phase `n` (see [`boss::before_phase`]).
+    pub fn before_phase(&mut self, n: u8) {
+        if (1..=self.phases()).contains(&n) {
+            boss::before_phase(self, n);
+        }
+    }
+
     /// Puppet: cosmetic timers plus the respawn countdown (never respawns by itself).
     pub fn tick_puppet(&mut self, dt: f32) {
         self.tick_cosmetic(dt);
