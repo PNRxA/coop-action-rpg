@@ -286,7 +286,7 @@ fn ride(b: &EnemyBrain, feet: V2, m: &MoveDef, up: f32) -> Vec<Danger> {
 
 /// `aim`: where the anchor bites. `r`: 0 it flies, 1 it is stuck and the chain goes taut, 2 she hauls
 /// herself along it (`t`: what is left of each). The anchor itself is a shot of hers, so that anyone
-/// can strike it; that reaches her brain through [`Hooks::shot_struck`].
+/// can strike it; that reaches her brain through [`Hooks::struck`].
 struct Anchor;
 
 pub const ANCHOR: &str = "figurehead_anchor";
@@ -359,7 +359,7 @@ impl Hooks for Anchor {
         }
         still(b, s)
     }
-    fn shot_struck(&self, b: &mut EnemyBrain, key: &str) {
+    fn struck(&self, b: &mut EnemyBrain, key: &str) {
         if key == ANCHOR && at_it(b) {
             topple(b, TRIPPED);
         }

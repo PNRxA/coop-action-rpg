@@ -65,9 +65,19 @@ pub(super) trait Hooks: Sync {
     fn open(&self, _b: &EnemyBrain) -> bool {
         false
     }
+    /// Not open in its `Recover` or stun after all.
+    fn shut(&self, _b: &EnemyBrain) -> bool {
+        false
+    }
     fn untouchable(&self, _b: &EnemyBrain) -> bool {
         false
     }
+    /// How big it is drawn, hit and hits.
+    fn scale(&self, _b: &EnemyBrain) -> f32 {
+        1.0
+    }
+    /// Somebody struck one of its shots (`shot`: its key) out of the air.
+    fn struck(&self, _b: &mut EnemyBrain, _shot: &str) {}
     /// Touching it hurts during its own move.
     fn body_hurts(&self, _b: &EnemyBrain) -> bool {
         false
@@ -88,18 +98,16 @@ pub(super) trait Hooks: Sync {
             Vec::new()
         }
     }
-    /// Somebody struck down one of its shots (`key` in the projectile table).
-    fn shot_struck(&self, _b: &mut EnemyBrain, _key: &str) {}
-    /// Which part of its attack row to show.
-    fn clip(&self, _b: &EnemyBrain) -> Option<Clip> {
-        None
-    }
     /// Turned over, tilted...
     fn posture(&self, _b: &EnemyBrain) -> Posture {
         Posture::default()
     }
     /// A sheet row instead of the usual one.
     fn row(&self, _b: &EnemyBrain, _moving: bool) -> Option<&'static str> {
+        None
+    }
+    /// How the row plays (`None`: as the sheet says).
+    fn clip(&self, _b: &EnemyBrain) -> Option<Clip> {
         None
     }
 }
@@ -184,8 +192,14 @@ pub(super) fn danger(b: &EnemyBrain, feet: V2, m: &MoveDef) -> Vec<Danger> {
 pub(super) fn row(b: &EnemyBrain, moving: bool) -> Option<&'static str> {
     hooks(b).row(b, moving)
 }
-pub(super) fn shot_struck(b: &mut EnemyBrain, key: &str) {
-    hooks(b).shot_struck(b, key);
+pub(super) fn shut(b: &EnemyBrain) -> bool {
+    hooks(b).shut(b)
+}
+pub(super) fn scale(b: &EnemyBrain) -> f32 {
+    hooks(b).scale(b)
+}
+pub(super) fn struck(b: &mut EnemyBrain, shot: &str) {
+    hooks(b).struck(b, shot);
 }
 pub(super) fn clip(b: &EnemyBrain) -> Option<Clip> {
     hooks(b).clip(b)

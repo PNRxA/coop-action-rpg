@@ -241,7 +241,7 @@ fn an_anchor_struck_loose_trips_her() {
     let mut w = hall(200.0);
     let t = V2::new(180.0, 0.0);
     let mut b = awake("figurehead", &mut w, t);
-    shot_struck(&mut b, "figurehead_anchor");
+    struck(&mut b, "figurehead_anchor");
     assert_ne!(b.mode, Mode::Stunned, "not while she holds it");
     until_own(&mut w, &mut b, t);
     let mut stuck = 0;
@@ -253,9 +253,9 @@ fn an_anchor_struck_loose_trips_her() {
         stuck += 1;
     }
     assert!(stuck >= 25, "time to strike it: {stuck} ticks");
-    shot_struck(&mut b, "figurehead_splinter");
+    struck(&mut b, "figurehead_splinter");
     assert_ne!(b.mode, Mode::Stunned);
-    shot_struck(&mut b, "figurehead_anchor");
+    struck(&mut b, "figurehead_anchor");
     assert_eq!(b.mode, Mode::Stunned);
     assert!(b.vulnerable() && b.strike(w.pos).is_none() && anchor(&b, w.pos).is_none());
 }

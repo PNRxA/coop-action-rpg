@@ -1081,7 +1081,7 @@ impl Game {
         let shown = s.enemies.get(&eid).map_or(shown, |e| {
             let e = e.bind();
             let b = e.brain();
-            b.tied_damage(b.shot_damage(shown, feet, me))
+            b.worth(b.shot_damage(shown, feet, me), knock)
         });
         {
             let mut fx = s.combat.fx.bind_mut();

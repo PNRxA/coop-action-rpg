@@ -844,14 +844,14 @@ impl EnemyNode {
         (r, damage)
     }
 
-    /// Authority: one of its shots was struck down.
-    pub fn shot_struck(&mut self, key: &str) {
-        champion::shot_struck(&mut self.brain, key);
-    }
-
     /// Authority: it was called by a foe someone shoots at from afar.
     pub fn rouse(&mut self) {
         self.brain.rouse();
+    }
+
+    /// Authority: somebody struck one of its shots (its key) out of the air.
+    pub fn shot_struck(&mut self, key: &str) {
+        champion::struck(&mut self.brain, key);
     }
 
     /// Drains the brain's pending events (hits can cause cues: stagger, phase change).
