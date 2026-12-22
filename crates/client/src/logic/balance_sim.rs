@@ -881,7 +881,11 @@ fn forged_tables_hold_the_stats_of_their_level() {
     };
     for (i, set) in model::FORGED_SETS.iter().enumerate() {
         let armour = [set.head, set.body, set.legs];
-        for id in (0..8).map(|w| set.weapon + w).chain(armour) {
+        for id in WeaponClass::ALL
+            .into_iter()
+            .map(|c| set.weapon_of(c))
+            .chain(armour)
+        {
             let d = item_def(id).expect("forged item");
             assert_eq!(d.base_level, d.level_req, "{}", d.name);
             for (s, v) in d.base {
@@ -893,14 +897,14 @@ fn forged_tables_hold_the_stats_of_their_level() {
             assert!(up.get(main) > at.get(main), "{}", d.name);
             assert!(up.get(main) * 10 <= at.get(main) * 15, "{}", d.name);
         }
-        for w in 0..8 {
+        for class in WeaponClass::ALL {
             let (forged, looted) = (
-                per(set.weapon + w, Stat::Attack),
-                per(101 + w, Stat::Attack),
+                per(set.weapon_of(class), Stat::Attack),
+                per(model::TYPICAL_SET.weapon_of(class), Stat::Attack),
             );
             assert!(
                 (1.1..=1.85).contains(&(forged / looted)),
-                "{} weapon {w}: x{:.2} of the looted one",
+                "{} {class:?}: x{:.2} of the looted one",
                 set.name,
                 forged / looted
             );
@@ -917,4 +921,227 @@ fn forged_tables_hold_the_stats_of_their_level() {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ranged weapons against melee (docs/RANGED.md, "Balance")
+// ---------------------------------------------------------------------------------------------
+
+/// A forged weapon of a class by tier (I: the plain one).
+fn weapon_of(class: super::stats::WeaponClass, tier: usize) -> u16 {
+    if tier == 1 {
+        return model::plain_weapon(class);
+    }
+    let key = super::skills::data::class_key(class);
+    let mut ids: Vec<u16> = super::prof::data::prof()
+        .gear
+        .iter()
+        .filter(|g| g.class.as_deref() == Some(key))
+        .map(|g| g.id)
+        .collect();
+    ids.sort_unstable();
+    ids[tier - 2]
+}
+
+/// The typical character of `level` with its class's weapon of `tier` (item level = level).
+fn armed(level: u16, tier: usize, class: super::stats::WeaponClass) -> super::character::Character {
+    let mut c = model::typical_with(level, class);
+    let w = weapon_of(class, tier);
+    model::wear(
+        &mut c,
+        coop_protocol::EquipSlot::Weapon,
+        w,
+        Rarity::Uncommon,
+        level,
+    );
+    c.sync_kit();
+    c
+}
+
+/// Zone DPS as played of every class at a level and tier: (short blade, mean of the melee
+/// classes, ranged).
+fn class_dps(level: u16, tier: usize) -> (f64, f64, [f64; 3]) {
+    use super::stats::WeaponClass as W;
+    let dps = |class| {
+        let c = armed(level, tier, class);
+        model::played(&c, &model::best_relics(&c), None, model::Stance::Ordinary)
+    };
+    let melee: Vec<f64> = W::ALL
+        .into_iter()
+        .filter(|c| !c.is_ranged())
+        .map(dps)
+        .collect();
+    // (The mean of the times to kill, not of the DPS.)
+    let mean = melee.len() as f64 / melee.iter().map(|d| 1.0 / d).sum::<f64>();
+    (melee[0], mean, W::RANGED.map(dps))
+}
+
+/// Ranged weapons kill about as fast as melee ones, as played ([`model::played`], calibrated on
+/// the pilot): in zones the three take within 15% of the time melee does (halfway between the
+/// short blade the pilot plays and the mean of the eight classes), each family within 20%, at
+/// every tier. Ratios only: the bounds hold whatever a point of Attack
+/// is worth.
+#[test]
+fn ranged_keeps_pace_with_melee() {
+    let pct = |r: f64| (r * 100.0).round();
+    eprintln!("zones: time to kill, melee = 100     vs short blade        vs melee mean");
+    eprintln!("lvl tier                     bow arbalest sling      bow arbalest sling");
+    let mut out = Vec::new();
+    for (level, tier) in [(5, 1), (15, 2), (30, 3), (42, 3), (44, 4), (50, 5), (56, 5)] {
+        let (blade, mean, ranged) = class_dps(level, tier);
+        let vs = |m: f64| ranged.map(|d| m / d);
+        let (a, b) = (vs(blade), vs(mean));
+        eprintln!(
+            "{level:>3} {tier:<4} {:>24} {:>6} {:>6} {:>10} {:>6} {:>6}",
+            pct(a[0]),
+            pct(a[1]),
+            pct(a[2]),
+            pct(b[0]),
+            pct(b[1]),
+            pct(b[2])
+        );
+        // (The pilot's reference is the short blade, a slow killer in the forged tiers: judged
+        // against halfway between it and the mean.)
+        let half = [0, 1, 2].map(|i| (a[i] + b[i]) / 2.0);
+        let all = half.iter().sum::<f64>() / 3.0;
+        if !(0.85..=1.15).contains(&all) {
+            out.push(format!("level {level}: ranged x{all:.2}"));
+        }
+        for (i, r) in half.into_iter().enumerate() {
+            // (A lone arbalest bolt before the first tree nodes is slow: the pilot got 0.6 of
+            // melee's harm per second out of it at level 5, and as many kills per minute.)
+            let slowest = if i == 1 && level < 10 { 1.35 } else { 1.2 };
+            if !(0.8..=slowest).contains(&r) {
+                out.push(format!("level {level}: ranged {i} x{r:.2}"));
+            }
+        }
+    }
+    assert!(out.is_empty(), "{}", out.join("\n"));
+}
+
+/// DPS on each boss as a share of the short blade's: (from the liked distance, from afar), by
+/// ranged class, for the character the pilot plays (`pilot/preset.rs`).
+fn boss_shares() -> Vec<(String, [[f64; 3]; 2])> {
+    use super::stats::WeaponClass as W;
+    use model::Stance;
+    model::bosses()
+        .into_iter()
+        .map(|(key, _, level)| {
+            let dps = |class, stance| {
+                let c = model::typical_with(level, class);
+                model::played(&c, &model::best_relics(&c), Some(&key), stance)
+            };
+            let blade = dps(W::ShortBlade, Stance::Boss);
+            let of = |stance| W::RANGED.map(|c| dps(c, stance) / blade);
+            let shares = [of(Stance::Boss), of(Stance::Safe)];
+            (key, shares)
+        })
+        .collect()
+}
+
+/// Bosses, as played: from the distance a family likes it does 85-100% of the melee DPS on
+/// average over the three, from the greatest distance 80-95%; no family is far off on any boss,
+/// and over the four bosses they are within 12% of each other.
+#[test]
+fn shooting_a_boss_is_no_shortcut() {
+    let shares = boss_shares();
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let mut out = Vec::new();
+    eprintln!("DPS, melee = 1      bow arbalest sling   from afar: bow arbalest sling");
+    for (key, [liked, afar]) in &shares {
+        eprintln!("{key:<12} {liked:>8.2?} {afar:>8.2?}");
+        for (what, r, lo, hi) in [("liked", liked, 0.85, 1.0), ("afar", afar, 0.8, 0.95)] {
+            let m = mean(r);
+            if !(lo..=hi).contains(&m) {
+                out.push(format!("{key} {what}: x{m:.2} on average"));
+            }
+            for v in r {
+                if !(lo - 0.15..=hi + 0.15).contains(v) {
+                    out.push(format!("{key} {what}: a family at x{v:.2}"));
+                }
+            }
+        }
+    }
+    let families: Vec<f64> = (0..3)
+        .map(|i| mean(&shares.iter().map(|s| s.1[0][i]).collect::<Vec<_>>()))
+        .collect();
+    eprintln!("families {families:.2?}");
+    let (lo, hi) = families
+        .iter()
+        .fold((f64::MAX, 0.0f64), |(a, b), v| (a.min(*v), b.max(*v)));
+    if hi / lo > 1.12 {
+        out.push(format!("families {families:.2?}"));
+    }
+    assert!(out.is_empty(), "{}", out.join("\n"));
+}
+
+/// The model against the pilot: the boss DPS shares it measured (docs/RANGED.md) are what
+/// [`model::played`] says, within 15% per family over the four bosses and per boss over the
+/// three families. Fails after a change to gear, trees or bosses that moves melee and ranged
+/// apart: measure again (docs/RANGED.md, "Measuring again").
+#[test]
+fn the_model_says_what_the_pilot_measured() {
+    const MEASURED: [(&str, [f64; 3]); 4] = [
+        ("colossus", [1.11, 0.84, 0.93]),
+        ("kilnwraith", [0.89, 0.93, 0.94]),
+        ("soughmother", [0.95, 0.97, 0.86]),
+        ("falselight", [1.04, 0.97, 0.94]),
+    ];
+    let shares = boss_shares();
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let near = |a: f64, b: f64, what: &str| {
+        eprintln!("{what}: model {a:.2}, pilot {b:.2}");
+        assert!((0.85..=1.15).contains(&(a / b)), "{what}: {a:.2} / {b:.2}");
+    };
+    for (key, m) in MEASURED {
+        let s = &shares.iter().find(|s| s.0 == key).expect("simulated").1;
+        near(mean(&s[0]), mean(&m), key);
+    }
+    for i in 0..3 {
+        let model = mean(&shares.iter().map(|s| s.1[0][i]).collect::<Vec<_>>());
+        let pilot = mean(&MEASURED.map(|m| m.1[i]));
+        near(model, pilot, ["bow", "arbalest", "sling"][i]);
+    }
+}
+
+/// The rhythm a quiver is for: empty it, move while it fills, come back. For every family, at
+/// the start and with a full tree, volleys beat loosing each shot as it returns, and the bow
+/// and the sling (more than one shot from the start) gain by it clearly.
+#[test]
+fn volleys_beat_trickling() {
+    use model::{Rhythm, Stance};
+    let mut out = Vec::new();
+    for class in super::stats::WeaponClass::RANGED {
+        for (level, tier) in [(5, 1), (30, 3), (50, 5)] {
+            for stance in [Stance::Ordinary, Stance::Boss, Stance::Safe] {
+                let c = armed(level, tier, class);
+                let ways = model::ways(&c, &c.bonuses(), stance);
+                let best = |w| {
+                    ways.iter()
+                        .filter(|x| x.1 == w)
+                        .map(|x| x.2)
+                        .fold(0.0, f64::max)
+                };
+                let (trickle, volleys) = (best(Rhythm::Trickle), best(Rhythm::Volleys));
+                eprintln!(
+                    "{class:?} level {level} {stance:?}: volleys x{:.2}",
+                    volleys / trickle
+                );
+                for (s, w, d) in &ways {
+                    eprintln!("    {s:?} {w:?} {d:.2}");
+                }
+                let least = if class.params().combo > 1 {
+                    1.05
+                } else {
+                    0.999
+                };
+                if volleys < trickle * least {
+                    out.push(format!(
+                        "{class:?} level {level} {stance:?}: {volleys:.2} / {trickle:.2}"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(out.is_empty(), "{}", out.join("\n"));
 }

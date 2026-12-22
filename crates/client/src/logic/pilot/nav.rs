@@ -11,6 +11,7 @@
 //! it) and kept for the zone, so planning again after a knock-back is cheap.
 
 use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
+use std::rc::Rc;
 
 use super::super::math::V2;
 use super::super::movement::MoveParams;
@@ -66,6 +67,25 @@ pub struct Nav {
     /// Swimmers may sink a row (Down held). The pilot doesn't: it waits for the ebb.
     sinks: bool,
     pub width: f32,
+    /// The dry collider, shared with [`Eyes`].
+    walls: Rc<Collider>,
+}
+
+/// Sees along straight lines past the zone's walls.
+#[derive(Clone)]
+pub struct Eyes(Rc<Collider>);
+
+impl Eyes {
+    /// Nothing solid between two points (as wide as a shot).
+    pub fn clear(&self, a: V2, b: V2) -> bool {
+        let n = ((b - a).length() / 6.0).ceil().max(1.0);
+        (0..=n as i32).all(|i| {
+            let p = a + (b - a) * (i as f32 / n);
+            !self
+                .0
+                .hits_solid([p.x - 3.0, p.y - 3.0, p.x + 3.0, p.y + 3.0])
+        })
+    }
 }
 
 impl Nav {
@@ -90,9 +110,15 @@ impl Nav {
                 c.spot(f.x, f.y)
             })
             .collect();
+        // (Water planned as floors must not stop an arrow.)
+        let mut walls = Collider::new(z);
+        for &(x, y) in blocked {
+            walls.block(x, y);
+        }
         Self {
             part_rows: dry.is_some(),
             sinks: false,
+            walls: Rc::new(walls),
             c,
             dry,
             basins: tide::tides(z),
@@ -163,6 +189,16 @@ impl Nav {
     /// Is `feet` standing on something (in the planner's world)?
     pub fn standing(&self, feet: V2) -> bool {
         self.spot_at(feet).is_some()
+    }
+
+    /// The zone's walls, to look along (a copy the archer's search can keep).
+    pub fn eyes(&self) -> Eyes {
+        Eyes(self.walls.clone())
+    }
+
+    /// Nothing solid between two points.
+    pub fn clear(&self, a: V2, b: V2) -> bool {
+        Eyes(self.walls.clone()).clear(a, b)
     }
 
     /// Is there a route from standing at `from` to about `to`?

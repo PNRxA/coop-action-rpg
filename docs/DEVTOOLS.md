@@ -270,7 +270,7 @@ character gets up, a trial's lantern is set down.
 | `die` | Drops you to 0 HP (downed with friends near, else you respawn) | local: only you |
 | `reset <confirm>` | Starts this character over: only name and look stay. Map and quests start over too. The account (stash, unlocks) stays. | local: only you |
 | `god [on\|off]` | Nothing hurts you. Enemies, projectiles, hazards, damage over time, the trials' gloom. `hurt` and `die` still work. | local: only you |
-| `infinite [on\|off]` | Kindle and consumables never run out | local: only you |
+| `infinite [on\|off]` | Kindle, the quiver and consumables never run out | local: only you |
 | `onehit [on\|off]` | Every hit of yours that lands kills. Shields and guards still stop a hit; a boss can't be hit during its intro. | local: only you |
 | `nocooldown [on\|off]` | Abilities and tonics are always ready | local: only you |
 | `noclip [on\|off]` | Fly through walls with the move keys. Nothing hurts you meanwhile and Up uses nothing; exits still take you along. Off inside a wall, you come out at the nearest free place. `speed` makes it faster. | local: only you |

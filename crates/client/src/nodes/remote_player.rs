@@ -278,6 +278,11 @@ impl RemotePlayer {
         self.freeze_t = self.freeze_t.max(secs);
     }
 
+    /// Placed and shown.
+    pub fn is_visible_now(&self) -> bool {
+        self.last.is_some() && self.base().is_visible()
+    }
+
     pub fn is_downed(&self) -> bool {
         self.last.is_some_and(|s| s.anim == AnimState::Downed)
     }
@@ -424,6 +429,7 @@ impl RemotePlayer {
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();
             r.set_anim(s.anim);
+            r.set_aim(s.aim);
             r.set_facing(s.facing);
             r.advance(dt);
         }

@@ -112,13 +112,14 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
 - **Dyes**: four new still-brewed dyes (account unlocks).
 - **Anvilwork**: smelting (copper / iron / cinderite / starsteel bars, rootwood hafts,
   glowquartz lenses, brass fittings, galeglass bars), Tempered (tier II), Cinderforged (tier III)
-  and Galeborn (tier IV, Anvilwork 44-46, act 4) arms for every weapon class and armour, ten
+  and Galeborn (tier IV, Anvilwork 44-46, act 4) arms for every weapon class (melee and
+  ranged) and armour, ten
   relic recipes. Every tier comes out Rare; what a set is worth:
   [GAMEPLAY.md](GAMEPLAY.md#gear-stats). **Tier 7 nodes** (level 44, the Galewell): Galeglass Seam (Delving), Windthistle
   (Foraging, fragile), Sky Pool (Angling: skyskates), Chime Cache (Scrounging); with them a
   Skyskate Fillet (Hearthcraft), the Gust Flask bomb and the Galeglass dye (Stillwork). Upgrades from item level 30 take
   Cinderite Bars, from item level 51 Pearlsteel Bars.
-- **Tier V, Tidewrought** (Anvilwork 48-50, act 5): eight weapons and four armour pieces, a
+- **Tier V, Tidewrought** (Anvilwork 48-50, act 5): eleven weapons and four armour pieces, a
   step over Galeborn, worn at Combat 50. Pearlsteel Bars (pearlstone + ferry brass) and
   the trophies of the Slackwater's foes; the scythe comes from a note and needs the Falselight's
   lens. **Tier 8 nodes** (level 48) feed them and the rest of the act's goods: Lampsole Chowder,
@@ -134,6 +135,19 @@ materials, 6 at the forge (Anvilwork), 6 at the kitchen (Hearthcraft), 5 at the 
 bosses 6%; two are sold by Pell); `experiment` recipes are found by experimenting at their
 station while carrying one of each ingredient (a hint names one). Discovered recipes live in
 the account's compendium (`Compendium::recipes`).
+
+### Forged ranged weapons
+
+Made like the melee ones (hafts and a string or cord where they take blades), at the same
+Anvilwork levels; each tier has a look of its own.
+
+| Tier (Combat) | Bow | Arbalest | Sling | Besides bars and hafts |
+| --- | --- | --- | --- | --- |
+| I (2 / 5 / 3) | 131 Withy Bow | 132 Millwright's Arbalest | 133 Drover's Sling | rootwound fibre, amber / iron / shells |
+| II Tempered (14) | 1451 | 1452 | 1453 | lurk silk / horn chip / fibre, shells |
+| III Cinderforged (30) | 1454 | 1455 | 1456 | lurk silk / fittings / horn chips |
+| IV Galeborn (44) | 1457 | 1458 | 1459 | reel line / reel line / ward shards |
+| V Tidewrought (50) | 1460 | 1461 | 1462 | sting thread / ballast plate / choir shells |
 
 ## Economy
 

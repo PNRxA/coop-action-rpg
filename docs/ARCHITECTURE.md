@@ -79,6 +79,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Enemy HP/damage scaling | authority | `Event::EnemyScale { players }` |
 | Enemy AI state (mode, timers, aim, boss phase/pattern/stagger), elite, shield | authority | `EntityStates` (`EntityState::ai/elite/shield/max_hp`, v4) |
 | Enemy attacks (telegraph) | authority | `Event::EnemyTelegraph` (v4; `EnemyAttack` before) |
+| Players' shots (bow, arbalest, sling) | the shooter alone tests them against foes; every client flies them | `Event::ShotLoosed`; `Event::ShotEnded` from the shooter; hits as `EntityHit` ([RANGED.md](RANGED.md)) |
 | Enemy projectiles | authority fires, every client simulates | `Event::ProjectileFired`; `Event::ProjectileGone` from whoever struck/was hit by it |
 | Boss moments (intro, phase, stagger, summon, reset) | authority | `Event::EnemyCue` |
 | Boss arena gate | authority (follows the fight) | `Event::PropChanged` state 2 sealed / 1 open |
@@ -198,6 +199,8 @@ ticks them; the **whole state machine is in the snapshot** (`EntityState::ai`: m
 left, cooldown, locked aim, attack id, counters, boss phase/pattern position/stagger meter),
 so puppets animate and telegraph from it and a client that takes over authority simply
 continues it — a hand-over mid-windup, mid-charge or mid-boss-phase doesn't reset anything.
+Ordinary foes use `phase` and `meter` for being roused by a far shot (stage, tenths of a second
+left; `enemy_ai/rouse.rs`, [RANGED.md](RANGED.md)).
 
 - **Telegraphs**: every attack starts with a windup (>= 0.35 s; the boss's slam 0.9 s plus
   its arm raise) shown as a red pulse, a warning mark and a shiver, plus the boss's ground

@@ -79,7 +79,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     // Prowl (also the default without a ceiling).
     b.mode = Mode::Prowl;
     let blocked = b.blocked_ahead(s);
-    let target = b.nearest(s, def.aggro, 56.0);
+    let target = b.nearest(s, b.sight(), 56.0);
     b.aggro = target.is_some();
     if let Some(t) = target {
         b.t = ap.give_up;
@@ -90,7 +90,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             return Drive::ground(0.0);
         }
         let v = if dx > 20.0 && !blocked {
-            f32::from(b.facing) * def.chase_speed * fast
+            f32::from(b.facing) * b.chase_speed() * fast
         } else {
             0.0
         };

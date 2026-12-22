@@ -26,6 +26,7 @@ from PIL import Image
 
 import parts as P
 import rig
+from redraw import doll_ranged
 
 SLOT = {"body": "appearance", "face": "appearance", "hair": "appearance", "hair_back": "appearance",
         "mouth": "appearance", "brows": "appearance", "face_acc": "appearance", "hip": "appearance",
@@ -237,14 +238,19 @@ def build(out_root, written=None):
                 backs = {e[2] for e in P.VARIANTS["hair_back"]}
                 item["hair_back"] = f"hair_back_{i + 1:02d}" if i + 1 in backs else None
             item["slot"] = SLOT[layer]
-            if layer in P.RARITY and i < len(P.RARITY[layer]):
-                item["rarity"] = P.RARITY[layer][i]
+            ranged = layer == "weapon" and num >= doll_ranged.FIRST
+            rarity = P.RANGED_RARITY.get(num) if ranged else dict(enumerate(P.RARITY.get(layer, []))).get(i)
+            if rarity:
+                item["rarity"] = rarity
                 item["icon"] = {"sheet": "res://assets/ui/icons.png", "id": item["id"]}
             if layer == "weapon" and i < len(P.WEAPON_INFO):
                 cls, reach, feel = P.WEAPON_INFO[i]
                 item["weapon_class"] = cls
                 item["reach_px"] = reach
                 item["feel"] = feel
+            if ranged:
+                item["weapon_class"] = P.weapon_class(num)
+                item["reach_px"], item["feel"] = P.RANGED_INFO[item["weapon_class"]]
             lst.append(item)
         parts["layers"][layer] = {
             "tintable": P.TINTED[layer] is not None,

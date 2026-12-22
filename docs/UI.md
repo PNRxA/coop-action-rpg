@@ -98,9 +98,10 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    world-event tracker, the party list, toasts, the quest tracker, the feed. Fixed homes so they
    never collide: player frame top left, quest tracker under it, event tracker top centre with
    the toast column below it (`SkillToasts::set_top`), quest banners under the toasts, party
-   list top right, boss bar bottom centre, feed bottom left, quick bar bottom right
-   (the DEV marker above it), the interaction prompt bottom centre, the hint card at the right edge
-   under the zone name or the party list (below). The quest tracker folds to the
+   list top right, boss bar bottom centre, feed bottom left, the quiver of a ranged weapon between
+   the player frame's status row and the quest tracker, quick bar bottom right (the DEV marker
+   above it), the interaction prompt bottom centre, the hint card at the right edge under the zone
+   name or the party list (below). The quest tracker folds to the
    quest and its next step after 12 s without a change (Settings -> Quest tracker: Auto) and
    steps aside during a boss fight, a world event in the zone, a co-op window, the emote wheel
    or the chat line. Hint cards wait while anything more important is on screen. While the
@@ -175,7 +176,7 @@ more than six choices stand in two columns there, read down each column.
   font metrics), not the control boxes.
 - `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, a bark, dialogue
   with the longest line and the longest choice list,
-  every menu tab, a skill tree, the dressing room, every station, the world map, a waypoint
+  every menu tab, a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
   `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with
@@ -189,7 +190,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (91 screens each).
+  issue. Result: 0 issues in each of the six runs (109 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst

@@ -129,6 +129,8 @@ pub struct PropCtx<'a> {
     pub player_alive: bool,
     /// Active melee hitbox this tick, if any.
     pub attack: Option<Rect>,
+    /// Where our shots flew this tick (they break things, but pull no levers).
+    pub shots: &'a [Rect],
     /// Interact (up) pressed this tick.
     pub interact: bool,
     /// The prop the interaction arbiter chose (`logic::interact`), if any.
@@ -1257,10 +1259,13 @@ impl ZoneProps {
                     }
                 }
                 Kind::Breakable { anim } => {
+                    let body = Rect::from_feet(p.pos, 14.0, 16.0);
                     if !p.done
                         && ctx
                             .attack
-                            .is_some_and(|a| a.intersects(&Rect::from_feet(p.pos, 14.0, 16.0)))
+                            .iter()
+                            .chain(ctx.shots)
+                            .any(|a| a.intersects(&body))
                     {
                         p.done = true;
                         if let Some(s) = &mut p.sprite {

@@ -2340,6 +2340,210 @@
           "name": "Cinderforged Scythe",
           "path": "res://assets/characters/weapon/weapon_32.png",
           "slot": "main_hand"
+        },
+        {
+          "id": "weapon_33",
+          "name": "Withy Bow",
+          "path": "res://assets/characters/weapon/weapon_33.png",
+          "slot": "main_hand",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_33"
+          },
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_34",
+          "name": "Millwright's Arbalest",
+          "path": "res://assets/characters/weapon/weapon_34.png",
+          "slot": "main_hand",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_34"
+          },
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_35",
+          "name": "Drover's Sling",
+          "path": "res://assets/characters/weapon/weapon_35.png",
+          "slot": "main_hand",
+          "rarity": "common",
+          "icon": {
+            "sheet": "res://assets/ui/icons.png",
+            "id": "weapon_35"
+          },
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_36",
+          "name": "Tempered Bow",
+          "path": "res://assets/characters/weapon/weapon_36.png",
+          "slot": "main_hand",
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_37",
+          "name": "Tempered Arbalest",
+          "path": "res://assets/characters/weapon/weapon_37.png",
+          "slot": "main_hand",
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_38",
+          "name": "Tempered Sling",
+          "path": "res://assets/characters/weapon/weapon_38.png",
+          "slot": "main_hand",
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_39",
+          "name": "Cinderforged Bow",
+          "path": "res://assets/characters/weapon/weapon_39.png",
+          "slot": "main_hand",
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_40",
+          "name": "Cinderforged Arbalest",
+          "path": "res://assets/characters/weapon/weapon_40.png",
+          "slot": "main_hand",
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_41",
+          "name": "Cinderforged Sling",
+          "path": "res://assets/characters/weapon/weapon_41.png",
+          "slot": "main_hand",
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_42",
+          "name": "Galeborn Bow",
+          "path": "res://assets/characters/weapon/weapon_42.png",
+          "slot": "main_hand",
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_43",
+          "name": "Galeborn Arbalest",
+          "path": "res://assets/characters/weapon/weapon_43.png",
+          "slot": "main_hand",
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_44",
+          "name": "Galeborn Sling",
+          "path": "res://assets/characters/weapon/weapon_44.png",
+          "slot": "main_hand",
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_45",
+          "name": "Tidewrought Bow",
+          "path": "res://assets/characters/weapon/weapon_45.png",
+          "slot": "main_hand",
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_46",
+          "name": "Tidewrought Arbalest",
+          "path": "res://assets/characters/weapon/weapon_46.png",
+          "slot": "main_hand",
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_47",
+          "name": "Tidewrought Sling",
+          "path": "res://assets/characters/weapon/weapon_47.png",
+          "slot": "main_hand",
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_48",
+          "name": "Mossbound Bow",
+          "path": "res://assets/characters/weapon/weapon_48.png",
+          "slot": "main_hand",
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_49",
+          "name": "Mossbound Arbalest",
+          "path": "res://assets/characters/weapon/weapon_49.png",
+          "slot": "main_hand",
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_50",
+          "name": "Mossbound Sling",
+          "path": "res://assets/characters/weapon/weapon_50.png",
+          "slot": "main_hand",
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
+        },
+        {
+          "id": "weapon_51",
+          "name": "Geode Bow",
+          "path": "res://assets/characters/weapon/weapon_51.png",
+          "slot": "main_hand",
+          "weapon_class": "bow",
+          "reach_px": 230,
+          "feel": "quick, on the move"
+        },
+        {
+          "id": "weapon_52",
+          "name": "Geode Arbalest",
+          "path": "res://assets/characters/weapon/weapon_52.png",
+          "slot": "main_hand",
+          "weapon_class": "arbalest",
+          "reach_px": 420,
+          "feel": "slow, heavy, far"
+        },
+        {
+          "id": "weapon_53",
+          "name": "Geode Sling",
+          "path": "res://assets/characters/weapon/weapon_53.png",
+          "slot": "main_hand",
+          "weapon_class": "sling",
+          "reach_px": 300,
+          "feel": "lobbed, bounces"
         }
       ]
     }

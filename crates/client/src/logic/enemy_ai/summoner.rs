@@ -63,7 +63,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         }
         _ => {}
     }
-    let target = b.nearest(s, def.aggro, 96.0);
+    let target = b.nearest(s, b.sight(), b.sight_y(96.0));
     b.aggro = target.is_some();
     let Some(t) = target else {
         b.mode = Mode::Idle;
@@ -76,7 +76,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     };
     b.mode = Mode::Chase;
     let dx = t.x - s.pos.x;
-    if dx.abs() <= ap.bite_range && b.k == 0 {
+    if dx.abs() <= ap.bite_range && (t.y - s.pos.y).abs() < 96.0 && b.k == 0 {
         // Cornered: the hush (once per approach; `k` re-arms when you back off).
         b.face_toward(t.x, s.pos.x);
         b.k = 1;
@@ -86,7 +86,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     if dx.abs() > ap.bite_range * 1.8 {
         b.k = 0;
     }
-    if b.cd <= 0.0 && dx.abs() <= ap.range {
+    if b.cd <= 0.0 && dx.abs() <= b.reach() {
         b.face_toward(t.x, s.pos.x);
         b.begin_windup(AttackId::Conjure, ap.windup, t);
         return brake;
@@ -95,7 +95,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         let away: i8 = if dx > 0.0 { -1 } else { 1 };
         b.facing = away;
         if !b.blocked_ahead(s) {
-            return Drive::ground(f32::from(away) * def.chase_speed * fast);
+            return Drive::ground(f32::from(away) * b.chase_speed() * fast);
         }
     }
     b.face_toward(t.x, s.pos.x);

@@ -946,14 +946,18 @@ fn slash_sheet(class: WeaponClass) -> &'static str {
         WeaponClass::Axe => "slash_axe",
         WeaponClass::Staff => "slash_staff",
         WeaponClass::Scythe => "slash_scythe",
+        // (They loose shots, `game/ranged.rs`; never drawn as a slash.)
+        WeaponClass::Bow | WeaponClass::Arbalest | WeaponClass::Sling => "slash_arc",
     }
 }
 
 /// How a weapon class lands: row of `hit_sparks`.
 fn blow_row(class: Option<WeaponClass>) -> &'static str {
     match class {
-        Some(WeaponClass::Hammer | WeaponClass::Staff) | None => "blunt",
-        Some(WeaponClass::Spear | WeaponClass::Dagger) => "pierce",
+        Some(WeaponClass::Hammer | WeaponClass::Staff | WeaponClass::Sling) | None => "blunt",
+        Some(
+            WeaponClass::Spear | WeaponClass::Dagger | WeaponClass::Bow | WeaponClass::Arbalest,
+        ) => "pierce",
         Some(_) => "blade",
     }
 }

@@ -41,7 +41,8 @@ PERF_LIB=/path/to/old/libcoop_client.so scripts/perf.sh ...   # compare another 
 
 Scenes: `title`; `hub-idle`; `hub-crowd8` / `hub-crowd30` (8 / 30 dressed puppets with
 companions arriving at once, `--cosmetics-test=crowd=N,pets`); `combat-solo` (Breathing Hall,
-fight bot, respawning foes) and `combat-elite`; `boss1..3`; `event` (a vigil world event);
+fight bot, respawning foes) and `combat-elite`; `ranged-storm` (the same fight with a sling and
+96 shots of all three ranged families in the air throughout, `--shot-storm=96`); `boss1..3`; `event` (a vigil world event);
 `sounding` (a dive measured from fathom ~5 on, with a voted modifier); `zone-hop` (the exit
 tour through all 54 links); `net-crowd30` (one game client among 30 relayed players, the
 `crowd` example); `net-coop8` (eight real clients fighting: the authority P1 and a viewer P8);
@@ -96,7 +97,7 @@ One-off costs (ms, median of the per-run maximum / median):
 What the measurements showed, in order of impact:
 
 1. **Look composition blocked the frame** (`nodes/appearance_rig.rs`). A new look decodes a
-   dozen 288x1056 layer sheets and their dye masks (PNG, through Godot's loader: ~2 ms each)
+   dozen 288x1584 layer sheets and their dye masks (PNG, through Godot's loader: ~2 ms each)
    and dyes them on the CPU: 30-35 ms per look in a release build, so 30 players arriving at
    once froze the game for 1.3 s (8: 0.4 s), and every outfit change was a 30 ms hitch. Now
    other players' looks (and any change of a look already shown) are composed on two worker
@@ -206,6 +207,25 @@ orphan nodes, zone build p50 / worst. Scene `lodge-full` is a lodging at the fur
 (48 pieces, 8 lights): its tick, allocations, nodes and orphans have budgets too (debug build:
 0.7 ms tick, 339 nodes).
 
+### Ranged combat
+
+Release build, headless, median of 3; `main` = the build before ranged weapons with its own art,
+same machine, back to back (busy: single-digit percents are noise):
+
+| | tick avg ms | frame avg ms | allocs / frame p50 | nodes | RSS MB |
+|---|---|---|---|---|---|
+| combat solo, `main` -> now | 0.35 -> 0.31 | 0.57 -> 0.51 | 43 -> 42 | 581 -> 577 | 162 -> 170 |
+| 8 dressed players, `main` -> now | 0.18 -> 0.17 | 0.41 -> 0.40 | 49 -> 48 | 448 -> 453 | 219 -> 259 |
+| 30 dressed players, `main` -> now | 0.36 -> 0.36 | 0.68 -> 0.76 | 93 -> 92 | 749 -> 752 | 273 -> 340 |
+| `ranged-storm` (96 shots) | 0.51 | 0.85 | 64 | 714 | 177 |
+
+All shots, marks and previews are one canvas item, so a volley adds no nodes; what a flight is
+tested against (solids near it, gates, foes, strikable projectiles) lives in buffers that are
+reused, and friends who don't whirl a sling cost nothing. The doll sheets grew by half (288x1056 ->
+288x1584, the aiming rows): the local player's first look takes 12-16 -> 17-19 ms, a friend's look on the
+main thread 1.3 -> 1.2 ms at the median (p95 3.9 -> 6.3), and each distinct look on screen
+0.6 MB more video memory plus its copy.
+
 ## Debug overlay
 
 F3 in any session (or `--perf-overlay`) shows, on the left edge between the quest tracker and
@@ -231,7 +251,7 @@ an integrated GPU, at 1x and fullscreen:
 - **Draw calls** (exact here): ~90-100 in normal scenes, 320 with 30 dressed players (each
   player: look + glow sprites, nameplate, title, health bar, badge, companion).
 - **Texture memory** (exact here): 11-23 MB in normal scenes; every distinct look on screen
-  adds 1.2 MB (sheet) + 1.2 MB if it glows, so 30 distinct players add ~90 MB (101 MB total);
+  adds 1.2 MB (sheet; 1.8 MB since the 11 ranged rows) + as much again if it glows, so 30 distinct players add ~90 MB (101 MB total);
   at most 40 looks are cached.
 - **Overdraw**: ambient particles (`CpuParticles2D`, 1-2 emitters per biome), the parallax
   backdrop and light halos are additive full-screen-ish layers; worth a look on fill-rate

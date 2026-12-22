@@ -75,6 +75,11 @@ pub(super) fn render(text: &str) -> String {
     })
 }
 
+/// The hint's text for the device in use.
+fn text(h: &Hint) -> &'static str {
+    h.text_for(prefs::stick_aims())
+}
+
 /// `rrggbb` for BBCode colours.
 fn hex(c: Color) -> String {
     let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
@@ -119,6 +124,9 @@ impl Game {
             })
         {
             due.push("relic_slot");
+        }
+        if self.weapon_class().is_some_and(|c| c.is_ranged()) {
+            due.push("ranged");
         }
         if s.zone.wet.swimming {
             due.push("tide");
@@ -169,6 +177,8 @@ impl Game {
             "skill_point" => u32::MAX - self.character.skills.unspent_total(),
             "relic_slot" => self.character.kit.relics.len() as u32,
             "profession_node" => any(&[s.prof.busy()]),
+            // A quiver or so: long enough to read the card between shots.
+            "ranged" => s.ranged.loosed() / 6,
             "waypoint" => {
                 s.zone.progress.waypoints.len() as u32 + any(&[s.zone.waypoint_menu_open()])
             }
@@ -287,7 +297,7 @@ impl Game {
             l
         };
         col.add_child(&line(&format!("Tip: {}", hint.title), "HintLabel"));
-        let mut body = line(&render(hint.text), "");
+        let mut body = line(&render(text(hint)), "");
         theme::body_text(&mut body);
         col.add_child(&body);
         let more = line("More in Help (pause menu)", "DimLabel");
@@ -400,7 +410,7 @@ impl Game {
                 "[color=#{}]{}[/color]\n{}\n\n",
                 hex(theme::COL_HINT),
                 h.title,
-                render(h.text)
+                render(text(h))
             ));
         }
         out

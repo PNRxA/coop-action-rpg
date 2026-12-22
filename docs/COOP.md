@@ -216,6 +216,13 @@ they edit, sign the guest book and admire it once a day (Kinship for both). The 
 open, party only (players who shared a zone with them this session) or closed. Details:
 [LODGINGS.md](LODGINGS.md).
 
+## Ranged weapons (protocol v18)
+
+`ShotLoosed` starts the same flight on every screen in the zone; only the shooter tests it against
+foes (`EntityHit`, like a slash) and says with `ShotEnded` where it stopped. No friendly fire. Someone
+shooting from afar rouses foes, someone in melee keeps a boss to its normal pattern. Limits, wire
+format: [RANGED.md](RANGED.md#network-protocol-v18).
+
 ## The Galewell and the Sounding (act 4)
 
 - Gusts and updrafts run on the wall clock like the vents: every client sees the same cycle and

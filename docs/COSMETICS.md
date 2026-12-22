@@ -20,12 +20,12 @@ piece, dye, pose and companion live.
 | Back (`cape`) | 28 | cloaks, packs, a quiver, moth wings, a lantern on a pole, geode shards, a banner... |
 | Face accessories (`face_acc`) | 18 | glasses, masks, scarves, face paint |
 | Hip / held (`hip`) | 16 | pouches, a belt lantern, a tome, a creel, a bottle bandolier... |
-| Weapon skins | 24 (+8 base) | three themed skins per weapon class (Mossbound, Geode, Cinderforged) |
+| Weapon skins | 24 (+8 base) melee, 6 (+15 for the five tiers) ranged | themed skins per weapon class: Mossbound, Geode, and for melee Cinderforged (ranged: the look of tier III) |
 | Dye patterns | 6 | stripes, checks, pinstripes, dots, diamonds, hem band |
 | Companions | 12 | glow-moth, pot-lid crab, spark, moss sprite, lantern jelly, pebble snail, ember newt, ink bat, breath wisp, fathom ray, drowned light, ferry crab |
 | Idle stances | 3 | |
-| Nameplate badges | 21 | |
-| Title styles | 6 | colours of the title under your name |
+| Nameplate badges | 24 | outfit codes hold numbers up to 31 |
+| Title styles | 9 (+ plain) | colours of the title under your name; outfit codes hold numbers up to 15 |
 | Emotes | 14 | wave, cheer, sit, lean, dance and the group photo move the whole body |
 
 Themed **sets** (18): one per biome (Mossbound, Geode, Cinderforged), boss (Lantern Colossus,
@@ -73,8 +73,8 @@ catalogue entry has a `source`.
 | `source.kind` | How |
 | --- | --- |
 | `free` | always available (the creator's set: most hair, faces, bodies, a few basics) |
-| `gear` | the original gear looks: own the item, or buy the look in Pell's shop (as before) |
-| `skill` | every skill grants themed cosmetics at levels 10 / 25 / 40 / 50 (weapon skills: a badge, then the Mossbound, Geode and Cinderforged skins of their class; professions: their set; Kinship: companions...) |
+| `gear` | the original gear looks and the 15 of the forged ranged tiers (weapon 33-47): own the item, or buy the look in Pell's shop (as before) |
+| `skill` | every skill grants themed cosmetics at levels 10 / 25 / 40 / 50 (weapon skills: a badge, then the Mossbound, Geode and Cinderforged skins of their class; ranged skills: a badge (Drawn Bow, Arbalest, Loaded Sling), the Mossbound and Geode skins, then a title style (Fletched, Arbalester, Rippled), as their Cinderforged look is tier III gear; professions: their set; Kinship: companions...) |
 | `boss` | first victory over the Lantern Colossus / the Kilnwraith / the Soughmother / the Falselight: their set pieces, a badge, a pattern, a companion |
 | `quest` | story and side quests (Lamplighter, Mender, Cartographer and Foundry Hand pieces, the stripes pattern, the glow-moth) |
 | `bounty` | bounties completed (the Warden set, boss greaves) |
@@ -106,7 +106,7 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
 
 ## Art and format
 
-- Sheets: 48x48 cells, 6 columns x **22 rows**: the 11 action rows plus `idle_b`, `idle_c` (stances),
+- Sheets: 48x48 cells, 6 columns x **33 rows**: the 11 action rows, 11 ranged rows (last; [RANGED.md](RANGED.md)) and `idle_b`, `idle_c` (stances),
   `sit`, `lean`, `cheer`, `wave`, `dance`, `mine`, `forage`, `fish`, `craft`. During emote rows the
   weapon rests on the back; in `mine`, `fish` and `craft` it is replaced by the tool.
 - Layers, back to front: `cape, hair_back, body, bottom, top, hip, face, mouth, brows, face_acc,
@@ -140,7 +140,7 @@ Append a row to the right table in `tools/artgen/redraw/doll_*.py` (see the artg
 source in `cos_catalog.py` (or leave it to the defaults: free for body parts, shop for clothing), look
 at it with `doll_look.py`, run `doll_check.py`, `generate.py` and `verify.py`, and import the project
 (Godot fills in the new `.import` files).
-Append only: variant numbers are saved and sent.
+Append only: variant numbers are saved and sent. The same goes for `BADGES` and `PLATES`.
 
 ## Rendering and performance
 

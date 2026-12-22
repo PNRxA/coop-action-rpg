@@ -187,6 +187,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                     AttackId::None => AttackId::Swoop,
                     a => a,
                 };
+                let attack = super::rouse::boss_answer(b, attack, t);
                 b.r = b.r.wrapping_add(1);
                 b.k = match attack {
                     AttackId::Squall => per_phase(&bp.squall_waves, b.phase).max(1),

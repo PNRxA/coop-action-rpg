@@ -2,7 +2,8 @@
 //! placeholder shapes. Engine-independent; the Godot `AppearanceRig` node consumes this.
 //!
 //! Art spec (see docs/ASSETS.md): each layer variant is one PNG sheet of 48x48 cells, 6 columns x
-//! 22 rows (11 action rows + 11 cosmetic rows: stances, emotes, profession poses), rows =
+//! 33 rows (11 action rows, 11 cosmetic rows: stances, emotes, profession poses, and 11 ranged
+//! rows: aiming on the ground, in the air and on the run, see docs/RANGED.md), rows =
 //! animations in a fixed order, feet anchor at (24, 46), facing right. Parts with dye channels,
 //! glow or pattern support have a `<stem>_dye.png` mask next to the sheet (`logic/compose.rs`).
 
@@ -12,7 +13,7 @@ use serde_json::Value;
 pub const CELL: u32 = 48;
 pub const ANCHOR: [f32; 2] = [24.0, 46.0];
 pub const COLUMNS: u32 = 6;
-pub const ROWS: u32 = 22;
+pub const ROWS: u32 = 33;
 
 /// Drawn layers, back to front. `Hair` slot expands into `HairBack` + `Hair`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -205,7 +206,7 @@ pub struct AnimSheet {
     pub anims: Vec<AnimDef>,
 }
 
-const DEFAULT_ANIMS: [(&str, u32, f32, bool); 22] = [
+const DEFAULT_ANIMS: [(&str, u32, f32, bool); 33] = [
     ("idle", 4, 6.0, true),
     ("run", 6, 12.0, true),
     ("jump", 2, 10.0, false),
@@ -228,6 +229,17 @@ const DEFAULT_ANIMS: [(&str, u32, f32, bool); 22] = [
     ("forage", 4, 6.0, true),
     ("fish", 4, 4.0, true),
     ("craft", 4, 8.0, true),
+    ("aim_side", 4, 10.0, false),
+    ("aim_up", 4, 10.0, false),
+    ("aim_high", 4, 10.0, false),
+    ("aim_down", 4, 10.0, false),
+    ("air_side", 4, 10.0, false),
+    ("air_up", 4, 10.0, false),
+    ("air_high", 4, 10.0, false),
+    ("air_down", 4, 10.0, false),
+    ("air_low", 4, 10.0, false),
+    ("run_aim", 6, 12.0, true),
+    ("run_aim_up", 6, 12.0, true),
 ];
 
 impl Default for AnimSheet {
@@ -509,6 +521,12 @@ mod tests {
         assert_eq!(s.get("slash_down").unwrap().row, 7);
         assert_eq!(s.get("wall_slide").unwrap().row, 10);
         assert_eq!(s.get("craft").unwrap().row, 21);
+        // Ranged rows (docs/RANGED.md): frame = phase, so four frames, or the run's six.
+        assert_eq!(s.get("aim_side").unwrap().row, 22);
+        assert_eq!(s.get("air_low").unwrap().row, 30);
+        assert_eq!(s.get("run_aim_up").unwrap().row, 32);
+        assert!(s.anims[22..31].iter().all(|a| a.frames == 4));
+        assert!(s.anims[31..].iter().all(|a| a.frames == 6 && a.looping));
         // Every replicated state has a row.
         for st in [
             AnimState::Idle,

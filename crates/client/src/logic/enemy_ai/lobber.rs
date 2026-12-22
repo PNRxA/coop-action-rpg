@@ -62,7 +62,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         .targets
         .iter()
         .copied()
-        .filter(|t| (t.x - s.pos.x).abs() < def.aggro && (t.y - s.pos.y).abs() < 120.0)
+        .filter(|t| (t.x - s.pos.x).abs() < b.sight() && (t.y - s.pos.y).abs() < b.sight_y(120.0))
         .min_by(|a, c| (a.x - s.pos.x).abs().total_cmp(&(c.x - s.pos.x).abs()));
     b.aggro = target.is_some();
     let Some(t) = target else {
@@ -81,16 +81,16 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         let away: i8 = if dx > 0.0 { -1 } else { 1 };
         b.facing = away;
         if !b.blocked_ahead(s) {
-            return Drive::ground(f32::from(away) * def.chase_speed * fast);
+            return Drive::ground(f32::from(away) * b.chase_speed() * fast);
         }
         // Cornered: fight.
     }
     b.face_toward(t.x, s.pos.x);
-    if b.cd <= 0.0 && dx.abs() <= ap.range {
+    if b.cd <= 0.0 && dx.abs() <= b.reach() {
         b.begin_windup(AttackId::Lob, ap.windup, t);
         return brake;
     }
-    if dx.abs() > ap.range && !b.blocked_ahead(s) {
+    if dx.abs() > b.reach() && !b.blocked_ahead(s) {
         return Drive::ground(dx.signum() * def.speed * fast);
     }
     brake

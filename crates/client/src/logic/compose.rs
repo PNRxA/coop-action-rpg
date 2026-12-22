@@ -577,7 +577,7 @@ mod tests {
             .find(|e| e.path().extension().is_some_and(|x| x == "png"))
             .unwrap();
         let p = decode_png(&std::fs::read(f.path()).unwrap()).unwrap();
-        assert_eq!((p.w, p.h), (288, 1056));
+        assert_eq!((p.w, p.h), (288, 1584));
     }
 
     #[test]

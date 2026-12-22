@@ -500,6 +500,14 @@ impl Game {
 
     // -- actions (also used by the self-test) ---------------------------------------------------
 
+    /// UI tour: focuses a part of the open tab and shows its details.
+    pub(super) fn menu_focus(&mut self, f: Focus) {
+        if let Some(m) = &mut self.rpg.menu {
+            m.focus = f;
+        }
+        self.menu_rebuild();
+    }
+
     pub(super) fn menu_set_tab(&mut self, tab: Tab) {
         if self.rpg.menu.as_ref().is_some_and(|m| m.tab != tab) {
             crate::nodes::audio::play(crate::logic::audio::ev::UI_TAB);
@@ -1137,16 +1145,32 @@ impl Game {
             mid.add_child(&label(&l, ""));
         }
         mid.add_child(&label("Weapon", "HeaderLabel"));
-        mid.add_child(&label(
-            &format!(
-                "{weapon}\nDamage {}%  Reach {:.0}%\nSwing {:.2}s  Knockback {:.0}%",
-                p.weapon.damage_pct,
-                p.weapon.reach * 100.0,
-                p.weapon.cooldown,
-                p.weapon.knockback * 100.0
+        let w = &p.weapon;
+        let ranged = c.wielded().and_then(|k| {
+            Some((
+                crate::logic::ranged_build::tuned(k, &c.bonuses())?,
+                k.params(),
+            ))
+        });
+        let numbers = match ranged {
+            // Range in tiles; how many shots there are and how fast they come back.
+            Some((d, plain)) => format!(
+                "Damage {}%  Range {:.0}\nShots {}  Refill {:.2}s",
+                w.damage_pct,
+                d.range * w.reach / 16.0,
+                w.combo,
+                // (Faster hands refill as much faster as they shoot.)
+                d.refill_secs * w.cooldown / plain.cooldown
             ),
-            "",
-        ));
+            None => format!(
+                "Damage {}%  Reach {:.0}%\nSwing {:.2}s  Knockback {:.0}%",
+                w.damage_pct,
+                w.reach * 100.0,
+                w.cooldown,
+                w.knockback * 100.0
+            ),
+        };
+        mid.add_child(&label(&format!("{weapon}\n{numbers}"), ""));
         body.add_child(&mid);
         body.add_child(&preview(c, Vector2::new(140.0, 200.0), 3.0));
     }

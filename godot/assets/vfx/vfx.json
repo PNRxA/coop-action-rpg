@@ -231,6 +231,25 @@
     },
     "note": "anchor = feet; the body leaves / arrives as light"
   },
+  "aim_dot": {
+    "cell": [
+      28,
+      28
+    ],
+    "anchor": [
+      14,
+      14
+    ],
+    "frames": 4,
+    "fps": 6,
+    "loop": true,
+    "rows": {
+      "line": 0,
+      "end": 1,
+      "lock": 2
+    },
+    "note": "flight preview; lock = bracket on an assisted target"
+  },
   "barkward_shell": {
     "cell": [
       48,
@@ -563,6 +582,63 @@
     "loop": false,
     "note": "Level gained, at the feet."
   },
+  "loose_arbalest": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "a0": 0,
+      "a45": 1,
+      "a90": 2
+    },
+    "note": "release at the arbalest"
+  },
+  "loose_bow": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 22,
+    "loop": false,
+    "rows": {
+      "a0": 0,
+      "a45": 1,
+      "a90": 2
+    },
+    "note": "release at the bow"
+  },
+  "loose_sling": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 20,
+    "loop": false,
+    "rows": {
+      "a0": 0,
+      "a45": 1,
+      "a90": 2
+    },
+    "note": "the cord opens"
+  },
   "loot_beam": {
     "cell": [
       16,
@@ -712,6 +788,183 @@
     "fps": 12,
     "loop": false,
     "note": "An ally gets up, at the feet."
+  },
+  "shot_arrow": {
+    "cell": [
+      56,
+      56
+    ],
+    "anchor": [
+      28,
+      28
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "rows": {
+      "a0": 0,
+      "a22": 1,
+      "a45": 2,
+      "a67": 3,
+      "a90": 4
+    },
+    "note": "a player's arrow; anchor = its hit circle, rows = degrees upwards"
+  },
+  "shot_arrow_full": {
+    "cell": [
+      56,
+      56
+    ],
+    "anchor": [
+      28,
+      28
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "rows": {
+      "a0": 0,
+      "a22": 1,
+      "a45": 2,
+      "a67": 3,
+      "a90": 4
+    },
+    "note": "Fantail arrow"
+  },
+  "shot_bolt": {
+    "cell": [
+      56,
+      56
+    ],
+    "anchor": [
+      28,
+      28
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "rows": {
+      "a0": 0,
+      "a22": 1,
+      "a45": 2,
+      "a67": 3,
+      "a90": 4
+    },
+    "note": "a player's bolt"
+  },
+  "shot_bolt_full": {
+    "cell": [
+      56,
+      56
+    ],
+    "anchor": [
+      28,
+      28
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "rows": {
+      "a0": 0,
+      "a22": 1,
+      "a45": 2,
+      "a67": 3,
+      "a90": 4
+    },
+    "note": "Throughbolt"
+  },
+  "shot_hit": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 20,
+    "loop": false,
+    "rows": {
+      "flesh": 0,
+      "stone": 1,
+      "shield": 2
+    },
+    "note": "a player's shot lands, flying right"
+  },
+  "shot_shard": {
+    "cell": [
+      16,
+      16
+    ],
+    "anchor": [
+      8,
+      8
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": true,
+    "note": "a splinter of the Shatterstone"
+  },
+  "shot_stone": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 4,
+    "fps": 14,
+    "loop": true,
+    "note": "a tumbling sling stone"
+  },
+  "shot_stone_full": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "note": "the Shatterstone"
+  },
+  "shot_stone_hot": {
+    "cell": [
+      24,
+      24
+    ],
+    "anchor": [
+      12,
+      12
+    ],
+    "frames": 4,
+    "fps": 16,
+    "loop": true,
+    "note": "the stone after a bounce"
+  },
+  "shot_stuck": {
+    "cell": [
+      32,
+      16
+    ],
+    "anchor": [
+      26,
+      8
+    ],
+    "frames": 6,
+    "fps": 12,
+    "loop": false,
+    "rows": {
+      "arrow": 0,
+      "bolt": 1
+    },
+    "note": "a miss: the shaft in the rock; anchor = where the point went in"
   },
   "skill_up": {
     "cell": [
@@ -922,6 +1175,20 @@
     },
     "note": "anchor = attacker's chest"
   },
+  "sling_whirl": {
+    "cell": [
+      40,
+      20
+    ],
+    "anchor": [
+      20,
+      10
+    ],
+    "frames": 6,
+    "fps": 20,
+    "loop": true,
+    "note": "the wound-up cord; anchor = the raised hand"
+  },
   "special_cleaving_whirl": {
     "cell": [
       96,
@@ -1027,6 +1294,39 @@
       "haste": 5
     },
     "note": "tiny marks over heads"
+  },
+  "stone_burst": {
+    "cell": [
+      64,
+      64
+    ],
+    "anchor": [
+      32,
+      32
+    ],
+    "frames": 5,
+    "fps": 18,
+    "loop": false,
+    "note": "the Shatterstone's burst, radius 26"
+  },
+  "stone_skip": {
+    "cell": [
+      32,
+      32
+    ],
+    "anchor": [
+      16,
+      16
+    ],
+    "frames": 4,
+    "fps": 18,
+    "loop": false,
+    "rows": {
+      "one": 0,
+      "two": 1,
+      "three": 2
+    },
+    "note": "1st, 2nd, 3rd bounce of a stone"
   },
   "tether_bead": {
     "cell": [

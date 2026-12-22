@@ -22,7 +22,7 @@
 use super::super::math::{V2, approach};
 use super::super::projectile::lob_velocity;
 use super::defs::{BossParams, projectile_def, projectile_id};
-use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense};
+use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, rouse};
 
 pub(super) fn phase_speed(b: &EnemyBrain) -> f32 {
     let bp = &b.def.ai.boss;
@@ -89,8 +89,9 @@ pub(super) fn before_phase(b: &mut EnemyBrain, n: u8) {
     }
 }
 
-/// After damage was applied (alive): wake up, stagger meter, phase changes.
-pub(super) fn on_hit(b: &mut EnemyBrain) {
+/// After damage was applied (alive): wake up, stagger meter, phase changes. `blow`: what the
+/// hit counts towards the stagger, percent.
+pub(super) fn on_hit(b: &mut EnemyBrain, blow: u8) {
     let def = b.def;
     let bp = &def.ai.boss;
     if b.phase == 0 {
@@ -114,7 +115,9 @@ pub(super) fn on_hit(b: &mut EnemyBrain) {
     if matches!(b.mode, Mode::Stunned | Mode::PhaseShift | Mode::Intro) {
         return;
     }
-    b.meter = b.meter.saturating_add(1);
+    b.meter_part += u16::from(blow);
+    b.meter = b.meter.saturating_add((b.meter_part / 100) as u8);
+    b.meter_part %= 100;
     if b.meter >= stagger_hits(bp, b.players) {
         b.meter = 0;
         b.mode = Mode::Stunned;
@@ -135,7 +138,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         .targets
         .iter()
         .copied()
-        .filter(|t| (t.y - s.pos.y).abs() < 160.0)
+        .filter(|t| (t.y - s.pos.y).abs() < b.boss_sight_y(160.0))
         .min_by(|a, c| (a.x - s.pos.x).abs().total_cmp(&(c.x - s.pos.x).abs()));
     b.aggro = nearest.is_some();
     let stop = Drive::ground(approach(s.vel.x, 0.0, 900.0 * dt));
@@ -221,6 +224,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                     attack = pattern_attack(bp, b.phase, b.r);
                     b.r = b.r.wrapping_add(1);
                 }
+                let attack = rouse::boss_answer(b, attack, t);
                 let windup = match attack {
                     AttackId::Volley => bp.volley_windup,
                     AttackId::Summon => bp.summon_windup,
@@ -238,7 +242,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             }
             let dx = t.x - s.pos.x;
             if dx.abs() > bp.near {
-                Drive::ground(dx.signum() * def.speed * sp)
+                Drive::ground(dx.signum() * def.speed * sp * b.haste)
             } else {
                 stop
             }
@@ -389,7 +393,7 @@ fn shards(b: &mut EnemyBrain, s: &Sense) {
         let x = t.x + side * ((ring + 1.0) / 2.0).floor() * bp.shard_spread;
         b.events.push(BrainEvent::Fire {
             kind,
-            pos: V2::new(x, s.pos.y - bp.shard_height),
+            pos: V2::new(x, rouse::drop_from(b, s.pos.y - bp.shard_height, t)),
             vel: V2::ZERO,
             delay: bp.shard_delay + i as f32 * 0.07,
         });

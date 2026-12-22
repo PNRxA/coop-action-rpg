@@ -393,7 +393,10 @@
         "lunge_time": 0.2,
         "lunge_speed": 170.0,
         "cooldown": 1.6,
-        "range": 44.0
+        "range": 44.0,
+        "rouse": {
+          "leap": 72.0
+        }
       }
     },
     {
@@ -434,7 +437,12 @@
         "dive_speed": 230.0,
         "dive_time": 0.9,
         "recover_time": 1.1,
-        "rise_speed": 55.0
+        "rise_speed": 55.0,
+        "rouse": {
+          "height": 460.0,
+          "haste": 3.0,
+          "cover": 100
+        }
       }
     },
     {
@@ -477,7 +485,12 @@
         "muzzle": [
           10,
           -17
-        ]
+        ],
+        "rouse": {
+          "height": 260.0,
+          "range": 450.0,
+          "cover": 100
+        }
       }
     },
     {
@@ -519,7 +532,10 @@
         "stun_time": 2.0,
         "skid_time": 0.5,
         "stun_damage_mul": 1.5,
-        "patrol_radius": 70.0
+        "patrol_radius": 70.0,
+        "rouse": {
+          "haste": 2.5
+        }
       }
     },
     {
@@ -566,7 +582,10 @@
         "pounces": 3,
         "climb_speed": 60.0,
         "ceiling_search": 96.0,
-        "give_up": 3.0
+        "give_up": 3.0,
+        "rouse": {
+          "leap": 112.0
+        }
       }
     },
     {
@@ -588,6 +607,7 @@
       ],
       "contact_inset": 10.0,
       "hp": 7000,
+      "shot_pct": 60,
       "contact": 4,
       "attack": 8,
       "xp": 400,
@@ -608,6 +628,15 @@
           -3,
           -48
         ],
+        "rouse": {
+          "secs": 8.0,
+          "patience": 2.5,
+          "haste": 2.0,
+          "height": 60.0,
+          "swap": {
+            "slam": "shards"
+          }
+        },
         "boss": {
           "trigger_range": 300.0,
           "intro_time": 2.6,
@@ -717,7 +746,10 @@
         "bash_time": 0.28,
         "recover_time": 0.85,
         "turn_time": 0.65,
-        "patrol_radius": 60.0
+        "patrol_radius": 60.0,
+        "rouse": {
+          "haste": 2.2
+        }
       }
     },
     {
@@ -760,7 +792,10 @@
         "erupt_time": 0.45,
         "exposed_time": 1.4,
         "dive_time_burrow": 0.45,
-        "patrol_radius": 50.0
+        "patrol_radius": 50.0,
+        "rouse": {
+          "cover": 100
+        }
       }
     },
     {
@@ -808,7 +843,12 @@
           -20
         ],
         "recover_time": 0.6,
-        "patrol_radius": 50.0
+        "patrol_radius": 50.0,
+        "rouse": {
+          "height": 260.0,
+          "range": 450.0,
+          "cover": 100
+        }
       }
     },
     {
@@ -848,7 +888,10 @@
         "orbit_speed": 2.4,
         "dart_speed": 250.0,
         "dart_time": 0.38,
-        "recover_time": 0.5
+        "recover_time": 0.5,
+        "rouse": {
+          "cover": 100
+        }
       }
     },
     {
@@ -870,6 +913,7 @@
       ],
       "contact_inset": 4.0,
       "hp": 3400,
+      "shot_pct": 54,
       "contact": 3,
       "attack": 7,
       "knockback": 1.6,
@@ -897,6 +941,15 @@
           10,
           -28
         ],
+        "rouse": {
+          "secs": 8.0,
+          "patience": 2.5,
+          "haste": 1.0,
+          "height": 60.0,
+          "swap": {
+            "dash": "leap"
+          }
+        },
         "boss": {
           "style": "wraith",
           "trigger_range": 260.0,
@@ -1003,7 +1056,12 @@
         "rake_speed": 280.0,
         "rake_time": 0.8,
         "recover_time": 1.2,
-        "rise_speed": 50.0
+        "rise_speed": 50.0,
+        "rouse": {
+          "height": 300.0,
+          "haste": 2.0,
+          "cover": 100
+        }
       }
     },
     {
@@ -1056,7 +1114,12 @@
           8,
           -14
         ],
-        "patrol_radius": 48.0
+        "patrol_radius": 48.0,
+        "rouse": {
+          "height": 180.0,
+          "range": 190.0,
+          "haste": 2.2
+        }
       }
     },
     {
@@ -1101,7 +1164,10 @@
         "recover_time": 0.95,
         "turn_time": 0.7,
         "link_range": 110.0,
-        "patrol_radius": 40.0
+        "patrol_radius": 40.0,
+        "rouse": {
+          "haste": 2.0
+        }
       }
     },
     {
@@ -1148,7 +1214,11 @@
         "bite_windup": 0.45,
         "attack_time": 0.35,
         "recover_time": 0.9,
-        "patrol_radius": 40.0
+        "patrol_radius": 40.0,
+        "rouse": {
+          "height": 260.0,
+          "range": 450.0
+        }
       }
     },
     {
@@ -1187,7 +1257,10 @@
         "orbit_speed": 2.6,
         "dart_speed": 240.0,
         "dart_time": 0.36,
-        "recover_time": 0.5
+        "recover_time": 0.5,
+        "rouse": {
+          "cover": 100
+        }
       }
     },
     {
@@ -1209,6 +1282,7 @@
       ],
       "contact_inset": 8.0,
       "hp": 2050,
+      "shot_pct": 54,
       "contact": 2,
       "attack": 7,
       "knockback": 1.5,
@@ -1238,6 +1312,17 @@
           20,
           -20
         ],
+        "rouse": {
+          "secs": 8.0,
+          "patience": 2.5,
+          "haste": 1.0,
+          "height": 170.0,
+          "swap": {
+            "lances": "swoop",
+            "shards": "swoop",
+            "squall": "swoop"
+          }
+        },
         "boss": {
           "style": "sough",
           "trigger_range": 300.0,
@@ -1375,7 +1460,10 @@
           -16,
           42,
           16
-        ]
+        ],
+        "rouse": {
+          "cover": 100
+        }
       }
     },
     {
@@ -1419,7 +1507,10 @@
         "bounces": 2,
         "stun_time": 2.0,
         "stun_damage_mul": 1.5,
-        "patrol_radius": 56.0
+        "patrol_radius": 56.0,
+        "rouse": {
+          "range": 360.0
+        }
       }
     },
     {
@@ -1460,7 +1551,11 @@
         "projectile": 16,
         "stroke_time": 1.15,
         "patrol_radius": 22.0,
-        "hover_amp": 8.0
+        "hover_amp": 8.0,
+        "rouse": {
+          "haste": 2.6,
+          "cover": 100
+        }
       }
     },
     {
@@ -1516,7 +1611,12 @@
         "muzzle": [
           20,
           -7
-        ]
+        ],
+        "rouse": {
+          "range": 420.0,
+          "haste": 1.5,
+          "cover": 100
+        }
       }
     },
     {
@@ -1578,7 +1678,10 @@
         ],
         "projectile": 19,
         "shove_speed": 140.0,
-        "patrol_radius": 44.0
+        "patrol_radius": 44.0,
+        "rouse": {
+          "haste": 2.2
+        }
       }
     },
     {
@@ -1624,7 +1727,10 @@
         "projectile": 21,
         "bite_range": 30.0,
         "bite_windup": 0.45,
-        "patrol_radius": 34.0
+        "patrol_radius": 34.0,
+        "rouse": {
+          "height": 260.0
+        }
       }
     },
     {
@@ -1645,6 +1751,7 @@
         63
       ],
       "hp": 152,
+      "shot_pct": 60,
       "contact": 4,
       "attack": 9,
       "knockback": 1.5,
@@ -1696,7 +1803,12 @@
           19,
           -36
         ],
-        "patrol_radius": 44.0
+        "patrol_radius": 44.0,
+        "rouse": {
+          "height": 260.0,
+          "range": 400.0,
+          "cover": 100
+        }
       }
     },
     {
@@ -1718,6 +1830,7 @@
       ],
       "contact_inset": 14.0,
       "hp": 5400,
+      "shot_pct": 45,
       "contact": 1,
       "attack": 2,
       "knockback": 1.5,
@@ -1748,6 +1861,17 @@
           -14,
           -66
         ],
+        "rouse": {
+          "secs": 8.0,
+          "patience": 2.5,
+          "haste": 2.0,
+          "height": 110.0,
+          "swap": {
+            "pincer": "flares",
+            "beam": "flares",
+            "scuttle": "flares"
+          }
+        },
         "boss": {
           "style": "beacon",
           "trigger_range": 280.0,

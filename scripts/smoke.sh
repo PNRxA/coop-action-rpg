@@ -159,6 +159,12 @@ dev-coop|300||developer tools with friends: a non-authority's spawn runs on the 
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
 dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
+ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills, quiver runs dry and refills
+ranged-arbalest|120||solo bot with an arbalest: Throughbolts through more than one foe, kills
+ranged-sling|120||solo bot with a sling: hits off a bounce, Shatterstone splinters, kills
+ranged-gate|120||real keys: shots stop at a closed gate and fly through once it is open; they pass a sleeping boss and stop at its sealed gate
+ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
+ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
 "
 STAGE_GROUPS="core nightly full export perf measure"
 
@@ -406,7 +412,7 @@ stage_skills() {
   # mid-stage depending on the wall clock, and the weapon skill never levelled.)
   gd --quit-after 3600 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=3 --respawn=12 --skill-bot --skill-xp=stride:470 --world-event=vigil@hub:100000:60 --profile=smoke-skills >"$D/skills.log" 2>&1
   local L="$D/skills.log"
-  grep -q "\[skills\] data: 24 skills" "$L" || fail "skills data not loaded"
+  grep -q "\[skills\] data: 27 skills" "$L" || fail "skills data not loaded"
   for k in stride vaulting thornblade; do
     [ "$(grep -cE "\[skills\] xp .*$k\+[0-9]+" "$L")" -ge 2 ] || fail "no $k XP in play"
   done
@@ -460,8 +466,8 @@ stage_saves() {
 }
 
 stage_prof-migrate() {
-  # A v5 save from before the professions (18 skills, Total 109, no `prof` field): the six new
-  # skills start at 1 (Total 115) and the relic slots stay at 2 (unshifted thresholds give 3).
+  # A v5 save from before the professions (18 skills, Total 109, no `prof` field): the six profession
+  # and three ranged skills start at 1 (Total 118) and the relic slots stay at 2 (unshifted thresholds give 3).
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
   mkdir -p "$UD/characters_smoke-v5"
   cat >"$UD/characters_smoke-v5/smith.json" <<'JSON'
@@ -470,7 +476,7 @@ stage_prof-migrate() {
  "equipment": {"Weapon": {"def": 101}}}}
 JSON
   gd --quit-after 300 -- --solo --zone=hub --profile=smoke-v5 >"$D/v5.log" 2>&1
-  grep -qE "\[prof\] professions: delving 1 foraging 1 angling 1 scrounging 1 hearthcraft 1 stillwork 1 total 115 relic_slots=2" "$D/v5.log" || fail "pre-professions save: new skills / relic slots"
+  grep -qE "\[prof\] professions: delving 1 foraging 1 angling 1 scrounging 1 hearthcraft 1 stillwork 1 total 118 relic_slots=2" "$D/v5.log" || fail "pre-professions save: new skills / relic slots"
   grep -q "Session started (solo) as Smith" "$D/v5.log" || fail "pre-professions character did not play"
   no_errors "$D/v5.log" || fail "errors loading a pre-professions save"
   grep -q '"prof"' "$UD/characters_smoke-v5/smith.json" || fail "the professions state was not saved"
@@ -688,6 +694,98 @@ stage_combat() {
   no_errors "$D/fa.log" && no_errors "$D/fb.log" || fail "errors in combat logs"
 }
 
+# A fight bot with ranged weapon $1 in Rootwound.
+ranged_solo() { # weapon
+  local L="$D/$1.log"
+  gd --quit-after 5400 -- --solo --bot --fight --zone=rootwound --weapon="$1" --hit-mul=5 --invulnerable --respawn=12 --profile="ranged-$1" >"$L" 2>&1
+  local loosed hits kills
+  loosed=$(grep -c "\[ranged\] loosed" "$L"); hits=$(grep -c "\[ranged\] hit e=" "$L"); kills=$(grep -c "\[combat\] kill e=" "$L")
+  echo "   $1: loosed $loosed, hits $hits, kills $kills"
+  [ "$loosed" -ge 20 ] || fail "only $loosed shots loosed"
+  [ "$hits" -ge 10 ] || fail "only $hits hits"
+  [ "$kills" -ge 2 ] || fail "only $kills kills"
+  grep -q "\[ranged\] loosed .* full" "$L" || fail "the special was never loosed"
+  # Every shot ends (but the few in the air at the end).
+  [ $((loosed - $(grep -c "\[ranged\] ended" "$L"))) -le 4 ] || fail "shots that never ended"
+  no_errors "$L" || fail "errors fighting with a $1"
+}
+stage_ranged-bow() {
+  ranged_solo bow
+  grep -q "\[ranged\] hit e=.* full" "$D/bow.log" || fail "no Fantail arrow hit"
+}
+stage_ranged-arbalest() { ranged_solo arbalest; }
+stage_ranged-sling() {
+  ranged_solo sling
+  grep -qE "\[ranged\] hit e=.* bounces=[1-9]" "$D/sling.log" || fail "no stone hit off a bounce"
+}
+
+# Where shots of a log's part (between two echoes) ended: "how x" lines.
+shot_ends() { # log from to
+  sed -n "/^\[dev\] $2/,/^\[dev\] $3/p" "$1" | grep "\[ranged\] ended" | sed -E 's/.*how=([a-z]+) at=\((-?[0-9]+),.*/\1 \2/'
+}
+stage_ranged-gate() {
+  # Mossgate's old gate is the cell x 176-192; the archer stands right of it.
+  local L="$D/lever.log" n
+  gd --quit-after 1500 -- --solo --weapon=bow --zone=mossgate_walk --pull-levers-after=8 --profile=ranged-gate \
+    --console="god; freeze on; goto 240 336; echo closed; wait 9; echo open; wait 6; echo done" \
+    --input-script="$ROOT/scripts/input/ranged_gate.txt" >"$L" 2>&1
+  shot_ends "$L" closed open >"$D/closed"; shot_ends "$L" open "done" >"$D/open"
+  echo "   closed gate: $(paste -sd, "$D/closed")  open: $(paste -sd, "$D/open")"
+  [ -s "$D/closed" ] || fail "no shot at the closed gate"
+  awk '$1 != "solid" || $2 < 190 || $2 > 200 { bad=1 } END { exit bad }' "$D/closed" || fail "a shot did not stop at the closed gate"
+  # (The Fantail's lowest arrow may meet the floor on the way.)
+  awk '$2 < 170 { n++ } END { exit n < 2 }' "$D/open" || fail "no shots through the open gate"
+  no_errors "$L" || fail "errors at the lever gate"
+  # The arena: the sleeping Colossus stands at x 304, its gate is the cell x 704-720.
+  L="$D/boss.log"
+  gd --quit-after 1500 -- --solo --weapon=arbalest --zone=shardcrown_arena --profile=ranged-boss \
+    --console="god; goto 690 368; echo asleep; wait 9; boss colossus; waitfor boss; freeze on; goto 640 368; echo sealed; wait 6; echo done" \
+    --input-script="$ROOT/scripts/input/ranged_boss.txt" >"$L" 2>&1
+  shot_ends "$L" asleep sealed >"$D/asleep"; shot_ends "$L" sealed "done" >"$D/sealed"
+  echo "   sleeping boss: $(paste -sd, "$D/asleep")  sealed gate: $(paste -sd, "$D/sealed")"
+  awk '$1 == "spent" && $2 < 290 { ok=1 } $1 == "foe" { bad=1 } END { exit bad || !ok }' "$D/asleep" || fail "no shot flew past the sleeping boss"
+  grep -q "arena gate sealed" "$L" || fail "the arena never sealed"
+  n=$(awk '$1 == "solid" && $2 >= 695 && $2 <= 706' "$D/sealed" | wc -l)
+  [ "$n" -ge 1 ] && [ "$n" = "$(wc -l <"$D/sealed")" ] || fail "a shot did not stop at the sealed gate"
+  no_errors "$L" || fail "errors at the boss gate"
+}
+
+stage_ranged-coop() {
+  start_server
+  gd --quit-after 4500 -- --connect="$URL" --world=ranged --zone=rootwound --name=Blade --bot --fight --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-a >"$D/ra.log" 2>&1 &
+  local A=$!
+  sleep 1
+  gd --quit-after 3600 -- --connect="$URL" --world=ranged --zone=rootwound --name=Archer --bot --fight --weapon=bow --hit-mul=9 --invulnerable --respawn=6 --profile=ranged-b >"$D/rb.log" 2>&1 &
+  local B=$!
+  wait "$A" "$B"
+  local AID BID MAXES
+  AID=$(wid "$D/ra.log"); BID=$(wid "$D/rb.log")
+  # The same hits and kills on both screens while both were there (as in `combat`).
+  MAXES=$(grep -oE "\[combat\] (hit|kill) e=.*auth=#$AID" "$D/rb.log" | grep -oE "(/|max=)[0-9]+ " | grep -oE "[0-9]+" | sort -u | paste -sd'|')
+  pick() { grep -o "\[combat\] $2 e=.*auth=#$AID" "$1" | grep -E "(/|max=)($MAXES) " | sort -u; }
+  for k in hit kill; do pick "$D/ra.log" $k >"$D/ra.$k"; pick "$D/rb.log" $k >"$D/rb.$k"; done
+  echo "   hits: blade's screen $(wc -l <"$D/ra.hit"), archer's $(wc -l <"$D/rb.hit"); kills $(wc -l <"$D/ra.kill"), $(wc -l <"$D/rb.kill")"
+  [ "$(grep -c "by=#$BID:" "$D/rb.hit")" -ge 5 ] || fail "too few hits by the archer"
+  [ "$(wc -l <"$D/rb.kill")" -ge 1 ] || fail "no shared kill"
+  for k in hit kill; do
+    [ -z "$(comm -13 "$D/ra.$k" "$D/rb.$k")" ] || fail "the archer saw a $k the authority never made"
+    [ "$(comm -23 "$D/ra.$k" "$D/rb.$k" | wc -l)" -le 1 ] || fail "the archer missed a $k"
+  done
+  # Every shot loosed was seen on the other screen, and its end.
+  grep -oE "\[ranged\] loosed seq=[0-9]+" "$D/rb.log" | grep -oE "[0-9]+$" | sort >"$D/loosed"
+  grep -oE "remote shot by #$BID seq=[0-9]+" "$D/ra.log" | grep -oE "[0-9]+$" | sort >"$D/seen"
+  grep -oE "remote ended by #$BID seq=[0-9]+ how=[a-z]+" "$D/ra.log" | sed 's/.*seq=//' | sort >"$D/seen_end"
+  grep -oE "\[ranged\] ended seq=[0-9]+ how=[a-z]+" "$D/rb.log" | sed 's/.*seq=//' | sort >"$D/ended"
+  echo "   shots: loosed $(wc -l <"$D/loosed"), seen by the other $(wc -l <"$D/seen"); ended $(wc -l <"$D/ended"), seen $(wc -l <"$D/seen_end")"
+  [ "$(wc -l <"$D/loosed")" -ge 10 ] || fail "too few shots"
+  [ -z "$(comm -13 "$D/loosed" "$D/seen")" ] || fail "a shot nobody loosed"
+  [ "$(comm -23 "$D/loosed" "$D/seen" | wc -l)" -le 1 ] || fail "shots the other screen never saw"
+  [ -z "$(comm -13 "$D/ended" "$D/seen_end")" ] || fail "the screens disagree how a shot ended"
+  [ "$(comm -23 "$D/ended" "$D/seen_end" | wc -l)" -le 1 ] || fail "ends the other screen never saw"
+  kills_consistent "$D/ra.log" && kills_consistent "$D/rb.log" || fail "kill numbering"
+  no_errors "$D/ra.log" && no_errors "$D/rb.log" || fail "errors in the logs"
+}
+
 stage_authority-quits() {
   start_server
   # Rootwound is a level-5 mixed group: level-1 test bots hit harder (--hit-mul) and, where only
@@ -799,7 +897,7 @@ stage_skills-coop() {
   ACOMBAT=$(grep -oE "\[skills\] session: combat [0-9]+" "$D/ska.log" | head -1 | grep -oE "[0-9]+$")
   [ "${ACOMBAT:-1}" -ge 5 ] || fail "Alpha's test skills did not raise combat level ($ACOMBAT)"
   grep -qE "\[skills\] ally Alpha combat $ACOMBAT total [0-9]+" "$D/skb.log" || fail "Bravo did not see Alpha's combat level $ACOMBAT"
-  grep -qE "\[skills\] ally Bravo combat 1 total 24" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
+  grep -qE "\[skills\] ally Bravo combat 1 total 27" "$D/ska.log" || fail "Alpha did not see Bravo's combat/total level"
   grep -qE "\[skills\] kill xp=[0-9]+ lvl=[0-9]+ \((assist|shared)\) -> .*thornblade\+" "$D/skb.log" || fail "no shared kill XP in Bravo's weapon skill"
   grep -qE "\[skills\] kill xp=" "$D/ska.log" || fail "Alpha got no kill XP"
   no_errors "$D/ska.log" && no_errors "$D/skb.log" || fail "errors in the co-op skills run"
@@ -2852,6 +2950,20 @@ DEV
   stop_client "$A"; stop_client "$W"
   grep -q '"coins": 555' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_dca/changer.json" || fail "the restored coins were written over"
   for l in a w; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_ranged-pilot() {
+  local L="$D/bow.log" loosed hits kills over
+  gd --quit-after 12000 -- --solo --zone=rootwound --weapon=bow --pilot --pilot-level=5 --pilot-seed=1 --pilot-sweep=100 --respawn=20 --profile=ranged-pilot >"$L" 2>&1
+  loosed=$(grep -c "\[ranged\] loosed" "$L"); hits=$(grep -c "\[ranged\] hit e=" "$L"); kills=$(grep -c "\[combat\] kill e=" "$L")
+  over=$(grep "\[pilot\] sweep over" "$L" | tail -1)
+  echo "   loosed $loosed, hits $hits, kills $kills; $(echo "$over" | grep -oE "(secs|downs|hits)=[0-9]+" | paste -sd' ')"
+  [ -n "$over" ] || fail "the sweep never ended (crash or hang)"
+  grep -q "\[pilot\] ranged: weapon=Bow" "$L" || fail "the pilot held no bow"
+  [ "$loosed" -ge 25 ] || fail "only $loosed shots loosed"
+  [ $((hits * 100)) -ge $((loosed * 35)) ] || fail "only $hits of $loosed shots hit"
+  [ "$kills" -ge 2 ] || fail "only $kills kills"
+  no_errors "$L" || fail "errors playing with a bow"
 }
 
 cleanup() {

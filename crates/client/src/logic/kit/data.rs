@@ -320,6 +320,15 @@ pub enum EffectKind {
     SpecialPowerPct,
     /// Extra crit damage on top of the x2, percent.
     CritDamagePct,
+    // Ranged families (docs/RANGED.md; `logic/ranged_build.rs` applies them). They do nothing
+    // for melee weapons.
+    /// Quiver (rack, pouch) refills faster, percent.
+    QuiverRefillPct,
+    /// More damage in the family's sweet spot, points: bow while fleet, arbalest far away,
+    /// sling per bounce.
+    SweetSpotPct,
+    /// Stones skip this many more times.
+    BounceExtra,
     /// Extra move speed after running for a moment (`skills.json` `sprint`).
     SprintPct,
     /// Extra move speed for a few seconds after entering a zone.
@@ -467,6 +476,9 @@ fn class_key(c: WeaponClass) -> &'static str {
         WeaponClass::Axe => "axe",
         WeaponClass::Staff => "staff",
         WeaponClass::Scythe => "scythe",
+        WeaponClass::Bow => "bow",
+        WeaponClass::Arbalest => "arbalest",
+        WeaponClass::Sling => "sling",
     }
 }
 
@@ -622,7 +634,7 @@ mod tests {
         ] {
             assert!(c.status_by_kind(k).is_some(), "{k:?}");
         }
-        assert_eq!(c.specials.len(), 8);
+        assert_eq!(c.specials.len(), WeaponClass::ALL.len());
         // Every ability can be obtained somehow (drops, the shop or a skill tree).
         let from_tree = |id: &str| {
             crate::logic::skills::skills().skills.iter().any(|s| {

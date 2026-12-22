@@ -377,6 +377,7 @@ impl Game {
         ctl.params.combo_len = combo;
         ctl.refresh_air();
         drop(pl);
+        s.ranged.retune(c.wielded(), &relics);
         s.kit.relics = relics;
     }
 
@@ -751,20 +752,8 @@ impl Game {
             AttackDir::Down => [0, 1],
         };
         // Relic: slashes throw a wave at full health.
-        if s.kit.relics.full_hp_wave > 0 && hp >= max_hp {
-            let shot = ability::full_hp_wave(s.kit.relics.full_hp_wave, feet, d);
-            s.kit.shots.push(LiveShot {
-                shot,
-                mine: true,
-                blade: false,
-                art: "brim_wave",
-            });
-            s.send(ClientMsg::Event(GameEvent::AbilityCast {
-                ability: WAVE_NUM,
-                pos: feet.arr(),
-                dir: [f32::from(d[0]), f32::from(d[1])],
-                windup: 0.0,
-            }));
+        if hp >= max_hp {
+            Self::kit_throw_wave(s, feet, d);
         }
         // Charged heavy: the weapon class's special.
         if out.events.heavy
@@ -798,6 +787,26 @@ impl Game {
         }
     }
 
+    /// The full-health relic's wave, if worn (thrown by a slash or a shot).
+    pub(super) fn kit_throw_wave(s: &mut Session, feet: V2, d: [i8; 2]) {
+        if s.kit.relics.full_hp_wave <= 0 {
+            return;
+        }
+        let shot = ability::full_hp_wave(s.kit.relics.full_hp_wave, feet, d);
+        s.kit.shots.push(LiveShot {
+            shot,
+            mine: true,
+            blade: false,
+            art: "brim_wave",
+        });
+        s.send(ClientMsg::Event(GameEvent::AbilityCast {
+            ability: WAVE_NUM,
+            pos: feet.arr(),
+            dir: [f32::from(d[0]), f32::from(d[1])],
+            windup: 0.0,
+        }));
+    }
+
     pub(super) fn weapon_class(&self) -> Option<WeaponClass> {
         self.character
             .equipment
@@ -817,19 +826,26 @@ impl Game {
         dir: AttackDir,
         heavy: bool,
     ) -> (i32, f32, Option<HitStatus>) {
+        let step = s.player.bind().controller().combo_step();
+        let finisher = !heavy && self.character.combat().is_finisher(step);
+        self.kit_blow(s, damage, crit, dir == AttackDir::Down, heavy, finisher)
+    }
+
+    /// What every weapon blow has in common, swung or shot: see [`Self::kit_melee_hit`].
+    pub(super) fn kit_blow(
+        &mut self,
+        s: &mut Session,
+        damage: i32,
+        crit: bool,
+        pogo: bool,
+        heavy: bool,
+        finisher: bool,
+    ) -> (i32, f32, Option<HitStatus>) {
         let p = self.character.combat();
-        let (step, airborne, hp, max_hp, water) = {
+        let (airborne, hp, max_hp, water) = {
             let pl = s.player.bind();
-            (
-                pl.controller().combo_step(),
-                !pl.on_floor(),
-                pl.hp,
-                pl.max_hp,
-                pl.controller().water,
-            )
+            (!pl.on_floor(), pl.hp, pl.max_hp, pl.controller().water)
         };
-        let pogo = dir == AttackDir::Down;
-        let finisher = !heavy && p.is_finisher(step);
         let mut damage = if finisher {
             (damage * p.weapon.finisher_pct / 100).max(1)
         } else {
@@ -1929,7 +1945,7 @@ fn pad_action(n: usize) -> &'static str {
     }
 }
 
-fn to_hit_status(st: StatusApply, stacks: u8) -> HitStatus {
+pub(super) fn to_hit_status(st: StatusApply, stacks: u8) -> HitStatus {
     HitStatus {
         status: st.num,
         secs: st.secs,

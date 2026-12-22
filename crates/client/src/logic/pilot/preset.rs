@@ -1,7 +1,7 @@
 //! `--pilot-level=N`: the character a measurement run plays, the same "typical character of
 //! Combat level N" the balance simulation assumes (`logic/balance_sim.rs`): core skills at N,
 //! the others at half, every skill tree spent in its default order, uncommon gear of item
-//! level N (short blade, helm, coat, boots), the relics and ability bar the balance model
+//! level N (short blade or the plain weapon of `typical_with`'s class, helm, coat, boots), the relics and ability bar the balance model
 //! assumes for that character (`balance_model::best_relics` / `best_bar`: the best damage set
 //! its relic slots allow, the three most kindle-efficient damage abilities it can have found by
 //! then), and a few healing potions.
@@ -19,13 +19,22 @@ pub const POTIONS: u16 = 4;
 
 /// Turns `c` into the typical character of Combat level `level` (name and look kept).
 pub fn typical(c: &mut Character, level: u16) {
+    typical_with(c, level, WeaponClass::ShortBlade);
+}
+
+/// [`typical`] playing another weapon class: its skill at `level`, its plain weapon, and the
+/// relics and bar that suit it.
+pub fn typical_with(c: &mut Character, level: u16, class: WeaponClass) {
     c.skills = migrate(&Legacy {
         level,
-        weapon: Some(WeaponClass::ShortBlade),
+        weapon: Some(class),
         ..Default::default()
     });
     for (slot, def) in [
-        (EquipSlot::Weapon, 101),
+        (
+            EquipSlot::Weapon,
+            super::super::balance_model::plain_weapon(class),
+        ),
         (EquipSlot::Head, 201),
         (EquipSlot::Body, 301),
         (EquipSlot::Legs, 401),
@@ -67,7 +76,7 @@ pub fn typical(c: &mut Character, level: u16) {
 pub fn forge(c: &mut Character, level: u16, seed: u32) -> Option<&'static str> {
     let set = super::super::balance_model::forged_for(level)?;
     let mut rng = Rng::new(seed.wrapping_mul(77) + 5);
-    let class = WeaponClass::ShortBlade;
+    let class = c.wielded().unwrap_or(WeaponClass::ShortBlade);
     super::super::balance_model::wear_set(c, set, class, level, 0, |n| rng.below(n));
     c.sync_kit();
     Some(set.name)
@@ -85,6 +94,20 @@ mod tests {
             let got = c.combat_level();
             assert!(got.abs_diff(l) <= 2, "level {l}: combat {got}");
             assert!(c.healing_potions() >= u32::from(POTIONS));
+        }
+    }
+
+    #[test]
+    fn any_class_can_be_typical() {
+        for class in WeaponClass::ALL {
+            let mut c = Character::new("P");
+            typical_with(&mut c, 30, class);
+            assert_eq!(c.wielded(), Some(class));
+            assert!(c.combat_level().abs_diff(30) <= 2, "{class:?}");
+            let worn = c.kit.relic_nums();
+            assert_eq!(worn.len(), c.relic_slots(), "{class:?}");
+            c.sanitize();
+            assert_eq!(c.wielded(), Some(class), "{class:?}: a valid save");
         }
     }
 

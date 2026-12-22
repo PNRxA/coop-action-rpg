@@ -66,6 +66,8 @@ class Canvas:
         self.dye = np.zeros((H, W, 3), dtype=np.uint8)   # R secondary weight, G trim weight, B glow
         self.pat = np.zeros((H, W), dtype=bool)
         self.ink = np.zeros((H, W), dtype=bool)          # outline pixels
+        self.thread = np.zeros((H, W), dtype=bool)       # outline of strings and cords: not kept on the body
+        self.fingers = []                                # (hand, body slot) that also wrap the weapon
         self.ch, self.glow, self.patternable = PRIMARY, False, True
 
     @property

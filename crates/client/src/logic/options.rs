@@ -111,6 +111,11 @@ pub struct LaunchOptions {
     pub console: Option<String>,
     pub exec: Option<String>,
     pub no_dev_tools: bool,
+    /// Testing: wield this at session start: a class (`bow`, `arbalest`, `hammer`...) or an item
+    /// id, optionally `:item level`.
+    pub weapon: Option<(String, Option<u16>)>,
+    /// Testing: keep about this many ranged shots in the air (perf scene `ranged-storm`).
+    pub shot_storm: Option<usize>,
 }
 
 fn list(val: Option<String>) -> Vec<String> {
@@ -148,6 +153,15 @@ impl LaunchOptions {
                 "--console" => o.console = val.filter(|v| !v.is_empty()),
                 "--exec" => o.exec = val.filter(|v| !v.is_empty()),
                 "--no-dev-tools" => o.no_dev_tools = true,
+                "--weapon" => {
+                    o.weapon = val
+                        .filter(|v| !v.is_empty())
+                        .map(|v| match v.split_once(':') {
+                            Some((w, l)) => (w.to_owned(), l.parse().ok()),
+                            None => (v, None),
+                        });
+                }
+                "--shot-storm" => o.shot_storm = val.and_then(|v| v.parse().ok()),
                 "--interp-log" => o.interp_log = true,
                 "--walk-to" => {
                     o.walk_to = val.and_then(|v| {
@@ -277,6 +291,12 @@ mod tests {
         assert_eq!(k.bar, vec!["cinder_bolt", "rootquake"]);
         assert_eq!(k.relics, vec!["ember_wick"]);
         assert_eq!(k.hurt_self, Some(9.0));
+        let w = LaunchOptions::parse(["--weapon=bow:12"]);
+        assert_eq!(w.weapon, Some(("bow".into(), Some(12))));
+        let w = LaunchOptions::parse(["--weapon=1451"]);
+        assert_eq!(w.weapon, Some(("1451".into(), None)));
+        let w = LaunchOptions::parse(["--shot-storm=96"]);
+        assert_eq!(w.shot_storm, Some(96));
         let t = LaunchOptions::parse(["--enemies=stonehorn", "--hit-mul=8", "--invulnerable"]);
         assert_eq!(t.enemies.as_deref(), Some("stonehorn"));
         assert_eq!(t.hit_mul, Some(8.0));

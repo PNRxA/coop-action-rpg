@@ -4,7 +4,7 @@ There is no single character level. Everything the player does trains a **skill*
 levels from 1 to 50 on its own XP and has its own small **tree**, bought with that skill's
 points only. Two derived numbers stand in where one number is still needed:
 
-- **Total level** = the sum of every skill's level (24 at the start, 1200 at the end). Relic
+- **Total level** = the sum of every skill's level (27 at the start, 1350 at the end). Relic
   slots grow with it; the inspect panel and character select show it. Thresholds derived from
   Total (relic slots, the compendium's Total milestones) are authored for `total_baseline` (18)
   skills and shift by one for every skill added since (each starts at level 1), so adding
@@ -22,7 +22,10 @@ same file as the fallback).
 
 | Skill | Trained by | Its tree (highlights) |
 | --- | --- | --- |
-| Thornblade, Longedge, Stonebreak, Reedlance, Fangwork, Hewing, Rootstaff, Reaping (one per weapon class) | hits and kills with that class (charged specials too) | Attack, weapon damage, crit, an extra combo swing, reach, swing speed, crit damage, a class choice (special power vs. knockback / reach / poison...), a capstone with another combo swing. **Weapon trees only apply while that class is wielded.** |
+| Thornblade, Longedge, Stonebreak, Reedlance, Fangwork, Hewing, Rootstaff, Reaping (one per melee weapon class) | hits and kills with that class (charged specials too) | Attack, weapon damage, crit, an extra combo swing, reach, swing speed, crit damage, a class choice (special power vs. knockback / reach / poison...), a capstone with another combo swing. **Weapon trees only apply while that class is wielded.** |
+| Quickstring (bow) | hits and kills with a bow | a sixth arrow, crit and crit damage, faster nocking and refill, range; choice: Fantail damage or more damage while fleet; capstone *Rain of Reeds* (damage, speed, another arrow) |
+| Windlass (arbalest) | hits and kills with an arbalest | a second bolt in the rack, crit damage, faster cranking, range, kindle per hit, knockback; choice: Throughbolt damage or more damage to far targets; capstone *The Last Word* (damage, crit damage, a third bolt) |
+| Skipstone (sling) | hits and kills with a sling | a fourth stone, more damage per bounce, throwing speed, poison burrs, knockback; choice: Shatterstone damage or a fourth skip; capstone *Ninefold Skip* (damage, one more skip, one more stone) |
 | Stride | ground distance actually covered (capped per second) | move speed, dash cooldown, sprint (faster after running a moment), haste after entering a zone, regen |
 | Vaulting | jumps, air jumps, wall kicks, dashes, time in the air, wall slides, pogo bounces, deflects (capped per second) | **wall jump**, **double jump**, i-frames, pogo / airborne damage, a second air dash |
 | Barkhide | damage taken (per % of Max HP), blows a shell absorbs, kills while hurt | Max HP, Defence, thorns, a periodic shell or stronger thorns, lethal-blow save |
@@ -78,7 +81,8 @@ Respec, asks once); abilities a tree granted leave the bar.
 Node effects use the same vocabulary as relics (`kit::data::EffectKind`): stats (`stat` +
 `Stat`), kindle / cooldown / cost / thorns / regen... plus tree kinds: `wall_jump`,
 `double_jump`, `ability` (+ `ability` id), `weapon_damage_pct`, `combo_extra`, `reach_pct`,
-`swing_speed_pct`, `knockback_pct`, `special_power_pct`, `crit_damage_pct`, `sprint_pct`,
+`swing_speed_pct`, `knockback_pct`, `special_power_pct`, `crit_damage_pct`,
+`quiver_refill_pct`, `sweet_spot_pct`, `bounce_extra` (ranged weapons only), `sprint_pct`,
 `zone_haste_pct`, `ability_damage_pct`, `mend_cost_pct`, `mend_channel_pct`,
 `heal_power_pct`, `potion_heal_pct`, `upgrade_cost_pct`, `reroll_cost_pct`,
 `craft_cost_pct`, `salvage_bonus_pct`, `material_find_pct`, `gear_find_pct`, `gem_find_pct`,
@@ -105,6 +109,9 @@ Professions (after save v5) added six skills and a defaulted `prof` field: older
 with the new skills at level 1 and an empty professions state; relic slots and Total-level
 milestones stay where they were (`total_baseline`). Brews that moved from the forge to the
 still accept Anvilwork at the old level (`legacy`).
+
+The three ranged skills (still save v5) start at level 1 on older saves in the same way: no field
+was added, `total_baseline` moves the thresholds by three more.
 
 ## Network (protocol v8)
 
@@ -148,4 +155,5 @@ other screens.
 1-50 at matched Combat level, 51-58 at the level cap) with typical trees (basic swings, with abilities + relics,
 elites; Anvilbacks and Slagworms count with their hittable uptime), hits survived from full
 HP, every boss solo, every forged tier against typical gear, the progression pace (Combat-level milestones and a weapon skill to 50) and the idle
-caps, with bounds in `crates/client/data/balance.json` `sim`.
+caps, and what every class does to a fight (`ranged_keeps_pace_with_melee`, see
+[RANGED.md](RANGED.md#balance)), with bounds in `crates/client/data/balance.json` `sim`.

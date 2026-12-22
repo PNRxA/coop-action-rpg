@@ -44,6 +44,24 @@ Code: rules `crates/client/src/logic/trials.rs` (pure, unit-tested), play
 The run's level (enemies, loot, rewards) is the opener's Combat level (1-50), carried in the
 run id, so a friend at any level can join.
 
+## Ranged weapons in the trials
+
+No trial needed a rule of its own; what foes do about far shots anywhere
+([RANGED.md](RANGED.md), "Foes at range") covers them.
+
+- **Tethered Hall**: foes sleep until their wave and can't be hit before. Sniping one of a tether
+  still starts its window, and it rises at full HP if the others don't fall in time: wearing them all
+  down first is the plan with any weapon. From the antechamber's doorway or a perch, moths and
+  Stonehorns come for the shooter, Shellgrubs too where a ledge is low enough for their spring, and
+  Bloomspitters reach all of the doorway's side of the hall. A bolt through two tethered foes is
+  a good play, not an exploit.
+- **Twinlock Vault**: locks only answer to plates and plates to feet; shots stop at closed gates, so
+  nothing behind a lock can be cleared early. Felling a corridor from its far end costs latch time.
+- **Gloam Crossing**: the bearer can't attack, and that has to include drawing and loosing (the
+  same input block, `trials_input`). Shooting out of the light is allowed: foes that slept in the dark
+  now come at the lantern together, and time counts. Outside the light the gloom drains a shooter
+  like anyone.
+
 ## Weekly featured trial
 
 One trial a week, with one of the Sounding's modifiers (Thick Hide, Sharp Teeth, Swift Foes,

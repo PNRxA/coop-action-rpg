@@ -66,14 +66,16 @@ conveyors, breakables and moving platforms.
 
 ## RPG layer
 
-- **Skills**: everything you do trains one of 18 skills, each levelling 1-50 with its own tree.
+- **Skills**: everything you do trains one of 27 skills, each levelling 1-50 with its own tree.
   **Combat level** (weapon, Barkhide, Emberlore) drives enemy and loot scaling and what others
   see; **Total level** (the sum) unlocks relic slots. Character menu -> Skills. Full details in
   [SKILLS.md](SKILLS.md).
 - **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown, from gear and
   skill trees (no automatic growth). How gear adds up: [Gear stats](#gear-stats).
-- **Weapons** come in 8 classes (short blade, long blade, hammer, spear, dagger, axe, staff,
-  scythe) that change hitbox reach, swing speed, damage and knockback.
+- **Weapons** come in 8 melee classes (short blade, long blade, hammer, spear, dagger, axe, staff,
+  scythe) that change hitbox reach, swing speed, damage and knockback, and 3 ranged ones (bow,
+  arbalest, sling: [RANGED.md](RANGED.md)). Pell sells a training weapon of every class from
+  level 1; all classes drop, are forged in five tiers and train a skill of their own.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
   tonics and materials that are pulled in by a magnet. Rarity (common to epic) decides how many
   rolled affixes an item gets and how strong they are. Nothing is auto-equipped. The item
@@ -208,6 +210,13 @@ tables to the rule.
   (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
   Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
   (scythe).
+- **Ranged weapons** shoot from a small quiver that refills by itself; the last shot of one that
+  was full is the finisher (so: volley, move, volley). Bow: light arrows, better in the air or out of a dash, a dash hands one back; full
+  draw **Fantail** (three at once). Arbalest: one heavy bolt, better from afar, cranked faster
+  standing still; full draw **Throughbolt** (pierces, staggers). Sling: stones that skip off walls
+  and floors, harder each time, and come back if they skipped before they hit; full draw
+  **Shatterstone** (bursts). They kill about as fast as melee weapons; a boss's thick
+  hide takes only part of a shot; nothing bounces you off a down-shot.
 - **Relics** (`godot/data/relics.json`, 37; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
@@ -275,6 +284,13 @@ tables to the rule.
     lamp (strike it down or deflect it).
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
+- **Shot from afar** (bow, arbalest, sling) a foe is roused: walkers come running, Shellgrubs and
+  Driplurks spring up to a ledge, spitters, Cinderpots, Inkcuttles and the Ferrymaster answer at
+  two to three times their range. Who can't get to you backs off behind a pale ward (far shots do a
+  quarter) and tries again. Shots flatter than 45 degrees ring off an Anvilback's slab, lobbed stones
+  drop over it; a folded Wicklure's glass and a rolling Ballastback turn every far shot. Bosses that
+  are only shot at from high ledges pick the attacks that get there; asleep they can't be hit.
+  Details and numbers: [RANGED.md](RANGED.md), "Foes at range".
 - **The Soughmother** (the Soughing Throat, the Galewell): a vast wind-ray that glides above
   the floor, just in reach of a jump and an up-slash (the throat's two updrafts carry you up to
   her). Swoop (a dipping sweep marked by a line; from phase 2 she comes round for a second pass

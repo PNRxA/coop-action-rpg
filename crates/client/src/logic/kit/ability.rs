@@ -582,7 +582,8 @@ pub fn special_effects(
             a.follow = Some(V2::new(0.0, -14.0));
             out.areas.push(a);
         }
-        W::Dagger | W::Scythe => {}
+        // (A ranged class's special is the full-draw shot itself: `logic/ranged.rs`.)
+        W::Dagger | W::Scythe | W::Bow | W::Arbalest | W::Sling => {}
     }
     out
 }
@@ -867,6 +868,16 @@ mod tests {
             let (status, stacks, steal) = special_hit_mods(class, sp, &c, &r);
             let something =
                 !e.shots.is_empty() || !e.areas.is_empty() || status.is_some() || steal > 0;
+            // A ranged class's special is the full-draw shot itself (`ranged.json`).
+            if let Some(d) = crate::logic::ranged::ranged(class) {
+                assert!(
+                    !something && sp.power > 0 && !sp.name.is_empty(),
+                    "{class:?}"
+                );
+                let s = d.special;
+                assert!(s.count > 1 || s.pierce > d.pierce || s.burst_shards > 0);
+                continue;
+            }
             assert!(something, "{class:?} has no special");
             if class == WeaponClass::Dagger {
                 assert!(status.is_some() && stacks >= 2);

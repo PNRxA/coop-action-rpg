@@ -49,6 +49,8 @@ pub struct PlayerAvatar {
     pub aura: u8,
     /// Kindle meter in percent (replicated for the party list, set by `game/kit.rs`).
     pub kindle_pct: u8,
+    /// Aiming pose (`PlayerState::aim`, set by `game/ranged.rs`; 0 = none).
+    pub aim: u8,
     pub spawn: V2,
     blink_t: f32,
     /// Hit-stop: while set, the avatar holds its pose and velocity (the caller times it).
@@ -187,6 +189,16 @@ impl PlayerAvatar {
     /// Seconds into the current swing (parry window), if swinging.
     pub fn swing_age(&self) -> Option<f32> {
         self.controller.swing_age()
+    }
+
+    /// Wall being touched: -1 left, 1 right, 0 none.
+    pub fn wall(&self) -> i8 {
+        self.contacts.wall
+    }
+
+    /// Launch point of shots: the chest.
+    pub fn chest(&self) -> V2 {
+        self.feet() + V2::new(0.0, -17.0)
     }
 
     pub fn controller(&self) -> &Controller {
@@ -353,7 +365,13 @@ impl PlayerAvatar {
                 set_flash(m, 0.85, Color::WHITE);
             } else if self.controller.charged() {
                 // Heavy swing ready: a warm pulse until released.
-                let pulse = 0.25 + 0.2 * (self.blink_t * 14.0).sin().abs();
+                let beat = (self.blink_t * 14.0).sin().abs();
+                // (A full draw is held through most of a fight: only a shimmer over the pose.)
+                let pulse = if self.controller.drawn {
+                    0.05 + 0.1 * beat
+                } else {
+                    0.25 + 0.2 * beat
+                };
                 set_flash(m, pulse, Color::from_rgba8(255, 210, 120, 255));
             } else if let Some(tint) = self.status_tint {
                 let pulse = 0.18 + 0.12 * (self.blink_t * 6.0).sin().abs();
@@ -446,9 +464,11 @@ impl PlayerAvatar {
         self.blink_t += dt;
         let blink = self.controller.is_recovering();
         let visible = !blink || (self.blink_t * 20.0) as i32 % 2 == 0;
+        let aim = self.aim;
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();
             r.set_anim(anim);
+            r.set_aim(aim);
             r.set_facing(facing);
             r.advance(dt);
             drop(r);
@@ -512,6 +532,7 @@ impl PlayerAvatar {
             total_level: self.total_level,
             aura: self.aura,
             kindle: self.kindle_pct,
+            aim: self.aim,
         }
     }
 }

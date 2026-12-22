@@ -210,7 +210,7 @@ impl Game {
     fn enc_summon(&mut self, s: &mut Session, by: EntityId, count: u8) {
         let caller = s.enemies.get(&by).map(|e| {
             let e = e.bind();
-            (e.feet(), e.brain().def.is_boss())
+            (e.feet(), e.brain().def.is_boss(), e.brain().roused())
         });
         let mut dormant: Vec<(EntityId, f32)> = s
             .enemies
@@ -221,11 +221,11 @@ impl Game {
                 e.brain().summon_only && !e.alive() && !super::coop_event::is_pool_id(**id)
             })
             .map(|(id, e)| {
-                let d = caller.map_or(0.0, |(p, _)| (e.bind().brain().home - p).length());
+                let d = caller.map_or(0.0, |(p, ..)| (e.bind().brain().home - p).length());
                 (*id, d)
             })
             .collect();
-        if caller.is_some_and(|(_, boss)| !boss) {
+        if caller.is_some_and(|(_, boss, _)| !boss) {
             dormant.sort_by(|a, b| a.1.total_cmp(&b.1));
             // A piper only calls minions placed near it.
             dormant.retain(|(_, d)| *d < 260.0);
@@ -238,7 +238,7 @@ impl Game {
         for (i, id) in dormant.iter().enumerate() {
             if let Some(e) = s.enemies.get_mut(id) {
                 let home = match caller {
-                    Some((p, false)) => {
+                    Some((p, false, _)) => {
                         p + V2::new(
                             (i as f32 - 0.5 * (dormant.len() as f32 - 1.0)) * 14.0,
                             -22.0,
@@ -247,6 +247,10 @@ impl Game {
                     _ => e.bind().brain().home,
                 };
                 e.bind_mut().activate(home);
+                if let Some((_, false, true)) = caller {
+                    // The piper is being shot at from afar: its motes go for the shooter.
+                    e.bind_mut().rouse();
+                }
                 let feet = e.bind().feet();
                 s.combat.fx.bind_mut().enemy_spawn(feet);
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
@@ -663,6 +667,28 @@ impl Game {
             let x = crate::logic::skills::skills().xp.deflect;
             s.skills.trainer.acrobatics(x);
         }
+        true
+    }
+
+    /// One of our shots met a strikable projectile: it is gone (no deflecting from afar).
+    pub(super) fn enc_shoot_down(&mut self, s: &mut Session, eid: EntityId) -> bool {
+        let Some(key) = s.enc.shots.key_for(eid) else {
+            return false;
+        };
+        let Some(pos) = s.enc.shots.remove(&key) else {
+            return false;
+        };
+        s.send(ClientMsg::Event(GameEvent::ProjectileGone {
+            by: key.0,
+            seq: key.1,
+            struck: true,
+        }));
+        s.combat
+            .fx
+            .bind_mut()
+            .hit_spark(pos, V2::new(0.0, -80.0), false);
+        s.combat.last_fight_t = s.time;
+        godot_print!("[combat] shot down a projectile");
         true
     }
 

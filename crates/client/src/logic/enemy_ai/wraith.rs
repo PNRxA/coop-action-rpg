@@ -16,10 +16,22 @@
 use super::super::math::{V2, approach};
 use super::boss::{pattern_attack, per_phase, phase_speed, start_fight};
 use super::defs::projectile_id;
-use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense};
+use super::{AttackId, BrainEvent, Cue, Drive, EnemyBrain, Mode, Sense, rouse};
 
 /// Shortest telegraph the speed-ups may produce.
 const MIN_WINDUP: f32 = 0.4;
+
+/// `k` of a leap onto someone who shoots from up on a ledge (else 1).
+const HIGH_LEAP: u8 = 2;
+
+/// The height a leap comes down on: the arena's floor, or the ledge of a shooter up there.
+pub fn leap_ground(b: &EnemyBrain) -> f32 {
+    if b.n == AttackId::Leap && b.k == HIGH_LEAP {
+        b.aim.y
+    } else {
+        b.home.y
+    }
+}
 
 fn windup_for(b: &EnemyBrain, attack: AttackId, sp: f32) -> f32 {
     let bp = &b.def.ai.boss;
@@ -52,7 +64,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         .targets
         .iter()
         .copied()
-        .filter(|t| (t.y - s.pos.y).abs() < 220.0)
+        .filter(|t| (t.y - s.pos.y).abs() < b.boss_sight_y(220.0))
         .min_by(|a, c| (a.x - s.pos.x).abs().total_cmp(&(c.x - s.pos.x).abs()));
     b.aggro = nearest.is_some();
     let stop = fall(s, dt);
@@ -117,9 +129,11 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                     AttackId::None => AttackId::Dash,
                     a => a,
                 };
+                let attack = rouse::boss_answer(b, attack, t);
                 b.r = b.r.wrapping_add(1);
                 b.k = match attack {
                     AttackId::Dash if b.phase >= 3 => 2,
+                    AttackId::Leap if rouse::out_of_reach(b, t) => HIGH_LEAP,
                     AttackId::Perch => bp.perch_shots + (b.players.saturating_sub(1)).min(3) as u8,
                     _ => 1,
                 };
@@ -166,7 +180,7 @@ fn windup(b: &mut EnemyBrain, s: &Sense, sp: f32) -> Drive {
     let done = b.t <= 0.0;
     match b.n {
         AttackId::Leap => {
-            let over = V2::new(b.aim.x, b.home.y - bp.leap_height);
+            let over = V2::new(b.aim.x, leap_ground(b) - bp.leap_height);
             if done {
                 b.mode = Mode::Attack;
                 b.t = 1.4;

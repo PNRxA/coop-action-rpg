@@ -73,6 +73,8 @@ pub(super) struct PilotOpts {
     /// `--pilot-sweep=SECS`: outside the trials, hunt every foe of the zone for this long
     /// (or until a boss falls), then report and quit.
     pub sweep: Option<f32>,
+    /// `--pilot-perch=X,Y`: fight bosses with a ranged weapon from this standing place.
+    pub perch: Option<V2>,
     pub reversed: bool,
 }
 
@@ -102,6 +104,7 @@ impl PilotOpts {
             limit: arg("--pilot-limit=").and_then(|v| v.parse().ok()),
             quit: a.iter().any(|x| x == "--pilot-quit"),
             sweep: arg("--pilot-sweep=").and_then(|v| v.parse().ok()),
+            perch: super::pilot_ranged::perch(arg("--pilot-perch=")),
             reversed: a.iter().any(|x| x == "--pilot-roles-reversed"),
         })
     }
@@ -134,6 +137,8 @@ pub(super) struct PilotRun {
     /// Walks back so far, and whether it was last seen beside a side exit of `sweep_zone`.
     backs: u32,
     by_side_exit: bool,
+    /// How it fights with a ranged weapon.
+    habits: super::pilot_ranged::Habits,
 }
 
 /// Walks back into a sweep's zone after being knocked out of its side exits, at most (a foe
@@ -144,6 +149,7 @@ impl PilotRun {
     pub fn new(opts: PilotOpts) -> Self {
         let mut pilot = Pilot::new(opts.skill, opts.seed, Default::default());
         pilot.debug = has_flag("--pilot-debug");
+        pilot.afar = has_flag("--pilot-afar");
         Self {
             opts,
             pilot,
@@ -163,6 +169,7 @@ impl PilotRun {
             back_at: None,
             backs: 0,
             by_side_exit: false,
+            habits: Default::default(),
         }
     }
 
@@ -175,6 +182,7 @@ impl PilotRun {
             (self.held.down, k.down, "move_down"),
             (self.held.jump, k.jump, "jump"),
             (self.held.attack, k.attack, "attack"),
+            (self.held.aim, k.aim, "aim"),
             (self.held.dash, k.dash, "dash"),
             (self.held.interact, k.interact, "interact"),
             (self.held.potion, k.potion, "use_potion"),
@@ -198,7 +206,7 @@ impl Game {
         let Some(l) = self.pilot.as_ref().and_then(|p| p.opts.level) else {
             return;
         };
-        crate::logic::pilot::preset::typical(&mut self.character, l);
+        self.pilot_typical(l);
         let forged = self.pilot.as_ref().filter(|p| p.opts.forged);
         if let Some(seed) = forged.map(|p| p.opts.seed as u32) {
             let set = crate::logic::pilot::preset::forge(&mut self.character, l, seed);
@@ -396,6 +404,7 @@ impl Game {
                 }
             }
         }
+        run.habits.watch(s, &view, &run.pilot.stats, run.opts.perch);
         run.apply(keys);
         self.pilot_report(s, run, dt);
     }
@@ -440,6 +449,7 @@ impl Game {
                     threat: threat(b, e.feet()),
                     wind_left: if b.winding_up() { b.t } else { 0.0 },
                     chanting: b.winding_up() && b.n == AttackId::Chant,
+                    hidden: self.pilot_hidden(b, e.feet(), me),
                 }
             })
             .collect();
@@ -481,6 +491,8 @@ impl Game {
             alive,
             potions: self.character.healing_potions(),
             reach: 30.0 * params.attack_reach.clamp(0.5, 2.0),
+            ranged: s.ranged.state(),
+            arms: self.pilot_arms(s, me),
             swinging: p.swing_age().is_some(),
             foes,
             allies,
@@ -522,6 +534,7 @@ impl Game {
                 ids.push(boss.id);
                 return Order {
                     fight: Fight::Only(ids),
+                    perch: run.opts.perch,
                     ..Default::default()
                 };
             }
@@ -619,6 +632,7 @@ impl Game {
                     st.potions,
                     st.slips
                 );
+                run.habits.report(s, st);
                 run.apply(Keys::default());
                 self.base().get_tree().quit();
             }
@@ -692,6 +706,7 @@ impl Game {
                 st.slips,
                 self.character.combat_level()
             );
+            run.habits.report(s, st);
             if run.opts.quit {
                 run.apply(Keys::default());
                 self.save_character_now();

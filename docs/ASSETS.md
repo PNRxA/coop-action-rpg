@@ -51,9 +51,9 @@ godot/assets/
 
 ### Sheet layout
 
-- One PNG **per layer variant**. Each sheet is a grid of **48×48** cells, **6 columns × 22 rows =
-  288×1056 px** (the 11 rows below plus 11 cosmetic rows: stances, emotes, profession poses; see
-  [COSMETICS.md](COSMETICS.md)). Unused cells are fully transparent. Character sheets (and their
+- One PNG **per layer variant**. Each sheet is a grid of **48×48** cells, **6 columns × 33 rows =
+  288×1584 px** (the 11 rows below, 11 cosmetic rows: stances, emotes, profession poses, see
+  [COSMETICS.md](COSMETICS.md), and 11 ranged rows, see [RANGED.md](RANGED.md)). Unused cells are fully transparent. Character sheets (and their
   `_dye.png` masks) are imported as `Image` resources: the game composes looks on the CPU.
 - **Feet anchor** (the character's ground contact point) is pixel **(24, 46)** of every cell.
   Every layer of the same frame must align to that anchor.
@@ -74,6 +74,12 @@ godot/assets/
 | 9 | `death` | 4 | 8 | no (holds last frame) |
 | 10 | `wall_slide` | 1 | – | yes |
 | 11-21 | `idle_b`, `idle_c`, `sit`, `lean`, `cheer`, `wave`, `dance` (6), `mine`, `forage`, `fish`, `craft` | 4 | 3-10 | yes |
+| 22-25 | `aim_side`, `aim_up`, `aim_high`, `aim_down` | 4 | by phase | no |
+| 26-30 | `air_side`, `air_up`, `air_high`, `air_down`, `air_low` | 4 | by phase | no |
+| 31-32 | `run_aim`, `run_aim_up` | 6 | 12 | yes |
+
+In rows 22-30 the frame is the phase of the shot: 0 raising, 1 full draw (held), 2 loose,
+3 follow-through. The far hand holds the bow out along the aim, the near one draws.
 
 The slash rows draw only the character's pose (arm/weapon); the slash arc itself is a separate
 VFX sprite. The attack is active for ~0.12 s of a 0.26 s swing, so the impact pose should be
@@ -111,7 +117,8 @@ current format and counts.
   `crates/client/src/logic/items.rs`; item id = slot base + variant, e.g. weapon variant 3 is item
   103). There is one item per planned variant: headgear 1–10, top 1–10, bottom 1–8, cape 1–5,
   weapon 1–8. Weapon variants map to classes: 1 short blade, 2 long blade, 3 hammer, 4 spear,
-  5 dagger, 6 axe, 7 staff, 8 scythe — draw them to read as that class. Keep variant numbers
+  5 dagger, 6 axe, 7 staff, 8 scythe, over and over up to 32; from 33 on bow, arbalest, sling — draw
+  them to read as that class. Keep variant numbers
   stable once used.
 - **Hitbox reference:** the physics body is 10×26 px standing on the anchor; the side slash
   hitbox reaches ~30 px in front, up-slash ~30 px above the head, down-slash ~28 px below the feet.
@@ -324,12 +331,18 @@ is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/r
 | `enemy_spawn`, `hostile_blast`, `hostile_slam` (`fuse`, `burst`), `landing_mark`, `warn_mark` | foes: arriving, area hits, falling rocks, the alert mark (tinted by the telegraph colour) |
 | `status_marks`, `hunt_mark`, `ping_marks` | marks over heads and places: one silhouette per kind |
 | `loot_drop`, `loot_beam`, `pickup_sparkle` | drops (`nodes/loot_visuals.rs`; coins and potions use the props) |
+| `shot_arrow`, `shot_bolt` and their `_full` (rows `a0 a22 a45 a67 a90`), `shot_stone`, `_hot`, `_full`, `shot_shard` | the players' shots ([RANGED.md](RANGED.md), `redraw/fx_ranged.py`); anchor = middle of the hit circle, never rotated, only mirrored |
+| `loose_bow`, `loose_arbalest`, `loose_sling` (rows `a0 a45 a90`), `sling_whirl` | release at the weapon (cell centre = weapon); the cord winding up (anchor = raised hand) |
+| `shot_hit` (`flesh`, `stone`, `shield`), `shot_stuck` (`arrow`, `bolt`), `stone_skip` (`one`, `two`, `three`), `stone_burst` | where a shot ends (drawn for one flying right; the stuck shaft's anchor is the hole), a bounce, the Shatterstone's 26 px circle |
+| `aim_dot` (`line`, `end`, `lock`) | flight preview, the 24 px bracket on an assisted target |
 | `tether_bead`, `plate_latch` | trials (`nodes/bead_line.rs`, `game/trials.rs`) |
 | `damage_digits` | numbers: rows `damage`, `crit`, `heal`, `player_hurt`, `mana` |
 
 The act 4 relics, Sough Vortex and the Galeborn gear have their own icons
 (gear icons through the `icon` field of `professions.json` gear);
 so do the Slackwater's (act 5) materials, goods, meals, tonic, bomb, relics and Tidewrought gear.
+Bows, arbalests and slings have one icon per look instead (`weapon_33`-`weapon_53`, `redraw/icons_ranged.py`), all
+tiers included, so their gear entries need no `icon` field.
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
@@ -355,6 +368,8 @@ when present (missing ones fall back to flat colours):
   of `ui/icons.png` named in `ui.json` (gear by its look `<slot>_<NN>`, potions/materials by
   name). The atlas: list of cells `tools/artgen/icon_names.py`, drawings `redraw/icons_*.py`, rules
   [ART_STYLE.md](ART_STYLE.md) section 15.
+- `ui/hud_quiver.png` (`redraw/ui_quiver.py`, `ui.json` entry `hud_quiver` with `cell`, `rows`, `columns`): the
+  quiver of the ranged weapons, 8x12 cells, rows `arrow bolt stone`, columns `full empty last filling`.
 - HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana|kindle.png`
   (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`, `HudKindleBar`); the older flat `HpBar`/`XpBar`/`CdBar`
   styles remain for the party list and menus.
@@ -409,6 +424,11 @@ gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean p
 music `exploration_tide` and `boss_falselight`, the bed `ambience_tide_loop`, world `tide_bell`,
 `tide_rise`, `water_splash`, `water_kick`, and enemies `wicklure_*`, `ballast_*`, `knell_*`,
 `cuttle_*`, `oar_*` / `oarsman_death`, `choir_*`, `ferrymaster_throw`, `false_*` (the Falselight).
+Ranged combat (31 files in `player/`, 14 events, names in [RANGED.md](RANGED.md); 637 ElevenLabs credits;
+measured with `measure.py`, not auditioned): `bow_draw` (2), `bow_loose` (3), `arbalest_crank` (2),
+`arbalest_ready`, `arbalest_loose` (3), `sling_whirl_loop` (event `sling_whirl`), `sling_throw` (3), `stone_skip` (3),
+`stone_shatter` (2), `shot_hit_flesh` (3), `shot_hit_stone` (3), `shot_hit_shield` (2), `quiver_empty`,
+`quiver_refill` (2). Captioned: arbalest ready, quiver empty, a shot turned aside.
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and

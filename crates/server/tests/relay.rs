@@ -1437,3 +1437,47 @@ async fn dev_lines_stay_in_the_zone() {
         _ => unreachable!(),
     }
 }
+
+/// Shots (`ShotLoosed`, `ShotEnded`, v18) reach the shooter's zone, in order and unchanged, and
+/// nobody else. (Whether they make sense is for the receiving client: `logic/ranged.rs`.)
+#[tokio::test]
+async fn shots_stay_in_the_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "shots").await;
+    set_zone(&mut a, "cave").await;
+    let (mut b, _) = TestClient::join(&addr, "Bob", "shots").await;
+    set_zone(&mut b, "cave").await;
+    let (mut far, _) = TestClient::join(&addr, "Far", "shots").await;
+    set_zone(&mut far, "hub").await;
+    let loosed = |seq: u32| GameEvent::ShotLoosed {
+        seq,
+        shot: 9,
+        pos: [100.0, 50.0],
+        vel: [430.0, -12.5],
+        aim: 0b1_0001,
+    };
+    let ended = |seq: u32| GameEvent::ShotEnded {
+        seq,
+        pos: [180.0, 52.0],
+        how: 2,
+    };
+    for ev in [loosed(1), loosed(2), ended(1)] {
+        a.send(ClientMsg::Event(ev)).await;
+    }
+    for want in [loosed(1), loosed(2), ended(1)] {
+        match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+            ServerMsg::Event { from, event } => assert_eq!((from, event), (wa.your_id, want)),
+            _ => unreachable!(),
+        }
+    }
+    // Far, in the cave from now on, hears only what follows.
+    set_zone(&mut far, "cave").await;
+    a.send(ClientMsg::Event(ended(2))).await;
+    match far
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await
+    {
+        ServerMsg::Event { event, .. } => assert_eq!(event, ended(2)),
+        _ => unreachable!(),
+    }
+}

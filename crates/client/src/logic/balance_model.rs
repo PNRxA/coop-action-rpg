@@ -10,7 +10,7 @@ use coop_protocol::{EquipSlot, Rarity};
 
 use super::character::Character;
 use super::enemy_ai::{catalog, enemy_def};
-use super::items::{Item, roll_affixes};
+use super::items::{ITEM_DB, Item, roll_affixes};
 use super::kit::RELIC_ITEM_BASE;
 use super::kit::ability::{Caster, ability_damage, cooldown, cost};
 use super::kit::data::{AbilityKind, StatusKind, kit};
@@ -29,10 +29,19 @@ const ACCURACY: f64 = 0.65;
 const AIRBORNE: f64 = 0.3;
 const POGO: f64 = 0.15;
 
-/// Uncommon gear of item level `ilvl` (short blade, helm, coat, boots).
-pub fn gear(c: &mut Character, ilvl: u16) {
+/// The plain (tier I) weapon of a class.
+pub fn plain_weapon(class: WeaponClass) -> u16 {
+    ITEM_DB
+        .iter()
+        .find(|d| d.weapon_class() == Some(class) && !d.is_starter())
+        .expect("every class has a tier I weapon")
+        .id
+}
+
+/// Uncommon gear of item level `ilvl` (plain weapon of `class`, helm, coat, boots).
+pub fn gear(c: &mut Character, ilvl: u16, class: WeaponClass) {
     for (slot, def) in [
-        (EquipSlot::Weapon, 101),
+        (EquipSlot::Weapon, plain_weapon(class)),
         (EquipSlot::Head, 201),
         (EquipSlot::Body, 301),
         (EquipSlot::Legs, 401),
@@ -53,8 +62,8 @@ pub fn wear(c: &mut Character, slot: EquipSlot, def: u16, rarity: Rarity, ilvl: 
     c.equipment.insert(slot, it);
 }
 
-/// A whole set of equipment: item ids (`weapon` is the short blade's; the other classes follow it
-/// in [`WeaponClass::ALL`]'s order) and what it comes as.
+/// A whole set of equipment: item ids (`weapon` is the short blade's; the other classes':
+/// [`GearSet::weapon_of`]) and what it comes as.
 #[derive(Debug, Clone, Copy)]
 pub struct GearSet {
     pub name: &'static str,
@@ -67,6 +76,21 @@ pub struct GearSet {
     pub legs: u16,
     pub back: Option<u16>,
     pub trinket: Option<u16>,
+}
+
+impl GearSet {
+    /// The set's weapon for a class: melee follow the short blade's id, ranged have their own
+    /// (plain weapons 131-133, forged 1451-1462, three to a tier).
+    pub fn weapon_of(&self, class: WeaponClass) -> u16 {
+        if let Some(n) = WeaponClass::RANGED.iter().position(|c| *c == class) {
+            return match self.weapon.checked_sub(1401) {
+                Some(tier) => 1451 + tier / 10 * 3,
+                None => 131,
+            } + n as u16;
+        }
+        let n = WeaponClass::ALL.iter().position(|c| *c == class);
+        self.weapon + n.unwrap_or(0) as u16
+    }
 }
 
 /// What [`gear`] wears.
@@ -131,8 +155,7 @@ pub fn wear_set(
     upgrades: u16,
     mut roll: impl FnMut(u32) -> u32,
 ) {
-    let nth = WeaponClass::ALL.iter().position(|k| *k == class);
-    let weapon = set.weapon + nth.unwrap_or(0) as u16;
+    let weapon = set.weapon_of(class);
     for (slot, def) in [
         (EquipSlot::Weapon, Some(weapon)),
         (EquipSlot::Head, Some(set.head)),
@@ -178,13 +201,18 @@ pub fn geared(
 /// cap), the others at half, every tree spent in its default order (the same shape the
 /// old-save migration produces), uncommon gear of the zone's level.
 pub fn typical(level: u16) -> Character {
+    typical_with(level, WeaponClass::ShortBlade)
+}
+
+/// [`typical`] with another weapon class (its skill at `level`, its plain weapon).
+pub fn typical_with(level: u16, class: WeaponClass) -> Character {
     let mut c = Character::new("Sim");
     c.skills = migrate(&Legacy {
         level: level.min(LEVEL_CAP),
-        weapon: Some(WeaponClass::ShortBlade),
+        weapon: Some(class),
         ..Default::default()
     });
-    gear(&mut c, level);
+    gear(&mut c, level, class);
     c.sync_kit();
     c
 }
@@ -197,15 +225,46 @@ pub fn with_skills(s: &SkillSave) -> Character {
         c.skills.auto_spend(&d.id);
     }
     let l = c.combat_level();
-    gear(&mut c, l);
+    gear(&mut c, l, WeaponClass::ShortBlade);
     c.sync_kit();
     c
 }
 
-/// Basic-swing DPS (expected crits, accuracy, combo finishers) and swings per second.
+/// Basic-attack DPS (expected crits, accuracy, combo finishers) and hits per second.
 pub fn basic(c: &Character, r: &Bonuses) -> (f64, f64) {
+    let o = basic_in(c, r, Stance::Ordinary);
+    (o.dps, o.hits)
+}
+
+/// What the weapon alone does.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Output {
+    pub dps: f64,
+    /// Hits that land per second, and how many of them count as heavy (kindle).
+    pub hits: f64,
+    pub heavy: f64,
+    /// How much of `dps` is on-hit burn and poison.
+    pub dot: f64,
+}
+
+/// [`basic`] for a way of fighting (melee knows only one).
+pub fn basic_in(c: &Character, r: &Bonuses, stance: Stance) -> Output {
     let p = c.combat();
     let crit = f64::from(p.crit_pct.min(75)) / 100.0;
+    if let Some(class) = c.wielded().filter(|k| k.is_ranged()) {
+        let v = shooting(class, &p, r, stance);
+        let one =
+            f64::from(p.hit_damage(false)) * (1.0 - crit) + f64::from(p.hit_damage(true)) * crit;
+        let play = Play::of(class, stance);
+        let relic = 1.0 + play.airborne * f64::from(r.airborne_damage_pct) / 100.0;
+        let dot = on_hit_dot(f64::from(p.attack), r) * v.hits;
+        return Output {
+            dps: one * v.damage * relic + dot,
+            hits: v.hits,
+            heavy: v.heavy,
+            dot,
+        };
+    }
     let combo = f64::from(p.weapon.combo.max(1));
     let finisher = if p.weapon.combo > 1 {
         (f64::from(p.weapon.finisher_pct) / 100.0 - 1.0) / combo
@@ -218,11 +277,440 @@ pub fn basic(c: &Character, r: &Bonuses) -> (f64, f64) {
     let relic = 1.0
         + AIRBORNE * f64::from(r.airborne_damage_pct) / 100.0
         + POGO * f64::from(r.pogo_damage_pct) / 100.0;
-    // On-hit DoTs (burn 15% Attack x 6 ticks, poison 10% x 5).
-    let attack = f64::from(p.attack);
-    let dot = f64::from(r.on_hit_burn) / 100.0 * attack * 0.15 * 6.0
-        + f64::from(r.on_hit_poison) / 100.0 * attack * 0.10 * 5.0;
-    ((hit * relic + dot) * rate, rate)
+    let dot = on_hit_dot(f64::from(p.attack), r) * rate;
+    Output {
+        dps: hit * relic * rate + dot,
+        hits: rate,
+        heavy: 0.0,
+        dot,
+    }
+}
+
+/// Expected damage of on-hit DoTs per hit (burn 15% Attack x 6 ticks, poison 10% x 5).
+fn on_hit_dot(attack: f64, r: &Bonuses) -> f64 {
+    f64::from(r.on_hit_burn) / 100.0 * attack * 0.15 * 6.0
+        + f64::from(r.on_hit_poison) / 100.0 * attack * 0.10 * 5.0
+}
+
+/// How a fight is fought with a ranged weapon.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stance {
+    /// Zones: foes at every distance, some of them on top of you.
+    Ordinary,
+    /// A boss, from the distance the family likes.
+    Boss,
+    /// A boss, always from as far away as the weapon carries.
+    Safe,
+}
+
+/// What a person with a ranged weapon does, measured with the pilot (`scripts/
+/// ranged_measure.sh`; the columns of its report have the same names). How to measure again:
+/// docs/RANGED.md, "Balance". One target at a time: what an arrow pierces, a fan's outer
+/// arrows or splinters add on others is not counted.
+#[derive(Debug, Clone, Copy)]
+struct Play {
+    /// Share of loosed shots that land (`hit_pct`).
+    accuracy: f64,
+    /// Where the targets are: (share of shots, distance flown in px; `d25`, `d50`, `d75`).
+    distances: &'static [(f64, f32)],
+    /// Share of shots loosed in the air (`air`).
+    airborne: f64,
+    /// Seconds between dashes (`dash_every`).
+    dash_every: f64,
+    /// Share of the time spent standing still (`still`).
+    still: f64,
+    /// Hits per second on a boss over those of shooting without a pause (`hits_s`): a bow keeps
+    /// getting away and picking its line, a drawn weapon is drawn meanwhile. In zones from the
+    /// harm done per second (`foe_dps`) against [`ZONE_SHOTS`].
+    pace: f64,
+    /// Arrows of a full Fantail that hit (`fan_lands`; bosses are large enough for all three).
+    fan_lands: f64,
+    /// Share of landed stones that skipped on the way (`skipped`).
+    skipped: f64,
+    /// Share of missed Shatterstones whose burst still catches the target (a guess: 26 px
+    /// around the spot, on the near side only).
+    burst_catches: f64,
+}
+
+/// The measured habits, by class: zones, bosses, bosses from afar.
+const PLAY: [(WeaponClass, [Play; 3]); 3] = [
+    (
+        WeaponClass::Bow,
+        [
+            Play {
+                accuracy: 0.65,
+                distances: &[(0.25, 55.0), (0.5, 95.0), (0.25, 130.0)],
+                airborne: 0.5,
+                dash_every: 3.7,
+                still: 0.1,
+                pace: 0.8,
+                fan_lands: 1.0,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+            Play {
+                accuracy: 0.88,
+                distances: &[(0.25, 62.0), (0.5, 92.0), (0.25, 125.0)],
+                airborne: 0.5,
+                dash_every: 2.6,
+                still: 0.05,
+                pace: 0.77,
+                fan_lands: 2.6,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+            Play {
+                accuracy: 0.86,
+                distances: &[(0.25, 90.0), (0.5, 120.0), (0.25, 147.0)],
+                airborne: 0.5,
+                dash_every: 3.1,
+                still: 0.1,
+                pace: 0.77,
+                fan_lands: 2.2,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+        ],
+    ),
+    (
+        WeaponClass::Arbalest,
+        [
+            Play {
+                accuracy: 0.62,
+                distances: &[(0.25, 55.0), (0.5, 120.0), (0.25, 200.0)],
+                airborne: 0.35,
+                dash_every: 5.0,
+                still: 0.35,
+                pace: 1.0,
+                fan_lands: 1.0,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+            Play {
+                accuracy: 0.9,
+                distances: &[(0.25, 88.0), (0.5, 122.0), (0.25, 160.0)],
+                airborne: 0.15,
+                dash_every: 7.0,
+                still: 0.6,
+                pace: 1.0,
+                fan_lands: 1.0,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+            Play {
+                accuracy: 0.91,
+                distances: &[(0.25, 102.0), (0.5, 144.0), (0.25, 175.0)],
+                airborne: 0.14,
+                dash_every: 4.8,
+                still: 0.55,
+                pace: 1.0,
+                fan_lands: 1.0,
+                skipped: 0.0,
+                burst_catches: 0.0,
+            },
+        ],
+    ),
+    (
+        WeaponClass::Sling,
+        [
+            Play {
+                accuracy: 0.68,
+                distances: &[(0.25, 50.0), (0.5, 85.0), (0.25, 140.0)],
+                airborne: 0.3,
+                dash_every: 6.0,
+                still: 0.22,
+                pace: 1.05,
+                fan_lands: 1.0,
+                skipped: 0.17,
+                burst_catches: 0.25,
+            },
+            Play {
+                accuracy: 0.9,
+                distances: &[(0.25, 79.0), (0.5, 115.0), (0.25, 155.0)],
+                airborne: 0.12,
+                dash_every: 9.0,
+                still: 0.34,
+                pace: 0.92,
+                fan_lands: 1.0,
+                skipped: 0.4,
+                burst_catches: 0.25,
+            },
+            Play {
+                accuracy: 0.84,
+                distances: &[(0.25, 108.0), (0.5, 152.0), (0.25, 190.0)],
+                airborne: 0.12,
+                dash_every: 8.0,
+                still: 0.36,
+                pace: 0.92,
+                fan_lands: 1.0,
+                skipped: 0.36,
+                burst_catches: 0.25,
+            },
+        ],
+    ),
+];
+
+/// What the pilot got out of a boss fight, as shares of what the sheets promise: how much of
+/// the time there is something to hit, openings (extra damage) included. The one place where
+/// melee and ranged really differ: a blade has to get there first.
+#[derive(Debug, Clone, Copy)]
+pub struct BossFight {
+    pub key: &'static str,
+    /// Weapon damage: melee against swinging and hitting without a pause, ranged against
+    /// shooting without one at [`PLAY`]'s accuracy, before the hide (`shot_pct`).
+    pub swings: f64,
+    pub shots: f64,
+    /// Abilities, burns and poisons against [`abilities`]' perfect bar.
+    pub swing_kit: f64,
+    pub shot_kit: f64,
+}
+
+pub const BOSS_FIGHTS: [BossFight; 4] = [
+    BossFight {
+        key: "colossus",
+        swings: 0.5,
+        shots: 1.03,
+        swing_kit: 0.33,
+        shot_kit: 0.34,
+    },
+    BossFight {
+        key: "kilnwraith",
+        swings: 0.39,
+        shots: 0.8,
+        swing_kit: 0.23,
+        shot_kit: 0.28,
+    },
+    BossFight {
+        key: "soughmother",
+        swings: 0.23,
+        shots: 0.63,
+        swing_kit: 0.17,
+        shot_kit: 0.09,
+    },
+    BossFight {
+        key: "falselight",
+        swings: 0.36,
+        shots: 0.90,
+        swing_kit: 0.23,
+        shot_kit: 0.27,
+    },
+];
+
+/// Zones: harm done to a foe per second from the first hit to its last breath, ranged over melee
+/// for the same weapon damage on paper (`foe_dps`). (What a shooter saves on the way from foe to
+/// foe is not in it, see docs/RANGED.md.)
+const ZONE_SHOTS: f64 = 1.15;
+/// Abilities and statuses in zones against the perfect bar (as on bosses; not measured apart).
+const ZONE_KIT: f64 = 0.33;
+
+/// DPS as a person gets it out of `c` in a boss fight (`key`) or, `None`, in a zone: the
+/// model's numbers times the measured shares. Judge melee against ranged with this;
+/// [`dps`] is the same character on paper.
+pub fn played(c: &Character, worn: &[u16], key: Option<&str>, stance: Stance) -> f64 {
+    let mut c = c.clone();
+    c.kit.relics = worn
+        .iter()
+        .map(|n| Item::new(RELIC_ITEM_BASE + n, 1))
+        .collect();
+    let b = c.bonuses();
+    let o = basic_in(&c, &b, stance);
+    let ranged = c.wielded().is_some_and(WeaponClass::is_ranged);
+    let weapon = o.dps - o.dot;
+    let kit = abilities(&c, &b, &o) + o.dot;
+    let Some(key) = key else {
+        return weapon * if ranged { ZONE_SHOTS } else { 1.0 } + kit * ZONE_KIT;
+    };
+    let f = BOSS_FIGHTS
+        .iter()
+        .find(|f| f.key == key)
+        .unwrap_or(&BOSS_FIGHTS[0]);
+    if ranged {
+        let hide = kind_id_for_key(key).map_or(100, |id| enemy_def(id).shot_pct);
+        weapon * f.shots * f64::from(hide) / 100.0 + kit * f.shot_kit
+    } else {
+        weapon / ACCURACY * f.swings + kit * f.swing_kit
+    }
+}
+
+impl Play {
+    fn of(class: WeaponClass, stance: Stance) -> Self {
+        let (_, p) = PLAY
+            .iter()
+            .find(|(c, _)| *c == class)
+            .expect("a ranged class");
+        p[stance as usize]
+    }
+
+    /// Share of shots loosed fleet: in the air, or just out of a dash.
+    fn fleet(&self, d: &super::ranged::RangedDef) -> f64 {
+        let dashed = f64::from(d.fleet_secs) / self.dash_every;
+        self.airborne + (1.0 - self.airborne) * dashed.min(1.0)
+    }
+
+    /// Average damage of a landed shot at `draw`, 1 = the weapon's plain hit.
+    fn worth(&self, d: &super::ranged::RangedDef, draw: f32, reach: f32) -> f64 {
+        let at = |fleet, travelled, bounces| {
+            let pct = super::ranged::damage_pct(d, draw, fleet, reach, travelled, bounces);
+            f64::from(pct) / 100.0
+        };
+        let mix = |share: f64, yes: f64, no: f64| share * yes + (1.0 - share) * no;
+        self.distances
+            .iter()
+            .map(|&(share, x)| {
+                let plain = mix(self.skipped, at(false, x, 1), at(false, x, 0));
+                let fleet = mix(self.skipped, at(true, x, 1), at(true, x, 0));
+                share * mix(self.fleet(d), fleet, plain)
+            })
+            .sum()
+    }
+}
+
+/// Damage per second in units of one plain hit, hits and heavy hits per second.
+#[derive(Debug, Clone, Copy, Default)]
+struct Volley {
+    damage: f64,
+    hits: f64,
+    heavy: f64,
+}
+
+/// What is loosed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shots {
+    Taps,
+    /// Nothing but full draws.
+    Specials,
+    /// A full draw off the full quiver, then taps down to the finisher.
+    Mixed,
+}
+
+/// When: every shot as it comes back, or the quiver emptied, then left alone (you move) until
+/// it is full again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rhythm {
+    Trickle,
+    Volleys,
+}
+
+/// The plausible ways to shoot, each with its sustained damage (in plain hits per second).
+pub fn ways(c: &Character, r: &Bonuses, stance: Stance) -> Vec<(Shots, Rhythm, f64)> {
+    let Some(class) = c.wielded().filter(|k| k.is_ranged()) else {
+        return Vec::new();
+    };
+    let p = c.combat();
+    all_ways()
+        .map(|(s, w)| (s, w, habit(class, &p, r, stance, s, w).damage))
+        .collect()
+}
+
+fn all_ways() -> impl Iterator<Item = (Shots, Rhythm)> {
+    [Shots::Taps, Shots::Specials, Shots::Mixed]
+        .into_iter()
+        .flat_map(|s| [(s, Rhythm::Trickle), (s, Rhythm::Volleys)])
+}
+
+/// Sustained shooting: two minutes with the game's own quiver and draw (`ranged::Shooter`);
+/// a competent player finds the best of the [`ways`].
+fn shooting(
+    class: WeaponClass,
+    p: &super::stats::CombatProfile,
+    r: &Bonuses,
+    stance: Stance,
+) -> Volley {
+    all_ways()
+        .map(|(s, w)| habit(class, p, r, stance, s, w))
+        .max_by(|a, b| a.damage.total_cmp(&b.damage))
+        .unwrap_or_default()
+}
+
+fn habit(
+    class: WeaponClass,
+    p: &super::stats::CombatProfile,
+    r: &Bonuses,
+    stance: Stance,
+    shots: Shots,
+    rhythm: Rhythm,
+) -> Volley {
+    use super::ranged::{Shooter, Trigger, Tune};
+    const DT: f32 = 1.0 / 60.0;
+    const TICKS: u32 = 60 * 120;
+    /// A dash and getting back on aim.
+    const DASH: f32 = 0.25;
+    let d = super::ranged_build::tuned(class, r).expect("a ranged class");
+    let play = Play::of(class, stance);
+    let tune = Tune::new(class, p, 1.0, 0.0);
+    let power = f64::from(kit().special(class).power * p.special_pct) / 10_000.0;
+    let mut s = Shooter::new(tune.capacity);
+    let mut out = Volley::default();
+    let (mut dashing, mut to_dash, mut refunds) = (0.0f32, play.dash_every, 0.0f64);
+    let (mut holding, mut shooting) = (false, true);
+    for tick in 0..TICKS {
+        to_dash -= f64::from(DT);
+        dashing -= DT;
+        let dashed = to_dash <= 0.0 && !holding;
+        if dashed {
+            to_dash = play.dash_every;
+            dashing = DASH;
+        }
+        if s.quiver.cur == s.quiver.cap {
+            shooting = true;
+        }
+        let act = shooting && dashing <= 0.0;
+        let pressed = act && !holding && s.ready();
+        let draw = match shots {
+            Shots::Taps => false,
+            Shots::Specials => true,
+            Shots::Mixed => holding || s.quiver.cur == s.quiver.cap,
+        };
+        holding = draw && (holding || pressed) && !s.full(&d);
+        let t = Trigger {
+            pressed,
+            held: holding,
+            free: dashing <= 0.0,
+            dashed,
+            // (Spread evenly: one tick in so many.)
+            still: f64::from(tick % 20) < play.still * 20.0,
+            ..Trigger::default()
+        };
+        let Some(l) = s.step(&d, &tune, t, DT).loose else {
+            continue;
+        };
+        if s.quiver.cur == 0 {
+            shooting = rhythm == Rhythm::Trickle;
+        }
+        let one = play.accuracy * play.worth(&d, l.draw, tune.reach);
+        if l.full {
+            let fan = if l.count > 1 {
+                play.fan_lands * f64::from(l.count) / f64::from(d.special.count)
+            } else {
+                1.0
+            };
+            // A burst reaches some of those the stone itself missed (its splinters spare
+            // whoever the stone struck, so they add nothing on one target).
+            let caught = if d.special.burst_shards > 0 {
+                1.0 + play.burst_catches * (1.0 - play.accuracy) / play.accuracy
+            } else {
+                1.0
+            };
+            out.damage += one * power * fan * caught;
+            out.hits += play.accuracy * fan * caught;
+            out.heavy += play.accuracy * caught;
+        } else {
+            let finisher = if l.last { p.weapon.finisher_pct } else { 100 };
+            out.damage += one * f64::from(finisher) / 100.0;
+            out.hits += play.accuracy;
+        }
+        refunds += play.accuracy * play.skipped * f64::from(d.bounce_refund);
+        if refunds >= 1.0 {
+            refunds -= 1.0;
+            s.quiver.give(1);
+        }
+    }
+    let secs = f64::from(TICKS) / 60.0;
+    Volley {
+        damage: play.pace * out.damage / secs,
+        hits: play.pace * out.hits / secs,
+        heavy: play.pace * out.heavy / secs,
+    }
 }
 
 /// The damage abilities the character knows or can get at its Combat level, best kindle
@@ -275,10 +763,16 @@ pub fn ability_options(c: &Character, r: &Bonuses) -> Vec<(String, f64, f64, f64
 
 /// Ability DPS: kindle income from hits spent on the most kindle-efficient damage
 /// abilities the character knows or can get at its Combat level (cooldowns respected).
-pub fn abilities(c: &Character, r: &Bonuses, swings_per_sec: f64) -> f64 {
+/// (A down-shot bounces nobody: pogo kindle is melee's.)
+pub fn abilities(c: &Character, r: &Bonuses, o: &Output) -> f64 {
     let k = &kit().kindle;
-    let mut kindle = swings_per_sec
-        * (f64::from(k.per_hit) + POGO * f64::from(k.per_pogo + r.pogo_kindle as f32))
+    let pogo = if c.wielded().is_some_and(WeaponClass::is_ranged) {
+        0.0
+    } else {
+        POGO * f64::from(k.per_pogo + r.pogo_kindle as f32)
+    };
+    let mut kindle = (o.hits * (f64::from(k.per_hit) + pogo)
+        + o.heavy * f64::from(k.per_heavy - k.per_hit))
         * f64::from(100 + r.kindle_on_hit_pct)
         / 100.0;
     let mut dps = 0.0;
@@ -308,14 +802,19 @@ pub fn best_bar(c: &Character, worn: &[u16]) -> Vec<String> {
 
 /// Total DPS of `c` wearing relic set `worn`: (basic, abilities).
 pub fn dps(c: &Character, worn: &[u16]) -> (f64, f64) {
+    dps_in(c, worn, Stance::Ordinary)
+}
+
+/// [`dps`] for a way of fighting.
+pub fn dps_in(c: &Character, worn: &[u16], stance: Stance) -> (f64, f64) {
     let mut c = c.clone();
     c.kit.relics = worn
         .iter()
         .map(|n| Item::new(RELIC_ITEM_BASE + n, 1))
         .collect();
     let b = c.bonuses();
-    let (basic, rate) = basic(&c, &b);
-    (basic, abilities(&c, &b, rate))
+    let o = basic_in(&c, &b, stance);
+    (o.dps, abilities(&c, &b, &o))
 }
 
 /// Greedy best damage relic set (slots from Total level, stacking and exclusions).

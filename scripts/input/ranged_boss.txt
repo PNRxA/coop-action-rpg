@@ -1,0 +1,13 @@
+# Smoke stage "ranged-gate", the arena: a Throughbolt left, past the sleeping boss, and one
+# right, at the sealed gate (the console line of the stage moves the player in between).
+wait 3.0
+key A 0.02
+down J
+wait 0.9
+up J
+wait 9.0
+key D 0.02
+down J
+wait 0.9
+up J
+wait 2.0

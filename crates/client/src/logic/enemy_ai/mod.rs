@@ -28,13 +28,14 @@ pub mod mender;
 pub mod pose;
 mod pulser;
 pub mod roller;
+pub mod rouse;
 mod skimmer;
 pub mod sough;
 pub mod summoner;
 mod swarm;
 mod turret;
 mod warden;
-mod wraith;
+pub mod wraith;
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -540,6 +541,18 @@ pub struct EnemyBrain {
     /// Boss phase (0 = dormant / not engaged).
     pub phase: u8,
     pub meter: u8,
+    /// Seconds it stays roused by a far shot ([`rouse`]; ordinary foes: replicated in `meter`,
+    /// with the stage in `phase`).
+    rouse_t: f32,
+    /// Seconds in the current rouse stage without getting anywhere (bosses: with nobody close).
+    rouse_wait: f32,
+    /// What the next hit counts towards a boss's stagger, percent of a blow (a bow's arrows are
+    /// light: `ranged.json` `stagger_pct`); back to 100 after it.
+    pub blow_pct: u8,
+    /// Percent of a hit in the stagger meter beyond its whole ones (authority only).
+    meter_part: u16,
+    /// Chasing speed multiplier this tick (1 unless roused by someone far).
+    haste: f32,
     /// Whether a target is in aggro range (music, bots).
     pub aggro: bool,
     /// Droppers: a ceiling to hang from was found above the spawner.
@@ -582,6 +595,11 @@ impl EnemyBrain {
             r: 0,
             phase: 0,
             meter: 0,
+            rouse_t: 0.0,
+            rouse_wait: 0.0,
+            blow_pct: 100,
+            meter_part: 0,
+            haste: 1.0,
             aggro: false,
             has_ceiling: false,
             summon_only: false,
@@ -967,6 +985,11 @@ impl EnemyBrain {
     /// Applies a hit (authority). `knock` is the knockback the attacker gave it (its direction
     /// tells which side the hit came from).
     pub fn take_hit_from(&mut self, damage: i32, knock: V2) -> HitResult {
+        self.land_hit(damage, knock, false)
+    }
+
+    /// `steady`: a roused foe on its way to a far shooter doesn't flinch.
+    fn land_hit(&mut self, damage: i32, knock: V2, steady: bool) -> HitResult {
         if !self.alive() || self.untouchable() {
             return HitResult::Ignored;
         }
@@ -981,6 +1004,7 @@ impl EnemyBrain {
             }
             return HitResult::Shielded;
         }
+        let blow = std::mem::replace(&mut self.blow_pct, 100);
         let mut dmg = damage.max(1) as f32;
         if self.vulnerable() {
             dmg *= match self.def.archetype {
@@ -1000,13 +1024,12 @@ impl EnemyBrain {
             return HitResult::Killed;
         }
         match self.def.archetype {
-            Archetype::Boss if beacon::is(self) => beacon::on_hit(self),
-            Archetype::Boss => boss::on_hit(self),
+            Archetype::Boss if beacon::is(self) => beacon::on_hit(self, blow),
+            Archetype::Boss => boss::on_hit(self, blow),
             Archetype::Roller => roller::on_hit(self, knock),
             Archetype::Jetter => {
                 if !jetter::on_hit(self) {
-                    self.stun_t = self.def.hit_stun;
-                    self.interrupt();
+                    self.flinch(steady);
                 }
             }
             // The burrower stays put while exposed (that's the point); a guard shrugs off
@@ -1019,12 +1042,18 @@ impl EnemyBrain {
             }
             _ => {
                 if !self.def.poise {
-                    self.stun_t = self.def.hit_stun;
-                    self.interrupt();
+                    self.flinch(steady);
                 }
             }
         }
         HitResult::Damaged
+    }
+
+    fn flinch(&mut self, steady: bool) {
+        if !steady {
+            self.stun_t = self.def.hit_stun;
+            self.interrupt();
+        }
     }
 
     /// A hit-stun cancels the current attack (rewarding aggression).
@@ -1067,6 +1096,9 @@ impl EnemyBrain {
         self.meter = 0;
         self.stun_t = 0.0;
         self.lonely_t = 0.0;
+        self.rouse_t = 0.0;
+        self.rouse_wait = 0.0;
+        self.haste = 1.0;
     }
 
     /// It just died: how long it stays dead.
@@ -1251,6 +1283,9 @@ impl EnemyBrain {
                 snap: None,
             };
         }
+        if let Some(d) = rouse::tick(self, s) {
+            return d;
+        }
         match self.def.archetype {
             Archetype::Crawler => ground::tick_crawler(self, s),
             Archetype::Brute => ground::tick_brute(self, s),
@@ -1323,7 +1358,7 @@ impl EnemyBrain {
             },
             r: self.r,
             phase: self.phase,
-            meter: self.meter,
+            meter: rouse::wire(self),
         }
     }
 
@@ -1338,6 +1373,7 @@ impl EnemyBrain {
         self.r = ai.r;
         self.phase = ai.phase;
         self.meter = ai.meter;
+        rouse::restore(self);
     }
 
     /// Sheet animation for the current state, and whether it is drawn hanging (droppers).
@@ -1514,6 +1550,9 @@ impl EnemyBrain {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_range;
 
 #[cfg(test)]
 mod tests_gale;

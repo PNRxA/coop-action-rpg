@@ -23,7 +23,7 @@ use super::{gv, layers, lv, rect_points};
 use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
-    Archetype, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, enemy_def,
+    Archetype, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, enemy_def, wraith,
 };
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
@@ -645,9 +645,27 @@ impl EnemyNode {
         changed
     }
 
-    /// Authority only: apply a hit.
-    pub fn take_hit(&mut self, damage: i32, knockback: V2) -> HitResult {
-        let r = self.brain.take_hit_from(damage, knockback);
+    /// Authority only: apply a hit. `shooter`: where the attacker stands and with what, if
+    /// they wield a ranged weapon. Returns the outcome and the damage it was worth (less behind a guard).
+    pub fn take_hit(
+        &mut self,
+        damage: i32,
+        knockback: V2,
+        shooter: Option<(V2, crate::logic::stats::WeaponClass)>,
+    ) -> (HitResult, i32) {
+        let feet = self.feet();
+        // On its way to a far shooter: arrows don't push it back.
+        let steady =
+            self.brain.roused() && shooter.is_some_and(|(p, _)| self.brain.far_from(feet, p));
+        let (r, damage) = match shooter {
+            Some((from, class)) => {
+                self.brain.blow_pct =
+                    crate::logic::ranged::ranged(class).map_or(100, |d| d.stagger_pct);
+                let worth = self.brain.shot_damage(damage, feet, from);
+                (self.brain.take_shot(damage, knockback, feet, from), worth)
+            }
+            None => (self.brain.take_hit_from(damage, knockback), damage),
+        };
         if matches!(
             r,
             HitResult::Damaged | HitResult::Killed | HitResult::Shielded
@@ -658,7 +676,7 @@ impl EnemyNode {
                 || def.archetype == crate::logic::enemy_ai::Archetype::Ambusher
             {
                 0.0
-            } else if def.poise {
+            } else if def.poise || steady {
                 0.25
             } else {
                 1.0
@@ -667,7 +685,12 @@ impl EnemyNode {
             self.bar_t = 3.0;
             self.refresh_bar();
         }
-        r
+        (r, damage)
+    }
+
+    /// Authority: it was called by a foe someone shoots at from afar.
+    pub fn rouse(&mut self) {
+        self.brain.rouse();
     }
 
     /// Drains the brain's pending events (hits can cause cues: stagger, phase change).
@@ -1182,13 +1205,13 @@ impl EnemyNode {
             }
         }
         if let Some(sh) = &mut self.shield {
-            let linked = self.brain.linked();
-            sh.set_visible(alive && (self.brain.shield > 0 || linked));
+            let ward = self.brain.linked() || self.brain.guarding();
+            sh.set_visible(alive && (self.brain.shield > 0 || ward));
             if self.brain.shield > 0 {
                 let a = 0.18 + 0.06 * (self.brain.shield as f32);
                 sh.set_color(Color::from_rgba(0.55, 0.8, 1.0, a.min(0.45)));
             } else {
-                // Linked wardens: a pale wind ward, breathing.
+                // Linked wardens, and foes in cover from far shots: a pale ward, breathing.
                 let a = 0.16 + 0.08 * (self.clock * 3.0).sin().abs();
                 sh.set_color(Color::from_rgba(0.7, 1.0, 0.92, a));
             }
@@ -1274,7 +1297,7 @@ impl EnemyNode {
                 let at = if n == AttackId::Leap {
                     Vector2::new(
                         self.brain.aim.x - feet_now.x,
-                        self.brain.home.y - feet_now.y,
+                        wraith::leap_ground(&self.brain) - feet_now.y,
                     )
                 } else {
                     Vector2::ZERO

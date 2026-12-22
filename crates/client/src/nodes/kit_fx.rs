@@ -353,7 +353,7 @@ mod tests {
             assert!(m["status_marks"].rows.contains_key(&d.id), "{}", d.id);
         }
         for c in WeaponClass::ALL {
-            let none = matches!(c, WeaponClass::Dagger | WeaponClass::Scythe);
+            let none = matches!(c, WeaponClass::Dagger | WeaponClass::Scythe) || c.is_ranged();
             assert_eq!(art_of(c.name()).is_empty(), none, "{}", c.name());
         }
     }

@@ -91,7 +91,7 @@ def rows():
         else:
             add(name, key if key != "marks" else "npcs/marks (quest marks)", f"{frames(e)} frames", rel in files, owner)
     for layer, v in load("characters/parts.json")["layers"].items():
-        add("Paper doll", layer, f"{len(v['variants'])} variants x 80 frames", True, "doll")
+        add("Paper doll", layer, f"{len(v['variants'])} variants x 128 frames", True, "doll")
     add("Paper doll", "ui/cosmetics thumbs (derived)", "302 cells", True, "doll")
     kinds = {}
     for it in load("ui/ui.json")["icons"]["items"]:
@@ -110,7 +110,7 @@ def rows():
         all(f"ui/{m}.png" in files for m in left), "ui")
     kit = pngs("ui/kit")
     add("UI kit", "ui/kit: " + ", ".join(kit), f"{len(kit)} files", all(f"ui/kit/{m}.png" in files for m in kit), "ui")
-    add("UI kit", "ui/cosmetics badges", "20 cells", "ui/cosmetics/badges.png" in files, "ui")
+    add("UI kit", "ui/cosmetics badges", "24 cells", "ui/cosmetics/badges.png" in files, "ui")
     add("UI kit", "fonts: " + ", ".join(pngs("fonts")), f"{len(pngs('fonts'))} x 95 glyphs", all(f"fonts/{m}.png" in files for m in pngs("fonts")), "ui")
     add("UI kit", "world map (ui/map, nodes/world_map.rs)", f"{len(pngs('ui/map'))} files", all(f"ui/map/{m}.png" in files for m in pngs("ui/map")), "ui")
     add("UI kit", "app icon (godot/icon.png, icon.py)", "1 file", True, "ui")

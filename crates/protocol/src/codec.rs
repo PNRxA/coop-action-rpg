@@ -78,6 +78,7 @@ mod tests {
             total_level: 40,
             aura: 0b101,
             kindle: 85,
+            aim: 0b10_1010,
         }
     }
 
@@ -156,6 +157,19 @@ mod tests {
         // Developer tools (v17).
         roundtrip(GameEvent::Dev {
             line: "spawn crawler 3".into(),
+        });
+        // Ranged combat (v18).
+        roundtrip(GameEvent::ShotLoosed {
+            seq: 7,
+            shot: 9 | 0x80,
+            pos: [120.5, -33.25],
+            vel: [-310.0, 42.0],
+            aim: 0b01_0010,
+        });
+        roundtrip(GameEvent::ShotEnded {
+            seq: 7,
+            pos: [98.0, -30.0],
+            how: 2,
         });
         // Lodgings (v16).
         for msg in [
