@@ -934,6 +934,58 @@ impl Display {
     }
 }
 
+/// Where the pieces of the HUD are drawn right now (UI scale included), for something that has to
+/// find a free place (the sound captions). Layers from 100 on are not pieces.
+pub fn drawn_pieces() -> Vec<crate::logic::math::Rect> {
+    let Some(layers) = DISPLAY.with(|d| d.borrow().as_ref().map(|d| d.bind().layers.clone()))
+    else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut add = |c: &Gd<Control>| {
+        if !c.is_visible() || is_backdrop(c) {
+            return;
+        }
+        if let Some(r) = visual_rect(c, 0) {
+            let local = Rect2::new(r.position - c.get_position(), r.size);
+            let r = c.get_transform() * local;
+            out.push(crate::logic::math::Rect::new(
+                r.position.x,
+                r.position.y,
+                r.size.x,
+                r.size.y,
+            ));
+        }
+    };
+    for l in layers {
+        if !l.is_instance_valid()
+            || !l.is_inside_tree()
+            || !l.is_visible()
+            || l.is_following_viewport()
+            || !(0..100).contains(&l.get_layer())
+        {
+            continue;
+        }
+        for c in l.get_children().iter_shared() {
+            let Ok(c) = c.try_cast::<Control>() else {
+                continue;
+            };
+            if is_plain_control(&c) && c.get_size().x >= VIEW_W * 0.9 {
+                for k in c.get_children().iter_shared() {
+                    if let Ok(k) = k.try_cast::<Control>()
+                        && c.is_visible()
+                    {
+                        add(&k);
+                    }
+                }
+            } else {
+                add(&c);
+            }
+        }
+    }
+    out
+}
+
 /// Pieces at the asked UI scale / pieces on screen (the UI tour logs it).
 pub fn scaled_counts() -> (usize, usize) {
     DISPLAY.with(|d| d.borrow().as_ref().map_or((0, 0), |d| d.bind().scaled))

@@ -1096,6 +1096,10 @@ impl Game {
         let vignette = if s.combat.vitals.is_downed() {
             0.6
         } else if low {
+            if s.combat.heartbeat_t == 0.0 {
+                use crate::nodes::speech::{Priority, say_as};
+                say_as("health", "Low health", Priority::Important);
+            }
             s.combat.heartbeat_t -= dt;
             if s.combat.heartbeat_t <= 0.0 {
                 s.combat.heartbeat_t = fb.heartbeat_interval;
@@ -2008,7 +2012,8 @@ impl Game {
                     revive_verb(),
                     crate::nodes::prefs::key_label("interact")
                 ));
-                crate::nodes::captions::ally_down(&name);
+                let at = s.remotes.get(&from).map(|r| r.bind().feet());
+                crate::nodes::captions::ally_down_at(&name, at);
             }
             GameEvent::PlayerDied => {
                 let name = s.remote_name(from);

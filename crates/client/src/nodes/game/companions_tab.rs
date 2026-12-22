@@ -279,6 +279,14 @@ impl Game {
                     let num = e.num;
                     let mut b = cell(num == m.comp.num);
                     let met = self.comp_met(e);
+                    let said = if !met {
+                        format!("Not met yet: {title}")
+                    } else if num == out {
+                        format!("{}, out with you", e.name)
+                    } else {
+                        e.name.clone()
+                    };
+                    crate::nodes::speech::name(&mut b, &said);
                     let colour = bond::record(self.acct(), num).colour;
                     let tex: Option<Gd<Texture2D>> = if met {
                         Companion::frame_icon(num, colour, Row::Idle, 0).map(|t| t.upcast())
@@ -503,6 +511,13 @@ impl Game {
             let chosen = c.num == on;
             let mut one = vbox(1);
             let mut b = cell(chosen);
+            let what = if k == 0 { "Colour" } else { "Wears" };
+            let state = match c.needs {
+                Some(l) => format!(", needs bond {l}"),
+                None if chosen => ", on".to_owned(),
+                None => String::new(),
+            };
+            crate::nodes::speech::name(&mut b, &format!("{what}: {}{state}", c.name));
             let tint = if c.needs.is_some() {
                 theme::FADED
             } else {

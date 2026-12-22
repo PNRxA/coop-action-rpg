@@ -146,6 +146,19 @@ struct Fade {
     back: bool,
 }
 
+/// Reads the chosen line of a list aloud (these lists have no focus of their own): with the
+/// list's title when it opens, on its first line.
+fn say_line(title: &str, options: &[(String, MenuOpt)], sel: usize) {
+    let Some((line, _)) = options.get(sel) else {
+        return;
+    };
+    if sel == 0 {
+        crate::nodes::speech::choice(&format!("{title}. {line}"));
+    } else {
+        crate::nodes::speech::choice(line);
+    }
+}
+
 enum Overlay {
     Map(Gd<Control>),
     Sign(Gd<Control>, V2),
@@ -1199,6 +1212,20 @@ impl Game {
         ));
         s.zone.show_map(c);
         godot_print!("[zone] world map opened");
+        if crate::nodes::speech::on() {
+            // The chart itself is a picture: where the player is, and who else is where.
+            let name = |z: &str| {
+                s.zone
+                    .world
+                    .zone(z)
+                    .map_or(z.to_owned(), |d| d.name.clone())
+            };
+            let mut said = format!("World map. You are in {}.", name(&s.zone.zone_id));
+            for m in s.zone.party.values() {
+                said.push_str(&format!(" {} is in {}.", m.name, name(&m.zone)));
+            }
+            crate::nodes::speech::choice(&said);
+        }
     }
 
     fn overlay_keys(&mut self, s: &mut Session) {
@@ -1295,6 +1322,7 @@ impl Game {
         } else {
             "Checkpoint shrine"
         };
+        say_line(title, &options, sel);
         let mut lines = vec![(title.to_owned(), true)];
         // The waypoint list has the strip under the map: a long one shows the part around the
         // chosen line.
@@ -1390,6 +1418,7 @@ impl Game {
         options: Vec<(String, MenuOpt)>,
         sel: usize,
     ) {
+        say_line(title, &options, sel);
         let mut lines = vec![(title.to_owned(), true)];
         for (i, (t, _)) in options.iter().enumerate() {
             lines.push((
@@ -2080,7 +2109,8 @@ impl Game {
 
         // Camera-following backdrop, lights and ambient particles.
         let view = s.combat.camera.get_screen_center_position();
-        crate::nodes::captions::set_view(crate::nodes::lv(view));
+        let me = s.player.bind().feet() - V2::new(0.0, 16.0);
+        crate::nodes::captions::set_view(crate::nodes::lv(view), me);
         self.tick_lighting(s, view, dt);
         let tint = s.zone.lighting.backdrop_tint();
         if let Some(b) = &mut s.zone.backdrop {
@@ -2479,6 +2509,7 @@ impl Game {
                 self.quests_station(s, screen);
             }
             PropEvent::ReadSign(text) => {
+                crate::nodes::speech::say_as("sign", &text, crate::nodes::speech::Priority::Talk);
                 let feet = s.player.bind().feet();
                 let lines: Vec<(String, bool)> =
                     text.lines().map(|l| (l.to_owned(), false)).collect();
@@ -2487,6 +2518,8 @@ impl Game {
             }
             PropEvent::GateOpened { id } => {
                 godot_print!("[zone] gate opened: {id}");
+                let at = s.zone.props.as_ref().and_then(|p| p.pos_of(&id));
+                crate::nodes::captions::tell("a gate opens", at, crate::logic::sounds::Rank::Small);
                 if s.zone.props.as_ref().is_some_and(|p| p.is_boss_gate(&id)) {
                     // Driven by the boss fight (`game/encounter.rs`), not a one-off.
                     return;
@@ -2497,6 +2530,9 @@ impl Game {
             }
             PropEvent::LeverPulled { id } => {
                 godot_print!("[zone] lever pulled: {id}");
+                let at = s.zone.props.as_ref().and_then(|p| p.pos_of(&id));
+                let small = crate::logic::sounds::Rank::Small;
+                crate::nodes::captions::tell("a lever clunks", at, small);
                 self.on_discovery(s, Discovery::Lever, &id);
                 self.share_prop(s, id);
             }

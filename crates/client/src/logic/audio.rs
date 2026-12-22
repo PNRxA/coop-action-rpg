@@ -20,10 +20,19 @@ pub enum Bus {
     Sfx,
     Ui,
     Ambience,
+    /// Dangers and calls for help (`logic/sounds.rs` says which).
+    Warnings,
 }
 
 impl Bus {
-    pub const ALL: [Bus; 5] = [Bus::Master, Bus::Music, Bus::Sfx, Bus::Ui, Bus::Ambience];
+    pub const ALL: [Bus; 6] = [
+        Bus::Master,
+        Bus::Music,
+        Bus::Sfx,
+        Bus::Warnings,
+        Bus::Ui,
+        Bus::Ambience,
+    ];
 
     pub const fn name(self) -> &'static str {
         match self {
@@ -32,6 +41,7 @@ impl Bus {
             Bus::Sfx => "SFX",
             Bus::Ui => "UI",
             Bus::Ambience => "Ambience",
+            Bus::Warnings => "Warnings",
         }
     }
 }
@@ -218,8 +228,20 @@ impl EventMix {
     }
 }
 
-/// Mix rules per event; unknown events get [`default_mix`] for their manifest category.
+/// Mix rules per event; unknown events get [`default_mix`] for their manifest category. Warnings
+/// have a volume of their own and are, at the volumes the game starts with, as loud as the rest of
+/// their kind.
 pub fn event_mix(event: &str, category: &str) -> EventMix {
+    let mut mix = base_mix(event, category);
+    if super::sounds::is_warning(event) {
+        let v = VolumeSettings::default();
+        mix.volume_db += linear_to_db(v.get(mix.bus)) - linear_to_db(v.warnings);
+        mix.bus = Bus::Warnings;
+    }
+    mix
+}
+
+fn base_mix(event: &str, category: &str) -> EventMix {
     use ev::*;
     match event {
         SWING => EventMix::sfx(-4.0, 4, 0.03),
@@ -750,6 +772,8 @@ pub struct VolumeSettings {
     pub sfx: f32,
     pub ui: f32,
     pub ambience: f32,
+    /// Files from before it: as loud as the effects were (where these sounds came from).
+    pub warnings: f32,
 }
 
 impl Default for VolumeSettings {
@@ -760,6 +784,7 @@ impl Default for VolumeSettings {
             sfx: 0.9,
             ui: 0.8,
             ambience: 0.7,
+            warnings: 0.9,
         }
     }
 }
@@ -772,6 +797,7 @@ impl VolumeSettings {
             Bus::Sfx => self.sfx,
             Bus::Ui => self.ui,
             Bus::Ambience => self.ambience,
+            Bus::Warnings => self.warnings,
         }
     }
 
@@ -787,6 +813,7 @@ impl VolumeSettings {
             Bus::Sfx => self.sfx = v,
             Bus::Ui => self.ui = v,
             Bus::Ambience => self.ambience = v,
+            Bus::Warnings => self.warnings = v,
         }
     }
 
@@ -795,7 +822,14 @@ impl VolumeSettings {
         serde_json::from_str::<serde_json::Value>(src)
             .ok()
             .and_then(|v| v.get("audio").cloned())
-            .and_then(|a| serde_json::from_value::<VolumeSettings>(a).ok())
+            .and_then(|a| {
+                let old = a.get("warnings").is_none();
+                let mut s = serde_json::from_value::<VolumeSettings>(a).ok()?;
+                if old {
+                    s.warnings = s.sfx;
+                }
+                Some(s)
+            })
             .map(|mut s| {
                 for bus in Bus::ALL {
                     s.set(bus, s.get(bus));
@@ -816,6 +850,13 @@ impl VolumeSettings {
         }
         serde_json::to_string_pretty(&root).unwrap_or_default()
     }
+}
+
+/// How the mono option is done: whether the sum of both sides goes to both ears (an effect on the
+/// Master bus), and how far positional sounds are panned before it (Godot's `panning_strength`).
+/// Off: no effect at all, so the mix is untouched.
+pub fn mono_mix(mono: bool) -> (bool, f32) {
+    if mono { (true, 0.0) } else { (false, 1.0) }
 }
 
 /// Linear gain → decibels (silence clamps to -80 dB).
@@ -1109,6 +1150,30 @@ mod tests {
         }
         assert!(tracks["combat_boss"].loop_start > 0.0);
         assert!(tracks["exploration_foundry"].loop_start > 0.0);
+    }
+
+    #[test]
+    fn warnings_have_their_own_volume_and_sound_as_before() {
+        let v = VolumeSettings::default();
+        for e in crate::logic::sounds::TELLS {
+            let (was, is) = (base_mix(e.event, "enemies"), event_mix(e.event, "enemies"));
+            assert_eq!(is.bus == Bus::Warnings, e.warning, "{}", e.event);
+            let db = |m: &EventMix| m.volume_db + linear_to_db(v.get(m.bus));
+            assert!((db(&was) - db(&is)).abs() < 1e-4, "{}", e.event);
+        }
+        // A file from before the slider: what the player had set for the effects.
+        let old = VolumeSettings::from_settings_json(r#"{"audio":{"sfx":0.35,"ui":0.5}}"#);
+        assert_eq!((old.warnings, old.sfx), (0.35, 0.35));
+        let new = VolumeSettings::from_settings_json(r#"{"audio":{"sfx":0.35,"warnings":1.0}}"#);
+        assert_eq!(new.warnings, 1.0);
+        let back = VolumeSettings::from_settings_json(&new.merge_into_settings_json("{}"));
+        assert_eq!(back, new);
+    }
+
+    #[test]
+    fn mono_is_an_effect_only_while_it_is_on() {
+        assert_eq!(mono_mix(false), (false, 1.0));
+        assert_eq!(mono_mix(true), (true, 0.0));
     }
 
     #[test]

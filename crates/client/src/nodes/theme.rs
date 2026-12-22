@@ -1339,6 +1339,7 @@ pub fn set_row<T: Inherits<godot::classes::Control>>(b: &mut Gd<T>, selected: bo
 /// bottom of its box when the text is long.
 pub fn details_text(min_width: f32, line_separation: i32) -> Gd<godot::classes::RichTextLabel> {
     let mut rt = godot::classes::RichTextLabel::new_alloc();
+    super::speech::details_box(&mut rt);
     rt.set_fit_content(false);
     rt.set_custom_minimum_size(Vector2::new(min_width, 24.0));
     rt.set_v_size_flags(godot::classes::control::SizeFlags::EXPAND_FILL);

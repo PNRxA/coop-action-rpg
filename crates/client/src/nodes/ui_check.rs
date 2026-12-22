@@ -14,6 +14,9 @@
 //!   checked; pairs from two screens only when neither is a modal (a modal screen dims or covers
 //!   what is under it on purpose).
 //!
+//! - **unnamed**: a control that can have the focus and shows no words, so that nobody who
+//!   listens to the menus knows what it is (`nodes/speech.rs`; `speech::name` gives it a name).
+//!
 //! Text faded out (alpha < 0.05) or hidden is ignored; world-space labels (nameplates, damage
 //! numbers) are not checked.
 
@@ -345,6 +348,17 @@ impl Walker {
             }
             self.order += 1;
             self.check_control(&c, &ctx, screen);
+            if c.get_focus_mode() == godot::classes::control::FocusMode::ALL
+                && super::speech::describe_control(&c).is_none()
+            {
+                self.issue(
+                    "unnamed",
+                    &c,
+                    "",
+                    "a focusable control without a name: speech::name(&mut control, \"...\")"
+                        .to_owned(),
+                );
+            }
             let rect = c.get_global_rect();
             let framed = c.clone().try_cast::<PanelContainer>().is_ok()
                 || c.clone().try_cast::<Panel>().is_ok();
