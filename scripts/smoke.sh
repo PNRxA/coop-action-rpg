@@ -96,7 +96,7 @@ cosmetics-coop|150||two clients: a live look change, a companion and a group pho
 cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged, no errors; background-composed looks pixel-identical to Godot-loaded ones
 coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a dialogue in progress, a trade (items + coins, saved)
 coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
-world-event|300||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
+world-event|420||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
 world-event-hunt|300||elite hunt to its goal: the quarry roams, 2 clients + a late joiner, the authority quits mid-hunt
 world-event-rush|300||glowfall to its goal: gatherers on 2 clients + a late joiner, points relayed to the authority
 world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), paid once
@@ -607,10 +607,13 @@ stage_combat() {
   start_server
   # Alpha is invulnerable so it is always up to revive Bravo (rootwound's stonehorn knocks
   # bots into the thorn pit); hits on players are covered by Bravo and the kind stages.
-  gd --quit-after 4500 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 --profile=fight-a >"$D/fa.log" 2>&1 &
+  # (World events pinned to the hub: a scheduled vigil in Rootwound spawned mid-stage
+  # depending on the wall clock.)
+  local EV=--world-event=vigil@hub:100000:60
+  gd --quit-after 4500 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
   local A=$!
   sleep 1
-  gd --quit-after 5000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 --profile=fight-b >"$D/fb.log" 2>&1 &
+  gd --quit-after 5000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
   local B=$!
   wait "$A" "$B"
   local AID BID MAXES
@@ -1692,15 +1695,17 @@ rewards() { grep -c "\[event\] reward coins=" "$@" 2>/dev/null | awk -F: '{s+=$N
 
 stage_world-event() {
   start_server
-  # A vigil in Mossgate Walk every 90 s, lasting 80. Alpha is there first, Bravo and Charlie
+  # A vigil in Mossgate Walk every 130 s, lasting 120. Alpha is there first, Bravo and Charlie
   # join mid-event. Charlie is killed mid-event and restarts (resumes its contribution, paid
   # once); Bravo restarts after being paid (not paid again). Waits on log events, not time.
-  local EV=--world-event=vigil@mossgate_walk:90:80
+  # (The window was 80 s: under heavy load the vigil ran out of time, or Bravo's restart came
+  # after the window had closed and so never saw the event it was paid for.)
+  local EV=--world-event=vigil@mossgate_walk:130:120
   local C=(--connect="$URL" --world=event --zone=mossgate_walk --bot --fight --hit-mul=9 --invulnerable "$EV")
   gd --quit-after 90000 -- "${C[@]}" --name=Alpha --profile=ev-a >"$D/ea.log" 2>&1 &
   local A=$!
   # An event Alpha is in from its first seconds (not the tail of one already running).
-  wait_log "$D/ea.log" "\\[event\\] joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" 500 || fail "the event never started for Alpha"
+  wait_log "$D/ea.log" "\\[event\\] joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" 800 || fail "the event never started for Alpha"
   local SLOT
   SLOT=$(grep -o "joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" "$D/ea.log" | tail -1 | grep -o "slot=[0-9]*")
   # Some progress in that event before the others come.
