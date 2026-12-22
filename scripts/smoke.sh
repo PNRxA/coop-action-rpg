@@ -1728,8 +1728,12 @@ stage_world-event() {
   stop_client "$B"
   gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=ev-b >"$D/eb2.log" 2>&1 &
   local B2=$!
+  # (Said on its first tick in the zone: with every foe felled the fight bot wanders out to
+  # Lanternrest within two seconds, so a check on a 5 s log cadence missed it; defect 21.)
   wait_log "$D/eb2.log" "\\[event\\] slot=[0-9]* already paid" 300 || fail "Bravo's restart did not know the event was paid"
-  sleep 2
+  # A few seconds of its session (time to be paid twice, if it were going to be).
+  wait_log "$D/eb2.log" "\\[status\\] t=[4-9]\\." 100 || fail "Bravo's restart stalled"
+  grep -q "\\[event\\] joined $SLOT" "$D/eb2.log" && fail "Bravo's restart took part in an event it was paid for"
   kill "$A" "$CC" "$B2" 2>/dev/null
   wait "$A" "$CC" "$B2" 2>/dev/null
   local AID
