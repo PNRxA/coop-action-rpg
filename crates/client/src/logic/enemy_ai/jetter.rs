@@ -31,7 +31,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         .targets
         .iter()
         .map(|t| *t - V2::new(0.0, CHEST))
-        .filter(|t| (*t - center).length() <= def.aggro)
+        .filter(|t| (*t - center).length() <= b.sight())
         .min_by(|a, c| (*a - center).length().total_cmp(&(*c - center).length()));
     match b.mode {
         Mode::Windup => {
@@ -120,7 +120,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         start_jet(b, s.pos);
         return calm;
     }
-    if b.cd <= 0.0 && d.length() <= ap.range {
+    if b.cd <= 0.0 && d.length() <= b.reach() {
         b.begin_windup(AttackId::InkSpit, ap.windup, t);
         return calm;
     }
@@ -129,7 +129,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     let want = t + V2::new(side * ap.keep_away, -ABOVE);
     let v = want - center;
     let l = v.length();
-    let max = def.chase_speed * fast;
+    let max = b.chase_speed() * fast;
     Drive::fly(if l > 8.0 {
         v * (max.min(l * 2.0) / l)
     } else {

@@ -50,7 +50,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         }
         _ => {}
     }
-    let target = b.nearest(s, def.aggro, 48.0);
+    let target = b.nearest(s, b.sight(), 48.0);
     b.aggro = target.is_some();
     let blocked = b.blocked_ahead(s);
     let Some(t) = target else {
@@ -64,14 +64,14 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     };
     b.mode = Mode::Chase;
     b.face_toward(t.x, s.pos.x);
-    if b.cd <= 0.0 && (t.x - s.pos.x).abs() <= ap.range {
+    if b.cd <= 0.0 && (t.x - s.pos.x).abs() <= b.reach() {
         b.begin_windup(AttackId::Roll, ap.windup, t);
         return brake;
     }
     if blocked || (t.x - s.pos.x).abs() < 24.0 {
         return brake;
     }
-    Drive::ground(f32::from(b.facing) * def.chase_speed * fast)
+    Drive::ground(f32::from(b.facing) * b.chase_speed() * fast)
 }
 
 /// On its back.

@@ -15,17 +15,23 @@ use super::super::math::{V2, approach};
 use super::defs::projectile_def;
 use super::{AttackId, BrainEvent, Drive, EnemyBrain, Mode, Sense};
 
+/// The link: a living partner close by (`r` = 1).
+pub(super) fn link(b: &mut EnemyBrain, s: &Sense) -> Option<V2> {
+    let range = b.def.ai.link_range;
+    let partner = s
+        .partner
+        .filter(|p| (p.x - s.pos.x).abs() <= range && (p.y - s.pos.y).abs() < 48.0);
+    b.r = u8::from(partner.is_some());
+    partner
+}
+
 pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     let dt = s.dt;
     let def = b.def;
     let ap = &def.ai;
     let fast = b.speed_mul();
     let brake = Drive::ground(approach(s.vel.x, 0.0, 900.0 * dt));
-    // The link: a living partner close by.
-    let partner = s
-        .partner
-        .filter(|p| (p.x - s.pos.x).abs() <= ap.link_range && (p.y - s.pos.y).abs() < 48.0);
-    b.r = u8::from(partner.is_some());
+    let partner = link(b, s);
     match b.mode {
         Mode::Windup => {
             b.t -= dt;
@@ -56,7 +62,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         _ => {}
     }
     let blocked = b.blocked_ahead(s);
-    let target = b.nearest(s, def.aggro, 48.0);
+    let target = b.nearest(s, b.sight(), 48.0);
     b.aggro = target.is_some();
     let Some(t) = target else {
         b.mode = Mode::Idle;
@@ -98,7 +104,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         (p.x - next).abs() > ap.link_range * 0.9
     });
     if dx.abs() > ap.range * 0.7 && !blocked && !leaving {
-        return Drive::ground(f32::from(b.facing) * def.chase_speed * fast);
+        return Drive::ground(f32::from(b.facing) * b.chase_speed() * fast);
     }
     brake
 }
