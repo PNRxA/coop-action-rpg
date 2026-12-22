@@ -28,6 +28,8 @@ use crate::nodes::{prefs, theme};
 /// Side of a cell of the collection and of the colour / accessory rows.
 const CELL: f32 = 36.0;
 const GAP: i32 = 2;
+/// Width of an act that shares its row with another.
+const SHARED_W: f32 = 126.0;
 /// Width of the details column's text.
 const TEXT_W: f32 = 312.0;
 const PORTRAIT: Vector2 = Vector2::new(76.0, 76.0);
@@ -259,41 +261,49 @@ impl Game {
             ),
             "HeaderLabel",
         ));
-        for (act, list) in view::by_act() {
-            let title = list.first().map_or(String::new(), |e| view::home(act, e));
-            let mut group = vbox(1);
-            group.add_child(&label(&title, "DimLabel"));
-            let mut cells = hbox(GAP);
-            for e in list {
-                let num = e.num;
-                let mut b = cell(num == m.comp.num);
-                let met = self.comp_met(e);
-                let colour = bond::record(self.acct(), num).colour;
-                let tex: Option<Gd<Texture2D>> = if met {
-                    Companion::frame_icon(num, colour, Row::Idle, 0).map(|t| t.upcast())
-                } else {
-                    Companion::shape_icon(num).map(|t| t.upcast())
-                };
-                if let Some(tex) = tex {
-                    let tint = if met { Color::WHITE } else { SHADOW };
-                    picture(&mut b, &tex, 2.0, tint);
+        for acts in view::act_rows() {
+            let mut line = hbox(0);
+            let shared = acts.len() > 1;
+            for (act, list) in acts {
+                let title = list.first().map_or(String::new(), |e| view::home(act, e));
+                let mut group = vbox(1);
+                if shared {
+                    group.set_custom_minimum_size(Vector2::new(SHARED_W, 0.0));
                 }
-                if !met {
-                    sign(&mut b, "?", 13.0, theme::dim());
-                } else if num == out {
-                    sign(&mut b, "out", CELL - 12.0, theme::COL_ACCENT);
+                group.add_child(&label(&title, "DimLabel"));
+                let mut cells = hbox(GAP);
+                for e in list {
+                    let num = e.num;
+                    let mut b = cell(num == m.comp.num);
+                    let met = self.comp_met(e);
+                    let colour = bond::record(self.acct(), num).colour;
+                    let tex: Option<Gd<Texture2D>> = if met {
+                        Companion::frame_icon(num, colour, Row::Idle, 0).map(|t| t.upcast())
+                    } else {
+                        Companion::shape_icon(num).map(|t| t.upcast())
+                    };
+                    if let Some(tex) = tex {
+                        let tint = if met { Color::WHITE } else { SHADOW };
+                        picture(&mut b, &tex, 2.0, tint);
+                    }
+                    if !met {
+                        sign(&mut b, "?", 13.0, theme::dim());
+                    } else if num == out {
+                        sign(&mut b, "out", CELL - 12.0, theme::COL_ACCENT);
+                    }
+                    b.signals()
+                        .focus_entered()
+                        .connect_other(&gd, move |g: &mut Self| g.comp_choose(num));
+                    b.signals()
+                        .pressed()
+                        .connect_other(&gd, move |g: &mut Self| g.comp_enter(num));
+                    cells.add_child(&b);
+                    m.widgets.insert(Focus::Comp(num), b.upcast());
                 }
-                b.signals()
-                    .focus_entered()
-                    .connect_other(&gd, move |g: &mut Self| g.comp_choose(num));
-                b.signals()
-                    .pressed()
-                    .connect_other(&gd, move |g: &mut Self| g.comp_enter(num));
-                cells.add_child(&b);
-                m.widgets.insert(Focus::Comp(num), b.upcast());
+                group.add_child(&cells);
+                line.add_child(&group);
             }
-            group.add_child(&cells);
-            left.add_child(&group);
+            left.add_child(&line);
         }
         row.add_child(&left);
 
@@ -582,10 +592,10 @@ impl Game {
         link(&tab, Side::BOTTOM, &chosen);
         let first = [Focus::CompEdit(0), Focus::CompAct(0)];
         let first = first.iter().find_map(|f| w.get(f)).cloned();
-        let acts = view::by_act();
-        for (i, (_, list)) in acts.iter().enumerate() {
-            let cells: Vec<_> = list
+        for (i, row) in view::act_rows().iter().enumerate() {
+            let cells: Vec<_> = row
                 .iter()
+                .flat_map(|(_, list)| list)
                 .filter_map(|e| w.get(&Focus::Comp(e.num)))
                 .collect();
             if i == 0 {

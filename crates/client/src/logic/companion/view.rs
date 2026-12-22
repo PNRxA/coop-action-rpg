@@ -22,6 +22,22 @@ pub fn by_act() -> Vec<(u8, Vec<&'static CosExtra>)> {
         .collect()
 }
 
+/// An act and the companions whose home it is.
+pub type Act = (u8, Vec<&'static CosExtra>);
+
+/// The acts as the tab shows them, one to a row; two with no more than two companions each share one
+/// (there is room for five rows).
+pub fn act_rows() -> Vec<Vec<Act>> {
+    let mut rows: Vec<Vec<Act>> = Vec::new();
+    for act in by_act() {
+        match rows.last_mut() {
+            Some(r) if r.len() == 1 && r[0].1.len() <= 2 && act.1.len() <= 2 => r.push(act),
+            _ => rows.push(vec![act]),
+        }
+    }
+    rows
+}
+
 /// The place a companion comes from.
 pub fn place(e: &CosExtra) -> &'static str {
     match e.biome.as_deref().and_then(Biome::parse) {
@@ -195,6 +211,14 @@ mod tests {
             assert!(list.iter().all(|e| place(e) == place(list[0])));
             assert!(list.iter().all(|e| e.biome.is_some()));
         }
+    }
+
+    #[test]
+    fn the_tab_has_room_for_every_act() {
+        let rows = act_rows();
+        assert!(rows.len() <= 5, "{} rows", rows.len());
+        let flat: Vec<u8> = rows.iter().flatten().map(|(a, _)| *a).collect();
+        assert_eq!(flat, by_act().iter().map(|(a, _)| *a).collect::<Vec<_>>());
     }
 
     #[test]
