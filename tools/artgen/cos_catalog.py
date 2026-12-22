@@ -378,7 +378,7 @@ COMPANION_HINTS = {   # where to find them, for the Companions tab (the rest: `h
     "vigil_owl": "See a world event through to its goal",
     "geode_urchin": "Stonehorns and Driplurks of the Crystal Caverns shelter it",
     "thistle_wren": "Nests where the Galewell's Galeshrikes hunt",
-    "kiteling": "Farthing is short of change, somewhere up in Upside Row. Help them look",
+    "kiteling": "Farthing's kite needs a weight. Find Farthing first, then ask what they are folding",
     "ink_bat": "It likes to be in pictures with friends",
 }
 

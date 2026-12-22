@@ -1717,6 +1717,64 @@ fn choices_change_rewards_and_lines() {
     assert_ne!(plain, spark);
 }
 
+/// Leaving a talk after a choice and coming back to choose again: only the last answer is kept.
+#[test]
+fn an_act_six_choice_takes_back_the_other_one() {
+    let cat = quests();
+    for (id, flags) in [
+        ("farthing_meet", ["farthing_hand", "farthing_stone"]),
+        ("edda_truth", ["owned_tilt", "stood_by_lights"]),
+    ] {
+        let mut lines = cat.dialogues[id].lines.iter();
+        let choices = &lines.find(|l| l.choices.len() == 2).unwrap().choices;
+        for (first, last) in [(0, 1), (1, 0)] {
+            let mut sim = Sim::new(cat);
+            for c in [first, last] {
+                for e in &choices[c].effects {
+                    sim.apply(e);
+                }
+                assert!(sim.s.flag(flags[c]), "{id}: {}", flags[c]);
+            }
+            assert!(!sim.s.flag(flags[first]), "{id}: {}", flags[first]);
+        }
+    }
+}
+
+/// Act 6 talks met at odd moments don't contradict the story.
+#[test]
+fn act_six_talks_fit_the_moment() {
+    let cat = quests();
+    let w = Mock::new();
+    let mut s = QuestSave::default();
+    let line = |s: &QuestSave, id: &str, node: Option<&str>| {
+        let lines = &cat.dialogues[id].lines;
+        let at = lines.iter().position(|l| l.id.as_deref() == node).unwrap();
+        let (mut run, _) = Run::start(cat, id).unwrap();
+        run.line = at;
+        run.view(cat, s, &w).unwrap()
+    };
+    // Edda, reached before the quest that introduces her: busy, and nothing to ask her yet.
+    let stranger = line(&s, "edda_greet", None);
+    assert_eq!(stranger.choices.len(), 1, "{:?}", stranger.choices);
+    s.flags.insert("edda_met".into());
+    let known = line(&s, "edda_greet", None);
+    assert_ne!(stranger.text, known.text);
+    assert_eq!(known.choices.len(), 5);
+    // Fen's offer, before and after everyone has come down.
+    let floating = line(&s, "fen_greet", Some("offer_night_bells")).text;
+    s.flags.insert("balance_level".into());
+    assert_ne!(
+        floating,
+        line(&s, "fen_greet", Some("offer_night_bells")).text
+    );
+    // Farthing tells of Bran knocking back only once he has.
+    let news = |s: &QuestSave| line(s, "farthing_greet", Some("learned")).text;
+    s.flags.insert("farthing_home".into());
+    assert!(!news(&s).contains("knock"));
+    s.flags.insert("keel_even".into());
+    assert!(news(&s).contains("knock"));
+}
+
 #[test]
 fn objective_text_and_key_tokens() {
     let cat = quests();

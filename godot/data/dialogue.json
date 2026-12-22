@@ -1845,6 +1845,14 @@
       {
        "say": "Later."
       }
+     ],
+     "alt": [
+      {
+       "when": {
+        "flag": "balance_level"
+       },
+       "say": "On the beds, at last. Holding on to the bedposts. There's a flower for it, duskbell, so heavy it hangs its head. It grows where you've been. Three."
+      }
      ]
     }
    ]
@@ -4184,6 +4192,9 @@
        "say": "Take my hand.",
        "do": [
         {
+         "unflag": "farthing_stone"
+        },
+        {
          "flag": "farthing_hand"
         }
        ],
@@ -4192,6 +4203,9 @@
       {
        "say": "Put this stone in your pocket.",
        "do": [
+        {
+         "unflag": "farthing_hand"
+        },
         {
          "flag": "farthing_stone"
         }
@@ -4348,6 +4362,9 @@
        "say": "I did. I didn't think.",
        "do": [
         {
+         "unflag": "stood_by_lights"
+        },
+        {
          "flag": "owned_tilt"
         }
        ],
@@ -4356,6 +4373,9 @@
       {
        "say": "I did. I'd do it again.",
        "do": [
+        {
+         "unflag": "owned_tilt"
+        },
         {
          "flag": "stood_by_lights"
         }
@@ -4564,6 +4584,14 @@
      "alt": [
       {
        "when": {
+        "not": {
+         "flag": "edda_met"
+        }
+       },
+       "say": "Forty-one. Forty-two. Not now, whoever you are, I'm counting. ...Forty-one."
+      },
+      {
+       "when": {
         "flag": "keel_even"
        },
        "say": "Level. I check it four times a day, for the pleasure. What do you need?"
@@ -4686,18 +4714,30 @@
       },
       {
        "say": "Why do I weigh less over there?",
+       "when": {
+        "flag": "edda_met"
+       },
        "goto": "hollows"
       },
       {
        "say": "What lives down here?",
+       "when": {
+        "flag": "edda_met"
+       },
        "goto": "foes"
       },
       {
        "say": "Where are the other sixty?",
+       "when": {
+        "flag": "edda_met"
+       },
        "goto": "others"
       },
       {
        "say": "What is this place?",
+       "when": {
+        "flag": "edda_met"
+       },
        "goto": "place"
       },
       {
@@ -4940,9 +4980,15 @@
      "alt": [
       {
        "when": {
-        "flag": "farthing_home"
+        "flag": "keel_even"
        },
        "say": "Bran's anvil goes tick, tick! And then he goes knock, knock! And then he says 'dust in here', and there isn't any!"
+      },
+      {
+       "when": {
+        "flag": "farthing_home"
+       },
+       "say": "Stairs go both ways! It's the same stairs! You just turn round! Nobody told me. I found it out by turning round!"
       }
      ]
     },
