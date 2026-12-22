@@ -92,7 +92,7 @@ pub struct EnemyNode {
     aura: Option<Gd<Polygon2D>>,
     /// The line a hanging boss (the Counterpoise) is drawn on, from the top of its cell up into the
     /// rock: outline and core, and where it leaves each frame (px from the feet; none: snapped).
-    hung: Option<([Gd<Line2D>; 2], Vec<Option<f32>>)>,
+    hung: Option<([Gd<Line2D>; 3], Vec<Option<f32>>)>,
     /// Boss ground warning under the slam.
     ground_warn: Option<SheetSprite>,
     /// Aim line of line attacks (rake, hook, swoop, a squall's drop) during their telegraph.
@@ -434,7 +434,12 @@ impl EnemyNode {
 
         if def.is_boss() && def.ai.boss.style == "scales" {
             let tops = self.sprite.as_ref().map(line_tops).unwrap_or_default();
-            let lines = [(4.0, [21, 15, 34]), (2.0, [220, 210, 196])].map(|(w, [r, g, b])| {
+            let lines = [
+                (4.0, [21, 15, 34]),
+                (2.0, [220, 210, 196]),
+                (2.0, [220, 210, 196]),
+            ]
+            .map(|(w, [r, g, b])| {
                 let mut l = Line2D::new_alloc();
                 l.set_width(w);
                 l.set_default_color(Color::from_rgba8(r, g, b, 255));
@@ -445,6 +450,10 @@ impl EnemyNode {
                 l.set_visible(false);
                 l
             });
+            // (The last one bridges the outline that closes the drawn line at the top of its cell.)
+            let mut lines = lines;
+            lines[2].set_z_as_relative(true);
+            lines[2].set_z_index(1);
             self.hung = Some((lines, tops));
         }
 
@@ -1335,14 +1344,19 @@ impl EnemyNode {
                 .copied()
                 .flatten()
                 .filter(|_| alive);
-            for l in lines {
+            // It hangs from one point over its feet: a leaning pose leans the line, not the ceiling.
+            let up = Vector2::new(0.0, -620.0);
+            for (n, l) in lines.iter_mut().enumerate() {
                 l.set_visible(top.is_some());
                 if let Some(x) = top {
-                    let x = x * facing + shake;
-                    l.set_points(&PackedVector2Array::from([
-                        Vector2::new(x, -157.0),
-                        Vector2::new(x, -620.0),
-                    ]));
+                    let at = Vector2::new(x * facing + shake, -157.0);
+                    let to = if n == 2 { at.lerp(up, 0.02) } else { up };
+                    let from = if n == 2 {
+                        at + Vector2::new(0.0, 4.0)
+                    } else {
+                        at
+                    };
+                    l.set_points(&PackedVector2Array::from([from, to]));
                 }
             }
         }
@@ -1505,6 +1519,11 @@ impl EnemyNode {
         }
         if let (Some(m), Some(l)) = (&mut self.rim_mat, &look) {
             set_rim(m, l);
+        }
+        if let Some((lines, _)) = &mut self.hung {
+            // (The line's outline tells what the boss's does.)
+            let [r, g, b] = look.as_ref().map_or([0.08, 0.06, 0.13], |l| l.color);
+            lines[0].set_default_color(Color::from_rgb(r, g, b));
         }
         if telegraph && let (Some(w), Some(l)) = (&mut self.warn, &look) {
             let [r, g, b] = l.color;

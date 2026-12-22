@@ -452,15 +452,16 @@ impl Game {
             if !s.enc.threads.contains_key(&id) {
                 let mut l = BeadLine::new_alloc();
                 l.set_z_index(4);
+                l.bind_mut().set_cord(Color::from_rgba8(232, 64, 72, 255));
                 s.enc.root.clone().add_child(&l);
                 s.enc.threads.insert(id, l);
             }
             let Some(l) = s.enc.threads.get_mut(&id) else {
                 continue;
             };
-            // Oxblood; thin and reaching while it is being tied.
+            // Red; fainter and reaching while it is being tied.
             let a = if k >= 1.0 { 1.0 } else { 0.55 };
-            l.set_modulate(Color::from_rgba(1.0, 0.45, 0.45, a));
+            l.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
             let end = from.lerp(to, k);
             let pts = vec![crate::nodes::gv(from), crate::nodes::gv(end)];
             l.bind_mut().set_line(pts, false, dt);

@@ -2291,7 +2291,7 @@
       "name": "Lintelhob",
       "archetype": "bearer",
       "sprite": "lintelhob",
-      "warn_at": [0, -40],
+      "warn_at": [0, -34],
       "size": [
         28,
         26
@@ -2430,7 +2430,7 @@
       "name": "The Assayer",
       "archetype": "blinker",
       "sprite": "assayer",
-      "warn_at": [0, -60],
+      "warn_at": [0, -52],
       "size": [
         18,
         40
@@ -2506,7 +2506,7 @@
       "name": "The Counterpoise",
       "archetype": "boss",
       "sprite": "counterpoise",
-      "warn_at": [-26, -132],
+      "warn_at": [-30, -132],
       "size": [
         56,
         84
