@@ -163,6 +163,7 @@ ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills
 ranged-arbalest|120||solo bot with an arbalest: Throughbolts through more than one foe, kills
 ranged-sling|120||solo bot with a sling: hits off a bounce, Shatterstone splinters, kills
 ranged-gate|120||real keys: shots stop at a closed gate and fly through once it is open; they pass a sleeping boss and stop at its sealed gate
+aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and a shrine; Up with an attack (before, with or after it) opens nothing, Up alone does
 ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
 "
@@ -723,6 +724,32 @@ stage_ranged-sling() {
 shot_ends() { # log from to
   sed -n "/^\[dev\] $2/,/^\[dev\] $3/p" "$1" | grep "\[ranged\] ended" | sed -E 's/.*how=([a-z]+) at=\((-?[0-9]+),.*/\1 \2/'
 }
+stage_aim-up() {
+  # Wick stands at x 376, the shrine at x 440. Before: Up a few frames ahead of the attack
+  # opened both.
+  local w at L n
+  for w in bow blade; do
+    for at in 24,24:Npc 27,24:Prop; do
+      L="$D/$w-${at#*:}.log"
+      gd --quit-after 1800 -- --solo $([ "$w" = bow ] && echo --weapon=bow) --zone=hub --quest-at="${at%:*}" --profile="aim-$w" \
+        --input-script="$ROOT/scripts/input/aim_up.txt" >"$L" 2>&1
+      n=$(sed -n '/\[input\] aims/,/\[input\] uses/p' "$L" | grep -c "\[interact\]")
+      [ "$n" = 0 ] || fail "$w: Up with an attack used the ${at#*:} $n time(s)"
+      if [ "$w" = bow ]; then
+        n=$(grep -c "\[ranged\] loosed" "$L")
+      else
+        n=$(grep "\[input\] state aimed" "$L" | grep -oE "swings=[0-9]+" | cut -d= -f2)
+      fi
+      [ "${n:-0}" -ge 6 ] || fail "$w: only ${n:-0} attacks beside the ${at#*:}"
+      grep "\[input\] state aimed" "$L" | grep -q "screen=none" || fail "$w: a screen is open after aiming"
+      for k in key dpad stick; do
+        grep "\[input\] state $k:" "$L" | grep -q "screen=overlay" || fail "$w: Up alone ($k) did not use the ${at#*:}"
+      done
+      no_errors "$L" || fail "errors in $L"
+    done
+  done
+}
+
 stage_ranged-gate() {
   # Mossgate's old gate is the cell x 176-192; the archer stands right of it.
   local L="$D/lever.log" n

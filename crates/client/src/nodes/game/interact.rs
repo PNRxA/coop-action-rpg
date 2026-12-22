@@ -6,7 +6,7 @@ use godot::classes::Input;
 use godot::prelude::*;
 
 use super::{Game, Session};
-use crate::logic::interact::{self, Candidate, Verdict};
+use crate::logic::interact::{self, Candidate, UpKeys, Verdict};
 
 impl Game {
     pub(super) fn interact_tick(&mut self, s: &mut Session) {
@@ -26,6 +26,7 @@ impl Game {
             && !self.prof_busy(s);
         if !free {
             s.interact = Verdict::default();
+            s.interact_up.drop_press();
             return;
         }
         let mut cands: Vec<Candidate> = Vec::new();
@@ -56,18 +57,23 @@ impl Game {
             }
         }
         let target = interact::pick(feet, facing, &cands);
-        // Up is also the up-slash's aim: Up pressed with Attack (or mid-swing) is a slash, not
-        // "open the camp-fire" (a fight next to a station used to open its screen).
+        // Up is also the up-slash's and the shot's aim: `UpPress` tells which one this is.
         let i = Input::singleton();
-        // The same for a drawn bow or a held aim.
-        let slashing = i.is_action_pressed("attack")
-            || s.player.bind().swing_age().is_some()
-            || s.ranged.aiming();
-        let pressed =
-            target.is_some() && !self.opts.bot && !slashing && i.is_action_just_pressed("move_up");
-        if pressed && let Some(t) = target {
+        let keys = UpKeys {
+            pressed: i.is_action_just_pressed("move_up") && !self.opts.bot,
+            held: i.is_action_pressed("move_up"),
+            attacking: i.is_action_pressed("attack")
+                || s.player.bind().swing_age().is_some()
+                || s.ranged.aiming(),
+            ranged: s.ranged.wielded(),
+        };
+        let used = s.interact_up.step(s.time, keys, target);
+        if let Some(t) = used {
             godot_print!("[interact] {:?} #{}", t.source, t.index);
         }
-        s.interact = Verdict { target, pressed };
+        s.interact = Verdict {
+            target: used.or(target),
+            pressed: used.is_some(),
+        };
     }
 }

@@ -61,5 +61,9 @@ Implementation: `crates/client/src/logic/bindings.rs` (the action table; default
 - Slashing an enemy projectile strikes it down; catching it right at the start of a swing
   deflects it back at the enemies.
 - Dashing gives brief invulnerability; attacks are buffered.
+- Up beside a townsperson, a station or a shrine: with an attack it aims, alone it uses. It counts as
+  aim while Attack is down or a swing, a draw or the aim key is on, up to 0.12 s after, and when
+  Attack follows within 0.075 s. That short wait is there for every Up. With a ranged weapon in
+  hand a held Up is aim for longer: it uses when you let go, or after 0.25 s.
 - Ranged weapons ([RANGED.md](RANGED.md)): with a bow every press is an arrow; with an arbalest or a
   sling hold to draw and let go. A dash breaks a draw. No pogo from a shot.

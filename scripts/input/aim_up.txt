@@ -1,0 +1,68 @@
+# Smoke stage "aim-up": beside something Up would use (a townsperson, a shrine; the stage puts
+# the player there and picks the weapon). Up with an attack is aim and uses nothing, in any
+# order; Up alone does. Keyboard, then a gamepad (X=2, D-pad up=11, left stick up = axis 1 at -1).
+wait 4.0
+log aims
+down J               # attack held, then Up
+wait 0.2
+down W
+wait 0.3
+up W
+up J
+wait 0.8
+down W               # both at once
+down J
+wait 0.1
+up J
+up W
+wait 0.8
+down W               # Up a moment ahead of the attack
+wait 0.04
+down J
+wait 0.1
+up J
+up W
+wait 0.8
+key J                # Up between two attacks
+wait 0.1
+down W
+wait 0.1
+key J
+up W
+wait 0.8
+down L               # the aim key (a bow's), then Up
+down J
+wait 0.1
+down W
+wait 0.3
+up J
+up W
+wait 0.1
+up L
+wait 0.8
+paddown 2            # gamepad: X held, then the stick up
+wait 0.1
+axis 1 -1.0 0.3
+padup 2
+wait 0.8
+paddown 11           # D-pad up a moment ahead of X
+wait 0.04
+pad 2 0.1
+padup 11
+wait 0.8
+state aimed
+log uses
+key W                # Up alone
+wait 0.8
+state key
+key Escape
+wait 0.8
+pad 11               # D-pad up alone
+wait 0.8
+state dpad
+key Escape
+wait 0.8
+axis 1 -1.0 0.1      # the stick alone
+wait 0.8
+state stick
+quit
