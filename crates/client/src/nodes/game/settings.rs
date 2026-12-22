@@ -158,7 +158,7 @@ impl Game {
             root.add_child(&bg);
         }
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(0.02, 0.01, 0.05, 0.6));
+        dim.set_color(theme::alpha(theme::COL_SHADE, 0.6));
         dim.set_size(Vector2::new(640.0, 360.0));
         dim.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&dim);
@@ -326,6 +326,7 @@ impl Game {
             pct2.set_text(&format!("{:.0}%", v * 100.0));
             on_change(v);
         });
+        theme::show_focus(&slider);
         row.add_child(&slider);
         row.add_child(&pct);
         body.add_child(&row);
@@ -867,6 +868,7 @@ impl Game {
             dz_pct2.set_text(&format!("{:.0}%", v * 100.0));
             prefs::update(|s| s.input.deadzone = v as f32);
         });
+        theme::show_focus(&dz);
         pad.add_child(&dz);
         pad.add_child(&dz_pct);
         self.settings_widget("deadzone".into(), dz.upcast());
@@ -886,6 +888,7 @@ impl Game {
             // A short buzz so the strength can be felt.
             prefs::rumble(0.5, 0.5, 0.2);
         });
+        theme::show_focus(&vib);
         pad.add_child(&vib);
         pad.add_child(&vib_pct);
         self.settings_widget("vibration".into(), vib.upcast());
@@ -930,6 +933,7 @@ impl Game {
                     let bind = b.slots(dev)[slot];
                     let capturing = self.settings.capture == Some((d.id, dev, slot));
                     let mut btn = Button::new_alloc();
+                    btn.set_theme_type_variation("GridButton");
                     ui::add_sounds(&btn);
                     btn.set_custom_minimum_size(Vector2::new(56.0, 16.0));
                     btn.set_clip_text(true);
@@ -958,7 +962,8 @@ impl Game {
                     self.settings_widget(format!("bind:{}:{dev:?}:{slot}", d.id), btn.upcast());
                 }
             }
-            let reset = ui::button("Reset");
+            let mut reset = ui::button("Reset");
+            reset.set_theme_type_variation("GridButton");
             let id = d.id;
             reset
                 .signals()
@@ -986,7 +991,7 @@ impl Game {
             "Reset all to defaults"
         });
         if self.settings.confirm_reset {
-            all.add_theme_color_override("font_color", theme::COL_BAD);
+            all.add_theme_color_override("font_color", theme::bad());
         }
         all.signals().pressed().connect_other(&gd, |g: &mut Self| {
             if g.settings.confirm_reset {

@@ -43,6 +43,8 @@ pub struct QuestHud {
     folded: bool,
     suppressed: bool,
     mode: crate::logic::prefs::TrackerMode,
+    /// Colour of finished lines (Settings -> Status colours) in the list as built.
+    good: Color,
 }
 
 fn label(text: &str, color: Color) -> Gd<Label> {
@@ -52,13 +54,10 @@ fn label(text: &str, color: Color) -> Gd<Label> {
     l.set_theme_type_variation("BodyLabel");
     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     l.add_theme_color_override("font_color", color);
-    l.add_theme_color_override(
-        "font_outline_color",
-        Color::from_rgba(0.02, 0.02, 0.05, 1.0),
-    );
+    l.add_theme_color_override("font_outline_color", theme::COL_INK);
     l.add_theme_constant_override("outline_size", 2);
     crate::nodes::theme::text_shadow(&mut l);
-    l.add_theme_constant_override("line_spacing", 0);
+    l.add_theme_constant_override("line_spacing", 1);
     l.set_mouse_filter(MouseFilter::IGNORE);
     l
 }
@@ -76,7 +75,7 @@ impl QuestHud {
         panel.set_mouse_filter(MouseFilter::IGNORE);
         let mut list = VBoxContainer::new_alloc();
         list.set_custom_minimum_size(Vector2::new(WIDTH, 0.0));
-        list.add_theme_constant_override("separation", 0);
+        list.add_theme_constant_override("separation", 1);
         list.set_mouse_filter(MouseFilter::IGNORE);
         panel.add_child(&list);
         root.add_child(&panel);
@@ -108,6 +107,7 @@ impl QuestHud {
             folded: false,
             suppressed: false,
             mode: crate::logic::prefs::TrackerMode::Auto,
+            good: theme::good(),
         }
     }
 
@@ -176,7 +176,7 @@ impl QuestHud {
             for (text, done, optional) in &t.lines {
                 let mark = if *done { "+" } else { "-" };
                 let color = if *done {
-                    theme::COL_GOOD.darkened(0.2)
+                    theme::good().darkened(0.2)
                 } else if *optional {
                     theme::COL_DIM
                 } else {
@@ -205,6 +205,10 @@ impl QuestHud {
         if mode != self.mode {
             self.mode = mode;
             self.folded = false;
+            self.rebuild();
+        }
+        if self.good != theme::good() {
+            self.good = theme::good();
             self.rebuild();
         }
         self.idle += dt;

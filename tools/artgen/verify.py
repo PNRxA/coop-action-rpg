@@ -316,9 +316,14 @@ for k, v in pm.items():
 info.append(f"props: {len(pm)}")
 
 # --- fonts -------------------------------------------------------------------
+import font as FO  # noqa: E402
+import redraw  # noqa: E402
+from redraw import ui_frames  # noqa: E402
+FULL = {k: FO.STYLES[k][0] for k in FO.STYLES}  # the old fixed advance: layouts are sized for it
 fm = jload("fonts/fonts.json")
 for k, v in fm.items():
     a = load(f"fonts/{k}.png")
+    style = k.removeprefix("pixel_font_")
     cw, ch = v["cell"]
     if a.shape[:2] != (v["rows"] * ch, v["columns"] * cw):
         errs.append(f"{k}: size")
@@ -329,6 +334,21 @@ for k, v in fm.items():
         has = a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, 3].any()
         if (chh != " ") != has:
             errs.append(f"{k}: glyph {chh!r} empty={not has}")
+        ink = (a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, :3] == 255).all(-1) & \
+            (a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, 3] == 255)
+        if chh in "gjpqy" and not ink[v["ascent"]:].any():
+            errs.append(f"{k}: {chh!r} has no descender")
+        if (chh.isdigit() or chh.isupper()) and ink[v["ascent"]:].any():
+            errs.append(f"{k}: {chh!r} goes below the baseline")
+        pen = v["advances"][i]
+        if not 0 < pen <= FULL[style] or ink[:, pen + ("outline" in style):].any():
+            errs.append(f"{k}: advance {pen} of {chh!r}: wider than the cell or narrower than the ink")
+    if len({v["advances"][v["char_order"].index(d)] for d in "0123456789"}) != 1:
+        errs.append(f"{k}: digits differ in width")
+    with open(os.path.join(ROOT, "fonts", k + ".png.import")) as f:
+        text = f.read()
+    if FO.import_text(style, text) != text:
+        errs.append(f"{k}: spacing in the .import file is stale (run generate.py font)")
 info.append(f"fonts: {len(fm)}")
 
 # --- ui singles ----------------------------------------------------------------
@@ -340,6 +360,20 @@ for k, v in ui["nine_slice"].items():
 mb = load("ui/menu_background.png")
 if mb.shape[:2] != (360, 640) or (mb[..., 3] < 255).any():
     errs.append("menu_background must be opaque 640x360")
+
+# --- every piece of the interface is drawn: the right size, not empty ----------
+FIXED = {"hud_portrait": (30, 30), "hud_portrait_back": (22, 22), "ability_slot": (22, 22), "status_frame": (14, 14),
+         "cooldown_mask": (16, 16)}
+for rel in sorted(k for k in redraw.tables()["FILES"] if k.startswith("ui/")):
+    name = rel[3:-4]
+    a = load(rel)
+    if not a[..., 3].any():
+        errs.append(f"{rel}: empty")
+    if name in FIXED and (a.shape[1], a.shape[0]) != FIXED[name]:
+        errs.append(f"{rel}: size {a.shape[1]}x{a.shape[0]}, the engine expects {FIXED[name]}")
+    margins = ui_frames.PIECES.get(name, (None, None))[1]
+    if margins and (a.shape[1] <= margins[0] + margins[2] or a.shape[0] <= margins[1] + margins[3]):
+        errs.append(f"{rel}: 9-slice margins too big")
 
 # --- front-end / HUD art (frontend_art.py) ------------------------------------
 fe = jload("ui/frontend.json")

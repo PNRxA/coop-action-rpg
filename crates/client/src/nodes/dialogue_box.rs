@@ -40,6 +40,7 @@ pub fn portrait(key: &str, frame: u32) -> Option<Gd<Texture2D>> {
 
 pub struct DialogueBox {
     root: Gd<Control>,
+    panel: Gd<PanelContainer>,
     portrait: Gd<TextureRect>,
     name: Gd<Label>,
     role: Gd<Label>,
@@ -123,6 +124,7 @@ impl DialogueBox {
         layer.add_child(&root);
         Self {
             root,
+            panel,
             portrait,
             name,
             role,
@@ -238,6 +240,11 @@ impl DialogueBox {
         self.hint.add_child(&row);
         let row = glyphs::prompt_row("dash", "Leave", theme::COL_DIM);
         self.hint.add_child(&row);
+    }
+
+    /// The y below the box (it grows with its choices).
+    pub fn bottom(&self) -> f32 {
+        self.panel.get_position().y + self.panel.get_size().y
     }
 
     pub fn text(&self) -> String {

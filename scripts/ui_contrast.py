@@ -16,28 +16,28 @@ background is reported so lit spots behind HUD strips show up.
 from __future__ import annotations
 
 import os
+import re
 import sys
 
 import numpy as np
 from PIL import Image
 
-# Theme text colours (nodes/theme.rs), 0..255.
-COLOURS = {
-    "text": (235, 235, 224),
-    "dim": (158, 163, 179),
-    "accent": (255, 214, 102),
-    "hint": (140, 240, 224),
-    "good": (115, 230, 115),
-    "bad": (242, 102, 97),
-    # Key names in running text, the gamepad / XP blue.
-    "key": (250, 235, 166),
-    "xp": (89, 166, 255),
-    # Settings -> Access -> High contrast (theme::HC_TEXT / HC_DIM).
-    "hc_text": (255, 255, 255),
-    "hc_dim": (214, 219, 235),
-}
+THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "crates", "client", "src", "nodes", "theme.rs")
+NAMES = {"text": "COL_TEXT", "dim": "COL_DIM", "accent": "COL_ACCENT", "hint": "COL_HINT", "good": "COL_GOOD",
+         "bad": "COL_BAD", "key": "COL_KEY", "xp": "COL_XP", "chat": "COL_CHAT",
+         "hc_text": "HC_TEXT", "hc_dim": "HC_DIM"}   # hc_*: Settings -> Access -> High contrast
+
+
+def theme_colours():
+    """The text colours, 0..255, read from nodes/theme.rs (`const NAME: Color = rgb(0xRRGGBB);`)."""
+    with open(THEME) as f:
+        consts = dict(re.findall(r"const (\w+): Color = rgb\(0x([0-9a-f]{6})\);", f.read()))
+    return {k: tuple(int(consts[v][i:i + 2], 16) for i in (0, 2, 4)) for k, v in NAMES.items()}
+
+
+COLOURS = theme_colours()
 TARGET = {"text": 4.5, "dim": 3.0, "accent": 4.5, "hint": 4.5, "good": 3.0, "bad": 3.0,
-          "key": 4.5, "xp": 3.0, "hc_text": 7.0, "hc_dim": 4.5}
+          "key": 4.5, "xp": 3.0, "chat": 4.5, "hc_text": 7.0, "hc_dim": 4.5}
 
 
 def lum(rgb):
@@ -60,8 +60,11 @@ def measure(path):
         m = np.all(np.abs(im - np.array(c)) <= 6, axis=-1)
         masks[name] = m
         all_text |= m
+    # A screen is either in normal or in high-contrast colours; the other set only matches art
+    # (white glints, stars).
+    hc = masks["hc_text"].sum() + masks["hc_dim"].sum() > masks["text"].sum() + masks["dim"].sum()
     for name, m in masks.items():
-        if m.sum() < 40:
+        if m.sum() < 40 or name in (("text", "dim") if hc else ("hc_text", "hc_dim")):
             continue
         ring = np.zeros_like(m)
         for dy in (-2, -1, 0, 1, 2):
@@ -72,8 +75,10 @@ def measure(path):
         if len(bg) == 0:
             continue
         lb = lum(bg)
-        # Outline ink (near-black) belongs to the glyph, not the background.
-        lb = lb[lb > 0.004] if (lb > 0.004).sum() > 20 else lb
+        # Outline ink (near-black) belongs to the glyph, not the background - unless nearly all of
+        # the ring is that dark: then the text stands on a black surface.
+        lit = lb > 0.004
+        lb = lb[lit] if lit.mean() > 0.25 else lb
         lt = float(lum(np.array(COLOURS[name])))
         med = float(np.median(lb))
         worst = float(lb.max()) if lt < 0.5 else float(lb.min())

@@ -293,7 +293,7 @@ frame above its glow; parameters from `logic/telegraph_look.rs`), `soft_light.gd
 and props, see *Lighting*) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
 (emissive) under the lighting.
 
-## UI (suggested)
+## UI
 
 All UI styling is in `crates/client/src/nodes/theme.rs`; these files are picked up automatically
 when present (missing ones fall back to flat colours):
@@ -302,15 +302,14 @@ when present (missing ones fall back to flat colours):
 - `ui/font.fnt` / `font.ttf` / `font.otf` — pixel font, used at 8/10/16 px; otherwise the
   generated `fonts/pixel_font_regular.png` is used (imported as an image font through its
   `.import` file: importer `font_data_image`, 16x6 cells, chars 32-126, integer scaling).
-- `ui/panel.png` (6 px margins), `ui/button_normal|hover|pressed.png` (5 px), `ui/slot.png` —
-  9-slice textures. Rarity slot frames: `ui/slot_<rarity>.png` when present, else `slot.png`
-  tinted with the rarity colour.
+- The nine-slices (windows, buttons, tabs, slots, `ui/kit/*`): drawn in `redraw/ui_frames.py`, margins in
+  `ui/ui.json` and `ui/kit/kit.json`, listed with their use in [UI.md](UI.md#the-kit).
 - `ui/items/item_<id>.png` — 16×16 item icons by item id (e.g. `item_103.png`), else the cell
   of `ui/icons.png` named in `ui.json` (gear by its look `<slot>_<NN>`, potions/materials by
   name). The atlas: list of cells `tools/artgen/icon_names.py`, drawings `redraw/icons_*.py`, rules
   [ART_STYLE.md](ART_STYLE.md) section 13.
-- HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana.png`
-  (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`); the older flat `HpBar`/`XpBar`/`CdBar`
+- HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana|kindle.png`
+  (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`, `HudKindleBar`); the older flat `HpBar`/`XpBar`/`CdBar`
   styles remain for the party list and menus.
 - Front end / HUD art (`tools/artgen/frontend_art.py`, described in `ui/frontend.json`, checked by
   `verify.py`): `keycap.png` (9-slice key cap, the key name is drawn in-engine),
@@ -320,10 +319,14 @@ when present (missing ones fall back to flat colours):
   `cooldown_mask.png` (radial sweep), `status_frame.png`, `hud_icons.png` (10x10: coin, points,
   fury, solo, online, connecting, host, zone, offline, chat, potion), `emotes.png` (18x18 speech
   bubbles, index = emote id in `logic/social.rs`), `chat_bubble.png` + `chat_tail.png`,
-  `wheel_slot(_active).png`, `card(_selected).png` (save slots), `title_emblem.png`,
-  `title_divider.png`. The title screen and character select reuse `menu_background.png`.
+  `wheel_slot(_active).png`, `card(_selected).png` (save slots), `title_logo.png`
+  (236x84 wordmark, `redraw/ui_title.py`). Every front-end screen and the letterbox border use
+  `menu_background.png` (same file; left 260 px dark for the menu, light spots mirrored in
+  `nodes/title_fx.rs`).
 - Fonts: `pixel_font_bold.png` and `pixel_font_outline.png` are imported as image fonts too
-  (`font_data_image`, like the regular one).
+  (`font_data_image`, like the regular one). Spacing and kerning are the `character_ranges` and
+  `kerning_pairs` lines of the `.import` files; `generate.py font` writes them, so change the
+  letters or pairs in `tools/artgen/redraw/ui_font.py`, not in the import dock.
 - Kit icons in the atlas: `ability_<id>` badges (one per
   `abilities.json` entry, plus `ability_hearthmend`), `status_<id>` marks (also drawn 8×8 over
   heads in the world, so keep the silhouettes bold), `relic_<id>`, `lorestone`,

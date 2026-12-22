@@ -176,7 +176,7 @@ impl QuickSlot {
             sweep.set_progress_texture(&t);
         }
         sweep.set_fill_mode(FillMode::COUNTER_CLOCKWISE);
-        sweep.set_tint_progress(Color::from_rgba(0.02, 0.01, 0.06, 0.72));
+        sweep.set_tint_progress(theme::alpha(theme::COL_PIT, 0.76));
         sweep.set_position(Vector2::new(3.0, 3.0));
         sweep.set_size(Vector2::new(16.0, 16.0));
         sweep.set_max(1.0);
@@ -184,11 +184,7 @@ impl QuickSlot {
         sweep.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&sweep);
         let mut count = outlined("", theme::COL_TEXT);
-        // Small dark badge so the number reads over any icon (placed by `set_count`).
-        let mut badge = godot::classes::StyleBoxFlat::new_gd();
-        badge.set_bg_color(Color::from_rgba(0.06, 0.04, 0.1, 0.85));
-        badge.set_content_margin_all(0.0);
-        count.add_theme_stylebox_override("normal", &badge);
+        // (Its outline reads over any icon; placed by `set_count`.)
         count.set_horizontal_alignment(HorizontalAlignment::RIGHT);
         count.set_z_index(1);
         root.add_child(&count);
@@ -224,8 +220,8 @@ impl QuickSlot {
     pub fn set_count(&mut self, text: &str) {
         self.count.set_text(text);
         self.count.set_visible(!text.is_empty());
-        let w = text.len() as f32 * 9.0;
-        self.count.set_position(Vector2::new(20.0 - w, 9.0));
+        let w = theme::text_width(&self.count, text);
+        self.count.set_position(Vector2::new(21.0 - w, 10.0));
         self.count.set_size(Vector2::new(w, 10.0));
     }
 
@@ -304,8 +300,8 @@ impl Hud {
         ));
         let mut badge = PanelContainer::new_alloc();
         let mut badge_style = theme::piece_style("level_badge");
-        badge_style.set_content_margin(godot::builtin::Side::TOP, 0.0);
-        badge_style.set_content_margin(godot::builtin::Side::BOTTOM, 2.0);
+        badge_style.set_content_margin(godot::builtin::Side::TOP, 1.0);
+        badge_style.set_content_margin(godot::builtin::Side::BOTTOM, 1.0);
         badge.add_theme_stylebox_override("panel", &badge_style);
         badge.set_position(Vector2::new(5.0, 27.0));
         badge.set_custom_minimum_size(Vector2::new(24.0, 11.0));
@@ -320,11 +316,10 @@ impl Hud {
         name.set_size(Vector2::new(BAR_W, 10.0));
         name.set_clip_text(true);
         frame.add_child(&name);
-        let hp_bar = bar("HudHpBar", BAR_W, 9.0);
-        let mut hp_bar = hp_bar;
-        hp_bar.set_position(Vector2::new(36.0, 13.0));
+        let mut hp_bar = bar("HudHpBar", BAR_W, 10.0);
+        hp_bar.set_position(Vector2::new(36.0, 12.0));
         frame.add_child(&hp_bar);
-        let mut hp_text = outlined("", Color::WHITE);
+        let mut hp_text = outlined("", theme::COL_HOT);
         hp_text.set_position(Vector2::new(36.0, 12.0));
         hp_text.set_size(Vector2::new(BAR_W, 10.0));
         hp_text.set_horizontal_alignment(HorizontalAlignment::CENTER);
@@ -410,7 +405,7 @@ impl Hud {
 
         // -- bottom centre: prompt -----------------------------------------------------------
         let mut prompt_box = CenterContainer::new_alloc();
-        prompt_box.set_position(Vector2::new(170.0, 296.0));
+        prompt_box.set_position(Vector2::new(170.0, 300.0));
         prompt_box.set_size(Vector2::new(300.0, 16.0));
         prompt_box.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&prompt_box);
@@ -603,7 +598,7 @@ impl Hud {
                 h
             }
         };
-        self.prompt_box.add_child(&row);
+        self.prompt_box.add_child(&glyphs::prompt_panel(&row));
     }
 
     /// Raises the feed by `px` (the chat line takes its bottom while open).
@@ -621,7 +616,7 @@ impl Hud {
 
     fn layout_meters(&mut self, res: bool) {
         self.xp_bar
-            .set_position(Vector2::new(36.0, if res { 31.0 } else { 24.0 }));
+            .set_position(Vector2::new(36.0, if res { 30.0 } else { 24.0 }));
         self.plate
             .set_size(Vector2::new(170.0, if res { 46.0 } else { 40.0 }));
         self.status_row
@@ -655,11 +650,7 @@ impl Hud {
 
     /// A chat line.
     pub fn chat(&mut self, who: &str, text: &str) {
-        self.feed_line(
-            &format!("{who}: {text}"),
-            Color::from_rgb(0.75, 0.88, 1.0),
-            CHAT_TIME,
-        );
+        self.feed_line(&format!("{who}: {text}"), theme::COL_CHAT, CHAT_TIME);
     }
 
     fn tick_feed(&mut self, dt: f32) {

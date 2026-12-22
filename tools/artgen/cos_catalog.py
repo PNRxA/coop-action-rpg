@@ -1,6 +1,6 @@
 """The cosmetics catalogue (`godot/data/cosmetics.json`) plus its art that is not a paper-doll
-layer: wardrobe thumbnails (`ui/cosmetics/thumbs.png`), companion sheets (`companions/`),
-nameplate badges (`ui/cosmetics/badges.png`).
+layer: wardrobe thumbnails (`ui/cosmetics/thumbs.png`) and companion sheets (`companions/`). The
+nameplate badges (`ui/cosmetics/badges.png`) are drawn in redraw/ui_marks.py.
 
 Every paper-doll variant is one catalogue item (`<layer>_NN`, the same id as in
 `characters/parts.json`) with a display name, a wardrobe category, its set, default dyes and how
@@ -10,7 +10,6 @@ it is earned (`source`). The game embeds the same JSON as its fallback
 from __future__ import annotations
 
 import json
-import math
 import os
 import re
 
@@ -18,9 +17,7 @@ import numpy as np
 from PIL import Image
 
 import parts as P
-import raster as R
 import rig
-from palette import hx
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
@@ -559,104 +556,6 @@ def thumbnails(out_root, cat, dyes):
     Image.fromarray(atlas, "RGBA").save(os.path.join(d, "thumbs.png"))
 
 
-# ---------------------------------------------------------------------------
-# Badges (10x10)
-# ---------------------------------------------------------------------------
-
-BADGE = 10
-
-
-def _badge(name):
-    a = np.zeros((BADGE, BADGE, 4), dtype=np.uint8)
-    W_ = H_ = BADGE
-    ink = hx("1a1426")
-    gold, cream, red, teal, green, steel = hx("f5c45a"), hx("fbeaa6"), hx("d2533e"), hx("3fb3b8"), hx("8cc25a"), hx("b9c2cf")
-
-    def put(m, c):
-        a[m] = c
-
-    def outline(m):
-        ring = R.dilate(m, diag=True) & ~m
-        put(ring, ink)
-
-    if name == "lantern":
-        m = R.rect(W_, H_, 3, 3, 7, 8)
-        outline(m); put(m, gold); put(R.rect(W_, H_, 4, 4, 6, 7), cream); put(R.rect(W_, H_, 4, 1, 6, 2), ink)
-    elif name in ("blade", "staff", "hammer"):
-        m = R.line(W_, H_, (1.5, 8.5), (8.5, 1.5))
-        if name == "blade":
-            m |= R.line(W_, H_, (1.5, 1.5), (8.5, 8.5))
-        outline(m); put(m, steel)
-        if name == "hammer":
-            h = R.rect(W_, H_, 5, 1, 9, 4)
-            outline(h); put(h, steel)
-        if name == "staff":
-            put(R.ellipse(W_, H_, 7.5, 2.5, 1.6, 1.6), teal)
-    elif name == "boot":
-        m = R.rect(W_, H_, 3, 2, 6, 8) | R.rect(W_, H_, 3, 6, 9, 8)
-        outline(m); put(m, red); put(R.line(W_, H_, (1.5, 3.5), (2.5, 5.5)), cream)
-    elif name == "shield":
-        m = R.polygon(W_, H_, [(2, 1.5), (8, 1.5), (8, 5), (5, 9), (2, 5)])
-        outline(m); put(m, hx("7a4c36")); put(R.line(W_, H_, (5, 2), (5, 8)), green)
-    elif name == "heart":
-        m = R.ellipse(W_, H_, 3.5, 3.8, 2, 2) | R.ellipse(W_, H_, 6.5, 3.8, 2, 2) | R.polygon(W_, H_, [(1.6, 4.4), (8.4, 4.4), (5, 8.8)])
-        outline(m); put(m, red); put(R.rect(W_, H_, 3, 3, 4, 4), cream)
-    elif name == "anvil":
-        m = R.rect(W_, H_, 1, 3, 9, 5) | R.rect(W_, H_, 3, 5, 7, 7) | R.rect(W_, H_, 2, 7, 8, 9)
-        outline(m); put(m, steel)
-    elif name == "key":
-        m = R.ellipse(W_, H_, 3, 3.5, 2, 2) | R.rect(W_, H_, 4, 3, 9, 5) | R.rect(W_, H_, 7, 5, 9, 7)
-        outline(m); put(m, gold); put(R.rect(W_, H_, 2, 3, 4, 4), ink)
-    elif name == "coin":
-        m = R.ellipse(W_, H_, 5, 5, 3.6, 3.6)
-        outline(m); put(m, gold); put(R.rect(W_, H_, 4, 3, 6, 7), cream)
-    elif name == "compass":
-        m = R.ellipse(W_, H_, 5, 5, 3.6, 3.6)
-        outline(m); put(m, cream); put(R.polygon(W_, H_, [(5, 1.8), (6, 5), (5, 8.2), (4, 5)]), red)
-    elif name == "star":
-        m = R.polygon(W_, H_, [(5, 0.8), (6.2, 3.8), (9.2, 4), (6.8, 6), (7.6, 9), (5, 7.4), (2.4, 9), (3.2, 6),
-                                (0.8, 4), (3.8, 3.8)])
-        outline(m); put(m, gold)
-    elif name == "crown":
-        m = R.polygon(W_, H_, [(1, 8), (1, 3), (3, 5), (5, 2), (7, 5), (9, 3), (9, 8)])
-        outline(m); put(m, gold); put(R.rect(W_, H_, 4, 6, 6, 7), red)
-    elif name == "flame":
-        m = R.polygon(W_, H_, [(5, 0.8), (8, 5), (7, 8.8), (3, 8.8), (2, 5), (4, 4)])
-        outline(m); put(m, hx("ef8d3c")); put(R.ellipse(W_, H_, 5, 6.6, 1.2, 1.6), cream)
-    elif name == "moth":
-        m = R.ellipse(W_, H_, 3, 4, 2.2, 2.6) | R.ellipse(W_, H_, 7, 4, 2.2, 2.6) | R.rect(W_, H_, 4, 3, 6, 9)
-        outline(m); put(m, hx("9a86a8")); put(R.rect(W_, H_, 4, 3, 6, 9), ink); put(R.rect(W_, H_, 2, 3, 3, 4), cream)
-        put(R.rect(W_, H_, 7, 3, 8, 4), cream)
-    elif name == "camera":
-        m = R.rect(W_, H_, 1, 3, 9, 8) | R.rect(W_, H_, 3, 2, 5, 3)
-        outline(m); put(m, steel); put(R.ellipse(W_, H_, 5, 5.5, 1.6, 1.6), teal)
-    elif name == "gale":
-        m = R.polygon(W_, H_, [(2, 8.5), (3, 4), (6, 1.2), (8.6, 2), (6.5, 5.5), (4, 8.8)])
-        outline(m); put(m, hx("a8c4d0")); put(R.line(W_, H_, (2.5, 8.5), (7.5, 2.2)), hx("f2f4ee"))
-        put(R.rect(W_, H_, 6, 6, 7, 7), teal)
-    elif name == "fathom":
-        m = R.rect(W_, H_, 4, 0, 5, 5) | R.rect(W_, H_, 3, 5, 6, 8)
-        outline(m); put(R.rect(W_, H_, 4, 0, 5, 5), hx("e8a0ae")); put(R.rect(W_, H_, 3, 5, 6, 8), hx("cfd0d0"))
-        put(R.rect(W_, H_, 4, 6, 5, 7), hx("8ff0e0"))
-    elif name == "seal":
-        m = R.ellipse(W_, H_, 5, 5, 3.6, 3.6)
-        outline(m); put(m, hx("8a5a2a")); put(R.ellipse(W_, H_, 5, 5, 2.6, 2.6), gold)
-        put(R.ellipse(W_, H_, 5, 5, 1.2, 1.2), teal); put(R.rect(W_, H_, 5, 2, 5, 3), cream)
-    elif name == "leaf":
-        m = R.ellipse(W_, H_, 5, 5, 2.4, 4.2, 0.7)
-        outline(m); put(m, green); put(R.line(W_, H_, (2.5, 7.5), (7.5, 2.5)), hx("2f5a3f"))
-    return a
-
-
-def badges(out_root):
-    atlas = np.zeros((BADGE, BADGE * len(BADGES), 4), dtype=np.uint8)
-    for k, b in enumerate(BADGES):
-        atlas[:, k * BADGE:(k + 1) * BADGE] = _badge(b)
-    d = os.path.join(out_root, "ui", "cosmetics")
-    os.makedirs(d, exist_ok=True)
-    Image.fromarray(atlas, "RGBA").save(os.path.join(d, "badges.png"))
-
-
 def build(out_root):
     import companions_art
     cat = catalogue()
@@ -664,6 +563,5 @@ def build(out_root):
         json.dump(cat, f, indent=1)
         f.write("\n")
     thumbnails(out_root, cat, dye_table())
-    badges(out_root)
     companions_art.build(out_root)
     return cat

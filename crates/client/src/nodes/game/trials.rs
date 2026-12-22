@@ -220,17 +220,17 @@ impl TrialSession {
             l.set_custom_minimum_size(Vector2::new(188.0, 0.0));
             l
         };
-        let title = mk(Color::from_rgba8(255, 214, 140, 255));
+        let title = mk(theme::COL_ACCENT);
         let goal = mk(theme::COL_TEXT);
         let mine = mk(theme::COL_DIM);
         let mut bar_root = Control::new_alloc();
         bar_root.set_custom_minimum_size(Vector2::new(188.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut back = ColorRect::new_alloc();
-        back.set_color(Color::from_rgba8(40, 30, 50, 255));
+        back.set_color(theme::COL_WELL);
         back.set_size(Vector2::new(188.0, 4.0));
         let mut bar = ColorRect::new_alloc();
-        bar.set_color(Color::from_rgba8(245, 196, 90, 255));
+        bar.set_color(theme::COL_PROGRESS);
         bar.set_size(Vector2::new(0.0, 4.0));
         bar_root.add_child(&back);
         bar_root.add_child(&bar);
@@ -1700,7 +1700,7 @@ impl Game {
         let need = tr::MIN_PRESENT.min(run.secs * 0.5);
         let mut lines: Vec<(String, Color)> = vec![(
             format!("{} cleared!  {}", room.title(), o.rank().name()),
-            Color::from_rgba8(255, 214, 140, 255),
+            theme::COL_ACCENT,
         )];
         lines.push((
             format!(
@@ -1910,7 +1910,7 @@ impl Game {
         let lines = vec![
             (
                 "Twinlock Vault - Sharp Teeth cleared!  Gold".to_owned(),
-                Color::from_rgba8(255, 214, 140, 255),
+                theme::COL_ACCENT,
             ),
             (
                 "Time 4:38   Falls 1   Locks in step 88%   4 players".to_owned(),

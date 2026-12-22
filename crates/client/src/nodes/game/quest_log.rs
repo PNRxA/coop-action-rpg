@@ -90,6 +90,7 @@ impl Game {
                         (QuestKind::Side, _) => "- ",
                     };
                     let mut b = Button::new_alloc();
+                    theme::set_row(&mut b, tracked);
                     b.set_text(&format!(
                         "{tag}{}{}",
                         d.name,
@@ -176,7 +177,7 @@ impl Game {
             for (text, done, opt) in step_lines(d, p) {
                 let text = fill_keys(&text, &crate::nodes::prefs::key_label);
                 let c = if done {
-                    theme::COL_GOOD
+                    theme::good()
                 } else if opt {
                     theme::COL_DIM
                 } else {
@@ -187,11 +188,11 @@ impl Game {
             if p.failed {
                 v.push((
                     format!(" Out of time: ask {giver} to try again."),
-                    theme::COL_BAD,
+                    theme::bad(),
                 ));
             }
         } else if q.is_done(&d.id) {
-            v.push(("Finished.".into(), theme::COL_GOOD));
+            v.push(("Finished.".into(), theme::good()));
         } else {
             v.push((format!("Ask {giver} about it."), theme::COL_DIM));
         }

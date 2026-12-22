@@ -355,7 +355,7 @@ impl Display {
         bg.set_mouse_filter(MouseFilter::IGNORE);
         bl.add_child(&bg);
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(0.02, 0.015, 0.04, 0.72));
+        dim.set_color(super::theme::alpha(super::theme::COL_SHADE, 0.72));
         dim.set_mouse_filter(MouseFilter::IGNORE);
         bl.add_child(&dim);
         let mut frame = NinePatchRect::new_alloc();
@@ -363,7 +363,7 @@ impl Display {
             frame.set_texture(&t);
         }
         for side in [Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM] {
-            frame.set_patch_margin(side, 6);
+            frame.set_patch_margin(side, super::theme::PANEL_MARGIN);
         }
         frame.set_draw_center(false);
         frame.set_mouse_filter(MouseFilter::IGNORE);
@@ -487,8 +487,8 @@ impl Display {
             c.set_size(canvas);
         }
         if let Some(f) = &mut self.border_frame {
-            f.set_position(origin - Vector2::new(5.0, 5.0));
-            f.set_size(Vector2::new(VIEW_W + 10.0, VIEW_H + 10.0));
+            f.set_position(origin - Vector2::new(4.0, 4.0));
+            f.set_size(Vector2::new(VIEW_W + 8.0, VIEW_H + 8.0));
         }
         godot_print!(
             "[display] window {}x{} -> {}x world{} at ({:.1},{:.1}), UI {:.0}% (asked {percent}%){}",

@@ -50,7 +50,10 @@ impl Game {
         root.set_size(Vector2::new(640.0, 360.0));
         theme::apply(&mut root);
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(theme::COL_SHADE.with_alpha(if solo { 0.6 } else { 0.35 }));
+        dim.set_color(theme::alpha(
+            theme::COL_SHADE,
+            if solo { 0.6 } else { 0.35 },
+        ));
         dim.set_size(Vector2::new(640.0, 360.0));
         dim.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&dim);
@@ -69,7 +72,7 @@ impl Game {
             let mut note = Label::new_alloc();
             note.set_text("The world keeps running!");
             note.set_theme_type_variation("DimLabel");
-            note.add_theme_color_override("font_color", theme::COL_BAD);
+            note.add_theme_color_override("font_color", theme::bad());
             note.set_horizontal_alignment(HorizontalAlignment::CENTER);
             col.add_child(&note);
         }

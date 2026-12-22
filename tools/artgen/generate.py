@@ -20,9 +20,8 @@ OUT = os.path.join(ROOT, "godot", "assets")
 
 STEPS = ("characters", "enemies", "tiles", "backgrounds", "vfx", "ui", "frontend_art", "props", "font",
          "lighting_art", "npc_art", "cos_catalog", "ui_kit", "lodgings_art")
-# Steps that read what another step wrote: the title backdrop uses the ruins layers; the
-# catalogue's thumbnails use the character sheets.
-NEEDS = {"ui": ("backgrounds",), "cos_catalog": ("characters",)}
+# Steps that read what another step wrote: the catalogue's thumbnails use the character sheets.
+NEEDS = {"cos_catalog": ("characters",)}
 
 
 def run_step(name, out):
@@ -60,7 +59,7 @@ def generate(out=OUT, only=(), jobs=None):
                 if "characters" in steps else []
             waiting = {s: pool.submit(run_step, s, out) for s in steps if s not in NEEDS and s != "characters"}
             later = [s for s in steps if s in NEEDS]
-            # Quick dependencies first: `ui` only waits for the backdrops.
+            # Quick dependencies first.
             for s in sorted(later, key=lambda s: "characters" in NEEDS[s]):
                 if "characters" in NEEDS[s] and sheets:
                     finish_characters(out, set().union(*(f.result() for f in sheets)))

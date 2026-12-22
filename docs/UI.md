@@ -10,23 +10,34 @@ without running into each other; Settings -> Access adds larger text and high co
 
 ## The kit
 
-One theme (`nodes/theme.rs`, built once and applied to every screen root with `theme::apply`)
-made from generated art (`tools/artgen/ui.py`, `ui2.py`, `ui_kit.py` -> `godot/assets/ui/`,
-`assets/ui/kit/kit.json` lists the 9-slice margins):
+How it looks, and why, is in [art/UI_STYLE.md](art/UI_STYLE.md): tarred boards bound in brass, where
+brass and lantern yellow mean "lit" (chosen, focused, yours, now). One theme (`nodes/theme.rs`, built
+once and applied to every screen root with `theme::apply`) made from generated art
+(`tools/artgen/redraw/ui_*.py` -> `godot/assets/ui/`). Every nine-slice is in `PIECES` on both sides:
+`redraw/ui_frames.py` draws it and writes its margins to `ui.json` / `kit/kit.json`, `theme.rs` adds
+the room around the content; a test fails if the margins differ.
 
 | Piece | Theme type | Use |
 | --- | --- | --- |
 | Panel (`panel.png`) | `PanelContainer` | every window: menus, stations, settings, trade, party window |
 | Inset (`kit/inset.png`) | `InsetPanel` | the details / description box inside a window |
-| Button (`button_*.png`) | `Button` | actions |
-| Tab (`tab_active` / `tab_inactive`) | `TabButtonActive` / `TabButton` via `theme::set_tab` | tab rows; the open tab is raised with gold text |
-| List row (`kit/row_*.png`) | `RowButton` / `RowButtonSelected` via `theme::set_row` | rows of a list (stations, Help topics); the chosen row has a gold rule and a tick |
+| Button (`button_*.png`) | `Button` | actions; it stands on a lip, sinks when pressed, is flat when disabled |
+| Tab (`tab_*.png`) | `TabButtonActive` / `TabButton` via `theme::set_tab` | tab rows; the open tab is taller, joins the window, gold text |
+| List row (`kit/row_*.png`) | `RowButton` / `RowButtonSelected` via `theme::set_row` | rows of a list (stations, quests, Help topics); the chosen row has a brass tick |
+| Slot (`slot*.png`, `cell*.png`) | `SlotButton`, `theme::slot_style` | item slots; one more corner stud per grade of rarity; `cell` is the pale one of the wardrobe |
 | Toast (`kit/toast.png`) | `ToastPanel` | "this happened": level-ups, the world-event tracker and results |
 | Hint card (`kit/hint.png`) | `HintPanel`, `HintLabel` | "learn this": onboarding hints (teal, never gold) |
 | HUD strip (`kit/hud_strip.png`) | `HudStrip`, `HudPanel`, `FeedLabel` | translucent backing for HUD text over the world (quest tracker, party list, feed, map names) |
+| Prompt (`kit/prompt.png`) | `PromptPanel` via `glyphs::prompt_panel` | the backing of a prompt over the world ("[W] talk to ...", the gathering checks) |
+| Text field (`kit/edit*.png`) | `LineEdit` | server, world code, outfit code, chat, notes |
+| Slider (`kit/slider*.png`) | `HSlider` + `theme::show_focus` | settings: a small lantern on a groove that burns up to the value |
+| Check box (`kit/check_*.png`) | `CheckBox`, `CheckButton` | an empty pane, or one with a flame |
 | Scrollbar (`kit/scroll_*.png`) | `VScrollBar` / `HScrollBar` | every scroll container |
-| Focus ring (`kit/focus.png`) | `focus` of buttons, tabs, rows | keyboard / gamepad focus; brighter corners so it reads without colour |
+| Focus ring (`kit/focus.png`) | `focus` of every button type, `FocusRing` | keyboard / gamepad focus: a ring 3 px *outside* the control with thick corners (inside it on list rows, which touch the clipped edge of their list) |
 | Tooltip (`tooltip.png`) | `TooltipPanel`, `TooltipLabel` | mouse tooltips |
+
+The engine's other widgets (popup menus, item lists, trees, text areas, separators) are themed too, so a
+screen built only from the theme matches without any work.
 
 Fonts: the 6x8 bitmap font (`assets/fonts/`) at `FONT_SMALL` (8), `FONT` (10) and
 `FONT_TITLE` (16), and its 8x12 large variant for body text with Settings -> Access -> Text size
@@ -36,7 +47,16 @@ over the world uses the outlined variant (`theme::use_outline_font`), a
 drop shadow (`theme::text_shadow`, drawn with the same glyphs) or sits on a HUD strip (bitmap
 fonts cannot draw `outline_size` outlines; labels that set one also get the shadow).
 Nameplates sit on a dark strip as wide as the name (`theme::world_text_backing`, type
-`NameplateLabel`). Disabled buttons are the button art dimmed (no longer a near-invisible box).
+`NameplateLabel`). Glyphs are spaced by their width (digits all the same), so never compute a width as
+characters times a cell: ask the font (`get_string_size`).
+
+**World map** (`nodes/world_map.rs`, art `ui/map/` from `tools/artgen/redraw/ui_map.py`): a chart
+on a tarred board. A zone is a plate with its biome's hue, pattern and edge (a biome without art
+gets `zone_default`; add a `plate()` and a line in `biome_art`); the zone you are in has a lantern
+ring and a gold name. Passages join known zones, a stub that breaks up leads into an unknown one.
+Marks differ by shape and the legend names them. Names are placed so that none overlaps another or
+a mark: on the plate, else beside it, else with a line to it (`place_names`). Lists in the legend
+end with "+N more" when they are full.
 
 **Developer tools** (`nodes/game/dev/ui.rs`; [DEVTOOLS.md](DEVTOOLS.md)) are windows of the same
 kit on canvas layer 110, above every other one (layers from 100 on keep their size at any UI
@@ -100,6 +120,10 @@ off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its
 
 ## Checking a layout
 
+- For every `hud_*` step the UI tour logs how much of the view the HUD covers (`ui_check::coverage`).
+  A change should not raise it. At 100 %: hub 9.1 %, trial tracker 18.4 %, busy (boss, party of
+  eight, event, toasts, chat) 24.1 %; before the restyle 10.2, 20.5 and 26.1.
+
 - `nodes/ui_check.rs` walks every visible control on the screen-space canvas layers and reports
   text that is **offscreen**, past its **panel**, **clipped** (by its own clipping, a clipping
   parent that does not scroll, a rich text box that cannot scroll, or a clipping label too
@@ -108,9 +132,10 @@ off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its
   font metrics), not the control boxes.
 - `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, dialogue,
   every menu tab, a skill tree, the dressing room, every station, the world map, a waypoint
-  menu, the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
-  emote wheel, chat, a hint card, every tab of the dev menu with searches, the
-  console with its log, help and options, the DEV marker, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
+  menu, both and the party window again with every zone known (`map_world_full`,
+  `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
+  emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with
+  its log, help and options, the DEV marker, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
   quest banner and chat, the inspect panel on a made-up player beside us, and the lodging
 screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest tracker,
   quest banners and hint cards step aside while it is open), checks each and saves `DIR/<screen>.png` when there is a display.
@@ -120,16 +145,13 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (77 screens each).
+  issue. Result: 0 issues in each of the six runs (82 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
-- `scripts/ui_contrast.py <dir>` measures text contrast on captures (median and worst
+- `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst
   background around each text colour, WCAG ratio; 4.5:1 body, 3:1 secondary), including key
-  names, the XP blue and the high-contrast colours. It matches exact colours, so art that
-  happens to use a text colour (the title emblem's crystals and lantern, white sparkles)
-  shows up as a false "below target": check the flagged captures by eye.
-  Every screen of the tour, normal and high contrast: all text above target except those art
-  matches (title emblem: teal / key colour / white; white highlights on the lodging door,
-  vendor and the emote wheel's and inspect panel's character art).
+  names, the XP blue, chat and the high-contrast colours. It matches exact colours, so art that
+  happens to use one can show up as a false "below target": check flagged captures by eye.
+  Every screen of the tour at 100 % and 150 %, and with larger text + high contrast: 0 below target.
 
 Gallery (outside the repository): `coop-action-rpg-previews/ui/{before,after}/`.

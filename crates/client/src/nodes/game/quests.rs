@@ -129,6 +129,11 @@ impl QuestSession {
         self.talk.is_some()
     }
 
+    /// The y below the dialogue box while one is open (toasts go there).
+    pub fn dialogue_bottom(&self) -> Option<f32> {
+        self.talk.as_ref().map(|t| t.ui.bottom())
+    }
+
     /// Player input goes to the dialogue box.
     pub fn captures_input(&self) -> bool {
         self.talk.is_some()
@@ -700,10 +705,7 @@ impl Game {
                     l.set_theme_type_variation("DimLabel");
                     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
                     l.add_theme_color_override("font_color", theme::COL_TEXT);
-                    l.add_theme_color_override(
-                        "font_outline_color",
-                        Color::from_rgba(0.0, 0.0, 0.0, 1.0),
-                    );
+                    l.add_theme_color_override("font_outline_color", theme::COL_INK);
                     l.add_theme_constant_override("outline_size", 3);
                     crate::nodes::theme::text_shadow(&mut l);
                     theme::apply(&mut l);
@@ -1051,13 +1053,13 @@ impl Game {
         let it = Item::new(item, n.max(1));
         let name = it.display_name();
         match self.character.add_item(it) {
-            Ok(()) => s.rpg.hud.push(&format!("Received {name}"), theme::COL_GOOD),
+            Ok(()) => s.rpg.hud.push(&format!("Received {name}"), theme::good()),
             Err(it) => {
                 let feet = s.player.bind().feet();
                 self.spawn_drops(s, feet, vec![crate::logic::loot::Drop::Item(it)], 0.1);
                 s.rpg
                     .hud
-                    .push("Bag full - dropped at your feet", theme::COL_BAD);
+                    .push("Bag full - dropped at your feet", theme::bad());
             }
         }
     }

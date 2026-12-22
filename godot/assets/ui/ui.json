@@ -2029,11 +2029,12 @@
     "panel": {
       "path": "res://assets/ui/panel.png",
       "margins": [
-        6,
-        6,
-        6,
-        6
-      ]
+        8,
+        8,
+        8,
+        8
+      ],
+      "note": "windows"
     },
     "button_normal": {
       "path": "res://assets/ui/button_normal.png",
@@ -2041,8 +2042,9 @@
         5,
         5,
         5,
-        5
-      ]
+        6
+      ],
+      "note": "button"
     },
     "button_hover": {
       "path": "res://assets/ui/button_hover.png",
@@ -2050,8 +2052,9 @@
         5,
         5,
         5,
-        5
-      ]
+        6
+      ],
+      "note": "under the mouse"
     },
     "button_pressed": {
       "path": "res://assets/ui/button_pressed.png",
@@ -2059,12 +2062,209 @@
         5,
         5,
         5,
-        5
+        6
       ],
-      "content_offset": [
-        0,
-        1
-      ]
+      "note": "label 1 px lower"
+    },
+    "button_disabled": {
+      "path": "res://assets/ui/button_disabled.png",
+      "margins": [
+        5,
+        5,
+        5,
+        6
+      ],
+      "note": "flat iron"
+    },
+    "tab_active": {
+      "path": "res://assets/ui/tab_active.png",
+      "margins": [
+        5,
+        5,
+        5,
+        2
+      ],
+      "note": "the open tab"
+    },
+    "tab_inactive": {
+      "path": "res://assets/ui/tab_inactive.png",
+      "margins": [
+        5,
+        5,
+        5,
+        2
+      ],
+      "note": "a closed tab"
+    },
+    "tab_hover": {
+      "path": "res://assets/ui/tab_hover.png",
+      "margins": [
+        5,
+        5,
+        5,
+        2
+      ],
+      "note": "a closed tab under the mouse"
+    },
+    "tooltip": {
+      "path": "res://assets/ui/tooltip.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "note": "mouse tooltips"
+    },
+    "nameplate": {
+      "path": "res://assets/ui/nameplate.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "note": "name tag"
+    },
+    "card": {
+      "path": "res://assets/ui/card.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "save slot"
+    },
+    "card_selected": {
+      "path": "res://assets/ui/card_selected.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "the chosen save slot"
+    },
+    "hud_plate": {
+      "path": "res://assets/ui/hud_plate.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "behind the player frame"
+    },
+    "level_badge": {
+      "path": "res://assets/ui/level_badge.png",
+      "margins": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "note": "level under the portrait"
+    },
+    "slot": {
+      "path": "res://assets/ui/slot.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "empty slot"
+    },
+    "slot_hover": {
+      "path": "res://assets/ui/slot_hover.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "slot under the mouse"
+    },
+    "slot_selected": {
+      "path": "res://assets/ui/slot_selected.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "chosen slot"
+    },
+    "cell": {
+      "path": "res://assets/ui/cell.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "a pale well for dark things (wardrobe)"
+    },
+    "cell_hover": {
+      "path": "res://assets/ui/cell_hover.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "the same under the mouse"
+    },
+    "slot_common": {
+      "path": "res://assets/ui/slot_common.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "common: 0 studs"
+    },
+    "slot_uncommon": {
+      "path": "res://assets/ui/slot_uncommon.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "uncommon: 1 studs"
+    },
+    "slot_rare": {
+      "path": "res://assets/ui/slot_rare.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "rare: 2 studs"
+    },
+    "slot_epic": {
+      "path": "res://assets/ui/slot_epic.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "epic: 3 studs"
+    },
+    "slot_legendary": {
+      "path": "res://assets/ui/slot_legendary.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "legendary: 4 studs"
     },
     "bar_frame": {
       "path": "res://assets/ui/bar_frame.png",
@@ -2074,43 +2274,17 @@
         3,
         3
       ],
-      "note": "fill interior (4px tall) with bar_fill_* tiled horizontally"
+      "note": "fill 2 px inside, tiled"
     },
-    "tab_active": {
-      "path": "res://assets/ui/tab_active.png",
+    "keycap": {
+      "path": "res://assets/ui/keycap.png",
       "margins": [
         4,
         4,
         4,
-        2
-      ]
-    },
-    "tab_inactive": {
-      "path": "res://assets/ui/tab_inactive.png",
-      "margins": [
-        4,
-        5,
-        4,
-        2
-      ]
-    },
-    "tooltip": {
-      "path": "res://assets/ui/tooltip.png",
-      "margins": [
-        4,
-        4,
-        4,
-        4
-      ]
-    },
-    "nameplate": {
-      "path": "res://assets/ui/nameplate.png",
-      "margins": [
-        4,
-        4,
-        4,
-        4
-      ]
+        5
+      ],
+      "note": "dark ink on it"
     }
   },
   "misc": {
@@ -2138,19 +2312,20 @@
       "legendary": "res://assets/ui/slot_legendary.png"
     },
     "rarity_colours": {
-      "common": "#9a96a6",
-      "uncommon": "#8cc25a",
-      "rare": "#78a6da",
-      "epic": "#b88ae8",
-      "legendary": "#f5c45a"
+      "common": "#787086",
+      "uncommon": "#a3c84a",
+      "rare": "#b4dcdc",
+      "epic": "#ecccec",
+      "legendary": "#f9d96c"
     }
   },
   "bars": {
     "frame": "res://assets/ui/bar_frame.png",
     "fills": {
-      "xp": "res://assets/ui/bar_fill_xp.png",
       "hp": "res://assets/ui/bar_fill_hp.png",
-      "mana": "res://assets/ui/bar_fill_mana.png"
+      "xp": "res://assets/ui/bar_fill_xp.png",
+      "mana": "res://assets/ui/bar_fill_mana.png",
+      "kindle": "res://assets/ui/bar_fill_kindle.png"
     },
     "fill_tile": [
       8,
@@ -2194,7 +2369,7 @@
       640,
       360
     ],
-    "note": "left ~260px kept dark for menu buttons; no logo"
+    "note": "left ~260px kept dark for the menu; both side edges end in the same dark, so it tiles; no logo"
   },
   "icon_note": "Icons are full colour in a default dye; engine may modulate cloth items to match dye."
 }

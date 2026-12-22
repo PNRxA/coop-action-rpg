@@ -185,14 +185,13 @@ def twins(icons, only=None):
 
 
 def backgrounds():
-    """{name: relative luminance}: the middle of every slot frame, and the panels behind lists."""
+    """{name: relative luminance}: the middle of every slot frame, and the windows, buttons and rows behind lists."""
     out = {}
     for s in ("slot", "slot_selected", "slot_common", "slot_uncommon", "slot_rare", "slot_epic", "slot_legendary",
-              "ability_slot", "status_frame"):
+              "ability_slot", "status_frame", "panel", "button_normal", "kit/row_normal", "kit/row_hover", "kit/row_selected"):
         im = Image.open(os.path.join(UI, s + ".png")).convert("RGBA")
         out[s] = im.getpixel((im.width // 2, im.height // 2))[:3]
-    out.update({"brass frame": (38, 26, 40), "brown frame": (62, 42, 44), "panel": (53, 42, 74), "row": (74, 62, 92),
-                "high contrast": (0, 0, 0)})
+    out.update({"brass frame": (38, 26, 40), "brown frame": (62, 42, 44), "high contrast": (0, 0, 0)})
     return {k: float(luminance(np.array(v) / 255.0)) for k, v in out.items()}
 
 

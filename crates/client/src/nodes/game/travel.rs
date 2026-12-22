@@ -396,7 +396,7 @@ impl ZoneFlow {
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         banner.add_theme_font_size_override("font_size", 16);
         banner.add_theme_color_override("font_color", theme::COL_ACCENT);
-        banner.add_theme_color_override("font_outline_color", Color::from_rgba8(8, 8, 14, 255));
+        banner.add_theme_color_override("font_outline_color", theme::COL_INK);
         banner.add_theme_constant_override("outline_size", 4);
         crate::nodes::theme::text_shadow(&mut banner);
         banner.set_visible(false);
@@ -525,6 +525,12 @@ impl ZoneFlow {
         }
     }
 
+    /// Puts a built world map on screen.
+    pub(super) fn show_map(&mut self, c: Gd<Control>) {
+        let c = self.show_overlay(c);
+        self.overlay = Some(Overlay::Map(c));
+    }
+
     fn show_overlay(&mut self, mut c: Gd<Control>) -> Gd<Control> {
         self.layer.add_child(&c);
         self.layer.move_child(&self.fade_rect, -1);
@@ -573,6 +579,19 @@ pub(super) fn panel_box_at(lines: &[(String, bool)], width: f32, pos: Vector2) -
     root.add_child(&panel);
     root
 }
+
+/// The options of a `n` long waypoint menu that are shown while `sel` is chosen: all of them if
+/// they fit the strip under the map, else [`MENU_ROWS`] around it.
+fn menu_window(n: usize, sel: usize) -> std::ops::Range<usize> {
+    if n <= MENU_ROWS + 1 {
+        return 0..n;
+    }
+    let from = sel.saturating_sub(1).min(n - MENU_ROWS);
+    from..from + MENU_ROWS
+}
+
+/// (The first option, "Rest", takes two lines.)
+const MENU_ROWS: usize = 3;
 
 /// Styles the last line of a `panel_box` as the dim, small key hint of a menu.
 fn dim_last_line(root: &Gd<Control>) {
@@ -1042,24 +1061,16 @@ impl Game {
             .map(|z| (z.id.clone(), false))
             .collect();
         let mut c = world_map::build(&s.zone.world, &shown, &s.zone.zone_id, feet, &party, &lit);
+        world_map::add_close_hint(&mut c);
         self.quests_map_marks(s, &mut c);
         if s.net.is_some() {
             // The Party window is one press away (the gamepad has no free button of its own).
-            let mut l = godot::classes::Label::new_alloc();
-            l.set_text(&super::coop::hint_line(&[(
-                "use_potion",
-                "party: travel, trade",
-            )]));
-            l.add_theme_font_size_override("font_size", 8);
-            l.add_theme_color_override("font_color", theme::COL_DIM);
-            l.set_position(Vector2::new(330.0, 344.0));
-            c.add_child(&l);
+            world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
         }
         s.quests.push(crate::logic::quests::QuestEvent::Action(
             crate::logic::quests::data::Action::Map,
         ));
-        let c = s.zone.show_overlay(c);
-        s.zone.overlay = Some(Overlay::Map(c));
+        s.zone.show_map(c);
         godot_print!("[zone] world map opened");
     }
 
@@ -1163,10 +1174,29 @@ impl Game {
             "Checkpoint shrine"
         };
         let mut lines = vec![(title.to_owned(), true)];
+        // The waypoint list has the strip under the map: a long one shows the part around the
+        // chosen line.
+        let part = if waypoint {
+            menu_window(options.len(), sel)
+        } else {
+            0..options.len()
+        };
         for (i, (t, _)) in options.iter().enumerate() {
+            if part.contains(&i) {
+                lines.push((
+                    format!("{} {t}", if i == sel { ">" } else { " " }),
+                    i == sel,
+                ));
+            }
+        }
+        if part.len() < options.len() {
             lines.push((
-                format!("{} {t}", if i == sel { ">" } else { " " }),
-                i == sel,
+                format!(
+                    "  ({} above, {} below)",
+                    part.start,
+                    options.len() - part.end
+                ),
+                false,
             ));
         }
         // The real keys for the device in use (it used to name the actions).

@@ -216,7 +216,7 @@ impl Game {
             return false;
         }
         let Some(slot) = self.character.quick_potion_slot() else {
-            s.rpg.hud.push("No tonics left", theme::COL_BAD);
+            s.rpg.hud.push("No tonics left", theme::bad());
             return false;
         };
         self.use_bag_item(s, slot)
@@ -261,7 +261,7 @@ impl Game {
                 ));
                 s.rpg
                     .hud
-                    .push(&format!("{name}: +{amount} HP"), theme::COL_GOOD);
+                    .push(&format!("{name}: +{amount} HP"), theme::good());
             }
             PotionEffect::Fury { pct, secs } => {
                 s.rpg.fury = secs;
@@ -287,7 +287,7 @@ impl Game {
             self.spawn_drops(s, pos, vec![Drop::Coins(lost)], DROPPED_DELAY);
             s.rpg.hud.push(
                 &format!("Dropped {lost} coins where you fell"),
-                theme::COL_BAD,
+                theme::bad(),
             );
         }
         self.save_character();
@@ -335,7 +335,7 @@ impl Game {
                     }
                     Err(_) => {
                         if s.rpg.bag_full_cd <= 0.0 {
-                            s.rpg.hud.push("Bag full!", theme::COL_BAD);
+                            s.rpg.hud.push("Bag full!", theme::bad());
                             s.rpg.bag_full_cd = 3.0;
                         }
                         false
