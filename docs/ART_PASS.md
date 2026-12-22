@@ -62,8 +62,8 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | --- | --- | --- |
 | Tilesets | 6 | 6 |
 | Parallax | 18 | 18 |
-| Enemies | 21 | 21 |
-| Bosses | 4 | 4 |
+| Enemies | 28 | 28 |
+| Bosses | 5 | 5 |
 | Props | 87 | 87 |
 | NPC sprites | 14 | 14 |
 | Portraits | 15 | 15 |
@@ -72,7 +72,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Icons | 32 | 32 |
 | Title screen | 1 | 1 |
 | Effects | 85 | 85 |
-| Companions | 21 | 21 |
+| Companions | 23 | 23 |
 | Lodgings | 5 | 5 |
 
 ### Tilesets
@@ -134,6 +134,13 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | oarsman, oarsman_wave | 31 frames + 4 fx | **done** | slackwater |
 | brinechoir, brinechoir_note, brinechoir_puff | 28 frames + 8 fx | **done** | slackwater |
 | ferrymaster, ferrymaster_lamp | 36 frames + 4 fx | **done** | slackwater |
+| thudkin, thudkin_wave | 27 frames + 4 fx | **done** | its own session |
+| glintwing, glintwing_bolt | 21 frames + 4 fx | **done** | its own session |
+| lacuna, lacuna_ring | 35 frames + 4 fx | **done** | its own session |
+| assayer, assayer_weight | 41 frames + 4 fx | **done** | its own session |
+| lintelhob | 27 frames | **done** | its own session |
+| lodehulk, lodehulk_ring | 27 frames + 5 fx | **done** | its own session |
+| splicer | 27 frames | **done** | its own session |
 
 ### Bosses
 
@@ -143,6 +150,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | kilnwraith, kilnwraith_bolt, kilnwraith_flame | 43 frames + 12 fx | **done** | cinderworks |
 | soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | **done** | galewell |
 | falselight, falselight_barnacle, falselight_flare, falselight_wave, falselight_beam_flash | 144 frames + 19 fx | **done** | slackwater |
+| counterpoise, counterpoise_weight, counterpoise_plumb, counterpoise_wave | 151 frames + 16 fx | **done** | its own session |
 
 ### Props
 
@@ -295,34 +303,34 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| cape | 28 variants x 128 frames | **done** | doll |
+| cape | 30 variants x 128 frames | **done** | doll |
 | hair_back | 15 variants x 128 frames | **done** | doll |
 | body | 10 variants x 128 frames | **done** | doll |
-| bottom | 31 variants x 128 frames | **done** | doll |
-| top | 47 variants x 128 frames | **done** | doll |
-| hip | 16 variants x 128 frames | **done** | doll |
+| bottom | 32 variants x 128 frames | **done** | doll |
+| top | 49 variants x 128 frames | **done** | doll |
+| hip | 17 variants x 128 frames | **done** | doll |
 | face | 21 variants x 128 frames | **done** | doll |
 | mouth | 20 variants x 128 frames | **done** | doll |
 | brows | 10 variants x 128 frames | **done** | doll |
-| face_acc | 18 variants x 128 frames | **done** | doll |
+| face_acc | 19 variants x 128 frames | **done** | doll |
 | hair | 34 variants x 128 frames | **done** | doll |
-| headgear | 47 variants x 128 frames | **done** | doll |
-| weapon | 53 variants x 128 frames | **done** | doll |
+| headgear | 49 variants x 128 frames | **done** | doll |
+| weapon | 56 variants x 128 frames | **done** | doll |
 | ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
 
 ### Icons
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| weapon_* | 29 cells | **done** | icons |
+| weapon_* | 32 cells | **done** | icons |
 | headgear_* | 10 cells | **done** | icons |
 | top_* | 10 cells | **done** | icons |
 | bottom_* | 8 cells | **done** | icons |
 | cape_* | 5 cells | **done** | icons |
 | coin | 1 cells | **done** | icons |
 | potion_* | 5 cells | **done** | icons |
-| mat_* | 35 cells | **done** | icons |
-| ore_* | 5 cells | **done** | icons |
+| mat_* | 44 cells | **done** | icons |
+| ore_* | 6 cells | **done** | icons |
 | gem_* | 4 cells | **done** | icons |
 | drop_* | 5 cells | **done** | icons |
 | key_* | 3 cells | **done** | icons |
@@ -331,21 +339,21 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | dye_vial | 1 cells | **done** | icons |
 | ability_* | 15 cells | **done** | icons |
 | status_* | 6 cells | **done** | icons |
-| relic_* | 37 cells | **done** | icons |
+| relic_* | 43 cells | **done** | icons |
 | lorestone | 1 cells | **done** | icons |
 | unlock_* | 2 cells | **done** | icons |
 | skill_* | 27 cells | **done** | icons |
 | node_* | 23 cells | **done** | icons |
-| herb_* | 8 cells | **done** | icons |
-| fish_* | 9 cells | **done** | icons |
-| bar_* | 6 cells | **done** | icons |
-| meal_* | 12 cells | **done** | icons |
-| feast_* | 4 cells | **done** | icons |
-| tonic_* | 3 cells | **done** | icons |
+| herb_* | 9 cells | **done** | icons |
+| fish_* | 11 cells | **done** | icons |
+| bar_* | 7 cells | **done** | icons |
+| meal_* | 14 cells | **done** | icons |
+| feast_* | 5 cells | **done** | icons |
+| tonic_* | 4 cells | **done** | icons |
 | coat_* | 3 cells | **done** | icons |
-| bomb_* | 5 cells | **done** | icons |
+| bomb_* | 6 cells | **done** | icons |
 | recipe_note | 1 cells | **done** | icons |
-| gear_* | 24 cells | **done** | icons |
+| gear_* | 36 cells | **done** | icons |
 
 ### Title screen
 
@@ -457,11 +465,13 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | geode_urchin | 16 frames x 4 colours + glow | **done** | effects |
 | glow_moth | 16 frames x 4 colours + glow | **done** | effects |
 | ink_bat | 16 frames x 4 colours + glow | **done** | effects |
+| kiteling | 16 frames x 4 colours + glow | **done** | effects |
 | lamp_bearer | 16 frames x 4 colours + glow | **done** | effects |
 | lantern_jelly | 16 frames x 4 colours + glow | **done** | effects |
 | lily_hopper | 16 frames x 4 colours + glow | **done** | effects |
 | moss_sprite | 16 frames x 4 colours + glow | **done** | effects |
 | pebble_snail | 16 frames x 4 colours + glow | **done** | effects |
+| pennyweight | 16 frames x 4 colours + glow | **done** | effects |
 | potlid_crab | 16 frames x 4 colours + glow | **done** | effects |
 | rivet_beetle | 16 frames x 4 colours + glow | **done** | effects |
 | spark | 16 frames x 4 colours + glow | **done** | effects |
@@ -473,7 +483,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 83 drawings | **done** | effects |
+| furnishings | 86 drawings | **done** | effects |
 | walls | 6 drawings | **done** | effects |
 | floors | 6 drawings | **done** | effects |
 | trophies | 8 drawings | **done** | effects |
