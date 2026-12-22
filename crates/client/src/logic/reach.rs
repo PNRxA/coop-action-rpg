@@ -28,7 +28,7 @@ use super::zone::{Cell, ObjKind, Side, TILE, ZoneDef};
 
 /// Player body (matches `nodes/player.rs::HURTBOX`).
 pub(crate) const BODY_W: f32 = 10.0;
-const BODY_H: f32 = 26.0;
+pub(crate) const BODY_H: f32 = 26.0;
 const DT: f32 = 1.0 / 60.0;
 
 /// A standing spot: feet in column `x`, on the floor at the bottom of row `y`.

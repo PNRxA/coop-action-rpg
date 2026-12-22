@@ -646,6 +646,10 @@ pub struct ZoneDef {
     pub exits: Vec<ExitDef>,
     pub objects: Vec<ZoneObject>,
     pub spawn: V2,
+    /// `resume <exit> until <zone>`: a character who hasn't been to `zone` yet and has no
+    /// checkpoint here starts a session at that exit's arrival, not at the spawn (which lies
+    /// past a barrier they haven't opened).
+    pub resume: Option<(char, String)>,
 }
 
 impl ZoneDef {
@@ -720,6 +724,7 @@ impl ZoneDef {
             }
         }
         z.exits.clear();
+        z.resume = None;
         z.id = id.to_owned();
         z.name = name.to_owned();
         z.start = false;
@@ -805,6 +810,7 @@ impl ZoneDef {
         let mut start = false;
         let mut seed = None;
         let mut auto_decor = true;
+        let mut resume = None;
         let mut exit_lines: BTreeMap<char, (String, char)> = BTreeMap::new();
         let mut legend = default_legend();
         let mut grid: Vec<&str> = Vec::new();
@@ -884,6 +890,19 @@ impl ZoneDef {
                         }
                         _ => {
                             return Err(err("exit: expected `exit <digit> <zone> <digit>`".into()));
+                        }
+                    }
+                }
+                "resume" => {
+                    let a: Vec<&str> = rest.split_whitespace().collect();
+                    match a.as_slice() {
+                        [d, "until", zone] if d.len() == 1 => {
+                            resume = Some((d.chars().next().unwrap_or('1'), (*zone).to_owned()));
+                        }
+                        _ => {
+                            return Err(
+                                err("resume: expected `resume <exit> until <zone>`".into()),
+                            );
                         }
                     }
                 }
@@ -979,6 +998,7 @@ impl ZoneDef {
             exits: Vec::new(),
             objects: Vec::new(),
             spawn: V2::ZERO,
+            resume,
         };
 
         let mut exit_cells: BTreeMap<char, Vec<(i32, i32)>> = BTreeMap::new();

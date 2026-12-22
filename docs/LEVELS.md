@@ -27,6 +27,7 @@ seed 7                       optional: decoration randomness (defaults to a hash
 decor none                   optional: turn off automatic grass/rocks/vines (default auto)
 exit 1 sunken_belfry 2       cells '1' lead to exit '2' of zone sunken_belfry
 exit 2 hub 1
+resume 2 until rootwound     optional: see "Barriers" below
 legend g gate lever=L        bind a grid char to an object (see the table below)
 legend a sign Mossgate Walk.\nThe scaffold climbs to the Sunken Belfry.
 grid
@@ -142,6 +143,7 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   `gate room=N latch` also opens for a player standing at it on the side away from its foes: use
   it when a shrine or an exit lies behind the gate (gates shut again in a new session).
   `gate clear` in a boss's zone starts open for a character who has beaten that boss.
+  Every gate needs rock from the ceiling down to its top: see [Barriers](#barriers).
 - **Encounter design** (difficulty rises with the zone level, away from the hub):
   Mossgate Walk (3) crawlers + spitter + moth, an elite crawler in the lever alcove; Rootwound
   Terrace (5) adds a stonehorn and a room gate (crawler + spitter), elite spitter on the chest
@@ -190,6 +192,55 @@ the Cinderworks Gate), Mott in the Sunken Belfry, the Shardcrown Arena and the C
 
 Object ids are stable strings `<zone>/<kind><n>` (n = row-major index per kind), e.g.
 `hub/chest0`; `chest <id>` sets an explicit id.
+
+## Barriers
+
+A shut gate is the only way through, whatever a character has unlocked. One wall is enough to
+climb any height (wall jump), so a gate never relies on being tall: rock hangs from the ceiling
+down to its top. The gate is 42 px tall and a body 26 px, so one open tile over the gate's three
+cells is still tight; two are a hole. `cargo test -p coop-client --lib barriers` floods every
+level file with each gate shut and prints the way round if there is one; it also walks the world
+from the hub, boss by boss, and checks that no act opens early, and which side each lever can be
+worked from (a swing reaches a lever through rock and shut gates: up to 83 px sideways, 109 up
+and 72 down for the longest heavy swing). A way round that is meant to be there is marked in the
+level's header with `// barrier-ok: <gate id> <reason>`. There are none today.
+
+| Zone | Gate (cell) | Opens with | Protects |
+| --- | --- | --- | --- |
+| Mossgate Walk | `g` (11,20) | the lever over the road | the alcove's chest |
+| Ivy Cistern | `G` (36,8) | the lever on the walkway | the gauge room's chest |
+| Rootwound | `G` (66,22) | room clear | the way down to the Prism Chimney |
+| Glimmerdeep Hall | `G` (83,22) | room clear | the Echoing Pools (from the west) |
+| Shardcrown Arena | `g` (44,22) boss | open but for the fight | seals the Colossus's arena |
+| Shardcrown Arena | `G` (4,22) | the Colossus down | the Cinderworks (act 3) |
+| Slag Galleries | `G` (6,28) | the lever on the loft (east side) | the Bellows Shaft |
+| Crucible Hall | `G` (90,29) | room clear | the Great Kiln |
+| The Great Kiln | `g` (12,25) boss | open but for the fight | seals the Kilnwraith's arena |
+| The Great Kiln | `G` (57,25) | the Kilnwraith down | the Cinder Lift and act 4 |
+| Cinder Lift | `G` (8,11) | the lever half-way up the shaft | the lift, the Cinderworks and act 4, from the hub |
+| Breathing Hall | `G` (88,27) | room clear | the first room |
+| Breathing Hall | `q` (26,27) | room clear, or from its west side | the Soughing Throat |
+| Soughing Throat | `g` (50,29) boss | open but for the fight | seals the Soughmother's arena |
+| Soughing Throat | `G` (4,29) | the Soughmother down | the Slackwater (act 5) |
+| Tidelocks | `h` (12,26) | a lever on either side | Wreckers' Row |
+| Bell Deeps | `f` (72,39), `t` (24,51) | room clear, or from their far side | the second hall; the False Harbour |
+| False Harbour | `Y` (48,29) boss | open but for the fight | seals the Falselight's arena |
+| Trial rooms | `gate trial=<n>` | 0: the run starts; n: lock n | the run's next stretch |
+
+Gates, levers included, shut again in a new session.
+
+**Resuming.** A session starts at the character's checkpoint, or at the zone's `P` without one
+there. Where an exit arrives on the locked side of a barrier with `P` on the other, quitting there
+would cross it: `resume <exit> until <zone>` starts such a session at that exit instead, until the
+character has been to `<zone>`, which must lie past the barrier (the Cinder Lift: at the landing,
+until they have been down to the Sighing Stair).
+
+**Meant to cross barriers**: travelling to an ally (shrine, waypoint, Party window: drop-in co-op
+has no level or story check, so a new character can stand next to a friend anywhere, and lights
+that zone's waypoint by touching it), fast travel to waypoints the character has lit, a quest
+reward's waypoint (each is granted in the act it stands in or later), the developer tools. Trials
+and lodgings start and end in the hub, a Sounding dive at the Windbreak Gallery's well; world
+events have no travel of their own. No exit is locked by level or quest.
 
 ## Adding a zone
 
