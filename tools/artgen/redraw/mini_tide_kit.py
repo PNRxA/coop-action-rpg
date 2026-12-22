@@ -12,7 +12,7 @@ import raster as R
 
 from . import pixels
 from . import tide_foes as T
-from .tide_foes import L_C, L_D, L_M, L_W, Q, ramp
+from .tide_foes import Q, ramp
 
 OUT = T.OUT
 SALT = ramp("2a2044", "4e4470", "8580a6", "b9bbcb", "e6e6de", "fffdf0")      # salt crystal: lilac in the shade
@@ -117,11 +117,3 @@ def rows(fn):
 
 def fade(c, a):
     return (c[0], c[1], c[2], a)
-
-
-def eye(p, x, y, w=2, h=2, hot=0.0, shut=False):
-    x, y = math.floor(x), math.floor(y)
-    if shut:
-        p.put(p.rect(x, y + h - 1, x + w - 1, y + h - 1), L_D)
-        return
-    p.put(p.rect(x, y, x + w - 1, y + h - 1), L_W if hot >= 1 else L_C if hot > 0.3 else L_M)

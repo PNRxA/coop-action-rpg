@@ -10,7 +10,7 @@ import artkit as K
 import raster as R
 
 from . import tide_foes as T
-from .mini_tide_kit import (CANVAS, LEAD, MOURN, OAK, OUT, PAINT, SALT, WEED, chain, eye, fade, fall, loc, quad, rope, rows,
+from .mini_tide_kit import (CANVAS, LEAD, MOURN, OAK, OUT, PAINT, SALT, WEED, chain, fade, fall, loc, quad, rope, rows,
                             smear, splash)
 from .tide_foes import BRASS_R, FOAM, GOLD_R, L_C, L_D, L_M, L_W, SHELL_R, WINE_R, WOOD5_R, Q, dim, ik, pol
 
@@ -30,13 +30,9 @@ def _boot(p, x, y, deg=0.0, far=False):
     p.put(s & ~R.shift(s, 0, 1), LEAD[4 if far else 5])
 
 
-def _helmet(p, o, deg, lit, look=(0.0, 0.0), hot=0.0, door=0.0, hollow=False):
+def _helmet(p, o, deg, lit, look=(0.0, 0.0), hot=0.0, door=0.0):
     """The round brass helmet. lit 0..1; door > 0: the front glass hangs open on its hinge."""
     a = loc(o, deg)
-    if hollow:                                            # seen from below: nobody in there
-        p.form(p.ell(*o, 11, 10.5), GOLD_R)
-        p.put(p.ell(*a(1, -6), 8, 4.4), OUT)
-        return a
     U, V = p.xf(o[0], o[1], deg)
     m = p.ell(o[0], o[1], 11.4, 11.0)
     p.tone(m, GOLD_R, p.ball_t(o[0], o[1], 11.4, 11) - 0.04, th=(0.2, 0.44, 0.74, 0.95))
@@ -1048,7 +1044,8 @@ def _carved_head(p, o, deg, hot=0.0, mood="calm", sway=0.0):
 
 def figurehead(at=(34, 78), tilt=0.0, lean=34.0, nod=-26.0, near=(62, 56), far=(70, 74), anch=-72.0, hot=0.0, mood="calm", bust=0.0, sm=None,
                swirl=None, far_front=False, sway=0.0, splashes=(), bits=(), fold=False, open_hand=False, sprit=1.0, dx=-5, held_behind=False, tag="figurehead"):
-    """near / far: her hands. anch: where the anchor in the near hand points, or None."""
+    """near / far: her hands. anch: where the anchor in the near hand points, or None. dx: the whole picture
+    moved sideways at the end."""
     p = Q(106, 80)                                        # drawn on a wider sheet, then set into the cell
     if sm:
         smear(p, *sm)
@@ -1203,6 +1200,8 @@ def figurehead_anchor_fx():
     stuck.rgba[Y > 20.4 - 1.2 * K.nsin(X * 0.5)] = 0
     for x, y, r in ((9, 21.4, 1.9), (13, 20.6, 2.3), (18, 21.2, 2.3), (22, 22, 1.2), (5.4, 22, 1.2)):
         stuck.ball(x, y, r, r, WINE_R)
+    for q in (fly, stuck):
+        q.tidy()
     return [("fly", [fly]), ("stuck", [stuck])]
 
 
