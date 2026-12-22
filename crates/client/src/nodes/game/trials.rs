@@ -1414,10 +1414,15 @@ impl Game {
         }
         if mask != s.trials.gates
             && let Some(p) = &mut s.zone.props
-            && p.set_trial_gates(mask)
         {
-            godot_print!("[trial] gates open {mask:#x}");
-            audio::play(crate::logic::audio::ev::TRIAL_LOCK);
+            // (A gate may have opened a moment ago already, from the shared prop state.)
+            if p.set_trial_gates(mask) {
+                audio::play(crate::logic::audio::ev::TRIAL_LOCK);
+            }
+            godot_print!(
+                "[trial] gates open {mask:#x}, {} shut",
+                p.trial_gates_shut()
+            );
         }
         s.trials.gates = mask;
         // Where the bearer is, if anyone carries it.

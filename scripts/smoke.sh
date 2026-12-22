@@ -1037,10 +1037,14 @@ stage_trials-lantern-coop() {
 
 stage_trials-plates-coop() {
   trials_pair p pc
-  for n in 1 2 3 4; do grep -q "\[trial\] lock $n opened (2 player(s))" "$D/a.log" || fail "lock $n never opened with two"; done
+  for n in 1 2 3 4 5 6 7 8; do grep -q "\[trial\] lock $n opened (2 player(s))" "$D/a.log" || fail "lock $n never opened with two"; done
   grep -q "\[trial\] kinship: lock [0-9] opened together" "$D/b.log" || fail "no Kinship for opening a lock together"
-  # (A lock's gates open from the run's state or, a moment earlier, the shared prop state.)
-  grep -qE "\[trial\] gates open 0x1?f|/gate6 opened by the party" "$D/b.log" || fail "Bravo's gates did not follow the locks"
+  # Both clients end with the start gate (bit 0) and all eight locks (bits 1-8) in the run's
+  # state and no gate left shut, whichever message opened each one: a lock's gates open from the
+  # run's state or, a moment earlier, the shared prop state.
+  for l in a b; do
+    grep "\[trial\] gates open" "$D/$l.log" | tail -1 | grep -q "gates open 0x1ff, 0 shut" || fail "$l: the gates did not follow the locks: $(grep "\[trial\] gates open" "$D/$l.log" | tail -1)"
+  done
 }
 
 stage_trials-linked-coop() {
@@ -2333,6 +2337,7 @@ stage_dev-zones() {
   grep -qE "\[sounding\] built sounding-.*mods \[.+,.+,.+,.+\]" "$L" || fail "a deep dive carries no modifiers"
   grep -qE "\[lodge\] entered lodge-0 \(owner #0, mine" "$L" || fail "the own lodging was not entered"
   [ "$(grep -cE "\[lodge\] entered lodge-ffffff0[0-2] \(owner #[0-9]+, [1-9]" "$L")" = 3 ] || fail "a sample room is missing or bare"
+  [ "$(grep -c "Session started (solo)" "$L")" = 2 ] || fail "'title; play' did not start a second session"
   no_warnings "$L" || fail "errors or warnings loading the areas"
   # The samples left the character's own room alone.
   local S="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"

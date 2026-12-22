@@ -749,6 +749,23 @@ impl ZoneProps {
         changed
     }
 
+    /// Trial gates still shut (the plates stage checks that every one follows the locks).
+    pub fn trial_gates_shut(&self) -> usize {
+        self.props
+            .iter()
+            .filter(|p| {
+                let trial = matches!(
+                    p.kind,
+                    Kind::Gate {
+                        trigger: GateTrigger::Trial(_),
+                        ..
+                    }
+                );
+                trial && !p.done
+            })
+            .count()
+    }
+
     /// Cells a closed gate fills (the player bot's planner treats them as rock).
     pub fn closed_gate_cells(&self) -> Vec<(i32, i32)> {
         let mut out = Vec::new();
