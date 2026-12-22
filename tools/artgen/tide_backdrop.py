@@ -15,9 +15,10 @@ import math
 import numpy as np
 
 import raster as R
-import tide_world_kit as K
+import artkit as K
+import backdrop_kit as BK
 from palette import hx
-from tide_world_kit import H, W, X, Y, Canvas, Frame, contour, down, interp, path, poly, side, up
+from backdrop_kit import H, W, X, Y, Canvas, Frame, contour, down, interp, path, poly, side, up
 
 HORIZON = 198
 
@@ -59,7 +60,7 @@ def mouth(c, roof, legs, p, teeth=()):
     y = contour(roof)
     m = Y < y[None, :]
     for pts in legs:
-        m |= K.blob(pts) & (Y <= HORIZON + 60)
+        m |= BK.blob(pts) & (Y <= HORIZON + 60)
     for x, ln, w in teeth:
         t = y[x % W] - 4
         m |= poly([(x - w, t), (x + w, t), (x + w * 0.4, t + ln * 0.5), (x + 1, t + ln), (x - w * 0.4, t + ln * 0.45)])
@@ -394,9 +395,9 @@ def frond(c, x, h, lean, flip):
         q = p[int((k + 0.8) / (n + 0.6) * (len(p) - 1))]
         d = 1 if (k + flip) % 2 else -1
         ln = 15 * (1 - 0.45 * k / n)
-        leaves |= K.blob([(q[0], q[1] + 2), (q[0] + d * ln * 0.5, q[1] - 3), (q[0] + d * ln, q[1] - 9), (q[0] + d * ln * 0.6, q[1] + 0.5)])
+        leaves |= BK.blob([(q[0], q[1] + 2), (q[0] + d * ln * 0.5, q[1] - 3), (q[0] + d * ln, q[1] - 9), (q[0] + d * ln * 0.6, q[1] + 0.5)])
     tip = p[-1]
-    leaves |= K.blob([(tip[0] - 2, tip[1] + 5), (tip[0], tip[1] - 7), (tip[0] + 2, tip[1] + 5)])
+    leaves |= BK.blob([(tip[0] - 2, tip[1] + 5), (tip[0], tip[1] - 7), (tip[0] + 2, tip[1] + 5)])
     c.put(leaves, INKY[1])
     c.put(leaves & ~down(leaves), INKY[2])
     c.put(st, INKY[0])
@@ -406,7 +407,7 @@ def swag(c, x0, x1, dep):
     """A fishing net hung in a swag between two pegs, corks along its foot."""
     n = x1 - x0
     t = ((X - x0) % W) / n
-    foot = 8 + dep * np.sin(np.pi * np.clip(t, 0, 1)) ** 0.8
+    foot = 8 + dep * K.nsin(np.pi * np.clip(t, 0, 1)) ** 0.8
     m = (t < 1) & (Y < foot)
     u = (X - x0) % W
     mesh = m & (((u + Y) % 9 == 0) | ((u - Y) % 9 == 0))
@@ -415,8 +416,8 @@ def swag(c, x0, x1, dep):
     c.put(rope, INKY[0])
     for k in range(1, 6):
         x = x0 + n * k / 6
-        y = 8 + dep * math.sin(math.pi * k / 6) ** 0.8
-        b = K.blob([(x - 4, y), (x, y - 3), (x + 4, y), (x, y + 4)])
+        y = 8 + dep * K.sin(math.pi * k / 6) ** 0.8
+        b = BK.blob([(x - 4, y), (x, y - 3), (x + 4, y), (x, y + 4)])
         c.put(b, INKY[0])
         c.put(b & ~down(b), INKY[2])
 

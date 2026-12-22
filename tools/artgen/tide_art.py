@@ -16,7 +16,8 @@ import numpy as np
 import raster as R
 from painter import Painter
 from palette import WHITE, hx
-import tide_world_kit as K
+import artkit as K
+import backdrop_kit as BK
 import tide_tiles as TT
 from tide_tiles import OUT
 
@@ -74,14 +75,26 @@ def _halo(p, cx, cy, r, a=44):
 
 
 def _barnacles(p, spots):
-    """Salt-white cones, three pixels high, with a dark mouth; on drawn pixels only."""
+    """Salt-white cones, three pixels high, with a dark mouth and a lit right side; on drawn pixels only."""
     on = p.rgba[..., 3] == 255
-    key = {"5": SALT_R[6], "4": SALT_R[5], "3": SALT_R[4], "2": SALT_R[3], "1": SALT_R[1]}
+    key = {"5": SALT_R[5], "3": SALT_R[3], "1": SALT_R[1]}
     for x, y in spots:
-        for j, row in enumerate((".45.", "3115", "2234")):
+        for j, row in enumerate((".55.", "3115", "3335")):
             for i, ch in enumerate(row):
                 if ch != ".":
                     p.put(p.px(x - 1 + i, y - 1 + j) & on, key[ch])
+
+
+def _calm(p):
+    """Lone opaque pixels, left over where shapes cross, take the colour most of their neighbours have."""
+    src = p.rgba.copy()
+    h, w = src.shape[:2]
+    for y, x in zip(*np.nonzero(src[..., 3] == 255)):
+        near = [tuple(int(v) for v in src[j, i]) for j in range(max(y - 1, 0), min(y + 2, h))
+                for i in range(max(x - 1, 0), min(x + 2, w)) if (j, i) != (y, x) and src[j, i, 3] == 255]
+        if near and tuple(int(v) for v in src[y, x]) not in near:
+            p.rgba[y, x] = max(sorted(set(near)), key=near.count)
+    return p.rgba
 
 
 # ---------------------------------------------------------------------------
@@ -95,7 +108,7 @@ def water_surface(f=0, n=6):
     p = Draw(16, 8)
     t = 2 * math.pi * f / n
     u = 2 * math.pi * np.arange(16) / 16
-    h = np.cos(u - t)
+    h = K.ncos(u - t)
     top = np.where(h > 0.35, 1, np.where(h > -0.6, 2, 3))
     for x in range(16):
         y = top[x]
@@ -178,10 +191,10 @@ def tide_bell(f=None):
     p.put(p.px(1, 28) | p.px(2, 28) | p.px(3, 29), SALT_R[5])
     p.seg(p.rect(1, 3, 13, 4), TAR_R, top=1, bottom=1, back=0, outline_color=OUT)
     p.put(p.line((4, 8), (7, 5)), TAR_R[4])
-    p.put(p.px(2, 3) | p.px(13, 3), BRASS_R[5])
+    p.put(p.rect(1, 3, 2, 3) | p.rect(12, 3, 13, 3), BRASS_R[5])
     ang = 0.0 if f is None else (0.42, 0.18, -0.3, -0.42, -0.12, 0.3)[f % 6]
     px_, py = 9.5, 5.5
-    c, s = math.cos(ang), math.sin(ang)
+    c, s = K.cos(ang), K.sin(ang)
 
     def at(x, y):
         return (px_ + x * c - y * s, py + x * s + y * c)
@@ -195,20 +208,20 @@ def tide_bell(f=None):
     p.put(p.line(at(1.2, 2.6), at(1.7, 8.4)) & bell, BRASS_R[6])
     if f is not None and f % 3 == 0:       # sound ticks on the strike frames
         for x, y in ((14, 8), (14, 12), (5, 21), (13, 21)):
-            p.put(p.px(x, y) & _empty(p), FOAM)
-    return p.rgba
+            p.put(p.rect(x, y, x, y + 1) & _empty(p), FOAM)
+    return _calm(p)
 
 
 def drowned_light(f=0):
     """A spent light adrift: a drop of pale fire with a trailing wick of sparks, breathing."""
     p = Draw(16, 16)
     n = 6
-    bob = int(round(math.sin(2 * math.pi * f / n)))
-    br = 0.5 + 0.5 * math.cos(2 * math.pi * f / n)
+    bob = int(round(K.sin(2 * math.pi * f / n)))
+    br = 0.5 + 0.5 * K.cos(2 * math.pi * f / n)
     cx, cy = 8, 9 + bob
     p.put(p.ell(cx, cy, 5.6 + br * 0.6, 5.2 + br * 0.5) & p.rect(1, 1, 14, 14), _alpha(LIGHT_R[4], 34))
     p.put(p.ell(cx, cy, 4.0 + br * 0.4, 3.8 + br * 0.4), _alpha(LIGHT_R[4], 84))
-    lean = math.sin(2 * math.pi * f / n + 1.2) * 1.1
+    lean = K.sin(2 * math.pi * f / n + 1.2) * 1.1
     p.put(p.ell(cx, cy, 2.7, 2.6) | p.poly([(cx - 2.3, cy - 0.6), (cx + lean, cy - 6), (cx + 2.3, cy - 0.6)]), LIGHT_R[4])
     p.put(p.ell(cx, cy + 0.2, 1.9, 1.8) | p.poly([(cx - 1.3, cy), (cx + lean * 0.6, cy - 4), (cx + 1.3, cy)]), LIGHT_R[5])
     p.put(p.ell(cx, cy + 0.5, 1.0, 1.0), WHITE)
@@ -217,7 +230,8 @@ def drowned_light(f=0):
     for k in range(2):
         y = 14 - ((f + k * 3) % 6) // 2 * 1
         x = (4, 11)[k]
-        p.put(p.px(x + (f // 2) % 2, y - k * 2), _alpha(LIGHT_R[5], 210))
+        x += (f // 2) % 2
+        p.put(p.rect(x, y - k * 2 - 1, x, y - k * 2), _alpha(LIGHT_R[5], 210))
     return p.rgba
 
 
@@ -270,17 +284,17 @@ def ferry_boat(f=0):
     for d in (6.5, 10.5):                           # two strake lines, each with a lit upper edge below it
         m = np.abs(yy - sheer(d)) <= 0.5
         p.put(m & hull, TAR_R[2])
-        p.put(K.down(m) & hull & p.rect(20, 0, 82, 47), TAR_R[5])
+        p.put(BK.down(m) & hull & p.rect(20, 0, 82, 47), TAR_R[5])
     rail = (yy >= sheer(-1.6)) & (yy <= sheer(2.4)) & hull
     p.put(rail, TAR_R[5])
-    p.put(rail & ~K.down(rail), TAR_R[6])
-    p.put(rail & ~K.up(rail), TAR_R[2])
+    p.put(rail & ~BK.down(rail), TAR_R[6])
+    p.put(rail & ~BK.up(rail), TAR_R[2])
     for x in (22, 40, 58, 74):
         p.put(p.rect(x, int(sheer(4.4)[x]), x + 1, int(sheer(4.4)[x])) & hull, BRASS_R[4])
     p.put(p.poly([(2, 21), (8, 23.6), (10, 28), (5, 27.4)]) & hull, BRASS_R[4])        # stern cap
     stem = hull & p.poly([(78, 2), (85, 2), (83.6, 7), (83, 11), (78, 11)])
     p.put(stem, BRASS_R[4])                                                              # curled stem head
-    p.put(stem & ~K.down(stem), BRASS_R[5])
+    p.put(stem & ~BK.down(stem), BRASS_R[5])
     p.put(p.rect(83, 22, 86, 24) & hull, SALT_R[5])                                      # the painted eye
     p.put(p.rect(84, 23, 85, 24) & hull, OUT)
     # waterline: a worn band of salt, two clusters of barnacles, weed
@@ -328,6 +342,9 @@ def harbour_lamp(f=0):
     p.put(p.rect(4, 4, 7, 4), SALT_R[5])
     p.put(p.rect(6, 1, 8, 2), VERD_R[4])
     p.put(p.rect(2, 8, 2, 10) | p.rect(12, 8, 12, 9), SALT_R[4])       # salt icicles off the hood
+    post = p.rgba[:41].copy()
+    _calm(p)
+    p.rgba[:41] = post                                                 # above the foot it stays the Wicklure's
     _halo(p, 7.5, 13, 7.4, 52)
     return p.rgba
 
@@ -342,8 +359,8 @@ def wreck_rib(_f=0):
         pts = []
         for i in range(17):
             t = i / 16
-            x = x0 - bulge * math.sin(t * math.pi * 0.62) + curl * max(0.0, t - 0.45) ** 1.8
-            pts.append((x, 61 - (61 - top) * math.sin(t * math.pi / 2) ** 0.92))
+            x = x0 - bulge * K.sin(t * math.pi * 0.62) + curl * max(0.0, t - 0.45) ** 1.8
+            pts.append((x, 61 - (61 - top) * K.sin(t * math.pi / 2) ** 0.92))
         for i, (a, b) in enumerate(zip(pts, pts[1:])):
             m |= p.taper(a, b, w * (1 - i * 0.032), w * (1 - (i + 1) * 0.032))
         p.seg(m & p.rect(1, 1, 46, 63), r_, top=1, bottom=0, back=1, outline_color=OUT)
@@ -360,12 +377,12 @@ def wreck_rib(_f=0):
     s2 = p.poly([(4, 48), (40, 50), (43, 54), (6, 52)])
     p.seg(s2, TAR_R, top=1, bottom=1, back=1, outline_color=OUT, details=[(p.line((6, 50), (40, 52)), 3)])
     for x, y in ((4, 38), (13, 39), (19, 40), (9, 50), (22, 51), (36, 52)):
-        p.put(p.px(x, y), BRASS_R[5])
-        p.put(p.px(x, y + 1), BRASS_R[3])
+        p.put(p.rect(x, y, x + 1, y), BRASS_R[5])
+        p.put(p.rect(x, y + 1, x + 1, y + 1), BRASS_R[3])
     # weed and net hung from the ribs
     for x, y, ln in ((17, 5, 11), (29, 18, 9), (40, 33, 7)):
         for i in range(ln):
-            u = x + int(round(math.sin(i * 0.7)))
+            u = x + int(round(K.sin(i * 0.7)))
             p.put(p.rect(u, y + i, u + (i < ln - 3), y + i) & _empty(p), KELP_R[4 if i > 3 else 3])
     for m in (a, b, c):                 # salt settled on the tips
         tip = m & ~R.shift(m, 0, 1)
@@ -375,7 +392,7 @@ def wreck_rib(_f=0):
     drift = p.poly([(1, 63.9), (5, 59.6), (14, 57.6), (24, 59.8), (33, 57.4), (42, 59.6), (46.6, 63.9)])
     p.seg(drift, SALT_R, top=1, bottom=1, back=1, outline_color=OUT)
     _barnacles(p, ((13, 52), (31, 53)))
-    return p.rgba
+    return _calm(p)
 
 
 def mooring_post(_f=0):
@@ -394,18 +411,19 @@ def mooring_post(_f=0):
     p.put(p.px(12, 25) | p.px(13, 26) | p.px(14, 25), ROPE_R[5])
     _barnacles(p, ((6, 27),))
     p.put(p.px(11, 30) | p.px(10, 31) | p.px(11, 31), KELP_R[5])
-    return p.rgba
+    return _calm(p)
 
 
 def diving_bell(f=0):
     """An old diving bell set down on its weights (48x64): verdigris copper, one lit port."""
     p = Draw(48, 64)
     # chain up out of frame
-    for y in range(1, 11, 3):
-        p.put(p.rect(23, y, 25, y + 1) & ~p.px(24, y), VERD_R[3])
-        p.put(p.px(24, y + 2), VERD_R[2])
+    for y in (1, 5):
+        p.put(p.rect(23, y, 25, y + 2) & ~p.px(24, y + 1), VERD_R[3])
+        p.put(p.rect(24, y + 2, 24, y + 3), VERD_R[2])
     ring = p.ell(24.5, 11.5, 3.4, 3.0) & ~p.ell(24.5, 11.5, 1.7, 1.4)
     p.seg(ring, BRASS_R, top=1, bottom=1, back=1, outline_color=OUT)
+    p.put(p.ell(24.5, 11.5, 1.7, 1.4), OUT)
     # legs with cast weights
     for x in (9, 23, 37):
         p.seg(p.rect(x, 50, x + 2, 58), TAR_R, top=0, bottom=0, back=1, outline_color=OUT)
@@ -420,23 +438,24 @@ def diving_bell(f=0):
         p.put(band & p.rect(0, y0, 47, y0), BRASS_R[5])
         p.put(band & p.rect(0, y1, 47, y1), BRASS_R[3])
     for x in range(10, 41, 6):
-        p.put(p.px(x, 46) & body, BRASS_R[6])
-        # porthole, the light of a lamp somebody left on
+        p.put(p.rect(x, 46, x + 1, 46) & body, BRASS_R[6])
+    # porthole, the light of a lamp somebody left on
     p.seg(p.ell(24.5, 34, 7.2, 7.2), BRASS_R, top=1, bottom=1, back=1, outline_color=OUT)
     p.put(p.ell(24.5, 34, 5.2, 5.2), OUT)
     p.put(p.ell(24.5, 34, 4.6, 4.6), LIGHT_R[2] if f % 4 != 2 else hx("2f4c18"))
     p.put(p.ell(24.5, 35, 3.2, 3.0), LIGHT_R[3])
     p.put(p.ell(24.5, 35.4, 1.9, 1.7), LIGHT_R[4])
-    p.put(p.px(24, 35), LIGHT_R[6])
+    p.put(p.rect(24, 35, 25, 35), LIGHT_R[6])
     p.put(p.px(22, 31) | p.px(21, 32), FOAM)
     for a in range(0, 360, 60):
-        p.put(p.px(24.5 + 6.2 * math.cos(math.radians(a)), 34 + 6.2 * math.sin(math.radians(a))), BRASS_R[6])
+        x, y = int(24.5 + 6.2 * K.cos(math.radians(a))), int(34 + 6.2 * K.sin(math.radians(a)))
+        p.put(p.rect(x, y, x + (1 if a % 180 else 0), y + (0 if a % 180 else 1)), BRASS_R[6])
     # weathering: salt runs and barnacles
     p.put((p.rect(13, 24, 14, 29) | p.rect(13, 30, 13, 33) | p.rect(34, 24, 35, 26) | p.rect(34, 27, 34, 30)) & body, SALT_R[4])
     _barnacles(p, ((13, 41), (17, 42), (36, 42), (38, 61)))
     p.put(p.rect(18, 15, 31, 15), SALT_R[5])
     p.put(p.rect(19, 16, 22, 16) | p.rect(27, 16, 29, 16) | p.rect(20, 17, 20, 18), SALT_R[4])
-    return p.rgba
+    return _calm(p)
 
 
 def net_rack(f=0):
@@ -449,7 +468,7 @@ def net_rack(f=0):
     net = np.zeros((48, 32), bool)
     for x in range(6, 27):
         t = (x - 6) / 20
-        low = 25 + 9 * math.sin(math.pi * t) + (3 if x > 18 else 0)
+        low = 25 + 9 * K.sin(math.pi * t) + (3 if x > 18 else 0)
         for y in range(9, int(low)):
             sx = x + (sway if y > 22 else 0)
             if ((x + y) % 6 == 0 or (x - y) % 6 == 0) and sx < 27:
@@ -466,7 +485,6 @@ def net_rack(f=0):
     p.put(p.line((25, 9), (25, 12)), ROPE_R[4])
     fish = p.ell(25, 16.5, 1.9, 3.8) | p.poly([(23, 23), (25, 19.4), (27, 23)])
     p.seg(fish & p.rect(0, 0, 27, 47), SALT_R, tones=(3, 4, 5))
-    p.put(p.px(25, 14), OUT)
     for x in (2, 27):
         p.put(p.rect(x, 46, x + 2, 47) & ~_empty(p), SALT_R[4])
     # a tub of floats at the foot
@@ -474,7 +492,9 @@ def net_rack(f=0):
     p.put(p.rect(11, 44, 20, 44), BRASS_R[4])
     p.seg(p.ell(13, 39.6, 1.8, 1.8), GLASS_R, outline_color=OUT)
     p.seg(p.ell(17.6, 39.2, 2.1, 2.1), GLASS_R, outline_color=OUT)
-    p.put(p.px(17, 38) | p.px(12, 39), FOAM)
+    p.put(p.rect(17, 38, 18, 38) | p.rect(12, 39, 13, 39), FOAM)
+    _calm(p)
+    p.put(p.px(25, 14), OUT)            # the fish's eye
     return p.rgba
 
 
@@ -487,14 +507,14 @@ def lock_gate_wheel(ang=0.0):
     p.put(p.rect(8, 28, 11, 28) | p.rect(19, 28, 22, 28), SALT_R[4])
     for k in range(6):                  # handles poking past the rim
         a = ang + k * math.pi / 3
-        c, s = math.cos(a), math.sin(a)
+        c, s = K.cos(a), K.sin(a)
         p.seg(p.cap((16 + 2 * c, 13.5 + 2 * s), (16 + 10.4 * c, 13.5 + 10.4 * s), 1.05), TAR_R, top=1, bottom=0, back=0,
               outline_color=OUT)
     rim = p.ell(16, 13.5, 9.0, 9.0) & ~p.ell(16, 13.5, 6.8, 6.8)
     p.seg(rim, VERD_R, radius=1.6)
     p.seg(p.ell(16, 13.5, 2.9, 2.9), BRASS_R, top=1, bottom=1, back=1, outline_color=OUT)
     # one handle painted, so the turning reads
-    p.put(p.ell(16 + 10.4 * math.cos(ang), 13.5 + 10.4 * math.sin(ang), 1.4, 1.4), LIGHT_R[4])
+    p.put(p.ell(16 + 10.4 * K.cos(ang), 13.5 + 10.4 * K.sin(ang), 1.4, 1.4), LIGHT_R[4])
     return p.rgba
 
 

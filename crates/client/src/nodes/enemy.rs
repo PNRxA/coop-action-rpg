@@ -4,7 +4,7 @@
 //! The brain (`logic::enemy_ai`) decides; this node senses (floor/wall/ceiling contacts,
 //! targets), applies the brain's [`Drive`] with `move_and_slide`, and draws: sprite sheet
 //! aligned so the sheet's `sprite_feet` pixel sits on the hurtbox's bottom-centre, facing,
-//! telegraphs (red pulse + a warning mark, the boss's ground warning), elite tint/scale/shield,
+//! telegraphs (the held wind-up pose in a red rim, `logic/telegraph_look.rs`, + a warning mark, the boss's ground warning), elite tint/scale/shield,
 //! the dropper's hidden ceiling pose (dim body, glinting eyes) and a health bar.
 //!
 //! HP changes arrive reliably (`HitResolved`) and are applied immediately; the latest-wins
@@ -17,16 +17,18 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use super::fx::{flash_material, inherit_material, set_flash};
+use super::fx::{flash_material, inherit_material, rim_material, set_flash, set_rim};
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
 use super::{gv, layers, lv, rect_points};
 use crate::logic::enemy_ai::beacon::{self, Beam};
+use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
     Archetype, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, enemy_def,
 };
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
 use crate::logic::math::{Rect, V2};
+use crate::logic::telegraph_look::{Options, Tell, look};
 
 const GRAVITY: f32 = 900.0;
 /// After a reliable HP update, snapshot HP is ignored for this long (seconds).
@@ -60,9 +62,10 @@ pub struct SpawnInfo {
 /// After a boss's death row ends, its last frame stays this long (s from the death), then the
 /// heap fades away over the next moment.
 const BOSS_DEATH_HOLD: f32 = 1.6;
+/// The heap then takes this long to fade.
 const BOSS_DEATH_FADE: f32 = 0.6;
-/// An ambusher starts folding back up (its last `recover` frame) this long before it is done.
-const NECK_FOLD: f32 = 0.33;
+/// Ordinary foes: the last frame of the death row stays this long (s).
+const DEATH_HOLD: f32 = 0.15;
 
 #[derive(GodotClass)]
 #[class(base = CharacterBody2D, init)]
@@ -98,6 +101,13 @@ pub struct EnemyNode {
     sprite: Option<SheetSprite>,
     /// Readability overlay (`<sprite>_glow`, e.g. the Driplurk's rim light), synced to `sprite`.
     glow: Option<SheetSprite>,
+    /// Telegraph / stun outline: the same frame again, above the glow, only its rim drawn.
+    rim: Option<SheetSprite>,
+    rim_mat: Option<Gd<ShaderMaterial>>,
+    /// The rim shows a wind-up (it stays on through the strike's frames before the hit).
+    rim_held: bool,
+    /// Last wind-up logged (`[pose]`, one line per row and clip).
+    logged_pose: Option<(&'static str, Clip)>,
     /// Set while following snapshots (non-authority).
     puppet_mode: bool,
     /// Status effects: simulated on the authority (DoT, chill, stagger), shown elsewhere from
@@ -122,6 +132,9 @@ pub struct EnemyNode {
     clock: f32,
     /// Seconds since this enemy died (a boss's death row plays out before it vanishes).
     dead_t: f32,
+    /// It was alive on this client (its death is one to show; the zone's memory of the dead and
+    /// sleeping minions are not).
+    seen_alive: bool,
     /// Horizontal limits (zone edges minus a tile): enemies never wander out through exits.
     bounds: Option<(f32, f32)>,
 }
@@ -333,6 +346,13 @@ impl EnemyNode {
                     .set_offset(Vector2::new(-def.sprite_feet[0], -def.sprite_feet[1]));
                 visual.add_child(&g.sprite);
             }
+            self.rim = SheetSprite::new(ENEMIES_MANIFEST, &def.sprite, "idle");
+            if let Some(r) = &mut self.rim {
+                r.sprite.set_visible(false);
+                // Over other bodies: a wind-up has to read in a crowd.
+                r.sprite.set_z_index(1);
+                visual.add_child(&r.sprite);
+            }
         } else {
             // Placeholder body (no sheet): a squat blob with an eye.
             let mut body = Polygon2D::new_alloc();
@@ -355,6 +375,14 @@ impl EnemyNode {
         if let Some(g) = &mut self.glow {
             g.sprite.set_use_parent_material(false);
             g.sprite.set_material(&super::lighting::unshaded_material());
+        }
+        if let Some(r) = &mut self.rim {
+            let mut m = rim_material();
+            let [w, h] = r.def.cell;
+            m.set_shader_parameter("cell", &Vector2::new(w as f32, h as f32).to_variant());
+            r.sprite.set_use_parent_material(false);
+            r.sprite.set_material(&m);
+            self.rim_mat = Some(m);
         }
 
         // Telegraph mark above the head, elite shield bubble.
@@ -803,6 +831,14 @@ impl EnemyNode {
             self.wall = wall;
             self.on_floor = floor;
             self.on_ceiling = ceiling;
+        } else if self.seen_alive && !self.on_floor {
+            // Killed in the air: the body drops while its death row plays (puppets follow).
+            let mut base = self.base_mut();
+            base.set_velocity(Vector2::new(0.0, (vel.y + GRAVITY * dt).clamp(0.0, 400.0)));
+            base.move_and_slide();
+            let floor = base.is_on_floor();
+            drop(base);
+            self.on_floor = floor;
         }
         self.refresh_visual(dt);
         out
@@ -986,23 +1022,34 @@ impl EnemyNode {
         let alive = self.brain.alive();
         let def = self.brain.def;
         self.dead_t = if alive { 0.0 } else { self.dead_t + dt };
-        // Ordinary foes pop (death burst) and vanish at once; a boss plays its death row out
-        // (it holds the last frame) and is gone a moment later.
-        let death_shown = !alive
-            && def.is_boss()
-            && self.sprite.as_ref().is_some_and(|s| {
-                s.has_anim("death")
-                    && (!s.finished() || self.dead_t < BOSS_DEATH_HOLD + BOSS_DEATH_FADE)
+        // The death row plays out under the death burst (a boss lies there a moment longer);
+        // nothing touches the body any more: only the picture stays.
+        self.seen_alive |= alive && (!self.puppet_mode || !self.interp.is_empty());
+        // (when it starts to fade, when it is gone)
+        let (death_fade, death_end) = self
+            .sprite
+            .as_ref()
+            .and_then(|s| s.def.animations.get("death"))
+            .map_or((f32::MAX, 0.0), |a| {
+                let row = a.frames as f32 / a.fps.max(1.0);
+                if def.is_boss() {
+                    let hold = row.max(BOSS_DEATH_HOLD);
+                    (hold, hold + BOSS_DEATH_FADE)
+                } else {
+                    (f32::MAX, row + DEATH_HOLD)
+                }
             });
-        // Stretched out over the floor: the neck stays down through the whole opening.
-        let stretched = def.archetype == Archetype::Ambusher
-            && self.brain.mode == Mode::Recover
-            && self.brain.t > NECK_FOLD;
-        let hurt_snap = self.puppet_mode
+        let death_shown = !alive && self.seen_alive && self.dead_t < death_end;
+        self.seen_alive &= alive || death_shown;
+        let hurt_snap = alive
+            && self.puppet_mode
             && self.snap_anim == AnimState::Hurt
             && self.brain.mode != Mode::Stunned
             && !def.is_boss();
-        let hanging = self.brain.hanging();
+        let hanging = alive && self.brain.hanging();
+        if let Some(a) = &mut self.aura {
+            a.set_visible(alive && self.shown_elite.is_elite());
+        }
         if let Some(s) = &mut self.sprite {
             let want = if hurt_snap {
                 "hurt"
@@ -1010,12 +1057,13 @@ impl EnemyNode {
                 self.brain.sprite_anim(vel)
             };
             let anim = anim_or_fallback(|a| s.has_anim(a), want);
-            s.play(anim);
-            if stretched {
-                s.advance_held(dt);
+            let clip = if anim == want && !hurt_snap {
+                pose::clip(&self.brain)
             } else {
-                s.advance(dt);
-            }
+                Clip::Row
+            };
+            s.play_clip(anim, clip);
+            s.advance(dt);
             let feet = if hanging {
                 def.sprite_feet_hanging.unwrap_or(def.sprite_feet)
             } else {
@@ -1029,12 +1077,8 @@ impl EnemyNode {
                 Color::WHITE
             });
             if let Some(g) = &mut self.glow {
-                g.play(anim);
-                if stretched {
-                    g.advance_held(dt);
-                } else {
-                    g.advance(dt);
-                }
+                g.play_clip(anim, clip);
+                g.advance(dt);
                 g.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
                 // Hiding on the ceiling: a slow pulse; otherwise a steady rim.
                 let a = if hanging {
@@ -1043,6 +1087,26 @@ impl EnemyNode {
                     0.6
                 };
                 g.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+            }
+            if let Some(r) = &mut self.rim {
+                r.sprite.set_frame(s.sprite.get_frame());
+                r.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
+            }
+            if !self.brain.winding_up() {
+                self.logged_pose = None;
+            } else if self.logged_pose != Some((want, clip)) {
+                self.logged_pose = Some((want, clip));
+                godot_print!(
+                    "[pose] e={} k={} {} {}: row {anim} {clip:?}",
+                    self.id.0,
+                    def.key,
+                    if self.puppet_mode {
+                        "puppet"
+                    } else {
+                        "authority"
+                    },
+                    self.brain.n.name()
+                );
             }
         }
         let facing = f32::from(self.brain.facing);
@@ -1074,11 +1138,7 @@ impl EnemyNode {
         }
         if let Some(v) = &mut self.visual {
             v.set_visible(alive || death_shown);
-            let faded = if alive {
-                0.0
-            } else {
-                ((self.dead_t - BOSS_DEATH_HOLD) / BOSS_DEATH_FADE).clamp(0.0, 1.0)
-            };
+            let faded = ((self.dead_t - death_fade) / BOSS_DEATH_FADE).clamp(0.0, 1.0);
             v.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 1.0 - faded));
             v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
             v.set_position(Vector2::new(shake, 0.0));
@@ -1161,8 +1221,9 @@ impl EnemyNode {
         }
         if let Some(g) = &mut self.ground_warn {
             let n = self.brain.n;
-            let slam =
-                alive && self.brain.winding_up() && matches!(n, AttackId::Slam | AttackId::Leap);
+            let slam = alive
+                && (self.brain.winding_up() || pose::pre_impact(&self.brain))
+                && matches!(n, AttackId::Slam | AttackId::Leap);
             g.sprite.set_visible(slam);
             if slam {
                 g.advance(dt);
@@ -1178,20 +1239,53 @@ impl EnemyNode {
                 g.sprite.set_position(at);
             }
         }
+        let tell = if telegraph {
+            let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
+            Some(Tell::Windup(1.0 - left))
+        } else if self.rim_held && pose::pre_impact(&self.brain) {
+            // At full strength until the blow lands.
+            Some(Tell::Windup(1.0))
+        } else if alive && self.brain.vulnerable() {
+            Some(Tell::Vulnerable)
+        } else {
+            None
+        };
+        self.rim_held = matches!(tell, Some(Tell::Windup(_)));
+        // Beats start with the wind-up.
+        let clock = if telegraph {
+            self.telegraph_len - self.telegraph_t
+        } else {
+            self.clock
+        };
+        let look = tell.map(|t| {
+            let o = Options {
+                flashes: super::prefs::flash_scale(),
+                colorblind: super::prefs::colorblind(),
+                high_contrast: super::prefs::high_contrast(),
+            };
+            look(t, clock, o)
+        });
+        if let Some(r) = &mut self.rim {
+            r.sprite.set_visible(look.is_some());
+        }
+        if let (Some(m), Some(l)) = (&mut self.rim_mat, &look) {
+            set_rim(m, l);
+        }
+        if telegraph && let (Some(w), Some(l)) = (&mut self.warn, &look) {
+            let [r, g, b] = l.color;
+            w.set_color(Color::from_rgb(r, g, b));
+        }
         if let Some(m) = &mut self.flash_mat {
-            if flashing {
-                set_flash(m, 1.0, Color::WHITE);
-            } else if telegraph {
-                // Pulsing red warning, brightening towards the strike.
-                let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
-                let pulse = 0.3 + 0.25 * (1.0 - left) + 0.2 * (self.telegraph_t * 40.0).sin().abs();
-                set_flash(m, pulse, Color::from_rgba8(255, 40, 40, 255));
-            } else if alive && self.brain.vulnerable() {
-                // Stunned / staggered: a soft golden glow (hit it now).
-                let p = 0.2 + 0.15 * (self.brain.t * 10.0).sin().abs();
-                set_flash(m, p, Color::from_rgba8(255, 220, 120, 255));
-            } else {
-                set_flash(m, 0.0, Color::WHITE);
+            match look {
+                // Much weaker during a wind-up or a stun: a party's blows would keep a boss
+                // plain white and hide the pose.
+                Some(_) if flashing => set_flash(m, 0.35, Color::WHITE),
+                None if flashing => set_flash(m, 1.0, Color::WHITE),
+                Some(l) => {
+                    let [r, g, b] = l.color;
+                    set_flash(m, l.tint, Color::from_rgb(r, g, b));
+                }
+                None => set_flash(m, 0.0, Color::WHITE),
             }
         }
     }

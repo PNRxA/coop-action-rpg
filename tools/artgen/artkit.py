@@ -1,20 +1,31 @@
-"""World-art kit of the Slackwater (tiles, props, backdrop); a copy of the redraw's drawing kit with
-the same helper names, so a shared kit can replace this file later. First part: sprites; second
-part: the 640-periodic parallax canvas.
-
-Helpers: hue-shifted ramps, one light, form shading, clean clusters.
+"""The shared drawing kit of the art pass (style rules: docs/ART_STYLE.md).
 
 Everything is deterministic and hard-edged. A shape is a boolean mask (`raster.py`), its *form*
 is a brightness field computed from the inflated silhouette, and the field is cut into 3-5 flat
 tones of a hue-shifted ramp. Tone clusters smaller than two pixels are merged away, then the
 hand-placed details go on top.
+
+The public API, kept small and stable (add, don't change: every sheet depends on it):
+
+- ramps      INK, STONE ... VIOLET (dark -> light, 6 tones), `ramp()`, `hx()`
+- geometry   `spline`, `xform`, `sin`, `cos`, `polar`, for arrays `nsin`, `ncos`
+- canvas     `Spr`: masks (`blob poly ell limb line rect px`), paint (`solid put stamp over`),
+             finish (`outline`, `selout`)
+- shading    `form` (brightness of an inflated shape), `merge_specks`, `dither` (backdrops only)
+- animation  `ease_in`, `ease_out`, `ease`, `wave`, `squash`, `lag`
+- sheets     `pack`, `sheet_for`
+- checks     `strays`, `colours`
+
+Determinism: shapes use `sin` / `cos` from here (rounded, so a different libm can't move a
+pixel), brightness is rounded before it is cut into tones, and "random" detail comes from
+`raster.hash01`. `verify.py --reproduce` regenerates everything and compares the bytes.
 """
 from __future__ import annotations
 
 import math
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 import raster as R
 from palette import hx
@@ -50,10 +61,34 @@ GREY = [(40, 36, 44, 255), (96, 90, 104, 255), (142, 137, 148, 255), (190, 187, 
         (230, 228, 228, 255), (255, 255, 255, 255)]      # multiply-tinted paper-doll parts
 
 LIGHT = np.array([0.34, -0.80, 0.50])                    # from above, a little from the front
-LIGHT = LIGHT / np.linalg.norm(LIGHT)
+LIGHT = LIGHT / round(math.sqrt(float((LIGHT * LIGHT).sum())), 12)
 
 
 # --- geometry --------------------------------------------------------------------------------
+def sin(rad):
+    """math.sin rounded to 9 decimals: the same number on every machine."""
+    return round(math.sin(rad), 9)
+
+
+def cos(rad):
+    return round(math.cos(rad), 9)
+
+
+def nsin(rad):
+    """`sin` for whole arrays (np.sin differs in the last bits between processors)."""
+    return np.round(np.sin(rad), 9)
+
+
+def ncos(rad):
+    return np.round(np.cos(rad), 9)
+
+
+def polar(cx, cy, r, deg):
+    """The point at distance r in direction deg (0 = right, 90 = down)."""
+    a = math.radians(deg)
+    return cx + r * cos(a), cy + r * sin(a)
+
+
 def spline(pts, closed=True, steps=8):
     """Catmull-Rom through the points: organic outlines from a few hand-placed points."""
     n = len(pts)
@@ -76,7 +111,7 @@ def spline(pts, closed=True, steps=8):
 def xform(pts, origin=(0, 0), deg=0.0, sx=1.0, sy=1.0, pivot=(0, 0)):
     """Scale, rotate (+ = clockwise on screen) about `pivot`, then move the pivot to `origin`."""
     a = math.radians(deg)
-    c, s = math.cos(a), math.sin(a)
+    c, s = cos(a), sin(a)
     out = []
     for x, y in pts:
         x, y = (x - pivot[0]) * sx, (y - pivot[1]) * sy
@@ -119,7 +154,7 @@ def form(mask, roundness=1.0, radius=None, light=LIGHT, smooth=2):
     gy, gx = np.gradient(h)
     n = np.sqrt(gx * gx + gy * gy + 1.0)
     v = (-gx * light[0] - gy * light[1] + light[2]) / n
-    return np.where(mask, np.clip(v, 0, 1), 0.0)
+    return np.where(mask, np.round(np.clip(v, 0, 1), 6), 0.0)
 
 
 def merge_specks(idx, mask, least=2, rounds=3):
@@ -153,6 +188,50 @@ def merge_specks(idx, mask, least=2, rounds=3):
         if not changed:
             break
     return idx
+
+
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]])
+
+
+def dither(field, x0=0, y0=0):
+    """Ordered 4x4 threshold of a 0..1 field: True where it wins. Only for wide soft transitions
+    of backdrops, fog and light pools; never on sprites, props or tiles (docs/ART_STYLE.md)."""
+    h, w = field.shape
+    ys, xs = np.mgrid[y0:y0 + h, x0:x0 + w]
+    return np.floor(np.round(field, 6) * 16) > BAYER[ys % 4, xs % 4]
+
+
+# --- animation -------------------------------------------------------------------------------
+def ease_in(t):
+    """Slow start (a fist gathering speed). All easings map 0..1 to 0..1."""
+    return t * t
+
+
+def ease_out(t):
+    """Fast start, soft landing (follow-through, settling)."""
+    return 1 - (1 - t) * (1 - t)
+
+
+def ease(t):
+    return t * t * (3 - 2 * t)
+
+
+def wave(i, n, phase=0.0, amp=1.0):
+    """Frame i of a loop of n: a sine that closes. phase in turns; use it to lag cloth and hair."""
+    return amp * sin(2 * math.pi * (i / n - phase))
+
+
+def squash(k):
+    """(sx, sy) that keep the area: k > 0 squashes (landing, wind-up), k < 0 stretches (contact)."""
+    return 1 + k, 1 / (1 + k)
+
+
+def lag(values, n=1, loop=True):
+    """The same key values n frames later: cloth, moss and antennae follow the body."""
+    values = list(values)
+    if loop:
+        return values[-n:] + values[:-n]
+    return [values[0]] * n + values[:-n]
 
 
 # --- canvas ----------------------------------------------------------------------------------
@@ -220,7 +299,7 @@ class Spr:
         if outline is not None:
             self.put(R.dilate(mask) & ~mask, outline)
         v = form(mask, roundness, radius, smooth=smooth) if light is None else light
-        v = np.clip(v + bias, 0, 1)
+        v = np.round(np.clip(v + bias, 0, 1), 6)
         if cuts is None:
             cuts = {2: (0.45,), 3: (0.32, 0.74), 4: (0.22, 0.52, 0.86), 5: (0.16, 0.38, 0.66, 0.90)}[len(tones)]
         idx = np.digitize(v, cuts)
@@ -300,115 +379,20 @@ def pack(rows, cell, cols):
     return sheet
 
 
-# ===============================================================================================
-# Parallax: everything wraps modulo 640. Polygons are drawn on a canvas three periods wide and
-# folded; structures use local coordinates (u = distance from the axis, h = height above base).
-# ===============================================================================================
-W, H = 640, 360
-Y, X = np.mgrid[0:H, 0:W]
-
-
-def interp(points, x):
-    """Piecewise linear curve through hand-placed (x, value) points."""
-    xs, vs = zip(*points)
-    return np.interp(x, xs, vs)
-
-
-def contour(points, smooth=True):
-    """640-periodic curve y(x) for every column from (x, y) points inside one period."""
-    pts = sorted(points)
-    pts = [(x - W, y) for x, y in pts[-2:]] + pts + [(x + W, y) for x, y in pts[:2]]
-    if smooth:
-        pts = spline(pts, closed=False, steps=10)
-    return np.round(interp(pts, np.arange(W))).astype(int)
-
-
-def fold(img):
-    a = np.asarray(img)
-    return a[:, :W] | a[:, W:2 * W] | a[:, 2 * W:]
-
-
-def poly(pts):
-    img = Image.new("1", (3 * W, H))
-    ImageDraw.Draw(img).polygon([(round(x) + W, round(y)) for x, y in pts], fill=1, outline=1)
-    return fold(img)
-
-
-def blob(pts):
-    return poly(spline(pts))
-
-
-def path(pts, w0=1, w1=None, smooth=True):
-    """A stroke whose width runs from w0 to w1 along the points (roots, vines, cables)."""
-    w1 = w0 if w1 is None else w1
-    p = spline(pts, closed=False, steps=12) if smooth else pts
-    img = Image.new("1", (3 * W, H))
-    d = ImageDraw.Draw(img)
-    n = len(p) - 1
-    for i in range(n):
-        w = max(1, int(round(w0 + (w1 - w0) * i / n)))
-        a, b = p[i], p[i + 1]
-        if w == 1:
-            d.line([(round(a[0]) + W, round(a[1])), (round(b[0]) + W, round(b[1]))], fill=1)
-        else:
-            k = max(1, int(max(abs(b[0] - a[0]), abs(b[1] - a[1]))))
-            for s in range(k + 1):
-                x, y = round(a[0] + (b[0] - a[0]) * s / k) + W, round(a[1] + (b[1] - a[1]) * s / k)
-                d.rectangle([x - (w - 1) // 2, y - (w - 1) // 2, x + w // 2, y + w // 2], fill=1)
-    return fold(img)
-
-
-def up(m, n=1):
-    """m moved up n pixels."""
-    o = np.zeros_like(m)
-    o[:-n] = m[n:]
-    return o
-
-
-def down(m, n=1):
-    o = np.zeros_like(m)
-    o[n:] = m[:-n]
-    return o
-
-
-def side(m, n):
-    return np.roll(m, n, axis=1)
-
-
-class Canvas:
-    def __init__(self):
-        self.a = np.zeros((H, W, 4), np.uint8)
-
-    def put(self, m, c):
-        self.a[m] = c
-
-    def swap(self, m, table):
-        """Recolours exact colours inside a mask: haze, glow and moonlight without new shapes."""
-        src = self.a.copy()
-        for a, b in table:
-            self.a[m & (src == np.array(a, np.uint8)).all(-1)] = b
-
-    def stamp(self, art, x, y, key):
-        for j, row in enumerate(art):
-            for i, ch in enumerate(row):
-                if ch != "." and 0 <= y + j < H:
-                    self.a[y + j, (x + i) % W] = key[ch]
-
-
-class Frame:
-    """Local coordinates of one structure. lean: sideways shift per pixel of height."""
-
-    def __init__(self, cx, base, lean=0.0):
-        self.cx, self.base = cx, base
-        self.h = base - Y
-        off = np.round(lean * np.maximum(self.h, 0)).astype(int)
-        self.u = (X - cx - off + W // 2) % W - W // 2
-
-    def box(self, u0, u1, h0, h1):
-        return (self.u >= u0) & (self.u <= u1) & (self.h >= h0) & (self.h <= h1)
-
-    def arch(self, u, h, r, rise, height):
-        """Round or pointed opening: half width r, straight sides `height` tall from h."""
-        s = np.abs(self.u - u) / (r + 0.5)
-        top = h + height + rise * np.sqrt(np.clip(1 - s * s, 0, 1))
-        return (np.abs(self.u - u) <= r) & (self.h >= h) & (self.h <= top)
+def sheet_for(entry, rows):
+    """Lays out frames as the manifest entry `entry` says (cell, columns, animations with row /
+    frames and `col` for packed sheets). rows: {animation: [frames]}, every animation, with the
+    exact frame count. Frames are Spr or (h, w, 4) arrays."""
+    cw, ch = entry["cell"]
+    cols, anims = entry["columns"], entry["animations"]
+    assert set(rows) == set(anims), f"animations {sorted(rows)} != {sorted(anims)}"
+    last = max(a["row"] * cols + a.get("col", 0) + a["frames"] - 1 for a in anims.values())
+    sheet = np.zeros(((last // cols + 1) * ch, cols * cw, 4), dtype=np.uint8)
+    for name, a in anims.items():
+        assert len(rows[name]) == a["frames"], f"{name}: {len(rows[name])} frames, not {a['frames']}"
+        for i, f in enumerate(rows[name]):
+            r, c = divmod(a["row"] * cols + a.get("col", 0) + i, cols)
+            f = f.rgba if isinstance(f, Spr) else f
+            assert f.shape == (ch, cw, 4), f"{name}/{i}: {f.shape[1]}x{f.shape[0]}, cell {cw}x{ch}"
+            sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = f
+    return sheet

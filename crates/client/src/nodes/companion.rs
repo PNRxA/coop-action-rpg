@@ -71,6 +71,7 @@ impl Companion {
                 s.set_texture(&tex);
                 s.set_centered(false);
                 s.set_offset(-ANCHOR);
+                s.set_material(&super::lighting::soft_material());
                 s.set_hframes(4);
                 s.set_vframes(2);
                 self.base_mut().add_child(&s);

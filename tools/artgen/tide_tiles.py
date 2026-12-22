@@ -16,10 +16,11 @@ import math
 import numpy as np
 
 import raster as R
-import tide_world_kit as K
+import artkit as K
+import backdrop_kit as BK
 from painter import ramp
 from palette import WHITE, hx
-from tide_world_kit import Spr
+from artkit import Spr
 
 T = 16
 
@@ -95,9 +96,9 @@ def fill(variant=0):
     elif variant == 10:         # two dissolved pits, their lower rims catching light
         for pts in ([(8.4, 9), (11, 7.4), (13.4, 9), (12, 11.6), (9, 11.6)], [(3, 4.4), (5, 3.4), (6.6, 5), (4.6, 6.6)]):
             m = s.blob(pts)
-            s.put(K.down(m) & ~m & inside, DEEP[4])
+            s.put(BK.down(m) & ~m & inside, DEEP[4])
             s.put(m & inside, DEEP[1])
-            s.put(m & K.down(m) & K.side(m, 1) & inside, DEEP[0])
+            s.put(m & BK.down(m) & BK.side(m, 1) & inside, DEEP[0])
     elif variant == 6:          # one brain coral, three folds of it
         m = s.blob([(3, 6), (7, 3), (12, 4), (14, 8), (12, 12.6), (7, 13.4), (3, 11)])
         _lump(s, m, radius=4)
@@ -371,10 +372,10 @@ def vine(part):
     back, front = Spr(T), Spr(T)
 
     def stem(c, vx, amp, ph, end, w, col):
-        pts = [(vx + amp * math.sin(2 * math.pi * y / 16 + ph), y) for y in range(-1, end + 1)]
+        pts = [(vx + amp * K.sin(2 * math.pi * y / 16 + ph), y) for y in range(-1, end + 1)]
         for a, b in zip(pts, pts[1:]):
             c.put(c.limb([a, b], w), col)
-        return lambda y: vx + amp * math.sin(2 * math.pi * y / 16 + ph)
+        return lambda y: vx + amp * K.sin(2 * math.pi * y / 16 + ph)
     f2 = stem(back, 12, 0.9, 2.2, 16 if part != "end" else 8, 0.6, KELP[1])
     for y, d in ((2, -1), (9, 1)) if part != "end" else ((2, -1),):
         leaf = back.limb([(f2(y), y), (f2(y) + d * 2.4, y + 4)], 1.0, 0.5)
@@ -554,7 +555,7 @@ def backwall(level):
     s.rgba[...] = DETAIL["back"]
     for y0, a, ph, c in ((3, 1.0, 0.3, "seam"), (4, 1.0, 0.3, "accent"), (11, 1.4, 2.4, "seam")):
         for x in range(T):
-            s.put(s.px((x, y0 + round(a * math.sin(2 * math.pi * x / T + ph)))), DETAIL[c])
+            s.put(s.px((x, y0 + round(a * K.sin(2 * math.pi * x / T + ph)))), DETAIL[c])
     s.put(s.blob([(3, 7), (8, 6), (12, 7.4), (8, 9), (4, 8.6)]), DETAIL["accent"])
     if level == 2:
         s.rgba[..., 3] = 130
@@ -592,7 +593,7 @@ def inlay(which):
             if i == 1:
                 continue
             a = math.radians(i * 45 + 14)
-            c, d = math.cos(a), math.sin(a)
+            c, d = K.cos(a), K.sin(a)
             spokes |= s.limb([(15.5 + 3 * c, 15.5 + 3 * d), (15.5 + 14 * c, 15.5 + 14 * d)], 1.3, 1.1)
         s.solid(spokes, BURIED, tones=(1, 2, 3), outline=rim, radius=1.5)
         ring = s.ell(15.5, 15.5, 11.2, 11.2) & ~s.ell(15.5, 15.5, 7.8, 7.8) & ~s.poly([(17, 18), (32, 21), (28, 32), (20, 32)])

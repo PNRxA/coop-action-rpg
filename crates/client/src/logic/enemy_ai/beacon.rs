@@ -584,22 +584,30 @@ pub const PHASE_ROWS: [[&str; 3]; 15] = [
     ["hurt", "hurt_2", "hurt_3"],
 ];
 
+/// The drawn anticipation of an attack.
+pub(super) fn windup_row(n: AttackId, phase: u8) -> &'static str {
+    let row = match n {
+        AttackId::Pincer => 2,
+        AttackId::Beam => 4,
+        AttackId::Barnacles => 6,
+        AttackId::Surge => 8,
+        AttackId::Scuttle => 10,
+        _ => 12,
+    };
+    PHASE_ROWS[row][usize::from(phase.clamp(1, 3) - 1)]
+}
+
 pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
     let row = match (b.mode, b.n) {
         (Mode::Stunned | Mode::PhaseShift, _) => 14,
         (Mode::Intro, _) => return "roar",
         (Mode::Idle, _) if b.phase == 0 => return "rest",
-        (Mode::Windup, AttackId::Pincer) => 2,
+        (Mode::Windup, n) => return windup_row(n, b.phase),
         (Mode::Attack, AttackId::Pincer) => 3,
-        (Mode::Windup, AttackId::Beam) => 4,
         (Mode::Attack, AttackId::Beam) => 5,
-        (Mode::Windup, AttackId::Barnacles) => 6,
         (Mode::Attack, AttackId::Barnacles) => 7,
-        (Mode::Windup, AttackId::Surge) => 8,
         (Mode::Attack, AttackId::Surge) => 9,
-        (Mode::Windup, AttackId::Scuttle) => 10,
         (Mode::Attack, AttackId::Scuttle) => 11,
-        (Mode::Windup, _) => 12,
         (Mode::Attack, _) => 13,
         _ if moving => 1,
         _ => 0,

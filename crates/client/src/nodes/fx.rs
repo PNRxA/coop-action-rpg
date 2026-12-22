@@ -19,11 +19,13 @@ use godot::prelude::*;
 use super::gv;
 use crate::logic::feel::{damage_number_rise, damage_text};
 use crate::logic::math::V2;
+use crate::logic::telegraph_look::{Look, PARAMS};
 
 const VFX_DIR: &str = "res://assets/vfx";
 const VFX_MANIFEST: &str = "res://assets/vfx/vfx.json";
 
 const FLASH_SHADER: &str = "res://shaders/hit_flash.gdshader";
+const RIM_SHADER: &str = "res://shaders/enemy_rim.gdshader";
 
 thread_local! {
     static SHEETS: RefCell<Option<HashMap<String, SheetDef>>> = const { RefCell::new(None) };
@@ -31,13 +33,40 @@ thread_local! {
 
 /// A fresh material instance of the hit-flash shader (one per flashing object).
 pub fn flash_material() -> Gd<ShaderMaterial> {
+    shader_material(FLASH_SHADER)
+}
+
+/// A fresh material instance of the telegraph / stun rim (one per enemy).
+pub fn rim_material() -> Gd<ShaderMaterial> {
+    shader_material(RIM_SHADER)
+}
+
+pub fn shader_material(path: &str) -> Gd<ShaderMaterial> {
     // Loaded through the resource cache (shared, and freed cleanly at exit).
     let mut m = ShaderMaterial::new_gd();
-    match godot::tools::try_load::<Shader>(FLASH_SHADER) {
+    match godot::tools::try_load::<Shader>(path) {
         Ok(shader) => m.set_shader(&shader),
-        Err(e) => godot_warn!("{FLASH_SHADER}: {e}"),
+        Err(e) => godot_warn!("{path}: {e}"),
     }
     m
+}
+
+/// Sets the rim shader's parameters.
+pub fn set_rim(mat: &mut Gd<ShaderMaterial>, l: &Look) {
+    let c = |c: [f32; 3]| Color::from_rgb(c[0], c[1], c[2]).to_variant();
+    let values = [
+        c(l.color),
+        c(l.stripe),
+        l.strength.to_variant(),
+        l.inner.to_variant(),
+        l.ring_px.to_variant(),
+        l.edge.to_variant(),
+        l.dash.to_variant(),
+        l.march.to_variant(),
+    ];
+    for (name, v) in PARAMS.into_iter().zip(&values) {
+        mat.set_shader_parameter(name, v);
+    }
 }
 
 pub fn set_flash(mat: &mut Gd<ShaderMaterial>, amount: f32, color: Color) {
@@ -45,7 +74,8 @@ pub fn set_flash(mat: &mut Gd<ShaderMaterial>, amount: f32, color: Color) {
     let asked = amount.clamp(0.0, 1.0);
     let amount = asked * crate::nodes::prefs::flash_scale();
     static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if asked > 0.0 && !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+    // (Below 0.5 it is a wind-up's body tint.)
+    if asked > 0.5 && !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
         godot_print!("[fx] first hit flash: {asked:.2} asked, {amount:.2} shown");
     }
     mat.set_shader_parameter("flash", &amount.to_variant());

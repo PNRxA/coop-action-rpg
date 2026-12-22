@@ -1466,6 +1466,238 @@
     },
     "note": "a lodging's ledger: decorate, styles, the door, the guest book"
   },
+  "dressing_mirror": {
+    "sheet": "res://assets/props/dressing_mirror.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 4,
+    "anchor": [
+      16,
+      46
+    ],
+    "collision": null,
+    "animations": {
+      "idle": {
+        "row": 0,
+        "frames": 4,
+        "fps": 4,
+        "loop": true
+      }
+    },
+    "note": "hub dressing mirror: opens the dressing room (tools/artgen/cos_catalog.py)"
+  },
+  "gate_crystal": {
+    "sheet": "res://assets/props/gate_crystal.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "gate_foundry": {
+    "sheet": "res://assets/props/gate_foundry.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "gate_gale": {
+    "sheet": "res://assets/props/gate_gale.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "gate_tide": {
+    "sheet": "res://assets/props/gate_tide.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 5,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": [
+      5,
+      5,
+      22,
+      42
+    ],
+    "animations": {
+      "closed": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "opening": {
+        "row": 1,
+        "frames": 5,
+        "fps": 10,
+        "loop": false
+      },
+      "open": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    }
+  },
+  "door_surround": {
+    "sheet": "res://assets/props/door_surround.png",
+    "cell": [
+      96,
+      96
+    ],
+    "columns": 1,
+    "anchor": [
+      48,
+      79
+    ],
+    "collision": null,
+    "animations": {
+      "ruins": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "crystal": {
+        "row": 1,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "foundry": {
+        "row": 2,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "gale": {
+        "row": 3,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "trial": {
+        "row": 4,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "lodge": {
+        "row": 5,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "tide": {
+        "row": 6,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      }
+    },
+    "note": "Background wall behind a door: a row per biome (gates), the Trial Gate and the lodging door"
+  },
   "water_surface": {
     "sheet": "res://assets/props/water_surface.png",
     "cell": [
@@ -1750,27 +1982,5 @@
       }
     },
     "note": "hand-wheel of a lock gate"
-  },
-  "dressing_mirror": {
-    "sheet": "res://assets/props/dressing_mirror.png",
-    "cell": [
-      32,
-      48
-    ],
-    "columns": 4,
-    "anchor": [
-      16,
-      46
-    ],
-    "collision": null,
-    "animations": {
-      "idle": {
-        "row": 0,
-        "frames": 4,
-        "fps": 4,
-        "loop": true
-      }
-    },
-    "note": "hub dressing mirror: opens the dressing room (tools/artgen/cos_catalog.py)"
   }
 }

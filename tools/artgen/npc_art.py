@@ -463,61 +463,8 @@ def portraits(humanoids, mott_rows):
 
 
 # ---------------------------------------------------------------------------
-# Hub stalls, quest marks
+# Quest marks
 # ---------------------------------------------------------------------------
-
-def stall_tamsin(f):
-    p = Painter(32, 32)
-    # map table on trestles, with a pinned map and an easel behind
-    p.put(p.line((22, 8), (26, 30)) | p.line((29, 8), (26, 30)), WOOD_D)
-    easel = p.rect(19, 6, 31, 18)
-    p.seg(easel, ramp(hx("8a7a5a"), hx("bfae86"), BONE, WHITE), top=1, bottom=0, back=0)
-    p.put(p.line((21, 9), (29, 15)) | p.line((22, 15), (28, 9)), hx("6b8aa8"))
-    p.put(p.px(25, 12), RED)
-    top = p.rect(2, 21, 22, 23)
-    p.seg(top, WOOD_RAMP, top=1, bottom=1, back=0)
-    for x in (4, 19):
-        p.put(p.line((x, 24), (x, 30)), WOOD_D)
-    p.put(p.rect(6, 19, 15, 20), BONE)
-    p.put(p.px(8, 19) | p.px(12, 20), hx("6b8aa8"))
-    p.put(p.px(17, 19) | p.px(17, 20), AMBER if f % 2 else CREAM)
-    return p.rgba
-
-
-def stall_fen(f):
-    p = Painter(32, 32)
-    # a low cot with a blanket, a kettle on a stand and herb pots
-    cot = p.rect(1, 24, 20, 27)
-    p.seg(cot, WOOD_RAMP, top=1, bottom=1, back=0)
-    p.seg(p.rect(2, 22, 19, 24), ramp(hx("2f5a3f"), hx("4d8a48"), hx("8cc25a"), hx("c6e27a")), top=1, bottom=0, back=0)
-    p.put(p.line((2, 28), (2, 30)) | p.line((19, 28), (19, 30)), WOOD_D)
-    for k, x in enumerate((23, 28)):
-        pot = p.rect(x - 2, 26, x + 1, 30)
-        p.seg(pot, ramp(EMBER_D, RUST, hx("b0604a"), hx("d08a6a")), top=1, bottom=0, back=0)
-        p.put(p.px(x - 1, 24 + (k + f) % 2) | p.px(x, 23) | p.px(x - 2, 23), LEAF)
-        p.put(p.px(x - 1, 22), LIME)
-    steam = (f % 2)
-    p.put(p.px(11, 19 - steam) | p.px(12, 18 - steam), MIST)
-    return p.rgba
-
-
-def stall_nell(f):
-    p = Painter(32, 32)
-    # a workbench with a half-built metal bird and a toolbox
-    bench = p.rect(4, 22, 27, 24)
-    p.seg(bench, WOOD_RAMP, top=1, bottom=1, back=0)
-    p.put(p.line((6, 25), (6, 30)) | p.line((25, 25), (25, 30)), WOOD_D)
-    box = p.rect(8, 26, 15, 30)
-    p.seg(box, ramp(EMBER_D, RUST, RED, ORANGE), top=1, bottom=0, back=0)
-    bird = p.ell(18, 18, 3.2, 2.4)
-    p.seg(bird, STEEL_RAMP)
-    p.put(p.line((21, 17), (23, 16)), GOLD)
-    p.put(p.px(19, 17), AQUA if f % 2 else CYAN)
-    wing = p.poly([(16, 17), (13 - (f % 2), 13), (18, 16)])
-    p.seg(wing, STEEL_RAMP, outline=True)
-    p.put(p.px(9, 21) | p.px(10, 21) | p.px(12, 20), GOLD_L)
-    return p.rgba
-
 
 def mark(kind, f):
     p = Painter(12, 12)
@@ -601,11 +548,11 @@ def build(out_root):
     save("portraits", [pr[k] for k in order], (48, 48), [24, 24],
          {k: {"row": i, "frames": 2, "fps": 6, "loop": True} for i, k in enumerate(order)},
          note="dialogue portraits: one row per NPC, frame 0 neutral, frame 1 talking")
-    stalls = {"tamsin_stall": stall_tamsin, "fen_stall": stall_fen, "nell_stall": stall_nell}
-    sk = sorted(stalls)
-    save("stalls", [[stalls[k](f) for f in range(2)] for k in sk], (32, 32), [16, 31],
-         {k: {"row": i, "frames": 2, "fps": 2, "loop": True} for i, k in enumerate(sk)},
-         note="hub furniture of rescued NPCs, drawn beside them")
+    meta["stalls"] = {          # drawn in redraw/hub_furniture.py (FILES)
+        "sheet": "res://assets/npcs/stalls.png", "cell": [32, 32], "columns": 2, "anchor": [16, 31],
+        "animations": {k: {"row": i, "frames": 2, "fps": 2, "loop": True}
+                       for i, k in enumerate(("fen_stall", "nell_stall", "tamsin_stall"))},
+        "note": "hub furniture of rescued NPCs, drawn beside them"}
     mk = ["available", "turn_in", "pending", "talking"]
     save("marks", [[mark(k, f) for f in range(4)] for k in mk], (12, 12), [6, 11],
          {k: {"row": i, "frames": 4, "fps": 4, "loop": True} for i, k in enumerate(mk)},

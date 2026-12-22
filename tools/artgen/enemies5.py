@@ -19,7 +19,7 @@ import math
 import numpy as np
 
 import raster as R
-import tide_foe_kit as K
+import artkit as K
 from painter import Painter
 from palette import hx
 
@@ -80,7 +80,7 @@ class Q(Painter):
         """Local coordinates (u right, v up) of a frame at (ox, oy) leaning `ang` degrees clockwise."""
         X, Y = R.grid(self.w, self.h)
         a = math.radians(ang)
-        c, s = math.cos(a), math.sin(a)
+        c, s = K.cos(a), K.sin(a)
         dx, dy = X - ox, Y - oy
         return dx * c + dy * s, dx * s - dy * c
 
@@ -139,7 +139,7 @@ class Q(Painter):
         up, lo = [], []
         for i, w in enumerate(ws):
             t = i / n
-            c = bow * math.sin(math.pi * t)
+            c = bow * K.sin(math.pi * t)
             x, y = a[0] + dx * t + nx * c, a[1] + dy * t + ny * c
             up.append((x + nx * w, y + ny * w))
             lo.append((x - nx * w, y - ny * w))
@@ -275,10 +275,10 @@ def shatter(p, src, seeds, t, floor):
         ys, xs = np.nonzero(m)
         cx, cy = xs.mean() + 0.5, ys.mean() + 0.5
         g = math.radians(turn * t)
-        c, s = math.cos(g), math.sin(g)
+        c, s = K.cos(g), K.sin(g)
         low = ((xs + 0.5 - cx) * s + (ys + 0.5 - cy) * c).max()
         nx = cx + drift * (1 - (1 - t) ** 1.6)
-        ny = cy + (floor - rest - low - cy) * t ** 1.7 - 5.0 * math.sin(math.pi * min(1.0, t * 1.15)) * (1 if drift else 0)
+        ny = cy + (floor - rest - low - cy) * t ** 1.7 - 5.0 * K.sin(math.pi * min(1.0, t * 1.15)) * (1 if drift else 0)
         ny = min(ny, floor - low - rest * t)
         dx, dy = X - nx, Y - ny
         ux, uy = np.floor(cx + dx * c + dy * s).astype(int), np.floor(cy - dx * s + dy * c).astype(int)
@@ -333,7 +333,7 @@ def ik(a, b, l1, l2, bend=1):
 def pol(o, ang, r):
     """Point at distance r from o; ang in degrees, 0 = right, 90 = up."""
     a = math.radians(ang)
-    return (o[0] + r * math.cos(a), o[1] - r * math.sin(a))
+    return (o[0] + r * K.cos(a), o[1] - r * K.sin(a))
 
 
 def barnacle(p, x, y, r=2.0, lit=False):
@@ -382,8 +382,8 @@ LAMP_ROWS = (
     "..booooooooob...", "...bppqqqqqb....", "....bpppppb.....", ".....ooooo......", ".....brstb......", ".....brstb......",
     ".....brstb......", ".....brstb......", ".....brstb......", ".....brstb......", ".....brstb......", ".....brstb......",
     ".....qqqqq......", ".....brstb......", ".....brstb......", ".....brscb......", ".....brccb......", ".....brccb......",
-    ".....buccb......", ".....buccb......", ".....buccb......", ".....buccb......", ".....buccb......", "....bvuuuvb.....",
-    "...bcccccccb....", "...bgggwxggb....", "..byyywwwczwb...", "..bAyyyygBBzb...", "..bAAAAAuugcb...", "..bAAAAAAAywwb..",
+    ".....buccb......", ".....buccb......", ".....buccb......", ".....buccb......", ".....buccb......", "....bcuuucb.....",
+    "...bcccccccb....", "...bgggwcggb....", "..byyywwwccbb...", "..bAyyyyuBBcb...", "..bAAAAAuuucb...", "..bAAAAAAAuwwb..",
 )
 # <LAMP
 
@@ -422,8 +422,8 @@ def _lantern_jaws(p, h, ang, jaw, fl, hot, eye, f):
         p.ring(whole)
     for sgn, U, V, W, half in halves:
         hood = half & (V > 13.2)
-        up = sgn * math.sin(math.radians(ang))        # which side of the hood faces the light
-        t = 0.62 + 0.05 * U * sgn * math.cos(math.radians(ang)) - 0.35 * max(0.0, up) + 0.18 * max(0.0, -up)
+        up = sgn * K.sin(math.radians(ang))        # which side of the hood faces the light
+        t = 0.62 + 0.05 * U * sgn * K.cos(math.radians(ang)) - 0.35 * max(0.0, up) + 0.18 * max(0.0, -up)
         p.tone(hood, BRASS_R, t - 0.14 * (V < 14.6) + 0.12 * (V > 16), outline=False)
         p.put(hood & (V > 16.6) & (V < 18.2), SHELL_R[5])
         frame = half & (V <= 13.2)
@@ -540,7 +540,7 @@ def _plates(p, cx, cy, rx, ry, cut, flip=False):
     fu, fv = g - np.floor(g), v - row
     base = p.ball_t(cx, cy, rx, ry, 0.34, -0.8)
     p.ring(dome)
-    var = np.sin(np.floor(g) * 12.9 + row * 7.7) * 0.07
+    var = K.nsin(np.floor(g) * 12.9 + row * 7.7) * 0.07
     p.tone(dome, SHELL_R, base + var - 0.1 + 0.18 * (fv if not flip else 1 - fv), outline=False)
     p.put(dome & ((fv < 0.16) | (fu < 0.13)) & (v < 3.0), SHELL_R[2])
     for c in (-0.52, 0.34):
@@ -555,8 +555,8 @@ def claw_shape(p, o, ang, s, op, rmp=SHELL_R, tip=WINE_R, flip=1, bias=0.0, holl
     """A crusher claw as two solid shapes: palm and upper finger in one, the thumb hinged below.
     o: wrist; ang: pointing (0 right, 90 up); s: size; op 0..1; flip -1 puts the thumb on top."""
     a = ang + op * 12 * flip
-    t = lambda o_, an, *q: [(o_[0] + s * (u * math.cos(math.radians(an)) - v * flip * math.sin(math.radians(an))),  # noqa: E731
-                             o_[1] - s * (u * math.sin(math.radians(an)) + v * flip * math.cos(math.radians(an)))) for u, v in q]
+    t = lambda o_, an, *q: [(o_[0] + s * (u * K.cos(math.radians(an)) - v * flip * K.sin(math.radians(an))),  # noqa: E731
+                             o_[1] - s * (u * K.sin(math.radians(an)) + v * flip * K.cos(math.radians(an)))) for u, v in q]
     hinge = t(o, a, (0.95, -0.34))[0]
     b = a + (13 - op * 62) * flip
     thumb = p.blob(t(hinge, b, (-0.30, 0.10), (0.22, 0.16), (0.62, 0.12), (1.02, 0.26), (1.42, 0.62), (1.50, 0.30), (1.22, -0.10),
@@ -601,8 +601,8 @@ def ballastback(ph=0.0, walk=False, bob=0.0, tuck=0.0, eye="open", claw=0.2, lig
             break
         for i, (hu, fu) in enumerate(near):
             q = ph + (0.5 if (i % 2) ^ front else 0.0)
-            sx = 2.6 * math.cos(2 * math.pi * q) if walk else 0.0
-            lift = max(0.0, math.sin(2 * math.pi * q)) * 3.0 if walk else 0.0
+            sx = 2.6 * K.cos(2 * math.pi * q) if walk else 0.0
+            lift = max(0.0, K.sin(2 * math.pi * q)) * 3.0 if walk else 0.0
             o = 0 if front else 3.6
             hip = (cx + hu + o, cy + 0.5)
             foot = (max(3.2, cx + fu * (1 - tuck * 0.35) + o + sx), 38.6 - lift)
@@ -705,10 +705,10 @@ def ballast_dizzy(f, wave=1.0, stars=True, eye="spin", crack=0, light=None):
     """On its back: the dome is a bowl, the soft belly shows, legs row in the air."""
     p = Q(40, 40)
     X, Y = R.grid(40, 40)
-    cx = 19.0 + math.sin(f * math.pi / 2) * 1.0 * wave
+    cx = 19.0 + K.sin(f * math.pi / 2) * 1.0 * wave
     cy = 25.0
     for i, dx in enumerate((-9, -4.5, 3, 7.5)):
-        w = math.sin(f * math.pi / 2 + i * 1.7) * 2.6 * wave
+        w = K.sin(f * math.pi / 2 + i * 1.7) * 2.6 * wave
         hip = (cx + dx, cy)
         knee = (cx + dx * 1.35 + w * 0.4, cy - 6)
         foot = (cx + dx * 1.15 + w, cy - 11 + abs(w) * 0.4 + (1 - wave) * 5)
@@ -725,14 +725,14 @@ def ballast_dizzy(f, wave=1.0, stars=True, eye="spin", crack=0, light=None):
     p.put((p.ell(cx, cy, 13.8, 4.6) & ~p.ell(cx, cy - 0.6, 13.2, 3.8)) & (Y > cy), SHELL_R[6])
     # eyes loll out at the front, crossed
     for j, (dx, dy) in enumerate(((13.5, 1.0), (16.0, -2.5))):
-        x, y = cx + dx, cy + dy + math.sin(f * 1.57 + j) * 0.8 * wave
+        x, y = cx + dx, cy + dy + K.sin(f * 1.57 + j) * 0.8 * wave
         p.put(p.line((cx + 10.5, cy), (x, y)), WINE_R[4])
         p.ball(x, y, 2.1, 2.1, SHELL_R)
         p.dot(x + (0.7, 0, -0.7, 0)[f % 4], y + (0, 0.7, 0, -0.7)[f % 4], OUT)
     if stars:
         for j in range(3):
             a = f * math.pi / 2 / 1.5 + j * 2.094
-            x, y = cx + 2 + 9 * math.cos(a), 7.5 + 2.8 * math.sin(a)
+            x, y = cx + 2 + 9 * K.cos(a), 7.5 + 2.8 * K.sin(a)
             p.put((p.line((x - 1, y), (x + 1, y)) | p.line((x, y - 1), (x, y + 1))), L_C)
             p.dot(x, y, L_W)
     return p.done(True, "ballast_dizzy", light)
@@ -768,10 +768,10 @@ def knelljelly(ph=0.0, w=9.5, h=13.0, cy=15.0, lit=0.3, swing=0.0, spread=0.0, l
     U, V = p.xf(cx, rim_y, tilt)
     hh = np.clip(V / h, 0, 1)
     W = w * (0.80 * np.power(np.clip(1 - hh ** 2.6, 0, 1), 0.5) + 0.34 * np.exp(-hh * 6.5))
-    wav = 0.7 * np.sin(U * 1.4 + ph * 6.283)
+    wav = 0.7 * K.nsin(U * 1.4 + ph * 6.283)
     bell = (V >= -0.2 + wav * 0.5) & (V <= h) & (np.abs(U) <= W)
-    inv = lambda u, v: (cx + u * math.cos(math.radians(tilt)) + v * math.sin(math.radians(tilt)),  # noqa: E731
-                        rim_y + u * math.sin(math.radians(tilt)) - v * math.cos(math.radians(tilt)))
+    inv = lambda u, v: (cx + u * K.cos(math.radians(tilt)) + v * K.sin(math.radians(tilt)),  # noqa: E731
+                        rim_y + u * K.sin(math.radians(tilt)) - v * K.cos(math.radians(tilt)))
     if ring > 0:
         for rr in (ring, ring * 0.72):
             m = p.ell(cx, cy + 2, rr, rr) & ~p.ell(cx, cy + 2, rr - 1.3, rr - 1.3)
@@ -784,7 +784,7 @@ def knelljelly(ph=0.0, w=9.5, h=13.0, cy=15.0, lit=0.3, swing=0.0, spread=0.0, l
         pts = []
         for j in range(9):
             t = j / 8
-            sx = math.sin(ph * 6.283 - t * 4.2 + i * 0.9) * 2.0 * t * (1 - spread) * (1 - limp)
+            sx = K.sin(ph * 6.283 - t * 4.2 + i * 0.9) * 2.0 * t * (1 - spread) * (1 - limp)
             x = k * w * 0.72 + sx + k * spread * 8 * t ** 0.8
             y = -t * ln * (1 - 0.45 * spread * abs(k)) - (0 if not spread else -spread * abs(k) * 6 * t * t)
             pts.append(inv(x, y) if not limp else (cx + k * w * 0.7 + (t * t) * limp * 1.5 * (-1) ** i, rim_y + t * ln))
@@ -835,8 +835,8 @@ def knelljelly(ph=0.0, w=9.5, h=13.0, cy=15.0, lit=0.3, swing=0.0, spread=0.0, l
 def knelljelly_frames():
     drift = []
     for i in range(6):
-        s = 0.5 + 0.5 * math.cos(i / 6 * 6.283)            # 1 relaxed (wide), 0 squeezed (tall)
-        drift.append(knelljelly(i / 6, 8.4 + 2.2 * s, 14.2 - 2.2 * s, 14.6 + 1.2 * s, 0.3, swing=0.5 * math.sin(i * 1.047)))
+        s = 0.5 + 0.5 * K.cos(i / 6 * 6.283)            # 1 relaxed (wide), 0 squeezed (tall)
+        drift.append(knelljelly(i / 6, 8.4 + 2.2 * s, 14.2 - 2.2 * s, 14.6 + 1.2 * s, 0.3, swing=0.5 * K.sin(i * 1.047)))
     charge = [knelljelly(0.1 * i, w, h, 16.5, l, spread=sp, eye="shut", swing=sw) for i, (w, h, l, sp, sw) in
               enumerate(((10.5, 13, 0.5, 0.3, -0.3), (12, 14, 0.7, 0.6, -0.6), (13.2, 15, 0.88, 0.85, -0.9), (14.2, 16, 1.0, 1.0, -1.1)))]
     toll = [knelljelly(0.3, 14.5, 9.5, 18, 1.0, swing=1.2, spread=1.0, eye="shut", ring=13),
@@ -865,8 +865,8 @@ def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.
     p = Q(48, 48)
     hx_ = 28.5 + dx                                       # head centre
     H = p.xf(hx_, cy, tilt)
-    to = lambda u, v: (hx_ + u * math.cos(math.radians(tilt)) + v * math.sin(math.radians(tilt)),  # noqa: E731
-                       cy + u * math.sin(math.radians(tilt)) - v * math.cos(math.radians(tilt)))
+    to = lambda u, v: (hx_ + u * K.cos(math.radians(tilt)) + v * K.sin(math.radians(tilt)),  # noqa: E731
+                       cy + u * K.sin(math.radians(tilt)) - v * K.cos(math.radians(tilt)))
     U, V = H
     rx, ry = 10.6 + long * 1.8, 6.6 + swell * 2.4 - long * 1.8
     mc = -rx * 0.86 - 1.5
@@ -879,13 +879,13 @@ def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.
         for j in range(9):
             t = j / 8
             if mode == "swim":
-                u, v = 4 + t * 11, k * (3 + 3.5 * t) - t * 1.5 + math.sin(ph * 6.283 - t * 4 + i) * 1.7 * t
+                u, v = 4 + t * 11, k * (3 + 3.5 * t) - t * 1.5 + K.sin(ph * 6.283 - t * 4 + i) * 1.7 * t
             elif mode == "aim":
-                u, v = 4 + t * 12, k * 3.6 * (1 - t) ** 0.7 + k * 1.8 * math.sin(t * math.pi)
+                u, v = 4 + t * 12, k * 3.6 * (1 - t) ** 0.7 + k * 1.8 * K.sin(t * math.pi)
             elif mode == "spit":
-                u, v = 4 + t * (7.5 - 3.0 * abs(k)) + 1.2 * math.sin(t * 3), k * (3 + 10.5 * t)
+                u, v = 4 + t * (7.5 - 3.0 * abs(k)) + 1.2 * K.sin(t * 3), k * (3 + 10.5 * t)
             elif mode == "jet":
-                u, v = 4 + t * (11.5 + 1.5 * (i % 2)), k * (3 - 1.6 * t) + math.sin(ph * 6.283 + t * 6 + i) * 0.5
+                u, v = 4 + t * (11.5 + 1.5 * (i % 2)), k * (3 - 1.6 * t) + K.sin(ph * 6.283 + t * 6 + i) * 0.5
             else:                                          # limp
                 u, v = 4 + t * 7, k * 3 - t * t * 9 - (i % 2)
             pts.append(to(u, v))
@@ -893,14 +893,14 @@ def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.
         if mode in ("spit",):
             p.put(p.ell(pts[-1][0], pts[-1][1], 0.9, 0.9), BRASS_R[5])
     # frill fins along the mantle (behind it)
-    fr = 2.6 + 0.9 * np.sin(U * 1.15 + ph * 6.283) * (1 - long * 0.6)
+    fr = 2.6 + 0.9 * K.nsin(U * 1.15 + ph * 6.283) * (1 - long * 0.6)
     e = ((U - mc) / (rx + 1.6)) ** 2 + (V / (ry + fr)) ** 2 <= 1
-    p.tone(e, BRASS_R, 0.42 + 0.3 * (V / (ry + 3)) + 0.18 * np.sin(U * 1.15 + ph * 6.283))
+    p.tone(e, BRASS_R, 0.42 + 0.3 * (V / (ry + 3)) + 0.18 * K.nsin(U * 1.15 + ph * 6.283))
     # mantle: a pointed oval, wine tiger-stripes over the back
     mn = (((U - mc) / rx) ** 2 + (V / (ry * (1 - 0.14 * (U - mc) / rx * -1))) ** 2 <= 1) | \
          ((U < mc - rx * 0.4) & (np.abs(V) < (U - (mc - rx - 3)) * 0.42) & (U > mc - rx - 3))
     p.tone(mn, SHELL_R, 0.55 + 0.42 * V / ry + 0.08 * (U - mc) / rx)
-    st = mn & (V > -ry * 0.1) & (np.sin((U + V * 0.55) * 1.35) > (0.55 - stripes * 0.4)) & (V < ry * 0.93)
+    st = mn & (V > -ry * 0.1) & (K.nsin((U + V * 0.55) * 1.35) > (0.55 - stripes * 0.4)) & (V < ry * 0.93)
     p.put(st, WINE_R[4])
     p.put(st & (V > ry * 0.62), WINE_R[5])
     # head
@@ -938,7 +938,7 @@ def inkcuttle(ph=0.0, mode="swim", swell=0.0, long=0.0, dx=0.0, cy=23.5, tilt=0.
 
 
 def inkcuttle_frames():
-    swim = [inkcuttle(i / 6, cy=23.5 + math.sin(i / 6 * 6.283) * 0.8) for i in range(6)]
+    swim = [inkcuttle(i / 6, cy=23.5 + K.sin(i / 6 * 6.283) * 0.8) for i in range(6)]
     aim = [inkcuttle(0.0, "aim", 0.4, dx=-1, bead=1.2, eye="aim", tilt=2, stripes=0.7),
            inkcuttle(0.2, "aim", 0.8, dx=-1.5, bead=1.9, eye="aim", tilt=3, stripes=0.9),
            inkcuttle(0.4, "aim", 1.1, dx=-2, bead=2.4, eye="aim", tilt=3, stripes=1.1)]
@@ -1005,9 +1005,9 @@ def _sweep_arc(p, c, rx, ry, a0, a1, w, col=FOAM):
     for k in range(n + 1):
         t = k / n
         a = math.radians(a0 + (a1 - a0) * t)
-        o.append((c[0] + rx * math.cos(a), c[1] - ry * math.sin(a)))
-        q = 1 - w * math.sin(math.pi * min(1, t * 0.62 + 0.02))
-        i_.append((c[0] + rx * q * math.cos(a), c[1] - ry * q * math.sin(a)))
+        o.append((c[0] + rx * K.cos(a), c[1] - ry * K.sin(a)))
+        q = 1 - w * K.sin(math.pi * min(1, t * 0.62 + 0.02))
+        i_.append((c[0] + rx * q * K.cos(a), c[1] - ry * q * K.sin(a)))
     m = p.poly(o + i_[::-1])
     p.under(m, col)
     return m
@@ -1021,8 +1021,8 @@ def ferryman(master=False, hip=(25, 45), lean=6, feet=((21, 0), (30, 0)), grip=(
     tl = 12.5 + big * 2.5
     hx0, hy0 = hip[0], hip[1] - big * 1.5
     la = math.radians(lean)
-    up = (math.sin(la), -math.cos(la))
-    rt = (math.cos(la), math.sin(la))
+    up = (K.sin(la), -K.cos(la))
+    rt = (K.cos(la), K.sin(la))
     at = lambda u, v: (hx0 + rt[0] * u + up[0] * v, hy0 + rt[1] * u + up[1] * v)  # noqa: E731
     if smear:
         for sm in smear:
@@ -1086,9 +1086,9 @@ def ferryman(master=False, hip=(25, 45), lean=6, feet=((21, 0), (30, 0)), grip=(
     hl = lean * 0.6 + nod
     a = math.radians(hl)
     nk = at(0.6, tl - 0.5)
-    ho = (nk[0] + math.sin(a) * 4.6, nk[1] - math.cos(a) * 4.6)
+    ho = (nk[0] + K.sin(a) * 4.6, nk[1] - K.cos(a) * 4.6)
     HU, HV = p.xf(ho[0], ho[1], hl)
-    hat = lambda u, v: (ho[0] + math.cos(a) * u + math.sin(a) * v, ho[1] + math.sin(a) * u - math.cos(a) * v)  # noqa: E731
+    hat = lambda u, v: (ho[0] + K.cos(a) * u + K.sin(a) * v, ho[1] + K.sin(a) * u - K.cos(a) * v)  # noqa: E731
     if master:
         p.ball(ho[0], ho[1], 4.6, 4.8, BRASS_R)
         # beard: a white weed-tangled wedge down the chest
@@ -1171,11 +1171,11 @@ def _ferry_rows(master):
     walk = []
     for i in range(6):
         ph = i / 6 * 2 * math.pi
-        b = -0.8 * abs(math.sin(ph))
-        ft = lambda q: (25.5 + 6.0 * math.cos(q), max(0.0, math.sin(q)) * 3.0)  # noqa: E731
-        lift = 1.6 * max(0.0, math.sin(ph + 0.6))
-        walk.append(F(hip=(25, 45 + b), lean=11, feet=(ft(ph), ft(ph + math.pi)), grip=(35.5 + up + 1.6 * math.cos(ph), 43 - up + b),
-                      ang=86 - 7 * math.cos(ph), front=28, back=17 + up - lift, f=i, cape=1.2 + 0.8 * math.sin(ph)))
+        b = -0.8 * abs(K.sin(ph))
+        ft = lambda q: (25.5 + 6.0 * K.cos(q), max(0.0, K.sin(q)) * 3.0)  # noqa: E731
+        lift = 1.6 * max(0.0, K.sin(ph + 0.6))
+        walk.append(F(hip=(25, 45 + b), lean=11, feet=(ft(ph), ft(ph + math.pi)), grip=(35.5 + up + 1.6 * K.cos(ph), 43 - up + b),
+                      ang=86 - 7 * K.cos(ph), front=28, back=17 + up - lift, f=i, cape=1.2 + 0.8 * K.sin(ph)))
     # sweep: crouch, the oar dragged back low behind -> a flat arc at shin height
     sw_w = [F(hip=(26, 46), lean=14, feet=((19, 0), (33, 0)), grip=(27, 45), ang=150, front=25, back=11, hold=(0, 6), f=0),
             F(hip=(26.5, 48), lean=24, feet=((18, 0), (35, 0)), grip=(26, 49), ang=176, front=23, back=14, hold=(0, 6), f=1),
@@ -1251,10 +1251,10 @@ def _clam(p, o, ang, s, op, eye="shut", sing=False, dull=False, kind="shell"):
         # a scalloped fan bulging outward
         r = np.hypot(U - s * 0.10, V - s * 0.86)
         th_ = np.arctan2(U, V + s * 0.35)
-        edge = s * (0.98 + 0.06 * np.cos(th_ * 11))
+        edge = s * (0.98 + 0.06 * K.ncos(th_ * 11))
         m = (r <= edge) & (U >= -0.4) & (V > -0.8)
         p.tone(m, warm, 0.72 - 0.25 * (V < s * 0.4) + 0.2 * (V / (2 * s)) - 0.3 * (U / s) * (sgn < 0) - (0.2 if dull else 0))
-        rib = m & (np.cos(th_ * 11) < -0.55) & (V > s * 0.5)
+        rib = m & (K.ncos(th_ * 11) < -0.55) & (V > s * 0.5)
         p.put(rib, warm[4 if sgn > 0 else 3])
         p.put(m & (V > s * 1.4) & (r > edge - 1.2), warm[6])
         if sp == 0 and sgn > 0:
@@ -1289,8 +1289,8 @@ def brinechoir(ph=0.0, walk=False, bob=0.0, ops=(0.1, 0.1, 0.1, 0.1), sway=0.0, 
     for near in (False, True):
         for i, dx in enumerate((-8, -3, 4, 9)):
             q = ph + (0.5 if (i % 2) ^ near else 0.0)
-            sx = 2.2 * math.cos(2 * math.pi * q) if walk else 0.0
-            lift = max(0.0, math.sin(2 * math.pi * q)) * 2.4 if walk else 0.0
+            sx = 2.2 * K.cos(2 * math.pi * q) if walk else 0.0
+            lift = max(0.0, K.sin(2 * math.pi * q)) * 2.4 if walk else 0.0
             o = 0 if near else 2
             hip = (cx + dx * 0.7 + o, cy + 2)
             foot = (cx + dx * 1.35 + sx + o, 46.2 - lift)
@@ -1320,7 +1320,7 @@ def brinechoir(ph=0.0, walk=False, bob=0.0, ops=(0.1, 0.1, 0.1, 0.1), sway=0.0, 
     if puff > 0:
         for k in range(6):
             r = (2.6 - k * 0.2) * (0.6 + puff * 0.5)
-            x, y = cx + 14 + puff * k * 1.5, cy - 5 + math.sin(k * 2.3) * (2 + puff * 2.4)
+            x, y = cx + 14 + puff * k * 1.5, cy - 5 + K.sin(k * 2.3) * (2 + puff * 2.4)
             if x + r < 46.5:
                 p.put(p.ell(x, y, r, r * 0.85), (SHELL_R[6], FOAM, SHELL_R[5])[k % 3])
     return p.done(True, "brinechoir", light)
@@ -1330,7 +1330,7 @@ def brinechoir_frames():
     c = 0.12
     idle = [brinechoir(bob=b, sway=s, ops=o) for b, s, o in
             ((0, 0, (c, c, c, c)), (0.5, 0.4, (c, 0.3, c, c)), (1, 0, (c, c, c, 0.3)), (0.5, -0.4, (c, c, 0.3, c)))]
-    walk = [brinechoir(i / 6, True, bob=(0, -0.7, 0, 0, -0.7, 0)[i], sway=0.8 * math.sin(i * 1.047)) for i in range(6)]
+    walk = [brinechoir(i / 6, True, bob=(0, -0.7, 0, 0, -0.7, 0)[i], sway=0.8 * K.sin(i * 1.047)) for i in range(6)]
     nt = [((7, 14, 0), (39, 12, 1)), ((5, 10, 1), (40, 8, 0), (31, 8, 1)), ((9, 7, 0), (42, 15, 1)), ((6, 17, 1), (36, 6, 0))]
     chant = [brinechoir(bob=(0, -0.5, -1, -0.5)[i], sway=(1.6, 0.6, -1.6, -0.6)[i], eye="shut", notes=nt[i],
                         ops=((0.75, 0.3, 0.7, 0.3), (0.5, 0.7, 0.4, 0.7), (0.75, 0.3, 0.7, 0.3), (0.5, 0.7, 0.4, 0.7))[i]) for i in range(4)]
@@ -1404,7 +1404,7 @@ def _rock(p, x, y, rx, ry, k, rmp=WINE_R, crust=True, cut_=None):
     for i in range(7):
         a = i / 7 * 2 * math.pi + 0.35 * (R.hash01(k, i, 5) - 0.5)
         q = 0.86 + 0.26 * R.hash01(k, i, 9)
-        pts.append((x + rx * q * math.cos(a), y + ry * q * math.sin(a)))
+        pts.append((x + rx * q * K.cos(a), y + ry * q * K.sin(a)))
     m = p.poly(pts)
     if cut_ is not None:
         m &= cut_
@@ -1421,7 +1421,7 @@ def _rock(p, x, y, rx, ry, k, rmp=WINE_R, crust=True, cut_=None):
 def _brick(p, x, y, r, k):
     """A tumbling block of the tower."""
     a = k * 1.1
-    pts = [(x + r * math.cos(a + q) * (1.25 if i % 2 else 1), y + r * math.sin(a + q)) for i, q in
+    pts = [(x + r * K.cos(a + q) * (1.25 if i % 2 else 1), y + r * K.sin(a + q)) for i, q in
            enumerate((0.5, 2.2, 3.6, 5.3))]
     p.tone(p.poly(pts), SHELL_R if k % 3 else WINE_R, p.ball_t(x, y, r, r))
 
@@ -1436,10 +1436,10 @@ def _masonry(p, o, lean, v0, v1, w0, w1, stripes, jag=None, cut=None):
         m &= ~cut(U, V)
     p.ring(m)
     q = U / W
-    t = 0.54 + 0.44 * np.sin(np.clip(q, -1, 1) * 1.35)
+    t = 0.54 + 0.44 * K.nsin(np.clip(q, -1, 1) * 1.35)
     row = np.floor(V / 5.0)
     ub = np.arcsin(np.clip(q, -1, 1)) * 4.2 + 0.5 * (row % 2)
-    t = t + np.sin(np.floor(ub) * 5.3 + row * 9.1) * 0.05
+    t = t + K.nsin(np.floor(ub) * 5.3 + row * 9.1) * 0.05
     p.tone(m, SHELL_R, t, outline=False)
     for a, b in stripes:
         p.tone(m & (V >= a) & (V < b), WINE_R, t * 0.75 + 0.2, outline=False)
@@ -1454,8 +1454,8 @@ def _masonry(p, o, lean, v0, v1, w0, w1, stripes, jag=None, cut=None):
 
 
 def _crack(p, o, lean, pts, m, col, wide=True):
-    loc = lambda u, v: (o[0] + u * math.cos(math.radians(lean)) + v * math.sin(math.radians(lean)),  # noqa: E731
-                        o[1] + u * math.sin(math.radians(lean)) - v * math.cos(math.radians(lean)))
+    loc = lambda u, v: (o[0] + u * K.cos(math.radians(lean)) + v * K.sin(math.radians(lean)),  # noqa: E731
+                        o[1] + u * K.sin(math.radians(lean)) - v * K.cos(math.radians(lean)))
     ln = np.zeros_like(m)
     for a, b in zip(pts, pts[1:]):
         ln |= p.line(loc(*a), loc(*b))
@@ -1474,19 +1474,19 @@ def _rays(p, c, r0, r1, n, rot, cols=(L_C, L_M)):
 def _tower(p, o, lean, phase, lit, f, lift=0.0, flare=0.0, hot=False, glowing=0.0):
     """Lighthouse standing at o (local v up). lit: 0 dead .. 1 blazing; lift: dome raised off the
     lamp; glowing: barnacles on it lit (the lob telegraph). Returns the lamp centre."""
-    loc = lambda u, v: (o[0] + u * math.cos(math.radians(lean)) + v * math.sin(math.radians(lean)),  # noqa: E731
-                        o[1] + u * math.sin(math.radians(lean)) - v * math.cos(math.radians(lean)))
+    loc = lambda u, v: (o[0] + u * K.cos(math.radians(lean)) + v * K.sin(math.radians(lean)),  # noqa: E731
+                        o[1] + u * K.sin(math.radians(lean)) - v * K.cos(math.radians(lean)))
     lamp = loc(0, 70)
     if flare > 0:
         _rays(p, lamp, 13, 15 + flare * 13, 16, f * 11)
     cut = None
     if phase == 2:
-        cut = lambda U, V: ((U < -3.5 - np.abs(V - 39) * 0.55 + 2.4 * np.sin(V * 1.3)) & (V > 27) & (V < 52)) | \
-                           ((U > 8.5 + np.abs(V - 19) * 0.5 + 1.2 * np.sin(V * 1.7)) & (V > 11) & (V < 27))  # noqa: E731
+        cut = lambda U, V: ((U < -3.5 - np.abs(V - 39) * 0.55 + 2.4 * K.nsin(V * 1.3)) & (V > 27) & (V < 52)) | \
+                           ((U > 8.5 + np.abs(V - 19) * 0.5 + 1.2 * K.nsin(V * 1.7)) & (V > 11) & (V < 27))  # noqa: E731
         IU, IV = p.xf(o[0], o[1], lean)
         ins = (IV > 8) & (IV < 55) & (np.abs(IU) < 14.5 - IV * 0.09)
         p.ring(ins)
-        p.tone(ins, GLOW_R, 0.5 + 0.03 * IU + 0.16 * np.sin(IV * 0.5 + f * 1.57), outline=False)
+        p.tone(ins, GLOW_R, 0.5 + 0.03 * IU + 0.16 * K.nsin(IV * 0.5 + f * 1.57), outline=False)
     m, U, V, W = _masonry(p, o, lean, -4, 58, 18.5, 11.5, ((10, 22), (34, 46)), cut=cut)
     # windows, arched, and a door the sea has silted up
     for wu, wv in ((2, 28), (3, 50)):
@@ -1508,7 +1508,7 @@ def _tower(p, o, lean, phase, lit, f, lift=0.0, flare=0.0, hot=False, glowing=0.
         if glowing > 0:
             p.put(p.ell(x, y, r * 0.55 * glowing + 0.4, r * 0.55 * glowing + 0.3), L_C if glowing < 0.8 else L_W)
     for i, (u, v, ln) in enumerate(((-9, 56, 14), (-3, 56, 9), (8, 56, 12))):
-        a, w = loc(u, v), 1.5 * math.sin(f * 1.4 + i)
+        a, w = loc(u, v), 1.5 * K.sin(f * 1.4 + i)
         _pts = [(a[0] + w * (j / 4) ** 2, a[1] + ln * j / 4) for j in range(5)]
         for q, r_ in zip(_pts, _pts[1:]):
             p.put(p.cap(q, r_, 0.8) & m, SEA if i % 2 else BRASS_R[4])
@@ -1559,8 +1559,8 @@ def _tower(p, o, lean, phase, lit, f, lift=0.0, flare=0.0, hot=False, glowing=0.
 def _stump(p, o, lean, f, lit=0.7, cracked=0, h=31):
     """What is left of the tower in phase 3: a jagged ring of wall, full of hoarded lights."""
     jag = ([-17, -13, -9, -5, -1, 3, 7, 11, 16], [2, 7, 0, 5, -5, 1, 6, -3, 3])
-    loc = lambda u, v: (o[0] + u * math.cos(math.radians(lean)) + v * math.sin(math.radians(lean)),  # noqa: E731
-                        o[1] + u * math.sin(math.radians(lean)) - v * math.cos(math.radians(lean)))
+    loc = lambda u, v: (o[0] + u * K.cos(math.radians(lean)) + v * K.sin(math.radians(lean)),  # noqa: E731
+                        o[1] + u * K.sin(math.radians(lean)) - v * K.cos(math.radians(lean)))
     d = h - 31
     c = loc(0, 35 + d)
     # the inside of the far wall, and the lights in it
@@ -1569,7 +1569,7 @@ def _stump(p, o, lean, f, lit=0.7, cracked=0, h=31):
     if lit > 0:
         p.put(p.ell(c[0], c[1], 9 * lit + 2, 6 * lit + 1) & ins, L_M)
         for k in range(4):
-            q = loc(-9 + k * 6, 35 + d + 2.6 * math.sin(f * 1.5 + k * 1.9))
+            q = loc(-9 + k * 6, 35 + d + 2.6 * K.sin(f * 1.5 + k * 1.9))
             p.put(p.ell(q[0], q[1], 2.4, 2.4), L_C)
             p.put(p.ell(q[0], q[1], 1.2, 1.2), L_W)
     m, U, V, W = _masonry(p, o, lean, -2, h, 18, 15, ((10, 22),), jag=jag)
@@ -1605,15 +1605,15 @@ def _column(p, cx, cy, amt, f):
     """Hoarded light standing up out of the broken tower, four flat tones wide."""
     X, Y = R.grid(p.w, p.h)
     for k, (w, c) in enumerate(((13, L_D), (10, L_M), (6, L_C), (2.6, L_W))):
-        ww = w * amt * (0.78 + 0.22 * np.sin(Y * 0.16 + f * 2 + k * 0.5))
-        p.put((np.abs(X - cx - 2 * np.sin(Y * 0.05 + f)) < ww) & (Y < cy + 8) & (Y > 2), c)
+        ww = w * amt * (0.78 + 0.22 * K.nsin(Y * 0.16 + f * 2 + k * 0.5))
+        p.put((np.abs(X - cx - 2 * K.nsin(Y * 0.05 + f)) < ww) & (Y < cy + 8) & (Y > 2), c)
 
 
 def _lights(p, spots):
     """Freed drowned lights, each with a short tail."""
     for x, y in spots:
         if 5 < x < p.w - 5 and 5 < y < p.h - 12:
-            tail = p.taper((x, y + 3), (x + math.sin(y) * 1.5, y + 11), 1.6, 0.6)
+            tail = p.taper((x, y + 3), (x + K.sin(y) * 1.5, y + 11), 1.6, 0.6)
             p.under(tail, L_D)
             p.put(p.ell(x, y, 3.0, 3.4), L_M)
             p.put(p.ell(x, y, 2.1, 2.5), L_C)
@@ -1636,7 +1636,7 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
     lean = ((-7, -13, -46)[phase - 1]) if lean is None else lean
     bx, by = 98.0 + dx, (112.0 if not p3 else 108.0) + crouch + rest * 28
     a = math.radians(-rear)
-    at = lambda u, v: (bx + u * math.cos(a) - v * math.sin(a), by + u * math.sin(a) + v * math.cos(a))  # noqa: E731
+    at = lambda u, v: (bx + u * K.cos(a) - v * K.sin(a), by + u * K.sin(a) + v * K.cos(a))  # noqa: E731
     if column > 0:                       # the light let go: a column standing out of the stump
         _column(p, *at(-31 - (stump_h + 1) * 0.72, -(stump_h + 1) * 0.70), column, f)
     # legs: three pairs, knees above the hips
@@ -1644,9 +1644,9 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
         q = (0 if ph is None else ph) + (i % 2) * 0.5 + (0.5 if near else 0)
         sx = lf = 0.0
         if legs == "walk":
-            sx, lf = 7.5 * math.cos(2 * math.pi * q), max(0.0, math.sin(2 * math.pi * q)) * 7
+            sx, lf = 7.5 * K.cos(2 * math.pi * q), max(0.0, K.sin(2 * math.pi * q)) * 7
         elif legs == "run":
-            sx, lf = 13 * math.cos(2 * math.pi * q), max(0.0, math.sin(2 * math.pi * q)) * 12
+            sx, lf = 13 * K.cos(2 * math.pi * q), max(0.0, K.sin(2 * math.pi * q)) * 12
         spread = 1.0 + crouch * 0.012 + (0.10 if p3 else 0)
         if legs == "bunch":
             spread *= 0.72
@@ -1719,7 +1719,7 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
                          ((134, 142), (140, 149), (137, 158))):
             p.put((p.line(a, b) | p.line(b, c_)) & mound, WINE_R[2])
             p.put(R.shift(p.line(a, b) | p.line(b, c_), 1, 0) & mound, WINE_R[5])
-        top = mound & (~R.shift(mound, 0, 2) | (~R.shift(mound, 0, 5) & (np.sin(X * 0.33) + np.sin(X * 0.13) > 0.3)))
+        top = mound & (~R.shift(mound, 0, 2) | (~R.shift(mound, 0, 5) & (K.nsin(X * 0.33) + K.nsin(X * 0.13) > 0.3)))
         p.put(top, SHELL_R[5])
         p.put(top & ~R.shift(top, 0, -1), SHELL_R[4])
         # what might be boulders are folded knees and a shut claw
@@ -1773,7 +1773,7 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
         barnacle(p, *at(u, v), r)
     # antennae
     for k, (l, h) in enumerate(((34, 26), (30, 15)) if pose != "still" else ()):
-        w = math.sin(f * 1.3 + k) * 3
+        w = K.sin(f * 1.3 + k) * 3
         r_ = at(38, -4 + k * 3)
         pts = bez(r_, (r_[0] + 10, r_[1] - h * 0.8), (r_[0] + l * 0.8, r_[1] - h + w), (r_[0] + l, r_[1] - h * 0.4 + w), 10)
         for q, z in zip(pts, pts[1:]):
@@ -1790,7 +1790,7 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
             p.put(p.line((mo[0] - 2 + k * 2.6, mo[1] - 1 - mouth * 4.5), (mo[0] - 2 + k * 2.6, mo[1] - mouth * 2.2)), SHELL_R[6])
     for k in range(3):                                 # feelers over the mouth
         x = mo[0] - 3 + k * 4
-        p.limb((x, mo[1] + 1 + mouth * 4), (x + 2 + math.sin(f * 1.6 + k) * 1.2, mo[1] + 8 + mouth * 4), 1.7, 0.9, SHELL_R)
+        p.limb((x, mo[1] + 1 + mouth * 4), (x + 2 + K.sin(f * 1.6 + k) * 1.2, mo[1] + 8 + mouth * 4), 1.7, 0.9, SHELL_R)
     for k, (u, h) in enumerate(((22, 15), (32, 12))):
         b_ = at(u, -8 if k == 0 else -5)
         up = 0.45 if eye == "x" else 1.0
@@ -1836,7 +1836,7 @@ def falselight(phase=1, pose="idle", f=0, ph=None, crouch=0.0, dx=0.0, rear=0.0,
             p.put(p.ell(x, FG - r * 0.4 - dust * 3 * R.hash01(k, 9), r, r * 0.8) & (p.rgba[..., 3] == 0), (SHELL_R[4], FOAM)[k % 2])
     if water > 0:                                      # bubbles; the zone draws the flood itself
         for k in range(12):
-            x = 20 + k * 13.5 + 3 * math.sin(f * 1.57 + k)
+            x = 20 + k * 13.5 + 3 * K.sin(f * 1.57 + k)
             y = FG - 4 - ((k * 17 + f * 9) % 36) * water
             r = 1.2 + (k % 3) * 0.7
             m = p.ell(x, y, r, r)
@@ -2023,7 +2023,7 @@ def inkcuttle_cloud_fx():
         a = f * math.pi / 2
         lobes = []
         for k, (x, y, rx, ry) in enumerate(((12, 18, 8.5, 6.5), (20, 12, 9, 7), (31, 12, 9, 7), (37, 19, 8, 6), (25, 20, 12, 7.5))):
-            lobes.append((x + math.cos(a + k * 1.3) * 1.2, y + math.sin(a + k * 1.9) * 1.1, rx + 0.6 * math.sin(a + k), ry + 0.6 * math.cos(a + k)))
+            lobes.append((x + K.cos(a + k * 1.3) * 1.2, y + K.sin(a + k * 1.9) * 1.1, rx + 0.6 * K.sin(a + k), ry + 0.6 * K.cos(a + k)))
         m = np.zeros((32, 48), bool)
         for lb in lobes:
             m |= p.ell(*lb)
@@ -2034,7 +2034,7 @@ def inkcuttle_cloud_fx():
             p.put(hi, _a(INK_R[4], 240))
             p.put(p.ell(x + 1, y + 1.5, rx * 0.5, ry * 0.45), _a(INK_R[2], 240))
         for k in range(5):
-            x, y = 9 + k * 7.5 + 1.5 * math.cos(a + k * 2), 16 + 5 * math.sin(a + k * 1.7)
+            x, y = 9 + k * 7.5 + 1.5 * K.cos(a + k * 2), 16 + 5 * K.sin(a + k * 1.7)
             p.put(p.px(x, y), L_C if (k + f) % 2 else L_M)
         out.append(p.rgba)
     return [("linger", out)]
@@ -2096,7 +2096,7 @@ def falselight_barnacle_fx():
         m = p.ell(8, 8, 5.2, 5.2)
         p.tone(m, SHELL_R, p.ball_t(8, 8, 5.2, 5.2))
         an = np.arctan2(V, U)
-        p.put(m & (np.cos(an * 5) > 0.86) & (np.hypot(U, V) > 2.6), SHELL_R[3])
+        p.put(m & (K.ncos(an * 5) > 0.86) & (np.hypot(U, V) > 2.6), SHELL_R[3])
         p.put(m & (U > 2.4) & (np.abs(V) < 1.8), SHELL_R[2])
         p.put(p.ell(8, 8, 3.0, 3.0), OUT)
         p.put(p.ell(8, 8, 2.3, 2.3), L_M)
@@ -2134,7 +2134,7 @@ def falselight_wave_fx():
         body = p.poly([(2, 24), (6, 18), (11, 9 - b), (17, 4 - b * 0.6), (24, 4.5), (28.5, 9), (28, 11), (24, 9.5), (21, 11.5), (21.5, 16), (25, 20), (30, 24)])
         p.ring(body)
         p.put(body, SEA)
-        p.put(body & (Y > 15 + np.sin(X * 0.5 + f * 1.57)), hx("245046"))
+        p.put(body & (Y > 15 + K.nsin(X * 0.5 + f * 1.57)), hx("245046"))
         p.put(body & (Y > 20), hx("14352e"))
         p.put(body & (np.abs(((X - Y * 0.5 + f * 2) % 8) - 4) < 0.8) & (Y > 7) & (Y < 20), BRASS_R[4])
         lip = body & ~R.shift(R.shift(body, 0, 1), 0, 1)

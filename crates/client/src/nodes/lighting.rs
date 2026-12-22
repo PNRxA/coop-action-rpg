@@ -8,6 +8,11 @@
 //!   furnaces, shrines, waypoints...) by distance to the view centre. Sources are plain structs in
 //!   reused vectors, so the per-frame work allocates nothing and costs O(sources); the number of
 //!   real lights never exceeds the pool (quality setting: 8 or 20).
+//! - **No overexposure**: lit art uses a material with a `light()` function
+//!   (`shaders/soft_light.gdshaderinc`: tiles, props and furniture through [`soft_material`],
+//!   characters and enemies in the hit-flash shader) and the pool's lights use the MIX blend: a
+//!   light takes a pixel towards a ceiling below white, with a shoulder for bright colours, so
+//!   painted ramps survive next to a lantern and overlapping lanterns don't add up past it.
 //! - **Emissives**: things that must stay readable (VFX, projectiles, telegraphs, glow overlays)
 //!   use [`unshaded_material`] (ignores the ambient darkening). Characters and enemies use the
 //!   hit-flash shader, which partially undoes the ambient through the global shader uniform
@@ -22,9 +27,10 @@ use std::cell::RefCell;
 
 use godot::classes::canvas_item_material::{BlendMode, LightMode};
 use godot::classes::cpu_particles_2d::{EmissionShape, Parameter};
+use godot::classes::light_2d::BlendMode as LightBlend;
 use godot::classes::{
-    CanvasItemMaterial, CanvasModulate, CpuParticles2D, Gradient, Node2D, PointLight2D,
-    RenderingServer, Sprite2D, Texture2D,
+    CanvasItem, CanvasItemMaterial, CanvasModulate, CpuParticles2D, Gradient, Node, Node2D,
+    PointLight2D, RenderingServer, ShaderMaterial, Sprite2D, Texture2D,
 };
 use godot::prelude::*;
 
@@ -169,6 +175,30 @@ pub enum Mood {
 thread_local! {
     static UNSHADED: RefCell<Option<Gd<CanvasItemMaterial>>> = const { RefCell::new(None) };
     static ADDITIVE: RefCell<Option<Gd<CanvasItemMaterial>>> = const { RefCell::new(None) };
+    static SOFT: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) };
+}
+
+/// Shared material of lit world art (tiles, props, furniture): lights brighten it without
+/// clipping. Everything lit needs it (or the hit-flash shader).
+pub fn soft_material() -> Gd<ShaderMaterial> {
+    SOFT.with(|m| {
+        m.borrow_mut()
+            .get_or_insert_with(|| super::fx::shader_material("res://shaders/soft_light.gdshader"))
+            .clone()
+    })
+}
+
+/// Gives [`soft_material`] to every descendant of `node` that has no look of its own.
+pub fn soften(node: &Gd<Node>) {
+    for child in node.get_children().iter_shared() {
+        if let Ok(mut ci) = child.clone().try_cast::<CanvasItem>()
+            && ci.get_material().is_none()
+            && !ci.get_use_parent_material()
+        {
+            ci.set_material(&soft_material());
+        }
+        soften(&child);
+    }
 }
 
 /// Shared material for emissive things: ignores the ambient darkening and lights.
@@ -202,6 +232,7 @@ pub fn additive_material() -> Gd<CanvasItemMaterial> {
 pub fn release() {
     UNSHADED.with(|m| *m.borrow_mut() = None);
     ADDITIVE.with(|m| *m.borrow_mut() = None);
+    SOFT.with(|m| *m.borrow_mut() = None);
     set_lift(Color::WHITE);
 }
 
@@ -461,6 +492,7 @@ impl Lighting {
             l.set_visible(false);
             l.set_shadow_enabled(false);
             l.set_texture_scale(1.0);
+            l.set_blend_mode(LightBlend::MIX);
             lights_root.add_child(&l);
             pool.push(l);
             let mut h = Sprite2D::new_alloc();
@@ -601,6 +633,10 @@ impl Lighting {
             for (l, shown) in self.pool.iter_mut().zip(self.shown.iter_mut()) {
                 l.set_visible(false);
                 *shown = None;
+            }
+            // Their glow in the air too: nothing dark is left for it to light.
+            for h in &mut self.halos {
+                h.set_visible(false);
             }
         }
         if changed && let Some(a) = &mut self.ambience {

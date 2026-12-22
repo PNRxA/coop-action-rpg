@@ -25,6 +25,7 @@ mod guard;
 mod jetter;
 mod lobber;
 pub mod mender;
+pub mod pose;
 mod pulser;
 pub mod roller;
 mod skimmer;
@@ -1278,6 +1279,11 @@ impl EnemyBrain {
             return "hurt";
         }
         let moving = vel.x.abs() > 4.0;
+        // A wind-up holds its drawn anticipation (`pose.rs`); kinds without one ask for a
+        // `windup` row all the same, so a sheet that gains one is used (else: the idle row).
+        if self.mode == Mode::Windup {
+            return pose::windup(self.def, self.n, self.phase).map_or("windup", |(row, _)| row);
+        }
         match self.def.archetype {
             Archetype::Crawler => {
                 if moving || self.mode == Mode::Attack {
@@ -1295,7 +1301,6 @@ impl EnemyBrain {
                 _ => "idle",
             },
             Archetype::Brute => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "charge",
                 Mode::Stunned => "stun",
                 _ if moving => "walk",
@@ -1304,10 +1309,7 @@ impl EnemyBrain {
             Archetype::Dropper => match self.mode {
                 Mode::Idle if self.has_ceiling => "cling",
                 Mode::Climb if self.k == 1 => "cling",
-                Mode::Climb => "crawl",
-                Mode::Windup if self.n == AttackId::Drop => "drop",
-                Mode::Windup => "pounce",
-                Mode::Attack => "pounce",
+                // Walking back below its spot: on the floor (the `crawl` row hangs).
                 Mode::Fall => "drop",
                 _ => "pounce",
             },
@@ -1321,103 +1323,86 @@ impl EnemyBrain {
                     AttackId::Slam => "slam",
                     _ => "volley",
                 },
-                Mode::Windup if self.n == AttackId::Volley => "volley",
                 Mode::Stunned | Mode::PhaseShift => "hurt",
                 _ => "idle",
             },
             Archetype::Guard => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "bash",
                 Mode::Recover => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Burrower => match self.mode {
-                Mode::Windup => "rumble",
                 Mode::Attack => "erupt",
                 Mode::Recover => "exposed",
                 Mode::Burrow => "dive",
                 _ => "burrow",
             },
             Archetype::Lobber => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "attack",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Swarm => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "dart",
                 _ => "fly",
             },
             Archetype::Skimmer => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "rake",
                 Mode::Recover => "recover",
                 _ => "glide",
             },
             Archetype::Grappler => match (self.mode, self.n) {
-                (Mode::Windup, AttackId::Hook) => "windup",
                 (Mode::Attack, AttackId::Hook) => "reel",
-                (Mode::Windup, _) => "snap_windup",
                 (Mode::Attack, _) => "bite",
                 (Mode::Recover, _) => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Warden => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "shove",
                 Mode::Recover => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Summoner => match self.mode {
-                Mode::Windup if self.n == AttackId::Hush => "hush",
-                Mode::Windup | Mode::Attack => "play",
+                Mode::Attack if self.n == AttackId::Hush => "hush",
+                Mode::Attack => "play",
                 Mode::Recover => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Ambusher => match self.mode {
-                Mode::Windup => "windup",
                 Mode::Attack => "snap",
                 Mode::Recover => "recover",
                 _ => "disguise",
             },
             Archetype::Roller => match self.mode {
-                Mode::Windup => "tuck",
                 Mode::Attack => "roll",
                 Mode::Stunned => "dizzy",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Pulser => match self.mode {
-                Mode::Windup => "charge",
                 Mode::Attack => "toll",
                 Mode::Recover => "recover",
                 _ => "drift",
             },
             Archetype::Jetter => match (self.mode, self.n) {
-                (Mode::Windup | Mode::Attack, AttackId::Jet) => "jet",
-                (Mode::Windup, _) => "aim",
+                (Mode::Attack, AttackId::Jet) => "jet",
                 (Mode::Attack, _) => "spit",
                 _ => "swim",
             },
             Archetype::Duelist => match (self.mode, self.n) {
-                (Mode::Windup, AttackId::Overhead) => "over_windup",
                 (Mode::Attack, AttackId::Overhead) => "overhead",
-                (Mode::Windup, AttackId::Throw) => "throw_windup",
                 (Mode::Attack, AttackId::Throw) => "throw",
-                (Mode::Windup, _) => "sweep_windup",
                 (Mode::Attack, _) => "sweep",
                 (Mode::Recover, _) => "recover",
                 _ if moving => "walk",
                 _ => "idle",
             },
             Archetype::Mender => match (self.mode, self.n) {
-                (Mode::Windup | Mode::Attack, AttackId::Puff) => "puff",
-                (Mode::Windup, _) => "chant",
+                (Mode::Attack, AttackId::Puff) => "puff",
                 (Mode::Attack, _) => "sing",
                 (Mode::Recover, _) => "recover",
                 _ if moving => "walk",

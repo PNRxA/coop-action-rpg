@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 import raster as R
+import redraw
 import tide_tiles
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
@@ -66,10 +67,8 @@ BIOMES = {
     "tide": tide_tiles.BIOME,
 }
 
-# Interior-detail colours per biome: shade (dither ink), back wall base / seam / accent.
+# Interior-detail colours per biome (the ruins are drawn in redraw/ruins_tiles.py): shade (dither ink), back wall base / seam / accent.
 DETAIL = {
-    "ruins": dict(shade=hx("1d1520"), back=hx("2b2239"), seam=hx("221a2e"), accent=hx("3a3050"),
-                  fg=ramp(MOSS_D, MOSS, LEAF, LIME, SPRING)),
     "crystal": dict(shade=hx("0b0f22"), back=hx("121a3a"), seam=hx("0d1430"), accent=hx("1d2a5a"),
                     fg=ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE)),
     # Foundry back wall: cool slate iron like the backdrop, so the warm rock and brass edges
@@ -761,13 +760,7 @@ def backwall_tile(biome, level):
     D = DETAIL[biome]
     p = Painter(T, T)
     p.rgba[...] = D["back"]
-    if biome == "ruins":        # big dark masonry
-        for y in (0, 8):
-            p.put(p.rect(0, y, 15, y), D["seam"])
-        for x, y0 in ((4, 1), (12, 1), (0, 9), (8, 9)):
-            p.put(p.rect(x, y0, x, y0 + 6), D["seam"])
-        p.put(p.rect(1, 1, 3, 1) | p.rect(9, 9, 11, 9), D["accent"])
-    elif biome == "crystal":    # faceted cave wall
+    if biome == "crystal":    # faceted cave wall
         p.put(p.line((0, 11), (7, 3)) | p.line((7, 3), (15, 9)) | p.line((4, 15), (10, 8)), D["seam"])
         p.put(p.line((8, 4), (13, 7)), D["accent"])
     elif biome == "gale":       # wind-scoured flutes
@@ -792,12 +785,7 @@ def foreground_tile(biome, k):
     """Small accents drawn in front of characters (bottom of a floor cell)."""
     p = Painter(T, T)
     F = DETAIL[biome]["fg"]
-    if biome == "ruins":
-        blades = ((2, 7, -1), (4, 9, 0.5), (6, 6, 1), (9, 8, -0.5), (12, 6, 1)) if k == 1 else \
-                 ((3, 5, 1), (7, 8, -1), (8, 6, 0.5), (13, 7, -0.5))
-        for x, hgt, lean in blades:
-            p.seg(p.taper((x, 15.5), (x + lean * 2, 15.5 - hgt), 1.1, 0.3), F, top=1, bottom=0, back=1, front=1)
-    elif biome == "crystal":
+    if biome == "crystal":
         for x, hgt in (((3, 6), (6, 9), (8, 5)) if k == 1 else ((9, 7), (12, 5), (14, 3))):
             p.seg(p.poly([(x - 1.5, 15.5), (x, 15.5 - hgt), (x + 1.5, 15.5)]), F, top=1, bottom=0, back=1, front=1)
     elif biome == "gale":
@@ -829,25 +817,7 @@ def inlay(biome, which):
     p = Painter(n, n)
     B = BIOMES[biome]
     ed = B["earth"][0]
-    if biome == "ruins":
-        if which == "a":        # fallen fluted column
-            col = p.poly([(2, 20), (27, 9), (30, 15), (5, 27)])
-            p.seg(col, B["brick"], top=1, bottom=1, back=1, outline_color=ed,
-                  details=[(p.line((5, 22), (28, 11)), 3), (p.line((6, 25), (29, 14)), 3)])
-            p.seg(p.ell(28.5, 12, 3, 4.5, 0.4), B["brick"], outline_color=ed)
-        elif which == "b":      # buried archway with a rune
-            arch = p.ell(16, 18, 13, 12) & ~p.ell(16, 19, 8.5, 8) & p.rect(0, 0, 31, 27)
-            p.seg(arch, B["brick"], top=1, bottom=0, back=1, outline_color=ed)
-            p.put(p.rect(12, 21, 20, 27), ed)
-            p.put(p.line((16, 22), (16, 26)) | p.line((14, 24), (18, 24)), B["glow"])
-        elif which == "c":      # coiled shell fossil
-            p.seg(p.ell(8, 8, 5, 4.5), B["relic"], outline_color=ed)
-            p.put(p.ell(8, 8, 3, 2.6) & ~p.ell(8, 8, 2, 1.6), B["relic"][3])
-            p.put(p.px(8, 8), B["relic"][2])
-        else:                   # small skull
-            p.seg(p.ell(8, 7.5, 4, 3.5) | p.rect(6, 9, 10, 12), B["relic"], outline_color=ed)
-            p.put(p.px(6, 8) | p.px(10, 8), ed)
-    elif biome == "crystal":
+    if biome == "crystal":
         PINK = ramp(hx("5a2a6a"), hx("9a3a9a"), hx("e05ac8"), hx("ff9ae8"), WHITE)
         if which == "a":        # geode
             p.seg(p.ell(16, 16, 12, 10), B["brick"], outline_color=ed)
@@ -961,6 +931,7 @@ def detail_cell(biome, name):
 
 def build_biome(out_root, key):
     B = BIOMES[key]
+    draw = redraw.tables()["TILES"].get(key)
     d = os.path.join(out_root, "tiles")
     os.makedirs(d, exist_ok=True)
     rows = B.get("rows", ROWS)      # a biome may append variant rows below the shared layout
@@ -987,7 +958,8 @@ def build_biome(out_root, key):
                               "collision": "one_way_top", "collision_rect": [0, 0, 16, 6],
                               "desc": f"one-way platform ({kind})"})
     for name, (c, r), role, level, group, part, depth in DETAIL_TILES:
-        sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = detail_cell(key, name)
+        if not draw:
+            sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = detail_cell(key, name)
         e = {"name": name, "atlas": [c, r], "kind": "detail", "collision": "none", "role": role, "level": level}
         if group:
             e.update(group=group, part=list(part), depth=depth)
@@ -998,6 +970,10 @@ def build_biome(out_root, key):
             "below vine" if name.startswith("vine") else "floor")
         meta["tiles"].append({"name": name, "atlas": [c, r], "kind": "decoration", "collision": "none",
                               "attach": attach, "light": name in ("lantern", "mushrooms", "crystal")})
+    if draw:
+        for t in meta["tiles"]:
+            c, r = t["atlas"]
+            sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = redraw.pixels(draw(t))
     Image.fromarray(sheet, "RGBA").save(os.path.join(d, f"{B['file']}.png"))
     with open(os.path.join(d, f"{B['file']}.json"), "w") as f:
         json.dump(meta, f, indent=2)
