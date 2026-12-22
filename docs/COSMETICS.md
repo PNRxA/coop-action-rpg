@@ -20,7 +20,7 @@ piece, dye, pose and companion live.
 | Back (`cape`) | 28 | cloaks, packs, a quiver, moth wings, a lantern on a pole, geode shards, a banner... |
 | Face accessories (`face_acc`) | 18 | glasses, masks, scarves, face paint |
 | Hip / held (`hip`) | 16 | pouches, a belt lantern, a tome, a creel, a bottle bandolier... |
-| Weapon skins | 24 (+8 base) | three themed skins per weapon class (Mossbound, Geode, Cinderforged) |
+| Weapon skins | 24 (+8 base) melee, 6 (+15 for the five tiers) ranged | themed skins per weapon class: Mossbound, Geode, and for melee Cinderforged (ranged: the look of tier III) |
 | Dye patterns | 6 | stripes, checks, pinstripes, dots, diamonds, hem band |
 | Companions | 12 | glow-moth, pot-lid crab, spark, moss sprite, lantern jelly, pebble snail, ember newt, ink bat, breath wisp, fathom ray, drowned light, ferry crab |
 | Idle stances | 3 | |
