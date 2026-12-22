@@ -32,6 +32,8 @@ pub const MIN_PERIOD: f64 = 10.0;
 pub const SWIM_DEPTH: f32 = 18.0;
 /// Depth of the feet while floating at rest (head and shoulders out).
 pub const FLOAT_DEPTH: f32 = 20.0;
+/// Water this deep (over your head) lifts you off the bed you stand on, unless you hold Down.
+pub const LIFT_OFF: f32 = 29.0;
 /// Fastest float upward / sink (px/s).
 pub const FLOAT_RISE: f32 = 120.0;
 pub const SINK: f32 = 130.0;

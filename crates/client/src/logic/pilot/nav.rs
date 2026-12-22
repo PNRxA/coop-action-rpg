@@ -3,6 +3,10 @@
 //! zone's tiles, a fan of input patterns from every standing spot), so every step of a route
 //! is a jump, a drop or a walk the real controller can do. Closed gates are solid.
 //!
+//! Water is planned as floors a swimmer can rest on at every height the tide passes (the
+//! reachability check's wet world); how to get from one to the next is up to the pilot, which
+//! waits on the surface and lets the tide carry it (`Pilot::swim`).
+//!
 //! The graph is built lazily (a spot's hops are simulated the first time the search reaches
 //! it) and kept for the zone, so planning again after a knock-back is cheap.
 
@@ -39,6 +43,8 @@ const DASH_COST: f32 = 0.35;
 
 pub struct Nav {
     c: Collider,
+    /// The zone without its water floors (`None`: a zone without water).
+    dry: Option<Collider>,
     params: MoveParams,
     pats: Vec<Pattern>,
     edges: BTreeMap<Spot, Vec<Edge>>,
@@ -50,12 +56,19 @@ pub struct Nav {
 impl Nav {
     /// The planner for `z` with `blocked` cells solid (closed gates).
     pub fn new(z: &ZoneDef, params: MoveParams, blocked: &[(i32, i32)]) -> Self {
-        let mut c = Collider::new(z);
+        let (mut c, mut dry) = match Collider::wet(z) {
+            Some(wet) => (wet, Some(Collider::new(z))),
+            None => (Collider::new(z), None),
+        };
         for &(x, y) in blocked {
             c.block(x, y);
+            if let Some(d) = &mut dry {
+                d.block(x, y);
+            }
         }
         Self {
             c,
+            dry,
             params,
             pats: patterns(params),
             edges: BTreeMap::new(),
@@ -72,6 +85,21 @@ impl Nav {
             }
         }
         None
+    }
+
+    /// Does this spot only exist while swimming (no real floor there)?
+    pub fn afloat(&self, s: Spot) -> bool {
+        let f = spot_feet(s);
+        self.dry.as_ref().is_some_and(|d| !d.on_floor(f.x, f.y))
+    }
+
+    /// The spot of a swimmer at `feet`: the nearest height the planner lets one float at.
+    pub fn swim_spot(&self, feet: V2) -> Option<Spot> {
+        self.dry.as_ref()?;
+        (0..=16)
+            .flat_map(|d| [feet.y + d as f32, feet.y - d as f32])
+            .find(|y| self.c.on_floor(feet.x, *y))
+            .map(|y| self.c.spot(feet.x, y))
     }
 
     /// Is `feet` standing on something (in the planner's world)?
@@ -99,7 +127,16 @@ impl Nav {
 
     fn expand(&self, s: Spot) -> Vec<Edge> {
         let cx = s.0 as f32 * TILE;
-        let f = (s.1 + 1) as f32 * TILE;
+        let mut f = (s.1 + 1) as f32 * TILE;
+        // (A swimmer's resting height lies somewhere inside its row.)
+        if self.dry.is_some()
+            && !self.c.on_floor(cx + TILE / 2.0, f)
+            && let Some(y) = (1..16)
+                .map(|d| f - d as f32)
+                .find(|y| self.c.on_floor(cx + TILE / 2.0, *y))
+        {
+            f = y;
+        }
         let mut xs = vec![cx + TILE / 2.0];
         for (edge, probe) in [
             (cx + BODY_W / 2.0 + 0.5, cx - BODY_W / 2.0 - 1.0),

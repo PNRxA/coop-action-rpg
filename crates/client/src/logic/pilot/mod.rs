@@ -130,6 +130,8 @@ pub struct View {
     pub feet: V2,
     pub vel: V2,
     pub on_floor: bool,
+    /// Carried by deep water (the Slackwater's tides).
+    pub swimming: bool,
     pub facing: i8,
     pub hp: i32,
     pub max_hp: i32,
@@ -261,6 +263,8 @@ struct Mover {
     backoff: bool,
     /// The last search found no route.
     no_route: bool,
+    /// Jumping out of water: seconds jump stays held, and the way to steer.
+    leap: Option<(f32, f32)>,
 }
 
 pub struct Pilot {
@@ -747,6 +751,16 @@ impl Pilot {
                 self.mover.no_route = false;
             }
         }
+        if let Some((left, dir)) = self.mover.leap {
+            self.mover.leap = (left > dt && !v.on_floor).then_some((left - dt, dir));
+            let mut k = Keys::default();
+            k.x(dir);
+            k.jump = true;
+            return (k, false);
+        }
+        if v.swimming {
+            return self.swim(v, nav, to, tol, goal);
+        }
         if self.mover.hop.is_some() {
             return self.go_continue(v, nav);
         }
@@ -871,6 +885,60 @@ impl Pilot {
         (k, false)
     }
 
+    /// In deep water: make for the route's next real floor. The surface carries us, so the only
+    /// decisions are which way to paddle, when to jump out (the floor within a jump of the
+    /// surface; until then the tide is left to do the lifting) and when to hold Down for
+    /// something below.
+    fn swim(
+        &mut self,
+        v: &View,
+        nav: &mut Nav,
+        to: V2,
+        tol: f32,
+        goal: &dyn Fn(V2) -> bool,
+    ) -> (Keys, bool) {
+        /// What a jump from the surface climbs (px), with a little to spare.
+        const LEAP: f32 = 50.0;
+        let dt = v.dt.max(1e-4);
+        self.mover.hop = None;
+        self.mover.backoff = false;
+        self.mover.replan_t -= dt;
+        if self.mover.replan_t <= 0.0 {
+            self.mover.replan_t = 1.5;
+            if let Some(cur) = nav.swim_spot(v.feet) {
+                let g = |s: (i32, i32)| goal(nav::spot_feet(s));
+                self.mover.plan = nav.plan(cur, &g, to, 4_000).unwrap_or_default();
+                self.mover.no_route = self.mover.plan.is_empty();
+            }
+        }
+        // The first floor out of the water on the way, and where the route leaves for it.
+        let ashore = self.mover.plan.iter().find(|e| !nav.afloat(e.to)).copied();
+        let aim = ashore.map_or(to, |e| nav::spot_feet(e.to));
+        let (dx, up) = (aim.x - v.feet.x, v.feet.y - aim.y);
+        let mut k = Keys::default();
+        if up > LEAP {
+            // Too high yet: wait under the take-off for the tide (keep clear of ledges above).
+            let wait_x = ashore.map_or(aim.x, |e| e.x);
+            if (wait_x - v.feet.x).abs() > 4.0 {
+                k.x((wait_x - v.feet.x).signum());
+            }
+            return (k, false);
+        }
+        if dx.abs() > tol.clamp(2.0, 5.0) {
+            k.x(dx.signum());
+        }
+        if up < -20.0 && dx.abs() < 24.0 {
+            k.down = true;
+        } else if up > -6.0 && dx.abs() < 84.0 || dx.abs() > 6.0 && v.vel.x.abs() < 8.0 {
+            // Out onto it; or a wall is in the way: hop at it (jump let go of first).
+            if !self.last.jump {
+                self.mover.leap = Some((0.45, dx.signum()));
+                k.jump = true;
+            }
+        }
+        (k, false)
+    }
+
     /// Runs the hop in progress.
     fn go_continue(&mut self, v: &View, nav: &mut Nav) -> (Keys, bool) {
         let dt = v.dt.max(1e-4);
@@ -964,6 +1032,7 @@ mod tests {
     /// frame of input lag, like key events), until it stands at `to` or time runs out.
     fn walk(z: &ZoneDef, from: V2, to: V2, secs: f32) -> (bool, V2, Stats) {
         let c = Collider::new(z);
+        let tides = crate::logic::tide::tides(z);
         let params = MoveParams::default();
         let mut nav = Nav::new(z, params, &[]);
         let mut pilot = Pilot::new(Skill::COMPETENT, 7, params);
@@ -979,7 +1048,9 @@ mod tests {
         };
         while t < secs {
             let on_floor = c.on_floor(x, feet);
+            ctl.water = crate::logic::tide::water_at(&tides, V2::new(x, feet), f64::from(t), 0.0);
             let v = View {
+                swimming: ctl.water.deep() && !on_floor,
                 t,
                 dt,
                 feet: V2::new(x, feet),
@@ -999,6 +1070,7 @@ mod tests {
                 jump_pressed: held.jump && !prev.jump,
                 jump_held: held.jump,
                 dash_pressed: held.dash && !prev.dash,
+                down: held.down,
                 ..Default::default()
             };
             prev = held;
@@ -1038,6 +1110,31 @@ mod tests {
         assert!(ok, "stuck at {at:?} (wanted {hi:?}), {st:?}");
         let (ok, at, st) = walk(&z, hi, lo, 20.0);
         assert!(ok, "down: stuck at {at:?} (wanted {lo:?}), {st:?}");
+    }
+
+    #[test]
+    fn the_pilot_rides_a_tide_up_to_a_ledge_and_never_sticks_in_the_water() {
+        let z = ZoneDef::parse(
+            "zone t\nname T\nbiome tide\nmap 0 0\nlegend t tide 8 1 6 14\ngrid\n\
+             ################\n\
+             #..............#\n\
+             #..............#\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #........#######\n\
+             #t.P.....#######\n\
+             ################\nend\n",
+        )
+        .unwrap();
+        let ledge = V2::new(12.5 * 16.0, 48.0);
+        let (ok, at, st) = walk(&z, z.spawn, ledge, 45.0);
+        assert!(ok, "up: stuck at {at:?}, {st:?}");
+        let bed = V2::new(2.5 * 16.0, 160.0);
+        let (ok, at, st) = walk(&z, ledge, bed, 45.0);
+        assert!(ok, "down: stuck at {at:?}, {st:?}");
     }
 
     #[test]

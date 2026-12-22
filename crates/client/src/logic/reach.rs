@@ -12,11 +12,18 @@
 //! gates count as open (they open by clearing / levers), breakables as gone, crumbling ledges
 //! and conveyors as floors, secret walls as air, moving platforms as one-way floors anywhere
 //! along their path. Hazards (spikes, vents) are ignored: they hurt but don't block.
+//!
+//! Tides (`logic/tide.rs`) are a union of two worlds: a **dry** one (low water, or a dive with
+//! Down held: basins are plain pits you can fall into and walk through) and a **wet** one,
+//! where a swimmer floats at every height the water can carry them to, bed to high water, as if
+//! on one-way floors a tile apart (from the surface a jump is a full jump, so that is what a
+//! tide is worth). Hops near a basin are tried in both. Boss floods don't count.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::math::V2;
 use super::movement::{Contacts, Controller, MoveInput, MoveParams};
+use super::tide::{self, Tide};
 use super::zone::{Cell, ObjKind, Side, TILE, ZoneDef};
 
 /// Player body (matches `nodes/player.rs::HURTBOX`).
@@ -35,6 +42,24 @@ enum Floor {
     OneWay(f32, f32, f32),
 }
 
+/// Basins the clock (or nothing) moves; a boss's flood is no way up.
+fn basins(z: &ZoneDef) -> Vec<Tide> {
+    tide::tides(z)
+        .into_iter()
+        .filter(|t| !t.flood && t.high >= tide::LIFT_OFF)
+        .collect()
+}
+
+/// Heights (feet y) a swimmer can hold in a basin: afloat at high water, and every tile below
+/// down to the bed (the tide passes them all; in still water one swims there).
+fn float_heights(t: &Tide) -> impl Iterator<Item = f32> {
+    let top = t.floor_y - t.high + tide::FLOAT_DEPTH;
+    let bed = t.floor_y - 6.0;
+    (0..)
+        .map(move |k| top + k as f32 * TILE)
+        .take_while(move |y| *y < bed)
+}
+
 /// The zone as collision geometry.
 pub struct Collider {
     w: i32,
@@ -46,7 +71,18 @@ pub struct Collider {
 }
 
 impl Collider {
+    /// The zone at low water (basins are pits).
     pub fn new(z: &ZoneDef) -> Self {
+        Self::build(z, &[])
+    }
+
+    /// The zone with a one-way floor wherever a swimmer can float (`None` without water).
+    pub(crate) fn wet(z: &ZoneDef) -> Option<Self> {
+        let basins = basins(z);
+        (!basins.is_empty()).then(|| Self::build(z, &basins))
+    }
+
+    fn build(z: &ZoneDef, basins: &[Tide]) -> Self {
         let mut solid = vec![false; (z.width * z.height) as usize];
         let mut extra = Vec::new();
         for y in 0..z.height {
@@ -81,6 +117,11 @@ impl Collider {
                     }
                 }
                 _ => {}
+            }
+        }
+        for t in basins {
+            for y in float_heights(t) {
+                extra.push(Floor::OneWay(y, t.x, t.x + t.w));
             }
         }
         let mut rows = vec![Vec::new(); (z.height + 2) as usize];
@@ -427,6 +468,9 @@ type Edges = (Vec<Spot>, Vec<(i32, i32)>);
 pub struct ZoneGraph<'a> {
     zone: &'a ZoneDef,
     c: Collider,
+    /// The same world with the water to float on, and its basins.
+    wet: Option<Collider>,
+    basins: Vec<Tide>,
     params: MoveParams,
     pats: Vec<Pattern>,
     /// Exact feet positions a spot was first stood at.
@@ -439,11 +483,23 @@ impl<'a> ZoneGraph<'a> {
         Self {
             zone,
             c: Collider::new(zone),
+            wet: Collider::wet(zone),
+            basins: basins(zone),
             params,
             pats: patterns(params),
             pos: BTreeMap::new(),
             edges: BTreeMap::new(),
         }
+    }
+
+    /// The wet world, if a hop from `x`, `feet` could touch water.
+    fn water_near(&self, x: f32, feet: f32) -> Option<&Collider> {
+        const DRIFT: f32 = 12.0 * TILE;
+        self.wet.as_ref().filter(|_| {
+            self.basins
+                .iter()
+                .any(|t| x > t.x - DRIFT && x < t.x + t.w + DRIFT && feet <= t.floor_y + TILE)
+        })
     }
 
     fn note(&mut self, h: &Hop) {
@@ -491,13 +547,40 @@ impl<'a> ZoneGraph<'a> {
         }
         let mut next = BTreeSet::new();
         let mut cells = BTreeSet::new();
+        let mut hops = Vec::new();
         for (x, f) in starts {
-            for i in 0..self.pats.len() {
-                let h = hop(&self.c, self.params, x, f, self.pats[i]);
-                self.note(&h);
-                next.extend(h.spots.iter().map(|t| t.0));
-                cells.extend(h.cells);
+            for p in &self.pats {
+                hops.push(hop(&self.c, self.params, x, f, *p));
+                if let Some(wet) = self.water_near(x, f) {
+                    hops.push(hop(wet, self.params, x, f, *p));
+                }
             }
+        }
+        // Afloat in this cell: jump out or swim on in the wet world; sink in the dry one.
+        let x = cx + TILE / 2.0;
+        if let Some(wet) = &self.wet {
+            for &(_, f) in self.pos.get(&s).into_iter().flatten() {
+                if self.c.on_floor(x, f)
+                    || !wet.on_floor(x, f)
+                    || wet.hits_solid(Collider::body(x, f))
+                {
+                    continue;
+                }
+                for p in &self.pats {
+                    if p.jump && p.running {
+                        continue; // No run-up in the water.
+                    }
+                    hops.push(hop(wet, self.params, x, f, *p));
+                    if !p.jump {
+                        hops.push(hop(&self.c, self.params, x, f, *p));
+                    }
+                }
+            }
+        }
+        for h in hops {
+            self.note(&h);
+            next.extend(h.spots.iter().map(|t| t.0));
+            cells.extend(h.cells);
         }
         let e = (next.into_iter().collect(), cells.into_iter().collect());
         self.edges.insert(s, e.clone());
@@ -519,14 +602,19 @@ impl<'a> ZoneGraph<'a> {
                 jump2_t: None,
                 running: false,
             };
-            let h = hop(&self.c, self.params, e.x, e.y - 0.5, idle);
-            self.note(&h);
-            for (s, ..) in h.spots {
-                if r.spots.insert(s) {
-                    queue.push_back(s);
-                }
+            let mut hops = vec![hop(&self.c, self.params, e.x, e.y - 0.5, idle)];
+            if let Some(wet) = self.water_near(e.x, e.y) {
+                hops.push(hop(wet, self.params, e.x, e.y - 0.5, idle));
             }
-            r.cells.extend(h.cells);
+            for h in hops {
+                self.note(&h);
+                for (s, ..) in h.spots {
+                    if r.spots.insert(s) {
+                        queue.push_back(s);
+                    }
+                }
+                r.cells.extend(h.cells);
+            }
         }
         while let Some(s) = queue.pop_front() {
             let (next, cells) = self.succ(s);
@@ -626,7 +714,11 @@ pub fn unreachable(z: &ZoneDef) -> Vec<String> {
 /// came in (so one-way drops count one way). Returns every zone or target that can't be
 /// reached that way, with `params` (default: no double jump, no wall jump).
 pub fn world_unreachable(w: &super::world::WorldDef, params: MoveParams) -> Vec<String> {
-    let reached = world_reach(w, params);
+    unreached(w, &world_reach(w, params))
+}
+
+/// [`world_unreachable`] from a finished [`world_reach`].
+fn unreached(w: &super::world::WorldDef, reached: &BTreeMap<String, Reach>) -> Vec<String> {
     let mut bad = Vec::new();
     for z in w.zones.values() {
         let Some(r) = reached.get(&z.id) else {
@@ -645,11 +737,7 @@ pub fn world_unreachable(w: &super::world::WorldDef, params: MoveParams) -> Vec<
 /// Where a new character can get to, per zone, walking the world from the start zone's spawn
 /// (entering a zone only through an exit reachable from where they came in).
 pub fn world_reach(w: &super::world::WorldDef, params: MoveParams) -> BTreeMap<String, Reach> {
-    let mut graphs: BTreeMap<&str, ZoneGraph> = w
-        .zones
-        .values()
-        .map(|z| (z.id.as_str(), ZoneGraph::new(z, params)))
-        .collect();
+    let from = zone_reaches(w, params);
     // State: (zone, entry exit digit or None for the spawn).
     let mut seen: BTreeSet<(String, Option<char>)> = BTreeSet::new();
     let mut queue: VecDeque<(String, Option<char>)> = VecDeque::new();
@@ -658,34 +746,62 @@ pub fn world_reach(w: &super::world::WorldDef, params: MoveParams) -> BTreeMap<S
     queue.push_back(start);
     let mut reached: BTreeMap<String, Reach> = BTreeMap::new();
     while let Some((zid, entry)) = queue.pop_front() {
-        let Some(g) = graphs.get_mut(zid.as_str()) else {
-            continue;
-        };
-        let z = g.zone();
-        let at = match entry {
-            None => z.spawn,
-            Some(d) => match z.exits.iter().find(|e| e.digit == d) {
-                Some(e) => e.arrival,
-                None => continue,
-            },
-        };
-        let exits: Vec<_> = z.exits.clone();
         // Respawning at a shrine / resting at a waypoint puts you there too (a fallback
         // the player always has once they reached it), so their spots are entries as well.
-        let r = g.explore(&[at]);
-        for e in &exits {
-            if Target::Cells(e.cells.clone(), e.side).hit(&r) {
+        let Some(z) = w.zones.get(&zid) else {
+            continue;
+        };
+        let Some(r) = from.get(&(z.id.as_str(), entry)) else {
+            continue;
+        };
+        for e in &z.exits {
+            if Target::Cells(e.cells.clone(), e.side).hit(r) {
                 let next = (e.target_zone.clone(), Some(e.target_exit));
                 if seen.insert(next.clone()) {
                     queue.push_back(next);
                 }
             }
         }
-        let acc = reached.entry(zid.clone()).or_default();
-        acc.spots.extend(r.spots);
-        acc.cells.extend(r.cells);
+        let acc = reached.entry(zid).or_default();
+        acc.spots.extend(&r.spots);
+        acc.cells.extend(&r.cells);
     }
     reached
+}
+
+/// What each entry (an exit's arrival; the start zone's spawn) of every zone reaches. Zones are
+/// independent, so they are shared out over a few threads, the biggest first.
+fn zone_reaches(
+    w: &super::world::WorldDef,
+    params: MoveParams,
+) -> BTreeMap<(&str, Option<char>), Reach> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let mut zones: Vec<&ZoneDef> = w.zones.values().collect();
+    zones.sort_by_key(|z| std::cmp::Reverse(z.width * z.height));
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
+    std::thread::scope(|sc| {
+        let work: Vec<_> = (0..threads)
+            .map(|_| {
+                sc.spawn(|| {
+                    let mut out = Vec::new();
+                    while let Some(z) = zones.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        let mut g = ZoneGraph::new(z, params);
+                        if z.id == w.start {
+                            out.push(((z.id.as_str(), None), g.explore(&[z.spawn])));
+                        }
+                        for e in &z.exits {
+                            out.push(((z.id.as_str(), Some(e.digit)), g.explore(&[e.arrival])));
+                        }
+                    }
+                    out
+                })
+            })
+            .collect();
+        work.into_iter()
+            .flat_map(|h| h.join().expect("reach worker"))
+            .collect()
+    })
 }
 
 #[cfg(test)]
@@ -696,6 +812,85 @@ mod tests {
 
     fn parse(src: &str) -> ZoneDef {
         ZoneDef::parse(src).unwrap_or_else(|e| panic!("{e:?}"))
+    }
+
+    /// The real world and what a new character reaches in it (shared: the slowest thing here).
+    fn world() -> &'static (WorldDef, BTreeMap<String, Reach>) {
+        static W: std::sync::OnceLock<(WorldDef, BTreeMap<String, Reach>)> =
+            std::sync::OnceLock::new();
+        W.get_or_init(|| {
+            let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+            let w = WorldDef::load_dir(&dir).unwrap_or_else(|e| panic!("{}", e.join("\n")));
+            let r = world_reach(&w, MoveParams::default());
+            (w, r)
+        })
+    }
+
+    /// A pit with a chest ledge 7 tiles over its bed, under the given water.
+    fn pool(tide: &str) -> ZoneDef {
+        parse(&format!(
+            "zone t\nname T\nbiome tide\nmap 0 0\nlegend t {tide}\ngrid\n\
+             ############\n\
+             #..........#\n\
+             #........C.#\n\
+             #......#####\n\
+             #......#####\n\
+             #......#####\n\
+             #......#####\n\
+             #......#####\n\
+             #......#####\n\
+             #t.P...#####\n\
+             ############\nend\n"
+        ))
+    }
+
+    #[test]
+    fn high_water_lifts_you_to_a_ledge_a_jump_cannot_reach() {
+        assert_eq!(unreachable(&pool("deco lantern")).len(), 1, "dry: too high");
+        let z = pool("tide 6 1 6 14");
+        assert!(unreachable(&z).is_empty(), "{:?}", unreachable(&z));
+        // Still water does it too, and falling back in is no trap.
+        assert!(unreachable(&pool("tide 6 1 6 0")).is_empty());
+    }
+
+    #[test]
+    fn a_ledge_far_over_high_water_stays_out_of_reach() {
+        assert_eq!(unreachable(&pool("tide 6 1 3 14")).len(), 1);
+        assert_eq!(unreachable(&pool("flood 6 6")).len(), 1, "a boss's flood");
+        // Water only lifts inside its basin.
+        assert_eq!(
+            unreachable(&pool("tide 1 1 1 14")).len(),
+            1,
+            "a puddle is no lift"
+        );
+    }
+
+    #[test]
+    fn a_flooded_pit_can_be_entered_and_left() {
+        // The chest lies on the bed; the exit side is a tall wall only the water climbs.
+        let z = parse(
+            "zone t\nname T\nbiome tide\nmap 0 0\nlegend t tide 6 2 7 16\ngrid\n\
+             ##############\n\
+             #............#\n\
+             #.P........S.#\n\
+             ####......####\n\
+             ####......####\n\
+             ####......####\n\
+             ####......####\n\
+             ####......####\n\
+             ####......####\n\
+             ####t...C.####\n\
+             ##############\nend\n",
+        );
+        assert!(unreachable(&z).is_empty(), "{:?}", unreachable(&z));
+        let from_bed = explore(
+            &z,
+            &[V2::new(6.5 * TILE, 10.0 * TILE)],
+            MoveParams::default(),
+        );
+        for s in [(2, 2), (11, 2)] {
+            assert!(from_bed.spots.contains(&s), "out of the pit to {s:?}");
+        }
     }
 
     #[test]
@@ -740,9 +935,7 @@ mod tests {
     fn quest_objectives_npcs_and_node_tiers_are_reachable() {
         use crate::logic::prof::data::prof;
         use crate::logic::quests::data::ObjKind as Q;
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
-        let w = WorldDef::load_dir(&dir).unwrap_or_else(|e| panic!("{}", e.join("\n")));
-        let reached = world_reach(&w, MoveParams::default());
+        let (w, reached) = world();
         let mut bad = Vec::new();
         let zone_ok = |z: &str| reached.contains_key(z);
         for (qid, q) in &crate::logic::quests::quests().quests {
@@ -839,8 +1032,7 @@ mod tests {
     /// without double jump or wall jump (both are skill-tree unlocks).
     #[test]
     fn every_zone_is_traversable_without_movement_unlocks() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
-        let w = WorldDef::load_dir(&dir).unwrap_or_else(|e| panic!("{}", e.join("\n")));
+        let (w, reached) = world();
         // Shafts you drop down: going back up is the Vaulting tree's double jump (or the
         // waypoints); the world stays connected without it.
         const ONE_WAY_UP: [&str; 3] = [
@@ -848,7 +1040,7 @@ mod tests {
             "hollow_drop: exit 1 -> hub",
             "prism_chimney: exit 1 -> rootwound",
         ];
-        let bad: Vec<String> = world_unreachable(&w, MoveParams::default())
+        let bad: Vec<String> = unreached(w, reached)
             .into_iter()
             .filter(|b| !ONE_WAY_UP.contains(&b.as_str()))
             .collect();

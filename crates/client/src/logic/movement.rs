@@ -551,6 +551,11 @@ impl Controller {
             }
         } else if swimming {
             // (No wall or air jumps while the water carries you.)
+        } else if contacts.on_floor && self.water.depth >= tide::LIFT_OFF && !input.down {
+            // Over your head and not holding Down: the water picks you up off the bed (the
+            // tide is a lift even for someone who just stands there).
+            vel.y = -tide::FLOAT_RISE;
+            return (vel, ev);
         } else if input.jump_pressed && !contacts.on_floor && p.wall_jump && contacts.wall != 0 {
             let away = -f32::from(contacts.wall);
             vel = V2::new(away * p.wall_jump_push, -p.jump_velocity * 0.95);
@@ -774,6 +779,15 @@ impl Controller {
             }
         } else if self.wall_sliding {
             AnimState::WallSlide
+        } else if self.swimming(contacts) {
+            // Calm in the water: always treading (the waving arms of `Fall`); only a real jump
+            // or kick shows as one, so the float's small bob never flickers. (Not `Run`: other
+            // clients play footsteps and landings from the replicated animation.)
+            if vel.y < -(tide::FLOAT_RISE + 25.0) {
+                AnimState::Jump
+            } else {
+                AnimState::Fall
+            }
         } else if !contacts.on_floor {
             if vel.y < 0.0 {
                 AnimState::Jump
@@ -955,6 +969,23 @@ mod tests {
         assert!(!c.swimming(GROUND));
         let (_, ev) = c.step(DT, &press_jump(), GROUND, V2::ZERO);
         assert!(ev.jumped);
+        // Standing in water over your head: it lifts you off the bed, unless you hold Down.
+        let mut c = Controller {
+            water: Water { depth: 60.0 },
+            ..Default::default()
+        };
+        let (v, _) = c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+        assert!(v.y < -60.0, "{v:?}");
+        let (v, _) = c.step(DT, &down, GROUND, V2::ZERO);
+        assert!(v.y >= 0.0, "Down keeps you on the bed: {v:?}");
+        c.water = Water { depth: 22.0 };
+        let (v, _) = c.step(DT, &MoveInput::default(), GROUND, V2::ZERO);
+        assert!(v.y >= 0.0, "shallow water is waded: {v:?}");
+        // The animation stays calm while floating (no jump / fall flicker).
+        for vy in [-30.0, -5.0, 0.0, 5.0, 30.0] {
+            assert_eq!(c.anim(AIR, V2::new(0.0, vy)), AnimState::Fall);
+        }
+        assert_eq!(c.anim(AIR, V2::new(90.0, -4.0)), AnimState::Fall);
     }
 
     #[test]

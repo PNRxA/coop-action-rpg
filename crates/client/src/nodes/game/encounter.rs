@@ -260,6 +260,12 @@ impl Game {
         air
     }
 
+    /// How high the zone's boss floods its arena, 0..1 (`flood` basins), on every client from
+    /// the boss's replicated state.
+    pub(super) fn enc_boss_flood(&self, _s: &Session) -> f32 {
+        0.0
+    }
+
     /// A (re)spawned enemy: roll its elite modifier and rescale (authority).
     pub(super) fn enc_on_respawn(&mut self, s: &mut Session, id: EntityId) {
         let seed = s.zone.zone().seed;

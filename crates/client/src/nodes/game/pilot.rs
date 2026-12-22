@@ -334,6 +334,7 @@ impl Game {
             feet: me,
             vel: p.velocity(),
             on_floor: p.on_floor(),
+            swimming: p.swimming(),
             facing: p.facing(),
             hp: p.hp,
             max_hp: p.max_hp,

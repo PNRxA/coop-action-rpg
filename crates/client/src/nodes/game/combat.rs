@@ -357,6 +357,9 @@ impl Game {
             });
             s.combat.fx.bind_mut().dust(feet, Dust::Jump, facing);
         }
+        if out.events.kicked {
+            audio::play(ev::WATER_KICK);
+        }
         if out.events.dashed {
             audio::play(ev::DASH);
             s.combat.fx.bind_mut().dust(feet, Dust::Dash, facing);

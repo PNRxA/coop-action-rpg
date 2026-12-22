@@ -469,6 +469,25 @@ impl FxLayer {
         self.add(name, p.upcast(), 0.5, Motion::Wait);
     }
 
+    /// Water thrown up where a body breaks the surface (`strength` 0..1).
+    pub fn splash(&mut self, pos: V2, strength: f32) {
+        let k = strength.clamp(0.0, 1.0);
+        let mut p = particles(
+            6 + (k * 12.0) as i32,
+            0.45,
+            Color::from_rgba8(223, 245, 216, 220),
+        );
+        p.set_direction(Vector2::new(0.0, -1.0));
+        p.set_spread(48.0);
+        p.set_param_min(Parameter::INITIAL_LINEAR_VELOCITY, 40.0 + 30.0 * k);
+        p.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, 80.0 + 90.0 * k);
+        p.set_param_min(Parameter::SCALE, 1.0);
+        p.set_param_max(Parameter::SCALE, 2.5);
+        p.set_gravity(Vector2::new(0.0, 420.0));
+        p.set_position(gv(pos));
+        self.add("splash", p.upcast(), 0.6, Motion::Wait);
+    }
+
     /// Enemy death: a burst of chunks in the enemy's colour plus a white pop.
     pub fn death_burst(&mut self, center: V2, tint: Color) {
         self.light_pop(center, Color::from_rgba(1.0, 0.9, 0.75, 1.0), 1.3, 0.35);

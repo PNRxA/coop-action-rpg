@@ -118,6 +118,11 @@ pub mod ev {
     pub const KINDRED_STRIKE: &str = "kindred_strike";
     pub const SHARED_HEARTH: &str = "shared_hearth_loop";
     pub const AMBIENCE_GALE: &str = "ambience_gale";
+    // The Slackwater's tides (`nodes/water.rs`).
+    pub const TIDE_BELL: &str = "tide_bell";
+    pub const TIDE_RISE: &str = "tide_rise";
+    pub const WATER_SPLASH: &str = "water_splash";
+    pub const WATER_KICK: &str = "water_kick";
     // Polish round: cues that had no sound or borrowed an unrelated one.
     pub const TRADE_OPEN: &str = "trade_open";
     pub const TRADE_READY: &str = "trade_ready";
@@ -251,6 +256,12 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             max_distance: 320.0,
             ..EventMix::sfx(-9.0, 3, 0.1)
         },
+        ev::TIDE_BELL | ev::TIDE_RISE => EventMix {
+            max_distance: 420.0,
+            ..EventMix::sfx(-8.0, 2, 0.4)
+        },
+        ev::WATER_SPLASH => EventMix::sfx(-8.0, 3, 0.12),
+        ev::WATER_KICK => EventMix::sfx(-11.0, 2, 0.1),
         "swarm_buzz" | "burrower_dig" => EventMix {
             max_distance: 240.0,
             ..EventMix::sfx(-13.0, 2, 1.2)

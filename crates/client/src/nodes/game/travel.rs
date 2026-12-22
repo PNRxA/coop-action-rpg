@@ -158,6 +158,25 @@ enum Overlay {
     },
 }
 
+/// Vertical speed (px/s) at the surface that throws up a splash, and the change of depth in one
+/// tick that counts as one for a remote player.
+const SPLASH_SPEED: f32 = 70.0;
+const SPLASH_STEP: f32 = 1.2;
+
+/// Water bookkeeping of a zone visit.
+#[derive(Default)]
+pub(super) struct Wet {
+    /// Our feet's depth last tick (px).
+    depth: f32,
+    pub swimming: bool,
+    /// Session time a tide bell last rang near us (hint card).
+    pub bell_at: Option<f32>,
+    /// Depth of every other player's feet last tick.
+    others: BTreeMap<PlayerId, f32>,
+    logged_swim: bool,
+    logged_turns: u8,
+}
+
 #[derive(Default)]
 struct RouteBot {
     exits: Vec<char>,
@@ -211,6 +230,8 @@ pub(super) struct ZoneFlow {
     shared: HashSet<String>,
     /// Wind already logged in this zone visit (bit 0 gust, bit 1 updraft).
     wind_logged: u8,
+    /// Water around our player last tick, and who among the others was wet (splashes).
+    pub(super) wet: Wet,
     route: Option<RouteBot>,
     tour: Option<Tour>,
     was_alive: bool,
@@ -438,6 +459,7 @@ impl ZoneFlow {
             awaiting_welcome: false,
             shared: HashSet::new(),
             wind_logged: 0,
+            wet: Wet::default(),
             route: args.route.map(|exits| RouteBot {
                 exits,
                 ..Default::default()
@@ -662,6 +684,7 @@ impl Game {
         s.rpg.clear_pickups();
         s.zone.shared.clear();
         s.zone.wind_logged = 0;
+        s.zone.wet = Wet::default();
         // Ledger, kill numbers, scaling, revive state belong to the zone we left.
         self.combat_zone_reset(s);
 
@@ -1731,6 +1754,7 @@ impl Game {
                 .pressed_on(crate::logic::interact::Source::Prop, i)
         });
         let mut used = std::mem::take(&mut s.zone.used);
+        let flood = self.enc_boss_flood(s);
         let (events, prompt) = match &mut s.zone.props {
             Some(props) => props.tick(&mut PropCtx {
                 dt,
@@ -1744,6 +1768,7 @@ impl Game {
                 auto_open: self.opts.bot,
                 enemies_cleared,
                 enemies: &enemy_homes,
+                flood,
                 used: &mut used,
             }),
             None => (Vec::new(), None),
@@ -1771,6 +1796,7 @@ impl Game {
             godot_print!("[wind] updraft lift in {}", s.zone.zone_id);
         }
         s.player.bind_mut().set_air(air);
+        self.tick_water(s, feet, clock, flood);
         for ev in events {
             self.on_prop_event(s, ev);
         }
@@ -1796,6 +1822,46 @@ impl Game {
                 s.zone.code,
                 names.join(", ")
             );
+        }
+    }
+
+    /// Tides: the water around our player for the next tick, splashes (ours and the others') and
+    /// the `[tide]` log lines.
+    fn tick_water(&mut self, s: &mut Session, feet: V2, clock: f64, flood: f32) {
+        use crate::logic::audio::ev;
+        let Some(props) = s.zone.props.as_ref().filter(|p| p.has_water()) else {
+            s.player.bind_mut().set_water(Default::default());
+            return;
+        };
+        let water = props.water_at(feet, clock, flood);
+        // (A remote player's wetness from where it is shown; its animation is replicated.)
+        for (id, r) in &s.remotes {
+            let at = r.bind().feet();
+            let deep = props.water_at(at, clock, flood).depth;
+            let before = s.zone.wet.others.insert(*id, deep).unwrap_or(deep);
+            if (before <= 0.0) != (deep <= 0.0) && (deep - before).abs() > SPLASH_STEP {
+                let top = V2::new(at.x, at.y - deep.max(0.0));
+                s.combat.fx.bind_mut().splash(top, 0.6);
+                crate::nodes::audio::play_at(ev::WATER_SPLASH, top);
+            }
+        }
+        let (vy, swimming) = {
+            let mut p = s.player.bind_mut();
+            p.set_water(water);
+            (p.velocity().y, p.swimming())
+        };
+        let was = std::mem::replace(&mut s.zone.wet.depth, water.depth);
+        if (was <= 0.0) != water.is_dry() && vy.abs() > SPLASH_SPEED {
+            let top = V2::new(feet.x, feet.y - water.depth);
+            let k = (vy.abs() / 360.0).min(1.0);
+            s.combat.fx.bind_mut().splash(top, k);
+            crate::nodes::audio::play_at(ev::WATER_SPLASH, top);
+        }
+        s.zone.wet.swimming = swimming;
+        // Logged once per zone visit (smoke tests watch for it).
+        if swimming && !s.zone.wet.logged_swim {
+            s.zone.wet.logged_swim = true;
+            godot_print!("[tide] swimming in {}", s.zone.zone_id);
         }
     }
 
@@ -1857,6 +1923,26 @@ impl Game {
             }
             PropEvent::HazardSound { event, pos } => {
                 crate::nodes::audio::play_at(event, pos);
+            }
+            PropEvent::Tide { turn, pos } => {
+                use crate::logic::audio::ev;
+                use crate::nodes::water::Turn;
+                let (bit, word) = match turn {
+                    Turn::Bell => {
+                        crate::nodes::audio::play_at(ev::TIDE_BELL, pos);
+                        s.zone.wet.bell_at = Some(s.time);
+                        (1, "bell")
+                    }
+                    Turn::Rise => {
+                        crate::nodes::audio::play_at(ev::TIDE_RISE, pos);
+                        (2, "rising")
+                    }
+                    Turn::Ebb => (4, "ebbing"),
+                };
+                if s.zone.wet.logged_turns & bit == 0 {
+                    s.zone.wet.logged_turns |= bit;
+                    godot_print!("[tide] turned ({word}) in {}", s.zone.zone_id);
+                }
             }
             PropEvent::SoundingUsed { pos } => {
                 self.sounding_open(s, pos);
