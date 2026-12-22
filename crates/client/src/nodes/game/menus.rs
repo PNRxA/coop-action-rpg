@@ -392,6 +392,7 @@ impl Game {
         if self.session.is_none() || self.opts.bot {
             return;
         }
+        self.story_menu_tick();
         // The dressing room handles its own keys (`game/dressing.rs`).
         if self.dressing_is_open() {
             return;

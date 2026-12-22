@@ -248,7 +248,7 @@ impl Game {
             if c.epoch != prefs::epoch() {
                 // A key was changed, or the player took up the gamepad / the keyboard.
                 c.epoch = prefs::epoch();
-                c.body.set_text(&render(c.hint.text));
+                c.body.set_text(&render(text(c.hint)));
             }
             let a = c.level.min(c.left / FADE_OUT).clamp(0.0, 1.0);
             c.root.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
@@ -283,6 +283,8 @@ impl Game {
 
     fn hint_card(&mut self, hint: &'static Hint, deeds: u32, forced: bool) {
         self.hints_clear();
+        let said = format!("{}: {}", hint.title, render(text(hint)));
+        crate::nodes::notices::log("tip", &said);
         let mut root = PanelContainer::new_alloc();
         root.set_name("HintCard");
         root.set_theme_type_variation("HintPanel");

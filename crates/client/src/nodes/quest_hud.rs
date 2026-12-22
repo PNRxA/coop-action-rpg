@@ -155,6 +155,10 @@ impl QuestHud {
             return;
         }
         self.shown = t;
+        if let Some(t) = &self.shown {
+            let lines: Vec<&str> = t.lines.iter().map(|(l, _, _)| l.as_str()).collect();
+            super::notices::log("tracker", &format!("{}: {}", t.quest, lines.join("; ")));
+        }
         self.idle = 0.0;
         self.folded = false;
         self.rebuild();
@@ -207,6 +211,7 @@ impl QuestHud {
 
     /// A centred two-line banner for a few seconds.
     pub fn banner(&mut self, title: &str, sub: &str, secs: f32) {
+        super::notices::log("banner", &format!("{title}: {sub}"));
         self.banner.set_text(title);
         self.sub.set_text(sub);
         self.banner.set_visible(true);

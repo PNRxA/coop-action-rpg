@@ -933,6 +933,7 @@ impl Game {
         s.skills.on_zone_entered();
         s.zone.save_progress();
         s.zone.banner.set_text(&zone.name);
+        crate::nodes::notices::log("zone", &zone.name);
         s.zone.banner.set_visible(true);
         s.zone.banner_t = 2.5;
         let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;

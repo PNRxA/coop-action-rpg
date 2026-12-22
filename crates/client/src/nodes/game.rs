@@ -36,6 +36,7 @@ mod monkey;
 mod pause;
 mod pilot;
 mod pilot_ranged;
+mod pilot_story;
 mod prof_station;
 mod prof_test;
 mod professions;
