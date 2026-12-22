@@ -1597,13 +1597,16 @@ impl Game {
         col.add_child(&scroll);
         let mut detail = None;
         if rows.iter().any(|r| !r.2.is_empty()) {
+            // (The frame is its own box: a label has no "panel" style, so it drew none.)
+            let mut inset = PanelContainer::new_alloc();
+            inset.set_theme_type_variation("InsetPanel");
             let mut d = Label::new_alloc();
-            d.set_theme_type_variation("InsetPanel");
             d.add_theme_font_size_override("font_size", theme::FONT_SMALL);
             d.add_theme_color_override("font_color", theme::COL_DIM);
             d.set_autowrap_mode(AutowrapMode::WORD_SMART);
-            d.set_custom_minimum_size(Vector2::new(312.0, 40.0));
-            col.add_child(&d);
+            d.set_custom_minimum_size(Vector2::new(304.0, 40.0));
+            inset.add_child(&d);
+            col.add_child(&inset);
             detail = Some(d);
         }
         let mut hint = Label::new_alloc();

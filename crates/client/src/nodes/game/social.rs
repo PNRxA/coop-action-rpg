@@ -14,8 +14,8 @@ use std::path::PathBuf;
 use coop_protocol::{ClientMsg, EquipSlot, GameEvent, GearInfo, PlayerId, PlayerProfile};
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, DisplayServer, HBoxContainer, Input, Label, LineEdit,
-    NinePatchRect, Node2D, PanelContainer, Sprite2D, TextureRect, VBoxContainer,
+    CanvasLayer, Control, DisplayServer, HBoxContainer, Input, Label, LineEdit, NinePatchRect,
+    Node2D, PanelContainer, Sprite2D, TextureRect, VBoxContainer,
 };
 use godot::global::Key;
 use godot::prelude::*;
@@ -506,8 +506,8 @@ impl Game {
         // Backing disc so the wheel reads over any background.
         let mut disc = godot::classes::Panel::new_alloc();
         let mut sb = godot::classes::StyleBoxFlat::new_gd();
-        sb.set_bg_color(Color::from_rgba(0.06, 0.04, 0.10, 0.72));
-        sb.set_border_color(Color::from_rgba(0.42, 0.33, 0.52, 0.9));
+        sb.set_bg_color(theme::alpha(theme::COL_PIT, 0.72));
+        sb.set_border_color(theme::alpha(theme::COL_IRON, 0.9));
         sb.set_border_width_all(1);
         sb.set_corner_radius_all(r as i32);
         sb.set_corner_detail(12);
@@ -583,7 +583,7 @@ impl Game {
             icon.set_modulate(if on || hover.is_none() {
                 Color::WHITE
             } else {
-                Color::from_rgba(1.0, 1.0, 1.0, 0.55)
+                theme::FADED
             });
         }
         w.caption
@@ -820,8 +820,8 @@ impl Game {
         body.add_theme_constant_override("separation", 6);
         let mut holder = Control::new_alloc();
         holder.set_custom_minimum_size(Vector2::new(64.0, 96.0));
-        let mut back = ColorRect::new_alloc();
-        back.set_color(Color::from_rgba(0.05, 0.04, 0.09, 0.9));
+        let mut back = PanelContainer::new_alloc();
+        back.set_theme_type_variation("InsetPanel");
         back.set_size(Vector2::new(64.0, 96.0));
         holder.add_child(&back);
         let mut rig = AppearanceRig::new_alloc();

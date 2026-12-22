@@ -27,6 +27,7 @@ use godot::classes::{
 use godot::global::Key;
 use godot::prelude::*;
 
+use super::theme;
 use crate::logic::perf::{self, SYS_COUNT, Summary, Sys};
 
 /// Frames shown in the overlay graph.
@@ -546,13 +547,13 @@ impl IControl for PerfOverlay {
         let mut b = self.base_mut();
         b.draw_rect(
             Rect2::new(Vector2::ZERO, size),
-            Color::from_rgba(0.0, 0.0, 0.0, 0.6),
+            theme::alpha(theme::COL_SHADE, 0.6),
         );
         // 16.7 ms and 33.3 ms guides; the graph scales to 50 ms.
         let y_of = |ms: f32| gh - (ms / 50.0).min(1.0) * gh + 2.0;
         for (ms, c) in [
-            (16.7, Color::from_rgba(0.3, 0.9, 0.3, 0.5)),
-            (33.3, Color::from_rgba(0.9, 0.6, 0.2, 0.5)),
+            (16.7, theme::alpha(theme::good(), 0.5)),
+            (33.3, theme::alpha(theme::COL_PROGRESS, 0.5)),
         ] {
             b.draw_line(
                 Vector2::new(0.0, y_of(ms)),
@@ -564,11 +565,11 @@ impl IControl for PerfOverlay {
         for (i, ms) in graph.iter().enumerate() {
             let x = i as f32 * dx;
             let col = if *ms > 33.3 {
-                Color::from_rgba(1.0, 0.3, 0.2, 1.0)
+                theme::bad()
             } else if *ms > 17.5 {
-                Color::from_rgba(1.0, 0.8, 0.2, 1.0)
+                theme::COL_PROGRESS
             } else {
-                Color::from_rgba(0.5, 1.0, 0.5, 1.0)
+                theme::good()
             };
             b.draw_line(Vector2::new(x, gh + 2.0), Vector2::new(x, y_of(*ms)), col);
         }
@@ -576,6 +577,7 @@ impl IControl for PerfOverlay {
             for (i, line) in text.lines().enumerate() {
                 b.draw_string_ex(&font, Vector2::new(3.0, gh + 13.0 + i as f32 * 12.0), line)
                     .font_size(10)
+                    .modulate(theme::text())
                     .done();
             }
         }

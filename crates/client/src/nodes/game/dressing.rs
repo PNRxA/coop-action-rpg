@@ -473,7 +473,7 @@ impl Game {
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         theme::apply(&mut root);
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.55));
+        dim.set_color(theme::alpha(theme::COL_SHADE, 0.55));
         dim.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.add_child(&dim);
         let mut panel = PanelContainer::new_alloc();
@@ -510,7 +510,7 @@ impl Game {
         let mut stage = Control::new_alloc();
         stage.set_custom_minimum_size(Vector2::new(150.0, 160.0));
         let mut floor = ColorRect::new_alloc();
-        floor.set_color(Color::from_rgba(0.0, 0.0, 0.0, 0.25));
+        floor.set_color(theme::alpha(theme::COL_SHADE, 0.25));
         floor.set_position(Vector2::new(6.0, 150.0));
         floor.set_size(Vector2::new(138.0, 4.0));
         stage.add_child(&floor);
@@ -809,8 +809,8 @@ impl Game {
             // A lighter cell than the bag's: dark pieces on the dark slot frame were hard to
             // tell apart at 640x360.
             let mut cell = godot::classes::StyleBoxFlat::new_gd();
-            cell.set_bg_color(Color::from_rgb(0.33, 0.30, 0.40));
-            cell.set_border_color(Color::from_rgb(0.12, 0.10, 0.17));
+            cell.set_bg_color(theme::COL_IRON_DARK);
+            cell.set_border_color(theme::COL_PIT);
             cell.set_border_width_all(1);
             b.add_theme_stylebox_override("normal", &cell);
             if let Some(t) = thumb(it) {
@@ -822,15 +822,9 @@ impl Game {
             if !owned {
                 // Locked: a little dimmer (at 0.45 the pieces read as dark thumbnails) and a
                 // padlock badge (a shape, not a red dot alone).
-                b.set_self_modulate(Color::from_rgba(0.72, 0.72, 0.76, 1.0));
+                b.set_self_modulate(theme::TINT_LOCKED);
                 for (x, y, w, h, c) in [
-                    (
-                        24.0,
-                        23.0,
-                        9.0,
-                        10.0,
-                        Color::from_rgba(0.06, 0.04, 0.1, 0.9),
-                    ),
+                    (24.0, 23.0, 9.0, 10.0, theme::alpha(theme::COL_PIT, 0.9)),
                     (26.0, 24.0, 1.0, 3.0, theme::COL_DIM),
                     (30.0, 24.0, 1.0, 3.0, theme::COL_DIM),
                     (26.0, 24.0, 5.0, 1.0, theme::COL_DIM),
@@ -854,7 +848,7 @@ impl Game {
             }
             if it.variant == current {
                 let mut bar = ColorRect::new_alloc();
-                bar.set_color(theme::COL_GOOD);
+                bar.set_color(theme::good());
                 bar.set_position(Vector2::new(4.0, 31.0));
                 bar.set_size(Vector2::new(26.0, 2.0));
                 bar.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);

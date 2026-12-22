@@ -193,7 +193,7 @@ impl SkillToasts {
             0.0
         };
         self.current
-            .add_theme_color_override("font_color", mix(theme::COL_DIM, theme::COL_ACCENT, pulse));
+            .add_theme_color_override("font_color", mix(theme::dim(), theme::COL_ACCENT, pulse));
         for r in &mut self.rows {
             r.t -= dt;
             let a = (r.t / 0.5).clamp(0.0, 1.0);

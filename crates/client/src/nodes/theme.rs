@@ -156,6 +156,9 @@ pub const COL_SHADE: Color = rgb(0x0b0713);
 pub const COL_HP_OK: Color = rgb(0x659a3c);
 pub const COL_HP_LOW: Color = rgb(0xe3a83c);
 pub const COL_HP_CRIT: Color = rgb(0xcf4e30);
+/// Modulates for art, not text: an option that is not the chosen one, and something locked.
+pub const FADED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.55);
+pub const TINT_LOCKED: Color = Color::from_rgb(0.7, 0.7, 0.75);
 
 const COL_PANEL: Color = rgb(0x261b2e);
 const COL_PANEL_BORDER: Color = rgb(0x787086);

@@ -83,7 +83,7 @@ pub(super) fn ability_lines(d: &AbilityDef, g: &Game) -> Vec<(String, Color)> {
         };
         out.push((
             format!("{per} damage{ticks} ({}% Attack)", d.power),
-            theme::COL_GOOD,
+            theme::good(),
         ));
     }
     if d.heal_pct > 0 {
@@ -93,7 +93,7 @@ pub(super) fn ability_lines(d: &AbilityDef, g: &Game) -> Vec<(String, Color)> {
                 "Heals {}% Max HP (you: +{h}), scales with your Max HP",
                 d.heal_pct
             ),
-            theme::COL_GOOD,
+            theme::good(),
         ));
     }
     if let Some(st) = &d.status

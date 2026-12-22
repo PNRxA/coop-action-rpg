@@ -128,44 +128,44 @@ impl GameView {
             &mut root,
             Vector2::new(x0 - 2.0, -2.0),
             Vector2::new(BAR_W + 4.0, BAR_H + 4.0),
-            Color::from_rgba8(12, 10, 20, 230),
+            theme::alpha(theme::COL_PIT, 0.9),
         );
         let bar = rect(
             &mut root,
             Vector2::new(x0, 0.0),
             Vector2::new(BAR_W, BAR_H),
-            Color::from_rgba8(52, 46, 66, 255),
+            theme::COL_WELL,
         );
         let fill = rect(
             &mut root,
             Vector2::new(x0, 0.0),
             Vector2::new(0.0, BAR_H),
-            Color::from_rgba8(110, 200, 140, 255),
+            theme::good(),
         );
         let zone = rect(
             &mut root,
             Vector2::new(x0, 0.0),
             Vector2::new(1.0, BAR_H),
-            Color::from_rgba8(230, 170, 60, 255),
+            theme::COL_PROGRESS,
         );
         let perfect = rect(
             &mut root,
             Vector2::new(x0, 0.0),
             Vector2::new(1.0, BAR_H),
-            Color::from_rgba8(255, 240, 160, 255),
+            theme::COL_HOT,
         );
         let marker = rect(
             &mut root,
             Vector2::new(x0, -2.0),
             Vector2::new(2.0, BAR_H + 4.0),
-            Color::from_rgba8(250, 250, 255, 255),
+            theme::COL_TEXT,
         );
         let mut info = Label::new_alloc();
         info.set_position(Vector2::new(x0 - 8.0, BAR_H + 2.0));
         info.set_size(Vector2::new(BAR_W + 16.0, 10.0));
         info.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         info.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        info.add_theme_color_override("font_outline_color", Color::BLACK);
+        info.add_theme_color_override("font_outline_color", theme::COL_INK);
         info.add_theme_constant_override("outline_size", 2);
         crate::nodes::theme::text_shadow(&mut info);
         theme::use_outline_font(&mut info);
@@ -207,7 +207,7 @@ impl GameView {
             l.set_text(*text);
             l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
             l.add_theme_color_override("font_color", theme::COL_TEXT);
-            l.add_theme_color_override("font_outline_color", Color::BLACK);
+            l.add_theme_color_override("font_outline_color", theme::COL_INK);
             l.add_theme_constant_override("outline_size", 2);
             crate::nodes::theme::text_shadow(&mut l);
             theme::use_outline_font(&mut l);
@@ -256,14 +256,14 @@ impl GameView {
                 self.fill.set_size(Vector2::new(ripe * BAR_W, BAR_H));
                 let open = ripe >= threshold;
                 self.fill.set_color(if open {
-                    Color::from_rgba8(150, 240, 120, 255)
+                    theme::good()
                 } else {
-                    Color::from_rgba8(80, 140, 90, 255)
+                    theme::good().darkened(0.4)
                 });
                 self.zone.set_position(Vector2::new(at(threshold), 0.0));
                 self.zone
                     .set_size(Vector2::new((1.0 - threshold) * BAR_W, BAR_H));
-                self.zone.set_color(Color::from_rgba8(230, 170, 60, 120));
+                self.zone.set_color(theme::alpha(theme::COL_PROGRESS, 0.47));
                 hide(&mut self.perfect);
                 self.marker.set_position(Vector2::new(at(ripe) - 1.0, -2.0));
                 let b = if bruises > 0 {
@@ -283,18 +283,18 @@ impl GameView {
             } => {
                 self.zone.set_position(Vector2::new(at(lo), 0.0));
                 self.zone.set_size(Vector2::new((hi - lo) * BAR_W, BAR_H));
-                self.zone.set_color(Color::from_rgba8(90, 200, 230, 200));
+                self.zone.set_color(theme::alpha(theme::COL_LINK, 0.8));
                 hide(&mut self.perfect);
                 self.fill
                     .set_size(Vector2::new((1.0 - dist.min(1.0)) * BAR_W, 2.0));
                 self.fill.set_position(Vector2::new(x0, BAR_H + 1.0));
-                self.fill.set_color(Color::from_rgba8(110, 200, 140, 255));
+                self.fill.set_color(theme::good());
                 self.marker
                     .set_position(Vector2::new(at(tension) - 1.0, -2.0));
                 self.marker.set_color(if tension > hi {
-                    Color::from_rgba8(255, 90, 70, 255)
+                    theme::bad()
                 } else {
-                    Color::from_rgba8(250, 250, 255, 255)
+                    theme::COL_TEXT
                 });
                 let mut t = if pulling {
                     "It pulls!".to_owned()
@@ -314,9 +314,9 @@ impl GameView {
             } => {
                 self.fill.set_size(Vector2::new(left * BAR_W, BAR_H));
                 self.fill.set_color(if left < 0.3 {
-                    Color::from_rgba8(240, 120, 80, 255)
+                    theme::bad()
                 } else {
-                    Color::from_rgba8(110, 200, 140, 255)
+                    theme::good()
                 });
                 hide(&mut self.zone);
                 hide(&mut self.perfect);
@@ -1312,7 +1312,7 @@ impl Game {
                 godot_print!("[prof] ate {} for {secs:.0} s: {:?}", c.name, e.describe());
                 s.rpg.hud.push(
                     &format!("{}: {}", c.name, e.describe().join(", ")),
-                    theme::COL_GOOD,
+                    theme::good(),
                 );
                 audio::play(crate::logic::audio::ev::HEAL);
                 self.apply_character(s);
@@ -1484,7 +1484,7 @@ impl Game {
         );
         s.rpg.hud.push(
             &format!("{} served - everyone nearby eats", c.name),
-            theme::COL_GOOD,
+            theme::good(),
         );
         s.combat.fx.bind_mut().sparkle(pos);
         audio::play(crate::logic::audio::ev::HEAL);
@@ -1592,7 +1592,7 @@ impl Game {
                 );
                 s.rpg
                     .hud
-                    .push(&format!("{who} shared a {}", c.name), theme::COL_GOOD);
+                    .push(&format!("{who} shared a {}", c.name), theme::good());
                 s.combat.fx.bind_mut().sparkle(feet);
             }
             _ => {}
@@ -1613,7 +1613,7 @@ impl Game {
         l.set_text(&format!("+{count}"));
         l.set_position(Vector2::new(3.0, -7.0));
         l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-        l.add_theme_color_override("font_outline_color", Color::BLACK);
+        l.add_theme_color_override("font_outline_color", theme::COL_INK);
         l.add_theme_constant_override("outline_size", 2);
         crate::nodes::theme::text_shadow(&mut l);
         theme::use_outline_font(&mut l);
@@ -1705,7 +1705,7 @@ impl Game {
                 format!("{:.0}s", left.ceil())
             });
             l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-            l.add_theme_color_override("font_outline_color", Color::BLACK);
+            l.add_theme_color_override("font_outline_color", theme::COL_INK);
             l.add_theme_constant_override("outline_size", 2);
             crate::nodes::theme::text_shadow(&mut l);
             row.add_child(&l);
@@ -1736,6 +1736,6 @@ impl Game {
 }
 
 fn ui_bad(s: &mut Session, text: &str) {
-    s.rpg.hud.push(text, theme::COL_BAD);
+    s.rpg.hud.push(text, theme::bad());
     audio::play(crate::logic::audio::ev::UI_CANCEL);
 }
