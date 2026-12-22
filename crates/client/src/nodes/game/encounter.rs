@@ -130,6 +130,9 @@ impl Game {
                         arg,
                     }));
                     self.enc_cue(s, id, cue, arg);
+                    if cue == Cue::Reset {
+                        Self::enc_clear_minions(s);
+                    }
                 }
                 BrainEvent::Summon { count } => self.enc_summon(s, id, count),
                 BrainEvent::Heal { range, pct } => Self::enc_heal(s, id, range, pct),
@@ -447,19 +450,25 @@ impl Game {
             self.enc_fire(s, eid, kind, center, V2::ZERO, fuse);
         }
         if boss {
-            let minions: Vec<EntityId> = s
-                .enemies
-                .iter()
-                .filter(|(_, e)| {
-                    let e = e.bind();
-                    e.brain().summon_only && e.alive()
-                })
-                .map(|(id, _)| *id)
-                .collect();
-            for id in minions {
-                if let Some(m) = s.enemies.get_mut(&id) {
-                    m.bind_mut().despawn();
-                }
+            Self::enc_clear_minions(s);
+        }
+    }
+
+    /// Puts the boss's living minions back to sleep, without rewards (authority): when it falls
+    /// and when the fight resets, so a new attempt never starts against the last one's helpers.
+    fn enc_clear_minions(s: &mut Session) {
+        let minions: Vec<EntityId> = s
+            .enemies
+            .iter()
+            .filter(|(_, e)| {
+                let e = e.bind();
+                e.brain().summon_only && e.alive()
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        for id in minions {
+            if let Some(m) = s.enemies.get_mut(&id) {
+                m.bind_mut().despawn();
             }
         }
     }

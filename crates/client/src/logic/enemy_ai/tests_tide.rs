@@ -521,8 +521,9 @@ fn the_falselight_goes_through_three_phases_with_every_move() {
         let s = (i as f32 * 0.004).sin();
         let t = [V2::new(w.pos.x + 60.0 * s, 0.0), V2::new(-200.0 * s, 0.0)];
         let mut ev = w.step(&mut b, &t);
+        // (About 36 hits a phase: more than the two-player stagger meter needs.)
         if i % 100 == 0 {
-            b.take_hit(40);
+            b.take_hit(28);
             ev.append(&mut b.events);
         }
         if !b.alive() {

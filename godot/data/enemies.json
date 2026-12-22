@@ -324,7 +324,7 @@
         12
       ],
       "gravity": 300.0,
-      "damage": 7,
+      "damage": 6,
       "life": 5.0,
       "strikable": true
     },
@@ -1725,10 +1725,10 @@
         96,
         159
       ],
-      "contact_inset": 10.0,
-      "hp": 4500,
-      "contact": 5,
-      "attack": 9,
+      "contact_inset": 14.0,
+      "hp": 3000,
+      "contact": 2,
+      "attack": 7,
       "knockback": 1.5,
       "xp": 760,
       "respawn": 30.0,
@@ -1772,7 +1772,7 @@
           ],
           "phase_shift_time": 2.0,
           "recover_time": 0.9,
-          "stagger_hits": 16,
+          "stagger_hits": 24,
           "stagger_hits_per_player": 4,
           "stagger_time": 2.6,
           "stagger_damage_mul": 1.5,
@@ -1849,7 +1849,7 @@
             2
           ],
           "beam_half": 6.0,
-          "beam_damage": 10,
+          "beam_damage": 7,
           "barnacle_windup": 0.65,
           "barnacle_count": [
             3,
