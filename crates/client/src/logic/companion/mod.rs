@@ -5,6 +5,7 @@
 //! - [`bond`]: how well one knows you: the levels, what each brings, and the record the account
 //!   keeps of every companion (name, colour, accessory).
 //! - [`perk`]: the one small thing each does for its owner. Never damage, never healing.
+//! - [`view`]: what the menus say about one.
 //!
 //! Who there is, where they come from and what they may wear is the catalogue's
 //! (`cosmetic_catalog`, written by `tools/artgen/companions_data.py`).
@@ -12,6 +13,7 @@
 pub mod bond;
 pub mod follow;
 pub mod perk;
+pub mod view;
 
 pub use bond::{Bond, Deed};
 pub use follow::{Follow, Mood, Row};

@@ -497,6 +497,41 @@ impl Companion {
         ));
         Some(a)
     }
+
+    /// Rows of a species' sheet.
+    pub fn sheet_rows() -> i32 {
+        manifest().colours * Row::COUNT
+    }
+
+    /// The accessories' sheet and its lit pixels, each with its number of rows (menus).
+    pub fn wear_sheets() -> [Option<(Gd<Texture2D>, i32)>; 2] {
+        [WEAR_PATH, WEAR_GLOW_PATH].map(|p| {
+            let tex = load(p)?;
+            let rows = tex.get_height() / manifest().accessory.cell[1].max(1);
+            Some((tex, rows))
+        })
+    }
+
+    /// Frame of accessory `wears` and its place in the cell of companion `num` (menus: it faces
+    /// right).
+    pub fn wear_frame(num: u8, wears: u8, row: Row, col: i32) -> Option<(i32, Vector2)> {
+        let a = catalog().accessory(wears)?;
+        let (at, pivot) = worn_at(&def(num)?.id, &a.at, row as i32, col)?;
+        Some(((i32::from(a.num) - 1) * 4 + col, at - pivot))
+    }
+
+    /// Accessory `wears` by itself.
+    pub fn wear_icon(wears: u8) -> Option<Gd<AtlasTexture>> {
+        let row = catalog().accessory(wears)?.num - 1;
+        let [w, h] = manifest().accessory.cell.map(|n| n as f32);
+        let mut a = AtlasTexture::new_gd();
+        a.set_atlas(&load(WEAR_PATH)?);
+        a.set_region(Rect2::new(
+            Vector2::new(0.0, f32::from(row) * h),
+            Vector2::new(w, h),
+        ));
+        Some(a)
+    }
 }
 
 /// Where an accessory for anchor `at` (`head` / `neck`) sits on a frame: the anchor in the

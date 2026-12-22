@@ -38,16 +38,19 @@ pub(super) enum Tab {
     Wardrobe,
     /// The quest log (`game/quest_log.rs`).
     Quests,
+    /// Everyone met and still to be met (`game/companions_tab.rs`).
+    Companions,
 }
 
 impl Tab {
-    const ALL: [Tab; 6] = [
+    const ALL: [Tab; 7] = [
         Tab::Inventory,
         Tab::Character,
         Tab::Quests,
         Tab::Skills,
         Tab::Abilities,
         Tab::Wardrobe,
+        Tab::Companions,
     ];
     pub(super) fn title(self) -> &'static str {
         match self {
@@ -57,6 +60,7 @@ impl Tab {
             Tab::Abilities => "Kit",
             Tab::Wardrobe => "Wardrobe",
             Tab::Quests => "Quests",
+            Tab::Companions => "Companions",
         }
     }
 }
@@ -87,6 +91,13 @@ pub(super) enum Focus {
     KitBag(usize),
     /// Quest log: a quest in the list.
     Quest(usize),
+    /// Companions tab: one of the collection (its number), take out / rename, a colour, an
+    /// accessory (its number), the name being edited and its buttons.
+    Comp(u8),
+    CompAct(u8),
+    CompColour(u8),
+    CompWear(u8),
+    CompEdit(u8),
 }
 
 /// What an action list refers to.
@@ -135,6 +146,14 @@ pub(super) struct Menu {
     pub(super) skill_open: Option<usize>,
     /// Skills tab: respec asks once more.
     pub(super) confirm_respec: bool,
+    /// Companions tab.
+    pub(super) comp: super::companions_tab::CompTab,
+}
+
+impl Menu {
+    pub(super) fn message_clear(&mut self) {
+        self.message.clear();
+    }
 }
 
 /// RPG-layer state that lives on `Game` (outside a session).
@@ -338,6 +357,7 @@ impl Game {
             kit_slot: 0,
             skill_open: None,
             confirm_respec: false,
+            comp: Default::default(),
         });
         self.menu_rebuild();
         self.quest_menu_event(tab);
@@ -420,6 +440,13 @@ impl Game {
             return;
         }
         let i = Input::singleton();
+        // A name being typed keeps its keys; Esc / B only drops it.
+        if self.comp_renaming() {
+            if i.is_action_just_pressed("ui_cancel") {
+                self.act_comp_name(false);
+            }
+            return;
+        }
         if let Some(m) = &self.rpg.menu {
             if i.is_action_just_pressed("ui_cancel") || i.is_action_just_pressed("menu") {
                 if m.sel.is_some() {
@@ -517,6 +544,7 @@ impl Game {
             m.sel = None;
             m.confirm_destroy = false;
             m.focus = Focus::Tab(tab);
+            m.comp = Default::default();
         }
         self.menu_rebuild();
         self.quest_menu_event(tab);
@@ -882,7 +910,7 @@ impl Game {
         for tab in Tab::ALL {
             let mut b = button(tab.title());
             theme::set_tab(&mut b, tab == m.tab);
-            // Four tabs + the header buttons: a size smaller so the row fits the panel.
+            // Seven tabs + the header buttons: a size smaller so the row fits the panel.
             b.add_theme_font_size_override("font_size", theme::FONT_SMALL);
             b.signals()
                 .pressed()
@@ -912,16 +940,19 @@ impl Game {
             Tab::Abilities => self.build_kit_tab(&mut m, &mut body),
             Tab::Wardrobe => self.build_wardrobe(&mut m, &mut body),
             Tab::Quests => self.build_quest_tab(&mut m, &mut body),
+            Tab::Companions => self.build_companions_tab(&mut m, &mut body),
         }
         col.add_child(&body);
 
-        let hint = if paused {
-            format!("Game paused.  {}", crate::nodes::prefs::menu_hint(true))
+        let keys = if m.comp.renaming() {
+            super::companions_tab::name_hint()
         } else {
-            format!(
-                "Co-op: the world keeps running!  {}",
-                crate::nodes::prefs::menu_hint(true)
-            )
+            crate::nodes::prefs::menu_hint(true)
+        };
+        let hint = if paused {
+            format!("Game paused.  {keys}")
+        } else {
+            format!("Co-op: the world keeps running!  {keys}")
         };
         let msg = if m.message.is_empty() {
             hint.to_owned()
@@ -957,7 +988,16 @@ impl Game {
         };
         m.focus = target;
         if let Some(w) = m.widgets.get_mut(&target) {
-            w.call_deferred("grab_focus", &[]);
+            // (A text field also starts taking text.)
+            let how = if target == Focus::CompEdit(0) {
+                "edit"
+            } else {
+                "grab_focus"
+            };
+            w.call_deferred(how, &[]);
+        }
+        if m.tab == Tab::Companions {
+            Self::comp_link(&mut m);
         }
         let sel_focus = m.sel.map(|s| match s {
             Sel::Bag(i) => Focus::Bag(i),

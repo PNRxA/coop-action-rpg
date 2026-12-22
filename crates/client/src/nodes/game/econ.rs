@@ -323,7 +323,9 @@ impl Game {
                     .push(&format!("Compendium! {n}"), theme::COL_ACCENT);
             }
         }
-        if self.rpg.econ.dirty && self.rpg.econ.save_t <= 0.0 {
+        // (Never the UI tour's made-up companions.)
+        let real = super::ui_tour::fake(|f| f.companions.is_none());
+        if real && self.rpg.econ.dirty && self.rpg.econ.save_t <= 0.0 {
             self.rpg.econ.save_t = 3.0;
             self.econ_save();
         }

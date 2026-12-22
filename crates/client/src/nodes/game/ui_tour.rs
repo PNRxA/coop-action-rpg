@@ -25,8 +25,9 @@ use godot::prelude::*;
 use coop_protocol::{EquipSlot, Rarity};
 
 use super::Game;
-use super::menus::Tab;
+use super::menus::{Focus, Tab};
 use super::station::Screen;
+use crate::logic::companion::{Bond, bond};
 use crate::logic::items::Item;
 use crate::logic::stats::WeaponClass;
 use crate::nodes::combat_hud::PartyEntry;
@@ -42,7 +43,16 @@ pub(crate) struct Fake {
     pub weapon: Option<Option<crate::logic::items::Item>>,
     /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
     pub trial: bool,
+    /// The real companions (unlocks, records, who is out) while the tour shows made-up ones.
+    pub companions: Option<Real>,
 }
+
+/// The account's cosmetics and companions and the character's style.
+pub(crate) type Real = (
+    std::collections::BTreeSet<String>,
+    std::collections::BTreeMap<String, Bond>,
+    coop_protocol::Style,
+);
 
 thread_local! {
     static FAKE: RefCell<Fake> = RefCell::new(Fake::default());
@@ -95,6 +105,7 @@ fn close_all(g: &mut Game) {
     });
     g.dev_close();
     g.close_menu();
+    companions_back(g);
     g.close_station();
     g.close_pause();
     if g.dressing_is_open() {
@@ -231,6 +242,51 @@ fn unwield(g: &mut Game) {
     with_session(g, |g, s| g.apply_character(s));
 }
 
+/// Made-up companions: none at all, or a few that know us more or less well with one of them
+/// out. Only in memory, and the real ones come back with the next screen ([`companions_back`]).
+fn companions_made_up(g: &mut Game, some: bool) {
+    let style = g.character.appearance.style.clone();
+    let acct = g.account();
+    let real = (acct.cosmetics.clone(), acct.companions.clone(), style);
+    fake(|f| {
+        f.companions.get_or_insert(real);
+    });
+    acct.cosmetics.retain(|k| !k.starts_with("companion/"));
+    acct.companions.clear();
+    if some {
+        // (The longest names there are; bond, colour, accessory.)
+        for (id, name, xp, colour, wears) in [
+            ("wickling", "Pip", 210, 1, 1),
+            ("glow_moth", "", 0, 0, 0),
+            ("drowned_wisp", "Marzipan Tuppe", 640, 2, 4),
+            ("rivet_beetle", "Button", 1000, 3, 3),
+            ("lantern_jelly", "", 30, 0, 0),
+        ] {
+            bond::grant(acct, id);
+            let b = Bond {
+                xp,
+                name: name.into(),
+                colour,
+                wears,
+            };
+            acct.companions.insert(id.into(), b);
+        }
+        bond::sanitize(acct);
+    }
+    let out = if some { 13 } else { 0 };
+    let mut style = std::mem::take(&mut g.character.appearance.style);
+    bond::dress(g.account(), &mut style, out);
+    g.character.appearance.style = style;
+}
+
+fn companions_back(g: &mut Game) {
+    if let Some((cosmetics, companions, style)) = fake(|f| f.companions.take()) {
+        let acct = g.account();
+        (acct.cosmetics, acct.companions) = (cosmetics, companions);
+        g.character.appearance.style = style;
+    }
+}
+
 /// A ranged skill's tree, its longest node text in the details column.
 fn ranged_tree(g: &mut Game, class: WeaponClass) {
     let id = crate::logic::skills::data::class_key(class);
@@ -252,6 +308,7 @@ fn needs(name: &str) -> &'static [&'static str] {
         n if n.starts_with("front_") || n == "settings_audio" => &[],
         n if n.starts_with("settings_") => &["settings_audio"],
         "hud_dialogue_toast" => &["hud_hub", "hud_dialogue"],
+        n if n.starts_with("menu_companions") => &["hud_hub"],
         "menu_kit_full" => &["hud_hub", "menu_inventory", "menu_wardrobe"],
         "menu_skill_tree" => &["hud_hub", "menu_inventory", "menu_skills"],
         "hud_hint_ranged" => &["hud_hub", "ranged_done"],
@@ -375,12 +432,42 @@ fn steps() -> Vec<Step> {
             }
             g.menu_set_tab(Tab::Wardrobe);
         }),
+        ("menu_companions_none", 20, |g| {
+            close_all(g);
+            companions_made_up(g, false);
+            g.open_menu(Tab::Companions);
+        }),
+        ("menu_companions", 20, |g| {
+            close_all(g);
+            companions_made_up(g, true);
+            g.comp_tour("wickling", None);
+        }),
+        ("menu_companions_locked", 20, |g| {
+            close_all(g);
+            companions_made_up(g, true);
+            g.comp_tour("geode_urchin", None);
+        }),
+        // The longest name, a colour it hasn't earned tried on.
+        ("menu_companions_colour", 20, |g| {
+            close_all(g);
+            companions_made_up(g, true);
+            g.comp_tour("drowned_wisp", Some(Focus::CompColour(3)));
+        }),
+        ("menu_companions_rename", 20, |g| {
+            close_all(g);
+            companions_made_up(g, true);
+            g.comp_tour("rivet_beetle", None);
+            g.act_comp_rename();
+        }),
         ("dressing_room", 40, |g| {
             close_all(g);
             g.open_dressing(false);
         }),
         ("dressing_top", 30, |g| {
             g.dressing_set_tab(super::dressing::DTab::Top, 0)
+        }),
+        ("dressing_style", 30, |g| {
+            g.dressing_set_tab(super::dressing::DTab::Style, 0)
         }),
         ("dressing_outfits", 30, |g| {
             g.dressing_set_tab(super::dressing::DTab::Outfits, 0)
@@ -404,6 +491,12 @@ fn steps() -> Vec<Step> {
         ("station_compendium", 30, |g| {
             close_all(g);
             g.open_station_here(Screen::Compendium);
+        }),
+        ("station_compendium_companions", 30, |g| {
+            close_all(g);
+            companions_made_up(g, true);
+            g.open_station_here(Screen::Compendium);
+            g.station_tour_focus(6, "Pip");
         }),
         ("station_kitchen", 30, |g| {
             close_all(g);
@@ -916,6 +1009,7 @@ impl Game {
         }
         let Some((name, frames, f)) = t.steps.get(t.next).copied() else {
             godot_print!("[ui-tour] total {} issue(s)", t.issues);
+            companions_back(self);
             fake(|f| *f = Fake::default());
             self.base().get_tree().quit();
             return;

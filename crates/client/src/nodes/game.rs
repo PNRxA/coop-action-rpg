@@ -8,6 +8,7 @@
 
 mod combat;
 mod companions;
+mod companions_tab;
 mod coop;
 mod coop_event;
 mod coop_trade;
@@ -710,6 +711,7 @@ impl Game {
         self.settings_poll();
         self.frontend_tick(delta as f32);
         self.dressing_tick(delta as f32);
+        self.companions_tab_tick(delta as f32);
         self.menu_hotkeys();
         // Professions: the focus hit over a station screen (runs while paused).
         self.prof_frame(delta as f32);

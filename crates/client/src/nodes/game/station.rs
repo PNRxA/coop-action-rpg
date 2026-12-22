@@ -26,12 +26,15 @@ use super::{Game, Session};
 use crate::logic::balance::{Cost, balance};
 use crate::logic::bounties::{self, Goal};
 use crate::logic::character::item_for_look;
+use crate::logic::companion::{Row, bond, view};
 use crate::logic::compendium::{self, ENEMY_KINDS, MILESTONES, TITLES};
+use crate::logic::cosmetic_catalog::{Extra, catalog, extra_unlocked};
 use crate::logic::cosmetics::{self, DYE_CATALOG, DyeSource};
 use crate::logic::crafting::{self, Crafted, Target, recipes};
 use crate::logic::items::{DefId, ITEM_DB, Item, ItemKind, def_for_part, item_def, tooltip};
 use crate::logic::shop;
 use crate::logic::zone;
+use crate::nodes::companion::Companion;
 use crate::nodes::theme;
 
 const PANEL_W: f32 = 608.0;
@@ -91,6 +94,7 @@ impl Screen {
                 "Foes & zones",
                 "Recipes",
                 "Titles",
+                "Companions",
             ],
             Screen::Kitchen => &["Cook", "Experiment"],
             Screen::Still => &["Brew", "Experiment"],
@@ -136,6 +140,8 @@ pub(crate) enum Key {
     Kind(usize),
     Zone(String),
     Title(&'static str),
+    /// A companion's number.
+    Companion(u8),
     /// Professions: try something new with what you carry.
     Experiment,
 }
@@ -171,6 +177,8 @@ pub(super) enum Icon {
     None,
     Item(DefId),
     Swatch(Rgba8),
+    /// A companion in a colour; not met yet: its shape.
+    Companion(u8, Option<u8>),
 }
 
 #[derive(Clone)]
@@ -1361,6 +1369,35 @@ impl Game {
                     });
                 }
             }
+            (Screen::Compendium, 6) => {
+                for (i, (act, list)) in view::by_act().into_iter().enumerate() {
+                    if i == 0 {
+                        out.push(Entry::header(format!(
+                            "Companions met {}/{}",
+                            bond::met(acct),
+                            catalog().companions.len()
+                        )));
+                    }
+                    let home = list.first().map_or(String::new(), |e| view::home(act, e));
+                    out.push(Entry::header(home));
+                    for e in list {
+                        let key = Key::Companion(e.num);
+                        out.push(if extra_unlocked(acct, Extra::Companion, e) {
+                            let b = bond::record(acct, e.num);
+                            Entry::new(
+                                key,
+                                view::title(&b.name, &e.name),
+                                format!("bond {}", b.level()),
+                            )
+                            .icon(Icon::Companion(e.num, Some(b.colour)))
+                        } else {
+                            Entry::new(key, view::UNKNOWN, "not met")
+                                .icon(Icon::Companion(e.num, None))
+                                .color(theme::COL_DIM)
+                        });
+                    }
+                }
+            }
             (Screen::Compendium, _) => {
                 out.push(Entry::header("Titles - shown on your character sheet"));
                 for (id, text) in TITLES {
@@ -1744,6 +1781,25 @@ impl Game {
                     out.push(dim("Not yet found".into()));
                 }
             }
+            Key::Companion(n) => {
+                if let Some(e) = catalog().extra(Extra::Companion, *n) {
+                    if extra_unlocked(acct, Extra::Companion, e) {
+                        let b = bond::record(acct, *n);
+                        out.push((view::title(&b.name, &e.name), theme::COL_ACCENT));
+                        out.push(dim(view::home(e.act, e)));
+                        out.push(norm(e.blurb.clone()));
+                        out.push(dim(format!("Met: {}", e.hint)));
+                        if let Some(p) = e.perk {
+                            out.push(norm(format!("{}: {}", p.name(), p.text())));
+                        }
+                        out.push(dim(format!("Bond {} of {}", b.level(), bond::MAX_LEVEL)));
+                    } else {
+                        out.push(dim("Not met yet".into()));
+                        out.push(dim(view::home(e.act, e)));
+                        out.push(norm(format!("Where to look: {}", e.hint)));
+                    }
+                }
+            }
             Key::Title(id) => {
                 let have = acct.titles.contains(*id);
                 let how = MILESTONES
@@ -1977,6 +2033,17 @@ impl Game {
             let icon = match &e.icon {
                 Icon::Item(d) => theme::item_icon(*d),
                 Icon::Swatch(c) => swatch(*c),
+                Icon::Companion(n, c) => {
+                    if c.is_none() {
+                        for k in ["normal", "hover", "pressed", "focus", "hover_pressed"] {
+                            b.add_theme_color_override(
+                                &format!("icon_{k}_color"),
+                                theme::COL_IRON_DARK,
+                            );
+                        }
+                    }
+                    Companion::frame_icon(*n, c.unwrap_or(0), Row::Idle, 0).map(|t| t.upcast())
+                }
                 Icon::None => None,
             };
             if let Some(icon) = icon {

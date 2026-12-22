@@ -1092,8 +1092,16 @@ impl Game {
                 .filter(|e| !extra_unlocked(acct, kind, e))
                 .map(|e| e.name.as_str())
                 .collect();
-            if !locked.is_empty() {
-                let mut h = small(&format!("  locked: {}", locked.join(", ")));
+            let more = if kind == Extra::Companion {
+                // (Twenty names were three lines.)
+                "  Names, colours and where to find more: character menu > Companions".to_owned()
+            } else if locked.is_empty() {
+                String::new()
+            } else {
+                format!("  locked: {}", locked.join(", "))
+            };
+            if !more.is_empty() {
+                let mut h = small(&more);
                 h.add_theme_color_override("font_color", theme::COL_DIM);
                 // (Clipped, the list was cut off mid-name at the right edge.)
                 h.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);

@@ -49,17 +49,9 @@ pub(super) fn outfit_column(look: &coop_protocol::Appearance) -> Gd<godot::class
         col.add_child(&l);
     }
     let st = &look.style;
-    if let Some(c) = cat
-        .extra(cosmetic_catalog::Extra::Companion, st.companion)
-        .filter(|_| st.companion != 0)
-    {
+    if let Some(who) = crate::logic::companion::view::card(st) {
         let mut l = Label::new_alloc();
-        let name = if st.companion_name.is_empty() {
-            c.name.clone()
-        } else {
-            format!("{} the {}", st.companion_name, c.name)
-        };
-        l.set_text(&format!("With {name}"));
+        l.set_text(&format!("With {who}"));
         l.set_theme_type_variation("DimLabel");
         l.add_theme_color_override("font_color", theme::COL_ACCENT);
         col.add_child(&l);
