@@ -29,7 +29,7 @@ legend F sign Set down to be weighed:\none master, one apprentice, one door.
 legend O hollow 20 41 turn 16
 legend M hollow 22 40 turn 16 8
 legend R hollow 25 41 light
-place 14 22 node duskbell
+place 15 22 node duskbell
 place 35 49 node dusk_pool
 place 109 49 node starlead_seam
 place 123 28 node fallen_counterweight
