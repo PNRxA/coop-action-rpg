@@ -33,6 +33,27 @@ A biome added on another branch is owned by the session that adds it.
   trousers, cloak, two blades), `wick.py` and `wick_portrait.py` (people), `icons_ui.py` (18 icons),
   `icons_ui_frames.py` (brass UI set). Its report names their weak points.
 
+## Notes for single sessions
+
+**ui**: code outside the art tools counts on these. Change both sides together.
+
+- `nodes/display.rs` draws `panel.png` with 6 px patch margins and a 5 px inset.
+- `nodes/theme.rs`: the high-contrast colours are literals, and a text-colour remap matches the
+  exact `COL_DIM` / `COL_TEXT` values. `scripts/ui_contrast.py` keeps its own copy of the colours.
+- The large font (7x10) is derived from the 5x7 glyphs in `tools/artgen/font.py`.
+- The feed box in `hud.rs` is 90 px high; captions (`captions.rs`) end at y = 226 and are 260 px wide.
+
+**caverns, cinderworks, galewell**: enemies' wind-up poses are held by the engine
+(`logic/enemy_ai/pose.rs` lists which row and frames), so draw those frames as the strongest poses
+of the sheet. The Shellgrub, Gloam Moth, Bloomspitter, Driplurk and Stonehorn also appear in the
+caverns: they are done. The resource node sheets are done for every biome.
+
+**people**: `npcs/stalls.png` is done (hub furniture). NPCs stand beside the redrawn stations: check
+them there (`scene.py hub`).
+
+**doll**: set `ACTIVE = "redrawn"` in `tools/artgen/poses.py`, regenerate all variants together, and look
+at every hat with every hair style.
+
 ## Inventory
 
 <!-- inventory:begin -->
