@@ -19,8 +19,9 @@ HIP_Y = 35.0
 TORSO_LEN = 7.5
 THIGH = 5.2
 SHIN = 5.0
-UPPER_ARM = 4.0
-FOREARM = 3.8
+UPPER_ARM = 4.5
+FOREARM = 4.3
+FOOT = 2.5                  # ankle -> toe
 HEAD_UP = 5.4               # neck -> head centre
 
 # (name, frames, fps, loop)
@@ -76,6 +77,7 @@ class Pose:
     hat: tuple | None = None         # (x, y, rot, 'air'|'ground') knocks headgear off
     tool: str | None = None          # None = weapon in hand; 'sheathed' | 'pick' | 'rod' | 'mallet'
     tool_dir: float | None = None    # tool direction angle (from the front hand)
+    reach: tuple = (1.0, 1.0)        # arm length factors (front, back): a raised arm clears the hat
 
 
 @dataclass
@@ -133,14 +135,15 @@ def build(p: Pose) -> Skeleton:
     # shoulders sit 1.6 below the neck along the torso
     sh = add(neck, up, -1.6)
     fwd = (math.cos(lean), math.sin(lean))
-    sh_f = add(sh, fwd, 0.6)
-    sh_b = add(sh, fwd, -0.9)
-    el_f = add(sh_f, angdir(p.arm_f[0]), UPPER_ARM)
-    hand_f = add(el_f, angdir(p.arm_f[1]), FOREARM)
-    el_b = add(sh_b, angdir(p.arm_b[0]), UPPER_ARM)
-    hand_b = add(el_b, angdir(p.arm_b[1]), FOREARM)
-    hip_f = add(hip, fwd, 0.9)
-    hip_b = add(hip, fwd, -0.9)
+    sh_f = add(sh, fwd, 0.7)
+    sh_b = add(sh, fwd, -1.2)
+    kf, kb = p.reach
+    el_f = add(sh_f, angdir(p.arm_f[0]), UPPER_ARM * kf)
+    hand_f = add(el_f, angdir(p.arm_f[1]), FOREARM * kf)
+    el_b = add(sh_b, angdir(p.arm_b[0]), UPPER_ARM * kb)
+    hand_b = add(el_b, angdir(p.arm_b[1]), FOREARM * kb)
+    hip_f = add(hip, fwd, 1.1)
+    hip_b = add(hip, fwd, -1.2)
     tf = (24.0 + p.foot_f[0], GROUND_Y + p.foot_f[1])
     tb = (24.0 + p.foot_b[0], GROUND_Y + p.foot_b[1])
     knee_f, ank_f = _ik(hip_f, tf, THIGH, SHIN)
@@ -148,28 +151,31 @@ def build(p: Pose) -> Skeleton:
 
     def toe(knee, ank, override, planted):
         if override is not None:
-            return add(ank, angdir(override), 2.3)
+            return add(ank, angdir(override), FOOT)
         if planted:
-            return add(ank, (1.0, 0.0), 2.3)
+            return add(ank, (1.0, 0.0), FOOT)
         shin = math.degrees(math.atan2(ank[0] - knee[0], ank[1] - knee[1]))
         # feet stay mostly flat; follow the shin a little
-        return add(ank, angdir(90 + shin * 0.5), 2.3)
+        return add(ank, angdir(90 + shin * 0.5), FOOT)
+
+    def r(v):       # the same skeleton on every machine
+        return (round(v[0], 6), round(v[1], 6))
 
     wd = p.weapon if p.weapon is not None else p.arm_f[1] + 90
-    return Skeleton(hip, neck, up, head, hr, sh_f, sh_b, el_f, el_b, hand_f, hand_b,
-                    hip_f, hip_b, knee_f, knee_b, ank_f, ank_b,
-                    toe(knee_f, ank_f, p.toe_f, p.foot_f[1] >= -0.01), toe(knee_b, ank_b, p.toe_b, p.foot_b[1] >= -0.01),
-                    wd, p.arm_f[1], p)
+    toes = (toe(knee_f, ank_f, p.toe_f, p.foot_f[1] >= -0.01), toe(knee_b, ank_b, p.toe_b, p.foot_b[1] >= -0.01))
+    return Skeleton(r(hip), r(neck), r(up), r(head), hr, *map(r, (
+        sh_f, sh_b, el_f, el_b, hand_f, hand_b, hip_f, hip_b, knee_f, knee_b, ank_f, ank_b, *toes)),
+        wd, p.arm_f[1], p)
 
 
 WALL_X = 15.5  # wall contact plane for wall_slide (wall is behind = -x)
 
 
-def all_frames(pose_set=None):
-    """Yield (row, col, anim_name, frame_idx, Skeleton) for the pose table in use (`poses.ACTIVE`)
-    or the named one. Everything that draws or measures the doll goes through here."""
+def all_frames():
+    """Yield (row, col, anim_name, frame_idx, Skeleton) for every frame. Everything that draws or
+    measures the doll goes through here."""
     import poses
-    table = poses.table(pose_set)
+    table = poses.table()
     for row, (name, n, _, _) in enumerate(ANIMS):
         for col in range(n):
             yield row, col, name, col, build(table[name][col])

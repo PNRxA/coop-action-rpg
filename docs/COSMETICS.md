@@ -109,11 +109,11 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
 - Layers, back to front: `cape, hair_back, body, bottom, top, hip, face, mouth, brows, face_acc,
   hair, headgear, weapon` (`hair_back_NN` belongs to `hair_NN`).
 - **Hat hair masks**: `headgear_NN_hair.png` (generated from the hat's own pixels by
-  `characters.hair_cut_sheet`; alpha = hide `hair` / `hair_back` there): in every column the
-  hat covers, hair above the hat's lowest pixel is under it, and near the head hair rising above
-  the hat's top is cut too, only while the hat sits on the head. Bands, circlets, crowns and
-  goggles (`characters.HAIR_KEEP`) have no mask and keep the hair whole. Both composition paths
-  apply it (`logic/compose.rs`, `LayerIn::cut`), so the `compose-check` stays byte-identical.
+  `characters.hair_cut`; alpha = hide `hair` / `hair_back` there). The third field of a hat's row says
+  how it treats hair: *press* (default: hair above the hat's lower edge is hidden, also beside a small
+  hat), *tuck* (hoods and closed helms: all hair is inside, except in the face opening) or *keep*
+  (bands, circlets, crowns, goggles: no mask, the hair stays whole). Both composition paths apply it
+  (`logic/compose.rs`, `LayerIn::cut`), so the `compose-check` stays byte-identical.
 - **Dye masks**: `<layer>_NN_dye.png` next to a sheet: R = secondary-dye weight (gradients use the
   steps between), G = trim weight, B = emissive, A = pattern coordinate (`128 + u + 8v`, the pixel
   relative to the hips / head, mod 8, so patterns move with the body).
@@ -123,17 +123,19 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
 - Thumbnails: `ui/cosmetics/thumbs.png` (32x32 cells, `thumb` index in the catalogue); badges:
   `ui/cosmetics/badges.png` (10x10); companions: `companions/<id>.png` (16x16 cells, rows `idle`
   and `move`, anchor (8, 15)) and `<id>_glow.png`; the mirror: `props/dressing_mirror.png`.
-- Generators: `tools/artgen/cos_face.py`, `cos_hair.py`, `cos_wear.py`, `cos_head.py`,
-  `cos_back.py`, `cos_weapons.py`, `companions_art.py`, `cos_catalog.py` (catalogue, sets,
-  sources, thumbnails, badges, mirror); `cos_preview.py` writes contact sheets composed exactly
-  like the game. `verify.py` checks every sheet's rows, masks and imports.
+- Generators: `tools/artgen/redraw/doll_*.py` (one module per kind of part, on `doll_kit.py`),
+  `companions_art.py`, `cos_catalog.py` (catalogue, sets, sources, thumbnails, badges, mirror);
+  `doll_look.py` draws outfits straight from the code, `cos_preview.py` writes contact sheets composed
+  exactly like the game. `doll_check.py` composes every hat with every hair style and a sample of
+  outfits on every frame and flags skin through clothes, hair through hats and edges without outline;
+  `verify.py` runs it on the shipped sheets and checks every sheet's rows, masks and imports.
 
 ### Adding a piece
 
-Add a spec to the right table (`TOPS` in `cos_wear.py`, `HATS` in `cos_head.py`, `STYLES` in
-`cos_hair.py`...), give it a source in `cos_catalog.py` (or leave it to the defaults: free for
-body parts, shop for clothing), run `python tools/artgen/generate.py` and `verify.py`, import
-the project (Godot fills in the new `.import` files), and look at it with `cos_preview.py`.
+Append a row to the right table in `tools/artgen/redraw/doll_*.py` (see the artgen README), give it a
+source in `cos_catalog.py` (or leave it to the defaults: free for body parts, shop for clothing), look
+at it with `doll_look.py`, run `doll_check.py`, `generate.py` and `verify.py`, and import the project
+(Godot fills in the new `.import` files).
 Append only: variant numbers are saved and sent.
 
 ## Rendering and performance

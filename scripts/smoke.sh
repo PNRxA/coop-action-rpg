@@ -382,7 +382,9 @@ stage_skills() {
   # A fight bot runs, jumps and fights: the right skills gain XP (running -> stride, jumps/dashes
   # -> vaulting, hits/kills -> the wielded short blade's skill), a kill's XP is split, a skill
   # levels up, and the skill bot buys a Stride node that changes run speed.
-  gd --quit-after 3600 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=3 --respawn=12 --skill-bot --skill-xp=stride:470 --profile=smoke-skills >"$D/skills.log" 2>&1
+  # (World events pinned to the hub: a scheduled one in Mossgate Walk toughened the enemies
+  # mid-stage depending on the wall clock, and the weapon skill never levelled.)
+  gd --quit-after 3600 -- --solo --bot --fight --zone=mossgate_walk --hit-mul=3 --respawn=12 --skill-bot --skill-xp=stride:470 --world-event=vigil@hub:100000:60 --profile=smoke-skills >"$D/skills.log" 2>&1
   local L="$D/skills.log"
   grep -q "\[skills\] data: 24 skills" "$L" || fail "skills data not loaded"
   for k in stride vaulting thornblade; do
