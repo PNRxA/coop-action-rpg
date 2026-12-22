@@ -329,7 +329,7 @@ strength comes from gear (its drops reach item level 60).
 
 - **HUD**: top left the player frame (live portrait, Combat level, HP bar, the Kindle meter, the
   most recently trained skill's XP bar and name), coins, unspent skill-tree points with their key
-  glyph, small skill XP / level-up toasts under the top edge, buffs and status marks; top right
+  glyph, skill level-up toasts under the top edge (a plain XP gain only moves the bar), buffs and status marks; top right
   the connection / party state, zone name and the party list; bottom right the quick bar (the
   three ability slots and Hearthmend, then the tonic: icons, cooldown sweeps, counts, key /
   button glyphs); bottom centre the interaction prompt; bottom left messages, pickups and chat.

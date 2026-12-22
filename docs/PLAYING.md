@@ -47,9 +47,9 @@ game). The builds are not code-signed or notarised:
   for the device you are using, with your current bindings.
 - **Hints**: the first time something new matters (a skill point to spend, a resource node, a
   relic, a waypoint, the mirror, the Sounding, the Trial Gate, a trial's lantern, a world
-  event, another player nearby) a short
-  card shows above the interaction prompt for a few seconds, once per character. They never
-  stop play; turn them off in Settings -> Gameplay.
+  event, another player nearby) a small
+  "Tip" box shows at the right edge, once per character. It goes by itself, or when you do what it
+  says, and never stops play; turn them off in Settings -> Gameplay.
 - **Character menu**: inventory, character, quests, skills, kit and wardrobe tabs; the
   Compendium button sits in its footer. Point at (or select) an item for its stats, the
   difference to what you wear and where to find it.

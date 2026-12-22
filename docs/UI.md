@@ -26,7 +26,7 @@ the room around the content; a test fails if the margins differ.
 | List row (`kit/row_*.png`) | `RowButton` / `RowButtonSelected` via `theme::set_row` | rows of a list (stations, quests, Help topics); the chosen row has a brass tick |
 | Slot (`slot*.png`, `cell*.png`) | `SlotButton`, `theme::slot_style` | item slots; one more corner stud per grade of rarity; `cell` is the pale one of the wardrobe |
 | Toast (`kit/toast.png`) | `ToastPanel` | "this happened": level-ups, the world-event tracker and results |
-| Hint card (`kit/hint.png`) | `HintPanel`, `HintLabel` | "learn this": onboarding hints (teal, never gold) |
+| Hint card (`kit/hint.png`) | `HintPanel`, `HintLabel` | "learn this": the onboarding "Tip" box at the right edge (teal, never gold) |
 | HUD strip (`kit/hud_strip.png`) | `HudStrip`, `HudPanel`, `FeedLabel` | translucent backing for HUD text over the world (quest tracker, party list, feed, map names) |
 | Prompt (`kit/prompt.png`) | `PromptPanel` via `glyphs::prompt_panel` | the backing of a prompt over the world ("[W] talk to ...", the gathering checks) |
 | Text field (`kit/edit*.png`) | `LineEdit` | server, world code, outfit code, chat, notes |
@@ -93,7 +93,8 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    never collide: player frame top left, quest tracker under it, event tracker top centre with
    the toast column below it (`SkillToasts::set_top`), quest banners under the toasts, party
    list top right, boss bar bottom centre, feed bottom left, quick bar bottom right
-   (the DEV marker above it), the interaction prompt bottom centre with the hint card above it. The quest tracker folds to the
+   (the DEV marker above it), the interaction prompt bottom centre, the hint card at the right edge
+   under the zone name or the party list (below). The quest tracker folds to the
    quest and its next step after 12 s without a change (Settings -> Quest tracker: Auto) and
    steps aside during a boss fight, a world event in the zone, a co-op window, the emote wheel
    or the chat line. Hint cards wait while anything more important is on screen. Menus,
@@ -112,18 +113,45 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
 and `nodes/game/hints.rs` shows a card the first time each becomes relevant (a skill point, a
 resource node in reach, a relic in the bag, a waypoint, the mirror, the Sounding well, deep
 water, a tide bell, a world event announced, another player nearby): once per character (`Character::hints`, a defaulted
-save field), one at a time, 11 s, never during a boss fight, dialogue, menu or window. The
+save field), one at a time, after a level-up's banner, never during a boss fight, dialogue, menu or window (a card that is up
+hides then, and its time stops). It stays 6 s plus 0.06 s per character (`hints::card_secs`, 11 to
+16 s), or goes as soon as the player does what it says (`Game::hint_deeds`: the point is spent, the
+waypoint lit, the check started...). The key names follow the device in use while it is up. The
 pause menu's **Help** lists the same hints by topic plus a controls reference generated from the
 current bindings for the device in use. Settings -> Gameplay -> First-time hints turns the cards
-off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its condition in
-`Game::hints_due`.
+off.
+
+**Adding a hint:**
+
+1. A row in `HINTS` with a new id (saved, so never renamed), its Help topic, title, text and
+   `card: true`. The text is at most 160 characters (a test checks it; the card has to fit under a
+   full party list) and names keys as `{action}`.
+2. Its moment: `due.push("<id>")` under a condition in `Game::hints_due` (first pushed, first shown).
+3. Optional: what counts as done, an arm in `Game::hint_deeds` that returns a count or 0 / 1; when it
+   rises while the card is up, the card goes. Without one the card stays for its time.
+
+The rest is the card's own doing: once per character, one at a time with 6 s between, the time it
+stays, the fade, waiting and stepping aside, its place and size, the keys of the device in use.
+
+**Where the card sits.** A 148 px "Tip" box docked to the right edge, right under whatever stands in
+the top right corner: the zone name, or the party list when there is one. Alone in play that corner
+is empty and farthest from the fight; the left edge is not free (the quest tracker grows and folds,
+the feed comes and goes, chat lifts it), and the middle is where the player is. At a zone's edge the
+player can walk under that corner too: the card fades out, its time stopped, until they are clear
+of it (`hints::Duck`). It takes no input.
+`nodes/display.rs` places it after all other pieces, at the largest step of the UI scale that has
+the room (`logic::display::dock_right`), so nothing else moves or shrinks for it; only when it has
+no room even at 100 % does the piece above it (a full party list at 150 %) step down while the card
+is up.
 
 ## Checking a layout
 
 - For every `hud_*` step the UI tour logs how much of the view the HUD covers (`ui_check::coverage`).
   A change should not raise it. At 100 %: hub 9.1 %, trial tracker 18.4 %, busy (boss, party of
-  eight, event, toasts, chat) 24.1 %; before the restyle 10.2, 20.5 and 26.1.
-
+  eight, event, toasts, chat) 24.1 %; before the restyle 10.2, 20.5 and 26.1. The hub with a
+  hint card: 12.2 to 13.6 %.
+- For every `hud_hint*` step it also checks the card's place: up, inside the view, right of x = 400
+  (the fight), on top of no other HUD piece as drawn (`display::tip_issues`).
 - `nodes/ui_check.rs` walks every visible control on the screen-space canvas layers and reports
   text that is **offscreen**, past its **panel**, **clipped** (by its own clipping, a clipping
   parent that does not scroll, a rich text box that cannot scroll, or a clipping label too
@@ -145,12 +173,14 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (82 screens each).
+  issue. Result: 0 issues in each of the six runs (87 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst
   background around each text colour, WCAG ratio; 4.5:1 body, 3:1 secondary), including key
-  names, the XP blue, chat and the high-contrast colours. It matches exact colours, so art that
+  names, the XP blue, chat and the high-contrast colours. On `hud_hint*` captures it also fails when
+  the hint colour is missing or anywhere but in the right part of the view, and measures the card
+  by itself (`[card]`). It matches exact colours, so art that
   happens to use one can show up as a false "below target": check flagged captures by eye.
   Every screen of the tour at 100 % and 150 %, and with larger text + high contrast: 0 below target.
 
