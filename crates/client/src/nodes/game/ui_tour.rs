@@ -184,6 +184,7 @@ fn with_full_world(s: &mut super::Session, f: impl FnOnce(&mut super::Session)) 
                 id,
                 name: (*name).to_owned(),
                 zone: (*zone).to_owned(),
+                who: coop_protocol::PublicId(1 + i as u64),
             },
         );
     }

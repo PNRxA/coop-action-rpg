@@ -1,0 +1,703 @@
+//! The worlds this server keeps (docs/WORLD_STORE.md).
+//!
+//! ```text
+//! <data>/server.json              the folder's own id
+//! <data>/lock                     held while a server uses the folder
+//! <data>/worlds/w-<code>/core.json        players, goods in custody, trades (core.rs)
+//! <data>/worlds/w-<code>/zones/z-<zone>.json   one zone's shared state
+//! <data>/worlds/w-<code>/rooms/<player>.json   one player's lodging
+//! ```
+//!
+//! JSON files, each replaced whole (`disk.rs`) by one writer thread; the relay only hands it
+//! new versions and never waits for the disk. Of several versions of a file that pile up only
+//! the newest is written. What must not be promised before it is on the disk (custody) waits
+//! for [`Written`].
+
+pub mod core;
+pub mod disk;
+pub mod password;
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+use anyhow::Context;
+use coop_protocol::{EntityState, LodgingLayout, PublicId, ZoneMemo, is_run_zone};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use tracing::{error, info, warn};
+
+use self::core::Core;
+use self::disk::{Parsed, ReadError};
+
+/// Version of the files. A file of an older version is brought up to date on loading
+/// ([`migrate`]); one of a newer version is left alone.
+pub const FORMAT: u32 = 1;
+/// Zones kept per world. (The game has about 60; a stranger's client can name any.)
+pub const MAX_ZONES: usize = 256;
+/// A Sounding dive's rooms are forgotten after this long empty (seconds): dives never return.
+pub const RUN_ZONE_KEPT: u64 = 24 * 60 * 60;
+/// Least time between two writes of one file (requests in between share the next one).
+const WRITE_GAP: Duration = Duration::from_millis(50);
+/// How long after a failed write it is tried again.
+const RETRY: Duration = Duration::from_secs(5);
+
+/// Unix seconds.
+pub fn now() -> u64 {
+    now_ms() / 1000
+}
+
+/// Unix milliseconds.
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Random, never 0.
+pub fn random_id() -> u64 {
+    loop {
+        // No source of randomness: nothing sensible can go on (ids would repeat).
+        match getrandom::u64() {
+            Ok(0) => {}
+            Ok(n) => return n,
+            Err(e) => panic!("the system has no randomness: {e}"),
+        }
+    }
+}
+
+/// How a host set the store up.
+#[derive(Debug, Clone)]
+pub struct Config {
+    pub dir: PathBuf,
+    /// Worlds kept at most; others are only relayed.
+    pub max_worlds: usize,
+    /// Delete worlds nobody visited for this many days (`None`: never).
+    pub expire_days: Option<u32>,
+}
+
+impl Config {
+    pub fn new(dir: impl Into<PathBuf>) -> Self {
+        Self {
+            dir: dir.into(),
+            max_worlds: 1000,
+            expire_days: None,
+        }
+    }
+}
+
+/// The shared state of one zone.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ZoneRecord {
+    pub zone: String,
+    pub seed: u64,
+    pub entities: Vec<EntityState>,
+    pub props: BTreeMap<String, u8>,
+    pub memos: Vec<ZoneMemo>,
+    /// When its last player left (Unix milliseconds); while somebody is in it, when this was
+    /// saved.
+    pub emptied_ms: u64,
+}
+
+impl ZoneRecord {
+    /// Makes the record safe to write and to come back to with nobody there: numbers JSON can't
+    /// hold become 0 (they would make the whole file unreadable), and a sealed boss arena is
+    /// open again (nobody is left inside to fight).
+    pub fn settle(&mut self) {
+        for e in &mut self.entities {
+            let ai = &mut e.ai;
+            for f in e
+                .pos
+                .iter_mut()
+                .chain(&mut e.vel)
+                .chain(&mut ai.aim)
+                .chain([&mut ai.t, &mut ai.cd])
+            {
+                if !f.is_finite() {
+                    *f = 0.0;
+                }
+            }
+        }
+        unseal(&self.zone, &mut self.props);
+    }
+}
+
+/// Opens sealed boss arenas (prop state 2; in the rooms of a dive a state is a vote instead).
+pub fn unseal(zone: &str, props: &mut BTreeMap<String, u8>) {
+    if !is_run_zone(zone) {
+        for state in props.values_mut().filter(|s| **s == 2) {
+            *state = 1;
+        }
+    }
+}
+
+/// Whether a zone's state is kept at all: not a lodging (it is its owner's, `rooms/`, and named
+/// after a connection) nor a trial run (over when everyone has left).
+pub fn is_kept_zone(zone: &str) -> bool {
+    !zone.is_empty() && !zone.starts_with("lodge-") && !zone.starts_with("trial-")
+}
+
+/// One player's lodging.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RoomRecord {
+    pub owner: PublicId,
+    pub layout: LodgingLayout,
+}
+
+/// A world as read from the disk.
+#[derive(Debug, Default)]
+pub struct Loaded {
+    pub core: Core,
+    pub zones: Vec<ZoneRecord>,
+    pub rooms: Vec<RoomRecord>,
+}
+
+/// Why a world isn't kept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NotKept {
+    /// The server has as many worlds as it may.
+    Full,
+    /// Its files are from a newer version or can't be read.
+    Unreadable,
+}
+
+/// One file of a world.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum FileId {
+    Core,
+    Zone(String),
+    Room(PublicId),
+}
+
+impl FileId {
+    fn path(&self, world: &Path) -> PathBuf {
+        match self {
+            FileId::Core => world.join("core.json"),
+            FileId::Zone(z) => world.join("zones").join(format!("z-{z}.json")),
+            FileId::Room(p) => world.join("rooms").join(format!("{p}.json")),
+        }
+    }
+}
+
+/// A new version of a file.
+#[derive(Debug, Clone)]
+pub enum Doc {
+    Core(Arc<Core>),
+    Zone(Box<ZoneRecord>),
+    Room(Box<RoomRecord>),
+    /// The file goes.
+    Gone,
+}
+
+/// Something the writer reports.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Written {
+    /// Version `seq` (and all before) of this file is on the disk.
+    Done {
+        world: String,
+        file: FileId,
+        seq: u64,
+    },
+    /// The disk began (`true`) or stopped refusing writes.
+    Trouble(bool),
+}
+
+struct Job {
+    doc: Doc,
+    seq: u64,
+    /// Not before this moment.
+    due: Instant,
+}
+
+#[derive(Default)]
+struct Queue {
+    jobs: HashMap<(String, FileId), Job>,
+    /// The file being written.
+    busy: Option<(String, FileId)>,
+    last: HashMap<(String, FileId), Instant>,
+    /// Files whose last write failed.
+    failing: HashSet<(String, FileId)>,
+    closing: bool,
+}
+
+type Report = Box<dyn Fn(Written) + Send + Sync>;
+
+struct Shared {
+    queue: Mutex<Queue>,
+    wake: Condvar,
+    report: Mutex<Option<Report>>,
+    /// Test hook: every write fails, as on a full disk.
+    broken: std::sync::atomic::AtomicBool,
+}
+
+impl Shared {
+    fn lock(&self) -> MutexGuard<'_, Queue> {
+        self.queue.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn report(&self, w: Written) {
+        let r = self.report.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(r) = &*r {
+            r(w);
+        }
+    }
+}
+
+pub struct Store {
+    cfg: Config,
+    pub server_id: u64,
+    shared: Arc<Shared>,
+    writer: Mutex<Option<std::thread::JoinHandle<()>>>,
+    /// Codes of the worlds that have a folder (or are about to).
+    worlds: Mutex<HashSet<String>>,
+    /// Held as long as the store lives, so no second server uses the folder.
+    _lock: std::fs::File,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct ServerFile {
+    server_id: u64,
+}
+
+/// Every file is an object with its version first.
+#[derive(Serialize)]
+struct Envelope<'a, T> {
+    format: u32,
+    data: &'a T,
+}
+
+fn to_json<T: Serialize>(data: &T) -> Result<Vec<u8>, serde_json::Error> {
+    let mut b = serde_json::to_vec(&Envelope {
+        format: FORMAT,
+        data,
+    })?;
+    b.push(b'\n');
+    Ok(b)
+}
+
+/// Brings the contents of a file of version `from` up to [`FORMAT`], step by step.
+fn migrate(from: u32, data: serde_json::Value) -> Result<serde_json::Value, String> {
+    match from {
+        // 2 => step from 1 to 2, and so on, falling through to the newest.
+        FORMAT => Ok(data),
+        other => Err(format!("unknown format {other}")),
+    }
+}
+
+fn from_json<T: DeserializeOwned>(bytes: &[u8]) -> Parsed<T> {
+    #[derive(Deserialize)]
+    struct Raw {
+        format: u32,
+        data: serde_json::Value,
+    }
+    // The version alone first: a newer file may look different otherwise.
+    #[derive(Deserialize)]
+    struct Version {
+        format: u32,
+    }
+    match serde_json::from_slice::<Version>(bytes) {
+        Ok(v) if v.format > FORMAT => return Parsed::Newer(v.format),
+        Ok(_) => {}
+        Err(e) => return Parsed::Bad(e.to_string()),
+    }
+    let raw: Raw = match serde_json::from_slice(bytes) {
+        Ok(r) => r,
+        Err(e) => return Parsed::Bad(e.to_string()),
+    };
+    match migrate(raw.format, raw.data).map(serde_json::from_value) {
+        Ok(Ok(v)) => Parsed::Ok(v),
+        Ok(Err(e)) => Parsed::Bad(e.to_string()),
+        Err(e) => Parsed::Bad(e),
+    }
+}
+
+impl Store {
+    /// Opens (or makes) the data folder and starts the writer. Fails when the folder can't be
+    /// written to or another server is using it.
+    pub fn open(cfg: Config) -> anyhow::Result<Self> {
+        let dir = &cfg.dir;
+        disk::make_dir(&dir.join("worlds"))
+            .with_context(|| format!("can't make the data folder {}", dir.display()))?;
+        let lock = std::fs::File::options()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(dir.join("lock"))
+            .with_context(|| format!("can't write to the data folder {}", dir.display()))?;
+        match lock.try_lock() {
+            Ok(()) => {}
+            Err(std::fs::TryLockError::WouldBlock) => {
+                anyhow::bail!("another server is using the data folder {}", dir.display())
+            }
+            // (Some network file systems have no locks.)
+            Err(std::fs::TryLockError::Error(e)) => warn!("can't lock the data folder: {e}"),
+        }
+        let path = dir.join("server.json");
+        let server_id = match disk::read(&path, from_json::<ServerFile>) {
+            Ok((f, _)) if f.server_id != 0 => f.server_id,
+            Err(ReadError::Io(e)) => {
+                return Err(e).with_context(|| format!("can't read {}", path.display()));
+            }
+            Err(ReadError::Newer(v)) => {
+                anyhow::bail!(
+                    "the data folder {} was written by a newer server (format {v}, this one knows {FORMAT})",
+                    dir.display()
+                )
+            }
+            _ => random_id(),
+        };
+        // (Written every time: it tells at once whether the folder takes files.)
+        disk::write(&path, &to_json(&ServerFile { server_id })?)
+            .with_context(|| format!("can't write to the data folder {}", dir.display()))?;
+        let mut worlds = HashSet::new();
+        for e in std::fs::read_dir(dir.join("worlds"))?.flatten() {
+            if let Some(code) = e.file_name().to_str().and_then(|n| n.strip_prefix("w-")) {
+                worlds.insert(code.to_owned());
+            }
+        }
+        info!(dir = %dir.display(), worlds = worlds.len(), "keeping worlds");
+        let shared = Arc::new(Shared {
+            queue: Mutex::default(),
+            wake: Condvar::new(),
+            report: Mutex::new(None),
+            broken: false.into(),
+        });
+        let writer = std::thread::Builder::new().name("store".into()).spawn({
+            let (shared, dir) = (shared.clone(), dir.join("worlds"));
+            move || write_all(&shared, &dir)
+        })?;
+        Ok(Self {
+            server_id,
+            shared,
+            writer: Mutex::new(Some(writer)),
+            worlds: Mutex::new(worlds),
+            _lock: lock,
+            cfg,
+        })
+    }
+
+    /// Who hears about finished writes (from the writer's thread).
+    pub fn on_written(&self, f: impl Fn(Written) + Send + Sync + 'static) {
+        *self.shared.report.lock().unwrap_or_else(|e| e.into_inner()) = Some(Box::new(f));
+    }
+
+    fn world_dir(&self, code: &str) -> PathBuf {
+        self.cfg.dir.join("worlds").join(folder(code))
+    }
+
+    /// Reads a world, or makes a new one if there is none and there is room. Slow (disk): never
+    /// under the hub's lock.
+    pub fn load(&self, code: &str) -> Result<Loaded, NotKept> {
+        let dir = self.world_dir(code);
+        let core = match disk::read(&FileId::Core.path(&dir), from_json::<Core>) {
+            Ok((mut core, _)) => {
+                if core.code != code {
+                    warn!(world = code, was = %core.code, "world was renamed: its players are strangers to it");
+                    core.code = code.to_owned();
+                }
+                core
+            }
+            Err(ReadError::Missing) if disk::was_set_aside(&FileId::Core.path(&dir)) => {
+                // Its people and their goods may be saved yet: the host decides.
+                error!(
+                    world = code,
+                    dir = %dir.display(),
+                    "not kept: core.json can't be read and was set aside. Put a good copy in its \
+                     place, or move the whole folder away to begin anew."
+                );
+                return Err(NotKept::Unreadable);
+            }
+            Err(ReadError::Missing) => {
+                let mut worlds = self.worlds.lock().unwrap_or_else(|e| e.into_inner());
+                if !worlds.contains(code) && worlds.len() >= self.cfg.max_worlds {
+                    warn!(
+                        world = code,
+                        max = self.cfg.max_worlds,
+                        "not kept: too many worlds"
+                    );
+                    return Err(NotKept::Full);
+                }
+                worlds.insert(code.to_owned());
+                Core {
+                    code: code.to_owned(),
+                    world_id: random_id(),
+                    since: now(),
+                    ..Default::default()
+                }
+            }
+            Err(e) => {
+                error!(world = code, "not kept, its files are left alone: {e:?}");
+                return Err(NotKept::Unreadable);
+            }
+        };
+        let mut out = Loaded {
+            core,
+            ..Default::default()
+        };
+        for path in files_in(&dir.join("zones")) {
+            // (A zone that can't be read starts fresh; the file is set aside.)
+            match disk::read(&path, from_json::<ZoneRecord>) {
+                Ok((mut z, _)) => {
+                    if FileId::Zone(z.zone.clone()).path(&dir) != path || !is_kept_zone(&z.zone) {
+                        warn!(file = %path.display(), "not a zone of this name; ignored");
+                        continue;
+                    }
+                    if is_run_zone(&z.zone) && z.emptied_ms / 1000 + RUN_ZONE_KEPT < now() {
+                        disk::remove(&path).ok();
+                        continue;
+                    }
+                    z.settle();
+                    out.zones.push(z);
+                }
+                Err(e @ (ReadError::Newer(_) | ReadError::Io(_))) => {
+                    error!(file = %path.display(), "world not kept: {e:?}");
+                    return Err(NotKept::Unreadable);
+                }
+                Err(e) => error!(file = %path.display(), "zone starts fresh: {e:?}"),
+            }
+        }
+        for path in files_in(&dir.join("rooms")) {
+            match disk::read(&path, from_json::<RoomRecord>) {
+                Ok((r, _)) if FileId::Room(r.owner).path(&dir) == path => out.rooms.push(r),
+                Ok(_) => warn!(file = %path.display(), "not a room of this name; ignored"),
+                Err(e @ (ReadError::Newer(_) | ReadError::Io(_))) => {
+                    error!(file = %path.display(), "world not kept: {e:?}");
+                    return Err(NotKept::Unreadable);
+                }
+                Err(e) => error!(file = %path.display(), "room unreadable: {e:?}"),
+            }
+        }
+        Ok(out)
+    }
+
+    /// Queues version `seq` of a file. Returns at once.
+    pub fn write(&self, world: &str, file: FileId, doc: Doc, seq: u64) {
+        let key = (world.to_owned(), file);
+        let mut q = self.shared.lock();
+        let now = Instant::now();
+        let due = q.last.get(&key).map_or(now, |t| (*t + WRITE_GAP).max(now));
+        // While the disk refuses, a newer version waits for the next try like the old one.
+        let due = match q.jobs.get(&key) {
+            Some(j) if q.failing.contains(&key) => j.due,
+            _ => due,
+        };
+        q.jobs.insert(key, Job { doc, seq, due });
+        self.shared.wake.notify_all();
+    }
+
+    /// Whether anything of this world is still to be written.
+    pub fn is_writing(&self, world: &str) -> bool {
+        let q = self.shared.lock();
+        q.busy.as_ref().is_some_and(|(w, _)| w == world) || q.jobs.keys().any(|(w, _)| w == world)
+    }
+
+    /// Forgets a world that never reached the disk.
+    pub fn forget(&self, world: &str) {
+        if !self.world_dir(world).exists() {
+            self.worlds
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .remove(world);
+        }
+    }
+
+    /// Deletes worlds nobody visited for as long as the host allows; `in_use` are left alone.
+    /// Slow (disk).
+    pub fn expire(&self, in_use: impl Fn(&str) -> bool) {
+        let Some(days) = self.cfg.expire_days else {
+            return;
+        };
+        let codes: Vec<String> = {
+            let w = self.worlds.lock().unwrap_or_else(|e| e.into_inner());
+            w.iter().cloned().collect()
+        };
+        for code in codes.into_iter().filter(|c| !in_use(c)) {
+            let dir = self.world_dir(&code);
+            let Ok((core, _)) = disk::read(&FileId::Core.path(&dir), from_json::<Core>) else {
+                continue;
+            };
+            let seen = core.last_seen();
+            if seen + u64::from(days) * 86_400 >= now() {
+                continue;
+            }
+            match std::fs::remove_dir_all(&dir) {
+                Ok(()) => {
+                    info!(world = %code, days, "deleted: nobody was here for so long");
+                    self.worlds
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .remove(&code);
+                }
+                Err(e) => warn!(world = %code, "can't delete: {e}"),
+            }
+        }
+    }
+
+    /// Test hook: a switch that makes every write fail, as on a full disk.
+    #[doc(hidden)]
+    pub fn breaker(&self) -> impl Fn(bool) + Send + Sync + 'static {
+        let shared = self.shared.clone();
+        move |on| {
+            shared
+                .broken
+                .store(on, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// Writes what is queued (each file is tried once more) and stops the writer.
+    pub fn close(&self) {
+        self.shared.lock().closing = true;
+        self.shared.wake.notify_all();
+        let w = self.writer.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(w) = w {
+            let _ = w.join();
+        }
+    }
+}
+
+impl Drop for Store {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+/// A world's folder. Codes are `[a-z0-9_-]`, at most 32 long (`normalize_world_code`), so they
+/// can't leave the folder; the prefix keeps clear of names Windows reserves (`con`, `aux`).
+fn folder(code: &str) -> String {
+    debug_assert_eq!(coop_protocol::normalize_world_code(code), code);
+    format!("w-{code}")
+}
+
+/// The current files in a folder; one of which only a backup is left counts too.
+fn files_in(dir: &Path) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            let stem = name
+                .strip_suffix(".json")
+                .or_else(|| name.strip_suffix(".json.prev"))?;
+            Some(dir.join(format!("{stem}.json")))
+        })
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// The writer's thread.
+fn write_all(shared: &Shared, dir: &Path) {
+    loop {
+        let (key, job) = {
+            let mut q = shared.lock();
+            loop {
+                let now = Instant::now();
+                let next = q
+                    .jobs
+                    .iter()
+                    .min_by_key(|(_, j)| j.due)
+                    .map(|(k, j)| (k.clone(), j.due));
+                match next {
+                    Some((key, due)) if due <= now || q.closing => {
+                        if let Some(job) = q.jobs.remove(&key) {
+                            q.busy = Some(key.clone());
+                            break (key, job);
+                        }
+                    }
+                    Some((_, due)) => {
+                        q = shared
+                            .wake
+                            .wait_timeout(q, due - now)
+                            .unwrap_or_else(|e| e.into_inner())
+                            .0;
+                    }
+                    None if q.closing => return,
+                    None => {
+                        // (Nothing to do: no need to remember when what was written.)
+                        q.last.clear();
+                        q = shared.wake.wait(q).unwrap_or_else(|e| e.into_inner());
+                    }
+                }
+            }
+        };
+        let path = key.1.path(&dir.join(folder(&key.0)));
+        let result = if shared.broken.load(std::sync::atomic::Ordering::Relaxed) {
+            Err(std::io::Error::other("test: the disk is full"))
+        } else {
+            match &job.doc {
+                Doc::Core(c) => to_json(&**c)
+                    .map_err(Into::into)
+                    .and_then(|b| disk::write(&path, &b)),
+                Doc::Zone(z) => to_json(&**z)
+                    .map_err(Into::into)
+                    .and_then(|b| disk::write(&path, &b)),
+                Doc::Room(r) => to_json(&**r)
+                    .map_err(Into::into)
+                    .and_then(|b| disk::write(&path, &b)),
+                Doc::Gone => disk::remove(&path),
+            }
+        };
+        let mut trouble = None;
+        let mut done = None;
+        {
+            let mut q = shared.lock();
+            q.busy = None;
+            match result {
+                Ok(()) => {
+                    q.last.insert(key.clone(), Instant::now());
+                    if q.failing.remove(&key) && q.failing.is_empty() {
+                        info!("the disk takes writes again");
+                        trouble = Some(false);
+                    }
+                    done = Some(Written::Done {
+                        world: key.0,
+                        file: key.1,
+                        seq: job.seq,
+                    });
+                }
+                Err(e) => {
+                    if q.failing.is_empty() {
+                        error!(file = %path.display(), "can't save: {e}; trying again every {RETRY:?}");
+                        trouble = Some(true);
+                    }
+                    q.failing.insert(key.clone());
+                    if q.closing {
+                        error!(file = %path.display(), "not saved: {e}");
+                    } else {
+                        let due = Instant::now() + RETRY;
+                        // A newer version that came meanwhile takes its place.
+                        q.jobs
+                            .entry(key)
+                            .and_modify(|j| j.due = due)
+                            .or_insert(Job { due, ..job });
+                    }
+                }
+            }
+        }
+        if let Some(d) = done {
+            shared.report(d);
+        }
+        if let Some(on) = trouble {
+            shared.report(Written::Trouble(on));
+        }
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn test_dir(tag: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!(
+        "coop-store-{tag}-{}-{:x}",
+        std::process::id(),
+        random_id()
+    ));
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+#[cfg(test)]
+mod tests;

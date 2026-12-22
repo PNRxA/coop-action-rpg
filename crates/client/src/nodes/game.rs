@@ -12,6 +12,7 @@ mod companions_tab;
 mod coop;
 mod coop_event;
 mod coop_trade;
+mod custody;
 mod dev;
 mod encounter;
 mod kit;
@@ -142,6 +143,8 @@ struct Session {
     lodging: lodging::LodgingSession,
     /// Bonding, perks, petting (see `game/companions.rs`).
     companions: companions::CompanionSession,
+    /// What the server keeps: our name there, goods in its custody (see `game/custody.rs`).
+    store: custody::StoreSession,
 }
 
 impl Session {
@@ -210,6 +213,9 @@ pub struct Game {
     keys_used_frame: u64,
     /// Why the last server refused us (shown on the connect screen once the session ended).
     net_refusal: Option<String>,
+    /// This player's private key, once read (`game/custody.rs`), and what to say about it.
+    player_key: Option<coop_protocol::PlayerKey>,
+    store_note: Option<String>,
     /// The human-like player bot (`--pilot`, see `game/pilot.rs`).
     pilot: Option<pilot::PilotRun>,
     /// The dressing room (see `game/dressing.rs`).
@@ -961,12 +967,21 @@ impl Game {
     }
 
     fn save_character(&self) {
+        self.try_save_character();
+    }
+
+    /// Saves the character; `true` once it is on the disk.
+    fn try_save_character(&self) -> bool {
         if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
-            return;
+            return false;
         }
         let _span = perf::span(Sys::Save);
-        if let Err(e) = self.character.save_to(&self.save_path) {
-            godot_warn!("failed to save character: {e}");
+        match self.character.save_to(&self.save_path) {
+            Ok(()) => true,
+            Err(e) => {
+                godot_warn!("failed to save character: {e}");
+                false
+            }
         }
     }
 
@@ -999,6 +1014,12 @@ impl Game {
         super::display::adopt_world(&mut world_root);
         let mut host = self.base().clone().upcast::<Node>();
         self.captions = Some(super::captions::Captions::new(&mut host));
+        let (world, who) = if url.is_some() {
+            self.store_identity(&world)
+        } else {
+            (world, Default::default())
+        };
+        let world_code = normalize_world_code(&world);
         let zone = travel::ZoneFlow::new(&mut world_root, &world, &self.save_path);
         let level = zone.level();
 
@@ -1050,7 +1071,6 @@ impl Game {
         let coop = coop::CoopSession::new(&mut world_root);
         let trials = trials::TrialSession::new(&mut world_root);
         let lodging = lodging::LodgingSession::new(&mut world_root);
-        let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
             godot_print!(
                 "[net] connecting to {u} world '{world_code}' (zone '{}')",
@@ -1063,6 +1083,7 @@ impl Game {
                     name: self.character.name.clone(),
                     world: world_code.clone(),
                     appearance: look.clone(),
+                    who,
                 },
             )
         });
@@ -1125,6 +1146,7 @@ impl Game {
             trials,
             lodging,
             companions: Default::default(),
+            store: Default::default(),
         };
         self.ranged_test_weapon(&mut s);
         self.kit_refresh(&mut s);
@@ -1497,6 +1519,7 @@ impl Game {
                     return;
                 }
                 s.net = None;
+                s.store = Default::default();
                 s.my_id = None;
                 s.authority = None;
                 for (_, mut r) in std::mem::take(&mut s.remotes) {
@@ -1558,6 +1581,7 @@ impl Game {
                 // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer
                 // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
                 s.toast(format!("Joined world '{}'", w.world));
+                self.store_on_welcome(s, w.store, w.who);
             }
             ServerMsg::Rejected(reason) => {
                 godot_print!("[net] rejected: {reason:?}");
@@ -1566,6 +1590,12 @@ impl Game {
                         crate::net::version_refusal(server, PROTOCOL_VERSION)
                     }
                     coop_protocol::RejectReason::NotJoined => "The server refused the join".into(),
+                    coop_protocol::RejectReason::Password { given: false } => {
+                        "This world has a password. Type it after its name: name#password".into()
+                    }
+                    coop_protocol::RejectReason::Password { given: true } => {
+                        "That isn't this world's password".into()
+                    }
                 };
                 // Back to the connect screen with the reason (not a session that carries on
                 // offline under a "connection lost" toast: the server closes the socket next).
@@ -1649,6 +1679,14 @@ impl Game {
                 self.on_party(s, members);
                 self.trials_on_party(s);
             }
+            msg @ (ServerMsg::StoreAnswer { .. }
+            | ServerMsg::Delivery(_)
+            | ServerMsg::DeliveriesDone { .. }
+            | ServerMsg::Shelf { .. }
+            | ServerMsg::StoreChanged(_)
+            | ServerMsg::ZoneMemo(_)
+            | ServerMsg::StoredLodging { .. }
+            | ServerMsg::WorldPage(_)) => self.store_on_msg(s, msg),
             // Unpacked by the network thread (`net.rs`).
             ServerMsg::Bundle { .. } => {}
             ServerMsg::AuthorityChanged { authority } => {

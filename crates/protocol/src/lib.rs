@@ -10,17 +10,23 @@ pub mod appearance;
 pub mod codec;
 pub mod items;
 pub mod messages;
+pub mod store;
 
 pub use appearance::{
     APPEARANCE_FORMAT, Appearance, MAX_COMPANION_NAME, PartRef, Rgba8, Slot, Style,
 };
-pub use codec::{CodecError, decode, encode};
+pub use codec::{CodecError, decode, encode, hello_version};
 pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
     AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo, LODGING_MAX_ITEMS,
     LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingItem,
     LodgingLayout, LodgingMsg, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState,
     RejectReason, ServerMsg, TradeStep, TrialSnap, Welcome, ZoneWelcome,
+};
+
+pub use store::{
+    Delivery, Goods, Held, Identity, KnownPlayer, Place, PlayerKey, PublicId, StoreAnswer,
+    StoreInfo, StoreOp, StoreRefusal, StoreReq, StoreState, WorldPage, WorldPassword, ZoneMemo,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
@@ -44,7 +50,12 @@ pub use messages::{
 /// `GameEvent::Companion` (zone).
 /// v20: act 6 content, no message changed: the Sounding's room pool and rosters, which every
 /// client builds from the room's id alone, so mixed builds would stand in different rooms.
-pub const PROTOCOL_VERSION: u16 = 20;
+/// v21: stored worlds (`store.rs`): `Hello::who`, `Welcome::{store, who}`,
+/// `ZoneWelcome::{seed, memos}`, `PartyMember::who`, `RejectReason::Password`,
+/// `ClientMsg::{Store, StoreConfirm, StoreLook, ZoneMemo, KeepLodging, KnockStored, AskWorld}`,
+/// `ServerMsg::{StoreAnswer, Delivery, DeliveriesDone, Shelf, StoreChanged, ZoneMemo,
+/// StoredLodging, WorldPage}`.
+pub const PROTOCOL_VERSION: u16 = 21;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

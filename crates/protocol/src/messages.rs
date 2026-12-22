@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::appearance::Appearance;
 use crate::items::Rarity;
+use crate::store::{
+    Delivery, Held, Identity, Place, PublicId, StoreAnswer, StoreInfo, StoreReq, WorldPage,
+    ZoneMemo,
+};
 
 /// Server-assigned player id, unique for the lifetime of the server process.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -86,6 +90,7 @@ pub struct PlayerState {
 
 /// State of one world entity, simulated by the world's authority client.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct EntityState {
     pub id: EntityId,
     /// Entity kind id in the client-side catalogue (e.g. which enemy type).
@@ -120,6 +125,7 @@ pub struct EntityState {
 /// the state machine needs to continue seamlessly on another client after an authority
 /// hand-over.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct EnemyAi {
     /// State id (`coop_client::logic::enemy_ai::Mode`).
     pub mode: u8,
@@ -548,6 +554,7 @@ pub enum LodgingMsg {
 /// A lodging as its owner arranged it (`LodgingMsg::Layout`). Everything is a client-side id;
 /// receivers clamp counts and positions and skip what they don't know.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct LodgingLayout {
     /// Counts the owner's changes (newer wins).
     pub rev: u32,
@@ -568,6 +575,7 @@ pub struct LodgingLayout {
 /// One placed furnishing: catalogue id, grid cell of its bottom-left corner, flags (bit 0
 /// flipped, bit 1 turned), item ids it displays, text it shows (a mannequin's outfit code).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct LodgingItem {
     pub id: u16,
     pub x: u8,
@@ -691,6 +699,9 @@ pub struct PartyMember {
     pub name: String,
     /// Normalised zone id (`""` until the client sent its first `SetZone`).
     pub zone: String,
+    // ---- Protocol v21: stored worlds ----
+    /// Who they are across visits ([`PublicId::NONE`]: a client that sent no key).
+    pub who: PublicId,
 }
 
 /// Server's answer to `SetZone`: the zone you are now in. Zone-scoped traffic (player states,
@@ -713,6 +724,13 @@ pub struct ZoneWelcome {
     /// authority continues from it (the dead stay dead until someone rests; an enemy with a
     /// finite countdown in `EnemyAi::t` had it running meanwhile).
     pub empty_secs: f32,
+    // ---- Protocol v21: stored worlds ----
+    /// A random number of this zone's current population: new when the zone is first visited
+    /// and when a rest renews it while empty, else the same for everyone and across restarts.
+    /// Whatever a client rolls for the zone's foes (elites, rare ones) starts from it.
+    pub seed: u64,
+    /// What the zone's authorities asked the server to remember ([`crate::ClientMsg::ZoneMemo`]).
+    pub memos: Vec<ZoneMemo>,
 }
 
 /// Server's answer to a successful `Hello`.
@@ -731,12 +749,24 @@ pub struct Welcome {
     /// rotations (shop stock, bounties) from it, so a party agrees on "today" whatever their
     /// own clocks and time zones say.
     pub server_time: u64,
+    // ---- Protocol v21: stored worlds ----
+    /// Whether the server keeps this world.
+    pub store: StoreInfo,
+    /// Who you are in this world, to everybody else.
+    pub who: PublicId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RejectReason {
-    VersionMismatch { server: u16 },
+    VersionMismatch {
+        server: u16,
+    },
     NotJoined,
+    // ---- Protocol v21 ----
+    /// The world has a password: none was given, or another one (`given`).
+    Password {
+        given: bool,
+    },
 }
 
 /// Client → server.
@@ -748,6 +778,8 @@ pub enum ClientMsg {
         name: String,
         world: String,
         appearance: Appearance,
+        // ---- Protocol v21 ----
+        who: Identity,
     },
     /// Own character snapshot (latest-wins).
     State(PlayerState),
@@ -763,6 +795,28 @@ pub enum ClientMsg {
     /// Move to another zone of the same world on this connection (in-place; no reconnect).
     /// Answered with `ServerMsg::ZoneWelcome`. Clients start in zone `""`.
     SetZone { zone: String },
+    // ---- Protocol v21: stored worlds (`store.rs`, docs/WORLD_STORE.md) ----
+    /// Hand goods to the server, take or move them. Answered with `ServerMsg::StoreAnswer` once
+    /// it is on the server's disk; not at all while the world isn't kept (ask again later).
+    Store(StoreReq),
+    /// The goods of these deliveries are in the sender's *saved* character. Answered with
+    /// `ServerMsg::DeliveriesDone`.
+    StoreConfirm { ids: Vec<u64> },
+    /// Look into a place: answered with `ServerMsg::Shelf` now and, with `watch`, on every
+    /// change until the next `StoreLook` for it without. (Your own waiting parcels are always
+    /// watched.)
+    StoreLook { place: Place, watch: bool },
+    /// The zone's authority: something the next one must know. Kept with the zone, relayed to
+    /// the others in it as `ServerMsg::ZoneMemo`.
+    ZoneMemo(ZoneMemo),
+    /// Your lodging as it is now, for visitors while you are away. Sent on joining and when a
+    /// change has settled.
+    KeepLodging(LodgingLayout),
+    /// Knock at the lodging of a player who isn't here; answered with
+    /// `ServerMsg::StoredLodging`.
+    KnockStored { owner: PublicId },
+    /// Who belongs to this world? Answered with `ServerMsg::WorldPage`.
+    AskWorld,
 }
 
 /// Server → client.
@@ -809,6 +863,37 @@ pub enum ServerMsg {
     Bundle {
         frames: Vec<Vec<u8>>,
     },
+    // ---- Protocol v21: stored worlds (`store.rs`, docs/WORLD_STORE.md) ----
+    /// The final answer to the request `id`.
+    StoreAnswer {
+        id: u64,
+        answer: StoreAnswer,
+    },
+    /// Goods for you: save them, then `ClientMsg::StoreConfirm`. Comes again on every join
+    /// until then.
+    Delivery(Delivery),
+    /// The server has forgotten these deliveries for good; so may you.
+    DeliveriesDone {
+        ids: Vec<u64>,
+    },
+    /// What lies in a place.
+    Shelf {
+        place: Place,
+        held: Vec<Held>,
+    },
+    /// The state of the store changed (the disk filled up, or works again). On
+    /// `StoreState::Kept`, send unanswered requests again.
+    StoreChanged(StoreInfo),
+    ZoneMemo(ZoneMemo),
+    /// The stored lodging of `owner`; `None` with the reason (as `LodgingMsg::Refused`) if its
+    /// door isn't open to you, 255 if there is none.
+    StoredLodging {
+        owner: PublicId,
+        name: String,
+        layout: Option<LodgingLayout>,
+        reason: u8,
+    },
+    WorldPage(WorldPage),
 }
 
 impl ClientMsg {

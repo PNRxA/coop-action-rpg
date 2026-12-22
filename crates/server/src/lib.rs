@@ -12,6 +12,7 @@
 mod hub;
 mod interest;
 mod outbox;
+pub mod store;
 
 use std::future::Future;
 use std::net::SocketAddr;
@@ -19,8 +20,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use coop_protocol::{
-    ClientMsg, PROTOCOL_VERSION, RejectReason, ServerMsg, decode, encode, normalize_player_name,
-    normalize_world_code,
+    ClientMsg, PROTOCOL_VERSION, RejectReason, ServerMsg, decode, encode, hello_version,
+    normalize_player_name, normalize_world_code,
 };
 use futures_util::{SinkExt, StreamExt};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -109,10 +110,38 @@ pub async fn serve_with(
     shutdown: impl Future<Output = ()>,
     limits: Limits,
 ) -> anyhow::Result<()> {
-    let hub = Arc::new(Hub::default());
+    serve_stored(listener, shutdown, limits, None).await
+}
+
+/// How often changed zones are written and empty worlds put away.
+const UPKEEP: Duration = Duration::from_secs(1);
+/// How often worlds are checked for expiry (`store::Config::expire_days`).
+const EXPIRY: Duration = Duration::from_secs(6 * 60 * 60);
+
+/// [`serve_with`], keeping the worlds in `store` (`None`: a plain relay). Everything is on the
+/// disk when it returns.
+pub async fn serve_stored(
+    listener: TcpListener,
+    shutdown: impl Future<Output = ()>,
+    limits: Limits,
+    store: Option<store::Store>,
+) -> anyhow::Result<()> {
+    let store = store.map(Arc::new);
+    let hub = Arc::new(Hub::new(store.clone()));
+    if let Some(store) = &store {
+        let weak = Arc::downgrade(&hub);
+        store.on_written(move |w| {
+            if let Some(hub) = weak.upgrade() {
+                hub.written(w);
+            }
+        });
+    }
     let slots = Arc::new(tokio::sync::Semaphore::new(limits.max_connections.max(1)));
     let (stop_tx, stop_rx) = watch::channel(false);
     let mut tasks = JoinSet::new();
+    let mut upkeep = tokio::time::interval(UPKEEP);
+    upkeep.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut expiry = tokio::time::interval(EXPIRY);
     info!(addr = %listener.local_addr()?, "relay listening");
     tokio::pin!(shutdown);
     loop {
@@ -140,6 +169,11 @@ pub async fn serve_with(
                     }
                 });
             }
+            _ = upkeep.tick(), if store.is_some() => hub.upkeep(),
+            _ = expiry.tick(), if store.is_some() => {
+                let hub = hub.clone();
+                tokio::spawn(async move { hub.expire().await });
+            }
             // Reap finished connection tasks so the set does not grow forever.
             Some(_) = tasks.join_next(), if !tasks.is_empty() => {}
         }
@@ -158,6 +192,10 @@ pub async fn serve_with(
             "connections still open after the grace period; dropping them"
         );
         tasks.shutdown().await;
+    }
+    if let Some(store) = store {
+        hub.upkeep();
+        tokio::task::spawn_blocking(move || store.close()).await?;
     }
     info!("shut down");
     Ok(())
@@ -241,6 +279,18 @@ fn encode_server(msg: &ServerMsg) -> Option<Vec<u8>> {
     }
 }
 
+/// Says why, and closes.
+async fn reject(
+    sink: &mut (impl futures_util::Sink<Message, Error = tokio_tungstenite::tungstenite::Error> + Unpin),
+    why: RejectReason,
+) -> anyhow::Result<()> {
+    if let Some(b) = encode_server(&ServerMsg::Rejected(why)) {
+        sink.send(Message::Binary(b.into())).await?;
+    }
+    sink.close().await.ok();
+    Ok(())
+}
+
 async fn handle_connection(
     hub: Arc<Hub>,
     stream: TcpStream,
@@ -278,7 +328,12 @@ async fn handle_connection(
     let hello = tokio::time::timeout(HELLO_TIMEOUT, async {
         while let Some(frame) = source.next().await {
             match frame? {
-                Message::Binary(bytes) => return Ok(Some(decode::<ClientMsg>(&bytes)?)),
+                // The version first: another version's `Hello` may not decode as a whole, and its
+                // player should read that, not "connection lost".
+                Message::Binary(bytes) => match hello_version(&bytes) {
+                    Some(v) if v != announced_version() => return Ok(Some(Err(v))),
+                    _ => return Ok(Some(Ok(decode::<ClientMsg>(&bytes)?))),
+                },
                 Message::Close(_) => return Ok(None),
                 _ => continue,
             }
@@ -287,42 +342,76 @@ async fn handle_connection(
     })
     .await??;
 
-    let (name, world, appearance) = match hello {
-        Some(ClientMsg::Hello {
-            version,
-            name,
-            world,
-            appearance,
-        }) => {
-            if version != announced_version() {
-                let reject = RejectReason::VersionMismatch {
-                    server: announced_version(),
-                };
-                if let Some(b) = encode_server(&ServerMsg::Rejected(reject)) {
-                    sink.send(Message::Binary(b.into())).await?;
-                }
-                sink.close().await.ok();
-                info!(%peer, version, "rejected: protocol version mismatch");
-                return Ok(());
-            }
-            (name, world, appearance)
-        }
-        Some(_) => {
-            if let Some(b) = encode_server(&ServerMsg::Rejected(RejectReason::NotJoined)) {
-                sink.send(Message::Binary(b.into())).await?;
-            }
-            sink.close().await.ok();
-            return Ok(());
+    let hello = match hello {
+        Some(Ok(m)) => m,
+        Some(Err(version)) => {
+            info!(%peer, version, "rejected: protocol version mismatch");
+            let server = announced_version();
+            return reject(&mut sink, RejectReason::VersionMismatch { server }).await;
         }
         None => return Ok(()),
     };
-
-    let mut appearance = appearance;
+    let ClientMsg::Hello {
+        name,
+        world,
+        mut appearance,
+        who,
+        ..
+    } = hello
+    else {
+        return reject(&mut sink, RejectReason::NotJoined).await;
+    };
     appearance.sanitize();
     let outbox = Arc::new(Outbox::default());
     let world = normalize_world_code(&world);
     let name = normalize_player_name(&name);
-    let id = hub.join(&world, name.clone(), appearance, outbox.clone());
+    let password = Some(who.password.0).filter(|p| !p.is_empty());
+    let key_hash = who.key.map(|k| k.hash());
+    let mut tries = 0;
+    let id = loop {
+        let wanted = hub.open(&world).await;
+        // (Hashing a password takes a while on purpose.)
+        let (checked, new_password) = {
+            let password = password.clone();
+            tokio::task::spawn_blocking(move || match (wanted, password) {
+                (Some(w), Some(p)) if w.matches(&p) => (Ok(Some(w)), None),
+                (Some(_), p) => (Err(p.is_some()), None),
+                (None, Some(p)) if p.len() <= store::password::MAX_LEN => {
+                    (Ok(None), Some(store::password::Stored::new(&p)))
+                }
+                (None, _) => (Ok(None), None),
+            })
+            .await?
+        };
+        let checked = match checked {
+            Ok(c) => c,
+            Err(given) => {
+                info!(%peer, %world, given, "rejected: password");
+                return reject(&mut sink, RejectReason::Password { given }).await;
+            }
+        };
+        let newcomer = hub::Newcomer {
+            name: name.clone(),
+            appearance: appearance.clone(),
+            key_hash,
+            character: who.character,
+        };
+        match hub.join(
+            &world,
+            newcomer,
+            outbox.clone(),
+            checked.as_ref(),
+            new_password,
+        ) {
+            Ok(id) => break id,
+            // Put away, or given a password, since it was opened: once more.
+            Err(e) if tries < 10 => {
+                debug!(%world, "join again: {e:?}");
+                tries += 1;
+            }
+            Err(e) => anyhow::bail!("can't join {world}: {e:?}"),
+        }
+    };
     info!(%peer, player = id.0, %name, %world, "joined");
 
     // --- Writer task -----------------------------------------------------------------------

@@ -125,6 +125,7 @@ async fn main() -> anyhow::Result<()> {
                 name: format!("Crowd{i}"),
                 world: "crowd".into(),
                 appearance: Appearance::default(),
+                who: Default::default(),
             };
             let zone = ClientMsg::SetZone {
                 zone: "rootwound".into(),
