@@ -372,6 +372,10 @@ is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/r
 | `loose_bow`, `loose_arbalest`, `loose_sling` (rows `a0 a45 a90`), `sling_whirl` | release at the weapon (cell centre = weapon); the cord winding up (anchor = raised hand) |
 | `shot_hit` (`flesh`, `stone`, `shield`), `shot_stuck` (`arrow`, `bolt`), `stone_skip` (`one`, `two`, `three`), `stone_burst` | where a shot ends (drawn for one flying right; the stuck shaft's anchor is the hole), a bounce, the Shatterstone's 26 px circle |
 | `aim_dot` (`line`, `end`, `lock`) | flight preview, the 24 px bracket on an assisted target |
+| `wisp` (`calm`, `bright`), `wisp_trail`, `wisp_burst`, `wisp_out` | the wisplamp's light ([MAGIC.md](MAGIC.md), `redraw/fx_magic.py`), what it leaves, Wispburst (40 px circle), going out |
+| `needle` (rows `a0 a22 a45 a67 a90`), `knot` (`calm`, `bright`), `knot_snap` | the spindle: the shot (mirrored like the arrows), the knot on a foe, Drawtight |
+| `coal`, `smoulder` (`fresh`, `low`), `smoulder_light`, `smoulder_out`, `smoulder_flare` | the censer: the lobbed coal, the 52 px patch it leaves, its start and end, Flare-up (36 px circle). Anchor of the patch and of the flare = the middle of the patch on the ground, which is also the middle of the circle |
+| `cast_focus` (`wisplamp`, `spindle`, `censer`), `glow_bright`, `glow_gutter`, `limn_mark`, `limn_strike` | at the focus: a cast, the gold band, guttering; over a foe: limned, and struck out |
 | `tether_bead`, `plate_latch` | trials (`nodes/bead_line.rs`, `game/trials.rs`) |
 | `damage_digits` | numbers: rows `damage`, `crit`, `heal`, `player_hurt`, `mana` |
 
@@ -407,6 +411,9 @@ when present (missing ones fall back to flat colours):
   [ART_STYLE.md](ART_STYLE.md) section 15.
 - `ui/hud_quiver.png` (`redraw/ui_quiver.py`, `ui.json` entry `hud_quiver` with `cell`, `rows`, `columns`): the
   quiver of the ranged weapons, 8x12 cells, rows `arrow bolt stone`, columns `full empty last filling`.
+- `ui/hud_glow.png` (`redraw/ui_glow.py`, `ui.json` entry `hud_glow`): the glow meter of the focuses, 56x10. `rects` are the
+  cells `frame fill fill_bright fill_out`, `inner` the fill's place inside a cell (cut it to the glow's width), `gold_band` the
+  part of it that is bright; `lights.rects.<wisp|knot|coal>.<on|off>` are 8x8.
 - HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana|kindle.png`
   (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`, `HudKindleBar`); the older flat `HpBar`/`XpBar`/`CdBar`
   styles remain for the party list and menus.
