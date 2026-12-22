@@ -185,6 +185,33 @@ and Defence without a ceiling.
 | 55 | Galeborn, best | 0.7 | 1.1 | 245.3 | 21.9 | 4.80 | 3.35 | 34.30 | 3.41 |
 | 55 | Tidewrought | 1.0 | 1.8 | 158.5 | 16.1 | 3.58 | 1.94 | 22.17 | 2.51 |
 | 55 | Tidewrought, best | 0.7 | 1.0 | 291.7 | 22.8 | 5.39 | 3.46 | 40.79 | 3.56 |
+| 60 | typical | - | 3.5 | - | 6.7 | - | 1.00 | - | 1.00 |
+| 60 | best loot | - | 2.1 | - | 13.5 | - | 1.68 | - | 2.01 |
+| 60 | Tempered | - | 2.4 | - | 13.8 | - | 1.45 | - | 2.05 |
+| 60 | Tempered, best | - | 1.3 | - | 19.8 | - | 2.80 | - | 2.95 |
+| 60 | Cinderforged | - | 2.2 | - | 14.2 | - | 1.59 | - | 2.11 |
+| 60 | Cinderforged, best | - | 1.2 | - | 20.1 | - | 3.01 | - | 2.99 |
+| 60 | Galeborn | - | 2.1 | - | 14.7 | - | 1.70 | - | 2.19 |
+| 60 | Galeborn, best | - | 1.1 | - | 20.8 | - | 3.08 | - | 3.10 |
+| 60 | Tidewrought | - | 2.0 | - | 15.4 | - | 1.77 | - | 2.30 |
+| 60 | Tidewrought, best | - | 1.1 | - | 21.5 | - | 3.17 | - | 3.21 |
+| 60 | Starhung | - | 1.8 | - | 17.0 | - | 1.96 | - | 2.53 |
+| 60 | Starhung, best | - | 1.0 | - | 23.6 | - | 3.46 | - | 3.52 |
+| 65 | typical | - | 4.0 | - | 6.4 | - | 1.00 | - | 1.00 |
+| 65 | best loot | - | 2.3 | - | 13.1 | - | 1.71 | - | 2.06 |
+| 65 | Tempered | - | 2.9 | - | 12.7 | - | 1.39 | - | 2.00 |
+| 65 | Tempered, best | - | 1.5 | - | 18.2 | - | 2.67 | - | 2.87 |
+| 65 | Cinderforged | - | 2.6 | - | 13.2 | - | 1.52 | - | 2.07 |
+| 65 | Cinderforged, best | - | 1.4 | - | 18.5 | - | 2.87 | - | 2.92 |
+| 65 | Galeborn | - | 2.5 | - | 13.6 | - | 1.62 | - | 2.15 |
+| 65 | Galeborn, best | - | 1.4 | - | 19.3 | - | 2.94 | - | 3.04 |
+| 65 | Tidewrought | - | 2.4 | - | 14.3 | - | 1.69 | - | 2.25 |
+| 65 | Tidewrought, best | - | 1.3 | - | 20.0 | - | 3.03 | - | 3.15 |
+| 65 | Starhung | - | 2.1 | - | 15.7 | - | 1.87 | - | 2.46 |
+| 65 | Starhung, best | - | 1.2 | - | 22.1 | - | 3.30 | - | 3.48 |
+
+Levels 60 and 65 came later (no "before"): there a forged set counts as new, tiers II to V at item level 50 (the most a
+Combat level makes), Starhung at 58, "best" ten levels over that.
 
 `forged_gear_is_strong_not_invincible` (`logic/balance_sim.rs`) holds every tier, weapon class
 and level to it: a current tier kills 1.35-2 times as fast as typical gear of the level and
