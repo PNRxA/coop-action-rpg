@@ -150,6 +150,7 @@ impl INode for OnScreenKeyboard {
         REQUEST.with_borrow_mut(|r| *r = None);
         OPEN.set(false);
         prefs::restore_input();
+        super::hands::release();
     }
 }
 

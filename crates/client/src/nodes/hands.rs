@@ -133,7 +133,9 @@ fn menu_keys(c: &Bindings) {
         add.push(("ui_tab_next", Bind::key(']' as u32)));
     }
     // Whatever opens the pause menu also goes back.
-    add.extend(keys("menu").into_iter().map(|b| ("ui_cancel", b)));
+    let esc = Bind::key(crate::logic::bindings::keys::ESCAPE);
+    let menu = keys("menu").into_iter().filter(|b| *b != esc);
+    add.extend(menu.map(|b| ("ui_cancel", b)));
     let mut drop: Vec<(&str, Bind)> = Vec::new();
     if let Some(half) = c.pad_half() {
         // (On the left half Back goes back, not the trigger: it attacks, and Attack confirms in
@@ -168,7 +170,6 @@ fn menu_keys(c: &Bindings) {
         }
         for (a, b) in add {
             let (a, e) = (StringName::from(a), prefs::gd_event(b));
-            // (Esc is there already, for one.)
             let has = (map.action_get_events(&a).iter_shared()).any(|h| h.is_match(&e));
             if map.has_action(&a) && !has {
                 map.action_add_event(&a, &e);
@@ -176,6 +177,11 @@ fn menu_keys(c: &Bindings) {
             }
         }
     });
+}
+
+/// The game ends: lets go of the engine's objects.
+pub fn release() {
+    STATE.take();
 }
 
 /// Every frame: letters that work menus are letters while a text field has the keys.

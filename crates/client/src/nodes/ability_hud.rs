@@ -125,9 +125,10 @@ impl AbilityHud {
             f.set_editor_only(false);
             f.set_visible(false);
             f.set_mouse_filter(MouseFilter::IGNORE);
-            f.set_z_index(1);
             let mut root = q.root.clone();
             root.add_child(&f);
+            // (Under the button's glyph.)
+            root.move_child(&f, 1);
             armed.push(f);
             slot_row.add_child(&root);
             slots.push(Slot { q, shown: None });
