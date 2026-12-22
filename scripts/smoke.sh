@@ -47,6 +47,7 @@ ui-audit|240|core|every solo screen (front end, menus, stations, map, pause, HUD
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
+bounty-board|240||the notice board with real keys: hunts only for foes of places this character has been (a new one, one after the first road, one who has seen everything); online two characters with different boards
 kit|150|core|abilities solo: bar, casts, ability hits, statuses, Hearthmend, class special
 skills|150|core|skills solo: running/jumping/fighting train skills, level-up, tree node
 migrate|60|core|a version-4 save loads converted into skills
@@ -73,6 +74,7 @@ kind-slagworm|120||solo bot fights slagworms
 kind-cinderpot|120||solo bot fights cinderpots
 kind-sparkmite|120||solo bot fights sparkmites
 elite|120||every spawn elite; shielded elite seen and killed
+elite-session|240||which foes roll elite: another set in another session, the same with the same seed, others after a rest, none in the first zone; online a second player, a late joiner, two hand-overs (one after a rest) and a return to the emptied zone all agree on the elites and their seed, a rest with nobody there brings another; an authority that left before its first snapshot
 boss|300|core|Lantern Colossus solo: intro, phases, victory, gate
 boss-coop|420||Colossus co-op: late joiner, authority quits mid-fight, phases agree
 kit-coop|90||party buff, shell and party heal seen by both clients
@@ -288,6 +290,13 @@ gd() {
     *" --world-event="*) ;;
     *" -- "*) ev=(--world-event=vigil@hub:100000:60) ;;
   esac
+  # Which foes roll elite differs from session to session: every launch that does not choose a
+  # roll of its own gets the fixed one, or a fight stage would meet other foes every time.
+  # (SMOKE_ELITE_SEED=clock lets them vary, to see which stages mind.)
+  case " $* " in
+    *" --elite-seed="*) ;;
+    *" -- "*) ev+=(--elite-seed="${SMOKE_ELITE_SEED:-0}") ;;
+  esac
   "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@" "${ev[@]}"
 }
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
@@ -400,6 +409,53 @@ stage_econ() {
   gd --quit-after 20000 -- --solo --econ-selftest --zone=hub --profile=smoke-econ >"$D/econ.log" 2>&1
   grep -q "economy self-test ok" "$D/econ.log" || fail "economy self-test"
   no_errors "$D/econ.log" || fail "errors in economy run"
+}
+
+# The last board logged in $1, without the day and the places.
+board_of() { grep -o "\[bounty\] board .*" "$1" | tail -1 | sed 's/^.*\]: //'; }
+
+stage_bounty-board() {
+  # (Day 20001 has a hunt first, alone and in world "board8".)
+  local C=(--zone=hub --shop-day=20001 --input-script="$ROOT/scripts/input/bounty_board.txt") rest n
+  gd --quit-after 3000 -- --solo "${C[@]}" --quest-at=36,22 --profile=bb-new >"$D/new.log" 2>&1
+  gd --quit-after 3000 -- --solo "${C[@]}" --profile=bb-road \
+    --console="god; tp mossgate_walk; wait 1; tp hub; wait 1; goto 584 368" >"$D/road.log" 2>&1
+  gd --quit-after 3000 -- --solo "${C[@]}" --profile=bb-late --console="unlock map; goto 584 368" >"$D/late.log" 2>&1
+  for n in new road late; do
+    grep -q "\[ui-check\] taken" "$D/$n.log" || fail "$n: the script did not get to the end"
+    ! grep -E "\[ui-check\] .*: [1-9][0-9]* issue" "$D/$n.log" || fail "$n: layout issues on the board"
+    no_errors "$D/$n.log" || fail "$n: errors in the log"
+    echo "   $n: $(board_of "$D/$n.log")"
+  done
+  # Never been anywhere: the hunt says so and can't be taken; the other notices are there.
+  [[ "$(board_of "$D/new.log")" == "no hunt yet | "*" | "* ]] || fail "a new character's board"
+  ! grep -q "Bounty Board: Accepted" "$D/new.log" || fail "accepted a hunt that isn't one"
+  # After the first road its foes, after every road the day's draw; each can be taken.
+  grep -q "\[bounty\] board day=20001 zones=2 hunts=\[shellgrub\]: Defeat [0-9]* Shellgrubs | " "$D/road.log" || fail "no hunt for the first road"
+  grep -q "Bounty Board: Accepted: Defeat [0-9]* Shellgrubs" "$D/road.log" || fail "the first hunt could not be taken"
+  grep -q "Bounty Board: Accepted: Defeat " "$D/late.log" || fail "the late hunt could not be taken"
+  [ "$(board_of "$D/late.log" | cut -d'|' -f1)" != "$(board_of "$D/road.log" | cut -d'|' -f1)" ] || fail "the travelled character has the beginner's hunt"
+  # The rest of the board is everyone's.
+  rest="$(board_of "$D/new.log" | cut -d'|' -f2-)"
+  for n in road late; do
+    [ "$(board_of "$D/$n.log" | cut -d'|' -f2-)" = "$rest" ] || fail "$n: other notices than the new character"
+  done
+  # Online, in one world on one day: each sees their own hunt.
+  start_server
+  gd -- --connect="$URL" --world=board8 --name=Alpha "${C[@]}" --profile=bb-a --console="waitfor welcome; unlock map; goto 584 368" >"$D/a.log" 2>&1 &
+  local A=$!
+  gd -- --connect="$URL" --world=board8 --name=Bravo "${C[@]}" --profile=bb-b \
+    --console="waitfor welcome; god; tp mossgate_walk; wait 1; tp hub; wait 1; goto 584 368" >"$D/b.log" 2>&1 &
+  local B=$!
+  for n in a b; do
+    wait_log "$D/$n.log" "\\[ui-check\\] taken" 300 || fail "$n: no board online"
+    echo "   $n: $(board_of "$D/$n.log")"
+  done
+  wait "$A" "$B" 2>/dev/null
+  [ "$(board_of "$D/a.log" | cut -d'|' -f2-)" = "$(board_of "$D/b.log" | cut -d'|' -f2-)" ] || fail "friends have different shared notices"
+  [ "$(board_of "$D/a.log")" != "$(board_of "$D/b.log")" ] || fail "both have the same hunt"
+  grep -q "\[bounty\] board .* hunts=\[shellgrub\]: .*Shellgrubs" "$D/b.log" || fail "Bravo's hunt is not from the road"
+  for n in a b; do no_errors "$D/$n.log" || fail "errors in $n"; done
 }
 
 stage_kit() {
@@ -999,6 +1055,99 @@ stage_elite() {
   grep -q "\[enemies\] elite e=.* Shielded" "$D/elite.log" || fail "no shielded elite"
   grep -q "\[combat\] kill e=" "$D/elite.log" || fail "no elite kill"
   no_errors "$D/elite.log" || fail "errors with elites"
+}
+
+# The elites of zone $2 as $1 logged them, its $3-th line (default the last).
+elites_of() {
+  grep -o "\[enemies\] elites in $2: \[[^]]*\]" "$1" | sed 's/^.*: //' | { if [ -n "${3:-}" ]; then sed -n "${3}p"; else tail -1; fi; }
+}
+
+stage_elite-session() {
+  local n Z=glimmer_hall
+  # Alone: once in and out of the zone, a rest in town, in again; the first zone last.
+  for n in 16 16b 17 0 clock clockb; do
+    gd --quit-after 900 -- --solo --zone="$Z" --elite-seed="${n%b}" --profile="es-$n" \
+      --console="god; wait 1; tp hub; wait 1; tp $Z; wait 1; tp hub; wait 1; rest; wait 1; tp $Z; wait 1; tp mossgate_walk" >"$D/s$n.log" 2>&1
+    no_errors "$D/s$n.log" || fail "errors in $n"
+    [ "$(grep -c "elites in $Z:" "$D/s$n.log")" = 3 ] || fail "$n: did not enter $Z three times"
+    echo "   seed $n: $(elites_of "$D/s$n.log" "$Z" 1) after a rest $(elites_of "$D/s$n.log" "$Z" 3)"
+    [ "$(elites_of "$D/s$n.log" "$Z" 1)" = "$(elites_of "$D/s$n.log" "$Z" 2)" ] || fail "$n: other elites on coming back"
+    [ "$(elites_of "$D/s$n.log" mossgate_walk | grep -o ":" | wc -l)" = 1 ] || fail "$n: a rolled elite in the first zone"
+  done
+  [ "$(elites_of "$D/s16.log" "$Z" 1)" = "$(elites_of "$D/s16b.log" "$Z" 1)" ] || fail "one seed, two rolls"
+  [ "$(elites_of "$D/s16.log" "$Z" 3)" = "$(elites_of "$D/s16b.log" "$Z" 3)" ] || fail "one seed, two rolls after a rest"
+  [ "$(elites_of "$D/s16.log" "$Z" 1)" != "$(elites_of "$D/s17.log" "$Z" 1)" ] || fail "two sessions, the same elites"
+  [ "$(elites_of "$D/s16.log" "$Z" 1)" != "$(elites_of "$D/s16.log" "$Z" 3)" ] || fail "a rest left the elites as they were"
+  # Seed 0 is the roll every session had before they varied, a rest or not.
+  [ "$(elites_of "$D/s0.log" "$Z" 1)" = "[0:Volatile 1:Shielded 2:Volatile]" ] || fail "seed 0 is not the fixed roll"
+  [ "$(elites_of "$D/s0.log" "$Z" 3)" = "[0:Volatile 1:Shielded 2:Volatile]" ] || fail "seed 0 changed with a rest"
+  # Without one the session brings its own number.
+  [ "$(grep -o "elite number [0-9]*" "$D/sclock.log")" != "$(grep -o "elite number [0-9]*" "$D/sclockb.log")" ] || fail "two launches with one number"
+  ! grep -q "elite number 0$" "$D/sclock.log" "$D/sclockb.log" || fail "a launch without a number of its own"
+
+  # Online: every player has another number, but the zone has one seed, drawn by the first in it
+  # and kept with its props on the relay, and one set of elites. (Keeper stays in town: the relay
+  # forgets a world with nobody left in it.)
+  start_server
+  local C=(--connect="$URL" --world=elites --invulnerable) want seed P=() l
+  join() { # name log number zone flags...
+    gd -- "${C[@]}" --name="$1" --elite-seed="$3" --zone="$4" --profile="es-$1" "${@:5}" >"$D/$2.log" 2>&1 &
+    P+=($!)
+  }
+  same() { # log how
+    [ "$(elites_of "$D/$1.log" "$Z")" = "$want" ] || fail "$2: $(elites_of "$D/$1.log" "$Z") instead of $want"
+    [ "$(seed_of "$D/$1.log")" = "$seed" ] || fail "$2: seed $(seed_of "$D/$1.log") instead of $seed"
+    ! grep -q "elite seed of $Z drawn" "$D/$1.log" || fail "$2 drew another seed"
+  }
+  seed_of() { grep "elites in $Z:" "$1" | tail -1 | grep -o "seed=[0-9a-z]*"; }
+  join Keeper k 15 hub
+  join Alpha a 16 "$Z"
+  wait_log "$D/a.log" "elites in $Z: .*we run it, 9 rolled" 300 || fail "Alpha did not roll the zone"
+  want="$(elites_of "$D/a.log" "$Z")"
+  seed="$(seed_of "$D/a.log")"
+  [ "$seed" != "seed=none" ] || fail "Alpha rolled without a seed"
+  sleep 1
+  join Bravo b 17 "$Z"
+  wait_log "$D/b.log" "elites in $Z: .*told" 300 || fail "Bravo was told nothing"
+  same b "Bravo"
+  stop_client "${P[1]}"
+  wait_log "$D/b.log" "elites in $Z: .*we run it, 0 rolled" 100 || fail "Bravo did not take over, or rolled again"
+  same b "Bravo after taking over"
+  # A late joiner, who rests there; then the authority quits.
+  join Charlie c 13 "$Z" --rest-after=3
+  wait_log "$D/c.log" "elites in $Z: .*told" 300 || fail "Charlie was told nothing"
+  same c "Charlie, a late joiner"
+  wait_log "$D/b.log" "\\[rest\\] Charlie rested" 200 || fail "Charlie's rest did not reach Bravo"
+  stop_client "${P[2]}"
+  wait_log "$D/c.log" "elites in $Z: .*we run it, 0 rolled" 100 || fail "Charlie did not take over, or rolled again"
+  same c "Charlie after a rest and taking over"
+  stop_client "${P[3]}"
+  join Delta d 14 "$Z"
+  wait_log "$D/d.log" "elites in $Z: .*we run it, 0 rolled" 300 || fail "Delta rolled the zone the others had left"
+  same d "Delta in the emptied zone"
+  stop_client "${P[4]}"
+  # A rest in town with nobody in the zone: it starts fresh, with a seed of its own.
+  join Foxtrot f 12 hub --rest-after=2
+  wait_log "$D/f.log" "\\[zone\\] rested: the world" 300 || fail "Foxtrot did not rest"
+  sleep 1
+  join Golf g 18 "$Z"
+  wait_log "$D/g.log" "elites in $Z: .*we run it, 9 rolled" 300 || fail "the zone was not made up again after the rest"
+  [ "$(seed_of "$D/g.log")" != "$seed" ] || fail "the old seed after a rest in the empty zone"
+  stop_client "${P[0]}"; stop_client "${P[5]}"; stop_client "${P[6]}"
+  echo "   online: $want $seed, after a rest $(elites_of "$D/g.log" "$Z") $(seed_of "$D/g.log")"
+
+  # An authority that is gone before its first snapshot: the next one rolls.
+  local CROWD="$ROOT/target/release/examples/crowd"
+  [ -x "$CROWD" ] && [ "$CROWD" -nt "$ROOT/crates/server/examples/crowd.rs" ] || CROWD="$ROOT/target/debug/examples/crowd"
+  [ -x "$CROWD" ] || fail "no crowd benchmark binary (cargo build -p coop-server --example crowd)"
+  CROWD_MUTE=1 "$CROWD" "$URL" 1 12 >"$D/crowd.txt" 2>&1 &
+  sleep 1
+  gd -- --connect="$URL" --world=crowd --zone=rootwound --invulnerable --name=Echo --elite-seed=11 --profile=es-echo >"$D/e.log" 2>&1 &
+  P+=($!)
+  wait_log "$D/e.log" "elites in rootwound: \\[\\] seed=none (told)" 100 || fail "Echo was not second in the zone"
+  wait_log "$D/e.log" "elites in rootwound: \\[0:.*we run it, [1-9][0-9]* rolled" 200 || fail "nobody rolled the zone the mute authority left"
+  stop_client "${P[7]}"
+  for l in a b c d e f g k; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_boss() {

@@ -114,8 +114,11 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
 - **Stash**: storage chest + coin vault shared by all characters of a profile directory
   (`user://characters.account.json`); grows by 8 slots with some milestones.
 - **Bounty board**: three daily notices (defeat N of a kind, party kills count; bring N of a
-  material; open N chests), seeded like the shop; up to 3 active; rewards coins, XP and a
-  material.
+  material; open N chests; gather; craft), seeded like the shop; up to 3 active; rewards coins,
+  XP and a material. Hunts are only posted for foes that live in zones this character has
+  visited (at least two of the kind there); the notice names up to three of those places. Before
+  the first road out of town the notice says that instead. Whoever has been everywhere gets the
+  plain draw; a bounty already taken stays as it was.
 - **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
   defeated, zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
@@ -318,7 +321,10 @@ tables to the rule.
   arena) and Flares (falling lights on marked spots). Same boss framework, its own theme.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
-  drop better loot. Enemy level = the zone's level (HP, damage, XP, loot).
+  drop better loot. Which ordinary foes turn out elite differs from session to session (none in
+  the first combat zone); a rest rolls anew for what it brings back and for the zones nobody is
+  in. The chest guards always are, and Lantern Trials and the Sounding are the same for everyone.
+  Enemy level = the zone's level (HP, damage, XP, loot).
 - **Lantern Colossus** (Shardcrown Arena): wakes when you cross the arena gate (roar, boss
   music, the gate seals, boss bar); three phases (slam + shockwaves you must jump, orb volleys,
   summoned moths, falling shards); staggers after enough hits; HP and patterns scale with the

@@ -131,9 +131,14 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   players reach her).
 - **Flags**: `elite` always spawns an elite (tinted, bigger, tougher, one modifier, better
   loot) - use it for chest guards; everything else rolls elites by chance (more likely with
-  more players), but in story zones below level 5 (`enemies.json` `elite.min_zone_level`): the roll
-  is seeded by zone and foe, so every new character meets the same ones. `summon` makes a boss minion: dormant (and not counted anywhere) until the
+  more players; others in every session), but none in story zones below level 5 (`enemies.json`
+  `elite.min_zone_level`). So any ordinary spawner, also one a `gate room=N` counts, can turn out
+  4.2 times as tough: don't put a room a new character has to clear in a tight corner. A quest
+  that asks for elites needs placed ones (a unit test checks). `summon` makes a boss minion: dormant (and not counted anywhere) until the
   zone's boss summons it.
+- **Bounties**: a kind in `balance.json` `bounties.kill_kinds` is posted for characters whose
+  visited zones hold at least two spawners of it that aren't `summon`; every such kind needs that
+  many in the world (a unit test checks).
 - **Level**: enemies are the zone's level (`crates/client/data/balance.json` `zone_levels`):
   HP, damage, XP and loot scale with it (`level_scaling` in `enemies.json`).
 - **Gates**: `gate clear` opens when every enemy in the zone is down at once; `gate room=N`

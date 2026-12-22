@@ -1,0 +1,25 @@
+# Smoke stage "bounty-board": the notice board in town with real keys, through Warden Hask who
+# keeps it. Starts beside him (--zone=hub --quest-at=36,22, or put there by the stage's console
+# lines after they have travelled), never met before.
+wait 7.0
+key W                # Up at Hask: his greeting
+wait 0.6
+key Space            # all of it at once
+wait 0.4
+key Space            # "Read the bounty board."
+wait 0.6
+check board
+shot board
+key Space            # the first notice
+wait 0.4
+check notice
+shot notice
+key Space            # Accept, if it is one to take
+wait 0.5
+check taken
+shot taken
+key Escape
+wait 0.5
+key Escape
+wait 0.5
+quit
