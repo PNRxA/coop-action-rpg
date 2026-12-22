@@ -444,6 +444,14 @@ fn prop_light(kind: PropLight, biome: Biome, feet: Vector2) -> Source {
             LightSize::Medium,
             0.05,
         ),
+        PropLight::Market => (
+            -33.0,
+            Color::from_rgba(1.0, 0.8, 0.5, 1.0),
+            0.45,
+            0.45,
+            LightSize::Small,
+            0.05,
+        ),
         PropLight::Vent => (-4.0, ember, 0.35, 0.35, LightSize::Small, 0.1),
         PropLight::Furnace => (-14.0, ember, 1.15, 1.15, LightSize::Large, 0.1),
         PropLight::HarbourLamp => (
