@@ -321,7 +321,7 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// Sheet of a prop that looks different per biome (gate, signpost, waypoint): the biome's own
+/// Sheet of a prop that looks different per biome (gate, signpost, waypoint, shrine): the biome's own
 /// `<sheet>_<biome>` if the manifest has it, else the plain one (ruins).
 fn biome_sheet(sheet: &str, biome: &str, has: impl Fn(&str) -> bool) -> String {
     let own = format!("{sheet}_{biome}");
@@ -494,7 +494,7 @@ impl ZoneProps {
         let (key, anim) = sheet_for(&o.kind)?;
         let sheets = manifest(PROPS_MANIFEST);
         let key = match &o.kind {
-            ObjKind::Gate(_) | ObjKind::Sign(_) | ObjKind::Waypoint => {
+            ObjKind::Gate(_) | ObjKind::Sign(_) | ObjKind::Waypoint | ObjKind::Shrine => {
                 biome_sheet(key, biome, |k| sheets.contains_key(k))
             }
             _ => key.to_owned(),
@@ -1694,16 +1694,24 @@ mod tests {
     }
 
     #[test]
-    fn shipped_signposts_and_waypoints_share_one_layout() {
+    fn shipped_signposts_waypoints_and_shrines_share_one_layout() {
         let text = include_str!("../../../../godot/assets/props/props.json");
         let (sheets, _) = parse_manifest(text).unwrap();
-        for name in ["signpost", "waypoint"] {
+        let marks = [
+            ObjKind::Sign(String::new()),
+            ObjKind::Waypoint,
+            ObjKind::Shrine,
+        ];
+        for (name, rest) in marks.iter().map(|k| sheet_for(k).unwrap()) {
             let plain = &sheets[name];
+            assert!(plain.animations.contains_key(rest));
             for biome in Biome::ALL {
                 let key = biome_sheet(name, biome.id(), |k| sheets.contains_key(k));
                 assert_eq!(key == name, biome == Biome::Ruins, "{key}");
                 let own = &sheets[key.as_str()];
                 assert_eq!((own.cell, own.anchor), (plain.cell, plain.anchor));
+                assert_eq!(own.rect("collision"), plain.rect("collision"));
+                assert_eq!(own.animations.len(), plain.animations.len());
                 for (anim, a) in &plain.animations {
                     let b = &own.animations[anim];
                     assert_eq!((a.row, a.frames, a.fps), (b.row, b.frames, b.fps));

@@ -1487,9 +1487,10 @@ impl Game {
 
     /// The shrine's (or sitter's) glow swells and fades.
     fn rest_light(s: &mut Session, feet: V2) {
+        let color = crate::nodes::lighting::rest_glow(s.zone.zone().biome);
         s.combat.fx.bind_mut().light_pop(
             feet - V2::new(0.0, 18.0),
-            Color::from_rgba(1.0, 0.8, 0.45, 1.0),
+            color,
             1.1,
             crate::logic::rest::MOMENT_SECS,
         );
