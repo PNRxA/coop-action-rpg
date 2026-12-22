@@ -369,8 +369,8 @@ pub const LINK_BANDS: usize = 4;
 
 /// The Tethered Hall's tether spawners (`summon` enemies of the room), as entity indices
 /// (spawner order, like `EntityId`s), sorted into [`LINK_BANDS`] bands by x (left to right)
-/// and, within a band, top to bottom. Member `m` of tether `g` comes from band
-/// `band_of(m, size)`, slot `g`: tether members always start far apart.
+/// and, within a band, bottom to top. Member `m` of tether `g` comes from band
+/// `band_of(m, size, players)`, slot `g`: tether members start in different quarters.
 pub fn link_slots(z: &ZoneDef) -> Vec<Vec<u32>> {
     let mut summons: Vec<(u32, V2)> = z
         .enemy_spawners()
@@ -382,8 +382,11 @@ pub fn link_slots(z: &ZoneDef) -> Vec<Vec<u32>> {
     summons.sort_by(|a, b| a.1.x.total_cmp(&b.1.x));
     let per = summons.len().div_ceil(LINK_BANDS).max(1);
     let mut bands: Vec<Vec<(u32, V2)>> = summons.chunks(per).map(<[_]>::to_vec).collect();
+    // Lowest first: the first wave's tether stands on the floor, later waves climb (measured:
+    // starting with the perches over the far quarters, a level-20 player alone spent the whole
+    // run on wave 1, 0 of 5 clears in 20 minutes).
     for b in &mut bands {
-        b.sort_by(|a, b| a.1.y.total_cmp(&b.1.y).then(a.0.cmp(&b.0)));
+        b.sort_by(|a, b| b.1.y.total_cmp(&a.1.y).then(a.0.cmp(&b.0)));
     }
     bands
         .into_iter()
@@ -391,9 +394,11 @@ pub fn link_slots(z: &ZoneDef) -> Vec<Vec<u32>> {
         .collect()
 }
 
-/// Which band member `m` of a tether of `size` comes from (spread out over the hall).
-fn band_of(m: usize, size: usize) -> usize {
+/// Which band member `m` of a tether of `size` comes from (spread out over the hall; alone,
+/// the two middle quarters, so one person can reach both within the window).
+fn band_of(m: usize, size: usize, players: u32) -> usize {
     match size {
+        0..=2 if players <= 1 => [1, 2][m.min(1)],
         0..=2 => [0, 3][m.min(1)],
         3 => [0, 3, 1][m.min(2)],
         _ => [0, 3, 1, 2][m.min(3)],
@@ -410,7 +415,7 @@ pub fn wave_tethers(slots: &[Vec<u32>], wave: u8, players: u32) -> Vec<Vec<u32>>
         .map(|g| {
             (0..size)
                 .filter_map(|m| {
-                    let band = slots.get(band_of(m, size))?;
+                    let band = slots.get(band_of(m, size, players))?;
                     if band.is_empty() {
                         return None;
                     }
