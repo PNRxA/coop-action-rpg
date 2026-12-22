@@ -111,7 +111,14 @@ pub(super) struct PilotRun {
     sweep_zone: Option<String>,
     /// Sweep time of the last walk back into `sweep_zone`.
     back_at: Option<f32>,
+    /// Walks back so far, and whether it was last seen beside a side exit of `sweep_zone`.
+    backs: u32,
+    by_side_exit: bool,
 }
+
+/// Walks back into a sweep's zone after being knocked out of its side exits, at most (a foe
+/// camping the way in must not keep the sweep travelling for its whole time).
+const MAX_BACKS: u32 = 12;
 
 impl PilotRun {
     pub fn new(opts: PilotOpts) -> Self {
@@ -134,6 +141,8 @@ impl PilotRun {
             sweep_t: 0.0,
             sweep_zone: None,
             back_at: None,
+            backs: 0,
+            by_side_exit: false,
         }
     }
 
@@ -220,15 +229,22 @@ impl Game {
         if run.opts.sweep.is_some() {
             match &run.sweep_zone {
                 None => run.sweep_zone = Some(zone_id.clone()),
-                Some(z) if *z != zone_id && run.back_at.is_some_and(|t| run.sweep_t - t < 20.0) => {
+                Some(z)
+                    if *z != zone_id
+                        && run.back_at.is_some_and(|t| run.sweep_t - t < 20.0)
+                        && (!run.by_side_exit || run.backs >= MAX_BACKS) =>
+                {
                     // Out again at once (the way back in drops it straight down the same
-                    // shaft): it stays where it is, as a player would.
+                    // shaft): it stays where it is, as a player would. Not after a blow that
+                    // threw it out of a side exit (Cinder Gate's start is four tiles from
+                    // one): a player steps back in.
                     godot_print!("[pilot] stays in {zone_id} (left {z} again at once)");
                     run.sweep_zone = Some(zone_id.clone());
                     run.back_at = None;
                 }
                 Some(z) if *z != zone_id => {
                     run.back_at = Some(run.sweep_t);
+                    run.backs += 1;
                     let z = z.clone();
                     godot_print!("[pilot] back to {z} (from {zone_id})");
                     run.apply(Keys::default());
@@ -329,6 +345,14 @@ impl Game {
         if run.opts.sweep.is_some() {
             let z = s.zone.zone();
             let tile = crate::logic::zone::TILE;
+            run.by_side_exit = z.exits.iter().any(|e| {
+                use crate::logic::zone::Side;
+                matches!(e.side, Side::Left | Side::Right)
+                    && e.cells.iter().any(|&(cx, cy)| {
+                        let c = V2::new((cx as f32 + 0.5) * tile, (cy as f32 + 0.5) * tile);
+                        (c - view.feet).length() < 5.0 * tile
+                    })
+            });
             for e in &z.exits {
                 let near = e.cells.iter().any(|&(cx, cy)| {
                     let c = V2::new((cx as f32 + 0.5) * tile, (cy as f32 + 0.5) * tile);

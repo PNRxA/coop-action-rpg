@@ -149,7 +149,8 @@ not cleared). `scripts/trial_measure.sh` + `scripts/trial_report.py`; raw runs i
 `coop-action-rpg-previews/qa3/runs/`.
 
 What the pilot does not do (so the numbers lean hard): no double or wall jumps in its routes
-(they slipped too often when executed as key events), no riding of moving platforms, no
+(they slipped too often when executed as key events: the planner takes off from the exact middle
+of a cell and many of its two-jump hops miss from 4 px beside it), no riding of moving platforms, no
 learning between runs, and its tether play (wear every member down, then fell them) loses
 time to members on ledges and to flyers. Since round 4 it sees projectiles in flight and jumps
 or steps out of their way (half the time, like telegraphs). Changes to the pilot between rounds are
