@@ -28,6 +28,7 @@ use super::enemy_ai::AttackId;
 use super::math::{Rect, V2};
 use super::movement::MoveParams;
 use super::projectile::Projectile;
+use super::reach::HOLD;
 pub use archer::Arms;
 use nav::{Edge, Nav};
 
@@ -109,6 +110,12 @@ pub enum Threat {
     Beam(f32),
     /// A body bowling along the floor at this speed (px/s, signed): hop it as it comes.
     Roll(f32),
+    /// Something comes down on this spot, this far to either side: be somewhere else.
+    Mark(V2, f32),
+    /// Bursts all round it, this far: step out.
+    Ring(f32),
+    /// Nothing to answer yet.
+    Wait,
 }
 
 /// A foe as the pilot sees it.
@@ -149,6 +156,8 @@ pub struct Foe {
     pub wind_left: f32,
     /// Singing a healing song that a hit breaks.
     pub chanting: bool,
+    /// Its open weak spot (the Counterpoise's eye while the arena is tipped).
+    pub eye: Option<V2>,
     /// In hiding (up on the ceiling, posing as a lantern): nobody shoots at it yet.
     pub hidden: bool,
 }
@@ -166,6 +175,8 @@ pub struct Ally {
 pub struct View {
     pub t: f32,
     pub dt: f32,
+    /// The shared clock (tides, turning hollows).
+    pub clock: f64,
     pub feet: V2,
     pub vel: V2,
     pub on_floor: bool,
@@ -345,6 +356,8 @@ pub struct Pilot {
     dodge_jump: bool,
     /// Running in under a beam: (the lamp's x, seconds left of it).
     under: Option<(f32, f32)>,
+    /// Getting off a marked spot or out of a ring, and staying out: (x, how far, seconds left).
+    leave: Option<(f32, f32, f32)>,
     /// Foes whose current telegraph was already judged (no second roll for the same one).
     judged: Vec<u32>,
     /// Shots noticed: (key, first seen, dodge decided: `None` until it threatens us).
@@ -398,6 +411,7 @@ impl Pilot {
             dodge: None,
             dodge_jump: false,
             under: None,
+            leave: None,
             judged: Vec::new(),
             shots_seen: Vec::new(),
             sidestep: None,
@@ -488,6 +502,7 @@ impl Pilot {
             self.reset_route();
             self.dodge = None;
             self.under = None;
+            self.leave = None;
             self.last = k;
             return k;
         }
@@ -563,12 +578,42 @@ impl Pilot {
                 return self.finish(k);
             }
         }
+        // Off the marked spot, out of the ring, until it is over.
+        if let Some((x, r, t)) = &mut self.leave {
+            *t -= dt;
+            let (x, r, left) = (*x, *r, *t);
+            if left <= 0.0 {
+                self.leave = None;
+            } else {
+                let d = v.feet.x - x;
+                if d.abs() < r {
+                    let out = if d.abs() > 1.0 {
+                        d.signum()
+                    } else {
+                        f32::from(v.facing)
+                    };
+                    k.x(out);
+                    // On foot it wouldn't get there: dash.
+                    k.dash = !o.no_attack && !self.last.dash && (r - d.abs()) / 105.0 > left - 0.25;
+                }
+                if v.on_floor || k.left || k.right {
+                    self.mover.hop = None;
+                    self.keep_draw(v, &mut k);
+                    return self.finish(k);
+                }
+            }
+        }
         // Telegraphs in reach: dodge some of them.
         for f in &foes {
             let level = (f.feet.y - v.feet.y).abs() < 40.0;
             let gap = (f.center.x - v.feet.x).abs();
             let near = match f.threat {
                 Threat::Beam(_) => true,
+                Threat::Wait => false,
+                Threat::Mark(p, r) => {
+                    (p.x - v.feet.x).abs() < r + 6.0 && (p.y - v.feet.y).abs() < 90.0
+                }
+                Threat::Ring(r) => (f.center - v.feet + V2::new(0.0, 13.0)).length() < r + 12.0,
                 // Seconds until it is here, less what it moved since we saw it: time to jump?
                 Threat::Roll(sp) if !f.winding => {
                     let eta = (gap - f.half_w - 5.0) / sp.abs().max(1.0) - self.lag;
@@ -582,7 +627,8 @@ impl Pilot {
                         && (f.feet.y - v.feet.y).abs() < 40.0 + (f.center.y - f.feet.y).abs() * 0.5
                 }
             };
-            let act = f.winding || matches!(f.threat, Threat::Roll(_));
+            // (Someone already in the air towards a mark still comes down on it.)
+            let act = f.winding || matches!(f.threat, Threat::Roll(_) | Threat::Mark(..));
             if act && near {
                 if !self.judged.contains(&f.id) {
                     self.judged.push(f.id);
@@ -597,6 +643,15 @@ impl Pilot {
                         let left = (f.wind_left - self.lag).max(0.0);
                         match f.threat {
                             Threat::Beam(x) => self.under = Some((x, left + 1.9)),
+                            Threat::Mark(p, r) => {
+                                self.stats.dodges += 1;
+                                self.leave = Some((p.x, r + 9.0, left + 0.55));
+                            }
+                            Threat::Ring(r) => {
+                                self.stats.dodges += 1;
+                                self.leave = Some((f.center.x, r + 10.0, left + 0.4));
+                            }
+                            Threat::Wait => {}
                             // Up just before the oar comes round.
                             Threat::Low => {
                                 self.dodge = Some(((left - 0.1).max(0.0), 0.0));
@@ -731,7 +786,7 @@ impl Pilot {
             if p.step(step, &[]) == super::projectile::Step::Expired {
                 return None;
             }
-            if p.live() && p.rect().intersects(&me) {
+            if p.live() && p.touches(&me) {
                 return Some(i as f32 * step);
             }
         }
@@ -960,6 +1015,74 @@ impl Pilot {
                 // Don't walk into it while it crouches.
                 f.winding.then_some(k)
             }
+            // Out from under the hauled-up pan (its waves are shots like any other).
+            AttackId::Pan => {
+                let Threat::Mark(p, r) = f.threat else {
+                    return None;
+                };
+                let d = v.feet.x - p.x;
+                if d.abs() >= r + 9.0 {
+                    return None;
+                }
+                k.x(if d.abs() > 1.0 {
+                    d.signum()
+                } else {
+                    -dx.signum()
+                });
+                Some(k)
+            }
+            // The low sweep: over it, or be behind.
+            AttackId::Swing => {
+                let front = f32::from(f.facing) * dx < 0.0 && dx.abs() < 104.0;
+                if !front {
+                    return None;
+                }
+                if f.winding && f.mode_left < 0.14 && v.on_floor && !self.last.jump {
+                    k.jump = true;
+                    self.stats.dodges += 1;
+                    return Some(k);
+                }
+                if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
+                    k.jump = true;
+                    return Some(k);
+                }
+                // Keep swinging at it until it is time.
+                (f.winding && f.mode_left < 0.3).then_some(k)
+            }
+            // Spinning at us: over it as it comes.
+            AttackId::Whirl => {
+                let Threat::Roll(speed) = f.threat else {
+                    return None;
+                };
+                let coming = speed * dx < 0.0;
+                if f.winding || !coming {
+                    return None;
+                }
+                let eta = gap / speed.abs().max(1.0);
+                if eta < 0.15 && v.on_floor && !self.last.jump {
+                    k.jump = true;
+                    self.stats.dodges += 1;
+                    return Some(k);
+                }
+                if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
+                    k.jump = true;
+                    return Some(k);
+                }
+                (eta < 0.6).then_some(k)
+            }
+            // The arena tips: to the light side (away from the low pan, which it faces), and up
+            // at the open eye. (With a ranged weapon any side does.)
+            AttackId::Tip => {
+                if v.ranged.is_some() {
+                    return None;
+                }
+                let light = -f32::from(f.facing);
+                if -dx * light < 14.0 {
+                    k.x(light);
+                    return Some(k);
+                }
+                self.strike_eye(v, f, light)
+            }
             // A dive onto a marked spot, a slam around its fists: away from the spot.
             // (Through the blow too: walking back in as it lands meets the shockwaves where
             // they rise.)
@@ -984,6 +1107,32 @@ impl Pilot {
             }
             _ => None,
         }
+    }
+
+    /// From the light side: under the eye, up, and slash at it all the way.
+    fn strike_eye(&mut self, v: &View, f: &Foe, light: f32) -> Option<Keys> {
+        let eye = f.eye?;
+        let mut k = Keys::default();
+        let dx = eye.x - v.feet.x;
+        // A place just beside the pillar.
+        let to = f.center.x + light * 20.0 - v.feet.x;
+        if to.abs() > 6.0 {
+            k.x(to.signum());
+        }
+        let up = v.feet.y - eye.y;
+        if v.on_floor {
+            k.jump = to.abs() < 24.0 && !self.last.jump;
+        } else {
+            // No higher than the eye: the way down is slow here.
+            k.jump = self.last.jump && v.vel.y < 0.0 && up > 52.0;
+        }
+        // (An up-slash reaches from 28 px over the feet to a blade's length further.)
+        if dx.abs() < 26.0 && (24.0..30.0 + v.reach + 10.0).contains(&up) && self.swing_t <= 0.0 {
+            k.up = true;
+            k.attack = !v.swinging;
+            self.swing();
+        }
+        Some(k)
     }
 
     fn merge_move(mut k: Keys, m: Keys) -> Keys {
@@ -1167,6 +1316,7 @@ impl Pilot {
         there: &dyn Fn(V2) -> bool,
     ) -> (Keys, bool) {
         let dt = v.dt.max(1e-4);
+        nav.clock = v.clock;
         let to = key;
         let changed = self
             .mover
@@ -1264,6 +1414,12 @@ impl Pilot {
             return (k, false);
         };
         let e = self.mover.plan[n];
+        if e.from == cur && nav.wait(&e, v.clock) > 0.0 {
+            // A turning hollow: stand and wait for the half this hop is for.
+            self.mover.stuck_t = 0.0;
+            self.mover.replan_t = self.mover.replan_t.max(1.0);
+            return (k, false);
+        }
         let start = e.x + self.mover.slop;
         let dx = start - v.feet.x;
         let speed = v.vel.x.abs();
@@ -1395,13 +1551,13 @@ impl Pilot {
         let mut k = Keys::default();
         let dir = if h.t < p.turn_t { p.dir0 } else { p.dir1 };
         k.x(dir);
-        // Jump: held from the start for half a second (a second press with an air jump, after
-        // a frame released).
+        // Jump: held from the start until past the top (a second press with an air jump, after a
+        // frame released).
         k.jump = p.jump
             && match p.jump2_t {
                 // (Released for the frame before the second press.)
                 Some(j) => h.t < j - dt * 1.5 || (h.t >= j - dt * 0.5 && h.t < j + 0.5),
-                None => h.t < 0.5,
+                None => h.t < HOLD,
             };
         k.dash = p.dash_t.is_some_and(|d| h.t >= d && h.t < d + dt * 1.5);
         if !v.on_floor {
@@ -1410,7 +1566,7 @@ impl Pilot {
         h.t += dt;
         let landed = v.on_floor && (h.airborne || !p.jump) && h.t > 0.1;
         let walked_off = !p.jump && v.on_floor && !h.airborne && h.t > 0.6;
-        if landed || walked_off || h.t > 2.8 {
+        if landed || walked_off || h.t > (h.edge.air + 0.4).max(2.8) {
             self.mover.hop = None;
             let now = nav.spot_at(v.feet);
             if !now.is_some_and(|n| nav::lands_at(n, h.edge.to)) {
@@ -1485,6 +1641,7 @@ mod tests {
             .retain(|o| !matches!(o.kind, crate::logic::zone::ObjKind::Platform { .. }));
         let c = Collider::new(&bare);
         let tides = crate::logic::tide::tides(z);
+        let hollows = crate::logic::weight::hollows(z);
         let mut nav = Nav::new(z, params, &[]);
         let mut pilot = Pilot::new(Skill::COMPETENT, 7, params);
         let mut ctl = Controller::new(params);
@@ -1499,11 +1656,14 @@ mod tests {
         };
         while t < secs {
             let on_floor = c.on_floor(x, feet);
-            ctl.water = crate::logic::tide::water_at(&tides, V2::new(x, feet), f64::from(t), 0.0);
+            let at = V2::new(x, feet);
+            ctl.water = crate::logic::tide::water_at(&tides, at, f64::from(t), 0.0);
+            ctl.weight = crate::logic::weight::weight_at(&hollows, at, f64::from(t), None);
             let v = View {
                 swimming: ctl.water.deep() && !on_floor,
                 t,
                 dt,
+                clock: f64::from(t),
                 feet: V2::new(x, feet),
                 vel,
                 on_floor,
@@ -1690,6 +1850,52 @@ mod tests {
         assert!(ok, "down: stuck at {at:?}, {st:?}");
     }
 
+    /// Up through a light hollow, over a long gap, and up a turning one (waiting for it), then all
+    /// the way back.
+    #[test]
+    fn the_pilot_floats_and_waits_for_the_turn() {
+        let z = ZoneDef::parse(
+            "zone t\nname T\nbiome dusk\nmap 0 0\nlegend l hollow 5 12 light\n\
+             legend t hollow 6 13 turn 12\ngrid\n\
+             ##############################\n\
+             #............................#\n\
+             #............................#\n\
+             #............................#\n\
+             #............................#\n\
+             #............................#\n\
+             #......................#######\n\
+             #.....####.............#######\n\
+             #.....####.............#######\n\
+             #.....####.............#######\n\
+             #.....####.............#######\n\
+             #.....####.............#######\n\
+             #l..P.####.......t.....#######\n\
+             ##############################\nend\n",
+        )
+        .unwrap();
+        let ledge = V2::new(26.5 * 16.0, 96.0);
+        let (ok, at, st) = walk(&z, z.spawn, ledge, 60.0);
+        assert!(ok, "up: stuck at {at:?}, {st:?}");
+        let (ok, at, st) = walk(&z, ledge, z.spawn, 60.0);
+        assert!(!ok, "seven tiles up out of plain weight: {at:?}, {st:?}");
+    }
+
+    /// The Plumbless the way the smoke test's route bot goes: light shafts, long floats, turning
+    /// hollows waited for, from each zone's way in to its way on.
+    #[test]
+    fn the_pilot_crosses_the_plumbless() {
+        for id in ["loose_stair", "riggers_rest", "upside_row", "slack_lines"] {
+            let path = format!(
+                "{}/../../godot/levels/{id}.zone",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let (from, to) = (z.exit('1').unwrap().arrival, z.exit('2').unwrap().arrival);
+            let (ok, at, st) = walk(&z, from, to, 200.0);
+            assert!(ok, "{id}: stuck at {at:?} (wanted {to:?}), {st:?}");
+        }
+    }
+
     /// The Tidelocks the way the smoke test's route bot goes: up both locks to the lever, back
     /// to the lock gate's side.
     #[test]
@@ -1847,6 +2053,95 @@ mod tests {
         assert!(jumps(shell(90.0, -205.0)), "coming");
         assert!(!jumps(shell(90.0, 205.0)), "rolling away");
         assert!(!jumps(shell(190.0, -205.0)), "still far off");
+    }
+
+    #[test]
+    fn it_leaves_marks_and_rings_but_only_when_they_are_for_it() {
+        let marked = |x: f32| Foe {
+            threat: Threat::Mark(V2::new(x, 160.0), 17.0),
+            ..foe_at(120.0)
+        };
+        // A little left of the middle: off to the left, on foot, after a reaction.
+        let keys = reads(marked(205.0), 0.6);
+        let (at, k) = keys.iter().find(|(_, k)| k.left || k.right).expect("goes");
+        assert!((0.15..0.4).contains(at) && k.left, "{at}");
+        assert!(keys.iter().all(|(_, k)| !k.right));
+        assert!(reads(marked(280.0), 0.6).iter().all(|(_, k)| !k.left));
+        // Out of a press ring; too late for walking: with a dash.
+        let ring = |left: f32| {
+            let f = Foe {
+                threat: Threat::Ring(64.0),
+                wind_left: left,
+                ..foe_at(26.0)
+            };
+            reads(f, left)
+        };
+        let slow = ring(0.9);
+        assert!(slow.iter().any(|(_, k)| k.left) && slow.iter().all(|(_, k)| !k.right));
+        assert!(ring(0.6).iter().any(|(_, k)| k.left && k.dash));
+        // Nothing to answer: nothing done.
+        let wait = Foe {
+            threat: Threat::Wait,
+            ..foe_at(34.0)
+        };
+        assert!(reads(wait, 0.6).iter().all(|(_, k)| !k.jump && !k.dash));
+    }
+
+    fn poise(dx: f32, attack: AttackId, facing: i8) -> Foe {
+        let f = foe_at(dx);
+        Foe {
+            boss: true,
+            half_w: 28.0,
+            center: f.feet - V2::new(0.0, 42.0),
+            attack,
+            facing,
+            threat: Threat::Wait,
+            ..f
+        }
+    }
+
+    #[test]
+    fn it_answers_the_counterpoise() {
+        // The low sweep: a jump as it comes, in front of it only.
+        let swing = |facing: i8, left: f32| {
+            let f = Foe {
+                mode_left: left,
+                ..poise(60.0, AttackId::Swing, facing)
+            };
+            reads(f, 0.5).iter().any(|(_, k)| k.jump)
+        };
+        assert!(swing(-1, 0.1) && !swing(-1, 0.5), "just before it");
+        assert!(!swing(1, 0.1), "behind it");
+        // The whirl: over it as it arrives, whichever way it comes.
+        let whirl = |dx: f32, speed: f32| {
+            let f = Foe {
+                winding: false,
+                attacking: true,
+                half_w: 44.0,
+                threat: Threat::Roll(speed),
+                ..poise(dx, AttackId::Whirl, speed.signum() as i8)
+            };
+            reads(f, 0.5).iter().any(|(_, k)| k.jump)
+        };
+        assert!(whirl(90.0, -380.0) && whirl(-90.0, 380.0));
+        assert!(!whirl(90.0, 380.0) && !whirl(260.0, -380.0));
+        // Tipped: from the heavy side past it to the light one, and up at the eye there.
+        let tip = |dx: f32| {
+            let f = poise(dx, AttackId::Tip, 1);
+            let f = Foe {
+                winding: false,
+                attacking: true,
+                eye: Some(f.feet + V2::new(5.0, -98.0)),
+                ..f
+            };
+            reads(f, 0.6)
+        };
+        let heavy = tip(-50.0);
+        assert!(heavy.iter().any(|(_, k)| k.left) && heavy.iter().all(|(_, k)| !k.right));
+        assert!(
+            tip(20.0).iter().any(|(_, k)| k.jump),
+            "beside the pillar: up"
+        );
     }
 
     #[test]

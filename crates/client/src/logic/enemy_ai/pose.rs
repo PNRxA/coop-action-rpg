@@ -74,6 +74,7 @@ pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static s
             },
             "sough" => (super::sough::windup_row(attack, phase), Clip::Row),
             "beacon" => (super::beacon::windup_row(attack, phase), Clip::Row),
+            "scales" => (super::scales::windup_row(attack, phase), Clip::Row),
             // Fists overhead.
             _ if attack == A::Slam => ("slam", Clip::UpTo(1)),
             // The core blazes, no orb yet (summons and shards are cast from it too).
@@ -91,6 +92,15 @@ pub fn windup(def: &EnemyDef, attack: AttackId, phase: u8) -> Option<(&'static s
         },
         Archetype::Mender if attack == A::Puff => ("puff", Clip::Hold(0)),
         Archetype::Mender => ("chant", Clip::Row),
+        // Folds shut into a slit of light.
+        Archetype::Blinker if attack == A::Step => ("fade", Clip::Row),
+        Archetype::Blinker if attack == A::Throw => ("throw_windup", Clip::Row),
+        Archetype::Blinker
+        | Archetype::Leaper
+        | Archetype::Sniper
+        | Archetype::Bearer
+        | Archetype::Crusher
+        | Archetype::Splicer => ("windup", Clip::Row),
         Archetype::Ambusher
         | Archetype::Brute
         | Archetype::Guard
@@ -110,9 +120,13 @@ pub fn pre_impact(b: &EnemyBrain) -> bool {
     }
     let ai = &b.def.ai;
     match (b.def.archetype, b.n) {
-        (Archetype::Turret, _) => b.t > ai.attack_time - ai.fire_at,
+        (Archetype::Turret, _) | (Archetype::Blinker, AttackId::Throw) => {
+            b.t > ai.attack_time - ai.fire_at
+        }
         (Archetype::Boss, AttackId::Slam) => b.t > ai.boss.slam_time - ai.boss.slam_impact_at,
         (Archetype::Boss, AttackId::Perch) => b.cd > 0.0,
+        (Archetype::Boss, AttackId::Swing) => b.t > ai.boss.swing_time - ai.boss.swing_from,
+        (Archetype::Boss, AttackId::Pan) => b.t > ai.boss.pan_time - ai.boss.pan_impact,
         _ => false,
     }
 }
@@ -134,7 +148,10 @@ pub fn clip(b: &EnemyBrain) -> Clip {
                 Clip::From(1)
             }
             (Archetype::Boss, n)
-                if !matches!(b.def.ai.boss.style.as_str(), "wraith" | "sough" | "beacon") =>
+                if !matches!(
+                    b.def.ai.boss.style.as_str(),
+                    "wraith" | "sough" | "beacon" | "scales"
+                ) =>
             {
                 match n {
                     // Fists stay up, then come down on frame 3: the impact (`slam_impact_at`).
@@ -196,6 +213,13 @@ mod tests {
             Archetype::Duelist if def.ai.lamp != 0 => vec![A::Sweep, A::Overhead, A::Throw],
             Archetype::Duelist => vec![A::Sweep, A::Overhead],
             Archetype::Mender => vec![A::Chant, A::Puff],
+            Archetype::Leaper => vec![A::Bound],
+            Archetype::Sniper => vec![A::Glint],
+            Archetype::Blinker if def.ai.lamp != 0 => vec![A::Step, A::Reave, A::Throw],
+            Archetype::Blinker => vec![A::Step, A::Reave],
+            Archetype::Bearer => vec![A::Stoop],
+            Archetype::Crusher => vec![A::Press],
+            Archetype::Splicer => vec![A::Splice],
             Archetype::Boss => {
                 let mut v: Vec<A> = Vec::new();
                 for n in def.ai.boss.patterns.iter().flatten() {
@@ -229,7 +253,7 @@ mod tests {
     fn every_windup_holds_a_drawn_pose() {
         let sheets = sheets();
         let kinds = &catalog().kinds;
-        assert_eq!(kinds.len(), 25);
+        assert_eq!(kinds.len(), 33);
         for k in kinds {
             let def = enemy_def(k.id);
             let sheet = &sheets[&def.sprite];
@@ -238,7 +262,7 @@ mod tests {
                 for phase in phases {
                     // (An attack only the later phases know has no row for the earlier ones.)
                     let known = def.ai.boss.patterns.get(usize::from(phase).wrapping_sub(1));
-                    if def.ai.boss.style == "beacon"
+                    if matches!(def.ai.boss.style.as_str(), "beacon" | "scales")
                         && !known.is_some_and(|p| p.iter().any(|a| a == n.name()))
                     {
                         continue;

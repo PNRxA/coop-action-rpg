@@ -29,6 +29,7 @@ impl TestClient {
             name: name.into(),
             world: world.into(),
             appearance: Appearance::default(),
+            who: Default::default(),
         })
         .await;
         match c.recv().await {
@@ -270,6 +271,7 @@ async fn version_mismatch_is_rejected() {
         name: "x".into(),
         world: "w".into(),
         appearance: Appearance::default(),
+        who: Default::default(),
     })
     .await;
     assert_eq!(
@@ -295,6 +297,7 @@ async fn an_older_client_is_told_and_disconnected_not_left_hanging() {
         name: "old".into(),
         world: "w".into(),
         appearance: Appearance::default(),
+        who: Default::default(),
     })
     .await;
     assert_eq!(
@@ -1239,60 +1242,6 @@ async fn trades_go_to_the_partner_in_any_zone() {
     }
     match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
         ServerMsg::Event { event, .. } => assert_eq!(event, ping(0)),
-        _ => unreachable!(),
-    }
-}
-
-/// v20: a shelf at the market is told to the whole world, late joiners ask and are answered in
-/// private, and a purchase goes to its seller alone, in whichever zone they are.
-#[tokio::test]
-async fn market_shelves_reach_everybody_and_sales_only_their_partner() {
-    use coop_protocol::{MarketGood, MarketMsg};
-    let (addr, _shutdown) = start_server().await;
-    let (mut a, wa) = TestClient::join(&addr, "Alice", "mk").await;
-    set_zone(&mut a, "mines").await;
-    let (mut b, wb) = TestClient::join(&addr, "Bob", "mk").await;
-    set_zone(&mut b, "hub").await;
-    let (mut c, _) = TestClient::join(&addr, "Cleo", "mk").await;
-    // (Cleo hasn't named her zone yet: she hears of the market all the same.)
-    let market = |to, msg| GameEvent::Market { to, msg };
-    let shelf = |ask| MarketMsg::Shelf {
-        seller: 7,
-        goods: vec![MarketGood {
-            id: 1,
-            price: 30,
-            item: "{}".into(),
-        }],
-        ask,
-    };
-    a.send(ClientMsg::Event(market(None, shelf(true)))).await;
-    for x in [&mut b, &mut c] {
-        match x.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-            ServerMsg::Event { from, event } => {
-                assert_eq!((from, event), (wa.your_id, market(None, shelf(true))));
-            }
-            _ => unreachable!(),
-        }
-    }
-    let buy = MarketMsg::Buy {
-        seller: 7,
-        buyer: 8,
-        listing: 1,
-        price: 30,
-        nonce: 99,
-    };
-    b.send(ClientMsg::Event(market(Some(wa.your_id), buy.clone())))
-        .await;
-    let hello = GameEvent::Chat { text: "hi".into() };
-    b.send(ClientMsg::Event(hello.clone())).await;
-    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-        ServerMsg::Event { from, event } => {
-            assert_eq!((from, event), (wb.your_id, market(Some(wa.your_id), buy)));
-        }
-        _ => unreachable!(),
-    }
-    match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
-        ServerMsg::Event { event, .. } => assert_eq!(event, hello, "not Cleo's business"),
         _ => unreachable!(),
     }
 }

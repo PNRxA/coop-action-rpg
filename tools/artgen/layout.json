@@ -4522,6 +4522,1052 @@
      }
     }
    }
+  },
+  "thudkin": {
+   "name": "Thudkin",
+   "kind": "plumb bob on stone feet (leaper)",
+   "sheet": "res://assets/enemies/thudkin.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    20,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "leap": {
+     "row": 3,
+     "frames": 3,
+     "fps": 8,
+     "loop": false
+    },
+    "recover": {
+     "row": 4,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    9,
+    17,
+    22,
+    22
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "squats with its line drawn taut, springs in an arc onto its mark point first, then hangs stuck in the floor (`recover`, feet in the air)",
+   "fx": {
+    "thudkin_wave": {
+     "sheet": "res://assets/enemies/thudkin_wave.png",
+     "cell": [
+      24,
+      16
+     ],
+     "anchor": [
+      12,
+      15
+     ],
+     "columns": 4,
+     "animations": {
+      "roll": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "glintwing": {
+   "name": "Glintwing",
+   "kind": "winged spyglass (flying sniper)",
+   "sheet": "res://assets/enemies/glintwing.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 5,
+   "anchor": [
+    24,
+    24
+   ],
+   "facing": "right",
+   "animations": {
+    "glide": {
+     "row": 0,
+     "frames": 4,
+     "fps": 7,
+     "loop": true
+    },
+    "windup": {
+     "row": 1,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "shoot": {
+     "row": 2,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "recover": {
+     "row": 3,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 5,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    13,
+    17,
+    22,
+    14
+   ],
+   "hp_tier": "low",
+   "contact_damage": true,
+   "behaviour": "hangs high; windup draws its tube out, wings clapped up, lens white; one bolt; then sinks, spent, wings down and lids half shut",
+   "fx": {
+    "glintwing_bolt": {
+     "sheet": "res://assets/enemies/glintwing_bolt.png",
+     "cell": [
+      24,
+      16
+     ],
+     "anchor": [
+      12,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "lacuna": {
+   "name": "Lacuna",
+   "kind": "person-shaped hole (blinker)",
+   "sheet": "res://assets/enemies/lacuna.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    18,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "fade": {
+     "row": 2,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "appear": {
+     "row": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "reave": {
+     "row": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "recover": {
+     "row": 6,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 7,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 8,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    11,
+    13,
+    14,
+    34
+   ],
+   "hp_tier": "mid",
+   "contact_damage": true,
+   "behaviour": "folds shut into a slit of light and opens again beside its target; windup (blade raised behind it, its inner lights gathered into two eyes) -> reave -> recover (bowed, open)",
+   "fx": {
+    "lacuna_ring": {
+     "sheet": "res://assets/enemies/lacuna_ring.png",
+     "cell": [
+      32,
+      48
+     ],
+     "anchor": [
+      16,
+      47
+     ],
+     "columns": 4,
+     "animations": {
+      "ring": {
+       "row": 0,
+       "frames": 4,
+       "fps": 8,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "assayer": {
+   "name": "The Assayer",
+   "kind": "elite hole (blinker, sling)",
+   "sheet": "res://assets/enemies/assayer.png",
+   "cell": [
+    64,
+    64
+   ],
+   "columns": 6,
+   "anchor": [
+    29,
+    63
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "fade": {
+     "row": 2,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "appear": {
+     "row": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "windup": {
+     "row": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "reave": {
+     "row": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "throw_windup": {
+     "row": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "throw": {
+     "row": 7,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "recover": {
+     "row": 8,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 9,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 10,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    20,
+    23,
+    18,
+    40
+   ],
+   "hp_tier": "elite",
+   "contact_damage": true,
+   "behaviour": "as the lacuna, and it slings a weight: throw_windup (weight swung up behind it) -> throw",
+   "fx": {
+    "assayer_weight": {
+     "sheet": "res://assets/enemies/assayer_weight.png",
+     "cell": [
+      16,
+      16
+     ],
+     "anchor": [
+      8,
+      8
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
+  },
+  "lintelhob": {
+   "name": "Lintelhob",
+   "kind": "keystone bearer",
+   "sheet": "res://assets/enemies/lintelhob.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    24,
+    47
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "stoop": {
+     "row": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "recover": {
+     "row": 4,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    10,
+    21,
+    28,
+    26
+   ],
+   "hp_tier": "high",
+   "contact_damage": true,
+   "behaviour": "armoured above and behind by the keystone on its back; rocks back, brow down, then butts (stoop); in recover the stone has slipped off behind it",
+   "fx": {}
+  },
+  "lodehulk": {
+   "name": "Lodehulk",
+   "kind": "giant of slumped lead (crusher)",
+   "sheet": "res://assets/enemies/lodehulk.png",
+   "cell": [
+    64,
+    64
+   ],
+   "columns": 6,
+   "anchor": [
+    32,
+    63
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "press": {
+     "row": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "recover": {
+     "row": 4,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    16,
+    21,
+    32,
+    42
+   ],
+   "hp_tier": "high",
+   "contact_damage": true,
+   "behaviour": "raises both lead fists over its head, then presses: a ring 64 px round",
+   "fx": {
+    "lodehulk_ring": {
+     "sheet": "res://assets/enemies/lodehulk_ring.png",
+     "cell": [
+      128,
+      128
+     ],
+     "anchor": [
+      64,
+      64
+     ],
+     "columns": 5,
+     "animations": {
+      "press": {
+       "row": 0,
+       "frames": 5,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    }
+   }
+  },
+  "splicer": {
+   "name": "Splicer",
+   "kind": "walking bobbin of red thread (support)",
+   "sheet": "res://assets/enemies/splicer.png",
+   "cell": [
+    40,
+    40
+   ],
+   "columns": 6,
+   "anchor": [
+    17,
+    39
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 1,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "windup": {
+     "row": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "splice": {
+     "row": 3,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "recover": {
+     "row": 4,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "hurt": {
+     "row": 5,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "death": {
+     "row": 6,
+     "frames": 5,
+     "fps": 8,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    9,
+    17,
+    16,
+    22
+   ],
+   "hp_tier": "low",
+   "contact_damage": true,
+   "behaviour": "whirls thread overhead, then ties it to an ally; recover: run out, tangled in its own thread",
+   "fx": {}
+  },
+  "counterpoise": {
+   "name": "The Counterpoise",
+   "kind": "boss (walking balance)",
+   "sheet": "res://assets/enemies/counterpoise.png",
+   "cell": [
+    192,
+    160
+   ],
+   "columns": 8,
+   "anchor": [
+    96,
+    159
+   ],
+   "facing": "right",
+   "animations": {
+    "idle": {
+     "row": 0,
+     "col": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk": {
+     "row": 0,
+     "col": 4,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "pan_windup": {
+     "row": 1,
+     "col": 2,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pan": {
+     "row": 1,
+     "col": 5,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "swing_windup": {
+     "row": 2,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "swing": {
+     "row": 2,
+     "col": 3,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "tip_windup": {
+     "row": 2,
+     "col": 7,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "tip": {
+     "row": 3,
+     "col": 2,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "heave": {
+     "row": 3,
+     "col": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "lob": {
+     "row": 4,
+     "col": 1,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt": {
+     "row": 4,
+     "col": 4,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "idle_2": {
+     "row": 4,
+     "col": 6,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk_2": {
+     "row": 5,
+     "col": 2,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "pan_windup_2": {
+     "row": 6,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pan_2": {
+     "row": 6,
+     "col": 3,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "swing_windup_2": {
+     "row": 6,
+     "col": 6,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "swing_2": {
+     "row": 7,
+     "col": 1,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "tip_windup_2": {
+     "row": 7,
+     "col": 5,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "tip_2": {
+     "row": 8,
+     "col": 0,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "heave_2": {
+     "row": 8,
+     "col": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "lob_2": {
+     "row": 8,
+     "col": 7,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt_2": {
+     "row": 9,
+     "col": 2,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "gather_2": {
+     "row": 9,
+     "col": 4,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "cast_2": {
+     "row": 9,
+     "col": 7,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "idle_3": {
+     "row": 10,
+     "col": 3,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "walk_3": {
+     "row": 10,
+     "col": 7,
+     "frames": 6,
+     "fps": 8,
+     "loop": true
+    },
+    "pan_windup_3": {
+     "row": 11,
+     "col": 5,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "pan_3": {
+     "row": 12,
+     "col": 0,
+     "frames": 3,
+     "fps": 12,
+     "loop": false
+    },
+    "swing_windup_3": {
+     "row": 12,
+     "col": 3,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "swing_3": {
+     "row": 12,
+     "col": 6,
+     "frames": 4,
+     "fps": 12,
+     "loop": false
+    },
+    "tip_windup_3": {
+     "row": 13,
+     "col": 2,
+     "frames": 3,
+     "fps": 4,
+     "loop": false
+    },
+    "tip_3": {
+     "row": 13,
+     "col": 5,
+     "frames": 4,
+     "fps": 5,
+     "loop": true
+    },
+    "heave_3": {
+     "row": 14,
+     "col": 1,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "lob_3": {
+     "row": 14,
+     "col": 4,
+     "frames": 3,
+     "fps": 10,
+     "loop": false
+    },
+    "hurt_3": {
+     "row": 14,
+     "col": 7,
+     "frames": 2,
+     "fps": 6,
+     "loop": false
+    },
+    "gather_3": {
+     "row": 15,
+     "col": 1,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "cast_3": {
+     "row": 15,
+     "col": 4,
+     "frames": 4,
+     "fps": 8,
+     "loop": true
+    },
+    "whirl_windup_3": {
+     "row": 16,
+     "col": 0,
+     "frames": 3,
+     "fps": 5,
+     "loop": false
+    },
+    "whirl_3": {
+     "row": 16,
+     "col": 3,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "rest": {
+     "row": 16,
+     "col": 7,
+     "frames": 4,
+     "fps": 2,
+     "loop": true
+    },
+    "roar": {
+     "row": 17,
+     "col": 3,
+     "frames": 4,
+     "fps": 4,
+     "loop": false
+    },
+    "death": {
+     "row": 17,
+     "col": 7,
+     "frames": 8,
+     "fps": 6,
+     "loop": false
+    }
+   },
+   "hitbox": [
+    68,
+    75,
+    56,
+    84
+   ],
+   "hp_tier": "boss",
+   "contact_damage": true,
+   "behaviour": "balance boss; rows carry _2 / _3 for its phases: whole; cracked, a chain frayed; line snapped, off its plinth. In tip* the low pan is on the facing side",
+   "meta": {
+    "points": {
+     "feet": [
+      96,
+      159
+     ],
+     "eye": [
+      96,
+      61
+     ],
+     "eye_tip": [
+      101,
+      61
+     ],
+     "eye_2": [
+      96,
+      61
+     ],
+     "eye_tip_2": [
+      101,
+      61
+     ],
+     "eye_3": [
+      93,
+      61
+     ],
+     "eye_tip_3": [
+      101,
+      61
+     ],
+     "eye_whirl_3": [
+      96,
+      129
+     ],
+     "eye_rest": [
+      96,
+      77
+     ]
+    }
+   },
+   "fx": {
+    "counterpoise_weight": {
+     "sheet": "res://assets/enemies/counterpoise_weight.png",
+     "cell": [
+      24,
+      24
+     ],
+     "anchor": [
+      12,
+      12
+     ],
+     "columns": 4,
+     "animations": {
+      "fly": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      },
+      "burst": {
+       "row": 1,
+       "frames": 4,
+       "fps": 14,
+       "loop": false
+      }
+     }
+    },
+    "counterpoise_plumb": {
+     "sheet": "res://assets/enemies/counterpoise_plumb.png",
+     "cell": [
+      24,
+      40
+     ],
+     "anchor": [
+      12,
+      38
+     ],
+     "columns": 4,
+     "animations": {
+      "fall": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    },
+    "counterpoise_wave": {
+     "sheet": "res://assets/enemies/counterpoise_wave.png",
+     "cell": [
+      32,
+      24
+     ],
+     "anchor": [
+      16,
+      23
+     ],
+     "columns": 4,
+     "animations": {
+      "shockwave": {
+       "row": 0,
+       "frames": 4,
+       "fps": 12,
+       "loop": true
+      }
+     }
+    }
+   }
   }
  },
  "props": {
@@ -5287,6 +6333,12 @@
      "frames": 4,
      "fps": 4,
      "loop": true
+    },
+    "starlead": {
+     "row": 9,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
     }
    },
    "note": "ore vein / crystal seam (Delving); one row per kind, `spent` while it regrows"
@@ -5363,6 +6415,12 @@
      "frames": 4,
      "fps": 3,
      "loop": true
+    },
+    "duskbell": {
+     "row": 10,
+     "frames": 4,
+     "fps": 3,
+     "loop": true
     }
    },
    "note": "herbs, fungi and mosses (Foraging)"
@@ -5418,6 +6476,12 @@
     },
     "black": {
      "row": 6,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    },
+    "dusk": {
+     "row": 7,
      "frames": 4,
      "fps": 4,
      "loop": true
@@ -5482,6 +6546,12 @@
     },
     "hull": {
      "row": 7,
+     "frames": 2,
+     "fps": 3,
+     "loop": true
+    },
+    "counterweight": {
+     "row": 8,
      "frames": 2,
      "fps": 3,
      "loop": true
@@ -6242,6 +7312,12 @@
      "frames": 1,
      "fps": 1,
      "loop": false
+    },
+    "dusk": {
+     "row": 7,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
     }
    },
    "note": "Background wall behind a door: a row per biome (gates), the Trial Gate and the lodging door"
@@ -6731,6 +7807,308 @@
    },
    "note": "`waypoint` of the Slackwater: same cell, rows and anchor"
   },
+  "gate_dusk": {
+   "sheet": "res://assets/props/gate_dusk.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 5,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": [
+    5,
+    5,
+    22,
+    42
+   ],
+   "animations": {
+    "closed": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "opening": {
+     "row": 1,
+     "frames": 5,
+     "fps": 10,
+     "loop": false
+    },
+    "open": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "plumb_line": {
+   "sheet": "res://assets/props/plumb_line.png",
+   "cell": [
+    16,
+    64
+   ],
+   "columns": 6,
+   "anchor": [
+    8,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "light": {
+     "row": 0,
+     "frames": 6,
+     "fps": 5,
+     "loop": true
+    },
+    "turning": {
+     "row": 1,
+     "frames": 4,
+     "fps": 14,
+     "loop": true
+    },
+    "heavy": {
+     "row": 2,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling. The state of its hollow: slack (light), trembling (turning), dead straight (heavy)"
+  },
+  "turn_chime": {
+   "sheet": "res://assets/props/turn_chime.png",
+   "cell": [
+    16,
+    32
+   ],
+   "columns": 6,
+   "anchor": [
+    8,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "ring": {
+     "row": 1,
+     "frames": 6,
+     "fps": 12,
+     "loop": true
+    }
+   },
+   "note": "stands on the floor; rings before a hollow turns"
+  },
+  "hung_lamp": {
+   "sheet": "res://assets/props/hung_lamp.png",
+   "cell": [
+    16,
+    48
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling; lamp at (8, 35), light colour fbf2c4"
+  },
+  "rigger_winch": {
+   "sheet": "res://assets/props/rigger_winch.png",
+   "cell": [
+    48,
+    48
+   ],
+   "columns": 1,
+   "anchor": [
+    24,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "lead_stack": {
+   "sheet": "res://assets/props/lead_stack.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   }
+  },
+  "inverted_door": {
+   "sheet": "res://assets/props/inverted_door.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "star_jar": {
+   "sheet": "res://assets/props/star_jar.png",
+   "cell": [
+    16,
+    16
+   ],
+   "columns": 4,
+   "anchor": [
+    8,
+    15
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 4,
+     "fps": 4,
+     "loop": true
+    }
+   },
+   "note": "star at (8, 10), light colour fbf2c4"
+  },
+  "scale_pan": {
+   "sheet": "res://assets/props/scale_pan.png",
+   "cell": [
+    48,
+    64
+   ],
+   "columns": 1,
+   "anchor": [
+    24,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling"
+  },
+  "slab_chain": {
+   "sheet": "res://assets/props/slab_chain.png",
+   "cell": [
+    16,
+    48
+   ],
+   "columns": 1,
+   "anchor": [
+    8,
+    16
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "hangs: place it in the air cell under the ceiling; repeats every 48 px downwards"
+  },
+  "signpost_dusk": {
+   "sheet": "res://assets/props/signpost_dusk.png",
+   "cell": [
+    32,
+    32
+   ],
+   "columns": 1,
+   "anchor": [
+    16,
+    31
+   ],
+   "collision": null,
+   "animations": {
+    "idle": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    }
+   },
+   "note": "`signpost` of the Plumbless: same cell, rows and anchor"
+  },
+  "waypoint_dusk": {
+   "sheet": "res://assets/props/waypoint_dusk.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "dormant": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "lit": {
+     "row": 1,
+     "frames": 6,
+     "fps": 10,
+     "loop": true
+    }
+   },
+   "note": "`waypoint` of the Plumbless: same cell, rows and anchor"
+  },
   "checkpoint_shrine_crystal": {
    "sheet": "res://assets/props/checkpoint_shrine_crystal.png",
    "cell": [
@@ -6842,6 +8220,34 @@
     }
    },
    "note": "`checkpoint_shrine` of the Slackwater: same cell, rows and anchor"
+  },
+  "checkpoint_shrine_dusk": {
+   "sheet": "res://assets/props/checkpoint_shrine_dusk.png",
+   "cell": [
+    32,
+    48
+   ],
+   "columns": 6,
+   "anchor": [
+    16,
+    47
+   ],
+   "collision": null,
+   "animations": {
+    "inactive": {
+     "row": 0,
+     "frames": 1,
+     "fps": 1,
+     "loop": false
+    },
+    "active": {
+     "row": 1,
+     "frames": 6,
+     "fps": 10,
+     "loop": true
+    }
+   },
+   "note": "`checkpoint_shrine` of the Plumbless: same cell, rows and anchor"
   }
  }
 }

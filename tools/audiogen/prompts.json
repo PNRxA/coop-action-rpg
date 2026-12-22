@@ -1608,6 +1608,229 @@
    "duration": 0.5,
    "influence": 0.6,
    "text": "One arrow slipped into a leather quiver, soft light wooden tap and leather rustle, subtle, game sfx, dry"
+  },
+  "enemies/poise_roar": {
+   "event": "poise_roar",
+   "duration": 2.2,
+   "influence": 0.55,
+   "text": "Colossal balance scale of stone and lead waking up: one deep groaning iron bellow, huge beam grinding on its pivot, a ringing glass overtone on top, boss game sfx"
+  },
+  "enemies/poise_pan": {
+   "event": "poise_pan",
+   "duration": 1.5,
+   "influence": 0.7,
+   "text": "Thick iron chain hauled up link by link, clanking faster and higher, then a huge metal pan crashes down on stone with a loud clanging impact, punchy boss game sfx"
+  },
+  "enemies/poise_swing": {
+   "event": "poise_swing",
+   "duration": 1.2,
+   "influence": 0.7,
+   "text": "Thick iron chains pulled tight with a rising metal creak, then a huge pan swings past with one full-bodied heavy whoosh, punchy boss game sfx"
+  },
+  "enemies/poise_tip": {
+   "event": "poise_tip",
+   "duration": 1.6,
+   "influence": 0.55,
+   "text": "Enormous iron beam slowly tilting, long metal creak bending upward in pitch and tension, ending in one heavy locking clunk, boss game sfx, dry"
+  },
+  "enemies/poise_level": {
+   "event": "poise_level",
+   "duration": 1.0,
+   "influence": 0.7,
+   "text": "Huge iron beam slams level against its stop, one loud full metal clang like a struck girder, ringing out, punchy boss game sfx"
+  },
+  "enemies/poise_heave": {
+   "event": "poise_heave",
+   "duration": 0.7,
+   "influence": 0.7,
+   "text": "Heavy iron weight thrown hard, one chunky metal chain clank and a full-bodied whoosh, punchy boss game sfx"
+  },
+  "enemies/poise_whirl": {
+   "event": "poise_whirl",
+   "duration": 1.8,
+   "influence": 0.65,
+   "text": "Huge iron pans on chains whirling round and round, thick heavy whooshes coming faster and faster and louder, punchy boss game sfx"
+  },
+  "enemies/poise_line_snap": {
+   "event": "poise_line_snap",
+   "duration": 1.0,
+   "influence": 0.65,
+   "text": "Huge taut steel cable under tension snapping, one violent crack and a singing metal whip recoil, boss game sfx, dry"
+  },
+  "enemies/poise_death": {
+   "event": "poise_death",
+   "duration": 3.0,
+   "influence": 0.5,
+   "text": "Colossal iron scale breaking apart, beam cracking, chains and lead weights crashing down on stone, then small glass chimes rising softly into silence, boss death game sfx"
+  },
+  "world/hollow_turn": {
+   "event": "hollow_turn",
+   "duration": 2.0,
+   "influence": 0.7,
+   "text": "Old music box playing exactly three slow separate single notes, slightly out of tune, clear and gentle"
+  },
+  "world/hollow_light": {
+   "event": "hollow_light",
+   "duration": 1.0,
+   "influence": 0.7,
+   "text": "Glass harp glissando sliding smoothly upward, light and airy, soft magical lift, punchy game sfx"
+  },
+  "world/hollow_heavy": {
+   "event": "hollow_heavy",
+   "duration": 1.0,
+   "influence": 0.7,
+   "text": "Bowed metal tone sliding smoothly downward and ending in one soft heavy thump, magical weight, punchy game sfx"
+  },
+  "world/ambience_dusk_loop": {
+   "event": "ambience_dusk",
+   "duration": 12.0,
+   "influence": 0.4,
+   "loop": true,
+   "text": "Vast open dusk sky with no floor: very quiet high thin air, a taut wire humming faintly, huge iron groaning extremely far away, rare soft glass resonance, mostly silence, calm seamless loop, no music, no birds"
+  },
+  "enemies/thudkin_windup": {
+   "event": "thudkin_windup",
+   "duration": 0.6,
+   "influence": 0.65,
+   "text": "Wire spring being wound tight, quick creak clearly rising in pitch, punchy game sfx"
+  },
+  "enemies/thudkin_land_01": {
+   "event": "thudkin_land",
+   "duration": 0.5,
+   "influence": 0.65,
+   "text": "Small heavy lead weight landing on stone, one short dull thud with a slight iron ring, game sfx, dry"
+  },
+  "enemies/thudkin_land_02": {
+   "event": "thudkin_land",
+   "duration": 0.5,
+   "influence": 0.65,
+   "text": "Small heavy lead weight landing on stone, one short dull thud with a slight iron ring, game sfx, dry"
+  },
+  "enemies/thudkin_death": {
+   "event": "thudkin_death",
+   "duration": 0.8,
+   "influence": 0.65,
+   "text": "Heavy lead ball cracks and drops, rolls a little on stone and stops with a dull clunk, punchy game sfx"
+  },
+  "enemies/glintwing_aim": {
+   "event": "glintwing_aim",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Thin glass tone rising steadily in pitch and tension, a bowed crystal string tightening, game sfx, dry"
+  },
+  "enemies/glintwing_shot_01": {
+   "event": "glintwing_shot",
+   "duration": 0.5,
+   "influence": 0.65,
+   "text": "One fast bright glass bolt fired, sharp crystal ping with a quick zip, game sfx, dry"
+  },
+  "enemies/glintwing_shot_02": {
+   "event": "glintwing_shot",
+   "duration": 0.5,
+   "influence": 0.65,
+   "text": "One fast bright glass bolt fired, sharp crystal ping with a quick zip, game sfx, dry"
+  },
+  "enemies/glintwing_death": {
+   "event": "glintwing_death",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small glass wings shattering, a few shards tinkling down in falling pitch, game sfx, dry"
+  },
+  "enemies/lacuna_fade": {
+   "event": "lacuna_fade",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Dark shape folding itself out of the air, soft reversed breath sucked into silence, game sfx, dry"
+  },
+  "enemies/lacuna_step": {
+   "event": "lacuna_step",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Shadowy figure stepping out of nothing, quick rising airy swell ending in a soft glass tick, game sfx, dry"
+  },
+  "enemies/lacuna_reave": {
+   "event": "lacuna_reave",
+   "duration": 0.6,
+   "influence": 0.7,
+   "text": "Big sword slashing once through the air, fast strong whoosh with a sharp steel edge, punchy game sfx"
+  },
+  "enemies/lacuna_death": {
+   "event": "lacuna_death",
+   "duration": 1.0,
+   "influence": 0.65,
+   "text": "Ghost sighing out in a long falling breath with one low sour music box note, punchy game sfx"
+  },
+  "enemies/lintelhob_butt": {
+   "event": "lintelhob_butt",
+   "duration": 0.6,
+   "influence": 0.65,
+   "text": "Heavy stone block rammed forward, short grunt of scraping stone then one hard blunt impact, game sfx, dry"
+  },
+  "enemies/lintelhob_clang": {
+   "event": "lintelhob_clang",
+   "duration": 0.5,
+   "influence": 0.65,
+   "text": "Blade glancing off a thick dressed stone block, dull stony clank with a short ring, game sfx, dry"
+  },
+  "enemies/lintelhob_death": {
+   "event": "lintelhob_death",
+   "duration": 0.9,
+   "influence": 0.7,
+   "text": "Big stone block falls and breaks in two, loud chunky rock crack and tumbling rubble, punchy game sfx"
+  },
+  "enemies/lodehulk_lift": {
+   "event": "lodehulk_lift",
+   "duration": 0.9,
+   "influence": 0.65,
+   "text": "Electric magnet powering up, buzzing mid-range hum sweeping up in pitch and getting louder until it stops, punchy game sfx"
+  },
+  "enemies/lodehulk_press": {
+   "event": "lodehulk_press",
+   "duration": 0.9,
+   "influence": 0.7,
+   "text": "Two giant metal fists slammed onto stone, one loud crunchy crash with cracking rock and a heavy thump, punchy game sfx"
+  },
+  "enemies/lodehulk_death": {
+   "event": "lodehulk_death",
+   "duration": 1.1,
+   "influence": 0.6,
+   "text": "Huge lead statue toppling over, heavy metal thud and a long dying hum, game sfx, dry"
+  },
+  "enemies/splicer_tie": {
+   "event": "splicer_tie",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Thread whipped out and pulled tight in a knot, quick zip then a taut string twang rising, game sfx, dry"
+  },
+  "enemies/splicer_snap": {
+   "event": "splicer_snap",
+   "duration": 0.5,
+   "influence": 0.7,
+   "text": "Thick taut string snapping, one loud sharp twang, punchy game sfx"
+  },
+  "enemies/splicer_death": {
+   "event": "splicer_death",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Small wooden spool dropped and unravelling, clatter and loose string plucks falling in pitch, game sfx, dry"
+  },
+  "enemies/assayer_step": {
+   "event": "assayer_step",
+   "duration": 0.8,
+   "influence": 0.65,
+   "text": "Ghostly airy whoosh rising in pitch, then one clear small brass weight clink, punchy game sfx"
+  },
+  "enemies/assayer_throw": {
+   "event": "assayer_throw",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Heavy brass weight slung hard through the air, deep spinning whoosh, game sfx, dry"
+  },
+  "enemies/assayer_death": {
+   "event": "assayer_death",
+   "duration": 1.2,
+   "influence": 0.6,
+   "text": "Tall hollow figure collapsing, falling airy groan, then small brass weights scattering on stone, game sfx, dry"
   }
  }
 }

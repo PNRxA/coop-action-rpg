@@ -71,6 +71,7 @@ async fn main() -> anyhow::Result<()> {
                 name: format!("Bot{i}"),
                 world: format!("soak-{}", i / per_world),
                 appearance: Appearance::default(),
+                who: Default::default(),
             };
             if tx
                 .send(Message::Binary(encode(&hello).unwrap().into()))

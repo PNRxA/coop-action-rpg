@@ -212,6 +212,23 @@ fall back to the table above. Names must match the table.
   the poses that move it (`lamp_beam*`, `lamp_surge*`, `lamp_cast_3`, `lamp_rest`). The look:
   salt-cream shell, verdigris brass, wine shadows, lime-gold drowned light; the glow overlay is
   exactly the three `tide_foes.LIGHT` tones.
+- Act 6 (`tools/artgen/redraw/dusk_foes.py`, the boss in `dusk_foes_counterpoise.py`, what they share in
+  `dusk_foes_kit.py` on the ramps of `dusk_kit.py`; names, sizes and rules in [PLUMBLESS.md](PLUMBLESS.md); the last
+  frame of every windup row is meant to be held): `thudkin` (40x40: `idle`, `walk`, `windup`, `leap`, `recover` stuck in the
+  floor, `hurt`, `death`; fx `thudkin_wave` (ground: `roll`)), `glintwing` (48x48, centred: `glide`, `windup`, `shoot`,
+  `recover`, `hurt`, `death`; fx `glintwing_bolt` (`fly`)), `lacuna` (48x48, standing at x = 18: `idle`, `walk`, `fade`,
+  `appear`, `windup`, `reave`, `recover`, `hurt`, `death`; fx `lacuna_ring` (`ring`, on the floor)), `assayer` (64x64,
+  standing at x = 29: as the Lacuna, and `throw_windup`, `throw`; fx `assayer_weight` (`fly`)), `lintelhob` (48x48: `idle`,
+  `walk`, `windup`, `stoop`, `recover` with the stone slid off, `hurt`, `death`), `lodehulk` (64x64: `idle`, `walk`, `windup`,
+  `press`, `recover`, `hurt`, `death`; fx `lodehulk_ring` (`press`, 128 px across, its rim is the reach)), `splicer`
+  (40x40, standing at x = 17: `idle`, `walk`, `windup`, `splice`, `recover`, `hurt`, `death`), `counterpoise` (192x160 boss,
+  feet (96, 159), packed in 8 columns: per phase `idle`, `walk`, `pan_windup` / `pan`, `swing_windup` / `swing`,
+  `tip_windup` / `tip` (low pan on the facing side), `heave` / `lob`, `hurt`; phases 2 and 3 `gather` / `cast`; phase 3
+  `whirl_windup` / `whirl`, folded to under half its height; plus `rest`, `roar`, 8-frame `death`; fx `counterpoise_weight`
+  (`fly`, `burst`), `counterpoise_plumb` (`fall`, anchored at its point), `counterpoise_wave` (ground: `shockwave`)). Its
+  `meta.points` holds the sheet pixel of the eye: `eye`, `eye_tip` (with `_2`, `_3`), `eye_whirl_3`, `eye_rest`. The look:
+  pewter, lead and night slate with plum shadows, one oxblood accent, primrose starlight; the glow overlay is exactly the
+  tones in `dusk_foes_kit.GLOWING` (the starlight, and the lit edge of a Lacuna).
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox there is 36x64).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
@@ -250,10 +267,11 @@ fall back to the table above. Names must match the table.
   the terrain, in back wall values. A biome without a row gets none.
 - **Signposts, waypoints and shrines** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`),
   `waypoint_<biome>.png` (32x48: `dormant`, `lit`) and `checkpoint_shrine_<biome>.png` (32x48: `inactive`, `active`)
-  for `crystal`, `foundry`, `gale` and `tide`, else the plain sheet (ruins, `redraw/ruins_props.py`); same cell,
+  for `crystal`, `foundry`, `gale`, `tide` and `dusk`, else the plain sheet (ruins, `redraw/ruins_props.py`); same cell,
   rows, frames and anchor. What must stay in each: the notice, square to the reader, with a few lines of writing
   (no arrow tip, no tail: a sign carries text, not a direction); the cage with the flame in the same place (the light sits there) and the eye rune; the wide bowl of teal fire on two stones, cup rune over eye.
-  Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood, rose cloth (limp until the waypoint or shrine is lit); tide: coral, tarred wood, salt, barnacles, weed. The light
+  Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood, rose cloth (limp until the waypoint or shrine is lit); tide: coral, tarred wood, salt, barnacles, weed;
+  dusk: dressed blocks, pewter, a street lamp turned over, plumb bobs that lie slack until the thing is lit. The light
   of a shrine and the gold that swells in a rest lean to the biome: `shrine_glow`, `rest_glow` in `nodes/lighting.rs`.
 - **Players' market** (`market_stall.png`, 48x48, `idle` 6 frames, `redraw/hub_furniture.py`): a tarred cabinet of
   lockers with price tags on strings, a great price tag on top, a brass scale on the counter and a lantern on an
@@ -270,8 +288,13 @@ fall back to the table above. Names must match the table.
   (the Slackwater: calm wine-red coral limestone under a thick dripping lip of cream salt, coral
   heads down the walls, a cold green-black back wall, tarred deck-plank platforms with brass
   ends; decorations as salt-reeds and sea-lavender, hanging kelp, a glass net-float holding a
-  drowned light, glowing anemones, cubes of halite, net rags, a fish skull, shells).
-  All five share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
+  drowned light, glowing anemones, cubes of halite, net rags, a fish skull, shells), `dusk` (the Plumbless:
+  night-blue masonry in dead straight 8 px courses under a thin even silver-lilac edge, quoins down the
+  sides, a cornice of dentils under every ceiling, a plum back wall in the same courses, polished slate slabs in
+  pewter shoes as platforms; decorations as sedge that stands bolt upright, plumb lines instead of vines, a slack
+  line between staples instead of roots, a pewter star lamp, oxblood wax stubs with pale flames, a splinter of
+  star, a stone that floats, trade weights, a carved face lying head-down).
+  All six share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
@@ -303,6 +326,19 @@ fall back to the table above. Names must match the table.
   `wreck_rib` and `diving_bell` (48x64), `mooring_post` (16x32), `net_rack` (32x48) and
   `lock_gate_wheel` (32x32: `idle`, `turn`). Resource node rows `pearlstone`, `saltlavender`,
   `black` and `hull` sit below `spent` on their sheets, so older rows never move.
+- **Plumbless drawing**: ramps and shared shapes (plumb line, bob, chain, wax seal, star) are in
+  `redraw/dusk_kit.py`. `redraw/dusk_tiles.py` draws the tileset, with a ninth row of variants like the
+  Slackwater's. Its fill is not flat: bed joints on rows 7 and 15 of every tile, upright joints only inside a tile
+  and elsewhere in each variant. `redraw/dusk_bg.py` draws `dusk_bg_*`: an evening that is darkest overhead and has
+  its lights below, head-down towns, a bell tower, a stair and a winch-house on lines. Undersides are the
+  lit sides there. `fog_dusk` is in `redraw/lights.py`.
+- **Plumbless props (`tools/artgen/redraw/dusk_props.py`)**. These hang, like `chain_hoist`: place them in the air
+  cell under a ceiling (anchor y 16, the top of the sheet is the top of that cell): `plumb_line` (16x64: `light` slack
+  with the lead lolling, `turning` trembling, `heavy` dead straight and longer), `hung_lamp` (16x48, lamp at
+  (8,35)), `inverted_door` (32x48), `scale_pan` (48x64), `slab_chain` (16x48, repeats downwards every 48 px). These stand
+  on the floor: `turn_chime` (16x32: `idle`, `ring`), `rigger_winch` (48x48), `lead_stack` (32x32), `star_jar` (16x16, star at
+  (8,10)). Lamps shine in `fbf2c4`. Resource node rows `starlead`, `duskbell`, `dusk` and `counterweight`
+  (`redraw/dusk_nodes.py`) are the last row of each sheet.
 - **Props of the Cinderworks (`tools/artgen/redraw/foundry_props.py`) and its round**: `waypoint` (32x48: `dormant`, `lit`),
   `steam_vent` (16x16: `idle`, `warn`, `blast`) + `steam_column` (16x64, stretched to the vent
   height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,
@@ -345,7 +381,7 @@ is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/r
 The act 4 relics, Sough Vortex and the Galeborn gear have their own icons
 (gear icons through the `icon` field of `professions.json` gear);
 so do the Slackwater's (act 5) materials, goods, meals, tonic, bomb, relics and Tidewrought gear.
-Bows, arbalests and slings have one icon per look instead (`weapon_33`-`weapon_53`, `redraw/icons_ranged.py`), all
+Bows, arbalests and slings have one icon per look instead (`weapon_33`-`weapon_56`, `redraw/icons_ranged.py`, `icons_dusk.py`), all
 tiers included, so their gear entries need no `icon` field.
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
@@ -428,6 +464,13 @@ gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean p
 music `exploration_tide` and `boss_falselight`, the bed `ambience_tide_loop`, world `tide_bell`,
 `tide_rise`, `water_splash`, `water_kick`, and enemies `wicklure_*`, `ballast_*`, `knell_*`,
 `cuttle_*`, `oar_*` / `oarsman_death`, `choir_*`, `ferrymaster_throw`, `false_*` (the Falselight).
+Round 5 (act 6, the Plumbless, [PLUMBLESS.md](PLUMBLESS.md): about 3,700 ElevenLabs credits; measured with
+`measure.py` and spectrograms, not auditioned): music `exploration_dusk` and `boss_counterpoise`, the bed
+`ambience_dusk_loop` (event `ambience_dusk`), world `hollow_turn` (captioned), `hollow_light`, `hollow_heavy`, and enemies
+`thudkin_*`, `glintwing_*`, `lacuna_*`, `lintelhob_*`, `lodehulk_*`, `splicer_*`, `assayer_*`, `poise_*` (the
+Counterpoise); `thudkin_land` and `glintwing_shot` have two takes. Three hold wind-up and blow in one file, with the
+blow at a fixed time: `poise_pan` 0.78 s, `poise_tip` 1.32 s, `poise_swing` about 0.65 s. Several are layered from takes
+(`tools/audiogen/README.md`).
 Ranged combat (31 files in `player/`, 14 events, names in [RANGED.md](RANGED.md); 637 ElevenLabs credits;
 measured with `measure.py`, not auditioned): `bow_draw` (2), `bow_loose` (3), `arbalest_crank` (2),
 `arbalest_ready`, `arbalest_loose` (3), `sling_whirl_loop` (event `sling_whirl`), `sling_throw` (3), `stone_skip` (3),
@@ -445,7 +488,7 @@ same twice in a row). Per-event volume, jitter, polyphony, cooldown and audible 
 ends come from the manifest's `suggested_loop_end_s` (the director crossfades back to the start,
 or to `loop_start_s` past a quiet intro, before the fade-out; `measure.py` simulates that seam
 and fails on a dip). Import settings that matter, committed in the `.import` files: music and
-`cave_ambience_loop.ogg` have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
+the `ambience_*_loop.ogg` / `cave_ambience_loop.ogg` beds have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
 (forward). Buses: `godot/default_bus_layout.tres` (Master, Music, SFX, UI, Ambience).
 
 Ability and movement sounds (`audio/sfx/abilities/`, generated in world round 2): casts per
@@ -475,7 +518,7 @@ but starts no playback (a stream still playing when the engine quits is reported
 
 ## Lodgings (`tools/artgen/lodgings_art.py`, `redraw/furnish_*.py`, `redraw/lodge_*.py`)
 
-`lodgings/furnishings.png`: an atlas of 83 furnishings drawn at their grid size (8 px cells), packed
+`lodgings/furnishings.png`: an atlas of 86 furnishings drawn at their grid size (8 px cells), packed
 in catalogue order; rectangles in `data/furnishings.json`. The catalogue is `lodgings_art.py`, the
 drawings are the `FURNISH` tables. Around them: `shell.png` (768x368: ceiling, walls and foundation
 over the zone's rock), `trim.png` (skirting, cornice, posts on the wallpaper), `walls.png` (six 32x32

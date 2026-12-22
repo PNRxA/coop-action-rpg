@@ -583,6 +583,25 @@ fn boss_scales_its_volley_with_players_and_resets_on_wipe() {
 }
 
 #[test]
+fn a_boss_left_mid_fight_is_not_half_fought_for_the_next_visitor() {
+    let mut b = EnemyBrain::new(def("colossus"), V2::ZERO, 1);
+    let mut sim = Sim::at(V2::ZERO);
+    run_boss(&mut b, &mut sim, &[V2::new(100.0, 0.0)], 1, 60 * 5, 30, 5);
+    assert!(b.fight_active() && b.hp < b.max_hp);
+    // A short break of the connection: the fight goes on.
+    assert!(!b.left_alone(1.0) && b.fight_active());
+    assert!(b.left_alone(60.0));
+    assert_eq!((b.fight_active(), b.hp), (false, b.max_hp));
+    // Not again, not for a dead one, and not for others.
+    assert!(!b.left_alone(60.0));
+    b.despawn();
+    assert!(!b.left_alone(60.0) && !b.alive());
+    let mut foe = brain("shellgrub");
+    foe.take_hit(1);
+    assert!(!foe.left_alone(60.0));
+}
+
+#[test]
 fn summoned_minions_stay_dormant_until_woken() {
     let mut m = brain("gloam_moth");
     m.make_summon_only();

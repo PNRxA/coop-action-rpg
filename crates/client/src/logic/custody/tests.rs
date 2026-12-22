@@ -1,0 +1,669 @@
+//! Two characters and the server's real custody record, with every message in between lost, and
+//! either client or the server killed, after every step.
+
+use std::collections::VecDeque;
+
+use coop_protocol::{Appearance, Place, PlayerKey, PublicId, StoreRefusal, StoreState};
+use coop_server::store::core::{Core, Effect, TRADE_WAIT, Who};
+
+use super::*;
+use crate::logic::items::{HEARTY_DRAUGHT, RED_TONIC};
+
+const INFO: StoreInfo = StoreInfo {
+    state: StoreState::Kept,
+    world_id: 7,
+    server_id: 8,
+    since: 0,
+};
+
+fn who(i: usize) -> Who {
+    Who {
+        player: PublicId::of_hash(&hash(i)),
+        character: 10 + i as u64,
+    }
+}
+
+fn hash(i: usize) -> [u8; 32] {
+    PlayerKey([i as u8 + 1; 32]).hash()
+}
+
+fn chest() -> Place {
+    Place::Shared("chest".into())
+}
+
+/// To the server.
+#[derive(Debug, Clone)]
+enum Up {
+    Ask(StoreReq),
+    Confirm(Vec<u64>),
+}
+
+struct Client {
+    c: Character,
+    disk: Character,
+    connected: bool,
+    up: VecDeque<Up>,
+    down: VecDeque<Effect>,
+}
+
+/// The server as the hub runs it: effects wait for the disk.
+struct Server {
+    core: Core,
+    disk: Core,
+    waiting: Vec<Effect>,
+}
+
+struct Sim {
+    clients: Vec<Client>,
+    server: Server,
+    now: u64,
+    next: u64,
+}
+
+/// One thing that can happen next.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Step {
+    Up(usize),
+    Down(usize),
+    Commit,
+}
+
+impl Sim {
+    fn new() -> Self {
+        let mut core = Core::default();
+        let clients = (0..2)
+            .map(|i| {
+                assert!(core.player_joins(
+                    who(i).player,
+                    &hash(i),
+                    ["Ann", "Bea"][i],
+                    &Appearance::default(),
+                    1,
+                    |_| false
+                ));
+                let mut c = Character::new(["Ann", "Bea"][i]);
+                c.bag = Default::default();
+                c.coins = 100;
+                c.bag
+                    .add(Item::new([RED_TONIC, HEARTY_DRAUGHT][i], 3))
+                    .unwrap();
+                Client {
+                    disk: c.clone(),
+                    c,
+                    connected: true,
+                    up: VecDeque::new(),
+                    down: VecDeque::new(),
+                }
+            })
+            .collect();
+        Self {
+            clients,
+            server: Server {
+                disk: core.clone(),
+                core,
+                waiting: Vec::new(),
+            },
+            now: 10,
+            next: 1000,
+        }
+    }
+
+    fn save(&mut self, i: usize) {
+        self.clients[i].disk = self.clients[i].c.clone();
+    }
+
+    /// The player gives everything in slot 0 and some coins.
+    fn give(&mut self, i: usize, coins: u32, op: StoreOp) {
+        self.next += 1;
+        let cl = &mut self.clients[i];
+        let item = cl.c.bag.get(0).cloned();
+        let give: Vec<_> = item.into_iter().map(|it| (0, it)).collect();
+        if let Ok(req) = ask(&mut cl.c, &INFO, "w", self.next, &give, coins, op, self.now) {
+            self.save(i);
+            self.clients[i].up.push_back(Up::Ask(req));
+        }
+    }
+
+    /// A request that gives no item.
+    fn say(&mut self, i: usize, coins: u32, op: StoreOp) {
+        self.next += 1;
+        let cl = &mut self.clients[i];
+        if let Ok(req) = ask(&mut cl.c, &INFO, "w", self.next, &[], coins, op, self.now) {
+            self.save(i);
+            self.clients[i].up.push_back(Up::Ask(req));
+        }
+    }
+
+    fn listing(&self) -> u64 {
+        let l = self.server.core.market.listings.first();
+        l.map_or(1, |l| l.id)
+    }
+
+    fn take(&mut self, i: usize, from: Place) {
+        self.next += 1;
+        let Some(held) = self.server.core.shelf(&from).first().map(|h| h.id) else {
+            return;
+        };
+        let op = StoreOp::Take { from, held };
+        let cl = &mut self.clients[i];
+        if let Ok(req) = ask(&mut cl.c, &INFO, "w", self.next, &[], 0, op, self.now) {
+            self.save(i);
+            self.clients[i].up.push_back(Up::Ask(req));
+        }
+    }
+
+    fn steps(&self) -> Vec<Step> {
+        let mut out = Vec::new();
+        for (i, c) in self.clients.iter().enumerate() {
+            if c.connected && !c.up.is_empty() {
+                out.push(Step::Up(i));
+            }
+            if c.connected && !c.down.is_empty() {
+                out.push(Step::Down(i));
+            }
+        }
+        if self.server.core != self.server.disk || !self.server.waiting.is_empty() {
+            out.push(Step::Commit);
+        }
+        out
+    }
+
+    fn step(&mut self, s: Step) {
+        match s {
+            Step::Up(i) => match self.clients[i].up.pop_front() {
+                Some(Up::Ask(r)) => {
+                    let done = self.server.core.request(who(i), "x", r, self.now);
+                    self.server.waiting.extend(done.effects);
+                }
+                Some(Up::Confirm(ids)) => {
+                    self.server.core.confirm(who(i), &ids);
+                    self.server.waiting.push(Effect::Confirmed(who(i), ids));
+                }
+                None => {}
+            },
+            Step::Commit => {
+                self.server.disk = self.server.core.clone();
+                for e in std::mem::take(&mut self.server.waiting) {
+                    let (Effect::Answer(w, ..) | Effect::Deliver(w, _) | Effect::Confirmed(w, _)) =
+                        &e;
+                    let i = usize::from(*w == who(1));
+                    if self.clients[i].connected {
+                        self.clients[i].down.push_back(e);
+                    }
+                }
+            }
+            Step::Down(i) => {
+                let Some(e) = self.clients[i].down.pop_front() else {
+                    return;
+                };
+                let c = &mut self.clients[i].c;
+                match e {
+                    Effect::Answer(_, id, a) => {
+                        if on_answer(c, id, &a).is_some() {
+                            self.save(i);
+                        }
+                    }
+                    Effect::Deliver(_, d) => match receive(c, 7, &d) {
+                        Receive::New(_) | Receive::Again => {
+                            self.save(i);
+                            self.clients[i].up.push_back(Up::Confirm(vec![d.id]));
+                        }
+                        Receive::NoRoom => {}
+                    },
+                    // (Saved some time, with whatever comes next.)
+                    Effect::Confirmed(_, ids) => forget(c, 7, &ids),
+                }
+            }
+        }
+    }
+
+    fn cut(&mut self, i: usize) {
+        let c = &mut self.clients[i];
+        c.connected = false;
+        c.up.clear();
+        c.down.clear();
+    }
+
+    /// 0, 1: that client dies (its unsaved state is gone). 2: the server dies. 3, 4: only the
+    /// connection of client 0 or 1 drops.
+    fn kill(&mut self, victim: usize) {
+        match victim {
+            0 | 1 => {
+                self.cut(victim);
+                self.clients[victim].c = self.clients[victim].disk.clone();
+            }
+            2 => {
+                self.server.core = self.server.disk.clone();
+                self.server.waiting.clear();
+                self.cut(0);
+                self.cut(1);
+            }
+            v => self.cut(v - 3),
+        }
+    }
+
+    /// What a client does on joining, and the server on being joined.
+    fn join(&mut self, i: usize) {
+        if self.clients[i].connected {
+            return;
+        }
+        self.clients[i].connected = true;
+        for r in unanswered(&self.clients[i].c, &INFO) {
+            self.clients[i].up.push_back(Up::Ask(r));
+        }
+        let saved = unforgotten(&self.clients[i].c, 7);
+        if !saved.is_empty() {
+            self.save(i);
+            self.clients[i].up.push_back(Up::Confirm(saved));
+        }
+        let waiting = &self.server.waiting;
+        for d in self.server.core.undelivered(who(i)) {
+            let on_its_way = waiting
+                .iter()
+                .any(|e| matches!(e, Effect::Deliver(_, w) if w.id == d.id));
+            if !on_its_way {
+                self.clients[i].down.push_back(Effect::Deliver(who(i), d));
+            }
+        }
+    }
+
+    fn time_passes(&mut self) {
+        self.now += TRADE_WAIT;
+        let done = self.server.core.trades_overdue(self.now);
+        self.server.waiting.extend(done.effects);
+    }
+
+    /// Runs until nothing is left to do, everyone back.
+    fn finish(&mut self, pick: &mut impl FnMut(usize) -> usize) {
+        for _ in 0..2 {
+            self.join(0);
+            self.join(1);
+            for n in 0.. {
+                assert!(n < 500, "never settles");
+                let steps = self.steps();
+                if steps.is_empty() {
+                    break;
+                }
+                self.step(steps[pick(steps.len())]);
+            }
+            // Whatever waits for a trade partner who never asked is over by now.
+            self.time_passes();
+        }
+        while let Some(s) = self.steps().first().copied() {
+            self.step(s);
+        }
+    }
+
+    /// (coins, tonics, draughts) everywhere there are any.
+    fn worth(&self) -> [u32; 3] {
+        let mut sum = [0; 3];
+        let mut goods = |items: &[Item], coins: u32| {
+            sum[0] += coins;
+            for it in items {
+                sum[if it.def == RED_TONIC { 1 } else { 2 }] += u32::from(it.count);
+            }
+        };
+        for c in &self.clients {
+            goods(&[], c.c.coins);
+            let bag: Vec<Item> = (0..c.c.bag.len())
+                .filter_map(|i| c.c.bag.get(i).cloned())
+                .collect();
+            goods(&bag, 0);
+            goods(&c.c.coop.custody.owed, 0);
+        }
+        for h in self.server.core.places.values().flatten() {
+            goods(&unpack(&h.goods), h.goods.coins);
+        }
+        for l in &self.server.core.market.listings {
+            goods(&[serde_json::from_str(&l.item).unwrap()], 0);
+        }
+        for t in self.server.core.market.tills.values() {
+            goods(&[], t.coins);
+        }
+        sum
+    }
+
+    fn assert_settled(&self, ctx: &str) {
+        assert_eq!(self.worth(), [200, 3, 3], "{ctx}");
+        for c in &self.clients {
+            assert!(c.c.coop.custody.open.is_empty(), "{ctx}: open requests");
+            assert!(c.c.coop.custody.saved.is_empty(), "{ctx}: unconfirmed");
+        }
+        let core = &self.server.core;
+        assert!(
+            core.trades.is_empty() && core.players.values().all(|p| p.deliveries.is_empty()),
+            "{ctx}"
+        );
+    }
+}
+
+/// What the players do, one thing after another.
+type Script = fn(&mut Sim, usize);
+
+fn chest_script(s: &mut Sim, n: usize) {
+    let put = |to| StoreOp::Put {
+        to,
+        tag: "gift".into(),
+        note: String::new(),
+    };
+    match n {
+        0 => s.give(0, 30, put(chest())),
+        1 => s.give(1, 5, put(Place::Player(who(0).player))),
+        // Both reach for the same parcel.
+        2 => {
+            s.take(0, chest());
+            s.take(1, chest());
+        }
+        3 => s.take(0, Place::Player(who(0).player)),
+        _ => {}
+    }
+}
+
+fn trade_script(s: &mut Sim, n: usize) {
+    if n > 0 {
+        return;
+    }
+    let goods = |i: usize, coins| Goods {
+        items: vec![pack(&Item::new([RED_TONIC, HEARTY_DRAUGHT][i], 3)).unwrap()],
+        coins,
+    };
+    for (i, coins, want) in [(0, 40, goods(1, 15)), (1, 15, goods(0, 40))] {
+        let op = StoreOp::Trade {
+            trade: 5,
+            peer: who(1 - i).player,
+            want,
+        };
+        s.give(i, coins, op);
+    }
+}
+
+/// Ann puts her tonics up; Bea buys them while Ann takes them back or asks for more; Ann
+/// collects whatever there is; then the other way round, and a gift.
+fn market_script(s: &mut Sim, n: usize) {
+    let listing = s.listing();
+    match n {
+        0 => s.give(0, 0, StoreOp::MarketList { price: 30 }),
+        1 => {
+            s.say(1, 30, StoreOp::MarketBuy { listing });
+            match s.now % 3 {
+                0 => s.say(0, 0, StoreOp::MarketCancel { listing }),
+                1 => s.say(0, 0, StoreOp::MarketPrice { listing, price: 45 }),
+                _ => s.say(1, 30, StoreOp::MarketBuy { listing }),
+            }
+        }
+        2 => {
+            s.say(0, 0, StoreOp::MarketCollect);
+            s.say(0, 0, StoreOp::MarketCollect);
+            s.give(1, 0, StoreOp::MarketList { price: 7 });
+        }
+        3 => {
+            s.say(0, 7, StoreOp::MarketBuy { listing });
+            s.say(1, 0, StoreOp::MarketCollect);
+        }
+        _ => {
+            let op = StoreOp::Put {
+                to: Place::Player(who(1).player),
+                tag: "gift".into(),
+                note: String::new(),
+            };
+            s.give(0, 3, op);
+        }
+    }
+}
+
+/// The first player thinks better of it, too late or not.
+fn fickle_script(s: &mut Sim, n: usize) {
+    match n {
+        0 => trade_script(s, 0),
+        1 => s.give(0, 0, StoreOp::TradeCancel { trade: 5 }),
+        _ => {}
+    }
+}
+
+/// Plays `script`, letting `order` choose what happens next and killing `victim` after `at`
+/// steps. Returns whether that moment came.
+fn play(script: Script, order: usize, at: usize, victim: usize) -> (Sim, bool) {
+    let mut s = Sim::new();
+    let mut n = 0;
+    // (0: first come; 1: last come; 2: the server's disk is slow; 3: by turns.)
+    let mut pick = move |len: usize| {
+        n += 1;
+        match order {
+            0 => 0,
+            1 => len - 1,
+            2 => len.saturating_sub(2),
+            _ => n % len,
+        }
+    };
+    let mut count = 0;
+    let mut killed = false;
+    for part in 0..5 {
+        script(&mut s, part);
+        loop {
+            if count == at && !killed {
+                s.kill(victim);
+                killed = true;
+                s.join(0);
+                s.join(1);
+            }
+            let steps = s.steps();
+            if steps.is_empty() {
+                break;
+            }
+            s.step(steps[pick(steps.len())]);
+            count += 1;
+        }
+    }
+    s.finish(&mut pick);
+    (s, killed)
+}
+
+#[test]
+fn whoever_dies_at_any_step_nothing_is_lost_or_doubled() {
+    for (name, script) in [
+        ("chest", chest_script as Script),
+        ("trade", trade_script as Script),
+        ("fickle", fickle_script as Script),
+        ("market", market_script as Script),
+    ] {
+        for order in 0..4 {
+            let mut moments = 0;
+            for at in 0.. {
+                let mut any = false;
+                for victim in 0..5 {
+                    let (s, killed) = play(script, order, at, victim);
+                    s.assert_settled(&format!("{name}, order {order}, {victim} after {at}"));
+                    any |= killed;
+                }
+                if !any {
+                    break;
+                }
+                moments = at;
+            }
+            assert!(moments >= 8, "{name}: only {moments} steps");
+        }
+    }
+}
+
+/// The same with everything at random, and several deaths in one story.
+#[test]
+fn many_deaths_in_a_row_are_no_worse() {
+    let mut trades = [0, 0];
+    for seed in 1..=3000u64 {
+        let mut x = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        let mut dice = move |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 20) as usize % n.max(1)
+        };
+        let mut s = Sim::new();
+        let trade = seed % 3 != 0;
+        let script: Script = [chest_script, trade_script, fickle_script][seed as usize % 3];
+        for part in 0..5 {
+            script(&mut s, part);
+            for _ in 0..dice(25) {
+                if dice(8) == 0 {
+                    s.kill(dice(5));
+                }
+                if dice(4) == 0 {
+                    s.join(dice(2));
+                }
+                if dice(12) == 0 {
+                    s.time_passes();
+                }
+                let steps = s.steps();
+                if !steps.is_empty() {
+                    s.step(steps[dice(steps.len())]);
+                }
+            }
+        }
+        s.finish(&mut dice);
+        s.assert_settled(&format!("seed {seed}"));
+        if trade {
+            // Both halves or neither.
+            let got = |i: usize, def| s.clients[i].c.bag.count_of(def);
+            let swapped = got(0, HEARTY_DRAUGHT) == 3;
+            assert_eq!(swapped, got(1, RED_TONIC) == 3, "seed {seed}");
+            assert_eq!(s.clients[0].c.coins, if swapped { 75 } else { 100 });
+            trades[usize::from(swapped)] += 1;
+        }
+    }
+    assert!(trades.iter().all(|n| *n > 50), "{trades:?}");
+}
+
+/// Random days at the market, everybody dying again and again, at every kind of moment. The
+/// sales that came about paid their price once; each thing has one owner.
+#[test]
+fn market_days_full_of_deaths_lose_nothing() {
+    let (mut sales, mut deaths) = (0, 0);
+    for seed in 1..=2000u64 {
+        let mut x = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        let mut dice = move |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 20) as usize % n.max(1)
+        };
+        let mut s = Sim::new();
+        s.now += seed % 3;
+        for part in 0..5 {
+            market_script(&mut s, part);
+            for _ in 0..dice(25) {
+                if dice(8) == 0 {
+                    s.kill(dice(5));
+                    deaths += 1;
+                }
+                if dice(3) == 0 {
+                    s.join(dice(2));
+                }
+                if dice(40) == 0 {
+                    // A month goes by: what is still on offer goes home.
+                    s.now += coop_protocol::market::LISTING_SECS;
+                    let done = s.server.core.market_overdue(s.now);
+                    s.server.waiting.extend(done.effects);
+                }
+                let steps = s.steps();
+                if !steps.is_empty() {
+                    s.step(steps[dice(steps.len())]);
+                }
+            }
+        }
+        s.finish(&mut dice);
+        s.assert_settled(&format!("seed {seed}"));
+        let m = &s.server.core.market;
+        sales += m.tills.values().map(|t| t.sales.len()).sum::<usize>();
+    }
+    assert!(
+        sales > 300 && deaths > 3000,
+        "{sales} sales, {deaths} deaths"
+    );
+}
+
+#[test]
+fn goods_that_do_not_fit_are_never_dropped() {
+    let mut c = Character::new("Ann");
+    c.bag = Default::default();
+    c.coins = 10;
+    c.bag.add(Item::new(RED_TONIC, 3)).unwrap();
+    let it = c.bag.get(0).cloned().unwrap();
+    let op = StoreOp::Put {
+        to: chest(),
+        tag: "gift".into(),
+        note: String::new(),
+    };
+    let r = ask(&mut c, &INFO, "w", 1, &[(0, it)], 4, op, 0).unwrap();
+    // Meanwhile the bag fills up, then the request is refused.
+    while c.bag.used() < c.bag.len() {
+        c.bag.add(Item::new(112, 1)).unwrap();
+    }
+    let a = StoreAnswer::Refused(StoreRefusal::Full);
+    assert!(on_answer(&mut c, r.id, &a).is_some());
+    assert!(on_answer(&mut c, r.id, &a).is_none(), "only once");
+    assert_eq!((c.coins, c.coop.custody.owed.len()), (10, 1));
+    // A delivery without room stays where it is.
+    let d = Delivery {
+        id: 3,
+        goods: r.give.clone(),
+        ..Default::default()
+    };
+    let before = c.clone();
+    assert_eq!(receive(&mut c, 7, &d), Receive::NoRoom);
+    assert_eq!(c, before);
+    // Room again: what is owed goes in first.
+    c.bag.take(0);
+    assert!(settle_owed(&mut c) && c.coop.custody.owed.is_empty());
+    assert_eq!(c.bag.count_of(RED_TONIC), 3);
+}
+
+#[test]
+fn a_world_that_is_gone_gives_open_requests_back() {
+    let mut c = Character::new("Ann");
+    c.coins = 10;
+    let op = StoreOp::Put {
+        to: chest(),
+        tag: "gift".into(),
+        note: String::new(),
+    };
+    ask(&mut c, &INFO, "w", 1, &[], 4, op, 0).unwrap();
+    // Another world, another server, a server in trouble: the request waits.
+    let other = StoreInfo {
+        world_id: 99,
+        ..INFO
+    };
+    assert_eq!(abandon_lost(&mut c, &other, "else"), 0);
+    let moved = StoreInfo {
+        server_id: 99,
+        ..other
+    };
+    assert_eq!(abandon_lost(&mut c, &moved, "w"), 0);
+    let off = StoreInfo {
+        state: StoreState::Unreadable,
+        ..other
+    };
+    assert_eq!(abandon_lost(&mut c, &off, "w"), 0);
+    assert!(unanswered(&c, &other).is_empty() && unanswered(&c, &INFO).len() == 1);
+    // The same server made this world anew: what was asked of the old one is gone with it.
+    assert_eq!(abandon_lost(&mut c, &other, "w"), 1);
+    assert_eq!((c.coins, c.coop.custody.open.len()), (10, 0));
+}
+
+#[test]
+fn junk_from_a_stranger_is_nothing() {
+    let d = Delivery {
+        id: 1,
+        goods: Goods {
+            items: vec![
+                "{".into(),
+                r#"{"def":65000}"#.into(),
+                r#"{"def":901,"count":0}"#.into(),
+            ],
+            coins: u32::MAX,
+        },
+        ..Default::default()
+    };
+    let mut c = Character::new("Ann");
+    c.coins = 5;
+    assert_eq!(receive(&mut c, 7, &d), Receive::New(vec![]));
+    assert_eq!(c.coins, u32::MAX);
+}

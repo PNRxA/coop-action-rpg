@@ -53,8 +53,10 @@ pub(crate) enum Screen {
     Kitchen,
     Still,
     Camp,
-    /// What players of this world sell each other (`game/market.rs`).
+    /// What players of this world sell each other, and the chest they share
+    /// (`game/market.rs`).
     Market,
+    Chest,
 }
 
 impl From<zone::Station> for Screen {
@@ -66,6 +68,7 @@ impl From<zone::Station> for Screen {
             // Not a station screen: the mirror opens the dressing room (`game/travel.rs`).
             zone::Station::Mirror => Screen::Compendium,
             zone::Station::Market => Screen::Market,
+            zone::Station::Chest => Screen::Chest,
         }
     }
 }
@@ -82,6 +85,7 @@ impl Screen {
             Screen::Still => "Copper Still",
             Screen::Camp => "Camp-fire",
             Screen::Market => "Market",
+            Screen::Chest => "Friends' Chest",
         }
     }
 
@@ -103,7 +107,8 @@ impl Screen {
             Screen::Kitchen => &["Cook", "Experiment"],
             Screen::Still => &["Brew", "Experiment"],
             Screen::Camp => &["Cook", "Feasts"],
-            Screen::Market => &["Browse", "Sell", "My stall", "Record"],
+            Screen::Market => &["Browse", "Sell", "My stall", "Sold"],
+            Screen::Chest => &["Take", "Put in", "Gift", "Log"],
         }
     }
 
@@ -115,6 +120,10 @@ impl Screen {
             Screen::Camp => "campfire",
             _ => "forge",
         }
+    }
+
+    pub(crate) fn is_market(self) -> bool {
+        matches!(self, Screen::Market | Screen::Chest)
     }
 
     pub(crate) fn is_prof(self) -> bool {
@@ -149,14 +158,14 @@ pub(crate) enum Key {
     Companion(u8),
     /// Professions: try something new with what you carry.
     Experiment,
-    /// The market (`game/market.rs`): somebody's listing, one of ours (by id), a sale (its
-    /// number and buyer), a purchase, one still open, something kept for want of room.
+    /// The market (`game/market.rs`): somebody's listing, one of ours (by id), the coins
+    /// waiting, a sale. The friends' chest: something in it, a line of its log.
     Good(u64),
     Listing(u64),
-    Sale(u64, u64),
-    Bought(usize),
-    Buying(u64),
-    Parcel(usize),
+    Till,
+    Sale(usize),
+    Held(u64),
+    Line(usize),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,6 +197,10 @@ pub(crate) enum Act {
     MarketList,
     MarketTake,
     MarketReprice,
+    MarketCollect,
+    ChestTake,
+    ChestPut,
+    ChestGift,
     /// More or fewer of a stack; a higher or lower price.
     MarketCount(i32),
     MarketPrice(i32),
@@ -459,7 +472,10 @@ impl Game {
 
     /// A button of the line above the list.
     fn station_bar_press(&mut self, n: usize) {
-        self.market_bar_press(n);
+        let Some(screen) = self.station_screen() else {
+            return;
+        };
+        self.market_bar_press(screen, n);
         if let Some(st) = &mut self.rpg.econ.station {
             st.sel = None;
             st.confirm = false;
@@ -497,6 +513,9 @@ impl Game {
             .map(|z| (z.id.clone(), z.name.clone()))
             .collect();
         let world = Self::econ_world(s);
+        if screen.is_market() {
+            self.market_opened(s, screen);
+        }
         self.open_station_with(screen, world, zones);
     }
 
@@ -528,9 +547,6 @@ impl Game {
             zones,
             entries: Vec::new(),
         });
-        if screen == Screen::Market {
-            self.market_tab_opened(0);
-        }
         ui_event("station_open");
         godot_print!("[ui] station opened: {}", screen.title());
         self.station_rebuild();
@@ -540,6 +556,9 @@ impl Game {
         if let Some(mut st) = self.rpg.econ.station.take() {
             if let Some(mut r) = st.root.take() {
                 r.queue_free();
+            }
+            if st.screen.is_market() {
+                self.market_closed(st.screen);
             }
             ui_event("station_close");
             godot_print!("[ui] station closed: {}", st.screen.title());
@@ -593,10 +612,7 @@ impl Game {
             st.sel = None;
             st.confirm = false;
             st.focus = SFocus::Tab(st.tab);
-            if st.screen == Screen::Market {
-                let tab = st.tab;
-                self.market_tab_opened(tab);
-            }
+            self.market_tab_opened();
         }
         self.station_rebuild();
     }
@@ -637,11 +653,8 @@ impl Game {
         if self.station_actions(&key).is_empty() {
             return;
         }
-        if let Some(st) = &self.rpg.econ.station
-            && st.screen == Screen::Market
-        {
-            let tab = st.tab;
-            self.market_select(tab, &key);
+        if self.station_screen().is_some_and(Screen::is_market) {
+            self.market_select(&key);
         }
         if let Some(st) = &mut self.rpg.econ.station {
             st.sel = Some(i);
@@ -782,7 +795,7 @@ impl Game {
             (sc, _, k @ (Key::Recipe(_) | Key::Experiment)) if sc.is_prof() => {
                 self.prof_station_actions(k)
             }
-            (Screen::Market, tab, k) => self.market_actions(tab, k, st.confirm),
+            (sc, tab, k) if sc.is_market() => self.market_actions(sc, tab, k, st.confirm),
             _ => Vec::new(),
         };
         if !v.is_empty() {
@@ -959,9 +972,17 @@ impl Game {
                 .map_err(|x| e(&x))
             }
             (Act::Make(_) | Act::MakeFocus | Act::Experiment, k) => self.prof_station_apply(act, k),
-            (Act::MarketBuy | Act::MarketList | Act::MarketTake | Act::MarketReprice, k) => {
-                self.market_apply(act, k)
-            }
+            (
+                Act::MarketBuy
+                | Act::MarketList
+                | Act::MarketTake
+                | Act::MarketReprice
+                | Act::MarketCollect
+                | Act::ChestTake
+                | Act::ChestPut
+                | Act::ChestGift,
+                k,
+            ) => self.market_apply(act, k),
             (Act::Craft, Key::Recipe(i)) => {
                 let r = recipes().get(*i).ok_or("Can't: no recipe")?;
                 let mut c = std::mem::take(&mut self.character);
@@ -1324,7 +1345,7 @@ impl Game {
                     out.push(item_row(Key::StashSlot(i), it, String::new()));
                 }
             }
-            (Screen::Market, tab) => out = self.market_entries(tab),
+            (sc @ (Screen::Market | Screen::Chest), tab) => out = self.market_entries(sc, tab),
             (Screen::Board, _) => {
                 out.push(Entry::header("Today's notices"));
                 for (i, o) in bounties::offers(&st.world, st.day).iter().enumerate() {
@@ -1592,7 +1613,7 @@ impl Game {
             }
             Screen::Stash => "Everything here is shared by all of your characters.",
             Screen::Board => "New notices every day. Defeats by your party count.",
-            Screen::Market => return self.market_hint(st.tab),
+            sc @ (Screen::Market | Screen::Chest) => return self.market_hint(sc, st.tab),
             Screen::Compendium => {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
             }
@@ -1663,8 +1684,8 @@ impl Game {
         let dim = |s: String| (s, theme::COL_DIM);
         let norm = |s: String| (s, theme::COL_TEXT);
         let mut out = Vec::new();
-        if st.screen == Screen::Market {
-            return self.market_details(st.tab, key);
+        if st.screen.is_market() {
+            return self.market_details(st.screen, st.tab, key);
         }
         match key {
             Key::Header => return self.station_hint(),
@@ -1813,11 +1834,16 @@ impl Game {
                     out.push((r.name(), theme::COL_ACCENT));
                     if let Some(g) = r.out.gear {
                         let mut it = Item::new(g, 1);
-                        it.ilvl = c.combat_level().max(item_def(g).map_or(1, |d| d.level_req));
+                        let own = c.combat_level();
+                        it.ilvl = item_def(g).map_or(own, |d| d.made_at(own));
                         it.rarity = r.out.rarity.unwrap_or(Rarity::Common);
                         let lines = self.item_lines(&it);
                         out.extend(lines.into_iter().skip(1));
-                        out.push(dim("Made at your level, random affixes.".into()));
+                        out.push(dim(if it.ilvl > own {
+                            format!("Made at item level {}, random affixes.", it.ilvl)
+                        } else {
+                            "Made at your level, random affixes.".into()
+                        }));
                     } else if let Some(d) = r.out.item {
                         out.extend(self.item_lines(&Item::new(d, 1)).into_iter().skip(1));
                     } else {
@@ -1977,10 +2003,10 @@ impl Game {
             // (The market's, above.)
             Key::Good(_)
             | Key::Listing(_)
-            | Key::Sale(..)
-            | Key::Bought(_)
-            | Key::Buying(_)
-            | Key::Parcel(_) => {}
+            | Key::Till
+            | Key::Sale(_)
+            | Key::Held(_)
+            | Key::Line(_) => {}
         }
         out
     }
@@ -2136,8 +2162,8 @@ impl Game {
         let tabs = screen.tabs();
         if tabs.len() > 1 {
             for (n, t) in tabs.iter().enumerate() {
-                let mut b = if screen == Screen::Market {
-                    button(&self.market_tab_label(n, t))
+                let mut b = if screen.is_market() {
+                    button(&self.market_tab_label(screen, n, t))
                 } else {
                     button(t)
                 };
@@ -2162,8 +2188,8 @@ impl Game {
         st.widgets.insert(SFocus::Close, close.upcast());
         col.add_child(&header);
 
-        if screen == Screen::Market {
-            let names = self.market_bar(tab);
+        if screen.is_market() {
+            let names = self.market_bar(screen, tab);
             if !names.is_empty() {
                 let mut bar = hbox(3);
                 for (n, t) in names.iter().enumerate() {

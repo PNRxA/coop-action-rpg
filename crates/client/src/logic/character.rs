@@ -580,7 +580,6 @@ impl Character {
                 self.owned_looks.insert((slot, p.id));
             }
         }
-        self.coop.market.sanitize();
         // Kit: level unlocks, unknown entries dropped, relics beyond the slots back to the bag
         // (kept worn if the bag is full, so nothing is ever lost).
         let granted = self.tree_bonuses().abilities;

@@ -184,6 +184,7 @@ fn with_full_world(s: &mut super::Session, f: impl FnOnce(&mut super::Session)) 
                 id,
                 name: (*name).to_owned(),
                 zone: (*zone).to_owned(),
+                who: coop_protocol::PublicId(1 + i as u64),
             },
         );
     }
@@ -520,15 +521,43 @@ fn steps() -> Vec<Step> {
         }),
         ("station_market_alone", 30, |g| {
             close_all(g);
-            g.market_tour(0, false, "");
+            g.market_tour(Screen::Market, 0, false, false);
         }),
         ("station_market", 30, |g| {
             close_all(g);
-            g.market_tour(0, true, "of");
+            g.market_tour(Screen::Market, 0, true, false);
+        }),
+        ("station_market_buy", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Market, 0, true, true);
         }),
         ("station_market_sell", 30, |g| {
             close_all(g);
-            g.market_tour_sell();
+            g.market_tour(Screen::Market, 1, true, true);
+        }),
+        ("station_market_stall", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Market, 2, true, true);
+        }),
+        ("station_market_sold", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Market, 3, true, false);
+        }),
+        ("station_chest_alone", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 0, false, false);
+        }),
+        ("station_chest", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 0, true, true);
+        }),
+        ("station_chest_gift", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 2, true, true);
+        }),
+        ("station_chest_log", 30, |g| {
+            close_all(g);
+            g.market_tour(Screen::Chest, 3, true, false);
         }),
         ("station_compendium", 30, |g| {
             close_all(g);
@@ -676,6 +705,10 @@ fn steps() -> Vec<Step> {
         ("hud_hint_tide_bell", 30, |g| {
             g.hints_show("tide_bell", true)
         }),
+        ("hud_hint_hollow", 30, |g| {
+            g.hints_show("hollow_light", true)
+        }),
+        ("hud_hint_heavy", 30, |g| g.hints_show("hollow_heavy", true)),
         ("hud_hint_skill", 30, |g| g.hints_show("skill_point", true)),
         ("hud_hint_event", 30, |g| g.hints_show("world_event", true)),
         // The tallest card with the least room: a full party, a boss, a trial's tracker.

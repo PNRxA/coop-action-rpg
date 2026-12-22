@@ -1,168 +1,16 @@
-//! The market between the players of a world: listings, sales and what a buyer browses (pure
-//! rules on a character; the screen is `nodes/game/market.rs`, the wire is
-//! `coop_protocol::MarketMsg`).
-//!
-//! **Where things are.** The relay stores nothing. A listing lives in its seller's save
-//! ([`MarketSave::listings`]): the item left the bag when it was put up, so it can't be sold,
-//! used or traded meanwhile. While the seller is connected everybody in the world is told what
-//! is on their shelf ([`Shelves`]); when they leave, the shelf goes with them.
-//!
-//! **A sale.** The seller alone decides, in one save:
-//!
-//! 1. The buyer puts the price aside ([`MarketSave::buying`]), saves, sends `Buy`.
-//! 2. The seller, if the listing is still there, takes it off, takes the coins and writes the
-//!    sale down ([`MarketSave::sales`], not settled), all in one save; then answers `Sold`. If
-//!    it isn't there: `Refused`.
-//! 3. The buyer, on `Sold`, takes the item and forgets the coins put aside, in one save; on
-//!    `Refused` takes the coins back. Either way there is nothing left to do twice.
-//! 4. The buyer answers `Got`; the seller marks the sale settled.
-//!
-//! `Buy` is repeated until it is answered and `Sold` until it is acknowledged, across restarts
-//! too ([`resend`]). Repeating is harmless: a `Buy` the seller already sold to answers `Sold`
-//! again, a second `Sold` finds nothing put aside. And a refusal is final: a listing's id is
-//! never used again and its price never changes (a new price is a new listing), so a late copy
-//! of a refused `Buy` can't be accepted. So whatever is cut off or killed at whatever moment,
-//! each listing ends up with exactly one owner and each price is paid exactly once (the tests
-//! below stop a client after every message and between every save and send).
-//!
-//! Characters are known by a random id of their own ([`MarketSave::uid`]), not by name: names
-//! are free text and two players may share one.
+//! The market and the friends' chest as a player's own machine judges them (docs/MARKET.md):
+//! what may be put up and for how much, what others offer and how it is browsed. Pure; the
+//! screens are `nodes/game/market.rs`, the rules about whose things are where are the server's
+//! (`coop_server::store::market`), and goods travel by `logic/custody.rs`.
 
-use std::collections::BTreeMap;
-
-use coop_protocol::{EquipSlot, MARKET_MAX_GOODS, MarketGood, MarketMsg, Rarity};
-use serde::{Deserialize, Serialize};
+use coop_protocol::market::{MAX_LISTINGS_EACH, MAX_PRICE};
+use coop_protocol::{EquipSlot, MarketListing, PublicId, Rarity};
 
 use super::balance::balance;
 use super::character::Character;
 use super::items::{DefId, Item, ItemKind};
 use super::quests::data::ObjKind;
 use super::stats::WeaponClass;
-
-/// Finished sales and purchases remembered (each).
-pub const RECORD_KEPT: usize = 30;
-/// Longest item text a shelf may carry (bytes); ours are under 300.
-const MAX_ITEM_JSON: usize = 2048;
-
-/// One thing on offer. `id` is random and never used again; `price` never changes.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Listing {
-    pub id: u64,
-    pub item: Item,
-    pub price: u32,
-    /// Put up at (unix seconds).
-    #[serde(default)]
-    pub since: u64,
-}
-
-/// Something of ours a buyer took.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Sale {
-    /// The buyer's id for it.
-    pub nonce: u64,
-    pub buyer: u64,
-    #[serde(default)]
-    pub buyer_name: String,
-    pub item: Item,
-    pub price: u32,
-    #[serde(default)]
-    pub when: u64,
-    /// The buyer said they have it.
-    #[serde(default)]
-    pub settled: bool,
-}
-
-/// A price put aside for a listing, until its seller answers.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Buying {
-    pub nonce: u64,
-    pub seller: u64,
-    #[serde(default)]
-    pub seller_name: String,
-    pub listing: u64,
-    pub item: Item,
-    pub price: u32,
-    #[serde(default)]
-    pub since: u64,
-}
-
-/// Something we bought.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Bought {
-    #[serde(default)]
-    pub seller_name: String,
-    pub item: Item,
-    pub price: u32,
-    #[serde(default)]
-    pub when: u64,
-}
-
-/// A character's side of the market (`Character::coop.market`; a defaulted field within save
-/// v5, older saves load with nothing on offer).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct MarketSave {
-    /// This character's id towards other players (random; 0 = none yet).
-    pub uid: u64,
-    pub listings: Vec<Listing>,
-    /// Newest first. Those not settled are never dropped.
-    pub sales: Vec<Sale>,
-    pub buying: Vec<Buying>,
-    /// Newest first.
-    pub bought: Vec<Bought>,
-    /// Ours, but there was no room in the bag: handed over as soon as there is.
-    pub parcels: Vec<Item>,
-    /// Sales since the record was last looked at.
-    pub unseen: u32,
-}
-
-impl MarketSave {
-    /// Restores invariants after loading: unknown items leave, as they do from the bag.
-    pub fn sanitize(&mut self) {
-        let mut seen = std::collections::BTreeSet::new();
-        self.listings
-            .retain(|l| l.item.is_valid() && seen.insert(l.id));
-        self.parcels.retain(Item::is_valid);
-    }
-
-    pub fn listing(&self, id: u64) -> Option<&Listing> {
-        self.listings.iter().find(|l| l.id == id)
-    }
-
-    /// Coins put aside for purchases not answered yet.
-    pub fn coins_aside(&self) -> u32 {
-        self.buying.iter().fold(0, |n, b| n.saturating_add(b.price))
-    }
-
-    /// What everybody is told is on offer.
-    pub fn shelf(&self, ask: bool) -> MarketMsg {
-        MarketMsg::Shelf {
-            seller: self.uid,
-            goods: self
-                .listings
-                .iter()
-                .filter_map(|l| {
-                    Some(MarketGood {
-                        id: l.id,
-                        price: l.price,
-                        item: serde_json::to_string(&l.item).ok()?,
-                    })
-                })
-                .take(MARKET_MAX_GOODS)
-                .collect(),
-            ask,
-        }
-    }
-
-    fn trim(&mut self) {
-        let mut kept = 0;
-        self.sales.retain(|s| {
-            kept += usize::from(s.settled);
-            !s.settled || kept <= RECORD_KEPT
-        });
-        self.bought.truncate(RECORD_KEPT);
-    }
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MarketError {
@@ -176,25 +24,22 @@ pub enum MarketError {
     /// Outside the price bounds.
     Price(u32, u32),
     BagFull,
+    /// Part of a stack needs a free slot to be counted out into.
+    NoSlot,
     NotEnoughCoins(u32),
-    /// Not on offer any more.
-    Gone,
-    /// Already asked for.
-    Asked,
 }
 
 impl std::fmt::Display for MarketError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             MarketError::NoItem => write!(f, "nothing there"),
-            MarketError::Bound => write!(f, "that can't be sold to others"),
+            MarketError::Bound => write!(f, "that stays with you"),
             MarketError::Quest(q, n) => write!(f, "your quest \"{q}\" still needs {n}"),
             MarketError::StallFull(n) => write!(f, "your stall holds {n} at most"),
             MarketError::Price(a, b) => write!(f, "the price must be {a} to {b} coins"),
             MarketError::BagFull => write!(f, "your bag is full"),
+            MarketError::NoSlot => write!(f, "a part of a stack needs a free slot in your bag"),
             MarketError::NotEnoughCoins(n) => write!(f, "need {n} coins"),
-            MarketError::Gone => write!(f, "it is gone"),
-            MarketError::Asked => write!(f, "you already asked for it"),
         }
     }
 }
@@ -222,7 +67,7 @@ pub fn suggested(c: &Character, item: &Item) -> u32 {
 pub fn bounds(item: &Item) -> (u32, u32) {
     let m = &balance().market;
     let hi = worth(item).saturating_mul(m.max_times_worth);
-    (1, hi.clamp(m.max_price_floor, m.max_price))
+    (1, hi.clamp(m.max_price_floor, MAX_PRICE))
 }
 
 /// How far the price buttons move: ones for small change, hundreds for dear things.
@@ -265,9 +110,9 @@ pub fn quest_need(c: &Character, def: DefId) -> Option<(String, u32)> {
     most
 }
 
-/// Whether `count` of the bag's stack `slot` may be put up: never bound things, and never what
-/// an active quest still needs.
-pub fn can_list(c: &Character, slot: usize, count: u16) -> Result<(), MarketError> {
+/// Whether `count` of the bag's stack `slot` may leave for good (the market, the chest, a
+/// gift): never bound things, and never what an active quest still needs.
+pub fn can_part(c: &Character, slot: usize, count: u16) -> Result<(), MarketError> {
     let it = c.bag.get(slot).ok_or(MarketError::NoItem)?;
     if balance().market.bound.contains(&it.def) {
         return Err(MarketError::Bound);
@@ -277,16 +122,19 @@ pub fn can_list(c: &Character, slot: usize, count: u16) -> Result<(), MarketErro
     {
         return Err(MarketError::Quest(quest, need));
     }
-    let max = balance().market.max_listings;
-    if c.coop.market.listings.len() >= max {
-        return Err(MarketError::StallFull(max));
+    Ok(())
+}
+
+/// [`can_part`], and there is a place on the stall (`listed`: how many are taken).
+pub fn can_list(c: &Character, slot: usize, count: u16, listed: usize) -> Result<(), MarketError> {
+    can_part(c, slot, count)?;
+    if listed >= MAX_LISTINGS_EACH {
+        return Err(MarketError::StallFull(MAX_LISTINGS_EACH));
     }
     Ok(())
 }
 
-// -- the seller's stall ---------------------------------------------------------------------------
-
-fn check_price(item: &Item, price: u32) -> Result<(), MarketError> {
+pub fn check_price(item: &Item, price: u32) -> Result<(), MarketError> {
     let (lo, hi) = bounds(item);
     if (lo..=hi).contains(&price) {
         Ok(())
@@ -295,329 +143,85 @@ fn check_price(item: &Item, price: u32) -> Result<(), MarketError> {
     }
 }
 
-/// Puts `count` of the bag's stack `slot` up for `price` (all of them together) as listing
-/// `id`. The caller saves, then tells everybody.
-pub fn list(
-    c: &mut Character,
-    slot: usize,
-    count: u16,
-    price: u32,
-    id: u64,
-    now: u64,
-) -> Result<Item, MarketError> {
-    can_list(c, slot, count)?;
-    let stack = c.bag.get(slot).ok_or(MarketError::NoItem)?;
-    let mut item = stack.clone();
-    item.count = count.clamp(1, stack.count);
-    check_price(&item, price)?;
-    if item.count == stack.count {
-        c.bag.take(slot);
-    } else if let Some(left) = c.bag.get_mut(slot) {
-        left.count -= item.count;
+/// Counts `count` out of the bag's stack `slot` into a slot of their own, and returns that and
+/// the item in it (the whole stack: where it is).
+pub fn count_out(c: &mut Character, slot: usize, count: u16) -> Result<(usize, Item), MarketError> {
+    let stack = c.bag.get(slot).cloned().ok_or(MarketError::NoItem)?;
+    let count = count.clamp(1, stack.count);
+    if count == stack.count {
+        return Ok((slot, stack));
     }
-    c.coop.market.listings.push(Listing {
-        id,
-        item: item.clone(),
-        price,
-        since: now,
-    });
-    Ok(item)
+    let free = (0..c.bag.len()).find(|i| c.bag.get(*i).is_none());
+    let free = free.ok_or(MarketError::NoSlot)?;
+    let part = Item {
+        count,
+        ..stack.clone()
+    };
+    if let Some(left) = c.bag.get_mut(slot) {
+        left.count -= count;
+    }
+    let _ = c.bag.put_at(free, part.clone());
+    Ok((free, part))
 }
 
-/// Takes listing `id` back into the bag.
-pub fn unlist(c: &mut Character, id: u64) -> Result<Item, MarketError> {
-    let m = &mut c.coop.market;
-    let i = m
-        .listings
-        .iter()
-        .position(|l| l.id == id)
-        .ok_or(MarketError::Gone)?;
-    if !c.bag.can_fit(&m.listings[i].item) {
-        return Err(MarketError::BagFull);
-    }
-    let l = m.listings.remove(i);
-    let item = l.item.clone();
-    if let Err(back) = c.bag.add(l.item) {
-        m.parcels.push(back);
-    }
-    Ok(item)
-}
-
-/// Another price for listing `id`: a new listing `new_id` in its place, so that nobody who
-/// saw the old price can buy for it.
-pub fn reprice(c: &mut Character, id: u64, new_id: u64, price: u32) -> Result<(), MarketError> {
-    let l = c
-        .coop
-        .market
-        .listings
-        .iter_mut()
-        .find(|l| l.id == id)
-        .ok_or(MarketError::Gone)?;
-    check_price(&l.item, price)?;
-    l.id = new_id;
-    l.price = price;
-    Ok(())
-}
-
-// -- buying ----------------------------------------------------------------------------------------
-
-/// Room for `item` once everything already on its way has arrived.
-fn has_room(c: &Character, item: &Item) -> bool {
-    let mut bag = c.bag.clone();
-    c.coop
-        .market
-        .parcels
-        .iter()
-        .chain(c.coop.market.buying.iter().map(|b| &b.item))
-        .chain(std::iter::once(item))
-        .all(|it| bag.add(it.clone()).is_ok())
-}
-
-/// Whether `c` could buy `g` now.
-pub fn can_buy(c: &Character, g: &Good) -> Result<(), MarketError> {
-    if c.coop.market.buying.iter().any(|b| b.listing == g.id) {
-        return Err(MarketError::Asked);
-    }
+/// Whether `c` could buy `g` now (`coming`: what is on its way already).
+pub fn can_buy(c: &Character, g: &Good, coming: &[Item]) -> Result<(), MarketError> {
     if c.coins < g.price {
         return Err(MarketError::NotEnoughCoins(g.price));
     }
-    if !has_room(c, &g.item) {
-        return Err(MarketError::BagFull);
-    }
-    Ok(())
-}
-
-/// Puts the price of `g` aside. The caller saves, then sends the answer.
-pub fn buy(
-    c: &mut Character,
-    g: &Good,
-    seller_name: &str,
-    nonce: u64,
-    now: u64,
-) -> Result<MarketMsg, MarketError> {
-    can_buy(c, g)?;
-    c.coins -= g.price;
-    let b = Buying {
-        nonce,
-        seller: g.seller,
-        seller_name: seller_name.to_owned(),
-        listing: g.id,
-        item: g.item.clone(),
-        price: g.price,
-        since: now,
-    };
-    let msg = buy_msg(&c.coop.market, &b);
-    c.coop.market.buying.push(b);
-    Ok(msg)
-}
-
-fn buy_msg(m: &MarketSave, b: &Buying) -> MarketMsg {
-    MarketMsg::Buy {
-        seller: b.seller,
-        buyer: m.uid,
-        listing: b.listing,
-        price: b.price,
-        nonce: b.nonce,
-    }
-}
-
-/// Seller: somebody wants a listing. Returns the answer and, if it was sold just now, the
-/// sale (save before answering).
-pub fn on_buy(
-    c: &mut Character,
-    buyer: u64,
-    buyer_name: &str,
-    listing: u64,
-    price: u32,
-    nonce: u64,
-    now: u64,
-) -> (MarketMsg, Option<Sale>) {
-    let m = &mut c.coop.market;
-    if m.sales.iter().any(|s| s.buyer == buyer && s.nonce == nonce) {
-        return (MarketMsg::Sold { buyer, nonce }, None);
-    }
-    let Some(i) = m
-        .listings
+    let mut bag = c.bag.clone();
+    let fits = coming
         .iter()
-        .position(|l| l.id == listing && l.price == price)
-    else {
-        return (MarketMsg::Refused { buyer, nonce }, None);
-    };
-    let l = m.listings.remove(i);
-    let sale = Sale {
-        nonce,
-        buyer,
-        buyer_name: buyer_name.to_owned(),
-        item: l.item,
-        price: l.price,
-        when: now,
-        settled: false,
-    };
-    m.sales.insert(0, sale.clone());
-    m.unseen = m.unseen.saturating_add(1);
-    m.trim();
-    c.coins = c.coins.saturating_add(sale.price);
-    (MarketMsg::Sold { buyer, nonce }, Some(sale))
+        .chain(std::iter::once(&g.item))
+        .all(|it| bag.add(it.clone()).is_ok());
+    if fits {
+        Ok(())
+    } else {
+        Err(MarketError::BagFull)
+    }
 }
 
-/// Buyer: it is ours. Returns the purchase if this is news (save before answering `Got`; an
-/// old one is answered too). What doesn't fit the bag waits as a parcel.
-pub fn on_sold(c: &mut Character, nonce: u64, now: u64) -> Option<Buying> {
-    let i = c.coop.market.buying.iter().position(|b| b.nonce == nonce)?;
-    let b = c.coop.market.buying.remove(i);
-    c.coop.market.parcels.push(b.item.clone());
-    collect_parcels(c);
-    super::shop::record_from_player(c, &b.item);
-    let m = &mut c.coop.market;
-    m.bought.insert(
-        0,
-        Bought {
-            seller_name: b.seller_name.clone(),
-            item: b.item.clone(),
-            price: b.price,
-            when: now,
-        },
-    );
-    m.trim();
-    Some(b)
-}
-
-/// Buyer: it wasn't to be had; the coins come back. `None`: old news.
-pub fn on_refused(c: &mut Character, nonce: u64) -> Option<Buying> {
-    let m = &mut c.coop.market;
-    let i = m.buying.iter().position(|b| b.nonce == nonce)?;
-    let b = m.buying.remove(i);
-    c.coins = c.coins.saturating_add(b.price);
-    Some(b)
-}
-
-/// Seller: the buyer has it. Returns whether that is news.
-pub fn on_got(c: &mut Character, buyer: u64, nonce: u64) -> bool {
-    let m = &mut c.coop.market;
-    let Some(s) = m
-        .sales
-        .iter_mut()
-        .find(|s| s.buyer == buyer && s.nonce == nonce && !s.settled)
-    else {
-        return false;
-    };
-    s.settled = true;
-    m.trim();
-    true
-}
-
-/// Everything still waiting for an answer: whom it is for (their id) and what to say (again).
-pub fn resend(m: &MarketSave) -> Vec<(u64, MarketMsg)> {
-    let sold = m.sales.iter().filter(|s| !s.settled).map(|s| {
-        let msg = MarketMsg::Sold {
-            buyer: s.buyer,
-            nonce: s.nonce,
-        };
-        (s.buyer, msg)
-    });
-    m.buying
-        .iter()
-        .map(|b| (b.seller, buy_msg(m, b)))
-        .chain(sold)
-        .collect()
-}
-
-/// Moves parcels into the bag as far as they fit; returns those that did.
-pub fn collect_parcels(c: &mut Character) -> Vec<Item> {
-    let mut got = Vec::new();
-    for it in std::mem::take(&mut c.coop.market.parcels) {
-        if c.bag.can_fit(&it) && c.add_item(it.clone()).is_ok() {
-            got.push(it);
-        } else {
-            c.coop.market.parcels.push(it);
+/// Something from another player is in the bag now: its look is unlocked like any find's, and
+/// selling it to the merchant teaches nothing (`shop::record_from_player`).
+pub fn received(c: &mut Character, items: &[Item], from_other: bool) {
+    for it in items {
+        if let Some(look) = it.def().and_then(|d| d.visual) {
+            c.owned_looks.insert(look);
+        }
+        if from_other {
+            super::shop::record_from_player(c, it);
         }
     }
-    got
 }
 
 // -- what others offer -------------------------------------------------------------------------
 
-/// Something another player offers.
+/// Something on offer.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Good {
     pub id: u64,
-    /// The seller's own id.
-    pub seller: u64,
-    /// The seller's `PlayerId` in this world.
-    pub from: u32,
     pub price: u32,
     pub item: Item,
+    pub seller: PublicId,
+    pub seller_name: String,
+    pub at: u64,
+    pub until: u64,
 }
 
-/// Everybody's shelf in this world, by `PlayerId`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Shelves {
-    by: BTreeMap<u32, (u64, Vec<Good>)>,
-}
-
-impl Shelves {
-    /// Someone's shelf (checked: what we don't know or can't be is left out). Returns whether
-    /// they had nothing before and offer something now.
-    pub fn set(&mut self, from: u32, seller: u64, goods: &[MarketGood]) -> bool {
-        let goods: Vec<Good> = goods
-            .iter()
-            .take(MARKET_MAX_GOODS)
-            .filter(|g| g.item.len() <= MAX_ITEM_JSON)
-            .filter_map(|g| {
-                let item: Item = serde_json::from_str(&g.item).ok()?;
-                let stack = item.def()?.max_stack.max(1);
-                (item.is_valid() && item.count <= stack && g.price > 0).then_some(Good {
-                    id: g.id,
-                    seller,
-                    from,
-                    price: g.price,
-                    item,
-                })
-            })
-            .collect();
-        let had = self.by.get(&from).is_some_and(|(_, g)| !g.is_empty());
-        let news = !had && !goods.is_empty();
-        self.by.insert(from, (seller, goods));
-        news
-    }
-
-    /// Only those `here` stay (someone left the world).
-    pub fn retain(&mut self, here: impl Fn(u32) -> bool) -> bool {
-        let n = self.by.len();
-        self.by.retain(|id, _| here(*id));
-        n != self.by.len()
-    }
-
-    pub fn clear(&mut self) {
-        self.by.clear();
-    }
-
-    /// The character id of player `from` (0 = not heard yet).
-    pub fn uid(&self, from: u32) -> u64 {
-        self.by.get(&from).map_or(0, |(u, _)| *u)
-    }
-
-    /// The player with character id `uid`, if they are here.
-    pub fn player(&self, uid: u64) -> Option<u32> {
-        self.by
-            .iter()
-            .find(|(_, (u, _))| uid != 0 && *u == uid)
-            .map(|(id, _)| *id)
-    }
-
-    pub fn goods(&self) -> impl Iterator<Item = &Good> {
-        self.by.values().flat_map(|(_, g)| g)
-    }
-
-    pub fn good(&self, id: u64) -> Option<&Good> {
-        self.goods().find(|g| g.id == id)
-    }
-
-    /// Something was sold or is gone: don't offer it until its seller's next word.
-    pub fn remove(&mut self, id: u64) {
-        for (_, g) in self.by.values_mut() {
-            g.retain(|g| g.id != id);
-        }
+impl Good {
+    /// What we know and could hold; anything else is nothing.
+    pub fn of(l: &MarketListing) -> Option<Good> {
+        let item: Item = serde_json::from_str(&l.item).ok()?;
+        let stack = item.def()?.max_stack.max(1);
+        (item.is_valid() && item.count <= stack).then(|| Good {
+            id: l.id,
+            price: l.price,
+            item,
+            seller: l.seller,
+            seller_name: l.seller_name.clone(),
+            at: l.at,
+            until: l.until,
+        })
     }
 }
 
@@ -880,12 +484,16 @@ pub fn usable(item: &Item, combat_level: u16) -> bool {
     item.level_req().max(relic_req) <= combat_level
 }
 
-/// UI tour: two made-up shelves, with the longest names and highest prices there are.
-pub fn tour_goods() -> (Vec<MarketGood>, Vec<MarketGood>) {
-    let good = |id: u64, item: Item, price: u32| MarketGood {
+/// UI tour: made-up goods, with the longest names and highest prices there are.
+pub fn tour_goods() -> Vec<Good> {
+    let good = |id: u64, item: Item, price: u32, by: u64| Good {
         id,
         price,
-        item: serde_json::to_string(&item).unwrap_or_default(),
+        item,
+        seller: PublicId(by),
+        seller_name: ["Marzipan Tuppence", "Bea"][by as usize % 2].to_owned(),
+        at: 0,
+        until: 0,
     };
     let mut rng = super::loot::Rng::new(77);
     let mut gear: Vec<&super::items::ItemDef> = super::items::ITEM_DB
@@ -893,7 +501,8 @@ pub fn tour_goods() -> (Vec<MarketGood>, Vec<MarketGood>) {
         .filter(|d| d.equip_slot().is_some() && !d.is_starter())
         .collect();
     gear.sort_by_key(|d| (std::cmp::Reverse(d.name.len()), d.id));
-    let a = gear.iter().take(12).enumerate().map(|(i, d)| {
+    let mut out = Vec::new();
+    for (i, d) in gear.iter().take(12).enumerate() {
         let rarity = [
             Rarity::Uncommon,
             Rarity::Rare,
@@ -908,17 +517,19 @@ pub fn tour_goods() -> (Vec<MarketGood>, Vec<MarketGood>) {
             upgrades: (i % 3) as u8 * 5,
             ..Item::new(d.id, 1)
         };
-        let price = if i == 0 { 500_000 } else { worth(&it) };
-        good(100 + i as u64, it, price)
-    });
-    let a = a.collect();
-    let b = super::items::ITEM_DB
-        .iter()
-        .filter(|d| d.stackable())
-        .take(12)
-        .enumerate()
-        .map(|(i, d)| good(200 + i as u64, Item::new(d.id, d.max_stack), 7 + i as u32));
-    (a, b.collect())
+        let price = if i == 0 { MAX_PRICE } else { worth(&it) };
+        out.push(good(100 + i as u64, it, price, 2));
+    }
+    let stacks = super::items::ITEM_DB.iter().filter(|d| d.stackable());
+    for (i, d) in stacks.take(12).enumerate() {
+        out.push(good(
+            200 + i as u64,
+            Item::new(d.id, d.max_stack),
+            7 + i as u32,
+            1,
+        ));
+    }
+    out
 }
 
 /// "just now", "12 min ago", "3 h ago", "2 days ago".

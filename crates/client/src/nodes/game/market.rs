@@ -1,130 +1,200 @@
-//! The market between players (hub station; rules in `logic/market.rs`, wire in
-//! `coop_protocol::MarketMsg`): the screen inside the shared station layout of
-//! `game/station.rs` (Browse, Sell, My stall, Record), and the talking behind it, which goes on
-//! wherever the seller is.
+//! The market and the friends' chest (hub stations; docs/MARKET.md): their screens inside the
+//! shared station layout of `game/station.rs`, and what the server tells about them. What may be
+//! put up and for how much is `logic/market.rs`; every action is a request to the server that
+//! keeps the world (`game/custody.rs`), which saves the character before anything is sent.
 //!
-//! Everything is saved before anything is said: a station action or a message changes the
-//! character, the character is saved, then the answer goes out ([`MarketUi::outbox`], flushed
-//! by [`Game::market_tick`]).
-//!
-//! Test hooks: `--market-sell=ITEM:COUNT:PRICE[,...]` puts things up (and gives them first),
-//! `--market-buy=N` buys the N cheapest things on offer, one after another, with
-//! `--market-coins=N` in the purse; `--market-crash=aside|asked|sold|told|got` ends the
-//! process like a crash: the buyer once the price is put aside and saved / once it was sent,
-//! the seller once the sale is saved / once it was told, the buyer once the item is saved.
+//! Test hooks (they do what a player would): `--market-sell=ITEM:COUNT:PRICE[,...]` gives things
+//! and puts them up, `--market-buy=N` buys the N cheapest things of others, `--market-collect`
+//! fetches the coins, `--market-coins=N` fills the purse, `--chest-put=ITEM:COUNT`,
+//! `--chest-take=N`, `--chest-gift=NAME:ITEM:COUNT`; `--market-crash=asked|saved` ends the process
+//! like a crash once a request is saved and sent / once a delivery is saved, before it is confirmed.
 
-use std::collections::BTreeMap;
-
-use coop_protocol::{ClientMsg, GameEvent, MarketMsg, PlayerId};
+use coop_protocol::market::{MAX_LISTINGS_EACH, chest};
+use coop_protocol::{
+    ChestAct, ChestLine, ClientMsg, Delivery, Held, KnownPlayer, MarketNews, MarketSale,
+    MarketView, Place, PublicId, ServerMsg, StoreAnswer, StoreOp, StoreState,
+};
 use godot::classes::Os;
 use godot::prelude::*;
 
 use super::econ::{server_now, ui_event};
 use super::station::{Act, Entry, Icon, Key, Screen};
 use super::{Game, Session};
+use crate::logic::custody::unpack;
 use crate::logic::items::Item;
-use crate::logic::market::{self, Ask, Filter, Good, Shelves};
+use crate::logic::market::{self, Ask, Filter, Good};
 use crate::nodes::theme;
 
 /// The tabs of `Screen::Market`.
-pub(super) const TAB_BROWSE: usize = 0;
-pub(super) const TAB_SELL: usize = 1;
+const TAB_BROWSE: usize = 0;
+const TAB_SELL: usize = 1;
 const TAB_STALL: usize = 2;
-const TAB_RECORD: usize = 3;
-/// Unanswered messages are repeated this often.
-const RESEND_SECS: f32 = 5.0;
-/// "Bea has goods at the market" at most this often for one seller.
-const NEWS_SECS: f32 = 600.0;
-/// Shelves that arrive this soon after joining are announced together.
-const JOIN_QUIET_SECS: f32 = 6.0;
+const TAB_SOLD: usize = 3;
+/// The tabs of `Screen::Chest`.
+const TAB_TAKE: usize = 0;
+const TAB_PUT: usize = 1;
+const TAB_GIFT: usize = 2;
 /// Paying more than this many times what a thing is worth is asked twice.
 const DEAR_TIMES: u32 = 3;
 
-/// What is being put up (or given another price): the row it belongs to, how many, the price.
+/// Whether the server can hold anything for us, and if not, why.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(super) enum Keeper {
+    #[default]
+    Alone,
+    /// The connection is gone.
+    Offline,
+    /// The server doesn't keep worlds (`--no-store`, or not this one).
+    Off,
+    /// It can't write at the moment.
+    Trouble,
+    /// It doesn't know who we are (no player key).
+    Nobody,
+    Works,
+}
+
+impl Keeper {
+    fn of(s: &Session) -> Self {
+        let st = &s.store;
+        match (s.my_id, st.info.state) {
+            (None, _) if s.server_url.is_some() => Keeper::Offline,
+            (None, _) => Keeper::Alone,
+            (_, StoreState::Trouble) => Keeper::Trouble,
+            (_, StoreState::Kept) if st.who.is_none() => Keeper::Nobody,
+            (_, StoreState::Kept) => Keeper::Works,
+            _ => Keeper::Off,
+        }
+    }
+
+    /// The headline of an empty screen.
+    fn title(self) -> &'static str {
+        match self {
+            Keeper::Alone => "Needs other players",
+            Keeper::Offline => "Not connected",
+            Keeper::Off => "This server keeps nothing",
+            Keeper::Trouble => "The server can't save right now",
+            Keeper::Nobody => "The server doesn't know you",
+            Keeper::Works => "",
+        }
+    }
+
+    fn why(self, chest: bool) -> String {
+        let what = if chest { "The chest" } else { "The market" };
+        match self {
+            Keeper::Alone => format!(
+                "You are playing on your own. {what} is shared by the players of an online world, \
+                 and its server looks after the things in it.\n\nHost or join a world from the \
+                 title screen to use it."
+            ),
+            Keeper::Offline => format!(
+                "The connection is gone, and {} is on the server. Nothing in it is lost: \
+                 reconnect from the pause menu.",
+                what.to_lowercase()
+            ),
+            Keeper::Off => format!(
+                "{what} needs a server that keeps its worlds. This one runs without storage, or \
+                 has no room for this world: whoever hosts it can change that."
+            ),
+            Keeper::Trouble => format!(
+                "The server's disk takes nothing at the moment, so it promises nothing either. \
+                 What is in {} is safe. Try again later.",
+                what.to_lowercase()
+            ),
+            Keeper::Nobody => format!(
+                "Your player key can't be kept on this computer (is the disk full, or the folder \
+                 read-only?), so the server couldn't tell whose things are whose. {what} opens \
+                 once that works."
+            ),
+            Keeper::Works => String::new(),
+        }
+    }
+}
+
+/// What is being put up, given another price or put into the chest: the row it belongs to, how
+/// many (of coins too), the price.
 #[derive(Debug, Clone, PartialEq)]
 struct Draft {
     key: Key,
-    count: u16,
+    count: u32,
     price: u32,
 }
 
-/// The market as this client sees it (on `Game`: the screen works while the session is out).
+/// The market and the chest as this client sees them (on `Game`: the screens work while the
+/// session is out).
 #[derive(Default)]
 pub(super) struct MarketUi {
-    pub shelves: Shelves,
-    pub filter: Filter,
-    /// Connected to a world, and how many others are in it.
-    pub online: bool,
-    pub others: usize,
+    keeper: Keeper,
+    /// Who we are in this world.
+    me: PublicId,
+    goods: Vec<Good>,
+    coins: u32,
+    sold: u32,
+    sales: Vec<MarketSale>,
+    /// The chest and its log.
+    held: Vec<Held>,
+    log: Vec<ChestLine>,
+    /// Who else belongs to this world, last seen first; whom the next gift is for.
+    people: Vec<KnownPlayer>,
+    to: usize,
+    filter: Filter,
     draft: Option<Draft>,
-    /// To be sent on the next tick, after the save: to one player, or to everybody.
-    outbox: Vec<(Option<PlayerId>, MarketMsg)>,
-    resend_t: f32,
-    parcel_t: f32,
+    /// To be sent on the next tick (looks; everything else goes through `store_ask`).
+    outbox: Vec<ClientMsg>,
     /// The screen shows something that has changed.
     dirty: bool,
-    news: BTreeMap<u64, f32>,
-    /// Just joined: everybody's shelves arrive at once and get one line together.
-    quiet: f32,
-    /// Names of the world's players (the screen is drawn while the session is out).
-    names: BTreeMap<u32, String>,
-    /// Test hook: what just left (`--market-crash=asked|told`).
-    crash_sent: Option<&'static str>,
     test: Option<MarketTest>,
 }
 
+#[derive(Default)]
 struct MarketTest {
     sell: Vec<(u16, u16, u32)>,
+    put: Vec<(u16, u16)>,
+    gift: Option<(String, u16, u16)>,
+    take: u32,
     buy: u32,
     coins: u32,
+    collect: bool,
     crash: String,
+    looked: bool,
     t: f32,
     beat: u64,
 }
 
 impl MarketTest {
     fn from_args() -> Self {
-        let mut t = Self {
-            sell: Vec::new(),
-            buy: 0,
-            coins: 0,
-            crash: String::new(),
-            t: 0.0,
-            beat: 0,
-        };
+        let mut t = Self::default();
         for a in Os::singleton().get_cmdline_user_args().as_slice() {
             let a = a.to_string();
+            let n = |v: &str| -> Vec<u32> { v.split(':').filter_map(|x| x.parse().ok()).collect() };
             if let Some(v) = a.strip_prefix("--market-sell=") {
                 for one in v.split(',') {
-                    let n: Vec<u32> = one.split(':').filter_map(|x| x.parse().ok()).collect();
-                    if let [item, count, price] = n[..] {
+                    if let [item, count, price] = n(one)[..] {
                         t.sell.push((item as u16, count as u16, price));
                     }
                 }
+            } else if let Some(v) = a.strip_prefix("--chest-put=") {
+                if let [item, count] = n(v)[..] {
+                    t.put.push((item as u16, count as u16));
+                }
+            } else if let Some(v) = a.strip_prefix("--chest-gift=") {
+                let who = v.split(':').next().unwrap_or_default();
+                if let [item, count] = n(v)[..] {
+                    t.gift = Some((who.to_owned(), item as u16, count as u16));
+                }
+            } else if let Some(v) = a.strip_prefix("--chest-take=") {
+                t.take = v.parse().unwrap_or(0);
             } else if let Some(v) = a.strip_prefix("--market-buy=") {
                 t.buy = v.parse().unwrap_or(0);
             } else if let Some(v) = a.strip_prefix("--market-coins=") {
                 t.coins = v.parse().unwrap_or(0);
+            } else if a == "--market-collect" {
+                t.collect = true;
             } else if let Some(v) = a.strip_prefix("--market-crash=") {
                 v.clone_into(&mut t.crash);
             }
         }
         t
     }
-}
-
-/// A random id, never 0.
-fn random_id() -> u64 {
-    use std::hash::{BuildHasher, Hasher};
-    // (Seeded by the system for every map; a clock alone could give two clients the same.)
-    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    h.write_u128(
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_nanos()),
-    );
-    h.write_u32(std::process::id());
-    h.finish().max(1)
 }
 
 fn coins(n: u32) -> String {
@@ -135,189 +205,174 @@ fn coins(n: u32) -> String {
     }
 }
 
+fn label_of(json: &str) -> String {
+    serde_json::from_str::<Item>(json).map_or_else(|_| "something".to_owned(), |it| it.label())
+}
+
+/// A parcel in a few words.
+fn goods_text(items: &[Item], n: u32) -> String {
+    let mut parts: Vec<String> = items.iter().map(Item::label).collect();
+    if n > 0 || parts.is_empty() {
+        parts.push(coins(n));
+    }
+    parts.join(", ")
+}
+
 impl MarketUi {
-    fn say(&mut self, to: Option<PlayerId>, msg: MarketMsg) {
-        self.outbox.push((to, msg));
-        // What was just said gets its time to be answered.
-        self.resend_t = RESEND_SECS;
+    fn good(&self, id: u64) -> Option<&Good> {
+        self.goods.iter().find(|g| g.id == id)
     }
 
-    fn crash_test(&self, at: &str) {
-        if self.test.as_ref().is_some_and(|t| t.crash == at) {
-            godot_print!("[market] test: crashing ({at})");
-            std::process::exit(3);
-        }
+    fn mine(&self) -> impl Iterator<Item = &Good> {
+        self.goods.iter().filter(|g| g.seller == self.me)
     }
 
-    /// Everything on offer, for the filter's choices.
-    fn items(&self) -> Vec<&Item> {
-        self.shelves.goods().map(|g| &g.item).collect()
+    fn others(&self) -> impl Iterator<Item = &Good> {
+        self.goods.iter().filter(|g| g.seller != self.me)
+    }
+
+    /// Whom a gift would be for.
+    fn friend(&self) -> Option<&KnownPlayer> {
+        self.people.get(self.to % self.people.len().max(1))
     }
 }
 
 impl Game {
-    // -- the connection -----------------------------------------------------------------------
+    // -- what the server says -----------------------------------------------------------------
 
-    /// We joined a world: everybody hears who we are and what we offer, and tells us theirs.
-    pub(super) fn market_on_welcome(&mut self) {
-        let m = &mut self.character.coop.market;
-        if m.uid == 0 {
-            m.uid = random_id();
-            self.save_character();
-        }
-        let shelf = self.character.coop.market.shelf(true);
+    /// We joined a world: nothing of the last one counts here.
+    pub(super) fn market_on_welcome(&mut self, s: &Session) {
         let ui = &mut self.rpg.market;
-        ui.shelves.clear();
-        ui.news.clear();
-        ui.outbox.clear();
-        ui.say(None, shelf);
-        ui.quiet = JOIN_QUIET_SECS;
+        *ui = MarketUi {
+            test: ui.test.take(),
+            filter: ui.filter,
+            keeper: Keeper::of(s),
+            me: s.store.who,
+            dirty: true,
+            ..Default::default()
+        };
+    }
+
+    /// Whether `msg` was about the market or the chest.
+    pub(super) fn market_on_msg(&mut self, s: &mut Session, msg: ServerMsg) {
+        let ui = &mut self.rpg.market;
         ui.dirty = true;
-        godot_print!(
-            "[market] open: {} on offer, {} waiting",
-            self.character.coop.market.listings.len(),
-            market::resend(&self.character.coop.market).len()
-        );
-    }
-
-    /// Our shelf changed: everybody hears.
-    fn market_announce(&mut self) {
-        let shelf = self.character.coop.market.shelf(false);
-        self.rpg.market.say(None, shelf);
-    }
-
-    pub(super) fn market_on_event(
-        &mut self,
-        s: &mut Session,
-        from: PlayerId,
-        to: Option<PlayerId>,
-        msg: MarketMsg,
-    ) {
-        if to.is_some() && to != s.my_id {
-            return;
-        }
-        let me = self.character.coop.market.uid;
-        let name = member_name(s, from);
         match msg {
-            MarketMsg::Shelf { seller, goods, ask } => {
-                let news = self.rpg.market.shelves.set(from.0, seller, &goods);
-                self.rpg.market.dirty = true;
-                let n = goods.len();
-                godot_print!("[market] shelf of {name}#{}: {n}", from.0);
-                if ask {
-                    let shelf = self.character.coop.market.shelf(false);
-                    self.rpg.market.outbox.push((Some(from), shelf));
-                    // (They may have come back to settle something.)
-                    self.rpg.market.resend_t = self.rpg.market.resend_t.min(1.0);
-                }
-                let last = self.rpg.market.news.get(&seller).copied();
-                if news && last.is_none_or(|t| s.time - t > NEWS_SECS) {
-                    self.rpg.market.news.insert(seller, s.time);
-                    if self.rpg.market.quiet <= 0.0 {
-                        s.toast(format!("{name} has goods at the market"));
+            ServerMsg::Market(MarketView {
+                goods,
+                coins,
+                sold,
+                sales,
+            }) => {
+                ui.goods = goods.iter().filter_map(Good::of).collect();
+                (ui.coins, ui.sold, ui.sales) = (coins, sold, sales);
+                godot_print!(
+                    "[market] on offer {} (ours {}), {} coins wait from {sold} sales",
+                    ui.goods.len(),
+                    ui.mine().count(),
+                    ui.coins
+                );
+            }
+            ServerMsg::MarketNews(MarketNews {
+                sale,
+                coins: n,
+                sold,
+            }) => {
+                let text = match sale {
+                    Some(x) => {
+                        ui_event("market_sold");
+                        let (what, price) = (label_of(&x.item), coins(x.price));
+                        format!("Market: {} bought {what} for {price}", x.buyer_name)
                     }
-                }
+                    None => format!(
+                        "Sold while you were away: {}. {} wait at the market",
+                        if sold == 1 {
+                            "1 thing".to_owned()
+                        } else {
+                            format!("{sold} things")
+                        },
+                        coins(n)
+                    ),
+                };
+                godot_print!("[market] news: {n} coins wait from {sold} sales");
+                s.toast(text);
             }
-            MarketMsg::Buy {
-                seller,
-                buyer,
-                listing,
-                price,
-                nonce,
-            } if seller == me => {
-                let c = &mut self.character;
-                let (answer, sold) =
-                    market::on_buy(c, buyer, &name, listing, price, nonce, server_now());
-                if let Some(sale) = sold {
-                    self.save_character();
-                    self.sync_character(s);
-                    godot_print!(
-                        "[market] sold {} to {name}#{} for {price} nonce={nonce} coins={}",
-                        sale.item.label(),
-                        from.0,
-                        self.character.coins
-                    );
-                    self.rpg.market.crash_test("sold");
-                    s.toast(format!(
-                        "Market: {name} bought {} for {}",
-                        sale.item.label(),
-                        coins(price)
-                    ));
-                    ui_event("market_sold");
-                    self.rpg.market.dirty = true;
-                    self.rpg.market.say(Some(from), answer);
-                    self.market_announce();
-                } else {
-                    if matches!(answer, MarketMsg::Refused { .. }) {
-                        godot_print!("[market] refused {name}#{}: gone nonce={nonce}", from.0);
-                    }
-                    self.rpg.market.outbox.push((Some(from), answer));
-                }
-            }
-            MarketMsg::Sold { buyer, nonce } if buyer == me => {
-                if let Some(b) = market::on_sold(&mut self.character, nonce, server_now()) {
-                    self.save_character();
-                    self.sync_character(s);
-                    godot_print!(
-                        "[market] bought {} from {} for {} nonce={nonce} coins={}",
-                        b.item.label(),
-                        b.seller_name,
-                        b.price,
-                        self.character.coins
-                    );
-                    self.rpg.market.crash_test("got");
-                    let waits = !self.character.coop.market.parcels.is_empty();
-                    self.market_tell(
-                        s,
-                        format!(
-                            "Bought {} from {} for {}{}",
-                            b.item.label(),
-                            b.seller_name,
-                            coins(b.price),
-                            if waits { ": no room, kept for you" } else { "" }
-                        ),
-                    );
-                    ui_event("market_bought");
-                }
-                let seller = self.rpg.market.shelves.uid(from.0);
-                let got = MarketMsg::Got { seller, nonce };
-                self.rpg.market.outbox.push((Some(from), got));
-            }
-            MarketMsg::Refused { buyer, nonce } if buyer == me => {
-                if let Some(b) = market::on_refused(&mut self.character, nonce) {
-                    self.save_character();
-                    self.sync_character(s);
-                    self.rpg.market.shelves.remove(b.listing);
-                    godot_print!(
-                        "[market] refused by {}: {} back nonce={nonce} coins={}",
-                        b.seller_name,
-                        b.price,
-                        self.character.coins
-                    );
-                    self.market_tell(
-                        s,
-                        format!(
-                            "{} is gone already: your {} are back",
-                            b.item.label(),
-                            coins(b.price)
-                        ),
-                    );
-                    ui_event("ui_error");
-                }
-            }
-            MarketMsg::Got { seller, nonce } if seller == me => {
-                let buyer = self.rpg.market.shelves.uid(from.0);
-                if market::on_got(&mut self.character, buyer, nonce) {
-                    self.save_character_soon();
-                    self.rpg.market.dirty = true;
-                    godot_print!("[market] settled nonce={nonce} with {name}#{}", from.0);
-                }
-            }
+            ServerMsg::ChestLog { lines } => ui.log = lines,
             _ => {}
         }
     }
 
-    /// News of our own purchase: on the market screen if it is open, else on the HUD.
+    /// The chest's contents, and who belongs to this world (`game/custody.rs` hears both).
+    pub(super) fn market_on_shelf(&mut self, place: &Place, held: &[Held]) {
+        if *place == chest() {
+            self.rpg.market.held = held.to_vec();
+            self.rpg.market.dirty = true;
+        }
+    }
+
+    pub(super) fn market_on_page(&mut self, players: &[KnownPlayer]) {
+        let ui = &mut self.rpg.market;
+        let kept = ui.friend().map(|p| p.who);
+        ui.people = players.iter().filter(|p| p.who != ui.me).cloned().collect();
+        let at = ui.people.iter().position(|p| Some(p.who) == kept);
+        ui.to = at.unwrap_or(0);
+        ui.dirty = true;
+    }
+
+    /// One of our requests has its final answer.
+    pub(super) fn market_answered(&mut self, s: &mut Session, op: &StoreOp, a: &StoreAnswer) {
+        let ok = *a == StoreAnswer::Done;
+        let text = match op {
+            StoreOp::MarketList { price } if ok => format!("On offer now for {}", coins(*price)),
+            StoreOp::MarketList { .. } => "The market has no room: it is back in your bag".into(),
+            StoreOp::MarketBuy { .. } if !ok => {
+                "Somebody was faster, or the price changed: your coins are back".into()
+            }
+            StoreOp::MarketPrice { price, .. } if ok => format!("Now for {}", coins(*price)),
+            StoreOp::MarketPrice { .. } | StoreOp::MarketCancel { .. } if !ok => {
+                "It was sold just now".into()
+            }
+            StoreOp::Put { to, .. } if ok && *to == chest() => "It is in the chest".into(),
+            StoreOp::Put { tag, .. } if ok && tag == "gift" => {
+                "Left for them: they get it when they are here".into()
+            }
+            _ => return,
+        };
+        godot_print!("[market] {op:?}: {a:?}");
+        ui_event(if ok { "market_list" } else { "ui_error" });
+        self.market_tell(s, text);
+    }
+
+    /// Goods for us are in the character (saved right after this).
+    pub(super) fn market_received(&mut self, s: &mut Session, d: &Delivery, items: &[Item]) {
+        let from_other = d.from != s.store.who;
+        market::received(&mut self.character, items, from_other);
+        let what = goods_text(items, d.goods.coins);
+        let text = match d.tag.as_str() {
+            "market/bought" => format!("Bought {what} from {} for {}c", d.from_name, d.note),
+            "market/back" => format!("{what} is back in your bag"),
+            "market/expired" => format!("Nobody bought it in a month: {what} is back"),
+            "market/coins" => format!("{what} from the market"),
+            // (A gift says so itself, `store_received`.)
+            "gift" if !from_other => format!("Took {what}"),
+            "chest" => format!("Took {what} from the chest"),
+            _ => return,
+        };
+        godot_print!(
+            "[market] got `{}`: {what}, coins={}",
+            d.tag,
+            self.character.coins
+        );
+        let sound = match d.tag.as_str() {
+            "market/bought" => "market_bought",
+            "market/coins" => "market_sold",
+            _ => "market_take",
+        };
+        ui_event(sound);
+        self.market_tell(s, text);
+    }
+
+    /// News of our own doing: on the screen if it is open, else on the HUD.
     fn market_tell(&mut self, s: &mut Session, text: String) {
         self.rpg.market.dirty = true;
         if self.market_is_open() {
@@ -329,179 +384,121 @@ impl Game {
     }
 
     fn market_is_open(&self) -> bool {
-        self.station_screen() == Some(Screen::Market)
+        self.station_screen().is_some_and(Screen::is_market)
     }
 
-    /// The world's roster changed: whoever left took their shelf along.
-    pub(super) fn market_on_party(&mut self, s: &Session) {
+    /// One of the two screens opens: how things stand, and tell us when they change.
+    pub(super) fn market_opened(&mut self, s: &Session, screen: Screen) {
         let ui = &mut self.rpg.market;
-        if ui
-            .shelves
-            .retain(|p| s.zone.party.contains_key(&PlayerId(p)))
-        {
-            ui.dirty = true;
-        }
+        ui.keeper = Keeper::of(s);
+        ui.draft = None;
+        ui.outbox.extend(looks(screen, true));
+    }
+
+    pub(super) fn market_closed(&mut self, screen: Screen) {
+        self.rpg.market.outbox.extend(looks(screen, false));
     }
 
     pub(super) fn market_tick(&mut self, s: &mut Session, dt: f32) {
-        let online = s.my_id.is_some();
-        let others = if online {
-            s.zone
-                .party
-                .keys()
-                .filter(|id| Some(**id) != s.my_id)
-                .count()
-        } else {
-            0
-        };
-        let ui = &mut self.rpg.market;
-        if (ui.online, ui.others) != (online, others) {
-            (ui.online, ui.others) = (online, others);
-            ui.dirty = true;
-            if !online {
-                ui.shelves.clear();
-                ui.outbox.clear();
-            }
-        }
-        if ui.names.len() != s.zone.party.len()
-            || s.zone.party.keys().any(|id| !ui.names.contains_key(&id.0))
-        {
-            ui.names = s
-                .zone
-                .party
-                .iter()
-                .map(|(id, m)| (id.0, m.name.clone()))
-                .collect();
-            ui.dirty = true;
-        }
-        if online && ui.quiet > 0.0 {
-            ui.quiet -= dt;
-            let sellers: std::collections::BTreeSet<u32> =
-                ui.shelves.goods().map(|g| g.from).collect();
-            if ui.quiet <= 0.0 && !sellers.is_empty() {
-                let one = sellers.first().and_then(|id| ui.names.get(id));
-                s.toast(match one {
-                    Some(name) if sellers.len() == 1 => format!("{name} has goods at the market"),
-                    _ => format!("{} players have goods at the market", sellers.len()),
-                });
-            }
+        let keeper = Keeper::of(s);
+        if self.rpg.market.keeper != keeper {
+            self.rpg.market.keeper = keeper;
+            self.rpg.market.dirty = true;
         }
         self.market_test(s, dt);
-        // A place in the bag for what is kept for us.
-        self.rpg.market.parcel_t -= dt;
-        if self.rpg.market.parcel_t <= 0.0 && !self.character.coop.market.parcels.is_empty() {
-            self.rpg.market.parcel_t = 1.0;
-            let got = market::collect_parcels(&mut self.character);
-            if !got.is_empty() {
-                self.save_character();
-                self.sync_character(s);
-                let names: Vec<String> = got.iter().map(Item::label).collect();
-                self.market_tell(s, format!("Now in your bag: {}", names.join(", ")));
-            }
-        }
-        if online {
-            let ui = &mut self.rpg.market;
-            ui.resend_t -= dt;
-            if ui.resend_t <= 0.0 {
-                ui.resend_t = RESEND_SECS;
-                for (uid, msg) in market::resend(&self.character.coop.market) {
-                    if let Some(p) = ui.shelves.player(uid) {
-                        godot_print!("[market] again to #{p}: {msg:?}");
-                        ui.outbox.push((Some(PlayerId(p)), msg));
-                    }
-                }
-            }
-            for (to, msg) in std::mem::take(&mut ui.outbox) {
-                let (asked, told) = (
-                    matches!(msg, MarketMsg::Buy { .. }),
-                    matches!(msg, MarketMsg::Sold { .. }),
-                );
-                s.send(ClientMsg::Event(GameEvent::Market { to, msg }));
-                if asked || told {
-                    self.rpg.market.crash_sent = Some(if asked { "asked" } else { "told" });
-                }
-            }
+        for m in std::mem::take(&mut self.rpg.market.outbox) {
+            s.send(m);
         }
         if std::mem::take(&mut self.rpg.market.dirty) && self.market_is_open() {
             self.station_refresh();
         }
     }
 
-    // -- the screen ---------------------------------------------------------------------------
+    // -- the screens --------------------------------------------------------------------------
 
-    /// Text of the filter buttons above the list (none on the other tabs).
-    pub(super) fn market_bar(&self, tab: usize) -> Vec<String> {
-        if tab != TAB_BROWSE || self.rpg.market.shelves.goods().next().is_none() {
-            return Vec::new();
+    /// Text of the buttons above the list.
+    pub(super) fn market_bar(&self, screen: Screen, tab: usize) -> Vec<String> {
+        let ui = &self.rpg.market;
+        match (screen, tab) {
+            _ if ui.keeper != Keeper::Works => Vec::new(),
+            (Screen::Market, TAB_BROWSE) if ui.others().next().is_some() => {
+                Ask::ALL.iter().map(|a| ui.filter.label(*a)).collect()
+            }
+            (Screen::Chest, TAB_GIFT) => {
+                let to = ui.friend().map(|p| format!("A gift for {}", p.name));
+                to.into_iter().collect()
+            }
+            _ => Vec::new(),
         }
-        let f = &self.rpg.market.filter;
-        Ask::ALL.iter().map(|a| f.label(*a)).collect()
     }
 
-    /// A filter button was pressed.
-    pub(super) fn market_bar_press(&mut self, n: usize) {
+    pub(super) fn market_bar_press(&mut self, screen: Screen, n: usize) {
         let back = godot::classes::Input::singleton().is_action_pressed("ability_mod");
         let ui = &mut self.rpg.market;
-        let mut f = ui.filter;
-        f.cycle(Ask::ALL[n.min(Ask::ALL.len() - 1)], &ui.items(), back);
-        ui.filter = f;
+        if screen == Screen::Chest {
+            let all = ui.people.len().max(1);
+            ui.to = (ui.to + if back { all - 1 } else { 1 }) % all;
+        } else {
+            let mut f = ui.filter;
+            let items: Vec<&Item> = ui.others().map(|g| &g.item).collect();
+            f.cycle(Ask::ALL[n.min(Ask::ALL.len() - 1)], &items, back);
+            ui.filter = f;
+        }
         ui_event("ui_move");
     }
 
-    pub(super) fn market_tab_label(&self, tab: usize, name: &str) -> String {
-        let m = &self.character.coop.market;
-        match tab {
-            TAB_STALL if !m.listings.is_empty() => format!("{name} {}", m.listings.len()),
-            TAB_RECORD if m.unseen > 0 => format!("{name} +{}", m.unseen),
+    pub(super) fn market_tab_label(&self, screen: Screen, tab: usize, name: &str) -> String {
+        let ui = &self.rpg.market;
+        match (screen, tab, ui.mine().count()) {
+            (Screen::Market, TAB_STALL, n) if n > 0 => format!("{name} {n}"),
+            (Screen::Market, TAB_SOLD, _) if ui.sold > 0 => format!("{name} +{}", ui.sold),
             _ => name.to_owned(),
         }
     }
 
-    /// A tab was opened: the record counts as read.
-    pub(super) fn market_tab_opened(&mut self, tab: usize) {
+    pub(super) fn market_tab_opened(&mut self) {
         self.rpg.market.draft = None;
-        if tab == TAB_RECORD {
-            self.character.coop.market.unseen = 0;
-        }
     }
 
-    fn market_seller(&self, g: &Good) -> String {
-        self.rpg
-            .market
-            .names
-            .get(&g.from)
-            .cloned()
-            .unwrap_or_else(|| "someone".to_owned())
+    /// Listings we asked for and what is on its way.
+    fn market_asked(&self, id: u64) -> bool {
+        self.character
+            .coop
+            .custody
+            .open
+            .iter()
+            .any(|o| match o.req.op {
+                StoreOp::MarketBuy { listing }
+                | StoreOp::MarketCancel { listing }
+                | StoreOp::MarketPrice { listing, .. } => listing == id,
+                StoreOp::Take { held, .. } => held == id,
+                _ => false,
+            })
     }
 
-    pub(super) fn market_entries(&self, tab: usize) -> Vec<Entry> {
+    pub(super) fn market_entries(&self, screen: Screen, tab: usize) -> Vec<Entry> {
         let c = &self.character;
-        let m = &c.coop.market;
         let ui = &self.rpg.market;
         let row = |key: Key, it: &Item, right: String| {
             Entry::new(key, it.label(), right)
                 .icon(Icon::Item(it.def))
                 .color(theme::rarity_color(it.rarity))
         };
+        if ui.keeper != Keeper::Works {
+            return vec![Entry::header(ui.keeper.title())];
+        }
         let mut out = Vec::new();
-        match tab {
-            TAB_BROWSE => {
-                let all = ui.shelves.goods().count();
-                let goods = ui.filter.view(ui.shelves.goods(), c.combat_level());
-                let title = match (ui.online, ui.others, all) {
-                    (false, ..) => "A market needs other players",
-                    (_, 0, _) => "Nobody else is in this world yet",
-                    (_, _, 0) => "Nobody offers anything yet",
-                    _ if goods.is_empty() => "Nothing like that is on offer",
-                    _ => "",
-                };
-                if title.is_empty() {
-                    out.push(Entry::header(format!("On offer {} of {all}", goods.len())));
-                } else {
-                    out.push(Entry::header(title));
-                }
+        match (screen, tab) {
+            (Screen::Market, TAB_BROWSE) => {
+                let all = ui.others().count();
+                let goods = ui.filter.view(ui.others(), c.combat_level());
+                out.push(Entry::header(match (all, goods.len()) {
+                    (0, _) => "Nobody offers anything yet".to_owned(),
+                    (_, 0) => "Nothing like that is on offer".to_owned(),
+                    (_, n) => format!("On offer {n} of {all}"),
+                }));
                 for g in goods {
-                    let asked = m.buying.iter().any(|b| b.listing == g.id);
+                    let asked = self.market_asked(g.id);
                     let right = if asked {
                         "asked".to_owned()
                     } else {
@@ -514,71 +511,102 @@ impl Game {
                     out.push(e.poor(!asked && c.coins < g.price));
                 }
             }
-            TAB_SELL => {
-                let max = crate::logic::balance::balance().market.max_listings;
-                out.push(Entry::header(format!(
-                    "Bag {}/{} - stall {}/{max}",
-                    c.bag.used(),
-                    c.bag.len(),
-                    m.listings.len()
-                )));
+            (Screen::Market, TAB_STALL) => {
+                let n = ui.mine().count();
+                out.push(Entry::header(if n == 0 {
+                    "Your stall is empty".to_owned()
+                } else {
+                    format!("On offer {n}/{MAX_LISTINGS_EACH}")
+                }));
+                for g in ui.mine() {
+                    out.push(row(Key::Listing(g.id), &g.item, format!("{}c", g.price)));
+                }
+            }
+            (Screen::Market, TAB_SOLD) => {
+                if ui.coins > 0 {
+                    let e =
+                        Entry::new(Key::Till, "Coins waiting for you", format!("{}c", ui.coins));
+                    out.push(e.color(theme::COL_COIN));
+                }
+                out.push(Entry::header(if ui.sales.is_empty() {
+                    "Nothing sold yet"
+                } else {
+                    "Sold, newest first"
+                }));
+                for (i, x) in ui.sales.iter().enumerate() {
+                    if let Ok(it) = serde_json::from_str::<Item>(&x.item) {
+                        out.push(row(Key::Sale(i), &it, format!("+{}c", x.price)));
+                    }
+                }
+            }
+            (Screen::Chest, TAB_TAKE) => {
+                out.push(Entry::header(if ui.held.is_empty() {
+                    "The chest is empty".to_owned()
+                } else {
+                    format!("In the chest {}", ui.held.len())
+                }));
+                for h in &ui.held {
+                    let items = unpack(&h.goods);
+                    let right = if self.market_asked(h.id) {
+                        "asked".to_owned()
+                    } else {
+                        h.from_name.clone()
+                    };
+                    let text = goods_text(&items, h.goods.coins);
+                    let mut e = Entry::new(Key::Held(h.id), text, right);
+                    e = match items.first() {
+                        Some(it) => e
+                            .icon(Icon::Item(it.def))
+                            .color(theme::rarity_color(it.rarity)),
+                        None => e.color(theme::COL_COIN),
+                    };
+                    out.push(e);
+                }
+            }
+            // What the bag holds: to sell, to put in, to give.
+            (_, TAB_SELL | TAB_GIFT) => {
+                let sell = screen == Screen::Market;
+                if tab == TAB_GIFT && !sell && ui.people.is_empty() {
+                    return vec![Entry::header("Nobody else has been here yet")];
+                }
+                let listed = ui.mine().count();
+                if !sell {
+                    let e = Entry::new(Key::CoinsIn, "Coins", format!("{}c", c.coins));
+                    out.push(e.color(theme::COL_COIN));
+                }
+                let mut title = format!("Bag {}/{}", c.bag.used(), c.bag.len());
+                if sell {
+                    title.push_str(&format!(" - stall {listed}/{MAX_LISTINGS_EACH}"));
+                }
+                out.push(Entry::header(title));
                 for (i, it) in c.bag.iter() {
-                    let ok = market::can_list(c, i, 1).is_ok();
-                    let e = row(
-                        Key::Bag(i),
-                        it,
-                        if ok {
-                            format!("~{}c", market::suggested(c, it))
-                        } else {
-                            "-".to_owned()
-                        },
-                    );
+                    let ok = if sell {
+                        market::can_list(c, i, 1, listed).is_ok()
+                    } else {
+                        market::can_part(c, i, 1).is_ok()
+                    };
+                    let right = match (ok, sell) {
+                        (false, _) => "-".to_owned(),
+                        (_, true) => format!("~{}c", market::suggested(c, it)),
+                        _ => String::new(),
+                    };
+                    let e = row(Key::Bag(i), it, right);
                     out.push(if ok { e } else { e.color(theme::COL_DIM) });
                 }
             }
-            TAB_STALL => {
-                out.push(Entry::header(if m.listings.is_empty() {
-                    "Your stall is empty".to_owned()
-                } else if !ui.online {
-                    "Waiting here until you play with others".to_owned()
-                } else {
-                    format!("On offer {}", m.listings.len())
-                }));
-                for l in &m.listings {
-                    out.push(row(Key::Listing(l.id), &l.item, format!("{}c", l.price)));
-                }
-            }
             _ => {
-                if !m.buying.is_empty() || !m.parcels.is_empty() {
-                    out.push(Entry::header("Still open"));
-                    for (i, it) in m.parcels.iter().enumerate() {
-                        out.push(row(Key::Parcel(i), it, "no room".to_owned()));
-                    }
-                    for b in &m.buying {
-                        out.push(row(
-                            Key::Buying(b.nonce),
-                            &b.item,
-                            format!("{}c aside", b.price),
-                        ));
-                    }
-                }
-                out.push(Entry::header(if m.sales.is_empty() {
-                    "Nothing sold yet"
+                out.push(Entry::header(if ui.log.is_empty() {
+                    "Nobody has used the chest yet"
                 } else {
-                    "Sold"
+                    "Newest first"
                 }));
-                for x in &m.sales {
-                    out.push(row(
-                        Key::Sale(x.nonce, x.buyer),
-                        &x.item,
-                        format!("+{}c", x.price),
+                let now = server_now();
+                for (i, l) in ui.log.iter().enumerate() {
+                    out.push(Entry::new(
+                        Key::Line(i),
+                        line_text(l),
+                        market::ago(l.at, now),
                     ));
-                }
-                if !m.bought.is_empty() {
-                    out.push(Entry::header("Bought"));
-                    for (i, b) in m.bought.iter().enumerate() {
-                        out.push(row(Key::Bought(i), &b.item, format!("-{}c", b.price)));
-                    }
                 }
             }
         }
@@ -586,241 +614,275 @@ impl Game {
     }
 
     /// What the box beside the list says when no row is in focus.
-    pub(super) fn market_hint(&self, tab: usize) -> Vec<(String, Color)> {
+    pub(super) fn market_hint(&self, screen: Screen, tab: usize) -> Vec<(String, Color)> {
         let ui = &self.rpg.market;
-        let text = match tab {
-            TAB_BROWSE if !ui.online => {
-                "You are playing on your own, and what is on offer here comes from the other \
-                 players of your world.\n\nHost or join a world from the title screen to buy \
-                 from friends. What you put up now goes on show as soon as you do."
+        let text = match (screen, tab) {
+            _ if ui.keeper != Keeper::Works => ui.keeper.why(screen == Screen::Chest),
+            (Screen::Market, TAB_BROWSE) if ui.others().next().is_none() => {
+                "The players of this world sell to each other here, also while they are away. \
+                 So far nobody does.\n\nStart with something of your own: the Sell tab."
+                    .into()
             }
-            TAB_BROWSE if ui.others == 0 => {
-                "What is on offer here comes from the other players of this world, and you are \
-                 the first.\n\nYour own goods are shown to everybody who joins."
+            (Screen::Market, TAB_BROWSE) => {
+                "What the players of this world have put up.\n\nThe buttons above narrow the \
+                 list; each press is the next choice."
+                    .into()
             }
-            TAB_BROWSE if ui.shelves.goods().next().is_none() => {
-                "The others have put nothing up yet.\n\nStart with something of your own: \
-                 the Sell tab."
+            (Screen::Market, TAB_SELL) => {
+                "Put things up for the other players. The server keeps them and sells them while \
+                 you play or are away; the coins wait here for you.\n\nWhat nobody wants comes \
+                 back to you after 30 days."
+                    .into()
             }
-            TAB_BROWSE => {
-                "Things the other players of this world have put up.\n\nThe buttons above \
-                 narrow the list; each press is the next choice."
+            (Screen::Market, TAB_STALL) => {
+                "What you have on offer. Take it back or change its price at any time.".into()
             }
-            TAB_SELL => {
-                "Put things up for the other players. You can go on playing meanwhile: the \
-                 coins come to you wherever you are.\n\nWhen you leave the world your goods \
-                 leave with you, and are back on show when you return."
+            (Screen::Market, _) => "What others bought from you, and the coins for it.".into(),
+            (_, TAB_TAKE) => {
+                "Everybody in this world shares this chest: take what you need, leave what you \
+                 don't."
+                    .into()
             }
-            TAB_STALL => "What you have on offer. Take it back or change its price at any time.",
-            _ => "What was sold and bought.",
+            (_, TAB_PUT) => "What you put in, anybody in this world may take.".into(),
+            (_, TAB_GIFT) => {
+                "Leave something for one friend, here or not: it is handed to them when they next \
+                 play. The button above chooses who."
+                    .into()
+            }
+            _ => "Who put in and took what.".into(),
         };
         vec![
-            (text.to_owned(), theme::COL_DIM),
+            (text, theme::COL_DIM),
             (String::new(), theme::COL_DIM),
             (crate::nodes::prefs::menu_hint(true), theme::COL_DIM),
         ]
     }
 
-    pub(super) fn market_details(&self, tab: usize, key: &Key) -> Vec<(String, Color)> {
+    pub(super) fn market_details(
+        &self,
+        screen: Screen,
+        tab: usize,
+        key: &Key,
+    ) -> Vec<(String, Color)> {
         let c = &self.character;
-        let m = &c.coop.market;
         let ui = &self.rpg.market;
         let dim = |s: String| (s, theme::COL_DIM);
         let norm = |s: String| (s, theme::COL_TEXT);
         let now = server_now();
+        let mut out = Vec::new();
         match key {
             Key::Good(id) => {
-                let Some(g) = ui.shelves.good(*id) else {
+                let Some(g) = ui.good(*id) else {
                     return vec![dim("This is gone.".into())];
                 };
-                let mut out = vec![super::station::price_line(g.price, c.coins, "")];
-                out.push(dim(format!(
-                    "From {}. Worth about {}.",
-                    self.market_seller(g),
-                    market::worth(&g.item)
-                )));
-                if m.buying.iter().any(|b| b.listing == g.id) {
-                    out.push(norm("Asked for: waiting for the answer.".into()));
-                }
+                out.push(super::station::price_line(g.price, c.coins, ""));
+                let worth = market::worth(&g.item);
+                out.push(dim(format!("From {}. Worth about {worth}.", g.seller_name)));
                 out.extend(self.item_lines(&g.item));
-                out
             }
-            Key::Bag(i) if tab == TAB_SELL => {
+            Key::Bag(i) => {
                 let Some(it) = c.bag.get(*i) else {
-                    return Vec::new();
+                    return out;
                 };
-                let mut out = Vec::new();
                 let draft = ui.draft.as_ref().filter(|d| d.key == *key);
                 let mut some = it.clone();
-                some.count = draft.map_or(it.count, |d| d.count);
-                if let Err(e) = market::can_list(c, *i, some.count) {
+                some.count = draft.map_or(it.count, |d| d.count as u16);
+                let sell = screen == Screen::Market;
+                let ok = if sell {
+                    market::can_list(c, *i, some.count, ui.mine().count())
+                } else {
+                    market::can_part(c, *i, some.count)
+                };
+                if let Err(e) = ok {
                     out.push((format!("Can't: {e}"), theme::bad()));
                 }
-                out.push(norm(format!(
-                    "A fair price {}, Pell pays {}",
-                    market::suggested(c, &some),
-                    crate::logic::shop::sell_price_for(c, &some)
-                )));
-                out.extend(self.item_lines(it));
-                out
-            }
-            Key::Listing(id) => {
-                let Some(l) = m.listing(*id) else {
-                    return Vec::new();
-                };
-                let mut out = vec![
-                    norm(format!("On offer for {}", coins(l.price))),
-                    dim(format!(
-                        "Put up {}. A fair price {}.",
-                        market::ago(l.since, now),
-                        market::suggested(c, &l.item)
-                    )),
-                ];
-                out.extend(self.item_lines(&l.item));
-                out
-            }
-            Key::Sale(nonce, buyer) => {
-                let sale = m
-                    .sales
-                    .iter()
-                    .find(|x| (x.nonce, x.buyer) == (*nonce, *buyer));
-                let Some(x) = sale else {
-                    return Vec::new();
-                };
-                let mut out = vec![
-                    norm(format!("{} bought it for {}", x.buyer_name, coins(x.price))),
-                    dim(market::ago(x.when, now)),
-                ];
-                if !x.settled {
-                    out.push(dim(format!(
-                        "{} gets it as soon as you are in one world again.",
-                        x.buyer_name
+                if sell {
+                    out.push(norm(format!(
+                        "A fair price {}, Pell pays {}",
+                        market::suggested(c, &some),
+                        crate::logic::shop::sell_price_for(c, &some)
                     )));
                 }
-                out.extend(self.item_lines(&x.item));
-                out
-            }
-            Key::Bought(i) => {
-                let Some(b) = m.bought.get(*i) else {
-                    return Vec::new();
-                };
-                let mut out = vec![
-                    norm(format!("From {} for {}", b.seller_name, coins(b.price))),
-                    dim(market::ago(b.when, now)),
-                ];
-                out.extend(self.item_lines(&b.item));
-                out
-            }
-            Key::Buying(nonce) => {
-                let Some(b) = m.buying.iter().find(|b| b.nonce == *nonce) else {
-                    return Vec::new();
-                };
-                let mut out = vec![
-                    norm(format!("Asked {} for it", b.seller_name)),
-                    dim(format!(
-                        "{} are put aside. As soon as you and {} are in one world again you \
-                         have the thing or the coins.",
-                        coins(b.price),
-                        b.seller_name
-                    )),
-                ];
-                out.extend(self.item_lines(&b.item));
-                out
-            }
-            Key::Parcel(i) => {
-                let Some(it) = m.parcels.get(*i) else {
-                    return Vec::new();
-                };
-                let mut out = vec![norm(
-                    "Yours. It comes to you as soon as there is room in your bag.".into(),
-                )];
                 out.extend(self.item_lines(it));
-                out
             }
-            _ => self.market_hint(tab),
+            Key::CoinsIn => {
+                out.push(norm(format!("You carry {}", coins(c.coins))));
+                if tab == TAB_PUT {
+                    out.push(dim("Anybody in this world may take them.".into()));
+                }
+            }
+            Key::Listing(id) => {
+                let Some(g) = ui.good(*id) else {
+                    return vec![dim("This is gone.".into())];
+                };
+                let days = g.until.saturating_sub(now).div_ceil(86_400);
+                out.push(norm(format!("On offer for {}", coins(g.price))));
+                out.push(dim(format!(
+                    "Put up {}, {days} days left. A fair price {}.",
+                    market::ago(g.at, now),
+                    market::suggested(c, &g.item)
+                )));
+                out.extend(self.item_lines(&g.item));
+            }
+            Key::Till => {
+                let n = ui.sold;
+                out.push(norm(format!("{} from {n} sold", coins(ui.coins))));
+                out.push(dim("The server keeps them until you take them.".into()));
+            }
+            Key::Sale(i) => {
+                let Some(x) = ui.sales.get(*i) else {
+                    return out;
+                };
+                let price = coins(x.price);
+                out.push(norm(format!("{} bought it for {price}", x.buyer_name)));
+                out.push(dim(market::ago(x.at, now)));
+                if let Ok(it) = serde_json::from_str::<Item>(&x.item) {
+                    out.extend(self.item_lines(&it));
+                }
+            }
+            Key::Held(id) => {
+                let Some(h) = ui.held.iter().find(|h| h.id == *id) else {
+                    return vec![dim("This is gone.".into())];
+                };
+                out.push(norm(format!(
+                    "{} put it in, {}",
+                    h.from_name,
+                    market::ago(h.at, now)
+                )));
+                if h.goods.coins > 0 {
+                    out.push((coins(h.goods.coins), theme::COL_COIN));
+                }
+                for it in unpack(&h.goods) {
+                    out.extend(self.item_lines(&it));
+                }
+            }
+            Key::Line(i) => {
+                if let Some(l) = ui.log.get(*i) {
+                    out.push(norm(line_text(l)));
+                    out.push(dim(market::ago(l.at, now)));
+                }
+            }
+            _ => return self.market_hint(screen, tab),
         }
+        out
     }
 
-    pub(super) fn market_actions(&self, tab: usize, key: &Key, sure: bool) -> Vec<(String, Act)> {
+    pub(super) fn market_actions(
+        &self,
+        screen: Screen,
+        tab: usize,
+        key: &Key,
+        sure: bool,
+    ) -> Vec<(String, Act)> {
         let ui = &self.rpg.market;
         let c = &self.character;
+        let draft = ui.draft.as_ref().filter(|d| d.key == *key);
         match key {
-            Key::Good(id) => {
-                let Some(g) = ui.shelves.good(*id) else {
-                    return Vec::new();
-                };
-                if c.coop.market.buying.iter().any(|b| b.listing == g.id) {
-                    return Vec::new();
+            Key::Good(id) => match ui.good(*id) {
+                Some(g) if !self.market_asked(*id) => {
+                    let text = if sure {
+                        format!("Really pay {}?", coins(g.price))
+                    } else {
+                        format!("Buy for {}", coins(g.price))
+                    };
+                    vec![(text, Act::MarketBuy)]
                 }
-                let text = if sure {
-                    format!("Really pay {}?", coins(g.price))
-                } else {
-                    format!("Buy for {}", coins(g.price))
+                _ => Vec::new(),
+            },
+            Key::Bag(_) | Key::CoinsIn => {
+                let (max, step) = match key {
+                    Key::Bag(i) => match c.bag.get(*i) {
+                        Some(it) => (u32::from(it.count), [1, 5, 20]),
+                        None => return Vec::new(),
+                    },
+                    _ if c.coins == 0 => return Vec::new(),
+                    _ => (c.coins, [1, 10, 100]),
                 };
-                vec![(text, Act::MarketBuy)]
-            }
-            Key::Bag(i) if tab == TAB_SELL => {
-                let Some(it) = c.bag.get(*i) else {
-                    return Vec::new();
+                let act = match (screen, tab) {
+                    (Screen::Market, _) => Act::MarketList,
+                    (_, TAB_GIFT) => Act::ChestGift,
+                    _ => Act::ChestPut,
                 };
-                let Some(d) = ui.draft.as_ref().filter(|d| d.key == *key) else {
+                let Some(d) = draft else {
                     // (Not chosen yet: anything but "nothing to do here".)
-                    return vec![(String::new(), Act::MarketList)];
+                    return vec![(String::new(), act)];
                 };
-                let what = if it.count > 1 {
-                    format!("Put up {} for {}", d.count, coins(d.price))
-                } else {
-                    format!("Put up for {}", coins(d.price))
+                let many = match key {
+                    Key::CoinsIn => format!(" {}", coins(d.count)),
+                    _ if max > 1 => format!(" {}", d.count),
+                    _ => String::new(),
                 };
-                let mut v = vec![(what, Act::MarketList)];
-                if it.count > 1 {
-                    v.extend(steps([1, 5, 20], Act::MarketCount));
+                let text = match act {
+                    Act::MarketList if max > 1 => format!("Put up{many} for {}", coins(d.price)),
+                    Act::MarketList => format!("Put up for {}", coins(d.price)),
+                    Act::ChestGift => {
+                        let to = ui.friend().map_or("?", |p| p.name.as_str());
+                        format!("Leave{many} for {to}")
+                    }
+                    _ => format!("Put{many} into the chest"),
+                };
+                let mut v = vec![(text, act)];
+                if max > 1 {
+                    v.extend(steps(step, Act::MarketCount));
                 }
-                v.extend(steps(market::price_steps(it), Act::MarketPrice));
+                if let (Act::MarketList, Key::Bag(i)) = (act, key)
+                    && let Some(it) = c.bag.get(*i)
+                {
+                    v.extend(steps(market::price_steps(it), Act::MarketPrice));
+                }
                 v
             }
             Key::Listing(id) => {
-                let Some(l) = c.coop.market.listing(*id) else {
+                let Some(g) = ui.good(*id).filter(|_| !self.market_asked(*id)) else {
                     return Vec::new();
                 };
-                let mut v = Vec::new();
-                let draft = ui.draft.as_ref().filter(|d| d.key == *key);
-                match draft {
-                    Some(d) if d.price != l.price => {
-                        v.push((
+                let mut v = match draft {
+                    Some(d) if d.price != g.price => {
+                        vec![(
                             format!("Ask {} instead", coins(d.price)),
                             Act::MarketReprice,
-                        ));
+                        )]
                     }
-                    _ => v.push(("Take it back".to_owned(), Act::MarketTake)),
-                }
-                v.extend(steps(market::price_steps(&l.item), Act::MarketPrice));
+                    _ => vec![("Take it back".to_owned(), Act::MarketTake)],
+                };
+                v.extend(steps(market::price_steps(&g.item), Act::MarketPrice));
                 v
+            }
+            Key::Till => vec![(format!("Take {}", coins(ui.coins)), Act::MarketCollect)],
+            Key::Held(id) if !self.market_asked(*id) => {
+                vec![("Take it".to_owned(), Act::ChestTake)]
             }
             _ => Vec::new(),
         }
     }
 
-    /// A row was chosen: start from a fair price (or the one it has).
-    pub(super) fn market_select(&mut self, tab: usize, key: &Key) {
+    /// A row was chosen: start from all of it and a fair price (or the one it has).
+    pub(super) fn market_select(&mut self, key: &Key) {
         let c = &self.character;
+        let draft = |count, price| {
+            Some(Draft {
+                key: key.clone(),
+                count,
+                price,
+            })
+        };
         self.rpg.market.draft = match key {
-            Key::Bag(i) if tab == TAB_SELL => c.bag.get(*i).map(|it| Draft {
-                key: key.clone(),
-                count: it.count,
-                price: market::suggested(c, it),
-            }),
-            Key::Listing(id) => c.coop.market.listing(*id).map(|l| Draft {
-                key: key.clone(),
-                count: l.item.count,
-                price: l.price,
-            }),
+            Key::Bag(i) => c
+                .bag
+                .get(*i)
+                .and_then(|it| draft(it.count.into(), market::suggested(c, it))),
+            Key::CoinsIn => draft(c.coins.min(100), 0),
+            Key::Listing(id) => self
+                .rpg
+                .market
+                .good(*id)
+                .and_then(|g| draft(g.item.count.into(), g.price)),
             _ => None,
         };
     }
 
-    /// The - and + buttons: they change what is about to be put up, nothing else. Returns
-    /// whether `act` was one.
+    /// The - and + buttons: they change what is about to be done, nothing else. Returns whether
+    /// `act` was one.
     pub(super) fn market_adjust(&mut self, act: Act) -> bool {
         if !matches!(act, Act::MarketCount(_) | Act::MarketPrice(_)) {
             return false;
@@ -828,17 +890,23 @@ impl Game {
         let Some(mut d) = self.rpg.market.draft.take() else {
             return true;
         };
+        ui_event("ui_move");
         let c = &self.character;
         let item = match &d.key {
             Key::Bag(i) => c.bag.get(*i),
-            Key::Listing(id) => c.coop.market.listing(*id).map(|l| &l.item),
+            Key::Listing(id) => self.rpg.market.good(*id).map(|g| &g.item),
             _ => None,
         };
         let Some(item) = item else {
+            // Coins.
+            if let Act::MarketCount(n) = act {
+                d.count = d.count.saturating_add_signed(n).clamp(1, c.coins.max(1));
+            }
+            self.rpg.market.draft = Some(d);
             return true;
         };
         let mut some = item.clone();
-        some.count = d.count.clamp(1, item.count);
+        some.count = d.count.clamp(1, item.count.into()) as u16;
         match act {
             Act::MarketCount(n) => {
                 // Another amount at the same price each.
@@ -851,10 +919,9 @@ impl Game {
             _ => {}
         }
         let (lo, hi) = market::bounds(&some);
-        d.count = some.count;
+        d.count = some.count.into();
         d.price = d.price.clamp(lo, hi);
         self.rpg.market.draft = Some(d);
-        ui_event("ui_move");
         true
     }
 
@@ -863,174 +930,302 @@ impl Game {
         let Key::Good(id) = key else { return false };
         self.rpg
             .market
-            .shelves
             .good(*id)
             .is_some_and(|g| g.price > market::worth(&g.item).saturating_mul(DEAR_TIMES).max(50))
     }
 
+    /// A station action: the session is at home.
     pub(super) fn market_apply(
         &mut self,
         act: Act,
         key: &Key,
     ) -> Result<(&'static str, String), String> {
+        let mut s = self.session.take().ok_or("Can't do that now")?;
+        let r = self.market_do(&mut s, act, key);
+        self.session = Some(s);
+        r.map(|text| ("ui_confirm", text))
+    }
+
+    fn market_do(&mut self, s: &mut Session, act: Act, key: &Key) -> Result<String, String> {
         let e = |x: market::MarketError| format!("Can't: {x}");
-        let now = server_now();
-        let c = &mut self.character;
-        let done = match (act, key) {
+        if Keeper::of(s) != Keeper::Works {
+            return Err(Keeper::of(s).title().to_owned());
+        }
+        let ui = &self.rpg.market;
+        let draft = ui.draft.clone().filter(|d| d.key == *key);
+        let listed = ui.mine().count();
+        let to = ui.friend().map(|p| (p.who, p.name.clone()));
+        // (slot and count to give, coins, what for, what to say)
+        let mut part: Option<(usize, u16)> = None;
+        let mut pay = 0;
+        let (op, text) = match (act, key) {
             (Act::MarketBuy, Key::Good(id)) => {
-                let g = self.rpg.market.shelves.good(*id).cloned();
-                let g = g.ok_or(market::MarketError::Gone).map_err(e)?;
-                let who = self.market_seller(&g);
-                let c = &mut self.character;
-                let msg = market::buy(c, &g, &who, random_id(), now).map_err(e)?;
-                self.save_character();
-                godot_print!(
-                    "[market] asked {who}#{} for {} at {}: {msg:?}",
-                    g.from,
-                    g.item.label(),
-                    g.price
-                );
-                self.rpg.market.crash_test("aside");
-                self.rpg.market.say(Some(PlayerId(g.from)), msg);
-                return Ok(("ui_confirm", format!("Asked {who} for {}", g.item.label())));
+                let g = ui.good(*id).cloned().ok_or("It is gone")?;
+                market::can_buy(&self.character, &g, &self.market_coming()).map_err(e)?;
+                pay = g.price;
+                let text = format!("Buying {}...", g.item.label());
+                (StoreOp::MarketBuy { listing: g.id }, text)
             }
             (Act::MarketList, Key::Bag(i)) => {
-                let d = self.rpg.market.draft.clone().filter(|d| d.key == *key);
-                let d = d.ok_or("Can't: nothing chosen")?;
-                let it = market::list(c, *i, d.count, d.price, random_id(), now).map_err(e)?;
-                godot_print!("[market] listed {} for {}", it.label(), d.price);
-                let text = format!("Put up {} for {}", it.label(), coins(d.price));
-                ("market_list", text)
-            }
-            (Act::MarketTake, Key::Listing(id)) => {
-                let it = market::unlist(c, *id).map_err(e)?;
-                godot_print!("[market] took back {}", it.label());
-                ("market_take", format!("Took back {}", it.label()))
+                let d = draft.ok_or("Can't: nothing chosen")?;
+                let mut it = self.character.bag.get(*i).cloned().ok_or("It is gone")?;
+                it.count = d.count.clamp(1, it.count.into()) as u16;
+                market::can_list(&self.character, *i, it.count, listed).map_err(e)?;
+                market::check_price(&it, d.price).map_err(e)?;
+                part = Some((*i, it.count));
+                let text = format!("Putting up {}...", it.label());
+                (StoreOp::MarketList { price: d.price }, text)
             }
             (Act::MarketReprice, Key::Listing(id)) => {
-                let d = self.rpg.market.draft.clone().filter(|d| d.key == *key);
-                let d = d.ok_or("Can't: nothing chosen")?;
-                market::reprice(c, *id, random_id(), d.price).map_err(e)?;
-                godot_print!("[market] another price: {}", d.price);
-                ("market_list", format!("Now for {}", coins(d.price)))
+                let d = draft.ok_or("Can't: nothing chosen")?;
+                let g = ui.good(*id).ok_or("It is gone")?;
+                market::check_price(&g.item, d.price).map_err(e)?;
+                let (listing, price) = (*id, d.price);
+                (StoreOp::MarketPrice { listing, price }, "Asking...".into())
+            }
+            (Act::MarketTake, Key::Listing(id)) => (
+                StoreOp::MarketCancel { listing: *id },
+                "Taking it back...".into(),
+            ),
+            (Act::MarketCollect, Key::Till) => (StoreOp::MarketCollect, "One moment...".into()),
+            (Act::ChestTake, Key::Held(held)) => {
+                let (from, held) = (chest(), *held);
+                (StoreOp::Take { from, held }, "Taking it...".into())
+            }
+            (Act::ChestPut | Act::ChestGift, Key::Bag(_) | Key::CoinsIn) => {
+                let d = draft.ok_or("Can't: nothing chosen")?;
+                match key {
+                    Key::Bag(i) => {
+                        market::can_part(&self.character, *i, d.count as u16).map_err(e)?;
+                        part = Some((*i, d.count as u16));
+                    }
+                    _ => pay = d.count.min(self.character.coins),
+                }
+                let (to, tag, text) = if act == Act::ChestGift {
+                    let (who, name) = to.ok_or("Can't: nobody to give it to")?;
+                    (
+                        Place::Player(who),
+                        "gift",
+                        format!("Leaving it for {name}..."),
+                    )
+                } else {
+                    (chest(), "chest", "Putting it in...".to_owned())
+                };
+                let op = StoreOp::Put {
+                    to,
+                    tag: tag.into(),
+                    note: String::new(),
+                };
+                (op, text)
             }
             _ => return Err("Can't do that here".to_owned()),
         };
+        // (Only once everything else is in order: it may split a stack.)
+        let give = match part {
+            Some((slot, n)) => vec![market::count_out(&mut self.character, slot, n).map_err(e)?],
+            None => Vec::new(),
+        };
+        self.store_ask(s, &give, pay, op)
+            .map_err(|x| format!("Can't: {x}"))?;
         self.rpg.market.draft = None;
-        self.market_announce();
-        Ok(done)
+        self.rpg.market.dirty = true;
+        self.market_crash("asked");
+        Ok(text)
+    }
+
+    /// Items asked for and not here yet.
+    fn market_coming(&self) -> Vec<Item> {
+        let open = &self.character.coop.custody.open;
+        open.iter()
+            .filter_map(|o| match &o.req.op {
+                StoreOp::MarketBuy { listing } => {
+                    self.rpg.market.good(*listing).map(|g| vec![g.item.clone()])
+                }
+                StoreOp::Take { held, .. } => {
+                    let h = self.rpg.market.held.iter().find(|h| h.id == *held);
+                    h.map(|h| unpack(&h.goods))
+                }
+                _ => None,
+            })
+            .flatten()
+            .collect()
     }
 
     // -- tests --------------------------------------------------------------------------------
 
-    fn market_test(&mut self, s: &mut Session, dt: f32) {
-        let mut t = self
-            .rpg
-            .market
-            .test
-            .take()
-            .unwrap_or_else(MarketTest::from_args);
-        if std::mem::take(&mut self.rpg.market.crash_sent).is_some_and(|at| t.crash == at) {
-            // (A moment for the message to leave the process.)
-            t.t = f32::NEG_INFINITY;
+    /// `--market-crash`: the process ends here, as if the power went (what was sent before may
+    /// still arrive).
+    pub(super) fn market_crash(&self, at: &str) {
+        let t = self.rpg.market.test.as_ref();
+        if t.is_some_and(|t| t.crash == at) {
             std::thread::sleep(std::time::Duration::from_millis(300));
-            godot_print!("[market] test: crashing ({})", t.crash);
+            godot_print!("[market] test: crashing ({at})");
             std::process::exit(3);
         }
-        t.t += dt;
-        if t.t > 3.0 && s.my_id.is_some() {
-            if t.coins > 0 {
-                self.character.coins += std::mem::take(&mut t.coins);
-                self.save_character();
-            }
-            for (item, count, price) in std::mem::take(&mut t.sell) {
-                let it = Item::new(item, count);
-                let _ = self.character.add_item(it);
-                let slot = self.character.bag.find(item).unwrap_or(0);
-                let r = market::list(
-                    &mut self.character,
-                    slot,
-                    count,
-                    price,
-                    random_id(),
-                    server_now(),
-                );
-                godot_print!("[market] test: put up {item} x{count} for {price}: {r:?}");
-                self.save_character();
-                self.market_announce();
-            }
-            // Every fourth second on the dot, so that two clients reach for the same thing.
-            let beat = (super::econ::cycle_clock() / 4.0) as u64;
-            let due = std::mem::replace(&mut t.beat, beat) != beat;
-            if t.buy > 0 && t.t > 4.0 && due {
-                let c = &self.character;
-                let sort = Filter::default();
-                let view = sort.view(self.rpg.market.shelves.goods(), c.combat_level());
-                let next = view
-                    .into_iter()
-                    .find(|g| market::can_buy(c, g).is_ok())
-                    .map(|g| g.id);
-                if let Some(id) = next {
-                    t.buy -= 1;
-                    t.t = 3.0;
-                    let coins = self.character.coins;
-                    self.rpg.market.test = Some(t);
-                    let r = self.market_apply(Act::MarketBuy, &Key::Good(id));
-                    godot_print!("[market] test: buy with {coins}: {r:?}");
-                    return;
-                }
-            }
-        }
-        self.rpg.market.test = Some(t);
     }
 
-    /// UI tour: a busy market nobody has to be there for (`goods` rows of long names).
-    pub(super) fn market_tour(&mut self, tab: usize, goods: bool, focus: &str) {
+    fn market_test(&mut self, s: &mut Session, dt: f32) {
         let ui = &mut self.rpg.market;
-        ui.shelves.clear();
-        ui.filter = Filter {
-            sort: market::Sort::Dearest,
-            ..Filter::default()
-        };
-        (ui.online, ui.others) = (goods, usize::from(goods) * 2);
-        if goods {
-            let (a, b) = market::tour_goods();
-            ui.names = [
-                (901, "Marzipan Tuppence".to_owned()),
-                (902, "Bea".to_owned()),
-            ]
-            .into();
-            ui.shelves.set(901, 1, &a);
-            ui.shelves.set(902, 2, &b);
+        let t = ui.test.get_or_insert_with(MarketTest::from_args);
+        t.t += dt;
+        if t.t < 3.0 || ui.keeper != Keeper::Works {
+            return;
         }
-        self.open_station_here(Screen::Market);
-        self.station_tour_focus(tab, focus);
+        let busy = t.buy > 0
+            || t.take > 0
+            || t.collect
+            || t.gift.is_some()
+            || !t.sell.is_empty()
+            || !t.put.is_empty();
+        if !busy {
+            return;
+        }
+        if !std::mem::replace(&mut t.looked, true) {
+            ui.outbox.extend(looks(Screen::Market, true));
+            ui.outbox.extend(looks(Screen::Chest, true));
+            return;
+        }
+        // Every other second on the dot, so that two clients reach for the same thing.
+        let beat = (super::econ::cycle_clock() / 2.0) as u64;
+        if std::mem::replace(&mut t.beat, beat) == beat || t.t < 4.0 {
+            return;
+        }
+        self.character.coins += std::mem::take(&mut t.coins);
+        let draft = |key: Key, count: u32, price: u32| Draft { key, count, price };
+        let have = |c: &mut crate::logic::character::Character, item: u16, n: u16| {
+            let _ = c.add_item(Item::new(item, n));
+            Key::Bag(c.bag.find(item).unwrap_or(0))
+        };
+        let todo = if let Some((item, n, price)) = t.sell.pop() {
+            let key = have(&mut self.character, item, n);
+            ui.draft = Some(draft(key.clone(), n.into(), price));
+            Some((Act::MarketList, key))
+        } else if let Some((item, n)) = t.put.pop() {
+            let key = have(&mut self.character, item, n);
+            ui.draft = Some(draft(key.clone(), n.into(), 0));
+            Some((Act::ChestPut, key))
+        } else if let Some((name, item, n)) = t.gift.clone() {
+            let Some(i) = ui.people.iter().position(|p| p.name == name) else {
+                return;
+            };
+            t.gift = None;
+            ui.to = i;
+            let key = have(&mut self.character, item, n);
+            ui.draft = Some(draft(key.clone(), n.into(), 0));
+            Some((Act::ChestGift, key))
+        } else if t.collect && ui.coins > 0 {
+            t.collect = false;
+            Some((Act::MarketCollect, Key::Till))
+        } else if t.take > 0 && !ui.held.is_empty() {
+            t.take -= 1;
+            ui.held.first().map(|h| (Act::ChestTake, Key::Held(h.id)))
+        } else if t.buy > 0 {
+            let c = &self.character;
+            let others = ui.goods.iter().filter(|g| g.seller != ui.me);
+            let view = Filter::default().view(others, c.combat_level());
+            let g = view
+                .into_iter()
+                .find(|g| market::can_buy(c, g, &[]).is_ok());
+            let id = g.map(|g| g.id);
+            t.buy -= u32::from(id.is_some());
+            id.map(|id| (Act::MarketBuy, Key::Good(id)))
+        } else {
+            None
+        };
+        if let Some((act, key)) = todo {
+            let r = self.market_do(s, act, &key);
+            godot_print!("[market] test: {act:?} {key:?}: {r:?}");
+        }
     }
 
-    /// UI tour: a stack about to be put up, with its amount and price buttons.
-    pub(super) fn market_tour_sell(&mut self) {
-        self.market_tour(TAB_SELL, true, "Red Tonic");
-        let row = self.station_keys().iter().position(|k| {
-            matches!(k, Key::Bag(i) if self.character.bag.get(*i).is_some_and(|it| it.count > 1))
+    /// UI tour: the screens as a busy world fills them (`Keeper::Alone`: as they are solo).
+    pub(super) fn market_tour(&mut self, screen: Screen, tab: usize, busy: bool, choose: bool) {
+        self.open_station_here(screen);
+        let ui = &mut self.rpg.market;
+        if busy {
+            ui.keeper = Keeper::Works;
+            ui.me = PublicId(1);
+            ui.filter.sort = market::Sort::Dearest;
+            ui.goods = market::tour_goods();
+            (ui.coins, ui.sold) = (123_456, 12);
+            ui.sales = ui
+                .goods
+                .iter()
+                .filter_map(|g| {
+                    Some(MarketSale {
+                        item: serde_json::to_string(&g.item).ok()?,
+                        price: g.price,
+                        buyer_name: "Marzipan Tuppence".into(),
+                        at: 0,
+                    })
+                })
+                .collect();
+            let held = |g: &Good| {
+                Some(Held {
+                    id: g.id,
+                    goods: coop_protocol::Goods {
+                        items: vec![serde_json::to_string(&g.item).ok()?],
+                        coins: 0,
+                    },
+                    from_name: g.seller_name.clone(),
+                    ..Default::default()
+                })
+            };
+            ui.held = ui.goods.iter().filter_map(held).collect();
+            let line = |(i, h): (usize, &Held)| ChestLine {
+                at: 0,
+                who: PublicId(2),
+                name: "Marzipan Tuppence".into(),
+                act: [ChestAct::Put, ChestAct::Took, ChestAct::Gift][i % 3],
+                goods: h.goods.clone(),
+                to: "Bartholomew Finch".into(),
+            };
+            ui.log = ui.held.iter().enumerate().map(line).collect();
+            ui.people = vec![KnownPlayer {
+                name: "Bartholomew Finch".into(),
+                ..Default::default()
+            }];
+        }
+        self.station_set_tab(tab);
+        let keys = self.station_keys();
+        let first = keys.iter().position(|k| match k {
+            Key::Bag(i) => self.character.bag.get(*i).is_some_and(|it| it.count > 1),
+            k => *k != Key::Header && !matches!(k, Key::CoinsIn | Key::Till),
         });
-        if let Some(i) = row {
+        if let (Some(i), true) = (first, choose) {
             self.station_select(i);
         }
     }
 }
 
-/// A party member's name (roster: they may be in another zone).
-fn member_name(s: &Session, id: PlayerId) -> String {
-    s.zone
-        .party
-        .get(&id)
-        .map_or_else(|| s.remote_name(id), |m| m.name.clone())
+/// What a screen asks the server for: now and on every change, or no longer.
+fn looks(screen: Screen, watch: bool) -> Vec<ClientMsg> {
+    if screen == Screen::Market {
+        return vec![ClientMsg::MarketLook { watch }];
+    }
+    let place = chest();
+    let mut out = vec![ClientMsg::StoreLook { place, watch }];
+    if watch {
+        out.extend([ClientMsg::ChestLook, ClientMsg::AskWorld]);
+    }
+    out
+}
+
+fn line_text(l: &ChestLine) -> String {
+    let what = || goods_text(&unpack(&l.goods), l.goods.coins);
+    match l.act {
+        ChestAct::Put => format!("{} put in {}", l.name, what()),
+        ChestAct::Took => format!("{} took {}", l.name, what()),
+        ChestAct::Gift => format!("{} left a gift for {}", l.name, l.to),
+    }
 }
 
 /// The buttons `-c -b -a +a +b +c`.
-fn steps<T: TryInto<i32> + Copy>(by: [T; 3], act: fn(i32) -> Act) -> Vec<(String, Act)> {
-    let n = by.map(|x| x.try_into().unwrap_or(1));
-    let minus = n.iter().rev().map(|x| (format!("-{x}"), act(-x)));
-    let plus = n.iter().map(|x| (format!("+{x}"), act(*x)));
+fn steps(by: [u32; 3], act: fn(i32) -> Act) -> Vec<(String, Act)> {
+    let minus = by
+        .iter()
+        .rev()
+        .map(|x| (format!("-{x}"), act(-(*x as i32))));
+    let plus = by.iter().map(|x| (format!("+{x}"), act(*x as i32)));
     minus.chain(plus).collect()
 }

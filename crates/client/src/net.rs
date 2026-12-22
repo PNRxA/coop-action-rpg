@@ -540,6 +540,7 @@ mod tests {
             name: name.into(),
             world: "net-test".into(),
             appearance: Appearance::default(),
+            who: Default::default(),
         }
     }
 
