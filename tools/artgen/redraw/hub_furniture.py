@@ -1,5 +1,6 @@
 """Lanternrest's furniture: dressing mirror, event beacon, Trial Gate, lodging door, furnisher's
-cart, the players' market and the stalls of the rescued NPCs (npcs/stalls.png). Same town look as hub_stations.py.
+cart, the players' market, the friends' chest and the stalls of the rescued NPCs (npcs/stalls.png).
+Same town look as hub_stations.py.
 """
 from __future__ import annotations
 
@@ -395,6 +396,83 @@ def market_stall(f=0):
     return s
 
 
+# --- friends' chest --------------------------------------------------------------------------
+# One ribbon for each friend: tails, band, knot.
+RIBBONS = ((8, (CRIMSON[2], CRIMSON[3], CRIMSON[4])), (16, (TEAL[2], TEAL[3], TEAL[4])),
+           (30, (MOSS[2], MOSS[3], MOSS[4])), (38, (NAVY[2], NAVY[3], NAVY[4])))
+
+
+def bow(s, x, y, tones, d):
+    """A bow at (x, y), its tails blown `d` px aside, a paper name tag on one of them."""
+    key = {**KEY, "1": tones[0], "2": tones[1], "3": tones[2]}
+    s.stamp([".KK.KK.", "K33K32K", "K23222K", ".K222K."], x - 3, y - 2, key)
+    s.stamp(["K1K2K", "K1K2K"], x - 2, y + 2, key)
+    s.stamp(["K1KNNK", "KKKOOK", ".KNNK."], x - 2 + d, y + 4, key)
+
+
+def friends_chest(is_open=False, f=0):
+    """A long, low sea chest with rope handles; every friend has tied a ribbon round its lid."""
+    s = Spr(48, 40)
+    if is_open:                             # the lid stands up behind, ribbons still round it
+        lid = s.rect(2, 7, 45, 21) | s.rect(3, 5, 44, 6) | s.rect(5, 4, 42, 4)
+        s.put(R.dilate(lid), INK)
+        s.put(lid, GOLD[2])
+        s.put(lid & ~R.shift(lid, 0, 1), GOLD[4])
+        s.put(s.rect(6, 7, 41, 21), TAR[1])
+        s.put(s.rect(6, 7, 41, 8), TAR[0])
+        for x, tones in RIBBONS:
+            s.put(s.rect(x - 1, 4, x + 1, 21), tones[1])
+            s.put(s.rect(x - 1, 4, x - 1, 21), tones[0])
+        s.put(s.rect(6, 15, 41, 22), SOOT)
+        # what friends left for each other: a flask, a rolled map, a helmet, a parcel, coins
+        s.stamp(["..KKK..", "..KqK..", ".KKWKK.", "KIJJWIK", "KHIIJIK", "KHHIIIK", "KGHHHHK"], 7, 13, KEY)
+        s.stamp(["....KKK", "..KKOOK", "KKNNOPK", "KNNRNKK", "KQNNK..", "KKKK..."], 14, 15, KEY)
+        s.stamp(["..KKKKK..", ".KUUVVVK.", "KTUUUVVVK", "KTUUUUVVK", "KghhhhhiK", "KTnnUnnVK"], 20, 14, KEY)
+        s.stamp(["KKKKKKKK", "KEEooEEK", "KDDooDDK", "KooooooK", "KDDooDDK", "KDDooDDK"], 28, 14,
+                {**KEY, "o": CRIMSON[3]})
+        s.stamp([".KKK..", "KhiiK.", "KghhKK", "KhiihK", "KghhgK"], 36, 16, KEY)
+    # body: three planks, brass on the corners and round the rim
+    s.put(s.rect(1, 20, 46, 38), INK)
+    s.put(s.rect(2, 21, 45, 37), TAR[3])
+    for y in (28, 33):
+        s.put(s.rect(2, y, 45, y), TAR[1])
+        s.put(s.rect(2, y + 1, 45, y + 1), TAR[4])
+    s.put(s.rect(2, 37, 45, 37), TAR[1])
+    s.put(s.rect(2, 21, 45, 21), GOLD[4 if is_open else 1])
+    s.put(s.rect(2, 22, 45, 23), GOLD[2])
+    s.put(s.rect(2, 24, 45, 24), TAR[1])
+    for x in (2, 42):
+        s.put(s.rect(x, 22, x + 3, 37), GOLD[2])
+        s.put(s.rect(x, 22, x, 37), GOLD[1])
+        s.put(s.rect(x + 3, 22, x + 3, 37), GOLD[3])
+        s.stamp(["ii", "hi"], x + 1, 34, KEY)
+    if not is_open:                         # the lid: a low barrel
+        lid = s.rect(2, 14, 45, 21) | s.rect(3, 12, 44, 13) | s.rect(5, 11, 42, 11) | s.rect(8, 10, 39, 10)
+        s.put(R.dilate(lid), INK)
+        s.put(lid, TAR[3])
+        s.put(lid & s.rect(0, 0, 47, 12), TAR[4])
+        s.put(lid & ~R.shift(lid, 0, 1), TAR[5])
+        s.put(lid & s.rect(0, 15, 47, 15), TAR[1])
+        for x in (2, 42):
+            s.put(lid & s.rect(x, 0, x + 3, 21), GOLD[2])
+            s.put(lid & s.rect(x + 3, 0, x + 3, 21), GOLD[3])
+        s.put(s.rect(2, 19, 45, 20), GOLD[3])
+        s.put(s.rect(2, 21, 45, 21), INK)
+        for x, tones in RIBBONS:
+            s.put(lid & s.rect(x - 1, 0, x + 1, 20), tones[1])
+            s.put(lid & s.rect(x - 1, 0, x - 1, 20), tones[0])
+            s.put(lid & s.rect(x - 1, 0, x + 1, 10), tones[2])
+        for k, (x, tones) in enumerate(RIBBONS):
+            bow(s, x, 21, tones, (0, 1, 0, 0)[(f + k) % 4])
+    # clasp: a brass ring, no lock
+    s.stamp([".KKKK.", "KhiihK", "KhKKhK", "KghhgK", ".KggK.", "..KK.."], 21, 19, KEY)
+    # rope handles
+    for x in (3, 43):
+        s.stamp(["KK", "NN", "QN", "PQ", "KK"], x, 28, KEY)
+    s.stamp([".cd.", "bccd"], 1, 36, KEY)
+    return s
+
+
 # --- stalls of the rescued ------------------------------------------------------------------
 def fen_stall(f=0):
     """Sister Fen's corner: a cot with a moss blanket under a rack of drying herbs that stir."""
@@ -501,5 +579,6 @@ PROPS = {
     "lodge_door": loop(lodge_door, 4),
     "lodge_cart": loop(lodge_cart, 2),
     "market_stall": loop(market_stall, 6),
+    "friends_chest": lambda: {"closed": [friends_chest(f=f) for f in range(4)], "open": [friends_chest(True)]},
 }
 FILES = {"npcs/stalls.png": stalls}
