@@ -20,7 +20,7 @@
 //! - **Ambient particles** per biome (spores and dust, crystal motes, embers and ash) follow the
 //!   view; see [`Ambience`].
 //!
-//! Light textures come from `tools/artgen/lighting_art.py` (`assets/lights/`): banded,
+//! Light textures come from `tools/artgen/redraw/lights.py` (`assets/lights/`): banded,
 //! dithered falloffs drawn at scale 1 so light pools look like pixel art.
 
 use std::cell::RefCell;

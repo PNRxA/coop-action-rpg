@@ -63,16 +63,16 @@ at every hat with every hair style.
 | Parallax | 3 | 12 |
 | Enemies | 5 | 14 |
 | Bosses | 1 | 3 |
-| Props | 32 | 54 |
+| Props | 33 | 54 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
 | Paper doll | 0 | 14 |
 | Icons | 0 | 32 |
 | Title screen | 0 | 1 |
-| Effects | 0 | 15 |
-| Companions | 0 | 10 |
-| Lodgings | 0 | 5 |
+| Effects | 67 | 67 |
+| Companions | 10 | 10 |
+| Lodgings | 5 | 5 |
 
 ### Tilesets
 
@@ -178,7 +178,7 @@ at every hat with every hair style.
 | trial_altar | 7 frames | todo | caverns |
 | lodge_door | 4 frames | **done** | foundation |
 | lodge_cart | 2 frames | **done** | foundation |
-| lodge_ledger | 2 frames | todo | effects |
+| lodge_ledger | 2 frames | **done** | effects |
 | dressing_mirror | 4 frames | **done** | foundation |
 | gate_crystal | 7 frames | **done** | foundation |
 | gate_foundry | 7 frames | **done** | foundation |
@@ -298,44 +298,96 @@ at every hat with every hair style.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| slash_arc | 12 frames | todo | effects |
-| hit_spark | 4 frames | todo | effects |
-| dash_puff | 4 frames | todo | effects |
-| land_dust | 4 frames | todo | effects |
-| pickup_sparkle | 4 frames | todo | effects |
-| death_poof | 6 frames | todo | effects |
-| heal_aura | 6 frames | todo | effects |
-| level_up | 6 frames | todo | effects |
-| projectile_impact | 4 frames | todo | effects |
-| loot_beam | 16 frames | todo | effects |
-| damage_digits | 85 frames | todo | effects |
-| ability_gale_lance | 4 frames | todo | effects |
-| ability_sough_vortex | 6 frames | todo | effects |
-| ability_updraft_whirl | 6 frames | todo | effects |
-| lights and fog: fog_crystal, fog_foundry, fog_gale, fog_ruins, light_glint, light_l, light_m, light_s, shaft | 9 files | todo | effects |
+| ability_cinder_bolt | 4 frames | **done** | effects |
+| ability_gale_lance | 4 frames | **done** | effects |
+| ability_glare_burst | 6 frames | **done** | effects |
+| ability_glare_lure | 8 frames | **done** | effects |
+| ability_gyre_cut | 6 frames | **done** | effects |
+| ability_lantern_pulse | 6 frames | **done** | effects |
+| ability_moonhook | 4 frames | **done** | effects |
+| ability_quickening_chime | 6 frames | **done** | effects |
+| ability_rime_thistle | 6 frames | **done** | effects |
+| ability_rootquake | 6 frames | **done** | effects |
+| ability_sough_rim | 6 frames | **done** | effects |
+| ability_sough_vortex | 6 frames | **done** | effects |
+| ability_spore_veil | 6 frames | **done** | effects |
+| ability_updraft_rim | 6 frames | **done** | effects |
+| ability_updraft_whirl | 6 frames | **done** | effects |
+| ability_wisp_step | 10 frames | **done** | effects |
+| barkward_shell | 4 frames | **done** | effects |
+| brim_wave | 4 frames | **done** | effects |
+| cast_gather | 4 frames | **done** | effects |
+| charge_ready | 4 frames | **done** | effects |
+| damage_digits | 85 frames | **done** | effects |
+| dash_puff | 4 frames | **done** | effects |
+| death_poof | 6 frames | **done** | effects |
+| discovery | 6 frames | **done** | effects |
+| enemy_spawn | 6 frames | **done** | effects |
+| glint_rich | 6 frames | **done** | effects |
+| heal_aura | 6 frames | **done** | effects |
+| hit_spark | 4 frames | **done** | effects |
+| hit_sparks | 20 frames | **done** | effects |
+| hostile_blast | 8 frames | **done** | effects |
+| hostile_impact | 4 frames | **done** | effects |
+| hostile_slam | 8 frames | **done** | effects |
+| hunt_mark | 4 frames | **done** | effects |
+| jump_dust | 4 frames | **done** | effects |
+| kindred_strike | 5 frames | **done** | effects |
+| land_dust | 4 frames | **done** | effects |
+| landing_mark | 4 frames | **done** | effects |
+| level_up | 6 frames | **done** | effects |
+| loot_beam | 16 frames | **done** | effects |
+| loot_drop | 24 frames | **done** | effects |
+| mend_channel | 16 frames | **done** | effects |
+| pickup_sparkle | 4 frames | **done** | effects |
+| ping_marks | 16 frames | **done** | effects |
+| plate_latch | 9 frames | **done** | effects |
+| projectile_impact | 4 frames | **done** | effects |
+| revive | 8 frames | **done** | effects |
+| skill_up | 6 frames | **done** | effects |
+| slash_arc | 12 frames | **done** | effects |
+| slash_axe | 24 frames | **done** | effects |
+| slash_dagger | 24 frames | **done** | effects |
+| slash_hammer | 24 frames | **done** | effects |
+| slash_long_blade | 24 frames | **done** | effects |
+| slash_scythe | 24 frames | **done** | effects |
+| slash_short_blade | 24 frames | **done** | effects |
+| slash_spear | 24 frames | **done** | effects |
+| slash_staff | 24 frames | **done** | effects |
+| special_cleaving_whirl | 6 frames | **done** | effects |
+| special_crescent_wave | 4 frames | **done** | effects |
+| special_earthsplitter | 4 frames | **done** | effects |
+| special_ember_burst | 6 frames | **done** | effects |
+| special_lunge | 4 frames | **done** | effects |
+| special_riposte_flurry | 6 frames | **done** | effects |
+| status_marks | 24 frames | **done** | effects |
+| tether_bead | 8 frames | **done** | effects |
+| wall_dust | 4 frames | **done** | effects |
+| warn_mark | 4 frames | **done** | effects |
+| lights and fog: fog_crystal, fog_foundry, fog_gale, fog_ruins, light_glint, light_l, light_m, light_s, shaft | 9 files | **done** | effects |
 
 ### Companions
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| breath_wisp | 8 frames + glow | todo | effects |
-| ember_newt | 8 frames + glow | todo | effects |
-| fathom_ray | 8 frames + glow | todo | effects |
-| glow_moth | 8 frames + glow | todo | effects |
-| ink_bat | 8 frames + glow | todo | effects |
-| lantern_jelly | 8 frames + glow | todo | effects |
-| moss_sprite | 8 frames + glow | todo | effects |
-| pebble_snail | 8 frames + glow | todo | effects |
-| potlid_crab | 8 frames + glow | todo | effects |
-| spark | 8 frames + glow | todo | effects |
+| breath_wisp | 8 frames + glow | **done** | effects |
+| ember_newt | 8 frames + glow | **done** | effects |
+| fathom_ray | 8 frames + glow | **done** | effects |
+| glow_moth | 8 frames + glow | **done** | effects |
+| ink_bat | 8 frames + glow | **done** | effects |
+| lantern_jelly | 8 frames + glow | **done** | effects |
+| moss_sprite | 8 frames + glow | **done** | effects |
+| pebble_snail | 8 frames + glow | **done** | effects |
+| potlid_crab | 8 frames + glow | **done** | effects |
+| spark | 8 frames + glow | **done** | effects |
 
 ### Lodgings
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 80 drawings | todo | effects |
-| walls | 6 drawings | todo | effects |
-| floors | 6 drawings | todo | effects |
-| trophies | 8 drawings | todo | effects |
-| trophy_board | 1 drawings | todo | effects |
+| furnishings | 80 drawings | **done** | effects |
+| walls | 6 drawings | **done** | effects |
+| floors | 6 drawings | **done** | effects |
+| trophies | 8 drawings | **done** | effects |
+| trophy_board | 1 drawings | **done** | effects |
 <!-- inventory:end -->

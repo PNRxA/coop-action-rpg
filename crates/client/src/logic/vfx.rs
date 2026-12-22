@@ -56,6 +56,13 @@ impl SheetDef {
         self.frames.max(1) as f32 / self.fps.max(1.0)
     }
 
+    /// Frame shown `t` seconds in: a loop wraps, a one-shot holds its last frame.
+    pub fn frame_at(&self, t: f32) -> u32 {
+        let i = (t.max(0.0) * self.fps) as u32;
+        let n = self.frames.max(1);
+        if self.looping { i % n } else { i.min(n - 1) }
+    }
+
     /// Glyph cell indices for `text` (characters missing from the sheet are skipped).
     pub fn glyph_cells(&self, text: &str) -> Vec<u32> {
         let Some(glyphs) = &self.glyphs else {
@@ -126,6 +133,17 @@ mod tests {
         assert_eq!(digits.glyph_cells("12!"), vec![1, 2, 12]);
         assert_eq!(digits.row("crit"), 1);
         assert!(digits.advance.is_some());
+    }
+
+    #[test]
+    fn frames_loop_or_hold() {
+        let (m, _) = parse_manifest(
+            r#"{ "a": { "cell": [8, 8], "frames": 4, "fps": 10, "loop": true },
+                 "b": { "cell": [8, 8], "frames": 4, "fps": 10 } }"#,
+        )
+        .unwrap();
+        assert_eq!((m["a"].frame_at(0.0), m["a"].frame_at(0.55)), (0, 1));
+        assert_eq!((m["b"].frame_at(0.15), m["b"].frame_at(9.0)), (1, 3));
     }
 
     #[test]

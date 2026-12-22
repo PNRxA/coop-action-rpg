@@ -1054,7 +1054,7 @@ impl Game {
                 s.quests.push(crate::logic::quests::QuestEvent::Combo);
                 if let Some(e) = s.enemies.get(&eid) {
                     let c = e.bind().center();
-                    s.combat.fx.bind_mut().sparkle(c);
+                    s.combat.fx.bind_mut().play("kindred_strike", "", c, 1.0);
                 }
                 audio::play(crate::logic::audio::ev::KINDRED_STRIKE);
             }

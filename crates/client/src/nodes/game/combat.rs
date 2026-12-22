@@ -341,11 +341,12 @@ impl Game {
             s.combat
                 .fx
                 .bind_mut()
-                .slash(feet, d, Color::from_rgba8(255, 255, 255, 230));
+                .slash(feet, d, weapon, Color::from_rgba8(255, 255, 255, 230));
         }
         if out.events.charged {
             audio::play(ev::UI_MOVE);
-            s.combat.fx.bind_mut().sparkle(feet);
+            let mut fx = s.combat.fx.bind_mut();
+            fx.play("charge_ready", "", feet, f32::from(facing));
         }
         if out.events.jumped {
             audio::play(if out.events.wall_jumped {
@@ -440,10 +441,7 @@ impl Game {
             });
             if let Some(sound) = blocked {
                 audio::play(&sound);
-                s.combat
-                    .fx
-                    .bind_mut()
-                    .hit_spark(center, knock * -0.5, false);
+                s.combat.fx.bind_mut().clank(center, knock);
                 s.combat.camera.bind_mut().add_trauma(0.08);
                 s.combat.last_fight_t = s.time;
                 godot_print!("[combat] blocked by e={} (shield)", eid.0);
@@ -469,9 +467,10 @@ impl Game {
             s.combat.camera.bind_mut().add_trauma(trauma);
             // (With Kindred Strike's bonus, as the hit will land.)
             let shown = self.coop_kindred_preview(s, eid, damage);
+            let class = self.weapon_class();
             {
                 let mut fx = s.combat.fx.bind_mut();
-                fx.hit_spark(center, knock, crit);
+                fx.weapon_hit(center, knock, crit, class);
                 fx.damage_number(
                     center - V2::new(0.0, 10.0),
                     shown,
@@ -496,10 +495,7 @@ impl Game {
         {
             s.combat.clank_swing = swing;
             audio::play(ev::CLANK);
-            s.combat
-                .fx
-                .bind_mut()
-                .hit_spark(at, (at - feet) * -1.0, false);
+            s.combat.fx.bind_mut().clank(at, at - feet);
         } else if landed_any && let Some((_, _, swing)) = hb {
             s.combat.clank_swing = swing;
         }
@@ -816,7 +812,7 @@ impl Game {
                     let feet = s.enemies[&id].bind().feet();
                     self.enc_on_respawn(s, id);
                     audio::play_at(ev::ENEMY_SPAWNED, feet);
-                    s.combat.fx.bind_mut().sparkle(feet);
+                    s.combat.fx.bind_mut().enemy_spawn(feet);
                 }
                 self.enc_enemy_events(s, id, t.events);
             }
@@ -842,7 +838,7 @@ impl Game {
             let feet = e.bind().feet();
             if t.respawned {
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
-                s.combat.fx.bind_mut().sparkle(feet);
+                s.combat.fx.bind_mut().enemy_spawn(feet);
             }
         }
     }
@@ -1587,7 +1583,7 @@ impl Game {
                     } else {
                         Color::from_rgba8(190, 225, 255, 200)
                     };
-                    s.combat.fx.bind_mut().slash(feet, dir, tint);
+                    s.combat.fx.bind_mut().slash(feet, dir, weapon, tint);
                 }
             }
             GameEvent::EntityHit {
@@ -1814,7 +1810,7 @@ impl Game {
                     s.player.bind_mut().revive_in_place(hp);
                     s.combat.reviving_me.clear();
                     let feet = s.player.bind().feet();
-                    s.combat.fx.bind_mut().sparkle(feet);
+                    s.combat.fx.bind_mut().revive(feet);
                     audio::play(ev::HEAL);
                     s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerRevived {
                         by: from,
@@ -1838,7 +1834,7 @@ impl Game {
                     r.bind_mut().being_revived = false;
                     let feet = r.bind().feet();
                     audio::play_at(ev::HEAL, feet);
-                    s.combat.fx.bind_mut().sparkle(feet);
+                    s.combat.fx.bind_mut().revive(feet);
                 }
                 s.toast(format!("{by_name} revived {who}"));
                 godot_print!("[combat] #{} revived by #{}", from.0, by.0);

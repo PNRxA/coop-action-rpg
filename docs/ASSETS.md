@@ -192,7 +192,7 @@ fall back to the table above. Names must match the table.
   under the kind's `fx`). The game draws it unshaded over the enemy, so eyes, cores and flames
   stay bright under the lighting model. Frames with nothing hot in them may be empty.
 
-## Lighting and atmosphere (`tools/artgen/lighting_art.py`, `assets/lights/`)
+## Lighting and atmosphere (`tools/artgen/redraw/lights.py`, `assets/lights/`)
 
 - `light_s|m|l.png` (96 / 160 / 256 px) and `light_glint.png` (32 px): white radial falloffs
   (alpha) in flat bands with a narrow Bayer-dithered strip at each band edge, drawn at scale 1
@@ -264,18 +264,25 @@ fall back to the table above. Names must match the table.
 `vfx/vfx.json` maps an effect name to its sheet (`<name>.png` unless `path` is given): `cell`
 size, `anchor` (pivot in a cell; default centre), `frames`, `fps`, `loop`, optional named `rows`,
 and for glyph sheets `glyphs` + `advance` (parsed by `crates/client/src/logic/vfx.rs`; a bad entry
-is skipped with a warning). Combat uses: `slash_arc` (rows `side`/`up`/`down`, anchored at the
-chest, mirrored for left), `hit_spark`, `land_dust` (land + jump), `dash_puff`, `death_poof`,
-`heal_aura` (revive/respawn/tonic), `level_up`, `damage_digits` (rows `damage`/`crit`/
-`player_hurt`). Any missing sheet falls back to a generated placeholder (polygons /
-`CPUParticles2D`). Sheets are white/neutral and tinted in-game where needed.
+is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/redraw/fx_*.py`; rules in
+[ART_STYLE.md](ART_STYLE.md#12-effects). Every sheet is drawn at its own size on whole pixels.
 
-The three Galewell abilities have their own effect sheets (`tools/artgen/vfx.py`
-`build_gale_abilities`): `ability_gale_lance` (32x16, turned along its flight),
-`ability_sough_vortex` and `ability_updraft_whirl` (48x48, scaled to the area); `KitFx` draws
-them instead of its generic ball / cloud / ring (`nodes/kit_fx.rs` `ABILITY_ART`). The act 4
-relics, Sough Vortex and the Galeborn gear have their own icons (`tools/artgen/gale_icons.py`;
-gear icons through the `icon` field of `professions.json` gear).
+| Sheets | Used for |
+| --- | --- |
+| `slash_<class>` (8), `slash_arc` (unarmed) | swings; rows `side` / `up` / `down` and `*_heavy`, anchored at the chest, as long as the class's hitbox |
+| `hit_sparks` (`blade`, `blunt`, `pierce`, `crit`, `clank`), `hit_spark` | our blows landing or turned aside; the small star for tools, bombs and allies' hits |
+| `dash_puff`, `land_dust`, `jump_dust`, `wall_dust` | movement |
+| `ability_*`, `special_*`, `brim_wave`, `cast_gather`, `barkward_shell`, `mend_channel` | abilities, class specials, casts (`nodes/kit_fx.rs`, table `ART`); area cells are as wide as the hit circle |
+| `heal_aura`, `revive`, `level_up` (every tenth level), `skill_up`, `charge_ready`, `kindred_strike`, `discovery`, `glint_rich` | one-shots (`FxLayer::play`) |
+| `projectile_impact`, `hostile_impact` | a shot ends: ours, theirs |
+| `enemy_spawn`, `hostile_blast`, `hostile_slam` (`fuse`, `burst`), `landing_mark`, `warn_mark` | foes: arriving, area hits, falling rocks, the alert mark (tinted by the telegraph colour) |
+| `status_marks`, `hunt_mark`, `ping_marks` | marks over heads and places: one silhouette per kind |
+| `loot_drop`, `loot_beam`, `pickup_sparkle` | drops (`nodes/loot_visuals.rs`; coins and potions use the props) |
+| `tether_bead`, `plate_latch` | trials (`nodes/bead_line.rs`, `game/trials.rs`) |
+| `damage_digits` | numbers: rows `damage`, `crit`, `heal`, `player_hurt`, `mana` |
+
+The act 4 relics, Sough Vortex and the Galeborn gear have their own icons
+(`tools/artgen/gale_icons.py`; gear icons through the `icon` field of `professions.json` gear).
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
@@ -283,7 +290,7 @@ lighting model through the global uniform `lantern_lift`, declared in `project.g
 `[shader_globals]`), `enemy_rim.gdshader` (the telegraph / stun outline, a copy of the enemy's
 frame above its glow; parameters from `logic/telegraph_look.rs`), `soft_light.gdshader` (lit tiles
 and props, see *Lighting*) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
-(emissive) under the lighting; `slash_arc` frames 1-2 carry a translucent motion smear.
+(emissive) under the lighting.
 
 ## UI (suggested)
 
@@ -384,14 +391,18 @@ but starts no playback (a stream still playing when the engine quits is reported
   `quest_complete`, `skill_level_up` (the skill jingle) and `skill_node_learned` (a tree rank);
   music `exploration_hub` (Lanternrest's own theme; the director picks it for the start zone).
 
-## Lodgings (`tools/artgen/lodgings_art.py`)
+## Lodgings (`tools/artgen/lodgings_art.py`, `redraw/furnish_*.py`, `redraw/lodge_*.py`)
 
-`lodgings/furnishings.png` (an atlas of 80 furnishings drawn at their grid size, 8 px cells,
-packed in catalogue order; rectangles in `data/furnishings.json`), `walls.png` (six 32x32
-tileable wall styles in a row), `floors.png` (six 32x16 floor styles), `trophies.png` (16x16
-plaques per trophy kind), `trophy_board.png`; props `lodge_door`, `lodge_cart`, `lodge_ledger`.
-`verify.py` checks the atlas against the catalogue; `python tools/artgen/lodgings_art.py --sheet
-OUT.png` writes a contact sheet. Sounds (ElevenLabs, measured with `measure.py`, not auditioned):
+`lodgings/furnishings.png`: an atlas of 80 furnishings drawn at their grid size (8 px cells), packed
+in catalogue order; rectangles in `data/furnishings.json`. The catalogue is `lodgings_art.py`, the
+drawings are the `FURNISH` tables. Around them: `shell.png` (768x368: ceiling, walls and foundation
+over the zone's rock), `trim.png` (skirting, cornice, posts on the wallpaper), `walls.png` (six 32x32
+tileable styles in a row), `floors.png` (six 32x16), `trophy_board.png`, `trophies.png` (16x16
+plaques per trophy kind, each its own silhouette), `naps.png` (16x16: two breathing frames per
+companion, one row each in catalogue order), `edit.png` (the decorating cursor: three 24x24 nine-patches for
+free / fits / refused) and `edit_badges.png`; prop `lodge_ledger`. The mannequin is a dress form: the
+game draws an outfit's clothes on it without body, face or hair. `verify.py` checks the atlas against
+the catalogue and all sizes; `python tools/artgen/lodgings_art.py --sheet OUT.png` writes a contact sheet. Sounds (ElevenLabs, measured with `measure.py`, not auditioned):
 `ui/lodge_place`, `lodge_pickup`, `lodge_flip`, `lodge_store` (edit mode) and `world/lodge_door`
 (going in and out); the music box plays the existing music tracks.
 

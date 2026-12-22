@@ -168,7 +168,10 @@ impl Game {
         );
         audio::play("skill_level_up");
         let feet = s.player.bind().feet();
-        s.combat.fx.bind_mut().level_up(feet);
+        s.combat
+            .fx
+            .bind_mut()
+            .level_up(feet, up.to / 10 > up.from / 10);
         let gained = up.to - up.from;
         let extra = if gained == 1 {
             "+1 point".to_owned()
@@ -205,7 +208,10 @@ impl Game {
             .map_or_else(|| "a skill".to_owned(), |d| d.name.clone());
         if let Some(r) = s.remotes.get(&from) {
             let feet = r.bind().feet();
-            s.combat.fx.bind_mut().level_up(feet);
+            s.combat
+                .fx
+                .bind_mut()
+                .level_up(feet, level.is_multiple_of(10));
             audio::play_at(ev::LEVEL_UP, feet);
         }
         godot_print!("[skills] {name} reached {what} {level} (combat {combat})");
