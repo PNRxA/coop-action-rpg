@@ -165,7 +165,15 @@ pub(super) fn names(_g: &Game, n: &mut Names) {
             .grouped(title_case(z.biome.id()))
             .noted(format!("level {}", balance.zone_level(&z.id)))
     };
-    n.set(Domain::Zone, w.zones.values().map(named).collect());
+    // The way the story goes: biomes by their first level, zones by level.
+    let level = |z: &ZoneDef| balance.zone_level(&z.id);
+    let mut zones: Vec<&ZoneDef> = w.zones.values().collect();
+    zones.sort_by_key(|z| {
+        let biome = w.zones.values().filter(|o| o.biome == z.biome);
+        let first = biome.map(level).min();
+        (first, z.biome.id(), !z.start, level(z))
+    });
+    n.set(Domain::Zone, zones.into_iter().map(named).collect());
     n.set(
         Domain::Shrine,
         w.zones

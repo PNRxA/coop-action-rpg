@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use super::names::{Found, Names, find};
-use super::registry::{Args, Kind, Spec, Val};
+use super::names::{Found, Named, Names, find};
+use super::registry::{Args, Domain, Kind, Spec, Val};
 
 /// Longest line another client's console may send us.
 pub const MAX_NET_LINE: usize = 200;
@@ -130,6 +130,16 @@ fn bad(spec: &Spec, why: String) -> String {
     format!("{}: {why}. Usage: {}", spec.name, spec.usage())
 }
 
+/// "expected ..." for a name nothing resembles: a short list in full.
+fn expected(d: Domain, list: &[Named]) -> String {
+    let ids: Vec<&str> = list.iter().map(|n| n.id.as_str()).collect();
+    match ids.len() {
+        0 => d.noun().to_owned(),
+        1..=8 => format!("{}: {}", d.noun(), ids.join(", ")),
+        _ => format!("{} (Tab lists them)", d.noun()),
+    }
+}
+
 /// Checks the words after a command's name against its arguments.
 pub fn check(spec: &Spec, line: &str, names: &Names) -> Result<Args, String> {
     let w = words(line);
@@ -193,7 +203,7 @@ pub fn check(spec: &Spec, line: &str, names: &Names) -> Result<Args, String> {
                     ));
                 }
                 Found::None(near) => Err(if near.is_empty() {
-                    d.noun().to_owned()
+                    expected(d, names.list(d, before.as_deref()))
                 } else {
                     format!("{} (did you mean {}?)", d.noun(), near.join(" or "))
                 }),
@@ -228,8 +238,7 @@ pub fn check(spec: &Spec, line: &str, names: &Names) -> Result<Args, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::super::names::Named;
-    use super::super::registry::{Domain, Section, opt, req};
+    use super::super::registry::{Section, opt, req};
     use super::*;
 
     fn names() -> Names {
