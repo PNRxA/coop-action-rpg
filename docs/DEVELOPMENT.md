@@ -193,7 +193,7 @@ runs 100 fake clients against a server and reports its CPU and peak memory;
 `cargo run --release -p coop-server --example crowd -- ws://127.0.0.1:<port> 30 20 <pid>` puts
 N fake players into one zone and reports bandwidth per client ([COOP.md](COOP.md#scale)).
 
-`cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1-44),
+`cargo test -p coop-client balance_sim -- --nocapture` plays out income per zone (levels 1-58),
 time to kill with typical skill trees (ordinary, elite, boss), the skill progression pace and
 the idle caps, and fails if a number leaves the bounds in the `sim` block of
 `crates/client/data/balance.json` ([SKILLS.md](SKILLS.md#balance)).

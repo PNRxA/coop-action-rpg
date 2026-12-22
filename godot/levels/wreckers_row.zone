@@ -1,4 +1,4 @@
-// STUB (foundation): replaced by the real layout.
+// STUB: replaced by the real layout. The placements are what the act 5 content tests need.
 zone wreckers_row
 name Wreckers' Row
 biome tide
@@ -6,6 +6,13 @@ map -810 150
 exit 1 tidelocks 2
 exit 2 bell_deeps 1
 exit 3 pearl_cellar 1
+legend a enemy oarsman
+legend d enemy ballastback
+legend b enemy wicklure
+legend c enemy inkcuttle
+place 9 13 node sunken_hull
+place 16 13 npc dregs
+place 23 13 node black_pool
 grid
 ##############################
 ##############################
@@ -20,7 +27,7 @@ grid
 ##..........................##
 22..........................11
 22..........................11
-22...S..................P...11
+22...S.a...b..d..c..a...P...11
 ####################33########
 ####################33########
 end

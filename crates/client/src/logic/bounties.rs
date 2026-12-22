@@ -79,7 +79,13 @@ fn kind_plural(kind: &str) -> String {
         .iter()
         .find(|(k, _)| *k == kind)
         .map_or(kind, |(_, n)| *n);
-    format!("{name}s")
+    if let Some(stem) = name.strip_suffix("man") {
+        format!("{stem}men")
+    } else if let Some(stem) = name.strip_suffix('y') {
+        format!("{stem}ies")
+    } else {
+        format!("{name}s")
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

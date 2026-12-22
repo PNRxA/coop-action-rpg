@@ -2221,7 +2221,8 @@
       "rate": "large"
      }
     ]
-   }
+   },
+   "next": "the_tide_turns"
   },
   "shrike_season": {
    "name": "Shrike Season",
@@ -2625,6 +2626,792 @@
      {
       "skill": "kinship",
       "rate": "small"
+     }
+    ]
+   }
+  },
+  "the_tide_turns": {
+   "name": "The Tide Turns",
+   "kind": "main",
+   "act": 5,
+   "order": 22,
+   "giver": "corra",
+   "summary": "The Soughmother breathes again, and something under her has begun to move. Corra's Sounding line has come up wet, and the water is salt.",
+   "steps": [
+    {
+     "text": "The wet line",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to Corra at the Sounding well (Windbreak Gallery)",
+       "npc": "corra"
+      }
+     ],
+     "do": [
+      {
+       "flag": "tide_turned"
+      }
+     ]
+    },
+    {
+     "text": "Through the west door",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Take the west door of the Soughing Throat down to the Weeping Steps",
+       "zone": "weeping_steps"
+      },
+      {
+       "type": "kill",
+       "text": "Put out the lanterns that bite (wicklures)",
+       "kind": "wicklure",
+       "count": 3
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 820,
+    "items": [
+     [
+      976,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "wayfaring",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "lantern_quay"
+  },
+  "lantern_quay": {
+   "name": "Lantern Quay",
+   "kind": "main",
+   "act": 5,
+   "order": 23,
+   "giver": "marl",
+   "summary": "At the foot of the steps lies a sea with no sky, and a quay where one old woman still keeps a ferry that nobody has taken in years.",
+   "steps": [
+    {
+     "text": "Someone keeps this place",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Follow the steps down to Lantern Quay",
+       "zone": "lantern_quay"
+      },
+      {
+       "type": "talk",
+       "text": "Talk to the ferrykeeper",
+       "npc": "marl"
+      }
+     ],
+     "do": [
+      {
+       "flag": "marl_met"
+      }
+     ]
+    },
+    {
+     "text": "A light on the quay",
+     "objectives": [
+      {
+       "type": "discover",
+       "text": "Light the quay's beacon",
+       "what": "waypoint",
+       "id": "lantern_quay"
+      },
+      {
+       "type": "kill",
+       "text": "Clear ballastbacks off the steps or the locks",
+       "kind": "ballastback",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "text": "Back to Marl",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Marl the beacon is lit",
+       "npc": "marl"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 860,
+    "items": [
+     [
+      977,
+      2
+     ]
+    ],
+    "waypoint": "lantern_quay",
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "slack_and_flood"
+  },
+  "slack_and_flood": {
+   "name": "Slack and Flood",
+   "kind": "main",
+   "act": 5,
+   "order": 24,
+   "giver": "marl",
+   "summary": "The Tidelocks used to lift whole boats. Nobody has worked the gates in an age, but the tide does not need telling. When the bell rings, get in.",
+   "steps": [
+    {
+     "text": "Into the locks",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go west into the Tidelocks",
+       "zone": "tidelocks"
+      },
+      {
+       "type": "kill",
+       "text": "Burst knelljellies (stand clear when they swell)",
+       "kind": "knelljelly",
+       "count": 2
+      }
+     ]
+    },
+    {
+     "text": "Ride the flood",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Ride the tide up the lock-shaft and go out to Wreckers' Row",
+       "zone": "wreckers_row"
+      }
+     ]
+    },
+    {
+     "text": "Somebody is shouting",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Find whoever is shouting in Wreckers' Row",
+       "npc": "dregs"
+      }
+     ],
+     "do": [
+      {
+       "flag": "dregs_met"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 900,
+    "items": [
+     [
+      978,
+      2
+     ],
+     [
+      1303,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "vaulting",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_ferrymans_toll"
+  },
+  "the_ferrymans_toll": {
+   "name": "The Ferryman's Toll",
+   "kind": "main",
+   "act": 5,
+   "order": 25,
+   "giver": "dregs",
+   "summary": "The drowned oarsmen still walk the wrecks and still ask for the toll. They have not taken anyone across in years. Marl will want to know what they carry.",
+   "steps": [
+    {
+     "text": "Collect from the collectors",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Lay drowned oarsmen to rest (jump the sweep, step back from the smash)",
+       "kind": "oarsman",
+       "count": 4
+      },
+      {
+       "type": "deliver",
+       "text": "Bring Marl ferry tolls (oarsmen carry them)",
+       "item": 980,
+       "npc": "marl",
+       "count": 3
+      }
+     ],
+     "do": [
+      {
+       "flag": "toll_paid"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 940,
+    "items": [
+     [
+      1303,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "medium"
+     }
+    ]
+   },
+   "next": "names_on_the_water"
+  },
+  "names_on_the_water": {
+   "name": "Names on the Water",
+   "kind": "main",
+   "act": 5,
+   "order": 26,
+   "giver": "marl",
+   "summary": "Marl says every lamp that goes out ends up down here, and that you are not the first spark she has seen. Wick keeps a ledger. Ask him to turn the page.",
+   "steps": [
+    {
+     "text": "The lamplighter's ledger",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Ask Wick about his lamp ledger (Lanternrest)",
+       "npc": "wick"
+      }
+     ],
+     "do": [
+      {
+       "flag": "knows_sparks"
+      }
+     ]
+    },
+    {
+     "text": "What little lights do",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Ask Mott what the little lights follow",
+       "npc": "mott"
+      },
+      {
+       "type": "talk",
+       "text": "Ask Tamsin about the lighthouse in the trench",
+       "npc": "tamsin"
+      }
+     ]
+    },
+    {
+     "text": "Back to the quay",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Marl what the ledger says",
+       "npc": "marl"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 900,
+    "items": [
+     [
+      1303,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_bell_deeps"
+  },
+  "the_bell_deeps": {
+   "name": "The Bell Deeps",
+   "kind": "main",
+   "act": 5,
+   "order": 27,
+   "giver": "marl",
+   "summary": "Past the wrecks the sea floor drops, and old harbour bells hang in the dark. On the far side is a harbour that is on nobody's chart.",
+   "steps": [
+    {
+     "text": "Down among the bells",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go west from Wreckers' Row into the Bell Deeps",
+       "zone": "bell_deeps"
+      },
+      {
+       "type": "kill",
+       "text": "Quiet the brinechoirs (they mend the others: find them first)",
+       "kind": "brinechoir",
+       "count": 2
+      },
+      {
+       "type": "kill",
+       "text": "Drive off inkcuttles (optional)",
+       "kind": "inkcuttle",
+       "count": 2,
+       "optional": true
+      }
+     ]
+    },
+    {
+     "text": "The harbour on no chart",
+     "objectives": [
+      {
+       "type": "action",
+       "text": "Rest at the last shrine (optional)",
+       "action": "rest",
+       "optional": true
+      },
+      {
+       "type": "enter",
+       "text": "Reach the False Harbour",
+       "zone": "false_harbour"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1000,
+    "items": [
+     [
+      981,
+      2
+     ],
+     [
+      1303,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "stride",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_falselight"
+  },
+  "the_falselight": {
+   "name": "The Falselight",
+   "kind": "main",
+   "act": 5,
+   "order": 28,
+   "giver": "marl",
+   "summary": "Something from the trench wears a drowned lighthouse for a shell. Every light that sinks swims to its lamp, and it has never let one go.",
+   "steps": [
+    {
+     "text": "Put out the false lamp",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Defeat the Falselight (the False Harbour)",
+       "kind": "falselight",
+       "boss": true
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1300,
+    "items": [
+     [
+      1358,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "emberlore",
+      "rate": "large"
+     }
+    ]
+   },
+   "next": "the_last_crossing"
+  },
+  "the_last_crossing": {
+   "name": "The Last Crossing",
+   "kind": "main",
+   "act": 5,
+   "order": 29,
+   "giver": "marl",
+   "summary": "The false lamp is out, and the whole sea is lit from underneath. Marl has a boat to bail, and somebody ought to be at the shrine when the first one lands.",
+   "steps": [
+    {
+     "text": "The queue",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to Marl at Lantern Quay",
+       "npc": "marl"
+      }
+     ],
+     "do": [
+      {
+       "flag": "crossing_open"
+      }
+     ]
+    },
+    {
+     "text": "Somebody ought to say hello",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Go home to Lanternrest",
+       "zone": "hub"
+      },
+      {
+       "type": "emote",
+       "text": "Wave at the light in the shrine's glow",
+       "emote": "wave",
+       "zone": "hub",
+       "near": "shrine"
+      }
+     ]
+    },
+    {
+     "text": "The right-hand page",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Talk to Wick",
+       "npc": "wick"
+      }
+     ],
+     "do": [
+      {
+       "flag": "lights_crossed"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 1500,
+    "items": [
+     [
+      737,
+      1
+     ]
+    ],
+    "title": "harbourmaster",
+    "dye": "drowned_light",
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "dregs_salvage": {
+   "name": "Finders, Keepers",
+   "kind": "side",
+   "giver": "dregs",
+   "available": {
+    "flag": "dregs_met"
+   },
+   "summary": "Dregs says ferry brass outlasts the ferry, the ferryman and the sea. The hulls are full of it. The hulls are also full of other things.",
+   "steps": [
+    {
+     "text": "Strip the hulls",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Pry ferry brass from sunken hulls (Scrounging)",
+       "skill": "scrounging",
+       "item": 1036,
+       "count": 4
+      },
+      {
+       "type": "talk",
+       "text": "Show Dregs the haul",
+       "npc": "dregs"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 420,
+    "items": [
+     [
+      1036,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "scrounging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "bell_ringer": {
+   "name": "Bell Ringer",
+   "kind": "side",
+   "giver": "marl",
+   "available": {
+    "done": "the_ferrymans_toll"
+   },
+   "summary": "The quay bell has lost its rope, and the knelljellies toll whatever hour they like. The lights don't know when to come in.",
+   "steps": [
+    {
+     "text": "One bell at a time",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Silence knelljellies",
+       "kind": "knelljelly",
+       "count": 5
+      },
+      {
+       "type": "deliver",
+       "text": "Bring Marl sting thread for a new bell-rope (knelljellies)",
+       "item": 978,
+       "npc": "marl",
+       "count": 3
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 440,
+    "items": [
+     [
+      1303,
+      2
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "the_usual_twice": {
+   "name": "The Usual, Twice",
+   "kind": "side",
+   "giver": "marl",
+   "available": {
+    "done": "lantern_quay"
+   },
+   "summary": "Marl cooks for two every night. Her brother Osk rowed the last boat out, and he was always late for supper.",
+   "steps": [
+    {
+     "text": "Something for the pot",
+     "objectives": [
+      {
+       "type": "catch",
+       "text": "Land lampsole from the black pools (Angling)",
+       "item": 1029,
+       "count": 2
+      },
+      {
+       "type": "catch",
+       "text": "...and a drowned moonfin, if one bites (optional)",
+       "item": 1030,
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Back to Marl before it goes cold",
+       "npc": "marl"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 400,
+    "items": [
+     [
+      1211,
+      2
+     ],
+     [
+      1359,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "angling",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "salt_and_sleep": {
+   "name": "Salt and Sleep",
+   "kind": "side",
+   "giver": "fen",
+   "available": {
+    "flag": "marl_met"
+   },
+   "summary": "Half of Lanternrest dreams about water lately. Sister Fen knows a flower for that, if it still grows by the sea.",
+   "steps": [
+    {
+     "text": "Pick saltlavender",
+     "objectives": [
+      {
+       "type": "gather",
+       "text": "Pick saltlavender in the Slackwater (Foraging)",
+       "skill": "foraging",
+       "item": 1018,
+       "count": 3
+      },
+      {
+       "type": "talk",
+       "text": "Bring Fen the saltlavender",
+       "npc": "fen"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 400,
+    "items": [
+     [
+      1302,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "foraging",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
+  "the_captains_share": {
+   "name": "The Captain's Share",
+   "kind": "side",
+   "giver": "dregs",
+   "available": {
+    "done": "the_ferrymans_toll"
+   },
+   "summary": "Dregs has heard boots under Wreckers' Row: slow ones, with a lamp. The Ferrymaster always did take his share first.",
+   "steps": [
+    {
+     "text": "Under the Row",
+     "objectives": [
+      {
+       "type": "enter",
+       "text": "Find a way under Wreckers' Row (part of the rock isn't)",
+       "zone": "pearl_cellar"
+      },
+      {
+       "type": "kill",
+       "text": "Relieve the Ferrymaster of his command",
+       "kind": "ferrymaster"
+      }
+     ]
+    },
+    {
+     "text": "Shares",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Tell Dregs who was wearing the boots",
+       "npc": "dregs"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 560,
+    "items": [
+     [
+      735,
+      1
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "barkhide",
+      "rate": "large"
+     }
+    ]
+   }
+  },
+  "choir_practice": {
+   "name": "Choir Practice",
+   "kind": "side",
+   "giver": "hask",
+   "available": {
+    "done": "names_on_the_water"
+   },
+   "summary": "Hask wants the brinechoirs quiet. One of you to keep the crowd busy, one of you to find the singer. It can be done alone. It is just ruder.",
+   "steps": [
+    {
+     "text": "Break up the choir",
+     "objectives": [
+      {
+       "type": "kill",
+       "text": "Quiet brinechoirs",
+       "kind": "brinechoir",
+       "count": 4
+      },
+      {
+       "type": "kill",
+       "text": "...with an ally in the zone (optional)",
+       "kind": "brinechoir",
+       "count": 2,
+       "with_ally": true,
+       "optional": true
+      },
+      {
+       "type": "combo",
+       "text": "...and land Kindred Strikes together (optional)",
+       "count": 3,
+       "optional": true
+      },
+      {
+       "type": "talk",
+       "text": "Collect from Hask",
+       "npc": "hask"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 480,
+    "items": [
+     [
+      981,
+      3
+     ]
+    ],
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
      }
     ]
    }

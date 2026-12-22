@@ -163,6 +163,38 @@
      "start": "wick_skyskate_done"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "names_on_the_water",
+         0
+        ]
+       },
+       {
+        "ready": "names_on_the_water"
+       }
+      ]
+     },
+     "start": "wick_ledger"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "the_last_crossing",
+         2
+        ]
+       },
+       {
+        "ready": "the_last_crossing"
+       }
+      ]
+     },
+     "start": "wick_new_spark"
+    },
+    {
      "start": "wick_greet"
     }
    ]
@@ -330,6 +362,12 @@
      "start": "hask_pipers_done"
     },
     {
+     "when": {
+      "ready": "choir_practice"
+     },
+     "start": "hask_choir_done"
+    },
+    {
      "start": "hask_greet"
     }
    ]
@@ -409,6 +447,22 @@
       "ready": "ride_the_breath"
      },
      "start": "tamsin_breath_done"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "names_on_the_water",
+         1
+        ]
+       },
+       {
+        "ready": "names_on_the_water"
+       }
+      ]
+     },
+     "start": "tamsin_water"
     },
     {
      "start": "tamsin_greet"
@@ -496,6 +550,12 @@
       "ready": "windthistle_tea"
      },
      "start": "fen_tea_done"
+    },
+    {
+     "when": {
+      "ready": "salt_and_sleep"
+     },
+     "start": "fen_salt_done"
     },
     {
      "start": "fen_greet"
@@ -727,6 +787,22 @@
      "start": "mott_draught"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "names_on_the_water",
+         1
+        ]
+       },
+       {
+        "ready": "names_on_the_water"
+       }
+      ]
+     },
+     "start": "mott_water"
+    },
+    {
      "start": "mott_greet"
     }
    ]
@@ -909,7 +985,197 @@
      "start": "corra_chimes_done"
     },
     {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "the_tide_turns",
+         0
+        ]
+       },
+       {
+        "ready": "the_tide_turns"
+       }
+      ]
+     },
+     "start": "corra_tide"
+    },
+    {
      "start": "corra_greet"
+    }
+   ]
+  },
+  {
+   "id": "marl",
+   "name": "Hesper Marl",
+   "role": "Ferrykeeper of Lantern Quay",
+   "sprite": "marl",
+   "portrait": "marl",
+   "voice": "low",
+   "color": [
+    214,
+    236,
+    140
+   ],
+   "barks": [
+    "Mind the wet plank.",
+    "Bell's late. No, I'm early.",
+    "Sixty years of tide tables. All of them said 'no'."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "lantern_quay",
+         0
+        ]
+       },
+       {
+        "ready": "lantern_quay"
+       }
+      ]
+     },
+     "start": "marl_meet"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "lantern_quay",
+         2
+        ]
+       },
+       {
+        "ready": "lantern_quay"
+       }
+      ]
+     },
+     "start": "marl_beacon_done"
+    },
+    {
+     "when": {
+      "ready": "the_ferrymans_toll"
+     },
+     "start": "marl_toll_done"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "names_on_the_water",
+         2
+        ]
+       },
+       {
+        "ready": "names_on_the_water"
+       }
+      ]
+     },
+     "start": "marl_names"
+    },
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "the_last_crossing",
+         0
+        ]
+       },
+       {
+        "ready": "the_last_crossing"
+       }
+      ]
+     },
+     "start": "marl_after"
+    },
+    {
+     "when": {
+      "ready": "bell_ringer"
+     },
+     "start": "marl_bell_done"
+    },
+    {
+     "when": {
+      "ready": "the_usual_twice"
+     },
+     "start": "marl_supper_done"
+    },
+    {
+     "start": "marl_greet"
+    }
+   ]
+  },
+  {
+   "id": "dregs",
+   "name": "Dregs",
+   "role": "Wreck-diver",
+   "sprite": "dregs",
+   "portrait": "dregs",
+   "voice": "high",
+   "color": [
+    240,
+    160,
+    120
+   ],
+   "appear": {
+    "wreckers_row": {
+     "not": {
+      "flag": "dregs_met"
+     }
+    },
+    "lantern_quay": {
+     "flag": "dregs_met"
+    }
+   },
+   "barks": [
+    "Finders, keepers. Losers, swimmers.",
+    "This helmet's only haunted a bit.",
+    "Ooh, that's a good rivet."
+   ],
+   "dialogue": [
+    {
+     "when": {
+      "all": [
+       {
+        "step": [
+         "slack_and_flood",
+         2
+        ]
+       },
+       {
+        "ready": "slack_and_flood"
+       }
+      ]
+     },
+     "start": "dregs_meet"
+    },
+    {
+     "when": {
+      "not": {
+       "flag": "dregs_met"
+      }
+     },
+     "start": "dregs_waiting"
+    },
+    {
+     "when": {
+      "ready": "dregs_salvage"
+     },
+     "start": "dregs_salvage_done"
+    },
+    {
+     "when": {
+      "ready": "the_captains_share"
+     },
+     "start": "dregs_captain_done"
+    },
+    {
+     "start": "dregs_greet"
     }
    ]
   }
