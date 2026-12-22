@@ -78,11 +78,11 @@ pub(super) const COMMANDS: &[Command] = &[
     Command::session(
         Spec::new("waitfor", Section::Console, "In a script: waits until something is so")
             .args(&[
-                req("what", Kind::Word(&["clear", "boss", "noboss", "alive", "welcome"])),
+                req("what", Kind::Word(&["clear", "boss", "noboss", "alive", "welcome", "bots", "reach"])),
                 opt("seconds", Kind::Num(0.0, 600.0)),
             ])
             .harmless()
-            .more("clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; alive: you do; welcome: the server answered. Gives up after 30 s unless told otherwise."),
+            .more("clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; alive: you do; welcome: the server answered; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise."),
         waitfor,
     ),
 ];
@@ -180,6 +180,8 @@ fn waitfor(g: &mut Game, _: &mut Session, a: &Args) -> Out {
         "clear" => |_, s| !s.enemies.values().any(|e| e.bind().alive()),
         "boss" => |_, s| s.enc.boss_active,
         "noboss" => |_, s| !s.enc.boss_active,
+        "bots" => |g, s| g.dev.net.bots_here(s),
+        "reach" => |g, _| !g.dev.debug.view.checking_reach(),
         "welcome" => |_, s| s.net.is_none() || s.my_id.is_some(),
         _ => |_, s| s.combat.vitals.is_alive() && s.player.bind().alive(),
     };

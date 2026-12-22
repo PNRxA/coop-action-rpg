@@ -1,5 +1,7 @@
 //! The cheats in effect. They belong to the running game, never to a save.
 
+use super::netsim::Conditions;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Cheats {
     /// No damage.
@@ -20,6 +22,8 @@ pub struct Cheats {
     pub time: f32,
     /// The game stands still (`pause`, `step`).
     pub paused: bool,
+    /// Simulated network conditions (`netsim`; kept from one session to the next).
+    pub net: Conditions,
 }
 
 impl Default for Cheats {
@@ -34,6 +38,7 @@ impl Default for Cheats {
             freeze_ai: false,
             time: 1.0,
             paused: false,
+            net: Conditions::default(),
         }
     }
 }
@@ -60,6 +65,9 @@ impl Cheats {
         if self.time != 1.0 {
             v.push(format!("time x{}", self.time));
         }
+        if !self.net.off() {
+            v.push(format!("net {}", self.net.describe()));
+        }
         (!v.is_empty()).then(|| format!("DEV {}", v.join(", ")))
     }
 }
@@ -74,8 +82,12 @@ mod tests {
         let c = Cheats {
             god: true,
             time: 0.5,
+            net: Conditions::new(80, 0, 2),
             ..Default::default()
         };
-        assert_eq!(c.marker().as_deref(), Some("DEV god, time x0.5"));
+        assert_eq!(
+            c.marker().as_deref(),
+            Some("DEV god, time x0.5, net 80 ms, 2 % loss")
+        );
     }
 }

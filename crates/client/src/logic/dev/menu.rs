@@ -199,6 +199,9 @@ pub struct View {
     pub quest_steps: std::collections::BTreeMap<String, usize>,
     /// Debug layers that are on.
     pub layers: std::collections::BTreeSet<String>,
+    pub hud_off: bool,
+    pub freecam: bool,
+    pub perf: bool,
     /// Simulated network: latency ms, jitter ms, loss %.
     pub net: (u32, u32, u32),
     pub bots: u32,

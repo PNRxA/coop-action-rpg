@@ -713,7 +713,7 @@ impl Game {
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
-        let covered = self.menu_is_open() || self.pause_is_open();
+        let covered = self.menu_is_open() || self.pause_is_open() || self.dev_hud_hidden();
         if let Some(c) = &mut self.captions {
             c.tick(delta as f32, covered);
         }
@@ -1340,6 +1340,9 @@ impl Game {
                 }
             }
         }
+
+        // (The debug view shows where everything ended up this tick.)
+        self.dev_debug_session(s);
 
         // 8. Social (emotes, bubbles, chat, profiles) + periodic log.
         self.social_tick(s, dt);
