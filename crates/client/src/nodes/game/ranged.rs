@@ -256,6 +256,8 @@ impl Game {
 
     /// Before the player's tick: which weapon, where it points, what the feet may do meanwhile.
     pub(super) fn ranged_input(&mut self, s: &mut Session, mut input: MoveInput) -> MoveInput {
+        // (Friends' slings whirl on every screen, whatever we wield ourselves.)
+        s.ranged.fx.bind_mut().frame.whirls.clear();
         let class = self.weapon_class().filter(|c| c.is_ranged());
         if class != s.ranged.class {
             self.ranged_wield(s, class);
@@ -350,9 +352,7 @@ impl Game {
         drop(p);
         if class.is_none() {
             s.ranged.hud.set(None);
-            let mut fx = s.ranged.fx.bind_mut();
-            fx.frame.dots.clear();
-            fx.frame.whirls.clear();
+            s.ranged.fx.bind_mut().frame.dots.clear();
         }
     }
 
@@ -470,10 +470,8 @@ impl Game {
             whirl.then_some(hand),
             true,
         );
-        let mut fx = s.ranged.fx.bind_mut();
-        fx.frame.whirls.clear();
         if whirl {
-            fx.frame.whirls.push(hand);
+            s.ranged.fx.bind_mut().frame.whirls.push(hand);
         }
     }
 
