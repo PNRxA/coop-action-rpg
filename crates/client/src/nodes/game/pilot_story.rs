@@ -209,9 +209,9 @@ impl Game {
         let going = matches!(&act, Act::Order(o) if o.go.is_some_and(|(p, _)| {
             (p - view.feet).length() > 24.0
         }));
-        st.halt = if going && view.on_floor && view.vel.length() < 4.0 && !foe_near {
-            st.halt + dt
-        } else if st.halt > 1.0 && st.halt < 1.2 {
+        let halted = going && view.on_floor && view.vel.length() < 4.0 && !foe_near;
+        let stepping = st.halt > 1.0 && st.halt < 1.2;
+        st.halt = if halted || stepping {
             st.halt + dt
         } else {
             0.0
@@ -528,12 +528,14 @@ impl Game {
                 .zone()
                 .objects
                 .iter()
-                .find(|o| match (&o.kind, screen) {
-                    (ZObj::Merchant, OpenScreen::Shop) => true,
-                    (ZObj::Station(Station::Forge), OpenScreen::Forge) => true,
-                    (ZObj::Station(Station::Stash), OpenScreen::Stash) => true,
-                    (ZObj::Station(Station::Board), OpenScreen::Board) => true,
-                    _ => false,
+                .find(|o| {
+                    matches!(
+                        (&o.kind, screen),
+                        (ZObj::Merchant, OpenScreen::Shop)
+                            | (ZObj::Station(Station::Forge), OpenScreen::Forge)
+                            | (ZObj::Station(Station::Stash), OpenScreen::Stash)
+                            | (ZObj::Station(Station::Board), OpenScreen::Board)
+                    )
                 })
                 .map(|o| o.feet());
             return match at {
