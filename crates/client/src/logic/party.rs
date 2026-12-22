@@ -182,7 +182,7 @@ pub struct TravelCheck {
 /// arena, not while down, not straight out of combat, and with a cooldown.
 pub fn can_travel(c: &TravelCheck) -> Result<(), &'static str> {
     if !c.online {
-        return Err("you are not in a shared world");
+        return Err("you are offline");
     }
     if !c.target_zone_known {
         return Err("they are between zones");

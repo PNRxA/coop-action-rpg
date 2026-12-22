@@ -38,6 +38,14 @@ fonts cannot draw `outline_size` outlines; labels that set one also get the shad
 Nameplates sit on a dark strip as wide as the name (`theme::world_text_backing`, type
 `NameplateLabel`). Disabled buttons are the button art dimmed (no longer a near-invisible box).
 
+**World map** (`nodes/world_map.rs`, art `ui/map/` from `tools/artgen/redraw/ui_map.py`): a chart
+on a tarred board. A zone is a plate with its biome's hue, pattern and edge (a biome without art
+gets `zone_default`; add a `plate()` and a line in `biome_art`); the zone you are in has a lantern
+ring and a gold name. Passages join known zones, a stub that breaks up leads into an unknown one.
+Marks differ by shape and the legend names them. Names are placed so that none overlaps another or
+a mark: on the plate, else beside it, else with a line to it (`place_names`). Lists in the legend
+end with "+N more" when they are full.
+
 **Nameplates in a crowd** (`logic/nameplates.rs`, every 0.1 s): downed players and the nearest
 eight keep their names; a name that would overlap one already placed climbs up to two rows,
 else it hides (the health bar stays). Full names: the inspect panel and the party list.
@@ -101,7 +109,8 @@ off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its
   font metrics), not the control boxes.
 - `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, dialogue,
   every menu tab, a skill tree, the dressing room, every station, the world map, a waypoint
-  menu, the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
+  menu, both and the party window again with every zone known (`map_world_full`,
+  `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
   quest banner and chat, the inspect panel on a made-up player beside us, and the lodging
 screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest tracker,
@@ -112,7 +121,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (61 screens each).
+  issue. Result: 0 issues in each of the six runs (64 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` measures text contrast on captures (median and worst
