@@ -316,6 +316,7 @@ fn ranged_tree(g: &mut Game, class: WeaponClass) {
 /// Earlier steps a step builds on (it only turns a page of their screen).
 fn needs(name: &str) -> &'static [&'static str] {
     match name {
+        "front_new_look" => &["front_new_name"],
         n if n.starts_with("front_") || n == "settings_audio" => &[],
         n if n.starts_with("settings_") => &["settings_audio"],
         "hud_dialogue_toast" => &["hud_hub", "hud_dialogue"],
@@ -367,7 +368,28 @@ fn steps() -> Vec<Step> {
         // -- front end --------------------------------------------------------------------
         ("front_title", 40, |g| g.show_title()),
         ("front_characters", 30, |g| g.show_character_select()),
-        ("front_play_menu", 30, |g| g.show_play_menu()),
+        // (Nobody made yet, or the last one deleted.)
+        ("front_characters_none", 30, |g| {
+            let real = (g.rpg.store.take(), g.rpg.profile_id.take());
+            g.show_character_select();
+            (g.rpg.store, g.rpg.profile_id) = real;
+        }),
+        ("front_new_name", 30, |g| g.fe_new_character(true)),
+        ("front_new_look", 40, |g| g.fe_create_confirm()),
+        ("front_play_menu", 30, |g| {
+            g.close_dressing(false);
+            g.fe_new_cancel();
+            g.show_play_menu();
+        }),
+        ("front_connecting", 30, |g| {
+            // (The documentation's addresses: nobody there.)
+            g.begin_join("ws://203.0.113.5:7777".into(), "lantern-friends".into());
+        }),
+        ("front_join_failed", 30, |g| {
+            g.cancel_join();
+            let url = "wss://relay.a-rather-long-name.example.com";
+            g.join_failed(crate::net::join_failure("timed out", url));
+        }),
         ("front_creator", 40, |g| g.show_creator()),
         ("front_creator_weapon", 30, |g| {
             g.show_creator();

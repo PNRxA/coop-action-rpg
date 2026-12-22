@@ -19,7 +19,8 @@ use tokio_tungstenite::tungstenite::Message;
 
 use crate::logic::dev::netsim::{Class, Conditions, Link};
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// How long a server may take to be reached and to welcome us (its name looked up included).
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Payload bytes and messages received / sent by this process's connection (all sessions),
 /// for the `[net] traffic` log line (bandwidth measurements; WebSocket framing not counted).
@@ -324,18 +325,20 @@ async fn run(
     events: mpsc::Sender<NetEvent>,
 ) -> String {
     install_tls_provider();
-    let ws =
+    let deadline = tokio::time::Instant::now() + CONNECT_TIMEOUT;
+    let ws = tokio::select! {
         // (`true`: no Nagle, or a small message can wait about 40 ms for the last one's ACK.)
-        match tokio::time::timeout(
-            CONNECT_TIMEOUT,
+        r = tokio::time::timeout_at(
+            deadline,
             tokio_tungstenite::connect_async_with_config(&url, None, true),
-        )
-        .await
-        {
+        ) => match r {
             Ok(Ok((ws, _))) => ws,
             Ok(Err(e)) => return format!("connect to {url} failed: {e}"),
             Err(_) => return format!("connect to {url} timed out"),
-        };
+        },
+        // Cancelled meanwhile: never knock at that server.
+        () = dropped(state.clone()) => return "client dropped".into(),
+    };
     let (mut sink, mut source) = ws.split();
 
     macro_rules! send {
@@ -354,9 +357,14 @@ async fn run(
 
     send!(hello);
     let mut pinged: Option<Instant> = None;
+    let mut answered = false;
 
     loop {
         tokio::select! {
+            // Something took the connection and says nothing.
+            () = tokio::time::sleep_until(deadline), if !answered => {
+                return format!("connect to {url} timed out: no welcome");
+            }
             frame = source.next() => {
                 let bytes = match frame {
                     Some(Ok(Message::Binary(b))) => b,
@@ -370,6 +378,7 @@ async fn run(
                     Some(Ok(_)) => continue,
                     Some(Err(e)) => return format!("connection error: {e}"),
                 };
+                answered = true;
                 traffic::add(&traffic::BYTES_IN, &traffic::MSGS_IN, bytes.len());
                 match decode::<ServerMsg>(&bytes) {
                     Ok(ServerMsg::Bundle { frames }) => {
@@ -422,6 +431,51 @@ async fn run(
                 if let Some(e) = e { send!(ClientMsg::EntityStates(e)); }
             }
         }
+    }
+}
+
+/// Ends when the game has let go of its [`NetClient`].
+async fn dropped(mut state: watch::Receiver<Option<PlayerState>>) {
+    while state.changed().await.is_ok() {}
+}
+
+/// What a player reads on the connect screen when the server at `url` could not be joined: what
+/// went wrong and what to try (`raw`: the reason in the log).
+pub fn join_failure(raw: &str, url: &str) -> String {
+    let r = raw.to_ascii_lowercase();
+    let secure = url.to_ascii_lowercase().starts_with("wss://");
+    let shown = url.strip_prefix("ws://").unwrap_or(url);
+    let host = shown.strip_prefix("wss://").unwrap_or(shown);
+    // (Nobody writes the port of a web address, so its absence is easy to miss.)
+    let port = if secure || host.rsplit(':').next().is_some_and(|p| p.parse::<u16>().is_ok()) {
+        "Check the address and the port"
+    } else {
+        "The address has no port: most servers want :7777 behind it"
+    };
+    let has = |words: &[&str]| words.iter().any(|w| r.contains(w));
+    let closed = format!("{shown} closed the connection. {port}, or try again in a moment.");
+    if has(&["dns", "lookup", "resolve", "no such host", "not known"]) {
+        format!("There is no server called {shown}. Check the spelling, and that you are online.")
+    } else if has(&["url error", "uri", "invalid socket address", "http format"]) {
+        format!(
+            "\"{shown}\" is not a server address. Write it like 203.0.113.5:7777 or \
+             wss://relay.example.com."
+        )
+    } else if has(&["timed out", "timeout"]) {
+        format!(
+            "{shown} did not answer within {} seconds. {port}, and that its firewall lets you in.",
+            CONNECT_TIMEOUT.as_secs()
+        )
+    } else if has(&["refused", "unreachable", "no route"]) {
+        format!("Can't reach the server at {shown}. Is it running? {port}.")
+    } else if secure && has(&["tls", "certificate", "handshake", "corrupt", "invalid message"]) {
+        format!("No secure connection to {shown}. If its host set up no TLS, try ws:// instead.")
+    } else if has(&["handshake not finished"]) {
+        closed
+    } else if has(&["http error", "httparse", "handshake", "protocol error", "sec-websocket"]) {
+        format!("Something else than a game server answers at {shown}. {port}.")
+    } else {
+        closed
     }
 }
 
@@ -621,6 +675,69 @@ mod tests {
             Some(NetEvent::Disconnected(_)) => {}
             other => panic!("expected Disconnected, got {other:?}"),
         }
+    }
+
+    /// What `url` ends in, as the connect screen says it (nothing may welcome us).
+    fn failure(url: &str) -> String {
+        let url = server_url(url);
+        let c = NetClient::connect(url.clone(), hello("x"));
+        match c.wait_event(CONNECT_TIMEOUT + Duration::from_secs(5)) {
+            Some(NetEvent::Disconnected(raw)) => {
+                let text = join_failure(&raw, &url);
+                eprintln!("{raw}\n  -> {text}");
+                text
+            }
+            other => panic!("expected Disconnected, got {other:?}"),
+        }
+    }
+
+    /// A listener that does `with` to whoever connects; its address.
+    fn listener(with: fn(std::net::TcpStream)) -> String {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = l.local_addr().unwrap().to_string();
+        thread::spawn(move || l.incoming().flatten().for_each(with));
+        addr
+    }
+
+    #[test]
+    fn a_failed_join_says_what_and_what_to_try() {
+        assert!(failure("127.0.0.1:1").contains("Can't reach the server at 127.0.0.1:1. Is it"));
+        assert!(failure("nobody.invalid:7777").contains("no server called nobody.invalid:7777"));
+        for garbage in ["not an address", "ws://", "foo://bar", "host:port:7"] {
+            assert!(failure(garbage).contains("not a server address"), "{garbage}");
+        }
+        let web = listener(|mut s| {
+            use std::io::{Read, Write};
+            let _ = s.read(&mut [0; 1024]);
+            let _ = s.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+        });
+        assert!(failure(&web).contains("Something else than a game server"));
+        assert!(failure(&listener(drop)).contains("closed the connection"));
+        let bare = join_failure("Connection refused", "ws://myserver");
+        assert!(bare.contains(":7777 behind it"), "{bare}");
+    }
+
+    #[test]
+    fn a_server_that_says_nothing_times_out() {
+        // Takes the connection and never answers.
+        let mute = listener(|s| std::mem::forget(s));
+        let t = Instant::now();
+        assert!(failure(&mute).contains("did not answer within 10 seconds"));
+        assert!(t.elapsed() < CONNECT_TIMEOUT + Duration::from_secs(2));
+    }
+
+    /// A cancelled attempt never joins, even when the server answers later.
+    #[test]
+    fn a_cancelled_attempt_ends_at_once() {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("ws://{}", l.local_addr().unwrap());
+        let c = NetClient::connect(url, hello("x"));
+        let (mut s, _) = l.accept().unwrap();
+        drop(c);
+        s.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        // Its request for a WebSocket, then nothing: hung up.
+        let mut all = Vec::new();
+        std::io::Read::read_to_end(&mut s, &mut all).expect("still connected");
     }
 
     #[test]

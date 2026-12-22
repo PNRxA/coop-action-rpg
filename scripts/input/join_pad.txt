@@ -1,0 +1,20 @@
+# Smoke stage "join-fails": the same with a gamepad: try again, then solo.
+wait 2
+pad 12               # world code
+wait 0.1
+pad 12               # Host / Join
+wait 0.1
+pad 14
+wait 0.2
+focus
+pad 0                # Join world: once more
+wait 2
+check join_refused_pad
+shot join_refused_pad
+focus
+pad 12
+wait 0.2
+focus
+pad 0                # Play solo instead
+wait 2
+quit

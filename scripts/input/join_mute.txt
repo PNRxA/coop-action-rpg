@@ -1,0 +1,15 @@
+# Smoke stage "join-fails": a server that takes the connection and says nothing: a way out while
+# waiting, and an end to it by itself.
+wait 1.5
+check join_connecting
+shot join_connecting
+focus
+key Escape           # give up -> the connect screen, no blame
+wait 0.5
+focus
+key Down
+key Enter            # the address -> again
+wait 12
+check join_timeout
+focus
+quit
