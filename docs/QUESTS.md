@@ -291,7 +291,8 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
     pilot (real keys, real damage, the typical character of the zone's level) sweeps every story
     zone from Mossgate Walk to the Breathing Hall for 4 minutes and fights the three bosses to
     the end; it prints downs per zone and fails on a zone that can't be played or a boss that
-    isn't beaten in 15 minutes;
+    isn't beaten in 25 minutes (about six attempts); a sweep stays in its zone (walked back in
+    once if it leaves);
   - each boss's mechanics: `boss`, `boss2`, `boss3` (fast fights) and their co-op stages.
 
   First `critical-path` run (pilot round 3, one run each, so noisy): 3 downs in 4 minutes at

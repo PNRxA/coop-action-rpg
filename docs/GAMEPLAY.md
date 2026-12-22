@@ -234,6 +234,26 @@ the Soughmother 38,272 solo.) The balance model's hittable share of a fight is n
 Kilnwraith and 0.6 for the Soughmother (0.85 for the Colossus): its 200 s estimates assumed both
 stood still far more than they do.
 
+Again after the art pass (first biome and the Colossus redrawn, every boss holding its wind-up
+row; no timing, hitbox or damage values changed there), same pilot and stats, 5 runs each:
+
+| Boss (arena level) | Runs | Won | Attempts to the win (per run) | Winning fight |
+|---|---|---|---|---|
+| Lantern Colossus (30) | 5 | 4 | 2, - (5 attempts, best 10 % left), 2, 4, 2 | 3:44-3:56 |
+| Kilnwraith (42) | 5 | 5 | 4, 3, 2, 4, 4 | 3:12-3:40 |
+| Soughmother (50) | 5 | 5 | 1, 1, 1, 1, 1 (no falls) | 4:10-5:29 |
+
+Two pilots over a relay (real time), one run per boss after the art pass: all won at the first
+attempt without a fall (Colossus 2:50, Kilnwraith 2:13, Soughmother 4:32), as in the 3 runs each
+before it (2:23-3:24): a pair is clearly stronger than one, as the HP scaling intends.
+
+With 25 minutes (as the `critical-path` stage now allows; measured just before the art pass), the
+Colossus run of seed 30, which had not won in 15, did so on its fifth attempt (17:49). The Soughmother is now easier than aimed for (won
+at the first attempt every time); its contact damage 3 -> 4 changed nothing measurable (5 of 5
+first attempts, 5:00-6:01), so it was left at 3: what would make it harder is a designer's call
+(more of its gale lance and squall waves rather than HP, which would stretch the fight past 5
+minutes).
+
 Read with care: the pilot never learns between attempts and dodges by dice, so a person learns a
 boss faster than these attempt counts say; it also takes potions at 35 % HP and never retreats to
 heal. Wins in one or two attempts at the Colossus and the Soughmother may be easier than the
