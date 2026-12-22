@@ -101,7 +101,9 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    under the zone name or the party list (below). The quest tracker folds to the
    quest and its next step after 12 s without a change (Settings -> Quest tracker: Auto) and
    steps aside during a boss fight, a world event in the zone, a co-op window, the emote wheel
-   or the chat line. Hint cards wait while anything more important is on screen. Menus,
+   or the chat line. Hint cards wait while anything more important is on screen. While the
+   dialogue box is open the quest tracker and the party list step aside, and whatever it grows
+   into gives way to it. Menus,
    stations, overlays and the dressing room hide the HUD and fade the event tracker.
 6. **Grow with the UI scale**: a HUD piece is a top-level control of its canvas layer (or of a
    full-view holder `Control` on it), never a container's child (containers reset the scale);
@@ -144,9 +146,16 @@ the feed comes and goes, chat lifts it), and the middle is where the player is. 
 player can walk under that corner too: the card fades out, its time stopped, until they are clear
 of it (`hints::Duck`). It takes no input.
 `nodes/display.rs` places it after all other pieces, at the largest step of the UI scale that has
-the room (`logic::display::dock_right`), so nothing else moves or shrinks for it; only when it has
-no room even at 100 % does the piece above it (a full party list at 150 %) step down while the card
-is up.
+the room (`logic::display::dock_right`). Where the asked scale has none, the least important things
+in its column go first, for as long as the card is up (`display::tip_squeeze`): the party members in
+other zones share one row ("+3 in other zones"), then the card drops its "More in Help" line. That
+is enough for a full party, a boss bar and a trial tracker at 150 %. Where it is not (all eight in
+one zone, or the larger font as well), the card, last in the HUD priority, takes a smaller step;
+only when it has no room even at 100 % does the party list step down.
+
+**The dialogue box** hangs from the top edge at every UI scale (`display::hang`) and grows downwards.
+Above 100 % it is laid out narrower, so that it fills the view's width at the asked scale; lists of
+more than six choices stand in two columns there, read down each column.
 
 ## Checking a layout
 
@@ -162,7 +171,8 @@ is up.
   short for its glyphs) or **overlapping** other text (inside one screen, or between two
   non-modal screens such as HUD pieces). It compares where the text is drawn (alignment and
   font metrics), not the control boxes.
-- `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, dialogue,
+- `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, dialogue
+  with the longest line and the longest choice list,
   every menu tab, a skill tree, the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
   `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
@@ -177,7 +187,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (87 screens each).
+  issue. Result: 0 issues in each of the six runs (90 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst

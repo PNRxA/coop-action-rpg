@@ -35,7 +35,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use crate::logic::display::{self as layout, Layout, VIEW_H, VIEW_W};
+use crate::logic::display::{self as layout, Layout, Piece, VIEW_H, VIEW_W};
 
 /// Visibility-layer bit of the play world (`world_root`): drawn by the world view only.
 pub const WORLD_VIS: u32 = 1 << 1;
@@ -46,7 +46,7 @@ const LAYER_WORLD: i32 = -100;
 thread_local! {
     static DISPLAY: RefCell<Option<Gd<Display>>> = const { RefCell::new(None) };
     static LAYOUT: Cell<Option<Layout>> = const { Cell::new(None) };
-    static TIP: RefCell<Tip> = const { RefCell::new(Tip { card: None, others: Vec::new() }) };
+    static TIP: RefCell<Tip> = const { RefCell::new(Tip::new(None)) };
 }
 
 /// The hint card (`game/hints.rs`), docked at the right edge apart from the other pieces.
@@ -54,16 +54,45 @@ struct Tip {
     card: Option<Gd<Control>>,
     /// Where the other pieces were drawn when it was placed.
     others: Vec<(Gd<Control>, Rect2)>,
+    /// What was given up so far to show the card at the asked scale ([`tip_squeeze`]).
+    squeeze: u8,
+    /// Frames until the pieces have laid themselves out for `squeeze`.
+    settle: u8,
+}
+
+impl Tip {
+    const fn new(card: Option<Gd<Control>>) -> Self {
+        Self {
+            card,
+            others: Vec::new(),
+            squeeze: 0,
+            settle: 0,
+        }
+    }
+}
+
+/// Room to make for the hint card, for as long as it is up: 1 = the party list folds its
+/// members in other zones into one row, 2 = the card also drops its last line.
+pub fn tip_squeeze() -> u8 {
+    TIP.with(|t| t.borrow().squeeze)
+}
+
+/// The HUD is still making room for the hint card: it has no place of its own yet.
+pub fn tip_settling() -> bool {
+    TIP.with(|t| t.borrow().settle > 0)
+}
+
+/// Meta of a piece that hangs from the top edge at every UI scale, however tall it is.
+const HANGS: &str = "ui_hangs";
+
+/// `c` keeps hugging the top edge as it grows downwards. `firm`: other pieces give way to it.
+pub fn hang(c: &mut Gd<Control>, firm: bool) {
+    c.set_meta(HANGS, &firm.to_variant());
 }
 
 /// The card to dock at the right edge from now on (a direct child of its canvas layer).
 pub fn set_tip(card: Option<Gd<Control>>) {
-    TIP.with(|t| {
-        *t.borrow_mut() = Tip {
-            card,
-            others: Vec::new(),
-        }
-    });
+    TIP.with(|t| *t.borrow_mut() = Tip::new(card));
 }
 
 /// The hint card and `body` (a rectangle of the world), both in the UI's 640x360 coordinates.
@@ -89,8 +118,9 @@ pub fn tip_and(body: crate::logic::math::Rect) -> Option<[crate::logic::math::Re
 }
 
 /// What is wrong with the place of the hint card on screen (the UI tour): it has to be up, in
-/// the view, right of where the player fights and on top of no other piece.
-pub fn tip_issues() -> Vec<String> {
+/// the view, right of where the player fights and on top of no other piece. `follows`: at the
+/// asked UI scale too.
+pub fn tip_issues(follows: bool) -> Vec<String> {
     const PLAY_RIGHT: f32 = 400.0;
     TIP.with(|t| {
         let t = t.borrow();
@@ -106,6 +136,12 @@ pub fn tip_issues() -> Vec<String> {
             || r.end().y > VIEW_H
         {
             out.push(format!("hint card out of its place: {r:?}"));
+        }
+        if follows && c.get_scale().x < ui_scale() - 1e-3 {
+            out.push(format!(
+                "hint card at {:.0} %, not the UI scale",
+                c.get_scale().x * 100.0
+            ));
         }
         for (o, or) in t.others.iter().filter(|(o, _)| o.is_instance_valid()) {
             if r.intersects(*or) {
@@ -378,10 +414,22 @@ fn scale_ui(
             }
         }
     }
-    let rects: Vec<(f32, f32, f32, f32)> = free.iter().map(|(_, r)| r4(*r)).collect();
-    let mut plan = layout::plan(&rects, want, whole);
+    let pieces: Vec<Piece> = free
+        .iter()
+        .map(|(c, r)| {
+            let p = Piece::new(r4(*r), want);
+            if !c.has_meta(HANGS) {
+                return p;
+            }
+            Piece {
+                firm: c.get_meta(HANGS).booleanize(),
+                ..p.hung()
+            }
+        })
+        .collect();
+    let mut plan = layout::plan_pieces(&pieces, whole);
     if let Some(tip) = &mut tip {
-        plan = dock_tip(tip, &free, &rects, plan, want, whole);
+        plan = dock_tip(tip, &free, &pieces, plan, want, whole);
     }
     let mut full = 0;
     if std::env::var_os("COOP_UI_PLAN_DEBUG").is_some() {
@@ -395,7 +443,7 @@ fn scale_ui(
         }
         set_piece_scale(&mut c, f, Vector2::new(p.0, p.1));
     }
-    (full, rects.len())
+    (full, pieces.len())
 }
 
 /// Where the text of a one-line label is drawn: a banner's box is much wider than its words.
@@ -417,18 +465,24 @@ fn ink(c: &Gd<Control>, r: Rect2) -> Rect2 {
     Rect2::new(r.position + Vector2::new(x, 0.0), Vector2::new(w, r.size.y))
 }
 
-/// Docks the hint card among the `free` pieces as planned. When it has no room even at 100 %,
-/// the grown pieces above it (a long party list) step down until it has.
+/// Frames the HUD gets to lay itself out after a [`tip_squeeze`] (the old rows of the party list
+/// go a frame after the new ones come).
+const SETTLE: u8 = 2;
+
+/// Docks the hint card among the `free` pieces as planned. Short of room at the asked scale,
+/// the least important things on its column go first ([`tip_squeeze`]), then the card's own
+/// scale. When it has no room even at 100 %, the grown pieces above it (a long party list) step
+/// down until it has.
 fn dock_tip(
     tip: &mut Gd<Control>,
     free: &[(Gd<Control>, Rect2)],
-    rects: &[(f32, f32, f32, f32)],
+    pieces: &[Piece],
     mut plan: Vec<(f32, (f32, f32))>,
     want: f32,
     whole: f32,
 ) -> Vec<(f32, (f32, f32))> {
     let size = tip.get_combined_minimum_size();
-    let mut wants = vec![want; rects.len()];
+    let mut pieces = pieces.to_vec();
     let place = loop {
         let others: Vec<Rect2> = free
             .iter()
@@ -442,12 +496,29 @@ fn dock_tip(
         let drawn: Vec<_> = others.iter().map(|r| r4(*r)).collect();
         let place = layout::dock_right((size.x, size.y), &drawn, want, whole);
         let mut lower = false;
-        if place.is_none() {
+        let short = place.is_none_or(|(f, _)| f < want - 1e-4);
+        let settling = TIP.with(|t| {
+            let t = &mut *t.borrow_mut();
+            if !short {
+                t.settle = 0;
+                return false;
+            }
+            if t.settle > 0 {
+                t.settle -= 1;
+            } else if t.squeeze < 2 {
+                t.squeeze += 1;
+                t.settle = SETTLE;
+            } else {
+                return false;
+            }
+            true
+        });
+        if place.is_none() && !settling {
             for (i, r) in drawn.iter().enumerate() {
                 let above =
                     r.0 + r.2 > VIEW_W - layout::EDGE - size.x && r.1 + r.3 / 2.0 < VIEW_H / 2.0;
                 if above && plan[i].0 > 1.0 + 1e-4 {
-                    wants[i] = layout::step_down(plan[i].0, whole);
+                    pieces[i].want = layout::step_down(plan[i].0, whole);
                     lower = true;
                 }
             }
@@ -458,7 +529,7 @@ fn dock_tip(
             });
             break place;
         }
-        plan = layout::plan_each(rects, &wants, whole);
+        plan = layout::plan_pieces(&pieces, whole);
     };
     // (No room at all: under the zone name, the UI tour reports it.)
     let (f, at) = place.unwrap_or((1.0, (VIEW_W - layout::EDGE - size.x, 30.0)));

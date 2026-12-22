@@ -196,28 +196,66 @@ pub fn plan(rects: &[(f32, f32, f32, f32)], want: f32, whole: f32) -> Vec<(f32, 
     plan_each(rects, &wants, whole)
 }
 
-/// [`plan`] with a scale asked per piece (1 = a piece that stays, but others must keep clear
-/// of it).
+/// One piece for [`plan_pieces`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Piece {
+    /// Where it is drawn at 100 %.
+    pub rect: (f32, f32, f32, f32),
+    /// The scale asked (1 = a piece that stays, but others must keep clear of it).
+    pub want: f32,
+    pub pivot: (f32, f32),
+    /// Keeps its scale while the pieces in its way can still step down (the dialogue box).
+    pub firm: bool,
+}
+
+impl Piece {
+    /// A piece that hugs the point its place says ([`anchor`]).
+    pub fn new(rect: (f32, f32, f32, f32), want: f32) -> Self {
+        Self {
+            rect,
+            want,
+            pivot: anchor(rect),
+            firm: false,
+        }
+    }
+
+    /// Hangs from the top edge however tall it gets.
+    pub fn hung(mut self) -> Self {
+        self.pivot.1 = 0.0;
+        self
+    }
+}
+
+/// [`plan`] with a scale asked per piece.
 pub fn plan_each(
     rects: &[(f32, f32, f32, f32)],
     wants: &[f32],
     whole: f32,
 ) -> Vec<(f32, (f32, f32))> {
-    let pivots: Vec<(f32, f32)> = rects.iter().map(|r| anchor(*r)).collect();
-    let options: Vec<Vec<f32>> = rects
+    let pieces: Vec<Piece> = rects
         .iter()
-        .zip(&pivots)
         .zip(wants)
-        .map(|((r, p), want)| {
-            if r.2 <= 0.0 || r.3 <= 0.0 {
+        .map(|(r, w)| Piece::new(*r, *w))
+        .collect();
+    plan_pieces(&pieces, whole)
+}
+
+/// [`plan`] over [`Piece`]s.
+pub fn plan_pieces(pieces: &[Piece], whole: f32) -> Vec<(f32, (f32, f32))> {
+    let rects: Vec<_> = pieces.iter().map(|p| p.rect).collect();
+    let pivots: Vec<_> = pieces.iter().map(|p| p.pivot).collect();
+    let options: Vec<Vec<f32>> = pieces
+        .iter()
+        .map(|p| {
+            if p.rect.2 <= 0.0 || p.rect.3 <= 0.0 {
                 vec![1.0]
             } else {
-                steps(*want, fit_limit(*r, *p), whole)
+                steps(p.want, fit_limit(p.rect, p.pivot), whole)
             }
         })
         .collect();
-    let mut at = vec![0usize; rects.len()];
-    let n = rects.len();
+    let n = pieces.len();
+    let mut at = vec![0usize; n];
     for _ in 0..(n * 4 + 8) {
         let mut changed = false;
         for i in 0..n {
@@ -262,6 +300,13 @@ pub fn plan_each(
                     (false, false) => continue,
                     (true, false) => i,
                     (false, true) => j,
+                    _ if pieces[i].firm != pieces[j].firm => {
+                        if pieces[i].firm {
+                            j
+                        } else {
+                            i
+                        }
+                    }
                     _ if fi > fj => i,
                     _ if fj > fi => j,
                     // Same scale: the bigger piece gives way (it moved further).
@@ -402,6 +447,25 @@ mod tests {
         let text = (12.0, 302.0, 90.0, 10.0);
         let p = plan(&[back, text], 1.5, 2.0);
         assert_eq!((p[0].0, p[1].0), (1.5, 1.5));
+    }
+
+    #[test]
+    fn a_firm_piece_hangs_from_the_top_and_the_others_give_way() {
+        // The dialogue box with a long list of choices, 420 wide so that 150 % fits the view;
+        // the quick bar under it steps down, the player frame above it does not have to.
+        let talk = |h: f32| Piece {
+            firm: true,
+            ..Piece::new((110.0, 62.0, 420.0, h), 1.5).hung()
+        };
+        let bar = Piece::new((512.0, 326.0, 122.0, 30.0), 1.5);
+        let frame = Piece::new((3.0, 3.0, 168.0, 45.0), 1.5);
+        let p = plan_pieces(&[bar, talk(150.0), frame], 2.0);
+        assert_eq!(p[1], (1.5, (320.0, 0.0)));
+        assert_eq!((p[0].0, p[2].0), (1.0, 1.5));
+        // A short one leaves the bar alone; one too tall for the view steps down.
+        let p = plan_pieces(&[bar, talk(96.0), frame], 2.0);
+        assert!(p.iter().all(|p| p.0 == 1.5), "{p:?}");
+        assert_eq!(plan_pieces(&[talk(200.0)], 2.0)[0].0, 1.0);
     }
 
     #[test]

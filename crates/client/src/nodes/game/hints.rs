@@ -36,6 +36,8 @@ struct Card {
     hint: &'static Hint,
     root: Gd<PanelContainer>,
     body: Gd<Label>,
+    /// "More in Help": the first line to go where room is short.
+    more: Gd<Label>,
     /// Seconds shown, and left (neither runs while it is hidden).
     shown: f32,
     left: f32,
@@ -200,6 +202,7 @@ impl Game {
             // Hidden, its time standing still, while something more important is up or the
             // player is where it sits (it stays laid out then, to know when they left).
             c.root.set_visible(!busy || c.forced);
+            c.more.set_visible(display::tip_squeeze() < 2);
             let body = s.player.bind().hurtbox();
             // (Its place and size are right from the third tick on.)
             let ducked = c.shown > 0.03
@@ -212,7 +215,7 @@ impl Game {
                     if ducked { "off" } else { "clear of" }
                 );
             }
-            if busy && !c.forced {
+            if busy && !c.forced || display::tip_settling() {
                 c.level = 0.0;
             } else if ducked {
                 c.level = (c.level - dt / FADE_IN).max(0.0);
@@ -287,7 +290,8 @@ impl Game {
         let mut body = line(&render(hint.text), "");
         theme::body_text(&mut body);
         col.add_child(&body);
-        col.add_child(&line("More in Help (pause menu)", "DimLabel"));
+        let more = line("More in Help (pause menu)", "DimLabel");
+        col.add_child(&more);
         root.add_child(&col);
         if let Some(layer) = &mut self.ui_layer {
             layer.add_child(&root);
@@ -298,6 +302,7 @@ impl Game {
             hint,
             root,
             body,
+            more,
             shown: 0.0,
             left: hints::card_secs(hint.text),
             level: 0.0,

@@ -137,6 +137,31 @@ impl QuestSession {
         self.talk.as_ref().map(|t| t.ui.bottom())
     }
 
+    /// UI tour: the open box shows the longest line of the game, or its longest choice list.
+    pub(super) fn tour_dialogue(&mut self, choices: bool) {
+        let Some(t) = &mut self.talk else { return };
+        let lines = quests().dialogues.values().flat_map(|d| &d.lines);
+        let line = if choices {
+            lines.max_by_key(|l| l.choices.len())
+        } else {
+            lines.max_by_key(|l| l.say.len())
+        };
+        let Some(l) = line else { return };
+        let (name, role) = ("Wick Amberly", "Lamplighter of Lanternrest");
+        let text = fill_keys(&l.say, &crate::nodes::prefs::key_label);
+        t.ui.show_line(name, role, theme::COL_ACCENT, "wick", &text);
+        t.ui.finish_typing();
+        t.choices = l
+            .choices
+            .iter()
+            .map(|c| c.say.clone())
+            .enumerate()
+            .collect();
+        let c: Vec<String> = t.choices.iter().map(|(_, c)| c.clone()).collect();
+        t.ui.set_choices(&c, 0);
+        t.ui.set_hint(!c.is_empty());
+    }
+
     /// Player input goes to the dialogue box.
     pub fn captures_input(&self) -> bool {
         self.talk.is_some()

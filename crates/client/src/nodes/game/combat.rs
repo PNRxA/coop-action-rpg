@@ -1152,7 +1152,11 @@ impl Game {
             }
         }
         super::ui_tour::fake(|f| entries.extend(f.party.iter().cloned()));
+        if crate::nodes::display::tip_squeeze() > 0 {
+            CombatHud::fold_elsewhere(&mut entries);
+        }
         s.combat.hud.set_party(&entries);
+        s.combat.hud.set_party_covered(s.quests.dialogue_open());
 
         let rt = s.combat.tuning.coop.revive_time;
         let (text, progress) = match s.combat.vitals.life {

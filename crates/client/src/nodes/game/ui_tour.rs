@@ -190,6 +190,7 @@ fn needs(name: &str) -> &'static [&'static str] {
         n if n.starts_with("front_") || n == "settings_audio" => &[],
         n if n.starts_with("settings_") => &["settings_audio"],
         "hud_dialogue_toast" => &["hud_hub", "hud_dialogue"],
+        "hud_dialogue_long" | "hud_dialogue_choices" => &["hud_hub", "hud_dialogue"],
         "menu_kit_full" => &["hud_hub", "menu_inventory", "menu_wardrobe"],
         "menu_skill_tree" => &["hud_hub", "menu_inventory", "menu_skills"],
         n if n.starts_with("menu_") => &["hud_hub", "menu_inventory"],
@@ -266,6 +267,13 @@ fn steps() -> Vec<Step> {
                     .toasts
                     .level_up("Stride", "stride", 7, "Tree point");
             });
+        }),
+        // The longest line and the longest list of choices of the game.
+        ("hud_dialogue_long", 20, |g| {
+            with_session(g, |_, s| s.quests.tour_dialogue(false));
+        }),
+        ("hud_dialogue_choices", 20, |g| {
+            with_session(g, |_, s| s.quests.tour_dialogue(true));
         }),
         ("menu_inventory", 30, |g| {
             close_all(g);
@@ -469,13 +477,27 @@ fn steps() -> Vec<Step> {
         ("hud_hint_skill", 30, |g| g.hints_show("skill_point", true)),
         ("hud_hint_event", 30, |g| g.hints_show("world_event", true)),
         // The tallest card with the least room: a full party, a boss, a trial's tracker.
-        ("hud_hint_full", 60, |g| {
+        ("hud_hint_full", 90, |g| {
+            close_all(g);
             fake(|f| {
                 f.party = full_party();
                 f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
                 f.trial = true;
             });
             with_session(g, |g, s| g.trials_tour_tracker(s));
+            g.hints_show("player_near", true);
+        }),
+        // Eight in one zone: no row to fold.
+        ("hud_hint_crowd", 90, |g| {
+            fake(|f| {
+                f.party = full_party();
+                for (i, p) in f.party.iter_mut().enumerate() {
+                    if p.elsewhere.is_some() {
+                        *p = party_row(20 + i as u32, "Marrow", None);
+                    }
+                }
+                f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
+            });
             g.hints_show("player_near", true);
         }),
         ("social_emote_wheel", 20, |g| {
@@ -717,7 +739,11 @@ impl Game {
             let root = self.base().get_tree().get_root().upcast::<Node>();
             t.issues += crate::nodes::ui_check::check_and_log(root, name);
             if name.starts_with("hud_hint") {
-                for i in crate::nodes::display::tip_issues() {
+                // Under a full party list the larger font only fits at 100 %; under eight rows
+                // of one zone nothing else does.
+                let tight = name == "hud_hint_crowd"
+                    || name == "hud_hint_full" && crate::nodes::prefs::large_text();
+                for i in crate::nodes::display::tip_issues(!tight) {
                     godot_print!("[ui-check] {name}: place {i}");
                     t.issues += 1;
                 }

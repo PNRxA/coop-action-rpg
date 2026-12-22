@@ -166,6 +166,27 @@ impl CombatHud {
         }
     }
 
+    /// Room for the hint card under a grown list: the members in other zones share one row.
+    pub fn fold_elsewhere(entries: &mut Vec<PartyEntry>) {
+        let n = entries.iter().filter(|e| e.elsewhere.is_some()).count();
+        if n < 2 {
+            return;
+        }
+        let Some(mut one) = entries.iter().find(|e| e.elsewhere.is_some()).cloned() else {
+            return;
+        };
+        entries.retain(|e| e.elsewhere.is_none());
+        one.key = u32::MAX;
+        one.name = format!("+{n} in other zones");
+        one.elsewhere = Some(String::new());
+        entries.push(one);
+    }
+
+    /// The party list steps aside while a dialogue box lies over its corner.
+    pub fn set_party_covered(&mut self, covered: bool) {
+        self.panel.set_visible(!covered && self.rows.len() > 1);
+    }
+
     /// Updates the party panel (rows are rebuilt only when membership changes). Hidden solo.
     pub fn set_party(&mut self, entries: &[PartyEntry]) {
         let same = self.rows.len() == entries.len()
@@ -176,7 +197,7 @@ impl CombatHud {
                 child.queue_free();
             }
             self.rows.clear();
-            self.panel.set_visible(entries.len() > 1);
+            // (Shown by `set_party_covered`, every tick.)
             if entries.len() <= 1 {
                 return;
             }
@@ -211,6 +232,8 @@ impl CombatHud {
                 });
             }
         }
+        // As tall as its rows: a container does not shrink by itself.
+        self.panel.set_size(Vector2::new(PANEL_W, 0.0));
         for (r, e) in self.rows.iter_mut().zip(entries) {
             let mark = if e.authority { "*" } else { "" };
             // The status gets what it needs (at most 11 characters), the name the rest of the

@@ -62,6 +62,8 @@ impl SkillToasts {
         col.set_size(Vector2::new(COL_W, 80.0));
         col.add_theme_constant_override("separation", 1);
         col.set_mouse_filter(MouseFilter::IGNORE);
+        // It can start halfway down the view, under a dialogue box.
+        super::display::hang(&mut col.clone().upcast(), false);
         root.add_child(&col);
         // Under the HUD's progress bar (player frame at 2,2; bar at 36,24 inside it).
         let mut current = outlined("", theme::COL_DIM);
