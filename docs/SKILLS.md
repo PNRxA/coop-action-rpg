@@ -135,7 +135,7 @@ other screens.
 2. Feed it XP: a rate in `xp` and a call in the session glue (`self.skills_flat(...)`,
    `s.skills.trainer...` or `skills_grant_now` for menus/stations), or put it in
    `combat_level.terms` if it should count for Combat level.
-3. Draw `skill_<id>` in `tools/artgen/skill_art.py` (`SKILLS`), run
+3. Draw `skill_<id>` in `tools/artgen/redraw/icons_skills.py` and list it at the end of `icon_names.py`, run
    `python tools/artgen/generate.py ui` and `python tools/artgen/verify.py`.
 4. If its tree needs a new effect, add an `EffectKind` (kit/data.rs), a field + `add` arm in
    `kit/relic.rs` `RelicBonuses` (and `merged`), its text and icon category in

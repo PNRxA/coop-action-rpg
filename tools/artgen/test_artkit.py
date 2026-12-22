@@ -10,7 +10,6 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import artkit as K  # noqa: E402
 import enemies  # noqa: E402
-import poses  # noqa: E402
 import raster as R  # noqa: E402
 import rig  # noqa: E402
 
@@ -73,9 +72,12 @@ class Kit(unittest.TestCase):
 
 
 class Poses(unittest.TestCase):
-    def test_both_tables_fit_the_rig(self):
-        for name in poses.SETS:
-            self.assertEqual(len(list(rig.all_frames(name))), sum(a[1] for a in rig.ANIMS))
+    def test_the_table_fits_the_rig(self):
+        self.assertEqual(len(list(rig.all_frames())), sum(a[1] for a in rig.ANIMS))
+
+    def test_heads_sit_on_whole_pixels(self):
+        for _, _, name, i, sk in rig.all_frames():
+            self.assertEqual([round(v % 1, 4) for v in sk.head], [0.5, 0.5], f"{name} {i}")
 
 
 def failures():
