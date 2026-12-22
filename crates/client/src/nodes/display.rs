@@ -320,12 +320,7 @@ fn scale_ui(layers: &[Gd<CanvasLayer>], want: f32, whole: f32) -> (usize, usize)
 
 impl Display {
     fn settings_key() -> (bool, u16, bool) {
-        let v = super::prefs::get().video;
-        (
-            v.pixel_perfect,
-            v.ui_scale,
-            v.fit_filter == crate::logic::prefs::FitFilter::Nearest,
-        )
+        super::prefs::display_key()
     }
 
     fn build(&mut self) {
@@ -565,9 +560,10 @@ impl Display {
         self.last_scale = want;
         self.layers.retain(|x| x.is_instance_valid());
         let own = [LAYER_BORDER, LAYER_WORLD];
+        let grow = (want - 1.0).abs() > 1e-4 || reset_pass;
         let mut scaled_layers = Vec::new();
-        for layer in self.layers.clone() {
-            let mut layer = layer;
+        for i in 0..self.layers.len() {
+            let mut layer = self.layers[i].clone();
             if !layer.is_inside_tree() || own.contains(&layer.get_layer()) {
                 continue;
             }
@@ -594,11 +590,11 @@ impl Display {
                 }
             }
             // The debug overlay keeps its size.
-            if layer.is_visible() && layer.get_layer() < 100 {
+            if grow && layer.is_visible() && layer.get_layer() < 100 {
                 scaled_layers.push(layer);
             }
         }
-        if (want - 1.0).abs() > 1e-4 || reset_pass {
+        if grow {
             // Draw order: lower layers first (the plan lets later pieces give way first on a
             // tie).
             scaled_layers.sort_by_key(|l| l.get_layer());

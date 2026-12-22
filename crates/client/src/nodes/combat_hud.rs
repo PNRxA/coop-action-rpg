@@ -48,6 +48,7 @@ struct Row {
 
 pub struct CombatHud {
     layer: Gd<CanvasLayer>,
+    vignette: Gd<ColorRect>,
     vignette_mat: Gd<ShaderMaterial>,
     panel: Gd<PanelContainer>,
     party_box: Gd<VBoxContainer>,
@@ -91,6 +92,8 @@ impl CombatHud {
         vignette.set_anchors_preset(LayoutPreset::FULL_RECT);
         vignette.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         vignette.set_material(&mat);
+        // Hidden until it shows something: a full-view shader is not free at screen resolution.
+        vignette.set_visible(false);
         layer.add_child(&vignette);
 
         let mut root = Control::new_alloc();
@@ -127,6 +130,7 @@ impl CombatHud {
         parent.add_child(&layer);
         Self {
             layer,
+            vignette,
             vignette_mat: mat,
             panel,
             party_box,
@@ -138,8 +142,14 @@ impl CombatHud {
 
     /// 0 = no vignette, 1 = full.
     pub fn set_vignette(&mut self, intensity: f32) {
-        self.vignette_mat
-            .set_shader_parameter("intensity", &intensity.clamp(0.0, 1.0).to_variant());
+        let on = intensity > 0.001;
+        if self.vignette.is_visible() != on {
+            self.vignette.set_visible(on);
+        }
+        if on {
+            self.vignette_mat
+                .set_shader_parameter("intensity", &intensity.clamp(0.0, 1.0).to_variant());
+        }
     }
 
     /// Centre status line and optional progress (0..1).

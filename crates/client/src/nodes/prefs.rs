@@ -246,6 +246,18 @@ pub fn detail() -> bool {
     with(|s| s.graphics.detail)
 }
 
+/// What the display layout depends on (read every frame by `nodes::display`; no allocation):
+/// whole-pixel scaling, UI scale percent, nearest filter.
+pub fn display_key() -> (bool, u16, bool) {
+    with(|s| {
+        (
+            s.video.pixel_perfect,
+            s.video.ui_scale,
+            s.video.fit_filter == crate::logic::prefs::FitFilter::Nearest,
+        )
+    })
+}
+
 pub fn high_contrast() -> bool {
     with(|s| s.access.high_contrast)
 }
