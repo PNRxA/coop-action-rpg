@@ -52,6 +52,15 @@ client, the server or a connection dying after every single step, in every order
 
 Operations (`StoreOp`): `Put`, `Take`, `Move`, `Trade` (both sides give, the server swaps), `TradeCancel`.
 
+### What players see
+
+The World page (pause menu, Party window; `logic/world_page.rs`) says in words what `StoreInfo::state`
+is, since when the world exists, whether it has a password, and lists `WorldPage::players`; who is
+here now comes from the party. It asks (`AskWorld`) when it opens, when somebody comes or goes, and
+every 10 s. On joining, only `Trouble`, `Full` and `Unreadable` are worth a line in the feed. The
+password is typed after the code (`code#password`) and kept with it in the player's settings, as plain
+text; Reconnect sends it again (`Session::world_typed`). Smoke stage: `world-page`.
+
 ### Building on it
 
 - **Client**: `Game::store_ask(s, &[(slot, item)], coins, op)` does steps 1 and sends.

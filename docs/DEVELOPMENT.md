@@ -61,6 +61,7 @@ menus.
 | `--travel-to-ally` | After its route, bot uses the shrine menu to travel to an ally in another zone. |
 | `--travel-to-player=N` | After N s, travel to a party member in another zone through the Party window's channel. |
 | `--ping-test` / `--trade-test` | Send every ping kind / trade with the nearest player (both bots pass it). |
+| `--world-page[=SECS]` `--world-page=sample` `--world-page-shots=DIR` | Open the World page N seconds after joining (default 1) and log what it says (`[world]`); 60 made-up players instead, also solo; a screenshot of it. |
 | `--trade-crash=prepared\|committed` | Exit right after saving that step of a trade (journal tests, [COOP.md](COOP.md#trading)). |
 | `--interp-log` | Every 5 s, how smoothly each remote player moved on screen (`[interp]`: jumps, stalls, delay). |
 | `--walk-to=SECS:X` | The fight bot stops fighting after SECS and walks to x = X. |

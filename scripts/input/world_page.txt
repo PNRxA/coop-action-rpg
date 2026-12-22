@@ -1,0 +1,32 @@
+# Smoke stage "world-page": the page from the pause menu (keys), then from the Party window
+# (gamepad), closed with the keyboard, B and the mouse.
+wait 6
+key Escape
+wait 0.5
+key Down
+wait 0.2
+key Down
+wait 0.2
+focus
+key Enter
+wait 2
+focus
+check world_keys
+shot world_page
+key Escape
+wait 0.5
+log from the Party window
+key P
+wait 0.6
+focus
+pad 0
+wait 1.5
+check world_pad
+clickon Close
+wait 0.6
+focus
+pad 1
+wait 0.5
+state after
+log done
+quit
