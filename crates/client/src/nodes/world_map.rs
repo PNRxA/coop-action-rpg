@@ -235,12 +235,16 @@ pub fn build_in(
         ));
     }
     if footer {
-        root.add_child(&label(
-            "M / Esc: close",
-            Vector2::new(540.0, 344.0),
-            8,
-            theme::COL_DIM,
-        ));
+        // The current bindings (the map key is rebindable).
+        let back = match super::prefs::prompt_device() {
+            crate::logic::bindings::Device::Keyboard => "[Esc]",
+            crate::logic::bindings::Device::Gamepad => "(B)",
+        };
+        let text = format!("{} / {back}: close", super::prefs::key_label("world_map"));
+        let mut l = label(&text, Vector2::ZERO, 8, theme::COL_DIM);
+        let w = l.get_combined_minimum_size().x;
+        l.set_position(Vector2::new(636.0 - w.max(60.0), 344.0));
+        root.add_child(&l);
     }
     root
 }

@@ -299,12 +299,37 @@ pub fn menu_hint(tabs: bool) -> String {
     match prompt_device() {
         Device::Keyboard => {
             let t = if tabs { "  PgUp/PgDn tabs" } else { "" };
-            format!("Enter select  Esc back{t}  Tab/I close")
+            format!(
+                "Enter select  Esc back{t}  {} close",
+                bind_text("inventory")
+            )
         }
         Device::Gamepad => {
             let t = if tabs { "  (LB)/(RB) tabs" } else { "" };
-            format!("(A) select  (B) back{t}  (Select) close")
+            format!("(A) select  (B) back{t}  {} close", bind_text("inventory"))
         }
+    }
+}
+
+/// Every binding of `action` for the prompt device, plain: `Tab/I`, `(Select)`.
+fn bind_text(action: &str) -> String {
+    let dev = prompt_device();
+    let all: Vec<String> = with(|s| {
+        s.controls.get(action).map_or(Vec::new(), |b| {
+            b.slots(dev)
+                .iter()
+                .flatten()
+                .map(|b| match dev {
+                    Device::Keyboard => b.label(),
+                    Device::Gamepad => format!("({})", b.label()),
+                })
+                .collect()
+        })
+    });
+    if all.is_empty() {
+        "-".to_owned()
+    } else {
+        all.join("/")
     }
 }
 
@@ -312,7 +337,21 @@ pub fn menu_hint(tabs: bool) -> String {
 pub fn key_label(action: &str) -> String {
     match prompt_bind(action) {
         Some(b) => format!("[{}]", b.label()),
-        None => format!("[{action}]"),
+        None => {
+            // On a gamepad the bar and Hearthmend are the ability modifier plus a face button
+            // (`game/kit.rs`, `PAD_CASTS`).
+            let face = match action {
+                "ability_1" => Some("X"),
+                "ability_2" => Some("Y"),
+                "ability_3" => Some("B"),
+                "mend" => Some("A"),
+                _ => None,
+            };
+            match (face, prompt_device(), prompt_bind("ability_mod")) {
+                (Some(f), Device::Gamepad, Some(m)) => format!("[{}+{f}]", m.label()),
+                _ => format!("[{action}]"),
+            }
+        }
     }
 }
 
