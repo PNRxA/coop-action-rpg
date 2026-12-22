@@ -1498,10 +1498,9 @@ impl Game {
 
     /// The shrine's (or sitter's) glow swells and fades.
     fn rest_light(s: &mut Session, feet: V2) {
-        let color = crate::nodes::lighting::rest_glow(s.zone.zone().biome);
         s.combat.fx.bind_mut().light_pop(
             feet - V2::new(0.0, 18.0),
-            color,
+            Color::from_rgba(1.0, 0.8, 0.45, 1.0),
             1.1,
             crate::logic::rest::MOMENT_SECS,
         );
@@ -2822,11 +2821,7 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     {
         r.planned = Some(Box::new(PlannedRoute {
             zone: zone.id.clone(),
-            nav: {
-                let mut nav = Nav::new(zone, params, &closed);
-                nav.sure = plan;
-                nav
-            },
+            nav: Nav::new(zone, params, &closed),
             closed,
             pilot: Pilot::new(Skill::GOOD, 5, params),
             lever: None,
@@ -2865,7 +2860,6 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         ..Default::default()
     };
     let k = p.pilot.tick(&view, &mut p.nav, &order);
-    if (r.t * 60.0) as i32 % 6 == 0 { godot_print!("[trace] {:.1} ({:.1},{:.0}) = {:.1},{:.1} v={:.0},{:.0} {}{}{}{} fl={on_floor}", r.t, feet.x, feet.y, feet.x/16.0, feet.y/16.0-1.0, vel.x, vel.y, if k.left {'L'} else {'-'}, if k.right {'R'} else {'-'}, if k.jump {'J'} else {'-'}, if k.dash {'D'} else {'-'}); }
     let was = std::mem::replace(&mut p.held, k);
     r.t += dt;
     Some(MoveInput {

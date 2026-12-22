@@ -77,9 +77,6 @@ pub struct Nav {
     spikes: BTreeSet<Spot>,
     /// Also stand on floors that lie inside a row (water, belts, moving platforms).
     part_rows: bool,
-    /// Plan single jumps only with room to spare as well (the route bot, which shows that a way
-    /// can be walked at all: slips would hide it).
-    pub sure: bool,
     /// Swimmers may sink a row (Down held). The pilot doesn't: it waits for the ebb.
     sinks: bool,
     pub width: f32,
@@ -142,7 +139,6 @@ impl Nav {
             walls.block(x, y);
         }
         Self {
-            sure: false,
             part_rows: dry.is_some(),
             sinks: false,
             walls: Rc::new(walls),
@@ -282,7 +278,7 @@ impl Nav {
         all.flatten().copied().collect()
     }
 
-    /// Does the hop `p` from (x, f) end at `to` with a little to spare every way?
+    /// Does the two-jump hop `p` from (x, f) end at `to` with a little to spare every way?
     fn sturdy(&self, x: f32, f: f32, p: Pattern, to: Spot) -> bool {
         [
             (-JUMP2_SLOP, 0.0),
@@ -298,11 +294,6 @@ impl Nav {
             }
             let q = Pattern {
                 jump2_t: p.jump2_t.map(|j| j + late),
-                turn_t: if p.jump2_t.is_none() && p.turn_t > 0.0 {
-                    p.turn_t + late
-                } else {
-                    p.turn_t
-                },
                 ..p
             };
             let h = hop(&self.c, self.params, x, f, q);
@@ -392,8 +383,7 @@ impl Nav {
                     };
                     match best.get(&to) {
                         Some(o) if o.secs <= e.secs => {}
-                        _ if (p.jump2_t.is_some() || self.sure && p.jump)
-                            && !self.sturdy(x, f, *p, to) => {}
+                        _ if p.jump2_t.is_some() && !self.sturdy(x, f, *p, to) => {}
                         _ => {
                             best.insert(to, e);
                         }

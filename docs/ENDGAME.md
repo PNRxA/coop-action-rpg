@@ -13,7 +13,8 @@ one player or any number. Rules: `crates/client/src/logic/sounding.rs` (pure, un
 - **A fathom** is a room built from an existing combat zone: its exits are walled up, chests,
   NPCs, nodes, gates and stations are gone, every enemy spawner is re-rolled from the fathom's
   roster (ground slots stay ground kinds, air slots air kinds; deeper fathoms mix more kinds, a
-  hushpiper gets two dormant hushmotes), hazards stay. You arrive at the **lantern line**.
+  hushpiper gets two dormant hushmotes), hazards stay. You arrive at the **lantern line** (in a
+  room entered from above, it stands where you land).
 - **Clear every foe** and the line glows: the fathom's reward is paid (once per run and depth),
   your records update, and Up at the line offers *Go deeper* or *Climb out* (back to the
   gallery's waypoint). Fallen foes stay down inside a run (unless Pack Hunters is on).

@@ -32,7 +32,8 @@ use super::zone::{
     room_cleared,
 };
 
-/// The moves of a new character, at the walk of one who wears the heaviest relic there is.
+/// The moves of a new character, 8 % slower for a margin (a Rampart Stone; relics that weigh more
+/// can be taken off, so they trap nobody).
 fn moves() -> MoveParams {
     let d = MoveParams::default();
     MoveParams {
