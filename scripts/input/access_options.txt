@@ -1,0 +1,93 @@
+# Smoke stage "access-options": from the title's Accessibility button, every "Quick start" preset
+# turned on with real keys, one option changed on its own page, one page reset; a second launch
+# (access_options_check.txt) logs what is in effect.
+wait 2.0
+key Down             # Settings
+key Down             # Accessibility
+wait 0.2
+focus
+key Enter
+wait 0.8
+focus                # the open section: Quick start
+key Right            # Easier to see
+wait 0.2
+focus
+key Enter
+wait 0.4
+key Down             # Playing without sound
+key Enter
+wait 0.4
+key Down             # Easier to read
+key Enter
+wait 0.4
+key Down             # Read to me
+key Enter
+wait 0.4
+key Down             # Easier on the hands
+key Enter
+wait 0.4
+key Down             # More time to react
+key Enter
+wait 0.4
+key Down             # Calm picture
+key Enter
+wait 0.4
+focus
+check presets
+shot presets
+key Left             # <
+key Left             # the section again, not the one beside the row
+wait 0.2
+focus
+key Down             # Seeing
+wait 0.3
+check seeing
+shot seeing
+key Down             # Hearing
+wait 0.3
+check hearing
+shot hearing
+key Right            # Sound captions
+key Down             # Sounds as signs
+key Down             # Mono sound
+wait 0.2
+focus
+key Enter            # On
+wait 0.3
+key Left
+key Left
+key Down             # Reading
+wait 0.3
+check reading
+shot reading
+key Down             # Hands
+wait 0.3
+check hands
+shot hands
+key Down             # Assist
+wait 0.3
+check assist
+shot assist
+key Down             # Motion, light
+wait 0.3
+check motion
+key Right            # Calm picture
+key Down             # Limit flashing
+key Down             # Screen shake
+key Enter            # 125 %
+wait 0.3
+key Left
+key Left
+key Down             # Reset this page
+wait 0.2
+focus
+key Enter
+wait 0.3
+focus
+key Enter            # Really reset?
+wait 0.3
+key Escape           # back to the title, on the button we came from
+wait 0.6
+focus
+log end
+quit

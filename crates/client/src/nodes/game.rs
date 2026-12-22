@@ -6,6 +6,7 @@
 //!
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
+mod access_page;
 mod combat;
 mod companions;
 mod companions_tab;
@@ -328,6 +329,8 @@ impl INode for Game {
                 let layers = self.preview.as_ref().map_or(0, |p| p.bind().layer_count());
                 godot_print!("[game] creator self-test ok: {layers} layers drawn");
             }
+        } else if self.access_step_due() {
+            self.show_access_step("continue");
         } else {
             self.show_menu();
         }
@@ -1173,6 +1176,10 @@ impl Game {
                 p::parallax(),
                 p::ambient(),
                 p::detail()
+            );
+            godot_print!(
+                "[access] in effect: {}",
+                crate::logic::access::in_effect(&all)
             );
         }
         s.toast(format!(

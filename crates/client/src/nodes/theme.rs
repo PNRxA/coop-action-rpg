@@ -463,6 +463,11 @@ pub fn outline_font() -> Option<Gd<Font>> {
     try_load::<Font>(FONT_OUTLINE)
 }
 
+/// A font from `res://assets/fonts/...` if it exists.
+pub fn font_file(path: &str) -> Option<Gd<Font>> {
+    try_load::<Font>(path)
+}
+
 /// Makes `l` use the outlined bitmap font (falls back to the regular one).
 pub fn use_outline_font(l: &mut Gd<godot::classes::Label>) {
     if let Some(f) = outline_font() {

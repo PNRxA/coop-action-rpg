@@ -1,0 +1,5 @@
+# Smoke stage "first-launch", second start: straight to the title.
+wait 2.0
+focus
+log end
+quit

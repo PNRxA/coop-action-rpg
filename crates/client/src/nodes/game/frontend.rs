@@ -34,6 +34,8 @@ pub(super) enum FrontScreen {
     Play,
     Creator,
     Settings,
+    /// The first-launch step (`access_page.rs`).
+    Access,
 }
 
 /// Front-end state on `Game` (outside sessions).
@@ -92,7 +94,7 @@ fn hbox(sep: i32) -> Gd<HBoxContainer> {
 }
 
 /// Full-screen root with the menu backdrop (dimmed by `dim`).
-fn backdrop(dim: f32) -> Gd<Control> {
+pub(super) fn backdrop(dim: f32) -> Gd<Control> {
     let mut root = Control::new_alloc();
     root.set_anchors_preset(LayoutPreset::FULL_RECT);
     root.set_size(Vector2::new(640.0, 360.0));
@@ -117,6 +119,17 @@ fn backdrop(dim: f32) -> Gd<Control> {
     root
 }
 
+/// Nothing under `root` takes the focus: the arrow keys must not leave a dialog for the buttons
+/// behind it.
+fn no_focus(root: &Gd<Control>) {
+    for c in root.get_children().iter_shared() {
+        if let Ok(mut c) = c.try_cast::<Control>() {
+            c.set_focus_mode(godot::classes::control::FocusMode::NONE);
+            no_focus(&c);
+        }
+    }
+}
+
 /// Footer hint: `[glyph] select  [glyph] back`.
 fn footer(root: &mut Gd<Control>) {
     let mut h = hbox(10);
@@ -135,7 +148,7 @@ fn rig_preview(look: &coop_protocol::Appearance, scale: f32, feet: Vector2) -> G
 }
 
 impl Game {
-    fn fe_set(&mut self, screen: FrontScreen, root: Gd<Control>) {
+    pub(super) fn fe_set(&mut self, screen: FrontScreen, root: Gd<Control>) {
         self.set_ui(root);
         self.fe.screen = screen;
         godot_print!("[frontend] screen {screen:?}");
@@ -164,6 +177,7 @@ impl Game {
             FrontScreen::Characters => self.show_title(),
             FrontScreen::Play => self.show_character_select(),
             FrontScreen::Settings => self.settings_back(),
+            FrontScreen::Access => self.access_step_done(),
             _ => {}
         }
     }
@@ -212,11 +226,20 @@ impl Game {
             .signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.show_settings());
+        let access = wide_button("Accessibility", 120.0);
+        access
+            .signals()
+            .pressed()
+            .connect_other(&gd, |g: &mut Self| {
+                g.settings.access.from_title = true;
+                g.access_show();
+                g.show_settings();
+            });
         let quit = wide_button("Quit", 120.0);
         quit.signals()
             .pressed()
             .connect_other(&gd, |g: &mut Self| g.quit_game());
-        for b in [&play, &settings, &quit] {
+        for b in [&play, &settings, &access, &quit] {
             let mut c = godot::classes::CenterContainer::new_alloc();
             c.add_child(b);
             buttons.add_child(&c);
@@ -240,7 +263,12 @@ impl Game {
         footer(&mut root);
         self.fe.modal = None;
         self.fe_set(FrontScreen::Title, root);
-        let mut p = play;
+        // Back from the Accessibility page: on its button.
+        let mut p = if std::mem::take(&mut self.settings.access.from_title) {
+            access
+        } else {
+            play
+        };
         p.call_deferred("grab_focus", &[]);
     }
 
@@ -462,7 +490,7 @@ impl Game {
                 g.show_creator();
             });
         let mut del = wide_button("Delete", 56.0);
-        del.add_theme_color_override("font_color", theme::COL_BAD);
+        del.add_theme_color_override("font_color", theme::bad());
         let id = self.rpg.profile_id.clone().unwrap_or_default();
         del.signals()
             .pressed()
@@ -491,6 +519,9 @@ impl Game {
         let mut focus: Gd<Control> = cur_btn
             .or(first)
             .map_or_else(|| new_b.clone().upcast(), Gd::upcast);
+        if self.fe.modal.is_some() {
+            no_focus(&root);
+        }
         match self.fe.modal.clone() {
             Some(Modal::NewCharacter) => {
                 let (m, edit) = self.new_character_modal();
@@ -574,12 +605,12 @@ impl Game {
         col.add_child(&outlined(&what, theme::COL_TEXT, 10));
         col.add_child(&outlined(
             "Their level, gear and coins are lost for good.",
-            theme::COL_BAD,
+            theme::bad(),
             8,
         ));
         let mut row = hbox(4);
         let mut del = wide_button("Delete", 70.0);
-        del.add_theme_color_override("font_color", theme::COL_BAD);
+        del.add_theme_color_override("font_color", theme::bad());
         let id = id.to_owned();
         del.signals()
             .pressed()

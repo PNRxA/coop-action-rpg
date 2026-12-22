@@ -347,7 +347,7 @@ impl Hud {
         points_box.add_child(&points_glyph);
         points_box.set_visible(false);
         status.add_child(&points_box);
-        let (mut fury_box, fury) = icon_label("fury", "", theme::COL_BAD);
+        let (mut fury_box, fury) = icon_label("fury", "", theme::bad());
         fury_box.set_visible(false);
         status.add_child(&fury_box);
         let mut status_host = HBoxContainer::new_alloc();
@@ -528,7 +528,7 @@ impl Hud {
         self.potion.count.add_theme_color_override(
             "font_color",
             if d.potions == 0 {
-                theme::COL_BAD
+                theme::bad()
             } else {
                 theme::COL_TEXT
             },
@@ -555,7 +555,7 @@ impl Hud {
     fn set_net(&mut self, n: &NetLine) {
         let (icon, text, col) = match n {
             NetLine::Solo => ("solo", "Solo".to_owned(), theme::COL_DIM),
-            NetLine::Offline => ("offline", "Offline - solo".to_owned(), theme::COL_BAD),
+            NetLine::Offline => ("offline", "Offline - solo".to_owned(), theme::bad()),
             NetLine::Connecting(url) => {
                 ("connecting", format!("Connecting {url}"), theme::COL_ACCENT)
             }
@@ -570,7 +570,7 @@ impl Hud {
                     short_world(world),
                     if *players == 1 { "" } else { "s" }
                 ),
-                theme::COL_GOOD,
+                theme::good(),
             ),
         };
         if let Some(t) = theme::hud_icon(icon) {
