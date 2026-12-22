@@ -117,7 +117,7 @@ impl Game {
         let Some(j) = &self.fe.joining else { return };
         let mut events = j.net.poll().into_iter();
         let mut welcomed = None;
-        while let Some(ev) = events.next() {
+        for ev in events.by_ref() {
             match ev {
                 NetEvent::Message(ServerMsg::Welcome(_)) => {
                     welcomed = Some(ev);

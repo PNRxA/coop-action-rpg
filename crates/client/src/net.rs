@@ -447,7 +447,12 @@ pub fn join_failure(raw: &str, url: &str) -> String {
     let shown = url.strip_prefix("ws://").unwrap_or(url);
     let host = shown.strip_prefix("wss://").unwrap_or(shown);
     // (Nobody writes the port of a web address, so its absence is easy to miss.)
-    let port = if secure || host.rsplit(':').next().is_some_and(|p| p.parse::<u16>().is_ok()) {
+    let port = if secure
+        || host
+            .rsplit(':')
+            .next()
+            .is_some_and(|p| p.parse::<u16>().is_ok())
+    {
         "Check the address and the port"
     } else {
         "The address has no port: most servers want :7777 behind it"
@@ -468,11 +473,25 @@ pub fn join_failure(raw: &str, url: &str) -> String {
         )
     } else if has(&["refused", "unreachable", "no route"]) {
         format!("Can't reach the server at {shown}. Is it running? {port}.")
-    } else if secure && has(&["tls", "certificate", "handshake", "corrupt", "invalid message"]) {
+    } else if secure
+        && has(&[
+            "tls",
+            "certificate",
+            "handshake",
+            "corrupt",
+            "invalid message",
+        ])
+    {
         format!("No secure connection to {shown}. If its host set up no TLS, try ws:// instead.")
     } else if has(&["handshake not finished"]) {
         closed
-    } else if has(&["http error", "httparse", "handshake", "protocol error", "sec-websocket"]) {
+    } else if has(&[
+        "http error",
+        "httparse",
+        "handshake",
+        "protocol error",
+        "sec-websocket",
+    ]) {
         format!("Something else than a game server answers at {shown}. {port}.")
     } else {
         closed
@@ -704,7 +723,10 @@ mod tests {
         assert!(failure("127.0.0.1:1").contains("Can't reach the server at 127.0.0.1:1. Is it"));
         assert!(failure("nobody.invalid:7777").contains("no server called nobody.invalid:7777"));
         for garbage in ["not an address", "ws://", "foo://bar", "host:port:7"] {
-            assert!(failure(garbage).contains("not a server address"), "{garbage}");
+            assert!(
+                failure(garbage).contains("not a server address"),
+                "{garbage}"
+            );
         }
         let web = listener(|mut s| {
             use std::io::{Read, Write};
@@ -720,7 +742,7 @@ mod tests {
     #[test]
     fn a_server_that_says_nothing_times_out() {
         // Takes the connection and never answers.
-        let mute = listener(|s| std::mem::forget(s));
+        let mute = listener(std::mem::forget);
         let t = Instant::now();
         assert!(failure(&mute).contains("did not answer within 10 seconds"));
         assert!(t.elapsed() < CONNECT_TIMEOUT + Duration::from_secs(2));

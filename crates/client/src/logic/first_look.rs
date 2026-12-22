@@ -15,8 +15,17 @@ use super::paperdoll::SKIN_TONES;
 
 /// Names are a beginning and an ending (every pair reads as a name; `cargo test first_look`
 /// holds that none is one of our townsfolk's).
-const STARTS: [&str; 54] = ["Bas", "Bel", "Ber", "Cal", "Cas", "Cor", "Dar", "Del", "Dor", "Dun", "Ed", "El", "Em", "Fal", "Far", "Fen", "Gar", "Gil", "Hal", "Har", "Hes", "Hob", "Hol", "Jas", "Jor", "Kel", "Ker", "Ket", "Lev", "Lin", "Lor", "Lud", "Mar", "Mel", "Nor", "Os", "Per", "Quil", "Ran", "Ren", "Ros", "Rud", "Sel", "Tam", "Thel", "Tib", "Tor", "Val", "Van", "Wes", "Wil", "Yar", "Yor", "Zel",];
-const ENDS: [&str; 16] = ["ada", "bin", "by", "dan", "den", "dra", "eth", "ina", "ita", "la", "low", "na", "or", "ric", "wen", "win",];
+const STARTS: [&str; 54] = [
+    "Bas", "Bel", "Ber", "Cal", "Cas", "Cor", "Dar", "Del", "Dor", "Dun", "Ed", "El", "Em", "Fal",
+    "Far", "Fen", "Gar", "Gil", "Hal", "Har", "Hes", "Hob", "Hol", "Jas", "Jor", "Kel", "Ker",
+    "Ket", "Lev", "Lin", "Lor", "Lud", "Mar", "Mel", "Nor", "Os", "Per", "Quil", "Ran", "Ren",
+    "Ros", "Rud", "Sel", "Tam", "Thel", "Tib", "Tor", "Val", "Van", "Wes", "Wil", "Yar", "Yor",
+    "Zel",
+];
+const ENDS: [&str; 16] = [
+    "ada", "bin", "by", "dan", "den", "dra", "eth", "ina", "ita", "la", "low", "na", "or", "ric",
+    "wen", "win",
+];
 
 /// Main colour, second colour, trousers (dye ids).
 const CLOTHES: [[&str; 3]; 14] = [
@@ -192,7 +201,11 @@ mod tests {
                     assert!(c.owns_look(slot, p.id), "{slot:?} {} is not free", p.id);
                 }
             }
-            for d in c.dyes.values().chain(c.dye_ext.values().filter_map(|e| e.dye2.as_ref())) {
+            for d in c
+                .dyes
+                .values()
+                .chain(c.dye_ext.values().filter_map(|e| e.dye2.as_ref()))
+            {
                 let known = super::super::cosmetics::free_dyes().any(|f| f.rgb == *d);
                 assert!(known, "{d:?} is not a free dye");
             }
@@ -200,14 +213,21 @@ mod tests {
             // What the look is worn over stays the starting gear.
             assert_eq!(
                 look.get(Slot::Top).map(|p| p.id),
-                Character::new("X").effective_appearance().get(Slot::Top).map(|p| p.id)
+                Character::new("X")
+                    .effective_appearance()
+                    .get(Slot::Top)
+                    .map(|p| p.id)
             );
             // It survives a save.
             let back = Character::from_json(&c.to_json()).unwrap();
             assert_eq!(back.effective_appearance(), look);
             seen.insert(crate::logic::outfit::encode(&look));
         }
-        assert!(seen.len() >= 1995, "only {} different looks in 2000", seen.len());
+        assert!(
+            seen.len() >= 1995,
+            "only {} different looks in 2000",
+            seen.len()
+        );
     }
 
     #[test]

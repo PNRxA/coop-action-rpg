@@ -80,7 +80,8 @@ exits|900||every exit of every zone walked through
 waypoints|180||light a waypoint, fast travel, persisted unlock
 conveyor|60||a conveyor belt carries a player standing still on it
 version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
-reconnect|90|core|server unreachable -> clear message, solo; server drops mid-session -> offline, pause menu Reconnect rejoins
+join-fails|120|core|a server that can't be joined (refused, no address, silent, no such name) leads back to the connect screen with the address and world code kept: with keys Play solo instead, or the address put right and in; cancelled while connecting; the same with a gamepad; lost in play, a Reconnect that fails goes on solo
+reconnect|90|core|server unreachable -> clear message on the connect screen; server drops mid-session -> offline, pause menu Reconnect rejoins
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
@@ -91,6 +92,7 @@ rest-coop|240||a rest with others in the zone: only the fallen off every screen 
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
+first-play|60|core|a fresh install: only Enter (then a gamepad) from the title makes a character with a name and look of its own, two installs differ; backing out saves nothing; the next launch goes to the character select; an older install's untouched Wanderer still plays
 first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with a blade and once with a bow: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
 quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
@@ -596,7 +598,7 @@ stage_social() {
 
 stage_wardrobe() {
   local L="$D/wardrobe.log"
-  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/wardrobe.txt" --profile=smoke-wardrobe >"$L" 2>&1
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/wardrobe.txt" --name=Ash --profile=smoke-wardrobe >"$L" 2>&1
   grep -q "\[input\] script done\|\[input\] quit" "$L" || fail "input script did not finish"
   grep -q "\[input\] focus: .*'Open the dressing room'" "$L" || fail "the Wardrobe tab has no dressing-room button in reach"
   grep -q "\[wardrobe\] dressing room opened (creator=false)" "$L" || fail "the dressing room did not open from the menu"
@@ -1356,7 +1358,7 @@ stage_trials-eight() {
 stage_trials-input() {
   local K="$D/kb.log" R="$D/again.log" P="$D/pad.log"
   local AT=(--zone=hub --quest-at=54,19)
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials.txt" "${AT[@]}" --trial-seals=60 --profile=tin >"$K" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials.txt" --name=Ash "${AT[@]}" --trial-seals=60 --profile=tin >"$K" 2>&1
   grep -q "\[input\] end" "$K" || fail "keyboard: the script did not finish"
   grep -q "\[sounding\] menu 'The Trial Gate - Lantern Trials'" "$K" || fail "keyboard: Up at the gate opened no board"
   grep -q "\[trial\] bought badge/seal for 20 seals" "$K" || fail "keyboard: nothing bought in the shop"
@@ -1376,7 +1378,7 @@ stage_trials-input() {
   sed '/\[input\] after-slash/q' "$R" | grep -q "\[trial\] board:" && fail "Up with Attack held (an up-slash) opened the board"
   ! grep -q "\[hint\]" "$R" || fail "restart: a hint card showed again: $(grep "\[hint\]" "$R" | head -2)"
   # Gamepad only.
-  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials_pad.txt" "${AT[@]}" --trial-seals=60 --profile=tin-pad >"$P" 2>&1
+  gd --quit-after 12000 -- --input-script="$ROOT/scripts/input/trials_pad.txt" --name=Ash "${AT[@]}" --trial-seals=60 --profile=tin-pad >"$P" 2>&1
   grep -q "\[input\] end" "$P" || fail "pad: the script did not finish"
   for w in "bought badge/seal" "opened trial-l-" "bell rung by me" "leaving"; do
     grep -q "\[trial\] $w" "$P" || fail "pad: no '$w'"
@@ -1389,7 +1391,7 @@ stage_trials-input() {
 
 stage_comfort-settings() {
   local A="$D/set.log" B="$D/check.log"
-  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/comfort.txt" --zone=hub --profile=comfort >"$A" 2>&1
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/comfort.txt" --name=Ash --zone=hub --profile=comfort >"$A" 2>&1
   grep -q "\[input\] end" "$A" || fail "the settings script did not finish"
   grep -q "\[prefs\] in effect: flashes=1.00 tracker=Auto hints=true colorblind=false .* revive_toggle=false" "$A" || fail "unexpected defaults"
   gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/comfort_check.txt" --zone=rootwound --profile=comfort >"$B" 2>&1
@@ -1407,7 +1409,7 @@ stage_dev-ui() {
   # scripts/input/dev_tools.txt logs the game's state (`[input] state <name>: ...`) around
   # everything it presses.
   local L="$D/dev.log"
-  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/dev_tools.txt" --zone=hub --profile=dev-ui >"$L" 2>&1
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/dev_tools.txt" --name=Ash --zone=hub --profile=dev-ui >"$L" 2>&1
   grep -q "\[input\] end" "$L" || fail "the script did not finish"
   st() { grep "\[input\] state $1:" "$L" | tail -1 | sed 's/.*: pos=/pos=/'; }
   place() { st "$1" | grep -oE "pos=[^ ]* facing=[^ ]* swings=[^ ]* screen=[^ ]*"; }
@@ -1460,7 +1462,7 @@ stage_options() {
   # Display, graphics, accessibility and gamepad options (docs/SETTINGS.md) set from the pause
   # menu's Settings, then a second launch logs what the engine has.
   local A="$D/set.log" B="$D/check.log"
-  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/options.txt" --zone=hub --profile=options >"$A" 2>&1
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/options.txt" --name=Ash --zone=hub --profile=options >"$A" 2>&1
   grep -q "\[input\] end" "$A" || fail "the options script did not finish"
   grep -q "\[settings\] Display settings kept" "$A" || fail "Keep did not keep the fit scaling"
   grep -q "\[settings\] no answer: reverting the display change" "$A" || fail "an unanswered window change was not reverted"
@@ -1760,7 +1762,7 @@ stage_lodge-eight() {
 stage_lodge-input() {
   local K="$D/kb.log" P="$D/pad.log"
   local G=(--zone=lodge-0 --lodge-give=oak_table:1,cushioned_chair:1)
-  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit.txt" "${G[@]}" --profile=lin >"$K" 2>&1
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit.txt" --name=Ash "${G[@]}" --profile=lin >"$K" 2>&1
   grep -q "\[input\] script done" "$K" || fail "keyboard: the script did not finish"
   grep -q "\[lodge\] edit mode on" "$K" || fail "keyboard: the ledger's Decorate did not open edit mode"
   grep -q "\[lodge\] edit view: hud=false quest_tracker=false skill_toasts=false" "$K" || { grep "edit view" "$K"; fail "keyboard: something covers the room while decorating"; }
@@ -1773,7 +1775,7 @@ stage_lodge-input() {
   grep -qE "\[lodge\] placed oak_table at [0-9]+,0 \(moved\)" "$K" || fail "keyboard: the table was not moved"
   grep -q "\[lodge\] stored oak_table" "$K" || fail "keyboard: Q did not store the table"
   grep -qE "\[lodge\] edit mode off: 5 pieces" "$K" || { grep "edit mode off" "$K"; fail "keyboard: Esc did not end edit mode with the table placed again"; }
-  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit_pad.txt" "${G[@]}" --profile=lin-pad >"$P" 2>&1
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit_pad.txt" --name=Ash "${G[@]}" --profile=lin-pad >"$P" 2>&1
   grep -q "\[input\] script done" "$P" || fail "pad: the script did not finish"
   grep -q "\[lodge\] palette 2 of 2 (+1)" "$P" && grep -q "\[lodge\] palette 1 of 2 (-1)" "$P" || fail "pad: RB / LB did not turn the palette"
   for w in "placed oak_table at" "flipped oak_table" "picked up oak_table" "stored oak_table"; do
@@ -1878,11 +1880,69 @@ stage_conveyor() {
   no_errors "$D/conveyor.log" || fail "errors in the conveyor run"
 }
 
+stage_join-fails() {
+  # `$L.log`: a launch that asks for a server at once (in real time: the network is).
+  local L SP TP MUTE SRV
+  direct() { # log script url flags...
+    local l="$1" f="$2" u="$3"
+    shift 3
+    URL=x gd --quit-after 9000 -- --connect="$u" --world=lamps --name=Ann "$@" --input-script="$ROOT/scripts/input/$f.txt" --profile="jf-$l" >"$D/$l.log" 2>&1
+  }
+  direct refused join_solo ws://127.0.0.1:1 &
+  direct name join_solo nobody.invalid:7777 &
+  direct pad join_pad ws://127.0.0.1:1 &
+  wait
+  grep -q "\[ui\] connect screen: Can't reach the server at 127.0.0.1:1\." "$D/refused.log" || fail "refused: no clear message"
+  grep -q "\[ui\] connect screen: There is no server called nobody.invalid:7777\." "$D/name.log" || fail "unknown name: no clear message"
+  [ "$(grep -c "\[ui\] connect screen: Can't reach" "$D/pad.log")" = 2 ] || fail "gamepad: Join world did not try again"
+  for L in refused name pad; do
+    grep -q "focus: .*'Play solo instead'" "$D/$L.log" || fail "$L: no way to 'Play solo instead'"
+    # The first game there is, and the same character.
+    [ "$(grep -c "Session started" "$D/$L.log")" = 1 ] && grep -q "Session started (solo) as Ann" "$D/$L.log" || fail "$L: 'Play solo instead' did not start one solo game as Ann"
+    [ "$(find "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_jf-$L" -name "*.json" | wc -l)" = 1 ] || fail "$L: more than one character"
+  done
+  # Something takes the connection and never says a word (the kernel accepts for it).
+  MUTE=$((PORT + 1))
+  python3 -c "import socket, time; s = socket.create_server(('127.0.0.1', $MUTE)); time.sleep(100)" &
+  SP=$!
+  start_server
+  SRV=$!
+  sed "s/@PORT@/$PORT/" "$ROOT/scripts/input/join_fails.txt" >"$D/join_fails.txt"
+  gd --quit-after 9000 -- --name=Ann --input-script="$D/join_fails.txt" --profile=jf-typed >"$D/typed.log" 2>&1 &
+  TP=$!
+  direct mute join_mute "127.0.0.1:$MUTE"
+  wait "$TP"
+  kill "$SP" 2>/dev/null
+  grep -q "\[ui\] connect screen: \"my friend's\" is not a server address" "$D/typed.log" || fail "garbage: no clear message"
+  grep -q "focus: .*(LineEdit) 'my friend's'" "$D/typed.log" || fail "the address was not kept"
+  grep -q "\[net\] connecting to ws://127.0.0.1:$PORT world 'lamps'" "$D/typed.log" || fail "the address put right was not tried with the world code kept"
+  grep -q "\[net\] zone welcome" "$D/typed.log" || fail "the address put right did not lead in"
+  [ "$(grep -c "Session started" "$D/typed.log")" = 1 ] || fail "not one game"
+  grep -q "focus: .*'Cancel'" "$D/mute.log" && grep -q "\[net\] joining cancelled" "$D/mute.log" || fail "no way out while connecting"
+  grep -q "\[ui\] connect screen: 127.0.0.1:$MUTE did not answer within 10 seconds" "$D/mute.log" || fail "a silent server was waited for without end"
+  ! grep -q "Session started" "$D/mute.log" || fail "a game started without the server"
+  # A server lost in play, and a Reconnect that fails: the player was playing, so the game goes on.
+  gd -- --connect="$URL" --world=jf --name=Ann --profile=jf-lost --input-script="$ROOT/scripts/input/reconnect.txt" >"$D/lost.log" 2>&1 &
+  TP=$!
+  for _ in $(seq 100); do grep -q "zone welcome" "$D/lost.log" 2>/dev/null && break; sleep 0.1; done
+  kill "$SRV"
+  wait "$TP"
+  sed -n '/\[ui\] reconnect to/,$p' "$D/lost.log" >"$D/lost.after"
+  grep -q "\[net\] disconnected: connect to .* failed" "$D/lost.after" || fail "lost: the Reconnect did not fail"
+  grep -q "\[status\] .* online=false" "$D/lost.after" || fail "lost: the game did not go on solo"
+  ! grep -q "\[ui\] connect screen" "$D/lost.log" || fail "lost: thrown out of the game"
+  for L in refused name pad typed mute lost; do
+    ! grep "\[ui-check\]" "$D/$L.log" | grep -v " 0 issue" || fail "$L: layout"
+    no_errors "$D/$L.log" || fail "errors in $L"
+  done
+}
+
 stage_reconnect() {
-  # Unreachable server: a plain message and the session continues offline.
+  # Never connected: the connect screen says why, and no game starts by itself (more: join-fails).
   gd --quit-after 400 -- --connect="ws://127.0.0.1:1" --world=rc --name=Ann --profile=rc0 >"$D/unreachable.log" 2>&1
   grep -q "Can't reach the server" "$D/unreachable.log" || fail "no clear message for an unreachable server"
-  grep -q "Session started (online)" "$D/unreachable.log" || fail "the session did not start offline"
+  grep -q "\[ui\] connect screen: Can't reach the server" "$D/unreachable.log" || fail "not back on the connect screen"
+  ! grep -q "Session started" "$D/unreachable.log" || fail "a game started without the server"
   # The server goes away mid-session and comes back: Esc -> Reconnect joins again.
   start_server
   local S1=$! G
@@ -2259,6 +2319,58 @@ stage_dev-net() {
   [ -z "$(ls "$D/xdg/data/godot/app_userdata/coop-action-rpg/devbots" 2>/dev/null)" ] || fail "the bots' files stayed behind"
   grep -q "\[dev\] error: bots: the connection is gone" "$C" || fail "bots without a connection: no clear message"
   no_errors "$A" && no_errors "$B" && no_errors "$C" || fail "errors in the logs"
+}
+
+stage_first-play() {
+  # The menus of a fresh install (docs/PLAYING.md#menus), each run in a user folder of its own.
+  local i UD=godot/app_userdata/coop-action-rpg
+  at() { # folder script flags... -> $D/<folder>.log
+    local d="$1" f="$2"
+    shift 2
+    (
+      export XDG_DATA_HOME="$D/$d" XDG_CONFIG_HOME="$D/$d" XDG_CACHE_HOME="$D/$d"
+      gd --quit-after 6000 -- "$@" --input-script="$ROOT/scripts/input/$f.txt" >"$D/$d.$f.log" 2>&1
+    )
+    no_errors "$D/$d.$f.log" || fail "errors in $d.$f"
+  }
+  at one first_play &
+  at two first_play &
+  wait
+  at pad first_play_pad
+  for i in one.first_play two.first_play pad.first_play_pad; do
+    [ "$(grep -c "\[game\] created character" "$D/$i.log")" = 1 ] || fail "$i: not one character made"
+    [ "$(find "$D/${i%%.*}/$UD/characters" -name "*.json" | wc -l)" = 1 ] || fail "$i: not one save"
+    grep -q "Session started (solo) as " "$D/$i.log" || fail "$i: did not lead into the game"
+  done
+  # An older install: the ready-made one, never played (a launch flag still makes it).
+  at old first_play --customise
+  at old first_play
+  grep -q "Session started (solo) as Wanderer" "$D/old.first_play.log" || fail "an older install's Wanderer does not play"
+  ! grep -q "created character" "$D/old.first_play.log" || fail "an older install got another character"
+  python3 - "$D" "$UD" <<'PY' || fail "the characters are not each of their own"
+import glob, json, sys
+d, ud = sys.argv[1:]
+who = {}
+for i in ("one", "two", "pad", "old"):
+    c = json.load(open(glob.glob(f"{d}/{i}/{ud}/characters/*.json")[0]))["character"]
+    who[i] = (c["name"], json.dumps([c["appearance"], c["dyes"]], sort_keys=True))
+print("   " + ", ".join(n for n, _ in who.values()))
+assert who["old"][0] == "Wanderer"
+assert len({look for _, look in who.values()}) == 4, "two look the same"
+assert all(who[i][0] not in ("", "Wanderer") for i in ("one", "two", "pad")), who
+PY
+  # Out of it again from either page.
+  at back first_play_back
+  [ "$(grep -c "\[creator\] left: nothing saved" "$D/back.first_play_back.log")" = 2 ] || fail "backing out did not lead back to the title"
+  grep -q "\[input\] focus: .*(LineEdit) 'Nobody'" "$D/back.first_play_back.log" || fail "one step back lost the name"
+  grep -q "\[input\] focus: .*(LineEdit) 'Nemo'" "$D/back.first_play_back.log" || fail "typing did not replace the name"
+  [ "$(grep "\[frontend\] screen" "$D/back.first_play_back.log" | tail -1)" = "[frontend] screen Title" ] || fail "backing out ended elsewhere"
+  [ -z "$(find "$D/back/$UD/characters" -name "*.json" 2>/dev/null)" ] || fail "backing out left a save"
+  # The second launch: the character select, and another character typed over the name offered.
+  at one first_play_again
+  sed -n '/screen Title/,$p' "$D/one.first_play_again.log" | grep "\[frontend\] screen" | sed -n 2p | grep -q Characters || fail "the second launch did not open the character select"
+  grep -q "Session started (solo) as Bramble" "$D/one.first_play_again.log" || fail "the name typed after a click is not the character's"
+  [ "$(find "$D/one/$UD/characters" -name "*.json" | wc -l)" = 2 ] || fail "not two characters now"
 }
 
 stage_first-minutes() {

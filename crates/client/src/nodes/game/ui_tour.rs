@@ -382,13 +382,22 @@ fn steps() -> Vec<Step> {
             g.show_play_menu();
         }),
         ("front_connecting", 30, |g| {
-            // (The documentation's addresses: nobody there.)
-            g.begin_join("ws://203.0.113.5:7777".into(), "lantern-friends".into());
+            // (A port of our own that takes the connection and says nothing.)
+            let Ok(l) = std::net::TcpListener::bind("127.0.0.1:0") else {
+                return;
+            };
+            if let Ok(a) = l.local_addr() {
+                g.begin_join(format!("ws://{a}"), "lantern-friends".into());
+            }
+            std::mem::forget(l);
         }),
         ("front_join_failed", 30, |g| {
             g.cancel_join();
             let url = "wss://relay.a-rather-long-name.example.com";
-            g.join_failed(crate::net::join_failure("timed out", url));
+            let text = crate::net::join_failure("timed out", url);
+            // (Twice in a frame: the fields of both screens want the focus, and it must settle.)
+            g.join_failed(text.clone());
+            g.join_failed(text);
         }),
         ("front_creator", 40, |g| g.show_creator()),
         ("front_creator_weapon", 30, |g| {

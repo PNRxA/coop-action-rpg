@@ -195,6 +195,21 @@ somebody alone only for zones they have been to. Alone in the tutorial, none sta
 - Side quests: Hask's **Many Lanterns** (complete a world event with a friend) and **Kindred
   Strikes** (5 combos), Pell's **Fair Exchange** (trade with a friend).
 
+## Joining, and losing, a server
+
+- The world is built after the server's `Welcome` (`nodes/game/joining.rs`); until then the player sees
+  "Connecting..." with a way out. So nobody plays, or earns anything, in a world that is then taken
+  away. Refused, unknown name, no address, silence (10 s from the first try to the welcome,
+  `net::CONNECT_TIMEOUT`), closed early, another version: back to the connect screen with what went
+  wrong and what to try (`net::join_failure`), the address and world code kept, and *Play solo
+  instead* with the same character. `--connect=` does the same. A cancelled attempt never says hello.
+- A connection lost in play goes on solo in the same world at once, with a message.
+- The pause menu's *Reconnect* builds the session first, as it always did, and connects behind it: if
+  that fails the player had been playing, so the game goes on solo and *Reconnect* is still there.
+  Only a refusal (the server was updated meanwhile) leads to the connect screen.
+
+Smoke stages: `join-fails`, `version-mismatch`, `reconnect`.
+
 ## Late join
 
 - **Mid-boss**: the boss state is in the enemy snapshot and the gate in the zone props (stage

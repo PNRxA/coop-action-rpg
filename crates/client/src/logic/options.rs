@@ -338,7 +338,14 @@ mod tests {
         assert_eq!(o.name.as_deref(), Some("Ada"));
         assert!(o.bot && !o.solo);
         assert_eq!(o.save_file_name(), "character_ab.json");
-        for skips in ["--solo", "--connect=h:1", "--name=Ada", "--customise", "--bot", "--ui-tour=x"] {
+        for skips in [
+            "--solo",
+            "--connect=h:1",
+            "--name=Ada",
+            "--customise",
+            "--bot",
+            "--ui-tour=x",
+        ] {
             assert!(LaunchOptions::parse([skips]).ready_made(), "{skips}");
         }
         assert!(!LaunchOptions::parse(["--profile=x", "--seed=7", "--zone=hub"]).ready_made());

@@ -8,12 +8,12 @@
 //! Screens are rebuilt on every change and grab focus deferred (see `menus.rs`).
 
 use coop_protocol::{EquipSlot, normalize_world_code};
+use godot::builtin::Side;
 use godot::classes::control::{LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::{
-    Button, ColorRect, Control, HBoxContainer, InputEvent, Label, LineEdit, PanelContainer, TextureRect,
-    VBoxContainer,
+    Button, ColorRect, Control, HBoxContainer, InputEvent, Label, LineEdit, PanelContainer,
+    TextureRect, VBoxContainer,
 };
-use godot::builtin::Side;
 use godot::global::HorizontalAlignment;
 use godot::prelude::*;
 
@@ -133,25 +133,35 @@ pub(super) fn backdrop(dim: f32) -> Gd<Control> {
 pub(super) fn types_at_once(edit: &Gd<LineEdit>) {
     let e = edit.clone();
     edit.signals().focus_entered().connect(move || {
-        if prefs::prompt_device() == Device::Keyboard {
-            let mut e = e.clone();
-            e.call_deferred("edit", &[]);
-            if e.is_select_all_on_focus() {
-                e.call_deferred("select_all", &[]);
-            }
+        if prefs::prompt_device() != Device::Keyboard {
+            return;
         }
+        let mut e = e.clone();
+        Callable::from_fn("types_at_once", move |_| {
+            // (`edit` takes the focus: two fields that both still want it, one of a screen being
+            // replaced, would pass it to and fro without end.)
+            if e.is_instance_valid() && e.has_focus() {
+                e.edit();
+                if e.is_select_all_on_focus() {
+                    e.select_all();
+                }
+            }
+        })
+        .call_deferred(&[]);
     });
     let e = edit.clone();
-    edit.signals().gui_input().connect(move |ev: Gd<InputEvent>| {
-        for (action, side) in [("ui_up", Side::TOP), ("ui_down", Side::BOTTOM)] {
-            if ev.is_action_pressed(action)
-                && let Some(mut to) = e.find_valid_focus_neighbor(side)
-            {
-                to.grab_focus();
-                e.clone().accept_event();
+    edit.signals()
+        .gui_input()
+        .connect(move |ev: Gd<InputEvent>| {
+            for (action, side) in [("ui_up", Side::TOP), ("ui_down", Side::BOTTOM)] {
+                if ev.is_action_pressed(action)
+                    && let Some(mut to) = e.find_valid_focus_neighbor(side)
+                {
+                    to.grab_focus();
+                    e.clone().accept_event();
+                }
             }
-        }
-    });
+        });
 }
 
 /// Footer hint: `[glyph] select  [glyph] back`.
@@ -163,7 +173,11 @@ pub(super) fn footer(root: &mut Gd<Control>) {
     root.add_child(&h);
 }
 
-pub(super) fn rig_preview(look: &coop_protocol::Appearance, scale: f32, feet: Vector2) -> Gd<AppearanceRig> {
+pub(super) fn rig_preview(
+    look: &coop_protocol::Appearance,
+    scale: f32,
+    feet: Vector2,
+) -> Gd<AppearanceRig> {
     let mut rig = AppearanceRig::new_alloc();
     rig.set_position(feet);
     rig.set_scale(Vector2::new(scale, scale));

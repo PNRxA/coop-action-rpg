@@ -54,10 +54,17 @@ never fights and nothing can hurt it. More: [COMPANIONS.md](COMPANIONS.md).
 ## Menus
 
 - **Title screen** -> **character select**: up to 8 save slots showing Combat / Total level,
-  title and a live paper-doll preview. Create -> name -> customise the look; delete asks to
-  confirm.
+  title and a live paper-doll preview. Delete asks to confirm.
+- **New character** (the first Play goes straight there): a name, then the look. Both come filled in
+  by chance, so pressing on makes somebody of your own; type over the name, or roll again with
+  *Another name* and *Another look* (*Randomise* on the look's page). Nothing is saved before *Done*;
+  Esc / B goes back a step.
 - **Play menu**: Solo; Host a new world (picks a shareable code); Join a world by code and
   server address.
+- **Connecting**: the game starts once the server has answered (at most 10 s; Cancel, Esc or B
+  gives up). If it can't be joined you are back at the play menu, told why, with the address and code
+  as you typed them and *Play solo instead* below. A connection lost while playing never stops
+  the game: it goes on solo, and the pause menu has *Reconnect*.
 - **Pause menu** (Esc / Start in game): resume, party (co-op), character, settings, **Help**,
   **I'm stuck**, return to title, quit. Menus pause the game only in solo; in co-op the world keeps
   running. *I'm stuck* takes you back to your last rest point (home to Lanternrest if you have none

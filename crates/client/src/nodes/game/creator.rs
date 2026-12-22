@@ -12,7 +12,8 @@ use godot::prelude::*;
 
 use super::Game;
 use super::frontend::{
-    FrontScreen, backdrop, footer, hbox, modal_frame, outlined, rig_preview, types_at_once, vbox, wide_button,
+    FrontScreen, backdrop, footer, hbox, modal_frame, outlined, rig_preview, types_at_once, vbox,
+    wide_button,
 };
 use crate::logic::bindings::Device;
 use crate::logic::character::Character;
@@ -134,14 +135,16 @@ impl Game {
         // It opens focused, and a click into a focused field would only place the cursor.
         let mut whole = true;
         let field = edit.clone();
-        edit.signals().gui_input().connect(move |ev: Gd<InputEvent>| {
-            let click = ev.try_cast::<InputEventMouseButton>();
-            if click.is_ok_and(|c| c.get_button_index() == MouseButton::LEFT && !c.is_pressed())
-                && std::mem::take(&mut whole)
-            {
-                field.clone().call_deferred("select_all", &[]);
-            }
-        });
+        edit.signals()
+            .gui_input()
+            .connect(move |ev: Gd<InputEvent>| {
+                let click = ev.try_cast::<InputEventMouseButton>();
+                if click.is_ok_and(|c| c.get_button_index() == MouseButton::LEFT && !c.is_pressed())
+                    && std::mem::take(&mut whole)
+                {
+                    field.clone().call_deferred("select_all", &[]);
+                }
+            });
         right.add_child(&edit);
         let mut rolls = hbox(4);
         for (text, f) in [
@@ -160,7 +163,11 @@ impl Game {
             theme::COL_DIM,
             8,
         ));
-        right.add_child(&outlined("Next: hair, face and colours.", theme::COL_DIM, 8));
+        right.add_child(&outlined(
+            "Next: hair, face and colours.",
+            theme::COL_DIM,
+            8,
+        ));
         let mut row = hbox(4);
         let mut next = wide_button("Next", 98.0);
         next.signals()
