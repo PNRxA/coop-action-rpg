@@ -2328,6 +2328,122 @@
   },
   {
    "id": 84,
+   "key": "plumb_mobile",
+   "name": "Plumb Mobile",
+   "cat": "Curios",
+   "w": 4,
+   "h": 4,
+   "mount": "ceiling",
+   "cost": 1,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "craft",
+    "skill": "anvilwork",
+    "station": "forge",
+    "level": 50,
+    "in": [
+     [
+      1113,
+      1
+     ],
+     [
+      1037,
+      3
+     ],
+     [
+      1005,
+      1
+     ]
+    ],
+    "coins": 180
+   },
+   "price": 0,
+   "blurb": "Three bobs and a star. Blow on it and wait; it always comes to the same opinion.",
+   "atlas": [
+    393,
+    181,
+    32,
+    32
+   ]
+  },
+  {
+   "id": 85,
+   "key": "upside_lamp",
+   "name": "Upside Lamp",
+   "cat": "Lights",
+   "w": 2,
+   "h": 3,
+   "mount": "small",
+   "cost": 2,
+   "func": null,
+   "light": [
+    250,
+    230,
+    170,
+    2
+   ],
+   "source": {
+    "kind": "craft",
+    "skill": "anvilwork",
+    "station": "forge",
+    "level": 50,
+    "in": [
+     [
+      1113,
+      1
+     ],
+     [
+      1037,
+      2
+     ],
+     [
+      1005,
+      2
+     ]
+    ],
+    "coins": 180
+   },
+   "price": 0,
+   "blurb": "It is the right way up. Ask anyone in Upside Row.",
+   "atlas": [
+    426,
+    181,
+    16,
+    24
+   ]
+  },
+  {
+   "id": 86,
+   "key": "level_scale",
+   "name": "Level Scale",
+   "cat": "Trophies",
+   "w": 4,
+   "h": 4,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    250,
+    230,
+    170,
+    2
+   ],
+   "source": {
+    "kind": "boss",
+    "boss": "counterpoise"
+   },
+   "price": 0,
+   "blurb": "It weighs nothing now, and is happier for it.",
+   "atlas": [
+    443,
+    181,
+    32,
+    32
+   ]
+  },
+  {
+   "id": 87,
    "key": "stand_lute",
    "name": "Wicklute on a Stand",
    "cat": "Functional",
@@ -2344,14 +2460,14 @@
    "price": 0,
    "blurb": "Up: play. The light in it is not a candle. Do not check.",
    "atlas": [
-    393,
+    476,
     181,
     16,
     24
    ]
   },
   {
-   "id": 85,
+   "id": 88,
    "key": "stand_whistle",
    "name": "Reed Whistle Rack",
    "cat": "Functional",
@@ -2368,14 +2484,14 @@
    "price": 0,
    "blurb": "Up: play. One reed, six holes, no excuses.",
    "atlas": [
-    410,
+    493,
     181,
     16,
     16
    ]
   },
   {
-   "id": 86,
+   "id": 89,
    "key": "stand_fiddle",
    "name": "Moth Fiddle Stand",
    "cat": "Functional",
@@ -2392,14 +2508,14 @@
    "price": 0,
    "blurb": "Up: play. Keep it away from the lamps. It drifts.",
    "atlas": [
-    427,
-    181,
+    1,
+    230,
     16,
     24
    ]
   },
   {
-   "id": 87,
+   "id": 90,
    "key": "stand_bars",
    "name": "Glowbars on a Stand",
    "cat": "Functional",
@@ -2416,14 +2532,14 @@
    "price": 0,
    "blurb": "Up: play. Hums a little when nobody is looking.",
    "atlas": [
-    444,
-    181,
+    18,
+    230,
     24,
     24
    ]
   },
   {
-   "id": 88,
+   "id": 91,
    "key": "stand_bellows",
    "name": "Bellowbox on a Stool",
    "cat": "Functional",
@@ -2440,14 +2556,14 @@
    "price": 0,
    "blurb": "Up: play. It sighs when you put it down.",
    "atlas": [
-    469,
-    181,
+    43,
+    230,
     16,
     24
    ]
   },
   {
-   "id": 89,
+   "id": 92,
    "key": "stand_drum",
    "name": "Hearth Drum Stand",
    "cat": "Functional",
@@ -2464,8 +2580,8 @@
    "price": 0,
    "blurb": "Up: play. Your neighbours already know.",
    "atlas": [
-    486,
-    181,
+    60,
+    230,
     16,
     24
    ]

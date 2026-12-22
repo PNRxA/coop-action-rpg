@@ -11,14 +11,14 @@ any time, with no lobby and no player cap.
 - Professions: mine, forage, fish and scrounge resource nodes with quick skill checks; cook, brew and smith at stations.
 - Instanced loot, eleven weapon classes (three of them shoot), abilities, relics and status effects.
 - A hub town with a merchant, forge, shared stash, daily bounties and a compendium.
-- Thirteen NPCs with dialogue, a 29-quest story in five acts, side quests, a quest log and a skippable tutorial.
-- Thirty-three zones across five biomes, four bosses, waypoints, secrets, gusts, updrafts and tides.
+- Fifteen NPCs with dialogue, a 37-quest story in six acts, side quests, a quest log and a skippable tutorial.
+- Forty zones across six biomes, five bosses, waypoints, secrets, gusts, updrafts, tides and places where weight comes loose.
 - The Sounding: a weekly-seeded endgame dive through remixed rooms with voted modifiers, solo or with friends.
 - Lantern Trials: short co-op challenge rooms (carry a lantern, paired plates, tethered foes) with ranks, a weekly featured trial and a seal shop ([docs/TRIALS.md](docs/TRIALS.md)).
 - Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses and shareable outfit codes, earned across the game.
-- Twenty [companions](docs/COMPANIONS.md) to find, name, dress and grow close to.
+- Twenty-two [companions](docs/COMPANIONS.md) to find, name, dress and grow close to.
 - Six [instruments](docs/INSTRUMENTS.md) you really play, alone or in time with friends, and tunes to collect.
 - Every binding can be remapped; keyboard and gamepad are both supported. Display, graphics and accessibility options: [docs/SETTINGS.md](docs/SETTINGS.md).
 

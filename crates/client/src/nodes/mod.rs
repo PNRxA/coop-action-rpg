@@ -17,6 +17,7 @@ pub mod enemy;
 pub mod fx;
 pub mod game;
 pub mod glyphs;
+pub mod hollow;
 pub mod hud;
 pub mod input_script;
 pub mod kit_fx;

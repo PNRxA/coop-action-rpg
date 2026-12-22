@@ -52,6 +52,10 @@ pub struct RelicBonuses {
     pub airborne_kindle: i32,
     /// More damage while in water deep enough to float in.
     pub water_damage_pct: i32,
+    /// More damage while loose weight works for you (`logic/weight.rs` `swings`).
+    pub weight_damage_pct: i32,
+    /// Percent less of the extra weight where it is heavy (capped at 80).
+    pub weight_ward_pct: i32,
     /// Haste after a kill, tenths of a second.
     pub kill_haste: i32,
     // ---- Skill-tree effects (see `EffectKind`) ----
@@ -147,6 +151,8 @@ impl RelicBonuses {
             EffectKind::WindWardPct => &mut self.wind_ward_pct,
             EffectKind::AirborneKindle => &mut self.airborne_kindle,
             EffectKind::WaterDamagePct => &mut self.water_damage_pct,
+            EffectKind::WeightDamagePct => &mut self.weight_damage_pct,
+            EffectKind::WeightWardPct => &mut self.weight_ward_pct,
             EffectKind::KillHaste => &mut self.kill_haste,
             EffectKind::WallJump => &mut self.wall_jump,
             EffectKind::DoubleJump => &mut self.double_jump,
@@ -238,6 +244,8 @@ impl RelicBonuses {
             wind_ward_pct,
             airborne_kindle,
             water_damage_pct,
+            weight_damage_pct,
+            weight_ward_pct,
             kill_haste,
             wall_jump,
             double_jump,
@@ -322,6 +330,7 @@ impl RelicBonuses {
         self.sell_bonus_pct = self.sell_bonus_pct.clamp(0, 100);
         self.hazard_ward_pct = self.hazard_ward_pct.clamp(0, 80);
         self.wind_ward_pct = self.wind_ward_pct.clamp(0, 80);
+        self.weight_ward_pct = self.weight_ward_pct.clamp(0, 80);
         self.airborne_kindle = self.airborne_kindle.clamp(0, 20);
         self.kill_haste = self.kill_haste.clamp(0, 40);
         self.swing_speed_pct = self.swing_speed_pct.clamp(0, 40);
@@ -355,21 +364,21 @@ impl RelicBonuses {
         pct
     }
 
-    /// [`Self::damage_pct`] with the water the player is in: relics that fight in the tide
-    /// count while it is deep enough to carry the body.
+    /// [`Self::damage_pct`] with where the player is: relics that fight in the tide count while
+    /// the water is deep enough to carry the body, the Plumb Bob while `loose` weight works for
+    /// him (`weight::swings`).
     pub fn damage_pct_in(
         &self,
         airborne: bool,
         hp_frac: f32,
         pogo: bool,
         water: crate::logic::tide::Water,
+        loose: bool,
     ) -> i32 {
-        let wet = if water.deep() {
-            self.water_damage_pct
-        } else {
-            0
-        };
-        self.damage_pct(airborne, hp_frac, pogo) + wet
+        let when = |on: bool, pct: i32| if on { pct } else { 0 };
+        self.damage_pct(airborne, hp_frac, pogo)
+            + when(water.deep(), self.water_damage_pct)
+            + when(loose, self.weight_damage_pct)
     }
 
     /// Ability cooldown after relics (seconds).
@@ -606,11 +615,17 @@ mod tests {
         // The Tide Gauge only counts in water deep enough to float in.
         use crate::logic::tide::{SWIM_DEPTH, Water};
         let g = bonuses(&[num("tide_gauge")]);
-        let at = |depth| g.damage_pct_in(false, 1.0, false, Water { depth });
+        let at = |depth| g.damage_pct_in(false, 1.0, false, Water { depth }, false);
         assert_eq!((at(0.0), at(SWIM_DEPTH - 1.0)), (100, 100));
         assert_eq!(at(SWIM_DEPTH), 135);
         let both = g.clone().merged(&bonuses(&[num("skyborn_feather")]));
         assert_eq!(both.water_damage_pct, 35, "survives merging with the trees");
+        // The Plumb Bob only while weight has come loose.
+        let p = bonuses(&[num("plumb_bob"), num("loose_thread")])
+            .merged(&bonuses(&[num("skyborn_feather")]));
+        let at = |loose| p.damage_pct_in(false, 1.0, false, Water::default(), loose);
+        assert_eq!((at(false), at(true)), (100, 135));
+        assert_eq!(p.weight_ward_pct, 70);
         assert!((b.cooldown(10.0) - 8.0).abs() < 1e-4);
         assert!((b.cost(40.0) - 30.0).abs() < 1e-4);
         assert!((b.status_secs(2.0) - 3.0).abs() < 1e-4);

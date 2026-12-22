@@ -43,9 +43,11 @@ pub use messages::{
 /// v18: ranged combat: `GameEvent::{ShotLoosed, ShotEnded}` (zone), `PlayerState::aim`.
 /// v19: companions: `Style::{companion_colour, companion_wears, companion_bond}`,
 /// `GameEvent::Companion` (zone).
-/// v20: instruments: `GameEvent::Music` (`MusicMsg`; to its `to` alone in any zone, else the
+/// v20: act 6 content, no message changed: the Sounding's room pool and rosters, which every
+/// client builds from the room's id alone, so mixed builds would stand in different rooms.
+/// v21: instruments: `GameEvent::Music` (`MusicMsg`; to its `to` alone in any zone, else the
 /// sender's zone), `ClientMsg::Clock` / `ServerMsg::Clock` (the server's clock to the millisecond).
-pub const PROTOCOL_VERSION: u16 = 20;
+pub const PROTOCOL_VERSION: u16 = 21;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;

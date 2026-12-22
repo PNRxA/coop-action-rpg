@@ -65,7 +65,7 @@ Nobody can hear another in the same instant over a network. So:
 - The written tunes are **rounds at one bar**: two who play the same sheet to the beat sound
   right to both. Who opens a sheet somebody is playing joins in at the same place.
 
-How it works (protocol v20):
+How it works (protocol v21):
 
 - `GameEvent::Music { to, msg }`: `Hold` (what is in the hands), `Notes`, `Beat`, `Tune` (which sheet,
   since which bar) in the sender's zone; `Give` to its `to` alone. The relay routes, nothing else.

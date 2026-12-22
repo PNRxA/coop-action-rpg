@@ -1,6 +1,6 @@
 """Lays the companions out: `companions/<id>.png` and `<id>_glow.png` (four colours of the four rows idle,
 move, happy, sleep: row = colour * 4 + row of companions_data.ROWS), `lodgings/naps.png`, and the anchors
-that companions.json carries. The drawings are in companions_a, _b, _tide, _c, _d and _naps.
+that companions.json carries. The drawings are in companions_a, _b, _tide, _c, _d, _dusk and _naps.
 """
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ import functools
 
 import artkit as kit
 from companions_data import COLOURS, COMPANIONS, ROWS
-from redraw import companions_a, companions_b, companions_c, companions_d, companions_naps, companions_tide
+from redraw import companions_a, companions_b, companions_c, companions_d, companions_dusk, companions_naps, companions_tide
 from redraw.companions_kit import CELL
 
 IDS = [row[0] for row in COMPANIONS]
-PETS = {cid: s for m in (companions_a, companions_b, companions_tide, companions_c, companions_d)
+PETS = {cid: s for m in (companions_a, companions_b, companions_tide, companions_c, companions_d, companions_dusk)
         for cid, s in m.PETS.items()}
 assert set(PETS) == set(companions_naps.NAPS) == set(IDS)
 

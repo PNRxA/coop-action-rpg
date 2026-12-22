@@ -514,7 +514,7 @@ pub enum GameEvent {
     Companion {
         act: u8,
     },
-    // ---- Instruments (protocol v20). Append new variants below; never reorder. ----
+    // ---- Instruments (protocol v21). Append new variants below; never reorder. ----
     /// Playing music (`docs/INSTRUMENTS.md`). With `to` it is delivered to that player alone, in
     /// any zone (a tune given); without, to the sender's zone. The relay looks at nothing else.
     Music {
@@ -820,7 +820,7 @@ pub enum ClientMsg {
     /// Move to another zone of the same world on this connection (in-place; no reconnect).
     /// Answered with `ServerMsg::ZoneWelcome`. Clients start in zone `""`.
     SetZone { zone: String },
-    // ---- Protocol v20 ----
+    // ---- Protocol v21 ----
     /// Asks for the server's clock (`ServerMsg::Clock`); `sent` comes back untouched.
     Clock { sent: f64 },
 }
@@ -869,7 +869,7 @@ pub enum ServerMsg {
     Bundle {
         frames: Vec<Vec<u8>>,
     },
-    // ---- Protocol v20 ----
+    // ---- Protocol v21 ----
     /// Answer to `ClientMsg::Clock`: the server's clock (Unix milliseconds) when it answered.
     Clock {
         sent: f64,

@@ -85,7 +85,7 @@ memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
-way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft and Glimmerdeep's east corridor
+way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
 stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
@@ -121,6 +121,7 @@ kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
 boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
 tide-walk|300||route bot down the Weeping Steps and through the Tidelocks (it swims, rides the tide up) into Wreckers' Row; the Soughing Throat's west door opens on the kill and leads down
+hollow-walk|300||route bot down the Loose Stair (light, heavy, turning hollows) to Riggers' Rest and on through Upside Row to the Slack Lines, waiting for the turns; the False Harbour's west door opens on the kill and leads down
 kind-wicklure|120||solo bot fights wicklures (disguised lanterns)
 kind-ballastback|120||solo bot fights ballastbacks (ricochet rolls)
 kind-knelljelly|120||solo bot fights knelljellies (toll rings)
@@ -130,6 +131,15 @@ kind-brinechoir|120||solo bot fights brinechoirs
 kind-ferrymaster|120||solo bot fights the Ferrymaster (the elite oarsman)
 boss4|360||the Falselight solo: intro, three phases, beam, flood, summons, victory, gate
 boss4-coop|420||the Falselight co-op: late joiner, authority quits mid-fight, phases agree
+kind-thudkin|120||solo bot fights thudkins (arcs onto a marked spot)
+kind-glintwing|120||solo bot fights glintwings (star-bolts at the farthest)
+kind-lacuna|120||solo bot fights lacunas (steps out beside it, cuts)
+kind-lintelhob|120||solo bot fights lintelhobs (armoured above and behind)
+kind-lodehulk|120||solo bot fights lodehulks (heavy feet, press rings)
+kind-splicer|120||solo bot fights splicers
+kind-assayer|120||solo bot fights the Assayer (the elite lacuna)
+boss5|360||the Counterpoise solo: intro, three phases, the arena tips and levels, summons, victory, gate
+boss5-coop|420||the Counterpoise co-op: late joiner, authority quits mid-fight, phases agree
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
@@ -143,7 +153,7 @@ trials-eight|300||eight players start the Tethered Hall together: tethers of fou
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
-critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Bell Deeps swept for 4 min, the four bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
+critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Long Plumb swept for 4 min, the five bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
 lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors; the owner comes back (a new id): the visitor follows to the new room
@@ -660,7 +670,7 @@ stage_cosmetics-coop() {
   local B=$!
   wait "$A" "$B"
   grep -q "\[cos-test\] look changed hat=[0-9]* companion=1" "$D/ca.log" || fail "Alpha did not dress up"
-  grep -q "\[net\] appearance changed: Alpha code=LB1-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
+  grep -q "\[net\] appearance changed: Alpha code=LB2-.* companion=1" "$D/cb.log" || fail "Bravo never got Alpha's new look"
   grep -q "\[cos-test\] remote companion seen species=1" "$D/cb.log" || fail "Bravo never saw Alpha's companion"
   grep -q "\[photo\] Alpha called a photo; posing" "$D/cb.log" || fail "Bravo did not pose for Alpha's group photo"
   grep -q "\[wardrobe\] wishlist + Alpha" "$D/cb.log" || fail "Bravo could not save Alpha's look to the wishlist"
@@ -994,7 +1004,8 @@ kind_stage() {
   echo "   $k: $(grep -c "\[combat\] kill e=" "$D/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$D/kind-$k.log")x"
 }
 for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper \
-    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster; do
+    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster \
+    thudkin glintwing lacuna lintelhob lodehulk splicer assayer; do
   eval "stage_kind-$k() { kind_stage $k; }"
 done
 
@@ -1071,6 +1082,7 @@ stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
 stage_boss2-coop() { boss_coop wraith_arena 68 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
+stage_boss5-coop() { boss_coop great_balance 100 counterpoise boss5; }
 
 stage_boss3() {
   # (At --hit-mul=90 she fell in some 35 blows, now and then before her first summon in every fight.)
@@ -1099,6 +1111,16 @@ stage_boss4() {
   no_errors "$D/boss4-in.log" || fail "errors on the way into the False Harbour"
 }
 
+stage_boss5() {
+  gd --quit-after 24000 -- --solo --bot --fight --zone=great_balance --hit-mul=99 --invulnerable --profile=boss5-solo >"$D/boss5-solo.log" 2>&1
+  for want in "\[boss\] intro 1 e=[0-9]* (The Counterpoise)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
+      "\[boss\] summoned [1-9]" "\[boss\] the balance tips: " "\[boss\] the balance is level" "\[boss\] victory over counterpoise e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss5)"; do
+    grep -q -- "$want" "$D/boss5-solo.log" || fail "solo Counterpoise: missing '$want'"
+  done
+  poses_held "$D/boss5-solo.log" || fail "the Counterpoise rests while winding up"
+  no_errors "$D/boss5-solo.log" || fail "errors in the solo Counterpoise fight"
+}
+
 stage_tide-walk() {
   local L="$D/tide-walk"
   # Down the terraces to the quay, through the Tidelocks on the tide, into Wreckers' Row; and
@@ -1115,6 +1137,26 @@ stage_tide-walk() {
   grep -q "\[tide\] turned" "$L.log" || fail "Slackwater walk: no tide turned"
   grep -q "entered weeping_steps from sough_arena" "$L-door.log" || fail "the Soughing Throat's west door does not lead down"
   no_errors "$L.log" && no_errors "$L-door.log" || fail "errors walking the Slackwater"
+}
+
+stage_hollow-walk() {
+  local L="$D/hollow-walk"
+  # Down the Loose Stair to Riggers' Rest and along Upside Row into the Slack Lines, floating and
+  # waiting for hollows to turn; and the way in: the False Harbour's west door opens on the
+  # Falselight's fall.
+  gd --quit-after 24000 -- --solo --bot --route=2,2,2 --invulnerable --zone=loose_stair --profile=smoke-hollow >"$L.log" 2>&1 &
+  local A=$!
+  gd --quit-after 24000 -- --solo --bot --fight --zone=false_harbour --hit-mul=400 --invulnerable --walk-to=90:10 --profile=smoke-hollow2 >"$L-door.log" 2>&1 &
+  wait "$A" $!
+  local want
+  for want in "entered riggers_rest from loose_stair" "entered upside_row from riggers_rest" "entered slack_lines from upside_row"; do
+    grep -q "$want" "$L.log" || fail "Plumbless walk: missing '$want'"
+  done
+  for want in light heavy "turned"; do
+    grep -q "\[hollow\] $want" "$L.log" || fail "Plumbless walk: missing '[hollow] $want'"
+  done
+  grep -q "entered loose_stair from false_harbour" "$L-door.log" || fail "the False Harbour's west door does not lead down"
+  no_errors "$L.log" && no_errors "$L-door.log" || fail "errors walking the Plumbless"
 }
 
 stage_gale-walk() {
@@ -1520,14 +1562,14 @@ stage_trials-pilot-lantern() {
 
 stage_critical-path() {
   # zone:level (balance.json zone_levels), the story's order; arenas end at the boss's fall.
-  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58"
+  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58 loose_stair:59 upside_row:61 slack_lines:62 long_plumb:64 great_balance:66"
   local zl z lv secs L bad=0
   echo "   zone level downs hits kills result"
   for zl in $Z; do
     z="${zl%%:*}"; lv="${zl##*:}"; L="$D/$z.log"
     # A boss gets 25 minutes: about six attempts of 3-4 minutes (the bosses' target: a
     # mediocre player wins within 3-6 attempts; docs/GAMEPLAY.md "Bosses, measured").
-    secs=240; case "$z" in *arena | false_harbour) secs=1500 ;; esac
+    secs=240; case "$z" in *arena | false_harbour | great_balance) secs=1500 ;; esac
     gd --quit-after 120000 -- --solo --zone="$z" --pilot --pilot-sweep=$secs --pilot-level="$lv" --pilot-seed="$lv" --profile="cp-$z" >"$L" 2>&1
     local over res
     over=$(grep -a "\[pilot\] sweep over" "$L" | tail -1)
@@ -1535,7 +1577,7 @@ stage_critical-path() {
     [ -n "$over" ] || res="no sweep (crash or hang)"
     # (A zone without foes, like the Cinder Lift's shaft, reports left=0 at once.)
     [ "$(grep -c "\[combat\] kill" "$L")" -ge 1 ] || echo "$over" | grep -q "left=0 " || res="${res/ok/}no kills"
-    case "$z" in *arena | false_harbour) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
+    case "$z" in *arena | false_harbour | great_balance) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
     no_errors "$L" >/dev/null || res="${res/ok/}errors"
     echo "   $z $lv $(echo "$over" | grep -o "downs=[0-9]*" | cut -d= -f2) $(echo "$over" | grep -o "hits=[0-9]*" | cut -d= -f2) $(grep -c "\[combat\] kill" "$L") $res"
     [ "$res" = ok ] || bad=$((bad + 1))
@@ -2147,12 +2189,13 @@ stage_rest-moment() {
   no_errors "$L" || fail "errors in the log"
 }
 
-# From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit).
+# From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit);
+# $7: frames it may take (3000).
 way_out() {
   local n="$1" zone="$2" x=$(($3 * 16 + 8)) y=$((($4 + 1) * 16)) how
   if [[ "$6" == *.txt ]]; then how=(--input-script="$ROOT/scripts/input/$6"); else how=(--bot --route-planned --route="$6"); fi
   # (By way of the hub: a bot that starts in the zone is out before the console puts it there.)
-  gd --quit-after 3000 -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
+  gd --quit-after "${7:-3000}" -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
     --console="god; tp $zone; goto $x $y; kill all; wait 0.5; kill all; goto $x $y" >"$D/$n.log" 2>&1
   no_errors "$D/$n.log" || fail "$n: errors in the log"
   [ "$(grep -c "\[dev\] moved to $x $y" "$D/$n.log")" = 2 ] || fail "$n: never stood at $3,$4 of $zone"
@@ -2184,6 +2227,13 @@ stage_way-out() {
   way_out bellows bellows_shaft 14 3 slag_galleries 2 &
   jobs+=($!)
   way_out glimmer glimmer_hall 72 24 hollow_drop 1 &
+  jobs+=($!)
+  for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
+  jobs=()
+  # (Both in the nets, 28 tiles under the way: up through a turning hollow, and a light one.)
+  way_out nets-turning slack_lines 28 51 upside_row 1 5400 &
+  jobs+=($!)
+  way_out nets-light slack_lines 98 51 long_plumb 2 &
   jobs+=($!)
   for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
 }

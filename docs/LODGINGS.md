@@ -70,16 +70,16 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (89)
+## Furnishings (92)
 
 | Source | Count | How |
 | --- | --- | --- |
 | Starter | 4 | every lodging starts with a cot, a stool, a crate and a tallow lamp |
 | Odile's quest *A Place of Your Own* | 5 | a table, a chair, a rug, a hanging lantern, a book nook |
 | Bram's cart (coins) | 41 | 50-640 coins; includes every functional piece |
-| Crafted | 19 | `furn_<key>` recipes, category *Furnishings*: 8 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
+| Crafted | 21 | `furn_<key>` recipes, category *Furnishings*: 10 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
-| Bosses | 4 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight |
+| Bosses | 5 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight, the Counterpoise |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |
 | Your instruments | 6 | a stand for each instrument you own, as soon as you own it ([INSTRUMENTS.md](INSTRUMENTS.md)) |
@@ -109,10 +109,10 @@ characters show what they already did. Up at the board lists them with their pla
 
 | Trophies | For |
 | --- | --- |
-| 4 | the first victory over each boss (`bosses_defeated`) |
+| 5 | the first victory over each boss (`bosses_defeated`) |
 | 3 | a Gold rank in each Lantern Trial (`trials.bests`) |
 | 4 | the Sounding: fathoms 5, 10, 15, 20 (`sounding.best`) |
-| 5 | compendium: every creature kind of acts 1-3, every kind of acts 4-5, 30 zones, 100 items, 25 recipes (the account's compendium) |
+| 6 | compendium: every creature kind of acts 1-3, every kind of acts 4-5, every kind of the Plumbless (act 6), 30 zones, 100 items, 25 recipes (the account's compendium) |
 | 3 | Total level 250, 500, 800 |
 | 4 | professions: 25 and 250 crafts, 100 and 1000 materials gathered (`prof`) |
 | 5 | co-op: a world event, ten world events, a trial cleared together, Kinship 25, a trial with four or more |
