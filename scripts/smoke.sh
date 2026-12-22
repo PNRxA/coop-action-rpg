@@ -1031,7 +1031,9 @@ boss_coop() { # zone hit-mul boss-id label
 
 # (Combo finishers made the party hit harder: --hit-mul keeps the fight longer than Alpha stays.)
 stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
-stage_boss2-coop() { boss_coop wraith_arena 98 kilnwraith boss2; }
+# (At --hit-mul=98 the three bots felled it within 2 s of Alpha leaving: one fight in three it
+# died first, and no hand-over happened during the fight.)
+stage_boss2-coop() { boss_coop wraith_arena 68 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
 
