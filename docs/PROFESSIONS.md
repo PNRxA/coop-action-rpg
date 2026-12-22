@@ -128,8 +128,8 @@ prof_craft_per_level x recipe level` (scaled with the skill like flat sources), 
   Slackwater Cordial (full heal), the Brine Bomb (chills) and the Coral Rust dye in Stillwork;
   three relics (Tide Gauge, Drowned Wick, Choir Pearl) at the forge.
 
-**Furnishings** (category *Furnishings*, `furn_<key>`): 17 lodging furnishings from existing
-materials, 6 at the forge (Anvilwork), 6 at the kitchen (Hearthcraft), 5 at the still
+**Furnishings** (category *Furnishings*, `furn_<key>`): 21 lodging furnishings from existing
+materials, 10 at the forge (Anvilwork), 6 at the kitchen (Hearthcraft), 5 at the still
 (Stillwork); they go into the crafter's lodging storage, never the bag ([LODGINGS.md](LODGINGS.md)).
 
 **Discovery**: recipes marked `note` are taught by Recipe Notes (enemy drops: 0.6%, elites and

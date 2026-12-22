@@ -63,8 +63,8 @@ changes how heavy a *player* is. Foes, loot and shots don't care.
 | --- | --- | --- | --- |
 | `loose_stair` | The Loose Stair | 59 | from the False Harbour's west door (opens once the Falselight is down). Teaches: a light hollow over a stair with a gap (nothing to fear below), a heavy one on flat ground, then a turning one with a bob to read. Thudkins, a glintwing. A shrine if the walk needs one. |
 | `riggers_rest` | Riggers' Rest | 60 | the rest stop: waypoint, shrine, camp-fire, Edda Trice; a rigger's loft of winches. No fights. |
-| `upside_row` | Upside Row | 61 | a street built head-down: walk on ceilings' undersides, doors overhead, climb through light hollows. Farthing is stuck up there. Lacunas, thudkins, a splicer. |
-| `slack_lines` | The Slack Lines | 62 | wide spans of rope and slab over the dusk, turning hollows between; falling is not death: ledges and a light hollow bring you back up. Glintwings, lintelhobs, splicers. Secret wall down to the Assay. |
+| `upside_row` | Upside Row | 61 | a street built head-down: walk on ceilings' undersides, doors overhead, climb through light hollows. Farthing is stuck up there. Lacunas, thudkins, two splicers. |
+| `slack_lines` | The Slack Lines | 62 | wide spans of rope and slab over the dusk, turning hollows between; falling is not death: ledges and a light hollow bring you back up. Glintwings, lintelhobs, splicers, two thudkins. Secret wall down to the Assay. |
 | `assay_room` | The Assay | 63 | optional, secret: where the plumbwrights weighed things. The Assayer, two chests. |
 | `long_plumb` | The Long Plumb | 64 | a deep shaft down along the greatest line, then two room-gated halls. Lodehulks, splicers, everything. A shrine before the boss. |
 | `great_balance` | The Great Balance | 66 | the boss's arena: The Counterpoise. |

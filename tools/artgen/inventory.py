@@ -29,7 +29,9 @@ ENEMY = {**dict.fromkeys(("shellgrub", "gloam_moth", "bloomspitter", "stonehorn"
          **dict.fromkeys(("anvilback", "slagworm", "cinderpot", "sparkmite", "kilnwraith"), "cinderworks"),
          **dict.fromkeys(("galeshrike", "reelhook", "cairnwarden", "hushpiper", "hushmote", "soughmother"), "galewell"),
          **dict.fromkeys(("wicklure", "ballastback", "knelljelly", "inkcuttle", "oarsman", "brinechoir", "ferrymaster",
-                          "falselight"), "slackwater")}
+                          "falselight"), "slackwater"),
+         **dict.fromkeys(("thudkin", "glintwing", "lacuna", "assayer", "lintelhob", "lodehulk", "splicer", "counterpoise"),
+                         "plumbless")}
 PROP = {**dict.fromkeys(("steam_vent", "steam_column", "conveyor", "furnace", "anvil_stack", "crucible", "chain_hoist",
                          "pipe_valve"), "cinderworks"),
         **dict.fromkeys(("gust_vane", "gust_streak", "updraft_grate", "updraft_column", "sounding_well", "windbanner",

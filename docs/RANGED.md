@@ -141,7 +141,7 @@ times what the pilot measured: `PLAY` (habits by family: zones, bosses, bosses f
 
 After a change to gear, trees or a boss (or when `the_model_says_what_the_pilot_measured` fails):
 
-1. `cargo build -p coop-client`, then with `B=shardcrown_arena:30,wraith_arena:42,sough_arena:50,false_harbour:58`:
+1. `cargo build -p coop-client`, then with `B=shardcrown_arena:30,wraith_arena:42,sough_arena:50,false_harbour:58,great_balance:66`:
    `OUT=m PLACES=$B WEAPONS=melee,bow,arbalest,sling RUNS=3 JOBS=3 scripts/ranged_measure.sh`; the
    same with `OUT=a WEAPONS=bow,arbalest,sling EXTRA=--pilot-afar`; and `OUT=z
    PLACES=rootwound:5,glimmer_hall:26,chime_spires:46` with all four. About 25 minutes on four cores.

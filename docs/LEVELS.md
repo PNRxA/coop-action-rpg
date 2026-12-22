@@ -229,8 +229,8 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   hanging houses, a light well, the upper street with a sill only a light hollow reaches, a turning
   well down: lacunas and thudkins in the open, a splicer beside each of two groups, a heavy low cellar
   with a chest; the Slack Lines (62) a shrine on the first pier, three spans (turning, turning half a
-  period later, light) between piers held by lintelhobs with splicers behind them, glintwings over the
-  gaps, ledges in every span back up from the nets, a secret wall to the Assay (63, the Assayer, two
+  period later, light) between piers held by lintelhobs with splicers behind them, two thudkins,
+  glintwings over the gaps, ledges in every span back up from the nets, a secret wall to the Assay (63, the Assayer, two
   chests); the Long Plumb (64) a shaft down past five great beads (light, then turning), a shrine at
   its foot, two room-gated halls (a lodehulk under a hung tower in a heavy strip; a turning hollow in
   the second); the Great Balance (66) the Counterpoise, the whole arena a `scale` hollow, six dormant

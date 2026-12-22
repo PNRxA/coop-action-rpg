@@ -579,9 +579,9 @@ before the cap pay far more for a bounty (`reward_coins_late`): they stand for e
   `assets/audio/sfx/manifest.json` with variation, pitch / volume jitter, polyphony limits and
   cooldowns; other players' and enemies' sounds are positional. Buses Master / Music / SFX / UI /
   Ambience (`default_bus_layout.tres`), volumes in Settings.
-- **Music**: exploration themes per biome (ruins, caverns, Cinderworks) crossfading to combat
-  music (enemies near / recent fighting), boss themes for all four bosses, and a
-  title theme.
+- **Music**: exploration themes per biome (ruins, caverns, Cinderworks, Galewell, Slackwater,
+  Plumbless) crossfading to combat music (enemies near / recent fighting), boss themes for all five
+  bosses, and a title theme.
 - **Ambience and effects**: ambience beds per biome (crossfaded when you change biome), a
   wall-slide loop, per-surface footsteps (stone, moss, crystal, iron) synced to the run cycle,
   and sounds for every enemy, hazard, boss move and the waypoints.

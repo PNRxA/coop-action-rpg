@@ -134,13 +134,13 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | oarsman, oarsman_wave | 31 frames + 4 fx | **done** | slackwater |
 | brinechoir, brinechoir_note, brinechoir_puff | 28 frames + 8 fx | **done** | slackwater |
 | ferrymaster, ferrymaster_lamp | 36 frames + 4 fx | **done** | slackwater |
-| thudkin, thudkin_wave | 27 frames + 4 fx | **done** | its own session |
-| glintwing, glintwing_bolt | 21 frames + 4 fx | **done** | its own session |
-| lacuna, lacuna_ring | 35 frames + 4 fx | **done** | its own session |
-| assayer, assayer_weight | 41 frames + 4 fx | **done** | its own session |
-| lintelhob | 27 frames | **done** | its own session |
-| lodehulk, lodehulk_ring | 27 frames + 5 fx | **done** | its own session |
-| splicer | 27 frames | **done** | its own session |
+| thudkin, thudkin_wave | 27 frames + 4 fx | **done** | plumbless |
+| glintwing, glintwing_bolt | 21 frames + 4 fx | **done** | plumbless |
+| lacuna, lacuna_ring | 35 frames + 4 fx | **done** | plumbless |
+| assayer, assayer_weight | 41 frames + 4 fx | **done** | plumbless |
+| lintelhob | 27 frames | **done** | plumbless |
+| lodehulk, lodehulk_ring | 27 frames + 5 fx | **done** | plumbless |
+| splicer | 27 frames | **done** | plumbless |
 
 ### Bosses
 
@@ -150,7 +150,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | kilnwraith, kilnwraith_bolt, kilnwraith_flame | 43 frames + 12 fx | **done** | cinderworks |
 | soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | **done** | galewell |
 | falselight, falselight_barnacle, falselight_flare, falselight_wave, falselight_beam_flash | 144 frames + 19 fx | **done** | slackwater |
-| counterpoise, counterpoise_weight, counterpoise_plumb, counterpoise_wave | 151 frames + 16 fx | **done** | its own session |
+| counterpoise, counterpoise_weight, counterpoise_plumb, counterpoise_wave | 151 frames + 16 fx | **done** | plumbless |
 
 ### Props
 
