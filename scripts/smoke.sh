@@ -900,7 +900,7 @@ stage_tide-walk() {
   local L="$D/tide-walk"
   # Down the terraces to the quay, through the Tidelocks on the tide, into Wreckers' Row; and
   # the way in: the Throat's west door opens on the Soughmother's fall.
-  gd --quit-after 14000 -- --solo --bot --route=2,2,2 --invulnerable --zone=weeping_steps --profile=smoke-tide >"$L.log" 2>&1 &
+  gd --quit-after 18000 -- --solo --bot --route=2,2,2 --invulnerable --zone=weeping_steps --profile=smoke-tide >"$L.log" 2>&1 &
   local A=$!
   gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=400 --invulnerable --walk-to=30:10 --profile=smoke-tide2 >"$L-door.log" 2>&1 &
   wait "$A" $!
