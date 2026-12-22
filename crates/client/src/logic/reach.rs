@@ -1093,6 +1093,74 @@ mod tests {
         assert!(bad.is_empty(), "soft locks:\n{}", bad.join("\n"));
     }
 
+    /// No room gate waits for a foe on its far side: from one of the zone's entries, with the
+    /// gate still shut, a player gets to the gate and to everything it counts.
+    #[test]
+    fn room_gates_can_be_opened_from_the_side_you_come_from() {
+        use crate::logic::zone::{EnemySpawn, GateTrigger, ZoneObject, room_cleared};
+        let (w, _) = world();
+        let mut bad = Vec::new();
+        for z in w.zones.values() {
+            let gates: Vec<(&ZoneObject, u8)> = z
+                .objects
+                .iter()
+                .filter_map(|o| match o.kind {
+                    ObjKind::Gate(GateTrigger::Room(n)) => Some((o, n)),
+                    _ => None,
+                })
+                .collect();
+            // In from either end, opening one gate after the other; one end must do.
+            let opens = |entry: &super::super::zone::ExitDef| {
+                let mut left = gates.clone();
+                loop {
+                    let mut g = ZoneGraph::new(z, MoveParams::default());
+                    for (o, _) in &left {
+                        for dy in 0..3 {
+                            g.c.block(o.cell.0, o.cell.1 - dy);
+                            if let Some(wet) = &mut g.wet {
+                                wet.block(o.cell.0, o.cell.1 - dy);
+                            }
+                        }
+                    }
+                    let r = g.explore(&[entry.arrival]);
+                    let foes = z.objects.iter().filter_map(|o| match &o.kind {
+                        ObjKind::Enemy(EnemySpawn { summon: false, .. }) => Some(o),
+                        _ => None,
+                    });
+                    let foes: Vec<&ZoneObject> = foes.collect();
+                    let before = left.len();
+                    left.retain(|(gate, n)| {
+                        let counted = foes.iter().filter(|f| {
+                            // (`room_cleared` alone says which foes a gate counts.)
+                            !room_cleared(gate.feet(), *n, &[(f.feet(), true)])
+                                && room_cleared(gate.feet(), *n, &[(f.feet(), false)])
+                        });
+                        let near = |c: (i32, i32), dx: i32, up: i32, down: i32| {
+                            r.spots.iter().any(|(x, y)| {
+                                (x - c.0).abs() <= dx && y - c.1 >= -up && y - c.1 <= down
+                            })
+                        };
+                        let mut all = near(gate.cell, 2, 1, 1);
+                        for f in counted {
+                            all &= near(f.cell, 5, 4, 10);
+                        }
+                        !all
+                    });
+                    if left.is_empty() {
+                        return true;
+                    }
+                    if left.len() == before {
+                        return false;
+                    }
+                }
+            };
+            if !gates.is_empty() && !z.exits.iter().any(opens) {
+                bad.push(z.id.clone());
+            }
+        }
+        assert!(bad.is_empty(), "room gates that can't open: {bad:?}");
+    }
+
     /// Every exit, chest, shrine, waypoint, lever and station of every real zone is reachable
     /// without double jump or wall jump (both are skill-tree unlocks).
     #[test]
