@@ -29,8 +29,8 @@ const RANGE: f32 = 420.0;
 const HOP: f32 = 52.0;
 const HOP_FAR: f32 = 96.0;
 const HOP_SPEED: f32 = 240.0;
-/// Once cornered it runs on past whoever chased it for this long.
-const PAST: f32 = 1.0;
+/// Once cornered it runs past whoever chased it, for this long at most.
+const PAST: f32 = 2.5;
 /// Seconds between being gone and not being there.
 const PUFF: f32 = 0.5;
 
@@ -271,7 +271,9 @@ fn flee(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 return halt(s);
             }
             let toward = (t.x - s.pos.x) * f32::from(b.facing) > 0.0;
-            if toward && b.mini.ready[0] <= 0.0 {
+            if !toward {
+                b.mini.ready[0] = 0.0;
+            } else if b.mini.ready[0] <= 0.0 {
                 // (What it senses ahead is still the other side: it goes on the next tick.)
                 b.facing = -b.facing;
                 return halt(s);

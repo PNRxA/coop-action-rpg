@@ -58,6 +58,8 @@ impl Bubble {
             let mut sp = s.sprite.clone();
             sp.set_scale(Vector2::new(1.4, 1.4));
             sp.set_material(&crate::nodes::lighting::unshaded_material());
+            // (Who is inside has to be seen.)
+            sp.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.6));
             node.add_child(&sp);
         }
         who.add_child(&node);
