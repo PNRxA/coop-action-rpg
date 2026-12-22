@@ -38,6 +38,13 @@ fonts cannot draw `outline_size` outlines; labels that set one also get the shad
 Nameplates sit on a dark strip as wide as the name (`theme::world_text_backing`, type
 `NameplateLabel`). Disabled buttons are the button art dimmed (no longer a near-invisible box).
 
+**Developer tools** (`nodes/game/dev/ui.rs`; [DEVTOOLS.md](DEVTOOLS.md)) are windows of the same
+kit on canvas layer 110, above every other one (layers from 100 on keep their size at any UI
+scale). Their text field always has the keyboard focus; rows and tabs are moved about in by the
+raw input of `nodes/dev_input.rs`, never by Godot's focus. The dev menu's list has as many row
+controls as fit and writes other text into them when it scrolls: use it as the model for lists
+of hundreds. The `DEV ...` marker of the cheats in effect sits above the quick bar.
+
 **Nameplates in a crowd** (`logic/nameplates.rs`, every 0.1 s): downed players and the nearest
 eight keep their names; a name that would overlap one already placed climbs up to two rows,
 else it hides (the health bar stays). Full names: the inspect panel and the party list.
@@ -65,8 +72,8 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    world-event tracker, the party list, toasts, the quest tracker, the feed. Fixed homes so they
    never collide: player frame top left, quest tracker under it, event tracker top centre with
    the toast column below it (`SkillToasts::set_top`), quest banners under the toasts, party
-   list top right, boss bar bottom centre, feed bottom left, quick bar bottom right, the
-   interaction prompt bottom centre with the hint card above it. The quest tracker folds to the
+   list top right, boss bar bottom centre, feed bottom left, quick bar bottom right
+   (the DEV marker above it), the interaction prompt bottom centre with the hint card above it. The quest tracker folds to the
    quest and its next step after 12 s without a change (Settings -> Quest tracker: Auto) and
    steps aside during a boss fight, a world event in the zone, a co-op window, the emote wheel
    or the chat line. Hint cards wait while anything more important is on screen. Menus,
@@ -102,7 +109,8 @@ off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its
 - `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, dialogue,
   every menu tab, a skill tree, the dressing room, every station, the world map, a waypoint
   menu, the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
-  emote wheel, chat, a hint card, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
+  emote wheel, chat, a hint card, every tab of the dev menu with searches, the
+  console with its log, help and options, the DEV marker, a trial's tracker and results, event results, a busy HUD with a boss bar, a world event, a party of eight, toasts, a
   quest banner and chat, the inspect panel on a made-up player beside us, and the lodging
 screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest tracker,
   quest banners and hint cards step aside while it is open), checks each and saves `DIR/<screen>.png` when there is a display.
@@ -112,7 +120,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (61 screens each).
+  issue. Result: 0 issues in each of the six runs (77 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` measures text contrast on captures (median and worst

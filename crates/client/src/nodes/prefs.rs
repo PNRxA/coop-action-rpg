@@ -56,6 +56,9 @@ fn pick_path() {
         }
     }
 }
+/// Actions and the events that trigger them.
+type TakenEvents = Vec<(StringName, Vec<Gd<InputEvent>>)>;
+
 const BASE: Vector2i = Vector2i::new(640, 360);
 
 thread_local! {
@@ -69,6 +72,9 @@ thread_local! {
     /// Rebinding: waiting for an input of this device; the captured bind lands in `CAPTURED`.
     static CAPTURE: Cell<Option<Device>> = const { Cell::new(None) };
     static CAPTURED: Cell<Option<CaptureResult>> = const { Cell::new(None) };
+    /// The developer tools have the input: every action's events, taken out of the input map.
+    static BLANKED: RefCell<Option<TakenEvents>> =
+        const { RefCell::new(None) };
     /// Frame the last capture ended (its key press must not also act as "back").
     static CAPTURE_END: Cell<u64> = const { Cell::new(0) };
 }
@@ -431,6 +437,9 @@ fn gd_event(b: Bind) -> Gd<InputEvent> {
 
 /// Rewrites the events of every action in [`ACTIONS`] (creating missing actions).
 pub fn apply_bindings() {
+    // Under the developer tools: the new bindings count once the map comes back.
+    let blanked = input_blanked();
+    restore_input();
     let mut map = InputMap::singleton();
     let s = get();
     for d in ACTIONS {
@@ -446,7 +455,78 @@ pub fn apply_bindings() {
             }
         }
     }
+    if blanked {
+        blank_input();
+    }
     bump();
+}
+
+/// Actions text fields work with (`LineEdit` asks the input map); the game polls none of them.
+fn is_text_action(name: &str) -> bool {
+    name.starts_with("ui_text_")
+        || matches!(
+            name,
+            "ui_cut" | "ui_copy" | "ui_paste" | "ui_undo" | "ui_redo" | "ui_swap_input_direction"
+        )
+}
+
+/// Takes the input away from the game and its menus: they poll actions
+/// (`Input.is_action_just_pressed`), which marking an event as handled does not stop, so every
+/// action loses its events until [`restore_input`]. What is held is let go.
+pub fn blank_input() {
+    if input_blanked() {
+        return;
+    }
+    let mut map = InputMap::singleton();
+    let mut input = godot::classes::Input::singleton();
+    let mut kept = Vec::new();
+    for name in map.get_actions().iter_shared() {
+        if is_text_action(&name.to_string()) {
+            continue;
+        }
+        let events: Vec<Gd<InputEvent>> = map.action_get_events(&name).iter_shared().collect();
+        map.action_erase_events(&name);
+        if input.is_action_pressed(&name) {
+            input.action_release(&name);
+        }
+        kept.push((name, events));
+    }
+    BLANKED.with(|b| *b.borrow_mut() = Some(kept));
+}
+
+pub fn restore_input() {
+    let Some(kept) = BLANKED.with(|b| b.borrow_mut().take()) else {
+        return;
+    };
+    let mut map = InputMap::singleton();
+    for (name, events) in kept {
+        for ev in events {
+            map.action_add_event(&name, &ev);
+        }
+    }
+}
+
+/// The developer tools have the input. For the few places that read keys without an action.
+pub fn input_blanked() -> bool {
+    BLANKED.with(|b| b.borrow().is_some())
+}
+
+/// Is `ev` (a press) one of the inputs bound to `action`? Reads the settings, so it works
+/// while the input map is blank.
+pub fn is_bound(action: &str, ev: &Gd<InputEvent>) -> bool {
+    let Some(got) = bind_of(ev, Device::Keyboard).or_else(|| bind_of(ev, Device::Gamepad)) else {
+        return false;
+    };
+    with(|s| {
+        s.controls
+            .get(action)
+            .is_some_and(|b| b.all().any(|x| x == got))
+    })
+}
+
+/// Settings -> Gameplay -> Developer tools.
+pub fn dev_tools() -> bool {
+    with(|s| s.dev.tools)
 }
 
 // -- window ---------------------------------------------------------------------------------
@@ -609,6 +689,31 @@ fn bind_of(ev: &Gd<InputEvent>, device: Device) -> Option<Bind> {
     }
 }
 
+/// The device an event comes from (`None`: mouse motion, a stick at rest).
+fn device_of(ev: &Gd<InputEvent>) -> Option<Device> {
+    if ev.clone().try_cast::<InputEventKey>().is_ok()
+        || ev.clone().try_cast::<InputEventMouseButton>().is_ok()
+    {
+        Some(Device::Keyboard)
+    } else if ev.clone().try_cast::<InputEventMouseMotion>().is_ok() {
+        None
+    } else if let Ok(m) = ev.clone().try_cast::<InputEventJoypadMotion>() {
+        (m.get_axis_value().abs() > 0.5).then_some(Device::Gamepad)
+    } else if ev.clone().try_cast::<InputEventJoypadButton>().is_ok() {
+        Some(Device::Gamepad)
+    } else {
+        None
+    }
+}
+
+/// Notes the device `ev` came from (the [`InputWatcher`] doesn't see what the developer tools
+/// keep to themselves).
+pub fn note_device(ev: &Gd<InputEvent>) {
+    if let Some(d) = device_of(ev) {
+        set_device(d);
+    }
+}
+
 /// Watches every input event: last used device, rebinding capture. Added once by `Game`.
 #[derive(GodotClass)]
 #[class(base = Node, init)]
@@ -619,19 +724,7 @@ pub struct InputWatcher {
 #[godot_api]
 impl INode for InputWatcher {
     fn input(&mut self, ev: Gd<InputEvent>) {
-        let device = if ev.clone().try_cast::<InputEventKey>().is_ok()
-            || ev.clone().try_cast::<InputEventMouseButton>().is_ok()
-        {
-            Some(Device::Keyboard)
-        } else if ev.clone().try_cast::<InputEventMouseMotion>().is_ok() {
-            None
-        } else if let Ok(m) = ev.clone().try_cast::<InputEventJoypadMotion>() {
-            (m.get_axis_value().abs() > 0.5).then_some(Device::Gamepad)
-        } else if ev.clone().try_cast::<InputEventJoypadButton>().is_ok() {
-            Some(Device::Gamepad)
-        } else {
-            None
-        };
+        let device = device_of(&ev);
         if let Some(want) = capturing() {
             let cancel = ev
                 .clone()

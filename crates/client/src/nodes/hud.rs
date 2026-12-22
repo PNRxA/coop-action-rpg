@@ -472,6 +472,11 @@ impl Hud {
         self
     }
 
+    /// Top edge of the quick bar (what sits above it starts there).
+    pub fn quickbar_top(&self) -> f32 {
+        self.quickbar.get_position().y
+    }
+
     /// Paper-doll look shown in the portrait.
     pub fn set_portrait(&mut self, look: &Appearance) {
         self.portrait_rig.bind_mut().set_appearance(look);

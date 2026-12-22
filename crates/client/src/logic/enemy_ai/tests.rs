@@ -1009,3 +1009,39 @@ fn a_solo_wipe_resets_the_boss_though_the_player_respawns_by_the_gate() {
     let (cues, _, _) = run_boss(&mut b, &mut sim, &[respawned], 1, 60 * 5, 0, 0);
     assert!(!cues.contains(&(Cue::Reset, 0)) && b.fight_active());
 }
+
+#[test]
+fn any_boss_can_be_skipped_to_any_phase() {
+    for def in catalog().kinds.iter().filter(|d| d.is_boss()) {
+        let phases = EnemyBrain::new(def, V2::ZERO, 20).phases();
+        assert_eq!(usize::from(phases), def.ai.boss.phase_thresholds.len() + 1);
+        for from in 0..=phases {
+            for n in 1..=phases {
+                let mut b = EnemyBrain::new(def, V2::ZERO, 20);
+                b.phase = from;
+                b.hp = 5;
+                b.before_phase(n);
+                b.events.clear();
+                assert_eq!(b.take_hit(1), HitResult::Damaged, "{} to {n}", def.key);
+                assert_eq!(b.phase, n, "{} from {from} to {n}", def.key);
+                let cue = if n == 1 { Cue::Intro } else { Cue::Phase };
+                assert!(
+                    b.events.contains(&BrainEvent::Cue { cue, arg: n }),
+                    "{}: no cue for phase {n}",
+                    def.key
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn an_exposed_enemy_takes_the_next_hit() {
+    for def in catalog().kinds.iter() {
+        let mut b = EnemyBrain::new(def, V2::ZERO, 5);
+        b.set_elite(Elite::Shielded);
+        b.expose();
+        let hit = b.take_hit_from(b.max_hp * 2, V2::new(0.0, -10.0));
+        assert_eq!(hit, HitResult::Killed, "{}", def.key);
+    }
+}

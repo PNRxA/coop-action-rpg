@@ -137,7 +137,15 @@ lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thou
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
+dev-character|180|core|developer tools: levels, items, kit, unlocks and quests set by commands; a snapshot brings everything back, also after a restart; automatic backup, export / import, test characters; god mode and one-hit kills in a fight; noclip through a wall
+dev-character-coop|180||developer tools with two players: the other one sees a changed level; loading a snapshot online reconnects with the old values
+dev-ui|150|core|developer tools with real keys, mouse and gamepad: the console on the title screen, the dev menu (search, run a row), Tab completion and history, a key bound to a command; no key, stick or click reaches the game while they are open and it takes input again after; rebinding; the pause-menu entry; switched off in Settings the keys are dead
+dev-zones|300|core|developer tools travel, and every area loads: tp into every zone, a trial of each kind (solo and party rules, a modifier), the Sounding (shallow, landing, deep), the lodging and its samples; no error or warning from any of them
+dev-world|300|core|developer tools solo: spawn and kill (elites too), a boss fight started, skipped through its phases and won, each world event started, advanced and ended, freeze, time scale, pause and step
+dev-coop|300||developer tools with friends: a non-authority's spawn runs on the authority and is seen by all, late joiners and the next authority have the same enemies, an event started by one is joined by the others, time scale only while alone, hostile lines are ignored
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
+dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
+dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
 "
 STAGE_GROUPS="core nightly full export perf measure"
 
@@ -1177,6 +1185,59 @@ stage_comfort-settings() {
   for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
 }
 
+stage_dev-ui() {
+  # scripts/input/dev_tools.txt logs the game's state (`[input] state <name>: ...`) around
+  # everything it presses.
+  local L="$D/dev.log"
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/dev_tools.txt" --zone=hub --profile=dev-ui >"$L" 2>&1
+  grep -q "\[input\] end" "$L" || fail "the script did not finish"
+  st() { grep "\[input\] state $1:" "$L" | tail -1 | sed 's/.*: pos=/pos=/'; }
+  place() { st "$1" | grep -oE "pos=[^ ]* facing=[^ ]* swings=[^ ]* screen=[^ ]*"; }
+  has() { [[ "$(st "$1")" == *"$2"* ]] || fail "$1: expected $2, got: $(st "$1")"; }
+  same() { [ -n "$(place "$1")" ] && [ "$(place "$1")" = "$(place "$2")" ] || fail "$3: $(st "$1") -> $(st "$2")"; }
+  grep -q "\[dev\] title works" "$L" || fail "the console did not run a line on the title screen"
+  grep -q "Session started (solo)" "$L" || fail "Enter did not reach the title screen after the console closed"
+  has menu "tool=menu"
+  grep -q "\[dev\] no aliases yet" "$L" || fail "a row of the dev menu did not run"
+  same start menu "keys reached the game under the dev menu"
+  has menu-closed "screen=none tool=none blank=false"
+  has inventory "screen=menu tool=none blank=false"
+  has console "tool=console"
+  same console console-keys "input reached the game under the console"
+  has console-keys "tool=console"
+  [ "$(grep -c "\[dev\] one two" "$L")" = 2 ] || fail "Tab completion, Enter and history (Up) did not run 'echo one two' twice"
+  same console console-closed "closing the console did something in the game (Esc must not pause)"
+  has console-closed "tool=none"
+  same console held "a key held since the console was open moved the player"
+  has moved "screen=none"
+  [ "$(st moved | grep -o "pos=[0-9-]*")" != "$(st held | grep -o "pos=[0-9-]*")" ] || fail "the game took no input after the console: $(st moved)"
+  [ "$(st moved | grep -o "swings=[0-9]*")" != "$(st held | grep -o "swings=[0-9]*")" ] || fail "no swing after the console: $(st moved)"
+  same run-stopped run-open "the player ran on under the console"
+  same run-stopped run-closed "the held key came back with the game"
+  grep -q "\[dev\] bound ran" "$L" || fail "a bound key did not run its command"
+  has pad-menu "tool=menu"
+  has pad-console "tool=console"
+  has pad-closed "screen=none tool=none blank=false"
+  [ "$(st pad-closed | grep -o "swings=[0-9]*")" = "$(st pad-menu | grep -o "swings=[0-9]*")" ] || fail "gamepad X reached the game"
+  sed -n '/\[lodge\] edit mode on/,/\[input\] console gone/p' "$L" | grep -q "\[lodge\] picked up" && fail "a click on the console picked up furniture"
+  sed -n '/\[input\] console gone/,$p' "$L" | grep -q "\[lodge\] picked up straw_cot" || fail "the lodging took no click after the console"
+  has home-again "screen=none tool=none blank=false"
+  has capture "tool=none"
+  has old-key "tool=none"
+  has new-key "tool=menu"
+  grep -q "\[settings\] 'Developer menu' -> F6" "$L" || fail "the dev menu could not be rebound"
+  grep -q "\[input\] focus: .*'Off'" "$L" || fail "Settings -> Gameplay -> Developer tools was not switched off"
+  has off-menu "tool=none blank=false"
+  has off-console "tool=none blank=false"
+  same held-still still-held "pause / freecam let the player move"
+  grep -q "\[dev\] switched off" "$L" || fail "switching the tools off cleared nothing"
+  has off-moved "screen=none"
+  [ "$(st off-moved | grep -o "pos=[0-9-]*")" != "$(st still-held | grep -o "pos=[0-9-]*")" ] || fail "the tools held the player after they were switched off: $(st off-moved)"
+  grep -q "clickon 'Developer tools': nothing visible" "$L" || fail "the pause menu still has the entry with the tools off"
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  no_errors "$L" || fail "errors in the developer-tools run"
+}
+
 stage_options() {
   # Display, graphics, accessibility and gamepad options (docs/SETTINGS.md) set from the pause
   # menu's Settings, then a second launch logs what the engine has.
@@ -1683,6 +1744,93 @@ stage_quest-open() {
   no_errors "$L" || fail "errors in the quest opening"
 }
 
+stage_dev-debug() {
+  # The console cannot save its settings here (a folder has its file's name): two warnings.
+  # (A user folder each: the engine's log file is in it.)
+  local U="$D/xdg/hub/godot/app_userdata/coop-action-rpg" z L
+  mkdir -p "$U/dev_console.json"
+  local ALL="view all on; waitfor reach 600; view net off; view net on; wait 3"
+  local OFF="view all off; freecam off; hud on; wait 0.2; view; echo stage done"
+  XDG_DATA_HOME="$D/xdg/hub" gd --quit-after 60000 -- --solo --zone=hub --perf-soak=5 --profile=dbg-hub --console="where; alias a echo; alias a echo; wait 1.2; log; $ALL; shot x; freecam on; hud off; wait 2; $OFF" >"$D/hub.log" 2>&1 &
+  local pids=($!)
+  XDG_DATA_HOME="$D/xdg/fight" gd --quit-after 40000 -- --solo --zone=rootwound --bot --fight --profile=dbg-fight --console="$ALL; wait 10; $OFF" >"$D/fight.log" 2>&1 &
+  pids+=($!)
+  XDG_DATA_HOME="$D/xdg/boss" gd --quit-after 40000 -- --solo --zone=shardcrown_arena --bot --fight --invulnerable --profile=dbg-boss --console="$ALL; waitfor boss 60; wait 15; $OFF" >"$D/boss.log" 2>&1 &
+  pids+=($!)
+  XDG_DATA_HOME="$D/xdg/trial" gd --quit-after 40000 -- --solo --zone=trial-l-1-5-0 --profile=dbg-trial --console="$ALL; $OFF" >"$D/trial.log" 2>&1 &
+  pids+=($!)
+  for z in hub fight boss trial; do
+    L="$D/$z.log"
+    for _ in $(seq 2000); do grep -q "^\[dev\] stage done" "$L" 2>/dev/null && break; sleep 0.1; done
+    grep -q "^\[dev\] stage done" "$L" || { grep "\[dev\]" "$L" | tail; fail "$z: the script did not finish"; }
+  done
+  sleep 1
+  kill "${pids[@]}" 2>/dev/null; wait "${pids[@]}" 2>/dev/null
+  for z in hub fight boss trial; do
+    L="$D/$z.log"
+    grep -q "\[dev\] reach of .*in reach" "$L" || fail "$z: no reach check"
+    grep -q "\[dev\] nothing is on (0 nodes left)" "$L" || fail "$z: nodes of the debug view stayed behind"
+    no_errors "$L" || fail "errors in $z"
+  done
+  L="$D/hub.log"
+  grep -q "\[dev\] error: shot: there is no picture without a window" "$L" || fail "shot without a window: no clear message"
+  grep -q "\[dev\] WARNING: .*could not save the console's settings.* (x2)" "$L" || { grep "\[dev\]" "$L" | head -20; fail "the engine's warnings did not reach the console (once, counted)"; }
+  grep "\[perf-soak\]" "$L" | tail -1 | grep -q "orphans=0 " || fail "orphan nodes"
+  for z in fight boss trial; do ! grep "\[dev\] error" "$D/$z.log" || fail "$z: a command failed"; done
+}
+
+stage_dev-net() {
+  start_server
+  local A="$D/ada.log" B="$D/bea.log" EV=--world-event=vigil@hub:100000:60 p i
+  gd -- --connect="$URL" --world=dev --zone=rootwound --name=Ada --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=dev-a >"$A" 2>&1 &
+  local PA=$!
+  for _ in $(seq 300); do grep -q "\[net\] zone welcome" "$A" && break; sleep 0.1; done
+  # Bea is not the authority: her hits and everyone's kills cross the bad connection.
+  gd -- --connect="$URL" --world=dev --zone=rootwound --name=Bea --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=dev-b \
+    --console="netsim 150 30 5; view net on; echo fight" >"$B" 2>&1 &
+  local PB=$! AID KA KB
+  for _ in $(seq 900); do
+    [ "$(grep -c "\[combat\] kill e=" "$B")" -ge 4 ] && break
+    sleep 0.1
+  done
+  AID=$(wid "$A")
+  sleep 2 # (what is still on its way)
+  kill "$PA"; wait "$PA" 2>/dev/null
+  grep -q "\[dev\] netsim: 150 ms +0-30, 5 % loss each way" "$B" || fail "netsim did not start"
+  # Every kill Ada resolved while Bea was there, Bea saw, the same and once.
+  grep -oE "\[combat\] kill e=.*auth=#$AID" "$B" | sort >"$D/b.kills"
+  grep -oE "\[combat\] kill e=.*auth=#$AID" "$A" | sort >"$D/a.kills"
+  echo "   kills: Ada $(wc -l <"$D/a.kills"), Bea $(wc -l <"$D/b.kills")"
+  [ "$(wc -l <"$D/b.kills")" -ge 3 ] || fail "too few shared kills"
+  [ -z "$(uniq -d "$D/b.kills")" ] || fail "Bea saw a kill twice"
+  [ -z "$(comm -13 "$D/a.kills" "$D/b.kills")" ] || fail "Bea saw kills the authority never made"
+  kills_consistent "$A" && kills_consistent "$B" || fail "kill numbering"
+  kill "$PB"; wait "$PB" 2>/dev/null
+
+  # Reconnect, then bots.
+  local C="$D/cyd.log"
+  gd -- --connect="$URL" --world=dev2 --zone=hub --name=Cyd --profile=dev-c \
+    --console="waitfor welcome; reconnect; where; bots 2 wander; waitfor bots 120; echo bots in; wait 2; bots 0; wait 2; where; disconnect; wait 0.5; bots 1; echo stage done" >"$C" 2>&1 &
+  local PC=$!
+  for _ in $(seq 1500); do grep -q "^\[dev\] stage done" "$C" && break; sleep 0.1; done
+  grep -q "^\[dev\] stage done" "$C" || { grep "\[dev\]" "$C" | tail; fail "the script did not finish"; }
+  for p in $(grep -o "starts (process [0-9]*" "$C" | grep -o "[0-9]*$"); do
+    i=$((${i:-0} + 1))
+    ! kill -0 "$p" 2>/dev/null || fail "bot process $p still runs"
+  done
+  [ "${i:-0}" -eq 2 ] || fail "two bots should have started, not ${i:-0}"
+  kill "$PC"; wait "$PC" 2>/dev/null
+  [ "$(grep -c "\[net\] zone welcome" "$C")" -eq 2 ] || fail "reconnect did not join again"
+  grep -q "\[dev\] bots: yes" "$C" || fail "the bots never showed up as players"
+  for p in 1 2; do
+    grep -q "\[net\] player joined: Devbot$p#" "$C" || fail "Devbot$p did not join"
+    grep -q "\[net\] player left: Devbot$p#" "$C" || fail "Devbot$p did not leave"
+  done
+  [ -z "$(ls "$D/xdg/data/godot/app_userdata/coop-action-rpg/devbots" 2>/dev/null)" ] || fail "the bots' files stayed behind"
+  grep -q "\[dev\] error: bots: the connection is gone" "$C" || fail "bots without a connection: no clear message"
+  no_errors "$A" && no_errors "$B" && no_errors "$C" || fail "errors in the logs"
+}
+
 stage_quest-ff() {
   local L="$D/quest-ff.log"
   gd --quit-after 200000 -- --solo --quest-ff --zone=hub --invulnerable --profile=smoke-qff >"$L" 2>&1
@@ -2156,6 +2304,160 @@ stage_coop-crowd() {
   for l in ca cb; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
+# Developer tools (docs/DEVTOOLS.md). Their scripts wait for zone changes and conditions
+# themselves; every line they print is in the log as `[dev] ...`.
+no_warnings() { # like no_errors, and no engine or game warning either
+  ! grep -E "ERROR|WARNING|panicked|SCRIPT ERROR" "$1"
+}
+dev_done() { # log -> the script ran to its end without an error of its own
+  grep -q "^\[dev\] finished" "$1" || { grep "^\[dev\]" "$1" | tail -5; return 1; }
+  ! grep "^\[dev\] error" "$1"
+}
+
+stage_dev-zones() {
+  local L="$D/zones.log"
+  gd --quit-after 14000 -- --solo --invulnerable --exec="$ROOT/scripts/input/dev_zones.txt" --profile=dev-zones >"$L" 2>&1
+  dev_done "$L" || fail "the travel script failed"
+  local N
+  N=$(grep -oE "^\[dev\] all [0-9]+ zones entered" "$L" | grep -oE "[0-9]+")
+  [ "${N:-0}" -ge 26 ] || fail "not every zone was entered ($N)"
+  [ "$(grep -cE "^\[dev\] zone [0-9]+/$N [a-z_]+ ok" "$L")" = "$N" ] || fail "a zone is missing from the list"
+  [ "$(grep -c "\[trial\] entered trial-" "$L")" -ge 4 ] || fail "not every trial was entered"
+  grep -q "\[trial\] started: Twinlock Vault - Thick Hide with 2 player(s)" "$L" || fail "the party rules did not hold alone"
+  grep -q "\[trial\] started: Tethered Hall with 1 player(s)" "$L" || fail "the Tethered Hall did not start"
+  for f in "fathom 1 (landing false)" "fathom 5 (landing true)" "fathom 21 (landing false)"; do
+    grep -qF "[sounding] $f" "$L" || fail "the Sounding: no $f"
+  done
+  grep -qE "\[sounding\] built sounding-.*mods \[.+,.+,.+,.+\]" "$L" || fail "a deep dive carries no modifiers"
+  grep -qE "\[lodge\] entered lodge-0 \(owner #0, mine" "$L" || fail "the own lodging was not entered"
+  [ "$(grep -cE "\[lodge\] entered lodge-ffffff0[0-2] \(owner #[0-9]+, [1-9]" "$L")" = 3 ] || fail "a sample room is missing or bare"
+  no_warnings "$L" || fail "errors or warnings loading the areas"
+  # The samples left the character's own room alone.
+  local S="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  ls "$S"/characters_dev-zones/*.json >/dev/null || fail "no save to check"
+  grep -qE '"(quilted_bed|ember_brazier)"' "$S"/characters_dev-zones/*.json && fail "a sample room got into the save"
+  echo "   $N zones"
+}
+
+stage_dev-world() {
+  local L="$D/world.log"
+  gd --quit-after 60000 -- --solo --invulnerable --exec="$ROOT/scripts/input/dev_world.txt" --profile=dev-world >"$L" 2>&1
+  dev_done "$L" || fail "the world script failed"
+  local e c n still
+  for e in 5000 5003 5005 5007; do
+    grep -q "\[combat\] kill e=$e " "$L" || fail "spawned enemy $e was not killed"
+  done
+  grep -q "\[enemies\] elite e=5007 .* stonehorn" "$L" || fail "the elite is not one"
+  # Frozen: the same place in every status line.
+  still=$(sed -n '/^\[dev\] frozen/,/^\[dev\] thawed/p' "$L" | grep "\[combat-status\]" | grep -oE "e5000:[^ ]*@[0-9,-]*" | tail -n +2)
+  [ "$(echo "$still" | wc -l)" -ge 2 ] || fail "no status lines while frozen"
+  [ "$(echo "$still" | sort -u | wc -l)" = 1 ] || fail "a frozen enemy moved ($still)"
+  sed -n '/^\[dev\] back/,$p' "$L" | grep -q "e5008:" || fail "spawned enemies were gone after leaving and coming back"
+  for c in "intro 1 e=3 " "phase 2 e=3 " "phase 3 e=3 " "victory over colossus e=3 first=true" "victory over colossus e=3 first=false"; do
+    grep -qF "[boss] $c" "$L" || fail "boss: no '$c'"
+  done
+  sed -n '/^\[dev\] outside/,/^\[dev\] inside/p' "$L" >"$D/outside.log"
+  grep -q "\[boss\] fight state e=50" "$D/outside.log" || fail "the boss spawned outside the arena did not fight"
+  grep -E "arena gate sealed|pulled into" "$D/outside.log" && fail "a spawned boss moved the arena's gate"
+  grep -q "\[dev\] Kilnwraith: phase 2 of" "$L" || fail "phase: the living spawned boss was not found"
+  grep -q "victory over kilnwraith" "$L" && fail "beating a spawned boss counted as beating the real one"
+  grep -qE "\[event\] finished slot=[0-9]+ kind=vigil why=goal done=true" "$L" || fail "the vigil did not reach its goal"
+  grep -qE "\[event\] finished slot=[0-9]+ kind=hunt why=goal done=true" "$L" || fail "the hunt did not reach its goal"
+  grep -qE "\[event\] finished slot=[0-9]+ kind=rush why=time" "$L" || fail "the glowfall was not ended"
+  [ "$(grep -c "\[event\] reward " "$L")" -ge 2 ] || fail "the events did not pay"
+  [ -z "$(grep -oE "\[event\] finished slot=[0-9]+" "$L" | sort | uniq -d)" ] || fail "an event was paid twice"
+  # Paused: no game time passes, but for the 300 frames stepped (5 s: 2 or 3 status lines).
+  sed -n '/^\[dev\] stopped/,/^\[dev\] stepping/p' "$L" | grep -q "\[status\]" && fail "the paused game ran on"
+  n=$(sed -n '/^\[dev\] stepping/,/^\[dev\] running/p' "$L" | grep -c "\[status\]")
+  [ "$n" -ge 2 ] && [ "$n" -le 3 ] || fail "stepping 300 frames ran $n status periods"
+  # Dev events leave no records behind.
+  grep -rqE '"period": *1[,} ]' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/" && fail "a dev event is still in the save"
+  no_errors "$L" || fail "errors in the world run"
+  # One line: an alias it defines itself, `title` and `play` in the same frame, a test save from
+  # the title screen; `advance` refuses the event that isn't running.
+  L="$D/line.log"
+  gd --quit-after 30000 -- --solo --invulnerable --zone=rootwound --profile=dev-line \
+    --console="alias shout \"echo heard\"; shout twice; event vigil start; waitfor event 600; event glowfall advance; event vigil advance; title; play; waitfor alive; title; testsave mid; waitfor alive; where; alias shout; echo finished; quit" >"$L" 2>&1
+  grep -q "^\[dev\] finished" "$L" || { grep "^\[dev\]" "$L" | tail; fail "the line did not run to its end"; }
+  grep -q "^\[dev\] heard twice" "$L" || fail "an alias could not be used in the line that defines it"
+  grep -q "^\[dev\] error: event: the one running is vigil" "$L" || fail "another event's name advanced the vigil"
+  grep -qE "^\[dev\] Lantern Vigil: [1-9][0-9]* of" "$L" || fail "the vigil did not advance"
+  [ "$(grep -c "Session started (solo)" "$L")" = 3 ] || fail "title; play or testsave on the title screen started no game"
+  grep -q "Session started (solo) as Dev Mid" "$L" || fail "testsave on the title screen played someone else"
+  [ "$(grep -c "^\[dev\] error" "$L")" = 1 ] || { grep "^\[dev\] error" "$L"; fail "unexpected errors"; }
+  no_errors "$L" || fail "errors in the one-line run"
+}
+
+dev_client() { # name log flags... -> DEV_PID
+  local name="$1" log="$2"
+  shift 2
+  gd -- --connect="$URL" --world=dev --zone=rootwound --name="$name" --invulnerable --profile="dev-$name" "$@" >"$log" 2>&1 &
+  DEV_PID=$!
+}
+stage_dev-coop() {
+  start_server
+  # Alpha is alone first: game speed is allowed, until somebody comes.
+  dev_client Alpha "$D/a.log" --console="waitfor welcome; pause; timescale 2"
+  local A=$DEV_PID
+  wait_log "$D/a.log" "^\[dev\] time x2" 300 || fail "Alpha could not change the game speed alone"
+  grep -q "^\[dev\] error: pause: only in a solo game" "$D/a.log" || fail "an online game was paused"
+  # Bravo does not run the enemies: the spawn goes to Alpha, both see the same.
+  dev_client Bravo "$D/b.log" --console="waitfor welcome; timescale 2; spawn shellgrub 3 elite; spawn anvilback 2; event vigil start; wait 600; echo waited"
+  local B=$DEV_PID
+  wait_log "$D/a.log" "^\[dev\] time x1: you are not alone" 300 || fail "Alpha's game speed did not go back when Bravo came"
+  wait_log "$D/b.log" "^\[dev\] error: timescale: only while nobody else" 300 || fail "the game speed was changed in company"
+  wait_log "$D/b.log" "^\[dev\] sent to Alpha" 100 || fail "Bravo's spawn was not sent to the authority"
+  wait_log "$D/b.log" "^\[dev\] enemy e=5004 anvilback seen" 300 || fail "Bravo does not see the enemies Bravo asked for"
+  wait_log "$D/a.log" "\[event\] joined slot=" 300 || fail "Bravo's event does not run for Alpha"
+  # Charlie comes late, with the tools off: the enemies are there, the event is not.
+  dev_client Charlie "$D/c.log" --no-dev-tools
+  local C=$DEV_PID
+  wait_log "$D/c.log" "^\[dev\] enemy e=5004 anvilback seen" 300 || fail "a late joiner does not see the spawned enemies"
+  # The authority goes: Bravo carries on with the same enemies.
+  stop_client "$A"
+  wait_log "$D/b.log" "took over authority" 300 || fail "Bravo did not take over"
+  # Delta joins under Bravo (whose own script still waits: Delta's lines don't), spawns, and kills everything there.
+  dev_client Delta "$D/d.log" --console="waitfor welcome; waitfor event 20; spawn gloam_moth 2; wait 2; kill; waitfor clear 5; echo finished"
+  local E=$DEV_PID
+  wait_log "$D/d.log" "\[event\] joined slot=" 300 || fail "a late joiner was not told about the event"
+  wait_log "$D/d.log" "^\[dev\] sent to Bravo" 300 || fail "Delta's spawn did not go to the new authority"
+  wait_log "$D/d.log" "^\[dev\] enemy e=5006 gloam_moth seen" 300 || fail "the new authority did not spawn"
+  wait_log "$D/d.log" "^\[dev\] finished" 300 || fail "Delta's script did not end"
+  grep -q "^\[dev\] > wait 600" "$D/b.log" || fail "Bravo's own script was not waiting"
+  [ "$(grep -oh "\[event\] joined slot=[0-9]*" "$D/a.log" "$D/b.log" "$D/d.log" | sort -u | wc -l)" = 1 ] || fail "the clients are in different events"
+  local l e p
+  for e in 5000 5001 5002 5003 5004 5005 5006; do
+    for l in b c d; do
+      wait_log "$D/$l.log" "\[combat\] kill e=$e n=1 " 25 || fail "$l did not see $e fall"
+    done
+  done
+  for l in b c d; do
+    grep -oE "^\[dev\] enemy e=500[0-4] [a-z_]+ seen" "$D/$l.log" | sort -u >"$D/$l.seen"
+  done
+  cmp -s "$D/b.seen" "$D/d.seen" && cmp -s "$D/b.seen" "$D/c.seen" || fail "Bravo, Charlie and Delta see different enemies"
+  # Echo sends lines no honest client sends: nobody is harmed, whatever their settings.
+  local spawned
+  spawned=$(grep -c "^\[dev\] spawned e=" "$D/b.log")
+  dev_client Echo "$D/e.log" --dev-hostile
+  local H=$DEV_PID
+  wait_log "$D/e.log" "hostile lines sent" 300 || fail "Echo sent nothing"
+  for l in b c d; do
+    wait_log "$D/$l.log" "^\[dev\] ignored a line from #" 300 || fail "$l did not refuse the hostile lines"
+  done
+  # (Two more status lines each: they still run, in the same zone.)
+  for l in b c d; do
+    e=$(grep -c "\[zone\] in=rootwound" "$D/$l.log")
+    for _ in $(seq 100); do [ "$(grep -c "\[zone\] in=rootwound" "$D/$l.log")" -ge $((e + 2)) ] && break; sleep 0.2; done
+    [ "$(grep -c "\[zone\] in=rootwound" "$D/$l.log")" -ge $((e + 2)) ] || fail "$l stopped or left after the hostile lines"
+    grep -q "\[game\] session ended" "$D/$l.log" && fail "a hostile line ended $l's game"
+  done
+  grep "^\[dev\] Echo:" "$D/c.log" && fail "a client with the tools off took a line"
+  [ "$(grep -c "^\[dev\] spawned e=" "$D/b.log")" = "$spawned" ] || fail "a hostile spawn went through"
+  for p in "$B" "$C" "$E" "$H"; do stop_client "$p"; done
+  for l in a b c d e; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  echo "   $(grep -c "ignored a line" "$D/b.log") hostile lines ignored by Bravo"
+}
+
 # ---------------------------------------------------------------------------------------------
 # Runner
 # ---------------------------------------------------------------------------------------------
@@ -2205,6 +2507,134 @@ stage_monkey-coop() {
   done
   grep -q "player joined: Monkey" "$D/m1.log" || fail "the clients never met"
   URL="" save_loads mk2 "$D/reload.log" || fail "a co-op monkey's save did not load cleanly"
+}
+
+stage_dev-character() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  local SAVE="$UD/characters_devc/dora.json" ACCT="$UD/characters_devc.account.json"
+  # 1. Everything set by commands, kept in a snapshot, then changed again.
+  cat >"$D/set.dev" <<'DEV'
+kit 26
+level 31
+spend
+skill stride 12
+seals 77
+equip gloamreap_scythe legendary 40
+give copper_ore 30
+relic ember_wick
+unlock dye/void
+unlock map
+quest shardcrown active 2
+quest hammer_proof done
+wait 2 # (milestones reached by all that pay their coins)
+coins 4321
+snapshot save kept
+level 3
+coins 1
+empty_bag
+unlock all
+quest shardcrown none
+DEV
+  gd --quit-after 900 -- --solo --zone=hub --name=Dora --profile=devc --exec="$D/set.dev" >"$D/set.log" 2>&1
+  grep -q "\[dev\] your save is backed up: .snapshot load auto-" "$D/set.log" || fail "no automatic backup before the first cheat"
+  for want in "Combat level 31" "wearing .*Gloamreap Scythe (item level 40)" "30 x Copper Ore" "shardcrown: step 2/" "hammer_proof: done" "saved .kept.: Dora, level 31, hub" "1 coins" "shardcrown: not started"; do
+    grep -q "\[dev\] $want" "$D/set.log" || { grep "\[dev\]" "$D/set.log"; fail "set: no '$want'"; }
+  done
+  ! grep -q '"coins": 4321' "$SAVE" || fail "the changes after the snapshot were not saved"
+  # 2. After a restart the snapshot brings all of it back, and quitting doesn't undo it.
+  cat >"$D/load.dev" <<'DEV'
+snapshot load kept
+waitfor alive
+export kept
+import kept.snapshot.json copy
+snapshot delete kept
+snapshot list
+DEV
+  gd --quit-after 400 -- --solo --zone=hub --profile=devc --exec="$D/load.dev" >"$D/load.log" 2>&1
+  grep -q "loaded .kept.: Dora, Combat 31" "$D/load.log" || { grep "\[dev\]" "$D/load.log"; fail "the snapshot did not load"; }
+  grep -q "imported .copy.: Dora, level 31" "$D/load.log" || fail "export / import"
+  [ -f "$UD/dev_snapshots/copy/character.json" ] && [ ! -e "$UD/dev_snapshots/kept" ] || fail "the snapshot folders are wrong"
+  back() { # file what...
+    local f="$1"; shift
+    local w
+    for w in "$@"; do grep -q -- "$w" "$f" || fail "not restored: $w ($f)"; done
+  }
+  back "$SAVE" '"coins": 4321' '"seals": 77' '"ilvl": 40' '"shardcrown"' '"hammer_proof"'
+  # What only the later changes had must be gone, in the account too.
+  ! grep -q "the_draught_below" "$SAVE" || fail "the later story survived the load"
+  grep -q '"hoarder"' "$ACCT" && fail "the account kept what was unlocked after the snapshot"
+  # 3. Another start: still there; the automatic backup is the character from before it all.
+  gd --quit-after 300 -- --solo --zone=hub --profile=devc --console="quests; snapshot list; testsave veteran; waitfor alive; testsave fresh; waitfor alive; level 9; testsave fresh; waitfor alive; testsave mid; waitfor alive" >"$D/again.log" 2>&1
+  grep -q "character 'Dora' (combat 31 " "$D/again.log" || fail "the loaded level was lost on a restart"
+  grep -q "\[dev\] shardcrown: step 2/" "$D/again.log" || fail "the loaded quest state was lost on a restart"
+  grep -qE "\[dev\] auto-[0-9-]+: Dora, level 1, hub" "$D/again.log" || fail "the automatic backup is not the character as it was"
+  for w in "playing Dev Veteran" "playing Dev Fresh, Combat 1" "playing Dev Mid, Combat 20" "Session started (solo) as Dev Mid"; do
+    grep -q "$w" "$D/again.log" || { grep "\[dev\]" "$D/again.log"; fail "test save: no '$w'"; }
+  done
+  sed '/playing Dev Veteran/q' "$D/again.log" | grep -q "\[dev\] your save is backed up" || fail "no backup of the real character before a test character"
+  grep -l '"slot": "dora"' "$UD"/dev_snapshots/auto-*/meta.json | xargs grep -l '"level": 31' >/dev/null || fail "that backup is not Dora as they are now"
+  grep -q '"coins": 4321' "$SAVE" || fail "a test character wrote over a real one"
+  # `reset` keeps the character as it is right before, not only as it was before the first cheat;
+  # without a backup nothing changes.
+  gd --quit-after 600 -- --solo --zone=hub --name=Rhea --profile=devr --console="level 7; level 40; reset confirm; waitfor alive; level 5; snapshot list; echo finished" >"$D/reset.log" 2>&1
+  dev_done "$D/reset.log" || fail "the reset script failed"
+  [ "$(grep -c "\[dev\] your save is backed up" "$D/reset.log")" = 2 ] || fail "reset: not one backup before the first cheat and one before the reset"
+  grep -qE "\[dev\] auto-[0-9-]+: Rhea, level 40, hub" "$D/reset.log" || fail "reset lost what came after the first cheat"
+  mv "$UD/dev_snapshots" "$UD/kept_snapshots"; : >"$UD/dev_snapshots"
+  gd --quit-after 300 -- --solo --zone=hub --profile=devr --console="level 60; reset confirm; testsave mid; echo finished" >"$D/nobackup.log" 2>&1
+  rm "$UD/dev_snapshots"; mv "$UD/kept_snapshots" "$UD/dev_snapshots"
+  [ "$(grep -c "\[dev\] error: nothing done, your save could not be backed up" "$D/nobackup.log")" = 3 ] || { grep "\[dev\]" "$D/nobackup.log"; fail "a command went on without its backup"; }
+  grep -qE "\[dev\] (Combat level|Rhea starts over|playing Dev)" "$D/nobackup.log" && fail "something changed without a backup"
+  # 4. A fight without, then with god mode; every hit kills; tonics don't run out.
+  gd --quit-after 3600 -- --solo --bot --fight --zone=rootwound --respawn=5 --profile=devf \
+    --console="kit 30; wait 25; echo SAFE; god; heal; infinite; onehit; nocooldown; wait 25; cheats off; echo END" >"$D/fight.log" 2>&1
+  sed -n '1,/\[dev\] SAFE/p' "$D/fight.log" | grep -q "\[combat\] hurt by" || fail "nothing hit the bot without god mode (no comparison)"
+  sed -n '/\[dev\] SAFE/,/\[dev\] END/p' "$D/fight.log" >"$D/safe.log"
+  grep -q "\[dev\] END" "$D/safe.log" || fail "the fight did not finish"
+  grep -qE "\[combat\] (hurt by|died|downed)|\[effect\] me dot" "$D/safe.log" && fail "god mode let something through"
+  [ "$(grep -c "\[combat\] kill e=" "$D/safe.log")" -ge 2 ] || fail "one-hit kills: too few kills"
+  # 5. Noclip: the bot steers down into the ground; off, it stands somewhere free again.
+  gd --quit-after 1200 -- --solo --bot --zone=hub --profile=devn --console="noclip; wait 12; noclip off; wait 1; echo OUT" >"$D/noclip.log" 2>&1
+  grep -q "\[dev\] out of the wall at" "$D/noclip.log" || { grep -E "\[dev\]|\[status\]" "$D/noclip.log"; fail "noclip did not go through anything"; }
+  grep -q "\[dev\] OUT" "$D/noclip.log" || fail "noclip run did not finish"
+  for l in set load again reset nobackup fight noclip; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_dev-character-coop() {
+  start_server
+  local C=(--connect="$URL" --world=devc --zone=hub)
+  gd --quit-after 20000 -- "${C[@]}" --name=Watcher --profile=dcw >"$D/w.log" 2>&1 &
+  local W=$!
+  wait_log "$D/w.log" "\[net\] welcome" 200 || fail "the watcher never joined"
+  cat >"$D/a.dev" <<'DEV'
+waitfor welcome
+level 26
+wait 2 # (the level's milestones pay their coins)
+coins 555
+snapshot save online
+wait 2
+level 5
+coins 1
+wait 2
+snapshot load online
+waitfor welcome
+echo BACK
+DEV
+  gd --quit-after 20000 -- "${C[@]}" --name=Changer --profile=dca --exec="$D/a.dev" >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/w.log" "ally Changer combat 26 " 300 || fail "the new level was not seen"
+  wait_log "$D/w.log" "ally Changer combat 5 " 300 || fail "the second level was not seen"
+  wait_log "$D/a.log" "\[dev\] BACK" 300 || { grep "\[dev\]" "$D/a.log"; fail "the snapshot did not load online"; }
+  [ "$(grep -c "\[net\] welcome" "$D/a.log")" -eq 2 ] || fail "loading online did not reconnect"
+  wait_log "$D/w.log" "player left: Changer" 100 || fail "the watcher did not see the reconnect"
+  local n=0
+  until [ "$(grep -c "ally Changer combat 26 " "$D/w.log")" -ge 2 ]; do
+    sleep 0.2; n=$((n + 1))
+    [ "$n" -lt 150 ] || fail "the restored level was not seen"
+  done
+  stop_client "$A"; stop_client "$W"
+  grep -q '"coins": 555' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_dca/changer.json" || fail "the restored coins were written over"
+  for l in a w; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 cleanup() {

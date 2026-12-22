@@ -15,6 +15,8 @@
 //! axis 0 -1.0 0.8       # gamepad axis 0 at -1.0 for 0.8 s, then back to 0
 //! type Hello there      # text: one key event per character (for LineEdits)
 //! shot title            # save <shots dir>/<nn>_title.png
+//! state before          # log (as "before") where the player is, their swings so far and
+//!                         # which screen and developer tool are open
 //! focus                 # log the control that has keyboard focus
 //! log any text          # print "[input] any text"
 //! video windowed 2        # settings: window mode (windowed|fullscreen|exclusive|maximized)
@@ -43,6 +45,8 @@ pub enum Step {
     Type(String),
     Shot(String),
     Focus,
+    /// Log the player's place and swings, and what is open.
+    State(String),
     Log(String),
     /// Window mode and windowed scale (through the saved settings, like the Video screen).
     Video(String, u8),
@@ -101,6 +105,7 @@ pub fn parse(text: &str) -> Result<Vec<Step>, String> {
             "type" => Step::Type(rest.to_owned()),
             "shot" => Step::Shot(first()?),
             "focus" => Step::Focus,
+            "state" => Step::State(rest.to_owned()),
             "log" => Step::Log(rest.to_owned()),
             "video" => Step::Video(first()?, num(1, Some(0.0))? as u8),
             "window" => Step::Window,
@@ -145,7 +150,7 @@ mod tests {
         let s = parse(
             "# hi\nwait 1.5\nkey Enter\nkey D 1.2 # hold\ndown Space\nup Space\npad 0\npad 1 0.5\n\
              paddown 9\npadup 9\naxis 0 -1 0.8\naxis 1 1\ntype Hello there\nshot title screen\n\
-             focus\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nclickon Play now\n\
+             focus\nstate a b\nlog hi there\nmouse 10 20\nclick 1 2\nclick 3 4 2\nclickon Play now\n\
              wheel -2\ncheck pause\nquit\n",
         )
         .unwrap();
@@ -166,6 +171,7 @@ mod tests {
                 Step::Type("Hello there".into()),
                 Step::Shot("title".into()),
                 Step::Focus,
+                Step::State("a b".into()),
                 Step::Log("hi there".into()),
                 Step::Mouse(10.0, 20.0),
                 Step::Click(1.0, 2.0, 1),

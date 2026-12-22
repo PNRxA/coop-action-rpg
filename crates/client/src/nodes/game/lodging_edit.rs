@@ -355,6 +355,18 @@ impl Game {
                 );
             }
         }
+        // The developer tools have the input. The mouse is read directly, so blanking the input
+        // map doesn't cover it: no click, and no jump of the cursor when they close.
+        if crate::nodes::prefs::input_blanked() {
+            if let (Some(e), Some(r)) = (&mut s.lodging.edit, &s.zone.root) {
+                e.buttons_prev = (true, true);
+                e.mouse = r
+                    .get_viewport()
+                    .map_or(Vector2::ZERO, |v| v.get_mouse_position());
+            }
+            self.lodging_edit_draw(s, dt);
+            return;
+        }
         // (The press that chose Decorate in the ledger's menu is still "just pressed" on the
         // first frame: it must not also take a piece or leave at once.)
         if s.lodging.edit.as_ref().is_some_and(|e| e.frames <= 1) {

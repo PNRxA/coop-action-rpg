@@ -25,6 +25,8 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Emote wheel (aim + confirm, or 1-0) | T | Left stick press |
 | Chat (Enter sends, Esc cancels) | Enter | - |
 | Inspect the nearest player | V | - |
+| Developer menu ([DEVTOOLS.md](DEVTOOLS.md)) | F1 | Pause menu -> Developer tools |
+| Developer console | ~ (the key left of 1) or F2 | Y in the developer menu |
 | Menus: move / select / back | arrows / Enter / Esc | D-pad / A / B |
 | Menus and stations: previous / next tab | Page Up / Page Down | LB / RB |
 
@@ -42,7 +44,8 @@ device you are using.
 - Esc is reserved for the pause menu.
 - Button prompts show keys or gamepad buttons for the device used last, or a fixed style chosen
   in **Settings -> Gameplay**.
-- While the chat line or the emote wheel is open, no gameplay input is read.
+- While the chat line or the emote wheel is open, no gameplay input is read. While the
+  developer menu or console is open, no input of any kind reaches the game.
 - Settings -> Controls also has the stick dead zone (5-60 %) and vibration strength (0-100 %);
   Settings -> Access makes reviving and the fishing reel tap-to-toggle
   ([SETTINGS.md](SETTINGS.md#controls-input-controls)).

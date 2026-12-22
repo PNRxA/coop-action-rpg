@@ -210,6 +210,15 @@ impl InputScript {
                     None => godot_print!("[input] focus: none"),
                 }
             }
+            Step::State(name) => {
+                let line = self
+                    .base()
+                    .get_parent()
+                    .and_then(|p| p.try_cast::<super::game::Game>().ok())
+                    .map(|g| g.bind().input_state_line())
+                    .unwrap_or_default();
+                godot_print!("[input] state {name}: {line}");
+            }
             Step::Log(text) => godot_print!("[input] {text}"),
             Step::Video(mode, scale) => {
                 use crate::logic::prefs::WindowMode;

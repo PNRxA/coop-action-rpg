@@ -20,6 +20,7 @@ pub mod cosmetic_catalog;
 pub mod cosmetics;
 pub mod crafting;
 pub mod detail;
+pub mod dev;
 pub mod display;
 pub mod econ;
 pub mod enemy_ai;
