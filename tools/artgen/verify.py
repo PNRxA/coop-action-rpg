@@ -470,6 +470,73 @@ for name, w, h in (("shell", 768, 368), ("trim", 768, 368), ("trophy_board", 128
     a = load(f"lodgings/{name}.png")
     if a.shape[:2] != (h, w):
         errs.append(f"lodgings/{name}.png: {a.shape[1]}x{a.shape[0]}, not {w}x{h}")
+# Companions (companions_art.py, redraw/companions_*.py): sheets of colours x rows, every frame drawn, colours
+# that differ, and anchors that lie on the creature; the accessories' cells.
+import companions_data as CD  # noqa: E402
+cj = jload("companions/companions.json")
+cw, ch = cj["cell"]
+nrow, ncol = len(CD.ROWS), max(n for _, n, _ in CD.ROWS)
+if co != [c[1] for c in CD.COMPANIONS]:
+    errs.append("cosmetics.json: companions out of date (run generate.py cos_catalog)")
+if cj["colours"] != CD.COLOURS or {k: (v["row"], v["frames"], v["fps"]) for k, v in cj["animations"].items()} != {
+        name: (r, n, fps) for r, (name, n, fps) in enumerate(CD.ROWS)}:
+    errs.append("companions.json: colours or rows differ from companions_data.py")
+if list(cj["anchors"]) != [c[0] for c in CD.COMPANIONS]:
+    errs.append("companions.json: anchors for other companions than companions_data.py has")
+for cid, *_, colours, _, _ in CD.COMPANIONS:
+    a, glow = load(f"companions/{cid}.png"), load(f"companions/{cid}_glow.png")
+    want = (nrow * CD.COLOURS * ch, ncol * cw, 4)
+    if a.shape != want or glow.shape != want:
+        errs.append(f"companions/{cid}: {a.shape[1]}x{a.shape[0]} (glow {glow.shape[1]}x{glow.shape[0]}), not {want[1]}x{want[0]}")
+        continue
+    if not np.isin(a[..., 3], (0, 255)).all():
+        errs.append(f"companions/{cid}.png: semi-transparent pixels")
+    lit = glow[..., 3] > 0
+    if (glow[lit] != a[lit]).any():
+        errs.append(f"companions/{cid}_glow.png: lit pixels that the sheet doesn't have")
+    looks = a.reshape(CD.COLOURS, nrow * ch, ncol * cw, 4)
+    glows = lit.reshape(CD.COLOURS, nrow * ch, ncol * cw)
+    solid = looks[0, ..., 3] > 0
+    for r, (name, n, _) in enumerate(CD.ROWS):
+        for c in range(n):
+            if not solid[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw].any():
+                errs.append(f"companions/{cid}.png: empty frame {name}/{c}")
+        first = [looks[0, r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] for c in range(n)]
+        if len({f.tobytes() for f in first}) < 2:
+            errs.append(f"companions/{cid}.png: {name} doesn't move")
+    for k in range(CD.COLOURS):
+        if (looks[k, ..., 3] != looks[0, ..., 3]).any():
+            errs.append(f"companions/{cid}.png: colour {k} has another outline than the first")
+        if colours[k][1] and not glows[k].any():
+            errs.append(f"companions/{cid}_glow.png: colour {k} gives light, but nothing is lit")
+        for j in range(k):
+            both = np.abs(looks[k].astype(int) - looks[j])[solid][:, :3].sum(axis=1)
+            if both.mean() < 40:           # summed over r, g, b, the ink line counted in
+                errs.append(f"companions/{cid}.png: colours {j} and {k} are hard to tell apart ({both.mean():.0f})")
+    for at, spots in cj["anchors"].get(cid, {}).items():
+        if len(spots) != nrow * ncol:
+            errs.append(f"companions.json: {cid}/{at}: {len(spots)} anchors for {nrow * ncol} frames")
+            continue
+        for k, (x, y) in enumerate(spots):
+            r, c = divmod(k, ncol)
+            ys, xs = np.nonzero(solid[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw])
+            if not (0 <= x < cw and 0 <= y < ch):
+                errs.append(f"companions.json: {cid}/{at} {k}: ({x}, {y}) is outside the cell")
+            elif np.maximum(np.abs(xs - x), np.abs(ys - y)).min() > 3:
+                errs.append(f"companions.json: {cid}/{at} {k}: ({x}, {y}) is off the creature")
+    if set(cj["anchors"].get(cid, {})) != {a[3] for a in CD.ACCESSORIES}:
+        errs.append(f"companions.json: {cid} lacks a place to wear things")
+aw, ah = cj["accessory"]["cell"]
+for name in ("accessories", "accessories_glow"):
+    a = load(f"companions/{name}.png")
+    if a.shape[:2] != (ah * len(CD.ACCESSORIES), aw * 4):
+        errs.append(f"companions/{name}.png: {a.shape[1]}x{a.shape[0]} for {len(CD.ACCESSORIES)} rows of 4 cells {aw}x{ah}")
+        continue
+    for r, (aid, *_) in enumerate(CD.ACCESSORIES):
+        full = [a[r * ah:(r + 1) * ah, c * aw:(c + 1) * aw, 3].any() for c in range(4)]
+        if not all(full) if name == "accessories" else any(full) != (aid in ("lantern", "sprig")):
+            errs.append(f"companions/{name}.png: {aid}: {full.count(True)} of 4 cells drawn")
+info.append(f"companions: {len(CD.COMPANIONS)} in {CD.COLOURS} colours, {len(CD.ACCESSORIES)} accessories")
 info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])} walls, {len(fd['floors'])} floors")
 
 # --- layouts, shared code, reproducibility -------------------------------------

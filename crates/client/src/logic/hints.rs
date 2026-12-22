@@ -201,8 +201,15 @@ pub const HINTS: &[Hint] = &[
         "companion",
         "Style",
         "Companions and outfits",
-        "Companions you earn follow you around; pick one, and save whole outfits, in the dressing room at the mirror or from Wardrobe.",
+        "Companions you meet follow you around; save whole outfits in the dressing room at the mirror or from Wardrobe.",
         false,
+    ),
+    h(
+        "companion_met",
+        "Style",
+        "Your companion",
+        "It grows fond of you as you play. Menu > Companions: name it, dress it. {move_up} pets it when you stand still; {emote} > Call companion brings it.",
+        true,
     ),
 ];
 

@@ -202,7 +202,7 @@ pub fn decode(code: &str) -> Result<Appearance, CodeError> {
         companion: r.get(5).ok_or(CodeError::Format)? as u8,
         badge: r.get(5).ok_or(CodeError::Format)? as u8,
         plate: r.get(4).ok_or(CodeError::Format)? as u8,
-        companion_name: String::new(),
+        ..Style::default()
     };
     look.sanitize();
     Ok(look)
@@ -233,7 +233,7 @@ mod tests {
             companion: 5,
             badge: 9,
             plate: 3,
-            companion_name: String::new(),
+            ..Style::default()
         };
         a
     }

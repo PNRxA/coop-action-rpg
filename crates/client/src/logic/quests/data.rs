@@ -122,6 +122,8 @@ pub enum Effect {
     /// Unlock an account title / dye.
     Title(String),
     Dye(String),
+    /// A companion joins the account (catalogue id).
+    Companion(String),
     /// End the first-run tutorial (finishes the onboarding quests without their rewards).
     SkipOnboarding,
 }

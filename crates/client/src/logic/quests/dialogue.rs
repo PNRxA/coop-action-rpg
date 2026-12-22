@@ -130,6 +130,34 @@ impl Run {
         self.go(cat, target, c.effects.clone())
     }
 
+    /// Whether picking choice `i` starts quest `quest`, at once or through the choices it leads to.
+    pub fn offers(&self, cat: &QuestCatalog, i: usize, quest: &str) -> bool {
+        let Some(d) = cat.dialogue(&self.id) else {
+            return false;
+        };
+        let starts = |e: &[Effect]| e.iter().any(|e| *e == Effect::Start(quest.to_owned()));
+        let Some(first) = d.lines.get(self.line).and_then(|l| l.choices.get(i)) else {
+            return false;
+        };
+        let (mut todo, mut seen) = (vec![first], Vec::new());
+        while let Some(c) = todo.pop() {
+            if starts(&c.effects) {
+                return true;
+            }
+            let Some(at) = c.goto.as_deref().and_then(|t| d.index_of(t)) else {
+                continue;
+            };
+            if !seen.contains(&at) {
+                seen.push(at);
+                if starts(&d.lines[at].effects) {
+                    return true;
+                }
+                todo.extend(&d.lines[at].choices);
+            }
+        }
+        false
+    }
+
     fn go(&mut self, cat: &QuestCatalog, target: Option<usize>, mut effects: Vec<Effect>) -> Moved {
         self.shown += 1;
         match target {

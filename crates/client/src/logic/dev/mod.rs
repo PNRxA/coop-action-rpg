@@ -8,11 +8,12 @@
 //! game's data and giving items ([`content`]), levels ([`grow`]), quest states
 //! ([`quest_setup`]), snapshots ([`snapshot`], [`test_saves`]), leaving `noclip` ([`fly`]), the debug
 //! view ([`debugview`]), the engine's log ([`englog`]), the simulated network ([`netsim`]), local
-//! bots ([`bots`]). What the commands do to the game is in `nodes/game/dev/`, next to each spec.
+//! bots ([`bots`]), companions ([`companion`]). What the commands do to the game is in `nodes/game/dev/`, next to each spec.
 
 pub mod bots;
 pub mod browse;
 pub mod cheats;
+pub mod companion;
 pub mod complete;
 pub mod content;
 pub mod debugview;

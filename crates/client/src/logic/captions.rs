@@ -33,6 +33,7 @@ pub fn caption(event: &str) -> Option<&'static str> {
         ev::ARBALEST_READY => "[a clunk: the arbalest is ready]",
         ev::QUIVER_EMPTY => "[a dry click: the quiver is empty]",
         ev::SHOT_HIT_SHIELD => "[a clank: a shot is turned aside]",
+        ev::COMPANION_NOSE => "[a soft chime: something hidden is near]",
         // (The Slackwater: the bell before the water rises.)
         "tide_bell" => "[a harbour bell: the tide turns]",
         _ if event.ends_with("_roar") => "[a boss roars]",
@@ -73,6 +74,7 @@ mod tests {
             ev::ARBALEST_READY,
             ev::QUIVER_EMPTY,
             ev::SHOT_HIT_SHIELD,
+            ev::COMPANION_NOSE,
         ] {
             assert!(caption(e).is_some(), "{e}");
         }
@@ -83,6 +85,8 @@ mod tests {
             ev::BOW_LOOSE,
             ev::SHOT_HIT_FLESH,
             ev::QUIVER_REFILL,
+            ev::COMPANION_CHIRP_SMALL,
+            ev::COMPANION_PET,
         ] {
             assert!(caption(e).is_none(), "{e}");
         }

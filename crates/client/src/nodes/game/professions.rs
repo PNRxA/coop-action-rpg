@@ -1243,7 +1243,11 @@ impl Game {
             self.on_gathered(s, &def.skill.clone(), *d, *n);
             if def.game == GameKind::Reel && Some(*d) == catch {
                 self.on_caught(s, *d);
+                self.companion_catch(s);
             }
+        }
+        if let Some((d, _)) = h.items.first() {
+            self.companion_harvest(s, *d);
         }
         if let Some(n) = s.prof.nodes.iter_mut().find(|n| n.id == node_id) {
             n.shown = None;

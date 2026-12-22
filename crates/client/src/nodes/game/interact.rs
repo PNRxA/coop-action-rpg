@@ -56,6 +56,7 @@ impl Game {
                 }
             }
         }
+        self.companion_candidates(s, &mut cands);
         let target = interact::pick(feet, facing, &cands);
         // Up is also the up-slash's and the shot's aim: `UpPress` tells which one this is.
         let i = Input::singleton();

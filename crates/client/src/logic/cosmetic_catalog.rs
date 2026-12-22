@@ -51,6 +51,10 @@ pub enum SourceKind {
     Sounding,
     /// The Lantern Trials' shop: bought with trial seals (`price`).
     Trial,
+    /// Hooked while fishing in a biome (`per_mille` per catch).
+    Catch,
+    /// World events seen through to their goal (`count`).
+    Event,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -78,6 +82,27 @@ pub struct Source {
     pub secret: Option<String>,
     #[serde(default)]
     pub price: Option<u32>,
+    /// Drops: only from these kinds of foe (`enemies.json` ids; empty = any).
+    #[serde(default)]
+    pub foes: Vec<u16>,
+}
+
+/// One colour of a companion.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct CompColour {
+    pub name: String,
+    #[serde(default)]
+    pub light: Option<[u8; 3]>,
+}
+
+/// Something small a companion can wear.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Accessory {
+    pub id: String,
+    pub num: u8,
+    pub name: String,
+    /// Which anchor of the companion it sits on: `head` or `neck`.
+    pub at: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -136,6 +161,24 @@ pub struct CosExtra {
     /// Stances: animation row.
     #[serde(default)]
     pub row: Option<String>,
+    // Companions (docs/COMPANIONS.md): home, the act they belong to, how they move, how big their
+    // voice is (`small` / `mid`), what they do, their colours, the accessories bonding brings.
+    #[serde(default)]
+    pub biome: Option<String>,
+    #[serde(default)]
+    pub act: u8,
+    #[serde(default)]
+    pub flies: bool,
+    #[serde(default)]
+    pub size: Option<String>,
+    #[serde(default)]
+    pub perk: Option<super::companion::Perk>,
+    #[serde(default)]
+    pub colours: Vec<CompColour>,
+    #[serde(default)]
+    pub wears: Vec<String>,
+    #[serde(default)]
+    pub blurb: String,
 }
 
 impl CosExtra {
@@ -167,6 +210,9 @@ pub struct Catalog {
     pub sets: Vec<CosSet>,
     pub patterns: Vec<CosExtra>,
     pub companions: Vec<CosExtra>,
+    /// What companions wear.
+    #[serde(default)]
+    pub accessories: Vec<Accessory>,
     pub badges: Vec<CosExtra>,
     pub plates: Vec<CosExtra>,
     pub stances: Vec<CosExtra>,
@@ -253,6 +299,14 @@ impl Catalog {
 
     pub fn extra(&self, kind: Extra, num: u8) -> Option<&CosExtra> {
         self.extras(kind).iter().find(|e| e.num == num)
+    }
+
+    pub fn accessory(&self, num: u8) -> Option<&Accessory> {
+        self.accessories.iter().find(|a| a.num == num)
+    }
+
+    pub fn accessory_by_id(&self, id: &str) -> Option<&Accessory> {
+        self.accessories.iter().find(|a| a.id == id)
     }
 
     pub fn set(&self, id: &str) -> Option<&CosSet> {
@@ -427,6 +481,43 @@ pub fn roll_drop(acct: &mut Account, biome: &str, roll: u32) -> Option<Earned> {
         key,
         name: it.name.clone(),
     })
+}
+
+/// Companions a kill of `foe` in `biome` may leave behind, still unmet: (id, per mille).
+pub fn companion_drops<'a>(
+    acct: &'a Account,
+    biome: &'a str,
+    foe: u16,
+) -> impl Iterator<Item = (&'static str, u32)> + 'a {
+    companion_sources(acct, SourceKind::Drop)
+        .filter(move |s| s.1.biome.as_deref() == Some(biome) && s.1.foes.contains(&foe))
+        .map(|(id, s)| (id, s.per_mille.unwrap_or(10)))
+}
+
+/// Companions a catch in `biome` may bring up, still unmet: (id, per mille).
+pub fn companion_catches<'a>(
+    acct: &'a Account,
+    biome: &'a str,
+) -> impl Iterator<Item = (&'static str, u32)> + 'a {
+    companion_sources(acct, SourceKind::Catch)
+        .filter(move |s| s.1.biome.as_deref() == Some(biome))
+        .map(|(id, s)| (id, s.per_mille.unwrap_or(10)))
+}
+
+fn companion_sources(
+    acct: &Account,
+    kind: SourceKind,
+) -> impl Iterator<Item = (&'static str, &'static Source)> + '_ {
+    catalog()
+        .companions
+        .iter()
+        .filter(move |e| e.source.kind == kind && !extra_unlocked(acct, Extra::Companion, e))
+        .map(|e| (e.id.as_str(), &e.source))
+}
+
+/// A world event was seen through to its goal.
+pub fn grant_event(acct: &mut Account) -> Vec<Earned> {
+    grant_where(acct, |s| s.kind == SourceKind::Event)
 }
 
 /// Grants an unlock key directly (shop purchase, crafting, quest scripting). True if new.

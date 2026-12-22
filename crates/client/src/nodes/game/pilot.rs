@@ -507,7 +507,11 @@ impl Game {
             swinging: p.swing_age().is_some(),
             foes,
             allies,
-            prompt: s.interact.target.is_some(),
+            // (Its own companion is always there; petting it stops nothing.)
+            prompt: s
+                .interact
+                .target
+                .is_some_and(|t| t.source != crate::logic::interact::Source::Companion),
             abilities: self
                 .character
                 .kit

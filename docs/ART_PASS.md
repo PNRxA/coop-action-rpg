@@ -71,7 +71,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Icons | 32 | 32 |
 | Title screen | 1 | 1 |
 | Effects | 85 | 85 |
-| Companions | 12 | 12 |
+| Companions | 21 | 21 |
 | Lodgings | 5 | 5 |
 
 ### Tilesets
@@ -430,18 +430,27 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| breath_wisp | 8 frames + glow | **done** | effects |
-| drowned_wisp | 8 frames + glow | **done** | effects |
-| ember_newt | 8 frames + glow | **done** | effects |
-| fathom_ray | 8 frames + glow | **done** | effects |
-| ferry_crab | 8 frames + glow | **done** | effects |
-| glow_moth | 8 frames + glow | **done** | effects |
-| ink_bat | 8 frames + glow | **done** | effects |
-| lantern_jelly | 8 frames + glow | **done** | effects |
-| moss_sprite | 8 frames + glow | **done** | effects |
-| pebble_snail | 8 frames + glow | **done** | effects |
-| potlid_crab | 8 frames + glow | **done** | effects |
-| spark | 8 frames + glow | **done** | effects |
+| accessories (bow, bell, lantern, scarf, sprig, crown) | 6 x 4 frames + glow | **done** | effects |
+| breath_wisp | 16 frames x 4 colours + glow | **done** | effects |
+| crumb_mouse | 16 frames x 4 colours + glow | **done** | effects |
+| drowned_wisp | 16 frames x 4 colours + glow | **done** | effects |
+| ember_newt | 16 frames x 4 colours + glow | **done** | effects |
+| fathom_ray | 16 frames x 4 colours + glow | **done** | effects |
+| ferry_crab | 16 frames x 4 colours + glow | **done** | effects |
+| geode_urchin | 16 frames x 4 colours + glow | **done** | effects |
+| glow_moth | 16 frames x 4 colours + glow | **done** | effects |
+| ink_bat | 16 frames x 4 colours + glow | **done** | effects |
+| lamp_bearer | 16 frames x 4 colours + glow | **done** | effects |
+| lantern_jelly | 16 frames x 4 colours + glow | **done** | effects |
+| lily_hopper | 16 frames x 4 colours + glow | **done** | effects |
+| moss_sprite | 16 frames x 4 colours + glow | **done** | effects |
+| pebble_snail | 16 frames x 4 colours + glow | **done** | effects |
+| potlid_crab | 16 frames x 4 colours + glow | **done** | effects |
+| rivet_beetle | 16 frames x 4 colours + glow | **done** | effects |
+| spark | 16 frames x 4 colours + glow | **done** | effects |
+| thistle_wren | 16 frames x 4 colours + glow | **done** | effects |
+| vigil_owl | 16 frames x 4 colours + glow | **done** | effects |
+| wickling | 16 frames x 4 colours + glow | **done** | effects |
 
 ### Lodgings
 

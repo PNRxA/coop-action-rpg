@@ -227,7 +227,7 @@ pub(super) struct ZoneFlow {
     backdrop: Option<Backdrop>,
     /// Ambient, light pool and ambient particles (see `nodes/lighting.rs`).
     pub lighting: Lighting,
-    secrets: SecretWalls,
+    pub(super) secrets: SecretWalls,
     /// Interaction hint for the HUD.
     pub prompt: Option<&'static str>,
     /// Props this player used this session (local, not replicated; see `nodes/props.rs`).
@@ -855,6 +855,7 @@ impl Game {
         load_marks.push(("npcs", load_t0.elapsed()));
         s.zone.root = Some(root);
         s.level = Level::from_zone(zone);
+        self.companions_zone_entered(s);
         // This player's copies of the zone's resource nodes, and its stations.
         self.prof_enter_zone(s);
         load_marks.push(("prof", load_t0.elapsed()));
@@ -1423,6 +1424,9 @@ impl Game {
             Discovery::Lever => x.lever,
         };
         self.skills_flat(s, crate::logic::skills::xp::ids::WAYFARING, base);
+        if what == Discovery::Zone {
+            self.companion_deed(s, crate::logic::companion::Deed::Zone);
+        }
         // Quests: zones / waypoints are counted from the saved progress; secrets and levers
         // from here (by zone).
         use crate::logic::quests::data::DiscoverWhat as W;
@@ -1586,6 +1590,7 @@ impl Game {
         s.quests.push(crate::logic::quests::QuestEvent::Action(
             crate::logic::quests::data::Action::Rest,
         ));
+        self.companion_deed(s, crate::logic::companion::Deed::Rest);
         godot_print!("[zone] rested: the world's enemies return");
     }
 
@@ -2471,10 +2476,14 @@ impl Game {
                 .values()
                 .filter_map(|r| r.bind().companion_light()),
         );
-        for (pos, color) in pets {
-            l.push(
-                lighting::Source::new(gv(pos), color, 0.4, lighting::LightSize::Small).halo(0.2),
-            );
+        for (pos, color, k) in pets {
+            // (A lamplight perk: the light reaches farther.)
+            let size = if k > 1.2 {
+                lighting::LightSize::Medium
+            } else {
+                lighting::LightSize::Small
+            };
+            l.push(lighting::Source::new(gv(pos), color, 0.4 * k.min(1.8), size).halo(0.2));
         }
         // NPCs carry a small warm lamp, so the people you talk to read in the dark.
         for p in s.quests.light_spots() {

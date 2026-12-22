@@ -15,7 +15,8 @@
 //! 4. Ties (within 0.5 px): by [`Source`] order (NPC, station, prop, node), then by index.
 //!
 //! Other players (Up: trade) are candidates too, but only win when nothing else is in reach,
-//! so a friend standing at the merchant never takes the merchant's Up press.
+//! so a friend standing at the merchant never takes the merchant's Up press. Your own companion
+//! (Up: pet it) comes after even them.
 //!
 //! Up is also where slashes and shots are aimed, so [`UpPress`] decides whether a press of it
 //! means "use this": never during or right after an attack, and one that an attack follows
@@ -41,6 +42,9 @@ pub enum Source {
     Lodging,
     /// Another player (trade).
     Player,
+    /// Your own companion (a petting): it is always beside you, so it only wins when nothing and
+    /// nobody else is in reach.
+    Companion,
 }
 
 /// What the player is in reach of: `index` is the owning system's own index.
@@ -106,12 +110,16 @@ pub fn pick(feet: V2, facing: f32, cands: &[Candidate]) -> Option<Target> {
         let behind = dx * facing.signum() < -AHEAD_SLACK;
         dx.abs() + if behind { BEHIND_PENALTY } else { 0.0 }
     };
-    let others = cands
-        .iter()
-        .any(|c| c.source != Source::Player && c.in_reach(feet));
+    // Things and people of the world first, then other players, then your companion.
+    let rank = |c: &Candidate| match c.source {
+        Source::Companion => 2,
+        Source::Player => 1,
+        _ => 0,
+    };
+    let best = cands.iter().filter(|c| c.in_reach(feet)).map(rank).min();
     cands
         .iter()
-        .filter(|c| c.in_reach(feet) && !(others && c.source == Source::Player))
+        .filter(|c| c.in_reach(feet) && Some(rank(c)) == best)
         .min_by(|a, b| {
             (!a.usable)
                 .cmp(&!b.usable)
@@ -193,6 +201,10 @@ impl UpPress {
             && self.waiting.is_none()
             && self.attacked.is_none_or(|t| now - t >= AFTER_ATTACK)
         {
+            // (A companion waits for the end of the tap itself: `companion::Tap`.)
+            if target.is_some_and(|t| t.source == Source::Companion) {
+                return target;
+            }
             self.waiting = target.map(|t| (t, now));
         }
         let (t, since) = self.waiting?;
@@ -395,7 +407,7 @@ mod tests {
     }
 
     #[test]
-    fn players_only_win_when_nothing_else_is_in_reach() {
+    fn players_and_companions_only_win_when_nothing_else_is_in_reach() {
         let me = V2::new(100.0, 100.0);
         let npc = Candidate::new(Source::Npc, 0, V2::new(130.0, 100.0), 40.0);
         let friend = Candidate::new(Source::Player, 0, V2::new(104.0, 100.0), 40.0);
@@ -408,11 +420,58 @@ mod tests {
             pick(me, 1.0, &[friend]).map(|t| t.source),
             Some(Source::Player)
         );
+        // Your companion, always at your feet, comes after both.
+        let pet = Candidate::new(Source::Companion, 0, me, 24.0);
+        for (cands, want) in [
+            (vec![pet, friend, npc], Source::Npc),
+            (vec![pet, friend], Source::Player),
+            (vec![pet, npc.usable(false)], Source::Npc),
+            (vec![pet], Source::Companion),
+        ] {
+            assert_eq!(pick(me, 1.0, &cands).map(|t| t.source), Some(want));
+        }
+        for source in [
+            Source::Npc,
+            Source::Station,
+            Source::Prop,
+            Source::Node,
+            Source::Trial,
+            Source::Lodging,
+        ] {
+            let thing = Candidate::new(source, 3, V2::new(118.0, 100.0), 20.0);
+            let far = Candidate::new(source, 3, V2::new(160.0, 100.0), 20.0);
+            let win = |c: Candidate| pick(me, 1.0, &[pet, c]).map(|t| t.source);
+            assert_eq!(win(thing), Some(source), "{source:?} in reach");
+            assert_eq!(win(far), Some(Source::Companion), "{source:?} out of reach");
+        }
         // An NPC out of reach doesn't block the trade.
         let far = Candidate::new(Source::Npc, 0, V2::new(300.0, 100.0), 40.0);
         assert_eq!(
             pick(me, 1.0, &[far, friend]).map(|t| t.source),
             Some(Source::Player)
         );
+    }
+
+    /// Petting has a tap rule of its own, measured from the press: Up reaches it at once.
+    #[test]
+    fn a_companion_hears_of_up_at_once_but_not_in_a_fight() {
+        let pet = Some(Target {
+            source: Source::Companion,
+            index: 0,
+        });
+        let up = UpKeys {
+            pressed: true,
+            held: true,
+            ranged: true,
+            ..UpKeys::default()
+        };
+        let mut u = UpPress::default();
+        assert_eq!(u.step(1.0, up, pet), pet);
+        let shot = UpKeys {
+            attacking: true,
+            ..up
+        };
+        assert_eq!(u.step(2.0, shot, pet), None);
+        assert_eq!(u.step(2.05, up, pet), None, "right after a shot");
     }
 }

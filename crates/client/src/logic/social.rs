@@ -15,7 +15,7 @@ const fn e(id: u8, key: &'static str, name: &'static str) -> EmoteDef {
 }
 
 /// Wheel order (clockwise from the top); ids are stable, append new ones.
-pub const EMOTES: [EmoteDef; 14] = [
+pub const EMOTES: [EmoteDef; 15] = [
     e(0, "wave", "Wave"),
     e(1, "heart", "Heart"),
     e(2, "laugh", "Laugh"),
@@ -31,16 +31,19 @@ pub const EMOTES: [EmoteDef; 14] = [
     e(11, "lean", "Lean"),
     e(12, "dance", "Dance"),
     e(13, "photo", "Group photo"),
+    e(14, "call", "Call companion"),
 ];
 
 /// Id of the group-photo emote.
 pub const EMOTE_PHOTO: u8 = 13;
+/// Id of the emote that calls your companion over.
+pub const EMOTE_CALL: u8 = 14;
 
 /// The body pose an emote plays (and for how long; `None` = until the player moves).
 pub fn emote_pose(id: u8) -> Option<(coop_protocol::AnimState, Option<f32>)> {
     use coop_protocol::AnimState as A;
     Some(match id {
-        0 => (A::Wave, Some(2.0)),
+        0 | EMOTE_CALL => (A::Wave, Some(if id == 0 { 2.0 } else { 0.9 })),
         2..=4 => (A::Cheer, Some(1.6)),
         9 | 10 => (A::Sit, None),
         11 => (A::Lean, None),
@@ -78,7 +81,8 @@ pub fn wheel_slot(x: f32, y: f32, dead: f32) -> Option<usize> {
     // Angle clockwise from up, in 0..TAU.
     let a = x.atan2(-y).rem_euclid(std::f32::consts::TAU);
     let step = std::f32::consts::TAU / n;
-    Some((((a + step / 2.0) / step) as usize) % EMOTES.len())
+    // (A hair less than half: straight down, between two slots of an odd wheel, is the first.)
+    Some((((a + step / 2.0 - 1e-4) / step) as usize) % EMOTES.len())
 }
 
 /// Offset of wheel slot `i` from the centre, `r` px out (y down).

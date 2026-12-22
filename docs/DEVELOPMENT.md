@@ -74,6 +74,7 @@ menus.
 | `--skill-bot` | Bot buys skill-tree nodes. |
 | `--quest-bot` (with `--bot --fight`) | Plays the tutorial quests through dialogue ([QUESTS.md](QUESTS.md#tests)). |
 | `--quest-ff` | Fast-forwards the main chain (real travel and dialogue). |
+| `--quest-play=candle_ends` | Plays one side quest, from asking its giver for it (the dialogue choices that lead to it) to the end, then quits. |
 | `--quest-start=a,b` `--quest-done=a,b` `--quest-flags=a,b` `--quest-give=961:2` `--quest-talk=jory@20` `--quest-at=x,y` `--quest-shots=DIR` | Quest test set-up and screenshots. |
 | `--rpg-selftest` | Scripted RPG-layer end-to-end check. |
 | `--econ-selftest --zone=hub` | Economy end-to-end check. |
@@ -100,6 +101,7 @@ menus.
 | --- | --- |
 | `--hit-mul=6` | Multiply your damage. |
 | `--weapon=bow` | Wield the simplest weapon of a class (`bow`, `arbalest`, `sling`, `hammer`...) or an item id, `:N` for its item level. |
+| `--companion=wickling:Pip:2:bow:7` | This companion is met and out from the start: id, then name, colour (0-3 or its name), accessory and bond level, each of which may be left out or empty (it stays as it was). A colour or accessory it isn't close enough for brings the bond it takes ([COMPANIONS.md](COMPANIONS.md)). |
 | `--shot-storm=96` | Keep about that many shots of all three ranged families in the air (perf scene `ranged-storm`). |
 | `--invulnerable` | Take no damage. |
 | `--max-hp=6` | Cap max HP. |
@@ -197,7 +199,7 @@ win, length of the winning fight; `GEAR=forged` for forged sets), `scripts/boss_
 runs.tsv` makes the tables in [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
-five older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
+six older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
 
 Wind-ups: every client logs `[pose] e=<id> k=<kind> authority|puppet <attack>: row <row> <clip>`
 once per wind-up; the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.

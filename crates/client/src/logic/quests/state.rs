@@ -697,6 +697,37 @@ impl QuestSave {
             .collect()
     }
 
+    /// Where the open objectives of quest `id`'s step are: the ones to do now, not the talk that
+    /// ends the step while something else is left. (A companion shows the way.)
+    pub fn goal_places(&self, cat: &QuestCatalog, id: &str) -> Vec<GoalPlace> {
+        let (Some(q), Some(p)) = (cat.quest(id), self.active.get(id)) else {
+            return Vec::new();
+        };
+        let Some(step) = q.steps.get(p.step) else {
+            return Vec::new();
+        };
+        let open: Vec<&Objective> = step
+            .objectives
+            .iter()
+            .zip(&p.counts)
+            .filter(|(o, c)| **c < o.count && !o.optional)
+            .map(|(o, _)| o)
+            .collect();
+        let busy = open.iter().any(|o| o.npc().is_none());
+        open.into_iter()
+            .filter(|o| !busy || o.npc().is_none())
+            .filter_map(|o| {
+                let at = match o.kind {
+                    ObjKind::Reach { x, y, .. } => Some(crate::logic::zone::cell_feet(x, y)),
+                    _ => None,
+                };
+                let homes: Vec<String> = o.zone().map(str::to_owned).into_iter().collect();
+                let npc = o.npc().map(str::to_owned);
+                (npc.is_some() || !homes.is_empty()).then_some(GoalPlace { npc, homes, at })
+            })
+            .collect()
+    }
+
     /// Zones the active quests point at (world map markers): zone -> quest names.
     pub fn zone_marks(&self, cat: &QuestCatalog) -> BTreeMap<String, Vec<String>> {
         let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -719,6 +750,17 @@ impl QuestSave {
         }
         out
     }
+}
+
+/// One place an objective sends the player to ([`QuestSave::goal_places`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct GoalPlace {
+    /// Someone to talk to (their zones are filled in by whoever knows the world).
+    pub npc: Option<String>,
+    /// Zones it is in.
+    pub homes: Vec<String>,
+    /// The very spot, if the objective names one (world px).
+    pub at: Option<super::super::math::V2>,
 }
 
 fn race_secs(q: &QuestDef, step: usize) -> Option<f32> {

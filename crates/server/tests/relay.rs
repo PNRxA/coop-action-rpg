@@ -1481,3 +1481,90 @@ async fn shots_stay_in_the_zone() {
         _ => unreachable!(),
     }
 }
+
+/// Companions (v19): how one looks is part of its owner's appearance, so whoever joins or walks in
+/// later has its name, colour, accessory and bond, also after a change; what it does
+/// (`GameEvent::Companion`) stays in the zone.
+#[tokio::test]
+async fn companions_are_known_to_late_joiners_and_act_in_their_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let look = |name: &str, colour: u8, wears: u8, bond: u8| {
+        let mut a = Appearance::default();
+        a.style.companion = 13;
+        a.style.companion_name = name.into();
+        a.style.companion_colour = colour;
+        a.style.companion_wears = wears;
+        a.style.companion_bond = bond;
+        a
+    };
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "pets").await;
+    set_zone(&mut a, "cave").await;
+    a.send(ClientMsg::SetAppearance(look("Pip", 1, 2, 7))).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+
+    // Bob starts in Alice's zone's neighbour and walks in.
+    let (mut b, _) = TestClient::join(&addr, "Bob", "pets").await;
+    set_zone(&mut b, "hub").await;
+    let seen = set_zone(&mut b, "cave").await;
+    let alice = |players: &[PlayerInfo]| -> Style {
+        let p = players.iter().find(|p| p.id == wa.your_id);
+        p.expect("Alice is there").appearance.style.clone()
+    };
+    assert_eq!(alice(&seen.players), look("Pip", 1, 2, 7).style);
+
+    // Renamed, dressed and closer: Bob hears it, and a later joiner starts with it.
+    let now = look("Moss", 3, 6, 10);
+    a.send(ClientMsg::SetAppearance(now.clone())).await;
+    match b
+        .recv_until(|m| matches!(m, ServerMsg::AppearanceChanged { .. }))
+        .await
+    {
+        ServerMsg::AppearanceChanged { id, appearance } => {
+            assert_eq!((id, appearance.style), (wa.your_id, now.style.clone()));
+        }
+        _ => unreachable!(),
+    }
+    let (mut far, _) = TestClient::join(&addr, "Far", "pets").await;
+    set_zone(&mut far, "hub").await;
+    let (mut c, _) = TestClient::join(&addr, "Cleo", "pets").await;
+    let seen = set_zone(&mut c, "cave").await;
+    assert_eq!(alice(&seen.players), now.style);
+
+    // A petting is seen in the cave, by nobody elsewhere.
+    let act = |act: u8| GameEvent::Companion { act };
+    a.send(ClientMsg::Event(act(1))).await;
+    for c in [&mut b, &mut c] {
+        match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+            ServerMsg::Event { from, event } => assert_eq!((from, event), (wa.your_id, act(1))),
+            _ => unreachable!(),
+        }
+    }
+    set_zone(&mut far, "cave").await;
+    a.send(ClientMsg::Event(act(2))).await;
+    match far
+        .recv_until(|m| matches!(m, ServerMsg::Event { .. }))
+        .await
+    {
+        ServerMsg::Event { event, .. } => assert_eq!(event, act(2), "the first one Far hears"),
+        _ => unreachable!(),
+    }
+}
+
+/// The first `Welcome` puts a newcomer beside whoever is in the starting zone: their companions
+/// are in it, too.
+#[tokio::test]
+async fn a_welcome_carries_companions() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, _) = TestClient::join(&addr, "Alice", "pets2").await;
+    let mut look = Appearance::default();
+    look.style.companion = 2;
+    look.style.companion_name = "Tub".into();
+    look.style.companion_colour = 2;
+    look.style.companion_wears = 2;
+    look.style.companion_bond = 8;
+    a.send(ClientMsg::SetAppearance(look.clone())).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let (_b, wb) = TestClient::join(&addr, "Bob", "pets2").await;
+    assert_eq!(wb.players.len(), 1);
+    assert_eq!(wb.players[0].appearance.style, look.style);
+}

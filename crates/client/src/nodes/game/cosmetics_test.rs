@@ -84,6 +84,7 @@ pub(super) fn random_look(seed: u64) -> Appearance {
         badge: (next() % 6) as u8,
         plate: (next() % 4) as u8,
         companion_name: String::new(),
+        ..Style::default()
     };
     a
 }
@@ -94,7 +95,7 @@ impl Game {
             return;
         };
         if self.cos.test.done {
-            if mode.starts_with("crowd") || mode == "companions" {
+            if mode.starts_with("crowd") || mode.starts_with("companions") {
                 self.crowd_tick(s, dt);
             }
             return;
@@ -158,9 +159,15 @@ impl Game {
                 }
                 self.cos.test.done = true;
             }
-            "companions" => {
+            m if m.starts_with("companions") => {
+                // `companions` or `companions=FIRST,COUNT`: catalogue places to show.
+                let (a, n) = m
+                    .split_once('=')
+                    .and_then(|(_, a)| a.split_once(','))
+                    .and_then(|(a, n)| Some((a.parse().ok()?, n.parse().ok()?)))
+                    .unwrap_or((0, usize::MAX));
                 if t > 1.0 {
-                    self.crowd_companions(s);
+                    self.crowd_companions(s, a, n);
                     self.cos.test.done = true;
                 }
             }
@@ -333,15 +340,20 @@ impl Game {
     }
 
     /// Every companion, each with a dressed owner, side by side.
-    fn crowd_companions(&mut self, s: &mut Session) {
+    fn crowd_companions(&mut self, s: &mut Session, first: usize, count: usize) {
         let n = catalog().companions.len();
-        for i in 0..n {
+        for i in (0..n).skip(first).take(count) {
             let mut r = RemotePlayer::new_alloc();
             r.set_name(&format!("Crowd_{i}"));
             s.world_root.add_child(&r);
             let mut look = random_look(100 + i as u64);
-            look.style.companion = catalog().companions[i].num;
-            look.style.companion_name = String::new();
+            let c = &catalog().companions[i];
+            look.style.companion = c.num;
+            look.style.companion_name = c.name.clone();
+            look.style.companion_colour = (i % 4) as u8;
+            look.style.companion_wears = catalog()
+                .accessory_by_id(&c.wears[i % 3])
+                .map_or(0, |a| a.num);
             r.bind_mut().setup(NAMES[(i * 3 + 1) % NAMES.len()], &look);
             self.cos.test.crowd.push(r);
         }
@@ -361,6 +373,14 @@ impl Game {
             let mut look = random_look(i as u64 + 1);
             if pets && look.style.companion == 0 && !catalog().companions.is_empty() {
                 look.style.companion = catalog().companions[i % species].num;
+            }
+            if pets {
+                // As dear a companion as there is: named, in a colour of its own, wearing
+                // something (a third sprite).
+                look.style.companion_name = format!("Pip {i}");
+                look.style.companion_colour = (i % 4) as u8;
+                look.style.companion_wears = 1 + (i % 6) as u8;
+                look.style.companion_bond = 10;
             }
             r.bind_mut().setup(NAMES[i % NAMES.len()], &look);
             self.cos.test.crowd.push(r);
@@ -382,7 +402,7 @@ impl Game {
         let n = self.cos.test.crowd.len();
         for (i, r) in self.cos.test.crowd.iter_mut().enumerate() {
             let k = i as f32;
-            let span = (n as f32 * 36.0).min(600.0);
+            let span = (n as f32 * if n < 9 { 72.0 } else { 36.0 }).min(600.0);
             let x = feet.x - span / 2.0 + (k * span / n.max(1) as f32);
             let walk = (t * 0.7 + k).sin() * 6.0;
             let st = coop_protocol::PlayerState {
@@ -407,6 +427,7 @@ impl Game {
             b.push_state(now, st);
             b.update(now + 0.2, dt);
         }
+        super::companions::names_tick(None, feet, self.cos.test.crowd.iter());
         // Their names go through the same declutter as real players'.
         super::coop::declutter_plates(&mut s.coop.plates, dt, feet, self.cos.test.crowd.iter());
         if t > 2.0 {

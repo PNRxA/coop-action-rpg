@@ -433,7 +433,7 @@ fn objective_skill_key(o: &crate::logic::quests::data::Objective) -> &'static st
 
 impl Game {
     /// Runs `f` with the character's quest save and the engine's world view.
-    fn with_quests<R>(
+    pub(super) fn with_quests<R>(
         &mut self,
         s: &Session,
         f: impl FnOnce(&mut QuestSave, &mut dyn QuestWorld) -> R,
@@ -1059,7 +1059,10 @@ impl Game {
         let cat = quests();
         let moved = if n > 0 {
             let pick = if bot {
-                s.quests.test.as_ref().map_or(0, |q| q.choice).min(n - 1)
+                s.quests
+                    .test
+                    .as_ref()
+                    .map_or(0, |q| q.pick(&t.run, &t.choices))
             } else {
                 t.sel
             };
@@ -1185,6 +1188,14 @@ impl Game {
                     self.econ_mark_dirty();
                 }
             }
+            // (`game/companions.rs` announces it and takes it out.)
+            Effect::Companion(id) => {
+                if crate::logic::companion::bond::grant(self.account(), id) {
+                    self.econ_mark_dirty();
+                } else {
+                    self.companion_again(s, id);
+                }
+            }
             Effect::SkipOnboarding => {
                 let notes = self.with_quests(s, |q, w| q.skip_onboarding(cat, w));
                 godot_print!("[quest] tutorial skipped");
@@ -1263,6 +1274,7 @@ impl Game {
                     }
                 }
                 Note::Completed(q) => {
+                    self.companion_deed(s, crate::logic::companion::Deed::Quest);
                     let Some(def) = cat.quest(&q) else { continue };
                     godot_print!("[quest] complete {q}");
                     s.quests.hud.banner("Quest complete", &def.name, 3.5);

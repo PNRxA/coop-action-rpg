@@ -189,6 +189,11 @@ impl Game {
     }
 
     pub(super) fn econ_save(&mut self) {
+        // Never the UI tour's made-up companions: later, when the real ones are back.
+        if super::ui_tour::made_up_companions() {
+            self.rpg.econ.dirty = true;
+            return;
+        }
         self.rpg.econ.dirty = false;
         let path = self.rpg.econ.path.clone();
         if path.as_os_str().is_empty() || self.rpg.econ.readonly {
@@ -198,6 +203,13 @@ impl Game {
             && let Err(e) = a.save_to(&path)
         {
             godot_warn!("failed to save account: {e}");
+        }
+    }
+
+    /// Writes the account if something in it changed since (a session or the game ends).
+    pub(super) fn econ_flush(&mut self) {
+        if self.rpg.econ.dirty {
+            self.econ_save();
         }
     }
 

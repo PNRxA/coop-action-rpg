@@ -164,6 +164,7 @@ impl Game {
             .fx
             .bind_mut()
             .level_up(feet, up.to / 10 > up.from / 10);
+        Self::companion_cheer(s, None);
         let gained = up.to - up.from;
         let extra = if gained == 1 {
             "+1 point".to_owned()
@@ -197,6 +198,7 @@ impl Game {
         let what = skills()
             .skill_by_num(skill)
             .map_or_else(|| "a skill".to_owned(), |d| d.name.clone());
+        Self::companion_cheer(s, Some(from));
         if let Some(r) = s.remotes.get(&from) {
             let feet = r.bind().feet();
             s.combat

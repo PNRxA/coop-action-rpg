@@ -171,6 +171,8 @@ mod tests {
             pos: [98.0, -30.0],
             how: 2,
         });
+        // Companions (v19).
+        roundtrip(GameEvent::Companion { act: 2 });
         // Lodgings (v16).
         for msg in [
             crate::LodgingMsg::Knock,

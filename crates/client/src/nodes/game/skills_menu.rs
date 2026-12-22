@@ -63,7 +63,7 @@ fn button(text: &str) -> Gd<Button> {
     b
 }
 
-fn xp_bar(frac: f64, w: f32, h: f32) -> Gd<ProgressBar> {
+pub(super) fn xp_bar(frac: f64, w: f32, h: f32) -> Gd<ProgressBar> {
     let mut b = ProgressBar::new_alloc();
     // Plain flat styles: the HUD's textured bar needs more height than these thin bars have.
     let mut bg = godot::classes::StyleBoxFlat::new_gd();

@@ -96,6 +96,7 @@ quest-coop|150||quests co-op: shared kills count for both, hand-ins are individu
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
 comfort-settings|150||Settings -> Gameplay with real keys (flashes, quest tracker, hints, status colours, revive toggle); after a restart each is in effect and changes what it should
 wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room -> pick looks, tabs, Done keeps them
+companion-tab|120|core|the Companions tab with real keys, a gamepad and the mouse: focus, send home / take out, typing a name (menu keys are only letters), Esc drops only the edit, a colour not earned yet
 outfit-codes|90|core|outfit codes: wear a code in the dressing room, save an outfit slot, reload the account
 cosmetics-migrate|60|core|a pre-cosmetics save's look (old face = eyes + mouth + brows) loads and plays
 cosmetics-coop|150||two clients: a live look change, a companion and a group photo seen by the other; wishlist from inspect
@@ -169,6 +170,11 @@ ranged-gate|120||real keys: shots stop at a closed gate and fly through once it 
 aim-up|90||real keys, then a gamepad: a bow and a blade beside a townsperson and a shrine; Up with an attack (before, with or after it) opens nothing, Up alone does
 ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
 ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
+companion-quest|150|core|companions: a character that did the first quest hears of the candle ends from Odile (real dialogue), follows the wax along the Mossgate Walk, the wickling comes along at once and home to Odile; account and character are saved with it, after a restart it is out
+companion-travel|150|core|a companion is beside its owner after walking through a zone's exit, after waypoint travel both ways and after a respawn; asleep while its owner rests at the shrine; Up pets it when nothing else is in reach
+companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
+companion-fetch|150||two clients with a fetcher each and drops of their own lying among the other's, out of the magnet's reach: each gets exactly its own coins, once, and what lies too far for one stays there
+companion-pilot|180||the human-like pilot sweeps Rootwound with a fetcher out as without one: foes fall, it never gets stuck, its companion never takes an Up press or a prompt from the zone, no errors
 "
 STAGE_GROUPS="core nightly full export perf measure"
 
@@ -597,6 +603,19 @@ stage_wardrobe() {
   grep -q "\[wardrobe\] tab " "$L" || fail "could not reach another tab"
   grep -q "\[wardrobe\] dressing room closed: look kept" "$L" || fail "Esc did not keep the look"
   no_errors "$L" || fail "errors in the wardrobe run"
+}
+
+stage_companion-tab() {
+  local L="$D/tab.log"
+  gd --quit-after 6000 -- --solo --zone=hub --console="unlock companion/wickling" --input-script="$ROOT/scripts/input/companions.txt" --profile=smoke-tab >"$L" 2>&1
+  grep -q "\[input\] script done\|\[input\] quit" "$L" || fail "input script did not finish"
+  [ "$(grep -c "\[ui\] menu opened" "$L")" = 2 ] || fail "a typed letter, Esc or B closed or opened the menu"
+  [ "$(grep -c "\[companion\] out: 0 " "$L")" = 2 ] || fail "Send home (keys, mouse) did not work twice"
+  [ "$(grep -c "\[companion\] out: 13 " "$L")" = 2 ] || fail "Take out (keys, mouse) did not work twice"
+  [ "$(grep -c "\[ui\] Its name is" "$L")" = 2 ] || fail "not exactly the two kept names were kept"
+  grep -q "\[ui\] Its name is Pip i m" "$L" || fail "the typed name was not kept"
+  grep -q "\[ui\] .*: from bond " "$L" || fail "a locked colour did not say what it needs"
+  no_errors "$L" || fail "errors in the Companions tab run"
 }
 
 stage_outfit-codes() {
@@ -1042,7 +1061,9 @@ boss_coop() { # zone hit-mul boss-id label
 
 # (Combo finishers made the party hit harder: --hit-mul keeps the fight longer than Alpha stays.)
 stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
-stage_boss2-coop() { boss_coop wraith_arena 98 kilnwraith boss2; }
+# (At --hit-mul=98 the three bots felled it within 2 s of Alpha leaving: one fight in three it
+# died first, and no hand-over happened during the fight.)
+stage_boss2-coop() { boss_coop wraith_arena 68 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
 stage_boss4-coop() { boss_coop false_harbour 94 falselight boss4; }
 
@@ -3089,6 +3110,200 @@ stage_ranged-pilot() {
   [ $((hits * 100)) -ge $((loosed * 35)) ] || fail "only $hits of $loosed shots hit"
   [ "$kills" -ge 2 ] || fail "only $kills kills"
   no_errors "$L" || fail "errors playing with a bow"
+}
+
+# ---------------------------------------------------------------------------------------------
+# Companions (docs/COMPANIONS.md). `companion where` prints ours, then everyone else's as this client
+# shows them: "mine: wickling name='Pip' colour=2 wears=bow bond=7 px=15 does=Idle shown=true fetched=0
+# drops=0 zone=hub"; the same without the end is logged on arriving in a zone.
+# ---------------------------------------------------------------------------------------------
+beside() { # text of a `describe` line -> fails unless the companion is shown within 75 px of its owner
+  # (keeping back from a fight, a flier is 57 px off)
+  local px
+  px=$(echo "$1" | grep -oE "px=[0-9]+" | cut -d= -f2)
+  [ -n "$px" ] && [ "$px" -le 75 ] && echo "$1" | grep -q "shown=true"
+}
+
+stage_companion-quest() {
+  local L="$D/quest.log" UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" want
+  gd --quit-after 30000 -- --solo --zone=hub --name=Wren --invulnerable --quest-done=first_light --quest-play=candle_ends --profile=comp-q >"$L" 2>&1
+  for want in "\[dialogue\] chose: You look worried" "\[dialogue\] chose: I'll follow it" "\[quest\] started candle_ends" \
+      "\[zone\] entered mossgate_walk from hub" "\[companion\] met wickling" "\[companion\] out: 13 " \
+      "\[zone\] entered hub from mossgate_walk" "\[dialogue\] end odile_candles_done (finished)" \
+      "\[quest\] complete candle_ends" "\[quest-test\] candle_ends done"; do
+    grep -q -- "$want" "$L" || { grep -E "quest|dialogue|companion" "$L" | tail -15; fail "missing '$want'"; }
+  done
+  # It is out before we leave the walk, and beside us back in the hub.
+  sed '/entered hub from mossgate_walk/q' "$L" | grep -q "\[companion\] out: 13 " || fail "the wickling did not come along at once"
+  no_errors "$L" || fail "errors in the quest"
+  python3 - "$UD/characters_comp-q.account.json" "$UD/characters_comp-q/wren.json" <<'PY' || fail "the saves do not hold the wickling"
+import json, sys
+a = json.load(open(sys.argv[1])); a = a.get("account", a)
+c = json.load(open(sys.argv[2]))["character"]
+assert "companion/wickling" in a["cosmetics"], a["cosmetics"]
+assert a["companions"]["wickling"]["xp"] >= 12, a["companions"]
+assert c["appearance"]["style"]["companion"] == 13, c["appearance"]["style"]
+assert "candle_ends" in str(c["quests"]["done"])
+PY
+  # Another start, without any of the test's help.
+  gd --quit-after 900 -- --solo --zone=hub --profile=comp-q --console="wait 3; companion where; echo finished" >"$D/again.log" 2>&1
+  dev_done "$D/again.log" || fail "the second session's script failed"
+  want=$(grep "^\[dev\] mine: wickling " "$D/again.log")
+  beside "$want" || fail "after a restart the wickling is not beside its owner: ${want:-nobody}"
+  no_errors "$D/again.log" || fail "errors after the restart"
+  # A second character of the same account, which knows the wickling already: it comes along too.
+  rm -f "$UD/characters_comp-q/"*
+  gd --quit-after 30000 -- --solo --zone=hub --name=Robin --invulnerable --quest-done=first_light --quest-play=candle_ends --profile=comp-q >"$D/second.log" 2>&1
+  grep -q "\[quest-test\] candle_ends done" "$D/second.log" || fail "the second character did not finish the quest"
+  sed '/entered hub from mossgate_walk/q' "$D/second.log" | grep -q "\[companion\] out: 13 " || fail "the wickling did not come along with the second character"
+  ! grep -q "\[companion\] met " "$D/second.log" || fail "announced as new twice"
+  no_errors "$D/second.log" || fail "errors with the second character"
+}
+
+stage_companion-travel() {
+  local l n W
+  # Through an exit on foot; then by waypoint, there and back.
+  gd --quit-after 3600 -- --solo --bot --route=2 --invulnerable --zone=hub --companion=wickling --profile=comp-w >"$D/walk.log" 2>&1
+  grep -q "\[zone\] entered rootwound from hub" "$D/walk.log" || fail "the bot did not walk to Rootwound"
+  gd --quit-after 3000 -- --solo --bot --route= --invulnerable --zone=cinder_gate --waypoint-tour=hub,cinder_gate --companion=glow_moth --profile=comp-t >"$D/tour.log" 2>&1
+  grep -q "\[zone\] entered cinder_gate from hub" "$D/tour.log" || fail "the waypoint tour did not finish"
+  # (Zone, log, how many arrivals there.)
+  while read -r l n; do
+    W=$(grep "^\[companion\] in $n: " "$D/$l.log" | tail -1)
+    beside "$W" || fail "$l: not beside its owner in $n: ${W:-no arrival logged}"
+    echo "   $l, $n: $(echo "$W" | grep -oE "px=[0-9]+")"
+  done <<'END'
+walk hub
+walk rootwound
+tour hub
+tour cinder_gate
+END
+  [ "$(grep -c "^\[companion\] in cinder_gate: " "$D/tour.log")" -ge 2 ] || fail "no arrival back in Cinder Gate"
+  # A rest at the shrine with real keys, a petting, a death far from the checkpoint.
+  local L="$D/rest.log"
+  gd --quit-after 4200 -- --solo --zone=hub --quest-at=26,24 --companion=wickling:Pip:0:none:3 --input-script="$ROOT/scripts/input/companion.txt" --exec="$ROOT/scripts/input/companion.dev" --profile=comp-r >"$L" 2>&1
+  dev_done "$L" || fail "the rest script failed"
+  at() { sed -n "/^\[dev\] $1\$/,\$p" "$L" | grep "^\[dev\] mine: " | head -1; }
+  grep -qE "\[rest\] sits down at .* shrine=true" "$L" || fail "no rest at the shrine"
+  W=$(sed -n '/\[rest\] sits down/,/\[rest\] done/p' "$L" | grep "^\[companion\] lies down: " | head -1)
+  beside "$W" && echo "$W" | grep -q "does=Sleep" || fail "not asleep during the rest: ${W:-it never lay down}"
+  grep -q "\[interact\] Companion #0" "$L" && grep -q "^\[companion\] petted" "$L" || fail "Up did not pet it"
+  W=$(at UP)
+  ! echo "$W" | grep -q "does=Sleep" || fail "still asleep once its owner was up: $W"
+  grep -q "\[combat\] respawned" "$L" || fail "no respawn"
+  W=$(at RESPAWNED)
+  beside "$W" || fail "not beside its owner after a respawn: $W"
+  echo "   respawn: $(echo "$W" | grep -oE "px=[0-9]+")"
+  for l in walk tour rest; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+comp_client() { # name log flags... -> COMP_PID
+  local name="$1" log="$2"
+  shift 2
+  gd -- --connect="$URL" --world=comp --zone=hub --name="$name" --profile="comp-$name" "$@" >"$log" 2>&1 &
+  COMP_PID=$!
+}
+
+stage_companion-coop() {
+  start_server
+  local a0="wickling name='Pip' colour=1 wears=bow bond=7" b0="potlid_crab name='Tub' colour=2 wears=bell bond=8"
+  local a1="wickling name='Moss' colour=2 wears=bow bond=7" i l
+  # Alpha changes its companion's look once both are known to be there, then pets and calls it now and then.
+  { echo "waitfor friend 60"; echo "wait 3"; echo "companion name Moss"; echo "companion colour 2"
+    for i in $(seq 40); do echo "wait 2"; echo "companion pet"; echo "wait 2"; echo "companion call"; done
+  } >"$D/a.dev"
+  comp_client Alpha "$D/a.log" --companion=wickling:Pip:1:bow:7 --exec="$D/a.dev"
+  local A=$COMP_PID
+  wait_log "$D/a.log" "\[net\] welcome" 300 || fail "Alpha never joined"
+  comp_client Bravo "$D/b.log" --companion=potlid_crab:Tub:2:bell:8
+  local B=$COMP_PID
+  wait_log "$D/a.log" "^\[companion\] Bravo has out: $b0\$" 300 || fail "Alpha does not see Bravo's companion as it is"
+  wait_log "$D/b.log" "^\[companion\] Alpha has out: $a0\$" 300 || fail "Bravo does not see Alpha's companion as it is"
+  wait_log "$D/b.log" "^\[companion\] Alpha has out: $a1\$" 300 || fail "Bravo did not see the new name and colour"
+  # Charlie comes late: both as they are now, in the first thing the server tells.
+  comp_client Charlie "$D/c.log" --console="waitfor friend 60; wait 3; companion where; echo finished"
+  local C=$COMP_PID
+  wait_log "$D/c.log" "^\[dev\] finished" 300 || fail "Charlie's script did not end"
+  dev_done "$D/c.log" || fail "Charlie's script failed"
+  grep -q "^\[dev\] mine: nobody" "$D/c.log" || fail "Charlie has a companion from nowhere"
+  for l in "Alpha: $a1" "Bravo: $b0"; do
+    i=$(grep "^\[dev\] $l px=" "$D/c.log" | head -1)
+    beside "$i" || { grep "companion\|^\[dev\]" "$D/c.log"; fail "the late joiner does not see $l beside its owner"; }
+  done
+  ! grep -q "name='Pip'" "$D/c.log" || fail "the late joiner was told an old name"
+  for l in b c; do
+    for i in Petted Called; do
+      wait_log "$D/$l.log" "^\[companion\] Alpha's: $i" 100 || fail "$l did not see Alpha's companion: $i"
+    done
+  done
+  ! grep -q "^\[companion\] Alpha's:" "$D/a.log" || fail "Alpha's own act came back"
+  for i in "$A" "$B" "$C"; do stop_client "$i"; done
+  for l in a b c; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_companion-fetch() {
+  start_server
+  # Both stand on the same spot of the hub's east floor. Everyone's coins lie 90 px off on both
+  # sides, on the same spots as the other's; one drop each lies 200 px away, too far even for the companion.
+  local l i got
+  for l in "a 7 11 1" "b 13 17 2"; do
+    set -- $l
+    cat >"$D/$1.dev" <<DEV
+goto 984 400
+waitfor friend 60
+wait 3
+coins 0
+wait 1
+drop_coins $2 90
+drop_coins $3 -90
+drop_coins $4 -200
+wait 1
+companion where
+echo LYING
+wait 14
+companion where
+echo finished
+DEV
+  done
+  comp_client Alpha "$D/a.log" --companion=crumb_mouse::::2 --exec="$D/a.dev"
+  local A=$COMP_PID
+  wait_log "$D/a.log" "\[net\] welcome" 300 || fail "Alpha never joined"
+  comp_client Bravo "$D/b.log" --companion=potlid_crab::::5 --exec="$D/b.dev"
+  local B=$COMP_PID
+  for l in a b; do
+    wait_log "$D/$l.log" "^\[dev\] finished" 300 || { tail -5 "$D/$l.log"; fail "$l: the script did not end"; }
+  done
+  stop_client "$A"; stop_client "$B"
+  for l in "a 18 7 11" "b 30 13 17"; do
+    set -- $l
+    dev_done "$D/$1.log" || fail "$1: the script failed"
+    # None of it was in the magnet's reach: whatever came, the companion sent.
+    got=$(grep -oE "^\[loot\] \+[0-9]+ coins" "$D/$1.log" | grep -oE "[0-9]+" | sort -n | paste -sd' ')
+    [ "$got" = "$3 $4" ] || fail "$1 picked up '$got' instead of its own $3 and $4"
+    grep -q "^\[loot\] +.* now $2\$" "$D/$1.log" || fail "$1 does not have $2 coins"
+    [ "$(grep -c "^\[companion\] fetched 1 drop(s)" "$D/$1.log")" = 2 ] || fail "$1: not two drops fetched, one each time"
+    # The far drop is still there: the other's companion takes nothing from us.
+    grep "^\[dev\] mine: " "$D/$1.log" | tail -1 | grep -q "fetched=2 drops=1 zone=hub" || { grep "^\[dev\] mine" "$D/$1.log"; fail "$1: the drop too far away is gone"; }
+    grep -rqs "\"coins\": $2," "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_comp-$([ "$1" = a ] && echo Alpha || echo Bravo)/" || fail "$1: $2 coins are not in the save"
+    no_errors "$D/$1.log" || fail "errors in $1"
+  done
+  echo "   Alpha 7+11, Bravo 13+17"
+}
+
+stage_companion-pilot() {
+  local L="$D/pilot.log" over kills
+  gd --quit-after 12000 -- --solo --zone=rootwound --pilot --pilot-level=5 --pilot-seed=1 --pilot-sweep=90 --respawn=20 --companion=crumb_mouse:Pip:1:scarf:10 --profile=comp-p >"$L" 2>&1
+  kills=$(grep -c "\[combat\] kill e=" "$L")
+  over=$(grep "\[pilot\] sweep over" "$L" | tail -1)
+  echo "   kills $kills, fetched $(grep -c "\[companion\] fetched" "$L"); $(echo "$over" | grep -oE "(secs|downs|hits|slips)=[0-9]+" | paste -sd' ')"
+  [ -n "$over" ] || fail "the sweep never ended (crash or hang)"
+  # (Without a companion: 2 to 5 kills. The fights are not the same twice.)
+  [ "$kills" -ge 1 ] || fail "no kills"
+  [ "$(echo "$over" | grep -oE "swings=[0-9]+" | cut -d= -f2)" -ge 20 ] || fail "hardly fought"
+  ! grep -q "\[interact\] Companion" "$L" || fail "the pilot petted its companion instead of going on"
+  # Stuck: three status lines (20 s) on the same spot without a swing or a new plan in between.
+  grep "\[pilot\] at " "$L" | sed -E 's/.*at (\([^)]*\)).* (swings [0-9]+) .* (replans [0-9]+) .*/\1 \2 \3/' | uniq -c | awk '$1 >= 3 { exit 1 }' || { grep "\[pilot\] at " "$L"; fail "the pilot stood stuck"; }
+  no_errors "$L" || fail "errors playing with a companion"
 }
 
 cleanup() {

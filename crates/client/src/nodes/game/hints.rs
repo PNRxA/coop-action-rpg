@@ -110,6 +110,10 @@ impl Game {
         {
             due.push("player_near");
         }
+        // The first one, just met (or brought along from another character).
+        if s.player.bind().companion().is_some() {
+            due.push("companion_met");
+        }
         if self.character.skills.unspent_total() > 0 {
             due.push("skill_point");
         }
@@ -175,6 +179,7 @@ impl Game {
         match id {
             // Falls with every point earned, rises with every point spent.
             "skill_point" => u32::MAX - self.character.skills.unspent_total(),
+            "companion_met" => s.companions.pets,
             "relic_slot" => self.character.kit.relics.len() as u32,
             "profession_node" => any(&[s.prof.busy()]),
             // A quiver or so: long enough to read the card between shots.

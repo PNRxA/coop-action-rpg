@@ -4,7 +4,7 @@
 //! atomically; loading is tolerant like the character save (missing fields default, unknown
 //! fields and unknown item ids are dropped, newer versions refused).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use coop_protocol::Slot;
@@ -156,6 +156,9 @@ pub struct Account {
     pub wishlist: Vec<super::outfit::SavedOutfit>,
     /// Favourite catalogue items (ids) shown first in the dressing room.
     pub favourites: BTreeSet<String>,
+    /// The companions met (`companion::bond`): how close, what they are called and wear, by
+    /// catalogue id. Added within account version 1 (older files load with none).
+    pub companions: BTreeMap<String, super::companion::Bond>,
 }
 
 impl Default for Account {
@@ -172,6 +175,7 @@ impl Default for Account {
             outfits: Vec::new(),
             wishlist: Vec::new(),
             favourites: BTreeSet::new(),
+            companions: BTreeMap::new(),
         };
         a.sanitize();
         a
@@ -217,6 +221,7 @@ impl Account {
         self.wishlist.truncate(40);
         let cat = super::cosmetic_catalog::catalog();
         self.favourites.retain(|id| cat.item_by_id(id).is_some());
+        super::companion::bond::sanitize(self);
     }
 
     /// Shares account unlocks with a character and records what it owns in the compendium.

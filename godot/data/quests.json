@@ -822,6 +822,53 @@
     ]
    }
   },
+  "candle_ends": {
+   "name": "Candle Ends",
+   "kind": "side",
+   "giver": "odile",
+   "available": {
+    "done": "first_light"
+   },
+   "summary": "Something small has been at Odile's candle stores, and it left a trail of wax out along the Mossgate Walk.",
+   "steps": [
+    {
+     "text": "Follow the wax",
+     "objectives": [
+      {
+       "type": "reach",
+       "text": "Follow the wax drips along the Mossgate Walk, west of town",
+       "zone": "mossgate_walk",
+       "x": 47,
+       "y": 18
+      }
+     ],
+     "do": [
+      {
+       "companion": "wickling"
+      }
+     ]
+    },
+    {
+     "text": "Bring it home",
+     "objectives": [
+      {
+       "type": "talk",
+       "text": "Show Odile who ate her candles",
+       "npc": "odile"
+      }
+     ]
+    }
+   ],
+   "rewards": {
+    "coins": 25,
+    "xp": [
+     {
+      "skill": "kinship",
+      "rate": "medium"
+     }
+    ]
+   }
+  },
   "odile_ledger": {
    "name": "Odile's Ledger",
    "kind": "side",

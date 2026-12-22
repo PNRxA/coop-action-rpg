@@ -76,8 +76,8 @@ Ride the Breath (Tamsin, Vaulting: the high east ledge of the Chime Spires; the 
 Saves that finished Embers Home before act 4 existed start The Draught Below on load
 (`QuestSave::continue_chains`), and saves that finished First Breath start The Tide Turns;
 returning characters who already beat the Soughmother are placed at First Breath, those who beat
-the Falselight at The Last Crossing. **Side quests before act 4** (25), at least one per non-combat skill: Proof of the Hammer, Small
-Repairs (Anvilwork), Odile's Ledger (Gleaning), A Coin Well Spent, Jory's Dropped Pack, Jory's
+the Falselight at The Last Crossing. **Side quests before act 4** (26), at least one per non-combat skill: Proof of the Hammer, Small
+Repairs (Anvilwork), Odile's Ledger (Gleaning), Candle Ends (Odile: the first companion), A Coin Well Spent, Jory's Dropped Pack, Jory's
 Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder, Signal Fires
 (Kinship), Warm Hands (Tending), The Lamplighter's Dash (Stride, a timed run), Up the Flue
 (Vaulting, reach a ledge), Practice Makes Steady (tree nodes), Bottled Sparks (Emberlore), Grub
@@ -172,7 +172,7 @@ the step completes): `{"start": "q"}`, `{"retry": "q"}` (re-arm a failed race), 
 `{"unflag": "f"}`, `{"give": {"item": 901, "n": 2}}`, `{"take": {...}}`, `{"coins": 50}`,
 `{"pay": 20}`, `{"open": "shop|forge|stash|board"}` (after the dialogue ends),
 `{"waypoint": "zone"}`, `{"xp": {"skill": "stride", "rate": "medium", "mul": 1.5}}`,
-`{"title": "id"}`, `{"dye": "id"}`, `"skip_onboarding"`.
+`{"title": "id"}`, `{"dye": "id"}`, `{"companion": "id"}`, `"skip_onboarding"`.
 
 ### npcs.json
 

@@ -430,6 +430,9 @@ measured with `measure.py`, not auditioned): `bow_draw` (2), `bow_loose` (3), `a
 `arbalest_ready`, `arbalest_loose` (3), `sling_whirl_loop` (event `sling_whirl`), `sling_throw` (3), `stone_skip` (3),
 `stone_shatter` (2), `shot_hit_flesh` (3), `shot_hit_stone` (3), `shot_hit_shield` (2), `quiver_empty`,
 `quiver_refill` (2). Captioned: arbalest ready, quiver empty, a shot turned aside.
+Companions (7 files, about 400 ElevenLabs credits; measured with `measure.py`, not auditioned): `world/`
+`companion_chirp_small` (2), `companion_chirp_mid` (2), `companion_pet`, `companion_nose` (something hidden is
+near; captioned), and `ui/companion_found`. `companion_chirp` (event `companion_idle`) stays.
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
@@ -475,7 +478,8 @@ drawings are the `FURNISH` tables. Around them: `shell.png` (768x368: ceiling, w
 over the zone's rock), `trim.png` (skirting, cornice, posts on the wallpaper), `walls.png` (six 32x32
 tileable styles in a row), `floors.png` (six 32x16), `trophy_board.png`, `trophies.png` (16x16
 plaques per trophy kind, each its own silhouette), `naps.png` (16x16: two breathing frames per
-companion, one row each in catalogue order), `edit.png` (the decorating cursor: three 24x24 nine-patches for
+companion in its first colour, one row each in catalogue order; the same drawings are the `sleep` row of the companions' own
+sheets, `companions/<id>.png`: format in [COSMETICS.md](COSMETICS.md#art-and-format)), `edit.png` (the decorating cursor: three 24x24 nine-patches for
 free / fits / refused) and `edit_badges.png`; prop `lodge_ledger`. The mannequin is a dress form: the
 game draws an outfit's clothes on it without body, face or hair. `verify.py` checks the atlas against
 the catalogue and all sizes; `python tools/artgen/lodgings_art.py --sheet OUT.png` writes a contact sheet. Sounds (ElevenLabs, measured with `measure.py`, not auditioned):

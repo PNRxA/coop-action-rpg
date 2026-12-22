@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::zone::ZoneDef;
+use super::zone::{ExitDef, ZoneDef};
 
 /// File extension of zone files in `godot/levels/`.
 pub const ZONE_EXT: &str = "zone";
@@ -168,6 +168,33 @@ impl WorldDef {
             }
         }
         seen
+    }
+
+    /// The exit of `from` that starts a shortest way to a zone for which `goal` holds (`None` if
+    /// there is none, or we are in one).
+    pub fn exit_towards(&self, from: &str, goal: impl Fn(&str) -> bool) -> Option<&ExitDef> {
+        let start = self.zones.get(from)?;
+        if goal(from) {
+            return None;
+        }
+        let mut seen = BTreeSet::from([from]);
+        let mut q: VecDeque<(&str, &ExitDef)> = start
+            .exits
+            .iter()
+            .map(|e| (e.target_zone.as_str(), e))
+            .collect();
+        while let Some((id, first)) = q.pop_front() {
+            if !seen.insert(id) {
+                continue;
+            }
+            if goal(id) {
+                return Some(first);
+            }
+            if let Some(z) = self.zones.get(id) {
+                q.extend(z.exits.iter().map(|e| (e.target_zone.as_str(), first)));
+            }
+        }
+        None
     }
 
     pub fn zone(&self, id: &str) -> Option<&ZoneDef> {
@@ -387,6 +414,39 @@ mod tests {
         assert_eq!(w.start, "a");
         assert_eq!(w.reachable_from("a").len(), 2);
         assert_eq!(w.bounds(), (0, 0, 12, 4));
+    }
+
+    #[test]
+    fn exit_towards_starts_a_shortest_way() {
+        // a - b - c in a row, and a long way round from a over d and e to c.
+        let row = "########\n1......2\n1..P...2\n########\n";
+        let z = |id: &str, exits: &str, start: bool| {
+            ZoneDef::parse(&zone(id, (0, 0), exits, row, start)).unwrap()
+        };
+        let w = WorldDef {
+            zones: [
+                z("a", "exit 1 d 2\nexit 2 b 1", true),
+                z("b", "exit 1 a 2\nexit 2 c 1", false),
+                z("c", "exit 1 b 2\nexit 2 e 1", false),
+                z("d", "exit 1 e 2\nexit 2 a 1", false),
+                z("e", "exit 1 c 2\nexit 2 d 1", false),
+            ]
+            .into_iter()
+            .map(|z| (z.id.clone(), z))
+            .collect(),
+            start: "a".into(),
+        };
+        let to = |from: &str, goals: &[&str]| {
+            w.exit_towards(from, |z| goals.contains(&z))
+                .map(|e| (e.digit, e.target_zone.as_str()))
+        };
+        assert_eq!(to("a", &["b"]), Some(('2', "b")), "next door");
+        assert_eq!(to("a", &["c"]), Some(('2', "b")), "two zones, not three");
+        assert_eq!(to("a", &["e"]), Some(('1', "d")));
+        assert_eq!(to("a", &["c", "d"]), Some(('1', "d")), "the nearer goal");
+        assert_eq!(to("a", &["a", "c"]), None, "we are there");
+        assert_eq!(to("a", &["nowhere"]), None);
+        assert_eq!(to("nowhere", &["a"]), None);
     }
 
     #[test]

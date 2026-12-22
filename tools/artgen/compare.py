@@ -156,11 +156,21 @@ def files(folder, deep=False):
 
 
 def companions():
+    """Each companion: the rows of its first colour, then those of the others, then the glow; the accessories whole."""
     a = manifest("companions/companions.json")
     names = sorted(f[:-4] for f in os.listdir(os.path.join(ASSETS, "companions")) if f.endswith(".png"))
-    return {k: [r for n in (k, k + "_glow") if n in names for r in
-                anim_rows({"sheet": f"companions/{n}.png", **a}, "glow: " if n != k else "")]
-            for k in names if not k.endswith("_glow")}
+    n = len(a["animations"])
+    out = {k: whole(f"companions/{k}.png") + whole(f"companions/{k}_glow.png") for k in ("accessories",) if k in names}
+    for k in names:
+        if k.endswith("_glow") or k in out:
+            continue
+        out[k] = []
+        for colour in range(a.get("colours", 1)):
+            rows = {name: {**v, "row": v["row"] + colour * n} for name, v in a["animations"].items()}
+            entry = {"sheet": f"companions/{k}.png", "cell": a["cell"], "animations": rows}
+            out[k] += anim_rows(entry, f"colour {colour}: " if colour else "")
+        out[k] += anim_rows({**entry, "sheet": f"companions/{k}_glow.png", "animations": a["animations"]}, "glow: ")
+    return out
 
 
 def characters():

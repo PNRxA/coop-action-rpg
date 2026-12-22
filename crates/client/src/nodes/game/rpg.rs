@@ -17,9 +17,11 @@ use crate::nodes::{gv, loot_visuals as vis, theme};
 
 pub(super) const POTION_COOLDOWN: f32 = 4.0;
 
-struct Pickup {
-    body: PickupBody,
-    drop: Drop,
+pub(super) struct Pickup {
+    pub(super) body: PickupBody,
+    pub(super) drop: Drop,
+    /// Thrown out of the bag on purpose: a fetcher leaves it.
+    pub(super) discarded: bool,
     node: Gd<Node2D>,
     look: vis::PickupLook,
 }
@@ -27,7 +29,7 @@ struct Pickup {
 /// Per-session RPG state (instanced: everything here is local to this player).
 pub(super) struct RpgSession {
     pub hud: Hud,
-    pickups: Vec<Pickup>,
+    pub(super) pickups: Vec<Pickup>,
     pub potion_cd: f32,
     pub fury: f32,
     fury_pct: i32,
@@ -111,10 +113,19 @@ impl Game {
             s.world_root.add_child(&node);
             s.rpg.pickups.push(Pickup {
                 body: PickupBody::new(start, vel, delay),
+                discarded: false,
                 drop,
                 node,
                 look,
             });
+        }
+    }
+
+    /// Coins of ours lying at `pos` (the console's `drop_coins`): they fall straight down.
+    pub(super) fn coins_at(&mut self, s: &mut Session, pos: V2, n: u32) {
+        self.spawn_drops(s, pos, vec![Drop::Coins(n)], POP_DELAY);
+        if let Some(p) = s.rpg.pickups.last_mut() {
+            p.body.vel = V2::ZERO;
         }
     }
 
@@ -171,6 +182,7 @@ impl Game {
         self.spawn_drops(s, pos, drops, POP_DELAY);
         self.econ_kill(ctx.kind);
         self.cosmetic_kill_drop(s);
+        self.companion_kill_drop(s, kind);
     }
 
     /// Drops an item from the bag into the world in front of the player.
@@ -183,6 +195,7 @@ impl Game {
         s.world_root.add_child(&node);
         s.rpg.pickups.push(Pickup {
             body: PickupBody::new(start, V2::new(facing * 60.0, -120.0), DROPPED_DELAY),
+            discarded: true,
             drop: Drop::Item(item),
             node,
             look,
@@ -303,6 +316,7 @@ impl Game {
                 s.skills.trainer.gleaned(*n as f32 / per);
                 crate::nodes::audio::play(crate::logic::audio::ev::COIN);
                 s.rpg.hud.push(&format!("+{n} coins"), theme::COL_COIN);
+                godot_print!("[loot] +{n} coins, now {}", self.character.coins);
                 true
             }
             Drop::Item(item) => {
@@ -373,7 +387,8 @@ impl Game {
             .clone()
             .or_else(|| s.zone.prompt.map(str::to_owned))
             .or_else(|| s.lodging.prompt.clone())
-            .or_else(|| s.coop.prompt.clone());
+            .or_else(|| s.coop.prompt.clone())
+            .or_else(|| s.companions.prompt.clone());
 
         // Pickups.
         let target = alive.then(|| V2::new(feet.x, feet.y - 12.0));

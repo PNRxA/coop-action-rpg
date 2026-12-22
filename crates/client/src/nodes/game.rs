@@ -7,6 +7,8 @@
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
 mod combat;
+mod companions;
+mod companions_tab;
 mod coop;
 mod coop_event;
 mod coop_trade;
@@ -137,6 +139,8 @@ struct Session {
     trials: trials::TrialSession,
     /// Lodgings, every character's own room (see `game/lodging.rs`).
     lodging: lodging::LodgingSession,
+    /// Bonding, perks, petting (see `game/companions.rs`).
+    companions: companions::CompanionSession,
 }
 
 impl Session {
@@ -337,6 +341,7 @@ impl INode for Game {
 
     fn exit_tree(&mut self) {
         self.save_character();
+        self.econ_flush();
         // Every background save is on disk before the game goes.
         crate::logic::savefile::flush();
         super::theme::release();
@@ -345,6 +350,7 @@ impl INode for Game {
         super::sheet_sprite::release();
         super::lighting::release();
         super::appearance_rig::release();
+        super::companion::release();
     }
 }
 
@@ -710,6 +716,7 @@ impl Game {
         self.settings_poll();
         self.frontend_tick(delta as f32);
         self.dressing_tick(delta as f32);
+        self.companions_tab_tick(delta as f32);
         self.menu_hotkeys();
         // Professions: the focus hit over a station screen (runs while paused).
         self.prof_frame(delta as f32);
@@ -944,7 +951,7 @@ impl Game {
     }
 
     fn save_character(&self) {
-        if self.save_path.as_os_str().is_empty() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
             return;
         }
         let _span = perf::span(Sys::Save);
@@ -957,7 +964,7 @@ impl Game {
     /// level-ups, harvests). Same file, same order; a later [`Self::save_character`] (trades,
     /// menus, quitting) waits for it.
     fn save_character_soon(&self) {
-        if self.save_path.as_os_str().is_empty() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
             return;
         }
         let _span = perf::span(Sys::Save);
@@ -972,6 +979,8 @@ impl Game {
 impl Game {
     fn start_session(&mut self, url: Option<String>, world: String) {
         self.clear_ui();
+        self.companion_reconcile();
+        self.companion_launch();
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
         let mut world_root = Node2D::new_alloc();
@@ -1099,6 +1108,7 @@ impl Game {
             },
             trials,
             lodging,
+            companions: Default::default(),
         };
         self.ranged_test_weapon(&mut s);
         self.kit_refresh(&mut s);
@@ -1191,6 +1201,7 @@ impl Game {
         drop(net); // sends Leave
         world_root.queue_free();
         self.save_character();
+        self.econ_flush();
         godot_print!("[game] session ended");
     }
 
@@ -1321,6 +1332,7 @@ impl Game {
         // Party markers, pings, travel channel, synergies, trades, world events.
         let span = perf::span(Sys::Coop);
         self.coop_tick(s, dt);
+        self.companions_tick(s, dt);
         self.trade_test_start(s);
         drop(span);
 
@@ -1456,6 +1468,7 @@ impl Game {
             r.bind_mut().push_state(now, st);
         }
         s.remotes.insert(info.id, r);
+        Self::companion_seen(s, info.id);
     }
 
     fn handle_net(&mut self, s: &mut Session, ev: NetEvent, now: f64) {
@@ -1603,6 +1616,7 @@ impl Game {
                 if let Some(r) = s.remotes.get_mut(&id) {
                     r.bind_mut().set_appearance(&appearance);
                 }
+                Self::companion_seen(s, id);
             }
             ServerMsg::EntityStates { states, .. } => {
                 if !s.is_authority() {
@@ -1692,6 +1706,7 @@ impl Game {
                 self.ranged_on_event(s, from, ev)
             }
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
+            GameEvent::Companion { act } => self.companion_on_event(s, from, act),
             GameEvent::Dev { line } => self.dev_on_net(s, from, &line),
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }

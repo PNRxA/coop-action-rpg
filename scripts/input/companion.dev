@@ -1,0 +1,12 @@
+# Smoke stage "companion-travel", with companion.txt.
+wait 12
+echo UP
+companion where
+goto 176 208
+wait 8
+die
+waitfor alive 60
+wait 2
+echo RESPAWNED
+companion where
+echo finished

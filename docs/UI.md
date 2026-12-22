@@ -116,6 +116,13 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    item's lines (`Game::item_lines`: stats, the difference to what is worn, where to find it),
    so mouse, keyboard and gamepad see the same thing.
 
+**Companions tab** (`nodes/game/companions_tab.rs`, words in `logic/companion/view.rs`): one row of
+cells per act; an unmet companion is its bare shape with a "?", the one that is out says "out", what a
+cell of the details needs stands under it ("Bond 7"). Focusing a colour or accessory tries it on in the
+portrait. While a name is typed the menu's keys are only letters; Esc / B drops just the edit, and
+*Suggest* gives names to players without a keyboard. Moving in the collection rebuilds only the
+details, never the cells, so the focus stays where it is.
+
 ## Onboarding
 
 `logic/hints.rs` holds every hint (id, Help topic, title, text with `{action}` placeholders)
@@ -185,7 +192,7 @@ more than six choices stand in two columns there, read down each column.
   font metrics), not the control boxes.
 - `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, a bark, dialogue
   with the longest line and the longest choice list,
-  every menu tab, a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
+  every menu tab, the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
   `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with
@@ -199,7 +206,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (114 screens each).
+  issue. Result: 0 issues in each of the six runs (121 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst
