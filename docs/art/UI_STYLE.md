@@ -30,7 +30,7 @@ player can find the active thing on any screen by looking for the light.
 | `TEAL` | top tones | onboarding only ("learn this"), never danger or reward |
 
 Text (`theme::COL_*`): text `f4e9d2`, dim `b8aaa4`, accent `ffcf6b`, hint `8fe6d2`, good `9ade6e`,
-bad `ff806a`, key names `ffeeb4`, XP `86bcff`, chat `c3dcf5`. Body text is at least 4.5:1 and dim text at
+bad `ff806a`, key names `ffe8a0`, XP `86bcff`, chat `c3dcf5`. Body text is at least 4.5:1 and dim text at
 least 3:1 on every surface it is drawn on (`scripts/ui_contrast.py` reads the colours from `theme.rs`).
 
 ## Frame anatomy

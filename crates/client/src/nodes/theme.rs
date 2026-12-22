@@ -187,7 +187,7 @@ pub const COL_COIN: Color = rgb(0xf9d96c);
 /// Onboarding hints and "learn this" accents (the lantern teal of the hint card).
 pub const COL_HINT: Color = rgb(0x8fe6d2);
 /// Key / button names inside running text.
-pub const COL_KEY: Color = rgb(0xffeeb4);
+pub const COL_KEY: Color = rgb(0xffe8a0);
 /// Chat lines and other players on the map.
 pub const COL_CHAT: Color = rgb(0xc3dcf5);
 /// Bars and marks that count towards something good (trackers, skill checks, skill XP).

@@ -63,7 +63,7 @@ BOARD = ramp("120c1a", "1b1324", "261b2e", "33253a", "4a3340", "6b4a4a")   # pit
 IRON = ramp("1e1a2c", "332d44", "514a62", "787086", "a69db0", "d8cfd2")     # unlit fittings: disabled, idle, scrollbars
 BRASS = GOLD                                                               # lit fittings: frames, chosen, focus
 UI_TEXT = {"text": hx("f4e9d2"), "dim": hx("b8aaa4"), "accent": hx("ffcf6b"), "hint": hx("8fe6d2"), "good": hx("9ade6e"),
-           "bad": hx("ff806a"), "key": hx("ffeeb4"), "xp": hx("86bcff"), "chat": hx("c3dcf5")}   # = theme.rs COL_*
+           "bad": hx("ff806a"), "key": hx("ffe8a0"), "xp": hx("86bcff"), "chat": hx("c3dcf5")}   # = theme.rs COL_*
 GREY = [(40, 36, 44, 255), (96, 90, 104, 255), (142, 137, 148, 255), (190, 187, 192, 255),
         (230, 228, 228, 255), (255, 255, 255, 255)]      # multiply-tinted paper-doll parts
 
