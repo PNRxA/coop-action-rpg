@@ -856,11 +856,372 @@ def siphon_wash_fx():
     return [("roll", out)]
 
 
+# --- The Eavesdropper (64x64, feet at 30, box 18x42) ---------------------------------------------
+def _ear(p, root, ang, ln, flare, hot=0.0, far=False, turn=0.42):
+    """A trumpet of an ear: narrow at the head, flaring to a wide mouth. turn: how far we look into it."""
+    b = -0.2 if far else 0.04
+    q = local(root, -ang)
+    m = p.poly(K.spline(q((0, -2.2), (ln * 0.45, -2.8), (ln * 0.78, -flare * 0.55), (ln, -flare)), False) + K.spline(q((ln, flare), (ln * 0.78, flare * 0.55), (ln * 0.45, 2.8), (0, 2.2)), False))
+    c = q((ln, 0))[0]
+    e = p.ell(c[0], c[1], flare * turn, flare, math.radians(-ang))
+    p.form(m | e, LILAC, b)
+    for u in (0.42, 0.66):                                              # two folds
+        w = 2.6 if u < 0.5 else flare * 0.42
+        p.put(p.line(*q((ln * u, -w), (ln * u + 1, w * 0.7))) & m & ~e, LILAC[2])
+    p.put(R.dilate(e) & m, LILAC[1])
+    p.put(e, LILAC[4 if far else 6])
+    i = p.ell(c[0], c[1], flare * turn - 1.2, flare - 1.5, math.radians(-ang))
+    p.put(i, PETAL[3 if far else 4])
+    d = q((ln - flare * turn * 0.35, 0))[0]
+    p.put(p.ell(d[0], d[1], flare * turn * 0.62, flare * 0.62, math.radians(-ang)) & i, PETAL[2])
+    k = p.ell(d[0], d[1], max(1.0, flare * turn * 0.40), flare * 0.36, math.radians(-ang)) & i
+    p.put(k, INK if hot <= 0 else F_M if hot < 1 else F_C)
+
+
+def _hand(p, a, h, ang, spread=16.0, bend=1, far=False, l1=10.0, l2=10.0, fl=7.5):
+    """A thin sleeve and four long quiet fingers pointing along ang."""
+    b = -0.22 if far else 0.0
+    el = ik(a, h, l1, l2, bend)
+    for k in range(4):
+        g = ang + (k - 1.5) * spread
+        j = pol(h, g, fl * (0.5 if k else 0.4))
+        t = pol(j, g - 10 * bend, fl * (0.55 if k else 0.35))
+        p.limb(h, j, 1.1, 0.9, LILAC)
+        p.limb(j, t, 0.9, 0.7, LILAC)
+    p.segment(a, el, (2.6, 2.6, 2.3), CLOTH, 0.4, b)
+    p.segment(el, h, (2.3, 2.9, 3.2), CLOTH, 0.2, b)
+    p.ball(h[0], h[1], 1.9, 1.9, LILAC)
+
+
+def eavesdrop(x=30.0, crouch=0.0, lean=0.0, head=(1.0, 0.0), tilt=0.0, ears=((152.0, 17.0, 8.6), (24.0, 17.0, 8.6)), near=(9.0, 15.0, -80.0), far=(-7.0, 14.0, -95.0), mouth=0.0, hot=0.0, up=0.0,
+              hem=0.0, ph=None, sx=1.0, f=0, dust=0.0, bend=(-1, 1), spread=14.0, dead=False, turn=0.42, tag="eavesdrop"):
+    """ears: (angle, length, flare) of the far and the near one; near / far: hands from the shoulders
+    (x, y, where the fingers point); up: how high the hem is off the floor."""
+    p = M(64, 64)
+    fl = 63.0
+    base = (x, fl - up)
+    sh = (x + lean, fl - up - 33 + crouch)
+    hd = (sh[0] + head[0], sh[1] - 6.5 + head[1])
+    # feet: two soft toes under the hem
+    st = (0, 0)
+    if ph is not None:
+        a = 2 * math.pi * ph
+        st = (4.5 * K.cos(a), -4.5 * K.cos(a))
+    for i, s in enumerate(st):
+        if up < 3:
+            p.form(p.ell(x - 3 + 7 * i + s, fl - 1.4, 4.0, 2.4) & (R.grid(64, 64)[1] < fl), LILAC, -0.25 if i == 0 else -0.05)
+    fh = (sh[0] + far[0], sh[1] + far[1])
+    _hand(p, (sh[0] - 5, sh[1] + 3), fh, far[2], spread, bend[0], True)
+    _ear(p, (hd[0] - 3, hd[1] - 1.5), ears[0][0], ears[0][1], ears[0][2], hot, True, turn)
+    # the robe: narrow shoulders, one long fall of cloth, a torn mossy hem
+    w = (9.8 + crouch * 0.16) * sx
+    hx0 = x - hem
+    rb = p.poly(K.spline([(sh[0] - 7.4, sh[1] + 3), (sh[0] - 5, sh[1] - 1.5), (sh[0] + 5, sh[1] - 1.5), (sh[0] + 7.4, sh[1] + 3), ((sh[0] + x) / 2 + 7.6 * sx, (sh[1] + base[1]) / 2), (x + w * 0.96 - hem * 0.3, base[1] - 5)], False)
+                + [(x + w - hem * 0.4, base[1] - 1.6), (x + w * 0.62 - hem * 0.5, base[1] - 4), (x + w * 0.3 - hem * 0.7, base[1] - 0.6), (x - hem * 0.8, base[1] - 3.6), (hx0 - w * 0.4, base[1] - 0.4), (hx0 - w * 0.66, base[1] - 3.4),
+                   (hx0 - w - hem * 0.4, base[1] - 1)] + K.spline([(hx0 - w * 0.94, base[1] - 6), ((sh[0] + x) / 2 - 7.6 * sx, (sh[1] + base[1]) / 2), (sh[0] - 7.4, sh[1] + 3)], False))
+    p.form(rb, CLOTH, 0.03)
+    for u0, u1 in ((-2.4, -4.2), (2.8, 3.6)):                           # two long folds
+        a, b = (sh[0] + u0, sh[1] + 11), (x + u1 * sx - hem * 0.5, base[1] - 5)
+        c = bez(a, (a[0], a[1] + 5), (b[0], b[1] - 8), b, n=8)
+        for s, e in zip(c, c[1:]):
+            g = p.line(s, e) & rb
+            p.put(g, CLOTH[2])
+            p.put(R.shift(g, 1, 0) & rb, CLOTH[5])
+    X, Y = R.grid(64, 64)
+    m = rb & (Y > base[1] - 4.6 - 1.6 * K.nsin(X * 0.9))
+    p.tone(m, MOSS, K.form(rb) + 0.02, outline=False, th=(0.3, 0.55, 0.95, 1.2))
+    _ear(p, (hd[0] + 4.0 * K.cos(math.radians(ears[1][0])), hd[1] - 2.5 - 2.5 * K.sin(math.radians(ears[1][0]))), ears[1][0], ears[1][1] + 1, ears[1][2], hot, False, turn)
+    # hood, its tip hanging back, and the face that isn't one
+    q = local(hd, tilt)
+    hood = p.blob(q((-7.6, 7), (-9.2, 0), (-7.4, -7), (-1.5, -10.2), (5.4, -8.6), (8.6, -2.6), (7.6, 4), (4.0, 8.2), (-3, 8.8)))
+    tip = p.blob(q((-3, -9.8), (-9, -7.8), (-13.5, -2.5), (-13.0, 3.5), (-10.6, 1), (-7.5, -1)))
+    p.form(hood | tip, CLOTH, 0.10)
+    p.put(p.line(*q((-6.8, -2.6), (-5.4, 5.6))) & hood, CLOTH[2])
+    face = p.blob(q((-2.6, -4.0), (2.4, -6.6), (7.4, -4.2), (7.8, 1.8), (4.8, 7.0), (0.2, 6.2), (-2.8, 1.8)))
+    p.ring(face, CLOTH[1])
+    p.form(face, CREAM, 0.0, outline=False, cuts=(0.16, 0.36, 0.74, 1.2))
+    U, V = p.xf(hd[0], hd[1], tilt)
+    p.put(face & (V > 3.4 - U * 0.1), CREAM[2])                          # the hood's shade where eyes should be
+    c = q((4.0, 2.8))[0]
+    if mouth > 0.1:
+        o = p.ell(c[0], c[1] - mouth * 0.6, 1.5 + mouth * 1.6, 1.0 + mouth * 3.4, math.radians(tilt))
+        p.put(o, INK)
+        if hot >= 1 and mouth > 0.6:
+            p.put(p.ell(c[0], c[1], 1.3, 1.8), F_M)
+    elif dead:
+        p.put(p.line((c[0] - 2, c[1] + 1), (c[0], c[1])) | p.line((c[0], c[1]), (c[0] + 2, c[1] + 1)), INK)
+    else:
+        p.put(p.line((c[0] - 1.5, c[1]), (c[0] + 2, c[1])), CREAM[2])
+    nh = (sh[0] + near[0], sh[1] + near[1])
+    _hand(p, (sh[0] + 5, sh[1] + 3), nh, near[2], spread, bend[1])
+    p.dust(x, fl, 27, dust, f)
+    return p.done(True, tag)
+
+
+def eavesdrop_frames():
+    B = eavesdrop
+    # as found: on its heels, both ears and both hands flat to the wall
+    rest = [B(x=28, crouch=13 + BEAT[f] * 0.5, lean=7, head=(1, 2), ears=((24, 17, 8.6), (-2, 17, 9.0)), near=(17, -7, 80), far=(16, -13, 85), spread=9, bend=(1, 1), turn=0.24) for f in range(4)]
+    tw = ((0, 0), (0, 3), (-4, 0), (0, 0))
+    idle = [B(crouch=(0, 0.5, 1, 0.5)[f], ears=((152 + tw[f][0], 17, 8.6), (24 + tw[f][1], 17, 8.6)), near=(8, 15 + (0, 0, 1, 1)[f], -80), far=(-7, 14 + (0, 1, 1, 0)[f], -95), tilt=(0, 0, 3, 3)[f]) for f in range(4)]
+    walk = []
+    for f in range(6):                                                  # tiptoes, fingers first
+        a = 2 * math.pi * f / 6
+        walk.append(B(ph=f / 6, crouch=2 + abs(K.sin(a)), lean=4, head=(3, 1), hem=2.0 + K.cos(a), near=(12 + 2 * K.sin(a), 10 - K.cos(a), -20 + 8 * K.sin(a)), far=(-5, 12, -80),
+                      ears=((150 + 5 * K.cos(a), 17, 8.6), (28 + 5 * K.sin(a), 17, 8.6))))
+    # a: folds up like a hare, ears laid flat back, fingers on the floor
+    aw = [B(crouch=8, lean=3, near=(12, 16, -60), ears=((160, 17, 8.4), (60, 17, 8.4)), hot=0.3), B(crouch=15, lean=6, head=(3, 3), near=(13, 13, -40), far=(6, 14, -50), ears=((168, 17, 8), (140, 17, 8)), hot=0.6, sx=1.15),
+          B(crouch=20, lean=8, head=(4, 5), near=(14, 9, -14), far=(6, 10, -30), ears=((178, 19, 7.4), (158, 20, 7.6)), hot=1.0, sx=1.35)]
+    a_ = [B(x=26, up=5, lean=14, crouch=3, head=(4, 1), tilt=14, near=(13, 6, 0), far=(10, 0, 10), ears=((184, 18, 7), (164, 19, 7.4)), hem=5, mouth=0.4, hot=1.0, spread=20), B(x=27, up=11, lean=9, crouch=6, head=(4, 2), tilt=8, near=(14, 3, 10), far=(11, -4, 25), ears=((170, 18, 8), (140, 18, 8)), hem=4, mouth=0.4, hot=0.6, spread=22),
+          B(x=28, up=8, lean=6, crouch=7, head=(3, 3), tilt=12, near=(14, 13, -50), far=(8, 15, -60), ears=((146, 16, 8), (112, 13, 8)), hem=-2, mouth=0.5, hot=1.0, spread=22)]
+    # b: rears back, both ears swung forward round its mouth like the halves of a horn
+    bw = [B(lean=-2, ears=((100, 17, 8.6), (30, 17, 8.6)), near=(10, 6, 40), far=(3, 4, 60), hot=0.3, mouth=0.2), B(lean=-5, head=(-1, 0), tilt=-12, ears=((62, 18, 8.8), (4, 18, 8.8)), near=(13, -1, 50), far=(8, -5, 70), hot=0.6, mouth=0.4),
+          B(lean=-9, head=(-2, 1), tilt=-20, ears=((44, 20, 9.4), (-16, 20, 9.4)), near=(12, 7, 30), far=(3, -8, 70), hot=1.0, mouth=0.7, hem=-2)]
+    b_ = [B(lean=7, crouch=3, head=(4, 1), tilt=10, ears=((158, 18, 7.6), (128, 18, 8)), near=(6, 14, -140), far=(-9, 8, 190), mouth=1.25, hot=1.0, hem=2), B(lean=6, crouch=3, head=(4, 1), tilt=8, ears=((164, 18, 7.6), (136, 18, 8)), near=(6, 14, -130), far=(-10, 9, 200), mouth=1.1, hot=1.0, hem=3),
+          B(lean=2, crouch=1, head=(2, 0), ears=((154, 17, 8.4), (60, 17, 8.4)), near=(8, 15, -90), far=(-8, 13, -100), mouth=0.4)]
+    # c: tall as it goes, both arms up over the hanging ears
+    cw = [B(crouch=-1, ears=((190, 17, 8.6), (-10, 17, 8.6)), near=(14, -4, 60), far=(-14, -4, 120), bend=(1, -1), hot=0.3), B(crouch=-3, ears=((206, 17, 8.6), (-26, 17, 8.6)), near=(19, -9, 75), far=(-17, -10, 105), bend=(1, -1), hot=0.6, spread=18),
+          B(crouch=-4, ears=((222, 17, 8.6), (-42, 17, 8.6)), near=(18, -12, 78), far=(-16, -13, 102), bend=(1, -1), hot=1.0, spread=22, mouth=0.3)]
+    c_ = [B(crouch=15, head=(1, 2), ears=((124, 17, 8.6), (56, 17, 8.6)), near=(19, 13, -14), far=(-19, 13, 194), bend=(1, -1), hot=1.0, spread=12, mouth=0.7, dust=0.15, sx=1.3), B(crouch=17, head=(1, 3), ears=((112, 17, 8.6), (68, 17, 8.6)), near=(20, 11.4, -6), far=(-20, 11.4, 186), bend=(1, -1), hot=1.0, spread=13, mouth=0.6, dust=0.6, sx=1.35),
+          B(crouch=15, head=(1, 3), ears=((130, 17, 8.6), (50, 17, 8.6)), near=(19, 13, -8), far=(-19, 13, 188), bend=(1, -1), hot=0.4, spread=11, dust=1.0, sx=1.3), B(crouch=8, head=(1, 1), ears=((146, 17, 8.6), (32, 17, 8.6)), near=(14, 15, -40), far=(-13, 15, 220), bend=(1, -1), hot=0.0, sx=1.1)]
+    # open: leans in with a hand behind each ear, straining to hear
+    tired = [B(x=25, crouch=5 + BEAT[f] * 0.4, lean=9 + BEAT[f] * 0.5, head=(4, 3), tilt=16, ears=((96, 17, 9.4), (-2 + BEAT[f] * 2, 15, 10.2)), near=(10, -11, 60), far=(-4, -13, 80), bend=(1, 1), turn=0.55, spread=11) for f in range(4)]
+    hurt = [B(x=36, lean=-9, crouch=1, head=(-3, 1), tilt=-22, ears=((196, 16, 8), (62, 17, 8.6)), near=(13, 2, 40), far=(-13, 6, 150), mouth=0.9, hem=-3, spread=22), B(x=33, lean=-5, head=(-1, 0), tilt=-12, ears=((176, 17, 8), (44, 17, 8.6)), near=(12, 8, 10), far=(-11, 9, 180), mouth=0.5, hem=-1, spread=20)]
+    last = B(x=27, crouch=17, lean=5, head=(4, 5), tilt=24, ears=((200, 17, 8), (-34, 15, 8.4)), near=(12, 12, -20), far=(-13, 13, 200), dead=True, sx=1.3)
+    seeds = ((14, 58, -4, 12, 0), (44, 58, 5, -14, 0), (30, 58, 0, 0, 0), (32, 48, -2, -16, 0), (24, 38, -8, -46, 0), (39, 40, 1, 34, 3))
+    death = [B(x=39, lean=-12, crouch=1, head=(-4, 1), tilt=-34, ears=((206, 17, 8), (66, 14, 8.6)), near=(14, -8, 60), far=(-14, -4, 130), mouth=1.2, hem=-4, spread=26, hot=1.0, bend=(1, -1)), last,
+             *fall_apart(last, seeds, 62, tag="eavesdrop.death", steps=(0.3, 0.62, 0.9, 1.0))]
+    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
+
+
+def eavesdrop_shriek_fx():
+    """A thrown scream: three hard crests, the first the brightest, barbed at both ends."""
+    out = []
+    X, Y = R.grid(24, 24)
+    for f in range(4):
+        p = M(24, 24)
+        k = (0, 0.7, 1.2, 0.6)[f]
+        for i, (cx, r, h, c0, c1) in enumerate(((5.4 - k * 0.6, 4.4, 5.4, F_R, F_M), (10.2 - k * 0.5, 6.4, 8.0, PETAL[4], PETAL[5]), (15.0, 6.6, 10.0, LILAC[5], CREAM[6]))):
+            m = p.ell(cx, 12, r, h) & ~p.ell(cx - 4.0, 12, r + 0.2, h * 1.06)
+            for d in (-1, 1):                                           # barbs along the crest
+                a = (cx + r * 0.72, 12 + d * h * 0.52)
+                m |= p.poly([(a[0] - 1.6, a[1] - 1.6), (a[0] + 2.6, a[1] + d * 0.6), (a[0] - 1.6, a[1] + 1.6)])
+            m &= p.rect(1, 1, 22, 22)
+            p.ring(m)
+            p.put(m, c0)
+            p.put(m & R.shift(m, 1, 0), c1)
+        out.append(p.done(False, "eavesdrop_shriek"))
+    return [("fly", out)]
+
+
+# --- Wickweaver (64x64, box 26x24 on (32, 40); hangs, the engine draws its thread) ----------------
+WICK = dict(zip(range(1, 7), (K.hx("1c1428"), K.hx("33243c"), K.hx("543a4a"), K.hx("7a5658"), K.hx("a5806e"), K.hx("cfae90"))))      # charred cotton
+PAPER = (K.hx("4a2438"), K.hx("7c3c3c"), K.hx("ab5f42"), K.hx("cf8a54"), K.hx("dcb084"))                    # a paper lantern with the light down
+LEGS = ((66, 15, 78, 13), (34, 16, 84, 14), (4, 16, 70, 14), (-30, 12, 44, 13))         # (knee angle up from sideways, length, how far the shin turns down, length), top to bottom
+
+
+def _lantern(p, o, deg, rx, ry, lit, f=0, torn=0.0):
+    """The paper belly: hoops of split cane, a flame behind the paper. lit: 0 out .. 1 white."""
+    q = local(o, deg)
+    m = p.poly(K.spline(q((-rx * 0.46, -ry), (rx * 0.46, -ry), (rx * 0.88, -ry * 0.52), (rx, 0.4), (rx * 0.84, ry * 0.58), (rx * 0.42, ry), (-rx * 0.42, ry), (-rx * 0.84, ry * 0.58), (-rx, 0.4), (-rx * 0.88, -ry * 0.52))))
+    p.ring(m)
+    U, V = p.xf(o[0], o[1], deg)
+    d = np.hypot(U / rx * 1.0, (V + ry * 0.22) / ry)
+    if lit <= 0:
+        t = p.ball_t(o[0], o[1], rx, ry)
+        idx = (t > 0.24).astype(int) + (t > 0.50) + (t > 0.80)
+        cols = PAPER[:4]
+    else:
+        g = 0.42 + 0.44 * lit
+        idx = (d < g * 1.30).astype(int) + (d < g * 0.98) + (d < g * 0.62)
+        cols = (PAPER[1], F_R, F_M, F_C)
+    for k, c in enumerate(cols):
+        p.put(m & (idx == k), c)
+    for v in (-0.56, -0.12, 0.34, 0.74):                                # the hoops
+        hoop = m & (np.abs(V + v * ry + 1.6 * (1 - (U / rx) ** 2) - 0.8) < 0.55)
+        for k, c in enumerate((PAPER[0], PAPER[1], F_R, F_M) if lit > 0 else (PAPER[0], PAPER[0], PAPER[1], PAPER[2])):
+            p.put(hoop & (idx == k), c)
+    if lit > 0.3:                                                       # the flame itself
+        c = q((0.3 * (1, 0, -1, 0)[f % 4], ry * 0.34))[0]
+        s = 2.4 + 1.6 * lit
+        fl = p.ell(c[0], c[1], s * 0.62, s * 0.8) | p.poly([(c[0] - s * 0.6, c[1]), (c[0] + (0.6, 0, -0.6, 0)[f % 4], c[1] - s * 1.7), (c[0] + s * 0.6, c[1])])
+        p.put(fl & m, F_W)
+    if torn > 0:
+        for a, b in (((-0.2, -0.8), (0.3, -0.2)), ((0.3, -0.2), (-0.1, 0.4))):
+            p.put(p.taper(*q((a[0] * rx, a[1] * ry), (b[0] * rx, b[1] * ry)), torn, torn) & m, INK)
+    for v, w in ((-ry - 0.6, 0.50), (ry + 0.4, 0.46)):                  # cane rings at both ends
+        p.slab(q((-rx * w, v - 1.4), (rx * w, v - 1.4), (rx * w, v + 1.4), (-rx * w, v + 1.4)), WICK, 0.08, radius=2, lip=5)
+    n = q((0, -ry - 3.4))[0]                                            # the spinneret
+    p.form(p.ell(n[0], n[1], 2.4, 2.2), WICK, 0.1)
+    return m
+
+
+def wickweaver(x=32.0, y=22.0, deg=0.0, rx=11.0, ry=9.6, lit=0.6, legs=LEGS, swing=0.0, lift=0.0, reach=1.0, fold=False, eye="open", hot=0.0, f=0, tips=0.0, wax=(), torn=0.0, floor=None, ripple=0.0,
+               legs2=None, tag="wickweaver"):
+    """(x, y): the middle of the lantern; deg: how the whole beast tilts; lift: degrees every leg is
+    raised; legs / legs2: near (right) and far (left) legs; fold: legs drawn in round the lantern."""
+    p = M(64, 64)
+    o = (x, y)
+    q = local(o, deg)
+    th = q((0, ry + 6.0))[0]                                            # the chest hangs under the lantern
+    ends = []
+
+    def leg(side, k, L):
+        a0, l1, turn, l2 = L[k]
+        a0 = a0 + lift + ripple * K.sin(f * math.pi / 2 + k * 1.3 + side)
+        s = local(th, deg)
+        h = s((side * (2.4 + 0.5 * k), (-3.4, -1.6, 0.4, 2.4)[k]))[0]
+        an = math.radians(a0)
+        kn = (h[0] + side * l1 * reach * K.cos(an) , h[1] - l1 * reach * K.sin(an))
+        an2 = math.radians(a0 - turn)
+        e = (kn[0] + side * l2 * reach * K.cos(an2), kn[1] - l2 * reach * K.sin(an2))
+        kn, e = (K.xform([z], h, deg * 0.55, pivot=h)[0] for z in (kn, e))
+        if floor is not None:
+            e = (e[0], min(e[1], floor))
+            kn = (kn[0], min(kn[1], floor - 3))
+        b = -0.12 if side < 0 else 0.10
+        p.limb(h, kn, 1.7, 1.3, WICK)
+        p.limb(kn, e, 1.4, 0.7, WICK)
+        p.form(p.ell(kn[0], kn[1], 1.9, 1.8), WICK, b + 0.1)
+        ends.append(e)
+    if not fold:
+        for k in (1, 3, 0, 2):
+            leg(-1, k, legs2 or legs)
+            leg(1, k, legs)
+    _lantern(p, o, deg, rx, ry, lit, f, torn)
+    if fold:                                                            # the frame of a lantern, if you don't look twice
+        for u in (-1.0, -0.42, 0.42, 1.0):
+            c = bez(*q((u * 2, ry + 4), (u * (rx + 5), ry + 1), (u * (rx + 6.5), -ry * 0.8), (u * 3.6, -ry - 2.4)), n=12)
+            m = np.zeros((64, 64), bool)
+            for a, b in zip(c, c[1:]):
+                m |= p.taper(a, b, 0.8, 0.8)
+            p.ring(m)
+            p.put(m, WICK[4 if u > 0 else 3])
+            kn = c[5]
+            p.put(p.rect(kn[0] - 0.5, kn[1], kn[0] + 0.5, kn[1] + 1), WICK[5])
+    # chest and head: a knot of tarred string, four eyes, two hooked jaws
+    p.form(p.ell(th[0], th[1], 6.0, 4.6, math.radians(deg)), WICK, 0.02)
+    hd = q((0.8, ry + 10.4))[0]
+    hq = local(hd, deg)
+    if not fold:
+        for s in (-1, 1):
+            m = p.poly(hq((s * 1.0, 1.6), (s * 4.2, 3.0), (s * 2.6, 6.6), (s * 1.6, 3.6)))
+            p.ring(m)
+            p.put(m, CREAM[4])
+            p.put(m & (R.grid(64, 64)[1] > hd[1] + 4), CREAM[5])
+    p.form(p.ell(hd[0], hd[1], 5.0, 3.9, math.radians(deg)), WICK, 0.06)
+    for u, v, w in ((-3.0, -0.4, 2), (1.6, -0.4, 2), (-0.6, -2.0, 1), (4.0, -1.4, 1)):
+        e = hq((u, v))[0]
+        if eye == "x":
+            if w == 2:
+                p.eye(e[0] + 0.5, e[1] + 0.5, dead=True)
+        elif eye == "shut":
+            p.put(p.rect(e[0], e[1] + 0.5, e[0] + w - 1, e[1] + 0.5), WICK[1])
+        else:
+            p.eye(e[0], e[1], hot if w == 2 else 0.5, w, w, shut=eye == "half" and w == 1)
+    if tips > 0:                                                        # the leg ends smoulder
+        for e in ends:
+            p.put(p.ell(e[0], e[1], 0.6 + tips, 0.6 + tips) & p.rect(1, 1, 62, 62), F_M if tips < 1 else F_C)
+    for wx, wy, wr in wax:
+        m = p.ell(wx, wy, wr, wr * 1.1)
+        p.ring(m)
+        p.put(m, F_M)
+        p.put(m & ~R.shift(m, 0, 1), F_W)
+        p.put(p.ell(wx + 0.3, wy, wr * 0.5, wr * 0.6), F_C)
+    return p.done(False, tag)
+
+
+def wickweaver_frames():
+    B = wickweaver
+    up = ((84, 15, 24, 14), (70, 16, 26, 14), (54, 16, 24, 13), (36, 13, 10, 12))                       # all trailing over its back
+    wide = ((40, 15, 96, 13), (22, 17, 92, 13), (4, 16, 74, 10), (-10, 12, 40, 10))                    # braced on the floor
+    # as found: a dim lantern
+    rest = [B(y=21 + (0, 0, 0.6, 0.6)[f], fold=True, lit=0.0 if f != 2 else 0.0, eye="shut", deg=(-2, 0, 2, 0)[f]) for f in range(4)]
+    idle = [B(y=21 + 0.6 * BEAT[f], f=f, lit=(0.55, 0.6, 0.68, 0.6)[f], ripple=5) for f in range(4)]
+    # a: hauls itself up tight, legs cocked over its back, the lamp flaring
+    aw = [B(y=20, lift=10, lit=0.7, hot=0.4), B(y=18.5, rx=12, ry=9, legs=((78, 14, 60, 14), (56, 15, 66, 14), (34, 15, 66, 13), (6, 12, 40, 12)), lit=0.85, hot=0.6),
+          B(y=17.5, rx=13.2, ry=8.2, legs=((96, 13, 150, 12), (74, 15, 144, 12), (50, 16, 136, 12), (24, 15, 122, 11)), lit=1.0, hot=1.0, tips=0.5)]
+    a_ = [B(y=23, rx=9, ry=12, legs=up, lit=1.0, hot=1.0, tips=0.5, f=0), B(y=23, rx=8.6, ry=12.4, legs=up, lift=6, lit=1.0, hot=1.0, tips=0.5, f=2), B(y=20.4, rx=12.6, ry=8.4, legs=wide, lit=0.8, hot=0.6, floor=38.5, f=1)]
+    # b: swells sideways and lifts three gobs of wax on its raised legs
+    thr = ((80, 15, -14, 13), (52, 16, 0, 12), (10, 16, 70, 13), (-30, 12, 44, 12))
+    bw = [B(deg=-10, rx=12, lit=0.7, hot=0.4, legs=LEGS, lift=6), B(deg=-22, x=33, rx=13, ry=10.4, lit=0.85, hot=0.6, legs=thr, legs2=LEGS, wax=((49, 10, 1.6),)),
+          B(deg=-32, x=33, rx=13.8, ry=11, lit=1.0, hot=1.0, legs=thr, legs2=thr, wax=((50, 7, 2.6), (56, 18, 2.4), (19, 7, 2.4)))]
+    b_ = [B(deg=22, x=31, rx=10.4, lit=0.8, hot=1.0, legs=((44, 16, 20, 14), (16, 17, 14, 13), (-14, 15, 20, 12), (-40, 12, 30, 12)), legs2=LEGS, wax=((57, 10, 2.2),)), B(deg=14, rx=10.4, lit=0.65, hot=0.6, legs=((50, 16, 36, 14), (22, 17, 40, 13), (-6, 15, 40, 12), (-36, 12, 36, 12)), legs2=LEGS),
+          B(deg=4, lit=0.55, f=2)]
+    # c: pulls itself far out to one side, all legs gathered into a fist
+    ball = ((30, 10, 120, 11), (6, 11, 110, 11), (-20, 10, 100, 10), (-46, 8, 80, 10))
+    cw = [B(deg=14, x=29, lit=0.7, hot=0.4), B(deg=28, x=27, lit=0.85, hot=0.6, legs=ball), B(deg=42, x=27, y=20, rx=10.4, ry=10.6, lit=1.0, hot=1.0, legs=ball, tips=0.6)]
+    c_ = [B(deg=(26, 0, -26, 0)[f], x=(29, 32, 35, 32)[f], y=(21, 21.6, 21, 21.6)[f], ry=(9.6, 10.6, 9.6, 10.6)[f], f=f, lit=1.0, hot=1.0, legs=((58, 15, 60, 13), (30, 16, 64, 13), (2, 15, 56, 13), (-30, 12, 40, 12)),
+            wax=(((22, 44, 1.6), (30, 52, 2.0)), ((32, 48, 2.0), (35, 56, 1.4)), ((44, 44, 1.6), (36, 53, 2.0)), ((32, 46, 1.4), (30, 55, 2.0)))[f]) for f in range(4)]
+    # cut down: on its back on the boards, lamp up, legs in the air
+    tired = [_on_its_back(f) for f in range(4)]
+    hurt = [B(deg=-24, x=34, y=20, lit=0.4, eye="x", legs=((86, 14, 40, 12), (60, 15, 20, 12), (30, 15, 10, 12), (-10, 12, 10, 12)), legs2=((60, 14, 90, 12), (30, 15, 90, 12), (0, 14, 80, 12), (-30, 11, 60, 12))),
+            B(deg=-12, x=33, lit=0.5, eye="x", lift=12)]
+    last = B(y=21, deg=14, lit=0.4, eye="x", torn=0.9, legs=((40, 15, 116, 12), (18, 15, 104, 12), (-8, 14, 80, 10), (-34, 10, 50, 9)), floor=38.5)
+    seeds = ((13, 32, -4, -30, 0), (51, 32, 4, 30, 0), (32, 36, 0, 14, 0), (25, 20, -6, -40, 0), (39, 18, 6, 50, 0))
+
+    def smoke(p, k):
+        for u, v, r in (((32, 12, 2.6), (35, 7, 1.8)), ((31, 18, 2.4), (34, 12, 2.0)), ((33, 22, 2.0), (31, 17, 1.4)), ())[k]:
+            p.under(p.ell(u, v, r, r), STONE[4])
+    death = [B(deg=-34, x=34, y=20, lit=1.0, hot=1.0, eye="x", torn=0.6, legs=((92, 14, 10, 12), (62, 15, -10, 12), (30, 15, -10, 12), (0, 12, 0, 12))), last,
+             *fall_apart(last, seeds, 39, ground=False, tag="wickweaver.death", dull_from=1, steps=(0.3, 0.62, 0.9, 1.0), extra=smoke)]
+    return [("rest", rest), ("idle", idle), ("a_windup", aw), ("a", a_), ("b_windup", bw), ("b", b_), ("c_windup", cw), ("c", c_), ("tired", tired), ("hurt", hurt), ("death", death)]
+
+
+def _on_its_back(f):
+    """Lying on its back at the foot of the box: the lantern on top, the legs curling and uncurling."""
+    p = M(64, 64)
+    s = (0, 1, 2, 1)[f]
+    fl = 39.5
+    hd = (17, fl - 4.6)
+    p.form(p.blob([(24, fl - 7), (31, fl - 8.4), (42, fl - 7), (45, fl - 2), (40, fl), (26, fl), (22, fl - 2.6)]), WICK, 0.02)
+    for side in (-1, 1):                                                # legs in the air, knees out
+        for k in range(4):
+            a = (32 + side * (3 + k * 2.6), fl - 6)
+            kn = (a[0] + side * (7 + k * 3.0), a[1] - 11 + k * 3.6 - (s if k % 2 else 2 - s) * 0.7)
+            e = (kn[0] + side * (1 + k * 1.6) - side * (6 if k < 2 else 0), kn[1] - 9 + k * 4.2 + (s if k % 2 else -s) * 1.0)
+            if k == 3:
+                kn, e = (a[0] + side * 9, fl - 7 - s * 0.5), (a[0] + side * 15.5, fl - 1)
+            p.limb(a, kn, 1.7, 1.3, WICK)
+            p.limb(kn, e, 1.4, 0.7, WICK)
+            p.form(p.ell(kn[0], kn[1], 1.9, 1.8), WICK, 0.12)
+    _lantern(p, (33, fl - 16 + s * 0.4), 8, 11.6, 9.2, 0.42 + 0.08 * s, f)
+    hq = local(hd, 160)
+    for sd in (-1, 1):
+        m = p.poly(hq((sd * 1.0, 1.6), (sd * 4.2, 3.0), (sd * 2.6, 6.6), (sd * 1.6, 3.6)))
+        p.ring(m)
+        p.put(m, CREAM[4])
+    p.form(p.ell(hd[0] + 3, hd[1], 5.4, 4.2), WICK, 0.06)
+    for u, w in ((0.4, 2), (4.6, 2)):
+        p.put(p.rect(hd[0] + u, hd[1] - 0.5, hd[0] + u + 1, hd[1] + 0.5), F_R)
+    return p.done(False, "wickweaver.tired")
+
+
+def wickweaver_wax_fx():
+    """A gob of burning wax: a pale heart, a flame all round that licks as it turns."""
+    out = []
+    for f in range(4):
+        p = M(16, 16)
+        m = p.ell(8, 8, 4.4, 4.4)
+        for k in range(4):
+            a = f * 22 + k * 90 + 20
+            m |= p.poly([pol((8, 8), a - 34, 4.2), pol((8, 8), a + 12, 6.9 if (k + f) % 2 else 5.8), pol((8, 8), a + 30, 3.6)])
+        p.ring(m)
+        p.put(m, F_R)
+        p.put(p.ell(8, 8, 4.4, 4.4), F_M)
+        p.put(p.ell(8.4, 7.7, 3.2, 3.2), F_C)
+        p.put(p.ell(8.8, 7.2, 1.8, 1.8), F_W)
+        out.append(p.done(False, "wickweaver_wax"))
+    return [("fly", out)]
+
+
 ENEMIES = {
     "tollbar": rows(tollbar_frames),
     "tangle": rows(tangle_frames),
     "clapper": rows(clapper_frames),
     "siphon": rows(siphon_frames),
+    "eavesdrop": rows(eavesdrop_frames),
+    "wickweaver": rows(wickweaver_frames),
 }
 ENEMY_FX = {
     "toll_coin": rows(toll_coin_fx),
@@ -868,4 +1229,6 @@ ENEMY_FX = {
     "clapper_wave": rows(clapper_wave_fx),
     "siphon_glob": rows(siphon_glob_fx),
     "siphon_wash": rows(siphon_wash_fx),
+    "eavesdrop_shriek": rows(eavesdrop_shriek_fx),
+    "wickweaver_wax": rows(wickweaver_wax_fx),
 }
