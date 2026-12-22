@@ -223,6 +223,45 @@ fn places_fill_up_without_dropping_anything() {
     assert_eq!(c.shelf(&chest()), was);
 }
 
+#[test]
+fn a_world_holds_only_so_much() {
+    // Players who take what they put and never confirm: that counts too.
+    let people: Vec<u8> = (1..=200).collect();
+    let mut c = world_of(&people);
+    let (mut id, mut full) = (0, 0);
+    for n in people {
+        for _ in 0..70 {
+            id += 2;
+            let give = Goods {
+                items: vec!["x".repeat(1000); 16],
+                coins: 0,
+            };
+            let mut put = put(id, 0, chest());
+            put.give = give;
+            c.request(who(n), "x", put, 1);
+            let Some(held) = c.shelf(&chest()).first().map(|h| h.id) else {
+                full += 1;
+                continue;
+            };
+            let op = StoreOp::Take {
+                from: chest(),
+                held,
+            };
+            let take = StoreReq {
+                id: id + 1,
+                give: Goods::default(),
+                op,
+            };
+            c.request(who(n), "x", take, 1);
+        }
+    }
+    let size = to_json(&c).unwrap().len();
+    assert!(
+        full > 0 && size < super::core::MAX_GOODS_BYTES * 2,
+        "{size}"
+    );
+}
+
 fn side(id: u64, me: u8, peer: u8, give: u32, want: u32) -> (Who, StoreReq) {
     (
         who(me),

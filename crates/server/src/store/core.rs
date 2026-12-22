@@ -348,7 +348,12 @@ impl Core {
             .flatten()
             .map(|h| bytes_of(&h.goods) + h.note.len());
         let trades = self.trades.iter().map(|t| bytes_of(&t.give));
-        held.chain(trades).sum::<usize>() + self.market.bytes()
+        let on_the_way = self
+            .players
+            .values()
+            .flat_map(|p| &p.deliveries)
+            .map(|o| bytes_of(&o.delivery.goods) + o.delivery.note.len());
+        held.chain(trades).chain(on_the_way).sum::<usize>() + self.market.bytes()
     }
 
     // -- Deliveries -------------------------------------------------------------------------
