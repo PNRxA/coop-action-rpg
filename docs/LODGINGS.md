@@ -104,10 +104,10 @@ characters show what they already did. Up at the board lists them with their pla
 
 | Trophies | For |
 | --- | --- |
-| 3 | the first victory over each boss (`bosses_defeated`) |
+| 4 | the first victory over each boss (`bosses_defeated`) |
 | 3 | a Gold rank in each Lantern Trial (`trials.bests`) |
 | 4 | the Sounding: fathoms 5, 10, 15, 20 (`sounding.best`) |
-| 4 | compendium: every creature kind, 30 zones, 100 items, 25 recipes (the account's compendium) |
+| 5 | compendium: every creature kind of acts 1-3, every kind of acts 4-5, 30 zones, 100 items, 25 recipes (the account's compendium) |
 | 3 | Total level 250, 500, 800 |
 | 4 | professions: 25 and 250 crafts, 100 and 1000 materials gathered (`prof`) |
 | 5 | co-op: a world event, ten world events, a trial cleared together, Kinship 25, a trial with four or more |

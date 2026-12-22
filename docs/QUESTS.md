@@ -1,7 +1,7 @@
 # NPCs, dialogue and quests
 
-Lanternrest has people now: eleven named NPCs, a dialogue box, a quest log and a story in
-four acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
+Lanternrest has people now: thirteen named NPCs, a dialogue box, a quest log and a story
+in five acts. Everything is data in `godot/data/` (loaded from `res://data/` at startup; the build
 embeds the same files as the fallback):
 
 | File | What |
@@ -36,26 +36,47 @@ and the wardens' records agree on the cure: make her gasp. Beaten, she breathes 
 the Underways flares at once, and Mott opens (or keeps) his last jar. Corra keeps the Sounding,
 the wardens' lantern line into the deep (the endgame, [ENDGAME.md](ENDGAME.md)).
 
+Act 5 (the Slackwater): her breath also moves a sunless sea under the Galewell, and now that she
+breathes again its tide has turned: Corra's well comes up wet and salt. Past the west door of the
+Soughing Throat, Hesper Marl still keeps a ferry nobody has taken in years. Every lamp that goes
+out sinks down here as a drowned light; the ferryfolk rowed them to the far shore, and what they
+became there Marl never knew. Wick does, without knowing it: the left page of his ledger lists
+every lamp that went out, the right page every spark that woke at the shrine, and they match. You
+were a small lamp by the shrine (called Tuppence, if you ask); nobody rowed you, you swam. No
+spark has woken since, because the Falselight, a leviathan wearing a drowned lighthouse, lures
+the lights and keeps them. Put out its lamp and they queue at the quay; Marl rows, and the first
+new spark in years comes up at Lanternrest, where you are the one who waves.
+
 **NPCs**: Wick Amberly (lamplighter, guide), Pell (merchant, moth-folk), Bran Ironsides (smith),
 Odile Fairweather (stash), Warden Hask (bounty board), Tamsin Quell (cartographer, rescued),
 Sister Fen (healer, rescued), Jory Pocketts (wandering trader: Rootwound, later the Cinderworks
 Gate), Mott the Jarkeeper (the odd recurring figure), Nell Tinder (foundry apprentice, rescued),
-Corra Windlass (the last warden of the Galewell; stays in the Windbreak Gallery).
+Corra Windlass (the last warden of the Galewell; stays in the Windbreak Gallery), Hesper Marl
+(ferrykeeper; stays on Lantern Quay), Dregs (wreck-diver; found in Wreckers' Row, then on the quay).
 Rescued NPCs move into the hub with their furniture (map table, cot and herbs, workbench); after
 the ending Mott moves in too.
 
-**Main chain** (21): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
+**Main chain** (29): A Light in Lanternrest, Moss and Teeth, Kindred Flames (the tutorial),
 The Dimming, Lost Lines, Down the Hollow, Glimmer and Grief, The Lamp-Bearer (Colossus), What It
 Carried, Through the Cinderworks Gate, The Smoke Child, Heart of the Kiln, The Kilnwraith, Embers
 Home; act 4: The Draught Below (Mott), The Last Warden, Ropes and Ribbons, What the Wind Carries
 (a trip home to ask Wick), The Breathing Hall, The Soughmother, First Breath (Corra, then Wick and
-Mott in Lanternrest). **Act 4 side quests** (9): Shrike Season, Cut Lines, Chime Salvage
+Mott in Lanternrest); act 5: The Tide Turns (Corra), Lantern Quay (Marl, light the beacon),
+Slack and Flood (ride the Tidelocks, find Dregs), The Ferryman's Toll (oarsmen, tolls for Marl),
+Names on the Water (home: Wick's ledger, then Mott and Tamsin), The Bell Deeps, The Falselight,
+The Last Crossing (Marl, then a wave at Lanternrest's shrine, then Wick; title Harbourmaster, dye
+Drowned Light, the Falselight Shard). **Act 5 side quests** (6): Finders, Keepers (Dregs,
+Scrounging) and The Captain's Share (Dregs: the secret Pearl Cellar and the Ferrymaster; the
+Ferryman's Coin); Bell Ringer (combat, a new bell-rope) and The Usual, Twice (Angling; the
+Ferryfolk's Table recipe) from Marl; Salt and Sleep (Fen, Foraging); Choir Practice (Hask, with
+optional co-op objectives). **Act 4 side quests** (9): Shrike Season, Cut Lines, Chime Salvage
 (Scrounging) from Corra; Twin Wards (co-op optional objective) and The Pipers' Hush from Hask;
 Galeglass Samples (Nell, Delving), Windthistle Tea (Fen, Foraging), Fish That Fly (Wick, Angling),
 Ride the Breath (Tamsin, Vaulting: the high east ledge of the Chime Spires; the updraft helps).
 Saves that finished Embers Home before act 4 existed start The Draught Below on load
-(`QuestSave::continue_chains`); returning characters who already beat the Soughmother are placed
-at First Breath. **Side quests before act 4** (25), at least one per non-combat skill: Proof of the Hammer, Small
+(`QuestSave::continue_chains`), and saves that finished First Breath start The Tide Turns;
+returning characters who already beat the Soughmother are placed at First Breath, those who beat
+the Falselight at The Last Crossing. **Side quests before act 4** (25), at least one per non-combat skill: Proof of the Hammer, Small
 Repairs (Anvilwork), Odile's Ledger (Gleaning), A Coin Well Spent, Jory's Dropped Pack, Jory's
 Hot Goods (Haggling), Blank Spaces, Beacon Run (Wayfaring), Shoulder to Shoulder, Signal Fires
 (Kinship), Warm Hands (Tending), The Lamplighter's Dash (Stride, a timed run), Up the Flue
@@ -67,7 +88,8 @@ the Kindled (a camp-fire feast for the party: Hearthcraft + Kinship). Quests use
 only (no quest-only item ids are allocated). Choices that matter later: Pell's cut (Haggling 5 gets
 more), Jory paid or befriended (changes his line and the later reward: coins or a dye), Fen's
 lesson (Tending or Barkhide XP), Mott's spark (a Lorestone or a relic; changes his lines),
-the Colossus' light (trusted or refused: Wick's line), blaming or forgiving Mott (his coda).
+the Colossus' light (trusted or refused: Wick's line), blaming or forgiving Mott (his coda), the
+last jar (freed or kept: Mott's lines in act 5), asking your lamp's name or not (what Wick writes).
 
 ## Playing it
 
