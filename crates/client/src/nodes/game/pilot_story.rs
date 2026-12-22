@@ -7,7 +7,7 @@
 //!
 //! - `--pilot-until=<quest>`: over once that quest is done (else after SECS of game time).
 //! - `--story-side=a,b`: side quests it takes when offered (default `candle_ends`).
-//! - `--story-shots=DIR`: a picture shortly after every notice, and one every 20 s.
+//! - `--story-shots=DIR`: a picture every 10 s.
 //!
 //! Logs `[story] ...`, `[notice] ...` (`nodes/notices.rs`) and `[story-ui] ...` (the layout check,
 //! once a second in play).
@@ -756,7 +756,11 @@ impl Game {
             }
         }
         if let Some(dir) = st.shots.clone() {
-            if now >= st.shot_every {
+            // Drawn only around a picture: ten minutes take a tenth of the time in software GL.
+            use godot::classes::RenderingServer;
+            let due = st.shot_every;
+            RenderingServer::singleton().set_render_loop_enabled(now >= due - 0.1);
+            if now >= due {
                 st.shot_every = now + 10.0;
                 self.combat_screenshot(&dir, &format!("t{now:05.0}"));
             }

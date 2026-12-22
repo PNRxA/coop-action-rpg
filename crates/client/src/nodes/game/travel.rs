@@ -944,9 +944,11 @@ impl Game {
             && foes > mine + crate::logic::party::FAR_ABOVE
             && s.zone.warned.insert(id.to_owned())
         {
-            s.toast(format!(
+            let text = format!(
                 "Dangerous: foes here are level {foes}, you are Combat {mine}. Train first, or bring friends."
-            ));
+            );
+            godot_print!("[game] {text}");
+            s.rpg.hud.push(&text, theme::bad());
         }
         s.zone.banner.set_visible(true);
         s.zone.banner_t = 2.5;
