@@ -168,8 +168,8 @@ It must be possible alone, on any day, for everyone it is offered to.
 **A named foe** (rare foe, mini-boss): append it to `NAMED` in `mod.rs` (id, name, the zones it can
 turn up in) and send `Deed::Named` with its id when the party fells it, besides the ordinary
 `Deed::Kill`. It is then offered, daily and weekly, to characters who know one of its zones. It has
-to be there for a lone player who goes looking, on any day. Ids are saved: never rename one. With the
-first one in, `Judge::problem` needs a real check: it calls every named goal impossible today.
+to be there for a lone player who goes looking, on any day: the 400-day test only checks that they
+know one of its zones, not how often it turns up. Ids are saved: never rename one.
 
 **A biome, zone or foe**: nothing here. Foes, elites, bosses and nodes are read from the level files,
 zone levels and materials from `balance.json`, names from `compendium::ENEMY_KINDS`. A biome without

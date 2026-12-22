@@ -348,7 +348,10 @@ impl<'a> Judge<'a> {
                 let worlds = ["solo", "AB12CD", "lantern", "goldworld", "zz"];
                 worlds.iter().all(|w| self.bounties(w, day) >= *count)
             }
-            Goal::Named { .. } => false,
+            Goal::Named { id } => NAMED
+                .iter()
+                .find(|n| n.id == id)
+                .is_some_and(|n| self.zones.iter().any(|z| n.zones.contains(&z.id.as_str()))),
         };
         (!ok).then(|| format!("{g:?}"))
     }
