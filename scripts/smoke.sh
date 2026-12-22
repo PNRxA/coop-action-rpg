@@ -383,7 +383,8 @@ stage_pad-remap() {
   for b in "cast Cinder Bolt (slot 1)" "cast Rootquake (slot 2)" "cast Spore Veil (slot 3)" "mend started"; do
     [ "$(grep -cF "$b" "$D/held.log")" = 1 ] || fail "with LT: '$b' not exactly once"
   done
-  ! grep -q "ping sent\|world map opened\|player_dash=" "$D/held.log" || fail "a cast also did what its button is bound to"
+  [ "$(st_x "$L" before)" = "$(st_x "$L" after)" ] || fail "a cast also dashed"
+  ! grep -q "ping sent\|world map opened" "$D/held.log" || fail "a cast also did what its button is bound to"
   sed -n '/state after/,/tap the modifier/p' "$L" >"$D/alone.log"
   grep -qF "cast Cinder Bolt (slot 1)" "$D/alone.log" || fail "an ability bound to L3 did not cast by itself"
   grep -q "ping sent" "$D/alone.log" || fail "Ping on Y does not ping without LT"
@@ -394,6 +395,34 @@ stage_pad-remap() {
   grep -q "ping sent" "$D/tap.log" || fail "the tapped modifier never gave up"
   no_errors "$L" || fail "errors in the run"
 }
+stage_one-hand() {
+  local h L n
+  for h in left_keys right_keys left_pad right_pad; do
+    L="$D/$h.log"
+    settings_for "$h" '{"access":{"asked":true}}'
+    gd --quit-after 9000 -- --learn-all --kindle-full --bar=cinder_bolt,rootquake,spore_veil --input-script="$ROOT/scripts/input/one_hand_$h.txt" --profile="$h" >"$L" 2>&1
+    grep -q "\[input\] quit" "$L" || fail "$h: the script did not finish"
+    grep -q "Session started (solo)" "$L" || fail "$h: no way through the title and the play menu"
+    [ "$(st_x "$L" start)" != "$(st_x "$L" running)" ] || fail "$h: a tap did not run on"
+    grep -q "\[hands\] runs on: 0" "$L" || fail "$h: the same way again did not stop"
+    n=$(st_swings "$L" stopped); n=$(($(st_swings "$L" attacked) - n))
+    [ "$n" -ge 3 ] || fail "$h: holding Attack swung $n times"
+    [ "$(st_swings "$L" charged)" -gt "$(st_swings "$L" attacked)" ] || fail "$h: one press did not charge and let go"
+    grep -qF "cast Cinder Bolt (slot 1)" "$L" || fail "$h: no ability cast"
+    grep "state map:" "$L" | grep -q "screen=overlay" || fail "$h: the map did not open"
+    grep "state map-closed:" "$L" | grep -q "screen=none" || fail "$h: the map did not close"
+    grep "state menu:" "$L" | grep -q "screen=menu" || fail "$h: the character menu did not open"
+    grep "state menu-closed:" "$L" | grep -q "screen=none" || fail "$h: the character menu did not close"
+    # The focus moved: another tab, another widget, down the pause menu to Settings.
+    grep -q "focus: .*'Settings'" "$L" || fail "$h: the pause menu's choice did not move"
+    grep "state settings:" "$L" | grep -q "screen=pause" || fail "$h: the pause menu is not open"
+    grep "state end:" "$L" | grep -q "screen=none" || fail "$h: the pause menu did not close"
+    grep "\[ui-check\]" "$L" | grep -qv " 0 issue" && fail "$h: layout issues"
+    no_errors "$L" || fail "$h: errors in the run"
+  done
+  return 0
+}
+st_swings() { grep "\[input\] state $2:" "$1" | grep -o "swings=[0-9]*" | cut -d= -f2; }
 # x of the player at `state $2` of log $1.
 st_x() { grep "\[input\] state $2:" "$1" | grep -o "pos=[0-9-]*"; }
 
