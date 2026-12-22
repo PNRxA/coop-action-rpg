@@ -328,6 +328,8 @@ is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/r
 The act 4 relics, Sough Vortex and the Galeborn gear have their own icons
 (gear icons through the `icon` field of `professions.json` gear);
 so do the Slackwater's (act 5) materials, goods, meals, tonic, bomb, relics and Tidewrought gear.
+Bows, arbalests and slings have one icon per look instead (`weapon_33`-`weapon_53`, `redraw/icons_ranged.py`), all
+tiers included, so their gear entries need no `icon` field.
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
