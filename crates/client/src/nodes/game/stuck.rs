@@ -66,6 +66,10 @@ impl Game {
                     Way::RestPoint(z, at) => self.start_return(&mut s, &z, Arrival::Pos(at)),
                     Way::Home => {
                         let home = s.zone.world.start.clone();
+                        // (Else picking it again leads back: a free trip to town and out.)
+                        let spawn = s.zone.world.zone(&home).map(|z| z.spawn.arr());
+                        s.zone.progress.checkpoint = spawn.map(|p| (home.clone(), p));
+                        s.zone.save_progress();
                         self.start_return(&mut s, &home, Arrival::Spawn);
                     }
                     Way::LeaveTrial => self.trials_leave(&mut s),

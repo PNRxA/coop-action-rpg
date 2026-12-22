@@ -26,10 +26,9 @@ use super::math::V2;
 use super::movement::{Contacts, Controller, MoveInput, MoveParams};
 use super::reach::{Collider, Spot, Target, ZoneGraph, par_map};
 use super::sounding::{self, RoomId};
-use super::wind::{AirCurrent, Current, CurrentKind, UPDRAFT_RISE, currents};
+use super::wind::{AirCurrent, Current, CurrentKind, UPDRAFT_LIFT, UPDRAFT_RISE, currents};
 use super::zone::{
-    Cell, EnemySpawn, GateTrigger, LodgeObj, ObjKind, TILE, ZoneDef, ZoneObject, latch_opens,
-    room_cleared,
+    Cell, GateTrigger, LodgeObj, ObjKind, TILE, ZoneDef, ZoneObject, latch_opens, room_cleared,
 };
 
 /// The moves of a new character, 8 % slower for a margin (a Rampart Stone; relics that weigh more
@@ -42,53 +41,66 @@ fn moves() -> MoveParams {
     }
 }
 
-/// Where a player ends up who rides an updraft from its foot and steers out of it anywhere on the
-/// way: floors and cells crossed. A breathing one carries nobody longer than it blows.
-fn ride(c: &Collider, u: &Current) -> (BTreeSet<Spot>, BTreeSet<(i32, i32)>) {
+/// Floors landed on and cells crossed.
+type Ride = (BTreeSet<Spot>, BTreeSet<(i32, i32)>);
+
+/// Where a player ends up who is caught by an updraft with the body's middle in cell `at`, rides up
+/// from there and steers out of it anywhere on the way. A breathing one carries nobody longer than
+/// it blows.
+fn ride(c: &Collider, u: &Current, at: (i32, i32)) -> Ride {
     const DT: f32 = 1.0 / 60.0;
     let CurrentKind::Updraft { period, on, .. } = u.kind else {
-        return Default::default();
+        return Ride::default();
     };
-    let foot = V2::new(u.area.pos.x + TILE, u.area.pos.y + u.area.size.y);
     let mut longest = u.area.size.y / UPDRAFT_RISE + 1.0;
     if period > 0.0 {
         longest = longest.min(on as f32);
     }
+    struct Body(Controller, f32, f32, V2);
     let (mut spots, mut cells) = (BTreeSet::new(), BTreeSet::new());
-    for k in 1..=(longest / 0.1) as i32 {
-        let out_t = k as f32 * 0.1;
+    // One tick; `false` once it stands somewhere (`out`: steering that way, dashing or not).
+    let mut step = |b: &mut Body, out: Option<(f32, bool)>| {
+        let Body(ctl, x, feet, vel) = b;
+        let on = Contacts {
+            on_floor: c.on_floor(*x, *feet),
+            wall: c.wall(*x, *feet),
+        };
+        if out.is_some() && on.on_floor {
+            spots.insert(c.spot(*x, *feet));
+            return false;
+        }
+        let lifts = u.area.contains(V2::new(*x, *feet - 8.0));
+        ctl.air = AirCurrent {
+            push: 0.0,
+            lift: if lifts { UPDRAFT_LIFT } else { 0.0 },
+        };
+        let input = MoveInput {
+            x: out.map_or(0.0, |o| o.0),
+            dash_pressed: out.is_some_and(|o| o.1),
+            ..MoveInput::default()
+        };
+        (*vel, _) = ctl.step(DT, &input, on, *vel);
+        (*x, *feet, *vel) = c.slide(*x, *feet, *vel * DT, *vel);
+        cells.insert(((*x / TILE) as i32, ((*feet - 12.0) / TILE) as i32));
+        true
+    };
+    // (The lowest the body can be with its middle there.)
+    let x = (at.0 as f32 + 0.5) * TILE;
+    let feet = (0..14)
+        .map(|k| at.1 as f32 * TILE + 26.0 - k as f32)
+        .find(|f| !c.hits_solid(Collider::body(x, *f)));
+    let Some(feet) = feet else {
+        return Ride::default();
+    };
+    let mut body = Body(Controller::new(moves()), x, feet, V2::ZERO);
+    for tick in 1..=(longest / DT) as i32 {
+        step(&mut body, None);
+        if tick % 6 != 0 {
+            continue;
+        }
         for (dir, dash) in [(-1.0, false), (1.0, false), (-1.0, true), (1.0, true)] {
-            let mut body = Controller::new(moves());
-            let (mut x, mut feet, mut vel) = (foot.x, foot.y, V2::ZERO);
-            for i in 0..(60.0 * (out_t + 3.0)) as i32 {
-                let t = i as f32 * DT;
-                let on = Contacts {
-                    on_floor: c.on_floor(x, feet),
-                    wall: c.wall(x, feet),
-                };
-                let out = t >= out_t;
-                if out && on.on_floor {
-                    spots.insert(c.spot(x, feet));
-                    break;
-                }
-                let lifts = u.area.contains(V2::new(x, feet - 8.0));
-                body.air = AirCurrent {
-                    push: 0.0,
-                    lift: if lifts {
-                        super::wind::UPDRAFT_LIFT
-                    } else {
-                        0.0
-                    },
-                };
-                let input = MoveInput {
-                    x: if out { dir } else { 0.0 },
-                    dash_pressed: dash && out && t < out_t + DT,
-                    ..MoveInput::default()
-                };
-                (vel, _) = body.step(DT, &input, on, vel);
-                (x, feet, vel) = c.slide(x, feet, vel * DT, vel);
-                cells.insert(((x / TILE) as i32, ((feet - 12.0) / TILE) as i32));
-            }
+            let mut b = Body(body.0.clone(), body.1, body.2, body.3);
+            (0..180).all(|i| step(&mut b, Some((dir, dash && i == 0))));
         }
     }
     (spots, cells)
@@ -100,7 +112,8 @@ struct Ways<'a> {
     /// Per moving platform: every spot along its way. Whoever is on one rides to all of them.
     lifts: Vec<BTreeSet<Spot>>,
     drafts: Vec<Current>,
-    rides: Vec<Option<(BTreeSet<Spot>, BTreeSet<(i32, i32)>)>>,
+    /// Per updraft and the cell one was caught in.
+    rides: BTreeMap<(usize, (i32, i32)), Ride>,
     cells: BTreeMap<Spot, Vec<(i32, i32)>>,
     next: BTreeMap<Spot, Vec<Spot>>,
 }
@@ -125,7 +138,7 @@ impl<'a> Ways<'a> {
         Self {
             g,
             lifts,
-            rides: vec![None; drafts.len()],
+            rides: BTreeMap::new(),
             drafts,
             cells: BTreeMap::new(),
             next: BTreeMap::new(),
@@ -139,10 +152,13 @@ impl<'a> Ways<'a> {
         let (next, cells) = self.g.hops(s);
         let mut next: BTreeSet<Spot> = next.into_iter().collect();
         let mut cells: BTreeSet<(i32, i32)> = cells.into_iter().collect();
-        for (u, ride_of) in self.drafts.iter().zip(&mut self.rides) {
+        for (k, u) in self.drafts.iter().enumerate() {
             let mid = |c: &(i32, i32)| V2::new(c.0 as f32 + 0.5, c.1 as f32 + 0.5) * TILE;
-            if cells.iter().any(|c| u.area.contains(mid(c))) {
-                let (s, c) = ride_of.get_or_insert_with(|| ride(self.g.ground(), u));
+            // (From the lowest place it is caught at: the way up passes the others.)
+            let caught = cells.iter().filter(|c| u.area.contains(mid(c)));
+            if let Some(at) = caught.max_by_key(|c| c.1).copied() {
+                let r = self.rides.entry((k, at));
+                let (s, c) = r.or_insert_with(|| ride(self.g.ground(), u, at));
                 next.extend(s.iter());
                 cells.extend(c.iter());
             }
@@ -264,7 +280,9 @@ impl<'a> Zone<'a> {
 
     /// Everywhere the body gets to from the zone's entrances.
     fn flood(z: &ZoneDef, s: &Space) -> Flood {
-        let entries = z.exits.iter().map(|e| e.arrival);
+        // (One comes back to life at a shrine, and starts the next session there, gates shut.)
+        let rest = z.shrine().into_iter().chain(z.waypoint()).map(|o| o.feet());
+        let entries = z.exits.iter().map(|e| e.arrival).chain(rest);
         s.flood(entries.chain([z.spawn]).map(|p| s.index(p)))
     }
 
@@ -284,39 +302,46 @@ impl<'a> Zone<'a> {
 
     /// Does whoever roams `seen` get gate `g` open (all gates shut start so)?
     fn opens(&self, g: &ZoneObject, seen: &BTreeSet<Spot>) -> bool {
-        let near = |c: (i32, i32), dx: i32, up: i32, down: i32| {
-            seen.iter()
-                .any(|(x, y)| (x - c.0).abs() <= dx && y - c.1 >= -up && y - c.1 <= down)
-        };
+        let beside = |c: (i32, i32)| (-1..=1).any(|dx| seen.contains(&(c.0 + dx, c.1)));
         let all = |k: ObjKind, ch: Option<char>| {
             let mut of = self.z.objects.iter().filter(|o| o.kind == k);
             of.clone().next().is_some()
-                && of.all(|o| ch.is_some_and(|ch| ch != o.ch) || near(o.cell, 1, 0, 0))
+                && of.all(|o| ch.is_some_and(|ch| ch != o.ch) || beside(o.cell))
         };
-        let foes: Vec<(V2, (i32, i32))> = self
-            .z
-            .objects
-            .iter()
-            .filter(|o| matches!(o.kind, ObjKind::Enemy(EnemySpawn { summon: false, .. })))
-            .map(|o| (o.feet(), o.cell))
-            .collect();
+        let foe = |o: &ZoneObject| match &o.kind {
+            ObjKind::Enemy(e) if !e.summon => {
+                let air = sounding::AIR.contains(&e.kind.as_str()) || e.kind == "driplurk";
+                Some((o.feet(), o.cell, air))
+            }
+            _ => None,
+        };
+        let foes: Vec<(V2, (i32, i32), bool)> = self.z.objects.iter().filter_map(foe).collect();
         let room = |n: u8| {
-            foes.iter()
-                .filter(|(h, _)| {
-                    !room_cleared(g.feet(), n, &[(*h, true)])
-                        && room_cleared(g.feet(), n, &[(*h, false)])
+            let mut counted = foes.iter().filter(|(h, ..)| {
+                !room_cleared(g.feet(), n, &[(*h, true)])
+                    && room_cleared(g.feet(), n, &[(*h, false)])
+            });
+            // Met on its own side of the gate (fliers and ceiling hangers come down to whoever is
+            // below). A gate with nobody to wait for never opens.
+            let met = |c: (i32, i32), air: bool| {
+                let down = if air { 10 } else { 3 };
+                seen.iter().any(|(x, y)| {
+                    (x - c.0).abs() <= 5
+                        && (-4..=down).contains(&(y - c.1))
+                        && (x - g.cell.0) * (c.0 - g.cell.0) > 0
                 })
-                .all(|(_, c)| near(*c, 5, 4, 10))
+            };
+            counted.clone().next().is_some() && counted.all(|(_, c, air)| met(*c, *air))
         };
         match g.kind {
             ObjKind::Gate(GateTrigger::Lever(ch)) => self
                 .z
                 .objects
                 .iter()
-                .any(|o| o.kind == ObjKind::Lever && o.ch == ch && near(o.cell, 1, 0, 0)),
+                .any(|o| o.kind == ObjKind::Lever && o.ch == ch && beside(o.cell)),
             ObjKind::Gate(GateTrigger::Room(n)) => room(n),
             ObjKind::Gate(GateTrigger::RoomLatch(n)) => {
-                let homes: Vec<(V2, bool)> = foes.iter().map(|(h, _)| (*h, true)).collect();
+                let homes: Vec<(V2, bool)> = foes.iter().map(|(h, ..)| (*h, true)).collect();
                 room(n)
                     || seen.iter().any(|(x, y)| {
                         let at = V2::new((*x as f32 + 0.5) * TILE, (*y + 1) as f32 * TILE);
@@ -713,25 +738,38 @@ fn the_way_out_check_finds_traps() {
     let pool = shaft("legend u deco lantern\nlegend v tide 9 1 6 14").replace("####.u", "####vu");
     assert_eq!(found(&pool), [""; 0], "the tide lifts one out");
 
-    // A gate shut behind whoever falls in from above: only a lever on their side opens it.
-    let cell = |lever: &str| {
+    // A closet with a shrine behind a gate: one comes back to life in there with the gate shut.
+    let closet = |gate: &str, inside: &str, outside: &str| {
         zone(
-            "legend G gate lever=L",
+            &format!("legend G gate {gate}\nlegend B enemy bloomspitter"),
             &[
                 "#............#",
                 "#............#",
+                "#######......#",
+                "#######......#",
                 "#............#",
-                "#PSL.........#",
-                "########.....#",
-                "########.....#",
-                "########.....#",
-                "########.....#",
-                "########.....#",
-                lever,
+                "#............#",
+                &format!("#.S.{inside}.G.{outside}.P..#"),
             ],
         )
     };
-    assert_eq!(found(&cell("###..........#")).len(), 1);
+    let traps = |gate, inside, outside| found(&closet(gate, inside, outside));
+    assert_eq!(
+        traps("lever=L", ".", "L"),
+        [""; 0],
+        "whoever is outside opens it"
+    );
+    let shut = traps("lever=L", "L", ".");
+    assert_eq!(shut.len(), 1, "nobody outside opens it: {shut:?}");
+    assert!(shut[0].contains("not to be opened from in there: t/gate0"));
+    assert_eq!(
+        traps("room=9", ".", "B"),
+        [""; 0],
+        "the foe is on this side"
+    );
+    assert_eq!(traps("room=9", "B", ".").len(), 1, "it is on the other");
+    assert_eq!(traps("room=9 latch", "B", "."), [""; 0], "latched");
+    assert_eq!(traps("room=9", ".", ".").len(), 1, "it waits for nobody");
     // The annotation: a cell of the pocket, and a reason.
     let ok = |note: &str| found(&format!("// stuck-ok: {note}\n{deep}"));
     assert_eq!(ok("t 6,7 the pit is the arena"), [""; 0]);

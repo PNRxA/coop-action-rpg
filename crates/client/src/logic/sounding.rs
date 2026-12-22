@@ -66,7 +66,7 @@ pub const ROOM_POOL: &[&str] = &[
     "bell_deeps",
 ];
 /// Kinds that hover: they take a room's air slots, come to you, and need no floor.
-const AIR: &[&str] = &[
+pub(crate) const AIR: &[&str] = &[
     "gloam_moth",
     "sparkmite",
     "galeshrike",

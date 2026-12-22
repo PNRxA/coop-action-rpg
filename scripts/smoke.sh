@@ -1987,6 +1987,7 @@ way_out() {
   gd --quit-after 3000 -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
     --console="god; tp $zone; goto $x $y; kill all; wait 0.5; kill all; goto $x $y" >"$D/$n.log" 2>&1
   no_errors "$D/$n.log" || fail "$n: errors in the log"
+  [ "$(grep -c "\[dev\] moved to $x $y" "$D/$n.log")" = 2 ] || fail "$n: never stood at $3,$4 of $zone"
   [ -z "$5" ] || grep -q "\[zone\] entered $5 from $zone" "$D/$n.log" || fail "$n: no way out of $zone from $3,$4"
 }
 

@@ -364,7 +364,8 @@ Found and fixed when the test was made (starting movement; smoke stage `way-out`
 
 Pause menu, **I'm stuck** (`logic/stuck.rs`, `nodes/game/stuck.rs`) takes the player back to their
 last rest point, in whatever zone it is, alone or online. Without one, or within three tiles of it
-(it may lie in the dead end itself), it takes them home to Lanternrest's spawn. It is no rest and no
+(it may lie in the dead end itself), it takes them home to Lanternrest's spawn, which is their rest
+point from then on (or it would be a free trip to town and back). It is no rest and no
 death: no healing, no XP, nothing lost, and the fallen stay down. A trial and a Sounding dive are
 left the way their bell or line does it, because a player may be unable to get back to that. The
 line under the row says where it leads, or why not now: within 6 s of a blow dealt or taken, while
