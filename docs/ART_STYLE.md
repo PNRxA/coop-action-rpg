@@ -225,7 +225,8 @@ at a time, so an icon is a *sign* first and a picture second.
   a lit rim, skills a square plate with an ember notch, tree nodes a small stud. The subject stays
   inside the rim, about 9-10 px, in two bright materials at most, and contrasts with its plate.
 - **Status marks** (`status_*`) have no plate and are shown at 12x12 in the HUD (pixel rows and
-  columns 1, 5, 9 and 13 are dropped): nothing thinner than 2 px may matter.
+  columns 1, 5, 9 and 13 are dropped) and at 8x8 over heads (only the odd ones are kept): nothing
+  thinner than 2 px may matter.
 - State and kind never by hue alone: check the grey and colour-blind columns of the sheet.
 
 `python3 tools/artgen/icon_sheet.py out.png potion_ tonic_` shows old and new, silhouettes, every slot

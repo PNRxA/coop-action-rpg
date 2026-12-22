@@ -274,8 +274,7 @@ The three Galewell abilities have their own effect sheets (`tools/artgen/vfx.py`
 `build_gale_abilities`): `ability_gale_lance` (32x16, turned along its flight),
 `ability_sough_vortex` and `ability_updraft_whirl` (48x48, scaled to the area); `KitFx` draws
 them instead of its generic ball / cloud / ring (`nodes/kit_fx.rs` `ABILITY_ART`). The act 4
-relics, Sough Vortex and the Galeborn gear have their own icons (`tools/artgen/gale_icons.py`;
-gear icons through the `icon` field of `professions.json` gear).
+relics, Sough Vortex and the Galeborn gear have their own icons (gear icons through the `icon` field of `professions.json` gear).
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
@@ -299,7 +298,8 @@ when present (missing ones fall back to flat colours):
   tinted with the rarity colour.
 - `ui/items/item_<id>.png` — 16×16 item icons by item id (e.g. `item_103.png`), else the cell
   of `ui/icons.png` named in `ui.json` (gear by its look `<slot>_<NN>`, potions/materials by
-  name).
+  name). The atlas: list of cells `tools/artgen/icon_names.py`, drawings `redraw/icons_*.py`, rules
+  [ART_STYLE.md](ART_STYLE.md) section 13.
 - HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana.png`
   (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`); the older flat `HpBar`/`XpBar`/`CdBar`
   styles remain for the party list and menus.
@@ -315,7 +315,7 @@ when present (missing ones fall back to flat colours):
   `title_divider.png`. The title screen and character select reuse `menu_background.png`.
 - Fonts: `pixel_font_bold.png` and `pixel_font_outline.png` are imported as image fonts too
   (`font_data_image`, like the regular one).
-- Kit icons (`tools/artgen/kit_art.py`, appended to the atlas): `ability_<id>` badges (one per
+- Kit icons in the atlas: `ability_<id>` badges (one per
   `abilities.json` entry, plus `ability_hearthmend`), `status_<id>` marks (also drawn 8×8 over
   heads in the world, so keep the silhouettes bold), `relic_<id>`, `lorestone`,
   `unlock_wall_jump`, `unlock_double_jump`. `verify.py` checks that every ability, relic and

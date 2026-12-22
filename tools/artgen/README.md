@@ -11,6 +11,8 @@ python tools/artgen/generate.py --preview    # + contact sheets / GIFs / mock sc
 python tools/artgen/verify.py                # mechanical checks (sizes, cell bounds, alpha, seams)
 python tools/artgen/verify.py --reproduce    # + a full generate must give the committed bytes (CI runs this)
 python tools/artgen/compare.py enemies:stonehorn props:chest   # "current | redrawn" sheets and GIFs against a git ref
+python tools/artgen/icon_sheet.py out.png potion_ tonic_       # icons old and new on every slot frame, in grey, colour-blind
+python tools/artgen/icon_check.py            # near-duplicate icons and icons that get lost on a slot (verify.py runs it)
 python tools/artgen/scene.py hub out.png --view 20,6           # a zone as a picture, without the game
 python tools/artgen/inventory.py             # refresh the tables of docs/ART_PASS.md
 python tools/artgen/icon.py                  # app icon -> godot/icon.png (project + exports)
@@ -25,6 +27,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 |---|---|
 | `artkit.py`, `backdrop_kit.py` | **the shared kit**: ramps, form shading, clusters, outline, dither, animation helpers; 640-periodic backdrop canvas |
 | `redraw/` | redrawn sheets, one module per subject, found by themselves (tables in `redraw/__init__.py`) |
+| `icon_kit.py`, `icon_names.py`, `icon_check.py`, `icon_sheet.py` | the icon atlas: stamps and plates, the list of cells, the checks, the look-at-it sheet; the drawings are `redraw/icons_*.py` |
 | `layout.py`, `layout.json` | the frozen cells / rows / frame counts of every enemy and prop sheet |
 | `poses.py`, `poses_current.py`, `poses_redrawn.py` | the pose tables of the paper doll and which one is active |
 | `compare.py`, `scene.py`, `style_refs.py`, `inventory.py` | comparison sheets, zone stills, the images of ART_STYLE.md, the tracker |
@@ -43,7 +46,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `props.py` | builds the prop sheets and `props.json`; still draws the merchant. Hub and ruins props are in `redraw/` |
 | `vfx.py` | slashes, sparks, dust, poof, heal, level-up, loot beams, impacts, damage digits |
 | `font.py` | 5x7 ASCII bitmap font (regular / bold / outline) for Godot image-font import |
-| `ui.py`, `ui2.py` | icons, 9-slice panels, slots, rarity frames, bars, tabs, tooltip, party frame, menu bg |
+| `ui.py`, `ui2.py` | packs the icon atlas; 9-slice panels, slots, rarity frames, bars, tabs, tooltip, party frame, menu bg |
 | `ui_kit.py` | the UI kit: list rows, inset panel, HUD strip, toast, hint card, scrollbar, focus ring (`ui/kit/`, see docs/UI.md) |
 | `frontend_art.py` | input glyphs (key cap, gamepad buttons), HUD frame/portrait/badge, ability slot + cooldown mask, HUD icons, emote bubbles, chat bubble, save-slot cards, title emblem (`ui/frontend.json`) |
 | `npc_art.py` | NPCs (composed paper-doll looks + accessories; Mott freehand), dialogue portraits, hub stalls, quest marks (`npcs/npcs.json`) |
@@ -67,7 +70,7 @@ front forearm show over a jacket while the engine just stacks PNGs in a fixed or
 ### Adding a variant
 Write `def top_robe(sk, cv): ...` in `parts.py` using `cv.seg(mask, slot, ...)` and the
 skeleton points (`sk.hip`, `sk.neck`, `sk.sh_f`, `sk.hand_f`, `torso_frame(sk)`, `head_frame(sk)`),
-append `("Robe", _wrap(top_robe))` to `VARIANTS["top"]`, regenerate. Add a matching icon in `ui.py`.
+append `("Robe", _wrap(top_robe))` to `VARIANTS["top"]`, regenerate. Add a matching icon: its id at the end of `icon_names.py`, its stamp in `redraw/icons_*.py`.
 New animation: add to `rig.ANIMS` + its poses in both pose tables (max 6 frames per row).
 
 ### Death / hats / ground

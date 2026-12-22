@@ -5,7 +5,7 @@
 
 One line per icon: the old one (from the git ref) and the new one enlarged; the new silhouette;
 the new one at 1x on the five rarity slots, the plain slot, a brass frame and light stone, in
-grey, as seen with red-green colour blindness, and at the 12x12 of the HUD's status row.
+grey, as seen with red-green colour blindness, and at the 12x12 of the HUD's status row and the 8x8 over heads.
 """
 from __future__ import annotations
 
@@ -102,7 +102,7 @@ def main():
         for k, b in enumerate(slots):
             sheet.paste(on(b, new[name]), (x + k * 22, y + 4))
         for k, im in enumerate((recolour(new[name], grey), recolour(new[name], icon_check.simulate("deutan")),
-                                recolour(new[name], icon_check.simulate("protan")), new[name].resize((12, 12), 0))):
+                                recolour(new[name], icon_check.simulate("protan")), new[name].resize((12, 12), 0), new[name].resize((8, 8), 0))):
             sheet.paste(on(Image.new("RGBA", (20, 20), NIGHT), im), (x + k * 22, y + 30))
     sheet.save(a.out)
     print(f"{a.out}: {len(ids)} icons, {sheet.width}x{sheet.height}")
