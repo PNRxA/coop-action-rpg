@@ -680,6 +680,11 @@ impl Hud {
         self.root.set_visible(v);
     }
 
+    /// Whether the HUD (and its message feed) is on screen.
+    pub fn is_visible(&self) -> bool {
+        self.root.is_visible()
+    }
+
     pub fn free(&mut self) {
         self.root.queue_free();
     }

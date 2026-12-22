@@ -107,6 +107,8 @@ pub(super) struct PilotRun {
     hits_taken: u32,
     last_hp: i32,
     sweep_t: f32,
+    /// The zone a sweep hunts (a fall that respawns elsewhere walks back to it).
+    sweep_zone: Option<String>,
 }
 
 impl PilotRun {
@@ -128,6 +130,7 @@ impl PilotRun {
             hits_taken: 0,
             last_hp: 0,
             sweep_t: 0.0,
+            sweep_zone: None,
         }
     }
 
@@ -165,10 +168,16 @@ impl Game {
         };
         crate::logic::pilot::preset::typical(&mut self.character, l);
         godot_print!(
-            "[pilot] typical character of level {l}: combat {} potions {} bar {:?}",
+            "[pilot] typical character of level {l}: combat {} potions {} bar {:?} relics {:?}",
             self.character.combat_level(),
             self.character.healing_potions(),
-            self.character.kit.bar
+            self.character.kit.bar,
+            self.character
+                .kit
+                .relics
+                .iter()
+                .map(crate::logic::items::Item::display_name)
+                .collect::<Vec<_>>()
         );
     }
 
@@ -201,6 +210,21 @@ impl Game {
             return;
         }
         let zone_id = s.zone.zone_id.clone();
+        // A sweep stays in its zone: back there after a respawn at a shrine elsewhere, or a
+        // step through an exit mid-fight (a player walks back in).
+        if run.opts.sweep.is_some() {
+            match &run.sweep_zone {
+                None => run.sweep_zone = Some(zone_id.clone()),
+                Some(z) if *z != zone_id => {
+                    let z = z.clone();
+                    godot_print!("[pilot] back to {z} (from {zone_id})");
+                    run.apply(Keys::default());
+                    self.start_travel(s, &z, super::travel::Arrival::Spawn);
+                    return;
+                }
+                _ => {}
+            }
+        }
         // Deaths and hits (for the report).
         let (alive, hp) = {
             let p = s.player.bind();
@@ -209,6 +233,19 @@ impl Game {
         if run.was_alive && !alive {
             run.deaths += 1;
             godot_print!("[pilot] down ({} so far) in {zone_id}", run.deaths);
+        }
+        // Back on its feet after a fall: a player tops up potions before the next attempt
+        // (the typical character's count; only for `--pilot-level` measurement runs).
+        if !run.was_alive && alive && run.opts.level.is_some() {
+            let have = self.character.healing_potions();
+            let want = u32::from(crate::logic::pilot::preset::POTIONS);
+            if have < want {
+                let _ = self.character.bag.add(crate::logic::items::Item::new(
+                    crate::logic::items::RED_TONIC,
+                    (want - have) as u16,
+                ));
+                godot_print!("[pilot] restocked potions: {have} -> {want}");
+            }
         }
         if alive && hp < run.last_hp {
             run.hits_taken += 1;
@@ -298,6 +335,7 @@ impl Game {
                     alive: true,
                     aggro: e.aggro(),
                     winding: b.winding_up(),
+                    attacking: b.attacking() && !b.winding_up(),
                     flyer: matches!(
                         b.def.archetype,
                         crate::logic::enemy_ai::defs::Archetype::Flyer
@@ -306,6 +344,10 @@ impl Game {
                     untouchable: b.untouchable(),
                     hp: e.hp(),
                     max_hp: e.max_hp(),
+                    boss: e.is_boss(),
+                    attack: b.n,
+                    mode_left: b.t,
+                    aim: b.aim,
                     ranged: matches!(
                         b.def.archetype,
                         crate::logic::enemy_ai::defs::Archetype::Turret
@@ -328,6 +370,16 @@ impl Game {
             })
             .collect();
         let params = p.controller().params;
+        let shots = s
+            .enc
+            .shots
+            .keys()
+            .into_iter()
+            .filter_map(|key| {
+                let sh = s.enc.shots.get(&key)?;
+                (!sh.p.friendly).then(|| ((u64::from(key.0.0) << 32) | u64::from(key.1), sh.p.clone()))
+            })
+            .collect();
         View {
             t: s.time,
             dt,
@@ -351,6 +403,8 @@ impl Game {
                 .iter()
                 .take_while(|b| b.is_some())
                 .count() as u8,
+            body: p.hurtbox().size,
+            shots,
         }
     }
 
@@ -362,6 +416,26 @@ impl Game {
             } else {
                 AROUND
             };
+            // In a boss fight a player keeps to the boss: minions only when they are on us
+            // (chasing a summoned flyer up an updraft left the fight, which then reset).
+            if let Some(boss) = view.foes.iter().find(|f| f.boss && f.aggro) {
+                let mut near: Vec<&Foe> = view
+                    .foes
+                    .iter()
+                    .filter(|f| !f.boss && (f.center - view.feet).length() < 70.0)
+                    .collect();
+                near.sort_by(|a, b| {
+                    (a.center - view.feet)
+                        .length()
+                        .total_cmp(&(b.center - view.feet).length())
+                });
+                let mut ids: Vec<u32> = near.into_iter().map(|f| f.id).collect();
+                ids.push(boss.id);
+                return Order {
+                    fight: Fight::Only(ids),
+                    ..Default::default()
+                };
+            }
             return Order {
                 fight: Fight::Around(r),
                 ..Default::default()

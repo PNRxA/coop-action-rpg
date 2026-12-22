@@ -1,8 +1,10 @@
 //! `--pilot-level=N`: the character a measurement run plays, the same "typical character of
 //! Combat level N" the balance simulation assumes (`logic/balance_sim.rs`): core skills at N,
 //! the others at half, every skill tree spent in its default order, uncommon gear of item
-//! level N (short blade, helm, coat, boots), the abilities found by then on its bar, and a
-//! few healing potions.
+//! level N (short blade, helm, coat, boots), the relics and ability bar the balance model
+//! assumes for that character (`balance_model::best_relics` / `best_bar`: the best damage set
+//! its relic slots allow, the three most kindle-efficient damage abilities it can have found by
+//! then), and a few healing potions.
 
 use coop_protocol::{EquipSlot, Rarity};
 
@@ -37,11 +39,19 @@ pub fn typical(c: &mut Character, level: u16) {
         });
         c.equipment.insert(slot, it);
     }
-    // Abilities a player of that level has found by then (Lorestones along the story).
-    for (from, id) in [(4u16, "cinder_bolt"), (12, "gyre_cut"), (24, "rootquake")] {
-        if level >= from {
-            c.kit.learn(id);
-        }
+    c.sync_kit();
+    // The relics and the bar the balance model's typical character of this level has.
+    let worn = super::super::balance_model::best_relics(c);
+    c.kit.relics = worn
+        .iter()
+        .map(|n| Item::new(super::super::kit::RELIC_ITEM_BASE + n, 1))
+        .collect();
+    let bar = super::super::balance_model::best_bar(c, &worn);
+    for id in &bar {
+        c.kit.learn(id);
+    }
+    for (slot, id) in bar.iter().enumerate() {
+        c.kit.set_slot(slot, Some(id));
     }
     let have = c.healing_potions();
     if have < u32::from(POTIONS) {
@@ -62,6 +72,21 @@ mod tests {
             let got = c.combat_level();
             assert!(got.abs_diff(l) <= 2, "level {l}: combat {got}");
             assert!(c.healing_potions() >= u32::from(POTIONS));
+        }
+    }
+
+    #[test]
+    fn typical_characters_wear_the_balance_models_kit() {
+        use super::super::super::balance_model as model;
+        for l in [5u16, 30, 42, 50] {
+            let mut c = Character::new("P");
+            typical(&mut c, l);
+            let worn = c.kit.relic_nums();
+            assert_eq!(worn, model::best_relics(&c), "level {l}");
+            assert_eq!(worn.len(), c.relic_slots(), "level {l}: every relic slot filled");
+            let bar: Vec<String> = c.kit.bar.iter().flatten().cloned().collect();
+            assert_eq!(bar, model::best_bar(&c, &worn), "level {l}");
+            assert!(!bar.is_empty());
         }
     }
 }

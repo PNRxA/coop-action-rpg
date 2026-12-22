@@ -5,6 +5,7 @@ pub mod account;
 pub mod audio;
 pub mod autotile;
 pub mod balance;
+pub mod balance_model;
 #[cfg(test)]
 mod balance_sim;
 pub mod bindings;

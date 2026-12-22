@@ -132,6 +132,7 @@ lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is i
 lodge-door|240||lodgings co-op: a party-only door admits a player who met the owner and refuses one who didn't; a closed door refuses everyone
 lodge-guestbook|240||lodgings co-op: a visitor signs the guest book and admires the room (Kinship for both, once a day); the note survives the owner's restart; a second admire the same day is refused
 lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
+lodge-input|300||lodgings through real input: decorating (palette by keys and the mouse wheel, place, flip, move, store, done) with keys, then a gamepad; nothing covers the room while decorating; a visitor signs the guest book by typing (keyboard) and with a ready-made note (gamepad)
 lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
@@ -1423,6 +1424,47 @@ stage_lodge-eight() {
   no_errors "$D/a.log" || fail "errors in a"
   for i in 2 3 4 5 6 7 8; do no_errors "$D/v$i.log" || fail "errors in V$i"; done
   echo "   eight in one room, all on hash $H"
+}
+
+stage_lodge-input() {
+  local K="$D/kb.log" P="$D/pad.log"
+  local G=(--zone=lodge-0 --lodge-give=oak_table:1,cushioned_chair:1)
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit.txt" "${G[@]}" --profile=lin >"$K" 2>&1
+  grep -q "\[input\] script done" "$K" || fail "keyboard: the script did not finish"
+  grep -q "\[lodge\] edit mode on" "$K" || fail "keyboard: the ledger's Decorate did not open edit mode"
+  grep -q "\[lodge\] edit view: hud=false quest_tracker=false skill_toasts=false" "$K" || { grep "edit view" "$K"; fail "keyboard: something covers the room while decorating"; }
+  grep -q "\[lodge\] palette 2 of 2 (+1)" "$K" || fail "keyboard: Shift did not turn the palette"
+  grep -q "\[lodge\] palette 1 of 2 (-1)" "$K" || fail "keyboard: G did not turn the palette back"
+  [ "$(grep -c "\[lodge\] palette 2 of 2 (+1)" "$K")" -ge 2 ] && [ "$(grep -c "\[lodge\] palette 1 of 2 (-1)" "$K")" -ge 2 ] || fail "keyboard: the mouse wheel did not turn the palette"
+  grep -qE "\[lodge\] placed oak_table at [0-9]+,0$" "$K" || { grep "\[lodge\]" "$K" | tail -8; fail "keyboard: the table was not placed"; }
+  grep -q "\[lodge\] flipped oak_table" "$K" || fail "keyboard: J did not flip the table"
+  grep -q "\[lodge\] picked up oak_table" "$K" || fail "keyboard: Space did not pick the table up"
+  grep -qE "\[lodge\] placed oak_table at [0-9]+,0 \(moved\)" "$K" || fail "keyboard: the table was not moved"
+  grep -q "\[lodge\] stored oak_table" "$K" || fail "keyboard: Q did not store the table"
+  grep -qE "\[lodge\] edit mode off: 5 pieces" "$K" || { grep "edit mode off" "$K"; fail "keyboard: Esc did not end edit mode with the table placed again"; }
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit_pad.txt" "${G[@]}" --profile=lin-pad >"$P" 2>&1
+  grep -q "\[input\] script done" "$P" || fail "pad: the script did not finish"
+  grep -q "\[lodge\] palette 2 of 2 (+1)" "$P" && grep -q "\[lodge\] palette 1 of 2 (-1)" "$P" || fail "pad: RB / LB did not turn the palette"
+  for w in "placed oak_table at" "flipped oak_table" "picked up oak_table" "stored oak_table"; do
+    grep -q "\[lodge\] $w" "$P" || { grep "\[lodge\]" "$P" | tail -8; fail "pad: no '$w'"; }
+  done
+  [ "$(grep -c "\[lodge\] edit mode off" "$P")" -eq 2 ] || fail "pad: B / Start did not end edit mode"
+  # The guest book through real input: a visitor types a note (keyboard), another picks a
+  # ready-made one (gamepad).
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" --world=lodgei --zone=hub --name=Alpha --bot --route= --invulnerable --lodge-home --profile=lodgei-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
+  local Z
+  Z=$(grep -o "\[lodge\] entered lodge-[0-9a-f]*" "$D/a.log" | head -1 | sed 's/.*entered //')
+  gd --quit-after 9000 -- --connect="$URL" --world=lodgei --zone="$Z" --name=Bravo --input-script="$ROOT/scripts/input/lodge_sign.txt" --profile=lodgei-b >"$D/b.log" 2>&1
+  grep -q "\[input\] script done" "$D/b.log" || fail "keyboard visitor: the script did not finish"
+  wait_log "$D/a.log" "\[lodge\] note from Bravo: Lovely lanterns" 100 || { grep "\[lodge\]" "$D/b.log" | tail -5; fail "the typed note did not reach Alpha's guest book"; }
+  gd --quit-after 9000 -- --connect="$URL" --world=lodgei --zone="$Z" --name=Charlie --input-script="$ROOT/scripts/input/lodge_sign_pad.txt" --profile=lodgei-c >"$D/c.log" 2>&1
+  grep -q "\[input\] script done" "$D/c.log" || fail "pad visitor: the script did not finish"
+  wait_log "$D/a.log" "\[lodge\] note from Charlie: What a lovely room!" 100 || { grep "\[lodge\]" "$D/c.log" | tail -5; fail "the gamepad's ready-made note did not reach Alpha's guest book"; }
+  stop_client "$A"
+  for l in "$K" "$P" "$D/a.log" "$D/b.log" "$D/c.log"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
 }
 
 stage_lodge-hostile() {

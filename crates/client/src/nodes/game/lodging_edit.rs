@@ -55,6 +55,8 @@ pub(super) struct Edit {
     ghost: Gd<Sprite2D>,
     repeat: f32,
     mouse: Vector2,
+    /// Frames in edit mode (the screen is logged once it has settled).
+    frames: u32,
     buttons_prev: (bool, bool),
     msg: Option<(String, f32)>,
 }
@@ -163,11 +165,20 @@ impl Game {
             cursor,
             ghost,
             repeat: 0.0,
-            mouse: Vector2::ZERO,
+            // (Where the mouse rests now: the cursor starts at the player, not under it.)
+            mouse: s
+                .zone
+                .root
+                .as_ref()
+                .and_then(|r| r.get_viewport())
+                .map_or(Vector2::ZERO, |v| v.get_mouse_position()),
             buttons_prev: (true, true),
+            frames: 0,
             msg: None,
         });
         audio::play(crate::logic::audio::ev::INVENTORY_OPEN);
+        // (Wheel steps from before edit mode don't turn the palette.)
+        let _ = crate::nodes::prefs::take_wheel();
         godot_print!("[lodge] edit mode on");
         self.lodging_edit_refresh(s);
     }
@@ -332,6 +343,23 @@ impl Game {
             self.lodging_close_edit(s, false);
             return;
         }
+        if let Some(e) = &mut s.lodging.edit {
+            e.frames += 1;
+            if e.frames == 3 {
+                // What covers the room while decorating (nothing should: docs/LODGINGS.md).
+                godot_print!(
+                    "[lodge] edit view: hud={} quest_tracker={} skill_toasts={}",
+                    s.rpg.hud.is_visible(),
+                    s.quests.hud.tracker_on_screen(),
+                    s.skills.toasts.is_visible()
+                );
+            }
+        }
+        // (The press that chose Decorate in the ledger's menu is still "just pressed" on the
+        // first frame: it must not also take a piece or leave at once.)
+        if s.lodging.edit.as_ref().is_some_and(|e| e.frames <= 1) {
+            return;
+        }
         let input = Input::singleton();
         // Done / cancel.
         if just("menu") || just("ui_cancel") {
@@ -382,12 +410,15 @@ impl Game {
                     .get_child(0)
                     .and_then(|c| c.try_cast::<Control>().ok())
                     .is_some_and(|f| f.get_global_rect().contains_point(screen));
-                if (m - e.mouse).length() > 0.5 && !over_panel {
+                // (Only when the mouse itself moved: the camera follows the cursor, so the
+                // world point under a resting mouse changes as the room scrolls, and the
+                // keyboard / pad cursor used to jump back to it.)
+                if (screen - e.mouse).length() > 0.5 && !over_panel {
                     let (cx, cy) = px_cell(V2::new(m.x, m.y));
                     e.cx = cx;
                     e.cy = cy;
                 }
-                e.mouse = m;
+                e.mouse = screen;
             }
             e.cx = e.cx.clamp(0, i32::from(GRID_W) - 1);
             e.cy = e.cy.clamp(0, i32::from(GRID_H) - 1);
@@ -431,14 +462,20 @@ impl Game {
             e.buttons_prev = (left, right);
             c
         };
-        if just("ping") || just("dash") {
+        // The mouse wheel turns the palette too (down / right: next).
+        let wheel = crate::nodes::prefs::take_wheel();
+        if just("ping") || just("dash") || wheel != 0 {
             let n = self.lodging_stored().len().max(1);
+            let step = if just("ping") {
+                -1
+            } else if just("dash") {
+                1
+            } else {
+                wheel
+            };
             if let Some(e) = &mut s.lodging.edit {
-                e.pal = if just("ping") {
-                    (e.pal + n - 1) % n
-                } else {
-                    (e.pal + 1) % n
-                };
+                e.pal = (e.pal as i64 + i64::from(step)).rem_euclid(n as i64) as usize;
+                godot_print!("[lodge] palette {} of {n} ({step:+})", e.pal + 1);
                 if e.held.as_ref().is_some_and(|h| h.from.is_none()) {
                     e.held = None;
                 }

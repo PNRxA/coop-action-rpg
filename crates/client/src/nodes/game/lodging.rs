@@ -1818,7 +1818,11 @@ impl Game {
             return;
         }
         if typing {
-            if i.is_action_just_pressed("ui_accept") {
+            // Enter sends; Space is also "accept" in the input map, but it is a space in a
+            // note (typing "Lovely lanterns" sent "Lovely").
+            let enter = i.is_key_pressed(godot::global::Key::ENTER)
+                || i.is_key_pressed(godot::global::Key::KP_ENTER);
+            if i.is_action_just_pressed("ui_accept") && enter {
                 self.lodging_window_act(s, WinAct::SendTyped);
             }
             return;
