@@ -114,8 +114,8 @@ off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its
 ## Checking a layout
 
 - For every `hud_*` step the UI tour logs how much of the view the HUD covers (`ui_check::coverage`).
-  A change should not raise it. At 100 %: hub @HUB@ %, trial tracker @TRIAL@ %, busy (boss, party of
-  eight, event, toasts, chat) @BUSY@ %; before the restyle 10.2, 14.6 and 26.1.
+  A change should not raise it. At 100 %: hub 9.1 %, trial tracker 18.4 %, busy (boss, party of
+  eight, event, toasts, chat) 24.1 %; before the restyle 10.2, 20.5 and 26.1.
 
 - `nodes/ui_check.rs` walks every visible control on the screen-space canvas layers and reports
   text that is **offscreen**, past its **panel**, **clipped** (by its own clipping, a clipping

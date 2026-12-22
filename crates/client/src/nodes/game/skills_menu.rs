@@ -238,8 +238,9 @@ impl Game {
             let unspent = c.skills.unspent(&def.id);
             if unspent > 0 {
                 let mut u = small(&format!("+{unspent}"), theme::good());
-                u.set_position(Vector2::new(104.0, 11.0));
-                u.set_size(Vector2::new(28.0, 8.0));
+                // Left of the level, on the same line.
+                u.set_position(Vector2::new(80.0, 5.0));
+                u.set_size(Vector2::new(34.0, 8.0));
                 u.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
                 b.add_child(&u);
             }

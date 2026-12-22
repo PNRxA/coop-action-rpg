@@ -126,7 +126,7 @@ const PIECES: [Piece; 42] = [
     piece("kit/inset", [4.0; 4], [4.0; 4]),
     piece("kit/hud_strip", [3.0; 4], [3.0, 2.0, 3.0, 2.0]),
     piece("kit/prompt", [5.0; 4], [5.0, 2.0, 5.0, 2.0]),
-    piece("kit/toast", [5.0; 4], [6.0, 4.0, 6.0, 4.0]),
+    piece("kit/toast", [5.0; 4], [5.0, 3.0, 5.0, 3.0]),
     piece("kit/hint", [6.0; 4], [7.0, 5.0, 6.0, 5.0]),
     piece("kit/scroll_track", [2.0, 3.0, 2.0, 3.0], [2.0; 4]),
     piece("kit/scroll_grabber", [2.0, 3.0, 2.0, 3.0], [2.0; 4]),
