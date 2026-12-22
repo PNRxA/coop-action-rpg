@@ -159,82 +159,145 @@ pub enum Stance {
     Safe,
 }
 
-/// Assumptions about the person shooting. One target at a time: what an arrow pierces, a
-/// fan's outer arrows or splinters add on others is not counted, and nobody plays the
-/// family's habit all the time.
+/// Assumptions about the person shooting: estimates with a reason each, made before and apart
+/// from the balance bounds, to be replaced by measurements (`PLAY` is the only place). One
+/// target at a time: what an arrow pierces, a fan's outer arrows or splinters add on others
+/// is not counted.
+#[derive(Debug, Clone, Copy)]
 struct Play {
-    /// Share of loosed shots that land.
+    /// Share of loosed shots that land. Melee is taken at 0.65, which has the walk up to the
+    /// foe in it; a shot needs only a clear line, but is dodged, blocked and led wrongly.
     accuracy: f64,
-    /// Shots of a full Fantail that find the same target.
+    /// Where the targets are: (share of shots, distance flown in px).
+    distances: &'static [(f64, f32)],
+    /// Share of shots loosed in the air (melee: 0.3).
+    airborne: f64,
+    /// Seconds between dashes, there to get out of the way: an ordinary foe asks for one
+    /// about every four, a boss's next move about every three. The bow gets an arrow each.
+    dash_every: f64,
+    /// Share of the time spent standing still (the arbalest's faster crank).
+    still: f64,
+    /// Arrows of a full Fantail that find the same target.
     fan_lands: f64,
+    /// Share of landed stones that skipped (once) on the way.
+    skipped: f64,
     /// Share of missed Shatterstones whose burst still catches the target.
     burst_catches: f64,
-    /// Where the targets are: (share of shots, distance flown).
-    distances: &'static [(f64, f32)],
-    /// Share of shots loosed fleet (in the air, just out of a dash).
-    fleet: f64,
-    /// Share of landed shots that skipped (once) on the way.
-    skipped: f64,
-    /// Seconds between dashes (each also breaks a draw, so they fall between the shots).
-    dash_every: f64,
-    /// Share of the time spent standing still.
-    still: f64,
-    /// Share of shots loosed in the air (the relics' airborne damage).
-    airborne: f64,
 }
+
+/// The assumptions, by class: ordinary fights, then bosses from safety.
+const PLAY: [(WeaponClass, Play, Play); 3] = [
+    (
+        WeaponClass::Bow,
+        Play {
+            // Quick arrow (0.2 s to the target), wide assist, shot on the move.
+            accuracy: 0.70,
+            // Between the foe's lunge (some 60 px) and the end of the arrow's reach (230); most
+            // rooms put you at the near end.
+            distances: &[(0.6, 80.0), (0.25, 140.0), (0.15, 180.0)],
+            // As in melee: it is the family that wants to be off the ground, not by more.
+            airborne: 0.3,
+            dash_every: 4.0,
+            // (No use to it.)
+            still: 0.2,
+            // 11 degrees apart, all three find a foe 22 px tall within 70 px and one does
+            // beyond: a third of them loosed that close.
+            fan_lands: 1.7,
+            skipped: 0.0,
+            burst_catches: 0.0,
+        },
+        Play {
+            // 0.45 s of flight to something that dashes, but is three times as large.
+            accuracy: 0.65,
+            // 85% of its range: any further and a step back loses the shot.
+            distances: &[(1.0, 195.0)],
+            airborne: 0.3,
+            dash_every: 3.0,
+            still: 0.2,
+            // Arrows 38 px apart by then: the outer ones pass over all but the tallest.
+            fan_lands: 1.2,
+            skipped: 0.0,
+            burst_catches: 0.0,
+        },
+    ),
+    (
+        WeaponClass::Arbalest,
+        Play {
+            // The fastest shot and an aimed one, but the narrowest assist.
+            accuracy: 0.75,
+            // Its player stands further back than an archer; a fifth of the bolts are for
+            // what got too close, a third find a room long enough for the far mark (150).
+            distances: &[(0.2, 45.0), (0.45, 110.0), (0.35, 190.0)],
+            // Slow feet while drawing: jumps are for dodging.
+            airborne: 0.15,
+            dash_every: 4.0,
+            // It pays to stand; foes allow it less than half the time.
+            still: 0.4,
+            fan_lands: 1.0,
+            skipped: 0.0,
+            burst_catches: 0.0,
+        },
+        Play {
+            // 0.4 s of flight to a large, moving target.
+            accuracy: 0.70,
+            // Just inside the screen's edge (320 px from the middle), now and then closer.
+            distances: &[(0.15, 120.0), (0.85, 270.0)],
+            airborne: 0.15,
+            dash_every: 3.0,
+            // Bosses reach across the arena: less of it.
+            still: 0.25,
+            fan_lands: 1.0,
+            skipped: 0.0,
+            burst_catches: 0.0,
+        },
+    ),
+    (
+        WeaponClass::Sling,
+        Play {
+            // A slow stone on an arc is the hardest to land.
+            accuracy: 0.60,
+            // (Distance costs a stone nothing.)
+            distances: &[(1.0, 120.0)],
+            airborne: 0.2,
+            dash_every: 4.0,
+            still: 0.2,
+            fan_lands: 1.0,
+            // The skip is meant every other time and works out two times in three.
+            skipped: 0.35,
+            // The burst (26 px) reaches a foe the stone fell just short of or behind; it does
+            // nothing for one that flew past.
+            burst_catches: 0.25,
+        },
+        Play {
+            accuracy: 0.55,
+            distances: &[(1.0, 170.0)],
+            airborne: 0.2,
+            dash_every: 3.0,
+            still: 0.2,
+            fan_lands: 1.0,
+            // Arenas have flat floors but few walls at hand.
+            skipped: 0.30,
+            burst_catches: 0.25,
+        },
+    ),
+];
 
 impl Play {
     fn of(class: WeaponClass, stance: Stance) -> Self {
-        let safe = stance == Stance::Safe;
-        match class {
-            // Straight and quick; most dashes are for the legs, not the quiver. From safety
-            // every arrow flies deep into its falloff, but dodging keeps you fleet. (`Safe`
-            // is for bosses: wide targets, hence no family misses very much more.)
-            WeaponClass::Bow => Self {
-                accuracy: if safe { 0.68 } else { 0.72 },
-                fan_lands: if safe { 1.0 } else { 1.7 },
-                burst_catches: 0.0,
-                distances: if safe {
-                    &[(1.0, 190.0)]
-                } else {
-                    &[(0.6, 80.0), (0.25, 140.0), (0.15, 180.0)]
-                },
-                fleet: if safe { 0.6 } else { 0.45 },
-                skipped: 0.0,
-                dash_every: 3.5,
-                still: 0.2,
-                airborne: AIRBORNE,
-            },
-            // Aimed shots; rooms are rarely long enough for the far mark. A safe player has
-            // it nearly always, but hurries: shots are pushed or put off by what flies back.
-            WeaponClass::Arbalest => Self {
-                accuracy: if safe { 0.64 } else { 0.78 },
-                fan_lands: 1.0,
-                burst_catches: 0.0,
-                distances: if safe {
-                    &[(0.2, 120.0), (0.8, 280.0)]
-                } else {
-                    &[(0.2, 45.0), (0.5, 110.0), (0.3, 190.0)]
-                },
-                fleet: 0.0,
-                skipped: 0.0,
-                dash_every: if safe { 3.0 } else { 4.0 },
-                still: if safe { 0.25 } else { 0.4 },
-                airborne: 0.1,
-            },
-            // Arcs miss more, and a stone that skips first is half luck.
-            _ => Self {
-                accuracy: if safe { 0.58 } else { 0.64 },
-                fan_lands: 1.0,
-                burst_catches: 0.25,
-                distances: &[(1.0, 120.0)],
-                fleet: 0.0,
-                skipped: if safe { 0.35 } else { 0.4 },
-                dash_every: 4.0,
-                still: 0.2,
-                airborne: 0.2,
-            },
+        let (_, ordinary, safe) = PLAY
+            .iter()
+            .find(|(c, ..)| *c == class)
+            .expect("a ranged class");
+        match stance {
+            Stance::Ordinary => *ordinary,
+            Stance::Safe => *safe,
         }
+    }
+
+    /// Share of shots loosed fleet: in the air, or just out of a dash.
+    fn fleet(&self, d: &super::ranged::RangedDef) -> f64 {
+        let dashed = f64::from(d.fleet_secs) / self.dash_every;
+        self.airborne + (1.0 - self.airborne) * dashed.min(1.0)
     }
 
     /// Average damage of a landed shot at `draw`, 1 = the weapon's plain hit.
@@ -249,7 +312,7 @@ impl Play {
             .map(|&(share, x)| {
                 let plain = mix(self.skipped, at(false, x, 1), at(false, x, 0));
                 let fleet = mix(self.skipped, at(true, x, 1), at(true, x, 0));
-                share * mix(self.fleet, fleet, plain)
+                share * mix(self.fleet(d), fleet, plain)
             })
             .sum()
     }
@@ -263,25 +326,53 @@ struct Volley {
     heavy: f64,
 }
 
-/// Sustained shooting: a minute with the game's own quiver and draw (`ranged::Shooter`), the
-/// best of the simple habits: tap or full draw, as soon as there is a shot or in volleys from
-/// a full quiver.
+/// What is loosed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shots {
+    Taps,
+    /// Nothing but full draws.
+    Specials,
+    /// A full draw off the full quiver, then taps down to the finisher.
+    Mixed,
+}
+
+/// When: every shot as it comes back, or the quiver emptied, then left alone (you move) until
+/// it is full again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rhythm {
+    Trickle,
+    Volleys,
+}
+
+/// The plausible ways to shoot, each with its sustained damage (in plain hits per second).
+pub fn ways(c: &Character, r: &Bonuses, stance: Stance) -> Vec<(Shots, Rhythm, f64)> {
+    let Some(class) = c.wielded().filter(|k| k.is_ranged()) else {
+        return Vec::new();
+    };
+    let p = c.combat();
+    all_ways()
+        .map(|(s, w)| (s, w, habit(class, &p, r, stance, s, w).damage))
+        .collect()
+}
+
+fn all_ways() -> impl Iterator<Item = (Shots, Rhythm)> {
+    [Shots::Taps, Shots::Specials, Shots::Mixed]
+        .into_iter()
+        .flat_map(|s| [(s, Rhythm::Trickle), (s, Rhythm::Volleys)])
+}
+
+/// Sustained shooting: two minutes with the game's own quiver and draw (`ranged::Shooter`);
+/// a competent player finds the best of the [`ways`].
 fn shooting(
     class: WeaponClass,
     p: &super::stats::CombatProfile,
     r: &Bonuses,
     stance: Stance,
 ) -> Volley {
-    let mut best = Volley::default();
-    for draw in [false, true] {
-        for volleys in [false, true] {
-            let v = habit(class, p, r, stance, draw, volleys);
-            if v.damage > best.damage {
-                best = v;
-            }
-        }
-    }
-    best
+    all_ways()
+        .map(|(s, w)| habit(class, p, r, stance, s, w))
+        .max_by(|a, b| a.damage.total_cmp(&b.damage))
+        .unwrap_or_default()
 }
 
 fn habit(
@@ -289,8 +380,8 @@ fn habit(
     p: &super::stats::CombatProfile,
     r: &Bonuses,
     stance: Stance,
-    draw: bool,
-    volleys: bool,
+    shots: Shots,
+    rhythm: Rhythm,
 ) -> Volley {
     use super::ranged::{Shooter, Trigger, Tune};
     const DT: f32 = 1.0 / 60.0;
@@ -318,11 +409,12 @@ fn habit(
         }
         let act = shooting && dashing <= 0.0;
         let pressed = act && !holding && s.ready();
-        holding = if draw {
-            (holding || pressed) && !s.full(&d)
-        } else {
-            false
+        let draw = match shots {
+            Shots::Taps => false,
+            Shots::Specials => true,
+            Shots::Mixed => holding || s.quiver.cur == s.quiver.cap,
         };
+        holding = draw && (holding || pressed) && !s.full(&d);
         let t = Trigger {
             pressed,
             held: holding,
@@ -336,7 +428,7 @@ fn habit(
             continue;
         };
         if s.quiver.cur == 0 {
-            shooting = !volleys;
+            shooting = rhythm == Rhythm::Trickle;
         }
         let one = play.accuracy * play.worth(&d, l.draw, tune.reach);
         if l.full {

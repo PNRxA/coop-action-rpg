@@ -365,7 +365,13 @@ impl PlayerAvatar {
                 set_flash(m, 0.85, Color::WHITE);
             } else if self.controller.charged() {
                 // Heavy swing ready: a warm pulse until released.
-                let pulse = 0.25 + 0.2 * (self.blink_t * 14.0).sin().abs();
+                let beat = (self.blink_t * 14.0).sin().abs();
+                // (A full draw is held through most of a fight: only a shimmer over the pose.)
+                let pulse = if self.controller.drawn {
+                    0.05 + 0.1 * beat
+                } else {
+                    0.25 + 0.2 * beat
+                };
                 set_flash(m, pulse, Color::from_rgba8(255, 210, 120, 255));
             } else if let Some(tint) = self.status_tint {
                 let pulse = 0.18 + 0.12 * (self.blink_t * 6.0).sin().abs();

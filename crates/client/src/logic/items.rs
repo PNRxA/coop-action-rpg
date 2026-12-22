@@ -604,7 +604,7 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Millwright's Arbalest",
         Arbalest,
         5,
-        &[(ATK, 8)],
+        &[(ATK, 9)],
         "Built to lift grain. It lifts most things.",
     ),
     ranged_weapon(
