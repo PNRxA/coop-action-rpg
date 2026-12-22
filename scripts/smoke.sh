@@ -866,7 +866,7 @@ boss_coop() { # zone hit-mul boss-id label
 stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
 stage_boss2-coop() { boss_coop wraith_arena 78 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
-stage_boss4-coop() { boss_coop false_harbour 70 falselight boss4; }
+stage_boss4-coop() { boss_coop false_harbour 40 falselight boss4; }
 
 stage_boss3() {
   gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=90 --invulnerable --profile=boss3-solo >"$D/boss3-solo.log" 2>&1
