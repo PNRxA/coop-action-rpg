@@ -2651,6 +2651,24 @@
       4
     ]
   },
+  "hud_quiver": {
+    "path": "res://assets/ui/hud_quiver.png",
+    "cell": [
+      8,
+      12
+    ],
+    "rows": {
+      "arrow": 0,
+      "bolt": 1,
+      "stone": 2
+    },
+    "columns": {
+      "full": 0,
+      "empty": 1,
+      "last": 2,
+      "filling": 3
+    }
+  },
   "menu_background": {
     "path": "res://assets/ui/menu_background.png",
     "size": [
