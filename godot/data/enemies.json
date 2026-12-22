@@ -9,6 +9,7 @@
     "chance": 0.08,
     "chance_per_player": 0.05,
     "max_chance": 0.4,
+    "min_zone_level": 5,
     "hp_mul": 4.2,
     "damage_mul": 1.3,
     "xp_mul": 2.5,

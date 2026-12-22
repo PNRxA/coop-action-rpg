@@ -105,7 +105,7 @@
        "type": "kill",
        "text": "Defeat Shellgrubs",
        "kind": "shellgrub",
-       "count": 3
+       "count": 2
       },
       {
        "type": "action",

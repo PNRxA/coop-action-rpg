@@ -261,6 +261,25 @@ impl QuestSession {
         self.talk.as_ref().is_some_and(|t| !t.ui.typing_done())
     }
 
+    /// The story pilot's look at the open box: its text, the choice in focus, how many there are
+    /// (0: none, or still typing), and the one that leads to one of `want`'s quests.
+    pub(super) fn dialogue_view(
+        &self,
+        want: &[String],
+    ) -> Option<(String, usize, usize, Option<usize>)> {
+        let t = self.talk.as_ref()?;
+        let offer = t
+            .choices
+            .iter()
+            .position(|(i, _)| want.iter().any(|q| t.run.offers(quests(), *i, q)));
+        let n = if t.ui.typing_done() {
+            t.choices.len()
+        } else {
+            0
+        };
+        Some((t.ui.text(), t.sel, n, offer))
+    }
+
     pub fn dialogue_has_choices(&self) -> bool {
         self.talk.as_ref().is_some_and(|t| !t.choices.is_empty())
     }
@@ -751,12 +770,21 @@ impl Game {
             return false;
         }
         let (mut standing, mut down) = (false, false);
+        // One behind a shut gate doesn't count: nobody looking for more can see a way to it.
+        let shut = s.zone.props.as_ref().map(|p| p.closed_gate_cells());
+        let near = shut
+            .filter(|g| !g.is_empty())
+            .map(|g| s.zone.zone().open_from(s.player.bind().feet(), &g));
         for e in s.enemies.values() {
             let e = e.bind();
             if e.brain().summon_only || e.kind_key() != kind {
                 continue;
             }
-            standing |= e.alive() || e.brain().rest_pending();
+            let shut_in = near.as_ref().is_some_and(|n| {
+                let c = e.center();
+                !n.contains(&((c.x / TILE).floor() as i32, (c.y / TILE).floor() as i32))
+            });
+            standing |= (e.alive() || e.brain().rest_pending()) && !shut_in;
             down |= !e.alive();
         }
         if standing || !down {

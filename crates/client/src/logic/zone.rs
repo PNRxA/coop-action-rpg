@@ -736,6 +736,34 @@ impl ZoneDef {
     }
 
     /// Something you can stand on (solid or one-way).
+    /// Every open cell there is a way to from `feet` with the gate cells `shut` closed, for
+    /// something that flies (a rough "is it on this side of the gate").
+    pub fn open_from(
+        &self,
+        feet: V2,
+        shut: &[(i32, i32)],
+    ) -> std::collections::HashSet<(i32, i32)> {
+        let start = (
+            (feet.x / TILE).floor() as i32,
+            ((feet.y - 8.0) / TILE).floor() as i32,
+        );
+        let mut seen = std::collections::HashSet::from([start]);
+        let mut todo = vec![start];
+        while let Some((x, y)) = todo.pop() {
+            for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                let inside = nx >= 0 && ny >= 0 && nx < self.width && ny < self.height;
+                if inside
+                    && !self.solid(nx, ny)
+                    && !shut.contains(&(nx, ny))
+                    && seen.insert((nx, ny))
+                {
+                    todo.push((nx, ny));
+                }
+            }
+        }
+        seen
+    }
+
     pub fn standable(&self, x: i32, y: i32) -> bool {
         self.cell(x, y) != Cell::Air
     }

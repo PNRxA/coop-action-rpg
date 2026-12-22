@@ -760,6 +760,9 @@ pub struct EliteTuning {
     pub chance: f32,
     pub chance_per_player: f32,
     pub max_chance: f32,
+    /// Story zones below this level roll none (placed elites stand anyway). The roll is seeded by
+    /// zone and foe, so without this every new character met the same elite as its first foe.
+    pub min_zone_level: u16,
     pub hp_mul: f32,
     pub damage_mul: f32,
     pub xp_mul: f32,
@@ -778,6 +781,7 @@ impl Default for EliteTuning {
             chance: 0.08,
             chance_per_player: 0.05,
             max_chance: 0.4,
+            min_zone_level: 0,
             hp_mul: 2.2,
             damage_mul: 1.3,
             xp_mul: 2.5,

@@ -1679,3 +1679,49 @@ fn objective_text_and_key_tokens() {
         }
     }
 }
+
+/// The first kill quest of the game can be done with what stands on the road: no lever, no rest,
+/// no elite. (It wanted a third Shellgrub, an elite behind a gate nobody mentions.)
+#[test]
+fn the_first_kill_quest_is_on_the_road() {
+    use crate::logic::enemy_ai::catalog;
+    use crate::logic::zone::ObjKind as Z;
+    let world = crate::logic::world::WorldDef::load_dir(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../godot/levels"
+    )))
+    .unwrap();
+    let zone = world.zone("mossgate_walk").unwrap();
+    let gates: Vec<(i32, i32)> = zone
+        .objects
+        .iter()
+        .filter(|o| matches!(o.kind, Z::Gate(_)))
+        .flat_map(|o| (0..3).map(|d| (o.cell.0, o.cell.1 - d)))
+        .collect();
+    let open = zone.open_from(zone.exit('2').unwrap().arrival, &gates);
+    let near = zone
+        .objects
+        .iter()
+        .filter(
+            |o| matches!(&o.kind, Z::Enemy(e) if e.kind == "shellgrub" && !e.elite && !e.summon),
+        )
+        .filter(|o| open.contains(&o.cell))
+        .count() as u32;
+    let gated = zone.objects.iter().any(|o| {
+        matches!(&o.kind, Z::Enemy(e) if e.kind == "shellgrub") && !open.contains(&o.cell)
+    });
+    assert!(gated, "the guard behind the gate is shut in");
+    let q = quests().quest("moss_and_teeth").unwrap();
+    let want = q.steps[0]
+        .objectives
+        .iter()
+        .find(|o| matches!(o.kind, ObjKind::Kill { .. }))
+        .unwrap()
+        .count;
+    assert!(want <= near, "wants {want}, {near} on the road");
+    // None of them rolls as an elite (the roll is the same for every new character).
+    assert!(
+        crate::logic::balance::balance().zone_level("mossgate_walk")
+            < catalog().elite.min_zone_level
+    );
+}
