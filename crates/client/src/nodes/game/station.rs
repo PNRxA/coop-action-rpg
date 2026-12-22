@@ -435,6 +435,12 @@ impl Game {
             return false;
         };
         let has_sel = st.sel.is_some();
+        // The test pilot has no business in one, and isn't ticked while it pauses the game.
+        if self.pilot.is_some() {
+            godot_print!("[pilot] leaves a station");
+            self.close_station();
+            return true;
+        }
         let i = Input::singleton();
         if i.is_action_just_pressed("ui_cancel") || i.is_action_just_pressed("menu") {
             if has_sel {

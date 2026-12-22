@@ -337,6 +337,19 @@ impl Game {
         }
         let view = self.pilot_view(s, dt, alive);
         let order = self.pilot_order(s, run, &view, dt);
+        // A talk opened by accident (Up aims a bow, and talks beside a townsperson): leave it.
+        // (Never by jump, which chooses: "Let's trade" opens a shop. `station_hotkeys` leaves those.)
+        if s.quests.dialogue_open() {
+            run.menu_t -= dt;
+            let mut k = Keys::default();
+            if run.menu_t <= 0.0 && !run.held.dash {
+                run.menu_t = 0.18;
+                godot_print!("[pilot] leaves a talk");
+                k.dash = true;
+            }
+            run.apply(k);
+            return;
+        }
         // A list menu on screen: choose like a player (Up / Down, then confirm).
         if let Some((opts, sel)) = Self::list_menu_state(s) {
             run.menu_t -= dt;

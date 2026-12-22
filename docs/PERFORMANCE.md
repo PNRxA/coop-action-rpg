@@ -195,6 +195,9 @@ not the game:
   stagger its foe, so in 25 s it was bitten once or never, and one-hit kills left god mode
   nothing to prove. God mode is now judged on a player standing still among four grubs, bitten
   before and after it; one-hit kills keep a fight of their own.
+- `ranged-pilot` ("the sweep never ended"; chance, not load): Up aims a bow, and talks beside a
+  townsperson. The pilot opened Jory's talk, its jump chose "Let's trade" and it stood in the shop
+  until the frames ran out. It now leaves a talk or a station it has opened.
 
 ## Budgets
 
