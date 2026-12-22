@@ -1466,7 +1466,8 @@ mod tests {
                     let mut locks: Vec<u8> = ps.iter().map(|p| p.lock).collect();
                     locks.sort_unstable();
                     locks.dedup();
-                    assert_eq!(locks, vec![1, 2, 3, 4], "{}", z.id);
+                    // Two sections: three twin locks and a hall of four plates each.
+                    assert_eq!(locks, (1..=8).collect::<Vec<u8>>(), "{}", z.id);
                     for l in &locks {
                         let n = ps.iter().filter(|p| p.lock == *l).count();
                         assert!(n >= 2, "lock {l} has {n} plates");
@@ -1474,7 +1475,7 @@ mod tests {
                         assert!(
                             z.objects.iter().any(
                                 |o| matches!(o.kind, ObjKind::Gate(GateTrigger::Trial(g)) if g == *l)
-                            ) || *l == 4,
+                            ) || *l == 8,
                             "lock {l} gate"
                         );
                     }
