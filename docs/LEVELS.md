@@ -76,7 +76,7 @@ through it). The validator fails if no floor is found.
 | — | the Sounding well (the endgame's entrance; Up = start or join a dive, [ENDGAME.md](ENDGAME.md)) | `sounding` |
 | — | Lantern Trials ([TRIALS.md](TRIALS.md)): the Trial Gate (hub; `place` allowed), a trial room's bell, its lantern's start and altar, a pressure plate of lock n | `trials` / `trial_bell` / `trial_lantern` / `trial_altar` / `plate <n>` |
 | `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
-| — | decorative prop from `props/props.json` (e.g. `furnace`, `anvil_stack`, `crucible`, `pipe_valve`, `chain_hoist` — the hoist hangs from the ceiling above its cell) | `prop <sheet>` |
+| — | decorative prop from `props/props.json` (e.g. `furnace`, `anvil_stack`, `crucible`, `pipe_valve`, `chain_hoist` — the hoist hangs from the ceiling, so its cell is the air cell right under the rock) | `prop <sheet>` |
 | `&` / `%` / `!` | forge / stash chest / bounty board (Up = open the station screen) | `forge` / `stash` / `board` |
 | — | moving platform: travels `dx`,`dy` tiles and back | `platform <dx> <dy> [speed px/s]` |
 | — | resource node (`professions.json` `nodes`): every player harvests their own copy; `rich` = always rich | `node <kind> [rich]` |

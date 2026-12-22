@@ -252,7 +252,7 @@ fall back to the table above. Names must match the table.
   height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,
   `reform`), `conveyor` (16x16 belt in the top half, `run`; flipped for left), decorative
   `furnace` (48x48), `anvil_stack`, `crucible`, `pipe_valve` (32x32) and `chain_hoist` (32x48,
-  hangs from the ceiling: anchor 16 px above its cell).
+  hangs from the ceiling: the top of the sheet is the top of its cell).
 
 ## Tiles (original suggestion)
 
