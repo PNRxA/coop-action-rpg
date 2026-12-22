@@ -815,11 +815,6 @@ impl Pilot {
                     return Some(k);
                 }
                 k.x(if spot.x > v.feet.x { -1.0 } else { 1.0 });
-                let n = format!(
-                    "away from slam: me ({:.0},{:.0}) vel ({:.0},{:.0}) spot {:.0} left {:.2}",
-                    v.feet.x, v.feet.y, v.vel.x, v.vel.y, spot.x, f.mode_left
-                );
-                self.note(n);
                 Some(k)
             }
             _ => None,
@@ -841,13 +836,6 @@ impl Pilot {
     }
 
     fn finish(&mut self, k: Keys) -> Keys {
-        if self.debug && self.boss_judged.is_some() {
-            let n = format!(
-                "keys L{} R{} J{} D{} A{}",
-                k.left as u8, k.right as u8, k.jump as u8, k.dash as u8, k.attack as u8
-            );
-            self.note(n);
-        }
         self.last = k;
         k
     }
