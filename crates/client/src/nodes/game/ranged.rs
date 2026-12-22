@@ -104,7 +104,15 @@ pub(super) struct RangedSession {
     hud: QuiverHud,
     /// Where our shots flew this tick, for the breakables (`tick_zone`).
     pub swept: Vec<Rect>,
+    /// Buffers of `ranged_fly`: solids near a shot, closed gates, foes, strikable projectiles.
     near: Vec<Rect>,
+    gates: Vec<Rect>,
+    foes: Vec<(EntityId, Rect)>,
+    strikes: Vec<(EntityId, Rect)>,
+    /// Friends whose sling whirls (its sound loop is on).
+    whirling: Vec<PlayerId>,
+    /// Shots made by `--shot-storm` so far.
+    storm_n: u32,
     /// Test bot: next look for a line, the line, falling back, shots so far.
     bot_t: f32,
     bot_aim: Option<(f32, bool, bool)>,
@@ -137,6 +145,11 @@ impl RangedSession {
             hud: QuiverHud::new(layer),
             swept: Vec::new(),
             near: Vec::new(),
+            gates: Vec::new(),
+            foes: Vec::new(),
+            strikes: Vec::new(),
+            whirling: Vec::new(),
+            storm_n: 0,
             bot_t: 0.0,
             bot_aim: None,
             bot_flee: 0.0,
@@ -194,15 +207,6 @@ impl RangedSession {
     }
 }
 
-/// Everything shots stop at: walls and closed gates.
-fn gates(s: &Session) -> Vec<Rect> {
-    s.zone
-        .props
-        .as_ref()
-        .map(|p| p.closed_gate_rects())
-        .unwrap_or_default()
-}
-
 /// The right stick of whichever gamepad pushes one furthest.
 fn right_stick() -> V2 {
     let i = Input::singleton();
@@ -248,6 +252,56 @@ impl Game {
         godot_print!("[ranged] test hook: wielding {}", it.display_name());
         self.character.equipment.insert(EquipSlot::Weapon, it);
         self.apply_character(s);
+    }
+
+    /// Test hook `--shot-storm=N` (perf scene `ranged-storm`): about N shots in the air at all
+    /// times, all three families, every fourth a full draw (so splinters fly too). Two thirds
+    /// are ours and hit like ours; the others come in as events from made-up friends.
+    fn ranged_storm(&mut self, s: &mut Session, n: usize) {
+        const CLASSES: [WeaponClass; 3] =
+            [WeaponClass::Bow, WeaponClass::Arbalest, WeaponClass::Sling];
+        let from = s.player.bind().chest();
+        // (At most so many a tick: it fills up, it doesn't loop when they all end at once.)
+        for _ in 0..n.saturating_sub(s.ranged.shots.len()).min(16) {
+            let k = s.ranged.storm_n;
+            s.ranged.storm_n += 1;
+            let class = CLASSES[k as usize % 3];
+            let full = (k / 3).is_multiple_of(4);
+            let Some(def) = ranged::ranged(class) else {
+                continue;
+            };
+            // A fan over the whole upper half and a little below it.
+            let turn = (k.wrapping_mul(47) % 220) as f32 - 20.0;
+            let vel =
+                ranged::turned(V2::new(1.0, 0.0), -turn) * ranged::launch_speed(def, 1.0, full);
+            if k % 9 < 3 {
+                let by = PlayerId(9100 + k % 5);
+                self.ranged_on_event(
+                    s,
+                    by,
+                    GameEvent::ShotLoosed {
+                        seq: k,
+                        shot: weapon_class(Some(class)) | if full { 0x80 } else { 0 },
+                        pos: from.arr(),
+                        vel: vel.arr(),
+                        aim: 0,
+                    },
+                );
+            } else if let Some(f) = Flight::new(class, full, from, vel, 1.0) {
+                s.ranged.shots.push(Live {
+                    by: s.my_id.unwrap_or(PlayerId(0)),
+                    seq: k,
+                    mine: true,
+                    f,
+                    draw: 1.0,
+                    fleet: false,
+                    reach: 1.0,
+                    last: false,
+                    paid: Rc::default(),
+                    hits: Rc::default(),
+                });
+            }
+        }
     }
 
     // -----------------------------------------------------------------------------------------
@@ -481,14 +535,25 @@ impl Game {
             let p = p.bind();
             let aim = p.last_state().map_or(0, |st| st.aim);
             let on = aim & 0x20 != 0 && aim >> 3 & 3 <= phase::FULL && p.is_visible_now();
+            let was = s.ranged.whirling.iter().position(|w| w == id);
+            // (Nothing to do, and no key to build, for the many who don't whirl one.)
+            if !on && was.is_none() {
+                continue;
+            }
             let hand = whirl_hand(p.feet());
-            // (Asking for a silent loop to stop costs a look-up, no more.)
             audio::set_loop(
                 &format!("sling_whirl_{}", id.0),
                 ev::SLING_WHIRL,
                 on.then_some(hand),
                 false,
             );
+            match was {
+                Some(i) if !on => {
+                    s.ranged.whirling.swap_remove(i);
+                }
+                None => s.ranged.whirling.push(*id),
+                _ => {}
+            }
             if on {
                 s.ranged.fx.bind_mut().frame.whirls.push(hand);
             }
@@ -523,13 +588,14 @@ impl Game {
                     })
             })
             .collect();
+        let gates = s.zone.props.iter().flat_map(|p| p.closed_gate_rects());
         let solids = s
             .level
             .solids
             .iter()
-            .chain(&gates(s))
-            .filter(|b| b.intersects(&area))
             .copied()
+            .chain(gates)
+            .filter(|b| b.intersects(&area))
             .collect();
         Scene {
             feet,
@@ -748,6 +814,9 @@ impl Game {
 
     /// Every shot in the air, one tick; ours against foes and enemy projectiles.
     pub(super) fn ranged_tick(&mut self, s: &mut Session, dt: f32) {
+        if let Some(n) = self.opts.shot_storm {
+            self.ranged_storm(s, n);
+        }
         if !s.ranged.shots.is_empty() {
             self.ranged_fly(s, dt);
         }
@@ -769,27 +838,26 @@ impl Game {
     }
 
     fn ranged_fly(&mut self, s: &mut Session, dt: f32) {
-        let gates = gates(s);
         let me = s.player.bind().feet();
         let any_mine = s.ranged.shots.iter().any(|l| l.mine);
-        let foes: Vec<(EntityId, Rect)> = if any_mine {
-            s.enemies
-                .iter()
-                .filter_map(|(id, e)| {
-                    let e = e.bind();
-                    e.brain()
-                        .shootable(e.feet(), me)
-                        .then(|| (*id, e.hurtbox()))
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let mut strikes = if any_mine {
-            s.enc.shots.strike_boxes()
-        } else {
-            Vec::new()
-        };
+        let mut gates = std::mem::take(&mut s.ranged.gates);
+        let mut foes = std::mem::take(&mut s.ranged.foes);
+        let mut strikes = std::mem::take(&mut s.ranged.strikes);
+        gates.clear();
+        foes.clear();
+        strikes.clear();
+        if let Some(p) = &s.zone.props {
+            gates.extend(p.closed_gate_rects());
+        }
+        if any_mine {
+            foes.extend(s.enemies.iter().filter_map(|(id, e)| {
+                let e = e.bind();
+                e.brain()
+                    .shootable(e.feet(), me)
+                    .then(|| (*id, e.hurtbox()))
+            }));
+            strikes.extend(s.enc.shots.strike_boxes());
+        }
         let mut near = std::mem::take(&mut s.ranged.near);
         let mut shots = std::mem::take(&mut s.ranged.shots);
         shots.retain_mut(|l| {
@@ -839,6 +907,9 @@ impl Game {
         shots.append(&mut s.ranged.shots);
         s.ranged.shots = shots;
         s.ranged.near = near;
+        s.ranged.gates = gates;
+        s.ranged.foes = foes;
+        s.ranged.strikes = strikes;
     }
 
     /// What our shot meets where it is now. `Some`: it stops there.
@@ -1191,6 +1262,7 @@ impl Game {
 
     pub(super) fn ranged_on_player_left(&mut self, s: &mut Session, id: PlayerId) {
         s.ranged.shots.retain(|l| l.mine || l.by != id);
+        s.ranged.whirling.retain(|w| *w != id);
         let key = format!("sling_whirl_{}", id.0);
         audio::set_loop(&key, ev::SLING_WHIRL, None, false);
     }
