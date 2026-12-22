@@ -577,7 +577,8 @@ impl Game {
     ) -> Option<(Bolt, Option<u32>)> {
         let f = &def.focus;
         let grip = scene.feet + ranged::muzzle(aim, scene.facing);
-        let mut b = Bolt::new(class, scene.chest, aim * f.speed, reach)?;
+        let speed = magic::throw_speed(class, f, reach);
+        let mut b = Bolt::new(class, scene.chest, aim * speed, reach)?;
         // Against a wall: from the chest, never from inside the rock or beyond it.
         let blocked = [0.35, 0.7, 1.0].into_iter().any(|k| {
             b.f.pos = scene.chest.lerp(grip, k);
@@ -592,7 +593,7 @@ impl Game {
             }
             None => aim,
         };
-        b.f.vel = dir * f.speed;
+        b.f.vel = dir * speed;
         Some((b, bent.map(|a| a.id)))
     }
 

@@ -581,6 +581,16 @@ pub enum BoltStep {
 /// How much further than its plain range a friend's needle may fly.
 const REMOTE_REACH: f32 = 1.7;
 
+/// How fast a needle or a coal leaves. A coal goes as far as its arc, so reach is in its throw
+/// (distance grows with the square of the speed); a needle's is in its range.
+pub fn throw_speed(class: WeaponClass, d: &FocusDef, reach: f32) -> f32 {
+    if class == WeaponClass::Censer {
+        d.speed * reach.clamp(0.5, 2.0).sqrt()
+    } else {
+        d.speed
+    }
+}
+
 impl Bolt {
     pub fn new(class: WeaponClass, pos: V2, vel: V2, reach: f32) -> Option<Self> {
         let d = magic(class)
@@ -1039,6 +1049,23 @@ mod tests {
         assert!(Bolt::new(WeaponClass::Wisplamp, V2::ZERO, V2::ZERO, 1.0).is_none());
         assert!(Bolt::remote(c, [f32::NAN, 0.0], [100.0, 0.0]).is_none());
         assert!(Bolt::remote(c, [0.0, 0.0], [9000.0, 0.0]).is_none());
+    }
+
+    #[test]
+    fn reach_throws_coals_and_needles_further() {
+        let far = |c: WeaponClass, reach: f32| {
+            let d = &magic(c).unwrap().focus;
+            let dir = turned(V2::new(1.0, 0.0), -d.loft_deg);
+            let v = dir * throw_speed(c, d, reach);
+            let mut b = Bolt::new(c, V2::new(0.0, -15.0), v, reach).unwrap();
+            let floor = [Rect::new(-50.0, 0.0, 2000.0, 32.0)];
+            while b.step(&floor, &[]) == BoltStep::Fly {}
+            b.f.pos.x
+        };
+        for c in [WeaponClass::Spindle, WeaponClass::Censer] {
+            let more = far(c, 1.2) / far(c, 1.0);
+            assert!((1.12..1.25).contains(&more), "{c:?}: x{more}");
+        }
     }
 
     #[test]

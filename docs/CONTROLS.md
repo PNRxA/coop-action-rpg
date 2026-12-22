@@ -5,12 +5,13 @@ Default bindings. Every binding can be changed in **Settings -> Controls**.
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Move | A/D or ←/→ | Left stick / D-pad |
-| Aim attacks up / down (ranged weapons: eight ways) | W/S or ↑/↓ | Left stick / D-pad |
+| Aim attacks up / down (ranged weapons and focuses: eight ways) | W/S or ↑/↓ | Left stick / D-pad |
 | Jump (hold for higher) | Space or Z | A / Cross |
-| Attack (slash; shoot with a bow, arbalest or sling) | J or X | X / Square |
-| Charged class special (ranged: full draw) | hold Attack, release | hold X, release |
-| Aim (ranged weapons): feet planted, the direction keys only aim, flight line | hold L or F | - |
-| Aim freely and shoot (ranged weapons; draw by pushing, loose by letting go) | - | Right stick |
+| Attack (slash; shoot with a bow, arbalest or sling; cast with a focus) | J or X | X / Square |
+| Cast at the pointer (focuses; hold to steer the wisp after it) | Left mouse button | - |
+| Charged class special (ranged: full draw; wisplamp: let go in the gold) | hold Attack, release | hold X, release |
+| Aim (ranged weapons and focuses): feet planted, the direction keys only aim or steer; flight line of a shot | hold L or F | - |
+| Aim freely and shoot or cast (ranged weapons: draw by pushing, loose by letting go; wisplamp: steer) | - | Right stick |
 | Dash | K, C or Shift | RB / RT |
 | Drink a tonic (quick-use, 4 s cooldown) | Q | Y / Triangle |
 | Abilities on the bar (slots 1-3) | 1 / 2 / 3 | hold LT + X / Y / B |
@@ -65,7 +66,10 @@ Implementation: `crates/client/src/logic/bindings.rs` (the action table; default
 - Dashing gives brief invulnerability; attacks are buffered.
 - Up beside a townsperson, a station or a shrine: with an attack it aims, alone it uses. It counts as
   aim while Attack is down or a swing, a draw or the aim key is on, up to 0.12 s after, and when
-  Attack follows within 0.075 s. That short wait is there for every Up. With a ranged weapon in
+  Attack follows within 0.075 s. That short wait is there for every Up. With a ranged weapon or a focus in
   hand a held Up is aim for longer: it uses when you let go, or after 0.25 s.
 - Ranged weapons ([RANGED.md](RANGED.md)): with a bow every press is an arrow; with an arbalest or a
   sling hold to draw and let go. A dash breaks a draw. No pogo from a shot.
+- Focuses ([MAGIC.md](MAGIC.md)): with a spindle or a censer every press casts, held and let go it pours the
+  glow out; with a wisplamp hold to keep the wisp out and steer it. The left mouse button is not rebindable; the
+  Attack key does the same towards where you steer.

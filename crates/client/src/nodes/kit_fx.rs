@@ -353,7 +353,7 @@ mod tests {
             assert_eq!(art_of(&a.id).is_empty(), own, "{}", a.id);
         }
         for d in &kit().statuses {
-            if d.kind == StatusKind::Limned {
+            if d.kind == crate::logic::kit::data::StatusKind::Limned {
                 assert!(m.contains_key("limn_mark"));
                 continue;
             }

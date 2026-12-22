@@ -195,8 +195,9 @@ pipeline) and requires identical pixels ([PERFORMANCE.md](PERFORMANCE.md)).
 other colours snap to the nearest dye), pattern, skin tone, stance, companion, badge and title
 style, with a checksum (`logic/outfit.rs`). Wearing a code keeps only what you own and says how
 many pieces were left out. A dye index has 7 bits (128 dyes; a test fails when the catalogue
-outgrows it). Version 1 (`LB1-`, 6 bits: the first 64 dyes) is still read, so saved outfits,
-wishlists, mannequins and codes sent to friends keep working; saving again writes version 2.
+outgrows it). A part has 6 bits; a look with a part above 63 (the later focuses) is written as `LB3-`, which has 7 for it,
+every other look stays `LB2-`. Version 1 (`LB1-`, 6 bits: the first 64 dyes) is still read, so saved outfits,
+wishlists, mannequins and codes sent to friends keep working; saving again writes a newer version.
 
 ## Tests
 
