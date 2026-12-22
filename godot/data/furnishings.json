@@ -2325,6 +2325,122 @@
     24,
     24
    ]
+  },
+  {
+   "id": 84,
+   "key": "plumb_mobile",
+   "name": "Plumb Mobile",
+   "cat": "Curios",
+   "w": 4,
+   "h": 4,
+   "mount": "ceiling",
+   "cost": 1,
+   "func": null,
+   "light": null,
+   "source": {
+    "kind": "craft",
+    "skill": "anvilwork",
+    "station": "forge",
+    "level": 50,
+    "in": [
+     [
+      1113,
+      1
+     ],
+     [
+      1037,
+      3
+     ],
+     [
+      1005,
+      1
+     ]
+    ],
+    "coins": 180
+   },
+   "price": 0,
+   "blurb": "Three bobs and a star. Blow on it and wait; it always comes to the same opinion.",
+   "atlas": [
+    393,
+    181,
+    32,
+    32
+   ]
+  },
+  {
+   "id": 85,
+   "key": "upside_lamp",
+   "name": "Upside Lamp",
+   "cat": "Lights",
+   "w": 2,
+   "h": 3,
+   "mount": "small",
+   "cost": 2,
+   "func": null,
+   "light": [
+    250,
+    230,
+    170,
+    2
+   ],
+   "source": {
+    "kind": "craft",
+    "skill": "anvilwork",
+    "station": "forge",
+    "level": 50,
+    "in": [
+     [
+      1113,
+      1
+     ],
+     [
+      1037,
+      2
+     ],
+     [
+      1005,
+      2
+     ]
+    ],
+    "coins": 180
+   },
+   "price": 0,
+   "blurb": "It is the right way up. Ask anyone in Upside Row.",
+   "atlas": [
+    426,
+    181,
+    16,
+    24
+   ]
+  },
+  {
+   "id": 86,
+   "key": "level_scale",
+   "name": "Level Scale",
+   "cat": "Trophies",
+   "w": 4,
+   "h": 4,
+   "mount": "floor",
+   "cost": 2,
+   "func": null,
+   "light": [
+    250,
+    230,
+    170,
+    2
+   ],
+   "source": {
+    "kind": "boss",
+    "boss": "counterpoise"
+   },
+   "price": 0,
+   "blurb": "It weighs nothing now, and is happier for it.",
+   "atlas": [
+    443,
+    181,
+    32,
+    32
+   ]
   }
  ]
 }
