@@ -53,6 +53,8 @@ pub(crate) enum Screen {
     Kitchen,
     Still,
     Camp,
+    /// What players of this world sell each other (`game/market.rs`).
+    Market,
 }
 
 impl From<zone::Station> for Screen {
@@ -63,6 +65,7 @@ impl From<zone::Station> for Screen {
             zone::Station::Board => Screen::Board,
             // Not a station screen: the mirror opens the dressing room (`game/travel.rs`).
             zone::Station::Mirror => Screen::Compendium,
+            zone::Station::Market => Screen::Market,
         }
     }
 }
@@ -78,6 +81,7 @@ impl Screen {
             Screen::Kitchen => "Hearth Kitchen",
             Screen::Still => "Copper Still",
             Screen::Camp => "Camp-fire",
+            Screen::Market => "Market",
         }
     }
 
@@ -99,6 +103,7 @@ impl Screen {
             Screen::Kitchen => &["Cook", "Experiment"],
             Screen::Still => &["Brew", "Experiment"],
             Screen::Camp => &["Cook", "Feasts"],
+            Screen::Market => &["Browse", "Sell", "My stall", "Record"],
         }
     }
 
@@ -1205,6 +1210,7 @@ impl Game {
                     out.push(item_row(Key::StashSlot(i), it, String::new()));
                 }
             }
+            (Screen::Market, _) => {}
             (Screen::Board, _) => {
                 out.push(Entry::header("Today's notices"));
                 for (i, o) in bounties::offers(&st.world, st.day).iter().enumerate() {
@@ -1472,6 +1478,7 @@ impl Game {
             }
             Screen::Stash => "Everything here is shared by all of your characters.",
             Screen::Board => "New notices every day. Defeats by your party count.",
+            Screen::Market => "What players of this world sell each other.",
             Screen::Compendium => {
                 "Everything you've found, across all your characters.\nMilestones grant dyes, titles and stash space."
             }

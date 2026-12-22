@@ -301,6 +301,7 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
         ObjKind::Station(Station::Stash) => ("stash_chest", "closed"),
         ObjKind::Station(Station::Board) => ("notice_board", "idle"),
         ObjKind::Station(Station::Mirror) => ("dressing_mirror", "idle"),
+        ObjKind::Station(Station::Market) => ("notice_board", "idle"),
         ObjKind::Waypoint => ("waypoint", "dormant"),
         ObjKind::Vent { .. } => ("steam_vent", "idle"),
         ObjKind::Crumble => ("crumble_ledge", "solid"),
@@ -350,7 +351,7 @@ fn reach_of(kind: &Kind) -> f32 {
 fn station_reach(st: Station) -> f32 {
     match st {
         Station::Forge => FORGE_REACH,
-        Station::Stash | Station::Board | Station::Mirror => REACH,
+        Station::Stash | Station::Board | Station::Mirror | Station::Market => REACH,
     }
 }
 
@@ -1602,6 +1603,7 @@ impl ZoneProps {
                             Station::Stash => "Up: open your stash",
                             Station::Board => "Up: read the bounty board",
                             Station::Mirror => "Up: dress up at the mirror",
+                            Station::Market => "Up: trade at the market",
                         });
                         if interact {
                             ev.push(PropEvent::StationUse {

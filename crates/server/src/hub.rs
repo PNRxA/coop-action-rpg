@@ -426,6 +426,7 @@ impl Hub {
                     let direct = match &event {
                         GameEvent::Trade { to, .. } => Some(*to),
                         GameEvent::Lodging { to: Some(to), .. } => Some(*to),
+                        GameEvent::Market { to: Some(to), .. } => Some(*to),
                         _ => None,
                     };
                     if let Some(to) = direct {
@@ -437,13 +438,14 @@ impl Hub {
                         }
                         return;
                     }
-                    // Chat, rests and trial notices (v15) are party-wide; everything else stays
-                    // in the zone.
+                    // Chat, rests, trial notices (v15) and market shelves (v20) are party-wide;
+                    // everything else stays in the zone.
                     let world_wide = matches!(
                         event,
                         GameEvent::Chat { .. }
                             | GameEvent::WorldRested
                             | GameEvent::TrialNotice { .. }
+                            | GameEvent::Market { to: None, .. }
                     );
                     if let Some(b) = frame(&ServerMsg::Event { from, event }) {
                         if world_wide {

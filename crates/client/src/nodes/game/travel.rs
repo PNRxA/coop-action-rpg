@@ -2392,6 +2392,10 @@ impl Game {
                         self.open_dressing(false);
                         return;
                     }
+                    crate::logic::zone::Station::Market => {
+                        self.open_station(s, super::station::Screen::Market);
+                        return;
+                    }
                 };
                 if screen == OpenScreen::Forge {
                     Self::cosmetic_craft_pose(s);

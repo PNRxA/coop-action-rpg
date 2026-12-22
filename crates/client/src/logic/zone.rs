@@ -369,6 +369,7 @@ impl ObjKind {
             "stash" => ObjKind::Station(Station::Stash),
             "board" => ObjKind::Station(Station::Board),
             "mirror" => ObjKind::Station(Station::Mirror),
+            "market" => ObjKind::Station(Station::Market),
             "deco" => ObjKind::Deco(args.first().ok_or("deco: missing name")?.to_string()),
             "waypoint" => ObjKind::Waypoint,
             "vent" => ObjKind::Vent {
@@ -495,6 +496,8 @@ pub enum Station {
     Board,
     /// The dressing mirror: opens the dressing room (`nodes/game/dressing.rs`).
     Mirror,
+    /// The market between players (`nodes/game/market.rs`).
+    Market,
 }
 
 impl Station {
@@ -504,6 +507,7 @@ impl Station {
             Station::Stash => "stash",
             Station::Board => "board",
             Station::Mirror => "mirror",
+            Station::Market => "market",
         }
     }
 }

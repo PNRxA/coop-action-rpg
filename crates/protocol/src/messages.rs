@@ -514,6 +514,63 @@ pub enum GameEvent {
     Companion {
         act: u8,
     },
+    // ---- The market (protocol v20). Append new variants below; never reorder. ----
+    /// The market between the players of a world (docs/COOP.md#the-market). Listings live in
+    /// their seller's save; the relay stores nothing. With `to` it is delivered to that player
+    /// alone, in whichever zone of the world they are (like `Trade`); without, to the whole
+    /// world (like chat). The relay does not look inside; receivers bound and validate
+    /// everything (`coop_client::logic::market`).
+    Market {
+        to: Option<PlayerId>,
+        msg: MarketMsg,
+    },
+}
+
+/// Most goods a `MarketMsg::Shelf` carries; receivers drop the rest.
+pub const MARKET_MAX_GOODS: usize = 24;
+
+/// One message of the market (`GameEvent::Market`, protocol v20). Append only.
+///
+/// `seller` / `buyer` are the characters' own ids (random, saved with the character), so a
+/// sale is settled with the right one after a reconnect, whatever their name or `PlayerId`.
+/// Flow: the buyer puts the price aside (saved), sends `Buy`; the seller, in one save, hands
+/// over the listing and takes the coins, and answers `Sold`, or `Refused` if that listing is
+/// gone; the buyer takes the item (saved) and answers `Got`. `Buy` and `Sold` are repeated
+/// until answered, and every step may be repeated without harm.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum MarketMsg {
+    /// Everything the sender has on offer (replaces their last one). Sent to everyone on
+    /// joining and on every change, and to whoever asked. `ask`: please answer with yours.
+    Shelf {
+        seller: u64,
+        goods: Vec<MarketGood>,
+        ask: bool,
+    },
+    /// The buyer wants `listing` for `price`, which they have put aside under `nonce`.
+    Buy {
+        seller: u64,
+        buyer: u64,
+        listing: u64,
+        price: u32,
+        nonce: u64,
+    },
+    /// The seller has the coins; the item is the buyer's.
+    Sold { buyer: u64, nonce: u64 },
+    /// That listing is not on offer (any more, and never will be again): the buyer takes the
+    /// coins back.
+    Refused { buyer: u64, nonce: u64 },
+    /// The buyer has the item: the seller can forget the sale.
+    Got { seller: u64, nonce: u64 },
+}
+
+/// One listing on a shelf. A listing's id is never used again, and its price and item never
+/// change (another price is another listing).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MarketGood {
+    pub id: u64,
+    pub price: u32,
+    /// Client-side item JSON, as in `TradeStep::Offer`.
+    pub item: String,
 }
 
 /// Most furnishings a layout carries (`LodgingLayout::items`); receivers drop the rest.

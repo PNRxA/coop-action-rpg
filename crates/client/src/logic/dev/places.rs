@@ -64,6 +64,7 @@ pub fn places(zone: &ZoneDef, world: &WorldDef, person: impl Fn(&str) -> String)
                     Station::Stash => "stash",
                     Station::Board => "bounty board",
                     Station::Mirror => "dressing mirror",
+                    Station::Market => "market",
                 }
                 .into(),
                 at,

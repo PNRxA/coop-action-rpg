@@ -1530,6 +1530,10 @@ impl Game {
                 GameEvent::Chat { .. }
                     | GameEvent::TrialNotice { .. }
                     | GameEvent::Lodging { to: Some(_), .. }
+                    // (Their steps reach us in any zone: one lost on the way through a door
+                    // left the other side waiting.)
+                    | GameEvent::Trade { .. }
+                    | GameEvent::Market { .. }
             ),
             _ => false,
         };

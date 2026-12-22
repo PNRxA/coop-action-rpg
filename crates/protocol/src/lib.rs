@@ -19,8 +19,9 @@ pub use items::{EquipSlot, ItemId, ItemInstance, Rarity, Stats};
 pub use messages::{
     AnimState, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, GearInfo, LODGING_MAX_ITEMS,
     LODGING_MAX_NOTE, LODGING_MAX_SHOWN, LODGING_MAX_TEXT, LODGING_MAX_TROPHIES, LodgingItem,
-    LodgingLayout, LodgingMsg, PartyMember, PlayerId, PlayerInfo, PlayerProfile, PlayerState,
-    RejectReason, ServerMsg, TradeStep, TrialSnap, Welcome, ZoneWelcome,
+    LodgingLayout, LodgingMsg, MARKET_MAX_GOODS, MarketGood, MarketMsg, PartyMember, PlayerId,
+    PlayerInfo, PlayerProfile, PlayerState, RejectReason, ServerMsg, TradeStep, TrialSnap, Welcome,
+    ZoneWelcome,
 };
 
 /// Bumped whenever the wire format changes incompatibly. The server rejects mismatched clients.
@@ -42,7 +43,9 @@ pub use messages::{
 /// v18: ranged combat: `GameEvent::{ShotLoosed, ShotEnded}` (zone), `PlayerState::aim`.
 /// v19: companions: `Style::{companion_colour, companion_wears, companion_bond}`,
 /// `GameEvent::Companion` (zone).
-pub const PROTOCOL_VERSION: u16 = 19;
+/// v20: the market: `GameEvent::Market` (`MarketMsg`, `MarketGood`; delivered to its `to` alone
+/// in any zone, else to the whole world).
+pub const PROTOCOL_VERSION: u16 = 20;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;
