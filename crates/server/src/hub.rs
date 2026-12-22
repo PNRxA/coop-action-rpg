@@ -7,7 +7,8 @@
 //! authority (the first player to enter it; on leave, the oldest remaining player in the zone).
 //! **Zone memory** (v7): an empty zone keeps its last enemy snapshot and when it emptied; the
 //! next player in gets both and continues from them. `GameEvent::WorldRested` (world-wide)
-//! makes every empty zone start fresh.
+//! makes every empty zone start fresh; the fallen of an occupied zone are marked as called back
+//! (`EnemyAi::RESTED`) and its authority returns them out of the players' sight.
 //!
 //! A single mutex guards all worlds. Critical sections only touch in-memory maps and push
 //! pre-encoded frames into outboxes (no I/O, no awaits), so this is fine for a relay. If it ever
@@ -19,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use coop_protocol::{
-    Appearance, ClientMsg, EntityId, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo,
+    Appearance, ClientMsg, EnemyAi, EntityId, EntityState, GameEvent, PartyMember, PlayerId, PlayerInfo,
     ServerMsg, Welcome, ZoneWelcome, normalize_zone,
 };
 use tokio_tungstenite::tungstenite::Bytes;
@@ -398,14 +399,20 @@ impl Hub {
                         }
                     }
                     if matches!(event, GameEvent::WorldRested) {
-                        // Every empty zone starts fresh; occupied ones are respawned by their
-                        // authority when it hears this.
+                        // Every empty zone starts fresh; in occupied ones the authority brings
+                        // the fallen back out of the players' sight when it hears this. The
+                        // remembered snapshot is marked too, so the rest isn't lost if that
+                        // authority drops out before it does.
                         let occupied: std::collections::HashSet<String> =
                             world.members.values().map(|m| m.zone.clone()).collect();
                         for (name, z) in &mut world.zones {
                             if !occupied.contains(name) {
                                 z.entities.clear();
                                 z.emptied_at = None;
+                            } else {
+                                for e in z.entities.iter_mut().filter(|e| e.hp <= 0) {
+                                    e.ai.k = EnemyAi::RESTED;
+                                }
                             }
                         }
                     }

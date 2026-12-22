@@ -424,7 +424,10 @@ pub struct EnemyDef {
     #[serde(default = "one")]
     pub knockback: f32,
     pub xp: u32,
-    pub respawn: f32,
+    /// Bosses only: seconds until a beaten boss waits in its arena again (dormant, for a
+    /// rematch). Regular kinds have none: they stay dead until someone rests.
+    #[serde(default)]
+    pub respawn: Option<f32>,
     #[serde(default)]
     pub speed: f32,
     #[serde(default)]

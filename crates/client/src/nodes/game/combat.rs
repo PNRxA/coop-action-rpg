@@ -781,6 +781,7 @@ impl Game {
                 })
                 .map(|(id, e)| (*id, e.bind().feet()))
                 .collect();
+            self.zone_return_rested(s);
             let mut ticks = Vec::new();
             // Lures: enemies near a decoy chase it instead of the players.
             let decoys = s.kit.decoys();
@@ -1853,8 +1854,8 @@ impl Game {
             GameEvent::HazardTriggered { id } => self.zone_remote_hazard(s, &id),
             GameEvent::WorldRested => {
                 let who = s.remote_name(from);
-                s.toast(format!("{who} rested: foes stir again"));
-                self.zone_respawn_all(s);
+                s.toast(format!("{who} rested: fallen foes stir again"));
+                self.zone_rest(s);
             }
             // Pre-existing variants are handled by `Game::handle_event`.
             _ => {}

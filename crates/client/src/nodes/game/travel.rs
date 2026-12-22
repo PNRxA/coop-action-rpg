@@ -218,8 +218,8 @@ pub(super) struct ZoneFlow {
     travel_to_ally: bool,
     hop_after: Option<f32>,
     levers_after: Option<f32>,
-    /// Solo zone memory: the enemy snapshot each zone was left with, and when (unix seconds).
-    memory: BTreeMap<String, (Vec<coop_protocol::EntityState>, f64)>,
+    /// Solo zone memory: the enemy snapshot each zone was left with, and when (session time).
+    memory: BTreeMap<String, (Vec<coop_protocol::EntityState>, f32)>,
     /// Waiting to join this party member after arriving in their zone.
     join_ally: Option<PlayerId>,
     /// `--waypoint-tour=a,b`: zones to fast-travel to in order (test hook).
@@ -645,8 +645,9 @@ impl Game {
         if s.net.is_none() && s.zone.root.is_some() && !s.enemies.is_empty() {
             let snap: Vec<coop_protocol::EntityState> =
                 s.enemies.values().map(|e| e.bind().state()).collect();
-            let now = Time::singleton().get_unix_time_from_system();
-            s.zone.memory.insert(prev_for_memory.clone(), (snap, now));
+            s.zone
+                .memory
+                .insert(prev_for_memory.clone(), (snap, s.time));
         }
 
         // Tear down the previous zone (its enemies are children of the zone root).
@@ -753,10 +754,9 @@ impl Game {
         if s.net.is_none() {
             // Solo: we simulate this zone, from what we left it as if we were here recently
             // (online: on our `ZoneWelcome`).
-            let now = Time::singleton().get_unix_time_from_system();
             match s.zone.memory.remove(id) {
                 Some((snap, left)) => {
-                    let empty = (now - left).max(0.0) as f32;
+                    let empty = (s.time - left).max(0.0);
                     self.zone_memory_apply(s, &snap, empty);
                 }
                 None => self.enc_roll_elites(s),
@@ -895,7 +895,7 @@ impl Game {
         }
         if Some(zw.authority) == s.my_id {
             // We simulate this zone: enemies continue from what the last authority left (zone
-            // memory: dead ones stay dead for the rest of their countdown).
+            // memory: the dead stay dead until someone rests).
             if zw.entities.is_empty() {
                 // A fresh zone: roll its elites.
                 self.enc_roll_elites(s);
@@ -1114,7 +1114,7 @@ impl Game {
     /// party members in other zones.
     pub(super) fn open_shrine_menu(&mut self, s: &mut Session, waypoint: bool) {
         let mut options = vec![(
-            "Rest (healed, respawn point set, foes return)".to_owned(),
+            "Rest (heal, set respawn point; fallen foes return)".to_owned(),
             MenuOpt::Rest,
         )];
         if waypoint {
@@ -1313,41 +1313,79 @@ impl Game {
             .push(crate::logic::quests::QuestEvent::Discover { what, zone });
     }
 
-    /// Rest: heal, and every dead enemy in the world comes back (online: `WorldRested` to the
-    /// whole world; the server forgets empty zones' snapshots).
+    /// Rest: heal, and every fallen regular enemy in the world comes back, out of the players'
+    /// sight (online: `WorldRested` to the whole world; the server forgets empty zones'
+    /// snapshots). The only thing that brings them back in ordinary play.
     pub(super) fn world_rest(&mut self, s: &mut Session) {
         {
             let mut p = s.player.bind_mut();
             p.hp = p.max_hp;
         }
         s.zone.memory.clear();
-        self.zone_respawn_all(s);
+        self.zone_rest(s);
         s.send(ClientMsg::Event(GameEvent::WorldRested));
-        s.toast("You rest. Foes stir again across the world.");
+        s.toast("You rest. Fallen foes stir again, out of sight.");
         s.quests.push(crate::logic::quests::QuestEvent::Action(
             crate::logic::quests::data::Action::Rest,
         ));
         godot_print!("[zone] rested: the world's enemies return");
     }
 
-    /// Someone rested (or we did): the zone's authority wakes its dead enemies.
-    pub(super) fn zone_respawn_all(&mut self, s: &mut Session) {
+    /// Someone rested (or we did): the zone's fallen regular enemies are called back. Every
+    /// client marks them (whoever is the authority next knows); the authority returns them.
+    pub(super) fn zone_rest(&mut self, s: &mut Session) {
+        let mut n = 0;
+        for e in s.enemies.values_mut() {
+            n += usize::from(e.bind_mut().rest());
+        }
         if !s.is_authority() {
             return;
         }
+        // The next snapshot is a complete one: it carries the marks.
+        s.entity_sends = 0;
+        let hidden = self.zone_return_rested(s);
+        godot_print!(
+            "[zone] {n} fallen enemies return in {}: {hidden} now, {} once out of sight",
+            s.zone.zone_id,
+            n - hidden
+        );
+    }
+
+    /// Authority: enemies a rest called back return once no player here can see their home
+    /// (`logic/rest.rs`). Returns how many do on the next tick.
+    pub(super) fn zone_return_rested(&mut self, s: &mut Session) -> usize {
+        let homes: Vec<(EntityId, V2)> = s
+            .enemies
+            .iter()
+            .filter(|(_, e)| e.bind().brain().rest_pending())
+            .map(|(id, e)| (*id, e.bind().brain().home))
+            .collect();
+        if homes.is_empty() {
+            return 0;
+        }
+        // Everyone, downed and dead players too: they still have a screen.
+        let mut players = vec![Some(s.player.bind().feet())];
+        players.extend(s.remotes.values().map(|r| {
+            let r = r.bind();
+            r.has_state().then(|| r.feet())
+        }));
+        let size = s.zone.zone().pixel_size();
+        let cam = &s.combat.tuning.camera;
         let mut n = 0;
-        for e in s.enemies.values_mut() {
-            let mut e = e.bind_mut();
-            if !e.alive() {
-                e.respawn_soon();
+        for (id, home) in homes {
+            if crate::logic::rest::out_of_sight(home, players.iter().copied(), size, cam)
+                && let Some(e) = s.enemies.get_mut(&id)
+            {
+                e.bind_mut().return_now();
                 n += 1;
             }
         }
-        godot_print!("[zone] {n} fallen enemies return in {}", s.zone.zone_id);
+        n
     }
 
-    /// Zone memory: start simulating from a snapshot the zone was left with `empty_secs` ago
-    /// (dead enemies' respawn countdowns kept running meanwhile).
+    /// Zone memory: start simulating from a snapshot the zone was left with `empty_secs` ago.
+    /// The dead stay dead (a countdown from `--respawn`, a boss's rematch or the room's rules
+    /// kept running meanwhile), except those a rest called back: nobody was here to see them.
     pub(super) fn zone_memory_apply(
         &mut self,
         s: &mut Session,
@@ -1355,20 +1393,24 @@ impl Game {
         empty_secs: f32,
     ) {
         let now = Time::singleton().get_ticks_msec() as f64 / 1000.0;
-        let mut dead = 0;
+        let (mut dead, mut back) = (0, 0);
         for st in snap {
             if let Some(e) = s.enemies.get_mut(&st.id) {
                 let mut e = e.bind_mut();
                 e.apply_state(now, st);
-                if !e.alive() {
+                if e.brain().rest_pending() {
+                    e.return_now();
+                    back += 1;
+                } else if !e.alive() {
                     let left = e.brain().respawn_in();
-                    e.set_respawn_in(left - empty_secs);
+                    // (Infinite: stays so.)
+                    e.set_respawn_in((left - empty_secs).max(0.0));
                     dead += 1;
                 }
             }
         }
         godot_print!(
-            "[zone] memory: {} enemies, {dead} still down (empty {:.0}s)",
+            "[zone] memory: {} enemies, {dead} still down, {back} back from a rest (empty {:.0}s)",
             snap.len(),
             empty_secs
         );
