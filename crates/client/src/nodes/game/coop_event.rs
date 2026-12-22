@@ -224,6 +224,12 @@ impl EventSession {
         self.active.as_ref().is_some_and(|a| !a.away && !a.finished)
     }
 
+    /// The event running in this zone.
+    pub fn kind_here(&self) -> Option<EventKind> {
+        let a = self.active.as_ref().filter(|a| !a.away && !a.finished)?;
+        Some(a.kind)
+    }
+
     pub fn results_open(&self) -> bool {
         self.results.is_some()
     }
@@ -1306,6 +1312,14 @@ impl Game {
         s.coop.wev.dev.saved.as_ref()?;
         let c = &s.coop.wev.cfg;
         Some((c.forced_kind?, c.forced_zone.clone()?, c.once?))
+    }
+
+    /// It is won or its time is up, and only the schedule isn't back yet.
+    pub(super) fn wev_dev_over(s: &Session) -> bool {
+        let w = &s.coop.wev;
+        let won = |a: &Active| a.finished || a.progress.done;
+        let end = (w.cfg.once.zip(w.cfg.forced_kind)).map(|(at, k)| at + w.cfg.duration(k));
+        w.active.as_ref().is_some_and(won) || end.is_some_and(|t| super::econ::server_now() >= t)
     }
 
     /// When an event started by hand now begins (never the second an earlier one did: that is

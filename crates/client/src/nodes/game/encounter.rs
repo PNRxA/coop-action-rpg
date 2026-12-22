@@ -683,10 +683,15 @@ impl Game {
                 .as_ref()
                 .map(|p| p.boss_gates().into_iter().map(|(id, _)| id).collect())
                 .unwrap_or_default();
-            let want = if active { 2 } else { 1 };
+            // (Only for its own boss: a spawned one, developer tools, may stand anywhere.)
+            let sealed = s.enemies.iter().any(|(id, e)| {
+                let e = e.bind();
+                e.is_boss() && !super::dev::is_dev_enemy(*id) && e.brain().fight_active()
+            });
+            let want = if sealed { 2 } else { 1 };
             if !gates.is_empty() && s.enc.gate_sent != Some(want) {
                 s.enc.gate_sent = Some(want);
-                self.enc_set_gate(s, active);
+                self.enc_set_gate(s, sealed);
                 for id in gates {
                     s.send(ClientMsg::Event(GameEvent::PropChanged { id, state: want }));
                 }
@@ -714,9 +719,9 @@ impl Game {
         }
         let home = s
             .enemies
-            .values()
-            .find(|e| e.bind().is_boss())
-            .map(|e| e.bind().brain().home);
+            .iter()
+            .find(|(id, e)| e.bind().is_boss() && !super::dev::is_dev_enemy(**id))
+            .map(|(_, e)| e.bind().brain().home);
         let (Some(home), Some((_, gate))) = (home, gates.first().cloned()) else {
             return;
         };

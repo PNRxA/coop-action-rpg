@@ -295,7 +295,8 @@ impl Game {
             && c.is_inside_tree()
             && c.is_visible_in_tree()
         {
-            c.grab_focus();
+            // (Deferred: the screens' focus handlers borrow the game.)
+            c.call_deferred("grab_focus", &[]);
         }
         audio::play(ev::INVENTORY_CLOSE);
         godot_print!(

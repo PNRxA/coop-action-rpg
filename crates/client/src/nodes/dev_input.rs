@@ -7,8 +7,8 @@
 //! tools' text field through the GUI as usual.
 
 use godot::classes::{
-    INode, Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion, InputEventKey,
-    InputEventMouseButton, LineEdit, Os, TextEdit,
+    Engine, INode, Input, InputEvent, InputEventJoypadButton, InputEventJoypadMotion,
+    InputEventKey, InputEventMouseButton, LineEdit, Os, TextEdit,
 };
 use godot::global::{JoyAxis, JoyButton, Key, MouseButton};
 use godot::prelude::*;
@@ -129,6 +129,8 @@ impl INode for DevInput {
     }
 
     fn process(&mut self, dt: f64) {
+        // Real seconds, whatever `timescale` is.
+        let dt = dt / Engine::singleton().get_time_scale().max(0.01);
         if self.closing {
             let down = self.last.is_some_and(|h| match h {
                 Held::Key(k) => {

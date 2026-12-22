@@ -701,7 +701,13 @@ impl EventSave {
         }
     }
 
+    /// A developer event never takes the place of a real one: there is only this one, and the
+    /// session may end before the real one goes on.
     pub fn remember(&mut self, k: EventKey, m: Contribution) {
+        let real = |k: &EventKey| k.period != DEV_PERIOD;
+        if !real(&k) && self.current.is_some_and(|(c, _)| real(&c)) {
+            return;
+        }
         self.current = Some((k, m));
     }
 
@@ -810,6 +816,14 @@ mod tests {
         save.forget(DEV_PERIOD, Some(2));
         assert_eq!(save.paid, [key(PERIOD, 7), key(DEV_PERIOD, 2)]);
         assert!(save.current.is_none());
+        // What we did in the scheduled event is still there after a dev event.
+        let mut did = Contribution::default();
+        did.kill();
+        save.remember(key(PERIOD, 8), did);
+        save.remember(key(DEV_PERIOD, 3), Contribution::default());
+        assert_eq!(save.contribution(key(PERIOD, 8)), did);
+        save.remember(key(PERIOD, 9), Contribution::default());
+        assert_eq!(save.current.unwrap().0, key(PERIOD, 9));
     }
 
     #[test]
