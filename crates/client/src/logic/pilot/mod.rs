@@ -191,7 +191,9 @@ pub struct View {
     pub reach: f32,
     /// The wielded ranged weapon (`None`: it swings): quiver, draw.
     pub ranged: Option<super::ranged::Wielded>,
-    /// What else a shooter sees (with `ranged`).
+    /// The wielded focus: glow, lights, the wisp.
+    pub magic: Option<super::magic::Wielded>,
+    /// What else a shooter sees (with `ranged` or `magic`).
     pub arms: Option<Arms>,
     /// Swinging now (a press would only be buffered).
     pub swinging: bool,

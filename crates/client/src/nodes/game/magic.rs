@@ -356,10 +356,8 @@ impl Game {
         s.magic.retune(class, &self.character.bonuses());
         // (The glow stays: changing back and forth cools nothing.)
         let glow = s.magic.focus.glow;
-        s.magic.focus = Focus {
-            glow,
-            ..Focus::default()
-        };
+        s.magic.focus = Focus::default();
+        s.magic.focus.glow = glow;
         audio::set_loop("wisp_hum_me", ev::WISP_HUM, None, true);
         let shoots = s.ranged.wielded();
         let mut p = s.player.bind_mut();
