@@ -82,8 +82,8 @@ Before and after, ten minutes from a fresh install:
 | | Before, blade | Before, bow | After, blade | After, bow |
 | --- | --- | --- | --- | --- |
 | Quests done | 1 | 1 | 5 | 5 |
-| Falls | 4 | 6 | FALLS_BLADE | FALLS_BOW |
-| First kill quest | not done | not done | T_BLADE s | T_BOW s |
+| Falls | 4 | 6 | 2 | 0 |
+| First kill quest | not done | not done | 28 s | 43 s |
 | Most tips in a minute | 2 | 3 | 1 | 1 |
 
 Difficulty: a four-minute sweep (`--pilot-sweep=240 --respawn=20`) as the typical character of the
