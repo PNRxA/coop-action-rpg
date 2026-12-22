@@ -128,7 +128,7 @@ trials-abandon|180||a run everyone left mid-way, entered again by its id while t
 critical-path|3000|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Breathing Hall swept for 4 min, the three bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
-lodge-owner-leaves|240||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors
+lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors; the owner comes back (a new id): the visitor follows to the new room
 lodge-door|240||lodgings co-op: a party-only door admits a player who met the owner and refuses one who didn't; a closed door refuses everyone
 lodge-guestbook|240||lodgings co-op: a visitor signs the guest book and admires the room (Kinship for both, once a day); the note survives the owner's restart; a second admire the same day is refused
 lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
@@ -1324,9 +1324,21 @@ stage_lodge-owner-leaves() {
   for _ in $(seq 100); do [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] && break; sleep 0.2; done
   [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] || fail "Bravo stopped running after Alpha dropped"
   [ "$(grep -c "\[zone\] entered" "$D/b.log")" -eq "$Z" ] || fail "Bravo was moved out of the room"
+  # Alpha comes back: a reconnect is a new player id, so a new room id. Bravo, in the stale
+  # copy, follows Alpha (known by name) to the new room and gets the same layout from it.
+  lodge_owner l "$D/a2.log" --lodge-home
+  A=$LODGE_A
+  wait_log "$D/a2.log" "welcome: id=" 300 || fail "Alpha never came back"
+  local NEW
+  NEW=$(wid "$D/a2.log")
+  wait_log "$D/b.log" "\[lodge\] the owner Alpha is back as #$NEW (was #[0-9]*): following them to lodge-" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo did not notice Alpha's return"; }
+  wait_log "$D/b.log" "\[lodge\] Alpha opened the door: travelling to lodge-" 300 || fail "Alpha's client did not let Bravo into the new room"
+  wait_log "$D/b.log" "\[lodge\] layout from #$NEW: .*hash=$H" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo did not get Alpha's room ($H) from the new id"; }
+  stop_client "$A"
   stop_client "$B"
   no_errors "$D/b.log" || fail "errors in b"
-  echo "   Bravo kept hash $H after Alpha walked out and dropped"
+  no_errors "$D/a2.log" || fail "errors in a2"
+  echo "   Bravo kept hash $H after Alpha walked out and dropped, and followed Alpha back to #$NEW's room"
 }
 
 stage_lodge-door() {
