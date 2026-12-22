@@ -107,7 +107,10 @@ impl Nav {
         let mut z = z.clone();
         z.objects
             .retain(|o| !matches!(o.kind, ObjKind::Platform { .. }));
-        let z = &z;
+        Self::build(&z, params, blocked)
+    }
+
+    fn build(z: &ZoneDef, params: MoveParams, blocked: &[(i32, i32)]) -> Self {
         let (mut c, mut dry) = match Collider::wet(z) {
             Some(wet) => (wet, Some(Collider::new(z))),
             None => (Collider::new(z), None),
@@ -156,10 +159,12 @@ impl Nav {
     /// Plans the way of a player who knows the place: over belts and moving platforms too (as if
     /// they stood still wherever they pass), and down through water.
     #[cfg(test)]
-    pub fn thorough(mut self) -> Self {
-        self.part_rows = true;
-        self.sinks = true;
-        self
+    pub fn thorough(z: &ZoneDef, params: MoveParams, blocked: &[(i32, i32)]) -> Self {
+        Self {
+            part_rows: true,
+            sinks: true,
+            ..Self::build(z, params, blocked)
+        }
     }
 
     /// The spot a body standing at `feet` is on (None in the air).

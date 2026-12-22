@@ -214,7 +214,7 @@ impl<'a> Walker<'a> {
         }
         Self {
             z,
-            nav: RefCell::new(Nav::new(z, MoveParams::default(), &cells).thorough()),
+            nav: RefCell::new(Nav::thorough(z, MoveParams::default(), &cells)),
             c,
             pats: patterns(MoveParams::default()),
         }
