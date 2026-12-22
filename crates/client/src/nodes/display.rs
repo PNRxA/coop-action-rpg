@@ -410,8 +410,17 @@ impl Display {
         tree.signals()
             .node_added()
             .connect_other(&gd, |d: &mut Self, n: Gd<Node>| {
-                if let Ok(l) = n.try_cast::<CanvasLayer>() {
-                    d.layers.push(l);
+                match n.try_cast::<CanvasLayer>() {
+                    Ok(l) => d.layers.push(l),
+                    Err(n) => {
+                        // High contrast / larger text on controls built with fixed colours or
+                        // the outlined font.
+                        if (super::prefs::high_contrast() || super::prefs::large_text())
+                            && let Ok(c) = n.try_cast::<Control>()
+                        {
+                            super::theme::adapt_one(c);
+                        }
+                    }
                 }
             });
         let mut found = Vec::new();

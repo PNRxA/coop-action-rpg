@@ -202,9 +202,8 @@ impl Game {
             let mut scroll = ScrollContainer::new_alloc();
             scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
             scroll.set_follow_focus(true);
-            scroll.set_horizontal_scroll_mode(
-                godot::classes::scroll_container::ScrollMode::DISABLED,
-            );
+            scroll
+                .set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::DISABLED);
             scroll.add_child(&body);
             col.add_child(&scroll);
         }
@@ -378,11 +377,7 @@ impl Game {
         if v.window_part() == before.window_part() {
             return;
         }
-        let keep_from = self
-            .settings
-            .revert
-            .take()
-            .map_or(before, |(old, _)| old);
+        let keep_from = self.settings.revert.take().map_or(before, |(old, _)| old);
         prefs::update_unsaved(|s| s.video = v);
         let now = godot::classes::Time::singleton().get_ticks_msec() as f64 / 1000.0;
         self.settings.revert = Some((keep_from, now + REVERT_SECS));
@@ -452,7 +447,10 @@ impl Game {
         body.add_child(&label("Display", "HeaderLabel"));
         self.choice_row(body, "mode", "Window mode", v.mode.label(), |g, d| {
             g.settings_window_change(|v| {
-                let i = WindowMode::ALL.iter().position(|m| *m == v.mode).unwrap_or(0) as i32;
+                let i = WindowMode::ALL
+                    .iter()
+                    .position(|m| *m == v.mode)
+                    .unwrap_or(0) as i32;
                 v.mode = WindowMode::ALL[(i + d).rem_euclid(3) as usize];
             });
         });
@@ -499,14 +497,20 @@ impl Game {
             },
             |g, _| g.settings_window_change(|v| v.pixel_perfect = !v.pixel_perfect),
         );
-        self.choice_row(body, "filter", "Fit filter", v.fit_filter.label(), |_, _| {
-            prefs::update(|s| {
-                s.video.fit_filter = match s.video.fit_filter {
-                    FitFilter::Nearest => FitFilter::SharpBilinear,
-                    FitFilter::SharpBilinear => FitFilter::Nearest,
-                };
-            });
-        });
+        self.choice_row(
+            body,
+            "filter",
+            "Fit filter",
+            v.fit_filter.label(),
+            |_, _| {
+                prefs::update(|s| {
+                    s.video.fit_filter = match s.video.fit_filter {
+                        FitFilter::Nearest => FitFilter::SharpBilinear,
+                        FitFilter::SharpBilinear => FitFilter::Nearest,
+                    };
+                });
+            },
+        );
         self.choice_row(body, "vsync", "Vsync", Self::on_off(v.vsync), |_, _| {
             prefs::update(|s| s.video.vsync = !s.video.vsync);
         });
@@ -560,7 +564,10 @@ impl Game {
         self.choice_row(body, "preset", "Preset", g.preset.label(), |_, d| {
             prefs::update(|s| {
                 let all = GraphicsPreset::PICK;
-                let i = all.iter().position(|p| *p == s.graphics.preset).unwrap_or(2) as i32;
+                let i = all
+                    .iter()
+                    .position(|p| *p == s.graphics.preset)
+                    .unwrap_or(2) as i32;
                 let p = all[(i + d).rem_euclid(all.len() as i32) as usize];
                 s.graphics = Graphics::preset(p);
                 s.video.lighting = Graphics::preset_lighting(p);
@@ -617,12 +624,18 @@ impl Game {
                 });
             },
         );
-        self.choice_row(body, "detail", "Rock detail", Self::on_off(g.detail), |_, _| {
-            prefs::update(|s| {
-                s.graphics.detail = !s.graphics.detail;
-                custom(s);
-            });
-        });
+        self.choice_row(
+            body,
+            "detail",
+            "Rock detail",
+            Self::on_off(g.detail),
+            |_, _| {
+                prefs::update(|s| {
+                    s.graphics.detail = !s.graphics.detail;
+                    custom(s);
+                });
+            },
+        );
         let mut note = label(
             "Low: no lights or darkening, a quarter of the particles, the far backdrop only, \
              no ambient motes or flicker, plain rock. Lights cast no shadows and there are no \

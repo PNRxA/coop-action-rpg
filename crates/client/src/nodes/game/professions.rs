@@ -541,19 +541,18 @@ fn read_game_input() -> GameInput {
         .into_iter()
         .find(|d| i.is_action_just_pressed(d.action()));
     let primary = i.is_action_just_pressed("attack");
-    let primary_held = if crate::nodes::prefs::access().reel
-        == crate::logic::prefs::HoldMode::Toggle
-    {
-        REEL_LATCH.with(|l| {
-            if primary {
-                l.set(!l.get());
-                godot_print!("[prof] reel toggled: {}", l.get());
-            }
-            l.get()
-        })
-    } else {
-        i.is_action_pressed("attack")
-    };
+    let primary_held =
+        if crate::nodes::prefs::access().reel == crate::logic::prefs::HoldMode::Toggle {
+            REEL_LATCH.with(|l| {
+                if primary {
+                    l.set(!l.get());
+                    godot_print!("[prof] reel toggled: {}", l.get());
+                }
+                l.get()
+            })
+        } else {
+            i.is_action_pressed("attack")
+        };
     GameInput {
         primary,
         primary_held,

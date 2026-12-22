@@ -188,8 +188,9 @@ pub fn grow(rect: (f32, f32, f32, f32), want: f32, whole: f32) -> (f32, (f32, f3
 
 /// Grows every piece of a (non-modal) screen at once: each as [`grow`], then, while two
 /// pieces that did not touch at 100 % overlap, the larger of the two steps down (to the next
-/// even step, at worst 1). Pieces that already overlap or nearly touch at 100 % (a backing and
-/// its text, the player frame and the coin count under it) take the same scale. Returns (scale, pivot) per piece.
+/// even step, at worst 1). Pieces that already overlap at 100 % (a backing and its text), or
+/// nearly touch and hug the same point (the player frame and the coin count under it), take
+/// the same scale. Returns (scale, pivot) per piece.
 pub fn plan(rects: &[(f32, f32, f32, f32)], want: f32, whole: f32) -> Vec<(f32, (f32, f32))> {
     let wants = vec![want; rects.len()];
     plan_each(rects, &wants, whole)
@@ -221,11 +222,25 @@ pub fn plan_each(
         let mut changed = false;
         for i in 0..n {
             for j in i + 1..n {
-                if overlap(inflate(rects[i], 4.0), rects[j]) {
+                let same_anchor = pivots[i] == pivots[j];
+                if overlap(rects[i], rects[j])
+                    || (same_anchor && overlap(inflate(rects[i], 4.0), rects[j]))
+                {
                     // Already on top of each other at 100 % (text on its backing): they grow
-                    // as one, at the same scale.
+                    // as one, at the same scale, about the same point; hugging different
+                    // points, only 100 % keeps them as they were.
                     let (fi, fj) = (options[i][at[i]], options[j][at[j]]);
-                    if (fi - fj).abs() > 1e-4 {
+                    let can_i = at[i] + 1 < options[i].len();
+                    let can_j = at[j] + 1 < options[j].len();
+                    if !same_anchor {
+                        if can_i && fi > 1.0 {
+                            at[i] += 1;
+                            changed = true;
+                        } else if can_j && fj > 1.0 {
+                            at[j] += 1;
+                            changed = true;
+                        }
+                    } else if (fi - fj).abs() > 1e-4 {
                         if fi > fj {
                             at[i] += 1
                         } else {

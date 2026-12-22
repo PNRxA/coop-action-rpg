@@ -43,7 +43,7 @@ solo|120|core export|solo fight bot in a tiled zone: extension loads, audio self
 creator|60|core|character creator cycles every part and colour
 frontend|240|core|title -> new character -> solo -> pause -> settings (rebind) -> title -> delete
 play|180|core|real input events (input script): title -> character -> solo -> move/jump/slash/dash -> menus
-ui-audit|180|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts: no text clipped, offscreen or overlapping (layout check)
+ui-audit|240|core|every solo screen (front end, menus, stations, map, pause, HUD busy with boss + event + party of 8) with key and pad prompts, at UI scale 125 % and 150 %, with larger text and high contrast: no text clipped, offscreen or overlapping (layout check)
 pad|120|core|gamepad only: title -> solo, Wick's dialogue (A next, B leave), Start pause, B back, LB menu
 rpg|360|core|RPG layer self-test (loot, equipment, inventory, saves)
 econ|360|core|merchant, forge, stash, bounties, compendium, save/reload
@@ -320,7 +320,16 @@ stage_ui-audit() {
   local K=$!
   gd --quit-after 20000 -- --ui-tour --ui-tour-pad "$ev" --profile=ui-pad >"$D/pad.log" 2>&1
   wait "$K"
-  for v in kb pad; do
+  # Settings -> Video -> UI scale and Settings -> Access (larger text, high contrast).
+  gd --quit-after 20000 -- --ui-tour --ui-tour-ui=125 "$ev" --profile=ui-125 >"$D/ui125.log" 2>&1 &
+  K=$!
+  gd --quit-after 20000 -- --ui-tour --ui-tour-ui=150 --ui-tour-pad "$ev" --profile=ui-150 >"$D/ui150.log" 2>&1
+  wait "$K"
+  gd --quit-after 20000 -- --ui-tour --ui-tour-large-text "$ev" --profile=ui-large >"$D/large.log" 2>&1 &
+  K=$!
+  gd --quit-after 20000 -- --ui-tour --ui-tour-large-text --ui-tour-ui=150 --ui-tour-contrast "$ev" --profile=ui-lc >"$D/large150.log" 2>&1
+  wait "$K"
+  for v in kb pad ui125 ui150 large large150; do
     grep -q "\[ui-tour\] total" "$D/$v.log" || fail "$v: the UI tour did not finish"
     if ! grep -q "\[ui-tour\] total 0 issue" "$D/$v.log"; then
       grep "\[ui-check\]" "$D/$v.log" | grep -v " 0 issue" | head -20
