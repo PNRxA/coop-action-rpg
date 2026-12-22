@@ -12,7 +12,7 @@
 #
 # Env: GODOT, OUT (log dir, default a temp dir), JOBS (parallel runs, default 2), SECS (game
 # seconds per run, default 900), RUNS / SEED0 (seeds SEED0..SEED0+RUNS-1), SKILL (competent |
-# good | novice), DEBUG=1 (pilot decisions in the log), SERVER (relay binary). Solo runs use
+# good | novice), GEAR=forged (a full set of the level's best forged tier), DEBUG=1 (pilot decisions in the log), SERVER (relay binary). Solo runs use
 # --fixed-fps 60 (as fast as the CPU allows); parties run in real time against their own relay
 # server, so give those a machine that is not busy.
 set -uo pipefail
@@ -53,6 +53,7 @@ one() {
   local D="$OUT/$B-$N-s$SEED"
   rm -rf "$D"; mkdir -p "$D"
   local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-sweep="$SECS")
+  [ -n "${GEAR:-}" ] && P+=(--pilot-gear="$GEAR")
   [ -n "${DEBUG:-}" ] && P+=(--pilot-debug)
   if [ "$N" = 1 ]; then
     XDG_DATA_HOME="$D/xdg/data" XDG_CONFIG_HOME="$D/xdg/config" XDG_CACHE_HOME="$D/xdg/cache" \

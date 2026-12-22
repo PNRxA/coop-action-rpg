@@ -56,7 +56,7 @@ conveyors, breakables and moving platforms.
   see; **Total level** (the sum) unlocks relic slots. Character menu -> Skills. Full details in
   [SKILLS.md](SKILLS.md).
 - **Stats**: Max HP, Attack, Defence, Move speed, Crit chance, Dash cooldown, from gear and
-  skill trees (no automatic growth).
+  skill trees (no automatic growth). How gear adds up: [Gear stats](#gear-stats).
 - **Weapons** come in 8 classes (short blade, long blade, hammer, spear, dagger, axe, staff,
   scythe) that change hitbox reach, swing speed, damage and knockback.
 - **Loot** is rolled per player (instanced): kills and treasure chests pop out coins, gear,
@@ -106,6 +106,38 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   salvage costs, zone levels, drop tables, bounty rewards); skill curves and XP rates are in
   `godot/data/skills.json`. The balance simulation is described in
   [DEVELOPMENT.md](DEVELOPMENT.md#tests).
+
+## Gear stats
+
+A piece of gear gives **base x rarity x level curve + affixes** (`Item::stats`,
+`logic/items.rs`):
+
+- **Base** is the item's table; `ItemDef::base_level` says which item level it is written for: 1
+  for looted gear (`ITEM_DB`), the level it is worn at for forged gear (`req` in
+  `godot/data/professions.json`).
+- **Level curve**: 1 + 6% per item level, *relative to the base level*: `(100 + 6 x (ilvl - 1)) /
+  (100 + 6 x (base_level - 1))`. So a level counts once. A forged piece gives exactly its table
+  at its own level; new gear (weapons too) should follow the same rule.
+- **Rarity**: x1, 1.1, 1.2, 1.35, 1.5 (common to legendary). **Affixes** are stored as rolled
+  (+25% of the level-1 roll per item level; upgrades don't change them). An **upgrade** (+1 to
+  +10) is one item level.
+- **Defence** takes `def / (def + 20)` off a hit up to 10 Defence (a third); beyond that each
+  point is worth less, towards a ceiling of 60% (20: 45%, 40: 52%, 70: 56%, 120: 57%)
+  (`stats::mitigation`). A guard's shell gains a point of absorption per point of Defence up to
+  10, then at most 10 more.
+
+**Forged gear against typical gear** (`balance_model::TYPICAL_SET`: uncommon, short blade, helm,
+coat, boots; a forged set adds its cape). Short blade, average of 24 affix rolls, the zone of
+that level; "best" is every piece Epic, +10, with a trinket. Before = item levels counted twice
+and Defence without a ceiling.
+
+@@TABLE@@
+
+`forged_gear_is_strong_not_invincible` (`logic/balance_sim.rs`) holds every tier, weapon class
+and level to it: a current tier kills 1.4-2.05 times as fast as typical gear of the level and
+class and takes 1.8-2.6 times as many hits, each tier beats the last, and the best a forge can
+make stays under 4.3 and 4.8 times; `forged_tables_hold_the_stats_of_their_level` holds the
+tables to the rule.
 
 ## Abilities, relics and statuses
 
