@@ -159,6 +159,8 @@ def spindle(layers, yarn, tip=8.6):
             path = ((0, 0), (1, 2), (0, 4), (-1, 6))
         if state == FULL and abs(d[0]) < 0.2:               # straight up or down: off to the front
             path = ((0, 0), (3, 1), (5, 0), (6, -2))
+        if d[1] > 0.6 and y > 37:                           # no room below: it lifts off the ground ahead
+            path = ((0, 0), (3, -1), (5, -3), (5 - (state == LOOSE), -6))
         line = [(min(45.5, max(2.5, x - back * i)), min(45.0, max(2.5, y + j))) for i, j in path]
         m = thread(cv, line, ramp, min(6, tone + (state in (FULL, LOOSE))), glow=True)
         end = D.none()
