@@ -5195,6 +5195,330 @@
    "hint": "Own the matching gear, or buy the look from the merchant",
    "thumb": 346,
    "weapon_class": "sling"
+  },
+  {
+   "id": "weapon_57",
+   "slot": "Weapon",
+   "variant": 57,
+   "name": "Fenlight Lamp",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 347,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_58",
+   "slot": "Weapon",
+   "variant": 58,
+   "name": "Carder's Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 348,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_59",
+   "slot": "Weapon",
+   "variant": 59,
+   "name": "Chandler's Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 349,
+   "weapon_class": "censer"
+  },
+  {
+   "id": "weapon_60",
+   "slot": "Weapon",
+   "variant": 60,
+   "name": "Tempered Wisplamp",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 350,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_61",
+   "slot": "Weapon",
+   "variant": 61,
+   "name": "Tempered Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 351,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_62",
+   "slot": "Weapon",
+   "variant": 62,
+   "name": "Tempered Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 352,
+   "weapon_class": "censer"
+  },
+  {
+   "id": "weapon_63",
+   "slot": "Weapon",
+   "variant": 63,
+   "name": "Cinderforged Wisplamp",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 353,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_64",
+   "slot": "Weapon",
+   "variant": 64,
+   "name": "Cinderforged Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 354,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_65",
+   "slot": "Weapon",
+   "variant": 65,
+   "name": "Cinderforged Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 355,
+   "weapon_class": "censer"
+  },
+  {
+   "id": "weapon_66",
+   "slot": "Weapon",
+   "variant": 66,
+   "name": "Galeborn Wisplamp",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 356,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_67",
+   "slot": "Weapon",
+   "variant": 67,
+   "name": "Galeborn Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 357,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_68",
+   "slot": "Weapon",
+   "variant": 68,
+   "name": "Galeborn Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 358,
+   "weapon_class": "censer"
+  },
+  {
+   "id": "weapon_69",
+   "slot": "Weapon",
+   "variant": 69,
+   "name": "Tidewrought Wisplamp",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 359,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_70",
+   "slot": "Weapon",
+   "variant": 70,
+   "name": "Tidewrought Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 360,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_71",
+   "slot": "Weapon",
+   "variant": 71,
+   "name": "Tidewrought Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 361,
+   "weapon_class": "censer"
+  },
+  {
+   "id": "weapon_72",
+   "slot": "Weapon",
+   "variant": 72,
+   "name": "Starhung Wisplamp",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 362,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_73",
+   "slot": "Weapon",
+   "variant": 73,
+   "name": "Starhung Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 363,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_74",
+   "slot": "Weapon",
+   "variant": 74,
+   "name": "Starhung Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "gear"
+   },
+   "hint": "Own the matching gear, or buy the look from the merchant",
+   "thumb": 364,
+   "weapon_class": "censer"
+  },
+  {
+   "id": "weapon_75",
+   "slot": "Weapon",
+   "variant": 75,
+   "name": "Mossbound Wisplamp",
+   "category": "weapon",
+   "source": {
+    "kind": "skill",
+    "skill": "mothlight",
+    "level": 25
+   },
+   "hint": "Reach Mothlight 25",
+   "thumb": 365,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_76",
+   "slot": "Weapon",
+   "variant": 76,
+   "name": "Mossbound Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "skill",
+    "skill": "threadwork",
+    "level": 25
+   },
+   "hint": "Reach Threadwork 25",
+   "thumb": 366,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_77",
+   "slot": "Weapon",
+   "variant": 77,
+   "name": "Mossbound Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "skill",
+    "skill": "smoulder",
+    "level": 25
+   },
+   "hint": "Reach Smoulder 25",
+   "thumb": 367,
+   "weapon_class": "censer"
+  },
+  {
+   "id": "weapon_78",
+   "slot": "Weapon",
+   "variant": 78,
+   "name": "Geode Wisplamp",
+   "category": "weapon",
+   "source": {
+    "kind": "skill",
+    "skill": "mothlight",
+    "level": 40
+   },
+   "hint": "Reach Mothlight 40",
+   "thumb": 368,
+   "weapon_class": "wisplamp"
+  },
+  {
+   "id": "weapon_79",
+   "slot": "Weapon",
+   "variant": 79,
+   "name": "Geode Spindle",
+   "category": "weapon",
+   "source": {
+    "kind": "skill",
+    "skill": "threadwork",
+    "level": 40
+   },
+   "hint": "Reach Threadwork 40",
+   "thumb": 369,
+   "weapon_class": "spindle"
+  },
+  {
+   "id": "weapon_80",
+   "slot": "Weapon",
+   "variant": 80,
+   "name": "Geode Censer",
+   "category": "weapon",
+   "source": {
+    "kind": "skill",
+    "skill": "smoulder",
+    "level": 40
+   },
+   "hint": "Reach Smoulder 40",
+   "thumb": 370,
+   "weapon_class": "censer"
   }
  ],
  "sets": [
@@ -7146,6 +7470,42 @@
     "level": 10
    },
    "hint": "Reach Skipstone 10"
+  },
+  {
+   "id": "wisplamp",
+   "num": 25,
+   "name": "Loosed Wisp",
+   "atlas": 24,
+   "source": {
+    "kind": "skill",
+    "skill": "mothlight",
+    "level": 10
+   },
+   "hint": "Reach Mothlight 10"
+  },
+  {
+   "id": "spindle",
+   "num": 26,
+   "name": "Wound Spindle",
+   "atlas": 25,
+   "source": {
+    "kind": "skill",
+    "skill": "threadwork",
+    "level": 10
+   },
+   "hint": "Reach Threadwork 10"
+  },
+  {
+   "id": "censer",
+   "num": 27,
+   "name": "Lit Censer",
+   "atlas": 26,
+   "source": {
+    "kind": "skill",
+    "skill": "smoulder",
+    "level": 10
+   },
+   "hint": "Reach Smoulder 10"
   }
  ],
  "plates": [
@@ -7311,6 +7671,57 @@
     "level": 50
    },
    "hint": "Reach Skipstone 50"
+  },
+  {
+   "id": "mothlit",
+   "num": 10,
+   "name": "Mothlit",
+   "rgb": [
+    206,
+    255,
+    190
+   ],
+   "glow": true,
+   "source": {
+    "kind": "skill",
+    "skill": "mothlight",
+    "level": 50
+   },
+   "hint": "Reach Mothlight 50"
+  },
+  {
+   "id": "threadbound",
+   "num": 11,
+   "name": "Threadbound",
+   "rgb": [
+    255,
+    112,
+    210
+   ],
+   "glow": true,
+   "source": {
+    "kind": "skill",
+    "skill": "threadwork",
+    "level": 50
+   },
+   "hint": "Reach Threadwork 50"
+  },
+  {
+   "id": "smouldering",
+   "num": 12,
+   "name": "Smouldering",
+   "rgb": [
+    255,
+    104,
+    84
+   ],
+   "glow": true,
+   "source": {
+    "kind": "skill",
+    "skill": "smoulder",
+    "level": 50
+   },
+   "hint": "Reach Smoulder 50"
   }
  ],
  "stances": [

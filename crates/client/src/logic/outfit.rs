@@ -6,6 +6,7 @@
 //! written in a 64-letter URL-safe alphabet with a checksum, so a typo is caught instead of
 //! dressing you in something else. Colours that are not catalogue dyes snap to the nearest dye.
 //!
+//! A look with a part numbered above 63 is written as `LB3-...` (7-bit variants).
 //! Older codes (`LB1-...`: 6-bit dye indices, from when the catalogue had 64 dyes) are still read:
 //! they are in saved slots, wishlists, on mannequins and in friends' messages.
 
@@ -18,8 +19,17 @@ use super::paperdoll::SKIN_TONES;
 pub const CODE_PREFIX: &str = "LB2-";
 /// Bits of a dye index in a new code.
 const DYE_BITS: u32 = 7;
-/// Every version that can be read, with the bits of its dye indices.
-const VERSIONS: [(&str, u32); 2] = [(CODE_PREFIX, DYE_BITS), ("LB1-", 6)];
+/// What a code starts with that shows a part numbered above 63 (the focuses' later looks): its
+/// variants have a bit more. Every other look keeps the code it always had.
+const WIDE_PREFIX: &str = "LB3-";
+const VARIANT_BITS: u32 = 6;
+const WIDE_BITS: u32 = 7;
+/// Every version that can be read, with the bits of its dye indices and of its variants.
+const VERSIONS: [(&str, u32, u32); 3] = [
+    (CODE_PREFIX, DYE_BITS, VARIANT_BITS),
+    (WIDE_PREFIX, DYE_BITS, WIDE_BITS),
+    ("LB1-", 6, VARIANT_BITS),
+];
 /// Saved outfit slots on the account.
 pub const OUTFIT_SLOTS: usize = 10;
 const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -111,6 +121,15 @@ fn checksum(six: &[u8]) -> u32 {
 
 /// The code for `look` (the parts as shown, not the gear behind them).
 pub fn encode(look: &Appearance) -> String {
+    let wide = Slot::DRAW_ORDER
+        .iter()
+        .filter_map(|s| look.get(*s))
+        .any(|p| p.id >= 1 << VARIANT_BITS);
+    let (prefix, variant_bits) = if wide {
+        (WIDE_PREFIX, WIDE_BITS)
+    } else {
+        (CODE_PREFIX, VARIANT_BITS)
+    };
     let mut b = Bits::new();
     b.put(skin_index(look.skin), 5);
     let mut mask = 0u32;
@@ -122,7 +141,7 @@ pub fn encode(look: &Appearance) -> String {
     b.put(mask, Slot::DRAW_ORDER.len() as u32);
     for s in Slot::DRAW_ORDER {
         let Some(p) = look.get(s) else { continue };
-        b.put(u32::from(p.id.min(63)), 6);
+        b.put(u32::from(p.id.min((1 << variant_bits) - 1)), variant_bits);
         b.put(dye_index(p.tint), DYE_BITS);
         b.put(u32::from(p.pattern.min(7)), 3);
         for d in [p.dye2, p.dye3] {
@@ -142,7 +161,7 @@ pub fn encode(look: &Appearance) -> String {
     b.put(u32::from(st.plate.min(15)), 4);
     let six = b.finish();
     let sum = checksum(&six);
-    let mut s = String::from(CODE_PREFIX);
+    let mut s = String::from(prefix);
     for v in six
         .iter()
         .copied()
@@ -164,9 +183,9 @@ pub enum CodeError {
 /// Decodes a code into a look (parts sanitised; the companion name is not part of a code).
 pub fn decode(code: &str) -> Result<Appearance, CodeError> {
     let code = code.trim();
-    let (body, dye_bits) = VERSIONS
+    let (body, dye_bits, variant_bits) = VERSIONS
         .iter()
-        .find_map(|(prefix, bits)| Some((code.strip_prefix(prefix)?, *bits)))
+        .find_map(|(prefix, dye, variant)| Some((code.strip_prefix(prefix)?, *dye, *variant)))
         .ok_or(CodeError::Format)?;
     let six: Vec<u8> = body
         .bytes()
@@ -193,7 +212,7 @@ pub fn decode(code: &str) -> Result<Appearance, CodeError> {
             look.set(*s, None);
             continue;
         }
-        let id = r.get(6).ok_or(CodeError::Format)? as u16;
+        let id = r.get(variant_bits).ok_or(CodeError::Format)? as u16;
         let tint = dye(r.get(dye_bits).ok_or(CodeError::Format)?);
         let pattern = r.get(3).ok_or(CodeError::Format)? as u8;
         let mut p = PartRef::new(id.max(1), tint);
@@ -301,6 +320,25 @@ mod tests {
         assert_eq!(code.len(), 76);
         assert!(code.len() <= coop_protocol::LODGING_MAX_TEXT);
         assert_eq!(decode(&code).unwrap(), a);
+    }
+
+    /// Every weapon look there is survives a code, and only those that need more room change its
+    /// kind (the longest of them fits a mannequin too).
+    #[test]
+    fn looks_above_63_have_a_code_of_their_own() {
+        let last = DYE_CATALOG[DYE_CATALOG.len() - 1].rgb;
+        for v in [57, 63, 64, 72, 80] {
+            let mut a = dressed();
+            for s in Slot::DRAW_ORDER {
+                let mut p = PartRef::new(if s == Slot::Weapon { v } else { 1 }, last);
+                (p.dye2, p.dye3) = (Some(last), Some(last));
+                a.set(s, Some(p));
+            }
+            let code = encode(&a);
+            assert_eq!(code.starts_with(WIDE_PREFIX), v > 63, "{v}");
+            assert!(code.len() <= coop_protocol::LODGING_MAX_TEXT, "{code}");
+            assert_eq!(decode(&code).unwrap(), a, "{v}");
+        }
     }
 
     /// Codes as version 1 wrote them (saved outfits, friends' messages) mean what they meant.

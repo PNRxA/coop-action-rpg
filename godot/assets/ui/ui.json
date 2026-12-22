@@ -2902,6 +2902,198 @@
           1,
           45
         ]
+      },
+      {
+        "id": "weapon_57",
+        "name": "Fenlight Lamp",
+        "atlas": [
+          2,
+          45
+        ]
+      },
+      {
+        "id": "weapon_58",
+        "name": "Carder's Spindle",
+        "atlas": [
+          3,
+          45
+        ]
+      },
+      {
+        "id": "weapon_59",
+        "name": "Chandler's Censer",
+        "atlas": [
+          4,
+          45
+        ]
+      },
+      {
+        "id": "weapon_60",
+        "name": "Tempered Wisplamp",
+        "atlas": [
+          5,
+          45
+        ]
+      },
+      {
+        "id": "weapon_61",
+        "name": "Tempered Spindle",
+        "atlas": [
+          6,
+          45
+        ]
+      },
+      {
+        "id": "weapon_62",
+        "name": "Tempered Censer",
+        "atlas": [
+          7,
+          45
+        ]
+      },
+      {
+        "id": "weapon_63",
+        "name": "Cinderforged Wisplamp",
+        "atlas": [
+          0,
+          46
+        ]
+      },
+      {
+        "id": "weapon_64",
+        "name": "Cinderforged Spindle",
+        "atlas": [
+          1,
+          46
+        ]
+      },
+      {
+        "id": "weapon_65",
+        "name": "Cinderforged Censer",
+        "atlas": [
+          2,
+          46
+        ]
+      },
+      {
+        "id": "weapon_66",
+        "name": "Galeborn Wisplamp",
+        "atlas": [
+          3,
+          46
+        ]
+      },
+      {
+        "id": "weapon_67",
+        "name": "Galeborn Spindle",
+        "atlas": [
+          4,
+          46
+        ]
+      },
+      {
+        "id": "weapon_68",
+        "name": "Galeborn Censer",
+        "atlas": [
+          5,
+          46
+        ]
+      },
+      {
+        "id": "weapon_69",
+        "name": "Tidewrought Wisplamp",
+        "atlas": [
+          6,
+          46
+        ]
+      },
+      {
+        "id": "weapon_70",
+        "name": "Tidewrought Spindle",
+        "atlas": [
+          7,
+          46
+        ]
+      },
+      {
+        "id": "weapon_71",
+        "name": "Tidewrought Censer",
+        "atlas": [
+          0,
+          47
+        ]
+      },
+      {
+        "id": "weapon_72",
+        "name": "Starhung Wisplamp",
+        "atlas": [
+          1,
+          47
+        ]
+      },
+      {
+        "id": "weapon_73",
+        "name": "Starhung Spindle",
+        "atlas": [
+          2,
+          47
+        ]
+      },
+      {
+        "id": "weapon_74",
+        "name": "Starhung Censer",
+        "atlas": [
+          3,
+          47
+        ]
+      },
+      {
+        "id": "weapon_75",
+        "name": "Mossbound Wisplamp",
+        "atlas": [
+          4,
+          47
+        ]
+      },
+      {
+        "id": "weapon_76",
+        "name": "Mossbound Spindle",
+        "atlas": [
+          5,
+          47
+        ]
+      },
+      {
+        "id": "weapon_77",
+        "name": "Mossbound Censer",
+        "atlas": [
+          6,
+          47
+        ]
+      },
+      {
+        "id": "weapon_78",
+        "name": "Geode Wisplamp",
+        "atlas": [
+          7,
+          47
+        ]
+      },
+      {
+        "id": "weapon_79",
+        "name": "Geode Spindle",
+        "atlas": [
+          0,
+          48
+        ]
+      },
+      {
+        "id": "weapon_80",
+        "name": "Geode Censer",
+        "atlas": [
+          1,
+          48
+        ]
       }
     ]
   },
