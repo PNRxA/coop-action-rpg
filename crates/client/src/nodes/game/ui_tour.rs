@@ -316,6 +316,7 @@ fn ranged_tree(g: &mut Game, class: WeaponClass) {
 /// Earlier steps a step builds on (it only turns a page of their screen).
 fn needs(name: &str) -> &'static [&'static str] {
     match name {
+        "front_new_look" => &["front_new_name"],
         n if n.starts_with("front_") || n == "settings_audio" => &[],
         n if n.starts_with("settings_") => &["settings_audio"],
         "hud_dialogue_toast" => &["hud_hub", "hud_dialogue"],
@@ -367,7 +368,37 @@ fn steps() -> Vec<Step> {
         // -- front end --------------------------------------------------------------------
         ("front_title", 40, |g| g.show_title()),
         ("front_characters", 30, |g| g.show_character_select()),
-        ("front_play_menu", 30, |g| g.show_play_menu()),
+        // (Nobody made yet, or the last one deleted.)
+        ("front_characters_none", 30, |g| {
+            let real = (g.rpg.store.take(), g.rpg.profile_id.take());
+            g.show_character_select();
+            (g.rpg.store, g.rpg.profile_id) = real;
+        }),
+        ("front_new_name", 30, |g| g.fe_new_character(true)),
+        ("front_new_look", 40, |g| g.fe_create_confirm()),
+        ("front_play_menu", 30, |g| {
+            g.close_dressing(false);
+            g.fe_new_cancel();
+            g.show_play_menu();
+        }),
+        ("front_connecting", 30, |g| {
+            // (A port of our own that takes the connection and says nothing.)
+            let Ok(l) = std::net::TcpListener::bind("127.0.0.1:0") else {
+                return;
+            };
+            if let Ok(a) = l.local_addr() {
+                g.begin_join(format!("ws://{a}"), "lantern-friends".into());
+            }
+            std::mem::forget(l);
+        }),
+        ("front_join_failed", 30, |g| {
+            g.cancel_join();
+            let url = "wss://relay.a-rather-long-name.example.com";
+            let text = crate::net::join_failure("timed out", url);
+            // (Twice in a frame: the fields of both screens want the focus, and it must settle.)
+            g.join_failed(text.clone());
+            g.join_failed(text);
+        }),
         ("front_creator", 40, |g| g.show_creator()),
         ("front_creator_weapon", 30, |g| {
             g.show_creator();

@@ -117,6 +117,8 @@ pub struct LaunchOptions {
     /// Testing: this companion is met and out from the start, looking like this
     /// (`--companion=wickling[:name[:colour[:accessory[:bond]]]]`).
     pub companion: Option<super::dev::companion::Launch>,
+    /// The tour of every screen (`game/ui_tour.rs` reads its options).
+    pub ui_tour: bool,
     /// Testing: keep about this many ranged shots in the air (perf scene `ranged-storm`).
     pub shot_storm: Option<usize>,
 }
@@ -178,6 +180,7 @@ impl LaunchOptions {
                 "--down-after" => o.down_after = val.and_then(|v| v.parse().ok()),
                 "--max-hp" => o.max_hp = val.and_then(|v| v.parse().ok()).filter(|v| *v > 0),
                 "--customise" => o.customise = true,
+                "--ui-tour" => o.ui_tour = true,
                 "--rpg-selftest" => o.rpg_selftest = true,
                 "--shots" => o.shots = val.filter(|v| !v.is_empty()),
                 "--enemies" => o.enemies = val.filter(|v| !v.is_empty()),
@@ -230,6 +233,18 @@ impl LaunchOptions {
             }
         }
         o
+    }
+
+    /// This launch skips the menus or names its character: with no character saved it plays a
+    /// ready-made one (`--name=`, else "Wanderer") instead of asking for one.
+    pub fn ready_made(&self) -> bool {
+        self.name.is_some()
+            || self.solo
+            || self.connect.is_some()
+            || self.customise
+            || self.bot
+            || self.rpg_selftest
+            || self.ui_tour
     }
 
     /// File name of the character save for this profile.
@@ -323,6 +338,17 @@ mod tests {
         assert_eq!(o.name.as_deref(), Some("Ada"));
         assert!(o.bot && !o.solo);
         assert_eq!(o.save_file_name(), "character_ab.json");
+        for skips in [
+            "--solo",
+            "--connect=h:1",
+            "--name=Ada",
+            "--customise",
+            "--bot",
+            "--ui-tour=x",
+        ] {
+            assert!(LaunchOptions::parse([skips]).ready_made(), "{skips}");
+        }
+        assert!(!LaunchOptions::parse(["--profile=x", "--seed=7", "--zone=hub"]).ready_made());
         assert_eq!(
             LaunchOptions::parse(["--solo"]).save_file_name(),
             "character.json"

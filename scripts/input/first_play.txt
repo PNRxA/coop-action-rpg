@@ -1,0 +1,18 @@
+# Smoke stage "first-play": a fresh install where only Enter is ever pressed.
+wait 1.5
+key Enter            # Play
+wait 0.7
+shot new_name
+focus
+key Enter            # the name offered
+wait 1
+shot new_look
+focus
+key Enter            # the look offered
+wait 0.7
+shot play_menu
+focus
+key Enter            # Solo
+wait 2
+shot in_game
+quit

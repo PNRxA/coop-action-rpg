@@ -28,6 +28,7 @@ pub mod econ;
 pub mod enemy_ai;
 pub mod exploits;
 pub mod feel;
+pub mod first_look;
 pub mod gift;
 pub mod hints;
 pub mod input_script;

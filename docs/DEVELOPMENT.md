@@ -19,7 +19,8 @@ cargo build -p coop-client                 # just client
 # 2. First time only: let Godot import the project
 godot --headless --path godot --import     # just import
 
-# 3a. Play: title screen -> character select -> Solo, or Host / Join a world by code
+# 3a. Play: title screen -> new character (the first time) or character select -> Solo, or Host /
+#     Join a world by code
 godot --path godot                         # just play
 
 # 3b. Run a relay server (defaults 0.0.0.0:7777; env COOP_BIND / COOP_PORT also work)
@@ -36,14 +37,18 @@ Server flags, Docker and TLS: [HOSTING.md](HOSTING.md).
 
 Game options go after `--`: `godot --path godot -- --solo`, or `just play --solo`.
 Flags that start a session (`--solo`, `--connect=`, `--customise`, the self-tests) skip the
-menus.
+menus. With no character saved they play a ready-made one, called `Wanderer` or as `--name=` says.
+`--name=` alone makes it too and opens the title: an input script then finds the character select
+(Enter, Enter, Enter = Play, the character, Solo). With neither, the first Play makes a character
+(`nodes/game/creator.rs`), and its name and look are different every time (`--seed=` does not change
+that).
 
 ### Sessions
 
 | Flag | Effect |
 | --- | --- |
 | `--solo` | Straight into a solo session. |
-| `--connect=ws://host:7777 --world=friends --name=Ada` | Join a world directly. |
+| `--connect=ws://host:7777 --world=friends --name=Ada` | Join a world directly; if that fails, the connect screen (a bot waits there too). |
 | `--customise` | Open the character creator. |
 | `--profile=alt` | Separate saves and settings (`characters_alt/`, `settings_alt.json`). |
 | `--zone=glimmer_hall` | Start in a given zone. |
