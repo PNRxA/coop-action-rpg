@@ -61,14 +61,14 @@ pub const HINTS: &[Hint] = &[
         "magic",
         "Basics",
         "Magic",
-        "{attack} casts where you steer. Casting makes your focus glow: in the gold it hits harder, at the top it goes dark. Hold and let go: the special pours the glow out.",
+        "{attack} casts where you steer and heats the focus: gold hits harder, too hot goes dark. Hold and let go to pour the glow out.",
         true,
     ),
     h(
         "limned",
         "Basics",
         "Limned foes",
-        "Magic leaves a pale light on foes. The next blow that isn't a focus's (a friend's, or any ability) strikes it out for more damage, and cools the caster.",
+        "Magic leaves a pale light on foes. A friend's blow, or any ability, strikes it out: more damage, and the caster's glow cools.",
         false,
     ),
     h(
