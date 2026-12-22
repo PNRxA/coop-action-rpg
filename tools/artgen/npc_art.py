@@ -9,7 +9,7 @@ drawn freehand (too tall for the rig). Writes, under godot/assets/npcs/:
 - portraits.png     48x48 head-and-shoulders portraits, one row per NPC: neutral, talking
 - stalls.png        32x32 furniture rescued NPCs set up in the hub (map table, cot, workbench)
 - marks.png         12x12 quest markers (available "!", turn-in "?" in a gold badge, pending
-                    hourglass, talking "...")
+                    hourglass, talking "..."), drawn in redraw/ui_marks.py
 - npcs.json         sheet manifest (props.json format; `portraits`, `stalls`, `marks` included)
 """
 from __future__ import annotations
@@ -29,6 +29,7 @@ from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
 
 CELL = rig.CELL
+MARKS = ("available", "turn_in", "pending", "talking")      # rows of marks.png
 
 # layer -> (variant number, tint rgb); None tint = keep greyscale (white)
 LOOKS = {
@@ -363,53 +364,6 @@ def portraits(humanoids, mott_rows):
     return out
 
 
-# ---------------------------------------------------------------------------
-# Quest marks
-# ---------------------------------------------------------------------------
-
-def mark(kind, f):
-    p = Painter(12, 12)
-    bob = [0, 0, -1, -1][f]
-    if kind == "talking":
-        bubble = p.rect(1, 2, 10, 8)
-        p.seg(bubble, ramp(hx("b8b0c8"), MIST, BONE, WHITE), top=1, bottom=0, back=0)
-        p.put(p.px(3, 9) | p.px(4, 9) | p.px(3, 10), INK)
-        p.put(p.px(4, 9), BONE)
-        for k, x in enumerate((3, 5, 7)):
-            if k <= f % 4 or f == 3:
-                p.put(p.px(x + 0.5, 5), INK)
-        return p.rgba
-    # Shapes differ, not just colours: available = "!" on its own, turn-in = "?" in a round
-    # gold badge, pending (talk to them later) = a grey hourglass.
-    if kind == "available":
-        r = ramp(GOLD_D, GOLD, AMBER, CREAM)
-        glyph = p.rect(5, 1 + bob, 6, 6 + bob) | p.rect(5, 8 + bob, 6, 9 + bob)
-        p.seg(glyph, r, top=1, bottom=0, back=0, diag=True)
-        if f in (1, 2):
-            p.put(p.px(8, 2 + bob), CREAM)
-    elif kind == "turn_in":
-        disc = p.ell(5.5, 6.0 + bob, 4.6, 4.6)
-        p.seg(disc, ramp(GOLD_D, GOLD, AMBER, CREAM), top=1, bottom=1, back=0, diag=True)
-        q = (p.rect(4, 3 + bob, 6, 3 + bob) | p.rect(7, 4 + bob, 7, 5 + bob)
-             | p.rect(6, 6 + bob, 6, 6 + bob) | p.rect(5, 7 + bob, 5, 7 + bob)
-             | p.rect(5, 9 + bob, 5, 9 + bob))
-        p.put(q, INK)
-        if f in (1, 2):
-            p.put(p.px(3, 3 + bob), CREAM)
-    else:
-        r = ramp(STONE_D, STONE_L, STONE_LL, MIST)
-        caps = p.rect(2, 1 + bob, 9, 1 + bob) | p.rect(2, 10 + bob, 9, 10 + bob)
-        glass = (p.poly([(3, 2 + bob), (9, 2 + bob), (6.5, 6 + bob), (5.5, 6 + bob)])
-                 | p.poly([(5.5, 6 + bob), (6.5, 6 + bob), (9, 10 + bob), (3, 10 + bob)]))
-        p.seg(glass, ramp(STONE_LL, MIST, MIST, MIST), top=0, bottom=0, back=0, diag=True)
-        p.seg(caps, r, top=1, bottom=0, back=0)
-        # sand: a pile below and a trickle that blinks
-        p.put(p.rect(4, 9 + bob, 7, 9 + bob) | p.rect(5, 8 + bob, 6, 8 + bob), AMBER)
-        if f % 2 == 0:
-            p.put(p.px(5, 6 + bob) | p.px(6, 7 + bob), AMBER)
-    return p.rgba
-
-
 def _sheet(rows, cw, ch):
     cols = max(len(r) for r in rows)
     out = np.zeros((len(rows) * ch, cols * cw, 4), dtype=np.uint8)
@@ -454,10 +408,10 @@ def build(out_root):
         "animations": {k: {"row": i, "frames": 2, "fps": 2, "loop": True}
                        for i, k in enumerate(("fen_stall", "nell_stall", "tamsin_stall"))},
         "note": "hub furniture of rescued NPCs, drawn beside them"}
-    mk = ["available", "turn_in", "pending", "talking"]
-    save("marks", [[mark(k, f) for f in range(4)] for k in mk], (12, 12), [6, 11],
-         {k: {"row": i, "frames": 4, "fps": 4, "loop": True} for i, k in enumerate(mk)},
-         note="quest markers over NPCs; `talking` = someone is in a dialogue")
+    meta["marks"] = {           # drawn in redraw/ui_marks.py (FILES)
+        "sheet": "res://assets/npcs/marks.png", "cell": [12, 12], "columns": 4, "anchor": [6, 11],
+        "animations": {k: {"row": i, "frames": 4, "fps": 4, "loop": True} for i, k in enumerate(MARKS)},
+        "note": "quest markers over NPCs; `talking` = someone is in a dialogue"}
     # Sheet keys for npcs.json `sprite` / `stall` / `portrait`.
     with open(os.path.join(d, "npcs.json"), "w") as f:
         json.dump(meta, f, indent=2)

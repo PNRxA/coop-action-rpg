@@ -1,5 +1,5 @@
-"""Round-2 UI: icons for every new equippable part + more loot, slot placeholders,
-rarity frames, XP/HP bars, tabs, tooltip, party frame, menu background."""
+"""Round-2 UI: icons for every new equippable part + more loot, rarity
+frames, XP/HP bars, tabs, tooltip, menu background."""
 from __future__ import annotations
 
 import math
@@ -326,46 +326,6 @@ NEW_ICONS = [
 # ---------------------------------------------------------------------------
 # UI pieces
 # ---------------------------------------------------------------------------
-
-def slot_placeholder(kind):
-    """16x16 dim silhouette shown in an empty equipment slot."""
-    p = Painter(16, 16)
-    col = (75, 58, 94, 255)
-    shapes = {
-        "headgear": lambda: (p.ell(8, 9, 5.5, 5) & p.rect(0, 0, 15, 10)) | p.rect(2, 10, 13, 11),
-        "top": lambda: p.poly([(4, 3), (12, 3), (15, 7), (12.5, 8), (12, 14), (4, 14), (3.5, 8), (1, 7)]),
-        "bottom": lambda: p.poly([(4, 2), (12, 2), (12.5, 14), (9, 14), (8, 6), (7, 14), (3.5, 14)]),
-        "cape": lambda: p.poly([(5, 2), (11, 2), (14, 14), (2, 14)]),
-        "weapon": lambda: p.taper((4, 12), (13, 3), 1.3, 0.6) | p.cap((2, 9), (7, 14), 0.8) | p.cap((2, 14), (4, 12), 0.8),
-        "accessory": lambda: p.ell(8, 9, 4.5, 4.5) & ~p.ell(8, 9, 2.8, 2.8) | p.poly([(6, 3), (10, 3), (8, 6)]),
-    }
-    m = shapes[kind]()
-    p.put(m, col)
-    p.put(m & ~R.erode(m), (95, 76, 118, 255))
-    return p.rgba
-
-
-def party_frame():
-    """80x24 party member frame: portrait box (left) + name strip + hp/mana slots."""
-    p = Painter(80, 24)
-    b = p.rect(1, 1, 78, 22)
-    for (x, y) in ((1, 1), (78, 1), (1, 22), (78, 22)):
-        b[y, x] = False
-    p.put(R.dilate(b) & ~b, INK)
-    p.put(b, DUSK)
-    p.put(b & ~R.erode(b), PLUM)
-    p.put(p.rect(2, 1, 77, 1), MAUVE)
-    port = p.rect(3, 3, 20, 20)
-    p.put(R.dilate(port) & ~port, INK)
-    p.put(port, NIGHT)
-    p.put(port & ~R.erode(port), GOLD_D)
-    for y0 in (12, 17):
-        bar = p.rect(24, y0, 75, y0 + 3)
-        p.put(R.dilate(bar) & ~bar, INK)
-        p.put(bar, NIGHT)
-    p.put(p.rect(24, 4, 75, 9), hx("2a2140"))
-    return p.rgba
-
 
 def menu_background(root):
     """640x360 title/menu backdrop (no logo): ruins far+mid layers, a ledge with a lit shrine,

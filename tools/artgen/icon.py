@@ -1,4 +1,4 @@
-"""Application icon: a glowing lantern over two crossed blades on a rounded night-stone tile.
+"""Application icon: the lamplighter's lantern, lit, hanging in a dark stone arch.
 
 Drawn on a 32x32 grid and scaled 8x (nearest) to 256x256, so it stays crisp pixel art at
 every size the OS shows it. Deterministic; no randomness.
@@ -8,7 +8,6 @@ every size the OS shows it. Deterministic; no randomness.
 """
 from __future__ import annotations
 
-import math
 import os
 import sys
 
@@ -18,117 +17,58 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 
-from palette import (  # noqa: E402
-    AMBER, AQUA, BONE, CLEAR, CREAM, CYAN, DUSK, EMBER_D, INK, MIST, NIGHT, ORANGE, PLUM,
-    RUST, STONE_L, STONE_LL, TEAL,
-)
+from artkit import BRASS, EMBER, INK, STONE, Spr  # noqa: E402
+from redraw.ui_small import art, cut_box  # noqa: E402
 
 N = 32
 SCALE = 8
-
-
-def _blend(a, b, t):
-    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3)) + (255,)
-
-
-def _rounded(x, y, r=5):
-    """Inside a 32x32 square with corner radius r (pixel centres)."""
-    cx = min(max(x, r), N - 1 - r)
-    cy = min(max(y, r), N - 1 - r)
-    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r + 0.5
+LANTERN = [                                 # 16 wide, letters: ui_small.KEY
+    "......KKKK......",
+    ".....KffeeK.....",
+    ".....KeKKdK.....",
+    ".....KeKKdK.....",
+    "....KKKKKKKK....",
+    "...KffeeeddcK...",
+    "..KfeeeeedddcK..",
+    ".KKKKKKKKKKKKKK.",
+    "KffeeeeeedddddcK",
+    "KKKKKKKKKKKKKKKK",
+    ".KeKjjllllljKdK.",
+    ".KeKjllmmlljKdK.",
+    ".KeKjllmmlljKdK.",
+    ".KeKllmmmmllKdK.",
+    ".KeKllmmmmllKdK.",
+    ".KeKllmmmmllKdK.",
+    ".KeKjlmmmmljKcK.",
+    ".KdKjllmmlljKcK.",
+    ".KdKijlllljiKcK.",
+    "KKKKKKKKKKKKKKKK",
+    "KfeeeeeddddddccK",
+    ".KKddddddccccKK.",
+    "...KKKKKKKKKK..."]
 
 
 def draw() -> Image.Image:
-    px = [[CLEAR] * N for _ in range(N)]
-
-    def put(x, y, c):
-        if 0 <= x < N and 0 <= y < N:
-            px[y][x] = c
-
-    # Background tile: vertical night -> plum gradient, radial amber glow behind the lantern,
-    # 1 px ink rim and a lighter top edge.
-    for y in range(N):
-        for x in range(N):
-            if not _rounded(x, y):
-                continue
-            c = _blend(NIGHT, PLUM, y / (N - 1) * 0.55)
-            d = math.hypot(x - 15.5, y - 15.0)
-            glow = max(0.0, 1.0 - d / 14.0) ** 1.6
-            c = _blend(c, EMBER_D, glow * 0.9)
-            c = _blend(c, ORANGE, max(0.0, glow - 0.4) * 0.8)
-            put(x, y, c)
-    for y in range(N):
-        for x in range(N):
-            if px[y][x] == CLEAR:
-                continue
-            edge = any(
-                not (0 <= x + dx < N and 0 <= y + dy < N) or px[y + dy][x + dx] == CLEAR
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-            )
-            if edge:
-                put(x, y, INK)
-    for x in range(6, N - 6):
-        put(x, 1, DUSK)
-
-    # Two crossed blades (back layer), corner to corner.
-    def blade(sx, sy, dx):
-        # Steel from the hilt corner towards the opposite top corner.
-        for i in range(19):
-            x, y = sx + dx * i, sy - i
-            put(x, y, MIST if i % 5 else STONE_LL)
-            put(x + dx, y, STONE_L)
-            put(x - dx, y + 1, INK)
-        tip_x, tip_y = sx + dx * 19, sy - 19
-        put(tip_x, tip_y, BONE)
-        # Cross-guard and grip.
-        gx, gy = sx + dx * 3, sy - 3
-        for k in range(-2, 3):
-            put(gx + k, gy + k * dx, AMBER)
-        for i in range(1, 4):
-            put(sx - dx * i, sy + i, RUST)
-        put(sx - dx * 4, sy + 4, AMBER)
-
-    blade(6, 25, 1)
-    blade(25, 25, -1)
-
-    # Lantern (front): ring, cap, glass with flame, base.
-    cx = 15
-    for x in range(cx - 1, cx + 3):
-        put(x, 6, INK)
-    put(cx - 1, 7, INK)
-    put(cx + 2, 7, INK)
-    for x in range(cx - 3, cx + 5):
-        put(x, 8, INK)
-        put(x, 9, STONE_LL if x in (cx - 3, cx + 4) else STONE_L)
-    for x in range(cx - 4, cx + 6):
-        put(x, 10, INK)
-    for y in range(11, 20):
-        put(cx - 4, y, INK)
-        put(cx + 5, y, INK)
-        put(cx - 3, y, STONE_L)
-        put(cx + 4, y, STONE_L)
-        for x in range(cx - 2, cx + 4):
-            t = abs(x - (cx + 0.5)) / 3.0
-            put(x, y, _blend(CREAM, AMBER, min(1.0, t * 1.1 + (y - 11) / 20)))
-    # Flame.
-    for (x, y, c) in (
-        (cx, 13, ORANGE), (cx + 1, 13, ORANGE),
-        (cx, 14, ORANGE), (cx + 1, 14, AMBER), (cx, 15, AMBER), (cx + 1, 15, CREAM),
-        (cx, 16, CREAM), (cx + 1, 16, BONE), (cx + 1, 12, ORANGE),
-    ):
-        put(x, y, c)
-    for x in range(cx - 4, cx + 6):
-        put(x, 20, INK)
-        put(x, 21, STONE_L if x not in (cx - 4, cx + 5) else INK)
-    for x in range(cx - 3, cx + 5):
-        put(x, 22, INK)
-    # Crystal spark accents.
-    for (x, y, c) in ((7, 6, AQUA), (6, 7, CYAN), (8, 7, TEAL), (24, 9, AQUA), (25, 10, CYAN)):
-        put(x, y, c)
-
-    img = Image.new("RGBA", (N, N))
-    img.putdata([c for row in px for c in row])
-    return img
+    s = Spr(N)
+    tile = cut_box(s, 0, 0, N - 1, N - 1, 4)
+    s.put(tile, INK)
+    s.put(cut_box(s, 1, 1, N - 2, N - 2, 4), STONE[2])
+    wall = s.alpha & cut_box(s, 1, 1, N - 2, N - 2, 4)
+    s.put(wall & s.rect(1, 1, 30, 1), STONE[4])
+    arch = (s.ell(16, 15, 12, 13) & s.rect(0, 0, 31, 14)) | s.rect(4, 15, 27, 30)
+    # courses of the wall, then the arch stones with their joints
+    for y in (8, 15, 22, 29):
+        s.put(wall & s.rect(1, y, 30, y), STONE[1])
+    ring = (s.ell(16, 15, 14.6, 15.6) & s.rect(0, 0, 31, 14)) & wall
+    s.put(ring, STONE[3])
+    for a, b in (((16, 15), (1, 8)), ((16, 15), (7, 0)), ((15, 15), (24, 0)), ((15, 15), (30, 8))):
+        s.put(ring & s.line(a, b), STONE[1])
+    s.put(arch, INK)
+    s.put(arch & s.ell(16, 18, 11.6, 13), EMBER[0])       # what the lantern lights, in flat steps
+    s.put(arch & s.ell(16, 18.5, 9.8, 10.4), EMBER[1])
+    s.put(s.rect(14, 1, 17, 5), INK)                        # hook in the keystone
+    s.put(s.rect(15, 1, 16, 4), BRASS[2])
+    return art(LANTERN, x=8, y=5, base=s).image()
 
 
 def build(out_png: str) -> Image.Image:
