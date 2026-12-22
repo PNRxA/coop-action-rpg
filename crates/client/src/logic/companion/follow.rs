@@ -11,6 +11,11 @@ pub const TELEPORT: f32 = 220.0;
 pub const FIGHT_SECS: f32 = 2.5;
 /// Seconds its owner must stand still before it lies down.
 pub const DOZE_SECS: f32 = 30.0;
+/// A walker waits on the floor through its owner's jumps; it comes along through the air only when
+/// they are off the floor for longer than this...
+const HOP_SECS: f32 = 1.3;
+/// ...or farther from it than a double jump goes (px).
+const HOP_PX: f32 = 130.0;
 /// Longest a companion is away on an errand.
 const ERRAND_SECS: f32 = 2.2;
 /// An errand's spot is reached within this distance.
@@ -79,6 +84,8 @@ pub struct Follow {
     mood: Mood,
     /// Height a walker walks at: its owner's last floor.
     floor: f32,
+    /// Seconds its owner has been off the floor.
+    aloft: f32,
     /// Seconds its owner has stood still.
     still: f32,
     last_owner: V2,
@@ -108,6 +115,7 @@ impl Default for Follow {
             started: false,
             mood: Mood::Calm,
             floor: 0.0,
+            aloft: 0.0,
             still: 0.0,
             last_owner: V2::ZERO,
             pace: V2::ZERO,
@@ -198,8 +206,17 @@ impl Follow {
         };
         self.pace += (pace - self.pace) * (dt * 8.0).min(1.0);
         self.last_owner = o.feet;
-        // A walker stays on the floor its owner left, unless the owner is well above or below it.
-        if !o.airborne || (o.feet.y - self.floor).abs() > 40.0 || !self.started {
+        // A walker stays on the floor its owner left, unless that is a real journey through the air
+        // (a shaft, an updraft): then it comes along until they land.
+        if o.airborne {
+            self.aloft += dt;
+            if (o.feet.y - self.floor).abs() > HOP_PX {
+                self.aloft = self.aloft.max(HOP_SECS);
+            }
+        } else {
+            self.aloft = 0.0;
+        }
+        if !o.airborne || self.aloft >= HOP_SECS || !self.started {
             self.floor = o.feet.y;
         }
 
@@ -386,15 +403,20 @@ mod tests {
         f.step(&at(0.0, 100.0), false, DT, |_| true);
         let mut up = at(0.0, 70.0);
         up.airborne = true;
-        run(&mut f, &up, false, 0.4);
-        assert!(
-            (f.pos.y - 100.0).abs() < 1.0,
-            "stays down for a hop: {}",
-            f.pos.y
-        );
-        up.feet.y = 20.0;
+        // Hopping about on the spot, as high as a jump goes: it never leaves the floor.
+        for _ in 0..5 {
+            up.feet.y = 35.0;
+            run(&mut f, &up, false, 0.6);
+            assert!((f.pos.y - 100.0).abs() < 1.0, "in the air: {}", f.pos.y);
+            f.step(&at(0.0, 100.0), false, DT, |_| true);
+        }
+        // Landing on a ledge above: up it goes.
+        run(&mut f, &at(0.0, 35.0), false, 1.0);
+        assert!((f.pos.y - 35.0).abs() < 2.0);
+        // Carried off by an updraft: it comes along.
+        up.feet.y = -120.0;
         run(&mut f, &up, false, 1.0);
-        assert!((f.pos.y - 20.0).abs() < 2.0, "comes along on a climb");
+        assert!((f.pos.y + 120.0).abs() < 2.0, "left behind: {}", f.pos.y);
     }
 
     #[test]
