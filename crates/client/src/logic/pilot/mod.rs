@@ -719,9 +719,15 @@ impl Pilot {
                     *since += dt;
                     // (Not a foe the order names: those are waited for.)
                     // (A shooter needs time to find a line.)
-                    if *since > if archer { 10.0 } else { 6.0 }
-                        && !matches!(o.fight, Fight::Only(_))
-                    {
+                    // (On its way up through hollows it waits for their turns.)
+                    let patience = if nav.has_hollows() && !self.mover.no_route {
+                        30.0
+                    } else if archer {
+                        10.0
+                    } else {
+                        6.0
+                    };
+                    if *since > patience && !matches!(o.fight, Fight::Only(_)) {
                         self.ignored.push((t.id, 12.0));
                         self.fighting = None;
                         self.stats.gave_up += 1;
