@@ -676,7 +676,9 @@ impl Game {
             if let Some(a) = bent
                 && (f.pos - a.at).length() < 7.0
             {
-                dots.push((a.at, Dot::Lock));
+                // (The line leads a moving foe; the bracket marks the foe itself.)
+                let on = scene.targets.iter().find(|t| t.id == a.id);
+                dots.push((on.map_or(a.at, |t| t.center), Dot::Lock));
                 break;
             }
             // (The line past the second bounce is a guess nobody aims by.)
