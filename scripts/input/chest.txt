@@ -1,0 +1,60 @@
+# Smoke stage "market-input", second part: the friends' chest. Pat stands at it; Bea was here
+# before and left five starsteel in it.
+wait 7
+shot chest
+log open: keyboard, take: gamepad
+key W
+wait 1.2
+focus
+check take
+shot take
+pad 0
+wait 0.4
+focus
+pad 0
+wait 1.5
+shot taken
+log put in: keyboard, part of a stack
+key PageDown
+wait 0.4
+key Down
+wait 0.2
+key Down
+wait 0.2
+key Enter
+wait 0.4
+focus
+key Down
+wait 0.2
+key Enter
+wait 0.3
+check put
+shot put
+key Up
+wait 0.2
+key Enter
+wait 1.5
+log a gift: mouse and gamepad
+clickon Gift
+wait 0.5
+focus
+check gift
+shot gift
+pad 12
+wait 0.2
+pad 12
+wait 0.2
+focus
+pad 0
+wait 0.4
+focus
+pad 0
+wait 1.5
+clickon Log
+wait 0.4
+check log
+shot log
+pad 1
+wait 0.5
+log done
+quit

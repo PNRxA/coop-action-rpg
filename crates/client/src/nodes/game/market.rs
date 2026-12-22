@@ -550,7 +550,8 @@ impl Game {
                     let right = if self.market_asked(h.id) {
                         "asked".to_owned()
                     } else {
-                        h.from_name.clone()
+                        // (Whole in the details.)
+                        h.from_name.chars().take(10).collect()
                     };
                     let text = goods_text(&items, h.goods.coins);
                     let mut e = Entry::new(Key::Held(h.id), text, right);
@@ -595,18 +596,18 @@ impl Game {
                 }
             }
             _ => {
-                out.push(Entry::header(if ui.log.is_empty() {
-                    "Nobody has used the chest yet"
-                } else {
-                    "Newest first"
-                }));
-                let now = server_now();
+                if ui.log.is_empty() {
+                    out.push(Entry::header("Nobody has used the chest yet"));
+                }
+                // (The times as headings: a line has no room for one beside two names.)
+                let (now, mut last) = (server_now(), String::new());
                 for (i, l) in ui.log.iter().enumerate() {
-                    out.push(Entry::new(
-                        Key::Line(i),
-                        line_text(l),
-                        market::ago(l.at, now),
-                    ));
+                    let when = market::ago(l.at, now);
+                    if when != last {
+                        out.push(Entry::header(when.clone()));
+                        last = when;
+                    }
+                    out.push(Entry::new(Key::Line(i), line_text(l), ""));
                 }
             }
         }
@@ -1071,6 +1072,7 @@ impl Game {
         if t.t < 3.0 || ui.keeper != Keeper::Works {
             return;
         }
+        self.character.coins += std::mem::take(&mut t.coins);
         let busy = t.buy > 0
             || t.take > 0
             || t.collect
@@ -1090,7 +1092,6 @@ impl Game {
         if std::mem::replace(&mut t.beat, beat) == beat || t.t < 4.0 {
             return;
         }
-        self.character.coins += std::mem::take(&mut t.coins);
         let draft = |key: Key, count: u32, price: u32| Draft { key, count, price };
         let have = |c: &mut crate::logic::character::Character, item: u16, n: u16| {
             let _ = c.add_item(Item::new(item, n));
@@ -1143,10 +1144,14 @@ impl Game {
         self.open_station_here(screen);
         let ui = &mut self.rpg.market;
         if busy {
+            let now = server_now();
             ui.keeper = Keeper::Works;
             ui.me = PublicId(1);
             ui.filter.sort = market::Sort::Dearest;
             ui.goods = market::tour_goods();
+            for g in &mut ui.goods {
+                (g.at, g.until) = (now - 7200, now + 20 * 86_400);
+            }
             (ui.coins, ui.sold) = (123_456, 12);
             ui.sales = ui
                 .goods
@@ -1156,7 +1161,7 @@ impl Game {
                         item: serde_json::to_string(&g.item).ok()?,
                         price: g.price,
                         buyer_name: "Marzipan Tuppence".into(),
-                        at: 0,
+                        at: g.at,
                     })
                 })
                 .collect();
@@ -1168,12 +1173,13 @@ impl Game {
                         coins: 0,
                     },
                     from_name: g.seller_name.clone(),
+                    at: g.at,
                     ..Default::default()
                 })
             };
             ui.held = ui.goods.iter().filter_map(held).collect();
             let line = |(i, h): (usize, &Held)| ChestLine {
-                at: 0,
+                at: now - 1800 * i as u64,
                 who: PublicId(2),
                 name: "Marzipan Tuppence".into(),
                 act: [ChestAct::Put, ChestAct::Took, ChestAct::Gift][i % 3],

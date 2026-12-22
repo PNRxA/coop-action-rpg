@@ -3095,9 +3095,9 @@ PY
 stage_market-input() {
   start_server
   local C=(--connect="$URL" --world=mi --invulnerable) B
-  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bea --bot --route= --market-sell=101:1:90,963:1:70,901:4:30 --profile=mi-b >"$D/mb.log" 2>&1 &
+  gd --quit-after 9000 -- "${C[@]}" --zone=rootwound --name=Bea --bot --route= --market-sell=101:1:90,963:1:70,901:4:30 --chest-put=964:5 --profile=mi-b >"$D/mb.log" 2>&1 &
   B=$!
-  wait_log "$D/mb.log" "on offer 3 (ours 3)" 300 || fail "Bea put nothing up"
+  wait_log "$D/mb.log" "It is in the chest" 300 || fail "Bea put nothing up or in"
   # (She needn't be there.)
   stop_client "$B"
   gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at market)" --name=Pat --quest-give=955:9 --market-coins=50 --input-script="$ROOT/scripts/input/market.txt" --profile=mi-a >"$D/ma.log" 2>&1
@@ -3108,6 +3108,16 @@ stage_market-input() {
   grep -q "On offer now for " "$L" || fail "the keyboard put nothing up"
   grep -q "\[ui\] Market: Now for " "$L" || fail "the mouse did not change the price"
   grep -q "\[ui\] station closed: Market" "$L" || fail "the gamepad did not close the market"
+  # The chest: Bea's things in it, a part of a stack put in, a gift for her while she is away.
+  L="$D/mc.log"
+  gd --quit-after 9000 -- "${C[@]}" --zone=hub --quest-at="$(hub_at friends_chest)" --name=Pat --input-script="$ROOT/scripts/input/chest.txt" --profile=mi-a >"$L" 2>&1
+  grep -q "\[input\] done" "$L" || fail "the chest's input script did not finish"
+  grep -q "\[ui\] Market: Took Starsteel Ore x5 from the chest" "$L" || fail "the gamepad took nothing from the chest"
+  grep -q "\[ui\] Market: It is in the chest" "$L" || fail "the keyboard put nothing in"
+  grep -q "\[ui\] Market: Left for them" "$L" || fail "no gift was left"
+  ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues at the chest"
+  no_errors "$L" || fail "errors at the chest"
+  L="$D/ma.log"
   ! grep "\[ui-check\]" "$L" | grep -v " 0 issue" || fail "layout issues"
   no_errors "$L" || fail "errors in the scripted client"
   no_errors "$D/mb.log" || fail "errors in Bea"
