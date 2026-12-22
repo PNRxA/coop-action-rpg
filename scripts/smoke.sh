@@ -136,6 +136,8 @@ lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thou
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
+dev-character|180|core|developer tools: levels, items, kit, unlocks and quests set by commands; a snapshot brings everything back, also after a restart; automatic backup, export / import, test characters; god mode and one-hit kills in a fight; noclip through a wall
+dev-character-coop|180||developer tools with two players: the other one sees a changed level; loading a snapshot online reconnects with the old values
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
 "
 STAGE_GROUPS="core nightly full export perf measure"
@@ -2127,6 +2129,121 @@ stage_monkey-coop() {
   done
   grep -q "player joined: Monkey" "$D/m1.log" || fail "the clients never met"
   URL="" save_loads mk2 "$D/reload.log" || fail "a co-op monkey's save did not load cleanly"
+}
+
+stage_dev-character() {
+  local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  local SAVE="$UD/characters_devc/dora.json" ACCT="$UD/characters_devc.account.json"
+  # 1. Everything set by commands, kept in a snapshot, then changed again.
+  cat >"$D/set.dev" <<'DEV'
+kit 26
+level 31
+spend
+skill stride 12
+seals 77
+equip gloamreap_scythe legendary 40
+give copper_ore 30
+relic ember_wick
+unlock dye/void
+unlock map
+quest shardcrown active 2
+quest hammer_proof done
+wait 2 # (milestones reached by all that pay their coins)
+coins 4321
+snapshot save kept
+level 3
+coins 1
+empty_bag
+unlock all
+quest shardcrown none
+DEV
+  gd --quit-after 900 -- --solo --zone=hub --name=Dora --profile=devc --exec="$D/set.dev" >"$D/set.log" 2>&1
+  grep -q "\[dev\] your save is backed up: .snapshot load auto-" "$D/set.log" || fail "no automatic backup before the first cheat"
+  for want in "Combat level 31" "wearing .*Gloamreap Scythe (item level 40)" "30 x Copper Ore" "shardcrown: step 2/" "hammer_proof: done" "saved .kept.: Dora, level 31, hub" "1 coins" "shardcrown: not started"; do
+    grep -q "\[dev\] $want" "$D/set.log" || { grep "\[dev\]" "$D/set.log"; fail "set: no '$want'"; }
+  done
+  ! grep -q '"coins": 4321' "$SAVE" || fail "the changes after the snapshot were not saved"
+  # 2. After a restart the snapshot brings all of it back, and quitting doesn't undo it.
+  cat >"$D/load.dev" <<'DEV'
+snapshot load kept
+waitfor alive
+export kept
+import kept.snapshot.json copy
+snapshot delete kept
+snapshot list
+DEV
+  gd --quit-after 400 -- --solo --zone=hub --profile=devc --exec="$D/load.dev" >"$D/load.log" 2>&1
+  grep -q "loaded .kept.: Dora, Combat 31" "$D/load.log" || { grep "\[dev\]" "$D/load.log"; fail "the snapshot did not load"; }
+  grep -q "imported .copy.: Dora, level 31" "$D/load.log" || fail "export / import"
+  [ -f "$UD/dev_snapshots/copy/character.json" ] && [ ! -e "$UD/dev_snapshots/kept" ] || fail "the snapshot folders are wrong"
+  back() { # file what...
+    local f="$1"; shift
+    local w
+    for w in "$@"; do grep -q -- "$w" "$f" || fail "not restored: $w ($f)"; done
+  }
+  back "$SAVE" '"coins": 4321' '"seals": 77' '"ilvl": 40' '"shardcrown"' '"hammer_proof"'
+  # What only the later changes had must be gone, in the account too.
+  ! grep -q "the_draught_below" "$SAVE" || fail "the later story survived the load"
+  grep -q '"hoarder"' "$ACCT" && fail "the account kept what was unlocked after the snapshot"
+  # 3. Another start: still there; the automatic backup is the character from before it all.
+  gd --quit-after 300 -- --solo --zone=hub --profile=devc --console="quests; snapshot list; testsave veteran; waitfor alive; testsave fresh; waitfor alive; level 9; testsave fresh; waitfor alive; testsave mid; waitfor alive" >"$D/again.log" 2>&1
+  grep -q "character 'Dora' (combat 31 " "$D/again.log" || fail "the loaded level was lost on a restart"
+  grep -q "\[dev\] shardcrown: step 2/" "$D/again.log" || fail "the loaded quest state was lost on a restart"
+  grep -qE "\[dev\] auto-[0-9-]+: Dora, level 1, hub" "$D/again.log" || fail "the automatic backup is not the character as it was"
+  for w in "playing Dev Veteran" "playing Dev Fresh, Combat 1" "playing Dev Mid, Combat 20" "Session started (solo) as Dev Mid"; do
+    grep -q "$w" "$D/again.log" || { grep "\[dev\]" "$D/again.log"; fail "test save: no '$w'"; }
+  done
+  grep -q '"coins": 4321' "$SAVE" || fail "a test character wrote over a real one"
+  # 4. A fight without, then with god mode; every hit kills; tonics don't run out.
+  gd --quit-after 3600 -- --solo --bot --fight --zone=rootwound --respawn=5 --profile=devf \
+    --console="kit 30; wait 25; echo SAFE; god; heal; infinite; onehit; nocooldown; wait 25; cheats off; echo END" >"$D/fight.log" 2>&1
+  sed -n '1,/\[dev\] SAFE/p' "$D/fight.log" | grep -q "\[combat\] hurt by" || fail "nothing hit the bot without god mode (no comparison)"
+  sed -n '/\[dev\] SAFE/,/\[dev\] END/p' "$D/fight.log" >"$D/safe.log"
+  grep -q "\[dev\] END" "$D/safe.log" || fail "the fight did not finish"
+  grep -qE "\[combat\] (hurt by|died|downed)|\[effect\] me dot" "$D/safe.log" && fail "god mode let something through"
+  [ "$(grep -c "\[combat\] kill e=" "$D/safe.log")" -ge 2 ] || fail "one-hit kills: too few kills"
+  # 5. Noclip: the bot steers down into the ground; off, it stands somewhere free again.
+  gd --quit-after 1200 -- --solo --bot --zone=hub --profile=devn --console="noclip; wait 12; noclip off; wait 1; echo OUT" >"$D/noclip.log" 2>&1
+  grep -q "\[dev\] out of the wall at" "$D/noclip.log" || { grep -E "\[dev\]|\[status\]" "$D/noclip.log"; fail "noclip did not go through anything"; }
+  grep -q "\[dev\] OUT" "$D/noclip.log" || fail "noclip run did not finish"
+  for l in set load again fight noclip; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_dev-character-coop() {
+  start_server
+  local C=(--connect="$URL" --world=devc --zone=hub)
+  gd --quit-after 20000 -- "${C[@]}" --name=Watcher --profile=dcw >"$D/w.log" 2>&1 &
+  local W=$!
+  wait_log "$D/w.log" "\[net\] welcome" 200 || fail "the watcher never joined"
+  cat >"$D/a.dev" <<'DEV'
+waitfor welcome
+level 26
+wait 2 # (the level's milestones pay their coins)
+coins 555
+snapshot save online
+wait 2
+level 5
+coins 1
+wait 2
+snapshot load online
+waitfor welcome
+echo BACK
+DEV
+  gd --quit-after 20000 -- "${C[@]}" --name=Changer --profile=dca --exec="$D/a.dev" >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/w.log" "ally Changer combat 26 " 300 || fail "the new level was not seen"
+  wait_log "$D/w.log" "ally Changer combat 5 " 300 || fail "the second level was not seen"
+  wait_log "$D/a.log" "\[dev\] BACK" 300 || { grep "\[dev\]" "$D/a.log"; fail "the snapshot did not load online"; }
+  [ "$(grep -c "\[net\] welcome" "$D/a.log")" -eq 2 ] || fail "loading online did not reconnect"
+  wait_log "$D/w.log" "player left: Changer" 100 || fail "the watcher did not see the reconnect"
+  local n=0
+  until [ "$(grep -c "ally Changer combat 26 " "$D/w.log")" -ge 2 ]; do
+    sleep 0.2; n=$((n + 1))
+    [ "$n" -lt 150 ] || fail "the restored level was not seen"
+  done
+  stop_client "$A"; stop_client "$W"
+  grep -q '"coins": 555' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_dca/changer.json" || fail "the restored coins were written over"
+  for l in a w; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 cleanup() {

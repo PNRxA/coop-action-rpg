@@ -53,6 +53,8 @@ pub struct PlayerAvatar {
     blink_t: f32,
     /// Hit-stop: while set, the avatar holds its pose and velocity (the caller times it).
     pub frozen: bool,
+    /// Flying through walls at this speed (developer tools, `noclip`).
+    pub fly: Option<f32>,
     /// Downed (co-op): replicated as `AnimState::Downed`.
     pub downed: bool,
     flash_mat: Option<Gd<ShaderMaterial>>,
@@ -375,11 +377,21 @@ impl PlayerAvatar {
             self.swing_hits.clear();
         }
 
+        if let Some(speed) = self.fly {
+            let y = f32::from(i8::from(input.down) - i8::from(input.up || input.jump_held));
+            vel = V2::new(input.x, y) * speed;
+        }
+        let fly = self.fly.is_some();
         let mut base = self.base_mut();
         base.set_velocity(gv(vel));
-        base.move_and_slide();
-        let on_floor = base.is_on_floor();
-        let wall = if base.is_on_wall() {
+        if fly {
+            let to = base.get_global_position() + gv(vel) * dt;
+            base.set_global_position(to);
+        } else {
+            base.move_and_slide();
+        }
+        let on_floor = !fly && base.is_on_floor();
+        let wall = if !fly && base.is_on_wall() {
             let n = base.get_wall_normal();
             if n.x > 0.0 { -1 } else { 1 }
         } else {

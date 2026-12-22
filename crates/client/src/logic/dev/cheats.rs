@@ -39,6 +39,11 @@ impl Default for Cheats {
 }
 
 impl Cheats {
+    /// Nothing takes HP from the player (flying through walls would hit everything).
+    pub fn untouchable(&self) -> bool {
+        self.god || self.noclip
+    }
+
     /// The HUD's DEV marker: what is on (`None`: nothing).
     pub fn marker(&self) -> Option<String> {
         let mut v: Vec<String> = [

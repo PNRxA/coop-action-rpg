@@ -317,7 +317,7 @@ fn zone_args() -> ZoneArgs {
     a
 }
 
-fn progress_path(character_save: &std::path::Path) -> PathBuf {
+pub(super) fn progress_path(character_save: &std::path::Path) -> PathBuf {
     let user = ProjectSettings::singleton()
         .globalize_path("user://")
         .to_string();

@@ -198,7 +198,7 @@ pub fn check(spec: &Spec, line: &str, names: &Names) -> Result<Args, String> {
                     format!("{} (did you mean {}?)", d.noun(), near.join(" or "))
                 }),
             },
-            Kind::Text => Ok(Val::Str(t.to_owned())),
+            Kind::Text | Kind::TextLike(_) => Ok(Val::Str(t.to_owned())),
             Kind::Rest => unreachable!("handled above"),
         };
         match v {

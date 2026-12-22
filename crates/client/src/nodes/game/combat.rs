@@ -573,8 +573,12 @@ impl Game {
         }
     }
 
-    /// Test hook `--hit-mul`: scales our damage (fast boss runs in smoke tests).
+    /// Test hook `--hit-mul`: scales our damage (fast boss runs in smoke tests). The `onehit`
+    /// cheat: more than anything has.
     pub(super) fn test_hit_mul(&self, damage: i32) -> i32 {
+        if self.dev.cheats.one_hit {
+            return 999_999;
+        }
         match self.opts.hit_mul {
             Some(m) => ((damage as f32) * m).round().max(1.0) as i32,
             None => damage,
@@ -637,6 +641,7 @@ impl Game {
             || !s.player.bind().alive()
             || self.rpg.peaceful
             || self.opts.invulnerable
+            || self.dev.cheats.untouchable()
         {
             return false;
         }

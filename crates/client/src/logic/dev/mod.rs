@@ -4,11 +4,16 @@
 //! ([`parse`]), tab completion ([`complete`]), the names commands accept ([`names`]), the dev
 //! menu's rows (each one is a command line, [`menu`]), the cheats in effect ([`cheats`]), what
 //! the console remembers ([`store`]) and the generated command list of docs/DEVTOOLS.md
-//! ([`docs`]). What the commands do to the game is in `nodes/game/dev/`, next to each spec.
+//! ([`docs`]). For the commands themselves: names from the game's data and giving items
+//! ([`content`]), levels ([`grow`]), quest states ([`quest_setup`]), snapshots ([`snapshot`],
+//! [`test_saves`]), leaving `noclip` ([`fly`]). What the commands do to the game is in `nodes/game/dev/`, next to each spec.
 
 pub mod cheats;
 pub mod complete;
+pub mod content;
 pub mod docs;
+pub mod fly;
+pub mod grow;
 pub mod menu;
 mod menu_character;
 mod menu_debug;
@@ -20,8 +25,11 @@ mod menu_travel;
 mod menu_world;
 pub mod names;
 pub mod parse;
+pub mod quest_setup;
 pub mod registry;
+pub mod snapshot;
 pub mod store;
+pub mod test_saves;
 
 pub use cheats::Cheats;
 pub use names::Names;

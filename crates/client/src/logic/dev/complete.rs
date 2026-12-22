@@ -127,7 +127,7 @@ pub fn complete(line: &str, specs: &[Spec], names: &Names, aliases: &[String]) -
         }
     });
     let list: Vec<Named> = match arg.kind {
-        Kind::Name(d) => names.list(d, before.as_deref()).to_vec(),
+        Kind::Name(d) | Kind::TextLike(d) => names.list(d, before.as_deref()).to_vec(),
         Kind::NameOr(d, l) => {
             let mut v = words_of(l);
             v.extend_from_slice(names.list(d, before.as_deref()));

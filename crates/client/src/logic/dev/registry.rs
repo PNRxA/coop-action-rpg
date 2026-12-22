@@ -151,6 +151,8 @@ pub enum Kind {
     NameOr(Domain, &'static [&'static str]),
     /// Any one word or quoted text.
     Text,
+    /// [`Kind::Text`] that completes from a list (a name that may be new).
+    TextLike(Domain),
     /// Everything left on the line, as typed (last argument only).
     Rest,
 }
@@ -280,7 +282,7 @@ impl Spec {
                 Kind::Name(d) => d.noun().to_owned(),
                 Kind::NameOr(d, w) => format!("{} or {}", d.noun(), w.join(" / ")),
                 Kind::Word(w) => w.join(" / "),
-                Kind::OnOff | Kind::Text | Kind::Rest => continue,
+                Kind::OnOff | Kind::Text | Kind::TextLike(_) | Kind::Rest => continue,
             };
             v.push(format!("  {}: {what}", a.name));
         }

@@ -328,6 +328,7 @@ impl Game {
         if self.dev.forced_off {
             return;
         }
+        self.dev_restart_tick();
         self.dev_ui_tick(dt);
         self.dev_debug_tick(dt);
         self.dev_net_tick(dt);
@@ -346,6 +347,9 @@ impl Game {
     /// May the next queued command run (nothing waited for, no zone change under way)?
     fn dev_ready(&mut self, dt: f32) -> bool {
         if self.dev.queue.is_empty() && self.dev.wait.is_none() {
+            return false;
+        }
+        if self.dev.save.restart.is_some() {
             return false;
         }
         let busy = self.session.as_ref().is_some_and(|s| {
@@ -587,6 +591,108 @@ mod tests {
                 c.spec.name
             );
         }
+    }
+
+    /// Everything commands can name, without a game: the real lists where they come from data
+    /// alone, a made-up name for the others.
+    fn sample_names() -> Names {
+        use crate::logic::dev::Domain as D;
+        use crate::logic::dev::names::Named;
+        let mut n = Names::default();
+        for d in [
+            D::Zone,
+            D::Shrine,
+            D::Enemy,
+            D::Boss,
+            D::Event,
+            D::Trial,
+            D::Modifier,
+            D::Snapshot,
+            D::View,
+            D::Command,
+            D::Alias,
+        ] {
+            n.set(d, vec![Named::new("sample", "Sample").grouped("Group")]);
+        }
+        n.set_entries("sample", vec![Named::new("spawn", "Start")]);
+        crate::logic::dev::content::fill(&mut n);
+        n
+    }
+
+    /// The menu can only do what the console can: each row's line, whatever is picked in it,
+    /// is a command with arguments that pass.
+    #[test]
+    fn every_menu_row_is_a_command_that_parses() {
+        use crate::logic::dev::menu::{Control, TABS, rows};
+        let names = sample_names();
+        let mut full = View {
+            playing: true,
+            online: true,
+            zone: "sample".into(),
+            combat_level: 26,
+            boss_phases: 3,
+            bots: 1,
+            ..Default::default()
+        };
+        for q in crate::logic::quests::quests().quests.values() {
+            full.quest_steps.insert(q.id.clone(), q.steps.len());
+        }
+        let specs = specs();
+        let mut bad = Vec::new();
+        for view in [View::default(), full] {
+            for tab in TABS {
+                let mut keys = std::collections::BTreeSet::new();
+                for row in rows(tab, &names, &view) {
+                    if row.control == Control::Heading {
+                        continue;
+                    }
+                    if !keys.insert(row.key.clone()) {
+                        bad.push(format!("{tab:?}: two rows have the key `{}`", row.key));
+                    }
+                    let mut lines = vec![row.command()];
+                    match &row.control {
+                        Control::Number { min, max, .. } => {
+                            for at in [min, max] {
+                                let mut r = row.clone();
+                                if let Control::Number { value, .. } = &mut r.control {
+                                    *value = *at;
+                                }
+                                lines.push(r.command());
+                                r.adjust(if at == min { 1 } else { -1 });
+                                lines.push(r.command());
+                            }
+                        }
+                        Control::Choice { options, .. } => {
+                            for i in 0..options.len() {
+                                let mut r = row.clone();
+                                if let Control::Choice { at, .. } = &mut r.control {
+                                    *at = i;
+                                }
+                                lines.push(r.command());
+                            }
+                        }
+                        _ => {}
+                    }
+                    for line in lines {
+                        for cmd in parse::split_commands(&line) {
+                            let name = parse::words(&cmd)
+                                .first()
+                                .map(|w| w.text.clone())
+                                .unwrap_or_default();
+                            match specs.iter().find(|s| s.is(&name)) {
+                                None => bad.push(format!("{tab:?}: `{cmd}`: no such command")),
+                                Some(s) => {
+                                    if let Err(e) = parse::check(s, &cmd, &names) {
+                                        bad.push(format!("{tab:?}: `{cmd}`: {e}"));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad[..bad.len().min(20)].join("\n"));
     }
 
     /// docs/DEVTOOLS.md lists the table; `DEVTOOLS_WRITE=1 cargo test -p coop-client --lib
