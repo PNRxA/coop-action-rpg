@@ -55,6 +55,7 @@ menus.
 | `--bot` | Scripted input, for headless tests. |
 | `--bot --fight` | Bot seeks and fights enemies, revives allies. |
 | `--bot --route=2,1` | Bot walks to exit 2, then exit 1. `--route=` stays put. |
+| `--route-planned` | The route bot plans its way with the pilot's navigation (starting movement only) in every zone, not just those with water: jumps, planks, but no moving platforms. |
 | `--bot --route= --exit-tour` | Walk through every exit of every zone. |
 | `--waypoint-tour=hub,cinder_gate` | Light and fast-travel between waypoints. |
 | `--travel-to-ally` | After its route, bot uses the shrine menu to travel to an ally in another zone. |

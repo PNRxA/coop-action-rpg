@@ -196,6 +196,8 @@ struct RouteBot {
     /// Zones with water: planned with the player bot's navigation (`logic/pilot`), because
     /// walking straight at an exit ends in a lock's bed.
     planned: Option<Box<PlannedRoute>>,
+    /// `--route-planned`: plan like that in every zone.
+    plan_all: bool,
     exits: Vec<char>,
     next: usize,
     stuck_t: f32,
@@ -290,6 +292,7 @@ struct ExitTour {
 struct ZoneArgs {
     zone: Option<String>,
     route: Option<Vec<char>>,
+    route_planned: bool,
     shots: Option<PathBuf>,
     detail: bool,
     /// `--world-shots-zones=a,b`: only these zones.
@@ -325,6 +328,8 @@ fn zone_args() -> ZoneArgs {
                     .filter_map(|d| d.trim().chars().next())
                     .collect(),
             );
+        } else if arg == "--route-planned" {
+            a.route_planned = true;
         } else if let Some(v) = arg.strip_prefix("--zone-hop-after=") {
             a.hop_after = v.parse().ok();
         } else if let Some(v) = arg.strip_prefix("--pull-levers-after=") {
@@ -489,6 +494,7 @@ impl ZoneFlow {
             wet: Wet::default(),
             route: args.route.map(|exits| RouteBot {
                 exits,
+                plan_all: args.route_planned,
                 ..Default::default()
             }),
             tour,
@@ -2770,14 +2776,15 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
     out
 }
 
-/// The route bot in a zone with water: to the exit's arrival point (over a lever, if a gate it
+/// The route bot in a zone with water (`--route-planned`: in any): to the exit's arrival point (over a lever, if a gate it
 /// opens bars the way) as the pilot would go, riding the tides. `None`: not such a zone, or
 /// already at the exit (the simple walk does the last steps).
 fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     use crate::logic::pilot::{Keys, Order, Pilot, Skill, View, nav::Nav};
     let world = s.zone.world.clone();
     let zone = world.zone(&s.zone.zone_id)?;
-    let props = s.zone.props.as_ref().filter(|p| p.has_water())?;
+    let plan = s.zone.route.as_ref()?.plan_all;
+    let props = s.zone.props.as_ref().filter(|p| plan || p.has_water())?;
     let closed = props.closed_gate_cells();
     let (feet, vel, on_floor, swimming, facing, params) = {
         let p = s.player.bind();
@@ -2796,7 +2803,16 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     let time = s.time;
     let r = s.zone.route.as_mut()?;
     let exit = r.exits.get(r.next).and_then(|d| zone.exit(*d))?;
-    if (feet - exit.arrival).length() < 20.0 {
+    // (One falls in from an exit overhead: the way back starts on the floor under it.)
+    let (x, mut y) = (
+        (exit.arrival.x / 16.0) as i32,
+        (exit.arrival.y / 16.0) as i32 - 1,
+    );
+    while y + 1 < zone.height && !zone.standable(x, y + 1) {
+        y += 1;
+    }
+    let goal = V2::new(exit.arrival.x, (y + 1) as f32 * 16.0);
+    if (feet - goal).length() < 20.0 || feet.y < goal.y && exit.side == Side::Top {
         return None;
     }
     if r.planned
@@ -2805,7 +2821,11 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     {
         r.planned = Some(Box::new(PlannedRoute {
             zone: zone.id.clone(),
-            nav: Nav::new(zone, params, &closed),
+            nav: {
+                let mut nav = Nav::new(zone, params, &closed);
+                nav.sure = plan;
+                nav
+            },
             closed,
             pilot: Pilot::new(Skill::GOOD, 5, params),
             lever: None,
@@ -2816,7 +2836,7 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
     let p = r.planned.as_mut()?;
     if !p.looked && on_floor {
         p.looked = true;
-        if !p.nav.reaches(feet, exit.arrival) {
+        if !p.nav.reaches(feet, goal) {
             p.lever = props.levers_left().find(|l| p.nav.reaches(feet, *l));
             godot_print!(
                 "[zone] route bot: {} needs a lever first: {:?}",
@@ -2840,10 +2860,11 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         ..Default::default()
     };
     let order = Order {
-        go: Some((p.lever.unwrap_or(exit.arrival), 8.0)),
+        go: Some((p.lever.unwrap_or(goal), 8.0)),
         ..Default::default()
     };
     let k = p.pilot.tick(&view, &mut p.nav, &order);
+    if (r.t * 60.0) as i32 % 6 == 0 { godot_print!("[trace] {:.1} ({:.1},{:.0}) = {:.1},{:.1} v={:.0},{:.0} {}{}{}{} fl={on_floor}", r.t, feet.x, feet.y, feet.x/16.0, feet.y/16.0-1.0, vel.x, vel.y, if k.left {'L'} else {'-'}, if k.right {'R'} else {'-'}, if k.jump {'J'} else {'-'}, if k.dash {'D'} else {'-'}); }
     let was = std::mem::replace(&mut p.held, k);
     r.t += dt;
     Some(MoveInput {
@@ -2853,7 +2874,8 @@ fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
         jump_pressed: k.jump && !was.jump,
         jump_held: k.jump,
         dash_pressed: k.dash && !was.dash,
-        attack_pressed: (r.t % 0.5) < dt,
+        // (A swing at a wall throws one back: not on a way of close jumps.)
+        attack_pressed: !plan && (r.t % 0.5) < dt,
         attack_held: false,
         ..MoveInput::default()
     })
