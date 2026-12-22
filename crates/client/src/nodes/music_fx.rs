@@ -227,7 +227,11 @@ impl NotesInAir {
         let f = &mut self.notes[id];
         f.from = from;
         f.t = 0.0;
-        f.sway = if self.count % 2 == 0 { 1.0 } else { -1.0 };
+        f.sway = if self.count.is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
         let kinds = f.node.get_hframes().max(1);
         f.node.set_frame((self.count as i32).rem_euclid(kinds));
         let c = match (inst, octave(note)) {

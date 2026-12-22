@@ -71,6 +71,12 @@ raw input of `nodes/dev_input.rs`, never by Godot's focus. The dev menu's list h
 controls as fit and writes other text into them when it scrolls: use it as the model for lists
 of hundreds. The `DEV ...` marker of the cheats in effect sits above the quick bar.
 
+**With an instrument in hand** ([INSTRUMENTS.md](INSTRUMENTS.md)) a strip shows its keys (`nodes/music_hud.rs`,
+drawn by one control, redrawn when something changes; `strip_issues` is its layout check), in the middle of
+the bottom edge or at its right end when it would cover the player. The quick bar steps aside for it. The
+tune book and Jory's shelf (`game/music_book.rs`) are windows of the kit; every row has a key, so a list that
+changes while it is open keeps the chosen row.
+
 **Nameplates in a crowd** (`logic/nameplates.rs`, every 0.1 s): downed players and the nearest
 eight keep their names; a name that would overlap one already placed climbs up to two rows,
 else it hides (the health bar stays). Full names: the inspect panel and the party list.

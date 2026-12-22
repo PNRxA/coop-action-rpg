@@ -243,7 +243,7 @@ mod tests {
             let bar = next_bar(bpm, now);
             assert!(bar >= now && bar - now <= bar_ms(bpm));
             let beat = beat_at(bpm, bar);
-            assert!((beat - beat.round()).abs() < 1e-6 && (beat.round() as u64) % 4 == 0);
+            assert!((beat - beat.round()).abs() < 1e-6 && (beat.round() as u64).is_multiple_of(4));
             assert!(
                 (next_bar(bpm, bar) - bar).abs() < 1.0,
                 "a bar line is its own next"
