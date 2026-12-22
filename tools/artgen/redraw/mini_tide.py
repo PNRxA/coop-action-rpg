@@ -301,6 +301,297 @@ def diver_bubble_fx():
 
 
 # ---------------------------------------------------------------------------
+# The Salt Widow (64x80, anchor 32,79; box 20x52): a mourner grown out of salt, comb, veil and train
+# ---------------------------------------------------------------------------
+
+def _shard(p, a, b, w, bias=0.0, sh=0.72):
+    """A crystal of salt from a to its point b: a lit and a dark facet."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    d = math.hypot(dx, dy) or 1
+    n = (-dy / d * w, dx / d * w)
+    s_ = (a[0] + dx * sh, a[1] + dy * sh)
+    pts = [(a[0] - n[0], a[1] - n[1]), (s_[0] - n[0] * 0.95, s_[1] - n[1] * 0.95), b, (s_[0] + n[0] * 0.95, s_[1] + n[1] * 0.95), (a[0] + n[0], a[1] + n[1])]
+    m = p.poly(pts)
+    p.ring(m, SALT[1])
+    p.put(m, SALT[5 if bias > -0.1 else 4])
+    if n[0] < 0:
+        n = (-n[0], -n[1])
+    p.put(m & p.poly([(a[0] - n[0] * 1.5, a[1] - n[1] * 1.5), (s_[0] - n[0] * 1.5, s_[1] - n[1] * 1.5), b, (s_[0] - n[0] * 0.1, s_[1] - n[1] * 0.1), (a[0] - n[0] * 0.1, a[1] - n[1] * 0.1)]),
+          SALT[4 if bias > -0.1 else 3])
+
+
+def _lace(p, m, hem, k=0):
+    """Drapery of salt lace: long folds, a band of holes above the scalloped hem. hem: y of the hem at x (array)."""
+    X, Y = R.grid(p.w, p.h)
+    up = hem - Y
+    p.put(m & (up > 5) & (up < 7) & (np.floor(X + k) % 4 < 2), SALT[3])
+    p.put(m & (up > 1.8) & (up < 3), SALT[4])
+
+
+def _fingers(p, h, ang, spread, ln, far=False):
+    rm = dim(SALT) if far else SALT
+    p.ball(h[0], h[1], 2.2, 2.0, rm)
+    for k in (-1.0, 0.0, 1.0):
+        q = pol(h, ang + k * spread, 2.0)
+        t = pol(q, ang + k * spread * 1.25, ln * (1 - 0.12 * abs(k)))
+        m = p.taper(q, t, 1.0, 0.5)
+        p.ring(m)
+        p.put(m, rm[5])
+
+
+def widow(at=(31, 78), lean=0.0, nod=0.0, head=(0.0, 0.0), near=(39, 56), far=(41, 57), na=(-70, 12, 5), fa=(-75, 12, 5), veil=(0.0, 0.0), train=0.0, hot=0.0, comb=0.0, low=0.0,
+          wrap=0.0, crack=0, back=False, sm=None, drops=(), shards=(), f=0, face=True, spill=False, tall=1.0, grow=0.0, tag="widow"):
+    """near/far: hands; na/fa: (pointing, spread, length) of the fingers. veil: (how far its hem swings back, lifts).
+    low: how far she has sunk. wrap 0..1: the veil closed all round her. crack: 0..3 light in the seams."""
+    p = Q(64, 80)
+    if sm:
+        smear(p, *sm)
+    x0, y0 = at
+    hip = (x0 + 1, y0 - 24 + low)
+    B = loc(hip, lean)
+    nk = B(0.5, 15)
+    ho = (nk[0] + 1.6 + head[0], nk[1] - 6.4 + head[1])
+    H = loc(ho, lean * 0.5 + nod)
+    # the train, crusted over the ground
+    tl = 24 + train
+    tr = p.blob([(x0 + 4, 79.6), (x0 + 2, y0 - 8), (x0 - 8, y0 - 6), (x0 - tl * 0.62, y0 - 3.4), (x0 - tl, y0 - 1.0), (x0 - tl - 2, 79.6)])
+    p.form(tr, SALT, -0.12)
+    if grow:                                              # salt shooting up all round her
+        for qx, a, n in ((-7, 128, 30), (7, 52, 30), (-9, 156, 24), (9, 24, 24), (-3, 108, 40), (4, 72, 40)):
+            _shard(p, (x0 + qx, 76), pol((x0 + qx, 76), a, n * grow), 3.2 * min(1, grow + 0.2), -0.2 if abs(qx) < 5 else 0.0)
+    # comb: a tall plate of salt grown into uneven spikes, set high at the back of her head
+    for k, (u, a, n) in enumerate(((-7.0, 150, 7), (3.4, 74, 8), (-5.2, 126, 13), (1.4, 84, 14), (-2.0, 104, 23))):
+        o = H(u, 5.0)
+        _shard(p, o, pol(o, a - (lean * 0.5 + nod) + (a - 104) * comb * 0.45, n * tall), 2.7, -0.2 if k in (0, 2) else 0.0, 0.3)
+    pt = p.blob([H(-8.4, 3), H(-7.6, 7.4), H(-2, 9.6), H(3.6, 8.4), H(5.4, 4.4)])
+    p.form(pt, SALT, -0.08, radius=3)
+    # veil behind: from the comb over the back to the floor
+    vx, vl = veil
+    yb = 78.5 - vl
+    if not spill:
+        pts = [H(3.2, 7.6), H(-3.4, 8.4), H(-8.2, 2.5), (ho[0] - 9.6 - vx * 0.1, ho[1] + 11), (B(-8.5, 4)[0] - vx * 0.35, B(-8.5, 4)[1]), (x0 - 11 - vx * 0.7, y0 - 14 - vl * 0.5),
+               (x0 - 13.5 - vx, yb), (x0 - 7 - vx * 0.5, yb + 0.6), (x0 - 1, 78.5), (x0 + 4, y0 - 20), B(3, 13), H(4.4, 0)]
+        vm = p.blob(pts)
+        X, Y = R.grid(64, 80)
+        t = 0.60 + 0.030 * (X - (ho[0] - 6)) - 0.004 * (Y - ho[1]) + 0.17 * K.nsin((X + (Y - ho[1]) * 0.24 + vx * (Y - ho[1]) * 0.012) * 1.02)
+        p.tone(vm, SALT, t, th=(0.12, 0.36, 0.60, 0.90))
+        _lace(p, vm, np.full(X.shape, yb + 0.6) , f)
+    # far arm
+    if not wrap:
+        s2 = B(4.6, 12)
+        e2 = ik(s2, far, 9.5, 9.5, 1)
+        p.path([s2, e2, far], 2.1, 1.5, dim(MOURN))
+        _fingers(p, far, *fa, True)
+    # the gown: narrow, standing in a crust of salt
+    w = 1 + low * 0.045
+    g = p.blob([B(-5.4, 14.6), B(0, 16), B(5.4, 14.2), B(5.6, 8), B(4.0, 1.0), (x0 + 6.5 * w, y0 - 12 + low * 0.5), (x0 + 9.5 * w, y0 - 2), (x0 + 10 * w, 79.4), (x0 - 9.5 * w, 79.4), (x0 - 8 * w, y0 - 3),
+                (x0 - 6 * w, y0 - 13 + low * 0.5), B(-4.2, 1.0), B(-6.0, 8)])
+    p.form(g, MOURN, 0.06)
+    X, Y = R.grid(64, 80)
+    for q, k in ((-2.8, 0.09), (1.4, 0.0), (4.4, -0.10)):
+        fold = g & (np.abs(X - x0 - q - 0.5 + (Y - hip[1]) * k) < 0.55) & (Y > hip[1] + 4) & (Y < 74)
+        p.put(fold, MOURN[2])
+        p.put(R.shift(fold, 1, 0) & g, MOURN[5])
+    grow = 70.5 - 5.0 * np.round(np.abs(K.nsin(X * 0.62 + 0.8)), 6) - 2.5 * (X > x0 + 4)      # salt climbing from the hem
+    cr = g & (Y > grow)
+    p.tone(cr, SALT, 0.46 + 0.022 * (X - x0) + 0.16 * K.nsin((X - x0) * 0.8 + 1), outline=False, th=(0.16, 0.38, 0.62, 0.97))
+    p.put(cr & (Y < grow + 1.2), SALT[6])
+    p.put(g & (np.abs((hip[1] - Y) - 1.4 - (X - hip[0]) * math.tan(math.radians(-lean))) < 1.1), SALT[4])    # a cord of salt beads
+    br = p.poly([B(-1.2, 15), B(4.4, 14.4), B(2.4, 8.6)]) & g                                  # the collar
+    p.put(br, SALT[5])
+    p.put(br & ~R.shift(br, -1, 0), SALT[4])
+    if not spill:                                         # the far side of the veil falls past her cheek to the hip
+        fv = p.blob([H(3.0, 6.4), H(6.6, 3.0), H(7.4, -3), (B(7.4, 9)[0] - vx * 0.1, B(7.4, 9)[1]), (B(8.4, 0)[0] - vx * 0.2, B(8.4, 0)[1]), (B(5.6, -5)[0] - vx * 0.2, B(5.6, -5)[1]), B(4.0, 3), B(4.0, 13), H(3.0, -4)])
+        p.tone(fv, SALT, 0.40 + 0.02 * (X - x0), th=(0.12, 0.36, 0.60, 0.90))
+        p.put(fv & ~R.shift(fv, -1, 0) & (Y % 3 < 2), SALT[5])
+    # head
+    p.segment(H(-0.6, -3), nk, (2.0, 1.8, 2.2), SALT, bias=-0.25)
+    fm = p.blob([H(-4.6, 4.6), H(0, 6.4), H(4.4, 4.4), H(5.2, 0.4), H(4.0, -4.0), H(1.4, -7.4), H(-1.8, -5.4), H(-4.6, -0.8)])
+    hu, hv = p.xf(ho[0], ho[1], lean * 0.5 + nod)
+    p.tone(fm, SALT, 0.74 + 0.05 * hu + 0.02 * hv, th=(0.2, 0.42, 0.58, 0.97))
+    if face:
+        for u in (-0.4, 3.2):                             # two wet hollows and what runs from them
+            p.put(p.ell(*H(u, 0.4), 1.5, 2.1), OUT)
+            p.put(p.line(H(u, -1.8), H(u - 0.2, -5.0)) & fm, SALT[3] if hot < 0.5 else L_M)
+            if hot > 0:
+                p.put(p.ell(*H(u + 0.2, 0.0), 0.9, 1.1), L_M if hot < 0.5 else L_C if hot < 1 else L_W)
+            else:
+                p.dot(*H(u + 0.2, 0.0), L_D)
+    # veil in front: over the brow and down the near side
+    if spill:                                             # it has slipped from her and lies about her
+        sp = p.blob([B(-7, 13), B(-1, 14), B(-3, 4), (x0 - 4, y0 - 6), (x0 - 16, 79), (x0 - 25, 79), (x0 - 20, y0 - 7), (x0 - 12, y0 - 13 + low * 0.3)])
+        p.tone(sp, SALT, 0.55 + 0.02 * (X - x0 + 10) + 0.14 * K.nsin(X * 0.9 + Y * 0.3), th=(0.12, 0.36, 0.60, 0.90))
+        p.form(p.blob([H(-5.2, 2), H(-3.6, 7), H(1.5, 7.6), H(4.2, 5.4), H(0, 4.2), H(-3.2, -1)]), SALT, -0.15)   # her bare head
+    else:
+        fr = p.blob([H(5.6, 3.6), H(3.4, 7.6), H(-2.4, 8.2), H(-6.6, 4.0), H(-7.4, -3), B(-8.6, 9), B(-7.6, 1), (x0 - 9 - vx * 0.5, y0 - 13 - vl * 0.4), (x0 - 8.6 - vx * 0.7, y0 - 5 - vl * 0.7),
+                     (x0 - 5.6 - vx * 0.4, y0 - 7 - vl * 0.6), B(-3.4, -2), B(-3.6, 8), H(-4.0, -4.6), H(-3.4, 1.4), H(0.8, 4.4)])
+        p.tone(fr, SALT, 0.72 + 0.03 * (X - x0) - 0.005 * (Y - ho[1]), th=(0.12, 0.36, 0.60, 0.90))
+        ed = fr & ~R.shift(fr, -1, 0) & (Y > ho[1])          # scalloped lace along its edge
+        p.put(ed & (Y % 4 < 2), SALT[3])
+        p.put(p.line(H(-3.2, 1.6), H(1.0, 4.2)) | p.line(H(1.0, 4.2), H(5.2, 3.4)), SALT[6])
+        for u in (-3.0, 0.6, 3.6):
+            p.dot(*H(u, 3.0 + abs(u) * 0.1), SALT[3])
+    # near arm
+    if not wrap:
+        s1 = B(-3.8, 12)
+        e1 = ik(s1, near, 10, 10, -1 if back else 1)
+        p.path([s1, e1, near], 2.5, 1.7, MOURN)
+        c = (near[0] + (e1[0] - near[0]) * 0.22, near[1] + (e1[1] - near[1]) * 0.22)
+        p.ball(*c, 2.4, 2.4, SALT)                        # lace cuff
+        _fingers(p, near, *na)
+    else:                                                 # the veil closed round her: one pillar of salt
+        out = [H(4.6, 6.4), H(-3.4, 7.6), H(-7.6, 2.6), (x0 - 7.4, y0 - 40), (x0 - 9.8, y0 - 36), (x0 - 9.0, y0 - 22), (x0 - 11.4, y0 - 19), (x0 - 11.0, y0 - 8), (x0 - 14, 79.6),
+               (x0 + 13.6, 79.6), (x0 + 11.4, y0 - 11), (x0 + 9.2, y0 - 14), (x0 + 10.2, y0 - 31), (x0 + 8.0, y0 - 34), H(6.6, -5), H(7.2, 1.4)]
+        sh = p.poly(out)
+        p.ring(sh)
+        a1 = x0 - 3.6 + 1.2 * np.floor((Y - 20) / 13) % 3    # broken facets, light from the right
+        a2 = x0 + 4.4 - 1.6 * (np.floor((Y - 14) / 17) % 2)
+        p.put(sh, SALT[4])
+        p.put(sh & (X < a1), SALT[3])
+        p.put(sh & (X > a2), SALT[5])
+        p.put(sh & (np.abs(X - a1) < 0.6), SALT[2])
+        for x1, y1, x2, y2 in ((-9, -36, -3, -33), (-10, -20, -3, -23), (-3, -28, 4, -25), (3, -14, 11, -17), (-4, -11, 4, -8)):
+            ln_ = p.line((x0 + x1, y0 + y1), (x0 + x2, y0 + y2)) & sh
+            p.put(ln_, SALT[2])
+            p.put(R.shift(ln_, 0, 1) & sh, SALT[5])
+        lc = [H(5.6, 5.6), H(-2.8, 7.0), H(-6.8, 1.6), (ho[0] - 4, ho[1] + 9), (ho[0] + 1, ho[1] + 13), (ho[0] + 5.6, ho[1] + 8)]
+        vb = p.blob(lc) & sh                              # what is left of the lace over her bowed face
+        p.put(vb, SALT[5])
+        p.put(vb & (X < ho[0] - 2), SALT[4])
+        p.put(R.dilate(vb) & sh & ~vb, SALT[2])
+        p.put(vb & ~R.erode(R.erode(vb)) & R.erode(vb) & (Y > ho[1] + 2) & ((X + Y) % 4 < 2), SALT[3])
+        if face:
+            for u in (-0.6, 3.0):                         # her hollows show through it, faint
+                p.put(p.ell(*H(u, -0.6), 1.3, 1.6), SALT[3])
+        for qx, h, wd in ((-11, 9, 2.4), (11, 12, 2.6), (6, 6, 2.2), (-6, 5, 2.0)):
+            _shard(p, (x0 + qx, 79), (x0 + qx * 1.3, 79 - h), wd)
+    if crack:
+        col = (L_M, L_C, L_W)[min(crack, 3) - 1]
+        ln = [((ho[0] + 2, ho[1] - 6), (ho[0] - 1, ho[1] + 3), (ho[0] + 2, ho[1] + 9), (ho[0] - 2, ho[1] + 17)),
+              ((x0 + 6, y0 - 28), (x0 + 1, y0 - 22), (x0 + 3, y0 - 13), (x0 - 2, y0 - 7)),
+              ((x0 - 7, y0 - 24), (x0 - 4, y0 - 17), (x0 - 7, y0 - 9)), ((x0 + 8, y0 - 12), (x0 + 5, y0 - 6), (x0 + 7, y0 - 2))]
+        for pl in ln[:crack + 1]:
+            for a, b in zip(pl, pl[1:]):
+                c = p.cap(a, b, 0.9 if crack > 1 else 0.6) & p_alpha(p)
+                p.put(R.dilate(c) & p_alpha(p) & ~c, SALT[2])
+                p.put(c, L_D if crack == 1 else L_M)
+                if crack > 1:
+                    p.put(p.line(a, b) & p_alpha(p), col)
+    for x, y, a, n in shards:
+        _shard(p, pol((x, y), a + 180, n * 0.5), pol((x, y), a, n * 0.5), max(1.2, n * 0.2))
+    for x, y in drops:
+        _tear(p, x, y)
+    return p.done(True, tag)
+
+
+def p_alpha(p):
+    return p.rgba[..., 3] > 0
+
+
+def _tear(p, x, y, r=1.7):
+    m = p.ell(x, y, r, r) | p.poly([(x - r * 0.8, y - 0.4), (x, y - r * 2.4), (x + r * 0.8, y - 0.4)])
+    p.ring(m)
+    p.put(m, L_M)
+    p.put(p.ell(x + 0.2, y, r * 0.6, r * 0.6), L_W)
+
+
+def widow_frames():
+    W = widow
+    rest = [W(at=(32, 78), wrap=1, nod=4, f=i, hot=0, tag="widow rest", crack=0) for i in range(4)]
+    q = rest[2]                                           # the one sign of her: a tear gathers under the lace
+    q.put(q.rect(36, 41, 36, 42), L_M)
+    q = rest[3]
+    q.put(q.rect(36, 45, 36, 47), L_M)
+    idle = [W(nod=6 + n, head=(0, h), near=(40, 56 + h), far=(42, 55 + h), na=(-60, 14, 5), fa=(-50, 14, 5), veil=(v, 0), f=0) for n, h, v in ((0, 0, 0), (1, 0.6, 0.5), (3, 1.2, 1), (1, 0.6, 0.5))]
+    walk = [W(lean=5, nod=6, head=(0, (0, 0.6, 1, 0, 0.6, 1)[i]), at=(31, 78), near=(41 + (0, 1, 1, 0, -1, -1)[i], 56), far=(42 - (0, 1, 1, 0, -1, -1)[i], 55), na=(-55, 14, 5), fa=(-45, 14, 5),
+              veil=(3 + (0, 1.5, 3, 3, 1.5, 0)[i], (0, 1, 2, 2, 1, 0)[i]), train=(0, 2, 4, 5, 3, 1)[i]) for i in range(6)]
+    aw = [W(lean=-6, nod=4, near=(22, 42), far=(43, 50), na=(120, 22, 7), fa=(-30, 18, 6), back=True, veil=(-1, 0)),
+          W(at=(30, 78), lean=-12, nod=10, near=(13, 34), far=(44, 48), na=(120, 26, 10), fa=(-15, 20, 7), back=True, hot=0.6, low=2),
+          W(at=(30, 78), lean=-16, nod=16, near=(10, 27), far=(45, 47), na=(108, 30, 13), fa=(-8, 22, 8), back=True, hot=1, low=4, comb=0.5)]
+    a = [W(at=(31, 78), lean=24, nod=-6, near=(50, 56), far=(26, 60), na=(4, 16, 11), fa=(200, 14, 6), veil=(9, 6), hot=1, low=5, train=2, sm=((33, 52), 29, 27, 130, 6, 0.34, (SALT[6], SALT[3]))),
+         W(at=(31, 78), lean=30, nod=-10, near=(50, 63), far=(24, 58), na=(-14, 14, 11), fa=(190, 14, 6), veil=(12, 10), hot=1, low=7, train=3, sm=((33, 52), 29, 24, 70, -40, 0.28, (SALT[6], SALT[3]))),
+         W(at=(31, 78), lean=22, nod=-4, near=(48, 66), far=(30, 62), na=(-34, 12, 9), fa=(-120, 12, 5), veil=(6, 4), low=5, train=2)]
+    bw = [W(lean=-4, nod=-14, near=(41, 46), far=(44, 45), na=(70, 16, 5), fa=(60, 16, 5), hot=0.4),
+          W(lean=-8, nod=-30, head=(-1, 0), near=(41, 38), far=(46, 38), na=(84, 22, 6), fa=(64, 22, 6), hot=0.6, veil=(-3, 0), comb=0.3),
+          W(lean=-11, nod=-46, head=(-2, 0.6), near=(38, 32), far=(47, 34), na=(92, 26, 7), fa=(58, 26, 7), hot=1, veil=(-5, 0), comb=0.6, drops=((42, 22),))]
+    b = [W(lean=14, nod=4, near=(51, 38), far=(52, 47), na=(34, 26, 8), fa=(4, 24, 8), hot=1, veil=(7, 3), drops=((56, 22), (60, 34))),
+         W(lean=16, nod=8, near=(52, 42), far=(52, 50), na=(16, 26, 8), fa=(-10, 24, 8), hot=1, veil=(8, 4), drops=((49, 18), (59, 25))),
+         W(lean=10, nod=10, near=(49, 48), far=(49, 53), na=(-10, 20, 7), fa=(-30, 20, 6), veil=(4, 1))]
+    cw = [W(at=(32, 78), lean=0, nod=10, near=(28, 48), far=(39, 47), na=(60, 16, 6), fa=(120, 16, 6)),
+          W(at=(32, 78), wrap=0.5, nod=8, crack=1, grow=0.5),
+          W(at=(32, 78), wrap=1, nod=6, crack=3, comb=0.7, low=-1, grow=1.0)]
+    c_ = [W(at=(32, 78), lean=0, nod=-10, near=(14, 45), far=(50, 45), na=(160, 24, 11), fa=(20, 24, 11), back=True, veil=(8, 10), hot=1, comb=1.2,
+            shards=((7, 28, 130, 8), (56, 27, 50, 8), (5, 58, 190, 8), (59, 60, -10, 8), (22, 14, 110, 7), (46, 13, 70, 7))),
+          W(at=(32, 78), lean=2, nod=-8, near=(13, 49), far=(51, 49), na=(180, 22, 11), fa=(0, 22, 11), back=True, veil=(11, 12), hot=1, comb=1.0,
+            shards=((4, 22, 130, 5), (60, 21, 50, 5), (59, 68, -20, 6), (17, 8, 110, 5), (50, 7, 70, 5))),
+          W(at=(32, 78), lean=2, nod=0, near=(16, 53), far=(48, 53), na=(214, 18, 9), fa=(-34, 18, 9), back=True, veil=(6, 6), hot=0.6, comb=0.4),
+          W(at=(32, 78), lean=2, nod=4, near=(38, 58), far=(43, 56), na=(-60, 14, 5), fa=(-50, 14, 5), veil=(2, 1), hot=0.3)]
+    tired = [W(at=(29, 78), lean=20 + n, nod=20 + 2 * n, low=13, head=(2, 2), near=(44, 74), far=(49, 74), na=(-14, 20, 6), fa=(-8, 20, 6), spill=True, hot=0.4) for n in (0, 1, 2, 1)]
+    hurt = [W(lean=-14, nod=-20, near=(42, 40), far=(48, 44), na=(50, 30, 6), fa=(20, 30, 6), veil=(-4, 0), hot=1, shards=((52, 24, 40, 6), (56, 32, 10, 5))),
+            W(lean=-6, nod=-6, near=(42, 48), far=(45, 50), na=(10, 20, 5), fa=(0, 20, 5), veil=(-2, 0), hot=0.4)]
+    d0 = W(lean=-18, nod=-34, head=(-1, 1), near=(43, 34), far=(50, 42), na=(70, 34, 8), fa=(30, 30, 7), veil=(-4, 0), hot=1, crack=1, comb=0.8, shards=((54, 22, 40, 7), (16, 16, 120, 6), (58, 34, 10, 5)))
+    d1 = W(at=(30, 78), lean=14, nod=20, low=12, head=(2, 2), near=(43, 70), far=(48, 72), na=(-20, 20, 6), fa=(-10, 20, 6), hot=0.6, veil=(2, 0), shards=((52, 40, -40, 6), (12, 50, 200, 6)))
+    d2 = W(at=(30, 78), lean=20, nod=30, low=17, head=(3, 3), near=(44, 75), far=(50, 75), na=(-6, 20, 6), fa=(-4, 20, 6), hot=0.4, veil=(2, 0))
+    last = salted(d2)
+    seeds = ((16, 74, -3, 0, 0), (32, 72, 0, 0, 0), (26, 58, -6, -30, 0), (44, 54, 5, 64, 0), (50, 75, 3, 0, 0))
+    death = [d0, d1, d2] + fall(last, seeds, "widow", lights=((38, 46), (39, 28), (38, 12)))
+    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
+            ("tired", tired), ("hurt", hurt), ("death", death)]
+
+
+def salted(src):
+    """The same figure, all of salt: cloth, hollows and light gone over to crystal."""
+    p = Q(src.w, src.h)
+    p.rgba = src.rgba.copy()
+    for a, b in [(MOURN[i], SALT[(1, 2, 3, 3, 4, 5, 5)[i]]) for i in range(1, 7)] + [(L_D, SALT[2]), (L_M, SALT[3]), (L_C, SALT[3]), (L_W, SALT[4])]:
+        p.rgba[np.all(p.rgba == np.array(a, np.uint8), axis=-1)] = b
+    return p
+
+
+def widow_statue_fx():
+    """What she leaves standing: herself in salt (it stands where she stood: the cell is hers, cropped)."""
+    pose = dict(nod=8, near=(40, 56), far=(42, 55), na=(-60, 14, 5), fa=(-50, 14, 5), at=(32, 78), tall=0.52)
+
+    def cut(q):
+        c = Q(48, 64)
+        c.rgba[:] = q.rgba[16:80, 8:56]
+        return c.done(True, "statue")
+    stand = salted(widow(**pose))
+    crack = []
+    for k in (1, 2, 3):
+        q = salted(widow(**pose))
+        lit = widow(crack=k, **pose)
+        m = np.any([np.all(lit.rgba == np.array(c, np.uint8), axis=-1) for c in T.LIGHT] + [np.all(lit.rgba == np.array(L_D, np.uint8), axis=-1)], axis=0)
+        q.rgba[m] = lit.rgba[m]
+        crack.append(cut(q))
+    seeds = ((32, 72, 0, 0, 0), (22, 70, -7, 0, 0), (42, 72, 8, 0, 0), (24, 52, -9, -50, 0), (38, 54, 9, 50, 0), (33, 38, 4, 60, 3), (30, 24, -5, -70, 2))
+    br = []
+    for k, t in enumerate((0.3, 0.6, 0.85, 1.0)):
+        p = Q(64, 80)
+        T.shatter(p, stand.rgba, seeds, t, 79)
+        if k < 2:
+            p.under(p.ell(32, 50, 11 - k * 5, 15 - k * 6), (L_C, L_M)[k])
+        br.append(cut(p))
+    return [("stand", [cut(stand)]), ("crack", crack), ("break", br)]
+
+
+def widow_tear_fx():
+    """A tear of brine and light, shivering as it falls."""
+    out = []
+    for f in range(4):
+        p = Q(16, 16)
+        w = (0, 0.7, 0, -0.7)[f]
+        m = p.ell(8, 9.6, 3.9 + w * 0.4, 3.9 - w * 0.4) | p.poly([(4.8, 8.4), (8 + w, 1.4), (11.2, 8.4)])
+        p.ring(m)
+        p.put(m, SALT[5])
+        p.put(m & (R.grid(16, 16)[0] < 6.6), SALT[4])
+        p.put(p.ell(8, 10, 2.4, 2.4), L_M)
+        p.put(p.ell(8.3, 9.6, 1.5, 1.5), L_W)
+        out.append(p.rgba)
+    return [("fly", out)]
+
+
+# ---------------------------------------------------------------------------
 # Sluicejaw (96x64, anchor 48,63; box 48x34): a crab whose shell is a pair of lock gates
 # ---------------------------------------------------------------------------
 
@@ -616,8 +907,309 @@ def sluice_jet_fx():
     return [("fly", out)]
 
 
-ENEMIES = {"sluicejaw": rows(sluicejaw_frames), "divernought": rows(diver_frames)}
-ENEMY_FX = {"sluicejaw_jet": rows(sluice_jet_fx),
+# ---------------------------------------------------------------------------
+# The Figurehead (96x80, anchor 44,79; box 34x46): a carved woman dragging her broken prow like a shell
+# ---------------------------------------------------------------------------
+
+def _anchor(p, o, ang, s=1.0, chain_=False):
+    """An anchor held by its ring at o; ang: where the shank points (0 right, 90 up)."""
+    a = lambda u, v: (o[0] + s * (u * K.cos(math.radians(ang)) + v * K.sin(math.radians(ang))),  # noqa: E731
+                      o[1] - s * (u * K.sin(math.radians(ang)) - v * K.cos(math.radians(ang))))
+    arms = np.zeros((p.h, p.w), bool)
+    pts = [a(13.5 - 1.0, -9.4), a(17.5, -6.6), a(20.2, -2.6), a(20.8, 0), a(20.2, 2.6), a(17.5, 6.6), a(12.5, 9.4)]
+    for q, w in zip(pts, pts[1:]):
+        arms |= p.cap(q, w, 1.7 * s)
+    fl = np.zeros((p.h, p.w), bool)
+    for g in (-1, 1):                                     # the palms
+        fl |= p.poly([a(9.0, g * 10.4), a(15.2, g * 5.2), a(16.4, g * 10.6)])
+    shank = p.cap(a(3, 0), a(20, 0), 1.6 * s)
+    stock = p.cap(a(5.2, -6.2), a(5.2, 6.2), 1.4 * s)
+    r_ = p.ell(*a(0.4, 0), 2.9 * s, 2.9 * s)
+    m = arms | fl | shank | stock | r_
+    p.ring(m)
+    p.put(m, BRASS_R[4])
+    p.put(m & ~R.shift(m, 0, 1), BRASS_R[5])
+    p.put(m & ~R.shift(m, 0, -1), BRASS_R[3])
+    p.put(m & ~R.shift(m, 1, 0) & ~R.shift(m, 0, -1), BRASS_R[2])
+    p.put(p.ell(*a(0.4, 0), 1.2 * s, 1.2 * s), OUT)
+    p.put(fl & R.erode(fl), BRASS_R[5])
+    for g in (-1, 1):
+        p.put(p.ell(*a(5.2, g * 6.4), 1.3 * s, 1.3 * s), GOLD_R[4])
+    return a
+
+
+def _prow(p, o, tilt):
+    """The broken bow: strakes, a coral band under the rail, the torn end behind with ribs in the dark."""
+    H0 = loc(o, tilt)
+    H = lambda u, v: H0(u * 0.74 if u < 0 else u, v)  # noqa: E731
+    # the inside, seen through the torn end
+    ins = p.poly([H(-27, 31), H(-14, 34), H(-12, 2), H(-24, 3), H(-30, 14)])
+    p.ring(ins)
+    p.put(ins, OUT)
+    for u0, u1 in ((-28.5, -25), (-22.5, -20)):
+        p.path([H(u1, 32), H(u0 - 0.5, 20), H(u0 + 1, 10), H(u1 + 2, 3)], 1.2, 1.2, dim(OAK))
+    out = [H(-18, 35.2), H(-6, 35.2), H(6, 36.6), H(17, 40), H(19.4, 39), H(18.8, 30), H(16.6, 20), H(11.8, 10), H(3, 2.6), H(-8, 0), H(-20, 0.2),
+           H(-26, 2.0), H(-19, 5.4), H(-25, 9.0), H(-18.5, 12.6), H(-26, 16.4), H(-17, 20.4), H(-22.6, 24), H(-15.6, 28), H(-22, 31)]
+    m = p.poly(out)
+    U, V = p.xf(o[0], o[1], tilt)
+    sheer = 35.5 + 0.008 * np.clip(U + 6, 0, 40) ** 2
+    d = sheer - V                                         # depth under the rail
+    curve = d * (1 - 0.012 * np.clip(U - 2, 0, 20))
+    p.ring(m)
+    p.tone(m, OAK, 0.78 - 0.017 * d + 0.006 * U, outline=False, th=(0.10, 0.34, 0.66, 0.95))
+    p.put(m & (curve > 3) & ((curve - 3) % 5.6 < 0.95), OAK[2])
+    st = np.floor((curve - 3) / 5.6)
+    butt = (U + 7 * st) % 19
+    p.put(m & (curve > 9) & (butt < 0.9), OAK[2])
+    lo = m & (curve > 24.5)                               # tarred bottom
+    p.tone(lo, T.TAR_R, 0.62 - 0.02 * (d - 24) + 0.008 * U, outline=False)
+    p.put(m & (np.abs(curve - 24.5) < 0.6), T.TAR_R[5])
+    bd = m & (curve > 4) & (curve < 8.6)                  # the coral band, peeling
+    peel = (np.round(K.nsin(U * 0.55 + 0.4) + K.nsin(U * 0.23), 6) > 1.05)
+    p.put(bd & ~peel, PAINT[4])
+    p.put(bd & ~peel & (curve < 5.6), PAINT[5])
+    p.put(bd & ~peel & (U < -8), PAINT[3])
+    ra = m & (curve < 3)                                  # the rail
+    p.put(ra, OAK[5])
+    p.put(ra & (curve < 1.4), OAK[6])
+    # the stem post
+    stem = [H(18.8, 40), H(18.2, 30), H(15.8, 20), H(11, 10.4), H(3, 3.4), H(-8, 1.0)]
+    for a, b in zip(stem, stem[1:]):
+        p.put(p.cap(a, b, 1.5), OAK[5])
+    for a, b in zip(stem, stem[1:]):
+        p.put(R.shift(p.line(a, b), -1, 1), OAK[3])
+    for x, y, q in ((-12, 7, 2.0), (-8, 4.6, 1.6), (-3, 7.6, 1.5), (-15.5, 3.6, 1.5)):
+        T.barnacle(p, *H(x, y), q)
+    return H
+
+
+def _sprit(p, H, k=1.0):
+    """The snapped bowsprit over her head, a rag of rope on it."""
+    a, b = H(1, 34), H(40 * k, 56 * k + 34 * (1 - k))
+    p.limb(a, b, 2.7, 2.0, OAK)
+    d = (b[0] - a[0], b[1] - a[1])
+    n = math.hypot(*d) or 1
+    u = (d[0] / n, d[1] / n)
+    t = p.poly([(b[0] - u[1] * 2, b[1] + u[0] * 2), (b[0] + u[0] * 5 - u[1] * 1.6, b[1] + u[1] * 5 + u[0] * 1.6), (b[0] + u[0] * 1.4, b[1] + u[1] * 1.4),
+                (b[0] + u[0] * 3.4 + u[1] * 1.4, b[1] + u[1] * 3.4 - u[0] * 1.4), (b[0] + u[1] * 2, b[1] - u[0] * 2)])
+    p.ring(t)
+    p.put(t, WOOD5_R[5])
+    for q in (0.42, 0.78):
+        c = (a[0] + d[0] * q, a[1] + d[1] * q)
+        p.put(p.cap((c[0] - u[1] * 2.2, c[1] + u[0] * 2.2), (c[0] + u[1] * 2.2, c[1] - u[0] * 2.2), 1.2), WOOD5_R[5])
+    return a, b
+
+
+def _carved_head(p, o, deg, hot=0.0, mood="calm", sway=0.0):
+    a = loc(o, deg)
+    U, V = p.xf(o[0], o[1], deg)
+    # hair, carved in waves, swept back
+    hair = p.blob([a(1, 8.4), a(-5, 8), a(-9, 3), a(-9.5, -3), a(-12.5 - sway, -8), a(-16 - sway, -9.5), a(-14 - sway, -14), a(-8.5, -13.6), a(-3, -9), a(0, -4), a(4, 4)])
+    p.form(hair, GOLD_R, -0.02)
+    for k in (0.0, 4.2):
+        w = np.abs(V - 0.9 * U - 7.5 + k * 2.2 - 1.1 * K.nsin(U * 0.8)) < 0.7
+        p.put(hair & w & (U < -3), GOLD_R[3])
+    # neck
+    p.segment(a(-1.5, -3), a(-2.5, -11), (3.2, 2.9, 3.6), SHELL_R, bias=-0.2)
+    # face: a mask with a straight nose and a strong chin
+    f = p.blob([a(-4.6, 5.6), a(1.5, 7.2), a(5.6, 4.4), a(6.3, 0.8), a(6.0, -3.6), a(3.6, -7.4), a(0.6, -7.8), a(-3.6, -4.4), a(-5.2, 0.6)])
+    p.form(f, SHELL_R, 0.10, radius=5)
+    nose = p.poly([a(5.0, 2.2), a(8.0, -1.6), a(5.4, -2.2)])
+    p.under(R.dilate(nose), OUT)
+    p.put(nose, SHELL_R[5])
+    p.put(p.line(a(5.6, -2.4), a(6.8, -2.2)), SHELL_R[3])
+    p.put(p.ell(*a(0.4, -2.2), 1.7, 1.3), T.FLESH_R[5])   # a painted cheek
+    # peeled patch and the crack that runs down from it
+    p.put(p.poly([a(-4.6, 4), a(-1.2, 5), a(-2, 1.6), a(-4.6, 1)]) & f, OAK[5])
+    p.put((p.line(a(-2, 1.6), a(-1.2, -2)) | p.line(a(-1.2, -2), a(-2.4, -5))) & f, OAK[3])
+    ex, ey = a(3.0, 1.4)
+    if mood == "shut":
+        p.put(p.line(a(1.4, 0.9), a(4.8, 0.9)), OAK[2])
+    else:
+        e = p.ell(ex, ey, 2.3, 1.7, math.radians(deg))
+        p.put(e, OAK[2])
+        c = (L_M, L_C)[hot >= 0.5]
+        p.put(p.ell(ex + 0.4, ey, 1.3, 1.1, math.radians(deg)), c)
+        if hot >= 1:
+            p.put(e, L_C)
+            p.put(p.ell(ex + 0.4, ey, 1.2, 1.0), L_W)
+    p.put(p.line(a(1.0, 3.8), a(4.6, 3.0 if mood == "wrath" else 4.2)), OAK[2])
+    if mood == "wrath":
+        p.put(p.ell(*a(4.0, -4.7), 1.7, 1.6), WINE_R[2])
+    else:
+        p.put(p.line(a(3.0, -4.6), a(5.0, -4.4)), PAINT[4])
+        p.put(p.line(a(3.4, -5.4), a(4.6, -5.4)), PAINT[3])
+    # the crown: two turns of rope and its loose end
+    for k, (v, w) in enumerate(((6.4, 1.5), (9.2, 1.4))):
+        q = [a(-7.2 + k * 1.2, v - 1.6), a(-3, v + 0.8), a(2, v + 0.9), a(5.6 - k * 1.3, v - 1.3)]
+        rope(p, q, WOOD5_R, w)
+    return a
+
+
+def figurehead(at=(34, 78), tilt=0.0, lean=34.0, nod=-26.0, near=(62, 56), far=(70, 74), anch=-72.0, hot=0.0, mood="calm", bust=0.0, sm=None,
+               swirl=None, far_front=False, sway=0.0, splashes=(), bits=(), fold=False, open_hand=False, sprit=1.0, dx=-5, held_behind=False, tag="figurehead"):
+    """near / far: her hands. anch: where the anchor in the near hand points, or None."""
+    p = Q(106, 80)                                        # drawn on a wider sheet, then set into the cell
+    if sm:
+        smear(p, *sm)
+    H = loc(at, tilt)
+    W = H(12.5, 17)                                       # her waist, where she grows out of the stem
+    B = loc(W, lean)
+    nk = B(0.5, 17 + bust)
+    ha = lean + nod
+    ho = (nk[0] + K.sin(math.radians(ha)) * 9, nk[1] - K.cos(math.radians(ha)) * 9)
+    if swirl:                                             # the anchor whirled on its chain
+        (ax, ay), aa = swirl
+        chain(p, near, (ax, ay), 0)
+        _anchor(p, (ax, ay), aa, 0.72)
+    _sprit(p, H, sprit)
+
+    def arm(s, h, bk, r):
+        e = ik(s, h, 11, 11, bk)
+        sl, sk = (dim(PAINT), dim(SHELL_R)) if r else (PAINT, SHELL_R)
+        p.segment(e, h, (3.0, 3.3, 2.4), sk)
+        p.segment(s, e, (3.8, 4.6, 4.4), sl)
+        p.put(p.ell(*e, 2.0, 2.0), sl[3])
+        return e
+
+    def fist(h, r):
+        sk = dim(SHELL_R) if r else SHELL_R
+        if open_hand and not r:
+            for k in (-24, 0, 24):
+                p.path([h, (h[0] + 6 * K.cos(math.radians(k)), h[1] + 6 * K.sin(math.radians(k)))], 1.5, 0.9, sk)
+        p.ball(h[0], h[1], 3.6, 3.3, sk)
+        p.put(p.line((h[0] + 1, h[1] - 1), (h[0] + 1, h[1] + 1)), sk[3])
+    s2, s1 = B(4.6, 12.5 + bust), B(-4.0, 12.5 + bust)
+    if not far_front and not fold:
+        arm(s2, far, 1 if far[1] > s2[1] - 4 else -1, True)
+        fist(far, True)
+    _prow(p, at, tilt)
+    # carved gown: from the scrollwork at the stem to the bodice
+    g = p.blob([B(-6.6, 15 + bust), B(0, 17 + bust), B(6.4, 14.5 + bust), B(9.4, 9.5 + bust), B(6.8, 3.6), B(8.2, -3), B(5, -12), B(-1.6, -17), B(-6, -9), B(-7.4, -2), B(-6.0, 4), B(-7.6, 10)])
+    p.form(g, PAINT, 0.05)
+    U, V = p.xf(W[0], W[1], lean)
+    for q in (-2.4, 2.2):
+        p.put(g & (np.abs(U - q + 0.10 * (V + 2)) < 0.6) & (V < 1.5) & (V > -11), PAINT[3])
+    pl = p.poly([B(1.0, 0), B(5.2, 1), B(4.4, -5), B(2.2, -6)]) & g             # bare wood where the paint is gone
+    p.put(pl, OAK[5])
+    p.put(pl & ~R.shift(pl, 0, 1), OAK[4])
+    p.put(g & (np.abs(V - 2.6 + 0.02 * U * U) < 1.4), GOLD_R[4])                # girdle
+    p.put(g & (np.abs(V - 1.5 + 0.02 * U * U) < 0.5), GOLD_R[3])
+    ne = p.poly([B(-3.6, 17 + bust), B(4.2, 16.6 + bust), B(3.6, 11.5 + bust), B(0.6, 9.6 + bust)]) & g
+    p.put(ne, SHELL_R[4])
+    p.put(ne & (U > 1.5), SHELL_R[5])
+    sc = p.ell(*H(13.5, 11), 4.4, 4.4)                    # the scroll she grows from
+    p.tone(sc, GOLD_R, p.ball_t(*H(13.5, 11), 4.4, 4.4))
+    p.put(p.ell(*H(13.5, 11), 2.2, 2.2) & ~p.ell(*H(14.2, 11.6), 1.2, 1.2), GOLD_R[2])
+    if anch is not None and held_behind:
+        _anchor(p, near, anch)
+    _carved_head(p, ho, ha, hot, mood, sway)
+    if far_front:
+        arm(s2, far, 1 if far[1] > s2[1] - 4 else -1, True)
+        fist(far, True)
+    if anch is not None and not held_behind:
+        _anchor(p, near, anch)
+    if fold:
+        p.segment(s1, B(2, 4), (3.8, 4.2, 3.2), PAINT)
+        p.segment(B(2, 4), B(7.4, 10), (3.0, 2.8, 2.2), SHELL_R)
+        p.ball(*B(8, 10.4), 3.0, 2.8, SHELL_R)
+    else:
+        arm(s1, near, 1 if near[1] > s1[1] - 4 else -1, False)
+        fist(near, False)
+    for q in splashes:
+        splash(p, *q)
+    for x, y, a, n in bits:                               # splinters
+        c = (K.cos(math.radians(a)) * n, K.sin(math.radians(a)) * n)
+        m = p.poly([(x - c[0], y - c[1]), (x + c[1] * 0.4, y - c[0] * 0.4), (x + c[0], y + c[1]), (x - c[1] * 0.4, y + c[0] * 0.4)])
+        p.ring(m)
+        p.put(m, WOOD5_R[5])
+    c = Q(96, 80)
+    c.rgba[:, max(0, dx):] = p.rgba[:, max(0, -dx):max(0, -dx) + 96 - max(0, dx)]
+    return c.done(True, tag)
+
+
+def figurehead_frames():
+    F = figurehead
+    rest = [F(at=(38, 78), tilt=-5, lean=-52 - q, nod=-34 + q, fold=True, anch=None, mood="shut", sprit=0.6, sway=0, tag="fig rest") for q in (0, 0.5, 1, 0.5)]
+    idle = [F(lean=34 + b, nod=-26 - b, bust=b * 0.4, sway=s) for b, s in ((0, 0), (1, 0), (2, 1), (1, 1))]
+    walk = [F(at=(34 + (0, 1, 2, 2, 1, 0)[i], 78), tilt=(0, 2, 4, 3, 1, 0)[i], lean=34 + (4, 8, 4, 0, -4, 0)[i], nod=-28,
+              near=((64, 58), (60, 57), (57, 58), (58, 54), (64, 52), (67, 56))[i], far=((62, 75), (66, 71), (74, 71), (77, 75), (72, 75), (67, 75))[i],
+              anch=(-70, -76, -84, -70, -56, -60)[i], sway=(0, 1, 2, 1, 0, 0)[i]) for i in range(6)]
+    aw = [F(lean=20, nod=-16, near=(54, 34), far=(66, 74), anch=70),
+          F(tilt=-3, lean=6, nod=-4, near=(41, 33), far=(63, 72), anch=130, hot=0.6, mood="wrath", sway=-1),
+          F(tilt=-5, lean=-4, nod=8, near=(31, 36), far=(62, 71), anch=158, hot=1, mood="wrath", sway=-2)]
+    a = [F(tilt=4, lean=46, nod=-34, near=(68, 47), far=(70, 74), anch=12, hot=1, mood="wrath", sway=3, sm=((50, 52), 43, 40, 130, 14, 0.28)),
+         F(tilt=6, lean=56, nod=-44, near=(69, 62), far=(66, 75), anch=-14, hot=1, mood="wrath", sway=3, sm=((50, 52), 43, 34, 80, -28, 0.24), splashes=((86, 74, 0.4, 5, 8),)),
+         F(tilt=4, lean=50, nod=-38, near=(68, 63), far=(66, 75), anch=-20, sway=1)]
+    bw = [F(tilt=-8, lean=18, nod=-14, near=(42, 28), far=(68, 28), anch=2, dx=-4, held_behind=True, sprit=0.8),
+          F(at=(31, 77), tilt=-17, lean=4, nod=0, near=(34, 22), far=(62, 19), anch=4, dx=-1, held_behind=True, hot=0.6, mood="wrath", sprit=0.7),
+          F(at=(29, 76), tilt=-24, lean=-6, nod=12, near=(25, 21), far=(53, 16), anch=8, dx=3, held_behind=True, hot=1, mood="wrath", sprit=0.62, sway=-1)]
+    b = [F(at=(36, 78), tilt=9, lean=62, nod=-46, near=(66, 60), far=(74, 62), anch=-62, hot=1, mood="wrath", sway=4, splashes=((76, 76, 0.4, 9, 15),), bits=((54, 72, 30, 3), (88, 62, -40, 3))),
+         F(at=(36, 78), tilt=10, lean=66, nod=-48, near=(66, 61), far=(74, 63), anch=-60, hot=1, mood="wrath", sway=2, splashes=((76, 73, 0.9, 7, 15),), bits=((50, 66, 60, 3), (90, 54, -70, 3), (82, 50, 20, 3))),
+         F(at=(35, 78), tilt=6, lean=54, nod=-40, near=(66, 60), far=(72, 66), anch=-66)]
+    cw = [F(lean=22, nod=-16, near=(54, 27), far=(72, 56), anch=None, swirl=((72, 40), -60), sprit=0.8),
+          F(tilt=-3, lean=14, nod=-8, near=(49, 19), far=(74, 47), anch=None, swirl=((36, 13), 172), hot=0.6, mood="wrath", sprit=0.7, sm=((52, 18), 36, 9, 10, 170, 0.5)),
+          F(tilt=-4, lean=10, nod=-4, near=(46, 17), far=(76, 42), anch=None, swirl=((69, 13), 6), hot=1, mood="wrath", sprit=0.7, sm=((50, 16), 40, 11, 190, 352, 0.5))]
+    c_ = [F(at=(35, 78), tilt=5, lean=52, nod=-38, near=(78, 42), far=(64, 74), anch=None, hot=1, mood="wrath", sway=4, open_hand=True, sm=((54, 48), 34, 34, 90, 20, 0.2)),
+          F(at=(35, 78), tilt=6, lean=54, nod=-40, near=(78, 47), far=(70, 55), anch=None, hot=1, mood="wrath", sway=2, far_front=True),
+          F(at=(38, 77), tilt=10, lean=64, nod=-50, near=(72, 54), far=(82, 51), anch=None, hot=1, mood="wrath", sway=6, far_front=True, splashes=((16, 76, 0.5, 5, 9),)),
+          F(at=(38, 77), tilt=11, lean=66, nod=-52, near=(82, 52), far=(74, 55), anch=None, hot=1, mood="wrath", sway=7, far_front=True, splashes=((14, 75, 0.9, 5, 11),))]
+    tired = [F(at=(35, 78), tilt=7, lean=80 + q, nod=-10 + q * 2, near=(74, 72), far=(80, 75), anch=-3, mood="shut", sway=-3, far_front=True, bust=-1, tag="fig tired") for q in (0, 1, 2, 1)]
+    hurt = [F(tilt=-9, lean=8, nod=-24, near=(66, 40), far=(66, 60), anch=-40, hot=1, mood="wrath", sway=3, bits=((78, 30, 40, 3), (72, 22, -30, 2.4))),
+            F(tilt=-4, lean=22, nod=-22, near=(64, 50), far=(67, 68), anch=-60, mood="wrath", sway=1)]
+    d0 = F(at=(31, 78), tilt=-14, lean=-2, nod=-26, near=(66, 32), far=(64, 56), anch=-30, hot=1, mood="wrath", sprit=0.8, sway=3, bits=((80, 24, 40, 3), (70, 18, -30, 3), (18, 34, 60, 3)))
+    d1 = F(at=(34, 78), tilt=4, lean=58, nod=-20, near=(70, 64), far=(74, 75), anch=-24, mood="wrath", sway=0, bits=((86, 40, 50, 3), (10, 30, 20, 3)))
+    d2 = F(at=(35, 78), tilt=9, lean=84, nod=-8, near=(74, 74), far=(80, 75), anch=0, mood="shut", sway=-3, far_front=True, tag="fig d2")
+    seeds = ((14, 56, -4, -24, 0), (28, 66, -2, 0, 0), (40, 60, 3, 18, 0), (30, 46, -3, -36, 4), (58, 48, 6, 30, 2), (58, 66, 1, 0, 0), (74, 66, 2, 0, 0), (84, 74, 0, 0, 0))
+    death = [d0, d1, d2] + fall(d2, seeds, "figurehead", lights=((66, 50), (66, 34), (65, 18)))
+    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", a), ("b_windup", bw), ("b", b), ("c_windup", cw), ("c", c_),
+            ("tired", tired), ("hurt", hurt), ("death", death)]
+
+
+def figurehead_splinter_fx():
+    """Broken planking that heaves along the floor, its points forward."""
+    out = []
+    pl = ((4, 20, 8, 3.0), (9, 34, 12, 3.4), (14, 48, 15, 3.4), (17.5, 70, 11, 3.0))
+    for f in range(4):
+        p = Q(24, 16)
+        for k, (x, a, n, w) in enumerate(pl):
+            h = n + (0, 1.6, 0, -1.6)[(f + k) % 4]
+            u = (K.cos(math.radians(90 - a * 0.7)), -K.sin(math.radians(90 - a * 0.7)))
+            o = (x, 17.0)
+            q = [(o[0] - w * 0.6, o[1]), (o[0] + u[0] * h * 0.8 - w * 0.5, o[1] + u[1] * h * 0.8), (o[0] + u[0] * h * 1.02 + 0.6, o[1] + u[1] * h * 1.02),
+                 (o[0] + u[0] * h * 0.66 + w * 0.6, o[1] + u[1] * h * 0.66), (o[0] + w * 0.7, o[1])]
+            m = p.poly(q)
+            p.ring(m)
+            p.put(m, OAK[5])
+            p.put(m & ~R.shift(m, 1, 0), OAK[4])
+            p.put(m & ~R.shift(m, 0, 1), WOOD5_R[6])
+            if k == 2:
+                p.put(m & (np.abs(R.grid(24, 16)[1] - 9) < 1.3), PAINT[4])
+        for k in range(3):
+            x, y = 3 + (k * 7 + f * 4) % 19, 1 + (k * 2 + f) % 4
+            p.under(p.rect(x, y, x + 1, y), WOOD5_R[5])
+        p.rgba[0] = 0
+        p.tidy()
+        out.append(p.rgba)
+    return [("roll", out)]
+
+
+def figurehead_anchor_fx():
+    """The thrown anchor: flying flukes first, then stuck in the floor. The chain goes to its ring."""
+    fly, stuck = Q(24, 24), Q(24, 24)
+    _anchor(fly, (3.4, 12), 0, 0.88)
+    _anchor(stuck, (5.0, 4.6), -52, 0.95)
+    X, Y = R.grid(24, 24)
+    stuck.rgba[Y > 20.4 - 1.2 * K.nsin(X * 0.5)] = 0
+    for x, y, r in ((9, 21.4, 1.9), (13, 20.6, 2.3), (18, 21.2, 2.3), (22, 22, 1.2), (5.4, 22, 1.2)):
+        stuck.ball(x, y, r, r, WINE_R)
+    return [("fly", [fly]), ("stuck", [stuck])]
+
+
+ENEMIES = {"saltwidow": rows(widow_frames), "figurehead": rows(figurehead_frames), "sluicejaw": rows(sluicejaw_frames), "divernought": rows(diver_frames)}
+ENEMY_FX = {"saltwidow_tear": rows(widow_tear_fx), "saltwidow_statue": rows(widow_statue_fx),
+            "figurehead_splinter": rows(figurehead_splinter_fx), "figurehead_anchor": rows(figurehead_anchor_fx),
+            "sluicejaw_jet": rows(sluice_jet_fx),
             "divernought_silt": rows(diver_silt_fx),
             "divernought_bubble": rows(diver_bubble_fx)}
 ENEMY_GLOW = dict.fromkeys(ENEMIES, T.glow_overlay)
