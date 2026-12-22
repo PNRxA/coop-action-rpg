@@ -104,8 +104,9 @@ fn close_all(g: &mut Game) {
         f.boss = None;
     });
     g.dev_close();
-    g.close_menu();
+    // (Closing a station saves the account: the real one.)
     companions_back(g);
+    g.close_menu();
     g.close_station();
     g.close_pause();
     if g.dressing_is_open() {

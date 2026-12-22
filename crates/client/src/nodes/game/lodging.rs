@@ -1288,6 +1288,19 @@ impl Game {
     }
 
     /// The owner changed the room: save, redraw, tell visitors (rate-limited).
+    /// Another companion is out (or none): its owner's room shows who sleeps on the bed.
+    pub(super) fn lodging_companion_changed(&mut self, s: &mut Session) {
+        let out = self.character.appearance.style.companion;
+        if s.lodging.in_own()
+            && s.lodging
+                .shown
+                .as_ref()
+                .is_some_and(|sh| sh.companion != out)
+        {
+            self.lodging_changed(s);
+        }
+    }
+
     pub(super) fn lodging_changed(&mut self, s: &mut Session) {
         self.character.lodging.touch();
         self.save_character_soon();

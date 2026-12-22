@@ -307,7 +307,9 @@ impl Game {
     /// Fills the right half for the chosen companion.
     fn comp_details(&self, m: &mut Menu, right: &mut Gd<VBoxContainer>) {
         for mut c in right.get_children().iter_shared() {
-            right.remove_child(&c);
+            // (Not taken out of the tree here: a cell under the mouse would report the mouse
+            // leaving at once, back into the game we are in the middle of.)
+            c.call_deferred("hide", &[]);
             c.queue_free();
         }
         m.widgets.retain(|f, _| {
@@ -618,7 +620,8 @@ impl Game {
         m.focus = Focus::Comp(num);
         // (Leaving for another one drops a name half typed.)
         let was = std::mem::replace(&mut m.comp.num, num);
-        if was != num || m.comp.name.take().is_some() {
+        let dropped = m.comp.name.take().is_some();
+        if was != num || dropped {
             for (n, style) in [(was, "cell"), (num, "cell_hover")] {
                 if let Some(c) = m.widgets.get_mut(&Focus::Comp(n)) {
                     c.add_theme_stylebox_override("normal", &theme::piece_style(style));

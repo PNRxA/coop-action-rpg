@@ -298,6 +298,8 @@ impl Game {
         let mut c = std::mem::take(&mut self.character);
         self.account().sync_character(&mut c);
         self.character = c;
+        // (From the character select: another character may have renamed the companion.)
+        self.companion_reconcile();
         let draft = self.character.clone();
         self.dress = Some(Dressing {
             root: Control::new_alloc(),
@@ -364,7 +366,7 @@ impl Game {
         crate::logic::companion::bond::keep_name(acct, &appearance.style);
         let out = appearance.style.companion;
         crate::logic::companion::bond::dress(acct, &mut appearance.style, out);
-        self.econ_mark_dirty();
+        self.econ_save();
         let c = &mut self.character;
         c.appearance = appearance;
         c.wardrobe = draft.wardrobe.clone();

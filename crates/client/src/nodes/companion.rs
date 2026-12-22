@@ -321,7 +321,9 @@ impl Companion {
             feet,
             facing,
             mood,
-            airborne: matches!(anim, A::Jump | A::Fall | A::Dash | A::WallSlide),
+            // (A swing or a blow in mid-air has its own animation: ask the ground.)
+            airborne: matches!(anim, A::Jump | A::Fall | A::Dash | A::WallSlide)
+                || (self.fight_t > 0.0 && !floor_at(feet)),
         };
         self.reached |= self.follow.step(&owner, flying, dt, floor_at);
         self.tick_heart(dt);
@@ -398,6 +400,11 @@ impl Companion {
             s.set_flip_h(face < 0);
             s.set_frame(frame);
         }
+    }
+
+    /// Its owner fights in a way their animation doesn't tell (a bow, an ability).
+    pub fn note_fight(&mut self) {
+        self.fight_t = FIGHT_SECS;
     }
 
     /// Its voice, where it is.
@@ -525,6 +532,20 @@ impl Companion {
             self.follow.row,
             self.base().is_visible()
         )
+    }
+
+    /// The sheet of species `id` as a plain sprite facing right (someone not yet met, waiting).
+    pub fn waiting(id: &str) -> Option<Gd<Sprite2D>> {
+        let d = catalog().companions.iter().find(|e| e.id == id)?;
+        let rows = manifest().colours * Row::COUNT;
+        let mut s = sheet(&load(d.sheet.as_deref()?)?, rows);
+        if let Some(tex) = d.glow_path().and_then(load) {
+            // (Lit whatever the light, like the flame it is.)
+            let mut g = sheet(&tex, rows);
+            g.set_material(&super::lighting::unshaded_material());
+            s.add_child(&g);
+        }
+        Some(s)
     }
 
     /// A frame of the species' sheet, for menus (dressing room, inspect).

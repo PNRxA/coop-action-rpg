@@ -9,6 +9,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use coop_protocol::{ClientMsg, GameEvent, PlayerId};
+use godot::classes::Node2D;
 use godot::prelude::*;
 
 use super::{Game, Session};
@@ -17,6 +18,7 @@ use crate::logic::companion::{Act, Deed, Perk, Row, bond, perk};
 use crate::logic::cosmetic_catalog::{self, Extra, catalog, extra_unlocked};
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::math::V2;
+use crate::logic::zone::TILE;
 use crate::nodes::companion::Companion;
 use crate::nodes::{audio, theme};
 
@@ -27,11 +29,18 @@ const PROMPT_UNTIL: f32 = 6.0;
 /// How often drops, chests and the way on are looked at.
 const LOOK_EVERY: f32 = 0.25;
 
+/// Where the first companion waits (its quest's `reach` objective).
+const TRAIL_QUEST: &str = "candle_ends";
+const TRAIL_ZONE: &str = "mossgate_walk";
+const TRAIL_END: (i32, i32) = (47, 18);
+
 /// Companion state of a session.
 #[derive(Default)]
 pub(super) struct CompanionSession {
     /// "Up: pet Pip", while that is what Up does.
     pub prompt: Option<String>,
+    /// The wax trail of the first quest, while it is there: all of it, and the one who waits.
+    trail: Option<(Gd<Node2D>, Option<Gd<godot::classes::Sprite2D>>)>,
     /// Who the account had met when last looked (a new one is announced once).
     known: Option<BTreeSet<&'static str>>,
     known_t: f32,
@@ -118,10 +127,12 @@ impl Game {
     }
 
     fn companion_changed(&mut self) {
-        self.econ_mark_dirty();
+        // (At once: with a menu open a solo game stands still, autosave and all.)
+        self.econ_save();
         self.save_character_soon();
         if let Some(mut s) = self.session.take() {
             self.sync_character(&mut s);
+            self.lodging_companion_changed(&mut s);
             self.session = Some(s);
         }
     }
@@ -286,9 +297,32 @@ impl Game {
             });
             return;
         }
+        if s.player.bind().companion().is_some_and(|c| !c.is_visible()) {
+            s.toast("Asleep on its bed: let it be");
+            return;
+        }
         self.companion_act(s, Act::Called);
         s.companions.ask_way = true;
         godot_print!("[companion] called");
+    }
+
+    /// A quest brought a companion the account already has (another character's first one): it comes
+    /// along with this character too, if nobody else does.
+    pub(super) fn companion_again(&mut self, s: &mut Session, id: &str) {
+        let Some(e) = catalog().companions.iter().find(|e| e.id == id) else {
+            return;
+        };
+        if self.character.appearance.style.companion != 0 || !self.companion_put_out(e.num) {
+            return;
+        }
+        let who = self.companion_called(e.num);
+        s.rpg
+            .hud
+            .push(&format!("{who} comes along"), theme::COL_ACCENT);
+        audio::play(ev::COMPANION_FOUND);
+        self.save_character_soon();
+        self.sync_character(s);
+        self.companion_act(s, Act::Cheer);
     }
 
     /// Its owner pets it.
@@ -320,6 +354,15 @@ impl Game {
 
     pub(super) fn companions_tick(&mut self, s: &mut Session, dt: f32) {
         // Other players' companions: names go with their nameplates, or nothing at all.
+        if let Some((_, Some(sp))) = &mut s.companions.trail {
+            let frame = (s.time * Row::Idle.fps()) as i32 % 4;
+            sp.set_frame(frame);
+            for g in sp.get_children().iter_shared() {
+                if let Ok(mut g) = g.try_cast::<godot::classes::Sprite2D>() {
+                    g.set_frame(frame);
+                }
+            }
+        }
         s.companions.names_t -= dt;
         if s.companions.names_t <= 0.0 {
             s.companions.names_t = 0.1;
@@ -348,6 +391,10 @@ impl Game {
             let what = if asleep { "lies down" } else { "wakes" };
             let feet = s.player.bind().feet();
             godot_print!("[companion] {what}: {}", c.bind().describe(feet));
+        }
+        // (Shots and abilities don't show in the body's animation.)
+        if s.time - s.combat.last_fight_t < 0.2 || s.ranged.aiming() {
+            c.bind_mut().note_fight();
         }
         // It greets its owner after a journey.
         if s.companions.greet_t > 0.0 {
@@ -413,6 +460,58 @@ impl Game {
         self.companion_news(s, 0.0);
     }
 
+    /// *Candle Ends*: wax drips along the Mossgate Walk and, at their end, whoever left them, for
+    /// a character who is following the trail.
+    fn companion_trail(&mut self, s: &mut Session) {
+        let (x, y) = TRAIL_END;
+        let want = s.zone.zone_id == TRAIL_ZONE
+            && self
+                .character
+                .quests
+                .active
+                .get(TRAIL_QUEST)
+                .is_some_and(|p| p.step == 0);
+        if want == s.companions.trail.is_some() {
+            return;
+        }
+        if let Some((mut n, _)) = s.companions.trail.take() {
+            n.queue_free();
+            return;
+        }
+        let Some(root) = &mut s.zone.root else { return };
+        let mut trail = Node2D::new_alloc();
+        trail.set_name("WaxTrail");
+        for (i, tx) in (x + 3..s.level.width as i32 - 2).step_by(3).enumerate() {
+            let at = V2::new(tx as f32 * TILE + (i * 5 % 9) as f32, (y - 1) as f32 * TILE);
+            let Some(floor) = s.level.ground_below(at) else {
+                continue;
+            };
+            // A flat drop with a brighter top, wider or narrower.
+            let w = 3.0 + (i % 3) as f32;
+            for (dy, h, w, c) in [
+                (0.0, 1.0, w + 2.0, Color::from_rgb(0.80, 0.68, 0.48)),
+                (-1.0, 1.0, w, Color::from_rgb(0.98, 0.91, 0.72)),
+            ] {
+                let mut r = godot::classes::ColorRect::new_alloc();
+                r.set_color(c);
+                r.set_size(Vector2::new(w, h));
+                r.set_position(Vector2::new((at.x - w / 2.0).round(), floor + dy));
+                trail.add_child(&r);
+            }
+        }
+        let feet = crate::logic::zone::cell_feet(x, y);
+        let sprite = Companion::waiting("wickling").map(|mut sp| {
+            sp.set_position(crate::nodes::gv(feet));
+            // (Looking the way you come from.)
+            trail.add_child(&sp);
+            sp
+        });
+        trail.set_z_index(crate::nodes::zone_view::z::PROPS);
+        root.add_child(&trail);
+        godot_print!("[companion] a trail of wax in {TRAIL_ZONE}");
+        s.companions.trail = Some((trail, sprite));
+    }
+
     /// Announces companions the account has met since the last look, however they came (a quest, a
     /// boss, a drop, the forge, a friend's dev menu...).
     fn companion_news(&mut self, s: &mut Session, dt: f32) {
@@ -421,6 +520,7 @@ impl Game {
             return;
         }
         s.companions.known_t = 0.5;
+        self.companion_trail(s);
         let now: BTreeSet<&'static str> = catalog()
             .companions
             .iter()
@@ -467,6 +567,7 @@ impl Game {
             .pickups
             .iter()
             .filter(|p| p.body.delay <= 0.0 && p.body.grounded && !p.body.magnetised)
+            .filter(|p| !p.discarded)
             // (With a full bag it would bring the same thing for ever.)
             .filter(|p| match &p.drop {
                 crate::logic::loot::Drop::Item(it) => self.character.bag.can_fit(it),
@@ -544,11 +645,20 @@ impl Game {
         if !asked && (s.companions.guide_t > 0.0 || !(perk::GUIDE_AFTER..20.0).contains(&still)) {
             return;
         }
-        let Some((what, at)) = self.companion_way(s) else {
-            if asked {
-                s.toast("Nothing to show the way to: track a quest that names a place");
+        let (what, at) = match self.companion_way(s) {
+            Some((what, Some(at))) => (what, at),
+            Some((what, None)) => {
+                if asked {
+                    s.toast(format!("It is right here: {what}"));
+                }
+                return;
             }
-            return;
+            None => {
+                if asked {
+                    s.toast("Nothing to show the way to: track a quest that names a place");
+                }
+                return;
+            }
         };
         let feet = s.player.bind().feet();
         let spot = perk::guide_spot(feet, at);
@@ -568,7 +678,7 @@ impl Game {
 
     /// Where the tracked quest wants us, as a place in this zone: whoever or whatever it names
     /// here, else the passage that leads towards it.
-    fn companion_way(&mut self, s: &Session) -> Option<(String, V2)> {
+    fn companion_way(&mut self, s: &Session) -> Option<(String, Option<V2>)> {
         let cat = crate::logic::quests::quests();
         let world = &s.zone.world;
         let (def, goals) = self.with_quests(s, |q, w| {
@@ -599,13 +709,17 @@ impl Game {
             if let Some(npc) = &g.npc
                 && let Some(pos) = s.quests.npc_pos(npc)
             {
-                return Some((def.name.clone(), pos));
+                return Some((def.name.clone(), Some(pos)));
             }
             if let Some(at) = g.at
                 && g.homes.contains(&s.zone.zone_id)
             {
-                return Some((def.name.clone(), at));
+                return Some((def.name.clone(), Some(at)));
             }
+        }
+        // Somewhere about this zone (foes, a chest): no better than that.
+        if goals.iter().any(|g| g.homes.contains(&s.zone.zone_id)) {
+            return Some((def.name.clone(), None));
         }
         let exit = world.exit_towards(&s.zone.zone_id, |z| {
             goals.iter().any(|g| g.homes.iter().any(|h| h == z))
@@ -613,7 +727,7 @@ impl Game {
         let to = world
             .zone(&exit.target_zone)
             .map_or("", |z| z.name.as_str());
-        Some((format!("{} (by way of {to})", def.name), exit.arrival))
+        Some((format!("{} (by way of {to})", def.name), Some(exit.arrival)))
     }
 
     // -- where they come from -------------------------------------------------------------------
@@ -682,6 +796,9 @@ impl Game {
     pub(super) fn companions_zone_entered(&mut self, s: &mut Session) {
         crate::nodes::companion::set_ground(&s.level);
         s.companions.fetching = None;
+        s.companions.ask_way = false;
+        // (It went with the old zone.)
+        s.companions.trail = None;
         s.companions.greet_t = 1.2;
     }
 }
@@ -724,5 +841,22 @@ pub(super) fn names_tick<'a>(
             taken.extend(spot);
         }
         c.bind_mut().set_named(free);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The one who waits sits where the quest sends you.
+    #[test]
+    fn the_wax_trail_ends_at_the_quests_spot() {
+        use crate::logic::quests::data::ObjKind;
+        let q = crate::logic::quests::quests()
+            .quest(super::TRAIL_QUEST)
+            .expect("the first companion's quest");
+        assert!(q.steps[0].objectives.iter().any(|o| matches!(
+            &o.kind,
+            ObjKind::Reach { zone, x, y, .. }
+                if zone == super::TRAIL_ZONE && (*x, *y) == super::TRAIL_END
+        )));
     }
 }

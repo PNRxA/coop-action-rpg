@@ -20,6 +20,8 @@ pub(super) const POTION_COOLDOWN: f32 = 4.0;
 pub(super) struct Pickup {
     pub(super) body: PickupBody,
     pub(super) drop: Drop,
+    /// Thrown out of the bag on purpose: a fetcher leaves it.
+    pub(super) discarded: bool,
     node: Gd<Node2D>,
     look: vis::PickupLook,
 }
@@ -111,6 +113,7 @@ impl Game {
             s.world_root.add_child(&node);
             s.rpg.pickups.push(Pickup {
                 body: PickupBody::new(start, vel, delay),
+                discarded: false,
                 drop,
                 node,
                 look,
@@ -192,6 +195,7 @@ impl Game {
         s.world_root.add_child(&node);
         s.rpg.pickups.push(Pickup {
             body: PickupBody::new(start, V2::new(facing * 60.0, -120.0), DROPPED_DELAY),
+            discarded: true,
             drop: Drop::Item(item),
             node,
             look,

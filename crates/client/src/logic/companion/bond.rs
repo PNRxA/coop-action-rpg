@@ -217,7 +217,14 @@ pub fn reconcile(acct: &mut Account, look: &mut Appearance) {
         dress(acct, &mut look.style, 0);
         return;
     };
-    if !acct.companions.contains_key(&e.id) {
+    // (`dress` writes a bond of at least 1: 0 is a look from before bonds, whose name was the
+    // character's own. The first name any of them brings is kept.)
+    let old = look.style.companion_bond == 0 && !look.style.companion_name.trim().is_empty();
+    let named = acct
+        .companions
+        .get(&e.id)
+        .is_some_and(|b| !b.name.is_empty());
+    if !acct.companions.contains_key(&e.id) || (old && !named) {
         keep_name(acct, &look.style);
     }
     dress(acct, &mut look.style, num);
@@ -339,6 +346,29 @@ mod tests {
         // Nobody out: nothing left of the last one.
         dress(&acct, &mut look.style, 0);
         assert_eq!(look.style, Style::default());
+    }
+
+    /// Before bonds each character named its own: whoever is played first, no name is lost to an
+    /// unnamed one, and one taken off on purpose later stays off.
+    #[test]
+    fn an_old_name_survives_another_character_played_first() {
+        let mut acct = Account::default();
+        grant(&mut acct, "glow_moth");
+        let look = |name: &str| {
+            let mut l = Appearance::default();
+            l.style.companion = moth().num;
+            l.style.companion_name = name.into();
+            l
+        };
+        let (mut a, mut b) = (look(""), look("Pip"));
+        reconcile(&mut acct, &mut a);
+        reconcile(&mut acct, &mut b);
+        assert_eq!(b.style.companion_name, "Pip");
+        reconcile(&mut acct, &mut a);
+        assert_eq!(a.style.companion_name, "Pip");
+        acct.companions.get_mut("glow_moth").unwrap().name.clear();
+        reconcile(&mut acct, &mut b);
+        assert_eq!(b.style.companion_name, "", "the account's word counts now");
     }
 
     #[test]

@@ -338,6 +338,7 @@ impl INode for Game {
 
     fn exit_tree(&mut self) {
         self.save_character();
+        self.econ_flush();
         // Every background save is on disk before the game goes.
         crate::logic::savefile::flush();
         super::theme::release();
@@ -1189,6 +1190,7 @@ impl Game {
         drop(net); // sends Leave
         world_root.queue_free();
         self.save_character();
+        self.econ_flush();
         godot_print!("[game] session ended");
     }
 

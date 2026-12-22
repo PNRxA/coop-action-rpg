@@ -223,6 +223,13 @@ impl Game {
             format!("Lv{}", r.level)
         } else if n > 0 {
             format!("x{n}")
+        } else if r
+            .out
+            .cosmetic
+            .as_ref()
+            .is_some_and(|k| acct.cosmetics.contains(k))
+        {
+            "owned".to_owned()
         } else {
             "need".to_owned()
         };

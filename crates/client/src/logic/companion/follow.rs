@@ -76,6 +76,7 @@ pub struct Follow {
     /// Seconds since the row changed (its animation starts at the first frame).
     pub row_t: f32,
     started: bool,
+    mood: Mood,
     /// Height a walker walks at: its owner's last floor.
     floor: f32,
     /// Seconds its owner has stood still.
@@ -105,6 +106,7 @@ impl Default for Follow {
             row: Row::Idle,
             row_t: 0.0,
             started: false,
+            mood: Mood::Calm,
             floor: 0.0,
             still: 0.0,
             last_owner: V2::ZERO,
@@ -142,6 +144,7 @@ impl Follow {
     pub fn send(&mut self, to: V2) -> bool {
         if self.errand.is_some()
             || !self.started
+            || self.mood != Mood::Calm
             || self.row == Row::Sleep
             || (to - self.pos).length() > TELEPORT * 0.8
         {
@@ -179,6 +182,7 @@ impl Follow {
     /// (walkers only). Returns true on the tick it reaches an errand's spot.
     pub fn step(&mut self, o: &Owner, flying: bool, dt: f32, floor: impl Fn(V2) -> bool) -> bool {
         self.t += dt;
+        self.mood = o.mood;
         self.happy = (self.happy - dt).max(0.0);
         if (o.feet - self.last_owner).length() > 0.5 || o.mood == Mood::Fight {
             self.still = 0.0;
@@ -418,6 +422,8 @@ mod tests {
                 assert_eq!(f.row, Row::Sleep, "{m:?}");
                 assert!(f.pos.y.abs() < 1.0, "lies on the floor: {:?}", f.pos);
             }
+            run(&mut f, &mood(Mood::Fight), flying, 2.0);
+            assert!(!f.send(V2::new(50.0, 0.0)), "no errands in a fight");
             run(&mut f, &calm, flying, 2.0);
             assert_eq!(f.row, Row::Idle, "up again");
         }

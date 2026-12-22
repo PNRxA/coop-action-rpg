@@ -90,7 +90,8 @@ pub fn max_batch(c: &Character, acct: &Account, r: &Recipe) -> u32 {
     for (d, k) in &cost.items {
         n = n.min(c.bag.count_of(*d) / u32::from((*k).max(1)));
     }
-    if r.out.dye.is_some() {
+    // (A dye, a look or a companion is made once.)
+    if r.out.dye.is_some() || r.out.cosmetic.is_some() {
         n = n.min(1);
     }
     n.min(99)

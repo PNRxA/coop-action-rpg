@@ -1091,6 +1091,8 @@ impl Game {
             Effect::Companion(id) => {
                 if crate::logic::companion::bond::grant(self.account(), id) {
                     self.econ_mark_dirty();
+                } else {
+                    self.companion_again(s, id);
                 }
             }
             Effect::SkipOnboarding => {

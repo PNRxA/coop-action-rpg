@@ -438,6 +438,9 @@ impl RemotePlayer {
         }
         let p = self.base().get_global_position();
         if let Some(c) = &mut self.companion {
+            if s.aim != 0 {
+                c.bind_mut().note_fight();
+            }
             c.bind_mut()
                 .update(crate::logic::math::V2::new(p.x, p.y), s.facing, s.anim, dt);
         }
