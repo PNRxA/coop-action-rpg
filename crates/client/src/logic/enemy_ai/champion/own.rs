@@ -88,6 +88,10 @@ pub(super) trait Hooks: Sync {
             Vec::new()
         }
     }
+    /// The spot on the floor a leap or a plunge is marked at (default: where it is aimed).
+    fn lands(&self, b: &EnemyBrain) -> V2 {
+        b.aim
+    }
     /// A sheet row instead of the usual one.
     fn row(&self, _b: &EnemyBrain, _moving: bool) -> Option<&'static str> {
         None
@@ -187,4 +191,7 @@ pub(super) fn clip(b: &EnemyBrain, m: &MoveDef) -> Clip {
 }
 pub(super) fn sinks(b: &EnemyBrain) -> bool {
     hooks(b).sinks(b)
+}
+pub(super) fn lands(b: &EnemyBrain) -> V2 {
+    hooks(b).lands(b)
 }

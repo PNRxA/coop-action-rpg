@@ -712,7 +712,7 @@ pub fn danger(b: &EnemyBrain, feet: V2) -> Vec<Danger> {
             let l = f32::from(b.facing) * m.speed * m.time;
             vec![Danger::Line(V2::new(feet.x, y), V2::new(feet.x + l, y))]
         }
-        Pattern::Vault | Pattern::Plunge => vec![Danger::Spot(b.aim)],
+        Pattern::Vault | Pattern::Plunge => vec![Danger::Spot(own::lands(b))],
         Pattern::Barrage if up => {
             let from = b.muzzle(feet);
             vec![Danger::Line(from, from + (b.aim - from) * 1.4)]

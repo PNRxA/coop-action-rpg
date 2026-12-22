@@ -375,6 +375,9 @@ impl Hooks for Thread {
             _ => None,
         }
     }
+    fn lands(&self, b: &EnemyBrain) -> V2 {
+        b.aim + V2::new(0.0, LEGS)
+    }
     fn windup(&self, b: &mut EnemyBrain, _s: &Sense, _foes: &[V2]) {
         b.meter = 0;
     }

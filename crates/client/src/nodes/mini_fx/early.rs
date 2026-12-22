@@ -125,8 +125,7 @@ impl Extra for Ring {
         let b = f.b;
         let top = -b.size().y - 5.0;
         self.crown.set_visible(false);
-        let settled = matches!(b.mode, Mode::Chase | Mode::Recover);
-        if champion::engaged(b) && own::crown_ready(b) && settled {
+        if champion::engaged(b) && own::crown_ready(b) && b.mode == Mode::Chase {
             // An arrow head that points down at it.
             let y = top + (f.clock * 3.0).sin().round();
             let pts = [(-5.0, -6.0), (0.0, -1.0), (5.0, -6.0)];
@@ -204,7 +203,7 @@ struct Listen {
 impl Listen {
     fn new(parent: &mut Gd<Node2D>) -> Self {
         Self {
-            heard: std::array::from_fn(|_| line(parent, 1.0, 3)),
+            heard: std::array::from_fn(|_| line(parent, 2.0, 3)),
             ears: std::array::from_fn(|_| line(parent, 1.0, 5)),
         }
     }
@@ -267,7 +266,7 @@ const THREAD: f32 = 360.0;
 
 impl Thread {
     fn new(parent: &mut Gd<Node2D>) -> Self {
-        let lines = [(3.0, [30, 20, 30]), (1.0, [255, 214, 150])].map(|(w, [r, g, b])| {
+        let lines = [(3.5, [30, 20, 30]), (1.6, [255, 214, 150])].map(|(w, [r, g, b])| {
             let mut l = line(parent, w, crate::nodes::zone_view::z::TERRAIN - 1);
             l.set_z_as_relative(false);
             l.set_default_color(Color::from_rgba8(r, g, b, 255));
