@@ -21,6 +21,8 @@ key Down
 wait 0.2
 key Down
 wait 0.2
+key Down
+wait 0.2
 key Enter
 wait 0.4
 focus
