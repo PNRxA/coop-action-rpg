@@ -402,6 +402,11 @@ gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean p
 music `exploration_tide` and `boss_falselight`, the bed `ambience_tide_loop`, world `tide_bell`,
 `tide_rise`, `water_splash`, `water_kick`, and enemies `wicklure_*`, `ballast_*`, `knell_*`,
 `cuttle_*`, `oar_*` / `oarsman_death`, `choir_*`, `ferrymaster_throw`, `false_*` (the Falselight).
+Ranged combat (31 files in `player/`, 14 events, names in [RANGED.md](RANGED.md); 637 ElevenLabs credits;
+measured with `measure.py`, not auditioned): `bow_draw` (2), `bow_loose` (3), `arbalest_crank` (2),
+`arbalest_ready`, `arbalest_loose` (3), `sling_whirl_loop` (event `sling_whirl`), `sling_throw` (3), `stone_skip` (3),
+`stone_shatter` (2), `shot_hit_flesh` (3), `shot_hit_stone` (3), `shot_hit_shield` (2), `quiver_empty`,
+`quiver_refill` (2). Captioned: arbalest ready, quiver empty, a shot turned aside.
 The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
