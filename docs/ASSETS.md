@@ -314,7 +314,9 @@ when present (missing ones fall back to flat colours):
   `wheel_slot(_active).png`, `card(_selected).png` (save slots), `title_emblem.png`,
   `title_divider.png`. The title screen and character select reuse `menu_background.png`.
 - Fonts: `pixel_font_bold.png` and `pixel_font_outline.png` are imported as image fonts too
-  (`font_data_image`, like the regular one).
+  (`font_data_image`, like the regular one). Spacing and kerning are the `character_ranges` and
+  `kerning_pairs` lines of the `.import` files; `generate.py font` writes them, so change the
+  letters or pairs in `tools/artgen/redraw/ui_font.py`, not in the import dock.
 - Kit icons (`tools/artgen/kit_art.py`, appended to the atlas): `ability_<id>` badges (one per
   `abilities.json` entry, plus `ability_hearthmend`), `status_<id>` marks (also drawn 8×8 over
   heads in the world, so keep the silhouettes bold), `relic_<id>`, `lorestone`,

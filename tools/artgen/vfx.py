@@ -315,12 +315,12 @@ DIGIT_STYLES = [("damage", WHITE), ("crit", AMBER), ("heal", LIME), ("player_hur
 
 
 def damage_digits():
-    import font
-    cw, ch = 9, 10
+    from redraw import ui_font
+    cw, ch = ui_font.STYLES["outline"]
     sheet = np.zeros((len(DIGIT_STYLES) * ch, len(DIGIT_CHARS) * cw, 4), dtype=np.uint8)
     for r, (_, col) in enumerate(DIGIT_STYLES):
         for c, chh in enumerate(DIGIT_CHARS):
-            sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = font.render_glyph(chh, "outline", col)
+            sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = ui_font.cell(chh, "outline", col, centre=6)
     return sheet
 
 

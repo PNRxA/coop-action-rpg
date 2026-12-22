@@ -42,7 +42,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (ruins: `redraw/ruins_bg.py`) |
 | `props.py` | builds the prop sheets and `props.json`; still draws the merchant. Hub and ruins props are in `redraw/` |
 | `vfx.py` | slashes, sparks, dust, poof, heal, level-up, loot beams, impacts, damage digits |
-| `font.py` | 5x7 ASCII bitmap font (regular / bold / outline) for Godot image-font import |
+| `font.py`, `redraw/ui_font.py` | ASCII pixel fonts (5x7 regular / bold / outline, 7x10 large): the letters as text, and their spacing and kerning, written into the sheets' `.import` files |
 | `ui.py`, `ui2.py` | icons, 9-slice panels, slots, rarity frames, bars, tabs, tooltip, party frame, menu bg |
 | `ui_kit.py` | the UI kit: list rows, inset panel, HUD strip, toast, hint card, scrollbar, focus ring (`ui/kit/`, see docs/UI.md) |
 | `frontend_art.py` | input glyphs (key cap, gamepad buttons), HUD frame/portrait/badge, ability slot + cooldown mask, HUD icons, emote bubbles, chat bubble, save-slot cards, title emblem (`ui/frontend.json`) |

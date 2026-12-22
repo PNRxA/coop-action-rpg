@@ -328,10 +328,13 @@ def scene_crystal(root, out, sheets):
                 blit(S, fills[k][:, :min(8, n - x)], 30 + x, y0 + yy)
     font = load(os.path.join(root, "fonts/pixel_font_regular.png"))
 
+    advance = json.load(open(os.path.join(root, "fonts/fonts.json")))["pixel_font_regular"]["advances"]
+
     def text(s, x, y):
-        for i, chh in enumerate(s):
+        for chh in s:
             k = ord(chh) - 32
-            blit(S, _sheet_cell(font, 6, 8, k // 16, k % 16), x + i * 6, y)
+            blit(S, _sheet_cell(font, 6, 8, k // 16, k % 16), x, y)
+            x += advance[k]
     for i, nm in enumerate(("Mira", "Tobb", "Senn")):
         text(nm, 31, 6 + i * 27 + 4)
     bf = load(os.path.join(root, "ui/bar_frame.png"))

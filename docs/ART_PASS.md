@@ -40,7 +40,7 @@ A biome added on another branch is owned by the session that adds it.
 - `nodes/display.rs` draws `panel.png` with 6 px patch margins and a 5 px inset.
 - `nodes/theme.rs`: the high-contrast colours are literals, and a text-colour remap matches the
   exact `COL_DIM` / `COL_TEXT` values. `scripts/ui_contrast.py` keeps its own copy of the colours.
-- The large font (7x10) is derived from the 5x7 glyphs in `tools/artgen/font.py`.
+- The fonts are drawn letter by letter in `tools/artgen/redraw/ui_font.py`, the large one for its own size.
 - The feed box in `hud.rs` is 90 px high; captions (`captions.rs`) end at y = 226 and are 260 px wide.
 
 **caverns, cinderworks, galewell**: enemies' wind-up poses are held by the engine

@@ -315,9 +315,12 @@ for k, v in pm.items():
 info.append(f"props: {len(pm)}")
 
 # --- fonts -------------------------------------------------------------------
+import font as FO  # noqa: E402
+FULL = {k: FO.STYLES[k][0] for k in FO.STYLES}  # the old fixed advance: layouts are sized for it
 fm = jload("fonts/fonts.json")
 for k, v in fm.items():
     a = load(f"fonts/{k}.png")
+    style = k.removeprefix("pixel_font_")
     cw, ch = v["cell"]
     if a.shape[:2] != (v["rows"] * ch, v["columns"] * cw):
         errs.append(f"{k}: size")
@@ -328,6 +331,21 @@ for k, v in fm.items():
         has = a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, 3].any()
         if (chh != " ") != has:
             errs.append(f"{k}: glyph {chh!r} empty={not has}")
+        ink = (a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, :3] == 255).all(-1) & \
+            (a[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw, 3] == 255)
+        if chh in "gjpqy" and not ink[v["ascent"]:].any():
+            errs.append(f"{k}: {chh!r} has no descender")
+        if (chh.isdigit() or chh.isupper()) and ink[v["ascent"]:].any():
+            errs.append(f"{k}: {chh!r} goes below the baseline")
+        pen = v["advances"][i]
+        if not 0 < pen <= FULL[style] or ink[:, pen + ("outline" in style):].any():
+            errs.append(f"{k}: advance {pen} of {chh!r}: wider than the cell or narrower than the ink")
+    if len({v["advances"][v["char_order"].index(d)] for d in "0123456789"}) != 1:
+        errs.append(f"{k}: digits differ in width")
+    with open(os.path.join(ROOT, "fonts", k + ".png.import")) as f:
+        text = f.read()
+    if FO.import_text(style, text) != text:
+        errs.append(f"{k}: spacing in the .import file is stale (run generate.py font)")
 info.append(f"fonts: {len(fm)}")
 
 # --- ui singles ----------------------------------------------------------------
