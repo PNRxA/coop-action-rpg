@@ -35,7 +35,7 @@
     "wreckers_row": 54,
     "pearl_cellar": 55,
     "bell_deeps": 56,
-    "false_harbour": 58
+    "false_harbour": 58, "loose_stair": 59, "riggers_rest": 60, "upside_row": 61, "slack_lines": 62, "assay_room": 63, "long_plumb": 64, "great_balance": 66
   },
   "prices": {
     "gear_base": 40,

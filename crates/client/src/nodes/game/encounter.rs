@@ -366,6 +366,17 @@ impl Game {
             .fold(0.0, f32::max)
     }
 
+    /// How the zone's boss tips its arena (the Counterpoise), on every client from the boss's
+    /// replicated state: the weight in the zone's `hollow ... scale` (`logic/weight.rs`).
+    pub(super) fn enc_boss_tilt(&self, _s: &Session) -> Option<crate::logic::weight::Tilt> {
+        None
+    }
+
+    /// Weight a foe next to our player gives them (the Lodehulk), 0 if none does.
+    pub(super) fn enc_foe_weight(&self, _s: &Session, _feet: V2) -> f32 {
+        0.0
+    }
+
     /// Air pulling on our player from an inhaling boss (the Soughmother), on every client from
     /// the boss's replicated state.
     pub(super) fn enc_boss_air(&self, s: &Session, feet: V2) -> crate::logic::wind::AirCurrent {

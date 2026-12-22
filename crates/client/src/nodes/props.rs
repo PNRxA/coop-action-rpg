@@ -281,6 +281,8 @@ pub struct ZoneProps {
     props: Vec<Prop>,
     /// The zone's tides and floods (Slackwater).
     water: Vec<WaterBody>,
+    /// The zone's hollows (the Plumbless).
+    hollows: Vec<crate::logic::weight::Hollow>,
     /// Lever chars pulled by someone else (shared state); their gates open next tick.
     pending_pulls: Vec<char>,
 }
@@ -428,6 +430,7 @@ impl ZoneProps {
         Self {
             props,
             water,
+            hollows: crate::logic::weight::hollows(zone),
             pending_pulls: Vec::new(),
         }
     }
@@ -1038,6 +1041,11 @@ impl ZoneProps {
             .iter()
             .map(|w| w.water_at(feet, clock, flood))
             .fold(crate::logic::tide::Water::default(), |a, b| a.max(b))
+    }
+
+    /// How heavy a player at `feet` is (hollows, and a boss that tips its arena).
+    pub fn weight_at(&self, feet: V2, clock: f64, tilt: Option<crate::logic::weight::Tilt>) -> f32 {
+        crate::logic::weight::weight_at(&self.hollows, feet, clock, tilt)
     }
 
     /// Does this zone have any water? (Nothing to look up otherwise.)

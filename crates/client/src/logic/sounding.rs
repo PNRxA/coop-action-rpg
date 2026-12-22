@@ -486,6 +486,11 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
             | ObjKind::Gust { .. }
             | ObjKind::Updraft { .. }
             | ObjKind::Tide { flood: false, .. }
+            | ObjKind::Hollow {
+                pull:
+                    super::weight::Pull::Light | super::weight::Pull::Heavy | super::weight::Pull::Turn,
+                ..
+            }
             | ObjKind::Hidden
             | ObjKind::Deco(_)
             | ObjKind::Prop(_)

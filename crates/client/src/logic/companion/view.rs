@@ -30,6 +30,7 @@ pub fn place(e: &CosExtra) -> &'static str {
         Some(Biome::Foundry) => "Cinderworks",
         Some(Biome::Gale) => "Galewell",
         Some(Biome::Tide) => "Slackwater",
+        Some(Biome::Dusk) => "Plumbless",
         None => "Lanternrest",
     }
 }

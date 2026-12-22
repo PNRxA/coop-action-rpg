@@ -8,6 +8,7 @@ use coop_protocol::AnimState;
 
 use super::math::{Rect, V2, approach};
 use super::tide;
+use super::weight;
 
 /// Tunables, in pixels and seconds (base viewport is 640x360, tiles are 16px).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -220,6 +221,9 @@ pub struct Controller {
     pub air: super::wind::AirCurrent,
     /// Water around the player this tick (`logic/tide.rs`). Set by the game every tick.
     pub water: super::tide::Water,
+    /// How heavy the player is this tick: 1, or what a hollow makes of it (`logic/weight.rs`).
+    /// Set by the game every tick.
+    pub weight: f32,
     /// Pause before the next underwater kick.
     kick_t: f32,
     /// A ranged weapon is wielded: attack belongs to it (`logic/ranged.rs`), nothing swings.
@@ -278,6 +282,7 @@ impl Controller {
             dead: false,
             air: super::wind::AirCurrent::default(),
             water: super::tide::Water::default(),
+            weight: 1.0,
             kick_t: 0.0,
             ranged: false,
             drawn: false,
@@ -381,7 +386,10 @@ impl Controller {
         contacts: Contacts,
         mut vel: V2,
     ) -> (V2, StepEvents) {
-        let p = self.params;
+        let mut p = self.params;
+        // In a hollow everything falls slower or faster; the push of a jump is the same.
+        p.gravity *= self.weight;
+        p.max_fall *= weight::fall_share(self.weight);
         let mut ev = StepEvents::default();
 
         for t in [
@@ -544,6 +552,7 @@ impl Controller {
             * self.speed_mul
             * self.status_speed
             * self.aim_speed
+            * weight::run_share(self.weight)
             * wade
             + push;
         let accel = if contacts.on_floor {
@@ -666,10 +675,11 @@ impl Controller {
 
     /// Fastest fall right now (water breaks a fall).
     fn fall_cap(&self) -> f32 {
+        let cap = self.params.max_fall * weight::fall_share(self.weight);
         if self.water.is_dry() {
-            self.params.max_fall
+            cap
         } else {
-            self.params.max_fall.min(tide::SINK * 1.3)
+            cap.min(tide::SINK * 1.3)
         }
     }
 
@@ -926,6 +936,38 @@ mod tests {
         };
         let (d, _) = c.step(DT, &dash, GROUND, g);
         assert!(d.x < -200.0, "dash ignores the wind: {d:?}");
+    }
+
+    #[test]
+    fn weight_changes_how_high_and_how_fast_but_not_how_hard() {
+        let jump = |weight: f32| {
+            let mut c = Controller {
+                weight,
+                ..Default::default()
+            };
+            let (mut v, mut y, mut top, mut fastest) = (V2::ZERO, 0.0f32, 0.0f32, 0.0f32);
+            for i in 0..600 {
+                let input = MoveInput {
+                    jump_pressed: i == 0,
+                    jump_held: true,
+                    ..Default::default()
+                };
+                let on = Contacts {
+                    on_floor: i == 0,
+                    wall: 0,
+                };
+                (v, _) = c.step(1.0 / 60.0, &input, on, v);
+                y -= v.y / 60.0;
+                top = top.max(y);
+                fastest = fastest.max(v.y);
+            }
+            (top / 16.0, fastest)
+        };
+        let (plain, light, heavy) = (jump(1.0), jump(weight::LIGHT), jump(weight::HEAVY));
+        assert!((3.1..3.5).contains(&plain.0), "{plain:?}");
+        assert!((7.4..8.1).contains(&light.0), "{light:?}");
+        assert!((1.8..2.2).contains(&heavy.0), "{heavy:?}");
+        assert!(light.1 < 165.0 && heavy.1 > plain.1, "{light:?} {heavy:?}");
     }
 
     #[test]

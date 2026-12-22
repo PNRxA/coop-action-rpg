@@ -345,6 +345,11 @@ impl PlayerAvatar {
         self.controller.water = water;
     }
 
+    /// How heavy the player is (hollows; 1 = as ever).
+    pub fn set_weight(&mut self, weight: f32) {
+        self.controller.weight = weight;
+    }
+
     /// Carried by deep water right now.
     pub fn swimming(&self) -> bool {
         self.controller.swimming(self.contacts)

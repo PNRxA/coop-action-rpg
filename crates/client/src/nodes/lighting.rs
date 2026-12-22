@@ -254,6 +254,8 @@ pub fn biome_ambient(biome: Biome, hub: bool) -> Color {
         Biome::Gale => Color::from_rgba(0.5, 0.56, 0.62, 1.0),
         // The Slackwater: sunless green-black air over the drowned lights.
         Biome::Tide => Color::from_rgba(0.44, 0.52, 0.48, 1.0),
+        // The Plumbless: an orchid dusk that comes from below.
+        Biome::Dusk => Color::from_rgba(0.56, 0.47, 0.6, 1.0),
     };
     if hub {
         // The town is kept brighter: lamps everywhere, a safe place.
@@ -356,6 +358,26 @@ fn deco_light(biome: Biome, name: &str, at: Vector2) -> Option<Source> {
             LightSize::Small,
         )
         .flicker(0.03),
+        // Plumbless: pale starlight in every lamp, nothing burns.
+        (Biome::Dusk, "lantern") => Source::new(
+            at,
+            Color::from_rgba(1.0, 0.95, 0.76, 1.0),
+            0.8,
+            LightSize::Medium,
+        )
+        .flicker(0.02),
+        (Biome::Dusk, "crystal") => Source::new(
+            at,
+            Color::from_rgba(0.92, 0.84, 1.0, 1.0),
+            0.5,
+            LightSize::Small,
+        ),
+        (Biome::Dusk, "mushrooms") => Source::new(
+            at,
+            Color::from_rgba(1.0, 0.92, 0.72, 1.0),
+            0.45,
+            LightSize::Small,
+        ),
         (Biome::Crystal, "lantern") => Source::new(
             at,
             Color::from_rgba(0.6, 0.85, 1.0, 1.0),
@@ -946,6 +968,36 @@ fn biome_emitters(biome: Biome) -> Vec<Emitter> {
                 direction: Vector2::new(-1.0, 0.1),
                 spread: 25.0,
                 scale: (1.0, 1.0),
+                glow: false,
+                twinkle: false,
+            },
+        ],
+        Biome::Dusk => vec![
+            // Far lights on their way up, hardly moving.
+            Emitter {
+                amount: 26,
+                lifetime: 10.0,
+                color: Color::from_rgba(1.0, 0.95, 0.78, 0.9),
+                end: Color::from_rgba(1.0, 0.95, 0.78, 0.0),
+                gravity: Vector2::new(0.0, -0.6),
+                velocity: (1.0, 5.0),
+                direction: Vector2::new(0.0, -1.0),
+                spread: 60.0,
+                scale: (1.0, 1.0),
+                glow: true,
+                twinkle: true,
+            },
+            // Stone dust that has forgotten which way to fall.
+            Emitter {
+                amount: 30,
+                lifetime: 8.0,
+                color: Color::from_rgba(0.82, 0.74, 0.9, 0.5),
+                end: Color::from_rgba(0.82, 0.74, 0.9, 0.0),
+                gravity: Vector2::ZERO,
+                velocity: (2.0, 8.0),
+                direction: Vector2::new(1.0, 0.0),
+                spread: 180.0,
+                scale: (1.0, 2.0),
                 glow: false,
                 twinkle: false,
             },

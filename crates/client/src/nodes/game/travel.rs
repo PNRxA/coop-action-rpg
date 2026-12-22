@@ -2135,6 +2135,14 @@ impl Game {
         }
         s.player.bind_mut().set_air(air);
         self.tick_water(s, feet, clock, flood);
+        let tilt = self.enc_boss_tilt(s);
+        let weight = s
+            .zone
+            .props
+            .as_ref()
+            .map_or(1.0, |p| p.weight_at(feet, clock, tilt))
+            .max(self.enc_foe_weight(s, feet));
+        s.player.bind_mut().set_weight(weight);
         for ev in events {
             self.on_prop_event(s, ev);
         }
