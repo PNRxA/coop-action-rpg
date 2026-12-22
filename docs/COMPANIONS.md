@@ -151,6 +151,6 @@ Numbers are saved, sent and in outfit codes (at most 31): never reorder.
 Unit tests in `logic/companion` (following, errands, fights, sleep, bond levels, records, perks and
 no double counting), `crates/protocol` (v19 bytes), `tests/save_compat.rs` (golden save with bonds).
 Smoke stages: `companion-quest`, `companion-travel`, `companion-coop` (names, colours, a late
-joiner), `companion-fetch`, `companion-pilot`. Dev tools: `companion` in the console
+joiner), `companion-fetch`, `companion-pilot`, `companion-tab` (the menu tab with keys, gamepad, mouse). Dev tools: `companion` in the console
 ([DEVTOOLS.md](DEVTOOLS.md)); `--companion=wickling:Pip:2:bow:10` at launch
 ([DEVELOPMENT.md](DEVELOPMENT.md#launch-flags)).

@@ -113,7 +113,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
 - **Bounty board**: three daily notices (defeat N of a kind, party kills count; bring N of a
   material; open N chests), seeded like the shop; up to 3 active; rewards coins, XP and a
   material.
-- **Compendium** (character menu -> Collection): items found, gear looks and dyes, foes
+- **Compendium** (character menu -> Compendium): companions met, items found, gear looks and dyes, foes
   defeated, zones found, milestones with permanent rewards (dyes, titles, stash rows, coins) and
   **titles** (pick one on the character sheet; they show under your nameplate).
 - **Materials** drop by enemy kind (`enemies.json` ids, with tables for every kind including

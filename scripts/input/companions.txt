@@ -1,0 +1,93 @@
+# Smoke stage "companion-tab": character menu -> Companions with real keys, then a gamepad, then
+# the mouse. A Wickling was met a moment ago (--console) and is at home. Windowed for screenshots:
+#   xvfb-run -a godot --rendering-driver opengl3 --path godot -- --solo \
+#     --console="unlock companion/wickling" --input-script=scripts/input/companions.txt --input-shots=/tmp/tab
+wait 4.0
+key I                # character menu
+wait 0.6
+key PageUp           # round to the last tab: Companions
+wait 0.4
+focus
+key Down             # the one we have met
+wait 0.3
+focus
+key Left             # its neighbour, not met yet
+wait 0.3
+shot unmet
+focus
+key Right
+wait 0.3
+key Enter            # on to what can be done with it
+wait 0.3
+focus
+key Enter            # Take out
+wait 0.4
+focus
+key Enter            # Send home
+wait 0.4
+key Right            # Give it a name
+wait 0.2
+focus
+key Enter
+wait 0.4
+type Pip i m
+wait 0.3
+key Escape           # only the edit closes
+wait 0.4
+focus
+state after_esc
+key Enter
+wait 0.4
+type Pip i m
+wait 0.3
+shot typing
+key Enter            # keeps it
+wait 0.5
+focus
+key Down             # colours: one it hasn't earned
+wait 0.2
+key Right
+wait 0.2
+focus
+key Enter
+wait 0.4
+focus
+shot locked_colour
+# Gamepad: B closes, LB opens the menu; the name from the suggestions.
+pad 1
+wait 0.5
+key I
+wait 0.5
+pad 9                # LB: round to Companions
+wait 0.5
+pad 12               # down
+wait 0.3
+pad 0                # A: on to its actions
+wait 0.3
+pad 14               # right: Rename
+wait 0.3
+pad 0
+wait 0.4
+focus
+pad 0                # Suggest
+wait 0.4
+shot pad_suggest
+pad 1                # B: only the edit
+wait 0.4
+focus
+# Mouse.
+clickon Take out
+wait 0.4
+clickon Send home
+wait 0.4
+clickon Rename
+wait 0.4
+clickon Suggest
+wait 0.4
+clickon Keep
+wait 0.4
+shot mouse
+key Escape
+wait 0.5
+state closed
+quit

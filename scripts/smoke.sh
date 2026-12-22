@@ -93,6 +93,7 @@ quest-coop|150||quests co-op: shared kills count for both, hand-ins are individu
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
 comfort-settings|150||Settings -> Gameplay with real keys (flashes, quest tracker, hints, status colours, revive toggle); after a restart each is in effect and changes what it should
 wardrobe|120|core|real input events: character menu -> Wardrobe -> dressing room -> pick looks, tabs, Done keeps them
+companion-tab|120|core|the Companions tab with real keys, a gamepad and the mouse: focus, send home / take out, typing a name (menu keys are only letters), Esc drops only the edit, a colour not earned yet
 outfit-codes|90|core|outfit codes: wear a code in the dressing room, save an outfit slot, reload the account
 cosmetics-migrate|60|core|a pre-cosmetics save's look (old face = eyes + mouth + brows) loads and plays
 cosmetics-coop|150||two clients: a live look change, a companion and a group photo seen by the other; wishlist from inspect
@@ -593,6 +594,19 @@ stage_wardrobe() {
   grep -q "\[wardrobe\] tab " "$L" || fail "could not reach another tab"
   grep -q "\[wardrobe\] dressing room closed: look kept" "$L" || fail "Esc did not keep the look"
   no_errors "$L" || fail "errors in the wardrobe run"
+}
+
+stage_companion-tab() {
+  local L="$D/tab.log"
+  gd --quit-after 6000 -- --solo --zone=hub --console="unlock companion/wickling" --input-script="$ROOT/scripts/input/companions.txt" --profile=smoke-tab >"$L" 2>&1
+  grep -q "\[input\] script done\|\[input\] quit" "$L" || fail "input script did not finish"
+  [ "$(grep -c "\[ui\] menu opened" "$L")" = 2 ] || fail "a typed letter, Esc or B closed or opened the menu"
+  [ "$(grep -c "\[companion\] out: 0 " "$L")" = 2 ] || fail "Send home (keys, mouse) did not work twice"
+  [ "$(grep -c "\[companion\] out: 13 " "$L")" = 2 ] || fail "Take out (keys, mouse) did not work twice"
+  [ "$(grep -c "\[ui\] Its name is" "$L")" = 2 ] || fail "not exactly the two kept names were kept"
+  grep -q "\[ui\] Its name is Pip i m" "$L" || fail "the typed name was not kept"
+  grep -q "\[ui\] .*: from bond " "$L" || fail "a locked colour did not say what it needs"
+  no_errors "$L" || fail "errors in the Companions tab run"
 }
 
 stage_outfit-codes() {
