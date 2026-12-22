@@ -174,6 +174,11 @@ impl PlayerAvatar {
             .map(|(r, d)| (r, d, self.controller.swing_id()))
     }
 
+    /// Swings started so far.
+    pub fn swings(&self) -> u32 {
+        self.controller.swing_id()
+    }
+
     /// The current swing is a charged heavy swing.
     pub fn swing_heavy(&self) -> bool {
         self.controller.swing_heavy()

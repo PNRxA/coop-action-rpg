@@ -212,7 +212,7 @@ pub fn check(spec: &Spec, line: &str, names: &Names) -> Result<Args, String> {
             Err(expected) => {
                 return Err(bad(
                     spec,
-                    format!("`{t}` is not {}: expected {expected}", a.name),
+                    format!("`{}` can't be `{t}`: expected {expected}", a.name),
                 ));
             }
         }

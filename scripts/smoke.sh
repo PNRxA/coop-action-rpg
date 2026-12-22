@@ -138,6 +138,7 @@ monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: n
 perf|1800|perf|release build: perf harness budget scenes (scripts/perf.sh --check budget, 3 runs each) within scripts/perf-budgets.txt
 dev-character|180|core|developer tools: levels, items, kit, unlocks and quests set by commands; a snapshot brings everything back, also after a restart; automatic backup, export / import, test characters; god mode and one-hit kills in a fight; noclip through a wall
 dev-character-coop|180||developer tools with two players: the other one sees a changed level; loading a snapshot online reconnects with the old values
+dev-ui|150|core|developer tools with real keys, mouse and gamepad: the console on the title screen, the dev menu (search, run a row), Tab completion and history, a key bound to a command; no key, stick or click reaches the game while they are open and it takes input again after; rebinding; the pause-menu entry; switched off in Settings the keys are dead
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
 "
 STAGE_GROUPS="core nightly full export perf measure"
@@ -1160,6 +1161,51 @@ stage_comfort-settings() {
   grep -qE "\[fx\] first hit flash: ([0-9.]+) asked, 0\.[0-9]+ shown" "$B" || fail "no hit flash"
   grep -o "first hit flash: [0-9.]* asked, [0-9.]* shown" "$B" | awk '{ if ($6 > $4 * 0.51 + 0.001) exit 1 }' || fail "flashes not at half strength"
   for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+}
+
+stage_dev-ui() {
+  # scripts/input/dev_tools.txt logs the game's state (`[input] state <name>: ...`) around
+  # everything it presses.
+  local L="$D/dev.log"
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/dev_tools.txt" --zone=hub --profile=dev-ui >"$L" 2>&1
+  grep -q "\[input\] end" "$L" || fail "the script did not finish"
+  st() { grep "\[input\] state $1:" "$L" | tail -1 | sed 's/.*: pos=/pos=/'; }
+  place() { st "$1" | grep -oE "pos=[^ ]* facing=[^ ]* swings=[^ ]* screen=[^ ]*"; }
+  has() { [[ "$(st "$1")" == *"$2"* ]] || fail "$1: expected $2, got: $(st "$1")"; }
+  same() { [ -n "$(place "$1")" ] && [ "$(place "$1")" = "$(place "$2")" ] || fail "$3: $(st "$1") -> $(st "$2")"; }
+  grep -q "\[dev\] title works" "$L" || fail "the console did not run a line on the title screen"
+  grep -q "Session started (solo)" "$L" || fail "Enter did not reach the title screen after the console closed"
+  has menu "tool=menu"
+  grep -q "\[dev\] no aliases yet" "$L" || fail "a row of the dev menu did not run"
+  same start menu "keys reached the game under the dev menu"
+  has menu-closed "screen=none tool=none blank=false"
+  has console "tool=console"
+  same console console-keys "input reached the game under the console"
+  has console-keys "tool=console"
+  [ "$(grep -c "\[dev\] one two" "$L")" = 2 ] || fail "Tab completion, Enter and history (Up) did not run 'echo one two' twice"
+  same console console-closed "closing the console did something in the game (Esc must not pause)"
+  has console-closed "tool=none"
+  same console held "a key held since the console was open moved the player"
+  has moved "screen=none"
+  [ "$(st moved | grep -o "pos=[0-9-]*")" != "$(st held | grep -o "pos=[0-9-]*")" ] || fail "the game took no input after the console: $(st moved)"
+  [ "$(st moved | grep -o "swings=[0-9]*")" != "$(st held | grep -o "swings=[0-9]*")" ] || fail "no swing after the console: $(st moved)"
+  same run-stopped run-open "the player ran on under the console"
+  same run-stopped run-closed "the held key came back with the game"
+  grep -q "\[dev\] bound ran" "$L" || fail "a bound key did not run its command"
+  has pad-menu "tool=menu"
+  has pad-console "tool=console"
+  has pad-closed "screen=none tool=none blank=false"
+  [ "$(st pad-closed | grep -o "swings=[0-9]*")" = "$(st pad-menu | grep -o "swings=[0-9]*")" ] || fail "gamepad X reached the game"
+  has capture "tool=none"
+  has old-key "tool=none"
+  has new-key "tool=menu"
+  grep -q "\[settings\] 'Developer menu' -> F6" "$L" || fail "the dev menu could not be rebound"
+  grep -q "\[input\] focus: .*'Off'" "$L" || fail "Settings -> Gameplay -> Developer tools was not switched off"
+  has off-menu "tool=none blank=false"
+  has off-console "tool=none blank=false"
+  grep -q "clickon 'Developer tools': nothing visible" "$L" || fail "the pause menu still has the entry with the tools off"
+  grep "\[ui-check\]" "$L" | grep -v " 0 issue" && fail "layout issues"
+  no_errors "$L" || fail "errors in the developer-tools run"
 }
 
 stage_options() {

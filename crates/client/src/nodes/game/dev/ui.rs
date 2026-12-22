@@ -1,16 +1,467 @@
-//! The dev menu (F1), the console (~) and the HUD's DEV marker.
+//! The dev menu (F1, [`menu`]), the console (~, [`console`]) and the HUD's DEV marker.
+//!
+//! Both are views only: rows and typed lines go to `Game::dev_submit`. While one is open the
+//! game gets no input (`nodes/dev_input.rs`), and the text field always has the keyboard focus:
+//! the rows, tabs and options are moved about in by what [`Nav`] says, not by Godot's focus.
 
+mod console;
+mod menu;
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use godot::classes::control::{FocusMode, MouseFilter};
+use godot::classes::{Button, CanvasLayer, ColorRect, Control, Label, LineEdit};
+use godot::prelude::*;
+
+use super::Origin;
+use crate::logic::audio::ev;
+use crate::logic::dev::Cheats;
+use crate::logic::dev::browse::Browser;
+use crate::nodes::dev_input::{DevInput, Nav, Tool};
 use crate::nodes::game::Game;
+use crate::nodes::{audio, prefs, theme};
+
+/// Above every window, below the F3 overlay (128). (From 100 on a layer keeps its size at any
+/// UI scale: both tools fill the view already.)
+const LAYER: i32 = 110;
+/// The marker is part of the HUD.
+const MARKER_LAYER: i32 = 8;
+const VIEW: Vector2 = Vector2::new(640.0, 360.0);
+
+/// What was clicked in the open tool (handled in the next tick, so no signal ever finds the
+/// game borrowed).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Click {
+    /// A row of the list / an option of the console, by its place on screen.
+    Row(usize),
+    Hover(usize),
+    Adjust(usize, i32),
+    Tab(usize),
+    /// The scroll bar was dragged to this row.
+    Scroll(i32),
+    Tool(Tool),
+    Copy,
+    Close,
+}
+
+type Clicks = Rc<RefCell<Vec<Click>>>;
+
+enum View {
+    Menu(menu::MenuView),
+    Console(console::ConsoleView),
+}
 
 #[derive(Default)]
 pub(in crate::nodes::game) struct DevUi {
-    menu: Option<()>,
+    input: Option<Gd<DevInput>>,
+    layer: Option<Gd<CanvasLayer>>,
+    view: Option<View>,
+    clicks: Clicks,
+    /// Who had the keyboard focus before.
+    focus_before: Option<Gd<Control>>,
+    /// The menu's tab, searches, focus and picked values.
+    browser: Browser,
+    /// A line typed into the console and not run yet.
+    draft: String,
+    marker: Option<(Gd<CanvasLayer>, Gd<Label>)>,
+    /// The cheats the marker shows.
+    marked: Cheats,
+}
+
+/// `text` cut to `width` pixels in the font of `l`, with `...` where it was cut.
+fn fit(l: &Gd<Label>, text: &str, width: f32) -> String {
+    let ty = l.get_theme_type_variation().to_string();
+    let Some(font) = l.get_theme_font_ex("font").theme_type(ty.as_str()).done() else {
+        return text.to_owned();
+    };
+    let size = l
+        .get_theme_font_size_ex("font_size")
+        .theme_type(ty.as_str())
+        .done();
+    let w = |s: &str| font.get_string_size_ex(s).font_size(size).done().x;
+    if w(text) <= width {
+        return text.to_owned();
+    }
+    let mut n = text.chars().count();
+    while n > 0 {
+        n -= 1;
+        let cut: String = text.chars().take(n).collect::<String>().trim_end().into();
+        let cut = cut + "...";
+        if w(&cut) <= width {
+            return cut;
+        }
+    }
+    String::new()
+}
+
+fn label(text: &str, variation: &str) -> Gd<Label> {
+    let mut l = Label::new_alloc();
+    l.set_text(text);
+    l.set_mouse_filter(MouseFilter::IGNORE);
+    if !variation.is_empty() {
+        l.set_theme_type_variation(variation);
+    }
+    l
+}
+
+/// A button for the pointer only (the keyboard focus stays in the text field).
+fn button(text: &str, clicks: &Clicks, click: Click) -> Gd<Button> {
+    let mut b = Button::new_alloc();
+    b.set_text(text);
+    b.add_theme_font_size_override("font_size", theme::FONT);
+    b.set_focus_mode(FocusMode::NONE);
+    let q = clicks.clone();
+    b.signals()
+        .pressed()
+        .connect(move || q.borrow_mut().push(click));
+    b
+}
+
+/// A full-view root that stops the pointer, with a dimmed view behind the tool.
+fn root(name: &str, dim: f32) -> Gd<Control> {
+    let mut root = Control::new_alloc();
+    root.set_name(name);
+    root.set_size(VIEW);
+    root.set_mouse_filter(MouseFilter::STOP);
+    theme::apply(&mut root);
+    let mut shade = ColorRect::new_alloc();
+    shade.set_color(Color::from_rgba(0.02, 0.01, 0.05, dim));
+    shade.set_size(VIEW);
+    shade.set_mouse_filter(MouseFilter::IGNORE);
+    root.add_child(&shade);
+    root
+}
+
+impl DevUi {
+    fn root(&self) -> Option<Gd<Control>> {
+        Some(match self.view.as_ref()? {
+            View::Menu(m) => m.root.clone(),
+            View::Console(c) => c.root.clone(),
+        })
+    }
+
+    fn edit(&self) -> Option<Gd<LineEdit>> {
+        Some(match self.view.as_ref()? {
+            View::Menu(m) => m.search.clone(),
+            View::Console(c) => c.edit.clone(),
+        })
+    }
+
+    fn open(&self) -> Option<Tool> {
+        Some(match self.view.as_ref()? {
+            View::Menu(_) => Tool::Menu,
+            View::Console(_) => Tool::Console,
+        })
+    }
 }
 
 impl Game {
-    pub(super) fn dev_ui_install(&mut self) {}
-    pub(super) fn dev_ui_tick(&mut self, _dt: f32) {}
+    pub(super) fn dev_ui_install(&mut self) {
+        if self.dev.forced_off {
+            return;
+        }
+        let mut input = DevInput::new_alloc();
+        input.set_name("DevInput");
+        self.base_mut().add_child(&input);
+        self.dev.ui.input = Some(input);
+    }
+
     pub(super) fn dev_menu_open(&self) -> bool {
-        self.dev.ui.menu.is_some()
+        self.dev.ui.open() == Some(Tool::Menu)
+    }
+
+    pub(super) fn dev_ui_tick(&mut self, dt: f32) {
+        self.dev_marker();
+        let Some(mut input) = self.dev.ui.input.clone() else {
+            return;
+        };
+        let events = {
+            let mut i = input.bind_mut();
+            i.binds = !self.dev.store.binds.is_empty();
+            i.drain()
+        };
+        for nav in events {
+            self.dev_nav(nav);
+        }
+        if self.dev.ui.view.is_none() {
+            return;
+        }
+        let clicks = std::mem::take(&mut *self.dev.ui.clicks.borrow_mut());
+        for c in clicks {
+            self.dev_click(c);
+        }
+        self.dev_keep_focus();
+        match &self.dev.ui.view {
+            Some(View::Menu(_)) => self.dev_menu_tick(dt),
+            Some(View::Console(_)) => self.dev_console_tick(),
+            None => {}
+        }
+    }
+
+    fn dev_nav(&mut self, nav: Nav) {
+        match nav {
+            Nav::Bound(key) => {
+                if let Some(line) = self.dev.store.binds.get(&key).cloned() {
+                    self.dev_submit(&line, Origin::Bind);
+                }
+            }
+            Nav::Toggle(t) if self.dev.ui.open() == Some(t) => self.dev_close(),
+            Nav::Toggle(t) => self.dev_open(t),
+            Nav::Other => match self.dev.ui.open() {
+                Some(Tool::Menu) => self.dev_open(Tool::Console),
+                Some(Tool::Console) => self.dev_open(Tool::Menu),
+                None => {}
+            },
+            nav => match &self.dev.ui.view {
+                Some(View::Menu(_)) => self.dev_menu_nav(nav),
+                Some(View::Console(_)) => self.dev_console_nav(nav),
+                None => {}
+            },
+        }
+    }
+
+    fn dev_click(&mut self, c: Click) {
+        match (c, &self.dev.ui.view) {
+            (Click::Close, _) => self.dev_close(),
+            (Click::Tool(t), _) => {
+                audio::play(ev::UI_CONFIRM);
+                self.dev_open(t);
+            }
+            (c, Some(View::Menu(_))) => self.dev_menu_click(c),
+            (c, Some(View::Console(_))) => self.dev_console_click(c),
+            (_, None) => {}
+        }
+    }
+
+    /// Opens a tool (closing the other one).
+    pub(in crate::nodes::game) fn dev_open(&mut self, tool: Tool) {
+        let Some(mut input) = self.dev.ui.input.clone() else {
+            return;
+        };
+        if !self.dev_enabled() {
+            input.bind_mut().closed();
+            return;
+        }
+        if self.dev.ui.view.is_none() {
+            self.dev.ui.focus_before = self.dev_focus_owner();
+            audio::play(ev::INVENTORY_OPEN);
+        }
+        self.dev_free_view();
+        let view = match tool {
+            Tool::Menu => View::Menu(self.dev_menu_build()),
+            Tool::Console => View::Console(self.dev_console_build()),
+        };
+        self.dev.ui.view = Some(view);
+        if self.dev.ui.layer.is_none() {
+            let mut l = CanvasLayer::new_alloc();
+            l.set_name("DevTools");
+            l.set_layer(LAYER);
+            self.base_mut().add_child(&l);
+            self.dev.ui.layer = Some(l);
+        }
+        let root = self.dev.ui.root();
+        if let (Some(l), Some(r)) = (&mut self.dev.ui.layer, root) {
+            l.add_child(&r);
+        }
+        if let Some(e) = self.dev.ui.edit() {
+            input.bind_mut().opened(tool, e);
+        }
+        self.dev_keep_focus();
+        match tool {
+            Tool::Menu => self.dev_menu_opened(),
+            Tool::Console => self.dev_console_tick(),
+        }
+        godot_print!(
+            "[ui] {} opened",
+            match tool {
+                Tool::Menu => "dev menu",
+                Tool::Console => "console",
+            }
+        );
+    }
+
+    pub(in crate::nodes::game) fn dev_close(&mut self) {
+        let Some(tool) = self.dev.ui.open() else {
+            return;
+        };
+        self.dev_free_view();
+        if let Some(i) = &mut self.dev.ui.input {
+            i.bind_mut().closed();
+        }
+        // The screen under the tools goes on where it was.
+        if let Some(mut c) = self.dev.ui.focus_before.take()
+            && c.is_instance_valid()
+            && c.is_inside_tree()
+            && c.is_visible_in_tree()
+        {
+            c.grab_focus();
+        }
+        audio::play(ev::INVENTORY_CLOSE);
+        godot_print!(
+            "[ui] {} closed",
+            match tool {
+                Tool::Menu => "dev menu",
+                Tool::Console => "console",
+            }
+        );
+    }
+
+    fn dev_free_view(&mut self) {
+        if let Some(View::Console(c)) = &self.dev.ui.view {
+            self.dev.ui.draft = c.edit.get_text().to_string();
+        }
+        if let Some(mut r) = self.dev.ui.root() {
+            r.set_visible(false);
+            r.queue_free();
+        }
+        self.dev.ui.view = None;
+        self.dev.ui.clicks.borrow_mut().clear();
+    }
+
+    fn dev_focus_owner(&self) -> Option<Gd<Control>> {
+        self.base().get_viewport()?.gui_get_focus_owner()
+    }
+
+    /// The text field has the focus while a tool is open, whatever screens a command opened
+    /// under it asked for (they get it when the tool closes).
+    fn dev_keep_focus(&mut self) {
+        let Some(mut e) = self.dev.ui.edit() else {
+            return;
+        };
+        if !e.has_focus() {
+            if let Some(c) = self.dev_focus_owner() {
+                self.dev.ui.focus_before = Some(c);
+            }
+            e.grab_focus();
+        }
+        if !e.is_editing() {
+            e.edit();
+        }
+    }
+
+    /// The HUD's DEV marker (every frame: does nothing until a cheat changes).
+    fn dev_marker(&mut self) {
+        let ui = &mut self.dev.ui;
+        if ui.marked == self.dev.cheats {
+            return;
+        }
+        ui.marked = self.dev.cheats.clone();
+        let text = ui.marked.marker();
+        if ui.marker.is_none() {
+            let mut l = label("", "FeedLabel");
+            l.set_name("DevMarker");
+            l.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
+            l.add_theme_color_override("font_color", theme::COL_HINT);
+            theme::apply(&mut l);
+            let mut layer = CanvasLayer::new_alloc();
+            layer.set_name("DevMarkerLayer");
+            layer.set_layer(MARKER_LAYER);
+            layer.add_child(&l);
+            self.base_mut().add_child(&layer);
+            self.dev.ui.marker = Some((layer, l));
+        }
+        let Some((layer, l)) = &mut self.dev.ui.marker else {
+            return;
+        };
+        layer.set_visible(text.is_some());
+        let Some(text) = text else {
+            return;
+        };
+        // Over the quick bar, growing up from it.
+        const RIGHT: f32 = 636.0;
+        const BOTTOM: f32 = 318.0;
+        const WIDTH: f32 = 160.0;
+        // (Lines broken here: a wrapping label learns its height a frame late.)
+        let mut lines: Vec<String> = Vec::new();
+        for word in text.split(", ") {
+            match lines.last_mut() {
+                Some(l0) if fit(l, &format!("{l0}, {word},"), WIDTH).ends_with(',') => {
+                    l0.push_str(", ");
+                    l0.push_str(word);
+                }
+                Some(l0) => {
+                    l0.push(',');
+                    lines.push(word.to_owned());
+                }
+                None => lines.push(word.to_owned()),
+            }
+        }
+        l.set_text(&lines.join("\n"));
+        l.set_size(Vector2::ZERO);
+        let size = l.get_combined_minimum_size();
+        l.set_position(Vector2::new(RIGHT, BOTTOM) - size);
+    }
+
+    /// Input scripts (`state`): where the player is, how often they swung and what is open, to
+    /// check what an input did or didn't do.
+    pub(crate) fn input_state_line(&self) -> String {
+        let (pos, swings, facing) = self.session.as_ref().map_or_else(
+            || ("-".to_owned(), 0, 0),
+            |s| {
+                let p = s.player.bind();
+                let f = p.feet();
+                (format!("{:.0},{:.0}", f.x, f.y), p.swings(), p.facing())
+            },
+        );
+        let screen = if self.pause_is_open() {
+            "pause"
+        } else if self.menu_is_open() {
+            "menu"
+        } else if self.session.as_ref().is_some_and(|s| {
+            s.zone.overlay_open()
+                || s.quests.dialogue_open()
+                || s.social.captures_input()
+                || s.coop.captures_input()
+                || s.lodging.captures_input()
+        }) {
+            "overlay"
+        } else {
+            "none"
+        };
+        let tool = match self.dev.ui.open() {
+            None => "none",
+            Some(Tool::Menu) => "menu",
+            Some(Tool::Console) => "console",
+        };
+        format!(
+            "pos={pos} facing={facing} swings={swings} screen={screen} tool={tool} blank={}",
+            prefs::input_blanked()
+        )
+    }
+
+    // -- UI tour ------------------------------------------------------------------------------
+
+    pub(in crate::nodes::game) fn dev_tour_menu(&mut self, tab: usize, search: &str) {
+        if !self.dev_menu_open() {
+            self.dev_open(Tool::Menu);
+        }
+        self.dev_menu_goto(tab, search);
+    }
+
+    /// The console with `run` run and `typed` in the field.
+    pub(in crate::nodes::game) fn dev_tour_console(&mut self, run: &str, typed: &str) {
+        self.dev_open(Tool::Console);
+        self.dev_submit(run, Origin::Console);
+        self.dev_console_type(typed);
+    }
+
+    /// Every cheat on / off again, for the marker at its longest.
+    pub(in crate::nodes::game) fn dev_tour_marker(&mut self, on: bool) {
+        self.dev.cheats = if on {
+            Cheats {
+                god: true,
+                infinite: true,
+                one_hit: true,
+                no_cooldown: true,
+                noclip: false,
+                speed: 1.5,
+                freeze_ai: true,
+                time: 0.5,
+                paused: false,
+            }
+        } else {
+            Cheats::default()
+        };
     }
 }

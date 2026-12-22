@@ -595,6 +595,9 @@ impl Game {
 
     /// Wheel input; returns the emote to send, if one was picked.
     fn tick_wheel(&mut self, s: &mut Session) -> Option<u8> {
+        if crate::nodes::prefs::input_blanked() {
+            return None;
+        }
         let input = Input::singleton();
         let w = s.social.wheel.as_mut()?;
         // Number row: direct pick.
@@ -669,6 +672,11 @@ impl Game {
     fn tick_chat(&mut self, s: &mut Session) {
         let input = Input::singleton();
         let Some(e) = &s.social.chat else { return };
+        if crate::nodes::prefs::input_blanked() {
+            // The console's Enter must not send the line (nor the one that closes the tools).
+            s.social.chat_enter_held = true;
+            return;
+        }
         if input.is_action_just_pressed("ui_cancel") {
             s.social.close_chat();
             return;

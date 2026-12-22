@@ -163,6 +163,8 @@ pub(super) struct DevState {
     pub log: Vec<LogLine>,
     /// Grows with every line logged (the console redraws on change).
     pub log_rev: u64,
+    /// Lines logged so far (the console adds only the new ones).
+    pub logged: u64,
     pub store: ConsoleStore,
     pub store_path: PathBuf,
     /// The save the automatic backup of this run was made of.
@@ -191,6 +193,7 @@ impl DevState {
                 godot_print!("[dev] {tag}{l}");
             }
         }
+        self.logged += text.lines().count() as u64;
         self.log.extend(text.lines().map(|l| LogLine {
             tone,
             text: l.to_owned(),
@@ -218,7 +221,7 @@ impl DevState {
 impl Game {
     /// Settings -> Developer tools, unless `--no-dev-tools`.
     pub(super) fn dev_enabled(&self) -> bool {
-        !self.dev.forced_off && crate::nodes::prefs::get().dev.tools
+        !self.dev.forced_off && crate::nodes::prefs::dev_tools()
     }
 
     /// At start-up: what the console remembers, launch scripts, the key listener.
