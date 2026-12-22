@@ -291,6 +291,14 @@ def claw(r, org, deg, near, spread=0.5):
     r.plate(P([(-4.6, -2), (4.6, -2), (5.6, 2), (3.4, 5), (-3.4, 5), (-5.4, 2)]), ramp, base, 1.4)
 
 
+def open_claw(r, org, deg):
+    """The far hand turned to the viewer: three prongs spread wide beside the fire."""
+    P = lambda pts: K.xform(pts, org, deg)
+    for pts in ([(0, 1), (1.2, 7), (0, 15)], [(-3, 0), (-9, 2), (-13, 7), (-12, 15)], [(3, 0), (9, 2), (13, 7), (12, 15)]):
+        r.plate(taper(P(pts), (2.5, 2.5, 2.1, 0.3)), far(IRON, 0.25), 3, 1.2)
+    r.plate(P([(-4.4, -3), (4.4, -3), (5, 1), (2.6, 4), (-2.6, 4), (-5, 1)]), FAR_IRON, 3, 1.4)
+
+
 UPPER, FORE = 15.0 * PART, 21.0 * PART
 
 
@@ -303,7 +311,10 @@ def arm(r, sh, up, fo, near, wrist=0.0, spread=0.5, squash=1.0):
     wr = (el[0] + d[0], el[1] + d[1])
     q = squash
     r.plate(K.xform([(-5, -4), (5, -4), (5.6, 8), (4, 17), (-4, 17), (-6, 8)], sh, -up, PART, PART), cloth, 2, 1.6, smooth=True)
-    claw(r, wr, -fo - wrist, near, spread)
+    if spread is None:
+        open_claw(r, wr, -fo - wrist)
+    else:
+        claw(r, wr, -fo - wrist, near, spread)
     gauntlet(r, el, -fo, near, q)
 
 
@@ -358,7 +369,7 @@ def wraith(spine=((46, 34), (45, 56), (47, 77)), width=(16, 19, 18, 17, 19), swa
     if crown:
         r.flames(crown, (2, 3, 4, 5) if level else (1, 2, 3, 4))
     if tail:
-        r.flames(tail, (2, 3, 3, 4) if hot_tail else (1, 2, 3, 4))
+        r.flames(tail, (2, 3, 4, 5) if hot_tail else (1, 2, 3, 4))
     arm(r, fs, *far_[:2], False, far_[2], claws[1], squash[1])
     if arm_back:
         arm(r, ns, *near[:2], True, near[2], claws[0], squash[0])
@@ -516,22 +527,38 @@ def crouch():
     """Wind-up of the dash. The last frame is held: coiled, claws dug in, white-hot eyes."""
     return [wraith(spine=((46, 42), (39, 58), (38, 78)), crown=crown_at(33, 32, 0, 4, 1.0, 1.0, 0.8), tail=stand(42, 80, 0), sway=(-10, 0),
                    near=(0, 34, 24), far_=(40, 16, 24), claws=(0.7, 0.8), nod=(3, 2, 10), heat=1.1, split=0.6),
-            wraith(spine=((52, 48), (44, 46), (39, 60), (40, 80)), width=(15, 18, 17, 15, 15), crown=crown_at(40, 39, 1, 4, 1.2, 1.0, 0.7),
-                   tail=stand(45, 82, 1, size=0.9), sway=(-6, 2), near=(12, 14, 50), far_=(46, 24, 16), claws=(0.7, 0.8), nod=(3, -7, 12),
-                   eye="hot", heat=1.3, sh_near=(2, 4), sh_far=(4, -6), squash=(1, 0.9), split=0.7),
-            wraith(spine=((50, 54), (43, 48), (35, 60), (36, 80)), width=(15, 19, 17, 15, 15), crown=crown_at(39, 41, 2, 4, 1.4, 1.1, 0.6),
-                   tail=stand(43, 84, 2, size=1.0), sway=(2, 3), near=(6, 14, 58), far_=(60, 24, 24), claws=(0.8, 0.8), nod=(3, -10, 14),
-                   eye="hot", heat=1.6, level=4, mouth=3, sh_near=(1, 11), sh_far=(8, -2), squash=(1, 1), split=0.8)]
+            wraith(spine=((56, 50), (46, 42), (36, 54), (35, 80)), width=(16, 20, 20, 18, 18), crown=stream((38, 42), (-9, 47), 1, 4, 3, 9, 6),
+                   tail=squat(1, 0.75), sway=(-7, 2), near=(-54, -74, -30), far_=(50, 30, 10), claws=(1.0, 0.9), nod=(3, -4, 34),
+                   eye="hot", heat=1.4, sh_near=(-8, 6), sh_far=(8, 0), squash=(0.7, 0.95), split=0.7, mouth=3),
+            wraith(spine=((58, 56), (48, 42), (34, 51), (32, 81)), width=(17, 21, 21, 19, 18), crown=stream((36, 50), (-17, 58), 3, 4, 3, 10, 6, bend=2),
+                   tail=squat(2, 1.0), sway=(-6, 3), near=(-102, -134, 24), far_=(50, 36, 6), claws=(1.2, 1.0), nod=(1, -7, 52),
+                   eye="hot", heat=1.7, level=4, mouth=3, sh_near=(-17, 6), sh_far=(12, 3), squash=(0.95, 1), split=0.8)]
+
+
+def squat(f, wide):
+    """The foot of flame pressed flat under the coiled body, licking out along the floor."""
+    out = [([(44 + dx * wide, 95.0), (44 + dx * 1.05 * wide, 90), (44 + dx * 1.15 * wide, 85 - up)], r)
+           for dx, up, r in ((-14, 2, 8), (2, 12, 12), (13, 6 + 2 * f, 8))]
+    for sd in (-1, 1):
+        w = K.wave(f, 4, 0.3 * sd)
+        out.append(([(44 + sd * 14 * wide, 94), (44 + sd * 27 * wide, 93.6), (44 + sd * (36 + w) * wide, 89)], 4.5))
+    return out
 
 
 def dash():
-    """A spear of fire along the floor: claws and horns ahead, everything else streams behind."""
+    """One spear of fire along the floor: claws and horns are the point, and the hem burns out into
+    long tongues that whip the ground behind it."""
     out = []
     for f in range(4):
         w = K.wave(f, 4)
-        out.append(wraith(spine=((46, 58), (32, 51 + w), (20, 41 - w)), width=(16, 19, 18, 14, 11), sway=(4, 5 * w),
-                          crown=stream((46, 44), (-9, 30), f, count=4, spread=9, r=5.5, bend=2.5),
-                          tail=stream((66, 84), (-10, 86), f, count=6, spread=17, r=7.5, bend=2.5, tip_spread=0.9),
+        a, b, c = (K.wave(f, 4, ph) for ph in (0.0, 0.35, 0.7))
+        lick = (54, 44, 34, 60)[f]                                       # a lick that touches the floor and is left behind
+        fire = [([(50, 70), (34, 74 + 2 * a), (14, 72 - 4 * a), (-8 + 8 * b, 78 + 5 * a)], 12),
+                ([(60, 76), (46, 84 - b), (28, 86 + 4 * b), (6 + 11 * c, 91 - 2 * b)], 10),
+                ([(34, 60), (20, 60 - 2 * c), (4, 58 + 4 * c), (-1 + 8 * a, 56 - 4 * c)], 7),
+                ([(lick + 8, 78), (lick + 4, 88), (lick - 4, 94), (lick - 14, 96)], 6)]
+        out.append(wraith(spine=((46, 59), (31, 53 + w), (17, 47 - w)), width=(16, 19, 18, 14, 11), sway=(4, 5 * w),
+                          crown=stream((46, 44), (-9, 34), f, count=4, spread=9, r=5.5, bend=2.5), tail=fire,
                           near=(88, 112, -20), far_=(52, 86, 0), claws=(0.3, 0.6), nod=(5, -11, 46), eye="hot", heat=1.5, level=4, mouth=3,
                           sh_near=(-3, 6), squash=(0.75, 0.75), arm_back=True, split=0.8, cap=50, cowl=46, hot_tail=True))
     return out
@@ -569,7 +596,7 @@ def cast():
         w = K.wave(f, 4)
         out.append(wraith(spine=((40, 34), (48, 56), (44, 78)), width=(16, 20, 20, 19, 20), split=1.05, heat=1.7 + 0.1 * w, level=4, mouth=4,
                           crown=crown_at(31, 26, f, 4, 0.8, 1.1, 0.95), tail=stand(48, 79, f), sway=(-9 + 3 * w, 0),
-                          near=(-30, 20 + 3 * w, 62), far_=(86, 48 - 4 * w, -118 + 4 * w), squash=(1, 0.95), far_front=True, claws=(0.9, 1.5), nod=(0, -5, -18), eye="hot",
+                          near=(-30, 20 + 3 * w, 62), far_=(34, 58 - 3 * w, 30 + 3 * w), squash=(1, 0.7), far_front=True, claws=(0.9, None), nod=(0, -5, -18), eye="hot",
                           after=lambda r, core, f=f: ball(r, 58, 67, (3.6, 4.6, 5.4, 4.6)[f], f)))
     return out
 
