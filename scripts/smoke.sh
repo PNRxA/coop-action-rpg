@@ -100,7 +100,7 @@ cosmetics-crowd|90||20 dressed puppets: composed looks cached, draw calls logged
 coop-party|150|core|two clients: every ping kind both ways, a late joiner sees a dialogue in progress, a trade (items + coins, saved)
 coop-travel|150||travel to player: party window, channel, lands next to an ally in another zone
 world-event|420||vigil to its goal: 3 clients (late joiners), one restarts mid-event (resumes, paid once), one after it was paid (not again)
-world-event-hunt|300||elite hunt to its goal: the quarry roams, 2 clients + a late joiner, the authority quits mid-hunt
+world-event-hunt|780||elite hunt to its goal: the quarry roams, 2 clients + a late joiner, the authority quits mid-hunt
 world-event-rush|300||glowfall to its goal: gatherers on 2 clients + a late joiner, points relayed to the authority
 world-event-solo|240||each event kind completed solo (vigil, hunt, glowfall), paid once
 net-interest|240||interest management: a far client measures a fighter's motion at 5 Hz (no jumps), sees the zone right after teleporting to the fight, takes over from it mid-fight, and a late joiner gets the whole zone
@@ -2203,29 +2203,45 @@ stage_world-event() {
   done
 }
 
+# A schedule's events start at whole multiples of its period (unix time): the period, a little
+# over the window plus the 10 s between events, that has one start `lead` seconds from now.
+# (Waiting for a fixed period's next event took up to all of it.)
+event_period() { # window lead
+  local at=$(($(date +%s) + $2)) p
+  # (Each try hits with a chance of about 11 / period.)
+  for p in $(seq $(($1 + 10)) $(($1 * 4))); do
+    [ $((at % p)) -le 10 ] && { echo "$p"; return; }
+  done
+  echo $(($1 + 10))
+}
+
 stage_world-event-hunt() {
   start_server
   # An elite hunt in Rootwound: Alpha (the authority) and Bravo hunt the roaming quarry,
   # Charlie joins late; Alpha quits mid-hunt (a new authority continues the quarry's HP).
-  local EV=--world-event=hunt@rootwound:160:150
+  # Its window is far longer than the fight (about 40 s on an idle machine): the event follows
+  # the wall clock while the fight slows down with the machine, and the escort, which never
+  # stops coming, draws the bots' blows (728 of 1029 damage in the 150 s it once had).
+  local EV="--world-event=hunt@rootwound:$(event_period 600 15):600"
   # (Plain damage: the hunt must last a few of the quarry's 18 s roam legs.)
   local C=(--connect="$URL" --world=hunt --zone=rootwound --bot --fight --invulnerable "$EV")
-  gd --quit-after 90000 -- "${C[@]}" --name=Alpha --profile=eh-a >"$D/ha.log" 2>&1 &
+  gd --quit-after 200000 -- "${C[@]}" --name=Alpha --profile=eh-a >"$D/ha.log" 2>&1 &
   local A=$!
-  wait_log "$D/ha.log" "\\[event\\] joined slot=[0-9]* kind=hunt zone=rootwound players=1 t+[0-9]s" 900 || fail "the hunt never started for Alpha"
-  gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=eh-b >"$D/hb.log" 2>&1 &
+  wait_log "$D/ha.log" "\\[event\\] joined slot=[0-9]* kind=hunt zone=rootwound players=1 t+[0-9]\{1,2\}s" 450 || fail "the hunt never started for Alpha"
+  gd --quit-after 200000 -- "${C[@]}" --name=Bravo --profile=eh-b >"$D/hb.log" 2>&1 &
   local B=$!
   wait_log "$D/ha.log" "\\[event\\] hunt quarry e=900" 200 || fail "no quarry"
   wait_log "$D/hb.log" "\\[event\\] state from" 300 || fail "Bravo never got the hunt state"
-  gd --quit-after 90000 -- "${C[@]}" --name=Charlie --profile=eh-c >"$D/hc.log" 2>&1 &
+  gd --quit-after 200000 -- "${C[@]}" --name=Charlie --profile=eh-c >"$D/hc.log" 2>&1 &
   local CC=$!
   wait_log "$D/hc.log" "\\[event\\] state from" 300 || fail "Charlie never got the hunt state"
   # Some damage on the quarry, then the authority quits.
   wait_log "$D/hb.log" "\\[combat\\] hit e=900 by=" 300 || fail "Bravo never hit the quarry"
   stop_client "$A"
   wait_log "$D/hb.log" "\\[net\\] authority -> #$(wid "$D/hb.log")" 100 || fail "Bravo did not take over"
+  # (Until its window ends: 600 s.)
   for l in hb hc; do
-    wait_log "$D/$l.log" "\\[event\\] finished slot=" 900 || fail "the hunt never finished for $l"
+    wait_log "$D/$l.log" "\\[event\\] finished slot=" 3100 || fail "the hunt never finished for $l"
   done
   sleep 1
   kill "$B" "$CC" 2>/dev/null; wait "$B" "$CC" 2>/dev/null
@@ -2771,19 +2787,34 @@ DEV
   rm "$UD/dev_snapshots"; mv "$UD/kept_snapshots" "$UD/dev_snapshots"
   [ "$(grep -c "\[dev\] error: nothing done, your save could not be backed up" "$D/nobackup.log")" = 3 ] || { grep "\[dev\]" "$D/nobackup.log"; fail "a command went on without its backup"; }
   grep -qE "\[dev\] (Combat level|Rhea starts over|playing Dev)" "$D/nobackup.log" && fail "something changed without a backup"
-  # 4. A fight without, then with god mode; every hit kills; tonics don't run out.
-  gd --quit-after 3600 -- --solo --bot --fight --zone=rootwound --respawn=5 --profile=devf \
-    --console="kit 30; wait 25; echo SAFE; god; heal; infinite; onehit; nocooldown; wait 25; cheats off; echo END" >"$D/fight.log" 2>&1
-  sed -n '1,/\[dev\] SAFE/p' "$D/fight.log" | grep -q "\[combat\] hurt by" || fail "nothing hit the bot without god mode (no comparison)"
+  # 4. God mode: four grubs at a player who stands still in a closed room, without it, with it,
+  # and without it again (the same grubs still bite, so they did in between too). (It was a fight
+  # bot's first 25 s against one grub: each blow staggers a foe, so it was bitten once, or never.)
+  gd --quit-after 2900 -- --solo --zone=whisper_nook --profile=devg \
+    --console="kit 30; tp whisper_nook chest_1; wait 1; spawn shellgrub 4; wait 10; echo GOD; god; heal; wait 15; echo MORTAL; god off; wait 10; echo END" >"$D/god.log" 2>&1
+  grep -q "^\[dev\] END" "$D/god.log" || fail "the god mode run did not finish"
+  bites() { grep -cE "\[combat\] (hurt by|died|downed)|\[effect\] me dot"; }
+  local before during after
+  before=$(sed '/^\[dev\] GOD$/q' "$D/god.log" | bites)
+  during=$(sed -n '/^\[dev\] GOD$/,/^\[dev\] MORTAL$/p' "$D/god.log" | bites)
+  after=$(sed -n '/^\[dev\] MORTAL$/,/^\[dev\] END$/p' "$D/god.log" | bites)
+  echo "   bites before / in / after god mode: $before / $during / $after"
+  [ "$before" -ge 2 ] || fail "nothing hit the player without god mode (no comparison)"
+  [ "$during" = 0 ] || fail "god mode let something through"
+  [ "$after" -ge 2 ] || fail "nothing hit the player after god mode (did anything attack during it?)"
+  # A fight with it: every hit kills; tonics don't run out.
+  gd --quit-after 2100 -- --solo --bot --fight --zone=rootwound --respawn=5 --profile=devf \
+    --console="kit 30; god; infinite; onehit; nocooldown; spawn shellgrub 4; echo SAFE; wait 25; cheats off; echo END" >"$D/fight.log" 2>&1
   sed -n '/\[dev\] SAFE/,/\[dev\] END/p' "$D/fight.log" >"$D/safe.log"
   grep -q "\[dev\] END" "$D/safe.log" || fail "the fight did not finish"
-  grep -qE "\[combat\] (hurt by|died|downed)|\[effect\] me dot" "$D/safe.log" && fail "god mode let something through"
+  [ "$(bites <"$D/safe.log")" = 0 ] || fail "god mode let something through in a fight"
   [ "$(grep -c "\[combat\] kill e=" "$D/safe.log")" -ge 2 ] || fail "one-hit kills: too few kills"
+  ! grep -E "\[combat\] hit e=[0-9]+ .* hp=[1-9]" "$D/safe.log" || fail "one-hit kills: something survived a hit"
   # 5. Noclip: the bot steers down into the ground; off, it stands somewhere free again.
   gd --quit-after 1200 -- --solo --bot --zone=hub --profile=devn --console="noclip; wait 12; noclip off; wait 1; echo OUT" >"$D/noclip.log" 2>&1
   grep -q "\[dev\] out of the wall at" "$D/noclip.log" || { grep -E "\[dev\]|\[status\]" "$D/noclip.log"; fail "noclip did not go through anything"; }
   grep -q "\[dev\] OUT" "$D/noclip.log" || fail "noclip run did not finish"
-  for l in set load again reset nobackup fight noclip; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  for l in set load again reset nobackup god fight noclip; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_dev-character-coop() {
