@@ -42,7 +42,7 @@ A biome added on another branch is owned by the session that adds it.
 | Parallax | 3 | 12 |
 | Enemies | 2 | 14 |
 | Bosses | 1 | 3 |
-| Props | 12 | 50 |
+| Props | 24 | 50 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
@@ -121,9 +121,9 @@ A biome added on another branch is owned by the session that adds it.
 | merchant | 4 frames | todo | people |
 | signpost | 1 frames | **done** | foundation |
 | lever | 5 frames | **done** | foundation |
-| forge | 4 frames | todo | foundation |
-| stash_chest | 2 frames | todo | foundation |
-| notice_board | 4 frames | todo | foundation |
+| forge | 4 frames | **done** | foundation |
+| stash_chest | 2 frames | **done** | foundation |
+| notice_board | 4 frames | **done** | foundation |
 | waypoint | 7 frames | **done** | foundation |
 | steam_vent | 7 frames | todo | cinderworks |
 | steam_column | 4 frames | todo | cinderworks |
@@ -138,10 +138,10 @@ A biome added on another branch is owned by the session that adds it.
 | node_plant | 33 frames | todo | foundation |
 | node_pool | 21 frames | todo | foundation |
 | node_scrap | 13 frames | todo | foundation |
-| kitchen_hearth | 4 frames | todo | foundation |
-| copper_still | 4 frames | todo | foundation |
-| campfire | 4 frames | todo | foundation |
-| event_beacon | 13 frames | todo | foundation |
+| kitchen_hearth | 4 frames | **done** | foundation |
+| copper_still | 4 frames | **done** | foundation |
+| campfire | 4 frames | **done** | foundation |
+| event_beacon | 13 frames | **done** | foundation |
 | gust_vane | 9 frames | todo | galewell |
 | gust_streak | 1 frames | todo | galewell |
 | updraft_grate | 5 frames | todo | galewell |
@@ -150,16 +150,16 @@ A biome added on another branch is owned by the session that adds it.
 | windbanner | 6 frames | todo | galewell |
 | chime_post | 4 frames | todo | galewell |
 | rope_post | 1 frames | todo | galewell |
-| trial_gate | 6 frames | todo | foundation |
+| trial_gate | 6 frames | **done** | foundation |
 | trial_bell | 5 frames | todo | caverns |
 | trial_plate | 6 frames | todo | caverns |
 | trial_lantern | 12 frames | todo | caverns |
 | trial_altar | 7 frames | todo | caverns |
-| lodge_door | 4 frames | todo | foundation |
-| lodge_cart | 2 frames | todo | foundation |
+| lodge_door | 4 frames | **done** | foundation |
+| lodge_cart | 2 frames | **done** | foundation |
 | lodge_ledger | 2 frames | todo | effects |
-| dressing_mirror | 4 frames | todo | foundation |
-| stalls | 6 frames | todo | foundation |
+| dressing_mirror | 4 frames | **done** | foundation |
+| stalls | 6 frames | **done** | foundation |
 
 ### NPC sprites
 

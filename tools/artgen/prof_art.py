@@ -1,8 +1,8 @@
 """Professions art: skill icons (Delving, Foraging, Angling, Scrounging, Hearthcraft, Stillwork),
 node-category marks, item icons for every gathered / refined material and consumable in
 godot/data/professions.json, and the props sheets for resource nodes (ore veins, plants, pools,
-scrap heaps; one animation row per kind plus `spent`) and production stations (hearth kitchen,
-copper still, camp-fire).
+scrap heaps; one animation row per kind plus `spent`). The production stations are drawn in
+redraw/hub_stations.py.
 
 ICONS are appended to `ui.ICONS` and PROPS to `props.PROPS` (new keys only; existing atlas cells
 never move). Deterministic, original designs only."""
@@ -584,65 +584,6 @@ def scrap(kind, f=0):
     return p.rgba
 
 
-# ---------------------------------------------------------------------------
-# Production stations
-# ---------------------------------------------------------------------------
-
-def kitchen(f=0):
-    p = Painter(48, 48)
-    hearth = p.poly([(4, 47), (6, 22), (42, 22), (44, 47)])
-    p.seg(hearth, STONE_R, details=[(p.line((6, 30), (42, 30)) | p.line((5, 39), (43, 39)), 3)])
-    p.seg(p.rect(18, 4, 30, 22), STONE_R)
-    mouth = p.poly([(12, 47), (12, 36), (24, 31), (36, 36), (36, 47)])
-    p.put(mouth, hx("170f13"))
-    fl = [0, 1, 2, 1][f % 4]
-    p.put(p.poly([(15, 47), (19, 41 - fl), (24, 38 - fl), (29, 41 - fl), (33, 47)]), ORANGE)
-    p.put(p.poly([(19, 47), (24, 42 - fl), (29, 47)]), AMBER)
-    pot = p.ell(24, 34, 7, 4.5) & p.rect(0, 30, 47, 47)
-    p.seg(pot | p.rect(17, 30, 31, 31), IRON_R)
-    p.put(p.line((17, 30), (31, 30)), MOSS_R[5])
-    for k in range(3):
-        y = 26 - ((f + k) % 4) * 2
-        p.put(p.px(20 + k * 4, y), MIST)
-    p.seg(p.rect(37, 24, 40, 31), WOOD_R)           # a ladle on a hook
-    return p.rgba
-
-
-def still(f=0):
-    p = Painter(32, 40)
-    p.seg(p.rect(3, 34, 28, 39), WOOD_R)                                    # bench
-    pot = p.ell(11, 27, 7, 6.5)
-    p.seg(pot, BRASS_R, details=[(p.line((5, 26), (17, 26)), 5)])
-    p.seg(p.rect(9, 14, 13, 21), BRASS_R)
-    p.put(p.line((13, 15), (24, 18)), BRASS_R[5])                           # coil pipe
-    coil = R.empty(32, 40)
-    for k in range(3):
-        coil |= p.ell(24, 21 + k * 3, 3.2, 1.0) & ~p.ell(24, 21 + k * 3, 2.2, 0.4)
-    p.put(coil, STEEL_L)
-    fl = p.ell(24, 31, 3.4, 3.2) | p.rect(23, 27, 25, 29)
-    p.seg(fl, GLASS_R)
-    p.put(p.ell(24, 32, 2.4, 1.8), VENOM_C)
-    p.put(p.px(23, 30 - f % 3), WHITE)
-    p.put(p.poly([(7, 34), (11, 30 - (f % 2)), (15, 34)]), ORANGE)          # burner
-    return p.rgba
-
-
-def campfire(f=0):
-    p = Painter(32, 24)
-    for (a, b) in (((5, 23), (25, 18)), ((27, 23), (7, 18))):
-        p.seg(p.cap(a, b, 1.6), WOOD_R)
-    for x in (4, 9, 22, 27):
-        p.seg(p.ell(x, 22, 2.2, 1.6), STONE_R)
-    fl = [0, 2, 1, 3][f % 4]
-    p.put(p.poly([(10, 20), (13, 11 - fl), (16, 6 - fl % 2), (19, 11 - fl), (22, 20)]), RED)
-    p.put(p.poly([(12, 20), (16, 10 - fl), (20, 20)]), ORANGE)
-    p.put(p.poly([(14, 20), (16, 14 - fl), (18, 20)]), AMBER)
-    p.put(p.px(13 + f % 3 * 3, 4 - f % 2), AMBER)
-    glow = p.ell(16, 18, 14, 6) & (p.rgba[..., 3] == 0) & p.rect(0, 12, 31, 23)
-    p.put(glow, (239, 141, 60, 45))
-    return p.rgba
-
-
 def _rows(fn, kinds, frames, fps):
     rows = [(k, [fn(k, f) for f in range(frames)], fps, True) for k in kinds]
     rows.append(("spent", [fn("spent", 0)], 1, False))
@@ -662,12 +603,6 @@ PROPS = {
     "node_scrap": dict(cell=(32, 24), anchor=[16, 23], collision=None,
                        rows=lambda: _rows(scrap, ["roots", "wagon", "fossil", "engine", "boiler", "chime"], 2, 3),
                        note="roots, wrecks and machinery (Scrounging)"),
-    "kitchen_hearth": dict(cell=(48, 48), anchor=[24, 47], collision=None, rows=lambda: [
-        ("idle", [kitchen(f) for f in range(4)], 6, True)], note="hub kitchen (Hearthcraft station)"),
-    "copper_still": dict(cell=(32, 40), anchor=[16, 39], collision=None, rows=lambda: [
-        ("idle", [still(f) for f in range(4)], 5, True)], note="the still (Stillwork station)"),
-    "campfire": dict(cell=(32, 24), anchor=[16, 23], collision=None, rows=lambda: [
-        ("idle", [campfire(f) for f in range(4)], 8, True)], note="camp-fire at rest spots (Hearthcraft, feasts)"),
 }
 
 EDGE_OK = {k: ("bottom",) for k in PROPS}

@@ -60,42 +60,6 @@ def _small_lantern(p, cx, top, f, lit=True):
     p.seg(p.rect(cx - 3, top + 10, cx + 3, top + 11), BRASS_R, top=1, bottom=0, back=0)
 
 
-def trial_gate(f=0):
-    """48x64: two pillars and a lintel of lantern-stone; three lanterns hang from it; between
-    the pillars a sealed door with a teal seam that breathes; a brass plaque."""
-    p = Painter(48, 64)
-    # Pillars and lintel.
-    for x0 in (3, 37):
-        p.seg(p.rect(x0, 12, x0 + 7, 63), STONE_R, top=1, bottom=0, back=1, outline_color=OUT,
-              details=[(p.line((x0, 26), (x0 + 7, 26)), 2), (p.line((x0, 42), (x0 + 7, 42)), 2)])
-        p.seg(p.rect(x0 - 1, 58, x0 + 8, 63), STONE_R, top=1, bottom=0, back=1, outline_color=OUT)
-    arch = p.poly([(1, 13), (6, 5), (24, 1), (42, 5), (47, 13), (40, 14), (24, 10), (8, 14)])
-    p.seg(arch, STONE_R, top=1, bottom=1, back=1, outline_color=OUT,
-          details=[(p.line((12, 9), (36, 9)), 3)])
-    # Keystone with the seal mark.
-    p.seg(p.poly([(20, 1), (28, 1), (27, 9), (21, 9)]), STONE_R, top=1, bottom=1, back=1, outline_color=OUT)
-    p.put(p.ell(24, 5, 1.6, 1.6), SEAL_R[4])
-    # The sealed door: dark stone leaves with a breathing seam of light.
-    door = p.rect(11, 15, 36, 63)
-    p.put(door, hx("1c1828"))
-    p.seg(p.rect(11, 15, 23, 63), STONE_R, top=0, bottom=0, back=1, front=0, outline=False,
-          details=[(p.line((13, 30), (21, 30)), 1), (p.line((13, 46), (21, 46)), 1)])
-    p.seg(p.rect(25, 15, 36, 63), STONE_R, top=0, bottom=0, back=1, front=0, outline=False,
-          details=[(p.line((26, 30), (34, 30)), 1), (p.line((26, 46), (34, 46)), 1)])
-    breathe = 0.5 + 0.5 * math.sin(f * math.pi / 3)
-    seam = p.rect(23, 16, 24, 62)
-    p.put(seam, (*SEAL_GLOW, int(170 + 85 * breathe)))
-    p.put(p.rect(22, 20, 25, 58) & ~seam & ~p.rect(11, 15, 22, 63) & ~p.rect(26, 15, 36, 63),
-          (*SEAL_GLOW, int(60 + 60 * breathe)))
-    # Three lanterns from the lintel.
-    for k, x in enumerate((13, 24, 35)):
-        _small_lantern(p, x, 11 + (2 if k == 1 else 0), (f + k * 2) % 6)
-    # Brass plaque.
-    p.seg(p.rect(16, 50, 31, 55), BRASS_R, top=1, bottom=1, back=1, outline_color=OUT)
-    p.put(p.line((18, 52), (29, 52)), GOLD_D)
-    return p.rgba
-
-
 def trial_bell(ring=0, f=0):
     """32x48: a wooden frame on a stone foot with a brass bell; `ring` swings it."""
     p = Painter(32, 48)
@@ -192,9 +156,6 @@ def trial_altar(lit=False, f=0):
 
 
 PROPS = {
-    "trial_gate": dict(cell=(48, 64), anchor=[24, 63], collision=None, rows=lambda: [
-        ("idle", [trial_gate(f) for f in range(6)], 6, True)],
-        note="the Trial Gate (Lanternrest): Up = the trial board"),
     "trial_bell": dict(cell=(32, 48), anchor=[16, 47], collision=None, rows=lambda: [
         ("idle", [trial_bell(0, 0)], 1, False),
         ("ring", [trial_bell(1, f) for f in range(4)], 10, True)],
@@ -214,8 +175,6 @@ PROPS = {
         note="Gloam Crossing's altar (the lantern's goal)"),
 }
 
-# Everything stands on the bottom row of its cell (the anchor); the gate's pillars are full
-# height, its lintel touches the top.
+# Everything stands on the bottom row of its cell (the anchor).
 EDGE_OK = {k: ("bottom",) for k in PROPS}
-EDGE_OK["trial_gate"] = ("bottom", "top", "left", "right")
 EDGE_OK["trial_plate"] = ("bottom", "left", "right")

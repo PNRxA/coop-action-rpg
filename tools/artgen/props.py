@@ -81,14 +81,10 @@ PROPS = {
         note="NPC 'Pell the Wandering Moth' - talk/shop trigger"),
 }
 
-import econ_art as _econ  # noqa: E402
-PROPS.update(_econ.PROPS)
 import world2_art as _w2  # noqa: E402
 PROPS.update(_w2.PROPS)
 import prof_art as _prof  # noqa: E402
 PROPS.update(_prof.PROPS)
-import coop_art as _coop  # noqa: E402
-PROPS.update(_coop.PROPS)
 import gale_art as _gale  # noqa: E402
 PROPS.update(_gale.PROPS)
 import trials_art as _trials  # noqa: E402
@@ -121,7 +117,7 @@ def build(out_root):
         elif key in PROPS:
             sheet, entry = _legacy(key, PROPS[key])
         else:
-            continue            # drawn elsewhere (dressing_mirror: cos_catalog.py)
+            continue            # drawn elsewhere
         Image.fromarray(sheet, "RGBA").save(os.path.join(d, f"{key}.png"))
         meta[key] = entry
     with open(os.path.join(d, "props.json"), "w") as f:

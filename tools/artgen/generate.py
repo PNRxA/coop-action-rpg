@@ -20,8 +20,8 @@ OUT = os.path.join(ROOT, "godot", "assets")
 STEPS = ("characters", "enemies", "tiles", "backgrounds", "vfx", "ui", "frontend_art", "props", "font",
          "lighting_art", "npc_art", "cos_catalog", "ui_kit", "lodgings_art")
 # Steps that read what another step wrote: the title backdrop uses the ruins layers; the
-# catalogue's thumbnails use the character sheets, and it adds the mirror to props.json.
-NEEDS = {"ui": ("backgrounds",), "cos_catalog": ("characters", "props")}
+# catalogue's thumbnails use the character sheets.
+NEEDS = {"ui": ("backgrounds",), "cos_catalog": ("characters",)}
 
 
 def run_step(name, out):
