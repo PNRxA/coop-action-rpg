@@ -16,7 +16,7 @@ from palette import hx
 from . import crystal_palette as P
 from . import pixels
 from . import tide_foes as T
-from .tide_foes import ik, pol, ramp, shatter   # noqa: F401  (the kinds take them from here)
+from .tide_foes import dim, ik, pol, ramp   # noqa: F401  (the kinds take them from here)
 
 INK = K.INK
 
@@ -166,22 +166,3 @@ class C(T.Q):
         self.under(self.line((x, y + r), (x, y + r + 3)), cols[0])
         self.put(self.ell(x, y, r, r * 1.15), cols[1])
         self.put(self.ell(x, y, r * 0.6, r * 0.7), cols[3])
-
-
-def fall_apart(src, seeds, floor, tag="", motes=(), out_from=1, steps=(0.34, 0.66, 0.88, 1.0), extra=None, cols=EMBERS):
-    """The last frames of a death: breaking, falling, a settled heap with its light gone."""
-    got = []
-    for k, t in enumerate(steps):
-        s = C(src.w, src.h)
-        s.rgba = src.rgba.copy()
-        if k >= out_from:
-            s.out()
-        p = C(src.w, src.h)
-        shatter(p, s.rgba, seeds, t, floor)
-        if extra:
-            extra(p, k)
-        p.done(True, f"{tag}.{k}")
-        for x, y in motes[k] if k < len(motes) else ():
-            p.mote(x, y, cols)
-        got.append(p)
-    return got

@@ -1,11 +1,20 @@
-"""The mini-bosses of the Crystal Caverns: Sevenfold (seven blades of glass on one hinge)."""
+"""The mini-bosses of the Crystal Caverns and what they throw: Sevenfold (seven blades of glass on one
+hinge), the Twice-Heard (a wading bird with a tuning fork for a beak), Clutchstone (a geode on legs),
+the Snuffer (a bent pole in a coat of wax, a bell-cone for a hood).
+
+All face right and stand on the last row but one; the last row is outline. Every windup row ends in
+the pose the game holds. What they share is in redraw/mini_crystal_kit.py."""
 from __future__ import annotations
 
 import math
 
-import artkit as K
+import numpy as np
 
-from .mini_crystal_kit import (BLUE, C, FAR, FROST, INK, QUARTZ, ROSE, E_D, BEAT, G_C, G_D, G_M, G_W, ik, glow_overlay, local, pol, rows)
+import artkit as K
+import raster as R
+
+from .mini_crystal_kit import (BEAT, BLUE, BRASS, C, DARK, E_C, E_D, E_M, E_W, FAR, FROST, G_C, G_D, G_M, G_W, GREY, INK, QUARTZ, R_C, R_M, ROSE, dim, fade, glow_overlay, ik,
+                               local, pol, rows, WAX)
 
 # --- Sevenfold (64x64, anchor 28, box 18x44) ----------------------------------------------------
 
@@ -180,7 +189,7 @@ def _fork(p, x, y, deg, ln=23.0, ring=0.0, gap=3.4):
     if ring > 0:
         p.put((top | low) & (U > ln - 4 - 9 * ring), G_C)
         p.put(tips, G_W)
-        c = q((ln, 0))[0]
+        c = q((ln - 4, 0))[0]
         for k in range(1 + int(ring > 0.6) + int(ring > 0.9)):
             for a0 in (-38, 142):
                 p.sound(c[0], c[1], 7 + 5 * k, a0 - deg, a0 - deg + 76, (G_C, G_M, G_D)[k], 1.4)
@@ -244,8 +253,11 @@ def echoheron(x=34.0, body=(0.0, -36.0), tilt=0.0, neck=((8, -7), (-7, -17), (5,
         if eye == "x":
             p.put(p.rect(e[0] - 1, e[1], e[0] + 1, e[1]), INK)
         else:
-            p.put(p.rect(e[0] - 1, e[1] - 1, e[0] + 1, e[1] + 1) & m, BLUE[1])
-            p.eye(e[0], e[1], hot, 1 if hot < 1 else 2, 1, shut=eye == "shut")
+            e = (math.floor(e[0]), math.floor(e[1]))
+            p.put(p.rect(e[0] - 1, e[1] - 1, e[0] + 2, e[1] - 1) & m, BLUE[1])
+            p.eye(e[0], e[1], min(hot, 0.9), 2, 2 if hot >= 1 else 1, shut=eye == "shut")
+            if hot >= 1:
+                p.put(p.rect(e[0] + 1, e[1], e[0] + 1, e[1] + 1), E_W)
 
     if under:
         neck_head()
@@ -293,16 +305,16 @@ def echoheron_frames():
           B(body=(1, -29), tilt=8, neck=((6, -4), (3, -12), (9, -13)), head=36, hot=0.6, feet=((-9, 0), (13, 0)), wing=(232, 12, 27), fwing=(-38, -12, 22), extra=splash(1)),
           B(body=(0, -33), neck=((7, -6), (-2, -15), (6, -21)), head=20, hot=0.3, feet=((-6, 0), (9, 0)), wing=(216, -6, 25))]
     # the fork goes straight up and rings
-    up = lambda k, **w: B(body=(-1, -36 + k), tilt=-10, neck=((4, -7), (1, -14), (0, -17)), head=-88, feet=((-7, 0), (7, 0)), crest=-12, **w)   # noqa: E731
-    cw = [B(body=(0, -36), neck=((6, -8), (-3, -17), (2, -24)), head=-30, hot=0.4, feet=((-5, 0), (5, 0)), wing=(196, 8, 24)),
+    up = lambda k, **w: B(x=33, body=(-1, -30 + k), tilt=-14, neck=((6, -6), (0, -12), (2, -15)), head=-62, feet=((-9, 0), (9, 0)), crest=-12, **w)   # noqa: E731
+    cw = [B(body=(0, -36), neck=((6, -8), (-4, -13), (2, -16)), head=-28, hot=0.4, feet=((-5, 0), (5, 0)), wing=(196, 8, 24)),
           up(0, hot=0.6, wing=(180, 14, 25), fwing=(6, -12, 22), ring=0.2),
           up(1, hot=1.0, wing=(168, 18, 27), fwing=(14, -16, 26), ring=0.5)]
     ct = [up(2, hot=1.0, wing=(190, 16, 27), fwing=(-8, -14, 26), ring=1.0), up(1, hot=1.0, wing=(180, 17, 27), fwing=(2, -15, 26), ring=0.7),
           up(2, hot=1.0, wing=(190, 16, 27), fwing=(-8, -14, 26), ring=1.0), up(1, hot=0.6, wing=(200, 10, 26), fwing=(-16, -10, 24), ring=0.3)]
     tired = [B(x=33, body=(-1, -27 + s4[f] * 0.5), tilt=10, neck=((8, -5), (15, 0), (15, 9 + s4[f] * 0.6)), head=52, eye="shut", feet=((-10, 0), (9, 0)), wing=(240 + s4[f] * 2, 14, 26), fwing=(-60, -14, 20), crest=20) for f in range(4)]
-    hurt = [B(body=(-2, -36), tilt=-16, neck=((2, -9), (-4, -18), (-10, -22)), head=-34, eye="x", feet=((-4, 0), (9, -5)), wing=(160, 14, 24), fwing=(30, 14, 20), crest=30),
-            B(body=(-1, -36), tilt=-8, neck=((5, -8), (-6, -17), (-3, -25)), head=-12, eye="x", feet=((-4, 0), (6, 0)), wing=(184, 8, 24), crest=14)]
-    d0 = B(body=(-2, -37), tilt=-18, neck=((1, -9), (-6, -16), (-12, -19)), head=-46, hot=1.0, feet=((-3, 0), (10, -10)), wing=(150, 18, 26), fwing=(40, 14, 22), ring=0.7, crest=30)
+    hurt = [B(body=(-2, -36), tilt=-16, neck=((2, -8), (-6, -14), (-12, -14)), head=-32, eye="x", feet=((-4, 0), (9, -5)), wing=(160, 14, 24), fwing=(30, 14, 20), crest=30),
+            B(body=(-1, -36), tilt=-8, neck=((5, -8), (-7, -15), (-4, -21)), head=-10, eye="x", feet=((-4, 0), (6, 0)), wing=(184, 8, 24), crest=14)]
+    d0 = B(body=(-2, -37), tilt=-18, neck=((1, -7), (-7, -12), (-14, -11)), head=-44, hot=1.0, feet=((-3, 0), (10, -10)), wing=(150, 18, 26), fwing=(40, 14, 22), ring=0.5, crest=30)
     d1 = B(x=33, body=(0, -22), tilt=14, neck=((8, -5), (14, -2), (16, 5)), head=40, eye="x", feet=((-13, 0), (12, 0)), wing=(214, 14, 26), fwing=(-30, -12, 20), crest=20,
            extra=lambda p: p.crackle((28, 50), (32, 54), (30, 58), (35, 62)))
     death = [d0, d1, *[_heron_broken(k) for k in range(4)]]
@@ -347,9 +359,597 @@ def _heron_broken(k):
     return p.done(True, f"echoheron.death.{k}")
 
 
+# --- Clutchstone (80x64, anchor 40, box 46x38) --------------------------------------------------
+_SEAM = ((-1, -21), (-3, -15), (2, -10), (-2, -4), (2, 2), (-1, 8), (0, 13))
+_BACK = ((-10, 14), (-19, 10), (-23, 1), (-22, -9), (-15, -17), (-7, -21))
+_FRONT = ((7, -21), (15, -18), (21, -10), (23, 0), (19, 9), (11, 14))
+
+
+def _half(p, q, side, shut=False, glow=0.0):
+    """One half of the shell: plain rock, a pale band of agate along the break, crystal teeth in it."""
+    seam = _SEAM if side > 0 else tuple((x - 0.5, y) for x, y in _SEAM)
+    for i in range(0 if shut else 5):                           # teeth, rooted behind the band
+        (x0, y0), (x1, y1) = seam[i], seam[i + 1]
+        o, e = q((( x0 + x1) / 2 + side * 3, (y0 + y1) / 2), ((x0 + x1) / 2 - side * (6.5 - (i % 2) * 2.5), (y0 + y1) / 2 - 1.5))
+        p.shard(o, e, (2.6, 2.4, 1.4, 0.3), ROSE if (i + (side > 0)) % 2 else FROST, bias=0.12 * (glow > 0))
+        if glow >= 1:
+            p.dot(e[0], e[1], R_C if (i + (side > 0)) % 2 else G_C)
+    m = p.poly(q(*(seam + tuple(reversed(_FRONT)) if side > 0 else seam + _BACK)))
+    p.form(m, GREY, -0.02, radius=11, cuts=(0.22, 0.44, 0.72, 0.93))
+    ins = p.poly(q(*[(x, y) for x, y in seam], *[(x + side * 2.6, y) for x, y in reversed(seam)])) & m
+    p.put(ins, GREY[2] if shut else QUARTZ[4 if side > 0 else 3])
+    ins2 = p.poly(q(*[(x + side * 2.4, y) for x, y in seam], *[(x + side * 3.6, y) for x, y in reversed(seam)])) & m
+    p.put(ins2, GREY[3 if shut else 1])
+    # one slab edge each, off centre, the rest quiet
+    for ln in ((((8, -12), (14, -8), (20, -9)), ((14, -8), (13, -1))) if side > 0 else (((-22, -5), (-15, -7), (-11, -3)), ((-11, -3), (-13, 5)))):
+        for u, v in zip(ln, ln[1:]):
+            p.put(p.line(*q(u, v)) & m, GREY[2])
+    return m
+
+
+def _heart(p, x, y, r, hot, f=0):
+    """The heart of the geode: a cut gem that burns."""
+    q = local((x, y))
+    b = 1 + 0.05 * f
+    m = p.poly(q((-r * b, -r * 0.2), (-r * 0.45, -r * b), (r * 0.5, -r * b), (r * b, -r * 0.15), (r * 0.3, r), (-r * 0.4, r * 0.95)))
+    p.ring(m, E_D)
+    p.put(m, E_M)
+    p.put(m & p.poly(q((-r * 0.4, -r * 1.3), (r * 1.3, -r * 1.3), (r * 1.2, 0), (0.1 * r, r * 0.3))), E_C)
+    p.put(m & p.poly(q((-r * 0.35, -r * 0.55), (r * 0.35, -r * 0.6), (r * 0.55, 0), (0, r * 0.5), (-r * 0.5, 0))), E_W if hot >= 1 else E_C)
+    p.put(m & p.poly(q((-r * 1.3, 0), (-r * 0.4, r * 0.2), (0, r * 1.2), (-r, r * 1.2))), R_M)
+
+
+def _fist(p, x, y, far=False, deg=0.0, s=1.0):
+    """A knuckle of rock, wider than the arm; (x, y) is the middle of its sole."""
+    q = local((x, y), deg, s, s)
+    m = p.form(p.poly(q((-6.5, 0), (-7.5, -5), (-5, -10), (3, -11), (7, -8), (8, -3), (6.5, 0))), GREY, -0.3 if far else 0.04, radius=5)
+    for u in (-2.0, 2.6):
+        p.put(p.line(*q((u, -5), (u + 0.3, -1))) & m, GREY[1 if far else 2])
+    return m
+
+
+def clutchstone(x=40.0, cy=-21.0, tilt=0.0, open_=0.0, arms=((17.0, 0.0), (27.0, 0.0)), legs=((-16.0, 0.0), (-7.0, 0.0)), head=(20.0, 1.0, 0.0), hot=0.0, eye="open",
+                heart=0.0, glow=0.0, turn=(0.0, 0.0), f=0, limbs=True, shut=False, spikes=1.0, tag="clutchstone", extra=None):
+    """arms, legs: where the near and the far one stand (from x, off the floor); open_: how far the halves have
+    fallen apart (1 = flat); turn: the near and the far fist turned; head: from the middle of the shell, its turn."""
+    p = C(80, 64)
+    fl = 63.0
+    q = local((x, fl + cy), tilt)
+    if limbs:
+        a = q((11, -5))[0]
+        h = (x + arms[1][0], fl + arms[1][1])
+        p.limb(a, (h[0], h[1] - 7), 5.0, 4.2, dim(GREY))
+        _fist(p, h[0], h[1], True, turn[1], 0.9)
+        for i in (1, 0):
+            g = (x + legs[i][0], fl + legs[i][1])
+            p.limb(q((-13 + 5 * i, 7))[0], (g[0], g[1] - 3), 5.0, 4.6, dim(GREY) if i else GREY)
+            p.form(p.poly([(g[0] - 5.5, g[1]), (g[0] - 5, g[1] - 4), (g[0] + 3, g[1] - 5), (g[0] + 6.5, g[1])]), GREY, -0.25 if i else 0.0, radius=4)
+    if open_ > 0.02 or glow > 0:                                # the hollow between the halves
+        w = 5 + 14 * open_
+        m = p.poly(q((-w, 13), (-w * 0.9, -12 + 12 * open_), (0, -17 + 12 * open_), (w * 0.9, -12 + 12 * open_), (w, 13)))
+        p.ring(m, INK)
+        p.put(m, ROSE[2])
+    if heart > 0:
+        c = q((0, 0 + 2 * open_))[0]
+        for u, l, k in ((-13, 17, 0), (13, 16, 1), (-8, 21, 1), (8, 22, 0)):
+            b = q((u * 0.75, 12))[0]
+            p.shard(b, (b[0] + u * 0.55, b[1] - l), (2.6, 3.2, 2.4, 0.3), ROSE if k else FROST, bias=0.1, cut=(0.5, 0.12))
+        _heart(p, c[0], c[1], 9.5 * heart, hot, f)
+    if not shut and open_ < 0.5:                                # the longest teeth stand out of its back
+        for u, l, r in ((-7, 9, FROST), (5, 8, FROST), (-1.5, 13, ROSE)):
+            b = q((u * 0.8, -15), (u * (1.5 + 3 * open_), -20 - l * spikes))
+            p.shard(b[0], b[1], (2.4, 2.8, 2.2, 0.3), r, cut=(0.6, 0.12))
+    for side in (-1, 1):
+        o = q((side * 13, 12))[0]
+        a = tilt + side * open_ * 82
+        g = local(o, a)
+        _half(p, lambda *pts: g(*[(u - side * 13, v - 12) for u, v in pts]), side, shut, max(glow, heart))   # noqa: B023
+    if limbs:
+        c = q((head[0], head[1]))[0]
+        h = local(c, tilt * 0.5 + head[2])
+        m = p.form(p.poly(h((-8, -5), (-2, -8), (5, -7.5), (9, -3), (9, 3), (5, 7), (-5, 7), (-8, 3))), GREY, 0.03, radius=5)
+        p.put(p.poly(h((-0.5, -2.6), (9.5, -2.6), (9, 1.4), (0.5, 1.0))) & m, INK)      # deep under its brow
+        p.put(p.line(*h((1, 4.4), (7.4, 4.0))) & m, GREY[1])
+        for u in (2.0, 6.2):
+            e = h((u, -0.8))[0]
+            if eye == "x":
+                p.put(p.rect(e[0], e[1], e[0] + 1, e[1]), GREY[4])
+            else:
+                p.eye(e[0], e[1] - (1 if hot >= 1 else 0), min(hot, 0.9), 2, 2 if hot >= 1 else 1, shut=eye == "shut")
+                if hot >= 1:
+                    p.dot(e[0] + 1, e[1] - 1, E_W)
+        a = q((8, -4))[0]
+        g = (x + arms[0][0], fl + arms[0][1])
+        p.limb(a, local(g, turn[0])((0, -7))[0], 5.8, 5.0, GREY)
+        _fist(p, g[0], g[1], False, turn[0], 1.12)
+    if extra:
+        extra(p)
+    return p.done(True, tag)
+
+
+def _dust(p, x, n=3, d=-1, s=2.4):
+    for k in range(n):
+        m = p.ell(x + d * k * 4.5, 61.5 - k % 2 * 1.5, s - k * 0.5, s - 0.3 - k * 0.4) & p.rect(2, 2, p.w - 3, p.h - 2)
+        p.under(m, GREY[4 if k % 2 else 5])
+
+
+def clutchstone_frames():
+    B = clutchstone
+    s4 = BEAT
+
+    def glint(k):
+        def draw(p):
+            if k:
+                p.put(p.px(40, 36) | p.px(40, 37), R_M if k == 1 else R_C)
+        return draw
+    rest = [B(cy=-14.0 - (0, 0, 0.5, 0.5)[f], limbs=False, shut=True, extra=glint((0, 1, 2, 1)[f])) for f in range(4)]
+    idle = [B(cy=-21 + s4[f] * 0.5, head=(20, 1 + (0, 0, 0.6, 0.6)[f], 0)) for f in range(4)]
+    walk = []
+    for f in range(6):
+        a = 2 * math.pi * f / 6
+        st = lambda d, u, w, h: (u + K.cos(a + d) * w, -max(0.0, K.sin(a + d)) * h)   # noqa: B023, E731
+        walk.append(B(cy=-21 + abs(K.sin(a)) * 1.0, tilt=2.5 * K.sin(a), arms=(st(0, 16, 6, 5), st(math.pi, 24, 6, 5)), legs=(st(math.pi, -14, 4, 3), st(0, -7, 4, 3)), head=(20, 1.5, 0)))
+    aw = [B(x=37, cy=-20, tilt=6, arms=((12, 0), (25, 0)), head=(20, 4, 6), hot=0.4),
+          B(x=33, cy=-21, tilt=16, arms=((3, -5), (29, 0)), turn=(24, 0), legs=((-14, 0), (-4, 0)), head=(21, 4, 10), hot=0.6),
+          B(x=31, cy=-23, tilt=27, arms=((-10, -3), (32, 0)), turn=(48, 0), legs=((-16, 0), (-2, 0)), head=(20, 3, 12), hot=1.0, extra=lambda p: _dust(p, 11, 3))]
+    at = [B(x=39, cy=-22, tilt=10, arms=((25, -5), (30, -3)), turn=(-30, -30), legs=((-23, -2), (-17, 0)), head=(22, 2, 0), hot=1.0, extra=lambda p: _dust(p, 9, 2)),
+          B(x=39, cy=-20, tilt=14, arms=((8, 0), (15, -2)), turn=(24, 24), legs=((-6, -5), (0, -4)), head=(22, 4, 0), hot=1.0),
+          B(x=39, cy=-23, tilt=6, arms=((20, -8), (12, 0)), turn=(-10, 20), legs=((-20, 0), (-10, -4)), head=(22, 2, 0), hot=0.6, extra=lambda p: _dust(p, 12, 2))]
+    # it squats and the crack along its back gapes at the roof
+    low = dict(arms=((20, 0), (29, 0)), legs=((-19, 0), (-10, 0)))
+    bw = [B(cy=-19, tilt=-4, open_=0.05, glow=0.5, head=(20, 4, 8), hot=0.4, **low), B(cy=-17, tilt=-6, open_=0.2, glow=0.6, heart=0.6, spikes=1.3, head=(20, 6, 12), hot=0.6, **low),
+          B(cy=-17, tilt=-7, open_=0.42, glow=1.0, heart=0.8, spikes=1.6, head=(20, 7, 14), hot=1.0, **low)]
+
+    def spit(k):
+        def draw(p):
+            for u, v, s, r in (((-9, 48, 3, ROSE), (2, 53, 3.4, FROST), (13, 47, 3, ROSE)) if k == 0 else ((-16, 56, 2.4, FROST), (18, 57, 2.4, FROST))):
+                p.shard((38 + u * 0.8, 63 - v + s * 1.6), (38 + u, 63 - v - s * 1.2), (0.6, s * 0.7, 0.3), r)
+        return draw
+    bt = [B(cy=-22, tilt=-3, open_=0.3, glow=1.0, heart=0.7, spikes=0.3, head=(20, 3, 0), hot=1.0, extra=spit(0)), B(cy=-20, tilt=-3, open_=0.2, glow=1.0, heart=0.6, spikes=0.3, head=(20, 4, 4), hot=0.6, extra=spit(1), **low),
+          B(cy=-20, open_=0.05, glow=0.5, head=(20, 2, 0), hot=0.3)]
+    cw = [B(x=37, cy=-23, tilt=-10, arms=((17, -8), (24, -8)), head=(20, 1, 0), hot=0.4),
+          B(x=34, cy=-25, tilt=-24, arms=((29, -36), (34, -31)), turn=(-120, -110), legs=((-12, 0), (-2, 0)), head=(19, 3, 10), hot=0.6),
+          B(x=33, cy=-25, tilt=-34, arms=((8, -58), (25, -55)), turn=(-184, -165), legs=((-12, 0), (1, 0)), head=(19, 5, 22), hot=1.0)]
+
+    def slam(k):
+        def draw(p):
+            for d in (-1, 1):
+                for i, (u, l, w) in enumerate(((22, 9, 2.4), (28, 14, 3.0), (34, 10, 2.4))):
+                    l = l * (1.0, 0.75, 0.3)[k]
+                    c = 40 + d * u
+                    p.shard((c, 64), (c + d * 3.5, 63 - l), (w, w, 0.3), (ROSE, FROST, ROSE)[i])
+        return draw
+    ct = [B(x=38, cy=-18, tilt=8, arms=((19, 0), (24, 0)), legs=((-17, 0), (-9, 0)), head=(21, 5, 6), hot=1.0, extra=slam(0)),
+          B(x=38, cy=-17, tilt=9, arms=((19, 0), (24, 0)), legs=((-17, 0), (-9, 0)), head=(21, 6, 8), hot=0.8, extra=slam(1)),
+          B(x=38, cy=-17, tilt=8, arms=((19, 0), (24, 0)), legs=((-17, 0), (-9, 0)), head=(21, 6, 10), hot=0.4, extra=slam(2)),
+          B(x=39, cy=-18, tilt=4, arms=((17, 0), (23, 0)), legs=((-16, 0), (-8, 0)), head=(20, 5, 8), hot=0.3)]
+    tired = [B(cy=-15 + s4[f] * 0.5, tilt=5, open_=0.2, glow=0.6, heart=0.5, arms=((24, 0), (31, 0)), turn=(-14, -10), legs=((-22, 0), (-14, 0)), head=(20, 8 + s4[f] * 0.4, 16), eye="shut") for f in range(4)]
+    flat = dict(arms=((14, 0), (24, 0)), legs=((-16, 0), (-8, 0)))
+    bare = [B(cy=-20, open_=0.62, heart=1.1, hot=1.0 if f in (1, 2) else 0.8, glow=1.0, f=s4[f], limbs=False, extra=_bare_limbs(s4[f])) for f in range(4)]
+    hurt = [B(x=37, cy=-22, tilt=-12, arms=((14, -5), (22, -3)), head=(19, -1, -14), eye="x", open_=0.04, glow=0.4), B(x=38, cy=-21, tilt=-6, arms=((13, 0), (21, 0)), head=(20, 0, -8), eye="x")]
+    d0 = B(x=37, cy=-22, tilt=-14, open_=0.16, heart=0.6, hot=1.0, glow=1.0, arms=((15, -8), (23, -5)), head=(19, -1, -18), eye="x")
+    d1 = B(cy=-16, open_=0.45, heart=0.85, hot=1.0, glow=1.0, head=(19, 7, 14), eye="x", **flat)
+    death = [d0, d1, *[_geode_broken(k) for k in range(4)]]
+    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
+            ("tired", tired), ("bare", bare), ("hurt", hurt), ("death", death)]
+
+
+def _bare_limbs(s):
+    """What still shows of it with the shell fallen open: a stunned head and two limp fists before the heart."""
+    def draw(p):
+        _fist(p, 25, 63, False, -8, 0.8)
+        _fist(p, 57, 63, False, 8, 0.8)
+        h = local((41, 56 + s * 0.5), 6)
+        m = p.form(p.poly(h((-9, -3), (-5, -7), (5, -7.5), (9, -3), (9, 3), (6, 6.5), (-6, 6.5), (-9, 3))), GREY, 0.03, radius=5)
+        p.put(p.poly(h((-6.5, -2.4), (7, -2.6), (6.6, 1.2), (-6, 1.2))) & m, INK)
+        p.put(p.line(*h((-3, 4.2), (4, 4.0))) & m, GREY[1])
+        for u in (-4.0, 2.4):
+            e = h((u, 0))[0]
+            p.put(p.rect(e[0], e[1], e[0] + 1, e[1]), E_D)
+    return draw
+
+
+def _geode_broken(k):
+    """Halves, fists and head part; the heart cracks, goes out and is one more stone in the heap."""
+    t = (0.2, 0.55, 0.88, 1.0)[k]
+    p = C(80, 64)
+    turn = lambda a, b: a + (b - a) * t   # noqa: E731
+    for i, side in enumerate((-1, 1)):
+        o = _toss((40 + side * 10, 44), (40 + side * 20, 58), t, 4)
+        g = local(o, side * turn(44, 104), 1 - 0.14 * t, 1 - 0.14 * t)
+        _half(p, lambda *pts: g(*[(u - side * 13, v) for u, v in pts]), side, False, 0 if k else 1.0)   # noqa: B023
+    for a, b, r, l in (((33, 40), (30, 61), ROSE, 14), ((47, 40), (52, 61), FROST, 15), ((40, 36), (43, 60), ROSE, 12)):
+        o = _toss(a, b, t, 8)
+        p.shard(o, pol(o, turn(90, 90 + (b[0] - a[0]) * 9), l), (2.4, 3.0, 2.2, 0.3), r)
+    if k < 2:
+        c = _toss((40, 44), (40, 54), t, 6)
+        _heart(p, c[0], c[1], 8 - k * 1.5, 1.0 if k == 0 else 0.5)
+        p.crackle((c[0] - 4, c[1] - 5), (c[0], c[1]), (c[0] - 1, c[1] + 6), col=E_D)
+    else:
+        q = local((38, 58))
+        for d, (u, tone) in enumerate(((-4, 3), (4, 4))):
+            m = p.poly(q((u - 5, 4.6), (u - 4, -1.5 - d), (u + 1, -4), (u + 4.5, 0), (u + 4, 4.6)))
+            p.ring(m, INK)
+            p.put(m, ROSE[tone])
+            p.put(m & p.poly(q((u, -6), (u + 6, -6), (u + 6, 1), (u + 1, 0))), ROSE[tone + 1])
+    for a, b, tn in (((22, 60), (13, 63), -50), ((62, 58), (70, 63), 60)):
+        o = _toss(a, b, t, 5)
+        _fist(p, o[0], o[1], False, tn * (1 - t), 0.78)
+    if k == 0:
+        p.chips(40, 40, 9, 30, 28, GREY, 4)
+    if k in (1, 2):
+        p.mote(40, (30, 18)[k - 1])
+    return p.done(True, f"clutchstone.death.{k}")
+
+
+# --- The Snuffer (80x80, anchor 36, box 22x56) --------------------------------------------------
+_BELL = ((0.0, 1.6), (2.0, 2.4), (3.0, 1.8), (6.0, 3.4), (11.0, 6.0), (15.0, 8.0), (18.0, 10.6), (20.0, 11.0))
+
+
+def _cone(p, x, y, deg, hot=0.0, eye="open", s=1.0, gape=3.2):
+    """The brass bell-cone, its knob at (x, y), its mouth turned to `deg` (90 = down). Two eyes look out of it."""
+    U, V = p.xf(x, y, deg)
+    U, V = U / s, V / s
+    w = np.interp(U, [a for a, _ in _BELL], [b for _, b in _BELL])
+    m = (U >= 0) & (U <= 20) & (np.abs(V) <= w)
+    side = 1 if K.cos(math.radians(deg)) * -0.80 - K.sin(math.radians(deg)) * -0.34 < 0 else -1
+    t = 0.50 + 0.46 * side * V / np.maximum(w, 1)
+    t = np.where((U > 14.5) & (U < 16), t - 0.3, np.where(U >= 18, t + 0.14, t))
+    p.tone(m, BRASS, t)
+    dx, dy = K.cos(math.radians(deg)), K.sin(math.radians(deg))
+    c = (x + dx * 20 * s, y + dy * 20 * s)
+    X, Y = R.grid(p.w, p.h)
+    u, v = (X - c[0]) * dx + (Y - c[1]) * dy, -(X - c[0]) * dy + (Y - c[1]) * dx
+    lip = (u / (gape * s)) ** 2 + (v / (11 * s)) ** 2 <= 1
+    p.ring(lip, BRASS[1])
+    p.put(lip, BRASS[3])
+    p.put(lip & (((u + 0.2) / ((gape - 1) * s)) ** 2 + (v / (9.6 * s)) ** 2 <= 1), DARK[1])
+    if eye == "none":
+        return c
+    for k in (-3.6, 1.6):
+        e = (c[0] - dx * 0.6 - dy * k * -1 * 1, c[1] - dy * 0.6 + dx * k)
+        if abs(dy) > 0.5:
+            e = (c[0] + k + 1.6 * dx, c[1] - 0.8)
+        if eye == "x":
+            p.put(p.rect(e[0], e[1], e[0] + 1, e[1]), E_D)
+        else:
+            p.eye(e[0], e[1] - 1, hot, 2, 2, shut=eye == "shut")
+    return c
+
+
+def _trimmer(p, h, ang, ln=27.0, back=8.0):
+    """The hooked wick-trimmer: a long iron rod with a beak of a blade, held at h, pointing along ang (90 = up)."""
+    a, b = pol(h, ang + 180, back), pol(h, ang, ln)
+    p.limb(a, b, 1.2, 1.0, GREY)
+    c = pol(h, ang, ln - 1)
+    m = p.poly([pol(c, ang + 90, 2.4), pol(c, ang + 40, 5.0), pol(c, ang - 10, 6.6), pol(c, ang - 60, 8.0), pol(c, ang - 96, 11.0),
+                pol(c, ang - 78, 5.6), pol(c, ang - 60, 2.8), pol(c, ang - 120, 2.0)])
+    p.ring(m, INK)
+    p.put(m, QUARTZ[4])
+    p.put(m & p.poly([pol(c, ang + 90, 3), pol(c, ang + 40, 6), pol(c, ang - 10, 7.6), pol(c, ang - 60, 9), pol(c, ang - 80, 8), pol(c, ang - 40, 4.6), pol(c, ang + 40, 2.4)]), QUARTZ[6])
+
+
+def _wisp(p, x, y, f, n=3, col=None):
+    """Smoke off a wick just put out: a chain of flat curls."""
+    for k in range(n):
+        r = 1.6 + 0.7 * k
+        m = p.ell(x + (1.8 + k * 0.8) * K.sin((f + k * 1.5) * math.pi / 2), y - k * 5, r, r * 1.15) & p.rect(2, 2, p.w - 3, p.h - 3)
+        p.under(m, col or GREY[4 - (k > 1)])
+
+
+def snuffer(x=36.0, feet=((-4.0, 0.0), (5.0, 0.0)), hip=(-1.0, -13.0), chest=(-1.0, -44.0), bend=((-4, -60), (5, -72)), cone=(12, -68, 84), hem=9.5, sway=0.0,
+            near=(12, -28), far=(-10, -30), trim=(-58, 27), hot=0.0, eye="open", stub=None, gape=3.2, elbows=(1, 1), f=0, smear=None, tag="snuffer", extra=None):
+    """hip, chest, bend (guides of the crook), cone (its knob and where the mouth looks), near, far (hands): from (x, floor).
+    stub: the cone has slipped off and shows the head, a burnt wick at (x, y); trim: direction and length of the trimmer."""
+    p = C(80, 80)
+    fl = 79.0
+    P = lambda u, v: (x + u, fl + v)   # noqa: E731
+    hp, ch = P(*hip), P(*chest)
+    if smear:
+        smear(p)
+    sh = (ch[0], ch[1] + 5)
+    # far arm, a pole with long fingers
+    h = P(*(far or (1, -30)))
+    el = ik((sh[0] + 2, sh[1]), h, 12.5, 12.5, elbows[1])
+    p.limb((sh[0] + 2, sh[1]), el, 1.8, 1.4, DARK)
+    p.limb(el, h, 1.4, 1.2, DARK)
+    for k in (-1, 0, 1) if far else ():
+        g = math.degrees(math.atan2(-(h[1] - el[1]), h[0] - el[0])) + k * 26
+        p.limb(h, pol(h, g, 5.0), 1.0, 0.6, DARK)
+    # legs: two thin poles on brass feet
+    for i in (1, 0):
+        ft = P(feet[i][0], feet[i][1])
+        kn = ik((hp[0] + (2 if i else -2), hp[1] - 6), (ft[0], ft[1] - 2), 11, 10, -1)
+        p.limb((hp[0] + (2 if i else -2), hp[1] - 6), kn, 1.6, 1.4, DARK)
+        p.limb(kn, (ft[0], ft[1] - 2), 1.4, 1.2, DARK)
+        p.form(p.poly([(ft[0] - 3.4, ft[1]), (ft[0] - 2.4, ft[1] - 2.6), (ft[0] + 1.6, ft[1] - 3.2), (ft[0] + 5.2, ft[1])]), BRASS, -0.35 if i else -0.1, radius=3)
+    # the pole: out of the collar, up and over
+    top = P(cone[0], cone[1]) if stub is None else P(*stub)
+    pts = K.spline([(hp[0], hp[1] - 8), (ch[0], ch[1] + 2), P(*bend[0]), P(*bend[1]), top], closed=False, steps=6)
+    p.path(pts, 2.4, 1.7, DARK)
+    # the coat: old wax, run down it for years
+    dx, dy = hp[0] - ch[0], hp[1] - ch[1]
+    ln = math.hypot(dx, dy)
+    q = local(ch, -math.degrees(math.atan2(dx, dy)))
+    sw = sway
+    drips = ((-1.0, 5.0), (-0.62, 0.5), (-0.36, 7.0), (-0.05, 2.0), (0.24, 8.0), (0.52, 1.5), (0.78, 5.5), (1.0, 0.0))
+    edge = [(hem * u + sw * (0.6 + 0.4 * abs(u)), ln + d + (1 if (k + f) % 4 == 0 else 0)) for k, (u, d) in enumerate(drips)]
+    m = p.blob(q((-3.4, -2.5), (-6.4, 1.5), (-7.2, ln * 0.35), (-hem * 0.86 + sw * 0.4, ln * 0.7), *edge, (hem * 0.82 + sw * 0.4, ln * 0.66), (6.8, ln * 0.33), (6.0, 1.5), (3.2, -2.5)))
+    p.form(m, WAX, -0.06, radius=8, cuts=(0.20, 0.44, 0.76, 0.96))
+    for u, a, b in ((-4.4, 0.10, 0.55), (0.6, 0.30, 0.86), (4.2, 0.06, 0.42), (-1.8, 0.62, 1.0)):     # thick runs with a lit bead at the end
+        i, j = q((u, ln * a), (u + (u * 0.25 + sw * 0.5) * b, ln * b))
+        r = p.taper(i, j, 0.8, 1.5) & m
+        p.put(R.dilate(r) & m & ~r & ~R.shift(R.dilate(r), 0, 1), WAX[3])
+        p.put(r, WAX[5])
+        p.dot(j[0], j[1], WAX[6])
+    a, b = q((-4.6, 0.5), (4.6, 0.5))
+    p.limb(a, b, 1.7, 1.7, BRASS)                                # the collar
+    if stub is not None:                                         # the head: a candle end, its wick burnt out
+        s = P(*stub)
+        g = local(s)
+        hd = p.form(p.blob(g((-5, 5), (-5.4, -2), (-3.4, -5.2), (3.6, -4.6), (5.2, -1), (4.8, 5), (0, 6))), WAX, 0.02, radius=4)
+        p.put(p.line(*g((0.4, -5.4), (0.2, -8))) | p.line(*g((0.2, -8), (2.0, -9.4))), DARK[2])
+        p.put(p.rect(*(math.floor(v) for v in (*g((-2, -1))[0], *g((4.4, 2))[0]))) & hd, DARK[2])
+        for u in (-1.4, 2.4):
+            e = g((u, 0.6))[0]
+            if eye == "x":
+                p.put(p.rect(e[0], e[1], e[0] + 1, e[1]), WAX[4])
+            else:
+                p.eye(e[0], e[1], hot, 2, 1, shut=eye == "shut")
+        _wisp(p, *g((2.2, -13))[0], f)
+        eye = "none"
+    _cone(p, *P(cone[0], cone[1]), cone[2], hot, eye, gape=gape)
+    # near arm with a sleeve of wax, and the trimmer
+    if near is None:                                             # arms folded away under the wax
+        if extra:
+            extra(p)
+        return p.done(True, tag)
+    h = P(*near)
+    el = ik(sh, h, 12.5, 12.5, elbows[0])
+    if trim:
+        _trimmer(p, h, *trim)
+    p.limb(sh, el, 2.0, 1.6, DARK)
+    p.limb(el, h, 1.6, 1.3, DARK)
+    sl = p.poly([(sh[0] - 3.4, sh[1] - 3), (sh[0] + 3, sh[1] - 3.4), (el[0] + 2.4, el[1] - 1.6), (el[0] + 1, el[1] + 5.5), (el[0] - 0.8, el[1] + 2.4), (el[0] - 2.6, el[1] + 4.0), (sh[0] - 3.6, sh[1] + 3)])
+    p.form(sl, WAX, 0.02, radius=4)
+    p.ball(h[0], h[1], 2.2, 2.2, DARK)
+    if extra:
+        extra(p)
+    return p.done(True, tag)
+
+
+def _sweep(c, rx, ry, a0, a1, w, cols):
+    """The smear of a cut: a crescent of brass light from angle a0 to a1 (0 = right, 90 = up)."""
+    def draw(p):
+        for ww, col, off in ((w, cols[0], 0.0), (w * 0.5, cols[1], 0.0)):
+            out, inn = [], []
+            for i in range(17):
+                t = i / 16
+                a = math.radians(a0 + (a1 - a0) * t)
+                k = ww * K.sin(math.pi * min(1.0, t * 0.62 + 0.02)) if t < 1 else ww * 0.2
+                out.append((c[0] + rx * K.cos(a), c[1] - ry * K.sin(a)))
+                inn.append((c[0] + (rx - k) * K.cos(a), c[1] - (ry - k) * K.sin(a)))
+            p.put(p.poly(out + inn[::-1]) & p.rect(2, 2, p.w - 3, p.h - 2), col)
+    return draw
+
+
+def snuffer_frames():
+    B = snuffer
+    s4 = BEAT
+    # one more lamp stand: straight, the cone down over its shoulders, the trimmer upright beside it
+    stand = lambda p: p.form(p.poly([(26, 79), (28, 75.6), (33, 74), (40, 74), (45, 75.6), (47, 79)]), BRASS, -0.12, radius=3)   # noqa: E731
+    rest = [B(feet=((-2, 0), (2, 0)), hip=(0, -9), chest=(0, -41), bend=((0, -47), (0, -53)), cone=(0, -57 - (f > 1) * 0.6, 90), hem=7.0, near=None, far=None, trim=None, eye="shut", f=f // 2, extra=stand) for f in range(4)]
+    idle = [B(chest=(-1, -44 + s4[f] * 0.4), bend=((-4, -60 + s4[f] * 0.5), (5, -73 + s4[f] * 0.5)), cone=(13, -68 + (0, 0, 1, 1)[f], 82 + s4[f] * 2), near=(12, -28 + s4[f] * 0.5), sway=s4[f] * 0.5, f=f) for f in range(4)]
+    walk = []
+    for f in range(6):
+        a = 2 * math.pi * f / 6
+        ft = [(K.cos(a + d) * 9, -max(0.0, K.sin(a + d)) * 5) for d in (0, math.pi)]
+        k = abs(K.cos(a)) * 1.4
+        walk.append(B(feet=ft, hip=(-1, -14 + k), chest=(1, -44 + k), bend=((-1, -60 + k), (8, -72 + k)), cone=(16, -66 + k, 78 + 6 * K.sin(2 * a - 1)), near=(12 - 3 * K.cos(a), -28), far=(-8 + 4 * K.cos(a), -29),
+                      sway=-1.5 + K.sin(a), f=f))
+    aw = [B(x=35, chest=(-3, -43), bend=((-7, -59), (1, -72)), cone=(9, -68, 74), near=(4, -34), far=(8, -32), trim=(70, 26), hot=0.4, elbows=(1, -1)),
+          B(x=33, feet=((-6, 0), (8, 0)), chest=(-6, -41), bend=((-12, -56), (-4, -69)), cone=(6, -66, 66), near=(-13, -38), far=(12, -34), trim=(118, 26), hot=0.6, elbows=(1, -1), sway=1),
+          B(x=33, feet=((-8, 0), (10, 0)), hip=(-1, -12), chest=(-7, -39), bend=((-14, -52), (-6, -66)), cone=(5, -64, 60), near=(-18, -36), far=(14, -34), trim=(152, 14), hot=1.0, elbows=(1, -1), sway=2)]
+    # one wide low sweep, the hook leading
+    at = [B(x=31, feet=((-9, 0), (13, 0)), hip=(1, -11), chest=(6, -36), bend=((6, -51), (15, -60)), cone=(23, -55, 74), near=(24, -24), far=(-9, -38), trim=(-4, 21), hot=1.0, sway=-3, elbows=(1, -1),
+            smear=_sweep((38, 58), 40, 20, 84, -8, 9, (BRASS[4], BRASS[6]))),
+          B(x=31, feet=((-9, 0), (13, 0)), hip=(1, -11), chest=(7, -35), bend=((8, -50), (17, -58)), cone=(25, -53, 78), near=(22, -18), far=(-10, -36), trim=(-24, 23), hot=0.6, sway=-4, elbows=(1, -1),
+            smear=_sweep((38, 60), 39, 17, 40, -38, 4, (BRASS[3], BRASS[5]))),
+          B(x=33, feet=((-8, 0), (10, 0)), hip=(0, -12), chest=(3, -40), bend=((2, -56), (11, -66)), cone=(18, -61, 80), near=(14, -22), trim=(-54, 24), hot=0.3, sway=-2)]
+    # it stretches to its whole height, the bell drawn back over it like a hammer
+    bw = [B(chest=(-2, -45), bend=((-6, -60), (-1, -73)), cone=(6, -72, 66), near=(9, -32), far=(9, -30), trim=(-70, 24), hot=0.4, elbows=(1, -1)),
+          B(x=36, chest=(-5, -46), bend=((-12, -56), (-17, -63)), cone=(-15, -69, 26), near=(6, -34), far=(8, -32), trim=(-76, 24), hot=0.6, elbows=(1, -1), hem=9, sway=1),
+          B(x=39, feet=((-6, 0), (8, 0)), hip=(0, -13), chest=(-6, -45), bend=((-14, -51), (-24, -56)), cone=(-26, -64, 0), near=(5, -36), far=(9, -35), trim=(-80, 24), hot=1.0, elbows=(1, -1), hem=9, sway=2, gape=4.2)]
+
+    def puff(k):
+        def draw(p):
+            for d, u, r in ((-1, 12, 3.4), (1, 12, 3.6), (-1, 16, 2.4), (1, 16.5, 2.6)):
+                m = p.ell(61 + d * (u - 1 + k * 2), 76 - r * 0.4 - k * 2, r * (1 - 0.25 * k), r * (0.9 - 0.25 * k)) & p.rect(2, 2, 77, 78)
+                p.under(R.dilate(m) & ~m & p.rect(1, 1, 78, 79), GREY[1])
+                p.put(m & (p.rgba[..., 3] >= 0) & ~p.rect(50, 58, 71, 79), GREY[4 if r > 3 else 5])
+        return draw
+    down = dict(x=32, feet=((-8, 0), (12, 0)), hip=(1, -12), near=(1, -20), far=(-6, -22), trim=(200, 16), sway=-3)
+    bt = [B(chest=(6, -37), bend=((15, -50), (27, -40)), cone=(29, -22, 90), hot=1.0, eye="none", extra=puff(0), **down), B(chest=(6, -36), bend=((15, -48), (27, -38)), cone=(29, -21, 90), eye="none", extra=puff(1), **down),
+          B(x=33, feet=((-7, 0), (10, 0)), hip=(0, -12), chest=(4, -40), bend=((8, -56), (19, -58)), cone=(24, -50, 86), near=(4, -24), far=(-8, -28), trim=(-100, 18), hot=0.3, sway=-2)]
+
+    def drawn(k):
+        """Lights of the hall on their way into the cone."""
+        def draw(p):
+            for i in range(5):
+                a = 62 - i * 26
+                c = pol((58, 22), a, 18 - k * 6 + (i % 2) * 3)
+                if 3 < c[0] < 76 and 3 < c[1] < 76:
+                    e = pol(c, a, 4)
+                    p.under(p.line(c, e) & p.rect(2, 2, 77, 77), E_D)
+                    p.put(p.ell(c[0], c[1], 1.4, 1.4) & p.rect(2, 2, 77, 77), E_C)
+        return draw
+    cw = [B(chest=(-1, -45), bend=((-5, -60), (3, -72)), cone=(9, -70, 50), near=(14, -40), far=(-13, -38), trim=(60, 22), hot=0.4, gape=4.0),
+          B(x=34, chest=(-2, -45), bend=((-8, -57), (-2, -66)), cone=(5, -64, 14), near=(-13, -48), far=(17, -42), trim=(120, 20), hot=0.6, gape=6.0, elbows=(1, 1), extra=drawn(0)),
+          B(x=33, feet=((-7, 0), (8, 0)), chest=(-3, -44), bend=((-10, -55), (-5, -63)), cone=(2, -61, -4), near=(-17, -54), far=(18, -36), trim=(112, 16), hot=1.0, gape=7.5, elbows=(1, 1), extra=drawn(1))]
+    shut = lambda y, f, **k: B(feet=((-6, 0), (6, 0)), hip=(0, -11), chest=(0, -40 + y), bend=((0, -46 + y), (0, -50 + y)), cone=(0, -54 + y, 90), hem=10.5, f=f, **k)   # noqa: E731
+    ct = [shut(4, 0, near=(10, -26), far=(-10, -26), trim=(-80, 20), eye="shut", extra=lambda p: [_wisp(p, u, v, i, 2) for i, (u, v) in enumerate(((20, 52), (52, 52)))]),
+          shut(3, 1, near=(12, -27), far=(-12, -27), trim=(-74, 21), eye="shut", extra=lambda p: [_wisp(p, u, v, i, 3) for i, (u, v) in enumerate(((16, 46), (56, 46)))]),
+          shut(1, 2, near=(12, -28), far=(-12, -28), trim=(-68, 23), hot=0.4, extra=lambda p: [_wisp(p, u, v, i + 1, 2) for i, (u, v) in enumerate(((14, 36), (58, 36)))]),
+          B(chest=(-1, -43), bend=((-3, -58), (4, -68)), cone=(10, -65, 86), hot=1.0)]
+    # on its knees, the cone slipped down its back: under it only a candle end
+    tired = [B(x=33, feet=((-9, 0), (9, 0)), hip=(-2, -7), chest=(2, -30 + s4[f] * 0.5), bend=((4, -37), (8, -41)), stub=(14, -37 + s4[f] * 0.7), cone=(-6, -36 + s4[f] * 0.5, 196), hem=12, near=(17, -12), far=(10, -10), trim=(-14, 26), eye="open", f=f,
+               hot=0.0) for f in range(4)]
+    hurt = [B(feet=((-5, 0), (8, -4)), chest=(-5, -43), bend=((-13, -56), (-10, -67)), cone=(-4, -70, 48), near=(11, -42), far=(-14, -40), trim=(20, 22), eye="x", sway=3, gape=4), B(chest=(-3, -43), bend=((-8, -58), (-2, -70)), cone=(5, -68, 66), near=(12, -34), far=(-12, -34), trim=(-24, 24), eye="x", sway=1.5)]
+    d0 = B(feet=((-4, 0), (9, -6)), chest=(-6, -43), bend=((-15, -55), (-15, -65)), cone=(-10, -71, 30), near=(10, -46), far=(-15, -42), trim=(44, 20), hot=1.0, sway=4, gape=4.5)
+    d1 = B(x=34, feet=((-9, 0), (10, 0)), hip=(-1, -7), chest=(3, -30), bend=((5, -40), (12, -46)), cone=(18, -46, 96), hem=12, near=(14, -10), far=(-8, -12), trim=(-6, 24), eye="x")
+    death = [d0, d1, *[_snuffed(k) for k in range(4)]]
+    return [("rest", rest), ("idle", idle), ("walk", walk), ("a_windup", aw), ("a", at), ("b_windup", bw), ("b", bt), ("c_windup", cw), ("c", ct),
+            ("tired", tired), ("hurt", hurt), ("death", death)]
+
+
+def _snuffed(k):
+    """The coat breaks into slabs of wax, the poles fall, and its own cone comes down on the last ember."""
+    t = (0.22, 0.58, 0.9, 1.0)[k]
+    p = C(80, 80)
+    turn = lambda a, b: a + (b - a) * t   # noqa: E731
+    for a, b, a0, a1, ln in (((32, 50), (20, 77), 100, 6, 26), ((28, 72), (52, 77), 80, 176, 18), ((44, 60), (60, 76.6), 60, 8, 14)):
+        o = _toss(a, b, t, 4)
+        p.limb(o, pol(o, turn(a0, a1), ln), 1.6, 1.4, DARK)
+    c = _toss((48, 69), (12, 77), t, 10)
+    _trimmer(p, c, turn(-6, 176) if k < 2 else 4, 22 - 4 * (k > 1), 5)
+    if k < 3:                                                     # what it kept to itself
+        y = (58, 62, 65)[k]
+        p.put(p.ell(39, y, 2.6, 3.0), E_M)
+        p.put(p.ell(39, y + 0.4, 1.6, 1.8), E_W)
+    for (ax, ay), b, s, tn, seed in (((29, 56), (22, 72), 7.0, -70, 0), ((39, 52), (51, 72), 7.4, 60, 1), ((31, 67), (31, 74), 6.4, -30, 2), ((41, 67), (43, 74.4), 6.4, 40, 3), ((36, 72), (58, 75.6), 4.6, 90, 4)):
+        o = _toss((ax, ay), b, t, 5)
+        q = local(o, tn * t)
+        p.form(p.poly(q((-s * 1.1, s * 0.4), (-s * 0.9, -s * 0.5), (s * 0.1, -s * 0.8), (s * 1.0, -s * 0.5), (s * 1.1, s * 0.5), (s * 0.7, s * 0.2), (s * 0.4, s * 0.8), (0, s * 0.3), (-s * 0.5, s * 0.7))), WAX, -0.04, radius=4)
+    kn = ((50, 28), (44, 32), (40, 47), (38, 50))[k]
+    _cone(p, *kn, (74, 60, 88, 95)[k], 0, "none", 1.0)
+    if k == 3:
+        _wisp(p, 40, 44, 1, 3)
+    return p.done(True, f"snuffer.death.{k}")
+
+
+# --- what they throw ----------------------------------------------------------------------------
+def sevenfold_shard_fx():
+    """A splinter flying point first; the light runs along it."""
+    out = []
+    for f in range(3):
+        p = C(16, 16)
+        y = 8 + (0, 0.6, -0.6)[f]
+        p.shard((1.8, y), (14.6, 8), (0.6, 3.0, 2.2, 1.4, 0.7), FROST, cut=((0.25, 0.5, 0.75)[f], 0.2))
+        p.put(p.rect(4 + f * 3, y - 1, 5 + f * 3, y - 1) & (p.rgba[..., 3] > 0), G_W)
+        out.append(p.done(False, "sevenfold_shard"))
+    return [("fly", out)]
+
+
+def clutchstone_chip_fx():
+    """A chip of the geode, tumbling: rock on one side, crystal on the other."""
+    out = []
+    for f in range(4):
+        p = C(16, 16)
+        q = local((8, 8), 90 * f + 20)
+        m = p.poly(q((-6.2, 0.8), (-2.8, -4.6), (2.4, -4.0), (6.4, -1.4), (3.4, 4.6), (-2.4, 3.4)))
+        p.form(m, GREY, 0.04, radius=3)
+        c = m & p.poly(q((-7, 0.4), (-3, 1.2), (0, 0.2), (3, 1.0), (7, 0), (7, 7), (-7, 7)))
+        p.put(c, ROSE[4])
+        p.put(c & p.poly(q((0, 0), (7, -1), (7, 3), (2, 3.4))), ROSE[5])
+        p.put(p.poly(q((-7, -0.6), (-3, 0.2), (0, -0.8), (3, 0), (7, -1), (7, 0.2), (3, 1.2), (0, 0.4), (-3, 1.4), (-7, 0.6))) & m, QUARTZ[6])
+        out.append(p.done(False, "clutchstone_chip"))
+    return [("fly", out)]
+
+
+def echoheron_ripple_fx():
+    """A wave of ringing water along the floor: a curling crest of splinters with a warm edge in front."""
+    out = []
+    for f in range(4):
+        p = C(24, 16)
+        fl = 15.0
+        for k, (x, h) in enumerate(((5, 6), (10, 9), (15.5, 12.5))):
+            h = h + (0, 1.0, 0, -1.0)[(f + k) % 4]
+            p.shard((x - 2.5, fl + 1), (x + 4, fl - h), (3.6, 3.8, 2.6, 0.4), (FAR, BLUE, FROST)[k], bow=-1.8, lean=0.2)
+        a = p.rgba[..., 3] > 0
+        p.put(a & p.ell(19, 15, 3.4, 2.4) & p.rect(1, 1, 22, 14), E_M)
+        p.put(a & p.ell(20, 15, 2.0, 1.6) & p.rect(1, 1, 22, 14), E_C)
+        p.put(p.rect(2 + f * 2, 14, 7 + f * 2, 14), G_M)
+        p.done(True, "echoheron_ripple")
+        out.append(p)
+    return [("roll", out)]
+
+
+def _ring(p, r, w, col, gaps=0, phase=0.0, share=0.6):
+    X, Y = R.grid(p.w, p.h)
+    d = np.hypot(X - p.w / 2, Y - p.h / 2)
+    m = (d <= r) & (d > r - w)
+    if gaps:
+        an = (np.degrees(np.arctan2(Y - p.h / 2, X - p.w / 2)) + phase) % (360 / gaps)
+        m &= an < share * 360 / gaps
+    p.put(m, col)
+    return m
+
+
+def echoheron_note_fx():
+    """Where the note will fall: a warm ring as wide as the danger that draws tight round a fork; then the note breaks."""
+    warn, burst = [], []
+    for f in range(3):
+        p = C(48, 48)
+        _ring(p, 23, 23, fade(E_M, 60))
+        _ring(p, 23, 2.2, E_M)
+        _ring(p, 22, 1.2, E_C)
+        _ring(p, (19, 15, 11)[f], 1.6, fade(E_C, 200), 6, f * 20)
+        c = E_W if f == 2 else E_C
+        for r0 in (p.rect(21, 17, 22, 25), p.rect(26, 17, 27, 25), p.rect(21, 26, 27, 27), p.rect(24, 28, 24, 32) | p.rect(23, 28, 23, 32)):
+            p.put(r0, c)
+        warn.append(p)
+    for f in range(3):
+        p = C(48, 48)
+        al = (255, 230, 130)[f]
+        r = (18, 23, 23)[f]
+        if f == 0:
+            _ring(p, 18, 18, fade(G_D, 150))
+        for k in range(12):                                         # angular teeth of sound, points outwards
+            a = k * 30 + 15 * (f % 2)
+            i, o = (6, 9, 16)[f], r - (k % 2) * (4 - f)
+            c = (24, 24)
+            m = p.poly([pol(c, a, o), pol(c, a + (13, 8, 4)[f], i + (o - i) * 0.35), pol(c, a, i), pol(c, a - (13, 8, 4)[f], i + (o - i) * 0.35)])
+            p.put(R.dilate(m) & (p.rgba[..., 3] == 0) & (np.hypot(*(g - 24 for g in R.grid(48, 48))) < 23), fade(FAR[2], al))
+            p.put(m, fade((G_C, G_M)[k % 2], al))
+        _ring(p, r, (3, 2.2, 1.2)[f], fade((G_W, G_C, G_M)[f], al), 0 if f < 2 else 9, 10)
+        if f == 0:
+            p.put(p.ell(24, 24, 6, 6), G_W)
+        burst.append(p)
+    return [("warn", warn), ("burst", burst)]
+
+
+def snuffer_smoke_fx():
+    """Rolling smoke with the last spark of a wick in it."""
+    out = []
+    for f in range(4):
+        p = C(24, 16)
+        a = f * math.pi / 2
+        for k, (x, y, r) in enumerate(((4.5, 11.5, 3.0), (9, 9.5, 4.4), (18.2, 11.0, 3.6), (14.2, 7.6, 5.2))):
+            r = r + 0.6 * K.sin(a + k * 1.7)
+            m = p.ell(x, y, r, r) & p.rect(1, 1, 22, 14)
+            p.ring(m, GREY[1])
+            p.put(m, GREY[3])
+            p.put(m & p.ell(x + 0.8, y - 0.9, r * 0.82, r * 0.8), GREY[4])
+            p.put(m & p.ell(x + 1.3, y - 1.7, r * 0.55, r * 0.5), GREY[5])
+        p.put(p.poly([(21, 15), (22.6, 11.5), (23, 15)]) | p.rect(17, 13, 21, 14), E_M)
+        p.put(p.rect(19, 13, 21, 13), E_C)
+        c = (13 + 2.4 * K.cos(a), 8 + 2.0 * K.sin(a))
+        p.put(p.ell(c[0], c[1], 1.5, 1.5), E_C)
+        out.append(p.done(True, "snuffer_smoke"))
+    return [("roll", out)]
+
+
 ENEMIES = {
     "sevenfold": rows(sevenfold_frames),
     "echoheron": rows(echoheron_frames),
+    "clutchstone": rows(clutchstone_frames),
+    "snuffer": rows(snuffer_frames),
 }
-ENEMY_FX = {}
+ENEMY_FX = {
+    "sevenfold_shard": rows(sevenfold_shard_fx),
+    "echoheron_ripple": rows(echoheron_ripple_fx),
+    "echoheron_note": rows(echoheron_note_fx),
+    "clutchstone_chip": rows(clutchstone_chip_fx),
+    "snuffer_smoke": rows(snuffer_smoke_fx),
+}
 ENEMY_GLOW = dict.fromkeys(ENEMIES, glow_overlay)
