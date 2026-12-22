@@ -112,6 +112,7 @@ impl SkillToasts {
             },
         );
         l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+        theme::body_text(&mut l);
         h.add_child(&l);
         p.add_child(&h);
         self.col.add_child(&p);

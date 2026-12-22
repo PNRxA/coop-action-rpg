@@ -229,6 +229,43 @@ an integrated GPU, at 1x and fullscreen:
   backdrop and light halos are additive full-screen-ish layers; worth a look on fill-rate
   limited GPUs.
 
-Quality settings beyond the existing Lighting Off/Low/High were not added: on the CPU side
-lighting, particles and companions cost hundredths of a millisecond, and the GPU side could
-not be measured here; the overlay numbers above are what would justify them.
+## Graphics presets
+
+Settings -> Graphics ([SETTINGS.md](SETTINGS.md#graphics-graphics-plus-videolighting)):
+Low / Medium / High presets over lighting, particles, parallax, ambient effects and rock
+detail. Scenes `*-low`, `*-medium` (`scripts/perf.sh presets`, `--graphics=`); High is the
+default scene. Release build, median of 3; windowed = xvfb + software GL at 1280x720 (draw
+calls, lights and texture memory exact; frame times are the software rasteriser's, only the
+relative order means anything, and one shared-machine run in three is noisy).
+
+| scene | preset | draw calls | lights | texture MB | sw-GL frame ms | nodes | tick ms (headless) | allocs/frame |
+|---|---|---|---|---|---|---|---|---|
+| hub idle | High | 90.8 | 19 | 19.7 | 16.3 | 332 | 0.13 | 29 |
+| hub idle | Medium | 90.7 | 8 | 19.7 | 15-21 | 332 | - | 29 |
+| hub idle | **Low** | **71.3** | **0** | 18.9 | **10.9** | 332 | 0.11 | 29 |
+| combat (21 foes) | High | 96.6 | 5-7 | 22.2 | 15.0 | 543-558 | 0.36 | 34 |
+| combat | Medium | 96.8 | 6 | 21.9 | 19-21 | 541 | - | 34 |
+| combat | **Low** | **76.7** | **0** | 20.9 | 14.6 | 546-557 | 0.34 | 34-37 |
+
+What this says: Low draws a fifth fewer calls, lights nothing (on a GPU every lit sprite is
+shaded once per light in view: 19 lights in the hub is the largest 2D cost the game has) and
+took a third less software-rasteriser time in the hub. The CPU side is the same for every
+preset (hidden layers and emitters are kept, not freed, so switching back is instant; node
+counts do not change). Medium differs from High only by the light pool (8 instead of 20) and
+half the particles: the same draw calls; it pays off only where many lights are in view.
+Budgets: `scripts/perf-budgets.txt` checks that Low lights nothing (`lights_max <= 0`) and that
+its tick, nodes and orphans stay within High's budgets.
+
+**The display pipeline itself** (world view + UI at screen resolution, `nodes/display.rs`),
+against the previous build (`PERF_LIB=` main's library, same machine, back to back): headless
+frame / tick / allocations unchanged after removing a per-frame settings copy (hub 0.30 vs
+0.32 ms, 29 vs 29 allocations; combat 0.64 vs 0.62 ms, 34 vs 34); windowed draw calls 91.5 ->
+90.8 (hub) and 96.9 -> 96.6 (combat); texture memory +8 MB (the world view's 640x360 target
+and the root drawn at the window's size: 1280x720 here, 3.5 MB per million pixels, so ~30 MB at
+4K). Drawing the UI at screen resolution makes full-view UI effects four (2x) to nine (3x) times
+more pixels: the low-health vignette (a full-view shader) and the zone fade are now hidden
+while they show nothing (the combat scene's software-GL frame went from 27.7 to 15.0 ms with
+that change, base 13.0).
+
+Quality settings beyond these were not added: lights cast no shadows and there are no post
+effects to turn down.

@@ -1,5 +1,7 @@
-//! User settings (`user://settings.json`): video, gameplay feel, controls and the last used
-//! play-menu values. Engine-free; `nodes::prefs` loads, applies and saves them.
+//! User settings (`user://settings.json`): display and video, graphics quality, gameplay feel,
+//! accessibility, controls (bindings plus gamepad dead zone and vibration) and the last used
+//! play-menu values. Engine-free; `nodes::prefs` loads, applies and saves them. What each
+//! option does: `docs/SETTINGS.md`.
 //!
 //! The file is shared with the audio director, which owns the `audio` key
 //! ([`super::audio::VolumeSettings`]); [`Settings::merge_into_json`] writes only this module's
@@ -115,6 +117,108 @@ impl TrackerMode {
     }
 }
 
+/// How the 640x360 world is scaled to a window that is not an exact multiple of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FitFilter {
+    /// Nearest neighbour: sharp, but pixels come out uneven (some a screen pixel wider).
+    Nearest,
+    /// Sharp bilinear: scaled up by the largest whole number with nearest, then the small
+    /// rest smoothed, so pixels look even with soft one-pixel seams.
+    #[default]
+    SharpBilinear,
+}
+
+impl FitFilter {
+    pub const ALL: [FitFilter; 2] = [FitFilter::Nearest, FitFilter::SharpBilinear];
+    pub fn label(self) -> &'static str {
+        match self {
+            FitFilter::Nearest => "Nearest",
+            FitFilter::SharpBilinear => "Sharp bilinear",
+        }
+    }
+}
+
+/// Frame caps offered (0 = uncapped).
+pub const FRAME_CAPS: [u16; 5] = [30, 60, 120, 144, 0];
+/// UI scales offered, percent (applied as far as the window allows; see
+/// [`effective_ui_scale`]).
+pub const UI_SCALES: [u16; 3] = [100, 125, 150];
+
+/// Graphics quality presets: each sets the individual options below it (changing one of
+/// those makes the preset `Custom`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GraphicsPreset {
+    Low,
+    Medium,
+    #[default]
+    High,
+    Custom,
+}
+
+impl GraphicsPreset {
+    /// The presets a player picks from (Custom is what they become when edited).
+    pub const PICK: [GraphicsPreset; 3] = [
+        GraphicsPreset::Low,
+        GraphicsPreset::Medium,
+        GraphicsPreset::High,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            GraphicsPreset::Low => "Low",
+            GraphicsPreset::Medium => "Medium",
+            GraphicsPreset::High => "High",
+            GraphicsPreset::Custom => "Custom",
+        }
+    }
+}
+
+/// The parallax backdrop behind (and in front of) the world.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ParallaxMode {
+    /// Only the far layer (no mid / near layers, fog band or light shafts).
+    Simple,
+    #[default]
+    Full,
+}
+
+impl ParallaxMode {
+    pub const ALL: [ParallaxMode; 2] = [ParallaxMode::Simple, ParallaxMode::Full];
+    pub fn label(self) -> &'static str {
+        match self {
+            ParallaxMode::Simple => "Far layer only",
+            ParallaxMode::Full => "Full",
+        }
+    }
+}
+
+/// How an action that is normally held works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HoldMode {
+    #[default]
+    Hold,
+    /// Tap to start, tap again (or move, or let it finish) to stop.
+    Toggle,
+}
+
+impl HoldMode {
+    pub fn label(self) -> &'static str {
+        match self {
+            HoldMode::Hold => "Hold",
+            HoldMode::Toggle => "Tap to toggle",
+        }
+    }
+    pub fn toggle(self) -> Self {
+        match self {
+            HoldMode::Hold => HoldMode::Toggle,
+            HoldMode::Toggle => HoldMode::Hold,
+        }
+    }
+}
+
 pub const MAX_SCALE: u8 = 6;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -125,8 +229,20 @@ pub struct Video {
     pub scale: u8,
     /// Only integer scale factors (crisp pixels, may letterbox).
     pub pixel_perfect: bool,
-    /// Lights and atmosphere quality.
+    /// Lights and atmosphere quality (set by the graphics preset; shown on the Graphics tab).
     pub lighting: LightingQuality,
+    /// Filter for the non-integer ("fit") scaling.
+    pub fit_filter: FitFilter,
+    pub vsync: bool,
+    /// Frames per second cap (0 = uncapped; one of [`FRAME_CAPS`]).
+    pub frame_cap: u16,
+    /// Screen to use (index into the display server's screens; -1 = where the window is).
+    pub monitor: i32,
+    /// UI scale in percent (one of [`UI_SCALES`]); see [`effective_ui_scale`].
+    pub ui_scale: u16,
+    /// Larger text: the 7x10 pixel font instead of the 5x7 one for HUD, dialogue, hints,
+    /// captions, toasts, chat and description boxes.
+    pub large_text: bool,
 }
 
 impl Default for Video {
@@ -136,6 +252,119 @@ impl Default for Video {
             scale: 2,
             pixel_perfect: true,
             lighting: LightingQuality::High,
+            fit_filter: FitFilter::SharpBilinear,
+            vsync: true,
+            frame_cap: 0,
+            monitor: -1,
+            ui_scale: 100,
+            large_text: false,
+        }
+    }
+}
+
+impl Video {
+    /// The settings that change the window itself (mode, size, screen, scaling): changing
+    /// one asks "keep these settings?" and reverts after 10 s.
+    pub fn window_part(&self) -> (WindowMode, u8, bool, i32) {
+        (self.mode, self.scale, self.pixel_perfect, self.monitor)
+    }
+}
+
+/// The UI scale actually used for a requested `percent` when the world is drawn at
+/// `world_scale` screen pixels per pixel: never below 1, and above 1 only when the window is
+/// at least 2x (1280x720): at 1x a non-integer scale turns 5x7 glyphs into mush.
+pub fn effective_ui_scale(percent: u16, world_scale: f32) -> f32 {
+    let want = f32::from(percent.clamp(100, 200)) / 100.0;
+    if world_scale < 1.99 { 1.0 } else { want }
+}
+
+/// Graphics quality (everything here applies live; see `docs/SETTINGS.md` for costs).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Graphics {
+    pub preset: GraphicsPreset,
+    /// Effect particles (hits, dust, sparks, title embers), 0..1 of the authored amount.
+    pub particles: f32,
+    pub parallax: ParallaxMode,
+    /// Ambient particles (spores, motes, embers, ash) and light flicker.
+    pub ambient: bool,
+    /// Interior rock detail: shading, buried features, back walls, foreground accents.
+    pub detail: bool,
+}
+
+impl Default for Graphics {
+    fn default() -> Self {
+        Self::preset(GraphicsPreset::High)
+    }
+}
+
+impl Graphics {
+    /// The options a preset sets (`Custom` keeps High's).
+    pub fn preset(p: GraphicsPreset) -> Self {
+        match p {
+            GraphicsPreset::Low => Self {
+                preset: p,
+                particles: 0.25,
+                parallax: ParallaxMode::Simple,
+                ambient: false,
+                detail: false,
+            },
+            GraphicsPreset::Medium => Self {
+                preset: p,
+                particles: 0.5,
+                parallax: ParallaxMode::Full,
+                ambient: true,
+                detail: true,
+            },
+            GraphicsPreset::High | GraphicsPreset::Custom => Self {
+                preset: p,
+                particles: 1.0,
+                parallax: ParallaxMode::Full,
+                ambient: true,
+                detail: true,
+            },
+        }
+    }
+
+    /// Lighting quality of a preset.
+    pub fn preset_lighting(p: GraphicsPreset) -> LightingQuality {
+        match p {
+            GraphicsPreset::Low => LightingQuality::Off,
+            GraphicsPreset::Medium => LightingQuality::Low,
+            GraphicsPreset::High | GraphicsPreset::Custom => LightingQuality::High,
+        }
+    }
+}
+
+/// Accessibility options (the colour-blind status colours and the revive toggle predate this
+/// section and stay in `gameplay` for old files).
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Access {
+    /// High-contrast UI: opaque dark panels, white body text, brighter dim text and a thicker
+    /// focus ring.
+    pub high_contrast: bool,
+    /// Captions for important sound cues (boss telegraphs, a revive call, the trial bell...).
+    pub captions: bool,
+    /// The fishing reel: hold Slash to reel, or tap to start / stop reeling.
+    pub reel: HoldMode,
+}
+
+/// Gamepad options.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct InputOpts {
+    /// Stick dead zone (0.05..0.6) for every stick action.
+    pub deadzone: f32,
+    /// Rumble strength (0 = off .. 1).
+    pub vibration: f32,
+}
+
+impl Default for InputOpts {
+    fn default() -> Self {
+        Self {
+            deadzone: 0.3,
+            vibration: 0.6,
         }
     }
 }
@@ -193,7 +422,10 @@ pub struct PlayPrefs {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Settings {
     pub video: Video,
+    pub graphics: Graphics,
     pub gameplay: Gameplay,
+    pub access: Access,
+    pub input: InputOpts,
     pub controls: Bindings,
     pub play: PlayPrefs,
 }
@@ -217,7 +449,10 @@ impl Settings {
         let root = serde_json::from_str::<serde_json::Value>(src).unwrap_or_default();
         let mut s = Self {
             video: section(&root, "video"),
+            graphics: section(&root, "graphics"),
             gameplay: section(&root, "gameplay"),
+            access: section(&root, "access"),
+            input: section(&root, "input"),
             controls: root
                 .get("controls")
                 .map(Bindings::from_json)
@@ -230,6 +465,25 @@ impl Settings {
 
     pub fn sanitize(&mut self) {
         self.video.scale = self.video.scale.clamp(1, MAX_SCALE);
+        if !FRAME_CAPS.contains(&self.video.frame_cap) {
+            self.video.frame_cap = FRAME_CAPS
+                .iter()
+                .copied()
+                .filter(|&c| c != 0)
+                .min_by_key(|&c| (i32::from(c) - i32::from(self.video.frame_cap)).abs())
+                .unwrap_or(0);
+        }
+        if !UI_SCALES.contains(&self.video.ui_scale) {
+            self.video.ui_scale = 100;
+        }
+        self.video.monitor = self.video.monitor.clamp(-1, 15);
+        self.graphics.particles = clamp_mul(self.graphics.particles, 1.0);
+        self.input.deadzone = if self.input.deadzone.is_finite() {
+            self.input.deadzone.clamp(0.05, 0.6)
+        } else {
+            0.3
+        };
+        self.input.vibration = clamp_mul(self.input.vibration, 1.0);
         self.gameplay.screen_shake = clamp_mul(self.gameplay.screen_shake, 1.5);
         self.gameplay.hit_stop = clamp_mul(self.gameplay.hit_stop, 1.0);
         self.gameplay.flashes = clamp_mul(self.gameplay.flashes, 1.0);
@@ -250,7 +504,10 @@ impl Settings {
                 }
             };
             put("video", serde_json::to_value(&self.video));
+            put("graphics", serde_json::to_value(&self.graphics));
             put("gameplay", serde_json::to_value(&self.gameplay));
+            put("access", serde_json::to_value(&self.access));
+            put("input", serde_json::to_value(&self.input));
             put("controls", Ok(self.controls.to_json()));
             put("play", serde_json::to_value(&self.play));
         }
@@ -358,6 +615,69 @@ mod tests {
         assert_eq!(Settings::from_json(&s.merge_into_json("{}")), s);
         let s = Settings::from_json(r#"{"gameplay": {"flashes": 9}}"#);
         assert_eq!(s.gameplay.flashes, 1.0);
+    }
+
+    #[test]
+    fn options_default_for_old_files_and_roundtrip() {
+        // A settings file from before the display / graphics / accessibility options.
+        let old = Settings::from_json(
+            r#"{"video": {"mode": "windowed", "scale": 3, "pixel_perfect": true, "lighting": "low"}}"#,
+        );
+        assert_eq!(old.video.scale, 3);
+        assert_eq!(old.video.lighting, LightingQuality::Low);
+        assert!(old.video.vsync);
+        assert_eq!(old.video.frame_cap, 0);
+        assert_eq!(old.video.monitor, -1);
+        assert_eq!(old.video.ui_scale, 100);
+        assert!(!old.video.large_text);
+        assert_eq!(old.video.fit_filter, FitFilter::SharpBilinear);
+        assert_eq!(old.graphics, Graphics::default());
+        assert_eq!(old.access, Access::default());
+        assert_eq!(old.input, InputOpts::default());
+        let mut s = Settings::default();
+        s.video.vsync = false;
+        s.video.frame_cap = 144;
+        s.video.monitor = 1;
+        s.video.ui_scale = 150;
+        s.video.large_text = true;
+        s.video.pixel_perfect = false;
+        s.video.fit_filter = FitFilter::Nearest;
+        s.graphics = Graphics::preset(GraphicsPreset::Low);
+        s.graphics.preset = GraphicsPreset::Custom;
+        s.graphics.detail = true;
+        s.access.high_contrast = true;
+        s.access.captions = true;
+        s.access.reel = HoldMode::Toggle;
+        s.input.deadzone = 0.15;
+        s.input.vibration = 0.0;
+        assert_eq!(Settings::from_json(&s.merge_into_json("{}")), s);
+        // Out of range values are pulled in.
+        let s = Settings::from_json(
+            r#"{"video": {"frame_cap": 100, "ui_scale": 333, "monitor": 99},
+                "graphics": {"particles": 7}, "input": {"deadzone": 2, "vibration": -1}}"#,
+        );
+        assert_eq!(s.video.frame_cap, 120);
+        assert_eq!(s.video.ui_scale, 100);
+        assert_eq!(s.video.monitor, 15);
+        assert_eq!(s.graphics.particles, 1.0);
+        assert_eq!(s.input.deadzone, 0.6);
+        assert_eq!(s.input.vibration, 0.0);
+    }
+
+    #[test]
+    fn presets_and_ui_scale() {
+        let low = Graphics::preset(GraphicsPreset::Low);
+        let high = Graphics::preset(GraphicsPreset::High);
+        assert!(low.particles < high.particles);
+        assert!(!low.ambient && !low.detail && low.parallax == ParallaxMode::Simple);
+        assert_eq!(
+            Graphics::preset_lighting(GraphicsPreset::Low),
+            LightingQuality::Off
+        );
+        assert_eq!(effective_ui_scale(150, 1.0), 1.0);
+        assert_eq!(effective_ui_scale(150, 2.0), 1.5);
+        assert_eq!(effective_ui_scale(125, 3.0), 1.25);
+        assert_eq!(effective_ui_scale(50, 3.0), 1.0);
     }
 
     #[test]

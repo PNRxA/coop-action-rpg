@@ -67,14 +67,18 @@ the menus; see [DEVELOPMENT.md](DEVELOPMENT.md#launch-flags).
 
 ## Settings
 
-Open from the title screen or the pause menu: volume per bus, window mode, window size (integer
-multiples of 640x360: the whole interface scales with it), integer scaling, lighting quality
-(Off / Low / High), screen shake, hit-stop and flash intensity, damage numbers, chat bubbles,
-button prompt style, the quest tracker (Auto folds it to the next step after a while and hides
-it during boss fights, world events and windows; Always full; Off), first-time hints, status
-colours (green / red or the colour-blind-safe blue / orange; states always carry a word or a
-sign too), revive by holding or by tapping to toggle, and key / gamepad bindings
-([CONTROLS.md](CONTROLS.md)).
+Open from the title screen or the pause menu. **Audio**: volume per bus. **Video**: window mode
+(windowed, borderless fullscreen, exclusive), screen, window size (multiples of 640x360),
+whole-pixel or fit scaling and its filter, vsync, frame cap, UI scale (window changes ask to be
+kept and revert after 10 s). **Graphics**: Low / Medium / High presets, lighting, particles,
+parallax, ambient effects, rock detail. **Gameplay**: screen shake, hit-stop and flash
+intensity, damage numbers, chat bubbles, button prompt style, the quest tracker (Auto folds it
+to the next step after a while and hides it during boss fights, world events and windows;
+Always full; Off), first-time hints. **Access**: high contrast, larger text, status colours
+(green / red or the colour-blind-safe blue / orange; states always carry a word or a sign too),
+sound captions, revive and fishing reel by holding or by tapping to toggle. **Controls**: stick
+dead zone, vibration and key / gamepad bindings ([CONTROLS.md](CONTROLS.md)). Every option:
+[SETTINGS.md](SETTINGS.md).
 
 ## Saves
 

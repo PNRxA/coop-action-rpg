@@ -18,7 +18,7 @@ any time, with no lobby and no player cap.
 - Drop-in co-op through a small relay server: shared combat, revives, emotes and chat.
 - Co-op extras: party markers and a ping wheel, travel to a friend, face-to-face trading and timed world events anyone can join.
 - A dressing room with ~290 looks, dye channels, patterns, poses, companions and shareable outfit codes, earned across the game.
-- Every binding can be remapped; keyboard and gamepad are both supported.
+- Every binding can be remapped; keyboard and gamepad are both supported. Display, graphics and accessibility options: [docs/SETTINGS.md](docs/SETTINGS.md).
 
 ## Play
 

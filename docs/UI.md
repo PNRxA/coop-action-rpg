@@ -1,8 +1,12 @@
 # UI kit and rules
 
-Every screen is built in code (no `.tscn`) on a 640x360 canvas that is integer-scaled to the
-window (`window/stretch/mode="viewport"`), so a layout that fits at 640x360 fits at every window
-size; Settings -> Video -> Window size only changes how big the pixels are.
+Every screen is built in code (no `.tscn`) on a 640x360 design canvas. The play world is drawn
+into a 640x360 world view and shown at a whole-number scale (or fit); the UI is drawn on top at
+the window's own resolution, on the same 640x360 coordinates (`nodes/display.rs`), so a layout
+that fits at 640x360 fits at every window size and stays crisp. Settings -> Video -> UI scale
+grows HUD pieces and small dialogs about the point of the view they hug, as far as they fit
+without running into each other; Settings -> Access adds larger text and high contrast
+([SETTINGS.md](SETTINGS.md)).
 
 ## The kit
 
@@ -25,7 +29,10 @@ made from generated art (`tools/artgen/ui.py`, `ui2.py`, `ui_kit.py` -> `godot/a
 | Tooltip (`tooltip.png`) | `TooltipPanel`, `TooltipLabel` | mouse tooltips |
 
 Fonts: the 6x8 bitmap font (`assets/fonts/`) at `FONT_SMALL` (8), `FONT` (10) and
-`FONT_TITLE` (16); text over the world uses the outlined variant (`theme::use_outline_font`), a
+`FONT_TITLE` (16), and its 8x12 large variant for body text with Settings -> Access -> Text size
+(theme types `BodyLabel` (`theme::body_text`), `HintLabel`, `FeedLabel`, `TooltipLabel` and rich
+text; `MapLabel` is the feed's strip for the dense world map, which keeps the small font); text
+over the world uses the outlined variant (`theme::use_outline_font`), a
 drop shadow (`theme::text_shadow`, drawn with the same glyphs) or sits on a HUD strip (bitmap
 fonts cannot draw `outline_size` outlines; labels that set one also get the shadow).
 Nameplates sit on a dark strip as wide as the name (`theme::world_text_backing`, type
@@ -35,7 +42,8 @@ Nameplates sit on a dark strip as wide as the name (`theme::world_text_backing`,
 eight keep their names; a name that would overlap one already placed climbs up to two rows,
 else it hides (the health bar stays). Full names: the inspect panel and the party list.
 
-Colour roles (`theme::COL_*`): text, dim (secondary), accent (titles, the open tab, focus,
+Colour roles (`theme::COL_*`; `theme::text()` / `theme::dim()` for colours set every frame, so
+they follow high contrast): text, dim (secondary), accent (titles, the open tab, focus,
 "this happened"), hint (onboarding), key (key names in running text), good / bad (better /
 worse, ready / not: always through `theme::good()` / `theme::bad()`, which follow Settings ->
 Status colours). Rarity colours come from the item data.
@@ -63,7 +71,11 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
    steps aside during a boss fight, a world event in the zone, a co-op window, the emote wheel
    or the chat line. Hint cards wait while anything more important is on screen. Menus,
    stations, overlays and the dressing room hide the HUD and fade the event tracker.
-6. **Item details are the tooltip**: every list + details screen shows the focused or hovered
+6. **Grow with the UI scale**: a HUD piece is a top-level control of its canvas layer (or of a
+   full-view holder `Control` on it), never a container's child (containers reset the scale);
+   pieces that sit together (a bar and its label) overlap or touch at 100 % so they grow as one.
+   Long text that wraps is body text (`theme::body_text`) so it takes the larger font.
+7. **Item details are the tooltip**: every list + details screen shows the focused or hovered
    item's lines (`Game::item_lines`: stats, the difference to what is worn, where to find it),
    so mouse, keyboard and gamepad see the same thing.
 
@@ -94,12 +106,22 @@ off. To add one: a row in `HINTS` (a new, never renamed id) and, for a card, its
   quest banner and chat, the inspect panel on a made-up player beside us, and the lodging
 screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest tracker,
   quest banners and hint cards step aside while it is open), checks each and saves `DIR/<screen>.png` when there is a display.
-  `--ui-tour-pad` uses gamepad prompts; `--ui-tour-scale=N` captures the whole N x window.
-  The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts and fails
-  on any issue.
+  `--ui-tour-pad` uses gamepad prompts; `--ui-tour-scale=N` captures the whole N x window;
+  `--ui-tour-ui=125|150`, `--ui-tour-large-text` and `--ui-tour-contrast` run it at a UI scale,
+  with larger text, with high contrast (and log how many pieces reached the asked scale). The
+  check measures text in each control's own units, so scaled pieces are checked as drawn.
+  The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
+  and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
+  issue. Result: 0 issues in each of the six runs (61 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` measures text contrast on captures (median and worst
-  background around each text colour, WCAG ratio; 4.5:1 body, 3:1 secondary).
+  background around each text colour, WCAG ratio; 4.5:1 body, 3:1 secondary), including key
+  names, the XP blue and the high-contrast colours. It matches exact colours, so art that
+  happens to use a text colour (the title emblem's crystals and lantern, white sparkles)
+  shows up as a false "below target": check the flagged captures by eye.
+  Every screen of the tour, normal and high contrast: all text above target except those art
+  matches (title emblem: teal / key colour / white; white highlights on the lodging door,
+  vendor and the emote wheel's and inspect panel's character art).
 
 Gallery (outside the repository): `coop-action-rpg-previews/ui/{before,after}/`.

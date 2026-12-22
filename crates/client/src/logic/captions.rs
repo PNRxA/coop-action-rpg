@@ -1,0 +1,80 @@
+//! Sound captions (Settings -> Access -> Sound captions): the important sound cues as short
+//! subtitle lines, engine-free. `nodes::captions` shows them.
+
+use super::audio::ev;
+
+/// Seconds a caption stays.
+pub const SECS: f32 = 3.0;
+/// Lines shown at once.
+pub const MAX_LINES: usize = 3;
+
+/// The caption of a sound event that matters for play, if it has one. Footsteps, swings and
+/// menu ticks have none: captions are for cues a deaf or hard-of-hearing player would
+/// otherwise miss.
+pub fn caption(event: &str) -> Option<&'static str> {
+    Some(match event {
+        ev::BOSS_ROAR => "[a boss roars]",
+        ev::PING_HELP => "[a call for help]",
+        ev::PING_DANGER => "[a danger ping]",
+        ev::TRIAL_BELL => "[the trial bell rings]",
+        ev::TRIAL_TETHER_SNAP => "[a tether snaps]",
+        ev::TRIAL_LOCK => "[a lock opens]",
+        ev::EVENT_HORN => "[a horn: a world event]",
+        ev::EVENT_START => "[the world event begins]",
+        ev::EVENT_FAIL => "[the world event is lost]",
+        ev::EVENT_FANFARE => "[fanfare: the world event is won]",
+        ev::LOW_HEALTH => "[heartbeat: low health]",
+        ev::JOINED => "[a player joins]",
+        ev::LEFT => "[a player leaves]",
+        ev::TRADE_REQUEST => "[a trade request]",
+        // (The Slackwater: the bell before the water rises.)
+        "tide_bell" => "[a harbour bell: the tide turns]",
+        _ if event.ends_with("_roar") => "[a boss roars]",
+        _ => return None,
+    })
+}
+
+/// Where a sound at `dx` world pixels from the view centre comes from, as a caption prefix
+/// (the stereo pan a hearing player gets).
+pub fn side(dx: f32) -> &'static str {
+    if dx < -120.0 {
+        "< "
+    } else if dx > 120.0 {
+        "> "
+    } else {
+        ""
+    }
+}
+
+/// A boss's telegraph (the wind-up before a big move): `[The Lantern Colossus: slam]`.
+pub fn telegraph(boss: &str, attack: &str) -> String {
+    format!("[{boss} winds up: {}]", attack.replace('_', " "))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn important_cues_have_captions_and_noise_does_not() {
+        for e in [
+            ev::BOSS_ROAR,
+            ev::PING_HELP,
+            ev::TRIAL_BELL,
+            "kilnwraith_roar",
+            "false_roar",
+            "tide_bell",
+        ] {
+            assert!(caption(e).is_some(), "{e}");
+        }
+        for e in [ev::FOOTSTEP, ev::SWING, ev::UI_MOVE] {
+            assert!(caption(e).is_none(), "{e}");
+        }
+        assert_eq!(side(-300.0), "< ");
+        assert_eq!(side(0.0), "");
+        assert_eq!(
+            telegraph("The Soughmother", "inhale"),
+            "[The Soughmother winds up: inhale]"
+        );
+    }
+}

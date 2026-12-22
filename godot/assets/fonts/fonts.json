@@ -85,5 +85,63 @@
     "ascent": 8,
     "descent": 2,
     "colour": "white (modulate in engine); dark outline baked in"
+  },
+  "pixel_font_large": {
+    "path": "res://assets/fonts/pixel_font_large.png",
+    "cell": [
+      8,
+      12
+    ],
+    "columns": 16,
+    "rows": 6,
+    "first_char": 32,
+    "last_char": 126,
+    "char_order": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+    "godot_import": {
+      "importer": "font_data_image",
+      "columns": 16,
+      "rows": 6,
+      "character_ranges": [
+        "32-126"
+      ],
+      "character_margin": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "ascent": 10,
+    "descent": 2,
+    "colour": "white (modulate in engine)"
+  },
+  "pixel_font_large_outline": {
+    "path": "res://assets/fonts/pixel_font_large_outline.png",
+    "cell": [
+      10,
+      13
+    ],
+    "columns": 16,
+    "rows": 6,
+    "first_char": 32,
+    "last_char": 126,
+    "char_order": " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~",
+    "godot_import": {
+      "importer": "font_data_image",
+      "columns": 16,
+      "rows": 6,
+      "character_ranges": [
+        "32-126"
+      ],
+      "character_margin": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "ascent": 11,
+    "descent": 2,
+    "colour": "white (modulate in engine); dark outline baked in"
   }
 }

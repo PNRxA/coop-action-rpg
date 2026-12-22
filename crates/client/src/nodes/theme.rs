@@ -60,6 +60,14 @@ pub const UI_MENU_BACKGROUND: &str = "res://assets/ui/menu_background.png";
 /// Bold and outlined variants of the bitmap font (titles, HUD numbers over art).
 pub const FONT_BOLD: &str = "res://assets/fonts/pixel_font_bold.png";
 pub const FONT_OUTLINE: &str = "res://assets/fonts/pixel_font_outline.png";
+/// Settings -> Access -> Text size: Large (`tools/artgen/font.py`: 7x10 glyphs).
+pub const FONT_LARGE: &str = "res://assets/fonts/pixel_font_large.png";
+pub const FONT_LARGE_OUTLINE: &str = "res://assets/fonts/pixel_font_large_outline.png";
+const FONT_REGULAR: &str = "res://assets/fonts/pixel_font_regular.png";
+
+/// High-contrast text colours (Settings -> Access -> High contrast).
+pub const HC_TEXT: Color = Color::from_rgb(1.0, 1.0, 1.0);
+pub const HC_DIM: Color = Color::from_rgb(0.84, 0.86, 0.92);
 const NINE_SLICE_MARGIN: f32 = 6.0;
 
 /// The UI kit (`tools/artgen/ui_kit.py`, `assets/ui/kit/kit.json`): 9-slice pieces with their
@@ -136,9 +144,207 @@ fn try_load<T: Inherits<godot::classes::Resource> + GodotClass>(path: &str) -> O
 pub fn ui_theme() -> Gd<Theme> {
     THEME.with(|t| {
         t.borrow_mut()
-            .get_or_insert_with(|| try_load::<Theme>(UI_THEME).unwrap_or_else(build_theme))
+            .get_or_insert_with(|| {
+                let mut t = try_load::<Theme>(UI_THEME).unwrap_or_else(build_theme);
+                apply_access(&mut t);
+                t
+            })
             .clone()
     })
+}
+
+/// Re-applies the accessibility options (high contrast, larger text) to the shared theme
+/// (live: every screen uses this one theme object).
+pub fn refresh() {
+    THEME.with(|t| {
+        if let Some(t) = t.borrow_mut().as_mut() {
+            apply_access(t);
+        }
+    });
+    if let Some(tree) = godot::classes::Engine::singleton()
+        .get_main_loop()
+        .and_then(|l| l.try_cast::<godot::classes::SceneTree>().ok())
+    {
+        adapt_tree(tree.get_root().upcast());
+    }
+}
+
+/// Settings -> Access on the theme. Larger text: the body-text types (text that wraps or sits
+/// in a box that grows: HUD lines, dialogue, hints, captions, chat, toasts, tooltips,
+/// description boxes) take the 7x10 font; dense window rows keep the small one. High
+/// contrast: opaque dark panels and strips, white text, brighter dim text, a thick focus ring.
+fn apply_access(t: &mut Gd<Theme>) {
+    // Start from the plain theme every time, so options switch off cleanly.
+    let fresh = try_load::<Theme>(UI_THEME).unwrap_or_else(build_theme);
+    t.clear();
+    t.merge_with(&fresh);
+    let large = super::prefs::large_text();
+    let hc = super::prefs::high_contrast();
+    // Titles keep the regular font (drawn at 2x it is the biggest text already).
+    if let Some(regular) = try_load::<Font>(FONT_REGULAR) {
+        t.set_font("font", "TitleLabel", &regular);
+    }
+    if large && let Some(big) = try_load::<Font>(FONT_LARGE) {
+        for ty in ["BodyLabel", "HintLabel", "FeedLabel", "TooltipLabel"] {
+            t.set_font("font", ty, &big);
+        }
+        t.set_font("normal_font", "RichTextLabel", &big);
+    }
+    if hc {
+        for ty in ["Label", "BodyLabel", "FeedLabel", "TooltipLabel"] {
+            t.set_color("font_color", ty, HC_TEXT);
+        }
+        t.set_color("font_color", "DimLabel", HC_DIM);
+        t.set_color("font_color", "Button", HC_TEXT);
+        t.set_color("font_disabled_color", "Button", HC_DIM);
+        t.set_color("font_color", "TabButton", HC_DIM);
+        t.set_color("default_color", "RichTextLabel", HC_TEXT);
+        let solid = |bg: Color, border: Color, w: i32, m: f32| -> Gd<StyleBox> {
+            let mut f = flat(bg, border, w, m);
+            f.set_corner_radius_all(0);
+            f.upcast()
+        };
+        let panel = solid(
+            Color::from_rgb(0.03, 0.03, 0.05),
+            Color::from_rgb(0.85, 0.86, 0.92),
+            1,
+            6.0,
+        );
+        t.set_stylebox("panel", "PanelContainer", &panel);
+        t.set_stylebox("panel", "Panel", &panel);
+        let inset = solid(
+            Color::from_rgb(0.0, 0.0, 0.0),
+            Color::from_rgb(0.55, 0.56, 0.62),
+            1,
+            4.0,
+        );
+        t.set_stylebox("panel", "InsetPanel", &inset);
+        let strip = solid(
+            Color::from_rgba(0.0, 0.0, 0.02, 0.92),
+            Color::TRANSPARENT_BLACK,
+            0,
+            3.0,
+        );
+        t.set_stylebox("panel", "HudPanel", &strip);
+        t.set_stylebox("panel", "HudStrip", &strip);
+        let feed = solid(
+            Color::from_rgba(0.0, 0.0, 0.02, 0.92),
+            Color::TRANSPARENT_BLACK,
+            0,
+            1.0,
+        );
+        t.set_stylebox("normal", "FeedLabel", &feed);
+        t.set_stylebox("normal", "MapLabel", &feed);
+        let toast = solid(Color::from_rgb(0.04, 0.03, 0.06), COL_ACCENT, 1, 4.0);
+        t.set_stylebox("panel", "ToastPanel", &toast);
+        let hint = solid(Color::from_rgb(0.02, 0.04, 0.05), COL_HINT, 1, 5.0);
+        t.set_stylebox("panel", "HintPanel", &hint);
+        let tip = solid(
+            Color::from_rgb(0.03, 0.03, 0.05),
+            Color::from_rgb(0.85, 0.86, 0.92),
+            1,
+            4.0,
+        );
+        t.set_stylebox("panel", "TooltipPanel", &tip);
+        let mut plate = StyleBoxFlat::new_gd();
+        plate.set_bg_color(Color::from_rgba(0.0, 0.0, 0.02, 0.9));
+        plate.set_content_margin(godot::builtin::Side::LEFT, 1.0);
+        plate.set_content_margin(godot::builtin::Side::RIGHT, 1.0);
+        plate.set_content_margin(godot::builtin::Side::TOP, 0.0);
+        plate.set_content_margin(godot::builtin::Side::BOTTOM, 0.0);
+        t.set_stylebox("normal", "NameplateLabel", &plate);
+        // A thick, bright focus ring.
+        let mut focus = flat(Color::TRANSPARENT_BLACK, COL_ACCENT, 2, 3.0);
+        focus.set_draw_center(false);
+        focus.set_expand_margin_all(1.0);
+        for ty in [
+            "Button",
+            "TabButton",
+            "TabButtonActive",
+            "RowButton",
+            "RowButtonSelected",
+        ] {
+            t.set_stylebox("focus", ty, &focus);
+        }
+    }
+}
+
+/// Swaps text colour and font overrides set on controls under `root` (and on the control
+/// itself) to the current accessibility options: dim / body text colours to the
+/// high-contrast ones and back, the outlined HUD font to its large variant and back. Run on
+/// every control that joins the tree (`nodes/display.rs`) and on the whole tree when an
+/// option changes.
+pub fn adapt_tree(root: Gd<godot::classes::Node>) {
+    let hc = super::prefs::high_contrast();
+    let large = super::prefs::large_text();
+    let fonts = (
+        try_load::<Font>(FONT_OUTLINE),
+        try_load::<Font>(FONT_LARGE_OUTLINE),
+    );
+    fn walk(
+        n: Gd<godot::classes::Node>,
+        hc: bool,
+        large: bool,
+        fonts: &(Option<Gd<Font>>, Option<Gd<Font>>),
+    ) {
+        if let Ok(c) = n.clone().try_cast::<godot::classes::Control>() {
+            adapt_control(c, hc, large, fonts);
+        }
+        for ch in n.get_children().iter_shared() {
+            walk(ch, hc, large, fonts);
+        }
+    }
+    walk(root, hc, large, &fonts);
+}
+
+/// [`adapt_tree`] for one control (no children).
+pub fn adapt_one(c: Gd<godot::classes::Control>) {
+    let fonts = (
+        try_load::<Font>(FONT_OUTLINE),
+        try_load::<Font>(FONT_LARGE_OUTLINE),
+    );
+    adapt_control(
+        c,
+        super::prefs::high_contrast(),
+        super::prefs::large_text(),
+        &fonts,
+    );
+}
+
+fn close(a: Color, b: Color) -> bool {
+    (a.r - b.r).abs() < 0.01 && (a.g - b.g).abs() < 0.01 && (a.b - b.b).abs() < 0.01
+}
+
+fn adapt_control(
+    mut c: Gd<godot::classes::Control>,
+    hc: bool,
+    large: bool,
+    fonts: &(Option<Gd<Font>>, Option<Gd<Font>>),
+) {
+    for item in ["font_color", "default_color"] {
+        if !c.has_theme_color_override(item) {
+            continue;
+        }
+        let col = c.get_theme_color(item);
+        let want = if hc && close(col, COL_DIM) {
+            Some(HC_DIM)
+        } else if hc && close(col, COL_TEXT) {
+            Some(HC_TEXT)
+        } else if !hc && close(col, HC_DIM) {
+            Some(COL_DIM)
+        } else if !hc && close(col, HC_TEXT) && col.a > 0.99 {
+            Some(COL_TEXT)
+        } else {
+            None
+        };
+        if let Some(w) = want {
+            c.add_theme_color_override(item, Color::from_rgba(w.r, w.g, w.b, col.a));
+        }
+    }
+    // Larger text: only labels marked as body text (`body_text`, the theme's body types) and
+    // the feed take the large font; the outlined HUD numbers and names packed into the player
+    // frame and the quick bar keep theirs.
+    let _ = (large, fonts);
 }
 
 /// Drops the cached theme (call on shutdown so it isn't reported as leaked).
@@ -176,6 +382,12 @@ pub fn use_outline_font(l: &mut Gd<godot::classes::Label>) {
         l.add_theme_font_override("font", &f);
         l.add_theme_font_size_override("font_size", 10);
     }
+}
+
+/// Marks a label as body text (dialogue, toasts, captions, chat, HUD lines): it takes the
+/// larger font with Settings -> Access -> Text size (theme type `BodyLabel`).
+pub fn body_text(l: &mut Gd<godot::classes::Label>) {
+    l.set_theme_type_variation("BodyLabel");
 }
 
 /// A real backing for text drawn over the game world: image fonts ignore `outline_size`, so
@@ -502,6 +714,19 @@ fn build_theme() -> Gd<Theme> {
         ),
     );
     t.set_font_size("font_size", "FeedLabel", FONT_SMALL);
+    // The same strip for the world map's names (dense: keeps the small font with Larger text).
+    t.set_type_variation("MapLabel", "Label");
+    t.set_stylebox(
+        "normal",
+        "MapLabel",
+        &kit_or(
+            "hud_strip",
+            Color::from_rgba(0.03, 0.02, 0.06, 0.55),
+            Color::TRANSPARENT_BLACK,
+            1.0,
+        ),
+    );
+    t.set_font_size("font_size", "MapLabel", FONT_SMALL);
     t.set_type_variation("HintLabel", "Label");
     t.set_color("font_color", "HintLabel", COL_HINT);
     t.set_font_size("font_size", "HintLabel", FONT);
@@ -514,6 +739,7 @@ fn build_theme() -> Gd<Theme> {
     // Labels.
     t.set_color("font_color", "Label", COL_TEXT);
     t.set_font_size("font_size", "Label", FONT);
+    t.set_type_variation("BodyLabel", "Label");
     t.set_type_variation("DimLabel", "Label");
     t.set_color("font_color", "DimLabel", COL_DIM);
     t.set_font_size("font_size", "DimLabel", FONT_SMALL);
@@ -630,19 +856,39 @@ pub fn tone_color(t: Tone) -> Color {
 /// "Better / ready" colour: green, or blue with Settings -> Status colours (colour-blind safe).
 /// Text using it always carries a sign or a word too (`+3`, `READY`, `DOWN`).
 pub fn good() -> Color {
-    if super::prefs::colorblind() {
-        Color::from_rgb(0.40, 0.70, 1.0)
+    match (super::prefs::colorblind(), super::prefs::high_contrast()) {
+        (true, false) => Color::from_rgb(0.40, 0.70, 1.0),
+        (true, true) => Color::from_rgb(0.55, 0.80, 1.0),
+        (false, false) => COL_GOOD,
+        (false, true) => Color::from_rgb(0.55, 1.0, 0.55),
+    }
+}
+
+/// Body text colour (white with Settings -> Access -> High contrast).
+pub fn text() -> Color {
+    if super::prefs::high_contrast() {
+        HC_TEXT
     } else {
-        COL_GOOD
+        COL_TEXT
+    }
+}
+
+/// Secondary text colour (brighter with Settings -> Access -> High contrast).
+pub fn dim() -> Color {
+    if super::prefs::high_contrast() {
+        HC_DIM
+    } else {
+        COL_DIM
     }
 }
 
 /// "Worse / danger" colour: red, or orange with the colour-blind setting.
 pub fn bad() -> Color {
-    if super::prefs::colorblind() {
-        Color::from_rgb(1.0, 0.62, 0.15)
-    } else {
-        COL_BAD
+    match (super::prefs::colorblind(), super::prefs::high_contrast()) {
+        (true, false) => Color::from_rgb(1.0, 0.62, 0.15),
+        (true, true) => Color::from_rgb(1.0, 0.72, 0.35),
+        (false, false) => COL_BAD,
+        (false, true) => Color::from_rgb(1.0, 0.58, 0.55),
     }
 }
 

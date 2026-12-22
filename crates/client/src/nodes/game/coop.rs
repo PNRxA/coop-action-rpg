@@ -305,10 +305,15 @@ fn ping_color(kind: u8) -> Color {
 
 /// Screen position (640x360 canvas) of a world point.
 fn to_screen(s: &Session, p: V2) -> Vector2 {
-    let xf = s
-        .world_root
-        .get_viewport()
+    // The world view's transform (`nodes/display.rs`): the root's also carries the letterbox
+    // offset, which the UI layers already have.
+    let xf = crate::nodes::display::world_viewport()
         .map(|v| v.get_canvas_transform())
+        .or_else(|| {
+            s.world_root
+                .get_viewport()
+                .map(|v| v.get_canvas_transform())
+        })
         .unwrap_or(Transform2D::IDENTITY);
     xf * Vector2::new(p.x, p.y)
 }

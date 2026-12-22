@@ -774,7 +774,14 @@ impl FxLayer {
 
 fn particles(amount: i32, lifetime: f64, color: Color) -> Gd<CpuParticles2D> {
     let mut p = CpuParticles2D::new_alloc();
-    p.set_amount(amount);
+    // Settings -> Graphics -> Particles (0 = none: one invisible particle, the burst's
+    // node and timer stay as they are).
+    let k = super::prefs::particles();
+    let n = (amount as f32 * k).round() as i32;
+    if n < 1 {
+        p.set_visible(false);
+    }
+    p.set_amount(n.max(1));
     p.set_lifetime(lifetime);
     p.set_lifetime_randomness(0.4);
     p.set_one_shot(true);
