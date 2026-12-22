@@ -527,6 +527,18 @@ impl Backdrop {
         }
     }
 
+    /// Takes away the near layer (roots and grass in front of the camera): a room indoors has
+    /// none.
+    pub fn drop_near(&mut self) {
+        self.layers.retain_mut(|(s, scale, _)| {
+            let near = *scale > 1.0;
+            if near {
+                s.queue_free();
+            }
+            !near
+        });
+    }
+
     /// Mood / quality tint of every layer (see `Lighting::backdrop_tint`).
     pub fn set_tint(&mut self, c: Color) {
         if c != self.tint {

@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use coop_protocol::{ClientMsg, GameEvent, LodgingLayout, LodgingMsg, PlayerId};
+use coop_protocol::{Appearance, ClientMsg, GameEvent, LodgingLayout, LodgingMsg, PlayerId, Slot};
 use godot::classes::control::{LayoutPreset, MouseFilter};
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
@@ -105,6 +105,8 @@ enum Spot {
 struct Visuals {
     root: Gd<Node2D>,
     rigs: Vec<Gd<AppearanceRig>>,
+    /// The companion asleep on its bed: the sprite and its species' row.
+    nap: Option<(Gd<Sprite2D>, i32)>,
 }
 
 /// One of the lodging windows (vendor, trophies, guest book): rows of buttons, a detail line.
@@ -243,6 +245,21 @@ thread_local! {
 /// nothing outlives the engine at exit).
 pub(super) fn tex(path: &'static str) -> Option<Gd<Texture2D>> {
     godot::tools::try_load::<Texture2D>(path).ok()
+}
+
+/// An outfit as a dress form wears it: the clothes and the weapon, no body, face or hair.
+fn clothes_only(mut look: Appearance) -> Appearance {
+    for slot in [
+        Slot::Body,
+        Slot::Face,
+        Slot::Mouth,
+        Slot::Brows,
+        Slot::FaceAcc,
+        Slot::Hair,
+    ] {
+        look.set(slot, None);
+    }
+    look
 }
 
 /// The atlas region of a furnishing, as a texture (palette buttons, the vendor).
@@ -428,6 +445,7 @@ impl Game {
         s.lodging.visuals = Some(Visuals {
             root,
             rigs: Vec::new(),
+            nap: None,
         });
         self.lodging_redraw(s);
     }
@@ -441,6 +459,7 @@ impl Game {
             c.queue_free();
         }
         v.rigs.clear();
+        v.nap = None;
         s.lodging.spots.clear();
         let Some(sh) = s.lodging.shown.clone() else {
             return;
@@ -519,6 +538,26 @@ impl Game {
                 }
             }
         }
+        // The house around the room (ceiling beams, walls and foundation over the zone's rock),
+        // and the skirting, cornice and posts on the wallpaper.
+        for (path, z) in [
+            (
+                "res://assets/lodgings/trim.png",
+                crate::nodes::zone_view::z::BACKWALL + 2,
+            ),
+            (
+                "res://assets/lodgings/shell.png",
+                crate::nodes::zone_view::z::TERRAIN + 1,
+            ),
+        ] {
+            if let Some(t) = tex(path) {
+                let mut sp = Sprite2D::new_alloc();
+                sp.set_texture(&t);
+                sp.set_centered(false);
+                sp.set_z_index(z);
+                root.add_child(&sp);
+            }
+        }
         // The trophy board and its plaques.
         if let Some(t) = tex("res://assets/lodgings/trophy_board.png") {
             let mut b = Sprite2D::new_alloc();
@@ -583,7 +622,8 @@ impl Game {
             }
             // What it displays.
             if d.func.is_some_and(Func::displays) {
-                let n = p.shown.len().max(1) as f32;
+                // One place per peg or pad, filled from the left.
+                let n = coop_protocol::LODGING_MAX_SHOWN as f32;
                 for (k, def) in p.shown.iter().enumerate() {
                     if let Some(icon) = theme::item_icon(*def) {
                         let mut sp = Sprite2D::new_alloc();
@@ -608,20 +648,27 @@ impl Game {
             {
                 let mut rig = AppearanceRig::new_alloc();
                 rig.set_position(Vector2::new(w * 0.5, h - 2.0));
-                rig.set_modulate(Color::from_rgba(0.92, 0.88, 0.84, 1.0));
                 node.add_child(&rig);
-                rig.bind_mut().set_appearance_async(&look);
+                rig.bind_mut().set_appearance_async(&clothes_only(look));
                 rig.bind_mut().set_facing(if p.flipped() { -1 } else { 1 });
                 v.rigs.push(rig);
             }
             if d.is(Func::CompanionBed)
-                && owner_companion != 0
-                && let Some(icon) = crate::nodes::companion::Companion::icon(owner_companion)
+                && let Some(row) = crate::logic::cosmetic_catalog::catalog()
+                    .companions
+                    .iter()
+                    .position(|c| c.num == owner_companion)
+                && let Some(t) = tex("res://assets/lodgings/naps.png")
             {
+                let row = row as i32;
                 let mut sp = Sprite2D::new_alloc();
-                sp.set_texture(&icon);
+                sp.set_texture(&t);
+                sp.set_hframes(2);
+                sp.set_vframes((t.get_height() / 16).max(row + 1));
+                sp.set_frame(row * 2);
                 sp.set_position(Vector2::new(w * 0.5, h - 9.0));
                 node.add_child(&sp);
+                v.nap = Some((sp, row));
             }
             root.add_child(&node);
             if d.func
@@ -765,7 +812,16 @@ impl Game {
         }
         if let Some(v) = &mut s.lodging.visuals {
             for r in &mut v.rigs {
-                r.bind_mut().advance(dt);
+                // A dress form stands still: only a look still being composed is polled.
+                let pending = r.bind().look_pending();
+                if pending {
+                    r.bind_mut().advance(0.0);
+                }
+            }
+            if let Some((sp, row)) = &mut v.nap {
+                // Breathing: in and out every 2.4 s.
+                let out = i32::from((s.time * 2.0 / 2.4) as i64 % 2 == 1);
+                sp.set_frame(*row * 2 + out);
             }
         }
         // The owner's companion naps on the companion bed while they are home.

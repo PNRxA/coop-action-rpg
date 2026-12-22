@@ -12,10 +12,13 @@
 //! | previous / next piece | G / Shift | LB / RB | click the palette |
 //! | done | Esc | (B) / Start | the Done button |
 
+use godot::builtin::Side;
 use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::classes::nine_patch_rect::AxisStretchMode;
 use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
-    Button, Control, HBoxContainer, Input, Label, Line2D, PanelContainer, Sprite2D, VBoxContainer,
+    Button, Control, HBoxContainer, Input, Label, NinePatchRect, Node2D, PanelContainer, Sprite2D,
+    VBoxContainer,
 };
 use godot::global::MouseButton;
 use godot::prelude::*;
@@ -51,7 +54,7 @@ pub(super) struct Edit {
     budget: Gd<Label>,
     info: Gd<Label>,
     pal_row: Gd<HBoxContainer>,
-    cursor: Gd<Line2D>,
+    cursor: Cursor,
     ghost: Gd<Sprite2D>,
     repeat: f32,
     mouse: Vector2,
@@ -62,6 +65,72 @@ pub(super) struct Edit {
 impl Edit {
     pub fn focus(&self) -> V2 {
         cell_px(self.cx as f32 + 0.5, self.cy as f32 + 2.0)
+    }
+}
+
+/// What the cursor says, by shape first: open brackets, a closed frame with a tick, a toothed
+/// frame with a cross. Status colours follow Settings -> Access.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    Free,
+    Fits,
+    Refused,
+}
+
+/// The frame around a cell or piece (`lodgings/edit.png`, a nine-patch) and its badge.
+struct Cursor {
+    root: Gd<Node2D>,
+    frame: Gd<NinePatchRect>,
+    badge: Gd<Sprite2D>,
+}
+
+/// The frame stands this far outside the piece, so it never covers it.
+const FRAME_OUT: f32 = 4.0;
+
+impl Cursor {
+    fn new() -> Self {
+        let mut root = Node2D::new_alloc();
+        root.set_z_index(40);
+        root.set_material(&crate::nodes::lighting::unshaded_material());
+        let mut frame = NinePatchRect::new_alloc();
+        if let Some(t) = tex("res://assets/lodgings/edit.png") {
+            frame.set_texture(&t);
+        }
+        for side in [Side::LEFT, Side::TOP, Side::RIGHT, Side::BOTTOM] {
+            frame.set_patch_margin(side, 8);
+        }
+        frame.set_h_axis_stretch_mode(AxisStretchMode::TILE);
+        frame.set_v_axis_stretch_mode(AxisStretchMode::TILE);
+        frame.set_mouse_filter(MouseFilter::IGNORE);
+        let mut badge = Sprite2D::new_alloc();
+        if let Some(t) = tex("res://assets/lodgings/edit_badges.png") {
+            badge.set_texture(&t);
+        }
+        badge.set_hframes(3);
+        root.add_child(&frame);
+        root.add_child(&badge);
+        crate::nodes::fx::inherit_material(&root.clone().upcast());
+        Self { root, frame, badge }
+    }
+
+    fn put(&mut self, area: Rect2, mark: Mark) {
+        let (cell, tint) = match mark {
+            Mark::Free => (0, Color::WHITE),
+            Mark::Fits => (1, theme::good()),
+            Mark::Refused => (2, theme::bad()),
+        };
+        self.frame.set_region_rect(Rect2::new(
+            Vector2::new(24.0 * cell as f32, 0.0),
+            Vector2::new(24.0, 24.0),
+        ));
+        let out = Vector2::new(FRAME_OUT, FRAME_OUT);
+        self.frame.set_position(area.position - out);
+        self.frame.set_size(area.size + out * 2.0);
+        self.frame.set_modulate(tint);
+        self.badge.set_frame(cell);
+        self.badge.set_modulate(tint);
+        self.badge
+            .set_position(area.position + Vector2::new(area.size.x + 4.0, -4.0));
     }
 }
 
@@ -131,11 +200,7 @@ impl Game {
         frame.set_custom_minimum_size(Vector2::new(640.0 - 2.0 * theme::SCREEN_MARGIN, 0.0));
         panel.add_child(&frame);
         s.lodging.layer.add_child(&panel);
-        let mut cursor = Line2D::new_alloc();
-        cursor.set_width(1.0);
-        cursor.set_default_color(Color::from_rgba8(255, 230, 150, 230));
-        cursor.set_z_index(40);
-        cursor.set_material(&crate::nodes::lighting::unshaded_material());
+        let cursor = Cursor::new();
         let mut ghost = Sprite2D::new_alloc();
         ghost.set_centered(false);
         ghost.set_z_index(39);
@@ -146,7 +211,7 @@ impl Game {
         ghost.set_region_enabled(true);
         ghost.set_visible(false);
         if let Some(r) = &mut s.zone.root {
-            r.add_child(&cursor);
+            r.add_child(&cursor.root);
             r.add_child(&ghost);
         }
         let feet = s.player.bind().feet();
@@ -190,7 +255,7 @@ impl Game {
             }
         }
         e.panel.queue_free();
-        e.cursor.queue_free();
+        e.cursor.root.queue_free();
         e.ghost.queue_free();
         if sound {
             audio::play(crate::logic::audio::ev::INVENTORY_CLOSE);
@@ -612,14 +677,8 @@ impl Game {
         };
         let bl = cell_px(x0, y0);
         let (pw, ph) = (w * CELL, h * CELL);
-        let pts = PackedVector2Array::from(&[
-            Vector2::new(bl.x, bl.y),
-            Vector2::new(bl.x + pw, bl.y),
-            Vector2::new(bl.x + pw, bl.y - ph),
-            Vector2::new(bl.x, bl.y - ph),
-            Vector2::new(bl.x, bl.y),
-        ]);
-        e.cursor.set_points(&pts);
+        let area = Rect2::new(Vector2::new(bl.x, bl.y - ph), Vector2::new(pw, ph));
+        e.cursor.put(area, Mark::Free);
         let mut text = String::new();
         match (&e.held, target) {
             (Some(hd), Some((_, _, ok))) => {
@@ -645,8 +704,8 @@ impl Game {
                     } else {
                         tint.lerp(Color::WHITE, 0.25).with_alpha(0.7)
                     });
-                    e.cursor
-                        .set_default_color(tint.lerp(Color::WHITE, 0.2).with_alpha(0.9));
+                    let mark = if good { Mark::Fits } else { Mark::Refused };
+                    e.cursor.put(area, mark);
                     text = match ok {
                         Ok(()) => format!("{}: OK to place here", d.name),
                         Err(err) => format!("{}: NO, {err}", d.name),
@@ -655,8 +714,6 @@ impl Game {
             }
             _ => {
                 e.ghost.set_visible(false);
-                e.cursor
-                    .set_default_color(Color::from_rgba8(255, 230, 150, 230));
                 text = match room.at(cat, e.cx as u8, e.cy as u8) {
                     Some(i) => {
                         let k = &room.items[i].key;
