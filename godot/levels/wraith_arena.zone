@@ -4,7 +4,7 @@
 zone wraith_arena
 name The Great Kiln
 biome foundry
-map -330 -96
+map -335 -100
 exit 1 crucible_hall 2
 exit 2 cinder_lift 1
 legend X enemy kilnwraith

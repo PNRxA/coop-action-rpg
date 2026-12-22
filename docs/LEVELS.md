@@ -222,6 +222,19 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   Deeps (56) two room-gated halls around a tide, a galeshrike in the gallery over them, a
   shrine before the boss; the False Harbour (58) the Falselight, a flood basin over the whole
   arena, five dormant minions.
+  Round 5, the Plumbless (it leads back east, under the acts before it): the Loose Stair (59) a light
+  hollow over a missing step and a gap, a heavy one on flat ground with a thudkin, a turning one with
+  its lines and chime in view, two thudkins under a glintwing in the hall below, a secret room; Riggers'
+  Rest (60, the rest stop: waypoint, shrine, camp-fire, Edda) no fights; Upside Row (61) a road under
+  hanging houses, a light well, the upper street with a sill only a light hollow reaches, a turning
+  well down: lacunas and thudkins in the open, a splicer beside each of two groups, a heavy low cellar
+  with a chest; the Slack Lines (62) a shrine on the first pier, three spans (turning, turning half a
+  period later, light) between piers held by lintelhobs with splicers behind them, glintwings over the
+  gaps, ledges in every span back up from the nets, a secret wall to the Assay (63, the Assayer, two
+  chests); the Long Plumb (64) a shaft down past five great beads (light, then turning), a shrine at
+  its foot, two room-gated halls (a lodehulk under a hung tower in a heavy strip; a turning hollow in
+  the second); the Great Balance (66) the Counterpoise, the whole arena a `scale` hollow, six dormant
+  minions, a shrine by the light shaft outside.
 
 ### Rest points
 
@@ -262,6 +275,11 @@ Wreckers' Row (130,31). Stretches under 100 tiles are left out:
 | Soughing Throat, Weeping Steps, Lantern Quay | 365 / 8 | 151 / 2 + 230 / 6 |
 | Lantern Quay, Tidelocks (lever), Dregs in Wreckers' Row and back | 503 / 10 | 227 / 7 + 277 / 8 |
 | Lantern Quay, Tidelocks, Wreckers' Row, Bell Deeps | 431 / 18 | 162 / 5 + 268 / 13 |
+| False Harbour, Loose Stair, Riggers' Rest | - | 262 / 4 |
+| Riggers' Rest, Farthing in Upside Row and back | - | 301 / 4 |
+| Riggers' Rest, Upside Row, Slack Lines | - | 186 / 7 |
+| Slack Lines, Long Plumb | - | 227 / 11 |
+| Long Plumb, Great Balance | - | 176 / 13 |
 
 Side zones, which no main quest needs:
 
@@ -270,8 +288,9 @@ Side zones, which no main quest needs:
 | Lanternrest, Rootwound, Prism Chimney | 106 / 7 | same |
 | Prism Chimney, Echoing Pools, Geode Hollow | 137 / 9 | same |
 | Lantern Quay, Tidelocks, Wreckers' Row, Pearl Cellar, back up, Bell Deeps | 558 / 18 | 162 / 5 + 396 / 13 |
+| Slack Lines, the Assay and back | - | 366 / 4 |
 
-(The Pearl Cellar trip is optional and stays long. The Ember
+(The Pearl Cellar and Assay trips are optional and stay long. The Ember
 Vault and the Hushed Reliquary are on the main quests, so they are in the first table. The Ivy
 Cistern has its own waypoint.)
 
@@ -316,8 +335,8 @@ level's header with `// barrier-ok: <gate id> <reason>`. There are none today.
 | Bell Deeps | `f` (72,39), `t` (24,51) | room clear, or from their far side | the second hall; the False Harbour |
 | False Harbour | `Y` (48,29) boss | open but for the fight | seals the Falselight's arena |
 | False Harbour | `D` (4,29) | the Falselight down | the Plumbless (act 6) |
-@@LP@@
-| Great Balance | @@GB@@ boss | open but for the fight | seals the Counterpoise's arena |
+| Long Plumb | `gate0` (88,84), `gate1` (32,108) | room clear, or from their far side | the second hall; the Great Balance |
+| Great Balance | `gate0` (27,35) boss | open but for the fight | seals the Counterpoise's arena |
 | Trial rooms | `gate trial=<n>` | 0: the run starts; n: lock n | the run's next stretch |
 
 Gates, levers included, shut again in a new session. So each one also opens from its far side (a
@@ -354,20 +373,21 @@ same all the way, also for a new character who travels to a friend in the last a
 | 3: Cinderworks | the same | also Mossgrip Claws and Updraft Plume, by luck of the bosses |
 | 4: Galewell | the same; updrafts are part of the place | the same, Stormcrest Quill (another second air dash) |
 | 5: Slackwater | the same; everyone floats and rides the tide | the same |
+| 6: the Plumbless | the same; a light hollow carries everyone 7 tiles up, a turning one does so by turns, a heavy one makes it 2 | the same |
 | Co-op travel, any zone | the same | nothing: it may be a character minutes old |
 | Trials, lodgings, the Sounding | the same | nothing |
 
 **What the test does.** *Into* a place counts however it happened: every floor in the space the body
 fits in, the same flood as for [Barriers](#barriers), so also by a friend, a blow, a gust, a double
 jump. *Out* counts only by the real movement controller with that sure set (8 % slower, as
-with a Rampart Stone; whoever wears more weight can take it off), over floors, planks, moving platforms, tides and updrafts. There is no dropping
+with a Rampart Stone; whoever wears more weight can take it off), over floors, planks, moving platforms, tides, updrafts and hollows (a turning one can be waited for; a boss's `scale` counts as ordinary weight). There is no dropping
 through a plank. A gate is shut wherever one can be with it shut, and opens only if its lever or its
 foes are reached from in there; a boss is no key. *Out* is an exit, a shrine or a waypoint; in a
 trial its bell, altar or last plates, in a lodging the door, in a Sounding room the line. More tests:
 
 - `every_entrance_leads_home`: following the exits, every arrival, shrine and `P` comes to a waypoint.
 - `every_way_can_be_walked_back`: from every entrance to every other exit of the zone. The only ones
-  that can't are the boss doors of the Shardcrown Arena, the Great Kiln and the Soughing Throat, and
+  that can't are the boss doors of the Shardcrown Arena, the Great Kiln, the Soughing Throat and the False Harbour, and
   the Cinder Lift's gate from the hub's side.
 
 A failure names the zone, a cell of the pocket, how far one gets and the gates that stay shut.

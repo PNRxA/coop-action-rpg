@@ -5,7 +5,7 @@
 zone long_plumb
 name The Long Plumb
 biome dusk
-map -726 250
+map -762 212
 seed 64
 exit 1 slack_lines 2
 exit 2 great_balance 1

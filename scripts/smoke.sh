@@ -85,7 +85,7 @@ memory|420||zone memory across leave/re-enter with two clients; a rest revives
 rest-rule|180||a cleared zone stays cleared: well past the old 150 s timer, after leaving and coming back, after dying; the quest that wants more says to rest; a rest brings everyone back
 rest-moment|60||the rest itself with real keys at the hub's shrine: refused right after a hit; then sit, light, bell, and health and kindle fill within 1.5 s
 stuck|60||I'm stuck in the pause menu, with keys, gamepad and mouse: refused right after a blow and in a sealed arena; back to the shrine in another zone without healing or XP, from there home
-way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft and Glimmerdeep's east corridor
+way-out|120||Former traps, left with starting movement: keys up the Hollow Drop and the Prism Chimney; the planning bot out of the Ivy Cistern, the Bell Deeps' gallery, the Bellows Shaft, Glimmerdeep's east corridor and the nets of the Slack Lines
 stuck-coop|150||I'm stuck online: refused after a blow until calm, then to the rest point in another zone while a friend stays, then home; the server puts the player there
 rest-coop|240||a rest with others in the zone: only the fallen off every screen return at once, the rest once nobody sees them, also after the authority left
 boss2|360||Kilnwraith solo
@@ -2042,12 +2042,13 @@ stage_rest-moment() {
   no_errors "$L" || fail "errors in the log"
 }
 
-# From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit).
+# From cell $3,$4 of zone $2 to zone $5, by an input script ($6) or the route bot ($6 = its exit);
+# $7: frames it may take (3000).
 way_out() {
   local n="$1" zone="$2" x=$(($3 * 16 + 8)) y=$((($4 + 1) * 16)) how
   if [[ "$6" == *.txt ]]; then how=(--input-script="$ROOT/scripts/input/$6"); else how=(--bot --route-planned --route="$6"); fi
   # (By way of the hub: a bot that starts in the zone is out before the console puts it there.)
-  gd --quit-after 3000 -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
+  gd --quit-after "${7:-3000}" -- --solo --zone=hub --profile="out-$n" "${how[@]}" \
     --console="god; tp $zone; goto $x $y; kill all; wait 0.5; kill all; goto $x $y" >"$D/$n.log" 2>&1
   no_errors "$D/$n.log" || fail "$n: errors in the log"
   [ "$(grep -c "\[dev\] moved to $x $y" "$D/$n.log")" = 2 ] || fail "$n: never stood at $3,$4 of $zone"
@@ -2079,6 +2080,13 @@ stage_way-out() {
   way_out bellows bellows_shaft 14 3 slag_galleries 2 &
   jobs+=($!)
   way_out glimmer glimmer_hall 72 24 hollow_drop 1 &
+  jobs+=($!)
+  for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
+  jobs=()
+  # (Both in the nets, 28 tiles under the way: up through a turning hollow, and a light one.)
+  way_out nets-turning slack_lines 28 51 upside_row 1 5400 &
+  jobs+=($!)
+  way_out nets-light slack_lines 98 51 long_plumb 2 &
   jobs+=($!)
   for j in "${jobs[@]}"; do wait "$j" || fail "a way out failed"; done
 }

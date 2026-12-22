@@ -1,12 +1,12 @@
 // Riggers' Rest: the loft where the line crews slept, ate and argued. The one level floor in the
 // Plumbless, and Edda Trice sees to it that it stays so. No fights. Winches stand over the hall; a
 // small light hollow at its west end is the way up to the loft.
-// Clear for people: Edda at (46,25), Farthing (later) at (50,25), on the level floor by the
-// shrine. Free for resource nodes: (78,36) by the way out, (57,15) in the loft.
+// Clear for people: Edda at (48,25), Farthing (later) at (52,25), on the level floor by the
+// shrine. Free for resource nodes: (75,36) by the way out, (57,15) in the loft.
 zone riggers_rest
 name Riggers' Rest
 biome dusk
-map -1196 304
+map -1266 290
 seed 60
 exit 1 loose_stair 2
 exit 2 upside_row 1
