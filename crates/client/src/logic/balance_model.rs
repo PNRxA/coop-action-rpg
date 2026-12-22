@@ -506,14 +506,13 @@ pub const BOSS_FIGHTS: [BossFight; 5] = [
         swing_kit: 0.23,
         shot_kit: 0.27,
     },
-    // Not measured yet: the Falselight's, whose build it has (it walks, sweeps and holds still
-    // with an open eye now and then).
+    // (Its open eye is in it: a blade is at it three times as hard now and then.)
     BossFight {
         key: "counterpoise",
-        swings: 0.36,
-        shots: 0.90,
-        swing_kit: 0.23,
-        shot_kit: 0.27,
+        swings: 0.51,
+        shots: 0.89,
+        swing_kit: 0.24,
+        shot_kit: 0.26,
     },
 ];
 
