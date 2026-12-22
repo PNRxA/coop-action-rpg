@@ -1346,3 +1346,42 @@ async fn lodging_messages_go_to_their_player_or_stay_in_the_room() {
         _ => unreachable!(),
     }
 }
+
+/// A developer console's line (`GameEvent::Dev`, v17) reaches the sender's zone and nobody else:
+/// not other zones, not the sender. (What a client does with one: `nodes/game/dev/mod.rs`.)
+#[tokio::test]
+async fn dev_lines_stay_in_the_zone() {
+    let (addr, _shutdown) = start_server().await;
+    let (mut a, wa) = TestClient::join(&addr, "Alice", "dev").await;
+    set_zone(&mut a, "cave").await;
+    let (mut b, _) = TestClient::join(&addr, "Bob", "dev").await;
+    set_zone(&mut b, "cave").await;
+    let (mut far, wf) = TestClient::join(&addr, "Far", "dev").await;
+    set_zone(&mut far, "hub").await;
+    let dev = |line: &str| GameEvent::Dev { line: line.into() };
+    a.send(ClientMsg::Event(dev("spawn shellgrub 3"))).await;
+    match b.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { from, event } => {
+            assert_eq!(from, wa.your_id);
+            assert_eq!(event, dev("spawn shellgrub 3"));
+        }
+        _ => unreachable!(),
+    }
+    // Once Far is in the cave, the next line is the first one it gets; the one it sends comes
+    // to Alice, who never heard her own.
+    set_zone(&mut far, "cave").await;
+    b.send(ClientMsg::Event(dev("freeze"))).await;
+    far.send(ClientMsg::Event(dev("respawn"))).await;
+    for (c, first) in [(&mut far, "freeze"), (&mut a, "freeze")] {
+        match c.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+            ServerMsg::Event { event, .. } => assert_eq!(event, dev(first)),
+            _ => unreachable!(),
+        }
+    }
+    match a.recv_until(|m| matches!(m, ServerMsg::Event { .. })).await {
+        ServerMsg::Event { from, event } => {
+            assert_eq!((from, event), (wf.your_id, dev("respawn")));
+        }
+        _ => unreachable!(),
+    }
+}
