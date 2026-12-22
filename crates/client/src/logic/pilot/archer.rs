@@ -468,20 +468,18 @@ impl Pilot {
             let gone = self.archer.shot.is_none() && w.draw.is_none();
             if gone || self.archer.line.is_none() {
                 self.archer.fan = false;
-            } else if self.archer.shot.is_none() {
-                if let Some(l) = self.archer.line {
-                    if w.draw == Some(1.0) {
-                        l.point(&mut k);
-                        k.aim = v.on_floor;
-                        self.archer.fan = false;
-                        self.stats.full += 1;
-                        self.swing();
-                        return k;
-                    }
-                    k.attack = true;
-                    self.pace(v, nav, gap, side, st, rooted, &mut k);
+            } else if let (None, Some(l)) = (self.archer.shot, self.archer.line) {
+                if w.draw == Some(1.0) {
+                    l.point(&mut k);
+                    k.aim = v.on_floor;
+                    self.archer.fan = false;
+                    self.stats.full += 1;
+                    self.swing();
                     return k;
                 }
+                k.attack = true;
+                self.pace(v, nav, gap, side, st, rooted, &mut k);
+                return k;
             }
         }
         // A shot under way: turn to it, press, let go.

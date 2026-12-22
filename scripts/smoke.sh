@@ -161,6 +161,7 @@ ranged-arbalest|120||solo bot with an arbalest: Throughbolts through more than o
 ranged-sling|120||solo bot with a sling: hits off a bounce, Shatterstone splinters, kills
 ranged-gate|120||real keys: shots stop at a closed gate and fly through once it is open; they pass a sleeping boss and stop at its sealed gate
 ranged-coop|180|core|a bow and a blade in one zone: both screens agree on every hit and kill, the archer's shots are seen and ended on the other one
+ranged-pilot|150|core|the human-like pilot with a bow (real keys, real damage) clears foes in Rootwound: shots, hits, kills, no errors
 "
 STAGE_GROUPS="core nightly full export perf measure"
 
@@ -2797,6 +2798,20 @@ DEV
   stop_client "$A"; stop_client "$W"
   grep -q '"coins": 555' "$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg/characters_dca/changer.json" || fail "the restored coins were written over"
   for l in a w; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_ranged-pilot() {
+  local L="$D/bow.log" loosed hits kills over
+  gd --quit-after 12000 -- --solo --zone=rootwound --weapon=bow --pilot --pilot-level=5 --pilot-seed=1 --pilot-sweep=100 --respawn=20 --profile=ranged-pilot >"$L" 2>&1
+  loosed=$(grep -c "\[ranged\] loosed" "$L"); hits=$(grep -c "\[ranged\] hit e=" "$L"); kills=$(grep -c "\[combat\] kill e=" "$L")
+  over=$(grep "\[pilot\] sweep over" "$L" | tail -1)
+  echo "   loosed $loosed, hits $hits, kills $kills; $(echo "$over" | grep -oE "(secs|downs|hits)=[0-9]+" | paste -sd' ')"
+  [ -n "$over" ] || fail "the sweep never ended (crash or hang)"
+  grep -q "\[pilot\] ranged: weapon=Bow" "$L" || fail "the pilot held no bow"
+  [ "$loosed" -ge 25 ] || fail "only $loosed shots loosed"
+  [ $((hits * 100)) -ge $((loosed * 35)) ] || fail "only $hits of $loosed shots hit"
+  [ "$kills" -ge 2 ] || fail "only $kills kills"
+  no_errors "$L" || fail "errors playing with a bow"
 }
 
 cleanup() {

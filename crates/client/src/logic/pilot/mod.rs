@@ -1792,7 +1792,7 @@ mod tests {
                         feet,
                         center: feet - V2::new(0.0, 14.0),
                         half_w: 10.0 + id as f32 * 8.0,
-                        alive: (t as u32 / 9 + id) % 4 != 0,
+                        alive: !(t as u32 / 9 + id).is_multiple_of(4),
                         aggro: true,
                         facing: if feet.x > x { -1 } else { 1 },
                         winding: (t * 1.3 + id as f32) % 3.0 < 0.6,
