@@ -4,7 +4,7 @@
 zone chime_spires
 name The Chime Spires
 biome gale
-map -54 124
+map 28 105
 exit 1 windbreak_gallery 2
 exit 2 hollow_reliquary 1
 legend s enemy galeshrike

@@ -832,8 +832,7 @@ impl Game {
             feet,
             &party,
             &lit,
-            // Left of the member list, with the legend under it.
-            Rect2::new(Vector2::new(12.0, 34.0), Vector2::new(346.0, 206.0)),
+            crate::nodes::world_map::PARTY_AREA,
             false,
         );
         w.root.add_child(&map);

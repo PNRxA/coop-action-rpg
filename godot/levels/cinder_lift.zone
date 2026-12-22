@@ -5,7 +5,7 @@
 zone cinder_lift
 name Cinder Lift
 biome foundry
-map -78 30
+map -140 -104
 exit 1 wraith_arena 2
 exit 2 hub 4
 exit 3 gale_stair 1

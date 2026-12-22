@@ -4,7 +4,7 @@
 zone rootwound
 name Rootwound Terrace
 biome ruins
-map 72 2
+map 90 -164
 exit 1 hub 2
 exit 2 prism_chimney 1
 legend p platform 9 0 36

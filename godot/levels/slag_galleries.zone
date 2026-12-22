@@ -5,7 +5,7 @@
 zone slag_galleries
 name Slag Galleries
 biome foundry
-map -244 92
+map -534 20
 exit 1 bellows_shaft 2
 exit 2 cinder_gate 1
 legend G gate lever=L

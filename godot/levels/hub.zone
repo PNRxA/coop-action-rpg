@@ -4,7 +4,7 @@
 zone hub
 name Lanternrest
 biome ruins
-map 0 0
+map -40 -169
 start
 exit 1 mossgate_walk 2
 exit 2 rootwound 1

@@ -2,7 +2,7 @@
 zone glimmer_hall
 name Glimmerdeep Hall
 biome crystal
-map 0 94
+map -40 12
 exit 1 hollow_drop 2
 exit 2 echo_pools 1
 exit 3 shardcrown_arena 2

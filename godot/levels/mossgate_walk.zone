@@ -3,7 +3,7 @@
 zone mossgate_walk
 name Mossgate Walk
 biome ruins
-map -80 4
+map -250 -164
 exit 1 sunken_belfry 2
 exit 2 hub 1
 legend g gate lever=L

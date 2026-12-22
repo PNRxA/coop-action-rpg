@@ -6,7 +6,7 @@
 zone sough_arena
 name The Soughing Throat
 biome gale
-map -432 130
+map -424 190
 exit 1 breathing_hall 2
 exit 2 weeping_steps 1
 legend X enemy soughmother

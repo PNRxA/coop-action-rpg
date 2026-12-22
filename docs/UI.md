@@ -56,7 +56,11 @@ gets `zone_default`; add a `plate()` and a line in `biome_art`); the zone you ar
 ring and a gold name. Passages join known zones, a stub that breaks up leads into an unknown one.
 Marks differ by shape and the legend names them. Names are placed so that none overlaps another or
 a mark: on the plate, else beside it, else with a line to it (`place_names`). Lists in the legend
-end with "+N more" when they are full.
+end with "+N more" when they are full. The `map` lines of the level files are drawn here and nowhere
+else (they also sort the waypoint menu, north to south), so they are laid out for the names, not to
+measure: the zones of a row leave room for their names between them, a long row alternates between
+two heights, and a zone lies on the side its exit leaves by. Look at `map_world_full` and `map_party_full` (the
+narrow chart beside the member list) when you add one; `names_stay_with_their_zones` checks both.
 
 **Developer tools** (`nodes/game/dev/ui.rs`; [DEVTOOLS.md](DEVTOOLS.md)) are windows of the same
 kit on canvas layer 110, above every other one (layers from 100 on keep their size at any UI

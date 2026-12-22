@@ -3,7 +3,7 @@
 zone geode_hollow
 name Geode Hollow
 biome crystal
-map 126 124
+map 126 75
 exit 1 echo_pools 3
 legend D chest
 legend H enemy stonehorn elite

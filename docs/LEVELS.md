@@ -21,7 +21,7 @@ edge), the world-map rectangles don't overlap and every zone is reachable from t
 zone mossgate_walk           id: [a-z0-9_], must match the file name
 name Mossgate Walk           shown on the zone banner and world map
 biome ruins                  tileset + backdrop: ruins | crystal | foundry | gale
-map -80 4                    top-left of the zone in world tiles (world map layout)
+map -250 -164                top-left of the zone in world tiles (world map layout)
 start                        exactly one zone: where new players arrive (the hub)
 seed 7                       optional: decoration randomness (defaults to a hash of the id)
 decor none                   optional: turn off automatic grass/rocks/vines (default auto)
@@ -247,7 +247,8 @@ events have no travel of their own. No exit is locked by level or quest.
 
 ## Adding a zone
 
-1. Write `godot/levels/<id>.zone` (copy a similar zone). Pick a free `map` rectangle.
+1. Write `godot/levels/<id>.zone` (copy a similar zone). Pick a free `map` rectangle
+   with room for the name around it ([UI.md](UI.md), "World map").
 2. Add the matching `exit` line on the zone you connect to, and exit cells on both grids.
 3. `just levels`, then `godot --path godot -- --solo --zone=<id>` to walk it.
 4. Screenshots of every zone (needs a display; under CI use `xvfb-run` +

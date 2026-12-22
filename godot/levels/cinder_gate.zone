@@ -4,7 +4,7 @@
 zone cinder_gate
 name Cinderworks Gate
 biome foundry
-map -140 96
+map -376 46
 exit 1 slag_galleries 2
 exit 2 shardcrown_arena 1
 legend V vent 3.2 0 4
