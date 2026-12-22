@@ -2182,5 +2182,117 @@
       }
     },
     "note": "`waypoint` of the Slackwater: same cell, rows and anchor"
+  },
+  "checkpoint_shrine_crystal": {
+    "sheet": "res://assets/props/checkpoint_shrine_crystal.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "inactive": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "active": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "note": "`checkpoint_shrine` of the Crystal Caverns: same cell, rows and anchor"
+  },
+  "checkpoint_shrine_foundry": {
+    "sheet": "res://assets/props/checkpoint_shrine_foundry.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "inactive": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "active": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "note": "`checkpoint_shrine` of the Cinderworks: same cell, rows and anchor"
+  },
+  "checkpoint_shrine_gale": {
+    "sheet": "res://assets/props/checkpoint_shrine_gale.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "inactive": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "active": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "note": "`checkpoint_shrine` of the Galewell: same cell, rows and anchor"
+  },
+  "checkpoint_shrine_tide": {
+    "sheet": "res://assets/props/checkpoint_shrine_tide.png",
+    "cell": [
+      32,
+      48
+    ],
+    "columns": 6,
+    "anchor": [
+      16,
+      47
+    ],
+    "collision": null,
+    "animations": {
+      "inactive": {
+        "row": 0,
+        "frames": 1,
+        "fps": 1,
+        "loop": false
+      },
+      "active": {
+        "row": 1,
+        "frames": 6,
+        "fps": 10,
+        "loop": true
+      }
+    },
+    "note": "`checkpoint_shrine` of the Slackwater: same cell, rows and anchor"
   }
 }
