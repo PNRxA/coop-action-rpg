@@ -65,6 +65,7 @@ fn enemy(e: u32, n: u64) -> EntityState {
             r: 2,
             phase: 0,
             meter: 0,
+            ..Default::default()
         },
         elite: u8::from(e % 11 == 3),
         shield: 0,

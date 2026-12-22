@@ -333,6 +333,8 @@ mod tests {
                 r: 2,
                 phase: 2,
                 meter: 5,
+                w: 2,
+                spot: Some([40.0, -8.0]),
             },
             ..Default::default()
         }]));
