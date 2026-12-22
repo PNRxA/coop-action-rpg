@@ -57,8 +57,12 @@ pub struct SpawnInfo {
     pub summon_only: bool,
 }
 
-/// After a boss's death row ends, its last frame stays this long (s from the death).
+/// After a boss's death row ends, its last frame stays this long (s from the death), then the
+/// heap fades away over the next moment.
 const BOSS_DEATH_HOLD: f32 = 1.6;
+const BOSS_DEATH_FADE: f32 = 0.6;
+/// An ambusher starts folding back up (its last `recover` frame) this long before it is done.
+const NECK_FOLD: f32 = 0.33;
 
 #[derive(GodotClass)]
 #[class(base = CharacterBody2D, init)]
@@ -984,8 +988,13 @@ impl EnemyNode {
         let death_shown = !alive
             && def.is_boss()
             && self.sprite.as_ref().is_some_and(|s| {
-                s.has_anim("death") && (!s.finished() || self.dead_t < BOSS_DEATH_HOLD)
+                s.has_anim("death")
+                    && (!s.finished() || self.dead_t < BOSS_DEATH_HOLD + BOSS_DEATH_FADE)
             });
+        // Stretched out over the floor: the neck stays down through the whole opening.
+        let stretched = def.archetype == Archetype::Ambusher
+            && self.brain.mode == Mode::Recover
+            && self.brain.t > NECK_FOLD;
         let hurt_snap = self.puppet_mode
             && self.snap_anim == AnimState::Hurt
             && self.brain.mode != Mode::Stunned
@@ -999,7 +1008,11 @@ impl EnemyNode {
             };
             let anim = anim_or_fallback(|a| s.has_anim(a), want);
             s.play(anim);
-            s.advance(dt);
+            if stretched {
+                s.advance_held(dt);
+            } else {
+                s.advance(dt);
+            }
             let feet = if hanging {
                 def.sprite_feet_hanging.unwrap_or(def.sprite_feet)
             } else {
@@ -1014,7 +1027,11 @@ impl EnemyNode {
             });
             if let Some(g) = &mut self.glow {
                 g.play(anim);
-                g.advance(dt);
+                if stretched {
+                    g.advance_held(dt);
+                } else {
+                    g.advance(dt);
+                }
                 g.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
                 // Hiding on the ceiling: a slow pulse; otherwise a steady rim.
                 let a = if hanging {
@@ -1054,6 +1071,12 @@ impl EnemyNode {
         }
         if let Some(v) = &mut self.visual {
             v.set_visible(alive || death_shown);
+            let faded = if alive {
+                0.0
+            } else {
+                ((self.dead_t - BOSS_DEATH_HOLD) / BOSS_DEATH_FADE).clamp(0.0, 1.0)
+            };
+            v.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 1.0 - faded));
             v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
             v.set_position(Vector2::new(shake, 0.0));
         }

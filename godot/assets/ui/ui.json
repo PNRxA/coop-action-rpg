@@ -2022,6 +2022,294 @@
           3,
           31
         ]
+      },
+      {
+        "id": "mat_lure_filament",
+        "name": "Lure Filament",
+        "atlas": [
+          4,
+          31
+        ]
+      },
+      {
+        "id": "mat_ballast_plate",
+        "name": "Ballast Plate",
+        "atlas": [
+          5,
+          31
+        ]
+      },
+      {
+        "id": "mat_sting_thread",
+        "name": "Sting Thread",
+        "atlas": [
+          6,
+          31
+        ]
+      },
+      {
+        "id": "mat_ink_sac",
+        "name": "Ink Sac",
+        "atlas": [
+          7,
+          31
+        ]
+      },
+      {
+        "id": "mat_ferry_toll",
+        "name": "Ferry Toll",
+        "atlas": [
+          0,
+          32
+        ]
+      },
+      {
+        "id": "mat_choir_shell",
+        "name": "Choir Shell",
+        "atlas": [
+          1,
+          32
+        ]
+      },
+      {
+        "id": "mat_falselight_lens",
+        "name": "Falselight Lens",
+        "atlas": [
+          2,
+          32
+        ]
+      },
+      {
+        "id": "ore_pearlstone",
+        "name": "Pearlstone",
+        "atlas": [
+          3,
+          32
+        ]
+      },
+      {
+        "id": "herb_saltlavender",
+        "name": "Saltlavender",
+        "atlas": [
+          4,
+          32
+        ]
+      },
+      {
+        "id": "fish_lampsole",
+        "name": "Lampsole",
+        "atlas": [
+          5,
+          32
+        ]
+      },
+      {
+        "id": "fish_moonfin",
+        "name": "Drowned Moonfin",
+        "atlas": [
+          6,
+          32
+        ]
+      },
+      {
+        "id": "mat_ferry_brass",
+        "name": "Ferry Brass",
+        "atlas": [
+          7,
+          32
+        ]
+      },
+      {
+        "id": "bar_pearlsteel",
+        "name": "Pearlsteel Bar",
+        "atlas": [
+          0,
+          33
+        ]
+      },
+      {
+        "id": "meal_lampsole_chowder",
+        "name": "Lampsole Chowder",
+        "atlas": [
+          1,
+          33
+        ]
+      },
+      {
+        "id": "meal_moonfin_supper",
+        "name": "Moonfin Supper",
+        "atlas": [
+          2,
+          33
+        ]
+      },
+      {
+        "id": "feast_ferryfolk",
+        "name": "Ferryfolk's Table",
+        "atlas": [
+          3,
+          33
+        ]
+      },
+      {
+        "id": "tonic_slackwater",
+        "name": "Slackwater Cordial",
+        "atlas": [
+          4,
+          33
+        ]
+      },
+      {
+        "id": "bomb_brine",
+        "name": "Brine Bomb",
+        "atlas": [
+          5,
+          33
+        ]
+      },
+      {
+        "id": "gear_tidewrought_shortblade",
+        "name": "Tidewrought Shortblade",
+        "atlas": [
+          6,
+          33
+        ]
+      },
+      {
+        "id": "gear_tidewrought_longblade",
+        "name": "Tidewrought Longblade",
+        "atlas": [
+          7,
+          33
+        ]
+      },
+      {
+        "id": "gear_tidewrought_maul",
+        "name": "Tidewrought Maul",
+        "atlas": [
+          0,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_pike",
+        "name": "Tidewrought Pike",
+        "atlas": [
+          1,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_dagger",
+        "name": "Tidewrought Dagger",
+        "atlas": [
+          2,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_hatchet",
+        "name": "Tidewrought Hatchet",
+        "atlas": [
+          3,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_staff",
+        "name": "Tidewrought Staff",
+        "atlas": [
+          4,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_scythe",
+        "name": "Tidewrought Scythe",
+        "atlas": [
+          5,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_hood",
+        "name": "Tidewrought Hood",
+        "atlas": [
+          6,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_coat",
+        "name": "Tidewrought Coat",
+        "atlas": [
+          7,
+          34
+        ]
+      },
+      {
+        "id": "gear_tidewrought_leggings",
+        "name": "Tidewrought Leggings",
+        "atlas": [
+          0,
+          35
+        ]
+      },
+      {
+        "id": "gear_tidewrought_cloak",
+        "name": "Tidewrought Cloak",
+        "atlas": [
+          1,
+          35
+        ]
+      },
+      {
+        "id": "relic_tide_gauge",
+        "name": "Tide Gauge",
+        "atlas": [
+          2,
+          35
+        ]
+      },
+      {
+        "id": "relic_drowned_wick",
+        "name": "Drowned Wick",
+        "atlas": [
+          3,
+          35
+        ]
+      },
+      {
+        "id": "relic_barnacle_heart",
+        "name": "Barnacle Heart",
+        "atlas": [
+          4,
+          35
+        ]
+      },
+      {
+        "id": "relic_ferrymans_coin",
+        "name": "Ferryman's Coin",
+        "atlas": [
+          5,
+          35
+        ]
+      },
+      {
+        "id": "relic_choir_pearl",
+        "name": "Choir Pearl",
+        "atlas": [
+          6,
+          35
+        ]
+      },
+      {
+        "id": "relic_falselight_shard",
+        "name": "Falselight Shard",
+        "atlas": [
+          7,
+          35
+        ]
       }
     ]
   },

@@ -239,7 +239,7 @@
       ],
       "gravity": 0.0,
       "damage": 8,
-      "life": 0.3,
+      "life": 0.35,
       "strikable": false,
       "pierce": true,
       "knock": 1.3
@@ -310,7 +310,7 @@
       ],
       "gravity": 0.0,
       "damage": 3,
-      "life": 0.3,
+      "life": 0.33,
       "strikable": false,
       "pierce": true,
       "knock": 0.8
@@ -1348,8 +1348,8 @@
       "archetype": "ambusher",
       "sprite": "wicklure",
       "size": [
-        14,
-        40
+        12,
+        44
       ],
       "sprite_feet": [
         18,
@@ -1479,7 +1479,7 @@
       "sprite": "inkcuttle",
       "size": [
         26,
-        16
+        15
       ],
       "sprite_feet": [
         23,
@@ -1645,8 +1645,8 @@
       "archetype": "duelist",
       "sprite": "ferrymaster",
       "size": [
-        18,
-        38
+        20,
+        40
       ],
       "sprite_feet": [
         26,

@@ -1,9 +1,11 @@
-// STUB (foundation): replaced by the real layout.
+// STUB: replaced by the real layout. The placements are what the act 5 content tests need.
 zone pearl_cellar
 name The Pearl Cellar
 biome tide
 map -800 210
 exit 1 wreckers_row 3
+legend a enemy ferrymaster elite
+legend t chest
 grid
 ##############11##############
 ##############11##############
@@ -18,7 +20,7 @@ grid
 ##..........................##
 ##..........................##
 ##..........................##
-##...S..................P...##
+##...S......a......t....P...##
 ##############################
 ##############################
 end

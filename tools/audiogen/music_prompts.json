@@ -43,5 +43,15 @@
   "use": "Third boss fight BGM (the Soughmother, the Galewell) (loop)",
   "length_ms": 75000,
   "prompt": "Original instrumental video game boss battle theme against a colossal wind-ray soaring in a deep chasm. Epic, sweeping and tense but melodic; driving toms and low taiko, soaring string ostinatos, breathy flute and whistle lead, huge airy choir-like pads without words, gusting synth swells, light chiptune flavour. Fast tempo around 150 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals."
+ },
+ "exploration_tide": {
+  "use": "Exploration BGM for the Slackwater, a sunless tidal sea (loop)",
+  "length_ms": 70000,
+  "prompt": "Original instrumental video game exploration theme for a vast sunless sea at the bottom of the world, black still water, drowned lanterns glowing below and an old ferry crossing. Deep, wistful and slowly rocking like a boat; a gentle lilting six-eight pulse on low plucked strings and marimba, warm accordion-like reed melody, soft muted harbour bells, dark watery synth pads, light retro synth undertone with subtle chiptune flavour. Slow tempo around 66 BPM, steady mood throughout with no big ending so it can loop. No vocals."
+ },
+ "boss_falselight": {
+  "use": "Fourth boss fight BGM (the Falselight, the Slackwater) (loop)",
+  "length_ms": 70000,
+  "prompt": "Original instrumental video game boss battle theme against a colossal hermit crab carrying a drowned lighthouse on its back. Heavy, stormy and relentless but melodic; stomping low drums and clanking anchor-chain percussion, surging low brass and cellos in a fast six-eight sea-shanty drive, tolling bells, a bold retro synth lead with light chiptune flavour, wordless choir-like pad swells. Fast tempo around 140 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals."
  }
 }

@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 import raster as R
+import tide_tiles
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
 
@@ -61,6 +62,8 @@ BIOMES = {
         # rope-and-slat bridges: weathered grey wood, rose bindings
         plank=ramp(hx("2e2a2c"), hx("5e5652"), hx("8e8276"), hx("bcae9c"), hx("e8dcc8")), plank_moss=hx("c06478"),
         fleck=(hx("7a9a96"), AQUA)),
+    # The Slackwater: coral limestone under salt crust (drawn by tide_tiles.py).
+    "tide": tide_tiles.BIOME,
 }
 
 # Interior-detail colours per biome: shade (dither ink), back wall base / seam / accent.
@@ -77,6 +80,7 @@ DETAIL = {
     # stands out by value.
     "gale": dict(shade=hx("14161f"), back=hx("1c2230"), seam=hx("151a26"), accent=hx("2a3346"),
                  fg=ramp(hx("3a4a48"), hx("6a8a84"), hx("a0c0b8"), hx("d0e8e0"), WHITE)),
+    "tide": tide_tiles.DETAIL,
 }
 
 
@@ -229,6 +233,8 @@ def _h(x, k):
 def terrain_tile(nb, variant=0, B=None):
     """nb: dict with keys n,s,e,w,ne,nw,se,sw -> True if solid."""
     B = B or BIOMES["ruins"]
+    if B.get("material") == "coral":
+        return tide_tiles.terrain(nb, variant)
     tex = base_texture(variant, B)
     out = tex.copy()
     cls = np.zeros((T, T), dtype=np.int8)   # 0 base, 1 shadow, 2 rim, 3 cover, 4 cover_hi, 5 outline, 9 empty
@@ -349,6 +355,8 @@ def neigh(**solid):
 def platform(kind, B=None):
     """One-way platform (top 6 px of tile)."""
     B = B or BIOMES["ruins"]
+    if B.get("material") == "coral":
+        return tide_tiles.platform(kind)
     p = Painter(T, T)
     x0 = 1 if kind in ("left", "single") else 0
     x1 = 14 if kind in ("right", "single") else 15
@@ -587,6 +595,8 @@ def decor(name, biome="ruins"):
         return foundry_decor(name)
     if biome == "gale":
         return gale_decor(name)
+    if biome == "tide":
+        return tide_tiles.decor(name)
     if name.startswith("debris"):
         return debris(name, biome)
     p = Painter(T, T)
@@ -812,6 +822,8 @@ def foreground_tile(biome, k):
 
 def inlay(biome, which):
     """Large (32x32) or small (16x16) features buried in deep rock; transparent around them."""
+    if biome == "tide":
+        return tide_tiles.inlay(which)
     big = which in ("a", "b")
     n = 32 if big else 16
     p = Painter(n, n)
@@ -929,6 +941,10 @@ EXTRA_DECOR = [("debris_1", (2, 7)), ("debris_2", (3, 7))]
 
 
 def detail_cell(biome, name):
+    if biome == "tide":
+        kind = name.split("_")[0]
+        if kind in ("shade", "backwall", "fg"):
+            return {"shade": tide_tiles.shade, "backwall": tide_tiles.backwall, "fg": tide_tiles.foreground}[kind](int(name[-1]))
     if name.startswith("shade"):
         return shade_tile(biome, int(name[-1]))
     if name.startswith("backwall"):
@@ -947,21 +963,23 @@ def build_biome(out_root, key):
     B = BIOMES[key]
     d = os.path.join(out_root, "tiles")
     os.makedirs(d, exist_ok=True)
-    sheet = np.zeros((ROWS * T, COLS * T, 4), dtype=np.uint8)
-    meta = {"tile_size": [T, T], "columns": COLS, "rows": ROWS,
+    rows = B.get("rows", ROWS)      # a biome may append variant rows below the shared layout
+    weights = {**B.get("centre_weights", CENTRE_WEIGHTS), **B.get("edge_weights", {})}
+    sheet = np.zeros((rows * T, COLS * T, 4), dtype=np.uint8)
+    meta = {"tile_size": [T, T], "columns": COLS, "rows": rows,
             "texture": f"res://assets/tiles/{B['file']}.png", "biome": key, "biome_name": B["name"],
             "terrain_note": ("terrain tiles: 'solid' gives each neighbour (N,NE,E,SE,S,SW,W,NW) that must be "
                              "solid terrain for this tile; use with Godot TileSet terrain mode "
                              "'Match Corners and Sides' (peering bits = solid neighbours). Centre-fill "
                              "variants all share the same peering bits; use 'probability' = centre_weight."),
             "tiles": []}
-    for name, (c, r), nb, var, desc in TERRAIN:
+    for name, (c, r), nb, var, desc in TERRAIN + (tide_tiles.EXTRA_TERRAIN if key == "tide" else []):
         sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = terrain_tile(nb, var, B)
         e = {"name": name, "atlas": [c, r], "kind": "terrain", "collision": "full",
              "solid_neighbours": [k.upper() for k in ("n", "ne", "e", "se", "s", "sw", "w", "nw") if nb[k]],
              "desc": desc}
-        if name in CENTRE_WEIGHTS:
-            e["centre_weight"] = CENTRE_WEIGHTS[name]
+        if name in weights:
+            e["centre_weight"] = weights[name]
         meta["tiles"].append(e)
     for name, (c, r), kind in PLATFORMS:
         sheet[r * T:(r + 1) * T, c * T:(c + 1) * T] = platform(kind, B)

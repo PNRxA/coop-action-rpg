@@ -185,9 +185,69 @@ def fathom_ray(p, f, moving):
     p.put(R.rect(C, C, 10, y - 1, 11, y), AQUA, glow=True)
 
 
+def drowned_wisp(p, f, moving):
+    """A drowned light that decided to come along: a lime flame asleep in a bubble of dark water."""
+    bob = [0, -1, -1, 0][f]
+    y = 8 + bob
+    ball = E(8, y, 5.2, 5.2)
+    p.shape(ball, hx("14352e"), hx("0e2f2a"), hx("2f6e5c"))
+    p.put(ball & ~R.erode(ball) & ~R.shift(ball, 1, 1), hx("6cb092"))
+    lean = (-0.8 if moving else [0.0, 0.5, 0.0, -0.5][f])
+    fl = P_([(5.6, y + 1), (8 + lean, y - 4.2), (10.6, y + 1)]) | E(8.1, y + 1.2, 2.7, 2.2)
+    p.put(fl, hx("b8e04a"), glow=True)
+    p.put(E(8.3, y + 1.4, 1.7, 1.5) | (fl & E(8 + lean * 0.6, y - 1.0, 0.8, 1.6)), hx("e6ff80"), glow=True)
+    p.put(R.rect(C, C, 7, y + 1, 7, y + 1) | R.rect(C, C, 9, y + 1, 9, y + 1), hx("35501c"))   # eyes shut
+    p.put(R.rect(C, C, 5, y - 3, 6, y - 3) | R.rect(C, C, 4, y - 2, 4, y - 2), hx("dff5d8"))
+    bx, by = [(12, 4), (13, 3), (13, 2), (12, 5)][f]
+    p.put(R.rect(C, C, bx, by, bx, by), hx("dff5d8"))
+    if moving:
+        p.put(R.rect(C, C, 1 + f % 2, y + 1, 1 + f % 2, y + 1), hx("b8e04a"), glow=True)
+
+
+FERRY_CRAB = [   # rows 1..12; L/w the passenger, t/h/g the skiff, c/r/R/d the crab, W/K its eyes
+    "......L.........",
+    ".....LwL........",
+    ".....LLL........",
+    "..t..lLl...t....",
+    "..ttttttttttt...",
+    "...hggggggggh...",
+    ".c.chhhhhhhhc.c.",
+    ".ccc.rrrrrr.ccc.",
+    "..c.rRRWRWRr.c..",
+    "..ccRRRKRKRRcc..",
+    "....RRRRRRRR....",
+    ".....dddddd.....",
+]
+
+
+def ferry_crab(p, f, moving):
+    """A coral crab with a skiff on its back and one drowned light for a passenger."""
+    step = [0, 1, 0, -1][f] if moving else 0
+    lift = [0, 1, 0, 1][f] if moving else [0, 0, 1, 0][f]
+    cols = {"L": hx("e6ff80"), "w": hx("fbffe0"), "l": hx("b8e04a"), "t": hx("d4ba8a"), "h": hx("7a6244"),
+            "g": hx("5aa78a"), "c": hx("d07a62"), "r": hx("f0b090"), "R": hx("d07a62"), "d": hx("a84c4a"),
+            "W": hx("fff6de"), "K": INK}
+    legs = R.empty(C, C)
+    for pts in (((4, 12), (2 + step, 13), (2 + step, 14)), ((11, 12), (13 + step, 13), (13 + step, 14)),
+                ((6, 12), (5 - step, 14)), ((9, 12), (10 - step, 14))):
+        for q0, q1 in zip(pts, pts[1:]):
+            legs |= R.line(C, C, q0, q1)
+    p.shape(legs, hx("a84c4a"))
+    grid = np.array([[ch for ch in row] for row in FERRY_CRAB])
+    full = np.full((C, C), ".")
+    full[1 + lift:13 + lift] = grid
+    if not moving and f == 1:            # a blink
+        full[full == "K"] = "R"
+    m = full != "."
+    p.put(R.dilate(m) & ~m & (p.rgba[..., 3] == 0), INK)
+    for ch, col in cols.items():
+        p.put(full == ch, col, glow=ch in "Lwl")
+
+
 DRAW = {"glow_moth": glow_moth, "potlid_crab": potlid_crab, "spark": spark, "moss_sprite": moss_sprite,
         "lantern_jelly": lantern_jelly, "pebble_snail": pebble_snail, "ember_newt": ember_newt,
-        "ink_bat": ink_bat, "breath_wisp": breath_wisp, "fathom_ray": fathom_ray}
+        "ink_bat": ink_bat, "breath_wisp": breath_wisp, "fathom_ray": fathom_ray,
+        "drowned_wisp": drowned_wisp, "ferry_crab": ferry_crab}
 
 
 def sheet(cid):

@@ -32,8 +32,9 @@ def icon(name):
     import skill_art
     import prof_art
     import gale_icons
+    import tide_icons
     for key, _, fn in (ui2.NEW_ICONS + econ_art.ICONS + kit_art.ICONS + skill_art.ICONS + prof_art.ICONS
-                       + gale_icons.ICONS):
+                       + gale_icons.ICONS + tide_icons.ICONS):
         if key == name:
             return ui2._icon(fn)
     p = Painter(16, 16)
@@ -158,6 +159,8 @@ import prof_art as _prof_art  # noqa: E402
 ICONS = ICONS + [(k, n) for k, n, _ in _prof_art.ICONS]
 import gale_icons as _gale_icons  # noqa: E402
 ICONS = ICONS + [(k, n) for k, n, _ in _gale_icons.ICONS]
+import tide_icons as _tide_icons  # noqa: E402
+ICONS = ICONS + [(k, n) for k, n, _ in _tide_icons.ICONS]
 
 
 def health_pip(full):

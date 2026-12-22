@@ -119,6 +119,32 @@
    "loop_note": "Loop end chosen where the level matches the opening (tools/audiogen/measure.py music seam 1.7 dB).",
    "loop_start_s": 5.5,
    "loop_start_note": "Loops back to here, past the quiet intro (the fade-in dipped the level at the loop point); chosen by tools/audiogen/measure.py seam_dip, not listened to."
+  },
+  {
+   "name": "exploration_tide",
+   "path": "res://assets/audio/music/exploration_tide.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 68.09,
+   "use": "Exploration BGM for the Slackwater, a sunless tidal sea (loop)",
+   "prompt": "Original instrumental video game exploration theme for a vast sunless sea at the bottom of the world, black still water, drowned lanterns glowing below and an old ferry crossing. Deep, wistful and slowly rocking like a boat; a gentle lilting six-eight pulse on low plucked strings and marimba, warm accordion-like reed melody, soft muted harbour bells, dark watery synth pads, light retro synth undertone with subtle chiptune flavour. Slow tempo around 66 BPM, steady mood throughout with no big ending so it can loop. No vocals.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 59.59,
+   "loop_note": "Loop end chosen by tools/audiogen/measure.py (seam 0.16 dB, dip -2.32 dB), not listened to.",
+   "loop_start_s": 3.0
+  },
+  {
+   "name": "boss_falselight",
+   "path": "res://assets/audio/music/boss_falselight.ogg",
+   "format": "ogg vorbis stereo 44.1kHz, -16 LUFS",
+   "duration_s": 68.23,
+   "use": "Fourth boss fight BGM (the Falselight, the Slackwater) (loop)",
+   "prompt": "Original instrumental video game boss battle theme against a colossal hermit crab carrying a drowned lighthouse on its back. Heavy, stormy and relentless but melodic; stomping low drums and clanking anchor-chain percussion, surging low brass and cellos in a fast six-eight sea-shanty drive, tolling bells, a bold retro synth lead with light chiptune flavour, wordless choir-like pad swells. Fast tempo around 140 BPM, sustained intensity throughout with no fade-out so it can loop. No vocals.",
+   "model": "music_v1",
+   "force_instrumental": true,
+   "suggested_loop_end_s": 62.23,
+   "loop_note": "Loop end chosen by tools/audiogen/measure.py (seam 0.25 dB, dip -0.0 dB), not listened to.",
+   "loop_start_s": 8.0
   }
  ],
  "generated_round2": "2026-12-21"

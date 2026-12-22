@@ -1180,6 +1180,193 @@
    "duration": 1.2,
    "influence": 0.55,
    "text": "Old wooden cottage door opening with a gentle creak, then the latch clicking shut, cozy fantasy game sfx, dry"
+  },
+  "enemies/wicklure_snap": {
+   "event": "wicklure_snap",
+   "duration": 0.7,
+   "influence": 0.6,
+   "text": "Sea creature with a long neck snapping its jaws shut, fast wet whip then a hard bony clack, game sfx, dry"
+  },
+  "enemies/wicklure_death": {
+   "event": "wicklure_death",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Glass lantern cracking and a small sea creature deflating with a wet sputter, game sfx, dry"
+  },
+  "enemies/ballast_roll": {
+   "event": "ballast_roll",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Heavy armoured shell rolling fast over wet stone, low grinding rumble, game sfx, dry"
+  },
+  "enemies/ballast_clang": {
+   "event": "ballast_clang",
+   "duration": 0.5,
+   "influence": 0.65,
+   "text": "Blade glancing off a thick barnacled iron shell, dull metallic clang, game sfx, dry"
+  },
+  "enemies/ballast_death": {
+   "event": "ballast_death",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Big crab shell cracking open and collapsing on wet stone, crunchy, game sfx, dry"
+  },
+  "enemies/knell_charge": {
+   "event": "knell_charge",
+   "duration": 1.0,
+   "influence": 0.55,
+   "text": "Underwater bell humming louder and rising in pitch, tense magical swell, game sfx, dry"
+  },
+  "enemies/knell_toll": {
+   "event": "knell_toll",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Deep underwater bell struck hard with an electric crackle burst around it, game sfx"
+  },
+  "enemies/knell_death": {
+   "event": "knell_death",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Jellyfish popping softly with a cracked little bell note falling in pitch, game sfx, dry"
+  },
+  "enemies/cuttle_spit": {
+   "event": "cuttle_spit",
+   "duration": 0.5,
+   "influence": 0.65,
+   "text": "Quick wet squirt of ink shot, short and punchy, game sfx, dry"
+  },
+  "enemies/cuttle_jet": {
+   "event": "cuttle_jet",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Squid jetting away under water, a fast bubbly whoosh with a puff of ink, game sfx, dry"
+  },
+  "enemies/cuttle_death": {
+   "event": "cuttle_death",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Squid squelching and bursting into ink with a few bubbles, game sfx, dry"
+  },
+  "enemies/oar_sweep": {
+   "event": "oar_sweep",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Long heavy wooden oar swung low and wide through the air, deep whoosh, game sfx, dry"
+  },
+  "enemies/oar_smash": {
+   "event": "oar_smash",
+   "duration": 0.7,
+   "influence": 0.65,
+   "text": "Heavy wooden oar smashed down on wet stone, big crack and splash, game sfx, dry"
+  },
+  "enemies/oarsman_death": {
+   "event": "oarsman_death",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Drowned ghostly sailor collapsing, wet gurgling sigh and wood clattering on stone, game sfx, dry"
+  },
+  "enemies/choir_chant": {
+   "event": "choir_chant",
+   "duration": 1.4,
+   "influence": 0.5,
+   "text": "Eerie cluster of seashells singing a slow rising wordless chord, hollow breathy resonance, game sfx"
+  },
+  "enemies/choir_heal": {
+   "event": "choir_heal",
+   "duration": 0.9,
+   "influence": 0.55,
+   "text": "Bright shimmering shell chord releasing a healing pulse, watery sparkle, game sfx"
+  },
+  "enemies/choir_death": {
+   "event": "choir_death",
+   "duration": 0.9,
+   "influence": 0.6,
+   "text": "Cluster of hollow seashells shattering while a chord goes out of tune and dies, game sfx, dry"
+  },
+  "enemies/ferrymaster_throw": {
+   "event": "ferrymaster_throw",
+   "duration": 0.6,
+   "influence": 0.6,
+   "text": "Burning ship lantern hurled through the air, chain rattle and fiery whoosh, game sfx, dry"
+  },
+  "enemies/false_roar": {
+   "event": "false_roar",
+   "duration": 2.4,
+   "influence": 0.55,
+   "text": "Colossal crab leviathan roaring through a stone lighthouse, deep foghorn-like bellow with grinding stone, boss game sfx"
+  },
+  "enemies/false_pincer": {
+   "event": "false_pincer",
+   "duration": 0.7,
+   "influence": 0.65,
+   "text": "Gigantic crab claw slamming shut, massive crunchy snap, boss game sfx, dry"
+  },
+  "enemies/false_beam": {
+   "event": "false_beam",
+   "duration": 1.4,
+   "influence": 0.55,
+   "text": "Lighthouse lamp charging with a glassy whine then firing a searing sustained beam of light, boss game sfx"
+  },
+  "enemies/false_barnacles": {
+   "event": "false_barnacles",
+   "duration": 0.8,
+   "influence": 0.6,
+   "text": "Giant creature spitting a cluster of heavy shells, three wet thumps in quick succession, boss game sfx, dry"
+  },
+  "enemies/false_surge": {
+   "event": "false_surge",
+   "duration": 2.0,
+   "influence": 0.55,
+   "text": "Huge wave of water surging in and flooding a stone harbour, rushing roar, boss game sfx"
+  },
+  "enemies/false_scuttle": {
+   "event": "false_scuttle",
+   "duration": 1.0,
+   "influence": 0.6,
+   "text": "Gigantic crab legs scuttling very fast across stone, rapid heavy clatter, boss game sfx, dry"
+  },
+  "enemies/false_flares": {
+   "event": "false_flares",
+   "duration": 1.0,
+   "influence": 0.55,
+   "text": "Several magical flares launched up and hissing as they fall, sparkling, boss game sfx"
+  },
+  "enemies/false_death": {
+   "event": "false_death",
+   "duration": 3.0,
+   "influence": 0.5,
+   "text": "Stone lighthouse tower collapsing into the sea while a giant creature groans its last, then many small lights chiming upward, boss death game sfx"
+  },
+  "world/tide_bell": {
+   "event": "tide_bell",
+   "duration": 1.6,
+   "influence": 0.55,
+   "text": "Old brass harbour bell rung twice, slightly muffled by water, soft decay, game sfx"
+  },
+  "world/tide_rise": {
+   "event": "tide_rise",
+   "duration": 2.0,
+   "influence": 0.5,
+   "text": "Water quietly rising against stone walls, bubbling and lapping, game sfx"
+  },
+  "world/water_splash": {
+   "event": "water_splash",
+   "duration": 0.6,
+   "influence": 0.65,
+   "text": "Person jumping into deep water, one short clean splash, game sfx, dry"
+  },
+  "world/water_kick": {
+   "event": "water_kick",
+   "duration": 0.5,
+   "influence": 0.6,
+   "text": "One short swimming stroke under water, soft bubbly swish, game sfx, dry"
+  },
+  "world/ambience_tide_loop": {
+   "event": "ambience_tide",
+   "duration": 15.0,
+   "influence": 0.4,
+   "loop": true,
+   "text": "Vast sunless underground sea in a cave: slow black water lapping at stone and wooden piles, far dripping echoes, a very distant harbour bell, deep hollow air, calm seamless loop, no music"
   }
  }
 }

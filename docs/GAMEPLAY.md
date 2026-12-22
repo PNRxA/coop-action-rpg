@@ -76,7 +76,7 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   in the same world see the same stock (base item and item level adapt to each viewer's level);
   sell anything (a share of its value, by rarity and item level); buy back the last 6 things you
   sold at the price you got. **Cosmetics**: 28 merchant dyes and every gear look as an
-  appearance-only unlock, shared by all your characters (56 dyes in total; the rest come from
+  appearance-only unlock, shared by all your characters (58 dyes in total; the rest come from
   forge recipes, compendium milestones and quests).
 - **Forge**: data-driven recipes (`crates/client/data/recipes.json`: brews, refined materials,
   gear made at your level, gem dyes); **upgrade** gear +1 to +10 (each +1 raises the item level;
@@ -122,11 +122,15 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
   Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
   (scythe).
-- **Relics** (`godot/data/relics.json`, 31; the Galewell's six: Stormcrest Quill (a second air
+- **Relics** (`godot/data/relics.json`, 37; the Galewell's six: Stormcrest Quill (a second air
   dash and +30% airborne damage for less Max HP), Soughing Gill (kindle while airborne), Galeglass
   Lens (gusts and inhales barely move you), Cairn Heart (Defence and thorns, slower), Shrike Talon
   (haste after kills, harder crits), Lantern-Line Knot (a co-op aura of Defence and regen, fast
-  revives)): passive equippables in relic slots that grow with
+  revives); the Slackwater's six: Tide Gauge (far more damage in deep water, haste after a dash),
+  Drowned Wick (harder hits when nearly out, crits heal), Barnacle Heart (Defence and shells that
+  regrow, a slower dash), Ferryman's Coin (survive a lethal blow, more coins), Choir Pearl
+  (stronger healing and a co-op regen aura), Falselight Shard (stronger abilities and more kindle
+  for less Defence)): passive equippables in relic slots that grow with
   Total level (1 at the start, 5 at Total 240): more kindle per hit, a second air dash,
   full-health waves, thorns, coin magnet, longer i-frames, crit heals, airborne damage, faster
   revives, on-hit burn / chill / poison, shells, a lethal-blow save and more. Copies stack per
@@ -207,6 +211,11 @@ Details: [ENDGAME.md](ENDGAME.md).
 
 **Act 4 gear**: Galeborn arms and armour (Anvilwork 44-46, forge; galeglass bars, chime brass,
 windthistle and Galewell trophies), the scythe from a recipe note the Soughmother drops.
+
+**Act 5 gear**: Tidewrought arms and armour (Combat 50, Anvilwork 48-50, forge; pearlsteel, ferry
+brass, saltlavender and Slackwater trophies), the scythe from the note the story pays for the
+Falselight. Skills still stop at 50; the Slackwater's zones run to level 58, so from here on
+strength comes from gear (its drops reach item level 60).
 
 ## Shared co-op combat
 

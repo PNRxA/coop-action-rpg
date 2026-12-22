@@ -112,6 +112,16 @@ kind-cairnwarden|120||solo bot fights cairnwardens (linked pairs)
 kind-hushpiper|120||solo bot fights hushpipers (summoned motes)
 boss3|360||the Soughmother solo: intro, three phases, inhale pull, victory, gate
 boss3-coop|420||the Soughmother co-op: late joiner, authority quits mid-fight, phases agree
+tide-walk|300||route bot down the Weeping Steps and through the Tidelocks (it swims, rides the tide up) into Wreckers' Row; the Soughing Throat's west door opens on the kill and leads down
+kind-wicklure|120||solo bot fights wicklures (disguised lanterns)
+kind-ballastback|120||solo bot fights ballastbacks (ricochet rolls)
+kind-knelljelly|120||solo bot fights knelljellies (toll rings)
+kind-inkcuttle|120||solo bot fights inkcuttles (ink bolts, ink clouds)
+kind-oarsman|120||solo bot fights drowned oarsmen (sweep / overhead)
+kind-brinechoir|120||solo bot fights brinechoirs
+kind-ferrymaster|120||solo bot fights the Ferrymaster (the elite oarsman)
+boss4|360||the Falselight solo: intro, three phases, beam, flood, summons, victory, gate
+boss4-coop|420||the Falselight co-op: late joiner, authority quits mid-fight, phases agree
 sounding|300||the Sounding solo: three fixed-seed dives (Pack Hunters, a shaft room, Squalls) from the well to a cleared fathom 6
 sounding-coop|420||the Sounding co-op: two divers, a third drops in mid-run by travel-to-ally; the landing vote is shared
 trials-solo|120|core|Lantern Trials solo: the Trial Gate opens each trial and a bot clears all three (lantern, plates, tethers); full rewards once each; a shop piece bought with seals
@@ -125,7 +135,7 @@ trials-eight|300||eight players start the Tethered Hall together: tethers of fou
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
-critical-path|3000|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Breathing Hall swept for 4 min, the three bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
+critical-path|3000|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Bell Deeps swept for 4 min, the four bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
 lodge-owner-leaves|240||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors
@@ -786,7 +796,8 @@ kind_stage() {
   no_errors "$D/kind-$k.log" || fail "errors fighting $k"
   echo "   $k: $(grep -c "\[combat\] kill e=" "$D/kind-$k.log") kill(s), hurt $(grep -c "hurt by e=" "$D/kind-$k.log")x"
 }
-for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper; do
+for k in shellgrub gloam_moth bloomspitter stonehorn driplurk anvilback slagworm cinderpot sparkmite galeshrike reelhook cairnwarden hushpiper \
+    wicklure ballastback knelljelly inkcuttle oarsman brinechoir ferrymaster; do
   eval "stage_kind-$k() { kind_stage $k; }"
 done
 
@@ -855,6 +866,7 @@ boss_coop() { # zone hit-mul boss-id label
 stage_boss-coop() { boss_coop shardcrown_arena 45 colossus boss; }
 stage_boss2-coop() { boss_coop wraith_arena 78 kilnwraith boss2; }
 stage_boss3-coop() { boss_coop sough_arena 70 soughmother boss3; }
+stage_boss4-coop() { boss_coop false_harbour 70 falselight boss4; }
 
 stage_boss3() {
   gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=90 --invulnerable --profile=boss3-solo >"$D/boss3-solo.log" 2>&1
@@ -863,6 +875,33 @@ stage_boss3() {
     grep -q -- "$want" "$D/boss3-solo.log" || fail "solo Soughmother: missing '$want'"
   done
   no_errors "$D/boss3-solo.log" || fail "errors in the solo Soughmother fight"
+}
+
+stage_boss4() {
+  gd --quit-after 24000 -- --solo --bot --fight --zone=false_harbour --hit-mul=90 --invulnerable --profile=boss4-solo >"$D/boss4-solo.log" 2>&1
+  for want in "\[boss\] intro 1 e=[0-9]* (The Falselight)" "\[boss\] arena gate sealed" "\[boss\] phase 2" "\[boss\] phase 3" \
+      "\[boss\] summoned [1-9]" "\[boss\] victory over falselight e=[0-9]* first=" "\[boss\] arena gate opened" "music -> Some(Boss4)"; do
+    grep -q -- "$want" "$D/boss4-solo.log" || fail "solo Falselight: missing '$want'"
+  done
+  no_errors "$D/boss4-solo.log" || fail "errors in the solo Falselight fight"
+}
+
+stage_tide-walk() {
+  local L="$D/tide-walk"
+  # Down the terraces to the quay, through the Tidelocks on the tide, into Wreckers' Row; and
+  # the way in: the Throat's west door opens on the Soughmother's fall.
+  gd --quit-after 14000 -- --solo --bot --route=2,2,2 --invulnerable --zone=weeping_steps --profile=smoke-tide >"$L.log" 2>&1 &
+  local A=$!
+  gd --quit-after 24000 -- --solo --bot --fight --zone=sough_arena --hit-mul=400 --invulnerable --walk-to=60:40 --profile=smoke-tide2 >"$L-door.log" 2>&1 &
+  wait "$A" $!
+  local want
+  for want in "entered lantern_quay from weeping_steps" "entered tidelocks from lantern_quay" "entered wreckers_row from tidelocks"; do
+    grep -q "$want" "$L.log" || fail "Slackwater walk: missing '$want'"
+  done
+  grep -q "\[tide\] swimming in" "$L.log" || fail "Slackwater walk: the bot never swam"
+  grep -q "\[tide\] turned" "$L.log" || fail "Slackwater walk: no tide turned"
+  grep -q "entered weeping_steps from sough_arena" "$L-door.log" || fail "the Soughing Throat's west door does not lead down"
+  no_errors "$L.log" && no_errors "$L-door.log" || fail "errors walking the Slackwater"
 }
 
 stage_gale-walk() {
@@ -1186,12 +1225,12 @@ stage_trials-pilot-lantern() {
 
 stage_critical-path() {
   # zone:level (balance.json zone_levels), the story's order; arenas end at the boss's fall.
-  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50"
+  local Z="mossgate_walk:3 rootwound:5 sunken_belfry:8 hollow_drop:14 prism_chimney:18 echo_pools:22 glimmer_hall:26 shardcrown_arena:30 cinder_gate:32 slag_galleries:34 bellows_shaft:36 crucible_hall:38 cinder_lift:40 wraith_arena:42 gale_stair:44 windbreak_gallery:45 chime_spires:46 banner_bridges:47 breathing_hall:48 sough_arena:50 weeping_steps:51 tidelocks:53 wreckers_row:54 bell_deeps:56 false_harbour:58"
   local zl z lv secs L bad=0
   echo "   zone level downs hits kills result"
   for zl in $Z; do
     z="${zl%%:*}"; lv="${zl##*:}"; L="$D/$z.log"
-    secs=240; case "$z" in *arena) secs=900 ;; esac
+    secs=240; case "$z" in *arena | false_harbour) secs=900 ;; esac
     gd --quit-after 120000 -- --solo --zone="$z" --pilot --pilot-sweep=$secs --pilot-level="$lv" --pilot-seed="$lv" --profile="cp-$z" >"$L" 2>&1
     local over res
     over=$(grep -a "\[pilot\] sweep over" "$L" | tail -1)
@@ -1199,7 +1238,7 @@ stage_critical-path() {
     [ -n "$over" ] || res="no sweep (crash or hang)"
     # (A zone without foes, like the Cinder Lift's shaft, reports left=0 at once.)
     [ "$(grep -c "\[combat\] kill" "$L")" -ge 1 ] || echo "$over" | grep -q "left=0 " || res="${res/ok/}no kills"
-    case "$z" in *arena) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
+    case "$z" in *arena | false_harbour) echo "$over" | grep -q "boss_down=true" || res="${res/ok/}boss not beaten" ;; esac
     no_errors "$L" >/dev/null || res="${res/ok/}errors"
     echo "   $z $lv $(echo "$over" | grep -o "downs=[0-9]*" | cut -d= -f2) $(echo "$over" | grep -o "hits=[0-9]*" | cut -d= -f2) $(grep -c "\[combat\] kill" "$L") $res"
     [ "$res" = ok ] || bad=$((bad + 1))

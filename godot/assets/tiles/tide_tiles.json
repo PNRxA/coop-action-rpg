@@ -4,10 +4,10 @@
     16
   ],
   "columns": 8,
-  "rows": 8,
-  "texture": "res://assets/tiles/gale_tiles.png",
+  "rows": 9,
+  "texture": "res://assets/tiles/tide_tiles.png",
   "biome": "tide",
-  "biome_name": "The Galewell",
+  "biome_name": "The Slackwater",
   "terrain_note": "terrain tiles: 'solid' gives each neighbour (N,NE,E,SE,S,SW,W,NW) that must be solid terrain for this tile; use with Godot TileSet terrain mode 'Match Corners and Sides' (peering bits = solid neighbours). Centre-fill variants all share the same peering bits; use 'probability' = centre_weight.",
   "tiles": [
     {
@@ -40,7 +40,8 @@
         "SW",
         "W"
       ],
-      "desc": "top edge"
+      "desc": "top edge",
+      "centre_weight": 3
     },
     {
       "name": "tr",
@@ -72,7 +73,8 @@
         "SE",
         "S"
       ],
-      "desc": "left wall"
+      "desc": "left wall",
+      "centre_weight": 1
     },
     {
       "name": "c",
@@ -93,7 +95,7 @@
         "NW"
       ],
       "desc": "centre fill",
-      "centre_weight": 10
+      "centre_weight": 34
     },
     {
       "name": "r",
@@ -110,7 +112,8 @@
         "W",
         "NW"
       ],
-      "desc": "right wall"
+      "desc": "right wall",
+      "centre_weight": 1
     },
     {
       "name": "bl",
@@ -142,7 +145,8 @@
         "W",
         "NW"
       ],
-      "desc": "bottom edge (ceiling underside)"
+      "desc": "bottom edge (ceiling underside)",
+      "centre_weight": 1
     },
     {
       "name": "br",
@@ -408,7 +412,7 @@
         "NW"
       ],
       "desc": "centre fill variant: darker patch",
-      "centre_weight": 5
+      "centre_weight": 6
     },
     {
       "name": "c_alt5",
@@ -429,7 +433,7 @@
         "NW"
       ],
       "desc": "centre fill variant: root / vein",
-      "centre_weight": 2
+      "centre_weight": 1
     },
     {
       "name": "c_alt6",
@@ -450,7 +454,7 @@
         "NW"
       ],
       "desc": "centre fill variant: slab",
-      "centre_weight": 3
+      "centre_weight": 1
     },
     {
       "name": "c_alt7",
@@ -471,7 +475,7 @@
         "NW"
       ],
       "desc": "centre fill variant: pebbles",
-      "centre_weight": 3
+      "centre_weight": 1
     },
     {
       "name": "c_alt8",
@@ -493,6 +497,156 @@
       ],
       "desc": "centre fill variant: glowing flecks",
       "centre_weight": 1
+    },
+    {
+      "name": "t_alt1",
+      "atlas": [
+        0,
+        8
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W"
+      ],
+      "desc": "top edge variant: a long drip",
+      "centre_weight": 2
+    },
+    {
+      "name": "t_alt2",
+      "atlas": [
+        1,
+        8
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W"
+      ],
+      "desc": "top edge variant",
+      "centre_weight": 3
+    },
+    {
+      "name": "t_alt3",
+      "atlas": [
+        2,
+        8
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W"
+      ],
+      "desc": "top edge variant: a long drip, barnacles",
+      "centre_weight": 2
+    },
+    {
+      "name": "b_alt1",
+      "atlas": [
+        3,
+        8
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "W",
+        "NW"
+      ],
+      "desc": "bottom edge variant",
+      "centre_weight": 1
+    },
+    {
+      "name": "l_alt1",
+      "atlas": [
+        4,
+        8
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S"
+      ],
+      "desc": "left wall variant",
+      "centre_weight": 1
+    },
+    {
+      "name": "r_alt1",
+      "atlas": [
+        5,
+        8
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "right wall variant",
+      "centre_weight": 1
+    },
+    {
+      "name": "c_alt9",
+      "atlas": [
+        6,
+        8
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: pale lens",
+      "centre_weight": 6
+    },
+    {
+      "name": "c_alt10",
+      "atlas": [
+        7,
+        8
+      ],
+      "kind": "terrain",
+      "collision": "full",
+      "solid_neighbours": [
+        "N",
+        "NE",
+        "E",
+        "SE",
+        "S",
+        "SW",
+        "W",
+        "NW"
+      ],
+      "desc": "centre fill variant: dissolved pits",
+      "centre_weight": 3
     },
     {
       "name": "oneway_l",

@@ -1,5 +1,6 @@
 //! Balance simulation (test only): plays out the expected income of farming the zone that fits
-//! each Combat level from 1 to 50 (through the Galewell) (real loot rolls, prices and zone files), time to kill by zone
+//! each Combat level from 1 to 50 (through the Galewell), then the Slackwater's zones (51-58) for
+//! a character at the level cap (real loot rolls, prices and zone files), time to kill by zone
 //! with typical skill-tree investment (ordinary enemies, elites, the boss), the skill progression
 //! pace (Combat-level milestones, a weapon skill to 50) and the idle caps, and asserts all of it
 //! stays within the bounds in `balance.json`'s `sim` block. Run with
@@ -92,7 +93,9 @@ fn coins_per_kill(b: &Balance, rng: &mut Rng, farm: &Farm, level: u16, kills: u3
     total as f64 / f64::from(kills)
 }
 
-/// Highest character level simulated (the act-3 zones go up to level 42).
+/// Highest character level simulated: the skill cap. Zones above it (the Slackwater, 51-58) are
+/// simulated for a character at the cap in gear of the zone's item level ([`model::typical`]);
+/// what forged tier IV and V sets do there is `forged_sets_at_the_cap`.
 const SIM_MAX: u16 = 50;
 
 fn simulate() -> Vec<Row> {
@@ -100,19 +103,24 @@ fn simulate() -> Vec<Row> {
     let farms = farms();
     assert!(!farms.is_empty());
     let mut rng = Rng::new(0xBA1A);
-    (1..=SIM_MAX)
-        .map(|level| {
-            let farm = farms
-                .iter()
-                .rev()
-                .find(|f| f.level <= level)
-                .unwrap_or(&farms[0]);
+    // The best zone for every character level, then every zone above the cap.
+    let up_to_cap = (1..=SIM_MAX).map(|level| {
+        let farm = farms.iter().rev().find(|f| f.level <= level);
+        (level, farm.unwrap_or(&farms[0]))
+    });
+    let above = farms
+        .iter()
+        .filter(|f| f.level > SIM_MAX)
+        .map(|f| (f.level, f));
+    up_to_cap
+        .chain(above)
+        .map(|(level, farm)| {
             let xp_per_kill = model::kill_xp(&farm.kinds, farm.level);
             Row {
                 level,
                 zone: farm.id.clone(),
                 xp_per_kill,
-                coins_per_kill: coins_per_kill(b, &mut rng, farm, level, 3_000),
+                coins_per_kill: coins_per_kill(b, &mut rng, farm, level.min(SIM_MAX), 3_000),
                 kills_per_clear: farm.kinds.len() as f64,
             }
         })
@@ -155,11 +163,11 @@ fn balance_curves_stay_sane() {
             let mut it = Item::new(101, 1);
             it.ilvl = r.level;
             it.rarity = Rarity::Uncommon;
-            f64::from(b.buy_price(&it, r.level))
+            f64::from(b.buy_price(&it, r.level.min(SIM_MAX)))
         };
         let upgrade = f64::from(full_upgrade_coins(b, r.level));
-        let bounty = f64::from(b.bounty_reward(r.level).0);
-        let tonic = f64::from(b.buy_price(&Item::new(RED_TONIC, 1), r.level));
+        let bounty = f64::from(b.bounty_reward(r.level.min(SIM_MAX)).0);
+        let tonic = f64::from(b.buy_price(&Item::new(RED_TONIC, 1), r.level.min(SIM_MAX)));
         eprintln!(
             "{:>3} {:<17} {:>7.1} {:>10.1} {:>6.0} {:>5.0} {:>5.0} {:>7.0}",
             r.level,
@@ -206,6 +214,11 @@ fn balance_curves_stay_sane() {
             "{k} is not in any simulated farm"
         );
     }
+    // The zones above the cap are simulated too.
+    assert!(
+        rows.iter().filter(|r| r.level > SIM_MAX).count() >= 4,
+        "the Slackwater is not simulated"
+    );
 }
 
 #[test]
@@ -263,25 +276,29 @@ mod model {
             (EquipSlot::Body, 301),
             (EquipSlot::Legs, 401),
         ] {
-            let mut it = Item::new(def, 1);
-            it.rarity = Rarity::Uncommon;
-            it.ilvl = ilvl;
-            let mut k = u32::from(ilvl);
-            it.affixes = roll_affixes(Rarity::Uncommon, ilvl, |n| {
-                k = k.wrapping_mul(2_654_435_761).wrapping_add(7);
-                k % n
-            });
-            c.equipment.insert(slot, it);
+            wear(c, slot, def, Rarity::Uncommon, ilvl);
         }
     }
 
-    /// A typical character of Combat level `level`: its core skills at that level, the others
-    /// at half, every tree spent in its default order (the same shape the old-save migration
-    /// produces), uncommon gear of its level.
+    pub fn wear(c: &mut Character, slot: EquipSlot, def: u16, rarity: Rarity, ilvl: u16) {
+        let mut it = Item::new(def, 1);
+        it.rarity = rarity;
+        it.ilvl = ilvl;
+        let mut k = u32::from(ilvl);
+        it.affixes = roll_affixes(rarity, ilvl, |n| {
+            k = k.wrapping_mul(2_654_435_761).wrapping_add(7);
+            k % n
+        });
+        c.equipment.insert(slot, it);
+    }
+
+    /// A typical character for a zone of `level`: its core skills at that level (at most the
+    /// cap), the others at half, every tree spent in its default order (the same shape the
+    /// old-save migration produces), uncommon gear of the zone's level.
     pub fn typical(level: u16) -> Character {
         let mut c = Character::new("Sim");
         c.skills = migrate(&Legacy {
-            level,
+            level: level.min(super::SIM_MAX),
             weapon: Some(WeaponClass::ShortBlade),
             ..Default::default()
         });
@@ -585,7 +602,8 @@ fn time_to_kill_by_zone_with_typical_trees() {
         let (b, a) = model::dps(&c, &worn);
         let secs = boss_hp / (b + a);
         eprintln!(
-            "boss {key}: {boss_hp:.0} effective HP at level {level}: {secs:.0} s solo at combat level {level}"
+            "boss {key}: {boss_hp:.0} effective HP at level {level}: {secs:.0} s solo at combat level {}",
+            level.min(SIM_MAX)
         );
         bosses.push((secs, level));
     }
@@ -881,7 +899,7 @@ fn profession_pacing_and_income() {
     // Coins per hour: selling raw gathered goods vs fighting at the same level.
     let farms = farms();
     eprintln!("lvl  fight c/h  gather c/h (delving foraging angling scrounging)  ratio");
-    for level in [3u16, 12, 22, 32, 42] {
+    for level in [3u16, 12, 22, 32, 42, 48, 50] {
         let farm = farms
             .iter()
             .rev()
@@ -1005,5 +1023,71 @@ fn consumables_dont_trivialise_fights() {
         let secs = boss_hp / with;
         eprintln!("boss {key} with consumables: {secs:.0} s");
         within(secs, s.boss_seconds, "buffed solo boss fight", level);
+    }
+}
+
+/// What a full forged set (Rare, item level 50) does to a fight at the level cap, against the
+/// zone's typical uncommon gear: tier V is one modest step over tier IV, for every weapon
+/// class. (Forged sets are far above the typical gear the `sim` bounds are tuned for: item
+/// level multiplies their larger base stats. The printed table shows how far.)
+#[test]
+fn forged_sets_at_the_cap() {
+    use coop_protocol::EquipSlot;
+    let set = |level: u16, weapon: u16, armour: u16| {
+        let mut c = model::typical(level);
+        for (slot, def) in [
+            (EquipSlot::Weapon, weapon),
+            (EquipSlot::Head, armour),
+            (EquipSlot::Body, armour + 1),
+            (EquipSlot::Legs, armour + 2),
+        ] {
+            model::wear(&mut c, slot, def, Rarity::Rare, SIM_MAX);
+        }
+        c
+    };
+    let total = |c: &super::character::Character| {
+        let (b, a) = model::dps(c, &model::best_relics(c));
+        b + a
+    };
+    eprintln!("lvl zone              set          ttk hits2die");
+    for farm in farms().iter().filter(|f| f.level >= SIM_MAX - 2) {
+        let hp = model::enemy_hp(&farm.kinds, farm.level);
+        for (name, c) in [
+            ("typical", model::typical(farm.level)),
+            ("galeborn", set(farm.level, 1421, 1521)),
+            ("tidewrought", set(farm.level, 1431, 1531)),
+        ] {
+            eprintln!(
+                "{:>3} {:<17} {name:<11} {:>4.1} {:>8.1}",
+                farm.level,
+                farm.id,
+                hp / total(&c),
+                model::hits_to_die(&c, &farm.kinds, farm.level)
+            );
+        }
+    }
+    let (_, boss_hp, level) = model::bosses()
+        .into_iter()
+        .find(|(k, ..)| k == "falselight")
+        .expect("the Falselight is simulated");
+    for (name, w, a) in [("galeborn", 1421, 1521), ("tidewrought", 1431, 1531)] {
+        let secs = boss_hp / total(&set(level, w, a));
+        eprintln!("falselight in {name}: {secs:.0} s");
+    }
+    for i in 0..8u16 {
+        let (four, five) = (set(SIM_MAX, 1421 + i, 1521), set(SIM_MAX, 1431 + i, 1531));
+        let dps = total(&five) / total(&four);
+        let (p4, p5) = (four.combat(), five.combat());
+        let hp = f64::from(p5.max_hp) / f64::from(p4.max_hp);
+        eprintln!(
+            "{:<24} dps x{dps:.2}, max hp x{hp:.2}",
+            Item::new(1431 + i, 1).display_name()
+        );
+        assert!(
+            (1.05..=1.35).contains(&dps),
+            "weapon {}: x{dps:.2}",
+            1431 + i
+        );
+        assert!((1.02..=1.25).contains(&hp), "max hp x{hp:.2}");
     }
 }

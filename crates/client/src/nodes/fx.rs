@@ -525,6 +525,28 @@ impl FxLayer {
         self.add("sparkle", p.upcast(), 0.9, Motion::Wait);
     }
 
+    /// The `burst` row of an enemy projectile's sheet, where it broke.
+    pub fn shot_burst(&mut self, at: V2, key: &str) {
+        use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
+        let Some(s) = SheetSprite::new(ENEMIES_MANIFEST, key, "burst") else {
+            return;
+        };
+        let Some(a) = s.def.animations.get("burst").cloned() else {
+            s.sprite.free();
+            return;
+        };
+        self.light_pop(at, Color::from_rgba(0.9, 1.0, 0.5, 1.0), 0.9, 0.3);
+        let mut sprite = s.sprite;
+        sprite.set_position(gv(at));
+        let motion = Motion::Sheet {
+            base: (a.row * s.def.columns + a.col) as i32,
+            frames: a.frames,
+            fps: a.fps,
+        };
+        let life = a.frames as f32 / a.fps.max(1.0);
+        self.add("shot_burst", sprite.upcast(), life, motion);
+    }
+
     /// A choir's chord: lit notes drift up and out.
     pub fn notes(&mut self, at: V2) {
         self.light_pop(at, Color::from_rgba(0.9, 1.0, 0.5, 1.0), 1.0, 0.7);

@@ -657,10 +657,16 @@ impl Game {
                     .fx
                     .bind_mut()
                     .hit_spark(at, V2::new(0.0, -40.0), false);
-                if let Some(sound) = crate::logic::enemy_ai::projectile_def(kind & !FRIENDLY_BIT)
-                    .and_then(|d| d.impact_sound.as_deref())
-                {
+                let def = crate::logic::enemy_ai::projectile_def(kind & !FRIENDLY_BIT);
+                if let Some(sound) = def.and_then(|d| d.impact_sound.as_deref()) {
                     audio::play_at(sound, at);
+                }
+                // Lit barnacles burst.
+                if let Some(d) = def.filter(|d| d.key == "barnacle") {
+                    s.combat
+                        .fx
+                        .bind_mut()
+                        .shot_burst(at, d.sprite.as_deref().unwrap_or_default());
                 }
             }
         }
@@ -769,6 +775,7 @@ impl Game {
                 match b.def.ai.boss.style.as_str() {
                     "wraith" => Track::Boss2,
                     "sough" => Track::Boss3,
+                    "beacon" => Track::Boss4,
                     _ => Track::Boss,
                 },
             )

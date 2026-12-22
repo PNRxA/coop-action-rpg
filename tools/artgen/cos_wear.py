@@ -31,6 +31,21 @@ def _pxs(F, pts):
     return m
 
 
+def _local(F):
+    """Every pixel's (x, y) in the frame F (so salt, nets and the like turn with the body)."""
+    X, Y = R.grid(W, H)
+    dx, dy = X - F.o[0], Y - F.o[1]
+    return dx * F.c + dy * F.s, dy * F.c - dx * F.s
+
+
+def _barnacles(F, cv, pts, on, slot, ch=SECONDARY):
+    """Little cream rings with a dark mouth, on the pixels of `on`."""
+    for x, y in pts:
+        cv.put(R.dilate(_px(F, x, y)) & on, GREY[6], slot, ch=ch)
+    for x, y in pts:
+        cv.put(_px(F, x, y) & on, GREY[2], slot, ch=ch)
+
+
 SLEEVE_FRAC = {"cap": 0.45, "short": 0.65, "elbow": 1.0, "long": 1.85, "bell": None, "puff": None}
 
 
@@ -94,6 +109,14 @@ def _pauldron(sk, cv, front, spec):
             m = R.ellipse(W, H, x - 0.6, y - 0.6, 2.6, 1.6, -0.5) | R.ellipse(W, H, x + 0.8, y, 2.2, 1.4, 0.4)
             with cv.channel(SECONDARY):
                 cv.seg(m, slot, base=base, details=[(R.line(W, H, (x - 2.4, y), (x + 2.2, y)), 3)])
+        elif kind == "shell":   # a ribbed scallop with a pale lip
+            m = R.polygon(W, H, [(x - 0.8, y - 2.8), (x + 0.8, y - 2.8), (x + 3.2, y - 0.4), (x + 2.8, y + 1.8),
+                                 (x, y + 2.6), (x - 2.8, y + 1.8), (x - 3.2, y - 0.4)])
+            ribs = R.empty(W, H)
+            for k in (-2.4, 0.0, 2.4):
+                ribs |= R.line(W, H, (x, y - 2.4), (x + k, y + 1.6))
+            cv.seg(m, slot, base=base, top=1, bottom=0, back=0, details=[(ribs, base + 1)])
+            cv.put(m & ~R.shift(m, 0, -1), GREY[6], slot, ch=PRIMARY)
         elif kind == "fur":
             m = R.ellipse(W, H, x, y, 2.8, 2.2)
             with cv.channel(SECONDARY):
@@ -189,6 +212,12 @@ def top(spec):
             if kind == "belt":
                 bk = R.dilate(_px(F, 2.0, 0.0)) & belt
                 cv.rgba[bk] = GREY[6]
+            elif kind == "rope":   # two turns of rope, a hanging end
+                lx, _ = _local(F)
+                cv.rgba[belt & (np.floor(lx).astype(int) % 2 == 0)] = GREY[6]
+                end = F.line((2.6, 0.6), (3.0 - flow * 1.4, 4.4))
+                cv.put(end, GREY[5], 3, ch=SECONDARY)
+                cv.put(R.dilate(_px(F, 3.0 - flow * 1.4, 4.6)) & cv_has(cv), GREY[5], 3, ch=SECONDARY)
             elif kind == "sash":
                 tail = F.taper((-3.0, 0.2), (-5.4 - flow * 3.0, 3.6 - flow * 2.0), 0.9, 0.6)
                 with cv.channel(SECONDARY):
@@ -259,6 +288,32 @@ def top(spec):
                 for k in range(-4, 4, 2):
                     fr |= _px(F, k + 0.5, -2.6 + 0.15 * abs(k))
                 cv.put(fr & ~cv_has(cv), GREY[3], 3)
+        elif collar == "capelet":   # a mariner's shoulder cape, its edge gone white
+            cw = R.clean(F.poly([(-3.6, -8.6), (2.8, -8.6), (4.8, -4.6), (3.0, -3.0), (-0.6, -2.6),
+                                 (-5.6 - flow, -3.0)]))
+            with cv.channel(PRIMARY):
+                cv.seg(cw, 3, base=4, top=1, bottom=1, back=1, details=[(F.line((-2.6, -7.6), (-3.4, -4.0)), 3)])
+            lip = cw & ~F.poly([(-14, -20), (14, -20), (14, -4.2), (-14, -4.2)]) & ~R.shift(cw, 0, -1)
+            cv.put(lip, GREY[6], 3, ch=SECONDARY)
+            cv.put(F.line((-1.2, -8.2), (2.6, -8.2)), GREY[5], 3, ch=SECONDARY)
+            cv.put(R.dilate(_px(F, 2.2, -7.0)) & cw, GREY[5], 3, ch=TRIM)
+        elif collar == "storm":   # turned up to the ears, pale inside
+            hc = F.poly([(-3.6, -10.0), (-1.0, -9.0), (2.2, -9.2), (3.4, -6.4), (-3.4, -6.0)])
+            cv.seg(R.clean(hc), 3, top=1, bottom=1, back=1, base=4, ch=PRIMARY)
+            cv.put(F.line((0.8, -8.6), (2.4, -6.4)), GREY[5], 3, ch=SECONDARY)
+        if spec.get("crust") and hem_y is not None:
+            # salt climbing from the hem in uneven tongues, barnacles above it
+            lx, ly = _local(F)
+            col = np.floor(lx).astype(int)
+            tongue = np.array([[0.0, 1.0, 0.0, 2.0, 1.0][int(c) % 5] for c in col.ravel()]).reshape(col.shape)
+            salt = skirt & (ly > hem_y - 0.8 - tongue)
+            cv.rgba[salt] = GREY[6]
+            cv.paint(salt, ch=SECONDARY)
+            _barnacles(F, cv, ((-2.6, hem_y - 4.2), (1.6, hem_y - 3.2)), whole, 3)
+        if spec.get("double_buttons"):
+            bt = _pxs(F, [(x, y) for x in (0.4, 3.0) for y in (-5.4, -3.2, 2.4)]) & whole
+            cv.rgba[bt] = GREY[6]
+            cv.paint(bt, ch=TRIM)
         if spec.get("chest_strap"):
             st = F.line((-3.0, -7.0), (3.2, -0.6))
             cv.put(st & whole, GREY[2], 3, ch=TRIM)
@@ -367,6 +422,11 @@ def bottom(spec):
                     pm = R.ellipse(W, H, *_lerp(hp, kn, 0.7), 1.1, 1.1) & leg
                     cv.rgba[pm] = GREY[5]
                     cv.paint(pm, ch=SECONDARY)
+                if spec.get("barnacles"):
+                    c = _lerp(hp, kn, 0.75)
+                    shell = R.ellipse(W, H, c[0] + 0.4, c[1], 1.4, 1.3) & leg & ~foot
+                    cv.put(shell, GREY[6], slot, ch=SECONDARY)
+                    cv.put(R.ellipse(W, H, c[0] + 0.4, c[1], 0.6, 0.6) & shell, GREY[2], slot, ch=SECONDARY)
                 if spec.get("tassets"):
                     # a heavy angular plate hanging over the thigh from the belt (trim)
                     ta = R.polygon(W, H, [(hp[0] - 2.4, hp[1] - 0.6), (hp[0] + 2.6, hp[1] - 0.6),
@@ -488,6 +548,14 @@ TOPS = [
     # Lantern Trials (the trial shop, seals)
     ("Gloamwalker Coat", dict(sleeve="long", hem="knee", collar="high", belt="belt", cuff_trim=True,
                               glow=("seam",), lining=True)),
+    # the Slackwater (act 5): boss set, drop set, the ferrykeeper's own
+    ("Lampkeeper's Shell Coat", dict(sleeve="long", hem="knee", split=True, collar="high", collar_ch=SECONDARY,
+                                     pauldron="shell", scales=True, placket=True, glow=("seam", "hem"),
+                                     flare=1.4, grow=0.6)),
+    ("Saltworn Oilcoat", dict(sleeve="long", hem="knee", collar="capelet", crust=True, belt="belt",
+                              cuff_trim=True, flare=1.4, grow=0.7)),
+    ("Ferrykeeper's Coat", dict(sleeve="long", hem="ankle", split=True, collar="storm", double_buttons=True,
+                                belt="rope", pocket=True, lining=True, flare=1.2, grow=0.7)),
 ]
 
 BOTTOMS = [
@@ -519,6 +587,8 @@ BOTTOMS = [
     # the Galewell (act 4)
     ("Windwarden Leggings", dict(legs="wrap", boots="tall", hem_trim=True)),
     ("Undertow Tatters", dict(legs="tatters", boots="sandal", glow=("hem",))),
+    # the Slackwater (act 5)
+    ("Saltworn Breeches", dict(legs="breeches", boots="tall", boot_cuff=True, belt=True, barnacles=True)),
 ]
 
 

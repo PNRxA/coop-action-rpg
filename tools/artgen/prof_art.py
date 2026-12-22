@@ -15,6 +15,7 @@ import numpy as np
 import raster as R
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
+from tide_tiles import BRASS_R as TBRASS_R, CORAL_R, KELP_R, LAV_R, LIGHT_R, OUT as TIDE_OUT, REED_R, SALT_R, TAR_R, VERD_R
 from skill_art import dot, plaque
 
 STEEL_R = ramp(STEEL_D, STEEL_D, STEEL, STEEL_L, WHITE)
@@ -433,7 +434,8 @@ ICONS = (
 VEINS = {"copper": (STONE_R, COPPER_R, False), "iron": (STONE_R, IRON_R, False),
          "prism": (DARK_STONE_R, CRYS_R, True), "glowquartz": (DARK_STONE_R, QUARTZ_R, True),
          "cinderite": (CINDER_R, FLAME_R, False), "starsteel": (DARK_STONE_R, STAR_R, True),
-         "galeglass": (ramp(hx("3a3c4a"), hx("6a6c78"), hx("9a9aa2"), hx("cfd0d0"), hx("f2f0ea")), CRYS_R, True)}
+         "galeglass": (ramp(hx("3a3c4a"), hx("6a6c78"), hx("9a9aa2"), hx("cfd0d0"), hx("f2f0ea")), CRYS_R, True),
+         "pearlstone": (CORAL_R, SALT_R, False)}
 
 
 def vein(kind, f=0):
@@ -442,6 +444,8 @@ def vein(kind, f=0):
         rubble = p.ell(10, 29, 5, 2.6) | p.ell(19, 30, 6, 2) | p.ell(15, 27, 3, 2)
         p.seg(rubble & p.rect(0, 0, 31, 31), STONE_R)
         return p.rgba
+    if kind == "pearlstone":
+        return pearl_reef(p, f)
     rock, fleck, crystal = VEINS[kind]
     body = p.poly([(3, 31), (5, 20), (10, 13), (17, 11), (24, 15), (28, 22), (29, 31)])
     p.seg(body, rock, details=[(p.line((8, 24), (14, 20)), 3)])
@@ -461,6 +465,7 @@ def vein(kind, f=0):
 
 PLANTS = {"moss": MOSS_R, "hearthleaf": MOSS_R, "bellcap": PURP_R, "glimmercap": CRYS_R, "prismbloom": QUARTZ_R,
           "ashmoss": ASH_R, "emberroot": SLAG_R,
+          "saltlavender": LAV_R,
           "windthistle": ramp(hx("3a4a48"), hx("6a8a84"), hx("a0c0b8"), hx("d0e8e0"), WHITE)}
 
 
@@ -506,6 +511,21 @@ def plant(kind, f=0):
             p.put(p.px(top[0], top[1] - 2) | p.px(top[0] + 1, top[1] - 2), WHITE)
         for k in range(2):
             p.put(p.px(18 + k * 2 + (f % 2), 6 + k * 3), WHITE)
+    elif kind == "saltlavender":
+        # a cushion of salt-grey leaves, forked sprays of lavender, crystals on the ground
+        for (x, y, rx) in ((8, 20.5, 3.6), (13, 19.8, 4.2), (17, 21, 2.8)):
+            p.seg(p.ell(x, y, rx, 2.4), REED_R, outline_color=TIDE_OUT)
+        for k, (x, top, lean) in enumerate(((8, 9, -3), (12, 5, 0), (16, 8, 3))):
+            tx = x + lean + sway * (0.5 if k == 1 else 1)
+            p.put(p.line((x, 19), (tx, top + 2)), REED_R[4])
+            spike = p.taper((tx, top + 5), (tx + lean * 0.3, top - 0.5), 1.9, 0.8)
+            p.seg(spike, LAV_R, outline_color=TIDE_OUT)
+            for j in range(3):                          # florets in rows up the spike
+                p.put((p.px(tx - 1 + (j % 2), top + 1 + j * 2) | p.px(tx + 1 + (j % 2), top + 1 + j * 2)) & spike, LAV_R[6])
+                p.put(p.px(tx + (j % 2), top + 2 + j * 2) & spike, LAV_R[2])
+        for (x, y) in ((5, 22), (11, 22), (19, 22)):
+            p.put(p.px(x, y) | p.px(x + 1, y), SALT_R[6])
+        p.put(p.px((6, 20, 17, 9)[f % 4], (11, 7, 14, 3)[f % 4]), LAV_R[6])
     elif kind == "emberroot":
         p.seg(p.ell(12, 18, 5, 4), r, details=[(p.ell(10, 17, 1.4, 1.2), 6)])
         for (a, b) in (((12, 14), (10 + sway, 6)), ((13, 14), (16 + sway, 7))):
@@ -516,10 +536,13 @@ def plant(kind, f=0):
 
 
 POOLS = {"mud": MUD_R, "deep": WATER_R, "glow": GLOW_R, "slag": SLAG_R,
-         "sky": ramp(hx("1a2a36"), hx("2a4a5e"), hx("5a8aa0"), hx("a8d8e0"), WHITE)}
+         "sky": ramp(hx("1a2a36"), hx("2a4a5e"), hx("5a8aa0"), hx("a8d8e0"), WHITE),
+         "black": ramp(hx("030b0a"), hx("061412"), hx("0c2420"), hx("245046"), hx("5aa78a"))}
 
 
 def pool(kind, f=0):
+    if kind == "black":
+        return black_pool(f)
     p = Painter(48, 16)
     rim = p.ell(24, 12.5, 21, 3.5)
     p.seg(rim, STONE_R if kind != "slag" else CINDER_R)
@@ -540,8 +563,94 @@ def pool(kind, f=0):
     return p.rgba
 
 
+def black_pool(f=0):
+    """The Slackwater's fishing pool: still black water in a salt-rimmed coral basin, a drowned
+    light sunk in it and something pale turning underneath."""
+    p = Painter(48, 16)
+    p.seg(p.ell(24, 12.5, 21.4, 3.4), CORAL_R, outline_color=TIDE_OUT)
+    rim = p.ell(24, 12.2, 21, 3.0) & ~p.ell(24, 12.6, 19.8, 2.5)
+    p.put(rim, SALT_R[4])
+    p.put(rim & p.rect(0, 0, 47, 10), SALT_R[6])
+    r = POOLS["black"]
+    water = p.ell(24, 12.5, 19.6, 2.5)
+    p.put(water, r[3])
+    p.put(water & p.rect(0, 0, 47, 11), r[4])
+    x = 13 + [0, 1, 3, 4][f % 4] * 2                     # a moonfin's back
+    p.put(p.line((x, 13), (x + 5, 13)) & water, r[5])
+    p.put(p.px(x + 2, 12) & water, r[6])
+    p.put(p.ell(33, 12.6, 3.4 + 0.5 * (f % 2), 1.4) & water, LIGHT_R[2])
+    p.put(p.ell(33, 12.6, 1.8, 0.9) & water, LIGHT_R[4])
+    p.put(p.px(33, 12), LIGHT_R[6])
+    for (gx, gy) in ((8, 12), (24, 11), (41, 12)):
+        p.put(p.line((gx + f % 3, gy), (gx + 2 + f % 3, gy)) & water, r[5])
+    glow = p.ell(33, 8, 9, 5) & (p.rgba[..., 3] == 0)
+    p.put(glow, (*LIGHT_R[4][:3], 34 + 12 * (f % 2)))
+    for (bx, by) in ((4, 11), (43, 12)):                 # barnacles on the rim
+        p.put(p.px(bx, by), SALT_R[2])
+        p.put(p.px(bx + 1, by), SALT_R[5])
+    return p.rgba
+
+
+def sunken_hull(p, f):
+    """The stove-in bow of a ferry, prow up: sprung strakes, bare ribs, a brass rowlock and a
+    plate worth prising off."""
+    for (x, top) in ((6, 8), (11, 5), (16, 4)):                                             # bare ribs
+        p.seg(p.taper((x + 1, 20), (x - 1, top), 1.4, 0.8), TAR_R, top=1, bottom=0, outline_color=TIDE_OUT)
+    bow = p.poly([(2, 15), (14, 15.4), (21, 12), (25, 6), (26, 2), (29.6, 2.6), (30, 9), (27, 17), (22, 23.9), (3, 23.9)])
+    p.seg(bow, TAR_R, bottom=0, outline_color=TIDE_OUT)
+    for k, y0 in enumerate((18, 21)):
+        for x in range(3, 28):
+            y = y0 - int(max(0, x - 15) ** 1.5 * (0.20 - 0.05 * k))
+            p.put(p.px(x, y) & bow, TAR_R[2])
+            p.put(p.px(x, y + 1) & bow, TAR_R[5])
+    p.put(p.poly([(26, 2), (29.6, 2.6), (30, 6), (26, 5)]) & bow, TBRASS_R[4])               # brass stem cap
+    p.put(p.line((26, 2), (29, 2)) & bow, TBRASS_R[6])
+    gap = p.poly([(4, 15), (9, 15), (8, 18.6), (10, 20), (6, 21), (5, 18)])                  # stove in
+    p.put(gap & bow, hx("0a0608"))
+    p.seg(p.poly([(9, 9.6), (22, 8), (22.6, 10), (9.4, 11.8)]), TAR_R, outline_color=TIDE_OUT)  # sprung strake
+    p.seg(p.rect(15, 16, 20, 20), TBRASS_R, outline_color=TIDE_OUT)                          # maker's plate
+    p.put(p.rect(16, 18, 19, 18), TBRASS_R[2])
+    p.put(p.px(16, 17) if f % 2 else p.px(19, 16), WHITE)
+    for (x, y) in ((11, 10), (20, 9), (12, 19), (24, 15), (4, 22)):
+        p.put(p.px(x, y), TBRASS_R[5])
+    for (x, y) in ((3, 23), (10, 23), (17, 23), (21, 22)):                                   # salt and weed
+        p.put(p.px(x, y) | p.px(x + 1, y), SALT_R[5])
+    p.put(p.px(13, 22) | p.px(13, 23) | p.px(14, 21), KELP_R[5])
+    return p.rgba
+
+
+def pearl_reef(p, f):
+    """Pearlstone: a red coral outcrop, a staghorn thicket on one side, pearls seated in the
+    hollows of the rock like ore."""
+    m = R.empty(32, 32)
+    for (a, b, w0, w1) in (((22, 20), (24, 9), 2.2, 1.3), ((24, 13), (28, 7), 1.3, 0.8), ((23.4, 11), (20, 4), 1.4, 0.8),
+                           ((24, 10), (25, 3), 1.2, 0.8), ((25, 20), (28, 14), 1.5, 0.8)):
+        m |= p.taper(a, b, w0, w1)
+    p.seg(m & p.rect(1, 1, 30, 31), CORAL_R, front=1, outline_color=TIDE_OUT)
+    p.put(m & ~R.shift(m, 0, 1), CORAL_R[5])
+    dark = ramp(hx("3a1822"), hx("54202c"), CORAL_R[3], CORAL_R[4], CORAL_R[5])
+    for (x, y, rx, ry) in ((21, 25, 9, 8), (11, 22, 8.6, 9.5), (5.5, 28, 4, 4.4), (25.6, 29, 4, 3.4)):     # coral heads
+        p.seg(p.ell(x, y, rx, ry) & p.rect(1, 1, 29, 31), dark, top=2, outline_color=TIDE_OUT)
+    for (x, y) in ((8, 29), (16, 30), (25, 23), (19, 19), (7, 17), (28, 28)):       # corallites
+        p.put(p.px(x, y), CORAL_R[2])
+        p.put(p.px(x, y + 1), CORAL_R[4])
+    nacre = ramp(hx("9a86a8"), hx("ccbcd2"), hx("eee4ea"), hx("fff6f0"), WHITE)
+    for (x, y, r) in ((10.5, 20.5, 3.2), (20.5, 24.5, 2.7), (14, 27.5, 2.0), (4.8, 26.5, 1.4), (26.5, 28.5, 1.3)):
+        p.put(p.ell(x, y + 0.4, r + 1.6, r + 1.5) & p.rect(1, 1, 30, 31), hx("260e17"))
+        p.seg(p.ell(x, y, r, r), nacre, outline=False)
+        if r > 1.5:
+            p.put(p.px(x + r * 0.3, y + r * 0.45) | p.px(x + r * 0.3 - 1, y + r * 0.45), hx("b4dcc4"))
+            p.put(p.px(x - r * 0.4, y - r * 0.4), WHITE)
+    g = [(12, 18), (22, 23), None, (15, 26)][f % 4]      # a glint wandering over them
+    if g:
+        p.put(p.line((g[0] - 1, g[1]), (g[0] + 1, g[1])) | p.line((g[0], g[1] - 1), (g[0], g[1] + 1)), WHITE)
+    return p.rgba
+
+
 def scrap(kind, f=0):
     p = Painter(32, 24)
+    if kind == "hull":
+        return sunken_hull(p, f)
     if kind == "spent":
         p.seg(p.ell(16, 22.5, 9, 1.5), MUD_R)
         p.put(p.px(12, 21) | p.px(19, 21), IRON_R[3])
@@ -643,10 +752,16 @@ def campfire(f=0):
     return p.rgba
 
 
+# Kinds added after `spent` was already on the sheets: their rows go below it, so existing rows
+# never move.
+LATER = ("pearlstone", "saltlavender", "black", "hull")
+
+
 def _rows(fn, kinds, frames, fps):
-    rows = [(k, [fn(k, f) for f in range(frames)], fps, True) for k in kinds]
-    rows.append(("spent", [fn("spent", 0)], 1, False))
-    return rows
+    def row(k):
+        return (k, [fn(k, f) for f in range(frames)], fps, True)
+    return ([row(k) for k in kinds if k not in LATER] + [("spent", [fn("spent", 0)], 1, False)]
+            + [row(k) for k in kinds if k in LATER])
 
 
 PROPS = {
@@ -660,7 +775,7 @@ PROPS = {
                       rows=lambda: _rows(pool, list(POOLS), 4, 4),
                       note="fishing pool (Angling): a basin on the floor, 3 tiles wide"),
     "node_scrap": dict(cell=(32, 24), anchor=[16, 23], collision=None,
-                       rows=lambda: _rows(scrap, ["roots", "wagon", "fossil", "engine", "boiler", "chime"], 2, 3),
+                       rows=lambda: _rows(scrap, ["roots", "wagon", "fossil", "engine", "boiler", "chime", "hull"], 2, 3),
                        note="roots, wrecks and machinery (Scrounging)"),
     "kitchen_hearth": dict(cell=(48, 48), anchor=[24, 47], collision=None, rows=lambda: [
         ("idle", [kitchen(f) for f in range(4)], 6, True)], note="hub kitchen (Hearthcraft station)"),

@@ -256,6 +256,7 @@ def build(out_root):
     import enemies2
     import enemies3
     import enemies4
+    import enemies5
     d = os.path.join(out_root, "enemies")
     os.makedirs(d, exist_ok=True)
     manifest = {}
@@ -263,12 +264,13 @@ def build(out_root):
     allen.update(enemies2.ENEMIES)
     allen.update(enemies3.ENEMIES)
     allen.update(enemies4.ENEMIES)
-    meta_all = {**enemies2.META, **enemies3.META, **enemies4.META}
-    fx_all = {**enemies2.FX, **enemies3.FX, **enemies4.FX}
-    packed_all = dict(getattr(enemies4, "PACKED", {}))
+    allen.update(enemies5.ENEMIES)
+    meta_all = {**enemies2.META, **enemies3.META, **enemies4.META, **enemies5.META}
+    fx_all = {**enemies2.FX, **enemies3.FX, **enemies4.FX, **enemies5.FX}
+    packed_all = {**enemies4.PACKED, **enemies5.PACKED}
     for key, (fn, anchor, name, kind) in allen.items():
         rows = fn()
-        cell = rows[0][1][0].w
+        cw, ch = rows[0][1][0].w, rows[0][1][0].h
         anims = {}
         if key in packed_all:
             # Packed: frames run row-major through `cols` columns, an animation may start
@@ -276,33 +278,35 @@ def build(out_root):
             cols = packed_all[key]
             total = sum(len(fr) for _, fr, _, _ in rows)
             nrows = (total + cols - 1) // cols
-            sheet = np.zeros((nrows * cell, cols * cell, 4), dtype=np.uint8)
+            sheet = np.zeros((nrows * ch, cols * cw, 4), dtype=np.uint8)
             i = 0
             for an, frames, fps, loop in rows:
                 anims[an] = {"row": i // cols, "col": i % cols, "frames": len(frames), "fps": fps, "loop": loop}
                 for pnt in frames:
                     r, c = divmod(i, cols)
-                    sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = pnt.rgba
+                    sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = pnt.rgba
                     i += 1
         else:
             cols = max(len(fr) for _, fr, _, _ in rows)
-            sheet = np.zeros((len(rows) * cell, cols * cell, 4), dtype=np.uint8)
+            sheet = np.zeros((len(rows) * ch, cols * cw, 4), dtype=np.uint8)
             for r, (an, frames, fps, loop) in enumerate(rows):
                 for c, pnt in enumerate(frames):
-                    sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = pnt.rgba
+                    sheet[r * ch:(r + 1) * ch, c * cw:(c + 1) * cw] = pnt.rgba
                 anims[an] = {"row": r, "frames": len(frames), "fps": fps, "loop": loop}
         Image.fromarray(sheet, "RGBA").save(os.path.join(d, f"{key}.png"))
         extra = meta_all.get(key, {})
         manifest[key] = {"name": name, "kind": kind, "sheet": f"res://assets/enemies/{key}.png",
-                         "cell": [cell, cell], "columns": cols, "anchor": anchor,
+                         "cell": [cw, ch], "columns": cols, "anchor": anchor,
                          "facing": "right", "animations": anims}
         manifest[key].update(extra)
+        if key == "falselight":
+            manifest[key]["meta"] = {"points": enemies5.points()}
         if f"{key}_glow" not in fx_all:
-            g = glow_overlay(sheet)
+            g = (enemies5.glow_overlay if key in enemies5.ENEMIES else glow_overlay)(sheet)
             if g[..., 3].any():
                 Image.fromarray(g, "RGBA").save(os.path.join(d, f"{key}_glow.png"))
                 manifest[key].setdefault("fx", {})[f"{key}_glow"] = {
-                    "sheet": f"res://assets/enemies/{key}_glow.png", "cell": [cell, cell], "anchor": anchor,
+                    "sheet": f"res://assets/enemies/{key}_glow.png", "cell": [cw, ch], "anchor": anchor,
                     "columns": cols, "animations": anims, "note": "emissive overlay (eyes, cores, flames)"}
     for key, (fn, cell, anchor, anims_meta) in fx_all.items():
         rows = fn()
