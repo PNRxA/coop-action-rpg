@@ -276,6 +276,7 @@ character gets up, a trial's lantern is set down.
 | `noclip [on\|off]` | Fly through walls with the move keys. Nothing hurts you meanwhile and Up uses nothing; exits still take you along. Off inside a wall, you come out at the nearest free place. `speed` makes it faster. | local: only you |
 | `speed <x>` | Multiplies your move speed (1 = normal) | local: only you |
 | `cheats [off]` | Lists the cheats that are on, or turns them all off | local: only you |
+| `companion <action> [what]` | Meets companions, takes one out, changes its bond, name and look. grant <companion\|all>; out <companion\|none>; bond <1-10>; colour <0-3 or its name>; wear <accessory\|none>; name [text] (nothing: its species); pet; call; where: how far off yours is, what it does, and everyone else's as you see them. All but grant and out are about the one that is out. Companions are shared by every character of the account. | local: only you |
 
 ### Items
 
@@ -284,6 +285,7 @@ character gets up, a trial's lantern is set down.
 | `give <item> [n] [common\|uncommon\|rare\|epic\|legendary] [level]` | Puts items in your bag, or furnishings in your lodging's storage. Gear is rolled at your level or the zone's (the higher), unless you give one. What the bag can't hold isn't given. | local: only you |
 | `equip <item> [common\|uncommon\|rare\|epic\|legendary] [level]` | Gives a piece of gear and puts it on, whatever level it asks for. What you wore there goes to the bag. Relics: `relic`. | local: only you |
 | `take <item> [n]` | Takes items out of your bag (all of them if no number is given) | local: only you |
+| `drop_coins <n> [px]` | Lays coins on the floor beside you, yours alone like any drop. px: how far off, negative to the left (30 if left out). For fetching companions and the magnet's reach. | local: only you |
 | `empty_bag` | Empties your bag (what you wear stays) | local: only you |
 | `unlock <what\|all\|cosmetics\|recipes\|compendium\|map\|abilities\|titles>` | Unlocks a cosmetic, or everything of a kind. All but map and abilities are shared by every character of the account. The compendium pays its milestones. | local: only you |
 | `kit [level]` | Makes you a typical player of the zone's level: skills, gear, tonics. Name and look stay; skills and the weapon, head, body and leg slots are replaced. In town: your own level. | local: only you |
