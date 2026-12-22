@@ -918,17 +918,18 @@ stage_gale-walk() {
 }
 
 stage_sounding() {
-  # Fixed weekly seeds (the rooms are a function of the week): 2973 votes Pack Hunters into
-  # an eight-foe room at fathom 6 (foes rise again after 25 s), 2965 dives into the Prism
-  # Chimney (entered from the top), 2960 votes Squalls. Unit test
-  # `every_room_of_many_weeks_can_be_cleared` sweeps the generator over hundreds of weeks.
+  # Fixed weekly seeds (the rooms are a function of the week): 2963 votes Pack Hunters into
+  # an eight-foe room at fathom 6 (foes rise again after 25 s), 2958 dives through the
+  # Tidelocks (a tide room) into the Prism Chimney (entered from the top), 2960 votes Squalls.
+  # Unit test `every_room_of_many_weeks_can_be_cleared` sweeps the generator over hundreds of
+  # weeks. A change to the room pool reshuffles them: pick new ones with the same properties.
   local w pids=()
-  for w in 2973 2965 2960; do
+  for w in 2963 2958 2960; do
     gd --quit-after 40000 -- --solo --bot --fight --zone=windbreak_gallery --sounding-bot=6 --sounding-seed=$w:1 --hit-mul=40 --invulnerable --profile=smoke-sd$w >"$D/sounding-$w.log" 2>&1 &
     pids+=($!)
   done
   wait "${pids[@]}"
-  for w in 2973 2965 2960; do
+  for w in 2963 2958 2960; do
     local L="$D/sounding-$w.log"
     for want in "\[sounding\] new dive sounding-" "\[sounding\] fathom 1 cleared (reward true)" "\[sounding\] fathom 4 cleared" \
         "\[sounding\] fathom 5 (landing true)" "\[sounding\] bot voted 0" "\[sounding\] descending to sounding-[0-9a-f]*-[0-9a-f]*-6-[1-9a-f]" \
@@ -937,7 +938,7 @@ stage_sounding() {
     done
     no_errors "$L" || fail "errors in the Sounding (week $w)"
   done
-  echo "   weeks 2973 2965 2960: $(cat "$D"/sounding-*.log | grep -c "\[sounding\] fathom [0-9]* cleared") fathoms cleared"
+  echo "   weeks 2963 2958 2960: $(cat "$D"/sounding-*.log | grep -c "\[sounding\] fathom [0-9]* cleared") fathoms cleared"
 }
 
 stage_sounding-coop() {

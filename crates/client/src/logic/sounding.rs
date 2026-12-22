@@ -60,6 +60,18 @@ pub const ROOM_POOL: &[&str] = &[
     "chime_spires",
     "banner_bridges",
     "breathing_hall",
+    "weeping_steps",
+    "tidelocks",
+    "wreckers_row",
+    "bell_deeps",
+];
+/// Kinds that hover: they take a room's air slots, come to you, and need no floor.
+const AIR: &[&str] = &[
+    "gloam_moth",
+    "sparkmite",
+    "galeshrike",
+    "knelljelly",
+    "inkcuttle",
 ];
 /// The landing every fifth fathom (a small, quiet room).
 pub const LANDING_BASE: &str = "hollow_reliquary";
@@ -300,8 +312,11 @@ impl RoomId {
             "reelhook",
             "cairnwarden",
             "hushpiper",
+            "wicklure",
+            "ballastback",
+            "oarsman",
+            "brinechoir",
         ];
-        const AIR: &[&str] = &["gloam_moth", "sparkmite", "galeshrike"];
         let mut h = mix(self.seed() ^ u32::from(self.depth).wrapping_mul(0x27d4_eb2f));
         let mut pick = |from: &[&'static str], n: usize| {
             let mut pool = from.to_vec();
@@ -448,18 +463,9 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
                 if landing || spawn.summon {
                     None
                 } else {
-                    let def = super::enemy_ai::kind_id(&spawn.kind).map(super::enemy_ai::enemy_def);
                     // Ceiling droppers count as air slots: a walker put on a ceiling falls to
                     // whatever is below, which can be a pit no one can reach.
-                    let flying = def.is_some_and(|d| {
-                        matches!(
-                            d.archetype,
-                            super::enemy_ai::Archetype::Flyer
-                                | super::enemy_ai::Archetype::Swarm
-                                | super::enemy_ai::Archetype::Skimmer
-                                | super::enemy_ai::Archetype::Dropper
-                        )
-                    });
+                    let flying = AIR.contains(&spawn.kind.as_str()) || spawn.kind == "driplurk";
                     let kind = if flying {
                         n_air += 1;
                         air[(n_air - 1) % air.len()]
@@ -855,19 +861,18 @@ mod tests {
     /// lands on a floor reachable from where the room is entered (the line is there too).
     #[test]
     fn every_room_of_many_weeks_can_be_cleared() {
-        use crate::logic::enemy_ai::{Archetype, enemy_def, kind_id};
         use crate::logic::movement::MoveParams;
         let w = world();
         // A room's floors depend only on its base zone (gusts don't change them).
-        let reach: std::collections::HashMap<&str, crate::logic::reach::Reach> = ROOM_POOL
-            .iter()
-            .map(|b| {
+        let reach: std::collections::HashMap<&str, crate::logic::reach::Reach> =
+            crate::logic::reach::par_map(ROOM_POOL, |b| {
                 let z = build_room(&w.zones[*b], &RoomId::first(0, 1));
                 (
                     *b,
                     crate::logic::reach::explore(&z, &[z.spawn], MoveParams::default()),
                 )
             })
+            .into_iter()
             .collect();
         let weeks = (0..60).chain(2_900..3_200);
         let mut rooms = 0;
@@ -890,11 +895,12 @@ mod tests {
                         if s.summon {
                             continue;
                         }
-                        let def = enemy_def(kind_id(&s.kind).expect("roster kind exists"));
-                        if matches!(
-                            def.archetype,
-                            Archetype::Flyer | Archetype::Swarm | Archetype::Skimmer
-                        ) {
+                        assert!(
+                            crate::logic::enemy_ai::kind_id(&s.kind).is_some(),
+                            "roster kind {} exists",
+                            s.kind
+                        );
+                        if AIR.contains(&s.kind.as_str()) {
                             continue;
                         }
                         let (x, y) = landing_floor(&z, o.cell);

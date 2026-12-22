@@ -91,7 +91,13 @@ impl Collider {
                     Cell::Solid if !z.hidden(x, y) => solid[(y * z.width + x) as usize] = true,
                     Cell::OneWay => {
                         let (x0, y0) = (x as f32 * TILE, y as f32 * TILE);
-                        extra.push(Floor::OneWay(y0, x0, x0 + TILE));
+                        // One floor per run of planks (fewer to check on every step).
+                        match extra.last_mut() {
+                            Some(Floor::OneWay(top, _, end)) if *top == y0 && *end == x0 => {
+                                *end = x0 + TILE;
+                            }
+                            _ => extra.push(Floor::OneWay(y0, x0, x0 + TILE)),
+                        }
                     }
                     _ => {}
                 }
@@ -280,6 +286,17 @@ pub(crate) struct Pattern {
     /// Start with full run speed in `dir0` (a running start).
     pub running: bool,
 }
+
+/// Letting go of every key.
+const IDLE: Pattern = Pattern {
+    dir0: 0.0,
+    dir1: 0.0,
+    turn_t: 0.0,
+    jump: false,
+    dash_t: None,
+    jump2_t: None,
+    running: false,
+};
 
 impl Pattern {
     /// The input of this pattern `t` seconds after it started (`dt`: the frame).
@@ -492,13 +509,28 @@ impl<'a> ZoneGraph<'a> {
         }
     }
 
-    /// The wet world, if a hop from `x`, `feet` could touch water.
-    fn water_near(&self, x: f32, feet: f32) -> Option<&Collider> {
-        const DRIFT: f32 = 12.0 * TILE;
-        self.wet.as_ref().filter(|_| {
-            self.basins
-                .iter()
-                .any(|t| x > t.x - DRIFT && x < t.x + t.w + DRIFT && feet <= t.floor_y + TILE)
+    /// Did a hop pass through (or right by) a basin's water?
+    fn touches_water(&self, h: &Hop) -> bool {
+        h.cells.iter().any(|&(x, y)| {
+            let (x, y) = (x as f32 * TILE, y as f32 * TILE);
+            self.basins.iter().any(|t| {
+                x + 2.0 * TILE > t.x
+                    && x - TILE < t.x + t.w
+                    && y + 3.0 * TILE > t.floor_y - t.high
+                    && y - TILE < t.floor_y
+            })
+        })
+    }
+
+    /// Is there a real floor to jump or paddle onto from floating in `at`, on side `dir`?
+    fn shore(&self, at: Spot, dir: i32) -> bool {
+        (1..=7).any(|dx| {
+            (-5..=2).any(|dy| {
+                let (x, y) = (at.0 + dir * dx, at.1 + dy);
+                let mid = (x as f32 + 0.5) * TILE;
+                let f = (y + 1) as f32 * TILE;
+                self.c.on_floor(mid, f) && !self.c.hits_solid(Collider::body(mid, f))
+            })
         })
     }
 
@@ -550,32 +582,59 @@ impl<'a> ZoneGraph<'a> {
         let mut hops = Vec::new();
         for (x, f) in starts {
             for p in &self.pats {
-                hops.push(hop(&self.c, self.params, x, f, *p));
-                if let Some(wet) = self.water_near(x, f) {
-                    hops.push(hop(wet, self.params, x, f, *p));
+                let dry = hop(&self.c, self.params, x, f, *p);
+                let wet = self.wet.as_ref().filter(|_| self.touches_water(&dry));
+                hops.extend(wet.map(|w| hop(w, self.params, x, f, *p)));
+                hops.push(dry);
+            }
+        }
+        // Afloat in this cell. Open water needs no simulation: one swims a cell to either side
+        // or a level up or down. Jumps (and strokes over an edge) are tried where there is
+        // something to land on; letting go sinks to whatever is below.
+        let x = cx + TILE / 2.0;
+        let mut swum = Vec::new();
+        if let Some(wet) = &self.wet {
+            let afloat = |x: f32, f: f32| {
+                !self.c.on_floor(x, f)
+                    && wet.on_floor(x, f)
+                    && !wet.hits_solid(Collider::body(x, f))
+            };
+            for &(_, f) in self.pos.get(&s).into_iter().flatten() {
+                if !afloat(x, f) {
+                    continue;
+                }
+                let below = self.c.one_way_landing(x, f, f + TILE).is_none();
+                for (nx, nf, open) in [
+                    (x - TILE, f, true),
+                    (x + TILE, f, true),
+                    (x, f - TILE, true),
+                    (x, f + TILE, below),
+                ] {
+                    if open && afloat(nx, nf) {
+                        swum.push((self.c.spot(nx, nf), nx, nf));
+                    }
+                }
+                hops.push(hop(&self.c, self.params, x, f, IDLE));
+                for dir in [-1, 1] {
+                    if !self.shore((s.0, s.1), dir) {
+                        continue;
+                    }
+                    for p in &self.pats {
+                        // (No run-up in the water.)
+                        if p.dir1 == dir as f32 && !(p.jump && p.running) {
+                            hops.push(hop(wet, self.params, x, f, *p));
+                        }
+                    }
                 }
             }
         }
-        // Afloat in this cell: jump out or swim on in the wet world; sink in the dry one.
-        let x = cx + TILE / 2.0;
-        if let Some(wet) = &self.wet {
-            for &(_, f) in self.pos.get(&s).into_iter().flatten() {
-                if self.c.on_floor(x, f)
-                    || !wet.on_floor(x, f)
-                    || wet.hits_solid(Collider::body(x, f))
-                {
-                    continue;
-                }
-                for p in &self.pats {
-                    if p.jump && p.running {
-                        continue; // No run-up in the water.
-                    }
-                    hops.push(hop(wet, self.params, x, f, *p));
-                    if !p.jump {
-                        hops.push(hop(&self.c, self.params, x, f, *p));
-                    }
-                }
+        for (spot, nx, nf) in swum {
+            let v = self.pos.entry(spot).or_default();
+            if v.len() < 2 && !v.iter().any(|&(_, pf)| (pf - nf).abs() < 0.5) {
+                v.push((nx, nf));
             }
+            next.insert(spot);
+            cells.insert((spot.0, ((nf - 12.0) / TILE).floor() as i32));
         }
         for h in hops {
             self.note(&h);
@@ -593,18 +652,11 @@ impl<'a> ZoneGraph<'a> {
         let mut queue = VecDeque::new();
         for e in entries {
             // Settle the entry onto the floor (side arrivals stand; top-exit arrivals fall).
-            let idle = Pattern {
-                dir0: 0.0,
-                dir1: 0.0,
-                turn_t: 0.0,
-                jump: false,
-                dash_t: None,
-                jump2_t: None,
-                running: false,
-            };
-            let mut hops = vec![hop(&self.c, self.params, e.x, e.y - 0.5, idle)];
-            if let Some(wet) = self.water_near(e.x, e.y) {
-                hops.push(hop(wet, self.params, e.x, e.y - 0.5, idle));
+            let mut hops = vec![hop(&self.c, self.params, e.x, e.y - 0.5, IDLE)];
+            if let Some(wet) = &self.wet
+                && self.touches_water(&hops[0])
+            {
+                hops.push(hop(wet, self.params, e.x, e.y - 0.5, IDLE));
             }
             for h in hops {
                 self.note(&h);
@@ -775,9 +827,28 @@ fn zone_reaches(
     w: &super::world::WorldDef,
     params: MoveParams,
 ) -> BTreeMap<(&str, Option<char>), Reach> {
-    use std::sync::atomic::{AtomicUsize, Ordering};
     let mut zones: Vec<&ZoneDef> = w.zones.values().collect();
     zones.sort_by_key(|z| std::cmp::Reverse(z.width * z.height));
+    par_map(&zones, |z| {
+        let mut g = ZoneGraph::new(z, params);
+        let mut out = Vec::new();
+        if z.id == w.start {
+            out.push(((z.id.as_str(), None), g.explore(&[z.spawn])));
+        }
+        for e in &z.exits {
+            out.push(((z.id.as_str(), Some(e.digit)), g.explore(&[e.arrival])));
+        }
+        out
+    })
+    .into_iter()
+    .flatten()
+    .collect()
+}
+
+/// `f` of every item, shared out over up to four threads (exploring a zone takes seconds in a
+/// debug build). Results come in no particular order.
+pub(crate) fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    use std::sync::atomic::{AtomicUsize, Ordering};
     let next = AtomicUsize::new(0);
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get().min(4));
     std::thread::scope(|sc| {
@@ -785,14 +856,8 @@ fn zone_reaches(
             .map(|_| {
                 sc.spawn(|| {
                     let mut out = Vec::new();
-                    while let Some(z) = zones.get(next.fetch_add(1, Ordering::Relaxed)) {
-                        let mut g = ZoneGraph::new(z, params);
-                        if z.id == w.start {
-                            out.push(((z.id.as_str(), None), g.explore(&[z.spawn])));
-                        }
-                        for e in &z.exits {
-                            out.push(((z.id.as_str(), Some(e.digit)), g.explore(&[e.arrival])));
-                        }
+                    while let Some(x) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
+                        out.push(f(x));
                     }
                     out
                 })

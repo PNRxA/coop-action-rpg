@@ -905,6 +905,14 @@ impl ZoneProps {
             .map(|p| p.pos)
     }
 
+    /// Feet of the levers nobody pulled yet.
+    pub fn levers_left(&self) -> impl Iterator<Item = V2> {
+        self.props
+            .iter()
+            .filter(|p| matches!(p.kind, Kind::Lever { .. }) && !p.done)
+            .map(|p| p.pos)
+    }
+
     /// Ids of every lever in the zone.
     pub fn lever_ids(&self) -> impl Iterator<Item = &str> {
         self.props

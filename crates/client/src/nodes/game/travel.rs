@@ -177,8 +177,23 @@ pub(super) struct Wet {
     logged_turns: u8,
 }
 
+/// The route bot's plan for a zone with water.
+struct PlannedRoute {
+    zone: String,
+    closed: Vec<(i32, i32)>,
+    nav: crate::logic::pilot::nav::Nav,
+    pilot: crate::logic::pilot::Pilot,
+    /// A lever to slash first (its gate bars the way).
+    lever: Option<V2>,
+    looked: bool,
+    held: crate::logic::pilot::Keys,
+}
+
 #[derive(Default)]
 struct RouteBot {
+    /// Zones with water: planned with the player bot's navigation (`logic/pilot`), because
+    /// walking straight at an exit ends in a lock's bed.
+    planned: Option<Box<PlannedRoute>>,
     exits: Vec<char>,
     next: usize,
     stuck_t: f32,
@@ -1020,7 +1035,10 @@ impl Game {
             return Some(MoveInput::default());
         }
         if s.zone.route.is_some() {
-            return Some(route_input(s, dt));
+            return Some(match planned_route_input(s, dt) {
+                Some(i) => i,
+                None => route_input(s, dt),
+            });
         }
         None
     }
@@ -1755,10 +1773,18 @@ impl Game {
         });
         let mut used = std::mem::take(&mut s.zone.used);
         let flood = self.enc_boss_flood(s);
+        // The shared clock everything that cycles runs on. A bot playing alone uses the
+        // session's own time instead: under `--fixed-fps` a frame budget then means the same
+        // tides, platforms and gusts on any machine.
+        let clock = if self.opts.bot && s.net.is_none() {
+            f64::from(s.time)
+        } else {
+            Time::singleton().get_unix_time_from_system()
+        };
         let (events, prompt) = match &mut s.zone.props {
             Some(props) => props.tick(&mut PropCtx {
                 dt,
-                clock: Time::singleton().get_unix_time_from_system(),
+                clock,
                 player_box: hurtbox,
                 player_feet: feet,
                 player_alive: alive,
@@ -1777,7 +1803,6 @@ impl Game {
         s.zone.used = used;
         s.zone.prompt = prompt;
         // Galewell air currents (and a boss's inhale) move the player next tick.
-        let clock = Time::singleton().get_unix_time_from_system();
         let mut air = s
             .zone
             .props
@@ -2371,6 +2396,94 @@ fn ally_targets(s: &Session) -> Vec<(String, String, PlayerId)> {
         }
     }
     out
+}
+
+/// The route bot in a zone with water: to the exit's arrival point (over a lever, if a gate it
+/// opens bars the way) as the pilot would go, riding the tides. `None`: not such a zone, or
+/// already at the exit (the simple walk does the last steps).
+fn planned_route_input(s: &mut Session, dt: f32) -> Option<MoveInput> {
+    use crate::logic::pilot::{Keys, Order, Pilot, Skill, View, nav::Nav};
+    let world = s.zone.world.clone();
+    let zone = world.zone(&s.zone.zone_id)?;
+    let props = s.zone.props.as_ref().filter(|p| p.has_water())?;
+    let closed = props.closed_gate_cells();
+    let (feet, vel, on_floor, swimming, facing, params) = {
+        let p = s.player.bind();
+        let mut params = p.controller().params;
+        params.air_jumps = 0;
+        params.wall_jump = false;
+        (
+            p.feet(),
+            p.velocity(),
+            p.on_floor(),
+            p.swimming(),
+            p.facing(),
+            params,
+        )
+    };
+    let time = s.time;
+    let r = s.zone.route.as_mut()?;
+    let exit = r.exits.get(r.next).and_then(|d| zone.exit(*d))?;
+    if (feet - exit.arrival).length() < 20.0 {
+        return None;
+    }
+    if r.planned
+        .as_ref()
+        .is_none_or(|p| p.zone != zone.id || p.closed != closed)
+    {
+        r.planned = Some(Box::new(PlannedRoute {
+            zone: zone.id.clone(),
+            nav: Nav::new(zone, params, &closed),
+            closed,
+            pilot: Pilot::new(Skill::GOOD, 5, params),
+            lever: None,
+            looked: false,
+            held: Keys::default(),
+        }));
+    }
+    let p = r.planned.as_mut()?;
+    if !p.looked && on_floor {
+        p.looked = true;
+        if !p.nav.reaches(feet, exit.arrival) {
+            p.lever = props.levers_left().find(|l| p.nav.reaches(feet, *l));
+            godot_print!(
+                "[zone] route bot: {} needs a lever first: {:?}",
+                zone.id,
+                p.lever
+            );
+        }
+    }
+    let view = View {
+        t: time,
+        dt,
+        feet,
+        vel,
+        on_floor,
+        swimming,
+        facing,
+        hp: 1,
+        max_hp: 1,
+        alive: true,
+        reach: 30.0,
+        ..Default::default()
+    };
+    let order = Order {
+        go: Some((p.lever.unwrap_or(exit.arrival), 8.0)),
+        ..Default::default()
+    };
+    let k = p.pilot.tick(&view, &mut p.nav, &order);
+    let was = std::mem::replace(&mut p.held, k);
+    r.t += dt;
+    Some(MoveInput {
+        x: f32::from(i8::from(k.right) - i8::from(k.left)),
+        up: false,
+        down: k.down,
+        jump_pressed: k.jump && !was.jump,
+        jump_held: k.jump,
+        dash_pressed: k.dash && !was.dash,
+        attack_pressed: (r.t % 0.5) < dt,
+        attack_held: false,
+    })
 }
 
 /// Route bot: walks to the listed exits in order (`--route=2,1`), jumping over steps and

@@ -107,6 +107,18 @@ impl Nav {
         self.spot_at(feet).is_some()
     }
 
+    /// Is there a route from standing at `from` to about `to`?
+    pub fn reaches(&mut self, from: V2, to: V2) -> bool {
+        let Some(s) = self.spot_at(from) else {
+            return false;
+        };
+        let near = |s: Spot| {
+            let f = spot_feet(s);
+            (f.x - to.x).abs() <= TILE && (f.y - to.y).abs() <= TILE
+        };
+        self.plan(s, &near, to, 20_000).is_some()
+    }
+
     /// The edge `from -> to` failed in play: plan around it.
     pub fn fail(&mut self, from: Spot, to: Spot) {
         *self.failed.entry((from, to)).or_default() += 1;
