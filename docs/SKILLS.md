@@ -146,5 +146,5 @@ other screens.
 `cargo test -p coop-client balance_sim -- --nocapture` prints: time to kill per zone (levels
 1-50 at matched Combat level, 51-58 at the level cap) with typical trees (basic swings, with abilities + relics,
 elites; Anvilbacks and Slagworms count with their hittable uptime), hits survived from full
-HP, every boss solo, what forged tier IV and V sets do at the cap, the progression pace (Combat-level milestones and a weapon skill to 50) and the idle
+HP, every boss solo, every forged tier against typical gear, the progression pace (Combat-level milestones and a weapon skill to 50) and the idle
 caps, with bounds in `crates/client/data/balance.json` `sim`.

@@ -131,7 +131,37 @@ coat, boots; a forged set adds its cape). Short blade, average of 24 affix rolls
 that level; "best" is every piece Epic, +10, with a trinket. Before = item levels counted twice
 and Defence without a ceiling.
 
-@@TABLE@@
+| Level | Set | Kill (s) before | after | Hits to die before | after | Damage x typical before | after | Hits x typical before | after |
+|---|---|---|---|---|---|---|---|---|---|
+| 5 | typical | 3.3 | 3.3 | 8.6 | 8.6 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 15 | typical | 3.0 | 3.0 | 10.2 | 10.2 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 15 | best loot | 1.7 | 1.7 | 35.1 | 22.5 | 1.71 | 1.71 | 3.44 | 2.20 |
+| 15 | Tempered | 2.0 | 2.0 | 50.2 | 24.2 | 1.47 | 1.47 | 4.91 | 2.37 |
+| 15 | Tempered, best | 0.8 | 1.0 | 124.0 | 38.4 | 3.52 | 2.99 | 12.15 | 3.76 |
+| 30 | typical | 2.8 | 2.8 | 10.6 | 10.3 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 30 | best loot | 1.8 | 1.8 | 39.2 | 21.0 | 1.54 | 1.54 | 3.71 | 2.04 |
+| 30 | Tempered | 2.0 | 1.8 | 55.7 | 22.6 | 1.42 | 1.58 | 5.27 | 2.19 |
+| 30 | Tempered, best | 0.9 | 1.0 | 134.6 | 31.7 | 3.19 | 2.90 | 12.74 | 3.08 |
+| 30 | Cinderforged | 1.1 | 1.6 | 96.3 | 23.5 | 2.63 | 1.74 | 9.11 | 2.29 |
+| 30 | Cinderforged, best | 0.6 | 0.9 | 187.2 | 32.2 | 4.46 | 3.24 | 17.71 | 3.13 |
+| 45 | typical | 2.7 | 2.7 | 8.6 | 7.8 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 45 | best loot | 1.7 | 1.7 | 34.0 | 14.8 | 1.59 | 1.59 | 3.97 | 1.90 |
+| 45 | Tempered | 1.9 | 1.7 | 49.5 | 16.4 | 1.42 | 1.56 | 5.77 | 2.11 |
+| 45 | Tempered, best | 0.8 | 0.9 | 127.6 | 23.4 | 3.22 | 2.92 | 14.88 | 2.99 |
+| 45 | Cinderforged | 1.0 | 1.5 | 91.8 | 17.0 | 2.71 | 1.78 | 10.71 | 2.17 |
+| 45 | Cinderforged, best | 0.6 | 0.8 | 176.5 | 23.8 | 4.43 | 3.25 | 20.59 | 3.04 |
+| 45 | Galeborn | 0.9 | 1.5 | 130.2 | 17.7 | 3.03 | 1.83 | 15.19 | 2.27 |
+| 45 | Galeborn, best | 0.6 | 0.8 | 256.5 | 24.8 | 4.66 | 3.34 | 29.92 | 3.17 |
+| 55 | typical | 3.5 | 3.5 | 7.2 | 6.4 | 1.00 | 1.00 | 1.00 | 1.00 |
+| 55 | best loot | 2.2 | 2.2 | 32.7 | 12.8 | 1.62 | 1.62 | 4.57 | 1.99 |
+| 55 | Tempered | 2.4 | 2.2 | 47.8 | 14.4 | 1.46 | 1.63 | 6.68 | 2.25 |
+| 55 | Tempered, best | 1.1 | 1.2 | 127.9 | 20.6 | 3.30 | 3.03 | 17.89 | 3.22 |
+| 55 | Cinderforged | 1.2 | 1.9 | 91.6 | 14.8 | 2.88 | 1.85 | 12.80 | 2.31 |
+| 55 | Cinderforged, best | 0.8 | 1.1 | 174.4 | 21.0 | 4.57 | 3.32 | 24.39 | 3.28 |
+| 55 | Galeborn | 1.1 | 1.8 | 130.8 | 15.5 | 3.16 | 1.93 | 18.29 | 2.42 |
+| 55 | Galeborn, best | 0.7 | 1.0 | 245.3 | 21.9 | 4.80 | 3.42 | 34.30 | 3.41 |
+| 55 | Tidewrought | 1.0 | 1.8 | 158.5 | 16.1 | 3.58 | 2.00 | 22.17 | 2.51 |
+| 55 | Tidewrought, best | 0.7 | 1.0 | 291.7 | 22.8 | 5.39 | 3.51 | 40.79 | 3.56 |
 
 `forged_gear_is_strong_not_invincible` (`logic/balance_sim.rs`) holds every tier, weapon class
 and level to it: a current tier kills 1.4-2.05 times as fast as typical gear of the level and
