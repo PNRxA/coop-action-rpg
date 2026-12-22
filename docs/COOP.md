@@ -126,7 +126,8 @@ One event every **15 minutes** on the server's clock (`Welcome::server_time`; th
 solo): kind, zone and start offset (0-4 min into the slot) are a pure function of the slot
 number (`logic::world_events::event_of_slot`), so every client on the server agrees without any
 message. Every client announces it a minute ahead (a distant horn) and when it begins ("Anyone
-can join", a drum-and-brass sting).
+can join", a drum-and-brass sting), to those who can get there: not during the tutorial, and to
+somebody alone only for zones they have been to. Alone in the tutorial, none starts around you.
 
 | Event | Zones | Goal (1 player, +each extra up to 8) | Lasts |
 | --- | --- | --- | --- |

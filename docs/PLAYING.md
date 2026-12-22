@@ -36,7 +36,7 @@ game). The builds are not code-signed or notarised:
 
 ## Resting
 
-Foes you beat stay down, whatever you do next, until someone rests at a shrine or waypoint (Up,
+Foes you beat stay down, for as long as you play, until someone rests at a shrine or waypoint (Up,
 **Rest**). Resting fills your health and kindle (not within a few seconds
 of a fight), sets where you return after a fall, and brings the fallen back all
 over the world, for everyone playing in it. Rest when a quest or bounty needs more of them, or to
