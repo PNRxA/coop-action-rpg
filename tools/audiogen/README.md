@@ -12,6 +12,9 @@ per prompt and edited further than `process.sh` does: tails cut short with a fad
 the treble of the brightest ones lowered 6 dB above 5 kHz, takes of one event evened out in level. `stone_shatter_*` are layers of
 three or four takes (crack, debris, a low thump). `sling_whirl_loop` is slowed to 82 % and starts in a lull.
 
+The companion sounds were picked the same way. `companion_nose` is one bell take laid over itself a fourth higher, 0.2 s later;
+`companion_pet` has a 60 Hz high-pass and a fade; the two `companion_chirp_mid_*` were evened out in level (a limiter on `_01`).
+
 Auth: the scripts send no API key. In the Claude Code cloud environment the network proxy injects it.
 Elsewhere the caller must supply an `xi-api-key` header — set `ELEVENLABS_API_KEY` and the scripts send it.
 Never commit a key.
