@@ -183,7 +183,7 @@ impl BossHud {
         super::notices::log("boss", text);
         self.banner.set_text(text);
         self.banner.set_visible(true);
-        self.banner_t = secs;
+        self.banner_t = super::notices::secs(secs);
     }
 
     pub fn shown(&self) -> bool {

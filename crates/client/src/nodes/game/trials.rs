@@ -1883,7 +1883,7 @@ impl Game {
             // Above the interaction prompt (bottom centre).
             (286.0 - size.y).min(206.0).round(),
         ));
-        s.trials.results = Some((root, RESULTS_SECS));
+        s.trials.results = Some((root, crate::nodes::notices::secs(RESULTS_SECS)));
     }
 
     /// Re-shows the last results (the bell's menu).
@@ -2073,6 +2073,7 @@ impl Game {
         s: &mut Session,
         view: Option<(String, String, Option<f32>, String)>,
     ) {
+        let dialogue = s.quests.dialogue_open();
         let t = &mut s.trials;
         let Some((title, goal, frac, mine)) = view else {
             if t.tracker.is_visible() {
@@ -2097,7 +2098,8 @@ impl Game {
             root.set_visible(frac.is_some());
         }
         t.tracker.set_visible(true);
-        let width = crate::nodes::display::place_tracker(&mut t.tracker);
+        // (All its lines at every scale: the last one is what to do next.)
+        let (width, _) = crate::nodes::display::place_tracker(&mut t.tracker, dialogue);
         for l in [&mut t.title, &mut t.goal, &mut t.mine] {
             if l.get_custom_minimum_size().x != width {
                 l.set_custom_minimum_size(Vector2::new(width, 0.0));

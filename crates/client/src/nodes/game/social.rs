@@ -429,7 +429,13 @@ impl Game {
 
     fn show_chat(s: &mut Session, owner: Owner, text: &str) {
         let node = chat_bubble(text);
-        Self::attach_bubble(s, owner, node, None, chat_secs(text));
+        Self::attach_bubble(
+            s,
+            owner,
+            node,
+            None,
+            crate::nodes::notices::secs(chat_secs(text)),
+        );
     }
 
     /// Plays emote `id` locally and sends it.

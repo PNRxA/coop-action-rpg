@@ -41,6 +41,12 @@ pub fn clock() -> f64 {
     e.get_physics_frames() as f64 / f64::from(e.get_physics_ticks_per_second().max(1))
 }
 
+/// How long something to read stays that is on screen for `secs` by default: Settings -> Access ->
+/// Messages stay. Everything that goes by itself takes its time from here.
+pub fn secs(secs: f32) -> f32 {
+    secs * super::prefs::notice_time()
+}
+
 /// `text` came up on screen as a `kind` (see the module's head).
 pub fn log(kind: &str, text: &str) {
     if on() && !text.is_empty() {

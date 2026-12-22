@@ -2,7 +2,7 @@
 //! director), Video (window mode, screen, size, scaling and its filter, vsync, frame cap, UI
 //! scale; window changes ask "keep these settings?" and revert after 10 s), Graphics (preset,
 //! lighting, particles, parallax, ambient effects, rock detail), Gameplay (feel, interface),
-//! Access (high contrast, larger text, captions, status colours, hold or toggle) and Controls
+//! Access (`access_page.rs`) and Controls
 //! (gamepad dead zone and vibration; keyboard + gamepad rebinding with conflict swapping and
 //! reset to defaults). Everything but audio is saved by `nodes::prefs`
 //! (`logic::prefs::Settings`); `docs/SETTINGS.md` lists every option.
@@ -75,8 +75,8 @@ pub(super) struct SettingsState {
     /// Rebinding in progress: (action, device, slot).
     pub capture: Option<(&'static str, Device, usize)>,
     pub confirm_reset: bool,
-    focus: String,
-    widgets: HashMap<String, Gd<Control>>,
+    pub(super) focus: String,
+    pub(super) widgets: HashMap<String, Gd<Control>>,
     /// Where "Back" goes.
     from_title: bool,
     /// A window change waiting for "Keep": the video settings before it and when it reverts
@@ -85,10 +85,12 @@ pub(super) struct SettingsState {
     /// Whole seconds left shown last (the bar is rebuilt when it changes).
     revert_shown: i64,
     /// The first row's control (Down from a tab goes there).
-    first_row: Option<String>,
+    pub(super) first_row: Option<String>,
+    /// The Access page (`access_page.rs`).
+    pub(super) access: super::access_page::AccessState,
 }
 
-fn label(text: &str, variation: &str) -> Gd<Label> {
+pub(super) fn label(text: &str, variation: &str) -> Gd<Label> {
     let mut l = Label::new_alloc();
     l.set_text(text);
     if !variation.is_empty() {
@@ -104,7 +106,7 @@ fn caption(text: &str, w: f32) -> Gd<Label> {
     l
 }
 
-fn hbox(sep: i32) -> Gd<HBoxContainer> {
+pub(super) fn hbox(sep: i32) -> Gd<HBoxContainer> {
     let mut h = HBoxContainer::new_alloc();
     h.add_theme_constant_override("separation", sep);
     h
@@ -127,11 +129,11 @@ impl Game {
         self.show_settings();
     }
 
-    fn settings_focus(&mut self, key: impl Into<String>) {
+    pub(super) fn settings_focus(&mut self, key: impl Into<String>) {
         self.settings.focus = key.into();
     }
 
-    fn settings_widget(&mut self, key: String, w: Gd<Control>) {
+    pub(super) fn settings_widget(&mut self, key: String, w: Gd<Control>) {
         let gd = self.to_gd();
         let k = key.clone();
         w.signals()
@@ -206,7 +208,10 @@ impl Game {
             SettingsTab::Access => self.settings_access(&mut body),
             SettingsTab::Controls => self.settings_controls(&mut body),
         }
-        if self.settings.tab == SettingsTab::Controls {
+        if matches!(
+            self.settings.tab,
+            SettingsTab::Controls | SettingsTab::Access
+        ) {
             col.add_child(&body);
         } else {
             // Long tabs scroll; keyboard / gamepad focus scrolls the row into view.
@@ -262,6 +267,9 @@ impl Game {
                 }
             }
         }
+        if self.settings.tab == SettingsTab::Access {
+            self.access_link();
+        }
         if self.settings.from_title {
             self.fe.screen = FrontScreen::Settings;
         }
@@ -292,7 +300,10 @@ impl Game {
         self.settings.confirm_reset = false;
         self.settings.message.clear();
         self.settings.focus.clear();
-        if self.pause.as_ref().is_some_and(|p| p.in_settings) {
+        self.settings.access.confirm = false;
+        if std::mem::take(&mut self.settings.access.from_step) {
+            self.show_access_step("continue");
+        } else if self.pause.as_ref().is_some_and(|p| p.in_settings) {
             self.pause_settings_closed();
         } else if self.session.is_none() {
             self.show_title();
@@ -792,74 +803,6 @@ impl Game {
         body.add_child(&preview);
     }
 
-    fn settings_access(&mut self, body: &mut Gd<VBoxContainer>) {
-        let s = prefs::get();
-        let (g, a) = (s.gameplay, s.access);
-        body.add_child(&label("Seeing", "HeaderLabel"));
-        self.choice_row(
-            body,
-            "contrast",
-            "High contrast",
-            Self::on_off(a.high_contrast),
-            |_, _| prefs::update(|s| s.access.high_contrast = !s.access.high_contrast),
-        );
-        self.choice_row(
-            body,
-            "large_text",
-            "Text size",
-            if s.video.large_text {
-                "Large"
-            } else {
-                "Normal"
-            },
-            |_, _| prefs::update(|s| s.video.large_text = !s.video.large_text),
-        );
-        self.choice_row(
-            body,
-            "colorblind",
-            "Status colours",
-            if g.colorblind {
-                "Blue / orange"
-            } else {
-                "Green / red"
-            },
-            |_, _| prefs::update(|s| s.gameplay.colorblind = !s.gameplay.colorblind),
-        );
-        body.add_child(&label("Hearing", "HeaderLabel"));
-        self.choice_row(
-            body,
-            "captions",
-            "Sound captions",
-            Self::on_off(a.captions),
-            |_, _| prefs::update(|s| s.access.captions = !s.access.captions),
-        );
-        body.add_child(&label("Holding buttons", "HeaderLabel"));
-        self.choice_row(
-            body,
-            "revive_toggle",
-            "Revive",
-            if g.revive_toggle {
-                "Tap to toggle"
-            } else {
-                "Hold"
-            },
-            |_, _| prefs::update(|s| s.gameplay.revive_toggle = !s.gameplay.revive_toggle),
-        );
-        self.choice_row(body, "reel", "Fishing reel", a.reel.label(), |_, _| {
-            prefs::update(|s| s.access.reel = s.access.reel.toggle());
-        });
-        let mut note = label(
-            "Large text uses a bigger pixel font for the HUD, dialogue, hints, captions, chat \
-             and description boxes. Captions name important sounds (a boss winding up, a call \
-             for help, the trial bell). Nothing needs mashing; Hearthmend starts with a tap; \
-             charged slashes and higher jumps are held by design.",
-            "DimLabel",
-        );
-        note.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
-        note.set_custom_minimum_size(Vector2::new(540.0, 0.0));
-        body.add_child(&note);
-    }
-
     fn settings_controls(&mut self, body: &mut Gd<VBoxContainer>) {
         let gd = self.to_gd();
         let all = prefs::get();
@@ -904,6 +847,23 @@ impl Game {
         pad.add_child(&vib_pct);
         self.settings_widget("vibration".into(), vib.upcast());
         body.add_child(&pad);
+        let mut layouts = hbox(6);
+        for dev in [Device::Keyboard, Device::Gamepad] {
+            use super::access_page::{layout_key, layout_title, layout_value};
+            layouts.add_child(&caption(layout_title(dev), 90.0));
+            let mut b = ui::button(layout_value(dev));
+            b.set_custom_minimum_size(Vector2::new(136.0, 0.0));
+            b.signals()
+                .pressed()
+                .connect_other(&gd, move |g: &mut Self| {
+                    g.settings_step_layout(dev, 1);
+                    g.settings_focus(layout_key(dev));
+                    g.settings_rebuild();
+                });
+            layouts.add_child(&b);
+            self.settings_widget(layout_key(dev).into(), b.upcast());
+        }
+        body.add_child(&layouts);
         let mut head = hbox(4);
         head.add_child(&caption("Action", 112.0));
         for (i, t) in ["Key", "Alt key", "Alt key", "Gamepad", "Alt pad"]
@@ -924,7 +884,7 @@ impl Game {
         body.add_child(&head);
 
         let mut scroll = ScrollContainer::new_alloc();
-        scroll.set_custom_minimum_size(Vector2::new(0.0, 194.0));
+        scroll.set_custom_minimum_size(Vector2::new(0.0, 170.0));
         // (The lower rows could not be seen from the keyboard, nor after a rebuild.)
         scroll.set_follow_focus(true);
         scroll.set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::DISABLED);

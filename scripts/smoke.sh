@@ -172,6 +172,8 @@ dev-zones|300|core|developer tools travel, and every area loads: tp into every z
 dev-world|300|core|developer tools solo: spawn and kill (elites too), a boss fight started, skipped through its phases and won, each world event started, advanced and ended, freeze, time scale, pause and step
 dev-coop|300||developer tools with friends: a non-authority's spawn runs on the authority and is seen by all, late joiners and the next authority have the same enemies, an event started by one is joined by the others, time scale only while alone, hostile lines are ignored
 options|150|core|Settings with real keys and clicks: frame cap, UI scale, vsync, fit filter, fit scaling (kept), a window size left unanswered (reverted after 10 s), graphics preset Low, high contrast, large text, captions, reel toggle, dead zone, vibration; after a restart each is in effect
+access-options|150|core|the Access page with real keys: every preset turned on, one option on its own, one page reset, Back to where one came from; a restart has them all in effect; then the pause menu's entry with a gamepad
+first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
 dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
 ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills, quiver runs dry and refills
@@ -297,6 +299,11 @@ gd() {
   case " $* " in
     *" --world-event="*) ;;
     *" -- "*) ev=(--world-event=vigil@hub:100000:60) ;;
+  esac
+  # A fresh profile would show the accessibility step before the title; the stage that tests it
+  # asks for it with ACCESS_STEP=1.
+  case " $* " in
+    *" -- "*) [ -n "${ACCESS_STEP:-}" ] || ev+=(--no-access-step) ;;
   esac
   "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@" "${ev[@]}"
 }
@@ -1519,6 +1526,60 @@ stage_options() {
   grep -q "\[display\] .*(fit).* UI 150%" "$B" || fail "the display did not apply fit scaling and 150 % UI: $(grep "\[display\]" "$B")"
   grep "\[ui-check\]" "$B" | grep -qv " 0 issue" && fail "layout issues on the HUD with the options on"
   for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+stage_access-options() {
+  local A="$D/set.log" B="$D/check.log"
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/access_options.txt" --profile=access >"$A" 2>&1
+  grep -q "\[input\] end" "$A" || fail "the access script did not finish"
+  for p in see hear read speak hands time calm; do
+    grep -q "\[access\] preset:$p=On" "$A" || fail "the preset '$p' was not turned on"
+  done
+  [ "$(grep -c "\[input\] focus: .*'Quick start'" "$A")" = 2 ] || fail "the page did not open on Quick start, or Left did not come back to it"
+  grep -q "\[access\] shake=125%" "$A" || fail "the screen shake was not changed on the page"
+  grep -q "\[access\] Motion, light: defaults restored" "$A" || fail "the page was not reset"
+  grep "\[input\] focus" "$A" | tail -1 | grep -q "'Accessibility'" || fail "Back did not lead to the title's button"
+  gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/access_options_check.txt" --zone=hub --profile=access >"$B" 2>&1
+  grep -q "\[input\] end" "$B" || fail "the check script did not finish"
+  local L want
+  L=$(grep "\[access\] in effect" "$B" | tail -1)
+  # Every option of the table: what the presets set (the reset page's back at the defaults).
+  for want in contrast=On large_text=Large ui_scale=100% colorblind=Blue_/_orange outline_me=White outline_foes=Orange outline_hazards=Magenta dim=50% marker=On \
+    captions=All sound_cues=On mono=On plain_font=On notice_time=200% speech=On speech_rate=100% \
+    hold_attack=On auto_run=On jump=Always_full aim=Tap_to_toggle ability_mod=Tap_to_toggle wheel=Tap_to_toggle revive_toggle=Tap_to_toggle reel=Tap_to_toggle \
+    damage=50% hazards=50% timing=200% windups=150% aim_assist=Strong \
+    calm=Off flash_limit=Off shake=100% flashes=100% hitstop=100%; do
+    [[ " ${L#*in effect: } " == *" $want "* ]] || fail "after the restart: $want not in effect: $L"
+  done
+  grep -q "\[access\] preset:see=Off" "$B" || fail "the gamepad did not turn a preset off from the pause menu"
+  sed -n '/back in the pause menu/,$p' "$B" | grep -q "\[input\] focus: .*PauseMenu.*'Accessibility'" || fail "B did not lead back to the pause menu's entry"
+  grep -h "\[ui-check\]" "$A" "$B" | grep -v " 0 issue" && fail "layout issues"
+  for l in "$A" "$B"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
+  return 0
+}
+
+stage_first-launch() {
+  local A="$D/first.log" B="$D/again.log" P="$D/pad.log"
+  ACCESS_STEP=1 gd --quit-after 6000 -- --input-script="$ROOT/scripts/input/first_launch.txt" --profile=first >"$A" 2>&1
+  grep -q "\[input\] end" "$A" || fail "the script did not finish"
+  grep "\[frontend\] screen" "$A" | head -1 | grep -q "screen Access" || fail "the step was not the first screen"
+  grep "\[input\] focus" "$A" | head -1 | grep -q "'Continue'" || fail "Continue did not have the focus"
+  grep -q "\[access\] preset:hands=On" "$A" && grep -q "\[access\] preset:see=On" "$A" || fail "the keys turned no preset on"
+  grep -q "\[ui\] settings opened" "$A" || fail "More options did not open the settings"
+  grep "\[frontend\] screen" "$A" | tail -1 | grep -q "screen Title" || fail "Continue did not lead to the title"
+  grep "\[ui-check\]" "$A" | grep -v " 0 issue" && fail "layout issues"
+  ACCESS_STEP=1 gd --quit-after 3000 -- --input-script="$ROOT/scripts/input/first_launch_again.txt" --profile=first >"$B" 2>&1
+  grep -q "\[input\] end" "$B" || fail "the second script did not finish"
+  grep -q "screen Access" "$B" && fail "the step came again"
+  grep -q "\[frontend\] screen Title" "$B" || fail "no title on the second start"
+  sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep "focus:" | grep -vE "LineEdit|'Create'|'Cancel'" && fail "the focus left the New character dialog"
+  [ "$(sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep -c "focus: /")" = 3 ] || fail "no New character dialog"
+  ACCESS_STEP=1 gd --quit-after 3000 -- --input-script="$ROOT/scripts/input/first_launch_pad.txt" --profile=firstpad >"$P" 2>&1
+  grep -q "\[access\] first launch step done" "$P" || fail "one press of A did not leave the step"
+  grep "\[input\] focus" "$P" | tail -1 | grep -q "'Play'" || fail "the gamepad did not reach the title"
+  grep -q "\[access\] preset" "$P" && fail "the one press changed an option"
+  for l in "$A" "$B" "$P"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
   return 0
 }
 

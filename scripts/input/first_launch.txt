@@ -1,0 +1,34 @@
+# Smoke stage "first-launch": a fresh profile is asked once, before the title: a preset with the
+# keys, More options and back, then Continue.
+wait 2.0
+focus                # Continue
+check step
+shot step
+key Up               # Calm picture
+wait 0.2
+key Up               # More time to react
+key Up               # Easier on the hands
+wait 0.2
+focus
+key Enter            # On
+wait 0.4
+key Up
+key Up
+key Up
+key Up               # Easier to see
+wait 0.2
+key Enter            # On, at once
+wait 0.4
+check step-large
+shot step-large
+clickon More options
+wait 0.8
+focus
+key Escape           # back to the step
+wait 0.6
+focus
+key Enter            # Continue
+wait 0.8
+focus                # Play
+log end
+quit
