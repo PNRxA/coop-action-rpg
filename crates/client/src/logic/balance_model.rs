@@ -357,7 +357,7 @@ pub fn uptime(key: &str) -> f64 {
         // keeps its distance). Measured with the pilot (docs/GAMEPLAY.md, "Bosses, measured"):
         // both take hits a good deal less of the time than the Colossus.
         return match key {
-            "soughmother" => 0.6,
+            "soughmother" => 0.5,
             "kilnwraith" => 0.65,
             // It walks the floor, but its surges lift everyone off it.
             "falselight" => 0.8,

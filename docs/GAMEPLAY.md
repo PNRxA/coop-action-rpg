@@ -333,7 +333,7 @@ fire, keep to the boss rather than chase its minions); the arena fixes above; th
 
 (HP before level scaling; at the arenas' levels the Colossus has 63,840, the Kilnwraith 33,696,
 the Soughmother 38,272 solo.) The balance model's hittable share of a fight is now 0.65 for the
-Kilnwraith and 0.6 for the Soughmother (0.85 for the Colossus): its 200 s estimates assumed both
+Kilnwraith and 0.5 for the Soughmother (0.85 for the Colossus): its 200 s estimates assumed both
 stood still far more than they do.
 
 Again after the art pass (first biome and the Colossus redrawn, every boss holding its wind-up
@@ -391,6 +391,32 @@ cut off mid-streak), and parties in real time over a relay (measured at HP 2150)
 
 The luck of a run is wide: at HP 2150 ten 15-minute runs gave 7 wins (1-3 attempts, 4:18-5:41), but
 two 25-minute ones gave none in 7 and 8 attempts, which is why it went down to 2050.
+
+#### All four, after the gear stats change
+
+`scripts/boss_measure.sh`, solo, runs of up to 25 minutes; "Attempts a win" is all attempts of all
+runs over the wins, so runs cut off without a win count.
+
+| Boss (level) | Typical: won | Attempts (per run) | Attempts a win | Winning fight | Forged: winning fight (5 of 5, first attempt) |
+|---|---|---|---|---|---|
+| Lantern Colossus (30) | 5 of 5 | 1, 3, 4, 1, 3 | 2.4 | 3:40-3:58 | 2:49-4:46, mean 3:47 |
+| Kilnwraith (42) | 4 of 5 | 2, 3, 1, - (7, best 1 % left), 1 | 3.5 | 3:50-4:10 | 1:49-2:47, mean 2:15 |
+| Soughmother (50) | 7 of 10 | - (7, best 0 % left), 2, - (7, best 13 % left), 3, 1, 1, 2, - (8, best 9 % left), 3, 1 | 5.0 | 3:50-4:54 | 1:45-2:56, mean 2:10 |
+| Falselight (58) | 5 of 5 | 4, 4, 4, 3, 1 | 3.2 | 4:57-5:31 | 1:35-2:56, mean 2:19 |
+
+What changed for the Kilnwraith and the Falselight: a longer health bar and lighter blows, so that
+a forged set still meets a fight (before, one beat the Falselight in 0:52-0:54 and the Kilnwraith
+in 1:19-1:29) while a typical character's odds stay the same or better. On main the typical character
+beat the Falselight in 3 of 10 fifteen-minute runs (66 attempts, 22 a win) and the Kilnwraith in 7 of
+10; the Colossus is untouched and measures the same (10 of 10 before and after).
+
+| | Before | After |
+|---|---|---|
+| Kilnwraith | HP 2700, contact 4, attack 9, ember bolt 7, trail flames 3 | HP 3400, contact 3, attack 7, ember bolt 6, trail flames 2 |
+| Falselight | HP 3000, contact 2, attack 7, beam 7, barnacle 6, flare 8, wave 8; cooldown and recover 0.9 s; helpers 2 / 3 (phase 2 / 3) | HP 5400, contact 1, attack 2, beam 2, barnacle 2, flare 3, wave 2; cooldown 1.35 s, recover 1.2 s; helpers 1 / 2 |
+
+In forged gear (`GEAR=forged`: the level's best tier as forged, no upgrades) every run is won at the
+first attempt; fully upgraded Epic sets are about 1.8 times as fast again.
 
 
 ## The Sounding (endgame)
