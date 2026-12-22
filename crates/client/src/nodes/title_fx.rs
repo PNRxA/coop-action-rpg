@@ -62,7 +62,10 @@ impl INode2D for TitleGlow {
         }
         // Motes drifting up through the light.
         let mut p = CpuParticles2D::new_alloc();
-        p.set_amount(40);
+        // Settings -> Graphics -> Particles.
+        let n = (40.0 * super::prefs::particles()).round() as i32;
+        p.set_visible(n > 0);
+        p.set_amount(n.max(1));
         p.set_lifetime(9.0);
         p.set_pre_process_time(9.0);
         p.set_emission_shape(EmissionShape::RECTANGLE);

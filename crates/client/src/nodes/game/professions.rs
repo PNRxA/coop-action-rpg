@@ -517,15 +517,46 @@ fn just(action: &str) -> bool {
     Input::singleton().is_action_just_pressed(action)
 }
 
+thread_local! {
+    /// Settings -> Access -> Fishing reel: Tap to toggle keeps reeling between taps.
+    static REEL_LATCH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The reel's prompt follows Settings -> Access -> Fishing reel.
+fn reel_prompts(mut p: Vec<(&'static str, &'static str)>) -> Vec<(&'static str, &'static str)> {
+    if crate::nodes::prefs::access().reel == crate::logic::prefs::HoldMode::Toggle {
+        for (_, what) in &mut p {
+            if *what == "hold: reel" {
+                *what = "tap: reel on / off";
+            }
+        }
+    }
+    p
+}
+
 /// Real input for a check.
 fn read_game_input() -> GameInput {
     let i = Input::singleton();
     let dir = Dir::ALL
         .into_iter()
         .find(|d| i.is_action_just_pressed(d.action()));
+    let primary = i.is_action_just_pressed("attack");
+    let primary_held = if crate::nodes::prefs::access().reel
+        == crate::logic::prefs::HoldMode::Toggle
+    {
+        REEL_LATCH.with(|l| {
+            if primary {
+                l.set(!l.get());
+                godot_print!("[prof] reel toggled: {}", l.get());
+            }
+            l.get()
+        })
+    } else {
+        i.is_action_pressed("attack")
+    };
     GameInput {
-        primary: i.is_action_just_pressed("attack"),
-        primary_held: i.is_action_pressed("attack"),
+        primary,
+        primary_held,
         secondary: i.is_action_just_pressed("jump"),
         dir,
     }
@@ -889,7 +920,7 @@ impl Game {
             _ => catch,
         };
         let mut view = GameView::new(&mut s.prof.world_ui, pos - V2::new(0.0, 52.0));
-        view.set_prompts(&game.prompts());
+        view.set_prompts(&reel_prompts(game.prompts()));
         let line = (def.game == GameKind::Reel).then(|| {
             let mut l = Line2D::new_alloc();
             l.set_width(1.0);
@@ -974,6 +1005,9 @@ impl Game {
             read_game_input()
         };
         let st = a.game.tick(dt, input);
+        if st != Status::Running {
+            REEL_LATCH.with(|l| l.set(false));
+        }
         if let Some(hit) = a.game.take_hit() {
             let crystal = kind.ends_with("_seam");
             self.prof_hit_fx(s, def.game, pos, hit, crystal);
@@ -988,7 +1022,7 @@ impl Game {
             true,
         );
         a.view.show(a.game.view());
-        a.view.set_prompts(&a.game.prompts());
+        a.view.set_prompts(&reel_prompts(a.game.prompts()));
         // Fishing line from the player to the pool, bobbing.
         if let Some(l) = &mut a.line {
             let hand = feet - V2::new(-6.0 * f32::from(s.player.bind().facing()), 18.0);

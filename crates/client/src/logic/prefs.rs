@@ -346,12 +346,8 @@ pub struct Access {
     pub high_contrast: bool,
     /// Captions for important sound cues (boss telegraphs, a revive call, the trial bell...).
     pub captions: bool,
-    /// Hearthmend (channelled self-heal): hold, or tap to start / tap to stop.
-    pub channel: HoldMode,
     /// The fishing reel: hold Slash to reel, or tap to start / stop reeling.
     pub reel: HoldMode,
-    /// Ping wheel: hold the ping key, or tap twice quickly to open it and tap to choose.
-    pub ping_wheel: HoldMode,
 }
 
 /// Gamepad options.
@@ -651,9 +647,7 @@ mod tests {
         s.graphics.detail = true;
         s.access.high_contrast = true;
         s.access.captions = true;
-        s.access.channel = HoldMode::Toggle;
         s.access.reel = HoldMode::Toggle;
-        s.access.ping_wheel = HoldMode::Toggle;
         s.input.deadzone = 0.15;
         s.input.vibration = 0.0;
         assert_eq!(Settings::from_json(&s.merge_into_json("{}")), s);

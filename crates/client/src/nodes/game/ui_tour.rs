@@ -137,6 +137,16 @@ fn steps() -> Vec<Step> {
         ("settings_controls", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Controls)
         }),
+        ("settings_graphics", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Graphics)
+        }),
+        ("settings_access", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Access)
+        }),
+        ("settings_video_keep", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Video);
+            g.settings_tour_pending_change();
+        }),
         // -- in play ----------------------------------------------------------------------
         ("hud_hub", 240, |g| {
             g.clear_ui();

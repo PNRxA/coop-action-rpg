@@ -110,12 +110,33 @@ fn with<R>(f: impl FnOnce(&Settings) -> R) -> R {
 
 /// Changes settings, saves them and re-applies what changed.
 pub fn update(f: impl FnOnce(&mut Settings)) {
+    if change(f) {
+        save(&get());
+    }
+}
+
+/// Changes and applies settings without saving them (a window change waiting for "Keep").
+pub fn update_unsaved(f: impl FnOnce(&mut Settings)) {
+    change(f);
+}
+
+/// Saves the current settings (after "Keep").
+pub fn save_now() {
+    save(&get());
+}
+
+/// Screens the display server knows (1 headless).
+pub fn screen_count() -> i32 {
+    DisplayServer::singleton().get_screen_count().max(1)
+}
+
+fn change(f: impl FnOnce(&mut Settings)) -> bool {
     let before = get();
     let mut s = before.clone();
     f(&mut s);
     s.sanitize();
     if s == before {
-        return;
+        return false;
     }
     SETTINGS.with(|c| *c.borrow_mut() = Some(s.clone()));
     if s.controls != before.controls {
@@ -136,7 +157,7 @@ pub fn update(f: impl FnOnce(&mut Settings)) {
     if s.gameplay.prompts != before.gameplay.prompts {
         bump();
     }
-    save(&s);
+    true
 }
 
 fn save(s: &Settings) {
