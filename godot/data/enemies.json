@@ -783,7 +783,8 @@
       "gravity": 0.0,
       "damage": 5,
       "life": 2.4,
-      "strikable": true
+      "strikable": true,
+      "pierce": true
     },
     {
       "id": 62,
@@ -804,8 +805,9 @@
       "size": [22, 22],
       "gravity": 0.0,
       "damage": 5,
-      "life": 2.4,
-      "strikable": true
+      "life": 4.0,
+      "strikable": true,
+      "knock": 0.3
     },
     {
       "id": 64,

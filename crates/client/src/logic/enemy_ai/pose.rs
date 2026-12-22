@@ -165,6 +165,7 @@ pub fn clip(b: &EnemyBrain) -> Clip {
                     _ => Clip::Loop(4, 5),
                 }
             }
+            (Archetype::Champion, _) => super::champion::clip(b),
             _ => Clip::Row,
         },
         // Crouched between pounces and on the way back to its ceiling (`k` = 1: rising).

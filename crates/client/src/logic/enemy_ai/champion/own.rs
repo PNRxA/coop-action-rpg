@@ -5,8 +5,9 @@
 
 use super::super::super::math::{Rect, V2};
 use super::super::defs::{MoveDef, Own};
+use super::super::pose::Clip;
 use super::super::{Drive, EnemyBrain, Mode, Sense};
-use super::{Danger, own_deep, own_early, own_middle};
+use super::{Danger, Posture, own_deep, own_early, own_middle};
 
 /// The hooks. `b.meter`, `b.spot` and (authority only) `b.mini.{a, b, spots}` are free for them; what
 /// a puppet needs to draw or to test its own player must come from the replicated fields.
@@ -86,6 +87,16 @@ pub(super) trait Hooks: Sync {
         } else {
             Vec::new()
         }
+    }
+    /// Somebody struck down one of its shots (`key` in the projectile table).
+    fn shot_struck(&self, _b: &mut EnemyBrain, _key: &str) {}
+    /// Which part of its attack row to show.
+    fn clip(&self, _b: &EnemyBrain) -> Option<Clip> {
+        None
+    }
+    /// Turned over, tilted...
+    fn posture(&self, _b: &EnemyBrain) -> Posture {
+        Posture::default()
     }
     /// A sheet row instead of the usual one.
     fn row(&self, _b: &EnemyBrain, _moving: bool) -> Option<&'static str> {
@@ -172,4 +183,13 @@ pub(super) fn danger(b: &EnemyBrain, feet: V2, m: &MoveDef) -> Vec<Danger> {
 }
 pub(super) fn row(b: &EnemyBrain, moving: bool) -> Option<&'static str> {
     hooks(b).row(b, moving)
+}
+pub(super) fn shot_struck(b: &mut EnemyBrain, key: &str) {
+    hooks(b).shot_struck(b, key);
+}
+pub(super) fn clip(b: &EnemyBrain) -> Option<Clip> {
+    hooks(b).clip(b)
+}
+pub(super) fn posture(b: &EnemyBrain) -> Posture {
+    hooks(b).posture(b)
 }

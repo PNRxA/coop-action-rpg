@@ -900,6 +900,11 @@ impl Game {
                 gates: &gates,
                 span: (TILE, level.pixel_size().x - TILE),
             };
+            let hazards = if s.enemies.values().any(|e| e.bind().brain().def.is_rare()) {
+                crate::logic::enemy_ai::rare::spikes(s.zone.zone())
+            } else {
+                Vec::new()
+            };
             let mut ticks = Vec::new();
             // A sealed boss arena: enemies inside it don't see players outside the gate (a
             // player who fell and respawned at the shrine outside). Otherwise a solo wipe never
@@ -972,11 +977,17 @@ impl Game {
                 } else {
                     Vec::new()
                 };
+                let own = e.bind().brain().def.own();
+                let water = (own == crate::logic::enemy_ai::defs::Own::Tide)
+                    .then(|| s.zone.props.as_ref()?.tide_at(feet, s.zone.clock))
+                    .flatten();
                 let around = Around {
                     partner,
                     wounded,
                     allies: &allies,
                     footing: looks.then_some(footing),
+                    hazards: &hazards,
+                    water,
                 };
                 // Chill slows everything the enemy does (haste quickens it).
                 let t = e.bind_mut().simulate(dt * speed, aim, air, &around, n);

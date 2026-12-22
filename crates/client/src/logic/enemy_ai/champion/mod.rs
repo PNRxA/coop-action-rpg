@@ -15,12 +15,13 @@
 
 pub mod own;
 
-mod own_deep;
+pub mod own_deep;
 mod own_early;
 mod own_middle;
 
 use super::super::math::{Rect, V2, approach};
 use super::defs::{MiniParams, MoveDef, Own, Pattern};
+use super::pose::Clip;
 use super::{
     Archetype, AttackId, BrainEvent, Cue, Drive, EnemyBrain, EnemyDef, Mode, Sense, projectile_def,
     projectile_id, rouse::GRAVITY,
@@ -738,6 +739,36 @@ pub(super) fn windup_row(def: &EnemyDef, attack: AttackId) -> &'static str {
     m.map_or("a_windup", |m| rows(&m.anim).0)
 }
 
+/// How its body is drawn beyond the sheet.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Posture {
+    /// Head down, on the ceiling.
+    pub turned: bool,
+    /// Tilted about its feet by this much (radians, to the right).
+    pub tilt: f32,
+    /// Drawn facing this way whatever way it faces (0: as it faces).
+    pub side: i8,
+}
+
+pub fn posture(b: &EnemyBrain) -> Posture {
+    if is(b) && b.alive() && b.phase > 0 {
+        own::posture(b)
+    } else {
+        Posture::default()
+    }
+}
+
+pub(super) fn clip(b: &EnemyBrain) -> Clip {
+    own::clip(b).unwrap_or(Clip::Row)
+}
+
+/// Authority: one of its shots (`key` in the projectile table) was struck down.
+pub fn shot_struck(b: &mut EnemyBrain, key: &str) {
+    if engaged(b) {
+        own::shot_struck(b, key);
+    }
+}
+
 pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
     if b.phase == 0 {
         return if moving { "walk" } else { "rest" };
@@ -756,3 +787,6 @@ pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod tests_deep;

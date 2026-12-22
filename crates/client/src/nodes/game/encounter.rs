@@ -148,6 +148,7 @@ impl Game {
                 }
                 BrainEvent::Summon { count } => self.enc_summon(s, id, count),
                 BrainEvent::Heal { range, pct } => Self::enc_heal(s, id, range, pct),
+                BrainEvent::Call { range } => Self::enc_call(s, id, range),
                 BrainEvent::Respawned => {}
             }
         }
@@ -293,6 +294,38 @@ impl Game {
             }
         }
         godot_print!("[enemies] chord e={} mended {n} foe(s) for {total}", by.0);
+    }
+
+    /// A rare foe calls (authority): every living ordinary foe within `range` comes.
+    fn enc_call(s: &mut Session, by: EntityId, range: f32) {
+        let Some(at) = s.enemies.get(&by).map(|e| e.bind().feet()) else {
+            return;
+        };
+        let mut n = 0;
+        for e in s.enemies.values_mut() {
+            let mut e = e.bind_mut();
+            if e.alive() && e.brain().is_ordinary() && (e.feet() - at).length() <= range {
+                e.rouse();
+                n += 1;
+            }
+        }
+        godot_print!("[enemies] e={} calls: {n} foe(s) come", by.0);
+    }
+
+    /// Authority: a shot was struck down; whoever it belongs to may have been holding on to it (the
+    /// Figurehead's anchor).
+    fn enc_shot_struck(s: &mut Session, key: &crate::nodes::projectiles::ShotKey) {
+        if !s.is_authority() {
+            return;
+        }
+        let Some((owner, kind)) = s.enc.shots.get(key).map(|sh| (sh.owner, sh.p.kind)) else {
+            return;
+        };
+        if let Some(def) = crate::logic::enemy_ai::projectile_def(kind)
+            && let Some(e) = s.enemies.get_mut(&owner)
+        {
+            e.bind_mut().shot_struck(&def.key);
+        }
     }
 
     /// Cosmetic cues of attacks going live, derived on every client from the replicated state:
@@ -644,6 +677,9 @@ impl Game {
                 );
             }
             GameEvent::ProjectileGone { by, seq, struck } => {
+                if struck {
+                    Self::enc_shot_struck(s, &(by, seq));
+                }
                 if let Some(at) = s.enc.shots.remove(&(by, seq))
                     && struck
                 {
@@ -727,6 +763,7 @@ impl Game {
             return false;
         };
         let (pos, owner, kind) = (shot.p.pos, shot.owner, shot.p.kind);
+        Self::enc_shot_struck(s, &key);
         s.enc.shots.remove(&key);
         s.send(ClientMsg::Event(GameEvent::ProjectileGone {
             by: key.0,
@@ -793,6 +830,7 @@ impl Game {
         let Some(key) = s.enc.shots.key_for(eid) else {
             return false;
         };
+        Self::enc_shot_struck(s, &key);
         let Some(pos) = s.enc.shots.remove(&key) else {
             return false;
         };

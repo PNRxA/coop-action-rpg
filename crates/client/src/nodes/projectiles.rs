@@ -178,6 +178,10 @@ impl ProjectileLayer {
             Some(s)
         });
         if let Some(s) = &mut sprite {
+            // (An anchor that has bitten.)
+            if vel == V2::ZERO && s.has_anim("stuck") {
+                s.play("stuck");
+            }
             if let Some((row, [w, h])) = ground_look(def) {
                 // It travels longer than its row: keep it moving.
                 let last = s.def.animations.get(row).map_or(0, |a| a.frames.max(1) - 1);
