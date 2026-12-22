@@ -9,13 +9,31 @@ from __future__ import annotations
 
 import math
 
-import numpy as np
-
 import artkit as K
+import numpy as np
 import raster as R
 
-from .dusk_foes_kit import (CORD, INK, LEAD, NIGHT, OXBLOOD, PEWTER, PLUM, S_C, S_D, S_M, S_W, STONE, D,
-                            glow_overlay, ik, local, pol, ramp, rows)
+from .dusk_foes_kit import (
+    CORD,
+    INK,
+    LEAD,
+    NIGHT,
+    OXBLOOD,
+    PEWTER,
+    PLUM,
+    S_C,
+    S_D,
+    S_M,
+    S_W,
+    STONE,
+    D,
+    glow_overlay,
+    ik,
+    local,
+    pol,
+    ramp,
+    rows,
+)
 
 BEAT = (0, 1, 2, 1)
 EMBER = K.EMBER
@@ -656,7 +674,7 @@ def linewalker(x=48.0, deg=0.0, hip=(0.0, -27.0), toe=(0.0, 0.0), free=(9.0, 12.
 
     def arm(sh, h, far):
         el = ik(sh, h, 9.5, 9.5, -1 if far else 1)
-        r_, b = (NIGHT, 0.1) if far else (PLUM, 0.06)
+        r_ = NIGHT if far else PLUM
         p.limb(sh, el, 3.1, 2.4, r_)
         p.limb(el, h, 2.2, 1.7, r_)
 
@@ -832,7 +850,7 @@ RING = (40.0, 7.0)           # where the chain holds it, in every row but the la
 
 def _dw_face(p, q, lid, hot, mouth, frown, look, x_eye=False):
     """A sleepy face cast into the lead. lid: 1 shut .. 0 wide."""
-    P = lambda *a: q(*a)  # noqa: E731
+    P = lambda *a: q(*a)
     # pouches under the eyes, then the sockets
     for u, w in ((-3.6, 5.4), (11.6, 4.6)):
         m = p.poly(P((u - w, 21.6), (u - w * 0.4, 19.4), (u + w * 0.6, 19.4), (u + w, 21.6), (u + w * 0.8, 27.4), (u, 29.4), (u - w * 0.8, 27.4)))
@@ -867,8 +885,9 @@ def _dw_face(p, q, lid, hot, mouth, frown, look, x_eye=False):
         p.put(m, INK)
         p.put(m & p.ell(*P((5.4, 44.6))[0], 3.2, 2.2), OXBLOOD[3])
     elif mouth == "puff":
-        for u in (-6.5, 15.5):
-            m = p.ell(*P((u, 35.5))[0], 7.4, 6.8)
+        w = 7.4 if hot < 1 else 9.6
+        for u in (4.5 - w * 1.5, 4.5 + w * 1.5):
+            m = p.ell(*P((u, 35.5))[0], w, w * 0.92)
             p.form(m, LEAD, 0.10)
         m = p.poly(P((1.6, 38), (4.6, 36), (7.6, 38), (4.6, 40)))
         p.ring(m, LEAD[2])
@@ -957,14 +976,14 @@ def deadweight_frames():
     rest = [B(near=down[0], far=down[1], lid=1.0, look=0, drool=(0, 2, 4, 6)[f], mouth="lips", sx=(1, 1.0, 1.02, 1.02)[f]) for f in range(4)]
     idle = [B(deg=(0, 1.5, 0, -1.5)[f], near=(-25, 41 - s4[f]), far=(26, 39 - (0, 1, 1, 0)[f]), lid=(0.5, 0.5, 0.5, 0.95)[f]) for f in range(4)]
     aw = [B(sy=0.95, sx=1.03, near=(-28, 30), far=(29, 29), lid=0.35, hot=0.4, frown=0.8, mouth="grim"),
-          B(sy=0.89, sx=1.06, near=(-28, 18), far=(28, 18), lid=0.25, hot=0.6, frown=1.4, mouth="grim"),
-          B(sy=0.82, sx=1.10, near=(-23, 7), far=(24, 7), lid=0.1, hot=1.0, frown=2.0, mouth="grim")]
+          B(sy=0.91, sx=1.0, near=(-28, 18), far=(28, 18), lid=0.25, hot=0.6, frown=1.4, mouth="grim"),
+          B(sy=0.86, sx=0.96, near=(-29, 4), far=(30, 4), lid=0.1, hot=1.0, frown=2.0, mouth="grim")]
     a = [B(sy=1.10, sx=0.92, near=(-26, 14), far=(27, 14), lid=0.0, hot=1.0, frown=2.0, mouth="roar"),
          B(sy=0.87, sx=1.10, near=(-30, 36), far=(31, 36), lid=0.2, hot=0.6, frown=1.6, mouth="grim"),
          B(sy=0.91, sx=1.06, near=(-28, 41), far=(29, 41), lid=0.4, frown=0.6, mouth="grim")]
     bw = [B(sx=1.03, near=(-9, 43), far=(26, 40), lid=0.5, hot=0.4, mouth="puff", cracks=0.3),
-          B(sx=1.08, sy=0.97, near=(-6, 47), far=(20, 47), lid=0.3, hot=0.6, frown=0.8, mouth="puff", cracks=0.7),
-          B(sx=1.14, sy=0.95, near=(-3, 50), far=(12, 50), lid=0.1, hot=1.0, frown=1.6, mouth="puff", cracks=1.0)]
+          B(sx=1.13, sy=0.92, near=(-8, 46), far=(16, 47), lid=0.3, hot=0.6, frown=0.8, mouth="puff", cracks=0.7),
+          B(sx=1.26, sy=0.82, near=(-6, 47), far=(10, 47), lid=0.1, hot=1.0, frown=1.6, mouth="puff", cracks=1.0)]
     b = [B(sx=0.98, sy=1.02, near=(-34, 24), far=(35, 24), lid=0.0, hot=1.0, frown=1.2, mouth="roar", cracks=1.0),
          B(near=(-34, 28), far=(35, 28), lid=0.1, hot=0.6, frown=0.8, mouth="roar", cracks=0.6),
          B(near=(-30, 36), far=(31, 36), lid=0.4, hot=0.4, mouth="yawn", cracks=0.3)]
@@ -991,7 +1010,7 @@ def deadweight_frames():
         q0 = local(o, d)
         m = p.blob(q0((-14, -13), (0, -16), (13, -13), (15, -2), (11, 9), (2, 14), (-9, 10), (-14, 0)))
         p.form(m, LEAD, 0.10, radius=4)
-        q = lambda *pts: q0(*[(x - 4, y - 30) for x, y in pts])  # noqa: E731
+        q = lambda *pts: q0(*[(x - 4, y - 30) for x, y in pts])
         _dw_face(p, q, 1.0, 0.0, "yawn", -0.6, 0, True)
 
     def collar(p, o, d, k):
@@ -1005,7 +1024,7 @@ def deadweight_frames():
         p.form(p.blob(local(o, d)((-6, -3), (2, -4.6), (6.4, -1), (5.6, 3), (1.4, 4.4), (-6, 3))), LEAD, 0.08)
 
     pieces = [(shell(-1), (30, 34, -4), (25, 40, -34), 2), (shell(1), (50, 34, 4), (57, 41, 38), 2), (fist, (16, 40, 0), (9, 55, 20), 5), (collar, (41, 18, 6), (62, 48, 52), 1),
-              (face, (43, 36, 6), (39, 48, -12), 3), (fist, (66, 40, 0), (70, 56, 160), 6)]
+              (face, (43, 36, 6), (39, 46, -12), 3), (fist, (66, 40, 0), (70, 56, 160), 6)]
     death = [B(deg=-16, near=(-31, 18), far=(32, 18), x_eye=True, mouth="roar", frown=-1, cracks=0.4),
              B(ring=(40, 7), sy=0.97, near=(-24, 10), far=(25, 10), x_eye=True, mouth="yawn", chain=False, frown=-1, cracks=0.6),
              B(ring=(41, 14), deg=6, sy=0.80, sx=1.12, near=(-29, 44), far=(29, 44), x_eye=True, mouth="yawn", chain=False, frown=-1, cracks=1.0),
