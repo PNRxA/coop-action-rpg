@@ -63,7 +63,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         .targets
         .iter()
         .copied()
-        .filter(|t| (*t - s.pos).length() < def.aggro)
+        .filter(|t| (*t - s.pos).length() < b.sight())
         .min_by(|a, c| (*a - s.pos).length().total_cmp(&(*c - s.pos).length()));
     b.aggro = target.is_some();
     let ang = b.clock * ap.orbit_speed + ph * std::f32::consts::TAU;
@@ -76,7 +76,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             }
             b.face_toward(t.x, s.pos.x);
             let chest = t - V2::new(0.0, 14.0);
-            if b.cd <= 0.0 {
+            if b.cd <= 0.0 && (t - s.pos).length() < def.aggro {
                 b.begin_windup(AttackId::Dart, ap.windup, chest);
                 return Drive::fly(V2::ZERO);
             }
@@ -85,7 +85,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                     ang.cos() * ap.orbit_radius,
                     ang.sin() * ap.orbit_radius * 0.6 - 8.0,
                 );
-            Drive::fly(steer(s.pos, to, def.chase_speed * fast))
+            Drive::fly(steer(s.pos, to, b.chase_speed() * fast))
         }
         None => {
             b.mode = Mode::Idle;

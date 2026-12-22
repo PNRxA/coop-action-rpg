@@ -305,6 +305,49 @@ impl Default for BossParams {
     }
 }
 
+/// What a foe does about someone who shoots it from out of its sight or reach
+/// (`ai.rouse`, [`super::rouse`]). Nothing here matters until a far shot lands.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct RouseParams {
+    /// It stays roused this long after the last far shot.
+    pub secs: f32,
+    /// How far it notices players while roused (its `aggro` otherwise).
+    pub sight: f32,
+    /// How far above or below it a ranged answer looks for its target (0: as ever). Bosses:
+    /// a target this far over the arena's floor is out of reach of what `swap` lists.
+    pub height: f32,
+    /// Reach of its ranged answer (its `ai.range` otherwise; 0: no longer than ever).
+    pub range: f32,
+    /// Chasing speed multiplier while the shooter is far.
+    pub haste: f32,
+    /// It springs up ledges this high, and over gaps (0: it can't).
+    pub leap: f32,
+    /// Seconds without getting anywhere before it takes cover. Bosses: seconds with nobody
+    /// close before it counts as kept at range.
+    pub patience: f32,
+    /// Percent of a far shot's damage it takes behind its guard (100: it never takes cover).
+    pub cover: i32,
+    /// Bosses kept at range by a target out of reach: this attack instead of that one.
+    pub swap: std::collections::BTreeMap<String, String>,
+}
+
+impl Default for RouseParams {
+    fn default() -> Self {
+        Self {
+            secs: 6.0,
+            sight: 460.0,
+            height: 0.0,
+            range: 0.0,
+            haste: 1.8,
+            leap: 0.0,
+            patience: 1.2,
+            cover: 25,
+            swap: Default::default(),
+        }
+    }
+}
+
 /// AI tunables. One flat table; each archetype reads the fields it uses.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
@@ -420,6 +463,7 @@ pub struct AiParams {
     pub heal_range: f32,
     /// Percent of Max HP its chord gives back.
     pub heal_pct: u8,
+    pub rouse: RouseParams,
     pub boss: BossParams,
 }
 
@@ -499,6 +543,7 @@ impl Default for AiParams {
             lamp: 0,
             heal_range: 110.0,
             heal_pct: 20,
+            rouse: RouseParams::default(),
             boss: BossParams::default(),
         }
     }
@@ -799,6 +844,11 @@ impl EnemyCatalog {
             );
             if shoots && self.projectile(k.ai.projectile).is_none() {
                 return Err(format!("{}: unknown projectile {}", k.key, k.ai.projectile));
+            }
+            for a in k.ai.rouse.swap.iter().flat_map(|(a, b)| [a, b]) {
+                if super::AttackId::from_name(a) == super::AttackId::None {
+                    return Err(format!("{}: unknown attack {a}", k.key));
+                }
             }
             for extra in [k.ai.cloud, k.ai.lamp] {
                 if extra != 0 && self.projectile(extra).is_none() {

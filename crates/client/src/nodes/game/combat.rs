@@ -1390,10 +1390,12 @@ impl Game {
             // Someone else hit it too (Kinship assists).
             s.skills.trainer.other_hit(eid.0);
         }
+        // (Damage over time, without a number, comes from nowhere.)
+        let shooter = seq.and_then(|_| self.shooter_at(s, attacker));
         let Some(e) = s.enemies.get_mut(&eid) else {
             return;
         };
-        let result = e.bind_mut().take_hit(damage, knock);
+        let (result, damage) = e.bind_mut().take_hit(damage, knock, shooter);
         let events = e.bind_mut().take_events();
         let (hp, max_hp, feet, center, color, xp, kind) = {
             let e = e.bind();
@@ -1464,6 +1466,25 @@ impl Game {
             self.enc_on_kill(s, eid);
             self.enc_kill_rewards(s, eid, xp, feet);
         }
+    }
+
+    /// Where a player stands who wields a ranged weapon (`None`: any other weapon, unknown).
+    fn shooter_at(&self, s: &Session, id: PlayerId) -> Option<V2> {
+        if id == s.me() {
+            let shoots = self.weapon_class().is_some_and(|c| c.is_ranged());
+            return shoots.then(|| s.player.bind().feet());
+        }
+        let r = s.remotes.get(&id)?.bind();
+        // (By the look in their hand; one they hide shows while it aims.)
+        let looks = |p: &coop_protocol::PartRef| {
+            crate::logic::enemy_ai::rouse::RANGED_LOOKS.contains(&p.id)
+        };
+        let shoots = r
+            .appearance
+            .get(coop_protocol::Slot::Weapon)
+            .is_some_and(|p| looks(&p))
+            || r.last_state().is_some_and(|st| st.aim != 0);
+        shoots.then(|| r.feet())
     }
 
     fn enemy_death_feedback(

@@ -80,7 +80,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     let mut best: Option<(V2, bool)> = None;
     for (i, t) in s.targets.iter().enumerate() {
         let d = *t - s.pos;
-        if d.x.abs() > def.aggro || d.y < -60.0 || d.y > 220.0 {
+        if d.x.abs() > b.sight() || d.y < -b.sight_y(60.0) || d.y > 220.0 {
             continue;
         }
         let air = s.airborne.get(i).copied().unwrap_or(false);
@@ -106,8 +106,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     };
     b.mode = Mode::Chase;
     b.face_toward(t.x, s.pos.x);
-    if b.cd <= 0.0 {
-        if air {
+    if b.cd <= 0.0 && (t.x - s.pos.x).abs() <= def.aggro {
+        // (Roused: whoever shoots at it stands out as much as a jumper.)
+        if air || b.roused() {
             b.k = 0;
             b.begin_windup(AttackId::Rake, ap.windup, t - V2::new(0.0, 12.0));
             return Drive::fly(V2::ZERO);
@@ -126,5 +127,5 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         b,
         V2::new(t.x - f32::from(b.facing) * 24.0, b.home.y.max(t.y)),
     );
-    Drive::fly(steer(s.pos, to, def.chase_speed * fast))
+    Drive::fly(steer(s.pos, to, b.chase_speed() * fast))
 }

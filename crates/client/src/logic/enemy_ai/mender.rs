@@ -70,7 +70,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         }
         _ => {}
     }
-    let target = b.nearest(s, def.aggro, 96.0);
+    let target = b.nearest(s, b.sight(), b.sight_y(96.0));
     b.aggro = target.is_some();
     let Some(t) = target else {
         b.mode = Mode::Idle;
@@ -110,7 +110,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     if (to - s.pos.x).abs() > 8.0 {
         b.facing = if to > s.pos.x { 1 } else { -1 };
         if !b.blocked_ahead(s) {
-            return Drive::ground(f32::from(b.facing) * def.chase_speed * fast);
+            return Drive::ground(f32::from(b.facing) * b.chase_speed() * fast);
         }
     }
     b.face_toward(t.x, s.pos.x);
