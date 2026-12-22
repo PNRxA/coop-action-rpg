@@ -42,7 +42,7 @@ fn label(text: &str, pos: Vector2, size: i32, c: Color) -> Gd<Label> {
     l.add_theme_color_override("font_color", c);
     // A dark strip behind the name: bitmap fonts draw no `outline_size` outline, and names
     // over the light zone boxes measured 2.9:1 (scripts/ui_contrast.py).
-    l.set_theme_type_variation("FeedLabel");
+    l.set_theme_type_variation("MapLabel");
     l.add_theme_font_size_override("font_size", size);
     l
 }
@@ -235,12 +235,16 @@ pub fn build_in(
         ));
     }
     if footer {
-        root.add_child(&label(
-            "M / Esc: close",
-            Vector2::new(540.0, 344.0),
-            8,
-            theme::COL_DIM,
-        ));
+        // The current bindings (the map key is rebindable).
+        let back = match super::prefs::prompt_device() {
+            crate::logic::bindings::Device::Keyboard => "[Esc]",
+            crate::logic::bindings::Device::Gamepad => "(B)",
+        };
+        let text = format!("{} / {back}: close", super::prefs::key_label("world_map"));
+        let mut l = label(&text, Vector2::ZERO, 8, theme::COL_DIM);
+        let w = l.get_combined_minimum_size().x;
+        l.set_position(Vector2::new(636.0 - w.max(60.0), 344.0));
+        root.add_child(&l);
     }
     root
 }

@@ -101,6 +101,8 @@ impl DialogueBox {
         head.add_child(&role);
         col.add_child(&head);
         let mut text = label("", theme::FONT_SMALL, theme::COL_TEXT);
+        // Settings -> Access -> Text size.
+        theme::body_text(&mut text);
         text.set_autowrap_mode(godot::classes::text_server::AutowrapMode::WORD_SMART);
         text.set_custom_minimum_size(Vector2::new(BOX_W - PORTRAIT - 28.0, 0.0));
         text.add_theme_constant_override("line_spacing", 1);

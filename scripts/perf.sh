@@ -4,7 +4,8 @@
 # zone load / composition / save times. See docs/PERFORMANCE.md.
 #
 #   scripts/perf.sh                       # every headless scene, 3 runs each, median table
-#   scripts/perf.sh hub-idle combat-solo  # chosen scenes (or groups: headless, windowed, net, budget)
+#   scripts/perf.sh hub-idle combat-solo  # chosen scenes (or groups: headless, windowed, net, budget,
+#                                         # presets = the graphics presets' scenes)
 #   scripts/perf.sh --reps=5 --out=DIR    # runs per scene, where JSON + logs go
 #   scripts/perf.sh --check budget        # fail if a scene breaks scripts/perf-budgets.txt
 #   scripts/perf.sh --list
@@ -53,8 +54,16 @@ w-boss1|windowed|900|420|--solo --bot --fight --zone=shardcrown_arena --hit-mul=
 w-sounding|windowed|900|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 net-crowd30|net|1200|300|@crowd 30
 net-coop8|net|1200|300|@coop8
+hub-idle-low|headless budget presets|1200|180|--solo --zone=hub --bot --route= --graphics=low
+hub-idle-medium|headless presets|1200|180|--solo --zone=hub --bot --route= --graphics=medium
+combat-solo-low|headless budget presets|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --graphics=low
+combat-solo-medium|headless presets|2400|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --graphics=medium
+w-hub-idle-low|windowed presets|900|180|--solo --zone=hub --bot --route= --graphics=low
+w-hub-idle-medium|windowed presets|900|180|--solo --zone=hub --bot --route= --graphics=medium
+w-combat-solo-low|windowed presets|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --graphics=low
+w-combat-solo-medium|windowed presets|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable --graphics=medium
 "
-GROUPS_ALL="headless windowed net budget all"
+GROUPS_ALL="headless windowed net budget presets all"
 
 scene_names() { echo "$SCENES" | awk -F'|' 'NF>3{print $1}'; }
 field() { echo "$SCENES" | awk -F'|' -v s="$1" -v f="$2" '$1==s{print $f}'; }

@@ -299,8 +299,12 @@ impl Game {
         out.push((String::new(), theme::COL_DIM));
         out.push((
             format!(
-                "{} [R]: {:.0} kindle, {:.1}s channel, heals {}%",
-                mend.name, mend.cost, mend.channel, mend.heal_pct
+                "{} {}: {:.0} kindle, {:.1}s channel, heals {}%",
+                mend.name,
+                crate::nodes::prefs::key_label("mend"),
+                mend.cost,
+                mend.channel,
+                mend.heal_pct
             ),
             theme::COL_DIM,
         ));

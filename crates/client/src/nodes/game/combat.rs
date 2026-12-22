@@ -712,7 +712,7 @@ impl Game {
                     bleed_out: bleed,
                 }));
                 audio::play(ev::DIED);
-                s.toast("You're down! A teammate can revive you (they hold Interact next to you)");
+                s.toast("You're down! A teammate next to you can revive you");
                 godot_print!("[combat] downed");
             }
             Some(LifeEvent::Died) => {
@@ -1108,7 +1108,8 @@ impl Game {
                     match downed_near {
                         Some(t) => (
                             format!(
-                                "Hold {} to revive {}",
+                                "{} {} to revive {}",
+                                revive_verb(),
                                 crate::nodes::prefs::key_label("interact"),
                                 s.remote_name(t)
                             ),
@@ -1773,9 +1774,11 @@ impl Game {
                     audio::play_at(ev::DIED, r.bind().feet());
                 }
                 s.toast(format!(
-                    "{name} is down! Hold {} next to them to revive",
+                    "{name} is down! {} {} next to them to revive",
+                    revive_verb(),
                     crate::nodes::prefs::key_label("interact")
                 ));
+                crate::nodes::captions::ally_down(&name);
             }
             GameEvent::PlayerDied => {
                 let name = s.remote_name(from);
@@ -2012,4 +2015,13 @@ fn solid_contact(solids: &[Rect], hitbox: Rect, feet: V2) -> Option<V2> {
         let y = (hitbox.center().y).clamp(r.pos.y, r.pos.y + r.size.y);
         V2::new(x, y)
     })
+}
+
+/// "Hold" or "Tap" for revive prompts (Settings -> Access -> Revive).
+fn revive_verb() -> &'static str {
+    if crate::nodes::prefs::revive_toggle() {
+        "Tap"
+    } else {
+        "Hold"
+    }
 }

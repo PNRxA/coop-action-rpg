@@ -48,7 +48,8 @@ pub struct QuestHud {
 fn label(text: &str, color: Color) -> Gd<Label> {
     let mut l = Label::new_alloc();
     l.set_text(text);
-    l.set_theme_type_variation("DimLabel");
+    // Body text: the larger font with Settings -> Access -> Text size.
+    l.set_theme_type_variation("BodyLabel");
     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     l.add_theme_color_override("font_color", color);
     l.add_theme_color_override(

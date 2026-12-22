@@ -407,6 +407,8 @@ pub struct Lighting {
     mood: Mood,
     time: f32,
     quality: LightingQuality,
+    /// Settings -> Graphics -> Ambient effects (particles and flicker).
+    ambient_on: bool,
     ambience: Option<Ambience>,
     /// Ambient brightness dip (boss intro), 0 = none.
     dip: f32,
@@ -458,6 +460,7 @@ impl Lighting {
             mood: Mood::Calm,
             time: 0.0,
             quality: LightingQuality::High,
+            ambient_on: true,
             ambience: None,
             dip: 0.0,
         }
@@ -503,7 +506,12 @@ impl Lighting {
         }
         self.base_ambient = biome_ambient(zone.biome, zone.start);
         self.ambient = self.target_ambient();
-        self.ambience = Some(Ambience::new(zone.biome, zone_root, self.quality));
+        let q = if super::prefs::ambient() {
+            self.quality
+        } else {
+            LightingQuality::Off
+        };
+        self.ambience = Some(Ambience::new(zone.biome, zone_root, q));
         self.apply_quality(true);
         godot_print!(
             "[light] zone {}: {} static lights, quality {:?}",
@@ -555,11 +563,13 @@ impl Lighting {
 
     fn apply_quality(&mut self, force: bool) {
         let q = super::prefs::lighting();
-        if q == self.quality && !force {
+        let ambient = super::prefs::ambient();
+        if q == self.quality && ambient == self.ambient_on && !force {
             return;
         }
-        let changed = q != self.quality;
+        let changed = q != self.quality || ambient != self.ambient_on;
         self.quality = q;
+        self.ambient_on = ambient;
         if q == LightingQuality::Off {
             self.canvas.set_color(Color::WHITE);
             set_lift(Color::WHITE);
@@ -569,7 +579,7 @@ impl Lighting {
             }
         }
         if changed && let Some(a) = &mut self.ambience {
-            a.set_quality(q);
+            a.set_quality(if ambient { q } else { LightingQuality::Off });
         }
     }
 
@@ -635,7 +645,8 @@ impl Lighting {
         } else {
             POOL_LOW
         };
-        let flicker_on = self.quality == LightingQuality::High;
+        // Settings -> Graphics -> Ambient effects also turns the waver off.
+        let flicker_on = self.quality == LightingQuality::High && super::prefs::ambient();
         let t = self.time;
         for slot in 0..self.pool.len() {
             let src = (slot < cap)
