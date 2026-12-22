@@ -184,6 +184,9 @@ Trial measurements: `scripts/trial_measure.sh` runs the trials with the pilot (s
 Save compatibility: `cargo test -p coop-client --test save_compat` loads the golden saves of
 five older builds (`crates/client/tests/fixtures/saves/`, how they were made in its README).
 
+Wind-ups: every client logs `[pose] e=<id> k=<kind> authority|puppet <attack>: row <row> <clip>`
+once per wind-up; the `boss*` and `kind-*` stages fail if one rests in an idle or walk row.
+
 Other checks: `cargo test -p coop-client --lib reach` walks every zone with the real movement
 controller (no double jump, no wall jump) and fails if an exit, chest, shrine, waypoint, lever,
 station, resource node or NPC can't be reached; `quest_objectives_npcs_and_node_tiers_are_reachable`
@@ -236,7 +239,10 @@ The relay server Docker image: `just docker`, or `docker compose up -d` ([HOSTIN
 ## Art and audio
 
 - `tools/artgen/`: procedural pixel art for every sprite, tile and UI element, plus the app
-  icon ([its README](../tools/artgen/README.md)).
+  icon ([its README](../tools/artgen/README.md)). Style rules: [ART_STYLE.md](ART_STYLE.md); what
+  the art pass has done and what is left: [ART_PASS.md](ART_PASS.md). `python3
+  tools/artgen/verify.py --reproduce` checks the sheets and that a full generate gives the
+  committed files byte for byte (CI runs it; Pillow and numpy are pinned in `requirements.txt`).
 - `tools/audiogen/`: regenerates sound effects and music from prompts
   ([its README](../tools/audiogen/README.md)).
 - The asset specification is [ASSETS.md](ASSETS.md).

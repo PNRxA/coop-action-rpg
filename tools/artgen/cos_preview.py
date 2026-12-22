@@ -102,10 +102,11 @@ def over(dst, src):
     return out.astype(np.uint8)
 
 
-def compose(look):
-    """look: dict layer -> (num, p, s, t, pattern) (missing / None = not worn). hair also draws
+def compose(look, frame=None):
+    """One frame (row, col), or every frame of the sheets. look: dict layer -> (num, p, s, t, pattern) (missing / None = not worn). hair also draws
     hair_back with the same number when it exists. Returns (sheet, glow)."""
     look = dict(look)
+    cut_out = (lambda a: a) if frame is None else (lambda a: cell(a, *frame))
     if "hair" in look and look["hair"] and load("hair_back", look["hair"][0]):
         look["hair_back"] = look["hair"]
     out = None
@@ -116,7 +117,7 @@ def compose(look):
     if hg:
         cp = os.path.join(ROOT, "characters", "headgear", f"headgear_{hg[0]:02d}_hair.png")
         if os.path.exists(cp):
-            cut = np.array(Image.open(cp).convert("RGBA"))[..., 3] > 0
+            cut = cut_out(np.array(Image.open(cp).convert("RGBA")))[..., 3] > 0
     for layer in P.LAYERS:
         e = look.get(layer)
         if not e:
@@ -125,7 +126,7 @@ def compose(look):
         d = load(layer, num)
         if d is None:
             continue
-        sheet, mask = d
+        sheet, mask = cut_out(d[0]), None if d[1] is None else cut_out(d[1])
         rgba, g = tint_layer(sheet, mask, p, s, t, pat or 0)
         if cut is not None and layer in ("hair", "hair_back"):
             rgba = rgba.copy()

@@ -644,6 +644,7 @@ impl Game {
                     .push((Spot::Piece(i), feet, (w * 0.5).max(14.0) + 6.0));
             }
         }
+        crate::nodes::lighting::soften(&root.clone().upcast());
         s.lodging.hash = room_hash(&sh.room);
         self.lodging_apply_music(s);
     }

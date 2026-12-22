@@ -1,5 +1,6 @@
 """Mechanical checks on generated assets. Run: python tools/artgen/verify.py
-Exits non-zero if anything fails."""
+Exits non-zero if anything fails. `--reproduce` also regenerates everything into a temporary
+folder and compares it with the committed files byte for byte (reproduce.py, about a minute)."""
 import json
 import os
 import sys
@@ -294,16 +295,13 @@ info.append(f"background layers: {len(bgm['layers'])}")
 
 # --- props -------------------------------------------------------------------
 pm = jload("props/props.json")
-edge_ok_props = {"gate": ("top", "bottom", "left", "right"), "moving_platform": ("left", "right"),
+edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_gale"), ("top", "bottom", "left", "right")),
+                 "moving_platform": ("left", "right"),
                  "checkpoint_shrine": ("bottom",), "spikes": ("bottom", "left", "right"),
                  "merchant": ("bottom",), "chest": ("bottom",), "breakables": ("bottom",), "signpost": ("bottom",),
                  "coin_drop": (), "potion_drop": ()}
 import world2_art as W2  # noqa: E402
 edge_ok_props.update(W2.EDGE_OK)
-import prof_art as PA  # noqa: E402
-edge_ok_props.update(PA.EDGE_OK)
-import coop_art as CA  # noqa: E402
-edge_ok_props.update(CA.EDGE_OK)
 import gale_art as GA  # noqa: E402
 edge_ok_props.update(GA.EDGE_OK)
 import trials_art as TA  # noqa: E402
@@ -312,7 +310,8 @@ import lodgings_art as LA  # noqa: E402
 edge_ok_props.update(LA.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
-                edge_ok=edge_ok_props.get(k, ()), cols=v["columns"], rows=len(v["animations"]))
+                edge_ok=edge_ok_props.get(k, ("bottom",) if v["anchor"][1] == v["cell"][1] - 1 else ()),
+                cols=v["columns"], rows=len(v["animations"]))
 info.append(f"props: {len(pm)}")
 
 # --- fonts -------------------------------------------------------------------
@@ -429,6 +428,20 @@ for name, n, cw, ch in (("walls", len(fd["walls"]), 32, 32), ("floors", len(fd["
         if not a[:, k * cw:(k + 1) * cw, 3].any():
             errs.append(f"lodgings/{name}.png: empty cell {k}")
 info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])} walls, {len(fd['floors'])} floors")
+
+# --- layouts, shared code, reproducibility -------------------------------------
+import layout  # noqa: E402
+errs += layout.differences()
+import test_artkit  # noqa: E402
+errs += test_artkit.failures()
+for base, _, files in os.walk(ROOT):
+    for f in files:
+        if f.endswith(".png") and f + ".import" not in files:
+            errs.append(f"{os.path.relpath(os.path.join(base, f), ROOT)}: no .import file (run godot --import)")
+if "--reproduce" in sys.argv:
+    import reproduce
+    errs += reproduce.differences()
+    info.append("reproduce: compared a full generate with the committed files")
 
 print("\n".join(info))
 print("\n".join(errs) if errs else "ALL CHECKS PASSED")

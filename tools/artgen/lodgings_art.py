@@ -1,6 +1,5 @@
 """Lodgings (docs/LODGINGS.md): every furnishing a character can place in their room, the wall and
-floor styles, the trophy plaques, the room's fixtures and Lanternrest's lodging door and
-furnisher's cart.
+floor styles, the trophy plaques and the room's fixtures.
 
 Writes
 - `godot/data/furnishings.json`: the furnishing catalogue (ids are saved and sent: append
@@ -10,8 +9,8 @@ Writes
 - `godot/assets/lodgings/walls.png` (32x32 tileable wall styles in a row),
   `floors.png` (32x16 floor styles in a row), `trophies.png` (16x16 plaques in a row),
   `trophy_board.png` (the trophy wall's board);
-- props (through props.PROPS): `lodge_door` (the hub door and the room's way out),
-  `lodge_cart` (the furnisher's cart), `lodge_ledger` (the room ledger and guest book).
+- a prop (through props.PROPS): `lodge_ledger` (the room ledger and guest book). The lodging door
+  and the furnisher's cart are drawn in redraw/hub_furniture.py.
 
 Look: the hub's warm lantern-lit wood and brass, cloth in muted dye colours; everything has the
 ink outline of the other props and reads at 1x against a dark wall. A grid cell is 8 px; a piece
@@ -1104,48 +1103,6 @@ def trophy_board():
     return p.rgba
 
 
-def lodge_door(f=0):
-    """32x48: an arched oak door in a stone frame, a little lantern and a house sign."""
-    p = Painter(32, 48)
-    arch = p.rect(3, 12, 28, 47) | p.ell(15.5, 13, 12.5, 11)
-    p.seg(arch, STONE_R, top=1, bottom=0, back=1, outline_color=OUT)
-    door = p.rect(7, 16, 24, 47) | p.ell(15.5, 16, 8.5, 8)
-    p.seg(door, OAK, top=1, bottom=0, back=1, outline_color=OUT,
-          details=[(p.line((12, 9), (12, 46)), 3), (p.line((19, 9), (19, 46)), 3)])
-    for y in (22, 38):
-        box(p, 8, y, 23, y + 1, IRON, top=0, bottom=0, back=0)
-    p.put(p.ell(21, 31, 1.2, 1.2), BRASS[5])
-    lantern(p, 27, 4, 0.6)
-    flick = [0, 1, 0, -1][f % 4]
-    p.put(p.px(27, 10 + flick * 0) & (p.rgba[..., 3] > 0), CREAM)
-    # house sign: a small roof shape over the arch
-    p.seg(p.poly([(9, 5), (15.5, 2), (22, 5), (22, 8), (9, 8)]), CLOTH["red"], outline_color=OUT)
-    return p.rgba
-
-
-def lodge_cart(f=0):
-    """48x40: the furnisher's cart: wheels, a striped awning, a chair and a lamp for sale."""
-    p = Painter(48, 40)
-    box(p, 4, 20, 43, 30, PINE, details=[(p.line((5, 22), (42, 22)), 5)])
-    for x in (12, 36):
-        p.seg(p.ell(x, 33, 5, 5), DARKWOOD, outline_color=OUT)
-        p.put(p.ell(x, 33, 1.3, 1.3), BRASS[5])
-    for x in (5, 42):
-        box(p, x, 6, x + 1, 19, OAK, top=0, bottom=0)
-    aw = p.poly([(2, 7), (46, 7), (44, 12), (4, 12)])
-    p.seg(aw, CLOTH["cream"], outline_color=OUT)
-    for x in range(4, 44, 6):
-        p.put(aw & p.rect(x, 7, x + 2, 12), CLOTH["red"][4])
-    # wares: a chair, a lamp, a rolled rug
-    box(p, 9, 13, 10, 19, OAK, top=0, bottom=0)
-    box(p, 9, 16, 15, 17, OAK)
-    box(p, 26, 15, 27, 19, IRON, top=0, bottom=0)
-    p.seg(p.poly([(23, 15), (24, 12), (29, 12), (30, 15)]), CLOTH["gold"], outline_color=OUT)
-    p.seg(p.ell(37, 17, 4, 2), CLOTH["blue"], outline_color=OUT)
-    p.put(p.px(26, 15 + (f % 2)), CREAM)
-    return p.rgba
-
-
 def lodge_ledger(f=0):
     """32x32: a lectern holding the room ledger and guest book, a quill in a pot."""
     p = Painter(32, 32)
@@ -1160,12 +1117,6 @@ def lodge_ledger(f=0):
 
 
 PROPS = {
-    "lodge_door": dict(cell=(32, 48), anchor=[16, 47], collision=None, rows=lambda: [
-        ("idle", [lodge_door(f) for f in range(4)], 4, True)],
-        note="a lodging door: in the hub Up = your lodging / visit; in a room Up = leave"),
-    "lodge_cart": dict(cell=(48, 40), anchor=[24, 39], collision=None, rows=lambda: [
-        ("idle", [lodge_cart(f) for f in range(2)], 2, True)],
-        note="the furnisher's cart (Lanternrest): Up = buy furnishings"),
     "lodge_ledger": dict(cell=(32, 32), anchor=[16, 31], collision=None, rows=lambda: [
         ("idle", [lodge_ledger(f) for f in range(2)], 1, True)],
         note="a lodging's ledger: decorate, styles, the door, the guest book"),

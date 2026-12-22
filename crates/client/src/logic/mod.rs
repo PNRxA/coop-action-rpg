@@ -57,8 +57,11 @@ pub mod sheet;
 pub mod shop;
 pub mod skills;
 pub mod social;
+#[cfg(test)]
+mod soft_light;
 pub mod sounding;
 pub mod stats;
+pub mod telegraph_look;
 pub mod text_lint;
 pub mod trade;
 pub mod trials;
