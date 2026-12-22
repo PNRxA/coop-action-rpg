@@ -414,6 +414,8 @@ PIECES = {
     "slot": (slot, [6, 6, 6, 6], "empty slot"),
     "slot_hover": (slot_hover, [6, 6, 6, 6], "slot under the mouse"),
     "slot_selected": (lambda: slot("3", "4", LIT), [6, 6, 6, 6], "chosen slot"),
+    "cell": (lambda: slot("i", "l", IRON[2]), [6, 6, 6, 6], "a pale well for dark things (wardrobe)"),
+    "cell_hover": (lambda: slot("2", "4", IRON[3]), [6, 6, 6, 6], "the same under the mouse"),
     **{f"slot_{r}": (lambda r=r: slot_rarity(r), [6, 6, 6, 6], f"{r}: {STUDS[r]} studs") for r in RARITY},
     "ability_slot": (ability_slot, None, "22x22, icon at (3, 3)"),
     "status_frame": (status_frame, None, "14x14, icon at (1, 1)"),

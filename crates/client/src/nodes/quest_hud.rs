@@ -52,10 +52,7 @@ fn label(text: &str, color: Color) -> Gd<Label> {
     l.set_theme_type_variation("BodyLabel");
     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     l.add_theme_color_override("font_color", color);
-    l.add_theme_color_override(
-        "font_outline_color",
-        Color::from_rgba(0.02, 0.02, 0.05, 1.0),
-    );
+    l.add_theme_color_override("font_outline_color", theme::COL_INK);
     l.add_theme_constant_override("outline_size", 2);
     crate::nodes::theme::text_shadow(&mut l);
     l.add_theme_constant_override("line_spacing", 1);
@@ -176,7 +173,7 @@ impl QuestHud {
             for (text, done, optional) in &t.lines {
                 let mark = if *done { "+" } else { "-" };
                 let color = if *done {
-                    theme::COL_GOOD.darkened(0.2)
+                    theme::good().darkened(0.2)
                 } else if *optional {
                     theme::COL_DIM
                 } else {

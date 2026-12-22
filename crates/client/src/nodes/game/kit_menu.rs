@@ -39,6 +39,7 @@ fn vbox(sep: i32) -> Gd<VBoxContainer> {
 /// A list button with an icon and a name.
 fn entry(icon: Option<Gd<godot::classes::Texture2D>>, text: &str, w: f32) -> Gd<Button> {
     let mut b = Button::new_alloc();
+    theme::set_row(&mut b, false);
     crate::nodes::ui::add_sounds(&b);
     b.set_text(text);
     b.set_custom_minimum_size(Vector2::new(w, 18.0));
@@ -83,7 +84,7 @@ pub(super) fn ability_lines(d: &AbilityDef, g: &Game) -> Vec<(String, Color)> {
         };
         out.push((
             format!("{per} damage{ticks} ({}% Attack)", d.power),
-            theme::COL_GOOD,
+            theme::good(),
         ));
     }
     if d.heal_pct > 0 {
@@ -93,7 +94,7 @@ pub(super) fn ability_lines(d: &AbilityDef, g: &Game) -> Vec<(String, Color)> {
                 "Heals {}% Max HP (you: +{h}), scales with your Max HP",
                 d.heal_pct
             ),
-            theme::COL_GOOD,
+            theme::good(),
         ));
     }
     if let Some(st) = &d.status

@@ -288,7 +288,7 @@ impl Game {
         root.set_anchors_preset(LayoutPreset::FULL_RECT);
         root.set_size(Vector2::new(640.0, 360.0));
         let mut dim = ColorRect::new_alloc();
-        dim.set_color(Color::from_rgba(0.02, 0.01, 0.05, 0.6));
+        dim.set_color(theme::alpha(theme::COL_SHADE, 0.6));
         dim.set_size(Vector2::new(640.0, 360.0));
         dim.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&dim);

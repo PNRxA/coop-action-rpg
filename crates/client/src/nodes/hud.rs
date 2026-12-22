@@ -597,7 +597,7 @@ impl Hud {
                 h
             }
         };
-        self.prompt_box.add_child(&row);
+        self.prompt_box.add_child(&glyphs::prompt_panel(&row));
     }
 
     /// Raises the feed by `px` (the chat line takes its bottom while open).

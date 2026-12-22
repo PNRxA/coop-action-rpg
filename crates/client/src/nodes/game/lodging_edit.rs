@@ -33,6 +33,8 @@ const PAL_SHOWN: usize = 9;
 /// the cursor (low while working on the upper half of the room, high for the floor).
 const PANEL_LOW: f32 = 360.0 - 92.0;
 const PANEL_HIGH: f32 = 4.0;
+/// The edit cursor while nothing is held.
+const CURSOR: Color = theme::alpha(theme::COL_ACCENT, 0.9);
 
 /// What the cursor carries: a piece from storage (`from: None`) or one picked up from the room.
 #[derive(Clone)]
@@ -133,7 +135,7 @@ impl Game {
         s.lodging.layer.add_child(&panel);
         let mut cursor = Line2D::new_alloc();
         cursor.set_width(1.0);
-        cursor.set_default_color(Color::from_rgba8(255, 230, 150, 230));
+        cursor.set_default_color(CURSOR);
         cursor.set_z_index(40);
         cursor.set_material(&crate::nodes::lighting::unshaded_material());
         let mut ghost = Sprite2D::new_alloc();
@@ -655,8 +657,7 @@ impl Game {
             }
             _ => {
                 e.ghost.set_visible(false);
-                e.cursor
-                    .set_default_color(Color::from_rgba8(255, 230, 150, 230));
+                e.cursor.set_default_color(CURSOR);
                 text = match room.at(cat, e.cx as u8, e.cy as u8) {
                     Some(i) => {
                         let k = &room.items[i].key;

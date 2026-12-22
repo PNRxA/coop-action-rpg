@@ -120,17 +120,17 @@ impl EventSession {
             l.set_custom_minimum_size(Vector2::new(188.0, 0.0));
             l
         };
-        let tracker_title = mk(Color::from_rgba8(255, 214, 140, 255));
+        let tracker_title = mk(theme::COL_ACCENT);
         let tracker_goal = mk(theme::COL_TEXT);
         let tracker_mine = mk(theme::COL_DIM);
         let mut bar_root = Control::new_alloc();
         bar_root.set_custom_minimum_size(Vector2::new(188.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut tracker_bar_back = ColorRect::new_alloc();
-        tracker_bar_back.set_color(Color::from_rgba8(40, 30, 50, 255));
+        tracker_bar_back.set_color(theme::COL_WELL);
         tracker_bar_back.set_size(Vector2::new(188.0, 4.0));
         let mut tracker_bar = ColorRect::new_alloc();
-        tracker_bar.set_color(Color::from_rgba8(245, 196, 90, 255));
+        tracker_bar.set_color(theme::COL_PROGRESS);
         tracker_bar.set_size(Vector2::new(0.0, 4.0));
         bar_root.add_child(&tracker_bar_back);
         bar_root.add_child(&tracker_bar);
@@ -880,7 +880,7 @@ impl Game {
                 kind.name(),
                 if done { "complete!" } else { "is over" }
             ),
-            Color::from_rgba8(255, 214, 140, 255),
+            theme::COL_ACCENT,
         ));
         col.add_child(&line(
             &format!(

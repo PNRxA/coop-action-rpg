@@ -83,7 +83,7 @@ const fn piece(name: &'static str, margins: [f32; 4], content: [f32; 4]) -> Piec
     }
 }
 
-const PIECES: [Piece; 40] = [
+const PIECES: [Piece; 42] = [
     piece("panel", [8.0; 4], [6.0; 4]),
     piece("button_normal", [5.0, 5.0, 5.0, 6.0], [5.0, 3.0, 5.0, 3.0]),
     piece("button_hover", [5.0, 5.0, 5.0, 6.0], [5.0, 3.0, 5.0, 3.0]),
@@ -107,6 +107,8 @@ const PIECES: [Piece; 40] = [
     piece("slot", [6.0; 4], [4.0; 4]),
     piece("slot_hover", [6.0; 4], [4.0; 4]),
     piece("slot_selected", [6.0; 4], [4.0; 4]),
+    piece("cell", [6.0; 4], [2.0; 4]),
+    piece("cell_hover", [6.0; 4], [2.0; 4]),
     piece("slot_common", [6.0; 4], [4.0; 4]),
     piece("slot_uncommon", [6.0; 4], [4.0; 4]),
     piece("slot_rare", [6.0; 4], [4.0; 4]),
@@ -210,6 +212,9 @@ pub const COL_SHADE: Color = rgb(0x0b0713);
 pub const COL_HP_OK: Color = rgb(0x659a3c);
 pub const COL_HP_LOW: Color = rgb(0xe3a83c);
 pub const COL_HP_CRIT: Color = rgb(0xcf4e30);
+/// Modulates for art, not text: an option that is not the chosen one, and something locked.
+pub const FADED: Color = Color::from_rgba(1.0, 1.0, 1.0, 0.55);
+pub const TINT_LOCKED: Color = Color::from_rgb(0.7, 0.7, 0.75);
 
 pub const COL_INK: Color = rgb(0x150f22);
 pub const COL_RES: Color = rgb(0x4470ac);

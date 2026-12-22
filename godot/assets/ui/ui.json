@@ -2196,6 +2196,26 @@
       ],
       "note": "chosen slot"
     },
+    "cell": {
+      "path": "res://assets/ui/cell.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "a pale well for dark things (wardrobe)"
+    },
+    "cell_hover": {
+      "path": "res://assets/ui/cell_hover.png",
+      "margins": [
+        6,
+        6,
+        6,
+        6
+      ],
+      "note": "the same under the mouse"
+    },
     "slot_common": {
       "path": "res://assets/ui/slot_common.png",
       "margins": [

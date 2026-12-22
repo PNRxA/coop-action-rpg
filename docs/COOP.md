@@ -61,7 +61,10 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
   "travel to ally" stays.
 - **Trade** with a member standing next to you (within 72 px). You can also walk up to a
   player and press **Up** ("Up: trade with ..."): players are candidates of the interaction
-  arbiter, but only win when no NPC, station, prop or node is in reach.
+  arbiter, but only win when no NPC, station, prop or node is in reach. Not during a running
+  Lantern Trial, a boss encounter or within 5 s of a blow given or taken
+  (`logic::party::trade_wait`): no prompt, Up does nothing to them, and the Party window's
+  Trade says "Trade after the trial" / "Trade after the fight".
 
 ## Trading
 

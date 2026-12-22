@@ -299,10 +299,10 @@ impl EnemyNode {
         bar_root.set_position(Vector2::new(-w / 2.0, -size.y - 7.0));
         let mut back = Polygon2D::new_alloc();
         back.set_polygon(&rect_points([-1.0, -1.0, w + 2.0, 4.0]));
-        back.set_color(Color::from_rgba8(15, 10, 20, 220));
+        back.set_color(super::theme::alpha(super::theme::COL_PIT, 0.86));
         let mut fill = Polygon2D::new_alloc();
         fill.set_polygon(&rect_points([0.0, 0.0, w, 2.0]));
-        fill.set_color(Color::from_rgba8(230, 70, 70, 255));
+        fill.set_color(super::theme::COL_HP);
         bar_root.add_child(&back);
         bar_root.add_child(&fill);
         bar_root.set_visible(false);

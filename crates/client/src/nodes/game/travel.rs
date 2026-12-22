@@ -396,7 +396,7 @@ impl ZoneFlow {
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         banner.add_theme_font_size_override("font_size", 16);
         banner.add_theme_color_override("font_color", theme::COL_ACCENT);
-        banner.add_theme_color_override("font_outline_color", Color::from_rgba8(8, 8, 14, 255));
+        banner.add_theme_color_override("font_outline_color", theme::COL_INK);
         banner.add_theme_constant_override("outline_size", 4);
         crate::nodes::theme::text_shadow(&mut banner);
         banner.set_visible(false);

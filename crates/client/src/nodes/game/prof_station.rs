@@ -71,25 +71,25 @@ impl FocusRun {
             &mut bar,
             Vector2::new(0.0, 3.0),
             Vector2::new(FW, FH),
-            Color::from_rgba8(52, 46, 66, 255),
+            theme::COL_WELL,
         );
         let zone = mk(
             &mut bar,
             Vector2::new(0.0, 3.0),
             Vector2::new(1.0, FH),
-            Color::from_rgba8(230, 170, 60, 255),
+            theme::COL_PROGRESS,
         );
         let perfect = mk(
             &mut bar,
             Vector2::new(0.0, 3.0),
             Vector2::new(1.0, FH),
-            Color::from_rgba8(255, 240, 160, 255),
+            theme::COL_HOT,
         );
         let marker = mk(
             &mut bar,
             Vector2::new(0.0, 0.0),
             Vector2::new(2.0, FH + 6.0),
-            Color::WHITE,
+            theme::COL_TEXT,
         );
         col.add_child(&bar);
         col.add_child(&glyphs::prompt_row(
@@ -418,7 +418,7 @@ impl Game {
         if screen == Screen::Camp {
             out.push((
                 "Feasts feed everyone near the fire.".to_owned(),
-                theme::COL_GOOD,
+                theme::good(),
             ));
         }
         out.push((String::new(), theme::COL_DIM));
@@ -455,17 +455,13 @@ impl Game {
         let acct = self.acct();
         let mut out = Vec::new();
         if !crafting::is_known(acct, r) {
-            out.push(("Not discovered yet".to_owned(), theme::COL_BAD));
+            out.push(("Not discovered yet".to_owned(), theme::bad()));
             return out;
         }
         let n = pcraft::max_batch(c, acct, r);
         out.push((
             format!("You can make {n} now"),
-            if n > 0 {
-                theme::COL_GOOD
-            } else {
-                theme::COL_DIM
-            },
+            if n > 0 { theme::good() } else { theme::COL_DIM },
         ));
         let b = pcraft::bonus_for(c, r);
         if b.yield_pct > 0 || b.input_save_pct > 0 || b.quality_pct > 0 {
@@ -482,7 +478,7 @@ impl Game {
             && cd.kind == ConsumableKind::Feast
         {
             for l in cd.effects.describe() {
-                out.push((format!("Party: {l}"), theme::COL_GOOD));
+                out.push((format!("Party: {l}"), theme::good()));
             }
             out.push((
                 "Everyone near the fire eats it at once".to_owned(),

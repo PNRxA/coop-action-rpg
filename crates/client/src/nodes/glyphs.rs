@@ -88,6 +88,17 @@ pub fn prompt_row(action: &str, text: &str, color: Color) -> Gd<HBoxContainer> {
     h
 }
 
+/// The backing of a prompt shown over the game world (theme type `PromptPanel`) around
+/// `content`, so the ground line never runs through its text. Prompts inside a window don't
+/// need it.
+pub fn prompt_panel<T: Inherits<Control> + Inherits<Node>>(content: &Gd<T>) -> Gd<PanelContainer> {
+    let mut p = PanelContainer::new_alloc();
+    p.set_theme_type_variation("PromptPanel");
+    p.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
+    p.add_child(content);
+    p
+}
+
 /// Menu prompt: confirm (Enter / A) or back (Esc / B) for the current device.
 pub fn ui_prompt(confirm: bool, text: &str) -> Gd<HBoxContainer> {
     use crate::logic::bindings::{Device, keys};

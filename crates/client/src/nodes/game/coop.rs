@@ -257,7 +257,7 @@ fn outlined(text: &str, color: Color) -> Gd<Label> {
     l.set_text(text);
     l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
     l.add_theme_color_override("font_color", color);
-    l.add_theme_color_override("font_outline_color", Color::from_rgba8(0, 0, 0, 255));
+    l.add_theme_color_override("font_outline_color", theme::COL_INK);
     l.add_theme_constant_override("outline_size", 3);
     crate::nodes::theme::text_shadow(&mut l);
     l.set_mouse_filter(MouseFilter::IGNORE);
@@ -372,11 +372,7 @@ impl Game {
                 w.sel = sel;
                 for (n, l) in w.labels.iter_mut().enumerate() {
                     let on = Some(n) == sel;
-                    l.set_modulate(if on {
-                        Color::WHITE
-                    } else {
-                        Color::from_rgba(1.0, 1.0, 1.0, 0.55)
-                    });
+                    l.set_modulate(if on { Color::WHITE } else { theme::FADED });
                 }
                 audio::play(crate::logic::audio::ev::UI_MOVE);
             }
@@ -427,7 +423,7 @@ impl Game {
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             l.set_size(Vector2::new(56.0, 10.0));
             l.set_position(c + Vector2::new(dx - 28.0, dy - 5.0));
-            l.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 0.55));
+            l.set_modulate(theme::FADED);
             root.add_child(&l);
             labels.push(l);
         }
@@ -524,7 +520,7 @@ impl Game {
                         party::arrow(V2::ZERO, dir * 100.0),
                         party::distance_m(feet, pos)
                     ),
-                    Color::from_rgba8(245, 196, 90, 255),
+                    theme::COL_ACCENT,
                     at,
                     dir,
                 ));
@@ -536,9 +532,9 @@ impl Game {
             if let Some((at, dir)) = party::edge_marker(vmin, vmax, V2::new(sp.x, sp.y), 10.0) {
                 let arrow = party::arrow(V2::ZERO, dir * 100.0);
                 let (text, col) = if r.is_downed() {
-                    (format!("{arrow} {} DOWN", r.player_name), theme::COL_BAD)
+                    (format!("{arrow} {} DOWN", r.player_name), theme::bad())
                 } else {
-                    (format!("{arrow} {}", r.player_name), theme::COL_TEXT)
+                    (format!("{arrow} {}", r.player_name), theme::text())
                 };
                 want.push((text, col, at, dir));
             }
@@ -577,8 +573,8 @@ impl Game {
             if cols[i] != Some(*col) {
                 cols[i] = Some(*col);
                 let mut sb = godot::classes::StyleBoxFlat::new_gd();
-                sb.set_bg_color(Color::from_rgba(0.05, 0.03, 0.08, 0.82));
-                sb.set_border_color(Color::from_rgba(col.r, col.g, col.b, 0.8));
+                sb.set_bg_color(theme::alpha(theme::COL_PIT, 0.82));
+                sb.set_border_color(theme::alpha(*col, 0.8));
                 sb.set_border_width_all(1);
                 sb.set_content_margin_all(1.0);
                 sb.set_content_margin(godot::builtin::Side::LEFT, 2.0);
