@@ -49,6 +49,13 @@ pub const HINTS: &[Hint] = &[
         false,
     ),
     h(
+        "ranged",
+        "Basics",
+        "Shooting",
+        "{attack} shoots where you steer, eight ways; held, it draws the special. {aim} plants your feet to aim. The quiver refills by itself.",
+        true,
+    ),
+    h(
         "tonic",
         "Basics",
         "Tonics",

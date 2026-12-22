@@ -588,6 +588,8 @@ pub struct AppearanceRig {
     sheet: AnimSheet,
     anim: AnimState,
     anim_t: f32,
+    /// Aiming pose over the animation (`PlayerState::aim`).
+    aim: u8,
     stance: u8,
     /// Overrides the animation row (dressing-room previews of poses).
     forced_row: Option<String>,
@@ -826,6 +828,11 @@ impl AppearanceRig {
         }
     }
 
+    /// The aiming pose (`PlayerState::aim`; 0 = none).
+    pub fn set_aim(&mut self, aim: u8) {
+        self.aim = aim;
+    }
+
     /// Plays the named row regardless of the state (`None` = follow the state).
     pub fn force_row(&mut self, row: Option<&str>) {
         let row = row.map(str::to_owned);
@@ -870,8 +877,28 @@ impl AppearanceRig {
         }
     }
 
+    /// The aiming pose's frame, if one is held and shows over the current animation.
+    fn aim_frame(&self) -> Option<u32> {
+        if self.forced_row.is_some() {
+            return None;
+        }
+        let p = crate::logic::ranged::pose_row(self.anim, self.aim)?;
+        Some(match (self.sheet.get(p.row), p.frame) {
+            (Some(a), Some(f)) => a.row * self.sheet.columns + f.min(a.frames.saturating_sub(1)),
+            (Some(_), None) => self.sheet.frame_index_named(p.row, self.anim_t),
+            // No such row in the sheet: the slash's.
+            (None, f) => {
+                let row = self.sheet.get(p.slash)?;
+                row.row * self.sheet.columns + f.unwrap_or(1).min(row.frames.saturating_sub(1))
+            }
+        })
+    }
+
     fn apply_frame(&mut self) {
-        let frame = self.sheet.frame_index_named(self.row_name(), self.anim_t) as i32;
+        let frame = self
+            .aim_frame()
+            .unwrap_or_else(|| self.sheet.frame_index_named(self.row_name(), self.anim_t))
+            as i32;
         if layered() && self.art_layers > 0 {
             for (_, n) in &mut self.placeholders {
                 if let Ok(mut sp) = n.clone().try_cast::<Sprite2D>() {

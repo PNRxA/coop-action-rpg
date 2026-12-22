@@ -10,7 +10,7 @@
   "anchor_note": "feet bottom-centre; lowest opaque pixel row of standing frames is y=46",
   "facing": "right",
   "columns": 6,
-  "rows": 22,
+  "rows": 33,
   "layer_order": [
     "cape",
     "hair_back",
@@ -157,6 +157,72 @@
       "row": 21,
       "frames": 4,
       "fps": 8,
+      "loop": true
+    },
+    "aim_side": {
+      "row": 22,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "aim_up": {
+      "row": 23,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "aim_high": {
+      "row": 24,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "aim_down": {
+      "row": 25,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "air_side": {
+      "row": 26,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "air_up": {
+      "row": 27,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "air_high": {
+      "row": 28,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "air_down": {
+      "row": 29,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "air_low": {
+      "row": 30,
+      "frames": 4,
+      "fps": 10,
+      "loop": false
+    },
+    "run_aim": {
+      "row": 31,
+      "frames": 6,
+      "fps": 12,
+      "loop": true
+    },
+    "run_aim_up": {
+      "row": 32,
+      "frames": 6,
+      "fps": 12,
       "loop": true
     }
   }

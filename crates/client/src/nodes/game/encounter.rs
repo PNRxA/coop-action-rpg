@@ -662,6 +662,28 @@ impl Game {
         true
     }
 
+    /// One of our shots met a strikable projectile: it is gone (no deflecting from afar).
+    pub(super) fn enc_shoot_down(&mut self, s: &mut Session, eid: EntityId) -> bool {
+        let Some(key) = s.enc.shots.key_for(eid) else {
+            return false;
+        };
+        let Some(pos) = s.enc.shots.remove(&key) else {
+            return false;
+        };
+        s.send(ClientMsg::Event(GameEvent::ProjectileGone {
+            by: key.0,
+            seq: key.1,
+            struck: true,
+        }));
+        s.combat
+            .fx
+            .bind_mut()
+            .hit_spark(pos, V2::new(0.0, -80.0), false);
+        s.combat.last_fight_t = s.time;
+        godot_print!("[combat] shot down a projectile");
+        true
+    }
+
     /// Per tick on every client: projectiles, boss HUD/music/gate, late-join log.
     pub(super) fn enc_tick(&mut self, s: &mut Session, dt: f32) {
         // Flights.

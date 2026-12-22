@@ -6,7 +6,7 @@ and flags what should never show. `verify.py` runs it on the shipped sheets.
     python3 tools/artgen/doll_check.py --files               # the shipped sheets instead
 
 
-Checks (pixels over all 80 frames):
+Checks (pixels over all 128 frames):
 
 - top / bottom:   skin showing through: filled body pixels of the torso, the arms (as far as the
                   sleeves reach, third field of the TOP row) and the legs (except the parts named

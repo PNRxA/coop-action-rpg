@@ -609,6 +609,18 @@ impl Shooter {
     }
 }
 
+/// The wielded ranged weapon as a bot sees it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Wielded {
+    pub class: WeaponClass,
+    pub quiver: u8,
+    pub capacity: u8,
+    /// 0..1 while drawing; 1 = the special is ready, let go to loose it.
+    pub draw: Option<f32>,
+    /// A press would shoot (or begin to draw) now.
+    pub ready: bool,
+}
+
 // ---------------------------------------------------------------------------------------------
 // Flight
 // ---------------------------------------------------------------------------------------------

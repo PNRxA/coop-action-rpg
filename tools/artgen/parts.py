@@ -12,7 +12,7 @@ import numpy as np
 
 import raster as R
 from redraw import (doll_body, doll_bottoms, doll_capes, doll_face, doll_face_acc, doll_hair, doll_hats, doll_hip,
-                    doll_tide, doll_tops, doll_weapons)
+                    doll_ranged, doll_tide, doll_tops, doll_weapons)
 from redraw.doll_kit import (GOLD, H, PRIMARY, SECONDARY, T, TRIM, W, Canvas, arm, disc, head_frame,  # noqa: F401
                              torso_frame)
 
@@ -29,7 +29,7 @@ VARIANTS = {
     "cape": doll_capes.CAPE, "hair_back": doll_hair.HAIR_BACK, "body": doll_body.BODY, "bottom": doll_bottoms.BOTTOM,
     "top": doll_tops.TOP, "hip": doll_hip.HIP, "face": doll_face.FACE, "mouth": doll_face.MOUTH,
     "brows": doll_face.BROWS, "face_acc": doll_face_acc.FACE_ACC, "hair": doll_hair.HAIR,
-    "headgear": doll_hats.HEADGEAR, "weapon": doll_weapons.WEAPON,
+    "headgear": doll_hats.HEADGEAR, "weapon": doll_weapons.WEAPON + doll_ranged.WEAPON,
 }
 for _layer, _rows in doll_tide.ROWS.items():        # act 5, after the layers' own tables: append new rows there
     VARIANTS[_layer] = VARIANTS[_layer] + _rows
@@ -47,6 +47,16 @@ WEAPON_INFO = [  # class, suggested reach px (from body centre), feel
     ("spear", 38, "long poke"), ("dagger", 20, "very fast"), ("axe", 28, "heavy"),
     ("staff", 30, "magic focus"), ("scythe", 34, "wide arc"),
 ]
+RANGED_INFO = {     # reach = how far the shot carries (godot/data/ranged.json has the real numbers)
+    "bow": (230, "quick, on the move"), "arbalest": (420, "slow, heavy, far"), "sling": (300, "lobbed, bounces"),
+}
+RANGED_RARITY = {33: "common", 34: "common", 35: "common"}      # the plain ones are items like the first eight
+
+
+def weapon_class(num):
+    """Class key of weapon variant `num`: eight melee classes over and over, from 33 on three ranged ones."""
+    k = num - doll_ranged.FIRST
+    return WEAPON_INFO[(num - 1) % 8][0] if k < 0 else doll_ranged.CLASSES[k % 3]
 
 
 def body_slot_map(sk):
@@ -135,7 +145,10 @@ def render_part(layer, vidx, sk, body_cv=None):
         else:
             fn(sk, cv)
         trim_cell(cv)
+        cv.erase(cv.thread & cv.ink & body_cv.drawn)              # a string on the body needs no outline
         cv.erase(disc(sk.hand_f, 1.45) & near)                    # the fingers wrap the grip
+        for at, slot in cv.fingers:                               # also the far hand's, where it holds on
+            cv.erase(disc(at, 1.45) & (body_cv.slot == slot))
         return cv
     fn(sk, cv)
     trim_cell(cv)

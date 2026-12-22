@@ -123,6 +123,10 @@ pub struct MoveInput {
     pub attack_pressed: bool,
     /// Attack held (charging a heavy swing).
     pub attack_held: bool,
+    /// The aiming stance (ranged weapons): feet planted, the direction keys only aim.
+    pub aim: bool,
+    /// The right stick, if pushed: where to shoot (ranged weapons; a unit vector).
+    pub stick: Option<V2>,
 }
 
 /// Collision feedback from the previous `move_and_slide`.
@@ -218,6 +222,14 @@ pub struct Controller {
     pub water: super::tide::Water,
     /// Pause before the next underwater kick.
     kick_t: f32,
+    /// A ranged weapon is wielded: attack belongs to it (`logic/ranged.rs`), nothing swings.
+    pub ranged: bool,
+    /// Its special is drawn and waits for the release.
+    pub drawn: bool,
+    /// Faces this way whatever the feet do (aiming); a dash still goes where it is steered.
+    pub aim_face: Option<i8>,
+    /// Running speed multiplier while drawing.
+    pub aim_speed: f32,
 }
 
 impl Default for Controller {
@@ -267,6 +279,10 @@ impl Controller {
             air: super::wind::AirCurrent::default(),
             water: super::tide::Water::default(),
             kick_t: 0.0,
+            ranged: false,
+            drawn: false,
+            aim_face: None,
+            aim_speed: 1.0,
         }
     }
 
@@ -450,6 +466,12 @@ impl Controller {
         if input.x.abs() > 0.2 && self.attack_t <= 0.0 && self.dash_t <= 0.0 {
             self.facing = if input.x > 0.0 { 1 } else { -1 };
         }
+        if let Some(f) = self.aim_face
+            && !input.dash_pressed
+            && self.dash_t <= 0.0
+        {
+            self.facing = f;
+        }
 
         // Swimming: water deep enough to carry the body. It refreshes air moves like a floor.
         let swimming = self.swimming(contacts);
@@ -490,7 +512,10 @@ impl Controller {
             AttackDir::Side
         };
         let ready = self.charge_t >= p.charge_time;
-        if input.attack_held && self.attack_t <= 0.0 {
+        if self.ranged {
+            self.charge_t = 0.0;
+            self.attack_buffer_t = 0.0;
+        } else if input.attack_held && self.attack_t <= 0.0 {
             self.charge_t += dt;
             ev.charged = !ready && self.charge_t >= p.charge_time;
         } else if !input.attack_held && ready && self.attack_cd <= 0.0 {
@@ -514,9 +539,13 @@ impl Controller {
             self.air.push
         };
         let wade = if swimming { tide::SWIM_SPEED } else { 1.0 };
-        let target =
-            input.x.clamp(-1.0, 1.0) * p.run_speed * self.speed_mul * self.status_speed * wade
-                + push;
+        let target = input.x.clamp(-1.0, 1.0)
+            * p.run_speed
+            * self.speed_mul
+            * self.status_speed
+            * self.aim_speed
+            * wade
+            + push;
         let accel = if contacts.on_floor {
             p.ground_accel
         } else {
@@ -673,7 +702,7 @@ impl Controller {
 
     /// A heavy swing is charged and waiting for the release.
     pub fn charged(&self) -> bool {
-        self.charge_t >= self.params.charge_time
+        self.charge_t >= self.params.charge_time || self.drawn
     }
 
     /// Hitbox of the current swing while it is active, relative to the feet position.
@@ -1519,5 +1548,35 @@ mod tests {
         let mut v = V2::ZERO;
         assert!(c.hurt(10.0, 0.0, &mut v));
         assert!(!c.charged());
+    }
+
+    #[test]
+    fn a_ranged_weapon_never_swings_and_faces_its_aim() {
+        let mut c = Controller {
+            ranged: true,
+            aim_face: Some(-1),
+            aim_speed: 0.5,
+            ..Controller::default()
+        };
+        let mut vel = V2::ZERO;
+        let mut input = MoveInput {
+            x: 1.0,
+            attack_pressed: true,
+            attack_held: true,
+            ..MoveInput::default()
+        };
+        for i in 0..90 {
+            input.attack_held = i < 80;
+            let (v, ev) = c.step(DT, &input, GROUND, vel);
+            vel = v;
+            assert!(ev.attack.is_none() && !ev.charged);
+        }
+        assert_eq!(c.attack_hitbox(V2::ZERO), None);
+        assert_eq!(c.facing, -1, "backs away while it aims");
+        assert!((vel.x - 60.0).abs() < 1.0, "{vel:?}");
+        // A dash goes where the feet want to.
+        input.dash_pressed = true;
+        let (v, _) = c.step(DT, &input, GROUND, vel);
+        assert!(v.x > 200.0);
     }
 }
