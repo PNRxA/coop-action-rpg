@@ -17,7 +17,7 @@ use coop_protocol::{
 use godot::prelude::*;
 
 use super::{Game, Session, now_secs};
-use crate::logic::custody::{self, AskError, Receive};
+use crate::logic::custody::{self, AskError, Fetch, Receive};
 use crate::logic::identity::{self, Found};
 use crate::logic::items::Item;
 
@@ -157,7 +157,16 @@ impl Game {
                     _ => {}
                 }
             }
-            ServerMsg::WorldPage(page) => s.store.page = Some(page),
+            ServerMsg::WorldPage(page) => {
+                s.store.page = Some(page);
+                self.lodging_page_arrived(s);
+            }
+            ServerMsg::StoredLodging {
+                owner,
+                name,
+                layout,
+                reason,
+            } => self.lodging_on_stored(s, owner, &name, layout, reason),
             _ => {}
         }
     }
@@ -263,38 +272,20 @@ impl Game {
     /// Fetches the parcels waiting for us, one after another.
     fn store_fetch(&mut self, s: &mut Session) {
         let me = Place::Player(s.store.who);
-        if s.store.who.is_none() || !s.store.info.works() || !s.store.waiting.is_empty() {
+        if s.store.who.is_none() || !s.store.info.works() {
             return;
         }
-        let asked = |held: u64, c: &crate::logic::character::Character| {
-            c.coop
-                .custody
-                .open
-                .iter()
-                .any(|o| matches!(o.req.op, StoreOp::Take { held: h, .. } if h == held))
+        let shelf = s.store.shelves.get(&me).map_or(&[][..], Vec::as_slice);
+        let behind = !s.store.waiting.is_empty();
+        let held = match custody::next_parcel(&self.character, shelf, behind) {
+            Fetch::Take(held) => held,
+            Fetch::NoRoom => return self.store_no_room(s),
+            Fetch::Nothing => {
+                s.store.told_no_room &= behind;
+                return;
+            }
         };
-        let Some(next) = s
-            .store
-            .shelves
-            .get(&me)
-            .and_then(|v| v.iter().find(|h| !asked(h.id, &self.character)))
-            .cloned()
-        else {
-            return;
-        };
-        let mut bag = self.character.bag.clone();
-        if custody::unpack(&next.goods)
-            .into_iter()
-            .any(|it| bag.add(it).is_err())
-        {
-            self.store_no_room(s);
-            return;
-        }
-        let op = StoreOp::Take {
-            from: me,
-            held: next.id,
-        };
-        if let Err(e) = self.store_ask(s, &[], 0, op) {
+        if let Err(e) = self.store_ask(s, &[], 0, StoreOp::Take { from: me, held }) {
             godot_print!("[store] can't fetch a parcel: {e}");
         }
     }
@@ -311,10 +302,7 @@ impl Game {
             for d in std::mem::take(&mut s.store.waiting) {
                 self.store_deliver(s, d);
             }
-            if s.store.waiting.is_empty() {
-                s.store.told_no_room = false;
-                self.store_fetch(s);
-            }
+            self.store_fetch(s);
         }
         if s.net.is_none() || self.character.coop.custody.open.is_empty() {
             s.store.again_t = AGAIN_SECS;
@@ -333,6 +321,9 @@ impl Game {
     fn store_answered(&mut self, s: &mut Session, op: &StoreOp, give: &Goods, a: &StoreAnswer) {
         let _ = give;
         match (op, a) {
+            (StoreOp::Put { to, tag, note }, _) if tag.starts_with("lodge/") => {
+                self.lodging_answered(s, to, tag, note, a);
+            }
             (StoreOp::Put { .. }, StoreAnswer::Refused(_)) => {
                 s.toast("The server had no place for it: it is back in your bag");
             }
@@ -347,6 +338,9 @@ impl Game {
 
     /// A delivery is in the character (not saved yet: that follows, with whatever changes here).
     fn store_received(&mut self, s: &mut Session, d: &Delivery, items: &[Item]) {
+        if d.tag.starts_with("lodge/") {
+            self.lodging_received(s, d);
+        }
         if d.tag == "gift" && d.from != s.store.who {
             let what = match (items.len(), d.goods.coins) {
                 (0, c) => format!("{c} coins"),

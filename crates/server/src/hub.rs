@@ -1144,13 +1144,14 @@ impl Hub {
         let known = k.core.players.get(&owner);
         let layout = k.rooms.get(&owner);
         // The door's own rule (`LodgingLayout::door`): 0 open, 1 for those who have shared a
-        // zone with the owner, 2 closed.
+        // zone with the owner, 2 closed. The reasons are those of `LodgingMsg::Refused`: 0
+        // closed, 1 party only.
         let (layout, reason) = match (known, layout) {
             (Some(p), Some(l)) => match l.door {
                 0 => (Some(l.clone()), 0),
                 1 if p.met.contains(&me) || owner == me => (Some(l.clone()), 0),
                 1 => (None, 1),
-                _ => (None, 2),
+                _ => (None, 0),
             },
             _ => (None, 255),
         };

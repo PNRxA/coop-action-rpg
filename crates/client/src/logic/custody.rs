@@ -14,7 +14,7 @@
 //! So whenever this side dies, its save tells which side has the goods; the server's half of the
 //! bargain is that it carries out a request once and repeats a delivery until it is confirmed.
 
-use coop_protocol::{Delivery, Goods, StoreAnswer, StoreInfo, StoreOp, StoreReq};
+use coop_protocol::{Delivery, Goods, Held, StoreAnswer, StoreInfo, StoreOp, StoreReq};
 use serde::{Deserialize, Serialize};
 
 use super::character::Character;
@@ -213,6 +213,44 @@ pub fn on_answer(c: &mut Character, id: u64, answer: &StoreAnswer) -> Option<Ope
         give_back(c, &o.req.give);
     }
     Some(o)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fetch {
+    Take(u64),
+    /// Something is waiting, but the bag has no room for any of it.
+    NoRoom,
+    Nothing,
+}
+
+/// The next parcel to fetch of those lying there for us, oldest first. One that needs no room (a
+/// note without goods) never waits behind one that does. `behind`: a delivery already waits for
+/// room, so nothing else that needs any is fetched.
+pub fn next_parcel(c: &Character, parcels: &[Held], behind: bool) -> Fetch {
+    let mut no_room = false;
+    for h in parcels {
+        let asked = c
+            .coop
+            .custody
+            .open
+            .iter()
+            .any(|o| matches!(o.req.op, StoreOp::Take { held, .. } if held == h.id));
+        if asked {
+            continue;
+        }
+        let items = unpack(&h.goods);
+        let mut bag = c.bag.clone();
+        if !items.is_empty() && (behind || items.into_iter().any(|it| bag.add(it).is_err())) {
+            no_room = true;
+            continue;
+        }
+        return Fetch::Take(h.id);
+    }
+    if no_room {
+        Fetch::NoRoom
+    } else {
+        Fetch::Nothing
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

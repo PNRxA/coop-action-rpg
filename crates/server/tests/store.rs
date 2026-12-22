@@ -576,6 +576,20 @@ async fn a_lodging_opens_to_visitors_while_its_owner_is_away() {
     let page = friend.page().await;
     let ann = page.players.iter().find(|p| p.who == aid).unwrap();
     assert!(ann.lodging && !ann.online);
+    // A closed door: the reason is the one an owner's own client gives. Someone without a room.
+    let mut a = Client::join(&s, 1).await;
+    a.send(ClientMsg::KeepLodging(room(2))).await;
+    a.settled().await;
+    assert_eq!(knock(&mut friend).await, (None, 0), "closed");
+    let owner = stranger.welcome.who;
+    friend.send(ClientMsg::KnockStored { owner }).await;
+    let none = friend
+        .until(|m| match m {
+            ServerMsg::StoredLodging { layout, reason, .. } => Some((layout, reason)),
+            _ => None,
+        })
+        .await;
+    assert_eq!(none, (None, 255), "no room");
     s.stop().await;
 }
 
