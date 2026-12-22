@@ -71,6 +71,8 @@ pub(super) struct PilotOpts {
     /// `--pilot-sweep=SECS`: outside the trials, hunt every foe of the zone for this long
     /// (or until a boss falls), then report and quit.
     pub sweep: Option<f32>,
+    /// `--pilot-perch=X,Y`: fight bosses with a ranged weapon from this standing place.
+    pub perch: Option<V2>,
     pub reversed: bool,
 }
 
@@ -99,6 +101,7 @@ impl PilotOpts {
             limit: arg("--pilot-limit=").and_then(|v| v.parse().ok()),
             quit: a.iter().any(|x| x == "--pilot-quit"),
             sweep: arg("--pilot-sweep=").and_then(|v| v.parse().ok()),
+            perch: super::pilot_ranged::perch(arg("--pilot-perch=")),
             reversed: a.iter().any(|x| x == "--pilot-roles-reversed"),
         })
     }
@@ -518,6 +521,7 @@ impl Game {
                 ids.push(boss.id);
                 return Order {
                     fight: Fight::Only(ids),
+                    perch: run.opts.perch,
                     ..Default::default()
                 };
             }

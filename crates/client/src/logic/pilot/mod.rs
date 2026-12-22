@@ -226,6 +226,8 @@ pub struct Order {
     pub no_attack: bool,
     /// Don't chase a foe out of this circle (the lantern's light): wait for it at the edge.
     pub leash: Option<(V2, f32)>,
+    /// A shooter fights from this very spot (a ledge a boss may not get to).
+    pub perch: Option<V2>,
 }
 
 /// Keys to hold this frame (the node turns changes into press / release events).
@@ -673,7 +675,7 @@ impl Pilot {
             && !self.ignored.iter().any(|(id, _)| *id == t.id)
         {
             let mut fk = if archer {
-                self.shoot(v, nav, &t, &foes, rooted)
+                self.shoot_from(v, nav, &t, &foes, rooted, o.perch)
             } else {
                 self.engage(v, nav, &t)
             };

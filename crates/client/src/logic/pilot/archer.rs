@@ -268,6 +268,28 @@ impl Pilot {
         k.attack |= held && self.archer.drawing && self.last.attack;
     }
 
+    /// [`Self::shoot`], from `perch` if the order names one (back up there after every dodge).
+    pub(super) fn shoot_from(
+        &mut self,
+        v: &View,
+        nav: &mut Nav,
+        t: &Foe,
+        foes: &[Foe],
+        rooted: bool,
+        perch: Option<V2>,
+    ) -> Keys {
+        let Some(p) = perch.filter(|_| !t.hidden) else {
+            return self.shoot(v, nav, t, foes, rooted);
+        };
+        let up = (p.x - v.feet.x).abs() < 24.0 && (p.y - v.feet.y).abs() < 60.0;
+        if up || self.mover.no_route {
+            return self.shoot(v, nav, t, foes, true);
+        }
+        let mut k = self.go(v, nav, p, 10.0).0;
+        self.keep_draw(v, &mut k);
+        k
+    }
+
     /// Fights `t` with the weapon in hand. `rooted`: a boss's move is being waited out, stay put.
     pub(super) fn shoot(
         &mut self,

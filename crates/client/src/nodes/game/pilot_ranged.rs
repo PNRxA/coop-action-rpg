@@ -12,6 +12,13 @@ use crate::logic::pilot::{Arms, Stats, preset};
 use crate::logic::ranged::{self, Tune};
 use crate::logic::stats::WeaponClass;
 
+/// `X,Y` of `--pilot-perch`.
+pub(super) fn perch(arg: Option<String>) -> Option<V2> {
+    let v = arg?;
+    let (x, y) = v.split_once(',')?;
+    Some(V2::new(x.parse().ok()?, y.parse().ok()?))
+}
+
 impl Game {
     /// The typical character of `level`, with `--weapon` the one who plays that weapon.
     pub(super) fn pilot_typical(&mut self, level: u16) {
