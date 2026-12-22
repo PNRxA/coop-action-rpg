@@ -23,11 +23,11 @@ COLD = K.ramp("1c1e33", "28344a", "3c5160", "5d7476", "85988c", "aeb9a2")      #
 
 STONES = {
     "far_foot": ((23, 40.4), (32, 40), (34, 42.4), (35, 47), (23, 47)),
-    "near_foot": ((11.6, 41), (13, 39.6), (22, 40.2), (24, 43), (24, 47), (9.6, 47), (10, 43.4)),
-    "hip": ((9.6, 37.4), (12, 34.8), (30, 34.2), (34, 36), (34, 39), (30, 41.4), (12, 41.6), (10, 40)),
-    "belly": ((13.4, 30), (28, 29), (31, 31), (30.4, 35), (15, 36), (13, 34)),
-    "chest": ((7.6, 26), (9, 22), (13.6, 18.4), (22, 16.8), (28, 18), (31.4, 22.4), (30.6, 27.6), (26.4, 30.8),
-              (11.4, 31.6), (8, 29.6)),
+    "near_foot": ((13, 41), (14.2, 39.6), (22, 40.2), (24, 43), (24, 47), (11.4, 47), (11.6, 43.4)),
+    "hip": ((11, 37.4), (13.2, 34.8), (30, 34.2), (34, 36), (34, 39), (30, 41.4), (13, 41.6), (11.4, 40)),
+    "belly": ((14, 30), (28, 29), (31, 31), (30.4, 35), (15, 36), (13.6, 34)),
+    "chest": ((10, 27), (11.2, 23), (15, 19.8), (22, 18.4), (28, 19.4), (31.4, 23.4), (30.6, 28), (26.4, 30.8),
+              (13, 31.6), (10.4, 30)),
     "jaw": ((23, 18.4), (33, 18), (34, 20.4), (31.6, 23.6), (25, 23.8), (22.4, 21.4)),
     "brow": ((18.4, 13.6), (20.6, 11.4), (31, 11), (35.4, 12.4), (36, 15), (33.4, 16.6), (21, 17), (18.4, 15.8)),
     "crown": ((22.4, 8.4), (24.4, 6.2), (28.6, 6), (31, 8), (30.6, 11), (23, 11.4)),
@@ -40,6 +40,7 @@ BASE = {"far_foot": 3, "near_foot": 3, "hip": 2, "belly": 2, "chest": 2, "jaw": 
 STRATA = {"near_foot": ((10, 44), (17, 44)), "hip": ((12, 38.6), (24, 38)), "arm": ((15, 30), (20, 30)),
           "chest": ((20, 28), (22, 25.6), (21, 24), (23, 21.6))}
 HEAD = ("jaw", "brow", "crown")
+STOOP = 5               # how far the head hangs below where its stones are written down
 CENTRE = {k: (sum(x for x, _ in v) / len(v), sum(y for _, y in v) / len(v)) for k, v in STONES.items()}
 
 
@@ -78,8 +79,9 @@ class Pose:
     """lean: degrees about the ground point, dy: the stack above the feet sinks by it. Any stone may
     get its own (dx, dy, degrees); `head` moves the three stones of the head together."""
 
-    def __init__(self, lean=0.0, dy=0.0, dx=0.0, head=(0, 0, 0), pivot=(21, 44), **shift):
-        self.lean, self.dx, self.dy, self.head, self.pivot, self.shift = lean, dx, dy, head, pivot, shift
+    def __init__(self, lean=0.0, dy=0.0, dx=0.0, head=(0, 0, 0), pivot=(21, 44), stoop=STOOP, **shift):
+        self.lean, self.dx, self.dy, self.pivot, self.shift = lean, dx, dy, pivot, shift
+        self.head = (head[0], head[1] + stoop, head[2])
 
     def at(self, name, pts):
         """Points given beside stone `name` in the idle pose -> where they are now."""
@@ -130,9 +132,9 @@ def head(s, p, look):
 
 def sash(s, p, sway=0.0, lift=0.0):
     """The scrap of prayer cloth knotted round the chest: a tail behind the back."""
-    a, b, c, d = p.at("chest", [(13, 22), (9.6, 27), (9.8, 24), (14, 27.4)])
-    tail = s.blob((a, (a[0] - 4, a[1] + 1), (b[0] - 3 - sway * 0.6, b[1] + 1 - lift * 0.5),
-                   (b[0] - 3.6 - sway, b[1] + 9 - lift), (b[0] - 1.4 - sway, b[1] + 7.6 - lift),
+    a, b, c, d = p.at("chest", [(14, 22.6), (11.4, 27), (11.6, 24.4), (15, 27.4)])
+    tail = s.blob((a, (a[0] - 3, a[1] + 1), (b[0] - 2.4 - sway * 0.6, b[1] + 1 - lift * 0.5),
+                   (b[0] - 3 - sway, b[1] + 9 - lift), (b[0] - 1.4 - sway, b[1] + 7.6 - lift),
                    (b[0] + 0.6 - sway * 0.8, b[1] + 10 - lift), (b[0] + 1.6, b[1] + 3), d))
     add(s, tail)
     s.put(tail, ROSE[2])
@@ -217,7 +219,7 @@ def idle(i):
     b = (0, 0, 1, 1)[i]
     late = (1, 0, 0, 1)[i]
     p = Pose(chest=(0, b, 0), arm=(0, b, 0), fore=(0, late, 0), head=(0, late, 0))
-    return warden(p, dict(at=(32.5, 32 + late), rx=7.6, ry=10.6, start=20), hand=(25.4, 34 + late),
+    return warden(p, dict(at=(31.6, 34.6 + late * 0.8), rx=7.2, ry=9.8, start=20), hand=(24.8, 35 + late),
                   sway=(0, 0.6, 1.2, 0.6)[i])
 
 
@@ -229,33 +231,33 @@ def walk(i):
     p = Pose(near_foot=(step[0], -lift[0], 0), far_foot=(step[1], -lift[1], 0),
              belly=(round(rock), b, 0), chest=(round(-rock), b, 0), head=(round(K.wave(i, 6, 0.2)), b, 0),
              arm=(round(-rock), b, 0), fore=(0, b, 0))
-    return warden(p, dict(at=(32.5, 32 + b), rx=7.6, ry=10.6, start=20), hand=(25.4, 34 + b),
-                  sway=1.5 + K.wave(i, 6, 0.3))
+    return warden(p, dict(at=(31.6, 34.6 + b * 0.8), rx=7.2, ry=9.8, start=20), hand=(24.8, 35 + b),
+                  sway=1.0 + K.wave(i, 6, 0.3))
 
 
 def frames():
-    wind = [warden(Pose(lean=-4, dy=1, head=(-1, 2, 0), fore=(2, -4, -20), arm=(1, -1, -10)),
-                   dict(at=(31.5, 26.5), rx=8.4, ry=10.4, heat=1, start=80), "on", (25, 27.4), 0),
-            warden(Pose(lean=-9, dy=2, head=(-2, 4, 6), fore=(2, -8, -50), arm=(1, -3, -20)),
-                   dict(at=(30, 18.5), rx=9.4, ry=10.2, heat=2, start=140), "hot", (22.6, 22), 1.0),
-            warden(Pose(lean=-12, dy=3, belly=(0, 1, 0), chest=(-1, 2, 0), head=(-3, 7, 10), fore=(1, -11, -70),
+    wind = [warden(Pose(lean=-4, dy=1, head=(-1, 0, 0), fore=(2, -4, -20), arm=(1, -1, -10)),
+                   dict(at=(31, 29), rx=8.2, ry=10, heat=1, start=80), "on", (24.6, 29.4), 0),
+            warden(Pose(lean=-9, dy=2, head=(-2, 0, 6), fore=(2, -8, -50), arm=(1, -3, -20)),
+                   dict(at=(30, 20.5), rx=9, ry=9.6, heat=2, start=140), "hot", (22.8, 23), 0),
+            warden(Pose(lean=-12, dy=3, belly=(0, 1, 0), chest=(0, 2, 0), head=(-1, 3, 10), fore=(1, -11, -70),
                         arm=(-1, -4, -20)),
-                   dict(at=(28, 14), rx=10.2, ry=10.2, heat=3, start=200), "hot", (19.4, 19.4), -1.0, 2)]
+                   dict(at=(28, 16), rx=9.6, ry=9.6, heat=3, start=200), "hot", (20, 21), -1.6, 3)]
     shove = [warden(Pose(lean=20, dx=2, head=(-3, 0, -14), near_foot=(-4, 0, 0), far_foot=(2, 0, 0), fore=(5, -2, 0),
                          arm=(3, 0, 0)),
-                    dict(at=(39, 30.4), rx=6.0, ry=12, deg=8, heat=3, start=100), "hot", (32, 32), 4, 7),
+                    dict(at=(38.4, 32), rx=6.0, ry=11.4, deg=8, heat=3, start=100), "hot", (31.6, 33), 3, 7),
              warden(Pose(lean=12, dx=1, head=(-2, 0, -8), near_foot=(-3, 0, 0), far_foot=(2, 0, 0), fore=(5, -1, 0),
                          arm=(3, 0, 0)),
-                    dict(at=(36.6, 31), rx=6.4, ry=11.6, deg=3, heat=2, start=140), "on", (31, 33), 5, 4)]
+                    dict(at=(36, 33), rx=6.4, ry=11, deg=3, heat=2, start=140), "on", (30.4, 34), 4, 4)]
     low = dict(rx=9.0, ry=3.6, heat=0)
-    rec = [warden(Pose(lean=8, dy=1, head=(1, 3, 10), fore=(2, 3, 30), arm=(0, 2, 0)),
+    rec = [warden(Pose(lean=8, dy=1, head=(1, 0, 10), fore=(2, 3, 30), arm=(0, 2, 0)),
                   dict(low, at=(36, 41.6)), "dim", (27, 38.6), 1),
-           warden(Pose(lean=8, dy=2, chest=(0, 1, 0), head=(1, 5, 14), fore=(2, 3, 30), arm=(0, 3, 0)),
+           warden(Pose(lean=8, dy=2, chest=(0, 1, 0), head=(1, 1, 14), fore=(2, 3, 30), arm=(0, 3, 0)),
                   dict(low, at=(36, 42)), "dim", (27, 40), 0),
-           warden(Pose(lean=5, dy=1, head=(1, 3, 8), fore=(2, 3, 30), arm=(0, 2, 0)),
+           warden(Pose(lean=5, dy=1, head=(1, 0, 8), fore=(2, 3, 30), arm=(0, 2, 0)),
                   dict(low, at=(36, 42)), "dim", (27, 39.4), 0)]
-    hurt = [warden(Pose(lean=-9, belly=(1, 0, 0), chest=(-1, 0, -4), head=(-2, -1, -12)),
-                   dict(at=(33, 34), rx=7.0, ry=10.4, deg=12, heat=0), "out", (26, 35), 1, 0)]
+    hurt = [warden(Pose(lean=-9, belly=(1, 0, 0), chest=(-1, 0, -4), head=(-2, -2, -12)),
+                   dict(at=(33, 35), rx=7.0, ry=9.8, deg=12, heat=0), "out", (26, 35), 1, 0)]
     return {"idle": [idle(i) for i in range(4)], "walk": [walk(i) for i in range(6)], "windup": wind, "shove": shove,
             "recover": rec, "hurt": hurt, "death": deaths()}
 
@@ -273,7 +275,7 @@ def heap(place, shard, lie):
     s = K.Spr(CELL)
     ground = s.rect(0, 0, CELL, 46)
     for name, (x, y, deg) in place.items():
-        p = Pose(**{name: (x - CENTRE[name][0], y - CENTRE[name][1], deg)})
+        p = Pose(stoop=0, **{name: (x - CENTRE[name][0], y - CENTRE[name][1], deg)})
         m = p.stone(s, name, COLD if name == "far_foot" else SAND)
         if name == "chest":
             band(s, p, m)
@@ -288,29 +290,29 @@ def heap(place, shard, lie):
 
 def deaths():
     """The cairn comes down stone by stone; the ward breaks on the floor."""
-    out = [warden(Pose(lean=-6, dy=1, hip=(1, 0, 0), belly=(4, 0, 8), chest=(-3, 0, -10), head=(-1, -1, -20),
+    out = [warden(Pose(lean=-6, dy=1, hip=(1, 0, 0), belly=(4, 0, 8), chest=(-3, 0, -10), head=(-1, -3, -20),
                        crown=(-2, -2, -20), arm=(-1, 1, 0), fore=(1, 2, 20)),
-                  dict(at=(35, 34), rx=7.0, ry=10.4, deg=16, heat=0), "out", None, 0, 3)]
+                  dict(at=(34, 35.4), rx=7.0, ry=9.8, deg=16, heat=0), "out", None, 0, 3)]
     s = K.Spr(CELL)             # the stack slides apart, the ward cracks on its rim
     p = Pose(near_foot=(-2, 0, 0), far_foot=(2, 0, 0), hip=(1, 1, 4), belly=(3, 3, 14), chest=(-2, 6, -20),
-             head=(3, 5, 26), crown=(5, -3, 40), arm=(-3, 8, -40))
+             head=(3, 2, 26), crown=(5, -3, 40), arm=(-3, 8, -40))
     for name in ("far_foot", "near_foot", "hip", "belly"):
         p.stone(s, name, COLD if name == "far_foot" else SAND)
     band(s, p, p.stone(s, "chest"))
     head(s, p, "out")
     p.stone(s, "arm")
-    half(s, (35, 37), 20, -1)
-    half(s, (38.4, 36.4), 34, 1)
+    half(s, (34, 37), 20, -1)
+    half(s, (37, 36.6), 34, 1)
     out.append(s)
     out.append(heap({"far_foot": (32, 43, 0), "hip": (22, 43, 3), "belly": (28, 38, 20), "jaw": (36, 36, 60),
                      "near_foot": (11, 43.4, -4), "chest": (16, 34, -28), "brow": (29, 29, 30), "crown": (38, 24, 80)},
-                    ((37, 43), 70, -1), ((12, 43), 100, 1, 7, 8)))
+                    ((35, 43), 70, -1), ((13, 43), 100, 1, 7, 8)))
     for k in (0, 1):
         out.append(heap({"far_foot": (31, 43, 0), "jaw": (24, 32 + k, -24), "belly": (26, 41, 10),
-                         "chest": (15, 38 + k, -10),
-                         "near_foot": (28, 42.6, 6), "brow": (32, 35.4 + k, 24), "crown": ((42, 34, 120),
-                                                                                           (42.4, 43, 176))[k]},
-                        ((33, 46 + k), 84, -1, 6.6, 7), ((8, 46 + k), 100, 1, 6.4, 6)))
+                         "chest": (16, 38 + k, -10),
+                         "near_foot": (28, 42.6, 6), "brow": (32, 35.4 + k, 24), "crown": ((40, 34, 120), (40, 43,
+                                                                                                           176))[k]},
+                        ((32, 46 + k), 84, -1, 6.6, 7), ((10, 46 + k), 100, 1, 6.4, 6)))
     return out
 
 

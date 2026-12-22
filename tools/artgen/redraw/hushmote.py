@@ -41,10 +41,12 @@ CRACKED = ("...aaaka...",
            ".baackcca..",
            "..bkkaaa...")
 LONG = ("...aaaaa..",
-        ".aaccccca.",
-        "aaccwwkwka",
-        "aaccwwkwka",
-        ".bacccccc.",
+        ".aaacccca.",
+        "aaacwwwwca",
+        "aaccwkwkwa",
+        "aaccwkwkwa",
+        "baaacwwwca",
+        ".baaaccca.",
         "..bbbaa...")
 SAD = ("..aaaaa..",
        ".aaaaaaa.",
@@ -87,10 +89,10 @@ def deaths():
 
 def frames():
     fly = [mote(BODY, 4, 4 - (0, 1, 1, 0)[i], ((7, 8), (5.0, 4.6), tip))
-           for i, tip in enumerate(((2.6, 2.6), (3.4, 1.6), (5.6, 1.6), (4.4, 2.6)))]
+           for i, tip in enumerate(((3.4, 3.4), (3.8, 2.6), (5.6, 2.6), (4.4, 3.4)))]
     wind = [mote(SWOLLEN, 3, 4, ((7, 8), (5.4, 5.0), (3.2, 2.8))), mote(SWOLLEN, 3, 3, ((7, 8), (6, 5.0), (6.4, 2.6)))]
-    dart = [mote(LONG, 5, 5, ((8, 7), (4, 6.4), (1.2, 5.2)), ((8, 9), (5, 9.4), (3.0, 10.6))),
-            mote(LONG, 5, 5, ((8, 7), (5, 6.4), (3.0, 4.6)), ((8, 9), (4, 9.4), (1.2, 9.8)))]
+    dart = [mote(LONG, 4, 4, ((8, 7.4), (4.6, 6.8), (2.6, 5.4))),
+            mote(LONG, 4, 4, ((8, 7.8), (4.6, 8.4), (2.6, 9.4)))]
     hurt = [mote(SAD, 3, 6, ((8, 9), (10.6, 5.4), (13.4, 4.4)))]
     return {"fly": fly, "windup": wind, "dart": dart, "hurt": hurt, "death": deaths()}
 

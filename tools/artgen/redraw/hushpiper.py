@@ -79,6 +79,19 @@ def layer(s, neck, shape, sway=0.0, flare=0.0, up=0.0, sh=0.0):
     return m
 
 
+def tidy(s):
+    """Single stray pixels take the commonest colour around them. Eyes, pipe holes and ink stay."""
+    a = s.rgba.copy()
+    keep = [tuple(c) for c in (C, HOT, WISP[3], B[0], K.INK)]
+    for y in range(1, s.h - 1):
+        for x in range(1, s.w - 1):
+            c = tuple(a[y, x])
+            near = [tuple(a[y + j, x + i]) for j in (-1, 0, 1) for i in (-1, 0, 1) if (i or j) and a[y + j, x + i, 3]]
+            if c[3] and c not in keep and c not in near:
+                near = [n for n in near if n not in keep] or [K.INK]
+                s.rgba[y, x] = max(sorted(set(near)), key=near.count)
+
+
 def feet(s, a, b):
     for x, y, tone in ((b[0], b[1], 1), (a[0], a[1], 2)):
         m = s.rect(x - 1, 34, x, y) | s.rect(x - 1, y - 1, x + 2, y)
@@ -88,7 +101,7 @@ def feet(s, a, b):
 
 def hood(s, at, deg=0.0, tail=0.0):
     p = lambda *q: K.xform(q, at, deg)
-    m = s.blob(p((5.0, -5.4), (1.0, -8.2), (-3.4, -7.4), (-8.4 - tail * 0.3, -6.4 + tail), (-11.4, -2.6 + tail * 1.6),
+    m = s.blob(p((5.0, -5.0), (1.0, -7.4), (-3.4, -6.8), (-7.6 - tail * 0.3, -6.0 + tail), (-10, -2.4 + tail * 1.6),
                  (-7.8, -2.6 + tail * 0.8), (-5.8, 1.0), (-5.6, 5.0), (0, 6.4), (5.2, 4.6), (5.8, 0)))
     add(s, m, PLUME[0])
     s.put(m, PLUME[1])
@@ -176,13 +189,15 @@ def piper(neck=(19.6, 17), head=(0, 0), tilt=0.0, sway=(0, 0, 0), flare=(0, 0, 0
         pipe(s, at, deg, length, lit)
         arm(s, *far)
     arm(s, (x - 2.6, y + 4.4), q(hold[1]), bend[1])
+    tidy(s)
     return s
 
 
 def idle(i):
     b, late = (0, 0, 1, 1)[i], (1, 0, 0, 1)[i]
     w = K.wave(i, 4)
-    return piper((19.6, 16 + b), (0, late - b), sway=(w, K.wave(i, 4, 0.25), 0), at=(26, 18.6 + late), deg=64,
+    return piper((19.4, 18 + b), (0.4, 0.8 + late - b), sway=(w, K.wave(i, 4, 0.25), 0), at=(25.6, 21.4 + late),
+                 deg=70, length=17.6,
                  tail=late * 0.8)
 
 
@@ -190,8 +205,8 @@ def walk(i):
     b = (0, 1, 0, 0, 1, 0)[i]
     fx = ((14, 26), (17, 23), (21, 19), (25, 15), (22, 18), (18, 22))[i]
     fy = ((38, 38), (38, 36), (38, 37), (38, 38), (36, 38), (37, 38))[i]
-    return piper((20.6, 17 + b), (1, 0), 6, sway=(-2.4 + K.wave(i, 6), -2.0 + K.wave(i, 6, 0.17), -1),
-                 at=(26.8, 18.6 + b), deg=68 + K.wave(i, 6, 0.2, 3), foot=((fx[0], fy[0]), (fx[1], fy[1])),
+    return piper((19.8, 18.4 + b), (1, 0.8), 6, sway=(-1.2 + K.wave(i, 6), -1.0 + K.wave(i, 6, 0.17), -1),
+                 at=(26.4, 21.4 + b), deg=72 + K.wave(i, 6, 0.2, 3), foot=((fx[0], fy[0]), (fx[1], fy[1])), length=17,
                  tail=-1.0 + K.wave(i, 6, 0.3))
 
 
@@ -251,6 +266,7 @@ def deaths():
             layer(s, neck, shape, 0, f, u)
         pipe(s, at, deg)
         mask(s, mk, "shut")
+        tidy(s)
         out.append(s)
     return out
 
