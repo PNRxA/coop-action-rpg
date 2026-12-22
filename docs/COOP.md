@@ -43,6 +43,13 @@ others return once nobody can see the spot, or when the zone has emptied. Detail
 - Long names are cut to fit (`~`): party rows show `Name C12` (Combat level) and the bearing;
   the top-right line cuts the world code to 12 characters.
 
+## Companions
+
+Everyone sees everyone's companion with its name, colours and accessory, late joiners included (it is
+part of the appearance the relay hands out). Perks act on their owner's own drops and harvests only,
+so nothing is counted twice. Names show with their owner's nameplate; Settings -> Video can hide other
+players' companions. Details: [COMPANIONS.md](COMPANIONS.md#co-op).
+
 ## Pings
 
 Tap **Ping** (G / LB) for "here" ("help" while downed); hold it for the **ping wheel**: here

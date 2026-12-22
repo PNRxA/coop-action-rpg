@@ -12,7 +12,9 @@ PAD_CELL = 14
 HUD_ICONS = ["coin", "points", "fury", "solo", "online", "connecting", "host", "zone", "offline", "chat", "potion"]
 EMOTE_ART = ["wave", "heart", "laugh", "cheer", "thumbs", "question", "alert", "sad", "angry", "sleepy",
              # round 3: emotes that pose the body (sit, lean, dance) and the group photo
-             "sit", "lean", "dance", "photo"]
+             "sit", "lean", "dance", "photo",
+             # companions: call yours over
+             "call"]
 EMOTE_CELL = 18
 SINGLES = {"chat_bubble": [12, 12], "chat_tail": [7, 5], "wheel_slot": [24, 24], "wheel_slot_active": [24, 24],
            "title_logo": [236, 84]}

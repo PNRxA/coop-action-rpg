@@ -1171,6 +1171,7 @@ impl Game {
                     }
                 }
                 Note::Completed(q) => {
+                    self.companion_deed(s, crate::logic::companion::Deed::Quest);
                     let Some(def) = cat.quest(&q) else { continue };
                     godot_print!("[quest] complete {q}");
                     s.quests.hud.banner("Quest complete", &def.name, 3.5);

@@ -22,11 +22,11 @@ piece, dye, pose and companion live.
 | Hip / held (`hip`) | 16 | pouches, a belt lantern, a tome, a creel, a bottle bandolier... |
 | Weapon skins | 24 (+8 base) melee, 6 (+15 for the five tiers) ranged | themed skins per weapon class: Mossbound, Geode, and for melee Cinderforged (ranged: the look of tier III) |
 | Dye patterns | 6 | stripes, checks, pinstripes, dots, diamonds, hem band |
-| Companions | 12 | glow-moth, pot-lid crab, spark, moss sprite, lantern jelly, pebble snail, ember newt, ink bat, breath wisp, fathom ray, drowned light, ferry crab |
+| Companions | 20 | 4 colours each, 6 accessories, bonding: [COMPANIONS.md](COMPANIONS.md) |
 | Idle stances | 3 | |
 | Nameplate badges | 24 | outfit codes hold numbers up to 31 |
 | Title styles | 9 (+ plain) | colours of the title under your name; outfit codes hold numbers up to 15 |
-| Emotes | 14 | wave, cheer, sit, lean, dance and the group photo move the whole body |
+| Emotes | 15 | wave, cheer, sit, lean, dance and the group photo move the whole body |
 
 Themed **sets** (18): one per biome (Mossbound, Geode, Cinderforged), boss (Lantern Colossus,
 Kilnwraith), production / gathering skill (Delver, Forager, Angler, Scrounger, Hearth Cook,
@@ -79,6 +79,7 @@ catalogue entry has a `source`.
 | `quest` | story and side quests (Lamplighter, Mender, Cartographer and Foundry Hand pieces, the stripes pattern, the glow-moth) |
 | `bounty` | bounties completed (the Warden set, boss greaves) |
 | `compendium` | compendium counts (looks unlocked, zones found, enemy kinds) |
+| `catch`, `event` | companions only: hooked while fishing in a biome; a world event seen through |
 | `craft` | tailoring recipes at the forge, the still and the kitchen (`crates/client/data/recipes.json`, category *Tailoring*) |
 | `drop` | rare finds on kills in a biome (Mossbound in the ruins, Geode in the caverns, Gloam Wings in the Cinderworks, Windwarden in the Galewell, Saltworn in the Slackwater), one at a time |
 | `shop` | Pell's cosmetics stock: six pieces a day, the same for the whole party (shared day) |
@@ -98,8 +99,8 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
   (forge, kitchen, still, camp-fire) show you hammering.
 - **Group photo** (emote wheel): everyone within ~10 tiles strikes a pose and each client saves a
   screenshot to `user://screenshots/photo_<time>.png`.
-- **Companions** follow their owner (fliers hover, walkers trot at your feet), carry a name, some
-  glow and light the dark; they never fight.
+- **Companions** follow their owner, carry a name, a colour and an accessory; they never fight
+  ([COMPANIONS.md](COMPANIONS.md)).
 - **Nameplates**: a badge left of the name and the title in your title style.
 - **Inspect** another player: their outfit piece by piece (with set names) and their companion;
   *Interact* saves their look to your wishlist.
@@ -125,10 +126,15 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
   it works headless and in exported builds.
 - Thumbnails: `ui/cosmetics/thumbs.png` (32x32 cells, `thumb` index in the catalogue; pieces added
   since act 5 take cells after the older ones, `THUMB_BASE` in `cos_catalog.py`); badges:
-  `ui/cosmetics/badges.png` (10x10); companions: `companions/<id>.png` (16x16 cells, rows `idle`
-  and `move`, anchor (8, 15)) and `<id>_glow.png`; the mirror: `props/dressing_mirror.png`.
+  `ui/cosmetics/badges.png` (10x10); the mirror: `props/dressing_mirror.png`.
+- Companions: `companions/<id>.png` and `<id>_glow.png` (the lit pixels), 64x256: 16x16 cells, 4 columns,
+  anchor (8, 15), facing right; for each of the four colours the rows `idle`, `move`, `happy`, `sleep`
+  (row = colour * 4 + the animation's row). `companions/accessories.png` and `accessories_glow.png`: 12x12
+  cells, 4 frames, a row per accessory in `num` order; a cell's pivot (head (6, 11), neck (6, 2)) lies on the
+  companion's anchor for that frame, listed in `companions/companions.json` (16 per place). Colours,
+  accessories and rows come from `tools/artgen/companions_data.py`.
 - Generators: `tools/artgen/redraw/doll_*.py` (one module per kind of part, on `doll_kit.py`),
-  `companions_art.py` (companion sheets: `redraw/companions_*.py`), `cos_catalog.py` (catalogue, sets, sources, thumbnails, badges, mirror);
+  `companions_art.py` (companion manifest; sheets, colours and anchors: `redraw/companions_*.py`; `companions_preview.py` shows them all), `cos_catalog.py` (catalogue, sets, sources, thumbnails, badges, mirror);
   `doll_look.py` draws outfits straight from the code, `cos_preview.py` writes contact sheets composed
   exactly like the game. `doll_check.py` composes every hat with every hair style and a sample of
   outfits on every frame and flags skin through clothes, hair through hats and edges without outline;
