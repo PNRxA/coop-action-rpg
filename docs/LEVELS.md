@@ -157,7 +157,15 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   within ~6 tiles of each other so they link), `hushpiper` (summoner: put two `hushmote summon`
   spawners next to it, it wakes the dormant ones nearest it), `soughmother` (the third boss: a
   long arena with headroom; `arena_half` = the arena's half width; updrafts near its ends help
-  players reach her).
+  players reach her); act 6: `thudkin` (leaper: 4+ tiles of headroom for its arc), `glintwing`
+  (sniper: place it in the air about 5 tiles over the floor, with a long clear view; it needs a line
+  of sight, so pillars are cover), `lacuna` (blinker: it steps only to floor it can see, never over a
+  pit or through a closed gate; any room will do), `lintelhob` (bearer: room to back out of its butt),
+  `lodehulk` (crusher: 5+ tiles of floor on either side to step out to, no low steps to hop up under
+  its pull), `splicer` (place it within ~8 tiles of a tough friend, never alone), `assayer` (the
+  elite lacuna: one, for the Assay), `counterpoise` (the fifth boss: a flat floor under one
+  `hollow ... scale`, `arena_half` = the walls' distance from the spawner, which stands in the middle;
+  `glintwing summon` and `thudkin summon` spawners for its helpers).
 - **Flags**: `elite` always spawns an elite (tinted, bigger, tougher, one modifier, better
   loot) - use it for chest guards; everything else rolls elites by chance (more likely with
   more players). `summon` makes a boss minion: dormant (and not counted anywhere) until the

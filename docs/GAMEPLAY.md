@@ -282,6 +282,22 @@ tables to the rule.
     unbroken one mends every other foe nearby. Kill it first.
   - The Ferrymaster (Slackwater): the elite oarsman of the Pearl Cellar; also throws his ferry
     lamp (strike it down or deflect it).
+  - Thudkin (Plumbless): a plumb-bob on two stone feet. Squats, marks a spot and springs onto it in
+    an arc; a short thud wave leaves both ways. Off the mark, over the wave, then hit it while it is
+    stuck in the floor (harmless, a little extra damage).
+  - Glintwing (Plumbless): hangs high and looks at the *farthest* player it can see: a thin line
+    follows them, stands still, then one fast star-bolt (strike it back). It never shoots anyone
+    within 88 px; spent, it sinks to head height.
+  - Lacuna (Plumbless): a person-shaped hole. From afar it folds away (a hit before it is gone keeps
+    it here) and a ring shows where it steps out beside you; one posed cut, then it stands open.
+  - Lintelhob (Plumbless): a keystone on its back turns slashes from behind, down-slashes and lobbed
+    shots. Its face is soft, and that is where it butts; then the stone has slipped, open all round.
+  - Lodehulk (Plumbless): within 60 px of it you are heavy (short jumps, slow feet). It raises both
+    fists, a circle shows how far, then a burst 64 px round, in the air too: hit and step out.
+  - Splicer (Plumbless): hides behind its friends and ties a red thread to the nearest: hits on that
+    foe do 30 %. Any hit on the splicer, or 180 px between them, snaps it and leaves it tangled.
+  - The Assayer (Plumbless): the elite lacuna of the Assay: steps twice, and slings a weight
+    (strike it down).
 - Every attack is telegraphed (red pulse + warning mark, at least 0.35 s) with fixed timings;
   down-slash pogo works on all of them.
 - **Shot from afar** (bow, arbalest, sling) a foe is roused: walkers come running, Shellgrubs and
@@ -313,6 +329,18 @@ tables to the rule.
   lamp, which takes extra damage; waves leave both ways as the water drops), from phase 2 Summon
   (knelljellies and inkcuttles), and in phase 3, out of its shell, Scuttle (a dash across the
   arena) and Flares (falling lights on marked spots). Same boss framework, its own theme.
+- **The Counterpoise** (the Great Balance, the Plumbless): the Underways' own scale, a pillar with
+  a beam for shoulders, a pan for each hand and one white eye at the pivot. Pan (one pan hauled up
+  over a marked spot, then dropped; waves both ways), Swing (a low sweep in front: jump it or be
+  behind), Weights (lobbed one player after another, can be struck down), Tip (the beam tilts and
+  holds, then for about 6 s the side of the low pan is heavy and the other light; its body is
+  harmless meanwhile, so run past it to the light side, where a jump reaches the open eye: slashes on
+  the eye do 300 %, shots get there from anywhere and do 160 %; as it levels a wave leaves both ways), from phase 2
+  Summon (glintwings, thudkins) and Plumbfall (bobs on marked spots), and it lobs weights while the
+  arena is tipped; in phase 3, off its plinth, Whirl (spinning across the arena, low enough to jump),
+  and the pans fall twice. A player up on a ledge gets weights and bobs instead of what can't reach
+  them. Every client works out its own player's weight from the boss's replicated state
+  (`scales::tilt`), without a step when it is staggered, changes phase or falls mid-tip.
 - **Elites** (tinted, larger, tougher) carry one modifier (shielded: absorbs hits; swift; or
   volatile: a fused blast where it dies), appear more often with more players, guard chests and
   drop better loot. Enemy level = the zone's level (HP, damage, XP, loot).

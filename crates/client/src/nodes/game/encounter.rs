@@ -398,13 +398,14 @@ impl Game {
         s: &Session,
         eid: EntityId,
         damage: i32,
+        shot: bool,
         on: impl Fn(&crate::logic::math::Rect) -> bool,
     ) -> i32 {
         let spot = s.enemies.get(&eid).and_then(|e| e.bind().weak_spot());
         match spot.filter(|(r, _)| on(r)) {
             Some((_, pct)) => {
                 godot_print!("[combat] on the open eye of e={}", eid.0);
-                damage.saturating_mul(pct) / 100
+                damage.saturating_mul(pct[usize::from(shot)]) / 100
             }
             None => damage,
         }

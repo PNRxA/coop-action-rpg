@@ -174,6 +174,8 @@ pub(super) fn on_death(b: &mut EnemyBrain) {
 pub(super) fn on_hit(b: &mut EnemyBrain, blow: u8) {
     let kept = tipped(b);
     let before = b.mode;
+    // (While its eye is open that is what every blow is for: nothing adds to its stagger.)
+    let blow = if eye_open(b) { 0 } else { blow };
     boss::on_hit(b, blow);
     if b.mode != before && matches!(b.mode, Mode::Stunned | Mode::PhaseShift) {
         b.k = 0;
