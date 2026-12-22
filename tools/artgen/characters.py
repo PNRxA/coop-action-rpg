@@ -96,7 +96,7 @@ def render_sheet(layer, vi, frames=None):
 # hair stays whole. Every other hat gets a hair mask (`headgear_NN_hair.png`).
 HAIR_KEEP = {"Headband", "Silver Circlet", "Leaf Crown", "Delver Goggles", "Flower Crown",
              "Geode Circlet", "Emberlore Circlet", "Barkhide Antler Crown", "Paper Party Crown",
-             "Seal-Bearer's Circlet"}
+             "Seal-Bearer's Circlet", "Beacon Crown"}
 
 
 def hair_cut_sheet(sheet, frames):

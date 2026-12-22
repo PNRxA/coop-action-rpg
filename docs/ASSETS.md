@@ -255,7 +255,9 @@ The three Galewell abilities have their own effect sheets (`tools/artgen/vfx.py`
 `ability_sough_vortex` and `ability_updraft_whirl` (48x48, scaled to the area); `KitFx` draws
 them instead of its generic ball / cloud / ring (`nodes/kit_fx.rs` `ABILITY_ART`). The act 4
 relics, Sough Vortex and the Galeborn gear have their own icons (`tools/artgen/gale_icons.py`;
-gear icons through the `icon` field of `professions.json` gear).
+gear icons through the `icon` field of `professions.json` gear). The Slackwater's (act 5) enemy
+materials, gathered goods, meals, tonic, bomb, Tidewrought gear and relics are drawn in
+`tools/artgen/tide_icons.py`, appended after them.
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
@@ -364,7 +366,7 @@ but starts no playback (a stream still playing when the engine quits is reported
 
 ## Lodgings (`tools/artgen/lodgings_art.py`)
 
-`lodgings/furnishings.png` (an atlas of 80 furnishings drawn at their grid size, 8 px cells,
+`lodgings/furnishings.png` (an atlas of 83 furnishings drawn at their grid size, 8 px cells,
 packed in catalogue order; rectangles in `data/furnishings.json`), `walls.png` (six 32x32
 tileable wall styles in a row), `floors.png` (six 32x16 floor styles), `trophies.png` (16x16
 plaques per trophy kind), `trophy_board.png`; props `lodge_door`, `lodge_cart`, `lodge_ledger`.
