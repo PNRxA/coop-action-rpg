@@ -8,11 +8,13 @@
 #   scripts/boss_measure.sh                              # all four bosses, solo, 5 seeds
 #   BOSSES=soughmother PARTIES=1 RUNS=2 scripts/boss_measure.sh
 #   BOSSES=soughmother PARTIES=2,4 RUNS=3 JOBS=1 scripts/boss_measure.sh
+#   MIX=melee,bow PARTIES=2 scripts/boss_measure.sh      # a blade and an archer
 #   scripts/boss_report.py --table "$OUT/runs.tsv"       # the table of docs/GAMEPLAY.md
 #
 # Env: GODOT, OUT (log dir, default a temp dir), JOBS (parallel runs, default 2), SECS (game
 # seconds per run, default 900), RUNS / SEED0 (seeds SEED0..SEED0+RUNS-1), SKILL (competent |
-# good | novice), GEAR=forged (a full set of the level's best forged tier), DEBUG=1 (pilot decisions in the log), SERVER (relay binary). Solo runs use
+# good | novice), GEAR=forged (a full set of the level's best forged tier), MIX (the players' weapons in turn: melee or any
+# --weapon value; default all melee; one OUT per mix), DEBUG=1 (pilot decisions in the log), SERVER (relay binary). Solo runs use
 # --fixed-fps 60 (as fast as the CPU allows); parties run in real time against their own relay
 # server, so give those a machine that is not busy.
 set -uo pipefail
@@ -55,7 +57,10 @@ one() {
   local P=(--pilot="$SKILL" --pilot-level="$LV" --pilot-sweep="$SECS")
   [ -n "${GEAR:-}" ] && P+=(--pilot-gear="$GEAR")
   [ -n "${DEBUG:-}" ] && P+=(--pilot-debug)
+  local MS; local -a M
+  IFS=, read -ra MS <<<"${MIX:-melee}"
   if [ "$N" = 1 ]; then
+    [ "${MS[0]}" = melee ] || P+=(--weapon="${MS[0]}")
     XDG_DATA_HOME="$D/xdg/data" XDG_CONFIG_HOME="$D/xdg/config" XDG_CACHE_HOME="$D/xdg/cache" \
       timeout $((SECS * 2 + 300)) "$GODOT" --headless --fixed-fps 60 --path godot -- \
       --solo --zone="$ZONE" "${P[@]}" --pilot-seed="$SEED" --profile=m >"$D/c0.log" 2>&1
@@ -65,9 +70,11 @@ one() {
     for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 0.1; done
     local pids=() i
     for i in $(seq 0 $((N - 1))); do
+      M=()
+      [ "${MS[$((i % ${#MS[@]}))]}" = melee ] || M=(--weapon="${MS[$((i % ${#MS[@]}))]}")
       XDG_DATA_HOME="$D/x$i/data" XDG_CONFIG_HOME="$D/x$i/config" XDG_CACHE_HOME="$D/x$i/cache" \
         timeout $((SECS + 180)) "$GODOT" --headless --path godot -- \
-        --connect="ws://127.0.0.1:$PORT" --world="b$SEED" --name="P$i" --zone="$ZONE" "${P[@]}" \
+        --connect="ws://127.0.0.1:$PORT" --world="b$SEED" --name="P$i" --zone="$ZONE" "${P[@]}" "${M[@]}" \
         --pilot-seed=$((SEED * 10 + i)) --profile="m$i" >"$D/c$i.log" 2>&1 &
       pids+=($!)
     done
