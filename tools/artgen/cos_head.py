@@ -26,6 +26,12 @@ def _below(hf, y):
     return hf.poly([(-14, y), (14, y), (14, 14), (-14, 14)])
 
 
+def _cocked(hf):
+    """The tricorn's brim, seen from the side: a boat with its prow and stern up."""
+    return hf.poly([(-9.8, -7.6), (-9.0, -3.6), (-6.0, -1.4), (0.0, -1.0), (6.0, -1.8), (9.4, -3.8), (10.6, -7.4),
+                    (6.4, -5.2), (0.2, -4.0), (-5.6, -5.0)])
+
+
 def _crown(hf, kind, sw, lift):
     """(mask, details) of the crown."""
     det = []
@@ -83,6 +89,11 @@ def _crown(hf, kind, sw, lift):
         det.append((bars, 2))
     elif kind == "cap":
         m = hf.ell(-0.6, -2.4, 6.2, 4.0) & ~_below(hf, -1.6)
+    elif kind == "tricorn":   # a low crown inside a brim cocked up fore and aft
+        m = (hf.ell(-0.6, -5.6, 4.2, 3.4) & ~_below(hf, -3.0)) | _cocked(hf)
+    elif kind == "oilskin":   # a ribbed sou'wester crown
+        m = hf.ell(-0.6, -2.6, 6.0, 5.2) & ~_below(hf, -1.6)
+        det.append((hf.line((-0.4, -7.6), (0.6, -2.2)) | hf.line((-3.4, -6.6), (-4.0, -2.0)), 3))
     else:
         raise ValueError(kind)
     return R.clean(m), det
@@ -99,6 +110,9 @@ def _brim(hf, kind):
         return hf.poly([(-9.6, -0.6), (-3.0, -2.4), (6.6, -2.8), (7.0, -1.8), (-3.0, -1.2), (-9.4, 1.0)])
     if kind == "peak":
         return hf.poly([(2.0, -2.8), (8.8, -3.4), (8.6, -2.4), (2.0, -1.6)])
+    if kind == "souwester":   # short upturned front, a long flap down the neck
+        return hf.poly([(8.4, -4.2), (8.2, -2.2), (1.0, -1.4), (-4.0, 0.0), (-10.2, 5.0), (-11.2, 3.4),
+                        (-6.4, -2.8), (1.0, -3.0)])
     return R.empty(W, H)
 
 
@@ -128,6 +142,11 @@ def hat(spec):
             with cv.channel(SECONDARY):
                 cv.seg(R.clean(vl), 4, base=5, top=0, bottom=1, back=1,
                        details=[(hf.line((-3.6, 0.0), (-4.0, 6.6)), 4)])
+        if "scallop" in orn:   # a fan of shell points standing up behind a band
+            fan = R.empty(W, H)
+            for (x, tx, ty) in ((-5.6, -7.4, -5.2), (-2.8, -3.6, -6.4), (5.2, 6.8, -5.8)):
+                fan |= hf.poly([(x - 1.6, -3.0), (tx - 0.9, ty + 0.4), (tx + 0.9, ty), (x + 1.6, -3.2)])
+            cv.seg(fan, 4, base=5, top=1, bottom=0, back=0)
         crown, det = _crown(hf, kind, sw, lift)
         brim = _brim(hf, spec.get("brim", "none"))
         with cv.channel(PRIMARY):
@@ -172,6 +191,34 @@ def hat(spec):
                 lp = hf.ell(4.4, -3.6, 1.4, 1.4)
                 cv.seg(lp, 4, base=5, top=1, bottom=1, back=0, ch=TRIM)
                 cv.put(hf.ell(4.8, -3.6, 0.8, 0.8), GREY[6], 4, ch=TRIM, glow="lamp" in g)
+        if "beacon" in orn:   # a small lamp room: gallery, lit glass, a domed cap
+            cv.seg(hf.poly([(-0.6, -4.0), (3.2, -4.2), (2.8, -6.6), (-0.2, -6.4)]), 4, base=5, top=0, bottom=0,
+                   back=1)
+            cv.seg(hf.poly([(-0.6, -7.2), (3.2, -7.4), (3.2, -10.4), (-0.6, -10.2)]), 4, base=6, top=0,
+                   bottom=0, back=0, ch=TRIM, glow="beacon" in g)
+            cv.put(hf.line((-1.4, -6.8), (4.0, -7.0)), GREY[2], 4, ch=SECONDARY)
+            cv.seg(hf.poly([(-1.8, -10.4), (4.4, -10.6), (1.3, -13.4)]), 4, base=4, top=1, bottom=0,
+                   back=1, ch=SECONDARY)
+            for (x, y) in ((6.0, -9.2), (7.6, -9.8), (-3.4, -9.4)):
+                cv.put(_px(hf, x, y), GREY[6], 4, ch=TRIM, glow="beacon" in g)
+        if "crust" in orn:   # salt along the cocked edge, a few barnacles, a cockade
+            boat = R.clean(_cocked(hf))
+            cv.seg(boat, 4, base=4, top=0, bottom=1, back=1)
+            edge = boat & ~R.shift(boat, 0, 1)
+            cv.put(edge, GREY[6], 4, ch=SECONDARY)
+            for (x, y) in ((-6.4, -3.6), (-1.6, -2.4)):
+                cv.put(R.dilate(_px(hf, x, y)) & boat, GREY[5], 4, ch=SECONDARY)
+                cv.put(_px(hf, x, y) & boat, GREY[2], 4)
+            cv.put(hf.ell(3.6, -3.2, 1.3, 1.3) & boat, GREY[6], 4, ch=TRIM)
+            cv.put(_px(hf, 3.6, -3.2) & boat, GREY[3], 4, ch=TRIM)
+        if "lining" in orn:   # the pale lining shows where the brim turns
+            low = brim & ~R.shift(brim, 0, -1)
+            cv.rgba[low] = GREY[5]
+            cv.paint(low, ch=SECONDARY)
+            strap = hf.line((1.2, -1.4), (2.0, 4.8)) | hf.line((2.0, 4.8), (4.0, 5.8))
+            cv.put(strap, GREY[3], 4, ch=SECONDARY)
+            cv.put(R.dilate(_px(hf, 4.0, -4.0)) & crown, GREY[5], 4, ch=TRIM)
+            cv.put(_px(hf, 4.0, -4.0) & crown, GREY[6], 4, ch=TRIM)
         if "flame" in orn:
             fl = hf.poly([(2.6, -3.8), (3.2, -7.4), (4.4, -5.8), (4.6, -3.8)])
             cv.seg(R.clean(fl), 4, base=6, top=0, bottom=0, back=0, ch=TRIM, glow="flame" in g)
@@ -287,6 +334,10 @@ HATS = [
     ("Line-Walker's Lamp Hood", dict(crown="hood", orn=("lamp",), glow=("lamp",), ground=6.8)),
     # Lantern Trials (the trial shop, seals)
     ("Seal-Bearer's Circlet", dict(crown="band", orn=("gem", "pin"), glow=("gem",))),
+    # the Slackwater (act 5): boss set, drop set, the ferrykeeper's own
+    ("Beacon Crown", dict(crown="band", orn=("scallop", "beacon"), glow=("beacon",))),
+    ("Saltworn Tricorn", dict(crown="tricorn", orn=("crust",))),
+    ("Ferrykeeper's Souwester", dict(crown="oilskin", brim="souwester", orn=("lining",), ground=4.0)),
 ]
 
 

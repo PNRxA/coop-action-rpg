@@ -67,16 +67,16 @@ one turn that makes sense.
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (80)
+## Furnishings (83)
 
 | Source | Count | How |
 | --- | --- | --- |
 | Starter | 4 | every lodging starts with a cot, a stool, a crate and a tallow lamp |
 | Odile's quest *A Place of Your Own* | 5 | a table, a chair, a rug, a hanging lantern, a book nook |
 | Bram's cart (coins) | 41 | 50-640 coins; includes every functional piece |
-| Crafted | 17 | `furn_<key>` recipes, category *Furnishings*: 6 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
+| Crafted | 19 | `furn_<key>` recipes, category *Furnishings*: 8 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
-| Bosses | 3 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother |
+| Bosses | 4 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |
 

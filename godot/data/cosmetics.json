@@ -435,6 +435,44 @@
    ]
   },
   {
+   "id": "cape_27",
+   "slot": "Cape",
+   "variant": 27,
+   "name": "Lighthouse Pack",
+   "category": "back",
+   "source": {
+    "kind": "boss",
+    "boss": "falselight"
+   },
+   "hint": "First victory over the Falselight",
+   "thumb": 302,
+   "set": "falselight",
+   "dyes": [
+    "shell_bone",
+    "coral_rust",
+    "drowned_light"
+   ]
+  },
+  {
+   "id": "cape_28",
+   "slot": "Cape",
+   "variant": 28,
+   "name": "Tide-Net Cape",
+   "category": "back",
+   "source": {
+    "kind": "quest",
+    "quest": "dregs_salvage"
+   },
+   "hint": "Quest reward",
+   "thumb": 303,
+   "set": "ferryfolk",
+   "dyes": [
+    "seafoam",
+    "straw",
+    "drowned_light"
+   ]
+  },
+  {
    "id": "body_01",
    "slot": "Body",
    "variant": 1,
@@ -1029,6 +1067,26 @@
     "ink",
     "navy",
     "sough_breath"
+   ]
+  },
+  {
+   "id": "bottom_31",
+   "slot": "Bottom",
+   "variant": 31,
+   "name": "Saltworn Breeches",
+   "category": "bottom",
+   "source": {
+    "kind": "drop",
+    "biome": "tide",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Slackwater",
+   "thumb": 304,
+   "set": "saltworn",
+   "dyes": [
+    "wine",
+    "shell_bone",
+    "seafoam"
    ]
   },
   {
@@ -1741,6 +1799,64 @@
    ]
   },
   {
+   "id": "top_45",
+   "slot": "Top",
+   "variant": 45,
+   "name": "Lampkeeper's Shell Coat",
+   "category": "top",
+   "source": {
+    "kind": "boss",
+    "boss": "falselight"
+   },
+   "hint": "First victory over the Falselight",
+   "thumb": 305,
+   "set": "falselight",
+   "dyes": [
+    "shell_bone",
+    "coral_rust",
+    "drowned_light"
+   ]
+  },
+  {
+   "id": "top_46",
+   "slot": "Top",
+   "variant": 46,
+   "name": "Saltworn Oilcoat",
+   "category": "top",
+   "source": {
+    "kind": "drop",
+    "biome": "tide",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Slackwater",
+   "thumb": 306,
+   "set": "saltworn",
+   "dyes": [
+    "wine",
+    "shell_bone",
+    "seafoam"
+   ]
+  },
+  {
+   "id": "top_47",
+   "slot": "Top",
+   "variant": 47,
+   "name": "Ferrykeeper's Coat",
+   "category": "top",
+   "source": {
+    "kind": "quest",
+    "quest": "the_last_crossing"
+   },
+   "hint": "Quest reward",
+   "thumb": 307,
+   "set": "ferryfolk",
+   "dyes": [
+    "slate",
+    "straw",
+    "lantern_gold"
+   ]
+  },
+  {
    "id": "hip_01",
    "slot": "Hip",
    "variant": 1,
@@ -1989,6 +2105,47 @@
     "fern",
     "moss",
     "mint"
+   ]
+  },
+  {
+   "id": "hip_15",
+   "slot": "Hip",
+   "variant": 15,
+   "name": "Glass Float",
+   "category": "accessory",
+   "source": {
+    "kind": "drop",
+    "biome": "tide",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Slackwater",
+   "thumb": 308,
+   "set": "saltworn",
+   "dyes": [
+    "wine",
+    "shell_bone",
+    "seafoam"
+   ]
+  },
+  {
+   "id": "hip_16",
+   "slot": "Hip",
+   "variant": 16,
+   "name": "Pearl String",
+   "category": "accessory",
+   "source": {
+    "kind": "craft",
+    "recipe": "tailor_pearl_string",
+    "skill": "anvilwork",
+    "level": 48
+   },
+   "hint": "Craft it (Anvilwork 48)",
+   "thumb": 309,
+   "set": "ferryfolk",
+   "dyes": [
+    "chalk",
+    "drowned_light",
+    "lantern_gold"
    ]
   },
   {
@@ -2875,6 +3032,26 @@
    },
    "hint": "Pell's cosmetics, 600 coins (stock rotates daily; buy in the dressing room)",
    "thumb": 191
+  },
+  {
+   "id": "face_acc_18",
+   "slot": "FaceAcc",
+   "variant": 18,
+   "name": "Barnacle Half-Mask",
+   "category": "accessory",
+   "source": {
+    "kind": "drop",
+    "biome": "tide",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Slackwater",
+   "thumb": 310,
+   "set": "saltworn",
+   "dyes": [
+    "wine",
+    "shell_bone",
+    "seafoam"
+   ]
   },
   {
    "id": "hair_01",
@@ -4001,6 +4178,64 @@
    ]
   },
   {
+   "id": "headgear_45",
+   "slot": "Headgear",
+   "variant": 45,
+   "name": "Beacon Crown",
+   "category": "head",
+   "source": {
+    "kind": "boss",
+    "boss": "falselight"
+   },
+   "hint": "First victory over the Falselight",
+   "thumb": 311,
+   "set": "falselight",
+   "dyes": [
+    "shell_bone",
+    "coral_rust",
+    "drowned_light"
+   ]
+  },
+  {
+   "id": "headgear_46",
+   "slot": "Headgear",
+   "variant": 46,
+   "name": "Saltworn Tricorn",
+   "category": "head",
+   "source": {
+    "kind": "drop",
+    "biome": "tide",
+    "per_mille": 6
+   },
+   "hint": "Rare find in the Slackwater",
+   "thumb": 312,
+   "set": "saltworn",
+   "dyes": [
+    "wine",
+    "shell_bone",
+    "seafoam"
+   ]
+  },
+  {
+   "id": "headgear_47",
+   "slot": "Headgear",
+   "variant": 47,
+   "name": "Ferrykeeper's Souwester",
+   "category": "head",
+   "source": {
+    "kind": "quest",
+    "quest": "lantern_quay"
+   },
+   "hint": "Quest reward",
+   "thumb": 313,
+   "set": "ferryfolk",
+   "dyes": [
+    "slate",
+    "straw",
+    "lantern_gold"
+   ]
+  },
+  {
    "id": "weapon_01",
    "slot": "Weapon",
    "variant": 1,
@@ -4702,6 +4937,39 @@
    ]
   },
   {
+   "id": "falselight",
+   "name": "Falselight",
+   "theme": "boss:falselight",
+   "pieces": [
+    "headgear_45",
+    "top_45",
+    "cape_27"
+   ]
+  },
+  {
+   "id": "saltworn",
+   "name": "Saltworn",
+   "theme": "biome:tide",
+   "pieces": [
+    "headgear_46",
+    "top_46",
+    "bottom_31",
+    "hip_15",
+    "face_acc_18"
+   ]
+  },
+  {
+   "id": "ferryfolk",
+   "name": "Ferryfolk",
+   "theme": "faction:ferryfolk",
+   "pieces": [
+    "headgear_47",
+    "top_47",
+    "cape_28",
+    "hip_16"
+   ]
+  },
+  {
    "id": "foundry_hand",
    "name": "Foundry Hand",
    "theme": "faction:foundry",
@@ -4940,6 +5208,40 @@
     "level": 15
    },
    "hint": "The Sounding: clear fathom 15"
+  },
+  {
+   "id": "drowned_wisp",
+   "num": 11,
+   "name": "Drowned Light",
+   "sheet": "res://assets/companions/drowned_wisp.png",
+   "glow": "res://assets/companions/drowned_wisp_glow.png",
+   "light": [
+    230,
+    255,
+    128
+   ],
+   "source": {
+    "kind": "boss",
+    "boss": "falselight"
+   },
+   "hint": "First victory over the Falselight"
+  },
+  {
+   "id": "ferry_crab",
+   "num": 12,
+   "name": "Ferry Crab",
+   "sheet": "res://assets/companions/ferry_crab.png",
+   "glow": "res://assets/companions/ferry_crab_glow.png",
+   "light": [
+    200,
+    240,
+    130
+   ],
+   "source": {
+    "kind": "quest",
+    "quest": "bell_ringer"
+   },
+   "hint": "Quest reward"
   }
  ],
  "badges": [
@@ -5173,6 +5475,17 @@
     "price": 20
    },
    "hint": "Lantern Trials: the trial shop at the Trial Gate, 20 seals"
+  },
+  {
+   "id": "beacon",
+   "num": 21,
+   "name": "Falselight Beam",
+   "atlas": 20,
+   "source": {
+    "kind": "boss",
+    "boss": "falselight"
+   },
+   "hint": "First victory over the Falselight"
   }
  ],
  "plates": [
@@ -5447,6 +5760,26 @@
     ]
    ],
    "unlock": "pattern/checks"
+  },
+  {
+   "id": "tailor_pearl_string",
+   "skill": "anvilwork",
+   "level": 48,
+   "in": [
+    [
+     1004,
+     4
+    ],
+    [
+     978,
+     2
+    ],
+    [
+     1036,
+     1
+    ]
+   ],
+   "unlock": "item/hip_16"
   }
  ]
 }
