@@ -59,11 +59,11 @@ at every hat with every hair style.
 <!-- inventory:begin -->
 | Group | Done | Of |
 | --- | --- | --- |
-| Tilesets | 1 | 4 |
-| Parallax | 3 | 12 |
-| Enemies | 5 | 14 |
-| Bosses | 1 | 3 |
-| Props | 32 | 54 |
+| Tilesets | 2 | 4 |
+| Parallax | 6 | 12 |
+| Enemies | 9 | 14 |
+| Bosses | 2 | 3 |
+| Props | 40 | 54 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
@@ -79,7 +79,7 @@ at every hat with every hair style.
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
 | crystal_tiles | 64 tiles | todo | caverns |
-| foundry_tiles | 64 tiles | todo | cinderworks |
+| foundry_tiles | 64 tiles | **done** | cinderworks |
 | gale_tiles | 64 tiles | todo | galewell |
 | ruins_tiles | 64 tiles | **done** | foundation |
 
@@ -93,9 +93,9 @@ at every hat with every hair style.
 | crystal_bg_far | 640x360 | todo | caverns |
 | crystal_bg_mid | 640x360 | todo | caverns |
 | crystal_bg_near | 640x360 | todo | caverns |
-| foundry_bg_far | 640x360 | todo | cinderworks |
-| foundry_bg_mid | 640x360 | todo | cinderworks |
-| foundry_bg_near | 640x360 | todo | cinderworks |
+| foundry_bg_far | 640x360 | **done** | cinderworks |
+| foundry_bg_mid | 640x360 | **done** | cinderworks |
+| foundry_bg_near | 640x360 | **done** | cinderworks |
 | gale_bg_far | 640x360 | todo | galewell |
 | gale_bg_mid | 640x360 | todo | galewell |
 | gale_bg_near | 640x360 | todo | galewell |
@@ -109,10 +109,10 @@ at every hat with every hair style.
 | bloomspitter, bloomspitter_glob | 15 frames + 8 fx | **done** | foundation |
 | stonehorn | 27 frames | **done** | foundation |
 | driplurk | 18 frames | **done** | foundation |
-| anvilback | 24 frames | todo | cinderworks |
-| slagworm | 25 frames | todo | cinderworks |
-| cinderpot, cinderpot_bomb | 22 frames + 8 fx | todo | cinderworks |
-| sparkmite | 13 frames | todo | cinderworks |
+| anvilback | 24 frames | **done** | cinderworks |
+| slagworm | 25 frames | **done** | cinderworks |
+| cinderpot, cinderpot_bomb | 22 frames + 8 fx | **done** | cinderworks |
+| sparkmite | 13 frames | **done** | cinderworks |
 | galeshrike | 21 frames | todo | galewell |
 | reelhook, reelhook_hook | 29 frames + 4 fx | todo | galewell |
 | cairnwarden, cairnwarden_gust | 24 frames + 4 fx | todo | galewell |
@@ -124,7 +124,7 @@ at every hat with every hair style.
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
 | colossus, colossus_orb, colossus_slam_fx | 24 frames + 16 fx | **done** | foundation |
-| kilnwraith, kilnwraith_bolt, kilnwraith_flame | 43 frames + 12 fx | todo | cinderworks |
+| kilnwraith, kilnwraith_bolt, kilnwraith_flame | 43 frames + 12 fx | **done** | cinderworks |
 | soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | todo | galewell |
 
 ### Props
@@ -146,15 +146,15 @@ at every hat with every hair style.
 | stash_chest | 2 frames | **done** | foundation |
 | notice_board | 4 frames | **done** | foundation |
 | waypoint | 7 frames | **done** | foundation |
-| steam_vent | 7 frames | todo | cinderworks |
-| steam_column | 4 frames | todo | cinderworks |
+| steam_vent | 7 frames | **done** | cinderworks |
+| steam_column | 4 frames | **done** | cinderworks |
 | crumble_ledge | 10 frames | **done** | foundation |
-| conveyor | 4 frames | todo | cinderworks |
-| furnace | 4 frames | todo | cinderworks |
-| anvil_stack | 1 frames | todo | cinderworks |
-| crucible | 4 frames | todo | cinderworks |
-| chain_hoist | 4 frames | todo | cinderworks |
-| pipe_valve | 4 frames | todo | cinderworks |
+| conveyor | 4 frames | **done** | cinderworks |
+| furnace | 4 frames | **done** | cinderworks |
+| anvil_stack | 1 frames | **done** | cinderworks |
+| crucible | 4 frames | **done** | cinderworks |
+| chain_hoist | 4 frames | **done** | cinderworks |
+| pipe_valve | 4 frames | **done** | cinderworks |
 | node_vein | 29 frames | **done** | foundation |
 | node_plant | 33 frames | **done** | foundation |
 | node_pool | 21 frames | **done** | foundation |
