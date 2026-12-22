@@ -467,7 +467,8 @@ drawings are the `FURNISH` tables. Around them: `shell.png` (768x368: ceiling, w
 over the zone's rock), `trim.png` (skirting, cornice, posts on the wallpaper), `walls.png` (six 32x32
 tileable styles in a row), `floors.png` (six 32x16), `trophy_board.png`, `trophies.png` (16x16
 plaques per trophy kind, each its own silhouette), `naps.png` (16x16: two breathing frames per
-companion, one row each in catalogue order), `edit.png` (the decorating cursor: three 24x24 nine-patches for
+companion in its first colour, one row each in catalogue order; the same drawings are the `sleep` row of the companions' own
+sheets, `companions/<id>.png`: format in [COSMETICS.md](COSMETICS.md#art-and-format)), `edit.png` (the decorating cursor: three 24x24 nine-patches for
 free / fits / refused) and `edit_badges.png`; prop `lodge_ledger`. The mannequin is a dress form: the
 game draws an outfit's clothes on it without body, face or hair. `verify.py` checks the atlas against
 the catalogue and all sizes; `python tools/artgen/lodgings_art.py --sheet OUT.png` writes a contact sheet. Sounds (ElevenLabs, measured with `measure.py`, not auditioned):
