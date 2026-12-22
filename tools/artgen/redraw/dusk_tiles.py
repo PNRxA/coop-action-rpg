@@ -366,9 +366,9 @@ def face():
 def debris(k):
     s = Spr(T)
     if k == 1:                          # two trade weights, one on its side
-        s.stamp(["....KKK.........",
-                 "...KsKrK........",
-                 "...KKKKK........",
+        s.stamp(["...KKKKK........",
+                 "...KsssrK.......",
+                 "...KqKKrK.......",
                  "..KqrrrsK.......",
                  "..KqrrrsK.KKKK..",
                  ".KpqrrrrsKqrsKK.",

@@ -92,14 +92,14 @@ def turn_chime(f=None):
     glass = [NIGHT[4], EDGE[3], EDGE[5]]
     for i, (x, n) in enumerate(((4, 12), (7, 16), (10, 9))):
         d = 0 if f is None else K.wave(f, 6, i * 0.3, 1.5)
-        s.put(s.px((x, 7), (x, 8)), LINE[3])
+        s.put(s.rect(x, 7, x + 1, 8), LINE[2])
         for k in range(n):
             xx = max(3, min(11, x + int(round(d * k / n))))
             s.put(s.px((xx, 9 + k)), glass[0])
-            s.put(s.px((xx + 1, 9 + k)), glass[2] if k in (1, 2) else glass[1])
+            s.put(s.px((xx + 1, 9 + k)), glass[2] if k in (1, 2, 3) else glass[1])
     d = 0 if f is None else int(round(K.wave(f, 6, 0.5, 2)))
     s.put(s.line((8, 26), (8 + d, 27)), BLOOD[3])
-    s.stamp(["343", "232", ".1."], 7 + d, 27, PK)
+    s.stamp(["33", "33", "22"], 7 + d, 27, PK)
     if f is not None and f % 3 == 1:
         glint(s, 6 if f == 1 else 10, 13)
     return s

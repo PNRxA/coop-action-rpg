@@ -13,8 +13,9 @@ edit them by hand, and after a merge run it again.
 | caverns | Crystal Caverns tiles and parallax; Lantern Trials room props | done |
 | cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | done |
 | galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | done |
-| people | 13 portraits, 12 NPC sprites, the merchant (Pell) | done |
+| people | 15 portraits, 14 NPC sprites, the merchant (Pell) | done |
 | slackwater | the Slackwater: tiles, parallax, props, enemies, the Falselight, its icons and cosmetics; companions, furnishings, fog, badge and map plate follow the sets above (`companions_tide.py`, `furnish_tide.py`, `lights.py`, `ui_marks.py`, `ui_map.py`) | done |
+| plumbless | the Plumbless: tiles, parallax, props, gate, nodes, Edda and Farthing, its foes and icons; markers, door surround, fog and map plate follow the sets above | done |
 | doll | all paper-doll variants on the redrawn poses, thumbnails | done |
 | icons | the 252-cell icon atlas | done |
 | ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | done |
