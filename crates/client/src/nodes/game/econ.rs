@@ -189,6 +189,11 @@ impl Game {
     }
 
     pub(super) fn econ_save(&mut self) {
+        // Never the UI tour's made-up companions: later, when the real ones are back.
+        if super::ui_tour::made_up_companions() {
+            self.rpg.econ.dirty = true;
+            return;
+        }
         self.rpg.econ.dirty = false;
         let path = self.rpg.econ.path.clone();
         if path.as_os_str().is_empty() || self.rpg.econ.readonly {
@@ -323,9 +328,7 @@ impl Game {
                     .push(&format!("Compendium! {n}"), theme::COL_ACCENT);
             }
         }
-        // (Never the UI tour's made-up companions.)
-        let real = super::ui_tour::fake(|f| f.companions.is_none());
-        if real && self.rpg.econ.dirty && self.rpg.econ.save_t <= 0.0 {
+        if self.rpg.econ.dirty && self.rpg.econ.save_t <= 0.0 {
             self.rpg.econ.save_t = 3.0;
             self.econ_save();
         }
