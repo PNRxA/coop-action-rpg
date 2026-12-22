@@ -336,7 +336,8 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   regular enemies get a timer, sent as `EnemyAi::t` while dead (negative: none) and running on
   while the zone is empty (`empty_secs` is subtracted).
 - **What a rest leaves alone.** Resource nodes (own timers per player), chests (one per player and
-  session), gates, levers and lit shrines, things lying on the floor. Pots and crates are whole
+  session), levers and lit shrines, things lying on the floor. A gate once open stays open for the session,
+  room gates too, though the room's foes return: a rest never shuts anyone in. Pots and crates are whole
   again whenever you re-enter the zone, rest or not.
 - **Party roster**: `ServerMsg::Party { members: [{ id, name, zone }] }` goes to the whole world
   whenever someone joins, leaves or changes zone. It feeds the party panel (members elsewhere
