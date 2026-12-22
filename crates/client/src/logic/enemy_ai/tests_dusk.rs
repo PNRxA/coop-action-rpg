@@ -1344,6 +1344,21 @@ fn the_tilt_is_smooth_over_staggers_phase_changes_and_death() {
 }
 
 #[test]
+fn between_phases_blows_ring_off_it() {
+    let (mut b, mut w) = boss_at(1, AttackId::Pan, V2::new(60.0, 0.0));
+    b.hp = b.max_hp * 67 / 100;
+    b.take_hit_from(b.max_hp / 50, side(1.0));
+    assert_eq!((b.mode, b.phase), (Mode::PhaseShift, 2));
+    let hp = b.hp;
+    for k in [side(1.0), UP, DOWN] {
+        assert_eq!(b.take_hit_from(500, k), HitResult::Blocked);
+    }
+    assert_eq!(b.hp, hp);
+    w.until(&mut b, &[V2::new(60.0, 0.0)], 4.0, |b| b.mode == Mode::Idle);
+    assert_eq!(b.take_hit_from(500, side(1.0)), HitResult::Damaged);
+}
+
+#[test]
 fn it_dies_tipped_on_a_puppet_too() {
     let t = V2::new(100.0, 0.0);
     let (mut b, mut w) = boss_at(2, AttackId::Tip, t);

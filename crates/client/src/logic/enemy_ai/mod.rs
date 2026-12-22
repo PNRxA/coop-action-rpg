@@ -1113,6 +1113,8 @@ impl EnemyBrain {
             Archetype::Roller => {
                 roller::rolling(self) && knock != V2::ZERO && !roller::from_above(knock)
             }
+            // As its chain frays or its line snaps: everything rings off the pillar.
+            Archetype::Boss => scales::ringing(self) && knock != V2::ZERO,
             // The keystone on its back, until a butt has made it slip.
             Archetype::Bearer => {
                 self.alive()

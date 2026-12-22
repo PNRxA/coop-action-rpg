@@ -212,6 +212,11 @@ pub(super) fn hurt_rect(b: &EnemyBrain, feet: V2) -> Option<Rect> {
     Some(super::union(&Rect::from_feet(feet, s.x, s.y), &e))
 }
 
+/// While it wakes and between two phases nothing gets through to it (harm over time does).
+pub(super) fn ringing(b: &EnemyBrain) -> bool {
+    is(b) && b.alive() && matches!(b.mode, Mode::PhaseShift | Mode::Intro)
+}
+
 /// Its body doesn't hurt: from the tell of a tip until it is level again.
 pub(super) fn harmless(b: &EnemyBrain) -> bool {
     is(b) && b.n == AttackId::Tip && b.attacking()
