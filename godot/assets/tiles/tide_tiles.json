@@ -5,9 +5,9 @@
   ],
   "columns": 8,
   "rows": 8,
-  "texture": "res://assets/tiles/gale_tiles.png",
+  "texture": "res://assets/tiles/tide_tiles.png",
   "biome": "tide",
-  "biome_name": "The Galewell",
+  "biome_name": "The Slackwater",
   "terrain_note": "terrain tiles: 'solid' gives each neighbour (N,NE,E,SE,S,SW,W,NW) that must be solid terrain for this tile; use with Godot TileSet terrain mode 'Match Corners and Sides' (peering bits = solid neighbours). Centre-fill variants all share the same peering bits; use 'probability' = centre_weight.",
   "tiles": [
     {

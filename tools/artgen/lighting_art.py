@@ -54,7 +54,7 @@ def fog_texture(biome, w=640, h=120):
     """A low haze band: dense at the bottom, wispy at the top, with slow horizontal swells.
     Periodic in x (tiles). Alpha only; RGB carries the biome's haze colour."""
     col = {"ruins": (150, 140, 190), "crystal": (120, 170, 220), "foundry": (200, 120, 90),
-           "gale": (170, 205, 210)}[biome]
+           "gale": (170, 205, 210), "tide": (70, 118, 98)}[biome]
     xs = np.arange(w)
     ys = np.arange(h)[:, None]
     # periodic swells
@@ -99,7 +99,7 @@ def build(out_root):
         Image.fromarray(light_texture(size, 4 if glint else 6, 1 if glint else 2), "RGBA").save(
             os.path.join(d, f"{name}.png"))
         meta["lights"][name] = {"path": f"res://assets/lights/{name}.png", "radius": size // 2}
-    for b in ("ruins", "crystal", "foundry", "gale"):
+    for b in ("ruins", "crystal", "foundry", "gale", "tide"):
         Image.fromarray(fog_texture(b), "RGBA").save(os.path.join(d, f"fog_{b}.png"))
         meta["fog"][b] = f"res://assets/lights/fog_{b}.png"
     Image.fromarray(shaft_texture(), "RGBA").save(os.path.join(d, "shaft.png"))

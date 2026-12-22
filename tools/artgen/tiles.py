@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image
 
 import raster as R
+import tide_tiles
 from painter import Painter, ramp
 from palette import *  # noqa: F401,F403
 
@@ -61,6 +62,8 @@ BIOMES = {
         # rope-and-slat bridges: weathered grey wood, rose bindings
         plank=ramp(hx("2e2a2c"), hx("5e5652"), hx("8e8276"), hx("bcae9c"), hx("e8dcc8")), plank_moss=hx("c06478"),
         fleck=(hx("7a9a96"), AQUA)),
+    # The Slackwater: coral limestone under salt crust (drawn by tide_tiles.py).
+    "tide": tide_tiles.BIOME,
 }
 
 # Interior-detail colours per biome: shade (dither ink), back wall base / seam / accent.
@@ -77,6 +80,7 @@ DETAIL = {
     # stands out by value.
     "gale": dict(shade=hx("14161f"), back=hx("1c2230"), seam=hx("151a26"), accent=hx("2a3346"),
                  fg=ramp(hx("3a4a48"), hx("6a8a84"), hx("a0c0b8"), hx("d0e8e0"), WHITE)),
+    "tide": tide_tiles.DETAIL,
 }
 
 
@@ -173,6 +177,8 @@ def _material(B):
 
 def base_texture(variant=0, B=None):
     B = B or BIOMES["ruins"]
+    if B.get("material") == "coral":
+        return tide_tiles.texture(variant)
     ed, em, el = B["earth"]
     p = _material(B)
     out = p.rgba[16:32, 16:32].copy()
@@ -333,6 +339,8 @@ def terrain_tile(nb, variant=0, B=None):
                 out[4, x] = B["slag"]
                 if _h(x, 8) > 0.5 and cls[5, x] in (0, 1):
                     out[5, x] = B["slag"]
+    if B.get("lip") == "salt":
+        tide_tiles.lip(out, cls, N, S, E, W)
     out[cls == 9] = 0
     return out
 
@@ -349,6 +357,8 @@ def neigh(**solid):
 def platform(kind, B=None):
     """One-way platform (top 6 px of tile)."""
     B = B or BIOMES["ruins"]
+    if B.get("material") == "coral":
+        return tide_tiles.platform(kind)
     p = Painter(T, T)
     x0 = 1 if kind in ("left", "single") else 0
     x1 = 14 if kind in ("right", "single") else 15
@@ -587,6 +597,8 @@ def decor(name, biome="ruins"):
         return foundry_decor(name)
     if biome == "gale":
         return gale_decor(name)
+    if biome == "tide":
+        return tide_tiles.decor(name)
     if name.startswith("debris"):
         return debris(name, biome)
     p = Painter(T, T)
@@ -765,6 +777,8 @@ def backwall_tile(biome, level):
             p.put(p.line((x0, 0), (x0 + 2, 15)), D["seam"])
         p.put(p.line((5, 0), (7, 15)), D["accent"])
         p.put(p.line((12, 3), (13, 12)), D["accent"])
+    elif biome == "tide":
+        tide_tiles.backwall(p)
     else:                       # riveted iron plates
         p.put(p.rect(0, 0, 15, 0) | p.rect(0, 0, 0, 15), D["seam"])
         p.put(p.rect(0, 8, 15, 8), D["seam"])
@@ -780,6 +794,8 @@ def backwall_tile(biome, level):
 
 def foreground_tile(biome, k):
     """Small accents drawn in front of characters (bottom of a floor cell)."""
+    if biome == "tide":
+        return tide_tiles.foreground(k)
     p = Painter(T, T)
     F = DETAIL[biome]["fg"]
     if biome == "ruins":
@@ -812,6 +828,8 @@ def foreground_tile(biome, k):
 
 def inlay(biome, which):
     """Large (32x32) or small (16x16) features buried in deep rock; transparent around them."""
+    if biome == "tide":
+        return tide_tiles.inlay(which)
     big = which in ("a", "b")
     n = 32 if big else 16
     p = Painter(n, n)
