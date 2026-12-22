@@ -194,6 +194,51 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   ways), fans ember bolts, springs onto the walls to shoot down; phase 3 dashes back and forth.
   Same framework as the Colossus (boss bar, intro, sealed gate, co-op scaling, late join,
   authority hand-over, first-kill reward, rematch) and its own theme.
+- A fall in a solo boss fight respawns you at the shrine outside the sealed gate; enemies in a
+  sealed arena don't see players outside it, so the fight resets and the gate opens (it used to
+  stay sealed, the boss keeping its HP and hitting you through the gate). Enemy shots stop at
+  closed gates, and the rock over each arena's gate reaches the ceiling (the Kiln's could be
+  jumped and the Throat's floated over on an updraft).
+
+### Bosses, measured
+
+The human-like pilot (`--pilot`, `logic/pilot`: real key events, normal damage, a quarter-second
+reaction, misjudged range) as the typical character of the arena's level (`--pilot-level`: the
+balance model's character with the relics and ability bar the model assumes for it, 4 potions,
+topped up after each fall as a player restocks), solo, `--pilot-sweep=900`: 15 minutes of game
+time. An attempt runs from the boss's intro to its reset (a fall) or its defeat; "%" is the
+boss's HP left when the attempt ended (read from the `[boss]` cues and `[combat-status]` lines of
+each run's log; the logs themselves are not kept in the repository). Command per run:
+`godot --headless --fixed-fps 60 --path godot -- --solo --zone=<arena> --pilot --pilot-sweep=900
+--pilot-level=<level> --pilot-seed=<1-5>`.
+
+| Boss (arena level) | Runs | Won | Attempts to the win (per run) | Winning fight | Earlier |
+|---|---|---|---|---|---|
+| Lantern Colossus (30) | 5 | 5 | 2, 1, 4, 2, 3 | 3:34-3:58 | QA: not beaten in 15 min (36 downs). Kitted pilot, old stats: 0 of 6 runs; HP 7800: 0 of 5 (best: 4 % left) |
+| Kilnwraith (42) | 5 | 4 | 4, 1, - (6 attempts, best 15 % left), 2, 3 | 3:26-3:44 | QA: beaten after 21 downs. Kitted pilot, old stats: 0 of 6; HP 3200: 1 of 5 |
+| Soughmother (50) | 5 | 5 | 2, 1, 2, 1, 1 | 4:22-5:29 | QA: not beaten (13 downs). Kitted pilot, old stats: 0 of 6 (it floated out over the gate); HP 3200: 4 of 5 (5:16-7:22 fights) |
+
+What changed (from the pilot's measurements, in order): the pilot got the balance model's kit
+(the relics and bar it had lacked), learned to answer a boss's moves (dash through a charge,
+back out of a slam or a dive's marked spot, jump waves to full height, step out of lingering
+fire, keep to the boss rather than chase its minions); the arena fixes above; then the bosses:
+
+| | Before | After |
+|---|---|---|
+| Lantern Colossus | HP 9000, contact 5, shockwave 8, orb burn 15 | HP 7000, contact 4, shockwave 6, orb burn 10 |
+| Kilnwraith | HP 5000, contact 5, its burn 12, ember bolt burn 15, trail flames 5 + burn 15 | HP 2700, contact 4, burn 5, bolt burn 6, trail flames 3, no burn |
+| Soughmother | HP 4500, contact 5 | HP 2600, contact 3 |
+
+(HP before level scaling; at the arenas' levels the Colossus has 63,840, the Kilnwraith 33,696,
+the Soughmother 38,272 solo.) The balance model's hittable share of a fight is now 0.65 for the
+Kilnwraith and 0.6 for the Soughmother (0.85 for the Colossus): its 200 s estimates assumed both
+stood still far more than they do.
+
+Read with care: the pilot never learns between attempts and dodges by dice, so a person learns a
+boss faster than these attempt counts say; it also takes potions at 35 % HP and never retreats to
+heal. Wins in one or two attempts at the Colossus and the Soughmother may be easier than the
+3-6 attempts aimed for; fights of 3.5-5.5 minutes are in the 2-5 minute target.
+
 
 ## The Sounding (endgame)
 

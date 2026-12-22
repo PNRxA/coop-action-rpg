@@ -295,11 +295,9 @@ Stride, ledges → Vaulting). Meeting someone for the first time pays `met` to `
   - each boss's mechanics: `boss`, `boss2`, `boss3` (fast fights) and their co-op stages.
 
   First `critical-path` run (pilot round 3, one run each, so noisy): 3 downs in 4 minutes at
-  Mossgate Walk (level 3), Rootwound (5) and the Hollow Drop (14); 0-2 elsewhere up to level 48;
-  the Kilnwraith beaten at level 42 after 21 downs (9 minutes); **the Lantern Colossus (level
-  30) not beaten in 15 minutes (36 downs)** and **the Soughmother (level 50) not beaten (13
-  downs)**. The balance simulation expects about 200 s for each boss with its typical trees,
-  best relics and the kit; the pilot's character has no relics and casts less, so part of the
-  gap is the pilot's, but a player at the story's level without relics meets the same wall.
+  Mossgate Walk (level 3), Rootwound (5) and the Hollow Drop (14); the Colossus and the
+  Soughmother not beaten in 15 minutes, the Kilnwraith after 21 downs. Most of that was the
+  pilot (no relics, no answer to a boss's moves, walking through thorn pits) and two arena bugs;
+  the bosses were then retuned against a kitted pilot: [GAMEPLAY.md](GAMEPLAY.md#bosses-measured).
 - `--quest-shots=DIR` (windowed) with `--quest-talk=npc@secs`, `--quest-flags`, `--quest-done`,
   `--quest-start`, `--quest-at=x,y`: screenshots of the dialogue, the log and the tracker.
