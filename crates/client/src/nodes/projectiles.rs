@@ -13,6 +13,7 @@ use godot::prelude::*;
 
 use super::gv;
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
+use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::enemy_ai::projectile_def;
 use crate::logic::level::Level;
 use crate::logic::math::{Rect, V2};
@@ -134,6 +135,13 @@ impl ProjectileLayer {
         });
         if let Some(s) = &mut sprite {
             if def.ground {
+                // It travels longer than its row: keep it moving.
+                let last = s
+                    .def
+                    .animations
+                    .get("shockwave")
+                    .map_or(0, |a| a.frames.max(1) - 1);
+                s.play_clip("shockwave", Clip::Loop(0, last));
                 // Bottom-centre on the floor; face the travel direction.
                 s.sprite
                     .set_scale(Vector2::new(if vel.x < 0.0 { -0.6 } else { 0.6 }, 0.85));

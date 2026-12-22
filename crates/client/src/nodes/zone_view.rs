@@ -186,6 +186,7 @@ fn tile_layer(bt: &BiomeTiles, name: &str, z_index: i32, collision: bool) -> Gd<
     l.set_tile_set(&bt.tileset);
     l.set_collision_enabled(collision);
     l.set_z_index(z_index);
+    l.set_material(&super::lighting::soft_material());
     l
 }
 

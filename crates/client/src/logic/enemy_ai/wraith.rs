@@ -334,17 +334,15 @@ fn flame(b: &mut EnemyBrain, at: V2, vx: f32) {
     });
 }
 
-/// Sheet animation for the wraith's state.
+/// Sheet animation for the wraith's state (wind-ups: `pose.rs`).
 pub(super) fn sprite_anim(b: &EnemyBrain, moving: bool) -> &'static str {
     match (b.mode, b.n) {
         (Mode::Stunned | Mode::PhaseShift, _) => "hurt",
         (Mode::Intro, _) => "roar",
-        (Mode::Windup, AttackId::Dash) => "crouch",
         (Mode::Attack, AttackId::Dash) => "dash",
-        (Mode::Windup, AttackId::Leap | AttackId::Perch) => "rise",
         (Mode::Attack, AttackId::Leap) => "dive",
         (Mode::Attack, AttackId::Perch) => "perch",
-        (Mode::Windup | Mode::Attack, _) => "cast",
+        (Mode::Attack, _) => "cast",
         _ if moving => "run",
         _ => "idle",
     }

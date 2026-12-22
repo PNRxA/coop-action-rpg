@@ -12,6 +12,7 @@ use godot::prelude::*;
 
 use coop_protocol::AnimState;
 
+use crate::logic::enemy_ai::pose::Clip;
 use crate::logic::sheet::{SheetDef, SheetManifest, parse_manifest};
 
 pub const PROPS_MANIFEST: &str = "res://assets/props/props.json";
@@ -79,6 +80,7 @@ pub struct SheetSprite {
     pub sprite: Gd<Sprite2D>,
     pub def: Rc<SheetDef>,
     anim: String,
+    clip: Clip,
     t: f32,
 }
 
@@ -94,10 +96,13 @@ impl SheetSprite {
         sprite.set_offset(Vector2::new(-def.anchor[0], -def.anchor[1]));
         sprite.set_hframes(def.columns as i32);
         sprite.set_vframes(def.rows() as i32);
+        // Lit world art; callers with their own look (emissive, flashing) replace this.
+        sprite.set_material(&super::lighting::soft_material());
         let mut s = Self {
             sprite,
             def,
             anim: anim.to_owned(),
+            clip: Clip::Row,
             t: 0.0,
         };
         s.apply();
@@ -114,8 +119,14 @@ impl SheetSprite {
 
     /// Switches animation (restarting it) if different.
     pub fn play(&mut self, anim: &str) {
-        if self.anim != anim {
+        self.play_clip(anim, Clip::Row);
+    }
+
+    /// Like [`Self::play`], for a part of the row (see [`Clip`]).
+    pub fn play_clip(&mut self, anim: &str, clip: Clip) {
+        if self.anim != anim || self.clip != clip {
             self.anim = anim.to_owned();
+            self.clip = clip;
             self.t = 0.0;
             self.apply();
         }
@@ -132,7 +143,10 @@ impl SheetSprite {
     }
 
     fn apply(&mut self) {
-        let f = self.def.frame_index(&self.anim, self.t) as i32;
+        let f = match self.def.animations.get(&self.anim) {
+            Some(a) => a.row * self.def.columns + a.col + self.clip.frame(a, self.t),
+            None => 0,
+        } as i32;
         if self.sprite.get_frame() != f {
             self.sprite.set_frame(f);
         }
