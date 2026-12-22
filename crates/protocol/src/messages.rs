@@ -77,6 +77,11 @@ pub struct PlayerState {
     // ---- Protocol v13: co-op ----
     /// Kindle meter, in percent of its maximum (party list).
     pub kindle: u8,
+    // ---- Protocol v18: ranged combat ----
+    /// Aiming pose over `anim` (0 = none): bits 0-2 direction (1 side, 2 up-diagonal, 3 up,
+    /// 4 down-diagonal, 5 down), bits 3-4 phase (0 raising, 1 full draw, 2 loose,
+    /// 3 follow-through), bit 5 a throw (sling).
+    pub aim: u8,
 }
 
 /// State of one world entity, simulated by the world's authority client.
@@ -473,6 +478,26 @@ pub enum GameEvent {
     /// their developer tools are off.
     Dev {
         line: String,
+    },
+    // ---- Ranged combat (protocol v18). Append new variants below; never reorder. ----
+    /// The sender loosed a shot. Every client in the zone flies the same shot from these initial
+    /// conditions (`coop_client::logic::ranged`); only the sender's client tests it against foes
+    /// (its hits follow as `EntityHit` / `EntityHitStatus`). `seq` counts the sender's shots.
+    /// `shot`: weapon class id as in `AttackStarted`, top bit = a full-draw special. `aim` is the
+    /// pose (`PlayerState::aim`) it was loosed in.
+    ShotLoosed {
+        seq: u32,
+        shot: u8,
+        pos: [f32; 2],
+        vel: [f32; 2],
+        aim: u8,
+    },
+    /// One of the sender's shots ended before its flight would have (it struck a foe, a shield, an
+    /// enemy projectile...), at `pos`. `how`: client-side id of what it met.
+    ShotEnded {
+        seq: u32,
+        pos: [f32; 2],
+        how: u8,
     },
 }
 

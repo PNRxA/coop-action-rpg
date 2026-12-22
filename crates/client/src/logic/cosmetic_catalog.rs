@@ -274,11 +274,17 @@ pub fn catalog() -> &'static Catalog {
         .get_or_init(|| Catalog::parse(COSMETICS_EMBEDDED).expect("embedded cosmetics.json parses"))
 }
 
-/// Weapon class of a weapon variant (skins of a class share `(variant - 1) % 8`).
+/// First ranged weapon look: from here on skins of a class share `(variant - 33) % 3`.
+pub const RANGED_LOOKS: u16 = 33;
+
+/// Weapon class of a weapon variant (melee skins of a class share `(variant - 1) % 8`).
 pub fn weapon_variant_class(variant: u16) -> Option<WeaponClass> {
     use WeaponClass::*;
     if variant == 0 {
         return None;
+    }
+    if variant >= RANGED_LOOKS {
+        return Some(WeaponClass::RANGED[usize::from((variant - RANGED_LOOKS) % 3)]);
     }
     Some(
         [
@@ -769,8 +775,12 @@ mod tests {
             "scythe",
         ];
         for it in catalog().slot_items(Slot::Weapon) {
-            let i = usize::from((it.variant - 1) % 8);
-            assert_eq!(it.weapon_class.as_deref(), Some(names[i]), "{}", it.id);
+            let name = if it.variant >= RANGED_LOOKS {
+                ["bow", "arbalest", "sling"][usize::from((it.variant - RANGED_LOOKS) % 3)]
+            } else {
+                names[usize::from((it.variant - 1) % 8)]
+            };
+            assert_eq!(it.weapon_class.as_deref(), Some(name), "{}", it.id);
         }
     }
 

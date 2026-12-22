@@ -144,18 +144,47 @@ const fn starter_weapon(
         base,
         visual: Some((Slot::Weapon, v)),
         max_stack: 1,
-        blurb: "A training weapon: light, blunted, cheap. Learn the moves, then find a real one.",
+        blurb: STARTER_BLURB,
+    }
+}
+
+const STARTER_BLURB: &str =
+    "A training weapon: light, blunted, cheap. Learn the moves, then find a real one.";
+
+/// A ranged weapon: its look (`v`) is not its id - 100, as the melee ones' are.
+const fn ranged_weapon(
+    id: DefId,
+    v: u16,
+    name: &'static str,
+    class: WeaponClass,
+    req: u16,
+    base: &'static [(Stat, i32)],
+    blurb: &'static str,
+) -> ItemDef {
+    ItemDef {
+        id,
+        name,
+        kind: ItemKind::Equip {
+            slot: EquipSlot::Weapon,
+            class: Some(class),
+        },
+        level_req: req,
+        base,
+        visual: Some((Slot::Weapon, v)),
+        max_stack: 1,
+        blurb,
     }
 }
 
 /// Ids of the training weapons (one per class except the short blade, whose real weapon is
 /// already level 1).
 pub const STARTER_WEAPONS: std::ops::RangeInclusive<DefId> = 112..=118;
+pub const STARTER_RANGED: std::ops::RangeInclusive<DefId> = 134..=136;
 
 impl ItemDef {
     /// Training weapons are only bought (never loot / rotating stock).
     pub fn is_starter(&self) -> bool {
-        STARTER_WEAPONS.contains(&self.id)
+        STARTER_WEAPONS.contains(&self.id) || STARTER_RANGED.contains(&self.id)
     }
 }
 
@@ -558,6 +587,61 @@ pub const ITEM_DB: &[ItemDef] = &[
     starter_weapon(6, "Training Hatchet", Axe, &[(ATK, 2)]),
     starter_weapon(7, "Training Staff", Staff, &[(ATK, 2), (HP, 2)]),
     starter_weapon(8, "Training Scythe", Scythe, &[(ATK, 2)]),
+    // Ranged weapons (docs/RANGED.md): 131-133, their training versions 134-136.
+    ranged_weapon(
+        131,
+        33,
+        "Withy Bow",
+        Bow,
+        2,
+        &[(ATK, 3), (CRIT, 2)],
+        "Bends easily, forgives less.",
+    ),
+    ranged_weapon(
+        132,
+        34,
+        "Millwright's Arbalest",
+        Arbalest,
+        5,
+        &[(ATK, 7)],
+        "Built to lift grain. It lifts most things.",
+    ),
+    ranged_weapon(
+        133,
+        35,
+        "Drover's Sling",
+        Sling,
+        3,
+        &[(ATK, 5)],
+        "A strip of hide and an opinion about angles.",
+    ),
+    ranged_weapon(
+        134,
+        33,
+        "Training Bow",
+        Bow,
+        1,
+        &[(ATK, 1), (CRIT, 1)],
+        STARTER_BLURB,
+    ),
+    ranged_weapon(
+        135,
+        34,
+        "Training Arbalest",
+        Arbalest,
+        1,
+        &[(ATK, 3)],
+        STARTER_BLURB,
+    ),
+    ranged_weapon(
+        136,
+        35,
+        "Training Sling",
+        Sling,
+        1,
+        &[(ATK, 2)],
+        STARTER_BLURB,
+    ),
 ];
 
 pub fn item_def(id: DefId) -> Option<&'static ItemDef> {
@@ -809,6 +893,9 @@ impl Item {
                 Axe => "AXE",
                 Staff => "STF",
                 Scythe => "SCY",
+                Bow => "BOW",
+                Arbalest => "ARB",
+                Sling => "SLG",
             },
             ItemKind::Equip { slot, .. } => equip_slot_tag(slot),
             ItemKind::Potion(PotionEffect::Heal(_)) => "POT",

@@ -49,6 +49,8 @@ pub struct PlayerAvatar {
     pub aura: u8,
     /// Kindle meter in percent (replicated for the party list, set by `game/kit.rs`).
     pub kindle_pct: u8,
+    /// Aiming pose (`PlayerState::aim`, set by `game/ranged.rs`; 0 = none).
+    pub aim: u8,
     pub spawn: V2,
     blink_t: f32,
     /// Hit-stop: while set, the avatar holds its pose and velocity (the caller times it).
@@ -512,6 +514,7 @@ impl PlayerAvatar {
             total_level: self.total_level,
             aura: self.aura,
             kindle: self.kindle_pct,
+            aim: self.aim,
         }
     }
 }

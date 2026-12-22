@@ -147,7 +147,7 @@ pub fn base_stats() -> StatBlock {
     StatBlock::of(&[(Stat::MaxHp, 30), (Stat::Attack, 5), (Stat::Crit, 5)])
 }
 
-/// Melee weapon families. The class decides reach, swing speed, damage, knockback, combo
+/// Weapon families. The class decides reach, swing speed, damage, knockback, combo
 /// length and the charged-heavy special (`abilities.json` `weapon_specials`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum WeaponClass {
@@ -159,6 +159,11 @@ pub enum WeaponClass {
     Axe,
     Staff,
     Scythe,
+    // Ranged (`logic/ranged.rs`, docs/RANGED.md): `combo` is the quiver, the finisher its last
+    // shot. Append only: `class as u8` is on the wire (`AbilityCast` 200 + class).
+    Bow,
+    Arbalest,
+    Sling,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -187,7 +192,7 @@ pub const UNARMED: WeaponParams = WeaponParams {
 };
 
 impl WeaponClass {
-    pub const ALL: [WeaponClass; 8] = [
+    pub const ALL: [WeaponClass; 11] = [
         WeaponClass::ShortBlade,
         WeaponClass::LongBlade,
         WeaponClass::Hammer,
@@ -196,7 +201,21 @@ impl WeaponClass {
         WeaponClass::Axe,
         WeaponClass::Staff,
         WeaponClass::Scythe,
+        WeaponClass::Bow,
+        WeaponClass::Arbalest,
+        WeaponClass::Sling,
     ];
+
+    /// The families that shoot (`logic/ranged.rs`).
+    pub const RANGED: [WeaponClass; 3] =
+        [WeaponClass::Bow, WeaponClass::Arbalest, WeaponClass::Sling];
+
+    pub const fn is_ranged(self) -> bool {
+        matches!(
+            self,
+            WeaponClass::Bow | WeaponClass::Arbalest | WeaponClass::Sling
+        )
+    }
 
     pub const fn name(self) -> &'static str {
         match self {
@@ -208,6 +227,9 @@ impl WeaponClass {
             WeaponClass::Axe => "Axe",
             WeaponClass::Staff => "Staff",
             WeaponClass::Scythe => "Scythe",
+            WeaponClass::Bow => "Bow",
+            WeaponClass::Arbalest => "Arbalest",
+            WeaponClass::Sling => "Sling",
         }
     }
 
@@ -221,6 +243,11 @@ impl WeaponClass {
             WeaponClass::Axe => (135, 1.05, 0.46, 1.3, 3, 145),
             WeaponClass::Staff => (90, 1.35, 0.36, 1.5, 2, 130),
             WeaponClass::Scythe => (125, 1.45, 0.50, 1.0, 2, 145),
+            // Reach scales the range; the cooldown is the shortest gap between two shots (how
+            // often there is one to shoot: the quiver, `ranged.json`).
+            WeaponClass::Bow => (95, 1.0, 0.30, 0.6, 5, 150),
+            WeaponClass::Arbalest => (260, 1.0, 0.50, 1.7, 1, 100),
+            WeaponClass::Sling => (120, 1.0, 0.42, 1.1, 3, 135),
         };
         WeaponParams {
             damage_pct,
@@ -384,7 +411,7 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for c in WeaponClass::ALL {
             let p = c.params();
-            assert!((1..=4).contains(&p.combo), "{c:?}");
+            assert!((1..=5).contains(&p.combo), "{c:?}");
             // (reach, speed, combo, knockback) differ for every class.
             let key = (
                 (p.reach * 100.0) as i32,

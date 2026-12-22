@@ -52,6 +52,7 @@ pub mod prof;
 pub mod profiles;
 pub mod projectile;
 pub mod quests;
+pub mod ranged;
 pub mod reach;
 pub mod savefile;
 pub mod sheet;

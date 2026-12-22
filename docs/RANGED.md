@@ -8,7 +8,7 @@ tree, gear tiers I-V, looks, special), built on the same stat system. All number
 
 | | Bow | Arbalest | Sling |
 | --- | --- | --- | --- |
-| Class key / id (`class as u8`) | `bow` 8 | `arbalest` 9 | `sling` 10 |
+| Class key; `class as u8`; id on the wire (`coop::weapon_class`) | `bow` 8, 9 | `arbalest` 9, 10 | `sling` 10, 11 |
 | Skill (id, num) | Quickstring (`quickstring`, 25) | Windlass (`windlass`, 26) | Skipstone (`skipstone`, 27) |
 | Plays as | fast, light, keep moving | slow, heavy, pick your spot | lobbed stones that skip off the terrain |
 | Attack | press looses at once; hold repeats | hold to draw, release to loose | hold to wind up (further), release to throw |

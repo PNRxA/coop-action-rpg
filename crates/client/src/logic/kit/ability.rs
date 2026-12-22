@@ -580,7 +580,8 @@ pub fn special_effects(
             a.follow = Some(V2::new(0.0, -14.0));
             out.areas.push(a);
         }
-        W::Dagger | W::Scythe => {}
+        // (A ranged class's special is the full-draw shot itself: `logic/ranged.rs`.)
+        W::Dagger | W::Scythe | W::Bow | W::Arbalest | W::Sling => {}
     }
     out
 }

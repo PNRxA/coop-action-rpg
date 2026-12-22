@@ -645,6 +645,78 @@
         {"id": "lasting_brews", "name": "Lasting Brews", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "buff_secs_pct", "value": 10}], "parents": ["dye_lore", "distiller"]},
         {"id": "master_distiller", "name": "Master Distiller", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "quality_pct", "value": 20}, {"kind": "buff_power_pct", "value": 15}], "parents": ["recycler", "lasting_brews"]}
       ]
+    },
+    {
+      "id": "quickstring",
+      "num": 25,
+      "name": "Quickstring",
+      "weapon": "bow",
+      "blurb": "Loose, move, loose again. Trained by arrows that land and foes they finish.",
+      "sources": "Hits and kills with a bow",
+      "tree": [
+        {"id": "quickstring_grip", "name": "Steady Grip", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "stat", "value": 2, "stat": "Attack"}]},
+        {"id": "quickstring_edge", "name": "Bramble Edge", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "weapon_damage_pct", "value": 4}], "parents": ["quickstring_grip"]},
+        {"id": "quickstring_eye", "name": "Quick Eye", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "stat", "value": 2, "stat": "Crit"}], "parents": ["quickstring_grip"]},
+        {"id": "quickstring_combo", "name": "Third Cut", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "combo_extra", "value": 1}], "parents": ["quickstring_edge", "quickstring_eye"], "blurb": "One more swing in the combo before the finisher."},
+        {"id": "quickstring_reach", "name": "Reaching Thrust", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "reach_pct", "value": 4}], "parents": ["quickstring_edge"]},
+        {"id": "quickstring_speed", "name": "Light Wrist", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "swing_speed_pct", "value": 3}], "parents": ["quickstring_eye"]},
+        {"id": "quickstring_xa", "name": "Riposte Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 40}], "parents": ["quickstring_combo", "quickstring_reach"], "group": "x"},
+        {"id": "quickstring_xb", "name": "Duelist's Poise", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "stat", "value": 4, "stat": "Crit"}], "parents": ["quickstring_combo", "quickstring_speed"], "group": "x"},
+        {"id": "quickstring_form", "name": "Quickstring Form", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["quickstring_xa", "quickstring_xb"]},
+        {"id": "quickstring_crits", "name": "Bleeding Crits", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "crit_damage_pct", "value": 10}], "parents": ["quickstring_reach"]},
+        {"id": "quickstring_spark", "name": "Battle Spark", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "kindle_on_hit_pct", "value": 5}], "parents": ["quickstring_speed"]},
+        {"id": "quickstring_hands", "name": "Swift Hands", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "weapon_damage_pct", "value": 5}], "parents": ["quickstring_crits", "quickstring_form"]},
+        {"id": "quickstring_tempered", "name": "Honed Edge", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["quickstring_spark", "quickstring_form"]},
+        {"id": "quickstring_cap", "name": "Hundred Thorns", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 10}, {"kind": "swing_speed_pct", "value": 8}, {"kind": "combo_extra", "value": 1}], "parents": ["quickstring_hands", "quickstring_tempered"], "blurb": "Capstone: the class's full form, one more swing in every combo."}
+      ]
+    },
+    {
+      "id": "windlass",
+      "num": 26,
+      "name": "Windlass",
+      "weapon": "arbalest",
+      "blurb": "One bolt, well placed. Trained by bolts that land and foes they finish.",
+      "sources": "Hits and kills with an arbalest",
+      "tree": [
+        {"id": "windlass_grip", "name": "Steady Grip", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "stat", "value": 2, "stat": "Attack"}]},
+        {"id": "windlass_edge", "name": "Bramble Edge", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "weapon_damage_pct", "value": 4}], "parents": ["windlass_grip"]},
+        {"id": "windlass_eye", "name": "Quick Eye", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "stat", "value": 2, "stat": "Crit"}], "parents": ["windlass_grip"]},
+        {"id": "windlass_combo", "name": "Third Cut", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "combo_extra", "value": 1}], "parents": ["windlass_edge", "windlass_eye"], "blurb": "One more swing in the combo before the finisher."},
+        {"id": "windlass_reach", "name": "Reaching Thrust", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "reach_pct", "value": 4}], "parents": ["windlass_edge"]},
+        {"id": "windlass_speed", "name": "Light Wrist", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "swing_speed_pct", "value": 3}], "parents": ["windlass_eye"]},
+        {"id": "windlass_xa", "name": "Riposte Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 40}], "parents": ["windlass_combo", "windlass_reach"], "group": "x"},
+        {"id": "windlass_xb", "name": "Duelist's Poise", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "stat", "value": 4, "stat": "Crit"}], "parents": ["windlass_combo", "windlass_speed"], "group": "x"},
+        {"id": "windlass_form", "name": "Windlass Form", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["windlass_xa", "windlass_xb"]},
+        {"id": "windlass_crits", "name": "Bleeding Crits", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "crit_damage_pct", "value": 10}], "parents": ["windlass_reach"]},
+        {"id": "windlass_spark", "name": "Battle Spark", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "kindle_on_hit_pct", "value": 5}], "parents": ["windlass_speed"]},
+        {"id": "windlass_hands", "name": "Swift Hands", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "weapon_damage_pct", "value": 5}], "parents": ["windlass_crits", "windlass_form"]},
+        {"id": "windlass_tempered", "name": "Honed Edge", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["windlass_spark", "windlass_form"]},
+        {"id": "windlass_cap", "name": "Hundred Thorns", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 10}, {"kind": "swing_speed_pct", "value": 8}, {"kind": "combo_extra", "value": 1}], "parents": ["windlass_hands", "windlass_tempered"], "blurb": "Capstone: the class's full form, one more swing in every combo."}
+      ]
+    },
+    {
+      "id": "skipstone",
+      "num": 27,
+      "name": "Skipstone",
+      "weapon": "sling",
+      "blurb": "Every wall is a helping hand. Trained by stones that land and foes they finish.",
+      "sources": "Hits and kills with a sling",
+      "tree": [
+        {"id": "skipstone_grip", "name": "Steady Grip", "pos": [2, 0], "ranks": 3, "cost": 1, "req": 1, "effects": [{"kind": "stat", "value": 2, "stat": "Attack"}]},
+        {"id": "skipstone_edge", "name": "Bramble Edge", "pos": [1, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "weapon_damage_pct", "value": 4}], "parents": ["skipstone_grip"]},
+        {"id": "skipstone_eye", "name": "Quick Eye", "pos": [3, 1], "ranks": 3, "cost": 1, "req": 5, "effects": [{"kind": "stat", "value": 2, "stat": "Crit"}], "parents": ["skipstone_grip"]},
+        {"id": "skipstone_combo", "name": "Third Cut", "pos": [2, 2], "ranks": 1, "cost": 2, "req": 10, "effects": [{"kind": "combo_extra", "value": 1}], "parents": ["skipstone_edge", "skipstone_eye"], "blurb": "One more swing in the combo before the finisher."},
+        {"id": "skipstone_reach", "name": "Reaching Thrust", "pos": [0, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "reach_pct", "value": 4}], "parents": ["skipstone_edge"]},
+        {"id": "skipstone_speed", "name": "Light Wrist", "pos": [4, 2], "ranks": 4, "cost": 1, "req": 10, "effects": [{"kind": "swing_speed_pct", "value": 3}], "parents": ["skipstone_eye"]},
+        {"id": "skipstone_xa", "name": "Riposte Mastery", "pos": [1, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "special_power_pct", "value": 40}], "parents": ["skipstone_combo", "skipstone_reach"], "group": "x"},
+        {"id": "skipstone_xb", "name": "Duelist's Poise", "pos": [3, 3], "ranks": 1, "cost": 3, "req": 18, "effects": [{"kind": "stat", "value": 4, "stat": "Crit"}], "parents": ["skipstone_combo", "skipstone_speed"], "group": "x"},
+        {"id": "skipstone_form", "name": "Skipstone Form", "pos": [2, 4], "ranks": 5, "cost": 1, "req": 26, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["skipstone_xa", "skipstone_xb"]},
+        {"id": "skipstone_crits", "name": "Bleeding Crits", "pos": [0, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "crit_damage_pct", "value": 10}], "parents": ["skipstone_reach"]},
+        {"id": "skipstone_spark", "name": "Battle Spark", "pos": [4, 4], "ranks": 3, "cost": 1, "req": 26, "effects": [{"kind": "kindle_on_hit_pct", "value": 5}], "parents": ["skipstone_speed"]},
+        {"id": "skipstone_hands", "name": "Swift Hands", "pos": [1, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "weapon_damage_pct", "value": 5}], "parents": ["skipstone_crits", "skipstone_form"]},
+        {"id": "skipstone_tempered", "name": "Honed Edge", "pos": [3, 5], "ranks": 2, "cost": 2, "req": 34, "effects": [{"kind": "stat", "value": 3, "stat": "Attack"}], "parents": ["skipstone_spark", "skipstone_form"]},
+        {"id": "skipstone_cap", "name": "Hundred Thorns", "pos": [2, 6], "ranks": 1, "cost": 5, "req": 45, "effects": [{"kind": "weapon_damage_pct", "value": 10}, {"kind": "swing_speed_pct", "value": 8}, {"kind": "combo_extra", "value": 1}], "parents": ["skipstone_hands", "skipstone_tempered"], "blurb": "Capstone: the class's full form, one more swing in every combo."}
+      ]
     }
   ]
 }

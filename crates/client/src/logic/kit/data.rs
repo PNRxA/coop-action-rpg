@@ -467,6 +467,9 @@ fn class_key(c: WeaponClass) -> &'static str {
         WeaponClass::Axe => "axe",
         WeaponClass::Staff => "staff",
         WeaponClass::Scythe => "scythe",
+        WeaponClass::Bow => "bow",
+        WeaponClass::Arbalest => "arbalest",
+        WeaponClass::Sling => "sling",
     }
 }
 
