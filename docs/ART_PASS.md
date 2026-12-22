@@ -14,7 +14,7 @@ edit them by hand, and after a merge run it again.
 | cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | one biome |
 | galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | one biome (the biggest) |
 | people | 11 portraits, 10 NPC sprites, the merchant (Pell) | one set |
-| doll | all paper-doll variants on the redrawn poses, thumbnails | one set, never in part |
+| doll | all paper-doll variants on the redrawn poses, thumbnails | done, one set |
 | icons | the 252-cell icon atlas | one set |
 | ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | one set |
 | effects | effect sheets, lights and fog, companions, lodgings | one set each |
@@ -29,8 +29,7 @@ A biome added on another branch is owned by the session that adds it.
 - Delete the old drawing code of what you replaced (not of shared helpers others still call).
 - Report with `compare.py` sheets, and look at the result in the real game.
 - Starting points from the bake-off that this pass has not used yet are on the branch
-  `claude/art-bakeoff` under `tools/artgen/bakeoff/`: `player.py` (doll: body, face, hair, cap, tunic,
-  trousers, cloak, two blades), `wick.py` and `wick_portrait.py` (people), `icons_ui.py` (18 icons),
+  `claude/art-bakeoff` under `tools/artgen/bakeoff/`: `wick.py` and `wick_portrait.py` (people), `icons_ui.py` (18 icons, used),
   `icons_ui_frames.py` (brass UI set). Its report names their weak points.
 
 ## Notes for single sessions
@@ -51,24 +50,24 @@ caverns: they are done. The resource node sheets are done for every biome.
 **people**: `npcs/stalls.png` is done (hub furniture). NPCs stand beside the redrawn stations: check
 them there (`scene.py hub`).
 
-**doll**: set `ACTIVE = "redrawn"` in `tools/artgen/poses.py`, regenerate all variants together, and look
-at every hat with every hair style.
+**doll**: done. A piece added later (another biome's cosmetics) is a row in a `redraw/doll_*.py` table; run
+`doll_check.py` on it. Humanoid NPCs are composed from the doll's parts until their own sprites land.
 
 ## Inventory
 
 <!-- inventory:begin -->
 | Group | Done | Of |
 | --- | --- | --- |
-| Tilesets | 2 | 4 |
-| Parallax | 6 | 12 |
+| Tilesets | 3 | 4 |
+| Parallax | 9 | 12 |
 | Enemies | 10 | 14 |
 | Bosses | 2 | 3 |
-| Props | 40 | 54 |
+| Props | 44 | 54 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
-| Paper doll | 0 | 14 |
-| Icons | 0 | 32 |
+| Paper doll | 14 | 14 |
+| Icons | 32 | 32 |
 | Title screen | 0 | 1 |
 | Effects | 0 | 15 |
 | Companions | 0 | 10 |
@@ -78,7 +77,7 @@ at every hat with every hair style.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| crystal_tiles | 64 tiles | todo | caverns |
+| crystal_tiles | 64 tiles | **done** | caverns |
 | foundry_tiles | 64 tiles | todo | cinderworks |
 | gale_tiles | 64 tiles | **done** | galewell |
 | ruins_tiles | 64 tiles | **done** | foundation |
@@ -90,9 +89,9 @@ at every hat with every hair style.
 | ruins_bg_far | 640x360 | **done** | foundation |
 | ruins_bg_mid | 640x360 | **done** | foundation |
 | ruins_bg_near | 640x360 | **done** | foundation |
-| crystal_bg_far | 640x360 | todo | caverns |
-| crystal_bg_mid | 640x360 | todo | caverns |
-| crystal_bg_near | 640x360 | todo | caverns |
+| crystal_bg_far | 640x360 | **done** | caverns |
+| crystal_bg_mid | 640x360 | **done** | caverns |
+| crystal_bg_near | 640x360 | **done** | caverns |
 | foundry_bg_far | 640x360 | todo | cinderworks |
 | foundry_bg_mid | 640x360 | todo | cinderworks |
 | foundry_bg_near | 640x360 | todo | cinderworks |
@@ -172,10 +171,10 @@ at every hat with every hair style.
 | chime_post | 4 frames | **done** | galewell |
 | rope_post | 1 frames | **done** | galewell |
 | trial_gate | 6 frames | **done** | foundation |
-| trial_bell | 5 frames | todo | caverns |
-| trial_plate | 6 frames | todo | caverns |
-| trial_lantern | 12 frames | todo | caverns |
-| trial_altar | 7 frames | todo | caverns |
+| trial_bell | 5 frames | **done** | caverns |
+| trial_plate | 6 frames | **done** | caverns |
+| trial_lantern | 12 frames | **done** | caverns |
+| trial_altar | 7 frames | **done** | caverns |
 | lodge_door | 4 frames | **done** | foundation |
 | lodge_cart | 2 frames | **done** | foundation |
 | lodge_ledger | 2 frames | todo | effects |
@@ -236,57 +235,57 @@ at every hat with every hair style.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| cape | 26 variants x 80 frames | todo | doll |
-| hair_back | 15 variants x 80 frames | todo | doll |
-| body | 10 variants x 80 frames | todo | doll |
-| bottom | 30 variants x 80 frames | todo | doll |
-| top | 44 variants x 80 frames | todo | doll |
-| hip | 14 variants x 80 frames | todo | doll |
-| face | 21 variants x 80 frames | todo | doll |
-| mouth | 20 variants x 80 frames | todo | doll |
-| brows | 10 variants x 80 frames | todo | doll |
-| face_acc | 17 variants x 80 frames | todo | doll |
-| hair | 34 variants x 80 frames | todo | doll |
-| headgear | 44 variants x 80 frames | todo | doll |
-| weapon | 32 variants x 80 frames | todo | doll |
-| ui/cosmetics thumbs (derived) | 302 cells | todo | doll |
+| cape | 26 variants x 80 frames | **done** | doll |
+| hair_back | 15 variants x 80 frames | **done** | doll |
+| body | 10 variants x 80 frames | **done** | doll |
+| bottom | 30 variants x 80 frames | **done** | doll |
+| top | 44 variants x 80 frames | **done** | doll |
+| hip | 14 variants x 80 frames | **done** | doll |
+| face | 21 variants x 80 frames | **done** | doll |
+| mouth | 20 variants x 80 frames | **done** | doll |
+| brows | 10 variants x 80 frames | **done** | doll |
+| face_acc | 17 variants x 80 frames | **done** | doll |
+| hair | 34 variants x 80 frames | **done** | doll |
+| headgear | 44 variants x 80 frames | **done** | doll |
+| weapon | 32 variants x 80 frames | **done** | doll |
+| ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
 
 ### Icons
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| weapon_* | 8 cells | todo | icons |
-| headgear_* | 10 cells | todo | icons |
-| top_* | 10 cells | todo | icons |
-| bottom_* | 8 cells | todo | icons |
-| cape_* | 5 cells | todo | icons |
-| coin | 1 cells | todo | icons |
-| potion_* | 5 cells | todo | icons |
-| mat_* | 27 cells | todo | icons |
-| ore_* | 4 cells | todo | icons |
-| gem_* | 4 cells | todo | icons |
-| drop_* | 5 cells | todo | icons |
-| key_* | 3 cells | todo | icons |
-| scroll_* | 2 cells | todo | icons |
-| trinket_* | 3 cells | todo | icons |
-| dye_vial | 1 cells | todo | icons |
-| ability_* | 15 cells | todo | icons |
-| status_* | 6 cells | todo | icons |
-| relic_* | 31 cells | todo | icons |
-| lorestone | 1 cells | todo | icons |
-| unlock_* | 2 cells | todo | icons |
-| skill_* | 24 cells | todo | icons |
-| node_* | 23 cells | todo | icons |
-| herb_* | 7 cells | todo | icons |
-| fish_* | 7 cells | todo | icons |
-| bar_* | 5 cells | todo | icons |
-| meal_* | 10 cells | todo | icons |
-| feast_* | 3 cells | todo | icons |
-| tonic_* | 2 cells | todo | icons |
-| coat_* | 3 cells | todo | icons |
-| bomb_* | 4 cells | todo | icons |
-| recipe_note | 1 cells | todo | icons |
-| gear_* | 12 cells | todo | icons |
+| weapon_* | 8 cells | **done** | icons |
+| headgear_* | 10 cells | **done** | icons |
+| top_* | 10 cells | **done** | icons |
+| bottom_* | 8 cells | **done** | icons |
+| cape_* | 5 cells | **done** | icons |
+| coin | 1 cells | **done** | icons |
+| potion_* | 5 cells | **done** | icons |
+| mat_* | 27 cells | **done** | icons |
+| ore_* | 4 cells | **done** | icons |
+| gem_* | 4 cells | **done** | icons |
+| drop_* | 5 cells | **done** | icons |
+| key_* | 3 cells | **done** | icons |
+| scroll_* | 2 cells | **done** | icons |
+| trinket_* | 3 cells | **done** | icons |
+| dye_vial | 1 cells | **done** | icons |
+| ability_* | 15 cells | **done** | icons |
+| status_* | 6 cells | **done** | icons |
+| relic_* | 31 cells | **done** | icons |
+| lorestone | 1 cells | **done** | icons |
+| unlock_* | 2 cells | **done** | icons |
+| skill_* | 24 cells | **done** | icons |
+| node_* | 23 cells | **done** | icons |
+| herb_* | 7 cells | **done** | icons |
+| fish_* | 7 cells | **done** | icons |
+| bar_* | 5 cells | **done** | icons |
+| meal_* | 10 cells | **done** | icons |
+| feast_* | 3 cells | **done** | icons |
+| tonic_* | 2 cells | **done** | icons |
+| coat_* | 3 cells | **done** | icons |
+| bomb_* | 4 cells | **done** | icons |
+| recipe_note | 1 cells | **done** | icons |
+| gear_* | 12 cells | **done** | icons |
 
 ### Title screen
 
