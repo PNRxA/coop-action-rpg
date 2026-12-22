@@ -1405,7 +1405,7 @@ mod tests {
                 };
                 let contacts = if at.y >= 0.0 { GROUND } else { AIR };
                 v = c.step(DT, &input, contacts, v).0;
-                at = at + v * DT;
+                at += v * DT;
                 at.y = at.y.min(0.0);
             }
             at
