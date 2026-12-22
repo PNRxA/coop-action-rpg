@@ -1531,6 +1531,8 @@ stage_first-launch() {
   grep -q "\[input\] end" "$B" || fail "the second script did not finish"
   grep -q "screen Access" "$B" && fail "the step came again"
   grep -q "\[frontend\] screen Title" "$B" || fail "no title on the second start"
+  sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep "focus:" | grep -vE "LineEdit|'Create'|'Cancel'" && fail "the focus left the New character dialog"
+  [ "$(sed -n '/\[input\] dialog$/,/dialog done/p' "$B" | grep -c "focus: /")" = 3 ] || fail "no New character dialog"
   ACCESS_STEP=1 gd --quit-after 3000 -- --input-script="$ROOT/scripts/input/first_launch_pad.txt" --profile=firstpad >"$P" 2>&1
   grep -q "\[access\] first launch step done" "$P" || fail "one press of A did not leave the step"
   grep "\[input\] focus" "$P" | tail -1 | grep -q "'Play'" || fail "the gamepad did not reach the title"

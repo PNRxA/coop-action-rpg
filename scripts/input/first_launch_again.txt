@@ -1,5 +1,24 @@
-# Smoke stage "first-launch", second start: straight to the title.
+# Smoke stage "first-launch", second start: straight to the title. Then the New character dialog:
+# the D-pad stays in it.
 wait 2.0
 focus
+key Enter            # Play
+wait 0.8
+clickon + New character
+wait 0.8
+focus                # the name
+log dialog
+pad 11
+wait 0.2
+focus
+pad 11
+wait 0.2
+focus
+pad 12
+pad 13
+pad 13
+wait 0.2
+focus
+log dialog done
 log end
 quit

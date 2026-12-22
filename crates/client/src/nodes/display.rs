@@ -518,7 +518,8 @@ fn scale_ui(
     let mut full = 0;
     let mut behind = Vec::new();
     for ((c, _), (p, (f, _))) in free.iter().zip(pieces.iter().zip(&plan)) {
-        if p.firm && *f < p.want - 1e-3 {
+        // (The scale asked for by the player, not what the piece settled for.)
+        if p.firm && *f < want - 1e-3 {
             behind.push(format!("{} at {:.0} %", c.get_path(), f * 100.0));
         }
     }
