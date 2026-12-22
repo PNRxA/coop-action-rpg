@@ -81,7 +81,7 @@ pub enum Source {
     Vendor,
     /// The trial shop at the Trial Gate, for seals (`price`).
     Seals,
-    /// The challenge shop, for glints (`price`).
+    /// The challenges' glint shelf, for glints (`price`).
     Glints,
     /// A recipe at a station (`furn_<key>` in `recipes.json`).
     Craft {
@@ -108,7 +108,7 @@ impl Source {
             Source::Quest { .. } => "Odile's quest, A Place of Your Own".into(),
             Source::Vendor => "Bram's cart in Lanternrest".into(),
             Source::Seals => "The trial shop (seals)".into(),
-            Source::Glints => "The challenge shop (glints)".into(),
+            Source::Glints => "The challenges' shelf (glints)".into(),
             Source::Craft { skill, level, .. } => {
                 let name = crate::logic::skills::skills()
                     .skill(skill)
@@ -162,7 +162,7 @@ pub struct FurnDef {
     #[serde(default)]
     pub light: Option<[u8; 4]>,
     pub source: Source,
-    /// Coins (vendor), seals (trial shop) or glints (challenge shop).
+    /// Coins (vendor), seals (trial shop) or glints (the challenges' shelf).
     #[serde(default)]
     pub price: u32,
     #[serde(default)]
@@ -263,7 +263,7 @@ mod tests {
             match &f.source {
                 Source::Vendor => assert!(f.price >= 50, "{} is too cheap", f.key),
                 Source::Seals => assert!((15..=60).contains(&f.price), "{}", f.key),
-                Source::Glints => assert!((50..=200).contains(&f.price), "{}", f.key),
+                Source::Glints => assert!((60..=200).contains(&f.price), "{}", f.key),
                 _ => assert_eq!(f.price, 0, "{} has a price but no shop", f.key),
             }
             if f.func.is_some_and(Func::displays) {

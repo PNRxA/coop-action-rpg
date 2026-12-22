@@ -70,7 +70,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
   A room at the budget stays inside the performance budgets (perf scene `lodge-full`, below).
 - You can place as many of a piece as you own (up to 9 of each).
 
-## Furnishings (83)
+## Furnishings (85)
 
 | Source | Count | How |
 | --- | --- | --- |
@@ -79,6 +79,7 @@ when the mouse moves (the camera follows the cursor, so a resting mouse never pu
 | Bram's cart (coins) | 41 | 50-640 coins; includes every functional piece |
 | Crafted | 19 | `furn_<key>` recipes, category *Furnishings*: 8 Anvilwork (forge), 6 Hearthcraft (kitchen), 5 Stillwork (still), from existing materials |
 | The trial shop (seals) | 4 | sold at Bram's cart for trial seals (20-40) |
+| The challenges' shelf (glints) | 2 | the Almanac Board (90) and the Jar of Glints (70), bought with glints |
 | Bosses | 4 | the first victory over the Lantern Colossus, the Kilnwraith, the Soughmother, the Falselight |
 | World events | 3 | the first Lantern Vigil, Elite Hunt and Glowfall completed |
 | The Sounding | 3 | fathoms 5, 10 and 15 |

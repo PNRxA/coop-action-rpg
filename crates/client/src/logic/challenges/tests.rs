@@ -1275,10 +1275,6 @@ fn the_shop_has_the_pieces_with_art() {
     let has =
         |(name, price): &(&str, u32)| all.iter().any(|p| p.name == *name && p.price == *price);
     let missing: Vec<_> = want.iter().filter(|w| !has(w)).collect();
-    if missing.len() == want.len() && all.len() == 6 {
-        println!("the pieces with art aren't in the catalogues yet");
-        return;
-    }
     assert!(missing.is_empty(), "{missing:?}");
 }
 

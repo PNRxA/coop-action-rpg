@@ -197,6 +197,12 @@
           "name": "Tide-Net Cape",
           "path": "res://assets/characters/cape/cape_28.png",
           "slot": "back"
+        },
+        {
+          "id": "cape_29",
+          "name": "Tallykeeper's Mantle",
+          "path": "res://assets/characters/cape/cape_29.png",
+          "slot": "back"
         }
       ]
     },
@@ -1050,6 +1056,12 @@
           "id": "hip_16",
           "name": "Pearl String",
           "path": "res://assets/characters/hip/hip_16.png",
+          "slot": "appearance"
+        },
+        {
+          "id": "hip_17",
+          "name": "Pocket Almanac",
+          "path": "res://assets/characters/hip/hip_17.png",
           "slot": "appearance"
         }
       ]
@@ -2076,6 +2088,12 @@
           "id": "headgear_47",
           "name": "Ferrykeeper's Souwester",
           "path": "res://assets/characters/headgear/headgear_47.png",
+          "slot": "head"
+        },
+        {
+          "id": "headgear_48",
+          "name": "Glintglass Visor",
+          "path": "res://assets/characters/headgear/headgear_48.png",
           "slot": "head"
         }
       ]

@@ -321,4 +321,5 @@ ICONS = [
     ("skill_quickstring", "Quickstring"),
     ("skill_windlass", "Windlass"),
     ("skill_skipstone", "Skipstone"),
+    ("glint", "Glint"),
 ]
