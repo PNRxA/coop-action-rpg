@@ -110,7 +110,6 @@ def _legacy_fx(key, spec):
 
 
 def build(out_root):
-    import enemies2
     import enemies3
     import enemies4
     d = os.path.join(out_root, "enemies")
@@ -119,9 +118,9 @@ def build(out_root):
     def save(img, key):
         Image.fromarray(img, "RGBA").save(os.path.join(d, f"{key}.png"))
 
-    old = {**ENEMIES, **enemies2.ENEMIES, **enemies3.ENEMIES, **enemies4.ENEMIES}
-    meta = {**enemies2.META, **enemies3.META, **enemies4.META}
-    fx = {**enemies2.FX, **enemies3.FX, **enemies4.FX}
+    old = {**enemies3.ENEMIES, **enemies4.ENEMIES}
+    meta = {**enemies3.META, **enemies4.META}
+    fx = {**enemies3.FX, **enemies4.FX}
     packed = getattr(enemies4, "PACKED", {})
     new = redraw.tables()
     frozen = layout.load()["enemies"]
