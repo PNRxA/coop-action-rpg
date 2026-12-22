@@ -15,6 +15,7 @@ use godot::classes::{INode2D, Node2D, Texture2D};
 use godot::prelude::*;
 
 use super::gv;
+use crate::logic::kit::data::StatusKind;
 use crate::logic::kit::status::mask_statuses;
 use crate::logic::math::V2;
 use crate::logic::vfx::SheetDef;
@@ -279,9 +280,11 @@ impl KitFx {
             let n = defs.len() as f32;
             for (i, d) in defs.into_iter().enumerate() {
                 let x = pos.x + (i as f32 - (n - 1.0) / 2.0) * 12.0;
+                // (A focus's light has a sheet of its own.)
+                let limned = d.kind == StatusKind::Limned;
                 self.cell(
-                    "status_marks",
-                    &d.id,
+                    if limned { "limn_mark" } else { "status_marks" },
+                    if limned { "" } else { &d.id },
                     V2::new(x, pos.y),
                     Put::default(),
                     |s| s.frame_at(f.time),
@@ -350,6 +353,10 @@ mod tests {
             assert_eq!(art_of(&a.id).is_empty(), own, "{}", a.id);
         }
         for d in &kit().statuses {
+            if d.kind == StatusKind::Limned {
+                assert!(m.contains_key("limn_mark"));
+                continue;
+            }
             assert!(m["status_marks"].rows.contains_key(&d.id), "{}", d.id);
         }
         for c in WeaponClass::ALL {

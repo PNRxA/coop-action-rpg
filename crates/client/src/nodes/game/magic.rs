@@ -1797,14 +1797,6 @@ impl Game {
             o.dir = (l.b.class == WeaponClass::Spindle).then_some(l.b.f.vel);
             v.things.push(o);
         }
-        for id in m.lit.keys() {
-            if let Some(e) = s.enemies.get(id) {
-                let e = e.bind();
-                let hb = e.hurtbox();
-                let top = V2::new(hb.center().x, hb.pos.y - 8.0);
-                v.things.push(Ornament::new("limn_mark", "", top, true));
-            }
-        }
         fx.tick(dt);
     }
 
@@ -1896,7 +1888,8 @@ impl Game {
                 WeaponClass::Spindle => m.knots.len(),
                 _ => m.smoulders.len(),
             };
-            let charging = m.focus.charge(&def.focus).is_some();
+            // (A tap is a moment's charge too.)
+            let charging = m.focus.charge(&def.focus).is_some_and(|c| c > 0.15);
             if (pour || charging) && lit > 0 {
                 input.attack_held = !m.focus.charged(&def.focus);
                 input.attack_pressed = !charging;
