@@ -287,6 +287,19 @@ PICTURE = {
         "K33KKDCKK22K",
         "K3222KK2222K",
         "KKKKKKKKKKKK"],
+    # a paw print: come here, you
+    "call": [
+        "............",
+        "...KK..KK...",
+        "..K55KK55K..",
+        "..K44KK44K..",
+        "KK.KK..KK.KK",
+        "K5K.KKKK.K5K",
+        "K4KK5554KK4K",
+        ".KK555444KK.",
+        "..K444443K..",
+        "..K43KK33K..",
+        "...KK..KK..."],
 }
 
 

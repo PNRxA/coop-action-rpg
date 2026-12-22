@@ -363,6 +363,14 @@ impl Game {
             if pets && look.style.companion == 0 && !catalog().companions.is_empty() {
                 look.style.companion = catalog().companions[i % species].num;
             }
+            if pets {
+                // As dear a companion as there is: named, in a colour of its own, wearing
+                // something (a third sprite).
+                look.style.companion_name = format!("Pip {i}");
+                look.style.companion_colour = (i % 4) as u8;
+                look.style.companion_wears = 1 + (i % 6) as u8;
+                look.style.companion_bond = 10;
+            }
             r.bind_mut().setup(NAMES[i % NAMES.len()], &look);
             self.cos.test.crowd.push(r);
         }
@@ -405,6 +413,7 @@ impl Game {
                 ..Default::default()
             };
             let mut b = r.bind_mut();
+            b.companion_shown(crate::nodes::prefs::others_companions());
             b.push_state(now, st);
             b.update(now + 0.2, dt);
         }
