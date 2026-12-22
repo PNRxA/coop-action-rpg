@@ -13,7 +13,7 @@ import math
 import artkit as K
 import raster as R
 
-from .mini_gale_kit import (A_C, A_D, A_M, A_W, BONE, BRASS, INK, IRON, OCHRE, PAPER, ROSE, SAND, SKIN, STORM, VOID, VOID2,
+from .mini_gale_kit import (A_C, A_M, A_W, BONE, BRASS, INK, IRON, OCHRE, PAPER, ROSE, SAND, SKIN, STORM, VOID, VOID2,
                             WIND, WIND_D, WOOD, G, bez, broken, by_name, chain, fade, glow_overlay, ik, local, pol)
 
 
@@ -251,10 +251,10 @@ def kiteabbot_slip():
         p.flat(m, PAPER, 5)
         p.put(m & ~R.shift(m, 0, 1), PAPER[6])
         p.put(m & ~R.shift(m, 0, -1), PAPER[4])
-        p.put(p.line(*q((0, -2.6), (0, 2.0))) & m, ROSE[3])
-        p.put(p.line(*q((-1.4, 0), (1.4, 0))) & m, ROSE[3])
+        p.put(p.poly(q((-1.1, -2.4), (1.1, -2.4), (1.1, 2.0), (-1.1, 2.0))) & m, ROSE[3])
         e = R.dilate(m) & ~m & p.poly(q((-9, -9), (9, -9), (9, -4.0), (-9, -4.0)))
         p.put(e, ROSE[4])
+        p.tidy()
         out.append(p)
     return {"fly": out}
 

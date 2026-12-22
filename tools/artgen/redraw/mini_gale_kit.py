@@ -15,8 +15,7 @@ import artkit as K
 import raster as R
 from palette import hx
 
-from . import gale_kit as kit
-from .dusk_foes_kit import D, fade, local, rows, shatter   # noqa: F401  (the kinds take them from here)
+from .dusk_foes_kit import D, fade, local, shatter   # noqa: F401  (the kinds take them from here)
 from .tide_foes import bez, ik, ramp   # noqa: F401
 
 INK = K.INK
