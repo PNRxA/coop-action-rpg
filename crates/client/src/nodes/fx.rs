@@ -8,6 +8,8 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use crate::logic::coop::weapon_from_id;
+use crate::logic::stats::WeaponClass;
 use crate::logic::vfx::{SheetDef, parse_manifest};
 use godot::classes::cpu_particles_2d::Parameter;
 use godot::classes::{
@@ -94,7 +96,7 @@ pub fn inherit_material(node: &Gd<Node>) {
 }
 
 /// Effect sheets from `vfx.json` (loaded once).
-fn sheet(name: &str) -> Option<SheetDef> {
+pub fn sheet(name: &str) -> Option<SheetDef> {
     SHEETS.with(|s| {
         let mut s = s.borrow_mut();
         let map = s.get_or_insert_with(|| {
@@ -120,14 +122,62 @@ fn sheet(name: &str) -> Option<SheetDef> {
     })
 }
 
-/// A sprite for one row of effect sheet `name`: (sprite, first frame index, def).
-fn sheet_sprite(name: &str, row: &str) -> Option<(Gd<Sprite2D>, i32, SheetDef)> {
-    let def = sheet(name)?;
+/// The texture of effect sheet `name` (cached with the prop and enemy sheets).
+pub fn sheet_texture(name: &str, def: &SheetDef) -> Option<Gd<Texture2D>> {
     let path = def.texture_path(VFX_DIR, name);
     if !ResourceLoader::singleton().exists(&path) {
         return None;
     }
-    let tex = godot::tools::try_load::<Texture2D>(&path).ok()?;
+    super::sheet_sprite::texture(&path)
+}
+
+/// A looping sprite of one row of an effect sheet (pickups, warnings on the floor, marks).
+pub struct LoopSprite {
+    pub sprite: Gd<Sprite2D>,
+    base: i32,
+    def: SheetDef,
+    t: f32,
+}
+
+impl LoopSprite {
+    pub fn new(name: &str, row: &str) -> Option<Self> {
+        let (sprite, base, def) = sheet_sprite(name, row)?;
+        Some(Self {
+            sprite,
+            base,
+            def,
+            t: 0.0,
+        })
+    }
+
+    pub fn advance(&mut self, dt: f32) {
+        self.t += dt;
+        let f = self.base + self.def.frame_at(self.t) as i32;
+        if self.sprite.get_frame() != f {
+            self.sprite.set_frame(f);
+        }
+    }
+
+    /// Switches to another row of the sheet, keeping the beat.
+    pub fn set_row(&mut self, row: &str) {
+        let cols = self.sprite.get_hframes();
+        self.base = self.def.row(row) as i32 * cols;
+        self.advance(0.0);
+    }
+
+    /// Shows a fixed frame (sheets whose frames are steps, not time).
+    pub fn set_step(&mut self, step: u32) {
+        let f = self.base + step.min(self.def.frames.saturating_sub(1)) as i32;
+        if self.sprite.get_frame() != f {
+            self.sprite.set_frame(f);
+        }
+    }
+}
+
+/// A sprite for one row of effect sheet `name`: (sprite, first frame index, def).
+fn sheet_sprite(name: &str, row: &str) -> Option<(Gd<Sprite2D>, i32, SheetDef)> {
+    let def = sheet(name)?;
+    let tex = sheet_texture(name, &def)?;
     let size = tex.get_size();
     let cols = ((size.x as u32) / def.cell[0].max(1)).max(1);
     let rows = ((size.y as u32) / def.cell[1].max(1)).max(1);
@@ -186,8 +236,8 @@ enum Motion {
     Sheet { base: i32, frames: u32, fps: f32 },
     /// Particles: just wait for them to finish.
     Wait,
-    /// Ping marker: bob, then fade.
-    Bob { start: Vector2 },
+    /// Ping marker: its sheet loops, then it fades.
+    Mark { mark: Option<LoopSprite> },
 }
 
 struct Transient {
@@ -231,11 +281,11 @@ impl INode2D for FxLayer {
                 self.items.swap_remove(i);
                 continue;
             }
-            match &t.motion {
+            match &mut t.motion {
                 Motion::Fade { grow } => {
                     t.node
                         .set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 1.0 - u * u));
-                    let s = 1.0 + grow * u;
+                    let s = 1.0 + *grow * u;
                     let sx = t.node.get_scale().x.signum();
                     t.node.set_scale(Vector2::new(s * sx, s));
                 }
@@ -246,15 +296,16 @@ impl INode2D for FxLayer {
                     t.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
                 }
                 Motion::Sheet { base, frames, fps } => {
-                    let f = ((t.age * fps) as u32).min(frames.saturating_sub(1));
+                    let f = ((t.age * *fps) as u32).min(frames.saturating_sub(1));
                     if let Ok(mut s) = t.node.clone().try_cast::<Sprite2D>() {
-                        s.set_frame(base + f as i32);
+                        s.set_frame(*base + f as i32);
                     }
                 }
                 Motion::Wait => {}
-                Motion::Bob { start } => {
-                    let y = (t.age * 6.0).sin() * 2.0;
-                    t.node.set_position(*start + Vector2::new(0.0, y));
+                Motion::Mark { mark } => {
+                    if let Some(m) = mark {
+                        m.advance(dt);
+                    }
                     let a = if u > 0.8 { 1.0 - (u - 0.8) / 0.2 } else { 1.0 };
                     t.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
                 }
@@ -301,8 +352,13 @@ impl FxLayer {
         });
     }
 
+    /// Plays a one-shot effect sheet once at `pos` (`facing` < 0 mirrors it).
+    pub fn play(&mut self, name: &'static str, row: &str, pos: V2, facing: f32) {
+        let flip = if facing < 0.0 { -1.0 } else { 1.0 };
+        self.try_sheet(name, name, row, pos, flip, Color::WHITE);
+    }
+
     /// Plays row `row` of effect sheet `sheet_name` at `pos`; false if the sheet is missing.
-    #[allow(clippy::too_many_arguments)]
     fn try_sheet(
         &mut self,
         label: &'static str,
@@ -310,15 +366,14 @@ impl FxLayer {
         row: &str,
         pos: V2,
         flip: f32,
-        rot: f32,
         tint: Color,
     ) -> bool {
         let Some((mut s, base, def)) = sheet_sprite(sheet_name, row) else {
             return false;
         };
-        s.set_position(gv(pos));
+        // On whole pixels: the art is never drawn between two.
+        s.set_position(gv(pos).round());
         s.set_scale(Vector2::new(flip, 1.0));
-        s.set_rotation(rot);
         s.set_self_modulate(tint);
         let motion = Motion::Sheet {
             base,
@@ -330,7 +385,9 @@ impl FxLayer {
     }
 
     /// Slash arc for a swing in direction `dir` (x, y in -1..=1) from a character at `feet`.
-    pub fn slash(&mut self, feet: V2, dir: [i8; 2], tint: Color) {
+    /// `weapon` is the class byte of `AttackStarted` (top bit: a charged heavy swing): every
+    /// class has its own arc, as long as its hitbox.
+    pub fn slash(&mut self, feet: V2, dir: [i8; 2], weapon: u8, tint: Color) {
         let (name, center, angle) = match dir {
             [_, -1] => (
                 "slash_up",
@@ -353,13 +410,21 @@ impl FxLayer {
         };
         let flip = if dir[0] < 0 { -1.0 } else { 1.0 };
         // Sheet anchor is the attacker's chest, ~16 px above the feet; rows are pre-drawn.
-        let row = match dir[1] {
-            -1 => "up",
-            1 => "down",
-            _ => "side",
+        let heavy = weapon & 0x80 != 0;
+        let row = match (dir[1], heavy) {
+            (-1, false) => "up",
+            (1, false) => "down",
+            (_, false) => "side",
+            (-1, true) => "up_heavy",
+            (1, true) => "down_heavy",
+            (_, true) => "side_heavy",
         };
         let chest = V2::new(feet.x, feet.y - 16.0);
-        if self.try_sheet(name, "slash_arc", row, chest, flip, 0.0, tint) {
+        let (sheet, row) = match weapon_from_id(weapon & 0x7f) {
+            Some(class) => (slash_sheet(class), row),
+            None => ("slash_arc", row.trim_end_matches("_heavy")),
+        };
+        if self.try_sheet(name, sheet, row, chest, flip, tint) {
             return;
         }
         // Placeholder: a crescent.
@@ -385,9 +450,22 @@ impl FxLayer {
         self.add(name, root, 0.13, Motion::Fade { grow: 0.25 });
     }
 
-    /// Hit sparks flying along `dir`.
+    /// A small friendly impact star (tools, bombs, throws).
     pub fn hit_spark(&mut self, pos: V2, dir: V2, crit: bool) {
-        let rot = dir.y.atan2(dir.x);
+        self.impact(pos, dir, crit, "hit_spark", "");
+    }
+
+    /// A weapon blow landing: its own star per kind of blow.
+    pub fn weapon_hit(&mut self, pos: V2, dir: V2, crit: bool, class: Option<WeaponClass>) {
+        self.impact(pos, dir, crit, "hit_sparks", blow_row(class));
+    }
+
+    /// A blow turned aside (a shield, a wall, a struck projectile).
+    pub fn clank(&mut self, pos: V2, dir: V2) {
+        self.impact(pos, dir, false, "hit_sparks", "clank");
+    }
+
+    fn impact(&mut self, pos: V2, dir: V2, crit: bool, sheet: &str, row: &str) {
         self.light_pop(
             pos,
             Color::from_rgba(1.0, 0.85, 0.6, 1.0),
@@ -399,7 +477,14 @@ impl FxLayer {
         } else {
             Color::from_rgba8(255, 250, 230, 255)
         };
-        if self.try_sheet("hit_spark", "hit_spark", "", pos, 1.0, rot, tint) && !crit {
+        let flip = if dir.x < 0.0 { -1.0 } else { 1.0 };
+        let (sheet, row) = if crit {
+            ("hit_sparks", "crit")
+        } else {
+            (sheet, row)
+        };
+        let drawn = self.try_sheet("hit_spark", sheet, row, pos, flip, Color::WHITE);
+        if drawn && !crit {
             return;
         }
         let mut p = particles(if crit { 16 } else { 10 }, 0.28, tint);
@@ -421,6 +506,9 @@ impl FxLayer {
         p.set_gravity(Vector2::new(0.0, 200.0));
         p.set_position(gv(pos));
         self.add("hit_spark", p.upcast(), 0.4, Motion::Wait);
+        if drawn {
+            return;
+        }
         // A short white flash disc at the impact point.
         let mut flash = Polygon2D::new_alloc();
         flash.set_polygon(&circle(if crit { 7.0 } else { 5.0 }, 8));
@@ -440,14 +528,18 @@ impl FxLayer {
         };
         let f = f32::from(facing.signum());
         let flip = if f == 0.0 { 1.0 } else { f };
-        let sheet_name = match kind {
-            Dust::Land | Dust::Jump => Some("land_dust"),
-            Dust::Dash => Some("dash_puff"),
-            Dust::Wall => None,
+        let offset = if kind == Dust::Wall {
+            V2::new(f * 5.0, -12.0)
+        } else {
+            V2::ZERO
         };
-        if let Some(sn) = sheet_name
-            && self.try_sheet(name, sn, "", feet, flip, 0.0, Color::WHITE)
-        {
+        let sheet_name = match kind {
+            Dust::Land => "land_dust",
+            Dust::Jump => "jump_dust",
+            Dust::Dash => "dash_puff",
+            Dust::Wall => "wall_dust",
+        };
+        if self.try_sheet(name, sheet_name, "", feet + offset, flip, Color::WHITE) {
             return;
         }
         let tint = Color::from_rgba8(190, 180, 160, 200);
@@ -490,11 +582,6 @@ impl FxLayer {
         p.set_param_min(Parameter::SCALE, 1.0);
         p.set_param_max(Parameter::SCALE, 3.0);
         p.set_gravity(Vector2::new(0.0, -20.0));
-        let offset = if kind == Dust::Wall {
-            V2::new(f * 5.0, -12.0)
-        } else {
-            V2::ZERO
-        };
         p.set_position(gv(feet + offset));
         self.add(name, p.upcast(), 0.5, Motion::Wait);
     }
@@ -503,7 +590,7 @@ impl FxLayer {
     pub fn death_burst(&mut self, center: V2, tint: Color) {
         self.light_pop(center, Color::from_rgba(1.0, 0.9, 0.75, 1.0), 1.3, 0.35);
         let poof = V2::new(center.x, center.y + 4.0);
-        let sheet = self.try_sheet("death_poof", "death_poof", "", poof, 1.0, 0.0, Color::WHITE);
+        let sheet = self.try_sheet("death_poof", "death_poof", "", poof, 1.0, Color::WHITE);
         // Chunks in the enemy's colour fly either way; the white pop only without the sheet.
         let mut p = particles(if sheet { 14 } else { 26 }, 0.7, tint);
         p.set_direction(Vector2::new(0.0, -1.0));
@@ -535,7 +622,7 @@ impl FxLayer {
             0.9,
             0.6,
         );
-        if self.try_sheet("heal_aura", "heal_aura", "", feet, 1.0, 0.0, Color::WHITE) {
+        if self.try_sheet("heal_aura", "heal_aura", "", feet, 1.0, Color::WHITE) {
             return;
         }
         let mut p = particles(14, 0.8, Color::from_rgba8(140, 255, 160, 230));
@@ -548,17 +635,50 @@ impl FxLayer {
         self.add("sparkle", p.upcast(), 0.9, Motion::Wait);
     }
 
-    /// Level-up burst at the feet.
-    pub fn level_up(&mut self, feet: V2) {
+    /// Level-up burst at the feet: the big one on a milestone (every tenth level of a skill),
+    /// its small everyday cousin otherwise.
+    pub fn level_up(&mut self, feet: V2, milestone: bool) {
         self.light_pop(
             feet - V2::new(0.0, 16.0),
             Color::from_rgba(1.0, 0.9, 0.55, 1.0),
-            1.3,
+            if milestone { 1.3 } else { 0.9 },
             0.8,
         );
-        if !self.try_sheet("level_up", "level_up", "", feet, 1.0, 0.0, Color::WHITE) {
-            self.sparkle(feet);
-        }
+        let name = if milestone { "level_up" } else { "skill_up" };
+        self.play(name, "", feet, 1.0);
+    }
+
+    /// An ally (or we) back on their feet.
+    pub fn revive(&mut self, feet: V2) {
+        self.light_pop(
+            feet - V2::new(0.0, 16.0),
+            Color::from_rgba(1.0, 0.75, 0.5, 1.0),
+            1.1,
+            0.7,
+        );
+        self.play("revive", "", feet, 1.0);
+    }
+
+    /// Something hostile arrives. (Not the heal sparkle: that one belongs to friends.)
+    pub fn enemy_spawn(&mut self, feet: V2) {
+        self.light_pop(
+            feet - V2::new(0.0, 12.0),
+            Color::from_rgba(0.75, 0.4, 0.9, 1.0),
+            0.7,
+            0.4,
+        );
+        self.play("enemy_spawn", "", feet, 1.0);
+    }
+
+    /// A shot ends against the level: ours in a round teal ring, theirs in ember shards.
+    pub fn shot_end(&mut self, pos: V2, friendly: bool) {
+        let (name, col) = if friendly {
+            ("projectile_impact", Color::from_rgba(0.6, 1.0, 0.95, 1.0))
+        } else {
+            ("hostile_impact", Color::from_rgba(1.0, 0.6, 0.35, 1.0))
+        };
+        self.light_pop(pos, col, 0.6, 0.14);
+        self.play(name, "", pos, 1.0);
     }
 
     /// Damage number from the `damage_digits` glyph sheet; false if the sheet is missing.
@@ -599,7 +719,7 @@ impl FxLayer {
         true
     }
 
-    /// Floating damage number above `pos`. Crits are bigger, warmer and end in "!".
+    /// Floating damage number above `pos`. Crits are bolder, warmer and end in "!".
     pub fn damage_number(
         &mut self,
         pos: V2,
@@ -622,7 +742,8 @@ impl FxLayer {
             (false, false) => "damage",
         };
         let (scale, l2, r2) = if crit {
-            (1.5, life * 1.3, rise * 1.3)
+            // (Its own bold, slanted digits: scaled ones would smear their pixels.)
+            (1.0, life * 1.3, rise * 1.3)
         } else {
             (1.0, life, rise)
         };
@@ -685,27 +806,29 @@ impl FxLayer {
         crate::nodes::theme::text_shadow(&mut l);
         l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         l.set_size(Vector2::new(60.0, 22.0));
-        l.set_position(Vector2::new(-30.0, -30.0));
-        // A diamond on the spot itself (the label floats above it).
-        let mut mark = Polygon2D::new_alloc();
-        let mut pts = PackedVector2Array::new();
-        for (x, y) in [(0.0, -6.0), (5.0, 0.0), (0.0, 6.0), (-5.0, 0.0)] {
-            pts.push(Vector2::new(x, y));
-        }
-        mark.set_polygon(&pts);
-        mark.set_color(color);
-        mark.set_material(&super::lighting::unshaded_material());
+        l.set_position(Vector2::new(-30.0, -48.0));
+        // A marker on the spot itself, one shape per kind (the label floats above it).
+        let mark = LoopSprite::new(
+            "ping_marks",
+            match kind {
+                1 => "help",
+                3 => "loot",
+                4 => "danger",
+                _ => "here",
+            },
+        );
         l.set_material(&super::lighting::unshaded_material());
         let mut root = Node2D::new_alloc();
-        root.add_child(&mark);
+        if let Some(m) = &mark {
+            root.add_child(&m.sprite);
+        }
         root.add_child(&l);
-        let start = gv(pos);
-        root.set_position(start);
+        root.set_position(gv(pos).round());
         self.add(
             "ping",
             root,
             crate::logic::party::PING_SECS,
-            Motion::Bob { start },
+            Motion::Mark { mark },
         );
     }
 
@@ -717,6 +840,29 @@ impl FxLayer {
             .collect();
         v.sort();
         v.join(" ")
+    }
+}
+
+/// The slash sheet of a weapon class.
+fn slash_sheet(class: WeaponClass) -> &'static str {
+    match class {
+        WeaponClass::ShortBlade => "slash_short_blade",
+        WeaponClass::LongBlade => "slash_long_blade",
+        WeaponClass::Hammer => "slash_hammer",
+        WeaponClass::Spear => "slash_spear",
+        WeaponClass::Dagger => "slash_dagger",
+        WeaponClass::Axe => "slash_axe",
+        WeaponClass::Staff => "slash_staff",
+        WeaponClass::Scythe => "slash_scythe",
+    }
+}
+
+/// How a weapon class lands: row of `hit_sparks`.
+fn blow_row(class: Option<WeaponClass>) -> &'static str {
+    match class {
+        Some(WeaponClass::Hammer | WeaponClass::Staff) | None => "blunt",
+        Some(WeaponClass::Spear | WeaponClass::Dagger) => "pierce",
+        Some(_) => "blade",
     }
 }
 

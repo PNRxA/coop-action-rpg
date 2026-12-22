@@ -4,6 +4,7 @@
 pub mod ability_hud;
 pub mod appearance_rig;
 pub mod audio;
+pub mod bead_line;
 pub mod boss_hud;
 pub mod camera;
 pub mod captions;

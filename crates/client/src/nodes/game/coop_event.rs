@@ -807,6 +807,17 @@ impl Game {
         }
     }
 
+    /// Above the head of a running hunt's quarry (its mark).
+    pub(super) fn wev_quarry(&self, s: &Session) -> Option<V2> {
+        let a = s.coop.wev.active.as_ref()?;
+        if a.finished || a.away || a.kind != EventKind::Hunt {
+            return None;
+        }
+        let e = s.enemies.get(&s.coop.wev.quarry?)?.bind();
+        let hb = e.hurtbox();
+        e.alive().then(|| V2::new(hb.center().x, hb.pos.y - 36.0))
+    }
+
     /// Where the event wants you (off-screen arrow): the beacon, the quarry, or the nearest
     /// glowing node; `None` when no event runs here.
     pub(super) fn wev_objective(&self, s: &Session) -> Option<(V2, &'static str)> {
@@ -1068,7 +1079,7 @@ impl Game {
                     });
                     e.bind_mut().activate(pos);
                     let feet = e.bind().feet();
-                    s.combat.fx.bind_mut().sparkle(feet);
+                    s.combat.fx.bind_mut().enemy_spawn(feet);
                     audio::play_at(crate::logic::audio::ev::ENEMY_SPAWNED, feet);
                 }
                 godot_print!("[event] spawned e={}", id.0);

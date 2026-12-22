@@ -40,12 +40,12 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `characters.py` | writes `characters/<layer>/<layer>_NN.png`, `anim.json`, `parts.json` |
 | `redraw/doll_kit.py`, `redraw/doll_*.py` | the paper doll: canvas, depth slots, hand-placed `Art` grids; then one module per kind of part (body, face, hair, hats, tops, bottoms, capes, hip, face accessories, weapons), each with its table of variants |
 | `doll_look.py`, `doll_check.py` | outfits straight from the part functions as a picture; the alignment check (every hat x every hair style, garments, a sample of outfits; also run by `verify.py`) |
-| `companions_art.py`, `cos_catalog.py`, `cos_preview.py` | companion sheets; the cosmetics catalogue `godot/data/cosmetics.json` (sets, sources), thumbnails, badges, the hub mirror; contact sheets composed like the game |
+| `companions_art.py` (manifest; drawings: `redraw/companions_*.py`), `cos_catalog.py`, `cos_preview.py` | companion sheets; the cosmetics catalogue `godot/data/cosmetics.json` (sets, sources), thumbnails, badges, the hub mirror; contact sheets composed like the game |
 | `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; the kinds are in `redraw/` |
 | `tiles.py` | biome tilesets (`BIOMES`): one atlas layout + JSON schema; the tiles are in `redraw/<biome>_tiles.py` |
 | `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (drawn in `redraw/<biome>_bg.py`) |
 | `props.py` | builds the prop sheets and `props.json`; still draws the merchant. Hub and ruins props are in `redraw/` |
-| `vfx.py` | slashes, sparks, dust, poof, heal, level-up, loot beams, impacts, damage digits |
+| `vfx.py` | lays out the effect sheets and `vfx.json`; drawings: `redraw/fx_*.py` (tables `VFX`) |
 | `font.py` | 5x7 ASCII bitmap font (regular / bold / outline) for Godot image-font import |
 | `ui.py`, `ui2.py` | packs the icon atlas; 9-slice panels, slots, rarity frames, bars, tabs, tooltip, party frame, menu bg |
 | `ui_kit.py` | the UI kit: list rows, inset panel, HUD strip, toast, hint card, scrollbar, focus ring (`ui/kit/`, see docs/UI.md) |

@@ -679,7 +679,11 @@ impl Game {
                 s.zone.secrets.mark_found(i);
             }
         }
-        s.zone.backdrop = Some(Backdrop::new(zone.biome, &mut root));
+        let mut backdrop = Backdrop::new(zone.biome, &mut root);
+        if s.lodging.here.is_some() {
+            backdrop.drop_near();
+        }
+        s.zone.backdrop = Some(backdrop);
         load_marks.push(("backdrop", load_t0.elapsed()));
         crate::nodes::audio::biome(if zone.start { "hub" } else { zone.biome.id() });
         // Waypoints this character lit before start lit.
@@ -1846,7 +1850,7 @@ impl Game {
                     godot_print!("[zone] waypoint unlocked: {zone}");
                     self.on_discovery(s, Discovery::Waypoint, &zone);
                     crate::nodes::audio::play_at(crate::logic::audio::ev::WAYPOINT, pos);
-                    s.combat.fx.bind_mut().sparkle(pos);
+                    s.combat.fx.bind_mut().play("discovery", "", pos, 1.0);
                     s.toast("Waypoint lit - travel here from any waypoint");
                 }
                 // Also a checkpoint.

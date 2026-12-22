@@ -184,7 +184,26 @@ So keep `EMBER` / `GOLD` top tones **off** things that must not glow (brass in s
 `GOLD[1..2]`), and give a glowing heart a hot rim. Props are lit by the engine's light sources
 instead. Glow shapes are flat tones; halos are drawn by the engine.
 
-## 12. How to draw and ship a sheet
+## 12. Effects
+
+Shared helpers and ramps: `redraw/fx_kit.py`. An effect has about a third of a second in a
+four-player fight, so it is one clear shape that ends quickly.
+
+- **Whose is it?** Read by shape before colour. *Friendly*: smooth tapered curves, hollow in the
+  middle, a pale core line, four-point glints. *Hostile*: angular shards pointing outwards, a dark
+  edge, solid in the middle. A foe arriving (`enemy_spawn`) never uses the heal.
+- **The bright edge is the hit edge.** Sheets are drawn at their real size and never scaled; the
+  shape reaches the hit boundary in its strongest frame and does not promise more.
+- **Behind the characters**: areas, waves and channels are drawn under players and foes
+  (`nodes/kit_fx.rs`); only slashes, sparks, shots and marks lie on top. After two frames the middle of
+  an area is open.
+- Strike in the first two frames, then thin out and break into chunks of 2-5 px. No noise dissolve,
+  no dither, no confetti. Alpha in three steps (solid, 150, 80). No ink ring, except on objects and
+  marks (loot, pings, status marks, the lure).
+- **No flash**: at most 220 near-white pixels in a frame (`verify.py` counts them), so no sheet
+  depends on the Flashes setting to be safe.
+
+## 13. How to draw and ship a sheet
 
 1. `pip install -r tools/artgen/requirements.txt` (pinned: the art is compared byte for byte).
 2. Add a module to `tools/artgen/redraw/` that fills one of the tables described in its

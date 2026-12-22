@@ -21,6 +21,7 @@ struct Pickup {
     body: PickupBody,
     drop: Drop,
     node: Gd<Node2D>,
+    look: vis::PickupLook,
 }
 
 /// Per-session RPG state (instanced: everything here is local to this player).
@@ -105,13 +106,14 @@ impl Game {
         for (i, drop) in drops.into_iter().enumerate() {
             let vel = PickupBody::pop_velocity(&mut s.rng, i, n);
             let start = V2::new(pos.x, pos.y - 6.0);
-            let mut node = vis::pickup_visual(&drop);
+            let (mut node, look) = vis::pickup_visual(&drop);
             node.set_position(gv(start));
             s.world_root.add_child(&node);
             s.rpg.pickups.push(Pickup {
                 body: PickupBody::new(start, vel, delay),
                 drop,
                 node,
+                look,
             });
         }
     }
@@ -175,7 +177,7 @@ impl Game {
     pub(super) fn drop_in_world(&mut self, s: &mut Session, item: Item) {
         let feet = s.player.bind().feet();
         let facing = f32::from(s.player.bind().state().facing);
-        let mut node = vis::pickup_visual(&Drop::Item(item.clone()));
+        let (mut node, look) = vis::pickup_visual(&Drop::Item(item.clone()));
         let start = V2::new(feet.x + facing * 6.0, feet.y - 8.0);
         node.set_position(gv(start));
         s.world_root.add_child(&node);
@@ -183,6 +185,7 @@ impl Game {
             body: PickupBody::new(start, V2::new(facing * 60.0, -120.0), DROPPED_DELAY),
             drop: Drop::Item(item),
             node,
+            look,
         });
     }
 
@@ -384,6 +387,9 @@ impl Game {
             p.body.magnet = magnet;
             let hit = p.body.step(dt, &s.level.solids, &s.level.platforms, target);
             if hit && self.collect(s, &p.drop) {
+                let mut fx = s.combat.fx.bind_mut();
+                fx.play("pickup_sparkle", "", p.body.pos - V2::new(0.0, 6.0), 1.0);
+                drop(fx);
                 p.node.queue_free();
                 changed = true;
                 continue;
@@ -398,8 +404,8 @@ impl Game {
                 p.node.queue_free();
                 continue;
             }
-            p.node.set_position(gv(p.body.pos));
-            vis::animate_pickup(&mut p.node, p.body.age, p.body.grounded);
+            p.node.set_position(gv(p.body.pos).round());
+            p.look.advance(dt, p.body.age, p.body.grounded);
             kept.push(p);
         }
         s.rpg.pickups = kept;

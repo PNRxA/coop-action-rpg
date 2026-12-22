@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use coop_protocol::{ClientMsg, GameEvent, PlayerId, TrialSnap};
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, Label, Line2D, Node2D, Os, PanelContainer, VBoxContainer,
+    CanvasLayer, ColorRect, Control, Label, Node2D, Os, PanelContainer, VBoxContainer,
 };
 use godot::prelude::*;
 
@@ -35,6 +35,8 @@ use crate::logic::trials::{
 };
 use crate::logic::zone::{Cell, TILE, ZoneDef};
 use crate::nodes::audio;
+use crate::nodes::bead_line::BeadLine;
+use crate::nodes::fx::LoopSprite;
 use crate::nodes::gv;
 use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use crate::nodes::theme;
@@ -125,8 +127,9 @@ struct Visuals {
     root: Gd<Node2D>,
     lantern: Option<(Gd<Node2D>, SheetSprite)>,
     altar: Option<(Gd<Node2D>, SheetSprite)>,
-    plates: Vec<(Gd<Node2D>, Option<SheetSprite>, Gd<ColorRect>)>,
-    tethers: Vec<Gd<Line2D>>,
+    /// The node, the plate, and its latch: runes that go out one after another.
+    plates: Vec<(Gd<Node2D>, Option<SheetSprite>, Option<LoopSprite>)>,
+    tethers: Vec<Gd<BeadLine>>,
 }
 
 pub(super) struct TrialSession {
@@ -562,23 +565,20 @@ impl Game {
                     if let Some(sp) = &sp {
                         node.add_child(&sp.sprite);
                     }
-                    // The latch: a thin bar over the plate that runs down.
-                    let mut latch = ColorRect::new_alloc();
-                    latch.set_color(Color::from_rgba8(150, 255, 235, 255));
-                    latch.set_position(Vector2::new(-8.0, -11.0));
-                    latch.set_size(Vector2::new(0.0, 3.0));
-                    latch.set_material(&crate::nodes::lighting::unshaded_material());
-                    node.add_child(&latch);
+                    let latch = LoopSprite::new("plate_latch", "");
+                    if let Some(l) = &latch {
+                        let mut sp = l.sprite.clone();
+                        sp.set_position(Vector2::new(0.0, -10.0));
+                        sp.set_material(&crate::nodes::lighting::unshaded_material());
+                        node.add_child(&sp);
+                    }
                     root.add_child(&node);
                     v.plates.push((node, sp, latch));
                 }
             }
             TrialKind::Linked => {
                 for _ in 0..4 {
-                    let mut line = Line2D::new_alloc();
-                    line.set_width(1.5);
-                    line.set_default_color(Color::from_rgba8(150, 235, 255, 200));
-                    line.set_material(&crate::nodes::lighting::additive_material());
+                    let mut line = BeadLine::new_alloc();
                     line.set_z_index(4);
                     line.set_visible(false);
                     root.add_child(&line);
@@ -1339,7 +1339,7 @@ impl Game {
                     if let Some(n) = s.enemies.get_mut(&coop_protocol::EntityId(*e)) {
                         let home = n.bind().brain().home;
                         n.bind_mut().activate(home);
-                        s.combat.fx.bind_mut().sparkle(home);
+                        s.combat.fx.bind_mut().enemy_spawn(home);
                     }
                 }
                 if !t.summon.is_empty() {
@@ -1349,7 +1349,7 @@ impl Game {
                     if let Some(n) = s.enemies.get_mut(&coop_protocol::EntityId(*e)) {
                         let at = n.bind().feet();
                         n.bind_mut().activate(at);
-                        s.combat.fx.bind_mut().sparkle(at);
+                        s.combat.fx.bind_mut().enemy_spawn(at);
                     }
                 }
                 if !t.rise.is_empty() {
@@ -1444,7 +1444,7 @@ impl Game {
         }
         // Plates: held / open / off, and the latch running down.
         let players = s.remotes.len() as u32 + 1;
-        for (i, (_, sp, bar)) in v.plates.iter_mut().enumerate() {
+        for (i, (_, sp, latch)) in v.plates.iter_mut().enumerate() {
             let lock = s.trials.plates.get(i).map_or(0, |p| p.lock);
             let n = s.trials.plates.iter().filter(|p| p.lock == lock).count();
             let latch_max = tr::plate_latch_for(players, n).max(0.1);
@@ -1460,7 +1460,10 @@ impl Game {
                 });
                 sp.advance(dt);
             }
-            bar.set_size(Vector2::new(16.0 * (t / latch_max).clamp(0.0, 1.0), 3.0));
+            if let Some(l) = latch {
+                l.sprite.set_visible(t > 0.0);
+                l.set_step((8.0 * t / latch_max).ceil() as u32);
+            }
         }
         // Tethers: a line through the standing members of each tether not yet felled.
         if run.kind == TrialKind::Linked {
@@ -1481,16 +1484,8 @@ impl Game {
                             .collect()
                     })
                     .unwrap_or_default();
-                line.set_visible(pts.len() >= 2);
                 let urgent = run.timers.get(g).copied().unwrap_or(0.0) > 0.0;
-                line.set_default_color(if urgent {
-                    Color::from_rgba8(255, 150, 110, 230)
-                } else {
-                    Color::from_rgba8(150, 235, 255, 200)
-                });
-                // Not colour alone: an urgent tether is thicker too.
-                line.set_width(if urgent { 2.5 } else { 1.5 });
-                line.set_points(&PackedVector2Array::from(pts.as_slice()));
+                line.bind_mut().set_line(pts, urgent, dt);
             }
         }
     }

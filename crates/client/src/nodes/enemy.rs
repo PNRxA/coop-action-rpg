@@ -17,7 +17,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
-use super::fx::{flash_material, inherit_material, rim_material, set_flash, set_rim};
+use super::fx::{LoopSprite, flash_material, inherit_material, rim_material, set_flash, set_rim};
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
 use super::{gv, layers, lv, rect_points};
 use crate::logic::enemy_ai::pose::{self, Clip};
@@ -80,7 +80,8 @@ pub struct EnemyNode {
     flash_mat: Option<Gd<ShaderMaterial>>,
     bar_root: Option<Gd<Node2D>>,
     bar_fill: Option<Gd<Polygon2D>>,
-    warn: Option<Gd<Polygon2D>>,
+    /// The alert mark over a wind-up, in the telegraph's colour.
+    warn: Option<LoopSprite>,
     shield: Option<Gd<Polygon2D>>,
     aura: Option<Gd<Polygon2D>>,
     /// Boss ground warning under the slam.
@@ -135,22 +136,6 @@ impl EnemyNode {
     pub fn get_hp(&self) -> i32 {
         self.brain.hp
     }
-}
-
-fn diamond(r: f32, color: Color) -> Gd<Polygon2D> {
-    let mut p = Polygon2D::new_alloc();
-    p.set_polygon(
-        &[
-            Vector2::new(0.0, -r),
-            Vector2::new(r * 0.7, 0.0),
-            Vector2::new(0.0, r),
-            Vector2::new(-r * 0.7, 0.0),
-        ]
-        .into_iter()
-        .collect::<PackedVector2Array>(),
-    );
-    p.set_color(color);
-    p
 }
 
 fn ellipse(rx: f32, ry: f32, color: Color) -> Gd<Polygon2D> {
@@ -255,10 +240,13 @@ impl EnemyNode {
         }
 
         // Telegraph mark above the head, elite shield bubble.
-        let mut warn = diamond(4.0, Color::from_rgba8(255, 70, 60, 255));
-        warn.set_visible(false);
         // Telegraphs and shields must read in any light.
-        warn.set_material(&super::lighting::unshaded_material());
+        let warn = LoopSprite::new("warn_mark", "");
+        if let Some(w) = &warn {
+            let mut sp = w.sprite.clone();
+            sp.set_visible(false);
+            sp.set_material(&super::lighting::unshaded_material());
+        }
         let mut shield = ellipse(
             size.x * 0.8 + 4.0,
             size.y * 0.75 + 4.0,
@@ -313,7 +301,9 @@ impl EnemyNode {
         base.add_child(&col);
         base.add_child(&visual);
         base.add_child(&shield);
-        base.add_child(&warn);
+        if let Some(w) = &warn {
+            base.add_child(&w.sprite);
+        }
         base.add_child(&bar_root);
         base.set_global_position(gv(home));
         drop(base);
@@ -330,7 +320,7 @@ impl EnemyNode {
         self.flash_mat = Some(mat);
         self.bar_root = Some(bar_root);
         self.bar_fill = Some(fill);
-        self.warn = Some(warn);
+        self.warn = warn;
         self.shield = Some(shield);
         self.aura = Some(aura);
         self.shape = Some(shape);
@@ -990,12 +980,15 @@ impl EnemyNode {
         }
         let size = self.brain.size();
         if let Some(w) = &mut self.warn {
-            w.set_visible(telegraph);
+            w.sprite.set_visible(telegraph);
             if telegraph {
-                let top = if hanging { 6.0 } else { -size.y * scale - 9.0 };
-                w.set_position(Vector2::new(0.0, top));
-                let pulse = 1.0 + 0.3 * (self.telegraph_t * 30.0).sin().abs();
-                w.set_scale(Vector2::new(pulse, pulse));
+                let top = if hanging {
+                    12.0
+                } else {
+                    -size.y * scale - 11.0
+                };
+                w.sprite.set_position(Vector2::new(0.0, top.round()));
+                w.advance(dt);
             }
         }
         if let Some(sh) = &mut self.shield {
@@ -1102,7 +1095,7 @@ impl EnemyNode {
         }
         if telegraph && let (Some(w), Some(l)) = (&mut self.warn, &look) {
             let [r, g, b] = l.color;
-            w.set_color(Color::from_rgb(r, g, b));
+            w.sprite.set_modulate(Color::from_rgb(r, g, b));
         }
         if let Some(m) = &mut self.flash_mat {
             match look {

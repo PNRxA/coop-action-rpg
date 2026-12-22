@@ -236,7 +236,7 @@ impl Game {
                 };
                 e.bind_mut().activate(home);
                 let feet = e.bind().feet();
-                s.combat.fx.bind_mut().sparkle(feet);
+                s.combat.fx.bind_mut().enemy_spawn(feet);
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
             }
         }
@@ -543,10 +543,9 @@ impl Game {
         let level = s.level.clone();
         for (_, at, step, kind) in s.enc.shots.step(dt, &level.solids) {
             if step == crate::logic::projectile::Step::HitSolid {
-                s.combat
-                    .fx
-                    .bind_mut()
-                    .hit_spark(at, V2::new(0.0, -40.0), false);
+                let mut fx = s.combat.fx.bind_mut();
+                fx.shot_end(at, kind & FRIENDLY_BIT != 0);
+                drop(fx);
                 if let Some(sound) = crate::logic::enemy_ai::projectile_def(kind & !FRIENDLY_BIT)
                     .and_then(|d| d.impact_sound.as_deref())
                 {
@@ -732,7 +731,9 @@ impl Game {
             let to = V2::new(gate.x + inside * 30.0, gate.y);
             s.player.bind_mut().teleport(to);
             s.combat.camera.bind_mut().snap(to);
-            s.combat.fx.bind_mut().sparkle(to);
+            let mut fx = s.combat.fx.bind_mut();
+            fx.play("ability_wisp_step", "arrive", to, inside);
+            drop(fx);
             s.toast("The arena seals - you are drawn inside");
             godot_print!("[boss] pulled into the arena");
         }

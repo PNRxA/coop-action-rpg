@@ -9,7 +9,8 @@ Code: rules `crates/client/src/logic/lodging/` (pure, unit-tested: `catalog.rs`,
 `trophies.rs`, `guest.rs`, `wire.rs`, the save and sources in `mod.rs`), play
 `crates/client/src/nodes/game/lodging.rs`, edit mode `lodging_edit.rs`, test hooks
 `lodging_test.rs`; the room `godot/levels/lodgings/lodge.zone`; art and the catalogue
-`tools/artgen/lodgings_art.py` (`godot/data/furnishings.json`, `godot/assets/lodgings/`).
+`tools/artgen/lodgings_art.py` (`godot/data/furnishings.json`), drawings in
+`tools/artgen/redraw/furnish_*.py` and `lodge_*.py` (`godot/assets/lodgings/`).
 
 ## Playing
 

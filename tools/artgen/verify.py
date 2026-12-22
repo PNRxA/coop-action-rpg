@@ -200,6 +200,7 @@ for k, v in en.items():
 info.append(f"enemies: {len(en)}")
 
 # --- vfx ---------------------------------------------------------------------
+from redraw import fx_kit as FX  # noqa: E402
 vx = jload("vfx/vfx.json")
 for k, v in vx.items():
     nrows = len(v.get("rows", {"a": 0}))
@@ -209,10 +210,18 @@ for k, v in vx.items():
         if a.shape[1] != 9 * len(v["glyphs"]) or a.shape[0] != 10 * nrows:
             errs.append("damage_digits size mismatch")
         continue
-    ok = ("bottom",) if v["anchor"][1] >= v["cell"][1] - 1 else ()
+    ok = ("bottom",) if v["anchor"][1] >= v["cell"][1] - 1 or k in ("special_earthsplitter", "loot_drop") else ()
     if k == "loot_beam":
         ok = ("top", "bottom")
-    check_cells(f"vfx/{k}.png", v["cell"], used, allow_alpha=True, edge_ok=ok)
+    if k in ("status_marks", "tether_bead"):    # tiny marks that use their whole cell
+        ok = ("top", "bottom", "left", "right")
+    a = check_cells(f"vfx/{k}.png", v["cell"], used, allow_alpha=True, edge_ok=ok)
+    # No sheet can flash the screen, whatever the Flashes setting: few near-white pixels a frame.
+    cw, ch = v["cell"]
+    for r, f in sorted(used):
+        n = FX.near_white(a[r * ch:(r + 1) * ch, f * cw:(f + 1) * cw])
+        if n > FX.WHITE_MAX:
+            errs.append(f"vfx/{k}.png: {n} near-white pixels in cell {r},{f} (at most {FX.WHITE_MAX})")
 info.append(f"vfx sheets: {len(vx)}")
 
 # --- tiles -------------------------------------------------------------------
@@ -300,7 +309,6 @@ edge_ok_props.update(GP.EDGE_OK)
 import trials_art as TA  # noqa: E402
 edge_ok_props.update(TA.EDGE_OK)
 import lodgings_art as LA  # noqa: E402
-edge_ok_props.update(LA.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
                 edge_ok=edge_ok_props.get(k, ("bottom",) if v["anchor"][1] == v["cell"][1] - 1 else ()),
@@ -420,6 +428,12 @@ for name, n, cw, ch in (("walls", len(fd["walls"]), 32, 32), ("floors", len(fd["
     for k in range(n):
         if not a[:, k * cw:(k + 1) * cw, 3].any():
             errs.append(f"lodgings/{name}.png: empty cell {k}")
+co = [c["num"] for c in json.load(open(os.path.join(HERE, "..", "..", "godot", "data", "cosmetics.json")))["companions"]]
+for name, w, h in (("shell", 768, 368), ("trim", 768, 368), ("trophy_board", 128, 184), ("edit", 96, 24),
+                   ("edit_badges", 36, 12), ("naps", 32, 16 * len(co))):
+    a = load(f"lodgings/{name}.png")
+    if a.shape[:2] != (h, w):
+        errs.append(f"lodgings/{name}.png: {a.shape[1]}x{a.shape[0]}, not {w}x{h}")
 info.append(f"lodgings: {len(fd['furnishings'])} furnishings, {len(fd['walls'])} walls, {len(fd['floors'])} floors")
 
 # --- layouts, shared code, reproducibility -------------------------------------

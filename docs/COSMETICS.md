@@ -124,7 +124,7 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
   `ui/cosmetics/badges.png` (10x10); companions: `companions/<id>.png` (16x16 cells, rows `idle`
   and `move`, anchor (8, 15)) and `<id>_glow.png`; the mirror: `props/dressing_mirror.png`.
 - Generators: `tools/artgen/redraw/doll_*.py` (one module per kind of part, on `doll_kit.py`),
-  `companions_art.py`, `cos_catalog.py` (catalogue, sets, sources, thumbnails, badges, mirror);
+  `companions_art.py` (companion sheets: `redraw/companions_*.py`), `cos_catalog.py` (catalogue, sets, sources, thumbnails, badges, mirror);
   `doll_look.py` draws outfits straight from the code, `cos_preview.py` writes contact sheets composed
   exactly like the game. `doll_check.py` composes every hat with every hair style and a sample of
   outfits on every frame and flags skin through clothes, hair through hats and edges without outline;

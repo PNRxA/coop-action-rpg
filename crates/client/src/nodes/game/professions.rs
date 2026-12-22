@@ -776,7 +776,7 @@ impl Game {
                 if n.sparkle_t <= 0.0 {
                     n.sparkle_t = 1.6;
                     let at = n.pos;
-                    s.combat.fx.bind_mut().sparkle(at);
+                    s.combat.fx.bind_mut().play("glint_rich", "", at, 1.0);
                 }
             }
         }
