@@ -80,6 +80,8 @@ pub(super) struct Archer {
     settle: f32,
     /// Draw at which it lets go (rolled per shot).
     want: f32,
+    /// The next stone is meant to skip (rolled per shot: every other one).
+    bank: bool,
     /// A shot being made with the bow: its keys, seconds left, pressed yet.
     shot: Option<(Line, f32, bool)>,
     /// The bow's full draw is being held for.
@@ -102,6 +104,10 @@ pub(super) struct Archer {
     /// The place it goes to for a line (and where the foe was then), next look for one.
     spot: Option<(V2, V2)>,
     spot_t: f32,
+    /// Trying elsewhere, since no place here will do: where to, seconds left.
+    roam: Option<(V2, f32)>,
+    /// Looks in a row that found no place.
+    lost: u8,
     /// Jumps made from here for a line that wasn't there.
     vain: u8,
     /// Standing places that looked good but had no line: (place, seconds left).
@@ -244,8 +250,10 @@ impl Pilot {
             );
             if let Some(b) = hit {
                 let l = Line { bounces: b, ..l };
-                // A bounce is worth more; otherwise the first (flattest) will do.
-                if best.is_none_or(|o| b.min(1) > o.bounces.min(1)) {
+                // Off the floor or a wall if that is what it is after, else straight; of two
+                // alike the first (flattest) will do.
+                let fits = |b: u8| (b > 0) == self.archer.bank;
+                if best.is_none_or(|o| fits(b) && !fits(o.bounces)) {
                     best = Some(l);
                 }
             }
@@ -447,6 +455,7 @@ impl Pilot {
     /// Rolls how the next shot is made.
     fn plan_shot(&mut self, class: WeaponClass) {
         self.archer.settle = self.dice.range(0.06, 0.22) + self.skill.reaction_jitter;
+        self.archer.bank = class == WeaponClass::Sling && self.dice.next() < 0.5;
         // Mostly the full draw (nothing lost by it but time); sometimes the finger is quicker.
         let r = self.dice.next();
         let patient = if class == WeaponClass::Arbalest {
@@ -807,7 +816,14 @@ impl Pilot {
                     good(p - up, 14.0, far) && roof.clear(head, head - up)
                 })
         };
-        self.archer.spot_t -= v.dt.max(1e-4);
+        let dt = v.dt.max(1e-4);
+        if let Some((p, left)) = self.archer.roam {
+            let there = (p - v.feet).length() < 14.0;
+            self.archer.roam = (left > dt && !there).then_some((p, left - dt));
+            let (mk, _) = self.go(v, nav, p, 8.0);
+            return Self::merge_move(k, mk);
+        }
+        self.archer.spot_t -= dt;
         if let Some((p, was)) = self.archer.spot {
             let there = (p.x - v.feet.x).abs() < 6.0 && (p.y - v.feet.y).abs() < 6.0;
             if there && self.archer.blind > 0.7 && self.archer.jump_cd < 0.3 {
@@ -826,6 +842,21 @@ impl Pilot {
                     Some(spot_feet(plan.last().map_or(cur, |e| e.to)))
                 };
                 let to = look(&like).or_else(|| look(&any));
+                self.archer.lost = if to.is_some() {
+                    0
+                } else {
+                    self.archer.lost + 1
+                };
+                if self.archer.lost > 3 {
+                    // Nothing from here for a while: off to another floor, nearer to it if one
+                    // is, and look again there.
+                    self.archer.lost = 0;
+                    let me = v.feet;
+                    let away = |p: V2| (p - me).length() > 110.0;
+                    let nearer = |p: V2| away(p) && (p - c).length() < (me - c).length() - 40.0;
+                    let to = look(&nearer).or_else(|| look(&away));
+                    self.archer.roam = to.map(|p| (p, 6.0));
+                }
                 self.archer.spot = to.map(|p| (p, c));
             }
         }
