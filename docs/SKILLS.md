@@ -123,7 +123,8 @@ other screens.
   list. The **Kit** tab is the former "Skills" tab (ability bar, relics).
 - Character tab: Combat / Total level, unspent points, best skills.
 - In play: a gain only moves the bar under HP, which shows the most recently trained skill (its
-  name and level are under it). A level-up gets a toast, the level-up jingle and a burst. The HUD
+  name and level are under it; after a hit, a harvest or a craft that skill stays for 2 s before
+  running, jumping, kindle or Kinship take over again, `social::Strip`). A level-up gets a toast, the level-up jingle and a burst. The HUD
   badge shows Combat level.
 
 ## Adding a skill

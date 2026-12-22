@@ -167,20 +167,58 @@ pub fn shown_level(c: &super::character::Character) -> u16 {
 
 /// The progress bar under the HP bar: `(label, current, max)`: the most recently trained
 /// skill's XP into its level (a full bar at max level).
-pub fn shown_progress(c: &super::character::Character) -> (&'static str, u32, u32) {
-    let def = shown_skill(c);
+pub fn shown_progress(c: &super::character::Character, strip: &Strip) -> (&'static str, u32, u32) {
+    let def = shown_skill(c, strip);
     match c.skills.progress(&def.id) {
         (_, 0) => (def.name.as_str(), 1, 1),
         (cur, need) => (def.name.as_str(), cur, need),
     }
 }
 
-/// The skill named on the HUD: the last one trained, else the wielded weapon's.
-pub fn shown_skill(c: &super::character::Character) -> &'static super::skills::data::SkillDef {
+/// Which skill the HUD strip shows. Every gain takes it, but one made by moving and fighting in
+/// general (running, jumping, kindle, allies near: many a second) waits until the last deed has
+/// been up for a moment. (A sword fight used to read "Vaulting" from its first to its last blow.)
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Strip {
+    skill: Option<String>,
+    rank: u8,
+    /// Seconds a lesser gain still waits.
+    hold: f32,
+}
+
+impl Strip {
+    pub const HOLD: f32 = 2.0;
+
+    pub fn gain(&mut self, skill: &str, level_up: bool) {
+        use super::skills::xp::ids;
+        let trickle = matches!(
+            skill,
+            ids::STRIDE | ids::VAULTING | ids::EMBERLORE | ids::KINSHIP
+        );
+        let rank = if level_up { 2 } else { u8::from(!trickle) };
+        if self.hold > 0.0 && rank < self.rank {
+            return;
+        }
+        self.skill = Some(skill.to_owned());
+        self.rank = rank;
+        self.hold = if rank > 0 { Self::HOLD } else { 0.0 };
+    }
+
+    pub fn tick(&mut self, dt: f32) {
+        self.hold = (self.hold - dt).max(0.0);
+    }
+}
+
+/// The skill named on the HUD: the strip's, else the last one trained, else the wielded weapon's.
+pub fn shown_skill(
+    c: &super::character::Character,
+    strip: &Strip,
+) -> &'static super::skills::data::SkillDef {
     let cat = super::skills::skills();
-    c.skills
-        .last
+    strip
+        .skill
         .as_deref()
+        .or(c.skills.last.as_deref())
         .and_then(|id| cat.skill(id))
         .unwrap_or_else(|| {
             cat.weapon_skill(c.wielded().unwrap_or(super::stats::WeaponClass::ShortBlade))
@@ -255,16 +293,39 @@ mod tests {
     #[test]
     fn hud_strip_follows_every_gain() {
         let mut c = super::super::character::Character::default();
-        let weapon = shown_skill(&c).id.clone();
-        for id in ["stride", "vaulting", "wayfaring", "stride", weapon.as_str()] {
+        let mut strip = Strip::default();
+        let weapon = shown_skill(&c, &strip).id.clone();
+        for id in ["stride", "vaulting", "wayfaring", weapon.as_str()] {
             let before = c.skills.progress(id).0;
             assert!(c.add_skill_xp(id, 1).is_none());
-            assert_eq!(shown_skill(&c).id, id);
-            let (name, cur, need) = shown_progress(&c);
-            assert_eq!(name, shown_skill(&c).name);
+            strip.gain(id, false);
+            assert_eq!(shown_skill(&c, &strip).id, id);
+            let (name, cur, need) = shown_progress(&c, &strip);
+            assert_eq!(name, shown_skill(&c, &strip).name);
             assert_eq!(cur, before + 1);
             assert!(need > cur);
         }
+    }
+
+    #[test]
+    fn hud_strip_is_readable_in_a_fight() {
+        let c = super::super::character::Character::default();
+        let mut strip = Strip::default();
+        let mut now = |gain: &str, up: bool, dt: f32| {
+            strip.tick(dt);
+            strip.gain(gain, up);
+            shown_skill(&c, &strip).id.clone()
+        };
+        assert_eq!(now("vaulting", false, 0.0), "vaulting");
+        // A hit shows at once, and stays through the jumps around it.
+        assert_eq!(now("thornblade", false, 0.1), "thornblade");
+        assert_eq!(now("vaulting", false, 0.5), "thornblade");
+        assert_eq!(now("gleaning", false, 0.1), "gleaning");
+        assert_eq!(now("stride", false, 2.1), "stride");
+        // A level-up of any skill goes first.
+        assert_eq!(now("stride", true, 0.1), "stride");
+        assert_eq!(now("thornblade", false, 0.1), "stride");
+        assert_eq!(now("thornblade", false, 2.0), "thornblade");
     }
 
     #[test]

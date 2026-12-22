@@ -44,6 +44,8 @@ pub(super) struct AuraIn {
 pub(super) struct SkillSession {
     pub trainer: Trainer,
     pub toasts: SkillToasts,
+    /// Which skill the strip under the health bars shows.
+    pub strip: crate::logic::social::Strip,
     last_feet: Option<V2>,
     last_kindle: f32,
     /// Seconds of zone haste left.
@@ -67,6 +69,7 @@ impl SkillSession {
         Self {
             trainer: Trainer::new(),
             toasts: SkillToasts::new(layer),
+            strip: Default::default(),
             last_feet: None,
             last_kindle: 0.0,
             zone_haste_t: 0.0,
@@ -113,6 +116,7 @@ impl Game {
             return;
         }
         *s.skills.log.entry(skill.to_owned()).or_default() += got;
+        s.skills.strip.gain(skill, up.is_some());
         if let Some(up) = up {
             self.skills_level_up(s, &up);
         }
@@ -425,8 +429,9 @@ impl Game {
     fn skills_hud_and_log(&mut self, s: &mut Session, dt: f32) {
         let sk = &mut s.skills;
         sk.toasts.tick(dt);
+        sk.strip.tick(dt);
         // The bar itself shows the progress; the name has to fit the player frame.
-        let shown = crate::logic::social::shown_skill(&self.character);
+        let shown = crate::logic::social::shown_skill(&self.character, &sk.strip);
         let lvl = self.character.skill_level(&shown.id);
         sk.toasts.set_current(&format!("{} {lvl}", shown.name));
         sk.log_t += dt;
