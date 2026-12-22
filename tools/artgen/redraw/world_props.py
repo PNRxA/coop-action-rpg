@@ -1,92 +1,19 @@
-"""Props every biome shares: gate, spikes, moving platform, crumbling ledge, coins and potions.
+"""Props every biome shares (gates: doors.py): spikes, moving platform, crumbling ledge, coins and potions.
 
 Neutral stone, iron and wood, so they sit in the ruins, the caverns and the Cinderworks alike. Cells,
-rows, frame counts and anchors come from layout.json. State is always a change of shape: a shut gate
-is a wall of iron, retracted spikes are bare slots, a crumbling ledge falls apart in three stones.
+rows, frame counts and anchors come from layout.json. State is always a change of shape:
+retracted spikes are bare slots, a crumbling ledge falls apart in three stones.
 """
 from __future__ import annotations
 
 import artkit as kit
-from artkit import BONE, CRIMSON, EMBER, GOLD, INK, MOSS, NAVY, SLATE, STEEL, STONE, TEAL, WOOD, Spr, hx
+from artkit import BONE, CRIMSON, EMBER, GOLD, INK, MOSS, NAVY, STEEL, STONE, TEAL, WOOD, Spr, hx
 
+from .doors import IRON
 from .ruins_props import WOOD_HI, calm, ring
 
 R = kit.R
-IRON = [hx("1d1930"), hx("34344f"), hx("54607c"), hx("8492a4"), hx("b9c6cb")]
 GRIT = (STONE[2], STONE[3])
-
-
-# --- gate ------------------------------------------------------------------------------------
-# How far the portcullis is up. The winch bites, the iron comes loose late, runs, hits the stop
-# and drops back onto the catch ("open").
-LIFT = (1, 4, 13, 26, 34)
-OPEN = 31
-DOORWAY = [(5, 48), (5, 13), (7, 9), (11, 7), (21, 7), (25, 9), (27, 13), (27, 48)]
-
-
-def gate(lift=0, step=None):
-    """lift: pixels the portcullis is raised; step: frame of `opening` (grit and dust)."""
-    s = Spr(32, 48)
-    door = s.poly(DOORWAY)
-    # the grate: a slab of shadow, four broad bars, three bands, a brass lock plate
-    leaf = door & s.rect(5, 0, 26, 45 - lift)
-    s.put(leaf, IRON[0])
-    for x in (6, 11, 18, 23):
-        bar = s.rect(x, 0, x + 2, 43 - lift) & door
-        s.put(bar, IRON[2])
-        s.put(bar & s.rect(x + 2, 0, x + 2, 47), IRON[3])
-        tip = 44 - lift
-        if tip > 8:
-            s.put((s.rect(x, tip, x + 2, tip) | s.rect(x + 1, tip + 1, x + 1, tip + 2)) & door & s.rect(0, 0, 31, 47),
-                  IRON[3])
-    for y in (14, 25, 36):
-        band = s.rect(5, y - lift, 26, y + 2 - lift) & door
-        s.put(R.shift(band, 0, 1) & leaf, IRON[0])
-        s.put(band, IRON[2])
-        s.put(band & s.rect(0, y - lift, 31, y - lift), IRON[4])
-        s.put(band & s.rect(0, y + 2 - lift, 31, y + 2 - lift), IRON[1])
-    lock = Spr(32, 48)
-    lock.stamp([
-        ".KKKKKKKK.",
-        "KiiiiiiiiK",
-        "KhhhKKhhhK",
-        "KhhhKKhhhK",
-        "KggggggggK",
-        "KgggKKgggK",
-        ".KffffffK.",
-        "..KKKKKK.."], 11, 22 - lift, {"K": INK, "f": GOLD[0], "g": GOLD[1], "h": GOLD[2], "i": GOLD[3]})
-    m = lock.alpha & door
-    s.rgba[m] = lock.rgba[m]
-    s.put(door & s.rect(5, 0, 26, 9) & R.dilate(~door), INK)          # shadow under the arch
-    # the frame: three stones a side, a lintel, a keystone
-    frame = s.rect(0, 1, 31, 47) & ~door
-    s.put(frame, STONE[2])
-    for x0, x1 in ((0, 4), (27, 31)):
-        for y0, y1 in ((13, 24), (25, 35), (36, 47)):
-            s.put(s.rect(x0, y0, x1, y0), INK)
-            s.put(s.rect(x0, y0 + 1, x1, y0 + 1), STONE[3])
-            s.put(s.rect(x0, y0 + 2, x0, y1), STONE[1])
-    s.put(s.rect(0, 1, 31, 2), STONE[4])
-    s.put(s.rect(0, 2, 31, 2), STONE[3])
-    s.put(s.rect(0, 0, 31, 0), INK)
-    s.put(frame & R.dilate(door), INK)
-    key = s.poly([(11, 1), (21, 1), (19.8, 8), (12.2, 8)])
-    ring(s, key & s.rect(0, 1, 31, 47))
-    s.put(key, STONE[3])
-    s.put(key & s.rect(0, 0, 31, 2), STONE[4])
-    s.put(key & s.rect(0, 7, 31, 7), STONE[2])
-    if step is not None:                    # grit shaken from the arch, dust where the points left the ground
-        for k, (x, y) in enumerate(((8, 11), (22, 10), (12, 12), (19, 13))):
-            y += (0, 5, 13, 24, 32)[step] + k % 2 * 2
-            if y < 46 and step + k % 2 < 5:
-                s.put(s.rect(x, y, x + 1, y + 1) & door & ~lock.alpha, GRIT[k % 2])
-        if step in (1, 2, 3):
-            grow = (0, 2, 3, 2)[step]
-            for x in (7, 24):
-                puff = s.ell(x + (step if x > 16 else -step) * 0.4 + 0.5, 47, grow + 1.5, grow) & door & s.rect(0, 0, 31, 47)
-                s.put(puff, GRIT[0])
-                s.put(puff & R.shift(~puff, 0, 1), GRIT[1])
-    return calm(s)
 
 
 # --- spikes ----------------------------------------------------------------------------------
@@ -258,7 +185,6 @@ def potion(kind, f):
 
 
 PROPS = {
-    "gate": lambda: {"closed": [gate()], "opening": [gate(n, i) for i, n in enumerate(LIFT)], "open": [gate(OPEN)]},
     # hurts at 0.6 and more (frames 0 and 1); the last frame is the warning
     "spikes": lambda: {"static": [spikes(1.0)], "retract_cycle": [spikes(t) for t in (1.0, 0.65, 0.2, 0.0, 0.0, 0.35)]},
     "moving_platform": lambda: {"idle": [moving_platform(f) for f in range(2)]},

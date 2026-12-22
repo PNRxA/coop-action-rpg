@@ -24,6 +24,8 @@ pub mod z {
     pub const BACKDROP_MID: i32 = -35;
     /// Back rock face behind open air (interior-detail pass).
     pub const BACKWALL: i32 = -30;
+    /// The piece of wall a door stands in (`door_surround.png`): scenery, behind the terrain.
+    pub const DOOR_SURROUND: i32 = -20;
     pub const DECOR: i32 = -5;
     pub const TERRAIN: i32 = -2;
     /// Shading and buried features over the rock (no collision).

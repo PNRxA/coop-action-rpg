@@ -295,7 +295,8 @@ info.append(f"background layers: {len(bgm['layers'])}")
 
 # --- props -------------------------------------------------------------------
 pm = jload("props/props.json")
-edge_ok_props = {"gate": ("top", "bottom", "left", "right"), "moving_platform": ("left", "right"),
+edge_ok_props = {**dict.fromkeys(("gate", "gate_crystal", "gate_foundry", "gate_gale"), ("top", "bottom", "left", "right")),
+                 "moving_platform": ("left", "right"),
                  "checkpoint_shrine": ("bottom",), "spikes": ("bottom", "left", "right"),
                  "merchant": ("bottom",), "chest": ("bottom",), "breakables": ("bottom",), "signpost": ("bottom",),
                  "coin_drop": (), "potion_drop": ()}

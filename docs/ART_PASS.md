@@ -9,7 +9,7 @@ edit them by hand, and after a merge run it again.
 
 | Session | Owns | Ships as |
 | --- | --- | --- |
-| foundation | style guide, art kit, tooling; hub, Mossy Ruins, the Lantern Colossus | done with this page |
+| foundation | style guide, art kit, tooling; hub, Mossy Ruins, doors and gates of every biome, the Lantern Colossus | done with this page |
 | caverns | Crystal Caverns tiles and parallax; Lantern Trials room props | one biome |
 | cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | one biome |
 | galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | one biome (the biggest) |
@@ -63,7 +63,7 @@ at every hat with every hair style.
 | Parallax | 3 | 12 |
 | Enemies | 5 | 14 |
 | Bosses | 1 | 3 |
-| Props | 28 | 50 |
+| Props | 32 | 54 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
@@ -180,6 +180,10 @@ at every hat with every hair style.
 | lodge_cart | 2 frames | **done** | foundation |
 | lodge_ledger | 2 frames | todo | effects |
 | dressing_mirror | 4 frames | **done** | foundation |
+| gate_crystal | 7 frames | **done** | foundation |
+| gate_foundry | 7 frames | **done** | foundation |
+| gate_gale | 7 frames | **done** | foundation |
+| door_surround | 6 frames | **done** | foundation |
 | stalls | 6 frames | **done** | foundation |
 
 ### NPC sprites

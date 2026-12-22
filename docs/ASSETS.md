@@ -216,6 +216,10 @@ fall back to the table above. Names must match the table.
 - `tiles/<biome>_tiles.json` drives the TileSets, collision and autotiling; `props/props.json`
   drives every prop (see [LEVELS.md](LEVELS.md)). `props/lever.png` (floor switch: `off`,
   `pull`, `on`) is the switch of lever-operated gates.
+- **Doors** (`redraw/doors.py`): a gate uses `gate_<biome>.png` if props.json has it, else `gate.png`
+  (ruins); same cell, rows and collision. `door_surround.png` is the piece of wall behind a door, one
+  row per biome (gates) plus `trial` and `lodge` (the hub's doors): scenery without collision, behind
+  the terrain, in back wall values. A biome without a row gets none.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black iron with brass edging and ember glints; decorations re-drawn as ash tufts, chains,
   slag lumps, furnace lamps, slag puddles, ember crystals, drip pipes, broken cogs), `gale` (the

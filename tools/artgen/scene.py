@@ -260,14 +260,20 @@ SHEET = {"shrine": ("checkpoint_shrine", "active"), "chest": ("chest", "closed")
          "furnisher": ("lodge_cart", "idle"), "mirror": ("dressing_mirror", "idle"), "conveyor": ("conveyor", "run")}
 
 
+# The wall behind a door: a row of door_surround.png (gates: the biome's), like nodes/props.rs.
+SURROUND = {"trials": "trial", "lodgings": "lodge"}
+
+
 def _json(rel):
     with open(os.path.join(ROOT, "godot", rel), encoding="utf-8") as f:
         return json.load(f)
 
 
-def _sprite(spec, man):
+def _sprite(spec, man, biome="ruins"):
     """The first frame's manifest entry and animation of a legend spec, or None."""
     head, *rest = spec.split()
+    if head == "gate":
+        return man["props"].get(f"gate_{biome}", man["props"]["gate"]), "closed"
     if head == "enemy":
         e = man["enemies"][rest[0]]
         return e, next(iter(e["animations"]))
@@ -318,24 +324,32 @@ def scene(zone="mossgate_walk", view=(0, 4), size=(640, 360), props=True, ambien
             lay = Image.fromarray(a.astype(np.uint8), "RGBA")
         img.alpha_composite(lay)
 
+    placed = [(x, y, z.spec(c)) for (x, y), c in z.objects.items()] + list(extra)
+
+    def sprite(e, anim, x, y):
+        (cw, ch), (ax, ay), a = e["cell"], e["anchor"], e["animations"][anim]
+        c = a.get("col", 0)
+        tmp = Image.new("RGBA", size)
+        tmp.paste(load(e["sheet"]).crop((c * cw, a["row"] * ch, c * cw + cw, a["row"] * ch + ch)),
+                  (x - ax - vx, y - ay - vy))
+        img.alpha_composite(tmp)
+
     cells("backwall")
+    walls = man["props"].get("door_surround")
+    for x, y, spec in placed if props and walls else ():
+        head = spec.split()[0] if spec else ""
+        row = z.biome if head == "gate" else SURROUND.get(head)
+        if row in walls["animations"]:
+            sprite(walls, row, x * T + 8, y * T + 16)
     cells("decor")
     cells("terrain")
     cells("shade")
     cells("inlay", (0.82, 0.8, 0.84))
     if props:
-        for x, y, spec in [(x, y, z.spec(c)) for (x, y), c in z.objects.items()] + list(extra):
-            found = _sprite(spec, man) if spec else None
-            if not found:
-                continue
-            e, anim = found
-            (cw, ch), (ax, ay), a = e["cell"], e["anchor"], e["animations"][anim]
-            sh = load(e["sheet"])
-            c = a.get("col", 0)
-            tmp = Image.new("RGBA", size)
-            tmp.paste(sh.crop((c * cw, a["row"] * ch, c * cw + cw, a["row"] * ch + ch)),
-                      (x * T + 8 - ax - vx, y * T + 16 * (spec.split()[0] != "crumble") - ay - vy))
-            img.alpha_composite(tmp)
+        for x, y, spec in placed:
+            found = _sprite(spec, man, z.biome) if spec else None
+            if found:
+                sprite(*found, x * T + 8, y * T + 16 * (spec.split()[0] != "crumble"))
     cells("front")
     if ambient:
         a = np.asarray(img).astype(float)

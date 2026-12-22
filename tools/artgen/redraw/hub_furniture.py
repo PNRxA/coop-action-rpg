@@ -129,6 +129,20 @@ def beacon(state, f=0):
     return s
 
 
+# --- the two doors ----------------------------------------------------------------------------
+# Their masonry is a step darker than the stations' and its outer line is the wall's own shadow, so
+# they sit in the piece of wall behind them (doors.py); lamps, seal and leaf keep their light.
+WALL = [STONE[0], kit.hx("2f2844"), kit.hx("473e5e"), kit.hx("655a78"), kit.hx("857a8c")]
+WALL_LINE = kit.hx("1f1830")
+
+
+def settle(s, keep):
+    """The outer ink line turns into WALL_LINE, but not where `keep` (lamps) needs it."""
+    rim = s.alpha & R.dilate(~s.alpha, diag=True) & (s.rgba[..., :3] == INK[:3]).all(axis=-1) & ~keep
+    s.put(rim, WALL_LINE)
+    return s
+
+
 # --- Trial Gate ------------------------------------------------------------------------------
 def trial_gate(f=0):
     """Two pillars, a peaked lintel and a sealed door; the seal's light climbs the seam."""
@@ -159,20 +173,20 @@ def trial_gate(f=0):
     for x0 in (4, 37):
         s.put(s.rect(x0 - 1, 14, x0 + 7, 63), INK)
         for y0, y1 in ((16, 27), (28, 41), (42, 56)):
-            slab(s, x0, y0, x0 + 6, y1)
+            slab(s, x0, y0, x0 + 6, y1, WALL)
         s.put(s.rect(x0 - 2, 56, x0 + 8, 63), INK)
-        slab(s, x0 - 1, 57, x0 + 7, 62, mid=2, hi=4)
+        slab(s, x0 - 1, 57, x0 + 7, 62, WALL)
         s.put(s.rect(x0 - 1, 29, x0 + 7, 32), INK)
         s.put(s.rect(x0, 30, x0 + 6, 30), GOLD[3])
         s.put(s.rect(x0, 31, x0 + 6, 31), GOLD[1])
     # lintel
     s.put(R.dilate(lintel), INK)
-    s.put(lintel, STONE[2])
-    s.put(lintel & ~R.shift(R.shift(lintel, 0, 1), 0, 1), STONE[3])
-    s.put(lintel & ~R.shift(lintel, 0, 1), STONE[4])
-    s.put(lintel & ~R.shift(lintel, 0, -1), STONE[1])
+    s.put(lintel, WALL[2])
+    s.put(lintel & ~R.shift(R.shift(lintel, 0, 1), 0, 1), WALL[3])
+    s.put(lintel & ~R.shift(lintel, 0, 1), WALL[4])
+    s.put(lintel & ~R.shift(lintel, 0, -1), WALL[1])
     for a, b in (((12, 6), (13, 17)), ((35, 6), (34, 17))):
-        s.put(s.line(a, b) & lintel, STONE[1])
+        s.put(s.line(a, b) & lintel, WALL[1])
     s.stamp([
         ".KKKKKKKKKK.",
         "KghhiiiihhgK",
@@ -185,10 +199,11 @@ def trial_gate(f=0):
         "....KggK....",
         ".....KK....."], 18, 3, KEY)
     s.stamp([".cdd.", "bccdd", "abbcc", ".ab.b", ".a..."], 3, 9, KEY)
-    s.stamp([".cd.", "bccd", "abbb"], 41, 59, KEY)
+    s.stamp([".cd.", "bccd", "abbb"], 41, 60, KEY)
+    s.stamp(["..d..", ".ccd.", "bcccd", "abbcb"], 1, 59, KEY)
     for x, y, k in ((14, 18, 0), (24, 13, 2), (33, 18, 3)):
         lantern(s, x, y, f + k, (0, 1, 1, 0, -1, -1))
-    return s
+    return settle(s, s.rect(9, 18, 38, 40))
 
 
 # --- lodging door ----------------------------------------------------------------------------
@@ -198,10 +213,10 @@ def lodge_door(f=0):
     wall = s.rect(3, 15, 26, 47)
     s.put(wall | s.rect(2, 43, 27, 47), INK)
     for y0, y1 in ((16, 22), (23, 30), (31, 37), (38, 43)):
-        slab(s, 4, y0, 7, y1)
-        slab(s, 22, y0, 25, y1)
-    s.put(s.rect(7, 16, 22, 22), STONE[1])
-    slab(s, 3, 44, 26, 46, mid=3, hi=4)
+        slab(s, 4, y0, 7, y1, WALL)
+        slab(s, 22, y0, 25, y1, WALL)
+    s.put(s.rect(7, 16, 22, 22), WALL[1])
+    slab(s, 3, 44, 26, 46, WALL, mid=3, hi=4)
     door = s.rect(8, 21, 21, 43) | s.ell(15, 21, 7, 6)
     s.put(R.dilate(door), INK)
     s.put(door, WOOD[3])
@@ -228,8 +243,9 @@ def lodge_door(f=0):
     s.put(roof & s.px(*[(x, y) for y, xs in ((9, (9, 15, 21)), (10, (9, 15, 21)), (13, (6, 12, 18, 24)), (14, (6, 12, 18, 24)),
                                              (5, (13, 18)), (6, (13, 18))) for x in xs]), CLAY[1])
     s.stamp([".cdd", "bccd", "abb.", ".a.."], 4, 9, KEY)
+    s.stamp(["..d.", ".ccd", "bccc"], 2, 45, KEY)
     lantern(s, 26, 17, f)
-    return s
+    return settle(s, s.rect(23, 17, 31, 30))
 
 
 # --- furnisher's cart ------------------------------------------------------------------------
