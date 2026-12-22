@@ -40,7 +40,7 @@ A biome added on another branch is owned by the session that adds it.
 | --- | --- | --- |
 | Tilesets | 1 | 4 |
 | Parallax | 3 | 12 |
-| Enemies | 3 | 14 |
+| Enemies | 5 | 14 |
 | Bosses | 1 | 3 |
 | Props | 24 | 50 |
 | NPC sprites | 0 | 10 |
@@ -85,9 +85,9 @@ A biome added on another branch is owned by the session that adds it.
 | --- | --- | --- | --- |
 | shellgrub | 15 frames | **done** | foundation |
 | gloam_moth | 13 frames | **done** | foundation |
-| bloomspitter, bloomspitter_glob | 15 frames + 8 fx | todo | foundation |
+| bloomspitter, bloomspitter_glob | 15 frames + 8 fx | **done** | foundation |
 | stonehorn | 27 frames | **done** | foundation |
-| driplurk | 18 frames | todo | foundation |
+| driplurk | 18 frames | **done** | foundation |
 | anvilback | 24 frames | todo | cinderworks |
 | slagworm | 25 frames | todo | cinderworks |
 | cinderpot, cinderpot_bomb | 22 frames + 8 fx | todo | cinderworks |

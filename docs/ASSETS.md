@@ -152,7 +152,7 @@ fall back to the table above. Names must match the table.
   brute `idle`/`walk`/`windup`/`charge`/`stun`; dropper `cling`/`crawl`/`drop`/`pounce`; boss
   `idle`/`slam`/`volley`/`hurt`/`death`. Effect sheets nested under an entry's `fx` (globs, orbs,
   the slam telegraph/shockwave) are addressable by their own key.
-- `enemies/driplurk_glow.png` (added through `tools/artgen/enemies2.py`, `driplurk_glow` under
+- `enemies/driplurk_glow.png` (added through `tools/artgen/redraw/driplurk.py`, `driplurk_glow` under
   the Driplurk's `fx`): a cyan rim + bright eyes overlay, frame-for-frame with `driplurk.png`.
   Any kind gets such an overlay drawn on top automatically if a `<sprite>_glow` sheet exists.
 - Act 3 (`tools/artgen/enemies3.py`): `anvilback` (48x48: `idle`, `walk`, `windup` slab raised,
