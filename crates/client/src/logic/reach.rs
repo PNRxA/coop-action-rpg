@@ -1103,10 +1103,11 @@ mod tests {
     }
 
     /// No room gate waits for a foe on its far side: from one of the zone's entries, with the
-    /// gate still shut, a player gets to the gate and to everything it counts.
+    /// gate still shut, a player gets to the gate and to everything it counts (or the gate is
+    /// latched, with its foes beyond it).
     #[test]
     fn room_gates_can_be_opened_from_the_side_you_come_from() {
-        use crate::logic::zone::{EnemySpawn, GateTrigger, ZoneObject, room_cleared};
+        use crate::logic::zone::{EnemySpawn, GateTrigger, ZoneObject, latch_opens, room_cleared};
         let (w, _) = world();
         let mut bad = Vec::new();
         for z in w.zones.values() {
@@ -1155,7 +1156,15 @@ mod tests {
                         for f in counted {
                             all &= near(f.cell, 5, 4, 10);
                         }
-                        !all
+                        // A latch opens for whoever walks up with the foes still beyond it.
+                        let homes: Vec<(V2, bool)> =
+                            foes.iter().map(|f| (f.feet(), true)).collect();
+                        let latched = matches!(gate.kind, ObjKind::Gate(GateTrigger::RoomLatch(_)))
+                            && r.spots.iter().any(|(x, y)| {
+                                let at = V2::new((*x as f32 + 0.5) * TILE, (*y + 1) as f32 * TILE);
+                                latch_opens(gate.feet(), at, *n, &homes)
+                            });
+                        !all && !latched
                     });
                     if left.is_empty() {
                         return true;

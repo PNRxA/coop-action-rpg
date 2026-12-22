@@ -15,7 +15,7 @@ legend B enemy bloomspitter
 legend M enemy gloam_moth
 legend D enemy driplurk
 legend K enemy stonehorn elite
-legend G gate room=12
+legend G gate room=12 latch
 // Professions: resource nodes (every player harvests their own copy) and stations.
 place 12 11 node glowquartz_seam
 place 21 7 node prismbloom

@@ -140,7 +140,7 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   encounter; `gate boss` is a boss arena gate: open, sealed while the zone's boss fight runs
   (players outside are pulled in), open again after victory or a wipe. Put it between the
   entrance (exit, shrine) and the arena so late joiners and respawns arrive outside the fight.
-  `gate room=N latch` also opens for a player standing at it on the side away from its foes: use
+  `gate room=N latch` also opens for a player standing at it on the side away from its foes: always use
   it when a shrine or an exit lies behind the gate (gates shut again in a new session).
   `gate clear` in a boss's zone starts open for a character who has beaten that boss.
   Every gate needs rock from the ceiling down to its top: see [Barriers](#barriers).
@@ -209,16 +209,16 @@ level's header with `// barrier-ok: <gate id> <reason>`. There are none today.
 | --- | --- | --- | --- |
 | Mossgate Walk | `g` (11,20) | the lever over the road | the alcove's chest |
 | Ivy Cistern | `G` (36,8) | the lever on the walkway | the gauge room's chest |
-| Rootwound | `G` (66,22) | room clear | the way down to the Prism Chimney |
-| Glimmerdeep Hall | `G` (83,22) | room clear | the Echoing Pools (from the west) |
+| Rootwound | `G` (66,22) | room clear, or from its east side | the way down to the Prism Chimney |
+| Glimmerdeep Hall | `G` (83,22) | room clear, or from its east side | the Echoing Pools (from the west) |
 | Shardcrown Arena | `g` (44,22) boss | open but for the fight | seals the Colossus's arena |
 | Shardcrown Arena | `G` (4,22) | the Colossus down | the Cinderworks (act 3) |
-| Slag Galleries | `G` (6,28) | the lever on the loft (east side) | the Bellows Shaft |
-| Crucible Hall | `G` (90,29) | room clear | the Great Kiln |
+| Slag Galleries | `G` (8,28) | the lever on the loft; a second one behind it | the Bellows Shaft |
+| Crucible Hall | `G` (90,29) | room clear, or from its east side | the Great Kiln |
 | The Great Kiln | `g` (12,25) boss | open but for the fight | seals the Kilnwraith's arena |
 | The Great Kiln | `G` (57,25) | the Kilnwraith down | the Cinder Lift and act 4 |
 | Cinder Lift | `G` (8,11) | the lever half-way up the shaft | the lift, the Cinderworks and act 4, from the hub |
-| Breathing Hall | `G` (88,27) | room clear | the first room |
+| Breathing Hall | `G` (88,27) | from its east side, or room clear | the way back east, until the first room is clear |
 | Breathing Hall | `q` (26,27) | room clear, or from its west side | the Soughing Throat |
 | Soughing Throat | `g` (50,29) boss | open but for the fight | seals the Soughmother's arena |
 | Soughing Throat | `G` (4,29) | the Soughmother down | the Slackwater (act 5) |
@@ -227,7 +227,10 @@ level's header with `// barrier-ok: <gate id> <reason>`. There are none today.
 | False Harbour | `Y` (48,29) boss | open but for the fight | seals the Falselight's arena |
 | Trial rooms | `gate trial=<n>` | 0: the run starts; n: lock n | the run's next stretch |
 
-Gates, levers included, shut again in a new session.
+Gates, levers included, shut again in a new session. So each one also opens from its far side (a
+`latch`, a second lever), or whoever starts a session past it would be shut in: the test checks
+that too. Only the Cinder Lift's stays shut from the hub's side, and the boss doors (open from the
+start for a character who has beaten that boss; the zones behind them have waypoints).
 
 **Resuming.** A session starts at the character's checkpoint, or at the zone's `P` without one
 there. Where an exit arrives on the locked side of a barrier with `P` on the other, quitting there

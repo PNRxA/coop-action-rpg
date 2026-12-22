@@ -6,7 +6,7 @@ biome foundry
 map -240 36
 exit 1 bellows_shaft 1
 exit 2 wraith_arena 1
-legend G gate room=40
+legend G gate room=40 latch
 legend V vent 3.4 0.5 4
 legend A enemy anvilback
 legend n enemy cinderpot

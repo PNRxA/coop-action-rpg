@@ -27,7 +27,9 @@ use super::math::{Rect, V2};
 use super::movement::{Contacts, Controller, MoveInput, MoveParams};
 use super::reach::{BODY_H, BODY_W, Collider, par_map};
 use super::world::{WorldDef, WorldProgress, ZONE_EXT};
-use super::zone::{ExitDef, GateTrigger, ObjKind, TILE, ZoneDef, ZoneObject};
+use super::zone::{
+    ExitDef, GateTrigger, ObjKind, TILE, ZoneDef, ZoneObject, latch_opens, room_cleared,
+};
 use crate::nodes::props::REACH;
 
 /// Lattice step (px) of the flood.
@@ -720,9 +722,50 @@ fn levers_are_only_worked_from_the_side_they_are_meant_for() {
         // These two bar a dead end, not a way through.
         ("ivy_cistern/gate0", "1", ""),
         ("mossgate_walk/gate0", "12", ""),
-        ("slag_galleries/gate0", "2", "1"),
         // A lever on each side.
+        ("slag_galleries/gate0", "12", ""),
         ("tidelocks/gate0", "12", ""),
     ];
     assert_eq!(got, meant);
+}
+
+/// Gates shut again in a new session, which may start on either side: whoever stands at a room
+/// gate, past the foes it waits for, must get out (`latch`).
+#[test]
+fn room_gates_shut_nobody_in() {
+    let mut stuck = Vec::new();
+    for z in world().zones.values() {
+        for g in gates(z) {
+            let ObjKind::Gate(GateTrigger::Room(n) | GateTrigger::RoomLatch(n)) = g.kind else {
+                continue;
+            };
+            let foes: Vec<(V2, bool)> = z
+                .enemy_spawners()
+                .iter()
+                .filter(|(e, _)| !e.summon)
+                .map(|(_, home)| (*home, true))
+                .collect();
+            let s = Space::new(z).with_shut([g]);
+            for side in [-1.0, 1.0] {
+                let f = s.flood(s.beside(g, side));
+                let counts = |h: V2| {
+                    !room_cleared(g.feet(), n, &[(h, true)]) && {
+                        room_cleared(g.feet(), n, &[(h, false)])
+                    }
+                };
+                let foe_here = |h: V2| {
+                    s.inside(h.x - TILE, h.x + TILE, h.y - TILE, h.y + TILE)
+                        .any(|i| f.has(i))
+                };
+                let fight = foes.iter().any(|(h, _)| counts(*h) && foe_here(*h));
+                let at = g.feet() + V2::new(side * 17.0, 0.0);
+                let latch = matches!(g.kind, ObjKind::Gate(GateTrigger::RoomLatch(_)))
+                    && latch_opens(g.feet(), at, n, &foes);
+                if !fight && !latch {
+                    stuck.push(format!("{} {} from side {side}", z.id, g.id));
+                }
+            }
+        }
+    }
+    assert!(stuck.is_empty(), "no way to open: {stuck:#?}");
 }
