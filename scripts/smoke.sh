@@ -2993,6 +2993,13 @@ PY
   want=$(grep "^\[dev\] mine: wickling " "$D/again.log")
   beside "$want" || fail "after a restart the wickling is not beside its owner: ${want:-nobody}"
   no_errors "$D/again.log" || fail "errors after the restart"
+  # A second character of the same account, which knows the wickling already: it comes along too.
+  rm -f "$UD/characters_comp-q/"*
+  gd --quit-after 30000 -- --solo --zone=hub --name=Robin --invulnerable --quest-done=first_light --quest-play=candle_ends --profile=comp-q >"$D/second.log" 2>&1
+  grep -q "\[quest-test\] candle_ends done" "$D/second.log" || fail "the second character did not finish the quest"
+  sed '/entered hub from mossgate_walk/q' "$D/second.log" | grep -q "\[companion\] out: 13 " || fail "the wickling did not come along with the second character"
+  ! grep -q "\[companion\] met " "$D/second.log" || fail "announced as new twice"
+  no_errors "$D/second.log" || fail "errors with the second character"
 }
 
 stage_companion-travel() {
