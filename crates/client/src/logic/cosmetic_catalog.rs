@@ -51,7 +51,7 @@ pub enum SourceKind {
     Sounding,
     /// The Lantern Trials' shop: bought with trial seals (`price`).
     Trial,
-    /// The challenge shop: bought with glints (`price`).
+    /// The challenges' glint shelf: bought with glints (`price`).
     Challenge,
     /// Hooked while fishing in a biome (`per_mille` per catch).
     Catch,
@@ -706,7 +706,7 @@ mod tests {
                         it.id
                     );
                 }
-                SourceKind::Shop | SourceKind::Trial => {
+                SourceKind::Shop | SourceKind::Trial | SourceKind::Challenge => {
                     assert!(it.source.price.unwrap_or(0) > 0, "{}", it.id)
                 }
                 SourceKind::Craft => assert!(

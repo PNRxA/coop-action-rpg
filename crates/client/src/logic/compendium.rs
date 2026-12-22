@@ -211,7 +211,7 @@ pub const TITLES: &[(&str, &str)] = &[
     ("lanternbearer", "Lanternbearer"),
     ("windwarden", "Windwarden"),
     ("harbourmaster", "Harbourmaster"),
-    // The challenge shop (`logic/challenges/shop.rs`).
+    // The challenges' glint shelf.
     ("day_keeper", "Day-Keeper"),
     ("wick_trimmer", "Wick-Trimmer"),
     ("the_everlit", "the Everlit"),

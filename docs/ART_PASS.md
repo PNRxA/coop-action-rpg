@@ -68,7 +68,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Portraits | 13 | 13 |
 | UI kit | 11 | 11 |
 | Paper doll | 14 | 14 |
-| Icons | 32 | 32 |
+| Icons | 33 | 33 |
 | Title screen | 1 | 1 |
 | Effects | 85 | 85 |
 | Companions | 21 | 21 |
@@ -278,18 +278,18 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| cape | 28 variants x 128 frames | **done** | doll |
+| cape | 29 variants x 128 frames | **done** | doll |
 | hair_back | 15 variants x 128 frames | **done** | doll |
 | body | 10 variants x 128 frames | **done** | doll |
 | bottom | 31 variants x 128 frames | **done** | doll |
 | top | 47 variants x 128 frames | **done** | doll |
-| hip | 16 variants x 128 frames | **done** | doll |
+| hip | 17 variants x 128 frames | **done** | doll |
 | face | 21 variants x 128 frames | **done** | doll |
 | mouth | 20 variants x 128 frames | **done** | doll |
 | brows | 10 variants x 128 frames | **done** | doll |
 | face_acc | 18 variants x 128 frames | **done** | doll |
 | hair | 34 variants x 128 frames | **done** | doll |
-| headgear | 47 variants x 128 frames | **done** | doll |
+| headgear | 48 variants x 128 frames | **done** | doll |
 | weapon | 53 variants x 128 frames | **done** | doll |
 | ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
 
@@ -329,6 +329,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | bomb_* | 5 cells | **done** | icons |
 | recipe_note | 1 cells | **done** | icons |
 | gear_* | 24 cells | **done** | icons |
+| glint | 1 cells | **done** | icons |
 
 ### Title screen
 
@@ -456,7 +457,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 83 drawings | **done** | effects |
+| furnishings | 85 drawings | **done** | effects |
 | walls | 6 drawings | **done** | effects |
 | floors | 6 drawings | **done** | effects |
 | trophies | 8 drawings | **done** | effects |

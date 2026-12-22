@@ -16,7 +16,7 @@ pub mod board;
 pub mod pool;
 pub mod shop;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

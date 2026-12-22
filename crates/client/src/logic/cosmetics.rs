@@ -23,7 +23,7 @@ pub enum DyeSource {
     Reward,
     /// A quest reward (`data/quests.json`, dialogue `dye` effects).
     Quest,
-    /// The challenge shop, for this many glints (`logic/challenges/shop.rs`).
+    /// The challenges' glint shelf: price in glints.
     Challenge(u32),
 }
 
@@ -127,15 +127,15 @@ pub const DYE_CATALOG: &[Dye] = &[
     // The Slackwater (act 5): the act's quest dye and a still-brewed one.
     mk_dye("drowned_light", "Drowned Light", 230, 255, 128, Quest),
     mk_dye("coral_rust", "Coral Rust", 208, 110, 88, Craft),
-    // The challenge shop.
-    mk_dye("tallowlight", "Tallowlight", 250, 232, 178, Challenge(60)),
-    mk_dye("wickblue", "Wickblue", 86, 132, 214, Challenge(60)),
+    // The challenges' glint shelf.
+    mk_dye("tallowlight", "Tallowlight", 255, 234, 158, Challenge(60)),
+    mk_dye("wickblue", "Wickblue", 96, 132, 236, Challenge(60)),
     mk_dye(
         "lampblack_rose",
         "Lampblack Rose",
-        92,
-        44,
-        62,
+        138,
+        72,
+        90,
         Challenge(80),
     ),
 ];
