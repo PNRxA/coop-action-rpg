@@ -342,7 +342,7 @@ fn prey_line(st: &Station, kind: &str) -> String {
             let at: Vec<String> = at.iter().take(3).map(|z| name(z)).collect();
             format!("Found in: {}.", at.join(", "))
         }
-        None => "They live somewhere you have not been yet.".to_owned(),
+        None => "Few or none of them live where you have been so far.".to_owned(),
     }
 }
 

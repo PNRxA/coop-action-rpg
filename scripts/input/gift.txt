@@ -6,6 +6,19 @@
 wait 3.0
 key W                # Wick
 wait 0.4
+key Enter
+wait 0.3
+key Enter
+wait 0.4
+key Enter
+wait 0.4
+key Enter            # Show me the rack.
+wait 0.4
+key Escape           # but off before the last line: nothing is handed in, no rack opens
+wait 0.8
+log left early
+key W                # and from the start
+wait 0.4
 key Enter            # the whole line
 wait 0.3
 key Enter

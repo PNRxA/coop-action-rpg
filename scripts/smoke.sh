@@ -2494,10 +2494,11 @@ stage_weapon-gift() {
   L="$D/keys.log"
   gd --quit-after 9000 -- "${H[@]}" --profile=gift --console="quest first_light active 3" --input-script="$I/gift.txt" >"$L" 2>&1
   grep -q "\[input\] quit" "$L" || fail "the keyboard script did not finish"
+  sed '/\[input\] left early/q' "$L" | tr '\n' ' ' | grep -q "chose: Show me the rack.*end wick_first_done (left)" || fail "the first talk was not left before its end"
   sed '/\[input\] declined/q' "$L" >"$D/declined.part"
   grep -q "\[dialogue\] chose: Let me think" "$D/declined.part" || fail "Wick did not offer, or was not declined"
   grep -q "\[quest\] started moss_and_teeth" "$D/declined.part" || fail "declining held up the next quest"
-  ! grep -q "Training Rack" "$D/declined.part" || fail "the rack opened although declined"
+  ! grep -q "Training Rack" "$D/declined.part" || fail "the rack opened although declined, or before the quest was handed in"
   sed '/\[input\] state looked/q' "$L" | grep -q "\[ui\] station closed: Wick's Training Rack" || fail "the rack did not open from the second talk, or not close"
   ! sed '/\[input\] state looked/q' "$L" | grep -q "^\[gift\]" || fail "looking took a weapon"
   grep -q "\[input\] focus: .*'Take the Training Bow'" "$L" || fail "the bow could not be chosen with the keys"

@@ -442,7 +442,10 @@ async fn dropped(mut state: watch::Receiver<Option<PlayerState>>) {
 /// What a player reads on the connect screen when the server at `url` could not be joined: what
 /// went wrong and what to try (`raw`: the reason in the log).
 pub fn join_failure(raw: &str, url: &str) -> String {
-    let r = raw.to_ascii_lowercase();
+    // (Without the address in it: "duckdns.org" is no trouble with names.)
+    let r = raw
+        .to_ascii_lowercase()
+        .replace(&server_url(url).to_ascii_lowercase(), "");
     let secure = url.to_ascii_lowercase().starts_with("wss://");
     let shown = url.strip_prefix("ws://").unwrap_or(url);
     let host = shown.strip_prefix("wss://").unwrap_or(shown);
@@ -735,6 +738,18 @@ mod tests {
         });
         assert!(failure(&web).contains("Something else than a game server"));
         assert!(failure(&listener(drop)).contains("closed the connection"));
+        // Words in the address are not the reason.
+        for host in ["home.duckdns.org:7777", "mauri-pc:7777"] {
+            let raw = format!("connect to ws://{host} failed: IO error: Connection refused");
+            for url in [host.to_owned(), format!("ws://{host}")] {
+                assert!(join_failure(&raw, &url).contains("Is it running?"), "{url}");
+            }
+            let raw = format!("connect to ws://{host} timed out");
+            assert!(
+                join_failure(&raw, host).contains("did not answer"),
+                "{host}"
+            );
+        }
         let bare = join_failure("Connection refused", "ws://myserver");
         assert!(bare.contains(":7777 behind it"), "{bare}");
     }

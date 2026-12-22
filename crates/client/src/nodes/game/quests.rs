@@ -1216,7 +1216,10 @@ impl Game {
             }
         }
         self.save_character();
-        if let Some(screen) = t.open {
+        // (Left before the end, the first quest isn't handed in: the rack would refuse everything.
+        // Wick asks again.)
+        let shut = !finished && !crate::logic::gift::waiting(&self.character.quests);
+        if let Some(screen) = t.open.filter(|o| !(*o == OpenScreen::Rack && shut)) {
             self.open_station(s, screen_of(screen));
         }
     }
