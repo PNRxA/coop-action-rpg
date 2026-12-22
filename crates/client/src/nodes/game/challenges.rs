@@ -333,13 +333,7 @@ impl Game {
             return;
         }
         self.chal.seen = Some(sig);
-        let t0 = std::time::Instant::now();
         self.chal.known = Known::of(&self.character, &s.zone.progress, &s.zone.world);
-        godot_print!(
-            "[challenge] TIMING known {:?} zones {}",
-            t0.elapsed(),
-            self.chal.known.zones.len()
-        );
         let mut zones = s.zone.world.zones.values();
         self.chal.well = zones
             .find(|z| z.objects.iter().any(|o| o.kind == ObjKind::Sounding))

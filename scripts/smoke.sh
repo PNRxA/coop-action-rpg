@@ -1397,7 +1397,7 @@ coins_of() { jq -r '.character.coins' "$XDG_DATA_HOME/godot/app_userdata/coop-ac
 
 stage_challenges-solo() {
   local UD="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg" L
-  local RUN=(--solo --bot --fight --zone=rootwound --respawn=12 --hit-mul=3 --invulnerable --challenge-day=20812)
+  local RUN=(--solo --bot --fight --zone=rootwound --enemies=shellgrub --seed=7 --respawn=12 --hit-mul=3 --invulnerable --challenge-day=20812)
   local SET=--challenge-set=kind/shellgrub:2,style/thornblade:400,craft/hearthcraft:2
   gd --quit-after 3600 -- "${RUN[@]}" "$SET" --name=Ada --profile=chs >"$D/ada.log" 2>&1
   L="$D/ada.log"
@@ -1451,7 +1451,7 @@ stage_challenges-solo() {
 stage_challenges-rollover() {
   # Every zone known, so that the next day has a set of its own; 25 s in, the day turns.
   local L="$D/roll.log"
-  gd --quit-after 9000 -- --solo --bot --fight --zone=rootwound --respawn=8 --hit-mul=3 --invulnerable --console="unlock map" \
+  gd --quit-after 9000 -- --solo --bot --fight --zone=rootwound --enemies=shellgrub --respawn=8 --hit-mul=3 --seed=7 --invulnerable --console="unlock map" \
     --challenge-day=20812 --challenge-turn=25 --challenge-set=kind/shellgrub:12,craft/hearthcraft:2,craft/stillwork:2 --profile=chr >"$L" 2>&1
   grep -q "\[challenge\] rolled day=20812 " "$L" || fail "no set on the first day"
   local day2

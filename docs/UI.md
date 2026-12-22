@@ -123,6 +123,14 @@ portrait. While a name is typed the menu's keys are only letters; Esc / B drops 
 *Suggest* gives names to players without a keyboard. Moving in the collection rebuilds only the
 details, never the cells, so the focus stays where it is.
 
+**Challenge pages** (`nodes/game/challenges.rs`, rules in `logic/challenges/`): two tabs of the station
+screen, `Challenges` and `Glint shelf`, reached from the character menu's footer and as tabs of the
+Bounty Board. Rows say how a challenge stands in words ("done", "paid", "taken 3/8"). Twice a second the
+open page compares itself with how things are (`Game::station_update`): the time left is written in
+place; new progress or a new day rebuilds the list with the same row in focus. A finished
+challenge is one line in the feed and a coin's sound; nothing announces a new day. A row
+with a picture (`Icon::Picture`) shows it small in the list and large over the details.
+
 ## Onboarding
 
 `logic/hints.rs` holds every hint (id, Help topic, title, text with `{action}` placeholders)
@@ -205,7 +213,7 @@ more than six choices stand in two columns there, read down each column.
   font metrics), not the control boxes.
 - `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, a bark, dialogue
   with the longest line and the longest choice list,
-  every menu tab, the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
+  every menu tab, the challenge pages with made-up challenges (`station_challenges*`, `station_shelf*`; the save is not touched), the Companions tab with made-up companions (`menu_companions*`: nobody met, some, an unmet one, a locked colour, a name being typed; the save is not touched), a skill tree, everything a ranged weapon shows in (`*ranged*`: quiver, world event, dialogue, tip, tooltip, trees, stations, looks), the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
   `map_waypoint_full`, `map_party_full`: made-up party and quests, the save is not touched), the Sounding well and a landing vote, the trial board, shop and bell, pause, Help, the
   emote wheel, chat, a hint card, every tab of the dev menu with searches, the console with
@@ -219,7 +227,7 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (122 screens each).
+  issue. Result: 0 issues in each of the six runs (139 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst
