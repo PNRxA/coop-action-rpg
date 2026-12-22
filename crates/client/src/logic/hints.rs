@@ -110,7 +110,7 @@ pub const HINTS: &[Hint] = &[
         "challenges",
         "Growing",
         "Challenges",
-        "Three small goals a day and three bigger ones a week: {inventory}, then Challenges. They pay glints, which buy looks. With a friend in your zone they pay more.",
+        "Three small goals a day, three bigger ones a week: Challenges, at the foot of your menu ({inventory}). They pay glints, which buy looks; with a friend, more.",
         false,
     ),
     h(
