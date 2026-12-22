@@ -133,6 +133,11 @@ pub mod ev {
     pub const WATER_SPLASH: &str = "water_splash";
     pub const WATER_KICK: &str = "water_kick";
     pub const AMBIENCE_TIDE: &str = "ambience_tide";
+    // The Plumbless's hollows (docs/PLUMBLESS.md): the chime before a turn, then the change.
+    pub const HOLLOW_TURN: &str = "hollow_turn";
+    pub const HOLLOW_LIGHT: &str = "hollow_light";
+    pub const HOLLOW_HEAVY: &str = "hollow_heavy";
+    pub const AMBIENCE_DUSK: &str = "ambience_dusk";
     // Polish round: cues that had no sound or borrowed an unrelated one.
     pub const TRADE_OPEN: &str = "trade_open";
     pub const TRADE_READY: &str = "trade_ready";
@@ -278,12 +283,11 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             ..EventMix::ui(-6.0, 0.04)
         },
         RARE_ITEM => EventMix::ui(-3.0, 0.3),
-        AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY | AMBIENCE_GALE | AMBIENCE_TIDE => {
-            EventMix {
-                bus: Bus::Ambience,
-                ..EventMix::ui(-8.0, 0.0)
-            }
-        }
+        AMBIENCE_CAVE | AMBIENCE_CRYSTAL | AMBIENCE_FOUNDRY | AMBIENCE_GALE | AMBIENCE_TIDE
+        | AMBIENCE_DUSK => EventMix {
+            bus: Bus::Ambience,
+            ..EventMix::ui(-8.0, 0.0)
+        },
         "hazard_conveyor" => EventMix {
             max_distance: 300.0,
             ..EventMix::sfx(-14.0, 1, 0.0)
@@ -296,6 +300,15 @@ pub fn event_mix(event: &str, category: &str) -> EventMix {
             max_distance: 420.0,
             ..EventMix::sfx(-8.0, 2, 0.4)
         },
+        // A cue to act on: always the same pitch and level.
+        ev::HOLLOW_TURN => EventMix {
+            pitch_jitter: 0.0,
+            volume_jitter_db: 0.0,
+            ..EventMix::sfx(-8.0, 2, 0.4)
+        },
+        // The light file is about 6 dB hotter than the heavy one.
+        ev::HOLLOW_LIGHT => EventMix::sfx(-14.0, 2, 0.4),
+        ev::HOLLOW_HEAVY => EventMix::sfx(-8.0, 2, 0.4),
         ev::WATER_SPLASH => EventMix::sfx(-8.0, 3, 0.12),
         ev::WATER_KICK => EventMix::sfx(-11.0, 2, 0.1),
         "swarm_buzz" | "burrower_dig" => EventMix {
@@ -536,6 +549,8 @@ pub enum Track {
     Boss3,
     /// The fourth boss's own theme (the Falselight).
     Boss4,
+    /// The fifth boss's own theme (the Counterpoise).
+    Boss5,
 }
 
 impl Track {
@@ -548,6 +563,7 @@ impl Track {
             Track::Boss2 => "boss_kilnwraith",
             Track::Boss3 => "boss_soughmother",
             Track::Boss4 => "boss_falselight",
+            Track::Boss5 => "boss_counterpoise",
         }
     }
 
@@ -574,6 +590,7 @@ pub fn explore_track(biome: &str) -> &'static str {
         "foundry" => "exploration_foundry",
         "gale" => "exploration_gale",
         "tide" => "exploration_tide",
+        "dusk" => "exploration_dusk",
         // Lanternrest (the start zone) has its own theme.
         "hub" => "exploration_hub",
         _ => "exploration_ruins",
@@ -587,6 +604,7 @@ pub fn ambience_event(biome: &str) -> &'static str {
         "foundry" => ev::AMBIENCE_FOUNDRY,
         "gale" => ev::AMBIENCE_GALE,
         "tide" => ev::AMBIENCE_TIDE,
+        "dusk" => ev::AMBIENCE_DUSK,
         _ => ev::AMBIENCE_CAVE,
     }
 }
@@ -955,6 +973,41 @@ mod tests {
             ev::TRAVEL_HUM,
             ev::KINDRED_STRIKE,
             ev::SHARED_HEARTH,
+            // The Plumbless: its hollows, foes and boss (not all named in the roster).
+            ev::HOLLOW_TURN,
+            ev::HOLLOW_LIGHT,
+            ev::HOLLOW_HEAVY,
+            "thudkin_windup",
+            "thudkin_land",
+            "thudkin_death",
+            "glintwing_aim",
+            "glintwing_shot",
+            "glintwing_death",
+            "lacuna_fade",
+            "lacuna_step",
+            "lacuna_reave",
+            "lacuna_death",
+            "lintelhob_butt",
+            "lintelhob_clang",
+            "lintelhob_death",
+            "lodehulk_lift",
+            "lodehulk_press",
+            "lodehulk_death",
+            "splicer_tie",
+            "splicer_snap",
+            "splicer_death",
+            "assayer_step",
+            "assayer_throw",
+            "assayer_death",
+            "poise_roar",
+            "poise_pan",
+            "poise_swing",
+            "poise_tip",
+            "poise_level",
+            "poise_heave",
+            "poise_whirl",
+            "poise_line_snap",
+            "poise_death",
             // Ranged combat.
             ev::BOW_DRAW,
             ev::BOW_LOOSE,
@@ -974,7 +1027,7 @@ mod tests {
             assert!(bank.get(e).is_some(), "manifest lacks event {e}");
         }
         // Every biome has its music, ambience and footsteps.
-        for biome in ["ruins", "crystal", "foundry", "gale", "tide"] {
+        for biome in ["ruins", "crystal", "foundry", "gale", "tide", "dusk"] {
             assert!(bank.get(ambience_event(biome)).unwrap().looping, "{biome}");
             assert_eq!(
                 bank.get(ambience_event(biome)).unwrap().mix.bus,
@@ -1013,7 +1066,12 @@ mod tests {
             assert_eq!(bank.get(e).unwrap().paths.len(), 3, "{e}");
             assert!(!bank.get(e).unwrap().looping, "{e}");
         }
-        for e in [ev::COMPANION_CHIRP_SMALL, ev::COMPANION_CHIRP_MID] {
+        for e in [
+            ev::COMPANION_CHIRP_SMALL,
+            ev::COMPANION_CHIRP_MID,
+            "thudkin_land",
+            "glintwing_shot",
+        ] {
             assert_eq!(bank.get(e).unwrap().paths.len(), 2, "{e}");
         }
         assert!(bank.get(ev::SLING_WHIRL).unwrap().looping);
@@ -1028,10 +1086,11 @@ mod tests {
             Track::Boss2,
             Track::Boss3,
             Track::Boss4,
+            Track::Boss5,
         ] {
             assert!(tracks.contains_key(t.manifest_name()), "{t:?}");
         }
-        for biome in ["ruins", "crystal", "foundry", "gale", "tide"] {
+        for biome in ["ruins", "crystal", "foundry", "gale", "tide", "dusk"] {
             let name = Track::Explore.name_in(biome);
             assert!(tracks[name].loop_end.is_some(), "{biome}: {name}");
         }
