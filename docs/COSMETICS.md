@@ -124,7 +124,7 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
   `ui/cosmetics/badges.png` (10x10); companions: `companions/<id>.png` (16x16 cells, rows `idle`
   and `move`, anchor (8, 15)) and `<id>_glow.png`; the mirror: `props/dressing_mirror.png`.
 - Generators: `tools/artgen/cos_face.py`, `cos_hair.py`, `cos_wear.py`, `cos_head.py`,
-  `cos_back.py`, `cos_weapons.py`, `companions_art.py`, `cos_catalog.py` (catalogue, sets,
+  `cos_back.py`, `cos_weapons.py`, `companions_art.py` (companion sheets: `redraw/companions_*.py`), `cos_catalog.py` (catalogue, sets,
   sources, thumbnails, badges, mirror); `cos_preview.py` writes contact sheets composed exactly
   like the game. `verify.py` checks every sheet's rows, masks and imports.
 
