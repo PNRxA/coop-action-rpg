@@ -1029,7 +1029,7 @@ impl Game {
             let open = self
                 .ui_root
                 .as_ref()
-                .is_some_and(|r| r.is_instance_valid() && r.get_name().to_string() == "Settings");
+                .is_some_and(|r| r.is_instance_valid() && r.get_name() == "Settings");
             let now = game_secs();
             if now >= at {
                 godot_print!("[settings] no answer: reverting the display change");

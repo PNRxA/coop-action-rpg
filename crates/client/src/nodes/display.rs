@@ -141,7 +141,7 @@ pub struct Display {
 }
 
 fn is_plain_control(c: &Gd<Control>) -> bool {
-    c.get_class().to_string() == "Control"
+    c.get_class() == "Control"
 }
 
 /// A control that dims or covers most of the view (the backdrop of a modal screen).
@@ -332,7 +332,7 @@ impl Display {
         let tree = self.base().get_tree();
         let mut root = tree.get_root();
         // The root draws everything but the world, at the window's resolution.
-        root.set_canvas_cull_mask(u32::MAX & !WORLD_VIS);
+        root.set_canvas_cull_mask(!WORLD_VIS);
         let mut sv = SubViewport::new_alloc();
         sv.set_name("WorldView");
         sv.set_size(Vector2i::new(VIEW_W as i32, VIEW_H as i32));
@@ -441,10 +441,7 @@ impl Display {
         self.made_for = Some(key);
         // Headless (tests): nothing is drawn and the window is a 64x64 stub; lay out as a
         // 1280x720 window on a 640x360 canvas, as Godot's viewport stretch mode did.
-        let headless = godot::classes::DisplayServer::singleton()
-            .get_name()
-            .to_string()
-            == "headless";
+        let headless = godot::classes::DisplayServer::singleton().get_name() == "headless";
         let w = if headless {
             (2.0 * VIEW_W, 2.0 * VIEW_H)
         } else {
