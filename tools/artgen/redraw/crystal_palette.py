@@ -13,7 +13,7 @@ ROSE = ramp("33163f", "642c62", "a04a86", "d678a4", "f4b0bc", "ffe6da")    # the
 BACK = ramp("0b0e24", "101530", "171d3f", "1b2248")             # wall behind the play layer: seam .. light
 
 # backdrop: air from dark to light, then three planes, far to near (shade, body, light)
-AIR = ramp("20234a", "272c5a", "2f386c", "394780", "465a92")
+AIR = ramp("242148", "2a2a58", "2f386c", "394780", "465a92")
 P1 = ramp("2c3566", "33407a", "40518c")
 P2 = ramp("242a58", "2c3468", "3a4680")
 P3 = ramp("1c1f46", "232853", "33406f")
