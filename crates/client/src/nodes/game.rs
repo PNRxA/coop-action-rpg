@@ -7,6 +7,7 @@
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
 mod access_page;
+mod assist;
 mod combat;
 mod companions;
 mod companions_tab;
@@ -1357,6 +1358,7 @@ impl Game {
             .map(|(id, e)| (*id, e.bind().hurtbox()))
             .chain(s.enc.shots.strike_boxes())
             .collect();
+        self.assist_before_player(s, &input, &boxes);
         let out = s.player.bind_mut().tick(dt, &input, &boxes);
         // Relic waves, class specials, plunges.
         self.kit_after_player(s, &out);

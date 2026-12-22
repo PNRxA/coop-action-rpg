@@ -18,6 +18,7 @@ use godot::classes::{
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::assist;
 use crate::logic::interact::{Candidate, Source};
 use crate::logic::items::{DefId, Item, item_def};
 use crate::logic::loot::Drop;
@@ -30,7 +31,7 @@ use crate::logic::prof::nodes::{self, Gate};
 use crate::logic::zone::ObjKind;
 use crate::nodes::sheet_sprite::{PROPS_MANIFEST, SheetSprite};
 use crate::nodes::zone_view::z;
-use crate::nodes::{audio, glyphs, gv, theme};
+use crate::nodes::{audio, glyphs, gv, prefs, theme};
 
 /// How close (px, feet to node) you must stand to work a node / use a station.
 const REACH: f32 = 26.0;
@@ -1012,7 +1013,7 @@ impl Game {
         } else {
             read_game_input()
         };
-        let st = a.game.tick(dt, input);
+        let st = a.game.tick(assist::check_dt(dt, prefs::timing()), input);
         if st != Status::Running {
             REEL_LATCH.with(|l| l.set(false));
         }

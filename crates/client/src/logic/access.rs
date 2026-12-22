@@ -501,8 +501,8 @@ pub const OPTIONS: &[Opt] = &[
     percent!(
         "hazards",
         Assist,
-        "Hazards and falls",
-        "What thorns, lava and falling cost you. You are still put back on safe ground.",
+        "Hazards",
+        "What thorns, spikes, steam and the gloom of a trial cost you. At 0% they only push you back.",
         hazards,
         HAZARDS
     ),
@@ -510,7 +510,7 @@ pub const OPTIONS: &[Opt] = &[
         "timing",
         Assist,
         "Time to react",
-        "Longer moments for dodging, deflecting, late jumps and the checks of your trades.",
+        "Longer moments to dodge and deflect, for early and late jumps and slashes, and slower checks in your trades.",
         timing,
         TIMING
     ),
@@ -518,7 +518,7 @@ pub const OPTIONS: &[Opt] = &[
         "windups",
         Assist,
         "Foes' wind-ups",
-        "Foes take longer to strike. While nobody else is in the zone, so no friend's fight changes.",
+        "Foes and bosses take longer to strike, while nobody else is in the zone.",
         windups,
         WINDUPS
     ),
@@ -526,7 +526,7 @@ pub const OPTIONS: &[Opt] = &[
         id: "aim_assist",
         group: Group::Assist,
         label: "Aim help",
-        help: "How far shots are drawn towards the foe you aim at.",
+        help: "How far shots are drawn to the foe you aim at. Strong also turns a slash to a foe right behind you.",
         value: |s| s.access.aim_assist.label().to_owned(),
         step: |s, d| cycle(&AimAssist::ALL, &mut s.access.aim_assist, d),
     },

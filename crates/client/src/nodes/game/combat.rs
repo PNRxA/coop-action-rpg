@@ -16,6 +16,7 @@ use godot::global::{JoyButton, Key};
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::assist::{self, Harm};
 use crate::logic::audio::{MusicDirector, StepTracker, Track, ev};
 use crate::logic::coop::{
     HitLedger, HitStatus, KillBook, LifeEvent, PendingHit, ReviveChannel, ReviveUpdate, Vitals,
@@ -33,6 +34,7 @@ use crate::nodes::combat_hud::{CombatHud, PartyEntry};
 use crate::nodes::fx::{Dust, FxLayer};
 use crate::nodes::hands;
 use crate::nodes::player::{PlayerAvatar, TickOut};
+use crate::nodes::prefs;
 
 /// Reads `res://data/tuning.json` (defaults for anything missing), with the player's
 /// hit-stop setting applied.
@@ -711,19 +713,38 @@ impl Game {
         let raw = (raw * Self::sounding_taken_pct(s) / 100).max(1);
         // Defence from the RPG stats (CombatProfile::damage_taken), then shells / the locket.
         let amount = self.character.combat().damage_taken(raw);
-        let before_shell = amount;
-        let amount = self.kit_before_damage(s, amount);
-        if amount < before_shell {
+        let harm = Harm::of(source);
+        let hit = self.kit_before_damage(s, amount, harm);
+        if hit.after_shell < amount {
             // Barkhide: a shell took (some of) the blow.
             s.skills.trainer.guarded();
+        }
+        if hit.free {
+            // Assist option "hazards cost nothing": only thrown back. (Nobody is told of a hurt
+            // that wasn't one.)
+            if !s.player.bind_mut().shoved(from_x, knock) {
+                return false;
+            }
+            audio::play(ev::HURT);
+            s.combat.last_fight_t = s.time;
+            godot_print!("[assist] {harm:?}: {} -> 0", hit.after_shell);
+            return false;
         }
         let dealt = s
             .player
             .bind_mut()
-            .take_damage_knock(amount, 0, from_x, knock);
+            .take_damage_knock(hit.amount, 0, from_x, knock);
         let Some(dealt) = dealt else {
             return false;
         };
+        // What the blow was before the assist option, for what it teaches and what thorns return.
+        let full = if hit.eased {
+            godot_print!("[assist] {harm:?}: {} -> {dealt}", hit.after_shell);
+            hit.after_shell
+        } else {
+            dealt
+        };
+        let felt = assist::felt(harm, full, dealt);
         let (feet, hp, max_hp) = {
             let p = s.player.bind();
             (p.feet(), p.hp, p.max_hp)
@@ -758,8 +779,8 @@ impl Game {
         // Barkhide: damage taken (and survived, or not).
         s.skills
             .trainer
-            .hurt(dealt as f32 * 100.0 / max_hp.max(1) as f32);
-        self.kit_after_damage(s, dealt, source);
+            .hurt(felt as f32 * 100.0 / max_hp.max(1) as f32);
+        self.kit_after_damage(s, felt, source);
         if hp <= 0 {
             self.combat_on_lethal(s, true);
         }
@@ -848,6 +869,7 @@ impl Game {
                 .map(|(id, e)| (*id, e.bind().feet()))
                 .collect();
             self.zone_return_rested(s);
+            let windups = assist::windups(prefs::windups(), true, s.remotes.len());
             // Menders: every living foe they can heal, and whether it is hurt.
             let patients: Vec<(V2, bool)> = s
                 .enemies
@@ -965,7 +987,10 @@ impl Game {
                     footing: looks.then_some(footing),
                 };
                 // Chill slows everything the enemy does (haste quickens it).
-                let t = e.bind_mut().simulate(dt * speed, aim, air, &around, n);
+                let mut e = e.bind_mut();
+                e.set_windups(windups);
+                let t = e.simulate(dt * speed, aim, air, &around, n);
+                drop(e);
                 if !t.is_empty() {
                     ticks.push((*id, t));
                 }
@@ -987,6 +1012,7 @@ impl Game {
             }
         }
         self.enc_links(s, dt);
+        self.assist_log(s);
         let active = s.enemies.values().filter(|e| e.bind().alive()).count() as u32;
         crate::logic::perf::update_scene(|sc| sc.enemies_active = active);
     }

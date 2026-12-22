@@ -390,9 +390,10 @@ impl Game {
             || s.ranged.aiming()
             || s.player.bind().swing_age().is_some();
         let held = input.is_action_pressed("move_up");
+        let longest = crate::logic::companion::TAP_SECS * crate::nodes::prefs::timing();
         if s.companions
             .tap
-            .tick(mine && s.interact.pressed, held, weapon, dt)
+            .tick(mine && s.interact.pressed, held, weapon, longest, dt)
         {
             self.companion_pet(s);
         }

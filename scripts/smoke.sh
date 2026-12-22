@@ -181,6 +181,8 @@ access-options|150|core|the Access page with real keys: every preset turned on, 
 first-launch|120|core|a fresh profile gets the accessibility step before the title: presets by keys, More options and back, Continue; not again after a restart; another fresh profile leaves it with one press on a gamepad
 look|150|core|the options for the eyes in a fight: with high contrast or chosen colours the player, foes, shots and spikes get their outline, the backdrop darkens, the marker is on; with the defaults none of it; the calm picture stops every flash; the flash limit holds flashes back; the picture checks' own tests
 look-flashes|420|nightly|a minute of the Kilnwraith fight recorded (needs xvfb): flashes counted after WCAG 2.3.1, at most 3 a second with the defaults, 2 with the limit, 1 with the calm picture
+assist|150|core|assist options solo: a blow and thorns at half and at nothing, foes' wind-ups measured half as long again, the usual numbers without them
+assist-coop|180||assist options in co-op: a friend arrives and the wind-ups are the usual ones again, the friend takes full damage, both get the same XP for the same kills
 dev-debug|240|core|developer tools: every layer of the debug view in the hub, a fight, a boss arena and a trial, free camera, HUD off and on, engine warnings in the console; all off again leaves no nodes
 dev-net|240|core|developer tools: two clients fight, one behind simulated latency, jitter and loss: both agree on every kill; reconnect, two local bots join and are gone again, no process left
 ranged-bow|120|core|solo bot with a bow: arrows and Fantails loosed, hits, kills, quiver runs dry and refills
@@ -1766,6 +1768,94 @@ stage_first-launch() {
   grep -q "\[access\] preset" "$P" && fail "the one press changed an option"
   for l in "$A" "$B" "$P"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
   return 0
+}
+
+# settings_<profile>.json with these Access options, before the game starts.
+access_settings() { # profile json
+  local dir="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"
+  mkdir -p "$dir" && echo "{\"access\":$2}" >"$dir/settings_$1.json"
+}
+# Seconds the wind-ups of log $1 (`--assist-log`) were set to with $2 others in the zone.
+windups_of() { grep -oE "\[assist\] windup .* set=[0-9.]+ others=$2\$" "$1" | grep -oE "set=[0-9.]+" | cut -d= -f2; }
+# And how long the whole ones really took.
+windups_took() { grep -oE "\[assist\] windup e=[0-9]+ k=\S+ \S+ [0-9.]+s set=" "$1" | grep -oE "[0-9.]+s " | tr -d "s "; }
+
+stage_assist() {
+  # In the thorn pit, foes frozen: what the thorns take.
+  thorns() { # name
+    gd --quit-after 900 -- --solo --zone=rootwound --profile="$1" --console="freeze on; goto 600 430" >"$D/$1.log" 2>&1
+    no_errors "$D/$1.log" || fail "errors in $1"
+  }
+  thorns th-usual
+  access_settings th-half '{"hazards":50}'; thorns th-half
+  access_settings th-none '{"hazards":0}'; thorns th-none
+  local full half
+  full=$(grep -m1 -oE "hurt by hazard dmg=[0-9]+" "$D/th-usual.log" | grep -oE "[0-9]+$")
+  half=$(grep -m1 -oE "hurt by hazard dmg=[0-9]+" "$D/th-half.log" | grep -oE "[0-9]+$")
+  [ "${full:-0}" -ge 2 ] || fail "the thorns took nothing (${full:-no hit})"
+  [ "${half:-0}" = $(((full + 1) / 2)) ] || fail "half the thorns' $full is not ${half:-nothing}"
+  grep -q "\[assist\] Hazard: $full -> 0" "$D/th-none.log" || fail "thorns at 0 % did not push back"
+  grep -q "hurt by hazard" "$D/th-none.log" && fail "thorns at 0 % hurt"
+  # One kind of foe: its blows and its wind-ups, with and without.
+  local C=(--solo --bot --fight --zone=rootwound --enemies=stonehorn --respawn=12 --hit-mul=2 --seed=7 --assist-log)
+  gd --quit-after 3000 -- "${C[@]}" --profile=usual >"$D/usual.log" 2>&1
+  access_settings eased '{"damage_taken":50,"timing":200,"windups":150,"aim_assist":"strong"}'
+  gd --quit-after 3000 -- "${C[@]}" --profile=eased >"$D/eased.log" 2>&1
+  grep "\[assist\]" "$D/usual.log" | grep -qv "windup" && fail "something was eased without an option"
+  local blow
+  blow=$(grep -m1 -oE "\[assist\] Blow: [0-9]+ -> [0-9]+" "$D/eased.log") || fail "no blow was eased"
+  echo "$blow" | awk '{ exit $5 != int(($3 + 1) / 2) }' || fail "not half: $blow"
+  local w0 w1
+  w0=$(windups_took "$D/usual.log" | sort -n | head -1); w1=$(windups_took "$D/eased.log" | sort -n | head -1)
+  echo "   thorns $full -> $half -> 0, $blow, shortest wind-up ${w0}s -> ${w1}s"
+  # (0.7 s and 1.05 s: enemies.json, stonehorn.)
+  awk -v a="$w0" -v b="$w1" 'BEGIN { exit !(a >= 0.66 && a <= 0.74 && b >= 1.01 && b <= 1.10) }' || fail "wind-ups are not 0.70 s and 1.05 s"
+  for l in usual eased; do
+    poses_held "$D/$l.log" || fail "$l: a foe rests while winding up"
+    no_errors "$D/$l.log" || fail "errors in $l"
+  done
+}
+
+stage_assist-coop() {
+  start_server
+  # Ann has every assist on and simulates the zone; Bob, who has none, comes in later.
+  access_settings asc-a '{"damage_taken":50,"hazards":0,"timing":300,"windups":150,"aim_assist":"strong"}'
+  local C=(--connect="$URL" --world=asc --zone=rootwound --bot --fight --enemies=stonehorn --respawn=6 --hit-mul=4 --assist-log)
+  gd -- "${C[@]}" --name=Ann --profile=asc-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[assist\] windup .* others=0" 300 || fail "no wind-up while Ann was alone"
+  gd -- "${C[@]}" --name=Bob --profile=asc-b >"$D/b.log" 2>&1 &
+  local B=$!
+  wait_log "$D/b.log" "hurt by e=" 400 || fail "Bob was never hit"
+  wait_log "$D/b.log" "XP from a kill" 400 || fail "Bob got nothing for a kill"
+  # Three wind-ups on Bob's screen.
+  local k
+  for k in $(seq 300); do [ "$(windups_of "$D/b.log" 1 | wc -l)" -ge 3 ] && break; sleep 0.2; done
+  stop_client "$B"; stop_client "$A"
+  local alone both seen
+  alone=$(windups_of "$D/a.log" 0 | sort -u | paste -sd' ')
+  both=$(windups_of "$D/a.log" 1 | sort -u | paste -sd' ')
+  # (Bob's screen may still see the end of one that began before he came: from the second on.)
+  seen=$(windups_of "$D/b.log" 1 | tail -n +2 | sort -n | tail -1)
+  echo "   wind-ups: Ann alone ${alone}s, with Bob ${both:-?}s; the longest on Bob's screen ${seen:-?}s"
+  [ "$alone" = 1.05 ] && [ "$both" = 0.70 ] && awk -v s="${seen:-9}" 'BEGIN { exit !(s <= 0.71) }' || fail "the wind-ups did not go back to the usual length for Bob"
+  # Full blows for Bob: none eased, and as hard as Ann's were before her option.
+  grep "\[assist\]" "$D/b.log" | grep -qv "windup" && fail "Ann's options eased something for Bob"
+  local hers his
+  hers=$(sed -n '/player joined: Bob/,$p' "$D/a.log" | grep -m1 -oE "Blow: [0-9]+" | grep -oE "[0-9]+")
+  his=$(grep -oE "hurt by e=[0-9]+ dmg=[0-9]+" "$D/b.log" | grep -oE "[0-9]+$" | sort -n | tail -1)
+  # (Two players: a stonehorn's charge is 17 raw for level 1 without armour, 14 alone.)
+  echo "   a blow: Ann ${hers:-?} before her option, Bob ${his:-?}"
+  [ "${his:-0}" -ge 17 ] || fail "Bob's blows are not the full ones (${his:-none})"
+  # Same kills, same XP.
+  xps() { grep -E "\[combat\] kill e=|XP from a kill" "$1" | awk '/kill e=/ { k=$3 " " $4; next } k { print k, $2; k="" }' | sort -u; }
+  xps "$D/a.log" >"$D/a.xp"; xps "$D/b.log" >"$D/b.xp"
+  local n
+  n=$(join -j1 <(tr ' ' _ <"$D/a.xp" | sed 's/_+/ /' | sort) <(tr ' ' _ <"$D/b.xp" | sed 's/_+/ /' | sort) | tee "$D/both.xp" | wc -l)
+  [ "$n" -ge 1 ] || fail "no kill both were paid for"
+  awk '$2 != $3 { exit 1 }' "$D/both.xp" || fail "different XP for the same kill: $(cat "$D/both.xp")"
+  echo "   $n shared kill(s), same XP: $(paste -sd';' "$D/both.xp")"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_trials-pilot-lantern() {
