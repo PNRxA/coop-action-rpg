@@ -15,7 +15,7 @@ use crate::logic::stats::StatBlock;
 pub struct RelicBonuses {
     pub kindle_on_hit_pct: i32,
     pub air_dashes: i32,
-    /// Power (percent of Attack) of the wave slashes throw at full HP; 0 = off.
+    /// Power (percent of Attack) of the wave every swing or shot throws at full HP; 0 = off.
     pub full_hp_wave: i32,
     pub thorns_pct: i32,
     pub magnet_pct: i32,
@@ -64,6 +64,11 @@ pub struct RelicBonuses {
     pub knockback_pct: i32,
     pub special_power_pct: i32,
     pub crit_damage_pct: i32,
+    /// Ranged weapons only: faster refill, more sweet-spot damage, more bounces (read through
+    /// `ranged_build::tuned`).
+    pub quiver_refill_pct: i32,
+    pub sweet_spot_pct: i32,
+    pub bounce_extra: i32,
     pub sprint_pct: i32,
     pub zone_haste_pct: i32,
     pub ability_damage_pct: i32,
@@ -152,6 +157,9 @@ impl RelicBonuses {
             EffectKind::KnockbackPct => &mut self.knockback_pct,
             EffectKind::SpecialPowerPct => &mut self.special_power_pct,
             EffectKind::CritDamagePct => &mut self.crit_damage_pct,
+            EffectKind::QuiverRefillPct => &mut self.quiver_refill_pct,
+            EffectKind::SweetSpotPct => &mut self.sweet_spot_pct,
+            EffectKind::BounceExtra => &mut self.bounce_extra,
             EffectKind::SprintPct => &mut self.sprint_pct,
             EffectKind::ZoneHastePct => &mut self.zone_haste_pct,
             EffectKind::AbilityDamagePct => &mut self.ability_damage_pct,
@@ -240,6 +248,9 @@ impl RelicBonuses {
             knockback_pct,
             special_power_pct,
             crit_damage_pct,
+            quiver_refill_pct,
+            sweet_spot_pct,
+            bounce_extra,
             sprint_pct,
             zone_haste_pct,
             ability_damage_pct,
@@ -314,6 +325,9 @@ impl RelicBonuses {
         self.airborne_kindle = self.airborne_kindle.clamp(0, 20);
         self.kill_haste = self.kill_haste.clamp(0, 40);
         self.swing_speed_pct = self.swing_speed_pct.clamp(0, 40);
+        self.quiver_refill_pct = self.quiver_refill_pct.clamp(0, 60);
+        self.sweet_spot_pct = self.sweet_spot_pct.clamp(0, 60);
+        self.bounce_extra = self.bounce_extra.clamp(0, 3);
         self.shop_slots = self.shop_slots.clamp(0, 6);
         for v in self.prof.values_mut() {
             *v = v.clamped();
@@ -470,7 +484,7 @@ pub fn describe(def: &RelicDef) -> Vec<String> {
             match e.kind {
                 EffectKind::KindleOnHitPct => format!("+{v}% kindle from hits"),
                 EffectKind::AirDashes => format!("+{v} air dash"),
-                EffectKind::FullHpWave => format!("Full HP: slashes throw a wave ({v}% ATK)"),
+                EffectKind::FullHpWave => format!("Full HP: attacks throw a wave ({v}% ATK)"),
                 EffectKind::ThornsPct => format!("Thorns: {v}% of damage taken"),
                 EffectKind::MagnetPct => format!("+{v}% pickup reach"),
                 EffectKind::CoinPct => format!("+{v}% coins"),

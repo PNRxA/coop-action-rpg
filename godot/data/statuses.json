@@ -6,7 +6,7 @@
     { "id": "poison", "num": 2, "name": "Poison", "kind": "poison", "tick": 1.0, "max_stacks": 5, "magnitude": 0, "boss_secs_pct": 100, "color": [140, 220, 70], "icon": "status_poison", "blurb": "Stacking damage over time." },
     { "id": "stagger", "num": 3, "name": "Stagger", "kind": "stagger", "tick": 0, "max_stacks": 1, "magnitude": 0, "boss_secs_pct": 0, "color": [255, 236, 140], "icon": "status_stagger", "blurb": "Reeling: can't act." },
     { "id": "shielded", "num": 4, "name": "Shielded", "kind": "shielded", "tick": 0, "max_stacks": 1, "magnitude": 60, "boss_secs_pct": 100, "color": [200, 170, 110], "icon": "status_shielded", "blurb": "The next hit is reduced." },
-    { "id": "haste", "num": 5, "name": "Haste", "kind": "haste", "tick": 0, "max_stacks": 1, "magnitude": 25, "boss_secs_pct": 100, "color": [255, 220, 90], "icon": "status_haste", "blurb": "Faster movement and swings." }
+    { "id": "haste", "num": 5, "name": "Haste", "kind": "haste", "tick": 0, "max_stacks": 1, "magnitude": 25, "boss_secs_pct": 100, "color": [255, 220, 90], "icon": "status_haste", "blurb": "Faster movement and attacks." }
   ],
   "enemy_sources": {
     "glob": ["poison", 4.0, 12],

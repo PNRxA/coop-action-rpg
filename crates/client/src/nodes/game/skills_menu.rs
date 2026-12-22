@@ -552,7 +552,7 @@ impl Game {
                 }
                 if rank > 0 {
                     out.push(dim("Now:".into()));
-                    for l in describe_node(n, rank) {
+                    for l in describe_node(n, rank, d.class) {
                         out.push((format!("  {l}"), theme::good()));
                     }
                 }
@@ -562,7 +562,7 @@ impl Game {
                     } else {
                         "Next rank:".into()
                     }));
-                    for l in describe_node(n, rank + 1) {
+                    for l in describe_node(n, rank + 1, d.class) {
                         out.push((format!("  {l}"), theme::COL_TEXT));
                     }
                 }
