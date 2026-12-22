@@ -82,9 +82,9 @@ A boss is large, slow and in sight: the pilot landed 75-98% of its shots on them
 wait, while a blade reaches it less than half the time. So a boss's hide takes only part of every
 arrow, bolt and stone: `shot_pct` of its entry in `enemies.json` (100 when left out).
 
-| | Colossus | Kilnwraith | Soughmother | Falselight | Ferrymaster |
-| --- | --- | --- | --- | --- | --- |
-| A shot does | 60% | 54% | 54% | 45% | 60% |
+| | Colossus | Kilnwraith | Soughmother | Falselight | Counterpoise | Ferrymaster | Assayer |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A shot does | 60% | 54% | 54% | 45% | 45% (not measured yet) | 60% | 60% |
 
 It counts for shots alone (specials and splinters too), from any distance. Abilities, burns, poison
 and blades do their full harm. The shooter's client takes it off with the rest of its damage sum
@@ -319,6 +319,13 @@ died; hits only stunned the light ones over and over.
 | Inkcuttle | 26x15, 220 | - | jetted once | ink bolts from 420 px, jets as ever |
 | Drowned Oarsman | 18x36, 180 | - | stood there | strides at you x2.2; cover |
 | Brinechoir | 24x30, 200 | - | stood there | backs off behind its ward; its song opens it (any hit breaks it) |
+| Thudkin | 22x22, 170 | - | (new) | bounds up to 230 px, springs up 96 px; cover |
+| Glintwing | 22x14, 250 | - | (new) | shoots from 440 px, any height |
+| Lacuna | 14x34, 200 | folded: shots fly through | (new) | steps out beside you from up to 460 px, ledges too, wherever it sees you and there is floor; else cover |
+| Lintelhob | 28x26, 160 | behind and above: lobs ring off | (new) | walks at you x2.4, its soft face first; cover turns the stone to you |
+| Lodehulk | 32x42, 170 | - | (new) | comes x2.8; cover |
+| Splicer | 16x22, 200 | - | (new) | goes on tying; alone it backs off behind its ward |
+| The Assayer | 18x40, 250 | folded: shots fly through | (new) | as the Lacuna; slings its weight up to 460 px |
 | The Ferrymaster | 20x40, 260 | - | lamp up to 200 px, one floor | lamp up to 400 px and up to ledges, one throw after another |
 
 In the simulation (a shot every 0.8 s, 200 and 400 px on the level, ledges 140 and 200 px up that
@@ -337,6 +344,7 @@ the first number: nobody shoots, so it fights the way it did before; the range i
 | Kilnwraith | 26-54 -> 32-56 | 11-14 -> 15-23 | 4-7 -> 14-17 | dashes become leaps at a target 60 px up or more, and leaps then land on the ledge |
 | Soughmother | 12-16 -> 18-23 | 8-40 -> 6-34 | 3-6 -> 6-7 | lances, squalls and debris become swoops at a target 170 px up or more (they start 190 px up) |
 | Falselight | 33-59 -> 37-59 | 8-17 -> 8-17 | 6-16 -> 9-16 | walks x2; pincer, beam and scuttle become flares for a target 110 px up or more |
+| Counterpoise | 11-40 -> 11-22 | 9-20 -> 8-19 (48 px up) | 9-20 -> 8-17 (96 px up) | walks x2; pan, swing and whirl become plumbfall for a target 40 px up or more (not kept at range, someone on a ledge gets weights instead of them). During a tip a shot through its open eye does 160 % |
 
 (Lower numbers with shots than without: twelve hits stagger the Colossus.) The Colossus' top ledge
 was a bug as well: 160 px up counted as nobody there, so the fight reset after 3 s.
