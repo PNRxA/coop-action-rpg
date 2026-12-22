@@ -77,6 +77,24 @@ def cloak(spec):
         if spec.get("clasp"):
             cl = R.dilate(_px(F, 1.0, -7.2))
             cv.put(cl, GREY[6], -1, ch=TRIM)
+        if spec.get("net"):
+            # a fishing net worn as a cape: the mesh stays, the rest is open; glass floats at the hem
+            rim = m & ~R.erode(m)
+            ox, oy = int(math.floor(sk.hip[0])), int(math.floor(sk.hip[1]))
+            yy, xx = np.mgrid[0:H, 0:W]
+            mesh = ((xx - ox + yy - oy) % 4 == 0) | ((xx - ox - yy + oy) % 4 == 0)
+            cv.erase(m & ~rim & ~mesh)
+            cv.rgba[m & mesh & ~rim] = GREY[5]
+            cv.paint(rim, ch=SECONDARY)
+            cv.rgba[rim & hem2] = GREY[6]
+            hy, hxs = np.nonzero(hem)
+            for t in (0.1, 0.5, 0.9):
+                if len(hxs):
+                    x = int(round(hxs.min() + (hxs.max() - hxs.min()) * t))
+                    j = int(np.argmin(np.abs(hxs - x)))
+                    fl = R.ellipse(W, H, hxs[j] + 0.5, min(hy[j] + 0.9, H - 2.6), 1.6, 1.6)
+                    cv.seg(fl, -1, base=5, top=1, bottom=1, back=0, ch=TRIM)
+            cv.seg(F.ell(-1.6, -7.4, 3.8, 1.6), -1, base=5, top=1, bottom=1, back=1, ch=SECONDARY)
         if spec.get("half"):
             # one-shoulder cape: cut the front half away
             cv.erase(F.poly([(0.0, -12), (12, -12), (12, 14), (-1.2, 14)]) & has(cv))
@@ -192,6 +210,23 @@ def pack(kind, glow=False):
             cv.seg(R.clean(fl), -1, top=1, bottom=1, back=1, base=4,
                    details=[(R.dilate(_px(F, -8.4 - sw, -11.0)), 6)])
             cv.paint(R.dilate(_px(F, -8.4 - sw, -11.0)) & has(cv), ch=SECONDARY)
+        elif kind == "lighthouse":
+            # a knee-high lighthouse on its own rock, strapped on and lit
+            rock = F.poly([(-12.4, 0.8), (-12.0, -1.8), (-10.0, -2.6), (-4.0, -4.4), (-2.6, 0.8)])
+            tower = F.poly([(-11.6, -1.4), (-6.6, -1.4), (-7.2, -11.4), (-11.2, -11.4)])
+            bands = F.poly([(-14, -9.6), (-2, -9.6), (-2, -8.0), (-14, -8.0)]) | \
+                F.poly([(-14, -4.8), (-2, -4.8), (-2, -3.2), (-14, -3.2)])
+            cv.seg(R.clean(rock), -1, base=3, top=1, bottom=1, back=1, ch=SECONDARY)
+            cv.seg(tower, -1, base=5, top=0, bottom=0, back=1)
+            cv.paint(bands & tower, ch=SECONDARY)
+            for (x, y) in ((-14.0, -14.2), (-15.6, -15.0), (-15.6, -13.4)):   # the beam, in sparks
+                cv.put(_px(F, x, y), GREY[5], -1, ch=TRIM, glow=glow)
+            room = F.poly([(-10.9, -12.2), (-7.5, -12.2), (-7.5, -15.2), (-10.9, -15.2)])
+            cv.seg(room, -1, base=6, top=0, bottom=0, back=0, ch=TRIM, glow=glow)
+            cv.put(F.line((-12.0, -11.8), (-6.6, -11.8)), GREY[2], -1, ch=SECONDARY)
+            cv.seg(F.poly([(-12.2, -15.2), (-6.2, -15.2), (-9.2, -18.4)]), -1, base=4, top=1, bottom=0, back=1,
+                   ch=SECONDARY)
+            cv.put(_px(F, -9.0, -6.4), GREY[1], -1)
         elif kind == "shell":
             sh = F.ell(-6.0, -3.8, 4.2, 4.8)
             spiral = R.empty(W, H)
@@ -228,6 +263,9 @@ BACKS = [
     ("Fathom Cloak", cloak(dict(length=14.0, hood=True, lining=True, clasp=True, glow_hem=True))),
     # Lantern Trials (the trial shop, seals)
     ("Twinlock Mantle", cloak(dict(length=12.0, width=5.0, lining=True, clasp=True, hem_trim=True))),
+    # the Slackwater (act 5)
+    ("Lighthouse Pack", pack("lighthouse", glow=True)),
+    ("Tide-Net Cape", cloak(dict(length=15.0, width=10.0, net=True))),
 ]
 
 
@@ -321,6 +359,26 @@ def hip(kind, glow=False):
             for (x, y) in ((-0.8, 0.2), (0.9, 0.8), (-0.6, 1.8)):
                 cv.put(R.dilate(_px(F, c[0] + x, c[1] + y)) & ~has(cv), GREY[5], 3, ch=SECONDARY)
             cv.put(_pxs(F, [(c[0] + 0.2, c[1] + 2.8), (c[0] - 0.8, c[1] - 1.2)]), GREY[6], 3, ch=TRIM, glow=glow)
+        elif kind == "float":   # a glass net float in its rope
+            c = at(3.0, 2.8)
+            ball = F.ell(c[0], c[1], 2.5, 2.5)
+            cv.put(F.line((2.8, -1.0), (c[0], c[1] - 2.4)), GREY[4], 3, ch=SECONDARY)
+            cv.seg(ball, 3, base=5, top=0, bottom=1, back=1, ch=TRIM)
+            net = F.line((c[0] - 2.4, c[1] + 0.2), (c[0] + 2.4, c[1] + 0.2)) | F.line((c[0], c[1] - 2.4), (c[0], c[1] + 2.4))
+            cv.put(net & ball, GREY[4], 3, ch=SECONDARY)
+            cv.put(_px(F, c[0] + 1.0, c[1] - 1.2), GREY[6], 3, ch=TRIM, glow=glow)
+            cv.put(_px(F, c[0] - 1.0, c[1] - 1.2), GREY[6], 3, ch=TRIM, glow=glow)
+        elif kind == "pearls":   # a double string of pearls slung from the belt, one of them lit
+            string = [at(x, y) for x, y in ((-3.4, -0.4), (-2.4, 1.6), (-0.8, 3.0), (1.2, 3.2), (2.8, 1.8), (3.8, -0.4))]
+            ln = R.empty(W, H)
+            for a, b in zip(string, string[1:]):
+                ln |= F.line(a, b)
+            cv.put(R.dilate(ln), GREY[1], 3, ch=PRIMARY)
+            cv.put(ln, GREY[4], 3, ch=PRIMARY)
+            for q in string[1:-1]:
+                cv.put(_px(F, *q), GREY[6], 3, ch=PRIMARY)
+            q = at(0.4, 5.2)
+            cv.seg(F.ell(q[0], q[1], 1.6, 1.6), 3, base=6, top=0, bottom=0, back=0, ch=SECONDARY, glow=glow)
     return draw
 
 
@@ -330,6 +388,8 @@ HIPS = [
     ("Herb Satchel", hip("satchel")), ("Hammer Loop", hip("hammer")), ("Bottle Bandolier", hip("vials", glow=True)),
     ("Ladle and Spoon", hip("ladle")), ("Map Case", hip("mapcase")), ("Bell Charm", hip("bell")),
     ("Coin Purse", hip("purse")), ("Glowmoss Sprig", hip("sprig", glow=True)),
+    # the Slackwater (act 5)
+    ("Glass Float", hip("float", glow=True)), ("Pearl String", hip("pearls", glow=True)),
 ]
 
 
@@ -427,6 +487,14 @@ def face_acc(kind, glow=False):
             cv.seg(can, 4, base=4, top=1, bottom=1, back=0, ch=SECONDARY,
                    details=[(hf.line((5.4, 4.0), (7.4, 4.0)), 2)])
             cv.put(hf.line((1.4, 2.0), (-3.6, -0.2)), GREY[2], 4, ch=TRIM)
+        elif kind == "barnacle":   # shell grown over the near half of the face; the far eye is free
+            m = hf.poly([(-1.6, -3.4), (1.6, -4.2), (3.8, -2.8), (3.6, 1.8), (3.0, 4.8), (0.0, 5.0), (-1.8, 1.6)])
+            cv.seg(R.clean(m), 4, base=5, top=1, bottom=1, back=1, ch=SECONDARY)
+            for (x, y) in ((1.2, -2.6), (-0.6, -0.6), (0.0, 2.2), (2.2, 3.2)):   # barnacles: a lit rim, a shaded mouth
+                cv.put(_px(hf, x, y) | _px(hf, x - 1.0, y), GREY[6], 4, ch=SECONDARY)
+                cv.put(_px(hf, x, y + 1.0) & m, GREY[2], 4, ch=SECONDARY)
+            cv.put(hf.ell(EX[0], 0.6, 1.1, 1.0) & m, GREY[2], 4, ch=PRIMARY)   # a dark socket, a spark in it
+            cv.put(_px(hf, EX[0], 0.6), GREY[6], 4, ch=TRIM, glow=glow)
     return draw
 
 
@@ -440,6 +508,7 @@ FACE_ACCS = [
     ("Leaf Mask", face_acc("leafmask", glow=True)), ("Geode Face-Gems", face_acc("gems", glow=True)),
     ("Soot Smudges", face_acc("soot")), ("Filter Mask", face_acc("filter")),
     ("Glowing Goggles", face_acc("goggles", glow=True)),
+    ("Barnacle Half-Mask", face_acc("barnacle", glow=True)),
 ]
 
 

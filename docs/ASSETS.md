@@ -208,8 +208,13 @@ fall back to the table above. Names must match the table.
   teal wind-chime lanterns, rose lichen, wind-glass, frayed ropes, a bird skull; backdrop
   `gale_bg_*` (a cold sky-glow, distant spires, arches and rope bridges hung with flags, frayed
   overhangs) and props `gust_vane`, `gust_streak`, `updraft_grate`, `updraft_column`,
-  `sounding_well`, `windbanner`, `chime_post`, `rope_post` from `tools/artgen/gale_art.py`). All four
-  share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
+  `sounding_well`, `windbanner`, `chime_post`, `rope_post` from `tools/artgen/gale_art.py`), `tide`
+  (the Slackwater: wine-red coral limestone built of rounded fossil coral heads under a cream
+  crust of salt and barnacles, a cold green-black back wall, tarred deck-plank platforms with
+  brass nails; decorations as salt-reeds and sea-lavender, hanging kelp, glass net-floats holding
+  a drowned light, glowing anemones, cubes of halite, net rags, a fish skull, shells; tileset
+  drawing in `tools/artgen/tide_tiles.py`, props and `tide_bg_*` in `tools/artgen/tide_art.py`).
+  All five share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
@@ -226,6 +231,15 @@ fall back to the table above. Names must match the table.
   darker mid gantries, pipes, a cog and molten ladles; black near layer), so the warm playfield
   and enemies pop. Backdrop layers are drawn unshaded and unlit (their values are authored);
   the scene mood tints them.
+- **Slackwater props (`tools/artgen/tide_art.py`)**: `water_surface` (16x8, 6 frames, seamless in
+  x; row 2 of the cell is the surface height, repeat it across a basin and fill below it with
+  (31,82,70,140) fading to (14,47,42,180)), `water_bubble` (8x8, `rise`), `tide_gauge` (16x64:
+  `low`, `turning`, `high`; the light in its tube stands at the foot, climbs, or stands at the
+  top), `tide_bell` (16x32, anchor on its post at x 2: `idle`, `ring`), `drowned_light` (16x16),
+  decorative `ferry_boat` (96x48), `harbour_lamp` (16x48; the Wicklure's disguise copies it),
+  `wreck_rib` and `diving_bell` (48x64), `mooring_post` (16x32), `net_rack` (32x48) and
+  `lock_gate_wheel` (32x32: `idle`, `turn`). Resource node rows `pearlstone`, `saltlavender`,
+  `black` and `hull` sit below `spent` on their sheets, so older rows never move.
 - **Props (round 2, `tools/artgen/world2_art.py`)**: `waypoint` (32x48: `dormant`, `lit`),
   `steam_vent` (16x16: `idle`, `warn`, `blast`) + `steam_column` (16x64, stretched to the vent
   height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,
@@ -255,7 +269,9 @@ The three Galewell abilities have their own effect sheets (`tools/artgen/vfx.py`
 `ability_sough_vortex` and `ability_updraft_whirl` (48x48, scaled to the area); `KitFx` draws
 them instead of its generic ball / cloud / ring (`nodes/kit_fx.rs` `ABILITY_ART`). The act 4
 relics, Sough Vortex and the Galeborn gear have their own icons (`tools/artgen/gale_icons.py`;
-gear icons through the `icon` field of `professions.json` gear).
+gear icons through the `icon` field of `professions.json` gear). The Slackwater's (act 5) enemy
+materials, gathered goods, meals, tonic, bomb, Tidewrought gear and relics are drawn in
+`tools/artgen/tide_icons.py`, appended after them.
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
@@ -364,7 +380,7 @@ but starts no playback (a stream still playing when the engine quits is reported
 
 ## Lodgings (`tools/artgen/lodgings_art.py`)
 
-`lodgings/furnishings.png` (an atlas of 80 furnishings drawn at their grid size, 8 px cells,
+`lodgings/furnishings.png` (an atlas of 83 furnishings drawn at their grid size, 8 px cells,
 packed in catalogue order; rectangles in `data/furnishings.json`), `walls.png` (six 32x32
 tileable wall styles in a row), `floors.png` (six 32x16 floor styles), `trophies.png` (16x16
 plaques per trophy kind), `trophy_board.png`; props `lodge_door`, `lodge_cart`, `lodge_ledger`.

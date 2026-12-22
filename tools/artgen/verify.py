@@ -310,6 +310,8 @@ import trials_art as TA  # noqa: E402
 edge_ok_props.update(TA.EDGE_OK)
 import lodgings_art as LA  # noqa: E402
 edge_ok_props.update(LA.EDGE_OK)
+import tide_art as TI  # noqa: E402
+edge_ok_props.update(TI.EDGE_OK)
 for k, v in pm.items():
     check_cells(f"props/{k}.png", v["cell"], used_from(v["animations"]), allow_alpha=True,
                 edge_ok=edge_ok_props.get(k, ()), cols=v["columns"], rows=len(v["animations"]))
