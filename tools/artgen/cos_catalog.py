@@ -16,6 +16,7 @@ import re
 import numpy as np
 from PIL import Image
 
+import companions_data
 import parts as P
 import rig
 
@@ -222,7 +223,7 @@ for ci, sk_id in enumerate(RANGED_SKILLS):
 
 BOSS_REWARDS = {
     "colossus": [("headgear", "Lantern-Cage Helm"), ("top", "Colossus Plate"), ("cape", "Lantern on a Pole"),
-                 ("badge", "lantern"), ("pattern", "diamonds")],
+                 ("badge", "lantern"), ("pattern", "diamonds"), ("companion", "lamp_bearer")],
     "kilnwraith": [("headgear", "Wraith Hood"), ("top", "Ashen Wraith Robe"), ("face_acc", "Kiln Mask"),
                    ("cape", "Ember-Hem Cloak"), ("badge", "flame"), ("companion", "ember_newt")],
     "soughmother": [("headgear", "Sough Cowl"), ("top", "Gill-Light Mantle"), ("bottom", "Undertow Tatters"),
@@ -257,6 +258,7 @@ QUEST_REWARDS = {
     "shoulder_to_shoulder": [("plate", "warden")],
     "jorys_pack": [("hip", "Coin Purse")],
     "bottled_sparks": [("companion", "glow_moth")],
+    "candle_ends": [("companion", "wickling")],
     # the Slackwater (act 5)
     "lantern_quay": [("headgear", "Ferrykeeper's Souwester")],
     "dregs_salvage": [("cape", "Tide-Net Cape")],
@@ -283,6 +285,8 @@ CRAFT_REWARDS = [   # (recipe id, station skill, level, inputs, (kind, id))
     ("tailor_soot_smudges", "stillwork", 1, [[955, 2]], ("face_acc", "Soot Smudges")),
     ("tailor_pattern_checks", "hearthcraft", 8, [[954, 4]], ("pattern", "checks")),
     ("tailor_pearl_string", "anvilwork", 48, [[1004, 4], [978, 2], [1036, 1]], ("hip", "Pearl String")),
+    ("companion_crumb_mouse", "hearthcraft", 6, [[1011, 3], [1031, 2]], ("companion", "crumb_mouse")),
+    ("companion_rivet_beetle", "anvilwork", 20, [[956, 4], [954, 2], [970, 1]], ("companion", "rivet_beetle")),
 ]
 DROP_SETS = {   # rare drops in a biome: per mille per kill
     "ruins": [("headgear", "Mossbound Hood"), ("top", "Mossbound Tunic"), ("bottom", "Mossbound Leggings"),
@@ -295,6 +299,11 @@ DROP_SETS = {   # rare drops in a biome: per mille per kill
     "tide": [("headgear", "Saltworn Tricorn"), ("top", "Saltworn Oilcoat"), ("bottom", "Saltworn Breeches"),
              ("hip", "Glass Float"), ("face_acc", "Barnacle Half-Mask")],
 }
+COMPANION_DROPS = {   # companions some foes of a biome leave behind: foes (enemies.json ids), per mille per kill
+    "geode_urchin": ("crystal", [4, 5], 20), "thistle_wren": ("gale", [12], 25),
+}
+COMPANION_CATCH = {"lily_hopper": ("ruins", 50)}     # hooked while fishing in a biome: per mille per catch
+COMPANION_EVENT = {"vigil_owl": 1}                   # world events seen through to their goal
 SECRETS = {
     "mirror_dance": [("face", "Glow-eyed"), ("body", "Glowing Antennae")],
     "group_photo": [("companion", "ink_bat"), ("badge", "camera")],
@@ -343,14 +352,18 @@ BADGE_NAMES = {"lantern": "Lantern", "blade": "Crossed Blades", "hammer": "Hamme
                "fathom": "Fathom Line", "seal": "Trial Seal", "beacon": "Falselight Beam",
                "bow": "Drawn Bow", "arbalest": "Arbalest", "sling": "Loaded Sling"}
 
-COMPANIONS = [   # id, num, name, light rgb or None
-    ("glow_moth", 1, "Glow-moth", (255, 220, 140)), ("potlid_crab", 2, "Pot-lid Crab", None),
-    ("spark", 3, "Spark", (255, 170, 80)), ("moss_sprite", 4, "Moss Sprite", (150, 240, 160)),
-    ("lantern_jelly", 5, "Lantern Jelly", (140, 220, 255)), ("pebble_snail", 6, "Pebble Snail", None),
-    ("ember_newt", 7, "Ember Newt", (255, 120, 60)), ("ink_bat", 8, "Ink Bat", None),
-    ("breath_wisp", 9, "Breath Wisp", (150, 240, 225)), ("fathom_ray", 10, "Fathom Ray", (150, 200, 255)),
-    ("drowned_wisp", 11, "Drowned Light", (230, 255, 128)), ("ferry_crab", 12, "Ferry Crab", (200, 240, 130)),
-]
+COMPANION_HINTS = {   # where to find them, for the Companions tab (the rest: `hint`)
+    "wickling": "Something is at Odile's candles in Lanternrest. Ask her",
+    "glow_moth": "Mott keeps sparks in bottles. Help him",
+    "ferry_crab": "Marl on Lantern Quay needs a new bell-rope",
+    "crumb_mouse": "Bake it a crust at a kitchen (Hearthcraft 6)",
+    "rivet_beetle": "Forge its body at an anvil (Anvilwork 20)",
+    "lily_hopper": "Fishing in the Mossy Ruins, now and then",
+    "vigil_owl": "See a world event through to its goal",
+    "geode_urchin": "Stonehorns and Driplurks of the Crystal Caverns shelter it",
+    "thistle_wren": "Nests where the Galewell's Galeshrikes hunt",
+    "ink_bat": "It likes to be in pictures with friends",
+}
 
 
 def _ref(kind, name):
@@ -397,6 +410,12 @@ def sources():
     for biome, refs in DROP_SETS.items():
         for ref in refs:
             put(ref, src("drop", biome=biome, per_mille=6))
+    for cid, (biome, foes, pm) in COMPANION_DROPS.items():
+        put(("companion", cid), src("drop", biome=biome, foes=foes, per_mille=pm))
+    for cid, (biome, pm) in COMPANION_CATCH.items():
+        put(("companion", cid), src("catch", biome=biome, per_mille=pm))
+    for cid, n in COMPANION_EVENT.items():
+        put(("companion", cid), src("event", count=n))
     for depth, refs in SOUNDING_REWARDS.items():
         for ref in refs:
             put(ref, src("sounding", level=depth))
@@ -443,6 +462,10 @@ def hint(s):
         return f"Lantern Trials: the trial shop at the Trial Gate, {s['price']} seals"
     if k == "secret":
         return "A secret"
+    if k == "catch":
+        return "A rare catch"
+    if k == "event":
+        return f"World events: {s['count']} seen through to the goal"
     if k == "shop":
         return f"Pell's cosmetics, {s['price']} coins (stock rotates daily; buy in the dressing room)"
     return ""
@@ -508,11 +531,10 @@ def catalogue():
         s = extra("pattern", pid)
         pats.append({"id": pid, "num": num, "name": name, "source": s, "hint": hint(s)})
     comps = []
-    for cid, num, name, light in COMPANIONS:
-        s = extra("companion", cid)
-        comps.append({"id": cid, "num": num, "name": name, "sheet": f"res://assets/companions/{cid}.png",
-                      "glow": f"res://assets/companions/{cid}_glow.png", "light": list(light) if light else None,
-                      "source": s, "hint": hint(s)})
+    for row in companions_data.COMPANIONS:
+        s = extra("companion", row[0])
+        comps.append({**companions_data.entry(row), "source": s,
+                      "hint": COMPANION_HINTS.get(row[0]) or hint(s)})
     badges = []
     for k, bid in enumerate(BADGES):
         s = extra("badge", bid)
@@ -533,12 +555,13 @@ def catalogue():
         "_doc": ("Generated by tools/artgen/cos_catalog.py - edit the tables there and regenerate. "
                  "Every paper-doll part (item id <layer>_NN), dye pattern, companion, nameplate badge, "
                  "title style and idle stance, with how it is earned (source.kind: free, gear, shop, skill, "
-                 "boss, quest, bounty, compendium, craft, drop, secret, sounding, trial). See "
+                 "boss, quest, bounty, compendium, craft, drop, catch, event, secret, sounding, trial). See "
                  "docs/COSMETICS.md."),
         "version": 1,
         "thumb_cell": 32,
         "thumb_columns": 16,
-        "items": items, "sets": sets, "patterns": pats, "companions": comps, "badges": badges,
+        "items": items, "sets": sets, "patterns": pats, "companions": comps,
+        "accessories": companions_data.accessories(), "badges": badges,
         "plates": plates, "stances": stances, "recipes": recipes,
     }
 
