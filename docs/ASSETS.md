@@ -376,7 +376,8 @@ is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/r
 | `damage_digits` | numbers: rows `damage`, `crit`, `heal`, `player_hurt`, `mana` |
 
 The act 4 relics, Sough Vortex and the Galeborn gear have their own icons
-(gear icons through the `icon` field of `professions.json` gear);
+(gear icons through the `icon` field of `professions.json` gear), and so do the mini-bosses' rewards
+(`relic_<id>`, `gear_mini_<mini-boss key>`, `redraw/icons_minis.py`; [MINIBOSSES.md](MINIBOSSES.md));
 so do the Slackwater's (act 5) materials, goods, meals, tonic, bomb, relics and Tidewrought gear.
 Bows, arbalests and slings have one icon per look instead (`weapon_33`-`weapon_56`, `redraw/icons_ranged.py`, `icons_dusk.py`), all
 tiers included, so their gear entries need no `icon` field.

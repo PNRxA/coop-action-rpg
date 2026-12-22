@@ -2822,6 +2822,230 @@
           7,
           43
         ]
+      },
+      {
+        "id": "relic_bent_toll_penny",
+        "name": "Bent Toll Penny",
+        "atlas": [
+          0,
+          44
+        ]
+      },
+      {
+        "id": "relic_cracked_clapper",
+        "name": "Cracked Clapper",
+        "atlas": [
+          1,
+          44
+        ]
+      },
+      {
+        "id": "relic_wick_spinneret",
+        "name": "Wick Spinneret",
+        "atlas": [
+          2,
+          44
+        ]
+      },
+      {
+        "id": "relic_second_tone",
+        "name": "Second Tone",
+        "atlas": [
+          3,
+          44
+        ]
+      },
+      {
+        "id": "relic_snuffers_cone",
+        "name": "Snuffer's Cone",
+        "atlas": [
+          4,
+          44
+        ]
+      },
+      {
+        "id": "relic_slag_ladle",
+        "name": "Slag Ladle",
+        "atlas": [
+          5,
+          44
+        ]
+      },
+      {
+        "id": "relic_vault_key",
+        "name": "Vault Key",
+        "atlas": [
+          6,
+          44
+        ]
+      },
+      {
+        "id": "relic_cobs_tailfeather",
+        "name": "Cob's Tail-feather",
+        "atlas": [
+          7,
+          44
+        ]
+      },
+      {
+        "id": "relic_held_breath",
+        "name": "Held Breath",
+        "atlas": [
+          0,
+          45
+        ]
+      },
+      {
+        "id": "relic_prow_nail",
+        "name": "Prow Nail",
+        "atlas": [
+          1,
+          45
+        ]
+      },
+      {
+        "id": "relic_broom_end",
+        "name": "Broom-End",
+        "atlas": [
+          2,
+          45
+        ]
+      },
+      {
+        "id": "relic_dead_weight",
+        "name": "Dead Weight",
+        "atlas": [
+          3,
+          45
+        ]
+      },
+      {
+        "id": "gear_mini_tangle",
+        "name": "Tangleroot Switch",
+        "atlas": [
+          4,
+          45
+        ]
+      },
+      {
+        "id": "gear_mini_siphon",
+        "name": "Siphon Waders",
+        "atlas": [
+          5,
+          45
+        ]
+      },
+      {
+        "id": "gear_mini_eavesdrop",
+        "name": "Eavesdropper's Hood",
+        "atlas": [
+          6,
+          45
+        ]
+      },
+      {
+        "id": "gear_mini_sevenfold",
+        "name": "Seventh Face",
+        "atlas": [
+          7,
+          45
+        ]
+      },
+      {
+        "id": "gear_mini_clutchstone",
+        "name": "Geode Coat",
+        "atlas": [
+          0,
+          46
+        ]
+      },
+      {
+        "id": "gear_mini_grist",
+        "name": "Foreman's Shovel",
+        "atlas": [
+          1,
+          46
+        ]
+      },
+      {
+        "id": "gear_mini_wheeze",
+        "name": "Bellows Cloak",
+        "atlas": [
+          2,
+          46
+        ]
+      },
+      {
+        "id": "gear_mini_gantry",
+        "name": "Gantry Hook",
+        "atlas": [
+          3,
+          46
+        ]
+      },
+      {
+        "id": "gear_mini_kiteabbot",
+        "name": "Abbot's Kite",
+        "atlas": [
+          4,
+          46
+        ]
+      },
+      {
+        "id": "gear_mini_cantor",
+        "name": "Ninth Chime",
+        "atlas": [
+          5,
+          46
+        ]
+      },
+      {
+        "id": "gear_mini_saintnobody",
+        "name": "Nobody's Halo",
+        "atlas": [
+          6,
+          46
+        ]
+      },
+      {
+        "id": "gear_mini_saltwidow",
+        "name": "Widow's Veil",
+        "atlas": [
+          7,
+          46
+        ]
+      },
+      {
+        "id": "gear_mini_sluicejaw",
+        "name": "Sluice Plate",
+        "atlas": [
+          0,
+          47
+        ]
+      },
+      {
+        "id": "gear_mini_divernought",
+        "name": "Lead Boots",
+        "atlas": [
+          1,
+          47
+        ]
+      },
+      {
+        "id": "gear_mini_stairwright",
+        "name": "Riser",
+        "atlas": [
+          2,
+          47
+        ]
+      },
+      {
+        "id": "gear_mini_linewalker",
+        "name": "Balancing Pole",
+        "atlas": [
+          3,
+          47
+        ]
       }
     ]
   },
