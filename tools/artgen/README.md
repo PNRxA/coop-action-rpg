@@ -43,9 +43,10 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `props.py` | builds the prop sheets and `props.json`; still draws the merchant. Hub and ruins props are in `redraw/` |
 | `vfx.py` | slashes, sparks, dust, poof, heal, level-up, loot beams, impacts, damage digits |
 | `font.py`, `redraw/ui_font.py` | ASCII pixel fonts (5x7 regular / bold / outline, 7x10 large): the letters as text, and their spacing and kerning, written into the sheets' `.import` files |
-| `ui.py`, `ui2.py` | icons, 9-slice panels, slots, rarity frames, bars, tabs, tooltip, party frame, menu bg |
-| `ui_kit.py` | the UI kit: list rows, inset panel, HUD strip, toast, hint card, scrollbar, focus ring (`ui/kit/`, see docs/UI.md) |
-| `frontend_art.py` | input glyphs (key cap, gamepad buttons), HUD frame/portrait/badge, ability slot + cooldown mask, HUD icons, emote bubbles, chat bubble, save-slot cards, title emblem (`ui/frontend.json`) |
+| `ui.py`, `ui2.py` | the item icon atlas and `ui/ui.json` |
+| `ui_kit.py`, `frontend_art.py` | the manifests `ui/kit/kit.json` and `ui/frontend.json` |
+| `redraw/ui_*.py` | the interface (docs/art/UI_STYLE.md): `ui_frames` every nine-slice, bar and fitting, `ui_font` the letters, `ui_glyphs` gamepad buttons, `ui_icons` HUD icons and emotes, `ui_marks` quest marks and badges, `ui_small` cursor, bubbles and slot silhouettes, `ui_title` title screen and logo, `ui_map` the world map |
+| `ui_sheet.py` | all frames at a realistic size on one sheet (`docs/art/ui_pieces.png`) |
 | `npc_art.py` | NPCs (composed paper-doll looks + accessories; Mott freehand), dialogue portraits, hub stalls, quest marks (`npcs/npcs.json`) |
 | `icon.py` | application icon (hanging lantern in an arch, 32x32 scaled 8x to 256x256); standalone |
 | `compose.py`, `preview.py`, `preview_all.py` | tinting/stacking helpers + preview output |

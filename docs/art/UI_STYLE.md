@@ -2,11 +2,15 @@
 
 How the interface looks and why. World art follows [ART_STYLE.md](../ART_STYLE.md); how screens are
 built and checked is in [UI.md](../UI.md). Code: `tools/artgen/redraw/ui_*.py` (the art),
-`crates/client/src/nodes/theme.rs` (colours, margins). Mock: `tools/artgen/ui_mock.py`.
+`crates/client/src/nodes/theme.rs` (colours, margins). Piece sheet: `tools/artgen/ui_sheet.py`.
 
 **In one line: the lamplighter's case. Tarred boards, bound in brass, lit by one lantern from above.**
 
-![Five key screens](ui_mock.png)
+![Every frame](ui_pieces.png)
+
+The five key screens (fight HUD, inventory, dialogue, settings, world map), captured in the game:
+
+![Five key screens](ui_screens.png)
 
 ## Idea
 
@@ -49,7 +53,7 @@ A state never differs by colour alone.
 
 | State | Colour | Shape |
 | --- | --- | --- |
-| Normal button | raised board, iron rim | a 2 px lower lip: it stands out from the window |
+| Normal button | raised board, iron rim | a lower lip: it stands out from the window |
 | Hover | warmer face | brass rim |
 | Focus (keyboard, gamepad) | lantern yellow | a ring *outside* the control with thick corner brackets |
 | Pressed | dark | the lip is gone and the label sinks 1 px |

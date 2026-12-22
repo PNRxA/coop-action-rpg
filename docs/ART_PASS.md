@@ -35,13 +35,10 @@ A biome added on another branch is owned by the session that adds it.
 
 ## Notes for single sessions
 
-**ui**: code outside the art tools counts on these. Change both sides together.
-
-- `nodes/display.rs` draws `panel.png` with 6 px patch margins and a 5 px inset.
-- `nodes/theme.rs`: the high-contrast colours are literals, and a text-colour remap matches the
-  exact `COL_DIM` / `COL_TEXT` values. `scripts/ui_contrast.py` keeps its own copy of the colours.
-- The fonts are drawn letter by letter in `tools/artgen/redraw/ui_font.py`, the large one for its own size.
-- The feed box in `hud.rs` is 90 px high; captions (`captions.rs`) end at y = 226 and are 260 px wide.
+**ui**: done; the style is in [art/UI_STYLE.md](art/UI_STYLE.md), the pieces in [UI.md](UI.md#the-kit).
+Art that lies on the interface (item icons, portraits, thumbnails) sits on dark wells: `#1b1324` in
+slots, `#514a62` in the wardrobe. The feed box in `hud.rs` is 90 px high; captions (`captions.rs`) end at
+y = 226 and are 260 px wide.
 
 **caverns, cinderworks, galewell**: enemies' wind-up poses are held by the engine
 (`logic/enemy_ai/pose.rs` lists which row and frames), so draw those frames as the strongest poses

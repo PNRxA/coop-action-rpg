@@ -285,7 +285,7 @@ frame above its glow; parameters from `logic/telegraph_look.rs`), `soft_light.gd
 and props, see *Lighting*) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
 (emissive) under the lighting; `slash_arc` frames 1-2 carry a translucent motion smear.
 
-## UI (suggested)
+## UI
 
 All UI styling is in `crates/client/src/nodes/theme.rs`; these files are picked up automatically
 when present (missing ones fall back to flat colours):
@@ -294,14 +294,13 @@ when present (missing ones fall back to flat colours):
 - `ui/font.fnt` / `font.ttf` / `font.otf` — pixel font, used at 8/10/16 px; otherwise the
   generated `fonts/pixel_font_regular.png` is used (imported as an image font through its
   `.import` file: importer `font_data_image`, 16x6 cells, chars 32-126, integer scaling).
-- `ui/panel.png` (6 px margins), `ui/button_normal|hover|pressed.png` (5 px), `ui/slot.png` —
-  9-slice textures. Rarity slot frames: `ui/slot_<rarity>.png` when present, else `slot.png`
-  tinted with the rarity colour.
+- The nine-slices (windows, buttons, tabs, slots, `ui/kit/*`): drawn in `redraw/ui_frames.py`, margins in
+  `ui/ui.json` and `ui/kit/kit.json`, listed with their use in [UI.md](UI.md#the-kit).
 - `ui/items/item_<id>.png` — 16×16 item icons by item id (e.g. `item_103.png`), else the cell
   of `ui/icons.png` named in `ui.json` (gear by its look `<slot>_<NN>`, potions/materials by
   name).
-- HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana.png`
-  (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`); the older flat `HpBar`/`XpBar`/`CdBar`
+- HUD bars: `bar_frame.png` (9-slice, margins 3) with tiled `bar_fill_hp|xp|mana|kindle.png`
+  (theme variations `HudHpBar`, `HudXpBar`, `HudResBar`, `HudKindleBar`); the older flat `HpBar`/`XpBar`/`CdBar`
   styles remain for the party list and menus.
 - Front end / HUD art (`tools/artgen/frontend_art.py`, described in `ui/frontend.json`, checked by
   `verify.py`): `keycap.png` (9-slice key cap, the key name is drawn in-engine),

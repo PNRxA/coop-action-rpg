@@ -409,7 +409,7 @@ impl Hud {
 
         // -- bottom centre: prompt -----------------------------------------------------------
         let mut prompt_box = CenterContainer::new_alloc();
-        prompt_box.set_position(Vector2::new(170.0, 296.0));
+        prompt_box.set_position(Vector2::new(170.0, 300.0));
         prompt_box.set_size(Vector2::new(300.0, 16.0));
         prompt_box.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&prompt_box);
