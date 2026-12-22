@@ -10,7 +10,7 @@ SEAM = ramp("171d38", "20284a", "242d52")                       # buried planes,
 FROST = ramp("163350", "22587c", "3288ae", "52b4cd", "86dad8", "c6f6e0")   # the lip and all ice
 QUARTZ = ramp("26284f", "434a80", "6c7bb0", "9fb1d2", "cfdce2", "f6fbe8")  # split slabs, pale stone
 ROSE = ramp("33163f", "642c62", "a04a86", "d678a4", "f4b0bc", "ffe6da")    # the rare accent
-BACK = ramp("0c102a", "11173a", "161e48", "1d2858")             # wall behind the play layer: seam .. light
+BACK = ramp("0b0e24", "101530", "171d3f", "1b2248")             # wall behind the play layer: seam .. light
 
 # backdrop: air from dark to light, then three planes, far to near (shade, body, light)
 AIR = ramp("20234a", "272c5a", "2f386c", "394780", "465a92")

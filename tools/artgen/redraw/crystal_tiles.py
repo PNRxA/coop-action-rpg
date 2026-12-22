@@ -458,16 +458,17 @@ def shade(level):
 
 
 def backwall(level):
-    """The cave wall behind open air: wide planes, one tone apart, that run on through the tile."""
+    """The cave wall behind open air: three broken planes that wrap round the tile, barely one tone
+    apart, a seam only here and there, so neither rows nor columns of the grid show."""
     s = Spr(T)
-    # tall flutes: the planes run on from tile to tile downwards, so no row of the grid shows
     s.rgba[...] = BACK[2]
-    for y in range(T):
-        k = min(y, T - y)                       # 0..8..0
-        a, b = 5 - (k + 1) // 4, 11 + k // 4
-        s.rgba[y, :a] = hx("141b41")
-        s.rgba[y, a] = BACK[1]
-        s.rgba[y, b:] = hx("192250")
+    for dx in (-T, 0, T):                       # drawn over the borders, so it runs on in every direction
+        for dy in (-T, 0, T):
+            def at(*pts, ox=dx, oy=dy):
+                return [(x + ox, y + oy) for x, y in pts]
+            s.put(s.poly(at((3, -2), (12, 1), (9, 9), (1, 6))), BACK[3])
+            s.put(s.poly(at((9, 9), (12, 1), (18, 7), (15, 14))), hx("151a3b"))
+            s.put(s.line(*at((9, 9), (12, 2))) | s.line(*at((9, 9), (14, 13))) | s.line(*at((1, 7), (5, 8))), BACK[1])
     if level == 2:
         s.rgba[..., 3] = 100
     return s.rgba
@@ -507,14 +508,14 @@ def inlay(which):
             shard(one, a, b, w, lo, hi, hx("0d1026"))
             m = one.alpha & hole
             s.rgba[m] = one.rgba[m]
-    elif which == "b":              # a vein that opens into a fan of shards
-        for a, b, w in (((15, 18), (27, 5), 2.3), ((14, 18), (15, 3), 2.0), ((16, 19), (29, 15), 1.7), ((13, 18), (6, 9), 1.6)):
+    elif which == "b":              # a seam with a row of shards leaning one way
+        for a, b, w in (((20, 25), (25, 14), 1.6), ((8, 24), (12, 11), 1.9), ((14, 26), (23, 4), 2.6), ((24, 26), (29, 20), 1.3),
+                        ((5, 26), (4, 19), 1.4)):
             shard(s, a, b, w, ice[0], ice[1], rim)
-        for a, b, r0, r1 in (((14, 18), (9, 24), 2.2, 1.4), ((9, 24), (3, 28), 1.4, 0.6), ((14, 19), (19, 28), 1.6, 0.5)):
-            m = s.limb([a, b], r0, r1)
-            s.put(kit.R.dilate(m) & ~m & ~s.alpha, rim)
-            s.put(m, ice[0])
-            s.put(m & ~kit.R.shift(m, 0, 1), ice[1])
+        bed = s.poly([(1, 28), (4, 25), (11, 26), (15, 24), (22, 26), (26, 25), (30, 28), (22, 30), (9, 30)])
+        s.put(kit.R.dilate(bed) & ~bed & ~s.alpha, rim)     # the seam they grow from
+        s.put(bed, st[0])
+        s.put(bed & ~kit.R.shift(bed, 0, 1), st[2])
     elif which == "c":
         s.stamp(["...111111...",
                  "..1uuutt11..",
