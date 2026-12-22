@@ -38,11 +38,11 @@ A biome added on another branch is owned by the session that adds it.
 <!-- inventory:begin -->
 | Group | Done | Of |
 | --- | --- | --- |
-| Tilesets | 0 | 4 |
-| Parallax | 0 | 12 |
-| Enemies | 0 | 14 |
-| Bosses | 0 | 3 |
-| Props | 0 | 50 |
+| Tilesets | 1 | 4 |
+| Parallax | 3 | 12 |
+| Enemies | 2 | 14 |
+| Bosses | 1 | 3 |
+| Props | 6 | 50 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
@@ -60,15 +60,15 @@ A biome added on another branch is owned by the session that adds it.
 | crystal_tiles | 64 tiles | todo | caverns |
 | foundry_tiles | 64 tiles | todo | cinderworks |
 | gale_tiles | 64 tiles | todo | galewell |
-| ruins_tiles | 64 tiles | todo | foundation |
+| ruins_tiles | 64 tiles | **done** | foundation |
 
 ### Parallax
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| ruins_bg_far | 640x360 | todo | foundation |
-| ruins_bg_mid | 640x360 | todo | foundation |
-| ruins_bg_near | 640x360 | todo | foundation |
+| ruins_bg_far | 640x360 | **done** | foundation |
+| ruins_bg_mid | 640x360 | **done** | foundation |
+| ruins_bg_near | 640x360 | **done** | foundation |
 | crystal_bg_far | 640x360 | todo | caverns |
 | crystal_bg_mid | 640x360 | todo | caverns |
 | crystal_bg_near | 640x360 | todo | caverns |
@@ -83,10 +83,10 @@ A biome added on another branch is owned by the session that adds it.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| shellgrub | 15 frames | todo | foundation |
+| shellgrub | 15 frames | **done** | foundation |
 | gloam_moth | 13 frames | todo | foundation |
 | bloomspitter, bloomspitter_glob | 15 frames + 8 fx | todo | foundation |
-| stonehorn | 27 frames | todo | foundation |
+| stonehorn | 27 frames | **done** | foundation |
 | driplurk | 18 frames | todo | foundation |
 | anvilback | 24 frames | todo | cinderworks |
 | slagworm | 25 frames | todo | cinderworks |
@@ -102,7 +102,7 @@ A biome added on another branch is owned by the session that adds it.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| colossus, colossus_orb, colossus_slam_fx | 24 frames + 16 fx | todo | foundation |
+| colossus, colossus_orb, colossus_slam_fx | 24 frames + 16 fx | **done** | foundation |
 | kilnwraith, kilnwraith_bolt, kilnwraith_flame | 43 frames + 12 fx | todo | cinderworks |
 | soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | todo | galewell |
 
@@ -110,21 +110,21 @@ A biome added on another branch is owned by the session that adds it.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| chest | 6 frames | todo | foundation |
-| checkpoint_shrine | 7 frames | todo | foundation |
+| chest | 6 frames | **done** | foundation |
+| checkpoint_shrine | 7 frames | **done** | foundation |
 | gate | 7 frames | todo | foundation |
-| breakables | 12 frames | todo | foundation |
+| breakables | 12 frames | **done** | foundation |
 | spikes | 7 frames | todo | foundation |
 | moving_platform | 2 frames | todo | foundation |
 | coin_drop | 6 frames | todo | foundation |
 | potion_drop | 12 frames | todo | foundation |
 | merchant | 4 frames | todo | people |
-| signpost | 1 frames | todo | foundation |
-| lever | 5 frames | todo | foundation |
+| signpost | 1 frames | **done** | foundation |
+| lever | 5 frames | **done** | foundation |
 | forge | 4 frames | todo | foundation |
 | stash_chest | 2 frames | todo | foundation |
 | notice_board | 4 frames | todo | foundation |
-| waypoint | 7 frames | todo | foundation |
+| waypoint | 7 frames | **done** | foundation |
 | steam_vent | 7 frames | todo | cinderworks |
 | steam_column | 4 frames | todo | cinderworks |
 | crumble_ledge | 10 frames | todo | foundation |
