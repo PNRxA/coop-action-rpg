@@ -1108,9 +1108,12 @@ mod tests {
         // A flat gap of 14 tiles over a pit with no way out: a float across both halves.
         let z = |phase: f32| {
             parse(&format!(
-                "zone t\nname T\nbiome dusk\nmap 0 0\nlegend a hollow 10 18 turn 10 0\n\
-                 legend b hollow 10 18 turn 10 {phase}\ngrid\n\
+                "zone t\nname T\nbiome dusk\nmap 0 0\nlegend a hollow 10 21 turn 10 0\n\
+                 legend b hollow 10 21 turn 10 {phase}\ngrid\n\
                  ######################\n\
+                 #....................#\n\
+                 #....................#\n\
+                 #....................#\n\
                  #....................#\n\
                  #....................#\n\
                  #....................#\n\
