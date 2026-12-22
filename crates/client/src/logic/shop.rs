@@ -285,6 +285,37 @@ pub fn staples_for(c: &Character) -> Vec<(Item, u32)> {
         .collect()
 }
 
+/// Where a staple stands in the Buy list, top to bottom, with its heading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Shelf {
+    Tonics,
+    Training,
+    Rest,
+}
+
+impl Shelf {
+    pub const ALL: [Shelf; 3] = [Shelf::Tonics, Shelf::Training, Shelf::Rest];
+
+    pub fn of(def: DefId) -> Self {
+        use super::items::{ItemKind, PotionEffect};
+        match item_def(def) {
+            // (Recipe notes are used up like a tonic, but aren't one.)
+            Some(d) if matches!(d.kind, ItemKind::Potion(PotionEffect::Prof(_))) => Shelf::Rest,
+            Some(d) if matches!(d.kind, ItemKind::Potion(_)) => Shelf::Tonics,
+            Some(d) if d.is_starter() => Shelf::Training,
+            _ => Shelf::Rest,
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Shelf::Tonics => "Tonics - always in stock",
+            Shelf::Training => "Training weapons - every kind",
+            Shelf::Rest => "Materials and more",
+        }
+    }
+}
+
 /// Always-available staples with their unit price for a buyer of `level` (plus the kit items
 /// in stock at that level: relics, Lorestones, movement unlocks).
 pub fn staples(level: u16) -> Vec<(Item, u32)> {
@@ -438,6 +469,22 @@ pub fn buy_look(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn every_training_weapon_has_its_place_near_the_top() {
+        let on = |shelf| {
+            let of = staples(1).into_iter().map(|(it, _)| it.def);
+            of.filter(|d| Shelf::of(*d) == shelf).collect::<Vec<_>>()
+        };
+        let sold = on(Shelf::Training);
+        for d in ITEM_DB.iter().filter(|d| d.is_starter()) {
+            assert!(sold.contains(&d.id), "{}", d.name);
+        }
+        // Few enough above them that they show without scrolling.
+        let tonics = on(Shelf::Tonics);
+        assert!((1..=4).contains(&tonics.len()), "{tonics:?}");
+        assert!(!on(Shelf::Rest).is_empty());
+    }
 
     #[test]
     fn every_weapon_class_can_be_trained_from_level_1() {

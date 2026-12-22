@@ -188,6 +188,8 @@ pub(super) struct Entry {
     right: String,
     icon: Icon,
     color: Color,
+    /// Its price is more than the player has (the price in red).
+    poor: bool,
 }
 
 impl Entry {
@@ -198,6 +200,7 @@ impl Entry {
             right: String::new(),
             icon: Icon::None,
             color: theme::COL_ACCENT,
+            poor: false,
         }
     }
 
@@ -208,11 +211,17 @@ impl Entry {
             right: right.into(),
             icon: Icon::None,
             color: theme::COL_TEXT,
+            poor: false,
         }
     }
 
     pub(super) fn icon(mut self, icon: Icon) -> Self {
         self.icon = icon;
+        self
+    }
+
+    fn poor(mut self, poor: bool) -> Self {
+        self.poor = poor;
         self
     }
 
@@ -311,6 +320,15 @@ fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
 
 fn item_name(d: DefId) -> &'static str {
     item_def(d).map_or("?", |d| d.name)
+}
+
+/// The price in the details box; one the player can't pay says so.
+fn price_line(price: u32, coins: u32, each: &str) -> (String, Color) {
+    if coins >= price {
+        return (format!("Price {price} coins{each}"), theme::COL_TEXT);
+    }
+    let text = format!("Price {price} coins{each} (you have {coins})");
+    (text, theme::bad())
 }
 
 fn is_gear(it: &Item) -> bool {
@@ -988,9 +1006,15 @@ impl Game {
         let mut out = Vec::new();
         match (st.screen, st.tab) {
             (Screen::Shop, 0) => {
-                out.push(Entry::header("Staples - always in stock"));
-                for (it, price) in shop::staples_for(c) {
-                    out.push(item_row(Key::Staple(it.def), &it, format!("{price}c")));
+                let staples = shop::staples_for(c);
+                for shelf in shop::Shelf::ALL {
+                    out.push(Entry::header(shelf.title()));
+                    for (it, price) in &staples {
+                        if shop::Shelf::of(it.def) == shelf {
+                            let row = item_row(Key::Staple(it.def), it, format!("{price}c"));
+                            out.push(row.poor(c.coins < *price));
+                        }
+                    }
                 }
                 out.push(Entry::header("Today's gear - one each"));
                 for (i, it) in shop::gear_stock_for(c, &st.world, st.day)
@@ -1003,7 +1027,8 @@ impl Game {
                     } else {
                         format!("{}c", shop::price_for(c, it))
                     };
-                    let mut row = item_row(Key::Gear(i), it, right);
+                    let mut row = item_row(Key::Gear(i), it, right)
+                        .poor(!sold && c.coins < shop::price_for(c, it));
                     if sold {
                         row = row.color(theme::COL_DIM);
                     }
@@ -1041,7 +1066,8 @@ impl Game {
             (Screen::Shop, 2) => {
                 out.push(Entry::header("Sold items (last few)"));
                 for (i, s) in c.econ.buyback.iter().enumerate() {
-                    out.push(item_row(Key::Buyback(i), &s.item, format!("{}c", s.price)));
+                    let row = item_row(Key::Buyback(i), &s.item, format!("{}c", s.price));
+                    out.push(row.poor(c.coins < s.price));
                 }
             }
             (Screen::Shop, _) => {
@@ -1060,6 +1086,7 @@ impl Game {
                                 },
                             )
                             .icon(Icon::Swatch(d.rgb))
+                            .poor(!owned && c.coins < p)
                             .color(if owned {
                                 theme::COL_DIM
                             } else {
@@ -1080,7 +1107,8 @@ impl Game {
                         } else {
                             format!("{}c", cosmetics::look_price(slot, v))
                         },
-                    );
+                    )
+                    .poor(!owned && c.coins < cosmetics::look_price(slot, v));
                     if let Some(d) = def_for_part(slot, v) {
                         row = row.icon(Icon::Item(d.id));
                     }
@@ -1519,16 +1547,13 @@ impl Game {
             Key::Staple(d) => {
                 let it = Item::new(*d, 1);
                 out = self.item_lines(&it);
-                out.push(norm(format!(
-                    "Price {} coins each",
-                    shop::price_for(c, &it)
-                )));
+                out.push(price_line(shop::price_for(c, &it), c.coins, " each"));
                 out.push(dim(format!("You have {}", c.bag.count_of(*d))));
             }
             Key::Gear(i) => {
                 if let Some(it) = shop::gear_stock_for(c, &st.world, st.day).get(*i) {
                     out = self.item_lines(it);
-                    out.push(norm(format!("Price {} coins", shop::price_for(c, it))));
+                    out.push(price_line(shop::price_for(c, it), c.coins, ""));
                     if shop::is_sold_out(c, st.day, *i) {
                         out.push(("Sold out until tomorrow".into(), theme::bad()));
                     }
@@ -2059,6 +2084,9 @@ impl Game {
             }
             if !e.right.is_empty() {
                 let mut r = label(&e.right, "DimLabel");
+                if e.poor {
+                    r.add_theme_color_override("font_color", theme::bad());
+                }
                 r.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
                 r.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
                 r.set_anchors_preset(LayoutPreset::FULL_RECT);
