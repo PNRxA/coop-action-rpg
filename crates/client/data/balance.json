@@ -48,7 +48,7 @@
     "materials": {
       "951": 3, "952": 9, "953": 7, "954": 7, "955": 10, "956": 18, "957": 22, "958": 12,
       "959": 6, "960": 6, "961": 10, "962": 8, "963": 60, "964": 60, "965": 45, "966": 45,
-      "967": 45, "968": 45, "969": 4, "970": 30, "971": 14, "972": 14, "973": 16, "974": 16, "975": 90, "851": 140, "852": 700
+      "967": 45, "968": 45, "969": 4, "970": 30, "971": 14, "972": 14, "973": 16, "974": 16, "975": 90, "976": 20, "977": 20, "978": 21, "979": 21, "980": 24, "981": 24, "982": 120, "851": 140, "852": 700
     },
     "material_default": 2,
     "consumable_per_level_pct": 8,
@@ -66,7 +66,7 @@
     "coins_base": 10,
     "coins_per_ilvl": 4,
     "step_pct": 135,
-    "ore_tiers": [[1, 955], [10, 956], [20, 964], [30, 1103]],
+    "ore_tiers": [[1, 955], [10, 956], [20, 964], [30, 1103], [51, 1112]],
     "ore_base": 1,
     "ore_every": 3,
     "dust_from": 5
@@ -85,7 +85,7 @@
   "bounties": {
     "offers_per_day": 3,
     "max_active": 3,
-    "kill_kinds": ["shellgrub", "gloam_moth", "bloomspitter", "stonehorn", "driplurk", "anvilback", "slagworm", "cinderpot", "sparkmite", "galeshrike", "reelhook", "cairnwarden", "hushpiper"],
+    "kill_kinds": ["shellgrub", "gloam_moth", "bloomspitter", "stonehorn", "driplurk", "anvilback", "slagworm", "cinderpot", "sparkmite", "galeshrike", "reelhook", "cairnwarden", "hushpiper", "wicklure", "ballastback", "knelljelly", "inkcuttle", "oarsman", "brinechoir"],
     "kill_count": [6, 14],
     "collect": [951, 952, 953, 954, 955, 957, 958, 1021, 1031, 1011, 1101],
     "collect_count": [3, 8],
@@ -117,13 +117,22 @@
       "cairnwarden": { "chance_pct": 45, "count": [1, 2], "table": [[973, 60], [956, 25], [970, 15]] },
       "hushpiper": { "chance_pct": 45, "count": [1, 2], "table": [[974, 60], [952, 25], [970, 15]] },
       "hushmote": { "chance_pct": 12, "count": [1, 1], "table": [[952, 70], [974, 30]] },
-      "soughmother": { "chance_pct": 100, "count": [2, 3], "table": [[975, 45], [970, 35], [964, 20]] }
+      "soughmother": { "chance_pct": 100, "count": [2, 3], "table": [[975, 45], [970, 35], [964, 20]] },
+      "wicklure": { "chance_pct": 40, "count": [1, 2], "table": [[976, 65], [958, 20], [952, 15]] },
+      "ballastback": { "chance_pct": 45, "count": [1, 2], "table": [[977, 60], [956, 25], [951, 15]] },
+      "knelljelly": { "chance_pct": 45, "count": [1, 2], "table": [[978, 65], [952, 25], [966, 10]] },
+      "inkcuttle": { "chance_pct": 45, "count": [1, 2], "table": [[979, 65], [954, 20], [952, 15]] },
+      "oarsman": { "chance_pct": 60, "count": [1, 2], "table": [[980, 70], [969, 20], [970, 10]] },
+      "brinechoir": { "chance_pct": 50, "count": [1, 2], "table": [[981, 65], [970, 20], [952, 15]] },
+      "ferrymaster": { "chance_pct": 100, "count": [2, 3], "table": [[980, 55], [970, 25], [964, 20]] },
+      "falselight": { "chance_pct": 100, "count": [2, 3], "table": [[982, 45], [970, 35], [964, 20]] }
     },
     "biomes": {
       "ruins": { "chance_pct": 20, "count": [1, 1], "table": [[953, 40], [954, 30], [955, 25], [958, 5]] },
       "crystal": { "chance_pct": 20, "count": [1, 1], "table": [[957, 40], [956, 30], [952, 20], [964, 10]] },
       "foundry": { "chance_pct": 20, "count": [1, 1], "table": [[956, 35], [955, 25], [969, 25], [970, 15]] },
-      "gale": { "chance_pct": 20, "count": [1, 1], "table": [[971, 30], [964, 25], [969, 25], [970, 20]] }
+      "gale": { "chance_pct": 20, "count": [1, 1], "table": [[971, 30], [964, 25], [969, 25], [970, 20]] },
+      "tide": { "chance_pct": 20, "count": [1, 1], "table": [[977, 25], [964, 25], [969, 25], [970, 25]] }
     },
     "gems": [965, 966, 967, 968],
     "gem_per_mille_base": 8,

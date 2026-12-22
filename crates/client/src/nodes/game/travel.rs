@@ -2163,27 +2163,60 @@ impl Game {
             }
             let b = e.brain();
             if e.is_boss() {
-                let wraith = b.def.ai.boss.style == "wraith";
+                use crate::logic::enemy_ai::beacon;
+                use lighting::BossLight;
+                let light = match b.def.ai.boss.style.as_str() {
+                    "wraith" => BossLight::Kiln,
+                    "beacon" => BossLight::Beacon,
+                    _ => BossLight::Lantern,
+                };
                 if b.fight_active() {
                     mood = Mood::Boss {
                         phase: b.phase,
-                        wraith,
+                        light,
                     };
                 }
-                let (color, energy) = if wraith {
-                    (Color::from_rgba(1.0, 0.5, 0.2, 1.0), 0.75)
-                } else {
-                    (Color::from_rgba(1.0, 0.85, 0.55, 1.0), 0.5)
+                let lime = Color::from_rgba(0.88, 1.0, 0.5, 1.0);
+                let (color, energy) = match light {
+                    BossLight::Kiln => (Color::from_rgba(1.0, 0.5, 0.2, 1.0), 0.75),
+                    BossLight::Lantern => (Color::from_rgba(1.0, 0.85, 0.55, 1.0), 0.5),
+                    // Dormant it still burns: that is the lure.
+                    BossLight::Beacon if beacon::lamp_open(b) => (lime, 1.15),
+                    BossLight::Beacon => (lime, 0.7 + 0.08 * f32::from(b.phase)),
                 };
+                // The Falselight's light is its lamp, not its body.
+                let at = if light == BossLight::Beacon {
+                    beacon::lamp(b, e.feet())
+                } else {
+                    e.center()
+                };
+                l.push(
+                    lighting::Source::new(gv(at), color, energy, lighting::LightSize::Large)
+                        .flicker(if light == BossLight::Kiln { 0.1 } else { 0.04 })
+                        .tier(1),
+                );
+                // Its beam lights what it sweeps over.
+                if let Some(beam) = e.beam().filter(|b| b.live) {
+                    let mid = beam.origin.lerp(beam.end, 0.55);
+                    for (p, k) in [(beam.end, 1.1), (mid, 0.7)] {
+                        l.push(
+                            lighting::Source::new(gv(p), lime, k, lighting::LightSize::Medium)
+                                .tier(1)
+                                .halo(0.3),
+                        );
+                    }
+                }
+            } else if matches!(e.kind_key(), "wicklure" | "knelljelly") {
+                // Drowned lights: the lure on its post, the bell as it swells.
+                let k = if b.winding_up() { 0.9 } else { 0.5 };
                 l.push(
                     lighting::Source::new(
                         gv(e.center()),
-                        color,
-                        energy,
-                        lighting::LightSize::Large,
+                        Color::from_rgba(0.88, 1.0, 0.5, 1.0),
+                        k,
+                        lighting::LightSize::Small,
                     )
-                    .flicker(if wraith { 0.1 } else { 0.04 })
-                    .tier(1),
+                    .flicker(0.05),
                 );
             } else if e.kind_key() == "cinderpot" {
                 l.push(

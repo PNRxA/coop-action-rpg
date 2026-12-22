@@ -306,7 +306,12 @@ impl Game {
                 (!def.is_boss()
                     && !matches!(
                         def.archetype,
-                        Archetype::Dropper | Archetype::Burrower | Archetype::Summoner
+                        Archetype::Dropper
+                            | Archetype::Burrower
+                            | Archetype::Summoner
+                            // (A lantern doesn't walk to the beacon; a choir alone is no foe.)
+                            | Archetype::Ambusher
+                            | Archetype::Mender
                     ))
                 .then_some((id, home))
             })
@@ -319,7 +324,12 @@ impl Game {
         if let Some(i) = homes.iter().position(|(id, _)| {
             matches!(
                 crate::logic::enemy_ai::enemy_def(*id).archetype,
-                Archetype::Crawler | Archetype::Brute | Archetype::Guard | Archetype::Lobber
+                Archetype::Crawler
+                    | Archetype::Brute
+                    | Archetype::Guard
+                    | Archetype::Lobber
+                    | Archetype::Roller
+                    | Archetype::Duelist
             )
         }) {
             homes.swap(0, i);
@@ -1014,7 +1024,7 @@ impl Game {
                 if let Some(e) = s.enemies.get_mut(&id) {
                     let flyer = matches!(
                         e.bind().brain().def.archetype,
-                        Archetype::Flyer | Archetype::Swarm
+                        Archetype::Flyer | Archetype::Swarm | Archetype::Pulser | Archetype::Jetter
                     );
                     let home = e.bind().brain().home;
                     let pos = at.map_or(home, |p| {
@@ -1059,7 +1069,7 @@ impl Game {
                 }
                 let flyer = matches!(
                     e.bind().brain().def.archetype,
-                    Archetype::Flyer | Archetype::Swarm
+                    Archetype::Flyer | Archetype::Swarm | Archetype::Pulser | Archetype::Jetter
                 );
                 let target = match kind {
                     EventKind::Hunt if Some(*id) == quarry => we::roam_target(&site, now),

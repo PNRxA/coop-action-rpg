@@ -126,6 +126,18 @@ impl SheetSprite {
         self.apply();
     }
 
+    /// [`Self::advance`], but stays one frame short of the animation's last (a pose held until
+    /// the caller lets it end).
+    pub fn advance_held(&mut self, dt: f32) {
+        if let Some(a) = self.def.animations.get(&self.anim) {
+            let last = a.frames.saturating_sub(1) as f32 / a.fps.max(0.1);
+            if self.t + dt >= last {
+                return;
+            }
+        }
+        self.advance(dt);
+    }
+
     /// Non-looping animation reached its end.
     pub fn finished(&self) -> bool {
         self.def.finished(&self.anim, self.t)

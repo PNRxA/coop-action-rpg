@@ -41,6 +41,11 @@ pub(super) struct Encounter {
     gate_sent: Option<u8>,
     /// A boss fight runs in this zone (music, bleed-out hold, HUD).
     pub boss_active: bool,
+    /// The Falselight's beam burns now, and it has hurt us already (once per sweep).
+    beam_live: bool,
+    beam_hit: bool,
+    /// Its flood stands over the harbour floor (log edge).
+    flooded: bool,
     /// Logged the boss's state since this fight became visible to us (late joiners).
     logged_state: bool,
 }
@@ -53,6 +58,9 @@ impl Encounter {
             shot_seq: 0,
             gate_sent: None,
             boss_active: false,
+            beam_live: false,
+            beam_hit: false,
+            flooded: false,
             logged_state: false,
         }
     }
@@ -124,6 +132,7 @@ impl Game {
                     self.enc_cue(s, id, cue, arg);
                 }
                 BrainEvent::Summon { count } => self.enc_summon(s, id, count),
+                BrainEvent::Heal { range, pct } => Self::enc_heal(s, id, range, pct),
                 BrainEvent::Respawned => {}
             }
         }
@@ -239,6 +248,112 @@ impl Game {
         godot_print!("[boss] summoned {} minion(s)", dormant.len());
     }
 
+    /// A choir's chord (authority): every other living foe it can mend within `range` gets
+    /// `pct` % of its Max HP back. Everyone else sees it in the next snapshot.
+    fn enc_heal(s: &mut Session, by: EntityId, range: f32, pct: u8) {
+        let Some(at) = s.enemies.get(&by).map(|e| e.bind().feet()) else {
+            return;
+        };
+        let (mut n, mut total) = (0, 0);
+        for (id, e) in s.enemies.iter_mut() {
+            let mut e = e.bind_mut();
+            if *id == by
+                || !crate::logic::enemy_ai::mender::can_heal(e.brain().def)
+                || (e.feet() - at).length() > range
+            {
+                continue;
+            }
+            let gain = e.heal(pct);
+            if gain > 0 {
+                n += 1;
+                total += gain;
+            }
+        }
+        godot_print!("[enemies] chord e={} mended {n} foe(s) for {total}", by.0);
+    }
+
+    /// Cosmetic cues of attacks going live, derived on every client from the replicated state:
+    /// a choir's chord rings out over every foe it can reach.
+    fn enc_live_cues(s: &mut Session) {
+        let mut chords: Vec<(V2, f32)> = Vec::new();
+        for e in s.enemies.values_mut() {
+            let started = e.bind_mut().take_started();
+            if started == Some(AttackId::Chant) {
+                let e = e.bind();
+                chords.push((e.center(), e.brain().def.ai.heal_range));
+            }
+            if started == Some(AttackId::Toll) {
+                audio::play_at("knell_toll", e.bind().center());
+            }
+        }
+        for (at, range) in chords {
+            audio::play_at("choir_heal", at);
+            let mended: Vec<V2> = s
+                .enemies
+                .values()
+                .filter_map(|e| {
+                    let e = e.bind();
+                    (e.alive()
+                        && crate::logic::enemy_ai::mender::can_heal(e.brain().def)
+                        && (e.feet() - at).length() <= range + 12.0)
+                        .then(|| e.feet())
+                })
+                .collect();
+            let mut fx = s.combat.fx.bind_mut();
+            fx.notes(at);
+            for p in mended {
+                fx.sparkle(p);
+            }
+        }
+    }
+
+    /// The Falselight's beam against our own character (victim-authoritative, like contact
+    /// damage), from the replicated state: at most once per sweep, i-frames respected.
+    fn enc_beam_tick(&mut self, s: &mut Session) {
+        let beam = s.enemies.iter().find_map(|(id, e)| {
+            let e = e.bind();
+            let b = e.beam().filter(|b| b.live)?;
+            let base = e.brain().def.ai.boss.beam_damage;
+            Some((*id, b, e.projectile_damage(base)))
+        });
+        let Some((id, beam, dmg)) = beam else {
+            s.enc.beam_live = false;
+            s.enc.beam_hit = false;
+            return;
+        };
+        if !s.enc.beam_live {
+            s.enc.beam_live = true;
+            godot_print!(
+                "[boss] beam burns e={} at x={:.0} toward x={:.0}",
+                id.0,
+                beam.end.x,
+                beam.sweep_to.x
+            );
+        }
+        if s.enc.beam_hit || !s.combat.vitals.is_alive() || !s.player.bind().alive() {
+            return;
+        }
+        let hb = s.player.bind().hurtbox();
+        if !beam.hits(&hb) {
+            return;
+        }
+        let players = s.combat.scale_players.max(1);
+        let raw = scaled_damage(dmg, players, &s.combat.tuning.coop);
+        if self.combat_damage_player_knock(s, raw, beam.origin.x, Some(id), 1.0) {
+            s.enc.beam_hit = true;
+            self.kit_hurt_by(s, "falselight_beam", raw);
+        }
+    }
+
+    /// How high the zone's boss has flooded its arena (0 = dry .. 1), on every client from the
+    /// boss's replicated state: the level of the zone's `flood` basins (`logic/tide.rs`).
+    pub(super) fn enc_boss_flood(&self, s: &Session) -> f32 {
+        s.enemies
+            .values()
+            .map(|e| crate::logic::enemy_ai::beacon::flood(e.bind().brain()))
+            .fold(0.0, f32::max)
+    }
+
     /// Air pulling on our player from an inhaling boss (the Soughmother), on every client from
     /// the boss's replicated state.
     pub(super) fn enc_boss_air(&self, s: &Session, feet: V2) -> crate::logic::wind::AirCurrent {
@@ -258,12 +373,6 @@ impl Game {
             }
         }
         air
-    }
-
-    /// How high the zone's boss floods its arena, 0..1 (`flood` basins), on every client from
-    /// the boss's replicated state.
-    pub(super) fn enc_boss_flood(&self, _s: &Session) -> f32 {
-        0.0
     }
 
     /// A (re)spawned enemy: roll its elite modifier and rescale (authority).
@@ -548,10 +657,16 @@ impl Game {
                     .fx
                     .bind_mut()
                     .hit_spark(at, V2::new(0.0, -40.0), false);
-                if let Some(sound) = crate::logic::enemy_ai::projectile_def(kind & !FRIENDLY_BIT)
-                    .and_then(|d| d.impact_sound.as_deref())
-                {
+                let def = crate::logic::enemy_ai::projectile_def(kind & !FRIENDLY_BIT);
+                if let Some(sound) = def.and_then(|d| d.impact_sound.as_deref()) {
                     audio::play_at(sound, at);
+                }
+                // Lit barnacles burst.
+                if let Some(d) = def.filter(|d| d.key == "barnacle") {
+                    s.combat
+                        .fx
+                        .bind_mut()
+                        .shot_burst(at, d.sprite.as_deref().unwrap_or_default());
                 }
             }
         }
@@ -617,6 +732,16 @@ impl Game {
                 seq: key.1,
                 struck: true,
             }));
+        }
+        self.enc_beam_tick(s);
+        Self::enc_live_cues(s);
+        let flooded = self.enc_boss_flood(s) > 0.5;
+        if flooded != s.enc.flooded {
+            s.enc.flooded = flooded;
+            godot_print!(
+                "[boss] the harbour {}",
+                if flooded { "floods" } else { "drains" }
+            );
         }
         self.enc_boss_tick(s, dt);
     }
@@ -809,6 +934,9 @@ impl Game {
         s.enc.shots.clear();
         s.enc.gate_sent = None;
         s.enc.logged_state = false;
+        s.enc.beam_live = false;
+        s.enc.beam_hit = false;
+        s.enc.flooded = false;
         if s.enc.boss_active {
             s.enc.boss_active = false;
             audio::music(Some(Track::Explore));

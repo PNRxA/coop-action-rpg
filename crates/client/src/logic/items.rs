@@ -261,6 +261,13 @@ pub const REEL_LINE: DefId = 972;
 pub const WARD_SHARD: DefId = 973;
 pub const HUSH_REED: DefId = 974;
 pub const SOUGH_PEARL: DefId = 975;
+pub const LURE_FILAMENT: DefId = 976;
+pub const BALLAST_PLATE: DefId = 977;
+pub const STING_THREAD: DefId = 978;
+pub const INK_SAC: DefId = 979;
+pub const FERRY_TOLL: DefId = 980;
+pub const CHOIR_SHELL: DefId = 981;
+pub const FALSELIGHT_LENS: DefId = 982;
 pub const MOSSGRIP_CLAWS: DefId = 851;
 pub const UPDRAFT_PLUME: DefId = 852;
 
@@ -494,6 +501,42 @@ pub const ITEM_DB: &[ItemDef] = &[
         "Sough Pearl",
         "A pearl of the Soughmother's breath, cold as the deep.",
     ),
+    // The Slackwater (act 5): one material per new enemy kind and the Falselight's lens.
+    material(
+        26,
+        "Lure Filament",
+        "The wick of a wicklure. It still tries to look welcoming.",
+    ),
+    material(
+        27,
+        "Ballast Plate",
+        "A plate of ballastback shell, heavier than it has any right to be.",
+    ),
+    material(
+        28,
+        "Sting Thread",
+        "A knelljelly's trailing thread. Strong as rope, and it hums.",
+    ),
+    material(
+        29,
+        "Ink Sac",
+        "Cold black ink. It finds the one clean thing you own.",
+    ),
+    material(
+        30,
+        "Ferry Toll",
+        "A holed brass coin, paid to a ferryman who never spent it.",
+    ),
+    material(
+        31,
+        "Choir Shell",
+        "Hold it to your ear: not the sea, but somebody humming.",
+    ),
+    material(
+        32,
+        "Falselight Lens",
+        "A slab of lighthouse glass. It shines a little to one side of the truth.",
+    ),
     // Movement unlocks (850 + n): used from the bag, saved per character.
     unlock(
         1,
@@ -553,6 +596,13 @@ pub fn icon_hint(id: DefId) -> Option<&'static str> {
         WARD_SHARD => "mat_ward_shard",
         HUSH_REED => "mat_hush_reed",
         SOUGH_PEARL => "mat_sough_pearl",
+        LURE_FILAMENT => "mat_lure_filament",
+        BALLAST_PLATE => "mat_ballast_plate",
+        STING_THREAD => "mat_sting_thread",
+        INK_SAC => "mat_ink_sac",
+        FERRY_TOLL => "mat_ferry_toll",
+        CHOIR_SHELL => "mat_choir_shell",
+        FALSELIGHT_LENS => "mat_falselight_lens",
         MOSSGRIP_CLAWS => "unlock_wall_jump",
         UPDRAFT_PLUME => "unlock_double_jump",
         601 => "trinket_01",

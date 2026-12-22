@@ -50,6 +50,8 @@ pub struct RelicBonuses {
     pub wind_ward_pct: i32,
     /// Kindle per second while airborne.
     pub airborne_kindle: i32,
+    /// More damage while in water deep enough to float in.
+    pub water_damage_pct: i32,
     /// Haste after a kill, tenths of a second.
     pub kill_haste: i32,
     // ---- Skill-tree effects (see `EffectKind`) ----
@@ -139,6 +141,7 @@ impl RelicBonuses {
             EffectKind::MendHealPct => &mut self.mend_heal_pct,
             EffectKind::WindWardPct => &mut self.wind_ward_pct,
             EffectKind::AirborneKindle => &mut self.airborne_kindle,
+            EffectKind::WaterDamagePct => &mut self.water_damage_pct,
             EffectKind::KillHaste => &mut self.kill_haste,
             EffectKind::WallJump => &mut self.wall_jump,
             EffectKind::DoubleJump => &mut self.double_jump,
@@ -226,6 +229,7 @@ impl RelicBonuses {
             mend_heal_pct,
             wind_ward_pct,
             airborne_kindle,
+            water_damage_pct,
             kill_haste,
             wall_jump,
             double_jump,
@@ -335,6 +339,23 @@ impl RelicBonuses {
             pct += self.pogo_damage_pct;
         }
         pct
+    }
+
+    /// [`Self::damage_pct`] with the water the player is in: relics that fight in the tide
+    /// count while it is deep enough to carry the body.
+    pub fn damage_pct_in(
+        &self,
+        airborne: bool,
+        hp_frac: f32,
+        pogo: bool,
+        water: crate::logic::tide::Water,
+    ) -> i32 {
+        let wet = if water.deep() {
+            self.water_damage_pct
+        } else {
+            0
+        };
+        self.damage_pct(airborne, hp_frac, pogo) + wet
     }
 
     /// Ability cooldown after relics (seconds).
@@ -568,6 +589,14 @@ mod tests {
         assert_eq!(b.damage_pct(false, 1.0, false), 100);
         assert_eq!(b.damage_pct(true, 1.0, false), 120);
         assert_eq!(b.damage_pct(true, 0.2, true), 195);
+        // The Tide Gauge only counts in water deep enough to float in.
+        use crate::logic::tide::{SWIM_DEPTH, Water};
+        let g = bonuses(&[num("tide_gauge")]);
+        let at = |depth| g.damage_pct_in(false, 1.0, false, Water { depth });
+        assert_eq!((at(0.0), at(SWIM_DEPTH - 1.0)), (100, 100));
+        assert_eq!(at(SWIM_DEPTH), 135);
+        let both = g.clone().merged(&bonuses(&[num("skyborn_feather")]));
+        assert_eq!(both.water_damage_pct, 35, "survives merging with the trees");
         assert!((b.cooldown(10.0) - 8.0).abs() < 1e-4);
         assert!((b.cost(40.0) - 30.0).abs() < 1e-4);
         assert!((b.status_secs(2.0) - 3.0).abs() < 1e-4);

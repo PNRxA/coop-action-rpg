@@ -20,6 +20,7 @@ use godot::prelude::*;
 use super::fx::{flash_material, inherit_material, set_flash};
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
 use super::{gv, layers, lv, rect_points};
+use crate::logic::enemy_ai::beacon::{self, Beam};
 use crate::logic::enemy_ai::{
     Archetype, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, enemy_def,
 };
@@ -56,8 +57,12 @@ pub struct SpawnInfo {
     pub summon_only: bool,
 }
 
-/// After a boss's death row ends, its last frame stays this long (s from the death).
+/// After a boss's death row ends, its last frame stays this long (s from the death), then the
+/// heap fades away over the next moment.
 const BOSS_DEATH_HOLD: f32 = 1.6;
+const BOSS_DEATH_FADE: f32 = 0.6;
+/// An ambusher starts folding back up (its last `recover` frame) this long before it is done.
+const NECK_FOLD: f32 = 0.33;
 
 #[derive(GodotClass)]
 #[class(base = CharacterBody2D, init)]
@@ -83,6 +88,12 @@ pub struct EnemyNode {
     ground_warn: Option<SheetSprite>,
     /// Aim line of line attacks (rake, hook, swoop) during their telegraph.
     aim_line: Option<Gd<Line2D>>,
+    /// The Falselight's beam (telegraph line, then the burning beam).
+    beam: Option<BeamFx>,
+    /// An attack went live since the last [`Self::take_started`] (cosmetic cues every client
+    /// derives from the replicated state).
+    started: Option<AttackId>,
+    was_live: Option<AttackId>,
     /// Sprite-sheet visual (placeholder shapes if missing).
     sprite: Option<SheetSprite>,
     /// Readability overlay (`<sprite>_glow`, e.g. the Driplurk's rim light), synced to `sprite`.
@@ -150,6 +161,127 @@ fn ellipse(rx: f32, ry: f32, color: Color) -> Gd<Polygon2D> {
     p.set_polygon(&pts);
     p.set_color(color);
     p
+}
+
+/// Drawing of the beacon boss's beam, on every client from the replicated state.
+struct BeamFx {
+    /// The telegraph: a thin line, and the ground it is about to sweep.
+    line: Gd<Line2D>,
+    wedge: Gd<Polygon2D>,
+    /// The beam: a wide soft layer, a bright one and a white core (additive).
+    layers: [Gd<Line2D>; 3],
+    flash: Option<SheetSprite>,
+}
+
+impl BeamFx {
+    const WIDTHS: [f32; 3] = [30.0, 15.0, 5.0];
+
+    fn new(parent: &mut Gd<Node2D>) -> Self {
+        let add = super::lighting::additive_material();
+        let mut wedge = Polygon2D::new_alloc();
+        wedge.set_material(&add);
+        wedge.set_z_index(3);
+        wedge.set_visible(false);
+        parent.add_child(&wedge);
+        let mut mk = |w: f32| {
+            let mut l = Line2D::new_alloc();
+            l.set_width(w);
+            l.set_material(&add);
+            l.set_z_index(4);
+            l.set_visible(false);
+            parent.add_child(&l);
+            l
+        };
+        let line = mk(1.5);
+        let layers = Self::WIDTHS.map(&mut mk);
+        let mut flash = SheetSprite::new(ENEMIES_MANIFEST, "falselight_beam_flash", "fly");
+        if let Some(f) = &mut flash {
+            if let Some(a) = f.def.animations.keys().next().cloned()
+                && !f.has_anim("fly")
+            {
+                f.play(&a);
+            }
+            f.sprite.set_material(&add);
+            f.sprite.set_z_index(4);
+            f.sprite.set_visible(false);
+            parent.add_child(&f.sprite);
+        }
+        Self {
+            line,
+            wedge,
+            layers,
+            flash,
+        }
+    }
+
+    fn show(&mut self, b: Option<Beam>, feet: V2, clock: f32, dt: f32) {
+        let live = b.is_some_and(|b| b.live);
+        self.line.set_visible(b.is_some() && !live);
+        self.wedge.set_visible(b.is_some() && !live);
+        for l in &mut self.layers {
+            l.set_visible(live);
+        }
+        if let Some(f) = &mut self.flash {
+            f.sprite.set_visible(live);
+        }
+        let Some(b) = b else {
+            return;
+        };
+        let rel = |p: V2| Vector2::new(p.x - feet.x, p.y - feet.y);
+        let pts = PackedVector2Array::from([rel(b.origin), rel(b.end)].as_slice());
+        if live {
+            // It swells in, shimmers and thins out at the end of the sweep.
+            let k = (b.progress * 12.0).min((1.0 - b.progress) * 8.0 + 0.25);
+            let k = k.clamp(0.25, 1.0) * (0.94 + 0.06 * (clock * 47.0).sin());
+            let colors = [
+                Color::from_rgba(0.72, 0.88, 0.29, 0.28),
+                Color::from_rgba(0.9, 1.0, 0.5, 0.55),
+                Color::from_rgba(1.0, 1.0, 0.9, 0.95),
+            ];
+            for ((l, w), c) in self.layers.iter_mut().zip(Self::WIDTHS).zip(colors) {
+                l.set_points(&pts);
+                l.set_width(w * k);
+                l.set_default_color(c);
+            }
+            if let Some(f) = &mut self.flash {
+                f.sprite.set_position(rel(b.end));
+                f.advance(dt);
+                if f.finished() {
+                    let a = f.anim().to_owned();
+                    f.play("");
+                    f.play(&a);
+                }
+            }
+        } else {
+            self.line.set_points(&pts);
+            // Blinks faster as it is about to burn.
+            let blink = 0.75 + 0.25 * (clock * (14.0 + 30.0 * b.progress)).sin();
+            let a = (0.45 + 0.5 * b.progress) * blink;
+            self.line
+                .set_default_color(Color::from_rgba(1.0, 0.95, 0.55, a));
+            self.line.set_width(1.0 + 1.5 * b.progress);
+            self.wedge.set_polygon(&PackedVector2Array::from(
+                [rel(b.origin), rel(b.end), rel(b.sweep_to)].as_slice(),
+            ));
+            self.wedge
+                .set_color(Color::from_rgba(0.9, 1.0, 0.5, 0.05 + 0.08 * b.progress));
+        }
+    }
+}
+
+/// The sheet row to draw for `want`: itself, else the same pose of phase 1 (`beam_3` ->
+/// `beam`), else whatever this sheet has for standing around.
+fn anim_or_fallback(has: impl Fn(&str) -> bool, want: &'static str) -> &'static str {
+    let base = want
+        .strip_suffix("_2")
+        .or_else(|| want.strip_suffix("_3"))
+        .unwrap_or(want);
+    [
+        want, base, "idle", "hover", "cling", "drift", "swim", "disguise",
+    ]
+    .into_iter()
+    .find(|a| has(a))
+    .unwrap_or("idle")
 }
 
 pub fn elite_tint(e: Elite) -> Color {
@@ -252,8 +384,10 @@ impl EnemyNode {
         }
 
         // Line attacks: a red line shows where the rake / hook / swoop will go.
-        let lined = matches!(def.archetype, Archetype::Skimmer | Archetype::Grappler)
-            || (def.is_boss() && def.ai.boss.style == "sough");
+        let lined = matches!(
+            def.archetype,
+            Archetype::Skimmer | Archetype::Grappler | Archetype::Jetter
+        ) || (def.is_boss() && def.ai.boss.style == "sough");
         if lined {
             let mut l = Line2D::new_alloc();
             l.set_width(2.0);
@@ -296,6 +430,10 @@ impl EnemyNode {
         if let Some(l) = &self.aim_line {
             let l = l.clone();
             self.base_mut().add_child(&l);
+        }
+        if def.is_boss() && def.ai.boss.style == "beacon" {
+            let mut me = self.base().clone().upcast::<Node2D>();
+            self.beam = Some(BeamFx::new(&mut me));
         }
         self.visual = Some(visual);
         self.flash_mat = Some(mat);
@@ -397,17 +535,47 @@ impl EnemyNode {
             Archetype::Grappler => Color::from_rgba8(120, 150, 140, 255),
             Archetype::Warden => Color::from_rgba8(190, 185, 170, 255),
             Archetype::Summoner => Color::from_rgba8(150, 200, 190, 255),
+            Archetype::Ambusher => Color::from_rgba8(90, 167, 138, 255),
+            Archetype::Roller => Color::from_rgba8(239, 226, 196, 255),
+            Archetype::Pulser => Color::from_rgba8(230, 255, 128, 255),
+            Archetype::Jetter => Color::from_rgba8(132, 88, 164, 255),
+            Archetype::Duelist => Color::from_rgba8(110, 160, 150, 255),
+            Archetype::Mender => Color::from_rgba8(255, 220, 200, 255),
         }
     }
 
     pub fn hurtbox(&self) -> Rect {
-        let s = self.brain.size();
-        Rect::from_feet(self.feet(), s.x, s.y)
+        self.brain.hurt_rect(self.feet())
     }
 
     /// The part of the body that hurts on touch.
     pub fn contact_box(&self) -> Rect {
-        self.hurtbox().inset(self.brain.def.contact_inset)
+        self.brain.contact_rect(self.feet())
+    }
+
+    /// A live melee strike (oar, claw, snapping neck): box, damage, knockback multiplier.
+    pub fn strike(&self) -> Option<(Rect, i32, f32)> {
+        self.brain.strike(self.feet())
+    }
+
+    /// The Falselight's beam as this client sees it.
+    pub fn beam(&self) -> Option<Beam> {
+        beacon::beam(&self.brain, self.feet())
+    }
+
+    /// An attack that went live since the last call (any client).
+    pub fn take_started(&mut self) -> Option<AttackId> {
+        self.started.take()
+    }
+
+    /// Authority: a choir's chord. Returns the HP it got back.
+    pub fn heal(&mut self, pct: u8) -> i32 {
+        let gain = self.brain.heal(pct);
+        if gain > 0 {
+            self.bar_t = 3.0;
+            self.refresh_bar();
+        }
+        gain
     }
 
     /// Contact damage (level + elite applied; callers scale it for the player count) and its
@@ -543,6 +711,7 @@ impl EnemyNode {
         targets: &[V2],
         airborne: &[bool],
         partner: Option<V2>,
+        wounded: bool,
         players: u32,
     ) -> EnemyTick {
         let mut out = EnemyTick::default();
@@ -568,6 +737,7 @@ impl EnemyNode {
             players,
             airborne,
             partner,
+            wounded,
         };
         let drive = self.brain.tick(&sense);
         out.events = std::mem::take(&mut self.brain.events);
@@ -797,6 +967,11 @@ impl EnemyNode {
 
     fn refresh_visual(&mut self, dt: f32) {
         self.clock += dt;
+        let live = (self.brain.alive() && self.brain.mode == Mode::Attack).then_some(self.brain.n);
+        if live != self.was_live {
+            self.was_live = live;
+            self.started = live.or(self.started);
+        }
         self.telegraph_t = (self.telegraph_t - dt).max(0.0);
         if self.bar_t > 0.0 {
             self.bar_t -= dt;
@@ -813,8 +988,13 @@ impl EnemyNode {
         let death_shown = !alive
             && def.is_boss()
             && self.sprite.as_ref().is_some_and(|s| {
-                s.has_anim("death") && (!s.finished() || self.dead_t < BOSS_DEATH_HOLD)
+                s.has_anim("death")
+                    && (!s.finished() || self.dead_t < BOSS_DEATH_HOLD + BOSS_DEATH_FADE)
             });
+        // Stretched out over the floor: the neck stays down through the whole opening.
+        let stretched = def.archetype == Archetype::Ambusher
+            && self.brain.mode == Mode::Recover
+            && self.brain.t > NECK_FOLD;
         let hurt_snap = self.puppet_mode
             && self.snap_anim == AnimState::Hurt
             && self.brain.mode != Mode::Stunned
@@ -826,12 +1006,13 @@ impl EnemyNode {
             } else {
                 self.brain.sprite_anim(vel)
             };
-            let anim = [want, "idle", "hover", "cling"]
-                .into_iter()
-                .find(|a| s.has_anim(a))
-                .unwrap_or("idle");
+            let anim = anim_or_fallback(|a| s.has_anim(a), want);
             s.play(anim);
-            s.advance(dt);
+            if stretched {
+                s.advance_held(dt);
+            } else {
+                s.advance(dt);
+            }
             let feet = if hanging {
                 def.sprite_feet_hanging.unwrap_or(def.sprite_feet)
             } else {
@@ -846,7 +1027,11 @@ impl EnemyNode {
             });
             if let Some(g) = &mut self.glow {
                 g.play(anim);
-                g.advance(dt);
+                if stretched {
+                    g.advance_held(dt);
+                } else {
+                    g.advance(dt);
+                }
                 g.sprite.set_offset(Vector2::new(-feet[0], -feet[1]));
                 // Hiding on the ceiling: a slow pulse; otherwise a steady rim.
                 let a = if hanging {
@@ -886,6 +1071,12 @@ impl EnemyNode {
         }
         if let Some(v) = &mut self.visual {
             v.set_visible(alive || death_shown);
+            let faded = if alive {
+                0.0
+            } else {
+                ((self.dead_t - BOSS_DEATH_HOLD) / BOSS_DEATH_FADE).clamp(0.0, 1.0)
+            };
+            v.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, 1.0 - faded));
             v.set_scale(Vector2::new(facing * sx * scale, sy * scale));
             v.set_position(Vector2::new(shake, 0.0));
         }
@@ -917,7 +1108,10 @@ impl EnemyNode {
             let n = self.brain.n;
             let show = alive
                 && self.brain.winding_up()
-                && matches!(n, AttackId::Rake | AttackId::Hook | AttackId::Swoop);
+                && matches!(
+                    n,
+                    AttackId::Rake | AttackId::Hook | AttackId::Swoop | AttackId::InkSpit
+                );
             l.set_visible(show);
             if show {
                 let feet = feet_line;
@@ -932,6 +1126,12 @@ impl EnemyNode {
                     // From its arm to your chest.
                     AttackId::Hook => {
                         vec![Vector2::new(0.0, -body_h * 0.6), rel(aim)]
+                    }
+                    // Through your chest and on: the bolts fly straight.
+                    AttackId::InkSpit => {
+                        let from = Vector2::new(0.0, -body_h * 0.5);
+                        let to = rel(aim);
+                        vec![from, from + (to - from) * 1.3]
                     }
                     // Its dipping path through the target.
                     _ => (0..=8)
@@ -949,6 +1149,13 @@ impl EnemyNode {
             }
         }
         let feet_now = self.feet();
+        if self.beam.is_some() {
+            let beam = self.beam();
+            let clock = self.clock;
+            if let Some(fx) = &mut self.beam {
+                fx.show(beam, feet_now, clock, dt);
+            }
+        }
         if let Some(g) = &mut self.ground_warn {
             let n = self.brain.n;
             let slam =
@@ -984,5 +1191,22 @@ impl EnemyNode {
                 set_flash(m, 0.0, Color::WHITE);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::anim_or_fallback;
+
+    #[test]
+    fn a_missing_sheet_row_falls_back_to_something_close() {
+        let has = |rows: &'static [&'static str]| move |a: &str| rows.contains(&a);
+        assert_eq!(
+            anim_or_fallback(has(&["beam_3", "beam"]), "beam_3"),
+            "beam_3"
+        );
+        assert_eq!(anim_or_fallback(has(&["beam", "idle"]), "beam_3"), "beam");
+        assert_eq!(anim_or_fallback(has(&["swim"]), "aim"), "swim");
+        assert_eq!(anim_or_fallback(has(&[]), "aim"), "idle");
     }
 }

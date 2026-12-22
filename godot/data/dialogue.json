@@ -300,6 +300,12 @@
       },
       {
        "when": {
+        "flag": "lights_crossed"
+       },
+       "say": "Two more on the right-hand page this week. I've had to sharpen the pencil."
+      },
+      {
+       "when": {
         "flag": "lanterns_relit"
        },
        "say": "Every lamp still lit. I check every hour. Twice, sometimes."
@@ -991,6 +997,20 @@
        "goto": "offer_pipers_hush"
       },
       {
+       "say": "Something's singing in the deeps.",
+       "when": {
+        "all": [
+         {
+          "new": "choir_practice"
+         },
+         {
+          "done": "names_on_the_water"
+         }
+        ]
+       },
+       "goto": "offer_choir_practice"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -1147,6 +1167,23 @@
        "say": "Later."
       }
      ]
+    },
+    {
+     "say": "Shells that sing the others whole again. Four. Take a friend: one keeps the crowd busy, one finds the singer. Alone works. It's just ruder.",
+     "id": "offer_choir_practice",
+     "choices": [
+      {
+       "say": "Four singers.",
+       "do": [
+        {
+         "start": "choir_practice"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
     }
    ]
   },
@@ -1292,7 +1329,15 @@
     {
      "say": "Three layers. Ruins on top, caverns under, the old foundry at the bottom. Light used to flow up. Now it runs down.",
      "id": "lore",
-     "end": true
+     "end": true,
+     "alt": [
+      {
+       "when": {
+        "flag": "lights_crossed"
+       },
+       "say": "Ruins, caverns, foundry, chasm, sea. And off the edge of the chart, a far shore. I've drawn it as a doorstep. Yours, probably."
+      }
+     ]
     },
     {
      "say": "My map is mostly margins. Wander. Find ten places and one secret wall. Walk into rock that looks a bit off.",
@@ -1475,6 +1520,20 @@
        "goto": "offer_windthistle_tea"
       },
       {
+       "say": "Is anyone sleeping?",
+       "when": {
+        "all": [
+         {
+          "new": "salt_and_sleep"
+         },
+         {
+          "flag": "marl_met"
+         }
+        ]
+       },
+       "goto": "offer_salt_and_sleep"
+      },
+      {
        "say": "Goodbye."
       }
      ]
@@ -1544,6 +1603,23 @@
        "do": [
         {
          "start": "windthistle_tea"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Not well. Half the town dreams of water. Saltlavender helps, and it only grows by a sea. I hear you've found one. Three sprigs.",
+     "id": "offer_salt_and_sleep",
+     "choices": [
+      {
+       "say": "Three sprigs.",
+       "do": [
+        {
+         "start": "salt_and_sleep"
         }
        ]
       },
@@ -1874,6 +1950,27 @@
     {
      "say": "Warm one. Warm, warm one. Mind the jars.",
      "alt": [
+      {
+       "when": {
+        "all": [
+         {
+          "flag": "lights_crossed"
+         },
+         {
+          "not": {
+           "flag": "mott_jar_freed"
+          }
+         }
+        ]
+       },
+       "say": "I opened it. The last jar. By the well, where it could smell the water. It didn't look back. That's good. That's how you know."
+      },
+      {
+       "when": {
+        "flag": "lights_crossed"
+       },
+       "say": "The new one looked at my jars and asked if they were for jam. They are now. They're for jam."
+      },
       {
        "when": {
         "flag": "mott_has_spark"
@@ -2607,6 +2704,18 @@
      "alt": [
       {
        "when": {
+        "flag": "lights_crossed"
+       },
+       "say": "Lights go up past my window at night now. Small ones. I've started waving. Don't tell the shrikes."
+      },
+      {
+       "when": {
+        "active": "the_tide_turns"
+       },
+       "say": "Well's still rising. I've moved my bed up a shelf."
+      },
+      {
+       "when": {
         "flag": "galewell_breathing"
        },
        "say": "Feel that? Warm air going up the stair. That's how it should be."
@@ -2668,6 +2777,13 @@
         "active": "soughmother"
        },
        "goto": "sough"
+      },
+      {
+       "say": "Where does the west door go?",
+       "when": {
+        "active": "the_tide_turns"
+       },
+       "goto": "west_door"
       },
       {
        "say": "Tell me about the Sounding.",
@@ -2745,6 +2861,11 @@
     },
     {
      "say": "Go as far as you dare, alone or with friends. The line remembers the deepest any of us went.",
+     "end": true
+    },
+    {
+     "say": "Down. The Weeping Steps, then a quay, if the old charts are honest. West side of the Throat. It stopped being locked when she breathed out.",
+     "id": "west_door",
      "end": true
     }
    ]
@@ -2829,6 +2950,707 @@
     },
     {
      "say": "Take these from the old storeroom: a table, a chair, a rug, a lantern, some books. Bram sells more, and the stations can make them."
+    }
+   ]
+  },
+  "corra_tide": {
+   "npc": "corra",
+   "lines": [
+    {
+     "say": "You'll have heard the gurgling. That's my well. The Sounding line came up wet this morning, and I never let it down."
+    },
+    {
+     "say": "Wet with what?",
+     "who": "player"
+    },
+    {
+     "say": "Salt. She breathes out, and whatever lies under her moves. It stood slack for as long as she held her breath. Now it's coming in."
+    },
+    {
+     "say": "There's a west door in the Throat. The wardens carved one word over it: 'Damp.' We were never a poetic lot."
+    },
+    {
+     "say": "Go down and see. And mind the lanterns on the steps. We never hung any lanterns on the steps."
+    }
+   ]
+  },
+  "marl_meet": {
+   "npc": "marl",
+   "lines": [
+    {
+     "say": "Mind the wet plank. And the dry one. ...Well. A spark. A walking one."
+    },
+    {
+     "say": "You know what I am?",
+     "who": "player"
+    },
+    {
+     "say": "I know what I'm looking at. Hesper Marl, Ferrykeeper of Lantern Quay. I keep the crossing."
+    },
+    {
+     "say": "Who crosses?",
+     "who": "player"
+    },
+    {
+     "say": "Nobody. Not for years. I keep it anyway. A crossing nobody keeps is just a lot of water."
+    },
+    {
+     "say": "The sea stood slack so long I'd stopped looking at it. Now something's let its breath go and I have tides again. You've no idea of the sweeping."
+    },
+    {
+     "say": "That beacon has been cold since the boats stopped. Light it, would you? And there are ballastbacks on my steps. Tell them we're shut.",
+     "do": [
+      {
+       "xp": {
+        "skill": "kinship",
+        "rate": "small"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "marl_beacon_done": {
+   "npc": "marl",
+   "lines": [
+    {
+     "say": "There. First light on this quay in... no. I stopped counting. It's bad for the knees."
+    },
+    {
+     "say": "You can see the other one better now, mind. West, past the locks. Bright. Steady. Wrong."
+    },
+    {
+     "say": "Wrong how?",
+     "who": "player"
+    },
+    {
+     "say": "It shines out of the trench. I've rowed over that trench all my life, and nobody ever built a lighthouse in it."
+    },
+    {
+     "say": "Go through the Tidelocks and look at it from Wreckers' Row. When the bell rings, get in the water. It goes up. So do you."
+    }
+   ]
+  },
+  "dregs_waiting": {
+   "npc": "dregs",
+   "lines": [
+    {
+     "say": "Hello up there! Or down there! One moment, I'm holding up a boat!"
+    }
+   ]
+  },
+  "dregs_meet": {
+   "npc": "dregs",
+   "lines": [
+    {
+     "say": "Hello! Don't step there. Or there. That bit's holding up the other bit."
+    },
+    {
+     "say": "Was that you shouting?",
+     "who": "player"
+    },
+    {
+     "say": "Singing. Dregs! Best wreck-diver on the Slackwater. Also the only one, but I'd still win."
+    },
+    {
+     "say": "See the light past the Row? It crawled up a few years back. All the drowned lights swim to it, pleased as anything. They don't come out."
+    },
+    {
+     "say": "And the old oarsmen walk about down here asking for the toll. I say I'm skint. They've stopped believing me."
+    },
+    {
+     "say": "If you get any tolls off them, Marl should see. I'm off to the quay before the water turns. She'll pretend she isn't glad."
+    }
+   ]
+  },
+  "marl_toll_done": {
+   "npc": "marl",
+   "lines": [
+    {
+     "say": "Ferry tolls. See the hole in the middle? That's so you can wear them on a string and not lose them. ...They lost them."
+    },
+    {
+     "say": "I knew every one of those oars. They rowed the lights across. Then the lights stopped coming to the quay, and the boats went out to look."
+    },
+    {
+     "say": "What lights?",
+     "who": "player"
+    },
+    {
+     "say": "When a lamp goes out, child, where do you think the light goes? Down. All of it, down here, and we row it over. That's the job."
+    },
+    {
+     "say": "What it gets up to on the far shore is not my business. But I've wondered. And now one of them's walked in and lit my beacon."
+    },
+    {
+     "say": "Your lamplighter will keep a ledger. They all do. Go home and ask him to turn the page."
+    }
+   ]
+  },
+  "wick_ledger": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "The ledger? Ha! Nobody's ever asked to see the ledger. Here. Left page: every lamp that went out. Name and night."
+    },
+    {
+     "say": "And the right page?",
+     "who": "player"
+    },
+    {
+     "say": "Oh, that's just me being soft. Every spark that ever woke at our shrine, and when. I never thought to read them side by side. ...Oh."
+    },
+    {
+     "say": "A lamp goes out. A while later, a spark wakes. Every time. All the way back to my grandmother's handwriting."
+    },
+    {
+     "say": "Then the right page stops. Years of lamps on the left, and nobody on the right. Nobody but you."
+    },
+    {
+     "say": "There's one name with no match. A little lamp, just by the shrine. Went out on the last windy night, long before you woke. You took your time."
+    },
+    {
+     "say": "I could tell you what we called it. If you'd like.",
+     "choices": [
+      {
+       "say": "What was its name?",
+       "do": [
+        {
+         "flag": "asked_name"
+        }
+       ],
+       "goto": "asked"
+      },
+      {
+       "say": "No. I have a name.",
+       "do": [
+        {
+         "flag": "left_name"
+        }
+       ],
+       "goto": "left"
+      }
+     ]
+    },
+    {
+     "say": "Tuppence. Smoky little thing. Blew out in every draught, and was lit again by morning. I used to say it was stubborn.",
+     "id": "asked",
+     "goto": "on"
+    },
+    {
+     "say": "So you do. And you chose it yourself, which is more than Gus can say. I'll keep the page marked, in case.",
+     "id": "left"
+    },
+    {
+     "say": "If the lights have stopped crossing, somebody's got them. Ask Mott how you keep a light. Ask Tamsin about lighthouses. I need to sit down.",
+     "id": "on"
+    }
+   ]
+  },
+  "mott_water": {
+   "npc": "mott",
+   "lines": [
+    {
+     "say": "You smell of the bottom, warm one. Did you see them? The little ones, under the water?"
+    },
+    {
+     "say": "I caught them so they wouldn't sink. I thought down was the end of it. Down was only the way across."
+    },
+    {
+     "say": "I still have the last jar. It leans toward the stairs. I told it no. I think I have been telling somebody no.",
+     "alt": [
+      {
+       "when": {
+        "flag": "mott_jar_freed"
+       },
+       "say": "The last jar. We let it go, you and I. It went up, and then it went down, and I was so frightened for it. I needn't have been."
+      }
+     ]
+    },
+    {
+     "say": "Little lights go to the brightest one. Always. If they aren't crossing, something down there is brighter than the shore. And it's lying."
+    }
+   ]
+  },
+  "tamsin_water": {
+   "npc": "tamsin",
+   "lines": [
+    {
+     "say": "A lighthouse? In a trench? That's not a lighthouse, that's a cry for help."
+    },
+    {
+     "say": "Look, though. Somebody called Dregs sends me sightings, up the well, in bottles. Same light, three bearings, three different places."
+    },
+    {
+     "say": "So the chart's wrong?",
+     "who": "player"
+    },
+    {
+     "say": "My chart is never wrong. Lighthouses don't walk. So it isn't a lighthouse. It's something wearing one."
+    },
+    {
+     "say": "Past the Bell Deeps there's a harbour on nobody's map. That'll be its front door. Do draw it for me, if you're not eaten."
+    }
+   ]
+  },
+  "marl_names": {
+   "npc": "marl",
+   "lines": [
+    {
+     "say": "So he turned the page. Good. I'd have told you myself, but you'd not have believed it from a woman with a stick."
+    },
+    {
+     "say": "I was a lamp.",
+     "who": "player"
+    },
+    {
+     "say": "You were a light. The lamp was just where you were living. And nobody rowed you, child. I'd remember. You swam."
+    },
+    {
+     "say": "I've taken more lights over that water than there are names for. I never saw one swim it."
+    },
+    {
+     "say": "The rest are in that harbour, round that lying lamp, thinking they've arrived. Go through the Bell Deeps and tell them they haven't."
+    }
+   ]
+  },
+  "marl_after": {
+   "npc": "marl",
+   "lines": [
+    {
+     "say": "I saw it from the quay. The false lamp went out, and then the whole sea lit up from underneath. I had to sit down. I don't sit down."
+    },
+    {
+     "say": "They came in on the tide. Hundreds. And they're queueing. Nobody told them to. I've never been so proud of anybody."
+    },
+    {
+     "say": "One boat, two good arms and all the time there is. Dregs is bailing. We start tonight.",
+     "choices": [
+      {
+       "say": "Do they pay the toll?",
+       "goto": "toll"
+      },
+      {
+       "say": "Will you be all right?",
+       "goto": "right"
+      }
+     ]
+    },
+    {
+     "say": "You brought it me already, in a sack, with holes in. They ride free.",
+     "id": "toll",
+     "goto": "home"
+    },
+    {
+     "say": "I kept this crossing for years with nobody on it. I'll manage with company.",
+     "id": "right"
+    },
+    {
+     "say": "Go home, child. The first one over will be there about when you are. Somebody ought to say hello.",
+     "id": "home"
+    }
+   ]
+  },
+  "wick_new_spark": {
+   "npc": "wick",
+   "lines": [
+    {
+     "say": "'Easy now,' I told it. It came out of the shrine glow like a sneeze. And then I looked round for you, because you ought to have said it."
+    },
+    {
+     "say": "It saw you wave. It waved back with both arms and fell over."
+    },
+    {
+     "say": "It wanted to know who lights the lamps. I said I do. It asked who lit the dark, and I said that's a longer story, and she's got a boat."
+    },
+    {
+     "say": "Then I told it to stretch its legs and break something. It's gone to find a crate. Pell might mind."
+    },
+    {
+     "say": "I've written it in. Right-hand page. First new line in years, just under yours.",
+     "alt": [
+      {
+       "when": {
+        "flag": "asked_name"
+       },
+       "say": "I've written it in. Right-hand page, just under yours. I put 'Tuppence' there, very small, and your name after it. Yours is the bigger."
+      }
+     ]
+    },
+    {
+     "say": "The lamps still go out, spark. They always will. I don't think I'll mind it so much."
+    }
+   ]
+  },
+  "marl_greet": {
+   "npc": "marl",
+   "lines": [
+    {
+     "say": "Tide's in, tide's out. That's the news. What do you need, child?",
+     "alt": [
+      {
+       "when": {
+        "flag": "lights_crossed"
+       },
+       "say": "Forty over since breakfast, and one that wanted to go round again. What do you need, child?"
+      },
+      {
+       "when": {
+        "flag": "crossing_open"
+       },
+       "say": "Can't stop, there's a queue. ...Oh, go on. One minute."
+      },
+      {
+       "when": {
+        "flag": "knows_sparks"
+       },
+       "say": "Hello, swimmer. What do you need?"
+      }
+     ],
+     "choices": [
+      {
+       "say": "What's wrong with the bell?",
+       "when": {
+        "all": [
+         {
+          "new": "bell_ringer"
+         },
+         {
+          "done": "the_ferrymans_toll"
+         }
+        ]
+       },
+       "goto": "offer_bell_ringer"
+      },
+      {
+       "say": "Why are there two bowls out?",
+       "when": {
+        "all": [
+         {
+          "new": "the_usual_twice"
+         },
+         {
+          "done": "lantern_quay"
+         }
+        ]
+       },
+       "goto": "offer_the_usual_twice"
+      },
+      {
+       "say": "Which way now?",
+       "when": {
+        "any": [
+         {
+          "active": "lantern_quay"
+         },
+         {
+          "active": "slack_and_flood"
+         },
+         {
+          "active": "the_ferrymans_toll"
+         },
+         {
+          "active": "the_bell_deeps"
+         },
+         {
+          "active": "the_falselight"
+         }
+        ]
+       },
+       "goto": "way"
+      },
+      {
+       "say": "How do the tides work?",
+       "goto": "tides"
+      },
+      {
+       "say": "How do I fight it?",
+       "when": {
+        "any": [
+         {
+          "active": "the_bell_deeps"
+         },
+         {
+          "active": "the_falselight"
+         }
+        ]
+       },
+       "goto": "fight"
+      },
+      {
+       "say": "What is this place?",
+       "goto": "place"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "It's lost its rope, and the knelljellies toll any hour they like. Quiet five, and bring me three lengths of their thread. It's good rope.",
+     "id": "offer_bell_ringer",
+     "choices": [
+      {
+       "say": "Five jellies, three threads.",
+       "do": [
+        {
+         "start": "bell_ringer"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Habit. My brother Osk rowed the last boat out, and he was always late for supper. Land me two lampsole and I'll make it properly.",
+     "id": "offer_the_usual_twice",
+     "choices": [
+      {
+       "say": "Two lampsole.",
+       "do": [
+        {
+         "start": "the_usual_twice"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "West. Through the locks, along Wreckers' Row, down the Bell Deeps. After that, follow the light. It wants you to. That's what's wrong with it.",
+     "id": "way",
+     "end": true
+    },
+    {
+     "say": "The bell rings, the water comes up, it holds a while, it goes back down. Learn the bell and you know all the sea knows.",
+     "id": "tides"
+    },
+    {
+     "say": "Deep water carries you. Kick up with a jump, hold down to sink, and from the top you can leap clear."
+    },
+    {
+     "say": "And don't fret about drowning. Nobody drowns here. We're full.",
+     "end": true
+    },
+    {
+     "say": "Its lamp swings out, holds, and burns away from it. So don't run. Get in close, under the beam, or dash through.",
+     "id": "fight"
+    },
+    {
+     "say": "Swat back the barnacles. When it calls the water in, go up with it: the lamp's open, and it can't pinch you up there."
+    },
+    {
+     "say": "Jump the wave when the water drops. And if it ever comes out of that lighthouse, it'll be quick and cross. Watch the marks and keep moving.",
+     "end": true
+    },
+    {
+     "say": "The Slackwater. Every light that goes out sinks to it. We row them over, and they come up somewhere as something else.",
+     "id": "place",
+     "alt": [
+      {
+       "when": {
+        "flag": "lights_crossed"
+       },
+       "say": "The Slackwater. Every light that goes out sinks to it, and we row it over. You know the rest. You're the rest."
+      },
+      {
+       "when": {
+        "not": {
+         "flag": "knows_sparks"
+        }
+       },
+       "say": "The Slackwater. It's where things end up. I used to row them on from here. Ask me again when you've met my old crew."
+      }
+     ],
+     "end": true
+    }
+   ]
+  },
+  "marl_bell_done": {
+   "npc": "marl",
+   "lines": [
+    {
+     "say": "That'll hold. It hums a bit, but so do I. Stand back."
+    },
+    {
+     "say": "...There. High water, supper time and 'mind your head', all in one. You'll hear that in Wreckers' Row."
+    }
+   ]
+  },
+  "marl_supper_done": {
+   "npc": "marl",
+   "lines": [
+    {
+     "say": "Two lampsole. One for me, one for the empty chair. ...Well, sit in it, then. It won't eat itself.",
+     "alt": [
+      {
+       "when": {
+        "flag": "crossing_open"
+       },
+       "say": "Two lampsole. Osk can have his when he gets back; I've sent him a light to steer by. Sit down. Eat."
+      }
+     ]
+    },
+    {
+     "say": "Here's how it's done, written down. If you can feed two, you can feed a boat."
+    }
+   ]
+  },
+  "dregs_greet": {
+   "npc": "dregs",
+   "lines": [
+    {
+     "say": "Found a boot today! Left one. I live in hope.",
+     "alt": [
+      {
+       "when": {
+        "flag": "lights_crossed"
+       },
+       "say": "Found the other boot! Gave the pair to a light that was going over. It hasn't got feet yet, but it was thrilled."
+      },
+      {
+       "when": {
+        "flag": "crossing_open"
+       },
+       "say": "Bail, bail, bail! Best day of my life! What do you need?"
+      }
+     ],
+     "choices": [
+      {
+       "say": "What are you salvaging?",
+       "when": {
+        "all": [
+         {
+          "new": "dregs_salvage"
+         },
+         {
+          "flag": "dregs_met"
+         }
+        ]
+       },
+       "goto": "offer_dregs_salvage"
+      },
+      {
+       "say": "Hear anything odd in the wrecks?",
+       "when": {
+        "all": [
+         {
+          "new": "the_captains_share"
+         },
+         {
+          "done": "the_ferrymans_toll"
+         }
+        ]
+       },
+       "goto": "offer_the_captains_share"
+      },
+      {
+       "say": "How do I fight the oarsmen?",
+       "goto": "oars"
+      },
+      {
+       "say": "Anything else that bites?",
+       "goto": "bites"
+      },
+      {
+       "say": "Why dive for wrecks?",
+       "goto": "why"
+      },
+      {
+       "say": "Goodbye."
+      }
+     ]
+    },
+    {
+     "say": "Ferry brass! It outlasts the ferry. Pry four pieces out of the sunken hulls and I'll show you which bits are worth money.",
+     "id": "offer_dregs_salvage",
+     "choices": [
+      {
+       "say": "Four pieces of brass.",
+       "do": [
+        {
+         "start": "dregs_salvage"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Boots. Under the Row, going round and round, with a lamp. That's the Ferrymaster. I'm not scared, I'm just busy. You go.",
+     "id": "offer_the_captains_share",
+     "choices": [
+      {
+       "say": "I'll go and look.",
+       "do": [
+        {
+         "start": "the_captains_share"
+        }
+       ]
+      },
+      {
+       "say": "Later."
+      }
+     ]
+    },
+    {
+     "say": "Two tricks. Oar goes back low, it's a sweep: jump. Oar goes up high, it's a smash: get out from under. Then he has a lean. Hit him in the lean.",
+     "id": "oars",
+     "end": true
+    },
+    {
+     "say": "Lanterns with nothing holding them up. Ballastbacks: bounce on top while they roll. And if the shells start singing, hit the shells first.",
+     "id": "bites",
+     "end": true
+    },
+    {
+     "say": "My gran came down here for one good anchor. She said the sea gives everything back if you're patient. Then she got bored and built a helmet.",
+     "id": "why",
+     "end": true
+    }
+   ]
+  },
+  "dregs_salvage_done": {
+   "npc": "dregs",
+   "lines": [
+    {
+     "say": "Oh, lovely. This one's off a bow lamp. This one's off a tiller. This one's a spoon! Keep the spoon. Keep two."
+    }
+   ]
+  },
+  "dregs_captain_done": {
+   "npc": "dregs",
+   "lines": [
+    {
+     "say": "The actual Ferrymaster? With the coat? And you just... Right. Right! Captain's share goes to whoever's left standing. That's the law of the sea."
+    },
+    {
+     "say": "It's one coin. He was never generous. But they do say it pays your way back, once."
+    }
+   ]
+  },
+  "fen_salt_done": {
+   "npc": "fen",
+   "lines": [
+    {
+     "say": "Saltlavender. Under the pillow, not in the tea. Pell put it in the tea last time and slept through a market day."
+    },
+    {
+     "say": "People have been dreaming of water, and of somebody rowing. They wake up calm. I've decided not to cure that part."
+    }
+   ]
+  },
+  "hask_choir_done": {
+   "npc": "hask",
+   "lines": [
+    {
+     "say": "Quiet down there. Good. You found the singer first. Most don't. Paid, and a little over."
     }
    ]
   }

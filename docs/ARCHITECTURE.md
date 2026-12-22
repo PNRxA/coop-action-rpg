@@ -225,6 +225,20 @@ continues it — a hand-over mid-windup, mid-charge or mid-boss-phase doesn't re
   economy hooks plus extra loot rolls, records the defeat in their character save
   (`bosses_defeated`) and, the first time, a guaranteed epic + coins. The boss respawns
   dormant (`respawn` seconds) and can be fought again.
+- **Slackwater kinds** (act 5; no new messages): *ambusher* (a lantern until you are near, then
+  a long low snap), *roller* (hits glance off the rolling shell, a down-slash stops it), *pulser*
+  (tolls a ring), *jetter* (ink bolts; jets away once per spit, leaving a cloud), *duelist* (a
+  sweep to jump, an overhead to step back from; the Ferrymaster also throws his lamp) and
+  *mender* (a chant any hit breaks heals its allies: `BrainEvent::Heal`, applied by the
+  authority, never to bosses or other choirs). Melee swings are boxes in the roster
+  (`EnemyBrain::strike`) that each client checks against its own player from the replicated
+  state, like the body.
+- **The Falselight** (`style: "beacon"`, `enemy_ai/beacon.rs`): its beam (`beacon::beam`) and
+  the flood of its harbour (`beacon::flood`, `Game::enc_boss_flood`) are functions of the
+  replicated boss state. Every client draws the beam and checks its own player (once per
+  sweep, i-frames count); puppets run the boss's timer on between snapshots so both stay
+  smooth. A stagger, a phase change or its death in the middle of a surge lets the water run
+  off instead of vanishing.
 
 ## Abilities, relics and statuses (protocol v5)
 

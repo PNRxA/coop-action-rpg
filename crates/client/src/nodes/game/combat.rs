@@ -598,6 +598,10 @@ impl Game {
         let hb = s.player.bind().hurtbox();
         let hit = s.enemies.iter().find_map(|(id, e)| {
             let e = e.bind();
+            // A swung oar, claw or neck first (it hits harder than the body behind it).
+            if let Some((_, dmg, knock)) = e.strike().filter(|(r, _, _)| r.intersects(&hb)) {
+                return Some((*id, dmg, knock, e.feet().x, e.kind_key()));
+            }
             if !e.alive() || !e.contact_box().intersects(&hb) {
                 return None;
             }
@@ -784,6 +788,16 @@ impl Game {
                 })
                 .map(|(id, e)| (*id, e.bind().feet()))
                 .collect();
+            // Menders: every living foe they can heal, and whether it is hurt.
+            let patients: Vec<(V2, bool)> = s
+                .enemies
+                .values()
+                .filter_map(|e| {
+                    let e = e.bind();
+                    (e.alive() && crate::logic::enemy_ai::mender::can_heal(e.brain().def))
+                        .then(|| (e.feet(), e.hp() < e.max_hp()))
+                })
+                .collect();
             let mut ticks = Vec::new();
             // Lures: enemies near a decoy chase it instead of the players.
             let decoys = s.kit.decoys();
@@ -803,13 +817,35 @@ impl Game {
                 } else {
                     (&lured, &[])
                 };
-                let partner = wardens
-                    .iter()
-                    .filter(|(wid, _)| wid != id)
-                    .map(|(_, p)| *p)
-                    .min_by(|a, b| (a.x - feet.x).abs().total_cmp(&(b.x - feet.x).abs()));
+                let near = |a: &V2, b: &V2| (a.x - feet.x).abs().total_cmp(&(b.x - feet.x).abs());
+                let mender = {
+                    let e = e.bind();
+                    let d = e.brain().def;
+                    (d.archetype == crate::logic::enemy_ai::Archetype::Mender)
+                        .then_some(d.ai.heal_range)
+                };
+                let (partner, wounded) = if let Some(range) = mender {
+                    let close = |p: &V2, r: f32| (*p - feet).length() <= r;
+                    (
+                        patients
+                            .iter()
+                            .map(|(p, _)| *p)
+                            .filter(|p| close(p, range * 2.0))
+                            .min_by(near),
+                        patients.iter().any(|(p, hurt)| *hurt && close(p, range)),
+                    )
+                } else {
+                    let p = wardens
+                        .iter()
+                        .filter(|(wid, _)| wid != id)
+                        .map(|(_, p)| *p)
+                        .min_by(near);
+                    (p, false)
+                };
                 // Chill slows everything the enemy does (haste quickens it).
-                let t = e.bind_mut().simulate(dt * speed, aim, air, partner, n);
+                let t = e
+                    .bind_mut()
+                    .simulate(dt * speed, aim, air, partner, wounded, n);
                 if !t.is_empty() {
                     ticks.push((*id, t));
                 }

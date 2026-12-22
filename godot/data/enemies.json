@@ -228,6 +228,134 @@
       "ground": true,
       "pierce": true,
       "knock": 1.4
+    },
+    {
+      "id": 16,
+      "key": "knell_ring",
+      "sprite": "knelljelly_ring",
+      "size": [
+        74,
+        74
+      ],
+      "gravity": 0.0,
+      "damage": 8,
+      "life": 0.35,
+      "strikable": false,
+      "pierce": true,
+      "knock": 1.3
+    },
+    {
+      "id": 17,
+      "key": "ink_bolt",
+      "sprite": "inkcuttle_bolt",
+      "size": [
+        8,
+        8
+      ],
+      "gravity": 0.0,
+      "damage": 6,
+      "life": 2.4,
+      "strikable": true
+    },
+    {
+      "id": 18,
+      "key": "ink_cloud",
+      "sprite": "inkcuttle_cloud",
+      "size": [
+        40,
+        26
+      ],
+      "gravity": 0.0,
+      "damage": 4,
+      "life": 3.2,
+      "strikable": false,
+      "pierce": true,
+      "knock": 0.4
+    },
+    {
+      "id": 19,
+      "key": "oar_wave",
+      "sprite": "oarsman_wave",
+      "size": [
+        18,
+        13
+      ],
+      "gravity": 0.0,
+      "damage": 6,
+      "life": 0.5,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 20,
+      "key": "ferry_lamp",
+      "sprite": "ferrymaster_lamp",
+      "size": [
+        12,
+        12
+      ],
+      "gravity": 420.0,
+      "damage": 8,
+      "life": 4.0,
+      "strikable": true
+    },
+    {
+      "id": 21,
+      "key": "salt_puff",
+      "sprite": "brinechoir_puff",
+      "size": [
+        30,
+        24
+      ],
+      "gravity": 0.0,
+      "damage": 3,
+      "life": 0.33,
+      "strikable": false,
+      "pierce": true,
+      "knock": 0.8
+    },
+    {
+      "id": 22,
+      "key": "barnacle",
+      "sprite": "falselight_barnacle",
+      "size": [
+        12,
+        12
+      ],
+      "gravity": 300.0,
+      "damage": 7,
+      "life": 5.0,
+      "strikable": true
+    },
+    {
+      "id": 23,
+      "key": "beacon_flare",
+      "sprite": "falselight_flare",
+      "size": [
+        12,
+        20
+      ],
+      "gravity": 520.0,
+      "damage": 8,
+      "life": 4.0,
+      "strikable": false
+    },
+    {
+      "id": 24,
+      "key": "harbour_wave",
+      "sprite": "falselight_wave",
+      "size": [
+        24,
+        16
+      ],
+      "gravity": 0.0,
+      "damage": 8,
+      "life": 3.0,
+      "strikable": false,
+      "ground": true,
+      "pierce": true,
+      "knock": 1.4
     }
   ],
   "kinds": [
@@ -1217,35 +1345,40 @@
         "ambusher"
       ],
       "name": "Wicklure",
-      "archetype": "crawler",
-      "sprite": "shellgrub",
+      "archetype": "ambusher",
+      "sprite": "wicklure",
       "size": [
-        20,
-        14
+        12,
+        44
       ],
       "sprite_feet": [
-        16,
-        31
+        18,
+        47
       ],
-      "hp": 72,
-      "contact": 4,
-      "attack": 4,
-      "xp": 12,
+      "hp": 105,
+      "contact": 0,
+      "attack": 8,
+      "knockback": 1.4,
+      "xp": 36,
       "respawn": 150.0,
-      "speed": 30.0,
-      "chase_speed": 55.0,
-      "aggro": 110.0,
+      "aggro": 70.0,
       "sounds": {
-        "attack": "flyer_dive_attack",
-        "death": "crawler_died",
-        "idle": "crawler_idle"
+        "attack": "wicklure_snap",
+        "death": "wicklure_death"
       },
       "ai": {
-        "windup": 0.38,
-        "lunge_time": 0.2,
-        "lunge_speed": 170.0,
-        "cooldown": 1.6,
-        "range": 44.0
+        "windup": 0.55,
+        "range": 50.0,
+        "attack_time": 0.24,
+        "recover_time": 1.4,
+        "cooldown": 1.3,
+        "stun_damage_mul": 1.4,
+        "strike": [
+          4,
+          -16,
+          42,
+          16
+        ]
       }
     },
     {
@@ -1255,40 +1388,42 @@
         "roller"
       ],
       "name": "Ballastback",
-      "archetype": "brute",
-      "sprite": "stonehorn",
+      "archetype": "roller",
+      "sprite": "ballastback",
       "size": [
-        34,
-        26
+        28,
+        24
       ],
       "sprite_feet": [
-        25,
-        47
+        20,
+        39
       ],
-      "hp": 210,
+      "hp": 104,
       "contact": 5,
-      "attack": 9,
-      "knockback": 1.9,
-      "xp": 40,
+      "attack": 8,
+      "knockback": 1.7,
+      "xp": 42,
       "respawn": 150.0,
-      "speed": 24.0,
-      "chase_speed": 24.0,
-      "aggro": 170.0,
+      "speed": 20.0,
+      "chase_speed": 32.0,
+      "aggro": 180.0,
       "poise": true,
       "loot_rolls": 2,
       "sounds": {
-        "attack": "boss_roar",
-        "death": "crawler_died"
+        "attack": "ballast_roll",
+        "death": "ballast_death",
+        "block": "ballast_clang"
       },
       "ai": {
-        "windup": 0.7,
+        "windup": 0.6,
         "cooldown": 1.8,
-        "charge_speed": 230.0,
-        "charge_time": 1.6,
+        "range": 150.0,
+        "charge_speed": 205.0,
+        "charge_time": 3.2,
+        "bounces": 2,
         "stun_time": 2.0,
-        "skid_time": 0.5,
         "stun_damage_mul": 1.5,
-        "patrol_radius": 70.0
+        "patrol_radius": 56.0
       }
     },
     {
@@ -1298,39 +1433,39 @@
         "pulser"
       ],
       "name": "Knelljelly",
-      "archetype": "flyer",
-      "sprite": "gloam_moth",
+      "archetype": "pulser",
+      "sprite": "knelljelly",
       "size": [
-        16,
-        16
+        20,
+        20
       ],
       "sprite_feet": [
-        18,
-        24
+        20,
+        28
       ],
-      "hp": 48,
-      "contact": 4,
-      "attack": 5,
-      "xp": 14,
+      "hp": 88,
+      "contact": 3,
+      "attack": 8,
+      "xp": 34,
       "respawn": 150.0,
-      "speed": 26.0,
-      "chase_speed": 40.0,
-      "aggro": 130.0,
+      "speed": 22.0,
+      "chase_speed": 46.0,
+      "aggro": 170.0,
+      "poise": true,
       "sounds": {
-        "attack": "flyer_dive_attack",
-        "death": "crawler_died",
-        "idle": "flyer_flap"
+        "attack": "knell_charge",
+        "death": "knell_death"
       },
       "ai": {
-        "windup": 0.5,
-        "cooldown": 2.2,
-        "hover_height": 46.0,
-        "hover_amp": 6.0,
-        "patrol_radius": 40.0,
-        "dive_speed": 230.0,
-        "dive_time": 0.9,
-        "recover_time": 1.1,
-        "rise_speed": 55.0
+        "windup": 0.95,
+        "cooldown": 1.6,
+        "range": 44.0,
+        "attack_time": 0.35,
+        "recover_time": 1.5,
+        "projectile": 16,
+        "stroke_time": 1.15,
+        "patrol_radius": 22.0,
+        "hover_amp": 8.0
       }
     },
     {
@@ -1340,39 +1475,54 @@
         "jetter"
       ],
       "name": "Inkcuttle",
-      "archetype": "flyer",
-      "sprite": "gloam_moth",
+      "archetype": "jetter",
+      "sprite": "inkcuttle",
       "size": [
-        16,
-        16
+        26,
+        15
       ],
       "sprite_feet": [
-        18,
-        24
+        23,
+        31
       ],
-      "hp": 48,
-      "contact": 4,
-      "attack": 5,
-      "xp": 14,
+      "hp": 80,
+      "contact": 3,
+      "attack": 6,
+      "xp": 36,
       "respawn": 150.0,
       "speed": 26.0,
-      "chase_speed": 40.0,
-      "aggro": 130.0,
+      "chase_speed": 70.0,
+      "aggro": 220.0,
+      "hit_stun": 0.2,
       "sounds": {
-        "attack": "flyer_dive_attack",
-        "death": "crawler_died",
-        "idle": "flyer_flap"
+        "attack": "cuttle_spit",
+        "death": "cuttle_death",
+        "attacks": {
+          "ink_spit": "cuttle_spit",
+          "jet": "cuttle_jet"
+        }
       },
       "ai": {
-        "windup": 0.5,
-        "cooldown": 2.2,
-        "hover_height": 46.0,
+        "windup": 0.55,
+        "cooldown": 2.0,
+        "range": 170.0,
+        "keep_away": 100.0,
+        "shots": 3,
+        "shot_gap": 0.15,
+        "projectile": 17,
+        "bolt_speed": 200.0,
+        "recover_time": 0.7,
+        "bite_range": 40.0,
+        "bite_windup": 0.36,
+        "dart_speed": 270.0,
+        "dash_time": 0.45,
+        "cloud": 18,
+        "patrol_radius": 30.0,
         "hover_amp": 6.0,
-        "patrol_radius": 40.0,
-        "dive_speed": 230.0,
-        "dive_time": 0.9,
-        "recover_time": 1.1,
-        "rise_speed": 55.0
+        "muzzle": [
+          20,
+          -7
+        ]
       }
     },
     {
@@ -1382,35 +1532,60 @@
         "duelist"
       ],
       "name": "Drowned Oarsman",
-      "archetype": "crawler",
-      "sprite": "shellgrub",
+      "archetype": "duelist",
+      "sprite": "oarsman",
       "size": [
-        20,
-        14
+        18,
+        36
       ],
       "sprite_feet": [
-        16,
-        31
+        26,
+        63
       ],
-      "hp": 72,
+      "hp": 145,
       "contact": 4,
-      "attack": 4,
-      "xp": 12,
+      "attack": 9,
+      "knockback": 1.4,
+      "xp": 44,
       "respawn": 150.0,
-      "speed": 30.0,
-      "chase_speed": 55.0,
-      "aggro": 110.0,
+      "speed": 18.0,
+      "chase_speed": 44.0,
+      "aggro": 180.0,
+      "poise": true,
+      "loot_rolls": 2,
       "sounds": {
-        "attack": "flyer_dive_attack",
-        "death": "crawler_died",
-        "idle": "crawler_idle"
+        "attack": "oar_sweep",
+        "death": "oarsman_death",
+        "attacks": {
+          "sweep": "oar_sweep",
+          "overhead": "oar_smash"
+        }
       },
       "ai": {
-        "windup": 0.38,
-        "lunge_time": 0.2,
-        "lunge_speed": 170.0,
-        "cooldown": 1.6,
-        "range": 44.0
+        "windup": 0.55,
+        "over_windup": 0.7,
+        "cooldown": 1.1,
+        "combo_gap": 0.35,
+        "attack_time": 0.22,
+        "recover_time": 1.5,
+        "range": 78.0,
+        "sweep_range": 38.0,
+        "over_range": 68.0,
+        "strike": [
+          -6,
+          -14,
+          45,
+          14
+        ],
+        "strike_over": [
+          4,
+          -46,
+          36,
+          46
+        ],
+        "projectile": 19,
+        "shove_speed": 140.0,
+        "patrol_radius": 44.0
       }
     },
     {
@@ -1420,46 +1595,44 @@
         "mender"
       ],
       "name": "Brinechoir",
-      "archetype": "lobber",
-      "sprite": "cinderpot",
+      "archetype": "mender",
+      "sprite": "brinechoir",
       "size": [
-        18,
-        20
+        24,
+        30
       ],
       "sprite_feet": [
-        16,
-        31
+        23,
+        47
       ],
-      "hp": 90,
+      "hp": 96,
       "contact": 3,
-      "attack": 5,
-      "xp": 26,
+      "attack": 4,
+      "xp": 42,
       "respawn": 150.0,
-      "speed": 24.0,
-      "chase_speed": 48.0,
-      "aggro": 210.0,
+      "speed": 18.0,
+      "chase_speed": 42.0,
+      "aggro": 200.0,
+      "loot_rolls": 2,
       "sounds": {
-        "attack": "lobber_launch",
-        "death": "crawler_died"
+        "attack": "choir_chant",
+        "death": "choir_death",
+        "attacks": {
+          "chant": "choir_chant"
+        }
       },
       "ai": {
-        "windup": 0.6,
-        "cooldown": 2.4,
-        "range": 170.0,
-        "keep_away": 80.0,
-        "shots": 3,
-        "shot_gap": 0.18,
-        "spread": 26.0,
-        "projectile": 7,
-        "pace": 140.0,
-        "flight_min": 0.6,
-        "flight_max": 1.3,
-        "muzzle": [
-          4,
-          -20
-        ],
-        "recover_time": 0.6,
-        "patrol_radius": 50.0
+        "windup": 1.7,
+        "cooldown": 6.0,
+        "attack_time": 0.5,
+        "recover_time": 0.9,
+        "heal_range": 110.0,
+        "heal_pct": 20,
+        "keep_away": 90.0,
+        "projectile": 21,
+        "bite_range": 30.0,
+        "bite_windup": 0.45,
+        "patrol_radius": 34.0
       }
     },
     {
@@ -1469,35 +1642,70 @@
         "ferrymaster_elite"
       ],
       "name": "The Ferrymaster",
-      "archetype": "crawler",
-      "sprite": "shellgrub",
+      "archetype": "duelist",
+      "sprite": "ferrymaster",
       "size": [
         20,
-        14
+        40
       ],
       "sprite_feet": [
-        16,
-        31
+        26,
+        63
       ],
-      "hp": 72,
+      "hp": 152,
       "contact": 4,
-      "attack": 4,
-      "xp": 12,
+      "attack": 9,
+      "knockback": 1.5,
+      "xp": 70,
       "respawn": 150.0,
-      "speed": 30.0,
-      "chase_speed": 55.0,
-      "aggro": 110.0,
+      "speed": 18.0,
+      "chase_speed": 50.0,
+      "aggro": 260.0,
+      "poise": true,
+      "loot_rolls": 4,
       "sounds": {
-        "attack": "flyer_dive_attack",
-        "death": "crawler_died",
-        "idle": "crawler_idle"
+        "attack": "oar_sweep",
+        "death": "oarsman_death",
+        "attacks": {
+          "sweep": "oar_sweep",
+          "overhead": "oar_smash",
+          "throw": "ferrymaster_throw"
+        }
       },
       "ai": {
-        "windup": 0.38,
-        "lunge_time": 0.2,
-        "lunge_speed": 170.0,
-        "cooldown": 1.6,
-        "range": 44.0
+        "windup": 0.5,
+        "over_windup": 0.65,
+        "throw_windup": 0.6,
+        "cooldown": 0.9,
+        "combo_gap": 0.3,
+        "attack_time": 0.22,
+        "recover_time": 1.3,
+        "range": 200.0,
+        "sweep_range": 46.0,
+        "over_range": 80.0,
+        "strike": [
+          -6,
+          -14,
+          45,
+          14
+        ],
+        "strike_over": [
+          4,
+          -46,
+          36,
+          46
+        ],
+        "projectile": 19,
+        "lamp": 20,
+        "shove_speed": 150.0,
+        "pace": 170.0,
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "muzzle": [
+          19,
+          -36
+        ],
+        "patrol_radius": 44.0
       }
     },
     {
@@ -1508,106 +1716,191 @@
       ],
       "name": "The Falselight",
       "archetype": "boss",
-      "sprite": "kilnwraith",
+      "sprite": "falselight",
       "size": [
-        36,
+        84,
         64
       ],
       "sprite_feet": [
-        48,
-        95
+        96,
+        159
       ],
-      "contact_inset": 4.0,
-      "hp": 5000,
+      "contact_inset": 10.0,
+      "hp": 4500,
       "contact": 5,
       "attack": 9,
-      "knockback": 1.6,
-      "xp": 520,
+      "knockback": 1.5,
+      "xp": 760,
       "respawn": 30.0,
-      "speed": 70.0,
-      "chase_speed": 70.0,
-      "aggro": 400.0,
+      "speed": 34.0,
+      "chase_speed": 34.0,
+      "aggro": 500.0,
       "poise": true,
-      "loot_rolls": 6,
+      "loot_rolls": 8,
       "sounds": {
-        "attack": "kilnwraith_dash",
-        "death": "crawler_died",
-        "roar": "kilnwraith_roar",
+        "attack": "false_pincer",
+        "death": "false_death",
+        "roar": "false_roar",
         "attacks": {
-          "dash": "kilnwraith_dash",
-          "leap": "kilnwraith_dive",
-          "fan": "kilnwraith_fan",
-          "perch": "kilnwraith_fan"
+          "pincer": "false_pincer",
+          "beam": "false_beam",
+          "barnacles": "false_barnacles",
+          "surge": "false_surge",
+          "scuttle": "false_scuttle",
+          "flares": "false_flares",
+          "summon": "false_roar"
         }
       },
       "ai": {
         "cooldown": 0.9,
         "muzzle": [
-          10,
-          -28
+          -14,
+          -66
         ],
         "boss": {
-          "style": "wraith",
-          "trigger_range": 260.0,
-          "intro_time": 2.2,
+          "style": "beacon",
+          "trigger_range": 280.0,
+          "intro_time": 2.8,
           "phase_thresholds": [
             0.66,
             0.33
           ],
           "phase_speed": [
             1.0,
-            1.15,
+            1.12,
             1.3
           ],
-          "phase_shift_time": 1.4,
-          "wave_speed": 160.0,
-          "recover_time": 0.75,
-          "stagger_hits": 10,
-          "stagger_hits_per_player": 3,
-          "stagger_time": 2.2,
+          "phase_shift_time": 2.0,
+          "recover_time": 0.9,
+          "stagger_hits": 16,
+          "stagger_hits_per_player": 4,
+          "stagger_time": 2.6,
           "stagger_damage_mul": 1.5,
-          "reset_after": 3.0,
-          "cooldown_per_player": 0.08,
-          "arena_half": 320.0,
-          "dash_windup": 0.6,
-          "dash_speed": 330.0,
-          "dash_time": 1.3,
-          "trail_gap": 36.0,
-          "leap_windup": 0.75,
-          "leap_height": 110.0,
-          "dive_speed": 430.0,
-          "fan_windup": 0.55,
-          "fan_bolts": [
+          "reset_after": 3.5,
+          "cooldown_per_player": 0.07,
+          "arena_half": 300.0,
+          "near": 70.0,
+          "lamp": [
+            [
+              -21,
+              -121
+            ],
+            [
+              -28,
+              -120
+            ],
+            [
+              8,
+              -113
+            ]
+          ],
+          "lamp_beam": [
+            [
+              14,
+              -107
+            ],
+            [
+              14,
+              -107
+            ],
+            [
+              27,
+              -100
+            ]
+          ],
+          "lamp_surge": [
+            [
+              -15,
+              -106
+            ],
+            [
+              -22,
+              -106
+            ],
+            [
+              -6,
+              -94
+            ]
+          ],
+          "lamp_rest": [
+            -19,
+            -91
+          ],
+          "pincer_windup": 0.65,
+          "pincer_time": 0.4,
+          "pincer_speed": 220.0,
+          "pincer_range": 130.0,
+          "pincer_box": [
+            20,
+            -54,
+            62,
+            50
+          ],
+          "beam_windup": 1.05,
+          "beam_time": 1.2,
+          "beam_arc": [
+            0.3,
+            0.36,
+            0.42
+          ],
+          "beam_count": [
+            1,
+            1,
+            2
+          ],
+          "beam_half": 6.0,
+          "beam_damage": 10,
+          "barnacle_windup": 0.65,
+          "barnacle_count": [
             3,
             4,
             5
           ],
-          "fan_spread": 0.55,
-          "bolt_speed": 170.0,
-          "perch_windup": 0.7,
-          "perch_shots": 3,
-          "perch_gap": 0.5,
-          "perch_height": 96.0,
-          "keep_away": 90.0,
+          "barnacle_gap": 0.26,
+          "orb_pace": 150.0,
+          "surge_windup": 1.0,
+          "surge_rise": 1.3,
+          "surge_hold": 5.0,
+          "surge_ebb": 1.3,
+          "wave_speed": 150.0,
+          "summon_windup": 0.9,
+          "summon_count": [
+            0,
+            2,
+            3
+          ],
+          "scuttle_windup": 0.65,
+          "scuttle_speed": 270.0,
+          "flare_windup": 0.7,
+          "flare_count": 3,
+          "shard_delay": 1.0,
+          "shard_spread": 46.0,
+          "shard_height": 170.0,
           "patterns": [
             [
-              "dash",
-              "fan",
-              "leap"
+              "beam",
+              "barnacles",
+              "pincer",
+              "surge",
+              "pincer"
             ],
             [
-              "dash",
-              "leap",
-              "fan",
-              "perch"
+              "pincer",
+              "beam",
+              "summon",
+              "barnacles",
+              "surge",
+              "beam"
             ],
             [
-              "dash",
-              "perch",
-              "leap",
-              "fan",
-              "dash",
-              "leap"
+              "scuttle",
+              "flares",
+              "beam",
+              "pincer",
+              "summon",
+              "surge",
+              "scuttle",
+              "barnacles"
             ]
           ]
         }
