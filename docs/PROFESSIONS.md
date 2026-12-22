@@ -161,6 +161,8 @@ Anvilwork levels; each tier has a look of its own.
   rootwood, mudskips, copper bars, herb paste and two recipe notes.
 - Daily bounties gained **Gather** ("Mine 9 ore or crystal") and **Craft** ("Make 4 meals")
   notices; their XP goes to that skill.
+- Gathering and crafting are also goals of the [daily and weekly challenges](CHALLENGES.md), which pay
+  no XP.
 - Enemy drops stay relevant: the new gear, coatings, bombs and relics need monster materials
   (horn chips, lurk silk, wingscales, bloom seeds, lantern cores...).
 - Item tooltips (station screens) show "Where to find" once the item is in the compendium:
