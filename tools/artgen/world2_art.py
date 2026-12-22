@@ -1,5 +1,4 @@
-"""World round 2: Cinderworks props (waypoint beacon, steam vent + column, crumbling ledge,
-conveyor belt, furnace, anvil stack, crucible, chain hoist, valve pipe) and the Cinderworks
+"""World round 2: Cinderworks props (steam vent + column, conveyor belt, furnace, anvil stack, crucible, chain hoist, valve pipe) and the Cinderworks
 parallax backgrounds (far / mid / near, 640-periodic).
 
 Appended to `props.PROPS` (new keys only, existing sheets untouched) and to the backgrounds'
@@ -17,49 +16,13 @@ from palette import *  # noqa: F401,F403
 
 IRON_R = ramp(hx("241c24"), STEEL_D, hx("59607a"), STEEL, STEEL_L)
 BRASS_R = ramp(GOLD_D, GOLD_D, GOLD, GOLD_L, CREAM)
-STONE_R = ramp(STONE_D, STONE, STONE_L, STONE_LL, MIST)
 SOOT_R = ramp(hx("170f13"), hx("2e2224"), hx("4a3634"), hx("6a5048"), hx("8c6c5c"))
-FLAME_R = ramp(RUST, ORANGE, AMBER, CREAM, WHITE)
-TEALF_R = ramp(TEAL_D, TEAL, CYAN, AQUA, WHITE)
 STEAM = (220, 226, 236)
 
 
 # ---------------------------------------------------------------------------
 # Props
 # ---------------------------------------------------------------------------
-
-def waypoint(lit=False, f=0):
-    """Brass beacon on a stone plinth; lit = a tall teal-and-amber flame in its cage."""
-    p = Painter(32, 48)
-    p.seg(p.poly([(6, 47), (7, 42), (25, 42), (26, 47)]), STONE_R, top=1, bottom=1, back=1)
-    p.seg(p.rect(12, 26, 19, 42), STONE_R, top=1, bottom=0, back=1,
-          details=[(p.line((12, 34), (19, 34)), 2)])
-    # cage (two arcs) + bowl
-    bowl = p.poly([(8, 22), (24, 22), (21, 27), (11, 27)])
-    p.seg(bowl, BRASS_R, top=1, bottom=1, back=1)
-    for x0, x1 in ((9, 12), (23, 20)):
-        arc = p.line((x0, 22), (x1, 8)) | p.line((x1, 8), (16, 5))
-        p.put(arc, BRASS_R[4])
-        p.put(R.dilate(arc) & ~arc & (p.rgba[..., 3] == 0) & p.rect(0, 4, 31, 22), INK)
-    p.put(p.ell(16, 4.5, 1.6, 1.6), BRASS_R[5])
-    # rune on the plinth
-    rune = p.line((15, 29), (15, 32)) | p.line((14, 30), (16, 30)) | p.line((15, 36), (16, 38))
-    p.put(rune, AQUA if lit else STONE_D)
-    if lit:
-        fl = [0.0, 0.8, -0.4, 0.5, -0.8, 0.2][f % 6]
-        outer = p.poly([(11, 22), (16 + fl, 9 - (f % 2)), (21, 22)])
-        p.seg(outer, TEALF_R, top=0, bottom=0, back=0, outline=False, details=[(outer, 4)])
-        p.put(p.poly([(13.5, 22), (16 - fl * 0.5, 13), (18.5, 22)]), AMBER)
-        p.put(p.ell(16, 20, 1.5, 1.2), WHITE)
-        glow = p.ell(16, 15, 11, 12) & (p.rgba[..., 3] == 0)
-        p.put(glow & ~p.ell(16, 15, 8.5, 9.5), (143, 240, 224, 36))
-        p.put(glow & p.ell(16, 15, 8.5, 9.5), (245, 196, 90, 60))
-        for k in range(2):
-            p.put(p.px(12 + k * 8 + (f % 2), 4 + ((f + k * 3) % 5)), AQUA)
-    else:
-        p.put(p.ell(16, 21.5, 4.5, 1.0), SOOT_R[3])
-    return p.rgba
-
 
 def steam_vent(stage=0, f=0):
     """Floor grate (16x16, feet at the bottom); warn = puffs, blast = base of the column."""
@@ -98,28 +61,6 @@ def steam_column(f=0):
     # puffy top
     p.rgba[:2] = 0
     p.rgba[:, 0] = p.rgba[:, -1] = 0
-    return p.rgba
-
-
-def crumble_ledge(stage="solid", f=0):
-    """Brittle slag ledge (16x16, the walk surface on top: anchor at the top centre)."""
-    p = Painter(16, 16)
-    if stage == "gone":     # a few embers where it was
-        p.put(p.px(5, 1) | p.px(11, 2), RUST)
-        return p.rgba
-    dy = 0
-    if stage == "fall":
-        dy = 2 + f * 3
-    slab = p.poly([(0, 0 + dy), (15, 0 + dy), (13, 5 + dy), (2, 5 + dy)]) & p.rect(0, 0, 15, 15)
-    p.seg(slab, SOOT_R, top=1, bottom=1, back=1)
-    p.put(p.rect(1, dy, 14, dy) & p.rect(0, 0, 15, 15), ORANGE if stage != "fall" else RUST)
-    cracks = p.line((4, 1 + dy), (6, 4 + dy)) | p.line((10, 1 + dy), (9, 4 + dy))
-    p.put(cracks & slab, AMBER if stage == "shake" else hx("170f13"))
-    for k in range(3):       # pebbles under it
-        y = 6 + dy + ((k * 3 + f) % 4) * (2 if stage in ("shake", "fall") else 1)
-        p.put(p.px(4 + k * 4, y) & p.rect(0, 0, 15, 15), SOOT_R[4])
-    if stage == "reform":
-        p.rgba[..., 3] = np.where(p.rgba[..., 3] > 0, 140 + 40 * f, 0).astype(np.uint8)
     return p.rgba
 
 
@@ -222,10 +163,6 @@ def pipe_valve(f=0):
 
 
 PROPS = {
-    "waypoint": dict(cell=(32, 48), anchor=[16, 47], collision=None, rows=lambda: [
-        ("dormant", [waypoint(False)], 1, False),
-        ("lit", [waypoint(True, f) for f in range(6)], 10, True)],
-        note="fast-travel beacon: touch to light (per character), Up = rest / travel menu"),
     "steam_vent": dict(cell=(16, 16), anchor=[8, 15], collision=None, rows=lambda: [
         ("idle", [steam_vent(0)], 1, False),
         ("warn", [steam_vent(1, f) for f in range(4)], 12, True),
@@ -234,13 +171,6 @@ PROPS = {
     "steam_column": dict(cell=(16, 64), anchor=[8, 63], collision=None, rows=lambda: [
         ("blast", [steam_column(f) for f in range(4)], 12, True)],
         note="scalding steam column (4 tiles), scaled to the vent's height"),
-    "crumble_ledge": dict(cell=(16, 16), anchor=[8, 0], collision=[0, 0, 16, 6], rows=lambda: [
-        ("solid", [crumble_ledge("solid")], 1, False),
-        ("shake", [crumble_ledge("shake", f) for f in range(2)], 16, True),
-        ("fall", [crumble_ledge("fall", f) for f in range(3)], 12, False),
-        ("gone", [crumble_ledge("gone")], 1, False),
-        ("reform", [crumble_ledge("reform", f) for f in range(3)], 8, False)],
-        note="one-way ledge (top 6 px); anchor = walk surface centre"),
     "conveyor": dict(cell=(16, 16), anchor=[8, 15], collision=[0, 8, 16, 8], rows=lambda: [
         ("run", [conveyor(f) for f in range(4)], 12, True)],
         note="solid belt (bottom half of the cell); flipped for left-running belts"),

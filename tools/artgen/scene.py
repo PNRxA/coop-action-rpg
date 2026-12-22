@@ -334,7 +334,7 @@ def scene(zone="mossgate_walk", view=(0, 4), size=(640, 360), props=True, ambien
             c = a.get("col", 0)
             tmp = Image.new("RGBA", size)
             tmp.paste(sh.crop((c * cw, a["row"] * ch, c * cw + cw, a["row"] * ch + ch)),
-                      (x * T + 8 - ax - vx, y * T + 16 - ay - vy))
+                      (x * T + 8 - ax - vx, y * T + 16 * (spec.split()[0] != "crumble") - ay - vy))
             img.alpha_composite(tmp)
     cells("front")
     if ambient:

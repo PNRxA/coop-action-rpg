@@ -29,43 +29,59 @@ def plane(s, m, col, outline=True):
     s.put(m, col)
 
 
+def calm(s):
+    """Lone pixels (no neighbour of the same colour) take the tone most of their neighbours have."""
+    a = s.rgba
+    for _ in range(2):
+        src = a.copy()
+        for y, x in zip(*np.nonzero(src[..., 3])):
+            near = [tuple(int(v) for v in src[j, i]) for j in range(max(y - 1, 0), min(y + 2, s.h))
+                    for i in range(max(x - 1, 0), min(x + 2, s.w)) if (j, i) != (y, x) and src[j, i, 3]]
+            if tuple(int(v) for v in src[y, x]) in near:
+                continue
+            near = [c for c in near if c != tuple(INK)]
+            if near:
+                a[y, x] = max(sorted(set(near)), key=near.count)
+    return s
+
+
 # --- chest -----------------------------------------------------------------------------------
 CK = {"K": INK, "1": WOOD[0], "2": WOOD[1], "3": WOOD[2], "4": WOOD[3], "5": WOOD[4], "f": GOLD[1], "g": GOLD[2],
       "h": GOLD[3], "i": GOLD[4], "y": EMBER[4], "w": EMBER[5], "o": EMBER[3], "n": hx("1c1020")}
-BOX = [                                     # 22 x 11: planks, two bands, corner irons
+BOX = [                                     # 22 x 11: gold rim, two calm planks, corner irons
     "KKKKKKKKKKKKKKKKKKKKKK",
-    "KhhihhhhhhhhhhhhhihhgK",
-    "KfgfffffffffffffffgffK",
-    "K3gh54444444444444ghfK",
-    "K3gg43333343333333ggfK",
-    "K2gg33333323333332ggfK",
-    "K1fg11111111111111fg1K",
-    "K3gg44443444444443ggfK",
-    "K2gg33332333333332ggfK",
-    "KfgfffffffffffffffgffK",
+    "KhhhhhhhhhhhhhhhhhhhhK",
+    "KffffffffffffffffffffK",
+    "Kgg4444444444444444hhK",
+    "Kgg4444444444444444hhK",
+    "Kgg3333333333333333hhK",
+    "Kgg1111111111111111hhK",
+    "Kgg3333333333333333hhK",
+    "Kgg3333333333333333hhK",
+    "Kff2222222222222222ggK",
     "KKKKKKKKKKKKKKKKKKKKKK",
 ]
 LID = [                                     # 22 x 9: barrel lid, seen from the front
     "....KKKKKKKKKKKKKK....",
-    "..KKh5555555555554hKK.",
-    ".KghiW5555W55555554hgK",
-    ".K4gh555554555555ghf3K",
-    "K34gh444443444444ghf3K",
-    "K33gg333332333333ggf2K",
-    "K22fg222221222222fgf1K",
-    "KhhihhhhhhhhhhhhhihhgK",
-    "KfgfffffffffffffffgffK",
+    "..KKhWWWWWWWWWWWWiKK..",
+    ".Kgg55555555555555iiK.",
+    ".Kgg55555555555555hhK.",
+    "Kgg4444444444444444hhK",
+    "Kgg4444444444444444hhK",
+    "Kff2222222222222222ggK",
+    "KhhhhhhhhhhhhhhhhhhhhK",
+    "KffffffffffffffffffffK",
 ]
-LOCK = [".KKKK.", "KhiihK", "KhnngK", "KgnngK", "KfggfK", ".KKKK."]
-INSIDE = [                                  # the lid thrown back: lining, bands, thick front rim
+LOCK = [".KKKK.", "KhiihK", "KhnnhK", "KgnnhK", "KggggK", ".KKKK."]
+INSIDE = [                                  # the lid thrown back: lining and a thick gold rim
     "...KKKKKKKKKKKKKKKK...",
-    ".KKhhihhhhhhhhhhihhKK.",
-    "KgfKKKKKKKKKKKKKKKKfgK",
-    "Kg12222222222222222fgK",
-    "Kg1f222222222222f21fgK",
-    "Kf1f111111111111f11ffK",
-    "Kf1f1111n111n111f11ffK",
-    "KfKnnnnnnnnnnnnnnnnKfK",
+    ".KKhhhhhhhhhhhhhhiiKK.",
+    "KggKKKKKKKKKKKKKKKKhhK",
+    "Kgg2222222222222222hhK",
+    "Kgg2222222222222222hhK",
+    "Kff1111111111111111ggK",
+    "Kff1111111111111111ggK",
+    "KffnnnnnnnnnnnnnnnnggK",
 ]
 
 
@@ -79,11 +95,11 @@ def chest(step):
         s.stamp(LID, bx, by - 9, key)
         s.stamp(LOCK, 13, by - 3, key)
         s.stamp([".cd", "bcc"], 4, 30, MK)
-        return s
+        return calm(s)
     s.stamp(BOX, bx, by - 1, key)
     if step == 0:                           # held breath: the lid sinks, light creeps out of the seam
         s.stamp(LID[:3] + LID[4:], bx, by - 8, key)
-        s.stamp(["oyyywwwyyywwwwyyyo"], bx + 2, by, key)
+        s.stamp(["yywwwwwwwwwwwwwwyy"], bx + 2, by, key)
         s.stamp(LOCK, 13, by - 1, key)
     elif step == 1:                         # pop: the lid is thrown clear of the box
         s.put(s.rect(8, 14, 23, 21), GOLD[3])
@@ -93,15 +109,13 @@ def chest(step):
         s.stamp(LOCK, 13, 12, key)
         s.stamp(["iwwwwwwwwwwwwwwwwi"], bx + 2, by, {"i": GOLD[4], "w": GOLD[5]})
     else:                                   # swung back: overshoot (taller), then settled
-        top = {2: 8, 3: 11, "open": 10}[step]
+        top = {2: 6, 3: 9, "open": 8}[step]
         n_mid = by - top - 7
         lid = [INSIDE[0], INSIDE[1], INSIDE[2], INSIDE[3], *([INSIDE[4]] * (n_mid - 2)), *INSIDE[5:7], *INSIDE[6:]]
         s.stamp(lid[:by - top], bx, top, key)
         if step == "open":
             s.put(s.rect(7, 21, 24, 22), CK["n"])
             s.put(s.rect(6, 23, 25, 23), GOLD[3])
-            s.stamp(["ih", "gh"], 10, 21, key)
-            s.stamp(["hi"], 19, 22, key)
         else:                               # shafts of light fanning out of the box
             full = step == 2
             reach = 12 if full else 15
@@ -112,52 +126,58 @@ def chest(step):
             s.put(s.blob([(7, 22.8), (10, 19.6), (16, 18.4), (22, 19.6), (25, 22.8), (16, 23.6)]) & s.rect(7, 0, 24, 22),
                   GOLD[4])
             s.stamp([".iiwwwwwwwwwwwwii.", "iwwwwwwwwwwwwwwwwi"], bx + 2, by - 1, {"i": GOLD[4], "w": GOLD[5]})
-            for x, y in (((8, 5), (16, 3), (24, 6)) if full else ((7, 6), (25, 8))):
+            for x, y in (((8, 4), (16, 2), (24, 4)) if full else ((8, 5), (24, 6))):
                 s.stamp([".i.", "iwi", ".i."], x - 1, y - 1, {"i": GOLD[4], "w": GOLD[5]})
     s.stamp([".cd", "bcc"], 4, 30, MK)
-    return s
+    return calm(s)
 
 
 # --- stone supports and flames ---------------------------------------------------------------
-SK = {"K": INK, "1": STONE[1], "2": STONE[2], "3": STONE[3], "4": STONE[4], **{k: MK[k] for k in "abcd"},
-      "f": GOLD[1], "g": GOLD[2], "h": GOLD[3], "i": GOLD[4]}
-PLINTH = [                                  # 26 x 7
+SK = {"K": INK, "1": STONE[1], "2": STONE[2], "3": STONE[3], "4": STONE[4], **{k: MK[k] for k in "abcd"}}
+BRASS = {"f": GOLD[1], "g": GOLD[2], "h": GOLD[3], "i": GOLD[4]}
+TARNISH = {"f": hx("2e1c30"), "g": hx("553640"), "h": hx("7d5440"), "i": hx("a07048")}     # the light is out
+PLINTH = [                                  # 26 x 7: two worn steps, moss on the lit corner
     "....KKKKKKKKKKKKKKKKKK....",
-    "...K33444443444444433K....",
-    "...K12222222122222221K....",
+    "...K333444444444444444K...",
+    "...K111111111111111111K...",
     ".KKKKKKKKKKKKKKKKKKKKKKKK.",
-    "K3344444434444444444443cdK",
-    "Kcd22222212222222221222bcK",
-    "KbccaKKKKKKKKKKKKKKKKKKabK",
+    "K3334444444444444444dddddK",
+    "K1112222222222222222cccccK",
+    "KKKKKKKKKKKKKKKKKKKKKKbbKK",
 ]
+RUNE_CUP = ["##..##", "##..##", ".####.", "..##..", "..##.."]
+RUNE_EYE = ["..##..", ".####.", "##..##", ".####.", "..##.."]
 
 
-def flame(s, cx, base, h, f, core, wide=1.0):
-    """Teal fire of six frames: the root swells, the tip whips one step later, a tongue breaks off."""
+def flame(s, cx, base, h, f, tones, wide=1.0):
+    """Fire of six frames: the root swells, the tip whips one step later, sparks break off.
+    tones: four colours, rim to heart."""
     sway = [0.0, 1.0, 1.5, 0.3, -1.2, -1.0][f]
     lag = [-1.0, 0.0, 1.0, 1.5, 0.3, -1.2][f]
-    hh = h + [0, 1.4, 2.0, 0.6, -1.0, -0.6][f]
-    w = (5.2 + [0.4, 0, -0.4, -0.2, 0.2, 0.6][f]) * wide
+    hh = h + [0, 1.2, 1.6, 0.6, -1.0, -0.6][f]
+    w = (5.2 + [0.4, 0, -0.3, -0.2, 0.2, 0.5][f]) * wide
 
-    def shape(k, kh, dx=0.0):
+    def shape(k, kh):
         ww, t = w * k, hh * kh
-        return s.blob([(cx - ww * 0.55, base), (cx - ww, base - t * 0.25), (cx - ww * 0.55 + sway * 0.4, base - t * 0.55),
-                       (cx + lag * 1.4 + dx, base - t), (cx + ww * 0.45 + sway * 0.8, base - t * 0.52),
-                       (cx + ww, base - t * 0.22), (cx + ww * 0.55, base)])
-    s.put(shape(1.0, 1.0), TEAL[2])
-    s.put(shape(0.78, 0.82), TEAL[3])
-    s.put(shape(0.55, 0.58), core[0])
-    s.put(shape(0.34, 0.36), core[1])
-    # sparks: a steady stream that rises two pixels a frame
-    for k in range(3):
+        return s.blob([(cx - ww * 0.6, base), (cx - ww, base - t * 0.25), (cx - ww * 0.55 + sway * 0.4, base - t * 0.55),
+                       (cx + lag * 1.4, base - t), (cx + ww * 0.45 + sway * 0.8, base - t * 0.52),
+                       (cx + ww, base - t * 0.22), (cx + ww * 0.6, base)])
+    for col, k, kh in zip(tones, (1.0, 0.82, 0.62, 0.4), (1.0, 0.85, 0.66, 0.42)):
+        s.put(shape(k, kh), col)
+    for k in range(3):                      # a steady stream, two pixels a frame
         t = (f + k * 2) % 6
-        x = cx + (-4, 5, 1)[k] + (sway * 0.6 if t > 2 else 0)
-        y = base - hh * 0.55 - t * 2
+        x = cx + (-6, 7, -3)[k] + (sway * 0.6 if t > 2 else 0)
+        y = base - hh * 0.45 - t * 2
         if y > 1.5:
-            s.put(s.px((x, y), (x, y + 1)) & ~s.alpha, TEAL[4] if t < 4 else TEAL[3])
+            s.put(s.px((x, y), (x, y + 1)) & ~s.alpha, tones[2])
 
 
-RUNES = [["#.#", "###", ".#.", ".#."], ["##.", ".#.", ".##", ".#."], [".#.", "#.#", ".#."]]
+def halo(s, cx, cy, rx, ry, f, outer, inner):
+    """Two flat translucent bands behind everything drawn so far; they breathe by a pixel."""
+    k = (0, 0, 1, 1, 0, 0)[f]
+    empty = ~s.alpha
+    s.put(s.ell(cx, cy, rx - 1 + k, ry - 1 + k) & empty, outer)
+    s.put(s.ell(cx, cy + 0.5, rx - 5 + k, ry - 4 + k) & empty, inner)
 
 
 def grounded(s):
@@ -173,87 +193,78 @@ def rune(s, art, x, y, lit):
     s.put(m, TEAL[4] if lit else STONE[0])
 
 
+def block(s, x0, y0, x1, y1):
+    """One shaft stone: a flat face, a lit top edge and right side, a dark back and foot."""
+    ring(s, s.rect(x0, y0, x1, y1))
+    s.put(s.rect(x0, y0, x1, y1), STONE[2])
+    s.put(s.rect(x1, y0, x1, y1) | s.rect(x0 + 1, y0, x1, y0), STONE[3])
+    s.put(s.rect(x0, y0, x0, y1) | s.rect(x0, y1, x1 - 1, y1), STONE[1])
+
+
 def shrine(f=None):
-    """A chipped waystone carrying a wide votive bowl. f: flame frame, None = cold."""
+    """A waystone carrying a wide votive bowl. f: flame frame, None = cold."""
     lit = f is not None
     s = Spr(32, 48)
+    block(s, 10, 32, 21, 39)
+    block(s, 11, 23, 20, 30)
     s.stamp(PLINTH, 3, 40, SK)
-    # shaft: three blocks, each a front plane with a lit top edge, a dark back edge and a step
-    for x0, y0, x1, y1 in ((10, 34, 21, 40), (11, 28, 20, 33), (11, 22, 21, 27)):
-        m = s.rect(x0, y0, x1, y1)
-        ring(s, m & s.rect(0, 0, 31, 39))
-        s.put(m, STONE[2])
-        s.put(s.rect(x0, y0, x0 + 1, y1), STONE[1])
-        s.put(s.rect(x1 - 1, y0, x1, y1), STONE[3])
-        s.put(s.rect(x0 + 1, y0, x1, y0), STONE[3])
-        s.put(s.rect(x0, y1, x1, y1), STONE[1])
-    s.put(s.rect(10, 40, 21, 40), INK)
-    s.stamp(["44", "4."], 20, 22, SK)
-    s.stamp(["K0", "1K"], 21, 32, {"K": INK, "0": INK, "1": STONE[1]})
-    for i, y in enumerate((23, 29, 35)):
-        rune(s, RUNES[i], 14 + (i == 2), y, lit)
-    # bowl
+    rune(s, RUNE_CUP, 13, 25, lit)
+    rune(s, RUNE_EYE, 13, 33, lit)
     s.stamp([
-        "KKKKKKKKKKKKKKKKKKKKKK",
-        "KghiiihhhhhhhhhhhihhgK",
-        "KffgggggggggggggggggfK",
-        ".KKfghhghhhghhhghhfKK.",
-        "...KfggggggggggggfK...",
-        "....KKffffffffffKK....",
-        "......KKKKKKKKKK......"], 5, 16, SK)
-    # moss down one side
-    s.stamp([".cd.", "bccd", "abcb", ".ab.", ".a.."], 7, 19, MK)
-    s.stamp(["cd", "bc", "ab", ".a"], 10, 34, MK)
+        "KKKKKKKKKKKKKKKKKKKKKKKK",
+        "KhhhhhhhhhhhhhhiiiiiiiiK",
+        "KggggggggggggggggghhhhhK",
+        ".KKffffggggggggggggggKK.",
+        "...KffffffffffffffffK...",
+        "....KKKKKKKKKKKKKKKK...."], 4, 17, {"K": INK, **(BRASS if lit else TARNISH)})
+    s.stamp(["ddc.", "bccc", "bbcb", ".bb.", ".bb."], 5, 19, MK)
     if lit:
-        s.put(s.rect(8, 16, 23, 16), TEAL[3])
-        flame(s, 16, 17, 12.5, f, (TEAL[4], TEAL[5]), 1.15)
-        s.put(s.rect(6, 17, 25, 17) & s.px(*[(x, 17) for x in range(9, 23)]), GOLD[4])
-    else:
-        s.stamp([".11.1..", "1221211"], 12, 15, {"1": STONE[0], "2": STONE[1]})
-    return grounded(s)
+        s.put(s.rect(7, 17, 24, 17), TEAL[4])
+        s.put(s.rect(8, 18, 23, 18), GOLD[5])
+        flame(s, 16, 18, 14.6, f, TEAL[2:6], 1.45)
+        halo(s, 16, 12.5, 14, 12.5, f, (*TEAL[3][:3], 56), (*TEAL[4][:3], 84))
+    else:                                   # burnt out: a heap of ash
+        s.stamp(["...1111...", ".11112211."], 11, 16, {"1": STONE[0], "2": STONE[1]})
+    return grounded(calm(s))
 
 
 def waypoint(f=None):
     """The travel beacon: a tall brass lantern cage on a slim post. f: flame frame, None = cold."""
     lit = f is not None
     s = Spr(32, 48)
+    metal = {"K": INK, **(BRASS if lit else TARNISH)}
+    block(s, 11, 30, 20, 39)
     s.stamp(PLINTH, 3, 40, SK)
-    m = s.poly([(12, 28), (20, 28), (21, 40), (11, 40)])
-    ring(s, m & s.rect(0, 0, 31, 39))
-    s.put(m, STONE[2])
-    s.put(m & ~R.shift(R.shift(m, 1, 0), 1, 0), STONE[1])
-    s.put(m & ~R.shift(R.shift(m, -1, 0), -1, 0), STONE[3])
-    s.put(s.rect(11, 34, 20, 34) & m, STONE[1])
-    s.put(s.rect(12, 35, 20, 35) & m, STONE[3])
-    s.put(s.rect(9, 40, 22, 40), INK)
-    rune(s, RUNES[2], 15, 30, lit)
-    rune(s, RUNES[1], 15, 36, lit)
+    rune(s, RUNE_EYE, 13, 32, lit)
+    cage = s.ell(16, 17, 10.4, 11.4) & ~s.ell(16, 17, 8.4, 10) & s.rect(0, 7, 31, 24)
+    s.put(R.dilate(cage) & ~cage & ~s.ell(16, 17, 8.4, 10), INK)
+    s.put(cage, metal["g"])
+    s.put(cage & s.rect(16, 0, 31, 31), metal["h"])
     if lit:
-        flame(s, 16, 24, 15, f, (EMBER[4], EMBER[5]), 0.95)
-    # cage: two bowed bars, a crown and a ring
-    for pts in ([(8, 23), (7, 17), (9, 11), (15, 7)], [(24, 23), (25, 17), (23, 11), (17, 7)]):
-        bar = s.line(*[(int(round(x - 0.01)), int(round(y))) for x, y in kit.spline(pts, closed=False, steps=6)])
-        s.put(R.dilate(bar) & ~bar & ~s.rect(9, 9, 22, 23), INK)
-        s.put(bar, GOLD[3] if pts[0][0] > 16 else GOLD[2])
+        flame(s, 16, 25, 15.2, f, (TEAL[2], TEAL[3], EMBER[4], EMBER[5]), 1.2)
+        s.put(cage & s.rect(0, 0, 15, 31), metal["g"])
+        s.put(cage & s.rect(16, 0, 31, 31), metal["h"])
     s.stamp([
-        "...KKK...",
-        "..KhihK..",
-        "..KiKhK..",
-        "..KhhgK..",
-        "KKKghgKKK",
-        "KhiihhhgK",
-        "KKfggggKK",
-        "..KKKKK.."], 12, 1, SK)
+        "...KKKK...",
+        "..KhhiiK..",
+        "..KgKKhK..",
+        "..KgKKhK..",
+        "KKKghhhKKK",
+        "KgghhhhiiK",
+        "KKffffffKK"], 11, 1, metal)
     s.stamp([
-        "KKKKKKKKKKKKKKKKKKKK",
-        "KghiihhhhhhhhhhihhgK",
-        "KKffggghggghggggffKK",
-        "..KKffgggggggffKK...",
-        "....KKKKKKKKKKK....."], 6, 23, SK)
-    if not lit:
-        s.stamp([".121.", "12221"], 13, 21, {"1": STONE[0], "2": STONE[1]})
-    s.stamp(["cd.", "bcd", "ab."], 10, 37, MK)
-    return grounded(s)
+        "KKKKKKKKKKKKKKKKKKKKKK",
+        "KhhhhhhhhhhhhhiiiiiiiK",
+        "KgggggggggggggggghhhhK",
+        ".KKffffffffffffffffKK.",
+        "...KKKKKKKKKKKKKKKK..."], 5, 24, metal)
+    if lit:
+        s.put(s.rect(10, 24, 21, 24), EMBER[5])
+        s.put(s.rect(8, 25, 23, 25), GOLD[5])
+        halo(s, 16, 15, 14, 14, f, (*TEAL[3][:3], 50), (*TEAL[4][:3], 76))
+    else:
+        s.stamp(["..1111..", ".1111221"], 12, 22, {"1": STONE[0], "2": STONE[1]})
+    return grounded(calm(s))
 
 
 # --- breakables ------------------------------------------------------------------------------
@@ -323,14 +334,14 @@ def pot(f=0):
     s = Spr(32)
     if f == 0:
         s.stamp(POT, 9, 16, POT_KEY)
-        return s
+        return calm(s)
     if f == 1:                              # the blow: jar shoved, split open, light through the cracks
         s.stamp(POT, 10, 16, POT_KEY)
         s.stamp(["..w...", ".ww..w", "..ww.w", "...www", "..ww..", ".ww...", "..w...", "..w..."], 14, 20,
                 {"w": BONE[5]})
         s.stamp(["K.", ".K", "K."], 19, 20, {"K": INK})
         s.stamp(["w..w", ".ww.", ".ww.", "w..w"], 5, 21, {"w": BONE[4]})
-        return s
+        return calm(s)
     if f == 2:
         dust(s, [(9, 27.5, 4), (23, 27.5, 4), (13, 29, 3), (19, 29, 3)])
     elif f == 3:
@@ -340,7 +351,7 @@ def pot(f=0):
         x, y, a = path[f - 2]
         band = ([(-4, -0.7), (4, -0.7), (4, 0.8), (-4, 0.8)], BONE[3]) if k in (1, 2) else None
         chunk(s, pts, x, y, a, tones, band, 1)
-    return s
+    return calm(s)
 
 
 CRATE = [                                   # 18 x 17: frame, three planks, one brace
@@ -380,14 +391,14 @@ def crate(f=0):
     s = Spr(32)
     if f == 0:
         s.stamp(CRATE, 7, 15, CRATE_KEY)
-        return s
+        return calm(s)
     if f == 1:
         s.stamp(CRATE, 8, 15, CRATE_KEY)
         s.stamp(["..n......", ".nn...n..", "..nn.nn..", "...nnn...", "..nn.nn..", ".nn...n..", "..n......"], 12, 20,
                 {"n": INK})
         s.stamp(["w..w", ".ww.", ".ww.", "w..w"], 5, 20, {"w": BONE[4]})
         s.put(s.rect(10, 15, 13, 15), 0)
-        return s
+        return calm(s)
     if f == 2:
         dust(s, [(7, 28, 3.6), (25, 28, 3.6), (4.5, 25, 1.8), (27, 25, 1.8)])
     elif f == 3:
@@ -396,66 +407,53 @@ def crate(f=0):
         x, y, a = path[f - 2]
         grain = ([(-5, -0.2), (3, -0.2), (3, 0.7), (-5, 0.7)], WOOD[2]) if k != 2 else None
         chunk(s, pts, x, y, a, (WOOD[1], WOOD[3], WOOD[4]), grain, 1)
-    return s
+    return calm(s)
 
 
 # --- signpost and lever ----------------------------------------------------------------------
 def signpost():
+    """One big arrow board on a post: two calm planks, two carved lines."""
     s = Spr(32)
-    s.stamp([
-        "..............KKKK..............",
-        ".............K5543K.............",
-        "...KKKKKKKKKKK4432KKKKKKK.......",
-        "..K66555655555555565555556K.....",
-        "..K54444444445444444444444KK....",
-        "...K443444444444444344444444K...",
-        "...K4333311331313113113344444K..",
-        "..K44333333333333333333333333K..",
-        "..K4j3331131113113113333333K....",
-        "..K3332222332222222333322KK.....",
-        "..K222222222222222222222K.......",
-        "...KKKKKKKKKKK3221KKKKKK........",
-        ".............K4321K.............",
-        ".............K4321K.............",
-        ".............K4321K.............",
-        ".............K4331K.............",
-        ".............K4321K.............",
-        ".............K4221K.............",
-        ".............K4321K.............",
-        ".............K4321K.............",
-        "..........c..K4321K..d..........",
-        ".........cd..K3321K.cd..........",
-        "........bcc.cK4321Kbcc.d........",
-        ".......KbccbccKKKKbccbdcK......."], 0, 8,
-            {**CRATE_KEY, **{k: MK[k] for k in "abcd"}})
-    s.stamp([".cddc...", "bccccdc.", ".ab.bcb.", "..a..a.."], 3, 10, MK)
-    return s
+    post = s.rect(13, 6, 18, 31)
+    ring(s, post)
+    s.put(post, WOOD[2])
+    s.put(s.rect(13, 6, 14, 31), WOOD[1])
+    s.put(s.rect(17, 6, 18, 31), WOOD[3])
+    s.put(s.rect(14, 6, 18, 6), WOOD[4])
+    board = s.poly([(2, 9), (23, 9), (30, 15), (23, 21), (2, 21), (3.4, 15)])
+    ring(s, board)
+    s.put(board, WOOD[3])
+    s.put(board & s.rect(0, 0, 31, 14), WOOD[4])
+    s.put(board & s.rect(0, 0, 31, 9), WOOD_HI)
+    s.put(board & s.rect(0, 15, 31, 15), WOOD[1])
+    s.put(board & s.rect(0, 20, 31, 20), WOOD[2])
+    s.put(s.rect(7, 12, 20, 12) | s.rect(7, 18, 16, 18), WOOD[1])
+    s.stamp(["..dddd..", "ccccccc.", "cbbbbbb.", "bbb.bb.."], 2, 8, MK)
+    s.stamp(["..c......", ".cc....c.", ".bcc..cc.", "bbcc.ccbb"], 7, 28, MK)
+    s.stamp([".c..", "cc..", "bcb."], 19, 29, MK)
+    return calm(s)
 
 
-def lever(deg, on, squash=0):
+def lever(deg, on):
     """deg: lean of the handle from upright (+ = right)."""
     s = Spr(16)
     a = math.radians(deg)
     px_, py = 8.0, 11.0
-    tx, ty = px_ + 6.4 * kit.sin(a), py - 6.4 * kit.cos(a)
-    m = s.limb([(px_, py), (tx, ty)], 1.05, 0.9)
+    tx, ty = px_ + 6.2 * kit.sin(a), py - 6.2 * kit.cos(a)
+    m = s.limb([(px_, py), (tx, ty)], 1.0)
     ring(s, m)
     s.put(m, STEEL[3])
-    s.put(m & ~R.shift(m, -1, 0), STEEL[4])
-    s.put(m & ~R.shift(m, 1, 0), STEEL[2])
-    r = (TEAL, (2, 3, 4)) if on else (EMBER, (1, 2, 3))
-    cx, cy = int(round(tx)), int(round(ty))
-    k = {"K": INK, "1": r[0][r[1][0]], "2": r[0][r[1][1]], "3": r[0][r[1][2]]}
-    s.stamp(["..KK..", ".K33K.", "K2333K", "K1223K", ".K12K.", "..KK.."], max(1, min(9, cx - 3)), max(1, cy - 3), k)
-    base = [
+    r = TEAL[2:5] if on else EMBER[1:4]
+    s.stamp(["..KKK..", ".K333K.", "K22333K", "K11222K", ".K111K.", "..KKK.."],
+            max(1, min(8, int(round(tx)) - 3)), max(1, int(round(ty)) - 3),
+            {"K": INK, "1": r[0], "2": r[1], "3": r[2]})
+    s.stamp([
         "..KKKKKKKK..",
-        ".K44KKKK43K.",
-        "K3322222233K",
-        "K12L2222L21K"]
-    s.stamp(base, 2, 10 + squash, {**SK, "L": TEAL[3] if on else STONE[0]})
-    if not squash:
-        s.stamp(["KKKKKKKKKKKK"], 2, 14, SK)
-    return s
+        ".K33444444K.",
+        "K2222LL2222K",
+        "K1111LL1111K",
+        "KKKKKKKKKKKK"], 2, 10, {**SK, "L": TEAL[4] if on else STONE[0]})
+    return calm(s)
 
 
 PROPS = {

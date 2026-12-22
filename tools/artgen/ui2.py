@@ -462,7 +462,7 @@ def menu_background(root):
     heavy vignette leaving the centre-left clear for menu buttons."""
     import os
     from PIL import Image
-    import props
+    from redraw import ruins_props
     far = np.array(Image.open(os.path.join(root, "backgrounds", "ruins_bg_far.png")).convert("RGBA")).astype(np.float32)
     mid = np.array(Image.open(os.path.join(root, "backgrounds", "ruins_bg_mid.png")).convert("RGBA")).astype(np.float32)
     img = far.copy()
@@ -474,7 +474,7 @@ def menu_background(root):
     ledge = (Y > 270 + 20 * np.sin(X / 47.0) - np.clip((X - 360) * 0.25, 0, 60)) & (X > 300)
     ledge |= Y > 330 + 6 * np.sin(X / 23.0)
     img[ledge, :3] = np.array(hx("120e1c")[:3])
-    shrine = props.shrine(True, 2).astype(np.float32)
+    shrine = ruins_props.shrine(2).rgba.astype(np.float32)
     sx, sy = 520, int(270 + 20 * np.sin(520 / 47.0) - 40) - 46
     sh = shrine[..., 3:4] / 255.0
     img[sy:sy + 48, sx:sx + 32, :3] = shrine[..., :3] * sh + img[sy:sy + 48, sx:sx + 32, :3] * (1 - sh)

@@ -42,7 +42,7 @@ A biome added on another branch is owned by the session that adds it.
 | Parallax | 3 | 12 |
 | Enemies | 2 | 14 |
 | Bosses | 1 | 3 |
-| Props | 6 | 50 |
+| Props | 12 | 50 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
@@ -112,12 +112,12 @@ A biome added on another branch is owned by the session that adds it.
 | --- | --- | --- | --- |
 | chest | 6 frames | **done** | foundation |
 | checkpoint_shrine | 7 frames | **done** | foundation |
-| gate | 7 frames | todo | foundation |
+| gate | 7 frames | **done** | foundation |
 | breakables | 12 frames | **done** | foundation |
-| spikes | 7 frames | todo | foundation |
-| moving_platform | 2 frames | todo | foundation |
-| coin_drop | 6 frames | todo | foundation |
-| potion_drop | 12 frames | todo | foundation |
+| spikes | 7 frames | **done** | foundation |
+| moving_platform | 2 frames | **done** | foundation |
+| coin_drop | 6 frames | **done** | foundation |
+| potion_drop | 12 frames | **done** | foundation |
 | merchant | 4 frames | todo | people |
 | signpost | 1 frames | **done** | foundation |
 | lever | 5 frames | **done** | foundation |
@@ -127,7 +127,7 @@ A biome added on another branch is owned by the session that adds it.
 | waypoint | 7 frames | **done** | foundation |
 | steam_vent | 7 frames | todo | cinderworks |
 | steam_column | 4 frames | todo | cinderworks |
-| crumble_ledge | 10 frames | todo | foundation |
+| crumble_ledge | 10 frames | **done** | foundation |
 | conveyor | 4 frames | todo | cinderworks |
 | furnace | 4 frames | todo | cinderworks |
 | anvil_stack | 1 frames | todo | cinderworks |
