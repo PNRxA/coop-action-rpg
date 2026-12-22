@@ -24,6 +24,7 @@ made from generated art (`tools/artgen/ui.py`, `ui2.py`, `ui_kit.py` -> `godot/a
 | Toast (`kit/toast.png`) | `ToastPanel` | "this happened": level-ups, the world-event tracker and results |
 | Hint card (`kit/hint.png`) | `HintPanel`, `HintLabel` | "learn this": onboarding hints (teal, never gold) |
 | HUD strip (`kit/hud_strip.png`) | `HudStrip`, `HudPanel`, `FeedLabel` | translucent backing for HUD text over the world (quest tracker, party list, feed, map names) |
+| Prompt strip (`kit/prompt.png`, else the HUD strip) | `PromptPanel` via `glyphs::prompt_panel` | the backing of a prompt over the world ("[W] talk to ...", the gathering checks) |
 | Scrollbar (`kit/scroll_*.png`) | `VScrollBar` / `HScrollBar` | every scroll container |
 | Focus ring (`kit/focus.png`) | `focus` of buttons, tabs, rows | keyboard / gamepad focus; brighter corners so it reads without colour |
 | Tooltip (`tooltip.png`) | `TooltipPanel`, `TooltipLabel` | mouse tooltips |

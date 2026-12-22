@@ -72,12 +72,13 @@ const NINE_SLICE_MARGIN: f32 = 6.0;
 
 /// The UI kit (`tools/artgen/ui_kit.py`, `assets/ui/kit/kit.json`): 9-slice pieces with their
 /// `[left, top, right, bottom]` margins. Rules for using them: `docs/UI.md`.
-const KIT: [(&str, [f32; 4]); 11] = [
+const KIT: [(&str, [f32; 4]); 12] = [
     ("row_normal", [4.0; 4]),
     ("row_hover", [4.0; 4]),
     ("row_selected", [4.0; 4]),
     ("inset", [4.0; 4]),
     ("hud_strip", [3.0; 4]),
+    ("prompt", [3.0; 4]),
     ("toast", [5.0; 4]),
     ("hint", [6.0; 4]),
     ("scroll_track", [2.0, 3.0, 2.0, 3.0]),
@@ -269,6 +270,14 @@ fn apply_access(t: &mut Gd<Theme>) {
         );
         t.set_stylebox("panel", "HudPanel", &strip);
         t.set_stylebox("panel", "HudStrip", &strip);
+        let mut prompt = solid(
+            Color::from_rgba(0.0, 0.0, 0.02, 0.92),
+            Color::TRANSPARENT_BLACK,
+            0,
+            1.0,
+        );
+        prompt_margins(&mut prompt);
+        t.set_stylebox("panel", "PromptPanel", &prompt);
         let feed = solid(
             Color::from_rgba(0.0, 0.0, 0.02, 0.92),
             Color::TRANSPARENT_BLACK,
@@ -559,6 +568,14 @@ fn nine_slice_m(path: &str, modulate: Color, margin: f32) -> Option<Gd<StyleBox>
     Some(s.upcast())
 }
 
+/// Content margins of `PromptPanel` (a prompt is one key cap high, so the strip hugs it).
+fn prompt_margins(s: &mut Gd<StyleBox>) {
+    s.set_content_margin(godot::builtin::Side::LEFT, 4.0);
+    s.set_content_margin(godot::builtin::Side::RIGHT, 4.0);
+    s.set_content_margin(godot::builtin::Side::TOP, 1.0);
+    s.set_content_margin(godot::builtin::Side::BOTTOM, 1.0);
+}
+
 fn build_theme() -> Gd<Theme> {
     let mut t = Theme::new_gd();
     t.set_default_font_size(FONT);
@@ -743,6 +760,18 @@ fn build_theme() -> Gd<Theme> {
         t.set_type_variation(name, "PanelContainer");
         t.set_stylebox("panel", name, &kit_or(piece, bg, border, m));
     }
+    // The interaction prompt over the world (`glyphs::prompt_panel`): the HUD strip, tighter.
+    t.set_type_variation("PromptPanel", "PanelContainer");
+    let mut prompt = kit("prompt").unwrap_or_else(|| {
+        kit_or(
+            "hud_strip",
+            Color::from_rgba(0.03, 0.02, 0.06, 0.55),
+            Color::TRANSPARENT_BLACK,
+            2.0,
+        )
+    });
+    prompt_margins(&mut prompt);
+    t.set_stylebox("panel", "PromptPanel", &prompt);
     // A label on the HUD strip (feed lines).
     t.set_type_variation("FeedLabel", "Label");
     t.set_stylebox(

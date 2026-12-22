@@ -177,6 +177,24 @@ pub struct TravelCheck {
 }
 
 /// Why "travel to player" isn't possible right now (a short reason for the toast), or Ok.
+/// In a fight: a boss encounter runs in our zone, or we took or landed a hit moments ago.
+pub fn in_fight(boss_fight: bool, since_combat: f32) -> bool {
+    boss_fight || since_combat < TRAVEL_COMBAT_LOCK
+}
+
+/// Why trading waits right now (`None`: go ahead). While it does, other players are no Up
+/// target (no "trade with ..." prompt, Up does nothing to them) and the Party window's trade
+/// says this line: a trade window would stop a player mid-fight.
+pub fn trade_wait(trial_running: bool, in_fight: bool) -> Option<&'static str> {
+    if trial_running {
+        Some("Trade after the trial")
+    } else if in_fight {
+        Some("Trade after the fight")
+    } else {
+        None
+    }
+}
+
 /// Waypoint rules, sensibly: anywhere outside a fight, to wherever a party member is (you land
 /// next to them, like the waypoint menu's "travel to ally"), but not out of a sealed boss
 /// arena, not while down, not straight out of combat, and with a cooldown.
@@ -259,6 +277,24 @@ mod tests {
             "the old 'go' ping shows as 'here'"
         );
         assert_eq!(ping_kind(77).name, "Here");
+    }
+
+    #[test]
+    fn trading_waits_for_trials_bosses_and_fights() {
+        // Nothing going on (a fresh session's last fight is long ago).
+        assert!(!in_fight(false, 100.0));
+        assert_eq!(trade_wait(false, false), None);
+        // A boss encounter counts however long ago the last blow was.
+        assert!(in_fight(true, 100.0));
+        // A blow given or taken counts for the same time as for travel.
+        assert!(in_fight(false, 0.0));
+        assert!(in_fight(false, TRAVEL_COMBAT_LOCK - 0.1));
+        assert!(!in_fight(false, TRAVEL_COMBAT_LOCK));
+        assert!(trade_wait(false, true).is_some_and(|w| w.contains("fight")));
+        // The trial's line wins: a trial is a fight too.
+        for f in [false, true] {
+            assert!(trade_wait(true, f).is_some_and(|w| w.contains("trial")));
+        }
     }
 
     #[test]

@@ -24,6 +24,7 @@ use godot::prelude::*;
 use super::{Game, Session};
 use crate::logic::items::Item;
 use crate::logic::loot::Drop;
+use crate::logic::party;
 use crate::logic::trade::{self, Out, Phase, Trade};
 use crate::nodes::audio;
 use crate::nodes::theme;
@@ -220,13 +221,25 @@ fn send_out(s: &Session, to: PlayerId, out: Out) {
     send_step(s, to, step);
 }
 
+impl Session {
+    /// Why trading waits (a running trial, a boss encounter, a fight); `None` when it may
+    /// start. One rule for the "trade with ..." prompt, its Up press and the Party window.
+    pub(super) fn trade_wait(&self) -> Option<&'static str> {
+        let since = self.time - self.combat.last_fight_t;
+        party::trade_wait(
+            self.trials.running(),
+            party::in_fight(self.enc.boss_active, since),
+        )
+    }
+}
+
 impl Game {
     /// Ask `who` (in our zone) to trade.
     pub(super) fn trade_request(&mut self, s: &mut Session, who: PlayerId) {
-        if s.trials.running() {
-            // (The Party window's trade too: not while a trial runs here.)
-            s.toast("Trade after the trial");
-            godot_print!("[trade] not during a running trial");
+        if let Some(why) = s.trade_wait() {
+            // (The Party window's trade too: not while a trial or a fight is on.)
+            s.toast(why);
+            godot_print!("[trade] not now: {why}");
             return;
         }
         if s.coop.trade.trade.as_ref().is_some_and(Trade::is_live) {

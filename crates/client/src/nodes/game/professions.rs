@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 
 use coop_protocol::{ClientMsg, GameEvent, PlayerId};
 use godot::classes::{
-    CanvasLayer, ColorRect, Control, HBoxContainer, Input, Label, Line2D, Node2D, Sprite2D,
-    TextureRect, VBoxContainer,
+    CanvasLayer, ColorRect, Control, HBoxContainer, Input, Label, Line2D, Node2D, PanelContainer,
+    Sprite2D, TextureRect, VBoxContainer,
 };
 use godot::prelude::*;
 
@@ -100,6 +100,8 @@ struct GameView {
     fill: Gd<ColorRect>,
     info: Gd<Label>,
     prompts: Gd<VBoxContainer>,
+    /// The backing around `prompts`.
+    prompt_panel: Gd<PanelContainer>,
     prompt_key: String,
 }
 
@@ -171,9 +173,11 @@ impl GameView {
         theme::use_outline_font(&mut info);
         root.add_child(&info);
         let mut prompts = VBoxContainer::new_alloc();
-        prompts.set_position(Vector2::new(x0 - 6.0, -19.0));
         prompts.add_theme_constant_override("separation", 1);
-        root.add_child(&prompts);
+        let mut prompt_panel = glyphs::prompt_panel(&prompts);
+        theme::apply(&mut prompt_panel);
+        prompt_panel.set_visible(false);
+        root.add_child(&prompt_panel);
         Self {
             root,
             bar,
@@ -183,6 +187,7 @@ impl GameView {
             fill,
             info,
             prompts,
+            prompt_panel,
             prompt_key: String::new(),
         }
     }
@@ -195,6 +200,8 @@ impl GameView {
         }
         self.prompt_key = key;
         for mut c in self.prompts.get_children().iter_shared() {
+            // Out of the box at once, so the backing below is sized for the new lines only.
+            self.prompts.remove_child(&c);
             c.queue_free();
         }
         for (action, text) in lines {
@@ -215,8 +222,10 @@ impl GameView {
             self.prompts.add_child(&row);
         }
         let n = lines.len() as f32;
-        self.prompts
-            .set_position(Vector2::new(-BAR_W / 2.0 - 6.0, -4.0 - 15.0 * n));
+        self.prompt_panel.set_visible(!lines.is_empty());
+        self.prompt_panel
+            .set_position(Vector2::new(-BAR_W / 2.0 - 10.0, -6.0 - 15.0 * n));
+        self.prompt_panel.reset_size();
     }
 
     fn show(&mut self, v: View) {
