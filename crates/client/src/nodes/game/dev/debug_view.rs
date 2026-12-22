@@ -518,6 +518,9 @@ impl Game {
             let c = if shot.p.friendly { GREEN } else { ORANGE };
             pen.rect(shot.p.rect(), c, if shot.p.live() { 0.4 } else { 0.0 });
         }
+        for (r, mine) in s.ranged.flying() {
+            pen.rect(r, if mine { WHITE } else { BLUE }, 0.4);
+        }
     }
 
     fn draw_ai(s: &Session, pen: &mut Pen) {

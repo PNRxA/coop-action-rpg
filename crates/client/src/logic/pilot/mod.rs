@@ -174,6 +174,8 @@ pub struct View {
     pub potions: u32,
     /// The side slash's reach (px past the feet).
     pub reach: f32,
+    /// The wielded ranged weapon (`None`: it swings): quiver, draw.
+    pub ranged: Option<super::ranged::Wielded>,
     /// Swinging now (a press would only be buffered).
     pub swinging: bool,
     pub foes: Vec<Foe>,
@@ -229,6 +231,8 @@ pub struct Keys {
     pub down: bool,
     pub jump: bool,
     pub attack: bool,
+    /// Feet planted, the direction keys only aim (ranged weapons).
+    pub aim: bool,
     pub dash: bool,
     pub interact: bool,
     pub potion: bool,
