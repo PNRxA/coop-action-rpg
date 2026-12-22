@@ -518,3 +518,148 @@ fn soughmother_sheet_has_every_phase_and_telegraph_row() {
     b.mode = Mode::Attack;
     assert_eq!(b.sprite_anim(V2::ZERO), "inhale_3");
 }
+
+/// Starts one move of hers in `phase` as her tick would, floating at her glide height, and runs
+/// it to its end with a player standing at `t`: every event with the second it came at, her
+/// height, and whether she was dropping onto the marked spot.
+fn sough_move(attack: AttackId, phase: u8, t: V2) -> Vec<(f32, Vec<BrainEvent>, V2, bool)> {
+    let mut b = sough();
+    let mut w = World::at(V2::new(0.0, -b.def.ai.boss.hover));
+    w.on_floor = false;
+    b.phase = phase;
+    b.mode = Mode::Idle;
+    b.cd = 0.0;
+    // Her pattern's place where this move comes next.
+    let pattern = &b.def.ai.boss.patterns[usize::from(phase - 1)];
+    b.r = pattern
+        .iter()
+        .position(|p| AttackId::from_name(p) == attack)
+        .expect("in this phase's pattern") as u8;
+    let mut out = Vec::new();
+    for i in 0..(60 * 20) {
+        let ev = w.step(&mut b, &[t], &[true], None, 1);
+        out.push((i as f32 * DT, ev, w.pos, sough::dropping(&b)));
+        if b.mode == Mode::Recover {
+            return out;
+        }
+    }
+    panic!("{attack:?} never ended");
+}
+
+fn fires(run: &[(f32, Vec<BrainEvent>, V2, bool)], key: &str) -> Vec<(f32, V2, V2, f32)> {
+    let id = projectile_id(key);
+    run.iter()
+        .flat_map(|(at, ev, ..)| ev.iter().map(move |e| (*at, e)))
+        .filter_map(|(at, e)| match e {
+            BrainEvent::Fire {
+                kind,
+                pos,
+                vel,
+                delay,
+            } if *kind == id => Some((at, *pos, *vel, *delay)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// From phase 2 she comes back for a second pass, and a second volley of lances follows the
+/// first: each marked anew, long enough ahead to read.
+#[test]
+fn soughmother_presses_harder_from_phase_two() {
+    let t = V2::new(60.0, 0.0);
+    for (phase, passes, volleys) in [(1, 1, 1), (2, 2, 2), (3, 2, 2)] {
+        let run = sough_move(AttackId::Swoop, phase, t);
+        let lines: Vec<f32> = run
+            .iter()
+            .flat_map(|(_, ev, ..)| ev)
+            .filter_map(|e| match e {
+                BrainEvent::Telegraph { attack, secs, .. } => {
+                    assert_eq!(*attack, AttackId::Swoop);
+                    Some(*secs)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(lines.len(), passes, "phase {phase}");
+        assert!(lines.iter().all(|s| *s >= 0.55), "{lines:?}");
+
+        let run = sough_move(AttackId::Lances, phase, t);
+        let shots = fires(&run, "gale_lance");
+        assert!(shots.iter().all(|s| s.3 >= 0.9), "marked before they fall");
+        let on_player: Vec<f32> = shots
+            .iter()
+            .filter(|s| (s.1.x - t.x).abs() < 1.0)
+            .map(|s| s.0)
+            .collect();
+        assert_eq!(on_player.len(), volleys, "phase {phase}");
+        for w in on_player.windows(2) {
+            assert!(w[1] - w[0] >= 0.8, "time to step out again: {on_player:?}");
+        }
+    }
+}
+
+/// The squall opens with a drop onto the spot she marked: a hard hit under her for that moment
+/// only, on the floor by the time the first waves leave.
+#[test]
+fn soughmother_drops_on_the_marked_spot() {
+    for phase in 1..=3 {
+        let t = V2::new(90.0, 0.0);
+        let run = sough_move(AttackId::Squall, phase, t);
+        let falling: Vec<&(f32, Vec<BrainEvent>, V2, bool)> = run.iter().filter(|r| r.3).collect();
+        let (first, last) = (falling[0], falling[falling.len() - 1]);
+        assert!(first.0 >= 0.75, "a wind-up first: {}", first.0);
+        assert!(last.0 - first.0 <= 0.5, "a moment, not the whole move");
+        assert!(
+            (first.2.x - t.x).abs() < 12.0,
+            "over the mark: {:?}",
+            first.2
+        );
+        assert!(first.2.y < -60.0, "from up high: {:?}", first.2);
+        let waves = fires(&run, "squall_wave");
+        assert!(waves[0].0 >= last.0, "landed first");
+        let landed = run.iter().find(|r| r.0 >= waves[0].0).unwrap();
+        assert!(landed.2.y > -6.0, "on the floor: {:?}", landed.2);
+        let gaps: Vec<f32> = waves.windows(2).map(|w| w[1].0 - w[0].0).collect();
+        assert!(
+            gaps.iter().all(|g| *g < 0.01 || *g >= 0.7),
+            "a jump's time between waves: {gaps:?}"
+        );
+    }
+    // Hard while she falls, a touch once she sits there.
+    let mut b = sough();
+    b.phase = 2;
+    b.mode = Mode::Attack;
+    b.n = AttackId::Squall;
+    b.k = b.def.ai.boss.squall_waves[1];
+    let drop = b.contact_damage().unwrap().0;
+    b.k -= 1;
+    assert!(drop > 2 * b.contact_damage().unwrap().0);
+}
+
+/// Her breath drags a gust in from each side from phase 2: marked where it rises, far from her,
+/// before it moves toward her.
+#[test]
+fn soughmother_draught_is_marked_and_blows_inward() {
+    let t = V2::new(60.0, 0.0);
+    assert!(
+        fires(&sough_move(AttackId::Inhale, 1, t), "squall_wave")
+            .iter()
+            .all(|w| w.3 == 0.0),
+        "only the exhale in phase 1"
+    );
+    for phase in [2, 3] {
+        let run = sough_move(AttackId::Inhale, phase, t);
+        let drawn: Vec<_> = fires(&run, "squall_wave")
+            .into_iter()
+            .filter(|w| w.3 > 0.0)
+            .collect();
+        assert_eq!(drawn.len(), 2);
+        for (_, pos, vel, delay) in drawn {
+            assert!(delay >= 0.6, "{delay}");
+            assert!(
+                pos.x.abs() >= 200.0 && pos.x * vel.x < 0.0,
+                "{pos:?} {vel:?}"
+            );
+        }
+    }
+}
