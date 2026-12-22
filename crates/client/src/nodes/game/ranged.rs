@@ -299,6 +299,8 @@ impl Game {
         let drawn = r.shooter.full(def);
         let mut p = s.player.bind_mut();
         let ctl = p.controller_mut();
+        // (Every tick: getting up again starts a new controller.)
+        ctl.ranged = true;
         ctl.aim_face = face;
         ctl.aim_speed = if drawing {
             def.draw_move_pct / 100.0

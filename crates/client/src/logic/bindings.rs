@@ -680,9 +680,12 @@ impl Bindings {
             }
             out.map.insert(d.id, clean);
         }
-        // Resolve duplicates: the later action in table order loses the input.
+        // Resolve duplicates: the later action in table order loses the input, and an action
+        // newer than the save never takes one the player gave to something else.
         let mut seen = std::collections::HashSet::new();
-        for d in ACTIONS {
+        let (saved, new): (Vec<&ActionDef>, Vec<&ActionDef>) =
+            ACTIONS.iter().partition(|d| obj.contains_key(d.id));
+        for d in saved.into_iter().chain(new) {
             let b = out.map.get_mut(d.id).expect("action");
             for dev in [Device::Keyboard, Device::Gamepad] {
                 for s in b.slots_mut(dev) {
@@ -856,6 +859,22 @@ mod tests {
         assert_eq!(r.get("use_potion").unwrap().first(Device::Keyboard), None);
         assert_eq!(r.get("jump"), Bindings::default().get("jump"));
         assert!(r.duplicates().is_empty());
+    }
+
+    #[test]
+    fn a_new_action_leaves_the_players_keys_alone() {
+        // Saved before `aim` (L, F) existed, by someone who pings with L.
+        let mut b = Bindings::default();
+        b.clear("aim", Device::Keyboard, 0).unwrap();
+        b.assign("ping", 0, Bind::key(ch('L'))).unwrap();
+        let mut v = b.to_json();
+        v.as_object_mut().unwrap().remove("aim");
+        let r = Bindings::from_json(&v);
+        assert_eq!(r.get("ping").unwrap().keys[0], Some(Bind::key(ch('L'))));
+        assert_eq!(
+            r.get("aim").unwrap().first(Device::Keyboard),
+            Some(Bind::key(ch('F')))
+        );
     }
 
     #[test]

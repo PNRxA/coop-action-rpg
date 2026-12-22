@@ -98,6 +98,7 @@ menus.
 | Flag | Effect |
 | --- | --- |
 | `--hit-mul=6` | Multiply your damage. |
+| `--weapon=bow` | Wield the simplest weapon of a class (`bow`, `arbalest`, `sling`, `hammer`...) or an item id, `:N` for its item level. |
 | `--invulnerable` | Take no damage. |
 | `--max-hp=6` | Cap max HP. |
 | `--down-after=14` | Drop to 0 HP once (co-op): after N seconds the fight bot walks to an ally and drops once the two stand on the same floor a few steps apart, 10 s later at the latest. |
