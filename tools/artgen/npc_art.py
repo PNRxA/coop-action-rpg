@@ -16,7 +16,7 @@ from redraw.people_kit import PORTRAIT_ROWS
 MARKS = ("available", "turn_in", "pending", "talking")      # rows of marks.png
 # World sprites: id -> (cell, anchor = feet). Everyone has idle and talk, 4 frames each.
 PEOPLE = {k: ((48, 48), [24, 46]) for k in ("wick", "bran", "odile", "hask", "tamsin", "fen", "jory", "nell", "corra",
-                                            "marl", "dregs")}
+                                            "marl", "dregs", "edda", "farthing")}
 PEOPLE["mott"] = ((48, 64), [24, 62])
 
 

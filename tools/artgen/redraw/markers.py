@@ -1,4 +1,4 @@
-"""Signposts and travel beacons of the four later biomes (the ruins' own: `ruins_props.py`).
+"""Signposts and travel beacons of the later biomes (the ruins' own: `ruins_props.py`).
 
 Every one keeps what players know them by: a board that ends in an arrow, a lantern cage with the
 teal-and-gold flame over a stone with the eye rune. Shape, materials and what settles on them are the
@@ -12,6 +12,7 @@ import artkit as kit
 from artkit import EMBER, GOLD, INK, STONE, TEAL, Spr
 from redraw.cinder_kit import ASH, IRON, SOOT
 from redraw.cinder_kit import BRASS as PLATE
+from redraw.dusk_kit import BLOOD, EDGE, LINE, NIGHT, PEWTER, bob, seal
 from redraw.crystal_palette import FROST, QUARTZ, ROCK
 from redraw.gale_kit import ROPE, ROSE, SAGE, SAND
 from redraw.gale_props import ribbon
@@ -494,6 +495,102 @@ def signpost_tide():
     return calm(s)
 
 
+# --- the Plumbless -----------------------------------------------------------------------------
+SQUARE = keyed(NIGHT, EDGE, PEWTER)
+
+
+def waypoint_dusk(f=None):
+    """A street lamp turned over, so its glass is wide above and narrow below, on dressed blocks. The bob at
+    its side hangs dead straight while the lamp burns and lies on the step while it doesn't."""
+    lit = f is not None
+    s = Spr(32, 48)
+    lead = dict(zip("fghi", PEWTER[1:5] if lit else PEWTER[0:4]), K=INK)
+    s.stamp([
+        "KKKKKKKKKKKKKK",
+        "K222333333344K",
+        "K122333333334K",
+        "K122333333334K",
+        "K122333333334K",
+        "K122333333334K",
+        "K122333333334K",
+        "K122333333334K",
+        "K112222222223K",
+        "K111111111112K"], 9, 30, SQUARE)
+    s.stamp([
+        "KKKKKKKKKKKKKKKKKKKKKKKKKK",
+        "KdeeeeeeeeeeeeeeeeeeeeeefK",
+        "KbbbbbbbbbbbbbbbbbbbbbbbcK",
+        "K222222223333333322222333K",
+        "K222222213333333312222333K",
+        "K111111111222222211111222K",
+        "KKKKKKKKKKKKKKKKKKKKKKKKKK"], 3, 40, SQUARE)
+    rune(s, lit, NIGHT[1], y=33)
+    outer = s.poly([(4.6, 7), (27.4, 7), (24.6, 25), (7.4, 25)])
+    inner = s.poly([(7, 9), (25, 9), (22.6, 25), (9.4, 25)])
+    if lit:
+        flame(s, 16, 25, 14.6, f, FLAME, 1.2)
+    cage(s, outer, inner, lead["g"], lead["h"])
+    s.stamp([
+        "......KKKKKKKKK......",
+        "......KgKKKKKhK......",
+        "......KgK...KhK......",
+        ".KKKKKKKKKKKKKKKKKKK.",
+        "KhhhhhhhhiiiiiiiiiiiK",
+        "KgggggggghhhhhhhhhhhK",
+        "KffffffffffffffffgggK",
+        "KKKKKKKKKKKKKKKKKKKKK"], 5, 1, lead)
+    s.stamp([
+        "KKKKKKKKKKKKKKKKKKKKKK",
+        "KhhhhhhhhhhhhhiiiiiiiK",
+        "KgggggggggggggghhhhhhK",
+        "KKKffffffffffffffffKKK",
+        "...KKKKKKKKKKKKKKKK..."], 5, 24, lead)
+    if lit:
+        s.put(s.rect(25, 28, 27, 32) & ~s.alpha, INK)
+        s.put(s.rect(26, 28, 26, 32), LINE[4])
+        bob(s, 26.5, 32, 5.6, 8, band=BLOOD[3])
+    else:
+        q = [(26, 28), (28, 31), (28, 35), (25, 37), (26, 39)]
+        m = s.line(*q)
+        s.put(R.dilate(m) & ~s.alpha, INK)
+        s.put(m, LINE[2])
+        lying = s.poly([(24, 36), (26, 35), (29, 36.4), (29, 39), (26, 40), (24, 39)])
+        s.solid(lying, PEWTER, tones=(1, 2, 3), radius=2)
+    coals(s, lit, f)
+    return grounded(calm(s))
+
+
+def signpost_dusk():
+    """The board hangs from an iron arm on two short lines, level to a hair; a square slate post."""
+    s = Spr(32)
+    s.stamp([
+        ".KKKK.",
+        "KqrssK",
+        "KKKKKK",
+        *["K2344K"] * 23,
+        "KdeefK",
+        "K2344K",
+        "K2334K",
+        "K1223K",
+        "KKKKKK"], 3, 1, SQUARE)
+    s.stamp(["KKKKKKKKKKKKKKKKKKKKK.", "KsssssssssssssssssssrK", "KqqqqqqqqqqqqqqqqqqqqK", "KKKKKKKKKKKKKKKKKKKKK."], 7, 3, SQUARE)
+    s.put(s.line((9, 12), (14, 7)), PEWTER[2])
+    for x in (12, 24):
+        s.put(s.rect(x - 1, 7, x + 1, 11), INK)
+        s.put(s.rect(x, 6, x, 11), LINE[4])
+    board = s.poly([(5, 11), (24, 11), (30.4, 16.5), (24, 22), (5, 22)])
+    ring(s, board)
+    s.put(board, NIGHT[3])
+    s.put(board & s.rect(0, 0, 31, 15), NIGHT[4])
+    s.put(board & s.rect(0, 0, 31, 11), EDGE[4])
+    s.put(board & s.rect(0, 12, 31, 12), EDGE[2])
+    s.put(board & s.rect(0, 21, 31, 22), NIGHT[2])
+    s.put(s.rect(11, 15, 22, 15) | s.rect(11, 18, 18, 18), NIGHT[1])
+    seal(s, 8, 17, 2.0)
+    s.stamp(["KKKKKKKKKK", "KeeeeeeffK", "K22233333K"], 1, 29, SQUARE)
+    return calm(s)
+
+
 def beacon(draw):
     return lambda: {"dormant": [draw()], "lit": [draw(f) for f in range(6)]}
 
@@ -507,4 +604,5 @@ PROPS = {
     "signpost_foundry": board(signpost_foundry), "waypoint_foundry": beacon(waypoint_foundry),
     "signpost_gale": board(signpost_gale), "waypoint_gale": beacon(waypoint_gale),
     "signpost_tide": board(signpost_tide), "waypoint_tide": beacon(waypoint_tide),
+    "signpost_dusk": board(signpost_dusk), "waypoint_dusk": beacon(waypoint_dusk),
 }

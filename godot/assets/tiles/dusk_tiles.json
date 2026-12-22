@@ -95,7 +95,7 @@
         "NW"
       ],
       "desc": "centre fill",
-      "centre_weight": 10
+      "centre_weight": 20
     },
     {
       "name": "r",
@@ -146,7 +146,7 @@
         "NW"
       ],
       "desc": "bottom edge (ceiling underside)",
-      "centre_weight": 5
+      "centre_weight": 9
     },
     {
       "name": "br",
@@ -391,7 +391,7 @@
         "NW"
       ],
       "desc": "centre fill variant: plain",
-      "centre_weight": 10
+      "centre_weight": 20
     },
     {
       "name": "c_alt4",
@@ -412,7 +412,7 @@
         "NW"
       ],
       "desc": "centre fill variant: darker patch",
-      "centre_weight": 10
+      "centre_weight": 20
     },
     {
       "name": "c_alt5",
@@ -454,7 +454,7 @@
         "NW"
       ],
       "desc": "centre fill variant: slab",
-      "centre_weight": 5
+      "centre_weight": 8
     },
     {
       "name": "c_alt7",
@@ -475,7 +475,7 @@
         "NW"
       ],
       "desc": "centre fill variant: pebbles",
-      "centre_weight": 5
+      "centre_weight": 8
     },
     {
       "name": "c_alt8",
@@ -567,7 +567,7 @@
         "W",
         "NW"
       ],
-      "desc": "bottom edge variant: a dentil gone, a staple",
+      "desc": "bottom edge variant: a dentil gone, an iron eye",
       "centre_weight": 1
     },
     {
@@ -625,7 +625,7 @@
         "NW"
       ],
       "desc": "centre fill variant: joints elsewhere",
-      "centre_weight": 10
+      "centre_weight": 20
     },
     {
       "name": "c_alt10",
@@ -646,7 +646,7 @@
         "NW"
       ],
       "desc": "centre fill variant: long stones",
-      "centre_weight": 8
+      "centre_weight": 16
     },
     {
       "name": "oneway_l",

@@ -49,16 +49,21 @@ def taper(x, y0, y1, a0, a1, bow=0.0):
     return (np.abs(around(x)) <= half) & (Y >= y0) & (Y <= y1)
 
 
+def joined(m):
+    """An edge without its lone pixels: a shallow slope would come out dotted."""
+    row = side(m, 1) | side(m, -1)
+    near = m | row
+    return m & (row | up(near) | down(near))
+
+
 def plane(c, m, p, x=None, shade=0, edge=None, right=None):
     """A flat plane, darker on its left `shade` px columns, lit along its underside (and its right flank)."""
     c.put(m, p[1])
     if x is not None:
         c.put(m & (around(x) < shade), p[0])
     e = p[-1] if edge is None else edge
-    under = m & ~up(m)
-    flat = under & side(under, 1) & side(under, -1)         # only level edges: a slanting one would come out dotted
-    c.put(flat | side(flat, 1) | side(flat, -1), e)
-    c.put(m & ~side(m, -1), e if right is None else right)
+    c.put(joined(m & ~up(m)), e)
+    c.put(joined(m & ~side(m, -1)), e if right is None else right)
 
 
 def window(c, x, y, a, h, col, sill=None):

@@ -18,16 +18,17 @@ from redraw.dusk_kit import BLOOD, EDGE, LINE, NIGHT, ORCHID, PEWTER, PLUM, STAR
 T = 16
 OUT = hx("0b0919")
 FILL, BED = hx("212748"), hx("181c38")          # a block of the wall, the joints between
+ARRIS = hx("242b4e")
 PALE, DEEP = hx("272e53"), hx("1c2140")         # a block a shade off
 COPE, COPE_LO = hx("333d66"), hx("2a3258")      # the coping under the edge
 QUOIN_R, QUOIN_L = hx("333d66"), hx("282f55")
 
 DETAIL = dict(shade=hx("0b0a1a"), back=hx("21142f"), seam=hx("180e25"), accent=hx("291a39"))
 
-EDGE_WEIGHTS = {"t": 4, "t_alt1": 4, "t_alt2": 2, "t_alt3": 1, "b": 5, "b_alt1": 1, "l": 2, "l_alt1": 1, "r": 2, "r_alt1": 1}
+EDGE_WEIGHTS = {"t": 4, "t_alt1": 4, "t_alt2": 2, "t_alt3": 1, "b": 9, "b_alt1": 1, "l": 2, "l_alt1": 1, "r": 2, "r_alt1": 1}
 BIOME = dict(
     name="The Plumbless", file="dusk_tiles", rows=9,
-    centre_weights={"c": 10, "c_alt3": 10, "c_alt4": 10, "c_alt9": 10, "c_alt10": 8, "c_alt6": 5, "c_alt7": 5, "c_alt5": 1,
+    centre_weights={"c": 20, "c_alt3": 20, "c_alt4": 20, "c_alt9": 20, "c_alt10": 16, "c_alt6": 8, "c_alt7": 8, "c_alt5": 1,
                     "c_alt8": 1, "c_alt1": 1, "c_alt2": 1},
     edge_weights=EDGE_WEIGHTS)
 
@@ -40,20 +41,23 @@ JOINTS = {0: ((5,), (12,)), 3: ((), (8,)), 4: ((10,), ()), 9: ((13,), (3,)), 10:
 def wall(s, joints, y0=0, y1=15):
     """Courses between two rows: beds on rows 7 and 15, uprights where `joints` says."""
     s.put(s.rect(0, y0, 15, y1), FILL)
+    for top in (0, 8):                  # the arris of every course, a shade lighter: it also keeps row 0 the same everywhere
+        if y0 <= top <= y1:
+            s.put(s.rect(0, top, 15, top), ARRIS)
     for bed in (7, 15):
         if y0 <= bed <= y1:
             s.put(s.rect(0, bed, 15, bed), BED)
     for top, xs in zip((0, 8), joints):
         for x in xs:
-            s.put(s.rect(x, max(top, y0), x, min(top + 7, y1)), BED)
+            s.put(s.rect(x, max(top + 1, y0), x, min(top + 7, y1)), BED)
 
 
 def fill(variant=0):
     s = Spr(T)
     wall(s, JOINTS[variant])
     if variant == 6:                    # one paler stone
-        s.put(s.rect(3, 0, 12, 6), PALE)
-        s.put(s.rect(3, 0, 12, 0), hx("2d355d"))
+        s.put(s.rect(3, 1, 12, 6), PALE)
+        s.put(s.rect(3, 1, 12, 1), hx("2d355d"))
     elif variant == 7:                  # one that sits deeper
         s.put(s.rect(5, 8, 10, 14), DEEP)
     elif variant == 5:                  # an iron cramp ties two stones
@@ -64,8 +68,8 @@ def fill(variant=0):
         s.put(s.rect(4, 8, 10, 9), hx("0d0d22"))
         s.put(s.rect(4, 14, 10, 14), hx("343d66"))
     elif variant == 2:                  # the plumbwrights' sign, cut into a pale stone
-        s.put(s.rect(4, 0, 12, 6), PALE)
-        s.stamp(["..b..", "..b..", ".bbb.", ".bbb.", "..b.."], 6, 1, {"b": hx("171b36")})
+        s.put(s.rect(4, 1, 12, 6), PALE)
+        s.stamp(["..b..", ".bbb.", ".bbb.", "..b.."], 6, 2, {"b": hx("171b36")})
     elif variant == 8:                  # a spy-hole with a light behind it
         s.put(s.rect(5, 8, 11, 14), PALE)
         s.stamp([".kkk.", "kkakk", "kabak", "kkakk", ".kkk."], 6, 9, {"k": hx("11122a"), "a": STAR[1], "b": STAR[2]})
@@ -85,11 +89,8 @@ def _cope(s, variant, west, east):
     if variant == 2:                    # one worn place, where the joint has opened
         s.put(s.rect(3, 0, 5, 0), EDGE[3])
         s.put(s.rect(4, 0, 4, 2), EDGE[1])
-    if variant == 3:                    # a lead cramp let into the top
-        s.put(s.rect(5, 1, 11, 2), PEWTER[1])
-        s.put(s.rect(5, 1, 11, 1), PEWTER[3])
-        s.stamp(["cb", "ba"], 5, 3, {"a": PEWTER[1], "b": PEWTER[2], "c": PEWTER[3]})
-        s.stamp(["cb", "ba"], 10, 3, {"a": PEWTER[1], "b": PEWTER[2], "c": PEWTER[3]})
+    if variant == 3:                    # a lead cramp let into the face
+        s.stamp(["cc...cc", "bbbbbbb", "ab...ba"], 5, 3, {"a": NIGHT[1], "b": PEWTER[2], "c": PEWTER[3]})
     if west:
         s.put(s.rect(0, 1, 0, 6), EDGE[2])
         s.put(s.px((0, 0)), (0, 0, 0, 0))
@@ -126,8 +127,8 @@ def _cornice(s, alt, west, east):
     s.put(s.rect(0, 8, 15, 8), COPE)
     s.put(s.rect(0, 11, 15, 11), OUT)
     for x in (1, 9):
-        if alt and x == 9:              # one has dropped out; a staple with a cut line is in its place
-            s.stamp(["kbbbk", "kb.bk", ".k.r.", "...r.", "..r.."], x - 1, 11, {"k": OUT, "b": PEWTER[2], "r": BLOOD[2]})
+        if alt and x == 9:              # one has dropped out; an empty eye is in its place
+            s.stamp(["kbbbk", "kb.bk", "kb.bk", ".kbk."], x, 11, {"k": OUT, "b": PEWTER[2]})
             continue
         s.put(s.rect(x, 11, x + 5, 14), hx("252c50"))
         s.put(s.rect(x, 11, x, 14), hx("1b2040"))
@@ -247,12 +248,16 @@ def rocks(k):
             s.put(s.rect(x0, 15, x1, 15), NIGHT[1])
         s.put(s.px((8, 9), (7, 9), (8, 10)), NIGHT[2])
     else:                               # a stone that has lost its weight, over its own small shadow
-        s.put(s.rect(4, 15, 11, 15), NIGHT[0])
-        s.put(s.rect(6, 14, 9, 14), NIGHT[0])
-        m = s.poly([(3, 6), (9, 4), (13, 6.4), (12.6, 10), (7, 12), (3.4, 10)])
-        s.solid(m, NIGHT, tones=(1, 2, 3, 4), outline=OUT, radius=3)
-        s.put(s.rect(5, 5, 9, 5) & m, EDGE[3])
-        s.put(s.px((2, 13), (13, 12)), NIGHT[3])
+        s.put(s.rect(5, 15, 11, 15), NIGHT[0])
+        s.stamp(["..KKKKKKK..",
+                 ".KgffffeeK.",
+                 "K3344444eK.",
+                 "K23344444eK",
+                 "K2233344KK.",
+                 ".K22233K...",
+                 "..KK22K....",
+                 "....KK....."], 3, 5, {"K": OUT, "2": NIGHT[2], "3": NIGHT[3], "4": hx("4b5882"), "e": EDGE[2], "f": EDGE[3], "g": EDGE[1]})
+        s.stamp(["KK", "KK"], 12, 12, {"K": NIGHT[2]})
     return s.rgba
 
 
@@ -500,7 +505,7 @@ EXTRA_TERRAIN = [
     ("t_alt1", (0, 8), _nb("n"), 1, "top edge variant: a long coping stone"),
     ("t_alt2", (1, 8), _nb("n"), 2, "top edge variant: a worn joint"),
     ("t_alt3", (2, 8), _nb("n"), 3, "top edge variant: a lead cramp"),
-    ("b_alt1", (3, 8), _nb("s"), 1, "bottom edge variant: a dentil gone, a staple"),
+    ("b_alt1", (3, 8), _nb("s"), 1, "bottom edge variant: a dentil gone, an iron eye"),
     ("l_alt1", (4, 8), _nb("w"), 1, "left wall variant"),
     ("r_alt1", (5, 8), _nb("e"), 1, "right wall variant"),
     ("c_alt9", (6, 8), _nb(), 9, "centre fill variant: joints elsewhere"),
