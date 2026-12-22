@@ -406,6 +406,120 @@ async fn goods_wait_for_an_absent_player_until_they_are_saved() {
     s.stop().await;
 }
 
+/// v22: a listing outlives its seller's visit and the server; who watches the market sees it
+/// change, but nobody else's coins; the seller hears of a sale at once, or on coming back.
+#[tokio::test]
+async fn the_market_sells_for_a_seller_who_is_away() {
+    fn view(m: ServerMsg) -> Option<MarketView> {
+        match m {
+            ServerMsg::Market(v) => Some(v),
+            _ => None,
+        }
+    }
+    fn news(m: ServerMsg) -> Option<MarketNews> {
+        match m {
+            ServerMsg::MarketNews(n) => Some(n),
+            _ => None,
+        }
+    }
+    let ask = |id, item: &str, coins, op| {
+        let items = (!item.is_empty()).then(|| item.to_owned());
+        let give = Goods {
+            items: items.into_iter().collect(),
+            coins,
+        };
+        ClientMsg::Store(StoreReq { id, give, op })
+    };
+    let dir = Dir::new("market");
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    for (id, item, price) in [(1, "ore", 80), (2, "hat", 30)] {
+        a.send(ask(id, item, 0, StoreOp::MarketList { price }))
+            .await;
+        assert_eq!(a.answer(id).await, StoreAnswer::Done);
+    }
+    drop(a);
+    s.stop().await;
+
+    let s = Server::start(Some(&dir.0)).await;
+    let mut b = Client::join(&s, 2).await;
+    b.send(ClientMsg::MarketLook { watch: true }).await;
+    let v = b.until(view).await;
+    assert_eq!(v.goods.len(), 2);
+    let ore = v.goods[0].id;
+    b.send(ask(3, "", 80, StoreOp::MarketBuy { listing: ore }))
+        .await;
+    // (Seen by whoever watches.)
+    let v = b.until(view).await;
+    assert_eq!((v.goods.len(), v.coins, v.sales.len()), (1, 0, 0));
+    let d = b.delivery().await;
+    assert_eq!(
+        (d.goods.items, d.tag.as_str()),
+        (vec!["ore".into()], "market/bought")
+    );
+    // The seller comes back, hears of it, and of the next sale as it happens.
+    let mut a = Client::join(&s, 1).await;
+    let n = a.until(news).await;
+    assert_eq!((n.sale, n.coins, n.sold), (None, 80, 1));
+    let hat = v.goods[0].id;
+    b.send(ask(4, "", 30, StoreOp::MarketBuy { listing: hat }))
+        .await;
+    let n = a.until(news).await;
+    assert_eq!(
+        (n.sale.unwrap().buyer_name.as_str(), n.coins, n.sold),
+        ("P2", 110, 2)
+    );
+    a.send(ask(5, "", 0, StoreOp::MarketCollect)).await;
+    assert_eq!(a.delivery().await.goods.coins, 110);
+    s.stop().await;
+}
+
+/// A listing whose month is over is in its owner's letter box when they come back.
+#[tokio::test]
+async fn an_old_listing_goes_home() {
+    let dir = Dir::new("old-listing");
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    let give = Goods {
+        items: vec!["ore".into()],
+        coins: 0,
+    };
+    let op = StoreOp::MarketList { price: 5 };
+    a.send(ClientMsg::Store(StoreReq { id: 1, give, op })).await;
+    assert_eq!(a.answer(1).await, StoreAnswer::Done);
+    drop(a);
+    s.stop().await;
+    // A month later.
+    let mut files = vec![dir.0.clone()];
+    let mut core = None;
+    while let Some(f) = files.pop() {
+        if f.is_dir() {
+            files.extend(std::fs::read_dir(&f).unwrap().map(|e| e.unwrap().path()));
+        } else if f.ends_with("core.json") {
+            core = Some(f);
+        }
+    }
+    let core = core.unwrap();
+    let mut v: serde_json::Value = serde_json::from_slice(&std::fs::read(&core).unwrap()).unwrap();
+    let until = &mut v["data"]["market"]["listings"][0]["until"];
+    assert!(until.is_u64());
+    *until = 1000.into();
+    std::fs::write(&core, v.to_string()).unwrap();
+    let s = Server::start(Some(&dir.0)).await;
+    let mut a = Client::join(&s, 1).await;
+    let held = a
+        .until(|m| match m {
+            ServerMsg::Shelf { held, .. } if !held.is_empty() => Some(held),
+            _ => None,
+        })
+        .await;
+    assert_eq!(
+        (held[0].tag.as_str(), held[0].goods.items.len()),
+        ("market/expired", 1)
+    );
+    s.stop().await;
+}
+
 #[tokio::test]
 async fn a_full_disk_is_told_and_nothing_is_promised() {
     let dir = Dir::new("full");
