@@ -707,6 +707,11 @@ impl Hud {
     }
 
     pub fn free(&mut self) {
+        // Out of the layer at once: a session started in this same tick looks its hosts up by
+        // name, and would mount its kit HUD in this one and lose it when the tick ends.
+        if let Some(mut parent) = self.root.get_parent() {
+            parent.remove_child(&self.root);
+        }
         self.root.queue_free();
     }
 }
