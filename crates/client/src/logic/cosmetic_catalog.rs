@@ -838,15 +838,18 @@ mod tests {
         assert!(item_unlocked(&acct, Some(&c), gear));
     }
 
-    /// The ranged skills reward the same four levels as the melee ones, and every badge and title
+    /// The ranged and the magic skills reward the same four levels as the melee ones, and every badge and title
     /// style keeps its number and fits an outfit code (5 and 4 bits).
     #[test]
-    fn ranged_skills_grant_a_badge_and_a_title_style() {
+    fn ranged_and_magic_skills_grant_a_badge_and_a_title_style() {
         let cat = catalog();
         for (skill, badge, plate) in [
             ("quickstring", (22, "bow"), (7, "fletched")),
             ("windlass", (23, "arbalest"), (8, "arbalester")),
             ("skipstone", (24, "sling"), (9, "rippled")),
+            ("mothlight", (25, "wisplamp"), (10, "mothlit")),
+            ("threadwork", (26, "spindle"), (11, "threadbound")),
+            ("smoulder", (27, "censer"), (12, "smouldering")),
         ] {
             for (kind, (num, id), level) in [(Extra::Badge, badge, 10), (Extra::Plate, plate, 50)] {
                 let e = cat.extra(kind, num).unwrap();

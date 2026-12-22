@@ -800,8 +800,7 @@ impl Game {
                         .iter()
                         .zip(&solids)
                         .filter(|(sm, near)| {
-                            ability::circle_hits_rect(sm.pos, r, &body)
-                                && sm.sees(&body, near)
+                            ability::circle_hits_rect(sm.pos, r, &body) && sm.sees(&body, near)
                         })
                         .map(|(sm, _)| sm)
                         .collect();
