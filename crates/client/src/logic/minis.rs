@@ -12,8 +12,9 @@ use super::cosmetics::dye;
 use super::enemy_ai::defs::mix;
 use super::enemy_ai::{Archetype, EnemyBrain, EnemyDef, catalog};
 use super::items::{DefId, Item, equip_slot_name, item_def};
+use super::kit::drops::{KitSource, roll_kit_drops};
 use super::kit::{RELIC_ITEM_BASE, kit};
-use super::loot::{Drop, Rng, roll_equipment};
+use super::loot::{Drop, KillCtx, Rng, roll_equipment, roll_kill_in};
 use super::math::V2;
 use super::world::WorldDef;
 use super::zone::{TILE, ZoneDef};
@@ -270,6 +271,18 @@ pub fn find_of(key: &str) -> Option<Find> {
     FINDS.iter().find(|f| f.0 == key).map(|f| f.1)
 }
 
+/// Where title `id` comes from, naming nobody (the compendium's list of titles).
+pub fn title_from(id: &str) -> Option<String> {
+    let mini = |r: &Reward| matches!(r, Title(t) if *t == id);
+    let find = |f: &Find| matches!(f, Find::Title(t) if *t == id);
+    if REWARDS.iter().any(|(_, r, _)| mini(r)) {
+        return Some("a mini-boss".to_owned());
+    }
+    let key = FINDS.iter().find(|(_, f)| find(f))?.0;
+    let rare = catalog().by_name(key)?.ai.rare.as_ref()?;
+    Some(format!("a rare foe ({})", rare.hint))
+}
+
 impl Reward {
     /// In words (toasts, compendium).
     pub fn describe(self) -> String {
@@ -408,7 +421,7 @@ fn ordinary_xp(level: u16) -> f32 {
 /// XP of beating a mini-boss again, before the zone's scaling: by how long it takes (its health
 /// against an ordinary foe's), a good deal less a minute than those give (`a_repeat_mini_boss_is_no_farm`).
 pub fn repeat_xp(def: &EnemyDef, level: u16) -> u32 {
-    const SHARE: f32 = 0.3;
+    const SHARE: f32 = 0.22;
     /// Health of an ordinary foe, as `enemies.json` counts it.
     const FOE: f32 = 100.0;
     let elite = if def.archetype == Archetype::Champion {
@@ -429,8 +442,35 @@ pub fn first_xp(def: &EnemyDef) -> u32 {
     (def.xp as f32 * EnemyBrain::catalog_elite().xp_mul).round() as u32
 }
 
-/// Loot rolls a mini-boss or a rare foe grants at most: the first an elite's, the others plain ones.
+/// Loot rolls of a mini-boss beaten again.
 pub const ROLLS: u32 = 3;
+
+/// The loot of beating a mini-boss again: its rolls as from ordinary foes (what its kind has on it
+/// once), and an elite's chance of a relic.
+pub fn repeat_loot(
+    rng: &mut Rng,
+    def: &EnemyDef,
+    level: u16,
+    player_level: u16,
+    ctx: &KillCtx,
+) -> Vec<Drop> {
+    let mut ctx = KillCtx {
+        elite: false,
+        ..*ctx
+    };
+    // (The Ferrymaster and the Assayer are over sooner.)
+    let long = def.archetype == Archetype::Champion;
+    let mut out = Vec::new();
+    for i in 0..if long { ROLLS } else { ROLLS - 1 } {
+        if i > 0 {
+            ctx.kind = None;
+        }
+        out.extend(roll_kill_in(rng, level, player_level, &ctx));
+    }
+    let kit = roll_kit_drops(rng, player_level, KitSource::Elite);
+    out.extend(kit.into_iter().map(Drop::Item));
+    out
+}
 
 /// Chance (percent) that a zone holds a rare foe when it starts afresh or after a rest.
 pub const RARE_PCT: u32 = 12;

@@ -145,17 +145,24 @@ pub fn wears(e: &'static CosExtra, level: u8) -> Vec<Choice> {
     v
 }
 
+/// What the account has found for its companions to wear (docs/MINIBOSSES.md, "Rare foes").
+pub fn wears_found(acct: &Account) -> Vec<Choice> {
+    bond::wears_found(acct)
+        .into_iter()
+        .filter_map(|num| {
+            Some(Choice {
+                num,
+                name: &catalog().accessory(num)?.name,
+                needs: None,
+            })
+        })
+        .collect()
+}
+
 /// [`wears`], and what the account has found besides.
 pub fn wears_of(acct: &Account, e: &'static CosExtra, level: u8) -> Vec<Choice> {
     let mut v = wears(e, level);
-    let found = bond::wears_found(acct).into_iter();
-    v.extend(found.filter_map(|n| {
-        Some(Choice {
-            num: n,
-            name: &catalog().accessory(n)?.name,
-            needs: None,
-        })
-    }));
+    v.extend(wears_found(acct));
     v
 }
 

@@ -303,18 +303,18 @@ fn swatch(c: Rgba8) -> Option<Gd<Texture2D>> {
     ImageTexture::create_from_image(&img).map(Gd::upcast)
 }
 
-/// A picture (and its tint), if there is one, over the lines.
+/// A picture, if there is one, over the lines.
 fn write_page(
     rt: &mut Gd<RichTextLabel>,
-    picture: Option<(Gd<Texture2D>, Color)>,
+    picture: Option<Gd<Texture2D>>,
     lines: &[(String, Color)],
 ) {
-    let Some((tex, tint)) = picture else {
+    let Some(tex) = picture else {
         write_lines(rt, lines);
         return;
     };
     rt.clear();
-    rt.add_image_ex(&tex).color(tint).done();
+    rt.add_image(&tex);
     rt.newline();
     append_lines(rt, lines);
 }
@@ -1867,7 +1867,8 @@ impl Game {
                 let how = MILESTONES
                     .iter()
                     .find(|m| m.reward == compendium::Reward::Title(id))
-                    .map(|m| format!("{} {}", m.metric.name(), m.target()));
+                    .map(|m| format!("{} {}", m.metric.name(), m.target()))
+                    .or_else(|| crate::logic::minis::title_from(id));
                 if have {
                     out.push((
                         compendium::title_name(id).unwrap_or(id).to_owned(),

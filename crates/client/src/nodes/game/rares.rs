@@ -86,9 +86,13 @@ impl Game {
         Some((kind_id(kind)?, spawn, home))
     }
 
-    /// The real roll (none for test bots that didn't ask for one).
+    /// The real roll (none for test bots that didn't ask for one, nor with `--rare=off`).
     fn rare_dice(&self, s: &Session, open: &[u32]) -> Option<(u32, &'static EnemyDef)> {
-        if self.opts.bot && self.opts.rare.is_none() {
+        let off = match self.opts.rare.as_deref() {
+            Some(asked) => asked == "off",
+            None => self.opts.bot,
+        };
+        if off {
             return None;
         }
         minis::rare_roll(Self::rare_seed(s), open, s.zone.zone().biome.id())

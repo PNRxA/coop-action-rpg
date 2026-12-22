@@ -1,7 +1,7 @@
 //! The compendium's page of mini-bosses and rare foes: a portrait from the sheet (its shape until one
 //! is beaten), where it is to be found, what is said of it until then, and what it brings.
 
-use godot::classes::{AtlasTexture, Texture2D};
+use godot::classes::{AtlasTexture, ImageTexture, Texture2D};
 use godot::prelude::*;
 
 use super::Game;
@@ -11,6 +11,24 @@ use crate::logic::enemy_ai::{EnemyDef, enemy_def};
 use crate::logic::minis;
 use crate::nodes::sheet_sprite::{self, ENEMIES_MANIFEST};
 use crate::nodes::theme;
+
+/// A frame's outline filled in one colour.
+fn shape(sheet: &Gd<Texture2D>, at: Rect2i) -> Option<Gd<Texture2D>> {
+    let mut img = sheet.get_image()?;
+    if img.is_compressed() {
+        img.decompress();
+    }
+    let mut img = img.get_region(at)?;
+    img.convert(godot::classes::image::Format::RGBA8);
+    for y in 0..at.size.y {
+        for x in 0..at.size.x {
+            if img.get_pixel(x, y).a > 0.3 {
+                img.set_pixel(x, y, theme::COL_IRON_DARK);
+            }
+        }
+    }
+    Some(ImageTexture::create_from_image(&img)?.upcast())
+}
 
 /// A biome in the words of the map.
 fn land(biome: &str) -> &'static str {
@@ -27,7 +45,7 @@ fn land(biome: &str) -> &'static str {
 impl Game {
     /// The portrait of a mini-boss or a rare foe: how it is found (asleep, or as it stands), and only
     /// its shape until one is beaten.
-    pub(super) fn named_picture(&self, key: &Key) -> Option<(Gd<Texture2D>, Color)> {
+    pub(super) fn named_picture(&self, key: &Key) -> Option<Gd<Texture2D>> {
         let Key::Named(id) = key else {
             return None;
         };
@@ -38,20 +56,16 @@ impl Game {
             .iter()
             .find_map(|a| sheet.animations.get(*a))?
             .row;
-        let [w, h] = sheet.cell.map(|v| v as f32);
+        let [w, h] = sheet.cell.map(|v| v as i32);
+        let at = Rect2i::new(Vector2i::new(0, row as i32 * h), Vector2i::new(w, h));
+        let tex = sheet_sprite::texture(&sheet.sheet)?;
+        if self.acct().compendium.kills_of(&def.key) == 0 {
+            return shape(&tex, at);
+        }
         let mut cut = AtlasTexture::new_gd();
-        cut.set_atlas(&sheet_sprite::texture(&sheet.sheet)?);
-        cut.set_region(Rect2::new(
-            Vector2::new(0.0, row as f32 * h),
-            Vector2::new(w, h),
-        ));
-        let known = self.acct().compendium.kills_of(&def.key) > 0;
-        let tint = if known {
-            Color::WHITE
-        } else {
-            theme::COL_IRON_DARK
-        };
-        Some((cut.upcast(), tint))
+        cut.set_atlas(&tex);
+        cut.set_region(at.cast_float());
+        Some(cut.upcast())
     }
 
     pub(super) fn named_entries(&self, out: &mut Vec<Entry>) {
@@ -137,7 +151,7 @@ impl Game {
             }
             return out;
         }
-        say(format!("Beaten {n}"), theme::COL_TEXT);
+        say(format!("Beaten: {n}"), theme::COL_TEXT);
         let (what, mine) = if def.is_rare() {
             (minis::find_of(&def.key).map(minis::Find::describe), true)
         } else {

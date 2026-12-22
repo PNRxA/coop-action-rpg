@@ -42,7 +42,8 @@ pub struct LaunchOptions {
     /// Testing: every (re)spawn is an elite.
     pub all_elite: bool,
     /// Testing: the first rare foe roll of every zone gives this kind (`--rare=cutpurse`), later ones
-    /// are real. Without it bots (`--bot`) meet none, so their fights stay the same every time.
+    /// are real; `off`: none ever. Without it bots (`--bot`) meet none, so their fights stay the same
+    /// every time.
     pub rare: Option<String>,
     /// Testing: this mini-boss sleeps near the start of every zone we enter (`--mini=tollbar`).
     pub mini: Option<String>,

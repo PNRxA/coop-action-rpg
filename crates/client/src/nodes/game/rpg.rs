@@ -180,7 +180,12 @@ impl Game {
         // Recipe notes (professions).
         self.prof_kill_drops(s, &mut drops, elite || boss);
         self.spawn_drops(s, pos, drops, POP_DELAY);
-        self.econ_kill(ctx.kind);
+        self.kill_counted(s, ctx.kind);
+    }
+
+    /// A kill in the account's books, and what any kill may leave behind (cosmetics, companions).
+    pub(super) fn kill_counted(&mut self, s: &mut Session, kind: Option<&str>) {
+        self.econ_kill(kind);
         self.cosmetic_kill_drop(s);
         self.companion_kill_drop(s, kind);
     }

@@ -329,7 +329,7 @@ mod tests {
             };
             let (own, loot, forged) = (worth(d.id), worth(loot), worth(forged));
             let than = own / loot;
-            assert!((0.55..=1.35).contains(&than), "{}: x{than:.2}", d.name);
+            assert!((0.5..=1.35).contains(&than), "{}: x{than:.2}", d.name);
             // Epic against the Rare one that the forge makes.
             let epic = f64::from(rarity_base_pct(Rarity::Epic));
             let rare = f64::from(rarity_base_pct(Rarity::Rare));

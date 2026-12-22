@@ -301,6 +301,11 @@ gd() {
     *" --world-event="*) ;;
     *" -- "*) ev=(--world-event=vigil@hub:100000:60) ;;
   esac
+  # The same for rare foes: they stand in for an ordinary one now and then.
+  case " $* " in
+    *" --rare="*) ;;
+    *" -- "*) ev+=(--rare=off) ;;
+  esac
   "$GODOT" --headless "${pace[@]}" "${PROJ[@]}" "$@" "${ev[@]}"
 }
 fail() { echo "FAIL: $*" >"$D/.fail"; exit 1; }
@@ -1112,8 +1117,8 @@ stage_boss4() {
 
 stage_mini-solo() {
   local L="$D/mini.log"
-  gd --quit-after 40000 -- --solo --bot --fight --zone=rootwound --mini=tollbar --hit-mul=4 --invulnerable --profile=mini-solo \
-    --console="waitfor mini 200; waitfor nomini 300; wait 4; rest; waitfor mini 200; waitfor nomini 300; wait 4; echo finished; quit" >"$L" 2>&1
+  gd --quit-after 40000 -- --solo --bot --fight --zone=mossgate_walk --mini=tollbar --hit-mul=4 --invulnerable --profile=mini-solo \
+    --seed=11 --console="waitfor mini 200; waitfor nomini 300; wait 4; rest; waitfor mini 200; waitfor nomini 300; wait 4; echo finished; quit" >"$L" 2>&1
   dev_done "$L" || fail "the fight script did not run to its end"
   grep -q "\[boss\] intro 1 e=920 (Old Tollbar)" "$L" || fail "it never woke"
   grep -qE "\[mini\] bar e=920 tollbar hp=[0-9]+/[0-9]+ auth=me" "$L" || fail "no bar"
@@ -1133,10 +1138,10 @@ stage_mini-solo() {
 # Alpha and Bravo wake it, Charlie comes in the middle, Alpha (the authority) goes: the others end it.
 stage_mini-coop() {
   start_server
-  local C=(--connect="$URL" --world=mini --zone=rootwound --mini=tollbar --bot --fight --hit-mul=1.5 --invulnerable)
+  local C=(--connect="$URL" --world=mini --zone=mossgate_walk --mini=tollbar --bot --fight --hit-mul=1.5 --invulnerable)
   gd --quit-after 90000 -- "${C[@]}" --name=Alpha --wait-for-party=2 --profile=mini-a >"$D/a.log" 2>&1 &
   local A=$!
-  wait_log "$D/a.log" "zone welcome: zone=rootwound" || fail "Alpha did not get in"
+  wait_log "$D/a.log" "zone welcome: zone=mossgate_walk" || fail "Alpha did not get in"
   gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=mini-b >"$D/b.log" 2>&1 &
   local B=$!
   wait_log "$D/b.log" "\[mini\] bar e=920 tollbar" || fail "Bravo saw no bar"

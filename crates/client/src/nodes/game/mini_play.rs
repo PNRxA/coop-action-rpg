@@ -8,8 +8,7 @@ use godot::prelude::*;
 
 use super::{Game, Session};
 use crate::logic::balance::balance;
-use crate::logic::enemy_ai::{EnemyBrain, champion, enemy_def};
-use crate::logic::loot::roll_kill_in;
+use crate::logic::enemy_ai::{Archetype, EnemyBrain, champion, enemy_def};
 use crate::logic::math::V2;
 use crate::logic::minis::{self, Spoils};
 use crate::logic::quests::QuestEvent;
@@ -67,6 +66,10 @@ impl Game {
         };
         if s.enc.mini_seen != Some(id) {
             s.enc.mini_seen = Some(id);
+            // (Those with a brain of their own have no waking to announce them.)
+            if def.archetype != Archetype::Champion {
+                s.enc.hud.banner(&def.name.to_uppercase(), 2.5);
+            }
             godot_print!(
                 "[mini] bar e={} {} hp={hp}/{max} auth={}",
                 id.0,
@@ -140,15 +143,15 @@ impl Game {
             spoils.what.as_deref().unwrap_or("loot")
         );
         self.grant_kill_xp(s, eid, xp, level);
-        // An elite's loot; the other rolls as from an ordinary foe.
-        self.on_kill_loot(s, pos, Some(key), level, true);
-        let player = self.character.combat_level();
-        for i in 1..minis::ROLLS.min(def.loot_rolls) {
+        if spoils.first || def.is_rare() {
+            self.on_kill_loot(s, pos, Some(key), level, true);
+        } else {
             let mut ctx = Self::kill_ctx(s, pos);
             ctx.kind = Some(key);
-            let drops = roll_kill_in(&mut s.rng, level, player, &ctx);
-            let at = pos + V2::new(((i % 5) as f32 - 2.0) * 6.0, -4.0);
-            self.spawn_drops(s, at, drops, 0.15 + 0.08 * i as f32);
+            let player = self.character.combat_level();
+            let drops = minis::repeat_loot(&mut s.rng, def, level, player, &ctx);
+            self.spawn_drops(s, pos, drops, 0.15);
+            self.kill_counted(s, Some(key));
         }
         self.sync_character(s);
         self.mini_spoils(s, &def.name, def.is_rare(), spoils.clone(), pos);

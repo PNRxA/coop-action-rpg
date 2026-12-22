@@ -514,7 +514,7 @@ fn send_hostile(s: &Session) {
         "kill all",
         "spawn shellgrub 50; title",
         "spawn shellgrub 2\ntitle",
-        "spawn nobody 5",
+        "spawn nosuchfoe 5",
         "spawn shellgrub 99999999999999999999",
         "spawn shellgrub 1 normal here nan inf",
         "event vigil start rootwound 1",

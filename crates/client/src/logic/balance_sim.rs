@@ -1233,19 +1233,17 @@ fn a_repeat_mini_boss_is_no_farm() {
         let mut worth = 0u64;
         const WINS: u32 = 800;
         for _ in 0..WINS {
-            for roll in 0..minis::ROLLS.min(d.loot_rolls) {
-                let ctx = KillCtx {
-                    kind: Some(&d.key),
-                    biome: Some(z.biome.id()),
-                    zone_level: level,
-                    elite: roll == 0,
-                };
-                for drop in roll_kill_in(&mut rng, level, level.min(SIM_MAX), &ctx) {
-                    worth += u64::from(match drop {
-                        Drop::Coins(c) => c,
-                        Drop::Item(it) => b.sell_price(&it),
-                    });
-                }
+            let ctx = KillCtx {
+                kind: Some(&d.key),
+                biome: Some(z.biome.id()),
+                zone_level: level,
+                elite: false,
+            };
+            for drop in minis::repeat_loot(&mut rng, d, level, level.min(SIM_MAX), &ctx) {
+                worth += u64::from(match drop {
+                    Drop::Coins(c) => c,
+                    Drop::Item(it) => b.sell_price(&it),
+                });
             }
         }
         let mini_coins = worth as f64 / f64::from(WINS) * 60.0 / secs;

@@ -974,7 +974,11 @@ impl Game {
             .map(|(id, e)| (*id, e.clone()));
         let Some((bid, boss)) = boss else {
             if let Some((n, hp, max, ph, phs)) = super::ui_tour::fake(|f| f.boss.clone()) {
-                s.enc.hud.set(Some((n.as_str(), hp, max, ph, phs)), dt);
+                if phs == 0 {
+                    s.enc.hud.set_mini(Some((n.as_str(), hp, max)), dt);
+                } else {
+                    s.enc.hud.set(Some((n.as_str(), hp, max, ph, phs)), dt);
+                }
             } else {
                 self.mini_bar(s, dt);
             }

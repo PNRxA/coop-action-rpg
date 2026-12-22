@@ -635,6 +635,8 @@ impl EnemyNode {
     pub fn threatens(&self, at: V2) -> bool {
         let d = (self.feet() - at).length();
         self.alive()
+            // (A mini-boss lets everyone be until it is struck.)
+            && !champion::asleep(&self.brain)
             && if self.puppet_mode {
                 d < self.brain.def.aggro
             } else {

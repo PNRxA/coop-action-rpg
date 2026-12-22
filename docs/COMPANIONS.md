@@ -100,6 +100,8 @@ So bond is ten plain levels per companion, no tree, no points, nothing it adds t
 - **Menu -> Companions**: everyone met and, as silhouettes with a hint where to look, everyone not;
   take one out, rename it, colour and dress it, see how close you are. The dressing room's Style tab
   still picks and names one with an outfit; outfit codes hold the kind only.
+- Six more accessories are **found**: the first of a hiding rare foe in each biome leaves one behind ([MINIBOSSES.md](MINIBOSSES.md)).
+  They are the account's (`cosmetics` key `wear/<id>`), have a row of their own in the tab, and suit every companion at any bond.
 - Name, colour and accessory are kept per companion on the account, so it looks the same whichever
   character takes it out.
 
