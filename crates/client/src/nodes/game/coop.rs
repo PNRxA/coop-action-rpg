@@ -507,6 +507,9 @@ impl Game {
         self.coop_markers(s);
         if !s.remotes.is_empty() {
             let me = s.player.bind().feet();
+            let reserved = &mut s.coop.plates.buf.reserved;
+            reserved.clear();
+            reserved.extend(s.quests.bark_rect());
             declutter_plates(&mut s.coop.plates, dt, me, s.remotes.values());
         }
         self.coop_player_interact(s);

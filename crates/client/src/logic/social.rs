@@ -108,6 +108,17 @@ pub fn clean_chat(text: &str) -> Option<String> {
     (!t.is_empty()).then_some(t)
 }
 
+/// [`wrap`] with lines of about one length, so that no word stands alone on the last one.
+pub fn wrap_even(text: &str, cols: usize, lines: usize) -> Vec<String> {
+    let full = wrap(text, cols, usize::MAX);
+    // (Never narrower than a word: `wrap` would split it.)
+    let word = text.split_whitespace().map(str::len).max().unwrap_or(0);
+    let cols = (word..cols)
+        .find(|c| wrap(text, *c, usize::MAX).len() <= full.len())
+        .unwrap_or(cols);
+    wrap(text, cols, lines)
+}
+
 /// Word-wraps for a bubble: at most `lines` lines of `cols` characters (long words are split,
 /// overflow ends with `..`).
 pub fn wrap(text: &str, cols: usize, lines: usize) -> Vec<String> {
@@ -286,6 +297,11 @@ mod tests {
         assert!(w[1].ends_with(".."));
         assert!(w.iter().all(|l| l.len() <= 9));
         assert!(wrap("", 10, 2).is_empty());
+        let w = wrap_even("North is wherever I say it is.", 28, 3);
+        assert_eq!(w, vec!["North is wherever", "I say it is."]);
+        assert_eq!(wrap_even("abcdefghij kl", 12, 3), vec!["abcdefghij", "kl"]);
+        assert_eq!(wrap_even("one two", 28, 3), vec!["one two"]);
+        assert!(wrap_even("", 28, 3).is_empty());
         assert!(chat_secs("hi") < chat_secs(&"x".repeat(80)));
     }
 

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Text contrast of the UI, measured on screenshots (docs/UI.md, "Contrast").
 
-    python3 scripts/ui_contrast.py <gallery dir with the UI tour's PNGs>
+    python3 scripts/ui_contrast.py <gallery dir with the UI tour's PNGs> [--box=x,y,w,h]
+
+`--box` measures only that part of each capture, in 640x360 units (what an NPC says, a nameplate).
 
 For each text colour of the theme it finds the pixels drawn in exactly that colour (the
 bitmap font has no anti-aliasing), looks at the background pixels around them (a 2-pixel ring,
@@ -51,8 +53,13 @@ def ratio(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
-def measure(path):
-    return measure_image(np.asarray(Image.open(path).convert("RGB")).astype(np.int16))
+def measure(path, box=None):
+    im = np.asarray(Image.open(path).convert("RGB")).astype(np.int16)
+    if box:
+        k = im.shape[1] / 640
+        x, y, w, h = (int(v * k) for v in box)
+        im = im[y:y + h, x:x + w]
+    return measure_image(im)
 
 
 def measure_image(im):
@@ -109,16 +116,19 @@ def hint_card(path):
 
 
 def main():
-    d = sys.argv[1]
+    args = [a for a in sys.argv[1:] if not a.startswith("--box=")]
+    boxes = [a[len("--box="):] for a in sys.argv[1:] if a.startswith("--box=")]
+    box = [float(v) for v in boxes[0].split(",")] if boxes else None
+    d = args[0]
     files = sorted(f for f in os.listdir(d) if f.endswith(".png"))
     fails = 0
     print(f"{'screen':28} {'colour':7} {'median':>7} {'p95':>6} {'worst':>6}  px")
     for f in files:
-        for name, (med, p95, worst, n) in measure(os.path.join(d, f)).items():
+        for name, (med, p95, worst, n) in measure(os.path.join(d, f), box).items():
             flag = "" if med >= TARGET[name] else "  < target"
             fails += bool(flag)
             print(f"{f[:-4]:28} {name:7} {med:7.1f} {p95:6.1f} {worst:6.1f}  {n}{flag}")
-        if f.startswith("hud_hint"):
+        if f.startswith("hud_hint") and not box:
             rows, wrong = hint_card(os.path.join(d, f))
             if wrong:
                 fails += 1

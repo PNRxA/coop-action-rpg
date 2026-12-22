@@ -255,6 +255,13 @@ fn steps() -> Vec<Step> {
             g.clear_ui();
             g.start_session(None, String::new());
         }),
+        // The longest thing an NPC says in passing.
+        ("hud_bark", 20, |g| {
+            with_session(g, |_, s| {
+                let w = s.zone.zone().width as f32 * crate::logic::zone::TILE;
+                s.quests.tour_bark(s.player.bind().feet().x, w);
+            });
+        }),
         ("hud_dialogue", 90, |g| {
             with_session(g, |g, s| {
                 g.quests_talk_to(s, "wick");

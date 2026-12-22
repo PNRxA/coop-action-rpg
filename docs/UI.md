@@ -47,7 +47,9 @@ over the world uses the outlined variant (`theme::use_outline_font`), a
 drop shadow (`theme::text_shadow`, drawn with the same glyphs) or sits on a HUD strip (bitmap
 fonts cannot draw `outline_size` outlines; labels that set one also get the shadow).
 Nameplates sit on a dark strip as wide as the name (`theme::world_text_backing`, type
-`NameplateLabel`). Glyphs are spaced by their width (digits all the same), so never compute a width as
+`NameplateLabel`), and so does what NPCs say in passing (`NpcView::say`: wrapped at 28 characters,
+above the quest markers around it, inside the zone; players' names climb over it or hide). Text in
+the world keeps its size at any UI scale and text size. Glyphs are spaced by their width (digits all the same), so never compute a width as
 characters times a cell: ask the font (`get_string_size`).
 
 **World map** (`nodes/world_map.rs`, art `ui/map/` from `tools/artgen/redraw/ui_map.py`): a chart
@@ -171,7 +173,7 @@ more than six choices stand in two columns there, read down each column.
   short for its glyphs) or **overlapping** other text (inside one screen, or between two
   non-modal screens such as HUD pieces). It compares where the text is drawn (alignment and
   font metrics), not the control boxes.
-- `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, dialogue
+- `--ui-tour[=DIR]` opens every screen reachable solo (front end, settings tabs, HUD, a bark, dialogue
   with the longest line and the longest choice list,
   every menu tab, a skill tree, the dressing room, every station, the world map, a waypoint
   menu, both and the party window again with every zone known (`map_world_full`,
@@ -187,14 +189,14 @@ screens (door, cart, room, ledger, edit mode, trophies, guest book); the quest t
   check measures text in each control's own units, so scaled pieces are checked as drawn.
   The smoke stage `ui-audit` (group `core`) runs it headless with key and pad prompts, at 125 %
   and 150 %, with larger text, and with larger text + 150 % + high contrast, and fails on any
-  issue. Result: 0 issues in each of the six runs (90 screens each).
+  issue. Result: 0 issues in each of the six runs (91 screens each).
 - Input scripts can run the check with `check <name>`; any shot flag (`--party-shots`,
   `--skills-shot`, ...) runs it on each capture with `--ui-check`.
 - `scripts/ui_contrast.py <dir>` (colours read from `theme.rs`) measures text contrast on captures (median and worst
   background around each text colour, WCAG ratio; 4.5:1 body, 3:1 secondary), including key
   names, the XP blue, chat and the high-contrast colours. On `hud_hint*` captures it also fails when
   the hint colour is missing or anywhere but in the right part of the view, and measures the card
-  by itself (`[card]`). It matches exact colours, so art that
+  by itself (`[card]`). `--box=x,y,w,h` (in 640x360 units) measures one place, e.g. a bark. It matches exact colours, so art that
   happens to use one can show up as a false "below target": check flagged captures by eye.
   Every screen of the tour at 100 % and 150 %, and with larger text + high contrast: 0 below target.
 

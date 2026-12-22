@@ -44,6 +44,11 @@ const CHECK_EVERY: f32 = 0.25;
 const BARK_RANGE: f32 = 72.0;
 const BARK_SECS: f32 = 3.0;
 const BARK_COOLDOWN: f32 = 25.0;
+/// Seconds a bark lasts once a dialogue opens.
+const BARK_CUT: f32 = 0.3;
+/// Characters a line of a bark, and lines at most.
+const BARK_COLS: usize = 28;
+const BARK_LINES: usize = 3;
 
 struct NpcView {
     id: String,
@@ -58,6 +63,61 @@ struct NpcView {
     interactive: bool,
     bark: Option<(Gd<Label>, f32)>,
     bark_cd: f32,
+}
+
+impl NpcView {
+    /// Height of the sprite's cell: the head is a little under it.
+    fn height(&self) -> f32 {
+        self.sprite.as_ref().map_or(48.0, |s| s.def.cell[1] as f32)
+    }
+
+    /// The quest marker over the head, in the world, while there is one.
+    fn mark_rect(&self) -> Option<Rect2> {
+        (self.visible && !self.mark_kind.is_empty()).then(|| {
+            let at = Vector2::new(self.pos.x - 6.0, self.pos.y - self.height() - 3.0);
+            Rect2::new(at, Vector2::new(12.0, 12.0))
+        })
+    }
+
+    /// Shows `text` over the head for a moment, on the same strip as a player's name: clear of
+    /// the quest `marks` around it and inside the zone (`zone_w` pixels wide).
+    fn say(&mut self, text: &str, marks: &[Rect2], zone_w: f32) {
+        if let Some((mut l, _)) = self.bark.take() {
+            l.queue_free();
+        }
+        let lines = crate::logic::social::wrap_even(text, BARK_COLS, BARK_LINES);
+        let mut l = Label::new_alloc();
+        theme::apply(&mut l);
+        l.set_text(&lines.join("\n"));
+        theme::world_text_backing(&mut l);
+        l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
+        l.add_theme_color_override("font_color", theme::text());
+        l.add_theme_constant_override("line_spacing", 1);
+        l.set_material(&crate::nodes::lighting::unshaded_material());
+        l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        l.set_z_index(5);
+        self.node.add_child(&l);
+        let size = l.get_combined_minimum_size();
+        l.set_size(size);
+        let x = (self.pos.x - size.x / 2.0)
+            .min(zone_w - size.x - 2.0)
+            .max(2.0)
+            .round();
+        let mut r = Rect2::new(
+            Vector2::new(x, self.pos.y - self.height() + 4.0 - size.y),
+            size,
+        );
+        // (Lowest marker first: climbing over one may meet the next.)
+        let mut marks: Vec<&Rect2> = marks.iter().collect();
+        marks.sort_by(|a, b| b.position.y.total_cmp(&a.position.y));
+        for m in marks {
+            if r.intersects(*m) {
+                r.position.y = m.position.y - 1.0 - size.y;
+            }
+        }
+        l.set_position(r.position - gv(self.pos));
+        self.bark = Some((l, BARK_SECS));
+    }
 }
 
 /// A dialogue in progress.
@@ -135,6 +195,27 @@ impl QuestSession {
     /// The y below the dialogue box while one is open (toasts go there).
     pub fn dialogue_bottom(&self) -> Option<f32> {
         self.talk.as_ref().map(|t| t.ui.bottom())
+    }
+
+    /// The bark on screen, in the world (x, y, w, h): names keep clear of it.
+    pub(super) fn bark_rect(&self) -> Option<[f32; 4]> {
+        self.npcs.iter().find_map(|n| {
+            let (l, _) = n.bark.as_ref()?;
+            let (p, s) = (l.get_position(), l.get_size());
+            Some([n.pos.x + p.x, n.pos.y + p.y, s.x, s.y])
+        })
+    }
+
+    /// UI tour: the NPC nearest to `x` says the longest bark of the game, for as long as a step.
+    pub(super) fn tour_bark(&mut self, x: f32, zone_w: f32) {
+        let marks: Vec<Rect2> = self.npcs.iter().filter_map(NpcView::mark_rect).collect();
+        let text = quests().npcs.values().flat_map(|n| &n.barks);
+        let near = self.npcs.iter_mut().filter(|n| n.visible);
+        if let Some(text) = text.max_by_key(|b| b.len())
+            && let Some(n) = near.min_by(|a, b| (a.pos.x - x).abs().total_cmp(&(b.pos.x - x).abs()))
+        {
+            n.say(text, &marks, zone_w);
+        }
     }
 
     /// UI tour: the open box shows the longest line of the game, or its longest choice list.
@@ -730,6 +811,13 @@ impl Game {
         let cat = quests();
         // One bark at a time: two NPCs a few tiles apart would print over each other.
         let mut barking = s.quests.npcs.iter().any(|n| n.bark.is_some());
+        let marks: Vec<Rect2> = s
+            .quests
+            .npcs
+            .iter()
+            .filter_map(NpcView::mark_rect)
+            .collect();
+        let zone_w = s.zone.zone().width as f32 * TILE;
         for n in s.quests.npcs.iter_mut() {
             if let Some(sp) = &mut n.sprite {
                 let want = if speaking.as_deref() == Some(n.id.as_str()) {
@@ -749,6 +837,10 @@ impl Game {
             }
             if let Some((l, t)) = &mut n.bark {
                 *t -= dt;
+                // The dialogue box speaks now.
+                if in_talk.is_some() {
+                    *t = t.min(BARK_CUT);
+                }
                 l.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, t.clamp(0.0, 1.0)));
                 if *t <= 0.0 {
                     l.queue_free();
@@ -768,23 +860,7 @@ impl Game {
                     && !def.barks.is_empty()
                 {
                     let k = (s.time * 7.0) as usize % def.barks.len();
-                    let mut l = Label::new_alloc();
-                    l.set_text(&def.barks[k]);
-                    l.set_theme_type_variation("DimLabel");
-                    l.add_theme_font_size_override("font_size", theme::FONT_SMALL);
-                    l.add_theme_color_override("font_color", theme::COL_TEXT);
-                    l.add_theme_color_override("font_outline_color", theme::COL_INK);
-                    l.add_theme_constant_override("outline_size", 3);
-                    crate::nodes::theme::text_shadow(&mut l);
-                    theme::apply(&mut l);
-                    l.set_material(&crate::nodes::lighting::unshaded_material());
-                    l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-                    l.set_size(Vector2::new(160.0, 10.0));
-                    let h = n.sprite.as_ref().map_or(48.0, |s| s.def.cell[1] as f32);
-                    l.set_position(Vector2::new(-80.0, -h - 6.0));
-                    l.set_z_index(5);
-                    n.node.add_child(&l);
-                    n.bark = Some((l, BARK_SECS));
+                    n.say(&def.barks[k], &marks, zone_w);
                     barking = true;
                 }
             }
