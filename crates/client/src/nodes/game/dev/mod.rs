@@ -7,6 +7,7 @@
 //! docs/DEVTOOLS.md (see [`tests::the_docs_list_every_command`]).
 
 mod character;
+mod companion;
 mod console_cmds;
 mod debug;
 mod debug_view;
@@ -83,6 +84,7 @@ pub(super) fn commands() -> impl Iterator<Item = &'static Command> {
     [
         travel::COMMANDS,
         character::COMMANDS,
+        companion::COMMANDS,
         items::COMMANDS,
         world::COMMANDS,
         quests::COMMANDS,
@@ -351,6 +353,7 @@ impl Game {
             v.zone = s.zone.zone_id.clone();
         }
         character::view(self, &mut v);
+        companion::view(self, &mut v);
         world::view(self, &mut v);
         quests::view(self, &mut v);
         debug::view(self, &mut v);

@@ -958,7 +958,10 @@ impl Game {
         let cat = quests();
         let moved = if n > 0 {
             let pick = if bot {
-                s.quests.test.as_ref().map_or(0, |q| q.choice).min(n - 1)
+                s.quests
+                    .test
+                    .as_ref()
+                    .map_or(0, |q| q.pick(&t.run, &t.choices))
             } else {
                 t.sel
             };

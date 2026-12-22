@@ -966,6 +966,7 @@ impl Game {
     fn start_session(&mut self, url: Option<String>, world: String) {
         self.clear_ui();
         self.companion_reconcile();
+        self.companion_launch();
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
         let mut world_root = Node2D::new_alloc();
@@ -1451,6 +1452,7 @@ impl Game {
             r.bind_mut().push_state(now, st);
         }
         s.remotes.insert(info.id, r);
+        Self::companion_seen(s, info.id);
     }
 
     fn handle_net(&mut self, s: &mut Session, ev: NetEvent, now: f64) {
@@ -1598,6 +1600,7 @@ impl Game {
                 if let Some(r) = s.remotes.get_mut(&id) {
                     r.bind_mut().set_appearance(&appearance);
                 }
+                Self::companion_seen(s, id);
             }
             ServerMsg::EntityStates { states, .. } => {
                 if !s.is_authority() {

@@ -3,6 +3,7 @@
 use super::menu::{Row, View};
 use super::names::{Named, Names};
 use super::registry::Domain;
+use crate::logic::companion::bond::MAX_LEVEL;
 use crate::logic::skills::skills;
 
 pub fn rows(names: &Names, view: &View) -> Vec<Row> {
@@ -62,12 +63,44 @@ pub fn rows(names: &Names, view: &View) -> Vec<Row> {
     for r in names.list(Domain::Relic, None) {
         v.push(Row::action(&r.label, format!("relic {}", r.id)).note(&r.group));
     }
+    companions(&mut v, names, view);
     v.push(Row::heading("Start over"));
     v.push(
         Row::action("New character, same name and look", "reset confirm")
             .note("a backup is made first"),
     );
     v
+}
+
+/// Each companion comes along when picked (and is met, if it wasn't); then who is out: its bond.
+fn companions(v: &mut Vec<Row>, names: &Names, view: &View) {
+    let out = view.companion_out.as_deref();
+    let level = out.and_then(|id| view.companions.get(id)).copied();
+    v.push(Row::heading("Companions"));
+    v.push(Row::action("Meet all of them", "companion grant all"));
+    v.push(Row::action("Send home", "companion out none"));
+    let next = (level.unwrap_or(1) + 1).min(MAX_LEVEL);
+    let now = level.map_or("nobody is out".to_owned(), |l| format!("now {l}"));
+    let mut plus = Row::action("Bond +1", format!("companion bond {next}")).note(now);
+    // (Its line changes with every use; the focus stays.)
+    plus.key = "companion bond +1".into();
+    v.push(plus);
+    v.push(Row::action(
+        "Bond to the top",
+        format!("companion bond {MAX_LEVEL}"),
+    ));
+    for c in names.list(Domain::Companion, Some("grant")) {
+        if c.id == "all" {
+            continue;
+        }
+        let note = match view.companions.get(&c.id) {
+            Some(l) if out == Some(&c.id) => format!("out, bond {l}"),
+            Some(l) => format!("bond {l}"),
+            None => String::new(),
+        };
+        let line = format!("companion grant {0}; companion out {0}", c.id);
+        v.push(Row::action(&c.label, line).note(note));
+    }
 }
 
 fn amounts(label: &str, line: &str) -> Row {
@@ -117,7 +150,20 @@ mod tests {
             find("god").control,
             super::super::menu::Control::Toggle(true)
         );
-        for h in ["Weapon skills", "Professions", "Relics"] {
+        // Companions: who is out, and one more level of bond than now.
+        let line = |key: &str| rows.iter().find(|r| r.key == key).unwrap().command();
+        assert_eq!(line("companion bond +1"), "companion bond 2");
+        assert_eq!(find("companion bond 10").label, "Bond to the top");
+        view.companions = [("wickling".into(), 6), ("spark".into(), 1)].into();
+        view.companion_out = Some("wickling".into());
+        let after = super::rows(&names, &view);
+        let row = |key: &str| after.iter().find(|r| r.key == key).unwrap();
+        assert_eq!(row("companion bond +1").command(), "companion bond 7");
+        let of = |id: &str| row(&format!("companion grant {id}; companion out {id}"));
+        assert_eq!(of("wickling").note, "out, bond 6");
+        assert_eq!(of("spark").note, "bond 1");
+        assert_eq!(of("vigil_owl").note, "");
+        for h in ["Weapon skills", "Professions", "Relics", "Companions"] {
             assert_eq!(rows.iter().filter(|r| r.key == format!("# {h}")).count(), 1);
         }
     }

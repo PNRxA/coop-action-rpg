@@ -114,6 +114,9 @@ pub struct LaunchOptions {
     /// Testing: wield this at session start: a class (`bow`, `arbalest`, `hammer`...) or an item
     /// id, optionally `:item level`.
     pub weapon: Option<(String, Option<u16>)>,
+    /// Testing: this companion is met and out from the start, looking like this
+    /// (`--companion=wickling[:name[:colour[:accessory[:bond]]]]`).
+    pub companion: Option<super::dev::companion::Launch>,
     /// Testing: keep about this many ranged shots in the air (perf scene `ranged-storm`).
     pub shot_storm: Option<usize>,
 }
@@ -160,6 +163,9 @@ impl LaunchOptions {
                             Some((w, l)) => (w.to_owned(), l.parse().ok()),
                             None => (v, None),
                         });
+                }
+                "--companion" => {
+                    o.companion = val.and_then(|v| super::dev::companion::Launch::parse(&v));
                 }
                 "--shot-storm" => o.shot_storm = val.and_then(|v| v.parse().ok()),
                 "--interp-log" => o.interp_log = true,
@@ -293,6 +299,14 @@ mod tests {
         assert_eq!(k.hurt_self, Some(9.0));
         let w = LaunchOptions::parse(["--weapon=bow:12"]);
         assert_eq!(w.weapon, Some(("bow".into(), Some(12))));
+        let c = LaunchOptions::parse(["--companion=wickling:Pip:2:bow:7"]).companion;
+        let c = c.unwrap();
+        assert_eq!(
+            (c.id.as_str(), c.name.as_deref()),
+            ("wickling", Some("Pip"))
+        );
+        assert_eq!((c.wears.as_deref(), c.bond), (Some("bow"), Some(7)));
+        assert_eq!(LaunchOptions::parse(["--companion="]).companion, None);
         let w = LaunchOptions::parse(["--weapon=1451"]);
         assert_eq!(w.weapon, Some(("1451".into(), None)));
         let w = LaunchOptions::parse(["--shot-storm=96"]);

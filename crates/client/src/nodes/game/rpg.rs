@@ -118,6 +118,14 @@ impl Game {
         }
     }
 
+    /// Coins of ours lying at `pos` (the console's `drop_coins`): they fall straight down.
+    pub(super) fn coins_at(&mut self, s: &mut Session, pos: V2, n: u32) {
+        self.spawn_drops(s, pos, vec![Drop::Coins(n)], POP_DELAY);
+        if let Some(p) = s.rpg.pickups.last_mut() {
+            p.body.vel = V2::ZERO;
+        }
+    }
+
     /// Each player's own loot roll for a kill at `pos`.
     /// Materials depend on the enemy kind and the zone's biome (`data/balance.json`); the kill
     /// also counts for bounties and the compendium.
@@ -304,6 +312,7 @@ impl Game {
                 s.skills.trainer.gleaned(*n as f32 / per);
                 crate::nodes::audio::play(crate::logic::audio::ev::COIN);
                 s.rpg.hud.push(&format!("+{n} coins"), theme::COL_COIN);
+                godot_print!("[loot] +{n} coins, now {}", self.character.coins);
                 true
             }
             Drop::Item(item) => {

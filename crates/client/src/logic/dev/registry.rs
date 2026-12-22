@@ -87,6 +87,8 @@ pub enum Domain {
     Item,
     Furnishing,
     Cosmetic,
+    /// What follows a `companion` action (depends on the action before it).
+    Companion,
     Enemy,
     Boss,
     Quest,
@@ -116,6 +118,7 @@ impl Domain {
             Domain::Item => "an item id",
             Domain::Furnishing => "a furnishing id",
             Domain::Cosmetic => "a cosmetic id",
+            Domain::Companion => "what that action takes",
             Domain::Enemy => "an enemy id",
             Domain::Boss => "a boss id",
             Domain::Quest => "a quest id",

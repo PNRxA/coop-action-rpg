@@ -5,6 +5,7 @@ use crate::logic::dev::content::{self, RARITIES, Thing};
 use crate::logic::dev::registry::{opt, req};
 use crate::logic::dev::{Args, Domain, Kind, Names, Section, Spec, grow};
 use crate::logic::items::{DefId, item_def};
+use crate::logic::math::V2;
 use crate::nodes::game::{Game, Session};
 
 const ITEM: Kind = Kind::Name(Domain::Item);
@@ -39,6 +40,18 @@ pub(super) const COMMANDS: &[Command] = &[
         spec("take", "Takes items out of your bag (all of them if no number is given)")
             .args(&[req("item", ITEM), opt("n", Kind::Int(1, 999))]),
         take,
+    ),
+    Command::session(
+        spec("drop_coins", "Lays coins on the floor beside you, yours alone like any drop")
+            .args(&[req("n", Kind::Int(1, 99_999)), opt("px", Kind::Int(-600, 600))])
+            .more("px: how far off, negative to the left (30 if left out). For fetching companions and the magnet's reach.")
+            .examples(&["drop_coins 10 90"]),
+        |g, s, a| {
+            let (n, px) = (a.int("n").unwrap_or(1), a.int("px").unwrap_or(30));
+            let at = s.player.bind().feet() + V2::new(px as f32, 0.0);
+            g.coins_at(s, at, n as u32);
+            say(format!("{n} coins at {:.0} {:.0}", at.x, at.y))
+        },
     ),
     Command::session(
         spec("empty_bag", "Empties your bag (what you wear stays)"),

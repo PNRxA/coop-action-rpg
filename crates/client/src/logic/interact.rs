@@ -257,7 +257,7 @@ mod tests {
     }
 
     #[test]
-    fn players_only_win_when_nothing_else_is_in_reach() {
+    fn players_and_companions_only_win_when_nothing_else_is_in_reach() {
         let me = V2::new(100.0, 100.0);
         let npc = Candidate::new(Source::Npc, 0, V2::new(130.0, 100.0), 40.0);
         let friend = Candidate::new(Source::Player, 0, V2::new(104.0, 100.0), 40.0);
@@ -270,6 +270,30 @@ mod tests {
             pick(me, 1.0, &[friend]).map(|t| t.source),
             Some(Source::Player)
         );
+        // Your companion, always at your feet, comes after both.
+        let pet = Candidate::new(Source::Companion, 0, me, 24.0);
+        for (cands, want) in [
+            (vec![pet, friend, npc], Source::Npc),
+            (vec![pet, friend], Source::Player),
+            (vec![pet, npc.usable(false)], Source::Npc),
+            (vec![pet], Source::Companion),
+        ] {
+            assert_eq!(pick(me, 1.0, &cands).map(|t| t.source), Some(want));
+        }
+        for source in [
+            Source::Npc,
+            Source::Station,
+            Source::Prop,
+            Source::Node,
+            Source::Trial,
+            Source::Lodging,
+        ] {
+            let thing = Candidate::new(source, 3, V2::new(118.0, 100.0), 20.0);
+            let far = Candidate::new(source, 3, V2::new(160.0, 100.0), 20.0);
+            let win = |c: Candidate| pick(me, 1.0, &[pet, c]).map(|t| t.source);
+            assert_eq!(win(thing), Some(source), "{source:?} in reach");
+            assert_eq!(win(far), Some(Source::Companion), "{source:?} out of reach");
+        }
         // An NPC out of reach doesn't block the trade.
         let far = Candidate::new(Source::Npc, 0, V2::new(300.0, 100.0), 40.0);
         assert_eq!(
