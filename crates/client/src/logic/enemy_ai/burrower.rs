@@ -64,7 +64,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         _ => {}
     }
     let blocked = b.blocked_ahead(s);
-    let target = b.nearest(s, def.aggro, 40.0);
+    let target = b.nearest(s, b.sight(), 40.0);
     b.aggro = target.is_some();
     let Some(t) = target else {
         b.mode = Mode::Idle;
@@ -85,5 +85,5 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     if blocked || dx.abs() < 6.0 {
         return brake;
     }
-    Drive::ground(dx.signum() * def.chase_speed * fast)
+    Drive::ground(dx.signum() * b.chase_speed() * fast)
 }

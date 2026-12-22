@@ -70,13 +70,15 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         .targets
         .iter()
         .copied()
-        .filter(|t| (*t - s.pos).length() < b.def.aggro && t.y > s.pos.y - 24.0)
+        .filter(|t| {
+            (*t - s.pos).length() < b.sight() && t.y > s.pos.y - 24.0f32.max(b.sight_y(0.0))
+        })
         .min_by(|a, c| (*a - s.pos).length().total_cmp(&(*c - s.pos).length()));
     b.aggro = target.is_some();
     match target {
         Some(t) => {
             b.face_toward(t.x, s.pos.x);
-            if b.cd <= 0.0 {
+            if b.cd <= 0.0 && (t - s.pos).length() < b.def.aggro {
                 // Aim at the chest.
                 let aim = t - V2::new(0.0, 12.0);
                 b.begin_windup(AttackId::Dive, ap.windup, aim);
@@ -85,7 +87,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
             b.mode = Mode::Chase;
             let to = V2::new(t.x - f32::from(b.facing) * 30.0, t.y - ap.hover_height)
                 + V2::new(0.0, ap.hover_amp * (b.clock * 2.1).sin());
-            Drive::fly(steer(s.pos, to, b.def.chase_speed * fast))
+            Drive::fly(steer(s.pos, to, b.chase_speed() * fast))
         }
         None => {
             b.mode = Mode::Idle;

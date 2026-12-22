@@ -17,7 +17,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
         .targets
         .iter()
         .copied()
-        .filter(|t| (*t - s.pos).length() < ap.range && (t.y - s.pos.y).abs() < 140.0)
+        .filter(|t| (*t - s.pos).length() < b.reach() && (t.y - s.pos.y).abs() < b.sight_y(140.0))
         .min_by(|a, c| (*a - s.pos).length().total_cmp(&(*c - s.pos).length()));
     b.aggro = target.is_some();
     match b.mode {

@@ -20,7 +20,9 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     let ap = &def.ai;
     let fast = b.speed_mul();
     let brake = Drive::ground(approach(s.vel.x, 0.0, 900.0 * dt));
-    let target = b.nearest(s, def.aggro, 72.0);
+    // Within its ordinary sight up and down.
+    let level = |t: V2| (t.y - s.pos.y).abs() < 72.0;
+    let target = b.nearest(s, b.sight(), b.sight_y(72.0));
     match b.mode {
         Mode::Windup => {
             b.t -= dt;
@@ -49,6 +51,7 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
                 // Line reeled in: snap at whoever it dragged close.
                 if let Some(t) = target
                     && (t.x - s.pos.x).abs() <= ap.bite_range * 1.4
+                    && level(t)
                 {
                     b.face_toward(t.x, s.pos.x);
                     b.begin_windup(AttackId::Bite, ap.bite_windup, t);
@@ -83,17 +86,19 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     b.mode = Mode::Chase;
     b.face_toward(t.x, s.pos.x);
     let dx = (t.x - s.pos.x).abs();
-    if dx <= ap.bite_range && b.cd <= ap.cooldown * 0.5 {
+    if dx <= ap.bite_range && level(t) && b.cd <= ap.cooldown * 0.5 {
         b.begin_windup(AttackId::Bite, ap.bite_windup, t);
         return brake;
     }
-    if b.cd <= 0.0 && dx <= ap.range {
+    // (Roused: as far as the line goes, up to a ledge too.)
+    let far = b.roused() && (t - s.pos).length() <= b.reach();
+    if b.cd <= 0.0 && ((dx <= ap.range && level(t)) || far) {
         b.begin_windup(AttackId::Hook, ap.windup, t - V2::new(0.0, 12.0));
         return brake;
     }
     // Close in to throwing range (never right up to you).
     if dx > ap.range * 0.8 && !blocked {
-        return Drive::ground((t.x - s.pos.x).signum() * def.chase_speed * fast);
+        return Drive::ground((t.x - s.pos.x).signum() * b.chase_speed() * fast);
     }
     brake
 }
