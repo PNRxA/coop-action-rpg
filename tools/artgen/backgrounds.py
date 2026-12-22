@@ -322,8 +322,8 @@ def build(out_root):
     sets.append(world2_art.BACKGROUNDS)
     import gale_art
     sets.append(gale_art.BACKGROUNDS)
-    import tide_art
-    sets.append(tide_art.BACKGROUNDS)
+    import tide_backdrop
+    sets.append(tide_backdrop.BACKGROUNDS)
     meta = {"size": [BW, BH], "tile_x": True, "layers": []}
     for biome, layers in sets:
         for name, fn, f in layers:
