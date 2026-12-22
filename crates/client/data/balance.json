@@ -82,6 +82,12 @@
     "embers_by_rarity": [0, 0, 1, 2, 4],
     "ore_by_rarity": [0, 1, 1, 2, 3]
   },
+  "market": {
+    "max_listings": 12,
+    "suggest_pct": 80,
+    "max_times_worth": 20, "max_price_floor": 1000, "max_price": 500000,
+    "bound": []
+  },
   "bounties": {
     "offers_per_day": 3,
     "max_active": 3,

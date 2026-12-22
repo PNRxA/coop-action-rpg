@@ -19,6 +19,7 @@ mod kit_menu;
 mod lodging;
 mod lodging_edit;
 mod lodging_test;
+mod market;
 mod settings;
 
 mod characters;
@@ -1562,6 +1563,7 @@ impl Game {
                 // This welcome describes the default zone ""; our zone's `ZoneWelcome` (answer
                 // to the `SetZone` sent right behind the `Hello`) carries the real snapshot.
                 s.toast(format!("Joined world '{}'", w.world));
+                self.market_on_welcome();
             }
             ServerMsg::Rejected(reason) => {
                 godot_print!("[net] rejected: {reason:?}");
@@ -1651,6 +1653,7 @@ impl Game {
             }
             ServerMsg::Party { members } => {
                 self.on_party(s, members);
+                self.market_on_party(s);
                 self.trials_on_party(s);
             }
             // Unpacked by the network thread (`net.rs`).
@@ -1725,6 +1728,7 @@ impl Game {
             ev @ (GameEvent::ShotLoosed { .. } | GameEvent::ShotEnded { .. }) => {
                 self.ranged_on_event(s, from, ev)
             }
+            GameEvent::Market { to, msg } => self.market_on_event(s, from, to, msg),
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
             GameEvent::Companion { act } => self.companion_on_event(s, from, act),
             GameEvent::Dev { line } => self.dev_on_net(s, from, &line),

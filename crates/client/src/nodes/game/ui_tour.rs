@@ -518,6 +518,18 @@ fn steps() -> Vec<Step> {
             close_all(g);
             g.open_station_here(Screen::Board);
         }),
+        ("station_market_alone", 30, |g| {
+            close_all(g);
+            g.market_tour(0, false, "");
+        }),
+        ("station_market", 30, |g| {
+            close_all(g);
+            g.market_tour(0, true, "of");
+        }),
+        ("station_market_sell", 30, |g| {
+            close_all(g);
+            g.market_tour_sell();
+        }),
         ("station_compendium", 30, |g| {
             close_all(g);
             g.open_station_here(Screen::Compendium);

@@ -13,6 +13,8 @@ pub struct CoopSave {
     pub trades: super::trade::Journal,
     /// World events paid and the running one's contribution.
     pub events: super::world_events::EventSave,
+    /// The market: this character's id, listings, sales, purchases (`logic/market.rs`).
+    pub market: super::market::MarketSave,
 }
 
 impl CoopSave {

@@ -163,6 +163,13 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "market",
+        "Together",
+        "The market",
+        "At the stall in Lanternrest you sell to the players of your world, wherever you are, and buy what they offer. Their goods leave when they do.",
+        false,
+    ),
+    h(
         "trials",
         "Together",
         "Lantern Trials",

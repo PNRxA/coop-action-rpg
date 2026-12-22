@@ -109,6 +109,23 @@ fn default_craft_count() -> (u32, u32) {
     (3, 6)
 }
 
+/// The market between players (`logic/market.rs`).
+#[derive(Debug, Clone, Deserialize)]
+pub struct MarketCfg {
+    /// Listings one character may have.
+    pub max_listings: usize,
+    /// Suggested price, percent of what the item is worth.
+    pub suggest_pct: u32,
+    /// Highest price: this many times its worth, but at least `max_price_floor` and at most
+    /// `max_price`.
+    pub max_times_worth: u32,
+    pub max_price_floor: u32,
+    pub max_price: u32,
+    /// Items that can't be put up at all.
+    #[serde(default)]
+    pub bound: Vec<DefId>,
+}
+
 /// One weighted material table.
 #[derive(Debug, Clone, Deserialize)]
 pub struct DropTable {
@@ -205,6 +222,7 @@ pub struct Balance {
     pub reroll: RerollCfg,
     pub salvage: SalvageCfg,
     pub bounties: BountyCfg,
+    pub market: MarketCfg,
     pub loot: LootCfg,
     pub sim: SimCfg,
 }

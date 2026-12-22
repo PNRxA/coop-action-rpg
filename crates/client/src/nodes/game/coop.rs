@@ -523,6 +523,7 @@ impl Game {
         self.coop_test_hooks(s, dt);
         self.wev_tick(s, dt);
         self.trade_tick(s, dt);
+        self.market_tick(s, dt);
     }
 
     /// Off-screen markers: party members in the zone (downed ones in red), live pings, and the

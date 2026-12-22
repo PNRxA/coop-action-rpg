@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use coop_client::logic::account::Account;
 use coop_client::logic::character::Character;
+use coop_client::logic::items::Item;
 use coop_client::logic::prefs::Settings;
 use coop_client::logic::world::WorldProgress;
 use serde_json::Value;
@@ -270,6 +271,60 @@ fn companions_keep_their_bond_name_and_look() {
         let again = Character::from_json(&ch.to_json()).unwrap();
         assert_eq!(again.appearance.style, st);
     }
+}
+
+/// The market (a defaulted field within save v5): older characters load with an empty stall and
+/// no id; a stall, open sales and purchases, parcels and the record survive a save, and what an
+/// unknown item was doing there leaves without taking the rest along.
+#[test]
+fn the_market_defaults_for_old_saves_and_round_trips() {
+    use coop_client::logic::market::{self, Bought, Buying, Good, Listing, MarketSave};
+    for c in COMMITS {
+        let ch = Character::from_json(&read(c, "character.json")).unwrap();
+        assert_eq!(ch.coop.market, MarketSave::default(), "{c}");
+        let mut v = json(&ch.to_json());
+        let coop = v["character"]["coop"].as_object_mut().unwrap();
+        assert!(coop.remove("market").is_some(), "{c}");
+        let again = Character::from_json(&v.to_string()).unwrap();
+        assert_eq!(again, ch, "{c}: a save without the field");
+    }
+    let mut ch = Character::from_json(&read(COMMITS[0], "character.json")).unwrap();
+    ch.coins = 1000;
+    let ore = Item::new(955, 9);
+    ch.coop.market.uid = u64::MAX - 3;
+    ch.add_item(ore.clone()).unwrap();
+    let slot = ch.bag.find(955).unwrap();
+    market::list(&mut ch, slot, 4, 40, u64::MAX, 5).unwrap();
+    market::list(&mut ch, slot, 1, 10, 2, 5).unwrap();
+    market::on_buy(&mut ch, 6, "Bea", 2, 10, 77, 6);
+    let g = Good {
+        id: 3,
+        seller: 6,
+        from: 1,
+        price: 25,
+        item: ore.clone(),
+    };
+    market::buy(&mut ch, &g, "Bea", 78, 7).unwrap();
+    ch.coop.market.parcels.push(ore.clone());
+    ch.coop.market.bought.push(Bought {
+        seller_name: "Bea".into(),
+        item: ore.clone(),
+        price: 3,
+        when: 1,
+    });
+    let back = Character::from_json(&ch.to_json()).unwrap();
+    assert_eq!(back.coop.market, ch.coop.market);
+    let b: &Buying = &back.coop.market.buying[0];
+    assert_eq!((b.price, b.nonce, back.coins), (25, 78, 985));
+    ch.coop.market.listings.push(Listing {
+        id: 9,
+        item: Item::new(60000, 1),
+        price: 1,
+        since: 0,
+    });
+    let back = Character::from_json(&ch.to_json()).unwrap();
+    assert_eq!(back.coop.market.listings.len(), 1);
+    assert_eq!(back.coop.market.sales, ch.coop.market.sales);
 }
 
 #[test]

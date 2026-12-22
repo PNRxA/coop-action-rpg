@@ -114,6 +114,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Lure decoys | whoever simulates the enemies honours them | from `AbilityCast` |
 | Ping wheel (here / help / loot / danger) | anyone | `Event::Ping { kind }` (kinds 3/4 in v13) |
 | Trades | each side moves only its own items: escrow in its saved journal when both are ready on the same offers, takes its half once the peer is prepared too; resolved after a dropped connection | `Event::Trade { to, step }` (v13; `Prepared` / `Sync` and delivery to `to` in any zone, v14) |
+| Market listings and sales | the seller alone (character save); the buyer puts the price aside until the seller answers | `Event::Market { to, msg }` (v20): shelves to the whole world, sales to `to` in any zone |
 | World event schedule | nobody: a function of the server clock (`Welcome::server_time`) | — |
 | World event progress (waves, the hunt elite) | the zone's authority | `Event::WorldEventState` (v13), gatherers' `WorldEventPoints` |
 | World event contribution and rewards | each player, locally (paid once per event, saved) | — |
@@ -459,6 +460,13 @@ bond level, and one event: `Companion { act }` (petted, called, cheer), relayed 
 message is a prefix of its v19 form, but as with every version the server only takes clients of its
 own. What a companion does otherwise follows from its owner's replicated animation. See
 [COMPANIONS.md](COMPANIONS.md#co-op).
+
+## The market (protocol v20)
+
+One event was appended: `Market { to, msg: MarketMsg }`. With `to` the relay delivers it to that player
+alone in any zone (the `Trade` routing); without, to the whole world (like chat). The relay keeps
+nothing: listings are in their seller's save and are announced by them. See
+[COOP.md](COOP.md#the-market).
 
 ## Scaling notes / future work
 
