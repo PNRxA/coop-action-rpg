@@ -13,6 +13,7 @@ use godot::classes::{
 };
 use godot::prelude::*;
 
+use super::outline::SpriteOutline;
 use super::sheet_sprite::{PROPS_MANIFEST, SheetSprite, manifest};
 use super::water::{Turn, WaterBody};
 use super::zone_view::z;
@@ -180,6 +181,7 @@ enum Kind {
         phase: f64,
         height: f32,
         column: Option<SheetSprite>,
+        outline: Box<SpriteOutline>,
         /// Last phase seen: 0 idle, 1 warning, 2 blast (sounds on change).
         stage: u8,
     },
@@ -272,6 +274,7 @@ struct Prop {
     pos: V2,
     kind: Kind,
     sprite: Option<SheetSprite>,
+    outline: SpriteOutline,
     node: Gd<Node2D>,
     /// Opened / pulled / broken / activated.
     done: bool,
@@ -487,6 +490,7 @@ impl ZoneProps {
                     Kind::Decor(name.clone())
                 },
                 sprite,
+                outline: SpriteOutline::default(),
                 node,
                 done: false,
             });
@@ -593,6 +597,7 @@ impl ZoneProps {
                         period,
                     },
                     sprite,
+                    outline: SpriteOutline::default(),
                     node,
                     done: false,
                 });
@@ -619,6 +624,7 @@ impl ZoneProps {
                     phase: f64::from(*phase),
                     height: *height,
                     column,
+                    outline: Box::default(),
                     stage: 0,
                 }
             }
@@ -731,6 +737,7 @@ impl ZoneProps {
             pos,
             kind,
             sprite,
+            outline: SpriteOutline::default(),
             node,
         })
     }
@@ -1281,6 +1288,9 @@ impl ZoneProps {
                     }
                 }
                 Kind::Spikes { hitbox } => {
+                    if let Some(s) = &p.sprite {
+                        p.outline.follow(&s.sprite, super::prefs::outline_hazards());
+                    }
                     if alive && hitbox.intersects(&pb) {
                         ev.push(PropEvent::Hazard {
                             damage: SPIKE_DAMAGE,
@@ -1333,6 +1343,7 @@ impl ZoneProps {
                     phase,
                     height,
                     column,
+                    outline,
                     stage,
                 } => {
                     let now = vent_stage(ctx.clock, *period, *phase);
@@ -1361,8 +1372,13 @@ impl ZoneProps {
                             });
                         }
                     }
+                    let line = super::prefs::outline_hazards();
                     if let Some(c) = column {
                         c.advance(ctx.dt);
+                        outline.follow(&c.sprite, line);
+                    }
+                    if let Some(s) = &p.sprite {
+                        p.outline.follow(&s.sprite, line);
                     }
                     let col = Rect::new(
                         p.pos.x - 6.0,
@@ -1409,7 +1425,11 @@ impl ZoneProps {
                         CurrentKind::Gust { dir, .. } => dir,
                         _ => 1.0,
                     };
+                    // (Calm: the streaks still point the way, but creep.)
+                    let calm = super::prefs::flash_scale() <= 0.0;
                     let (alpha, speed) = match now {
+                        Stage::Blowing if calm => (0.6, 30.0),
+                        Stage::Warn if calm => (0.3, 12.0),
                         Stage::Blowing => (0.85, 260.0),
                         Stage::Warn => (0.35 + 0.25 * (ctx.clock * 18.0).sin().abs() as f32, 40.0),
                         Stage::Calm => (0.0, 0.0),
@@ -1442,7 +1462,10 @@ impl ZoneProps {
                         c.advance(ctx.dt);
                         let a = match now {
                             Stage::Blowing => 0.75,
-                            Stage::Warn => 0.25 + 0.3 * (ctx.clock * 14.0).sin().abs() as f32,
+                            Stage::Warn => super::prefs::steady(
+                                0.25 + 0.3 * (ctx.clock * 14.0).sin().abs() as f32,
+                                0.4,
+                            ),
                             Stage::Calm => 0.05,
                         };
                         c.sprite.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
@@ -1538,7 +1561,8 @@ impl ZoneProps {
                         }
                         CrumbleStage::Shaking => {
                             *t -= ctx.dt;
-                            let jitter = if (*t * 40.0).sin() > 0.0 { 1.0 } else { -1.0 };
+                            let side = if (*t * 40.0).sin() > 0.0 { 1.0 } else { -1.0 };
+                            let jitter = super::prefs::still(side, 0.0);
                             p.node.set_position(gv(V2::new(p.pos.x + jitter, p.pos.y)));
                             if *t <= 0.0 {
                                 *stage = CrumbleStage::Gone;

@@ -7,7 +7,8 @@
 //!
 //! `--ui-tour-pad` shows gamepad prompts instead of keys (the gallery's pad variant);
 //! `--ui-tour-ui=125|150` runs it at that UI scale, `--ui-tour-large-text` with the larger
-//! font and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
+//! font, `--ui-tour-largest-text` with the largest, `--ui-tour-plain-font` with the smooth
+//! typeface and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
 //! `--ui-tour-only=a,b` runs only the named steps (and the ones they build on, [`needs`]);
 //! `--ui-tour-scale=N` captures the whole window (N x 640x360, set by the caller with
 //! `--resolution` and the saved window size) instead of the 640x360 view, through X11's
@@ -992,19 +993,25 @@ impl Game {
             // The audit at each UI scale / text size / contrast (smoke stage `ui-audit`).
             let ui = arg("--ui-tour-ui=").and_then(|v| v.parse::<u16>().ok());
             let large = arg("--ui-tour-large-text").is_some();
+            let largest = arg("--ui-tour-largest-text").is_some();
+            let plain = arg("--ui-tour-plain-font").is_some();
             let contrast = arg("--ui-tour-contrast").is_some();
             crate::nodes::prefs::update(|s| {
                 if let Some(ui) = ui {
                     s.video.ui_scale = ui;
                 }
-                s.video.large_text = large;
+                s.video.large_text = large || largest;
+                s.access.largest_text = largest;
+                s.access.plain_font = plain;
                 s.access.high_contrast = contrast;
             });
             let v = crate::nodes::prefs::get();
             godot_print!(
-                "[ui-tour] started (UI {}%, large text {}, high contrast {})",
+                "[ui-tour] started (UI {}%, large text {}, largest {}, plain font {}, high contrast {})",
                 v.video.ui_scale,
                 v.video.large_text,
+                v.access.largest_text,
+                crate::nodes::theme::plain(),
                 v.access.high_contrast
             );
         }

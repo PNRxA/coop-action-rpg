@@ -88,6 +88,7 @@ impl QuestHud {
         panel.add_child(&list);
         root.add_child(&panel);
         let mut banner = label("", theme::COL_ACCENT);
+        banner.set_theme_type_variation("BannerLabel");
         banner.add_theme_font_size_override("font_size", theme::FONT);
         // Below the toast column, so a level-up and a new quest never stack.
         banner.set_position(Vector2::new(120.0, BANNER_Y));
@@ -96,6 +97,7 @@ impl QuestHud {
         banner.set_visible(false);
         root.add_child(&banner);
         let mut sub = label("", theme::COL_TEXT);
+        sub.set_theme_type_variation("BannerLabel");
         sub.set_position(Vector2::new(120.0, BANNER_Y + 14.0));
         sub.set_size(Vector2::new(400.0, 12.0));
         sub.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);

@@ -101,7 +101,7 @@ impl BossHud {
         root.add_child(&panel);
 
         let mut banner = label("");
-        banner.set_theme_type_variation("TitleLabel");
+        banner.set_theme_type_variation("BannerTitle");
         banner.add_theme_font_size_override("font_size", theme::FONT_TITLE);
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         banner.set_position(Vector2::new(0.0, 112.0));

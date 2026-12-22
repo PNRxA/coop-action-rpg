@@ -25,6 +25,7 @@ pub mod loot_visuals;
 pub mod monkey;
 pub mod nameplate;
 pub mod notices;
+pub mod outline;
 pub mod perf;
 pub mod player;
 pub mod prefs;

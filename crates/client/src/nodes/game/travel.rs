@@ -225,6 +225,8 @@ pub(super) struct ZoneFlow {
     pub(super) root: Option<Gd<Node2D>>,
     pub(super) props: Option<ZoneProps>,
     backdrop: Option<Backdrop>,
+    /// "Show where I am".
+    marker: Gd<crate::nodes::outline::PlayerMarker>,
     /// Ambient, light pool and ambient particles (see `nodes/lighting.rs`).
     pub lighting: Lighting,
     pub(super) secrets: SecretWalls,
@@ -445,6 +447,7 @@ impl ZoneFlow {
         banner.set_position(Vector2::new(170.0, 116.0));
         banner.set_size(Vector2::new(300.0, 20.0));
         banner.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+        banner.set_theme_type_variation("BannerLabel");
         banner.add_theme_font_size_override("font_size", 16);
         banner.add_theme_color_override("font_color", theme::COL_ACCENT);
         banner.add_theme_color_override("font_outline_color", theme::COL_INK);
@@ -473,6 +476,7 @@ impl ZoneFlow {
             root: None,
             props: None,
             backdrop: None,
+            marker: crate::nodes::outline::PlayerMarker::add_to(world_root),
             lighting: Lighting::new(world_root),
             secrets: SecretWalls::default(),
             prompt: None,
@@ -2071,6 +2075,11 @@ impl Game {
             b.follow(view);
             b.set_tint(tint);
         }
+        let own_feet = s.player.bind().feet();
+        s.zone
+            .marker
+            .bind_mut()
+            .update(own_feet, crate::nodes::lv(view), dt);
 
         let (feet, alive, hurtbox, attack) = {
             let p = s.player.bind();

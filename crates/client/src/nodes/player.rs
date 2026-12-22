@@ -365,10 +365,19 @@ impl PlayerAvatar {
                 } else {
                     0.25 + 0.2 * beat
                 };
-                set_flash(m, pulse, Color::from_rgba8(255, 210, 120, 255));
+                let warm = Color::from_rgba8(255, 210, 120, 255);
+                if super::prefs::flash_scale() <= 0.0 {
+                    super::fx::set_tint(m, 0.25, warm);
+                } else {
+                    set_flash(m, pulse, warm);
+                }
             } else if let Some(tint) = self.status_tint {
                 let pulse = 0.18 + 0.12 * (self.blink_t * 6.0).sin().abs();
-                set_flash(m, pulse, tint);
+                if super::prefs::flash_scale() <= 0.0 {
+                    super::fx::set_tint(m, 0.2, tint);
+                } else {
+                    set_flash(m, pulse, tint);
+                }
             } else {
                 set_flash(m, 0.0, Color::WHITE);
             }
@@ -456,16 +465,23 @@ impl PlayerAvatar {
         let facing = self.controller.facing;
         self.blink_t += dt;
         let blink = self.controller.is_recovering();
-        let visible = !blink || (self.blink_t * 20.0) as i32 % 2 == 0;
+        // Just hurt: the sprite blinks; with the calm picture or Flashes at 0 it is half see-through instead.
+        let calm = super::prefs::flash_scale() <= 0.0;
+        let visible = calm || !blink || (self.blink_t * 20.0) as i32 % 2 == 0;
+        let ghost = if calm && blink { 0.55 } else { 1.0 };
         let aim = self.aim;
         if let Some(rig) = &mut self.rig {
             let mut r = rig.bind_mut();
             r.set_anim(anim);
             r.set_aim(aim);
             r.set_facing(facing);
+            r.outline = super::prefs::outline_me();
             r.advance(dt);
             drop(r);
             rig.set_visible(visible);
+            if rig.get_modulate().a != ghost {
+                rig.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, ghost));
+            }
         }
         out
     }

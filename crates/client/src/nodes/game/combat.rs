@@ -1016,7 +1016,8 @@ impl Game {
                 s.combat.heartbeat_t = fb.heartbeat_interval;
                 audio::play(ev::LOW_HEALTH);
             }
-            let pulse = (s.time * std::f32::consts::TAU / fb.heartbeat_interval).sin() * 0.5 + 0.5;
+            let beat = (s.time * std::f32::consts::TAU / fb.heartbeat_interval).sin() * 0.5 + 0.5;
+            let pulse = crate::nodes::prefs::steady(beat, 0.6);
             0.35 + 0.35 * pulse * (1.0 - frac / fb.low_health.max(0.01))
         } else {
             s.combat.heartbeat_t = 0.0;

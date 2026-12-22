@@ -999,7 +999,7 @@ impl Game {
         let acct = self.acct();
         let b = balance();
         let item_row = |key: Key, it: &Item, right: String| {
-            Entry::new(key, it.label(), right)
+            Entry::new(key, it.label_with_letter(), right)
                 .icon(Icon::Item(it.def))
                 .color(theme::rarity_color(it.rarity))
         };
