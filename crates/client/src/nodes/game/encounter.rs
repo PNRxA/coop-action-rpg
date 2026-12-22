@@ -158,11 +158,15 @@ impl Game {
                 _ => sounds.attack.clone(),
             })
             .unwrap_or_else(|| ev::ENEMY_ATTACK.to_owned());
-        audio::play_at(&sound, e.feet());
-        // Settings -> Access -> Sound captions.
-        if e.brain().def.is_boss() {
-            crate::nodes::captions::boss_telegraph(&e.brain().def.name, attack.name());
-        }
+        // (Its caption says who and what: some foes share a sound.)
+        audio::play_untold(&sound, Some(e.feet()));
+        crate::nodes::captions::wind_up(
+            &e.brain().def.name,
+            attack.name(),
+            e.is_boss(),
+            e.threatens(s.player.bind().feet()),
+            e.center(),
+        );
     }
 
     /// Launches a projectile owned by enemy `owner` (authority) and tells the zone.
@@ -569,12 +573,14 @@ impl Game {
         godot_print!("[boss] {} {arg} e={} ({name})", cue_name(cue), eid.0);
         match cue {
             Cue::Intro => {
-                audio::play_at(&roar, feet);
+                audio::play_untold(&roar, Some(feet));
+                crate::nodes::captions::roar(&name, feet);
                 s.combat.camera.bind_mut().add_trauma(0.7);
                 s.enc.hud.banner(&name.to_uppercase(), 3.0);
             }
             Cue::Phase => {
-                audio::play_at(&roar, feet);
+                audio::play_untold(&roar, Some(feet));
+                crate::nodes::captions::roar(&name, feet);
                 s.combat.camera.bind_mut().add_trauma(0.6);
                 let text = match arg {
                     2 => format!("{} burns brighter!", the_name(&name, true)),

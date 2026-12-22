@@ -68,7 +68,10 @@ pub mod skills;
 pub mod social;
 #[cfg(test)]
 mod soft_light;
+pub mod sound_signs;
 pub mod sounding;
+pub mod sounds;
+pub mod speech;
 pub mod stats;
 pub mod stuck;
 pub mod telegraph_look;

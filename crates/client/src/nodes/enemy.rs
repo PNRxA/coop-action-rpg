@@ -735,6 +735,11 @@ impl EnemyNode {
         self.stop.add(secs);
     }
 
+    /// A wind-up shows on it right now.
+    pub fn winding_up(&self) -> bool {
+        self.brain.alive() && (self.telegraph_t > 0.0 || self.brain.winding_up())
+    }
+
     /// Puppet: show the attack telegraph (from `EnemyTelegraph`).
     pub fn telegraph(&mut self, secs: f32) {
         self.telegraph_t = secs;

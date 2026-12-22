@@ -36,6 +36,8 @@ pub mod ranged_fx;
 pub mod remote_player;
 pub mod sheet_sprite;
 pub mod skill_toast;
+pub mod sound_signs;
+pub mod speech;
 pub mod theme;
 pub mod title_fx;
 mod ui;

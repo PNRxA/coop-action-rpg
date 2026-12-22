@@ -598,6 +598,14 @@ impl Hud {
         if text.is_empty() {
             return;
         }
+        if super::speech::on() {
+            let said = match text.split_once(": ") {
+                Some(("Up", rest)) => format!("{rest}: {}", super::prefs::key_label("move_up")),
+                Some(("E", rest)) => format!("{rest}: {}", super::prefs::key_label("interact")),
+                _ => text.to_owned(),
+            };
+            super::speech::notice("prompt", &said);
+        }
         let row = match text.split_once(": ") {
             Some(("Up", rest)) => glyphs::prompt_row("move_up", rest, theme::COL_ACCENT),
             Some(("E", rest)) => glyphs::prompt_row("interact", rest, theme::COL_ACCENT),
@@ -661,7 +669,9 @@ impl Hud {
 
     /// A chat line.
     pub fn chat(&mut self, who: &str, text: &str) {
-        self.feed_line(&format!("{who}: {text}"), theme::COL_CHAT, CHAT_TIME);
+        let line = format!("{who}: {text}");
+        super::speech::notice("chat", &line);
+        self.feed_line(&line, theme::COL_CHAT, CHAT_TIME);
     }
 
     fn tick_feed(&mut self, dt: f32) {

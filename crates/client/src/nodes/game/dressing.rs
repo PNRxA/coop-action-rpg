@@ -838,6 +838,13 @@ impl Game {
             let mut b = Button::new_alloc();
             crate::nodes::ui::add_sounds(&b);
             b.set_theme_type_variation("GridSlot");
+            let said = format!(
+                "{}{}{}",
+                it.name,
+                if it.variant == current { ", on" } else { "" },
+                if owned { "" } else { ", locked" }
+            );
+            crate::nodes::speech::name(&mut b, &said);
             b.set_custom_minimum_size(Vector2::new(34.0, 34.0));
             // A lighter cell than the bag's: dark pieces on the dark slot frame were hard to
             // tell apart at 640x360.

@@ -1,0 +1,351 @@
+//! What every sound tells the player, and how somebody who cannot hear it learns the same: the
+//! table behind the captions (`logic/captions.rs`), the Warnings volume (`logic/audio.rs`) and the
+//! rule that nothing in the game is told by sound alone.
+//!
+//! Every event of the audio manifest and of `audio::ev` is on exactly one of the two lists, or a
+//! test fails:
+//!
+//! - [`TELLS`]: the sound tells something. It needs something to see **and** a caption.
+//! - [`PLAIN`]: feedback on what is on screen anyway, or mood. Nothing is lost without it.
+//!
+//! docs/ASSETS.md, "What sounds tell".
+
+/// How much a caption matters: when the lines are full, the lower rank gives way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Rank {
+    /// Good to know (a chest opens).
+    Small,
+    /// Something to act on in a moment (a foe winds up, steam is about to blow).
+    Near,
+    /// Bosses, bells, calls, events.
+    Main,
+    /// The player's own life, a friend who is down.
+    Vital,
+}
+
+/// The caption of a sound (without its brackets).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cap {
+    /// With captions on.
+    Always(&'static str, Rank),
+    /// With captions on All.
+    All(&'static str, Rank),
+    /// With captions on All, and only while what makes it is out of sight.
+    Unseen(&'static str),
+    /// A foe's wind-up: whoever plays it says who and what (`nodes::captions::wind_up`).
+    WindUp,
+    /// The game says it in words at the same moment; where (a toast, a banner, the feed).
+    Words(&'static str),
+}
+
+/// A sound that tells something.
+#[derive(Debug, Clone, Copy)]
+pub struct Tell {
+    pub event: &'static str,
+    /// What a hearing player learns from it.
+    pub tells: &'static str,
+    /// What shows the same.
+    pub sees: &'static str,
+    pub cap: Cap,
+    /// On the Warnings volume: a danger, or somebody who needs the player.
+    pub warning: bool,
+}
+
+const fn tell(event: &'static str, tells: &'static str, sees: &'static str, cap: Cap) -> Tell {
+    Tell {
+        event,
+        tells,
+        sees,
+        cap,
+        warning: false,
+    }
+}
+
+const fn warn(event: &'static str, tells: &'static str, sees: &'static str, cap: Cap) -> Tell {
+    Tell {
+        event,
+        tells,
+        sees,
+        cap,
+        warning: true,
+    }
+}
+
+const fn wind_up(event: &'static str) -> Tell {
+    warn(
+        event,
+        "a foe is about to strike",
+        "the held pose in a red rim, the mark over its head",
+        Cap::WindUp,
+    )
+}
+
+const fn roar(event: &'static str) -> Tell {
+    warn(
+        event,
+        "a boss wakes, or its next phase begins",
+        "its name or the news across the screen, the boss bar",
+        Cap::Always("a boss roars", Rank::Main),
+    )
+}
+
+use Cap::{All, Always, Unseen, Words};
+use Rank::{Main, Near, Small, Vital};
+
+/// Sounds that tell something.
+#[rustfmt::skip]
+pub const TELLS: &[Tell] = &[
+    // -- bosses
+    roar("boss_roar"), roar("kilnwraith_roar"), roar("sough_roar"), roar("false_roar"),
+    // -- foes about to strike
+    wind_up("flyer_dive_attack"), wind_up("bulwark_bash"), wind_up("burrower_erupt"),
+    wind_up("lobber_launch"), wind_up("swarm_dart"), wind_up("kilnwraith_dash"),
+    wind_up("kilnwraith_dive"), wind_up("kilnwraith_fan"), wind_up("shrike_rake"),
+    wind_up("reelhook_throw"), wind_up("reelhook_snap"), wind_up("warden_shove"),
+    wind_up("piper_tune"), wind_up("piper_hush"), wind_up("mote_dart"),
+    wind_up("sough_swoop"), wind_up("sough_lances"), wind_up("sough_inhale"),
+    wind_up("sough_squall"), wind_up("sough_summon"), wind_up("sough_shards"),
+    wind_up("wicklure_snap"), wind_up("ballast_roll"), wind_up("knell_charge"),
+    wind_up("cuttle_spit"), wind_up("cuttle_jet"), wind_up("oar_sweep"), wind_up("oar_smash"),
+    wind_up("choir_chant"), wind_up("ferrymaster_throw"), wind_up("false_pincer"),
+    wind_up("false_beam"), wind_up("false_barnacles"), wind_up("false_surge"),
+    wind_up("false_scuttle"), wind_up("false_flares"),
+    // -- foes otherwise
+    tell("enemy_spawned", "more foes are here", "a burst of light where they appear", All("foes appear", Near)),
+    tell("crawler_idle", "a foe is near", "the foe; out of sight, a sign at the edge once it strikes", Unseen("something scuttles")),
+    tell("flyer_flap", "a flying foe is near", "the foe", Unseen("wings flap")),
+    tell("shrike_cry", "a shrike is near", "the foe", Unseen("a shrike cries")),
+    tell("burrower_dig", "something moves under the ground", "a mound of earth that travels", All("something digs", Near)),
+    tell("swarm_buzz", "a swarm is near", "the mites", Unseen("a swarm buzzes")),
+    tell("bulwark_block", "the blow met a shield", "a spark on the shield, no number", All("a clang: blocked", Near)),
+    tell("warden_block", "the blow met a shield", "a spark on the shield, no number", All("a clang: blocked", Near)),
+    tell("ballast_clang", "the blow met a shell", "a spark on the shell, no number", All("a clang: blocked", Near)),
+    tell("knell_toll", "the ring of a knell goes out", "the ring itself", All("a bell tolls: a ring spreads", Near)),
+    tell("choir_heal", "foes were mended", "green sparks and numbers on them", All("a chord: foes are mended", Near)),
+    tell("lobber_burst", "a bomb went off", "the burst", Unseen("a bomb bursts")),
+    // -- the player's life
+    warn("player_low_health", "one more blow may be the last", "a red edge around the view, the health bar", Always("heartbeat: low health", Vital)),
+    tell("player_died", "somebody went down", "DOWN in the party list, a message, the marker at the edge", Words("a message; the friend's call has a caption of its own")),
+    tell("shell_break", "the shell around you is gone", "the shell bursts", All("your shell breaks", Near)),
+    tell("kindle_full", "enough kindle for everything", "the kindle bar is full and lit", All("a rising hum: kindle is full", Small)),
+    // -- hazards and tides
+    warn("hazard_vent_warning", "a steam vent is about to blow", "wisps over the vent", All("a hiss: steam is coming", Near)),
+    tell("hazard_steam_vent", "a vent blows", "the column of steam", All("steam blows", Small)),
+    warn("hazard_gust_warning", "a gust is about to blow", "streaks where it will blow", All("a whistle: a gust is coming", Near)),
+    tell("hazard_gust", "a gust blows", "leaves and streaks in the wind", All("a gust blows", Small)),
+    tell("hazard_crumble", "a ledge gives way", "it shakes, then falls", All("a ledge crumbles", Small)),
+    warn("tide_bell", "the water rises in a moment", "the bell swings, the water's edge glows", Always("a harbour bell: the tide turns", Main)),
+    tell("tide_rise", "the water rises", "the water", All("the water rises", Near)),
+    // -- friends and the party
+    warn("ping_help", "a friend asks for help", "their mark in the world, a marker at the edge", Always("a call for help", Main)),
+    warn("ping_danger", "a friend warns", "their mark in the world, a marker at the edge", Always("a danger ping", Main)),
+    tell("ping_here", "a friend points at something", "their mark in the world, a marker at the edge", All("a ping", Near)),
+    tell("ping_loot", "a friend found something", "their mark in the world, a marker at the edge", All("a ping: loot", Near)),
+    tell("coop_player_joined", "somebody came", "a message, the party list", Always("a player joins", Small)),
+    tell("coop_player_left", "somebody went", "a message, the party list", Always("a player leaves", Small)),
+    tell("trade_request", "somebody wants to trade", "a message with the key to answer", Always("a trade request", Main)),
+    tell("trade_open", "the trade begins", "the trade window", Words("the trade window")),
+    tell("trade_ready", "the other side is ready", "READY on their side", Words("the trade window")),
+    tell("trade_done", "the trade is done", "the window closes, the feed lists the goods", Words("the feed")),
+    // -- events of the world
+    tell("event_horn", "a world event is near", "the event's line at the top", Always("a horn: a world event", Main)),
+    tell("event_start", "the event begins", "its tracker", Always("the world event begins", Main)),
+    tell("event_fail", "the event is lost", "its results", Always("the world event is lost", Main)),
+    tell("event_fanfare", "the event is won", "its results", Always("fanfare: the world event is won", Main)),
+    tell("world_rested", "somebody rests here", "a warm glow", Always("a bell and a slow breath: rest", Small)),
+    tell("world_rested_far", "the fallen foes are back", "a message", Always("a distant bell: the fallen return", Main)),
+    // -- trials and soundings
+    warn("trial_bell", "the trial begins", "its tracker, the countdown", Always("the trial bell rings", Main)),
+    tell("trial_tether_snap", "a tether broke", "the line between the players is gone", Always("a tether snaps", Main)),
+    tell("trial_lock", "a lock is open", "the lock's light", Always("a lock opens", Main)),
+    tell("trial_plate", "a plate went down", "it sinks and lights", All("a plate sinks", Near)),
+    tell("trial_lantern", "a lantern changed hands or was lit", "its flame", All("a lantern flares", Near)),
+    tell("sounding_clear", "the room is clear", "a message, the way on opens", Words("a message")),
+    tell("sounding_vote", "a vote was cast", "the votes on the doors", Words("the vote's window")),
+    // -- chests, doors, finds
+    tell("chest_opened", "a chest is open", "its lid, what falls out", All("a chest opens", Small)),
+    tell("door_opened", "a door is open", "the door", All("a door opens", Small)),
+    tell("rare_item_dropped", "something rare", "its beam of light, the feed", All("a chime: something rare", Small)),
+    tell("companion_nose", "the companion found something hidden", "sparkles there", Always("a soft chime: something hidden is near", Main)),
+    tell("companion_found", "a new companion", "a message", Words("a message")),
+    tell("cosmetic_unlock", "a new look", "a message", Words("a message")),
+    tell("waypoint_activated", "the waypoint is lit", "its flame, a message", Words("a message")),
+    tell("checkpoint_activated", "the shrine is lit", "its flame, a message", Words("a message")),
+    // -- progress
+    tell("player_level_up", "a level", "a toast", Words("a toast")),
+    tell("skill_level_up", "a skill's level", "a toast", Words("a toast")),
+    tell("quest_accepted", "a new quest", "a banner", Words("a banner")),
+    tell("quest_updated", "a step is done", "the quest tracker", Words("the quest tracker")),
+    tell("quest_complete", "a quest is done", "a banner", Words("a banner")),
+    // -- the checks of the professions
+    tell("prof_strike", "a good strike", "a spark, the bar", All("a good strike", Small)),
+    tell("prof_strike_perfect", "a perfect strike", "a large spark, the bar", All("a ringing strike: perfect", Small)),
+    tell("prof_crystal", "a good strike on crystal", "a spark, the bar", All("a crystal rings: a good strike", Small)),
+    tell("prof_cut", "a good cut", "a spark, the bar", All("a clean cut", Small)),
+    tell("prof_pry", "the lid gives", "a spark, the bar", All("the lid gives", Small)),
+    tell("prof_jam", "the pry bar slipped", "the bar falls back", All("a scrape: it jams", Small)),
+    tell("prof_snap_shut", "the shell snapped shut", "a line in the feed", Words("the feed")),
+    tell("prof_line_snap", "the line snapped", "a line in the feed", Words("the feed")),
+    tell("prof_splash", "the catch is out of the water", "a splash, the feed", All("a splash: a catch", Small)),
+    tell("prof_reel_loop", "the reel runs", "the tension bar", All("the reel hums", Small)),
+    // -- what a ranged weapon says
+    tell("arbalest_ready", "the arbalest is loaded", "the bolt lights up in the quiver", Always("a clunk: the arbalest is ready", Small)),
+    tell("quiver_empty", "nothing left to shoot", "the empty quiver flashes", Always("a dry click: the quiver is empty", Near)),
+    tell("shot_hit_shield", "the shot was turned aside", "it bounces off", Always("a clank: a shot is turned aside", Small)),
+    tell("ui_locked", "that is not possible", "the reason beside it", Words("the screen's message")),
+];
+
+/// Sounds that tell nothing one does not see at the same spot in the same moment, by reason.
+#[rustfmt::skip]
+pub const PLAIN: &[(&str, &[&str])] = &[
+    ("the player's own moves, where the player is looking", &[
+        "player_attack_swing", "player_jump", "player_land", "player_dash", "player_footstep",
+        "player_down_slash_bounce", "player_wall_slide", "double_jump", "wall_jump", "class_special",
+        "footstep_moss", "footstep_crystal", "footstep_metal", "water_kick", "water_splash",
+    ]),
+    ("a hit: the spark, the flash and the number are the message", &[
+        "player_attack_hit_enemy", "player_attack_hit_wall", "player_damaged", "player_heal",
+        "enemy_damaged", "status_burn_tick", "status_poison_tick", "status_chill_apply",
+        "status_stagger", "shot_hit_flesh", "shot_hit_stone", "stone_skip", "stone_shatter",
+        "kindred_strike", "mend_complete",
+    ]),
+    ("a foe's end, which is seen (and is no danger any more)", &[
+        "crawler_died", "shrike_death", "reelhook_death", "warden_death", "piper_death", "mote_pop",
+        "sough_death", "wicklure_death", "ballast_death", "knell_death", "cuttle_death",
+        "oarsman_death", "choir_death", "false_death",
+    ]),
+    ("the player's own abilities, shots and bombs", &[
+        "ability_bolt_cast", "ability_bolt_impact", "ability_slam", "ability_blink", "ability_spin",
+        "ability_shell", "ability_pulse", "ability_boomerang", "ability_lure", "ability_chime",
+        "ability_frost", "ability_spores", "bow_draw", "bow_loose", "arbalest_crank",
+        "arbalest_loose", "sling_whirl", "sling_throw", "quiver_refill", "bomb_throw", "bomb_pop",
+    ]),
+    ("menus and what the player just did in them", &[
+        "ui_focus_changed", "ui_accept", "ui_cancel", "ui_tab", "inventory_opened",
+        "inventory_closed", "item_equipped", "relic_equip", "skill_node_learned", "dressing_open",
+        "dressing_close", "dye_tick", "cloth_rustle", "camera_shutter", "lodge_place",
+        "lodge_pickup", "lodge_flip", "lodge_store", "lodge_door", "mirror_shimmer",
+        "prof_sizzle", "prof_bubble",
+    ]),
+    ("pickups the feed lists", &["coin_picked_up", "item_picked_up"]),
+    ("a voice for the text of a dialogue", &[
+        "dialogue_blip_low", "dialogue_blip_mid", "dialogue_blip_high", "dialogue_blip_chirp",
+        "dialogue_blip_player", "dialogue_open",
+    ]),
+    ("a companion's chatter", &[
+        "companion_idle", "companion_chirp_small", "companion_chirp_mid", "companion_pet",
+    ]),
+    ("travel the player started (the bar fills, the view fades)", &[
+        "waypoint_travel", "travel_hum_loop", "sounding_descend",
+    ]),
+    ("mood", &[
+        "ambience_cave", "ambience_crystal", "ambience_foundry", "ambience_gale", "ambience_tide",
+        "campfire_loop", "shared_hearth_loop", "hazard_conveyor",
+    ]),
+];
+
+/// What `event` tells, if anything.
+pub fn tell_of(event: &str) -> Option<&'static Tell> {
+    TELLS.iter().find(|t| t.event == event).or_else(|| {
+        // (A new boss's roar before it is on the list.)
+        event
+            .ends_with("_roar")
+            .then(|| TELLS.iter().find(|t| t.event == "boss_roar"))
+            .flatten()
+    })
+}
+
+/// Whether `event` is on the Warnings volume.
+pub fn is_warning(event: &str) -> bool {
+    tell_of(event).is_some_and(|t| t.warning)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    const WHAT_TO_DO: &str = "has no decision about players who cannot hear it. In \
+        crates/client/src/logic/sounds.rs put it on ONE list: TELLS if a hearing player learns \
+        something from it (say what, what SHOWS the same, and its caption; `warn` for dangers and \
+        calls for help), or PLAIN if everything it says is seen at the same spot anyway. \
+        docs/ASSETS.md, \"What sounds tell\"";
+
+    /// Every event of the manifest and every name in `audio::ev`.
+    fn events() -> BTreeSet<String> {
+        let manifest = include_str!("../../../../godot/assets/audio/sfx/manifest.json");
+        let bank = crate::logic::audio::AudioBank::from_manifest(manifest).unwrap();
+        let mut all: BTreeSet<String> = bank.events.keys().cloned().collect();
+        let src = include_str!("audio.rs");
+        let consts = src
+            .split_once("pub mod ev {")
+            .and_then(|(_, r)| r.split_once("\n}"))
+            .expect("the list of event names")
+            .0;
+        all.extend(
+            consts
+                .lines()
+                .filter(|l| l.trim_start().starts_with("pub const"))
+                .filter_map(|l| l.split('"').nth(1).map(str::to_owned)),
+        );
+        assert!(all.len() > 200, "{}", all.len());
+        all
+    }
+
+    #[test]
+    fn every_sound_is_classified_once() {
+        let mut lists: BTreeMap<&str, u32> = BTreeMap::new();
+        for e in TELLS
+            .iter()
+            .map(|t| t.event)
+            .chain(PLAIN.iter().flat_map(|(_, l)| l.iter().copied()))
+        {
+            *lists.entry(e).or_default() += 1;
+        }
+        let events = events();
+        let missing: Vec<&String> = events
+            .iter()
+            .filter(|e| !lists.contains_key(e.as_str()))
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "\n\nThe sound(s) {missing:?} {WHAT_TO_DO}\n"
+        );
+        for (e, n) in lists {
+            assert_eq!(
+                n, 1,
+                "\n\n{e} is on the lists of logic/sounds.rs {n} times\n"
+            );
+            assert!(
+                events.contains(e),
+                "\n\n{e} is on a list of logic/sounds.rs, but there is no such sound any more: \
+                 take it off\n"
+            );
+        }
+    }
+
+    #[test]
+    fn what_a_sound_tells_is_also_seen_and_read() {
+        for t in TELLS {
+            assert!(!t.tells.is_empty(), "{}: what does it tell?", t.event);
+            assert!(!t.sees.is_empty(), "{}: what shows it?", t.event);
+            match t.cap {
+                Always(s, _) | All(s, _) | Unseen(s) => {
+                    assert!(!s.is_empty() && s.len() <= 44, "{}: {s}", t.event);
+                    assert!(!s.contains(['[', ']']), "{}: brackets are added", t.event);
+                }
+                Words(s) => assert!(!s.is_empty(), "{}: where are the words?", t.event),
+                Cap::WindUp => assert!(t.warning, "{}", t.event),
+            }
+        }
+    }
+
+    #[test]
+    fn every_wind_up_in_the_roster_is_a_wind_up_here() {
+        for k in &crate::logic::enemy_ai::catalog().kinds {
+            for e in k.sounds.attack.iter().chain(k.sounds.attacks.values()) {
+                assert!(is_warning(e), "{}: {e} {WHAT_TO_DO}", k.key);
+            }
+        }
+    }
+}

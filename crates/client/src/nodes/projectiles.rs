@@ -118,6 +118,10 @@ impl ProjectileLayer {
         self.shots.get_mut(key)
     }
 
+    pub fn iter_keys(&self) -> impl Iterator<Item = &ShotKey> {
+        self.shots.keys()
+    }
+
     pub fn keys(&self) -> Vec<ShotKey> {
         self.shots.keys().copied().collect()
     }

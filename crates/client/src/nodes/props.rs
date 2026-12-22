@@ -794,6 +794,11 @@ impl ZoneProps {
             .collect()
     }
 
+    /// Where the prop called `id` stands.
+    pub fn pos_of(&self, id: &str) -> Option<V2> {
+        self.props.iter().find(|p| p.id == id).map(|p| p.pos)
+    }
+
     pub fn is_boss_gate(&self, id: &str) -> bool {
         self.boss_gates().iter().any(|(g, _)| g == id)
     }

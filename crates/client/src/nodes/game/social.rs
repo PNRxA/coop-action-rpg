@@ -598,7 +598,8 @@ impl Game {
         }
         w.caption
             .set_text(hover.map_or("Emote", |i| EMOTES[i].name));
-        if hover.is_some() {
+        if let Some(i) = hover {
+            crate::nodes::speech::choice(EMOTES[i].name);
             crate::nodes::audio::play(crate::logic::audio::ev::UI_MOVE);
         }
     }

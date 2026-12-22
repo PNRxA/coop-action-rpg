@@ -390,6 +390,7 @@ impl Game {
                     audio::set_volume(bus, v as f32);
                     match bus {
                         Bus::Sfx => audio::play(ev::HIT),
+                        Bus::Warnings => audio::play_untold(ev::PING_DANGER, None),
                         Bus::Ui | Bus::Master => audio::play(ev::UI_MOVE),
                         _ => {}
                     }

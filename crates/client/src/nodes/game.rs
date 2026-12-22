@@ -46,6 +46,7 @@ mod quests;
 mod ranged;
 mod rpg;
 mod selftest;
+mod signs;
 mod skills;
 mod skills_menu;
 mod social;
@@ -220,6 +221,9 @@ pub struct Game {
     tour: Option<ui_tour::UiTour>,
     /// Sound captions of the session (Settings -> Access).
     captions: Option<super::captions::Captions>,
+    /// Signs for sounds at the edge of the view (Settings -> Access).
+    sound_signs: Option<super::sound_signs::SoundSigns>,
+    signs: signs::Signs,
     /// Onboarding hint cards and the Help screen (see `game/hints.rs`).
     hint: hints::HintState,
     /// Developer tools: the dev menu, the console, cheats (see `game/dev/`).
@@ -273,6 +277,8 @@ impl INode for Game {
         let mut watcher = super::prefs::InputWatcher::new_alloc();
         watcher.set_name("InputWatcher");
         self.base_mut().add_child(&watcher);
+        // Settings -> Access -> Read aloud.
+        super::speech::install(&mut self.base_mut().clone().upcast());
         // Frame statistics, the perf harness and the F3 overlay (`nodes/perf.rs`).
         let mut probe = super::perf::PerfProbe::new_alloc();
         probe.set_name("PerfProbe");
@@ -733,9 +739,21 @@ impl Game {
         }
         let t0 = godot::classes::Time::singleton().get_ticks_usec();
         let keep = !quit && (paused || self.tick_session(&mut s, delta as f32));
-        let covered = self.menu_is_open() || self.pause_is_open() || self.dev_hud_hidden();
+        use super::captions::Cover;
+        let cover = if self.dev_hud_hidden() || paused {
+            Cover::Frozen
+        } else if self.menu_is_open() || self.pause_is_open() {
+            Cover::Menu
+        } else {
+            Cover::No
+        };
+        Self::signs_gather(&s, &mut self.signs);
         if let Some(c) = &mut self.captions {
-            c.tick(delta as f32, covered);
+            c.tick(delta as f32, cover, Self::player_in_view(&s));
+        }
+        if let Some(g) = &mut self.sound_signs {
+            let dt = if paused { 0.0 } else { delta as f32 };
+            g.tick(dt, cover != Cover::No, &self.signs.cues, &self.signs.taken);
         }
         perf_sample(&s, godot::classes::Time::singleton().get_ticks_usec() - t0);
         if keep {
@@ -999,6 +1017,7 @@ impl Game {
         super::display::adopt_world(&mut world_root);
         let mut host = self.base().clone().upcast::<Node>();
         self.captions = Some(super::captions::Captions::new(&mut host));
+        self.sound_signs = Some(super::sound_signs::SoundSigns::new(&mut host));
         let zone = travel::ZoneFlow::new(&mut world_root, &world, &self.save_path);
         let level = zone.level();
 
@@ -1185,6 +1204,9 @@ impl Game {
     fn end_session(&mut self, mut s: Session) {
         if let Some(mut c) = self.captions.take() {
             c.free();
+        }
+        if let Some(mut g) = self.sound_signs.take() {
+            g.free();
         }
         self.combat_end(&mut s);
         self.dev_session_ended();
