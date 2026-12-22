@@ -59,7 +59,10 @@ impl Game {
         // Up is also the up-slash's aim: Up pressed with Attack (or mid-swing) is a slash, not
         // "open the camp-fire" (a fight next to a station used to open its screen).
         let i = Input::singleton();
-        let slashing = i.is_action_pressed("attack") || s.player.bind().swing_age().is_some();
+        // The same for a drawn bow or a held aim.
+        let slashing = i.is_action_pressed("attack")
+            || s.player.bind().swing_age().is_some()
+            || s.ranged.aiming();
         let pressed =
             target.is_some() && !self.opts.bot && !slashing && i.is_action_just_pressed("move_up");
         if pressed && let Some(t) = target {

@@ -1,0 +1,1333 @@
+//! Ranged weapons in play (a child module of `game`; rules in `logic/ranged.rs`, design in
+//! docs/RANGED.md): input to shots, every shot in the air (ours and our friends'), what ours
+//! hit, the aiming pose, sounds, the flight preview and the quiver on the HUD.
+//!
+//! Our client alone tests our shots against foes and enemy projectiles, once per flight step;
+//! hits take the same road as slashes (`send_enemy_hit_ex`). Everyone else flies the same shot
+//! from `ShotLoosed` and learns from `ShotEnded` where it stopped.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use coop_protocol::{ClientMsg, EntityId, EquipSlot, GameEvent, PlayerId};
+use godot::classes::{CanvasLayer, Input, Node2D};
+use godot::global::JoyAxis;
+use godot::prelude::*;
+
+use super::{Game, Session};
+use crate::logic::audio::ev;
+use crate::logic::coop::weapon_class;
+use crate::logic::kit::ability;
+use crate::logic::kit::kit;
+use crate::logic::math::{Rect, V2};
+use crate::logic::movement::MoveInput;
+use crate::logic::quests::QuestEvent;
+use crate::logic::quests::data::Action;
+use crate::logic::ranged::{
+    self, Assist, End, Flight, Loose, RangedDef, STEP, Shooter, Step, Target, Trigger, Tune, phase,
+};
+use crate::logic::stats::WeaponClass;
+use crate::nodes::audio;
+use crate::nodes::lv;
+use crate::nodes::player::TickOut;
+use crate::nodes::quiver_hud::{QuiverHud, QuiverView};
+use crate::nodes::ranged_fx::{Dot, RangedFx, ShotView};
+
+/// Shots kept in the air per friend and in all (more than anyone can honestly have).
+const MAX_PER_FRIEND: usize = 24;
+const MAX_SHOTS: usize = 160;
+/// How long the release and the follow-through are shown.
+const LOOSE_SECS: f32 = 0.09;
+const FOLLOW_SECS: f32 = 0.28;
+
+struct Live {
+    by: PlayerId,
+    seq: u32,
+    mine: bool,
+    f: Flight,
+    draw: f32,
+    fleet: bool,
+    reach: f32,
+    last: bool,
+    /// Foes it has hit (shared with its splinters: one Shatterstone hits a foe once).
+    hits: Rc<RefCell<Vec<EntityId>>>,
+}
+
+impl Live {
+    fn art(&self) -> (&'static str, bool) {
+        let f = &self.f;
+        match f.class {
+            _ if f.shard => ("shot_shard", false),
+            WeaponClass::Bow if f.full => ("shot_arrow_full", true),
+            WeaponClass::Bow => ("shot_arrow", true),
+            WeaponClass::Arbalest if f.full => ("shot_bolt_full", true),
+            WeaponClass::Arbalest => ("shot_bolt", true),
+            _ if f.full => ("shot_stone_full", false),
+            _ if f.bounces > 0 => ("shot_stone_hot", false),
+            _ => ("shot_stone", false),
+        }
+    }
+}
+
+/// The surroundings an aim is worked out in.
+struct Scene {
+    /// Feet and chest of the shooter, and the side they face.
+    feet: V2,
+    chest: V2,
+    facing: i8,
+    targets: Vec<Target>,
+    solids: Vec<Rect>,
+}
+
+pub(super) struct RangedSession {
+    /// The wielded family (`None`: a melee weapon).
+    class: Option<WeaponClass>,
+    shooter: Shooter,
+    trigger: Trigger,
+    /// Where the aim points (unit vector), and whether the keys chose it (a stick aims freely).
+    aim: V2,
+    by_keys: bool,
+    stance: bool,
+    stick: bool,
+    /// Seconds since the last shot left.
+    since: f32,
+    /// Seconds left of "just out of a dash".
+    fleet: f32,
+    seq: u32,
+    shots: Vec<Live>,
+    fx: Gd<RangedFx>,
+    hud: QuiverHud,
+    /// Where our shots flew this tick, for the breakables (`tick_zone`).
+    pub swept: Vec<Rect>,
+    near: Vec<Rect>,
+    /// Test bot: next look for a line, the line, falling back, shots so far.
+    bot_t: f32,
+    bot_aim: Option<(f32, bool, bool)>,
+    bot_flee: f32,
+    bot_n: u32,
+    /// Seconds without a line to the foe it is after; foes given up on until then.
+    bot_lost: f32,
+    bot_skip: Vec<(EntityId, f32)>,
+}
+
+impl RangedSession {
+    pub(super) fn new(world_root: &mut Gd<Node2D>, layer: &mut Gd<CanvasLayer>) -> Self {
+        let mut fx = RangedFx::new_alloc();
+        fx.set_name("RangedFx");
+        world_root.add_child(&fx);
+        Self {
+            class: None,
+            shooter: Shooter::default(),
+            trigger: Trigger::default(),
+            aim: V2::new(1.0, 0.0),
+            by_keys: true,
+            stance: false,
+            stick: false,
+            since: 100.0,
+            fleet: 0.0,
+            seq: 0,
+            shots: Vec::new(),
+            fx,
+            hud: QuiverHud::new(layer),
+            swept: Vec::new(),
+            near: Vec::new(),
+            bot_t: 0.0,
+            bot_aim: None,
+            bot_flee: 0.0,
+            bot_n: 0,
+            bot_lost: 0.0,
+            bot_skip: Vec::new(),
+        }
+    }
+
+    pub(super) fn free(&mut self) {
+        self.hud.free();
+    }
+
+    fn def(&self) -> Option<&'static RangedDef> {
+        ranged::ranged(self.class?)
+    }
+
+    /// The weapon is up: aiming, drawing or just loosed (Up is a direction then, not "use").
+    pub(super) fn aiming(&self) -> bool {
+        self.class.is_some()
+            && (self.stance
+                || self.stick
+                || self.since < FOLLOW_SECS
+                || self.def().is_some_and(|d| self.shooter.draw(d).is_some()))
+    }
+
+    /// Quiver and draw of the wielded ranged weapon.
+    pub(super) fn state(&self) -> Option<ranged::Wielded> {
+        let (class, def) = (self.class?, self.def()?);
+        Some(ranged::Wielded {
+            class,
+            quiver: self.shooter.quiver.cur,
+            capacity: self.shooter.quiver.cap,
+            draw: self.shooter.draw(def),
+            ready: self.shooter.ready(),
+        })
+    }
+
+    /// Our and our friends' shots in the air (debug view).
+    pub(super) fn flying(&self) -> impl Iterator<Item = (Rect, bool)> + '_ {
+        self.shots.iter().map(|l| (l.f.rect(), l.mine))
+    }
+
+    /// The developer cheat `infinite`: never empty.
+    pub(super) fn refill(&mut self) {
+        let q = &mut self.shooter.quiver;
+        q.give(q.cap);
+    }
+}
+
+/// Everything shots stop at: walls and closed gates.
+fn gates(s: &Session) -> Vec<Rect> {
+    s.zone
+        .props
+        .as_ref()
+        .map(|p| p.closed_gate_rects())
+        .unwrap_or_default()
+}
+
+/// The right stick of whichever gamepad pushes one furthest.
+fn right_stick() -> V2 {
+    let i = Input::singleton();
+    let mut best = V2::ZERO;
+    for pad in 0..4 {
+        let v = V2::new(
+            i.get_joy_axis(pad, JoyAxis::RIGHT_X),
+            i.get_joy_axis(pad, JoyAxis::RIGHT_Y),
+        );
+        if v.length() > best.length() {
+            best = v;
+        }
+    }
+    best
+}
+
+fn deg(v: V2) -> f32 {
+    (-v.y).atan2(v.x).to_degrees()
+}
+
+impl Game {
+    /// Test hook `--weapon=<class | item id>[:item level]`: wields it from the start.
+    pub(super) fn ranged_test_weapon(&mut self, s: &mut Session) {
+        use crate::logic::items::{ITEM_DB, item_def};
+        let Some((want, level)) = self.opts.weapon.clone() else {
+            return;
+        };
+        let def = match want.parse::<u16>() {
+            Ok(id) => item_def(id).filter(|d| d.weapon_class().is_some()),
+            Err(_) => ITEM_DB
+                .iter()
+                .filter(|d| {
+                    d.weapon_class()
+                        .is_some_and(|c| crate::logic::skills::data::class_key(c) == want)
+                })
+                .min_by_key(|d| (d.level_req, d.id)),
+        };
+        let Some(def) = def else {
+            godot_warn!("--weapon={want}: no such weapon");
+            return;
+        };
+        let it = crate::logic::dev::content::make(def.id, None, level.unwrap_or(1), &mut s.rng);
+        godot_print!("[ranged] test hook: wielding {}", it.display_name());
+        self.character.equipment.insert(EquipSlot::Weapon, it);
+        self.apply_character(s);
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Input
+    // -----------------------------------------------------------------------------------------
+
+    /// Before the player's tick: which weapon, where it points, what the feet may do meanwhile.
+    pub(super) fn ranged_input(&mut self, s: &mut Session, mut input: MoveInput) -> MoveInput {
+        let class = self.weapon_class().filter(|c| c.is_ranged());
+        if class != s.ranged.class {
+            self.ranged_wield(s, class);
+        }
+        let Some(def) = s.ranged.def() else {
+            return input;
+        };
+        let captured = self.menu_is_open()
+            || s.social.captures_input()
+            || s.quests.captures_input()
+            || s.coop.captures_input()
+            || s.lodging.captures_input()
+            || s.zone.overlay_open()
+            || self.prof_busy(s);
+        let bearer = Self::trials_blocks_casts(s);
+        if !self.opts.bot && !captured && !bearer {
+            input.stick = ranged::stick_aim(right_stick(), s.ranged.stick);
+        }
+        let (on_floor, facing) = {
+            let p = s.player.bind();
+            (p.on_floor(), p.facing())
+        };
+        let r = &mut s.ranged;
+        let pushed = input.stick.is_some();
+        let push = pushed && !r.stick;
+        r.stick = pushed;
+        r.stance = input.aim && !captured;
+        r.by_keys = !pushed;
+        r.aim = input
+            .stick
+            .unwrap_or_else(|| ranged::keys_aim(input.x, input.up, input.down, on_floor, facing));
+        let button = input.attack_held || input.attack_pressed;
+        r.trigger = Trigger {
+            pressed: input.attack_pressed || push,
+            held: button || pushed,
+            rapid: pushed && !button && !def.draw_to_loose,
+            free: !captured && !bearer,
+            ..Trigger::default()
+        };
+        let drawing = r.shooter.draw(def).is_some();
+        let face = (r.stance || pushed).then(|| {
+            if r.aim.x.abs() < 0.05 {
+                facing
+            } else if r.aim.x < 0.0 {
+                -1
+            } else {
+                1
+            }
+        });
+        if r.stance && on_floor {
+            // Feet planted: the direction keys only aim. (Down would sink or drop.)
+            input.x = 0.0;
+        }
+        let drawn = r.shooter.full(def);
+        let mut p = s.player.bind_mut();
+        let ctl = p.controller_mut();
+        // (Every tick: getting up again starts a new controller.)
+        ctl.ranged = true;
+        ctl.aim_face = face;
+        ctl.aim_speed = if drawing {
+            def.draw_move_pct / 100.0
+        } else {
+            1.0
+        };
+        ctl.drawn = drawn;
+        input
+    }
+
+    /// The wielded family changed: a full quiver, and what is in the air no longer ours to hit
+    /// with (its damage was the other weapon's).
+    fn ranged_wield(&mut self, s: &mut Session, class: Option<WeaponClass>) {
+        let shots = std::mem::take(&mut s.ranged.shots);
+        for l in shots {
+            if l.mine {
+                self.ranged_end(s, &l, End::Spent);
+            } else {
+                s.ranged.shots.push(l);
+            }
+        }
+        s.ranged.class = class;
+        s.ranged.shooter = Shooter::new(self.character.combat().weapon.combo);
+        audio::set_loop("sling_whirl_me", ev::SLING_WHIRL, None, true);
+        let mut p = s.player.bind_mut();
+        p.aim = 0;
+        let ctl = p.controller_mut();
+        ctl.ranged = class.is_some();
+        ctl.aim_face = None;
+        ctl.aim_speed = 1.0;
+        ctl.drawn = false;
+        drop(p);
+        if class.is_none() {
+            s.ranged.hud.set(None);
+            let mut fx = s.ranged.fx.bind_mut();
+            fx.frame.dots.clear();
+            fx.frame.whirls.clear();
+        }
+    }
+
+    /// After the player's tick: cadence, draw and quiver; what it looses; pose, preview, HUD.
+    pub(super) fn ranged_after_player(&mut self, s: &mut Session, out: &TickOut, dt: f32) {
+        let (Some(class), Some(def)) = (s.ranged.class, s.ranged.def()) else {
+            return;
+        };
+        let (free, still, dashing, slow, on_floor) = {
+            let p = s.player.bind();
+            let c = p.controller();
+            (
+                p.alive() && s.combat.vitals.is_alive() && !c.busy(),
+                p.on_floor() && p.velocity().x.abs() < 5.0,
+                c.is_dashing(),
+                c.attack_time_mul,
+                p.on_floor(),
+            )
+        };
+        let tune = Tune::new(
+            class,
+            &self.character.combat(),
+            slow,
+            s.combat.tuning.combat.attack_buffer,
+        );
+        let r = &mut s.ranged;
+        r.since += dt;
+        r.fleet = if dashing || out.events.dashed {
+            def.fleet_secs
+        } else {
+            (r.fleet - dt).max(0.0)
+        };
+        let trigger = Trigger {
+            free: free && r.trigger.free,
+            dashed: out.events.dashed,
+            still,
+            ..r.trigger
+        };
+        let e = r.shooter.step(def, &tune, trigger, dt);
+        if e.began && class == WeaponClass::Bow {
+            audio::play(ev::BOW_DRAW);
+        }
+        if e.ready {
+            // (As when a heavy swing is ready.)
+            audio::play(ev::UI_MOVE);
+            let (feet, facing) = {
+                let p = s.player.bind();
+                (p.feet(), f32::from(p.facing()))
+            };
+            s.combat
+                .fx
+                .bind_mut()
+                .play("charge_ready", "", feet, facing);
+        }
+        if e.empty && !self.opts.bot {
+            audio::play(ev::QUIVER_EMPTY);
+        }
+        if e.refilled {
+            audio::play(if class == WeaponClass::Arbalest {
+                ev::ARBALEST_READY
+            } else {
+                ev::QUIVER_REFILL
+            });
+        }
+        if let Some(l) = e.loose {
+            let fleet = !on_floor || s.ranged.fleet > 0.0;
+            self.ranged_loose(s, class, def, &tune, l, fleet);
+        }
+        self.ranged_pose(s, class, def);
+        self.ranged_preview(s, class, def, &tune);
+        let r = &mut s.ranged;
+        let q = r.shooter.quiver;
+        let covered = !s.rpg.hud.is_visible();
+        r.hud.set((!covered).then_some(QuiverView {
+            row: match class {
+                WeaponClass::Bow => "arrow",
+                WeaponClass::Arbalest => "bolt",
+                _ => "stone",
+            },
+            cur: q.cur,
+            cap: q.cap,
+            progress: q.progress,
+        }));
+    }
+
+    /// The aiming pose (`PlayerState::aim`) and the whirl of the sling.
+    fn ranged_pose(&mut self, s: &mut Session, class: WeaponClass, def: &RangedDef) {
+        let r = &mut s.ranged;
+        let draw = r.shooter.draw(def);
+        // (Holding the bow after a shot starts the next draw: the release shows first.)
+        let phase = if r.since < LOOSE_SECS {
+            Some(phase::LOOSE)
+        } else if let Some(d) = draw {
+            Some(if d >= 1.0 { phase::FULL } else { phase::RAISE })
+        } else if r.since < FOLLOW_SECS {
+            Some(phase::FOLLOW)
+        } else {
+            // (The sling hangs loose until it is wound up.)
+            ((r.stance || r.stick) && class != WeaponClass::Sling).then_some(phase::RAISE)
+        };
+        let aim = phase.map_or(0, |p| ranged::pose(r.aim, p, class));
+        let mut p = s.player.bind_mut();
+        p.aim = aim;
+        if aim != 0 {
+            p.pose = None;
+        }
+        let hand = whirl_hand(p.feet());
+        drop(p);
+        let whirl = class == WeaponClass::Sling && draw.is_some();
+        audio::set_loop(
+            "sling_whirl_me",
+            ev::SLING_WHIRL,
+            whirl.then_some(hand),
+            true,
+        );
+        let mut fx = s.ranged.fx.bind_mut();
+        fx.frame.whirls.clear();
+        if whirl {
+            fx.frame.whirls.push(hand);
+        }
+    }
+
+    /// Friends winding up a sling: the cord and its sound.
+    pub(super) fn ranged_remote_whirl(&mut self, s: &mut Session) {
+        for (id, p) in &s.remotes {
+            let p = p.bind();
+            let aim = p.last_state().map_or(0, |st| st.aim);
+            let on = aim & 0x20 != 0 && aim >> 3 & 3 <= phase::FULL && p.is_visible_now();
+            let hand = whirl_hand(p.feet());
+            // (Asking for a silent loop to stop costs a look-up, no more.)
+            audio::set_loop(
+                &format!("sling_whirl_{}", id.0),
+                ev::SLING_WHIRL,
+                on.then_some(hand),
+                false,
+            );
+            if on {
+                s.ranged.fx.bind_mut().frame.whirls.push(hand);
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Aiming
+    // -----------------------------------------------------------------------------------------
+
+    /// Foes that can be hit and what stands in the way, around the weapon.
+    fn ranged_scene(s: &Session, def: &RangedDef, reach: f32) -> Scene {
+        let (feet, from, facing) = {
+            let p = s.player.bind();
+            (p.feet(), p.chest(), p.facing())
+        };
+        let r = (def.range * reach).min(480.0);
+        let area = Rect::new(from.x - r, from.y - r, r * 2.0, r * 2.0);
+        let targets = s
+            .enemies
+            .iter()
+            .filter_map(|(id, e)| {
+                let vel = lv(e.get_velocity());
+                let e = e.bind();
+                (e.brain().shootable(e.feet(), feet) && e.brain().shows_itself())
+                    .then(|| (id, e.hurtbox(), vel))
+                    .filter(|(_, hb, _)| hb.intersects(&area))
+                    .map(|(id, hb, vel)| Target {
+                        id: id.0,
+                        center: hb.center(),
+                        vel,
+                    })
+            })
+            .collect();
+        let solids = s
+            .level
+            .solids
+            .iter()
+            .chain(&gates(s))
+            .filter(|b| b.intersects(&area))
+            .copied()
+            .collect();
+        Scene {
+            feet,
+            chest: from,
+            facing,
+            targets,
+            solids,
+        }
+    }
+
+    /// The shot as it would leave now along `aim`, bent to a foe if one is in its cone.
+    fn ranged_launch(
+        class: WeaponClass,
+        def: &RangedDef,
+        scene: &Scene,
+        aim: V2,
+        by_keys: bool,
+        (draw, full): (f32, bool),
+        reach: f32,
+    ) -> Option<(Flight, Option<Assist>)> {
+        let speed = ranged::launch_speed(def, draw, full);
+        let grip = scene.feet + ranged::muzzle(aim, scene.facing);
+        let mut f = Flight::new(class, full, scene.chest, aim * speed, reach)?;
+        // Against a wall: from the chest, never from inside the rock or beyond it.
+        let blocked = [0.35, 0.7, 1.0].into_iter().any(|k| {
+            f.pos = scene.chest.lerp(grip, k);
+            f.touches(&scene.solids)
+        });
+        f.pos = if blocked { scene.chest } else { grip };
+        let bent = ranged::assist(&f, aim, &scene.targets, &scene.solids);
+        let dir = match bent {
+            Some(a) => a.dir,
+            // A level throw leaves a little upwards.
+            None if by_keys && aim.y.abs() < 0.1 => {
+                ranged::turned(aim, -def.loft_deg * aim.x.signum())
+            }
+            None => aim,
+        };
+        f.vel = dir * speed;
+        Some((f, bent))
+    }
+
+    /// Dots along the flight: in the aiming stance, with the right stick, and always while a
+    /// sling is wound up (its arc is the hard part).
+    fn ranged_preview(
+        &mut self,
+        s: &mut Session,
+        class: WeaponClass,
+        def: &RangedDef,
+        tune: &Tune,
+    ) {
+        s.ranged.fx.bind_mut().frame.dots.clear();
+        let draw = s.ranged.shooter.draw(def);
+        let wanted =
+            s.ranged.stance || s.ranged.stick || (class == WeaponClass::Sling && draw.is_some());
+        if !wanted || !s.player.bind().alive() || !s.combat.vitals.is_alive() {
+            return;
+        }
+        let power = if def.draw_to_loose {
+            (draw.unwrap_or(0.0), draw == Some(1.0))
+        } else {
+            (1.0, false)
+        };
+        let scene = Self::ranged_scene(s, def, tune.reach);
+        let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
+        let Some((mut f, bent)) =
+            Self::ranged_launch(class, def, &scene, aim, keys, power, tune.reach)
+        else {
+            return;
+        };
+        let mut fx = s.ranged.fx.bind_mut();
+        let dots = &mut fx.frame.dots;
+        const GAP: f32 = 14.0;
+        let mut next = GAP;
+        loop {
+            let step = f.step(&scene.solids);
+            if let Some(a) = bent
+                && (f.pos - a.at).length() < 7.0
+            {
+                dots.push((a.at, Dot::Lock));
+                break;
+            }
+            // (The line past the second bounce is a guess nobody aims by.)
+            if matches!(step, Step::Hit | Step::Spent) || f.bounces > 1 || dots.len() > 34 {
+                dots.push((f.pos, Dot::End));
+                break;
+            }
+            if f.travelled >= next {
+                next += GAP;
+                dots.push((f.pos, Dot::Line));
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Loosing
+    // -----------------------------------------------------------------------------------------
+
+    fn ranged_loose(
+        &mut self,
+        s: &mut Session,
+        class: WeaponClass,
+        def: &RangedDef,
+        tune: &Tune,
+        l: Loose,
+        fleet: bool,
+    ) {
+        let scene = Self::ranged_scene(s, def, tune.reach);
+        let (aim, keys) = (s.ranged.aim, s.ranged.by_keys);
+        let Some((f, bent)) =
+            Self::ranged_launch(class, def, &scene, aim, keys, (l.draw, l.full), tune.reach)
+        else {
+            return;
+        };
+        s.ranged.since = 0.0;
+        let id = weapon_class(Some(class)) | if l.full { 0x80 } else { 0 };
+        let pose = ranged::pose(aim, phase::LOOSE, class);
+        for i in 0..l.count {
+            let mut f = f.clone();
+            let off = f32::from(i) - f32::from(l.count - 1) / 2.0;
+            f.vel = ranged::turned(f.vel, off * def.special.spread_deg);
+            s.ranged.seq = s.ranged.seq.wrapping_add(1);
+            let seq = s.ranged.seq;
+            s.send(ClientMsg::Event(GameEvent::ShotLoosed {
+                seq,
+                shot: id,
+                pos: f.pos.arr(),
+                vel: f.vel.arr(),
+                aim: pose,
+            }));
+            godot_print!(
+                "[ranged] loosed seq={seq} shot={} aim={:.0} draw={:.2}{}{}",
+                class.name(),
+                deg(f.vel),
+                l.draw,
+                if l.full { " full" } else { "" },
+                bent.map_or_else(String::new, |a| format!(" at e={}", a.id)),
+            );
+            s.ranged.shots.push(Live {
+                by: s.my_id.unwrap_or(PlayerId(0)),
+                seq,
+                mine: true,
+                f,
+                draw: l.draw,
+                fleet,
+                reach: tune.reach,
+                last: l.last,
+                hits: Rc::default(),
+            });
+        }
+        let (feet, facing) = {
+            let p = s.player.bind();
+            (p.feet(), p.facing())
+        };
+        Self::ranged_loose_look(s, class, f.pos, f.vel, None);
+        if class == WeaponClass::Arbalest {
+            audio::play(ev::ARBALEST_CRANK);
+        }
+        let kick = match class {
+            WeaponClass::Arbalest => 0.12 + if l.full { 0.1 } else { 0.0 },
+            _ if l.full => 0.12,
+            _ => 0.0,
+        };
+        if kick > 0.0 {
+            s.combat.camera.bind_mut().add_trauma(kick);
+        }
+        // What a swing sets off, a shot does too.
+        s.quests.push(QuestEvent::Action(Action::Slash));
+        if l.full {
+            godot_print!("[ability] special {}", kit().special(class).name);
+            s.quests.push(QuestEvent::Ability {
+                id: "special".into(),
+            });
+        }
+        let full_hp = {
+            let p = s.player.bind();
+            p.hp >= p.max_hp
+        };
+        if full_hp {
+            let d = if aim.y < -0.8 {
+                [0, -1]
+            } else if aim.y > 0.8 {
+                [0, 1]
+            } else if aim.x.abs() > 0.05 {
+                [if aim.x < 0.0 { -1 } else { 1 }, 0]
+            } else {
+                [facing, 0]
+            };
+            Self::kit_throw_wave(s, feet, d);
+        }
+    }
+
+    /// Release flash and sound (`at`: a friend's, heard from there).
+    fn ranged_loose_look(s: &mut Session, class: WeaponClass, pos: V2, vel: V2, at: Option<V2>) {
+        let (art, sound) = match class {
+            WeaponClass::Bow => ("loose_bow", ev::BOW_LOOSE),
+            WeaponClass::Arbalest => ("loose_arbalest", ev::ARBALEST_LOOSE),
+            _ => ("loose_sling", ev::SLING_THROW),
+        };
+        match at {
+            Some(p) => audio::play_at(sound, p),
+            None => audio::play(sound),
+        }
+        s.ranged
+            .fx
+            .bind_mut()
+            .loose(art, pos + vel.normalized() * 4.0, vel);
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Flight
+    // -----------------------------------------------------------------------------------------
+
+    /// Every shot in the air, one tick; ours against foes and enemy projectiles.
+    pub(super) fn ranged_tick(&mut self, s: &mut Session, dt: f32) {
+        if !s.ranged.shots.is_empty() {
+            self.ranged_fly(s, dt);
+        }
+        let mut fx = s.ranged.fx.clone();
+        let mut fx = fx.bind_mut();
+        fx.frame.shots.clear();
+        fx.frame.shots.extend(s.ranged.shots.iter().map(|l| {
+            let (art, angled) = l.art();
+            ShotView {
+                art,
+                angled,
+                pos: l.f.pos,
+                dir: l.f.vel,
+                age: l.f.age,
+                mine: l.mine,
+            }
+        }));
+        fx.tick(dt);
+    }
+
+    fn ranged_fly(&mut self, s: &mut Session, dt: f32) {
+        let gates = gates(s);
+        let me = s.player.bind().feet();
+        let any_mine = s.ranged.shots.iter().any(|l| l.mine);
+        let foes: Vec<(EntityId, Rect)> = if any_mine {
+            s.enemies
+                .iter()
+                .filter_map(|(id, e)| {
+                    let e = e.bind();
+                    e.brain()
+                        .shootable(e.feet(), me)
+                        .then(|| (*id, e.hurtbox()))
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut strikes = if any_mine {
+            s.enc.shots.strike_boxes()
+        } else {
+            Vec::new()
+        };
+        let mut near = std::mem::take(&mut s.ranged.near);
+        let mut shots = std::mem::take(&mut s.ranged.shots);
+        shots.retain_mut(|l| {
+            l.f.nearby(dt + STEP, &s.level.solids, &mut near);
+            near.extend_from_slice(&gates);
+            l.f.add_time(dt);
+            let from = l.f.pos;
+            let end = loop {
+                if l.mine
+                    && let Some(end) = self.ranged_touch(s, l, &foes, &mut strikes)
+                {
+                    break Some(end);
+                }
+                if !l.f.due() {
+                    break None;
+                }
+                match l.f.step(&near) {
+                    Step::Fly => {}
+                    Step::Bounce => {
+                        let row = match l.f.bounces {
+                            1 => "one",
+                            2 => "two",
+                            _ => "three",
+                        };
+                        s.ranged.fx.bind_mut().puff("stone_skip", row, l.f.pos);
+                        audio::play_at(ev::STONE_SKIP, l.f.pos);
+                    }
+                    Step::Hit => break Some(End::Solid),
+                    Step::Spent => break Some(End::Spent),
+                }
+            };
+            if l.mine {
+                let (a, b, m) = (from, l.f.pos, l.f.radius + 2.0);
+                s.ranged.swept.push(Rect::new(
+                    a.x.min(b.x) - m,
+                    a.y.min(b.y) - m,
+                    (a.x - b.x).abs() + 2.0 * m,
+                    (a.y - b.y).abs() + 2.0 * m,
+                ));
+            }
+            if let Some(how) = end {
+                self.ranged_end(s, l, how);
+            }
+            end.is_none()
+        });
+        // (Splinters were born meanwhile.)
+        shots.append(&mut s.ranged.shots);
+        s.ranged.shots = shots;
+        s.ranged.near = near;
+    }
+
+    /// What our shot meets where it is now. `Some`: it stops there.
+    fn ranged_touch(
+        &mut self,
+        s: &mut Session,
+        l: &Live,
+        foes: &[(EntityId, Rect)],
+        strikes: &mut Vec<(EntityId, Rect)>,
+    ) -> Option<End> {
+        let body = l.f.rect();
+        if !l.f.shard
+            && let Some(i) = strikes.iter().position(|(_, r)| r.intersects(&body))
+        {
+            let (id, _) = strikes.swap_remove(i);
+            // (A Throughbolt goes on through.)
+            if self.enc_shoot_down(s, id) && !(l.f.full && l.f.class == WeaponClass::Arbalest) {
+                return Some(End::Projectile);
+            }
+        }
+        for (id, _) in foes.iter().filter(|(_, r)| r.intersects(&body)) {
+            if l.hits.borrow().contains(id) {
+                continue;
+            }
+            let alive = s.enemies.get(id).is_some_and(|e| e.bind().alive());
+            if !alive {
+                continue;
+            }
+            l.hits.borrow_mut().push(*id);
+            if !self.ranged_hit(s, l, *id, l.f.vel) {
+                return Some(End::Shield);
+            }
+            let def = ranged::ranged(l.f.class)?;
+            let through = match l.f {
+                Flight { shard: true, .. } => 0,
+                Flight { full: true, .. } => def.special.pierce,
+                _ => def.pierce,
+            };
+            if l.hits.borrow().len() > usize::from(through) || l.f.shard {
+                return Some(End::Foe);
+            }
+        }
+        None
+    }
+
+    /// One of our shots hits a foe, pushing it along `push`. False: a guard turned it.
+    fn ranged_hit(&mut self, s: &mut Session, l: &Live, eid: EntityId, push: V2) -> bool {
+        let me = s.player.bind().feet();
+        let (Some(def), Some((center, feet))) = (
+            ranged::ranged(l.f.class),
+            s.enemies.get(&eid).map(|e| {
+                let e = e.bind();
+                (e.center(), e.feet())
+            }),
+        ) else {
+            return true;
+        };
+        let f = &l.f;
+        let class = f.class;
+        let (damage, weapon_knock, crit) = self.roll_hit(s);
+        let (damage, more_knock, status) = self.kit_blow(s, damage, crit, false, f.full, l.last);
+        let status = status.or_else(|| self.prof_coating_hit(s));
+        let mut pct = ranged::damage_pct(def, l.draw, l.fleet, l.reach, f.travelled, f.bounces);
+        let mut status = status;
+        if f.full {
+            let sp = kit().special(class);
+            let special = self.character.combat().special_pct;
+            pct = pct * sp.power / 100 * special / 100;
+            if let Some(st) = sp
+                .status
+                .as_ref()
+                .and_then(|r| ability::resolve_status(r, s.kit.caster.attack, &s.kit.relics))
+            {
+                status = Some(super::kit::to_hit_status(st, sp.stacks));
+            }
+        }
+        if f.shard {
+            pct = pct * ranged::SHARD_PCT / 100;
+        }
+        let damage = self.test_hit_mul((damage * pct.max(1) / 100).max(1));
+        // Pushed along the flight: a guard's side decides like a slash from there.
+        let c = &s.combat.tuning.combat;
+        let mut force = c.knockback_side[0].abs() * weapon_knock.clamp(0.3, 3.0) * more_knock;
+        if crit {
+            force *= c.crit_knockback_mul;
+        }
+        if f.full {
+            force *= c.heavy_knock_mul;
+        }
+        if f.shard {
+            force *= 0.4;
+        }
+        force *= 0.5 + 0.5 * l.draw;
+        let knock = push.normalized() * force;
+        let seq = Self::next_hit_seq(s);
+        s.combat.last_fight_t = s.time;
+        let blocked = s.enemies.get(&eid).and_then(|e| {
+            let e = e.bind();
+            e.brain().blocks_shot(knock, feet, me).then(|| {
+                e.brain()
+                    .def
+                    .sounds
+                    .block
+                    .clone()
+                    .unwrap_or_else(|| ev::CLANK.to_owned())
+            })
+        });
+        if let Some(sound) = blocked {
+            audio::play_at(&sound, center);
+            godot_print!("[combat] blocked by e={} (shield)", eid.0);
+            self.send_enemy_hit(s, seq, eid, damage, crit, knock);
+            return false;
+        }
+        // Feedback in proportion: an arrow taps, a bolt thumps. The archer stands far off, so
+        // the foe stops longer than they do.
+        let weight = match class {
+            _ if f.shard => 0.3,
+            WeaponClass::Bow => 0.6,
+            WeaponClass::Arbalest => 1.1,
+            _ => 0.8,
+        };
+        let hs = &s.combat.tuning.hitstop;
+        let stop = if crit { hs.crit } else { hs.hit } * weight;
+        let sh = &s.combat.tuning.shake;
+        let trauma = if crit { sh.crit } else { sh.hit } * weight * 0.8;
+        self.combat_shot_stop(s, stop * 0.35);
+        s.combat.camera.bind_mut().add_trauma(trauma);
+        if let Some(e) = s.enemies.get_mut(&eid) {
+            let mut e = e.bind_mut();
+            e.flash();
+            e.freeze(stop);
+        }
+        audio::play_at(ev::SHOT_HIT_FLESH, center);
+        s.ranged
+            .fx
+            .bind_mut()
+            .impact("shot_hit", "flesh", f.pos, push);
+        let fb = s.combat.tuning.feedback.clone();
+        let shown = self.coop_kindred_preview(s, eid, damage);
+        // (Less behind a guard; the full damage is sent, the authority takes off the same.)
+        let shown = s
+            .enemies
+            .get(&eid)
+            .map_or(shown, |e| e.bind().brain().shot_damage(shown, feet, me));
+        {
+            let mut fx = s.combat.fx.bind_mut();
+            if crit {
+                fx.weapon_hit(center, knock, true, Some(class));
+            }
+            fx.damage_number(
+                center - V2::new(0.0, 10.0),
+                shown,
+                crit,
+                false,
+                fb.damage_number_life,
+                fb.damage_number_rise,
+            );
+        }
+        godot_print!(
+            "[ranged] hit e={} seq={} dist={:.0} bounces={} dmg={damage}{}{}",
+            eid.0,
+            l.seq,
+            f.travelled,
+            f.bounces,
+            if f.full { " full" } else { "" },
+            if f.shard { " shard" } else { "" },
+        );
+        // A stone that found its foe off a wall comes back.
+        if f.bounces > 0 && !f.shard && s.ranged.shooter.quiver.give(def.bounce_refund) > 0 {
+            audio::play(ev::QUIVER_REFILL);
+        }
+        self.skills_weapon_hit(s, eid, damage);
+        self.send_enemy_hit_ex(s, seq, eid, damage, crit, knock, status);
+        true
+    }
+
+    /// A shot is over: what it leaves, and (ours) word to the others.
+    fn ranged_end(&mut self, s: &mut Session, l: &Live, how: End) {
+        let (pos, dir) = (l.f.pos, l.f.vel);
+        if l.mine && !l.f.shard {
+            s.send(ClientMsg::Event(GameEvent::ShotEnded {
+                seq: l.seq,
+                pos: pos.arr(),
+                how: how as u8,
+            }));
+            godot_print!(
+                "[ranged] ended seq={} how={} at=({:.0},{:.0})",
+                l.seq,
+                how.name(),
+                pos.x,
+                pos.y
+            );
+        }
+        {
+            let mut fx = s.ranged.fx.bind_mut();
+            match how {
+                End::Solid => {
+                    fx.impact("shot_hit", "stone", pos, dir);
+                    let shaft = match l.f.class {
+                        WeaponClass::Bow => Some("arrow"),
+                        WeaponClass::Arbalest => Some("bolt"),
+                        _ => None,
+                    };
+                    if let Some(row) = shaft {
+                        // (The hole is where the point went in, a little further on.)
+                        fx.impact("shot_stuck", row, pos + dir.normalized() * 3.0, dir);
+                    }
+                }
+                End::Shield => fx.impact("shot_hit", "shield", pos, dir),
+                // (Ours showed it with the hit.)
+                End::Foe if !l.mine => fx.impact("shot_hit", "flesh", pos, dir),
+                _ => {}
+            }
+        }
+        match how {
+            End::Solid if !l.f.shard => audio::play_at(ev::SHOT_HIT_STONE, pos),
+            End::Shield => audio::play_at(ev::SHOT_HIT_SHIELD, pos),
+            End::Foe if !l.mine => audio::play_at(ev::SHOT_HIT_FLESH, pos),
+            End::Projectile => audio::play_at(ev::CLANK, pos),
+            _ => {}
+        }
+        if l.f.full && !l.f.shard && l.f.class == WeaponClass::Sling && how != End::Spent {
+            self.ranged_burst(s, l);
+        }
+    }
+
+    /// The Shatterstone breaks: everything in its circle, and splinters that fly on.
+    fn ranged_burst(&mut self, s: &mut Session, l: &Live) {
+        let at = l.f.pos;
+        s.ranged.fx.bind_mut().puff("stone_burst", "", at);
+        audio::play_at(ev::STONE_SHATTER, at);
+        if l.mine {
+            let me = s.player.bind().feet();
+            let radius = kit().special(l.f.class).radius.max(8.0);
+            let caught: Vec<(EntityId, V2)> = s
+                .enemies
+                .iter()
+                .filter_map(|(id, e)| {
+                    let e = e.bind();
+                    let hb = e.hurtbox();
+                    (e.brain().shootable(e.feet(), me)
+                        && !l.hits.borrow().contains(id)
+                        && ability::circle_hits_rect(at, radius, &hb))
+                    .then(|| (*id, hb.center() - at))
+                })
+                .collect();
+            for (id, away) in caught {
+                l.hits.borrow_mut().push(id);
+                self.ranged_hit(s, l, id, away);
+            }
+        }
+        let n = ranged::ranged(l.f.class).map_or(0, |d| d.special.burst_shards);
+        for i in 0..n {
+            if let Some(mut f) = Flight::splinter(at, i, n) {
+                // (As worth as the stone was.)
+                f.bounces = l.f.bounces;
+                f.max_bounces = l.f.bounces;
+                f.full = true;
+                s.ranged.shots.push(Live {
+                    by: l.by,
+                    seq: l.seq,
+                    f,
+                    hits: l.hits.clone(),
+                    ..*l
+                });
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Friends' shots
+    // -----------------------------------------------------------------------------------------
+
+    pub(super) fn ranged_on_event(&mut self, s: &mut Session, from: PlayerId, ev: GameEvent) {
+        match ev {
+            GameEvent::ShotLoosed {
+                seq,
+                shot,
+                pos,
+                vel,
+                ..
+            } => {
+                let known = |l: &Live| !l.mine && l.by == from;
+                if s.ranged.shots.iter().any(|l| known(l) && l.seq == seq) {
+                    return;
+                }
+                let Some(f) = Flight::remote(shot, pos, vel) else {
+                    return;
+                };
+                // Bounded, whatever arrives: the oldest make room.
+                let shots = &mut s.ranged.shots;
+                if shots.iter().filter(|l| known(l)).count() >= MAX_PER_FRIEND {
+                    if let Some(i) = shots.iter().position(known) {
+                        shots.remove(i);
+                    }
+                } else if shots.len() >= MAX_SHOTS {
+                    return;
+                }
+                godot_print!(
+                    "[ranged] remote shot by #{} seq={seq} shot={}{}",
+                    from.0,
+                    f.class.name(),
+                    if f.full { " full" } else { "" }
+                );
+                Self::ranged_loose_look(s, f.class, f.pos, f.vel, Some(f.pos));
+                s.ranged.shots.push(Live {
+                    by: from,
+                    seq,
+                    mine: false,
+                    f,
+                    draw: 0.0,
+                    fleet: false,
+                    reach: 1.0,
+                    last: false,
+                    hits: Rc::default(),
+                });
+            }
+            GameEvent::ShotEnded { seq, pos, how } => {
+                let how = End::from_u8(how);
+                godot_print!(
+                    "[ranged] remote ended by #{} seq={seq} how={}",
+                    from.0,
+                    how.name()
+                );
+                // (Unknown: it ended against a wall here already, or began before we came.)
+                let Some(i) = s
+                    .ranged
+                    .shots
+                    .iter()
+                    .position(|l| !l.mine && !l.f.shard && l.by == from && l.seq == seq)
+                else {
+                    return;
+                };
+                let mut l = s.ranged.shots.swap_remove(i);
+                let pos = V2::from_arr(pos);
+                // Where they saw it stop, if that can be true at all.
+                if pos.x.is_finite() && pos.y.is_finite() && (pos - l.f.pos).length() < 600.0 {
+                    l.f.pos = pos;
+                }
+                self.ranged_end(s, &l, how);
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn ranged_on_player_left(&mut self, s: &mut Session, id: PlayerId) {
+        s.ranged.shots.retain(|l| l.mine || l.by != id);
+        let key = format!("sling_whirl_{}", id.0);
+        audio::set_loop(&key, ev::SLING_WHIRL, None, false);
+    }
+
+    /// We left the zone: every shot stays behind.
+    pub(super) fn ranged_zone_reset(&mut self, s: &mut Session) {
+        s.ranged.shots.clear();
+        s.ranged.swept.clear();
+        s.ranged.fx.bind_mut().clear();
+        s.ranged.refill();
+        let ids: Vec<PlayerId> = s.remotes.keys().copied().collect();
+        for id in ids {
+            self.ranged_on_player_left(s, id);
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // The test bot
+    // -----------------------------------------------------------------------------------------
+
+    /// `--bot --fight` with a ranged weapon: keeps its distance, lines up one of the eight
+    /// directions, draws, falls back when crowded, closes in when there is no line. `None`: no
+    /// such weapon, or nobody to shoot at.
+    pub(super) fn ranged_bot(&self, s: &mut Session, dt: f32) -> Option<MoveInput> {
+        let (class, def) = (s.ranged.class?, s.ranged.def()?);
+        let (me, on_floor, wall, vx) = {
+            let p = s.player.bind();
+            let v = p.velocity();
+            (p.feet(), p.on_floor(), p.wall(), v.x)
+        };
+        let tune = Tune::new(class, &self.character.combat(), 1.0, 0.0);
+        let (crowd, far) = match class {
+            WeaponClass::Bow => (48.0, 150.0),
+            WeaponClass::Arbalest => (64.0, 220.0),
+            _ => (48.0, 150.0),
+        };
+        let now = s.time;
+        s.ranged.bot_skip.retain(|(_, until)| *until > now);
+        let (id, foe) = s
+            .enemies
+            .iter()
+            .filter(|(id, e)| {
+                let e = e.bind();
+                e.brain().shootable(e.feet(), me)
+                    && e.brain().shows_itself()
+                    && !s.ranged.bot_skip.iter().any(|(b, _)| b == *id)
+            })
+            .map(|(id, e)| (*id, e.bind().feet()))
+            .min_by(|(_, a), (_, b)| {
+                let d = |p: &V2| (p.x - me.x).abs() + (p.y - me.y).abs() * 2.0;
+                d(a).total_cmp(&d(b))
+            })?;
+        s.ranged.bot_lost += dt;
+        if s.ranged.bot_lost > 4.0 {
+            // Down a pit, behind a wall: someone else.
+            s.ranged.bot_lost = 0.0;
+            s.ranged.bot_skip.push((id, now + 8.0));
+        }
+        let (dx, dy) = (foe.x - me.x, foe.y - me.y);
+        let r = &mut s.ranged;
+        r.bot_t -= dt;
+        r.bot_flee -= dt;
+        let mut input = MoveInput::default();
+        // Crowded: a dash and a few steps back (it hands an arrow back), then shoot again.
+        if r.bot_flee > 0.0 && wall == 0 {
+            input.x = -dx.signum();
+            return Some(input);
+        }
+        if dx.abs() < crowd && dy.abs() < 48.0 && r.bot_flee < -1.4 && on_floor {
+            r.bot_flee = 0.45;
+            input.x = -dx.signum();
+            input.dash_pressed = true;
+            return Some(input);
+        }
+        let draw = r.shooter.draw(def);
+        if r.bot_t <= 0.0 {
+            r.bot_t = 0.07;
+            let power = if def.draw_to_loose {
+                (draw.unwrap_or(0.0).max(0.8), draw == Some(1.0))
+            } else {
+                (1.0, false)
+            };
+            let scene = Self::ranged_scene(s, def, tune.reach);
+            let mut best = None;
+            for (x, up, down) in [
+                (dx.signum(), false, false),
+                (dx.signum(), true, false),
+                (dx.signum(), false, true),
+                (0.0, true, false),
+                (0.0, false, true),
+            ] {
+                let aim = ranged::keys_aim(x, up, down, on_floor, scene.facing);
+                let shot = Self::ranged_launch(class, def, &scene, aim, true, power, tune.reach);
+                let Some((flight, bent)) = shot else { continue };
+                if bent.is_some() {
+                    best = best.or(Some((x, up, down)));
+                } else if def.bounces > 0 && s.ranged.bot_n % 3 != 0 && banks(flight, &scene, id.0)
+                {
+                    // Off the floor or a wall: worth more.
+                    best = Some((x, up, down));
+                    break;
+                }
+            }
+            s.ranged.bot_aim = best;
+        }
+        let r = &mut s.ranged;
+        if let Some((x, up, down)) = r.bot_aim {
+            r.bot_lost = 0.0;
+            input.x = x;
+            input.up = up;
+            input.down = down;
+            input.aim = true;
+            let ready = r.shooter.ready();
+            if def.draw_to_loose {
+                // Every other shot fully drawn.
+                let want = if r.bot_n.is_multiple_of(2) { 1.0 } else { 0.8 };
+                input.attack_held = draw.is_none_or(|d| d < want);
+                if !input.attack_held {
+                    r.bot_n += 1;
+                }
+            } else if draw.is_some() {
+                input.attack_held = draw != Some(1.0);
+            } else if ready {
+                r.bot_n += 1;
+                input.attack_pressed = true;
+                // Now and then the Fantail.
+                input.attack_held = r.bot_n.is_multiple_of(4);
+            }
+            return Some(input);
+        }
+        // No line: keep the draw and find one.
+        input.attack_held = draw.is_some();
+        if dx.abs() > 20.0 || dy.abs() < 30.0 {
+            let back = dx.abs() < crowd;
+            input.x = if back { -dx.signum() } else { dx.signum() };
+        }
+        let stuck = on_floor && vx.abs() < 5.0;
+        let hop = dy < -20.0 || stuck || dx.abs() > far;
+        if hop && on_floor && s.combat.bot_ready_to_hop() {
+            input.jump_pressed = true;
+        }
+        input.jump_held = s.combat.bot_hopping();
+        Some(input)
+    }
+}
+
+/// A throw that finds foe `id` after a bounce.
+fn banks(mut f: Flight, scene: &Scene, id: u32) -> bool {
+    let Some(t) = scene.targets.iter().find(|t| t.id == id) else {
+        return false;
+    };
+    while !matches!(f.step(&scene.solids), Step::Hit | Step::Spent) {
+        if (f.pos - t.center).length() < 9.0 {
+            return f.bounces > 0;
+        }
+    }
+    false
+}
+
+/// Where the cord whirls: over the raised hand.
+fn whirl_hand(feet: V2) -> V2 {
+    feet + V2::new(0.0, -38.0)
+}

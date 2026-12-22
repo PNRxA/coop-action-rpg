@@ -1078,6 +1078,8 @@ impl Game {
             }
             input.attack_pressed = false;
             input.attack_held = false;
+            input.aim = false;
+            input.stick = None;
             input.dash_pressed = false;
         }
         input

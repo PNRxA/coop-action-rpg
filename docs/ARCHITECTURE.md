@@ -79,6 +79,7 @@ non-authority enemies are rendered ~100 ms in the past and interpolated
 | Enemy HP/damage scaling | authority | `Event::EnemyScale { players }` |
 | Enemy AI state (mode, timers, aim, boss phase/pattern/stagger), elite, shield | authority | `EntityStates` (`EntityState::ai/elite/shield/max_hp`, v4) |
 | Enemy attacks (telegraph) | authority | `Event::EnemyTelegraph` (v4; `EnemyAttack` before) |
+| Players' shots (bow, arbalest, sling) | the shooter alone tests them against foes; every client flies them | `Event::ShotLoosed`; `Event::ShotEnded` from the shooter; hits as `EntityHit` ([RANGED.md](RANGED.md)) |
 | Enemy projectiles | authority fires, every client simulates | `Event::ProjectileFired`; `Event::ProjectileGone` from whoever struck/was hit by it |
 | Boss moments (intro, phase, stagger, summon, reset) | authority | `Event::EnemyCue` |
 | Boss arena gate | authority (follows the fight) | `Event::PropChanged` state 2 sealed / 1 open |

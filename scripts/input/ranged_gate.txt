@@ -1,0 +1,12 @@
+# Smoke stage "ranged-gate", the lever gate: shoot left at it, and again once it is open (the
+# lever is pulled at 8 s; the console line of the stage puts the player there).
+wait 3.0
+key A 0.02
+down J               # an arrow, then the Fantail
+wait 0.9
+up J
+wait 7.6
+down J
+wait 0.9
+up J
+wait 2.0
