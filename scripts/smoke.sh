@@ -91,6 +91,7 @@ rest-coop|240||a rest with others in the zone: only the fallen off every screen 
 boss2|360||Kilnwraith solo
 boss2-coop|420||Kilnwraith co-op: late joiner, authority quits mid-fight
 quest-open|300||quests: a bot plays the opening (tutorial) through dialogue until the main story
+first-minutes|420||a fresh install played for ten minutes by the human-like pilot after real menu keys (new character, Wick, the tutorial, the first companion, the belfry), once with a blade and once with a bow: at most 2 tips and 10 notices in any minute, nothing said twice, no HUD piece on another, no key name that doesn't exist, the first kill quest done within two minutes, few falls
 quest-ff|600||quests: the main chain fast-forwarded to its end (real travel and dialogue)
 quest-coop|150||quests co-op: shared kills count for both, hand-ins are individual
 trials-input|240||real keys, then a gamepad: Trial Gate board, trial shop (buy the badge, wear it from the dressing room), open a trial, ring the bell, leave from the bell, Help and its topics; a restart keeps the seals and shows no hint card twice
@@ -2258,6 +2259,34 @@ stage_dev-net() {
   [ -z "$(ls "$D/xdg/data/godot/app_userdata/coop-action-rpg/devbots" 2>/dev/null)" ] || fail "the bots' files stayed behind"
   grep -q "\[dev\] error: bots: the connection is gone" "$C" || fail "bots without a connection: no clear message"
   no_errors "$A" && no_errors "$B" && no_errors "$C" || fail "errors in the logs"
+}
+
+stage_first-minutes() {
+  # What a new player sees and is told (docs/FIRST_HOUR.md). The menus with a script's keys, the
+  # play by the pilot following the quest tracker (--pilot-story), also with real key events.
+  local w L bad=""
+  for w in blade bow; do
+    (
+      export XDG_DATA_HOME="$D/$w" XDG_CONFIG_HOME="$D/$w" XDG_CACHE_HOME="$D/$w"
+      gd --quit-after 48000 -- --input-script="$ROOT/scripts/input/first_minutes.txt" --pilot-story=600 \
+        $([ $w = bow ] && echo --weapon=bow) >"$D/$w.log" 2>&1
+    ) &
+  done
+  wait
+  for w in blade bow; do
+    L="$D/$w.log"
+    grep -q "Session started (solo) as Ash" "$L" || fail "$w: the menus did not lead to a character called Ash"
+    grep -q "^\[story\] over: time is up" "$L" || fail "$w: $(grep "^\[story\]" "$L" | tail -2)"
+    for q in first_light moss_and_teeth kindred_flames candle_ends the_dimming; do
+      grep -q "^\[story\] [0-9]* done: $q " "$L" || fail "$w: $q not done in ten minutes: $(grep "^\[story\]" "$L" | tail -3)"
+    done
+    awk '/^\[story\] [0-9]+ goal: moss_and_teeth #0 Defeat/ && !a { a = $2 } /^\[story\] [0-9]+ goal: moss_and_teeth #1/ && !b { b = $2 }
+         END { exit !(a && b && b - a <= 120) }' "$L" || fail "$w: the first kill quest took longer than two minutes"
+    [ "$(grep -c "\[pilot\] down" "$L")" -le 4 ] || fail "$w: fell $(grep -c "\[pilot\] down" "$L") times in ten minutes"
+    python3 "$ROOT/scripts/first_hour_report.py" "$L" --check >"$D/$w.report" || { cat "$D/$w.report"; bad="$bad $w"; }
+    no_errors "$L" || fail "$w: errors in the run"
+  done
+  [ -z "$bad" ] || fail "a new player is told too much, or wrongly:$bad"
 }
 
 stage_quest-ff() {

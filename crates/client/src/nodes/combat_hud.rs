@@ -236,6 +236,12 @@ impl CombatHud {
         }
     }
 
+    /// The bottom edge of the centre status line, when it says something.
+    pub fn status_bottom(&self) -> Option<f32> {
+        (!self.status.get_text().is_empty())
+            .then(|| self.center.get_position().y + self.center.get_combined_minimum_size().y)
+    }
+
     /// The party list steps aside while a dialogue box lies over its corner.
     pub fn set_party_covered(&mut self, covered: bool) {
         self.panel.set_visible(!covered && self.rows.len() > 1);

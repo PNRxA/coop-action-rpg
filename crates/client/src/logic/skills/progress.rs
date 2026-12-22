@@ -203,6 +203,11 @@ impl SkillSave {
         Ok(())
     }
 
+    /// A point was spent in any tree.
+    pub fn spent_any(&self) -> bool {
+        self.trees.values().any(|t| t.values().any(|r| *r > 0))
+    }
+
     /// Buys one rank of `node`; returns the new rank.
     pub fn buy(&mut self, skill: &str, node: &str) -> Result<u8, BuyError> {
         self.can_buy(skill, node)?;

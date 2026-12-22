@@ -431,6 +431,48 @@ mod tests {
         assert!(!d.tick(&at(458.0), &card, 0.1));
     }
 
+    /// Whatever place a hint sends the player to is there, and where it says.
+    #[test]
+    fn hints_name_places_that_exist() {
+        use crate::logic::zone::{LodgeObj, ObjKind as K, Station, ZoneObject};
+        let world = crate::logic::world::WorldDef::load_dir(std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../godot/levels"
+        )))
+        .unwrap();
+        let hub = world.zone(&world.start).unwrap();
+        let at = |f: &dyn Fn(&K) -> bool| -> Option<&ZoneObject> {
+            hub.objects.iter().find(|o| f(&o.kind))
+        };
+        type Is = fn(&K) -> bool;
+        let places: [(&str, Is); 6] = [
+            ("shrine", |k| matches!(k, K::Shrine)),
+            ("waypoint", |k| matches!(k, K::Waypoint)),
+            ("mirror", |k| matches!(k, K::Station(Station::Mirror))),
+            ("Trial Gate", |k| matches!(k, K::TrialGate)),
+            ("lodging door", |k| matches!(k, K::Lodge(LodgeObj::Door))),
+            ("cart", |k| matches!(k, K::Lodge(LodgeObj::Cart))),
+        ];
+        for h in HINTS {
+            for (word, is) in &places {
+                assert!(
+                    !h.text.contains(word) || at(is).is_some(),
+                    "{}: no {word} in the hub",
+                    h.id
+                );
+            }
+        }
+        let x = |f: Is| at(&f).unwrap().cell;
+        let (gate, door) = (x(places[3].1), x(places[4].1));
+        assert!(
+            hint("lodging")
+                .unwrap()
+                .text
+                .contains("east of the Trial Gate")
+        );
+        assert!(door.0 > gate.0 && door.1 == gate.1, "{gate:?} {door:?}");
+    }
+
     #[test]
     fn topics_in_order() {
         assert_eq!(topics()[0], "Basics");

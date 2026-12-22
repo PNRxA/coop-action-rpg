@@ -1404,3 +1404,35 @@ impl Game {
         self.show_profiles();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Tab;
+    use crate::logic::hints::HINTS;
+
+    /// "{inventory}, then Skills" and "Menu > Companions" in hints and quests name tabs there are.
+    #[test]
+    fn texts_name_menu_tabs_that_exist() {
+        let titles = Tab::ALL.map(Tab::title);
+        let quests = crate::logic::quests::quests();
+        let objectives = quests
+            .quests
+            .values()
+            .flat_map(|q| &q.steps)
+            .flat_map(|s| &s.objectives)
+            .map(|o| o.text.as_str());
+        let mut seen = 0;
+        for text in HINTS.iter().map(|h| h.text).chain(objectives) {
+            for lead in ["{inventory}, then ", "Menu > "] {
+                let Some((_, rest)) = text.split_once(lead) else {
+                    continue;
+                };
+                let rest = rest.trim_start_matches("the ");
+                let word: String = rest.chars().take_while(|c| c.is_alphabetic()).collect();
+                assert!(titles.contains(&word.as_str()), "no tab '{word}': {text}");
+                seen += 1;
+            }
+        }
+        assert!(seen >= 3, "{seen}");
+    }
+}

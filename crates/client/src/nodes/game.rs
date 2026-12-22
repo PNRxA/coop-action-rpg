@@ -779,6 +779,12 @@ impl Game {
                 .tracker_bottom()
                 .or(s.trials.tracker_bottom())
                 .map_or(30.0, |b| (b + 2.0).max(30.0));
+            // (And over "You fell", "DOWN", "Reviving ...".)
+            let top = s
+                .combat
+                .hud
+                .status_bottom()
+                .map_or(top, |b| top.max(b + 2.0));
             // (A level-up from a quest's reward used to lie over the speaker's lines.)
             let top = s.quests.dialogue_bottom().map_or(top, |b| top.max(b + 2.0));
             s.skills.toasts.set_top(top);

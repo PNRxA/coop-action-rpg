@@ -1,0 +1,18 @@
+# Smoke stage "first-minutes": a fresh install, from the title screen to the hub with a character of
+# one's own (name, look); from there `--pilot-story` plays.
+wait 1.5
+key Enter            # Play
+wait 0.7
+key Down             # + New character
+wait 0.2
+key Enter
+wait 0.7
+type Ash
+wait 0.5
+key Enter            # Create -> the dressing room
+wait 1
+clickon Done
+wait 1
+key Enter            # Play as Ash
+wait 1
+key Enter            # Solo

@@ -383,6 +383,8 @@ impl Game {
                 if here != there && !st.resting {
                     return self.story_travel(s, st, view, &there);
                 }
+                let shut = s.zone.props.as_ref().map(|p| p.closed_gate_cells());
+                let open = s.zone.zone().open_from(feet, &shut.unwrap_or_default());
                 let mut ids: Vec<(f32, u32)> = s
                     .enemies
                     .iter()
@@ -390,6 +392,10 @@ impl Game {
                         let e = e.bind();
                         e.alive()
                             && !e.brain().summon_only
+                            && open.contains(&(
+                                (e.center().x / TILE).floor() as i32,
+                                (e.center().y / TILE).floor() as i32,
+                            ))
                             && kind.is_none_or(|k| e.kind_key() == k)
                     })
                     .map(|(id, e)| ((e.bind().feet() - feet).length(), id.0))
@@ -632,14 +638,15 @@ impl Game {
         };
         // A climb it can't get up in good time (its planner is sloppy on stacked planks): through
         // the exit all the same, and said so in the log.
-        if e.side == Side::Top && st.climb.0 != z.id {
+        if st.climb.0 != z.id {
             st.climb = (z.id.clone(), 0.0);
         }
-        if e.side == Side::Top && (view.feet.x - e.arrival.x).abs() < 200.0 {
-            st.climb.1 += view.dt;
-            if st.climb.1 > 45.0 {
+        let under = e.side == Side::Top && (view.feet.x - e.arrival.x).abs() < 200.0;
+        {
+            st.climb.1 += if under { 3.0 } else { 1.0 } * view.dt;
+            if st.climb.1 > 150.0 {
                 let (to, by) = (e.target_zone.clone(), e.target_exit);
-                godot_print!("[story] {:.0} helped up to {to}", notices::clock());
+                godot_print!("[story] {:.0} helped on to {to}", notices::clock());
                 st.climb = (String::new(), 0.0);
                 self.start_travel(s, &to, super::travel::Arrival::Exit(by));
                 return Act::Keys(Keys::default());

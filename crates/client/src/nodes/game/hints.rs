@@ -118,11 +118,12 @@ impl Game {
         if s.player.bind().companion().is_some() {
             due.push("companion_met");
         }
-        // (The first two quests lead to the Skills page themselves.)
+        // (The first two quests lead to the Skills page themselves; who has spent one knows.)
         let to_skills = ["first_light", "moss_and_teeth"]
             .iter()
             .any(|q| quests.is_active(q));
-        if self.character.skills.unspent_total() > 0 && !to_skills {
+        let knows = self.character.skills.spent_any();
+        if self.character.skills.unspent_total() > 0 && !to_skills && !knows {
             due.push("skill_point");
         }
         let feet = s.player.bind().feet();

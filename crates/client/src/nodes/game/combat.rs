@@ -1315,7 +1315,7 @@ impl Game {
                 s.combat.fx.bind_mut().sparkle(feet);
                 audio::play(ev::HEAL);
                 s.send(coop_protocol::ClientMsg::Event(GameEvent::PlayerRespawned));
-                s.toast("Respawned");
+                godot_print!("[game] Respawned");
                 godot_print!("[combat] respawned");
             }
             _ => {}

@@ -246,6 +246,8 @@ pub(super) struct ZoneFlow {
     fade: Option<Fade>,
     /// "I'm stuck" brought us here, to this place: arriving earns and heals nothing.
     returned_to: Option<V2>,
+    /// Zones whose far stronger foes were pointed out this session.
+    warned: HashSet<String>,
     overlay: Option<Overlay>,
     /// Everyone in the world and their zone (`ServerMsg::Party`), including us.
     pub party: BTreeMap<PlayerId, PartyMember>,
@@ -486,6 +488,7 @@ impl ZoneFlow {
             banner_t: 0.0,
             fade: None,
             returned_to: None,
+            warned: HashSet::new(),
             overlay: None,
             party: BTreeMap::new(),
             awaiting_welcome: false,
@@ -934,6 +937,17 @@ impl Game {
         s.zone.save_progress();
         s.zone.banner.set_text(&zone.name);
         crate::nodes::notices::log("zone", &zone.name);
+        // Nothing else tells how strong the foes of a place are; the story leads into places far
+        // above a new character. (Said once a session for each.)
+        let (foes, mine) = (balance().zone_level(id), self.character.combat_level());
+        if !room
+            && foes > mine + crate::logic::party::FAR_ABOVE
+            && s.zone.warned.insert(id.to_owned())
+        {
+            s.toast(format!(
+                "Dangerous: foes here are level {foes}, you are Combat {mine}. Train first, or bring friends."
+            ));
+        }
         s.zone.banner.set_visible(true);
         s.zone.banner_t = 2.5;
         let load_ms = load_t0.elapsed().as_secs_f64() * 1000.0;
@@ -2034,6 +2048,10 @@ impl Game {
         }
 
         // Banner.
+        if s.quests.dialogue_open() {
+            // (The box covers it.)
+            s.zone.banner_t = s.zone.banner_t.min(dt);
+        }
         if s.zone.banner_t > 0.0 {
             s.zone.banner_t -= dt;
             let a = s.zone.banner_t.clamp(0.0, 1.0);
