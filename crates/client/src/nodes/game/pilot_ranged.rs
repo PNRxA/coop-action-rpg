@@ -8,7 +8,7 @@ use super::{Game, Session};
 use crate::logic::enemy_ai::{EnemyBrain, Mode};
 use crate::logic::kit::data::{AbilityKind, kit};
 use crate::logic::math::{Rect, V2};
-use crate::logic::pilot::{Arms, Stats, View, preset};
+use crate::logic::pilot::{Arms, Stats, View, archer, preset};
 use crate::logic::ranged::{self, Tune};
 use crate::logic::stats::WeaponClass;
 
@@ -33,11 +33,13 @@ pub(super) struct Habits {
     counted: u32,
     dashing: bool,
     since_shot: f32,
+    /// Of the fight, on the perch asked for.
+    perched_t: f32,
     since_dash: f32,
 }
 
 impl Habits {
-    pub(super) fn watch(&mut self, s: &Session, v: &View, st: &Stats) {
+    pub(super) fn watch(&mut self, s: &Session, v: &View, st: &Stats, perch: Option<V2>) {
         let Some(def) = v.ranged.and_then(|w| ranged::ranged(w.class)) else {
             return;
         };
@@ -62,6 +64,9 @@ impl Habits {
         }
         if v.foes.iter().any(|f| f.aggro) || self.since_shot < 3.0 {
             self.fight_t += v.dt;
+            if perch.is_some_and(|p| archer::perched(v.feet, p)) {
+                self.perched_t += v.dt;
+            }
             if v.on_floor && v.vel.x.abs() < 5.0 {
                 self.still_t += v.dt;
             }
@@ -72,7 +77,7 @@ impl Habits {
         let Some(w) = s.ranged.state() else { return };
         let share = |n: u32| n as f32 / self.shots.max(1) as f32;
         godot_print!(
-            "[pilot] ranged: weapon={:?} shots={} full={} dashes={} evades={} gave_up={} fight_secs={:.0} airborne={:.2} fleet={:.2} dash_every={:.1} still={:.2}",
+            "[pilot] ranged: weapon={:?} shots={} full={} dashes={} evades={} gave_up={} fight_secs={:.0} airborne={:.2} fleet={:.2} dash_every={:.1} still={:.2} perched={:.2}",
             w.class,
             st.shots,
             st.full,
@@ -83,7 +88,8 @@ impl Habits {
             share(self.airborne),
             share(self.fleet),
             self.fight_t / self.dashes.max(1) as f32,
-            self.still_t / self.fight_t.max(0.1)
+            self.still_t / self.fight_t.max(0.1),
+            self.perched_t / self.fight_t.max(0.1)
         );
     }
 }

@@ -17,7 +17,7 @@
 //! Pure logic: [`Pilot::tick`] turns a [`View`] of the world and an [`Order`] into the [`Keys`]
 //! to hold this frame. Never used in normal play (only with `--pilot`).
 
-mod archer;
+pub mod archer;
 pub mod nav;
 pub mod preset;
 pub mod trial;

@@ -46,6 +46,11 @@ pub fn style(c: WeaponClass) -> Style {
     Style { crowd, lo, hi, far }
 }
 
+/// On the perch, or in a jump from it.
+pub fn perched(feet: V2, perch: V2) -> bool {
+    (perch.x - feet.x).abs() < 28.0 && (-60.0..4.0).contains(&(feet.y - perch.y))
+}
+
 /// Keys that point the weapon.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Line {
@@ -292,8 +297,7 @@ impl Pilot {
         let Some(p) = perch.filter(|_| !t.hidden) else {
             return self.shoot(v, nav, t, foes, rooted);
         };
-        let up = (p.x - v.feet.x).abs() < 24.0 && (p.y - v.feet.y).abs() < 60.0;
-        if up || self.mover.no_route {
+        if perched(v.feet, p) {
             return self.shoot(v, nav, t, foes, true);
         }
         let mut k = self.go(v, nav, p, 10.0).0;

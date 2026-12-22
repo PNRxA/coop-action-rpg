@@ -395,7 +395,7 @@ impl Game {
                 }
             }
         }
-        run.habits.watch(s, &view, &run.pilot.stats);
+        run.habits.watch(s, &view, &run.pilot.stats, run.opts.perch);
         run.apply(keys);
         self.pilot_report(s, run, dt);
     }
