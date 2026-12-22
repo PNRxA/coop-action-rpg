@@ -643,7 +643,9 @@ impl Run {
     pub fn bonus(&self) -> u8 {
         match self.kind {
             TrialKind::Lantern => self.flame,
-            TrialKind::Plates => 100u16.saturating_sub(self.misses.saturating_mul(12)) as u8,
+            // (6 per miss: the vault has eight locks since its second section; at 12 the same
+            // care per lock that scored about 50 over four locks scored 0.)
+            TrialKind::Plates => 100u16.saturating_sub(self.misses.saturating_mul(6)) as u8,
             TrialKind::Linked => 100u16.saturating_sub(self.misses.saturating_mul(15)) as u8,
         }
     }

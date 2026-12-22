@@ -57,7 +57,7 @@ run leaves the lobby), so a run that crosses the week's end keeps its bonus.
 - **Score** = 5 x bonus (0-100) + time score (500 at or under par, falling to 0 at 2.5 x par)
   weighted by the bonus (x0.4 with no bonus, x1 at 100: rushing past the mechanic doesn't pay) -
   60 per fall. Par: Gloam Crossing 5:30, Twinlock Vault 5:00, Tethered Hall 5:30; solo runs get a
-  fifth more. The bonus: the lantern's flame; 100 - 12 per missed plate; 100 - 15 per risen
+  fifth more. The bonus: the lantern's flame; 100 - 6 per missed plate (eight locks); 100 - 15 per risen
   tether.
 - **Rank**: Gold from 850, Silver from 550, Bronze for any clear.
 - **Records** per character (`Character::trials`, a defaulted save field): best score, rank,
