@@ -90,6 +90,18 @@ pub(super) const COMMANDS: &[Command] = &[
         },
     ),
     Command::session(
+        Spec::new("rare", Section::World, "A rare foe stands in for the zone's foe nearest to you")
+            .args(&[opt("kind", Kind::Name(Domain::Enemy))])
+            .scope(Scope::Authority)
+            .more("One of the biome's, or the one named; any other rare foe here is an ordinary one again.")
+            .examples(&["rare", "rare cutpurse"]),
+        |g, s, a| {
+            let kind = a.str("kind").map(str::to_owned);
+            g.rare_here(s, kind.as_deref())
+                .and_then(|name| say(format!("{name} is here")))
+        },
+    ),
+    Command::session(
         Spec::new("freeze", Section::World, "Enemies stand still, or move again")
             .args(&[opt("on", Kind::OnOff)])
             .scope(Scope::Authority)

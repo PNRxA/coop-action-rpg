@@ -12,6 +12,8 @@ use super::hud::tex_rect;
 use super::theme;
 
 const W: f32 = 300.0;
+/// A mini-boss's bar.
+const MINI_W: f32 = 210.0;
 const BAR_H: f32 = 6.0;
 
 pub struct BossHud {
@@ -28,6 +30,10 @@ pub struct BossHud {
     shown_frac: f32,
     trail_frac: f32,
     visible: bool,
+    /// How wide the bar is now (a mini-boss's is smaller), and what is as wide as it.
+    width: f32,
+    trough: Gd<Panel>,
+    inner: Gd<Control>,
 }
 
 fn label(text: &str) -> Gd<Label> {
@@ -126,11 +132,42 @@ impl BossHud {
             shown_frac: 1.0,
             trail_frac: 1.0,
             visible: false,
+            width: W,
+            trough,
+            inner,
         }
+    }
+
+    /// Makes the frame `w` wide.
+    fn resize(&mut self, w: f32) {
+        if self.width == w {
+            return;
+        }
+        self.width = w;
+        self.panel
+            .set_custom_minimum_size(Vector2::new(w + 12.0, 30.0));
+        self.inner.set_custom_minimum_size(Vector2::new(w, 24.0));
+        self.panel.set_size(Vector2::new(w + 12.0, 30.0));
+        self.panel
+            .set_position(Vector2::new(320.0 - w / 2.0 - 6.0, 360.0 - 40.0));
+        self.trough.set_size(Vector2::new(w + 8.0, BAR_H + 6.0));
+    }
+
+    /// The bar of a mini-boss: as [`Self::set`], smaller and without phases.
+    pub fn set_mini(&mut self, fight: Option<(&str, i32, i32)>, dt: f32) {
+        if fight.is_some() {
+            self.resize(MINI_W);
+        }
+        self.show(fight.map(|(n, hp, max)| (n, hp, max, 0, 0)), dt);
     }
 
     /// Shows the bar for a running fight (`None` hides it).
     pub fn set(&mut self, fight: Option<(&str, i32, i32, u8, u8)>, dt: f32) {
+        self.resize(W);
+        self.show(fight, dt);
+    }
+
+    fn show(&mut self, fight: Option<(&str, i32, i32, u8, u8)>, dt: f32) {
         match fight {
             Some((name, hp, max_hp, phase, phases)) => {
                 if !self.visible {
@@ -150,9 +187,10 @@ impl BossHud {
                 } else {
                     self.trail_frac = (self.trail_frac - dt * 0.35).max(frac);
                 }
-                self.fill.set_size(Vector2::new(W * self.shown_frac, BAR_H));
+                self.fill
+                    .set_size(Vector2::new(self.width * self.shown_frac, BAR_H));
                 self.trail
-                    .set_size(Vector2::new(W * self.trail_frac, BAR_H));
+                    .set_size(Vector2::new(self.width * self.trail_frac, BAR_H));
                 for (i, p) in self.pips.iter_mut().enumerate() {
                     let i = i as u8;
                     p.set_visible(i < phases);

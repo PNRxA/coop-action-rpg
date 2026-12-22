@@ -894,6 +894,21 @@ impl EnemyNode {
         self.brain.return_now()
     }
 
+    /// Authority, picking a zone up from memory: whole and back in its place, as if nothing had been.
+    pub fn start_over(&mut self, max_hp: i32) {
+        self.brain.start_over(max_hp);
+        self.statuses = Default::default();
+        self.shown_status = 0;
+        self.knockback = V2::ZERO;
+        let home = self.brain.home;
+        self.interp = InterpBuffer::default();
+        let mut base = self.base_mut();
+        base.set_global_position(gv(home));
+        base.set_velocity(Vector2::ZERO);
+        drop(base);
+        self.refresh_bar();
+    }
+
     /// Developer tools (authority): the next hit lands.
     pub fn expose(&mut self) {
         self.brain.expose();
@@ -1194,7 +1209,11 @@ impl EnemyNode {
 
     fn refresh_bar(&mut self) {
         let frac = (self.brain.hp as f32 / self.brain.max_hp.max(1) as f32).clamp(0.0, 1.0);
-        let show = self.bar_t > 0.0 && self.brain.alive() && !self.brain.def.is_boss();
+        let show = self.bar_t > 0.0
+            && self.brain.alive()
+            // (Theirs stand at the foot of the screen.)
+            && !self.brain.def.is_boss()
+            && !self.brain.def.is_mini();
         if let Some(f) = &mut self.bar_fill {
             f.set_scale(Vector2::new(frac.max(0.001), 1.0));
         }

@@ -1444,6 +1444,15 @@ impl EnemyBrain {
         }
     }
 
+    /// Zone memory: whole and calm again (a mini-boss asleep), whatever it was in the middle of.
+    pub fn start_over(&mut self, max_hp: i32) {
+        self.max_hp = max_hp.max(1);
+        self.hp = self.max_hp;
+        self.aggro = false;
+        self.events.clear();
+        self.reset_state();
+    }
+
     /// Authority: kill silently (boss minions when the fight ends). No rewards.
     pub fn despawn(&mut self) {
         self.mark_dead();

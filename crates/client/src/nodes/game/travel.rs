@@ -841,30 +841,13 @@ impl Game {
                 godot_warn!("[zone] {id}: unknown enemy kind `{kind}`; skipped");
                 continue;
             };
-            let def = crate::logic::enemy_ai::enemy_def(kind_id);
-            let ceiling = (def.archetype == crate::logic::enemy_ai::Archetype::Dropper)
-                .then(|| ceiling_above(zone, home, def.ai.ceiling_search, def.size[1]))
-                .flatten();
-            let mut e = EnemyNode::new_alloc();
-            root.add_child(&e);
             let eid = EntityId(i as u32);
-            e.bind_mut().setup(
-                eid,
-                kind_id,
-                home,
-                SpawnInfo {
-                    level,
-                    ceiling,
-                    forced_elite: spawn.elite,
-                    summon_only: spawn.summon,
-                },
-            );
-            let w = zone.pixel_size().x;
-            e.bind_mut().set_bounds(16.0, w - 16.0);
+            let e = spawner_enemy(zone, &mut root, level, eid, kind_id, &spawn, home);
             s.enemies.insert(eid, e);
         }
         // The zone's mini-boss, asleep in its place (docs/MINIBOSSES.md).
-        if let Some((kind, home)) = &zone.miniboss
+        let forced = self.mini_forced(zone);
+        if let Some((kind, home)) = forced.as_ref().or(zone.miniboss.as_ref())
             && let Some(kind_id) = enemy_kind_id(kind)
         {
             let mut e = EnemyNode::new_alloc();
@@ -1649,12 +1632,14 @@ impl Game {
     /// everyone's sight ([`Self::zone_return_rested`]).
     pub(super) fn zone_rest(&mut self, s: &mut Session, mine: bool) {
         let mut n = 0;
+        s.enc.rests = s.enc.rests.wrapping_add(1);
         for e in s.enemies.values_mut() {
             n += usize::from(e.bind_mut().rest());
         }
         if !s.is_authority() {
             return;
         }
+        self.rare_rested(s);
         // The next snapshot is a complete one: it carries the marks.
         s.entity_sends = 0;
         let hidden = if mine && s.remotes.is_empty() {
@@ -1736,9 +1721,19 @@ impl Game {
         let (mut dead, mut back) = (0, 0);
         for st in snap {
             self.dev_adopt_enemy(s, st);
+            self.rare_adopt(s, st);
             if let Some(e) = s.enemies.get_mut(&st.id) {
                 let mut e = e.bind_mut();
                 e.apply_state(now, st);
+                // A fight nobody was here for is over: mini-bosses sleep again, rare foes are calm.
+                if e.alive() && crate::logic::minis::starts_over(e.brain().def) {
+                    let max = e.base_max_hp();
+                    e.start_over(crate::logic::coop::scaled_max_hp(
+                        max,
+                        s.combat.scale_players.max(1),
+                        &s.combat.tuning.coop,
+                    ));
+                }
                 if e.brain().rest_pending() {
                     e.return_now();
                     back += 1;
@@ -2152,15 +2147,15 @@ impl Game {
         let enemies_cleared = !s.enemies.is_empty()
             && s.enemies.values().all(|e| {
                 let e = e.bind();
-                !e.alive() || e.id.0 == crate::logic::minis::MINI_ID
+                !e.alive() || crate::logic::minis::optional(e.id.0, e.brain().def)
             });
         let enemy_homes: Vec<(V2, bool)> = s
             .enemies
             .values()
             .filter(|e| {
                 let e = e.bind();
-                // (A mini-boss is optional: no gate waits for it.)
-                !e.brain().summon_only && e.id.0 != crate::logic::minis::MINI_ID
+                // (No gate waits for them.)
+                !e.brain().summon_only && !crate::logic::minis::optional(e.id.0, e.brain().def)
             })
             .map(|e| {
                 let e = e.bind();
@@ -3092,6 +3087,33 @@ fn route_input(s: &mut Session, dt: f32) -> MoveInput {
         attack_held: false,
         ..MoveInput::default()
     }
+}
+
+/// The foe of one of the zone's spawners, as `kind` (its own, or a rare one standing in for it).
+pub(super) fn spawner_enemy(
+    zone: &ZoneDef,
+    root: &mut Gd<Node2D>,
+    level: u16,
+    id: EntityId,
+    kind: u16,
+    spawn: &crate::logic::zone::EnemySpawn,
+    home: V2,
+) -> Gd<EnemyNode> {
+    let def = crate::logic::enemy_ai::enemy_def(kind);
+    let ceiling = (def.archetype == crate::logic::enemy_ai::Archetype::Dropper)
+        .then(|| ceiling_above(zone, home, def.ai.ceiling_search, def.size[1]))
+        .flatten();
+    let mut e = EnemyNode::new_alloc();
+    root.add_child(&e);
+    let info = SpawnInfo {
+        level,
+        ceiling,
+        forced_elite: spawn.elite,
+        summon_only: spawn.summon,
+    };
+    e.bind_mut().setup(id, kind, home, info);
+    e.bind_mut().set_bounds(16.0, zone.pixel_size().x - 16.0);
+    e
 }
 
 /// Hanging position (feet) under the ceiling above a spawner, if there is one within `search`

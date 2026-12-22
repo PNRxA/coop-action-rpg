@@ -1188,3 +1188,110 @@ fn volleys_beat_trickling() {
     }
     assert!(out.is_empty(), "{}", out.join("\n"));
 }
+
+/// Beating a mini-boss again (rest, walk back, fight) never pays like fighting the ordinary foes round
+/// it, in XP or in coins: the reward is the first win.
+#[test]
+fn a_repeat_mini_boss_is_no_farm() {
+    use super::minis;
+    let b = balance();
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../godot/levels");
+    let world = WorldDef::load_dir(&dir).unwrap_or_else(|e| panic!("{}", e.join("\n")));
+    let farms = farms();
+    let mut rng = Rng::new(0x3417);
+    let mut pays = Vec::new();
+    eprintln!("key           lvl  secs  xp/min (ordinary)  coins/min (ordinary)");
+    for d in minis::mini_kinds() {
+        let zone = &MINI_ZONES
+            .iter()
+            .find(|(k, _)| *k == d.key)
+            .expect("its zone")
+            .1;
+        let z = world.zone(zone).unwrap_or_else(|| panic!("{zone}"));
+        let level = b.zone_level(zone);
+        let farm = farms
+            .iter()
+            .find(|f| f.id == *zone)
+            .or_else(|| farms.iter().rev().find(|f| f.level <= level))
+            .expect("farm");
+        let c = model::typical(level);
+        let (basic, ability) = model::dps(&c, &model::best_relics(&c));
+        let dps = basic + ability;
+        let over = b.sim.kill_overhead_seconds;
+        // A minute among the ordinary foes.
+        let kill = model::enemy_hp(&farm.kinds, level) / dps + over;
+        let xp = model::kill_xp(&farm.kinds, level) * 60.0 / kill;
+        let coins = coins_per_kill(b, &mut rng, farm, level.min(SIM_MAX), 3_000) * 60.0 / kill;
+        // A minute of the same mini-boss over and over (the rest and the way back left out).
+        let elite = if d.archetype == super::enemy_ai::Archetype::Champion {
+            1.0
+        } else {
+            model::elite_hp_mul()
+        };
+        let secs = model::enemy_hp(std::slice::from_ref(&d.key), level) * elite / dps + over;
+        let mini_xp = f64::from(b.kill_xp(minis::repeat_xp(d, level), level)) * 60.0 / secs;
+        let mut worth = 0u64;
+        const WINS: u32 = 800;
+        for _ in 0..WINS {
+            for roll in 0..minis::ROLLS.min(d.loot_rolls) {
+                let ctx = KillCtx {
+                    kind: Some(&d.key),
+                    biome: Some(z.biome.id()),
+                    zone_level: level,
+                    elite: roll == 0,
+                };
+                for drop in roll_kill_in(&mut rng, level, level.min(SIM_MAX), &ctx) {
+                    worth += u64::from(match drop {
+                        Drop::Coins(c) => c,
+                        Drop::Item(it) => b.sell_price(&it),
+                    });
+                }
+            }
+        }
+        let mini_coins = worth as f64 / f64::from(WINS) * 60.0 / secs;
+        eprintln!(
+            "{:<13} {level:>3} {secs:>5.0} {mini_xp:>7.0} ({xp:>6.0}) {mini_coins:>9.0} ({coins:>6.0})",
+            d.key
+        );
+        if mini_xp >= xp * 0.9 || mini_coins >= coins * 0.9 {
+            pays.push(d.key.as_str());
+        }
+        assert!(minis::first_xp(d) > minis::repeat_xp(d, level), "{}", d.key);
+    }
+    assert!(pays.is_empty(), "worth beating again and again: {pays:?}");
+}
+
+/// Where each mini-boss lives (docs/MINIBOSSES.md).
+const MINI_ZONES: [(&str, &str); 31] = [
+    ("tollbar", "mossgate_walk"),
+    ("tangle", "rootwound"),
+    ("clapper", "sunken_belfry"),
+    ("siphon", "ivy_cistern"),
+    ("eavesdrop", "whisper_nook"),
+    ("wickweaver", "hollow_drop"),
+    ("sevenfold", "prism_chimney"),
+    ("echoheron", "echo_pools"),
+    ("clutchstone", "geode_hollow"),
+    ("snuffer", "glimmer_hall"),
+    ("grist", "cinder_gate"),
+    ("slagwife", "slag_galleries"),
+    ("wheeze", "bellows_shaft"),
+    ("strongbox", "ember_vault"),
+    ("gantry", "crucible_hall"),
+    ("kiteabbot", "gale_stair"),
+    ("weathercock", "windbreak_gallery"),
+    ("cantor", "chime_spires"),
+    ("standard", "banner_bridges"),
+    ("heldbreath", "breathing_hall"),
+    ("saintnobody", "hollow_reliquary"),
+    ("saltwidow", "weeping_steps"),
+    ("sluicejaw", "tidelocks"),
+    ("figurehead", "wreckers_row"),
+    ("divernought", "bell_deeps"),
+    ("ferrymaster", "pearl_cellar"),
+    ("stairwright", "loose_stair"),
+    ("upstairs", "upside_row"),
+    ("linewalker", "slack_lines"),
+    ("deadweight", "long_plumb"),
+    ("assayer", "assay_room"),
+];

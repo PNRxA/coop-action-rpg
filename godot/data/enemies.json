@@ -2266,7 +2266,7 @@
           "throw": "ferrymaster_throw"
         }
       },
-      "ai": {
+      "ai": {"mini": {"reward": "Ferryman's Due"}, 
         "windup": 0.5,
         "over_windup": 0.65,
         "throw_windup": 0.6,
@@ -2856,7 +2856,7 @@
           "throw": "assayer_throw"
         }
       },
-      "ai": {
+      "ai": {"mini": {"reward": "Weighed and Found"}, 
         "windup": 0.55,
         "step_windup": 0.6,
         "step_time": 0.34,

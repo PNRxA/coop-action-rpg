@@ -910,6 +910,9 @@ pub fn uptime(key: &str) -> f64 {
         "lodehulk" => 0.85,
         "splicer" => 0.7,
         "assayer" => 0.8,
+        // Mini-bosses: blows ring off one or the other, some hang or fly (between the kinds; the
+        // fights themselves are in `enemy_ai/champion`).
+        _ if def.is_mini() => 0.8,
         _ => 1.0,
     }
 }

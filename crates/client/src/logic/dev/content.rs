@@ -86,6 +86,7 @@ fn things() -> &'static Things {
             .iter()
             .chain(kit::kit_item_defs())
             .chain(prof().defs())
+            .chain(crate::logic::mini_gear::MINI_GEAR.iter().map(|g| &g.def))
             .collect();
         defs.sort_by_key(|d| (d.category(), item_group(d), d.id));
         // (Ids are given in number order, the list is shown by group.)
@@ -239,7 +240,7 @@ pub fn unlock_compendium(acct: &mut Account, zones: impl Iterator<Item = String>
         n += usize::from(c.see_look(slot, v));
     }
     for k in &crate::logic::enemy_ai::catalog().kinds {
-        if c.kills.get(&k.key).is_none_or(|k| *k == 0) {
+        if c.kills_of(&k.key) == 0 {
             c.add_kill(&k.key);
             n += 1;
         }
@@ -456,6 +457,7 @@ mod tests {
         let n = ITEM_DB.len()
             + kit::kit_item_defs().len()
             + prof().defs().len()
+            + crate::logic::mini_gear::MINI_GEAR.len()
             + lodging::catalog::catalog().all().len();
         assert_eq!(t.names.len(), n, "nothing is missing");
         for n in &t.names {

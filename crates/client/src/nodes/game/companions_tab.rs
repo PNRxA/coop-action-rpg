@@ -395,7 +395,7 @@ impl Game {
         let mut rows = hbox(10);
         for (k, list, on) in [
             (0usize, view::colours(e, level), b.colour),
-            (1, view::wears(e, level), b.wears),
+            (1, view::wears_of(self.acct(), e, level), b.wears),
         ] {
             rows.add_child(&self.comp_choices(m, e, k, list, on));
         }
@@ -764,7 +764,7 @@ impl Game {
         let level = bond::record(self.acct(), num).level();
         let (list, n) = match f {
             Focus::CompColour(n) => (view::colours(e, level), n),
-            Focus::CompWear(n) => (view::wears(e, level), n),
+            Focus::CompWear(n) => (view::wears_of(self.acct(), e, level), n),
             _ => return,
         };
         let Some(c) = list.into_iter().find(|c| c.num == n) else {

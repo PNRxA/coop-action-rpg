@@ -21,7 +21,7 @@ use super::{Game, Session};
 use crate::logic::audio::{Track, ev};
 use crate::logic::coop::scaled_damage;
 use crate::logic::enemy_ai::defs::mix;
-use crate::logic::enemy_ai::{AttackId, BrainEvent, Cue, Elite, EliteTuning, catalog};
+use crate::logic::enemy_ai::{Archetype, AttackId, BrainEvent, Cue, Elite, EliteTuning, catalog};
 use crate::logic::loot::{Drop, roll_equipment, roll_kill_in};
 use crate::logic::math::V2;
 use crate::logic::movement::AttackDir;
@@ -54,6 +54,10 @@ pub(super) struct Encounter {
     root: Gd<Node2D>,
     /// Logged the boss's state since this fight became visible to us (late joiners).
     logged_state: bool,
+    /// Rests of the world this session has heard of (which rare foes there are, `game/rares.rs`).
+    pub(super) rests: u32,
+    /// The mini-boss whose bar shows.
+    pub(super) mini_seen: Option<EntityId>,
 }
 
 impl Encounter {
@@ -71,6 +75,8 @@ impl Encounter {
             threads: Default::default(),
             root: world_root.clone(),
             logged_state: false,
+            rests: 0,
+            mini_seen: None,
         }
     }
 
@@ -525,7 +531,12 @@ impl Game {
             return;
         }
         let tuning: &EliteTuning = &catalog().elite;
-        let elite = if (summon || calm && !all) && !forced {
+        // (Mini-bosses and rare foes are none, whatever the dice say.)
+        let own_kind = matches!(
+            e.bind().brain().def.archetype,
+            Archetype::Champion | Archetype::Rare
+        );
+        let elite = if own_kind || (summon || calm && !all) && !forced {
             Elite::None
         } else {
             let roll_seed =
@@ -551,6 +562,7 @@ impl Game {
 
     /// Rolls elites for every enemy of a zone we just started simulating from scratch.
     pub(super) fn enc_roll_elites(&mut self, s: &mut Session) {
+        self.rare_afresh(s);
         let ids: Vec<EntityId> = s.enemies.keys().copied().collect();
         for id in ids {
             self.enc_on_respawn(s, id);
@@ -668,10 +680,11 @@ impl Game {
         let Some(e) = s.enemies.get(&eid) else {
             return;
         };
-        let (feet, name, roar) = {
+        let (mini, feet, name, roar) = {
             let e = e.bind();
             let d = e.brain().def;
             (
+                d.is_mini(),
                 e.feet(),
                 d.name.clone(),
                 d.sounds
@@ -682,9 +695,14 @@ impl Game {
         };
         godot_print!("[boss] {} {arg} e={} ({name})", cue_name(cue), eid.0);
         match cue {
+            // Only those near it hear a mini-boss wake; nobody else is in this fight.
+            Cue::Intro | Cue::Reset if mini && !Self::mini_near(s, eid) => {}
             Cue::Intro => {
                 audio::play_at(&roar, feet);
-                s.combat.camera.bind_mut().add_trauma(0.7);
+                s.combat
+                    .camera
+                    .bind_mut()
+                    .add_trauma(if mini { 0.4 } else { 0.7 });
                 s.enc.hud.banner(&name.to_uppercase(), 3.0);
             }
             Cue::Phase => {
@@ -699,10 +717,21 @@ impl Game {
             Cue::Stagger => {
                 s.combat.camera.bind_mut().add_trauma(0.35);
                 audio::play_at(ev::CLANK, feet);
+                if mini {
+                    // (Its name as it is: not every one of them is a "the".)
+                    if Self::mini_near(s, eid) {
+                        s.toast(format!("{name} is wide open - strike now!"));
+                    }
+                    return;
+                }
                 s.toast(format!("{} staggers - strike now!", the_name(&name, true)));
             }
             Cue::Summon => {
                 audio::play_at(ev::ENEMY_SPAWNED, feet);
+            }
+            Cue::Reset if mini => {
+                let text = format!("{name} settles down again.");
+                s.enc.hud.banner(&text, 2.5);
             }
             Cue::Reset => {
                 s.enc
@@ -944,12 +973,11 @@ impl Game {
             .min_by_key(|(id, e)| (!e.bind().brain().fight_active(), **id))
             .map(|(id, e)| (*id, e.clone()));
         let Some((bid, boss)) = boss else {
-            let fake = super::ui_tour::fake(|f| f.boss.clone());
-            s.enc.hud.set(
-                fake.as_ref()
-                    .map(|(n, hp, max, ph, phs)| (n.as_str(), *hp, *max, *ph, *phs)),
-                dt,
-            );
+            if let Some((n, hp, max, ph, phs)) = super::ui_tour::fake(|f| f.boss.clone()) {
+                s.enc.hud.set(Some((n.as_str(), hp, max, ph, phs)), dt);
+            } else {
+                self.mini_bar(s, dt);
+            }
             return;
         };
         let (active, hp, max_hp, phase, name, phases, track) = {
@@ -989,8 +1017,12 @@ impl Game {
                 if s.is_authority() { "me" } else { "other" }
             );
         }
-        let show = active.then_some((name.as_str(), hp, max_hp, phase, phases));
-        s.enc.hud.set(show, dt);
+        if active {
+            let show = Some((name.as_str(), hp, max_hp, phase, phases));
+            s.enc.hud.set(show, dt);
+        } else {
+            self.mini_bar(s, dt);
+        }
 
         // The authority keeps the arena gate in step with the fight (shared prop state).
         if s.is_authority() {
@@ -1091,6 +1123,9 @@ impl Game {
             self.grant_kill_rewards_for(s, Some(eid), xp, None, 1, false, pos);
             return;
         };
+        if self.mini_kill(s, eid, pos) {
+            return;
+        }
         self.grant_kill_rewards_for(s, Some(eid), xp, Some(kind), level, elite, pos);
         // Quests: every kill in the zone counts for everyone here.
         s.quests.push(crate::logic::quests::QuestEvent::Kill {
@@ -1139,6 +1174,7 @@ impl Game {
         self.minis_zone_reset(s);
         s.enc.gate_sent = None;
         s.enc.logged_state = false;
+        s.enc.mini_seen = None;
         s.enc.beam_live = false;
         s.enc.beam_hit = false;
         s.enc.flooded = false;

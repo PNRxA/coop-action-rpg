@@ -1014,6 +1014,7 @@ impl Game {
     ) {
         for st in states {
             self.dev_adopt_enemy(s, st);
+            self.rare_adopt(s, st);
             let Some(e) = s.enemies.get_mut(&st.id) else {
                 continue;
             };
@@ -2205,13 +2206,18 @@ impl Game {
         // During a world event here, the event's creatures come first (players go where the
         // event is), and with none awake the bot heads for the objective.
         let objective = self.wev_objective(s);
-        let pool = |id: &coop_protocol::EntityId| id.0 >= crate::logic::world_events::POOL_BASE;
+        let pool = |id: &coop_protocol::EntityId| super::coop_event::is_pool_id(*id);
         let event_foes =
             objective.is_some() && s.enemies.iter().any(|(id, e)| pool(id) && e.bind().alive());
         let target = s
             .enemies
             .iter()
             .filter(|(id, e)| e.bind().alive() && (!event_foes || pool(id)))
+            // (It lets sleeping mini-bosses lie, unless `--mini` put one there for it.)
+            .filter(|(_, e)| {
+                self.opts.mini.is_some()
+                    || !crate::logic::enemy_ai::champion::asleep(e.bind().brain())
+            })
             .map(|(_, e)| {
                 let e = e.bind();
                 let f = e.feet();

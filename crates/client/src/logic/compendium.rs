@@ -28,6 +28,10 @@ pub struct Compendium {
     pub best_combat: u32,
     /// Recipes discovered (notes, experiments), account-wide (professions).
     pub recipes: BTreeSet<String>,
+    /// Mini-bosses and rare foes beaten, by kind (docs/MINIBOSSES.md): on their own, so `kills` and
+    /// the milestones that count its kinds mean what they always did.
+    pub minis: BTreeMap<String, u32>,
+    pub rares: BTreeMap<String, u32>,
 }
 
 /// Enemy kinds tracked by the compendium: (kind id, display name).
@@ -94,6 +98,10 @@ pub enum Metric {
     SkillLevel,
     /// Highest Combat level.
     CombatLevel,
+    /// Different mini-bosses beaten.
+    Minis,
+    /// Different rare foes caught.
+    Rares,
 }
 
 impl Metric {
@@ -110,6 +118,8 @@ impl Metric {
             Metric::TotalLevel => "Best Total level",
             Metric::SkillLevel => "Best skill level",
             Metric::CombatLevel => "Best Combat level",
+            Metric::Minis => "Mini-bosses beaten",
+            Metric::Rares => "Rare foes caught",
         }
     }
 }
@@ -195,6 +205,9 @@ pub const MILESTONES: &[Milestone] = &[
     ms("total_300", TotalLevel, 300, Title("ember_sage")),
     ms("combat_10", CombatLevel, 10, Coins(150)),
     ms("combat_25", CombatLevel, 25, Title("hearthguard")),
+    ms("minis_10", Minis, 10, Title("rude_awakening")),
+    ms("minis_31", Minis, 31, Dye("old_bell")),
+    ms("rares_6", Rares, 6, StashRow),
 ];
 
 /// Title catalogue: (id, text).
@@ -226,6 +239,17 @@ pub const TITLES: &[(&str, &str)] = &[
     ("harbourmaster", "Harbourmaster"),
     ("plumbwright", "Plumbwright"),
     ("levelheaded", "the Levelheaded"),
+    // Mini-bosses and rare foes (`logic/minis.rs`).
+    ("last_to_stand", "Last to Stand"),
+    ("ferrymans_due", "Ferryman's Due"),
+    ("weighed_and_found", "Weighed and Found"),
+    ("rude_awakening", "Rude Awakening"),
+    ("crumb_trail", "Crumb Trail"),
+    ("perfect_pitch", "Perfect Pitch"),
+    ("mother_hen", "Mother Hen"),
+    ("small_horn", "Small Horn"),
+    ("called_to_supper", "Called to Supper"),
+    ("hanging_by_a_thread", "Hanging by a Thread"),
 ];
 
 /// Title everyone starts with.
@@ -252,7 +276,15 @@ impl Compendium {
             Metric::Items => self.items.len() as u32,
             Metric::Looks => self.looks.len() as u32,
             Metric::EnemyKinds => self.kills.values().filter(|n| **n > 0).count() as u32,
-            Metric::Kills => self.kills.values().sum(),
+            Metric::Kills => {
+                let own = |m: &BTreeMap<String, u32>| -> u32 {
+                    let n = m.iter().filter(|(k, _)| !self.kills.contains_key(*k));
+                    n.map(|(_, n)| *n).sum()
+                };
+                self.kills.values().sum::<u32>() + own(&self.minis) + own(&self.rares)
+            }
+            Metric::Minis => self.minis.len() as u32,
+            Metric::Rares => self.rares.len() as u32,
             Metric::Zones => self.zones.len() as u32,
             Metric::Chests => self.chests,
             Metric::Crafts => self.crafts,
@@ -285,8 +317,29 @@ impl Compendium {
         self.zones.insert(zone.to_owned())
     }
 
+    /// Counts a kill where its kind belongs (the Ferrymaster and the Assayer are foes of the lists
+    /// that were there before, and mini-bosses too).
     pub fn add_kill(&mut self, kind: &str) {
-        *self.kills.entry(kind.to_owned()).or_default() += 1;
+        let def = super::enemy_ai::catalog().by_name(kind);
+        let add = |m: &mut BTreeMap<String, u32>| *m.entry(kind.to_owned()).or_default() += 1;
+        let (mini, rare) = def.map_or((false, false), |d| (d.is_mini(), d.is_rare()));
+        if mini {
+            add(&mut self.minis);
+        }
+        if rare {
+            add(&mut self.rares);
+        }
+        if !rare && (!mini || ENEMY_KINDS.iter().any(|(k, _)| *k == kind)) {
+            add(&mut self.kills);
+        }
+    }
+
+    /// Kills of a kind, wherever they are counted.
+    pub fn kills_of(&self, kind: &str) -> u32 {
+        [&self.kills, &self.minis, &self.rares]
+            .iter()
+            .find_map(|m| m.get(kind).copied())
+            .unwrap_or(0)
     }
 }
 
@@ -296,6 +349,8 @@ pub fn total(m: Metric, zones: usize) -> Option<u32> {
         Metric::Items => Some(ITEM_DB.len() as u32),
         Metric::Looks => Some(all_looks().len() as u32),
         Metric::EnemyKinds => Some(ENEMY_KINDS.len() as u32),
+        Metric::Minis => Some(super::minis::mini_kinds().count() as u32),
+        Metric::Rares => Some(super::minis::rare_kinds().count() as u32),
         Metric::Zones => Some(zones as u32),
         Metric::SkillLevel | Metric::CombatLevel => Some(50),
         Metric::TotalLevel => Some(super::skills::skills().max_total()),
@@ -331,13 +386,15 @@ mod tests {
                 assert!(m.target() <= t, "{} is unreachable", m.id);
             }
         }
-        // Every reward dye is granted by some milestone.
+        // Every reward dye is granted by some milestone, or left behind by a rare foe.
+        use super::super::minis::{FINDS, Find};
         for d in DYE_CATALOG
             .iter()
             .filter(|d| d.source == super::super::cosmetics::DyeSource::Reward)
         {
             assert!(
-                MILESTONES.iter().any(|m| m.reward == Reward::Dye(d.id)),
+                MILESTONES.iter().any(|m| m.reward == Reward::Dye(d.id))
+                    || FINDS.iter().any(|(_, f)| *f == Find::Dye(d.id)),
                 "{}",
                 d.id
             );

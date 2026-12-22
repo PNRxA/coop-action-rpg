@@ -103,6 +103,15 @@ pub struct Accessory {
     pub name: String,
     /// Which anchor of the companion it sits on: `head` or `neck`.
     pub at: String,
+    /// Left behind by the first of a rare foe (account key `wear/<id>`), not brought by bonding:
+    /// every companion may wear it.
+    #[serde(default)]
+    pub found: bool,
+}
+
+/// Account key of a found accessory.
+pub fn key_wear(id: &str) -> String {
+    format!("wear/{id}")
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -621,6 +630,10 @@ pub fn key_name(key: &str) -> Option<String> {
     let (kind, id) = key.split_once('/')?;
     if kind == "item" {
         return cat.item_by_id(id).map(|i| i.name.clone());
+    }
+    if kind == "wear" {
+        let a = cat.accessory_by_id(id).filter(|a| a.found);
+        return a.map(|a| a.name.clone());
     }
     let kind = [
         Extra::Pattern,
