@@ -4,7 +4,7 @@
 zone banner_bridges
 name Banner Bridges
 biome gale
-map -242 197
+map -260 222
 exit 1 windbreak_gallery 3
 exit 2 breathing_hall 1
 legend s enemy galeshrike

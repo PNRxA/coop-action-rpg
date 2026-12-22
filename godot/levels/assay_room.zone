@@ -5,7 +5,7 @@
 zone assay_room
 name The Assay
 biome dusk
-map -866 344
+map -914 328
 seed 63
 exit 1 slack_lines 3
 legend T sign The Assay. State your weight.\nIf you don't know it, one will be given.
