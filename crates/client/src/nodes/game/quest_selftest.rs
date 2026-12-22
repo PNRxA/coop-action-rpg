@@ -7,6 +7,8 @@
 //! - `--quest-ff`: fast-forwards the whole main chain: every objective is done through the
 //!   game's own hooks or a stand-in (kill / craft events, boss flags, items), zones are walked
 //!   into by real travel, and every talk is a real dialogue with the NPC where they stand.
+//! - `--quest-play=<side quest>`: plays that one quest the same way, from asking its giver for it
+//!   (the dialogue choices that lead to it) to the end.
 //! - `--quest-start=a,b`, `--quest-done=a,b`, `--quest-give=item:n,...`, `--quest-flags=a,b`,
 //!   `--quest-talk=npc@secs`,
 //!   `--quest-choice=N` (the choice scripted dialogues pick): set-up for the co-op stage and
@@ -26,6 +28,7 @@ use crate::logic::math::V2;
 use crate::logic::movement::MoveInput;
 use crate::logic::options::LaunchOptions;
 use crate::logic::quests::data::{Action, DiscoverWhat, ObjKind, OpenScreen};
+use crate::logic::quests::dialogue::Run;
 use crate::logic::quests::{QuestEvent, quests};
 use crate::logic::zone::{ObjKind as ZObj, TILE};
 
@@ -34,12 +37,16 @@ enum Mode {
     None,
     Opening,
     FastForward,
+    /// One side quest, from its giver's offer (`QuestTest::play`).
+    Side,
 }
 
 pub(super) struct QuestTest {
     mode: Mode,
     /// Choice index scripted dialogues pick.
-    pub choice: usize,
+    choice: usize,
+    /// The quest [`Mode::Side`] plays.
+    play: String,
     start: Vec<String>,
     give: Vec<(u16, u16)>,
     flags: Vec<String>,
@@ -77,10 +84,22 @@ impl QuestTest {
         self.mode != Mode::None
     }
 
+    /// Which of the choices shown (index into the line's own, text) a scripted dialogue picks: the
+    /// one that leads to the quest being played, else `--quest-choice`.
+    pub fn pick(&self, run: &Run, shown: &[(usize, String)]) -> usize {
+        let last = shown.len().saturating_sub(1);
+        let offers = self.mode == Mode::Side;
+        shown
+            .iter()
+            .position(|(i, _)| offers && run.offers(quests(), *i, &self.play))
+            .unwrap_or(self.choice.min(last))
+    }
+
     pub fn from_opts(opts: &LaunchOptions) -> Option<Self> {
         let mut t = QuestTest {
             mode: Mode::None,
             choice: 0,
+            play: String::new(),
             start: Vec::new(),
             give: Vec::new(),
             flags: Vec::new(),
@@ -111,6 +130,9 @@ impl QuestTest {
                 t.mode = Mode::Opening;
             } else if a == "--quest-ff" {
                 t.mode = Mode::FastForward;
+            } else if let Some(v) = a.strip_prefix("--quest-play=") {
+                t.mode = Mode::Side;
+                t.play = v.to_owned();
             } else if let Some(v) = a.strip_prefix("--quest-start=") {
                 t.start = list(v);
             } else if let Some(v) = a.strip_prefix("--quest-at=") {
@@ -208,7 +230,7 @@ impl Game {
         s.quests.test = Some(t);
         match mode {
             Mode::None => {}
-            Mode::Opening | Mode::FastForward => self.quest_test_drive(s, dt),
+            Mode::Opening | Mode::FastForward | Mode::Side => self.quest_test_drive(s, dt),
         }
     }
 
@@ -313,15 +335,16 @@ impl Game {
         let q = &self.character.quests;
         let done_target = match mode {
             Mode::Opening => q.is_active("the_dimming") || q.is_done("the_dimming"),
+            Mode::Side => q.is_done(&t.play),
             _ => cat.main_chain().iter().all(|m| q.is_done(&m.id)),
         };
         if done_target {
             godot_print!(
                 "[quest-test] {} done (t={:.0}s)",
-                if mode == Mode::Opening {
-                    "opening"
-                } else {
-                    "main chain"
+                match mode {
+                    Mode::Opening => "opening",
+                    Mode::Side => t.play.as_str(),
+                    _ => "main chain",
                 },
                 s.time
             );
@@ -332,13 +355,30 @@ impl Game {
             self.base().get_tree().quit();
             return;
         }
-        // The active main quest, else the first active one.
+        if mode == Mode::Side && !q.is_active(&t.play) {
+            let play = t.play.clone();
+            match cat.quest(&play) {
+                Some(d) => {
+                    self.quest_test_talk(s, &d.giver);
+                }
+                None => godot_print!("[quest-test] no quest `{play}`"),
+            }
+            return;
+        }
+        // The active main quest, else the first active one (or the one asked for).
         let Some(qid) = q
             .active
             .keys()
             .find(|k| cat.quest(k).is_some_and(|d| d.is_main()))
             .or_else(|| q.active.keys().next())
             .cloned()
+            .map(|id| {
+                if mode == Mode::Side {
+                    t.play.clone()
+                } else {
+                    id
+                }
+            })
         else {
             return;
         };

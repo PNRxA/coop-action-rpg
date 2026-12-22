@@ -417,6 +417,39 @@ mod tests {
     }
 
     #[test]
+    fn exit_towards_starts_a_shortest_way() {
+        // a - b - c in a row, and a long way round from a over d and e to c.
+        let row = "########\n1......2\n1..P...2\n########\n";
+        let z = |id: &str, exits: &str, start: bool| {
+            ZoneDef::parse(&zone(id, (0, 0), exits, row, start)).unwrap()
+        };
+        let w = WorldDef {
+            zones: [
+                z("a", "exit 1 d 2\nexit 2 b 1", true),
+                z("b", "exit 1 a 2\nexit 2 c 1", false),
+                z("c", "exit 1 b 2\nexit 2 e 1", false),
+                z("d", "exit 1 e 2\nexit 2 a 1", false),
+                z("e", "exit 1 c 2\nexit 2 d 1", false),
+            ]
+            .into_iter()
+            .map(|z| (z.id.clone(), z))
+            .collect(),
+            start: "a".into(),
+        };
+        let to = |from: &str, goals: &[&str]| {
+            w.exit_towards(from, |z| goals.contains(&z))
+                .map(|e| (e.digit, e.target_zone.as_str()))
+        };
+        assert_eq!(to("a", &["b"]), Some(('2', "b")), "next door");
+        assert_eq!(to("a", &["c"]), Some(('2', "b")), "two zones, not three");
+        assert_eq!(to("a", &["e"]), Some(('1', "d")));
+        assert_eq!(to("a", &["c", "d"]), Some(('1', "d")), "the nearer goal");
+        assert_eq!(to("a", &["a", "c"]), None, "we are there");
+        assert_eq!(to("a", &["nowhere"]), None);
+        assert_eq!(to("nowhere", &["a"]), None);
+    }
+
+    #[test]
     fn catches_broken_links() {
         let a = zone("a", (0, 0), "exit 2 b 1", A_GRID, true);
         // b's exit leads somewhere else, and overlaps a on the map.

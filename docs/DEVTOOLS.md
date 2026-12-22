@@ -92,6 +92,20 @@ Skill points come from levels, one each: raise the skill to get more.
 `quest <id> active <step>` finishes what the story has before that quest and undoes what the
 main story has after it, with the flags that decide who stands where. It pays no rewards.
 
+## Companions
+
+`companion` ([COMPANIONS.md](COMPANIONS.md)) meets them, takes one out and changes the one that is
+out: `companion grant all; companion out wickling; companion bond 7; companion colour 2; companion
+wear bow; companion name Pip`. The Character tab has a row for each (picking it meets it and takes
+it out), bond +1 and bond to the top. Bond is kept for every companion on the account; lowering it
+takes back the colour and accessory that came later. `companion where` prints how far yours is from
+you and what it does, the drops lying around, and everyone else's companion as you see it.
+`companion pet` and `companion call` are the real things, seen by others. `drop_coins <n> [px]` lays
+something out for a fetcher.
+
+Smoke stages: `companion-quest`, `companion-travel`, `companion-coop`, `companion-fetch`,
+`companion-pilot`.
+
 ## Snapshots and backups
 
 A snapshot is a copy of your save files, byte for byte: the character, the account (stash and
@@ -276,6 +290,7 @@ character gets up, a trial's lantern is set down.
 | `noclip [on\|off]` | Fly through walls with the move keys. Nothing hurts you meanwhile and Up uses nothing; exits still take you along. Off inside a wall, you come out at the nearest free place. `speed` makes it faster. | local: only you |
 | `speed <x>` | Multiplies your move speed (1 = normal) | local: only you |
 | `cheats [off]` | Lists the cheats that are on, or turns them all off | local: only you |
+| `companion <action> [what]` | Meets companions, takes one out, changes its bond, name and look. grant <companion\|all>; out <companion\|none>; bond <1-10>; colour <0-3 or its name>; wear <accessory\|none>; name [text] (nothing: its species); pet; call; where: how far off yours is, what it does, and everyone else's as you see them. All but grant and out are about the one that is out. Companions are shared by every character of the account. | local: only you |
 
 ### Items
 
@@ -284,6 +299,7 @@ character gets up, a trial's lantern is set down.
 | `give <item> [n] [common\|uncommon\|rare\|epic\|legendary] [level]` | Puts items in your bag, or furnishings in your lodging's storage. Gear is rolled at your level or the zone's (the higher), unless you give one. What the bag can't hold isn't given. | local: only you |
 | `equip <item> [common\|uncommon\|rare\|epic\|legendary] [level]` | Gives a piece of gear and puts it on, whatever level it asks for. What you wore there goes to the bag. Relics: `relic`. | local: only you |
 | `take <item> [n]` | Takes items out of your bag (all of them if no number is given) | local: only you |
+| `drop_coins <n> [px]` | Lays coins on the floor beside you, yours alone like any drop. px: how far off, negative to the left (30 if left out). For fetching companions and the magnet's reach. | local: only you |
 | `empty_bag` | Empties your bag (what you wear stays) | local: only you |
 | `unlock <what\|all\|cosmetics\|recipes\|compendium\|map\|abilities\|titles>` | Unlocks a cosmetic, or everything of a kind. All but map and abilities are shared by every character of the account. The compendium pays its milestones. | local: only you |
 | `kit [level]` | Makes you a typical player of the zone's level: skills, gear, tonics. Name and look stay; skills and the weapon, head, body and leg slots are replaced. In town: your own level. | local: only you |
@@ -358,6 +374,6 @@ character gets up, a trial's lantern is set down.
 | `bind [key] [line]` | Runs a line of commands when a key is pressed in play. Keys by Godot name (F5, KP 1, H). `bind <key>` alone removes it, `bind` lists them. | local: only you |
 | `exec <file>` | Runs the commands of a file (one per line, # comments). A path, or a file in the game's user folder. Zone changes finish before the next command. | local: only you |
 | `wait <seconds>` | In a script: waits this many seconds of game time | local: only you |
-| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise. | local: only you |
+| `waitfor <what> [seconds]` | In a script: waits until something is so. clear: no enemy stands; boss / noboss: a boss fight runs / doesn't; event / noevent: a world event runs here / doesn't; alive: you do; welcome: the server answered; friend: another player is in your zone; bots: every local bot is in your zone; reach: the reach check is done. Gives up after 30 s unless told otherwise. | local: only you |
 
 <!-- /commands -->

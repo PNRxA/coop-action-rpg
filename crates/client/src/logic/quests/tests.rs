@@ -312,6 +312,76 @@ fn reach_needs_the_place() {
     assert!(s.is_done("reach"));
 }
 
+/// Where a companion shows the way to: what is to be done now, not who to report to afterwards.
+#[test]
+fn goal_places_are_the_open_objectives() {
+    let place = |npc: Option<&str>, homes: &[&str], at| GoalPlace {
+        npc: npc.map(str::to_owned),
+        homes: homes.iter().map(|h| (*h).to_owned()).collect(),
+        at,
+    };
+    let cat = tcat();
+    let (mut s, mut w) = (QuestSave::default(), Mock::new());
+    assert!(s.goal_places(&cat, "reach").is_empty(), "not started");
+    assert!(s.goal_places(&cat, "no_such_quest").is_empty());
+    // The very spot.
+    s.start(&cat, "reach", &mut w);
+    let spot = crate::logic::zone::cell_feet(10, 5);
+    assert_eq!(
+        s.goal_places(&cat, "reach"),
+        [place(None, &["a"], Some(spot))]
+    );
+    // Two zones; the one entered is off the list.
+    s.start(&cat, "enter", &mut w);
+    let both = [place(None, &["a"], None), place(None, &["b"], None)];
+    assert_eq!(s.goal_places(&cat, "enter"), both);
+    w.go("a");
+    s.tick(&cat, 0.1, &mut w);
+    assert_eq!(s.goal_places(&cat, "enter"), both[1..]);
+    // Collecting has no place; then somebody has (their zones are for the caller to fill in).
+    s.start(&cat, "collect", &mut w);
+    assert!(s.goal_places(&cat, "collect").is_empty());
+    w.items.insert(951, 3);
+    s.tick(&cat, 0.1, &mut w);
+    assert_eq!(
+        s.goal_places(&cat, "collect"),
+        [place(Some("bob"), &[], None)]
+    );
+    // The wickling's quest: out along the walk, then back to Odile.
+    let cat = quests();
+    let mut s = QuestSave::default();
+    s.start(cat, "candle_ends", &mut w);
+    let way = s.goal_places(cat, "candle_ends");
+    assert_eq!(way.len(), 1);
+    assert_eq!(way[0].homes, ["mossgate_walk"]);
+    let at = way[0].at.expect("a spot");
+    w.go("mossgate_walk");
+    w.pos = (at.x / 16.0, at.y / 16.0);
+    s.tick(cat, 0.1, &mut w);
+    let back = s.goal_places(cat, "candle_ends");
+    assert_eq!(back, [place(Some("odile"), &[], None)]);
+}
+
+/// The scripted player finds the choices that lead to a quest, also over several lines.
+#[test]
+fn choices_lead_to_the_quests_they_offer() {
+    let cat = quests();
+    let (run, _) = Run::start(cat, "odile_greet").unwrap();
+    let lines = &cat.dialogue("odile_greet").unwrap().lines;
+    let line = lines.iter().position(|l| !l.choices.is_empty()).unwrap();
+    let run = Run { line, ..run };
+    let offering = |q: &str| -> Vec<&str> {
+        let c = &lines[line].choices;
+        (0..c.len())
+            .filter(|i| run.offers(cat, *i, q))
+            .map(|i| c[i].say.as_str())
+            .collect()
+    };
+    assert_eq!(offering("candle_ends"), ["You look worried."]);
+    assert_eq!(offering("odile_ledger").len(), 1);
+    assert!(offering("the_dimming").is_empty());
+}
+
 #[test]
 fn race_fails_and_retries() {
     let cat = tcat();

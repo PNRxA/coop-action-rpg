@@ -197,6 +197,9 @@ pub struct View {
     pub quests: std::collections::BTreeMap<String, String>,
     /// Quest id -> number of steps.
     pub quest_steps: std::collections::BTreeMap<String, usize>,
+    /// Companion id -> bond level, for those the account has met; and who is out.
+    pub companions: std::collections::BTreeMap<String, u8>,
+    pub companion_out: Option<String>,
     /// Debug layers that are on.
     pub layers: std::collections::BTreeSet<String>,
     pub hud_off: bool,

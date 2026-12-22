@@ -818,7 +818,7 @@
     },
     {
      "id": "offer_candle_ends",
-     "say": "Somebody is eating my candles. Only the ends, and very neatly. There is wax dripped all the way out along the Mossgate Walk. Would you see where it goes?",
+     "say": "Somebody is eating my candles. Only the ends, very neatly. There is wax dripped all along the Mossgate Walk. Would you see where it goes?",
      "choices": [
       {
        "say": "I'll follow it.",
@@ -879,7 +879,10 @@
      "say": "A candle end that got lonely, my mother used to say. They pick someone and that is that. It appears to have picked you."
     },
     {
-     "say": "Give it a name, it will like that. The longer it is out with you, the fonder it grows, and the more it will do. There are others about, you know. All sorts. Keep your eyes open."
+     "say": "Give it a name, it will like that. The longer it is out with you, the fonder it grows, and the more it will do."
+    },
+    {
+     "say": "There are others about, you know. All sorts. Keep your eyes open."
     },
     {
      "say": "And tell it the candles are counted."

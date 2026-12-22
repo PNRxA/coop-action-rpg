@@ -264,6 +264,7 @@ pub fn learn_all(c: &mut Character) -> usize {
 
 /// Fills the lists that come from the character's side of the game's data.
 pub fn fill(n: &mut Names) {
+    super::companion::fill(n);
     let profs = professions();
     n.set(
         Domain::Skill,

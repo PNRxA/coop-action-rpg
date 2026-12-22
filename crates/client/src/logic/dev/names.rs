@@ -38,6 +38,8 @@ pub struct Names {
     lists: BTreeMap<Domain, Vec<Named>>,
     /// Zone id -> its entry points.
     entries: BTreeMap<String, Vec<Named>>,
+    /// `companion` action -> what may follow it.
+    companion: BTreeMap<String, Vec<Named>>,
 }
 
 /// How a typed name was understood.
@@ -127,10 +129,16 @@ impl Names {
         self.entries.insert(zone.into(), list);
     }
 
-    /// The names of `d`; `before` is the argument typed before it (an entry point's zone).
+    pub fn set_companion_words(&mut self, action: impl Into<String>, list: Vec<Named>) {
+        self.companion.insert(action.into(), list);
+    }
+
+    /// The names of `d`; `before` is the argument typed before it (an entry point's zone, a
+    /// `companion` action).
     pub fn list(&self, d: Domain, before: Option<&str>) -> &[Named] {
         let l = match d {
             Domain::Entry => before.and_then(|z| self.entries.get(z)),
+            Domain::Companion => before.and_then(|a| self.companion.get(a)),
             d => self.lists.get(&d),
         };
         l.map_or(&[], Vec::as_slice)
