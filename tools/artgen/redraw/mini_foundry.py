@@ -233,5 +233,188 @@ def grist_frames():
     return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
 
 
-ENEMIES = {"grist": rows(grist_frames)}
+# --- the Slagwife (80x64, box 32x44 at x 36) -----------------------------------------------------
+SLAG = dict(zip(range(1, 7), K.ramp("1c1626", "30283a", "4b404e", "6d5e64", "94847c", "c0b096")))
+SEAM = {0: (E[1], E[1]), 1: (E[3], E[4]), 2: (E[4], E[5])}       # the cracks: out, glowing, white-hot
+
+
+def ladle(p, grip, deg, fwd, back, tilt=0.0, load=1.0, heat=1, stream=None, f=0):
+    """A long iron ladle through `grip`, pointing `deg` (0 = right, 90 = down). The bowl hangs level unless `tilt`ed
+    (clockwise). `load`: how full; `stream`: floor y the slag runs down to."""
+    b, e = K.polar(*grip, fwd, deg), K.polar(*grip, back, deg + 180)
+    p.limb(e, b, 1.3, 1.3, IRON)
+    p.ball(e[0], e[1], 2.3, 2.3, BRASS)
+    q = local(b, tilt)
+    hot = {0: (CLAY[3], CLAY[4]), 1: (E[4], E[5]), 2: (E[5], E[6])}[heat]
+    if load > 0:
+        d = p.blob(q((-6, 1), (-5, -1.6 - 1.6 * load), (0, -2.4 - 2.4 * load), (5, -1.4 - 1.6 * load), (6.4, 1)))
+        p.ring(d, E[1])
+        p.put(d, hot[0])
+        p.put(d & R.shift(d, 0, 1) & ~p.ell(b[0] - 1.6, b[1] + 1.4, 6.5, 3.4 + load), hot[1])
+    m = p.poly(q((-8.4, -0.6), (9.4, -0.6), (8.0, 2.0), (6.6, 5.4), (3.4, 8.2), (-2.4, 8.2), (-5.8, 5.4), (-7.2, 2.0)))
+    p.ring(m, IRON[1])
+    U, V = p.xf(b[0], b[1], tilt)
+    p.put(m, IRON[3])
+    p.put(m & (U > 1.4) & (U < 6), IRON[4])
+    p.put(m & (V < -6), IRON[2])
+    p.put(m & (V > -1.0), IRON[5])
+    p.put(m & (V > -1.0) & (U > 4), IRON[6])
+    if stream is not None:
+        l = q((9.0, -1.4))[0]
+        w = (1.6, 1.2, 1.6, 2.0)[f % 4]
+        r = p.poly([(l[0] - 2.4, l[1] - 1), (l[0] + 1.6, l[1]), (l[0] + w + 0.6, l[1] + 5), (l[0] + w, stream), (l[0] - w, stream), (l[0] - w * 0.6, l[1] + 5)])
+        p.ring(r, E[2])
+        p.put(r, hot[0])
+        X = R.grid(p.w, p.h)[0]
+        p.put(r & (np.abs(X - l[0] - 0.4) < 1.0), hot[1])
+        for dx, dy in ((-4, -2), (4, -3), (6, 0)):
+            p.put(p.rect(l[0] + dx, stream - 2 + dy - f % 2, l[0] + dx + 1, stream - 1 + dy - f % 2), hot[0])
+    return b
+
+
+SKIRT = ((-23, 0), (-23.4, -3), (-20.6, -8), (-18.2, -11), (-18.4, -14), (-15.4, -18), (-12.6, -23), (-9, -26), (9, -26), (12.4, -23), (15.6, -18), (17.6, -14),
+         (17.2, -11.4), (19.8, -9), (22.6, -4), (23, 0))
+CRUST = (((-26, 1), (-24, -7), (-18.4, -11.6), (-12.4, -9), (-11.4, 1)), ((-10, 1), (-10.6, -10), (-5, -12.4), (1.6, -10), (1.2, 1)),
+         ((2.8, 1), (3.4, -10), (8.6, -12.4), (12.4, -9), (12.6, 1)), ((14.2, 1), (14.0, -9), (17.6, -11.4), (23, -8), (25, 1)),
+         ((-21, -13.4), (-15, -24), (-5.4, -28), (-4.8, -14.4), (-11, -10.6)), ((-3.2, -14), (-3.4, -28), (5, -28), (5.6, -13.8), (1.6, -11.6)),
+         ((7.2, -14), (6.8, -28), (13, -24), (20, -13), (13.6, -10.6)))
+
+
+def slagwife(x=36, squash=1.0, wide=1.0, lean=0.0, sway=0.0, head=(0, 0, 0), grip=(15, 27), deg=-150, fwd=36, back=6, hands=(0, 12), tilt=0.0, load=1.0,
+             lheat=1, stream=None, heat=1, eye=1, mouth=0, behind=False, drips=0, f=0, tag="", no_ladle=False, bend=(1, -1)):
+    """grip: where her front hand holds the ladle, from (x, floor), y up; hands: how far along the handle each hand is."""
+    p = F(80, 64)
+    q0 = local((x, FL), 0, wide, squash)
+    dark, lit = SEAM[heat]
+    g = (x + grip[0], FL - grip[1])
+    draw = lambda: None if no_ladle else ladle(p, g, deg, fwd, back, tilt, load, lheat, stream, f)   # noqa: E731
+    waist = (x + sway * 0.5, FL - 24 * squash)
+    q = local(waist, lean, 1.0, 0.5 + squash * 0.5)
+    hq = local(q((6.5 + head[0], -18 + head[1]))[0], lean * 0.5 + head[2])
+    sf, sn = q((9, -9))[0], q((-10, -8))[0]
+    pt = [K.polar(*g, h, deg) for h in hands]
+
+    def arm(s, h, r, bd):
+        e = ik(s, h, 10.5, 10.5, bd)
+        m = p.taper(s, e, 5.0, 4.2) | p.taper(e, h, 4.2, 3.4)
+        p.form(m, r, -0.02)
+        c = p.line((e[0] - 2, e[1] - 2), (e[0] + 1, e[1] + 1)) | p.line((e[0] + 1, e[1] + 1), (e[0] + 1, e[1] + 3))
+        p.put(c & m, dark)
+        if drips and r is SLAG:
+            d = p.poly([(e[0] - 2, e[1] + 3), (e[0] + 2, e[1] + 3), (e[0] + 0.4, e[1] + 6 + drips)])
+            p.plate(d, r, 3, 0, 0)
+
+    def hand(h, r):
+        m = p.ell(h[0], h[1], 4.0, 3.7)
+        p.form(m, r, 0.02)
+        p.put(p.rect(h[0] - 1, h[1] + 0.5, h[0] + 2, h[1] + 0.5) & m, r[2])
+
+    if behind:
+        arm(sf, pt[1], dim(SLAG), bend[1])
+        draw()
+        hand(pt[1], dim(SLAG))
+    # the skirt of crust, plate over plate, fire between
+    base = p.blob(q0(*[(u + sway * 0.0, v) for u, v in SKIRT])) & p.rect(0, 0, 79, 62)
+    p.ring(base)
+    p.put(base, dark)
+    X, Y = R.grid(80, 64)
+    p.put(base & (np.abs(X - x - 3) < 7) & (Y > FL - 14), lit)
+    for i, c in enumerate(CRUST):
+        k = 0.7 if i > 3 else 0.0
+        m = p.poly(q0(*[(u + sway * k, v) for u, v in c])) & base
+        cu = sum(u for u, _ in c) / len(c)
+        t = 4 if 2 < cu < 14 else 3 if cu > -13 else 2
+        p.put(m, SOOT[t])
+        p.put(m & ~R.shift(m, 0, 1) & (R.shift(m, 0, -1)), SOOT[t + 1])
+        p.put(m & ~R.shift(m, 1, 0) & R.shift(m, -1, 0), SOOT[max(2, t - 1)])
+    if not behind:
+        arm(sf, pt[1], dim(SLAG), bend[1])
+    # the slumped trunk
+    m = p.blob(q((-12, 3), (-14.4, -4), (-14, -11), (-9, -17), (-1, -20), (8, -17), (13, -11), (14.4, -3), (11, 3), (0, 5)))
+    p.form(m, SLAG, 0.0, cuts=(0.24, 0.50, 0.80, 0.97))
+    for a in (((-3, -12), (0, -8), (-1, -5), (3, -1), (2, 3)), ((3, -1), (7, -3), (9, -2)), ((-9, -3), (-6, 0), (-7, 3))):
+        a = q(*a)
+        for u, w in zip(a, a[1:]):
+            p.put(p.line(u, w) & m, dark)
+    a = q((-1, -5), (3, -1))
+    p.put(p.line(*a) & m, lit)
+    if not behind and hands[1] <= 0:
+        draw()
+    # the head sits low between the shoulders: a bun and a scarf of run slag, a cooled face
+    bun = p.blob(hq((-13, -7), (-11, -12), (-6, -12.6), (-3, -9), (-4, -4), (-9, -3)))
+    p.form(bun, SOOT, 0.0, cuts=(0.24, 0.48, 0.78, 0.97))
+    p.put(p.line(*hq((-10, -9), (-7, -6))) & bun, dark)
+    fm = p.blob(hq((-6.5, -5), (0, -8), (6, -5.6), (7.4, -1.6), (11.4, 1.8), (11.6, 4.4), (8.0, 4.0), (7.4, 6.6), (2.6, 9.0), (-3, 7.6), (-6.6, 3)))
+    p.form(fm, SLAG, 0.12, cuts=(0.22, 0.42, 0.62, 0.97))
+    sc = p.blob(hq((-8.4, 4), (-8.6, -4), (-4, -9.4), (3, -9.8), (7.8, -6.4), (8.2, -3.6), (3, -4.6), (-1.6, -3.0), (-3.4, 1), (-4.0, 7), (-6.6, 8)))
+    p.form(sc, SOOT, 0.04, cuts=(0.24, 0.44, 0.72, 0.97))
+    ex = [hq((0.6, 0.2))[0], hq((5.6, 0.2))[0]]
+    for (cx, cy), w in zip(ex, (2, 1)):
+        cx, cy = math.floor(cx), math.floor(cy)
+        if eye == 0:
+            p.put(p.rect(cx, cy + 1, cx + w, cy + 1), INK)
+        else:
+            p.put(p.rect(cx - 1, cy - 1, cx + w + 1, cy + 1) & fm, SLAG[1])
+            p.put(p.rect(cx, cy, cx + w, cy + (1 if eye == 2 else 0)), E[6] if eye == 2 else E[5])
+            p.put(p.rect(cx, cy + 1, cx + w, cy + 1), E[5] if eye == 2 else E[4])
+    if mouth:
+        o = p.blob(hq((1.0, 5.0), (3.6, 4.2), (6.2, 5.0), (5.4, 6.2 + mouth), (2.2, 6.4 + mouth)))
+        p.put(o & fm, E[2])
+        p.put(o & fm & R.shift(o, 0, 1), E[4] if eye else E[3])
+    else:
+        a = hq((1.0, 5.6), (3.4, 6.4), (6.2, 5.2))
+        p.put((p.line(a[0], a[1]) | p.line(a[1], a[2])) & fm, SLAG[1])
+    if not behind:
+        if hands[1] > 0:
+            draw()
+        hand(pt[1], dim(SLAG))
+    arm(sn, pt[0], SLAG, bend[0])
+    hand(pt[0], SLAG)
+    return p.done(True, tag)
+
+
+def slagwife_frames():
+    S = slagwife
+    H = (0, 0.5, 1, 0.5)
+    stir = ((0, 0), (1.5, -0.6), (3, 0), (1.5, 0.6))
+    rest = [S(squash=0.84, wide=1.08, lean=4, head=(1.5, -0.5 + H[f], 8), grip=(17 + stir[f][0] * 0.7, 26), deg=74 + (0, 4, 8, 4)[f], fwd=17, back=12, hands=(0, -6), load=0.4, eye=0, heat=1, drips=0,
+              f=f, tag="slagwife.rest") for f in range(4)]
+    idle = [S(squash=1 - H[f] * 0.025, head=(0, H[(f + 3) % 4], 0), grip=(15, 26 - H[f]), deg=-146, fwd=39, back=7, hands=(8, 0), behind=True, drips=(0, 1, 2, 3)[f], f=f, tag="slagwife.idle")
+            for f in range(4)]
+    walk = []
+    for f in range(6):
+        a, b = K.sin(f * math.pi / 3), K.cos(f * math.pi / 3)
+        walk.append(S(squash=1 - abs(a) * 0.05, wide=1 + 0.04 * b, sway=2.4 * a, lean=5 + 2 * b, head=(0, abs(b) * 0.8, 2 * a), grip=(15.5 + a, 26 + abs(b)), deg=-146 + 3 * a, fwd=39, back=7,
+                      hands=(8, 0), behind=True, f=f % 4, tag="slagwife.walk"))
+    aw = [S(lean=-3, sway=-1, head=(-1, 0, 0), grip=(-2, 26), deg=168, fwd=22, back=18, hands=(-4, -14), tilt=8, heat=1, f=0, tag="slagwife.aw"),
+          S(squash=0.94, lean=-9, sway=-2, head=(0, 0, 4), grip=(-6, 21), deg=170, fwd=19, back=22, hands=(0, -14), tilt=14, lheat=1, heat=1, eye=2, f=1, tag="slagwife.aw"),
+          S(squash=0.90, lean=-13, sway=-3, head=(1, 0, 8), grip=(-6, 16), deg=172, fwd=20, back=24, hands=(0, -14), tilt=16, lheat=2, heat=2, eye=2, f=2, tag="slagwife.aw")]
+    a = [S(squash=0.94, wide=1.04, lean=16, sway=3, head=(2, 0, -4), grip=(12, 20), deg=4, fwd=23, back=14, hands=(-6, 6), tilt=34, lheat=2, heat=2, eye=2, mouth=2, f=0, tag="slagwife.a"),
+         S(squash=0.90, wide=1.06, lean=20, sway=4, head=(2, 0, -6), grip=(12, 12), deg=6, fwd=23, back=14, hands=(-4, 6), tilt=18, lheat=1, heat=2, eye=2, mouth=1, f=1, tag="slagwife.a"),
+         S(squash=0.94, lean=12, sway=2, head=(1, 0, 0), grip=(14, 15), deg=14, fwd=20, back=14, hands=(-6, 5), load=0.6, f=2, tag="slagwife.a")]
+    bw = [S(lean=-2, squash=0.95, head=(0, 0, 0), grip=(17, 28), deg=-76, fwd=19, back=14, hands=(0, -8), lheat=1, f=0, tag="slagwife.bw"),
+          S(squash=0.89, lean=-7, head=(-1, 0, -6), grip=(15, 31), deg=-88, fwd=20, back=16, hands=(0, -8), lheat=2, load=1.5, eye=2, f=1, tag="slagwife.bw"),
+          S(squash=0.85, lean=-10, head=(-1, 0, -10), grip=(13, 31), deg=-98, fwd=21, back=18, hands=(0, -9), lheat=2, load=2.0, heat=2, eye=2, mouth=1, f=2, tag="slagwife.bw")]
+    b = [S(lean=10, sway=2, head=(1, 0, -6), grip=(17, 28), deg=-42, fwd=22, back=16, hands=(0, -9), tilt=62, load=0.5, lheat=2, heat=2, eye=2, mouth=2, f=0, tag="slagwife.b"),
+         S(squash=0.95, lean=15, sway=3, head=(2, 0, -4), grip=(18, 22), deg=-6, fwd=19, back=16, hands=(0, -9), tilt=86, load=0, heat=1, eye=2, mouth=2, f=1, tag="slagwife.b"),
+         S(squash=0.98, lean=8, sway=1, head=(1, 0, 0), grip=(17, 21), deg=2, fwd=18, back=16, hands=(0, -9), tilt=20, load=0, f=2, tag="slagwife.b")]
+    cw = [S(lean=2, head=(0, 0, 0), grip=(15, 26), deg=-8, fwd=17, back=14, hands=(-7, 3), lheat=1, load=1.2, f=0, tag="slagwife.cw"),
+          S(squash=1.03, lean=5, head=(1, -1, 4), grip=(16, 29), deg=-20, fwd=18, back=16, hands=(-8, 3), lheat=2, load=1.8, eye=2, f=1, tag="slagwife.cw"),
+          S(squash=1.05, lean=8, head=(1, -1, 8), grip=(16, 30), deg=-24, fwd=18, back=16, hands=(-8, 3), lheat=2, load=2.4, tilt=8, heat=2, eye=2, mouth=1, f=2, tag="slagwife.cw")]
+    c = [S(squash=1.03 - 0.02 * f, lean=9 + f, head=(1, 0, 8), grip=(16, 28 - f * 0.6), deg=-22 + f * 3, fwd=17, back=16, hands=(-8, 3), tilt=(34, 48, 56, 66)[f], load=(1.4, 1.0, 0.5, 0)[f], lheat=2,
+           stream=FL - 1 if f < 3 else None, heat=2 if f < 2 else 1, eye=2, mouth=1 if f < 3 else 0, f=f, tag="slagwife.c") for f in range(4)]
+    tired = [S(squash=0.76 - H[f] * 0.03, wide=1.12, lean=14 + H[f] * 2, head=(2.5, 5 + H[f], 16), grip=(20, 12), deg=16, fwd=16, back=18, hands=(-7, 0), tilt=26, load=0, heat=0, eye=0, mouth=1 + H[f],
+               drips=2, f=f, tag="slagwife.tired") for f in range(4)]
+    hurt = [S(lean=-14, sway=-3, head=(-2, 0, -16), grip=(14, 27), deg=-60, fwd=26, back=9, hands=(-3, 5), tilt=-24, load=0.4, heat=2, mouth=2, eye=0, tag="slagwife.hurt"),
+            S(lean=-7, sway=-1, squash=0.97, head=(-1, 0, -8), grip=(15, 26), deg=-52, fwd=26, back=9, hands=(-3, 5), tilt=-8, load=0.4, mouth=1, tag="slagwife.hurt")]
+    last = S(squash=0.72, wide=1.14, lean=16, head=(3, 4, 18), grip=(19, 16), deg=30, fwd=15, back=18, hands=(-7, 0), tilt=30, load=0, heat=2, eye=0, mouth=2, tag="slagwife.death")
+    skirt = last.poly([(0, 51), (14, 47), (21, 52), (29, 47), (37, 53), (46, 48), (54, 53), (60, 64), (0, 64)])
+    parts = ((None, 3, 10, 1), (last.poly([(0, 20), (33, 20), (29, 36), (34, 50), (0, 50)]), -7, -24, 0), (skirt, 0, 0, 0), (skirt & last.poly([(0, 40), (20, 47), (17, 64), (0, 64)]), -4, -12, 0),
+             (last.poly([(54, 48), (62, 45), (80, 50), (80, 64), (56, 64)]), 1, 0, 0), ((49, 31, 9.4) , 6, 74, 6), ((45, 24, 5.5), -13, -160, 14))
+    death = [S(lean=-18, sway=-4, head=(-2, 1, -20), grip=(13, 28), deg=-70, fwd=26, back=9, hands=(-3, 5), tilt=-34, load=0.3, heat=2, eye=2, mouth=3, tag="slagwife.death"),
+             last, *fall_apart(last, parts, FL, tag="slagwife")]
+    return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
+
+
+ENEMIES = {"grist": rows(grist_frames), "slagwife": rows(slagwife_frames)}
 ENEMY_FX = {}
