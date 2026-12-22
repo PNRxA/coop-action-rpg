@@ -1548,6 +1548,10 @@ impl Game {
         for _ in 0..r.loot_rolls {
             self.on_kill_loot(s, feet, None, level, true);
         }
+        if progress.done && !crate::logic::cosmetic_catalog::grant_event(self.account()).is_empty()
+        {
+            self.econ_mark_dirty();
+        }
         s.quests.push(crate::logic::quests::QuestEvent::WorldEvent {
             kind: kind.id().to_owned(),
             allies,

@@ -1039,6 +1039,10 @@ fn content_references_exist() {
             Effect::Xp { skill, .. } => assert!(skills.skill(skill).is_some(), "{at}: {skill}"),
             Effect::Title(t) => assert!(title(t), "{at}: title {t}"),
             Effect::Dye(d) => assert!(dye(d), "{at}: dye {d}"),
+            Effect::Companion(id) => assert!(
+                crate::logic::cosmetic_catalog::key_is_valid(&format!("companion/{id}")),
+                "{at}: companion {id}"
+            ),
             _ => {}
         }
     }

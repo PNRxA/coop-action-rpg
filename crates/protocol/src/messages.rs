@@ -506,6 +506,14 @@ pub enum GameEvent {
         pos: [f32; 2],
         how: u8,
     },
+    // ---- Companions (protocol v19). Append new variants below; never reorder. ----
+    /// The sender's companion does something others can't tell from the sender's own state
+    /// (`act`: client-side id, `coop_client::logic::companion::Act`: petted, called...).
+    /// Cosmetic; relayed in the zone. Who it is and what it looks like is in the sender's
+    /// `Appearance::style`.
+    Companion {
+        act: u8,
+    },
 }
 
 /// Most furnishings a layout carries (`LodgingLayout::items`); receivers drop the rest.

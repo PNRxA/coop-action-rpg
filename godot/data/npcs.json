@@ -276,6 +276,7 @@
    ],
    "station": "stash",
    "dialogue": [
+    {"when": {"ready": "candle_ends"}, "start": "odile_candles_done"},
     {
      "when": {
       "ready": "odile_ledger"

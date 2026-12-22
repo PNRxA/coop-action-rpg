@@ -327,7 +327,7 @@ fn objective_skill_key(o: &crate::logic::quests::data::Objective) -> &'static st
 
 impl Game {
     /// Runs `f` with the character's quest save and the engine's world view.
-    fn with_quests<R>(
+    pub(super) fn with_quests<R>(
         &mut self,
         s: &Session,
         f: impl FnOnce(&mut QuestSave, &mut dyn QuestWorld) -> R,
@@ -1081,6 +1081,12 @@ impl Game {
                         .find(|x| x.id == d)
                         .map_or(d.as_str(), |x| x.name);
                     s.toast(format!("Dye unlocked: {name}"));
+                    self.econ_mark_dirty();
+                }
+            }
+            // (`game/companions.rs` announces it and takes it out.)
+            Effect::Companion(id) => {
+                if crate::logic::companion::bond::grant(self.account(), id) {
                     self.econ_mark_dirty();
                 }
             }

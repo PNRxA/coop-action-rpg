@@ -15,7 +15,8 @@
 //! 4. Ties (within 0.5 px): by [`Source`] order (NPC, station, prop, node), then by index.
 //!
 //! Other players (Up: trade) are candidates too, but only win when nothing else is in reach,
-//! so a friend standing at the merchant never takes the merchant's Up press.
+//! so a friend standing at the merchant never takes the merchant's Up press. Your own companion
+//! (Up: pet it) comes after even them.
 
 use super::math::V2;
 
@@ -37,6 +38,9 @@ pub enum Source {
     Lodging,
     /// Another player (trade).
     Player,
+    /// Your own companion (a petting): it is always beside you, so it only wins when nothing and
+    /// nobody else is in reach.
+    Companion,
 }
 
 /// What the player is in reach of: `index` is the owning system's own index.
@@ -102,12 +106,16 @@ pub fn pick(feet: V2, facing: f32, cands: &[Candidate]) -> Option<Target> {
         let behind = dx * facing.signum() < -AHEAD_SLACK;
         dx.abs() + if behind { BEHIND_PENALTY } else { 0.0 }
     };
-    let others = cands
-        .iter()
-        .any(|c| c.source != Source::Player && c.in_reach(feet));
+    // Things and people of the world first, then other players, then your companion.
+    let rank = |c: &Candidate| match c.source {
+        Source::Companion => 2,
+        Source::Player => 1,
+        _ => 0,
+    };
+    let best = cands.iter().filter(|c| c.in_reach(feet)).map(rank).min();
     cands
         .iter()
-        .filter(|c| c.in_reach(feet) && !(others && c.source == Source::Player))
+        .filter(|c| c.in_reach(feet) && Some(rank(c)) == best)
         .min_by(|a, b| {
             (!a.usable)
                 .cmp(&!b.usable)

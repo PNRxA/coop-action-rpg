@@ -161,6 +161,16 @@ pub struct Style {
     pub badge: u8,
     /// Title / nameplate style (0 = plain).
     pub plate: u8,
+    // ---- Protocol v19 (companions). Append only; a missing field is a plain companion. ----
+    /// The companion's colour (0 = the one it comes in).
+    #[serde(default)]
+    pub companion_colour: u8,
+    /// What it wears (accessory number, 0 = nothing).
+    #[serde(default)]
+    pub companion_wears: u8,
+    /// Its bond level, for the inspect panel and what it does by itself (0 = just met).
+    #[serde(default)]
+    pub companion_bond: u8,
 }
 
 /// Current appearance format (see the module docs).
@@ -265,13 +275,8 @@ impl Appearance {
                 self.set(slot, Some(PartRef::new(1, Rgba8::WHITE)));
             }
         }
-        if self.style.companion_name.chars().count() > MAX_COMPANION_NAME {
-            self.style.companion_name = self
-                .style
-                .companion_name
-                .chars()
-                .take(MAX_COMPANION_NAME)
-                .collect();
+        if !crate::is_companion_name(&self.style.companion_name) {
+            self.style.companion_name = crate::normalize_companion_name(&self.style.companion_name);
         }
     }
 }
@@ -359,6 +364,9 @@ mod tests {
             companion_name: "Sir Glimmer".into(),
             badge: 4,
             plate: 1,
+            companion_colour: 3,
+            companion_wears: 6,
+            companion_bond: 10,
         };
         let full = crate::encode(&a).unwrap().len();
         let plain = crate::encode(&Appearance::default()).unwrap().len();
@@ -366,6 +374,46 @@ mod tests {
         assert!(plain <= 100, "{plain} bytes");
         let back: Appearance = crate::decode(&crate::encode(&a).unwrap()).unwrap();
         assert_eq!(back, a);
+    }
+
+    /// Protocol v19 appended the companion's colour, accessory and bond to the end of `Style`, the
+    /// last field of the last field: what a v18 build wrote is a prefix of it, and a v18 build
+    /// reads the start of what v19 writes.
+    #[test]
+    fn v19_companion_fields_are_appended() {
+        let mut a = Appearance::default();
+        a.style.companion = 13;
+        a.style.companion_name = "Pip".into();
+        let bytes = crate::encode(&a).unwrap();
+        let (old, new) = bytes.split_at(bytes.len() - 3);
+        assert_eq!(new, [0, 0, 0]);
+        assert_eq!(&old[old.len() - 7..], [13, 3, b'P', b'i', b'p', 0, 0]);
+        a.style.companion_colour = 2;
+        a.style.companion_wears = 1;
+        a.style.companion_bond = 7;
+        let bytes = crate::encode(&a).unwrap();
+        assert_eq!(&bytes[..old.len()], old);
+        assert_eq!(bytes[old.len()..], [2, 1, 7]);
+        // Saves from before have no such fields.
+        let mut j = serde_json::to_value(&a).unwrap();
+        let st = j["style"].as_object_mut().unwrap();
+        for k in ["companion_colour", "companion_wears", "companion_bond"] {
+            assert!(st.remove(k).is_some());
+        }
+        let back: Appearance = serde_json::from_value(j).unwrap();
+        assert_eq!(back.style.companion_name, "Pip");
+        assert_eq!(back.style.companion_colour, 0);
+    }
+
+    #[test]
+    fn companion_names_are_cleaned_like_player_names() {
+        let mut a = Appearance::default();
+        a.style.companion_name = "  Sir\nGlimmer of the \u{7}Deep Well ".into();
+        a.sanitize();
+        assert_eq!(a.style.companion_name, "SirGlimmer of");
+        let again = a.clone();
+        a.sanitize();
+        assert_eq!(a, again);
     }
 
     #[test]

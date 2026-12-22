@@ -380,6 +380,8 @@ pub struct Gameplay {
     pub prompts: PromptStyle,
     /// Chat bubbles over other players' heads.
     pub chat_bubbles: bool,
+    /// Other players' companions are shown (and heard).
+    pub others_companions: bool,
     /// Hit flashes and light pops (0 = off, 1 = default).
     pub flashes: f32,
     /// The quest tracker on the HUD.
@@ -402,6 +404,7 @@ impl Default for Gameplay {
             damage_numbers: true,
             prompts: PromptStyle::Auto,
             chat_bubbles: true,
+            others_companions: true,
             flashes: 1.0,
             quest_tracker: TrackerMode::Auto,
             hints: true,

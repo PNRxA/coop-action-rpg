@@ -586,6 +586,17 @@ impl Game {
                 s.video.ui_scale = UI_SCALES[(i + d).rem_euclid(UI_SCALES.len() as i32) as usize];
             });
         });
+        self.choice_row(
+            body,
+            "companions",
+            "Other players' companions",
+            if prefs::others_companions() {
+                "Show"
+            } else {
+                "Hide"
+            },
+            |_, _| prefs::update(|s| s.gameplay.others_companions = !s.gameplay.others_companions),
+        );
         let mut note = label(
             "Window size applies in windowed mode (limited to your screen). Fit fills the \
              screen at any size (the filter decides how pixels are smoothed); whole pixels \

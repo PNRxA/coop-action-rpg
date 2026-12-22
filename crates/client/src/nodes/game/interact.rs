@@ -55,6 +55,7 @@ impl Game {
                 }
             }
         }
+        self.companion_candidates(s, &mut cands);
         let target = interact::pick(feet, facing, &cands);
         // Up is also the up-slash's aim: Up pressed with Attack (or mid-swing) is a slash, not
         // "open the camp-fire" (a fight next to a station used to open its screen).

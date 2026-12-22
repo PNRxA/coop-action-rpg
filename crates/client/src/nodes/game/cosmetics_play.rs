@@ -97,10 +97,10 @@ impl Game {
 
     fn earned_lines(got: &[Earned]) -> Vec<String> {
         got.iter()
-            .map(|e| {
-                godot_print!("[cosmetics] unlocked {} ({})", e.key, e.name);
-                format!("New look unlocked: {}", e.name)
-            })
+            .inspect(|e| godot_print!("[cosmetics] unlocked {} ({})", e.key, e.name))
+            // (A new companion has its own welcome, `game/companions.rs`.)
+            .filter(|e| !e.key.starts_with("companion/"))
+            .map(|e| format!("New look unlocked: {}", e.name))
             .collect()
     }
 

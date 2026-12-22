@@ -40,7 +40,9 @@ pub use messages::{
 /// `GameEvent::Lodging` (`LodgingMsg`, `LodgingLayout`; delivered to its `to` alone in any
 /// zone, else in the sender's zone). v17: `GameEvent::Dev` (developer console lines, zone).
 /// v18: ranged combat: `GameEvent::{ShotLoosed, ShotEnded}` (zone), `PlayerState::aim`.
-pub const PROTOCOL_VERSION: u16 = 18;
+/// v19: companions: `Style::{companion_colour, companion_wears, companion_bond}`,
+/// `GameEvent::Companion` (zone).
+pub const PROTOCOL_VERSION: u16 = 19;
 
 /// Default TCP port the relay server listens on.
 pub const DEFAULT_PORT: u16 = 7777;
@@ -99,20 +101,39 @@ pub fn normalize_world_code(raw: &str) -> String {
     }
 }
 
-/// Normalises a player display name: trimmed, control characters removed, truncated.
-/// Empty input maps to `"Wanderer"`.
-pub fn normalize_player_name(raw: &str) -> String {
-    let name: String = raw
+/// What a display name keeps: trimmed, no control characters, at most `max` characters.
+fn clean_name(raw: &str, max: usize) -> String {
+    let cut: String = raw
         .trim()
         .chars()
         .filter(|c| !c.is_control())
-        .take(MAX_NAME_LEN)
+        .take(max)
         .collect();
+    cut.trim_end().to_owned()
+}
+
+/// Normalises a player display name: trimmed, control characters removed, truncated.
+/// Empty input maps to `"Wanderer"`.
+pub fn normalize_player_name(raw: &str) -> String {
+    let name = clean_name(raw, MAX_NAME_LEN);
     if name.is_empty() {
         "Wanderer".to_owned()
     } else {
         name
     }
+}
+
+/// Normalises a companion's name like a player's ([`MAX_COMPANION_NAME`] characters). Empty stays
+/// empty: it goes by its species.
+pub fn normalize_companion_name(raw: &str) -> String {
+    clean_name(raw, MAX_COMPANION_NAME)
+}
+
+/// Whether [`normalize_companion_name`] would leave `name` as it is (no allocation).
+pub(crate) fn is_companion_name(name: &str) -> bool {
+    name.trim().len() == name.len()
+        && !name.chars().any(char::is_control)
+        && name.chars().count() <= MAX_COMPANION_NAME
 }
 
 #[cfg(test)]

@@ -207,12 +207,7 @@ impl RemotePlayer {
     fn apply_style(&mut self) {
         let style = self.appearance.style.clone();
         let mut owner = self.to_gd().upcast::<godot::classes::Node>();
-        super::companion::sync(
-            &mut owner,
-            &mut self.companion,
-            style.companion,
-            &style.companion_name,
-        );
+        super::companion::sync(&mut owner, &mut self.companion, &style);
         let plate = super::nameplate::plate_color(style.plate);
         if let Some(t) = &mut self.title {
             t.add_theme_color_override("font_color", plate);
@@ -222,17 +217,31 @@ impl RemotePlayer {
         self.layout_plate();
     }
 
+    /// The companion following this player, if any.
+    pub fn companion(&self) -> Option<Gd<super::companion::Companion>> {
+        self.companion.clone()
+    }
+
+    /// Every tick: whether other players' companions are wanted at all, and its name only while
+    /// this player's own is up (a crowd would be a wall of names).
+    pub fn companion_shown(&mut self, show: bool) {
+        let named = self.plate.shown;
+        if let Some(c) = &mut self.companion {
+            let mut c = c.bind_mut();
+            c.set_wanted(show);
+            c.set_named(named);
+        }
+    }
+
     /// Hides the companion (it naps on its owner's companion bed meanwhile).
     pub fn set_companion_hidden(&mut self, hidden: bool) {
-        if let Some(c) = &mut self.companion
-            && c.is_visible() == hidden
-        {
-            c.set_visible(!hidden);
+        if let Some(c) = &mut self.companion {
+            c.bind_mut().set_napping(hidden);
         }
     }
 
     /// The companion's light, for the lighting pass.
-    pub fn companion_light(&self) -> Option<(crate::logic::math::V2, Color)> {
+    pub fn companion_light(&self) -> Option<(crate::logic::math::V2, Color, f32)> {
         self.companion.as_ref().and_then(|c| c.bind().light())
     }
 
@@ -436,7 +445,7 @@ impl RemotePlayer {
         let p = self.base().get_global_position();
         if let Some(c) = &mut self.companion {
             c.bind_mut()
-                .update(crate::logic::math::V2::new(p.x, p.y), s.facing, dt);
+                .update(crate::logic::math::V2::new(p.x, p.y), s.facing, s.anim, dt);
         }
     }
 }

@@ -379,6 +379,23 @@ impl SecretWalls {
         }
     }
 
+    /// The secret passages not found yet: index and middle (world px).
+    pub fn hidden_spots(&self) -> impl Iterator<Item = (usize, crate::logic::math::V2)> + '_ {
+        let tile = crate::logic::zone::TILE;
+        self.groups
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, cells, found, _))| !found && !cells.is_empty())
+            .map(move |(i, (_, cells, ..))| {
+                let n = cells.len() as f32;
+                let (x, y) = cells
+                    .iter()
+                    .fold((0.0, 0.0), |a, c| (a.0 + c.0 as f32, a.1 + c.1 as f32));
+                let p = crate::logic::math::V2::new(x / n + 0.5, y / n + 0.5);
+                (i, p * tile)
+            })
+    }
+
     /// Fades groups by whether the player's body (cells at the feet and chest) is inside.
     /// Returns the index of a group entered for the first time since the zone was built.
     /// Shows or hides the interior-detail layers (Settings -> Graphics -> Rock detail).

@@ -84,6 +84,7 @@ pub(super) fn random_look(seed: u64) -> Appearance {
         badge: (next() % 6) as u8,
         plate: (next() % 4) as u8,
         companion_name: String::new(),
+        ..Style::default()
     };
     a
 }

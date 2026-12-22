@@ -7,6 +7,7 @@
 //! Shared combat and game feel live in the child module `game/combat.rs` (hooks `combat_*`).
 
 mod combat;
+mod companions;
 mod coop;
 mod coop_event;
 mod coop_trade;
@@ -134,6 +135,8 @@ struct Session {
     trials: trials::TrialSession,
     /// Lodgings, every character's own room (see `game/lodging.rs`).
     lodging: lodging::LodgingSession,
+    /// Bonding, perks, petting (see `game/companions.rs`).
+    companions: companions::CompanionSession,
 }
 
 impl Session {
@@ -962,6 +965,7 @@ impl Game {
 impl Game {
     fn start_session(&mut self, url: Option<String>, world: String) {
         self.clear_ui();
+        self.companion_reconcile();
         // Local clock until a server's `Welcome` says otherwise.
         econ::set_server_time(None);
         let mut world_root = Node2D::new_alloc();
@@ -1088,6 +1092,7 @@ impl Game {
             },
             trials,
             lodging,
+            companions: Default::default(),
         };
         self.ranged_test_weapon(&mut s);
         self.kit_refresh(&mut s);
@@ -1310,6 +1315,7 @@ impl Game {
         // Party markers, pings, travel channel, synergies, trades, world events.
         let span = perf::span(Sys::Coop);
         self.coop_tick(s, dt);
+        self.companions_tick(s, dt);
         self.trade_test_start(s);
         drop(span);
 
@@ -1681,6 +1687,7 @@ impl Game {
                 self.ranged_on_event(s, from, ev)
             }
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
+            GameEvent::Companion { act } => self.companion_on_event(s, from, act),
             GameEvent::Dev { line } => self.dev_on_net(s, from, &line),
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }

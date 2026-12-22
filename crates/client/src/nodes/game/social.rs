@@ -449,6 +449,9 @@ impl Game {
         if id == crate::logic::social::EMOTE_PHOTO {
             self.photo_call(s);
         }
+        if id == crate::logic::social::EMOTE_CALL {
+            self.companion_call(s);
+        }
         self.cosmetic_emote_hook(s, id);
     }
 

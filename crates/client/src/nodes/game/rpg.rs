@@ -17,8 +17,8 @@ use crate::nodes::{gv, loot_visuals as vis, theme};
 
 pub(super) const POTION_COOLDOWN: f32 = 4.0;
 
-struct Pickup {
-    body: PickupBody,
+pub(super) struct Pickup {
+    pub(super) body: PickupBody,
     drop: Drop,
     node: Gd<Node2D>,
     look: vis::PickupLook,
@@ -27,7 +27,7 @@ struct Pickup {
 /// Per-session RPG state (instanced: everything here is local to this player).
 pub(super) struct RpgSession {
     pub hud: Hud,
-    pickups: Vec<Pickup>,
+    pub(super) pickups: Vec<Pickup>,
     pub potion_cd: f32,
     pub fury: f32,
     fury_pct: i32,
@@ -171,6 +171,7 @@ impl Game {
         self.spawn_drops(s, pos, drops, POP_DELAY);
         self.econ_kill(ctx.kind);
         self.cosmetic_kill_drop(s);
+        self.companion_kill_drop(s, kind);
     }
 
     /// Drops an item from the bag into the world in front of the player.
@@ -373,7 +374,8 @@ impl Game {
             .clone()
             .or_else(|| s.zone.prompt.map(str::to_owned))
             .or_else(|| s.lodging.prompt.clone())
-            .or_else(|| s.coop.prompt.clone());
+            .or_else(|| s.coop.prompt.clone())
+            .or_else(|| s.companions.prompt.clone());
 
         // Pickups.
         let target = alive.then(|| V2::new(feet.x, feet.y - 12.0));

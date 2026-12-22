@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use coop_protocol::{Appearance, PartRef, Rgba8, Slot, Style};
+use coop_protocol::{Appearance, PartRef, Rgba8, Slot};
 use godot::classes::control::{LayoutPreset, SizeFlags};
 use godot::classes::{
     AtlasTexture, Button, ColorRect, Control, DisplayServer, GridContainer, HBoxContainer, Input,
@@ -357,8 +357,16 @@ impl Game {
     /// Copies the cosmetic fields of `draft` onto the character, keeping only what it owns.
     /// Returns the number of parts in the resulting look.
     fn dressing_commit(&mut self, draft: &Character) -> usize {
+        // The companion's name goes into the account's record of it; the rest of it comes from
+        // there (it may have grown closer meanwhile).
+        let mut appearance = draft.appearance.clone();
+        let acct = self.account();
+        crate::logic::companion::bond::keep_name(acct, &appearance.style);
+        let out = appearance.style.companion;
+        crate::logic::companion::bond::dress(acct, &mut appearance.style, out);
+        self.econ_mark_dirty();
         let c = &mut self.character;
-        c.appearance = draft.appearance.clone();
+        c.appearance = appearance;
         c.wardrobe = draft.wardrobe.clone();
         c.dyes = draft.dyes.clone();
         c.dye_ext = draft.dye_ext.clone();
@@ -1392,6 +1400,11 @@ impl Game {
         let i = opts.iter().position(|x| x == cur).unwrap_or(0) as i32;
         *cur = opts[(i + i32::from(dir)).rem_euclid(opts.len() as i32) as usize];
         godot_print!("[wardrobe] style {:?} = {}", kind, *cur);
+        if kind == Extra::Companion {
+            // With the name, colour and accessory it has.
+            let num = st.companion;
+            crate::logic::companion::bond::dress(&acct, st, num);
+        }
         if kind == Extra::Stance {
             d.pose = 0;
             d.auto_pose = false;
@@ -1649,10 +1662,7 @@ pub(super) fn wear_look(
 ) -> usize {
     let mut missing = 0;
     c.appearance.skin = look.skin;
-    c.appearance.style = Style {
-        companion_name: c.appearance.style.companion_name.clone(),
-        ..look.style.clone()
-    };
+    c.appearance.style = look.style.clone();
     // Style extras the account lacks fall back to none.
     for (kind, v) in [
         (Extra::Companion, &mut c.appearance.style.companion),
@@ -1669,6 +1679,9 @@ pub(super) fn wear_look(
             missing += 1;
         }
     }
+    // (A code names the kind of companion; yours has its own name and colour.)
+    let out = c.appearance.style.companion;
+    crate::logic::companion::bond::dress(acct, &mut c.appearance.style, out);
     for s in Slot::DRAW_ORDER {
         let want = look.get(s);
         let gear = GEAR_LOOK_SLOTS.contains(&s);

@@ -110,12 +110,7 @@ impl PlayerAvatar {
         self.rig = Some(rig);
         self.flash_mat = Some(mat);
         let mut owner = self.to_gd().upcast::<godot::classes::Node>();
-        super::companion::sync(
-            &mut owner,
-            &mut self.companion,
-            appearance.style.companion,
-            &appearance.style.companion_name,
-        );
+        super::companion::sync(&mut owner, &mut self.companion, &appearance.style);
     }
 
     pub fn set_appearance(&mut self, appearance: &Appearance) {
@@ -124,12 +119,7 @@ impl PlayerAvatar {
             inherit_material(&rig.clone().upcast());
         }
         let mut owner = self.to_gd().upcast::<godot::classes::Node>();
-        super::companion::sync(
-            &mut owner,
-            &mut self.companion,
-            appearance.style.companion,
-            &appearance.style.companion_name,
-        );
+        super::companion::sync(&mut owner, &mut self.companion, &appearance.style);
     }
 
     /// White hit flash for `secs`.
@@ -143,17 +133,20 @@ impl PlayerAvatar {
         self.pose_t = secs.unwrap_or(f32::INFINITY);
     }
 
+    /// The companion that is out, if any.
+    pub fn companion(&self) -> Option<Gd<super::companion::Companion>> {
+        self.companion.clone()
+    }
+
     /// Hides the companion (it naps on a lodging's companion bed meanwhile).
     pub fn set_companion_hidden(&mut self, hidden: bool) {
-        if let Some(c) = &mut self.companion
-            && c.is_visible() == hidden
-        {
-            c.set_visible(!hidden);
+        if let Some(c) = &mut self.companion {
+            c.bind_mut().set_napping(hidden);
         }
     }
 
     /// The companion's light (glowing species), for the lighting pass.
-    pub fn companion_light(&self) -> Option<(V2, Color)> {
+    pub fn companion_light(&self) -> Option<(V2, Color, f32)> {
         self.companion.as_ref().and_then(|c| c.bind().light())
     }
 
@@ -456,7 +449,7 @@ impl PlayerAvatar {
         }
         let (feet_now, face_now) = (self.feet(), self.controller.facing);
         if let Some(c) = &mut self.companion {
-            c.bind_mut().update(feet_now, face_now, dt);
+            c.bind_mut().update(feet_now, face_now, anim, dt);
         }
         out.anim = anim;
         out.wall_sliding = anim == AnimState::WallSlide;

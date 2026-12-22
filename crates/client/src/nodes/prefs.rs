@@ -313,6 +313,11 @@ pub fn chat_bubbles() -> bool {
     with(|s| s.gameplay.chat_bubbles)
 }
 
+/// Whether other players' companions are shown.
+pub fn others_companions() -> bool {
+    with(|s| s.gameplay.others_companions)
+}
+
 // -- devices and prompts --------------------------------------------------------------------
 
 /// Device whose glyphs prompts show (setting, or the last used device).

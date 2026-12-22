@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::zone::ZoneDef;
+use super::zone::{ExitDef, ZoneDef};
 
 /// File extension of zone files in `godot/levels/`.
 pub const ZONE_EXT: &str = "zone";
@@ -168,6 +168,33 @@ impl WorldDef {
             }
         }
         seen
+    }
+
+    /// The exit of `from` that starts a shortest way to a zone for which `goal` holds (`None` if
+    /// there is none, or we are in one).
+    pub fn exit_towards(&self, from: &str, goal: impl Fn(&str) -> bool) -> Option<&ExitDef> {
+        let start = self.zones.get(from)?;
+        if goal(from) {
+            return None;
+        }
+        let mut seen = BTreeSet::from([from]);
+        let mut q: VecDeque<(&str, &ExitDef)> = start
+            .exits
+            .iter()
+            .map(|e| (e.target_zone.as_str(), e))
+            .collect();
+        while let Some((id, first)) = q.pop_front() {
+            if !seen.insert(id) {
+                continue;
+            }
+            if goal(id) {
+                return Some(first);
+            }
+            if let Some(z) = self.zones.get(id) {
+                q.extend(z.exits.iter().map(|e| (e.target_zone.as_str(), first)));
+            }
+        }
+        None
     }
 
     pub fn zone(&self, id: &str) -> Option<&ZoneDef> {
