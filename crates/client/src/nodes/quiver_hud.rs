@@ -19,6 +19,8 @@ pub struct QuiverView {
     pub row: &'static str,
     pub cur: u8,
     pub cap: u8,
+    /// Its last shot is the finisher (drawn gold).
+    pub armed: bool,
     /// 0..1 of the next shot coming back.
     pub progress: f32,
 }
@@ -73,7 +75,7 @@ impl IControl for QuiverPips {
                 if i == v.cur && v.progress > 0.0 {
                     cell(i, "filling", ((1.0 - v.progress) * CELL.y).round());
                 }
-            } else if v.cur == 1 && v.cap > 1 {
+            } else if v.cur == 1 && v.cap > 1 && v.armed {
                 cell(i, "last", 0.0);
             } else {
                 cell(i, "full", 0.0);
