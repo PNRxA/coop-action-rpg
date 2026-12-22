@@ -970,13 +970,13 @@ impl ZoneDef {
                         ObjKind::Node { .. }
                             | ObjKind::Craft(_)
                             | ObjKind::Npc(_)
-                            | ObjKind::Station(Station::Mirror)
+                            | ObjKind::Station(Station::Mirror | Station::Market)
                             | ObjKind::TrialGate
                             | ObjKind::Lodge(_)
                     ) {
                         return Err(err(
-                            "place: only `node`, `station`, `npc`, `mirror`, `trials` and lodging \
-                             objects"
+                            "place: only `node`, `station`, `npc`, `mirror`, `market`, `trials` and \
+                             lodging objects"
                                 .into(),
                         ));
                     }

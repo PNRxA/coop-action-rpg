@@ -63,7 +63,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | Parallax | 15 | 15 |
 | Enemies | 21 | 21 |
 | Bosses | 4 | 4 |
-| Props | 79 | 79 |
+| Props | 80 | 80 |
 | NPC sprites | 12 | 12 |
 | Portraits | 13 | 13 |
 | UI kit | 11 | 11 |
@@ -190,6 +190,7 @@ like the gates (`biome_sheet` in `nodes/props.rs`). A new biome shows the ruins'
 | trial_altar | 7 frames | **done** | caverns |
 | lodge_door | 4 frames | **done** | foundation |
 | lodge_cart | 2 frames | **done** | foundation |
+| market_stall | 6 frames | **done** | foundation |
 | lodge_ledger | 2 frames | **done** | effects |
 | dressing_mirror | 4 frames | **done** | foundation |
 | gate_crystal | 7 frames | **done** | foundation |

@@ -81,6 +81,7 @@ through it). The validator fails if no floor is found.
 | `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
 | — | decorative prop from `props/props.json` (e.g. `furnace`, `anvil_stack`, `crucible`, `pipe_valve`, `chain_hoist` — the hoist hangs from the ceiling, so its cell is the air cell right under the rock) | `prop <sheet>` |
 | `&` / `%` / `!` | forge / stash chest / bounty board (Up = open the station screen) | `forge` / `stash` / `board` |
+| — | the players' market (hub; `place` allowed; Up = its screen) | `market` |
 | — | moving platform: travels `dx`,`dy` tiles and back | `platform <dx> <dy> [speed px/s]` |
 | — | resource node (`professions.json` `nodes`): every player harvests their own copy; `rich` = always rich | `node <kind> [rich]` |
 | — | production station: `kitchen`, `still` or `campfire` (Up = its station screen) | `station <id>` |
@@ -240,7 +241,8 @@ Vault and the Hushed Reliquary are on the main quests, so they are in the first 
 Cistern has its own waypoint.)
 
 NPC placements (`npc`): Lanternrest has Wick by the shrine, Hask / Odile / Bran beside their
-stations, and spots for Tamsin, Fen, Nell and Mott that fill as the story goes; Tamsin waits in
+stations, and spots for Tamsin, Fen, Nell and Mott that fill as the story goes. The players' market
+stands on the ledge over the forge (up by the Trial Gate's ledge, then back west). Tamsin waits in
 the Whisper Nook, Fen in the Echoing Pools, Nell in the Bellows Shaft, Jory in Rootwound (later
 the Cinderworks Gate), Mott in the Sunken Belfry, the Shardcrown Arena and the Crucible Hall.
 
