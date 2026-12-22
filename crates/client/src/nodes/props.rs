@@ -325,7 +325,7 @@ fn sheet_for(kind: &ObjKind) -> Option<(&'static str, &'static str)> {
         ObjKind::Station(Station::Stash) => ("stash_chest", "closed"),
         ObjKind::Station(Station::Board) => ("notice_board", "idle"),
         ObjKind::Station(Station::Mirror) => ("dressing_mirror", "idle"),
-        ObjKind::Station(Station::Chest) => ("stash_chest", "closed"),
+        ObjKind::Station(Station::Chest) => ("friends_chest", "closed"),
         ObjKind::Station(Station::Market) => ("market_stall", "idle"),
         ObjKind::Waypoint => ("waypoint", "dormant"),
         ObjKind::Vent { .. } => ("steam_vent", "idle"),
@@ -1723,8 +1723,8 @@ impl ZoneProps {
                             });
                         }
                     }
-                    // The stash lid stands open while you're at it.
-                    if *st == Station::Stash
+                    // The lid of the stash and of the friends' chest stands open while you're at it.
+                    if matches!(st, Station::Stash | Station::Chest)
                         && let Some(s) = &mut p.sprite
                     {
                         let want = if close { "open" } else { "closed" };
@@ -1807,26 +1807,29 @@ mod tests {
     }
 
     #[test]
-    fn nothing_else_answers_up_where_the_market_does() {
+    fn nothing_else_answers_up_where_the_market_and_the_friends_chest_do() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/levels");
         let w = crate::logic::world::WorldDef::load_dir(std::path::Path::new(dir)).unwrap();
         let hub = w.zone("hub").unwrap();
-        let is = |o: &&crate::logic::zone::ZoneObject| o.kind == ObjKind::Station(Station::Market);
-        let at = hub.objects.iter().find(is).expect("a market").feet();
-        for o in hub.objects.iter().filter(|o| !is(o)) {
-            if matches!(
-                o.kind,
-                ObjKind::Pot | ObjKind::Crate | ObjKind::Deco(_) | ObjKind::Prop(_)
-            ) {
-                continue;
+        for st in [Station::Market, Station::Chest] {
+            let is = |o: &&crate::logic::zone::ZoneObject| o.kind == ObjKind::Station(st);
+            let at = hub.objects.iter().find(is).unwrap().feet();
+            for o in hub.objects.iter().filter(|o| !is(o)) {
+                if matches!(
+                    o.kind,
+                    ObjKind::Pot | ObjKind::Crate | ObjKind::Deco(_) | ObjKind::Prop(_)
+                ) {
+                    continue;
+                }
+                // Up reaches at most 40 px to either side, 24 px above a target and 8 px below it.
+                let gap = o.feet() - at;
+                assert!(
+                    gap.x.abs() > 80.0 || gap.y.abs() > 32.0,
+                    "{} is in the way of the {}",
+                    o.id,
+                    st.id()
+                );
             }
-            // Up reaches at most 40 px to either side, 24 px above a target and 8 px below it.
-            let gap = o.feet() - at;
-            assert!(
-                gap.x.abs() > 80.0 || gap.y.abs() > 32.0,
-                "{} is in the market's way",
-                o.id
-            );
         }
     }
 
