@@ -79,6 +79,7 @@ kit-coop|90||party buff, shell and party heal seen by both clients
 exits|900||every exit of every zone walked through
 waypoints|180||light a waypoint, fast travel, persisted unlock
 conveyor|60||a conveyor belt carries a player standing still on it
+world-page|240|core|the World page: a player who left is listed with when they were last here, also after the server restarted; from the pause menu and the Party window with real keys; a --no-store server says it keeps nothing; a world locked by its maker: no or a wrong password leads back to the connect screen with the reason, typed right there it lets one in, the password in no log
 version-mismatch|90||a relay one network version older, then one newer: the connect screen says who must update (no hang, no offline session)
 reconnect|90|core|server unreachable -> clear message, solo; server drops mid-session -> offline, pause menu Reconnect rejoins
 memory|420||zone memory across leave/re-enter with two clients; a rest revives
@@ -1945,6 +1946,74 @@ stage_reconnect() {
   grep -q "\[ui\] reconnect to" "$D/client.log" || fail "the pause menu offered no Reconnect"
   [ "$(grep -c "\[net\] zone welcome" "$D/client.log")" -ge 2 ] || fail "reconnect did not rejoin the world"
   no_errors "$D/client.log" || fail "errors in the reconnect run"
+}
+
+stage_world-page() {
+  start_server
+  local S=$! A B
+  world() { gd --quit-after "$1" -- --connect="$URL" --zone=hub --invulnerable --profile="wp-$2" --name="$2" "${@:3}"; }
+  # Bravo comes and goes; Alpha's page, open all the while, follows.
+  world 9000 Alpha --world=keep --bot --route= --world-page >"$D/alpha.log" 2>&1 &
+  A=$!
+  wait_log "$D/alpha.log" "\[world\] Kept: 1 player belongs here, 1 here now | Since " || fail "Alpha's page does not say that the world is kept"
+  world 9000 Bravo --world=keep --bot --route= >"$D/bravo.log" 2>&1 &
+  B=$!
+  wait_log "$D/alpha.log" "\[world\] row 'Bravo': here now" || fail "Bravo is not on Alpha's page"
+  stop_client "$B"
+  wait_log "$D/alpha.log" "\[world\] row 'Bravo': today" || fail "Bravo, who left, is not listed with when they were last here"
+  stop_client "$A"
+  # The server starts anew: it still knows both.
+  kill "$S"; wait "$S" 2>/dev/null
+  start_server
+  S=$!
+  world 9000 Alpha --world=keep --input-script="$ROOT/scripts/input/world_page.txt" >"$D/again.log" 2>&1
+  grep -q "\[input\] script done\|\[input\] quit" "$D/again.log" || fail "the input script did not finish"
+  grep -q "\[world\] Kept: 2 players belong here, 1 here now" "$D/again.log" || fail "the restarted server does not know both"
+  grep -q "\[world\] row 'Alpha': you" "$D/again.log" && grep -q "\[world\] row 'Bravo': today" "$D/again.log" || fail "the restarted server's page misses somebody"
+  [ "$(grep -c "\[world\] page opened" "$D/again.log")" -eq 2 ] || fail "the page did not open from the pause menu and from the Party window"
+  [ "$(grep -c "\[party\] window opened" "$D/again.log")" -eq 2 ] || fail "closing the page did not lead back to the Party window"
+  [ "$(grep -c "\[ui-check\] world.* 0 issue" "$D/again.log")" -eq 2 ] || { grep "ui-check" "$D/again.log"; fail "layout issues on the page"; }
+  # A world with a password: its maker sets it, then everybody needs it. Carol has none, then a
+  # wrong one, and types the right one on the connect screen.
+  world 400 Alpha --world="lock#hush-7" --bot --route= --world-page=0 >"$D/maker.log" 2>&1
+  grep -q "\[world\] Kept: .*Has a password" "$D/maker.log" || fail "the maker's password did not lock the world"
+  world 600 Carol --world=lock >"$D/none.log" 2>&1
+  grep -q "\[ui\] connect screen: This world has a password" "$D/none.log" || fail "no password: the connect screen does not say why"
+  world 9000 Carol --world="lock#hush-" --input-script="$ROOT/scripts/input/world_password.txt" >"$D/carol.log" 2>&1
+  grep -q "\[ui\] connect screen: That isn't this world's password" "$D/carol.log" || fail "wrong password: the connect screen does not say why"
+  grep -q "\[net\] welcome: .*world='lock'" "$D/carol.log" || fail "the right password, typed after the wrong one, did not let Carol in"
+  ! grep -h "hush" "$D/maker.log" "$D/carol.log" "$D/server.log" | grep -v "^\[input\]" | grep . || fail "a password is in a log"
+  ! grep -q "hush" "$D/server.log" || fail "the password is in the server's log"
+  # Back in after the connection broke, without typing it again.
+  world 9000 Carol --world="lock#hush-7" --input-script="$ROOT/scripts/input/reconnect.txt" >"$D/back.log" 2>&1 &
+  A=$!
+  wait_log "$D/back.log" "zone welcome" || fail "Carol did not get in with the password"
+  kill "$S"; wait "$S" 2>/dev/null
+  sleep 1
+  start_server
+  S=$!
+  wait "$A"
+  [ "$(grep -c "\[net\] zone welcome" "$D/back.log")" -ge 2 ] || fail "Reconnect did not send the password"
+  ! grep -q "hush" "$D/back.log" || fail "the password is in the log of a reconnect"
+  kill "$S"; wait "$S" 2>/dev/null
+  # A server that keeps nothing says so.
+  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --no-store >"$D/plain.log" 2>&1 &
+  for _ in $(seq 50); do (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 0.1; done
+  world 400 Alpha --world=keep --bot --route= --world-page >"$D/off.log" 2>&1
+  grep -q "\[world\] Off: 1 here now" "$D/off.log" || fail "a server without a store: the page does not say so"
+  # Many players (made up): the list scrolls with everything one plays with.
+  URL="" gd --quit-after 6000 -- --solo --zone=hub --world-page=sample --profile=wp-scroll --input-script="$ROOT/scripts/input/world_scroll.txt" >"$D/scroll.log" 2>&1
+  for r in 2 9 54 1; do
+    sed -n "/ keys$/,/ held$/p" "$D/scroll.log" | grep -q "\\[world\\] from row $r of 60" || fail "keys: the list never stood at row $r"
+  done
+  sed -n "/ held$/,/ gamepad$/p" "$D/scroll.log" | grep -q "\\[world\\] from row 8 of 60" || fail "a held key does not go on scrolling"
+  for r in 2 9; do
+    sed -n "/ gamepad$/,/ wheel$/p" "$D/scroll.log" | grep -q "\\[world\\] from row $r of 60" || fail "gamepad: the list never stood at row $r"
+  done
+  sed -n "/ wheel$/,/ scroll bar$/p" "$D/scroll.log" | grep -q "\\[world\\] from row 4 of 60" || fail "the mouse wheel does not scroll"
+  grep -q "\\[world\\] scroll bar: from row " "$D/scroll.log" || fail "the scroll bar does not scroll"
+  grep -q "\\[world\\] page closed" "$D/scroll.log" || fail "B did not close the page"
+  for l in alpha bravo again maker none carol back off scroll; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
 stage_version-mismatch() {

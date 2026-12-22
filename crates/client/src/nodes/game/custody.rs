@@ -20,6 +20,7 @@ use super::{Game, Session, now_secs};
 use crate::logic::custody::{self, AskError, Receive};
 use crate::logic::identity::{self, Found};
 use crate::logic::items::Item;
+use crate::logic::world_page;
 
 /// How often unanswered requests are sent again on a standing connection. (Normally the answer
 /// takes milliseconds; the server ignores what it already has.)
@@ -79,8 +80,8 @@ impl Game {
     /// Splits what was typed as the world into its code and a password (`code#password`), and
     /// says who we are there.
     pub(super) fn store_identity(&mut self, world: &str) -> (String, Identity) {
-        let (code, password) = world.split_once('#').unwrap_or((world, ""));
-        let code = coop_protocol::normalize_world_code(code);
+        let code = coop_protocol::normalize_world_code(world_page::code_of(world));
+        let password = world_page::password_of(world).unwrap_or_default();
         if self.character.coop.id == 0 {
             self.character.coop.id = identity::random_id();
             self.save_character();
@@ -88,7 +89,7 @@ impl Game {
         let who = Identity {
             key: self.player_key().map(|k| k.for_world(&code)),
             character: self.character.coop.id,
-            password: WorldPassword(password.trim().to_owned()),
+            password: WorldPassword(password.to_owned()),
         };
         (code, who)
     }
@@ -107,6 +108,10 @@ impl Game {
             ..Default::default()
         };
         if let Some(note) = self.store_note.take() {
+            s.toast(note);
+        }
+        // Not on every join: only when a server that keeps worlds doesn't keep this one.
+        if let Some(note) = world_page::on_joining(info.state) {
             s.toast(note);
         }
         let back = custody::abandon_lost(&mut self.character, &info, &s.world_code);
@@ -158,7 +163,10 @@ impl Game {
                 }
             }
             ServerMsg::ZoneMemo(m) if !s.zone.awaiting_welcome => Self::zone_memo_heard(s, m),
-            ServerMsg::WorldPage(page) => s.store.page = Some(page),
+            ServerMsg::WorldPage(page) => {
+                s.store.page = Some(page);
+                self.world_page_refresh(s);
+            }
             _ => {}
         }
     }
