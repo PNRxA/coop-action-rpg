@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib
 import os
 import sys
+import multiprocessing as mp
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -50,7 +51,10 @@ def generate(out=OUT, only=(), jobs=None):
         for s in sorted(steps, key=lambda s: s in NEEDS):
             run_step(s, out)
     elif steps:
-        with ProcessPoolExecutor(jobs) as pool:
+        # Fork where the platform has it: verify.py runs at import, so a forkserver or spawn worker
+        # (the default from Python 3.14) would run the checks again and never start.
+        fork = mp.get_context("fork") if "fork" in mp.get_all_start_methods() else None
+        with ProcessPoolExecutor(jobs, mp_context=fork) as pool:
             parts = 4 * jobs
             sheets = [pool.submit(character_sheets, out, i, parts) for i in range(parts)] \
                 if "characters" in steps else []
