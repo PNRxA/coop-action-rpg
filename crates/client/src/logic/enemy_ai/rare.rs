@@ -17,7 +17,9 @@
 use super::super::math::{Rect, V2, approach};
 use super::super::zone::{ObjKind, TILE, ZoneDef, ZoneObject};
 use super::defs::RareWay;
-use super::{Archetype, AttackId, BrainEvent, Drive, EnemyBrain, Mode, Sense, rouse::GRAVITY};
+use super::{
+    Archetype, AttackId, BrainEvent, Drive, EnemyBrain, Mode, Sense, rouse, rouse::GRAVITY,
+};
 
 /// Seconds it runs before it has to catch its breath.
 pub const BREATH: f32 = 4.0;
@@ -77,6 +79,7 @@ fn is(b: &EnemyBrain, w: RareWay) -> bool {
 
 pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Drive {
     b.aggro = false;
+    b.rouse_t = (b.rouse_t - s.dt).max(0.0);
     if let Some(d) = come_home(b, s) {
         return d;
     }
@@ -96,7 +99,8 @@ fn halt(s: &Sense) -> Drive {
     Drive::ground(approach(s.vel.x, 0.0, 900.0 * s.dt))
 }
 
-/// Whoever is closest within `range` and in its sight.
+/// Whoever is closest within `range` and in its sight (one that is shot at sees further:
+/// [`EnemyBrain::sight`]).
 fn threat(b: &EnemyBrain, s: &Sense, range: f32) -> Option<V2> {
     let eye = |p: V2| p - V2::new(0.0, b.def.size[1] * 0.6);
     s.targets
@@ -226,7 +230,11 @@ fn flee(b: &mut EnemyBrain, s: &Sense) -> Drive {
         return Drive::hold();
     }
     let running = b.mode != Mode::Idle;
-    let near = threat(b, s, b.def.aggro * if running { 1.5 } else { 1.0 });
+    let near = threat(
+        b,
+        s,
+        b.sight().max(b.def.aggro * if running { 1.5 } else { 1.0 }),
+    );
     if running && near.is_some() {
         // (A new authority goes on from what the wire says.)
         b.mini.a = b.mini.a.max(f32::from(b.meter) / 10.0) + s.dt;
@@ -407,7 +415,7 @@ fn call(b: &mut EnemyBrain, s: &Sense) -> Drive {
         }
         _ => {}
     }
-    let Some(t) = threat(b, s, b.def.aggro) else {
+    let Some(t) = threat(b, s, b.sight()) else {
         b.mode = Mode::Idle;
         return wander(b, s);
     };
@@ -453,7 +461,8 @@ pub(super) fn on_hit(b: &mut EnemyBrain) {
             b.mode = Mode::Intro;
             b.t = 0.1;
         }
-        Some(RareWay::Hide) if b.mode == Mode::Idle => {
+        // (Shot at from afar it only stays shut: nobody is there to bite.)
+        Some(RareWay::Hide) if b.mode == Mode::Idle && b.mini.a < rouse::FAR => {
             b.r = 0;
             b.begin_windup(AttackId::Bite, BITE_WINDUP, b.home);
         }

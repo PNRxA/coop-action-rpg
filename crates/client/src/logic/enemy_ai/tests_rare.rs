@@ -358,3 +358,33 @@ fn a_puppet_of_a_rare_foe_shows_the_same() {
         }
     }
 }
+
+#[test]
+fn nobody_picks_a_rare_foe_off_from_afar() {
+    let from = V2::new(320.0, 0.0);
+    let knock = V2::new(-60.0, 0.0);
+    for d in catalog().kinds.iter().filter(|k| k.is_rare()) {
+        let mut w = World::new(&[(-900.0, 900.0, 0.0)]);
+        let mut b = EnemyBrain::new(d, V2::ZERO, 5);
+        // (One that hides is shut just now.)
+        b.cd = if rare::hidden(&b) { 9.0 } else { 0.0 };
+        w.step(&mut b, &[from]);
+        b.take_shot(20, knock, w.pos, from);
+        let mut calls = 0;
+        for _ in 0..90 {
+            let ev = w.step(&mut b, &[from]);
+            calls += ev
+                .iter()
+                .filter(|e| matches!(e, BrainEvent::Call { .. }))
+                .count();
+        }
+        match d.ai.rare.as_ref().unwrap().way {
+            defs::RareWay::Flee => assert!(w.pos.x < -100.0, "{} at {:?}", d.key, w.pos),
+            defs::RareWay::Hide => {
+                assert!(rare::hidden(&b), "{}", d.key);
+                assert_eq!(b.hp, b.max_hp - 2);
+            }
+            defs::RareWay::Call => assert_eq!(calls, 1, "{}", d.key),
+        }
+    }
+}

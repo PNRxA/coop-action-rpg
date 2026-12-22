@@ -534,7 +534,7 @@ impl Hooks for Ceiling {
                 if b.t <= 0.0 {
                     if let Some(t) = foe {
                         // Down it comes, on them and to one side, the other side next time.
-                        let side = if b.r % 2 == 0 { -1.0 } else { 1.0 };
+                        let side = if b.r == 2 { -1.0 } else { 1.0 };
                         for dx in [0.0, side * 44.0] {
                             mark(
                                 b,

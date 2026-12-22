@@ -6,7 +6,6 @@ use super::super::*;
 use super::own_deep::{anchor, gates_open, lean, overhead, pivot, statues, tide};
 use super::*;
 
-const DT: f32 = 1.0 / 60.0;
 const SIDE: V2 = V2 { x: 40.0, y: 0.0 };
 
 /// A hall 800 px wide with its ceiling `high` px over the floor.
