@@ -1,6 +1,7 @@
 //! Engine-independent game logic. Nothing in here touches Godot, so it is unit-testable with a
 //! plain `cargo test`.
 
+pub mod access;
 pub mod account;
 pub mod audio;
 pub mod autotile;

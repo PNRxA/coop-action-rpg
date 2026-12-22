@@ -16,8 +16,9 @@ use godot::classes::{
 use godot::global::{JoyAxis, JoyButton, Key, MouseButton};
 use godot::prelude::*;
 
+use crate::logic::access::{AimAssist, Outline};
 use crate::logic::bindings::{ACTIONS, Bind, Device, Prompt};
-use crate::logic::prefs::{PromptStyle, Settings, WindowMode};
+use crate::logic::prefs::{HoldMode, PromptStyle, Settings, WindowMode};
 
 pub const SETTINGS_PATH: &str = "user://settings.json";
 
@@ -180,6 +181,8 @@ fn change(f: impl FnOnce(&mut Settings)) -> bool {
         apply_video();
     }
     if s.video.large_text != before.video.large_text
+        || s.access.largest_text != before.access.largest_text
+        || s.access.plain_font != before.access.plain_font
         || s.access.high_contrast != before.access.high_contrast
     {
         super::theme::refresh();
@@ -205,16 +208,45 @@ fn save(s: &Settings) {
 }
 
 pub fn shake_scale() -> f32 {
-    with(|s| s.gameplay.screen_shake)
+    with(|s| {
+        if s.access.calm {
+            0.0
+        } else {
+            s.gameplay.screen_shake
+        }
+    })
 }
 
 pub fn hitstop_scale() -> f32 {
-    with(|s| s.gameplay.hit_stop)
+    with(|s| {
+        if s.access.calm {
+            0.0
+        } else {
+            s.gameplay.hit_stop
+        }
+    })
 }
 
 /// Hit flash / light pop strength (0..1).
 pub fn flash_scale() -> f32 {
-    with(|s| s.gameplay.flashes)
+    with(|s| {
+        if s.access.calm {
+            0.0
+        } else {
+            s.gameplay.flashes
+        }
+    })
+}
+
+/// Settings -> Access -> Calm picture: nothing shakes, flashes, pulses, flickers, drifts or warps
+/// for effect only. Ask this before anything new that does.
+pub fn calm() -> bool {
+    with(|s| s.access.calm)
+}
+
+/// At most two flashes a second.
+pub fn flash_limit() -> bool {
+    with(|s| s.access.flash_limit)
 }
 
 pub fn tracker_mode() -> crate::logic::prefs::TrackerMode {
@@ -249,11 +281,17 @@ pub fn particles() -> f32 {
 }
 
 pub fn parallax() -> crate::logic::prefs::ParallaxMode {
-    with(|s| s.graphics.parallax)
+    with(|s| {
+        if s.access.calm {
+            crate::logic::prefs::ParallaxMode::Simple
+        } else {
+            s.graphics.parallax
+        }
+    })
 }
 
 pub fn ambient() -> bool {
-    with(|s| s.graphics.ambient)
+    with(|s| s.graphics.ambient && !s.access.calm)
 }
 
 pub fn detail() -> bool {
@@ -286,6 +324,108 @@ pub fn captions() -> bool {
 
 pub fn access() -> crate::logic::prefs::Access {
     with(|s| s.access.clone())
+}
+
+// One accessor for each (read every frame, no allocation).
+
+/// 0 normal, 1 large, 2 largest.
+pub fn text_size() -> u8 {
+    with(crate::logic::access::text_size)
+}
+
+pub fn outline_me() -> Outline {
+    with(|s| s.access.outline_me)
+}
+
+pub fn outline_foes() -> Outline {
+    with(|s| s.access.outline_foes)
+}
+
+pub fn outline_hazards() -> Outline {
+    with(|s| s.access.outline_hazards)
+}
+
+/// Darkening of the scenery, 0..1.
+pub fn dim_background() -> f32 {
+    with(|s| f32::from(s.access.dim_background) / 100.0)
+}
+
+pub fn marker() -> bool {
+    with(|s| s.access.marker)
+}
+
+/// Captions for small cues too.
+pub fn captions_all() -> bool {
+    with(|s| s.access.captions && s.access.captions_all)
+}
+
+pub fn sound_cues() -> bool {
+    with(|s| s.access.sound_cues)
+}
+
+pub fn mono() -> bool {
+    with(|s| s.access.mono)
+}
+
+pub fn plain_font() -> bool {
+    with(|s| s.access.plain_font)
+}
+
+/// Factor on the time messages stay (1..3).
+pub fn notice_time() -> f32 {
+    with(|s| f32::from(s.access.notice_time) / 100.0)
+}
+
+pub fn speech() -> bool {
+    with(|s| s.access.speech)
+}
+
+pub fn hold_attack() -> bool {
+    with(|s| s.access.hold_attack)
+}
+
+pub fn auto_run() -> bool {
+    with(|s| s.access.auto_run)
+}
+
+pub fn full_jumps() -> bool {
+    with(|s| s.access.jump == HoldMode::Toggle)
+}
+
+pub fn aim_toggle() -> bool {
+    with(|s| s.access.aim == HoldMode::Toggle)
+}
+
+pub fn ability_mod_toggle() -> bool {
+    with(|s| s.access.ability_mod == HoldMode::Toggle)
+}
+
+pub fn wheel_toggle() -> bool {
+    with(|s| s.access.wheel == HoldMode::Toggle)
+}
+
+/// Factor on the damage of blows to the player's own character (0.1..1).
+pub fn damage_taken() -> f32 {
+    with(|s| f32::from(s.access.damage_taken) / 100.0)
+}
+
+/// Factor on the damage of hazards and falls (0..1).
+pub fn hazards() -> f32 {
+    with(|s| f32::from(s.access.hazards) / 100.0)
+}
+
+/// Factor on the player's own timing windows (1..3).
+pub fn timing() -> f32 {
+    with(|s| f32::from(s.access.timing) / 100.0)
+}
+
+/// Factor on foes' wind-ups (1..1.5). Only while nobody else is in the zone.
+pub fn windups() -> f32 {
+    with(|s| f32::from(s.access.windups) / 100.0)
+}
+
+pub fn aim_assist() -> AimAssist {
+    with(|s| s.access.aim_assist)
 }
 
 /// Rumble strength (0 = off).

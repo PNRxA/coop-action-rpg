@@ -1,0 +1,740 @@
+//! Accessibility options as data, engine-free: what each one is called, the one line that explains
+//! it, its values, and the presets that turn on a sensible group. The Access page
+//! (`nodes/game/access_page.rs`) and the first-launch step are drawn from [`OPTIONS`], so an option
+//! added here is on both, is read aloud, and is checked by the tests below.
+//!
+//! The values live in [`super::prefs::Settings`] (`docs/SETTINGS.md`); `nodes::prefs` has one
+//! accessor for each, with the calm switch already applied.
+
+use serde::{Deserialize, Serialize};
+
+use super::prefs::{HoldMode, Settings};
+
+/// A colour for outlines and the marker. Off by default everywhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outline {
+    #[default]
+    Off,
+    White,
+    Yellow,
+    Cyan,
+    Magenta,
+    Orange,
+    Green,
+}
+
+impl Outline {
+    pub const ALL: [Outline; 7] = [
+        Outline::Off,
+        Outline::White,
+        Outline::Yellow,
+        Outline::Cyan,
+        Outline::Magenta,
+        Outline::Orange,
+        Outline::Green,
+    ];
+    pub fn label(self) -> &'static str {
+        match self {
+            Outline::Off => "Off",
+            Outline::White => "White",
+            Outline::Yellow => "Yellow",
+            Outline::Cyan => "Cyan",
+            Outline::Magenta => "Magenta",
+            Outline::Orange => "Orange",
+            Outline::Green => "Green",
+        }
+    }
+    /// `0xRRGGBB`, or nothing when off.
+    pub fn rgb(self) -> Option<u32> {
+        Some(match self {
+            Outline::Off => return None,
+            Outline::White => 0xffffff,
+            Outline::Yellow => 0xffe000,
+            Outline::Cyan => 0x00e5ff,
+            Outline::Magenta => 0xff4dff,
+            Outline::Orange => 0xff9500,
+            Outline::Green => 0x5cff5c,
+        })
+    }
+}
+
+/// How much the game helps to aim ranged weapons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AimAssist {
+    Off,
+    /// What everybody has.
+    #[default]
+    Normal,
+    Strong,
+}
+
+impl AimAssist {
+    pub const ALL: [AimAssist; 3] = [AimAssist::Off, AimAssist::Normal, AimAssist::Strong];
+    pub fn label(self) -> &'static str {
+        match self {
+            AimAssist::Off => "Off",
+            AimAssist::Normal => "Normal",
+            AimAssist::Strong => "Strong",
+        }
+    }
+}
+
+/// Damage taken, percent of the normal amount.
+pub const DAMAGE: [u16; 5] = [100, 75, 50, 25, 10];
+/// Length of the timing windows, percent.
+pub const TIMING: [u16; 4] = [100, 150, 200, 300];
+/// Length of foes' wind-ups, percent (only while nobody else is in the zone).
+pub const WINDUPS: [u16; 3] = [100, 125, 150];
+/// Damage of hazards and falls, percent.
+pub const HAZARDS: [u16; 3] = [100, 50, 0];
+/// How long messages stay, percent.
+pub const NOTICES: [u16; 4] = [100, 150, 200, 300];
+/// Background dimming, percent.
+pub const DIMMING: [u16; 4] = [0, 25, 50, 75];
+/// Speed of the spoken menus, percent.
+pub const SPEECH_RATE: [u16; 6] = [50, 75, 100, 150, 200, 300];
+
+/// The value of `all` closest to `v`: files edited by hand, values that no longer exist.
+pub fn nearest(all: &[u16], v: u16) -> u16 {
+    all.iter()
+        .copied()
+        .min_by_key(|a| a.abs_diff(v))
+        .unwrap_or(v)
+}
+
+/// The sections of the Access page, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub enum Group {
+    #[default]
+    Presets,
+    Seeing,
+    Hearing,
+    Reading,
+    Hands,
+    Assist,
+    Motion,
+}
+
+impl Group {
+    pub const ALL: [Group; 7] = [
+        Group::Presets,
+        Group::Seeing,
+        Group::Hearing,
+        Group::Reading,
+        Group::Hands,
+        Group::Assist,
+        Group::Motion,
+    ];
+    pub fn title(self) -> &'static str {
+        match self {
+            Group::Presets => "Quick start",
+            Group::Seeing => "Seeing",
+            Group::Hearing => "Hearing",
+            Group::Reading => "Reading",
+            Group::Hands => "Hands",
+            Group::Assist => "Assist",
+            Group::Motion => "Motion, light",
+        }
+    }
+}
+
+/// One option: a row of the Access page.
+pub struct Opt {
+    /// Widget key and the name in logs.
+    pub id: &'static str,
+    pub group: Group,
+    pub label: &'static str,
+    /// One line, at most [`HELP_MAX`] characters.
+    pub help: &'static str,
+    pub value: fn(&Settings) -> String,
+    /// The next (`1`) or previous (`-1`) value.
+    pub step: fn(&mut Settings, i32),
+}
+
+/// Longest explanation (two rows under the options, in the large font too).
+pub const HELP_MAX: usize = 150;
+
+fn on_off(on: bool) -> String {
+    if on { "On" } else { "Off" }.to_owned()
+}
+
+fn cycle<T: Copy + PartialEq>(all: &[T], cur: &mut T, d: i32) {
+    let i = all.iter().position(|a| a == cur).unwrap_or(0) as i32;
+    *cur = all[(i + d).rem_euclid(all.len() as i32) as usize];
+}
+
+macro_rules! flag {
+    ($id:literal, $group:ident, $label:literal, $help:literal, $($f:ident).+) => {
+        Opt {
+            id: $id,
+            group: Group::$group,
+            label: $label,
+            help: $help,
+            value: |s| on_off(s.$($f).+),
+            step: |s, _| s.$($f).+ = !s.$($f).+,
+        }
+    };
+}
+
+macro_rules! percent {
+    ($id:literal, $group:ident, $label:literal, $help:literal, $f:ident, $all:ident) => {
+        Opt {
+            id: $id,
+            group: Group::$group,
+            label: $label,
+            help: $help,
+            value: |s| format!("{}%", s.access.$f),
+            step: |s, d| cycle(&$all, &mut s.access.$f, d),
+        }
+    };
+}
+
+macro_rules! hold {
+    ($id:literal, $label:literal, $help:literal, $f:ident) => {
+        Opt {
+            id: $id,
+            group: Group::Hands,
+            label: $label,
+            help: $help,
+            value: |s| s.access.$f.label().to_owned(),
+            step: |s, _| s.access.$f = s.access.$f.toggle(),
+        }
+    };
+}
+
+/// A strength in quarters of the usual amount.
+macro_rules! quarters {
+    ($id:literal, $label:literal, $help:literal, $f:ident) => {
+        Opt {
+            id: $id,
+            group: Group::Motion,
+            label: $label,
+            help: $help,
+            value: |s| format!("{:.0}%", s.gameplay.$f * 100.0),
+            step: |s, d| {
+                let mut n = (s.gameplay.$f * 4.0).round() as i32;
+                cycle(&[0, 1, 2, 3, 4], &mut n, d);
+                s.gameplay.$f = n as f32 / 4.0;
+            },
+        }
+    };
+}
+
+macro_rules! outline {
+    ($id:literal, $label:literal, $help:literal, $f:ident) => {
+        Opt {
+            id: $id,
+            group: Group::Seeing,
+            label: $label,
+            help: $help,
+            value: |s| s.access.$f.label().to_owned(),
+            step: |s, d| cycle(&Outline::ALL, &mut s.access.$f, d),
+        }
+    };
+}
+
+/// 0 normal, 1 large, 2 largest.
+pub fn text_size(s: &Settings) -> u8 {
+    match (s.video.large_text, s.access.largest_text) {
+        (false, _) => 0,
+        (true, false) => 1,
+        (true, true) => 2,
+    }
+}
+
+pub fn set_text_size(s: &mut Settings, n: u8) {
+    s.video.large_text = n > 0;
+    s.access.largest_text = n > 1;
+}
+
+/// Every option of the Access page. Order = order on the page.
+pub const OPTIONS: &[Opt] = &[
+    // -- seeing
+    flag!(
+        "contrast",
+        Seeing,
+        "High contrast",
+        "Dark, solid panels with white text, and a thicker frame around what is selected.",
+        access.high_contrast
+    ),
+    Opt {
+        id: "large_text",
+        group: Group::Seeing,
+        label: "Text size",
+        help: "Bigger letters in talk, quests, messages, tips and descriptions.",
+        value: |s| ["Normal", "Large", "Largest"][usize::from(text_size(s))].to_owned(),
+        step: |s, d| {
+            let n = (i32::from(text_size(s)) + d).rem_euclid(3) as u8;
+            set_text_size(s, n);
+        },
+    },
+    Opt {
+        id: "colorblind",
+        group: Group::Seeing,
+        label: "Status colours",
+        help: "Colours for good and bad. Blue and orange can be told apart with any colour vision.",
+        value: |s| {
+            if s.gameplay.colorblind {
+                "Blue / orange"
+            } else {
+                "Green / red"
+            }
+            .to_owned()
+        },
+        step: |s, _| s.gameplay.colorblind = !s.gameplay.colorblind,
+    },
+    outline!(
+        "outline_me",
+        "Outline: you",
+        "A coloured line around your character.",
+        outline_me
+    ),
+    outline!(
+        "outline_foes",
+        "Outline: foes",
+        "A coloured line around foes and what they throw.",
+        outline_foes
+    ),
+    outline!(
+        "outline_hazards",
+        "Outline: hazards",
+        "A coloured line around thorns, spikes, lava and other places that hurt.",
+        outline_hazards
+    ),
+    percent!(
+        "dim",
+        Seeing,
+        "Dim the background",
+        "Darkens the scenery behind the ground you stand on, so that people and foes stand out.",
+        dim_background,
+        DIMMING
+    ),
+    flag!(
+        "marker",
+        Seeing,
+        "Show where I am",
+        "An arrow over your character at all times.",
+        access.marker
+    ),
+    // -- hearing
+    Opt {
+        id: "captions",
+        group: Group::Hearing,
+        label: "Sound captions",
+        help: "Words for sounds, with where they come from. All: also what ordinary foes do.",
+        value: |s| {
+            match (s.access.captions, s.access.captions_all) {
+                (false, _) => "Off",
+                (true, false) => "Important",
+                (true, true) => "All",
+            }
+            .to_owned()
+        },
+        step: |s, d| {
+            let cur = match (s.access.captions, s.access.captions_all) {
+                (false, _) => 0,
+                (true, false) => 1,
+                (true, true) => 2,
+            };
+            let n = (cur + d).rem_euclid(3);
+            s.access.captions = n > 0;
+            s.access.captions_all = n > 1;
+        },
+    },
+    flag!(
+        "sound_cues",
+        Hearing,
+        "Sounds as signs",
+        "A sign at the edge of the screen points to dangers you could only hear.",
+        access.sound_cues
+    ),
+    flag!(
+        "mono",
+        Hearing,
+        "Mono sound",
+        "The same sound in both ears.",
+        access.mono
+    ),
+    // -- reading
+    flag!(
+        "plain_font",
+        Reading,
+        "Plain typeface",
+        "Smooth, plain letters in place of the pixel ones. Needs a window of 1280x720 or more.",
+        access.plain_font
+    ),
+    percent!(
+        "notice_time",
+        Reading,
+        "Messages stay",
+        "How long messages, tips, captions and what people say in passing stay on screen.",
+        notice_time,
+        NOTICES
+    ),
+    flag!(
+        "speech",
+        Reading,
+        "Read aloud",
+        "Speaks menus, talk, tips and messages with your system's voice.",
+        access.speech
+    ),
+    percent!(
+        "speech_rate",
+        Reading,
+        "Reading speed",
+        "How fast the voice speaks.",
+        speech_rate,
+        SPEECH_RATE
+    ),
+    // -- hands
+    flag!(
+        "hold_attack",
+        Hands,
+        "Hold to keep attacking",
+        "Holding Attack repeats it. The charged attack is then on its own button (Controls).",
+        access.hold_attack
+    ),
+    flag!(
+        "auto_run",
+        Hands,
+        "Keep running",
+        "Tap a direction to run on by yourself; tap it again, the other one or Down to stop.",
+        access.auto_run
+    ),
+    Opt {
+        id: "jump",
+        group: Group::Hands,
+        label: "Jump",
+        help: "Every jump goes as high as a held one.",
+        value: |s| match s.access.jump {
+            HoldMode::Hold => "Hold for higher".to_owned(),
+            HoldMode::Toggle => "Always full".to_owned(),
+        },
+        step: |s, _| s.access.jump = s.access.jump.toggle(),
+    },
+    hold!(
+        "aim",
+        "Aim (ranged)",
+        "Tap Aim to plant your feet and aim, tap it again to stop.",
+        aim
+    ),
+    hold!(
+        "ability_mod",
+        "Ability modifier",
+        "Gamepad: tap the modifier, then the ability's button. No need to hold both.",
+        ability_mod
+    ),
+    hold!(
+        "wheel",
+        "Ping wheel",
+        "Tap Ping to open its wheel and pick with a direction and a button.",
+        wheel
+    ),
+    Opt {
+        id: "revive_toggle",
+        group: Group::Hands,
+        label: "Revive",
+        help: "Tap once to start helping a fallen friend up; moving stops it.",
+        value: |s| {
+            if s.gameplay.revive_toggle {
+                HoldMode::Toggle
+            } else {
+                HoldMode::Hold
+            }
+            .label()
+            .to_owned()
+        },
+        step: |s, _| s.gameplay.revive_toggle = !s.gameplay.revive_toggle,
+    },
+    hold!(
+        "reel",
+        "Fishing reel",
+        "Tap Attack to start reeling, tap again to stop.",
+        reel
+    ),
+    // -- assist
+    percent!(
+        "damage",
+        Assist,
+        "Damage taken",
+        "How hard blows hit you. Only you; rewards stay the same.",
+        damage_taken,
+        DAMAGE
+    ),
+    percent!(
+        "hazards",
+        Assist,
+        "Hazards and falls",
+        "What thorns, lava and falling cost you. You are still put back on safe ground.",
+        hazards,
+        HAZARDS
+    ),
+    percent!(
+        "timing",
+        Assist,
+        "Time to react",
+        "Longer moments for dodging, deflecting, late jumps and the checks of your trades.",
+        timing,
+        TIMING
+    ),
+    percent!(
+        "windups",
+        Assist,
+        "Foes' wind-ups",
+        "Foes take longer to strike. While nobody else is in the zone, so no friend's fight changes.",
+        windups,
+        WINDUPS
+    ),
+    Opt {
+        id: "aim_assist",
+        group: Group::Assist,
+        label: "Aim help",
+        help: "How far shots are drawn towards the foe you aim at.",
+        value: |s| s.access.aim_assist.label().to_owned(),
+        step: |s, d| cycle(&AimAssist::ALL, &mut s.access.aim_assist, d),
+    },
+    // -- motion and light
+    flag!(
+        "calm",
+        Motion,
+        "Calm picture",
+        "One switch: no shaking, flashing, pulsing, flicker, drifting backdrop or warps.",
+        access.calm
+    ),
+    flag!(
+        "flash_limit",
+        Motion,
+        "Limit flashing",
+        "At most two flashes in any second, however busy the fight.",
+        access.flash_limit
+    ),
+    quarters!(
+        "shake",
+        "Screen shake",
+        "How much blows shake the picture.",
+        screen_shake
+    ),
+    quarters!(
+        "flashes",
+        "Flashes",
+        "How bright hits and bursts flash.",
+        flashes
+    ),
+    quarters!(
+        "hitstop",
+        "Hit-stop",
+        "The short freeze when a blow lands.",
+        hit_stop
+    ),
+];
+
+/// The option called `id`.
+pub fn option(id: &str) -> Option<&'static Opt> {
+    OPTIONS.iter().find(|o| o.id == id)
+}
+
+/// A group of options turned on together. Turning it off puts the same options back to their
+/// defaults and leaves everything else alone.
+pub struct Preset {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub help: &'static str,
+    pub on: fn(&mut Settings),
+}
+
+pub const PRESETS: &[Preset] = &[
+    Preset {
+        id: "see",
+        label: "Easier to see",
+        help: "High contrast, large text, blue and orange, outlines, a darker background, a marker.",
+        on: |s| {
+            s.access.high_contrast = true;
+            set_text_size(s, 1);
+            s.gameplay.colorblind = true;
+            s.access.outline_me = Outline::White;
+            s.access.outline_foes = Outline::Orange;
+            s.access.outline_hazards = Outline::Magenta;
+            s.access.dim_background = 50;
+            s.access.marker = true;
+        },
+    },
+    Preset {
+        id: "hear",
+        label: "Playing without sound",
+        help: "Captions for everything that matters, and signs at the edge for dangers out of sight.",
+        on: |s| {
+            s.access.captions = true;
+            s.access.captions_all = true;
+            s.access.sound_cues = true;
+        },
+    },
+    Preset {
+        id: "read",
+        label: "Easier to read",
+        help: "Large, plain letters, and messages that stay twice as long.",
+        on: |s| {
+            set_text_size(s, 1);
+            s.access.plain_font = true;
+            s.access.notice_time = 200;
+        },
+    },
+    Preset {
+        id: "speak",
+        label: "Read to me",
+        help: "Menus, talk, tips and messages are spoken; messages stay twice as long.",
+        on: |s| {
+            s.access.speech = true;
+            s.access.notice_time = 200;
+        },
+    },
+    Preset {
+        id: "hands",
+        label: "Easier on the hands",
+        help: "Taps instead of holds, one press to keep attacking and running, full jumps.",
+        on: |s| {
+            s.access.hold_attack = true;
+            s.access.auto_run = true;
+            s.access.jump = HoldMode::Toggle;
+            s.access.aim = HoldMode::Toggle;
+            s.access.ability_mod = HoldMode::Toggle;
+            s.access.wheel = HoldMode::Toggle;
+            s.access.reel = HoldMode::Toggle;
+            s.gameplay.revive_toggle = true;
+        },
+    },
+    Preset {
+        id: "time",
+        label: "More time to react",
+        help: "Half damage, twice the time to dodge and deflect, slower foes when alone, aim help.",
+        on: |s| {
+            s.access.damage_taken = 50;
+            s.access.hazards = 50;
+            s.access.timing = 200;
+            s.access.windups = 150;
+            s.access.aim_assist = AimAssist::Strong;
+        },
+    },
+    Preset {
+        id: "calm",
+        label: "Calm picture",
+        help: "No shaking, flashing, pulsing, flicker, drifting backdrop or warps.",
+        on: |s| {
+            s.access.calm = true;
+            s.access.flash_limit = true;
+        },
+    },
+];
+
+/// The options a preset sets, by id.
+pub fn preset_options(p: &Preset) -> impl Iterator<Item = &'static Opt> {
+    let base = Settings::default();
+    let mut with = base.clone();
+    (p.on)(&mut with);
+    OPTIONS
+        .iter()
+        .filter(move |o| (o.value)(&with) != (o.value)(&base))
+}
+
+/// Whether every option of the preset is as the preset sets it.
+pub fn preset_on(p: &Preset, s: &Settings) -> bool {
+    let mut with = Settings::default();
+    (p.on)(&mut with);
+    preset_options(p).all(|o| (o.value)(&with) == (o.value)(s))
+}
+
+pub fn set_preset(p: &Preset, s: &mut Settings, on: bool) {
+    if on {
+        (p.on)(s);
+        return;
+    }
+    // Back to the default, one step at a time: what another preset that is on also wants stays.
+    let kept: Vec<&'static str> = PRESETS
+        .iter()
+        .filter(|q| q.id != p.id && preset_on(q, s))
+        .flat_map(|q| preset_options(q).map(|o| o.id))
+        .collect();
+    let base = Settings::default();
+    for o in preset_options(p).filter(|o| !kept.contains(&o.id)) {
+        let want = (o.value)(&base);
+        for _ in 0..16 {
+            if (o.value)(s) == want {
+                break;
+            }
+            (o.step)(s, 1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_option_says_what_it_does_and_steps_through_its_values() {
+        let mut seen = std::collections::HashSet::new();
+        for o in OPTIONS {
+            assert!(seen.insert(o.id), "{} twice", o.id);
+            assert!(!o.help.is_empty() && o.help.len() <= HELP_MAX, "{}", o.id);
+            assert!(o.help.ends_with('.'), "{}: a sentence", o.id);
+            assert!(o.label.len() <= 26, "{}: {}", o.id, o.label);
+            let start = Settings::default();
+            let first = (o.value)(&start);
+            // Forwards through every value and back to the first; backwards too.
+            for d in [1, -1] {
+                let mut s = start.clone();
+                let mut values = vec![first.clone()];
+                loop {
+                    (o.step)(&mut s, d);
+                    let v = (o.value)(&s);
+                    if v == first {
+                        break;
+                    }
+                    assert!(!values.contains(&v), "{}: {v} twice", o.id);
+                    values.push(v);
+                }
+                assert!(values.len() >= 2, "{}", o.id);
+            }
+        }
+    }
+
+    #[test]
+    fn options_survive_the_file() {
+        for o in OPTIONS {
+            let mut s = Settings::default();
+            (o.step)(&mut s, 1);
+            let back = Settings::from_json(&s.merge_into_json("{}"));
+            assert_eq!(back, s, "{}", o.id);
+        }
+    }
+
+    #[test]
+    fn presets_turn_on_and_off_and_leave_the_rest_alone() {
+        for p in PRESETS {
+            assert!(
+                p.help.len() <= HELP_MAX && p.help.ends_with('.'),
+                "{}",
+                p.id
+            );
+            assert!(preset_options(p).count() >= 2, "{}", p.id);
+            let mut s = Settings::default();
+            assert!(!preset_on(p, &s), "{} is on by default", p.id);
+            s.gameplay.hints = false;
+            s.input.vibration = 0.2;
+            let before = s.clone();
+            set_preset(p, &mut s, true);
+            assert!(preset_on(p, &s), "{}", p.id);
+            set_preset(p, &mut s, false);
+            assert_eq!(s, before, "{}", p.id);
+        }
+        // Two presets that share an option: turning one off keeps the other whole.
+        let of = |id: &str| PRESETS.iter().find(|p| p.id == id).unwrap();
+        let mut s = Settings::default();
+        set_preset(of("see"), &mut s, true);
+        set_preset(of("read"), &mut s, true);
+        set_preset(of("see"), &mut s, false);
+        assert!(preset_on(of("read"), &s));
+        assert!(!s.access.high_contrast);
+    }
+}
