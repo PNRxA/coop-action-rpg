@@ -111,6 +111,8 @@ cloth), but the **solid mass must match it**, and an attack must not hurt where 
   way, a lit shrine has a flame).
 - Interactive things are brighter, warmer and outlined; scenery is dull and quiet. If a decoration
   looks like it can be picked up, calm it down.
+- Only a thing that knows a direction may be shaped like an arrow (a conveyor: the engine mirrors it).
+  A signpost carries text, not a direction: a notice square to the reader, no arrow tip, no tail.
 
 ## 8. Depth: play layer and backdrop
 

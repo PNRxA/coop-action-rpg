@@ -411,24 +411,34 @@ def crate(f=0):
 
 
 # --- signpost and lever ----------------------------------------------------------------------
+def writing(s, col):
+    """Three centred lines of words on a sign's face, the last one short: something to read, no way to go."""
+    for y, *words in ((11, (8, 13), (15, 23)), (14, (8, 16), (18, 23)), (17, (11, 14), (16, 20))):
+        for x0, x1 in words:
+            s.put(s.rect(x0, y, x1, y), col)
+
+
 def signpost():
-    """One big arrow board on a post: two calm planks, two carved lines."""
+    """A framed notice on a post, square to the reader (signs carry no direction): moss on its corners."""
     s = Spr(32)
-    post = s.rect(13, 6, 18, 31)
+    post = s.rect(13, 5, 18, 31)
     ring(s, post)
     s.put(post, WOOD[2])
-    s.put(s.rect(13, 6, 14, 31), WOOD[1])
-    s.put(s.rect(17, 6, 18, 31), WOOD[3])
-    s.put(s.rect(14, 6, 18, 6), WOOD[4])
-    board = s.poly([(2, 9), (23, 9), (30, 15), (23, 21), (2, 21), (3.4, 15)])
+    s.put(s.rect(13, 5, 14, 31), WOOD[1])
+    s.put(s.rect(17, 5, 18, 31), WOOD[3])
+    s.put(s.rect(14, 5, 18, 5), WOOD[4])
+    board = s.rect(3, 8, 28, 20) | s.rect(4, 7, 27, 21)
     ring(s, board)
-    s.put(board, WOOD[3])
-    s.put(board & s.rect(0, 0, 31, 14), WOOD[4])
-    s.put(board & s.rect(0, 0, 31, 9), WOOD_HI)
-    s.put(board & s.rect(0, 15, 31, 15), WOOD[1])
-    s.put(board & s.rect(0, 20, 31, 20), WOOD[2])
-    s.put(s.rect(7, 12, 20, 12) | s.rect(7, 18, 16, 18), WOOD[1])
-    s.stamp(["..dddd..", "ccccccc.", "cbbbbbb.", "bbb.bb.."], 2, 8, MK)
+    s.put(board, WOOD[2])
+    s.put(board & s.rect(0, 0, 31, 7), WOOD[4])
+    s.put(board & s.rect(27, 8, 31, 20), WOOD[3])
+    s.put(board & s.rect(0, 20, 31, 21), WOOD[1])
+    s.put(s.rect(5, 9, 26, 19), WOOD[4])
+    s.put(s.rect(5, 9, 26, 9), WOOD_HI)
+    s.put(s.rect(5, 19, 26, 19), WOOD[3])
+    writing(s, WOOD[0])
+    s.stamp([".dddd..", "ccccccd", "cbb.bc.", "bb.....", "b......"], 2, 6, MK)
+    s.stamp(["..ddd.", "dcccccc", "..b.bbc", ".....bb"], 23, 6, MK)
     s.stamp(["..c......", ".cc....c.", ".bcc..cc.", "bbcc.ccbb"], 7, 28, MK)
     s.stamp([".c..", "cc..", "bcb."], 19, 29, MK)
     return calm(s)

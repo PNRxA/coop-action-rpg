@@ -86,7 +86,7 @@ through it). The validator fails if no floor is found.
 | — | moving platform: travels `dx`,`dy` tiles and back | `platform <dx> <dy> [speed px/s]` |
 | — | resource node (`professions.json` `nodes`): every player harvests their own copy; `rich` = always rich | `node <kind> [rich]` |
 | — | production station: `kitchen`, `still` or `campfire` (Up = its station screen) | `station <id>` |
-| — | signpost with text (`\n` = new line) | `sign <text>` |
+| — | signpost with text (`\n` = new line); it is drawn as a plain notice that points nowhere, so name the way in the text | `sign <text>` |
 | — | named NPC (`data/npcs.json` id), standing on the bottom of its cell; shown when its `appear` condition for this zone holds for the character (rescued NPCs move into the hub); Up = talk ([QUESTS.md](QUESTS.md)) | `npc <id>` (usually `place <x> <y> npc <id>`) |
 | `"` `,` `v` `l` `m` `*` `r` `k` | decorations: grass, rocks, vine, lantern, mushrooms, crystal, roots, skull | `deco <name>` |
 
