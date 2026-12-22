@@ -133,8 +133,8 @@ keyboard and gamepad navigable (Esc / B backs out), and pause the game only in s
   (short blade), Crescent Wave (long blade), Earthsplitter shockwaves (hammer), Lunge (spear),
   Venomed Edge (dagger), Cleaving Whirl (axe), Ember Burst (staff), Reaping Arc lifesteal
   (scythe).
-- **Ranged weapons** shoot from a small quiver that refills by itself; the last shot in it is the
-  finisher. Bow: light arrows, better in the air or out of a dash, a dash hands one back; full
+- **Ranged weapons** shoot from a small quiver that refills by itself; the last shot of one that
+  was full is the finisher (so: volley, move, volley). Bow: light arrows, better in the air or out of a dash, a dash hands one back; full
   draw **Fantail** (three at once). Arbalest: one heavy bolt, better from afar, cranked faster
   standing still; full draw **Throughbolt** (pierces, staggers). Sling: stones that skip off walls
   and floors, harder each time, and come back if they skipped before they hit; full draw
