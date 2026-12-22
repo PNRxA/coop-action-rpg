@@ -1164,6 +1164,45 @@ mod tests {
         assert!(b.duplicates().is_empty());
     }
 
+    /// Notes share their keys with play, and changing one set leaves the other alone.
+    #[test]
+    fn note_keys_and_play_keys_do_not_get_in_each_others_way() {
+        let mut b = Bindings::default();
+        assert!(b.duplicates().is_empty());
+        let slash = b.get("attack").unwrap().clone();
+        assert_eq!(b.get("note_14").unwrap().keys[0], Some(Bind::key(ch('J'))));
+        assert_eq!(slash.keys[0], Some(Bind::key(ch('J'))));
+        // A note onto another note's key: they swap, the slash keeps its J.
+        let r = b.assign("note_1", 0, Bind::key(ch('J'))).unwrap();
+        assert!(matches!(
+            r,
+            Assigned::Swapped {
+                other: "note_14",
+                ..
+            }
+        ));
+        assert_eq!(b.get("attack").unwrap(), &slash);
+        // A play key onto a note's key takes nothing from the note.
+        b.assign("ping", 0, Bind::key(ch('Y'))).unwrap();
+        assert_eq!(b.get("note_20").unwrap().keys[0], Some(Bind::key(ch('Y'))));
+        assert!(b.duplicates().is_empty());
+        let again = Bindings::from_json(&b.to_json());
+        assert_eq!(again, b);
+        // Taking an instrument out is an action of play.
+        assert_eq!(set_of("instrument"), Set::Play);
+        b.reset_action("note_1");
+        assert_eq!(b.get("attack").unwrap(), &slash);
+    }
+
+    /// Settings from before the instruments: their keys are there, and none is taken from play.
+    #[test]
+    fn old_settings_get_the_note_keys() {
+        let mut old = Bindings::default().to_json();
+        let m = old.as_object_mut().unwrap();
+        m.retain(|k, _| set_of(k) == Set::Play && k != "instrument");
+        assert_eq!(Bindings::from_json(&old), Bindings::default());
+    }
+
     #[test]
     fn assigning_into_an_empty_slot_takes_the_input_away() {
         let mut b = Bindings::default();

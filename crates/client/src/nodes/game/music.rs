@@ -23,7 +23,7 @@ use crate::nodes::music_fx::NotesInAir;
 use crate::nodes::music_hud::{self, MusicHud};
 use crate::nodes::music_input::{Act, MusicInput};
 use crate::nodes::music_voices::{self, MusicVoices, Who};
-use crate::nodes::{audio, now_secs, prefs};
+use crate::nodes::{audio, display, now_secs, prefs};
 
 /// Half a physics tick: what is due sooner than the next one starts now.
 const HALF_TICK: f64 = 1.0 / 120.0;
@@ -159,6 +159,16 @@ impl MusicSession {
         }
         self.input.queue_free();
         self.voices.queue_free();
+    }
+
+    /// The canvas layer of the HUD (the tune book hangs on it).
+    pub(super) fn layer(&self) -> Gd<CanvasLayer> {
+        self.layer.clone()
+    }
+
+    /// What is wrong with the strip's drawn text (the UI tour).
+    pub(super) fn strip_issues(&self) -> Vec<String> {
+        self.hud.as_ref().map_or_else(Vec::new, MusicHud::issues)
     }
 
     /// The instrument in our hands.
@@ -1107,10 +1117,21 @@ impl Game {
             .hud
             .take()
             .unwrap_or_else(|| MusicHud::new(&mut s.music.layer));
+        // (As `display::tip_and`: the world view's place in the UI's own units.)
+        let feet = {
+            let f = s.player.bind().feet();
+            let l = display::current();
+            let at = display::world_viewport()
+                .map_or(Transform2D::IDENTITY, |v| v.get_canvas_transform())
+                * Vector2::new(f.x, f.y);
+            (at + Vector2::new(l.origin.0 - l.ui_origin.0, l.origin.1 - l.ui_origin.1))
+                / l.ui_layer_scale
+        };
         let m = &s.music;
         let i = m.input.bind();
         let view = music_hud::View {
             inst,
+            feet,
             mode: i.mode,
             held: i.held(),
             shift: i.shift(),

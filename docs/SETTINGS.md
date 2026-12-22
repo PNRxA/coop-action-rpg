@@ -71,6 +71,12 @@ first-time hints (unchanged; see [UI.md](UI.md)).
 commands are refused. `--no-dev-tools` turns them off for one run whatever this says. Set with
 real input by the smoke stage `dev-ui`.
 
+## Audio (`audio`, `music`)
+
+A volume per bus; *Players' music* is other players' instruments. **Others' instruments** (On / Off), **Beat
+pulse** (On / Off: the knock of the shared beat, the lamps stay) and the muted players are
+`music.others`, `music.pulse`, `music.muted` ([INSTRUMENTS.md](INSTRUMENTS.md#courtesy)).
+
 ## Access (`access`; status colours and revive stay in `gameplay` for old files)
 
 | Option | Values | Notes |

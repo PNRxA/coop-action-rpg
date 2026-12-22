@@ -185,6 +185,84 @@ pub fn claim_earned(c: &mut crate::logic::character::Character) -> Vec<String> {
     got
 }
 
+/// Something of Jory's pack.
+#[derive(Debug, Clone, Copy)]
+pub enum Ware {
+    Instrument(Instrument),
+    Sheet(&'static super::tunes::Tune),
+}
+
+impl PartialEq for Ware {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Ware::Instrument(a), Ware::Instrument(b)) => a == b,
+            (Ware::Sheet(a), Ware::Sheet(b)) => a.id == b.id,
+            _ => false,
+        }
+    }
+}
+
+impl Ware {
+    pub fn owned(self, m: &super::MusicSave) -> bool {
+        match self {
+            Ware::Instrument(i) => m.has(i),
+            Ware::Sheet(t) => m.sheets.contains(&t.id),
+        }
+    }
+}
+
+/// What Jory sells and for how much: instruments, then sheets, the cheapest first.
+pub fn shelf() -> Vec<(Ware, u32)> {
+    let s = sources();
+    let price = |src: &Source| match src {
+        Source::Shelf { price } => Some(*price),
+        _ => None,
+    };
+    let inst = s
+        .instruments
+        .iter()
+        .filter_map(|(k, src)| Some((Ware::Instrument(Instrument::from_key(k)?), price(src)?)));
+    let sheets = s
+        .sheets
+        .iter()
+        .filter_map(|(k, src)| Some((Ware::Sheet(super::tunes::by_id(k)?), price(src)?)));
+    let mut v: Vec<(Ware, u32)> = inst.chain(sheets).collect();
+    v.sort_by_key(|(w, p)| (matches!(w, Ware::Sheet(_)), *p));
+    v
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BuyError {
+    NotForSale,
+    Owned,
+    /// So many coins short.
+    Short(u32),
+}
+
+/// Buys `ware` from Jory; returns the price paid. Nothing changes when it can't be had.
+pub fn buy(ware: Ware, music: &mut super::MusicSave, coins: &mut u32) -> Result<u32, BuyError> {
+    let price = shelf()
+        .into_iter()
+        .find(|(w, _)| *w == ware)
+        .ok_or(BuyError::NotForSale)?
+        .1;
+    if ware.owned(music) {
+        return Err(BuyError::Owned);
+    }
+    if *coins < price {
+        return Err(BuyError::Short(price - *coins));
+    }
+    let given = match ware {
+        Ware::Instrument(i) => music.give(i),
+        Ware::Sheet(t) => music.give_sheet(&t.id),
+    };
+    if !given {
+        return Err(BuyError::NotForSale);
+    }
+    *coins -= price;
+    Ok(price)
+}
+
 pub const SOURCES_EMBEDDED: &str = include_str!("../../../../../godot/data/music.json");
 
 pub fn sources() -> &'static Sources {
@@ -228,6 +306,32 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn jory_gives_nothing_away_and_loses_nothing() {
+        let shelf = shelf();
+        assert!(shelf.len() >= 2);
+        for (w, price) in shelf {
+            let (mut m, mut coins) = (crate::logic::music::MusicSave::default(), price - 1);
+            assert_eq!(buy(w, &mut m, &mut coins), Err(BuyError::Short(1)));
+            assert!(!w.owned(&m) && coins == price - 1);
+            coins = price + 7;
+            assert_eq!(buy(w, &mut m, &mut coins), Ok(price));
+            assert!(w.owned(&m) && coins == 7);
+            coins = 5000;
+            assert_eq!(buy(w, &mut m, &mut coins), Err(BuyError::Owned));
+            assert_eq!(coins, 5000);
+        }
+        // What comes with a quest is not for sale.
+        let (mut m, mut coins) = (crate::logic::music::MusicSave::default(), 5000);
+        for w in [
+            Ware::Instrument(Instrument::Whistle),
+            Ware::Sheet(crate::logic::music::tunes::by_id("wick_trims_the_flame").unwrap()),
+        ] {
+            assert_eq!(buy(w, &mut m, &mut coins), Err(BuyError::NotForSale));
+        }
+        assert_eq!((m, coins), (Default::default(), 5000));
     }
 
     #[test]

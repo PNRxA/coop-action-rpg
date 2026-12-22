@@ -7,6 +7,8 @@
 //!   `--music-wait=SECS` before it starts, `--music-hold` ends on a note it never lets go of,
 //!   `--music-give-tune` records what it plays and gives it to the first other player,
 //!   `--music-quit=SECS` leaves that long after the last note.
+//! - `--music-watch`: twice a second, what sounds here; `--music-mute=Name`: a player not to hear.
+//! - `--netsim=60,80`: simulated latency and jitter from the start (`netsim` of the console).
 //! - `--music-log`: every note played and heard with the machine's clock, for timing.
 //! - `--music-sound`: play the voices whatever the audio driver (sound measurements).
 
@@ -49,11 +51,18 @@ pub(super) struct MusicTest {
     give: Option<String>,
     bot: Option<Bot>,
     since: Option<f64>,
+    watch: Option<f64>,
 }
 
 impl MusicTest {
     pub fn from_args() -> Self {
         let num = |k: &str| arg_value(k).and_then(|v| v.parse::<f64>().ok());
+        // (Before the connection is made, so that every message goes the slow way.)
+        if let Some(v) = arg_value("--netsim") {
+            let mut v = v.split(',').map(|x| x.parse().unwrap_or(0));
+            let (ms, jitter) = (v.next().unwrap_or(0), v.next().unwrap_or(0));
+            crate::net::set_conditions(crate::logic::dev::netsim::Conditions::new(ms, jitter, 0));
+        }
         Self {
             log: arg_given("--music-log"),
             give: arg_value("--music-give"),
@@ -74,6 +83,7 @@ impl MusicTest {
                 ended: None,
             }),
             since: None,
+            watch: arg_given("--music-watch").then_some(0.0),
         }
     }
 
@@ -133,6 +143,15 @@ impl Game {
             for t in tunes::tunes() {
                 self.character.music.give_sheet(&t.id);
             }
+        }
+        if first && let Some(name) = arg_value("--music-mute") {
+            prefs::update_unsaved(|s| s.music.set_muted(&name, true));
+        }
+        if let Some(t) = &mut s.music.test.watch
+            && now > *t
+        {
+            *t = now + 0.5;
+            godot_print!("[music-test] now {}", Self::music_line(s));
         }
         let Some(mut b) = s.music.test.bot.take() else {
             return;

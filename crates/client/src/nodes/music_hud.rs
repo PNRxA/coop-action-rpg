@@ -16,6 +16,7 @@ use super::hud::ABILITY_HOST;
 use super::music_input::MusicInput;
 use super::{display, glyphs, music_fx, prefs, theme};
 use crate::logic::bindings::{Bind, Device};
+use crate::logic::display::EDGE;
 use crate::logic::music::beat::{BAR, TEMPI};
 use crate::logic::music::scale::{self, Button, KEYS, PADS, ROW, Shift};
 use crate::logic::music::tunes::{Finished, Guide, Pace, Tune};
@@ -50,6 +51,8 @@ const LAMP_W: f32 = 12.0;
 pub struct View<'a> {
     pub inst: Instrument,
     pub mode: Mode,
+    /// Our feet in the UI's 640x360 coordinates.
+    pub feet: Vector2,
     /// Notes whose keys are down.
     pub held: Vec<u8>,
     /// Sharp / octave held.
@@ -157,8 +160,7 @@ impl IControl for StripPaint {
                 Op::Fill(r, c) => b.draw_rect(*r, *c),
                 Op::Frame(r, c) => {
                     let (p, s) = (r.position, r.size);
-                    let mut bar =
-                        |x, y, w, h| b.draw_rect(Rect2::from_components(x, y, w, h), *c);
+                    let mut bar = |x, y, w, h| b.draw_rect(Rect2::from_components(x, y, w, h), *c);
                     bar(p.x, p.y, s.x, 1.0);
                     bar(p.x, p.y + s.y - 1.0, s.x, 1.0);
                     bar(p.x, p.y + 1.0, 1.0, s.y - 2.0);
@@ -221,6 +223,8 @@ struct Still {
     /// Bindings, device, text size, contrast.
     epoch: u32,
     scale: f32,
+    /// It would cover us in the middle: at the right edge.
+    aside: bool,
     tempo: u8,
     /// Tune, notes played, note to play now, beats until it starts.
     tune: Option<(&'static str, usize, Option<usize>, i32)>,
@@ -387,17 +391,24 @@ impl MusicHud {
 
     pub fn update(&mut self, v: &View, dt: f32) {
         let next = v.guide.and_then(next_note);
+        let scale = display::ui_scale();
         let now = Still {
+            aside: covers(v.feet, scale),
             inst: v.inst,
             mode: v.mode,
             shift: v.shift,
             pad: prefs::prompt_device() == Device::Gamepad,
             epoch: prefs::epoch(),
-            scale: display::ui_scale(),
+            scale,
             tempo: v.tempo,
-            tune: v
-                .guide
-                .map(|g| (g.tune.id.as_str(), g.hits, next, (-g.at).ceil() as i32)),
+            tune: v.guide.map(|g| {
+                (
+                    g.tune.id.as_str(),
+                    g.hits,
+                    next,
+                    (-g.at).max(0.0).ceil() as i32,
+                )
+            }),
             result: v.result,
             recording: v.recording.map(|r| r as u32),
             playing_back: v.playing_back,
@@ -611,10 +622,13 @@ impl MusicHud {
         let middle = (display_w() - OUTER_W) / 2.0;
         let half = display_w() / 2.0;
         let clear = half - (half - FEED_END * s.scale - 2.0) / s.scale;
-        self.root.set_position(Vector2::new(
-            middle.max(clear).round(),
-            360.0 - BOTTOM - size.y,
-        ));
+        let x = if s.aside {
+            display_w() - EDGE - OUTER_W
+        } else {
+            middle.max(clear).round()
+        };
+        self.root
+            .set_position(Vector2::new(x, 360.0 - BOTTOM - size.y));
         StripPaint::show(&mut self.still, ops, &self.face);
     }
 
@@ -844,10 +858,7 @@ impl MusicHud {
                 (mid(kw), Vector2::ZERO)
             } else {
                 let x = mid(kw + 2.0 + nw).max(1.0);
-                (
-                    x,
-                    Vector2::new(x + kw + 2.0, ((rh - face.h) / 2.0).ceil()),
-                )
+                (x, Vector2::new(x + kw + 2.0, ((rh - face.h) / 2.0).ceil()))
             };
             let cap = Rect2::new(
                 rect.position + Vector2::new(cap_x, 0.0),
@@ -961,7 +972,10 @@ impl MusicHud {
         let off = g.at - self.at;
         self.at = if g.pace == Pace::Waiting && off > 0.0 && off < 8.0 {
             // (Quick enough to be there for the next note.)
-            self.at + (off * f64::from(1.0 - (-dt * 14.0).exp())).max(0.004).min(off)
+            self.at
+                + (off * f64::from(1.0 - (-dt * 14.0).exp()))
+                    .max(0.004)
+                    .min(off)
         } else {
             g.at
         };
@@ -979,11 +993,7 @@ impl MusicHud {
                 let icon = if on { ICON_BEAT_ON } else { ICON_BEAT_OFF };
                 self.icon(&mut ops, icon, p, Color::from_rgb(tint, tint, tint));
                 if i == 0 {
-                    let c = if on {
-                        theme::COL_HOT
-                    } else {
-                        theme::COL_BRASS
-                    };
+                    let c = if on { theme::COL_HOT } else { theme::COL_BRASS };
                     let r = Rect2::from_components(p.x + 4.0, p.y + 15.0, 8.0, 1.0);
                     ops.push(Op::Fill(r, c));
                 }
@@ -1108,6 +1118,17 @@ impl MusicHud {
     }
 }
 
+/// Would the strip (with a tune on it, so that opening one moves nothing) lie over somebody
+/// standing at `feet`, and not at the right edge?
+fn covers(feet: Vector2, scale: f32) -> bool {
+    const TALLEST: f32 = 126.0;
+    const BODY: f32 = 18.0;
+    let top = 360.0 - BOTTOM - TALLEST * scale;
+    let right = display_w() - EDGE - OUTER_W * scale;
+    let half = display_w() / 2.0;
+    feet.y > top && (feet.x - half).abs() < OUTER_W / 2.0 * scale + BODY && feet.x + BODY < right
+}
+
 fn display_w() -> f32 {
     crate::logic::display::VIEW_W
 }
@@ -1126,4 +1147,19 @@ fn whole(t: Gd<Texture2D>, at: Vector2) -> Op {
 /// The first note still to be played this time.
 fn next_note(g: &Guide) -> Option<usize> {
     (g.next..g.tune.len()).find(|i| !g.played(*i))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_steps_aside_only_where_that_helps() {
+        let at = |x, y, f| covers(Vector2::new(x, y), f);
+        assert!(at(310.0, 285.0, 1.0), "in the middle, low in the view");
+        assert!(!at(310.0, 200.0, 1.0), "above it");
+        assert!(!at(500.0, 285.0, 1.0), "beside it");
+        assert!(!at(400.0, 285.0, 1.0), "the right edge covers them too");
+        assert!(!at(310.0, 285.0, 1.5), "no room at 150 %");
+    }
 }

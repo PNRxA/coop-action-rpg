@@ -1003,7 +1003,7 @@ impl Game {
         let ui_now = self.menu_is_open()
             || s.quests.dialogue_open()
             || s.lodging.captures_input()
-            || s.music.captures_input()
+            || s.music.captures_input() && s.social.chat.is_none()
             || s.zone.overlay_open()
             || s.coop.captures_input()
             // (An event's results panel only keeps its closing Enter from opening the chat.)

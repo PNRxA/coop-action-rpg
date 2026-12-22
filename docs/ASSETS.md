@@ -47,6 +47,11 @@ godot/assets/
     music/                    loops (.ogg)
 ```
 
+`instruments/` holds what players play ([INSTRUMENTS.md](INSTRUMENTS.md)): `held*.png` and `hands.png` (48x48
+cells on the doll's anchor, a row per instrument, shown over an existing row of the doll as
+`instruments.json` says; hands in the skin's colour), `icons.png`, `notes.png`. Samples:
+`audio/instruments/`.
+
 ## Paper-doll characters (final)
 
 ### Sheet layout
