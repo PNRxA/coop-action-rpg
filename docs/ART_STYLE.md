@@ -199,8 +199,9 @@ instead. Glow shapes are flat tones; halos are drawn by the engine.
   the game swaps the two cells several times a second.
 - **Sprite**: the player's proportions (head 11 px wide, two dark 1x2 eyes, big hands and boots).
   `idle` breathes by 1 px with the head a beat late (`beat`), `talk` has a gesture of its own.
-- World sprites are lifted out of the dark by the hit-flash shader and stand in lantern light: keep
-  most of a person in the middle tones, or they wash out beside the shrine.
+- People use `fx::person_material()`: the hit-flash shader lifts them out of the dark, and they take
+  only a share of the lamps around them (`lamp_share`), or the hub's overlapping lights bleach
+  them. Still keep most of a person in the middle tones.
 
 ## 13. How to draw and ship a sheet
 

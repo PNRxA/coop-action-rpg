@@ -405,7 +405,7 @@ impl Game {
             let mut sprite = SheetSprite::new(NPCS_MANIFEST, &def.sprite, "idle");
             if let Some(sp) = &mut sprite {
                 // Like players: the hit-flash shader lifts them out of the biome's darkness.
-                sp.sprite.set_material(&crate::nodes::fx::flash_material());
+                sp.sprite.set_material(&crate::nodes::fx::person_material());
                 node.add_child(&sp.sprite);
             } else {
                 godot_warn!("[quest] npc sheet `{}` missing", def.sprite);

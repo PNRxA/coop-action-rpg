@@ -412,6 +412,10 @@ impl ZoneProps {
         if sprite.is_none() {
             godot_warn!("prop sheet `{key}` missing; {} has no visual", o.id);
         }
+        if let (ObjKind::Merchant, Some(sp)) = (&o.kind, &mut sprite) {
+            // Pell is a person, not furniture: lit like the other NPCs.
+            sp.sprite.set_material(&super::fx::person_material());
+        }
         if let Some(row) = surround_row(&o.kind, biome)
             && let Some(def) = sheets.get("door_surround")
             && def.animations.contains_key(row)
