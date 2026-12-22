@@ -416,5 +416,376 @@ def slagwife_frames():
     return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
 
 
-ENEMIES = {"grist": rows(grist_frames), "slagwife": rows(slagwife_frames)}
+# --- Wheeze (80x64, box 40x36 at x 38) -----------------------------------------------------------
+PLANK = dict(zip(range(1, 7), K.ramp("22141f", "3d2630", "5f3d38", "8a5d44", "b58a5c", "dcbc84")))
+
+
+def paw(p, top, foot, near, toe=0.0):
+    r = HIDE if near else dim(HIDE)
+    ank = (foot[0] - 0.6, foot[1] - 3)
+    p.limb(top, ank, 3.9, 2.8, r)
+    m = p.poly(local(foot, toe)((-4, 0), (-3.6, -3.4), (-1, -4.6), (3, -3.6), (5, -1.6), (5.2, 0)))
+    p.plate(m, r, 4, 1, 1)
+    for u in (1.4, 4.2):
+        c = p.poly(local(foot, toe)((u - 1.0, -1.8), (u + 1.0, -1.8), (u + 1.6, 0), (u - 0.2, 0)))
+        p.put(c, BONE[4 if near else 3])
+
+
+def wheeze(x=38, lift=0.0, deg=0.0, gape=20.0, folds=5, head=(0, 0, 0), jaw=0.0, feet=((-15, 0), (-9, 0), (9, 0), (14, 0)), toes=(0, 0, 0, 0), eye=1, heat=0.0,
+           flash=0.0, wind=None, bulge=0.0, torn=0, f=0, tag="", ear=0.0):
+    """gape: how far the bellows stand open at the back; deg: the whole body tipped (- = nose up); jaw: the nozzle's
+    two halves apart; heat: fire at its throat; wind: frame of the blast in front of it."""
+    p = F(80, 64)
+    q = local((x, FL - 9 - lift), deg)
+    ft = [(x + a, FL - b) for a, b in feet]
+    paw(p, q((-9, -1))[0], ft[1], False, toes[1])
+    paw(p, q((13, -2))[0], ft[3], False, toes[3])
+    # boards and pleats fan out from the hinge
+    hinge = q((14, -5))[0]
+    a0 = 180 + deg - 1.5                                             # the lower board, seen from the hinge
+    a1 = a0 + 5 + math.degrees(math.atan2(gape, 36))
+    at = lambda r, a: K.polar(*hinge, r, a)                         # noqa: E731
+    pts, cuts = [], []
+    n = folds * 2
+    for i in range(n + 1):
+        a = a0 + (a1 - a0) * i / n
+        r = (32.4 if i % 2 == 0 else 36.4) + (0.8 + 1.4 * bulge) * K.sin(math.pi * i / n)
+        pts.append(at(r, a))
+        cuts.append(a)
+    m = p.poly([hinge, *pts])
+    p.ring(m)
+    p.put(m, CLOTH[3])
+    for i in range(n):
+        k = p.poly([hinge, pts[i], pts[i + 1]]) & m
+        up = i / n                                                   # 0 low .. 1 high
+        if i % 2 == 0:                                               # the underside of a fold
+            p.put(k, CLOTH[2])
+        else:
+            p.put(k, CLOTH[3] if up < 0.34 else CLOTH[4])
+    for i in range(1, n, 2):                                         # each ridge: a rib, lit on top
+        a, b = pts[i], at(15 if folds > 3 else 20, cuts[i])
+        p.put(p.line(a, b) & m, CLOTH[6] if i > n * 0.6 else CLOTH[5])
+    for i in range(2, n, 2):
+        p.put(p.line(pts[i], at(12, cuts[i])) & m, CLOTH[1])
+    if torn:
+        for i, r in ((3, 26), (6, 22), (7, 30))[:torn]:
+            c = at(r, cuts[min(i, n)])
+            t = p.poly([(c[0] - 5, c[1] + 1), (c[0] - 1, c[1] - 2.4), (c[0] + 5, c[1] - 1), (c[0] + 1, c[1] + 2.6)]) & m
+            p.put(t, INK)
+            p.put(t & R.shift(t, 0, 1), E[2])
+    paw(p, q((-14, 0))[0], ft[0], True, toes[0])
+
+    def board(a, side):
+        u0, u1 = at(-1, a), at(35, a)
+        h1, h2 = at(40, a + side * 3), at(45, a + side * 11)
+        hd = p.taper(at(33, a), h1, 1.9, 1.6) | p.taper(h1, h2, 1.6, 2.2)
+        p.plate(hd, PLANK, 4, 1, 1)
+        b = p.taper(u0, u1, 2.3, 3.0)
+        p.plate(b, PLANK, 4 if side > 0 else 3, 1, 1)
+        for r in (8, 16, 24, 32):
+            c = at(r, a)
+            p.put(p.rect(c[0], c[1], c[0] + 1, c[1]), BRASS[6 if side > 0 else 5])
+    board(a0, -1)
+    board(a1, 1)
+    paw(p, q((11, -2))[0], ft[2], True, toes[2])
+    # the head: a leather hood nailed to the hinge, a brass nozzle for a snout
+    c = q((17 + head[0], -8 + head[1]))[0]
+    hd = deg + head[2]
+    h = local(c, hd)
+    er = p.poly(h((-4, -6), (-8, -13 + ear), (-10.4, -10 + ear * 2), (-8.6, -3)))
+    p.plate(er, HIDE, 3, 1, 1)
+    j = jaw * 0.5
+    up, lo = local(h((5, 1))[0], hd - j * 26), local(h((5, 2))[0], hd + j * 30)
+    if jaw > 0:
+        g = p.poly([h((4, 1))[0], *up((13, 0)), *lo((12, 0))])
+        p.ring(g)
+        p.fire(g, max(0.7, heat), f)
+    lower = p.poly(lo((-2, 0), (13, 0), (14.4, 1), (14.4, 3.4), (10, 3.4), (-2, 6)))
+    p.plate(lower, BRASS, 3, 1, 1)
+    upper = p.poly(up((-2, -6), (8, -4), (12.4, -4.8), (15.4, -4.8), (15.4, 0.6), (-2, 0.6)))
+    p.plate(upper, BRASS, 4, 1, 1)
+    U, V = p.xf(*up((0, 0))[0], hd - j * 26)
+    p.put(upper & (U > 12.2), BRASS[5])
+    p.put(upper & (U > 11.0) & (U < 12.2), BRASS[2])
+    if jaw > 0:
+        for u in (6, 10):
+            t = p.poly(up((u, 0), (u + 2.6, 0), (u + 1.3, 3)))
+            p.put(t, BONE[5])
+        t = p.poly(lo((8, 0.4), (10.6, 0.4), (9.3, -2.6)))
+        p.put(t, BONE[4])
+    elif heat > 0:
+        t = p.poly(up((14, -3), (16.4, -3), (16.4, 2), (14, 2)))
+        p.put(t, E[5] if heat > 1 else E[4])
+    hm = p.blob(h((-8, -1), (-6.6, -5.6), (-1, -8.0), (4.4, -7.4), (8.4, -4.6), (9.4, -1.6), (8, 2.6), (3, 6.0), (-3, 6.4), (-7, 4)))
+    p.form(hm, HIDE, 0.02, cuts=(0.24, 0.46, 0.76, 0.99))
+    st = p.line(*h((-4.6, -6), (-4.2, 5.0))) & hm
+    p.put(st, HIDE[1])
+    for i, u in enumerate((-2.6, 0.2, 3.0)):                         # gills: the fire inside shows through them
+        g = p.poly(h((u, 1.0), (u + 1.7, 1.0), (u + 0.9, 4.6), (u - 0.7, 4.6))) & hm
+        p.put(g, HIDE[1] if heat < 0.4 else E[3] if heat < 1.2 else E[4] if heat < 1.9 else E[5])
+    ex, ey = (math.floor(v) for v in h((3.4, -3.2))[0])
+    if eye == 0:
+        p.put(p.rect(ex - 1, ey + 1, ex + 2, ey + 1), INK)
+    else:
+        p.put(p.rect(ex - 2, ey - 1, ex + 2, ey + 1), INK)
+        p.put(p.rect(ex - 1, ey, ex + 1, ey + 1), E[6] if eye == 2 else E[5])
+        p.put(p.rect(ex - 1, ey + 1, ex, ey + 1), E[5] if eye == 2 else E[4])
+        p.put(p.poly(h((-0.6, -7), (7, -4.8), (7, -3.4), (-0.6, -5.0))) & hm, HIDE[2])
+    if flash:
+        t = up((16, -1))[0]
+        w = flash
+        s_ = p.poly(local(t, hd)((-1, -3), (3 * w, -5 * w), (3.5 * w, -2 * w), (8 * w, 0), (3.5 * w, 2 * w), (3 * w, 5 * w), (-1, 3))) & p.rect(0, 0, 77, 62)
+        p.put(s_, E[4])
+        p.put(R.erode(s_), E[6])
+    if wind is not None:
+        t = up((17, 0))[0]
+        for i, (dy, l, o) in enumerate(((-6, 9, 3), (-1, 14, 0), (4, 10, 2))):
+            s0 = t[0] + 1 + (o + wind * 3 + i * 2) % 6
+            yy = t[1] + dy + (wind + i) % 2
+            p.put(p.poly([(s0, yy), (s0 + l, yy + (dy * 0.25)), (s0 + l, yy + 1.4 + dy * 0.25), (s0 + 2, yy + 2)]) & p.rect(0, 1, 77, 62), E[5] if i == 1 else ASH[5])
+    return p.done(True, tag)
+
+
+def wheeze_frames():
+    W = wheeze
+    H = (0, 1, 2, 1)
+    flat = ((-20, 0), (-10, 0), (16, 0), (22, 0))
+    rest = [W(lift=-5, gape=9 + H[f] * 3.5, folds=3, head=(1, 4.6, 6), feet=((-17, 0), (-8, 0), (12, 0), (19, 0)), eye=0, ear=3 - H[f] * 0.5, f=f, tag="wheeze.rest") for f in range(4)]
+    idle = [W(gape=30 + H[f] * 2, folds=4, head=(0, -H[(f + 3) % 4] * 0.5, 2), ear=(0, 0, 1, 1)[f], f=f, tag="wheeze.idle") for f in range(4)]
+    walk = []
+    for f in range(6):
+        a, b = K.sin(f * math.pi / 3), K.cos(f * math.pi / 3)
+        walk.append(W(lift=0.5 * abs(a), deg=1.5 * a, gape=28 + 6 * b, folds=4, head=(b * 0.8, -0.6 * abs(a), 3 * a), ear=a + 1,
+                      feet=((-15 + 4 * b, max(0, -a) * 3), (-9 - 4 * b, max(0, a) * 3), (9 - 4 * b, max(0, a) * 3), (14 + 4 * b, max(0, -a) * 3)), f=f % 4, tag="wheeze.walk"))
+    aw = [W(x=35, lift=-1, deg=-3, gape=36, folds=4, head=(-2, 0, 8), jaw=0.3, eye=2, heat=0.7, f=0, tag="wheeze.aw"),
+          W(x=34, lift=-3, deg=2, gape=44, folds=4, head=(-5, 1, 8), jaw=0.8, eye=2, heat=1.0, feet=((-14, 0), (-8, 0), (14, 0), (19, 0)), ear=3, f=1, tag="wheeze.aw"),
+          W(x=34, lift=-4, deg=6, gape=54, folds=4, head=(-7, 0, 2), jaw=1.3, eye=2, heat=1.3, feet=((-12, 0), (-6, 0), (17, 0), (22, 0)), ear=5, f=2, tag="wheeze.aw")]
+    a = [W(x=41, lift=1, deg=-2, gape=11, folds=3, head=(1, 0, 0), jaw=1.2, eye=2, heat=1.4, feet=((-25, 1), (-20, 2), (11, 3), (16, 4)), toes=(24, 24, -14, -14), ear=6, f=0, tag="wheeze.a"),
+         W(x=40, lift=-1, deg=3, gape=7, folds=2, head=(1, 1, 0), jaw=0.0, eye=2, heat=1.0, feet=((-23, 0), (-17, 0), (12, 0), (17, 0)), ear=4, f=1, tag="wheeze.a"),
+         W(x=40, lift=0, deg=1, gape=20, folds=3, head=(0, 0, 2), jaw=0.2, eye=1, heat=0.5, feet=((-18, 0), (-12, 0), (10, 0), (15, 0)), ear=1, f=2, tag="wheeze.a")]
+    sit = ((-10, 0), (-4, 0), (16, 0), (21, 0))
+    bw = [W(x=37, lift=0, deg=-10, gape=33, folds=4, head=(0, -1, -8), eye=1, heat=0.7, feet=((-13, 0), (-7, 0), (11, 0), (16, 0)), f=0, tag="wheeze.bw"),
+          W(x=36, lift=1, deg=-22, gape=36, folds=4, head=(-1, -1, -8), eye=2, heat=1.3, feet=((-11, 0), (-6, 0), (14, 2), (18, 3)), toes=(0, 0, -10, -10), ear=2, f=1, tag="wheeze.bw"),
+          W(x=36, lift=3, deg=-32, gape=38, folds=4, head=(-1, -1, -6), eye=2, heat=2.0, feet=((-9, 0), (-4, 0), (16, 6), (20, 8)), toes=(0, 0, -20, -20), ear=3, f=2, tag="wheeze.bw")]
+    b = [W(x=36, lift=2, deg=-24, gape=22, folds=3, head=(-3, 0, 6), eye=2, heat=2.0, flash=1.0, feet=((-9, 0), (-4, 0), (16, 3), (20, 5)), toes=(0, 0, -14, -14), ear=5, f=0, tag="wheeze.b"),
+         W(x=36, lift=1, deg=-18, gape=13, folds=3, head=(-2, 0, 6), eye=2, heat=1.4, flash=0.6, feet=((-10, 0), (-5, 0), (15, 2), (19, 3)), ear=4, f=1, tag="wheeze.b"),
+         W(x=37, deg=-8, gape=19, folds=3, head=(0, 0, 4), eye=1, heat=0.7, feet=((-13, 0), (-7, 0), (11, 0), (16, 0)), ear=1, f=2, tag="wheeze.b")]
+    brace = ((-20, 0), (-14, 0), (13, 0), (19, 0))
+    cw = [W(x=37, lift=1, gape=42, folds=4, head=(0, 2, 6), eye=1, heat=0.7, feet=brace, f=0, tag="wheeze.cw"),
+          W(x=37, lift=2, gape=62, folds=5, head=(0, 3, 8), eye=2, heat=1.3, bulge=1.0, feet=brace, ear=2, f=1, tag="wheeze.cw"),
+          W(x=36, lift=2.6, gape=80, folds=5, head=(0, 3, 8), eye=2, heat=2.0, bulge=2.0, feet=brace, ear=3, f=2, tag="wheeze.cw")]
+    c = [W(x=33, lift=(1.6, 1, 0, -1)[f], gape=(62, 44, 29, 17)[f], folds=(5, 4, 4, 3)[f], head=(0, 1, -2), jaw=0.7, eye=2, heat=1.8, wind=f, feet=brace, ear=(5, 6, 5, 6)[f], f=f, tag="wheeze.c") for f in range(4)]
+    tired = [W(x=37, lift=-7, deg=0, gape=1 + H[f] * 0.7, folds=2, head=(3, 6.5, 8), jaw=0.25, eye=0, feet=flat, toes=(0, 0, 0, 0), ear=5, heat=0, f=f, tag="wheeze.tired") for f in range(4)]
+    hurt = [W(x=35, lift=1, deg=-8, gape=14, folds=3, head=(-3, -3, -24), jaw=0.8, eye=0, ear=-2, feet=((-15, 0), (-9, 0), (10, 2), (15, 3)), torn=0, tag="wheeze.hurt"),
+            W(x=36, lift=0, deg=-4, gape=23, folds=3, head=(-1, -1, -10), jaw=0.3, eye=0, ear=0, tag="wheeze.hurt")]
+    last = W(x=37, lift=-5, deg=3, gape=26, folds=4, head=(2, 4, 12), jaw=0.6, eye=0, feet=flat, ear=5, torn=3, heat=1, tag="wheeze.death")
+    flop = W(x=37, lift=-7, deg=1, gape=9, folds=3, head=(3, 6, 12), jaw=0.5, eye=0, feet=flat, ear=5, torn=2, heat=0.5, tag="wheeze.death")
+    top = flop.poly([(0, 20), (20, 30), (50, 47), (48, 55), (15, 50.5), (0, 44)])
+    parts = ((None, 0, 0, 0), (top, -3, -9, 7), ((57, 58, 9.4), 2, -60, 0), (flop.poly([(66, 48), (80, 48), (80, 64), (64, 64)]), 2, 0, 0))
+    death = [W(x=35, lift=2, deg=-14, gape=52, folds=4, head=(-3, -3, -26), jaw=1.0, eye=2, heat=1.5, bulge=2, torn=2, ear=-3, feet=((-15, 0), (-9, 0), (12, 4), (17, 5)), tag="wheeze.death"),
+             last, flop, *fall_apart(flop, parts, FL, steps=(0.4, 0.8, 1.0), cold_from=1, tag="wheeze")]
+    return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
+
+
+# --- the Strongbox (64x64, box 36x42 at x 32) ----------------------------------------------------
+ENAMEL = dict(zip(range(1, 7), K.ramp("1c1024", "351b31", "5a2838", "843c42", "ab5a50", "d08d70")))      # oxblood lacquer
+
+
+def claw_foot(p, top, foot, side, near, toe=0.0):
+    """A bent iron leg that ends in a claw round a ball."""
+    r = IRON if near else dim(IRON)
+    kn = (max(top[0], foot[0]) + 2.4 if side > 0 else min(top[0], foot[0]) - 2.4, top[1] + (foot[1] - top[1]) * 0.36)
+    p.limb(top, kn, 3.4, 3.0, r)
+    p.limb(kn, (foot[0], foot[1] - 3.4), 3.0, 2.0, r)
+    b = p.ell(foot[0], foot[1] - 2.6, 3.0, 2.6)
+    p.plate(b, BRASS if near else dim(BRASS), 4, 1, 1)
+    q = local(foot, toe)
+    for u in (-3.6, 0, 3.6):
+        c = p.poly(q((u * 0.4 - 1.4, -5.8), (u * 0.4 + 1.4, -5.8), (u + 1.3, -1.6), (u * 1.1, 0), (u - 1.2, -1.6)))
+        p.put(c, r[1])
+        p.put(p.poly(q((u * 0.4 - 0.8, -5.8), (u * 0.4 + 0.9, -5.8), (u + 0.6, -1), (u - 0.6, -1))), r[5 if u >= 0 else 4])
+
+
+def strongbox(x=32, lift=0.0, lean=0.0, sx=1.0, sy=1.0, ajar=0.0, dial=0.0, eye=1, heat=1.0, feet=((-14, 0), (-7, 0), (8, 0), (15, 0)), toes=(0, 0, 0, 0), spin=0.0,
+              leak=0, coins=(), puff=(), lidded=0.0, f=0, tag="", bulge=0.0):
+    """ajar: how far the round door has dropped open, degrees (0 shut, 95 flat out like a tongue); dial: the eye's
+    turn; spin: the door's hand wheel; leak: light round the shut door (0..2); lidded: 0..1 a tired lid."""
+    p = F(64, 64)
+    for a in puff:
+        p.steam(*a, soft=True)
+    o = (x, FL - 7 - lift)
+    q0 = local(o, lean, sx, sy)
+    q = lambda *pts: q0(*[(u, -v) for u, v in pts])                  # noqa: E731  v up from the floor of the case
+    ft = [(x + a, FL - b) for a, b in feet]
+    claw_foot(p, q((-7, 0))[0], ft[1], -1, False, toes[1])
+    claw_foot(p, q((9, 0))[0], ft[2], 1, False, toes[2])
+    side, front, whole = q((-17, 0), (-17, 36), (-9, 37), (-9, -1)), q((-9, -1), (-9, 37), (17, 36), (17, 0)), q((-17, 0), (-17, 36), (-9, 37), (17, 36), (17, 0), (-9, -1))
+    m = p.poly(whole)
+    p.ring(m)
+    p.put(m, ENAMEL[3])
+    p.put(p.poly(side) & m, ENAMEL[2])
+    p.put(p.poly(front) & m, ENAMEL[4])
+    p.put(p.poly(q((9, 0), (17, 0), (17, 37), (13, 37))) & m, ENAMEL[5])
+    p.put(p.poly(q((-9, -1), (17, 0), (17, 7), (-9, 12))) & m, ENAMEL[3])
+    e = p.poly(q((-10, -1), (-10, 37), (-7.6, 37), (-7.6, -1))) & m
+    p.put(e, BRASS[3])
+    p.put(e & ~R.shift(e, -1, 0), BRASS[5])
+    e = p.poly(q((15, 0), (15, 37), (17.4, 37), (17.4, 0))) & m
+    p.put(e, BRASS[5])
+    p.rivets([q((-8.4, v))[0] for v in (5, 13, 21, 29)] + [q((15.8, v))[0] for v in (5, 13, 21, 29)], BRASS)
+    for v in (8, 26):                                                # hinges of an older, honest life
+        h = p.poly(q((-17, v), (-17, v + 3.4), (-11.4, v + 3.6), (-11.4, v))) & m
+        p.put(h, IRON[3])
+        p.put(h & ~R.shift(h, 0, 1), IRON[4])
+    # plinth and cornice
+    for v0, v1, w in ((-1.6, 2.2, 18.4), (34.6, 38.6, 18.8), (38.4, 41.2, 14.6)):
+        c = p.poly(q((-w, v0 + 0.6), (-w, v1), (w, v1), (w, v0 + 0.6), (-9, v0)))
+        p.plate(c, IRON, 4, 1, 1)
+        p.put(c & p.poly(q((-20, v0 - 3), (-20, v1 + 3), (-9, v1 + 3), (-9, v0 - 3))), IRON[3])
+        p.put(c & p.poly(q((6, v0 - 3), (6, v1 + 3), (15, v1 + 3), (15, v0 - 3))) & ~R.shift(c, 0, -1) & False, IRON[5])
+    claw_foot(p, q((-13, 0))[0], ft[0], -1, True, toes[0])
+    claw_foot(p, q((14, 0))[0], ft[3], 1, True, toes[3])
+    # the eye: a combination dial
+    c = q((4, 29))[0]
+    d = p.ell(c[0], c[1], 5.6, 5.4)
+    p.ring(d, ENAMEL[1])
+    p.tone(d, BRASS, p.ball_t(c[0], c[1], 5.6, 5.4), outline=False, th=(0.2, 0.42, 0.72, 2))
+    for k in range(8):
+        a = K.polar(*c, 4.8, dial + k * 45)
+        p.put(p.px(math.floor(a[0]), math.floor(a[1])) & d, BRASS[1])
+    i = p.ell(c[0], c[1], 3.3, 3.2)
+    p.put(i, INK)
+    if eye:
+        a = K.polar(*c, 1.0, dial)
+        z = p.ell(a[0], a[1], 2.1 if eye == 1 else 2.6, 2.1 if eye == 1 else 2.6) & i
+        p.put(z, E[4] if eye == 1 else E[5])
+        p.put(p.ell(a[0] + 0.3, a[1] - 0.3, 1.1, 1.1) & i, E[5] if eye == 1 else E[6])
+    lid = p.poly(q((-3, 37), (-3, 31.6 - lidded * 5.6), (4, 32.8 - lidded * 5.6), (11, 30.6 - lidded * 5.6), (11, 37))) & R.dilate(d)
+    p.put(lid, IRON[3])
+    lo = lid & ~R.shift(lid, 0, -1)
+    p.put(lo, IRON[1])
+    # the mouth: a round hole with bolts for teeth
+    c = q((4, 13.4))[0]
+    rx, ry = 11.6 * sx + bulge, 11.4 * sy + bulge
+    rim = p.ell(c[0], c[1], rx + 1.4, ry + 1.4)
+    p.ring(rim & m, ENAMEL[1])
+    p.put(rim, IRON[3])
+    p.put(rim & (R.grid(64, 64)[1] < c[1] - 2), IRON[5])
+    hole = p.ell(c[0], c[1], rx - 0.8, ry - 0.8)
+    if ajar > 0:
+        p.put(hole, INK)
+        inner = p.ell(c[0] + 0.8, c[1] + 1.0, rx - 2.4, ry - 2.4)
+        p.fire(inner & hole, heat, f)
+        heap = p.blob([(c[0] - rx, c[1] + ry), (c[0] - rx + 2, c[1] + 4), (c[0] - 3, c[1] + 2.6), (c[0] + 3, c[1] + 4.6), (c[0] + rx - 1, c[1] + 3.4), (c[0] + rx, c[1] + ry)]) & hole
+        p.put(heap, BRASS[4])
+        for k, (u, v) in enumerate(((-6, 5.4), (-1, 4.2), (4, 6.2), (7, 4.8), (-3, 8.4), (2, 9))):
+            g = p.rect(c[0] + u - 1, c[1] + v, c[0] + u + 1, c[1] + v) & heap
+            p.put(g, E[5] if heat > 0.4 and k % 2 == 0 else BRASS[6])
+            p.put(R.shift(g, 0, 1) & heap, BRASS[2])
+        for u, l in ((-7, 4.2), (-2.4, 5.4), (2.6, 5.4), (7.2, 4.2)):   # the bolts above
+            y0 = c[1] - ry * math.sqrt(max(0.0, 1 - (u / rx) ** 2)) + 0.6
+            t = p.poly([(c[0] + u - 1.7, y0 - 1), (c[0] + u + 1.7, y0 - 1), (c[0] + u + 1.3, y0 + l), (c[0] + u - 1.3, y0 + l)]) & hole
+            p.put(t, IRON[5])
+            p.put(t & ~R.shift(t, 1, 0), IRON[3])
+            p.put(t & ~R.shift(t, 0, -1), IRON[6])
+    elif leak:
+        p.put(rim & ~hole, E[3 + leak])
+    # the door: a thick disc hinged at its foot
+    a = math.radians(ajar + lean * (ajar > 0) * 0.4)
+    up = (K.sin(math.radians(lean)), -K.cos(math.radians(lean)))
+    out = (0.88, 0.40)
+    hy = (c[0] - up[0] * ry, c[1] - up[1] * ry)
+    b = (up[0] * K.cos(a) + out[0] * K.sin(a), up[1] * K.cos(a) + out[1] * K.sin(a))
+    ax = (0.99, -0.28 * K.sin(a) + K.sin(math.radians(lean)) * K.cos(a))
+    nrm = (out[0] * K.cos(a) - up[0] * K.sin(a), out[1] * K.cos(a) - up[1] * K.sin(a))
+    dc = (hy[0] + b[0] * ry, hy[1] + b[1] * ry)
+    ring_ = lambda k, t: [(dc[0] + (K.cos(j * math.pi / 14) * ax[0] * rx + K.sin(j * math.pi / 14) * b[0] * ry) * k + nrm[0] * t,   # noqa: E731
+                           dc[1] + (K.cos(j * math.pi / 14) * ax[1] * rx + K.sin(j * math.pi / 14) * b[1] * ry) * k + nrm[1] * t) for j in range(28)]
+    th = 2.6
+    body = R.empty(64, 64)
+    for t in (0, 0.9, 1.8, th):
+        body |= p.poly(ring_(0.96, t))
+    p.ring(body, IRON[1])
+    p.put(body, IRON[2])
+    X, Y = R.grid(64, 64)
+    if ajar < 40:                                                    # its outer face: rim, tumblers, hand wheel
+        face = p.poly(ring_(0.96, th))
+        p.tone(face, IRON, 0.52 + ((X - dc[0]) * 0.5 - (Y - dc[1]) * 0.8) / 30, outline=False, th=(0.2, 0.42, 0.72, 2))
+        p.put(face & ~p.poly(ring_(0.80, th)), IRON[5])
+        p.put(face & ~p.poly(ring_(0.80, th)) & ((X - dc[0]) - (Y - dc[1]) < -2), IRON[3])
+        fc = (dc[0] + nrm[0] * th, dc[1] + nrm[1] * th)
+        for j in range(8):
+            t = K.polar(*fc, 1.0, spin + 22.5 + j * 45)
+            u, v = (t[0] - fc[0]) * rx * 0.86, (t[1] - fc[1]) * ry * 0.86
+            p.put(p.rect(fc[0] + u - 0.5, fc[1] + v - 0.5, fc[0] + u + 0.5, fc[1] + v + 0.5) & face, BRASS[5 if u - v > -3 else 3])
+        for j in range(3):
+            s0, s1 = K.polar(*fc, 6.6, spin + j * 60), K.polar(*fc, 6.6, spin + 180 + j * 60)
+            w = p.cap(s0, s1, 0.75) & face
+            p.put(R.shift(w, 0, 1) & face & ~w, IRON[2])
+            p.put(w, BRASS[5])
+        hub = p.ell(fc[0], fc[1], 2.7, 2.7)
+        p.put(hub, BRASS[4])
+        p.put(p.ell(fc[0] + 0.5, fc[1] - 0.5, 1.5, 1.5), BRASS[6])
+    else:                                                            # its inner face: the tongue, lit by the fire
+        face = p.poly(ring_(0.96, 0))
+        p.put(face, IRON[4])
+        inn = p.poly(ring_(0.72, 0))
+        p.put(inn, SOOT[2])
+        p.put(inn & p.poly(ring_(0.46, 0)), E[3] if heat > 0.4 else SOOT[3])
+        for j in (3, 5.5, 8.5, 11):                                  # the bolts of the lower jaw
+            aa = j * math.pi / 14
+            u, v = dc[0] + (K.cos(aa) * ax[0] * rx + K.sin(aa) * b[0] * ry) * 0.86, dc[1] + (K.cos(aa) * ax[1] * rx + K.sin(aa) * b[1] * ry) * 0.86
+            t = p.poly([(u - 1.6, v + 1), (u + 1.6, v + 1), (u + 1.1, v - 4.4), (u - 1.1, v - 4.4)])
+            p.ring(t, IRON[1])
+            p.put(t, IRON[5])
+            p.put(t & ~R.shift(t, 0, 1), IRON[6])
+    for u, v, k in coins:
+        g = p.ell(u, v, 2.4, (2.4, 1.6, 0.9)[k % 3])
+        p.ring(g)
+        p.put(g, BRASS[5])
+        p.put(g & ~R.shift(g, 0, 1), E[5])
+    return p.done(True, tag)
+
+
+def strongbox_frames():
+    S = strongbox
+    H = (0, 1, 1, 0)
+    rest = [S(lift=-3, feet=((-12, 0), (-6, 0), (7, 0), (13, 0)), eye=0, dial=90, lidded=1.0, puff=((25 - f, 14 - f * 2, 1.4 + f * 0.3),) if f in (1, 2) else (), f=f, tag="strongbox.rest") for f in range(4)]
+    idle = [S(lift=-H[f], dial=(0, 20, 20, 0)[f], spin=(0, 0, 15, 15)[f], leak=(0, 0, 1, 0)[f], f=f, tag="strongbox.idle") for f in range(4)]
+    walk = []
+    for f in range(6):
+        a, b = K.sin(f * math.pi / 3), K.cos(f * math.pi / 3)
+        walk.append(S(lift=0.8 * abs(b) - 0.4, lean=4.5 * a, dial=f * 30, spin=f * 10, f=f % 4, tag="strongbox.walk",
+                      feet=((-14 + 3 * b, max(0, -a) * 5), (-7 - 3 * b, max(0, a) * 3), (8 - 3 * b, max(0, a) * 3), (15 + 3 * b, max(0, -a) * 3))))
+    aw = [S(x=31, lift=0, lean=-7, dial=-30, spin=20, leak=1, feet=((-14, 0), (-7, 0), (8, 0), (15, 1)), f=0, tag="strongbox.aw"),
+          S(x=30, lift=1, lean=-15, dial=-90, eye=2, spin=60, ajar=14, heat=1.4, feet=((-13, 0), (-6, 0), (11, 3), (18, 6)), toes=(0, 0, -14, -14), f=1, tag="strongbox.aw"),
+          S(x=30, lift=2, lean=-21, dial=-150, eye=2, spin=100, ajar=22, heat=1.8, feet=((-12, 0), (-4, 0), (13, 6), (20, 10)), toes=(0, 0, -24, -24), f=2, tag="strongbox.aw")]
+    a = [S(x=33, lift=1, lean=13, dial=0, eye=2, ajar=84, heat=1.8, feet=((-18, 2), (-12, 1), (6, 0), (13, 0)), toes=(16, 16, 0, 0), f=0, tag="strongbox.a"),
+         S(x=35, lift=-1, lean=17, dial=10, eye=2, ajar=0, leak=2, spin=30, feet=((-17, 1), (-11, 0), (6, 0), (12, 0)), toes=(10, 0, 0, 0), coins=((57, 23, 0), (60, 36, 1)), f=1, tag="strongbox.a"),
+         S(x=33, lift=0, lean=7, dial=20, ajar=50, heat=1.2, feet=((-15, 0), (-9, 0), (7, 0), (14, 0)), f=2, tag="strongbox.a")]
+    wide = ((-19, 0), (-11, 0), (12, 0), (20, 0))
+    bw = [S(lift=-2, sy=0.92, sx=1.04, dial=60, feet=((-16, 0), (-8, 0), (9, 0), (17, 0)), lidded=0.2, f=0, tag="strongbox.bw"),
+          S(lift=-4, sy=0.80, sx=1.12, dial=-60, eye=2, lidded=0.1, feet=wide, f=1, tag="strongbox.bw"),
+          S(lift=-5, sy=0.70, sx=1.18, dial=-90, eye=2, lidded=0.1, feet=wide, spin=30, f=2, tag="strongbox.bw")]
+    b = [S(lift=4, sy=1.12, sx=0.92, lean=6, dial=0, eye=2, feet=((-15, 1), (-8, 1), (6, 2), (12, 3)), toes=(24, 24, 24, 24), f=0, tag="strongbox.b"),
+         S(lift=2, sy=1.02, sx=0.98, lean=0, dial=60, eye=2, feet=((-16, 0), (-8, 2), (9, 2), (17, 0)), toes=(10, 0, 0, -10), f=1, tag="strongbox.b"),
+         S(lift=-4, sy=0.82, sx=1.10, lean=0, dial=90, eye=1, feet=wide, puff=((6, 58, 3), (58, 58, 3), (11, 60, 2.4), (53, 60, 2.4)), f=2, tag="strongbox.b")]
+    cw = [S(lean=6, lift=0, dial=30, leak=1, spin=20, bulge=0.3, feet=((-15, 0), (-8, 0), (8, 0), (15, 0)), puff=((22, 9, 2),), f=0, tag="strongbox.cw"),
+          S(x=30, lean=13, lift=0, dial=20, eye=2, leak=2, spin=60, bulge=0.9, sx=1.04, feet=((-17, 1), (-9, 0), (9, 0), (17, 0)), puff=((20, 10, 2.6), (15, 6, 2)), f=1, tag="strongbox.cw"),
+          S(x=29, lean=19, lift=0, dial=10, eye=2, leak=2, spin=100, bulge=1.5, sx=1.06, feet=((-18, 3), (-10, 1), (10, 0), (18, 0)), toes=(18, 10, 0, 0), puff=((17, 13, 3.2), (11, 9, 2.6), (17, 5, 2.2)), f=2, tag="strongbox.cw")]
+    c = [S(x=(28, 29, 29, 30)[f], lean=(-2, 3, 2, 4)[f], dial=(0, 20, -20, 0)[f], eye=2, ajar=(92, 84, 92, 78)[f], heat=(2.0, 1.7, 2.0, 1.4)[f], feet=((-16, 0), (-9, 0), (9, 0), (17, 0)),
+           coins=(((56, 24, 0),), ((58, 32, 1),), ((55, 20, 2),), ())[f], f=f, tag="strongbox.c") for f in range(4)]
+    tired = [S(x=30, lift=-4 - H[f] * 0.7, lean=7 + H[f], sy=0.96, dial=80, lidded=0.62, ajar=100 + H[f] * 4, heat=0.8 + 0.2 * H[f], feet=((-17, 0), (-9, 0), (9, 0), (16, 0)),
+               coins=((57, 60, 1),), f=f, tag="strongbox.tired") for f in range(4)]
+    hurt = [S(x=30, lift=1, lean=-13, dial=-90, eye=2, ajar=60, heat=1.2, feet=((-14, 0), (-7, 0), (9, 1), (17, 3)), toes=(0, 0, -10, -10), coins=((56, 18, 0), (50, 8, 1)), tag="strongbox.hurt"),
+            S(x=31, lift=0, lean=-6, dial=-40, ajar=36, heat=1.0, tag="strongbox.hurt")]
+    last = S(x=30, lift=-6, lean=9, sy=0.96, dial=90, eye=0, lidded=0.4, ajar=104, heat=1.4, feet=((-20, 0), (-11, 0), (10, 0), (18, 0)), tag="strongbox.death")
+    parts = ((None, 0, 0, 0),)
+    death = [S(x=30, lift=2, lean=-17, dial=-120, eye=2, ajar=80, heat=2, feet=((-13, 0), (-6, 0), (11, 3), (19, 6)), toes=(0, 0, -20, -20), coins=((56, 14, 0), (48, 5, 1), (59, 26, 2)), tag="strongbox.death"),
+             last, *fall_apart(last, parts, FL, tag="strongbox")]
+    return dict(rest=rest, idle=idle, walk=walk, a_windup=aw, a=a, b_windup=bw, b=b, c_windup=cw, c=c, tired=tired, hurt=hurt, death=death)
+
+
+ENEMIES = {"grist": rows(grist_frames), "slagwife": rows(slagwife_frames), "wheeze": rows(wheeze_frames),
+           "strongbox": rows(strongbox_frames)}
 ENEMY_FX = {}
