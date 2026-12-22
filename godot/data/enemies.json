@@ -750,7 +750,7 @@
         95
       ],
       "contact_inset": 4.0,
-      "hp": 3200,
+      "hp": 2700,
       "contact": 4,
       "attack": 9,
       "knockback": 1.6,
@@ -1094,7 +1094,7 @@
         104
       ],
       "contact_inset": 8.0,
-      "hp": 3200,
+      "hp": 2600,
       "contact": 3,
       "attack": 9,
       "knockback": 1.5,

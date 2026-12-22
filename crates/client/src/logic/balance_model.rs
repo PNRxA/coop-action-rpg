@@ -224,8 +224,14 @@ pub fn uptime(key: &str) -> f64 {
     };
     if def.is_boss() {
         // The Soughmother glides above the floor between moves (reach it with a jump and an
-        // up-slash, or ride an updraft).
-        return if key == "soughmother" { 0.7 } else { 0.85 };
+        // up-slash, or ride an updraft); the Kilnwraith never stands still (dashes, perches,
+        // keeps its distance). Measured with the pilot (docs/GAMEPLAY.md, "Bosses, measured"):
+        // both take hits a good deal less of the time than the Colossus.
+        return match key {
+            "soughmother" => 0.6,
+            "kilnwraith" => 0.65,
+            _ => 0.85,
+        };
     }
     match key {
         "anvilback" => 0.55,
