@@ -2325,6 +2325,150 @@
     24,
     24
    ]
+  },
+  {
+   "id": 84,
+   "key": "stand_lute",
+   "name": "Wicklute on a Stand",
+   "cat": "Functional",
+   "w": 2,
+   "h": 3,
+   "mount": "floor",
+   "cost": 2,
+   "func": "instrument",
+   "light": null,
+   "source": {
+    "kind": "instrument",
+    "instrument": "lute"
+   },
+   "price": 0,
+   "blurb": "Up: play. The light in it is not a candle. Do not check.",
+   "atlas": [
+    393,
+    181,
+    16,
+    24
+   ]
+  },
+  {
+   "id": 85,
+   "key": "stand_whistle",
+   "name": "Reed Whistle Rack",
+   "cat": "Functional",
+   "w": 2,
+   "h": 2,
+   "mount": "small",
+   "cost": 2,
+   "func": "instrument",
+   "light": null,
+   "source": {
+    "kind": "instrument",
+    "instrument": "whistle"
+   },
+   "price": 0,
+   "blurb": "Up: play. One reed, six holes, no excuses.",
+   "atlas": [
+    410,
+    181,
+    16,
+    16
+   ]
+  },
+  {
+   "id": 86,
+   "key": "stand_fiddle",
+   "name": "Moth Fiddle Stand",
+   "cat": "Functional",
+   "w": 2,
+   "h": 3,
+   "mount": "floor",
+   "cost": 2,
+   "func": "instrument",
+   "light": null,
+   "source": {
+    "kind": "instrument",
+    "instrument": "fiddle"
+   },
+   "price": 0,
+   "blurb": "Up: play. Keep it away from the lamps. It drifts.",
+   "atlas": [
+    427,
+    181,
+    16,
+    24
+   ]
+  },
+  {
+   "id": 87,
+   "key": "stand_bars",
+   "name": "Glowbars on a Stand",
+   "cat": "Functional",
+   "w": 3,
+   "h": 3,
+   "mount": "floor",
+   "cost": 2,
+   "func": "instrument",
+   "light": null,
+   "source": {
+    "kind": "instrument",
+    "instrument": "bars"
+   },
+   "price": 0,
+   "blurb": "Up: play. Hums a little when nobody is looking.",
+   "atlas": [
+    444,
+    181,
+    24,
+    24
+   ]
+  },
+  {
+   "id": 88,
+   "key": "stand_bellows",
+   "name": "Bellowbox on a Stool",
+   "cat": "Functional",
+   "w": 2,
+   "h": 3,
+   "mount": "floor",
+   "cost": 2,
+   "func": "instrument",
+   "light": null,
+   "source": {
+    "kind": "instrument",
+    "instrument": "bellows"
+   },
+   "price": 0,
+   "blurb": "Up: play. It sighs when you put it down.",
+   "atlas": [
+    469,
+    181,
+    16,
+    24
+   ]
+  },
+  {
+   "id": 89,
+   "key": "stand_drum",
+   "name": "Hearth Drum Stand",
+   "cat": "Functional",
+   "w": 2,
+   "h": 3,
+   "mount": "floor",
+   "cost": 2,
+   "func": "instrument",
+   "light": null,
+   "source": {
+    "kind": "instrument",
+    "instrument": "drum"
+   },
+   "price": 0,
+   "blurb": "Up: play. Your neighbours already know.",
+   "atlas": [
+    486,
+    181,
+    16,
+    24
+   ]
   }
  ]
 }

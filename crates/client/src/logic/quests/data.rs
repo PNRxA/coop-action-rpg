@@ -82,6 +82,20 @@ pub enum OpenScreen {
     Forge,
     Stash,
     Board,
+    /// Instruments and sheets for sale (`game/music_book.rs`).
+    Instruments,
+}
+
+/// What a `music` objective asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MusicDeed {
+    /// Notes played (counts notes).
+    Notes,
+    /// A written tune played through well.
+    Tune,
+    /// Played together with another player.
+    Together,
 }
 
 /// Something a dialogue node / choice / finished step does. Externally tagged.
@@ -444,6 +458,14 @@ pub enum ObjKind {
         #[serde(default)]
         with_ally: bool,
     },
+    /// Play an instrument; `tune` a certain written tune, `near` like an emote's.
+    Music {
+        what: MusicDeed,
+        #[serde(default)]
+        tune: Option<String>,
+        #[serde(default)]
+        near: Option<String>,
+    },
 }
 
 fn two() -> f32 {
@@ -801,6 +823,12 @@ pub fn install(npcs: &str, dialogue: &str, quests: &str, skills: &str) -> Result
 }
 
 /// The installed catalogue (the embedded files if none was installed).
+/// Every quest id (tests of other catalogues that name quests).
+#[cfg(test)]
+pub fn quest_known(id: &str) -> bool {
+    quests().quest(id).is_some()
+}
+
 pub fn quests() -> &'static QuestCatalog {
     CATALOG.get_or_init(|| {
         QuestCatalog::parse(

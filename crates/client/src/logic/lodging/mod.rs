@@ -221,6 +221,7 @@ pub fn claim_earned(c: &mut Character, event_kinds_done: &BTreeSet<String>) -> V
             Source::Boss { boss } => c.bosses_defeated.contains(boss),
             Source::Event { event } => event_kinds_done.contains(event),
             Source::Sounding { depth } => c.sounding.best >= *depth,
+            Source::Instrument { instrument } => c.music.instruments.contains(instrument),
             _ => false,
         };
         if earned {

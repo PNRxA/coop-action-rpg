@@ -439,7 +439,8 @@ impl Game {
                     Device::Gamepad => "gamepad",
                 }
             );
-            for a in ACTIONS {
+            // (The note keys are drawn on the instrument's own strip.)
+            for a in ACTIONS.iter().filter(|a| !a.id.starts_with("note_")) {
                 out.push_str(&format!(
                     "{}  [color=#{}]{}[/color]\n",
                     a.label,

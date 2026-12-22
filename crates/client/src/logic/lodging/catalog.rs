@@ -50,6 +50,8 @@ pub enum Func {
     MusicBox,
     /// The owner's account stash (the same storage Odile keeps).
     Stash,
+    /// Up: play it (its owner), like the one in the hands.
+    Instrument,
 }
 
 impl Func {
@@ -96,6 +98,8 @@ pub enum Source {
     Event { event: String },
     /// The Sounding: deepest fathom cleared.
     Sounding { depth: u16 },
+    /// Owning the instrument (`logic::music`).
+    Instrument { instrument: String },
 }
 
 impl Source {
@@ -115,6 +119,11 @@ impl Source {
             Source::Boss { boss } => format!("First victory over the {}", boss_name(boss)),
             Source::Event { event } => format!("A {} world event, completed", event_name(event)),
             Source::Sounding { depth } => format!("The Sounding, fathom {depth}"),
+            Source::Instrument { instrument } => format!(
+                "Comes with your {}",
+                crate::logic::music::Instrument::from_key(instrument)
+                    .map_or("instrument", |i| i.name())
+            ),
         }
     }
 }
@@ -304,11 +313,20 @@ mod tests {
                 Source::Boss { .. } => "boss",
                 Source::Event { .. } => "event",
                 Source::Sounding { .. } => "sounding",
+                Source::Instrument { .. } => "instrument",
             };
             *count.entry(k).or_default() += 1;
         }
         for k in [
-            "starter", "quest", "vendor", "seals", "craft", "boss", "event", "sounding",
+            "starter",
+            "quest",
+            "vendor",
+            "seals",
+            "craft",
+            "boss",
+            "event",
+            "sounding",
+            "instrument",
         ] {
             assert!(count.get(k).copied().unwrap_or(0) >= 3, "{k}: {count:?}");
         }

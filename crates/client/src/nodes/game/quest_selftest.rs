@@ -547,6 +547,12 @@ impl Game {
                         name: emote.clone().unwrap_or_else(|| "wave".into()),
                         near: Vec::new(),
                     },
+                    ObjKind::Music { what, tune, .. } => QuestEvent::Music {
+                        what: *what,
+                        tune: tune.clone().unwrap_or_default(),
+                        near: Vec::new(),
+                        count: 8,
+                    },
                     _ => return,
                 };
                 s.quests.push(ev);

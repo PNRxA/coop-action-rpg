@@ -33,6 +33,10 @@ mod hints;
 mod interact;
 mod menus;
 mod monkey;
+mod music;
+mod music_book;
+mod music_found;
+mod music_test;
 mod pause;
 mod pilot;
 mod pilot_ranged;
@@ -138,6 +142,8 @@ struct Session {
     sounding: sounding::SoundingSession,
     /// Lantern Trials, the co-op challenge rooms (see `game/trials.rs`).
     trials: trials::TrialSession,
+    /// Instruments: ours, others', the shared beat, tunes (see `game/music.rs`).
+    music: music::MusicSession,
     /// Lodgings, every character's own room (see `game/lodging.rs`).
     lodging: lodging::LodgingSession,
     /// Bonding, perks, petting (see `game/companions.rs`).
@@ -727,6 +733,7 @@ impl Game {
         };
         let quit = std::mem::take(&mut self.rpg.quit_requested);
         if paused || self.pause_is_open() {
+            s.music.let_go();
             s.social.note_ui_had_keys();
             // (An Up just before the pause opens nothing after it.)
             s.interact_up.drop_press();
@@ -761,6 +768,7 @@ impl Game {
             // Same for the character menu and station screens (HUD digits and icons used to
             // show through on top of them).
             let covered = s.zone.overlay_open()
+                || s.music.book_open()
                 || self.pause.as_ref().is_some_and(|p| p.in_settings || p.in_help)
                 || menu_cover
                 // (The HUD's potion count, name and ability slots drew over its footer.)
@@ -812,6 +820,7 @@ impl Game {
                 || s.coop.window_on_screen()
                 || s.lodging.captures_input()
                 || s.social.captures_input()
+                || s.music.playing().is_some()
                 || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
             let title = (s.zone.banner.is_visible() && !s.zone.banner.get_text().is_empty())
@@ -1050,6 +1059,8 @@ impl Game {
         let coop = coop::CoopSession::new(&mut world_root);
         let trials = trials::TrialSession::new(&mut world_root);
         let lodging = lodging::LodgingSession::new(&mut world_root);
+        let mut host = self.base().clone().upcast::<Node>();
+        let music = music::MusicSession::new(&mut world_root, &mut host, &mut layer);
         let world_code = normalize_world_code(&world);
         let net = url.as_ref().map(|u| {
             godot_print!(
@@ -1124,6 +1135,7 @@ impl Game {
             },
             trials,
             lodging,
+            music,
             companions: Default::default(),
         };
         self.ranged_test_weapon(&mut s);
@@ -1203,8 +1215,10 @@ impl Game {
             mut quests,
             mut prof,
             mut coop,
+            mut music,
             ..
         } = s;
+        music.free();
         coop.free();
         quests.free();
         prof.free();
@@ -1245,6 +1259,7 @@ impl Game {
             || s.quests.captures_input()
             || s.coop.captures_input()
             || s.lodging.captures_input()
+            || s.music.captures_input()
             || coop_input.is_some()
         {
             MoveInput::default()
@@ -1349,6 +1364,7 @@ impl Game {
         let span = perf::span(Sys::Coop);
         self.coop_tick(s, dt);
         self.companions_tick(s, dt);
+        self.music_tick(s, dt);
         self.trade_test_start(s);
         drop(span);
 
@@ -1358,6 +1374,7 @@ impl Game {
             && !s.quests.captures_input()
             && !s.coop.captures_input()
             && !s.lodging.captures_input()
+            && !s.music.captures_input()
             && !s.zone.overlay_open();
         let span = perf::span(Sys::Hud);
         self.rpg_tick(s, dt, accept);
@@ -1506,6 +1523,7 @@ impl Game {
                     e.bind_mut().take_over();
                 }
                 self.combat_on_authority(s);
+                self.music_on_disconnected(s);
                 s.zone.awaiting_welcome = false;
                 s.zone.party.clear();
                 let friendly = crate::net::friendly_reason(&reason);
@@ -1583,6 +1601,7 @@ impl Game {
                 if let Some(id) = s.remotes.keys().next_back().copied() {
                     self.coop_on_player_joined(s, id);
                     self.lodging_on_player_joined(s, id);
+                    self.music_on_player_joined(s);
                 }
                 self.dev_on_player_joined(s);
                 s.toast(format!("{name} dropped in"));
@@ -1602,6 +1621,7 @@ impl Game {
                 self.kit_on_player_left(s, id);
                 self.ranged_on_player_left(s, id);
                 self.coop_on_player_left(s, id);
+                self.music_on_player_left(s, id);
                 s.toast(match elsewhere {
                     Some(z) => format!("{name} went to {z}"),
                     None => format!("{name} left"),
@@ -1645,6 +1665,7 @@ impl Game {
                 self.on_zone_welcome(s, zw, now);
                 s.social.resend_profile();
             }
+            ServerMsg::Clock { sent, server_ms } => self.music_on_clock(s, sent, server_ms),
             ServerMsg::Party { members } => {
                 self.on_party(s, members);
                 self.trials_on_party(s);
@@ -1723,6 +1744,7 @@ impl Game {
             }
             GameEvent::Lodging { to, msg } => self.lodging_handle_event(s, from, to, msg),
             GameEvent::Companion { act } => self.companion_on_event(s, from, act),
+            GameEvent::Music { msg, .. } => self.music_on_event(s, from, msg),
             GameEvent::Dev { line } => self.dev_on_net(s, from, &line),
             ev @ (GameEvent::Gathering { .. }
             | GameEvent::Gathered { .. }

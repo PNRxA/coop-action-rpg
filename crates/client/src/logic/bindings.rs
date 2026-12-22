@@ -402,7 +402,286 @@ pub const ACTIONS: &[ActionDef] = &[
         ],
         &[],
     ),
+    // Instruments (docs/INSTRUMENTS.md). Taking one out is an action of play; on a gamepad it is
+    // in the emote wheel. The rest count only with an instrument in hand ([`Set::Music`]), so they
+    // share their keys with play.
+    act(
+        "instrument",
+        "Take out instrument",
+        false,
+        &[Bind::key(ch('N'))],
+        &[],
+    ),
+    act(
+        "note_1",
+        "Note 1, low row",
+        false,
+        &[Bind::key(ch('Z'))],
+        &[],
+    ),
+    act(
+        "note_2",
+        "Note 2, low row",
+        false,
+        &[Bind::key(ch('X'))],
+        &[],
+    ),
+    act(
+        "note_3",
+        "Note 3, low row",
+        false,
+        &[Bind::key(ch('C'))],
+        &[],
+    ),
+    act(
+        "note_4",
+        "Note 4, low row",
+        false,
+        &[Bind::key(ch('V'))],
+        &[],
+    ),
+    act(
+        "note_5",
+        "Note 5, low row",
+        false,
+        &[Bind::key(ch('B'))],
+        &[],
+    ),
+    act(
+        "note_6",
+        "Note 6, low row",
+        false,
+        &[Bind::key(ch('N'))],
+        &[],
+    ),
+    act(
+        "note_7",
+        "Note 7, low row",
+        false,
+        &[Bind::key(ch('M'))],
+        &[],
+    ),
+    act(
+        "note_8",
+        "Note 1, middle row",
+        false,
+        &[Bind::key(ch('A'))],
+        &[],
+    ),
+    act(
+        "note_9",
+        "Note 2, middle row",
+        false,
+        &[Bind::key(ch('S'))],
+        &[],
+    ),
+    act(
+        "note_10",
+        "Note 3, middle row",
+        false,
+        &[Bind::key(ch('D'))],
+        &[],
+    ),
+    act(
+        "note_11",
+        "Note 4, middle row",
+        false,
+        &[Bind::key(ch('F'))],
+        &[],
+    ),
+    act(
+        "note_12",
+        "Note 5, middle row",
+        false,
+        &[Bind::key(ch('G'))],
+        &[],
+    ),
+    act(
+        "note_13",
+        "Note 6, middle row",
+        false,
+        &[Bind::key(ch('H'))],
+        &[],
+    ),
+    act(
+        "note_14",
+        "Note 7, middle row",
+        false,
+        &[Bind::key(ch('J'))],
+        &[],
+    ),
+    act(
+        "note_15",
+        "Note 1, high row",
+        false,
+        &[Bind::key(ch('Q'))],
+        &[],
+    ),
+    act(
+        "note_16",
+        "Note 2, high row",
+        false,
+        &[Bind::key(ch('W'))],
+        &[],
+    ),
+    act(
+        "note_17",
+        "Note 3, high row",
+        false,
+        &[Bind::key(ch('E'))],
+        &[],
+    ),
+    act(
+        "note_18",
+        "Note 4, high row",
+        false,
+        &[Bind::key(ch('R'))],
+        &[],
+    ),
+    act(
+        "note_19",
+        "Note 5, high row",
+        false,
+        &[Bind::key(ch('T'))],
+        &[],
+    ),
+    act(
+        "note_20",
+        "Note 6, high row",
+        false,
+        &[Bind::key(ch('Y'))],
+        &[],
+    ),
+    act(
+        "note_21",
+        "Note 7, high row",
+        false,
+        &[Bind::key(ch('U'))],
+        &[],
+    ),
+    act(
+        "note_pad_1",
+        "Gamepad note 1",
+        false,
+        &[],
+        &[Bind::button(pad::DDOWN)],
+    ),
+    act(
+        "note_pad_2",
+        "Gamepad note 2",
+        false,
+        &[],
+        &[Bind::button(pad::DLEFT)],
+    ),
+    act(
+        "note_pad_3",
+        "Gamepad note 3",
+        false,
+        &[],
+        &[Bind::button(pad::DUP)],
+    ),
+    act(
+        "note_pad_4",
+        "Gamepad note 4",
+        false,
+        &[],
+        &[Bind::button(pad::DRIGHT)],
+    ),
+    act(
+        "note_pad_5",
+        "Gamepad note 5",
+        false,
+        &[],
+        &[Bind::button(pad::A)],
+    ),
+    act(
+        "note_pad_6",
+        "Gamepad note 6",
+        false,
+        &[],
+        &[Bind::button(pad::X)],
+    ),
+    act(
+        "note_pad_7",
+        "Gamepad note 7",
+        false,
+        &[],
+        &[Bind::button(pad::Y)],
+    ),
+    act(
+        "note_pad_8",
+        "Gamepad note 8",
+        false,
+        &[],
+        &[Bind::button(pad::B)],
+    ),
+    act(
+        "music_sharp",
+        "Sharp (hold)",
+        false,
+        &[Bind::key(keys::SPACE)],
+        &[Bind::button(pad::RB)],
+    ),
+    act(
+        "music_down",
+        "Octave down (hold)",
+        false,
+        &[],
+        &[Bind::axis(pad::LT, true)],
+    ),
+    act(
+        "music_up",
+        "Octave up (hold)",
+        false,
+        &[],
+        &[Bind::axis(pad::RT, true)],
+    ),
+    act(
+        "music_scale",
+        "Easy / full scale",
+        false,
+        &[Bind::key(ch('1'))],
+        &[Bind::button(pad::RSTICK)],
+    ),
+    act(
+        "music_beat",
+        "Shared beat",
+        false,
+        &[Bind::key(ch('2'))],
+        &[Bind::button(pad::LSTICK)],
+    ),
+    act(
+        "music_book",
+        "Tune book",
+        false,
+        &[Bind::key(ch('3')), Bind::key(keys::TAB)],
+        &[Bind::button(pad::LB), Bind::button(pad::BACK)],
+    ),
+    act(
+        "music_record",
+        "Record a tune",
+        false,
+        &[Bind::key(ch('4'))],
+        &[],
+    ),
 ];
+
+/// When an action counts. The same input may do one thing in play and another with an instrument
+/// in hand; only within a set do bindings get in each other's way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Set {
+    Play,
+    /// With an instrument out (`nodes/music_input.rs`).
+    Music,
+}
+
+pub fn set_of(action: &str) -> Set {
+    if action.starts_with("note_") || action.starts_with("music_") {
+        Set::Music
+    } else {
+        Set::Play
+    }
+}
 
 pub fn action_def(id: &str) -> Option<&'static ActionDef> {
     ACTIONS.iter().find(|a| a.id == id)
@@ -589,10 +868,11 @@ impl Bindings {
         Prompt::None
     }
 
-    /// Which action (and slot) currently has `bind`.
-    pub fn owner(&self, bind: Bind) -> Option<(&'static str, usize)> {
+    /// Which action (and slot) of `set` currently has `bind`.
+    pub fn owner(&self, bind: Bind, set: Set) -> Option<(&'static str, usize)> {
         let dev = bind.device();
-        self.map.iter().find_map(|(id, b)| {
+        let of_set = self.map.iter().filter(|(id, _)| set_of(id) == set);
+        of_set.into_iter().find_map(|(id, b)| {
             b.slots(dev)
                 .iter()
                 .position(|s| *s == Some(bind))
@@ -617,7 +897,7 @@ impl Bindings {
         if old == Some(bind) {
             return Ok(Assigned::Plain);
         }
-        match self.owner(bind) {
+        match self.owner(bind, set_of(def.id)) {
             Some((other, j)) if other == def.id => {
                 let slots = self.map.get_mut(def.id).expect("action").slots_mut(dev);
                 slots.swap(slot, j);
@@ -665,7 +945,7 @@ impl Bindings {
             // Take the defaults back from whoever has them now.
             let fresh = ActionBinds::from_def(d);
             for bind in fresh.all() {
-                if let Some((other, j)) = self.owner(bind)
+                if let Some((other, j)) = self.owner(bind, set_of(d.id))
                     && other != d.id
                 {
                     self.map
@@ -682,13 +962,15 @@ impl Bindings {
         *self = Self::default();
     }
 
-    /// Inputs bound to more than one action (empty for any state reachable through the API).
+    /// Inputs bound to more than one action of a set (empty for any state reachable through the API).
     pub fn duplicates(&self) -> Vec<Bind> {
         let mut seen = std::collections::HashSet::new();
         let mut dup = Vec::new();
-        for b in self.map.values().flat_map(ActionBinds::all) {
-            if !seen.insert(b) {
-                dup.push(b);
+        for (id, binds) in &self.map {
+            for b in binds.all() {
+                if !seen.insert((set_of(id), b)) {
+                    dup.push(b);
+                }
             }
         }
         dup
@@ -747,7 +1029,7 @@ impl Bindings {
             for dev in [Device::Keyboard, Device::Gamepad] {
                 for s in b.slots_mut(dev) {
                     if let Some(x) = *s
-                        && !seen.insert(x)
+                        && !seen.insert((set_of(d.id), x))
                     {
                         *s = None;
                     }

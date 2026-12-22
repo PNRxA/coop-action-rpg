@@ -598,6 +598,8 @@ pub struct AppearanceRig {
     /// A look being composed in the background (`set_appearance_async`): its key and layers.
     pending: Option<(u64, Vec<LayerSpec>)>,
     clothes_only: bool,
+    /// An instrument in hand (`nodes/music_fx.rs`): it says which frame the body shows.
+    held: Option<super::music_fx::Held>,
 }
 
 #[godot_api]
@@ -679,6 +681,9 @@ impl AppearanceRig {
         let mut specs = render_layers(appearance);
         if self.clothes_only {
             specs.retain(|s| s.layer.worn());
+        }
+        if self.held.is_some() {
+            specs.retain(|s| s.layer != RenderLayer::Weapon);
         }
         specs
     }
@@ -843,6 +848,38 @@ impl AppearanceRig {
         }
     }
 
+    /// Takes an instrument in hand, or puts it away. `step`: 0 at rest, else the how-manieth note
+    /// is being played.
+    /// (`look`: what the character wears; the weapon is put aside meanwhile.)
+    pub fn set_instrument(
+        &mut self,
+        inst: Option<crate::logic::music::Instrument>,
+        step: u32,
+        look: &Appearance,
+    ) {
+        let had = self.held.is_some();
+        let skin = self
+            .specs
+            .iter()
+            .find(|s| s.layer == RenderLayer::Body)
+            .map_or(Color::WHITE, |s| color(s.tint));
+        let rig = self.base().clone().upcast::<Node2D>();
+        let changed = super::music_fx::hold(&rig, &mut self.held, inst, step, skin);
+        if had != self.held.is_some() {
+            self.set_appearance(look);
+        }
+        if changed {
+            self.apply_frame();
+        }
+    }
+
+    /// The frame of an instrument's pose, unless the body does something else.
+    fn held_frame(&self) -> Option<u32> {
+        let (row, frame) = self.held.as_ref()?.pose();
+        let a = self.sheet.get(row)?;
+        Some(a.row * self.sheet.columns + frame.min(a.frames.saturating_sub(1)))
+    }
+
     pub fn set_facing(&mut self, facing: i8) {
         if facing != 0 && facing != self.facing {
             self.facing = facing;
@@ -896,7 +933,8 @@ impl AppearanceRig {
 
     fn apply_frame(&mut self) {
         let frame = self
-            .aim_frame()
+            .held_frame()
+            .or_else(|| self.aim_frame())
             .unwrap_or_else(|| self.sheet.frame_index_named(self.row_name(), self.anim_t))
             as i32;
         if layered() && self.art_layers > 0 {
