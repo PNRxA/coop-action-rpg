@@ -127,6 +127,7 @@ menus.
 | `--ui-tour[=DIR]` | Every screen reachable solo, each run through the layout check, PNGs into DIR; quits with `[ui-tour] total N issue(s)`. `--ui-tour-pad`: gamepad prompts; `--ui-tour-scale=N`: capture the whole window ([UI.md](UI.md#checking-a-layout)). |
 | `--ui-check` | With any shot flag: the layout check on each capture. |
 | `--ui-tour-ui=125\|150` `--ui-tour-large-text` `--ui-tour-contrast` | With `--ui-tour`: the tour at that UI scale, with larger text, with high contrast ([SETTINGS.md](SETTINGS.md)). |
+| `--ui-tour-only=a,b` | With `--ui-tour`: only these screens (names as in `game/ui_tour.rs`, e.g. `map_world_full`), plus the steps they need. |
 | `--graphics=low\|medium\|high` | A graphics preset for this run, not saved (perf scenes). |
 
 Example ability bot, as the smoke test runs it:

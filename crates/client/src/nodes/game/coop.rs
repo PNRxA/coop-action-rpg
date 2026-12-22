@@ -72,7 +72,7 @@ struct Channel {
 }
 
 pub(super) struct PartyWindow {
-    root: Gd<Control>,
+    pub(super) root: Gd<Control>,
     /// The world map on the left (rebuilt when the selection changes).
     map: Option<Gd<Control>>,
     /// (member, name, zone id, same zone)
@@ -819,7 +819,8 @@ impl Game {
             feet,
             &party,
             &lit,
-            Rect2::new(Vector2::new(10.0, 32.0), Vector2::new(366.0, 250.0)),
+            // Left of the member list, with the legend under it.
+            Rect2::new(Vector2::new(12.0, 34.0), Vector2::new(346.0, 206.0)),
             false,
         );
         w.root.add_child(&map);

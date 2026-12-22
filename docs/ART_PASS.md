@@ -63,7 +63,7 @@ at every hat with every hair style.
 | Props | 32 | 54 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
-| UI kit | 0 | 11 |
+| UI kit | 11 | 11 |
 | Paper doll | 0 | 14 |
 | Icons | 0 | 32 |
 | Title screen | 1 | 1 |
@@ -218,17 +218,17 @@ at every hat with every hair style.
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| npcs/marks (quest marks) | 16 frames | todo | ui |
-| save slots: card, card_selected | 2 files | todo | ui |
-| HUD: bar_fill_hp, bar_fill_mana, bar_fill_xp, bar_frame, health_pip_empty, health_pip_full, hud_plate, hud_portrait, hud_portrait_back, hud_icons, level_badge, ability_slot, cooldown_mask, status_frame, party_frame, nameplate | 16 files | todo | ui |
-| glyphs: keycap, pad_glyphs, pointer, selector_0, selector_1 | 5 files | todo | ui |
-| chat and emotes: chat_bubble, chat_tail, emotes, wheel_slot, wheel_slot_active | 5 files | todo | ui |
-| panels, buttons, slots, tabs: button_hover, button_normal, button_pressed, panel, slot, slot_common, slot_epic, slot_legendary, slot_placeholder_accessory, slot_placeholder_bottom, slot_placeholder_cape, slot_placeholder_headgear, slot_placeholder_top, slot_placeholder_weapon, slot_rare, slot_selected, slot_uncommon, tab_active, tab_inactive, tooltip | 20 files | todo | ui |
-| ui/kit: focus, hint, hud_strip, inset, row_hover, row_normal, row_selected, scroll_grabber, scroll_grabber_hover, scroll_track, toast | 11 files | todo | ui |
-| ui/cosmetics badges | 20 cells | todo | ui |
-| fonts: pixel_font_bold, pixel_font_large, pixel_font_large_outline, pixel_font_outline, pixel_font_regular | 5 x 95 glyphs | todo | ui |
-| world map (drawn in nodes/world_map.rs, no sheet) | code | todo | ui |
-| app icon (godot/icon.png, icon.py) | 1 file | todo | ui |
+| npcs/marks (quest marks) | 16 frames | **done** | ui |
+| save slots: card, card_selected | 2 files | **done** | ui |
+| HUD: bar_fill_hp, bar_fill_mana, bar_fill_xp, bar_frame, health_pip_empty, health_pip_full, hud_plate, hud_portrait, hud_portrait_back, hud_icons, level_badge, ability_slot, cooldown_mask, status_frame, party_frame, nameplate | 16 files | **done** | ui |
+| glyphs: keycap, pad_glyphs, pointer, selector_0, selector_1 | 5 files | **done** | ui |
+| chat and emotes: chat_bubble, chat_tail, emotes, wheel_slot, wheel_slot_active | 5 files | **done** | ui |
+| panels, buttons, slots, tabs: bar_fill_kindle, button_disabled, button_hover, button_normal, button_pressed, cell, cell_hover, panel, slot, slot_common, slot_epic, slot_hover, slot_legendary, slot_placeholder_accessory, slot_placeholder_bottom, slot_placeholder_cape, slot_placeholder_headgear, slot_placeholder_top, slot_placeholder_weapon, slot_rare, slot_selected, slot_uncommon, tab_active, tab_hover, tab_inactive, tooltip | 26 files | **done** | ui |
+| ui/kit: arrow, boss_frame, check_off, check_on, edit, edit_focus, focus, hint, hud_strip, inset, pip_off, pip_on, prompt, row_hover, row_normal, row_selected, scroll_grabber, scroll_grabber_hover, scroll_track, separator, slider, slider_fill, slider_grabber, slider_grabber_hover, toast | 25 files | **done** | ui |
+| ui/cosmetics badges | 20 cells | **done** | ui |
+| fonts: pixel_font_bold, pixel_font_large, pixel_font_large_outline, pixel_font_outline, pixel_font_regular | 5 x 95 glyphs | **done** | ui |
+| world map (ui/map, nodes/world_map.rs) | 13 files | **done** | ui |
+| app icon (godot/icon.png, icon.py) | 1 file | **done** | ui |
 
 ### Paper doll
 

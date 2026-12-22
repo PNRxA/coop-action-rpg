@@ -93,6 +93,9 @@ fn close_all(g: &mut Game) {
         }
         s.social.close_wheel_now();
         s.coop.wev.close_results();
+        if let Some(mut w) = s.coop.window.take() {
+            w.root.queue_free();
+        }
         fake(|f| f.trial = false);
         g.trials_tour_clear(s);
         s.social.close_chat_now();
@@ -121,6 +124,45 @@ fn party_row(i: u32, name: &str, elsewhere: Option<&str>) -> PartyEntry {
     }
 }
 
+/// Runs `f` with every zone discovered, every waypoint lit and a made-up party in other zones,
+/// then puts the real progress back (nothing is saved in between).
+fn with_full_world(s: &mut super::Session, f: impl FnOnce(&mut super::Session)) {
+    let progress = s.zone.progress.clone();
+    let party = s.zone.party.clone();
+    let zones: Vec<String> = s.zone.world.zones.keys().cloned().collect();
+    s.zone.progress.discovered.extend(zones.iter().cloned());
+    s.zone.progress.waypoints.extend(zones);
+    for (i, (name, zone)) in FULL_PARTY.iter().take(7).enumerate() {
+        let id = coop_protocol::PlayerId(9000 + i as u32);
+        s.zone.party.insert(
+            id,
+            coop_protocol::PartyMember {
+                id,
+                name: (*name).to_owned(),
+                zone: (*zone).to_owned(),
+            },
+        );
+    }
+    f(s);
+    s.zone.progress = progress;
+    s.zone.party = party;
+}
+
+/// Made-up party members of the full map (more than fit its list).
+const FULL_PARTY: [(&str, &str); 11] = [
+    ("Bramblewick", "hub"),
+    ("Odessa", "hub"),
+    ("Tamsin-the-Bold-of-Hollow", "hollow_reliquary"),
+    ("Quill", "cinder_gate"),
+    ("Marrow", "cinder_gate"),
+    ("Ysolde", "sough_arena"),
+    ("Pip", "rootwound"),
+    ("Fenwick", "geode_hollow"),
+    ("Isolde", "ember_vault"),
+    ("Corrin", "whisper_nook"),
+    ("Thistle", "chime_spires"),
+];
+
 /// Earlier steps a step builds on (it only turns a page of their screen).
 fn needs(name: &str) -> &'static [&'static str] {
     match name {
@@ -131,6 +173,8 @@ fn needs(name: &str) -> &'static [&'static str] {
         n if n.starts_with("dressing_") => &["hud_hub", "dressing_room"],
         "pause_settings" => &["hud_hub", "pause_menu"],
         n if n.starts_with("pause_help_") => &["hud_hub", "pause_help"],
+        // (The second one also closes it.)
+        "social_inspect" => &["hud_hub", "social_inspect_done"],
         "social_inspect_done" => &["hud_hub", "social_inspect"],
         "lodge_trophies" => &["hud_hub", "lodge_room", "lodge_edit"],
         "lodge_ledger" | "lodge_edit" | "lodge_book" | "lodge_sign" => &["hud_hub", "lodge_room"],
@@ -253,6 +297,23 @@ fn steps() -> Vec<Step> {
         ("map_waypoint_menu", 30, |g| {
             close_all(g);
             with_session(g, |g, s| g.open_shrine_menu(s, true));
+        }),
+        // The dense case: every zone known, every waypoint lit, a full party, many quests.
+        ("map_world_full", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| g.tour_map_full(s));
+        }),
+        ("map_waypoint_full", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                with_full_world(s, |s| g.open_shrine_menu(s, true));
+            });
+        }),
+        ("map_party_full", 30, |g| {
+            close_all(g);
+            with_session(g, |g, s| {
+                with_full_world(s, |s| g.party_window_open(s));
+            });
         }),
         ("map_sounding_well", 30, |g| {
             close_all(g);
@@ -487,6 +548,52 @@ impl Game {
                 v.access.high_contrast
             );
         }
+    }
+
+    /// The world map with everything known, more party members and quests than its lists hold.
+    /// Built from made-up arguments: the session and the save stay as they are.
+    fn tour_map_full(&mut self, s: &mut super::Session) {
+        use crate::nodes::world_map;
+        let world = &s.zone.world;
+        let zones: std::collections::BTreeSet<String> = world.zones.keys().cloned().collect();
+        let feet = s.player.bind().feet();
+        let party: Vec<world_map::MapMember> = FULL_PARTY
+            .iter()
+            .enumerate()
+            .map(|(i, (name, zone))| world_map::MapMember {
+                name: (*name).to_owned(),
+                zone: (*zone).to_owned(),
+                pos: (*zone == s.zone.zone_id)
+                    .then(|| feet + crate::logic::math::V2::new(40.0 * i as f32 + 24.0, 0.0)),
+            })
+            .collect();
+        let lit: Vec<(String, bool)> = zones
+            .iter()
+            .map(|z| (z.clone(), z == "glimmer_hall"))
+            .collect();
+        let quests = [
+            ("chime_spires", "The Bell That Rang Itself"),
+            ("cinder_gate", "Cold Iron"),
+            ("crucible_hall", "Cold Iron"),
+            ("hollow_drop", "A Light in Lanternrest"),
+            ("hub", "Wick's Errand"),
+            ("ivy_cistern", "Moss for the Still"),
+        ];
+        let marks = quests
+            .iter()
+            .map(|(z, q)| {
+                let mut names = vec![(*q).to_owned()];
+                if *z == "cinder_gate" {
+                    names.push("Letters to the Foundry Below".to_owned());
+                    names.push("Ember Tithe".to_owned());
+                }
+                ((*z).to_owned(), names)
+            })
+            .collect();
+        let mut c = world_map::build(world, &zones, &s.zone.zone_id, feet, &party, &lit);
+        world_map::add_quest_marks(&mut c, world, &marks);
+        world_map::add_hint(&mut c, "use_potion", "party: travel, trade");
+        s.zone.show_map(c);
     }
 
     /// Hurts the player a little so the HP bar and low-health cues show.
