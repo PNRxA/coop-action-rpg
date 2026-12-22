@@ -57,6 +57,8 @@ pub struct ProjectileLayer {
 fn ground_look(def: &ProjectileDef) -> Option<(&'static str, [f32; 2])> {
     def.ground.then_some(match def.key.as_str() {
         "gust_shove" => ("roll", [1.0, 1.0]),
+        "thud_wave" => ("roll", [0.75, 0.8]),
+        "pan_wave" => ("shockwave", [0.7, 0.7]),
         "squall_wave" => ("shockwave", [0.8, 0.85]),
         _ => ("shockwave", [0.6, 0.85]),
     })
@@ -191,10 +193,14 @@ impl ProjectileLayer {
             let mut c = circle(def.size[0] / 2.0, Color::from_rgba8(255, 120, 70, 70), 24);
             c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
             node.add_child(&c);
-        } else if matches!(def.key.as_str(), "salt_puff" | "knell_ring" | "ink_cloud") {
+        } else if matches!(
+            def.key.as_str(),
+            "salt_puff" | "knell_ring" | "ink_cloud" | "press_ring"
+        ) {
             // Soft areas (the puff has no sheet; the others if theirs is missing).
             let color = match def.key.as_str() {
                 "salt_puff" => Color::from_rgba8(255, 246, 222, 130),
+                "press_ring" => Color::from_rgba8(210, 206, 236, 90),
                 "knell_ring" => Color::from_rgba8(230, 255, 128, 90),
                 _ => Color::from_rgba8(85, 52, 118, 170),
             };
@@ -307,7 +313,7 @@ impl ProjectileLayer {
     pub fn hits_on(&mut self, hurtbox: &Rect) -> Vec<(ShotKey, i32, f32, EntityId, bool)> {
         let mut out = Vec::new();
         for (k, s) in &mut self.shots {
-            if s.p.friendly || !s.p.live() || s.hit_me || !s.p.rect().intersects(hurtbox) {
+            if s.p.friendly || !s.p.live() || s.hit_me || !s.p.touches(hurtbox) {
                 continue;
             }
             s.hit_me = true;

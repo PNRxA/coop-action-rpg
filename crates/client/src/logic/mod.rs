@@ -69,6 +69,7 @@ pub mod social;
 mod soft_light;
 pub mod sounding;
 pub mod stats;
+pub mod stuck;
 pub mod telegraph_look;
 pub mod text_lint;
 pub mod tide;
@@ -76,6 +77,8 @@ pub mod trade;
 pub mod trials;
 pub mod tuning;
 pub mod vfx;
+#[cfg(test)]
+mod way_out;
 pub mod weight;
 pub mod wind;
 pub mod world;

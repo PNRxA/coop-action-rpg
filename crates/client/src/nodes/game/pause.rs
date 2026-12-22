@@ -1,8 +1,9 @@
-//! Pause / system menu (Esc / Start in game): resume, character, settings, return to title,
-//! quit. Solo play pauses the simulation while it is open; in co-op the world keeps running
+//! Pause / system menu (Esc / Start in game): resume, character, settings, help, "I'm stuck"
+//! (`game/stuck.rs`), return to title, quit. Solo play pauses the simulation while it is open; in co-op the world keeps running
 //! (`Game::sim_paused`).
 
 use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::classes::text_server::AutowrapMode;
 use godot::classes::{
     Button, CenterContainer, ColorRect, Control, Label, PanelContainer, VBoxContainer,
 };
@@ -14,11 +15,17 @@ use super::menus::Tab;
 use crate::nodes::{glyphs, theme, ui};
 
 const DEV_ENTRY: &str = "Developer tools";
+const STUCK_ENTRY: &str = "I'm stuck";
+/// Width of the rows (and of what is written under one).
+const ROW_W: f32 = 150.0;
 
 pub(super) struct PauseMenu {
     root: Gd<Control>,
     /// "Developer tools" (hidden while they are off).
     dev: Option<Gd<Button>>,
+    /// "I'm stuck", the line under it, and what that says now.
+    stuck: Option<(Gd<Button>, Gd<Label>)>,
+    stuck_note: Option<Result<String, &'static str>>,
     /// Settings opened from here (the panel is hidden meanwhile).
     pub in_settings: bool,
     /// Help opened from here (`game/hints.rs`).
@@ -62,7 +69,7 @@ impl Game {
         let mut panel = PanelContainer::new_alloc();
         let mut col = VBoxContainer::new_alloc();
         col.add_theme_constant_override("separation", 4);
-        col.set_custom_minimum_size(Vector2::new(150.0, 0.0));
+        col.set_custom_minimum_size(Vector2::new(ROW_W, 0.0));
         let mut title = Label::new_alloc();
         title.set_text(if solo { "Paused" } else { "Menu" });
         title.set_theme_type_variation("TitleLabel");
@@ -96,13 +103,14 @@ impl Game {
                 }
             }));
         }
-        items.extend::<[Item; 6]>([
+        items.extend::<[Item; 7]>([
             ("Character", |g| {
                 g.close_pause();
                 g.open_menu(Tab::Character);
             }),
             ("Settings", |g| g.pause_settings()),
             ("Help", |g| g.open_help()),
+            (STUCK_ENTRY, |g| g.stuck_go()),
             (DEV_ENTRY, |g| {
                 g.close_pause();
                 g.dev_open(crate::nodes::dev_input::Tool::Menu);
@@ -111,9 +119,10 @@ impl Game {
             ("Quit game", |g| g.quit_game()),
         ]);
         let mut dev = None;
+        let mut stuck = None;
         for (text, f) in items {
             let mut b = ui::button(text);
-            b.set_custom_minimum_size(Vector2::new(150.0, 18.0));
+            b.set_custom_minimum_size(Vector2::new(ROW_W, 18.0));
             b.signals()
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| f(g));
@@ -121,6 +130,16 @@ impl Game {
             if text == DEV_ENTRY {
                 b.set_visible(self.dev_enabled());
                 dev = Some(b.clone());
+            }
+            if text == STUCK_ENTRY {
+                // Where it leads, or why not now: always room for two lines.
+                let mut note = Label::new_alloc();
+                note.set_theme_type_variation("DimLabel");
+                note.set_horizontal_alignment(HorizontalAlignment::CENTER);
+                note.set_autowrap_mode(AutowrapMode::WORD_SMART);
+                note.set_custom_minimum_size(Vector2::new(ROW_W, 20.0));
+                col.add_child(&note);
+                stuck = Some((b.clone(), note));
             }
             if first.is_none() {
                 first = Some(b);
@@ -143,9 +162,36 @@ impl Game {
         self.pause = Some(PauseMenu {
             root,
             dev,
+            stuck,
+            stuck_note: None,
             in_settings: false,
             in_help: false,
         });
+        self.pause_stuck_refresh();
+    }
+
+    /// Keeps the "I'm stuck" row up to date (in co-op the world runs on behind the menu).
+    fn pause_stuck_refresh(&mut self) {
+        let note = self.stuck_note();
+        let Some(p) = &mut self.pause else { return };
+        if p.stuck_note.as_ref() == Some(&note) {
+            return;
+        }
+        if let Some((b, l)) = &mut p.stuck {
+            b.set_disabled(note.is_err());
+            match &note {
+                Ok(to) => {
+                    l.set_text(to);
+                    l.remove_theme_color_override("font_color");
+                }
+                Err(why) => {
+                    l.set_text(*why);
+                    l.add_theme_color_override("font_color", theme::bad());
+                }
+            }
+            godot_print!("[stuck] row: {note:?}");
+        }
+        p.stuck_note = Some(note);
     }
 
     pub(super) fn close_pause(&mut self) {
@@ -232,6 +278,8 @@ impl Game {
             }
         } else if back {
             self.close_pause();
+        } else {
+            self.pause_stuck_refresh();
         }
         true
     }

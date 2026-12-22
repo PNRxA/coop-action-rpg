@@ -265,13 +265,14 @@ fall back to the table above. Names must match the table.
   (ruins); same cell, rows and collision. `door_surround.png` is the piece of wall behind a door, one
   row per biome (gates) plus `trial` and `lodge` (the hub's doors): scenery without collision, behind
   the terrain, in back wall values. A biome without a row gets none.
-- **Signposts and waypoints** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`) and
-  `waypoint_<biome>.png` (32x48: `dormant`, `lit`) for `crystal`, `foundry`, `gale`, `tide` and `dusk`, else `signpost.png`
-  and `waypoint.png` (ruins, `redraw/ruins_props.py`); same cell, rows, frames and anchor. What must stay in each:
-  the board that ends in an arrow; the cage with the flame in the same place (the light sits there) and the
-  eye rune. Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood,
-  rose cloth (limp until the waypoint is lit); tide: coral, tarred wood, salt, barnacles, weed; dusk:
-  dressed blocks, pewter, a street lamp turned over whose plumb bob lies slack until the waypoint is lit.
+- **Signposts, waypoints and shrines** (`redraw/markers.py`): `signpost_<biome>.png` (32x32: `idle`),
+  `waypoint_<biome>.png` (32x48: `dormant`, `lit`) and `checkpoint_shrine_<biome>.png` (32x48: `inactive`, `active`)
+  for `crystal`, `foundry`, `gale`, `tide` and `dusk`, else the plain sheet (ruins, `redraw/ruins_props.py`); same cell,
+  rows, frames and anchor. What must stay in each: the board that ends in an arrow; the cage with the flame in the
+  same place (the light sits there) and the eye rune; the wide bowl of teal fire on two stones, cup rune over eye.
+  Crystal: quartz, frost, shards; foundry: iron, brass, soot and ash; gale: worn sandstone, bleached wood, rose cloth (limp until the waypoint or shrine is lit); tide: coral, tarred wood, salt, barnacles, weed;
+  dusk: dressed blocks, pewter, a street lamp turned over, plumb bobs that lie slack until the thing is lit. The light
+  of a shrine and the gold that swells in a rest lean to the biome: `shrine_glow`, `rest_glow` in `nodes/lighting.rs`.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black brick under a brass edge plate, slotted iron gratings; decorations as ash tufts and bent
   wire, chains with hooks, slag lumps, furnace lamps, slag blisters, clinker, drip pipes, broken cogs), `gale` (the
@@ -383,8 +384,8 @@ tiers included, so their gear entries need no `icon` field.
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
 lighting model through the global uniform `lantern_lift`, declared in `project.godot`
-`[shader_globals]`; `keep_lines` holds the flash off a sprite's dark tones: the Soughmother, too large
-to go all white), `enemy_rim.gdshader` (the telegraph / stun outline, a copy of the enemy's
+`[shader_globals]`; `keep_lines` holds the flash off a sprite's dark tones: every boss, too large to go
+all white), `enemy_rim.gdshader` (the telegraph / stun outline, a copy of the enemy's
 frame above its glow; parameters from `logic/telegraph_look.rs`), `soft_light.gdshader` (lit tiles
 and props, see *Lighting*) and `low_health_vignette.gdshader`. Every VFX sheet is drawn unshaded
 (emissive) under the lighting.
@@ -460,6 +461,13 @@ gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean p
 music `exploration_tide` and `boss_falselight`, the bed `ambience_tide_loop`, world `tide_bell`,
 `tide_rise`, `water_splash`, `water_kick`, and enemies `wicklure_*`, `ballast_*`, `knell_*`,
 `cuttle_*`, `oar_*` / `oarsman_death`, `choir_*`, `ferrymaster_throw`, `false_*` (the Falselight).
+Round 5 (act 6, the Plumbless, [PLUMBLESS.md](PLUMBLESS.md): about 3,700 ElevenLabs credits; measured with
+`measure.py` and spectrograms, not auditioned): music `exploration_dusk` and `boss_counterpoise`, the bed
+`ambience_dusk_loop` (event `ambience_dusk`), world `hollow_turn` (captioned), `hollow_light`, `hollow_heavy`, and enemies
+`thudkin_*`, `glintwing_*`, `lacuna_*`, `lintelhob_*`, `lodehulk_*`, `splicer_*`, `assayer_*`, `poise_*` (the
+Counterpoise); `thudkin_land` and `glintwing_shot` have two takes. Three hold wind-up and blow in one file, with the
+blow at a fixed time: `poise_pan` 0.78 s, `poise_tip` 1.32 s, `poise_swing` about 0.65 s. Several are layered from takes
+(`tools/audiogen/README.md`).
 Ranged combat (31 files in `player/`, 14 events, names in [RANGED.md](RANGED.md); 637 ElevenLabs credits;
 measured with `measure.py`, not auditioned): `bow_draw` (2), `bow_loose` (3), `arbalest_crank` (2),
 `arbalest_ready`, `arbalest_loose` (3), `sling_whirl_loop` (event `sling_whirl`), `sling_throw` (3), `stone_skip` (3),
@@ -477,7 +485,7 @@ same twice in a row). Per-event volume, jitter, polyphony, cooldown and audible 
 ends come from the manifest's `suggested_loop_end_s` (the director crossfades back to the start,
 or to `loop_start_s` past a quiet intro, before the fade-out; `measure.py` simulates that seam
 and fails on a dip). Import settings that matter, committed in the `.import` files: music and
-`cave_ambience_loop.ogg` have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
+the `ambience_*_loop.ogg` / `cave_ambience_loop.ogg` beds have `loop=true`; `wall_slide_loop.wav` has `edit/loop_mode=2`
 (forward). Buses: `godot/default_bus_layout.tres` (Master, Music, SFX, UI, Ambience).
 
 Ability and movement sounds (`audio/sfx/abilities/`, generated in world round 2): casts per

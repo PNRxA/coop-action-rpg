@@ -21,7 +21,8 @@
 
 use super::super::math::{V2, approach};
 use super::{
-    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, roller, warden,
+    Archetype, AttackId, Drive, EnemyBrain, HitResult, Mode, Sense, ambusher, blinker, roller,
+    splicer, warden,
 };
 
 /// A hit from further than this (px from the shooter's chest to the body) is a far one. The
@@ -110,8 +111,9 @@ impl EnemyBrain {
         if !self.shootable(feet, from) {
             return HitResult::Ignored;
         }
-        // (A chant breaks at any hit.)
-        let steady = self.roused() && self.def.archetype != Archetype::Mender;
+        // (A chant breaks at any hit, and so does a splicer's line.)
+        let steady =
+            self.roused() && !matches!(self.def.archetype, Archetype::Mender | Archetype::Splicer);
         let result = if self.blocks_shot(knock, feet, from) {
             self.flash();
             HitResult::Blocked
@@ -267,9 +269,13 @@ pub(super) fn tick(b: &mut EnemyBrain, s: &Sense) -> Option<Drive> {
     let d = t - s.pos;
     let level = d.y.abs() < LEVEL;
     // Its longer reach gets to him right now (a roll only along his floor).
-    let shoots =
-        b.cd <= 0.0 && rp.range > 0.0 && (level || rp.height > 0.0) && d.length() <= b.reach();
-    let mends = b.def.archetype == Archetype::Mender && b.cd <= 0.0 && s.wounded;
+    let shoots = b.cd <= 0.0
+        && rp.range > 0.0
+        && (level || rp.height > 0.0)
+        && d.length() <= b.reach()
+        && blinker::gets_to(b, s, t);
+    let mends =
+        b.def.archetype == Archetype::Mender && b.cd <= 0.0 && s.wounded || splicer::wants(b, s);
     if b.phase == COVER {
         if b.rouse_wait >= COVER_SECS {
             stage(b, HUNT);

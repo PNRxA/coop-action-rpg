@@ -64,14 +64,18 @@ pub const ROOM_POOL: &[&str] = &[
     "tidelocks",
     "wreckers_row",
     "bell_deeps",
+    "upside_row",
+    "slack_lines",
+    "long_plumb",
 ];
 /// Kinds that hover: they take a room's air slots, come to you, and need no floor.
-const AIR: &[&str] = &[
+pub(crate) const AIR: &[&str] = &[
     "gloam_moth",
     "sparkmite",
     "galeshrike",
     "knelljelly",
     "inkcuttle",
+    "glintwing",
 ];
 /// The landing every fifth fathom (a small, quiet room).
 pub const LANDING_BASE: &str = "hollow_reliquary";
@@ -316,6 +320,11 @@ impl RoomId {
             "ballastback",
             "oarsman",
             "brinechoir",
+            "thudkin",
+            "lacuna",
+            "lintelhob",
+            "lodehulk",
+            "splicer",
         ];
         let mut h = mix(self.seed() ^ u32::from(self.depth).wrapping_mul(0x27d4_eb2f));
         let mut pick = |from: &[&'static str], n: usize| {
@@ -532,10 +541,14 @@ pub fn build_room(base: &ZoneDef, id: &RoomId) -> ZoneDef {
     }
     // The lantern line: where you arrive (Up at it once the fathom is clear).
     z.spawn = room_entry(base);
-    let spawn_cell = (
+    let mut spawn_cell = (
         (z.spawn.x / TILE).floor() as i32,
         (z.spawn.y / TILE).ceil() as i32 - 1,
     );
+    // On the floor you land on, in a room entered from above.
+    while spawn_cell.1 + 1 < z.height && !z.standable(spawn_cell.0, spawn_cell.1 + 1) {
+        spawn_cell.1 += 1;
+    }
     objects.push(ZoneObject {
         kind: ObjKind::Sounding,
         ch: 'O',

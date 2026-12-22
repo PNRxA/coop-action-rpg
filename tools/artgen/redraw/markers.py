@@ -1,10 +1,11 @@
-"""Signposts and travel beacons of the later biomes (the ruins' own: `ruins_props.py`).
+"""Signposts, travel beacons and checkpoint shrines of the later biomes (the ruins' own: `ruins_props.py`).
 
 Every one keeps what players know them by: a board that ends in an arrow, a lantern cage with the
-teal-and-gold flame over a stone with the eye rune. Shape, materials and what settles on them are the
-biome's: frost and shards, soot on iron, wind-bitten sandstone with cloth, salt, barnacles and weed.
-Cells, rows, anchors and frame counts are those of `signpost` and `waypoint`; `nodes/props.rs` takes
-`<sheet>_<biome>` if it exists.
+teal-and-gold flame over a stone with the eye rune, a wide bowl of teal fire on two stones with the cup
+and the eye. Shape, materials and what settles on them are the biome's: frost and shards, soot on iron,
+wind-bitten sandstone with cloth, salt, barnacles and weed. Cells, rows, anchors and frame counts are
+those of `signpost`, `waypoint` and `checkpoint_shrine`; `nodes/props.rs` takes `<sheet>_<biome>` if it
+exists.
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from redraw.dusk_kit import BLOOD, EDGE, LINE, NIGHT, PEWTER, bob, seal
 from redraw.crystal_palette import FROST, QUARTZ, ROCK
 from redraw.gale_kit import ROPE, ROSE, SAGE, SAND
 from redraw.gale_props import ribbon
-from redraw.ruins_props import BRASS, RUNE_EYE, TARNISH, calm, flame, grounded, halo, ring
+from redraw.ruins_props import BRASS, RUNE_CUP, RUNE_EYE, TARNISH, calm, flame, grounded, halo, ring
 from redraw.tide_tiles import CORAL, KELP, SALT, TAR, VERD
 from redraw.tide_tiles import ROPE as HAWSER
 
@@ -33,8 +34,8 @@ def keyed(*ramps, **more):
     return {**key, **more}
 
 
-def rune(s, lit, cold, x=13, y=32):
-    m = s.px(*[(x + i, y + j) for j, r in enumerate(RUNE_EYE) for i, c in enumerate(r) if c == "#"])
+def rune(s, lit, cold, x=13, y=32, art=RUNE_EYE):
+    m = s.px(*[(x + i, y + j) for j, r in enumerate(art) for i, c in enumerate(r) if c == "#"])
     if lit:
         s.put(R.dilate(m) & ~m, TEAL[1])
     s.put(m, TEAL[4] if lit else cold)
@@ -591,8 +592,314 @@ def signpost_dusk():
     return calm(s)
 
 
+# --- checkpoint shrines ----------------------------------------------------------------------
+def runes(s, lit, cold):
+    """The two marks of a shrine: the cup on the neck, the eye on the stone under it."""
+    rune(s, lit, cold, 13, 25, RUNE_CUP)
+    rune(s, lit, cold, 13, 33)
+
+
+def bowl(s, lit, f, metal, rim=None):
+    """The votive bowl and what burns in it; `rim`: tones of the lip if it is of another metal."""
+    s.stamp([
+        "KKKKKKKKKKKKKKKKKKKKKKKK",
+        "KHHHHHHHHHHHHHHIIIIIIIIK",
+        "KGGGGGGGGGGGGGGGGGHHHHHK",
+        ".KKffffggggggggggghhhKK.",
+        "...KffffffffffffffffK...",
+        "....KKKKKKKKKKKKKKKK...."], 4, 17, {"K": INK, **metal, **{k.upper(): v for k, v in (rim or metal).items()}})
+    if lit:
+        s.put(s.rect(7, 17, 24, 17), TEAL[4])
+        s.put(s.rect(8, 18, 23, 18), GOLD[5])
+    else:
+        s.stamp(["...1111...", ".11112211."], 11, 16, {"1": STONE[0], "2": STONE[1]})
+
+
+def votive(s, lit, f):
+    """The fire comes last: nothing that grew on the bowl may cover it."""
+    if lit:
+        flame(s, 16, 18, 14.6, f, TEAL[2:6], 1.45)
+        halo(s, 16, 12.5, 14, 12.5, f, (*TEAL[3][:3], 56), (*TEAL[4][:3], 84))
+    return grounded(calm(s))
+
+
+def shrine_crystal(f=None):
+    """Two quartz drums cut to six sides on a frosted step; ice hangs from the bowl, shards crowd the foot."""
+    lit = f is not None
+    s = Spr(32, 48)
+    s.stamp([
+        "KKKKKKKKKKKK",
+        "K1122222334K",
+        "K1122222334K",
+        "K1122222334K",
+        "K1122222334K",
+        "K1122222334K",
+        "K1122222334K",
+        "K1111222233K",
+        "K0111112222K"], 10, 22, ICE)
+    s.stamp([
+        "KKKKKKKKKKKKKK",
+        "KdeeeeeeeeeffK",
+        "K112222222334K",
+        "K112222222334K",
+        "K112222222334K",
+        "K112222222334K",
+        "K112222222334K",
+        "K111122222233K",
+        "K011111122222K"], 9, 31, ICE)
+    s.stamp([
+        "...KKKKKKKKKKKKKKKKKKKK...",
+        "..KeeeeeeeeeeeeeeeeeeffK..",
+        ".KKddddeddddddeedddddedKK.",
+        "KttsdcsssdcsssscdsssdcttuK",
+        "KrrrrcrrrrrrrrrrcrrrrrsstK",
+        "KqqqqqqqqqqqqqqqqqqqrrrrsK",
+        ".KKKKKKKKKKKKKKKKKKKKKKKK."], 3, 40, ICE)
+    shard(s, 5.6, 45, 2.0, 10, -1.8, FROST)
+    shard(s, 25.4, 45, 2.2, 13, 2.0, FROST)
+    shard(s, 22.4, 45, 1.7, 6, -0.4, FROST)
+    runes(s, lit, QUARTZ[0])
+    bowl(s, lit, f, BRASS if lit else TARNISH)
+    s.stamp([
+        "KccdK.........KdKcdK",
+        ".KcdK.........KdKcdK",
+        ".KcdK..........K.KdK",
+        "..KdK............KdK",
+        "..KdK.............K.",
+        "...K................"], 6, 21, ICE)
+    s.stamp(["eeffff", "deeeef", ".de.d."], 5, 18, ICE)
+    return votive(s, lit, f)
+
+
+def shrine_foundry(f=None):
+    """A crucible on a cast stand: an iron neck between brass flanges, a riveted block, ash against the step."""
+    lit = f is not None
+    s = Spr(32, 48)
+    metal = BRASS if lit else TARNISH
+    s.stamp([
+        "KKKKKKKKKKKK",
+        "KqrrrrrrsstK",
+        "KKKKKKKKKKKK",
+        "KabbccccccdK",
+        "KabbccccccdK",
+        "KabbccccccdK",
+        "KabbccccccdK",
+        "KabbccccccdK",
+        "KabbbbbbbccK"], 10, 22, FORGE)
+    s.stamp([
+        "KKKKKKKKKKKKKK",
+        "KqrrrrrrrrsssK",
+        "KabccccccccddK",
+        "KabccccccccddK",
+        "KabccccccccddK",
+        "KabccccccccddK",
+        "KabccccccccddK",
+        "KabbbbbbbbbccK",
+        "KqqrrrrrrrrrsK"], 9, 31, FORGE)
+    s.stamp([
+        "....KKKKKKKKKKKKKKKKKK....",
+        "...K444444444444444555K...",
+        "...K333323333333233333K...",
+        ".KKKKKKKKKKKKKKKKKKKKKKKK.",
+        "K344444144444441444444455K",
+        "K223333133333331333333344K",
+        "KKKKKKKKKKKKKKKKKKKKKKKKKK"], 3, 40, FORGE)
+    runes(s, lit, IRON[0])
+    s.stamp([                               # the feed pipe: out of the step, a bend, into the bowl
+        ".KrsK.",
+        ".KrsK.",
+        ".KrsK.",
+        "KKKKKK",
+        "KqrstK",
+        "KKKKKK",
+        ".KrsK.",
+        ".KrsK.",
+        ".KrsK.",
+        ".KrsK.",
+        ".KrsK.",
+        ".KrsK.",
+        ".KrsK.",
+        ".KrsK.",
+        ".KrsK.",
+        ".KrsK.",
+        "KKKKKK",
+        "KqrstK",
+        "KKKKKK"], 23, 22, FORGE)
+    bowl(s, lit, f, {"f": IRON[1], "g": IRON[2], "h": IRON[3], "i": IRON[4]}, metal)
+    s.stamp(["GGGG..", "HGGHG.", ".HG.H.", "..H..."], 5, 18, {"G": ASH[0], "H": ASH[1]})     # soot over the lip
+    s.stamp([
+        "...KKKK......",
+        ".KKJJJIKKK...",
+        "KJJJIIIIIIKK.",
+        "KIIIHHHHHHHHK",
+        "KKKKKKKKKKKKK"], 2, 42, FORGE)
+    return votive(s, lit, f)
+
+
+def shrine_gale(f=None):
+    """Sandstone the wind has eaten at the neck; a rose cloth is tied under the bowl and lifts when it burns."""
+    lit = f is not None
+    s = Spr(32, 48)
+    s.stamp([
+        "KKKKKKKKKKKK",
+        "K1223333344K",
+        "KK122333344K",
+        ".K122333344K",
+        ".K122333344K",
+        ".K122333344K",
+        ".K122333344K",
+        "KK122333344K",
+        "K1122222233K"], 10, 22, WIND)
+    s.stamp([
+        "KKKKKKKKKKKKKK",
+        "K233333333444K",
+        "K122333333344K",
+        "KK12333333344K",
+        ".K12333333344K",
+        ".K12333333344K",
+        "KK12333333344K",
+        "K122222222334K",
+        "K111222222223K"], 9, 31, WIND)
+    s.stamp([
+        "......KKKKKKKKKKKKKKKK....",
+        "...KKK3334444444444444KK..",
+        "..K111122222222222222222K.",
+        ".KKKKKKKKKKKKKKKKKKKKKKKKK",
+        "K23334444444444444444444K.",
+        "K1111222222222222222222KK.",
+        "KKKKKKKKKKKKKKKKKKKKKKKK.."], 3, 40, WIND)
+    runes(s, lit, SAND[1])
+    if lit:
+        ph = f / 6
+        ang = [18 + 34 * kit.sin(6.2832 * (ph - i * .3)) * (.3 + .25 * i) for i in range(3)]
+        ribbon(s, 21, 24.5, ang, 3.0, 2.6, 2.1, ROSE, fork=2.2, tones=(2, 3, 4))
+    else:
+        ribbon(s, 22, 24, [70, 88, 92, 90], 2.9, 1.9, 1.7, ROSE, tones=(2, 3, 4))
+    bowl(s, lit, f, BRASS if lit else TARNISH)
+    s.stamp([
+        "KKKKKKKKKKKKKKK",
+        "KqrrrrrrrsssttK",
+        "KKKKKKKKKKKKKKK"], 9, 22, WIND)
+    s.stamp([".....d..", ".d..dd..", ".dc.dc.d", "bccbccdc", "bbcbbccb"], 2, 41, WIND)
+    s.stamp([".d..", "dd.d", "ccdc"], 22, 43, WIND)
+    return votive(s, lit, f)
+
+
+def shrine_tide(f=None):
+    """Coral blocks that stood under water: a green bowl crusted with salt, weed over its lip, barnacles."""
+    lit = f is not None
+    s = Spr(32, 48)
+    v = VERD[1:5] if lit else VERD[0:4]
+    s.stamp([
+        "KKKKKKKKKKKK",
+        "K1223333344K",
+        "K1223333344K",
+        "K1223333344K",
+        "K1223333344K",
+        "KK123333344K",
+        "K1223333344K",
+        "K1122333334K",
+        "K1112222223K"], 10, 22, REEF)
+    s.stamp([
+        "KKKKKKKKKKKKKK",
+        "K223333333444K",
+        "K122333333344K",
+        "K122333333344K",
+        "K122333333344K",
+        "K122333333344K",
+        "K122333333344K",
+        "K112233333334K",
+        "K111222222233K"], 9, 31, REEF)
+    s.stamp([
+        "..KKKKKKKKKKKKKKKKKKKKKK..",
+        ".KffffeefffffffeeffffffKK.",
+        "KeeddeeddeeeeeddddeeeeeedK",
+        "K3dd33dd33dd3333d333dd34dK",
+        "K222332222333332233333344K",
+        "K111122221111222222112223K",
+        ".KKKKKKKKKKKKKKKKKKKKKKKK."], 3, 40, REEF)
+    runes(s, lit, CORAL[1])
+    bowl(s, lit, f, dict(zip("fghi", v)), BRASS if lit else TARNISH)
+    s.stamp([
+        "eeffff..",
+        "deeeeffe",
+        "KdeKKdeK",
+        ".Kd.KdK.",
+        "..K..K.."], 18, 19, REEF)
+    s.stamp([
+        ".KKKK.",
+        "KqrssK",
+        "KqrsK.",
+        ".KrsK.",
+        ".KqrsK",
+        "..KrsK",
+        ".KqrK.",
+        "KqrsK.",
+        "KqrK..",
+        "KqsrK.",
+        ".KqrsK",
+        "..KqrK",
+        ".KqrK.",
+        ".KqK..",
+        "..K..."], 4, 18, REEF)
+    barnacle(s, 22, 37)
+    return votive(s, lit, f)
+
+
+def shrine_dusk(f=None):
+    """Dressed blocks set to the hair under a pewter bowl; two bobs hang from its lip, straight as rules
+    while it burns, slack on the step while it doesn't."""
+    lit = f is not None
+    s = Spr(32, 48)
+    s.stamp([
+        "KKKKKKKKKKKK",
+        "KqrrrrrssstK",
+        "KKKKKKKKKKKK",
+        "K2333333344K",
+        "K1233333334K",
+        "K1233333334K",
+        "K1233333334K",
+        "K1233333334K",
+        "K1122222223K"], 10, 22, SQUARE)
+    s.stamp([
+        "KKKKKKKKKKKKKK",
+        "KdeeeeeeeeeefK",
+        "K223333333344K",
+        "K123333333334K",
+        "K123333333334K",
+        "K123333333334K",
+        "K123333333334K",
+        "K112222222223K",
+        "K111111111112K"], 9, 31, SQUARE)
+    s.stamp([
+        "...KKKKKKKKKKKKKKKKKKKK...",
+        "...KdeeeeeeeeeeeeeeeefK...",
+        "...K222223333333222233K...",
+        "KKKKKKKKKKKKKKKKKKKKKKKKKK",
+        "KdeeeeeeeeeeeeeeeeeeeeeefK",
+        "K222222223333333322222333K",
+        "KKKKKKKKKKKKKKKKKKKKKKKKKK"], 3, 40, SQUARE)
+    runes(s, lit, NIGHT[1])
+    for x, side in ((6, -1), (25, 1)):
+        if lit:
+            s.put(s.rect(x - 1, 22, x + 1, 32) & ~s.alpha, INK)
+            s.put(s.rect(x, 21, x, 32), LINE[4])
+            bob(s, x + .5, 32, 5.2, 8, band=BLOOD[3])
+        else:
+            m = s.line((x, 21), (x + side, 26), (x + side, 32), (x, 36))
+            s.put(R.dilate(m) & ~s.alpha, INK)
+            s.put(m, LINE[2])
+            s.solid(s.poly([(x - 2.4, 37), (x, 35.4), (x + 2.8, 37), (x + 2.4, 39.6), (x - 2, 39.6)]), PEWTER, tones=(1, 2, 3), radius=2)
+    bowl(s, lit, f, dict(zip("fghi", PEWTER[1:5] if lit else PEWTER[0:4])), BRASS if lit else TARNISH)
+    return votive(s, lit, f)
+
+
 def beacon(draw):
     return lambda: {"dormant": [draw()], "lit": [draw(f) for f in range(6)]}
+
+
+def altar(draw):
+    return lambda: {"inactive": [draw()], "active": [draw(f) for f in range(6)]}
 
 
 def board(draw):
@@ -605,4 +912,7 @@ PROPS = {
     "signpost_gale": board(signpost_gale), "waypoint_gale": beacon(waypoint_gale),
     "signpost_tide": board(signpost_tide), "waypoint_tide": beacon(waypoint_tide),
     "signpost_dusk": board(signpost_dusk), "waypoint_dusk": beacon(waypoint_dusk),
+    "checkpoint_shrine_crystal": altar(shrine_crystal), "checkpoint_shrine_foundry": altar(shrine_foundry),
+    "checkpoint_shrine_gale": altar(shrine_gale), "checkpoint_shrine_tide": altar(shrine_tide),
+    "checkpoint_shrine_dusk": altar(shrine_dusk),
 }

@@ -14,7 +14,10 @@ use godot::classes::Os;
 use godot::prelude::*;
 
 use super::{Game, Session};
-use crate::logic::enemy_ai::{Archetype, AttackId, EnemyBrain, Mode, beacon, roller};
+use crate::logic::enemy_ai::{
+    Archetype, AttackId, EnemyBrain, Mode, SNIPER_LOCK, beacon, leaper, projectile_def, roller,
+    scales, splicer,
+};
 use crate::logic::math::V2;
 use crate::logic::pilot::nav::Nav;
 use crate::logic::pilot::trial::{self, TrialView};
@@ -27,7 +30,24 @@ fn threat(b: &EnemyBrain, feet: V2) -> Threat {
     match b.n {
         AttackId::Beam if b.attacking() => Threat::Beam(beacon::lamp(b, feet).x),
         AttackId::Sweep | AttackId::Snap if b.winding_up() => Threat::Low,
-        AttackId::Overhead | AttackId::Pincer if b.winding_up() => Threat::High,
+        AttackId::Overhead | AttackId::Pincer | AttackId::Reave | AttackId::Stoop
+            if b.winding_up() =>
+        {
+            Threat::High
+        }
+        // Where a thudkin comes down, a pan drops, a star-bolt goes (once its line stands still).
+        AttackId::Bound => leaper::marked(b).map_or(Threat::Wait, |p| Threat::Mark(p, 17.0)),
+        AttackId::Pan => scales::marked(b).map_or(Threat::Wait, |p| Threat::Mark(p, 24.0)),
+        AttackId::Glint if b.winding_up() && b.t <= SNIPER_LOCK => Threat::Mark(b.aim, 16.0),
+        // (A hole folding shut is no blow yet; tying a thread neither.)
+        AttackId::Glint | AttackId::Step | AttackId::Splice | AttackId::Tip => Threat::Wait,
+        AttackId::Press if b.winding_up() => {
+            let d = projectile_def(b.def.ai.projectile).map_or(128.0, |p| p.size[0]);
+            Threat::Ring(d / 2.0)
+        }
+        AttackId::Whirl if b.attacking() => {
+            Threat::Roll(f32::from(b.facing) * scales::whirl_speed(b))
+        }
         AttackId::Roll if roller::rolling(b) || b.mode == Mode::Windup => {
             Threat::Roll(f32::from(b.facing) * b.def.ai.charge_speed)
         }
@@ -443,7 +463,10 @@ impl Game {
                     facing: b.facing,
                     flyer: matches!(
                         b.def.archetype,
-                        Archetype::Flyer | Archetype::Pulser | Archetype::Jetter
+                        Archetype::Flyer
+                            | Archetype::Pulser
+                            | Archetype::Jetter
+                            | Archetype::Sniper
                     ),
                     shielded: b.blocks(push),
                     untouchable: b.untouchable(),
@@ -456,10 +479,18 @@ impl Game {
                     ranged: matches!(
                         b.def.archetype,
                         Archetype::Turret | Archetype::Lobber | Archetype::Jetter
-                    ) || matches!(b.n, AttackId::Throw | AttackId::Barnacles),
+                    ) || matches!(
+                        b.n,
+                        AttackId::Throw | AttackId::Barnacles | AttackId::Weights
+                    ),
                     threat: threat(b, e.feet()),
                     wind_left: if b.winding_up() { b.t } else { 0.0 },
-                    chanting: b.winding_up() && b.n == AttackId::Chant,
+                    // (A splicer first: its thread softens every blow on its friend.)
+                    chanting: b.winding_up() && b.n == AttackId::Chant
+                        || splicer::link(b)
+                            .or(splicer::tying(b).map(|t| t.0))
+                            .is_some(),
+                    eye: scales::eye_box(b, e.feet()).map(|r| r.center()),
                     hidden: self.pilot_hidden(b, e.feet(), me),
                 }
             })
@@ -492,6 +523,7 @@ impl Game {
         View {
             t: s.time,
             dt,
+            clock: s.zone.clock,
             feet: me,
             vel: p.velocity(),
             on_floor: p.on_floor(),

@@ -18,18 +18,35 @@
 //! where a swimmer floats at every height the water can carry them to, bed to high water, as if
 //! on one-way floors a tile apart (from the surface a jump is a full jump, so that is what a
 //! tide is worth). Hops near a basin are tried in both. Boss floods don't count.
+//!
+//! Hollows (`logic/weight.rs`) are played as they are: the simulated body weighs what they make of
+//! it, by the clock. Near a **turning** one every hop is tried from the start of its light half and
+//! from the start of its heavy half (a player can always wait for either), with the clock running
+//! on during the hop, so two hollows that are never light together never count as such. Boss
+//! hollows (`scale`) don't count.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::math::V2;
 use super::movement::{Contacts, Controller, MoveInput, MoveParams};
 use super::tide::{self, Tide};
+use super::weight::{self, Hollow, Pull};
 use super::zone::{Cell, ObjKind, Side, TILE, ZoneDef};
 
 /// Player body (matches `nodes/player.rs::HURTBOX`).
 pub(crate) const BODY_W: f32 = 10.0;
 pub(crate) const BODY_H: f32 = 26.0;
 const DT: f32 = 1.0 / 60.0;
+
+/// Jump stays pressed this long: past the top of a jump in a light hollow (0.82 s).
+pub(crate) const HOLD: f32 = 1.0;
+/// A hop is followed this long; near a hollow, where one floats, longer.
+const HOP_SECS: f32 = 2.6;
+const FLOAT_SECS: f32 = 6.0;
+/// A hollow this close to a take-off (px sideways, above and below) may matter to a hop.
+const HOLLOW_X: f32 = 14.0 * TILE;
+const HOLLOW_UP: f32 = 10.0 * TILE;
+const HOLLOW_DOWN: f32 = 30.0 * TILE;
 
 /// A standing spot: feet in column `x`, on the floor at the bottom of row `y`.
 pub type Spot = (i32, i32);
@@ -61,6 +78,7 @@ fn float_heights(t: &Tide) -> impl Iterator<Item = f32> {
 }
 
 /// The zone as collision geometry.
+#[derive(Clone)]
 pub struct Collider {
     w: i32,
     h: i32,
@@ -68,6 +86,8 @@ pub struct Collider {
     /// Extra floors (one-way platforms, conveyors, crumbles, moving platforms) bucketed by
     /// the grid row(s) they occupy, so collision checks stay local.
     rows: Vec<Vec<Floor>>,
+    /// Where one weighs more or less (a boss's hollow is level until its fight).
+    hollows: Vec<Hollow>,
 }
 
 impl Collider {
@@ -146,7 +166,59 @@ impl Collider {
             h: z.height,
             solid,
             rows,
+            hollows: weight::hollows(z)
+                .into_iter()
+                .filter(|h| h.pull != Pull::Scale)
+                .collect(),
         }
+    }
+
+    /// Any hollow at all? (Nothing to look up otherwise.)
+    pub(crate) fn has_hollows(&self) -> bool {
+        !self.hollows.is_empty()
+    }
+
+    pub(crate) fn hollows(&self) -> &[Hollow] {
+        &self.hollows
+    }
+
+    /// The hops to try from (x, feet): `base`, and near a hollow the floats too, near a turning
+    /// one all of them from the start of either half of its cycle.
+    pub(crate) fn hops_at<'p>(
+        &self,
+        base: &'p [Pattern],
+        x: f32,
+        feet: f32,
+    ) -> std::borrow::Cow<'p, [Pattern]> {
+        let near = |h: &&Hollow| {
+            let a = &h.area;
+            x > a.pos.x - HOLLOW_X
+                && x < a.pos.x + a.size.x + HOLLOW_X
+                && a.pos.y + a.size.y > feet - HOLLOW_UP
+                && a.pos.y < feet + HOLLOW_DOWN
+        };
+        let mut clocks: Vec<f64> = Vec::new();
+        let mut floats = false;
+        for h in self.hollows.iter().filter(near) {
+            floats |= h.pull != Pull::Heavy;
+            if h.turns() {
+                clocks.extend(h.starts());
+            }
+        }
+        if !floats {
+            return std::borrow::Cow::Borrowed(base);
+        }
+        let mut pats = base.to_vec();
+        pats.extend(floating());
+        if clocks.is_empty() {
+            return std::borrow::Cow::Owned(pats);
+        }
+        clocks.sort_by(f64::total_cmp);
+        clocks.dedup();
+        let all = clocks
+            .iter()
+            .flat_map(|c| pats.iter().map(|p| Pattern { clock: *c, ..*p }));
+        std::borrow::Cow::Owned(all.collect())
     }
 
     fn floors_in(&self, y0: f32, y1: f32) -> impl Iterator<Item = &Floor> {
@@ -285,6 +357,8 @@ pub(crate) struct Pattern {
     pub jump2_t: Option<f32>,
     /// Start with full run speed in `dir0` (a running start).
     pub running: bool,
+    /// The shared clock when it starts (turning hollows).
+    pub clock: f64,
 }
 
 /// Letting go of every key.
@@ -296,6 +370,7 @@ const IDLE: Pattern = Pattern {
     dash_t: None,
     jump2_t: None,
     running: false,
+    clock: 0.0,
 };
 
 impl Pattern {
@@ -310,7 +385,7 @@ impl Pattern {
             x: dir,
             jump_pressed: self.jump
                 && (t < dt * 0.5 || self.jump2_t.is_some_and(|j| t < j + dt * 0.5 && t + dt > j)),
-            jump_held: self.jump && t < self.jump2_t.map_or(0.5, |j| j + 0.5),
+            jump_held: self.jump && t < self.jump2_t.map_or(HOLD, |j| j + 0.5),
             dash_pressed: self.dash_t.is_some_and(|d| t < d + dt * 0.5 && t + dt > d),
             ..Default::default()
         }
@@ -331,6 +406,7 @@ pub(crate) fn patterns(params: MoveParams) -> Vec<Pattern> {
                         dash_t: None,
                         jump2_t: Some(j2),
                         running: d != 0.0,
+                        clock: 0.0,
                     });
                 }
             }
@@ -347,6 +423,7 @@ pub(crate) fn patterns(params: MoveParams) -> Vec<Pattern> {
                 dash_t: dash,
                 jump2_t: None,
                 running: true,
+                clock: 0.0,
             });
         }
         for running in [false, true] {
@@ -359,6 +436,7 @@ pub(crate) fn patterns(params: MoveParams) -> Vec<Pattern> {
                     dash_t: dash,
                     jump2_t: None,
                     running,
+                    clock: 0.0,
                 });
             }
         }
@@ -373,6 +451,7 @@ pub(crate) fn patterns(params: MoveParams) -> Vec<Pattern> {
                     dash_t: dash,
                     jump2_t: None,
                     running: false,
+                    clock: 0.0,
                 });
             }
         }
@@ -385,6 +464,7 @@ pub(crate) fn patterns(params: MoveParams) -> Vec<Pattern> {
             dash_t: None,
             jump2_t: None,
             running: true,
+            clock: 0.0,
         });
     }
     out.push(Pattern {
@@ -395,8 +475,56 @@ pub(crate) fn patterns(params: MoveParams) -> Vec<Pattern> {
         dash_t: None,
         jump2_t: None,
         running: false,
+        clock: 0.0,
     });
     out
+}
+
+/// What only pays where one floats: steering late, turning back late, a late dash, and dropping
+/// off an edge and back under it.
+fn floating() -> impl Iterator<Item = Pattern> {
+    [-1.0f32, 1.0].into_iter().flat_map(|d| {
+        let jump = Pattern { jump: true, ..IDLE };
+        let up = [0.55, 0.85, 1.2].into_iter().flat_map(move |turn_t| {
+            [None, Some(turn_t + 0.05)].map(|dash_t| Pattern {
+                dir1: d,
+                turn_t,
+                dash_t,
+                ..jump
+            })
+        });
+        let back = [0.55, 0.85, 1.2].map(|turn_t| Pattern {
+            dir0: d,
+            dir1: -d,
+            turn_t,
+            running: true,
+            ..jump
+        });
+        let far = [0.8, 1.2, 1.6].map(|t| Pattern {
+            dir0: d,
+            dir1: d,
+            dash_t: Some(t),
+            running: true,
+            ..jump
+        });
+        // Letting go half-way: a float that would carry too far.
+        let short = [0.4, 0.8].map(|turn_t| Pattern {
+            dir0: d,
+            turn_t,
+            running: true,
+            ..jump
+        });
+        let off = [0.2, 0.4].into_iter().flat_map(move |turn_t| {
+            [0.0, -d].map(|dir1| Pattern {
+                dir0: d,
+                dir1,
+                turn_t,
+                running: true,
+                ..IDLE
+            })
+        });
+        up.chain(back).chain(far).chain(short).chain(off)
+    })
 }
 
 /// Everything one hop from a spot touches: spots stood on (with the exact feet position of
@@ -405,8 +533,11 @@ pub(crate) struct Hop {
     /// (spot, x, feet, seconds after the start).
     pub spots: Vec<(Spot, f32, f32, f32)>,
     pub cells: Vec<(i32, i32)>,
+    /// The turning hollows it went through (bits: indices into [`Collider::hollows`]).
+    pub turning: u32,
 }
 
+/// Plays `p` from standing at (x, feet).
 pub(crate) fn hop(c: &Collider, params: MoveParams, x: f32, feet: f32, p: Pattern) -> Hop {
     let mut ctl = Controller::new(params);
     let mut vel = V2::new(
@@ -421,11 +552,17 @@ pub(crate) fn hop(c: &Collider, params: MoveParams, x: f32, feet: f32, p: Patter
     let mut out = Hop {
         spots: Vec::new(),
         cells: Vec::new(),
+        turning: 0,
+    };
+    let longest = if c.has_hollows() {
+        FLOAT_SECS
+    } else {
+        HOP_SECS
     };
     let mut left_ground = false;
     let mut t = 0.0;
     let mut last_cell = (i32::MIN, i32::MIN);
-    while t < 2.6 {
+    while t < longest {
         let on_floor = c.on_floor(x, feet);
         if on_floor {
             let s = c.spot(x, feet);
@@ -448,6 +585,15 @@ pub(crate) fn hop(c: &Collider, params: MoveParams, x: f32, feet: f32, p: Patter
             on_floor,
             wall: c.wall(x, feet),
         };
+        if c.has_hollows() {
+            let (at, clock) = (V2::new(x, feet), p.clock + f64::from(t));
+            ctl.weight = weight::weight_at(&c.hollows, at, clock, None);
+            for (i, h) in c.hollows.iter().enumerate() {
+                if h.turns() && h.holds(at) {
+                    out.turning |= 1 << (i % 32);
+                }
+            }
+        }
         let (v, _) = ctl.step(DT, &input, contacts, vel);
         let (nx, nf, nv) = c.slide(x, feet, v * DT, v);
         x = nx;
@@ -482,6 +628,7 @@ type Edges = (Vec<Spot>, Vec<(i32, i32)>);
 
 /// A zone's movement graph, built lazily (each spot's hops are simulated once and reused
 /// for every entry point).
+#[derive(Clone)]
 pub struct ZoneGraph<'a> {
     zone: &'a ZoneDef,
     c: Collider,
@@ -543,10 +690,8 @@ impl<'a> ZoneGraph<'a> {
         }
     }
 
-    fn succ(&mut self, s: Spot) -> Edges {
-        if let Some(e) = self.edges.get(&s) {
-            return e.clone();
-        }
+    /// Where a hop from spot `s` starts: the places in its cell where the body stands.
+    fn starts(&self, s: Spot) -> Vec<(f32, f32)> {
         let mut starts: Vec<(f32, f32)> = Vec::new();
         let cx = s.0 as f32 * TILE;
         let feet_grid = (s.1 + 1) as f32 * TILE;
@@ -577,11 +722,20 @@ impl<'a> ZoneGraph<'a> {
                 }
             }
         }
+        starts
+    }
+
+    fn succ(&mut self, s: Spot) -> Edges {
+        if let Some(e) = self.edges.get(&s) {
+            return e.clone();
+        }
+        let starts = self.starts(s);
+        let cx = s.0 as f32 * TILE;
         let mut next = BTreeSet::new();
         let mut cells = BTreeSet::new();
         let mut hops = Vec::new();
         for (x, f) in starts {
-            for p in &self.pats {
+            for p in self.c.hops_at(&self.pats, x, f).iter() {
                 let dry = hop(&self.c, self.params, x, f, *p);
                 let wet = self.wet.as_ref().filter(|_| self.touches_water(&dry));
                 hops.extend(wet.map(|w| hop(w, self.params, x, f, *p)));
@@ -691,6 +845,122 @@ impl<'a> ZoneGraph<'a> {
 
     pub fn zone(&self) -> &ZoneDef {
         self.zone
+    }
+}
+
+/// For the way-out check (`logic/way_out.rs`), which starts anywhere instead of at an entrance.
+#[cfg(test)]
+impl ZoneGraph<'_> {
+    /// Shuts a gate: its three cells are rock.
+    pub(crate) fn shut(&mut self, (x, y): (i32, i32)) {
+        self.wall_up(&[(x, y - 2), (x, y - 1), (x, y)]);
+    }
+
+    /// Makes cells rock. What has been worked out and stays clear of them is kept.
+    fn wall_up(&mut self, cells: &[(i32, i32)]) {
+        for &(x, y) in cells {
+            self.c.block(x, y);
+            if let Some(wet) = &mut self.wet {
+                wet.block(x, y);
+            }
+        }
+        // (Cells are crossed with the body's middle: its feet and head are within two of it.)
+        let by = |c: &(i32, i32)| {
+            cells
+                .iter()
+                .any(|(x, y)| (c.0 - x).abs() <= 1 && (c.1 - y).abs() <= 2)
+        };
+        self.edges
+            .retain(|s, (_, cells)| !by(s) && !cells.iter().any(by));
+    }
+
+    /// The same graph for a copy of the zone with its exits walled up (a Sounding room).
+    pub(crate) fn walled<'b>(&self, zone: &'b ZoneDef) -> ZoneGraph<'b> {
+        let mut g = ZoneGraph {
+            zone,
+            c: self.c.clone(),
+            wet: self.wet.clone(),
+            basins: self.basins.clone(),
+            params: self.params,
+            pats: self.pats.clone(),
+            pos: self.pos.clone(),
+            edges: self.edges.clone(),
+        };
+        let new = Collider::new(zone);
+        let filled: Vec<(i32, i32)> = (0..new.solid.len())
+            .filter(|i| new.solid[*i] && !g.c.solid[*i])
+            .map(|i| (i as i32 % new.w, i as i32 / new.w))
+            .collect();
+        g.wall_up(&filled);
+        assert!(g.c.solid == new.solid, "{}: rock taken away", zone.id);
+        // (Planks in a filled shaft are gone.)
+        g.c = new;
+        g.wet = Collider::wet(zone);
+        g
+    }
+
+    /// One more thing to try: stepping off an edge and letting go. (Whoever keeps pushing into
+    /// the far wall of a shaft slides down it slowly, longer than a hop is followed.)
+    pub(crate) fn step_off_too(&mut self) {
+        for d in [-1.0, 1.0] {
+            for turn_t in [0.1, 0.2] {
+                self.pats.push(Pattern {
+                    dir0: d,
+                    turn_t,
+                    running: true,
+                    ..IDLE
+                });
+            }
+        }
+    }
+
+    pub(crate) fn ground(&self) -> &Collider {
+        &self.c
+    }
+
+    /// The body stands at (x, feet): takes note of it and gives its spot, if hops start there.
+    pub(crate) fn stand(&mut self, x: f32, feet: f32) -> Option<Spot> {
+        if self.c.hits_solid(Collider::body(x, feet)) || !self.c.on_floor(x, feet) {
+            return None;
+        }
+        let s = self.c.spot(x, feet);
+        let v = self.pos.entry(s).or_default();
+        if v.len() < 2 && !v.iter().any(|&(_, pf)| (pf - feet).abs() < 0.5) {
+            v.push((x, feet));
+        }
+        (!self.starts(s).is_empty()).then_some(s)
+    }
+
+    /// Spots one hop from `s` and the cells crossed on the way. On the outermost lip of a floor or
+    /// a basin (the body's middle is past it) no hop starts: one moves a cell in first.
+    pub(crate) fn hops(&mut self, s: Spot) -> (Vec<Spot>, Vec<(i32, i32)>) {
+        if !self.starts(s).is_empty() {
+            return self.succ(s);
+        }
+        let mut out = self.succ(s);
+        let feet: Vec<f32> = self
+            .pos
+            .get(&s)
+            .into_iter()
+            .flatten()
+            .map(|p| p.1)
+            .collect();
+        for n in [(s.0 - 1, s.1), (s.0 + 1, s.1)] {
+            let x = (n.0 as f32 + 0.5) * TILE;
+            let mut there = !self.starts(n).is_empty();
+            for f in &feet {
+                let holds =
+                    |c: &Collider| c.on_floor(x, *f) && !c.hits_solid(Collider::body(x, *f));
+                if holds(&self.c) || self.wet.as_ref().is_some_and(holds) {
+                    self.pos.entry(n).or_default().push((x, *f));
+                    there = true;
+                }
+            }
+            if there && !out.0.contains(&n) {
+                out.0.push(n);
+            }
+        }
+        out
     }
 }
 
@@ -898,6 +1168,97 @@ mod tests {
             let r = world_reach(&w, MoveParams::default());
             (w, r)
         })
+    }
+
+    /// A ledge 7 tiles over the floor, with this hollow over both.
+    fn loft(hollow: &str) -> ZoneDef {
+        parse(&format!(
+            "zone t\nname T\nbiome dusk\nmap 0 0\nlegend h {hollow}\ngrid\n\
+             ##############\n\
+             #............#\n\
+             #............#\n\
+             #............#\n\
+             #..........C.#\n\
+             #.......######\n\
+             #.......######\n\
+             #.......######\n\
+             #.......######\n\
+             #.......######\n\
+             #.......######\n\
+             #h..P...######\n\
+             ##############\nend\n"
+        ))
+    }
+
+    #[test]
+    fn a_light_hollow_makes_seven_tiles_a_jump() {
+        assert_eq!(unreachable(&loft("deco lantern")).len(), 1);
+        let z = loft("hollow 12 11 light");
+        assert!(unreachable(&z).is_empty(), "{:?}", unreachable(&z));
+        // A turning one is light half of the time: whoever waits gets up.
+        let z = loft("hollow 12 11 turn 12 5");
+        assert!(unreachable(&z).is_empty(), "{:?}", unreachable(&z));
+        assert_eq!(unreachable(&loft("hollow 12 11 heavy")).len(), 1);
+        assert_eq!(
+            unreachable(&loft("hollow 12 11 scale")).len(),
+            1,
+            "a boss's"
+        );
+        assert_eq!(unreachable(&loft("hollow 12 2 light")).len(), 1, "too low");
+    }
+
+    #[test]
+    fn a_heavy_hollow_leaves_steps_of_one_tile() {
+        let z = |hollow: &str, step: &str| {
+            parse(&format!(
+                "zone t\nname T\nbiome dusk\nmap 0 0\nlegend h {hollow}\ngrid\n\
+                 ##############\n\
+                 #............#\n\
+                 #............#\n\
+                 #............#\n\
+                 #............#\n\
+                 #..........C.#\n\
+                 #.......######\n\
+                 #h..P.{step}######\n\
+                 ##############\nend\n"
+            ))
+        };
+        assert!(unreachable(&z("deco lantern", "..")).is_empty());
+        assert_eq!(unreachable(&z("hollow 12 7 heavy", "..")).len(), 1);
+        assert!(unreachable(&z("hollow 12 7 heavy", "##")).is_empty());
+    }
+
+    #[test]
+    fn hollows_that_are_never_light_together_are_not_one_big_one() {
+        // A flat gap of 14 tiles over a pit with no way out: a float across both halves.
+        let z = |phase: f32| {
+            parse(&format!(
+                "zone t\nname T\nbiome dusk\nmap 0 0\nlegend a hollow 10 18 turn 10 0\n\
+                 legend b hollow 10 18 turn 10 {phase}\ngrid\n\
+                 ######################\n\
+                 #....................#\n\
+                 #....................#\n\
+                 #....................#\n\
+                 #....................#\n\
+                 #....................#\n\
+                 #....................#\n\
+                 #.P................C.#\n\
+                 ####..............####\n\
+                 ####..............####\n\
+                 ####..............####\n\
+                 ####..............####\n\
+                 ####..............####\n\
+                 ####..............####\n\
+                 ####..............####\n\
+                 ####..............####\n\
+                 ####..............####\n\
+                 ####..............####\n\
+                 #a#########b##########\n\
+                 ######################\nend\n"
+            ))
+        };
+        assert!(unreachable(&z(0.0)).is_empty(), "both light");
+        assert_eq!(unreachable(&z(5.0)).len(), 1, "one light, one heavy");
     }
 
     /// A pit with a chest ledge 7 tiles over its bed, under the given water.
@@ -1125,12 +1486,7 @@ mod tests {
                 loop {
                     let mut g = ZoneGraph::new(z, MoveParams::default());
                     for (o, _) in &left {
-                        for dy in 0..3 {
-                            g.c.block(o.cell.0, o.cell.1 - dy);
-                            if let Some(wet) = &mut g.wet {
-                                wet.block(o.cell.0, o.cell.1 - dy);
-                            }
-                        }
+                        g.shut(o.cell);
                     }
                     let r = g.explore(&[entry.arrival]);
                     let foes: Vec<&ZoneObject> = z

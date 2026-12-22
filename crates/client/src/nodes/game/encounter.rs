@@ -27,6 +27,7 @@ use crate::logic::math::V2;
 use crate::logic::movement::AttackDir;
 use crate::logic::projectile::FRIENDLY_BIT;
 use crate::nodes::audio;
+use crate::nodes::bead_line::BeadLine;
 use crate::nodes::boss_hud::BossHud;
 use crate::nodes::projectiles::ProjectileLayer;
 
@@ -46,6 +47,11 @@ pub(super) struct Encounter {
     beam_hit: bool,
     /// Its flood stands over the harbour floor (log edge).
     flooded: bool,
+    /// It tips its arena (log edge).
+    tipped: bool,
+    /// Splicers' threads on screen, by splicer.
+    threads: std::collections::BTreeMap<EntityId, Gd<BeadLine>>,
+    root: Gd<Node2D>,
     /// Logged the boss's state since this fight became visible to us (late joiners).
     logged_state: bool,
 }
@@ -61,12 +67,18 @@ impl Encounter {
             beam_live: false,
             beam_hit: false,
             flooded: false,
+            tipped: false,
+            threads: Default::default(),
+            root: world_root.clone(),
             logged_state: false,
         }
     }
 
     pub fn free(&mut self) {
         self.shots.clear();
+        for (_, mut l) in std::mem::take(&mut self.threads) {
+            l.queue_free();
+        }
         self.hud.free();
     }
 }
@@ -293,6 +305,10 @@ impl Game {
                 let e = e.bind();
                 chords.push((e.center(), e.brain().def.ai.heal_range));
             }
+            let changed = e.bind_mut().take_changed();
+            if let Some(sound) = changed {
+                audio::play_at(sound, e.bind().center());
+            }
             if started == Some(AttackId::Toll) {
                 audio::play_at("knell_toll", e.bind().center());
             }
@@ -368,13 +384,96 @@ impl Game {
 
     /// How the zone's boss tips its arena (the Counterpoise), on every client from the boss's
     /// replicated state: the weight in the zone's `hollow ... scale` (`logic/weight.rs`).
-    pub(super) fn enc_boss_tilt(&self, _s: &Session) -> Option<crate::logic::weight::Tilt> {
-        None
+    pub(super) fn enc_boss_tilt(&self, s: &Session) -> Option<crate::logic::weight::Tilt> {
+        s.enemies.values().find_map(|e| {
+            let e = e.bind();
+            crate::logic::enemy_ai::scales::tilt(e.brain(), e.feet())
+        })
+    }
+
+    /// `damage` of a hit of ours on foe `eid`, more if it meets its open weak spot (`on` looks at
+    /// the spot's box).
+    pub(super) fn enc_weak_spot(
+        &self,
+        s: &Session,
+        eid: EntityId,
+        damage: i32,
+        on: impl Fn(&crate::logic::math::Rect) -> bool,
+    ) -> i32 {
+        let spot = s.enemies.get(&eid).and_then(|e| e.bind().weak_spot());
+        match spot.filter(|(r, _)| on(r)) {
+            Some((_, pct)) => {
+                godot_print!("[combat] on the open eye of e={}", eid.0);
+                damage.saturating_mul(pct) / 100
+            }
+            None => damage,
+        }
+    }
+
+    /// Splicers' threads, on every client from the replicated state: who is tied (hits on them do
+    /// less), and the red line between the two.
+    pub(super) fn enc_links(&self, s: &mut Session, dt: f32) {
+        use crate::logic::enemy_ai::splicer;
+        let mut tied: Vec<u32> = Vec::new();
+        // (splicer, from, to, how far it is tied)
+        let mut lines: Vec<(EntityId, V2, V2, f32)> = Vec::new();
+        for (id, e) in &s.enemies {
+            let e = e.bind();
+            let b = e.brain();
+            let held = splicer::link(b).map(|to| (to, 1.0));
+            let Some((to, k)) = held.or_else(|| splicer::tying(b)) else {
+                continue;
+            };
+            let Some(friend) = s.enemies.get(&EntityId(to)).filter(|f| f.bind().alive()) else {
+                continue;
+            };
+            if held.is_some() {
+                tied.push(to);
+            }
+            lines.push((*id, e.center(), friend.bind().center(), k));
+        }
+        for (id, e) in s.enemies.iter_mut() {
+            let on = tied.contains(&id.0);
+            if e.bind().brain().tied != on {
+                e.bind_mut().set_tied(on);
+            }
+        }
+        s.enc.threads.retain(|id, l| {
+            let on = lines.iter().any(|(i, ..)| i == id);
+            if !on {
+                l.queue_free();
+            }
+            on
+        });
+        for (id, from, to, k) in lines {
+            if !s.enc.threads.contains_key(&id) {
+                let mut l = BeadLine::new_alloc();
+                l.set_z_index(4);
+                s.enc.root.clone().add_child(&l);
+                s.enc.threads.insert(id, l);
+            }
+            let Some(l) = s.enc.threads.get_mut(&id) else {
+                continue;
+            };
+            // Oxblood; thin and reaching while it is being tied.
+            let a = if k >= 1.0 { 1.0 } else { 0.55 };
+            l.set_modulate(Color::from_rgba(0.85, 0.16, 0.24, a));
+            let end = from.lerp(to, k);
+            let pts = vec![crate::nodes::gv(from), crate::nodes::gv(end)];
+            l.bind_mut().set_line(pts, false, dt);
+        }
     }
 
     /// Weight a foe next to our player gives them (the Lodehulk), 0 if none does.
-    pub(super) fn enc_foe_weight(&self, _s: &Session, _feet: V2) -> f32 {
-        0.0
+    pub(super) fn enc_foe_weight(&self, s: &Session, feet: V2) -> f32 {
+        s.enemies
+            .values()
+            .map(|e| {
+                let e = e.bind();
+                crate::logic::enemy_ai::crusher::weight_near(e.brain(), e.feet(), feet)
+            })
+            .filter(|w| *w > 1.0)
+            .fold(0.0, f32::max)
     }
 
     /// Air pulling on our player from an inhaling boss (the Soughmother), on every client from
@@ -729,7 +828,9 @@ impl Game {
                     audio::play_at(sound, at);
                 }
                 // Lit barnacles burst.
-                if let Some(d) = def.filter(|d| d.key == "barnacle") {
+                if let Some(d) =
+                    def.filter(|d| matches!(d.key.as_str(), "barnacle" | "counterweight"))
+                {
                     s.combat
                         .fx
                         .bind_mut()
@@ -811,6 +912,18 @@ impl Game {
                 if flooded { "floods" } else { "drains" }
             );
         }
+        let tilt = self.enc_boss_tilt(s).filter(|t| t.amount.abs() > 0.5);
+        if tilt.is_some() != s.enc.tipped {
+            s.enc.tipped = tilt.is_some();
+            match tilt {
+                Some(t) => godot_print!(
+                    "[boss] the balance tips: {} of x={:.0} is heavy",
+                    if t.amount > 0.0 { "right" } else { "left" },
+                    t.x
+                ),
+                None => godot_print!("[boss] the balance is level"),
+            }
+        }
         self.enc_boss_tick(s, dt);
     }
 
@@ -846,6 +959,7 @@ impl Game {
                     "wraith" => Track::Boss2,
                     "sough" => Track::Boss3,
                     "beacon" => Track::Boss4,
+                    "scales" => Track::Boss5,
                     _ => Track::Boss,
                 },
             )
@@ -1019,6 +1133,10 @@ impl Game {
         s.enc.beam_live = false;
         s.enc.beam_hit = false;
         s.enc.flooded = false;
+        s.enc.tipped = false;
+        for (_, mut l) in std::mem::take(&mut s.enc.threads) {
+            l.queue_free();
+        }
         if s.enc.boss_active {
             s.enc.boss_active = false;
             audio::music(Some(Track::Explore));

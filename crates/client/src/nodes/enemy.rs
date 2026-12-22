@@ -21,9 +21,11 @@ use super::fx::{LoopSprite, flash_material, inherit_material, rim_material, set_
 use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
 use super::{gv, layers, lv, rect_points};
 use crate::logic::enemy_ai::beacon::{self, Beam};
+use crate::logic::enemy_ai::cues;
 use crate::logic::enemy_ai::pose::{self, Clip};
 use crate::logic::enemy_ai::{
-    Archetype, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, enemy_def, wraith,
+    Archetype, Around, AttackId, BrainEvent, Elite, EnemyBrain, HitResult, Mode, Sense, blinker,
+    enemy_def, leaper, scales, wraith,
 };
 use crate::logic::feel::HitStop;
 use crate::logic::interp::InterpBuffer;
@@ -98,6 +100,14 @@ pub struct EnemyNode {
     /// derives from the replicated state).
     started: Option<AttackId>,
     was_live: Option<AttackId>,
+    /// How it looked at the last frame, and the sound of what changed since ([`cues`]).
+    was_look: cues::Look,
+    changed: Option<&'static str>,
+    /// The spot a bound or a step is headed for.
+    mark: Option<SheetSprite>,
+    mark_loop: Option<LoopSprite>,
+    /// How far a lodehulk's press reaches, while it winds up.
+    reach_ring: Option<Gd<Line2D>>,
     /// Sprite-sheet visual (placeholder shapes if missing).
     sprite: Option<SheetSprite>,
     /// Readability overlay (`<sprite>_glow`, e.g. the Driplurk's rim light), synced to `sprite`.
@@ -354,9 +364,9 @@ impl EnemyNode {
         // Enemies take less of the readability lift than players: lanterns light them too, and
         // big bright bodies would wash out (see `hit_flash.gdshader`).
         mat.set_shader_parameter("self_lit", &0.3f32.to_variant());
-        // The Soughmother is drawn on more than twice the pixels of the Colossus: all white she is a
-        // blank shape and glares, so her outline and seams stay out of the flash.
-        if def.is_boss() && def.ai.boss.style == "sough" {
+        // A boss is large and struck without a pause by a whole party: all white it is a blank shape
+        // and glares, so its outline and seams stay out of the flash.
+        if def.is_boss() {
             mat.set_shader_parameter("keep_lines", &1.0f32.to_variant());
         }
         visual.set_material(&mat);
@@ -407,7 +417,7 @@ impl EnemyNode {
         // Line attacks: a red line shows where the rake / hook / swoop / drop will go.
         let lined = matches!(
             def.archetype,
-            Archetype::Skimmer | Archetype::Grappler | Archetype::Jetter
+            Archetype::Skimmer | Archetype::Grappler | Archetype::Jetter | Archetype::Sniper
         ) || (def.is_boss() && def.ai.boss.style == "sough");
         if lined {
             let mut l = Line2D::new_alloc();
@@ -417,6 +427,45 @@ impl EnemyNode {
             l.set_visible(false);
             l.set_z_index(3);
             self.aim_line = Some(l);
+        }
+
+        // Marked spots: where a thudkin comes down, where a hole steps out.
+        match def.archetype {
+            Archetype::Leaper => {
+                self.mark_loop = LoopSprite::new("landing_mark", "");
+                if let Some(m) = &mut self.mark_loop {
+                    m.sprite.set_material(&super::lighting::unshaded_material());
+                    m.sprite.set_visible(false);
+                    m.sprite.set_z_index(2);
+                }
+            }
+            Archetype::Blinker => {
+                self.mark = SheetSprite::new(ENEMIES_MANIFEST, "lacuna_ring", "ring");
+                if let Some(m) = &mut self.mark {
+                    m.sprite.set_material(&super::lighting::unshaded_material());
+                    m.sprite.set_visible(false);
+                    m.sprite.set_z_index(2);
+                }
+            }
+            Archetype::Crusher => {
+                let r = crate::logic::enemy_ai::projectile_def(def.ai.projectile)
+                    .map_or(64.0, |p| p.size[0] / 2.0);
+                let mut l = Line2D::new_alloc();
+                l.set_width(1.0);
+                l.set_closed(true);
+                let pts: PackedVector2Array = (0..40)
+                    .map(|i| {
+                        let a = i as f32 / 40.0 * std::f32::consts::TAU;
+                        Vector2::new(a.cos() * r, a.sin() * r - size.y / 2.0)
+                    })
+                    .collect();
+                l.set_points(&pts);
+                l.set_material(&super::lighting::unshaded_material());
+                l.set_visible(false);
+                l.set_z_index(3);
+                self.reach_ring = Some(l);
+            }
+            _ => {}
         }
 
         // Health bar, shown for a few seconds after taking damage (bosses use the boss bar).
@@ -453,6 +502,15 @@ impl EnemyNode {
         if let Some(l) = &self.aim_line {
             let l = l.clone();
             self.base_mut().add_child(&l);
+        }
+        let marks = [
+            self.mark.as_ref().map(|m| m.sprite.clone().upcast()),
+            self.mark_loop.as_ref().map(|m| m.sprite.clone().upcast()),
+            self.reach_ring.as_ref().map(|l| l.clone().upcast()),
+        ];
+        for n in marks.into_iter().flatten() {
+            let n: Gd<Node2D> = n;
+            self.base_mut().add_child(&n);
         }
         if def.is_boss() && def.ai.boss.style == "beacon" {
             let mut me = self.base().clone().upcast::<Node2D>();
@@ -564,6 +622,12 @@ impl EnemyNode {
             Archetype::Jetter => Color::from_rgba8(132, 88, 164, 255),
             Archetype::Duelist => Color::from_rgba8(110, 160, 150, 255),
             Archetype::Mender => Color::from_rgba8(255, 220, 200, 255),
+            Archetype::Leaper => Color::from_rgba8(120, 122, 150, 255),
+            Archetype::Sniper => Color::from_rgba8(240, 232, 190, 255),
+            Archetype::Blinker => Color::from_rgba8(176, 150, 230, 255),
+            Archetype::Bearer => Color::from_rgba8(150, 90, 130, 255),
+            Archetype::Crusher => Color::from_rgba8(100, 104, 130, 255),
+            Archetype::Splicer => Color::from_rgba8(160, 36, 52, 255),
         }
     }
 
@@ -584,6 +648,21 @@ impl EnemyNode {
     /// The Falselight's beam as this client sees it.
     pub fn beam(&self) -> Option<Beam> {
         beacon::beam(&self.brain, self.feet())
+    }
+
+    /// The open weak spot (the Counterpoise's eye): its box and what a hit on it is worth, percent.
+    pub fn weak_spot(&self) -> Option<(Rect, i32)> {
+        self.brain.weak_spot(self.feet())
+    }
+
+    /// Any client: a splicer's line holds on it (from the splicers' replicated state).
+    pub fn set_tied(&mut self, tied: bool) {
+        self.brain.tied = tied;
+    }
+
+    /// The sound of what it just did, since the last call (any client).
+    pub fn take_changed(&mut self) -> Option<&'static str> {
+        self.changed.take()
     }
 
     /// An attack that went live since the last call (any client).
@@ -666,6 +745,8 @@ impl EnemyNode {
             }
             None => (self.brain.take_hit_from(damage, knockback), damage),
         };
+        // (What a splicer's line takes off it.)
+        let damage = self.brain.tied_damage(damage);
         if matches!(
             r,
             HitResult::Damaged | HitResult::Killed | HitResult::Shielded
@@ -774,8 +855,7 @@ impl EnemyNode {
         dt: f32,
         targets: &[V2],
         airborne: &[bool],
-        partner: Option<V2>,
-        wounded: bool,
+        around: &Around,
         players: u32,
     ) -> EnemyTick {
         let mut out = EnemyTick::default();
@@ -800,8 +880,10 @@ impl EnemyNode {
             targets,
             players,
             airborne,
-            partner,
-            wounded,
+            partner: around.partner,
+            wounded: around.wounded,
+            allies: around.allies,
+            footing: around.footing,
         };
         let drive = self.brain.tick(&sense);
         out.events = std::mem::take(&mut self.brain.events);
@@ -1059,6 +1141,8 @@ impl EnemyNode {
             self.was_live = live;
             self.started = live.or(self.started);
         }
+        self.changed = cues::sound(self.was_look, &self.brain).or(self.changed);
+        self.was_look = cues::Look::of(&self.brain);
         self.telegraph_t = (self.telegraph_t - dt).max(0.0);
         if self.bar_t > 0.0 {
             self.bar_t -= dt;
@@ -1206,10 +1290,15 @@ impl EnemyNode {
         }
         if let Some(sh) = &mut self.shield {
             let ward = self.brain.linked() || self.brain.guarding();
-            sh.set_visible(alive && (self.brain.shield > 0 || ward));
+            let tied = self.brain.tied;
+            sh.set_visible(alive && (self.brain.shield > 0 || ward || tied));
             if self.brain.shield > 0 {
                 let a = 0.18 + 0.06 * (self.brain.shield as f32);
                 sh.set_color(Color::from_rgba(0.55, 0.8, 1.0, a.min(0.45)));
+            } else if tied && !ward {
+                // Behind a splicer's thread: an oxblood haze.
+                let a = 0.2 + 0.08 * (self.clock * 3.0).sin().abs();
+                sh.set_color(Color::from_rgba(0.75, 0.16, 0.24, a));
             } else {
                 // Linked wardens, and foes in cover from far shots: a pale ward, breathing.
                 let a = 0.16 + 0.08 * (self.clock * 3.0).sin().abs();
@@ -1229,6 +1318,7 @@ impl EnemyNode {
                         | AttackId::Swoop
                         | AttackId::Squall
                         | AttackId::InkSpit
+                        | AttackId::Glint
                 );
             l.set_visible(show);
             if show {
@@ -1251,6 +1341,12 @@ impl EnemyNode {
                         let to = rel(aim);
                         vec![from, from + (to - from) * 1.3]
                     }
+                    // Out of its lens, through your chest and on.
+                    AttackId::Glint => {
+                        let from = Vector2::new(12.0 * facing, -body_h * 0.5);
+                        let to = rel(aim);
+                        vec![from, from + (to - from) * 1.6]
+                    }
                     // The spot she drops on: the floor under it, turned up at both ends.
                     AttackId::Squall => {
                         let half = self.brain.size().x / 2.0 - self.brain.def.contact_inset;
@@ -1271,7 +1367,12 @@ impl EnemyNode {
                 };
                 l.set_points(&PackedVector2Array::from(pts.as_slice()));
                 // (A spot to leave, on the busy floor: bolder than a path.)
-                l.set_width(if n == AttackId::Squall { 4.0 } else { 2.0 });
+                l.set_width(match n {
+                    AttackId::Squall => 4.0,
+                    // A hair until it stands still.
+                    AttackId::Glint if self.brain.t > crate::logic::enemy_ai::SNIPER_LOCK => 1.0,
+                    _ => 2.0,
+                });
                 let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
                 let a = 0.35 + 0.5 * (1.0 - left);
                 l.set_default_color(Color::from_rgba(1.0, 0.32, 0.24, a));
@@ -1285,16 +1386,43 @@ impl EnemyNode {
                 fx.show(beam, feet_now, clock, dt);
             }
         }
+        let spot = leaper::marked(&self.brain).or_else(|| blinker::marked(&self.brain));
+        if let Some(m) = &mut self.mark {
+            m.sprite.set_visible(spot.is_some());
+            if let Some(p) = spot {
+                m.sprite.set_position(gv(p - feet_now).round());
+                m.advance(dt);
+            }
+        }
+        if let Some(m) = &mut self.mark_loop {
+            m.sprite.set_visible(spot.is_some());
+            if let Some(p) = spot {
+                m.sprite.set_position(gv(p - feet_now).round());
+                m.advance(dt);
+            }
+        }
+        if let Some(l) = &mut self.reach_ring {
+            l.set_visible(telegraph);
+            if telegraph {
+                let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
+                l.set_width(1.0 + (1.0 - left));
+                l.set_default_color(Color::from_rgba(1.0, 0.32, 0.24, 0.25 + 0.5 * (1.0 - left)));
+            }
+        }
+        let panned = scales::marked(&self.brain);
         if let Some(g) = &mut self.ground_warn {
             let n = self.brain.n;
             let slam = alive
                 && (self.brain.winding_up() || pose::pre_impact(&self.brain))
-                && matches!(n, AttackId::Slam | AttackId::Leap);
+                && matches!(n, AttackId::Slam | AttackId::Leap)
+                || panned.is_some();
             g.sprite.set_visible(slam);
             if slam {
                 g.advance(dt);
                 // The wraith's leap marks the spot it will dive onto, on the floor.
-                let at = if n == AttackId::Leap {
+                let at = if let Some(p) = panned {
+                    gv(p - feet_now)
+                } else if n == AttackId::Leap {
                     Vector2::new(
                         self.brain.aim.x - feet_now.x,
                         wraith::leap_ground(&self.brain) - feet_now.y,
@@ -1311,7 +1439,7 @@ impl EnemyNode {
         } else if self.rim_held && pose::pre_impact(&self.brain) {
             // At full strength until the blow lands.
             Some(Tell::Windup(1.0))
-        } else if alive && self.brain.vulnerable() {
+        } else if alive && self.brain.opening() {
             Some(Tell::Vulnerable)
         } else {
             None

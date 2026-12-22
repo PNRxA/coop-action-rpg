@@ -1,0 +1,133 @@
+# Smoke stage "way-out": up the Hollow Drop from its floor to Lanternrest,
+# as somebody without unlocks does it: a hop across, a hop up. (`--fixed-fps 60`: the same every time.)
+wait 5
+state start
+down Space
+key A 0.25
+wait 0.11
+up Space
+wait 0.45
+key D 0.14
+wait 0.2
+down Space
+key D 0.46
+wait 0.02
+up Space
+wait 0.45
+key D 0.43
+wait 0.2
+down Space
+key D 0.54
+wait 0.02
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+key A 0.28
+wait 0.08
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+key A 0.52
+wait 0.2
+down Space
+key A 0.45
+wait 0.02
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+key D 0.22
+wait 0.14
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+key D 0.50
+wait 0.2
+down Space
+key D 0.54
+wait 0.02
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+key A 0.15
+wait 0.21
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+key A 0.51
+wait 0.2
+down Space
+key A 0.46
+wait 0.02
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+key D 0.22
+wait 0.14
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+key A 0.22
+wait 0.14
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+key D 0.22
+wait 0.14
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+key A 0.22
+wait 0.14
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 0.45
+down Space
+wait 0.36
+up Space
+wait 1.95
+state end
+quit
