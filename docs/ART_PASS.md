@@ -49,6 +49,8 @@ caverns: they are done. The resource node sheets are done for every biome.
 
 **people**: done, on `redraw/people_kit.py`. A new NPC gets a module of its own on that kit
 ([ART_STYLE.md](ART_STYLE.md), "People") and a row at the end of `PORTRAIT_ROWS`.
+Marl and Dregs (fifth biome) are drawn in `redraw/marl.py` and `redraw/dregs.py`; the comment at the end of each
+says how to switch them on once their sheets are on main.
 
 **doll**: done. A piece added later (another biome's cosmetics) is a row in a `redraw/doll_*.py` table; run
 `doll_check.py` on it.
