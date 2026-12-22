@@ -280,6 +280,11 @@ fn companions_made_up(g: &mut Game, some: bool) {
     g.character.appearance.style = style;
 }
 
+/// Made-up companions are shown: nothing may be saved now.
+pub(crate) fn made_up_companions() -> bool {
+    fake(|f| f.companions.is_some())
+}
+
 fn companions_back(g: &mut Game) {
     if let Some((cosmetics, companions, style)) = fake(|f| f.companions.take()) {
         let acct = g.account();

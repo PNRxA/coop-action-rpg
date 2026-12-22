@@ -189,8 +189,9 @@ impl Game {
     }
 
     pub(super) fn econ_save(&mut self) {
-        // (Never the UI tour's made-up companions.)
-        if super::ui_tour::fake(|f| f.companions.is_some()) {
+        // Never the UI tour's made-up companions: later, when the real ones are back.
+        if super::ui_tour::made_up_companions() {
+            self.rpg.econ.dirty = true;
             return;
         }
         self.rpg.econ.dirty = false;

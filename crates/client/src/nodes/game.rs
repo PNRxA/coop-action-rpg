@@ -941,7 +941,7 @@ impl Game {
     }
 
     fn save_character(&self) {
-        if self.save_path.as_os_str().is_empty() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
             return;
         }
         let _span = perf::span(Sys::Save);
@@ -954,7 +954,7 @@ impl Game {
     /// level-ups, harvests). Same file, same order; a later [`Self::save_character`] (trades,
     /// menus, quitting) waits for it.
     fn save_character_soon(&self) {
-        if self.save_path.as_os_str().is_empty() {
+        if self.save_path.as_os_str().is_empty() || ui_tour::made_up_companions() {
             return;
         }
         let _span = perf::span(Sys::Save);
