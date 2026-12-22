@@ -584,7 +584,7 @@ impl Game {
 
     /// Puts the boss's living minions back to sleep, without rewards (authority): when it falls
     /// and when the fight resets, so a new attempt never starts against the last one's helpers.
-    fn enc_clear_minions(s: &mut Session) {
+    pub(super) fn enc_clear_minions(s: &mut Session) {
         let minions: Vec<EntityId> = s
             .enemies
             .iter()

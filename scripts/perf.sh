@@ -170,7 +170,7 @@ run_scene() { # scene rep
   case "$flags" in
     "@crowd "*)
       local port=$((30000 + RANDOM % 20000))
-      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" >"$d/server.log" 2>&1 &
+      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" >"$d/server.log" 2>&1 &
       local sp=$!; PIDS+=("$sp"); sleep 0.5
       PACE=()
       run_godot headless "$d" "$d/game.log" -- --connect="ws://127.0.0.1:$port" --world=crowd --zone=rootwound \
@@ -183,7 +183,7 @@ run_scene() { # scene rep
       ;;
     "@coop8")
       local port=$((30000 + RANDOM % 20000)) pids=() i
-      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" >"$d/server.log" 2>&1 &
+      "$SERVER_BIN" --bind 127.0.0.1 --port "$port" --data "$d/worlds" >"$d/server.log" 2>&1 &
       local sp=$!; PIDS+=("$sp"); sleep 0.5
       PACE=()
       local C=(--connect="ws://127.0.0.1:$port" --world=eight --zone=rootwound --bot --fight --hit-mul=9 --invulnerable --respawn=12)

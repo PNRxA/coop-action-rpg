@@ -187,6 +187,10 @@ companion-travel|150|core|a companion is beside its owner after walking through 
 companion-coop|180||two clients see each other's companion with name, colour, accessory and bond; a new name and colour arrive live; a late joiner sees both as they are now; petting and calling reach the others
 companion-fetch|150||two clients with a fetcher each and drops of their own lying among the other's, out of the magnet's reach: each gets exactly its own coins, once, and what lies too far for one stays there
 companion-pilot|180||the human-like pilot sweeps Rootwound with a fetcher out as without one: foes fall, it never gets stuck, its companion never takes an Up press or a prompt from the zone, no errors
+kept-world|300|core|the server keeps the world: a lever pulled and foes felled are so after a polite restart, after a kill -9, and after everyone left; a rest while the zone is empty brings the foes back, for good
+kept-boss|240||the server killed in the middle of a boss fight: the next visitor finds the arena open and the boss whole, not a sealed door or a half-fought boss
+kept-off|120||--no-store: a world is gone when its last player leaves, as before
+old-client|60|core|a client of the version before (its Hello ends earlier) is told which side must update, and so is one of a version to come
 "
 STAGE_GROUPS="core nightly full export perf measure"
 
@@ -314,9 +318,10 @@ kills_consistent() {
          END { exit bad }'
 }
 wid() { grep -o "welcome: id=[0-9]*" "$1" | head -1 | cut -d= -f2; }
-start_server() {
+start_server() { # [server flags...]; again after stopping the first: the same worlds
   [ -n "$SERVER_BIN" ] || fail "no coop-server binary (build it or set SMOKE_SERVER)"
-  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" >"$D/server.log" 2>&1 &
+  "$SERVER_BIN" --bind 127.0.0.1 --port "$PORT" --data "$D/worlds" "$@" >>"$D/server.log" 2>&1 &
+  SERVER_PID=$!
   for _ in $(seq 50); do
     (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break
     sleep 0.1
@@ -1983,6 +1988,127 @@ stage_memory() {
   for l in mema memb; do no_errors "$D/$l.log" || fail "errors in $l"; done
 }
 
+# Foes still down by the last "[zone] memory: N enemies, M still down" line of a log.
+still_down() { grep -oE "\[zone\] memory: [0-9]+ enemies, [0-9]+ still down" "$1" | tail -1 | grep -oE "[0-9]+ still" | grep -oE "[0-9]+" || echo 0; }
+
+stage_kept-world() {
+  local C=(--world=kept --bot --invulnerable) A N Z=mossgate_walk
+  start_server
+  # Alpha pulls the lever and fells some foes; the server is stopped politely and started again.
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Alpha --fight --hit-mul=30 --pull-levers-after=3 --profile=kept-a >"$D/a1.log" 2>&1 &
+  A=$!
+  wait_log "$D/a1.log" "gate opened: $Z/gate" 300 || fail "the gate never opened"
+  wait_log "$D/a1.log" "\[combat\] kill e=[0-9]* n=1" 300 || fail "Alpha felled nothing"
+  sleep 3
+  kill "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  wait_log "$D/a1.log" "connection to the server was lost" 100 || fail "Alpha did not notice the server going"
+  stop_client "$A"
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Alpha --fight --hit-mul=30 --profile=kept-a >"$D/a2.log" 2>&1 &
+  A=$!
+  wait_log "$D/a2.log" "\[store\] world [0-9a-f]* on server [0-9a-f]*: Kept" 300 || fail "the world isn't kept"
+  wait_log "$D/a2.log" "\[zone\] memory: " 300 || fail "no zone memory after the restart"
+  N=$(still_down "$D/a2.log")
+  [ "$N" -ge 1 ] || fail "the fallen came back with the restart"
+  wait_log "$D/a2.log" "gate opened: $Z/gate" 100 || fail "the gate is shut after the restart"
+  [ "$(grep -o "\[store\] world.*" "$D/a1.log" | head -1)" = "$(grep -o "\[store\] world.*" "$D/a2.log" | head -1)" ] || fail "not the same world and player"
+  # More fall; two seconds later the server dies without a word.
+  wait_log "$D/a2.log" "\[combat\] kill e=[0-9]* n=" 300 || fail "nothing more fell"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  local K
+  K=$(grep -c "\[combat\] kill e=" "$D/a2.log")
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Bravo --route= --profile=kept-b >"$D/b1.log" 2>&1
+  local M
+  M=$(still_down "$D/b1.log")
+  # (Foes felled in the last moment may be missing; Alpha went on fighting offline too.)
+  [ "$M" -gt "$N" ] || fail "after kill -9 $M foes are down, $N were before the last fight ($K kills)"
+  grep -q "gate opened: $Z/gate" "$D/b1.log" || fail "the gate is shut after kill -9"
+  # Nobody is here for a while. Then Charlie rests in the hub and walks over.
+  sleep 4
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Charlie --route= --profile=kept-c >"$D/c1.log" 2>&1
+  [ "$(still_down "$D/c1.log")" = "$M" ] || fail "an empty world changed: $(still_down "$D/c1.log") down, not $M"
+  gd --quit-after 1500 -- --connect="$URL" "${C[@]}" --zone=hub --name=Charlie --route= --rest-after=3 --profile=kept-c >"$D/c2.log" 2>&1
+  grep -q "\[zone\] rested: the world's enemies return" "$D/c2.log" || fail "Charlie did not rest"
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  start_server
+  gd --quit-after 900 -- --connect="$URL" "${C[@]}" --zone=$Z --name=Bravo --route= --profile=kept-b >"$D/b2.log" 2>&1
+  grep -q "zone welcome: zone=$Z .*entities=0 props=[1-9]" "$D/b2.log" || fail "the rest did not last, or the lever did not"
+  grep -q "gate opened: $Z/gate" "$D/b2.log" || fail "the rest shut the gate"
+  for l in a1 a2 b1 b2 c1 c2; do no_errors "$D/$l.log" || fail "errors in $l"; done
+  ! grep -q " ERROR \|panicked" "$D/server.log" || fail "errors in the server's log"
+  echo "   $N down after the restart, $M after kill -9 and an empty world; a rest brought them back"
+}
+
+stage_kept-boss() {
+  local Z=shardcrown_arena
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" --world=kb --zone=$Z --name=Alpha --bot --fight --hit-mul=20 --invulnerable --profile=kb-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[boss\] arena gate sealed" 300 || fail "the fight never began"
+  wait_log "$D/a.log" "\[boss\] phase 2" 400 || fail "the boss was never wounded"
+  sleep 3
+  kill -KILL "$SERVER_PID"; wait "$SERVER_PID" 2>/dev/null
+  stop_client "$A"
+  sleep 4
+  start_server
+  # Bravo only stands at the door.
+  gd --quit-after 1200 -- --connect="$URL" --world=kb --zone=$Z --name=Bravo --bot --route= --invulnerable --profile=kb-b >"$D/b.log" 2>&1
+  grep -q "zone welcome: zone=$Z .*entities=[1-9][0-9]* props=[1-9]" "$D/b.log" || fail "the arena was not kept"
+  grep -q "\[boss\] the fight nobody was left in is over" "$D/b.log" || fail "the boss is still half-fought"
+  ! grep -q "\[boss\] pulled into the arena" "$D/b.log" || fail "Bravo was pulled into a fight long over"
+  ! grep -q "\[boss\] arena gate sealed" "$D/b.log" || grep -q "\[boss\] intro 1" "$D/b.log" || fail "the arena is sealed without a fight"
+  no_errors "$D/b.log" || fail "errors in b"
+}
+
+stage_kept-off() {
+  start_server --no-store
+  local C=(--world=off --zone=rootwound --bot --invulnerable)
+  gd --quit-after 3000 -- --connect="$URL" "${C[@]}" --name=Alpha --fight --hit-mul=30 --profile=off-a >"$D/a.log" 2>&1
+  grep -q "\[combat\] kill e=" "$D/a.log" || fail "Alpha felled nothing"
+  grep -q "\[store\] world 0* on server 0*: Off" "$D/a.log" || fail "the server claims to keep the world"
+  gd --quit-after 600 -- --connect="$URL" "${C[@]}" --name=Bravo --route= --profile=off-b >"$D/b.log" 2>&1
+  grep -q "zone welcome: zone=rootwound .*entities=0 props=0" "$D/b.log" || fail "something was left of the world"
+  [ ! -e "$D/worlds" ] || fail "--no-store wrote to the disk"
+  for l in a b; do no_errors "$D/$l.log" || fail "errors in $l"; done
+}
+
+stage_old-client() {
+  start_server
+  local PV
+  PV=$(grep -oE "PROTOCOL_VERSION: u16 = [0-9]+" "$ROOT/crates/protocol/src/lib.rs" | grep -oE "[0-9]+$")
+  python3 - "$PORT" "$PV" <<'PY' || fail "a client of another version got no answer it understands"
+import os, socket, struct, sys
+port, ours = int(sys.argv[1]), int(sys.argv[2])
+
+def ask(version, rest):
+    s = socket.create_connection(("127.0.0.1", port), 5)
+    s.settimeout(5)
+    s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+              b"Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+    head = b""
+    while not head.endswith(b"\r\n\r\n"):
+        head += s.recv(1)
+    # Hello { version, name: "Old", world: "w", and as much as that version had after it }
+    body = bytes([0, version]) + b"\x03Old\x01w" + rest
+    mask = os.urandom(4)
+    s.sendall(bytes([0x82, 0x80 | len(body)]) + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(body)))
+    _, n = s.recv(1), s.recv(1)[0]
+    return s.recv(n)
+
+# ServerMsg::Rejected(VersionMismatch { server }): pinned bytes every version reads.
+want = bytes([1, 0, ours])
+for name, got in [("older", ask(ours - 1, b"")), ("much older", ask(14, b"\x00")),
+                  ("newer", ask(ours + 1, b"\xff" * 40))]:
+    print(f"   {name} client: {list(got)}")
+    if got != want:
+        sys.exit(f"{name}: expected {list(want)}")
+PY
+  ! grep -q "joined" "$D/server.log" || fail "somebody got in"
+}
+
 # How many of a zone's enemies the last [combat-status] line before `[dev] MARK` shows standing.
 standing_at() { # log mark
   sed "/^\[dev\] $2\$/q" "$1" | grep "\[combat-status\]" | tail -1 | grep -oE "e[0-9]+:[1-9][0-9]*/" | wc -l
@@ -2768,7 +2894,7 @@ coins_of() { # profile: the coins in its character's save
 
 stage_trade-crash() {
   # The way between the two players themselves, for servers without a store.
-  COOP_NO_STORE=true start_server
+  start_server --no-store
   grep -q "worlds are not kept" "$D/server.log" || fail "the server keeps worlds: this would test the other way"
   local C=(--connect="$URL" --world=tc --zone=hub --bot --route= --invulnerable)
   # 1. Alpha saves its escrow and dies before telling Bravo: on restart both abort.

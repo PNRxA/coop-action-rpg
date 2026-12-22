@@ -500,12 +500,13 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   delivered first, un-acknowledged hits are replayed). Enemy HP/damage scale with the number of
   players *in the zone*.
 - **Zone memory** (protocol v7). A zone nobody is in keeps the last enemy snapshot its
-  authority sent, and the server notes when it emptied (kept for up to an hour). The next
+  authority sent, and the server notes when it emptied (kept for good; an hour with `--no-store`). The next
   player in becomes its authority and gets both in `ZoneWelcome { entities, empty_secs }`: it
   continues from the snapshot — wounded enemies stay wounded, the dead stay dead. Offline,
-  the same memory is kept locally per zone, for the session. After an hour empty a zone starts
-  fresh; a world everyone has left is forgotten at once. Gates and levers already persist
-  (shared prop state, below); chests stay per player for the session.
+  the same memory is kept locally per zone, for the session. It is all still so
+  after everyone has left and after a restart of the server ([WORLD_STORE.md](WORLD_STORE.md)). Gates
+  and levers persist too (shared prop state, below); chests stay per player for the session. A boss
+  everyone left in mid-fight is whole and at home again, its arena open.
 - **Who comes back, and when.** Regular enemies have no timer: they stay dead until someone
   **rests** at a shrine or waypoint (dying, zone changes and empty zones don't count). A rest
   sends `GameEvent::WorldRested` to the whole world. The server forgets the snapshots of empty
@@ -525,7 +526,7 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   regular enemies get a timer, sent as `EnemyAi::t` while dead (negative: none) and running on
   while the zone is empty (`empty_secs` is subtracted).
 - **What a rest leaves alone.** Resource nodes (own timers per player), chests (one per player and
-  session), levers and lit shrines, things lying on the floor. A gate once open stays open for the session,
+  session), levers and lit shrines, things lying on the floor. A gate once open stays open (alone: for the session),
   room gates too, though the room's foes return: a rest never shuts anyone in. Pots and crates are whole
   again whenever you re-enter the zone, rest or not.
 - **Party roster**: `ServerMsg::Party { members: [{ id, name, zone }] }` goes to the whole world
@@ -534,7 +535,7 @@ each zone, steps into each exit and checks it arrives in the named zone, standin
   world-wide.
 - **Shared prop state**: levers and gates (including "zone cleared" gates) are shared per zone:
   when one opens locally the client sends `GameEvent::PropChanged { id, state: 1 }`; the server
-  relays it in the zone and remembers it for the world's lifetime, and newcomers get the zone's
+  relays it in the zone and remembers it for good, and newcomers get the zone's
   states in their `ZoneWelcome`. Chests (and loot) stay per player; pots/crates, shrines and
   signs are local.
 - Hazards (spikes) use the same victim-authoritative damage path as enemy hits (defence,

@@ -9,6 +9,36 @@ Code: `crates/protocol/src/store.rs` (messages), `crates/server/src/store/` (`mo
 writer, `disk.rs` one safe file, `core.rs` players and goods, `password.rs`), `hub.rs` (glue);
 client `logic/custody.rs`, `logic/identity.rs`, `nodes/game/custody.rs`.
 
+## What is stored
+
+Every row of the table in [ARCHITECTURE.md](ARCHITECTURE.md#authority-model):
+
+| State | Stored by the server? |
+| --- | --- |
+| Enemies: which are dead or alive, health, elites, position, boss phase; whether a rest called them back | **yes**, per zone. Written when something but their walking changed, at most a second later |
+| When a zone emptied | **yes** (a boss's return counts on while the server is down) |
+| The zone's seed (elites, rare foes) and memos (`ZoneMemo`: rare foes, anything a zone needs) | **yes** |
+| Gates, levers, "zone cleared" | **yes**, at once. For good: a rest shuts nothing |
+| Boss arena gate | **yes, but never sealed**: it opens when nobody is left in the zone, and on loading. A boss left mid-fight is whole again after a few seconds alone |
+| Rest | **yes**: what it did to the zones. Renews the foes, seed and `until_rest` memos of empty zones |
+| Known players: name, look, level, title, first and last seen, whom they met | **yes** |
+| Lodging: layout, door | **yes**, a copy for visitors while the owner is away. The owner's save is the original |
+| Guest-book notes and admiring for an absent owner | **yes**, until the owner's save has them. The book itself is the owner's |
+| Goods waiting for somebody, shared containers | **yes**, on the disk before anything is promised |
+| Trades | **yes**, from the moment a side hands its half over until both have what they get |
+| World password | **yes**, salted and hashed |
+| Characters: skills, items worn and carried, coins, kit, professions, records | no: the player's own save, so a character can go anywhere |
+| Quests, story, first-kill rewards, lit waypoints, map, chests, checkpoints, own resource nodes | no: personal progress, stays with the character (chests: with the session, as before) |
+| Who simulates a zone (authority), who is where | no: a matter of who is connected |
+| Damage, swings, shots, casts, statuses on players, downed and revives, pings, emotes, chat, talking, feasts, toasts | no: moments. (Statuses on enemies are part of the enemies) |
+| World events | no: the schedule is the clock's; a running event's progress lasts as long as someone is there (its players keep their own share) |
+| Lantern Trial runs | no: a run ends when everybody leaves it |
+| Rooms of a Sounding dive | foes for a day, for a party that comes back after a restart; votes not |
+| Crumbling ledges, pots, vents, tides, platforms | no: they reset by themselves or follow the clock |
+| Companions | no: part of the character's look |
+
+With `--no-store` nothing is: a world is gone when its last player leaves.
+
 ## Who is who
 
 - A player's machine makes one random 32-byte key on its first online join and keeps it in
@@ -66,5 +96,39 @@ Operations (`StoreOp`): `Put`, `Take`, `Move`, `Trade` (both sides give, the ser
   one request changes is saved together. Add your operations to `custody/tests.rs`.
 - **Zones**: `ZoneWelcome::seed` is a random number of the zone's current population (renewed by
   a rest nobody is there to see); roll elites and rare foes from it. The zone's authority keeps
-  anything else with `ClientMsg::ZoneMemo { key, value, until_rest }`; it comes back in
-  `ZoneWelcome::memos` and is relayed to the zone.
+  anything else with `Game::zone_memo` (`ClientMsg::ZoneMemo { key, value, until_rest }`); it comes
+  back in `ZoneWelcome::memos` and is relayed to the zone: `s.zone.seed`, `s.zone.memos`. Playing
+  alone there is no server and the seed is 0: roll your own for the session.
+
+## Files
+
+```text
+<data>/server.json                          this folder's id
+<data>/worlds/w-<code>/core.json            players, goods, trades, password
+<data>/worlds/w-<code>/zones/z-<zone>.json  one zone
+<data>/worlds/w-<code>/rooms/<player>.json  one lodging
+```
+
+- JSON: `{"format": 1, "data": {...}}`. Missing fields take defaults, so adding one needs no new
+  format; a change of meaning does, with a step in `migrate` (`store/mod.rs`). A file of a newer format is
+  left alone and its world is played but not kept.
+- One writer thread; the relay hands it a new version and goes on. Of versions of one file that
+  pile up only the newest is written, at most every 50 ms. A write is: temporary file, flush to
+  the disk, old version kept as `.prev` (and hourly in `.1`-`.3`), rename.
+- Answers and deliveries (custody) wait in memory until the version they rest on is on the disk.
+- A world is read when somebody comes and leaves memory when everyone has gone and all is written.
+- If the disk refuses, the server keeps relaying, tells the players (`StoreChanged`), takes no new
+  goods, and tries again every 5 s.
+- Limits: 256 known players (then the one away longest who has nothing here is forgotten), 256
+  zones (8 MB together), 256 foes and 1024 props per zone, 2 MB of goods, 32 containers of 200 parcels, 100
+  parcels per letter box and 20 of them from one sender, 16 items of 1 KB per parcel, 16 requests
+  per second and player.
+
+Hosting (where the folder is, backups, moving, deleting): [HOSTING.md](HOSTING.md#worlds-on-disk).
+
+## Tests
+
+- `cargo test -p coop-server`: files (torn, newer, backups, full disk, folder names from hostile codes),
+  every custody rule, restarts, a copy of the disk taken in mid-game, ghosts, passwords, lodgings.
+- `cargo test -p coop-client custody`: either side killed after every step (above).
+- Smoke: `kept-world`, `kept-boss`, `kept-off`, `old-client`, `trade-server`, `lodge-away`, `world-page`.

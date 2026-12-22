@@ -1,7 +1,7 @@
 //! Relay server for coop-action-rpg.
 //!
 //! The server knows about *worlds* (keyed by a normalised join code, created on first join and
-//! dropped when the last player leaves) and the players in them. It:
+//! kept in a [`store`], or dropped when the last player leaves) and the players in them. It:
 //! - hands each newcomer a snapshot of the world (players + last entity states),
 //! - relays player/entity snapshots latest-wins and gameplay events reliably,
 //! - designates one client per world as the entity *authority* and migrates that role when the
@@ -370,9 +370,14 @@ async fn handle_connection(
     let mut tries = 0;
     let id = loop {
         let wanted = hub.open(&world).await;
-        // (Hashing a password takes a while on purpose.)
-        let (checked, new_password) = {
-            let password = password.clone();
+        // (Hashing a password takes a while on purpose; one at a time, so that a stranger who
+        // tries many can't keep the machine from relaying.)
+        let (checked, new_password) = if wanted.is_none() && password.is_none() {
+            (Ok(None), None)
+        } else {
+            static HASHING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(1);
+            let _one_at_a_time = HASHING.acquire().await;
+            let password = password.clone().filter(|_| hub.keeps());
             tokio::task::spawn_blocking(move || match (wanted, password) {
                 (Some(w), Some(p)) if w.matches(&p) => (Ok(Some(w)), None),
                 (Some(_), p) => (Err(p.is_some()), None),

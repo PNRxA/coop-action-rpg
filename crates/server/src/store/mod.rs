@@ -35,6 +35,8 @@ use self::disk::{Parsed, ReadError};
 pub const FORMAT: u32 = 1;
 /// Zones kept per world. (The game has about 60; a stranger's client can name any.)
 pub const MAX_ZONES: usize = 256;
+/// Bytes of zones kept per world, about. (The whole game's come to less than one MB.)
+pub const MAX_ZONE_BYTES: usize = 8 * 1024 * 1024;
 /// A Sounding dive's rooms are forgotten after this long empty (seconds): dives never return.
 pub const RUN_ZONE_KEPT: u64 = 24 * 60 * 60;
 /// Least time between two writes of one file (requests in between share the next one).
@@ -450,6 +452,11 @@ impl Store {
                         continue;
                     }
                     z.settle();
+                    if is_run_zone(&z.zone) {
+                        // A dive's votes are cast by connections of a server that is gone.
+                        // (Its gates open again by themselves: the fallen stay down.)
+                        z.props.clear();
+                    }
                     out.zones.push(z);
                 }
                 Err(e @ (ReadError::Newer(_) | ReadError::Io(_))) => {
