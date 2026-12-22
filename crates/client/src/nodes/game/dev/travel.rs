@@ -126,8 +126,9 @@ pub(super) const COMMANDS: &[Command] = &[
             }
             g.read_play_fields();
             g.save_character();
-            // (Not now: a session that `title` just ended is still in the tree.)
-            g.dev_start_solo();
+            // (At once, also right after `title`: a session must start cleanly in the tick
+            // another one ended. Smoke stage dev-zones runs `title; play`.)
+            g.dev_play_solo();
             say(format!("playing as {}", g.character.name))
         },
     ),

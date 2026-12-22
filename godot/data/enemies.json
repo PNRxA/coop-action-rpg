@@ -54,7 +54,7 @@
         14
       ],
       "gravity": 0.0,
-      "damage": 8,
+      "damage": 6,
       "life": 2.6,
       "strikable": false,
       "ground": true,
@@ -136,7 +136,7 @@
         12
       ],
       "gravity": 0.0,
-      "damage": 5,
+      "damage": 3,
       "life": 1.7,
       "strikable": false,
       "ground": true,
@@ -592,8 +592,8 @@
         95
       ],
       "contact_inset": 10.0,
-      "hp": 9000,
-      "contact": 5,
+      "hp": 7000,
+      "contact": 4,
       "attack": 8,
       "xp": 400,
       "respawn": 30.0,
@@ -878,8 +878,8 @@
         95
       ],
       "contact_inset": 4.0,
-      "hp": 5000,
-      "contact": 5,
+      "hp": 2700,
+      "contact": 4,
       "attack": 9,
       "knockback": 1.6,
       "xp": 520,
@@ -1222,8 +1222,8 @@
         104
       ],
       "contact_inset": 8.0,
-      "hp": 4500,
-      "contact": 5,
+      "hp": 2600,
+      "contact": 3,
       "attack": 9,
       "knockback": 1.5,
       "xp": 640,

@@ -135,13 +135,14 @@ trials-eight|300||eight players start the Tethered Hall together: tethers of fou
 trials-pilot-lantern|420||Gloam Crossing with two human-like pilots (real keys, real damage, no teamwork): the gloom bites whoever leaves the light, hits on the bearer dim the flame on both clients, no trade prompt mid-run
 trials-week|150||trials solo: the week turns while the featured trial runs; the bonus it began with is still paid
 trials-abandon|180||a run everyone left mid-way, entered again by its id while the relay remembers it: no stale lobby, back to the Trial Gate
-critical-path|3000|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Bell Deeps swept for 4 min, the four bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
+critical-path|5200|nightly measure|the main path's fights with the human-like pilot (real keys, real damage) at each zone's level: every story zone from Mossgate to the Bell Deeps swept for 4 min, the four bosses fought to the end; prints downs per zone (difficulty spikes); fails on a zone that can't be played or a boss that can't be beaten
 lodge-solo|90|core|lodgings solo: the hub door into your own room, a sparse room bought and placed through the room rules; after a restart the room is the same (hash); Odile's quest counts it and pays its five furnishings
 lodge-visit|240||lodgings co-op: a visitor knocks at the hub door, is let in, sees the owner's room and every live edit (same layout hash as the owner)
-lodge-owner-leaves|240||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors
+lodge-owner-leaves|300||lodgings co-op: the owner walks out while a visitor is inside, then disconnects: the visitor keeps the last layout, read-only, without errors; the owner comes back (a new id): the visitor follows to the new room
 lodge-door|240||lodgings co-op: a party-only door admits a player who met the owner and refuses one who didn't; a closed door refuses everyone
 lodge-guestbook|240||lodgings co-op: a visitor signs the guest book and admires the room (Kinship for both, once a day); the note survives the owner's restart; a second admire the same day is refused
 lodge-eight|300||lodgings co-op: eight players in one room (five knock at the door, two follow the owner in from the Party window); all seven end on the owner's layout after live edits
+lodge-input|300||lodgings through real input: decorating (palette by keys and the mouse wheel, place, flip, move, store, done) with keys, then a gamepad; nothing covers the room while decorating; a visitor signs the guest book by typing (keyboard) and with a ready-made note (gamepad)
 lodge-hostile|240||lodgings co-op: an owner's client sends hostile layouts (thousands of pieces, junk ids and text) and an oversized note: the visitor clamps them, keeps running, and follows the next real edit
 monkey|240|nightly|30 min of random input solo (keys, menus, dialogue, stations): no errors, no stuck player, no bad numbers, the save loads
 monkey-coop|300|nightly|four clients of random input in one world for 2.5 min: no errors, no stuck player, no bad numbers, saves load
@@ -648,13 +649,16 @@ stage_combat() {
   start_server
   # Alpha is invulnerable so it is always up to revive Bravo (rootwound's stonehorn knocks
   # bots into the thorn pit); hits on players are covered by Bravo and the kind stages.
+  # After 14 s Bravo walks to Alpha and goes down beside it (24 s at the latest): the
+  # terrace has a pit both can cross now, and with a fixed time Bravo could go down a screen
+  # away, behind a stonehorn, with 15 s to bleed out.
   # (World events pinned to the hub: a scheduled vigil in Rootwound spawned mid-stage
   # depending on the wall clock.)
   local EV=--world-event=vigil@hub:100000:60
-  gd --quit-after 4500 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
+  gd --quit-after 5700 -- --connect="$URL" --world=fight --zone=rootwound --name=Alpha --bot --fight --hit-mul=9 --invulnerable --respawn=6 "$EV" --profile=fight-a >"$D/fa.log" 2>&1 &
   local A=$!
   sleep 1
-  gd --quit-after 5000 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
+  gd --quit-after 6200 -- --connect="$URL" --world=fight --zone=rootwound --name=Bravo --bot --fight --hit-mul=9 --down-after=14 --respawn=6 "$EV" --profile=fight-b >"$D/fb.log" 2>&1 &
   local B=$!
   wait "$A" "$B"
   local AID BID MAXES
@@ -928,6 +932,13 @@ stage_boss4() {
   done
   poses_held "$D/boss4-solo.log" || fail "the Falselight rests while winding up"
   no_errors "$D/boss4-solo.log" || fail "errors in the solo Falselight fight"
+  # Come from the Bell Deeps, as players do: it stands on the harbour floor (feet at y=480; the
+  # zone just left once pushed it 48 px into it).
+  gd --quit-after 1200 -- --solo --bot --fight --zone=bell_deeps --enter-zone-after=4:false_harbour --invulnerable --profile=boss4-in >"$D/boss4-in.log" 2>&1
+  local at
+  at=$(sed -n '/entered false_harbour from bell_deeps/,$p' "$D/boss4-in.log" | grep -o "/50880:[A-Za-z]*@[0-9]*,[0-9]*" | sed 's/.*,//' | sort -u | paste -sd' ')
+  [ "$at" = 480 ] || fail "the Falselight does not stand on its floor (feet at y: $at)"
+  no_errors "$D/boss4-in.log" || fail "errors on the way into the False Harbour"
 }
 
 stage_tide-walk() {
@@ -1084,10 +1095,14 @@ stage_trials-lantern-coop() {
 
 stage_trials-plates-coop() {
   trials_pair p pc
-  for n in 1 2 3 4; do grep -q "\[trial\] lock $n opened (2 player(s))" "$D/a.log" || fail "lock $n never opened with two"; done
+  for n in 1 2 3 4 5 6 7 8; do grep -q "\[trial\] lock $n opened (2 player(s))" "$D/a.log" || fail "lock $n never opened with two"; done
   grep -q "\[trial\] kinship: lock [0-9] opened together" "$D/b.log" || fail "no Kinship for opening a lock together"
-  # (A lock's gates open from the run's state or, a moment earlier, the shared prop state.)
-  grep -qE "\[trial\] gates open 0x1?f|/gate6 opened by the party" "$D/b.log" || fail "Bravo's gates did not follow the locks"
+  # Both clients end with the start gate (bit 0) and all eight locks (bits 1-8) in the run's
+  # state and no gate left shut, whichever message opened each one: a lock's gates open from the
+  # run's state or, a moment earlier, the shared prop state.
+  for l in a b; do
+    grep "\[trial\] gates open" "$D/$l.log" | tail -1 | grep -q "gates open 0x1ff, 0 shut" || fail "$l: the gates did not follow the locks: $(grep "\[trial\] gates open" "$D/$l.log" | tail -1)"
+  done
 }
 
 stage_trials-linked-coop() {
@@ -1352,7 +1367,9 @@ stage_critical-path() {
   echo "   zone level downs hits kills result"
   for zl in $Z; do
     z="${zl%%:*}"; lv="${zl##*:}"; L="$D/$z.log"
-    secs=240; case "$z" in *arena | false_harbour) secs=900 ;; esac
+    # A boss gets 25 minutes: about six attempts of 3-4 minutes (the bosses' target: a
+    # mediocre player wins within 3-6 attempts; docs/GAMEPLAY.md "Bosses, measured").
+    secs=240; case "$z" in *arena | false_harbour) secs=1500 ;; esac
     gd --quit-after 120000 -- --solo --zone="$z" --pilot --pilot-sweep=$secs --pilot-level="$lv" --pilot-seed="$lv" --profile="cp-$z" >"$L" 2>&1
     local over res
     over=$(grep -a "\[pilot\] sweep over" "$L" | tail -1)
@@ -1485,9 +1502,21 @@ stage_lodge-owner-leaves() {
   for _ in $(seq 100); do [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] && break; sleep 0.2; done
   [ "$(grep -c "\[status\]" "$D/b.log")" -ge $((S + 2)) ] || fail "Bravo stopped running after Alpha dropped"
   [ "$(grep -c "\[zone\] entered" "$D/b.log")" -eq "$Z" ] || fail "Bravo was moved out of the room"
+  # Alpha comes back: a reconnect is a new player id, so a new room id. Bravo, in the stale
+  # copy, follows Alpha (known by name) to the new room and gets the same layout from it.
+  lodge_owner l "$D/a2.log" --lodge-home
+  A=$LODGE_A
+  wait_log "$D/a2.log" "welcome: id=" 300 || fail "Alpha never came back"
+  local NEW
+  NEW=$(wid "$D/a2.log")
+  wait_log "$D/b.log" "\[lodge\] the owner Alpha is back as #$NEW (was #[0-9]*): following them to lodge-" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo did not notice Alpha's return"; }
+  wait_log "$D/b.log" "\[lodge\] Alpha opened the door: travelling to lodge-" 300 || fail "Alpha's client did not let Bravo into the new room"
+  wait_log "$D/b.log" "\[lodge\] layout from #$NEW: .*hash=$H" 300 || { grep "\[lodge\]" "$D/b.log" | tail -4; fail "Bravo did not get Alpha's room ($H) from the new id"; }
+  stop_client "$A"
   stop_client "$B"
   no_errors "$D/b.log" || fail "errors in b"
-  echo "   Bravo kept hash $H after Alpha walked out and dropped"
+  no_errors "$D/a2.log" || fail "errors in a2"
+  echo "   Bravo kept hash $H after Alpha walked out and dropped, and followed Alpha back to #$NEW's room"
 }
 
 stage_lodge-door() {
@@ -1572,6 +1601,47 @@ stage_lodge-eight() {
   no_errors "$D/a.log" || fail "errors in a"
   for i in 2 3 4 5 6 7 8; do no_errors "$D/v$i.log" || fail "errors in V$i"; done
   echo "   eight in one room, all on hash $H"
+}
+
+stage_lodge-input() {
+  local K="$D/kb.log" P="$D/pad.log"
+  local G=(--zone=lodge-0 --lodge-give=oak_table:1,cushioned_chair:1)
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit.txt" "${G[@]}" --profile=lin >"$K" 2>&1
+  grep -q "\[input\] script done" "$K" || fail "keyboard: the script did not finish"
+  grep -q "\[lodge\] edit mode on" "$K" || fail "keyboard: the ledger's Decorate did not open edit mode"
+  grep -q "\[lodge\] edit view: hud=false quest_tracker=false skill_toasts=false" "$K" || { grep "edit view" "$K"; fail "keyboard: something covers the room while decorating"; }
+  grep -q "\[lodge\] palette 2 of 2 (+1)" "$K" || fail "keyboard: Shift did not turn the palette"
+  grep -q "\[lodge\] palette 1 of 2 (-1)" "$K" || fail "keyboard: G did not turn the palette back"
+  [ "$(grep -c "\[lodge\] palette 2 of 2 (+1)" "$K")" -ge 2 ] && [ "$(grep -c "\[lodge\] palette 1 of 2 (-1)" "$K")" -ge 2 ] || fail "keyboard: the mouse wheel did not turn the palette"
+  grep -qE "\[lodge\] placed oak_table at [0-9]+,0$" "$K" || { grep "\[lodge\]" "$K" | tail -8; fail "keyboard: the table was not placed"; }
+  grep -q "\[lodge\] flipped oak_table" "$K" || fail "keyboard: J did not flip the table"
+  grep -q "\[lodge\] picked up oak_table" "$K" || fail "keyboard: Space did not pick the table up"
+  grep -qE "\[lodge\] placed oak_table at [0-9]+,0 \(moved\)" "$K" || fail "keyboard: the table was not moved"
+  grep -q "\[lodge\] stored oak_table" "$K" || fail "keyboard: Q did not store the table"
+  grep -qE "\[lodge\] edit mode off: 5 pieces" "$K" || { grep "edit mode off" "$K"; fail "keyboard: Esc did not end edit mode with the table placed again"; }
+  gd --quit-after 9000 -- --input-script="$ROOT/scripts/input/lodge_edit_pad.txt" "${G[@]}" --profile=lin-pad >"$P" 2>&1
+  grep -q "\[input\] script done" "$P" || fail "pad: the script did not finish"
+  grep -q "\[lodge\] palette 2 of 2 (+1)" "$P" && grep -q "\[lodge\] palette 1 of 2 (-1)" "$P" || fail "pad: RB / LB did not turn the palette"
+  for w in "placed oak_table at" "flipped oak_table" "picked up oak_table" "stored oak_table"; do
+    grep -q "\[lodge\] $w" "$P" || { grep "\[lodge\]" "$P" | tail -8; fail "pad: no '$w'"; }
+  done
+  [ "$(grep -c "\[lodge\] edit mode off" "$P")" -eq 2 ] || fail "pad: B / Start did not end edit mode"
+  # The guest book through real input: a visitor types a note (keyboard), another picks a
+  # ready-made one (gamepad).
+  start_server
+  gd --quit-after 40000 -- --connect="$URL" --world=lodgei --zone=hub --name=Alpha --bot --route= --invulnerable --lodge-home --profile=lodgei-a >"$D/a.log" 2>&1 &
+  local A=$!
+  wait_log "$D/a.log" "\[lodge\] entered lodge-" 300 || fail "Alpha never went home"
+  local Z
+  Z=$(grep -o "\[lodge\] entered lodge-[0-9a-f]*" "$D/a.log" | head -1 | sed 's/.*entered //')
+  gd --quit-after 9000 -- --connect="$URL" --world=lodgei --zone="$Z" --name=Bravo --input-script="$ROOT/scripts/input/lodge_sign.txt" --profile=lodgei-b >"$D/b.log" 2>&1
+  grep -q "\[input\] script done" "$D/b.log" || fail "keyboard visitor: the script did not finish"
+  wait_log "$D/a.log" "\[lodge\] note from Bravo: Lovely lanterns" 100 || { grep "\[lodge\]" "$D/b.log" | tail -5; fail "the typed note did not reach Alpha's guest book"; }
+  gd --quit-after 9000 -- --connect="$URL" --world=lodgei --zone="$Z" --name=Charlie --input-script="$ROOT/scripts/input/lodge_sign_pad.txt" --profile=lodgei-c >"$D/c.log" 2>&1
+  grep -q "\[input\] script done" "$D/c.log" || fail "pad visitor: the script did not finish"
+  wait_log "$D/a.log" "\[lodge\] note from Charlie: What a lovely room!" 100 || { grep "\[lodge\]" "$D/c.log" | tail -5; fail "the gamepad's ready-made note did not reach Alpha's guest book"; }
+  stop_client "$A"
+  for l in "$K" "$P" "$D/a.log" "$D/b.log" "$D/c.log"; do no_errors "$l" || fail "errors in $(basename "$l")"; done
 }
 
 stage_lodge-hostile() {
@@ -1956,8 +2026,10 @@ stage_world-event() {
   wait_log "$D/ea.log" "\\[event\\] joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" 800 || fail "the event never started for Alpha"
   local SLOT
   SLOT=$(grep -o "joined slot=[0-9]* kind=vigil zone=mossgate_walk players=1 t+[0-9]s" "$D/ea.log" | tail -1 | grep -o "slot=[0-9]*")
-  # Some progress in that event before the others come.
-  wait_log "$D/ea.log" "\\[event\\] status $SLOT [1-9]" 300 || fail "Alpha made no progress in $SLOT"
+  # Some progress in that event before the others come, and a few seconds of it: a join
+  # within the event's first second reads t+0s (whole seconds, each client's clock offset to
+  # the relay), which is not late.
+  wait_log "$D/ea.log" "\\[event\\] status $SLOT [1-9].* present=\\([3-9]\\|[1-9][0-9]\\+\\)s" 300 || fail "Alpha made no progress in $SLOT"
   gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=ev-b >"$D/eb.log" 2>&1 &
   local B=$!
   wait_log "$D/eb.log" "\\[event\\] state from" 300 || fail "Bravo never got the event state"
@@ -1976,8 +2048,12 @@ stage_world-event() {
   stop_client "$B"
   gd --quit-after 90000 -- "${C[@]}" --name=Bravo --profile=ev-b >"$D/eb2.log" 2>&1 &
   local B2=$!
+  # (Said on its first tick in the zone: with every foe felled the fight bot wanders out to
+  # Lanternrest within two seconds, so a check on a 5 s log cadence missed it; defect 21.)
   wait_log "$D/eb2.log" "\\[event\\] slot=[0-9]* already paid" 300 || fail "Bravo's restart did not know the event was paid"
-  sleep 2
+  # A few seconds of its session (time to be paid twice, if it were going to be).
+  wait_log "$D/eb2.log" "\\[status\\] t=[4-9]\\." 100 || fail "Bravo's restart stalled"
+  grep -q "\\[event\\] joined $SLOT" "$D/eb2.log" && fail "Bravo's restart took part in an event it was paid for"
   kill "$A" "$CC" "$B2" 2>/dev/null
   wait "$A" "$CC" "$B2" 2>/dev/null
   local AID
@@ -2319,6 +2395,7 @@ stage_dev-zones() {
   grep -qE "\[sounding\] built sounding-.*mods \[.+,.+,.+,.+\]" "$L" || fail "a deep dive carries no modifiers"
   grep -qE "\[lodge\] entered lodge-0 \(owner #0, mine" "$L" || fail "the own lodging was not entered"
   [ "$(grep -cE "\[lodge\] entered lodge-ffffff0[0-2] \(owner #[0-9]+, [1-9]" "$L")" = 3 ] || fail "a sample room is missing or bare"
+  [ "$(grep -c "Session started (solo)" "$L")" = 2 ] || fail "'title; play' did not start a second session"
   no_warnings "$L" || fail "errors or warnings loading the areas"
   # The samples left the character's own room alone.
   local S="$XDG_DATA_HOME/godot/app_userdata/coop-action-rpg"

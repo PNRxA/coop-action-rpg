@@ -981,6 +981,36 @@ fn dead_enemies_carry_their_respawn_countdown_on_the_wire() {
 }
 
 #[test]
+fn a_solo_wipe_resets_the_boss_though_the_player_respawns_by_the_gate() {
+    // Shardcrown Arena: the Colossus lives west of its gate, the shrine is east of it. A solo
+    // player who falls respawns at the shrine within the boss's `reset_after`: outside the
+    // sealed gate it is no target, so the fight resets (and the gate opens) instead of the
+    // boss keeping its HP and shooting through the gate at someone who can't get back in.
+    use crate::logic::coop::Arena;
+    let gate = 704.0;
+    let mut b = EnemyBrain::new(def("colossus"), V2::new(360.0, 0.0), 1);
+    let arena = Arena::new(gate, b.home.x);
+    let mut sim = Sim::at(V2::new(360.0, 0.0));
+    run_boss(&mut b, &mut sim, &[V2::new(460.0, 0.0)], 1, 60 * 5, 30, 5);
+    assert!(b.fight_active() && b.hp < b.max_hp);
+    let respawned = V2::new(816.0, 0.0);
+    assert!(!arena.inside(respawned) && arena.inside(V2::new(460.0, 0.0)));
+    let seen: Vec<V2> = [respawned]
+        .into_iter()
+        .filter(|p| arena.inside(*p))
+        .collect();
+    let (cues, _, _) = run_boss(&mut b, &mut sim, &seen, 1, 60 * 5, 0, 0);
+    assert!(cues.contains(&(Cue::Reset, 0)));
+    assert_eq!((b.phase, b.hp), (0, b.max_hp));
+    // Unfiltered (the old behaviour) it would have kept fighting the player by the shrine.
+    let mut b = EnemyBrain::new(def("colossus"), V2::new(360.0, 0.0), 1);
+    let mut sim = Sim::at(V2::new(360.0, 0.0));
+    run_boss(&mut b, &mut sim, &[V2::new(460.0, 0.0)], 1, 60 * 5, 30, 5);
+    let (cues, _, _) = run_boss(&mut b, &mut sim, &[respawned], 1, 60 * 5, 0, 0);
+    assert!(!cues.contains(&(Cue::Reset, 0)) && b.fight_active());
+}
+
+#[test]
 fn any_boss_can_be_skipped_to_any_phase() {
     for def in catalog().kinds.iter().filter(|d| d.is_boss()) {
         let phases = EnemyBrain::new(def, V2::ZERO, 20).phases();

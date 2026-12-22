@@ -1,0 +1,15 @@
+# Smoke stage "lodge-input": a visitor signs the guest book with a gamepad (a ready-made note).
+wait 4.0
+axis 0 -1.0 0.25     # to the ledger
+wait 0.5
+pad 11               # D-pad up at the ledger
+wait 0.8
+pad 0                # Sign the guest book
+wait 0.8
+focus
+pad 12               # D-pad down: from the text line to the first ready-made note
+wait 0.3
+focus
+pad 0                # A: sign
+wait 1.0
+quit

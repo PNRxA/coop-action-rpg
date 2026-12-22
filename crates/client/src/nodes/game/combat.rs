@@ -72,8 +72,17 @@ pub(super) fn ensure_combat_actions() {
     }
 }
 
+/// `--down-after` waits this long (s) for an ally to be beside us.
+const DOWN_WAIT: f32 = 10.0;
+
 /// Per-session combat state.
 pub(super) struct Combat {
+    /// What the next `[combat] hurt` line names as the blow (a projectile kind, a touch and
+    /// the attacker's mode): play-test logs, so the pilot's deaths can be read.
+    pub(super) hurt_cause: &'static str,
+    /// Blows that landed on our character this session (enemy hits, shots, hazards; not
+    /// damage over time or the gloom): the lantern dims once per blow.
+    pub(super) blows: u32,
     /// Enemies whose kill rewards were just granted (entity -> session time): a second death
     /// report for the same enemy (e.g. around an authority hand-over) pays nothing.
     pub(super) rewarded: std::collections::HashMap<coop_protocol::EntityId, f32>,
@@ -108,6 +117,8 @@ pub(super) struct Combat {
     status_t: f32,
     bot_attack_t: f32,
     bot_jump_t: f32,
+    /// Bot walking off a ledge to a downed ally under it (direction).
+    bot_step_off: Option<f32>,
     run_fps: f32,
     run_frames: u32,
 }
@@ -142,6 +153,8 @@ impl Combat {
         let sheet = crate::nodes::appearance_rig::anim_sheet();
         let (run_fps, run_frames) = sheet.get("run").map_or((12.0, 6), |a| (a.fps, a.frames));
         Self {
+            hurt_cause: "",
+            blows: 0,
             tuning,
             fx,
             camera,
@@ -172,6 +185,7 @@ impl Combat {
             status_t: 0.0,
             bot_attack_t: 0.0,
             bot_jump_t: 0.0,
+            bot_step_off: None,
             run_fps,
             run_frames,
         }
@@ -256,6 +270,7 @@ impl Game {
             && !s.combat.forced_down
             && s.allies_present()
             && s.combat.vitals.is_alive()
+            && (s.time >= at + DOWN_WAIT || self.ally_beside(s))
         {
             s.combat.forced_down = true;
             godot_print!("[combat] test hook: dropping to 0 HP");
@@ -600,16 +615,22 @@ impl Game {
             let e = e.bind();
             // A swung oar, claw or neck first (it hits harder than the body behind it).
             if let Some((_, dmg, knock)) = e.strike().filter(|(r, _, _)| r.intersects(&hb)) {
-                return Some((*id, dmg, knock, e.feet().x, e.kind_key()));
+                let mode = e.brain().mode;
+                return Some((*id, dmg, knock, e.feet().x, e.kind_key(), mode));
             }
             if !e.alive() || !e.contact_box().intersects(&hb) {
                 return None;
             }
             e.contact_damage()
-                .map(|(dmg, knock)| (*id, dmg, knock, e.feet().x, e.kind_key()))
+                .map(|(dmg, knock)| (*id, dmg, knock, e.feet().x, e.kind_key(), e.brain().mode))
         });
-        let Some((source, base, knock, from_x, kind)) = hit else {
+        let Some((source, base, knock, from_x, kind, mode)) = hit else {
             return;
+        };
+        s.combat.hurt_cause = match mode {
+            crate::logic::enemy_ai::Mode::Attack => "touch:attack",
+            crate::logic::enemy_ai::Mode::Windup => "touch:windup",
+            _ => "touch",
         };
         let players = s.combat.scale_players.max(1);
         let amount = scaled_damage(base, players, &s.combat.tuning.coop);
@@ -640,6 +661,8 @@ impl Game {
         source: Option<EntityId>,
         knock: f32,
     ) -> bool {
+        // (Taken now: a blow that doesn't land must not name the next one.)
+        let cause = std::mem::take(&mut s.combat.hurt_cause);
         if !s.combat.vitals.is_alive()
             || !s.player.bind().alive()
             || self.rpg.peaceful
@@ -695,8 +718,14 @@ impl Game {
             hp,
             source,
         }));
+        s.combat.blows += 1;
         let by = source.map_or_else(|| "hazard".to_owned(), |e| format!("e={}", e.0));
-        godot_print!("[combat] hurt by {by} dmg={dealt} hp={hp}/{max_hp}");
+        let cause = if cause.is_empty() && source.is_none() {
+            "hazard"
+        } else {
+            cause
+        };
+        godot_print!("[combat] hurt by {by} dmg={dealt} hp={hp}/{max_hp} cause={cause}");
         // Barkhide: damage taken (and survived, or not).
         s.skills
             .trainer
@@ -800,6 +829,17 @@ impl Game {
                 })
                 .collect();
             let mut ticks = Vec::new();
+            // A sealed boss arena: enemies inside it don't see players outside the gate (a
+            // player who fell and respawned at the shrine outside). Otherwise a solo wipe never
+            // reset the fight: the boss kept its HP and its targets through the gate.
+            let arena = Self::sealed_arena(s);
+            let inside = |p: V2| arena.is_none_or(|a| a.inside(p));
+            let (in_targets, in_air): (Vec<V2>, Vec<bool>) = targets
+                .iter()
+                .zip(airborne.iter())
+                .filter(|(t, _)| inside(**t))
+                .map(|(t, a)| (*t, *a))
+                .unzip();
             // Lures: enemies near a decoy chase it instead of the players.
             let decoys = s.kit.decoys();
             for (id, e) in s.enemies.iter_mut() {
@@ -813,10 +853,12 @@ impl Game {
                     .map(|d| d.pos)
                     .take(1)
                     .collect();
-                let (aim, air): (&[V2], &[bool]) = if lured.is_empty() {
-                    (&targets, &airborne)
-                } else {
+                let (aim, air): (&[V2], &[bool]) = if !lured.is_empty() {
                     (&lured, &[])
+                } else if arena.is_some_and(|a| a.inside(feet)) {
+                    (&in_targets, &in_air)
+                } else {
+                    (&targets, &airborne)
                 };
                 let near = |a: &V2, b: &V2| (a.x - feet.x).abs().total_cmp(&(b.x - feet.x).abs());
                 let mender = {
@@ -865,6 +907,8 @@ impl Game {
                 e.bind_mut().puppet(now, dt);
             }
         }
+        let active = s.enemies.values().filter(|e| e.bind().alive()).count() as u32;
+        crate::logic::perf::update_scene(|sc| sc.enemies_active = active);
     }
 
     /// Applies an entity snapshot from the authority (puppets only).
@@ -1925,6 +1969,29 @@ impl Game {
         crate::logic::audio::footstep_event(surface)
     }
 
+    /// `--down-after`: on a floor with an ally on the same one, a few steps away.
+    fn ally_beside(&self, s: &Session) -> bool {
+        let p = s.player.bind();
+        let me = p.feet();
+        p.on_floor()
+            && s.remotes.values().any(|r| {
+                let d = r.bind().feet() - me;
+                d.x.abs() < 120.0 && d.y.abs() < 8.0
+            })
+    }
+
+    /// The boss arena while its gate is sealed (`None` when there is none or it is open).
+    pub(super) fn sealed_arena(s: &Session) -> Option<crate::logic::coop::Arena> {
+        let props = s.zone.props.as_ref()?;
+        let (_, gate) = props.sealed_boss_gate()?;
+        let home = s
+            .enemies
+            .values()
+            .find(|e| e.bind().is_boss())
+            .map(|e| e.bind().brain().home)?;
+        Some(crate::logic::coop::Arena::new(gate.x, home.x))
+    }
+
     /// Scripted fighter for headless tests: seek the nearest enemy, slash it, revive allies.
     fn fight_bot(&mut self, s: &mut Session, dt: f32) -> (MoveInput, bool) {
         let me = s.player.bind().feet();
@@ -1952,17 +2019,37 @@ impl Game {
         {
             let dx = d.x - me.x;
             let reach = s.combat.tuning.coop.revive_radius * 0.6;
-            if dx.abs() > reach {
+            let near = s.combat.tuning.coop.revive_radius * 0.8;
+            // On a ledge right over them (nothing drops through one): walk off its nearer end,
+            // and on in the air until it is overhead. (Standing there in reach by x alone, the
+            // bot watched its ally bleed out 48 px below.)
+            if d.y - me.y <= near {
+                s.combat.bot_step_off = None;
+            } else if on_floor && (dx.abs() <= reach || s.combat.bot_step_off.is_some()) {
+                s.combat.bot_step_off = s.level.step_off(me);
+            }
+            if let Some(dir) = s.combat.bot_step_off {
+                input.x = dir;
+                return (input, false);
+            }
+            // In reach only once it stands on their floor: stopping in the air beside a pit
+            // drops it back in (an ally down on the lip: the channel began again with every
+            // jump and never finished).
+            let level = on_floor && (d.y - me.y).abs() <= 8.0;
+            if dx.abs() > if level { reach } else { 2.0 } {
                 input.x = dx.signum();
             }
             if d.y < me.y - 24.0 && on_floor && s.combat.bot_jump_t <= 0.0 {
                 s.combat.bot_jump_t = 0.6;
                 input.jump_pressed = true;
             }
-            input.jump_held = d.y < me.y - 8.0;
-            let close = (d - me).length() < s.combat.tuning.coop.revive_radius * 0.8;
+            // Held until well over their floor (let go below it, the hop was cut short under
+            // the ledge they lay on: up and back into the pit, over and over).
+            input.jump_held = input.jump_pressed || (!on_floor && d.y < me.y + 16.0);
+            let close = (d - me).length() < near;
             return (input, close);
         }
+        s.combat.bot_step_off = None;
 
         // `--walk-to=SECS:X`: stop fighting and walk over there (network tests).
         if let Some((after, x)) = self.opts.walk_to
@@ -2008,6 +2095,15 @@ impl Game {
                 da.total_cmp(&db)
             })
             .or(objective.map(|(p, _)| (p, false)));
+        // `--down-after` is due: over to the ally who is to revive us.
+        let due = self.opts.down_after.is_some_and(|at| s.time >= at) && !s.combat.forced_down;
+        let ally = due
+            .then(|| {
+                let feet = s.remotes.values().map(|r| r.bind().feet());
+                feet.min_by(|a, b| (*a - me).length().total_cmp(&(*b - me).length()))
+            })
+            .flatten();
+        let target = ally.map(|p| (p, false)).or(target);
         let Some((t, shielded)) = target else {
             return (super::bot_input(s.time, s.time - dt), false);
         };

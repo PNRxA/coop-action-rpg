@@ -325,7 +325,13 @@ async fn run(
 ) -> String {
     install_tls_provider();
     let ws =
-        match tokio::time::timeout(CONNECT_TIMEOUT, tokio_tungstenite::connect_async(&url)).await {
+        // (`true`: no Nagle, or a small message can wait about 40 ms for the last one's ACK.)
+        match tokio::time::timeout(
+            CONNECT_TIMEOUT,
+            tokio_tungstenite::connect_async_with_config(&url, None, true),
+        )
+        .await
+        {
             Ok(Ok((ws, _))) => ws,
             Ok(Err(e)) => return format!("connect to {url} failed: {e}"),
             Err(_) => return format!("connect to {url} timed out"),

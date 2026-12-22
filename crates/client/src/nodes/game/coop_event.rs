@@ -82,6 +82,8 @@ pub(super) struct EventSession {
     active: Option<Active>,
     /// Zone the pool was built for.
     pool_zone: Option<String>,
+    /// The event slot we last said was already paid (logged once).
+    paid_noted: Option<u64>,
     log_t: f32,
     /// The schedule's current or next event (recomputed when it can change, not per frame).
     sched: Option<std::rc::Rc<we::Scheduled>>,
@@ -180,6 +182,7 @@ impl EventSession {
             announced: (u64::MAX, 0),
             active: None,
             pool_zone: None,
+            paid_noted: None,
             log_t: 0.0,
             sched: None,
             tracker_key: None,
@@ -443,8 +446,18 @@ impl Game {
         let running = matches!(when, When::Running(_));
         let k = key(&s.coop.wev.cfg, ev.slot);
         let paid = self.character.coop.events.is_paid(k);
+        let part = we::part(running, here, paid);
+        // Paid already (a restart or reconnect after the finish): said once, on the first
+        // tick it is true (a player who walks out at once must still know).
+        if part == we::Part::AlreadyPaid
+            && s.coop.wev.active.is_none()
+            && s.coop.wev.paid_noted != Some(ev.slot)
+        {
+            s.coop.wev.paid_noted = Some(ev.slot);
+            godot_print!("[event] slot={} already paid", ev.slot);
+        }
         // Start / continue / end our part.
-        if running && here && !paid {
+        if part == we::Part::TakePart {
             let players = s.remotes.len() as u32 + 1;
             let fresh = s.coop.wev.active.as_ref().is_none_or(|a| a.slot != ev.slot);
             if fresh {
@@ -631,9 +644,6 @@ impl Game {
                     self.character.coop.events.remember(k, a.mine);
                     self.save_character();
                 }
-            }
-            if running && here && paid && s.coop.wev.active.is_none() {
-                godot_print!("[event] slot={} already paid", ev.slot);
             }
             if let Some(a) = s
                 .coop

@@ -23,8 +23,10 @@ pub mod trial;
 
 use std::collections::VecDeque;
 
-use super::math::V2;
+use super::enemy_ai::AttackId;
+use super::math::{Rect, V2};
 use super::movement::MoveParams;
+use super::projectile::Projectile;
 use nav::{Edge, Nav};
 
 /// How well the pilot plays.
@@ -119,6 +121,10 @@ pub struct Foe {
     pub aggro: bool,
     /// Winding up an attack (the telegraph).
     pub winding: bool,
+    /// Making the attack (after the telegraph).
+    pub attacking: bool,
+    /// Which way it faces (-1 / 1).
+    pub facing: i8,
     pub flyer: bool,
     /// A side slash from where we stand would be blocked (shield facing us).
     pub shielded: bool,
@@ -128,6 +134,13 @@ pub struct Foe {
     pub max_hp: i32,
     /// Shoots or lobs from afar (its telegraph means "jump", not "dash away").
     pub ranged: bool,
+    /// A boss: its telegraphs are big and learned after an attempt or two.
+    pub boss: bool,
+    /// The attack it is winding up or making, and the seconds left in that part of it.
+    pub attack: AttackId,
+    pub mode_left: f32,
+    /// Where its attack is aimed (a leap's marked spot).
+    pub aim: V2,
     /// What its telegraph (`winding`) or its running roll / beam means.
     pub threat: Threat,
     /// Seconds left of its telegraph.
@@ -169,6 +182,11 @@ pub struct View {
     pub prompt: bool,
     /// Abilities on the bar (slots 1..=n).
     pub abilities: u8,
+    /// Our hurtbox size (w, h).
+    pub body: V2,
+    /// Enemy shots in flight or marked (a falling shard's marker): (a key that stays the same
+    /// while it flies, the shot). Deflected (friendly) shots are left out.
+    pub shots: Vec<(u64, Projectile)>,
 }
 
 /// Which foes to fight.
@@ -237,6 +255,8 @@ pub struct Stats {
     /// Foes given up on (out of reach for a while).
     pub gave_up: u32,
     pub casts: u32,
+    /// Shots jumped or stepped out of.
+    pub evades: u32,
 }
 
 /// A tiny deterministic generator (the pilot's dice).
@@ -311,6 +331,14 @@ pub struct Pilot {
     under: Option<(f32, f32)>,
     /// Foes whose current telegraph was already judged (no second roll for the same one).
     judged: Vec<u32>,
+    /// Shots noticed: (key, first seen, dodge decided: `None` until it threatens us).
+    shots_seen: Vec<(u64, f32, Option<bool>)>,
+    /// Stepping out of a shot's way: (direction, seconds left).
+    sidestep: Option<(f32, f32)>,
+    /// The jump in progress is over a shot (keep it held to the top).
+    evade_jump: bool,
+    /// The boss move we judged: (foe, attack, answer it).
+    boss_judged: Option<(u32, AttackId, bool)>,
     /// Range factor for the next swing.
     range_k: f32,
     tapped: bool,
@@ -351,6 +379,10 @@ impl Pilot {
             dodge_jump: false,
             under: None,
             judged: Vec::new(),
+            shots_seen: Vec::new(),
+            sidestep: None,
+            evade_jump: false,
+            boss_judged: None,
             range_k,
             tapped: false,
             tap_key: None,
@@ -448,6 +480,12 @@ impl Pilot {
             self.stats.potions += 1;
             k.potion = true;
         }
+        // Shots coming at us (a shockwave along the floor, a lob, a marked shard): jump or
+        // step out of the way, if we noticed and judged it in time.
+        if let Some(mut ek) = self.evade(v) {
+            ek.potion |= k.potion;
+            return self.finish(ek);
+        }
         // A dodge already decided on.
         if let Some((t, dir)) = &mut self.dodge {
             *t -= dt;
@@ -466,6 +504,12 @@ impl Pilot {
                     return self.finish(k);
                 }
             }
+        }
+        // A boss's big moves, read from their telegraphs (if we judged this one in time):
+        // jump a charge across the floor, get out from under a dive or a slam.
+        if let Some(mut bk) = self.boss_move(v, &foes) {
+            bk.potion |= k.potion;
+            return self.finish(bk);
         }
         // Under the lamp while its beam burns.
         if let Some((x, t)) = &mut self.under {
@@ -495,13 +539,22 @@ impl Pilot {
                 }
                 _ if f.ranged => (f.center - v.feet).length() < 190.0,
                 Threat::Low | Threat::High => gap < 80.0 && level,
-                _ => gap < 56.0 && level,
+                // (Measured from its body's edge: a boss is wide.)
+                _ => {
+                    gap < 56.0 + (f.half_w - 12.0).max(0.0)
+                        && (f.feet.y - v.feet.y).abs() < 40.0 + (f.center.y - f.feet.y).abs() * 0.5
+                }
             };
             let act = f.winding || matches!(f.threat, Threat::Roll(_));
             if act && near {
                 if !self.judged.contains(&f.id) {
                     self.judged.push(f.id);
-                    if self.dice.next() < self.skill.dodge && self.dodge.is_none() {
+                    let chance = if f.boss {
+                        (self.skill.dodge + 0.3).min(0.95)
+                    } else {
+                        self.skill.dodge
+                    };
+                    if self.dice.next() < chance && self.dodge.is_none() {
                         let away = if f.center.x > v.feet.x { -1.0 } else { 1.0 };
                         // (What it saw is `lag` old: the blow lands that much sooner.)
                         let left = (f.wind_left - self.lag).max(0.0);
@@ -624,6 +677,269 @@ impl Pilot {
         self.finish(k)
     }
 
+    /// Seconds until `p` (stepped forward, standing still ourselves) first touches us, within
+    /// the next 0.8 s.
+    fn shot_eta(v: &View, p: &Projectile) -> Option<f32> {
+        let me = Rect::from_feet(v.feet, v.body.x.max(8.0), v.body.y.max(16.0));
+        let mut p = p.clone();
+        let step = 1.0 / 30.0;
+        for i in 1..=24 {
+            if p.step(step, &[]) == super::projectile::Step::Expired {
+                return None;
+            }
+            if p.live() && p.rect().intersects(&me) {
+                return Some(i as f32 * step);
+            }
+        }
+        None
+    }
+
+    /// Keys that take us out of a shot's way this frame, if one threatens us and we chose to
+    /// react to it (rolled once per shot: [`Skill::dodge`], better for what is plain to see
+    /// coming, a wave along the floor or a marked spot).
+    fn evade(&mut self, v: &View) -> Option<Keys> {
+        let now = v.t;
+        // A jump over something: held to its full height (a short hop is cut low).
+        if self.evade_jump {
+            if !v.on_floor && v.vel.y < 0.0 {
+                return Some(Keys {
+                    jump: true,
+                    ..Default::default()
+                });
+            }
+            // (Still on the floor the frame the press goes out: keep waiting for take-off.)
+            self.evade_jump = v.on_floor && self.last.jump;
+        }
+        self.shots_seen
+            .retain(|(key, _, _)| v.shots.iter().any(|(k, _)| k == key));
+        for (key, _) in &v.shots {
+            if !self.shots_seen.iter().any(|(k, _, _)| k == key) {
+                self.shots_seen.push((*key, now, None));
+            }
+        }
+        // The nearest threat we have noticed (seen for longer than our reaction time).
+        let mut threat: Option<(f32, usize)> = None;
+        for (i, (key, p)) in v.shots.iter().enumerate() {
+            let Some(seen) = self.shots_seen.iter().find(|(k, _, _)| k == key) else {
+                continue;
+            };
+            if now - seen.1 < self.lag {
+                continue;
+            }
+            if let Some(eta) = Self::shot_eta(v, p)
+                && threat.is_none_or(|(t, _)| eta < t)
+            {
+                threat = Some((eta, i));
+            }
+        }
+        if let Some((eta, i)) = threat {
+            let (key, p) = &v.shots[i];
+            if self.debug
+                && self
+                    .shots_seen
+                    .iter()
+                    .any(|(k, _, d)| k == key && d.is_none())
+            {
+                let n = format!(
+                    "threat kind={} eta={eta:.2} at ({:.0},{:.0}) vel ({:.0},{:.0}) ground={} me ({:.0},{:.0}) floor={}",
+                    p.kind,
+                    p.pos.x,
+                    p.pos.y,
+                    p.vel.x,
+                    p.vel.y,
+                    p.ground,
+                    v.feet.x,
+                    v.feet.y,
+                    v.on_floor
+                );
+                self.note(n);
+            }
+            let plain = p.ground || !p.live();
+            let chance = if plain {
+                (self.skill.dodge + 0.3).min(0.95)
+            } else {
+                self.skill.dodge
+            };
+            let roll = self.dice.next();
+            if let Some(e) = self.shots_seen.iter_mut().find(|(k, _, _)| k == key)
+                && e.2.is_none()
+            {
+                e.2 = Some(roll < chance);
+            }
+        }
+        let wanted = threat.filter(|(_, i)| {
+            let key = v.shots[*i].0;
+            self.shots_seen
+                .iter()
+                .any(|(k, _, d)| *k == key && *d == Some(true))
+        });
+        let mut k = Keys::default();
+        if let Some((eta, i)) = wanted {
+            let p = &v.shots[i].1;
+            let horizontal = p.vel.x.abs() > p.vel.y.abs() * 1.5 && p.gravity < 300.0;
+            let lingering = p.ground && p.vel.x.abs() < 20.0;
+            if (p.ground && !lingering) || (horizontal && p.live()) {
+                // Along the floor or level with us: jump it at the last moment.
+                if eta <= 0.2 && v.on_floor && !self.last.jump {
+                    k.jump = true;
+                    self.stats.evades += 1;
+                    self.mover.hop = None;
+                    self.evade_jump = true;
+                    return Some(k);
+                }
+                if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
+                    // Full height.
+                    k.jump = true;
+                    return Some(k);
+                }
+                // Waiting for it: don't walk into it.
+                if eta <= 0.45 {
+                    return Some(k);
+                }
+                return None;
+            }
+            if lingering {
+                // Fire left on the floor (a trail of flames): the nearest clear spot, which may
+                // be a gap between two flames, not just "away from this one".
+                let w = v.body.x.max(8.0);
+                let clear = |x: f32| {
+                    let me = Rect::from_feet(V2::new(x, v.feet.y), w + 4.0, v.body.y.max(16.0));
+                    !v.shots
+                        .iter()
+                        .any(|(_, s)| s.ground && s.vel.x.abs() < 20.0 && s.rect().intersects(&me))
+                };
+                let to = (1..=24)
+                    .flat_map(|i| [i as f32 * 4.0, -(i as f32) * 4.0])
+                    .find(|dx| clear(v.feet.x + dx));
+                if let Some(dx) = to {
+                    if self.sidestep.is_none() {
+                        self.stats.evades += 1;
+                    }
+                    self.sidestep = Some((dx.signum(), dx.abs() / 120.0 + 0.06));
+                }
+            } else {
+                // From above or lobbed (a marked spot, an orb's arc): step out from under it.
+                let mut q = p.clone();
+                for _ in 0..30 {
+                    if q.step(1.0 / 30.0, &[]) == super::projectile::Step::Expired
+                        || q.pos.y >= v.feet.y - 4.0
+                    {
+                        break;
+                    }
+                }
+                let dir = if q.pos.x > v.feet.x { -1.0 } else { 1.0 };
+                if self.sidestep.is_none() {
+                    self.stats.evades += 1;
+                }
+                self.sidestep = Some((dir, 0.35));
+            }
+        }
+        if let Some((dir, t)) = &mut self.sidestep {
+            *t -= v.dt.max(1e-4);
+            let dir = *dir;
+            if *t <= 0.0 {
+                self.sidestep = None;
+            } else {
+                k.x(dir);
+                self.mover.hop = None;
+                return Some(k);
+            }
+        }
+        None
+    }
+
+    /// Against a boss: answer the move it telegraphs (rolled once per move, a better chance
+    /// than an ordinary foe's telegraph: a boss's moves are few, big and soon learned).
+    fn boss_move(&mut self, v: &View, foes: &[Foe]) -> Option<Keys> {
+        let f = foes.iter().find(|f| f.boss && (f.winding || f.attacking));
+        let Some(f) = f else {
+            self.boss_judged = None;
+            return None;
+        };
+        let answer = match self.boss_judged {
+            Some((id, att, a)) if id == f.id && att == f.attack => a,
+            _ => {
+                let a = self.dice.next() < (self.skill.dodge + 0.3).min(0.95);
+                self.boss_judged = Some((f.id, f.attack, a));
+                let n = format!(
+                    "boss move {:?} winding={} left={:.2} answer={a} boss ({:.0}) me ({:.0})",
+                    f.attack, f.winding, f.mode_left, f.center.x, v.feet.x
+                );
+                self.note(n);
+                a
+            }
+        };
+        if !answer {
+            return None;
+        }
+        // Noticed late (as seen a reaction time ago), but once read, the move is timed on
+        // what it does now: a player who saw the crouch jumps as the dash arrives.
+        let f = v.foes.iter().find(|n| n.id == f.id).unwrap_or(f);
+        let dx = f.center.x - v.feet.x;
+        let gap = (dx.abs() - f.half_w).max(0.0);
+        let mut k = Keys::default();
+        match f.attack {
+            // A charge or sweep along the floor: jump it as it arrives.
+            AttackId::Dash | AttackId::Swoop | AttackId::Charge => {
+                let speed = match f.attack {
+                    AttackId::Dash => 330.0,
+                    AttackId::Swoop => 300.0,
+                    _ => 250.0,
+                };
+                // (Winding: its windup's end plus the time to reach us; moving: the time.)
+                let eta = if f.winding {
+                    f.mode_left + gap / speed
+                } else {
+                    gap / speed
+                };
+                if f.attacking && gap > 200.0 {
+                    return None;
+                }
+                // Coming at us: dash through it (a dash's i-frames outlast the pass; a tall
+                // boss is higher than a jump). Too late for that, or no dash ready: jump.
+                let coming = f.attacking && f32::from(f.facing) * dx < 0.0;
+                if coming && gap < 34.0 && !self.last.dash {
+                    k.x(dx.signum());
+                    k.dash = true;
+                    self.stats.dodges += 1;
+                    return Some(k);
+                }
+                if eta < 0.12 && v.on_floor && !self.last.jump && !coming {
+                    k.jump = true;
+                    self.stats.dodges += 1;
+                    return Some(k);
+                }
+                if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
+                    k.jump = true;
+                    return Some(k);
+                }
+                // Don't walk into it while it crouches.
+                f.winding.then_some(k)
+            }
+            // A dive onto a marked spot, a slam around its fists: away from the spot.
+            // (Through the blow too: walking back in as it lands meets the shockwaves where
+            // they rise.)
+            AttackId::Leap | AttackId::Slam => {
+                let spot = if f.attack == AttackId::Leap {
+                    f.aim
+                } else {
+                    f.center
+                };
+                let d = (spot.x - v.feet.x).abs();
+                if d > 220.0 {
+                    return None;
+                }
+                // Out of its reach: wait there (don't walk back in before it lands).
+                if d > 80.0 + f.half_w {
+                    return Some(k);
+                }
+                k.x(if spot.x > v.feet.x { -1.0 } else { 1.0 });
+                Some(k)
+            }
+            _ => None,
+        }
+    }
+
     fn merge_move(mut k: Keys, m: Keys) -> Keys {
         k.left |= m.left;
         k.right |= m.right;
@@ -739,8 +1055,8 @@ impl Pilot {
         }
         if gap > want {
             k.x(dx.signum());
-        } else if gap < 2.0 {
-            // Too close: step back (contact hurts).
+        } else if gap < if f.boss { 7.0 } else { 2.0 } {
+            // Too close: step back (contact hurts; a boss walks into you).
             k.x(-dx.signum());
         } else if f32::from(v.facing) * dx < 0.0 {
             // Face it.

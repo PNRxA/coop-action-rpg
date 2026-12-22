@@ -111,8 +111,16 @@ fn lantern(v: &TrialView, m: &mut Memory) -> Order {
             };
         }
         let threat = ahead(v, v.feet, dir, if solo { 110.0 } else { 70.0 });
-        if threat && (solo || v.coordinated) {
-            if solo {
+        // With friends, a foe already on the bearer (one that got past the guard or came from
+        // behind) is fought too: set down, as alone (defect 18: waiting with the lantern held
+        // took ~25 contact hits a run and always ended at the floor of 10).
+        let on_me = !solo
+            && v.coordinated
+            && v.foes
+                .iter()
+                .any(|f| f.aggro && (f.feet - v.feet).length() < 56.0);
+        if (threat || on_me) && (solo || v.coordinated) {
+            if solo || on_me {
                 // Set it down and fight in its light.
                 m.set_down = true;
                 return Order {

@@ -736,9 +736,58 @@ impl EventSave {
     }
 }
 
+/// What a client does about the schedule's event on a tick (`Game::wev_tick`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Part {
+    /// Running here and not paid yet: take part (or keep going).
+    TakePart,
+    /// Running here, but this character was already paid for it (a restart or a reconnect
+    /// after the finish): stay out of it, and say so the first time.
+    AlreadyPaid,
+    /// Not running, or not in this zone.
+    Outside,
+}
+
+/// `running`: the event's window is open; `here`: it is in our zone (and the zone can host it);
+/// `paid`: this character's save has it paid.
+pub fn part(running: bool, here: bool, paid: bool) -> Part {
+    match (running && here, paid) {
+        (true, false) => Part::TakePart,
+        (true, true) => Part::AlreadyPaid,
+        (false, _) => Part::Outside,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_restart_into_an_event_it_was_paid_for_stays_out_at_once() {
+        let cfg = ScheduleCfg::from_flag("vigil@mossgate_walk:130:120").expect("flag");
+        let ev = event_of_slot(1000, &cfg);
+        let now = ev.start + 60;
+        let running = matches!(ev.when(now, &cfg), When::Running(_));
+        assert!(running);
+        let k = EventKey {
+            period: cfg.period,
+            slot: ev.slot,
+        };
+        // Paid at the finish, then the game restarts inside the same event's window: the
+        // save alone decides, on the first tick in the zone (nothing waits for a log cadence
+        // or the bot to stay in the zone).
+        let mut save = EventSave::default();
+        save.remember(k, Contribution::default());
+        assert_eq!(part(running, true, save.is_paid(k)), Part::TakePart);
+        assert!(save.mark_paid(k));
+        let restored: EventSave =
+            serde_json::from_str(&serde_json::to_string(&save).expect("ser")).expect("de");
+        assert_eq!(part(running, true, restored.is_paid(k)), Part::AlreadyPaid);
+        assert_eq!(restored.contribution(k), Contribution::default());
+        // Elsewhere, or after the window: nothing.
+        assert_eq!(part(running, false, true), Part::Outside);
+        assert_eq!(part(false, true, true), Part::Outside);
+    }
 
     #[test]
     fn schedule_is_a_pure_function_of_time() {

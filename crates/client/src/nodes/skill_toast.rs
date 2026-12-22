@@ -178,6 +178,10 @@ impl SkillToasts {
         self.root.set_visible(v);
     }
 
+    pub fn is_visible(&self) -> bool {
+        self.root.is_visible()
+    }
+
     pub fn free(&mut self) {
         self.root.queue_free();
     }

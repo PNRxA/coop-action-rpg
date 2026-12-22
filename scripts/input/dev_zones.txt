@@ -30,5 +30,9 @@ lodge sparse
 lodge themed
 wait 1
 shrine hub
+wait 1
+# A session started in the very tick another one ended.
+title; play
+wait 2
 echo finished
 quit
