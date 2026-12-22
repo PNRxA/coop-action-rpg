@@ -562,8 +562,9 @@ impl Display {
         let own = [LAYER_BORDER, LAYER_WORLD];
         let grow = (want - 1.0).abs() > 1e-4 || reset_pass;
         let mut scaled_layers = Vec::new();
-        for i in 0..self.layers.len() {
-            let mut layer = self.layers[i].clone();
+        let layers = std::mem::take(&mut self.layers);
+        for layer in &layers {
+            let mut layer = layer.clone();
             if !layer.is_inside_tree() || own.contains(&layer.get_layer()) {
                 continue;
             }
@@ -594,6 +595,7 @@ impl Display {
                 scaled_layers.push(layer);
             }
         }
+        self.layers = layers;
         if grow {
             // Draw order: lower layers first (the plan lets later pieces give way first on a
             // tie).
