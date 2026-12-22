@@ -1,5 +1,5 @@
 //! Face-to-face trading between two players (pure state machine + the commit on a
-//! character; the window is `nodes/game/trade.rs`, the wire steps `coop_protocol::TradeStep`).
+//! character; the window is `nodes/game/coop_trade.rs`, the wire steps `coop_protocol::TradeStep`).
 //!
 //! Each side only ever moves its *own* items: when a client holds its own `Ready` and the
 //! peer's `Ready` for the very same pair of offers (`rev`s), it commits its half in one step
@@ -236,6 +236,34 @@ impl Trade {
         }
     }
 
+    /// The bag or the purse changed under our offer (a pickup merged into an offered stack,
+    /// coins were lost): offers what those slots hold now, and withdraws our readiness. `None`
+    /// when the offer still holds. An agreement the peer reached on the old offer is refused by
+    /// the journal: they hear that we never prepared, and take theirs back.
+    pub fn refresh(&mut self, c: &Character) -> Option<Out> {
+        if self.phase != Phase::Open
+            || (self.my_coins <= c.coins
+                && self.mine.iter().all(|(i, it)| c.bag.get(*i) == Some(it)))
+        {
+            return None;
+        }
+        self.mine = std::mem::take(&mut self.mine)
+            .into_iter()
+            .filter_map(|(i, was)| {
+                let now = c.bag.get(i)?;
+                (*now == was || now.stacks_with(&was)).then(|| (i, now.clone()))
+            })
+            .collect();
+        self.my_coins = self.my_coins.min(c.coins);
+        self.my_ready = None;
+        self.my_rev = self.my_rev.wrapping_add(1);
+        Some(Out::Offer {
+            rev: self.my_rev,
+            items: self.mine.iter().map(|(_, it)| it.clone()).collect(),
+            coins: self.my_coins,
+        })
+    }
+
     /// Whether committing would work on `c` right now.
     pub fn check(&self, c: &Character) -> Result<(), TradeError> {
         if c.coins < self.my_coins {
@@ -325,6 +353,9 @@ pub struct PendingTrade {
     pub peer_nonce: u64,
     /// Character name of the peer (who to resolve it with after reconnecting).
     pub peer_name: String,
+    /// The peer character's id: two players may have the same name (0 = unknown, older saves).
+    #[serde(default)]
+    pub peer_uid: u64,
     /// What we give (in escrow while prepared).
     pub gave: Vec<Item>,
     pub gave_coins: u32,
@@ -337,7 +368,42 @@ pub struct PendingTrade {
     pub since: u64,
 }
 
+/// Another player as the journal knows them: the character's name, and its id (0 = unknown).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Peer<'a> {
+    pub name: &'a str,
+    pub uid: u64,
+}
+
 impl PendingTrade {
+    /// Whether `who` is the peer of this trade: by id when both are known, else by name.
+    pub fn is_with(&self, who: Peer) -> bool {
+        if self.peer_uid != 0 && who.uid != 0 {
+            self.peer_uid == who.uid
+        } else {
+            self.peer_name == who.name
+        }
+    }
+
+    /// Whom of the players here to ask about this trade. With a known id only that character
+    /// (somebody of the same name whose id hasn't arrived yet would answer "no such trade", and
+    /// we would take back what the real one already got). Without one the only player of that
+    /// name; with two of them here nobody, until one leaves.
+    pub fn pick_peer<'a, I: Copy>(
+        &self,
+        here: impl IntoIterator<Item = (I, Peer<'a>)>,
+    ) -> Option<I> {
+        let mut named = here.into_iter().filter(|(_, p)| {
+            if self.peer_uid != 0 {
+                p.uid == self.peer_uid
+            } else {
+                p.name == self.peer_name
+            }
+        });
+        let first = named.next()?;
+        named.next().is_none().then_some(first.0)
+    }
+
     pub fn moves_anything(&self) -> bool {
         !self.gave.is_empty() || !self.got.is_empty() || self.gave_coins > 0 || self.got_coins > 0
     }
@@ -369,7 +435,7 @@ pub fn prepare(
     t: &mut Trade,
     c: &mut Character,
     journal: &mut Journal,
-    peer_name: &str,
+    peer: Peer,
     nonce: u64,
     now: u64,
 ) -> Result<u64, TradeError> {
@@ -388,7 +454,8 @@ pub fn prepare(
     journal.push(PendingTrade {
         nonce,
         peer_nonce: 0,
-        peer_name: peer_name.to_owned(),
+        peer_name: peer.name.to_owned(),
+        peer_uid: peer.uid,
         gave,
         gave_coins: t.my_coins,
         got: t.theirs.clone(),
@@ -403,35 +470,35 @@ pub fn prepare(
 fn put_back(c: &mut Character, items: &[Item], coins: u32, overflow: &mut Vec<Item>) {
     c.coins = c.coins.saturating_add(coins);
     for it in items {
-        if let Err(back) = c.bag.add(it.clone()) {
+        // (Not `bag.add`: what we get unlocks its look, like everything picked up.)
+        if let Err(back) = c.add_item(it.clone()) {
             overflow.push(back);
         }
     }
 }
 
-/// The entry of `journal` a message from `peer_name` is about: the sender's entry is
+/// The entry of `journal` a message from `peer` is about: the sender's entry is
 /// `their` (its `mine`), ours is `ours` (its `yours`, 0 = it doesn't know it).
-pub fn find(journal: &Journal, peer_name: &str, their: u64, ours: u64) -> Option<usize> {
+pub fn find(journal: &Journal, peer: Peer, their: u64, ours: u64) -> Option<usize> {
     journal.iter().position(|e| {
-        e.peer_name == peer_name
-            && ((ours != 0 && e.nonce == ours) || (their != 0 && e.peer_nonce == their))
+        e.is_with(peer) && ((ours != 0 && e.nonce == ours) || (their != 0 && e.peer_nonce == their))
     })
 }
 
-/// The peer `peer_name` says its entry `their` (about our entry `ours`) is in `peer_state`
+/// `peer` says its entry `their` (about our entry `ours`) is in `peer_state`
 /// (`None` = it has no such trade). Applies the table in the module docs to our matching
 /// entry. `reply`: the message was itself an answer (never answered again).
 pub fn on_peer(
     journal: &mut Journal,
     c: &mut Character,
-    peer_name: &str,
+    peer: Peer,
     their: u64,
     ours: u64,
     peer_state: Option<JState>,
     reply: bool,
 ) -> Resolution {
     let mut r = Resolution::default();
-    let Some(i) = find(journal, peer_name, their, ours) else {
+    let Some(i) = find(journal, peer, their, ours) else {
         if !reply && their != 0 {
             r.send = Some((0, their, 0, true));
         }
@@ -497,6 +564,49 @@ pub fn abort_unheard(journal: &mut Journal, c: &mut Character, nonce: u64) -> Op
     r.deleted = true;
     r.changed = true;
     Some(r)
+}
+
+/// Left / Right (or a mouse button on - / +) held on the coins: one step at once, then after a
+/// moment a stream of them, ten times bigger once it has been held for a while.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CoinHold {
+    dir: i32,
+    held: f32,
+    next: f32,
+}
+
+impl CoinHold {
+    const DELAY: f32 = 0.4;
+    const EVERY: f32 = 0.08;
+    const FAST: f32 = 1.6;
+
+    /// Coins to add now (negative: to take off). `dir`: -1, 0 (let go), 1; `big`: ten times the
+    /// step (Ctrl / LT).
+    pub fn tick(&mut self, dt: f32, dir: i32, big: bool) -> i64 {
+        if dir != self.dir {
+            *self = Self {
+                dir,
+                ..Default::default()
+            };
+        } else {
+            self.held += dt;
+        }
+        if dir == 0 || self.held < self.next {
+            return 0;
+        }
+        self.next = if self.next == 0.0 {
+            Self::DELAY
+        } else {
+            self.held + Self::EVERY
+        };
+        let fast = if self.held >= Self::FAST { 10 } else { 1 };
+        i64::from(dir) * if big { 100 } else { 10 } * fast
+    }
+}
+
+/// `coins` after a step of `by`, never below 0 or over what we have.
+pub fn step_coins(coins: u32, by: i64, have: u32) -> u32 {
+    (i64::from(coins) + by).clamp(0, i64::from(have)) as u32
 }
 
 /// Kinship XP for a finished trade.
@@ -663,6 +773,11 @@ mod tests {
         Cancel,
     }
 
+    const BEA: Peer = Peer {
+        name: "Bea",
+        uid: 0,
+    };
+
     #[derive(Clone)]
     struct Side {
         c: Character,
@@ -685,7 +800,7 @@ mod tests {
             self.live = 0;
         }
         /// Both ready: prepare (escrow), save, tell the peer.
-        fn try_prepare(&mut self, out: &mut Vec<Msg>, peer: &str) {
+        fn try_prepare(&mut self, out: &mut Vec<Msg>, peer: Peer) {
             let Some(t) = &mut self.t else { return };
             if !t.agreed() {
                 return;
@@ -696,7 +811,7 @@ mod tests {
             self.save();
             out.push(Msg::Prepared(n));
         }
-        fn on(&mut self, m: Msg, peer: &str, out: &mut Vec<Msg>) {
+        fn on(&mut self, m: Msg, peer: Peer, out: &mut Vec<Msg>) {
             match m {
                 Msg::Out(o) => {
                     if let Some(t) = &mut self.t {
@@ -784,10 +899,32 @@ mod tests {
         w
     }
 
+    fn play(kill_at: usize, victim: usize, a_first: bool) -> (Side, Side) {
+        play_among(kill_at, victim, a_first, [0; 3], None)
+    }
+
+    /// How the unfinished trades are asked about after the crash when a third player with B's
+    /// name is around.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Ask {
+        /// Whom `PendingTrade::pick_peer` names (the game).
+        Picked,
+        /// Everybody (their "no such trade" must not count).
+        All,
+    }
+
     /// Runs the whole trade with message delivery in order (A's and B's messages
     /// interleaved by `order`), killing `victim` after `kill_at` deliveries; then both come
-    /// back online and resolve. Returns (A, B) characters.
-    fn play(kill_at: usize, victim: usize, a_first: bool) -> (Side, Side) {
+    /// back online and resolve. Returns (A, B) characters. `uids`: the ids the three characters
+    /// are known by. `stranger`: a third player, also called Bea and listed first, is there when
+    /// they come back.
+    fn play_among(
+        kill_at: usize,
+        victim: usize,
+        a_first: bool,
+        uids: [u64; 3],
+        stranger: Option<Ask>,
+    ) -> (Side, Side) {
         let (a, b, ta, tb) = pair();
         let mk = |name: &str, c: Character, t| Side {
             saved: (c.clone(), Vec::new()),
@@ -798,6 +935,17 @@ mod tests {
             next_nonce: if name == "Ann" { 100 } else { 200 },
         };
         let mut sides = [mk("Ann", a, ta), mk("Bea", b, tb)];
+        let who = |i: usize| Peer {
+            name: ["Ann", "Bea", "Bea"][i],
+            uid: uids[i],
+        };
+        // The third player: no trade, no journal.
+        let mut third = Side {
+            t: None,
+            next_nonce: 300,
+            ..sides[1].clone()
+        };
+        let mut asked_third: std::collections::VecDeque<(usize, Msg)> = Default::default();
         // Queues: messages to A, to B.
         let mut q: [std::collections::VecDeque<Msg>; 2] = Default::default();
         let slot_a = sides[0].c.bag.find(base_def(901).unwrap().id).unwrap();
@@ -836,7 +984,6 @@ mod tests {
             t.ready(&s.c).unwrap()
         };
         q[0].push_back(Msg::Out(rb));
-        let names = ["Ann", "Bea"];
         let mut delivered = 0;
         let mut crashed = false;
         let mut turn = usize::from(!a_first);
@@ -851,20 +998,45 @@ mod tests {
                 let other = 1 - victim;
                 sides[other].t = None;
                 // Both are back: each asks about its unfinished trades.
-                let mut out = Vec::new();
-                sides[0].resync(&mut out);
-                q[1].extend(out);
-                let mut out = Vec::new();
-                sides[1].resync(&mut out);
-                q[0].extend(out);
+                for (me, side) in sides.iter().enumerate() {
+                    let mut here = vec![(1 - me, who(1 - me))];
+                    if stranger.is_some() {
+                        here.insert(0, (2, who(2)));
+                    }
+                    let mut out = Vec::new();
+                    side.resync(&mut out);
+                    for (e, m) in side.j.iter().zip(out) {
+                        let to: Vec<usize> = if stranger == Some(Ask::All) {
+                            here.iter().map(|(i, _)| *i).collect()
+                        } else {
+                            e.pick_peer(here.iter().copied()).into_iter().collect()
+                        };
+                        for i in to {
+                            match i {
+                                2 => asked_third.push_back((me, m.clone())),
+                                i => q[i].push_back(m.clone()),
+                            }
+                        }
+                    }
+                }
             }
-            let who = if q[turn].is_empty() { 1 - turn } else { turn };
+            // (The stranger answers before anybody else does.)
+            while let Some((from, m)) = asked_third.pop_front() {
+                let mut out = Vec::new();
+                third.on(m, who(from), &mut out);
+                for m in out {
+                    let mut back = Vec::new();
+                    sides[from].on(m, who(2), &mut back);
+                    asked_third.extend(back.into_iter().map(|m| (from, m)));
+                }
+            }
+            let to = if q[turn].is_empty() { 1 - turn } else { turn };
             turn = 1 - turn;
-            let Some(m) = q[who].pop_front() else { break };
+            let Some(m) = q[to].pop_front() else { break };
             delivered += 1;
             let mut out = Vec::new();
-            sides[who].on(m, names[1 - who], &mut out);
-            q[1 - who].extend(out);
+            sides[to].on(m, who(1 - to), &mut out);
+            q[1 - to].extend(out);
         }
         assert!(q[0].is_empty() && q[1].is_empty(), "no quiescence");
         if !crashed {
@@ -877,8 +1049,8 @@ mod tests {
         (a, b)
     }
 
-    #[test]
-    fn a_killed_client_at_any_step_never_duplicates_or_loses_anything() {
+    /// Kills either side at every step and checks that the trade happened for both or neither.
+    fn kill_everywhere(play: impl Fn(usize, usize, bool) -> (Side, Side)) {
         let (a0, b0, _, _) = pair();
         let total = |x: (u32, u32, u32), y: (u32, u32, u32)| (x.0 + y.0, x.1 + y.1, x.2 + y.2);
         let before = total(worth(&a0), worth(&b0));
@@ -921,12 +1093,137 @@ mod tests {
     }
 
     #[test]
+    fn a_killed_client_at_any_step_never_duplicates_or_loses_anything() {
+        kill_everywhere(play);
+    }
+
+    /// A third player with the same name as one of the two (the default name is common) is
+    /// there when they come back.
+    #[test]
+    fn somebody_of_the_same_name_never_answers_for_the_peer() {
+        for ask in [Ask::Picked, Ask::All] {
+            kill_everywhere(|k, v, a| play_among(k, v, a, [11, 22, 33], Some(ask)));
+        }
+        // (Without ids their "no such trade" is believed: this is what the ids are for.)
+        let coins = |k, v, a_first| {
+            let (a, b) = play_among(k, v, a_first, [0; 3], Some(Ask::All));
+            a.c.coins + b.c.coins
+        };
+        let broken = (0..15).any(|k| {
+            [(0, true), (0, false), (1, true), (1, false)]
+                .into_iter()
+                .any(|(v, a)| coins(k, v, a) != 540)
+        });
+        assert!(broken, "the test sees the wrong one answering");
+    }
+
+    #[test]
+    fn the_peer_is_picked_by_id_then_by_name() {
+        let p = |name, uid| Peer { name, uid };
+        let mut e = PendingTrade {
+            nonce: 7,
+            peer_nonce: 0,
+            peer_name: "Bea".into(),
+            peer_uid: 22,
+            gave: vec![],
+            gave_coins: 5,
+            got: vec![],
+            got_coins: 0,
+            state: JState::Prepared,
+            since: 1,
+        };
+        let here = [(1, p("Bea", 33)), (2, p("Bea", 0)), (3, p("Bee", 22))];
+        assert_eq!(
+            e.pick_peer(here),
+            Some(3),
+            "renamed, but the same character"
+        );
+        assert_eq!(
+            e.pick_peer([here[0], here[1]]),
+            None,
+            "wait for the real one"
+        );
+        assert!(!e.is_with(here[0].1) && e.is_with(here[1].1) && e.is_with(here[2].1));
+        // An entry of an older save knows no id: the name, if it names one player.
+        e.peer_uid = 0;
+        assert_eq!(e.pick_peer([here[0], here[2]]), Some(1));
+        assert_eq!(e.pick_peer(here), None, "two players of that name");
+        assert_eq!(e.pick_peer([here[2]]), None);
+    }
+
+    #[test]
+    fn a_bag_that_changes_under_the_offer_is_offered_again() {
+        let (mut a, b, mut ta, mut tb) = pair();
+        let slot = a.bag.find(RED_TONIC).unwrap();
+        deliver(&mut tb, ta.set_offer(&a, &[slot], 120).unwrap());
+        deliver(&mut tb, ta.ready(&a).unwrap());
+        assert_eq!(ta.refresh(&a), None, "nothing changed");
+        // A tonic is picked up into the offered stack, some coins are lost.
+        a.bag.add(bag_item(RED_TONIC, 1)).unwrap();
+        a.coins = 100;
+        assert_eq!(ta.ready(&a), Err(TradeError::NotEnoughCoins));
+        let out = ta.refresh(&a).expect("offered again");
+        assert!(ta.my_ready.is_none(), "not agreed to by us");
+        // They agree to the old offer before they hear of it: that is no agreement.
+        let late = tb.ready(&b).unwrap();
+        deliver(&mut ta, late);
+        assert!(!ta.agreed());
+        deliver(&mut tb, out);
+        assert_eq!((tb.theirs[0].count, tb.their_coins), (4, 100));
+        assert!(tb.my_ready.is_none());
+        assert!(ta.ready(&a).is_ok());
+        // The stack is gone: so it is from the offer.
+        a.bag.take(slot);
+        assert!(ta.refresh(&a).is_some() && ta.mine.is_empty());
+    }
+
+    #[test]
+    fn traded_gear_unlocks_its_look() {
+        let (_, mut b, _, _) = pair();
+        let hat = crate::logic::items::ITEM_DB
+            .iter()
+            .filter(|d| d.equip_slot().is_some())
+            .map(|d| Item::new(d.id, 1))
+            .find(|it| {
+                let mut c = b.clone();
+                c.add_item(it.clone()).unwrap();
+                c.owned_looks != b.owned_looks
+            })
+            .expect("gear with a new look");
+        let looks = b.owned_looks.len();
+        put_back(&mut b, &[hat], 0, &mut Vec::new());
+        assert_eq!(b.owned_looks.len(), looks + 1);
+    }
+
+    #[test]
+    fn held_coins_repeat_and_speed_up() {
+        let mut h = CoinHold::default();
+        assert_eq!(h.tick(0.02, 1, false), 10, "one press, one step");
+        assert_eq!(h.tick(0.02, 1, false), 0);
+        assert_eq!(h.tick(0.02, 0, false), 0);
+        assert_eq!(h.tick(0.02, -1, true), -100, "Ctrl / LT");
+        let mut h = CoinHold::default();
+        let mut run = |secs: f32| -> i64 {
+            let steps = (secs / 0.02) as usize;
+            (0..steps).map(|_| h.tick(0.02, 1, false)).sum()
+        };
+        assert_eq!(run(0.3), 10);
+        let second = run(1.0);
+        assert!((80..200).contains(&second), "{second}");
+        assert!(run(1.0) > 5 * second, "faster after a while");
+        assert_eq!(step_coins(5, -10, 100), 0);
+        assert_eq!(step_coins(95, 10, 100), 100);
+        assert_eq!(step_coins(300, 10, 100), 100, "coins lost meanwhile");
+    }
+
+    #[test]
     fn journal_entries_survive_a_save_round_trip_and_old_saves_have_none() {
         let mut c = Character::new("Ann");
         c.coop.trades.push(PendingTrade {
             nonce: 7,
             peer_nonce: 0,
             peer_name: "Bea".into(),
+            peer_uid: 0,
             gave: vec![bag_item(RED_TONIC, 2)],
             gave_coins: 5,
             got: vec![],
@@ -968,19 +1265,19 @@ mod tests {
             tb.on_offer(rev, items, coins);
         }
         let rb = tb.ready(&b).unwrap();
-        a.on(Msg::Out(rb), "Bea", &mut out);
+        a.on(Msg::Out(rb), BEA, &mut out);
         let ra = a.t.as_mut().unwrap().ready(&a.c).unwrap();
         if let Out::Ready { rev, peer_rev } = ra {
             tb.on_ready(rev, peer_rev);
         }
-        a.try_prepare(&mut out, "Bea");
+        a.try_prepare(&mut out, BEA);
         assert_eq!(a.j.len(), 1, "A prepared");
         assert_eq!(worth(&a.c).0, 450, "coins in escrow");
         // B's bag changed meanwhile (here: it gave its coins away), so it can't prepare and
         // says so with Cancel; A never heard B's Prepared, so it is safe to give A's back.
         assert!(tb.agreed());
         b.coins = 0;
-        a.on(Msg::Cancel, "Bea", &mut out);
+        a.on(Msg::Cancel, BEA, &mut out);
         assert!(a.j.is_empty());
         assert_eq!(worth(&a.c), worth(&a0), "escrow back");
     }

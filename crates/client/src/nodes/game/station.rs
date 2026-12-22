@@ -138,6 +138,8 @@ pub(crate) enum Key {
     StashSlot(usize),
     CoinsIn,
     CoinsOut,
+    /// Stash: the materials it already holds some of.
+    Known,
     Offer(usize),
     Active(usize),
     Milestone(usize),
@@ -163,6 +165,10 @@ pub(crate) enum Act {
     Salvage,
     Deposit,
     Withdraw,
+    /// Part of a stack.
+    DepositSome(u16),
+    WithdrawSome(u16),
+    DepositKnown,
     DepositCoins(u32),
     WithdrawCoins(u32),
     Accept,
@@ -305,7 +311,7 @@ fn swatch(c: Rgba8) -> Option<Gd<Texture2D>> {
     ImageTexture::create_from_image(&img).map(Gd::upcast)
 }
 
-fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
+pub(super) fn write_lines(rt: &mut Gd<RichTextLabel>, lines: &[(String, Color)]) {
     rt.clear();
     // One paragraph per line: an embedded '\n' inside add_text was measured as one line,
     // so the second line was clipped ("Back: Esc / (B)" under "Select an item").
@@ -334,6 +340,40 @@ fn price_line(price: u32, coins: u32, each: &str) -> (String, Color) {
     }
     let text = format!("Price {price} coins{each} (you have {coins})");
     (text, theme::bad())
+}
+
+/// A stack's actions at the stash: all of it, half, one.
+fn part_actions(verb: &str, n: u16, all: Act, some: fn(u16) -> Act) -> Vec<(String, Act)> {
+    if n < 2 {
+        return vec![(verb.to_owned(), all)];
+    }
+    let mut v = vec![(format!("{verb} all {n}"), all)];
+    if n > 3 {
+        v.push((format!("{verb} half ({})", n / 2), some(n / 2)));
+    }
+    v.push((format!("{verb} 1"), some(1)));
+    v
+}
+
+/// None without coins: "Stored 0 coins" is no news.
+fn coin_actions(verb: &str, have: u32, act: fn(u32) -> Act) -> Vec<(String, Act)> {
+    let mut v: Vec<_> = [100, 1000]
+        .into_iter()
+        .filter(|n| have > *n)
+        .map(|n| (format!("{verb} {n}"), act(n)))
+        .collect();
+    if have > 0 {
+        v.push((format!("{verb} all {have}"), act(u32::MAX)));
+    }
+    v
+}
+
+/// "Iron Ore x3" for a message about part of a stack.
+fn part_name(stack: Option<Item>, n: u16) -> String {
+    stack.map_or_else(String::new, |mut it| {
+        it.count = it.count.min(n);
+        it.label()
+    })
 }
 
 fn is_gear(it: &Item) -> bool {
@@ -663,16 +703,19 @@ impl Game {
                     Act::Salvage,
                 )]
             }
-            (Screen::Stash, _, Key::Bag(_)) => vec![("Deposit".into(), Act::Deposit)],
-            (Screen::Stash, _, Key::StashSlot(_)) => vec![("Withdraw".into(), Act::Withdraw)],
-            (Screen::Stash, _, Key::CoinsIn) => vec![
-                ("Deposit 100".into(), Act::DepositCoins(100)),
-                ("Deposit all".into(), Act::DepositCoins(u32::MAX)),
-            ],
-            (Screen::Stash, _, Key::CoinsOut) => vec![
-                ("Withdraw 100".into(), Act::WithdrawCoins(100)),
-                ("Withdraw all".into(), Act::WithdrawCoins(u32::MAX)),
-            ],
+            (Screen::Stash, _, Key::Bag(i)) => {
+                let n = c.bag.get(*i).map_or(1, |it| it.count);
+                part_actions("Deposit", n, Act::Deposit, Act::DepositSome)
+            }
+            (Screen::Stash, _, Key::StashSlot(i)) => {
+                let n = self.acct().stash.get(*i).map_or(1, |it| it.count);
+                part_actions("Withdraw", n, Act::Withdraw, Act::WithdrawSome)
+            }
+            (Screen::Stash, _, Key::Known) => vec![("Put them away".into(), Act::DepositKnown)],
+            (Screen::Stash, _, Key::CoinsIn) => coin_actions("Deposit", c.coins, Act::DepositCoins),
+            (Screen::Stash, _, Key::CoinsOut) => {
+                coin_actions("Withdraw", self.acct().stash_coins, Act::WithdrawCoins)
+            }
             (Screen::Board, _, Key::Offer(_)) => vec![("Accept".into(), Act::Accept)],
             (Screen::Board, _, Key::Active(_)) => vec![
                 ("Turn in".into(), Act::TurnIn),
@@ -763,14 +806,31 @@ impl Game {
             self.session = Some(s);
         }
         self.econ_sync();
+        let sel = match screen {
+            Screen::Stash => self.stash_row(&key, sel.unwrap_or(0)),
+            _ => sel.unwrap_or(0),
+        };
         if let Some(st) = &mut self.rpg.econ.station {
             st.message = msg;
             st.sel = None;
             st.confirm = false;
-            st.focus = SFocus::Entry(sel.unwrap_or(0));
+            st.focus = SFocus::Entry(sel);
         }
         self.station_rebuild();
         ok
+    }
+
+    /// Stash: the row to go on from after an action on `key` in row `sel`: its own if some of the
+    /// stack is left, else the one that moved up (the row of known materials comes and goes).
+    fn stash_row(&self, key: &Key, sel: usize) -> usize {
+        let Some(st) = &self.rpg.econ.station else {
+            return sel;
+        };
+        let now = self.station_entries(st);
+        let known = |v: &[Entry]| usize::from(v.iter().any(|e| e.key == Key::Known));
+        now.iter()
+            .position(|e| e.key == *key)
+            .unwrap_or((sel + known(&now)).saturating_sub(known(&st.entries)))
     }
 
     /// Performs an action; Ok((ui event, message)) or Err(message).
@@ -938,6 +998,28 @@ impl Game {
                 r.map(|()| ("stash_withdraw", format!("Took {name}")))
                     .map_err(|x| e(&x))
             }
+            (Act::DepositSome(n), Key::Bag(i)) => {
+                let part = self.character.bag.get(*i).cloned();
+                let mut c = std::mem::take(&mut self.character);
+                let r = self.account().deposit_some(&mut c, *i, n);
+                self.character = c;
+                r.map(|()| ("stash_deposit", format!("Stored {}", part_name(part, n))))
+                    .map_err(|x| e(&x))
+            }
+            (Act::WithdrawSome(n), Key::StashSlot(i)) => {
+                let part = self.acct().stash.get(*i).cloned();
+                let mut c = std::mem::take(&mut self.character);
+                let r = self.account().withdraw_some(&mut c, *i, n);
+                self.character = c;
+                r.map(|()| ("stash_withdraw", format!("Took {}", part_name(part, n))))
+                    .map_err(|x| e(&x))
+            }
+            (Act::DepositKnown, Key::Known) => {
+                let mut c = std::mem::take(&mut self.character);
+                let moved = self.account().deposit_known(&mut c);
+                self.character = c;
+                Ok(("stash_deposit", format!("Stored {moved} materials")))
+            }
             (Act::DepositCoins(n), Key::CoinsIn) => {
                 let mut c = std::mem::take(&mut self.character);
                 let moved = self.account().deposit_coins(&mut c, n);
@@ -1050,6 +1132,15 @@ impl Game {
                         )
                         .color(theme::COL_COIN),
                     );
+                    let known = acct.known_materials(c);
+                    if !known.is_empty() {
+                        let n: u32 = known.iter().map(|(_, n)| u32::from(*n)).sum();
+                        out.push(Entry::new(
+                            Key::Known,
+                            "Materials you already store",
+                            format!("{n} to put away"),
+                        ));
+                    }
                 }
                 out.push(Entry::header(format!(
                     "Bag {}/{}",
@@ -1206,7 +1297,7 @@ impl Game {
                     acct.stash.used(),
                     acct.stash.len()
                 )));
-                for (i, it) in acct.stash.iter() {
+                for (i, it) in acct.stash.sorted() {
                     out.push(item_row(Key::StashSlot(i), it, String::new()));
                 }
             }
@@ -1726,6 +1817,14 @@ impl Game {
                 }
             }
             Key::Experiment => out = self.prof_experiment_lines(),
+            Key::Known => {
+                out.push(norm("Goes on the stacks in the stash:".into()));
+                for (i, n) in acct.known_materials(c) {
+                    if let Some(it) = c.bag.get(i) {
+                        out.push(norm(format!("  {} x{n}", it.display_name())));
+                    }
+                }
+            }
             Key::CoinsIn | Key::CoinsOut => {
                 out.push(norm(format!("Carrying {} coins", c.coins)));
                 out.push(norm(format!("In the vault {} coins", acct.stash_coins)));
@@ -2175,8 +2274,17 @@ impl Game {
             .iter()
             .position(|e| e.key != Key::Header)
             .map(SFocus::Entry);
+        // Stash: after the last row went into it, the row above (not back up to the coins).
+        let above = match st.focus {
+            SFocus::Entry(i) if screen == Screen::Stash => (0..st.entries.len().min(i + 1))
+                .rev()
+                .find(|n| st.entries[*n].key != Key::Header)
+                .map(SFocus::Entry),
+            _ => None,
+        };
         let target = [
             Some(st.focus),
+            above,
             first_entry,
             Some(SFocus::Tab(tab)),
             Some(SFocus::Close),

@@ -1118,6 +1118,7 @@ impl Game {
         if !self.opts.bot
             && !s.social.captures_input()
             && !s.lodging.captures_input()
+            && !s.coop.captures_input()
             && just("world_map")
         {
             self.open_map(s);

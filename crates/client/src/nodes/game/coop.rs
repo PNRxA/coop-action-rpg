@@ -242,6 +242,14 @@ impl CoopSession {
             || self.wev.results_open()
     }
 
+    /// Something of ours other than a trade is up (an invitation waits for it).
+    pub fn window_busy(&self) -> bool {
+        self.window.is_some()
+            || self.wheel.is_some()
+            || self.channel.is_some()
+            || self.wev.results_open()
+    }
+
     /// Channelling a travel to a player.
     pub fn travelling(&self) -> bool {
         self.channel.is_some()

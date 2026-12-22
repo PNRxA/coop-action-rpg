@@ -84,11 +84,22 @@ over it and mouse clicks reach it. Its hint line follows the device you used las
 
 ## Trading
 
-Ask from the Party window or with Up next to them; the other player gets an invitation (a chime;
-Jump accept, Dash decline; 20 s). Each side builds an offer (up to 8 bag stacks and coins:
-Up/Down and Jump, Left/Right for coins, by 100 with Ctrl / LT; or click rows and the
-`[-10]` / `[+10]` buttons), then presses **Ready**, which locks that offer. Any change of the
-other side's offer withdraws your readiness.
+Ask from the Party window or with Up next to them; the other player gets an invitation (a chime
+and a card for 20 s: Jump accept, Dash decline, or click). The card never holds anybody up: it
+takes keys only once they stand still with nothing pressed, and waits while they are down, in a
+fight, a trial, a menu or a dialogue. If you ask each other, the trade opens.
+
+The window (`nodes/game/trade_window.rs`) has your bag on the left, both offers in the middle and
+the details of the row in focus on the right, for their goods too: stats, the difference to what
+you wear, what it sells for. On **Ready** the details list all that changes hands. Pick a bag row
+to give it, again to take it back (up to 8 stacks). On the coins Left / Right give by 10, faster
+when held, by 100 with Ctrl / LT; the mouse holds `-10` / `+10`. Esc / B / Start cancels; Dash does
+not. **Ready** locks your offer. A change of the other side's offer withdraws your readiness, and
+Ready waits a second after one.
+
+A bag that changes under an offer (a pickup lands on an offered stack, coins are lost) is offered
+again as it is now, and you are told. The trade ends when somebody goes down, a fight or a trial
+begins, or the two are more than twice the asking distance apart.
 
 **Crash-safe commit (journal, v14).** When both sides are ready on exactly the same pair of
 offers (`rev` numbers), each side first **prepares**: it moves what it gives out of the bag into
@@ -108,17 +119,20 @@ other what its entry says (`Sync`), every 5 s until resolved:
 
 A side commits only after hearing the peer's nonce from a prepared or committed peer, so both
 end up committed or both aborted, never one of each: nothing is duplicated and nothing lost
-(`logic/trade.rs` kills a client after every delivered message, both sides, both orders, and
-checks this; smoke stage `trade-crash` kills a real client after saving its escrow and after
+(`logic/trade.rs` kills a client after every delivered message, both sides, both orders, also with
+a third player of the peer's name around, and checks this; smoke stage `trade-crash` kills a real client after saving its escrow and after
 committing). Escrowed items are out of the bag while a trade is pending (they can't be sold or
 used), and come back if it aborts. Readiness is checked against the bag (still holding what you
 offered, room for what you get); anything that still doesn't fit pops out at your feet.
 
+- An entry knows its peer by name and by the character's id (`PendingTrade::peer_uid`, 0 =
+  unknown: older saves). With an id only that character is asked and believed; without one the
+  name counts, and with two players of that name here nobody is asked until one leaves.
 - Cheating is out of scope (a modified client can always give itself items).
 - Kinship XP for the first trade with each partner per session only (no back-and-forth farming;
   `logic/exploits.rs` test). Coins and items are conserved.
-- A peer who never comes back leaves your escrow pending (shown in the log, resolved when they
-  return); there is deliberately no time-out, since giving up unilaterally could duplicate.
+- A peer who never comes back leaves your escrow pending (a toast says so once a session,
+  resolved when they return); there is deliberately no time-out, since giving up unilaterally could duplicate.
 
 ## World events
 
