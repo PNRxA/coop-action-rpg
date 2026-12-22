@@ -102,6 +102,9 @@ pub(super) struct RangedSession {
     bot_aim: Option<(f32, bool, bool)>,
     bot_flee: f32,
     bot_n: u32,
+    /// Seconds without a line to the foe it is after; foes given up on until then.
+    bot_lost: f32,
+    bot_skip: Vec<(EntityId, f32)>,
 }
 
 impl RangedSession {
@@ -129,6 +132,8 @@ impl RangedSession {
             bot_aim: None,
             bot_flee: 0.0,
             bot_n: 0,
+            bot_lost: 0.0,
+            bot_skip: Vec::new(),
         }
     }
 
@@ -186,10 +191,10 @@ fn gates(s: &Session) -> Vec<Rect> {
 fn right_stick() -> V2 {
     let i = Input::singleton();
     let mut best = V2::ZERO;
-    for pad in i.get_connected_joypads().iter_shared() {
+    for pad in 0..4 {
         let v = V2::new(
-            i.get_joy_axis(pad as i32, JoyAxis::RIGHT_X),
-            i.get_joy_axis(pad as i32, JoyAxis::RIGHT_Y),
+            i.get_joy_axis(pad, JoyAxis::RIGHT_X),
+            i.get_joy_axis(pad, JoyAxis::RIGHT_Y),
         );
         if v.length() > best.length() {
             best = v;
@@ -1174,18 +1179,28 @@ impl Game {
             WeaponClass::Arbalest => (64.0, 220.0),
             _ => (48.0, 150.0),
         };
-        let foe = s
+        let now = s.time;
+        s.ranged.bot_skip.retain(|(_, until)| *until > now);
+        let (id, foe) = s
             .enemies
-            .values()
-            .filter(|e| {
+            .iter()
+            .filter(|(id, e)| {
                 let e = e.bind();
-                e.alive() && !e.brain().untouchable()
+                e.alive()
+                    && !e.brain().untouchable()
+                    && !s.ranged.bot_skip.iter().any(|(b, _)| b == *id)
             })
-            .map(|e| e.bind().feet())
-            .min_by(|a, b| {
+            .map(|(id, e)| (*id, e.bind().feet()))
+            .min_by(|(_, a), (_, b)| {
                 let d = |p: &V2| (p.x - me.x).abs() + (p.y - me.y).abs() * 2.0;
                 d(a).total_cmp(&d(b))
             })?;
+        s.ranged.bot_lost += dt;
+        if s.ranged.bot_lost > 4.0 {
+            // Down a pit, behind a wall: someone else.
+            s.ranged.bot_lost = 0.0;
+            s.ranged.bot_skip.push((id, now + 8.0));
+        }
         let (dx, dy) = (foe.x - me.x, foe.y - me.y);
         let r = &mut s.ranged;
         r.bot_t -= dt;
@@ -1221,7 +1236,14 @@ impl Game {
             ] {
                 let aim = ranged::keys_aim(x, up, down, on_floor, 1);
                 let shot = Self::ranged_launch(class, def, &scene, aim, true, power, tune.reach);
-                if shot.is_some_and(|(_, bent)| bent.is_some()) {
+                let Some((flight, bent)) = shot else { continue };
+                if bent.is_some() {
+                    best = best.or(Some((x, up, down)));
+                } else if def.bounces > 0
+                    && s.ranged.bot_n % 3 != 0
+                    && banks(flight, &scene, id.0)
+                {
+                    // Off the floor or a wall: worth more.
                     best = Some((x, up, down));
                     break;
                 }
@@ -1230,6 +1252,7 @@ impl Game {
         }
         let r = &mut s.ranged;
         if let Some((x, up, down)) = r.bot_aim {
+            r.bot_lost = 0.0;
             input.x = x;
             input.up = up;
             input.down = down;
@@ -1266,6 +1289,19 @@ impl Game {
         input.jump_held = s.combat.bot_hopping();
         Some(input)
     }
+}
+
+/// A throw that finds foe `id` after a bounce.
+fn banks(mut f: Flight, scene: &Scene, id: u32) -> bool {
+    let Some(t) = scene.targets.iter().find(|t| t.id == id) else {
+        return false;
+    };
+    while !matches!(f.step(&scene.solids), Step::Hit | Step::Spent) {
+        if (f.pos - t.center).length() < 9.0 {
+            return f.bounces > 0;
+        }
+    }
+    false
 }
 
 /// Where the cord whirls: over the raised hand.
