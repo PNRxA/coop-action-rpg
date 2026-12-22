@@ -404,8 +404,10 @@ impl Arena {
         }
     }
 
+    /// On the arena's side of the gate (standing on the gate's own column counts as inside:
+    /// the rock over a gate is part of the arena's wall).
     pub fn inside(&self, p: V2) -> bool {
-        (p.x - self.gate_x) * self.side > 0.0
+        (p.x - self.gate_x) * self.side > -12.0
     }
 }
 

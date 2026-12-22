@@ -307,6 +307,8 @@ pub struct Pilot {
     shots_seen: Vec<(u64, f32, Option<bool>)>,
     /// Stepping out of a shot's way: (direction, seconds left).
     sidestep: Option<(f32, f32)>,
+    /// The jump in progress is over a shot (keep it held to the top).
+    evade_jump: bool,
     /// The boss move we judged: (foe, attack, answer it).
     boss_judged: Option<(u32, AttackId, bool)>,
     /// Range factor for the next swing.
@@ -350,6 +352,7 @@ impl Pilot {
             judged: Vec::new(),
             shots_seen: Vec::new(),
             sidestep: None,
+            evade_jump: false,
             boss_judged: None,
             range_k,
             tapped: false,
@@ -621,6 +624,19 @@ impl Pilot {
     /// coming, a wave along the floor or a marked spot).
     fn evade(&mut self, v: &View) -> Option<Keys> {
         let now = v.t;
+        // A jump over something: held to its full height (a short hop is cut low).
+        if self.evade_jump {
+            if !v.on_floor && v.vel.y < 0.0 {
+                let mut k = Keys::default();
+                k.jump = true;
+                return Some(k);
+            }
+            if !v.on_floor || self.last.jump {
+                self.evade_jump = v.on_floor && self.last.jump;
+            } else {
+                self.evade_jump = false;
+            }
+        }
         self.shots_seen
             .retain(|(key, _, _)| v.shots.iter().any(|(k, _)| k == key));
         for (key, _) in &v.shots {
@@ -682,6 +698,7 @@ impl Pilot {
                     k.jump = true;
                     self.stats.evades += 1;
                     self.mover.hop = None;
+                    self.evade_jump = true;
                     return Some(k);
                 }
                 if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
@@ -695,8 +712,28 @@ impl Pilot {
                 }
                 return None;
             }
-            // From above or lobbed (a marked spot, an orb's arc): step out from under it.
-            let mut q = p.clone();
+            if lingering {
+                // Fire left on the floor (a trail of flames): the nearest clear spot, which may
+                // be a gap between two flames, not just "away from this one".
+                let w = v.body.x.max(8.0);
+                let clear = |x: f32| {
+                    let me = Rect::from_feet(V2::new(x, v.feet.y), w + 4.0, v.body.y.max(16.0));
+                    !v.shots.iter().any(|(_, s)| {
+                        s.ground && s.vel.x.abs() < 20.0 && s.rect().intersects(&me)
+                    })
+                };
+                let to = (1..=24)
+                    .flat_map(|i| [i as f32 * 4.0, -(i as f32) * 4.0])
+                    .find(|dx| clear(v.feet.x + dx));
+                if let Some(dx) = to {
+                    if self.sidestep.is_none() {
+                        self.stats.evades += 1;
+                    }
+                    self.sidestep = Some((dx.signum(), dx.abs() / 120.0 + 0.06));
+                }
+            } else {
+                // From above or lobbed (a marked spot, an orb's arc): step out from under it.
+                let mut q = p.clone();
             for _ in 0..30 {
                 if q.step(1.0 / 30.0, &[]) == super::projectile::Step::Expired
                     || q.pos.y >= v.feet.y - 4.0
@@ -704,16 +741,12 @@ impl Pilot {
                     break;
                 }
             }
-            let dir = if q.pos.x > v.feet.x { -1.0 } else { 1.0 };
-            if self.sidestep.is_none() {
-                self.stats.evades += 1;
-                let n = format!(
-                    "sidestep {dir} from kind={} at ({:.0},{:.0}) landing {:.0} eta={eta:.2} delay={:.2}",
-                    p.kind, p.pos.x, p.pos.y, q.pos.x, p.delay
-                );
-                self.note(n);
+                let dir = if q.pos.x > v.feet.x { -1.0 } else { 1.0 };
+                if self.sidestep.is_none() {
+                    self.stats.evades += 1;
+                }
+                self.sidestep = Some((dir, 0.35));
             }
-            self.sidestep = Some((dir, 0.35));
         }
         if let Some((dir, t)) = &mut self.sidestep {
             *t -= v.dt.max(1e-4);
@@ -800,7 +833,9 @@ impl Pilot {
                 f.winding.then_some(k)
             }
             // A dive onto a marked spot, a slam around its fists: away from the spot.
-            AttackId::Leap | AttackId::Slam if f.winding => {
+            // (Through the blow too: walking back in as it lands meets the shockwaves where
+            // they rise.)
+            AttackId::Leap | AttackId::Slam => {
                 let spot = if f.attack == AttackId::Leap {
                     f.aim
                 } else {
