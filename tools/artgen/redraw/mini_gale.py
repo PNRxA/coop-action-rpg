@@ -1002,15 +1002,15 @@ def _stitch(p, pts, hot=0.0, bound=None, step=2):
 def bag(c=(48, 55), r=(21.0, 19.5), deg=0.0, cheek=1.0, knot=(-4, 1.0), knotdeg=0.0, arms=((-20, 4), (19, 6)), feet=((41, 78), (55, 78)), hot=0.0, eye="open", mouth="sewn", sag=0.0,
         cork=0.0, wrinkle=0, look=(0, 0), extra=None, loose=False, tag="heldbreath"):
     """c, r: the bag; cheek: how full the cheeks are; knot: (where along the top, size) of the tied neck;
-    arms: fists, from the middle; sag: how far the bag slumps over its feet; cork: how far it stands out."""
+    arms: near (left) and far fist, from the middle; sag: how far the bag slumps over its feet; cork: how far it stands out."""
     p = G(96, 80)
     q = local(c, deg)
     rx, ry = r
     if extra:
         extra(p, q, 0)
     # far fist and foot, the tied neck behind the crown
-    ax, ay = arms[0]
-    p.limb(q((-rx * 0.72, 2))[0], q((ax, ay))[0], 2.6, 2.2, SKIN)
+    ax, ay = arms[1]
+    p.limb(q((rx * 0.72, 2))[0], q((ax, ay))[0], 2.6, 2.2, SKIN)
     p.ball(*q((ax, ay))[0], 3.6, 3.4, {**SKIN, 6: SKIN[4], 5: SKIN[4], 4: SKIN[3]})
     for i, (fx, fy) in enumerate(feet):
         far = i == 0
@@ -1029,7 +1029,7 @@ def bag(c=(48, 55), r=(21.0, 19.5), deg=0.0, cheek=1.0, knot=(-4, 1.0), knotdeg=
     body = p.blob(q((0, -ry), (rx * 0.56, -ry * 0.86), (rx * 0.92, -ry * 0.42), (rx * (1.0 + 0.03 * cheek), ry * 0.06), (rx * (0.98 + s_ * 0.16), ry * 0.5), (rx * (0.62 + s_ * 0.3), ry * 0.88 + s_),
                     (0, ry + s_), (-rx * (0.62 + s_ * 0.3), ry * 0.88 + s_), (-rx * (0.98 + s_ * 0.16), ry * 0.46), (-rx, 0), (-rx * 0.9, -ry * 0.46), (-rx * 0.54, -ry * 0.86)))
     body &= p.rect(0, 0, 95, 78)
-    p.form(body, SKIN, 0.04, cuts=(0.20, 0.42, 0.72, 0.94))
+    p.form(body, SKIN, 0.04, cuts=(0.09, 0.36, 0.70, 0.94))
     inner = R.erode(body)
     if not loose:                                           # rose thread round the neck
         a = k((-3.4, -2.4), (3.6, -2.4), (3.4, -4.2), (-3.2, -4.2))
@@ -1114,8 +1114,8 @@ def bag(c=(48, 55), r=(21.0, 19.5), deg=0.0, cheek=1.0, knot=(-4, 1.0), knotdeg=
                 p.put(p.rect(x - 3, y - 3, x + 4, y - 1), SKIN[4])
                 p.put(p.line((x - 3, y - (0 if i else 2)), (x + 3, y - (2 if i else 0))), INK)
     # near fist over the bag
-    ax, ay = arms[1]
-    p.limb(q((rx * 0.78, 4))[0], q((ax, ay))[0], 2.8, 2.4, SKIN)
+    ax, ay = arms[0]
+    p.limb(q((-rx * 0.74, 4))[0], q((ax, ay))[0], 2.8, 2.4, SKIN)
     m = p.ball(*q((ax, ay))[0], 4.0, 3.8, SKIN)
     x, y = q((ax, ay))[0]
     p.put(p.line((x + 1, y - 1), (x + 1, y + 2)) & m, SKIN[3])
@@ -1124,7 +1124,7 @@ def bag(c=(48, 55), r=(21.0, 19.5), deg=0.0, cheek=1.0, knot=(-4, 1.0), knotdeg=
     return p.done(True, tag)
 
 
-def _empty_skin(f, puffs=0.0, eye="dizzy", settle=0.0):
+def _empty_skin(f, puffs=0.0, eye="dizzy", settle=0.0, torn=0.0):
     """After the burst: a flat skin on the floor with a face still on it."""
     p = G(96, 80)
     b = (0, 0, 1, 1)[f % 4] * (1 - settle)
@@ -1158,6 +1158,16 @@ def _empty_skin(f, puffs=0.0, eye="dizzy", settle=0.0):
     p.ball(26, 76, 3.8, 2.8, SKIN)
     p.ball(77.6, 76, 4.0, 3.0, SKIN)
     p.form(p.ell(88, 77, 2.8, 2.2) & p.rect(0, 0, 94, 78), WOOD, 0.1)                   # the cork has rolled away
+    if torn:                                                 # ripped along its seams: three rags beside each other
+        for g in (((33, 60), (30, 66), (33, 71), (29, 79)), ((66, 60), (69, 67), (65, 72), (68, 79))):
+            gap = R.empty(96, 80)
+            for a, c in zip(g, g[1:]):
+                gap |= p.taper(a, c, 0.6 + torn * 1.3, 0.6 + torn * 1.5)
+            hole = gap & (p.rgba[..., 3] > 0)
+            p.rgba[hole] = 0
+            p.put(R.dilate(hole) & (p.rgba[..., 3] > 0), INK)
+            for a in g[1:3]:
+                p.put(p.line((a[0] - 3, a[1]), (a[0] + 3, a[1] + 1)), ROSE[3])
     if puffs:
         for x, y, r_ in ((22, 62, 3), (74, 60, 3.6), (50, 55, 3)):
             p.under(p.ell(x, y - puffs * 4, r_ * puffs, r_ * puffs * 0.8), WIND_D)
@@ -1170,7 +1180,7 @@ def bag_frames():
     rest = [B(c=(48, 62 - (0, 1, 2, 1)[f]), r=(22 - (0, 0.4, 0.8, 0.4)[f], 15.4 + (0, 1, 2, 1)[f]), cheek=0.1, knot=(-4, 0.9), knotdeg=-34 + (0, 4, 8, 4)[f], arms=((-20, 10), (18, 10)), eye="shut", sag=0.8, wrinkle=2)
             for f in range(4)]
     idle = [B(c=(48, 55 - (0, 1, 1, 0)[f]), r=(21 + (0, 0.6, 1.0, 0.4)[f], 19.4 + (0, 0.8, 1.2, 0.4)[f]), cheek=(0.8, 1.0, 1.2, 1.0)[f], knotdeg=w4(f, 0.2, 5), arms=((-23, 2 + w4(f, 0.1)), (22, 4 + w4(f, 0.3))),
-              eye="squint" if f == 2 else "open") for f in range(4)]
+              look=(0, 0) if f != 2 else (1, 0)) for f in range(4)]
     walk = []
     for f in range(6):
         a = 2 * math.pi * f / 6
@@ -1181,8 +1191,8 @@ def bag_frames():
     def hiss(k):
         def ex(p, q, z):
             if z == 0:                                      # air driven out of its neck
-                o = q((-4, -20))[0]
-                for i, (d, l) in enumerate(((172, 24), (188, 30), (204, 22))):
+                o = q((-17, -17))[0]
+                for i, (d, l) in enumerate(((166, 24), (182, 32), (198, 26))):
                     e = pol(o, d, l - k * 5)
                     p.under(p.taper(pol(o, d, 9), e, 2.6 - k * 0.6, 0.8), WIND if i == 1 else WIND_D)
         return ex
@@ -1238,33 +1248,277 @@ def bag_frames():
                 p.under(p.taper(pol(o, d, 6), pol(o, d, 26), 2.4, 0.8), WIND)
     d1 = B(c=(44, 54), deg=-18, r=(23, 19), eye="x", hot=1.0, cheek=1.4, arms=((-25, -10), (24, -12)), knotdeg=30, feet=((38, 78), (56, 75)), extra=leak)
     d2 = B(c=(50, 60), deg=14, r=(22, 14.4), eye="x", cheek=0.2, wrinkle=2, sag=0.6, arms=((-22, 4), (22, 2)), loose=True, knot=(-8, 1.0), knotdeg=-36, mouth=(6, 4), cork=-1, feet=((36, 78), (62, 78)))
-    seeds = ((28, 60, -9, -40, 0), (40, 66, -5, 30, 0), (52, 56, 1, 16, 0), (66, 60, 8, 50, 0), (56, 72, 4, -20, 0), (38, 44, -13, -110, 0))
+    fly = B(c=(46, 48), deg=-24, r=(21, 15), eye="x", hot=0.5, cheek=0.3, mouth=(6, 5), cork=-1, arms=((-24, -10), (24, -10)), loose=True, wrinkle=1, knot=(-6, 1.1), knotdeg=30, feet=((36, 64), (56, 70)), extra=bang(1))
     return {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
-            "death": [d1, d2, *broken(d2, seeds, 78, tag="heldbreath.death", steps=(0.45, 0.8, 0.98, 1.0))]}
+            "death": [d1, fly, d2, _empty_skin(0, 1.0, "x", torn=0.4), _empty_skin(0, 0, "x", 1.0, torn=1.0), _empty_skin(0, 0, "x", 1.0, torn=1.2)]}
 
 
 def heldbreath_gust():
     """24x24, rolls to the right: a curl of hot stale breath, thick at the front."""
     def draw(p, f):
         E_ = K.EMBER
-        a = f * 90
-        c = (12, 13)
-        m = p.ell(*c, 10.4, 9.8)
+        a = f * 30
+        c = (12.5, 13)
+        lumps = [(*pol(c, a + i * 120, 5.6), 5.4) for i in range(3)]
+        tail = p.poly(((13, 22.9), (1, 22.9), (3.4, 19.6 - f % 2), (0.8, 16.6), (6, 15)))
+        m = tail | p.ell(*c, 7, 7)
+        for x, y, rr in lumps:
+            m |= p.ell(x, y, rr, rr)
+        m &= p.rect(1, 1, 22, 22)
         p.put(m, E_[2])
-        for i in range(4):
-            t = pol(c, a + i * 90, 11.6)
-            p.put(p.poly((t, pol(c, a + i * 90 - 46, 9.6), pol(c, a + i * 90 - 14, 6))) & p.rect(0, 1, 23, 23), E_[2])
-        p.put(p.ell(*c, 8.4, 7.8), E_[3])
-        for i in range(2):
-            p.arc(c, 8, 7.6, a + i * 180, a + i * 180 + 150, 4.4, E_[4], behind=False, tail=0.1)
-        p.put(p.ell(*c, 3.4, 3.2), E_[2])
-        p.put(p.ell(c[0], c[1], 1.7, 1.7), E_[1])
-        p.put(p.rect(4, 23, 19, 23) & ~(p.rgba[..., 3] > 0), E_[2])
+        i1 = R.erode(m)
+        p.put(i1, E_[3])
+        p.put(i1 & R.shift(m, -4, 4) & R.erode(i1), E_[3])
+        p.put(i1 & ~R.shift(m, -3, 3), E_[4])
+        ln = R.empty(24, 24)                               # the curl inside it
+        pts = [pol(c, f * 90 + t * 34, 1.2 + t * 0.62) for t in range(13)]
+        for u, v in zip(pts, pts[1:]):
+            ln |= p.line(u, v)
+        p.put(ln & i1, E_[1])
     return _roller(draw, 24, 24)
 
 
+# --- Saint Nobody (80x80, anchor (40, 79), box 22x54) ---------------------------------------------
+def _halo(p, c, r, lit=1.0, deg=0.0, flat=1.0):
+    """A plain ring. lit 0: gold that has gone out .. 1: white-hot."""
+    a = math.radians(deg)
+    o = p.ell(c[0], c[1], r, r * flat, a)
+    i = p.ell(c[0], c[1], r - 2.4, max(0.5, r * flat - 2.4), a)
+    m = o & ~i
+    p.under(R.dilate(m) & ~m, INK)
+    cols = (BRASS[3], BRASS[4], BRASS[5]) if lit <= 0 else (BRASS[4], A_M, A_C) if lit < 1 else (A_M, A_C, A_W)
+    p.put(m, cols[1])
+    p.put(m & ~R.shift(m, -1, 1), cols[2])
+    p.put(m & ~R.shift(m, 1, -1), cols[0])
+
+
+def _saint_sleeve(p, root, ang, l, far=False, w=6.4, sag=5.0, curl=0.0):
+    """An empty bell sleeve: it hangs open at the end, gold at the hem, nothing in it."""
+    n = 4
+    pts, a = [root], ang
+    for _ in range(n):
+        pts.append(pol(pts[-1], a, l / n))
+        a += curl / n
+    d = ang + curl
+    up = [pol(q, ang + curl * i / n - 90, 3.4 + (w - 3.4) * i / n) for i, q in enumerate(pts)]
+    lo = [pol(q, ang + curl * i / n + 90, 3.4 + (w - 3.4) * i / n) for i, q in enumerate(pts)]
+    lo = [(x, y + sag * (i / n) ** 1.5) for i, (x, y) in enumerate(lo)]
+    m = p.poly(up + lo[::-1])
+    b = -0.24 if far else 0.02
+    p.cloth(m, PAPER, b, folds=[(((up[1][0] + lo[1][0]) / 2, (up[1][1] + lo[1][1]) / 2), ((up[3][0] + lo[3][0] * 2) / 3, (up[3][1] + lo[3][1] * 2) / 3))], radius=4)
+    # the gold hem and the dark behind it
+    e0, e1 = up[-1], lo[-1]
+    v = pol((0, 0), d + 180, 3.0)
+    band = p.poly((e0, e1, (e1[0] + v[0], e1[1] + v[1]), (e0[0] + v[0], e0[1] + v[1]))) & m
+    p.put(band, BRASS[4 if far else 5])
+    p.put(band & ~R.shift(band, 0, -1), BRASS[3])
+    cx, cy = (e0[0] + e1[0]) / 2, (e0[1] + e1[1]) / 2
+    h = math.hypot(e1[0] - e0[0], e1[1] - e0[1]) / 2
+    t = math.atan2(e1[1] - e0[1], e1[0] - e0[0])
+    o = p.ell(cx, cy, h, 2.7, t)
+    p.flat(o, ROSE, 3 if far else 4)
+    p.put(p.ell(cx, cy, h - 1.4, 1.5, t), VOID)
+    return cx, cy
+
+
+def saint(sh=(40, 32), hem=(40, 15.5), floor=78.0, lean=0.0, halo=(1.0, -16.5, 10.5), lit=0.5, hdeg=0.0, hflat=1.0, near=(112, 20), far=(70, 19), gap=3.0, glow=0.0, ncurl=0.0, fcurl=0.0,
+          folds=0, sag=(5.0, 5.0), slump=0.0, clasp=True, extra=None, order="near", sw=6.4, tag="saintnobody"):
+    """sh: middle of the shoulders; hem: (middle, half width); near, far: (direction, length) of the sleeves;
+    gap: how far the front stands open at the hem; glow: light inside."""
+    p = G(80, 80)
+    x, y = sh
+    q = local(sh, lean)
+    if extra:
+        extra(p, 0)
+    if halo:
+        c = q((halo[0], halo[1]))[0]
+        _halo(p, c, halo[2], lit, hdeg, hflat)
+    # collar: a stiff fan behind the place where a neck would be
+    m = p.blob(q((-7.6, 1), (-10.4, -7.0), (-6.0, -9.2), (0.5, -7.6), (7.2, -9.8), (11.0, -7.0), (8.4, 1.4), (0, 4)))
+    p.cloth(m, PAPER, -0.02, radius=3)
+    ed = m & ~R.shift(m, 0, 1)
+    p.put(ed | R.shift(ed, 0, 1) & m, BRASS[5])
+    m = p.blob(q((-6.6, 0), (-7.8, -5.0), (-4.0, -6.2), (0.5, -4.8), (5.2, -6.6), (8.4, -4.8), (7.0, 1), (0.4, 3.4)))
+    p.put(m, VOID)
+    p.put(m & ~R.shift(m, 1, 0) | m & ~R.shift(m, -1, 0), ROSE[2])
+    if glow > 0:
+        p.put(p.ell(*q((0.6, 0.6))[0], 4.2, 2.6) & m, A_M if glow < 1 else A_C)
+    fr, nr = q((9.0, 7.0))[0], q((-7.6, 7.4))[0]
+    _saint_sleeve(p, fr, far[0], far[1], True, sw, sag[1], fcurl)
+    if order == "far":
+        _saint_sleeve(p, nr, near[0], near[1], False, sw, sag[0], ncurl)
+    # the cope: one stiff bell
+    hx, hw = hem
+    f = floor
+    my = y + (f - y) * 0.5
+    mid = (x + hx) / 2
+    body = p.blob(q((-9.4, 2.6), (-4, -0.6), (0.6, 1.4), (5.0, -0.8), (10.6, 3.0)) + [(mid + hw * 0.80 + slump, my), (hx + hw * 0.97 + slump, f - 6), (hx + hw + 1 + slump, f + 0.4), (hx, f + 1.4),
+                                                                                    (hx - hw - 1 - slump, f + 0.4), (hx - hw * 0.97 - slump, f - 6), (mid - hw * 0.80 - slump, my)])
+    body &= p.rect(0, 0, 79, int(f))
+    top = q((2.0, 1.0))[0]
+    fo = [((mid - hw * 0.45, my - 6), (hx - hw * 0.62, f - 5)), ((mid - hw * 0.08, my + 1), (hx - hw * 0.20, f - 5)), ((mid + hw * 0.62, my - 4), (hx + hw * 0.80, f - 5))]
+    if folds:
+        fo += [((x - 9, y + 9), (mid - hw * 0.7, my + 2)), ((x + 9, y + 10), (mid + hw * 0.4, my + 4))]
+    p.cloth(body, PAPER, 0.0, folds=fo, cuts=(0.24, 0.46, 0.74, 0.97), radius=8)
+    # hem band and a scatter of gold flames sewn on
+    band = body & p.rect(0, int(f) - 4, 79, int(f) - 1)
+    p.put(band, BRASS[4])
+    p.put(band & ~R.shift(band, 0, 1), BRASS[6])
+    p.put(band & p.rect(0, 0, int(hx - hw * 0.45), 79), BRASS[3])
+    p.put(body & p.rect(0, int(f), 79, 79), PAPER[2])
+    for u, v in ((-0.72, 0.74), (-0.36, 0.52), (-0.42, 0.88), (0.70, 0.80), (-0.60, 0.30)):
+        cx, cy = mid + (hx - mid) * v + u * hw * (0.55 + 0.45 * v), y + 4 + (f - 10 - y) * v
+        d = p.poly(((cx, cy - 2.6), (cx + 1.7, cy), (cx, cy + 2.0), (cx - 1.7, cy))) & R.erode(body)
+        p.put(d, BRASS[4])
+    # the opening: two gold bands and the dark between
+    bx = hx + hw * 0.30
+    op = p.poly((q((0.8, 1.6))[0], q((3.4, 1.6))[0], ((mid + bx) / 2 + 3 + gap * 0.6, my), (bx + gap, f + 1), (bx - gap, f + 1), ((mid + bx) / 2 + 1 - gap * 0.6, my))) & body
+    wide = R.dilate(R.dilate(R.dilate(op, diag=True))) & body
+    p.put(wide, BRASS[4])
+    p.put(wide & R.shift(~wide, -1, 0), BRASS[6])
+    p.put(R.dilate(op) & body, ROSE[2])
+    p.put(op, VOID)
+    if glow > 0:
+        i1 = op & R.erode(op)
+        p.put(i1, A_M)
+        if glow > 0.5:
+            p.put(i1 & R.erode(i1), A_C)
+        if glow >= 1:
+            p.put(R.erode(R.erode(i1)), A_W)
+    if clasp:
+        c = q((2.0, 5.6))[0]
+        d = p.poly(((c[0], c[1] - 3.6), (c[0] + 3.8, c[1]), (c[0], c[1] + 3.6), (c[0] - 3.8, c[1])))
+        p.form(d, BRASS, 0.12, radius=2)
+        p.put(p.rect(int(c[0]) - 1, int(c[1]) - 1, int(c[0]), int(c[1])), ROSE[4])
+    if order == "near":
+        _saint_sleeve(p, nr, near[0], near[1], False, sw, sag[0], ncurl)
+    if extra:
+        extra(p, 1)
+    return p.done(True, tag)
+
+
+def _saint_heap(k):
+    """Cloth on the floor, the collar still standing up, the ring come to rest against it."""
+    p = G(80, 80)
+    _halo(p, (57 + (0, 1)[k], 69), 9.0, 0, 0, 1.0)
+    m = p.blob(((9, 79), (13, 73.6), (22, 71), (30, 66 + k), (41, 64.6 + k), (50, 67 + k), (57, 72), (66, 74), (70, 79), (40, 80))) & p.rect(0, 0, 79, 78)
+    p.cloth(m, PAPER, 0.0, folds=[((25, 71), (20, 77)), ((36, 68), (34, 77)), ((52, 71), (56, 77))], radius=6)
+    b = p.poly(((8, 79), (13, 73), (17, 71.6), (20, 79))) & m
+    p.put(b, BRASS[4])
+    p.put(b & ~R.shift(b, 0, 1), BRASS[6])
+    c = p.blob(((31, 70), (27, 61 + k), (33, 58.4 + k), (40, 61 + k), (47, 58 + k), (51, 62 + k), (47.6, 70), (39, 72)))
+    p.cloth(c, PAPER, 0.02, radius=3)
+    ed = c & ~R.shift(c, 0, 1)
+    p.put(ed | R.shift(ed, 0, 1) & c, BRASS[5])
+    v = p.blob(((33.4, 69), (30.6, 63 + k), (34, 61.6 + k), (40, 64 + k), (46, 61.6 + k), (48, 64 + k), (45.6, 69), (39, 70.6)))
+    p.put(v, VOID)
+    _saint_sleeve(p, (52, 74), 8, 14, False, 3.6, 0.6)
+    d = p.poly(((25, 73), (29, 76.4), (25, 78.6), (21, 76.4)))
+    p.form(d, BRASS, 0.12, radius=2)
+    p.put(p.rect(0, 79, 79, 79), (0, 0, 0, 0))
+    a = p.rgba[..., 3] > 0
+    p.put(p.rect(0, 79, 79, 79) & R.shift(a, 0, 1), INK)
+    return p.done(True, "saintnobody.heap")
+
+
+def saint_frames():
+    B = saint
+    w4 = lambda f, ph=0.0, a=1.0: K.wave(f, 4, ph, a)
+    rest = [B(sh=(37, 49 + (0, 0, 1, 1)[f]), hem=(38, 18), lean=10, halo=(3, -17 - (0, 1, 1, 0)[f], 10), lit=0.0, near=(38, 17), far=(100, 11), ncurl=-14, sag=(3, 2), gap=1.0, slump=1, sw=5.4) for f in range(4)]
+    idle = [B(sh=(40, 32 + (0, 0, 1, 1)[f]), hem=(40 + w4(f, 0.3, 0.5), 15.5), halo=(1, -16.5 + (0, -1, -1, 0)[f], 10.5), near=(114 + w4(f, 0.2, 3), 20), far=(68 + w4(f, 0.35, 3), 19), gap=3 + w4(f, 0.2, 0.6)) for f in range(4)]
+    walk = [B(sh=(42, 32 + (0, 1, 1, 0, 1, 1)[f]), lean=6, hem=(38.4 + K.wave(f, 6, 0.1, 1.4), 15.5 + K.wave(f, 6, 0.35, 0.8)), halo=(0.4 + K.wave(f, 6, 0.4, 0.8), -16.5, 10.5), near=(122 + K.wave(f, 6, 0.2, 12), 19),
+              far=(84 - K.wave(f, 6, 0.2, 12), 18), gap=2.6 + K.wave(f, 6, 0.3)) for f in range(6)]
+    # a: both sleeves wound back behind it, then a whip of cloth and gold
+    aw = [B(sh=(39, 32), lean=-3, near=(130, 21), far=(110, 18), hem=(41, 15.5), lit=0.6),
+          B(sh=(36, 34), lean=-9, near=(160, 23), far=(140, 20), ncurl=16, hem=(42, 16), lit=0.6, glow=0.4),
+          B(sh=(33, 37), lean=-15, near=(186, 25), far=(170, 22), ncurl=30, fcurl=20, hem=(43, 17), lit=1.0, glow=1.0, sag=(7, 6), halo=(-1, -16, 10.5))]
+
+    def lash(k):
+        def ex(p, z):
+            if z == 0:
+                p.arc((40, 48), 38, 25, -120 + 40 * k, 20 + 20 * k, (8, 3)[k], (WIND, WIND_D)[k])
+        return ex
+    a = [B(sh=(43, 36), lean=15, near=(-8, 33), far=(-28, 24), ncurl=16, fcurl=10, hem=(37, 17), lit=1.0, glow=1.0, extra=lash(0), sw=8, sag=(5, 4), gap=5),
+         B(sh=(44, 37), lean=17, near=(12, 30), far=(-4, 24), ncurl=26, fcurl=16, hem=(37, 17), lit=1.0, glow=0.5, extra=lash(1), sw=8, sag=(6, 4), gap=5),
+         B(sh=(41, 33), lean=6, near=(76, 22), far=(52, 20), hem=(39, 16), lit=0.6)]
+    # b: one sleeve lifted beside the ring like a thrower's arm, then flung out straight
+    bw = [B(sh=(40, 32), near=(150, 19), far=(40, 19), lit=0.6, order="near"),
+          B(sh=(39, 33), lean=-5, near=(200, 21), far=(14, 21), lit=0.6, glow=0.4, sag=(2, 5)),
+          B(sh=(38, 35), lean=-10, near=(244, 25), far=(-6, 23), ncurl=20, lit=1.0, glow=1.0, sag=(-2, 6), sw=7, halo=(3, -16, 10))]
+    b = [B(sh=(44, 34), lean=13, near=(4, 32), far=(-14, 24), hem=(38, 16), lit=1.0, glow=1.0, sag=(4, 3), sw=7.4),
+         B(sh=(43, 33), lean=9, near=(20, 28), far=(2, 24), hem=(39, 16), lit=0.6, glow=0.4, sag=(5, 4)),
+         B(sh=(41, 32), lean=3, near=(82, 21), far=(56, 20), lit=0.6)]
+    # c: rises off the floor with the cope thrown open, the ring swelling behind it
+    cw = [B(sh=(40, 31), near=(140, 20), far=(40, 20), lit=0.6, gap=4, glow=0.4),
+          B(sh=(40, 29), near=(172, 24), far=(8, 23), lit=0.6, gap=6, glow=0.6, floor=76, halo=(1, -14, 11.5), clasp=True),
+          B(sh=(40, 28), near=(206, 27), far=(-26, 26), ncurl=-10, fcurl=10, lit=1.0, gap=9.5, glow=1.0, floor=72, halo=(1, -10, 14.5), clasp=False, hem=(40, 19), sw=8, sag=(9, 9))]
+
+    def rays(k):
+        def ex(p, z):
+            if z == 0:
+                for i in range(7):
+                    d = 180 + i * 30
+                    m = p.poly((pol((41, 20), d, 38 - 3 * k), pol((41, 20), d + 4, 24), pol((41, 20), d - 4, 24))) & p.rect(1, 1, 78, 78)
+                    p.under(m, (A_C, A_M)[k])
+        return ex
+    c = [B(sh=(40, 28), near=(170, 29), far=(10, 28), ncurl=-20, fcurl=20, lit=1.0, gap=10, glow=1.0, floor=72, halo=(1, -8, 15.5), clasp=False, hem=(40, 20), sw=8, sag=(8, 8), extra=rays(0)),
+         B(sh=(40, 28), near=(186, 28), far=(-6, 27), lit=1.0, gap=9, glow=1.0, floor=73, halo=(1, -9, 15), clasp=False, hem=(40, 19), sw=8, sag=(8, 8), extra=rays(1)),
+         B(sh=(40, 29), near=(166, 27), far=(14, 26), ncurl=-14, fcurl=14, lit=1.0, gap=8, glow=0.6, floor=74, halo=(1, -10, 14), clasp=False, hem=(40, 18), sw=8, sag=(8, 8)),
+         B(sh=(40, 32), near=(130, 21), far=(52, 20), lit=0.6, gap=4, glow=0.2)]
+    # tired: sunk to its knees, dark, the ring slipped down askew round its collar
+    tired = [B(sh=(40, 56 + (0, 0, 1, 1)[f]), lean=16, hem=(37, 19), halo=(6, -8.6 + (0, 0, 1, 0)[f], 9.6), lit=0.0, hdeg=-24, hflat=0.52, near=(118 + w4(f, 0.2, 2), 17), far=(66, 15), ncurl=30, sag=(2, 2), gap=6.5, folds=1, slump=1.6, clasp=True,
+               sw=5.6) for f in range(4)]
+    hurt = [B(sh=(35, 33), lean=-16, hem=(42, 16), near=(60, 20), far=(24, 21), lit=0.0, halo=(-6, -18, 10), hdeg=-30, hflat=0.7, gap=5),
+            B(sh=(37, 32), lean=-9, hem=(41, 16), near=(90, 20), far=(46, 20), lit=0.0, halo=(-2, -17, 10.5), hdeg=-14, hflat=0.86, gap=4)]
+    d1 = B(sh=(34, 34), lean=-20, hem=(43, 16), near=(40, 21), far=(10, 22), lit=1.0, halo=(-7, -16, 10), hdeg=-40, hflat=0.6, gap=7, glow=1.0, clasp=False)
+    d2 = B(sh=(40, 50), lean=14, hem=(38, 19), near=(140, 18), far=(40, 18), lit=0.0, halo=(12, -18, 9.6), hdeg=30, hflat=0.8, gap=9, folds=1, slump=1, clasp=False)
+    seeds = ((22, 66, -7, -30, 0), (38, 70, 0, 0, 0), (54, 66, 7, 26, 0), (40, 48, 0, 14, 5), (57, 32, 8, 90, 0))
+    b2 = broken(d2, seeds, 78, tag="saintnobody.death", steps=(0.45, 0.85))
+    return {"rest": rest, "idle": idle, "walk": walk, "a_windup": aw, "a": a, "b_windup": bw, "b": b, "c_windup": cw, "c": c, "tired": tired, "hurt": hurt,
+            "death": [d1, d2, *b2, _saint_heap(0), _saint_heap(1)]}
+
+
+def saintnobody_hand():
+    """16x16. fly: an open hand, fingers first; orbit: the same hand upright, two fingers raised."""
+    gd = dict(zip(range(1, 7), K.GOLD))
+    fly, orbit = [], []
+    for f in range(4):
+        p = G(16, 16)
+        q = local((8, 8), (-7, 0, 7, 0)[f])
+        sp = (0.0, 0.7, 0.0, -0.5)[f]
+        for a, b, w in (((1, -1.5), (5.6, -3.4 - sp), 0.9), ((1, 0.2), (6.8, -0.6), 0.9), ((1, 2.0), (6.0, 2.4 + sp), 0.9), ((-2, -2), (0.8, -5.0 - sp), 1.0)):
+            m = p.cap(*q(a, b), w)
+            p.flat(m, gd, 4)
+            p.put(m & ~R.shift(m, 0, 1), gd[5])
+        m = p.blob(q((-4.4, -2.4), (0, -3.2), (2.6, -1.4), (2.6, 2.4), (0, 3.6), (-4.4, 2.6)))
+        p.flat(m, gd, 4)
+        p.put(m & ~R.shift(m, -1, 1), gd[5])
+        p.put(m & ~R.shift(m, 0, -1), gd[3])
+        m = p.poly(q((-6.4, -3.0), (-4.2, -3.0), (-4.2, 3.2), (-6.4, 3.2)))
+        p.flat(m, PAPER, 5)
+        p.put(m & ~R.shift(m, 0, -1), PAPER[3])
+        fly.append(p)
+        p = G(16, 16)
+        q = local((8, 8.5 + (0, 0, -1, -1)[f]), (-8, 0, 8, 0)[f])
+        for a, b, w in (((-0.9, 0), (-1.4, -5.4), 0.95), ((1.0, 0), (1.3, -5.6), 0.95), ((-2.6, 1), (-4.2, -1.8), 1.0)):
+            m = p.cap(*q(a, b), w)
+            p.flat(m, gd, 4)
+            p.put(m & ~R.shift(m, -1, 0), gd[5])
+        m = p.blob(q((-3, -1.0), (0, -1.8), (3.4, -1.4), (3.6, 1.6), (2.2, 3.6), (-2.2, 3.6)))
+        p.flat(m, gd, 4)
+        p.put(m & ~R.shift(m, -1, 1), gd[5])
+        p.put(m & ~R.shift(m, 1, -1), gd[3])
+        a, b = q((1.4, 0.6), (3.4, 0.6))
+        p.put(p.line(a, b) & m, gd[3])
+        m = p.poly(q((-2.8, 3.8), (2.8, 3.8), (3.2, 5.8), (-3.2, 5.8)))
+        p.flat(m, PAPER, 5)
+        orbit.append(p)
+    return {"fly": fly, "orbit": orbit}
+
+
 ENEMIES = {"kiteabbot": by_name(abbot_frames), "weathercock": by_name(cock_frames), "cantor": by_name(cantor_frames), "standard": by_name(bearer_frames),
-           "heldbreath": by_name(bag_frames)}
+           "heldbreath": by_name(bag_frames), "saintnobody": by_name(saint_frames)}
 ENEMY_FX = {"kiteabbot_slip": by_name(kiteabbot_slip), "weathercock_quill": by_name(weathercock_quill), "cantor_chime": by_name(cantor_chime),
-            "standard_wave": by_name(standard_wave), "standard_banner": by_name(standard_banner), "heldbreath_gust": by_name(heldbreath_gust)}
+            "standard_wave": by_name(standard_wave), "standard_banner": by_name(standard_banner), "heldbreath_gust": by_name(heldbreath_gust),
+            "saintnobody_hand": by_name(saintnobody_hand)}
 ENEMY_GLOW = dict.fromkeys(ENEMIES, glow_overlay)
