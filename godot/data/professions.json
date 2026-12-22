@@ -142,7 +142,7 @@
     {"id": 1457, "name": "Galeborn Bow", "slot": "Weapon", "class": "bow", "req": 44, "visual": 42, "base": [["Attack", 14], ["Crit", 9]], "blurb": "The arrow leaves before you have decided."},
     {"id": 1458, "name": "Galeborn Arbalest", "slot": "Weapon", "class": "arbalest", "req": 44, "visual": 43, "base": [["Attack", 47], ["Crit", 3]], "blurb": "Galeglass limbs. It breathes in when you crank it."},
     {"id": 1459, "name": "Galeborn Sling", "slot": "Weapon", "class": "sling", "req": 44, "visual": 44, "base": [["Attack", 26], ["MoveSpeed", 3]], "blurb": "It hums a note, then the stone finishes the tune."},
-    {"id": 1460, "name": "Tidewrought Bow", "slot": "Weapon", "class": "bow", "req": 50, "visual": 45, "base": [["Attack", 18], ["Crit", 10]], "blurb": "Strung with sting thread. Mind your fingers."},
+    {"id": 1460, "name": "Tidewrought Bow", "slot": "Weapon", "class": "bow", "req": 50, "visual": 45, "base": [["Attack", 18], ["Crit", 9]], "blurb": "Strung with sting thread. Mind your fingers."},
     {"id": 1461, "name": "Tidewrought Arbalest", "slot": "Weapon", "class": "arbalest", "req": 50, "visual": 46, "base": [["Attack", 60], ["Crit", 3]], "blurb": "It used to haul anchors. Now it sends them back."},
     {"id": 1462, "name": "Tidewrought Sling", "slot": "Weapon", "class": "sling", "req": 50, "visual": 47, "base": [["Attack", 33], ["MaxHp", 8]], "blurb": "For skipping stones across a sea that isn't there."},
     {"id": 1501, "name": "Tempered Helm", "slot": "Head", "req": 14, "visual": 9, "base": [["Defence", 7], ["MaxHp", 13], ["Attack", 1]], "blurb": "Iron bands over a padded cap."},

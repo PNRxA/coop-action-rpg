@@ -72,17 +72,17 @@ health works for shots; so does the full-health wave (one per attack). Only the 
 `power` is percent **of the family's ordinary shot** (weapon damage and sweet spots included), not
 of Attack as for melee specials. Fantail: 75 per arrow, up to three arrows. Throughbolt: 150 and
 a stagger, on everything in line. Shatterstone: 144 to whoever it strikes or its burst catches
-(26 px); splinters do half of that to others.
+(26 px); splinters do a third of that to others.
 
 ## Thick hides
 
-A boss is large, slow and in sight: the pilot landed 80-97% of its shots on them and never had to
+A boss is large, slow and in sight: the pilot landed 75-98% of its shots on them and never had to
 wait, while a blade reaches it less than half the time. So a boss's hide takes only part of every
 arrow, bolt and stone: `shot_pct` of its entry in `enemies.json` (100 when left out).
 
 | | Colossus | Kilnwraith | Soughmother | Falselight | Ferrymaster |
 | --- | --- | --- | --- | --- | --- |
-| A shot does | 55% | 50% | 45% | 60% | 60% |
+| A shot does | 60% | 54% | 54% | 45% | 60% |
 
 It counts for shots alone (specials and splinters too), from any distance. Abilities, burns, poison
 and blades do their full harm. The shooter's client takes it off with the rest of its damage sum
@@ -91,7 +91,7 @@ and blades do their full harm. The shooter's client takes it off with the rest o
 
 **Stagger.** A boss counts the hits it takes and staggers at its `stagger_hits`. A hit of someone
 with a ranged weapon counts `stagger_pct` (`ranged.json`) of a blow: bolts and stones 100, arrows
-35, so three arrows (or one Fantail) are a blow. The authority keeps the fraction.
+50, so two arrows are a blow. The authority keeps the fraction.
 
 ## Balance
 
@@ -102,7 +102,29 @@ Judged by the pilot (`scripts/ranged_measure.sh`), solo, as the typical characte
 - zones: kills per minute and time to kill within about 15% of melee;
 - the families within about 12% of each other.
 
-MEASURED_TABLE
+Measured on the numbers of now (gear formula and bosses of main e9e2ea2; medians of 3 seeds of 15
+minutes; from afar 1 seed). DPS is the boss's lost HP per second over every attempt:
+
+| Boss (level) | Melee | Bow | Arbalest | Sling | Ranged / melee | From afar |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lantern Colossus (30) | 267 | 297 | 223 | 247 | 0.96 | 0.89 |
+| Kilnwraith (42) | 160 | 143 | 148 | 151 | 0.92 | 0.82 |
+| Soughmother (50) | 127 | 121 | 123 | 109 | 0.93 | 0.86 |
+| Falselight (58) | 192 | 199 | 186 | 180 | 0.98 | 0.91 |
+| Won (of 3 each) / attempts per run | 8 of 12 / 2.4 | 2 of 12 / 4.0 | 6 of 12 / 3.2 | 2 of 12 / 3.8 | | |
+
+At equal DPS the pilot falls more often with a ranged weapon than with a blade: raise `shot_pct`, not
+the damage, if people find the same.
+
+| Zone (level) | | Melee (4 seeds) | Bow | Arbalest | Sling (2 seeds each) |
+| --- | --- | --- | --- | --- | --- |
+| Rootwound (5) | kills per minute | 3.4 | 3.6 | 3.7 | 4.7 |
+| | harm to a foe per second | 14 | 9 | 9 | 17 |
+| Glimmer Hall (26) | kills per minute | 1.9 | 2.6 | 2.7 | 2.6 |
+| | harm to a foe per second | 53 | 56 | 59 | 68 |
+
+Harm per second is on par; kills per minute are about 30% better on average, because an archer doesn't walk
+up to every foe. That is what the weapon is for, and more than the 15% aimed at.
 
 The model follows: `balance_model::played` is the character on paper (the best a competent player
 keeps up out of taps, specials and both, trickled or in volleys, with the real quiver and draw)
@@ -127,7 +149,11 @@ After a change to gear, trees or a boss (or when `the_model_says_what_the_pilot_
    everywhere: its `damage_pct` (`WeaponClass::params`) or refill. All of ranged off in zones: the
    three `damage_pct`, then the hides the other way.
 4. Bring the model along: `PLAY` from the columns named in its comments; `BOSS_FIGHTS` = `by_weapon`
-   and `by_ability + by_status` over what the model has for them; the shares in the test's `MEASURED`.
+   (for ranged over the hide, for melee over 1 / 0.65) and `by_ability + by_status` over what
+   `basic_in` and `abilities` say for `typical_with` in its `best_relics`; the shares in the test's
+   `MEASURED`. Use medians: one melee run in twelve crawled (Kilnwraith,
+   seed 1: a single attempt of 12 minutes at a third of the usual DPS; why is not known).
+5. Zones need `RESPAWN` (the script's default, 20 s): foes don't come back by themselves.
 
 ## Aiming
 

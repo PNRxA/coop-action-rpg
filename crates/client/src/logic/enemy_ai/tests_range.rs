@@ -599,9 +599,9 @@ fn bosses_only_change_their_ways_when_kept_at_range() {
     assert!(!level.contains(&AttackId::Shards), "waves get there");
 }
 
-/// Light shots stagger a boss by their share of a blow: three arrows (a Fantail) are one.
+/// Light shots stagger a boss by their share of a blow: two arrows are one.
 #[test]
-fn arrows_count_a_third_towards_a_stagger() {
+fn arrows_count_half_towards_a_stagger() {
     let hits = |pct: u8| {
         let mut b = brain("colossus");
         let def = b.def;
@@ -621,7 +621,7 @@ fn arrows_count_a_third_towards_a_stagger() {
     let bow = super::super::ranged::ranged(crate::logic::stats::WeaponClass::Bow).unwrap();
     let (arrows, _) = hits(bow.stagger_pct);
     assert!(
-        (blows * 5 / 2..=blows * 7 / 2).contains(&arrows),
+        (blows * 3 / 2..=blows * 5 / 2).contains(&arrows),
         "{arrows}"
     );
 }

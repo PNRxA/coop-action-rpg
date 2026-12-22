@@ -679,7 +679,7 @@ pub const MAX_BOUNCE_EXTRA: u8 = 3;
 const SHARD_SPEED: f32 = 230.0;
 const SHARD_RANGE: f32 = 62.0;
 /// Damage of a splinter, percent of the Shatterstone's.
-pub const SHARD_PCT: i32 = 50;
+pub const SHARD_PCT: i32 = 35;
 
 /// What one step of a flight did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -320,7 +320,8 @@ struct Play {
     /// Share of the time spent standing still (`still`).
     still: f64,
     /// Hits per second on a boss over those of shooting without a pause (`hits_s`): a bow keeps
-    /// getting away and picking its line, a drawn weapon is drawn meanwhile.
+    /// getting away and picking its line, a drawn weapon is drawn meanwhile. In zones from the
+    /// harm done per second (`foe_dps`) against [`ZONE_SHOTS`].
     pace: f64,
     /// Arrows of a full Fantail that hit (`fan_lands`; bosses are large enough for all three).
     fan_lands: f64,
@@ -342,7 +343,7 @@ const PLAY: [(WeaponClass, [Play; 3]); 3] = [
                 airborne: 0.5,
                 dash_every: 3.7,
                 still: 0.1,
-                pace: 0.72,
+                pace: 0.8,
                 fan_lands: 1.0,
                 skipped: 0.0,
                 burst_catches: 0.0,
@@ -353,19 +354,19 @@ const PLAY: [(WeaponClass, [Play; 3]); 3] = [
                 airborne: 0.5,
                 dash_every: 2.6,
                 still: 0.05,
-                pace: 0.72,
+                pace: 0.77,
                 fan_lands: 2.6,
                 skipped: 0.0,
                 burst_catches: 0.0,
             },
             Play {
-                accuracy: 0.85,
-                distances: &[(0.25, 140.0), (0.5, 165.0), (0.25, 185.0)],
+                accuracy: 0.86,
+                distances: &[(0.25, 90.0), (0.5, 120.0), (0.25, 147.0)],
                 airborne: 0.5,
-                dash_every: 2.6,
-                still: 0.05,
-                pace: 0.72,
-                fan_lands: 1.3,
+                dash_every: 3.1,
+                still: 0.1,
+                pace: 0.77,
+                fan_lands: 2.2,
                 skipped: 0.0,
                 burst_catches: 0.0,
             },
@@ -380,7 +381,7 @@ const PLAY: [(WeaponClass, [Play; 3]); 3] = [
                 airborne: 0.35,
                 dash_every: 5.0,
                 still: 0.35,
-                pace: 1.06,
+                pace: 1.0,
                 fan_lands: 1.0,
                 skipped: 0.0,
                 burst_catches: 0.0,
@@ -391,18 +392,18 @@ const PLAY: [(WeaponClass, [Play; 3]); 3] = [
                 airborne: 0.15,
                 dash_every: 7.0,
                 still: 0.6,
-                pace: 1.06,
+                pace: 1.0,
                 fan_lands: 1.0,
                 skipped: 0.0,
                 burst_catches: 0.0,
             },
             Play {
-                accuracy: 0.88,
-                distances: &[(0.25, 180.0), (0.5, 215.0), (0.25, 250.0)],
-                airborne: 0.15,
-                dash_every: 7.0,
-                still: 0.5,
-                pace: 1.06,
+                accuracy: 0.91,
+                distances: &[(0.25, 102.0), (0.5, 144.0), (0.25, 175.0)],
+                airborne: 0.14,
+                dash_every: 4.8,
+                still: 0.55,
+                pace: 1.0,
                 fan_lands: 1.0,
                 skipped: 0.0,
                 burst_catches: 0.0,
@@ -418,7 +419,7 @@ const PLAY: [(WeaponClass, [Play; 3]); 3] = [
                 airborne: 0.3,
                 dash_every: 6.0,
                 still: 0.22,
-                pace: 0.92,
+                pace: 1.05,
                 fan_lands: 1.0,
                 skipped: 0.17,
                 burst_catches: 0.25,
@@ -435,14 +436,14 @@ const PLAY: [(WeaponClass, [Play; 3]); 3] = [
                 burst_catches: 0.25,
             },
             Play {
-                accuracy: 0.85,
-                distances: &[(0.25, 160.0), (0.5, 190.0), (0.25, 215.0)],
+                accuracy: 0.84,
+                distances: &[(0.25, 108.0), (0.5, 152.0), (0.25, 190.0)],
                 airborne: 0.12,
-                dash_every: 9.0,
-                still: 0.3,
+                dash_every: 8.0,
+                still: 0.36,
                 pace: 0.92,
                 fan_lands: 1.0,
-                skipped: 0.35,
+                skipped: 0.36,
                 burst_catches: 0.25,
             },
         ],
@@ -467,37 +468,38 @@ pub struct BossFight {
 pub const BOSS_FIGHTS: [BossFight; 4] = [
     BossFight {
         key: "colossus",
-        swings: 0.48,
+        swings: 0.5,
         shots: 1.03,
-        swing_kit: 0.32,
-        shot_kit: 0.32,
+        swing_kit: 0.33,
+        shot_kit: 0.34,
     },
     BossFight {
         key: "kilnwraith",
-        swings: 0.41,
-        shots: 0.86,
-        swing_kit: 0.25,
-        shot_kit: 0.3,
+        swings: 0.39,
+        shots: 0.8,
+        swing_kit: 0.23,
+        shot_kit: 0.28,
     },
     BossFight {
         key: "soughmother",
-        swings: 0.225,
-        shots: 0.69,
-        swing_kit: 0.18,
-        shot_kit: 0.12,
+        swings: 0.23,
+        shots: 0.63,
+        swing_kit: 0.17,
+        shot_kit: 0.09,
     },
     BossFight {
         key: "falselight",
-        swings: 0.46,
-        shots: 0.83,
-        swing_kit: 0.28,
+        swings: 0.36,
+        shots: 0.90,
+        swing_kit: 0.23,
         shot_kit: 0.27,
     },
 ];
 
-/// The same for zones: a shooter fights that much more of the time than someone who has to
-/// walk up to every foe (kills per minute, ranged over melee, for the same DPS on paper).
-const ZONE_SHOTS: f64 = 1.35;
+/// Zones: harm done to a foe per second from the first hit to its last breath, ranged over melee
+/// for the same weapon damage on paper (`foe_dps`). (What a shooter saves on the way from foe to
+/// foe is not in it, see docs/RANGED.md.)
+const ZONE_SHOTS: f64 = 1.15;
 /// Abilities and statuses in zones against the perfect bar (as on bosses; not measured apart).
 const ZONE_KIT: f64 = 0.33;
 
