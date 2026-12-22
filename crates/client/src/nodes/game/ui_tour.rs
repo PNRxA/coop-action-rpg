@@ -32,6 +32,8 @@ use crate::nodes::combat_hud::PartyEntry;
 pub(crate) struct Fake {
     pub party: Vec<PartyEntry>,
     pub boss: Option<(String, i32, i32, u8, u8)>,
+    /// The real bag while a step shows a made-up one.
+    pub bag: Option<crate::logic::inventory::Inventory>,
     /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
     pub trial: bool,
 }
@@ -169,6 +171,8 @@ fn needs(name: &str) -> &'static [&'static str] {
     match name {
         n if n.starts_with("front_") || n == "settings_audio" => &[],
         n if n.starts_with("settings_") => &["settings_audio"],
+        "hud_dialogue_toast" => &["hud_hub", "hud_dialogue"],
+        "menu_kit_full" => &["hud_hub", "menu_inventory", "menu_wardrobe"],
         "menu_skill_tree" => &["hud_hub", "menu_inventory", "menu_skills"],
         n if n.starts_with("menu_") => &["hud_hub", "menu_inventory"],
         n if n.starts_with("dressing_") => &["hud_hub", "dressing_room"],
@@ -237,6 +241,14 @@ fn steps() -> Vec<Step> {
                 g.quests_talk_to(s, "wick");
             })
         }),
+        // A quest's reward levels a skill up while its giver still talks.
+        ("hud_dialogue_toast", 20, |g| {
+            with_session(g, |_, s| {
+                s.skills
+                    .toasts
+                    .level_up("stride", "Stride", "stride", 7, "Tree point");
+            });
+        }),
         ("menu_inventory", 30, |g| {
             close_all(g);
             g.open_menu(Tab::Inventory);
@@ -248,7 +260,28 @@ fn steps() -> Vec<Step> {
             g.act_open_tree("vaulting");
         }),
         ("menu_kit", 20, |g| g.menu_set_tab(Tab::Abilities)),
-        ("menu_wardrobe", 20, |g| g.menu_set_tab(Tab::Wardrobe)),
+        // A bag full of relics (made up; the real bag comes back with the next step).
+        ("menu_kit_full", 20, |g| {
+            let real = g.character.bag.clone();
+            for r in &crate::logic::kit::kit().relics {
+                let def = crate::logic::kit::data::RELIC_ITEM_BASE + r.num;
+                if g.character
+                    .bag
+                    .add(crate::logic::items::Item::new(def, 1))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+            fake(|f| f.bag = Some(real));
+            g.menu_set_tab(Tab::Abilities);
+        }),
+        ("menu_wardrobe", 20, |g| {
+            if let Some(bag) = fake(|f| f.bag.take()) {
+                g.character.bag = bag;
+            }
+            g.menu_set_tab(Tab::Wardrobe);
+        }),
         ("dressing_room", 40, |g| {
             close_all(g);
             g.open_dressing(false);

@@ -230,7 +230,7 @@ pub fn node_icon(n: &NodeDef) -> String {
 }
 
 /// Every node-category icon key (tools/artgen draws one per key).
-/// (Keep in step with tools/artgen/skill_art.py `NODES` and verify.py.)
+/// (Keep in step with tools/artgen/icon_names.py.)
 pub const NODE_ICON_CATEGORIES: [&str; 23] = [
     "attack", "hp", "defence", "speed", "crit", "dash", "combo", "reach", "special", "kindle",
     "heal", "revive", "coin", "find", "forge", "map", "aura", "air", "xp", "yield", "timing",

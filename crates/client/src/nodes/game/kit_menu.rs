@@ -3,7 +3,9 @@
 //! which only routes the tab, its focus targets and their details here.
 
 use godot::classes::control::SizeFlags;
-use godot::classes::{Button, HBoxContainer, Label, PanelContainer, VBoxContainer};
+use godot::classes::{
+    Button, HBoxContainer, Label, PanelContainer, ScrollContainer, VBoxContainer,
+};
 use godot::prelude::*;
 
 use super::Game;
@@ -222,6 +224,13 @@ impl Game {
             mid.add_child(&note(&format!("Next relic slot at Total {t}")));
         }
         mid.add_child(&note("In your bag - press to wear"));
+        // A full bag holds more relics than the window has room for.
+        let mut scroll = ScrollContainer::new_alloc();
+        scroll.set_custom_minimum_size(Vector2::new(146.0, 0.0));
+        scroll.set_v_size_flags(SizeFlags::EXPAND_FILL);
+        scroll.set_horizontal_scroll_mode(godot::classes::scroll_container::ScrollMode::DISABLED);
+        scroll.set_follow_focus(true);
+        let mut list = vbox(2);
         let mut any = false;
         for (i, it) in c.bag.iter() {
             if !matches!(it.def().map(|d| d.kind), Some(ItemKind::Relic(_))) {
@@ -234,11 +243,13 @@ impl Game {
                 .pressed()
                 .connect_other(&gd, move |g: &mut Self| g.kit_menu_wear(i));
             self.connect_kit_focus(&b, Focus::KitBag(i));
-            mid.add_child(&b);
+            list.add_child(&b);
             m.widgets.insert(Focus::KitBag(i), b.upcast());
         }
+        scroll.add_child(&list);
+        mid.add_child(&scroll);
         if !any {
-            mid.add_child(&note(
+            list.add_child(&note(
                 "None. Elites, bosses and chests drop relics; some are sold or forged.",
             ));
         }

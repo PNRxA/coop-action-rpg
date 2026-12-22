@@ -239,12 +239,11 @@ fn slot_button(item: Option<&Item>, empty: &str) -> Gd<Button> {
             }
             b.add_theme_color_override("font_color", theme::rarity_color(it.rarity));
             if it.count > 1 {
-                let mut n = label(&it.count.to_string(), "DimLabel");
-                n.add_theme_color_override("font_color", theme::COL_TEXT);
-                n.add_theme_color_override("font_outline_color", theme::COL_INK);
-                n.add_theme_constant_override("outline_size", 2);
-                crate::nodes::theme::text_shadow(&mut n);
-                n.set_position(Vector2::new(SLOT_SIZE - 10.0, SLOT_SIZE - 12.0));
+                // Bottom right, as on the quick bar.
+                let text = it.count.to_string();
+                let mut n = crate::nodes::hud::outlined(&text, theme::COL_TEXT);
+                let w = theme::text_width(&n, &text);
+                n.set_position(Vector2::new(SLOT_SIZE - 1.0 - w, SLOT_SIZE - 12.0));
                 b.add_child(&n);
             }
         }

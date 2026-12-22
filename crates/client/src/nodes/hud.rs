@@ -184,11 +184,7 @@ impl QuickSlot {
         sweep.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&sweep);
         let mut count = outlined("", theme::COL_TEXT);
-        // Small dark badge so the number reads over any icon (placed by `set_count`).
-        let mut badge = godot::classes::StyleBoxFlat::new_gd();
-        badge.set_bg_color(theme::alpha(theme::COL_PIT, 0.86));
-        badge.set_content_margin_all(0.0);
-        count.add_theme_stylebox_override("normal", &badge);
+        // (Its outline reads over any icon; placed by `set_count`.)
         count.set_horizontal_alignment(HorizontalAlignment::RIGHT);
         count.set_z_index(1);
         root.add_child(&count);
@@ -224,8 +220,8 @@ impl QuickSlot {
     pub fn set_count(&mut self, text: &str) {
         self.count.set_text(text);
         self.count.set_visible(!text.is_empty());
-        let w = text.len() as f32 * 9.0;
-        self.count.set_position(Vector2::new(20.0 - w, 9.0));
+        let w = theme::text_width(&self.count, text);
+        self.count.set_position(Vector2::new(21.0 - w, 10.0));
         self.count.set_size(Vector2::new(w, 10.0));
     }
 

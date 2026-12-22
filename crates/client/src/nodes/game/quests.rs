@@ -129,6 +129,11 @@ impl QuestSession {
         self.talk.is_some()
     }
 
+    /// The y below the dialogue box while one is open (toasts go there).
+    pub fn dialogue_bottom(&self) -> Option<f32> {
+        self.talk.as_ref().map(|t| t.ui.bottom())
+    }
+
     /// Player input goes to the dialogue box.
     pub fn captures_input(&self) -> bool {
         self.talk.is_some()
