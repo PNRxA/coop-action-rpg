@@ -73,6 +73,8 @@ through it). The validator fails if no floor is found.
 | `<` / `>` | conveyor belt segment (solid, top half of its cell — put it in the floor row): carries what stands on it left / right at 50 px/s | `conveyor left\|right\|<speed>` |
 | — | gust lane (Galewell): `w` x `h` tiles from this cell (its bottom-left); a pennant flutters 0.9 s, then it shoves players `left`/`right` for `on` s every `period` s (offset `phase`); wall clock, shared for free; a dash cuts through | `gust left\|right <w> <h> [period] [phase] [on]` (defaults 5 0 1.8) |
 | — | updraft (Galewell): a column two tiles wide rising `h` tiles from this cell that lifts players (Down sinks out); with a `period` it runs `on` s of every period, sputtering before it stops (0 = always on) | `updraft <h> [period] [phase] [on]` |
+| — | tide (Slackwater): a basin of water `w` tiles wide whose floor is the bottom of this cell (its bottom-left), the surface `low`..`high` tiles over it on the wall clock: low, a bell and bubbles for 1.6 s, rise, high, ebb. `period` 0 = still water at `high` | `tide <w> <low> <high> [period] [phase]` (default period 24) |
+| — | flood (boss arenas): a dry basin the zone's boss fills to `high` (`enc_boss_flood`) | `flood <w> <high>` |
 | — | the Sounding well (the endgame's entrance; Up = start or join a dive, [ENDGAME.md](ENDGAME.md)) | `sounding` |
 | — | Lantern Trials ([TRIALS.md](TRIALS.md)): the Trial Gate (hub; `place` allowed), a trial room's bell, its lantern's start and altar, a pressure plate of lock n | `trials` / `trial_bell` / `trial_lantern` / `trial_altar` / `plate <n>` |
 | `?` | secret wall: drawn as rock (autotiled with it), but you can walk through it; turns see-through while you're inside | `hidden` |
@@ -84,6 +86,16 @@ through it). The validator fails if no floor is found.
 | — | signpost with text (`\n` = new line) | `sign <text>` |
 | — | named NPC (`data/npcs.json` id), standing on the bottom of its cell; shown when its `appear` condition for this zone holds for the character (rescued NPCs move into the hub); Up = talk ([QUESTS.md](QUESTS.md)) | `npc <id>` (usually `place <x> <y> npc <id>`) |
 | `"` `,` `v` `l` `m` `*` `r` `k` | decorations: grass, rocks, vine, lantern, mushrooms, crystal, roots, skull | `deco <name>` |
+
+**Designing with water.** From the surface a jump is a full jump, but a floating body hangs
+1.25 tiles deep: a ledge is reachable up to **one tile above high water** (plan for that, not
+for 3). Leave a way out at low water too, or make sure the wait is short (periods up to 24 s;
+the tide may not move faster than 120 px/s). A basin is a rectangle: it also covers rock and side
+rooms inside its x range below its surface, so line it up with the walls. Water over your head
+lifts you off the bed unless you hold Down; ceilings with `spikes down` over a drowned passage
+make "low water only" without ever locking anyone in. `prop tide_bell` / `prop tide_gauge` follow
+the nearest moving basin; `prop ferry_boat` / `prop drowned_light` placed inside a basin ride its
+surface.
 
 **Placing without the grid.** `place <x> <y> <legend spec>` (header line) puts a `node`,
 `station` or `npc` at cell (x, y) without editing the grid (it must be a free air cell with something to
@@ -158,6 +170,15 @@ row-major grid order (boss minions included), so keep spawners stable once a zon
   (48) two room-gated rooms (wardens, a hushpiper with motes, reelhooks, a galeshrike, a
   breathing updraft by the door, a long floor gust); the Soughing Throat (50) the Soughmother,
   two updrafts, five dormant minions (galeshrikes, hushmotes).
+  Round 4, the Slackwater: Weeping Steps (51) a still pool that teaches floating, a tide that
+  lifts you over a wall, wicklures among the harbour lamps, ballastbacks on the long shelves;
+  Lantern Quay (52, the rest stop: waypoint, shrine, camp-fire, Marl) no fights; the Tidelocks
+  (53) two lock-shafts on different phases, knelljellies and inkcuttles in the shafts, a lever
+  gate; Wreckers' Row (54) three hulks in a shallow tidal basin, oarsmen and a brinechoir on the
+  middle deck, a secret wall down to the Pearl Cellar (55, the Ferrymaster, two chests); Bell
+  Deeps (56) two room-gated halls around a tide, a cairnwarden pair on the gallery over them, a
+  shrine before the boss; the False Harbour (58) the Falselight, a flood basin over the whole
+  arena, five dormant minions.
 
 NPC placements (`npc`): Lanternrest has Wick by the shrine, Hask / Odile / Bran beside their
 stations, and spots for Tamsin, Fen, Nell and Mott that fill as the story goes; Tamsin waits in
