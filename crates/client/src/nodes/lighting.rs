@@ -157,6 +157,8 @@ pub enum BossLight {
     Kiln,
     /// The Falselight's lime-gold lamp over black water.
     Beacon,
+    /// The Counterpoise's star-white eye over the dusk.
+    Scales,
 }
 
 /// Mood of the scene on top of the biome ambient (boss phases).
@@ -288,6 +290,14 @@ fn mood_tint(m: Mood, t: f32) -> Color {
                     0.95 - 0.07 * p + pulse,
                     1.0 - 0.02 * p + pulse,
                     0.92 - 0.07 * p,
+                    1.0,
+                )
+            } else if light == BossLight::Scales {
+                // The dusk deepens to plum around the eye.
+                Color::from_rgba(
+                    0.99 - 0.02 * p + pulse,
+                    0.95 - 0.05 * p + pulse,
+                    1.03 - 0.01 * p + pulse,
                     1.0,
                 )
             } else if light == BossLight::Kiln {

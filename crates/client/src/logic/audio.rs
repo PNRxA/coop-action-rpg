@@ -536,6 +536,8 @@ pub enum Track {
     Boss3,
     /// The fourth boss's own theme (the Falselight).
     Boss4,
+    /// The fifth boss's own theme (the Counterpoise).
+    Boss5,
 }
 
 impl Track {
@@ -548,6 +550,7 @@ impl Track {
             Track::Boss2 => "boss_kilnwraith",
             Track::Boss3 => "boss_soughmother",
             Track::Boss4 => "boss_falselight",
+            Track::Boss5 => "boss_counterpoise",
         }
     }
 

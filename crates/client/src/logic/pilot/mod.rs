@@ -109,6 +109,12 @@ pub enum Threat {
     Beam(f32),
     /// A body bowling along the floor at this speed (px/s, signed): hop it as it comes.
     Roll(f32),
+    /// Something comes down on this spot, this far to either side: be somewhere else.
+    Mark(V2, f32),
+    /// Bursts all round it, this far: step out.
+    Ring(f32),
+    /// Nothing to answer yet.
+    Wait,
 }
 
 /// A foe as the pilot sees it.
@@ -149,6 +155,8 @@ pub struct Foe {
     pub wind_left: f32,
     /// Singing a healing song that a hit breaks.
     pub chanting: bool,
+    /// Its open weak spot (the Counterpoise's eye while the arena is tipped).
+    pub eye: Option<V2>,
     /// In hiding (up on the ceiling, posing as a lantern): nobody shoots at it yet.
     pub hidden: bool,
 }
@@ -345,6 +353,8 @@ pub struct Pilot {
     dodge_jump: bool,
     /// Running in under a beam: (the lamp's x, seconds left of it).
     under: Option<(f32, f32)>,
+    /// Getting off a marked spot or out of a ring, and staying out: (x, how far, seconds left).
+    leave: Option<(f32, f32, f32)>,
     /// Foes whose current telegraph was already judged (no second roll for the same one).
     judged: Vec<u32>,
     /// Shots noticed: (key, first seen, dodge decided: `None` until it threatens us).
@@ -398,6 +408,7 @@ impl Pilot {
             dodge: None,
             dodge_jump: false,
             under: None,
+            leave: None,
             judged: Vec::new(),
             shots_seen: Vec::new(),
             sidestep: None,
@@ -488,6 +499,7 @@ impl Pilot {
             self.reset_route();
             self.dodge = None;
             self.under = None;
+            self.leave = None;
             self.last = k;
             return k;
         }
@@ -563,12 +575,42 @@ impl Pilot {
                 return self.finish(k);
             }
         }
+        // Off the marked spot, out of the ring, until it is over.
+        if let Some((x, r, t)) = &mut self.leave {
+            *t -= dt;
+            let (x, r, left) = (*x, *r, *t);
+            if left <= 0.0 {
+                self.leave = None;
+            } else {
+                let d = v.feet.x - x;
+                if d.abs() < r {
+                    let out = if d.abs() > 1.0 {
+                        d.signum()
+                    } else {
+                        f32::from(v.facing)
+                    };
+                    k.x(out);
+                    // On foot it wouldn't get there: dash.
+                    k.dash = !o.no_attack && !self.last.dash && (r - d.abs()) / 105.0 > left - 0.25;
+                }
+                if v.on_floor || k.left || k.right {
+                    self.mover.hop = None;
+                    self.keep_draw(v, &mut k);
+                    return self.finish(k);
+                }
+            }
+        }
         // Telegraphs in reach: dodge some of them.
         for f in &foes {
             let level = (f.feet.y - v.feet.y).abs() < 40.0;
             let gap = (f.center.x - v.feet.x).abs();
             let near = match f.threat {
                 Threat::Beam(_) => true,
+                Threat::Wait => false,
+                Threat::Mark(p, r) => {
+                    (p.x - v.feet.x).abs() < r + 6.0 && (p.y - v.feet.y).abs() < 90.0
+                }
+                Threat::Ring(r) => (f.center - v.feet + V2::new(0.0, 13.0)).length() < r + 12.0,
                 // Seconds until it is here, less what it moved since we saw it: time to jump?
                 Threat::Roll(sp) if !f.winding => {
                     let eta = (gap - f.half_w - 5.0) / sp.abs().max(1.0) - self.lag;
@@ -582,7 +624,8 @@ impl Pilot {
                         && (f.feet.y - v.feet.y).abs() < 40.0 + (f.center.y - f.feet.y).abs() * 0.5
                 }
             };
-            let act = f.winding || matches!(f.threat, Threat::Roll(_));
+            // (Someone already in the air towards a mark still comes down on it.)
+            let act = f.winding || matches!(f.threat, Threat::Roll(_) | Threat::Mark(..));
             if act && near {
                 if !self.judged.contains(&f.id) {
                     self.judged.push(f.id);
@@ -597,6 +640,15 @@ impl Pilot {
                         let left = (f.wind_left - self.lag).max(0.0);
                         match f.threat {
                             Threat::Beam(x) => self.under = Some((x, left + 1.9)),
+                            Threat::Mark(p, r) => {
+                                self.stats.dodges += 1;
+                                self.leave = Some((p.x, r + 9.0, left + 0.55));
+                            }
+                            Threat::Ring(r) => {
+                                self.stats.dodges += 1;
+                                self.leave = Some((f.center.x, r + 10.0, left + 0.4));
+                            }
+                            Threat::Wait => {}
                             // Up just before the oar comes round.
                             Threat::Low => {
                                 self.dodge = Some(((left - 0.1).max(0.0), 0.0));
@@ -731,7 +783,7 @@ impl Pilot {
             if p.step(step, &[]) == super::projectile::Step::Expired {
                 return None;
             }
-            if p.live() && p.rect().intersects(&me) {
+            if p.live() && p.touches(&me) {
                 return Some(i as f32 * step);
             }
         }
@@ -960,6 +1012,74 @@ impl Pilot {
                 // Don't walk into it while it crouches.
                 f.winding.then_some(k)
             }
+            // Out from under the hauled-up pan (its waves are shots like any other).
+            AttackId::Pan => {
+                let Threat::Mark(p, r) = f.threat else {
+                    return None;
+                };
+                let d = v.feet.x - p.x;
+                if d.abs() >= r + 9.0 {
+                    return None;
+                }
+                k.x(if d.abs() > 1.0 {
+                    d.signum()
+                } else {
+                    -dx.signum()
+                });
+                Some(k)
+            }
+            // The low sweep: over it, or be behind.
+            AttackId::Swing => {
+                let front = f32::from(f.facing) * dx < 0.0 && dx.abs() < 104.0;
+                if !front {
+                    return None;
+                }
+                if f.winding && f.mode_left < 0.14 && v.on_floor && !self.last.jump {
+                    k.jump = true;
+                    self.stats.dodges += 1;
+                    return Some(k);
+                }
+                if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
+                    k.jump = true;
+                    return Some(k);
+                }
+                // Keep swinging at it until it is time.
+                (f.winding && f.mode_left < 0.3).then_some(k)
+            }
+            // Spinning at us: over it as it comes.
+            AttackId::Whirl => {
+                let Threat::Roll(speed) = f.threat else {
+                    return None;
+                };
+                let coming = speed * dx < 0.0;
+                if f.winding || !coming {
+                    return None;
+                }
+                let eta = gap / speed.abs().max(1.0);
+                if eta < 0.15 && v.on_floor && !self.last.jump {
+                    k.jump = true;
+                    self.stats.dodges += 1;
+                    return Some(k);
+                }
+                if !v.on_floor && self.last.jump && v.vel.y < 0.0 {
+                    k.jump = true;
+                    return Some(k);
+                }
+                (eta < 0.6).then_some(k)
+            }
+            // The arena tips: to the light side (away from the low pan, which it faces), and up
+            // at the open eye. (With a ranged weapon any side does.)
+            AttackId::Tip => {
+                if v.ranged.is_some() {
+                    return None;
+                }
+                let light = -f32::from(f.facing);
+                if -dx * light < 14.0 {
+                    k.x(light);
+                    return Some(k);
+                }
+                self.strike_eye(v, f, light)
+            }
             // A dive onto a marked spot, a slam around its fists: away from the spot.
             // (Through the blow too: walking back in as it lands meets the shockwaves where
             // they rise.)
@@ -984,6 +1104,31 @@ impl Pilot {
             }
             _ => None,
         }
+    }
+
+    /// From the light side: under the eye, up, and slash at it all the way.
+    fn strike_eye(&mut self, v: &View, f: &Foe, light: f32) -> Option<Keys> {
+        let eye = f.eye?;
+        let mut k = Keys::default();
+        let dx = eye.x - v.feet.x;
+        // A place just beside the pillar.
+        let to = f.center.x + light * 20.0 - v.feet.x;
+        if to.abs() > 6.0 {
+            k.x(to.signum());
+        }
+        let up = v.feet.y - eye.y;
+        if v.on_floor {
+            k.jump = to.abs() < 24.0 && !self.last.jump;
+        } else {
+            k.jump = self.last.jump && v.vel.y < 0.0;
+        }
+        // (An up-slash reaches from 28 px over the feet to a blade's length further.)
+        if dx.abs() < 26.0 && (24.0..30.0 + v.reach + 10.0).contains(&up) && self.swing_t <= 0.0 {
+            k.up = true;
+            k.attack = !v.swinging;
+            self.swing();
+        }
+        Some(k)
     }
 
     fn merge_move(mut k: Keys, m: Keys) -> Keys {

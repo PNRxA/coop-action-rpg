@@ -356,6 +356,105 @@
       "ground": true,
       "pierce": true,
       "knock": 1.4
+    },
+    {
+      "id": 25,
+      "key": "thud_wave",
+      "sprite": "thudkin_wave",
+      "size": [
+        16,
+        11
+      ],
+      "gravity": 0.0,
+      "damage": 5,
+      "life": 0.45,
+      "strikable": false,
+      "ground": true,
+      "pierce": true
+    },
+    {
+      "id": 26,
+      "key": "glint_bolt",
+      "sprite": "glintwing_bolt",
+      "size": [
+        9,
+        7
+      ],
+      "gravity": 0.0,
+      "damage": 8,
+      "life": 1.5,
+      "strikable": true
+    },
+    {
+      "id": 27,
+      "key": "press_ring",
+      "sprite": "lodehulk_ring",
+      "size": [
+        128,
+        128
+      ],
+      "gravity": 0.0,
+      "damage": 9,
+      "life": 0.34,
+      "strikable": false,
+      "pierce": true,
+      "knock": 1.6,
+      "round": true
+    },
+    {
+      "id": 28,
+      "key": "assay_weight",
+      "sprite": "assayer_weight",
+      "size": [
+        12,
+        12
+      ],
+      "gravity": 420.0,
+      "damage": 8,
+      "life": 4.0,
+      "strikable": true
+    },
+    {
+      "id": 29,
+      "key": "pan_wave",
+      "sprite": "counterpoise_wave",
+      "size": [
+        18,
+        12
+      ],
+      "gravity": 0.0,
+      "damage": 2,
+      "life": 3.4,
+      "strikable": false,
+      "ground": true,
+      "pierce": true,
+      "knock": 1.3
+    },
+    {
+      "id": 30,
+      "key": "counterweight",
+      "sprite": "counterpoise_weight",
+      "size": [
+        14,
+        14
+      ],
+      "gravity": 300.0,
+      "damage": 2,
+      "life": 5.0,
+      "strikable": true
+    },
+    {
+      "id": 31,
+      "key": "plumb_fall",
+      "sprite": "counterpoise_plumb",
+      "size": [
+        12,
+        24
+      ],
+      "gravity": 520.0,
+      "damage": 3,
+      "life": 4.0,
+      "strikable": false
     }
   ],
   "kinds": [
@@ -2024,81 +2123,99 @@
     {
       "id": 26,
       "key": "thudkin",
-      "aliases": [],
+      "aliases": [
+        "leaper"
+      ],
       "name": "Thudkin",
-      "archetype": "crawler",
-      "sprite": "shellgrub",
+      "archetype": "leaper",
+      "sprite": "thudkin",
       "size": [
         22,
         22
       ],
       "sprite_feet": [
-        16,
-        31
+        20,
+        39
       ],
-      "hp": 120,
+      "hp": 112,
       "contact": 4,
       "attack": 8,
-      "xp": 40,
-      "speed": 30.0,
-      "chase_speed": 55.0,
-      "aggro": 110.0,
+      "knockback": 1.4,
+      "xp": 42,
+      "speed": 22.0,
+      "chase_speed": 40.0,
+      "aggro": 170.0,
       "sounds": {
-        "attack": "flyer_dive_attack",
-        "death": "crawler_died",
-        "idle": "crawler_idle"
+        "attack": "thudkin_windup",
+        "death": "thudkin_death"
       },
       "ai": {
-        "windup": 0.38,
-        "lunge_time": 0.2,
-        "lunge_speed": 170.0,
-        "cooldown": 1.6,
-        "range": 44.0,
+        "windup": 0.6,
+        "cooldown": 1.3,
+        "range": 128.0,
+        "arc": 44.0,
+        "recover_time": 1.35,
+        "stun_damage_mul": 1.3,
+        "projectile": 25,
+        "shove_speed": 130.0,
+        "patrol_radius": 40.0,
         "rouse": {
-          "leap": 72.0
+          "range": 230.0,
+          "haste": 2.4,
+          "leap": 96.0
         }
       }
     },
     {
       "id": 27,
       "key": "glintwing",
-      "aliases": [],
+      "aliases": [
+        "sniper"
+      ],
       "name": "Glintwing",
-      "archetype": "flyer",
-      "sprite": "gloam_moth",
+      "archetype": "sniper",
+      "sprite": "glintwing",
       "size": [
         22,
         14
       ],
       "sprite_feet": [
-        18,
-        24
+        24,
+        31
       ],
-      "hp": 84,
+      "hp": 80,
       "contact": 3,
-      "attack": 8,
-      "xp": 40,
+      "attack": 7,
+      "xp": 42,
       "speed": 26.0,
-      "chase_speed": 40.0,
-      "aggro": 130.0,
+      "chase_speed": 62.0,
+      "aggro": 250.0,
       "sounds": {
-        "attack": "flyer_dive_attack",
-        "death": "crawler_died",
-        "idle": "flyer_flap"
+        "attack": "glintwing_aim",
+        "death": "glintwing_death"
       },
       "ai": {
-        "windup": 0.5,
-        "cooldown": 2.2,
-        "hover_height": 46.0,
-        "hover_amp": 6.0,
-        "patrol_radius": 40.0,
-        "dive_speed": 230.0,
-        "dive_time": 0.9,
-        "recover_time": 1.1,
-        "rise_speed": 55.0,
+        "windup": 0.95,
+        "cooldown": 1.7,
+        "range": 250.0,
+        "keep_away": 88.0,
+        "attack_time": 0.25,
+        "recover_time": 2.4,
+        "bolt_speed": 400.0,
+        "projectile": 26,
+        "muzzle": [
+          15,
+          -7
+        ],
+        "hover_height": 76.0,
+        "hover_amp": 5.0,
+        "patrol_radius": 26.0,
+        "rise_speed": 60.0,
+        "sink_speed": 95.0,
         "rouse": {
           "height": 460.0,
-          "haste": 3.0,
+          "range": 440.0,
+          "haste": 2.0,
           "cover": 100
         }
       }
@@ -2106,125 +2223,156 @@
     {
       "id": 28,
       "key": "lacuna",
-      "aliases": [],
+      "aliases": [
+        "blinker"
+      ],
       "name": "Lacuna",
-      "archetype": "crawler",
-      "sprite": "shellgrub",
+      "archetype": "blinker",
+      "sprite": "lacuna",
       "size": [
         14,
         34
       ],
       "sprite_feet": [
-        16,
-        31
+        18,
+        47
       ],
-      "hp": 118,
+      "hp": 112,
       "contact": 3,
       "attack": 9,
-      "xp": 46,
-      "speed": 30.0,
-      "chase_speed": 55.0,
-      "aggro": 110.0,
+      "knockback": 1.2,
+      "xp": 48,
+      "speed": 20.0,
+      "chase_speed": 36.0,
+      "aggro": 200.0,
       "sounds": {
-        "attack": "flyer_dive_attack",
-        "death": "crawler_died",
-        "idle": "crawler_idle"
+        "attack": "lacuna_reave",
+        "death": "lacuna_death",
+        "attacks": {
+          "step": "lacuna_fade",
+          "reave": "lacuna_reave"
+        }
       },
       "ai": {
-        "windup": 0.38,
-        "lunge_time": 0.2,
-        "lunge_speed": 170.0,
-        "cooldown": 1.6,
-        "range": 44.0,
+        "windup": 0.55,
+        "step_windup": 0.65,
+        "step_time": 0.34,
+        "step_beside": 26.0,
+        "steps": 1,
+        "cooldown": 1.2,
+        "range": 30.0,
+        "keep_away": 70.0,
+        "attack_time": 0.2,
+        "recover_time": 1.5,
+        "stun_damage_mul": 1.3,
+        "strike": [
+          0,
+          -34,
+          32,
+          34
+        ],
+        "patrol_radius": 36.0,
         "rouse": {
-          "leap": 72.0
+          "height": 460.0,
+          "range": 460.0,
+          "haste": 2.0
         }
       }
     },
     {
       "id": 29,
       "key": "lintelhob",
-      "aliases": [],
+      "aliases": [
+        "bearer"
+      ],
       "name": "Lintelhob",
-      "archetype": "guard",
-      "sprite": "anvilback",
+      "archetype": "bearer",
+      "sprite": "lintelhob",
       "size": [
         28,
         26
       ],
       "sprite_feet": [
-        24,
+        22,
         47
       ],
       "hp": 150,
       "contact": 4,
       "attack": 9,
-      "knockback": 1.8,
-      "xp": 48,
+      "knockback": 2.0,
+      "xp": 50,
       "speed": 18.0,
-      "chase_speed": 26.0,
-      "aggro": 150.0,
+      "chase_speed": 34.0,
+      "aggro": 160.0,
       "poise": true,
       "loot_rolls": 2,
       "sounds": {
-        "attack": "bulwark_bash",
-        "death": "crawler_died",
-        "block": "bulwark_block"
+        "attack": "lintelhob_butt",
+        "death": "lintelhob_death",
+        "block": "lintelhob_clang"
       },
       "ai": {
-        "windup": 0.55,
-        "cooldown": 1.6,
-        "range": 40.0,
-        "bash_speed": 170.0,
-        "bash_time": 0.28,
-        "recover_time": 0.85,
-        "turn_time": 0.65,
-        "patrol_radius": 60.0,
+        "windup": 0.6,
+        "cooldown": 1.1,
+        "range": 34.0,
+        "bash_speed": 80.0,
+        "bash_time": 0.22,
+        "recover_time": 1.4,
+        "turn_time": 0.4,
+        "strike": [
+          4,
+          -22,
+          30,
+          22
+        ],
+        "patrol_radius": 50.0,
         "rouse": {
-          "haste": 2.2
+          "haste": 2.4
         }
       }
     },
     {
       "id": 30,
       "key": "lodehulk",
-      "aliases": [],
+      "aliases": [
+        "crusher"
+      ],
       "name": "Lodehulk",
-      "archetype": "brute",
-      "sprite": "stonehorn",
+      "archetype": "crusher",
+      "sprite": "lodehulk",
       "size": [
         32,
         42
       ],
       "sprite_feet": [
-        25,
-        47
+        32,
+        63
       ],
-      "hp": 220,
-      "contact": 4,
+      "hp": 215,
+      "contact": 5,
       "attack": 9,
-      "knockback": 1.9,
-      "xp": 58,
-      "speed": 24.0,
-      "chase_speed": 24.0,
+      "knockback": 1.6,
+      "xp": 62,
+      "speed": 16.0,
+      "chase_speed": 30.0,
       "aggro": 170.0,
       "poise": true,
       "loot_rolls": 2,
       "sounds": {
-        "attack": "boss_roar",
-        "death": "crawler_died"
+        "attack": "lodehulk_lift",
+        "death": "lodehulk_death"
       },
       "ai": {
-        "windup": 0.7,
-        "cooldown": 1.8,
-        "charge_speed": 230.0,
-        "charge_time": 1.6,
-        "stun_time": 2.0,
-        "skid_time": 0.5,
-        "stun_damage_mul": 1.5,
-        "patrol_radius": 70.0,
+        "windup": 0.85,
+        "cooldown": 1.5,
+        "range": 50.0,
+        "heft": 60.0,
+        "attack_time": 0.34,
+        "recover_time": 1.6,
+        "projectile": 27,
+        "patrol_radius": 40.0,
         "rouse": {
-          "haste": 2.5
+          "haste": 2.8
         }
       }
     },
@@ -2233,36 +2381,38 @@
       "key": "splicer",
       "aliases": [],
       "name": "Splicer",
-      "archetype": "crawler",
-      "sprite": "shellgrub",
+      "archetype": "splicer",
+      "sprite": "splicer",
       "size": [
         16,
         22
       ],
       "sprite_feet": [
-        16,
-        31
+        18,
+        39
       ],
-      "hp": 84,
+      "hp": 78,
       "contact": 2,
       "attack": 4,
       "xp": 46,
-      "speed": 30.0,
-      "chase_speed": 55.0,
-      "aggro": 110.0,
+      "speed": 20.0,
+      "chase_speed": 48.0,
+      "aggro": 200.0,
       "sounds": {
-        "attack": "flyer_dive_attack",
-        "death": "crawler_died",
-        "idle": "crawler_idle"
+        "attack": "splicer_tie",
+        "death": "splicer_death"
       },
       "ai": {
-        "windup": 0.38,
-        "lunge_time": 0.2,
-        "lunge_speed": 170.0,
-        "cooldown": 1.6,
-        "range": 44.0,
+        "windup": 0.7,
+        "cooldown": 3.5,
+        "attack_time": 0.3,
+        "recover_time": 1.4,
+        "link_range": 130.0,
+        "snap_range": 180.0,
+        "keep_away": 84.0,
+        "patrol_radius": 34.0,
         "rouse": {
-          "leap": 72.0
+          "height": 260.0
         }
       }
     },
@@ -2271,8 +2421,8 @@
       "key": "assayer",
       "aliases": [],
       "name": "The Assayer",
-      "archetype": "duelist",
-      "sprite": "oarsman",
+      "archetype": "blinker",
+      "sprite": "assayer",
       "size": [
         18,
         40
@@ -2281,61 +2431,72 @@
         26,
         63
       ],
-      "hp": 165,
+      "hp": 162,
+      "shot_pct": 60,
       "contact": 4,
       "attack": 9,
       "knockback": 1.4,
-      "xp": 78,
+      "xp": 80,
       "speed": 18.0,
-      "chase_speed": 44.0,
-      "aggro": 180.0,
+      "chase_speed": 42.0,
+      "aggro": 250.0,
       "poise": true,
-      "loot_rolls": 2,
+      "loot_rolls": 4,
       "sounds": {
-        "attack": "oar_sweep",
-        "death": "oarsman_death",
+        "attack": "lacuna_reave",
+        "death": "assayer_death",
         "attacks": {
-          "sweep": "oar_sweep",
-          "overhead": "oar_smash"
+          "step": "assayer_step",
+          "reave": "lacuna_reave",
+          "throw": "assayer_throw"
         }
       },
       "ai": {
         "windup": 0.55,
-        "over_windup": 0.7,
-        "cooldown": 1.1,
-        "combo_gap": 0.35,
-        "attack_time": 0.22,
-        "recover_time": 1.5,
-        "range": 78.0,
-        "sweep_range": 38.0,
-        "over_range": 68.0,
+        "step_windup": 0.6,
+        "step_time": 0.34,
+        "step_beside": 28.0,
+        "steps": 2,
+        "throw_windup": 0.65,
+        "throw_range": 230.0,
+        "cooldown": 1.0,
+        "range": 36.0,
+        "keep_away": 78.0,
+        "attack_time": 0.2,
+        "recover_time": 1.4,
+        "stun_damage_mul": 1.3,
         "strike": [
-          -6,
-          -14,
-          45,
-          14
+          0,
+          -40,
+          38,
+          40
         ],
-        "strike_over": [
-          4,
-          -46,
-          36,
-          46
+        "lamp": 28,
+        "pace": 170.0,
+        "flight_min": 0.6,
+        "flight_max": 1.2,
+        "muzzle": [
+          16,
+          -32
         ],
-        "projectile": 19,
-        "shove_speed": 140.0,
-        "patrol_radius": 44.0,
+        "patrol_radius": 40.0,
         "rouse": {
-          "haste": 2.2
+          "height": 460.0,
+          "range": 460.0,
+          "haste": 2.0,
+          "cover": 100
         }
       }
     },
     {
       "id": 33,
       "key": "counterpoise",
-      "aliases": [],
+      "aliases": [
+        "scales"
+      ],
       "name": "The Counterpoise",
       "archetype": "boss",
-      "sprite": "falselight",
+      "sprite": "counterpoise",
       "size": [
         56,
         84
@@ -2352,44 +2513,44 @@
       "knockback": 1.5,
       "xp": 860,
       "respawn": 30.0,
-      "speed": 34.0,
-      "chase_speed": 34.0,
+      "speed": 30.0,
+      "chase_speed": 30.0,
       "aggro": 500.0,
       "poise": true,
       "loot_rolls": 8,
       "sounds": {
-        "attack": "false_pincer",
-        "death": "false_death",
-        "roar": "false_roar",
+        "attack": "poise_pan",
+        "death": "poise_death",
+        "roar": "poise_roar",
         "attacks": {
-          "pincer": "false_pincer",
-          "beam": "false_beam",
-          "barnacles": "false_barnacles",
-          "surge": "false_surge",
-          "scuttle": "false_scuttle",
-          "flares": "false_flares",
-          "summon": "false_roar"
+          "pan": "poise_pan",
+          "swing": "poise_swing",
+          "tip": "poise_tip",
+          "weights": "poise_heave",
+          "summon": "poise_roar",
+          "plumbfall": "poise_heave",
+          "whirl": "poise_whirl"
         }
       },
       "ai": {
-        "cooldown": 1.35,
+        "cooldown": 1.3,
         "muzzle": [
-          -14,
+          4,
           -66
         ],
         "rouse": {
           "secs": 8.0,
           "patience": 2.5,
           "haste": 2.0,
-          "height": 110.0,
+          "height": 40.0,
           "swap": {
-            "pincer": "flares",
-            "beam": "flares",
-            "scuttle": "flares"
+            "pan": "plumbfall",
+            "swing": "plumbfall",
+            "whirl": "plumbfall"
           }
         },
         "boss": {
-          "style": "beacon",
+          "style": "scales",
           "trigger_range": 280.0,
           "intro_time": 2.8,
           "phase_thresholds": [
@@ -2409,129 +2570,124 @@
           "stagger_damage_mul": 1.5,
           "reset_after": 3.5,
           "cooldown_per_player": 0.07,
-          "arena_half": 300.0,
-          "near": 70.0,
-          "lamp": [
-            [
-              -21,
-              -121
-            ],
-            [
-              -28,
-              -120
-            ],
-            [
-              8,
-              -113
-            ]
-          ],
-          "lamp_beam": [
-            [
-              14,
-              -107
-            ],
-            [
-              14,
-              -107
-            ],
-            [
-              27,
-              -100
-            ]
-          ],
-          "lamp_surge": [
-            [
-              -15,
-              -106
-            ],
-            [
-              -22,
-              -106
-            ],
-            [
-              -6,
-              -94
-            ]
-          ],
-          "lamp_rest": [
-            -19,
-            -91
-          ],
-          "pincer_windup": 0.65,
-          "pincer_time": 0.4,
-          "pincer_speed": 220.0,
-          "pincer_range": 130.0,
-          "pincer_box": [
-            20,
-            -54,
-            62,
-            50
-          ],
-          "beam_windup": 1.05,
-          "beam_time": 1.2,
-          "beam_arc": [
-            0.3,
-            0.36,
-            0.42
-          ],
-          "beam_count": [
-            1,
-            1,
-            2
-          ],
-          "beam_half": 6.0,
-          "beam_damage": 2,
-          "barnacle_windup": 0.65,
-          "barnacle_count": [
-            3,
-            4,
-            5
-          ],
-          "barnacle_gap": 0.26,
+          "arena_half": 344.0,
+          "near": 60.0,
+          "wave_speed": 165.0,
           "orb_pace": 150.0,
-          "surge_windup": 1.0,
-          "surge_rise": 1.3,
-          "surge_hold": 5.0,
-          "surge_ebb": 1.3,
-          "wave_speed": 150.0,
           "summon_windup": 0.9,
           "summon_count": [
             0,
             1,
             2
           ],
-          "scuttle_windup": 0.65,
-          "scuttle_speed": 270.0,
-          "flare_windup": 0.7,
-          "flare_count": 3,
+          "pan_windup": 0.85,
+          "pan_time": 0.45,
+          "pan_impact": 0.08,
+          "pan_live": 0.14,
+          "pan_at": 67.0,
+          "pan_box": [
+            46,
+            -36,
+            42,
+            36
+          ],
+          "pan_drops": [
+            1,
+            1,
+            2
+          ],
+          "swing_windup": 0.7,
+          "swing_time": 0.4,
+          "swing_live": 0.25,
+          "swing_box": [
+            8,
+            -28,
+            82,
+            28
+          ],
+          "swing_range": 92.0,
+          "tip_windup": 1.3,
+          "tip_rise": 0.9,
+          "tip_hold": 5.0,
+          "tip_level": 0.9,
+          "weight_windup": 0.65,
+          "weight_count": [
+            3,
+            4,
+            5
+          ],
+          "weight_gap": 0.28,
+          "plumb_windup": 0.75,
+          "plumb_count": 3,
           "shard_delay": 1.0,
           "shard_spread": 46.0,
           "shard_height": 170.0,
+          "whirl_windup": 0.7,
+          "whirl_speed": 300.0,
+          "eye": [
+            [
+              -1,
+              -97
+            ],
+            [
+              -1,
+              -97
+            ],
+            [
+              -1,
+              -99
+            ]
+          ],
+          "eye_tip": [
+            [
+              5,
+              -98
+            ],
+            [
+              5,
+              -98
+            ],
+            [
+              5,
+              -98
+            ]
+          ],
+          "eye_whirl": [
+            0,
+            -30
+          ],
+          "eye_rest": [
+            0,
+            -82
+          ],
+          "eye_pct": 160,
           "patterns": [
             [
-              "beam",
-              "barnacles",
-              "pincer",
-              "surge",
-              "pincer"
+              "pan",
+              "swing",
+              "weights",
+              "tip",
+              "pan",
+              "swing"
             ],
             [
-              "pincer",
-              "beam",
+              "swing",
+              "pan",
               "summon",
-              "barnacles",
-              "surge",
-              "beam"
+              "weights",
+              "tip",
+              "plumbfall",
+              "pan"
             ],
             [
-              "scuttle",
-              "flares",
-              "beam",
-              "pincer",
+              "whirl",
+              "pan",
+              "plumbfall",
+              "tip",
+              "swing",
+              "whirl",
               "summon",
-              "surge",
-              "scuttle",
-              "barnacles"
+              "weights"
             ]
           ]
         }
