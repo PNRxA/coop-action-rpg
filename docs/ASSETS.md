@@ -169,13 +169,13 @@ fall back to the table above. Names must match the table.
   `run`, `crouch`, `dash`, `rise`, `dive`, `perch`, `cast`, `roar`, `hurt`, `death`; fx
   `kilnwraith_bolt`, `kilnwraith_flame` (ground: `shockwave`)). Each has a bright accent
   (amber eyes, ember cores) to read against dark foundry rock.
-- Act 4 (`tools/artgen/enemies4.py`): `galeshrike` (48x48: `glide`, `windup`, `rake`,
+- Act 4 (one module per kind in `tools/artgen/redraw/`): `galeshrike` (48x48: `glide`, `windup`, `rake`,
   `recover`, `hurt`, `death`), `reelhook` (40x40: `idle`, `walk`, `windup`, `reel`, `snap_windup`,
   `bite`, `recover`, `hurt`, `death`; fx `reelhook_hook`), `cairnwarden` (48x48: `idle`, `walk`,
   `windup`, `shove`, `recover`, `hurt`, `death`; fx `cairnwarden_gust` (ground: `roll`)),
   `hushpiper` (40x40: `idle`, `walk`, `play`, `hush`, `recover`, `hurt`, `death`), `hushmote`
   (16x16: `fly`, `windup`, `dart`, `hurt`, `death`), `soughmother` (160x160 boss, anchor (76,
-  104), a **packed** sheet (`enemies4.PACKED`: frames row-major in 6 columns, animations carry
+  104), a **packed** sheet (frames row-major in 6 columns, animations carry
   `col` and may wrap rows): per phase (`_2`, `_3` suffixes for phases 2 and 3: whole; torn wings
   and a cracked back; shredded wings, a split belly on a blazing core, orbiting shards) `glide`,
   `bank` / `swoop`, `draw` / `inhale`, `rear` / `beat`, `gather` / `cast` (each attack's telegraph
@@ -223,12 +223,12 @@ fall back to the table above. Names must match the table.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black iron with brass edging and ember glints; decorations re-drawn as ash tufts, chains,
   slag lumps, furnace lamps, slag puddles, ember crystals, drip pipes, broken cogs), `gale` (the
-  Galewell: pale wind-carved sandstone in undulating layers under a frosted sage lip, a deep
-  slate-blue back wall; decorations as wind-bent grass, prayer-flag strings, polished pebbles,
+  Galewell: plum-grey rock under a bone slab with a frosted sage lip, wind-cut beds at the sides, a dark
+  teal back wall; decorations as wind-bent grass, prayer-flag strings, cap rocks,
   teal wind-chime lanterns, rose lichen, wind-glass, frayed ropes, a bird skull; backdrop
-  `gale_bg_*` (a cold sky-glow, distant spires, arches and rope bridges hung with flags, frayed
-  overhangs) and props `gust_vane`, `gust_streak`, `updraft_grate`, `updraft_column`,
-  `sounding_well`, `windbanner`, `chime_post`, `rope_post` from `tools/artgen/gale_art.py`). All four
+  `gale_bg_*` (a wind-carved shaft with daylight from far above, arches, spires, bell towers and rope
+  bridges; ink overhangs in front) and props `gust_vane`, `gust_streak`, `updraft_grate`, `updraft_column`,
+  `sounding_well`, `windbanner`, `chime_post`, `rope_post` from `tools/artgen/redraw/gale_props.py`). All four
   share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)

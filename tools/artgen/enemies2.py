@@ -1,4 +1,4 @@
-"""Helpers and ramps the act 3 and act 4 enemies still share (enemies3.py, enemies4.py): dissolve,
+"""Helpers and ramps the old act 3 enemies use (enemies3.py): dissolve,
 shift. The first biome's enemies are in redraw/; this file goes when the last old kind does."""
 from __future__ import annotations
 

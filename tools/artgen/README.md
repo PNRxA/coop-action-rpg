@@ -37,7 +37,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `parts_extra.py` | round-2 variants (hair 5-10, faces 4-8, headgear 4-10, tops 4-10, bottoms 4-8, capes 3-5, weapons 4-8) + rarity/weapon metadata |
 | `cos_face.py`, `cos_hair.py`, `cos_wear.py`, `cos_head.py`, `cos_back.py`, `cos_weapons.py` | round-3 cosmetics: eyes / mouths / brows / body features, hairstyles, parametric tops / bottoms / headgear, back / hip / face accessories, weapon skins (dye channels, glow, patterns; see docs/COSMETICS.md) |
 | `companions_art.py`, `cos_catalog.py`, `cos_preview.py` | companion sheets; the cosmetics catalogue `godot/data/cosmetics.json` (sets, sources), thumbnails, badges, the hub mirror; contact sheets composed like the game |
-| `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; `enemies2.py` holds the helpers the old act 3 / 4 kinds share, `enemies3.py` / `enemies4.py` those kinds |
+| `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; `enemies2.py` holds the helpers of the old act 3 kinds, `enemies3.py` those kinds |
 | `tiles.py` | biome tilesets (`BIOMES`: ruins, crystal) - same atlas layout + JSON schema; add a biome = add a palette dict |
 | `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (ruins: `redraw/ruins_bg.py`) |
 | `props.py` | builds the prop sheets and `props.json`; still draws the merchant. Hub and ruins props are in `redraw/` |

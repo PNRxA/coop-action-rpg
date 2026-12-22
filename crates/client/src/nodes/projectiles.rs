@@ -162,12 +162,12 @@ impl ProjectileLayer {
                 s.sprite.set_modulate(Color::from_rgba8(170, 255, 200, 255));
             }
             node.add_child(&s.sprite);
-        } else if def.key == "blast" || def.key == "slam" {
+        } else if matches!(def.key.as_str(), "blast" | "slam" | "hush_pulse") {
             // Area hits: a ring (the fuse is the telegraph).
             let r = def.size[0] / 2.0;
             let mut c = circle(r, Color::from_rgba8(255, 120, 70, 70), 24);
+            c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
             if def.ground {
-                c.set_scale(Vector2::new(1.0, def.size[1] / def.size[0]));
                 c.set_position(Vector2::new(0.0, -def.size[1] / 2.0));
             }
             node.add_child(&c);

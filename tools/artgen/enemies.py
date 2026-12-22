@@ -76,24 +76,14 @@ def _clusters(mask):
     return out
 
 
-def _legacy(key, spec, packed):
+def _legacy(key, spec):
     """(sheet, manifest entry) of a kind drawn by its `ENEMIES` row function."""
     fn, anchor, name, kind = spec
     rows = fn()
     cell = rows[0][1][0].w
-    anims = {}
-    if packed:
-        # Packed: frames run row-major through `cols` columns, an animation may start
-        # mid-row (`col`) and wrap (the game indexes frames as row * columns + col + f).
-        cols = packed
-        i = 0
-        for an, frames, fps, loop in rows:
-            anims[an] = {"row": i // cols, "col": i % cols, "frames": len(frames), "fps": fps, "loop": loop}
-            i += len(frames)
-    else:
-        cols = max(len(fr) for _, fr, _, _ in rows)
-        for r, (an, frames, fps, loop) in enumerate(rows):
-            anims[an] = {"row": r, "frames": len(frames), "fps": fps, "loop": loop}
+    cols = max(len(fr) for _, fr, _, _ in rows)
+    anims = {an: {"row": r, "frames": len(frames), "fps": fps, "loop": loop}
+             for r, (an, frames, fps, loop) in enumerate(rows)}
     entry = {"name": name, "kind": kind, "sheet": f"res://assets/enemies/{key}.png",
              "cell": [cell, cell], "columns": cols, "anchor": anchor, "facing": "right", "animations": anims}
     return artkit.sheet_for(entry, {an: [p.rgba for p in fr] for an, fr, _, _ in rows}), entry
@@ -111,17 +101,13 @@ def _legacy_fx(key, spec):
 
 def build(out_root):
     import enemies3
-    import enemies4
     d = os.path.join(out_root, "enemies")
     os.makedirs(d, exist_ok=True)
 
     def save(img, key):
         Image.fromarray(img, "RGBA").save(os.path.join(d, f"{key}.png"))
 
-    old = {**enemies3.ENEMIES, **enemies4.ENEMIES}
-    meta = {**enemies3.META, **enemies4.META}
-    fx = {**enemies3.FX, **enemies4.FX}
-    packed = getattr(enemies4, "PACKED", {})
+    old, meta, fx = enemies3.ENEMIES, enemies3.META, enemies3.FX
     new = redraw.tables()
     frozen = layout.load()["enemies"]
     manifest = {}
@@ -130,7 +116,7 @@ def build(out_root):
             entry = {k: v for k, v in frozen[key].items() if k != "fx"}
             sheet = artkit.sheet_for(entry, new["ENEMIES"][key]())
         else:
-            sheet, entry = _legacy(key, old[key], packed.get(key))
+            sheet, entry = _legacy(key, old[key])
             entry.update(meta.get(key, {}))
         save(sheet, key)
         manifest[key] = entry
