@@ -77,6 +77,9 @@ pub(super) struct Combat {
     /// What the next `[combat] hurt` line names as the blow (a projectile kind, a touch and
     /// the attacker's mode): play-test logs, so the pilot's deaths can be read.
     pub(super) hurt_cause: &'static str,
+    /// Blows that landed on our character this session (enemy hits, shots, hazards; not
+    /// damage over time or the gloom): the lantern dims once per blow.
+    pub(super) blows: u32,
     /// Enemies whose kill rewards were just granted (entity -> session time): a second death
     /// report for the same enemy (e.g. around an authority hand-over) pays nothing.
     pub(super) rewarded: std::collections::HashMap<coop_protocol::EntityId, f32>,
@@ -146,6 +149,7 @@ impl Combat {
         let (run_fps, run_frames) = sheet.get("run").map_or((12.0, 6), |a| (a.fps, a.frames));
         Self {
             hurt_cause: "",
+            blows: 0,
             tuning,
             fx,
             camera,
@@ -642,6 +646,8 @@ impl Game {
         source: Option<EntityId>,
         knock: f32,
     ) -> bool {
+        // (Taken now: a blow that doesn't land must not name the next one.)
+        let cause = std::mem::take(&mut s.combat.hurt_cause);
         if !s.combat.vitals.is_alive()
             || !s.player.bind().alive()
             || self.rpg.peaceful
@@ -696,8 +702,13 @@ impl Game {
             hp,
             source,
         }));
+        s.combat.blows += 1;
         let by = source.map_or_else(|| "hazard".to_owned(), |e| format!("e={}", e.0));
-        let cause = std::mem::take(&mut s.combat.hurt_cause);
+        let cause = if cause.is_empty() && source.is_none() {
+            "hazard"
+        } else {
+            cause
+        };
         godot_print!("[combat] hurt by {by} dmg={dealt} hp={hp}/{max_hp} cause={cause}");
         // Barkhide: damage taken (and survived, or not).
         s.skills

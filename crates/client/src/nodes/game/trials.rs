@@ -153,6 +153,8 @@ pub(super) struct TrialSession {
     falls: u16,
     was_up: bool,
     last_hp: i32,
+    /// `Combat::blows` when last looked at (the bearer's hits dim the flame once each).
+    last_blows: u32,
     /// Where each player in the zone was last seen (a bearer who vanishes drops it there).
     last_seen: BTreeMap<PlayerId, V2>,
     /// A request waiting for the authority's state: (act, arg, seconds until a retry).
@@ -262,6 +264,7 @@ impl TrialSession {
             falls: 0,
             was_up: true,
             last_hp: 0,
+            last_blows: 0,
             last_seen: BTreeMap::new(),
             pending: None,
             gloom_t: 0.0,
@@ -1146,9 +1149,14 @@ impl Game {
                 self.trials_request(s, Act::Drop, 1);
             }
         }
-        if alive && s.trials.carrying(s.my_id) && hp < s.trials.last_hp && s.trials.was_up {
+        // One dim per blow: a burn's or poison's ticks and the gloom are not blows (counting
+        // every HP loss dimmed the flame four or five times per burning hit, so a carried
+        // lantern ended at its floor of 10 in every co-op run: defect 18).
+        let blows = s.combat.blows;
+        if alive && s.trials.carrying(s.my_id) && blows > s.trials.last_blows && s.trials.was_up {
             self.trials_request(s, Act::BearerHit, 0);
         }
+        s.trials.last_blows = blows;
         s.trials.was_up = alive;
         s.trials.last_hp = hp;
         if let Some(run) = &mut s.trials.run {
