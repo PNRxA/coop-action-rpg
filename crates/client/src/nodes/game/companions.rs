@@ -36,6 +36,7 @@ pub(super) struct CompanionSession {
     known: Option<BTreeSet<&'static str>>,
     known_t: f32,
     look_t: f32,
+    names_t: f32,
     /// Seconds until a petting counts again.
     pet_t: f32,
     /// Kills and harvests since the last rest that counted.
@@ -250,9 +251,11 @@ impl Game {
 
     pub(super) fn companions_tick(&mut self, s: &mut Session, dt: f32) {
         // Other players' companions: names go with their nameplates, or nothing at all.
-        let show = crate::nodes::prefs::others_companions();
-        for r in s.remotes.values_mut() {
-            r.bind_mut().companion_shown(show);
+        s.companions.names_t -= dt;
+        if s.companions.names_t <= 0.0 {
+            s.companions.names_t = 0.1;
+            let mine = s.player.bind().companion();
+            names_tick(mine, s.player.bind().feet(), s.remotes.values());
         }
         self.companion_news(s, dt);
         s.companions.pet_t = (s.companions.pet_t - dt).max(0.0);
@@ -599,5 +602,46 @@ impl Game {
         crate::nodes::companion::set_ground(&s.level);
         s.companions.fetching = None;
         s.companions.greet_t = 1.2;
+    }
+}
+
+/// Other players' companions: whether they show at all, and whose name does. A name goes with its
+/// owner's nameplate, and gives way to a nearer one it would run into (ours first).
+pub(super) fn names_tick<'a>(
+    mine: Option<Gd<Companion>>,
+    feet: V2,
+    others: impl Iterator<Item = &'a Gd<crate::nodes::remote_player::RemotePlayer>>,
+) {
+    let show = crate::nodes::prefs::others_companions();
+    let mut taken: Vec<(f32, f32, f32)> = Vec::new();
+    if let Some(c) = &mine {
+        taken.extend(c.bind().name_spot());
+    }
+    let mut rest: Vec<(f32, Gd<Companion>)> = Vec::new();
+    for r in others {
+        let r = r.bind();
+        let Some(mut c) = r.companion() else { continue };
+        let mut b = c.bind_mut();
+        b.set_wanted(show);
+        if !show || !r.plate_shown() {
+            b.set_named(false);
+            continue;
+        }
+        let d = (b.feet() - feet).length();
+        drop(b);
+        rest.push((d, c));
+    }
+    rest.sort_by(|a, b| a.0.total_cmp(&b.0));
+    for (_, mut c) in rest {
+        let spot = c.bind().name_spot();
+        let free = spot.is_some_and(|(x, y, w)| {
+            !taken
+                .iter()
+                .any(|(a, b, v)| (x - a).abs() < (w + v) / 2.0 + 3.0 && (y - b).abs() < 9.0)
+        });
+        if free {
+            taken.extend(spot);
+        }
+        c.bind_mut().set_named(free);
     }
 }
