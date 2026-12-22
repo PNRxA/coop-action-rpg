@@ -201,6 +201,37 @@ instead. Glow shapes are flat tones; halos are drawn by the engine.
 Determinism: use `artkit.sin` / `cos` / `polar` instead of `math`, `raster.hash01` instead of a
 random generator, sorted lists instead of sets, and round before comparing.
 
+## 13. Icons
+
+Every cell of `ui/icons.png` (16x16) is a hand-placed stamp drawn through `tools/artgen/icon_kit.py`;
+one module per family, `redraw/icons_*.py`. They are seen at 1x on a dark slot 20 px wide, forty
+at a time, so an icon is a *sign* first and a picture second.
+
+- **One thing, big, whole.** The body fills most of the middle 14x14 (long side 12-14 px); rows and
+  columns 0 and 15 belong to the ink ring. No scenes, no scattered bits, no second object unless
+  the pair is the sign (blade + drop = coating).
+- **The outline names the thing.** Two items of a family never share a silhouette with other
+  colours in it: another bottle, another fish, another cut of stone. Colour comes second (keep the
+  item's key colour: players know it).
+- **Light from the upper right**, always. Tools and weapons lie on the diagonal, grip lower left,
+  head upper right. Bottles, armour, plants stand upright.
+- **Tones**: 3-4 of a ramp plus at most one glint of 1-2 px. The edge pixels carry the icon on a
+  dark slot: on the shadow side use the ramp's tone 2 (tone 1 only here and there); tones 0 and 1
+  are for creases and holes *inside*. Things that are black by nature (soot, iron) get a lit rim.
+- Two to three materials. No dither, no speckle, no gradient of single-pixel stripes. Straight
+  diagonals step 1:1; curves change run length gradually.
+- **Ink** only around the whole and where two different things overlap.
+- **Backed icons** say what kind of thing they are by the plate: abilities a round medallion with
+  a lit rim, skills a square plate with an ember notch, tree nodes a small stud. The subject stays
+  inside the rim, about 9-10 px, in two bright materials at most, and contrasts with its plate.
+- **Status marks** (`status_*`) have no plate and are shown at 12x12 in the HUD (pixel rows and
+  columns 1, 5, 9 and 13 are dropped): nothing thinner than 2 px may matter.
+- State and kind never by hue alone: check the grey and colour-blind columns of the sheet.
+
+`python3 tools/artgen/icon_sheet.py out.png potion_ tonic_` shows old and new, silhouettes, every slot
+frame, grey, colour-blind and 12x12. `python3 tools/artgen/icon_check.py` looks for twins and lost
+edges; `verify.py` runs it.
+
 ## Checklist
 
 - [ ] Silhouette reads in black at 1x and in the game's darkest zone
