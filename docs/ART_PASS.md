@@ -58,11 +58,11 @@ them there (`scene.py hub`).
 <!-- inventory:begin -->
 | Group | Done | Of |
 | --- | --- | --- |
-| Tilesets | 3 | 4 |
-| Parallax | 9 | 12 |
-| Enemies | 9 | 14 |
-| Bosses | 2 | 3 |
-| Props | 44 | 54 |
+| Tilesets | 4 | 4 |
+| Parallax | 12 | 12 |
+| Enemies | 14 | 14 |
+| Bosses | 3 | 3 |
+| Props | 52 | 54 |
 | NPC sprites | 0 | 10 |
 | Portraits | 0 | 11 |
 | UI kit | 0 | 10 |
@@ -79,7 +79,7 @@ them there (`scene.py hub`).
 | --- | --- | --- | --- |
 | crystal_tiles | 64 tiles | **done** | caverns |
 | foundry_tiles | 64 tiles | **done** | cinderworks |
-| gale_tiles | 64 tiles | todo | galewell |
+| gale_tiles | 64 tiles | **done** | galewell |
 | ruins_tiles | 64 tiles | **done** | foundation |
 
 ### Parallax
@@ -95,9 +95,9 @@ them there (`scene.py hub`).
 | foundry_bg_far | 640x360 | **done** | cinderworks |
 | foundry_bg_mid | 640x360 | **done** | cinderworks |
 | foundry_bg_near | 640x360 | **done** | cinderworks |
-| gale_bg_far | 640x360 | todo | galewell |
-| gale_bg_mid | 640x360 | todo | galewell |
-| gale_bg_near | 640x360 | todo | galewell |
+| gale_bg_far | 640x360 | **done** | galewell |
+| gale_bg_mid | 640x360 | **done** | galewell |
+| gale_bg_near | 640x360 | **done** | galewell |
 
 ### Enemies
 
@@ -112,11 +112,11 @@ them there (`scene.py hub`).
 | slagworm | 25 frames | **done** | cinderworks |
 | cinderpot, cinderpot_bomb | 22 frames + 8 fx | **done** | cinderworks |
 | sparkmite | 13 frames | **done** | cinderworks |
-| galeshrike | 21 frames | todo | galewell |
-| reelhook, reelhook_hook | 29 frames + 4 fx | todo | galewell |
-| cairnwarden, cairnwarden_gust | 24 frames + 4 fx | todo | galewell |
-| hushpiper | 25 frames | todo | galewell |
-| hushmote | 13 frames | todo | galewell |
+| galeshrike | 21 frames | **done** | galewell |
+| reelhook, reelhook_hook | 29 frames + 4 fx | **done** | galewell |
+| cairnwarden, cairnwarden_gust | 24 frames + 4 fx | **done** | galewell |
+| hushpiper | 25 frames | **done** | galewell |
+| hushmote | 13 frames | **done** | galewell |
 
 ### Bosses
 
@@ -124,7 +124,7 @@ them there (`scene.py hub`).
 | --- | --- | --- | --- |
 | colossus, colossus_orb, colossus_slam_fx | 24 frames + 16 fx | **done** | foundation |
 | kilnwraith, kilnwraith_bolt, kilnwraith_flame | 43 frames + 12 fx | **done** | cinderworks |
-| soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | todo | galewell |
+| soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | **done** | galewell |
 
 ### Props
 
@@ -162,14 +162,14 @@ them there (`scene.py hub`).
 | copper_still | 4 frames | **done** | foundation |
 | campfire | 4 frames | **done** | foundation |
 | event_beacon | 13 frames | **done** | foundation |
-| gust_vane | 9 frames | todo | galewell |
-| gust_streak | 1 frames | todo | galewell |
-| updraft_grate | 5 frames | todo | galewell |
-| updraft_column | 6 frames | todo | galewell |
-| sounding_well | 8 frames | todo | galewell |
-| windbanner | 6 frames | todo | galewell |
-| chime_post | 4 frames | todo | galewell |
-| rope_post | 1 frames | todo | galewell |
+| gust_vane | 9 frames | **done** | galewell |
+| gust_streak | 1 frames | **done** | galewell |
+| updraft_grate | 5 frames | **done** | galewell |
+| updraft_column | 6 frames | **done** | galewell |
+| sounding_well | 8 frames | **done** | galewell |
+| windbanner | 6 frames | **done** | galewell |
+| chime_post | 4 frames | **done** | galewell |
+| rope_post | 1 frames | **done** | galewell |
 | trial_gate | 6 frames | **done** | foundation |
 | trial_bell | 5 frames | **done** | caverns |
 | trial_plate | 6 frames | **done** | caverns |

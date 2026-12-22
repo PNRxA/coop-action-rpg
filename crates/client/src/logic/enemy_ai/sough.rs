@@ -377,7 +377,7 @@ fn wave(b: &mut EnemyBrain, at: V2, dir: f32, sp: f32) {
 }
 
 /// Sheet rows per pose, by phase (1..3): her sheet draws each fighting pose three times, whole,
-/// torn and burning (`tools/artgen/enemies4.py`).
+/// torn and burning (`tools/artgen/redraw/soughmother.py`).
 pub const PHASE_ROWS: [[&str; 3]; 10] = [
     ["glide", "glide_2", "glide_3"],
     ["bank", "bank_2", "bank_3"],

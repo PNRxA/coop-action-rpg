@@ -81,8 +81,6 @@ PROPS = {
         note="NPC 'Pell the Wandering Moth' - talk/shop trigger"),
 }
 
-import gale_art as _gale  # noqa: E402
-PROPS.update(_gale.PROPS)
 import trials_art as _trials  # noqa: E402
 PROPS.update(_trials.PROPS)
 import lodgings_art as _lodgings  # noqa: E402

@@ -530,3 +530,7 @@ PROPS = {
     "chain_hoist": lambda: {"idle": [chain_hoist(f) for f in range(4)]},
     "pipe_valve": lambda: {"idle": [pipe_valve(f) for f in range(4)]},
 }
+
+EDGE_OK = {"steam_vent": ("bottom", "top"), "steam_column": ("top", "bottom"), "conveyor": ("left", "right", "bottom"),
+           "furnace": ("bottom",), "anvil_stack": ("bottom",), "crucible": ("bottom",), "chain_hoist": ("top",),
+           "pipe_valve": ("bottom",)}

@@ -41,9 +41,9 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `redraw/doll_kit.py`, `redraw/doll_*.py` | the paper doll: canvas, depth slots, hand-placed `Art` grids; then one module per kind of part (body, face, hair, hats, tops, bottoms, capes, hip, face accessories, weapons), each with its table of variants |
 | `doll_look.py`, `doll_check.py` | outfits straight from the part functions as a picture; the alignment check (every hat x every hair style, garments, a sample of outfits; also run by `verify.py`) |
 | `companions_art.py`, `cos_catalog.py`, `cos_preview.py` | companion sheets; the cosmetics catalogue `godot/data/cosmetics.json` (sets, sources), thumbnails, badges, the hub mirror; contact sheets composed like the game |
-| `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; `enemies2.py` holds the helpers of the old act 4 kinds, `enemies4.py` those kinds |
-| `tiles.py` | biome tilesets (`BIOMES`: ruins, crystal) - same atlas layout + JSON schema; add a biome = add a palette dict |
-| `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (ruins: `redraw/ruins_bg.py`) |
+| `enemies.py` | builds the enemy sheets, glow overlays and `enemies.json`; the kinds are in `redraw/` |
+| `tiles.py` | biome tilesets (`BIOMES`): one atlas layout + JSON schema; the tiles are in `redraw/<biome>_tiles.py` |
+| `backgrounds.py` | builds the 3 parallax layers per biome, 640-periodic (drawn in `redraw/<biome>_bg.py`) |
 | `props.py` | builds the prop sheets and `props.json`; still draws the merchant. Hub and ruins props are in `redraw/` |
 | `vfx.py` | slashes, sparks, dust, poof, heal, level-up, loot beams, impacts, damage digits |
 | `font.py` | 5x7 ASCII bitmap font (regular / bold / outline) for Godot image-font import |

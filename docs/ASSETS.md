@@ -171,21 +171,21 @@ fall back to the table above. Names must match the table.
   `kilnwraith_bolt`, `kilnwraith_flame` (ground: `shockwave`)). They share the ramps of
   `redraw/cinder_kit.py`. `python3 tools/artgen/boxes.py <kind>` measures how much of a sheet lies
   outside its hurtbox and how much of the box is drawn.
-- Act 4 (`tools/artgen/enemies4.py`): `galeshrike` (48x48: `glide`, `windup`, `rake`,
+- Act 4 (one module per kind in `tools/artgen/redraw/`): `galeshrike` (48x48: `glide`, `windup`, `rake`,
   `recover`, `hurt`, `death`), `reelhook` (40x40: `idle`, `walk`, `windup`, `reel`, `snap_windup`,
   `bite`, `recover`, `hurt`, `death`; fx `reelhook_hook`), `cairnwarden` (48x48: `idle`, `walk`,
   `windup`, `shove`, `recover`, `hurt`, `death`; fx `cairnwarden_gust` (ground: `roll`)),
   `hushpiper` (40x40: `idle`, `walk`, `play`, `hush`, `recover`, `hurt`, `death`), `hushmote`
   (16x16: `fly`, `windup`, `dart`, `hurt`, `death`), `soughmother` (160x160 boss, anchor (76,
-  104), a **packed** sheet (`enemies4.PACKED`: frames row-major in 6 columns, animations carry
+  104), a **packed** sheet (frames row-major in 6 columns, animations carry
   `col` and may wrap rows): per phase (`_2`, `_3` suffixes for phases 2 and 3: whole; torn wings
   and a cracked back; shredded wings, a split belly on a blazing core, orbiting shards) `glide`,
   `bank` / `swoop`, `draw` / `inhale`, `rear` / `beat`, `gather` / `cast` (each attack's telegraph
   row, held on its last frame, then its attack row), `hurt`; plus `rest`, `roar` and an
   8-frame `death` that a boss now plays out before it vanishes (`nodes/enemy.rs`); fx
   `soughmother_lance`, `soughmother_debris`, `soughmother_wave` (ground: `shockwave`)). The
-  Galewell look: pale bone and slate bodies, rose cloth streamers and teal eyes / gills (kept
-  bright by the glow overlays), read by value and silhouette against the pale chasm.
+  Galewell look: storm-blue, sandstone and rose bodies with bone and lamp-light accents in front of
+  quiet teal air; dark middle tones, because lanterns bleach pale ones.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox there is 36x64).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
@@ -225,12 +225,12 @@ fall back to the table above. Names must match the table.
 - **Biomes**: `ruins` (Mossy Ruins), `crystal` (Crystal Caverns), `foundry` (Cinderworks:
   soot-black brick under a brass edge plate, slotted iron gratings; decorations as ash tufts and bent
   wire, chains with hooks, slag lumps, furnace lamps, slag blisters, clinker, drip pipes, broken cogs), `gale` (the
-  Galewell: pale wind-carved sandstone in undulating layers under a frosted sage lip, a deep
-  slate-blue back wall; decorations as wind-bent grass, prayer-flag strings, polished pebbles,
+  Galewell: plum-grey rock under a bone slab with a frosted sage lip, wind-cut beds at the sides, a dark
+  teal back wall; decorations as wind-bent grass, prayer-flag strings, cap rocks,
   teal wind-chime lanterns, rose lichen, wind-glass, frayed ropes, a bird skull; backdrop
-  `gale_bg_*` (a cold sky-glow, distant spires, arches and rope bridges hung with flags, frayed
-  overhangs) and props `gust_vane`, `gust_streak`, `updraft_grate`, `updraft_column`,
-  `sounding_well`, `windbanner`, `chime_post`, `rope_post` from `tools/artgen/gale_art.py`). All four
+  `gale_bg_*` (a wind-carved shaft with daylight from far above, arches, spires, bell towers and rope
+  bridges; ink overhangs in front) and props `gust_vane`, `gust_streak`, `updraft_grate`, `updraft_column`,
+  `sounding_well`, `windbanner`, `chime_post`, `rope_post` from `tools/artgen/redraw/gale_props.py`). All four
   share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)

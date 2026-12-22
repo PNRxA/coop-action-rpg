@@ -670,16 +670,20 @@ impl EnemyNode {
             self.on_floor = floor;
             self.on_ceiling = ceiling;
         } else if self.seen_alive && !self.on_floor {
-            // Killed in the air: the body drops while its death row plays (puppets follow).
-            let mut base = self.base_mut();
-            base.set_velocity(Vector2::new(0.0, (vel.y + GRAVITY * dt).clamp(0.0, 400.0)));
-            base.move_and_slide();
-            let floor = base.is_on_floor();
-            drop(base);
-            self.on_floor = floor;
+            self.drop_body(vel.y, dt);
         }
         self.refresh_visual(dt);
         out
+    }
+
+    /// Killed in the air: the body drops while its death row plays.
+    fn drop_body(&mut self, vy: f32, dt: f32) {
+        let mut base = self.base_mut();
+        base.set_velocity(Vector2::new(0.0, (vy + GRAVITY * dt).clamp(0.0, 400.0)));
+        base.move_and_slide();
+        let floor = base.is_on_floor();
+        drop(base);
+        self.on_floor = floor;
     }
 
     /// No floor just in front of the feet (a ledge or a pit), probed with a short test move.
@@ -700,8 +704,15 @@ impl EnemyNode {
             self.refresh_visual(dt);
             return;
         }
-        if let Some(p) = self.interp.sample(now) {
-            self.base_mut().set_global_position(gv(p));
+        if self.brain.alive() || !self.seen_alive {
+            if let Some(p) = self.interp.sample(now) {
+                self.base_mut().set_global_position(gv(p));
+            }
+            self.on_floor = false;
+        } else if !self.on_floor {
+            // The dead come only with every full snapshot: the body falls here by itself.
+            let vy = self.base().get_velocity().y;
+            self.drop_body(vy, dt);
         }
         self.refresh_visual(dt);
     }

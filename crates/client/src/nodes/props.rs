@@ -566,9 +566,7 @@ impl ZoneProps {
                         c.sprite.set_z_index(1);
                         node.add_child(&c.sprite);
                     }
-                    if let Some(sp) = &mut sprite {
-                        sp.sprite.set_position(Vector2::new(8.0, 0.0));
-                    }
+                    // The grate's anchor is the middle of its first cell: it lies under the column as is.
                     Kind::Updraft {
                         current,
                         column,
