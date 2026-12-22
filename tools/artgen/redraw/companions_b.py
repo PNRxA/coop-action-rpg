@@ -1,14 +1,22 @@
 """Pets that keep to the ground: pot-lid crab, moss sprite, pebble snail, ember newt; and the two
-that drift low over it: breath wisp and fathom ray. Stamps as in companions_a.py.
+that drift low over it: breath wisp and fathom ray. Stamps and keys as in companions_a.py.
 """
 from __future__ import annotations
 
 from artkit import BONE, CRIMSON, EMBER, GOLD, INK, MOSS, STEEL, STONE, TEAL, WOOD, hx
-from redraw.companions_kit import files, pet
+from redraw.companions_kit import Species, pet, tones, worn
 
 # --- pot-lid crab: wears a dented lid with a brass knob ---------------------------------------------
-CRAB = {"K": INK, "1": STEEL[1], "2": STEEL[2], "3": STEEL[3], "4": STEEL[4], "g": GOLD[2], "h": GOLD[3],
-        "a": CRIMSON[1], "b": CRIMSON[2], "c": CRIMSON[3], "d": CRIMSON[4], "w": BONE[5]}
+def crab_key(lid, knob, shell):
+    return {"K": INK, **tones("1234", *lid), **tones("gh", *knob), **tones("abcd", *shell), "w": BONE[5]}
+
+
+CRABS = [
+    crab_key(STEEL[1:5], GOLD[2:4], CRIMSON[1:5]),
+    crab_key(("4a2434", "7c4038", "b06c4a", "e0a474"), ("a48f86", "f1e8c8"), ("232c50", "3c5074", "6484a4", "a0c4cc")),
+    crab_key(("6d5a68", "a48f86", "d3c3a2", "f1e8c8"), ("98303e", "e06a4c"), ("1c4438", "36683c", "649a40", "acd05c")),
+    crab_key(("74402c", "b3712c", "e3a83c", "f9d96c"), ("93a5b2", "ecf4f0"), ("2a1a3c", "48305c", "705084", "a47cac")),
+]
 
 LID = ["...hh....",
        "...gg....",
@@ -42,20 +50,49 @@ CRAB_LEGS = {"stand": [".bb....cc.", "b..b..c..c", "a..a..b..b"],
 
 def crab(lid, ly, by, legs, claw=CLAW_UP, cy=4, far="rest", body=CRAB_BODY):
     return pet([(CRAB_LEGS[legs], 2, 12), (CLAW_FAR[far], 2, by - 1), (body, 3, by), (lid, 2, ly),
-                (claw, 10, cy)], CRAB)
+                (claw, 10, cy)])
+
+
+CRAB_JOY = ["..wc.wcd.", ".bwKcwKc.", "bbcccccdd", ".abKKKbb."]
+CLAW_FAR["up"] = ["c.c", "cb.", ".b.", ".bb", "..b"]
+CLAW_FAR["snap"] = ["...", ".cc", "cb.", ".bb", "..b"]
+
+
+def crab_cheer(lid, ly, up, legs):
+    """Both claws in the air, snapping in turn, and the lid thrown up and caught."""
+    return pet([(CRAB_LEGS[legs], 2, 12), (CLAW_FAR["up" if up else "snap"], 2, 5), (CRAB_JOY, 3, 8), (lid, 2, ly),
+                (CLAW_SHUT if up else CLAW_UP, 10, 3)])
 
 
 def crab_rows():
-    return ([crab(LID, 3, 9, "stand", cy=5), crab(LID, 2, 9, "stand", cy=4),
-             crab(LID, 2, 9, "stand", CLAW_SHUT, 4, "low"),
-             crab(LID, 3, 9, "stand", CLAW_LOW, 5, "low", CRAB_BLINK)],
-            [crab(LID, 3, 9, "in", CLAW_UP, 5), crab(LID_BACK, 2, 9, "out", CLAW_LOW, 4, "low"),
-             crab(LID, 2, 9, "swap", CLAW_SHUT, 5), crab(LID_FRONT, 2, 9, "out", CLAW_UP, 4, "low")])
+    idle, move, happy = (
+        [crab(LID, 3, 9, "stand", cy=5), crab(LID, 2, 9, "stand", cy=4),
+         crab(LID, 2, 9, "stand", CLAW_SHUT, 4, "low"),
+         crab(LID, 3, 9, "stand", CLAW_LOW, 5, "low", CRAB_BLINK)],
+        [crab(LID, 3, 9, "in", CLAW_UP, 5), crab(LID_BACK, 2, 9, "out", CLAW_LOW, 4, "low"),
+         crab(LID, 2, 9, "swap", CLAW_SHUT, 5), crab(LID_FRONT, 2, 9, "out", CLAW_UP, 4, "low")],
+        [crab(LID, 3, 9, "out", CLAW_LOW, 5, "low", CRAB_BLINK), crab_cheer(LID, 1, True, "stand"),
+         crab_cheer(LID_BACK, 1, False, "in"), crab_cheer(LID_FRONT, 2, True, "stand")])
+    return (worn(idle, [6] * 4, [(7, 11)] * 4),
+            worn(move, [6, 4, 6, 8], [(7, 11)] * 4),
+            worn(happy, [6, 6, 4, 8], [(7, 11)] * 4))
 
 
 # --- moss sprite: a ball of moss with a face in it and three lit sprouts ------------------------------
-SPRITE = {"K": hx("10202a"), "1": MOSS[1], "2": MOSS[2], "3": MOSS[3], "4": MOSS[4], "5": MOSS[5],
-          "t": TEAL[4], "T": TEAL[5], "p": WOOD[2], "q": WOOD[3], "n": hx("1a3338"), "w": hx("f2ffc4")}
+def sprite_key(moss, sprout, hollow, eyes, feet):
+    """n is the hollow its face looks out of; asleep only a glimmer (k) is left of the eyes (t T)."""
+    return {**tones("12345", *moss), "w": hx(sprout), **tones("Kn", *hollow), **tones("ktT", *eyes), **tones("pq", *feet)}
+
+
+SPRITES = [
+    sprite_key(MOSS[1:], "f2ffc4", ("10202a", "1a3338"), (TEAL[2], TEAL[4], TEAL[5]), WOOD[2:4]),
+    sprite_key(("4a1e2c", "8a3a2c", "c4682e", "eca440", "ffdc80"), "fff6c0", ("200c1c", "3a1626"),
+               ("8c4a2c", "fcb450", "fff0a8"), ("3f4362", "5c6680")),
+    sprite_key(("33285a", "553c86", "845eb0", "b88cd4", "ecc4f0"), "ffeafa", ("120c2a", "20163e"),
+               ("5c4a8c", "c898f4", "f6e4ff"), ("6e3b34", "9c5e3c")),
+    sprite_key(("3c5078", "6888a8", "9cc0d0", "d4ecec", "f2fffc"), "ffffff", ("14203c", "223458"),
+               ("3c78a0", "7cd0f0", "e0faff"), ("4a4470", "706c98")),
+]
 
 MOSS_BALL = ["...3344...",
              ".23334444.",
@@ -93,20 +130,39 @@ FEET = {"stand": ["qq..qq"], "tuck": ["pp.qq."], "wide": ["qq....qq"], "off": ["
 
 
 def sprite(ball, x, y, sprouts, sx, sy, feet, fx, fy=14):
-    return pet([(SPROUTS[sprouts], sx, sy), (FEET[feet], fx, fy), (ball, x, y)], SPRITE)
+    return pet([(SPROUTS[sprouts], sx, sy), (FEET[feet], fx, fy), (ball, x, y)])
+
+
+MOSS_JOY = MOSS_BALL[:4] + ["12nTnnnTn3", "12TnTnTnT2"] + MOSS_BALL[6:]
+MOSS_JOY_TALL = MOSS_TALL[:4] + ["2nnnnnn3", "2nTnnTn3", "2TnTTnT3"] + MOSS_TALL[7:]
+SPROUTS["bloom"] = [".5....5..", "5w5..5w5.", ".5.5..5..", ".35w5.3..", "..353.3.."]      # it flowers for joy
+SPROUTS["bloom wide"] = [".5......5.", "5w5.5..5w5", ".5.5w5..5.", "..3.5.33.."]
 
 
 def sprite_rows():
-    return ([sprite(MOSS_BALL, 3, 6, "up", 4, 3, "stand", 5), sprite(MOSS_FLAT, 2, 7, "right", 4, 4, "stand", 5),
-             sprite(MOSS_BALL, 3, 6, "back", 4, 3, "stand", 5), sprite(MOSS_BLINK, 3, 6, "up", 4, 3, "stand", 5)],
-            [sprite(MOSS_FLAT, 2, 7, "flat", 3, 5, "wide", 4), sprite(MOSS_TALL, 4, 5, "swept", 3, 2, "off", 5, 14),
-             sprite(MOSS_BALL, 3, 4, "swept", 3, 2, "tuck", 5, 12), sprite(MOSS_BALL, 3, 6, "up", 4, 2, "stand", 5)])
+    idle, move, happy = (
+        [sprite(MOSS_BALL, 3, 6, "up", 4, 3, "stand", 5), sprite(MOSS_FLAT, 2, 7, "right", 4, 4, "stand", 5),
+         sprite(MOSS_BALL, 3, 6, "back", 4, 3, "stand", 5), sprite(MOSS_BLINK, 3, 6, "up", 4, 3, "stand", 5)],
+        [sprite(MOSS_FLAT, 2, 7, "flat", 3, 5, "wide", 4), sprite(MOSS_TALL, 4, 5, "swept", 3, 2, "off", 5, 14),
+         sprite(MOSS_BALL, 3, 4, "swept", 3, 2, "tuck", 5, 12), sprite(MOSS_BALL, 3, 6, "up", 4, 2, "stand", 5)],
+        [sprite(MOSS_FLAT, 2, 7, "flat", 3, 5, "wide", 4), sprite(MOSS_JOY_TALL, 4, 5, "bloom", 4, 1, "off", 5, 14),
+         sprite(MOSS_JOY, 3, 4, "bloom", 4, 1, "tuck", 5, 12), sprite(MOSS_JOY, 3, 6, "bloom wide", 3, 3, "wide", 4)])
+    return (worn(idle, [(8, 5), (8, 6), (8, 5), (8, 5)], [(8, 12)] * 4),
+            worn(move, [(8, 6), (8, 4), (8, 3), (8, 5)], [(8, 12), (8, 12), (8, 10), (8, 12)]),
+            worn(happy, [(8, 6), (8, 4), (8, 3), (8, 5)], [(8, 12), (8, 12), (8, 10), (8, 12)]))
 
 
 # --- pebble snail: a river stone with a spiral, and somebody inside ------------------------------------
-SNAIL = {"K": INK, "1": STONE[1], "2": STONE[2], "3": STONE[3], "4": STONE[4], "5": STONE[5],
-         "b": hx("8f6a5e"), "c": BONE[2], "d": BONE[3], "e": BONE[4], "w": BONE[5],
-         "v": hx("6a4a8e")}
+def snail_key(shell, body, pupil):
+    return {"K": INK, **tones("12345", *shell), **tones("bcde", *body), "w": BONE[5], "v": hx(pupil)}
+
+
+SNAILS = [
+    snail_key(STONE[1:], ("8f6a5e", *BONE[2:5]), "6a4a8e"),
+    snail_key(("6a2c4c", "a4586c", "d08c94", "f0c0b8", "feece0"), ("4c4468", "76709a", "a4a4c4", "d4d4e0"), "8c3460"),
+    snail_key(("0c3034", "14564a", "288058", "5cb878", "b8e8a4"), ("48343a", "745c50", "a4886c", "d4b890"), "1c5c48"),
+    snail_key(("6a3830", "985e3a", "c89450", "ecc480", "fdeebc"), ("283654", "446078", "7090a0", "a4c0c0"), "2c4a78"),
+]
 
 SHELL = ["..3444..",
          ".334455.",
@@ -137,17 +193,40 @@ SNAIL_BODY = {
 
 def snail(body, sx, sy):
     art = SNAIL_BODY[body]
-    return pet([(art, 2, 15 - len(art)), (SHELL, sx, sy)], SNAIL)
+    return pet([(art, 2, 15 - len(art)), (SHELL, sx, sy)])
+
+
+# gone into the shell with a start, then up on tiptoe with both eyes as far apart as they go
+SNAIL_BODY["hide"] = ["..........w.", "........w.v.", "........vcd.", "........cddd", ".cccccccdddd", "bbbbbbbbbccb"]
+SNAIL_BODY["wide"] = ["......ww..ww", "......wv..wv", ".......c..d.", ".......c..d.", "........cdd.", "........cddd",
+                      "........ddde", "........dbdb", "........cbbd", "........cdd.", "........cdd.", ".cccccccddd.",
+                      "bbbbbbbbccc."]
+SNAIL_BODY["back"] = ["....ww..ww..", "....wv..wv..", ".....c..d...", "......c.d...", ".......cdd..", "........cddd",
+                       "........ddde", "........dbdb", "........cbbd", "........cdd.", "........cdd.", "..ccccccddd.",
+                       "bbb..bbbccc."]
 
 
 def snail_rows():
-    return ([snail("rest", 2, 6), snail("sway", 2, 5), snail("wink", 2, 6), snail("graze", 2, 6)],
-            [snail("rest", 2, 6), snail("reach", 2, 6), snail("pull", 2, 5), snail("gather", 2, 5)])
+    idle, move, happy = (
+        [snail("rest", 2, 6), snail("sway", 2, 5), snail("wink", 2, 6), snail("graze", 2, 6)],
+        [snail("rest", 2, 6), snail("reach", 2, 6), snail("pull", 2, 5), snail("gather", 2, 5)],
+        [snail("hide", 2, 6), snail("wide", 2, 5), snail("back", 2, 4), snail("wide", 2, 6)])
+    return (worn(idle, [11] * 4, [(11, 11), (11, 11), (11, 11), (10, 12)], "wv"),
+            worn(move, [11, 11, 10, 11], [(11, 11), (10, 12), (10, 12), (11, 11)], "wv"),
+            worn(happy, [11, 11, 10, 11], [(10, 12), (11, 11), (11, 11), (11, 11)], "wv"))
 
 
 # --- ember newt: a flat soot-black salamander, seen a little from above so all four legs splay ---------
-NEWT = {"K": INK, "1": hx("2a2036"), "2": hx("43384c"), "3": hx("63566a"), "4": hx("8c7e88"),
-        "c": EMBER[1], "r": EMBER[2], "o": EMBER[3], "y": EMBER[4]}
+def newt_key(skin, heat):
+    return {"K": INK, **tones("1234", *skin), **tones("croy", *heat)}
+
+
+NEWTS = [
+    newt_key(("2a2036", "43384c", "63566a", "8c7e88"), EMBER[1:5]),
+    newt_key(("1a2046", "2c3a6e", "4a68a0", "84acd0"), ("2c4cc0", "3c84f0", "7cd0ff", "e0f8ff")),
+    newt_key(("421c2c", "7c382e", "b4623a", "e8a05c"), ("b04a1c", "f08420", "ffd450", "fff8c0")),
+    newt_key(("5c5068", "948896", "c4bab8", "f0e8d8"), ("8c1c48", "d43058", "ff5c70", "ffb8b0")),
+]
 
 NEWT_IDLE = [
     ["............",
@@ -220,13 +299,78 @@ NEWT_MOVE = [
 ]
 
 
+NEWT_HAPPY = [                # a crouch, then up on its hind legs, waving, its tail alight
+    ["............",
+     "............",
+     "............",
+     "............",
+     "............",
+     "............",
+     "....333.444.",
+     "...33oo34444",
+     "r.233o33KKK4",
+     "crr22222.333",
+     ".r.33...33..",
+     "............"],
+    ["............",
+     "......444...",
+     ".....34444..",
+     ".....3KK444.",
+     "...3.33333..",
+     "...333o3.3..",
+     ".....2oo333.",
+     ".o...23o3...",
+     "ry...223....",
+     "rr..2233....",
+     ".rr222233...",
+     "...33..33..."],
+    ["............",
+     "..3...444...",
+     "..3..34444.3",
+     "...3.3KK4443",
+     "...333333.3.",
+     ".....3oo33..",
+     "o....2oo3...",
+     "yo...23o3...",
+     "oyr..223....",
+     ".rr.2233....",
+     "..r222233...",
+     "...33..33..."],
+    ["............",
+     ".......444..",
+     "......34444.",
+     "...3..3KK444",
+     "...33333333.",
+     ".....33o3.3.",
+     ".....2oo333.",
+     "o....23o3...",
+     "yo..2233....",
+     "or..2233....",
+     ".rr222233...",
+     "...33..33..."],
+]
+
+
 def newt_rows():
-    return [[pet([(art, 2, 7)], NEWT) for art in row] for row in (NEWT_IDLE, NEWT_MOVE)]
+    idle, move, happy = ([pet([(art, 2, y)]) for art, y in zip(row, ys)]
+                         for row, ys in ((NEWT_IDLE, [7] * 4), (NEWT_MOVE, [7] * 4), (NEWT_HAPPY, [4, 3, 3, 3])))
+    return (worn(idle, [11] * 4, [(9, 10)] * 4),
+            worn(move, [11] * 4, [(9, 10), (9, 10), (9, 10), (9, 11)]),
+            worn(happy, [11, 9, 9, 10], [(9, 11), (8, 8), (8, 8), (8, 8)]))
 
 
 # --- breath wisp: a curl of pale breath with gill-lights --------------------------------------------------
-WISP = {"n": TEAL[1], "1": hx("4a5676"), "2": hx("7f95b0"), "3": hx("b4cbd6"), "4": hx("e2f0ee"), "5": hx("f4fbf2"),
-        "t": TEAL[3], "T": TEAL[4], "U": TEAL[5]}
+def wisp_key(breath, night, eye, gills):
+    """night: the lightest tone it keeps in its sleep (6)."""
+    return {**tones("12345", *breath), "6": hx(night), **tones("n", eye), **tones("tTU", *gills)}
+
+
+WISPS = [
+    wisp_key(("4a5676", "7f95b0", "b4cbd6", "e2f0ee", "f4fbf2"), "cbdfe2", TEAL[1], TEAL[3:]),
+    wisp_key(("33285c", "5a4a92", "8c7ac4", "bcaae8", "e4d8fc"), "a898d8", "1c1040", ("b04ca8", "f090d4", "ffd8f4")),
+    wisp_key(("6c3a48", "ac6c54", "e0a474", "f8d49c", "fff2cc"), "ecbe88", "5a2430", ("d4602c", "ff9c40", "ffe08c")),
+    wisp_key(("16203e", "263a64", "3e5c8c", "6488b4", "94b8d4"), "50749f", "0a1028", ("c08c28", "ffd860", "fffbc8")),
+]
 
 WISP_HEAD = ["...3444...",
              ".33445555.",
@@ -261,19 +405,49 @@ GILLS = {"rest": ["T..", ".T.", "T.."], "flare": ["TU.", "..U", "TU."], "fast": 
 def wisp(head, x, y, curl, cx, tail, ty, gills="rest"):
     gx = 2 if x == 3 else x - 1
     return pet([(WISP_TAIL[tail], 2 if x > 3 else 4, ty), (CURL[curl], cx, y - 2), (head, x, y),
-                (GILLS[gills], gx, y + 3)], WISP)
+                (GILLS[gills], gx, y + 3)])
+
+
+WISP_JOY = WISP_HEAD[:3] + ["23344n55n5", "2334n5nn5n", "2233T5445T"] + WISP_HEAD[6:]
+
+
+def wisp_loop(head, x, y, tail, tx, ty):
+    """Looping the loop: the tail draws the circle."""
+    return pet([(tail, tx, ty), (head, x, y)])
+
+
+LOOP_UP = ["..333....", ".3...3...", "2.....33.", "2........", "3........", "33.......", ".33......", "..333....", "....333.."]
+LOOP_OVER = ["........33.", "..........3", "..........3", "..........2", ".........32", "2.......32.", "32.....33..", ".33333333..",
+             "..222233..."]
 
 
 def wisp_rows():
-    return ([wisp(WISP_HEAD, 3, 4, "right", 6, "a", 12), wisp(WISP_HEAD, 3, 4, "up", 6, "b", 12, "flare"),
-             wisp(WISP_HEAD, 3, 4, "left", 6, "c", 12, "flare"), wisp(WISP_BLINK, 3, 4, "up", 6, "b", 12)],
-            [wisp(WISP_FAST, 6, 5, "left", 8, "hook up", 5, "fast"), wisp(WISP_FAST, 6, 4, "left", 7, "out", 7, "fast"),
-             wisp(WISP_FAST, 6, 4, "up", 8, "hook down", 8, "fast"), wisp(WISP_FAST, 6, 5, "left", 7, "in", 7, "fast")])
+    idle, move, happy = (
+        [wisp(WISP_HEAD, 3, 4, "right", 6, "a", 12), wisp(WISP_HEAD, 3, 4, "up", 6, "b", 12, "flare"),
+         wisp(WISP_HEAD, 3, 4, "left", 6, "c", 12, "flare"), wisp(WISP_BLINK, 3, 4, "up", 6, "b", 12)],
+        [wisp(WISP_FAST, 6, 5, "left", 8, "hook up", 5, "fast"), wisp(WISP_FAST, 6, 4, "left", 7, "out", 7, "fast"),
+         wisp(WISP_FAST, 6, 4, "up", 8, "hook down", 8, "fast"), wisp(WISP_FAST, 6, 5, "left", 7, "in", 7, "fast")],
+        [wisp(WISP_JOY, 3, 5, "left", 6, "b", 12, "flare"), wisp_loop(WISP_JOY, 4, 6, LOOP_UP, 1, 2),
+         wisp_loop(WISP_JOY, 2, 2, LOOP_OVER, 4, 5), wisp(WISP_JOY, 3, 4, "right", 6, "a", 12, "flare")])
+    return (worn(idle, [(8, 3)] * 4, [(8, 11)] * 4),
+            worn(move, [(10, 4), (10, 3), (10, 3), (10, 4)], [(10, 12), (10, 11), (10, 11), (10, 12)]),
+            worn(happy, [(8, 4), (9, 5), (7, 1), (8, 3)], [(8, 12), (9, 13), (7, 9), (8, 11)]))
 
 
 # --- fathom ray: a lantern-ray from the deep, wings rippling, a lamp in the breast ----------------------------
-RAY = {"K": INK, "1": hx("2c3358"), "2": hx("4a5f88"), "3": hx("6f92ae"), "4": hx("a9cdd2"),
-       "p": hx("8c4668"), "q": hx("c9687c"), "o": EMBER[3], "y": EMBER[4], "w": EMBER[5], "T": TEAL[5]}
+def ray_key(skin, tail, lamp, eye):
+    return {"K": INK, **tones("1234", *skin), **tones("pq", *tail), **tones("xXoyw", *lamp), **tones("T", eye)}
+
+
+RAYS = [
+    ray_key(("2c3358", "4a5f88", "6f92ae", "a9cdd2"), ("8c4668", "c9687c"), EMBER[1:], TEAL[5]),
+    ray_key(("5a2044", "9c3c50", "dc705c", "ffb888"), ("2f5474", "5490a8"), ("8a4a30", "c87830", "f8b03c", "ffe878", "fffcd8"),
+            "fff4d8"),
+    ray_key(("16343a", "2c5c40", "5c8c40", "a8cc5c"), ("6e3b34", "b87c44"), ("1c6a50", "2c9c58", "68d468", "c4fc94", "fbffe0"),
+            "f0ffc8"),
+    ray_key(("504e7c", "8488b4", "bcc6e0", "f0f2fa"), ("5c4a94", "9080cc"), ("40409c", "5458c8", "7c88f4", "c0d0ff", "ffffff"),
+            "3c3c8c"),
+]
 
 # the wings beat towards and away from us: full span, half, cupped, and curling forward
 RAY_WINGS = {
@@ -295,17 +469,31 @@ def ray(wings, y, tail):
     art = RAY_WINGS[wings]
     mid = y + next(i for i, row in enumerate(art) if "w" in row)     # the tail grows from the lamp's row
     up = tail in ("up", "s")
-    return pet([(RAY_TAIL[tail], 2, mid - 2 if up else mid), (art, 2, y)], RAY)
+    return pet([(RAY_TAIL[tail], 2, mid - 2 if up else mid), (art, 2, y)])
+
+
+# the barrel roll: wings wide and the lamp blazing, on edge, belly up, on edge again
+RAY_WINGS["joy"] = [*RAY_WINGS["span"][:4], "....22yo333.", "....2ywy3K34", "...oywwwy33.", "....2ywy3K34", "....12yo333.",
+                    *RAY_WINGS["span"][9:]]
+RAY_WINGS["edge"] = ["......3344..", "..222yy33344", "112233w33K34", "...1122y333.", ".....1122..."]
+RAY_WINGS["belly"] = ["..34........", "..4444......", "...44444....", "....444444..", "....34yo444.", "....3ywy4444",
+                      "....ywwwy4K4", "....3ywy4444", "....33yo444.", "....333333..", "...33333....", "..3332......",
+                      "..32........"]
 
 
 def ray_rows():
-    return ([ray("half", 3, "up"), ray("span", 2, "s"), ray("half", 3, "down"), ray("curl", 3, "z")],
-            [ray("span", 2, "up"), ray("half", 3, "s"), ray("cup", 5, "down"), ray("curl", 3, "z")])
+    idle, move, happy = (
+        [ray("half", 3, "up"), ray("span", 2, "s"), ray("half", 3, "down"), ray("curl", 3, "z")],
+        [ray("span", 2, "up"), ray("half", 3, "s"), ray("cup", 5, "down"), ray("curl", 3, "z")],
+        [ray("joy", 2, "up"), ray("edge", 6, "down"), ray("belly", 2, "s"), ray("edge", 5, "up")])
+    return (worn(idle, [11] * 4, [10] * 4),
+            worn(move, [11] * 4, [10] * 4),
+            worn(happy, [11] * 4, [10] * 4))
 
 
-FILES = {**files("potlid_crab", crab_rows, [BONE[5]]),
-         **files("moss_sprite", sprite_rows, [MOSS[5], SPRITE["w"], TEAL[4], TEAL[5]]),
-         **files("pebble_snail", snail_rows, [BONE[5]]),
-         **files("ember_newt", newt_rows, EMBER[2:]),
-         **files("breath_wisp", wisp_rows, TEAL[4:]),
-         **files("fathom_ray", ray_rows, [*EMBER[3:], TEAL[5]])}
+PETS = {"potlid_crab": Species(crab_rows, CRABS, "w"),
+        "moss_sprite": Species(sprite_rows, SPRITES, "5wtT"),
+        "pebble_snail": Species(snail_rows, SNAILS, "w"),
+        "ember_newt": Species(newt_rows, NEWTS, "roy"),
+        "breath_wisp": Species(wisp_rows, WISPS, "TU"),
+        "fathom_ray": Species(ray_rows, RAYS, "XoywT")}

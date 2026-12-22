@@ -126,10 +126,15 @@ toast. Code: `crates/client/src/logic/cosmetic_catalog.rs` (rules, keys such as 
   it works headless and in exported builds.
 - Thumbnails: `ui/cosmetics/thumbs.png` (32x32 cells, `thumb` index in the catalogue; pieces added
   since act 5 take cells after the older ones, `THUMB_BASE` in `cos_catalog.py`); badges:
-  `ui/cosmetics/badges.png` (10x10); companions: `companions/<id>.png` (16x16 cells, rows `idle`
-  and `move`, anchor (8, 15)) and `<id>_glow.png`; the mirror: `props/dressing_mirror.png`.
+  `ui/cosmetics/badges.png` (10x10); the mirror: `props/dressing_mirror.png`.
+- Companions: `companions/<id>.png` and `<id>_glow.png` (the lit pixels), 64x256: 16x16 cells, 4 columns,
+  anchor (8, 15), facing right; for each of the four colours the rows `idle`, `move`, `happy`, `sleep`
+  (row = colour * 4 + the animation's row). `companions/accessories.png` and `accessories_glow.png`: 12x12
+  cells, 4 frames, a row per accessory in `num` order; a cell's pivot (head (6, 11), neck (6, 2)) lies on the
+  companion's anchor for that frame, listed in `companions/companions.json` (16 per place). Colours,
+  accessories and rows come from `tools/artgen/companions_data.py`.
 - Generators: `tools/artgen/redraw/doll_*.py` (one module per kind of part, on `doll_kit.py`),
-  `companions_art.py` (companion sheets: `redraw/companions_*.py`), `cos_catalog.py` (catalogue, sets, sources, thumbnails, badges, mirror);
+  `companions_art.py` (companion manifest; sheets, colours and anchors: `redraw/companions_*.py`; `companions_preview.py` shows them all), `cos_catalog.py` (catalogue, sets, sources, thumbnails, badges, mirror);
   `doll_look.py` draws outfits straight from the code, `cos_preview.py` writes contact sheets composed
   exactly like the game. `doll_check.py` composes every hat with every hair style and a sample of
   outfits on every frame and flags skin through clothes, hair through hats and edges without outline;

@@ -16,6 +16,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import redraw  # noqa: E402
+from companions_data import ACCESSORIES, COLOURS, ROWS  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 ASSETS = os.path.join(ROOT, "godot", "assets")
@@ -121,8 +122,12 @@ def rows():
     add("Effects", "lights and fog: " + ", ".join(lights), f"{len(lights)} files", all(f"lights/{m}.png" in files for m in lights),
         "effects")
     for key in pngs("companions"):
-        if not key.endswith("_glow"):
-            add("Companions", key, "8 frames + glow", f"companions/{key}.png" in files, "effects")
+        if key == "accessories":
+            add("Companions", f"{key} ({', '.join(a[0] for a in ACCESSORIES)})", f"{len(ACCESSORIES)} x 4 frames + glow",
+                f"companions/{key}.png" in files, "effects")
+        elif not key.endswith("_glow"):
+            n = sum(n for _, n, _ in ROWS)
+            add("Companions", key, f"{n} frames x {COLOURS} colours + glow", f"companions/{key}.png" in files, "effects")
     with open(os.path.join(ROOT, "godot", "data", "furnishings.json")) as f:
         fd = json.load(f)
     for key, n in (("furnishings", len(fd["furnishings"])), ("walls", len(fd["walls"])), ("floors", len(fd["floors"])),
