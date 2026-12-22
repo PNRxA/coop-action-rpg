@@ -350,7 +350,7 @@ attempt without a fall (Colossus 2:50, Kilnwraith 2:13, Soughmother 4:32), as in
 before it (2:23-3:24): a pair is clearly stronger than one, as the HP scaling intends.
 
 With 25 minutes (as the `critical-path` stage now allows; measured just before the art pass), the
-Colossus run of seed 30, which had not won in 15, did so on its fifth attempt (17:49). The Soughmother is now easier than aimed for (won
+Colossus run of seed 30, which had not won in 15, did so on its fifth attempt (17:49). The Soughmother was then easier than aimed for ([since changed](#the-soughmother-made-harder); won
 at the first attempt every time); its contact damage 3 -> 4 changed nothing measurable (5 of 5
 first attempts, 5:00-6:01), so it was left at 3: what would make it harder is a designer's call
 (more of its gale lance and squall waves rather than HP, which would stretch the fight past 5
@@ -367,8 +367,8 @@ Measured again before the change, on main with the Slackwater's relics in the pi
 (`scripts/boss_measure.sh`), she already took 1-3 attempts where she was won (5 of 7 runs in 15
 minutes). The logs said why she was easy: 12 hits staggered her, five times a minute, so she spent
 24 % of the fight stunned and 42 % recovering or idle; about one swoop in five and one lance volley
-in five hit; and the pilot could stand on the floor right under her. An old fault hid in there
-too: her squall's waves left 0.3 s apart instead of the 0.6 s written down (its timer ran twice).
+in five hit; and the pilot could stand on the floor right under her. An old fault also made her squall harsher
+than written: its waves left 0.3 s apart instead of 0.6 s (its timer ran twice as fast).
 
 | | Before | After |
 |---|---|---|
@@ -387,7 +387,7 @@ cut off mid-streak), and parties in real time over a relay (measured at HP 2150)
 |---|---|---|---|---|
 | 1 | 8 | 8 | 5, 1, 4, 3, 1, 5, 1, 3 (6 of them within 15 minutes) | 3:42-4:54 |
 | 2 | 3 | 3 | 1, 1, 1 (3 falls in all, revived) | 2:56-3:26 |
-| 4 | 2 | 2 | 1, 1 (no falls) | 2:25-2:39 |
+| 4 | 3 | 3 | 1, 1, 1 (no falls) | 2:11-2:39 |
 
 The luck of a run is wide: at HP 2150 ten 15-minute runs gave 7 wins (1-3 attempts, 4:18-5:41), but
 two 25-minute ones gave none in 7 and 8 attempts, which is why it went down to 2050.
