@@ -156,7 +156,7 @@ usage() {
   echo
   echo "Stages (timeout s, groups):"
   echo "$STAGES" | awk -F'|' 'NF>2{printf "  %-18s %4ss  %-12s %s\n", $1, $2, $3, $4}'
-  echo "Groups: $STAGE_GROUPS (full = every stage but perf)"
+  echo "Groups: $STAGE_GROUPS (full = every stage but perf and measure)"
 }
 
 for a in "$@"; do
