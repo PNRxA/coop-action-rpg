@@ -485,7 +485,8 @@ impl Game {
         self.ranged_preview(s, class, def, &tune);
         let r = &mut s.ranged;
         let q = r.shooter.quiver;
-        let covered = !s.rpg.hud.is_visible();
+        // (Steps aside for the dialogue box, like the quest tracker.)
+        let covered = !s.rpg.hud.is_visible() || s.quests.dialogue_open();
         r.hud.set((!covered).then_some(QuiverView {
             row: match class {
                 WeaponClass::Bow => "arrow",

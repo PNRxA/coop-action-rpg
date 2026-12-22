@@ -58,6 +58,8 @@ struct Tip {
     squeeze: u8,
     /// Frames until the pieces have laid themselves out for `squeeze`.
     settle: u8,
+    /// Height the party list may have, once it has to fold further.
+    list_room: Option<f32>,
 }
 
 impl Tip {
@@ -67,14 +69,22 @@ impl Tip {
             others: Vec::new(),
             squeeze: 0,
             settle: 0,
+            list_room: None,
         }
     }
 }
 
 /// Room to make for the hint card, for as long as it is up: 1 = the party list folds its
-/// members in other zones into one row, 2 = the card also drops its last line.
+/// members in other zones into one row, 2 = the card also drops its last line, 3 = the list
+/// folds further ([`tip_list_room`]).
 pub fn tip_squeeze() -> u8 {
     TIP.with(|t| t.borrow().squeeze)
+}
+
+/// The height (at 100 %) that leaves the hint card its room under the party list, when that has
+/// to fold its members in this zone too.
+pub fn tip_list_room() -> Option<f32> {
+    TIP.with(|t| t.borrow().list_room)
 }
 
 /// The HUD is still making room for the hint card: it has no place of its own yet.
@@ -84,6 +94,40 @@ pub fn tip_settling() -> bool {
 
 /// Meta of a piece that hangs from the top edge at every UI scale, however tall it is.
 const HANGS: &str = "ui_hangs";
+
+/// Meta of a piece that asks for less than the UI scale.
+const HELD: &str = "ui_held";
+
+/// Meta of a piece that steps aside where the firm ones have no room at the UI scale.
+const YIELDS: &str = "ui_yields";
+
+/// Rather than hold back the player frame, `c` goes out of sight for as long as it is in the way.
+pub fn yields(c: &mut Gd<Control>) {
+    c.set_meta(YIELDS, &true.to_variant());
+}
+
+/// Places the panel of an event or trial tracker (`logic::display::tracker_lane`); returns the
+/// width for its lines.
+pub fn place_tracker(panel: &mut Gd<PanelContainer>) -> f32 {
+    let l = current();
+    let (f, x, w) = layout::tracker_lane(l.ui_scale, l.whole);
+    let mut c = panel.clone().upcast::<Control>();
+    hang(&mut c, false);
+    c.set_meta(HELD, &f.to_variant());
+    c.set_custom_minimum_size(Vector2::new(w, 0.0));
+    c.reset_size();
+    c.set_position(Vector2::new(x, 2.0));
+    w - 8.0
+}
+
+/// The firm pieces ([`hang`]) on screen that are not at the asked UI scale (the UI tour).
+pub fn firm_issues() -> Vec<String> {
+    DISPLAY.with(|d| {
+        d.borrow()
+            .as_ref()
+            .map_or_else(Vec::new, |d| d.bind().behind.clone())
+    })
+}
 
 /// `c` keeps hugging the top edge as it grows downwards. `firm`: other pieces give way to it.
 pub fn hang(c: &mut Gd<Control>, firm: bool) {
@@ -118,9 +162,8 @@ pub fn tip_and(body: crate::logic::math::Rect) -> Option<[crate::logic::math::Re
 }
 
 /// What is wrong with the place of the hint card on screen (the UI tour): it has to be up, in
-/// the view, right of where the player fights and on top of no other piece. `follows`: at the
-/// asked UI scale too.
-pub fn tip_issues(follows: bool) -> Vec<String> {
+/// the view, right of where the player fights, on top of no other piece and at the UI scale.
+pub fn tip_issues() -> Vec<String> {
     const PLAY_RIGHT: f32 = 400.0;
     TIP.with(|t| {
         let t = t.borrow();
@@ -137,7 +180,7 @@ pub fn tip_issues(follows: bool) -> Vec<String> {
         {
             out.push(format!("hint card out of its place: {r:?}"));
         }
-        if follows && c.get_scale().x < ui_scale() - 1e-3 {
+        if c.get_scale().x < ui_scale() - 1e-3 {
             out.push(format!(
                 "hint card at {:.0} %, not the UI scale",
                 c.get_scale().x * 100.0
@@ -243,6 +286,8 @@ pub struct Display {
     last_scale: f32,
     /// Pieces at the asked scale / pieces, last pass.
     scaled: (usize, usize),
+    /// Firm pieces below the asked scale, last pass.
+    behind: Vec<String>,
 }
 
 fn is_plain_control(c: &Gd<Control>) -> bool {
@@ -344,7 +389,7 @@ fn scale_ui(
     want: f32,
     whole: f32,
     mut tip: Option<Gd<Control>>,
-) -> (usize, usize) {
+) -> (usize, usize, Vec<String>) {
     let mut free: Vec<(Gd<Control>, Rect2)> = Vec::new();
     for layer in layers {
         for child in layer.get_children().iter_shared() {
@@ -361,6 +406,7 @@ fn scale_ui(
                 && c.get_position().length() < 1.0;
             if !holder {
                 if let Some(r) = visual_rect(&c, 0) {
+                    let r = ink(&c, r);
                     free.push((c, r));
                 } else {
                     set_piece_scale(&mut c, 1.0, Vector2::ZERO);
@@ -406,7 +452,12 @@ fn scale_ui(
                 if !k.is_visible() || is_backdrop(&k) {
                     continue;
                 }
-                if let Some(r) = visual_rect(&k, 0) {
+                if k.has_meta(YIELDS) {
+                    // (Counted while out of sight too, or it would come straight back.)
+                    let r = Rect2::new(k.get_position(), k.get_size());
+                    free.push((k, r));
+                } else if let Some(r) = visual_rect(&k, 0) {
+                    let r = ink(&k, r);
                     free.push((k, r));
                 } else {
                     set_piece_scale(&mut k, 1.0, Vector2::ZERO);
@@ -414,10 +465,14 @@ fn scale_ui(
             }
         }
     }
-    let pieces: Vec<Piece> = free
+    let mut pieces: Vec<Piece> = free
         .iter()
         .map(|(c, r)| {
-            let p = Piece::new(r4(*r), want);
+            let held = c.has_meta(HELD).then(|| c.get_meta(HELD).to::<f32>());
+            let p = Piece {
+                held: held.is_some(),
+                ..Piece::new(r4(*r), held.map_or(want, |h| h.min(want)))
+            };
             if !c.has_meta(HANGS) {
                 return p;
             }
@@ -428,10 +483,41 @@ fn scale_ui(
         })
         .collect();
     let mut plan = layout::plan_pieces(&pieces, whole);
+    let held_back = pieces
+        .iter()
+        .zip(&plan)
+        .any(|(p, (f, _))| p.firm && *f < p.want - 1e-3);
+    let mut i = 0;
+    while i < free.len() {
+        let c = &mut free[i].0;
+        if !c.has_meta(YIELDS) {
+            i += 1;
+            continue;
+        }
+        let a = if held_back { 0.0 } else { 1.0 };
+        if c.get_modulate().a != a {
+            c.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+        }
+        if held_back {
+            free.remove(i);
+            pieces.remove(i);
+        } else {
+            i += 1;
+        }
+    }
+    if held_back {
+        plan = layout::plan_pieces(&pieces, whole);
+    }
     if let Some(tip) = &mut tip {
         plan = dock_tip(tip, &free, &pieces, plan, want, whole);
     }
     let mut full = 0;
+    let mut behind = Vec::new();
+    for ((c, _), (p, (f, _))) in free.iter().zip(pieces.iter().zip(&plan)) {
+        if p.firm && *f < p.want - 1e-3 {
+            behind.push(format!("{} at {:.0} %", c.get_path(), f * 100.0));
+        }
+    }
     if std::env::var_os("COOP_UI_PLAN_DEBUG").is_some() {
         for ((c, r), (f, p)) in free.iter().zip(&plan) {
             godot_print!("[display] piece {} {r:?} -> {f} about {p:?}", c.get_path());
@@ -443,7 +529,7 @@ fn scale_ui(
         }
         set_piece_scale(&mut c, f, Vector2::new(p.0, p.1));
     }
-    (full, pieces.len())
+    (full, pieces.len(), behind)
 }
 
 /// Where the text of a one-line label is drawn: a banner's box is much wider than its words.
@@ -505,8 +591,12 @@ fn dock_tip(
             }
             if t.settle > 0 {
                 t.settle -= 1;
-            } else if t.squeeze < 2 {
+            } else if t.squeeze < 3 {
                 t.squeeze += 1;
+                if t.squeeze == 3 {
+                    let y = super::combat_hud::PARTY_Y;
+                    t.list_room = Some(layout::room_above((size.x, size.y), &drawn, want, y));
+                }
                 t.settle = SETTLE;
             } else {
                 return false;
@@ -825,8 +915,9 @@ impl Display {
             // Draw order: lower layers first (the plan lets later pieces give way first on a
             // tie).
             scaled_layers.sort_by_key(|l| l.get_layer());
-            let (full, all) = scale_ui(&scaled_layers, want, l.whole, tip);
+            let (full, all, behind) = scale_ui(&scaled_layers, want, l.whole, tip);
             self.scaled = (full, all);
+            self.behind = behind;
         }
     }
 }

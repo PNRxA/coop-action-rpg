@@ -181,6 +181,7 @@ pub(super) struct TrialSession {
     title: Gd<Label>,
     goal: Gd<Label>,
     bar: Gd<ColorRect>,
+    back: Gd<ColorRect>,
     mine: Gd<Label>,
     layer: Gd<CanvasLayer>,
     results: Option<(Gd<Control>, f32)>,
@@ -226,7 +227,7 @@ impl TrialSession {
         let goal = mk(theme::COL_TEXT);
         let mine = mk(theme::COL_DIM);
         let mut bar_root = Control::new_alloc();
-        bar_root.set_custom_minimum_size(Vector2::new(188.0, 4.0));
+        bar_root.set_custom_minimum_size(Vector2::new(0.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut back = ColorRect::new_alloc();
         back.set_color(theme::COL_WELL);
@@ -288,6 +289,7 @@ impl TrialSession {
             title,
             goal,
             bar,
+            back,
             mine,
             layer: windows,
             results: None,
@@ -2094,14 +2096,17 @@ impl Game {
         {
             root.set_visible(frac.is_some());
         }
-        t.bar.set_size(Vector2::new(
-            188.0 * frac.unwrap_or(0.0).clamp(0.0, 1.0),
-            4.0,
-        ));
         t.tracker.set_visible(true);
-        t.tracker.set_custom_minimum_size(Vector2::new(196.0, 0.0));
+        let width = crate::nodes::display::place_tracker(&mut t.tracker);
+        for l in [&mut t.title, &mut t.goal, &mut t.mine] {
+            if l.get_custom_minimum_size().x != width {
+                l.set_custom_minimum_size(Vector2::new(width, 0.0));
+            }
+        }
+        t.back.set_size(Vector2::new(width, 4.0));
+        let frac = frac.unwrap_or(0.0).clamp(0.0, 1.0);
+        t.bar.set_size(Vector2::new(width * frac, 4.0));
         t.tracker.reset_size();
-        t.tracker.set_position(Vector2::new(178.0, 2.0));
     }
 
     // -----------------------------------------------------------------------------------------

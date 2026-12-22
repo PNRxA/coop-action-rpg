@@ -66,6 +66,8 @@ pub(super) struct EventSession {
     tracker_goal: Gd<Label>,
     tracker_bar: Gd<ColorRect>,
     tracker_bar_back: Gd<ColorRect>,
+    /// How full its bar is.
+    frac: f32,
     tracker_mine: Gd<Label>,
     layer: Gd<CanvasLayer>,
     /// Event ground of the current zone (beacon, spawns, the quarry's roam).
@@ -148,7 +150,7 @@ impl EventSession {
         let tracker_goal = mk(theme::COL_TEXT);
         let tracker_mine = mk(theme::COL_DIM);
         let mut bar_root = Control::new_alloc();
-        bar_root.set_custom_minimum_size(Vector2::new(188.0, 4.0));
+        bar_root.set_custom_minimum_size(Vector2::new(0.0, 4.0));
         bar_root.set_mouse_filter(godot::classes::control::MouseFilter::IGNORE);
         let mut tracker_bar_back = ColorRect::new_alloc();
         tracker_bar_back.set_color(theme::COL_WELL);
@@ -171,6 +173,7 @@ impl EventSession {
             tracker_goal,
             tracker_bar,
             tracker_bar_back,
+            frac: 0.0,
             tracker_mine,
             layer: windows.clone(),
             site: None,
@@ -617,6 +620,8 @@ impl Game {
             || super::ui_tour::fake(|f| f.trial)
         {
             None
+        } else if super::ui_tour::fake(|f| f.event) {
+            return;
         } else {
             tkey
         };
@@ -758,11 +763,7 @@ impl Game {
         {
             root.set_visible(shown);
         }
-        w.tracker_bar.set_size(Vector2::new(
-            180.0 * v.frac.unwrap_or(0.0).clamp(0.0, 1.0),
-            4.0,
-        ));
-        let _ = &w.tracker_bar_back;
+        w.frac = v.frac.unwrap_or(0.0).clamp(0.0, 1.0);
         w.tracker.set_visible(true);
         Self::wev_layout_tracker(s);
     }
@@ -770,6 +771,11 @@ impl Game {
     /// Sizes and places the tracker panel; the toast column goes under it.
     fn wev_layout_tracker(s: &mut Session) {
         let w = &mut s.coop.wev;
+        // Under the top edge, right of the player frame and clear of the connection / zone
+        // lines (which grow to the left from the top-right corner).
+        let width = crate::nodes::display::place_tracker(&mut w.tracker);
+        w.tracker_bar_back.set_size(Vector2::new(width, 4.0));
+        w.tracker_bar.set_size(Vector2::new(width * w.frac, 4.0));
         // The bitmap font draws its glyphs a couple of pixels below an 8 px line box, so the
         // last line sat on the panel's bottom edge: give every line 2 px more.
         for l in [
@@ -778,16 +784,13 @@ impl Game {
             &mut w.tracker_mine,
         ] {
             let h = (l.get_line_count().max(1) * (l.get_line_height() + 2)) as f32;
-            if l.get_custom_minimum_size().y != h {
-                l.set_custom_minimum_size(Vector2::new(188.0, h));
+            let min = Vector2::new(width, h);
+            if l.get_custom_minimum_size() != min {
+                l.set_custom_minimum_size(min);
             }
         }
-        // Under the top edge, right of the player frame and clear of the connection / zone
-        // lines (which grow to the left from the top-right corner).
-        w.tracker.set_custom_minimum_size(Vector2::new(196.0, 0.0));
         w.tracker.reset_size();
         let size = w.tracker.get_size();
-        w.tracker.set_position(Vector2::new(178.0, 2.0));
         let bottom = (2.0 + size.y + 2.0).max(30.0);
         s.skills.toasts.set_top(bottom);
     }
@@ -875,6 +878,33 @@ impl Game {
 
     /// The results panel: what happened and what you earned.
     #[allow(clippy::too_many_arguments)]
+    /// Test hook (UI tour): the tracker of a world event running here, or (`away`) the longest
+    /// one of an event elsewhere.
+    pub(super) fn wev_tour_tracker(s: &mut Session, away: bool) {
+        let view = if away {
+            TrackerView {
+                title: "Glowfall  1:05".to_owned(),
+                goal: "in The Hushed Reliquary: anyone can join".to_owned(),
+                frac: Some(0.6),
+                mine: "You left: what you did still counts".to_owned(),
+            }
+        } else {
+            TrackerView {
+                title: "Lantern Vigil  2:41".to_owned(),
+                goal: "Keep the beacon burning  60%".to_owned(),
+                frac: Some(0.6),
+                mine: "You: 12 kills, 2 revives".to_owned(),
+            }
+        };
+        Self::wev_draw_tracker(s, Some(view));
+    }
+
+    /// Test hook (UI tour): no made-up tracker left (the event tick draws the real one).
+    pub(super) fn wev_tour_clear(s: &mut Session) {
+        s.coop.wev.tracker_key = None;
+        Self::wev_draw_tracker(s, None);
+    }
+
     /// Test hook (UI tour): the results panel of a finished glowfall.
     pub(super) fn wev_results_sample(s: &mut Session) {
         let progress = crate::logic::world_events::Progress {

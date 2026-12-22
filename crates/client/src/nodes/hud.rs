@@ -420,6 +420,15 @@ impl Hud {
         feed.set_mouse_filter(MouseFilter::IGNORE);
         root.add_child(&feed);
 
+        // The player frame, its resource bars and the row under it stay together at the asked
+        // UI scale: the rest of the HUD makes room.
+        for mut c in [
+            plate.clone().upcast::<Control>(),
+            frame.clone(),
+            status.clone().upcast(),
+        ] {
+            super::display::hang(&mut c, true);
+        }
         layer.add_child(&root);
         Self {
             root,

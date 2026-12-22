@@ -1171,7 +1171,10 @@ impl Game {
         }
         super::ui_tour::fake(|f| entries.extend(f.party.iter().cloned()));
         if crate::nodes::display::tip_squeeze() > 0 {
-            CombatHud::fold_elsewhere(&mut entries);
+            crate::nodes::combat_hud::fold_party(
+                &mut entries,
+                crate::nodes::display::tip_list_room(),
+            );
         }
         s.combat.hud.set_party(&entries);
         s.combat.hud.set_party_covered(s.quests.dialogue_open());

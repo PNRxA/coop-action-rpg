@@ -769,6 +769,10 @@ impl Game {
             // (A level-up from a quest's reward used to lie over the speaker's lines.)
             let top = s.quests.dialogue_bottom().map_or(top, |b| top.max(b + 2.0));
             s.skills.toasts.set_top(top);
+            let grown = super::display::ui_scale() > 1.0;
+            s.skills
+                .toasts
+                .set_single(grown && s.quests.dialogue_open());
             let y = if s.rpg.hud.res_shown() { 36.0 } else { 30.0 };
             s.skills.toasts.set_current_y(y);
             // (The inspect panel sits over the toast column: a skill toast under it read as
@@ -791,6 +795,7 @@ impl Game {
                 || s.social.captures_input()
                 || s.social.inspect_open();
             s.quests.hud.set_suppressed(busy);
+            s.quests.hud.make_room(s.skills.toasts.bottom());
             let hint_busy = busy
                 || s.trials.results_up()
                 || covered

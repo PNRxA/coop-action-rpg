@@ -21,6 +21,8 @@ const BOX_H: f32 = 96.0;
 const BOX_H_MIN: f32 = 76.0;
 /// Under the player frame and the event tracker.
 const BOX_Y: f32 = 62.0;
+/// Above 100 % it is as wide as the view: clear of the row under the player frame too.
+const BOX_Y_WIDE: f32 = 66.0;
 /// Room beside the text: the portrait, the gap and the frame.
 const SIDE: f32 = PORTRAIT + 28.0;
 /// Longer choice lists stand in two columns above 100 % UI scale.
@@ -169,8 +171,8 @@ impl DialogueBox {
         let h = (BOX_H / scale).round().max(BOX_H_MIN);
         if (w - self.width).abs() > 0.5 {
             self.width = w;
-            self.panel
-                .set_position(Vector2::new((VIEW_W - w) / 2.0, BOX_Y));
+            let y = if scale > 1.0 { BOX_Y_WIDE } else { BOX_Y };
+            self.panel.set_position(Vector2::new((VIEW_W - w) / 2.0, y));
             self.panel.set_custom_minimum_size(Vector2::new(w, h));
             self.text
                 .set_custom_minimum_size(Vector2::new(w - SIDE, 0.0));

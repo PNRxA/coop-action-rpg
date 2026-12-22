@@ -14,6 +14,8 @@ const LEVEL_SECS: f32 = 4.0;
 const MAX_ROWS: usize = 4;
 /// Width of the toast column, centred on the 640 px screen.
 const COL_W: f32 = 180.0;
+/// Below the player frame.
+const UNDER_FRAME: f32 = 50.0;
 
 fn mix(a: Color, b: Color, t: f32) -> Color {
     Color::from_rgba(
@@ -44,6 +46,12 @@ pub struct SkillToasts {
 impl SkillToasts {
     /// Moves the toast column down (a world-event tracker sits above it).
     pub fn set_top(&mut self, y: f32) {
+        // Above 100 % the column is wide enough to run into the player frame: under it.
+        let y = if super::display::ui_scale() > 1.0 {
+            y.max(UNDER_FRAME)
+        } else {
+            y
+        };
         let p = self.col.get_position();
         if (p.y - y).abs() > 0.5 {
             self.col.set_position(Vector2::new(p.x, y));
@@ -169,6 +177,23 @@ impl SkillToasts {
     }
 
     /// Lines up now (tests / screenshots).
+    /// Only the newest toast shows (`one`): under a grown dialogue box there is no room for more.
+    pub fn set_single(&mut self, one: bool) {
+        let n = self.rows.len();
+        for (i, r) in self.rows.iter_mut().enumerate() {
+            let on = !one || i + 1 == n;
+            if r.root.is_visible() != on {
+                r.root.set_visible(on);
+            }
+        }
+    }
+
+    /// Bottom edge of the toasts on screen (at 100 %).
+    pub fn bottom(&self) -> Option<f32> {
+        (!self.rows.is_empty())
+            .then(|| self.col.get_position().y + self.col.get_combined_minimum_size().y)
+    }
+
     pub fn texts(&self) -> Vec<String> {
         self.rows
             .iter()

@@ -42,6 +42,8 @@ pub(crate) struct Fake {
     pub weapon: Option<Option<crate::logic::items::Item>>,
     /// A made-up Lantern Trial tracker is on screen (the trial tick leaves it alone).
     pub trial: bool,
+    /// A made-up world event tracker is on screen (the event tick leaves it alone).
+    pub event: bool,
 }
 
 thread_local! {
@@ -109,6 +111,9 @@ fn close_all(g: &mut Game) {
         s.coop.wev.close_results();
         if let Some(mut w) = s.coop.window.take() {
             w.root.queue_free();
+        }
+        if fake(|f| std::mem::take(&mut f.event)) {
+            Game::wev_tour_clear(s);
         }
         fake(|f| f.trial = false);
         g.trials_tour_clear(s);
@@ -569,7 +574,7 @@ fn steps() -> Vec<Step> {
             with_session(g, |g, s| g.trials_tour_tracker(s));
             g.hints_show("player_near", true);
         }),
-        // Eight in one zone: no row to fold.
+        // Eight in one zone: those who are well fold.
         ("hud_hint_crowd", 90, |g| {
             fake(|f| {
                 f.party = full_party();
@@ -650,7 +655,8 @@ fn steps() -> Vec<Step> {
         }),
         // A character with a ranged weapon: the quiver and its hint, tooltip and comparison, the
         // skill list and trees, stations, looks.
-        ("hud_hint_ranged", 40, |g| {
+        // (Long enough for the last toasts to go: a card waits for them in play.)
+        ("hud_hint_ranged", 300, |g| {
             close_all(g);
             fake(|f| *f = Fake::default());
             wield(g, WeaponClass::Bow);
@@ -661,15 +667,62 @@ fn steps() -> Vec<Step> {
             fake(|f| {
                 f.party = (1..8).map(|i| party_row(i, "Bramblewick", None)).collect();
                 f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
+                f.event = true;
             });
+            with_session(g, |_, s| Game::wev_tour_tracker(s, false));
             g.hints_show("ranged", true);
         }),
-        ("menu_ranged_bag", 30, |g| {
+        // The tip's all-up case, with a quiver.
+        ("hud_hint_ranged_full", 90, |g| {
+            close_all(g);
             fake(|f| {
-                f.party.clear();
-                f.boss = None;
+                f.party = full_party();
+                f.boss = Some(("The Lantern Colossus".into(), 3400, 5200, 2, 3));
+                f.trial = true;
             });
-            g.hints_clear();
+            with_session(g, |g, s| g.trials_tour_tracker(s));
+            g.hints_show("ranged", true);
+        }),
+        // A world event, a party and level-ups around the player frame and the quiver.
+        ("hud_event_ranged", 60, |g| {
+            close_all(g);
+            fake(|f| {
+                f.event = true;
+                f.party = full_party();
+            });
+            with_session(g, |_, s| {
+                Game::wev_tour_tracker(s, false);
+                s.skills
+                    .toasts
+                    .level_up("Stride", "stride", 7, "Tree point");
+            });
+        }),
+        // An event elsewhere: the quest tracker is up too, until the toasts and the banner come.
+        ("hud_event_ranged_away", 300, |g| {
+            close_all(g);
+            fake(|f| f.event = true);
+            with_session(g, |_, s| Game::wev_tour_tracker(s, true));
+        }),
+        ("hud_event_ranged_news", 30, |g| {
+            with_session(g, |_, s| {
+                for _ in 0..3 {
+                    s.skills
+                        .toasts
+                        .level_up("Stride", "stride", 7, "Tree point");
+                }
+                s.quests
+                    .hud
+                    .banner("New quest", "A Light in Lanternrest", 1.0);
+            });
+        }),
+        ("hud_dialogue_ranged", 90, |g| {
+            with_session(g, |g, s| {
+                g.quests_talk_to(s, "wick");
+                s.quests.tour_dialogue(true);
+            });
+        }),
+        ("menu_ranged_bag", 30, |g| {
+            close_all(g);
             let real = g.character.bag.clone();
             fake(|f| {
                 f.bag.get_or_insert(real);
@@ -925,12 +978,15 @@ impl Game {
             let root = self.base().get_tree().get_root().upcast::<Node>();
             t.issues += crate::nodes::ui_check::check_and_log(root, name);
             if name.starts_with("hud_hint") {
-                // Under a full party list the larger font only fits at 100 %; under eight rows
-                // of one zone nothing else does.
-                let tight = name == "hud_hint_crowd"
-                    || name == "hud_hint_full" && crate::nodes::prefs::large_text();
-                for i in crate::nodes::display::tip_issues(!tight) {
+                for i in crate::nodes::display::tip_issues() {
                     godot_print!("[ui-check] {name}: place {i}");
+                    t.issues += 1;
+                }
+            }
+            // The player frame, the quiver and the dialogue box follow the UI scale.
+            if name.starts_with("hud_") {
+                for i in crate::nodes::display::firm_issues() {
+                    godot_print!("[ui-check] {name}: not at the UI scale: {i}");
                     t.issues += 1;
                 }
             }
