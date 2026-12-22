@@ -29,8 +29,15 @@ COLOURS = {
     "hint": (140, 240, 224),
     "good": (115, 230, 115),
     "bad": (242, 102, 97),
+    # Key names in running text, the gamepad / XP blue.
+    "key": (250, 235, 166),
+    "xp": (89, 166, 255),
+    # Settings -> Access -> High contrast (theme::HC_TEXT / HC_DIM).
+    "hc_text": (255, 255, 255),
+    "hc_dim": (214, 219, 235),
 }
-TARGET = {"text": 4.5, "dim": 3.0, "accent": 4.5, "hint": 4.5, "good": 3.0, "bad": 3.0}
+TARGET = {"text": 4.5, "dim": 3.0, "accent": 4.5, "hint": 4.5, "good": 3.0, "bad": 3.0,
+          "key": 4.5, "xp": 3.0, "hc_text": 7.0, "hc_dim": 4.5}
 
 
 def lum(rgb):

@@ -6,6 +6,8 @@
 //! saves `DIR/<family>_<screen>.png`. Logs `[ui-tour] total N issue(s)` and quits.
 //!
 //! `--ui-tour-pad` shows gamepad prompts instead of keys (the gallery's pad variant);
+//! `--ui-tour-ui=125|150` runs it at that UI scale, `--ui-tour-large-text` with the larger
+//! font and `--ui-tour-contrast` with the high-contrast UI (each saved in the run's profile);
 //! `--ui-tour-scale=N` captures the whole window (N x 640x360, set by the caller with
 //! `--resolution` and the saved window size) instead of the 640x360 view, through X11's
 //! `import` (the gallery's window-size variants under xvfb).
@@ -73,6 +75,10 @@ fn with_session(g: &mut Game, f: impl FnOnce(&mut Game, &mut super::Session)) {
 }
 
 fn close_all(g: &mut Game) {
+    if crate::nodes::prefs::captions() {
+        crate::nodes::prefs::update(|s| s.access.captions = false);
+        crate::nodes::captions::clear();
+    }
     g.close_menu();
     g.close_station();
     g.close_pause();
@@ -134,6 +140,16 @@ fn steps() -> Vec<Step> {
         }),
         ("settings_controls", 20, |g| {
             g.settings_open_tab(super::settings::SettingsTab::Controls)
+        }),
+        ("settings_graphics", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Graphics)
+        }),
+        ("settings_access", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Access)
+        }),
+        ("settings_video_keep", 20, |g| {
+            g.settings_open_tab(super::settings::SettingsTab::Video);
+            g.settings_tour_pending_change();
         }),
         // -- in play ----------------------------------------------------------------------
         ("hud_hub", 240, |g| {
@@ -288,6 +304,14 @@ fn steps() -> Vec<Step> {
             close_all(g);
             with_session(g, |_, s| Game::wev_results_sample(s));
         }),
+        ("hud_captions", 20, |g| {
+            close_all(g);
+            // Settings -> Access -> Sound captions, three cues at once.
+            crate::nodes::prefs::update(|s| s.access.captions = true);
+            crate::nodes::captions::boss_telegraph("The Lantern Colossus", "slam");
+            crate::nodes::captions::ally_down("Odessa");
+            crate::nodes::captions::cue(crate::logic::audio::ev::TRIAL_BELL, None);
+        }),
         ("hud_busy", 150, |g| {
             close_all(g);
             fake(|f| {
@@ -410,7 +434,24 @@ impl Game {
             if arg("--ui-tour-pad").is_some() {
                 crate::nodes::prefs::force_device(crate::logic::bindings::Device::Gamepad);
             }
-            godot_print!("[ui-tour] started");
+            // The audit at each UI scale / text size / contrast (smoke stage `ui-audit`).
+            let ui = arg("--ui-tour-ui=").and_then(|v| v.parse::<u16>().ok());
+            let large = arg("--ui-tour-large-text").is_some();
+            let contrast = arg("--ui-tour-contrast").is_some();
+            crate::nodes::prefs::update(|s| {
+                if let Some(ui) = ui {
+                    s.video.ui_scale = ui;
+                }
+                s.video.large_text = large;
+                s.access.high_contrast = contrast;
+            });
+            let v = crate::nodes::prefs::get();
+            godot_print!(
+                "[ui-tour] started (UI {}%, large text {}, high contrast {})",
+                v.video.ui_scale,
+                v.video.large_text,
+                v.access.high_contrast
+            );
         }
     }
 
@@ -437,6 +478,10 @@ impl Game {
         if let Some(name) = t.pending.take() {
             let root = self.base().get_tree().get_root().upcast::<Node>();
             t.issues += crate::nodes::ui_check::check_and_log(root, name);
+            let (full, all) = crate::nodes::display::scaled_counts();
+            if crate::nodes::display::ui_scale() > 1.0 {
+                godot_print!("[ui-tour] {name}: {full} of {all} pieces at the asked UI scale");
+            }
             if let Some(dir) = &t.dir {
                 shot(self, dir, name);
             }

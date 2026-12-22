@@ -147,6 +147,10 @@ impl Game {
             })
             .unwrap_or_else(|| ev::ENEMY_ATTACK.to_owned());
         audio::play_at(&sound, e.feet());
+        // Settings -> Access -> Sound captions.
+        if e.brain().def.is_boss() {
+            crate::nodes::captions::boss_telegraph(&e.brain().def.name, attack.name());
+        }
     }
 
     /// Launches a projectile owned by enemy `owner` (authority) and tells the zone.

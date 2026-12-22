@@ -9,7 +9,6 @@
 use std::cell::{Cell, RefCell};
 
 use godot::classes::display_server::WindowMode as GdWindowMode;
-use godot::classes::window::ContentScaleStretch;
 use godot::classes::{
     DisplayServer, INode, InputEvent, InputEventJoypadButton, InputEventJoypadMotion,
     InputEventKey, InputEventMouseButton, InputEventMouseMotion, InputMap, ProjectSettings,
@@ -99,7 +98,27 @@ pub fn load() {
         return;
     }
     pick_path();
-    let s = Settings::from_json(&read_settings_text());
+    let mut s = Settings::from_json(&read_settings_text());
+    // `--graphics=low|medium|high`: a preset for this run only (perf harness scenes).
+    let args = godot::classes::Os::singleton().get_cmdline_user_args();
+    if let Some(p) = args
+        .as_slice()
+        .iter()
+        .find_map(|a| a.to_string().strip_prefix("--graphics=").map(str::to_owned))
+    {
+        use crate::logic::prefs::{Graphics, GraphicsPreset};
+        let preset = match p.as_str() {
+            "low" => Some(GraphicsPreset::Low),
+            "medium" => Some(GraphicsPreset::Medium),
+            "high" => Some(GraphicsPreset::High),
+            _ => None,
+        };
+        if let Some(preset) = preset {
+            s.graphics = Graphics::preset(preset);
+            s.video.lighting = Graphics::preset_lighting(preset);
+            godot_print!("[settings] graphics preset {preset:?} for this run (--graphics)");
+        }
+    }
     SETTINGS.with(|c| *c.borrow_mut() = Some(s));
     apply_bindings();
     apply_video();
@@ -119,12 +138,33 @@ fn with<R>(f: impl FnOnce(&Settings) -> R) -> R {
 
 /// Changes settings, saves them and re-applies what changed.
 pub fn update(f: impl FnOnce(&mut Settings)) {
+    if change(f) {
+        save(&get());
+    }
+}
+
+/// Changes and applies settings without saving them (a window change waiting for "Keep").
+pub fn update_unsaved(f: impl FnOnce(&mut Settings)) {
+    change(f);
+}
+
+/// Saves the current settings (after "Keep").
+pub fn save_now() {
+    save(&get());
+}
+
+/// Screens the display server knows (1 headless).
+pub fn screen_count() -> i32 {
+    DisplayServer::singleton().get_screen_count().max(1)
+}
+
+fn change(f: impl FnOnce(&mut Settings)) -> bool {
     let before = get();
     let mut s = before.clone();
     f(&mut s);
     s.sanitize();
     if s == before {
-        return;
+        return false;
     }
     SETTINGS.with(|c| *c.borrow_mut() = Some(s.clone()));
     if s.controls != before.controls {
@@ -133,10 +173,19 @@ pub fn update(f: impl FnOnce(&mut Settings)) {
     if s.video != before.video {
         apply_video();
     }
+    if s.video.large_text != before.video.large_text
+        || s.access.high_contrast != before.access.high_contrast
+    {
+        super::theme::refresh();
+        bump();
+    }
+    if s.input.deadzone != before.input.deadzone {
+        apply_bindings();
+    }
     if s.gameplay.prompts != before.gameplay.prompts {
         bump();
     }
-    save(&s);
+    true
 }
 
 fn save(s: &Settings) {
@@ -187,6 +236,73 @@ pub fn lighting() -> crate::logic::prefs::LightingQuality {
     with(|s| s.video.lighting)
 }
 
+/// Graphics quality options (read every frame by lighting, effects and the backdrop; no
+/// allocation).
+pub fn particles() -> f32 {
+    with(|s| s.graphics.particles)
+}
+
+pub fn parallax() -> crate::logic::prefs::ParallaxMode {
+    with(|s| s.graphics.parallax)
+}
+
+pub fn ambient() -> bool {
+    with(|s| s.graphics.ambient)
+}
+
+pub fn detail() -> bool {
+    with(|s| s.graphics.detail)
+}
+
+/// What the display layout depends on (read every frame by `nodes::display`; no allocation):
+/// whole-pixel scaling, UI scale percent, nearest filter.
+pub fn display_key() -> (bool, u16, bool) {
+    with(|s| {
+        (
+            s.video.pixel_perfect,
+            s.video.ui_scale,
+            s.video.fit_filter == crate::logic::prefs::FitFilter::Nearest,
+        )
+    })
+}
+
+pub fn high_contrast() -> bool {
+    with(|s| s.access.high_contrast)
+}
+
+pub fn large_text() -> bool {
+    with(|s| s.video.large_text)
+}
+
+pub fn captions() -> bool {
+    with(|s| s.access.captions)
+}
+
+pub fn access() -> crate::logic::prefs::Access {
+    with(|s| s.access.clone())
+}
+
+/// Rumble strength (0 = off).
+pub fn vibration() -> f32 {
+    with(|s| s.input.vibration)
+}
+
+/// Shakes every connected gamepad: `weak` / `strong` motors (0..1) for `secs`, scaled by the
+/// Vibration setting.
+pub fn rumble(weak: f32, strong: f32, secs: f32) {
+    let k = vibration();
+    if k <= 0.0 {
+        return;
+    }
+    let mut input = godot::classes::Input::singleton();
+    for pad in input.get_connected_joypads().iter_shared() {
+        input
+            .start_joy_vibration_ex(pad as i32, (weak * k).min(1.0), (strong * k).min(1.0))
+            .duration(secs)
+            .done();
+    }
+}
+
 pub fn chat_bubbles() -> bool {
     with(|s| s.gameplay.chat_bubbles)
 }
@@ -223,12 +339,37 @@ pub fn menu_hint(tabs: bool) -> String {
     match prompt_device() {
         Device::Keyboard => {
             let t = if tabs { "  PgUp/PgDn tabs" } else { "" };
-            format!("Enter select  Esc back{t}  Tab/I close")
+            format!(
+                "Enter select  Esc back{t}  {} close",
+                bind_text("inventory")
+            )
         }
         Device::Gamepad => {
             let t = if tabs { "  (LB)/(RB) tabs" } else { "" };
-            format!("(A) select  (B) back{t}  (Select) close")
+            format!("(A) select  (B) back{t}  {} close", bind_text("inventory"))
         }
+    }
+}
+
+/// Every binding of `action` for the prompt device, plain: `Tab/I`, `(Select)`.
+fn bind_text(action: &str) -> String {
+    let dev = prompt_device();
+    let all: Vec<String> = with(|s| {
+        s.controls.get(action).map_or(Vec::new(), |b| {
+            b.slots(dev)
+                .iter()
+                .flatten()
+                .map(|b| match dev {
+                    Device::Keyboard => b.label(),
+                    Device::Gamepad => format!("({})", b.label()),
+                })
+                .collect()
+        })
+    });
+    if all.is_empty() {
+        "-".to_owned()
+    } else {
+        all.join("/")
     }
 }
 
@@ -236,7 +377,21 @@ pub fn menu_hint(tabs: bool) -> String {
 pub fn key_label(action: &str) -> String {
     match prompt_bind(action) {
         Some(b) => format!("[{}]", b.label()),
-        None => format!("[{action}]"),
+        None => {
+            // On a gamepad the bar and Hearthmend are the ability modifier plus a face button
+            // (`game/kit.rs`, `PAD_CASTS`).
+            let face = match action {
+                "ability_1" => Some("X"),
+                "ability_2" => Some("Y"),
+                "ability_3" => Some("B"),
+                "mend" => Some("A"),
+                _ => None,
+            };
+            match (face, prompt_device(), prompt_bind("ability_mod")) {
+                (Some(f), Device::Gamepad, Some(m)) => format!("[{}+{f}]", m.label()),
+                _ => format!("[{action}]"),
+            }
+        }
     }
 }
 
@@ -281,8 +436,9 @@ pub fn apply_bindings() {
     for d in ACTIONS {
         let name = StringName::from(d.id);
         if !map.has_action(&name) {
-            map.add_action_ex(&name).deadzone(0.3).done();
+            map.add_action_ex(&name).deadzone(s.input.deadzone).done();
         }
+        map.action_set_deadzone(&name, s.input.deadzone);
         map.action_erase_events(&name);
         if let Some(b) = s.controls.get(d.id) {
             for bind in b.all() {
@@ -296,24 +452,42 @@ pub fn apply_bindings() {
 // -- window ---------------------------------------------------------------------------------
 
 pub fn apply_video() {
+    let v = get().video;
+    super::display::refresh();
+    // Frame cap (works headless too: tests and servers read it back).
+    let mut engine = godot::classes::Engine::singleton();
+    engine.set_max_fps(i32::from(v.frame_cap));
     let ds = DisplayServer::singleton();
     if ds.get_name() == "headless" {
+        godot_print!(
+            "[settings] video (headless, window not touched): mode={} scale={} integer={} filter={} vsync={} cap={} monitor={} ui={}% large_text={}",
+            v.mode.label(),
+            v.scale,
+            v.pixel_perfect,
+            v.fit_filter.label(),
+            v.vsync,
+            v.frame_cap,
+            v.monitor,
+            v.ui_scale,
+            v.large_text
+        );
         return;
     }
-    let v = get().video;
-    let Some(tree) = godot::classes::Engine::singleton()
-        .get_main_loop()
-        .and_then(|l| l.try_cast::<godot::classes::SceneTree>().ok())
-    else {
-        return;
-    };
-    let mut root = tree.get_root();
-    root.set_content_scale_stretch(if v.pixel_perfect {
-        ContentScaleStretch::INTEGER
-    } else {
-        ContentScaleStretch::FRACTIONAL
-    });
     let mut ds = DisplayServer::singleton();
+    // Screen: only one that exists (a monitor unplugged since keeps the current one).
+    let screens = ds.get_screen_count();
+    if v.monitor >= 0 && v.monitor < screens && ds.window_get_current_screen() != v.monitor {
+        // Fullscreen windows move only when windowed first.
+        if ds.window_get_mode() != GdWindowMode::WINDOWED {
+            ds.window_set_mode(GdWindowMode::WINDOWED);
+        }
+        ds.window_set_current_screen(v.monitor);
+    }
+    ds.window_set_vsync_mode(if v.vsync {
+        godot::classes::display_server::VSyncMode::ENABLED
+    } else {
+        godot::classes::display_server::VSyncMode::DISABLED
+    });
     match v.mode {
         WindowMode::Windowed => {
             ds.window_set_mode(GdWindowMode::WINDOWED);
@@ -321,19 +495,37 @@ pub fn apply_video() {
             // maximised (asynchronously): the chosen size was then ignored. `settle_window`
             // un-maximises for a moment after.
             WINDOW_SETTLE.with(|c| c.set(90));
-            let screen = ds.screen_get_usable_rect().size;
+            let screen = ds
+                .screen_get_usable_rect_ex()
+                .screen(ds.window_get_current_screen())
+                .done();
             let mut k = i32::from(v.scale);
-            while k > 1 && (BASE.x * k > screen.x || BASE.y * k > screen.y) {
+            while k > 1 && (BASE.x * k > screen.size.x || BASE.y * k > screen.size.y) {
                 k -= 1;
             }
             let size = BASE * k;
             ds.window_set_size(size);
-            let origin = ds.screen_get_usable_rect().position;
-            ds.window_set_position(origin + (screen - size) / 2);
+            ds.window_set_position(screen.position + (screen.size - size) / 2);
         }
         WindowMode::Fullscreen => ds.window_set_mode(GdWindowMode::FULLSCREEN),
         WindowMode::Exclusive => ds.window_set_mode(GdWindowMode::EXCLUSIVE_FULLSCREEN),
     }
+    // What the display server actually did (drivers may refuse vsync or exclusive mode).
+    godot_print!(
+        "[settings] video applied: mode={} (now {:?}) screen {}/{} window {}x{} vsync={} (now {:?}) cap={} filter={} ui={}% large_text={}",
+        v.mode.label(),
+        ds.window_get_mode(),
+        ds.window_get_current_screen(),
+        screens,
+        ds.window_get_size().x,
+        ds.window_get_size().y,
+        v.vsync,
+        ds.window_get_vsync_mode(),
+        v.frame_cap,
+        v.fit_filter.label(),
+        v.ui_scale,
+        v.large_text
+    );
 }
 
 /// Called every frame: after a switch to windowed, undo a maximise the window manager

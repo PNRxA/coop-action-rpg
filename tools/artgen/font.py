@@ -3,6 +3,9 @@
 regular : 5x7 glyphs in 6x8 cells
 bold    : 6x7 glyphs (horizontal 1px thicken) in 7x8 cells
 outline : bold glyph + 1px dark outline in 9x10 cells (for text over busy art / damage numbers)
+large   : 7x10 glyphs in 8x12 cells (Settings -> Access -> Text size: Large), grown from the
+          5x7 ones by doubling the rows / columns that only lengthen a stroke (see `grow`)
+large_outline : large glyph + 1px dark outline in 10x13 cells
 White glyphs so the engine can modulate the colour. 16 columns x 6 rows, char order = ASCII 32..126.
 """
 from __future__ import annotations
@@ -55,7 +58,55 @@ def glyph(ch, style="regular"):
     return b
 
 
+def _dup_cost(g, i, axis):
+    """Cost of doubling row (axis 0) / column (axis 1) `i`: its pixels that are not part of
+    a run across that line (they would turn into a two-pixel-thick stroke)."""
+    m = g if axis == 0 else g.T
+    line = m[i]
+    before = m[i - 1] if i > 0 else np.zeros_like(line)
+    after = m[i + 1] if i + 1 < len(m) else np.zeros_like(line)
+    return int((line & ~before & ~after).sum())
+
+
+def _pick(g, axis, groups):
+    """Lines to double: `groups` = [(candidate lines, how many)]; cheapest first, ties go
+    to the line nearest the middle of its group (keeps letters balanced)."""
+    out = []
+    for cands, n in groups:
+        mid = (cands[0] + cands[-1]) / 2
+        order = sorted(cands, key=lambda i: (_dup_cost(g, i, axis), abs(i - mid), i))
+        out += order[:n]
+    return sorted(out)
+
+
+def grow(g):
+    """5x7 -> 7x10: one of rows 0-1 and two of rows 2-6 doubled (so the cap line, the
+    x-height and the baseline land on the same rows in every glyph), two of the five columns
+    doubled; each glyph picks the lines whose doubling only lengthens strokes."""
+    rows = _pick(g, 0, [([0, 1], 1), ([2, 3, 4, 5, 6], 2)])
+    cols = _pick(g, 1, [([0, 1, 2, 3, 4], 2)])
+    r_idx = [r for r in range(7) for _ in range(2 if r in rows else 1)]
+    c_idx = [c for c in range(5) for _ in range(2 if c in cols else 1)]
+    return g[np.ix_(r_idx, c_idx)]
+
+
 def render_glyph(ch, style, color=(255, 255, 255, 255), outline=INK):
+    if style in ("large", "large_outline"):
+        g = grow(GLYPHS[ch])
+        if style == "large":
+            cell = np.zeros((12, 8, 4), dtype=np.uint8)
+            cell[:10, :7][g] = color
+            return cell
+        cell = np.zeros((13, 10, 4), dtype=np.uint8)
+        m = np.zeros((13, 10), dtype=bool)
+        m[1:11, 1:8] = g
+        o = np.zeros_like(m)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                o |= np.roll(np.roll(m, dy, 0), dx, 1)
+        cell[o & ~m] = outline
+        cell[m] = color
+        return cell
     if style == "outline":
         g = glyph(ch, "bold")
         cell = np.zeros((10, 9, 4), dtype=np.uint8)
@@ -75,7 +126,11 @@ def render_glyph(ch, style, color=(255, 255, 255, 255), outline=INK):
     return cell
 
 
-STYLES = {"regular": (6, 8), "bold": (7, 8), "outline": (9, 10)}
+STYLES = {"regular": (6, 8), "bold": (7, 8), "outline": (9, 10), "large": (8, 12),
+          "large_outline": (10, 13)}
+# (ascent, descent) per style.
+METRICS = {"regular": (7, 1), "bold": (7, 1), "outline": (8, 2), "large": (10, 2),
+           "large_outline": (11, 2)}
 
 
 def build(out_root):
@@ -94,7 +149,7 @@ def build(out_root):
                       "first_char": 32, "last_char": 126, "char_order": CHARS,
                       "godot_import": {"importer": "font_data_image", "columns": cols, "rows": rows,
                                        "character_ranges": ["32-126"], "character_margin": [0, 0, 0, 0]},
-                      "ascent": 7 if style != "outline" else 8, "descent": 1 if style != "outline" else 2,
-                      "colour": "white (modulate in engine)" + ("; dark outline baked in" if style == "outline" else "")}
+                      "ascent": METRICS[style][0], "descent": METRICS[style][1],
+                      "colour": "white (modulate in engine)" + ("; dark outline baked in" if "outline" in style else "")}
     with open(os.path.join(d, "fonts.json"), "w") as f:
         json.dump(meta, f, indent=2)

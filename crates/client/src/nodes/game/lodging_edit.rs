@@ -670,16 +670,20 @@ impl Game {
                     e.ghost.set_position(Vector2::new(bl.x, bl.y - ph));
                     e.ghost.set_visible(true);
                     let good = ok.is_ok();
+                    // Status colours follow Settings -> Access (colour-blind: blue / orange);
+                    // the line under the cursor says OK / NO either way.
+                    let tint = if good {
+                        crate::nodes::theme::good()
+                    } else {
+                        crate::nodes::theme::bad()
+                    };
                     e.ghost.set_modulate(if good {
-                        Color::from_rgba(0.8, 1.0, 0.8, 0.85)
+                        tint.lerp(Color::WHITE, 0.55).with_alpha(0.85)
                     } else {
-                        Color::from_rgba(1.0, 0.5, 0.5, 0.7)
+                        tint.lerp(Color::WHITE, 0.25).with_alpha(0.7)
                     });
-                    e.cursor.set_default_color(if good {
-                        Color::from_rgba8(150, 240, 150, 230)
-                    } else {
-                        Color::from_rgba8(255, 110, 110, 230)
-                    });
+                    e.cursor
+                        .set_default_color(tint.lerp(Color::WHITE, 0.2).with_alpha(0.9));
                     text = match ok {
                         Ok(()) => format!("{}: OK to place here", d.name),
                         Err(err) => format!("{}: NO, {err}", d.name),
