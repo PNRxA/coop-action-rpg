@@ -1233,6 +1233,8 @@ impl EnemyNode {
                         .collect(),
                 };
                 l.set_points(&PackedVector2Array::from(pts.as_slice()));
+                // (A spot to leave, on the busy floor: bolder than a path.)
+                l.set_width(if n == AttackId::Squall { 4.0 } else { 2.0 });
                 let left = (self.telegraph_t / self.telegraph_len.max(0.01)).clamp(0.0, 1.0);
                 let a = 0.35 + 0.5 * (1.0 - left);
                 l.set_default_color(Color::from_rgba(1.0, 0.32, 0.24, a));

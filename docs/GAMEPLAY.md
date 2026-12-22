@@ -262,13 +262,18 @@ tables to the rule.
   down-slash pogo works on all of them.
 - **The Soughmother** (the Soughing Throat, the Galewell): a vast wind-ray that glides above
   the floor, just in reach of a jump and an up-slash (the throat's two updrafts carry you up to
-  her). Swoop (a dipping sweep marked by a line), Lances (a wind-lance marked on every player,
-  more per phase), Inhale (she sinks low and pulls every player toward her mouth, each client
-  pulling its own player from her replicated state; her gills open and she takes extra damage
-  while she inhales; it ends with a gust wave both ways), Squall (she lands and beats gust waves
-  along the floor: jump them; the longest opening), from phase 2 Summon (galeshrikes and
-  hushmotes sleeping in the arena), in phase 3 Shards (the roof gives: debris on marked spots
-  around everyone). Same boss framework as the others (intro, sealed gate, stagger, co-op
+  her). Swoop (a dipping sweep marked by a line; from phase 2 she comes round for a second pass
+  with its own line), Lances (a wind-lance marked on every player, more per phase; from phase 2 a
+  second volley marked where you are by then), Inhale (she sinks low and pulls every player
+  toward her mouth, each client pulling its own player from her replicated state; her gills open
+  and she takes extra damage while she inhales; from phase 2 the draught also drags a marked gust
+  wave in along the floor from each side; it ends with a gust wave both ways), Squall (she rears
+  up over you, marks the floor beneath her in red and drops on it, then beats gust waves along the
+  floor, both ways from phase 2: jump them; the longest opening), from phase 2 Summon (galeshrikes
+  and hushmotes sleeping in the arena; she goes straight on to her next move), in phase 3 Shards
+  (the roof gives: debris on marked spots around everyone, still falling as her next move winds
+  up). Standing under her is not safe. Same boss framework as the others (intro, sealed gate,
+  stagger, co-op
   scaling, late join, hand-over, first-kill reward, rematch); her own theme.
 - **The Falselight** (the False Harbour, the Slackwater): a hermit leviathan wearing a drowned
   lighthouse. Pincer (a raised claw, then a lunging snap), Beam (a thin line to a locked point,
@@ -355,6 +360,37 @@ Read with care: the pilot never learns between attempts and dodges by dice, so a
 boss faster than these attempt counts say; it also takes potions at 35 % HP and never retreats to
 heal. Wins in one or two attempts at the Colossus and the Soughmother may be easier than the
 3-6 attempts aimed for; fights of 3.5-5.5 minutes are in the 2-5 minute target.
+
+#### The Soughmother made harder
+
+Measured again before the change, on main with the Slackwater's relics in the pilot's kit
+(`scripts/boss_measure.sh`), she already took 1-3 attempts where she was won (5 of 7 runs in 15
+minutes). The logs said why she was easy: 12 hits staggered her, five times a minute, so she spent
+24 % of the fight stunned and 42 % recovering or idle; about one swoop in five and one lance volley
+in five hit; and the pilot could stand on the floor right under her. An old fault hid in there
+too: her squall's waves left 0.3 s apart instead of the 0.6 s written down (its timer ran twice).
+
+| | Before | After |
+|---|---|---|
+| Swoop | one pass | two passes from phase 2, the second with its own line and 0.7 s wind-up |
+| Lances | one volley, damage 8 | a second volley 0.9 s later from phase 2, marked anew; damage 6 |
+| Inhale | gust waves only as it ends | from phase 2 a gust wave from either side as well, marked 0.7 s before it moves |
+| Squall | settles on the floor (wind-up 0.7 s); 1 / 2 / 3 waves, to one side until phase 3 | drops on a marked spot (0.95 s, a hard hit); 2 / 2 / 3 waves 0.75 s apart, both ways from phase 2; wave damage 5 (was 7) |
+| Summon, Shards | a pause after | straight into the next move (from phase 2; phase 3) |
+| Stagger, pauses | 12 hits; recover 0.9 s, cooldown 1.1 s | 18 hits; 0.7 s, 0.8 s |
+| HP, contact, attack | 2600, 3, 9 | 2050, 2, 7 |
+
+`BOSSES=soughmother RUNS=8 SECS=1500 scripts/boss_measure.sh` (25 minutes each, so that a run is not
+cut off mid-streak), and parties in real time over a relay (measured at HP 2150):
+
+| Players | Runs | Won | Attempts to the win (per run) | Winning fight |
+|---|---|---|---|---|
+| 1 | 8 | 8 | 5, 1, 4, 3, 1, 5, 1, 3 (6 of them within 15 minutes) | 3:42-4:54 |
+| 2 | 3 | 3 | 1, 1, 1 (3 falls in all, revived) | 2:56-3:26 |
+| 4 | 2 | 2 | 1, 1 (no falls) | 2:25-2:39 |
+
+The luck of a run is wide: at HP 2150 ten 15-minute runs gave 7 wins (1-3 attempts, 4:18-5:41), but
+two 25-minute ones gave none in 7 and 8 attempts, which is why it went down to 2050.
 
 
 ## The Sounding (endgame)
