@@ -1140,7 +1140,9 @@ pub fn tooltip(item: &Item, equipped: Option<&Item>, combat_level: u16) -> Vec<(
             out.push((format!("{kind}  (ilvl {})", item.ilvl), Tone::Dim));
             if let Some(c) = class {
                 let p = c.params();
-                if let Some(lines) = super::ranged_build::describe(c) {
+                let far =
+                    super::ranged_build::describe(c).or_else(|| super::magic_build::describe(c));
+                if let Some(lines) = far {
                     out.extend(lines.map(|l| (l, Tone::Dim)));
                 } else {
                     out.push((
@@ -1476,6 +1478,22 @@ mod tests {
                 .any(|(t, _)| t.contains("Reach") || t.contains("Swing"))
         );
         assert!(!lines.iter().any(|(t, _)| t.contains("Quiver")));
+        // Focuses show what a cast costs in glow and what their special is called.
+        for (id, words) in [
+            (141, ["Glow 20/s", "Wispburst"]),
+            (142, ["Knots 4", "Drawtight"]),
+            (143, ["Smoulders 3", "Flare-up"]),
+        ] {
+            let t = tooltip(&Item::new(id, 1), Some(&old), 5);
+            for w in words {
+                assert!(t.iter().any(|(l, _)| l.contains(w)), "{id}: {w} in {t:?}");
+            }
+            assert!(
+                !t.iter().any(|(l, _)| l.contains("Reach")
+                    || l.contains("Swing")
+                    || l.contains("Quiver"))
+            );
+        }
         let share = |t: &[(String, Tone)]| t.iter().any(|(l, _)| l.contains("Dmg per hit"));
         assert!(share(&bow), "{bow:?}");
         let same = tooltip(&old, Some(&old), 1);

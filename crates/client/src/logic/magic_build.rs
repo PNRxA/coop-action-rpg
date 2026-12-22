@@ -2,9 +2,10 @@
 //! folded in ([`tuned`]), and the words for them (item tooltip, character sheet). The game casts
 //! with the tuned numbers and the balance model judges the same ones.
 
+use super::kit::kit;
 use super::kit::relic::Bonuses;
 use super::magic::{MagicDef, magic};
-use super::stats::WeaponClass;
+use super::stats::{WeaponClass, WeaponParams};
 
 /// The family's numbers for a wielder with these bonuses; `None` for classes that aren't
 /// focuses. Damage, cadence, how many lights and special power are
@@ -28,39 +29,69 @@ pub fn tuned(class: WeaponClass, b: &Bonuses) -> Option<MagicDef> {
     Some(d)
 }
 
-/// The numbers line of a focus's tooltip and the line on how it is played, in place of melee's
+/// What casting costs, in words: `Glow 9` for a throw, `Glow 20/s` for a wisp that is out.
+fn heat(d: &MagicDef) -> String {
+    if d.focus.glow > 0.0 {
+        format!("Glow {:.0}", d.focus.glow)
+    } else {
+        format!("Glow {:.0}/s", d.focus.glow_per_sec)
+    }
+}
+
+/// The name of the lights a family keeps several of.
+fn lights(class: WeaponClass) -> Option<&'static str> {
+    match class {
+        WeaponClass::Spindle => Some("Knots"),
+        WeaponClass::Censer => Some("Smoulders"),
+        _ => None,
+    }
+}
+
+/// The numbers line of a focus's tooltip and the line on its special, in place of melee's
 /// reach and swing speed.
 pub fn describe(class: WeaponClass) -> Option<[String; 2]> {
     let d = magic(class)?;
     let p = class.params();
-    let (lights, habit) = match class {
-        WeaponClass::Wisplamp => (
+    let special = &kit().special(class).name;
+    let (rhythm, habit) = match lights(class) {
+        None => (
             String::new(),
-            "Hold and steer the wisp; let go in the gold to burst it",
+            format!("Hold and steer; let go in the gold: {special}"),
         ),
-        WeaponClass::Spindle => (
-            format!("  Knots {}", p.combo),
-            "Needles tie knots; hold, let go to pull them tight",
-        ),
-        _ => (
-            format!("  Smoulders {}", p.combo),
-            "Coals burn where they land; hold, let go to flare them",
+        Some(name) => (
+            format!("  {name} {}  Cast {:.2}s", p.combo, p.cooldown),
+            format!("Hold, then let go: {special}"),
         ),
     };
-    let heat = if d.focus.glow > 0.0 {
-        format!("Glow {:.0}", d.focus.glow)
-    } else {
-        format!("Glow {:.0}/s", d.focus.glow_per_sec)
+    Some([format!("Dmg {}%{rhythm}  {}", p.damage_pct, heat(d)), habit])
+}
+
+/// The same for the character sheet: the wielder's own numbers (`p`: with all bonuses).
+pub fn sheet(class: WeaponClass, b: &Bonuses, p: &WeaponParams) -> Option<String> {
+    let d = tuned(class, b)?;
+    let range = d.focus.range * p.reach / 16.0;
+    let rhythm = match lights(class) {
+        // (Its cadence is how fast the wisp flies.)
+        None => format!(
+            "Range {range:.0}\nWisp speed {:.0}%",
+            100.0 * class.params().cooldown / p.cooldown
+        ),
+        // (A coal goes as far as its arc: no number for that.)
+        Some(name) if class == WeaponClass::Censer => {
+            format!("{name} {}\nCast {:.2}s", p.combo, p.cooldown)
+        }
+        Some(name) => format!(
+            "Range {range:.0}\n{name} {}  Cast {:.2}s",
+            p.combo, p.cooldown
+        ),
     };
-    let speed = if class == WeaponClass::Wisplamp {
-        String::new()
-    } else {
-        format!("  Cast {:.2}s", p.cooldown)
-    };
-    Some([
-        format!("Dmg {}%{lights}{speed}  {heat}", p.damage_pct),
-        habit.to_owned(),
-    ])
+    Some(format!(
+        "Damage {}%  {rhythm}  {}\nBright from {:.0}: +{}%",
+        p.damage_pct,
+        heat(&d),
+        d.glow.bright_from,
+        d.glow.bright_pct
+    ))
 }
 
 #[cfg(test)]
@@ -90,6 +121,8 @@ mod tests {
             assert!(t.focus.light_secs >= base.focus.light_secs);
             assert!(t.focus.glow_per_sec <= base.focus.glow_per_sec);
             assert!(describe(c).is_some());
+            let own = sheet(c, &b, &c.params()).unwrap();
+            assert!(own.contains("Bright from 50: +30%"), "{own}");
         }
     }
 }

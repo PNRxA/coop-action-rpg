@@ -30,7 +30,7 @@ use crate::logic::kit::ability::{
 use crate::logic::kit::data::{AbilityDef, AbilityKind, StatusKind, kit};
 use crate::logic::kit::kindle::{HitKind, Kindle, Mend, MendStart, hit_gain, mend_heal};
 use crate::logic::kit::relic::RelicBonuses;
-use crate::logic::kit::status::{StatusSet, mask_statuses};
+use crate::logic::kit::status::{StatusSet, mask_statuses, on_players};
 use crate::logic::math::V2;
 use crate::logic::movement::{AttackDir, MoveInput};
 use crate::logic::stats::{Stat, WeaponClass};
@@ -1762,7 +1762,10 @@ impl Game {
                     let hp = s.player.bind().hp;
                     godot_print!("[ability] healed by #{} {who} +{healed} hp={hp}", from.0);
                 }
-                if status != NO_STATUS {
+                let fits = kit()
+                    .status_by_num(status)
+                    .is_some_and(|d| d.kind.on_players());
+                if fits {
                     s.kit.status.apply_num(status, secs, power, false);
                     godot_print!("[effect] me +{} from #{} {who}", status_id(status), from.0);
                 }
@@ -1910,7 +1913,7 @@ impl Game {
             .map_or(0, |d| 1u16 << d.num);
         for r in remotes.values() {
             let r = r.bind();
-            let mask = r.last_state().map_or(0, |st| st.status);
+            let mask = r.last_state().map_or(0, |st| on_players(st.status));
             if mask != 0 {
                 f.statuses.push((r.feet() + V2::new(0.0, -48.0), mask));
             }

@@ -292,6 +292,90 @@ fn problems(src: &str) -> Vec<String> {
     out
 }
 
+/// Nothing a focus casts gets past a closed gate, in any level file: needles and coals flown and a
+/// wisp steered straight at it, from both sides and at every height, stay on their side. (Shots fly
+/// the same `Flight`; what may work the lever behind it is `Blows::pulls`.)
+#[test]
+fn casts_never_pass_a_closed_gate() {
+    use super::magic::{Bolt, BoltStep, Tune, Wisp, magic};
+    use super::stats::{CombatProfile, WeaponClass, base_stats};
+    let try_gate = |z: &ZoneDef, g: &ZoneObject, side: f32| -> Option<usize> {
+        let (cx, cy) = (
+            (g.feet().x / TILE).floor() as i32,
+            ((g.feet().y - 0.5) / TILE).floor() as i32,
+        );
+        let tile = |x: i32, y: i32| Rect::new(x as f32 * TILE, y as f32 * TILE, TILE, TILE);
+        let mut solids: Vec<Rect> = (cy - 20..=cy + 20)
+            .flat_map(|y| (cx - 20..=cx + 20).map(move |x| (x, y)))
+            .filter(|(x, y)| z.solid(*x, *y))
+            .map(|(x, y)| tile(x, y))
+            .collect();
+        // (As `ZoneProps::closed_gate_rects`.)
+        solids.extend((0..3).map(|d| tile(cx, cy - d)));
+        let gate = Rect::new(cx as f32 * TILE, (cy - 2) as f32 * TILE, TILE, 3.0 * TILE);
+        let past = |p: V2| (p.x - gate.center().x) * side < 0.0;
+        let to = V2::new(-side, 0.0);
+        let mut flown = 0;
+        for up in (6..46).step_by(4) {
+            let from = V2::new(g.feet().x + side * 24.0, g.feet().y - up as f32);
+            let start = Rect::new(from.x - 7.0, from.y - 7.0, 14.0, 14.0);
+            if solids.iter().any(|s| s.intersects(&start)) {
+                continue;
+            }
+            flown += 1;
+            for class in WeaponClass::MAGIC {
+                let d = &magic(class).unwrap().focus;
+                let p = CombatProfile::new(&base_stats(), Some(class));
+                let tune = Tune::new(class, &p, 1.0, 0.0);
+                if let Some(mut b) = Bolt::new(class, from, to * d.speed, 1.7) {
+                    while b.step(&solids, &[]) == BoltStep::Fly {
+                        assert!(!past(b.f.pos), "{}: {class:?} through {}", z.id, g.id);
+                    }
+                    assert!(!past(b.f.pos), "{}: {class:?} through {}", z.id, g.id);
+                    continue;
+                }
+                let mut w = Wisp::new(from, to, d, &tune);
+                for _ in 0..120 {
+                    w.step(Some(to), from, &[], &solids, d, &tune, 1.0 / 60.0);
+                    assert!(!past(w.pos), "{}: a wisp through {}", z.id, g.id);
+                }
+            }
+        }
+        (flown > 0).then_some(flown)
+    };
+    let files = level_files(&godot_dir().join("levels"));
+    let tried: usize = par_map(&files, |f| {
+        let z = ZoneDef::parse(&std::fs::read_to_string(f).unwrap()).unwrap();
+        let sides = |g: &ZoneObject| {
+            [-1.0, 1.0]
+                .into_iter()
+                .filter(|s| try_gate(&z, g, *s).is_some())
+                .count()
+        };
+        gates(&z).into_iter().map(sides).sum::<usize>()
+    })
+    .into_iter()
+    .sum();
+    assert!(tried > 40, "only {tried} sides of gates tried");
+}
+
+/// Levers answer to a hand and a swing; what flies only breaks pots.
+#[test]
+fn casts_and_shots_pull_no_lever() {
+    let lever = Rect::from_feet(V2::new(100.0, 100.0), 12.0, 14.0);
+    let over = [Rect::new(80.0, 70.0, 40.0, 40.0)];
+    let flew = super::zone::Blows {
+        swing: None,
+        shots: &over,
+    };
+    assert!(flew.breaks(&lever) && !flew.pulls(&lever));
+    let swung = super::zone::Blows {
+        swing: Some(over[0]),
+        shots: &[],
+    };
+    assert!(swung.breaks(&lever) && swung.pulls(&lever));
+}
+
 /// Every level file under `dir`, folders included.
 pub(super) fn level_files(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();

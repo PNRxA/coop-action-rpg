@@ -41,6 +41,14 @@ pub enum StatusKind {
     Limned,
 }
 
+impl StatusKind {
+    /// Whether players can have it. (Only foes are limned: whatever a message says, no player
+    /// gets it or shows it.)
+    pub fn on_players(self) -> bool {
+        self != StatusKind::Limned
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct StatusDef {
     pub id: String,
@@ -653,9 +661,15 @@ mod tests {
             StatusKind::Stagger,
             StatusKind::Shielded,
             StatusKind::Haste,
+            StatusKind::Limned,
         ] {
             assert!(c.status_by_kind(k).is_some(), "{k:?}");
         }
+        // Only a focus limns, and only foes (`game/magic.rs`).
+        let limned = c.status_by_kind(StatusKind::Limned).unwrap();
+        assert!(!limned.kind.on_players());
+        assert_eq!(c.statuses.iter().filter(|d| d.kind.on_players()).count(), 6);
+        assert!(!c.enemy_sources.values().any(|st| st.0 == limned.id));
         assert_eq!(c.specials.len(), WeaponClass::ALL.len());
         // Every ability can be obtained somehow (drops, the shop or a skill tree).
         let from_tree = |id: &str| {

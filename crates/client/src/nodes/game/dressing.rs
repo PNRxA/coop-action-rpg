@@ -437,10 +437,10 @@ impl Game {
         let draws = d
             .draft
             .wielded()
-            .is_some_and(|c| c.is_ranged() && c != WeaponClass::Sling);
+            .is_some_and(|c| c.is_far() && !matches!(c, WeaponClass::Sling | WeaponClass::Censer));
         let row = match POSES[d.pose].0 {
             "stance" => crate::logic::paperdoll::stance_row(d.draft.appearance.style.stance),
-            // (Bows and arbalests aim where other weapons swing.)
+            // (Bows and arbalests aim where other weapons swing, wisplamps and spindles are held out.)
             "slash_side" if draws => "aim_side",
             "slash_up" if draws => "aim_up",
             r => r,
@@ -570,6 +570,8 @@ impl Game {
             match (POSES[d.pose].1, d.draft.wielded()) {
                 ("Slash", Some(c)) if c.is_ranged() => "Shoot",
                 ("Slash up", Some(c)) if c.is_ranged() => "Shoot up",
+                ("Slash", Some(c)) if c.is_magic() => "Cast",
+                ("Slash up", Some(c)) if c.is_magic() => "Cast up",
                 (name, _) => name,
             }
         });
