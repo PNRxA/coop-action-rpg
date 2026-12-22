@@ -168,23 +168,20 @@ impl INode2D for HollowBounds {
         let (shake, pull, tilt) = (self.shake, self.pull, self.tilt);
         let pull_at = |x: f32| tilt.map_or(pull, |t| pull_of(t.weight_at(x)));
         let mut b = self.base_mut();
+        let mut veil = |r: &Rect, k: f32| {
+            let c = if k > 0.0 {
+                tint(PLUM, 0.30 * k)
+            } else {
+                tint(LILAC, 0.07 * -k)
+            };
+            let at = Vector2::new(r.pos.x, r.pos.y);
+            b.draw_rect(Rect2::new(at, Vector2::new(r.size.x, r.size.y)), c);
+        };
         for r in &runs {
-            // (Halves of a run, so a tipped arena is dark on its heavy side only.)
-            let half = r.size.x / 2.0;
-            let parts = if tilt.is_some() { 2 } else { 1 };
-            for i in 0..parts {
-                let w = if parts == 2 { half } else { r.size.x };
-                let x = r.pos.x + half * i as f32;
-                let k = pull_at(x + w / 2.0);
-                let c = if k > 0.0 {
-                    tint(PLUM, 0.30 * k)
-                } else {
-                    tint(LILAC, 0.07 * -k)
-                };
-                b.draw_rect(
-                    Rect2::new(Vector2::new(x, r.pos.y), Vector2::new(w, r.size.y)),
-                    c,
-                );
+            // (A tipped arena is dark on its heavy side only, from the boss's feet on.)
+            match tilt {
+                Some(t) => t.cut(*r).for_each(|(part, w)| veil(&part, pull_of(w))),
+                None => veil(r, pull),
             }
         }
         for (i, (at, side)) in dots.iter().enumerate() {
@@ -345,11 +342,7 @@ impl HollowBody {
 
     /// The point of the hollow nearest to `p` (where its chime comes from without a prop).
     pub fn voice(&self, p: V2) -> V2 {
-        let a = &self.hollow.area;
-        V2::new(
-            p.x.clamp(a.pos.x, a.pos.x + a.size.x),
-            p.y.clamp(a.pos.y, a.pos.y + a.size.y),
-        )
+        self.hollow.closest(p)
     }
 
     /// Follows the clock (a boss's hollow: the tilt); reports a turn near the player.

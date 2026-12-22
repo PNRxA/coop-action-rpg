@@ -845,7 +845,7 @@ impl Game {
         let (airborne, hp, max_hp, water, loose) = {
             let pl = s.player.bind();
             let c = pl.controller();
-            let loose = crate::logic::weight::swings(c.weight, pl.velocity().y);
+            let loose = c.swings(pl.velocity().y);
             (!pl.on_floor(), pl.hp, pl.max_hp, c.water, loose)
         };
         let mut damage = if finisher {
@@ -1324,7 +1324,7 @@ impl Game {
         let (hp, max_hp, airborne, water, loose) = {
             let p = s.player.bind();
             let c = p.controller();
-            let loose = crate::logic::weight::swings(c.weight, p.velocity().y);
+            let loose = c.swings(p.velocity().y);
             (p.hp, p.max_hp, !p.on_floor(), c.water, loose)
         };
         let mut damage = if info.power > 0 {

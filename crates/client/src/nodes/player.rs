@@ -345,9 +345,10 @@ impl PlayerAvatar {
         self.controller.water = water;
     }
 
-    /// How heavy the player is (hollows; 1 = as ever).
-    pub fn set_weight(&mut self, weight: f32) {
-        self.controller.weight = weight;
+    /// How heavy the place makes the player (hollows; 1 = as ever), and how much of the excess the
+    /// Loose Thread takes off (%).
+    pub fn set_weight(&mut self, place: f32, ward_pct: i32) {
+        self.controller.set_weight(place, ward_pct);
     }
 
     /// Carried by deep water right now.

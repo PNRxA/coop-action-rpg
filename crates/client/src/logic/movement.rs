@@ -222,8 +222,10 @@ pub struct Controller {
     /// Water around the player this tick (`logic/tide.rs`). Set by the game every tick.
     pub water: super::tide::Water,
     /// How heavy the player is this tick: 1, or what a hollow makes of it (`logic/weight.rs`).
-    /// Set by the game every tick.
+    /// Set by the game every tick ([`Self::set_weight`]).
     pub weight: f32,
+    /// The same before the Loose Thread eases it: what the place does, whatever is worn.
+    pub place_weight: f32,
     /// Pause before the next underwater kick.
     kick_t: f32,
     /// A ranged weapon is wielded: attack belongs to it (`logic/ranged.rs`), nothing swings.
@@ -283,12 +285,25 @@ impl Controller {
             air: super::wind::AirCurrent::default(),
             water: super::tide::Water::default(),
             weight: 1.0,
+            place_weight: 1.0,
             kick_t: 0.0,
             ranged: false,
             drawn: false,
             aim_face: None,
             aim_speed: 1.0,
         }
+    }
+
+    /// The place makes the player `place` times as heavy; the Loose Thread takes `ward_pct` % of
+    /// the excess off.
+    pub fn set_weight(&mut self, place: f32, ward_pct: i32) {
+        self.place_weight = place;
+        self.weight = weight::eased(place, ward_pct);
+    }
+
+    /// Whether loose weight works for a swing now (the Plumb Bob), falling at `fall` px/s.
+    pub fn swings(&self, fall: f32) -> bool {
+        weight::swings(self.place_weight, fall)
     }
 
     pub fn is_dashing(&self) -> bool {

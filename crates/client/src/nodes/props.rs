@@ -207,7 +207,8 @@ enum Kind {
     },
     /// A plumb line (`prop plumb_line`: slack while it is light, dead straight while it is heavy,
     /// trembling before a turn) or a chime (`prop turn_chime`: rings before a turn). They follow
-    /// the nearest hollow (its index in `ZoneProps::hollows`).
+    /// the nearest hollow (its index in `ZoneProps::hollows`); a line far from every hollow follows
+    /// none and hangs straight.
     Plumb {
         hollow: usize,
         chime: bool,
@@ -419,16 +420,24 @@ impl ZoneProps {
             }
         }
         let hollows = HollowBody::all(zone, parent);
-        // Each plumb line and chime belongs to the nearest hollow (a chime: that turns).
+        // Each plumb line and chime belongs to the nearest hollow (a line: if one is close by; a
+        // chime: that turns).
+        use crate::logic::weight;
         for p in &mut props {
             if let Kind::Plumb { hollow, chime } = &mut p.kind {
-                let gap = |h: &HollowBody| (h.voice(p.pos) - p.pos).length();
-                *hollow = hollows
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, h)| !*chime || h.hollow.turns())
-                    .min_by(|(_, a), (_, b)| gap(a).total_cmp(&gap(b)))
-                    .map_or(usize::MAX, |(i, _)| i);
+                *hollow = if *chime {
+                    let gap = |h: &HollowBody| h.hollow.gap(p.pos);
+                    hollows
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, h)| h.hollow.turns())
+                        .min_by(|(_, a), (_, b)| gap(a).total_cmp(&gap(b)))
+                        .map(|(i, _)| i)
+                } else {
+                    let all = hollows.iter().map(|h| &h.hollow);
+                    weight::nearest(all, p.pos, weight::LINE_REACH)
+                }
+                .unwrap_or(usize::MAX);
             }
         }
         // Boats and drowned lights placed in a basin ride its surface.

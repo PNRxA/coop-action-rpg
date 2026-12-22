@@ -41,7 +41,8 @@ pub fn run_share(w: f32) -> f32 {
 const HARD_FALL: f32 = 240.0;
 
 /// Whether loose weight works for a swing (the Plumb Bob): light as a feather, or coming down
-/// hard where everything is heavy.
+/// hard where everything is heavy. `w` is the place's own weight, before the Loose Thread eases it
+/// ([`crate::logic::movement::Controller::place_weight`]), so wearing both relics keeps the bonus.
 pub fn swings(w: f32, fall: f32) -> bool {
     w < 0.8 || (w > 1.2 && fall >= HARD_FALL)
 }
@@ -65,6 +66,24 @@ pub enum Pull {
     Scale,
 }
 
+/// How far a plumb line may hang from a hollow and still tell its state (px).
+pub const LINE_REACH: f32 = 4.5 * TILE;
+
+/// The hollow a line or chime at `at` belongs to: the nearest one within `reach` px (its index).
+pub fn nearest<'a>(
+    hollows: impl IntoIterator<Item = &'a Hollow>,
+    at: V2,
+    reach: f32,
+) -> Option<usize> {
+    hollows
+        .into_iter()
+        .map(|h| h.gap(at))
+        .enumerate()
+        .filter(|(_, g)| *g <= reach)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(i, _)| i)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stage {
     Light,
@@ -84,6 +103,25 @@ pub struct Tilt {
 }
 
 impl Tilt {
+    /// What everything well to the left (`side` < 0) or right of the boss weighs.
+    pub fn side_weight(&self, side: f32) -> f32 {
+        self.weight_at(self.x + TILT_EDGE.copysign(side))
+    }
+
+    /// `run` cut at the boss's feet: its light and its heavy part with their weights, leaving out
+    /// what is empty.
+    pub fn cut(&self, run: Rect) -> impl Iterator<Item = (Rect, f32)> {
+        let (x0, x1) = (run.pos.x, run.pos.x + run.size.x);
+        let at = self.x.clamp(x0, x1);
+        [(x0, at, -1.0), (at, x1, 1.0)]
+            .into_iter()
+            .filter(|(a, b, _)| b > a)
+            .map(move |(a, b, side)| {
+                let part = Rect::new(a, run.pos.y, b - a, run.size.y);
+                (part, self.side_weight(side))
+            })
+    }
+
     pub fn weight_at(&self, x: f32) -> f32 {
         let side = ((x - self.x) / TILT_EDGE).clamp(-1.0, 1.0) * self.amount.clamp(-1.0, 1.0);
         mix(side)
@@ -208,6 +246,20 @@ impl Hollow {
             }
             Pull::Scale => tilt.map_or(1.0, |t| t.weight_at(x)),
         }
+    }
+
+    /// The point of it nearest to `p`.
+    pub fn closest(&self, p: V2) -> V2 {
+        let a = &self.area;
+        V2::new(
+            p.x.clamp(a.pos.x, a.pos.x + a.size.x),
+            p.y.clamp(a.pos.y, a.pos.y + a.size.y),
+        )
+    }
+
+    /// How far `p` is outside it (px; 0 inside).
+    pub fn gap(&self, p: V2) -> f32 {
+        (self.closest(p) - p).length()
     }
 
     /// Whether a body standing at `feet` is in it (by its middle).
@@ -361,6 +413,87 @@ mod tests {
         assert_eq!((eased(LIGHT, 70), eased(1.0, 70)), (LIGHT, 1.0));
         assert!((eased(HEAVY, 70) - 1.18).abs() < 1e-5);
         assert_eq!(eased(HEAVY, 0), HEAVY);
+    }
+
+    /// Both relics at once: the Loose Thread eases how heavy you are, the Plumb Bob still goes by
+    /// the place.
+    #[test]
+    fn the_loose_thread_leaves_the_plumb_bob_its_heavy_places() {
+        use crate::logic::movement::Controller;
+        let mut c = Controller::default();
+        c.set_weight(HEAVY, 70);
+        assert_eq!((c.place_weight, c.weight), (HEAVY, eased(HEAVY, 70)));
+        assert!(!swings(c.weight, 300.0), "the eased weight isn't heavy");
+        assert!(c.swings(300.0) && !c.swings(0.0));
+        c.set_weight(LIGHT, 70);
+        assert!(c.swings(0.0));
+        c.set_weight(1.0, 70);
+        assert!(!c.swings(380.0));
+    }
+
+    #[test]
+    fn a_tipped_run_is_cut_at_the_boss() {
+        let run = Rect::new(100.0, 32.0, 600.0, 16.0);
+        let cut = |x, amount| {
+            let t = Tilt { x, amount };
+            t.cut(run)
+                .map(|(r, w)| (r.pos.x, r.size.x, w > 1.0))
+                .collect::<Vec<_>>()
+        };
+        // The boss right of the middle (400): the strip left of it is light, and the other way.
+        assert_eq!(
+            cut(530.0, 1.0),
+            [(100.0, 430.0, false), (530.0, 170.0, true)]
+        );
+        assert_eq!(
+            cut(270.0, -1.0),
+            [(100.0, 170.0, true), (270.0, 430.0, false)]
+        );
+        // A run on one side of it only; a narrow strip is as dark as the rest of its side.
+        assert_eq!(cut(50.0, 1.0), [(100.0, 600.0, true)]);
+        assert_eq!(cut(900.0, 1.0), [(100.0, 600.0, false)]);
+        let t = Tilt {
+            x: 698.0,
+            amount: 1.0,
+        };
+        assert_eq!(t.cut(run).last().unwrap().1, HEAVY);
+    }
+
+    /// Every plumb line of the act tells the state of a hollow it hangs in or right beside; one far
+    /// from all of them hangs straight.
+    #[test]
+    fn plumb_lines_only_tell_of_a_hollow_nearby() {
+        let bound = |zone: &str| {
+            let path = format!(
+                "{}/../../godot/levels/{zone}.zone",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let z = ZoneDef::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let all = hollows(&z);
+            z.objects
+                .iter()
+                .filter(|o| matches!(&o.kind, ObjKind::Prop(n) if n == "plumb_line"))
+                .map(|o| (o.cell, nearest(&all, o.feet(), LINE_REACH).is_some()))
+                .collect::<Vec<_>>()
+        };
+        let straight = |zone: &str| {
+            let mut v = bound(zone);
+            v.retain(|(_, near)| !near);
+            v.into_iter().map(|(cell, _)| cell).collect::<Vec<_>>()
+        };
+        assert_eq!(straight("assay_room"), [(44, 8)]);
+        assert_eq!(bound("assay_room").len(), 2);
+        assert_eq!(straight("long_plumb"), [(60, 90), (75, 90)]);
+        for zone in [
+            "loose_stair",
+            "upside_row",
+            "slack_lines",
+            "riggers_rest",
+            "great_balance",
+        ] {
+            assert!(!bound(zone).is_empty(), "{zone}");
+            assert_eq!(straight(zone), [], "{zone}");
+        }
     }
 
     #[test]
