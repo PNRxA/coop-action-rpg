@@ -219,7 +219,8 @@ impl Game {
             };
             let mut b = Button::new_alloc();
             crate::nodes::ui::add_sounds(&b);
-            b.set_custom_minimum_size(Vector2::new(136.0, 27.0));
+            // (Nine rows and the line under them just fit.)
+            b.set_custom_minimum_size(Vector2::new(136.0, 26.0));
             b.add_child(&icon(&def.icon_key(), Vector2::new(4.0, 5.0)));
             let mut name = label(&def.name, "");
             name.set_position(Vector2::new(23.0, 5.0));
@@ -463,14 +464,23 @@ impl Game {
                     _ => theme::COL_DIM,
                 },
             );
-            // Nodes in a row are at least two columns apart: names may spill into the gap.
-            let w = (CELL_W * 1.8).round();
-            // (Clear of the row level marks on the left edge.)
+            // Centred under the node, whole; nodes in a row are at least two columns apart, so
+            // names may spill into the gap. (Clear of the row level marks on the left edge.)
+            let tw = theme::small_text_width(&text) + 2.0;
+            let w = (CELL_W * 1.8).max(tw).round();
             let x = (ctr.x - w / 2.0).clamp(18.0, TREE_W - w);
+            let y = ctr.y + NODE / 2.0 + 3.0;
             nl.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            nl.set_position(Vector2::new(x, ctr.y + NODE / 2.0 + 3.0));
-            nl.set_size(Vector2::new(w, 9.0));
             nl.set_clip_text(true);
+            nl.set_position(Vector2::new(x, y));
+            nl.set_size(Vector2::new(w, 9.0));
+            // The branch lines, gold once bought, pass under the name instead of striking it out.
+            let mut strip = ColorRect::new_alloc();
+            strip.set_color(theme::alpha(theme::COL_PIT, 0.9));
+            strip.set_position(Vector2::new((x + (w - tw) / 2.0).round(), y + 1.0));
+            strip.set_size(Vector2::new(tw.round(), 9.0));
+            strip.set_mouse_filter(MouseFilter::IGNORE);
+            canvas.add_child(&strip);
             canvas.add_child(&nl);
         }
         left.add_child(&canvas);

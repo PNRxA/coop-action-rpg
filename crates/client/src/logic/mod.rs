@@ -8,6 +8,8 @@ pub mod balance;
 pub mod balance_model;
 #[cfg(test)]
 mod balance_sim;
+#[cfg(test)]
+mod barriers;
 pub mod bindings;
 pub mod bounties;
 pub mod captions;

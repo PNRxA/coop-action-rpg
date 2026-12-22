@@ -8,7 +8,8 @@ use godot::prelude::*;
 
 use super::theme;
 
-const POS: Vector2 = Vector2::new(6.0, 60.0);
+// (Two pixels clear of the coins above, two of the tracker below.)
+const POS: Vector2 = Vector2::new(6.0, 62.0);
 const UI_MANIFEST: &str = "res://assets/ui/ui.json";
 const CELL: Vector2 = Vector2::new(8.0, 12.0);
 

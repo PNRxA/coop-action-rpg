@@ -73,6 +73,11 @@ pub(super) fn render(text: &str) -> String {
     })
 }
 
+/// The hint's text for the device in use.
+fn text(h: &Hint) -> &'static str {
+    h.text_for(prefs::stick_aims())
+}
+
 /// `rrggbb` for BBCode colours.
 fn hex(c: Color) -> String {
     let b = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
@@ -280,7 +285,7 @@ impl Game {
             l
         };
         col.add_child(&line(&format!("Tip: {}", hint.title), "HintLabel"));
-        let mut body = line(&render(hint.text), "");
+        let mut body = line(&render(text(hint)), "");
         theme::body_text(&mut body);
         col.add_child(&body);
         col.add_child(&line("More in Help (pause menu)", "DimLabel"));
@@ -391,7 +396,7 @@ impl Game {
                 "[color=#{}]{}[/color]\n{}\n\n",
                 hex(theme::COL_HINT),
                 h.title,
-                render(h.text)
+                render(text(h))
             ));
         }
         out

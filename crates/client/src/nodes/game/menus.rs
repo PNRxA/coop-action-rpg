@@ -500,6 +500,14 @@ impl Game {
 
     // -- actions (also used by the self-test) ---------------------------------------------------
 
+    /// UI tour: focuses a part of the open tab and shows its details.
+    pub(super) fn menu_focus(&mut self, f: Focus) {
+        if let Some(m) = &mut self.rpg.menu {
+            m.focus = f;
+        }
+        self.menu_rebuild();
+    }
+
     pub(super) fn menu_set_tab(&mut self, tab: Tab) {
         if self.rpg.menu.as_ref().is_some_and(|m| m.tab != tab) {
             crate::nodes::audio::play(crate::logic::audio::ev::UI_TAB);

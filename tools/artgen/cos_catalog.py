@@ -176,7 +176,7 @@ def src(kind, **kw):
 
 
 SKILL_REWARDS = {
-    # skill: {level: (layer, name) | ("pattern"|"companion"|"badge"|"stance", id)}
+    # skill: {level: (layer, name) | ("pattern"|"companion"|"badge"|"stance"|"plate", id)}
     "stride": {10: ("bottom", "Stride Runners"), 25: ("face_acc", "Neck Scarf"), 40: ("pattern", "pinstripes"),
                50: ("badge", "boot")},
     "vaulting": {10: ("top", "Acrobat's Wrap"), 25: ("bottom", "Acrobat's Tights"), 40: ("stance", "proud"),
@@ -214,9 +214,11 @@ SKILL_REWARDS = {
 for ci, sk_id in enumerate(WEAPON_SKILLS):
     SKILL_REWARDS[sk_id] = {10: ("badge", "blade" if ci in (0, 1, 4) else "hammer" if ci in (2, 5) else "staff"),
                             25: ("weapon", 9 + ci), 40: ("weapon", 17 + ci), 50: ("weapon", 25 + ci)}
-# ranged skills: the two skins of their family (their Cinderforged look is tier III gear)
+# ranged skills: 10 a badge, 25/40 the two skins of their family, 50 a title style (their Cinderforged look
+# is tier III gear)
 for ci, sk_id in enumerate(RANGED_SKILLS):
-    SKILL_REWARDS[sk_id] = {25: ("weapon", 48 + ci), 40: ("weapon", 51 + ci)}
+    SKILL_REWARDS[sk_id] = {10: ("badge", ("bow", "arbalest", "sling")[ci]), 25: ("weapon", 48 + ci),
+                            40: ("weapon", 51 + ci), 50: ("plate", ("fletched", "arbalester", "rippled")[ci])}
 
 BOSS_REWARDS = {
     "colossus": [("headgear", "Lantern-Cage Helm"), ("top", "Colossus Plate"), ("cape", "Lantern on a Pole"),
@@ -320,21 +322,26 @@ PATTERNS = [   # num matches compose::pattern_on
     ("stripes", 1, "Stripes"), ("checks", 2, "Checks"), ("pinstripes", 3, "Pinstripes"), ("dots", 4, "Dots"),
     ("diamonds", 5, "Diamonds"), ("hem", 6, "Hem Band"),
 ]
-PLATES = [   # nameplate / title styles: id, num, name, rgb, outline glow
+PLATES = [   # nameplate / title styles: id, num, name, rgb, outline glow. Append only; outfit codes hold num <= 15
     ("plain", 0, "Plain", (245, 214, 120), False), ("gilded", 1, "Gilded", (255, 214, 90), True),
     ("ember", 2, "Ember", (255, 130, 60), True), ("warden", 3, "Warden", (200, 210, 230), False),
     ("wayfinder", 4, "Wayfinder", (110, 220, 200), False), ("moss", 5, "Moss", (150, 220, 110), False),
     ("sealbound", 6, "Sealbound", (120, 232, 214), True),
+    ("fletched", 7, "Fletched", (255, 140, 165), True), ("arbalester", 8, "Arbalester", (186, 156, 255), True),
+    ("rippled", 9, "Rippled", (112, 178, 255), True),
 ]
 STANCES = [("steady", 0, "Steady", "idle"), ("relaxed", 1, "Hand on Hip", "idle_b"),
            ("proud", 2, "Arms Folded", "idle_c")]
+# Append only: the number (index + 1) is saved and sent, and outfit codes hold at most 31.
 BADGES = ["lantern", "blade", "hammer", "staff", "boot", "shield", "heart", "anvil", "key", "coin", "compass",
-          "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom", "seal", "beacon"]
+          "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom", "seal", "beacon",
+          "bow", "arbalest", "sling"]
 BADGE_NAMES = {"lantern": "Lantern", "blade": "Crossed Blades", "hammer": "Hammer", "staff": "Staff",
                "boot": "Winged Boot", "shield": "Bark Shield", "heart": "Heart", "anvil": "Anvil", "key": "Key",
                "coin": "Coin", "compass": "Compass", "star": "Star", "crown": "Crown", "flame": "Flame",
                "moth": "Moth", "camera": "Snapshot", "leaf": "Leaf", "gale": "Gale Plume",
-               "fathom": "Fathom Line", "seal": "Trial Seal", "beacon": "Falselight Beam"}
+               "fathom": "Fathom Line", "seal": "Trial Seal", "beacon": "Falselight Beam",
+               "bow": "Drawn Bow", "arbalest": "Arbalest", "sling": "Loaded Sling"}
 
 COMPANIONS = [   # id, num, name, light rgb or None
     ("glow_moth", 1, "Glow-moth", (255, 220, 140)), ("potlid_crab", 2, "Pot-lid Crab", None),

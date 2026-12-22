@@ -257,7 +257,7 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | chat and emotes: chat_bubble, chat_tail, emotes, wheel_slot, wheel_slot_active | 5 files | **done** | ui |
 | panels, buttons, slots, tabs: bar_fill_kindle, button_disabled, button_hover, button_normal, button_pressed, cell, cell_hover, hud_quiver, panel, slot, slot_common, slot_epic, slot_hover, slot_legendary, slot_placeholder_accessory, slot_placeholder_bottom, slot_placeholder_cape, slot_placeholder_headgear, slot_placeholder_top, slot_placeholder_weapon, slot_rare, slot_selected, slot_uncommon, tab_active, tab_hover, tab_inactive, tooltip | 27 files | **done** | ui |
 | ui/kit: arrow, boss_frame, check_off, check_on, edit, edit_focus, focus, hint, hud_strip, inset, pip_off, pip_on, prompt, row_hover, row_normal, row_selected, scroll_grabber, scroll_grabber_hover, scroll_track, separator, slider, slider_fill, slider_grabber, slider_grabber_hover, toast | 25 files | **done** | ui |
-| ui/cosmetics badges | 20 cells | **done** | ui |
+| ui/cosmetics badges | 24 cells | **done** | ui |
 | fonts: pixel_font_bold, pixel_font_large, pixel_font_large_outline, pixel_font_outline, pixel_font_regular | 5 x 95 glyphs | **done** | ui |
 | world map (ui/map, nodes/world_map.rs) | 14 files | **done** | ui |
 | app icon (godot/icon.png, icon.py) | 1 file | **done** | ui |

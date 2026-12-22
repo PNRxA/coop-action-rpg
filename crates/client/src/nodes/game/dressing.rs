@@ -30,6 +30,7 @@ use crate::logic::cosmetic_catalog::{
 use crate::logic::cosmetics::{dye_name, usable_dye_colours};
 use crate::logic::outfit::{self, OUTFIT_SLOTS, SavedOutfit};
 use crate::logic::paperdoll::SKIN_TONES;
+use crate::logic::stats::WeaponClass;
 use crate::nodes::appearance_rig::AppearanceRig;
 use crate::nodes::theme;
 
@@ -420,8 +421,15 @@ impl Game {
     }
 
     fn dressing_apply_pose(d: &mut Dressing) {
+        let draws = d
+            .draft
+            .wielded()
+            .is_some_and(|c| c.is_ranged() && c != WeaponClass::Sling);
         let row = match POSES[d.pose].0 {
             "stance" => crate::logic::paperdoll::stance_row(d.draft.appearance.style.stance),
+            // (Bows and arbalests aim where other weapons swing.)
+            "slash_side" if draws => "aim_side",
+            "slash_up" if draws => "aim_up",
             r => r,
         };
         for r in [&mut d.rig, &mut d.cmp_rig].into_iter().flatten() {
@@ -546,7 +554,11 @@ impl Game {
         let mut pl = small(if d.auto_pose {
             "Poses: auto"
         } else {
-            POSES[d.pose].1
+            match (POSES[d.pose].1, d.draft.wielded()) {
+                ("Slash", Some(c)) if c.is_ranged() => "Shoot",
+                ("Slash up", Some(c)) if c.is_ranged() => "Shoot up",
+                (name, _) => name,
+            }
         });
         pl.set_custom_minimum_size(Vector2::new(62.0, 0.0));
         pl.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);

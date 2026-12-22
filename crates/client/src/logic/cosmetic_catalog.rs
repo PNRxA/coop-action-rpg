@@ -742,6 +742,39 @@ mod tests {
         assert!(item_unlocked(&acct, Some(&c), gear));
     }
 
+    /// The ranged skills reward the same four levels as the melee ones, and every badge and title
+    /// style keeps its number and fits an outfit code (5 and 4 bits).
+    #[test]
+    fn ranged_skills_grant_a_badge_and_a_title_style() {
+        let cat = catalog();
+        for (skill, badge, plate) in [
+            ("quickstring", (22, "bow"), (7, "fletched")),
+            ("windlass", (23, "arbalest"), (8, "arbalester")),
+            ("skipstone", (24, "sling"), (9, "rippled")),
+        ] {
+            for (kind, (num, id), level) in [(Extra::Badge, badge, 10), (Extra::Plate, plate, 50)] {
+                let e = cat.extra(kind, num).unwrap();
+                assert_eq!(e.id, id);
+                assert_eq!(e.source.skill.as_deref(), Some(skill), "{id}");
+                assert_eq!(e.source.level, Some(level), "{id}");
+            }
+            for level in [25, 40] {
+                assert!(cat.slot_items(Slot::Weapon).any(|i| {
+                    i.source.skill.as_deref() == Some(skill) && i.source.level == Some(level)
+                }));
+            }
+            let mut acct = Account::default();
+            let mut c = Character::new("T");
+            let xp = crate::logic::skills::skills().xp_for_level(50);
+            c.skills.xp.insert(skill.into(), xp);
+            claim_earned(&mut acct, &c);
+            assert!(acct.cosmetics.contains(&format!("badge/{}", badge.1)));
+            assert!(acct.cosmetics.contains(&format!("plate/{}", plate.1)));
+        }
+        assert!(cat.extras(Extra::Badge).iter().all(|e| e.num <= 31));
+        assert!(cat.extras(Extra::Plate).iter().all(|e| e.num <= 15));
+    }
+
     #[test]
     fn shop_stock_rotates() {
         let a = shop_stock(1, 6);

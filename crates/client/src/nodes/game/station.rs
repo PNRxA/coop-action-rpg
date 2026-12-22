@@ -472,6 +472,18 @@ impl Game {
         self.station_rebuild();
     }
 
+    /// UI tour: tab `tab` with the first row whose name holds `name` in focus.
+    pub(super) fn station_tour_focus(&mut self, tab: usize, name: &str) {
+        self.station_set_tab(tab);
+        if let Some(st) = &mut self.rpg.econ.station {
+            match st.entries.iter().position(|e| e.label.contains(name)) {
+                Some(i) => st.focus = SFocus::Entry(i),
+                None => godot_error!("[ui-tour] no row `{name}` on tab {tab}"),
+            }
+        }
+        self.station_rebuild();
+    }
+
     fn station_cancel(&mut self) {
         if let Some(st) = &mut self.rpg.econ.station {
             if let Some(i) = st.sel.take() {
