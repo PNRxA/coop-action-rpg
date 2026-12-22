@@ -47,7 +47,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `ui_kit.py` | the UI kit: list rows, inset panel, HUD strip, toast, hint card, scrollbar, focus ring (`ui/kit/`, see docs/UI.md) |
 | `frontend_art.py` | input glyphs (key cap, gamepad buttons), HUD frame/portrait/badge, ability slot + cooldown mask, HUD icons, emote bubbles, chat bubble, save-slot cards, title emblem (`ui/frontend.json`) |
 | `npc_art.py` | NPCs (composed paper-doll looks + accessories; Mott freehand), dialogue portraits, hub stalls, quest marks (`npcs/npcs.json`) |
-| `icon.py` | application icon (lantern + crossed blades, 32x32 scaled 8x to 256x256); standalone |
+| `icon.py` | application icon (hanging lantern in an arch, 32x32 scaled 8x to 256x256); standalone |
 | `compose.py`, `preview.py`, `preview_all.py` | tinting/stacking helpers + preview output |
 
 ## Character format

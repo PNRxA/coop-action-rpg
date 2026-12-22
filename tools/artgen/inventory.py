@@ -109,7 +109,7 @@ def rows():
     add("UI kit", "ui/cosmetics badges", "20 cells", "ui/cosmetics/badges.png" in files, "ui")
     add("UI kit", "fonts: " + ", ".join(pngs("fonts")), f"{len(pngs('fonts'))} x 95 glyphs", all(f"fonts/{m}.png" in files for m in pngs("fonts")), "ui")
     add("UI kit", "world map (drawn in nodes/world_map.rs, no sheet)", "code", False, "ui")
-    add("UI kit", "app icon (godot/icon.png, icon.py)", "1 file", False, "ui")
+    add("UI kit", "app icon (godot/icon.png, icon.py)", "1 file", True, "ui")
     for key, v in load("vfx/vfx.json").items():
         n = v.get("frames", 0) * len(v.get("rows", {"a": 0})) or len(v.get("glyphs", ""))
         add("Effects", key, f"{n} frames", f"vfx/{key}.png" in files, "effects")

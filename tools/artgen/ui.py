@@ -1,4 +1,4 @@
-"""UI: 16x16 item icons, health pips, 9-slice panel/button, slot frame, cursor."""
+"""UI: 16x16 item icons, 9-slice panel/button, slot frame and ui.json (pips, pointer, selector: redraw/ui_small.py)."""
 from __future__ import annotations
 
 import json
@@ -161,18 +161,6 @@ import gale_icons as _gale_icons  # noqa: E402
 ICONS = ICONS + [(k, n) for k, n, _ in _gale_icons.ICONS]
 
 
-def health_pip(full):
-    p = Painter(12, 12)
-    heart = p.ell(4, 4.6, 2.7, 2.7) | p.ell(8, 4.6, 2.7, 2.7) | p.poly([(1.4, 5.5), (10.6, 5.5), (6, 10.8)])
-    if full:
-        p.seg(heart, RED_R, details=[(p.px(3, 3) | p.px(3, 4) | p.px(4, 3), 6)])
-    else:
-        p.put(R.dilate(heart) & ~heart, INK)
-        p.put(heart, NIGHT)
-        p.put(heart & ~R.erode(heart), DUSK)
-    return p.rgba
-
-
 def panel(kind, state="normal"):
     """9-slice sources. panel: 24x24 margin 6. button: 24x16 margin 5."""
     if kind == "panel":
@@ -219,34 +207,6 @@ def slot_frame(selected=False):
     return p.rgba
 
 
-def cursor(f):
-    """24x24 selector brackets (fits around a 20x20 slot), 2 frames pulse."""
-    p = Painter(24, 24)
-    o = f
-    col = AMBER if f == 0 else CREAM
-    for sx, sy in ((0, 0), (1, 0), (0, 1), (1, 1)):
-        x0 = o if sx == 0 else 23 - o
-        y0 = o if sy == 0 else 23 - o
-        dx = 1 if sx == 0 else -1
-        dy = 1 if sy == 0 else -1
-        arm = R.empty(24, 24)
-        for k in range(5):
-            arm[y0, x0 + dx * k] = True
-            arm[y0 + dy * k, x0] = True
-            arm[y0 + dy, x0 + dx * k] = True if k < 4 else arm[y0 + dy, x0 + dx * k]
-            arm[y0 + dy * k, x0 + dx] = True if k < 4 else arm[y0 + dy * k, x0 + dx]
-        p.put(R.dilate(arm) & ~arm, INK)
-        p.put(arm, col)
-    return p.rgba
-
-
-def pointer():
-    p = Painter(16, 16)
-    m = p.poly([(1, 1), (1, 12), (4, 9.5), (6.5, 14), (8.5, 13), (6.5, 8.5), (10.5, 8.5)])
-    p.seg(m, ramp(GOLD_D, GOLD, AMBER, CREAM, WHITE), top=1, bottom=1, back=0)
-    return p.rgba
-
-
 def build(out_root):
     d = os.path.join(out_root, "ui")
     os.makedirs(d, exist_ok=True)
@@ -261,16 +221,12 @@ def build(out_root):
         meta["icons"]["items"].append({"id": key, "name": name, "atlas": [c, r]})
     Image.fromarray(sheet, "RGBA").save(os.path.join(d, "icons.png"))
     singles = {
-        "health_pip_full": health_pip(True), "health_pip_empty": health_pip(False),
         "panel": panel("panel"), "button_normal": panel("button", "normal"),
         "button_hover": panel("button", "hover"), "button_pressed": panel("button", "pressed"),
         "slot": slot_frame(False), "slot_selected": slot_frame(True),
-        "selector_0": cursor(0), "selector_1": cursor(1), "pointer": pointer(),
     }
     for k, v in singles.items():
         Image.fromarray(v, "RGBA").save(os.path.join(d, k + ".png"))
-    for k in ("headgear", "top", "bottom", "cape", "weapon", "accessory"):
-        singles[f"slot_placeholder_{k}"] = _ui2.slot_placeholder(k)
     for r in _ui2.RARITY:
         singles[f"slot_{r}"] = _ui2.slot_rarity(r)
     singles["bar_frame"] = _ui2.bar_frame()
@@ -280,9 +236,8 @@ def build(out_root):
     singles["tab_inactive"] = _ui2.tab(False)
     singles["tooltip"] = _ui2.tooltip()
     singles["nameplate"] = _ui2.nameplate()
-    singles["party_frame"] = _ui2.party_frame()
     singles["menu_background"] = _ui2.menu_background(out_root)
-    for k in list(singles)[11:]:
+    for k in list(singles)[6:]:
         Image.fromarray(singles[k], "RGBA").save(os.path.join(d, k + ".png"))
     meta["nine_slice"] = {"panel": {"path": "res://assets/ui/panel.png", "margins": [6, 6, 6, 6]},
                           "button_normal": {"path": "res://assets/ui/button_normal.png", "margins": [5, 5, 5, 5]},
