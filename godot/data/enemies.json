@@ -123,7 +123,7 @@
         10
       ],
       "gravity": 0.0,
-      "damage": 7,
+      "damage": 6,
       "life": 3.2,
       "strikable": true
     },
@@ -136,7 +136,7 @@
         12
       ],
       "gravity": 0.0,
-      "damage": 3,
+      "damage": 2,
       "life": 1.7,
       "strikable": false,
       "ground": true,
@@ -337,7 +337,7 @@
         20
       ],
       "gravity": 520.0,
-      "damage": 4,
+      "damage": 3,
       "life": 4.0,
       "strikable": false
     },
@@ -350,7 +350,7 @@
         16
       ],
       "gravity": 0.0,
-      "damage": 3,
+      "damage": 2,
       "life": 3.0,
       "strikable": false,
       "ground": true,
@@ -878,9 +878,9 @@
         95
       ],
       "contact_inset": 4.0,
-      "hp": 2700,
-      "contact": 4,
-      "attack": 9,
+      "hp": 3400,
+      "contact": 3,
+      "attack": 7,
       "knockback": 1.6,
       "xp": 520,
       "respawn": 30.0,
@@ -1726,9 +1726,9 @@
         159
       ],
       "contact_inset": 14.0,
-      "hp": 4500,
+      "hp": 5400,
       "contact": 1,
-      "attack": 3,
+      "attack": 2,
       "knockback": 1.5,
       "xp": 760,
       "respawn": 30.0,
@@ -1752,7 +1752,7 @@
         }
       },
       "ai": {
-        "cooldown": 1.2,
+        "cooldown": 1.35,
         "muzzle": [
           -14,
           -66
@@ -1849,7 +1849,7 @@
             2
           ],
           "beam_half": 6.0,
-          "beam_damage": 3,
+          "beam_damage": 2,
           "barnacle_windup": 0.65,
           "barnacle_count": [
             3,
