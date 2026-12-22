@@ -212,6 +212,23 @@ fall back to the table above. Names must match the table.
   the poses that move it (`lamp_beam*`, `lamp_surge*`, `lamp_cast_3`, `lamp_rest`). The look:
   salt-cream shell, verdigris brass, wine shadows, lime-gold drowned light; the glow overlay is
   exactly the three `tide_foes.LIGHT` tones.
+- Act 6 (`tools/artgen/redraw/dusk_foes.py`, the boss in `dusk_foes_counterpoise.py`, what they share in
+  `dusk_foes_kit.py` on the ramps of `dusk_kit.py`; names, sizes and rules in [PLUMBLESS.md](PLUMBLESS.md); the last
+  frame of every windup row is meant to be held): `thudkin` (40x40: `idle`, `walk`, `windup`, `leap`, `recover` stuck in the
+  floor, `hurt`, `death`; fx `thudkin_wave` (ground: `roll`)), `glintwing` (48x48, centred: `glide`, `windup`, `shoot`,
+  `recover`, `hurt`, `death`; fx `glintwing_bolt` (`fly`)), `lacuna` (48x48, standing at x = 18: `idle`, `walk`, `fade`,
+  `appear`, `windup`, `reave`, `recover`, `hurt`, `death`; fx `lacuna_ring` (`ring`, on the floor)), `assayer` (64x64,
+  standing at x = 29: as the Lacuna, and `throw_windup`, `throw`; fx `assayer_weight` (`fly`)), `lintelhob` (48x48: `idle`,
+  `walk`, `windup`, `stoop`, `recover` with the stone slid off, `hurt`, `death`), `lodehulk` (64x64: `idle`, `walk`, `windup`,
+  `press`, `recover`, `hurt`, `death`; fx `lodehulk_ring` (`press`, 128 px across, its rim is the reach)), `splicer`
+  (40x40, standing at x = 17: `idle`, `walk`, `windup`, `splice`, `recover`, `hurt`, `death`), `counterpoise` (192x160 boss,
+  feet (96, 159), packed in 8 columns: per phase `idle`, `walk`, `pan_windup` / `pan`, `swing_windup` / `swing`,
+  `tip_windup` / `tip` (low pan on the facing side), `heave` / `lob`, `hurt`; phases 2 and 3 `gather` / `cast`; phase 3
+  `whirl_windup` / `whirl`, folded to under half its height; plus `rest`, `roar`, 8-frame `death`; fx `counterpoise_weight`
+  (`fly`, `burst`), `counterpoise_plumb` (`fall`, anchored at its point), `counterpoise_wave` (ground: `shockwave`)). Its
+  `meta.points` holds the sheet pixel of the eye: `eye`, `eye_tip` (with `_2`, `_3`), `eye_whirl_3`, `eye_rest`. The look:
+  pewter, lead and night slate with plum shadows, one oxblood accent, primrose starlight; the glow overlay is exactly the
+  tones in `dusk_foes_kit.GLOWING` (the starlight, and the lit edge of a Lacuna).
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox there is 36x64).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
