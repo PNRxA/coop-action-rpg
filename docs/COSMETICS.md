@@ -24,8 +24,8 @@ piece, dye, pose and companion live.
 | Dye patterns | 6 | stripes, checks, pinstripes, dots, diamonds, hem band |
 | Companions | 12 | glow-moth, pot-lid crab, spark, moss sprite, lantern jelly, pebble snail, ember newt, ink bat, breath wisp, fathom ray, drowned light, ferry crab |
 | Idle stances | 3 | |
-| Nameplate badges | 21 | |
-| Title styles | 6 | colours of the title under your name |
+| Nameplate badges | 24 | outfit codes hold numbers up to 31 |
+| Title styles | 9 (+ plain) | colours of the title under your name; outfit codes hold numbers up to 15 |
 | Emotes | 14 | wave, cheer, sit, lean, dance and the group photo move the whole body |
 
 Themed **sets** (18): one per biome (Mossbound, Geode, Cinderforged), boss (Lantern Colossus,
@@ -74,7 +74,7 @@ catalogue entry has a `source`.
 | --- | --- |
 | `free` | always available (the creator's set: most hair, faces, bodies, a few basics) |
 | `gear` | the original gear looks and the 15 of the forged ranged tiers (weapon 33-47): own the item, or buy the look in Pell's shop (as before) |
-| `skill` | every skill grants themed cosmetics at levels 10 / 25 / 40 / 50 (weapon skills: a badge, then the Mossbound, Geode and Cinderforged skins of their class; professions: their set; Kinship: companions...) |
+| `skill` | every skill grants themed cosmetics at levels 10 / 25 / 40 / 50 (weapon skills: a badge, then the Mossbound, Geode and Cinderforged skins of their class; ranged skills: a badge (Drawn Bow, Arbalest, Loaded Sling), the Mossbound and Geode skins, then a title style (Fletched, Arbalester, Rippled), as their Cinderforged look is tier III gear; professions: their set; Kinship: companions...) |
 | `boss` | first victory over the Lantern Colossus / the Kilnwraith / the Soughmother / the Falselight: their set pieces, a badge, a pattern, a companion |
 | `quest` | story and side quests (Lamplighter, Mender, Cartographer and Foundry Hand pieces, the stripes pattern, the glow-moth) |
 | `bounty` | bounties completed (the Warden set, boss greaves) |
@@ -140,7 +140,7 @@ Append a row to the right table in `tools/artgen/redraw/doll_*.py` (see the artg
 source in `cos_catalog.py` (or leave it to the defaults: free for body parts, shop for clothing), look
 at it with `doll_look.py`, run `doll_check.py`, `generate.py` and `verify.py`, and import the project
 (Godot fills in the new `.import` files).
-Append only: variant numbers are saved and sent.
+Append only: variant numbers are saved and sent. The same goes for `BADGES` and `PLATES`.
 
 ## Rendering and performance
 

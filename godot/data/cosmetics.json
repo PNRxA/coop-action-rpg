@@ -5771,6 +5771,42 @@
     "boss": "falselight"
    },
    "hint": "First victory over the Falselight"
+  },
+  {
+   "id": "bow",
+   "num": 22,
+   "name": "Drawn Bow",
+   "atlas": 21,
+   "source": {
+    "kind": "skill",
+    "skill": "quickstring",
+    "level": 10
+   },
+   "hint": "Reach Quickstring 10"
+  },
+  {
+   "id": "arbalest",
+   "num": 23,
+   "name": "Arbalest",
+   "atlas": 22,
+   "source": {
+    "kind": "skill",
+    "skill": "windlass",
+    "level": 10
+   },
+   "hint": "Reach Windlass 10"
+  },
+  {
+   "id": "sling",
+   "num": 24,
+   "name": "Loaded Sling",
+   "atlas": 23,
+   "source": {
+    "kind": "skill",
+    "skill": "skipstone",
+    "level": 10
+   },
+   "hint": "Reach Skipstone 10"
   }
  ],
  "plates": [
@@ -5885,6 +5921,57 @@
     "price": 25
    },
    "hint": "Lantern Trials: the trial shop at the Trial Gate, 25 seals"
+  },
+  {
+   "id": "fletched",
+   "num": 7,
+   "name": "Fletched",
+   "rgb": [
+    255,
+    140,
+    165
+   ],
+   "glow": true,
+   "source": {
+    "kind": "skill",
+    "skill": "quickstring",
+    "level": 50
+   },
+   "hint": "Reach Quickstring 50"
+  },
+  {
+   "id": "arbalester",
+   "num": 8,
+   "name": "Arbalester",
+   "rgb": [
+    186,
+    156,
+    255
+   ],
+   "glow": true,
+   "source": {
+    "kind": "skill",
+    "skill": "windlass",
+    "level": 50
+   },
+   "hint": "Reach Windlass 50"
+  },
+  {
+   "id": "rippled",
+   "num": 9,
+   "name": "Rippled",
+   "rgb": [
+    112,
+    178,
+    255
+   ],
+   "glow": true,
+   "source": {
+    "kind": "skill",
+    "skill": "skipstone",
+    "level": 50
+   },
+   "hint": "Reach Skipstone 50"
   }
  ],
  "stances": [
