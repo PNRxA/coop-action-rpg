@@ -107,6 +107,8 @@ pub struct Foe {
     pub winding: bool,
     /// Making the attack (after the telegraph).
     pub attacking: bool,
+    /// Which way it faces (-1 / 1).
+    pub facing: i8,
     pub flyer: bool,
     /// A side slash from where we stand would be blocked (shield facing us).
     pub shielded: bool,
@@ -753,6 +755,9 @@ impl Pilot {
         if !answer {
             return None;
         }
+        // Noticed late (as seen a reaction time ago), but once read, the move is timed on
+        // what it does now: a player who saw the crouch jumps as the dash arrives.
+        let f = v.foes.iter().find(|n| n.id == f.id).unwrap_or(f);
         let dx = f.center.x - v.feet.x;
         let gap = (dx.abs() - f.half_w).max(0.0);
         let mut k = Keys::default();
@@ -773,7 +778,16 @@ impl Pilot {
                 if f.attacking && gap > 200.0 {
                     return None;
                 }
-                if eta < 0.2 && v.on_floor && !self.last.jump {
+                // Coming at us: dash through it (a dash's i-frames outlast the pass; a tall
+                // boss is higher than a jump). Too late for that, or no dash ready: jump.
+                let coming = f.attacking && f32::from(f.facing) * dx < 0.0;
+                if coming && gap < 34.0 && !self.last.dash {
+                    k.x(dx.signum());
+                    k.dash = true;
+                    self.stats.dodges += 1;
+                    return Some(k);
+                }
+                if eta < 0.12 && v.on_floor && !self.last.jump && !coming {
                     k.jump = true;
                     self.stats.dodges += 1;
                     return Some(k);
