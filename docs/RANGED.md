@@ -25,6 +25,8 @@ No arrows are bought or carried. Every ranged weapon has a small quiver that ref
 habit above. The **last shot of a quiver that has been
 full** since it was last empty is the finisher (melee's combo finisher rule: `finisher_pct`; its pip
 turns gold). Shooting every arrow as it comes back never earns one, and a rack of one bolt has none. Empty: the button clicks, nothing flies.
+Resting does nothing to it: a rest needs 4 s without a blow (a shot that hits is one), and by then
+every quiver is full again.
 
 The bow shoots on the press like a slash swings on it, and holding on charges its special like a
 heavy swing: tap to shoot, hold for the Fantail. Holding never repeats (the right stick does: it
