@@ -112,6 +112,20 @@ pub const HINTS: &[Hint] = &[
         true,
     ),
     h(
+        "tide",
+        "World",
+        "Deep water",
+        "Water floats you up. Hold {move_down} to sink, {jump} to kick; from the surface a jump is a full jump. The tide is a lift.",
+        true,
+    ),
+    h(
+        "tide_bell",
+        "World",
+        "The tide bell",
+        "A bell and rising bubbles mean the tide is about to come in. Be on the water, or above it. High water always ebbs again.",
+        true,
+    ),
+    h(
         "world_event",
         "Together",
         "World event",

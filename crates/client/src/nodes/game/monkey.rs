@@ -19,6 +19,9 @@ const SOAK_TOUR: &[&str] = &[
     "cinder_gate",
     "windbreak_gallery",
     "breathing_hall",
+    "weeping_steps",
+    "tidelocks",
+    "bell_deeps",
     "sunken_belfry",
     "crucible_hall",
     // A fresh Lantern Trial run each time (the kind turns with the hop): the monkey's keys ring

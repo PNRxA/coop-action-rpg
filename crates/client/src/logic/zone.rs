@@ -38,6 +38,8 @@ pub enum Biome {
     Foundry,
     /// The Galewell: a wind-scoured chasm under the Great Kiln (act 4).
     Gale,
+    /// The Slackwater: a sunless tidal sea below the Galewell (act 5).
+    Tide,
 }
 
 impl Biome {
@@ -47,6 +49,7 @@ impl Biome {
             "crystal" => Some(Biome::Crystal),
             "foundry" => Some(Biome::Foundry),
             "gale" => Some(Biome::Gale),
+            "tide" => Some(Biome::Tide),
             _ => None,
         }
     }
@@ -57,10 +60,17 @@ impl Biome {
             Biome::Crystal => "crystal",
             Biome::Foundry => "foundry",
             Biome::Gale => "gale",
+            Biome::Tide => "tide",
         }
     }
 
-    pub const ALL: [Biome; 4] = [Biome::Ruins, Biome::Crystal, Biome::Foundry, Biome::Gale];
+    pub const ALL: [Biome; 5] = [
+        Biome::Ruins,
+        Biome::Crystal,
+        Biome::Foundry,
+        Biome::Gale,
+        Biome::Tide,
+    ];
 
     /// Footstep surface of the biome's ground (audio).
     pub fn surface(self) -> Surface {
@@ -68,7 +78,7 @@ impl Biome {
             Biome::Ruins => Surface::Moss,
             Biome::Crystal => Surface::Crystal,
             Biome::Foundry => Surface::Metal,
-            Biome::Gale => Surface::Stone,
+            Biome::Gale | Biome::Tide => Surface::Stone,
         }
     }
 }
@@ -120,6 +130,9 @@ pub enum GateTrigger {
     Boss,
     /// "Clear the room": every enemy that spawns within this many tiles of the gate is down.
     Room(u8),
+    /// [`GateTrigger::Room`] that also opens for a player standing at it on the side away from
+    /// its foes (`gate room=<tiles> latch`): whoever starts a session behind it gets out.
+    RoomLatch(u8),
     /// Lantern Trials (`logic/trials.rs`): opened by the trial's shared state: 0 = the start
     /// gate (opens when the run begins), n = lock n of the Twinlock Vault.
     Trial(u8),
@@ -232,6 +245,18 @@ pub enum ObjKind {
         phase: f32,
         on: f32,
     },
+    /// Tide (the Slackwater): a basin `w` tiles wide from this cell (its bottom-left) whose
+    /// surface moves between `low` and `high` tiles over its floor every `period` s (offset
+    /// `phase`; 0 = still water at `high`). `flood`: dry until the zone's boss floods it.
+    /// Wall clock, shared for free (`logic/tide.rs`).
+    Tide {
+        w: f32,
+        low: f32,
+        high: f32,
+        period: f32,
+        phase: f32,
+        flood: bool,
+    },
     /// The Sounding well (the endgame's entrance; Up = start or join a run).
     Sounding,
     /// The Trial Gate in the hub (Lantern Trials' entrance; Up = the trial board).
@@ -292,11 +317,17 @@ impl ObjKind {
                         .filter(|n| *n < 16)
                         .ok_or("gate: `trial=<lock 0-15>` needs a number")?,
                 )),
-                Some(a) if a.starts_with("room") => ObjKind::Gate(GateTrigger::Room(
-                    a.strip_prefix("room=")
+                Some(a) if a.starts_with("room") => {
+                    let tiles = a
+                        .strip_prefix("room=")
                         .map_or(Ok(10), str::parse::<u8>)
-                        .map_err(|_| "gate: `room=<tiles>` needs a number")?,
-                )),
+                        .map_err(|_| "gate: `room=<tiles>` needs a number")?;
+                    ObjKind::Gate(match args.get(1).copied() {
+                        None => GateTrigger::Room(tiles),
+                        Some("latch") => GateTrigger::RoomLatch(tiles),
+                        Some(other) => return Err(format!("gate: unknown flag `{other}`")),
+                    })
+                }
                 Some(a) => {
                     let c = a
                         .strip_prefix("lever=")
@@ -387,6 +418,28 @@ impl ObjKind {
                     on: opt(3, 3.0, "on")?.max(1.0),
                 }
             }
+            "tide" => {
+                let opt = |i: usize, d: f32, name: &str| -> Result<f32, String> {
+                    if args.len() > i { num(i, name) } else { Ok(d) }
+                };
+                let low = num(1, "low")?.clamp(0.0, 60.0);
+                ObjKind::Tide {
+                    w: num(0, "width")?.clamp(1.0, 200.0),
+                    low,
+                    high: num(2, "high")?.clamp(low, 60.0),
+                    period: opt(3, 24.0, "period")?.max(0.0),
+                    phase: opt(4, 0.0, "phase")?,
+                    flood: false,
+                }
+            }
+            "flood" => ObjKind::Tide {
+                w: num(0, "width")?.clamp(1.0, 200.0),
+                low: 0.0,
+                high: num(1, "high")?.clamp(1.0, 60.0),
+                period: 0.0,
+                phase: 0.0,
+                flood: true,
+            },
             "sounding" => ObjKind::Sounding,
             "trials" => ObjKind::TrialGate,
             "trial_bell" => ObjKind::TrialBell,
@@ -487,6 +540,19 @@ pub fn room_cleared(gate: V2, tiles: u8, enemies: &[(V2, bool)]) -> bool {
         }
     }
     any
+}
+
+/// A latched room gate opens for a player standing right at it with every foe it counts on the
+/// other side.
+pub fn latch_opens(gate: V2, player: V2, tiles: u8, enemies: &[(V2, bool)]) -> bool {
+    if (player.x - gate.x).abs() > 26.0 || (player.y - gate.y).abs() > 20.0 {
+        return false;
+    }
+    let mut foes = enemies
+        .iter()
+        .filter(|(home, _)| room_cleared(gate, tiles, &[(*home, false)]))
+        .peekable();
+    foes.peek().is_some() && foes.all(|(h, _)| (h.x - gate.x) * (player.x - gate.x) < 0.0)
 }
 
 /// Built-in legend; zone files can add/override with `legend <char> <kind> [args]`.
@@ -630,6 +696,23 @@ impl ZoneDef {
     /// rooms, `logic/sounding.rs`).
     pub fn walled_copy(&self, id: &str, name: &str) -> ZoneDef {
         let mut z = self.clone();
+        // A floor exit's shaft is filled up to the floor it leads out of: with its exit walled
+        // it would be a pit nobody gets out of.
+        for e in self.exits.iter().filter(|e| e.side == Side::Bottom) {
+            let Some(x0) = e.cells.iter().map(|c| c.0).min() else {
+                continue;
+            };
+            let x1 = e.cells.iter().map(|c| c.0).max().unwrap_or(x0);
+            let top = e.cells.iter().map(|c| c.1).min().unwrap_or(0);
+            for y in (0..top).rev() {
+                if self.cell(x0 - 1, y) != Cell::Solid || self.cell(x1 + 1, y) != Cell::Solid {
+                    break;
+                }
+                for x in x0..=x1 {
+                    z.cells[(y * z.width + x) as usize] = Cell::Solid;
+                }
+            }
+        }
         for i in 0..z.cells.len() {
             if z.exit_cells[i] != 0 {
                 z.cells[i] = Cell::Solid;
@@ -933,6 +1016,7 @@ impl ZoneDef {
                             ObjKind::Crumble => "crumble",
                             ObjKind::Gust { .. } => "gust",
                             ObjKind::Updraft { .. } => "updraft",
+                            ObjKind::Tide { .. } => "tide",
                             ObjKind::Sounding => "sounding",
                             ObjKind::TrialGate => "trials",
                             ObjKind::TrialBell => "bell",
@@ -1451,5 +1535,31 @@ end
         assert!(!room_cleared(gate, 12, &[]), "an empty room stays shut");
         assert!(!room_cleared(gate, 12, &[(near, true), (far, true)]));
         assert!(room_cleared(gate, 12, &[(near, false), (far, true)]));
+    }
+
+    #[test]
+    fn a_latched_gate_opens_from_behind_only() {
+        let g = V2::new(400.0, 100.0);
+        let foes = [(V2::new(500.0, 100.0), true), (V2::new(560.0, 100.0), true)];
+        assert!(latch_opens(g, V2::new(384.0, 100.0), 12, &foes));
+        assert!(
+            !latch_opens(g, V2::new(416.0, 100.0), 12, &foes),
+            "their side"
+        );
+        assert!(!latch_opens(g, V2::new(340.0, 100.0), 12, &foes), "too far");
+        assert!(
+            !latch_opens(g, V2::new(384.0, 100.0), 2, &foes),
+            "counts nobody"
+        );
+        let both = [
+            (V2::new(500.0, 100.0), true),
+            (V2::new(300.0, 100.0), false),
+        ];
+        assert!(!latch_opens(g, V2::new(384.0, 100.0), 12, &both));
+        assert_eq!(
+            ObjKind::parse("gate room=12 latch").unwrap(),
+            ObjKind::Gate(GateTrigger::RoomLatch(12))
+        );
+        assert!(ObjKind::parse("gate room=12 what").is_err());
     }
 }

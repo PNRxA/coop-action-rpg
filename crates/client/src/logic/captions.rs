@@ -27,6 +27,8 @@ pub fn caption(event: &str) -> Option<&'static str> {
         ev::JOINED => "[a player joins]",
         ev::LEFT => "[a player leaves]",
         ev::TRADE_REQUEST => "[a trade request]",
+        // (The Slackwater: the bell before the water rises.)
+        "tide_bell" => "[a harbour bell: the tide turns]",
         _ if event.ends_with("_roar") => "[a boss roars]",
         _ => return None,
     })
@@ -60,6 +62,8 @@ mod tests {
             ev::PING_HELP,
             ev::TRIAL_BELL,
             "kilnwraith_roar",
+            "false_roar",
+            "tide_bell",
         ] {
             assert!(caption(e).is_some(), "{e}");
         }

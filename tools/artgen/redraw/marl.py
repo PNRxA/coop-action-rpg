@@ -174,5 +174,4 @@ def frame(kind, f):
     return s
 
 
-# Not wired yet: the fifth biome that brings Marl is on its own branch. When npcs/marl.png exists, add
-# FILES = {"npcs/marl.png": lambda: P.sheet(frame)} here and "marl" at the end of P.PORTRAIT_ROWS.
+FILES = {"npcs/marl.png": lambda: P.sheet(frame)}

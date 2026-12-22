@@ -214,6 +214,15 @@ FURNISHINGS = [
      "Locked. The key is lost. It's fine."),
     ("plum_curtains", "Plum Curtains", "Wall", 5, 5, "wall", 2, None, None, V, 300,
      "Heavy plum velvet and a painted moon."),
+    # The Slackwater (act 5).
+    ("falselight_lamp", "Falselight Lamp", "Trophies", 3, 4, "floor", 2, None, (230, 255, 128, 2),
+     "boss:falselight", 0, "It only tells the truth now. Mostly it says: here is the floor."),
+    ("ferry_lantern", "Ferry Lantern", "Lights", 2, 3, "ceiling", 2, None, (230, 255, 128, 2),
+     C("anvilwork", "forge", 48, [[1112, 1], [1036, 3], [1004, 1]], 160), 0,
+     "Lit for the crossing. Doubles as a night light."),
+    ("tide_clock", "Tide Clock", "Wall", 3, 3, "wall", 1, None, None,
+     C("anvilwork", "forge", 48, [[1112, 1], [1036, 2], [1004, 2]], 160), 0,
+     "Two times on it: in and out."),
 ]
 
 WALL_STYLES = ["Lamplit Plaster", "Oak Panelling", "Blue Stripe Paper", "Old Stone", "Moss Damask", "Plum Velvet"]

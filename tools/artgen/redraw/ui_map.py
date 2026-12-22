@@ -115,6 +115,23 @@ def gale():
     return plate(cut, gusts, fill, (BONE[4], BONE[3], BONE[2], kit.hx("26343c")))
 
 
+def tide():
+    """Coral reef: rounded corners, a crust of salt that drips over the edge, slow swells."""
+    def cut(t, d, side):
+        if side == "corner":
+            return d < 3
+        return side == "bottom" and t is not None and d < 2 and t % 16 not in (3, 4, 5, 10, 11)
+
+    def swells(u, v):
+        crest = {3: (2, 3, 4, 5), 2: (6, 7), 10: (9, 10, 11, 12), 9: (13, 14)}
+        if u in crest.get(v, ()):
+            return 2
+        return 0 if u in {4: (2, 3, 4, 5, 6), 11: (9, 10, 11, 12, 13)}.get(v, ()) else 1
+
+    return plate(cut, swells, (kit.hx("2c1522"), kit.hx("4c2230"), kit.hx("7c3a40")),
+                 (BONE[4], BONE[3], kit.hx("a84c4a"), kit.hx("280f1f")))
+
+
 def default():
     """Rough-hewn rock, for a place nobody has drawn a plate for yet."""
     def cut(t, d, side):
@@ -133,7 +150,7 @@ def default():
     return plate(cut, chips, (STONE[0], STONE[1], STONE[2]), (STONE[4], STONE[3], STONE[2], STONE[0]))
 
 
-PLATES = {"ruins": ruins, "crystal": crystal, "foundry": foundry, "gale": gale, "default": default}
+PLATES = {"ruins": ruins, "crystal": crystal, "foundry": foundry, "gale": gale, "tide": tide, "default": default}
 
 
 # --- the chart -------------------------------------------------------------------------------

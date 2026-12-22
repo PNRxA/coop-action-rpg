@@ -248,6 +248,8 @@ enum Motion {
     Wait,
     /// Ping marker: its sheet loops, then it fades.
     Mark { mark: Option<LoopSprite> },
+    /// Drift along and fade.
+    Drift { start: Vector2, vel: Vector2 },
 }
 
 struct Transient {
@@ -312,6 +314,11 @@ impl INode2D for FxLayer {
                     }
                 }
                 Motion::Wait => {}
+                Motion::Drift { start, vel } => {
+                    t.node.set_position(*start + *vel * t.age);
+                    let a = (2.0 - 2.0 * u).min(1.0);
+                    t.node.set_modulate(Color::from_rgba(1.0, 1.0, 1.0, a));
+                }
                 Motion::Mark { mark } => {
                     if let Some(m) = mark {
                         m.advance(dt);
@@ -596,6 +603,25 @@ impl FxLayer {
         self.add(name, p.upcast(), 0.5, Motion::Wait);
     }
 
+    /// Water thrown up where a body breaks the surface (`strength` 0..1).
+    pub fn splash(&mut self, pos: V2, strength: f32) {
+        let k = strength.clamp(0.0, 1.0);
+        let mut p = particles(
+            6 + (k * 12.0) as i32,
+            0.45,
+            Color::from_rgba8(223, 245, 216, 220),
+        );
+        p.set_direction(Vector2::new(0.0, -1.0));
+        p.set_spread(48.0);
+        p.set_param_min(Parameter::INITIAL_LINEAR_VELOCITY, 40.0 + 30.0 * k);
+        p.set_param_max(Parameter::INITIAL_LINEAR_VELOCITY, 80.0 + 90.0 * k);
+        p.set_param_min(Parameter::SCALE, 1.0);
+        p.set_param_max(Parameter::SCALE, 2.5);
+        p.set_gravity(Vector2::new(0.0, 420.0));
+        p.set_position(gv(pos));
+        self.add("splash", p.upcast(), 0.6, Motion::Wait);
+    }
+
     /// Enemy death: a burst of chunks in the enemy's colour plus a white pop.
     pub fn death_burst(&mut self, center: V2, tint: Color) {
         self.light_pop(center, Color::from_rgba(1.0, 0.9, 0.75, 1.0), 1.3, 0.35);
@@ -643,6 +669,62 @@ impl FxLayer {
         p.set_gravity(Vector2::new(0.0, -30.0));
         p.set_position(gv(feet - V2::new(0.0, 12.0)));
         self.add("sparkle", p.upcast(), 0.9, Motion::Wait);
+    }
+
+    /// The `burst` row of an enemy projectile's sheet, where it broke.
+    pub fn shot_burst(&mut self, at: V2, key: &str) {
+        use super::sheet_sprite::{ENEMIES_MANIFEST, SheetSprite};
+        let Some(s) = SheetSprite::new(ENEMIES_MANIFEST, key, "burst") else {
+            return;
+        };
+        let Some(a) = s.def.animations.get("burst").cloned() else {
+            s.sprite.free();
+            return;
+        };
+        self.light_pop(at, Color::from_rgba(0.9, 1.0, 0.5, 1.0), 0.9, 0.3);
+        let mut sprite = s.sprite;
+        sprite.set_position(gv(at));
+        let motion = Motion::Sheet {
+            base: (a.row * s.def.columns + a.col) as i32,
+            frames: a.frames,
+            fps: a.fps,
+        };
+        let life = a.frames as f32 / a.fps.max(1.0);
+        self.add("shot_burst", sprite.upcast(), life, motion);
+    }
+
+    /// A choir's chord: lit notes drift up and out.
+    pub fn notes(&mut self, at: V2) {
+        self.light_pop(at, Color::from_rgba(0.9, 1.0, 0.5, 1.0), 1.0, 0.7);
+        for i in 0..5 {
+            let a = (i as f32 - 2.0) * 0.45;
+            let vel = Vector2::new(a.sin() * 46.0, -a.cos() * 40.0 - 8.0);
+            let mut root = Node2D::new_alloc();
+            let start = gv(at);
+            root.set_position(start);
+            let key = "brinechoir_note";
+            let first = super::sheet_sprite::manifest(super::sheet_sprite::ENEMIES_MANIFEST)
+                .get(key)
+                .and_then(|d| d.animations.keys().next().cloned());
+            let sheet = first.and_then(|a| {
+                super::sheet_sprite::SheetSprite::new(
+                    super::sheet_sprite::ENEMIES_MANIFEST,
+                    key,
+                    &a,
+                )
+            });
+            if let Some(mut n) = sheet {
+                // (Different frames, so the notes differ.)
+                n.advance(i as f32 * 0.13);
+                root.add_child(&n.sprite);
+            } else {
+                let mut dot = Polygon2D::new_alloc();
+                dot.set_polygon(&super::rect_points([-1.5, -1.5, 3.0, 3.0]));
+                dot.set_color(Color::from_rgba8(230, 255, 128, 255));
+                root.add_child(&dot);
+            }
+            self.add("note", root, 0.9, Motion::Drift { start, vel });
+        }
     }
 
     /// Level-up burst at the feet: the big one on a milestone (every tenth level of a skill),

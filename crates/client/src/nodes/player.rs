@@ -335,6 +335,16 @@ impl PlayerAvatar {
         self.controller.air = air;
     }
 
+    /// Water around the player (the Slackwater's tides, a boss's flood).
+    pub fn set_water(&mut self, water: crate::logic::tide::Water) {
+        self.controller.water = water;
+    }
+
+    /// Carried by deep water right now.
+    pub fn swimming(&self) -> bool {
+        self.controller.swimming(self.contacts)
+    }
+
     pub fn tick(&mut self, dt: f32, input: &MoveInput, enemies: &[(EntityId, Rect)]) -> TickOut {
         let mut out = TickOut::default();
         self.flash_t = (self.flash_t - dt).max(0.0);

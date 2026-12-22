@@ -1,4 +1,4 @@
-"""lodgings/naps.png: the ten pets asleep in their owner's room, one row each in catalogue order
+"""lodgings/naps.png: the pets asleep in their owner's room, one row each in catalogue order
 (cosmetics.json `num`), breathing in and out. They lie on row 14 (the cushion is drawn apart); the
 ones with a light have turned it down.
 """
@@ -9,6 +9,8 @@ from artkit import CRIMSON, EMBER, TEAL, hx
 from redraw.companions_a import BAT, JELLY, MOTH, SPARK
 from redraw.companions_b import CRAB, NEWT, RAY, SNAIL, SPRITE, WISP
 from redraw.companions_kit import CELL, pet
+from redraw.companions_tide import FERRY, WISP as DROWNED
+from redraw.tide_tiles import LIGHT
 
 DOZE = {"Z": hx("b4a6cc"), "z": hx("7d6f9c")}                       # the little sleep curls
 CURL_IN = ["ZZ.", ".Z.", ".ZZ"]
@@ -127,6 +129,25 @@ NAPS = {
         "1.122333333.",
         "q..1122223.2",
         "qqpp.111..11"], 1, {**RAY, **LOW}),
+    # the bubble has settled, the flame is down to its pilot light
+    "drowned_wisp": nap([
+        "....33444...",
+        "..332222W44.",
+        ".32222222W44",
+        "322222222224",
+        "3222ffff2224",
+        "322fFFFFf223",
+        "312fFeFeF223",
+        ".33333333333"], 2, {**DROWNED, "f": LIGHT[1], "F": LIGHT[2]}),
+    # the skiff turned over for the night, the crab under it, the light in the gap
+    "ferry_crab": nap([
+        "...uuuuvv...",
+        "..tgggGGGu..",
+        ".tuuuuuuuvv.",
+        "ttttttttuuuu",
+        ".assssssssF.",
+        "abcKKcKKcFFf",
+        "aabbbccccbbb"], 1, {**FERRY, "f": LIGHT[1], "F": LIGHT[2]}),
 }
 
 FILES = {"lodgings/naps.png": lambda: kit.pack(list(NAPS.values()), (CELL, CELL), 2)}

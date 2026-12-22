@@ -150,6 +150,22 @@ def fog_gale():
     return z.done()
 
 
+def fog_tide():
+    """Sea mist on still water: long level sheets lying over each other, open lanes between them."""
+    z = Haze(hx("6f9c88"), hx("4b7f72"))
+    swell = lambda base, up, k, ph: base - up * np.round(np.cos(2 * np.pi * (k * X / W + ph)), 6)
+    z.bank(swell(92, 3, 2, .1), 32, 5, True)
+    z.bank(swell(103, 2, 3, .45), 66, 4)
+    z.bank(swell(112, 1.5, 2, .7), 102, 4)
+    z.bank(swell(117, 1, 5, .2), 138, 3)
+    for cx, y, back, front, thick, alpha, far in (
+            (90, 58, 110, 150, 7, 32, True), (300, 48, 130, 90, 6, 32, True), (520, 62, 120, 130, 8, 32, True),
+            (200, 74, 140, 110, 8, 32, True), (420, 80, 110, 150, 7, 66, False), (30, 84, 130, 90, 7, 66, False),
+            (590, 88, 90, 120, 6, 66, False), (250, 94, 120, 130, 6, 102, False), (480, 99, 100, 90, 5, 102, False)):
+        z.sheet(cx, y, back, front, thick, alpha, power=0.7, soft=1.3, far=far)
+    return z.done()
+
+
 FILES = {
     "lights/light_s.png": lambda: pool(96, 7, 0.32),
     "lights/light_m.png": lambda: pool(160, 7, 0.32),
@@ -158,4 +174,5 @@ FILES = {
     "lights/shaft.png": shaft,
     "lights/fog_foundry.png": fog_foundry,
     "lights/fog_gale.png": fog_gale,
+    "lights/fog_tide.png": fog_tide,
 }

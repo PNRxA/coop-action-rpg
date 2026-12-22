@@ -3,6 +3,10 @@
 //! zone's tiles, a fan of input patterns from every standing spot), so every step of a route
 //! is a jump, a drop or a walk the real controller can do. Closed gates are solid.
 //!
+//! Water is planned as floors a swimmer can rest on at every height the tide passes (the
+//! reachability check's wet world); how to get from one to the next is up to the pilot, which
+//! waits on the surface and lets the tide carry it (`Pilot::swim`).
+//!
 //! The graph is built lazily (a spot's hops are simulated the first time the search reaches
 //! it) and kept for the zone, so planning again after a knock-back is cheap.
 
@@ -11,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 use super::super::math::V2;
 use super::super::movement::MoveParams;
 use super::super::reach::{BODY_W, Collider, Pattern, Spot, hop, patterns};
+use super::super::tide::{self, Tide};
 use super::super::zone::{TILE, ZoneDef};
 
 /// One step of a route: from `from` (standing at `x`, `feet`), run `pat` until standing on `to`.
@@ -37,8 +42,15 @@ impl Edge {
 const JUMP_COST: f32 = 0.25;
 const DASH_COST: f32 = 0.35;
 
+/// Highest climb (px) planned out of still water.
+const SWIM_CLIMB: f32 = 48.0;
+
 pub struct Nav {
     c: Collider,
+    /// The zone without its water floors (`None`: a zone without water).
+    dry: Option<Collider>,
+    /// The basins, by their x range and highest surface (px).
+    basins: Vec<Tide>,
     params: MoveParams,
     pats: Vec<Pattern>,
     edges: BTreeMap<Spot, Vec<Edge>>,
@@ -50,12 +62,20 @@ pub struct Nav {
 impl Nav {
     /// The planner for `z` with `blocked` cells solid (closed gates).
     pub fn new(z: &ZoneDef, params: MoveParams, blocked: &[(i32, i32)]) -> Self {
-        let mut c = Collider::new(z);
+        let (mut c, mut dry) = match Collider::wet(z) {
+            Some(wet) => (wet, Some(Collider::new(z))),
+            None => (Collider::new(z), None),
+        };
         for &(x, y) in blocked {
             c.block(x, y);
+            if let Some(d) = &mut dry {
+                d.block(x, y);
+            }
         }
         Self {
             c,
+            dry,
+            basins: tide::tides(z),
             params,
             pats: patterns(params),
             edges: BTreeMap::new(),
@@ -74,9 +94,57 @@ impl Nav {
         None
     }
 
+    /// Does this spot only exist while swimming (no real floor there)?
+    pub fn afloat(&self, s: Spot) -> bool {
+        let f = spot_feet(s);
+        self.dry.as_ref().is_some_and(|d| !d.on_floor(f.x, f.y))
+    }
+
+    /// Are both spots in the same basin's water (so that swimming and waiting is all it takes)?
+    pub fn same_water(&self, a: Spot, b: Spot) -> bool {
+        let (a, b) = (spot_feet(a), spot_feet(b));
+        let inside = |t: &Tide, p: V2| {
+            p.x >= t.x && p.x <= t.x + t.w && p.y >= t.floor_y - t.high && p.y <= t.floor_y + 1.0
+        };
+        self.basins.iter().any(|t| inside(t, a) && inside(t, b))
+    }
+
+    /// Is the water at `feet` a pool whose surface never moves?
+    pub fn still_water(&self, feet: V2) -> bool {
+        let here = |t: &&Tide| feet.x >= t.x && feet.x <= t.x + t.w && feet.y <= t.floor_y + 1.0;
+        let mut at = self
+            .basins
+            .iter()
+            .filter(here)
+            .filter(|t| feet.y >= t.floor_y - t.high)
+            .peekable();
+        at.peek().is_some() && at.all(Tide::is_still)
+    }
+
+    /// The spot of a swimmer at `feet`: the nearest height the planner lets one float at.
+    pub fn swim_spot(&self, feet: V2) -> Option<Spot> {
+        self.dry.as_ref()?;
+        (0..=16)
+            .flat_map(|d| [feet.y + d as f32, feet.y - d as f32])
+            .find(|y| self.c.on_floor(feet.x, *y))
+            .map(|y| self.c.spot(feet.x, y))
+    }
+
     /// Is `feet` standing on something (in the planner's world)?
     pub fn standing(&self, feet: V2) -> bool {
         self.spot_at(feet).is_some()
+    }
+
+    /// Is there a route from standing at `from` to about `to`?
+    pub fn reaches(&mut self, from: V2, to: V2) -> bool {
+        let Some(s) = self.spot_at(from) else {
+            return false;
+        };
+        let near = |s: Spot| {
+            let f = spot_feet(s);
+            (f.x - to.x).abs() <= TILE && (f.y - to.y).abs() <= TILE
+        };
+        self.plan(s, &near, to, 20_000).is_some()
     }
 
     /// The edge `from -> to` failed in play: plan around it.
@@ -99,7 +167,16 @@ impl Nav {
 
     fn expand(&self, s: Spot) -> Vec<Edge> {
         let cx = s.0 as f32 * TILE;
-        let f = (s.1 + 1) as f32 * TILE;
+        let mut f = (s.1 + 1) as f32 * TILE;
+        // (A swimmer's resting height lies somewhere inside its row.)
+        if self.dry.is_some()
+            && !self.c.on_floor(cx + TILE / 2.0, f)
+            && let Some(y) = (1..16)
+                .map(|d| f - d as f32)
+                .find(|y| self.c.on_floor(cx + TILE / 2.0, *y))
+        {
+            f = y;
+        }
         let mut xs = vec![cx + TILE / 2.0];
         for (edge, probe) in [
             (cx + BODY_W / 2.0 + 0.5, cx - BODY_W / 2.0 - 1.0),
@@ -112,6 +189,9 @@ impl Nav {
                 xs.push(edge);
             }
         }
+        // Out of a pool that never rises, only climbs with room to spare (the very last pixels
+        // of a jump are no route; on a tide the swimmer waits for the water to help).
+        let swim = self.afloat(s) && self.still_water(V2::new(cx + TILE / 2.0, f));
         // Best edge to each reachable spot.
         let mut best: BTreeMap<Spot, Edge> = BTreeMap::new();
         for x in xs {
@@ -131,7 +211,7 @@ impl Nav {
                 }
                 let h = hop(&self.c, self.params, x, f, *p);
                 for &(to, _, _, t) in &h.spots {
-                    if to == s {
+                    if to == s || swim && f - spot_feet(to).y > SWIM_CLIMB {
                         continue;
                     }
                     // (Spots before leaving the ground are on this floor's row; a landing

@@ -151,6 +151,17 @@ BADGE = {
         "KdddddddcK",
         "KKKKKKKKKK",
         ".........."],
+    "beacon": [
+        "...KKKK...",
+        "KKKKppKKKK",
+        "KLJKMMKJLK",
+        "KLJKMMKJLK",
+        "KKKKKKKKKK",
+        "..KYYXK...",
+        "..KppoK...",
+        "..KYYXK...",
+        ".KYYYXXK..",
+        ".KKKKKKK.."],
     "flame": [
         "....KK....",
         "...KjK....",

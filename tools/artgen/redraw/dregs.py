@@ -203,5 +203,4 @@ def frame(kind, f):
     return s
 
 
-# Not wired yet: the fifth biome that brings Dregs is on its own branch. When npcs/dregs.png exists, add
-# FILES = {"npcs/dregs.png": lambda: P.sheet(frame)} here and "dregs" at the end of P.PORTRAIT_ROWS.
+FILES = {"npcs/dregs.png": lambda: P.sheet(frame)}

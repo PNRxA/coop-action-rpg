@@ -316,7 +316,8 @@ impl Game {
         if ev.dashed {
             acro += x.dash;
         }
-        if alive && !on_floor {
+        // (Floating in water is no acrobatics.)
+        if alive && !on_floor && !s.player.bind().swimming() {
             acro += x.air_per_sec * dt;
         }
         if out.wall_sliding {

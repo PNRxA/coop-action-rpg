@@ -17,7 +17,8 @@ from artkit import INK, Spr
 
 R = kit.R
 # Rows of npcs/portraits.png (npc_art.py writes the manifest from this). Append, never insert.
-PORTRAIT_ROWS = ("bran", "corra", "fen", "hask", "jory", "mott", "nell", "odile", "pell", "tamsin", "wick")
+PORTRAIT_ROWS = ("bran", "corra", "fen", "hask", "jory", "mott", "nell", "odile", "pell", "tamsin", "wick",
+                 "marl", "dregs")
 
 # --- colours ---------------------------------------------------------------------------------
 # Skins: shadows go to plum, lights to lantern yellow. Never GOLD / EMBER tops: only flames glow.

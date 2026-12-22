@@ -298,6 +298,8 @@ pub enum EffectKind {
     WindWardPct,
     /// Kindle gained per second while airborne.
     AirborneKindle,
+    /// Slackwater relic: more damage while the water is deep enough to carry you.
+    WaterDamagePct,
     /// Haste for this many tenths of a second after each kill you land.
     KillHaste,
     // ---- Skill-tree effects (`skills.json`; relics may use them too) ----

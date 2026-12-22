@@ -14,6 +14,7 @@ from PIL import Image
 
 import raster as R
 import redraw
+from redraw import tide_tiles
 
 T = 16
 COLS = 8
@@ -24,6 +25,7 @@ BIOMES = {
     "crystal": dict(name="Crystal Caverns", file="crystal_tiles"),
     "foundry": dict(name="Cinderworks", file="foundry_tiles"),
     "gale": dict(name="The Galewell", file="gale_tiles"),
+    "tide": tide_tiles.BIOME,       # a ninth row with variants of the edges
 }
 
 
@@ -107,20 +109,22 @@ def build_biome(out_root, key):
     draw = redraw.tables()["TILES"][key]
     d = os.path.join(out_root, "tiles")
     os.makedirs(d, exist_ok=True)
-    sheet = np.zeros((ROWS * T, COLS * T, 4), dtype=np.uint8)
-    meta = {"tile_size": [T, T], "columns": COLS, "rows": ROWS,
+    rows = B.get("rows", ROWS)      # a biome may append variant rows below the shared layout
+    weights = {**B.get("centre_weights", CENTRE_WEIGHTS), **B.get("edge_weights", {})}
+    sheet = np.zeros((rows * T, COLS * T, 4), dtype=np.uint8)
+    meta = {"tile_size": [T, T], "columns": COLS, "rows": rows,
             "texture": f"res://assets/tiles/{B['file']}.png", "biome": key, "biome_name": B["name"],
             "terrain_note": ("terrain tiles: 'solid' gives each neighbour (N,NE,E,SE,S,SW,W,NW) that must be "
                              "solid terrain for this tile; use with Godot TileSet terrain mode "
                              "'Match Corners and Sides' (peering bits = solid neighbours). Centre-fill "
                              "variants all share the same peering bits; use 'probability' = centre_weight."),
             "tiles": []}
-    for name, (c, r), nb, _, desc in TERRAIN:
+    for name, (c, r), nb, _, desc in TERRAIN + (tide_tiles.EXTRA_TERRAIN if key == "tide" else []):
         e = {"name": name, "atlas": [c, r], "kind": "terrain", "collision": "full",
              "solid_neighbours": [k.upper() for k in ("n", "ne", "e", "se", "s", "sw", "w", "nw") if nb[k]],
              "desc": desc}
-        if name in CENTRE_WEIGHTS:
-            e["centre_weight"] = CENTRE_WEIGHTS[name]
+        if name in weights:
+            e["centre_weight"] = weights[name]
         meta["tiles"].append(e)
     for name, (c, r), kind in PLATFORMS:
         meta["tiles"].append({"name": name, "atlas": [c, r], "kind": "one_way_platform",

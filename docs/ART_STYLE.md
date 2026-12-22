@@ -47,6 +47,7 @@ Colours come from the ramps in `artkit.py`, dark to light, six tones each.
 | Crystal Caverns | ink blue facets | cyan frost | deep blue violet | teal, a little rose |
 | Cinderworks | soot black, warm brown brick | brass plate | cool slate | ember orange |
 | Galewell | pale bone sandstone | frosted sage | dawn teal | rose cloth |
+| Slackwater | coral red limestone | salt crust, cream | green black | drowned light, lime gold |
 
 ## 3. Light
 

@@ -42,6 +42,9 @@ def dye_table():
     out = {}
     for m in re.finditer(r'mk_dye\("([a-z_]+)", "[^"]*", (\d+), (\d+), (\d+)', src):
         out[m.group(1)] = (int(m.group(2)), int(m.group(3)), int(m.group(4)))
+    # the Slackwater's dyes, in case the art is built before the game's list has them
+    out.setdefault("drowned_light", (230, 255, 128))
+    out.setdefault("coral_rust", (208, 110, 88))
     return out
 
 
@@ -138,10 +141,27 @@ SETS = [
     ("seal_bearer", "Seal-Bearer", "endgame:trials",
      [("headgear", "Seal-Bearer's Circlet"), ("cape", "Twinlock Mantle"), ("top", "Gloamwalker Coat")],
      ["teal", "charcoal", "lantern_gold"]),
+    ("falselight", "Falselight", "boss:falselight",
+     [("headgear", "Beacon Crown"), ("top", "Lampkeeper's Shell Coat"), ("cape", "Lighthouse Pack")],
+     ["shell_bone", "coral_rust", "drowned_light"]),
+    ("saltworn", "Saltworn", "biome:tide",
+     [("headgear", "Saltworn Tricorn"), ("top", "Saltworn Oilcoat"), ("bottom", "Saltworn Breeches"),
+      ("hip", "Glass Float"), ("face_acc", "Barnacle Half-Mask")],
+     ["wine", "shell_bone", "seafoam"]),
+    ("ferryfolk", "Ferryfolk", "faction:ferryfolk",
+     [("headgear", "Ferrykeeper's Souwester"), ("top", "Ferrykeeper's Coat"), ("cape", "Tide-Net Cape"),
+      ("hip", "Pearl String")],
+     ["slate", "straw", "lantern_gold"]),
     ("foundry_hand", "Foundry Hand", "faction:foundry",
      [("headgear", "Foundry Soot Cap"), ("top", "Foundry Overalls"), ("face_acc", "Neck Scarf")],
      ["cornflower", "rust", "charcoal"]),
 ]
+
+# Pieces that wear their own dyes rather than their set's.
+ITEM_DYES = {
+    ("cape", "Tide-Net Cape"): ["seafoam", "straw", "drowned_light"],
+    ("hip", "Pearl String"): ["chalk", "drowned_light", "lantern_gold"],
+}
 
 # ---------------------------------------------------------------------------
 # Sources
@@ -201,6 +221,8 @@ BOSS_REWARDS = {
                    ("cape", "Ember-Hem Cloak"), ("badge", "flame"), ("companion", "ember_newt")],
     "soughmother": [("headgear", "Sough Cowl"), ("top", "Gill-Light Mantle"), ("bottom", "Undertow Tatters"),
                     ("cape", "Ray-Wing Cloak"), ("badge", "gale"), ("companion", "breath_wisp")],
+    "falselight": [("headgear", "Beacon Crown"), ("top", "Lampkeeper's Shell Coat"), ("cape", "Lighthouse Pack"),
+                   ("badge", "beacon"), ("companion", "drowned_wisp")],
 }
 SOUNDING_REWARDS = {   # deepest fathom of the Sounding ever cleared (character)
     5: [("cape", "Fathom Cloak")], 10: [("headgear", "Line-Walker's Lamp Hood")],
@@ -229,6 +251,11 @@ QUEST_REWARDS = {
     "shoulder_to_shoulder": [("plate", "warden")],
     "jorys_pack": [("hip", "Coin Purse")],
     "bottled_sparks": [("companion", "glow_moth")],
+    # the Slackwater (act 5)
+    "lantern_quay": [("headgear", "Ferrykeeper's Souwester")],
+    "dregs_salvage": [("cape", "Tide-Net Cape")],
+    "bell_ringer": [("companion", "ferry_crab")],
+    "the_last_crossing": [("top", "Ferrykeeper's Coat")],
 }
 BOUNTY_REWARDS = {   # bounties completed (account compendium)
     3: [("headgear", "Warden Kettle Helm")], 8: [("top", "Warden Brigandine")],
@@ -249,6 +276,7 @@ CRAFT_REWARDS = [   # (recipe id, station skill, level, inputs, (kind, id))
     ("tailor_moth_hat", "stillwork", 10, [[954, 3], [957, 2]], ("headgear", "Moth-Feather Hat")),
     ("tailor_soot_smudges", "stillwork", 1, [[955, 2]], ("face_acc", "Soot Smudges")),
     ("tailor_pattern_checks", "hearthcraft", 8, [[954, 4]], ("pattern", "checks")),
+    ("tailor_pearl_string", "anvilwork", 48, [[1004, 4], [978, 2], [1036, 1]], ("hip", "Pearl String")),
 ]
 DROP_SETS = {   # rare drops in a biome: per mille per kill
     "ruins": [("headgear", "Mossbound Hood"), ("top", "Mossbound Tunic"), ("bottom", "Mossbound Leggings"),
@@ -258,6 +286,8 @@ DROP_SETS = {   # rare drops in a biome: per mille per kill
     "foundry": [("cape", "Gloam Wings")],
     "gale": [("headgear", "Windwarden Hood"), ("top", "Windwarden Wrap"), ("bottom", "Windwarden Leggings"),
              ("cape", "Prayer-Cloth Streamer")],
+    "tide": [("headgear", "Saltworn Tricorn"), ("top", "Saltworn Oilcoat"), ("bottom", "Saltworn Breeches"),
+             ("hip", "Glass Float"), ("face_acc", "Barnacle Half-Mask")],
 }
 SECRETS = {
     "mirror_dance": [("face", "Glow-eyed"), ("body", "Glowing Antennae")],
@@ -295,12 +325,12 @@ PLATES = [   # nameplate / title styles: id, num, name, rgb, outline glow
 STANCES = [("steady", 0, "Steady", "idle"), ("relaxed", 1, "Hand on Hip", "idle_b"),
            ("proud", 2, "Arms Folded", "idle_c")]
 BADGES = ["lantern", "blade", "hammer", "staff", "boot", "shield", "heart", "anvil", "key", "coin", "compass",
-          "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom", "seal"]
+          "star", "crown", "flame", "moth", "camera", "leaf", "gale", "fathom", "seal", "beacon"]
 BADGE_NAMES = {"lantern": "Lantern", "blade": "Crossed Blades", "hammer": "Hammer", "staff": "Staff",
                "boot": "Winged Boot", "shield": "Bark Shield", "heart": "Heart", "anvil": "Anvil", "key": "Key",
                "coin": "Coin", "compass": "Compass", "star": "Star", "crown": "Crown", "flame": "Flame",
                "moth": "Moth", "camera": "Snapshot", "leaf": "Leaf", "gale": "Gale Plume",
-               "fathom": "Fathom Line", "seal": "Trial Seal"}
+               "fathom": "Fathom Line", "seal": "Trial Seal", "beacon": "Falselight Beam"}
 
 COMPANIONS = [   # id, num, name, light rgb or None
     ("glow_moth", 1, "Glow-moth", (255, 220, 140)), ("potlid_crab", 2, "Pot-lid Crab", None),
@@ -308,6 +338,7 @@ COMPANIONS = [   # id, num, name, light rgb or None
     ("lantern_jelly", 5, "Lantern Jelly", (140, 220, 255)), ("pebble_snail", 6, "Pebble Snail", None),
     ("ember_newt", 7, "Ember Newt", (255, 120, 60)), ("ink_bat", 8, "Ink Bat", None),
     ("breath_wisp", 9, "Breath Wisp", (150, 240, 225)), ("fathom_ray", 10, "Fathom Ray", (150, 200, 255)),
+    ("drowned_wisp", 11, "Drowned Light", (230, 255, 128)), ("ferry_crab", 12, "Ferry Crab", (200, 240, 130)),
 ]
 
 
@@ -380,7 +411,8 @@ def hint(s):
     if k == "boss":
         return {"colossus": "First victory over the Lantern Colossus",
                 "kilnwraith": "First victory over the Kilnwraith",
-                "soughmother": "First victory over the Soughmother"}[s["boss"]]
+                "soughmother": "First victory over the Soughmother",
+                "falselight": "First victory over the Falselight"}[s["boss"]]
     if k == "quest":
         return "Quest reward"
     if k == "bounty":
@@ -392,7 +424,8 @@ def hint(s):
         return f"Craft it ({s['skill'].capitalize()} {s['level']})"
     if k == "drop":
         return {"ruins": "Rare find in the Mossy Ruins", "crystal": "Rare find in the Crystal Caverns",
-                "foundry": "Rare find in the Cinderworks", "gale": "Rare find in the Galewell"}[s["biome"]]
+                "foundry": "Rare find in the Cinderworks", "gale": "Rare find in the Galewell",
+                "tide": "Rare find in the Slackwater"}[s["biome"]]
     if k == "sounding":
         return f"The Sounding: clear fathom {s['level']}"
     if k == "trial":
@@ -408,6 +441,12 @@ def hint(s):
 # Catalogue
 # ---------------------------------------------------------------------------
 
+# Pieces per layer when act 5 began: later ones take their thumbnail cells after all of these, so
+# existing cells of thumbs.png keep their place.
+THUMB_BASE = {"cape": 26, "body": 10, "bottom": 30, "top": 44, "hip": 14, "face": 21, "mouth": 20, "brows": 10,
+              "face_acc": 17, "hair": 34, "headgear": 44, "weapon": 32}
+
+
 def catalogue():
     srcs = sources()
     set_of = {}
@@ -416,9 +455,10 @@ def catalogue():
         for layer, name in pieces:
             set_of.setdefault(by_name(layer, name), sid)
             set_dyes.setdefault(by_name(layer, name), dyes)
+    set_dyes.update({by_name(l, n): d for (l, n), d in ITEM_DYES.items()})
     free_ids = {by_name(l, n) for l, ns in FREE.items() for n in ns if any(e[0] == n for e in P.VARIANTS[l])}
     items = []
-    thumb = 0
+    thumb, late = 0, sum(THUMB_BASE.values())
     for layer in P.LAYERS:
         if layer == "hair_back":
             continue
@@ -434,8 +474,11 @@ def catalogue():
             else:
                 s = src("shop", price=200)
             it = {"id": iid, "slot": SLOT[layer], "variant": num, "name": entry[0],
-                  "category": CATEGORY[layer], "source": s, "hint": hint(s), "thumb": thumb}
-            thumb += 1
+                  "category": CATEGORY[layer], "source": s, "hint": hint(s), "thumb": thumb if i < THUMB_BASE[layer] else late}
+            if i < THUMB_BASE[layer]:
+                thumb += 1
+            else:
+                late += 1
             if iid in set_of:
                 it["set"] = set_of[iid]
             if iid in set_dyes:

@@ -186,6 +186,25 @@ fall back to the table above. Names must match the table.
   `soughmother_lance`, `soughmother_debris`, `soughmother_wave` (ground: `shockwave`)). The
   Galewell look: storm-blue, sandstone and rose bodies with bone and lamp-light accents in front of
   quiet teal air; dark middle tones, because lanterns bleach pale ones.
+- Act 5 (`tools/artgen/redraw/tide_foes.py` with the shared kit `artkit.py`; cells may be non-square;
+  the last frame of every windup row is meant to be held; deaths end in a settled heap): `wicklure` (64x48, post at x = 18;
+  its `disguise` copies `props/harbour_lamp.png` pixel for pixel in `LAMP_ROWS`:
+  `disguise`, `windup`, `snap`, `recover`, `hurt`, `death`), `ballastback` (40x40: `idle`, `walk`,
+  `tuck`, `roll`, `dizzy`, `hurt`, `death`), `knelljelly` (40x40, centred: `drift`, `charge`, `toll`,
+  `recover`, `hurt`, `death`; fx `knelljelly_ring`), `inkcuttle` (48x48, centred: `swim`, `aim`,
+  `spit`, `jet`, `hurt`, `death`; fx `inkcuttle_bolt`, `inkcuttle_cloud`), `oarsman` and
+  `ferrymaster` (64x64, standing at x = 26: `idle`, `walk`, `sweep_windup`, `sweep`, `over_windup`,
+  `overhead`, `recover`, `hurt`, `death`; the Ferrymaster also `throw_windup`, `throw`; fx
+  `oarsman_wave`, `ferrymaster_lamp`), `brinechoir` (48x48: `idle`, `walk`, `chant`, `sing`, `puff`,
+  `recover`, `hurt`, `death`; fx `brinechoir_note`, `brinechoir_puff`), `falselight` (192x160 boss,
+  feet (96, 159), packed in 8 columns: per phase `idle`, `walk`, `pincer_windup` / `pincer`,
+  `beam_windup` / `beam`, `hunch` / `lob`, `bellow` / `surge`, `hurt`, phase 3 also
+  `scuttle_windup` / `scuttle`, `gather` / `cast`; plus `rest`, `roar`, 8-frame `death`; fx
+  `falselight_barnacle` (`fly`, `burst`), `_flare`, `_wave`, `_beam_flash`). Its entry's
+  `meta.points` holds the sheet pixel of the lamp per phase (`lamp`, `lamp_2`, `lamp_3`) and for
+  the poses that move it (`lamp_beam*`, `lamp_surge*`, `lamp_cast_3`, `lamp_rest`). The look:
+  salt-cream shell, verdigris brass, wine shadows, lime-gold drowned light; the glow overlay is
+  exactly the three `tide_foes.LIGHT` tones.
 - The **Kilnwraith** is drawn at boss scale: 96x96 cells, anchor (48, 95), same rows as above
   (`sprite_feet` [48, 95] in `godot/data/enemies.json`; its hurtbox there is 36x64).
 - **Emissive overlays**: `enemies.build` derives a `<kind>_glow.png` for every kind without a
@@ -230,8 +249,12 @@ fall back to the table above. Names must match the table.
   teal wind-chime lanterns, rose lichen, wind-glass, frayed ropes, a bird skull; backdrop
   `gale_bg_*` (a wind-carved shaft with daylight from far above, arches, spires, bell towers and rope
   bridges; ink overhangs in front) and props `gust_vane`, `gust_streak`, `updraft_grate`, `updraft_column`,
-  `sounding_well`, `windbanner`, `chime_post`, `rope_post` from `tools/artgen/redraw/gale_props.py`). All four
-  share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
+  `sounding_well`, `windbanner`, `chime_post`, `rope_post` from `tools/artgen/redraw/gale_props.py`), `tide`
+  (the Slackwater: calm wine-red coral limestone under a thick dripping lip of cream salt, coral
+  heads down the walls, a cold green-black back wall, tarred deck-plank platforms with brass
+  ends; decorations as salt-reeds and sea-lavender, hanging kelp, a glass net-float holding a
+  drowned light, glowing anemones, cubes of halite, net rags, a fish skull, shells).
+  All five share the 8x8 atlas layout (`tools/artgen/tiles.py`); rows 6-7 and the last cells of row 5 are
   the **detail tiles** (`kind: "detail"`, `role`: `shade` levels 1-3, `inlay` with
   `group`/`part`/`depth` for 2x2 and 1x1 buried features, `backwall` levels 1-2, `foreground`)
   plus `debris_1/2` floor clutter.
@@ -247,6 +270,22 @@ fall back to the table above. Names must match the table.
   (far), a crane, half a blast furnace and a split bellows (mid), black scrap at the edges (near), so
   the warm playfield and enemies pop. Backdrop layers are drawn unshaded and unlit (their values are
   authored); the scene mood tints them.
+- **Slackwater drawing**: made to the redraw's standard with the shared `artkit.py` and `backdrop_kit.py` (form
+  shading in flat hue-shifted tones, one light from the upper right, the 640-periodic parallax
+  canvas). `redraw/tide_tiles.py` draws the tileset; its sheet has a ninth row (`t_alt1-3`, `b_alt1`,
+  `l_alt1`, `r_alt1`, `c_alt9-10`): variants with the same neighbours as `t`, `b`, `l`, `r` and
+  `c`, which the autotiler picks at random by `centre_weight`, so the lip does not repeat every
+  tile. `redraw/tide_backdrop.py` draws `tide_bg_*`: three cave mouths opening on a black sea with a
+  drowned harbour's lights; a wreck, a jetty and a leaning lighthouse; nets and kelp.
+- **Slackwater props (`tools/artgen/redraw/tide_props.py`)**: `water_surface` (16x8, 6 frames, seamless in
+  x; row 2 of the cell is the surface height, repeat it across a basin and fill below it with
+  (31,82,70,140) fading to (14,47,42,180)), `water_bubble` (8x8, `rise`), `tide_gauge` (16x64:
+  `low`, `turning`, `high`; the light in its tube stands at the foot, climbs, or stands at the
+  top), `tide_bell` (16x32, anchor on its post at x 2: `idle`, `ring`), `drowned_light` (16x16),
+  decorative `ferry_boat` (96x48), `harbour_lamp` (16x48; the Wicklure's disguise copies it),
+  `wreck_rib` and `diving_bell` (48x64), `mooring_post` (16x32), `net_rack` (32x48) and
+  `lock_gate_wheel` (32x32: `idle`, `turn`). Resource node rows `pearlstone`, `saltlavender`,
+  `black` and `hull` sit below `spent` on their sheets, so older rows never move.
 - **Props of the Cinderworks (`tools/artgen/redraw/foundry_props.py`) and its round**: `waypoint` (32x48: `dormant`, `lit`),
   `steam_vent` (16x16: `idle`, `warn`, `blast`) + `steam_column` (16x64, stretched to the vent
   height), `crumble_ledge` (16x16, anchor = walk surface: `solid`, `shake`, `fall`, `gone`,
@@ -283,7 +322,8 @@ is skipped with a warning). The drawings are the `VFX` tables of `tools/artgen/r
 | `damage_digits` | numbers: rows `damage`, `crit`, `heal`, `player_hurt`, `mana` |
 
 The act 4 relics, Sough Vortex and the Galeborn gear have their own icons
-(gear icons through the `icon` field of `professions.json` gear).
+(gear icons through the `icon` field of `professions.json` gear);
+so do the Slackwater's (act 5) materials, goods, meals, tonic, bomb, relics and Tidewrought gear.
 
 Shaders (`godot/shaders/`): `hit_flash.gdshader` (white/red flash on enemies and characters, one
 material per object with children inheriting it; it also applies the readability lift of the
@@ -358,7 +398,11 @@ and the falling roof had borrowed the roar and the lances); co-op `trade_open` (
 sound), `trade_ready`, `event_fail` (a lost world event played the quest jingle); UI `ui_tab`
 (tab switch), `ui_locked` (not enough seals); the Sounding `sounding_clear` (was the waypoint
 chime), `sounding_vote`; Lantern Trials `trial_bell`, `trial_lantern`, `trial_lock` (locks and
-gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean press event). The director picks music and ambience by the zone's
+gates), `trial_tether_snap`, `trial_plate` (generated, not hooked up: no clean press event). Round 4 (act 5, the Slackwater: 4,667 ElevenLabs credits; measured with `measure.py`, not auditioned):
+music `exploration_tide` and `boss_falselight`, the bed `ambience_tide_loop`, world `tide_bell`,
+`tide_rise`, `water_splash`, `water_kick`, and enemies `wicklure_*`, `ballast_*`, `knell_*`,
+`cuttle_*`, `oar_*` / `oarsman_death`, `choir_*`, `ferrymaster_throw`, `false_*` (the Falselight).
+The director picks music and ambience by the zone's
 biome (`audio::biome`), crossfading both; footsteps follow the surface under the player (town
 paving in the hub, planks/grating on one-way platforms, else the biome's ground). The `Audio` autoload reads the SFX manifest at startup and
 groups files by their `event` name, so variants (`_01/_02/_03`) are picked at random (never the
@@ -397,7 +441,7 @@ but starts no playback (a stream still playing when the engine quits is reported
 
 ## Lodgings (`tools/artgen/lodgings_art.py`, `redraw/furnish_*.py`, `redraw/lodge_*.py`)
 
-`lodgings/furnishings.png`: an atlas of 80 furnishings drawn at their grid size (8 px cells), packed
+`lodgings/furnishings.png`: an atlas of 83 furnishings drawn at their grid size (8 px cells), packed
 in catalogue order; rectangles in `data/furnishings.json`. The catalogue is `lodgings_art.py`, the
 drawings are the `FURNISH` tables. Around them: `shell.png` (768x368: ceiling, walls and foundation
 over the zone's rock), `trim.png` (skirting, cornice, posts on the wallpaper), `walls.png` (six 32x32

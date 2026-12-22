@@ -20,7 +20,7 @@ def build(out_root):
     d = os.path.join(out_root, "lights")
     path = "res://assets/lights/{}.png".format
     meta = {"lights": {n: {"path": path(n), "radius": size // 2} for n, size in LIGHT_SIZES.items()},
-            "fog": {b: path(f"fog_{b}") for b in ("ruins", "crystal", "foundry", "gale")},
+            "fog": {b: path(f"fog_{b}") for b in ("ruins", "crystal", "foundry", "gale", "tide")},
             "shaft": path("shaft")}
     with open(os.path.join(d, "lights.json"), "w") as f:
         json.dump(meta, f, indent=2)

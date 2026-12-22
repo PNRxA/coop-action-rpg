@@ -34,6 +34,7 @@ The art pass: rules in [docs/ART_STYLE.md](../../docs/ART_STYLE.md), what is lef
 | `boxes.py` | how much of an enemy sheet lies outside its hurtbox, how much of the box is drawn |
 | `reproduce.py`, `test_artkit.py` | byte-for-byte check, unit tests (both through `verify.py`) |
 | `palette.py` | master palette + greyscale ramp for tintable parts + suggested tints |
+| `painter.py` | the painter under the Slackwater's foes and props (`redraw/tide_*.py`) |
 | `raster.py` | mask primitives (ellipse/capsule/polygon/line), outline, auto-shading |
 | `rig.py` | character skeleton (FK arms, IK legs); `ANIMS` = row order |
 | `parts.py` | paper-doll layers: the `VARIANTS` registry, occlusion, item data (rarity, weapon class) |
@@ -72,7 +73,8 @@ front forearm show over a jacket while the engine just stacks PNGs in a fixed or
 ### Adding a variant
 Write `def robe(sk, cv): ...` in the part's `redraw/doll_*.py` (garments: `doll_garment.py`, cloth:
 `doll_cloth.py`, head pieces: an `Art` grid in the head frame, rules in `doll_kit.py`) and append a row
-to the module's table: numbers are saved, so append only. Look at it with `doll_look.py`, run
+to the module's table: numbers are saved, so append only. In the layers `redraw/doll_tide.py` adds to
+(cape, bottom, top, hip, face_acc, headgear) its `ROWS` come last: new rows go there. Look at it with `doll_look.py`, run
 `doll_check.py <layer>`, regenerate. Add a matching icon if it is an item: its id at the end of
 `icon_names.py`, its stamp in `redraw/icons_*.py`.
 New animation: add to `rig.ANIMS` + its poses in `poses.py` (max 6 frames per row).

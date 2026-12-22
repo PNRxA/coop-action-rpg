@@ -44,6 +44,11 @@
     {"id": 1017, "name": "Windthistle", "value": 95, "icon": "herb_windthistle", "blurb": "A thistle that only grows where the wind never stops."},
     {"id": 1028, "name": "Skyskate", "value": 160, "icon": "fish_skyskate", "blurb": "A flat fish that glides from pool to pool on the updrafts."},
     {"id": 1035, "name": "Chime Brass", "value": 90, "icon": "mat_chime_brass", "blurb": "Old wardens' wind-chimes. Rings true when forged."},
+    {"id": 1004, "name": "Pearlstone", "value": 105, "icon": "ore_pearlstone", "blurb": "Reef rock the sea has been polishing since before there were lamps."},
+    {"id": 1018, "name": "Saltlavender", "value": 125, "icon": "herb_saltlavender", "blurb": "Grows in salt crust and smells like a good night's sleep."},
+    {"id": 1029, "name": "Lampsole", "value": 175, "icon": "fish_lampsole", "blurb": "A flat fish with a wick. It has been following the wrong light."},
+    {"id": 1030, "name": "Drowned Moonfin", "value": 260, "icon": "fish_moonfin", "blurb": "Nobody down here has seen the moon. The fish insists."},
+    {"id": 1036, "name": "Ferry Brass", "value": 115, "icon": "mat_ferry_brass", "blurb": "Fittings off a sunken ferry. Green outside, gold inside."},
     {"id": 1101, "name": "Copper Bar", "value": 36, "icon": "bar_copper", "blurb": "Smelted copper, ready for the anvil."},
     {"id": 1102, "name": "Iron Bar", "value": 56, "icon": "bar_iron", "blurb": "Smelted iron, ready for the anvil."},
     {"id": 1103, "name": "Cinderite Bar", "value": 140, "icon": "bar_cinderite", "blurb": "Holds heat for days."},
@@ -54,7 +59,8 @@
     {"id": 1108, "name": "Herb Paste", "value": 42, "icon": "mat_paste", "blurb": "Ground hearthleaf and moss. The base of most tonics."},
     {"id": 1109, "name": "Spore Powder", "value": 70, "icon": "mat_spores", "blurb": "Choking spores. Do not sneeze."},
     {"id": 1110, "name": "Ember Oil", "value": 170, "icon": "mat_oil", "blurb": "Thick oil that catches at a spark."},
-    {"id": 1111, "name": "Galeglass Bar", "value": 230, "icon": "bar_galeglass", "blurb": "Glass and brass fused in the wind. Light as a feather, hard as a bell."}
+    {"id": 1111, "name": "Galeglass Bar", "value": 230, "icon": "bar_galeglass", "blurb": "Glass and brass fused in the wind. Light as a feather, hard as a bell."},
+    {"id": 1112, "name": "Pearlsteel Bar", "value": 300, "icon": "bar_pearlsteel", "blurb": "Starsteel's quieter cousin. It never rusts and it never warms."}
   ],
   "consumables": [
     {"id": 1201, "name": "Grilled Mudskip", "kind": "meal", "skill": "hearthcraft", "secs": 240, "value": 30, "icon": "meal_fish", "effects": {"max_hp_pct": 8}, "blurb": "Simple and filling."},
@@ -66,12 +72,16 @@
     {"id": 1207, "name": "Slagkoi Curry", "kind": "meal", "skill": "hearthcraft", "secs": 420, "value": 220, "icon": "meal_curry", "effects": {"max_hp_pct": 12, "ward_pct": 40}, "blurb": "So hot the foundry feels cool."},
     {"id": 1208, "name": "Cinder Eel Supper", "kind": "meal", "skill": "hearthcraft", "secs": 420, "value": 330, "icon": "meal_eel", "effects": {"attack_pct": 10, "max_hp_pct": 10}, "blurb": "A meal for the last stretch of road."},
     {"id": 1210, "name": "Skyskate Fillet", "kind": "meal", "skill": "hearthcraft", "secs": 420, "value": 380, "icon": "meal_skyskate", "effects": {"speed_pct": 8, "crit_pct": 6, "max_hp_pct": 8}, "blurb": "Light as air. You feel lighter too."},
+    {"id": 1211, "name": "Lampsole Chowder", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 400, "icon": "meal_lampsole_chowder", "effects": {"max_hp_pct": 16, "defence_pct": 8, "regen_pct": 1}, "blurb": "Marl's recipe. It says 'serves two' and means it."},
+    {"id": 1212, "name": "Moonfin Supper", "kind": "meal", "skill": "hearthcraft", "secs": 480, "value": 520, "icon": "meal_moonfin_supper", "effects": {"attack_pct": 10, "crit_pct": 5, "max_hp_pct": 10}, "blurb": "Silver, salt and very good butter."},
     {"id": 1209, "name": "Trail Mix", "kind": "meal", "skill": "hearthcraft", "secs": 600, "value": 45, "icon": "meal_mix", "effects": {"gather_xp_pct": 15, "speed_pct": 5}, "blurb": "Nuts, leaves and resin crumbs. For long days out."},
     {"id": 1221, "name": "Camp Stew", "kind": "feast", "skill": "hearthcraft", "secs": 300, "value": 0, "icon": "feast_stew", "effects": {"max_hp_pct": 8, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby."},
     {"id": 1222, "name": "Hunter's Feast", "kind": "feast", "skill": "hearthcraft", "secs": 360, "value": 0, "icon": "feast_hunter", "effects": {"attack_pct": 6, "max_hp_pct": 8}, "blurb": "Cooked at a camp-fire for everyone nearby."},
     {"id": 1223, "name": "Emberfeast", "kind": "feast", "skill": "hearthcraft", "secs": 420, "value": 0, "icon": "feast_ember", "effects": {"attack_pct": 8, "max_hp_pct": 12, "ward_pct": 30}, "blurb": "Cooked at a camp-fire for everyone nearby."},
+    {"id": 1224, "name": "Ferryfolk's Table", "kind": "feast", "skill": "hearthcraft", "secs": 480, "value": 0, "icon": "feast_ferryfolk", "effects": {"max_hp_pct": 14, "attack_pct": 8, "defence_pct": 8, "regen_pct": 1}, "blurb": "Cooked at a camp-fire for everyone nearby. There is always one bowl too many."},
     {"id": 1301, "name": "Glimmer Draught", "kind": "tonic", "skill": "stillwork", "heal": 55, "value": 120, "icon": "tonic_glimmer", "blurb": "Restores 55% of max HP."},
     {"id": 1302, "name": "Ashen Restorative", "kind": "tonic", "skill": "stillwork", "heal": 85, "value": 260, "icon": "tonic_ashen", "blurb": "Restores 85% of max HP."},
+    {"id": 1303, "name": "Slackwater Cordial", "kind": "tonic", "skill": "stillwork", "heal": 100, "value": 360, "icon": "tonic_slackwater", "blurb": "Restores all of your HP. Tastes of high tide."},
     {"id": 1311, "name": "Venom Coating", "kind": "coating", "skill": "stillwork", "status": "poison", "chance": 25, "secs": 120, "value": 80, "icon": "coat_venom", "blurb": "Weapon hits may poison for 2 minutes."},
     {"id": 1312, "name": "Rime Coating", "kind": "coating", "skill": "stillwork", "status": "chill", "chance": 25, "secs": 120, "value": 140, "icon": "coat_rime", "blurb": "Weapon hits may chill for 2 minutes."},
     {"id": 1313, "name": "Ember Coating", "kind": "coating", "skill": "stillwork", "status": "burn", "chance": 25, "secs": 120, "value": 260, "icon": "coat_ember", "blurb": "Weapon hits may burn for 2 minutes."},
@@ -79,13 +89,16 @@
     {"id": 1322, "name": "Flash Flask", "kind": "bomb", "skill": "stillwork", "status": "stagger", "power": 30, "radius": 52, "value": 140, "icon": "bomb_flash", "blurb": "Thrown ahead: a blinding pop staggers what it touches."},
     {"id": 1323, "name": "Cinder Bomb", "kind": "bomb", "skill": "stillwork", "status": "burn", "power": 140, "radius": 48, "value": 240, "icon": "bomb_cinder", "blurb": "Thrown ahead: a burst of fire that keeps burning."},
     {"id": 1324, "name": "Gust Flask", "kind": "bomb", "skill": "stillwork", "status": "stagger", "power": 110, "radius": 56, "value": 260, "icon": "bomb_gust", "blurb": "Thrown ahead: a burst of trapped wind that staggers everything it catches."},
+    {"id": 1325, "name": "Brine Bomb", "kind": "bomb", "skill": "stillwork", "status": "chill", "power": 170, "radius": 60, "value": 310, "icon": "bomb_brine", "blurb": "Thrown ahead: a burst of deep water, cold enough to slow what it soaks."},
     {"id": 1351, "name": "Recipe Note: Bellcap Pie", "kind": "note", "recipe": "cook_bellcap_pie", "value": 40, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1352, "name": "Recipe Note: Lanternray Fillet", "kind": "note", "recipe": "cook_lanternray_fillet", "value": 90, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1353, "name": "Recipe Note: Rime Coating", "kind": "note", "recipe": "brew_rime_coating", "value": 70, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1354, "name": "Recipe Note: Cinder Bomb", "kind": "note", "recipe": "brew_cinder_bomb", "value": 120, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1355, "name": "Recipe Note: Emberfeast", "kind": "note", "recipe": "feast_ember", "value": 140, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
     {"id": 1356, "name": "Recipe Note: Cinderforged Arms", "kind": "note", "recipe": "forge_cinder_scythe", "value": 150, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
-    {"id": 1357, "name": "Recipe Note: Galeborn Arms", "kind": "note", "recipe": "forge_gale_scythe", "value": 220, "icon": "recipe_note", "blurb": "Use to learn the recipe."}
+    {"id": 1357, "name": "Recipe Note: Galeborn Arms", "kind": "note", "recipe": "forge_gale_scythe", "value": 220, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
+    {"id": 1358, "name": "Recipe Note: Tidewrought Arms", "kind": "note", "recipe": "forge_tide_scythe", "value": 260, "icon": "recipe_note", "blurb": "Use to learn the recipe."},
+    {"id": 1359, "name": "Recipe Note: Ferryfolk's Table", "kind": "note", "recipe": "feast_ferryfolk", "value": 240, "icon": "recipe_note", "blurb": "Use to learn the recipe."}
   ],
   "gear": [
     {"id": 1401, "name": "Tempered Shortblade", "slot": "Weapon", "class": "short_blade", "req": 14, "visual": 1, "base": [["Attack", 6], ["Crit", 2]], "blurb": "Iron folded over a rootwood core."},
@@ -112,6 +125,14 @@
     {"id": 1426, "icon": "gear_galeborn_hatchet", "name": "Galeborn Hatchet", "slot": "Weapon", "class": "axe", "req": 44, "visual": 6, "base": [["Attack", 19]], "blurb": "Bites, and the wind follows."},
     {"id": 1427, "icon": "gear_galeborn_staff", "name": "Galeborn Staff", "slot": "Weapon", "class": "staff", "req": 44, "visual": 7, "base": [["Attack", 16], ["MaxHp", 22]], "blurb": "Hums with the breath of the deep."},
     {"id": 1428, "icon": "gear_galeborn_scythe", "name": "Galeborn Scythe", "slot": "Weapon", "class": "scythe", "req": 44, "visual": 8, "base": [["Attack", 24], ["Crit", 6]], "blurb": "Reaps like the Soughmother breathes."},
+    {"id": 1431, "icon": "gear_tidewrought_shortblade", "name": "Tidewrought Shortblade", "slot": "Weapon", "class": "short_blade", "req": 50, "visual": 1, "base": [["Attack", 14], ["Crit", 6]], "blurb": "Quick as the turn of the tide."},
+    {"id": 1432, "icon": "gear_tidewrought_longblade", "name": "Tidewrought Longblade", "slot": "Weapon", "class": "long_blade", "req": 50, "visual": 2, "base": [["Attack", 19], ["Crit", 3]], "blurb": "A long, patient edge, like a shoreline."},
+    {"id": 1433, "icon": "gear_tidewrought_maul", "name": "Tidewrought Maul", "slot": "Weapon", "class": "hammer", "req": 50, "visual": 3, "base": [["Attack", 25], ["Defence", 3]], "blurb": "An anchor that changed its mind."},
+    {"id": 1434, "icon": "gear_tidewrought_pike", "name": "Tidewrought Pike", "slot": "Weapon", "class": "spear", "req": 50, "visual": 4, "base": [["Attack", 19], ["MoveSpeed", 3]], "blurb": "It was a boathook. It still thinks about boats."},
+    {"id": 1435, "icon": "gear_tidewrought_dagger", "name": "Tidewrought Dagger", "slot": "Weapon", "class": "dagger", "req": 50, "visual": 5, "base": [["Attack", 13], ["Crit", 15]], "blurb": "Made for cutting line. It isn't fussy."},
+    {"id": 1436, "icon": "gear_tidewrought_hatchet", "name": "Tidewrought Hatchet", "slot": "Weapon", "class": "axe", "req": 50, "visual": 6, "base": [["Attack", 22], ["MaxHp", 8]], "blurb": "Splits wreck-oak, ballast shell and arguments."},
+    {"id": 1437, "icon": "gear_tidewrought_staff", "name": "Tidewrought Staff", "slot": "Weapon", "class": "staff", "req": 50, "visual": 7, "base": [["Attack", 19], ["MaxHp", 26]], "blurb": "A ferry pole with a drowned light in the knot."},
+    {"id": 1438, "icon": "gear_tidewrought_scythe", "name": "Tidewrought Scythe", "slot": "Weapon", "class": "scythe", "req": 50, "visual": 8, "base": [["Attack", 28], ["Crit", 7]], "blurb": "A lens-bright crescent. It comes back like the sea does."},
     {"id": 1501, "name": "Tempered Helm", "slot": "Head", "req": 14, "visual": 9, "base": [["Defence", 8], ["MaxHp", 12]], "blurb": "Iron bands over a padded cap."},
     {"id": 1502, "name": "Tempered Cuirass", "slot": "Body", "req": 14, "visual": 8, "base": [["MaxHp", 20], ["Defence", 7]], "blurb": "Iron plates on boiled leather."},
     {"id": 1503, "name": "Tempered Greaves", "slot": "Legs", "req": 14, "visual": 7, "base": [["Defence", 6], ["MaxHp", 10]], "blurb": "They clank, but they hold."},
@@ -123,7 +144,11 @@
     {"id": 1521, "icon": "gear_galeborn_hood", "name": "Galeborn Hood", "slot": "Head", "req": 44, "visual": 5, "base": [["Defence", 14], ["MaxHp", 24], ["Crit", 3]], "blurb": "A wardens' hood, lined with windthistle down."},
     {"id": 1522, "icon": "gear_galeborn_coat", "name": "Galeborn Coat", "slot": "Body", "req": 44, "visual": 6, "base": [["MaxHp", 40], ["Defence", 13], ["MoveSpeed", 3]], "blurb": "Quilted against the chasm wind."},
     {"id": 1523, "icon": "gear_galeborn_leggings", "name": "Galeborn Leggings", "slot": "Legs", "req": 44, "visual": 4, "base": [["Defence", 12], ["MaxHp", 18], ["MoveSpeed", 5]], "blurb": "Light enough to run the rope bridges."},
-    {"id": 1524, "icon": "gear_galeborn_streamer", "name": "Galeborn Streamer", "slot": "Back", "req": 44, "visual": 4, "base": [["DashCooldown", 18], ["Attack", 4], ["MoveSpeed", 5]], "blurb": "A prayer-cloth cape that always streams behind you."}
+    {"id": 1524, "icon": "gear_galeborn_streamer", "name": "Galeborn Streamer", "slot": "Back", "req": 44, "visual": 4, "base": [["DashCooldown", 18], ["Attack", 4], ["MoveSpeed", 5]], "blurb": "A prayer-cloth cape that always streams behind you."},
+    {"id": 1531, "icon": "gear_tidewrought_hood", "name": "Tidewrought Hood", "slot": "Head", "req": 50, "visual": 6, "base": [["Defence", 16], ["MaxHp", 28], ["Crit", 4]], "blurb": "Tarred wool with a pearlsteel brim. Sheds water and advice."},
+    {"id": 1532, "icon": "gear_tidewrought_coat", "name": "Tidewrought Coat", "slot": "Body", "req": 50, "visual": 5, "base": [["MaxHp", 47], ["Defence", 15], ["MoveSpeed", 4]], "blurb": "A ferryman's coat, plated where the oars rub."},
+    {"id": 1533, "icon": "gear_tidewrought_leggings", "name": "Tidewrought Leggings", "slot": "Legs", "req": 50, "visual": 5, "base": [["Defence", 14], ["MaxHp", 21], ["MoveSpeed", 6]], "blurb": "Waders, technically. Very good waders."},
+    {"id": 1534, "icon": "gear_tidewrought_cloak", "name": "Tidewrought Cloak", "slot": "Back", "req": 50, "visual": 3, "base": [["DashCooldown", 21], ["Attack", 5], ["MoveSpeed", 6]], "blurb": "It moves a moment after you do, like the swell behind a boat."}
   ],
   "fish": [
     {"item": 1021, "pull": 0.45, "band": 0.36, "fight": 1.0},
@@ -135,8 +160,11 @@
     {"item": 1027, "pull": 0.3, "band": 0.4, "fight": 0.8},
     {"item": 969, "pull": 0.25, "band": 0.42, "fight": 0.7},
     {"item": 1002, "pull": 0.4, "band": 0.36, "fight": 0.9},
-    {"item": 1028, "pull": 0.95, "band": 0.22, "fight": 1.95},
-    {"item": 1003, "pull": 0.45, "band": 0.34, "fight": 1.0}
+    {"item": 1028, "pull": 0.92, "band": 0.24, "fight": 1.9},
+    {"item": 1003, "pull": 0.45, "band": 0.34, "fight": 1.0},
+    {"item": 1029, "pull": 0.92, "band": 0.235, "fight": 1.95},
+    {"item": 1030, "pull": 0.93, "band": 0.23, "fight": 2.05},
+    {"item": 1004, "pull": 0.5, "band": 0.33, "fight": 1.05}
   ],
   "nodes": [
     {"id": "copper_vein", "name": "Copper Vein", "skill": "delving", "game": "strike", "tier": 1, "level": 1, "xp": 52, "respawn": 70, "yield": [955, 1, 2], "extra": [[958, 60]], "rare": [[965, 5], [967, 6]], "sprite": ["node_vein", "copper"]},
@@ -164,6 +192,10 @@
     {"id": "galeglass_seam", "name": "Galeglass Seam", "skill": "delving", "game": "strike", "tier": 7, "level": 44, "xp": 225, "respawn": 130, "yield": [1003, 1, 2], "extra": [[964, 150]], "rare": [[966, 20], [968, 15]], "sprite": ["node_vein", "galeglass"]},
     {"id": "windthistle", "name": "Windthistle", "skill": "foraging", "game": "cut", "tier": 7, "level": 44, "xp": 230, "respawn": 130, "fragile": true, "yield": [1017, 1, 1], "extra": [[1015, 150]], "rare": [[967, 25]], "sprite": ["node_plant", "windthistle"]},
     {"id": "sky_pool", "name": "Sky Pool", "skill": "angling", "game": "reel", "tier": 7, "level": 44, "xp": 330, "respawn": 95, "catches": [[1028, 44, 65], [1026, 45, 25], [1003, 30, 10]], "sprite": ["node_pool", "sky"]},
-    {"id": "chime_cache", "name": "Chime Cache", "skill": "scrounging", "game": "pry", "tier": 7, "level": 44, "xp": 225, "respawn": 130, "yield": [1035, 1, 2], "extra": [[1034, 200], [969, 300]], "rare": [[970, 35]], "sprite": ["node_scrap", "chime"]}
+    {"id": "chime_cache", "name": "Chime Cache", "skill": "scrounging", "game": "pry", "tier": 7, "level": 44, "xp": 225, "respawn": 130, "yield": [1035, 1, 2], "extra": [[1034, 200], [969, 300]], "rare": [[970, 35]], "sprite": ["node_scrap", "chime"]},
+    {"id": "pearlstone_reef", "name": "Pearlstone Reef", "skill": "delving", "game": "strike", "tier": 8, "level": 48, "xp": 255, "respawn": 140, "yield": [1004, 1, 2], "extra": [[964, 200]], "rare": [[966, 30], [968, 15]], "sprite": ["node_vein", "pearlstone"]},
+    {"id": "saltlavender", "name": "Saltlavender", "skill": "foraging", "game": "cut", "tier": 8, "level": 48, "xp": 260, "respawn": 140, "yield": [1018, 1, 2], "extra": [[1017, 120]], "rare": [[966, 25]], "sprite": ["node_plant", "saltlavender"]},
+    {"id": "black_pool", "name": "Black Pool", "skill": "angling", "game": "reel", "tier": 8, "level": 48, "xp": 370, "respawn": 105, "catches": [[1029, 48, 66], [1030, 49, 20], [1028, 44, 8], [1004, 48, 6]], "sprite": ["node_pool", "black"]},
+    {"id": "sunken_hull", "name": "Sunken Hull", "skill": "scrounging", "game": "pry", "tier": 8, "level": 48, "xp": 255, "respawn": 140, "yield": [1036, 1, 2], "extra": [[1034, 200], [1031, 300]], "rare": [[980, 60], [1027, 30]], "sprite": ["node_scrap", "hull"]}
   ]
 }

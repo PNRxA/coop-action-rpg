@@ -13,7 +13,8 @@ edit them by hand, and after a merge run it again.
 | caverns | Crystal Caverns tiles and parallax; Lantern Trials room props | done |
 | cinderworks | Cinderworks tiles, parallax, props, four enemies, the Kilnwraith | done |
 | galewell | Galewell tiles, parallax, props, five enemies, the Soughmother | done |
-| people | 11 portraits, 10 NPC sprites, the merchant (Pell) | done |
+| people | 13 portraits, 12 NPC sprites, the merchant (Pell) | done |
+| slackwater | the Slackwater: tiles, parallax, props, enemies, the Falselight, its icons and cosmetics; companions, furnishings, fog, badge and map plate follow the sets above (`companions_tide.py`, `furnish_tide.py`, `lights.py`, `ui_marks.py`, `ui_map.py`) | done |
 | doll | all paper-doll variants on the redrawn poses, thumbnails | done |
 | icons | the 252-cell icon atlas | done |
 | ui | frames, buttons, HUD, glyphs, fonts, badges, quest marks, title screen, world map | done |
@@ -46,8 +47,6 @@ caverns: they are done. The resource node sheets are done for every biome.
 
 **people**: done, on `redraw/people_kit.py`. A new NPC gets a module of its own on that kit
 ([ART_STYLE.md](ART_STYLE.md), "People") and a row at the end of `PORTRAIT_ROWS`.
-Marl and Dregs (fifth biome) are drawn in `redraw/marl.py` and `redraw/dregs.py`; the comment at the end of each
-says how to switch them on once their sheets are on main.
 
 **doll**: done. A piece added later (another biome's cosmetics) is a row in a `redraw/doll_*.py` table; run
 `doll_check.py` on it.
@@ -60,19 +59,19 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 <!-- inventory:begin -->
 | Group | Done | Of |
 | --- | --- | --- |
-| Tilesets | 4 | 4 |
-| Parallax | 12 | 12 |
-| Enemies | 14 | 14 |
-| Bosses | 3 | 3 |
-| Props | 54 | 54 |
-| NPC sprites | 10 | 10 |
-| Portraits | 11 | 11 |
+| Tilesets | 5 | 5 |
+| Parallax | 15 | 15 |
+| Enemies | 21 | 21 |
+| Bosses | 4 | 4 |
+| Props | 67 | 67 |
+| NPC sprites | 12 | 12 |
+| Portraits | 13 | 13 |
 | UI kit | 11 | 11 |
 | Paper doll | 14 | 14 |
 | Icons | 32 | 32 |
 | Title screen | 1 | 1 |
 | Effects | 67 | 67 |
-| Companions | 10 | 10 |
+| Companions | 12 | 12 |
 | Lodgings | 5 | 5 |
 
 ### Tilesets
@@ -83,6 +82,7 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | foundry_tiles | 64 tiles | **done** | cinderworks |
 | gale_tiles | 64 tiles | **done** | galewell |
 | ruins_tiles | 64 tiles | **done** | foundation |
+| tide_tiles | 64 tiles | **done** | slackwater |
 
 ### Parallax
 
@@ -100,6 +100,9 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | gale_bg_far | 640x360 | **done** | galewell |
 | gale_bg_mid | 640x360 | **done** | galewell |
 | gale_bg_near | 640x360 | **done** | galewell |
+| tide_bg_far | 640x360 | **done** | slackwater |
+| tide_bg_mid | 640x360 | **done** | slackwater |
+| tide_bg_near | 640x360 | **done** | slackwater |
 
 ### Enemies
 
@@ -119,6 +122,13 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | cairnwarden, cairnwarden_gust | 24 frames + 4 fx | **done** | galewell |
 | hushpiper | 25 frames | **done** | galewell |
 | hushmote | 13 frames | **done** | galewell |
+| wicklure | 19 frames | **done** | slackwater |
+| ballastback | 27 frames | **done** | slackwater |
+| knelljelly, knelljelly_ring | 22 frames + 5 fx | **done** | slackwater |
+| inkcuttle, inkcuttle_bolt, inkcuttle_cloud | 19 frames + 6 fx | **done** | slackwater |
+| oarsman, oarsman_wave | 31 frames + 4 fx | **done** | slackwater |
+| brinechoir, brinechoir_note, brinechoir_puff | 28 frames + 8 fx | **done** | slackwater |
+| ferrymaster, ferrymaster_lamp | 36 frames + 4 fx | **done** | slackwater |
 
 ### Bosses
 
@@ -127,6 +137,7 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | colossus, colossus_orb, colossus_slam_fx | 24 frames + 16 fx | **done** | foundation |
 | kilnwraith, kilnwraith_bolt, kilnwraith_flame | 43 frames + 12 fx | **done** | cinderworks |
 | soughmother, soughmother_lance, soughmother_debris, soughmother_wave | 122 frames + 16 fx | **done** | galewell |
+| falselight, falselight_barnacle, falselight_flare, falselight_wave, falselight_beam_flash | 144 frames + 19 fx | **done** | slackwater |
 
 ### Props
 
@@ -156,10 +167,10 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | crucible | 4 frames | **done** | cinderworks |
 | chain_hoist | 4 frames | **done** | cinderworks |
 | pipe_valve | 4 frames | **done** | cinderworks |
-| node_vein | 29 frames | **done** | foundation |
-| node_plant | 33 frames | **done** | foundation |
-| node_pool | 21 frames | **done** | foundation |
-| node_scrap | 13 frames | **done** | foundation |
+| node_vein | 33 frames | **done** | foundation |
+| node_plant | 37 frames | **done** | foundation |
+| node_pool | 25 frames | **done** | foundation |
+| node_scrap | 15 frames | **done** | foundation |
 | kitchen_hearth | 4 frames | **done** | foundation |
 | copper_still | 4 frames | **done** | foundation |
 | campfire | 4 frames | **done** | foundation |
@@ -184,7 +195,20 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | gate_crystal | 7 frames | **done** | foundation |
 | gate_foundry | 7 frames | **done** | foundation |
 | gate_gale | 7 frames | **done** | foundation |
-| door_surround | 6 frames | **done** | foundation |
+| gate_tide | 7 frames | **done** | slackwater |
+| door_surround | 7 frames | **done** | foundation |
+| water_surface | 6 frames | **done** | slackwater |
+| water_bubble | 4 frames | **done** | slackwater |
+| tide_gauge | 10 frames | **done** | slackwater |
+| tide_bell | 7 frames | **done** | slackwater |
+| drowned_light | 6 frames | **done** | slackwater |
+| ferry_boat | 4 frames | **done** | slackwater |
+| harbour_lamp | 4 frames | **done** | slackwater |
+| wreck_rib | 1 frames | **done** | slackwater |
+| mooring_post | 1 frames | **done** | slackwater |
+| diving_bell | 4 frames | **done** | slackwater |
+| net_rack | 4 frames | **done** | slackwater |
+| lock_gate_wheel | 13 frames | **done** | slackwater |
 | stalls | 6 frames | **done** | foundation |
 
 ### NPC sprites
@@ -200,6 +224,8 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | jory | 8 frames | **done** | people |
 | nell | 8 frames | **done** | people |
 | corra | 8 frames | **done** | people |
+| marl | 8 frames | **done** | people |
+| dregs | 8 frames | **done** | people |
 | mott | 8 frames | **done** | people |
 
 ### Portraits
@@ -217,6 +243,8 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | pell | 2 cells | **done** | people |
 | tamsin | 2 cells | **done** | people |
 | wick | 2 cells | **done** | people |
+| marl | 2 cells | **done** | people |
+| dregs | 2 cells | **done** | people |
 
 ### UI kit
 
@@ -231,25 +259,25 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | ui/kit: arrow, boss_frame, check_off, check_on, edit, edit_focus, focus, hint, hud_strip, inset, pip_off, pip_on, prompt, row_hover, row_normal, row_selected, scroll_grabber, scroll_grabber_hover, scroll_track, separator, slider, slider_fill, slider_grabber, slider_grabber_hover, toast | 25 files | **done** | ui |
 | ui/cosmetics badges | 20 cells | **done** | ui |
 | fonts: pixel_font_bold, pixel_font_large, pixel_font_large_outline, pixel_font_outline, pixel_font_regular | 5 x 95 glyphs | **done** | ui |
-| world map (ui/map, nodes/world_map.rs) | 13 files | **done** | ui |
+| world map (ui/map, nodes/world_map.rs) | 14 files | **done** | ui |
 | app icon (godot/icon.png, icon.py) | 1 file | **done** | ui |
 
 ### Paper doll
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| cape | 26 variants x 80 frames | **done** | doll |
+| cape | 28 variants x 80 frames | **done** | doll |
 | hair_back | 15 variants x 80 frames | **done** | doll |
 | body | 10 variants x 80 frames | **done** | doll |
-| bottom | 30 variants x 80 frames | **done** | doll |
-| top | 44 variants x 80 frames | **done** | doll |
-| hip | 14 variants x 80 frames | **done** | doll |
+| bottom | 31 variants x 80 frames | **done** | doll |
+| top | 47 variants x 80 frames | **done** | doll |
+| hip | 16 variants x 80 frames | **done** | doll |
 | face | 21 variants x 80 frames | **done** | doll |
 | mouth | 20 variants x 80 frames | **done** | doll |
 | brows | 10 variants x 80 frames | **done** | doll |
-| face_acc | 17 variants x 80 frames | **done** | doll |
+| face_acc | 18 variants x 80 frames | **done** | doll |
 | hair | 34 variants x 80 frames | **done** | doll |
-| headgear | 44 variants x 80 frames | **done** | doll |
+| headgear | 47 variants x 80 frames | **done** | doll |
 | weapon | 32 variants x 80 frames | **done** | doll |
 | ui/cosmetics thumbs (derived) | 302 cells | **done** | doll |
 
@@ -264,8 +292,8 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | cape_* | 5 cells | **done** | icons |
 | coin | 1 cells | **done** | icons |
 | potion_* | 5 cells | **done** | icons |
-| mat_* | 27 cells | **done** | icons |
-| ore_* | 4 cells | **done** | icons |
+| mat_* | 35 cells | **done** | icons |
+| ore_* | 5 cells | **done** | icons |
 | gem_* | 4 cells | **done** | icons |
 | drop_* | 5 cells | **done** | icons |
 | key_* | 3 cells | **done** | icons |
@@ -274,21 +302,21 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | dye_vial | 1 cells | **done** | icons |
 | ability_* | 15 cells | **done** | icons |
 | status_* | 6 cells | **done** | icons |
-| relic_* | 31 cells | **done** | icons |
+| relic_* | 37 cells | **done** | icons |
 | lorestone | 1 cells | **done** | icons |
 | unlock_* | 2 cells | **done** | icons |
 | skill_* | 24 cells | **done** | icons |
 | node_* | 23 cells | **done** | icons |
-| herb_* | 7 cells | **done** | icons |
-| fish_* | 7 cells | **done** | icons |
-| bar_* | 5 cells | **done** | icons |
-| meal_* | 10 cells | **done** | icons |
-| feast_* | 3 cells | **done** | icons |
-| tonic_* | 2 cells | **done** | icons |
+| herb_* | 8 cells | **done** | icons |
+| fish_* | 9 cells | **done** | icons |
+| bar_* | 6 cells | **done** | icons |
+| meal_* | 12 cells | **done** | icons |
+| feast_* | 4 cells | **done** | icons |
+| tonic_* | 3 cells | **done** | icons |
 | coat_* | 3 cells | **done** | icons |
-| bomb_* | 4 cells | **done** | icons |
+| bomb_* | 5 cells | **done** | icons |
 | recipe_note | 1 cells | **done** | icons |
-| gear_* | 12 cells | **done** | icons |
+| gear_* | 24 cells | **done** | icons |
 
 ### Title screen
 
@@ -366,15 +394,17 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 | tether_bead | 8 frames | **done** | effects |
 | wall_dust | 4 frames | **done** | effects |
 | warn_mark | 4 frames | **done** | effects |
-| lights and fog: fog_crystal, fog_foundry, fog_gale, fog_ruins, light_glint, light_l, light_m, light_s, shaft | 9 files | **done** | effects |
+| lights and fog: fog_crystal, fog_foundry, fog_gale, fog_ruins, fog_tide, light_glint, light_l, light_m, light_s, shaft | 10 files | **done** | effects |
 
 ### Companions
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
 | breath_wisp | 8 frames + glow | **done** | effects |
+| drowned_wisp | 8 frames + glow | **done** | effects |
 | ember_newt | 8 frames + glow | **done** | effects |
 | fathom_ray | 8 frames + glow | **done** | effects |
+| ferry_crab | 8 frames + glow | **done** | effects |
 | glow_moth | 8 frames + glow | **done** | effects |
 | ink_bat | 8 frames + glow | **done** | effects |
 | lantern_jelly | 8 frames + glow | **done** | effects |
@@ -387,7 +417,7 @@ per biome needs its own sheets and a lookup by biome in `nodes/props.rs`, like t
 
 | Asset | Amount | Status | Session |
 | --- | --- | --- | --- |
-| furnishings | 80 drawings | **done** | effects |
+| furnishings | 83 drawings | **done** | effects |
 | walls | 6 drawings | **done** | effects |
 | floors | 6 drawings | **done** | effects |
 | trophies | 8 drawings | **done** | effects |

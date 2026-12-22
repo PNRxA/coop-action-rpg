@@ -14,12 +14,29 @@ use godot::classes::Os;
 use godot::prelude::*;
 
 use super::{Game, Session};
+use crate::logic::enemy_ai::{Archetype, AttackId, EnemyBrain, Mode, beacon, roller};
 use crate::logic::math::V2;
 use crate::logic::pilot::nav::Nav;
 use crate::logic::pilot::trial::{self, TrialView};
-use crate::logic::pilot::{AROUND, Ally, Fight, Foe, Keys, Order, Pilot, Skill, View};
+use crate::logic::pilot::{AROUND, Ally, Fight, Foe, Keys, Order, Pilot, Skill, Threat, View};
 use crate::logic::trials::{self as tr, Phase, TrialKind};
 use crate::nodes::monkey::MonkeyInput;
+
+/// What a player reads in a foe's pose.
+fn threat(b: &EnemyBrain, feet: V2) -> Threat {
+    match b.n {
+        AttackId::Beam if b.attacking() => Threat::Beam(beacon::lamp(b, feet).x),
+        AttackId::Sweep | AttackId::Snap if b.winding_up() => Threat::Low,
+        AttackId::Overhead | AttackId::Pincer if b.winding_up() => Threat::High,
+        AttackId::Roll if roller::rolling(b) || b.mode == Mode::Windup => {
+            Threat::Roll(f32::from(b.facing) * b.def.ai.charge_speed)
+        }
+        AttackId::Scuttle if b.attacking() => {
+            Threat::Roll(f32::from(b.facing) * b.def.ai.boss.scuttle_speed)
+        }
+        _ => Threat::Strike,
+    }
+}
 
 fn args() -> Vec<String> {
     Os::singleton()
@@ -300,7 +317,7 @@ impl Game {
                     winding: b.winding_up(),
                     flyer: matches!(
                         b.def.archetype,
-                        crate::logic::enemy_ai::defs::Archetype::Flyer
+                        Archetype::Flyer | Archetype::Pulser | Archetype::Jetter
                     ),
                     shielded: b.blocks(push),
                     untouchable: b.untouchable(),
@@ -308,9 +325,11 @@ impl Game {
                     max_hp: e.max_hp(),
                     ranged: matches!(
                         b.def.archetype,
-                        crate::logic::enemy_ai::defs::Archetype::Turret
-                            | crate::logic::enemy_ai::defs::Archetype::Lobber
-                    ),
+                        Archetype::Turret | Archetype::Lobber | Archetype::Jetter
+                    ) || matches!(b.n, AttackId::Throw | AttackId::Barnacles),
+                    threat: threat(b, e.feet()),
+                    wind_left: if b.winding_up() { b.t } else { 0.0 },
+                    chanting: b.winding_up() && b.n == AttackId::Chant,
                 }
             })
             .collect();
@@ -334,6 +353,7 @@ impl Game {
             feet: me,
             vel: p.velocity(),
             on_floor: p.on_floor(),
+            swimming: p.swimming(),
             facing: p.facing(),
             hp: p.hp,
             max_hp: p.max_hp,

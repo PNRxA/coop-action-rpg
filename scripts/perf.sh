@@ -43,6 +43,8 @@ combat-elite|headless|2400|300|--solo --bot --fight --zone=crucible_hall --respa
 boss1|headless budget|2400|420|--solo --bot --fight --zone=shardcrown_arena --hit-mul=25 --invulnerable
 boss2|headless|2400|420|--solo --bot --fight --zone=wraith_arena --hit-mul=25 --invulnerable
 boss3|headless|2400|420|--solo --bot --fight --zone=sough_arena --hit-mul=10 --invulnerable
+boss4|headless budget|2400|420|--solo --bot --fight --zone=false_harbour --hit-mul=10 --invulnerable
+combat-tide|headless budget|2400|300|--solo --bot --fight --zone=bell_deeps --respawn=6 --hit-mul=3 --invulnerable
 event|headless budget|2400|600|--solo --bot --fight --zone=mossgate_walk --hit-mul=2 --invulnerable --world-event=vigil@mossgate_walk:10:600
 sounding|headless budget|3000|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 zone-hop|headless budget|1400|60|--solo --bot --route= --invulnerable --exit-tour
@@ -51,6 +53,8 @@ w-hub-idle|windowed|900|180|--solo --zone=hub --bot --route=
 w-hub-crowd30|windowed|900|30|--solo --zone=hub --bot --route= --cosmetics-test=crowd=30,pets
 w-combat-solo|windowed|900|300|--solo --bot --fight --zone=breathing_hall --respawn=6 --hit-mul=3 --invulnerable
 w-boss1|windowed|900|420|--solo --bot --fight --zone=shardcrown_arena --hit-mul=25 --invulnerable
+w-combat-tide|windowed|900|300|--solo --bot --fight --zone=bell_deeps --respawn=6 --hit-mul=3 --invulnerable
+w-boss4|windowed|900|420|--solo --bot --fight --zone=false_harbour --hit-mul=10 --invulnerable
 w-sounding|windowed|900|3000|--solo --bot --fight --zone=windbreak_gallery --sounding-bot=9 --hit-mul=8 --invulnerable
 net-crowd30|net|1200|300|@crowd 30
 net-coop8|net|1200|300|@coop8

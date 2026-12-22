@@ -11,6 +11,7 @@ from __future__ import annotations
 import artkit as kit
 from artkit import EMBER, GOLD, INK, MOSS, WOOD, Spr, hx
 
+from . import tide_tiles as tide
 from .crystal_palette import BACK as CAVE_WALL
 from .crystal_palette import FROST, ROCK
 from .ruins_props import calm
@@ -86,6 +87,11 @@ def top_edge(s, tops, y1):
     for x, y in enumerate(tops):
         m[y:y1 + 1, x] = True
     return m
+
+
+def edge_of(m, dx, dy):
+    """The pixels of a mask whose neighbour in direction (dx, dy) lies outside it."""
+    return m & ~R.shift(m, -dx, -dy)
 
 
 def jambs(s, left, right, chip=1):
@@ -225,8 +231,44 @@ def frame_gale(s, door):
     s.stamp(["...h.", ".hhg.", "hhghh", "gghgg"], 27, 44, SAND)
 
 
+REEF = {"k": tide.CORAL[0], "p": tide.CORAL[1], "q": tide.FILL, "r": tide.CORAL[2], "t": tide.CORAL[3],
+        "e": tide.SALT[1], "f": tide.SALT[2], "g": tide.SALT[3], "h": tide.SALT[4],
+        "a": tide.KELP[1], "b": tide.KELP[2], "c": tide.KELP[3], "d": tide.KELP[4]}
+
+
+def frame_tide(s, door):
+    """Coral rock: rounded heads down both sides, a crust of salt hanging over the lintel, kelp and
+    barnacles at the foot. The stone along the opening is the flat fill of the terrain."""
+    o = ~door
+    base = top_edge(s, [10, 7, 6, 5, 4, 4, 3, 3, 2, 2, 2, 1, 1, 1, 2, 2, 2, 1, 1, 1, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6, 8, 11], 47)
+    base &= ~(s.rect(0, 18, 0, 20) | s.rect(0, 30, 0, 31) | s.rect(0, 39, 0, 40) | s.rect(31, 16, 31, 17) | s.rect(31, 26, 31, 28)
+              | s.rect(31, 37, 31, 38))
+    s.put(base & o, REEF["q"])
+    s.put(base & o & R.dilate(door), REEF["p"])
+    for x, y, rx, ry in ((1.6, 14.5, 2.6, 3.6), (2.2, 25, 2.8, 4.6), (1.4, 35, 2.4, 3.6), (2, 43.5, 2.8, 3.4),
+                         (30, 13.5, 2.4, 2.8), (30.4, 21.6, 2.8, 4.2), (30, 32.4, 2.6, 4.2), (30.6, 42, 2.8, 3.8)):
+        m = s.ell(x, y, rx, ry) & base & o
+        s.put(R.dilate(m) & ~m & base & o, REEF["k"])
+        s.put(m, REEF["r"])
+        s.put(m & ~s.ell(x + 0.8, y - 1, rx, ry), REEF["p"])
+        s.put(m & s.ell(x + 0.6, y - ry * 0.5, rx * 0.6, ry * 0.4), REEF["t"])
+    # the crust: thick on the flats, tongues that run down the stone
+    crust = R.empty(32, 48)
+    for x, d in enumerate((3, 6, 5, 4, 3, 3, 4, 4, 3, 2, 2, 3, 4, 4, 3, 2, 2, 3, 3, 2, 2, 3, 4, 3, 2, 2, 3, 5, 6, 5, 4, 3)):
+        top = min(y for y in range(48) if base[y, x])
+        crust[top:top + d, x] = True
+    crust &= o & base
+    s.put(R.shift(crust, 0, 1) & ~crust & o & base, REEF["k"])
+    s.put(crust, REEF["g"])
+    s.put(edge_of(crust, 0, 1), REEF["f"])
+    s.put(edge_of(crust, 0, -1), REEF["h"])
+    s.stamp(["cd...", "bcd..", ".bc.d", "abcdd", "aabcc"], 0, 43, REEF)
+    s.stamp(["..gg.", ".gkkg", "ggkkg", "fgffg"], 27, 44, REEF)
+
+
 FRAMES = {"ruins": (frame_ruins, (RUIN["q"], RUIN["r"])), "crystal": (frame_crystal, (ICE["r"], ICE["f"])),
-          "foundry": (frame_foundry, (SOOTY["s"], SOOTY["u"])), "gale": (frame_gale, (SAND["q"], SAND["r"]))}
+          "foundry": (frame_foundry, (SOOTY["s"], SOOTY["u"])), "gale": (frame_gale, (SAND["q"], SAND["r"])),
+          "tide": (frame_tide, (REEF["e"], REEF["f"]))}
 
 
 def gate(biome, lift=0, step=None):
@@ -397,6 +439,45 @@ def surround_gale():
     return calm(s)
 
 
+QUAY = {"b": hx("132a29"), "s": tide.DETAIL["seam"], "v": hx("20403c"), "o": hx("060f11"),
+        "t": hx("1c2526"), "T": hx("252f2e"), "x": hx("121a1c"), "c": hx("2a1c24"), "C": hx("35222a"), "d": hx("1d141b")}
+
+
+def surround_tide():
+    """The old quay: a row of tarred piles leaning to the right, two wales across them, a raking shore,
+    and dead coral that has grown over the feet."""
+    s = Spr(96)
+    for x, w, top, cut in ((9, 8, 52, 2), (18, 9, 37, -2), (28, 8, 28, 3), (37, 9, 14, -2), (47, 8, 20, 2), (56, 9, 11, 3),
+                           (66, 8, 33, -3)):
+        lean = (86 - top) * 0.13
+        m = s.poly([(x, 87), (x + lean, top + max(cut, 0)), (x + lean + w, top + max(-cut, 0)), (x + w, 87)])
+        s.put(m, QUAY["t"])
+        s.put(m & ~R.shift(R.shift(m, -1, 0), -1, 0), QUAY["T"])
+        s.put(m & ~R.shift(m, 1, 0), QUAY["x"])
+        s.put(edge_of(m, 0, -1), QUAY["T"])
+    # the shore that holds the lean, and the wales, bolted through
+    for pts in ([(77, 40), (81, 39), (93, 80), (88, 80)], [(18, 43), (82, 36), (82, 41), (18, 48)], [(8, 65), (87, 57), (87, 62), (8, 70)]):
+        m = s.poly(pts)
+        s.put(R.dilate(m) & ~m & s.alpha, QUAY["x"])
+        s.put(m, QUAY["b"])
+        s.put(edge_of(m, 0, -1), QUAY["v"])
+    for x, y in ((22, 44), (77, 38), (13, 66), (83, 59)):
+        s.put(s.rect(x, y, x + 1, y + 1), QUAY["v"])
+    for pts in ([(7, 72), (6, 60), (2, 53)], [(6, 63), (11, 57), (10, 51)], [(86, 76), (90, 67), (88, 60)], [(89, 70), (93, 65)]):
+        s.put(s.limb(pts, 1.6, 1.0), QUAY["c"])
+    # brain coral over the feet: a few round heads each side, one fold in the big ones
+    for cx, cy, rx, ry, fold in ((21, 79, 6, 7, 0), (9, 76, 9, 9.4, 1), (16, 84, 7, 5, 0), (5, 85, 5, 5, 0),
+                                 (74, 80, 6, 6, 0), (86, 79, 8.6, 8, 1), (79, 85, 6, 4.4, 0), (91, 86, 4.4, 4, 0)):
+        m = s.ell(cx, cy, rx, ry) & s.rect(1, 1, 94, 88)
+        s.put(R.dilate(m) & ~m & s.alpha, QUAY["d"])
+        s.put(m, QUAY["c"])
+        s.put(m & s.ell(cx + 1, cy - ry * 0.5, rx * 0.62, ry * 0.36), QUAY["C"])
+        if fold:
+            s.put(s.limb([(cx - 5, cy + 1), (cx - 1, cy + 3), (cx + 4, cy)], 0.7) & m, QUAY["d"])
+    recess(s, QUAY["o"], QUAY["s"])
+    return calm(s)
+
+
 def surround_trial():
     """What is left of the temple wall the Trial Gate was built into, with its carved band."""
     s = Spr(96)
@@ -460,6 +541,7 @@ def surround_lodge():
     return calm(s)
 
 
-PROPS = {"gate": gate_rows("ruins"), **{f"gate_{b}": gate_rows(b) for b in ("crystal", "foundry", "gale")},
+PROPS = {"gate": gate_rows("ruins"), **{f"gate_{b}": gate_rows(b) for b in ("crystal", "foundry", "gale", "tide")},
          "door_surround": lambda: {"ruins": [surround_ruins()], "crystal": [surround_crystal()], "foundry": [surround_foundry()],
-                                   "gale": [surround_gale()], "trial": [surround_trial()], "lodge": [surround_lodge()]}}
+                                   "gale": [surround_gale()], "trial": [surround_trial()], "lodge": [surround_lodge()],
+                                   "tide": [surround_tide()]}}

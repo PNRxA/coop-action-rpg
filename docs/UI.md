@@ -110,8 +110,8 @@ Spacing scale: `SP_XS` 1, `SP_S` 2, `SP_M` 4, `SP_L` 6, `SP_XL` 10; windows keep
 
 `logic/hints.rs` holds every hint (id, Help topic, title, text with `{action}` placeholders)
 and `nodes/game/hints.rs` shows a card the first time each becomes relevant (a skill point, a
-resource node in reach, a relic in the bag, a waypoint, the mirror, the Sounding well, a world
-event announced, another player nearby): once per character (`Character::hints`, a defaulted
+resource node in reach, a relic in the bag, a waypoint, the mirror, the Sounding well, deep
+water, a tide bell, a world event announced, another player nearby): once per character (`Character::hints`, a defaulted
 save field), one at a time, 11 s, never during a boss fight, dialogue, menu or window. The
 pause menu's **Help** lists the same hints by topic plus a controls reference generated from the
 current bindings for the device in use. Settings -> Gameplay -> First-time hints turns the cards
